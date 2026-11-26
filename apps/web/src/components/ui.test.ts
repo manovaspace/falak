@@ -95,21 +95,12 @@ describe("search fields", () => {
 describe("ui field source", () => {
   const source = fs.readFileSync(path.resolve(__dirname, "ui.tsx"), "utf-8");
 
-  it("pairs every aria-invalid field with aria-describedby", () => {
-    const invalidTags = source.match(/<[^>]*aria-invalid[^>]*>/g) ?? [];
-    assert.ok(invalidTags.length > 0, "expected at least one invalid field");
-    for (const tag of invalidTags) {
-      assert.match(
-        tag,
-        /aria-describedby/,
-        `field marked invalid without a description:\n${tag}`,
-      );
-    }
-  });
-
-  it("gives each error message the id the field references", () => {
-    assert.match(source, /const errorId = `/);
-    assert.match(source, /<FieldMessage id=\{errorId\}>/);
+  it("delegates label, error and aria wiring to the kit Field", () => {
+    assert.match(
+      source,
+      /import \{[^}]*\bField\b[^}]*\} from "@manovaspace\/ui"/,
+    );
+    assert.match(source, /<Field[\s\S]*error=\{error\}/);
   });
 });
 

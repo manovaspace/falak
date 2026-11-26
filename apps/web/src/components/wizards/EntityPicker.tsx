@@ -1,6 +1,6 @@
 "use client";
 
-import { Button, cn, Row, RowList, SearchInput } from "@manovaspace/ui";
+import { Button, Row, RowList, SearchInput } from "@manovaspace/ui";
 import type { ReactNode } from "react";
 import { useI18n } from "../../lib/i18n";
 import Icon, { type IconName } from "../Icon";
@@ -105,7 +105,8 @@ export function EntityPickerSheet({
         multi && !isAdding ? (
           <Button
             type="button"
-            className="min-h-11 w-full"
+            size="touch"
+            className="w-full"
             onClick={multi.onConfirm}
           >
             {multi.confirmLabel}
@@ -132,7 +133,7 @@ export function EntityPickerSheet({
                 <Button
                   type="button"
                   variant="outline"
-                  className="min-h-11"
+                  size="touch"
                   onClick={onRetry}
                 >
                   {t("retry")}
@@ -154,8 +155,7 @@ export function EntityPickerSheet({
                 <Button
                   type="button"
                   variant="outline"
-                  size="sm"
-                  className="min-h-11"
+                  size="touch"
                   disabled={options.length === 0}
                   onClick={multi.onSelectAll}
                 >
@@ -166,8 +166,7 @@ export function EntityPickerSheet({
                 <Button
                   type="button"
                   variant="ghost"
-                  size="sm"
-                  className="min-h-11"
+                  size="touch"
                   onClick={multi.onClear}
                 >
                   {multi.clearLabel}
@@ -230,8 +229,7 @@ export function EntityPickerSheet({
             <Button
               type="button"
               variant="outline"
-              size="sm"
-              className="min-h-11"
+              size="touch"
               disabled={multi.isFetchingMore}
               onClick={multi.onLoadMore}
             >
@@ -242,8 +240,9 @@ export function EntityPickerSheet({
             <Button
               type="button"
               variant="outline"
+              size="touch"
               onClick={onAdd}
-              className="min-h-11 w-full gap-2"
+              className="w-full gap-2"
             >
               <Icon name="plus" className="size-3.5" />
               <span>{addLabel}</span>
@@ -273,51 +272,5 @@ function EntityPickerRowText({
         </span>
       ) : null}
     </span>
-  );
-}
-
-/**
- * Field button that opens a picker sheet. Shows the chosen label, or the
- * placeholder while nothing is chosen.
- */
-export function EntityPickerTrigger({
-  id,
-  icon,
-  label,
-  placeholder,
-  ariaRequired,
-  onClick,
-}: {
-  id: string;
-  icon: IconName;
-  label?: string;
-  placeholder: string;
-  ariaRequired?: boolean;
-  onClick: () => void;
-}) {
-  const { t } = useI18n();
-  return (
-    <button
-      id={id}
-      type="button"
-      aria-required={ariaRequired || undefined}
-      onClick={onClick}
-      className="min-h-11 px-3 flex items-center justify-between gap-2 rounded-lg border border-border bg-card text-foreground hover:border-primary/50 text-xs sm:text-sm font-medium transition-colors cursor-pointer text-start focus-visible:ring-2 focus-visible:ring-ring"
-    >
-      <div className="flex items-center gap-2 min-w-0">
-        <div className="size-5 rounded bg-primary/10 text-primary flex items-center justify-center shrink-0">
-          <Icon name={icon} className="size-3" />
-        </div>
-        <span className={cn("truncate", !label && "text-muted-foreground")}>
-          {label || placeholder}
-        </span>
-      </div>
-      <div className="flex items-center gap-1 text-muted-foreground shrink-0">
-        <span className="text-xs text-muted-foreground hidden sm:inline">
-          {t("change")}
-        </span>
-        <Icon name="chevron" className="size-4 rtl:-scale-x-100" />
-      </div>
-    </button>
   );
 }

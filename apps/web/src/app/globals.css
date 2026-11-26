@@ -172,6 +172,9 @@
 
   button:disabled {
     cursor: not-allowed;
+  }
+
+  button:not([data-slot="button"]):disabled {
     opacity: 0.45;
   }
 

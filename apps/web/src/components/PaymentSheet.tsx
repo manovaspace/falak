@@ -1,7 +1,13 @@
 "use client";
 
 import { apiErrorCode } from "@falak/core";
-import { Button, FieldMessage, Input, Label } from "@manovaspace/ui";
+import {
+  AmountInput,
+  Button,
+  Field,
+  FieldMessage,
+  Input,
+} from "@manovaspace/ui";
 import { Textarea, WheelDatePicker } from "@manovaspace/ui/experimental";
 import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 import type { PaymentInput } from "../lib/data/expenses";
@@ -18,7 +24,6 @@ import {
   type SubmitPhase,
 } from "../lib/submit-phase";
 import { LoadingSpinner } from "./loading/LoadingSpinner";
-import { PriceInput } from "./PriceInput";
 import { PriceValue } from "./PriceValue";
 import ResponsiveSheet from "./Sheet";
 
@@ -206,28 +211,31 @@ export function PaymentSheet({
     >
       <div className="flex flex-col gap-4">
         <div className="flex flex-col gap-1.5">
-          <Label htmlFor="payment-amount">{t("paymentAmount")}</Label>
-          <PriceInput
-            id="payment-amount"
-            value={amount}
-            onValueChange={(next) => {
-              setAmount(next);
-              setTouched(true);
-              send({ type: "edited" });
-            }}
-            unitLabel={t("toman")}
-            locale={locale}
-            placeholder={localizeDigits("0")}
-            aria-invalid={exceeds || undefined}
-            aria-describedby={amountDescribedBy}
-            className="h-10 text-xs sm:text-sm rounded-lg border-border bg-card text-foreground font-semibold"
-          />
+          <Field label={t("paymentAmount")} htmlFor="payment-amount" required>
+            <AmountInput
+              id="payment-amount"
+              mode="digits"
+              value={amount}
+              onValueChange={(next) => {
+                setAmount(next);
+                setTouched(true);
+                send({ type: "edited" });
+              }}
+              unit={t("toman")}
+              locale={locale === "fa" ? "fa-IR" : "en-US"}
+              words={false}
+              size="touch"
+              placeholder={localizeDigits("0")}
+              aria-required="true"
+              aria-invalid={exceeds || undefined}
+              aria-describedby={amountDescribedBy}
+            />
+          </Field>
           <div className="flex flex-wrap items-center gap-1.5">
             <Button
               type="button"
               variant="secondary"
               size="touch"
-              className="px-3 text-xs font-medium"
               onClick={() => applyAmount(expense.remaining)}
             >
               {t("paymentChipFull")}
@@ -236,7 +244,6 @@ export function PaymentSheet({
               type="button"
               variant="secondary"
               size="touch"
-              className="px-3 text-xs font-medium"
               onClick={() => applyAmount(expense.remaining / 2)}
             >
               {t("paymentChipHalf")}
@@ -245,7 +252,6 @@ export function PaymentSheet({
               type="button"
               variant="secondary"
               size="touch"
-              className="px-3 text-xs font-medium"
               onClick={() => applyAmount(value + PLUS_ONE_MILLION)}
             >
               {t("paymentChipPlusMillion")}
@@ -271,15 +277,14 @@ export function PaymentSheet({
           {error && <FieldMessage variant="error">{error}</FieldMessage>}
         </div>
 
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor="payment-date">{t("paymentDate")}</Label>
+        <Field label={t("paymentDate")}>
           <WheelDatePicker
             placeholder={t("paymentDate")}
             value={paidAt}
             onValueChange={setPaidAt}
             className="w-full"
           />
-        </div>
+        </Field>
 
         <fieldset className="flex flex-col gap-1.5 border-0 p-0 m-0">
           <legend className="mb-1.5 p-0 text-xs font-semibold text-foreground">
@@ -292,7 +297,6 @@ export function PaymentSheet({
                 type="button"
                 variant={method === option ? "default" : "secondary"}
                 size="touch"
-                className="px-3 text-xs font-medium"
                 aria-pressed={method === option}
                 onClick={() => setMethod(option)}
               >
@@ -302,29 +306,26 @@ export function PaymentSheet({
           </div>
         </fieldset>
 
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor="payment-reference">{t("paymentReference")}</Label>
+        <Field label={t("paymentReference")} htmlFor="payment-reference">
           <Input
             id="payment-reference"
             type="text"
+            size="touch"
             value={reference}
             onChange={(event) => setReference(event.target.value)}
             placeholder={t("paymentReferencePlaceholder")}
-            className="min-h-11 text-xs sm:text-sm"
           />
-        </div>
+        </Field>
 
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor="payment-note">{t("paymentNote")}</Label>
+        <Field label={t("paymentNote")} htmlFor="payment-note">
           <Textarea
             id="payment-note"
             rows={2}
             value={note}
             onChange={(event) => setNote(event.target.value)}
             placeholder={t("paymentNotePlaceholder")}
-            className="min-h-11 w-full p-2.5 text-xs sm:text-sm rounded-lg border border-border bg-card text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-primary resize-none"
           />
-        </div>
+        </Field>
       </div>
     </ResponsiveSheet>
   );

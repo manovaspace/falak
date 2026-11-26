@@ -123,7 +123,15 @@ export const tokens = {
       "status-warning": "#84550d",
       "status-warning-foreground": "#ffffff",
       "status-danger": "#dc2626",
-      "status-danger-foreground": "#ffffff"
+      "status-danger-foreground": "#ffffff",
+      "press": "scale(0.98)",
+      "color-brand": "#0055ff",
+      "color-brand-foreground": "#ffffff",
+      "rounded-field": "var(--radius-lg)",
+      "border-line-field": "1px",
+      "bg-field": "var(--color-card)",
+      "motion": "150ms",
+      "ease-motion": "cubic-bezier(0.16, 1, 0.3, 1)"
     }
   },
   "spacing": {
@@ -176,7 +184,10 @@ export const tokens = {
     "lg": "0 8px 24px oklch(0.22 0.02 250 / 0.1)",
     "brutal": "4px 4px 0 0 var(--foreground)",
     "brutal-lg": "6px 6px 0 0 var(--foreground)",
-    "brutal-sm": "2px 2px 0 0 var(--foreground)"
+    "brutal-sm": "2px 2px 0 0 var(--foreground)",
+    "control": "0 1px 2px 0 rgba(0, 0, 0, 0.05)",
+    "press": "0 0 0 0 rgba(0, 0, 0, 0)",
+    "field": "0 1px 2px 0 rgba(0, 0, 0, 0.04)"
   },
   "breakpoint": {
     "sm": "640px",

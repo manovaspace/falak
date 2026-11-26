@@ -64,8 +64,8 @@ describe("touch targets below the lg breakpoint", () => {
   it("raises the members invite, action sheet and pending invite controls", () => {
     const invite = read("components/members/InviteMemberDialog.tsx");
     assert.ok(
-      invite.includes("touch-target"),
-      "The copy and share actions need the shared touch class",
+      invite.includes('size="touch"') || invite.includes("touch-target"),
+      "The copy and share actions need a 44px touch target",
     );
     const actions = read("components/members/MemberActionsSheet.tsx");
     assert.ok(
@@ -170,7 +170,7 @@ describe("touch targets below the lg breakpoint", () => {
     );
     assert.ok(
       selector.includes('[data-slot="input"]'),
-      "DecimalInput, PriceInput, TextField and SearchInput render an input slot",
+      "DecimalInput, AmountInput, TextField and SearchInput render an input slot",
     );
     assert.ok(
       selector.includes('[data-slot="select-trigger"]'),
@@ -205,7 +205,7 @@ describe("touch targets below the lg breakpoint", () => {
     const adjust = read("components/wizards/AdjustWizard.tsx");
     assert.ok(adjust.includes("<DecimalInput"));
     const expense = read("components/wizards/ExpenseWizard.tsx");
-    assert.ok(expense.includes("<PriceInput"));
+    assert.ok(expense.includes("<AmountInput"));
   });
 
   it("raises Expenses, Timeline, Profile controls, and filter chips to 44px", () => {

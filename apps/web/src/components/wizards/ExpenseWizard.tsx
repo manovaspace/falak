@@ -1,7 +1,7 @@
 "use client";
 
 import {
-  Badge,
+  AmountInput,
   Button,
   Checkbox,
   Dialog,
@@ -9,10 +9,15 @@ import {
   DialogDescription,
   DialogHeader,
   DialogTitle,
+  Field,
   Input,
   ProgressiveDialog,
 } from "@manovaspace/ui";
-import { Textarea, WheelDatePicker } from "@manovaspace/ui/experimental";
+import {
+  PickerTrigger,
+  Textarea,
+  WheelDatePicker,
+} from "@manovaspace/ui/experimental";
 import { type FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import {
   type ExpenseCategory,
@@ -43,12 +48,7 @@ import { useDebouncedValue } from "../../lib/use-debounced-value";
 import { useDialog } from "../Dialog";
 import Icon, { type IconName } from "../Icon";
 import { OptionalWheelDatePicker } from "../OptionalWheelDatePicker";
-import { PriceInput } from "../PriceInput";
-import {
-  type EntityPickerOption,
-  EntityPickerSheet,
-  EntityPickerTrigger,
-} from "./EntityPicker";
+import { type EntityPickerOption, EntityPickerSheet } from "./EntityPicker";
 import {
   FinanceAccountForm,
   PartyFormFooter,
@@ -561,13 +561,10 @@ export function ExpenseWizard({
 
                   <div className="flex-1 min-w-0 text-center sm:text-start space-y-2.5">
                     <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">
-                      <Badge
-                        variant="secondary"
-                        className="text-xs px-2.5 py-0.5 bg-status-success/10 text-success-ink border-status-success/20 shrink-0 gap-1.5"
-                      >
+                      <span className="inline-flex items-center rounded-full border border-status-success/20 bg-status-success/10 px-2.5 py-0.5 text-xs font-medium text-success-ink shrink-0 gap-1.5">
                         <span className="size-1.5 rounded-full bg-status-success" />
                         <span>{t("attachedBadge")}</span>
-                      </Badge>
+                      </span>
                       <span className="text-xs text-muted-foreground tabular-nums">
                         {formatFileSize(fileSize, locale, localizeDigits, t)}
                       </span>
@@ -583,7 +580,6 @@ export function ExpenseWizard({
                         variant="outline"
                         size="sm"
                         onClick={() => setShowFullPreview(true)}
-                        className="h-8 gap-1.5 text-xs font-medium"
                       >
                         <Icon name="search" className="size-3.5" />
                         <span>{t("viewFullImage")}</span>
@@ -593,21 +589,19 @@ export function ExpenseWizard({
                         variant="outline"
                         size="sm"
                         onClick={() => fileInputRef.current?.click()}
-                        className="h-8 gap-1.5 text-xs font-medium"
                       >
                         <Icon name="plus" className="size-3.5" />
                         <span>{t("changeImage")}</span>
                       </Button>
                       <Button
                         type="button"
-                        variant="ghost"
+                        variant="destructive"
                         size="sm"
                         onClick={() => {
                           setImageData("");
                           setOriginalFilename("");
                           setFileSize(0);
                         }}
-                        className="h-8 text-destructive hover:bg-destructive/10 text-xs font-medium"
                       >
                         <Icon name="close" className="size-3.5" />
                         <span>{t("removeImage")}</span>
@@ -723,7 +717,7 @@ export function ExpenseWizard({
 
         {/* PAGE 2: FIELDS. Pickers open as sheets over this form. */}
         {step === 1 && (
-          <StepSection title={t("expenseDetails")}>
+          <StepSection>
             {/* Top attached expense mini banner - Minimal modern */}
             {imageData && (
               <div className="p-2.5 px-3 rounded-xl border border-border bg-card/80 flex items-center justify-between gap-3 mb-4 shadow-2xs">
@@ -754,7 +748,7 @@ export function ExpenseWizard({
                   variant="link"
                   size="sm"
                   onClick={() => setShowFullPreview(true)}
-                  className="shrink-0 gap-1 px-0 text-xs font-medium"
+                  className="shrink-0 gap-1"
                 >
                   <Icon name="search" className="size-3.5" />
                   <span>{t("viewFullImage")}</span>
@@ -780,31 +774,35 @@ export function ExpenseWizard({
                       <Button
                         type="button"
                         variant="link"
-                        size="touch"
+                        size="sm"
                         onClick={() => setPurchaseDate(getTodayString())}
-                        className={[
-                          "px-1 text-xs",
-                          purchaseDate === getTodayString()
-                            ? "font-semibold"
-                            : "text-muted-foreground",
-                        ].join(" ")}
                       >
-                        {t("today")}
+                        <span
+                          className={
+                            purchaseDate === getTodayString()
+                              ? "font-semibold"
+                              : "text-muted-foreground"
+                          }
+                        >
+                          {t("today")}
+                        </span>
                       </Button>
                       <span className="text-muted-foreground/40">•</span>
                       <Button
                         type="button"
                         variant="link"
-                        size="touch"
+                        size="sm"
                         onClick={() => setPurchaseDate(getYesterdayString())}
-                        className={[
-                          "px-1 text-xs",
-                          purchaseDate === getYesterdayString()
-                            ? "font-semibold"
-                            : "text-muted-foreground",
-                        ].join(" ")}
                       >
-                        {t("yesterday")}
+                        <span
+                          className={
+                            purchaseDate === getYesterdayString()
+                              ? "font-semibold"
+                              : "text-muted-foreground"
+                          }
+                        >
+                          {t("yesterday")}
+                        </span>
                       </Button>
                     </div>
                   </div>
@@ -816,18 +814,22 @@ export function ExpenseWizard({
                   />
                 </div>
 
-                <div className="flex flex-col gap-1.5">
-                  <label
-                    htmlFor="wizard-expense-category"
-                    className="text-xs font-semibold text-foreground"
-                  >
-                    <span>{t("expenseCategory")}</span>
-                    <span className="text-destructive ms-1">*</span>
-                  </label>
-                  <EntityPickerTrigger
+                <Field
+                  label={t("expenseCategory")}
+                  htmlFor="wizard-expense-category"
+                  required
+                >
+                  <PickerTrigger
                     id="wizard-expense-category"
+                    size="touch"
                     icon={
-                      categoryIcons[selectedCategory?.slug || ""] || "receipt"
+                      <Icon
+                        name={
+                          categoryIcons[selectedCategory?.slug || ""] ||
+                          "receipt"
+                        }
+                        className="size-3"
+                      />
                     }
                     label={
                       selectedCategory
@@ -837,127 +839,118 @@ export function ExpenseWizard({
                         : undefined
                     }
                     placeholder={t("expenseCategory")}
-                    ariaRequired
+                    changeLabel={t("change")}
+                    aria-required="true"
                     onClick={() => {
                       setCategoryQuery("");
                       setIsCategoryPageOpen(true);
                     }}
                   />
-                </div>
+                </Field>
               </div>
 
               {/* Title */}
-              <div className="space-y-1.5">
-                <label
-                  htmlFor="wizard-expense-title"
-                  className="text-xs font-semibold text-foreground"
-                >
-                  {t("expenseTitle")}
-                </label>
+              <Field label={t("expenseTitle")} htmlFor="wizard-expense-title">
                 <Input
                   id="wizard-expense-title"
+                  size="touch"
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
                   placeholder={t("titlePlaceholder")}
-                  className="min-h-11 text-xs sm:text-sm rounded-lg"
                   maxLength={30}
                 />
-              </div>
+              </Field>
 
               {/* Total and account */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                <div className="flex flex-col gap-1.5">
-                  <label
-                    htmlFor="wizard-expense-amount"
-                    className="text-xs font-semibold text-foreground"
-                  >
-                    <span>{t("amount")}</span>
-                    <span className="text-destructive ms-1">*</span>
-                  </label>
-                  <PriceInput
+                <Field
+                  label={t("amount")}
+                  htmlFor="wizard-expense-amount"
+                  required
+                >
+                  <AmountInput
                     id="wizard-expense-amount"
+                    mode="digits"
                     value={amount}
                     onValueChange={setAmount}
-                    unitLabel={t("toman")}
-                    locale={locale}
+                    unit={t("toman")}
+                    locale={locale === "fa" ? "fa-IR" : "en-US"}
+                    words={false}
+                    size="touch"
                     placeholder={localizeDigits("0")}
                     aria-required="true"
-                    className="text-xs sm:text-sm rounded-lg border-border bg-card text-foreground font-semibold"
                   />
-                </div>
+                </Field>
 
-                <div className="flex flex-col gap-1.5">
-                  <label
-                    htmlFor="wizard-expense-account"
-                    className="text-xs font-semibold text-foreground"
-                  >
-                    {t("expenseAccount")}
-                  </label>
-                  <EntityPickerTrigger
+                <Field
+                  label={t("expenseAccount")}
+                  htmlFor="wizard-expense-account"
+                  required={parsedPaid > 0}
+                  error={
+                    parsedPaid > 0 && !accountId
+                      ? t("expenseAccountRequired")
+                      : undefined
+                  }
+                >
+                  <PickerTrigger
                     id="wizard-expense-account"
-                    icon="user"
+                    size="touch"
+                    icon={<Icon name="user" className="size-3" />}
                     label={selectedAccount?.holderName}
                     placeholder={t("selectAccount")}
+                    changeLabel={t("change")}
+                    aria-required={parsedPaid > 0 || undefined}
                     onClick={() => {
                       setAccountQuery("");
                       setIsAccountPageOpen(true);
                     }}
                   />
-                  {parsedPaid > 0 && !accountId && (
-                    <p className="text-xs text-destructive">
-                      {t("expenseAccountRequired")}
-                    </p>
-                  )}
-                </div>
+                </Field>
               </div>
 
               {/* Provider and paid amount */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                <div className="flex flex-col gap-1.5">
-                  <label
-                    htmlFor="wizard-expense-provider"
-                    className="text-xs font-semibold text-foreground"
-                  >
-                    {t("provider")}
-                  </label>
-                  <EntityPickerTrigger
+                <Field label={t("provider")} htmlFor="wizard-expense-provider">
+                  <PickerTrigger
                     id="wizard-expense-provider"
-                    icon="users"
+                    size="touch"
+                    icon={<Icon name="users" className="size-3" />}
                     label={selectedProvider?.name}
                     placeholder={t("selectProvider")}
+                    changeLabel={t("change")}
                     onClick={() => {
                       setProviderQuery("");
                       setIsProviderPageOpen(true);
                     }}
                   />
-                </div>
+                </Field>
 
                 <div className="flex flex-col gap-1.5">
-                  <label
+                  <Field
+                    label={t("expensePaid")}
                     htmlFor="wizard-expense-paid"
-                    className="text-xs font-semibold text-foreground"
+                    error={
+                      paidExceedsTotal
+                        ? t("expensePaidExceedsTotal")
+                        : undefined
+                    }
                   >
-                    {t("expensePaid")}
-                  </label>
-                  <PriceInput
-                    id="wizard-expense-paid"
-                    value={paidDigits}
-                    onValueChange={(digits) => {
-                      setPaidAll(false);
-                      setPaidAmount(digits);
-                    }}
-                    unitLabel={t("toman")}
-                    locale={locale}
-                    placeholder={localizeDigits("0")}
-                    disabled={paidAll}
-                    aria-invalid={paidExceedsTotal || undefined}
-                    className="text-xs sm:text-sm rounded-lg border-border bg-card text-foreground font-semibold"
-                  />
-                  {paidExceedsTotal && (
-                    <p role="alert" className="text-xs text-destructive">
-                      {t("expensePaidExceedsTotal")}
-                    </p>
-                  )}
+                    <AmountInput
+                      id="wizard-expense-paid"
+                      mode="digits"
+                      value={paidDigits}
+                      onValueChange={(digits) => {
+                        setPaidAll(false);
+                        setPaidAmount(digits);
+                      }}
+                      unit={t("toman")}
+                      locale={locale === "fa" ? "fa-IR" : "en-US"}
+                      words={false}
+                      size="touch"
+                      placeholder={localizeDigits("0")}
+                      disabled={paidAll}
+                    />
+                  </Field>
                   <div className="flex min-h-11 items-center gap-2">
                     <Checkbox
                       id="wizard-expense-paid-all"
@@ -981,35 +974,25 @@ export function ExpenseWizard({
 
               {/* Due date only while money is still owed */}
               {showDueDate && (
-                <div className="flex flex-col gap-1.5">
-                  <span className="text-xs font-semibold text-foreground">
-                    {t("expenseDueDate")}
-                  </span>
+                <Field label={t("expenseDueDate")}>
                   <OptionalWheelDatePicker
                     placeholder={t("expenseDueDate")}
                     value={dueOn}
                     onChange={setDueOn}
                   />
-                </div>
+                </Field>
               )}
 
               {/* Notes */}
-              <div className="space-y-1.5">
-                <label
-                  htmlFor="wizard-expense-notes"
-                  className="text-xs font-semibold text-foreground"
-                >
-                  {t("expenseNotes")}
-                </label>
+              <Field label={t("expenseNotes")} htmlFor="wizard-expense-notes">
                 <Textarea
                   id="wizard-expense-notes"
                   rows={2}
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
                   placeholder={t("notesPlaceholder")}
-                  className="text-xs sm:text-sm resize-none"
                 />
-              </div>
+              </Field>
             </form>
           </StepSection>
         )}
@@ -1128,11 +1111,9 @@ export function ExpenseWizard({
 
       {/* Full Image Preview Modal Lightbox */}
       <Dialog open={showFullPreview} onOpenChange={setShowFullPreview}>
-        <DialogContent className="max-w-3xl w-full p-4 rounded-2xl bg-card border border-border">
-          <DialogHeader className="pb-2 border-b border-border text-start">
-            <DialogTitle className="text-base font-semibold text-foreground">
-              {t("expenseImage")}
-            </DialogTitle>
+        <DialogContent className="max-w-3xl w-full">
+          <DialogHeader>
+            <DialogTitle>{t("expenseImage")}</DialogTitle>
             <DialogDescription className="sr-only">
               {t("expenseImage")}
             </DialogDescription>

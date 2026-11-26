@@ -3,6 +3,7 @@
 import {
   Button,
   DataValue,
+  Field,
   FieldMessage,
   Input,
   Label,
@@ -210,6 +211,7 @@ function ColorField({
       <div className="flex items-center gap-2">
         <Input
           id={id}
+          size="touch"
           dir="ltr"
           spellCheck={false}
           autoComplete="off"
@@ -351,10 +353,14 @@ function BrandSettings() {
 
         <div className="grid gap-6 md:grid-cols-2">
           <form className="grid content-start gap-5" onSubmit={submit}>
-            <div className="grid gap-1.5">
-              <Label htmlFor={nameId}>{t("brandDisplayName")}</Label>
+            <Field
+              label={t("brandDisplayName")}
+              htmlFor={nameId}
+              hint={t("brandDisplayNameHint")}
+            >
               <Input
                 id={nameId}
+                size="touch"
                 value={name}
                 maxLength={60}
                 placeholder={t("brandDisplayNamePlaceholder")}
@@ -363,10 +369,7 @@ function BrandSettings() {
                   touch();
                 }}
               />
-              <p className="m-0 text-xs text-muted-foreground">
-                {t("brandDisplayNameHint")}
-              </p>
-            </div>
+            </Field>
 
             <ColorField
               id={primaryId}

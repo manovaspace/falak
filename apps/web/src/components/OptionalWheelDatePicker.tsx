@@ -38,8 +38,8 @@ export function OptionalWheelDatePicker({
         <Button
           type="button"
           variant="ghost"
-          size="icon"
-          className="touch-target shrink-0"
+          size="icon-touch"
+          className="shrink-0"
           aria-label={t("clearDate")}
           title={t("clearDate")}
           onClick={() => onChange("")}

@@ -1,13 +1,10 @@
 "use client";
 
-import { Button, Input } from "@manovaspace/ui";
+import { Button, Field, Input } from "@manovaspace/ui";
 import { type FormEvent, useEffect, useState } from "react";
 import type { FinanceAccountInput } from "../../lib/data/finance-accounts";
 import type { ProviderInput } from "../../lib/data/providers";
 import { useI18n } from "../../lib/i18n";
-
-const INPUT_CLASS =
-  "w-full min-h-11 px-3 text-xs sm:text-sm rounded-lg border border-border bg-card text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-primary transition-all";
 
 function PartyTextField({
   id,
@@ -27,22 +24,18 @@ function PartyTextField({
   inputMode?: "text" | "numeric" | "tel";
 }) {
   return (
-    <div className="flex flex-col gap-1.5">
-      <label htmlFor={id} className="text-xs font-semibold text-foreground">
-        <span>{label}</span>
-        {required && <span className="text-destructive ms-1">*</span>}
-      </label>
+    <Field label={label} htmlFor={id} required={required}>
       <Input
         id={id}
         type="text"
+        size="touch"
         value={value}
         onChange={(event) => onChange(event.target.value)}
         required={required}
         dir={ltr ? "ltr" : undefined}
         inputMode={inputMode}
-        className={INPUT_CLASS}
       />
-    </div>
+    </Field>
   );
 }
 
@@ -66,20 +59,10 @@ export function PartyFormFooter({
   const { t } = useI18n();
   return (
     <>
-      <Button
-        type="button"
-        variant="secondary"
-        className="min-h-11 text-xs px-4"
-        onClick={onCancel}
-      >
+      <Button type="button" variant="secondary" size="touch" onClick={onCancel}>
         {t("cancel")}
       </Button>
-      <Button
-        type="submit"
-        form={formId}
-        className="min-h-11 text-xs px-4"
-        disabled={disabled}
-      >
+      <Button type="submit" form={formId} size="touch" disabled={disabled}>
         {submitLabel}
       </Button>
     </>
