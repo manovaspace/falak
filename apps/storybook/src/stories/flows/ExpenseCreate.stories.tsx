@@ -33,23 +33,45 @@ export const CreateExpense: StoryObj = {
       return el!;
     });
     await userEvent.click(categoryTrigger);
-    const dialogs = document.querySelectorAll('[role="dialog"]');
-    const pickerDialog = within(dialogs[dialogs.length - 1] as HTMLElement);
+    const pickerEl = await waitFor(
+      () => {
+        const dialogs = document.querySelectorAll('[role="dialog"]');
+        const top = dialogs[dialogs.length - 1] as HTMLElement | undefined;
+        expect(top).toBeDefined();
+        expect(top).not.toBe(categoryTrigger.closest('[role="dialog"]'));
+        return top!;
+      },
+      { timeout: 3000 },
+    );
+    const pickerDialog = within(pickerEl);
     const categoryChoice = await pickerDialog.findByRole("button", {
       name: /مواد اولیه|Ingredients/i,
     });
     await userEvent.click(categoryChoice);
 
-    const titleInput = await body.findByLabelText(/عنوان خرید|Expense Title/i);
+    await waitFor(
+      () => {
+        expect(pickerEl.isConnected).toBe(false);
+        const el = body.getByLabelText(/عنوان خرید|Expense Title/i);
+        expect(getComputedStyle(el).pointerEvents).not.toBe("none");
+      },
+      { timeout: 4000 },
+    );
+
+    const titleInput = body.getByLabelText(/عنوان خرید|Expense Title/i);
     await userEvent.type(titleInput, "خرید مرغ تازه");
 
-    const amountInput = await waitFor(() => {
-      const el = document.getElementById(
-        "wizard-expense-amount",
-      ) as HTMLInputElement | null;
-      expect(el).not.toBeNull();
-      return el!;
-    });
+    const amountInput = await waitFor(
+      () => {
+        const el = document.getElementById(
+          "wizard-expense-amount",
+        ) as HTMLInputElement | null;
+        expect(el).not.toBeNull();
+        expect(getComputedStyle(el!).pointerEvents).not.toBe("none");
+        return el!;
+      },
+      { timeout: 3000 },
+    );
     await userEvent.click(amountInput);
     await userEvent.type(amountInput, "500000");
 

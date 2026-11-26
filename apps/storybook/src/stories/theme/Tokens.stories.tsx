@@ -73,7 +73,9 @@ function TokensGallery() {
               className={`flex min-h-20 flex-col justify-between rounded-xl p-3 ${swatch.className}`}
             >
               <span className="text-xs font-semibold">{swatch.label}</span>
-              <code className="text-xs opacity-90">{swatch.name}</code>
+              <code dir="ltr" className="text-xs opacity-90">
+                {swatch.name}
+              </code>
             </div>
           ))}
         </div>
@@ -129,7 +131,7 @@ function TokensGallery() {
                 color: "var(--brand-dark)",
               }}
             >
-              <span className="text-sm font-semibold">
+              <span dir="ltr" className="inline-block text-sm font-semibold">
                 --brand-soft / --brand-dark
               </span>
             </div>

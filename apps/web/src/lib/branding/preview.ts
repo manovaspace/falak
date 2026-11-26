@@ -33,15 +33,14 @@ const DARK_BASE = [
 export const BRAND_PREVIEW_LIGHT_SELECTOR = ".brand-preview--light";
 export const BRAND_PREVIEW_DARK_SELECTOR = ".brand-preview--dark";
 
-export function brandPreviewCss(theme: BrandingTheme): string {
-  const brand = scopedBrandingCss(
-    BRAND_PREVIEW_LIGHT_SELECTOR,
-    BRAND_PREVIEW_DARK_SELECTOR,
-    theme,
-  );
+export function brandPreviewCss(theme: BrandingTheme, scope = ""): string {
+  const prefix = scope ? `${scope} ` : "";
+  const lightSelector = `${prefix}${BRAND_PREVIEW_LIGHT_SELECTOR}`;
+  const darkSelector = `${prefix}${BRAND_PREVIEW_DARK_SELECTOR}`;
+  const brand = scopedBrandingCss(lightSelector, darkSelector, theme);
   return [
     brand,
-    `${BRAND_PREVIEW_LIGHT_SELECTOR}{${LIGHT_BASE}}`,
-    `${BRAND_PREVIEW_DARK_SELECTOR}{${DARK_BASE}}`,
+    `${lightSelector}{${LIGHT_BASE}}`,
+    `${darkSelector}{${DARK_BASE}}`,
   ].join("\n");
 }
