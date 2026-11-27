@@ -1,1 +1,1 @@
-docs/design holds only specs for approved work that is still current or unbuilt. Today: `2026-11-10-system-admin-console-design.md` (staff console spec). Older dated plans are in docs/archive/.
+docs/design holds only specs for approved work that is still current or unbuilt. Today: `2026-11-10-system-admin-console-design.md` (staff console spec) and `2026-11-26-money-domain-model.md` (money domain model for finance, sales and people; proposed, under owner review). Older dated plans are in docs/archive/.
