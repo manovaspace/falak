@@ -1,35 +1,50 @@
 ---
-title: Money domain model — entries, natures, categories, sites, parties
+title: Money domain model — entries, natures, sites, parties, cheques, valuation
 status: proposed
 date: 2026-11-26
-revised: 2026-11-27
+revised: 2026-11-27 (revision 3)
 owner_review: in progress
 scope: falak (finance, sales, people, inventory, core)
 ---
 
 # Money domain model
 
-Status: **proposed, revision 2**. Nothing here is built. Revision 1 (2026-11-26) answered the owner's
-finance requirements list for Fryto. Revision 2 records the owner's answers of 2026-11-27, replaces
-the 17 "kinds" of revision 1 with three entry types and ten natures, and adds identity, cross-module
-consistency, version history and an IAM assessment. Each decision below becomes an ADR only after the
-owner accepts it (section 20).
+Status: **proposed, revision 3**. Nothing here is built. Revision 1 (2026-11-26) answered the owner's finance requirements list for Fryto. Revision 2 replaced kinds with three entry types and ten natures, and added identity, cross-module consistency, version history and an IAM assessment. Revision 3 records the owner's second round of answers (section 0) and adds drafts, discrepancies, the valuation snapshot, the day close purpose, cheques, assets, imports and the date and time rule. Companion documents: `2026-11-27-iam-design.md` (permissions, roles, capabilities) and `2026-11-27-assets-module.md`. Each decision becomes an ADR only after the owner accepts it (section 28).
 
-## 0. Owner answers (2026-11-27)
+## 0. Owner answers
+
+Round 1 (2026-11-26):
 
 | # | Question | Answer | Effect on the design |
 | --- | --- | --- | --- |
-| 1 | Persian name for Site | **«مرکز»** | Site = «مرکز» everywhere. |
-| 2 | Which locations are sites | Today's data is seeded and fake; design something solid. | Every organization gets one site on provisioning («مرکز اصلی»); every location belongs to exactly one site (section 9). |
-| 3 | Business paying from a personal card | Wanted: the business can owe someone. | `personal` money accounts post to the holder's current account (section 7). |
-| 4 | How tips are split | Unknown. | Tips go to a person or to "shared"; the split is decided at payout (section 8). |
-| 5 | Per order or daily close | Both. Early users write the day's sales on paper; never force per-order entry. | Day close is the default grain, orders are optional (section 15). |
-| 6 | Payment methods | Support many; some may be integrated later. | Methods are a closed list; owners add *accounts* and *channels*, which carry integrations (section 15). |
-| 7 | Equipment threshold | Not clear. | Dropped. Explained in section 18. |
-| 8 | Fiscal year | Jalali calendar year, every tenant. | Fixed, not configurable. |
-| 9 | Several legal entities | Unknown. | Not built (section 18). |
-| 10 | Second approver | Not now. | Not built; `status` keeps the seam (section 18). |
-| 11 | VAT | Unknown. | Not built; a tax nature and a seam on sales (section 18). |
+| 1 | Persian name for Site | «مرکز» | Site = «مرکز» everywhere. |
+| 2 | Which locations are sites | Today's data is seeded and fake. | Every organization gets «مرکز اصلی»; every location belongs to one site (section 9). |
+| 3 | Paying from a personal card | The business can owe someone. | Personal money accounts and a current account per person (section 7). |
+| 4 | How tips are split | Unknown. | Tips go to a person or to "shared", split at payout (section 8). |
+| 5 | Per order or daily close | Both; never force per-order entry. | Day close is the default grain (section 17). |
+| 6 | Payment methods | Many, some integrated later. | Closed method list; owners add accounts and channels (section 17). |
+| 7 | Equipment threshold | Not clear at first; then "assets are really useful". | Assets module with a capitalization threshold setting (section 19). |
+| 8 | Fiscal year | Jalali calendar year, every tenant. | Fixed. |
+| 9 | Several legal entities | Unknown. | Not built (section 24). |
+| 10 | Second approver | Not now. | Not built; drafts keep the seam (section 14). |
+| 11 | VAT | Unknown. | Not built; seam kept (section 24). |
+
+Round 2 (2026-11-27):
+
+| # | Topic | Answer | Effect on the design |
+| --- | --- | --- | --- |
+| 12 | Assets | Track them; reject later if owners don't want it. | Separate `assets` module, removable without touching other modules (section 19, assets module doc). |
+| 13 | Cheques | Must be in the system. | Issued, received and guarantee cheques (section 18). |
+| 14 | IAM | Solid and professional; managers manage users and permissions; the UI shows pages and fields per user. | IAM design doc; capability manifest and form builder. |
+| 15 | Day close | Why? | Explained (section 17). |
+| 16 | Tip box | Asked for the better design. | A separate cash box «صندوق انعام» per site (section 8). |
+| 17 | Staff recording expenses | Yes, managed by permissions. | `finance.entries.write.own` with an optional amount limit (IAM doc). |
+| 18 | POS and existing software | POS used; integration deferred; existing web finance software may be connected later by reading its requests. | One import pipeline; adapters later (section 20). |
+| 19 | Who records a receive | Permissions decide; UI follows permissions. | Receive is inventory's; supplier picker rule (section 11); UI from capabilities (IAM doc). |
+| 20 | Billed vs received | Trust the receive, but manageable. | Discrepancy entity (section 15). |
+| 21 | Drafts | What are they? | Defined (section 14). |
+| 22 | Prices | Keep prices per bill, order and entry, with USD and gold equivalents at that time. | Valuation snapshot (section 16). |
+| 23 | Date pickers | Some need the hour. | Date and time rule (section 21). |
 
 ## 1. Summary
 
@@ -46,6 +61,8 @@ description, attachments. What changes between them is never the shape. It is th
 Everything else in this document hangs off that split: tenants get their own vocabulary, every
 report works for every tenant, and no per-tenant code, table or report is ever needed.
 
+Revision 3 adds: drafts (section 14), discrepancies (section 15), the USD and gold valuation snapshot (section 16), the purpose of the day close (section 17), cheques (section 18), the assets module (section 19, with its own design doc), imports (section 20) and the date and time rule (section 21). Permissions and the IAM model moved to their own design doc, `2026-11-27-iam-design.md`, which holds the one permission catalog every other document uses.
+
 ## 2. Entry types: how many?
 
 The owner asked whether two types, in and out, are enough. They are not quite: three are needed
@@ -57,7 +74,7 @@ for users, and three more exist only for the system.
 | `in` | دریافت | one (money arrives) | sometimes | Day's sales, a refund from a supplier, owner puts money in |
 | `transfer` | انتقال | two (one out, one in) | never | Cash box to bank, POS settlement, Snappfood payout, card to card between our cards |
 | `opening` | مانده اول دوره | one | — | System: a money account's balance on the day the tenant starts. |
-| `adjustment` | اصلاح / مغایرت | one | — | System: the difference found by a cash count or a bank statement (section 7). |
+| `adjustment` | تعدیل | one | — | System: the difference found by a cash count or a bank statement (section 7); it resolves a discrepancy (section 15). |
 | `reversal` | ابطال | mirrors the original | mirrors | System: voiding an entry writes its mirror; nothing is deleted. |
 
 **Why transfer must be its own type.** A transfer is not an out followed by an in. If it were, a
@@ -112,6 +129,8 @@ Food cost % and labor cost % are the two numbers every restaurant owner watches.
 correct if tips are not staff cost, equipment is not operating cost, and owner draws are not costs at
 all — which is what the natures guarantee.
 
+A purchase of nature `assets` also creates draft assets in the assets module (section 19).
+
 ## 4. Categories: the tenant's words
 
 ### 4.1 How closed natures and open categories live together
@@ -156,7 +175,7 @@ Labels are editable afterwards.
 
 | Nature | Categories (fa) | Toggles |
 | --- | --- | --- |
-| `sales` | Sales come from day closes and orders, by channel (section 15). Category: «اصلاح فروش» for corrections. | — |
+| `sales` | Sales come from day closes and orders, by channel (section 17). Category: «اصلاح فروش» for corrections. | — |
 | `cost_of_sales` | «مواد اولیه» › «خوراکی» (گوشت و مرغ، نان، سبزیجات، نوشیدنی…), «بسته‌بندی و یکبار مصرف» (ظروف، قاشق و چنگال، کیسه) | item lines, counterparty |
 | `staff` | «حقوق»، «اضافه‌کار و پاداش»، «بیمه کار» (سهم کارفرما)، «غذای پرسنل» | person required |
 | `operating` | «اجاره»، «انرژی» › «آب»، «برق»، «گاز»، «لجستیک»، «تعمیرات و نگهداری» (نقاشی، تاسیسات)، «شوینده و بهداشتی»، «لوازم مصرفی» (منگنه…)، «تحقیق و توسعه»، «بازاریابی»، «کارمزد بانک و پلتفرم»، «خدمات» (حسابداری، نرم‌افزار)، «بیمه اموال»، «سایر» | rent and energy: period; logistics: person = responsible |
@@ -174,12 +193,12 @@ nature. Amount and description, nothing special — exactly as the owner said.
 
 ```text
 entries(id, org_id, type: in|out|transfer|opening|adjustment|reversal,
-        occurred_on (date), recorded_at (instant), period_from?, period_to?,
+        occurred_at (instant, section 21), recorded_at (instant), period_from?, period_to?,
         site_id?, category_id?  (null only for transfer and system types),
         counterparty_party_id?, person_party_id?,   -- who was paid / who it was for or who handled it
         description, total_minor_units, currency,
-        status: posted|void   (draft reserved, section 18),
-        source_module?, source_type?, source_id?, source_version?,   -- section 11
+        status: draft|posted|void (section 14),
+        source_module?, source_type?, source_id?, source_version?,   -- section 12
         recorded_by, version, extras)
 entry_lines(id, entry_id, category_id?, description, site_id?, item_id?, quantity, unit,
             amount_minor_units)                      -- optional; one implicit line when absent
@@ -189,10 +208,11 @@ attachments(id, org_id, owner_type, owner_id, file_id, kind, caption, sha256)   
 
 - The nature is never stored on the entry; it is read from the category. Reports join the category.
 - Today's `expenses.expenses` row is an `out` entry. Its lines, extras, revisions and payment ledger
-  carry over (section 19).
+  carry over (section 26).
 - The owner's lists of fields per category («مبلغ کل», «دریافت کننده», «پرداخت کننده», «تاریخ و
   ساعت», «توضیحات», «رسیدها: عکس + توضیحات») are all core fields; a category only toggles which are
   required.
+- Every posted entry and entry line stores its valuation snapshot (section 16).
 
 ## 6. Bills, payments and spreading a payment
 
@@ -234,7 +254,8 @@ like today's paid totals. The real question is what happens when money moves out
   difference 120,000 toman".
 - The finance home shows accounts not reconciled for a while and growing differences. That is how
   the product teaches complete logging without blocking anyone.
-- Later: bank statement import matches lines to entries and proposes entries for the rest.
+- Later: bank statement import (section 20) matches lines to entries and proposes drafts for the rest.
+- Balances never include uncleared cheques; an account shows "balance" and "balance after due cheques" (section 18).
 
 **Personal accounts** (answer 3). A payment from a `personal` account means the business now owes
 the holder. Falak tracks a **current account per person** (حساب جاری): money the business owes
@@ -260,7 +281,7 @@ How tips actually appear in a restaurant, and how Falak records each:
 | Card, added to the bill on the POS | our bank account | `in` entry, nature `held_for_others`, or a field of the day close. |
 
 When it is recorded: **at the moment it happens is ideal, at the day close is enough.** The day
-close (section 15) has one "tips" field per payment method. That fits how the owner's staff work
+close (section 17) has one "tips" field per payment method. That fits how the owner's staff work
 today (paper at the end of the day) and loses nothing.
 
 Who it belongs to (answer 4 was "unknown"): every tip is either for **one person** or **shared**.
@@ -271,6 +292,8 @@ Paying out: either a separate "pay tips" `out` entry (nature `held_for_others`),
 is connected, a "tips" line in the payroll run that pays them with the salary. Either way the tips
 balance per person goes to zero, and salary stays salary.
 
+**The tip box is its own cash box** («صندوق انعام», one per site), even when the money sits in the same drawer: tips are not the business's money, so mixing them makes every cash count ambiguous. The day close counts the two boxes separately. Tips paid as food are open question 4.
+
 ## 9. Sites («مرکز») and locations
 
 - Every organization gets one site on provisioning, «مرکز اصلی». Single-site tenants never see the
@@ -279,7 +302,7 @@ balance per person goes to zero, and salary stays salary.
   inside a site. «انبار بالا» is a location of «شعبه سلمان».
 - Site types are a closed list with open names: branch (شعبه), production (کارگاه، آشپزخانه مرکزی),
   warehouse (انبار مرکزی), office (دفتر), virtual (برند آنلاین).
-- A site is an access scope (section 17), a money dimension (`site_id` on entries and lines,
+- A site is an access scope (section 23), a money dimension (`site_id` on entries and lines,
   optional: empty means the whole business) and a place for engagements (section 10).
 - Sites belong to a core module, not to inventory: finance and people need sites even when a tenant
   does not subscribe to inventory.
@@ -325,7 +348,7 @@ engagements(id, party_id, site_id?, type, position, starts_on, ends_on, insured,
 - **Names are Falak's.** Falak already keeps the display name itself (`identity.access_subjects
   .display_name`; Orbit tokens carry no name). The party becomes that source of truth.
 - **One human, several businesses**: two parties in two organizations, both linked to the same
-  Orbit subject. That is what makes the staff "Me" space possible later (section 16), without any
+  Orbit subject. That is what makes the staff "Me" space possible later (section 25), without any
   shared row between tenants.
 - Today the same idea is scattered as plain-text subject columns with no foreign key:
   `expenses.accounts.holder_subject`, `employee.subject` in the People document, `stock_movements
@@ -336,6 +359,8 @@ engagements(id, party_id, site_id?, type, position, starts_on, ends_on, insured,
 Collaboration type is on the engagement, not on the person: time-bounded, per site, with a closed
 type and open label (`full_time`, `part_time`, `hourly`, `daily`, `contractor`, `intern`,
 `partner`). The People module's employee becomes a party with an engagement and a pay profile.
+
+What a member may do (roles, scopes, field visibility) is in the IAM design doc.
 
 ## 11. Cross-module consistency (buying chicken)
 
@@ -426,6 +451,8 @@ stores a cost layer per receive and values consumption and waste (moving average
 site first; FIFO only if a tenant needs it). It emits `inventory.usage.valued`, and finance posts
 cost of goods. Before that exists, finance can report cost of goods the periodic way: opening stock
 + purchases − closing stock count, valued at last price, which is what most restaurants do on paper.
+
+**Owner decisions (round 2).** Receive («ورود کالا») is an inventory action, `inventory.receive`. A holder of `inventory.receive` sees a supplier picker with names only; identifiers and prices need `parties.sensitive.read` and `inventory.cost.read`. When billed and received quantities differ, the receive is trusted and a discrepancy opens (section 15).
 
 ## 12. Source references across modules
 
@@ -543,7 +570,7 @@ Four different things, often confused:
 
 | Entity | Rule | History |
 | --- | --- | --- |
-| Document, draft | Freely editable, deletable by its author. | Revisions (cheap, keeps "who changed the draft"). |
+| Document, draft | Freely editable; deletable by its author or a manager, audited (section 14). | Revisions (cheap, keeps "who changed the draft"). |
 | Document, posted | Editable through the revision path; each edit reverses the previous journal entry and posts the new one in the same transaction. Refused in a closed period (use a correcting document), and refused when the total drops below the amount paid (existing rule). | Revisions + restore. |
 | Document, void | Terminal. No edit, no restore; "duplicate as new" instead. | The void is the last revision. |
 | Payment | Insert-only; void once with a reason (trigger exists). | Recorded as `payment_recorded` / `payment_voided` on the document's history (exists). |
@@ -554,6 +581,10 @@ Four different things, often confused:
 | Category, money account, site | Label and notes editable; `kind`, currency and site type immutable once used. | Audit entry (before/after), no restore. |
 | Configuration (templates, field config, roles, channels) | Editable. | Audit entry; config changes are reviewed like schema (ADR-053). |
 | Day close | Editable until closed; reopening is an audited action. | Revisions. |
+| Cheque | Details editable until delivered or received; status changes only through events (section 18). | Events. |
+| Asset | Details editable; moves, status changes and disposal are events (section 19). | Events and revisions. |
+| Valuation | Never edited; recomputed only when the amount or date changes, the previous one kept (section 16). | Revisions of its record. |
+| Discrepancy | Open, then resolved or dismissed with a resolution; never deleted (section 15). | Its own record. |
 
 **Restore on a posted document** is an edit: it applies the old snapshot through the same
 validation path, appends a `restored` revision, reverses the current journal entry and posts the
@@ -586,7 +617,271 @@ rule for posted edits, DB triggers that make payments, postings and payment deta
 Later: an organization-wide activity page that merges revisions and audit entries through ports;
 "show every change to this field" search; promotion to `orbit-kit`.
 
-## 14. Ledger (hidden)
+## 14. Drafts («پیش‌نویس»)
+
+A draft is a saved entry that does not count yet: it changes no balance, report, stock or obligation, and it can be edited freely. It is posted when someone with the right permission confirms it.
+
+Where drafts come from: a staff member's quick photo of a receipt finished later by a manager; a recurring rent or bill generated each month waiting for the real amount; a supplier invoice arriving from the supplier's Falak; imported lines (POS, bank, existing software, section 20); an entry waiting for approval when approval is turned on later.
+
+Rules: a draft can be deleted by its author or a manager, and the deletion is audited (it never touched money); a draft older than 30 days is listed in "needs attention"; posting runs full validation; once posted, a record follows the edit rules (section 13) and is never deleted. Today's browser-only expense draft (local storage) becomes a server draft so it survives devices and is visible to managers.
+
+## 15. Discrepancies («مغایرت»)
+
+Owner answer: when billed and received differ, trust the receive, but it must be manageable. Every mismatch the system detects becomes one **discrepancy** record instead of an error message, a silent fix or a notification that disappears.
+
+```text
+discrepancies(id, org_id, site_id, kind, status: open|resolved|dismissed,
+              source refs (one or more), expected, actual, difference, unit,
+              detected_at, assigned_role, assignee?, due_on?,
+              resolution: kind, note, resolved_by, resolved_at, resulting refs)
+```
+
+| Kind | Detected when | Default (automatic) effect | Resolutions |
+| --- | --- | --- | --- |
+| `quantity_short` | received < billed | Payable is based on the **received** quantity × bill unit price; the difference becomes "credit expected from supplier". | Supplier credit note received; accept loss (expense) with reason; supplier will deliver the rest (keeps it open until the later receive). |
+| `quantity_over` | received > billed | Stock follows the receive; the extra has no cost yet. | Supplier will bill later; free goods (zero cost); return to supplier. |
+| `price_variance` | bill unit price differs from the agreed or last price by more than the tolerance | Information only; the bill price stands. | Accept; dispute with supplier (credit note). |
+| `unbilled_receive` | a receive has no bill after N days (default 7) | None. | Link a bill; mark "no invoice" with a substitute receipt (weighbridge slip, photo). |
+| `cash_over_short` | counted cash ≠ expected cash at day close | Adjustment entry to the cash box. | Explain (reason); assign to the cashier of that shift. |
+| `settlement_mismatch` | bank or marketplace settlement ≠ expected | None. | Correct the day close; record the fee; follow up with the platform. |
+| `reconciliation_difference` | a money account's counted balance ≠ the system balance | Adjustment entry with reason. | Find and record the missing entries, which closes it automatically. |
+| `cheque_bounced` | a cheque is marked bounced | Obligation reopens (section 18). | Replacement cheque; cash payment; legal follow-up. |
+| `asset_count_difference` | an asset count does not find an asset or finds an unknown one | None. | Found later; write off; register as a new asset. |
+
+Rules:
+
+- **Tolerance per item or category** (for example ±1 % or ±0.2 kg for chicken, which loses water weight). Inside the tolerance no discrepancy is opened; the variance is still reported.
+- **Unit conversion first.** A bill in crates and a receive in kg are compared after the item's supplier unit conversion; a missing conversion is itself a discrepancy, not a false mismatch.
+- **Self-closing.** A later receive that completes the quantity, a credit note that covers the difference, or a void of the source closes the discrepancy automatically, with the closing record as its resolution.
+- **Late facts.** A bill arriving after the month is closed posts in the open month; the discrepancy links both.
+- **Ownership.** Each kind has a default role (inventory manager for quantity, finance for price and settlement, site manager for cash). Assignment follows site scope (IAM).
+- **Visibility.** Open discrepancies appear in the module's "needs attention" strip and in one cross-module inbox. Notifications (in-app first; Telegram or SMS later) fire on open and on aging past the due date.
+- **Never a hard block.** Work continues while a discrepancy is open; only closing a period warns about open discrepancies in that period.
+
+## 16. Valuation snapshot (USD, gold and other units)
+
+Owner requirement: keep the prices of each bill, order or entry as they were, and also the equivalent value in USD, gold or other units at that moment. In a high-inflation economy, Toman totals over months are misleading; the owner wants to see real value.
+
+```text
+reference_units (platform, global): code, name, kind: currency|metal, decimals
+   e.g. USD (free-market), EUR, GOLD_18K_GRAM, EMAMI_COIN
+rate_quotes (platform, global): unit, source, quoted_at, rate_in_irr, is_manual
+org_valuation_units (tenant): which reference units this tenant keeps (default USD and GOLD_18K_GRAM)
+valuations (on each priced record): record ref, unit, rate_quote_id, rate_in_irr, equivalent_amount
+```
+
+- **Snapshot, not recomputation.** When an entry, bill line, payment, order total, day close or asset purchase is posted, Falak stores the rate used and the equivalent amount for each of the tenant's units. Later rates never change it.
+- **The rate is taken at the moment the money event happened** (`occurred_at`), not when it was typed. A backdated entry uses the rate of its own date and time.
+- **Missing or stale rates.** The latest quote at or before `occurred_at` is used; if it is older than 24 hours the valuation is marked stale. A manager can override a rate with a reason (audited).
+- **Edits.** Changing the amount or the date of an entry recomputes its valuation from the rate at the new `occurred_at`; the previous valuation stays in the entry's history.
+- **Rates are platform data**, fetched on a schedule from a configured source and shared by all tenants (each tenant reads, none writes). This is one of the network benefits: one rate feed serves everyone. Today's `exchange_rates` table becomes `rate_quotes`.
+- **Item prices.** Every bill line keeps its unit price and its valuations, so price history per item and supplier is available in Toman and in each unit ("chicken rose 40 % in Toman but 5 % in USD").
+- **Reports** can show any total in Toman or in a reference unit, summing the stored equivalents (not converting the Toman total at today's rate).
+- **Paying in a foreign currency** (rare) is a different feature: the money account's currency. The schema already separates currency and denomination; it stays out of v1.
+
+## 17. Day close and sales
+
+The day close is the one record of a site's business day. It is not a report; it is the source fact that five other things read:
+
+| Consumer | What it takes from the day close |
+| --- | --- |
+| Sales revenue | Sales per channel and per payment method, without entering orders one by one. Today this number lives on paper. |
+| Cash box balance | Expected cash = opening cash + cash sales + cash in − cash out. The counted cash is typed; the difference is over/short (a discrepancy, section 15). This is the main theft and error control in a restaurant. |
+| Bank and POS matching | Card sales per terminal are what the bank should settle tomorrow; a mismatch is a discrepancy. |
+| Tips | Tips per payment method create money held for staff (nature `held_for_others`). |
+| Marketplace receivables | Snappfood and Delino sales are money owed to us until the platform settles, minus commission. |
+
+Rules: one day close per site and business date; the business date follows the site's cut-off hour (default 04:00), so a night that runs past midnight is one day; a closed day is locked and reopening is audited; a day close and itemized orders never both feed revenue for the same site and day. Phase 1 input is the final numbers read from Hami (Qaren) and Sepidz (Salman); import comes later (section 20).
+
+### 17.1 Orders, channels and payment methods
+
+- **Orders are optional**: a tenant without a POS can record orders one by one; a day close can then
+  be built from them. A tenant can switch at any time. Never both for the same site and day: a site
+  day is either summary or itemized.
+- **Channels** (delivery types, managed by the admin): closed kind (`dine_in`, `takeaway`,
+  `own_delivery`, `marketplace`, `online`) with open names. A marketplace channel names its party
+  (Snappfood, Delino), commission and settlement delay.
+- **Payment methods are a closed list**: cash, card on POS, card to card, bank transfer (paya,
+  satna, pol), cheque, online gateway, marketplace, wallet, other. Owners do **not** add methods
+  (answer 6): reports, reconciliation and integrations depend on knowing what a method is. Owners add
+  **money accounts** (this POS terminal, that card, our Snappfood account) and **channels**, and
+  those are where integrations attach (a POS terminal account with a bank API, a marketplace account
+  with its settlement API). A new method is a Manova release, which is rare.
+
+## 18. Cheques («چک»)
+
+### 18.1 Iranian context the model must follow
+
+- Since the cheque law amendment (قانون اصلاح قانون صدور چک، ۱۳۹۷), fully in force from ۱۴۰۰, every
+  new cheque must be **registered in Sayad** (سامانه صیاد) by the drawer, **confirmed** by the
+  named payee, and any **transfer** to another person is also registered in Sayad. Paper endorsement
+  (ظهرنویسی) of a Sayad cheque no longer transfers it. Bearer cheques (در وجه حامل) are not allowed.
+- Each cheque leaf has a 16-digit **Sayad ID** (شناسه صیادی), unique nationally, plus the printed
+  serial and the bank and branch. Falak stores and validates it (16 digits); it does **not** talk to
+  Sayad in v1; staff do the Sayad steps in their bank app and tick them in Falak.
+- Clearing happens through the bank (چکاوک) after the cheque is deposited for collection
+  (واگذاری به بانک) on or after the due date. A bounced cheque gets a **certificate of non-payment**
+  (گواهی عدم پرداخت) from the bank.
+- **Guarantee cheques** (چک ضمانت / تضمین) are given or taken as security (to a landlord, from an
+  employee or a franchisee). They are not payments and never move money unless enforced.
+
+### 18.2 Entities
+
+```text
+cheque_books(id, org_id, money_account_id, bank_code, series, first_serial, leaf_count,
+             received_on, status: active|finished|cancelled)                 -- «دسته چک»
+cheques(id, org_id, direction: issued|received, purpose: payment|guarantee,
+        sayad_id (16), serial, bank_code, branch?, cheque_book_id?,           -- issued from a book
+        money_account_id?,                    -- issued: our account it draws on; received: account deposited to
+        drawer_party_id?, payee_party_id?,    -- received: drawer = customer/third party; issued: payee
+        amount_minor_units, currency, issue_date, due_date,                   -- «تاریخ صدور»، «تاریخ سررسید»
+        sayad_registered_at?, sayad_confirmed_at?,
+        status, status_at, replaces_cheque_id?, note, extras, version)
+cheque_events(id, cheque_id, kind, occurred_at, actor_subject, from_status, to_status,
+              party_id?, money_account_id?, amount_minor_units?, note)        -- append-only
+```
+
+Attachments (core): front and back photo of the cheque, the Sayad confirmation screenshot, the
+non-payment certificate.
+
+### 18.3 How a cheque relates to payments and obligations
+
+- A **payment cheque** is a payment with `method = cheque` and `cheque_id`. It allocates to
+  obligations like any payment (section 6), but its money moves **only when it clears**:
+  - Issued: on delivery the obligation to the supplier is settled and a liability «چک‌های پرداختنی»
+    takes its place; on clearing, money leaves the bank account and the liability closes.
+  - Received: on receipt the customer's receivable is settled and an asset «چک‌های دریافتنی (اسناد
+    در جریان)» appears; on clearing, money enters the deposit account.
+- Account balances and reconciliation therefore never include an uncleared cheque. The account page
+  shows "balance" and "balance after due cheques" separately.
+- **Partial payment by cheque** is normal: a 40,000,000 bill paid with one 25,000,000 cheque and
+  cash; allocations handle it.
+- **Guarantee cheques** have no payment, no allocation and no ledger posting; they are a register
+  with a party, an amount, a reason (`rent_deposit`, `employment`, `contract`) and an expected return
+  date. They appear in the party's page and in a «چک‌های ضمانت» list.
+
+### 18.4 Statuses and transitions
+
+Issued cheques (چک پرداختنی):
+
+| Status | fa | From | Money effect |
+| --- | --- | --- | --- |
+| `drafted` | ثبت در فلک | (new leaf from a book) | none |
+| `registered` | ثبت در صیاد | drafted | none |
+| `delivered` | تحویل‌شده | registered | obligation settled; cheques payable up |
+| `cleared` | پاس‌شده | delivered | bank account down; cheques payable down |
+| `bounced` | برگشت‌خورده | delivered | obligation reopens; cheques payable down |
+| `cancelled` | ابطال‌شده | drafted, registered | none (leaf voided, kept in the book) |
+| `returned` | عودت‌شده | delivered, bounced | payment voided; obligation reopens unless replaced |
+
+Received cheques (چک دریافتنی):
+
+| Status | fa | From | Money effect |
+| --- | --- | --- | --- |
+| `received` | دریافت‌شده | (new) | receivable settled; cheques in hand up |
+| `confirmed` | تایید در صیاد | received | none |
+| `deposited` | واگذار به بانک | confirmed | none (in collection) |
+| `cleared` | وصول‌شده | deposited | deposit account up; cheques in hand down |
+| `bounced` | برگشتی | deposited | receivable reopens; cheques in hand down |
+| `transferred` | انتقال‌یافته | confirmed | used as our payment to a supplier: Sayad transfer registered; the supplier's obligation is settled; cheques in hand down |
+| `returned` | عودت به صادرکننده | received, confirmed, bounced | payment voided; receivable reopens unless replaced |
+
+Every transition is an event; no status is edited directly. A wrong transition is undone by a
+reverse event with a reason, never by editing history.
+
+### 18.5 Bounce handling
+
+1. Mark `bounced` with the bank's reason and the date; attach the non-payment certificate.
+2. The linked payment is reversed (ledger reversal), so the supplier's bill or the customer's
+   receivable is open again; nothing else is edited.
+3. Bank bounce fees are an `operating` entry (category «کارمزد بانک») linked to the cheque.
+4. Follow-up: a note field and a due-for-follow-up date; legal steps stay outside Falak.
+5. **Replacement cheque:** a new cheque with `replaces_cheque_id`; the old one moves to `returned`.
+
+### 18.6 Calendar and reminders
+
+- A **cheque calendar** («سررسید چک‌ها») per money account and site: issued and received cheques by
+  Jalali due date, with running "balance after cheques" for issued ones. This is the cash-flow view
+  owners ask for most.
+- Reminders on the finance home: issued cheques due in 3 days whose account balance is short;
+  received cheques due today not yet deposited; delivered cheques not yet registered in Sayad;
+  guarantee cheques past their return date.
+
+### 18.7 Corner cases
+
+| Case | Handling |
+| --- | --- |
+| Due date before issue date | Refused. |
+| Due date in a closed period | Allowed; the clearing posts in the period it clears. |
+| Lost or stolen leaf (issued) | `cancelled` with reason; attach the bank's stop notice. |
+| Stop payment by drawer (received) | Shown as `bounced` with reason «دستور عدم پرداخت». |
+| Third-party cheque received (drawer ≠ customer) | `drawer_party_id` ≠ counterparty; both shown. |
+| Cheque for a deposit or rent | Payment cheque with the matching category (`financing` for رهن/ودیعه, `operating` for rent). |
+| Cheque in foreign currency | Allowed with `currency`; cleared amount in IRR recorded at clearing. Rare; no conversion logic in v1. |
+| Same Sayad ID entered twice | Refused (unique per organization). |
+| Cheque book finished or cancelled | No new leaves; existing cheques unaffected. |
+| A cleared issued cheque was actually bounced later (bank error) | Reverse event `cleared → bounced` with reason, owner permission only. |
+
+### 18.8 Permissions
+
+| Permission | Purpose |
+| --- | --- |
+| `finance.cheques.read` | See cheques and the calendar (site-scoped by the money account's site). |
+| `finance.cheques.write` | Create, attach, register Sayad steps, deliver, deposit. |
+| `finance.cheques.settle` | Mark cleared, bounced, returned, transferred. |
+| `finance.cheques.cancel` | Cancel issued leaves. |
+| `finance.cheque_books.manage` | Add and close cheque books. |
+| `finance.guarantees.manage` | Guarantee cheque register. |
+
+### 18.9 Scope
+
+- **v1:** issued and received payment cheques with the lifecycles above; cheque books; guarantee
+  register; Sayad fields as manual ticks; photos; calendar and reminders; bounce and replacement.
+- **Later:** Sayad or bank integration (status sync); printing cheque leaves; cheque reports for the
+  accountant export; promissory notes (سفته), which can reuse the guarantee register.
+
+## 19. Assets
+
+Assets («اموال و تجهیزات») are a **separate module** with its own entitlement `assets`. The full design is in `2026-11-27-assets-module.md`. What the money model relies on:
+
+- **Asset or stock.** An asset is one identified, durable thing used for more than a year whose cost is at or above the organization's capitalization threshold (a setting, default 10,000,000 toman, which only drives a suggestion). Cheap interchangeable smallwares (glasses, cutlery) stay inventory quantities; breakage is a `waste` movement.
+- **From a bill.** A bill line in a category of nature `assets` (or with «ثبت به‌عنوان دارایی» ticked) creates draft assets in the assets module through an event; a manager completes tag, location and serial. The money is already posted by the bill.
+- **Repairs vs improvements.** A repair is `operating`; an improvement that adds life or capacity is `assets` and adds to the asset's cost. The bill line's nature decides; the assets module never posts money.
+- **Disposal.** A sale emits an event; finance proposes an `in` entry of nature `assets` with the buyer as counterparty. Depreciation is deferred; asset classes already carry useful life so it can be added later without changing asset data.
+- **Valuation.** The asset keeps its acquisition cost with the valuation snapshot of its acquisition moment (section 16).
+- **Removable.** If owners reject the module, it is turned off or removed without touching finance or inventory tables; bills of nature `assets` stay valid.
+
+## 20. Imports and integrations
+
+Owner answers: POS integration is deferred; later Falak may connect to the restaurant's existing web-based finance and POS software, for example by reading the requests their web app makes.
+
+One import pipeline serves every source, so each new integration is an adapter, not a new feature:
+
+```text
+source adapter (CSV upload, browser extension, partner API, bank statement)
+  → import batch (source, account, period, file or payload, idempotency key)
+  → staged lines (raw values, mapping result, suggested match)
+  → user review: accept as draft, match to an existing record, or skip
+  → drafts → posted records (normal rules, permissions, valuations)
+```
+
+- Every imported line carries its external id, so importing the same day twice creates nothing new.
+- Imported data always lands as drafts or matches, never as posted money without a person's confirmation in v1.
+- A browser extension that reads another web app's traffic runs in the user's browser with the user's own session to that app; it sends Falak only the mapped lines, through a scoped integration key (IAM). Fragility is expected (the other app can change), so the adapter is versioned and fails into "needs attention", never into wrong data. Check each vendor's terms before shipping an adapter.
+
+## 21. Date and time
+
+Owner note: some pickers need the hour too.
+
+| Field kind | Stored as | Picker | Examples |
+| --- | --- | --- | --- |
+| A moment something happened | `timestamptz` (UTC), shown in Asia/Tehran | Jalali date **and time**, default now, quick "today" / "yesterday" keep the time | entry `occurred_at`, payment `paid_at`, receive time, cheque received/handed over at, asset acquired at |
+| A calendar day | `date` | Jalali date only | due date, cheque due date (سررسید), business date of a day close, period from/to |
+| A month or year | Jalali year and month | month picker | fiscal period, bill period (برق مهر) |
+
+Valuation snapshots, day attribution and "today" all use the moment's Tehran date. A list filter by date uses whole Tehran days (already the API rule).
+
+## 22. Ledger (hidden)
 
 Every posted entry, payment and transfer writes a balanced journal entry to a seeded chart of
 accounts. Users never see debit and credit. The chart maps the ten natures and the money accounts to
@@ -600,25 +895,28 @@ personal accounts) only come together in double entry. Retrofitting it onto mont
 data means reclassifying every row by hand. The ledger is internal to finance and can ship in the
 second phase, as long as entries already carry nature (through category), accounts and sites.
 
-## 15. Sales: day close, orders, channels, methods
+## 23. Permissions
 
-- **Day close is the default** (answer 5): per site and business date, totals per channel and per
-  payment method, tips per method, sales corrections, cash counted. It replaces the paper sheet
-  one-for-one. Business date follows a cut-off hour, so a night open past midnight is one day.
-- **Orders are optional**: a tenant without a POS can record orders one by one; a day close can then
-  be built from them. A tenant can switch at any time. Never both for the same site and day: a site
-  day is either summary or itemized.
-- **Channels** (delivery types, managed by the admin): closed kind (`dine_in`, `takeaway`,
-  `own_delivery`, `marketplace`, `online`) with open names. A marketplace channel names its party
-  (Snappfood), commission and settlement delay.
-- **Payment methods are a closed list**: cash, card on POS, card to card, bank transfer (paya,
-  satna, pol), cheque, online gateway, marketplace, wallet, other. Owners do **not** add methods
-  (answer 6): reports, reconciliation and integrations depend on knowing what a method is. Owners add
-  **money accounts** (this POS terminal, that card, our Snappfood account) and **channels**, and
-  those are where integrations attach (a POS terminal account with a bank API, a marketplace account
-  with its settlement API). A new method is a Manova release, which is rare.
+The permission model, the role templates and the one permission catalog are in the IAM design doc (`2026-11-27-iam-design.md`). Rules this document depends on:
 
-## 16. Network effects
+- Every money record carries a site; site-scoped grants filter lists and refuse writes outside the site.
+- Sensitive fields (cost and supplier prices, salaries and payroll-sourced amounts, card numbers, IBANs, national codes, asset cost) are masked server-side unless the caller holds the unmasking permission.
+- Amount limits on money-moving grants (for example a cashier recording petty-cash expenses up to a limit).
+- The web renders pages, fields and actions from the server's capability manifest and per-record `allowed_actions`; the server enforces every call.
+
+## 24. Not built now, and why the design still allows it
+
+| Feature | Why not now | Seam that keeps it possible |
+| --- | --- | --- |
+| Legal entities | Matters only for separate official books per registered company. Falak does not file taxes. | Add `legal_entity_id` with one default per organization later; a backfill. |
+| Second approver | Not needed now (answer 10). | Drafts (section 14): a rule can later keep entries above an amount as drafts until someone with `finance.entries.post` posts them. |
+| VAT | Matters only if the tenant charges VAT on receipts. | A tax field on the day close and on entry lines; a VAT liability account in the ledger. |
+| Depreciation | Needs the ledger and owner agreement on method. | Asset classes carry useful life and method (section 19). |
+| Sayad or bank integration for cheques | Manual ticks are enough to start. | Sayad fields and events exist (section 18). |
+| POS and existing-software adapters | Deferred by the owner (answer 18). | Import pipeline (section 20). |
+| Teams, second factor, session list | IAM phases 3 and 4. | IAM design doc. |
+
+## 25. Network effects
 
 Inside the product (owner's meaning): one fact, recorded once, appears consistently in every module
 that cares — buying chicken in stock and in money, a payroll run in people and in money, a day close
@@ -628,49 +926,9 @@ Across businesses (revision 1, kept): accountants serving many tenants; supplier
 arrives as the buyer's draft bill; staff with one "Me" space across employers; templates and
 benchmarks built on standard categories. All consent-based; no shared rows.
 
-## 17. IAM assessment
+One platform rate feed serves every tenant's valuation snapshots (section 16).
 
-Scout of `apps/api/internal/modules/identity` and `orbit/orbit-auth/authorization`, verified in
-`permissions.go`.
-
-What is solid:
-
-- Permissions are declared in code (`permissions.go`, 25 keys, `<module>.<noun>.<verb>`), listed by
-  `GET /api/v1/iam/permissions`; unknown keys are refused.
-- **Tenants can define custom roles today.** `POST/PATCH/DELETE /api/v1/iam/roles` with
-  `iam.roles.manage`, which Owner and Admin both hold (`adminRolePermissions`). The web has a role
-  editor at `/org/roles`. System roles are seeded from code and read-only.
-- Assignments are `(org, subject, role, scope)`; `orbit-auth/authorization` `rbac.Check` is
-  default-deny.
-- No escalation: a grant needs every permission of the role (`CanGrant`); privileged permissions
-  (`iam.*`, `users.*`) need `users.admins.manage`; the last owner and last admin cannot be removed.
-- Every access change is audited in `identity.iam_audit` (append-only), readable through
-  `GET /api/v1/iam/audit`.
-- Entitlement before permission (`entitlements/middleware.go`, `403 module_not_enabled`).
-
-Gaps this design needs closed:
-
-| Gap | Needed for | Proposal |
-| --- | --- | --- |
-| Only scope type `location`; scope enforced only in inventory | Site managers | Add scope type `site`; a site scope covers its locations; enforce it in finance, sales and people reads and writes. |
-| No groups | Not needed yet | Roles already are the "group of permissions". A "group of people" (all cashiers of Salman) adds value only with many members; defer. |
-| Permission catalog is coarse for money (`expenses.*`) | Section 18 permissions | Rename to `finance.*` with aliases, add the new keys. |
-| Two write paths (legacy `/admin/users/...` and `/iam/assignments`) | Hygiene | Retire the legacy routes (separate issue). |
-| Payroll amounts visible through payments | Salary privacy | Mask payroll-sourced amounts and persons unless the caller holds `people.payroll.read`. |
-| No deny rules, inheritance or wildcards | — | Deliberately absent; keep it that way. |
-
-## 18. Not built now, and why the design still allows it
-
-| Feature | Why not now | Seam that keeps it possible |
-| --- | --- | --- |
-| **Legal entities** | Only matters for official, separate books per registered company (separate economic codes per branch). Falak does not file taxes. | Add `legal_entity_id` with one default per organization later; a backfill, not a redesign. |
-| **Second approver** (answer 10) | Not needed; adds friction. | `entries.status` reserves `draft`. Approval later is a rule "these entries start as draft until someone with `finance.entries.post` posts them". Nothing else changes. |
-| **Equipment threshold** (answer 7) | Was about this: a 200,000,000 toman fridge is used for years, so accountants count it as an asset, not as one month's cost; a 300,000 ladle is just a cost. The threshold is the amount where one becomes the other. The `assets` nature already lets the user say "this is equipment"; the threshold would only be an automatic suggestion. | A per-tenant suggestion setting later; depreciation later. |
-| **VAT** (answer 11) | Matters only if the tenant charges VAT on its receipts. Then the VAT part of sales is not the business's money. | A `tax` field on the day close and on entry lines; a VAT liability account in the ledger. |
-| **Cheques** | Real in Iran, but a lifecycle of its own. | Method `cheque` exists; a cheque record with due date and status attaches to a payment later. |
-| **Groups in IAM** | See section 17. | Assignments can later name a group as subject. |
-
-## 19. Migration from today
+## 26. Migration from today
 
 Today's data is seeded and fake (answer 2), so migration can be direct rather than defensive.
 
@@ -685,39 +943,57 @@ Today's data is seeded and fake (answer 2), so migration can be direct rather th
 | Inventory locations | Each gets `site_id` of the organization's «مرکز اصلی». |
 | People JSON document employees (`subject?`) | Parties + engagements; pay profile stays in People. |
 | `/api/v1/expenses`, `/accounts`, `/providers` | Kept as aliases for one release. |
+| `expenses.currencies`, `currency_denominations`, `exchange_rates` (IRR only, unused) | Platform `reference_units` and `rate_quotes` (section 16); currency and denomination stay for amounts. |
+| Browser-only expense draft (local storage) | Server draft (section 14). |
+| Purchase and payment dates saved at 12:00 UTC | `occurred_at` and `paid_at` with the real time (section 21). |
 
-## 20. ADRs: what they are and what the owner decides
+## 27. Phasing
 
-An ADR (architecture decision record) is a one-page file in `docs/decisions/` that records one
-decision: the context, the decision, the alternatives rejected and the consequences. Falak already
-has them (ADR-052 module boundaries, ADR-053 tenant fields). Agents and developers read the
-one-line rule of each ADR before changing code, so a decision written as an ADR stays decided.
+Each phase ships something used daily; none needs the next. IAM has its own phases (IAM doc); its phase 1 (site scope, catalog, `finance.*` rename) is a prerequisite of money phase 1.
 
-The owner does not write them. The owner says **accept, change or reject** for each decision below;
-the engineer then writes the ADR text and its enforcing test.
+| Phase | Ships |
+| --- | --- |
+| 1 Foundations | Sites and site scope; party directory; money accounts (cash boxes incl. tip box, cards, personal, petty cash); categories with natures and the restaurant template; captioned attachments; date and time capture (section 21); server drafts. |
+| 2 Entries and payments | In, out, transfer; spreading a payment across bills and prepayments; reconciliation and adjustments; current accounts; valuation snapshot with the rate feed; discrepancies inbox. |
+| 3 Cheques | Issued and received cheques, cheque books, guarantee register, calendar and reminders. |
+| 4 Ledger | Postings, period close, profit and loss, cash per account, reports by category, site and recorder. |
+| 5 Sales | Channels, day close with tips, corrections and cash count; optional orders. |
+| 6 Assets module | Classes, assets with QR tags, drafts from bill lines, moves, repairs, counts, disposal. |
+| 7 Payroll bridge | Payslips post, salary and insurance payouts, hourly couriers, advances, tips payout. |
+| 8 Purchases across modules | Bill-first and receive-first paths, links, quantity and price discrepancies. |
+| 9 Imports | Import pipeline and the first adapter (POS daily report or bank statement). |
+
+## 28. ADRs: what they are and what the owner decides
+
+An ADR (architecture decision record) is a one-page file in `docs/decisions/` that records one decision: context, decision, rejected alternatives and consequences. Falak already has them (ADR-052 module boundaries, ADR-053 tenant fields). The owner does not write them; the owner says **accept, change or reject** for each decision, and the engineer writes the ADR and its enforcing test.
 
 | Proposed ADR | Decision |
 | --- | --- |
 | Entries, natures and categories | One entry shape; 3 entry types; 10 closed natures; tenant categories carry a nature and only toggle core fields (extends ADR-053). |
 | Sites | «مرکز» is core org structure; every location belongs to one site; site is an access scope and a money dimension. |
 | Parties | A Falak core party directory, separate from Orbit Auth; linked to accounts only through invitations; engagements carry collaboration type. |
-| Cross-module facts | Each module commits its own fact plus an outbox event; the other side consumes it idempotently (inbox table) and keeps its own links; no cross-module transaction; every derived record names its source (extends ADR-052). |
+| Cross-module facts | Each module commits its own fact plus an outbox event; consumers are idempotent and keep their own links; no cross-module transaction (extends ADR-052). |
+| Edit, drafts and history | Edit, void and immutability rules per entity; drafts never count; the shared revisions mechanism. |
+| Discrepancies | Every detected mismatch is a discrepancy record with an owner and a resolution; never a silent fix or a hard block. |
+| Valuation snapshot | Every priced record stores its equivalents in the tenant's reference units at the moment of the event; rates are platform data. |
+| Cheques | Money moves only at clearing; obligations settle at delivery or receipt; guarantee cheques are a register. |
+| Assets module | A separate module with its own entitlement; finance keeps the money, assets keeps the things. |
 | Ledger | Hidden double entry; Jalali fiscal periods for every tenant; period locks. |
-| Edit and history rules | Which records are editable, versioned, void-only or immutable; the shared revisions mechanism. |
+| IAM | Site scope with containment; permission metadata; capability manifest; amount limits and expiry; no wildcards or deny rules (IAM doc). |
 
-## 21. Open questions
+## 29. Open questions
 
-1. Day close: is one cut-off hour per site enough (for example 04:00)?
-2. Tips: should the tip box («صندوق انعام») be a separate cash box, or a part of the main cash box?
-3. Should staff (not only managers) be able to record `out` entries from their phone, for example
-   small purchases from petty cash?
-4. Is there any POS in use today whose daily report could be imported?
-5. Should shift staff be able to record a receive with a supplier (receive-first path), or only managers?
-6. When a delivered quantity differs from the bill, should the default resolution be "trust the receive" (credit note) or "trust the bill" (inventory adjustment)?
-7. May a draft document be deleted by its author, or should even drafts only be voided?
-8. Is periodic cost of goods (month-end stock count × last price) acceptable for the first reports, before perpetual valuation exists?
+1. Is one cut-off hour per site enough for the business date (default 04:00)?
+2. Is month-end cost of goods (opening stock + purchases − closing count, at last price) acceptable for the first reports?
+3. A purchase with no receipt at all: allowed, or is at least one photo required?
+4. Tips paid as food: only noted, or recorded as staff food (the food leaves stock and the tip balance drops by its menu value)?
+5. How and how often does Delino settle online sales, and what is its commission?
+6. Which reference units should Fryto keep beside Toman: USD and 18-karat gold per gram (default), or also the Emami coin or EUR? Which rate source does the owner trust?
+7. Should a site manager be able to invite staff for their own site without the owner? (IAM doc)
+8. Default amount limit for cashiers recording petty-cash expenses? (IAM doc)
+9. Assets: is a capitalization threshold of 10,000,000 toman right for Fryto?
 
-## 22. Files this work touches
+## 30. Files this work touches
 
 API (`apps/api`):
 
@@ -743,7 +1019,11 @@ Web (`apps/web`):
 
 Packages: `packages/people/src/domain/types.ts`, `packages/core/src`.
 
-Docs: `docs/flows/finance/*`, `docs/ui/decisions.md`, `docs/decisions/` (new ADRs),
+New modules and services: `internal/modules/assets/`, `internal/modules/sales/`, a platform rate feed (`reference_units`, `rate_quotes`), discrepancy records per module with one inbox, the import pipeline.
+
+Web: one page and form builder reading the capability manifest (IAM doc); a Jalali date and time picker in `@manovaspace/ui` (the kit has `WheelDatePicker` without time and a Gregorian `DateTimePicker`); `ExpenseWizard.tsx`, `expense-edit.ts` and `PaymentSheet.tsx` stop forcing 12:00 UTC.
+
+Docs: `docs/design/2026-11-27-iam-design.md`, `docs/design/2026-11-27-assets-module.md`, `docs/flows/finance/*`, `docs/ui/decisions.md`, `docs/decisions/` (new ADRs),
 `apps/api/docs/modules/expenses.md`; handbook `clients/manova/products/falak/modules/finance.md`,
 `modules/people.md`, `architecture.md`, `tenancy-and-access.md`, `orbit/architecture/events.md`
 (Falak events are missing from the catalog).
