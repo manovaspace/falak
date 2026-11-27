@@ -104,9 +104,9 @@ export const FONT_MONO = {
 export const ARBITRARY_PX = {};
 export const HEX_COLOR = {
   "lib/branding/palette.ts": {
-    count: 7,
+    count: 3,
     reason:
-      "brand palette maths: the default brand colour, white/black/surface anchors for contrast calculation",
+      "brand palette maths: the default brand colour and white/near-black anchors for contrast calculation",
   },
   "lib/i18n.tsx": {
     count: 2,
@@ -378,7 +378,7 @@ export const KIT_LOOK_OVERRIDE = {
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
   "components/branding/BrandSettingsPage.tsx": {
-    count: 16,
+    count: 13,
     reason:
       "pre-ADR-078 look classes on kit components (min-h-11, size-4, font-mono, size-11, …)",
     issue: "https://github.com/manovaspace/falak/issues/438",

@@ -12,8 +12,8 @@
   "dependencies": {
     "@falak/core": "workspace:*",
     "@falak/people": "workspace:*",
-    "@manovaspace/tokens": "file:/tmp/manovaspace-tokens-1.1.0.tgz",
-    "@manovaspace/ui": "file:/tmp/manovaspace-ui-1.18.0.tgz",
+    "@manovaspace/tokens": "file:/tmp/manovaspace-tokens-v2.tgz",
+    "@manovaspace/ui": "file:/tmp/manovaspace-ui-v2.tgz",
     "@manovaspace/versioning": "workspace:*",
     "@tanstack/react-query": "^5.105.1",
     "react": "catalog:",

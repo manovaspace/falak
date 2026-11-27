@@ -1,8 +1,9 @@
 import { TokenProvider } from "@manovaspace/ui";
+import { OrbitTokensHead } from "@manovaspace/ui/server";
 import type { Metadata, Viewport } from "next";
 import { Vazirmatn } from "next/font/google";
 import { DEFAULT_BRAND_PRIMARY } from "../lib/branding/palette";
-import { tokens } from "../lib/tokens.generated";
+import { brandTokens } from "../lib/tokens.generated";
 import "./globals.css";
 import { Providers } from "./providers";
 
@@ -56,7 +57,11 @@ export default function RootLayout({
         <script dangerouslySetInnerHTML={{ __html: brandingBootstrap }} />
       </head>
       <body className={vazirmatn.className}>
-        <TokenProvider initialTokens={tokens} overridePath="/theme.json">
+        <OrbitTokensHead tokens={brandTokens} />
+        <TokenProvider
+          brandTokens={brandTokens}
+          overridePath="/brand.tokens.json"
+        >
           <Providers>{children}</Providers>
         </TokenProvider>
       </body>

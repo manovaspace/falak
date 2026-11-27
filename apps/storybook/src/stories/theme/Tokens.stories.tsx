@@ -15,6 +15,14 @@ import {
 } from "@manovaspace/ui";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 
+const CHART_SWATCHES = [
+  "--chart-1",
+  "--chart-2",
+  "--chart-3",
+  "--chart-4",
+  "--chart-5",
+] as const;
+
 const TOKEN_SWATCHES = [
   {
     name: "--primary",
@@ -136,33 +144,19 @@ function TokensGallery() {
               </span>
             </div>
             <div className="flex flex-wrap gap-2">
-              <span
-                className="rounded-full px-3 py-1 text-xs font-semibold"
-                style={{
-                  background: "var(--avatar-green-soft)",
-                  color: "var(--avatar-green-ink)",
-                }}
-              >
-                Sage
-              </span>
-              <span
-                className="rounded-full px-3 py-1 text-xs font-semibold"
-                style={{
-                  background: "var(--avatar-blue-soft)",
-                  color: "var(--avatar-blue-ink)",
-                }}
-              >
-                Blue
-              </span>
-              <span
-                className="rounded-full px-3 py-1 text-xs font-semibold"
-                style={{
-                  background: "var(--avatar-rose-soft)",
-                  color: "var(--avatar-rose-ink)",
-                }}
-              >
-                Rose
-              </span>
+              {CHART_SWATCHES.map((token) => (
+                <span
+                  key={token}
+                  dir="ltr"
+                  className="inline-flex items-center gap-1.5 rounded-md border border-border bg-card px-2.5 py-1 text-xs font-semibold text-card-foreground"
+                >
+                  <span
+                    className="size-3 rounded-full border border-border"
+                    style={{ background: `var(${token})` }}
+                  />
+                  {token}
+                </span>
+              ))}
             </div>
           </CardContent>
         </Card>

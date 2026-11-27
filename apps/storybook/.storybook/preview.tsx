@@ -6,7 +6,7 @@ import { queryClient } from "@falak/web/lib/data/query-client";
 import { I18nProvider, type Locale } from "@falak/web/lib/i18n";
 import { KitLocaleBridge } from "@falak/web/lib/kit-locale";
 import { ShellTitleProvider } from "@falak/web/lib/shell-title";
-import { tokens } from "@falak/web/lib/tokens.generated";
+import { brandTokens } from "@falak/web/lib/tokens.generated";
 import { DirectionProvider, TokenProvider } from "@manovaspace/ui";
 import { withThemeByClassName } from "@storybook/addon-themes";
 import type { Preview } from "@storybook/react-vite";
@@ -128,7 +128,7 @@ const preview: Preview = {
           dir={dir}
           className="min-h-screen bg-background text-foreground"
         >
-          <TokenProvider initialTokens={tokens}>
+          <TokenProvider brandTokens={brandTokens}>
             <DirectionProvider direction={dir}>
               <QueryClientProvider client={queryClient}>
                 {context.parameters.falakStandaloneLayout ? (

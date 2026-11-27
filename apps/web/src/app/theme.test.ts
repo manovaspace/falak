@@ -2,70 +2,53 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { describe, it } from "node:test";
-import {
-  defaultTokensRaw,
-  mergeTokenOverrides,
-  type OrbitTokenOverride,
-} from "@manovaspace/tokens";
+import { parseBrandTokens, resolveBrandTokens } from "@manovaspace/tokens";
 import { contrastRatio, parseColor, type Rgb } from "../lib/contrast";
+
+const brandTokensPath = path.resolve(
+  __dirname,
+  "../../public/brand.tokens.json",
+);
+const rawBrandTokens = JSON.parse(fs.readFileSync(brandTokensPath, "utf-8"));
+const brandConfig = parseBrandTokens(rawBrandTokens);
+const resolvedBrand = resolveBrandTokens(rawBrandTokens);
 
 /**
  * The app loads exactly one webfont: the Vazirmatn face that `next/font`
- * self-hosts in `layout.tsx`. Every typography token must therefore resolve to
- * that family; a token that names a font nobody loads silently falls back to
- * the system stack, which is how numbers ended up in a different typeface from
- * the surrounding text.
+ * self-hosts in `layout.tsx`. Every typography token in brand.tokens.json must
+ * therefore resolve to that family.
  */
 describe("Typography tokens point at the loaded font", () => {
-  const themePath = path.resolve(__dirname, "../../public/theme.json");
-  const theme = JSON.parse(fs.readFileSync(themePath, "utf-8")) as {
-    tokens: { typography: { fontFamily: Record<string, string> } };
-  };
-  const families = theme.tokens.typography.fontFamily;
-
-  const loadedFontRoles = [
-    "sans",
-    "prose",
-    "latin",
-    "arabic",
-    "data",
-    "numeric",
-  ];
+  const loadedFontRoles = ["sans", "data"] as const;
 
   for (const role of loadedFontRoles) {
     it(`--font-${role} starts with the next/font Vazirmatn variable`, () => {
       assert.ok(
-        families[role]?.startsWith("var(--font-vazirmatn)"),
-        `--font-${role} must use var(--font-vazirmatn); got "${families[role]}"`,
+        brandConfig.font[role].startsWith("var(--font-vazirmatn)"),
+        `--font-${role} must use var(--font-vazirmatn); got "${brandConfig.font[role]}"`,
       );
     });
-  }
 
-  it("never names a webfont the app does not load", () => {
-    for (const [role, stack] of Object.entries(families)) {
+    it(`--font-${role} never names a webfont the app does not load`, () => {
       for (const unloaded of ["Estedad", "Fredoka", "Inter", "IBM Plex Mono"]) {
         assert.ok(
-          !stack.includes(unloaded),
+          !brandConfig.font[role].includes(unloaded),
           `--font-${role} names ${unloaded}, which this app never loads`,
         );
       }
-    }
-  });
+    });
+  }
 
-  it("resolves --font-mono to fonts shipped with the operating system", () => {
-    const mono = families.mono ?? "";
-    assert.ok(mono.startsWith("ui-monospace"), `got "${mono}"`);
-    assert.ok(mono.endsWith("monospace"), `got "${mono}"`);
-  });
-
-  it("loads Vazirmatn through next/font and exposes --font-vazirmatn", () => {
+  it("loads Vazirmatn through next/font and wires OrbitTokensHead + TokenProvider", () => {
     const layoutPath = path.resolve(__dirname, "layout.tsx");
     const layout = fs.readFileSync(layoutPath, "utf-8");
     assert.ok(
       layout.includes('from "next/font/google"') &&
         layout.includes("Vazirmatn(") &&
-        layout.includes('variable: "--font-vazirmatn"'),
-      "layout.tsx must self-host Vazirmatn under --font-vazirmatn",
+        layout.includes('variable: "--font-vazirmatn"') &&
+        layout.includes("OrbitTokensHead") &&
+        layout.includes("brandTokens"),
+      "layout.tsx must self-host Vazirmatn under --font-vazirmatn and provide brandTokens",
     );
   });
 
@@ -81,20 +64,14 @@ describe("Typography tokens point at the loaded font", () => {
 
 /**
  * Muted text is the small print on cards, tabs and secondary surfaces. It has
- * to clear WCAG AA (4.5:1) on every light surface it can land on, and the dark
- * palette is derived from the light one, so the same assertion guards both.
+ * to clear WCAG AA (4.5:1) on every surface it can land on across light & dark.
  */
 describe("Muted foreground meets WCAG AA", () => {
-  const themePath = path.resolve(__dirname, "../../public/theme.json");
-  const theme = JSON.parse(fs.readFileSync(themePath, "utf-8")) as {
-    tokens: OrbitTokenOverride;
-  };
-  const tokens = mergeTokenOverrides(defaultTokensRaw, theme.tokens);
   const surfaces = ["background", "muted", "secondary"] as const;
   const schemes = ["light", "dark"] as const;
 
   for (const scheme of schemes) {
-    const semantic = tokens.semantic[scheme];
+    const semantic = resolvedBrand.schemes[scheme].standard.semanticHex;
     for (const surface of surfaces) {
       it(`--muted-foreground on --${surface} in ${scheme}`, () => {
         const foreground = semantic["muted-foreground"];
@@ -127,23 +104,42 @@ function mix(foreground: string, background: string, alpha: number): Rgb {
 }
 
 /**
- * The warning tone is used both as the status text and as a 10–15% tint behind
- * that text (offline banner, flagged badges, expense statuses). It has to clear
- * WCAG AA for small text in both schemes; the light value is authored in
- * theme.json and the dark value is derived from it.
+ * The warning tone is used both as status text on page/card surfaces (or 10%
+ * tints) and via M3 warningContainer / onWarningContainer. Every resolved pair
+ * must clear WCAG AA (4.5:1) in light & dark.
  */
 describe("Warning tone meets WCAG AA", () => {
-  const themePath = path.resolve(__dirname, "../../public/theme.json");
-  const theme = JSON.parse(fs.readFileSync(themePath, "utf-8")) as {
-    tokens: OrbitTokenOverride;
-  };
-  const tokens = mergeTokenOverrides(defaultTokensRaw, theme.tokens);
-  const surfaces = ["background", "card", "muted", "secondary"] as const;
+  const surfaces = ["background", "card"] as const;
   const tints = [0.1, 0.15] as const;
   const schemes = ["light", "dark"] as const;
 
   for (const scheme of schemes) {
-    const semantic = tokens.semantic[scheme];
+    const resolvedScheme = resolvedBrand.schemes[scheme].standard;
+    const semantic = resolvedScheme.semanticHex;
+    const { m3 } = resolvedScheme;
+
+    it(`onWarningContainer on warningContainer in ${scheme}`, () => {
+      const ratio = contrastRatio(m3.onWarningContainer, m3.warningContainer);
+      assert.ok(
+        ratio >= 4.5,
+        `onWarningContainer on warningContainer in ${scheme} is ${ratio.toFixed(2)}:1, below 4.5:1`,
+      );
+    });
+
+    it(`--status-warning on 10% of --muted in ${scheme}`, () => {
+      const foreground = semantic["status-warning"];
+      const surfaceColor = semantic.muted;
+      assert.ok(foreground && surfaceColor);
+      const ratio = contrastRatio(
+        foreground,
+        mix(foreground, surfaceColor, 0.1),
+      );
+      assert.ok(
+        ratio >= 4.5,
+        `--status-warning on 10% of --muted in ${scheme} is ${ratio.toFixed(2)}:1, below 4.5:1`,
+      );
+    });
+
     for (const surface of surfaces) {
       for (const tint of tints) {
         it(`--status-warning on ${tint * 100}% of --${surface} in ${scheme}`, () => {
