@@ -1,15 +1,15 @@
 ---
 title: IAM design — members, roles, scopes, capabilities
-status: proposed
+status: accepted
 date: 2026-11-27
-owner_review: pending
+owner_review: accepted 2026-11-28
 scope: falak (identity module), orbit-auth (dependencies)
 related: 2026-11-26-money-domain-model.md, 2026-11-27-assets-module.md, ADR-059, ADR-061, ADR-074
 ---
 
 # IAM design
 
-Status: **proposed**. This document defines who can do what in Falak and how a manager controls
+Status: **accepted 2026-11-28**. This document defines who can do what in Falak and how a manager controls
 it. It builds on what exists in `apps/api/internal/modules/identity` and
 `orbit/orbit-auth/authorization`; most of the model is already there, and this design closes the
 gaps the money domain model needs (sites, finance, sales, assets, cheques, integrations).
@@ -185,6 +185,17 @@ is covered today by roles; teams add value once a tenant has many members per si
 
 Not in v1: time-of-day rules, IP rules, deny rules.
 
+**Field states.** The owner wants every page and field to follow each person's permissions (2026-11-28). A field shown to a member is in one of four states, all decided by the server:
+
+| State | When |
+| --- | --- |
+| Hidden | The member lacks the permission that reveals the field (for example cost without `inventory.cost.read`). |
+| Masked | A sensitive identifier shown partly (last four characters) without `parties.sensitive.read`. |
+| Read-only | The member can read the record but not change it, or the field is locked by the record's state (posted, closed period) or by a field-group write permission they lack. |
+| Editable | The member holds the write permission for the record and the field's group, inside their scope. |
+
+Fields are grouped, and each group that needs separate control has its own permission (for example editing the amount or date of a posted entry). Owners configure who gets what by editing roles, not by an editor of individual fields: a per-field access editor would make every screen, export and report depend on tenant configuration, which ADR-053 rejects.
+
 **Sensitive fields** are masked or omitted in serializers unless the caller holds the unmasking
 permission (ADR-053 rule):
 
@@ -260,9 +271,9 @@ Every member row shows the linked party, tier, roles with scopes, teams, last si
   request, so suspension and role changes apply on the next call.
 - **Sign out everywhere**: on removal or suspension Falak refuses refresh for that organization;
   the member's own "sign out of all devices" uses Orbit Auth `RevokeAllSessions`.
-- **Second factor (dependency)**: Orbit Auth has no second factor today. Target: TOTP or SMS second
-  step, and a per-role policy in Falak ("roles with critical permissions require a second factor").
-  Tracked as an Orbit Auth dependency; Falak stores the policy and enforces it once Orbit exposes
+- **Second factor (dependency)**: Orbit Auth has no second factor today. Owner decision
+  (2026-11-28): it is optional; an admin can require it for a member or a role, and the owner manages
+  admins and their sign-in security. Falak stores the policy and enforces it once Orbit Auth exposes
   the factor in the token.
 - **Session list (dependency)**: Orbit Auth has refresh token families but no list API; a member's
   session list and single-session revoke wait on it.
@@ -318,11 +329,10 @@ existing grants, so turning the module back on restores access.
 | 3 | Teams; assignment `expires_at` and `max_amount`; service accounts with Orbit API tokens |
 | 4 | Support access windows; second factor and session list (after Orbit Auth) |
 
-## 16. Open questions for the owner
+## 16. Owner answers (2026-11-28)
 
-Questions 1 and 3 also appear in the money doc (section 29).
+All decisions accepted.
 
-
-1. Should a site manager be able to invite new staff for their own site without the owner?
-2. Which roles must use a second factor once it exists (owner only, or everyone who moves money)?
-3. Default amount limit for cashiers recording expenses from petty cash?
+1. Site managers inviting staff: configurable through roles. The default `site_manager` role may invite and assign within its own site; an owner who wants otherwise assigns a clone of the role without it (system roles are read-only templates, section 4).
+2. Second factor: optional; admins can require it per member or role; the owner manages admins and their sign-in security.
+3. Cashier amount limit: default 10,000,000 toman, configurable per assignment.

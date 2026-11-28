@@ -1,15 +1,15 @@
 ---
 title: Money domain model — entries, natures, sites, parties, cheques, valuation
-status: proposed
+status: accepted
 date: 2026-11-26
 revised: 2026-11-27 (revision 3)
-owner_review: in progress
+owner_review: accepted 2026-11-28
 scope: falak (finance, sales, people, inventory, core)
 ---
 
 # Money domain model
 
-Status: **proposed, revision 3**. Nothing here is built. Revision 1 (2026-11-26) answered the owner's finance requirements list for Fryto. Revision 2 replaced kinds with three entry types and ten natures, and added identity, cross-module consistency, version history and an IAM assessment. Revision 3 records the owner's second round of answers (section 0) and adds drafts, discrepancies, the valuation snapshot, the day close purpose, cheques, assets, imports and the date and time rule. Companion documents: `2026-11-27-iam-design.md` (permissions, roles, capabilities) and `2026-11-27-assets-module.md`. Each decision becomes an ADR only after the owner accepts it (section 28).
+Status: **accepted 2026-11-28, revision 3**. Nothing here is built. Revision 1 (2026-11-26) answered the owner's finance requirements list for Fryto. Revision 2 replaced kinds with three entry types and ten natures, and added identity, cross-module consistency, version history and an IAM assessment. Revision 3 records the owner's second round of answers (section 0) and adds drafts, discrepancies, the valuation snapshot, the day close purpose, cheques, assets, imports and the date and time rule. Companion documents: `2026-11-27-iam-design.md` (permissions, roles, capabilities) and `2026-11-27-assets-module.md`. The owner accepted every decision on 2026-11-28; each becomes an ADR (section 28).
 
 ## 0. Owner answers
 
@@ -23,7 +23,7 @@ Round 1 (2026-11-26):
 | 4 | How tips are split | Unknown. | Tips go to a person or to "shared", split at payout (section 8). |
 | 5 | Per order or daily close | Both; never force per-order entry. | Day close is the default grain (section 17). |
 | 6 | Payment methods | Many, some integrated later. | Closed method list; owners add accounts and channels (section 17). |
-| 7 | Equipment threshold | Not clear at first; then "assets are really useful". | Assets module with a capitalization threshold setting (section 19). |
+| 7 | Equipment threshold | Not clear at first; then "assets are really useful". | Assets module; the threshold idea was replaced by a checkbox (answer 32). |
 | 8 | Fiscal year | Jalali calendar year, every tenant. | Fixed. |
 | 9 | Several legal entities | Unknown. | Not built (section 24). |
 | 10 | Second approver | Not now. | Not built; drafts keep the seam (section 14). |
@@ -45,6 +45,22 @@ Round 2 (2026-11-27):
 | 21 | Drafts | What are they? | Defined (section 14). |
 | 22 | Prices | Keep prices per bill, order and entry, with USD and gold equivalents at that time. | Valuation snapshot (section 16). |
 | 23 | Date pickers | Some need the hour. | Date and time rule (section 21). |
+
+Round 3 (2026-11-28): the owner accepted every decision in section 28.
+
+| # | Topic | Answer | Effect on the design |
+| --- | --- | --- | --- |
+| 24 | Paying with cheques | Asked whether payments by cheque are possible. | Yes: a cheque is a payment method; an issued cheque pays supplier bills and a received cheque settles what a customer owes; money moves when it clears (section 18). |
+| 25 | Day cut-off hour | Asked what it means and whether it is needed. | One organization setting, default 04:00, with an optional per-site override; nobody sees it unless they change it (section 17). |
+| 26 | Purchase with no receipt | Allowed without a photo. | No attachment is required; such entries are flagged "no receipt" in reports. |
+| 27 | Tips paid as food | Unknown. | Default: a tip payout "in kind"; the food's menu value is a sale paid from the tip balance. Changeable later. |
+| 28 | Delino settlement | Unknown. | Commission and settlement delay are channel settings, filled in when known. |
+| 29 | Reference units | USD and gold. | Default units: USD and 18-karat gold per gram (section 16). |
+| 30 | Site manager inviting staff | Everything should be a configurable permission; the UI shows pages and hides, shows read-only or lets edit each field per person. | Decided by roles in IAM: the default site manager role may invite within its site; an owner who wants otherwise uses a clone of the role without it. Field states follow permissions (IAM doc section 7). |
+| 31 | Cashier amount limit | 10,000,000 toman, configurable. | Default `max_amount` on the cashier grant; changeable per assignment. |
+| 32 | Asset threshold | No amount threshold; a simple checkbox. | Bill lines have «ثبت به‌عنوان دارایی»; categories of nature `assets` tick it by default (section 19). |
+| 33 | Second factor | Optional; an admin can turn it on; the system admin manages admins and their sign-in security. | Per-member and per-role requirement set by admins; the owner manages admins' sign-in security (IAM doc section 10). |
+| 35 | Month-end cost of goods | Not answered. | Default: periodic cost of goods (opening stock + purchases − closing count) until perpetual valuation exists. |
 
 ## 1. Summary
 
@@ -691,7 +707,7 @@ The day close is the one record of a site's business day. It is not a report; it
 | Tips | Tips per payment method create money held for staff (nature `held_for_others`). |
 | Marketplace receivables | Snappfood and Delino sales are money owed to us until the platform settles, minus commission. |
 
-Rules: one day close per site and business date; the business date follows the site's cut-off hour (default 04:00), so a night that runs past midnight is one day; a closed day is locked and reopening is audited; a day close and itemized orders never both feed revenue for the same site and day. Phase 1 input is the final numbers read from Hami (Qaren) and Sepidz (Salman); import comes later (section 20).
+Rules: one day close per site and business date. The **cut-off hour** decides which business day a late sale belongs to: with the default 04:00, a sale at 01:30 on Tuesday belongs to Monday's day close, so a night that runs past midnight is one day. It is one organization setting with an optional per-site override, invisible unless changed (answer 25). A closed day is locked and reopening is audited; a day close and itemized orders never both feed revenue for the same site and day. Phase 1 input is the final numbers read from Hami (Qaren) and Sepidz (Salman); import comes later (section 20).
 
 ### 17.1 Orders, channels and payment methods
 
@@ -844,8 +860,8 @@ reverse event with a reason, never by editing history.
 
 Assets («اموال و تجهیزات») are a **separate module** with its own entitlement `assets`. The full design is in `2026-11-27-assets-module.md`. What the money model relies on:
 
-- **Asset or stock.** An asset is one identified, durable thing used for more than a year whose cost is at or above the organization's capitalization threshold (a setting, default 10,000,000 toman, which only drives a suggestion). Cheap interchangeable smallwares (glasses, cutlery) stay inventory quantities; breakage is a `waste` movement.
-- **From a bill.** A bill line in a category of nature `assets` (or with «ثبت به‌عنوان دارایی» ticked) creates draft assets in the assets module through an event; a manager completes tag, location and serial. The money is already posted by the bill.
+- **Asset or stock.** An asset is one identified, durable thing used for more than a year. There is no amount threshold (answer 32): the person recording the bill ticks «ثبت به‌عنوان دارایی» on the line, and categories of nature `assets` tick it by default. Cheap interchangeable smallwares (glasses, cutlery) stay inventory quantities; breakage is a `waste` movement.
+- **From a bill.** A bill line with «ثبت به‌عنوان دارایی» ticked creates draft assets in the assets module through an event; a manager completes tag, location and serial. The money is already posted by the bill.
 - **Repairs vs improvements.** A repair is `operating`; an improvement that adds life or capacity is `assets` and adds to the asset's cost. The bill line's nature decides; the assets module never posts money.
 - **Disposal.** A sale emits an event; finance proposes an `in` entry of nature `assets` with the buyer as counterparty. Depreciation is deferred; asset classes already carry useful life so it can be added later without changing asset data.
 - **Valuation.** The asset keeps its acquisition cost with the valuation snapshot of its acquisition moment (section 16).
@@ -890,10 +906,13 @@ accounts in the Iranian کل / معین structure; site, party and person on eac
 year for every tenant (answer 8); closing a month locks it, and a late correction posts in the open
 month with a reference to the original.
 
-Why now: correct cash per account, profit per site, and what the business owes (tips, wages, tax,
-personal accounts) only come together in double entry. Retrofitting it onto months of single-entry
-data means reclassifying every row by hand. The ledger is internal to finance and can ship in the
-second phase, as long as entries already carry nature (through category), accounts and sites.
+Why double entry: correct cash per account, profit per site, and what the business owes (tips,
+wages, tax, personal accounts) only come together in double entry. Retrofitting it onto loosely
+recorded data would mean reclassifying every row by hand. That risk is gone here because every
+entry, payment and transfer already carries its type, nature (through category), money account,
+counterparty and site, so postings are a deterministic function of them. The ledger engine therefore
+ships late (milestone M8, section 27) and is backfilled from the records; until then reports are
+computed from entries directly.
 
 ## 23. Permissions
 
@@ -947,21 +966,44 @@ Today's data is seeded and fake (answer 2), so migration can be direct rather th
 | Browser-only expense draft (local storage) | Server draft (section 14). |
 | Purchase and payment dates saved at 12:00 UTC | `occurred_at` and `paid_at` with the real time (section 21). |
 
-## 27. Phasing
+## 27. Delivery plan
 
-Each phase ships something used daily; none needs the next. IAM has its own phases (IAM doc); its phase 1 (site scope, catalog, `finance.*` rename) is a prerequisite of money phase 1.
+The design is the target; delivery is small slices. Every milestone is a set of issue-sized pull requests behind its module entitlement, and a milestone is done when the owner has used it on real Fryto data for a week. Nothing waits for the whole design.
 
-| Phase | Ships |
+### 27.1 Scope cuts for the first releases
+
+| Cut | Why it is safe |
 | --- | --- |
-| 1 Foundations | Sites and site scope; party directory; money accounts (cash boxes incl. tip box, cards, personal, petty cash); categories with natures and the restaurant template; captioned attachments; date and time capture (section 21); server drafts. |
-| 2 Entries and payments | In, out, transfer; spreading a payment across bills and prepayments; reconciliation and adjustments; current accounts; valuation snapshot with the rate feed; discrepancies inbox. |
-| 3 Cheques | Issued and received cheques, cheque books, guarantee register, calendar and reminders. |
-| 4 Ledger | Postings, period close, profit and loss, cash per account, reports by category, site and recorder. |
-| 5 Sales | Channels, day close with tips, corrections and cash count; optional orders. |
-| 6 Assets module | Classes, assets with QR tags, drafts from bill lines, moves, repairs, counts, disposal. |
-| 7 Payroll bridge | Payslips post, salary and insurance payouts, hourly couriers, advances, tips payout. |
-| 8 Purchases across modules | Bill-first and receive-first paths, links, quantity and price discrepancies. |
-| 9 Imports | Import pipeline and the first adapter (POS daily report or bank statement). |
+| **Ledger engine later (M8).** Reports v1 (profit and loss by nature, cash per account, totals by site, category and recorder) are computed directly from entries, payments and transfers. | Postings are a deterministic function of those records, so the ledger is backfilled later without re-entering anything. The accepted ledger decision stays the target; it leaves the first releases. |
+| **Orders later.** Day close only. | Fryto writes daily totals on paper today (answer 5). |
+| **Assets, cheques, payroll bridge, cross-module purchases and imports after the money core is used daily.** | Each is its own module or feature with its own entitlement or flag; none changes the core tables. |
+| **IAM phase 1 first; capabilities (phase 2) before the new finance screens; teams, service accounts and support windows later.** | Site scope and the catalog are needed by every module; the rest is additive. |
+
+### 27.2 Milestones
+
+| Milestone | Ships | Size |
+| --- | --- | --- |
+| M0 Foundations | IAM phase 1 (catalog metadata, `finance.*` rename, site scope enforced in finance, legacy routes retired); sites with «مرکز اصلی»; Jalali date and time picker and real times (manovaspace/design-system#167, manovaspace/falak#450); server drafts (manovaspace/falak#451). | M |
+| M1 Money core | Parties (providers and account holders folded in); money accounts incl. tip box and petty cash; categories with natures and the restaurant template; in, out, transfer entries; payments with spreading and prepayments; captioned attachments; valuation snapshot in USD and gold. | L |
+| M2 Day close | Day close per site (sales by channel and method, tips, cash count, over/short); discrepancies inbox; account reconciliation. | M |
+| M3 Reports and capabilities | Reports from entries; capability manifest, `allowed_actions` and the form builder, used first by the finance screens. | M |
+| M4 Cheques | Issued, received and guarantee cheques; cheque books; calendar and reminders. | M |
+| M5 Assets | Assets module v1. | M |
+| M6 People bridge | Relational payslips; salary, insurance, hourly couriers, advances, tips payout. | L |
+| M7 Purchases across modules | Bill-first and receive-first paths, links, quantity and price discrepancies. | M |
+| M8 Ledger | Postings backfilled from M1 to M7 records, period close, balance views. | M |
+| M9 Imports | Import pipeline and the first adapter. | M |
+
+New screens follow the UI rules: a flow spec and an owner-approved design before any build (AGENTS.md, UI delivery guide). The API of a milestone can ship before its screens.
+
+### 27.3 Testing
+
+- **Money rules as pure functions with table tests**: payment spreading, prepayment use, valuation rate selection and staleness, discrepancy detection with tolerance and unit conversion, nature-to-report mapping, cheque transitions, scope containment. Most money bugs live here.
+- **API integration tests per module** against PostgreSQL (the existing `*_integration_test.go` pattern), including tenancy isolation and one site-scope contract test per module.
+- **Cross-module tests**: event envelope contract tests and replay tests proving consumers are idempotent.
+- **One Fryto-shaped fixture**: two sites (Qaren, Salman), a month of entries, day closes, cheques and receives, shared by tests and the demo seed.
+- **Web**: no browser suite (factory decision); typecheck, data-layer unit tests and `bun run ui:gallery` screenshots at 390, 768 and 1440 px.
+- Every pull request passes the repository gates (`selfcheck`, `test`, `typecheck`, `lint`, `build`, `go test`).
 
 ## 28. ADRs: what they are and what the owner decides
 
@@ -983,15 +1025,11 @@ An ADR (architecture decision record) is a one-page file in `docs/decisions/` th
 
 ## 29. Open questions
 
-1. Is one cut-off hour per site enough for the business date (default 04:00)?
-2. Is month-end cost of goods (opening stock + purchases − closing count, at last price) acceptable for the first reports?
-3. A purchase with no receipt at all: allowed, or is at least one photo required?
-4. Tips paid as food: only noted, or recorded as staff food (the food leaves stock and the tip balance drops by its menu value)?
-5. How and how often does Delino settle online sales, and what is its commission?
-6. Which reference units should Fryto keep beside Toman: USD and 18-karat gold per gram (default), or also the Emami coin or EUR? Which rate source does the owner trust?
-7. Should a site manager be able to invite staff for their own site without the owner? (IAM doc)
-8. Default amount limit for cashiers recording petty-cash expenses? (IAM doc)
-9. Assets: is a capitalization threshold of 10,000,000 toman right for Fryto?
+Round 3 answered or defaulted every earlier question (section 0, answers 24 to 35). Still open, with the default the build uses until the owner says otherwise:
+
+1. Tips paid as food: default "in kind" payout recorded as a sale paid from the tip balance (answer 27).
+2. Delino commission and settlement delay: channel settings, filled in when known (answer 28).
+3. Rate source for USD and gold: one free-market source chosen at build time, shown on every valuation, replaceable (section 16).
 
 ## 30. Files this work touches
 

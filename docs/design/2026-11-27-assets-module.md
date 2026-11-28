@@ -1,15 +1,15 @@
 ---
 title: Assets module — equipment and fixed assets
-status: proposed
+status: accepted
 date: 2026-11-27
-owner_review: pending
+owner_review: accepted 2026-11-28
 scope: falak (new module `assets`)
 related: 2026-11-26-money-domain-model.md, 2026-11-27-iam-design.md, ADR-052
 ---
 
 # Assets module («اموال و تجهیزات»)
 
-Status: **proposed**. Nothing is built. The owner asked to track equipment and other assets, and to remove or change the module later if tenants reject it (2026-11-27). This document is the module's design; the money domain model (section 19) states what finance relies on.
+Status: **accepted 2026-11-28**. Nothing is built. The owner asked to track equipment and other assets, and to remove or change the module later if tenants reject it (2026-11-27). This document is the module's design; the money domain model (section 19) states what finance relies on.
 
 
 ## 1. Decision: a separate `assets` module
@@ -34,11 +34,9 @@ Something is an **asset** when all of these hold; otherwise it is stock or a cos
 
 1. It is used for more than one year and not consumed or sold.
 2. It can be told apart from others of its kind (serial, tag, or simply "the left oven").
-3. Its cost is at or above the organization's **capitalization threshold** (a setting, default
-   10,000,000 toman; the restaurant template proposes it, the owner can change it).
+3. The person recording the bill says so: a bill line has the checkbox «ثبت به‌عنوان دارایی».
 
-Below the threshold the purchase is an `operating` cost even if it lasts years (a 300,000 toman
-ladle). The threshold only drives a suggestion; the person recording the bill decides.
+There is **no amount threshold** (owner, 2026-11-28). Categories of nature `assets` tick the box by default; any line can be ticked or unticked. A 300,000 toman ladle stays an `operating` cost unless someone ticks it.
 
 ## 3. Entities
 
@@ -93,7 +91,7 @@ Event kinds (`asset_events.kind`): `acquired`, `moved`, `assigned` (custodian), 
 
 | Path | How | Finance effect |
 | --- | --- | --- |
-| **From a bill** | A bill line in a category of nature `assets` (or any line with "ثبت به‌عنوان دارایی" ticked) emits `finance.asset_line.posted`; the assets module creates **draft assets** («دارایی ثبت‌نشده») for a manager to complete (tag, location, serial). Quantity on the line > 1 offers "one per unit" or "one group". | Already posted by the bill (nature `assets`). |
+| **From a bill** | A bill line with «ثبت به‌عنوان دارایی» ticked (ticked by default in categories of nature `assets`) emits `finance.asset_line.posted`; the assets module creates **draft assets** («دارایی ثبت‌نشده») for a manager to complete (tag, location, serial). Quantity on the line > 1 offers "one per unit" or "one group". | Already posted by the bill (nature `assets`). |
 | **Opening** | Assets that exist on the day the tenant starts: entered or imported with an estimated cost and `acquisition = opening`. | Optional opening balance entry. |
 | **Owner contribution** | The owner brings their own espresso machine. | `owner` nature, `in` direction (contribution), no money moved. |
 | **Found** | Found in a count with no record. | None until valued; flagged in the count. |
