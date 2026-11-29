@@ -57,8 +57,7 @@
   },
   "overrides": {
     "js-yaml": "^5.0.0",
-    "glob": "^14.0.2",
-    "@manovaspace/tokens": "file:/tmp/manovaspace-tokens-v2.tgz"
+    "glob": "^14.0.2"
   },
   "trustedDependencies": [
     "@parcel/watcher",
