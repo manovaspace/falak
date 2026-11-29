@@ -19,8 +19,8 @@ import (
 
 func TestPermissionCatalogValidationAndOneLevelImplies(t *testing.T) {
 	specs := RegisteredPermissions()
-	if len(specs) != 25 {
-		t.Fatalf("registered permission count = %d, want 25", len(specs))
+	if len(specs) != 27 {
+		t.Fatalf("registered permission count = %d, want 27", len(specs))
 	}
 	for _, spec := range specs {
 		if err := spec.Validate(); err != nil {

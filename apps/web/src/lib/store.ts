@@ -60,6 +60,7 @@ export type Item = {
 
 export type NamedEntity = {
   id: string;
+  siteId?: string;
   name: {
     fa: string;
     en: string;

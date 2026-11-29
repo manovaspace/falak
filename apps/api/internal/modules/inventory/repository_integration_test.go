@@ -35,12 +35,13 @@ func TestInventoryCollectionsBalancesMovementsAndDashboardQueries(t *testing.T) 
 	if _, err := db.ExecContext(ctx, `UPDATE categories SET is_active=FALSE WHERE slug='office'`); err != nil {
 		t.Fatalf("deactivate category fixture: %v", err)
 	}
+	siteID := ensureDefaultSite(t, ctx, db)
 	if _, err := db.ExecContext(ctx, `
-		INSERT INTO locations (id,code,name_fa,name_en,type,path,is_active,is_facility,zone_slug,class_slug,org_id)
+		INSERT INTO locations (id,site_id,code,name_fa,name_en,type,path,is_active,is_facility,zone_slug,class_slug,org_id)
 		VALUES
-			($1,'TEST-A','مخزن یک','Test Store A','STORE',text2ltree('test_a'),TRUE,FALSE,'inventory_storage','perishable',$4),
-			($2,'TEST-B','مخزن دو','Test Store B','STORE',text2ltree('test_b'),TRUE,FALSE,'inventory_storage','perishable',$4),
-			($3,'TEST-OFF','مخزن غیرفعال','Inactive Store','STORE',text2ltree('test_off'),FALSE,FALSE,'inventory_storage','perishable',$4)`, locAID, locBID, locOffID, testOrg); err != nil {
+			($1,$5,'TEST-A','مخزن یک','Test Store A','STORE',text2ltree('test_a'),TRUE,FALSE,'inventory_storage','perishable',$4),
+			($2,$5,'TEST-B','مخزن دو','Test Store B','STORE',text2ltree('test_b'),TRUE,FALSE,'inventory_storage','perishable',$4),
+			($3,$5,'TEST-OFF','مخزن غیرفعال','Inactive Store','STORE',text2ltree('test_off'),FALSE,FALSE,'inventory_storage','perishable',$4)`, locAID, locBID, locOffID, testOrg, siteID); err != nil {
 		t.Fatalf("insert location fixtures: %v", err)
 	}
 	var categoryID uuid.UUID

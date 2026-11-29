@@ -77,6 +77,8 @@ func TestAllModuleHandlerPermissionReferencesAreInCatalog(t *testing.T) {
 		"PermIAMRolesManage":               identity.PermIAMRolesManage,
 		"PermIAMAssignmentsManage":         identity.PermIAMAssignmentsManage,
 		"PermIAMAuditRead":                 identity.PermIAMAuditRead,
+		"PermStructureSitesRead":           identity.PermStructureSitesRead,
+		"PermStructureSitesManage":         identity.PermStructureSitesManage,
 	}
 
 	fset := token.NewFileSet()

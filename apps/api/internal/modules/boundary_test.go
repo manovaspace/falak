@@ -34,16 +34,24 @@ var expensesTables = []string{
 	"expenses.org_field_configs",
 }
 
-// TestCrossModuleSQLBoundary is the ADR-052 enforcement point: expenses may not
-// name an inventory table and inventory may not name an expenses table. Cross-
-// module reads go through a Go port instead.
+var structureTables = []string{
+	"structure.sites",
+}
+
+// TestCrossModuleSQLBoundary is the ADR-052 enforcement point: bounded modules
+// do not name another module's tables (expenses vs inventory vs structure).
+// Cross-module reads go through a Go port instead.
 func TestCrossModuleSQLBoundary(t *testing.T) {
+	allModuleTables := append(append([]string(nil), inventoryTables...), expensesTables...)
 	for _, check := range []struct {
 		dir       string
 		forbidden []string
 	}{
-		{dir: "expenses", forbidden: inventoryTables},
-		{dir: "inventory", forbidden: expensesTables},
+		{dir: "expenses", forbidden: append(append([]string(nil), inventoryTables...), structureTables...)},
+		{dir: "inventory", forbidden: append(append([]string(nil), expensesTables...), structureTables...)},
+		{dir: "identity", forbidden: structureTables},
+		{dir: "provisioning", forbidden: structureTables},
+		{dir: "structure", forbidden: allModuleTables},
 	} {
 		if err := checkDirectory(check.dir, check.forbidden); err != nil {
 			t.Error(err)
@@ -57,6 +65,9 @@ func TestCrossModuleSQLBoundary(t *testing.T) {
 	}
 	if err := checkText("SELECT id FROM expenses.expense_lines WHERE org_id=$1", expensesTables); err == nil {
 		t.Fatal("cross-module boundary checker did not detect a dummy receipts reference")
+	}
+	if err := checkText("SELECT id FROM structure.sites WHERE org_id=$1", structureTables); err == nil {
+		t.Fatal("cross-module boundary checker did not detect a dummy structure reference")
 	}
 }
 
@@ -85,9 +96,26 @@ func checkDirectory(dir string, forbidden []string) error {
 
 func checkText(text string, forbidden []string) error {
 	for _, table := range forbidden {
-		if strings.Contains(text, table) {
+		if containsTableReference(text, table) {
 			return fmt.Errorf("cross-module SQL reference %q is not allowed (ADR-052)", table)
 		}
 	}
 	return nil
+}
+
+// containsTableReference detects schema.table SQL references while ignoring
+// three-segment permission keys such as "structure.sites.read".
+func containsTableReference(text, table string) bool {
+	offset := 0
+	for {
+		idx := strings.Index(text[offset:], table)
+		if idx < 0 {
+			return false
+		}
+		after := offset + idx + len(table)
+		if after >= len(text) || text[after] != '.' {
+			return true
+		}
+		offset += idx + len(table)
+	}
 }

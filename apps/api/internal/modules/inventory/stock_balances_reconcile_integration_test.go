@@ -42,12 +42,13 @@ func TestStockBalancesReconcileWithLedger(t *testing.T) {
 		VALUES ($1,$2,'ledger-recon','ledger-recon','ledger-recon',text2ltree('ledger_recon'))`, reconCategoryID, testOrg); err != nil {
 		t.Fatalf("insert category fixture: %v", err)
 	}
+	siteID := ensureDefaultSite(t, ctx, db)
 	if _, err := db.ExecContext(ctx, `
-		INSERT INTO locations (id,code,name_fa,name_en,type,path,is_active,is_facility,zone_slug,class_slug,storage_capability,org_id)
+		INSERT INTO locations (id,site_id,code,name_fa,name_en,type,path,is_active,is_facility,zone_slug,class_slug,storage_capability,org_id)
 		VALUES
-			($1,'RECON-A','انبار الف','Recon Store A','STORAGE',text2ltree('recon_a'),TRUE,FALSE,'inventory_storage','perishable','ambient',$3),
-			($2,'RECON-B','انبار ب','Recon Store B','STORAGE',text2ltree('recon_b'),TRUE,FALSE,'inventory_storage','perishable','ambient',$3)`,
-		reconLocAID, reconLocBID, testOrg); err != nil {
+			($1,$4,'RECON-A','انبار الف','Recon Store A','STORAGE',text2ltree('recon_a'),TRUE,FALSE,'inventory_storage','perishable','ambient',$3),
+			($2,$4,'RECON-B','انبار ب','Recon Store B','STORAGE',text2ltree('recon_b'),TRUE,FALSE,'inventory_storage','perishable','ambient',$3)`,
+		reconLocAID, reconLocBID, testOrg, siteID); err != nil {
 		t.Fatalf("insert location fixtures: %v", err)
 	}
 	if _, err := db.ExecContext(ctx, `

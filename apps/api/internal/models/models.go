@@ -30,6 +30,7 @@ type Category struct {
 
 type Location struct {
 	ID                uuid.UUID  `json:"id" db:"id"`
+	SiteID            uuid.UUID  `json:"site_id" db:"site_id"`
 	ParentID          *uuid.UUID `json:"parent_id,omitempty" db:"parent_id"`
 	Code              string     `json:"code" db:"code"`
 	NameFA            string     `json:"name_fa" db:"name_fa"`
@@ -178,6 +179,7 @@ type CategoryInput struct {
 }
 
 type LocationInput struct {
+	SiteID            uuid.UUID  `json:"site_id"`
 	ParentID          *uuid.UUID `json:"parent_id,omitempty"`
 	Code              string     `json:"code"`
 	NameFA            string     `json:"name_fa"`

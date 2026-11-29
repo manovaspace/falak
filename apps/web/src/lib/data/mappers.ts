@@ -102,6 +102,7 @@ export function locationToUi(location: ApiLocation): NamedEntity {
   const capability = location.storage_capability;
   return {
     id: location.id,
+    ...(location.site_id ? { siteId: location.site_id } : {}),
     name: { fa: location.name_fa, en: location.name_en },
     active: location.is_active,
     type: capability
@@ -264,9 +265,11 @@ export function categoryInputFromUi(
 export function locationInputFromUi(
   entry: NamedEntity,
   random: () => number = Math.random,
+  siteId = "",
 ): LocationInput {
   const base = slugify(entry.name.fa).toUpperCase().slice(0, 22) || "LOC";
   return {
+    site_id: entry.siteId ?? siteId,
     code: `${base}-${suffix(random).toUpperCase()}`,
     name_fa: entry.name.fa.trim(),
     type: "STORAGE",

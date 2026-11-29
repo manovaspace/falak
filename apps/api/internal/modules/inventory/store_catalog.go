@@ -177,8 +177,20 @@ func (s *PostgresStore) SaveLocation(ctx context.Context, id uuid.UUID, input mo
 	input.Type = strings.TrimSpace(strings.ToUpper(input.Type))
 	input.ZoneSlug = strings.TrimSpace(input.ZoneSlug)
 	input.ClassSlug = strings.TrimSpace(input.ClassSlug)
+	if input.SiteID == uuid.Nil {
+		return models.Location{}, fmt.Errorf("%w: site_id is required", ErrInvalid)
+	}
 	if input.Code == "" || len(input.Code) > 30 || input.NameFA == "" || input.Type == "" {
 		return models.Location{}, fmt.Errorf("%w: location fields are required", ErrInvalid)
+	}
+	if s.sites != nil {
+		exists, err := s.sites.StructureSiteExists(ctx, input.SiteID)
+		if err != nil {
+			return models.Location{}, err
+		}
+		if !exists {
+			return models.Location{}, fmt.Errorf("%w: site not found", ErrInvalid)
+		}
 	}
 	if input.ZoneSlug == "" {
 		input.ZoneSlug = "inventory_storage"
@@ -201,9 +213,12 @@ func (s *PostgresStore) SaveLocation(ctx context.Context, id uuid.UUID, input mo
 		return models.Location{}, err
 	}
 	defer func() { _ = tx.Rollback() }()
-	parentPath, _, err := getLocationParent(ctx, tx, org, input.ParentID)
+	parentPath, parentSiteID, _, err := getLocationParent(ctx, tx, org, input.ParentID)
 	if err != nil {
 		return models.Location{}, err
+	}
+	if parentSiteID != nil && *parentSiteID != input.SiteID {
+		return models.Location{}, fmt.Errorf("%w: location site_id must match parent location", ErrInvalid)
 	}
 	path := treeLabel(input.Code, "l_")
 	if parentPath != "" {
@@ -232,19 +247,24 @@ func (s *PostgresStore) SaveLocation(ctx context.Context, id uuid.UUID, input mo
 		}
 	}
 	if existed {
-		_, err = tx.ExecContext(ctx, `UPDATE inventory.locations SET parent_id=$2, code=$3, name_fa=$4, name_en=$5, type=$6,
-		path=text2ltree($7), is_facility=$8, zone_slug=$9, class_slug=$10,
-		storage_capability=$11, updated_at=now() WHERE id=$1 AND org_id=$12`, id, input.ParentID, input.Code, input.NameFA, input.NameFA, input.Type, path, input.IsFacility, input.ZoneSlug, input.ClassSlug, input.StorageCapability, org)
+		_, err = tx.ExecContext(ctx, `UPDATE inventory.locations SET site_id=$2, parent_id=$3, code=$4, name_fa=$5, name_en=$6, type=$7,
+		path=text2ltree($8), is_facility=$9, zone_slug=$10, class_slug=$11,
+		storage_capability=$12, updated_at=now() WHERE id=$1 AND org_id=$13`, id, input.SiteID, input.ParentID, input.Code, input.NameFA, input.NameFA, input.Type, path, input.IsFacility, input.ZoneSlug, input.ClassSlug, input.StorageCapability, org)
 	} else {
-		_, err = tx.ExecContext(ctx, `INSERT INTO inventory.locations (id,parent_id,code,name_fa,name_en,type,path,is_active,is_facility,zone_slug,class_slug,storage_capability,org_id)
-		VALUES ($1,$2,$3,$4,$5,$6,text2ltree($7),TRUE,$8,$9,$10,$11,$12)`, id, input.ParentID, input.Code, input.NameFA, input.NameFA, input.Type, path, input.IsFacility, input.ZoneSlug, input.ClassSlug, input.StorageCapability, org)
+		_, err = tx.ExecContext(ctx, `INSERT INTO inventory.locations (id,site_id,parent_id,code,name_fa,name_en,type,path,is_active,is_facility,zone_slug,class_slug,storage_capability,org_id)
+		VALUES ($1,$2,$3,$4,$5,$6,$7,text2ltree($8),TRUE,$9,$10,$11,$12,$13)`, id, input.SiteID, input.ParentID, input.Code, input.NameFA, input.NameFA, input.Type, path, input.IsFacility, input.ZoneSlug, input.ClassSlug, input.StorageCapability, org)
 	}
 	if err != nil {
 		return models.Location{}, classifyDBError(err)
 	}
-	if existed && oldPath != path {
-		_, err = tx.ExecContext(ctx, `UPDATE inventory.locations SET path=text2ltree($2) || subpath(path,nlevel(text2ltree($1))), updated_at=now()
-		WHERE path <@ text2ltree($1) AND id <> $3 AND org_id=$4`, oldPath, path, id, org)
+	if existed {
+		if oldPath != path {
+			_, err = tx.ExecContext(ctx, `UPDATE inventory.locations SET path=text2ltree($2) || subpath(path,nlevel(text2ltree($1))), site_id=$5, updated_at=now()
+			WHERE path <@ text2ltree($1) AND id <> $3 AND org_id=$4`, oldPath, path, id, org, input.SiteID)
+		} else {
+			_, err = tx.ExecContext(ctx, `UPDATE inventory.locations SET site_id=$4, updated_at=now()
+			WHERE path <@ text2ltree($1) AND id <> $2 AND org_id=$3 AND site_id <> $4`, oldPath, id, org, input.SiteID)
+		}
 		if err != nil {
 			return models.Location{}, err
 		}
@@ -261,11 +281,11 @@ func (s *PostgresStore) getLocation(ctx context.Context, id uuid.UUID) (models.L
 		return models.Location{}, err
 	}
 	return models.Location{
-		ID: row.ID, ParentID: pointerUUID(row.ParentID), Code: row.Code,
+		ID: row.ID, SiteID: row.SiteID, ParentID: pointerUUID(row.ParentID), Code: row.Code,
 		NameFA: row.NameFa, NameEN: row.NameEn, Type: row.Type, Path: row.Path,
 		IsActive: row.IsActive, IsFacility: row.IsFacility, ZoneSlug: row.ZoneSlug,
 		ClassSlug: row.ClassSlug, StorageCapability: pointerString(row.StorageCapability),
-		Depth: int(row.Column13), CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt,
+		Depth: int(row.Column14), CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt,
 	}, nil
 }
 
@@ -325,17 +345,18 @@ func getCategoryParent(ctx context.Context, tx *sql.Tx, org uuid.UUID, id *uuid.
 	}
 	return path, depth, err
 }
-func getLocationParent(ctx context.Context, tx *sql.Tx, org uuid.UUID, id *uuid.UUID) (string, int, error) {
+func getLocationParent(ctx context.Context, tx *sql.Tx, org uuid.UUID, id *uuid.UUID) (string, *uuid.UUID, int, error) {
 	if id == nil {
-		return "", -1, nil
+		return "", nil, -1, nil
 	}
 	var path string
+	var siteID uuid.UUID
 	var depth int
-	err := tx.QueryRowContext(ctx, `SELECT path::text,nlevel(path)-1 FROM inventory.locations WHERE id=$1 AND org_id=$2 AND is_active FOR SHARE`, *id, org).Scan(&path, &depth)
+	err := tx.QueryRowContext(ctx, `SELECT path::text,site_id,nlevel(path)-1 FROM inventory.locations WHERE id=$1 AND org_id=$2 AND is_active FOR SHARE`, *id, org).Scan(&path, &siteID, &depth)
 	if errors.Is(err, sql.ErrNoRows) {
-		return "", 0, ErrNotFound
+		return "", nil, 0, ErrNotFound
 	}
-	return path, depth, err
+	return path, &siteID, depth, err
 }
 func treeRowInAnotherOrg(ctx context.Context, tx *sql.Tx, table string, id uuid.UUID, org uuid.UUID) (bool, error) {
 	if table != "inventory.categories" && table != "inventory.locations" {
