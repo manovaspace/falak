@@ -1270,7 +1270,9 @@ export const acceptInvite = <ThrowOnError extends boolean = false>(options: Opti
 });
 
 /**
- * List the permission catalog with descriptions
+ * List the permission catalog grouped by module
+ *
+ * Returns permission metadata grouped by module and filtered to modules enabled for the organization.
  */
 export const listIamPermissions = <ThrowOnError extends boolean = false>(options?: Options<ListIamPermissionsData, ThrowOnError>): RequestResult<ListIamPermissionsResponses, ListIamPermissionsErrors, ThrowOnError> => (options?.client ?? client).get<ListIamPermissionsResponses, ListIamPermissionsErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],

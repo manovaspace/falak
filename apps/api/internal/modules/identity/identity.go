@@ -3,6 +3,7 @@ package identity
 import (
 	"context"
 	"strings"
+	"sync"
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/google/uuid"
@@ -98,6 +99,9 @@ type ProvisioningChecker interface {
 type Repository struct {
 	Store AccessStore
 	Roles RoleReader
+	// Modules returns the enabled module keys for the active organization.
+	// When nil, GET /iam/permissions returns every module.
+	Modules ModuleLister
 	// Locations validates location-scoped role assignments against the
 	// inventory module's locations without reading its tables directly.
 	Locations LocationValidator
@@ -105,6 +109,45 @@ type Repository struct {
 	// path route checks use; the evaluator remains for the session response
 	// and for callers that have not been rewired yet.
 	Evaluator *authorization.Evaluator //nolint:staticcheck // orbit-auth v0.3.0 deprecates Evaluator for compatibility.
+}
+
+// PermissionRecorder collects every permission key registered on HTTP routes
+// so startup validation can verify that none are missing from the catalog.
+type PermissionRecorder struct {
+	mu   sync.Mutex
+	seen map[authorization.Permission]struct{}
+}
+
+// Record notes permissions registered on a route middleware.
+func (r *PermissionRecorder) Record(permissions ...authorization.Permission) {
+	if r == nil {
+		return
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.seen == nil {
+		r.seen = make(map[authorization.Permission]struct{})
+	}
+	for _, permission := range permissions {
+		if permission == "" {
+			continue
+		}
+		r.seen[permission] = struct{}{}
+	}
+}
+
+// Permissions returns the sorted, deduplicated set of recorded permissions.
+func (r *PermissionRecorder) Permissions() []authorization.Permission {
+	if r == nil {
+		return nil
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	result := make([]authorization.Permission, 0, len(r.seen))
+	for permission := range r.seen {
+		result = append(result, permission)
+	}
+	return result
 }
 
 func (r Repository) roles(ctx context.Context, subject string) ([]authorization.Role, error) {
@@ -141,6 +184,9 @@ type Authenticator struct {
 	// membership. It is read on each request and never cached. nil is
 	// permissive and exists for unit tests; every process wires it.
 	States AccessStates
+	// UsedPermissions records permissions passed to route middlewares during
+	// router registration for startup catalog verification.
+	UsedPermissions *PermissionRecorder
 }
 
 func (a Authenticator) tenancyOptions() []tenancy.Option {
@@ -229,6 +275,7 @@ func (a Authenticator) MiddlewareAnyScopedAcrossLocations(scopes ScopeFunc, perm
 }
 
 func (a Authenticator) serve(scopes ScopeFunc, acrossLocations, everyScope bool, permissions ...authorization.Permission) fiber.Handler {
+	a.UsedPermissions.Record(permissions...)
 	return func(c fiber.Ctx) error {
 		auth, done, err := a.authenticate(c, strings.TrimSpace(c.Get("Authorization")))
 		if done || err != nil {

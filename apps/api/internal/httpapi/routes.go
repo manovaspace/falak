@@ -161,6 +161,7 @@ func RegisterIdentity(app *fiber.App, dependencies RouteDependencies) {
 	admin := v1.Group("/admin", dependencies.Authenticator.Middleware(identity.PermUsersStaffManage))
 	repository := identity.Repository{
 		Store:     dependencies.AccessStore,
+		Modules:   moduleLister(dependencies.Entitlements),
 		Locations: locationValidator{store: dependencies.InventoryStore},
 		Evaluator: dependencies.Authenticator.Evaluator,
 	}

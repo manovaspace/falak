@@ -264,7 +264,8 @@ function RoleEditor({
                         <label htmlFor={id} className="grid flex-1 gap-0.5">
                           {locale === "fa" && (
                             <span className="text-sm font-medium text-foreground">
-                              {permissionLabel(permission.key, locale)}
+                              {permission.title_fa ||
+                                permissionLabel(permission.key, locale)}
                             </span>
                           )}
                           <span
@@ -275,14 +276,24 @@ function RoleEditor({
                                 : "text-sm font-medium text-foreground"
                             }
                           >
-                            {permission.key}
+                            {locale === "en" && permission.title_en
+                              ? `${permission.title_en} (${permission.key})`
+                              : permission.key}
                           </span>
                           <span className="text-xs text-muted-foreground">
-                            {permissionDescription(
-                              permission.key,
-                              locale,
-                              permission.description,
-                            )}
+                            {locale === "fa"
+                              ? permission.description_fa ||
+                                permissionDescription(
+                                  permission.key,
+                                  locale,
+                                  permission.description,
+                                )
+                              : permission.description_en ||
+                                permissionDescription(
+                                  permission.key,
+                                  locale,
+                                  permission.description,
+                                )}
                           </span>
                         </label>
                       </div>

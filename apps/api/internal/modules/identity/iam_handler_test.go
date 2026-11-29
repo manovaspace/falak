@@ -305,3 +305,50 @@ func TestPermissionsPrivilegedIgnoresReadOnlyIAMAndUsers(t *testing.T) {
 		}
 	}
 }
+
+func TestListPermissionsGroupsAndFiltersByEnabledModules(t *testing.T) {
+	app := fiber.New(fiber.Config{ErrorHandler: middleware.ErrorHandler})
+	app.Use(func(c fiber.Ctx) error {
+		c.Locals("principal", Principal{Subject: "admin-1", OrgID: uuid.New()})
+		return c.Next()
+	})
+	repo := Repository{
+		Modules: func(context.Context, uuid.UUID) ([]string, error) {
+			return []string{"inventory"}, nil
+		},
+	}
+	app.Get("/iam/permissions", repo.ListPermissions)
+
+	req := httptest.NewRequest(http.MethodGet, "/iam/permissions", nil)
+	resp, err := app.Test(req, fiber.TestConfig{Timeout: 0})
+	if err != nil {
+		t.Fatal(err)
+	}
+	iamStatus(t, resp, http.StatusOK)
+	groups := iamDecode[[]IAMPermissionGroup](t, resp)
+	if len(groups) == 0 {
+		t.Fatal("expected non-empty grouped permission catalog")
+	}
+
+	byModule := make(map[string][]IAMPermission, len(groups))
+	for _, group := range groups {
+		byModule[group.Module] = group.Permissions
+	}
+	if _, ok := byModule["inventory"]; !ok {
+		t.Fatal("expected enabled module inventory in catalog")
+	}
+	if _, ok := byModule["iam"]; !ok {
+		t.Fatal("expected core module iam in catalog")
+	}
+	if _, ok := byModule["finance"]; ok {
+		t.Fatal("disabled module finance must be hidden")
+	}
+	if _, ok := byModule["people"]; ok {
+		t.Fatal("disabled module people must be hidden")
+	}
+	for _, perm := range byModule["inventory"] {
+		if perm.TitleFA == "" || perm.TitleEN == "" || perm.Risk == "" || len(perm.Scopes) == 0 {
+			t.Fatalf("inventory permission %s missing metadata: %+v", perm.Key, perm)
+		}
+	}
+}

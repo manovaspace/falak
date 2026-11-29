@@ -2106,16 +2106,17 @@ paths:
   /api/v1/iam/permissions:
     get:
       operationId: listIamPermissions
-      summary: List the permission catalog with descriptions
+      summary: List the permission catalog grouped by module
+      description: Returns permission metadata grouped by module and filtered to modules enabled for the organization.
       responses:
         default: { $ref: "#/components/responses/ApiError" }
         "200":
-          description: Permission catalog sorted by key.
+          description: Permission catalog grouped by module.
           content:
             application/json:
               schema:
                 type: array
-                items: { $ref: "#/components/schemas/IamPermission" }
+                items: { $ref: "#/components/schemas/IamPermissionGroup" }
         "403": { $ref: "#/components/responses/ApiError", description: iam.roles.read is required }
   /api/v1/iam/roles:
     get:
@@ -3525,12 +3526,29 @@ components:
         page: { type: integer, minimum: 1 }
         page_size: { type: integer, minimum: 1, maximum: 100 }
         total: { type: integer, minimum: 0 }
+    IamPermissionGroup:
+      type: object
+      required: [module, permissions]
+      properties:
+        module: { type: string }
+        permissions: { type: array, items: { $ref: "#/components/schemas/IamPermission" } }
     IamPermission:
       type: object
-      required: [key, description]
+      required: [key, module, title_fa, title_en, description, description_fa, description_en, risk, scopes, implies, privileged]
       properties:
         key: { type: string }
+        module: { type: string }
+        title_fa: { type: string }
+        title_en: { type: string }
         description: { type: string }
+        description_fa: { type: string }
+        description_en: { type: string }
+        risk: { type: string, enum: [low, medium, high, critical] }
+        scopes: { type: array, items: { type: string, enum: [org, site, location] } }
+        implies: { type: array, items: { type: string } }
+        requires_module: { type: string }
+        sensitive_fields: { type: array, items: { type: string } }
+        privileged: { type: boolean }
     IamRole:
       type: object
       required: [key, name, system, permissions]

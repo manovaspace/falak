@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { OpsApiClient, OpsApiError } from "@falak/core/api/client";
+import type { IamPermission } from "@falak/core/api/generated";
 import {
   AUDIT_ACTIONS,
   assignmentScope,
@@ -12,21 +13,66 @@ import {
   scopeValidationKey,
 } from "./iam";
 
+function perm(
+  key: string,
+  description: string,
+  module = key.split(".")[0] || key,
+): IamPermission {
+  return {
+    key,
+    module,
+    title_fa: key,
+    title_en: key,
+    description,
+    description_fa: description,
+    description_en: description,
+    risk: "low",
+    scopes: ["org"],
+    implies: [],
+    privileged: false,
+  };
+}
+
 describe("permission grouping", () => {
   const catalog = [
-    { key: "users.staff.manage", description: "Assign staff roles" },
-    { key: "inventory.balance.read", description: "Read inventory balances" },
-    { key: "inventory.catalog.manage", description: "Edit the catalog" },
-    { key: "system.manage", description: "Manage system settings" },
-    { key: "iam.audit.read", description: "Read the audit log" },
+    perm("users.staff.manage", "Assign staff roles"),
+    perm("inventory.balance.read", "Read inventory balances"),
+    perm("inventory.catalog.manage", "Edit the catalog"),
+    perm("system.manage", "Manage system settings"),
+    perm("iam.audit.read", "Read the audit log"),
   ];
 
-  it("groups by the first key segment in alphabetical order", () => {
+  it("groups by module in alphabetical order", () => {
     const groups = groupPermissions(catalog);
 
     assert.deepEqual(
       groups.map((group) => group.module),
       ["iam", "inventory", "system", "users"],
+    );
+    assert.deepEqual(
+      groups[1]?.permissions.map((permission) => permission.key),
+      ["inventory.balance.read", "inventory.catalog.manage"],
+    );
+  });
+
+  it("normalizes already-grouped API responses", () => {
+    const groups = groupPermissions([
+      {
+        module: "inventory",
+        permissions: [
+          perm("inventory.catalog.manage", "Edit the catalog"),
+          perm("inventory.balance.read", "Read inventory balances"),
+        ],
+      },
+      {
+        module: "iam",
+        permissions: [perm("iam.audit.read", "Read the audit log")],
+      },
+    ]);
+
+    assert.deepEqual(
+      groups.map((group) => group.module),
+      ["iam", "inventory"],
     );
     assert.deepEqual(
       groups[1]?.permissions.map((permission) => permission.key),
@@ -46,14 +92,13 @@ describe("permission grouping", () => {
   });
 
   it("keeps a key without a dot in its own group", () => {
-    const groups = groupPermissions([
-      { key: "custom", description: "No module prefix" },
-    ]);
+    const entry = perm("custom", "No module prefix");
+    const groups = groupPermissions([entry]);
 
     assert.deepEqual(groups, [
       {
         module: "custom",
-        permissions: [{ key: "custom", description: "No module prefix" }],
+        permissions: [entry],
       },
     ]);
     assert.equal(permissionModule("custom"), "custom");
@@ -62,6 +107,7 @@ describe("permission grouping", () => {
 
   it("only names modules the copy knows", () => {
     assert.equal(permissionModuleLabelKey("inventory"), "iamModuleInventory");
+    assert.equal(permissionModuleLabelKey("finance"), "iamModuleExpenses");
     assert.equal(permissionModuleLabelKey("iam"), "iamModuleIam");
     assert.equal(permissionModuleLabelKey("custom"), null);
   });

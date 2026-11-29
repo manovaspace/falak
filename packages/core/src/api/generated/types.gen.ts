@@ -634,9 +634,25 @@ export type ExpenseRevisionPage = {
     total: number;
 };
 
+export type IamPermissionGroup = {
+    module: string;
+    permissions: Array<IamPermission>;
+};
+
 export type IamPermission = {
     key: string;
+    module: string;
+    title_fa: string;
+    title_en: string;
     description: string;
+    description_fa: string;
+    description_en: string;
+    risk: 'low' | 'medium' | 'high' | 'critical';
+    scopes: Array<'org' | 'site' | 'location'>;
+    implies: Array<string>;
+    requires_module?: string;
+    sensitive_fields?: Array<string>;
+    privileged: boolean;
 };
 
 export type IamRole = {
@@ -5900,9 +5916,9 @@ export type ListIamPermissionsError = ListIamPermissionsErrors[keyof ListIamPerm
 
 export type ListIamPermissionsResponses = {
     /**
-     * Permission catalog sorted by key.
+     * Permission catalog grouped by module.
      */
-    200: Array<IamPermission>;
+    200: Array<IamPermissionGroup>;
 };
 
 export type ListIamPermissionsResponse = ListIamPermissionsResponses[keyof ListIamPermissionsResponses];

@@ -1973,13 +1973,93 @@
           "description": {
             "type": "string"
           },
+          "description_en": {
+            "type": "string"
+          },
+          "description_fa": {
+            "type": "string"
+          },
+          "implies": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "key": {
+            "type": "string"
+          },
+          "module": {
+            "type": "string"
+          },
+          "privileged": {
+            "type": "boolean"
+          },
+          "requires_module": {
+            "type": "string"
+          },
+          "risk": {
+            "enum": [
+              "low",
+              "medium",
+              "high",
+              "critical"
+            ],
+            "type": "string"
+          },
+          "scopes": {
+            "items": {
+              "enum": [
+                "org",
+                "site",
+                "location"
+              ],
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "sensitive_fields": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "title_en": {
+            "type": "string"
+          },
+          "title_fa": {
             "type": "string"
           }
         },
         "required": [
           "key",
-          "description"
+          "module",
+          "title_fa",
+          "title_en",
+          "description",
+          "description_fa",
+          "description_en",
+          "risk",
+          "scopes",
+          "implies",
+          "privileged"
+        ],
+        "type": "object"
+      },
+      "IamPermissionGroup": {
+        "properties": {
+          "module": {
+            "type": "string"
+          },
+          "permissions": {
+            "items": {
+              "$ref": "#/components/schemas/IamPermission"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "module",
+          "permissions"
         ],
         "type": "object"
       },
@@ -8144,6 +8224,7 @@
     },
     "/api/v1/iam/permissions": {
       "get": {
+        "description": "Returns permission metadata grouped by module and filtered to modules enabled for the organization.",
         "operationId": "listIamPermissions",
         "responses": {
           "200": {
@@ -8151,13 +8232,13 @@
               "application/json": {
                 "schema": {
                   "items": {
-                    "$ref": "#/components/schemas/IamPermission"
+                    "$ref": "#/components/schemas/IamPermissionGroup"
                   },
                   "type": "array"
                 }
               }
             },
-            "description": "Permission catalog sorted by key."
+            "description": "Permission catalog grouped by module."
           },
           "403": {
             "$ref": "#/components/responses/ApiError",
@@ -8167,7 +8248,7 @@
             "$ref": "#/components/responses/ApiError"
           }
         },
-        "summary": "List the permission catalog with descriptions"
+        "summary": "List the permission catalog grouped by module"
       }
     },
     "/api/v1/iam/roles": {
