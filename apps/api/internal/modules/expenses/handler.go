@@ -42,6 +42,7 @@ type Expense struct {
 	// Version is the revision number of the expense's latest revision. An edit
 	// sends it back as expected_version so a stale edit is refused (409).
 	Version          int     `json:"version"`
+	RecordStatus     string  `json:"record_status"`
 	Title            *string `json:"title,omitempty"`
 	CategoryID       string  `json:"category_id"`
 	CategoryNameFA   string  `json:"category_name_fa"`
@@ -102,11 +103,18 @@ func (h Handler) RegisterRoutes(api fiber.Router) {
 	api.Patch("/expense-categories/:id", h.Auth.Middleware(identity.PermFinanceCategoriesManage), h.updateCategory)
 	api.Post("/expenses", h.Auth.Middleware(identity.PermFinanceEntriesWrite), h.create)
 	api.Get("/expenses", h.Auth.Middleware(identity.PermFinanceEntriesRead), h.list)
-	// Field configuration precedes the expense-by-id routes so "field-config"
-	// is never read as an expense id.
+	// Field configuration and drafts precede the expense-by-id routes so
+	// "field-config" and "drafts" are never read as an expense id.
 	api.Get("/expenses/field-config", h.Auth.Middleware(identity.PermFinanceEntriesRead), h.getFieldConfig)
 	api.Put("/expenses/field-config", h.Auth.Middleware(identity.PermFinanceEntriesWrite), h.saveFieldConfig)
 	api.Get("/expenses/export.csv", h.Auth.Middleware(identity.PermFinanceEntriesExport), h.exportCSV)
+	api.Post("/expenses/drafts", h.Auth.Middleware(identity.PermFinanceEntriesWrite), h.createDraft)
+	api.Get("/expenses/drafts", h.Auth.Middleware(identity.PermFinanceEntriesRead), h.listDrafts)
+	api.Get("/expenses/drafts/:id/file", h.Auth.Middleware(identity.PermFinanceEntriesRead), h.downloadDraftFile)
+	api.Get("/expenses/drafts/:id", h.Auth.Middleware(identity.PermFinanceEntriesRead), h.getDraft)
+	api.Put("/expenses/drafts/:id", h.Auth.Middleware(identity.PermFinanceEntriesWrite), h.updateDraft)
+	api.Post("/expenses/drafts/:id/post", h.Auth.Middleware(identity.PermFinanceEntriesWrite), h.postDraft)
+	api.Delete("/expenses/drafts/:id", h.Auth.Middleware(identity.PermFinanceEntriesWrite), h.deleteDraft)
 	// Payment routes precede the expense-by-id routes so "payments" is never
 	// read as an expense id.
 	api.Post("/expenses/:id/payments", h.Auth.Middleware(identity.PermFinancePaymentsRecord), h.recordPayment)

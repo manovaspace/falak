@@ -49,6 +49,110 @@ type ExpenseListQuery struct {
 	Offset   int
 }
 
+// DraftListFilter narrows the open expense drafts returned to a caller.
+type DraftListFilter struct {
+	AuthorOnly bool
+	Author     string
+	StaleOnly  bool
+	PageSize   int
+	Offset     int
+}
+
+// DraftInsert is a partial or complete expense saved as a server-side draft.
+type DraftInsert struct {
+	ID               string
+	Title            *string
+	CategoryID       *string
+	EnteredAmount    *string
+	AmountMinorUnits *string
+	Quantity         *string
+	QuantityUnit     *string
+	Notes            *string
+	PurchaseAt       *time.Time
+	DueOn            *time.Time
+	AccountID        *string
+	ProviderID       *string
+	PaidAmount       *string
+	PaymentMethod    *string
+	PaidAt           *time.Time
+	PaidAll          bool
+	Step             int
+	UploaderSubject  string
+	OriginalFilename *string
+	MediaType        *string
+	FileSize         *int64
+	ObjectKey        *string
+	Extras           map[string]any
+	Lines            []ExpenseLine
+}
+
+// DraftUpdate is a partial update to an open draft. Each Set* flag separates
+// "leave alone" from "set or clear".
+type DraftUpdate struct {
+	ID               uuid.UUID
+	SetTitle         bool
+	Title            *string
+	SetCategoryID    bool
+	CategoryID       *uuid.UUID
+	SetAmount        bool
+	EnteredAmount    *string
+	AmountMinorUnits *string
+	SetQuantity      bool
+	Quantity         *string
+	QuantityUnit     *string
+	SetNotes         bool
+	Notes            *string
+	SetPurchaseAt    bool
+	PurchaseAt       *time.Time
+	SetDueOn         bool
+	DueOn            *time.Time
+	SetAccount       bool
+	AccountID        *uuid.UUID
+	SetProviderID    bool
+	ProviderID       *uuid.UUID
+	SetPaidAmount    bool
+	PaidAmount       *string
+	SetPaymentMethod bool
+	PaymentMethod    *string
+	SetPaidAt        bool
+	PaidAt           *time.Time
+	SetPaidAll       bool
+	PaidAll          bool
+	SetStep          bool
+	Step             int
+	SetExtras        bool
+	Extras           map[string]any
+	SetLines         bool
+	Lines            []ExpenseLine
+	SetFile          bool
+	OriginalFilename *string
+	MediaType        *string
+	FileSize         *int64
+	ObjectKey        *string
+}
+
+// DraftPost carries the fully validated fields that promote a draft to posted.
+type DraftPost struct {
+	ID               uuid.UUID
+	Actor            string
+	Title            *string
+	CategoryID       uuid.UUID
+	EnteredAmount    string
+	AmountMinorUnits string
+	Quantity         *string
+	QuantityUnit     *string
+	Notes            *string
+	PurchaseAt       time.Time
+	DueOn            *time.Time
+	AccountID        *uuid.UUID
+	ProviderID       *uuid.UUID
+	InitialPayment   *ExpensePaymentInsert
+	Extras           map[string]any
+	Lines            []ExpenseLine
+	CreationKey      *string
+	CreationHash     *string
+}
+
 // ExpenseInsert is a validated expense and its optional first payment. Both rows
 // commit in one transaction, exactly as the create workflow always did.
 type ExpenseInsert struct {
@@ -170,6 +274,13 @@ type Store interface {
 	AdmitStorage(ctx context.Context, size int64) error
 	UpdateExpense(ctx context.Context, update ExpenseUpdate) error
 	ExportExpenses(ctx context.Context, where string, args []any) (io.ReadCloser, error)
+
+	ListDrafts(ctx context.Context, filter DraftListFilter) ([]ExpenseDraft, int, error)
+	Draft(ctx context.Context, id string) (ExpenseDraft, *string, error)
+	InsertDraft(ctx context.Context, insert DraftInsert) error
+	UpdateDraft(ctx context.Context, update DraftUpdate) (*string, error)
+	PostDraft(ctx context.Context, post DraftPost) error
+	DeleteDraft(ctx context.Context, id uuid.UUID, actor string) (*string, error)
 
 	// ListRevisions returns one page of a expense's history, newest first, and
 	// the total number of revisions. Revision returns one revision with its

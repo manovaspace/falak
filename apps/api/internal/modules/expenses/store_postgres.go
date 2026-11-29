@@ -64,17 +64,18 @@ const expenseCountFrom = ` FROM expenses.expenses r JOIN expenses.expense_catego
 // a expense. A expense with no account or provider gets NULL names.
 const expenseReferenceJoins = ` LEFT JOIN expenses.accounts pa ON pa.org_id=r.org_id AND pa.id=r.account_id LEFT JOIN expenses.providers rc ON rc.org_id=r.org_id AND rc.id=r.provider_id`
 
-const expenseSelect = `SELECT r.id,r.title,r.category_id,c.name_fa,c.name_en,r.currency_code,r.denomination_code,r.entered_amount::text,r.amount_minor_units::text,r.quantity::text,r.quantity_unit,r.notes,r.purchase_at,r.uploader_subject,''::text,r.original_filename,r.media_type,r.file_size,r.created_at,r.object_key,r.due_on::text,COALESCE(pay.paid,0)::text,r.extras,r.account_id::text,pa.holder_name||' — '||pa.bank_name,r.provider_id::text,rc.name,r.version FROM expenses.expenses r JOIN expenses.expense_categories c ON c.org_id=r.org_id AND c.id=r.category_id` + expenseReferenceJoins + expensePaidLateral
+const expenseSelect = `SELECT r.id,r.title,r.category_id,c.name_fa,c.name_en,r.currency_code,r.denomination_code,r.entered_amount::text,r.amount_minor_units::text,r.quantity::text,r.quantity_unit,r.notes,r.purchase_at,r.uploader_subject,''::text,r.original_filename,r.media_type,r.file_size,r.created_at,r.object_key,r.due_on::text,COALESCE(pay.paid,0)::text,r.extras,r.account_id::text,pa.holder_name||' — '||pa.bank_name,r.provider_id::text,rc.name,r.version,r.record_status FROM expenses.expenses r JOIN expenses.expense_categories c ON c.org_id=r.org_id AND c.id=r.category_id` + expenseReferenceJoins + expensePaidLateral
 
 const paymentSelect = `SELECT p.id,p.expense_id,p.entered_amount::text,p.amount_minor_units::text,p.paid_at,p.recorded_at,p.method,p.reference,p.note,p.recorded_by_subject,''::text,p.voided_at,p.voided_by_subject,p.void_reason,COALESCE(p.request_hash,'')::text FROM expenses.expense_payments p`
 
-// scopeExpenseWhere appends the organization from the request context to a
-// filter fragment built by the HTTP layer. The caller's argument slice is not
-// reused, so its placeholder numbering stays intact. Expense filters are
-// written against the r alias used by the count, list, and export queries.
+// scopeExpenseWhere appends the organization from the request context and
+// excludes drafts to a filter fragment built by the HTTP layer. The caller's
+// argument slice is not reused, so its placeholder numbering stays intact.
+// Expense filters are written against the r alias used by the count, list,
+// and export queries.
 func scopeExpenseWhere(where string, args []any, orgID uuid.UUID) (string, []any) {
 	args = append(append([]any{}, args...), orgID)
-	condition := fmt.Sprintf("r.org_id=$%d", len(args))
+	condition := fmt.Sprintf("r.org_id=$%d AND r.record_status='posted'", len(args))
 	if where == "" {
 		return " WHERE " + condition, args
 	}
@@ -326,7 +327,7 @@ func (s *PostgresStore) Expense(ctx context.Context, id string) (Expense, *strin
 // is never visible here.
 func (s *PostgresStore) ExpenseByCreationKey(ctx context.Context, key string) (string, string, bool, error) {
 	var expenseID, creationHash string
-	err := s.db.QueryRowContext(ctx, `SELECT id::text,COALESCE(creation_hash,'') FROM expenses.expenses WHERE org_id=$1 AND creation_key=$2`, tenancy.MustOrg(ctx), key).Scan(&expenseID, &creationHash)
+	err := s.db.QueryRowContext(ctx, `SELECT id::text,COALESCE(creation_hash,'') FROM expenses.expenses WHERE org_id=$1 AND creation_key=$2 AND record_status='posted'`, tenancy.MustOrg(ctx), key).Scan(&expenseID, &creationHash)
 	if errors.Is(err, sql.ErrNoRows) {
 		return "", "", false, nil
 	}
@@ -372,10 +373,13 @@ func (s *PostgresStore) InsertExpense(ctx context.Context, input ExpenseInsert) 
 	}
 	queries := s.queries.WithTx(tx)
 	if err := queries.InsertExpense(ctx, sqlcgen.InsertExpenseParams{
-		ID: expenseID, OrgID: nullableOrg(orgID), Title: nullString(input.Title), CategoryID: categoryID,
-		EnteredAmount: input.EnteredAmount, AmountMinorUnits: input.AmountMinorUnits,
-		Quantity: nullString(input.Quantity), QuantityUnit: nullString(input.QuantityUnit), Notes: nullString(input.Notes),
-		PurchaseAt: input.PurchaseAt, UploaderSubject: input.UploaderSubject,
+		ID: expenseID, OrgID: nullableOrg(orgID), Title: nullString(input.Title),
+		CategoryID:       uuid.NullUUID{UUID: categoryID, Valid: true},
+		EnteredAmount:    sql.NullString{String: input.EnteredAmount, Valid: true},
+		AmountMinorUnits: sql.NullString{String: input.AmountMinorUnits, Valid: true},
+		Quantity:         nullString(input.Quantity), QuantityUnit: nullString(input.QuantityUnit), Notes: nullString(input.Notes),
+		PurchaseAt:       sql.NullTime{Time: input.PurchaseAt, Valid: true},
+		UploaderSubject:  input.UploaderSubject,
 		OriginalFilename: nullString(input.OriginalFilename), MediaType: nullString(input.MediaType),
 		FileSize: nullInt64(input.FileSize), ObjectKey: nullString(input.ObjectKey), DueOn: nullTime(input.DueOn),
 		Extras: extras, AccountID: accountID, ProviderID: providerID,
@@ -452,7 +456,7 @@ func applyExpenseUpdate(ctx context.Context, tx *sql.Tx, orgID uuid.UUID, update
 	// land between the paid sum and the update, and two edits cannot both pass
 	// the version check. It also confirms the row exists after the handler's read.
 	var version int
-	if err := tx.QueryRowContext(ctx, `SELECT version FROM expenses.expenses WHERE org_id=$1 AND id=$2 FOR UPDATE`, orgID, update.ID).Scan(&version); err != nil {
+	if err := tx.QueryRowContext(ctx, `SELECT version FROM expenses.expenses WHERE org_id=$1 AND id=$2 AND record_status='posted' FOR UPDATE`, orgID, update.ID).Scan(&version); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return false, ErrExpenseNotFound
 		}
@@ -586,7 +590,7 @@ func (s *PostgresStore) RecordPayment(ctx context.Context, in PaymentRecord) (Pa
 	defer func() { _ = tx.Rollback() }()
 
 	var totalMinor string
-	if err := tx.QueryRowContext(ctx, `SELECT amount_minor_units::text FROM expenses.expenses WHERE org_id=$1 AND id=$2 FOR UPDATE`, orgID, in.ExpenseID).Scan(&totalMinor); err != nil {
+	if err := tx.QueryRowContext(ctx, `SELECT amount_minor_units::text FROM expenses.expenses WHERE org_id=$1 AND id=$2 AND record_status='posted' FOR UPDATE`, orgID, in.ExpenseID).Scan(&totalMinor); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return Payment{}, ErrExpenseNotFound
 		}
@@ -817,7 +821,7 @@ func (s *PostgresStore) VoidPayment(ctx context.Context, expenseID, paymentID, a
 	}
 	defer func() { _ = tx.Rollback() }()
 	var lockedVersion int
-	if err := tx.QueryRowContext(ctx, `SELECT version FROM expenses.expenses WHERE org_id=$1 AND id=$2 FOR UPDATE`, orgID, expenseUUID).Scan(&lockedVersion); err != nil {
+	if err := tx.QueryRowContext(ctx, `SELECT version FROM expenses.expenses WHERE org_id=$1 AND id=$2 AND record_status='posted' FOR UPDATE`, orgID, expenseUUID).Scan(&lockedVersion); err != nil {
 		// A payment on a missing expense reads as a missing payment, as it always has.
 		if errors.Is(err, sql.ErrNoRows) {
 			return Payment{}, ErrPaymentNotFound
@@ -899,7 +903,7 @@ func scanExpense(scanner interface{ Scan(...any) error }) (Expense, *string, err
 	var objectKey *string
 	var extras json.RawMessage
 	var accountID, accountName, providerID, providerName sql.NullString
-	err := scanner.Scan(&item.ID, &item.Title, &item.CategoryID, &item.CategoryNameFA, &item.CategoryNameEN, &item.CurrencyCode, &item.Denomination, &item.EnteredAmount, &item.AmountMinorUnits, &item.Quantity, &item.QuantityUnit, &item.Notes, &item.PurchaseAt, &item.UploaderSubject, &item.UploaderName, &item.OriginalFilename, &item.MediaType, &item.FileSize, &item.CreatedAt, &objectKey, &item.DueOn, &item.PaidMinorUnits, &extras, &accountID, &accountName, &providerID, &providerName, &item.Version)
+	err := scanner.Scan(&item.ID, &item.Title, &item.CategoryID, &item.CategoryNameFA, &item.CategoryNameEN, &item.CurrencyCode, &item.Denomination, &item.EnteredAmount, &item.AmountMinorUnits, &item.Quantity, &item.QuantityUnit, &item.Notes, &item.PurchaseAt, &item.UploaderSubject, &item.UploaderName, &item.OriginalFilename, &item.MediaType, &item.FileSize, &item.CreatedAt, &objectKey, &item.DueOn, &item.PaidMinorUnits, &extras, &accountID, &accountName, &providerID, &providerName, &item.Version, &item.RecordStatus)
 	if err != nil {
 		return item, objectKey, err
 	}
@@ -921,7 +925,7 @@ func loadExpense(ctx context.Context, db *sql.DB, id string) (Expense, *string, 
 		return Expense{}, nil, errInvalidExpenseID
 	}
 	orgID := tenancy.MustOrg(ctx)
-	item, key, err := scanExpense(db.QueryRowContext(ctx, expenseSelect+` WHERE r.org_id=$1 AND r.id=$2`, orgID, id))
+	item, key, err := scanExpense(db.QueryRowContext(ctx, expenseSelect+` WHERE r.org_id=$1 AND r.id=$2 AND r.record_status='posted'`, orgID, id))
 	if err != nil {
 		return Expense{}, nil, err
 	}

@@ -93,4 +93,17 @@ describe("ExpenseWizard composition", () => {
       "back must not be the primary action",
     );
   });
+
+  it("persists drafts on the server and never in browser localStorage", () => {
+    assert.ok(
+      wizard.includes("useLatestExpenseDraft") &&
+        wizard.includes("useExpenseDraftActions"),
+      "ExpenseWizard must use server draft hooks",
+    );
+    assert.equal(
+      wizard.includes("localStorage"),
+      false,
+      "ExpenseWizard must not read or write expense drafts in localStorage",
+    );
+  });
 });

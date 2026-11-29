@@ -1,7 +1,11 @@
 "use client";
 
 import type {
+  ExpenseDraft as ApiExpenseDraft,
   ExpenseCategory,
+  ExpenseDraftInput,
+  ExpenseDraftMultipartInput,
+  ExpenseDraftPostInput,
   ExpensePage,
   ExpenseRevision,
   ExpenseRevisionPage,
@@ -256,6 +260,9 @@ export const expenseKeys = {
     ["expenses", "list", "infinite", filters] as const,
   detail: (id: ExpenseId) => ["expenses", "detail", id] as const,
   file: (id: string) => ["expenses", "file", id] as const,
+  drafts: ["expenses", "drafts"] as const,
+  latestDraft: ["expenses", "drafts", "latest"] as const,
+  draftFile: (id: string) => ["expenses", "drafts", "file", id] as const,
   /** Paged revision list of one expense. */
   revisions: (id: ExpenseId) => ["expenses", "revisions", id] as const,
   /** One revision with its snapshot. */
@@ -608,4 +615,92 @@ export function useExpenseFile(id: string, enabled = true) {
     void query.refetch();
   };
   return { url, loading: query.isLoading, failed: query.isError, retry };
+}
+
+/** Author's latest open server draft, fetched fresh each time the wizard opens. */
+export function useLatestExpenseDraft(enabled = true) {
+  return useQuery<ApiExpenseDraft | null>({
+    queryKey: expenseKeys.latestDraft,
+    queryFn: async () => {
+      const page = await opsApi.listExpenseDrafts({
+        mine: true,
+        page: 1,
+        page_size: 1,
+      });
+      return page.items[0] ?? null;
+    },
+    enabled,
+    staleTime: 0,
+    gcTime: 0,
+    refetchOnMount: "always",
+    retry: false,
+  });
+}
+
+/** Object URL for a stored draft attachment, fetched with the bearer token. */
+export function useExpenseDraftFile(id: string | null, enabled = true) {
+  const query = useQuery({
+    queryKey: expenseKeys.draftFile(id ?? ""),
+    queryFn: () => opsApi.downloadExpenseDraftFile(id ?? ""),
+    staleTime: Number.POSITIVE_INFINITY,
+    enabled: Boolean(id) && enabled,
+    retry: false,
+  });
+  const [url, setUrl] = useState<string>();
+  useEffect(() => {
+    if (!query.data) {
+      setUrl(undefined);
+      return;
+    }
+    const objectUrl = URL.createObjectURL(query.data);
+    setUrl(objectUrl);
+    return () => URL.revokeObjectURL(objectUrl);
+  }, [query.data]);
+  return url;
+}
+
+/** Server-side expense draft mutations: save, update, post, and delete. */
+export function useExpenseDraftActions() {
+  const client = useQueryClient();
+  const createDraft = useMutation({
+    mutationFn: (body: ExpenseDraftInput | ExpenseDraftMultipartInput) =>
+      opsApi.createExpenseDraft(body),
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: expenseKeys.drafts });
+    },
+  });
+  const updateDraft = useMutation({
+    mutationFn: ({
+      id,
+      body,
+    }: {
+      id: string;
+      body: ExpenseDraftInput | ExpenseDraftMultipartInput;
+    }) => opsApi.updateExpenseDraft(id, body),
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: expenseKeys.drafts });
+    },
+  });
+  const postDraft = useMutation({
+    mutationFn: ({ id, body }: { id: string; body?: ExpenseDraftPostInput }) =>
+      opsApi.postExpenseDraft(id, body),
+    onSuccess: () => client.invalidateQueries({ queryKey: expenseKeys.all }),
+  });
+  const deleteDraft = useMutation({
+    mutationFn: (id: string) => opsApi.deleteExpenseDraft(id),
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: expenseKeys.drafts });
+    },
+  });
+  return {
+    createDraft: (body: ExpenseDraftInput | ExpenseDraftMultipartInput) =>
+      createDraft.mutateAsync(body),
+    updateDraft: (
+      id: string,
+      body: ExpenseDraftInput | ExpenseDraftMultipartInput,
+    ) => updateDraft.mutateAsync({ id, body }),
+    postDraft: (id: string, body?: ExpenseDraftPostInput) =>
+      postDraft.mutateAsync({ id, body }).then(expenseToUi),
+    deleteDraft: (id: string) => deleteDraft.mutateAsync(id),
+  };
 }

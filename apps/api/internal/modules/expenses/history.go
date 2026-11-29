@@ -317,7 +317,7 @@ func appendRevision(ctx context.Context, tx *sql.Tx, orgID, expenseID uuid.UUID,
 	var version int
 	var uploader string
 	var createdAt time.Time
-	err := tx.QueryRowContext(ctx, `SELECT version,uploader_subject,created_at FROM expenses.expenses WHERE org_id=$1 AND id=$2`, orgID, expenseID).Scan(&version, &uploader, &createdAt)
+	err := tx.QueryRowContext(ctx, `SELECT version,uploader_subject,created_at FROM expenses.expenses WHERE org_id=$1 AND id=$2 AND record_status='posted'`, orgID, expenseID).Scan(&version, &uploader, &createdAt)
 	if errors.Is(err, sql.ErrNoRows) {
 		return 0, ErrExpenseNotFound
 	}
@@ -354,7 +354,7 @@ func appendRevision(ctx context.Context, tx *sql.Tx, orgID, expenseID uuid.UUID,
 // loadExpenseStateTx reads a expense's editable state inside tx, with its lines.
 // It never uses the pool, so it is safe under a expense lock on a one-connection pool.
 func loadExpenseStateTx(ctx context.Context, tx *sql.Tx, orgID, expenseID uuid.UUID) (Expense, error) {
-	item, _, err := scanExpense(tx.QueryRowContext(ctx, expenseSelect+` WHERE r.org_id=$1 AND r.id=$2`, orgID, expenseID))
+	item, _, err := scanExpense(tx.QueryRowContext(ctx, expenseSelect+` WHERE r.org_id=$1 AND r.id=$2 AND r.record_status='posted'`, orgID, expenseID))
 	if errors.Is(err, sql.ErrNoRows) {
 		return Expense{}, ErrExpenseNotFound
 	}
@@ -506,7 +506,7 @@ func (s *PostgresStore) RestoreRevision(ctx context.Context, input RestoreInput)
 func (s *PostgresStore) expenseBaseline(ctx context.Context, orgID, expenseID uuid.UUID) (string, time.Time, error) {
 	var uploader string
 	var createdAt time.Time
-	err := s.db.QueryRowContext(ctx, `SELECT uploader_subject,created_at FROM expenses.expenses WHERE org_id=$1 AND id=$2`, orgID, expenseID).Scan(&uploader, &createdAt)
+	err := s.db.QueryRowContext(ctx, `SELECT uploader_subject,created_at FROM expenses.expenses WHERE org_id=$1 AND id=$2 AND record_status='posted'`, orgID, expenseID).Scan(&uploader, &createdAt)
 	if errors.Is(err, sql.ErrNoRows) {
 		return "", time.Time{}, ErrExpenseNotFound
 	}

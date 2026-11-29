@@ -24,7 +24,7 @@ SELECT count(*)::bigint AS expense_count,
   (COUNT(*) FILTER (WHERE r.amount_minor_units - s.paid > 0))::bigint AS unpaid_count
 FROM expenses.expenses r
 LEFT JOIN LATERAL (SELECT COALESCE(SUM(p.amount_minor_units), 0) AS paid FROM expenses.expense_payments p WHERE p.org_id=r.org_id AND p.expense_id=r.id AND p.voided_at IS NULL) s ON TRUE
-WHERE r.org_id=$1 AND r.account_id=$2
+WHERE r.org_id=$1 AND r.account_id=$2 AND r.record_status='posted'
 `
 
 type AccountExpenseSummaryParams struct {
@@ -292,21 +292,21 @@ func (q *Queries) InsertAccount(ctx context.Context, arg InsertAccountParams) (I
 }
 
 const insertExpense = `-- name: InsertExpense :exec
-INSERT INTO expenses.expenses(id,org_id,title,category_id,currency_code,denomination_code,entered_amount,amount_minor_units,quantity,quantity_unit,notes,purchase_at,uploader_subject,original_filename,media_type,file_size,object_key,due_on,extras,account_id,provider_id)
-VALUES($1,$2,$3,$4,'IRR','toman',$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19)
+INSERT INTO expenses.expenses(id,org_id,title,category_id,currency_code,denomination_code,entered_amount,amount_minor_units,quantity,quantity_unit,notes,purchase_at,uploader_subject,original_filename,media_type,file_size,object_key,due_on,extras,account_id,provider_id,record_status,posted_at)
+VALUES($1,$2,$3,$4,'IRR','toman',$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,'posted',now())
 `
 
 type InsertExpenseParams struct {
 	ID               uuid.UUID
 	OrgID            uuid.UUID
 	Title            sql.NullString
-	CategoryID       uuid.UUID
-	EnteredAmount    string
-	AmountMinorUnits string
+	CategoryID       uuid.NullUUID
+	EnteredAmount    sql.NullString
+	AmountMinorUnits sql.NullString
 	Quantity         sql.NullString
 	QuantityUnit     sql.NullString
 	Notes            sql.NullString
-	PurchaseAt       time.Time
+	PurchaseAt       sql.NullTime
 	UploaderSubject  string
 	OriginalFilename sql.NullString
 	MediaType        sql.NullString
@@ -694,7 +694,7 @@ SELECT count(*)::bigint AS expense_count,
   (COUNT(*) FILTER (WHERE r.amount_minor_units - s.paid > 0))::bigint AS unpaid_count
 FROM expenses.expenses r
 LEFT JOIN LATERAL (SELECT COALESCE(SUM(p.amount_minor_units), 0) AS paid FROM expenses.expense_payments p WHERE p.org_id=r.org_id AND p.expense_id=r.id AND p.voided_at IS NULL) s ON TRUE
-WHERE r.org_id=$1 AND r.provider_id=$2
+WHERE r.org_id=$1 AND r.provider_id=$2 AND r.record_status='posted'
 `
 
 type ProviderExpenseSummaryParams struct {

@@ -9,12 +9,11 @@ import (
 	"github.com/manovaspace/orbit-auth/tenancy"
 )
 
-// ExpensesThisMonthUsage counts the expenses the organization created in the
-// current calendar month, in UTC. An expense is never deleted, so the count only
-// grows within the month.
+// ExpensesThisMonthUsage counts the posted expenses the organization posted in the
+// current calendar month, in UTC. Drafts are excluded until posted.
 func ExpensesThisMonthUsage(ctx context.Context, q planlimits.Querier, org uuid.UUID) (int64, error) {
 	var count int64
-	if err := q.QueryRowContext(ctx, `SELECT COUNT(*) FROM expenses.expenses WHERE org_id=$1 AND created_at >= date_trunc('month', now() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC'`, org).Scan(&count); err != nil {
+	if err := q.QueryRowContext(ctx, `SELECT COUNT(*) FROM expenses.expenses WHERE org_id=$1 AND record_status='posted' AND COALESCE(posted_at, created_at) >= date_trunc('month', now() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC'`, org).Scan(&count); err != nil {
 		return 0, err
 	}
 	return count, nil

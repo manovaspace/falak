@@ -1107,6 +1107,134 @@ paths:
         "403": { $ref: "#/components/responses/ApiError", description: "The expenses_per_month or storage_bytes plan limit is reached; nothing is stored (plan_limit_reached, see PlanLimitError). A suspended or expired subscription also refuses writes (subscription_suspended or subscription_expired)." }
         "413": { $ref: "#/components/responses/ApiError", description: File exceeds configured size limit }
         "415": { $ref: "#/components/responses/ApiError", description: Unsupported file content }
+  /api/v1/expenses/drafts:
+    get:
+      operationId: listExpenseDrafts
+      summary: List open expense drafts
+      description: >-
+        Authors see their own drafts; holders of `finance.entries.read` see all
+        organization drafts unless `mine=true` is passed. Drafts older than 30 days
+        are flagged with `stale` and `is_older_than_30_days`.
+      parameters:
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PageSize"
+        - name: mine
+          in: query
+          description: When true, return only the caller's own open drafts.
+          schema: { type: boolean }
+        - name: stale
+          in: query
+          description: When true, return only drafts older than 30 days.
+          schema: { type: boolean }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: Expense draft page
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ExpenseDraftPage" }
+        "400": { $ref: "#/components/responses/ApiError", description: Invalid pagination }
+    post:
+      operationId: createExpenseDraft
+      summary: Create a server-side expense draft with partial data and an optional attachment
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ExpenseDraftInput" }
+          multipart/form-data:
+            schema: { $ref: "#/components/schemas/ExpenseDraftMultipartInput" }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "201":
+          description: Expense draft created.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ExpenseDraft" }
+        "400": { $ref: "#/components/responses/ApiError", description: Invalid draft field }
+        "403": { $ref: "#/components/responses/ApiError", description: Plan storage limit reached or missing permission }
+        "413": { $ref: "#/components/responses/ApiError", description: File exceeds configured size limit }
+        "415": { $ref: "#/components/responses/ApiError", description: Unsupported file content }
+  /api/v1/expenses/drafts/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: getExpenseDraft
+      summary: Fetch one expense draft (author or holder of finance.entries.read)
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: Expense draft.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ExpenseDraft" }
+        "403": { $ref: "#/components/responses/ApiError", description: Forbidden for non-author without finance.entries.read }
+        "404": { $ref: "#/components/responses/ApiError", description: Draft not found }
+    put:
+      operationId: updateExpenseDraft
+      summary: Update an expense draft with partial data or attachment replacement (author or manager)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ExpenseDraftInput" }
+          multipart/form-data:
+            schema: { $ref: "#/components/schemas/ExpenseDraftMultipartInput" }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: Updated expense draft.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ExpenseDraft" }
+        "400": { $ref: "#/components/responses/ApiError", description: Invalid draft field }
+        "403": { $ref: "#/components/responses/ApiError", description: Forbidden for non-author without finance.entries.write }
+        "404": { $ref: "#/components/responses/ApiError", description: Draft not found }
+    delete:
+      operationId: deleteExpenseDraft
+      summary: Delete an expense draft (author or manager); deletion is audited
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "204": { description: Draft deleted and audited. }
+        "403": { $ref: "#/components/responses/ApiError", description: Forbidden for non-author without finance.entries.write }
+        "404": { $ref: "#/components/responses/ApiError", description: Draft not found }
+  /api/v1/expenses/drafts/{id}/file:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: downloadExpenseDraftFile
+      summary: Download the file attached to an expense draft
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: Draft file bytes.
+          content:
+            application/octet-stream:
+              schema: { type: string, format: binary }
+        "403": { $ref: "#/components/responses/ApiError", description: Forbidden for non-author without finance.entries.read }
+        "404": { $ref: "#/components/responses/ApiError", description: Draft or file not found }
+  /api/v1/expenses/drafts/{id}/post:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: postExpenseDraft
+      summary: Validate full posted expense rules and post an open draft
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ExpenseDraftPostInput" }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: Expense posted from draft.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Expense" }
+        "400": { $ref: "#/components/responses/ApiError", description: Validation failed for posting }
+        "403": { $ref: "#/components/responses/ApiError", description: Plan limit reached or missing permission }
+        "404": { $ref: "#/components/responses/ApiError", description: Draft not found }
+        "409": { $ref: "#/components/responses/ApiError", description: Idempotency key conflict }
   /api/v1/expenses/export.csv:
     get:
       operationId: exportExpensesCsv
@@ -3385,6 +3513,7 @@ components:
       properties:
         id: { type: string, format: uuid }
         version: { type: integer, minimum: 1, description: "Revision number of the latest revision; send it back as expected_version to refuse a stale edit" }
+        record_status: { type: string, enum: [draft, posted] }
         title: { type: [string, "null"] }
         category_id: { type: string, format: uuid }
         category_name_fa: { type: string }
@@ -3532,6 +3661,103 @@ components:
         page: { type: integer, minimum: 1 }
         page_size: { type: integer, minimum: 1, maximum: 100 }
         total: { type: integer, minimum: 0 }
+    ExpenseDraft:
+      type: object
+      required: [id, record_status, category_id, category_name_fa, category_name_en, currency_code, currency_label, denomination, entered_amount, amount_minor_units, due_on, account_id, account_name, provider_id, provider_name, paid_all, step, purchase_at, uploader_subject, uploader_name, original_filename, media_type, file_size, stale, is_older_than_30_days, created_at, updated_at]
+      properties:
+        id: { type: string, format: uuid }
+        record_status: { type: string, enum: [draft] }
+        title: { type: [string, "null"] }
+        category_id: { type: [string, "null"], format: uuid }
+        category_name_fa: { type: [string, "null"] }
+        category_name_en: { type: [string, "null"] }
+        currency_code: { type: string }
+        currency_label: { type: string }
+        denomination: { type: string }
+        entered_amount: { type: [string, "null"] }
+        amount_minor_units: { type: [string, "null"] }
+        due_on: { type: [string, "null"] }
+        account_id: { type: [string, "null"], format: uuid }
+        account_name: { type: [string, "null"] }
+        provider_id: { type: [string, "null"], format: uuid }
+        provider_name: { type: [string, "null"] }
+        paid_amount: { type: [string, "null"] }
+        payment_method: { type: [string, "null"], enum: [cash, card, transfer, cheque, other, null] }
+        paid_at: { type: [string, "null"], format: date-time }
+        paid_all: { type: boolean }
+        step: { type: integer, enum: [0, 1] }
+        quantity: { type: [string, "null"] }
+        quantity_unit: { type: [string, "null"], enum: [kg, g, l, ml, count, pack, null] }
+        notes: { type: [string, "null"] }
+        extras: { type: object, additionalProperties: true }
+        lines: { type: array, items: { $ref: "#/components/schemas/ExpenseLine" } }
+        purchase_at: { type: [string, "null"], format: date-time }
+        uploader_subject: { type: string }
+        uploader_name: { type: string }
+        original_filename: { type: [string, "null"] }
+        media_type: { type: [string, "null"] }
+        file_size: { type: [integer, "null"], minimum: 0 }
+        stale: { type: boolean }
+        is_older_than_30_days: { type: boolean }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    ExpenseDraftPage:
+      type: object
+      required: [items, page, page_size, total]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/ExpenseDraft" } }
+        page: { type: integer, minimum: 1 }
+        page_size: { type: integer, minimum: 1, maximum: 100 }
+        total: { type: integer, minimum: 0 }
+    ExpenseDraftInput:
+      type: object
+      properties:
+        title: { type: [string, "null"], maxLength: 200 }
+        category_id: { type: [string, "null"], format: uuid }
+        amount: { type: [string, "null"] }
+        quantity: { type: [string, "null"] }
+        quantity_unit: { type: [string, "null"], enum: [kg, g, l, ml, count, pack, null] }
+        notes: { type: [string, "null"], maxLength: 10000 }
+        purchase_at: { type: [string, "null"], format: date-time }
+        due_on: { type: [string, "null"] }
+        account_id: { type: [string, "null"], format: uuid }
+        provider_id: { type: [string, "null"], format: uuid }
+        paid_amount: { type: [string, "null"] }
+        payment_method: { type: [string, "null"], enum: [cash, card, transfer, cheque, other, null] }
+        paid_at: { type: [string, "null"], format: date-time }
+        paid_all: { type: boolean }
+        step: { type: integer, enum: [0, 1] }
+        extras: { type: object, additionalProperties: true }
+        lines: { type: array, items: { $ref: "#/components/schemas/ExpenseLineInput" } }
+        remove_file: { type: boolean }
+    ExpenseDraftMultipartInput:
+      type: object
+      properties:
+        title: { type: string, maxLength: 200 }
+        category_id: { type: string, format: uuid }
+        amount: { type: string }
+        quantity: { type: string }
+        quantity_unit: { type: string, enum: [kg, g, l, ml, count, pack] }
+        notes: { type: string, maxLength: 10000 }
+        purchase_at: { type: string, format: date-time }
+        due_on: { type: string }
+        account_id: { type: string, format: uuid }
+        provider_id: { type: string, format: uuid }
+        paid_amount: { type: string }
+        payment_method: { type: string, enum: [cash, card, transfer, cheque, other] }
+        paid_at: { type: string, format: date-time }
+        paid_all: { type: boolean }
+        step: { type: integer, enum: [0, 1] }
+        extras: { type: string }
+        lines: { type: string }
+        remove_file: { type: boolean }
+        file: { type: string, format: binary }
+    ExpenseDraftPostInput:
+      allOf:
+        - $ref: "#/components/schemas/ExpenseDraftInput"
+        - type: object
+          properties:
+            idempotency_key: { type: [string, "null"], maxLength: 64 }
     IamPermissionGroup:
       type: object
       required: [module, permissions]
