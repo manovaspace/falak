@@ -1013,19 +1013,19 @@ Tracking: epic manovaspace/falak#452, one issue per milestone (M0 is manovaspace
 
 An ADR (architecture decision record) is a one-page file in `docs/decisions/` that records one decision: context, decision, rejected alternatives and consequences. Falak already has them (ADR-052 module boundaries, ADR-053 tenant fields). The owner does not write them; the owner says **accept, change or reject** for each decision, and the engineer writes the ADR and its enforcing test.
 
-| Proposed ADR | Decision |
+| ADR | Decision |
 | --- | --- |
-| Entries, natures and categories | One entry shape; 3 entry types; 10 closed natures; tenant categories carry a nature and only toggle core fields (extends ADR-053). |
-| Sites | «مرکز» is core org structure; every location belongs to one site; site is an access scope and a money dimension. |
-| Parties | A Falak core party directory, separate from Orbit Auth; linked to accounts only through invitations; engagements carry collaboration type. |
-| Cross-module facts | Each module commits its own fact plus an outbox event; consumers are idempotent and keep their own links; no cross-module transaction (extends ADR-052). |
-| Edit, drafts and history | Edit, void and immutability rules per entity; drafts never count; the shared revisions mechanism. |
-| Discrepancies | Every detected mismatch is a discrepancy record with an owner and a resolution; never a silent fix or a hard block. |
-| Valuation snapshot | Every priced record stores its equivalents in the tenant's reference units at the moment of the event; rates are platform data. |
-| Cheques | Money moves only at clearing; obligations settle at delivery or receipt; guarantee cheques are a register. |
-| Assets module | A separate module with its own entitlement; finance keeps the money, assets keeps the things. |
-| Ledger | Hidden double entry; Jalali fiscal periods for every tenant; period locks. |
-| IAM | Site scope with containment; permission metadata; capability manifest; amount limits and expiry; no wildcards or deny rules (IAM doc). |
+| [Entries, natures and categories](../decisions/079-entries-natures-categories.md) | One entry shape; 3 entry types; 10 closed natures; tenant categories carry a nature and only toggle core fields (extends ADR-053). |
+| [Sites](../decisions/080-sites.md) | «مرکز» is core org structure; every location belongs to one site; site is an access scope and a money dimension. |
+| [Parties](../decisions/081-parties.md) | A Falak core party directory, separate from Orbit Auth; linked to accounts only through invitations; engagements carry collaboration type. |
+| [Cross-module facts](../decisions/082-cross-module-facts.md) | Each module commits its own fact plus an outbox event; consumers are idempotent and keep their own links; no cross-module transaction (extends ADR-052). |
+| [Edit, drafts and history](../decisions/083-edit-drafts-history.md) | Edit, void and immutability rules per entity; drafts never count; the shared revisions mechanism. |
+| [Discrepancies](../decisions/084-discrepancies.md) | Every detected mismatch is a discrepancy record with an owner and a resolution; never a silent fix or a hard block. |
+| [Valuation snapshot](../decisions/085-valuation-snapshot.md) | Every priced record stores its equivalents in the tenant's reference units at the moment of the event; rates are platform data. |
+| [Cheques](../decisions/086-cheques.md) | Money moves only at clearing; obligations settle at delivery or receipt; guarantee cheques are a register. |
+| [Assets module](../decisions/087-assets-module.md) | A separate module with its own entitlement; finance keeps the money, assets keeps the things. |
+| [Ledger](../decisions/088-ledger.md) | Hidden double entry; Jalali fiscal periods for every tenant; period locks. |
+| [IAM](../decisions/089-iam.md) | Site scope with containment; permission metadata; capability manifest; amount limits and expiry; no wildcards or deny rules (IAM doc). |
 
 ## 29. Open questions
 
