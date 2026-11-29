@@ -36,6 +36,7 @@ export const RULE_IDS = [
   "hex-color",
   "font-mono",
   "kit-name-clash",
+  "kit-look-override",
 ];
 
 // Rule id -> allowlist object (arbitrary-font-size has none).
@@ -46,8 +47,18 @@ const ALLOWLISTS = {
   "hex-color": allow.HEX_COLOR,
   "font-mono": allow.FONT_MONO,
   "kit-name-clash": allow.KIT_CLASH,
+  "kit-look-override": allow.KIT_LOOK_OVERRIDE,
 };
-const REQUIRES_ISSUE = new Set(["raw-element", "kit-name-clash"]);
+const REQUIRES_ISSUE = new Set([
+  "raw-element",
+  "kit-name-clash",
+  "kit-look-override",
+]);
+
+export const KIT_NAME_ALIASES = new Map([
+  ["PriceInput", { kitName: "AmountInput", kitSubpath: "" }],
+  ["EntityPickerTrigger", { kitName: "PickerTrigger", kitSubpath: "" }],
+]);
 
 export function fixText(rule, violation) {
   switch (rule) {
@@ -65,6 +76,8 @@ export function fixText(rule, violation) {
       return "font-mono is for code. For aligned numbers use tabular-nums; for an identifier the user copies wrap it in <code>.";
     case "kit-name-clash":
       return `The kit already exports ${violation.kitName} (from @manovaspace/ui${violation.kitSubpath}). Use it; if the kit lacks behaviour you need, extend the kit (issue in manovaspace/design-system) and list this file in KIT_CLASH in scripts/check-ui.allow.mjs with the issue URL. Otherwise rename the local component or export so it does not reuse the kit name, prefixed with its domain (for example OrgWorkspaceSwitcher).`;
+    case "kit-look-override":
+      return "Product code may pass layout classes only (width, flex/grid, margin, position, overflow, visibility) on @manovaspace/ui components. Remove look overrides (colour, border, ring, shadow, radius, height, size, typography, padding) or use a kit prop/variant/token; if the kit lacks the capability, open an issue in manovaspace/design-system and allowlist with the issue URL.";
     default:
       throw new Error(`unknown rule ${rule}`);
   }
@@ -191,6 +204,214 @@ function scanFontMono(raw, stripped) {
   return hits;
 }
 
+const LAYOUT_EXACT = new Set([
+  "flex",
+  "inline-flex",
+  "grid",
+  "inline-grid",
+  "block",
+  "inline-block",
+  "inline",
+  "contents",
+  "hidden",
+  "sr-only",
+  "not-sr-only",
+  "static",
+  "fixed",
+  "absolute",
+  "relative",
+  "sticky",
+  "shrink",
+  "grow",
+  "truncate",
+]);
+
+const LAYOUT_PREFIX_RE =
+  /^(?:w|min-w|max-w|flex|grid|col|row|gap|order|justify|items|content|self|place|shrink|grow|basis|m[stbelrxy]?|space-[xy]|z|overflow|inset|top|bottom|start|end|left|right)-/;
+
+const LAYOUT_VARIANT_RE =
+  /^(?:(?:sm|md|lg|xl|2xl|max-sm|max-md|max-lg|max-xl|max-2xl|rtl|ltr):)+/;
+
+/** True when a Tailwind utility class only affects layout/placement, never look. */
+export function isLayoutClass(token) {
+  if (!token) return true;
+  let base = token.replace(LAYOUT_VARIANT_RE, "");
+  if (base.startsWith("!")) base = base.slice(1);
+  if (base.endsWith("!")) base = base.slice(0, -1);
+  if (base.startsWith("-")) base = base.slice(1);
+  let depth = 0;
+  for (let i = 0; i < base.length; i++) {
+    if (base[i] === "[") depth++;
+    else if (base[i] === "]" && depth > 0) depth--;
+    else if (base[i] === ":" && depth === 0) return false;
+  }
+  return LAYOUT_EXACT.has(base) || LAYOUT_PREFIX_RE.test(base);
+}
+
+function collectKitImports(sf) {
+  const names = new Set();
+  const namespaces = new Set();
+  for (const st of sf.statements) {
+    if (
+      !ts.isImportDeclaration(st) ||
+      !ts.isStringLiteral(st.moduleSpecifier)
+    ) {
+      continue;
+    }
+    const mod = st.moduleSpecifier.text;
+    if (mod !== "@manovaspace/ui" && !mod.startsWith("@manovaspace/ui/")) {
+      continue;
+    }
+    const clause = st.importClause;
+    if (!clause || clause.isTypeOnly) continue;
+    if (clause.name) names.add(clause.name.text);
+    if (clause.namedBindings) {
+      if (ts.isNamedImports(clause.namedBindings)) {
+        for (const el of clause.namedBindings.elements) {
+          if (!el.isTypeOnly) names.add(el.name.text);
+        }
+      } else if (ts.isNamespaceImport(clause.namedBindings)) {
+        namespaces.add(clause.namedBindings.name.text);
+      }
+    }
+  }
+  return { names, namespaces };
+}
+
+function extractClassStrings(node, sf, raw, out) {
+  if (!node) return;
+  if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) {
+    const start = node.getStart(sf) + 1;
+    out.push({ text: raw.slice(start, node.end - 1), start });
+    return;
+  }
+  if (ts.isTemplateExpression(node)) {
+    const headStart = node.head.getStart(sf) + 1;
+    out.push({
+      text: raw.slice(headStart, node.head.end - 2),
+      start: headStart,
+    });
+    for (const span of node.templateSpans) {
+      extractClassStrings(span.expression, sf, raw, out);
+      const litStart = span.literal.getStart(sf) + 1;
+      const litEnd = ts.isTemplateTail(span.literal)
+        ? span.literal.end - 1
+        : span.literal.end - 2;
+      out.push({ text: raw.slice(litStart, litEnd), start: litStart });
+    }
+    return;
+  }
+  if (ts.isConditionalExpression(node)) {
+    extractClassStrings(node.whenTrue, sf, raw, out);
+    extractClassStrings(node.whenFalse, sf, raw, out);
+    return;
+  }
+  if (ts.isBinaryExpression(node)) {
+    if (node.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken) {
+      extractClassStrings(node.right, sf, raw, out);
+    } else {
+      extractClassStrings(node.left, sf, raw, out);
+      extractClassStrings(node.right, sf, raw, out);
+    }
+    return;
+  }
+  if (
+    ts.isParenthesizedExpression(node) ||
+    ts.isAsExpression(node) ||
+    ts.isTypeAssertionExpression(node) ||
+    ts.isNonNullExpression(node) ||
+    ts.isSatisfiesExpression(node)
+  ) {
+    extractClassStrings(node.expression, sf, raw, out);
+    return;
+  }
+  if (ts.isArrayLiteralExpression(node)) {
+    for (const el of node.elements) {
+      extractClassStrings(
+        ts.isSpreadElement(el) ? el.expression : el,
+        sf,
+        raw,
+        out,
+      );
+    }
+    return;
+  }
+  if (ts.isCallExpression(node)) {
+    if (
+      ts.isPropertyAccessExpression(node.expression) &&
+      (node.expression.name.text === "join" ||
+        node.expression.name.text === "filter")
+    ) {
+      extractClassStrings(node.expression.expression, sf, raw, out);
+    } else {
+      for (const arg of node.arguments) {
+        extractClassStrings(arg, sf, raw, out);
+      }
+    }
+  }
+}
+
+/** Look-override hits: non-layout classes on JSX elements imported from @manovaspace/ui*. */
+export function scanKitLookOverride(raw) {
+  const sf = ts.createSourceFile(
+    "check.tsx",
+    raw,
+    ts.ScriptTarget.Latest,
+    true,
+    ts.ScriptKind.TSX,
+  );
+  const { names, namespaces } = collectKitImports(sf);
+  if (names.size === 0 && namespaces.size === 0) return [];
+  const isKitTag = (tag) => {
+    if (ts.isIdentifier(tag)) return names.has(tag.text);
+    if (ts.isPropertyAccessExpression(tag)) {
+      return (
+        ts.isIdentifier(tag.expression) && namespaces.has(tag.expression.text)
+      );
+    }
+    return false;
+  };
+  const hits = [];
+  const visit = (node) => {
+    if (
+      (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) &&
+      isKitTag(node.tagName)
+    ) {
+      for (const attr of node.attributes.properties) {
+        if (
+          ts.isJsxAttribute(attr) &&
+          attr.name.getText(sf) === "className" &&
+          attr.initializer
+        ) {
+          const segments = [];
+          if (ts.isStringLiteral(attr.initializer)) {
+            const start = attr.initializer.getStart(sf) + 1;
+            segments.push({
+              text: raw.slice(start, attr.initializer.end - 1),
+              start,
+            });
+          } else if (
+            ts.isJsxExpression(attr.initializer) &&
+            attr.initializer.expression
+          ) {
+            extractClassStrings(attr.initializer.expression, sf, raw, segments);
+          }
+          for (const seg of segments) {
+            for (const m of seg.text.matchAll(/\S+/g)) {
+              if (!isLayoutClass(m[0])) {
+                hits.push({ index: seg.start + m.index, className: m[0] });
+              }
+            }
+          }
+        }
+      }
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(sf);
+  return hits;
+}
+
 /**
  * True when the value at index sits in a custom-property declaration (`--name: <value>;`),
  * the only place a literal colour is a token definition. Ordinary properties and var()
@@ -208,7 +429,7 @@ function isCustomPropertyValue(stripped, index) {
 
 /**
  * Scans one source file (path relative to apps/web/src) and returns violations
- * { rule, file, line, col, snippet, tag? } before allowlist evaluation.
+ * { rule, file, line, col, snippet, tag?, className? } before allowlist evaluation.
  */
 export function scanSource(relPath, raw) {
   const ext = path.posix.extname(relPath);
@@ -218,7 +439,7 @@ export function scanSource(relPath, raw) {
   const stripped = stripComments(raw, { lineComments: !isCss });
   const starts = lineStarts(raw);
   const rawLines = raw.split("\n");
-  const found = []; // { rule, index, tag? }
+  const found = []; // { rule, index, tag?, className? }
 
   if (isTs) {
     for (const m of stripped.matchAll(
@@ -244,6 +465,12 @@ export function scanSource(relPath, raw) {
     }
     for (const hit of scanFontMono(raw, stripped))
       found.push({ rule: "font-mono", index: hit.index });
+    for (const hit of scanKitLookOverride(raw))
+      found.push({
+        rule: "kit-look-override",
+        index: hit.index,
+        className: hit.className,
+      });
   }
   if (isTs || isCss) {
     const hex =
@@ -254,7 +481,7 @@ export function scanSource(relPath, raw) {
     }
   }
 
-  return found.map(({ rule, index, tag }) => {
+  return found.map(({ rule, index, tag, className }) => {
     const { line, col } = locate(starts, index);
     return {
       rule,
@@ -263,6 +490,7 @@ export function scanSource(relPath, raw) {
       col,
       snippet: (rawLines[line - 1] ?? "").trim().slice(0, SNIPPET_MAX),
       tag,
+      ...(className !== undefined ? { className } : {}),
     };
   });
 }
@@ -288,7 +516,18 @@ export function scanKitClash(relPath, raw, kitExports) {
   const rawLines = raw.split("\n");
   const found = [];
   const reported = new Set();
-  const report = (name, index) => {
+  const resolveKit = (name) => {
+    if (kitExports.has(name)) {
+      return { kitName: name, kitSubpath: kitExports.get(name) };
+    }
+    const alias = KIT_NAME_ALIASES.get(name);
+    if (!alias) return null;
+    return {
+      kitName: alias.kitName,
+      kitSubpath: kitExports.get(alias.kitName) ?? alias.kitSubpath,
+    };
+  };
+  const report = (localName, kitMatch, index) => {
     const { line, col } = locate(starts, index);
     found.push({
       rule: "kit-name-clash",
@@ -296,21 +535,21 @@ export function scanKitClash(relPath, raw, kitExports) {
       line,
       col,
       snippet: (rawLines[line - 1] ?? "").trim().slice(0, SNIPPET_MAX),
-      kitName: name,
-      kitSubpath: kitExports.get(name),
+      kitName: kitMatch.kitName,
+      kitSubpath: kitMatch.kitSubpath,
     });
-    reported.add(name);
+    reported.add(localName);
   };
 
   if (ext === ".tsx") {
     const isComponentPath =
       relPath.startsWith("components/") || relPath.startsWith("modules/");
     const name = pascalCase(path.posix.basename(relPath, ".tsx"));
-    if (
-      isComponentPath &&
-      /^[A-Z][A-Za-z0-9]*$/.test(name) &&
-      kitExports.has(name)
-    ) {
+    const kitMatch =
+      isComponentPath && /^[A-Z][A-Za-z0-9]*$/.test(name)
+        ? resolveKit(name)
+        : null;
+    if (kitMatch) {
       const decl = new RegExp(
         `(?:export\\s+(?:default\\s+)?)?(?:async\\s+)?(?:function\\*?|class|const|let|var|type|interface|enum)\\s+${name}\\b`,
       );
@@ -318,14 +557,16 @@ export function scanKitClash(relPath, raw, kitExports) {
       const word = new RegExp(`\\b${name}\\b`);
       const match =
         decl.exec(stripped) ?? reexport.exec(stripped) ?? word.exec(stripped);
-      report(name, match ? match.index : 0);
+      report(name, kitMatch, match ? match.index : 0);
     }
   }
 
   for (const m of stripped.matchAll(KIT_EXPORT_DECL)) {
     const name = m[1];
-    if (!kitExports.has(name) || reported.has(name)) continue;
-    report(name, m.index);
+    if (reported.has(name)) continue;
+    const kitMatch = resolveKit(name);
+    if (!kitMatch) continue;
+    report(name, kitMatch, m.index);
   }
 
   for (const list of stripped.matchAll(KIT_EXPORT_LIST)) {
@@ -339,8 +580,10 @@ export function scanKitClash(relPath, raw, kitExports) {
         .replace(/^type\s+/, "")
         .split(/\s+as\s+/);
       const exported = (parts[1] ?? parts[0]).trim();
-      if (!kitExports.has(exported) || reported.has(exported)) continue;
-      report(exported, specIndex);
+      if (reported.has(exported)) continue;
+      const kitMatch = resolveKit(exported);
+      if (!kitMatch) continue;
+      report(exported, kitMatch, specIndex);
     }
   }
 

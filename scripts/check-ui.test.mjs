@@ -4,6 +4,7 @@ import {
   biomeAllowlistErrors,
   evaluateAllowlist,
   fixText,
+  isLayoutClass,
   pascalCase,
   readKitExports,
   scanKitClash,
@@ -418,6 +419,166 @@ describe("kit-name-clash on exported declarations", () => {
       [],
     );
   });
+
+  it("flags PriceInput and EntityPickerTrigger via kit aliases", () => {
+    const priceHits = scanKitClash(
+      "components/PriceInput.tsx",
+      "export const PriceInput = () => null;",
+      kit,
+    );
+    assert.equal(priceHits.length, 1);
+    assert.equal(priceHits[0].kitName, "AmountInput");
+    assert.equal(priceHits[0].kitSubpath, "");
+
+    const triggerHits = scanKitClash(
+      "components/wizards/EntityPicker.tsx",
+      "export function EntityPickerTrigger() { return null; }",
+      kit,
+    );
+    assert.equal(triggerHits.length, 1);
+    assert.equal(triggerHits[0].kitName, "PickerTrigger");
+    assert.equal(triggerHits[0].kitSubpath, "");
+  });
+});
+
+describe("kit-look-override", () => {
+  it("allows layout utilities and responsive/direction prefixes on @manovaspace/ui components", () => {
+    const src = [
+      'import { Button, Card } from "@manovaspace/ui";',
+      'import { WheelDatePicker } from "@manovaspace/ui/experimental";',
+      "export function Demo() {",
+      "  return (",
+      "    <>",
+      '      <Card className="w-full min-w-0 max-w-3xl flex flex-col grid grid-cols-2 col-span-2 row-span-1 gap-2 order-1 justify-between items-center content-center self-end place-items-center shrink-0 grow basis-1/2" />',
+      '      <Button className="m-1 ms-2 me-2 mt-3 mb-4 mx-auto my-2 -ms-1.5 hidden sr-only sticky relative z-10 overflow-hidden truncate sm:w-1/2 md:flex-row lg:hidden rtl:ms-2 ltr:me-2" />',
+      '      <WheelDatePicker className="w-full mt-2" />',
+      "    </>",
+      "  );",
+      "}",
+    ].join("\n");
+    assert.deepEqual(hits(src, "kit-look-override"), []);
+  });
+
+  it("flags look overrides (colors, borders, shadows, radius, height/size, typography, opacity, divide)", () => {
+    const src = [
+      'import { Badge, Button } from "@manovaspace/ui";',
+      'import { Textarea } from "@manovaspace/ui/experimental";',
+      "export function Demo() {",
+      "  return (",
+      "    <>",
+      '      <Button className="bg-card text-destructive border-border ring-2 shadow-lg rounded-lg h-10 min-h-11 max-h-60 size-9" />',
+      '      <Badge className="text-xs text-sm text-base text-lg text-xl text-2xl font-normal font-medium font-semibold font-bold font-extrabold opacity-50 divide-y" />',
+      '      <Textarea className="hover:bg-muted focus-visible:ring-2" />',
+      "    </>",
+      "  );",
+      "}",
+    ].join("\n");
+    const found = scanSource(TSX, src).filter(
+      (v) => v.rule === "kit-look-override",
+    );
+    assert.deepEqual(
+      found.map((v) => v.className),
+      [
+        "bg-card",
+        "text-destructive",
+        "border-border",
+        "ring-2",
+        "shadow-lg",
+        "rounded-lg",
+        "h-10",
+        "min-h-11",
+        "max-h-60",
+        "size-9",
+        "text-xs",
+        "text-sm",
+        "text-base",
+        "text-lg",
+        "text-xl",
+        "text-2xl",
+        "font-normal",
+        "font-medium",
+        "font-semibold",
+        "font-bold",
+        "font-extrabold",
+        "opacity-50",
+        "divide-y",
+        "hover:bg-muted",
+        "focus-visible:ring-2",
+      ],
+    );
+    assert.match(fixText("kit-look-override", found[0]), /layout classes only/);
+  });
+
+  it("handles cn(...), conditional strings, template literals, and array join", () => {
+    const src = [
+      'import { Button, cn } from "@manovaspace/ui";',
+      "export function Demo({ active, err }: { active: boolean; err: boolean }) {",
+      "  return (",
+      "    <Button",
+      "      className={cn(",
+      '        "w-full mt-2",',
+      '        active ? "bg-primary text-white" : "w-auto",',
+      '        err && "border-destructive",',
+      "        `gap-2 $" + '{err ? "rounded-xl" : "shrink-0"}`,',
+      '        ["flex-1", active ? "shadow-md" : "min-w-0"].join(" "),',
+      "      )}",
+      "    />",
+      "  );",
+      "}",
+    ].join("\n");
+    const found = scanSource(TSX, src).filter(
+      (v) => v.rule === "kit-look-override",
+    );
+    assert.deepEqual(
+      found.map((v) => v.className),
+      [
+        "bg-primary",
+        "text-white",
+        "border-destructive",
+        "rounded-xl",
+        "shadow-md",
+      ],
+    );
+  });
+
+  it("supports aliased and namespace imports and ignores non-kit components and HTML elements", () => {
+    const src = [
+      'import { Button as KitButton } from "@manovaspace/ui";',
+      'import * as UI from "@manovaspace/ui/experimental";',
+      'import type { ButtonProps } from "@manovaspace/ui";',
+      "function LocalCard({ className }: { className?: string }) { return <div className={className} />; }",
+      "export function Demo(props: ButtonProps) {",
+      "  return (",
+      '    <div className="bg-card rounded-lg h-10">',
+      '      <LocalCard className="bg-muted text-sm" />',
+      '      <KitButton className="bg-card" data-x="rounded-lg" {...props} />',
+      '      <UI.Textarea className="h-24" />',
+      "    </div>",
+      "  );",
+      "}",
+    ].join("\n");
+    const found = scanSource(TSX, src).filter(
+      (v) => v.rule === "kit-look-override",
+    );
+    assert.deepEqual(
+      found.map((v) => [v.line, v.className]),
+      [
+        [9, "bg-card"],
+        [10, "h-24"],
+      ],
+    );
+  });
+
+  it("isLayoutClass rejects look utilities and arbitrary variants", () => {
+    assert.equal(isLayoutClass("w-full"), true);
+    assert.equal(isLayoutClass("sm:max-w-40"), true);
+    assert.equal(isLayoutClass("rtl:-ms-2"), true);
+    assert.equal(isLayoutClass("w-[var(--radix-popover-trigger-width)]"), true);
+    assert.equal(isLayoutClass("min-h-11"), false);
+    assert.equal(isLayoutClass("max-h-60"), false);
+    assert.equal(isLayoutClass("hover:bg-muted"), false);
+    assert.equal(isLayoutClass("[&>button]:min-h-11"), false);
+  });
 });
 
 describe("readKitExports (real installed @manovaspace/ui)", () => {
@@ -526,7 +687,7 @@ describe("allowlist evaluation", () => {
     );
   });
 
-  it("requires an issue URL for kit-name-clash and raw-element", () => {
+  it("requires an issue URL for kit-name-clash, raw-element and kit-look-override", () => {
     const missing = evaluateAllowlist(
       "kit-name-clash",
       [v("components/A.tsx", 1)],
@@ -535,6 +696,17 @@ describe("allowlist evaluation", () => {
     );
     assert.ok(
       missing.errors.some((e) =>
+        /issue \(GitHub issue URL\) is required/.test(e.message),
+      ),
+    );
+    const missingLook = evaluateAllowlist(
+      "kit-look-override",
+      [v("components/A.tsx", 1)],
+      { "components/A.tsx": { count: 1, reason: "pre-ADR-078" } },
+      scanned,
+    );
+    assert.ok(
+      missingLook.errors.some((e) =>
         /issue \(GitHub issue URL\) is required/.test(e.message),
       ),
     );
