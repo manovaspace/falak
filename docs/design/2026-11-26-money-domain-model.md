@@ -994,7 +994,11 @@ The design is the target; delivery is small slices. Every milestone is a set of 
 | M8 Ledger | Postings backfilled from M1 to M7 records, period close, balance views. | M |
 | M9 Imports | Import pipeline and the first adapter. | M |
 
+IAM phases (IAM doc section 15) ride with these milestones: phase 1 in M0; assignment expiry and amount limits in M2 (the cashier's limit needs them); phase 2 in M3; teams after M3; service accounts in M9 (integrations use them); phase 4 after Orbit Auth adds a second factor.
+
 New screens follow the UI rules: a flow spec and an owner-approved design before any build (AGENTS.md, UI delivery guide). The API of a milestone can ship before its screens.
+
+Tracking: epic manovaspace/falak#452, one issue per milestone (M0 is manovaspace/falak#471); slices are sub-issues of their milestone.
 
 ### 27.3 Testing
 
