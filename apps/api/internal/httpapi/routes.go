@@ -167,6 +167,8 @@ func RegisterIdentity(app *fiber.App, dependencies RouteDependencies) {
 		Modules:           moduleLister(dependencies.Entitlements),
 		SwitchableModules: switchableModuleNames(),
 		Locations:         locationValidator{store: dependencies.InventoryStore},
+		Sites:             siteValidator{store: dependencies.StructureStore},
+		ScopeContainment:  NewScopeContainmentPort(structure.NewPort(dependencies.StructureStore, dependencies.InventoryStore)),
 		Evaluator:         dependencies.Authenticator.Evaluator,
 	}
 	identity.RegisterIAM(v1, dependencies.Authenticator, repository)
@@ -221,6 +223,39 @@ func (v locationValidator) LocationExists(ctx context.Context, id uuid.UUID) (bo
 		return false, nil
 	}
 	return v.store.LocationExists(ctx, id)
+}
+
+// siteValidator adapts the structure store to the identity module's site-scope
+// port. A process without structure fails closed as an unknown site.
+type siteValidator struct{ store structure.Store }
+
+func (v siteValidator) SiteExists(ctx context.Context, id uuid.UUID) (bool, error) {
+	if v.store == nil {
+		return false, nil
+	}
+	return v.store.SiteExists(ctx, id)
+}
+
+type scopeContainmentAdapter struct{ port structure.Port }
+
+// NewScopeContainmentPort adapts structure.Port to identity's
+// ScopeContainmentLookup without coupling identity to structure or inventory.
+func NewScopeContainmentPort(port structure.Port) identity.ScopeContainmentLookup {
+	return scopeContainmentAdapter{port: port}
+}
+
+func (a scopeContainmentAdapter) LocationSite(ctx context.Context, locationID uuid.UUID) (uuid.UUID, bool, error) {
+	if a.port == nil {
+		return uuid.Nil, false, nil
+	}
+	return a.port.SiteOfLocation(ctx, locationID)
+}
+
+func (a scopeContainmentAdapter) LocationsBySite(ctx context.Context, siteID uuid.UUID) ([]uuid.UUID, error) {
+	if a.port == nil {
+		return nil, nil
+	}
+	return a.port.LocationsOfSite(ctx, siteID)
 }
 
 // RegisterIdentityInternal mounts the service-to-service identity API. It is

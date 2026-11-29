@@ -555,8 +555,8 @@ func assignmentScope(scope *AssignmentScope) (string, string, error) {
 	if scopeType == "" && scopeID == "" {
 		return "", "", nil
 	}
-	if scopeType != "location" {
-		return "", "", &middleware.Failure{Status: 400, Code: apierr.InvalidScope, Message: "scope.type must be location"}
+	if scopeType != "location" && scopeType != "site" {
+		return "", "", &middleware.Failure{Status: 400, Code: apierr.InvalidScope, Message: "scope.type must be site or location"}
 	}
 	if scopeID == "" || len(scopeID) > 128 {
 		return "", "", &middleware.Failure{Status: 400, Code: apierr.InvalidScope, Message: "scope.id is required and must be at most 128 characters"}

@@ -4463,14 +4463,18 @@
         "type": "object"
       },
       "RoleAssignmentScope": {
+        "description": "Optional resource scope narrowing a role assignment to one site or one location.",
         "properties": {
           "id": {
+            "description": "Target site or location UUID.",
             "maxLength": 128,
             "type": "string"
           },
           "type": {
+            "description": "Scope level (site or location).",
             "enum": [
-              "location"
+              "location",
+              "site"
             ],
             "type": "string"
           }
@@ -8715,7 +8719,7 @@
           },
           "400": {
             "$ref": "#/components/responses/ApiError",
-            "description": "Codes: invalid_subject (subject missing or too long), invalid_assignment (body), invalid_scope (scope type or id invalid)"
+            "description": "Codes: invalid_subject (subject missing or too long), invalid_assignment (body), invalid_scope (scope type or id invalid, or role permissions do not support the scope)"
           },
           "403": {
             "$ref": "#/components/responses/ApiError",
@@ -8723,7 +8727,7 @@
           },
           "404": {
             "$ref": "#/components/responses/ApiError",
-            "description": "Codes: role_not_found for an unknown role, location_not_found for an unknown location"
+            "description": "Codes: role_not_found for an unknown role, site_not_found for an unknown site, location_not_found for an unknown location"
           },
           "default": {
             "$ref": "#/components/responses/ApiError"

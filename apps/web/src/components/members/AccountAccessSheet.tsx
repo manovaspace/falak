@@ -26,10 +26,12 @@ import {
   type IamRole,
   iamErrorKey,
   roleName,
+  type SiteOption,
   scopeValidationKey,
   useCreateIamAssignment,
   useDeleteIamAssignment,
   useIamAssignments,
+  useSiteOptions,
 } from "../../lib/data/iam";
 import { inventoryKeys } from "../../lib/data/inventory";
 import { useI18n } from "../../lib/i18n";
@@ -63,24 +65,36 @@ export function useLocationOptions(enabled: boolean) {
 function ScopePicker({
   value,
   onChange,
+  sites,
   locations,
   locale,
 }: {
   value: AssignmentScopeChoice;
   onChange: (next: AssignmentScopeChoice) => void;
+  sites: readonly SiteOption[];
   locations: readonly LocationOption[];
   locale: "fa" | "en";
 }) {
   const { t } = useI18n();
+  const activeSites = sites.filter((site) => site.active);
+  const showSiteScope = activeSites.length > 1;
+  const siteId = value.kind === "site" ? value.siteId : "";
   const locationId = value.kind === "location" ? value.locationId : "";
-  // Switching back to a location keeps the last pick instead of clearing it.
+  // Switching back to a site or location keeps the last pick instead of clearing it.
+  const [lastSite, setLastSite] = useState(siteId);
   const [lastLocation, setLastLocation] = useState(locationId);
   return (
     <fieldset className="m-0 grid gap-2 border-0 p-0">
       <legend className="mb-1 p-0 text-xs font-semibold text-foreground">
         {t("iamAssignmentScope")}
       </legend>
-      <div className="grid gap-2 sm:grid-cols-2">
+      <div
+        className={
+          showSiteScope
+            ? "grid gap-2 sm:grid-cols-3"
+            : "grid gap-2 sm:grid-cols-2"
+        }
+      >
         <SelectableOptionCard
           name="iam-scope"
           value="organization"
@@ -88,6 +102,15 @@ function ScopePicker({
           onSelect={() => onChange({ kind: "organization" })}
           label={t("iamAssignmentScopeOrg")}
         />
+        {showSiteScope && (
+          <SelectableOptionCard
+            name="iam-scope"
+            value="site"
+            selected={value.kind === "site"}
+            onSelect={() => onChange({ kind: "site", siteId: lastSite })}
+            label={t("iamAssignmentScopeSite")}
+          />
+        )}
         <SelectableOptionCard
           name="iam-scope"
           value="location"
@@ -98,6 +121,35 @@ function ScopePicker({
           label={t("iamAssignmentScopeLocation")}
         />
       </div>
+      {showSiteScope && value.kind === "site" && (
+        <div className="grid gap-1.5">
+          <Label htmlFor="iam-scope-site-select">
+            {t("iamAssignmentSite")}
+          </Label>
+          <Select
+            value={siteId || undefined}
+            onValueChange={(next: string) => {
+              setLastSite(next);
+              onChange({ kind: "site", siteId: next });
+            }}
+          >
+            <SelectTrigger
+              id="iam-scope-site-select"
+              size="touch"
+              className="w-full"
+            >
+              <SelectValue placeholder={t("iamAssignmentSitePlaceholder")} />
+            </SelectTrigger>
+            <SelectContent>
+              {activeSites.map((site) => (
+                <SelectItem key={site.id} value={site.id}>
+                  {site.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+      )}
       {value.kind === "location" && (
         <div className="grid gap-1.5">
           <Label htmlFor="iam-scope-location-select">
@@ -135,11 +187,13 @@ function ScopePicker({
 export function AccountAccessSheet({
   account,
   roles,
+  sites: sitesProp,
   locations,
   onClose,
 }: {
   account: RoleAssignment;
   roles: readonly IamRole[];
+  sites?: readonly SiteOption[];
   locations: readonly LocationOption[];
   onClose: () => void;
 }) {
@@ -147,8 +201,13 @@ export function AccountAccessSheet({
   const permissions = usePermissions();
   const { confirm } = useDialog();
   const canReadRoles = permissions.has("iam.roles.read");
+  const canReadSites = permissions.has("structure.sites.read");
   const canAssign = permissions.has("iam.assignments.manage");
   const canManageAdmins = permissions.has("users.admins.manage");
+  const siteOptions = useSiteOptions(
+    canReadRoles && canReadSites && sitesProp === undefined,
+  );
+  const sites = sitesProp ?? siteOptions.sites;
   const assignments = useIamAssignments(account.subject, canReadRoles);
   const rename = useUpdateAccountName();
   const createAssignment = useCreateIamAssignment();
@@ -166,6 +225,12 @@ export function AccountAccessSheet({
   const named = memberDisplayName(account, locale);
   const locationName = (id: string) =>
     locations.find((location) => location.id === id)?.name[locale] ?? id;
+  const siteLabel = (id: string) => {
+    const match = sites.find((site) => site.id === id)?.name;
+    return match
+      ? `${t("iamAssignmentScopeSite")}: ${match}`
+      : t("iamAssignmentScopeSite");
+  };
 
   const saveName = async (event: FormEvent) => {
     event.preventDefault();
@@ -307,9 +372,11 @@ export function AccountAccessSheet({
             <ul className="m-0 grid list-none gap-2 p-0">
               {(assignments.data ?? []).map((entry) => {
                 const label = roleName(roles, entry.role);
-                const scopeLabel = entry.scope
-                  ? `${t("iamAssignmentScopeLocation")}: ${locationName(entry.scope.id)}`
-                  : t("iamAssignmentScopeOrg");
+                const scopeLabel = !entry.scope
+                  ? t("iamAssignmentScopeOrg")
+                  : entry.scope.type === "site"
+                    ? siteLabel(entry.scope.id)
+                    : `${t("iamAssignmentScopeLocation")}: ${locationName(entry.scope.id)}`;
                 return (
                   <li
                     key={entry.id}
@@ -378,6 +445,7 @@ export function AccountAccessSheet({
                   setGrantError(null);
                   setGrantSaved(false);
                 }}
+                sites={sites}
                 locations={locations}
                 locale={locale}
               />

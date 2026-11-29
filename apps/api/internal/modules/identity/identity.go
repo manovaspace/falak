@@ -44,6 +44,21 @@ type LocationValidator interface {
 	LocationExists(ctx context.Context, id uuid.UUID) (bool, error)
 }
 
+// SiteValidator answers whether a site belongs to the request's organization.
+// The composition root supplies it; identity never reads structure tables. A
+// nil validator makes site-scoped assignment unavailable.
+type SiteValidator interface {
+	SiteExists(ctx context.Context, id uuid.UUID) (bool, error)
+}
+
+// ScopeContainmentLookup resolves the site-to-location hierarchy (org ⊃ site ⊃
+// location) for scoped authorization checks, list filters, and grant
+// delegation without coupling identity to structure or inventory tables.
+type ScopeContainmentLookup interface {
+	LocationSite(ctx context.Context, locationID uuid.UUID) (uuid.UUID, bool, error)
+	LocationsBySite(ctx context.Context, siteID uuid.UUID) ([]uuid.UUID, error)
+}
+
 // authorizationContext carries the scoped authorizer and principal attached by
 // the authentication middleware. It is request-scoped.
 type authorizationContext struct {
@@ -109,6 +124,12 @@ type Repository struct {
 	// Locations validates location-scoped role assignments against the
 	// inventory module's locations without reading its tables directly.
 	Locations LocationValidator
+	// Sites validates site-scoped role assignments against the structure
+	// module's sites without reading its tables directly.
+	Sites SiteValidator
+	// ScopeContainment resolves location->site containment when delegating
+	// location grants from a site-scoped granter.
+	ScopeContainment ScopeContainmentLookup
 	// Evaluator is the legacy static evaluator. The scoped Authorizer is the
 	// path route checks use; the evaluator remains for the session response
 	// and for callers that have not been rewired yet.

@@ -31,6 +31,7 @@ export const iamKeys = {
   roles: ["iam", "roles"] as const,
   assignmentsAll: ["iam", "assignments"] as const,
   assignments: (subject: string) => ["iam", "assignments", subject] as const,
+  sites: ["iam", "sites"] as const,
   auditAll: ["iam", "audit"] as const,
   audit: (action: string, subject: string) =>
     ["iam", "audit", action, subject] as const,
@@ -100,6 +101,7 @@ const MODULE_LABEL_KEYS: Record<string, MessageKey> = {
   finance: "iamModuleExpenses",
   users: "iamModuleUsers",
   iam: "iamModuleIam",
+  structure: "iamModuleStructure",
   system: "iamModuleSystem",
   settings: "iamModuleSettings",
   reports: "iamModuleReports",
@@ -159,7 +161,9 @@ const IAM_CODE_KEYS = new Map<string, MessageKey>([
   ["role_not_found", "iamErrorNotFound"],
   ["assignment_not_found", "iamErrorNotFound"],
   ["role_escalation", "iamErrorEscalation"],
+  ["site_not_found", "iamErrorSite"],
   ["location_not_found", "iamErrorLocation"],
+  ["invalid_scope", "iamErrorInvalidScope"],
   ["last_owner", "lastOwner"],
 ]);
 
@@ -177,9 +181,10 @@ export function iamErrorKey(error: unknown): MessageKey {
   return "iamErrorSave";
 }
 
-/** Whole-organization grant, or one role at one location. */
+/** Whole-organization grant, or one role at one site or location. */
 export type AssignmentScopeChoice =
   | { kind: "organization" }
+  | { kind: "site"; siteId: string }
   | { kind: "location"; locationId: string };
 
 /** The request body's scope field; an organization grant sends none. */
@@ -187,6 +192,9 @@ export function assignmentScope(
   choice: AssignmentScopeChoice,
 ): RoleAssignmentScope | undefined {
   if (choice.kind === "organization") return undefined;
+  if (choice.kind === "site") {
+    return { type: "site", id: choice.siteId.trim() };
+  }
   return { type: "location", id: choice.locationId.trim() };
 }
 
@@ -194,10 +202,30 @@ export function assignmentScope(
 export function scopeValidationKey(
   choice: AssignmentScopeChoice,
 ): MessageKey | null {
+  if (choice.kind === "site" && !choice.siteId.trim()) {
+    return "iamScopeSiteRequired";
+  }
   if (choice.kind === "location" && !choice.locationId.trim()) {
     return "iamScopeLocationRequired";
   }
   return null;
+}
+
+export type SiteOption = { id: string; name: string; active: boolean };
+
+/** Organization sites for the scope picker and existing site-scoped grants. */
+export function useSiteOptions(enabled = true) {
+  const query = useQuery({
+    queryKey: iamKeys.sites,
+    queryFn: () => opsApi.listSites(true),
+    enabled,
+  });
+  const sites: SiteOption[] = (query.data ?? []).map((site) => ({
+    id: site.id,
+    name: site.name,
+    active: site.active,
+  }));
+  return { sites, isPending: query.isPending, isError: query.isError };
 }
 
 /** One grant body, validated before it leaves the form. */

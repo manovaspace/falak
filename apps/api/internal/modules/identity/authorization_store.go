@@ -86,22 +86,31 @@ func (s *PostgresAuthorizationStore) Assignments(ctx context.Context, orgID, sub
 	return assignments, nil
 }
 
-// authorizationCache keeps role and assignment reads for one request. The
-// middleware attaches a fresh cache to every request context, so a repeated
-// check in the same handler does not repeat the query and nothing outlives the
-// request.
+// authorizationCache keeps role, assignment and scope-containment reads for
+// one request. The middleware attaches a fresh cache to every request context,
+// so a repeated check in the same handler does not repeat the query and nothing
+// outlives the request.
 type authorizationCache struct {
-	mu          sync.Mutex
-	roles       map[string][]authorization.RoleDef
-	assignments map[string][]authorization.Assignment
+	mu            sync.Mutex
+	roles         map[string][]authorization.RoleDef
+	assignments   map[string][]authorization.Assignment
+	locationSites map[string]cachedLocationSite
+	siteLocations map[string][]uuid.UUID
+}
+
+type cachedLocationSite struct {
+	siteID uuid.UUID
+	found  bool
 }
 
 type authorizationCacheKey struct{}
 
 func withAuthorizationCache(ctx context.Context) context.Context {
 	return context.WithValue(ctx, authorizationCacheKey{}, &authorizationCache{
-		roles:       make(map[string][]authorization.RoleDef),
-		assignments: make(map[string][]authorization.Assignment),
+		roles:         make(map[string][]authorization.RoleDef),
+		assignments:   make(map[string][]authorization.Assignment),
+		locationSites: make(map[string]cachedLocationSite),
+		siteLocations: make(map[string][]uuid.UUID),
 	})
 }
 
@@ -174,4 +183,55 @@ func cloneAssignments(assignments []authorization.Assignment) []authorization.As
 	result := make([]authorization.Assignment, len(assignments))
 	copy(result, assignments)
 	return result
+}
+
+func cachedLocationSiteFor(ctx context.Context, orgID string, locationID uuid.UUID) (uuid.UUID, bool, bool) {
+	cache := authorizationCacheFrom(ctx)
+	if cache == nil || cache.locationSites == nil {
+		return uuid.Nil, false, false
+	}
+	cache.mu.Lock()
+	defer cache.mu.Unlock()
+	entry, ok := cache.locationSites[orgID+"\x00"+locationID.String()]
+	return entry.siteID, entry.found, ok
+}
+
+func storeLocationSiteFor(ctx context.Context, orgID string, locationID, siteID uuid.UUID, found bool) {
+	cache := authorizationCacheFrom(ctx)
+	if cache == nil {
+		return
+	}
+	cache.mu.Lock()
+	defer cache.mu.Unlock()
+	if cache.locationSites == nil {
+		cache.locationSites = make(map[string]cachedLocationSite)
+	}
+	cache.locationSites[orgID+"\x00"+locationID.String()] = cachedLocationSite{siteID: siteID, found: found}
+}
+
+func cachedSiteLocationsFor(ctx context.Context, orgID string, siteID uuid.UUID) ([]uuid.UUID, bool) {
+	cache := authorizationCacheFrom(ctx)
+	if cache == nil || cache.siteLocations == nil {
+		return nil, false
+	}
+	cache.mu.Lock()
+	defer cache.mu.Unlock()
+	ids, ok := cache.siteLocations[orgID+"\x00"+siteID.String()]
+	if !ok {
+		return nil, false
+	}
+	return append([]uuid.UUID(nil), ids...), true
+}
+
+func storeSiteLocationsFor(ctx context.Context, orgID string, siteID uuid.UUID, ids []uuid.UUID) {
+	cache := authorizationCacheFrom(ctx)
+	if cache == nil {
+		return
+	}
+	cache.mu.Lock()
+	defer cache.mu.Unlock()
+	if cache.siteLocations == nil {
+		cache.siteLocations = make(map[string][]uuid.UUID)
+	}
+	cache.siteLocations[orgID+"\x00"+siteID.String()] = append([]uuid.UUID(nil), ids...)
 }

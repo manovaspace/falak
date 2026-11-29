@@ -24,6 +24,7 @@ import (
 	"github.com/manovaspace/falak/apps/api/internal/modules/expenses"
 	"github.com/manovaspace/falak/apps/api/internal/modules/identity"
 	"github.com/manovaspace/falak/apps/api/internal/modules/inventory"
+	"github.com/manovaspace/falak/apps/api/internal/modules/structure"
 	"github.com/manovaspace/falak/apps/api/internal/platform/migrations"
 	"github.com/manovaspace/falak/apps/api/internal/platform/storage"
 	"github.com/manovaspace/falak/apps/api/internal/testutil"
@@ -136,15 +137,25 @@ func newModeServer(t *testing.T, mode app.Mode) *modeServer {
 	fixture := newModeFixture(t)
 	accessStore := identity.NewPostgresAccessStore(fixture.db)
 	identityClient := identity.NewClient(accessStore)
-	authorizer, err := identity.NewAuthorizer(identity.NewPostgresAuthorizationStore(fixture.db))
+	structureStore := structure.NewPostgresStore(fixture.db)
+	inventoryStore := inventory.NewPostgresStore(fixture.db, identityClient)
+	sitePort := structure.NewPort(structureStore, inventoryStore)
+	inventoryStore = inventoryStore.WithSites(modeStructureSites{port: sitePort})
+	structureStore = structureStore.WithLocationChecker(inventoryStore)
+	authorizer, err := identity.NewAuthorizerWithScopes(
+		identity.NewPostgresAuthorizationStore(fixture.db),
+		httpapi.NewScopeContainmentPort(sitePort),
+	)
 	if err != nil {
 		t.Fatal(err)
 	}
+	identityClient.Authorizer = authorizer
 	dependencies := httpapi.RouteDependencies{
 		Database:       fixture.db,
 		ExpenseStore:   expenses.NewPostgresStore(fixture.db, identityClient),
 		AccessStore:    accessStore,
-		InventoryStore: inventory.NewPostgresStore(fixture.db, identityClient),
+		InventoryStore: inventoryStore,
+		StructureStore: structureStore,
 		ObjectStore:    &modeObjectStore{objects: map[string][]byte{}},
 		ExpenseMax:     1 << 20,
 		Authenticator: identity.Authenticator{

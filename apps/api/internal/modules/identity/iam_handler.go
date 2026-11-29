@@ -3,6 +3,7 @@ package identity
 import (
 	"context"
 	"errors"
+	"fmt"
 	"sort"
 	"strings"
 
@@ -351,6 +352,9 @@ func (r Repository) CreateRoleAssignment(c fiber.Ctx) error {
 	if err != nil {
 		return middleware.RespondFailure(c, err)
 	}
+	if err := validateRoleScopeSupport(roles, roleKey, scopeType); err != nil {
+		return middleware.RespondFailure(c, err)
+	}
 	if err := r.requireCanGrant(c, roles, roleKey, scopeType, scopeID); err != nil {
 		return middleware.RespondFailure(c, err)
 	}
@@ -503,30 +507,84 @@ func (r Repository) ListAudit(c fiber.Ctx) error {
 }
 
 // validateAssignmentScope normalizes and validates the optional scope shared
-// by the legacy and IAM assignment endpoints.
+// by role assignment endpoints.
 func (r Repository) validateAssignmentScope(ctx context.Context, scope *AssignmentScope) (string, string, error) {
 	scopeType, scopeID, err := assignmentScope(scope)
 	if err != nil {
 		return "", "", err
 	}
-	if scopeType != "location" {
+	switch scopeType {
+	case "":
 		return scopeType, scopeID, nil
+	case string(ScopeSite):
+		siteID, err := uuid.Parse(scopeID)
+		if err != nil || siteID == uuid.Nil {
+			return "", "", &middleware.Failure{Status: fiber.StatusNotFound, Code: apierr.SiteNotFound, Message: "site not found"}
+		}
+		if r.Sites == nil {
+			return "", "", &middleware.Failure{Status: fiber.StatusNotFound, Code: apierr.SiteNotFound, Message: "site not found"}
+		}
+		exists, err := r.Sites.SiteExists(ctx, siteID)
+		if err != nil {
+			return "", "", apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to validate site scope")
+		}
+		if !exists {
+			return "", "", &middleware.Failure{Status: fiber.StatusNotFound, Code: apierr.SiteNotFound, Message: "site not found"}
+		}
+		return scopeType, scopeID, nil
+	case string(ScopeLocation):
+		locationID, err := uuid.Parse(scopeID)
+		if err != nil || locationID == uuid.Nil {
+			return "", "", &middleware.Failure{Status: fiber.StatusNotFound, Code: apierr.LocationNotFound, Message: "location not found"}
+		}
+		if r.Locations == nil {
+			return "", "", &middleware.Failure{Status: fiber.StatusNotFound, Code: apierr.LocationNotFound, Message: "location not found"}
+		}
+		exists, err := r.Locations.LocationExists(ctx, locationID)
+		if err != nil {
+			return "", "", apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to validate location scope")
+		}
+		if !exists {
+			return "", "", &middleware.Failure{Status: fiber.StatusNotFound, Code: apierr.LocationNotFound, Message: "location not found"}
+		}
+		return scopeType, scopeID, nil
+	default:
+		return "", "", &middleware.Failure{Status: fiber.StatusBadRequest, Code: apierr.InvalidScope, Message: "scope.type must be site or location"}
 	}
-	locationID, err := uuid.Parse(scopeID)
-	if err != nil || locationID == uuid.Nil {
-		return "", "", &middleware.Failure{Status: fiber.StatusNotFound, Code: apierr.LocationNotFound, Message: "location not found"}
+}
+
+// validateRoleScopeSupport ensures every permission in the target role
+// supports the requested assignment scope (IAM §3.1).
+func validateRoleScopeSupport(roles []RoleDefinition, roleKey, scopeType string) error {
+	if scopeType == "" {
+		return nil
 	}
-	if r.Locations == nil {
-		return "", "", &middleware.Failure{Status: fiber.StatusNotFound, Code: apierr.LocationNotFound, Message: "location not found"}
+	var target *RoleDefinition
+	for i := range roles {
+		if roles[i].Key == roleKey {
+			target = &roles[i]
+			break
+		}
 	}
-	exists, err := r.Locations.LocationExists(ctx, locationID)
-	if err != nil {
-		return "", "", apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to validate location scope")
+	if target == nil {
+		return nil
 	}
-	if !exists {
-		return "", "", &middleware.Failure{Status: fiber.StatusNotFound, Code: apierr.LocationNotFound, Message: "location not found"}
+	specs := registeredSpecsByKey()
+	for _, permission := range target.Permissions {
+		canonical := CanonicalPermission(permission)
+		spec, ok := specs[canonical]
+		if !ok {
+			continue
+		}
+		if !spec.SupportsScope(ScopeType(scopeType)) {
+			return &middleware.Failure{
+				Status:  fiber.StatusBadRequest,
+				Code:    apierr.InvalidScope,
+				Message: fmt.Sprintf("permission %s cannot be granted at %s scope", canonical, scopeType),
+			}
+		}
 	}
-	return scopeType, scopeID, nil
+	return nil
 }
 
 // requireCanGrant enforces ADR-045 D7 for a role definition and, when
@@ -549,17 +607,20 @@ func (r Repository) requireCanGrant(c fiber.Ctx, roles []RoleDefinition, roleKey
 		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to load permission catalog")
 	}
 	definitions := make([]authorization.RoleDef, 0, len(roles))
-	for i, role := range roles {
+	for _, role := range roles {
 		definitions = append(definitions, authorization.RoleDef{
 			Key: role.Key, System: role.System, Permissions: CanonicalPermissions(role.Permissions),
 		})
-		_ = i
 	}
 	target := authorization.Assignment{
 		OrgID: principal.OrgID.String(), Subject: principal.Subject, RoleKey: roleKey,
 		Scope: authorization.Scope{Type: scopeType, ID: scopeID},
 	}
-	if !authorization.CanGrantWithCatalog(catalog, granted, definitions, target) {
+	allowed, err := canGrantWithScopes(c.Context(), catalog, granted, definitions, target, r.ScopeContainment)
+	if err != nil {
+		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to check scope containment")
+	}
+	if !allowed {
 		return &middleware.Failure{Status: fiber.StatusForbidden, Code: apierr.RoleEscalation, Message: "escalation"}
 	}
 	return nil

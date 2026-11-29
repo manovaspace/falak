@@ -141,6 +141,7 @@ func Run(mode Mode) error {
 	var accessStore identity.AccessStore
 	var checker authorization.Authorizer
 	var identityModule moduleIdentity
+	var identityClient *identity.Client
 	if usesHTTPIdentity(mode, cfg) {
 		httpClient := identity.NewHTTPClient(cfg.IdentityURL, cfg.IdentityInternalToken, &http.Client{Timeout: 5 * time.Second})
 		checker = httpClient
@@ -153,12 +154,28 @@ func Run(mode Mode) error {
 		if err := identity.SyncSystemRoles(ctx, db, cfg.DefaultOrgID); err != nil {
 			return errors.New("authorization role sync failed")
 		}
-		authorizer, err := identity.NewAuthorizer(identity.NewPostgresAuthorizationStore(db))
+		identityClient = identity.NewClient(accessStore)
+		identityModule = identityClient
+	}
+	// Build structure and inventory stores in every process shape: identity
+	// validates site/location scopes and evaluates site-to-location containment
+	// through structure's port without reading another module's tables directly.
+	entitlementsStore := entitlements.NewPostgresStore(db)
+	structureStore := structure.NewPostgresStore(db)
+	inventoryStore := inventory.NewPostgresStore(db, identityModule).WithLimits(entitlementsStore)
+	sitePort := structure.NewPort(structureStore, inventoryStore)
+	inventoryStore = inventoryStore.WithSites(structureSiteReader{port: sitePort})
+	structureStore = structureStore.WithLocationChecker(inventoryStore)
+	if identityClient != nil {
+		authorizer, err := identity.NewAuthorizerWithScopes(
+			identity.NewPostgresAuthorizationStore(db),
+			httpapi.NewScopeContainmentPort(sitePort),
+		)
 		if err != nil {
 			return errors.New("authorization initialization failed")
 		}
+		identityClient.Authorizer = authorizer
 		checker = authorizer
-		identityModule = identity.NewAuthorizedClient(accessStore, authorizer)
 	}
 	// Provisioning is read from the shared database in every mode. cmd/all and
 	// cmd/identity start the event consumer; the split inventory and expenses
@@ -235,14 +252,6 @@ func Run(mode Mode) error {
 			orbit.Logger().Info("payment outbox relay started", "transport", cfg.BusTransport)
 		}
 	}
-	// Build the inventory store in every process shape: the identity service
-	// also validates location-scoped role assignments through it, without
-	// reading inventory tables itself.
-	entitlementsStore := entitlements.NewPostgresStore(db)
-	structureStore := structure.NewPostgresStore(db)
-	sitePort := structure.NewPort(structureStore, nil)
-	inventoryStore := inventory.NewPostgresStore(db, identityModule).WithLimits(entitlementsStore).WithSites(structureSiteReader{port: sitePort})
-	structureStore = structureStore.WithLocationChecker(inventoryStore)
 	var staffAuth *staff.StaffAuthenticator
 	if cfg.StaffJWKSURL != "" {
 		staffAuth = &staff.StaffAuthenticator{
