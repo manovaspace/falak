@@ -73,3 +73,13 @@ type InventoryOrgFieldConfig struct {
 	CreatedAt time.Time
 	UpdatedAt time.Time
 }
+
+type StructureSite struct {
+	ID        uuid.UUID
+	OrgID     uuid.UUID
+	Name      string
+	Type      string
+	Active    bool
+	CreatedAt time.Time
+	UpdatedAt time.Time
+}

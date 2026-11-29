@@ -187,6 +187,9 @@ const (
 	PermIAMRolesManage       = authorization.Permission("iam.roles.manage")
 	PermIAMAssignmentsManage = authorization.Permission("iam.assignments.manage")
 	PermIAMAuditRead         = authorization.Permission("iam.audit.read")
+	// Core organization structure: reading and managing sites («مرکز»).
+	PermStructureSitesRead   = authorization.Permission("structure.sites.read")
+	PermStructureSitesManage = authorization.Permission("structure.sites.manage")
 
 	// Legacy aliases (one-release compatibility)
 	PermissionCatalogManage          = PermInventoryCatalogManage
@@ -363,6 +366,8 @@ var adminRolePermissions = []authorization.Permission{
 	PermIAMRolesManage,
 	PermIAMAssignmentsManage,
 	PermIAMAuditRead,
+	PermStructureSitesRead,
+	PermStructureSitesManage,
 }
 
 // systemRoleDefs are the five system roles seeded from code. Their grants are
@@ -398,6 +403,8 @@ var systemRoleDefs = []authorization.RoleDef{
 			PermIAMRolesManage,
 			PermIAMAssignmentsManage,
 			PermIAMAuditRead,
+			PermStructureSitesRead,
+			PermStructureSitesManage,
 		},
 	},
 	{

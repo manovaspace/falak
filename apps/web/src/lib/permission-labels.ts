@@ -109,6 +109,14 @@ const PERMISSION_LABELS: Record<
     label: "مشاهده رویدادها",
     description: "مشاهدهٔ گزارش تغییرات دسترسی",
   },
+  "structure.sites.read": {
+    label: "مشاهده مراکز",
+    description: "مشاهدهٔ فهرست و جزئیات مراکز سازمان",
+  },
+  "structure.sites.manage": {
+    label: "مدیریت مراکز",
+    description: "ساخت، ویرایش نام و غیرفعال‌سازی مراکز سازمان",
+  },
 };
 
 /**

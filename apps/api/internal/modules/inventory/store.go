@@ -33,6 +33,12 @@ type Store interface {
 	// LocationExists validates a location-scoped role assignment. The identity
 	// module calls it through a port instead of reading inventory tables.
 	LocationExists(ctx context.Context, id uuid.UUID) (bool, error)
+	// LocationSite returns the owning site id of a location for structure's
+	// SiteOfLocation containment port (ADR-052 / ADR-080).
+	LocationSite(ctx context.Context, id uuid.UUID) (uuid.UUID, bool, error)
+	// HasActiveLocationsForSite answers structure's deactivation guard without
+	// exposing inventory SQL to structure (ADR-052).
+	HasActiveLocationsForSite(ctx context.Context, siteID uuid.UUID) (bool, error)
 
 	SaveCategory(ctx context.Context, id uuid.UUID, input models.CategoryInput) (models.Category, error)
 	SetCategoryActive(ctx context.Context, id uuid.UUID, active bool) error
@@ -62,12 +68,28 @@ type CategoryFilters struct {
 	// IDs keeps only the listed ids when non-nil; an empty list matches nothing.
 	IDs []uuid.UUID
 }
+
+// SiteRef is the structural site summary read through the structure port.
+type SiteRef struct {
+	ID     uuid.UUID
+	Name   string
+	Active bool
+}
+
+// SiteReader resolves core organization sites through structure ports without
+// touching structure tables directly (ADR-052).
+type SiteReader interface {
+	ListStructureSites(ctx context.Context) ([]SiteRef, error)
+	StructureSiteExists(ctx context.Context, id uuid.UUID) (bool, error)
+}
+
 type LocationFilters struct {
 	IsActive *bool
 	Q        string
 	// Sort is name_asc, name_desc, items_desc, or items_asc. Empty keeps the
 	// tree order.
-	Sort string
+	Sort   string
+	SiteID *uuid.UUID
 	// IDs keeps only the listed ids when non-nil; an empty list matches nothing.
 	IDs []uuid.UUID
 	// Stock decides whether item_count is returned and which locations count.

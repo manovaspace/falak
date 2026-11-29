@@ -11,6 +11,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/manovaspace/falak/apps/api/internal/httpapi"
 	"github.com/manovaspace/falak/apps/api/internal/modules/branding"
 	"github.com/manovaspace/falak/apps/api/internal/modules/entitlements"
@@ -20,6 +21,7 @@ import (
 	"github.com/manovaspace/falak/apps/api/internal/modules/people"
 	"github.com/manovaspace/falak/apps/api/internal/modules/provisioning"
 	"github.com/manovaspace/falak/apps/api/internal/modules/staff"
+	"github.com/manovaspace/falak/apps/api/internal/modules/structure"
 	"github.com/manovaspace/falak/apps/api/internal/modules/tenantentry"
 	"github.com/manovaspace/falak/apps/api/internal/platform/config"
 	"github.com/manovaspace/falak/apps/api/internal/platform/database"
@@ -237,7 +239,10 @@ func Run(mode Mode) error {
 	// also validates location-scoped role assignments through it, without
 	// reading inventory tables itself.
 	entitlementsStore := entitlements.NewPostgresStore(db)
-	inventoryStore := inventory.NewPostgresStore(db, identityModule).WithLimits(entitlementsStore)
+	structureStore := structure.NewPostgresStore(db)
+	sitePort := structure.NewPort(structureStore, nil)
+	inventoryStore := inventory.NewPostgresStore(db, identityModule).WithLimits(entitlementsStore).WithSites(structureSiteReader{port: sitePort})
+	structureStore = structureStore.WithLocationChecker(inventoryStore)
 	var staffAuth *staff.StaffAuthenticator
 	if cfg.StaffJWKSURL != "" {
 		staffAuth = &staff.StaffAuthenticator{
@@ -263,6 +268,7 @@ func Run(mode Mode) error {
 		Branding:              branding.NewStore(db, objectStore),
 		TenantResolver:        tenantentry.NewGatewayResolver(cfg.AuthGatewayURL, nil),
 		People:                people.NewStore(db),
+		StructureStore:        structureStore,
 		Entitlements:          entitlementsStore,
 		Subscriptions:         entitlementsStore,
 		PlanUsages:            PlanUsages(),
@@ -353,4 +359,22 @@ func newObjectStore(ctx context.Context, mode Mode, cfg config.Config) (storage.
 		return nil, errors.New("object storage initialization failed")
 	}
 	return store, nil
+}
+
+type structureSiteReader struct{ port structure.Port }
+
+func (a structureSiteReader) ListStructureSites(ctx context.Context) ([]inventory.SiteRef, error) {
+	sites, err := a.port.ListSites(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]inventory.SiteRef, 0, len(sites))
+	for _, s := range sites {
+		out = append(out, inventory.SiteRef{ID: s.ID, Name: s.Name, Active: s.Active})
+	}
+	return out, nil
+}
+
+func (a structureSiteReader) StructureSiteExists(ctx context.Context, id uuid.UUID) (bool, error) {
+	return a.port.SiteExists(ctx, id)
 }

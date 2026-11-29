@@ -78,6 +78,7 @@ import type {
   RoleAssignmentResult,
   SetMemberTierResponses,
   SignInMethods,
+  Site,
   StartGoogleLinkData,
   StartGoogleSignInData,
   StockMovement,
@@ -138,6 +139,7 @@ import {
   listMovements,
   listProviders,
   listRoleAssignments,
+  listStructureSites,
   putPeopleDocument,
   reactivateMember,
   recordExpensePayment,
@@ -444,6 +446,15 @@ export class OpsApiClient {
         client: this.sdkClient,
         path: { id },
         body: { active },
+      }),
+    );
+  }
+
+  listSites(includeInactive = false): Promise<Site[]> {
+    return this.read(
+      listStructureSites({
+        client: this.sdkClient,
+        query: { include_inactive: includeInactive },
       }),
     );
   }

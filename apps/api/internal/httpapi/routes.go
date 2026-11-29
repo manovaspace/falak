@@ -17,6 +17,7 @@ import (
 	"github.com/manovaspace/falak/apps/api/internal/modules/launcher"
 	"github.com/manovaspace/falak/apps/api/internal/modules/people"
 	"github.com/manovaspace/falak/apps/api/internal/modules/staff"
+	"github.com/manovaspace/falak/apps/api/internal/modules/structure"
 	"github.com/manovaspace/falak/apps/api/internal/modules/tenantentry"
 	"github.com/manovaspace/falak/apps/api/internal/platform/apierr"
 	"github.com/manovaspace/falak/apps/api/internal/platform/planlimits"
@@ -47,6 +48,8 @@ type RouteDependencies struct {
 	TenantResolver tenantentry.Resolver
 	// People is the payroll and KPI document store. nil answers 503.
 	People people.Persister
+	// StructureStore manages organization sites («مرکز»). nil answers 503.
+	StructureStore structure.Store
 	// Entitlements answers the module check that runs before every inventory
 	// and expenses permission check. nil is permissive and exists for route
 	// contract tests that do not exercise the module switch.
@@ -103,6 +106,7 @@ func Register(app *fiber.App, dependencies RouteDependencies) {
 	RegisterBranding(app, dependencies)
 	RegisterTenantEntry(app, dependencies)
 	RegisterPeople(app, dependencies)
+	RegisterStructure(app, dependencies)
 	RegisterModules(app, dependencies)
 	RegisterStaff(app, dependencies)
 }
@@ -298,6 +302,13 @@ func RegisterPeople(app *fiber.App, dependencies RouteDependencies) {
 	)
 	v1 := app.Group("/api/v1")
 	people.Handler{Store: dependencies.People, Auth: dependencies.Authenticator}.RegisterRoutes(v1)
+}
+
+// RegisterStructure mounts core organization site endpoints under /api/v1/structure.
+// Structure is core organization scaffolding (not an entitlement).
+func RegisterStructure(app *fiber.App, dependencies RouteDependencies) {
+	v1 := app.Group("/api/v1")
+	structure.Handler{Store: dependencies.StructureStore, Auth: dependencies.Authenticator}.RegisterRoutes(v1)
 }
 
 // RegisterModules mounts the module launcher: the catalog with each module's

@@ -179,7 +179,19 @@ export function useInventoryActions() {
             : opsApi.updateCategory(entry.value.id, input);
         }
         case "locations": {
-          const input = locationInputFromUi(entry.value);
+          let siteId = entry.value.siteId;
+          if (!siteId && !creating) {
+            siteId = (await opsApi.getLocation(entry.value.id)).site_id;
+          }
+          if (!siteId) {
+            const sites = await opsApi.listSites();
+            siteId = sites[0]?.id;
+          }
+          const input = locationInputFromUi(
+            entry.value,
+            undefined,
+            siteId ?? "",
+          );
           return creating
             ? opsApi.createLocation(input)
             : opsApi.updateLocation(entry.value.id, input);

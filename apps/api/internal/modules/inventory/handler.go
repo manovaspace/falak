@@ -139,6 +139,10 @@ func (h *Handler) GetLocations(c fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
+	siteID, err := queryID(c, "site_id")
+	if err != nil {
+		return err
+	}
 	stock, err := stockScopeFor(c, nil)
 	if err != nil {
 		return err
@@ -147,7 +151,7 @@ func (h *Handler) GetLocations(c fiber.Ctx) error {
 	if !stock.Visible && isLocationItemSort(sort) {
 		return apierr.New(fiber.StatusForbidden, apierr.PermissionRequired, "inventory.balance.read is required to sort locations by item count")
 	}
-	items, err := h.store.GetLocations(c.Context(), page, LocationFilters{IsActive: active, Q: q, Sort: sort, IDs: ids, Stock: stock})
+	items, err := h.store.GetLocations(c.Context(), page, LocationFilters{IsActive: active, Q: q, Sort: sort, SiteID: siteID, IDs: ids, Stock: stock})
 	if err != nil {
 		return inventoryError(err)
 	}

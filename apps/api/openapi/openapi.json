@@ -666,6 +666,22 @@
           }
         ]
       },
+      "CreateSiteInput": {
+        "properties": {
+          "name": {
+            "maxLength": 120,
+            "type": "string"
+          },
+          "type": {
+            "$ref": "#/components/schemas/SiteType"
+          }
+        },
+        "required": [
+          "name",
+          "type"
+        ],
+        "type": "object"
+      },
       "DashboardSummary": {
         "properties": {
           "active_items": {
@@ -814,6 +830,7 @@
               "invalid_request",
               "invalid_role",
               "invalid_scope",
+              "invalid_site_type",
               "invalid_sort",
               "invalid_status",
               "invalid_subject",
@@ -891,6 +908,8 @@
               "service_unavailable",
               "session_expired",
               "sign_up_disabled",
+              "site_has_active_locations",
+              "site_not_found",
               "slug_taken",
               "state_expired",
               "storage_mismatch",
@@ -2739,6 +2758,10 @@
               "null"
             ]
           },
+          "site_id": {
+            "format": "uuid",
+            "type": "string"
+          },
           "storage_capability": {
             "maxLength": 50,
             "type": [
@@ -2756,6 +2779,7 @@
           }
         },
         "required": [
+          "site_id",
           "code",
           "name_fa",
           "type",
@@ -3885,6 +3909,18 @@
         ],
         "type": "object"
       },
+      "RenameSiteInput": {
+        "properties": {
+          "name": {
+            "maxLength": 120,
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
       "RestoreExpenseRevisionInput": {
         "properties": {
           "expected_version": {
@@ -4184,6 +4220,50 @@
           "mobile_verified"
         ],
         "type": "object"
+      },
+      "Site": {
+        "properties": {
+          "active": {
+            "type": "boolean"
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "type": {
+            "$ref": "#/components/schemas/SiteType"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "type",
+          "active",
+          "created_at",
+          "updated_at"
+        ],
+        "type": "object"
+      },
+      "SiteType": {
+        "enum": [
+          "branch",
+          "production",
+          "warehouse",
+          "office",
+          "virtual"
+        ],
+        "type": "string"
       },
       "StaffAuditItem": {
         "properties": {
@@ -8901,6 +8981,15 @@
           },
           {
             "$ref": "#/components/parameters/Ids"
+          },
+          {
+            "description": "Filter locations by owning site.",
+            "in": "query",
+            "name": "site_id",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -12064,6 +12153,184 @@
           }
         },
         "summary": "List the audit rows of one account"
+      }
+    },
+    "/api/v1/structure/sites": {
+      "get": {
+        "operationId": "listStructureSites",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IncludeInactive"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Site"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Sites ordered by creation time."
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "List organization sites (requires structure.sites.read)"
+      },
+      "post": {
+        "operationId": "createStructureSite",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateSiteInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Site"
+                }
+              }
+            },
+            "description": "Created site"
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Invalid site name or type"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Create an organization site (requires structure.sites.manage)"
+      }
+    },
+    "/api/v1/structure/sites/{id}": {
+      "get": {
+        "operationId": "getStructureSite",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Site"
+                }
+              }
+            },
+            "description": "Site record"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Site not found (site_not_found)"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Read one organization site (requires structure.sites.read)"
+      },
+      "parameters": [
+        {
+          "in": "path",
+          "name": "id",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "type": "string"
+          }
+        }
+      ],
+      "patch": {
+        "operationId": "renameStructureSite",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RenameSiteInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Site"
+                }
+              }
+            },
+            "description": "Updated site"
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Invalid site name"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Site not found (site_not_found)"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Rename an organization site (requires structure.sites.manage)"
+      }
+    },
+    "/api/v1/structure/sites/{id}/active": {
+      "parameters": [
+        {
+          "in": "path",
+          "name": "id",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "type": "string"
+          }
+        }
+      ],
+      "patch": {
+        "operationId": "setStructureSiteActive",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ActiveInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Active state changed"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Site not found (site_not_found)"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Site still has active inventory locations (site_has_active_locations)"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Activate or deactivate an organization site (requires structure.sites.manage)"
       }
     },
     "/healthz": {
