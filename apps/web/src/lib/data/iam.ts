@@ -6,6 +6,7 @@ import type {
   IamAssignmentInput,
   IamAuditEntry,
   IamPermission,
+  IamPermissionGroup,
   IamRole,
   IamRoleInput,
   RoleAssignmentScope,
@@ -45,11 +46,7 @@ function invalidateAccess(client: QueryClient) {
   ]);
 }
 
-export type PermissionGroup = {
-  /** First segment of the permission key, for example `inventory`. */
-  module: string;
-  permissions: IamPermission[];
-};
+export type PermissionGroup = IamPermissionGroup;
 
 /** The module segment of a permission key; a key without a dot is its own module. */
 export function permissionModule(key: string): string {
@@ -58,32 +55,49 @@ export function permissionModule(key: string): string {
 }
 
 /**
- * Groups the permission catalog by module and sorts each group by key, so the
- * editor stays stable no matter what order the API returns.
+ * Normalizes the module-grouped permission catalog returned by the API so
+ * module order and key order inside each group stay deterministic. Also
+ * accepts a flat permission list for caller/test convenience.
  */
 export function groupPermissions(
-  permissions: readonly IamPermission[],
+  input: readonly IamPermissionGroup[] | readonly IamPermission[],
 ): PermissionGroup[] {
+  if (input.length === 0) return [];
+  const first = input[0];
+  if (first && "permissions" in first) {
+    return [...(input as readonly IamPermissionGroup[])]
+      .sort((left, right) => left.module.localeCompare(right.module))
+      .map((group) => ({
+        module: group.module,
+        permissions: [...group.permissions].sort((left, right) =>
+          left.key.localeCompare(right.key),
+        ),
+      }));
+  }
   const groups = new Map<string, IamPermission[]>();
-  const sorted = [...permissions].sort((left, right) =>
+  const sorted = [...(input as readonly IamPermission[])].sort((left, right) =>
     left.key.localeCompare(right.key),
   );
   for (const permission of sorted) {
-    const module = permissionModule(permission.key);
+    const module =
+      permission.module?.trim() || permissionModule(permission.key);
     const bucket = groups.get(module);
     if (bucket) bucket.push(permission);
     else groups.set(module, [permission]);
   }
-  return [...groups].map(([module, entries]) => ({
-    module,
-    permissions: entries,
-  }));
+  return [...groups]
+    .sort(([left], [right]) => left.localeCompare(right))
+    .map(([module, entries]) => ({
+      module,
+      permissions: entries,
+    }));
 }
 
 const MODULE_LABEL_KEYS: Record<string, MessageKey> = {
   inventory: "iamModuleInventory",
   movements: "iamModuleMovements",
   expenses: "iamModuleExpenses",
+  finance: "iamModuleExpenses",
   users: "iamModuleUsers",
   iam: "iamModuleIam",
   system: "iamModuleSystem",
@@ -313,4 +327,10 @@ export function useIamAudit({
   });
 }
 
-export type { IamAssignment, IamAuditEntry, IamPermission, IamRole };
+export type {
+  IamAssignment,
+  IamAuditEntry,
+  IamPermission,
+  IamPermissionGroup,
+  IamRole,
+};

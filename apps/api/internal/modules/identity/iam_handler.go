@@ -9,6 +9,7 @@ import (
 	"github.com/gofiber/fiber/v3"
 	"github.com/google/uuid"
 	"github.com/manovaspace/falak/apps/api/internal/middleware"
+	"github.com/manovaspace/falak/apps/api/internal/modules/entitlements"
 	"github.com/manovaspace/falak/apps/api/internal/platform/apierr"
 	"github.com/manovaspace/falak/apps/api/internal/platform/pagination"
 	"github.com/manovaspace/falak/apps/api/internal/platform/planlimits"
@@ -31,10 +32,27 @@ func RegisterIAM(app fiber.Router, authenticator Authenticator, repository Repos
 	iam.Get("/audit", authenticator.Middleware(PermIAMAuditRead), repository.ListAudit)
 }
 
-// IAMPermission is one catalog entry with its human-readable description.
+// IAMPermission is one catalog entry with its full IAM design metadata.
 type IAMPermission struct {
-	Key         string `json:"key"`
-	Description string `json:"description"`
+	Key             string   `json:"key"`
+	Module          string   `json:"module"`
+	TitleFA         string   `json:"title_fa"`
+	TitleEN         string   `json:"title_en"`
+	Description     string   `json:"description"`
+	DescriptionFA   string   `json:"description_fa"`
+	DescriptionEN   string   `json:"description_en"`
+	Risk            string   `json:"risk"`
+	Scopes          []string `json:"scopes"`
+	Implies         []string `json:"implies"`
+	RequiresModule  string   `json:"requires_module,omitempty"`
+	SensitiveFields []string `json:"sensitive_fields,omitempty"`
+	Privileged      bool     `json:"privileged"`
+}
+
+// IAMPermissionGroup groups catalog permissions by module.
+type IAMPermissionGroup struct {
+	Module      string          `json:"module"`
+	Permissions []IAMPermission `json:"permissions"`
 }
 
 // IAMRole is one role definition with its permission keys.
@@ -71,18 +89,91 @@ type assignmentInput struct {
 	Scope   *AssignmentScope `json:"scope"`
 }
 
-// ListPermissions returns the permission catalog sorted by key.
+// ListPermissions returns the permission catalog grouped by module and
+// filtered to modules enabled for the organization.
 func (r Repository) ListPermissions(c fiber.Ctx) error {
-	catalog, err := NewCatalog()
-	if err != nil {
+	specs := RegisteredPermissions()
+	if _, err := NewCatalogFromSpecs(specs); err != nil {
 		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to load permission catalog")
 	}
-	specs := catalog.All()
-	permissions := make([]IAMPermission, 0, len(specs))
-	for _, spec := range specs {
-		permissions = append(permissions, IAMPermission{Key: string(spec.Key), Description: spec.Description})
+
+	var enabledSet map[string]bool
+	var switchableSet map[string]bool
+	if r.Modules != nil {
+		enabled, err := r.Modules(c.Context(), PrincipalFromCtx(c).OrgID)
+		if err != nil {
+			return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to load enabled modules")
+		}
+		enabledSet = make(map[string]bool, len(enabled))
+		for _, module := range enabled {
+			enabledSet[module] = true
+		}
+		known := entitlements.ModuleNames()
+		switchableSet = make(map[string]bool, len(known))
+		for _, module := range known {
+			switchableSet[string(module)] = true
+		}
 	}
-	return c.JSON(permissions)
+
+	byModule := make(map[string][]IAMPermission)
+	for _, spec := range specs {
+		if switchableSet != nil {
+			if switchableSet[spec.Module] && !enabledSet[spec.Module] {
+				continue
+			}
+			if spec.RequiresModule != "" && switchableSet[spec.RequiresModule] && !enabledSet[spec.RequiresModule] {
+				continue
+			}
+		}
+		byModule[spec.Module] = append(byModule[spec.Module], iamPermission(spec))
+	}
+
+	modules := make([]string, 0, len(byModule))
+	for module := range byModule {
+		modules = append(modules, module)
+	}
+	sort.Strings(modules)
+
+	groups := make([]IAMPermissionGroup, 0, len(modules))
+	for _, module := range modules {
+		perms := byModule[module]
+		sort.Slice(perms, func(i, j int) bool { return perms[i].Key < perms[j].Key })
+		groups = append(groups, IAMPermissionGroup{
+			Module:      module,
+			Permissions: perms,
+		})
+	}
+	return c.JSON(groups)
+}
+
+func iamPermission(spec PermissionSpec) IAMPermission {
+	scopes := make([]string, len(spec.Scopes))
+	for i, scope := range spec.Scopes {
+		scopes[i] = string(scope)
+	}
+	implies := make([]string, len(spec.Implies))
+	for i, implied := range spec.Implies {
+		implies[i] = string(implied)
+	}
+	var sensitive []string
+	if len(spec.SensitiveFields) > 0 {
+		sensitive = append([]string(nil), spec.SensitiveFields...)
+	}
+	return IAMPermission{
+		Key:             string(spec.Key),
+		Module:          spec.Module,
+		TitleFA:         spec.TitleFA,
+		TitleEN:         spec.TitleEN,
+		Description:     spec.DescriptionEN,
+		DescriptionFA:   spec.DescriptionFA,
+		DescriptionEN:   spec.DescriptionEN,
+		Risk:            string(spec.Risk),
+		Scopes:          scopes,
+		Implies:         implies,
+		RequiresModule:  spec.RequiresModule,
+		SensitiveFields: sensitive,
+		Privileged:      spec.Privileged,
+	}
 }
 
 // ListRoles returns every role in the caller's organization.
@@ -416,17 +507,21 @@ func (r Repository) requireCanGrant(c fiber.Ctx, roles []RoleDefinition, roleKey
 			Scope: authorization.Scope{Type: entry.ScopeType, ID: entry.ScopeID},
 		})
 	}
+	catalog, err := NewCatalog()
+	if err != nil {
+		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to load permission catalog")
+	}
 	definitions := make([]authorization.RoleDef, 0, len(roles))
 	for _, role := range roles {
 		definitions = append(definitions, authorization.RoleDef{
-			Key: role.Key, System: role.System, Permissions: grantablePermissions(role.Permissions),
+			Key: role.Key, System: role.System, Permissions: role.Permissions,
 		})
 	}
 	target := authorization.Assignment{
 		OrgID: principal.OrgID.String(), Subject: principal.Subject, RoleKey: roleKey,
 		Scope: authorization.Scope{Type: scopeType, ID: scopeID},
 	}
-	if !authorization.CanGrant(granted, definitions, target) {
+	if !authorization.CanGrantWithCatalog(catalog, granted, definitions, target) {
 		return &middleware.Failure{Status: fiber.StatusForbidden, Code: apierr.RoleEscalation, Message: "escalation"}
 	}
 	return nil
@@ -493,28 +588,6 @@ func iamAssignment(entry AssignmentEntry) IAMAssignment {
 	result := IAMAssignment{ID: entry.ID.String(), Subject: entry.Subject, Role: entry.Role}
 	if entry.ScopeType != "" {
 		result.Scope = &AssignmentScope{Type: entry.ScopeType, ID: entry.ScopeID}
-	}
-	return result
-}
-
-// grantablePermissions makes read.all imply read.own for the escalation check.
-// The catalog keeps the permissions distinct for route checks, but a principal
-// who may read every movement already satisfies the narrower own-movements
-// grant, so an Admin can hand out the Staff role.
-func grantablePermissions(permissions []authorization.Permission) []authorization.Permission {
-	result := append([]authorization.Permission(nil), permissions...)
-	hasAll := false
-	hasOwn := false
-	for _, permission := range permissions {
-		switch permission {
-		case PermMovementsReadAll:
-			hasAll = true
-		case PermMovementsReadOwn:
-			hasOwn = true
-		}
-	}
-	if hasAll && !hasOwn {
-		result = append(result, PermMovementsReadOwn)
 	}
 	return result
 }

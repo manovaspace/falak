@@ -26,7 +26,7 @@ import type {
   IamAssignment,
   IamAssignmentInput,
   IamAuditPage,
-  IamPermission,
+  IamPermissionGroup,
   IamRole,
   IamRoleInput,
   IamRoleUpdate,
@@ -641,8 +641,8 @@ export class OpsApiClient {
     );
   }
 
-  /** The permission catalog an administrator can build roles from. */
-  listIamPermissions(): Promise<IamPermission[]> {
+  /** The permission catalog an administrator can build roles from, grouped by module. */
+  listIamPermissions(): Promise<IamPermissionGroup[]> {
     return this.read(listIamPermissions({ client: this.sdkClient }));
   }
 

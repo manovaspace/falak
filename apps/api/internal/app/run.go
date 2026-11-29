@@ -162,6 +162,7 @@ func Run(mode Mode) error {
 	// cmd/identity start the event consumer; the split inventory and expenses
 	// processes only read the row, matching how they read entitlements.
 	provisioningStore := provisioning.NewStore(db, cfg.DefaultModules, cfg.DefaultPlan)
+	usedPermissions := &identity.PermissionRecorder{}
 	authenticator := identity.Authenticator{
 		Verifier: cfg.JWTVerifier,
 		Repository: identity.Repository{
@@ -175,7 +176,8 @@ func Run(mode Mode) error {
 		Provisioning:    provisioningStore,
 		// The lifecycle gate reads membership, organization and account state
 		// from the shared database in every mode, on every request.
-		States: identity.NewPostgresAccessStates(db),
+		States:          identity.NewPostgresAccessStates(db),
+		UsedPermissions: usedPermissions,
 	}
 	// The identity data owner consumes the Orbit Auth lifecycle events. The
 	// in-process transport cannot receive events from another service, so the
@@ -288,6 +290,9 @@ func Run(mode Mode) error {
 		BodyLimit:           int(cfg.ExpenseMaxBytes + 1<<20),
 		TrustPrivateProxies: cfg.TrustPrivateProxies,
 	}, dependencies)
+	if _, err := identity.ValidateStartup(identity.RegisteredPermissions(), identity.SystemRoles(), usedPermissions.Permissions()); err != nil {
+		return fmt.Errorf("permission catalog startup check failed: %w", err)
+	}
 
 	listener, err := net.Listen("tcp", ":"+cfg.Port)
 	if err != nil {
