@@ -30,7 +30,7 @@ const CREATE_FORM_ID = "provider-create-form";
 export default function ProvidersPage() {
   const { t, localizeDigits } = useI18n();
   const permissions = usePermissions();
-  const canWrite = permissions.has("expenses.write");
+  const canWrite = permissions.has("finance.entries.write");
   const queryClient = useQueryClient();
   const state = usePartyListState();
   const { setOpenId } = state;

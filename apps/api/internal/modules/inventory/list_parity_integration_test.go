@@ -43,12 +43,13 @@ func TestItemListStatusSortAndLocationSearch(t *testing.T) {
 		RETURNING id`, uuid.New(), testOrg).Scan(&categoryID); err != nil {
 		t.Fatalf("insert category fixture: %v", err)
 	}
+	siteID := ensureDefaultSite(t, ctx, db)
 	if _, err := db.ExecContext(ctx, `
-		INSERT INTO locations (id,code,name_fa,name_en,type,path,is_active,is_facility,zone_slug,class_slug,org_id)
+		INSERT INTO locations (id,site_id,code,name_fa,name_en,type,path,is_active,is_facility,zone_slug,class_slug,org_id)
 		VALUES
-			($1,'LOC-ALPHA','یخچال سرد','Cold Fridge','STORE',text2ltree('loc_alpha'),TRUE,FALSE,'inventory_storage','perishable',$3),
-			($2,'LOC-BETA','مخزن ۲','Dry Store','STORE',text2ltree('loc_beta'),TRUE,FALSE,'inventory_storage','perishable',$3)`,
-		locAID, locBID, testOrg); err != nil {
+			($1,$4,'LOC-ALPHA','یخچال سرد','Cold Fridge','STORE',text2ltree('loc_alpha'),TRUE,FALSE,'inventory_storage','perishable',$3),
+			($2,$4,'LOC-BETA','مخزن ۲','Dry Store','STORE',text2ltree('loc_beta'),TRUE,FALSE,'inventory_storage','perishable',$3)`,
+		locAID, locBID, testOrg, siteID); err != nil {
 		t.Fatalf("insert location fixtures: %v", err)
 	}
 	if _, err := db.ExecContext(ctx, `

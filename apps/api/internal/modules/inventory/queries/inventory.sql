@@ -3,7 +3,7 @@ SELECT id,parent_id,slug,name_fa,name_en,icon,sort_order,path::text,depth,is_act
 FROM inventory.categories WHERE id=$1 AND org_id=$2;
 
 -- name: GetLocation :one
-SELECT id,parent_id,code,name_fa,name_en,type,path::text,is_active,is_facility,zone_slug,class_slug,storage_capability,nlevel(path)-1,created_at,updated_at
+SELECT id,site_id,parent_id,code,name_fa,name_en,type,path::text,is_active,is_facility,zone_slug,class_slug,storage_capability,nlevel(path)-1,created_at,updated_at
 FROM inventory.locations WHERE id=$1 AND org_id=$2;
 
 -- name: GetItem :one

@@ -47,7 +47,7 @@ export function FinanceAccountDetailSheet({
   accountId: string | null;
   /** The account from the loaded list, shown before the detail arrives. */
   row: FinanceAccount | undefined;
-  /** Holders of `expenses.write` see the edit pen and the activate toggle. */
+  /** Holders of `finance.entries.write` see the edit pen and the activate toggle. */
   canWrite: boolean;
   onClose: () => void;
   /** The account does not exist any more: the page closes the sheet and drops `open`. */

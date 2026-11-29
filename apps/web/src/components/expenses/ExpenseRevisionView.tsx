@@ -34,7 +34,7 @@ import { useExpenseHistoryContext } from "./use-expense-history-context";
 export type ExpenseRevisionViewProps = {
   expense: Expense;
   revision: number;
-  /** Holders of `expenses.history.restore` may restore. */
+  /** Holders of `finance.history.restore` may restore. */
   canRestore: boolean;
   /** Called after the restore is stored; the message is the inline confirmation. */
   onRestored: (message: string) => void;

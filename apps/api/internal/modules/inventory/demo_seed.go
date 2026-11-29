@@ -97,13 +97,25 @@ type demoPar struct {
 // stock history of about two weeks. It runs in one transaction. Every row has a
 // stable ID, so running it again adds nothing.
 func seedDemoCatalog(ctx context.Context, db *sql.DB, today time.Time) error {
+	return seedDemoCatalogWithSites(ctx, db, nil, today)
+}
+
+func seedDemoCatalogWithSites(ctx context.Context, db *sql.DB, sites SiteReader, today time.Time) error {
 	org := orgID(ctx)
+	var siteList []SiteRef
+	if sites != nil {
+		var err error
+		siteList, err = sites.ListStructureSites(ctx)
+		if err != nil {
+			return fmt.Errorf("list organization sites: %w", err)
+		}
+	}
 	tx, err := database.BeginTx(ctx, db, nil)
 	if err != nil {
 		return err
 	}
 	defer func() { _ = tx.Rollback() }()
-	locations, err := seedDemoLocations(ctx, tx, org)
+	locations, err := seedDemoLocations(ctx, tx, org, siteList)
 	if err != nil {
 		return err
 	}
@@ -123,7 +135,50 @@ func seedDemoCatalog(ctx context.Context, db *sql.DB, today time.Time) error {
 	return tx.Commit()
 }
 
-func seedDemoLocations(ctx context.Context, tx *sql.Tx, org uuid.UUID) (map[string]demoLocationRef, error) {
+func resolveDemoSiteIDs(ctx context.Context, tx *sql.Tx, org uuid.UUID, siteList []SiteRef) (qarenSiteID, salmanSiteID uuid.UUID, err error) {
+	for _, site := range siteList {
+		switch site.Name {
+		case "قارن":
+			qarenSiteID = site.ID
+		case "سلمان":
+			salmanSiteID = site.ID
+		default:
+			if qarenSiteID == uuid.Nil && site.Active {
+				qarenSiteID = site.ID
+			}
+		}
+	}
+	if qarenSiteID == uuid.Nil && len(siteList) > 0 {
+		qarenSiteID = siteList[0].ID
+	}
+	if qarenSiteID == uuid.Nil {
+		// Standalone callers that invoke seedDemoCatalog without SiteReader still
+		// inherit an existing location's site when locations already exist.
+		var existing uuid.UUID
+		scanErr := tx.QueryRowContext(ctx, `SELECT site_id FROM inventory.locations WHERE org_id=$1 ORDER BY created_at ASC, id ASC LIMIT 1`, org).Scan(&existing)
+		if scanErr != nil {
+			return uuid.Nil, uuid.Nil, fmt.Errorf("resolve default site for demo locations: %w", scanErr)
+		}
+		qarenSiteID = existing
+	}
+	if salmanSiteID == uuid.Nil {
+		salmanSiteID = qarenSiteID
+	}
+	return qarenSiteID, salmanSiteID, nil
+}
+
+func demoSiteForCode(code string, qarenSiteID, salmanSiteID uuid.UUID) uuid.UUID {
+	if code == "BRANCH-2" || strings.HasPrefix(code, "BR2-") {
+		return salmanSiteID
+	}
+	return qarenSiteID
+}
+
+func seedDemoLocations(ctx context.Context, tx *sql.Tx, org uuid.UUID, siteList []SiteRef) (map[string]demoLocationRef, error) {
+	qarenSiteID, salmanSiteID, err := resolveDemoSiteIDs(ctx, tx, org, siteList)
+	if err != nil {
+		return nil, err
+	}
 	refs := map[string]demoLocationRef{}
 	rows, err := tx.QueryContext(ctx, `SELECT code, id, path::text FROM inventory.locations WHERE org_id=$1`, org)
 	if err != nil {
@@ -143,7 +198,11 @@ func seedDemoLocations(ctx context.Context, tx *sql.Tx, org uuid.UUID) (map[stri
 		return nil, err
 	}
 	for _, loc := range demoLocations {
-		if _, ok := refs[loc.code]; ok {
+		siteID := demoSiteForCode(loc.code, qarenSiteID, salmanSiteID)
+		if existing, ok := refs[loc.code]; ok {
+			if _, err := tx.ExecContext(ctx, `UPDATE inventory.locations SET site_id = $3, updated_at = now() WHERE id = $1 AND org_id = $2 AND site_id <> $3`, existing.id, org, siteID); err != nil {
+				return nil, fmt.Errorf("update site for location %s: %w", loc.code, err)
+			}
 			continue
 		}
 		ref := demoLocationRef{id: demoID("location", loc.code), path: strings.ToLower(strings.ReplaceAll(loc.code, "-", "_"))}
@@ -156,9 +215,9 @@ func seedDemoLocations(ctx context.Context, tx *sql.Tx, org uuid.UUID) (map[stri
 			parentID = &parent.id
 			ref.path = parent.path + "." + ref.path
 		}
-		if _, err := tx.ExecContext(ctx, `INSERT INTO inventory.locations (id,parent_id,code,name_fa,name_en,type,path,is_active,is_facility,storage_capability,org_id)
-			VALUES ($1,$2,$3,$4,$5,$6,text2ltree($7),TRUE,$8,$9,$10) ON CONFLICT (org_id, code) DO NOTHING`,
-			ref.id, parentID, loc.code, loc.nameFA, loc.nameFA, loc.typ, ref.path, parentID == nil, nullString(loc.capability), org); err != nil {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO inventory.locations (id,site_id,parent_id,code,name_fa,name_en,type,path,is_active,is_facility,storage_capability,org_id)
+			VALUES ($1,$2,$3,$4,$5,$6,$7,text2ltree($8),TRUE,$9,$10,$11) ON CONFLICT (org_id, code) DO NOTHING`,
+			ref.id, siteID, parentID, loc.code, loc.nameFA, loc.nameFA, loc.typ, ref.path, parentID == nil, nullString(loc.capability), org); err != nil {
 			return nil, fmt.Errorf("location %s: %w", loc.code, err)
 		}
 		refs[loc.code] = ref

@@ -26,7 +26,7 @@ import type {
   IamAssignment,
   IamAssignmentInput,
   IamAuditPage,
-  IamPermission,
+  IamPermissionGroup,
   IamRole,
   IamRoleInput,
   IamRoleUpdate,
@@ -78,6 +78,7 @@ import type {
   RoleAssignmentResult,
   SetMemberTierResponses,
   SignInMethods,
+  Site,
   StartGoogleLinkData,
   StartGoogleSignInData,
   StockMovement,
@@ -138,6 +139,7 @@ import {
   listMovements,
   listProviders,
   listRoleAssignments,
+  listStructureSites,
   putPeopleDocument,
   reactivateMember,
   recordExpensePayment,
@@ -448,6 +450,15 @@ export class OpsApiClient {
     );
   }
 
+  listSites(includeInactive = false): Promise<Site[]> {
+    return this.read(
+      listStructureSites({
+        client: this.sdkClient,
+        query: { include_inactive: includeInactive },
+      }),
+    );
+  }
+
   createLocation(input: LocationInput): Promise<Location> {
     return this.read(createLocation({ client: this.sdkClient, body: input }));
   }
@@ -641,8 +652,8 @@ export class OpsApiClient {
     );
   }
 
-  /** The permission catalog an administrator can build roles from. */
-  listIamPermissions(): Promise<IamPermission[]> {
+  /** The permission catalog an administrator can build roles from, grouped by module. */
+  listIamPermissions(): Promise<IamPermissionGroup[]> {
     return this.read(listIamPermissions({ client: this.sdkClient }));
   }
 

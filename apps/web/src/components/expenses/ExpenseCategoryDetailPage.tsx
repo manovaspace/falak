@@ -70,7 +70,7 @@ export default function ExpenseCategoryDetailPage({ id }: { id: string }) {
       <CategoryDetail
         key={category.id}
         category={category}
-        canReadExpenses={permissions.has("expenses.read")}
+        canReadExpenses={permissions.has("finance.entries.read")}
       />
     );
   } else if (!categories.data) {

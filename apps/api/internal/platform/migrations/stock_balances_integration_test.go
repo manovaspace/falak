@@ -38,10 +38,30 @@ func seedStockFixture(t *testing.T, ctx context.Context, db *sql.DB, org uuid.UU
 	category := uuid.New()
 	mustExecStock(t, ctx, db, `INSERT INTO inventory.categories(id,org_id,slug,name_fa,name_en,path)
 		VALUES($1,$2,$3,$3,$3,text2ltree($4))`, category, org, "bal-"+suffix, "bal_"+suffix)
+	var hasSiteID bool
+	if err := db.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema='inventory' AND table_name='locations' AND column_name='site_id')`).Scan(&hasSiteID); err != nil {
+		t.Fatalf("check inventory.locations.site_id: %v", err)
+	}
+	var siteID uuid.UUID
+	if hasSiteID {
+		err := db.QueryRowContext(ctx, `SELECT id FROM structure.sites WHERE org_id=$1 ORDER BY created_at, id LIMIT 1`, org).Scan(&siteID)
+		if errors.Is(err, sql.ErrNoRows) {
+			siteID = uuid.New()
+			mustExecStock(t, ctx, db, `INSERT INTO structure.sites(id,org_id,name,type,active) VALUES($1,$2,'مرکز اصلی','branch',TRUE)`, siteID, org)
+		} else if err != nil {
+			t.Fatalf("lookup structure site: %v", err)
+		}
+	}
 	for i, loc := range []uuid.UUID{f.loc1, f.loc2, f.loc3} {
-		mustExecStock(t, ctx, db, `INSERT INTO inventory.locations(id,org_id,code,name_fa,name_en,type,path,is_active,is_facility,zone_slug,class_slug,storage_capability)
-			VALUES($1,$2,$3,$3,$3,'STORAGE',text2ltree($4),TRUE,FALSE,'inventory_storage','perishable','ambient')`,
-			loc, org, fmt.Sprintf("BAL-%s-L%d", suffix, i+1), fmt.Sprintf("bal_%s_l%d", suffix, i+1))
+		if hasSiteID {
+			mustExecStock(t, ctx, db, `INSERT INTO inventory.locations(id,org_id,site_id,code,name_fa,name_en,type,path,is_active,is_facility,zone_slug,class_slug,storage_capability)
+				VALUES($1,$2,$3,$4,$4,$4,'STORAGE',text2ltree($5),TRUE,FALSE,'inventory_storage','perishable','ambient')`,
+				loc, org, siteID, fmt.Sprintf("BAL-%s-L%d", suffix, i+1), fmt.Sprintf("bal_%s_l%d", suffix, i+1))
+		} else {
+			mustExecStock(t, ctx, db, `INSERT INTO inventory.locations(id,org_id,code,name_fa,name_en,type,path,is_active,is_facility,zone_slug,class_slug,storage_capability)
+				VALUES($1,$2,$3,$3,$3,'STORAGE',text2ltree($4),TRUE,FALSE,'inventory_storage','perishable','ambient')`,
+				loc, org, fmt.Sprintf("BAL-%s-L%d", suffix, i+1), fmt.Sprintf("bal_%s_l%d", suffix, i+1))
+		}
 	}
 	for i, item := range []uuid.UUID{f.item1, f.item2} {
 		name := fmt.Sprintf("Balance item %d", i+1)

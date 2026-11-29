@@ -874,6 +874,44 @@ the runtime role's table grants.
 4. If the down step or the previous image fails, restore the dump:
    `pg_restore --clean --if-exists --dbname "$DATABASE_URL" member-contacts-before-00056.dump`.
 
+## 00057 finance permission keys
+
+`00057_finance_permission_keys.sql` rewrites stored `expenses.*` permission keys in
+`identity.role_permissions` to their canonical `finance.*` keys (`finance.entries.read`,
+`finance.entries.write`, `finance.entries.export`, `finance.payments.record`,
+`finance.categories.manage`, `finance.history.read`, `finance.history.restore`).
+Because `identity.role_permissions` enforces `FORCE ROW LEVEL SECURITY`, the migration
+runs as the table owner and temporarily lifts `FORCE ROW LEVEL SECURITY` for the
+cross-tenant update before restoring it in the same transaction. Duplicate rows where
+both the legacy and canonical keys exist are removed before updating.
+
+### Named rollback: `finance-permission-keys-rollback`
+
+1. Take a dump first: `pg_dump --format=custom --file finance-permissions-before-00057.dump "$DATABASE_URL"`.
+2. Roll back exactly one migration: `go -C apps/api run ./cmd/migrate down`. It maps the seven `finance.*` permission keys in `identity.role_permissions` back to `expenses.*`.
+3. Deploy the previous image (note that the current release accepts both `expenses.*` and `finance.*` aliases during the one-release transition).
+4. If the down step or the previous image fails, restore the dump:
+   `pg_restore --clean --if-exists --dbname "$DATABASE_URL" finance-permissions-before-00057.dump`.
+
+## 00058 structure sites
+
+`00058_structure_sites.sql` creates schema `structure` and table `structure.sites`
+(`id`, `org_id`, `name`, `type` checked against `branch`, `production`, `warehouse`,
+`office`, `virtual`, `active`, timestamps) with forced tenant RLS and runtime role grants.
+It seeds one active `«مرکز اصلی»` (`branch`) site for every existing organization, adds
+`site_id uuid NOT NULL` to `inventory.locations` with a composite foreign key
+`(org_id, site_id) REFERENCES structure.sites (org_id, id)`, and backfills every
+existing location to its organization's initial site under temporary `NO FORCE ROW LEVEL SECURITY`
+before restoring forced RLS in the same transaction.
+
+### Named rollback: `structure-sites-rollback`
+
+1. Take a dump first: `pg_dump --format=custom --file structure-sites-before-00058.dump "$DATABASE_URL"`.
+2. Roll back exactly one migration: `go -C apps/api run ./cmd/migrate down`. It drops `inventory.locations.site_id` (and its FK/index) and drops `structure.sites` and schema `structure`.
+3. Deploy the previous image. Its location queries do not read `site_id` or `structure.sites`.
+4. If the down step or the previous image fails, restore the dump:
+   `pg_restore --clean --if-exists --dbname "$DATABASE_URL" structure-sites-before-00058.dump`.
+
 ## Earlier migrations
 
 New schema changes add a file; they never change what an applied migration

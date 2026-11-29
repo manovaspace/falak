@@ -51,11 +51,12 @@ func insertStockFixture(t *testing.T, ctx context.Context, db *sql.DB) stockFixt
 	}
 	mustExec(`INSERT INTO categories (id,slug,name_fa,name_en,icon,sort_order,path,depth,is_active,org_id)
 		VALUES ($1,'stock_fields','دسته موجودی','Stock fields','package',0,text2ltree('stock_fields'),0,TRUE,$2)`, fx.category, testOrg)
-	mustExec(`INSERT INTO locations (id,code,name_fa,name_en,type,path,is_active,is_facility,zone_slug,class_slug,org_id)
-		VALUES ($1,'STK-A','مکان الف','Stock A','STORE',text2ltree('stk_a'),TRUE,FALSE,'inventory_storage','perishable',$4),
-		       ($2,'STK-B','مکان ب','Stock B','STORE',text2ltree('stk_b'),TRUE,FALSE,'inventory_storage','perishable',$4),
-		       ($3,'STK-C','مکان ج','Stock C','STORE',text2ltree('stk_c'),TRUE,FALSE,'inventory_storage','perishable',$4)`,
-		fx.locA, fx.locB, fx.locC, testOrg)
+	siteID := ensureDefaultSite(t, ctx, db)
+	mustExec(`INSERT INTO locations (id,site_id,code,name_fa,name_en,type,path,is_active,is_facility,zone_slug,class_slug,org_id)
+		VALUES ($1,$5,'STK-A','مکان الف','Stock A','STORE',text2ltree('stk_a'),TRUE,FALSE,'inventory_storage','perishable',$4),
+		       ($2,$5,'STK-B','مکان ب','Stock B','STORE',text2ltree('stk_b'),TRUE,FALSE,'inventory_storage','perishable',$4),
+		       ($3,$5,'STK-C','مکان ج','Stock C','STORE',text2ltree('stk_c'),TRUE,FALSE,'inventory_storage','perishable',$4)`,
+		fx.locA, fx.locB, fx.locC, testOrg, siteID)
 	mustExec(`INSERT INTO items (id,category_id,sku,name_fa,name_en,unit,min_threshold,warn_threshold,target_stock,storage_requirement,is_active,org_id)
 		VALUES ($1,$5,'STK-X','کالای ایکس','Stock X','kg',6,6,10,'ambient',TRUE,$6),
 		       ($2,$5,'STK-Y','کالای وای','Stock Y','kg',1,2,4,'ambient',TRUE,$6),

@@ -187,8 +187,8 @@ describe("ExpenseCategoriesPage and ExpenseCategoryDialog", () => {
       "detail page must set the shell title",
     );
     assert.ok(
-      source.includes('"expenses.read"'),
-      "expenses section must be gated on expenses.read",
+      source.includes('"finance.entries.read"'),
+      "expenses section must be gated on finance.entries.read",
     );
     assert.equal(source.includes(" style="), false, "no inline styles");
   });
@@ -211,7 +211,7 @@ describe("ExpenseCategoriesPage and ExpenseCategoryDialog", () => {
       "utf-8",
     );
     assert.ok(source.includes('path: "/finance/categories"'));
-    assert.ok(source.includes('permission: "expenses.categories.manage"'));
+    assert.ok(source.includes('permission: "finance.categories.manage"'));
     assert.ok(source.includes('icon: "list"'));
   });
 

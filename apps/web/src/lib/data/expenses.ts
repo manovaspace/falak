@@ -407,7 +407,7 @@ export function useUnpaidExpenseCount(enabled = true): number {
 
 /**
  * One expense with its payment ledger. List rows omit the ledger, so the
- * timeline reads from here; roles without `expenses.read` never fire it.
+ * timeline reads from here; roles without `finance.entries.read` never fire it.
  */
 /**
  * Query options of one expense detail. The detail view and the row prefetch
@@ -422,7 +422,8 @@ export function expenseDetailQueryOptions(id: ExpenseId) {
 
 export function useExpenseDetail(id: ExpenseId | undefined, enabled = true) {
   const permissions = usePermissions();
-  const allowed = Boolean(id) && enabled && permissions.has("expenses.read");
+  const allowed =
+    Boolean(id) && enabled && permissions.has("finance.entries.read");
   const query = useQuery({
     // The fetcher only runs when `allowed`, which requires an id.
     ...expenseDetailQueryOptions(id ?? asExpenseId("")),

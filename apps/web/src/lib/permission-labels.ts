@@ -37,31 +37,31 @@ const PERMISSION_LABELS: Record<
     label: "مشاهده همه گردش‌ها",
     description: "مشاهدهٔ همهٔ گردش‌های کالا",
   },
-  "expenses.read": {
+  "finance.entries.read": {
     label: "مشاهده خریدها",
     description: "مشاهدهٔ خریدها",
   },
-  "expenses.write": {
+  "finance.entries.write": {
     label: "ثبت و ویرایش خرید",
     description: "ساخت و ویرایش خریدها",
   },
-  "expenses.export": {
+  "finance.entries.export": {
     label: "خروجی خریدها",
     description: "خروجی گرفتن از خریدها",
   },
-  "expenses.payments.record": {
+  "finance.payments.record": {
     label: "ثبت و ابطال پرداخت",
     description: "ثبت و ابطال پرداخت‌های خرید",
   },
-  "expenses.categories.manage": {
+  "finance.categories.manage": {
     label: "مدیریت دسته‌بندی خرید",
     description: "ساخت و مدیریت دسته‌بندی‌های خرید",
   },
-  "expenses.history.read": {
+  "finance.history.read": {
     label: "مشاهده تاریخچه خرید",
     description: "مشاهدهٔ تاریخچهٔ نسخه‌های خرید",
   },
-  "expenses.history.restore": {
+  "finance.history.restore": {
     label: "بازگردانی نسخه خرید",
     description: "بازگرداندن یک نسخهٔ قبلی خرید",
   },
@@ -108,6 +108,14 @@ const PERMISSION_LABELS: Record<
   "iam.audit.read": {
     label: "مشاهده رویدادها",
     description: "مشاهدهٔ گزارش تغییرات دسترسی",
+  },
+  "structure.sites.read": {
+    label: "مشاهده مراکز",
+    description: "مشاهدهٔ فهرست و جزئیات مراکز سازمان",
+  },
+  "structure.sites.manage": {
+    label: "مدیریت مراکز",
+    description: "ساخت، ویرایش نام و غیرفعال‌سازی مراکز سازمان",
   },
 };
 

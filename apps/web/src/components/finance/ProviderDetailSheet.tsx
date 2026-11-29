@@ -44,7 +44,7 @@ export function ProviderDetailSheet({
   providerId: string | null;
   /** The provider from the loaded list, shown before the detail arrives. */
   row: Provider | undefined;
-  /** Holders of `expenses.write` see the edit pen and the activate toggle. */
+  /** Holders of `finance.entries.write` see the edit pen and the activate toggle. */
   canWrite: boolean;
   onClose: () => void;
   /** The provider does not exist any more: the page closes the sheet and drops `open`. */

@@ -3,7 +3,7 @@ import { describe, it } from "node:test";
 import finance from "./manifest";
 
 describe("finance manifest", () => {
-  it("lists accounts and providers after expenses, both for expenses.read, unpinned", () => {
+  it("lists accounts and providers after expenses, both for finance.entries.read, unpinned", () => {
     const keys = finance.sections.map((section) => section.key);
     const expensesAt = keys.indexOf("expenses");
     assert.equal(keys[expensesAt + 1], "accounts");
@@ -22,7 +22,7 @@ describe("finance manifest", () => {
       {
         path: "/finance/accounts",
         labelKey: "financeAccounts",
-        permission: "expenses.read",
+        permission: "finance.entries.read",
         icon: "wallet",
         pinned: undefined,
       },
@@ -38,7 +38,7 @@ describe("finance manifest", () => {
       {
         path: "/finance/providers",
         labelKey: "providers",
-        permission: "expenses.read",
+        permission: "finance.entries.read",
         icon: "truck",
         pinned: undefined,
       },

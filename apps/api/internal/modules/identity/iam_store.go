@@ -31,8 +31,11 @@ func (s *PostgresAccessStore) ListRoleDefinitions(ctx context.Context) ([]RoleDe
 			roles = append(roles, RoleDefinition{Key: row.Key, Name: row.Name, System: row.System})
 		}
 		if row.Permission != "" {
-			roles[index].Permissions = append(roles[index].Permissions, authorization.Permission(row.Permission))
+			roles[index].Permissions = append(roles[index].Permissions, CanonicalPermission(authorization.Permission(row.Permission)))
 		}
+	}
+	for i := range roles {
+		roles[i].Permissions = CanonicalPermissions(roles[i].Permissions)
 	}
 	return roles, nil
 }
@@ -427,11 +430,12 @@ func roleDefinitionTx(ctx context.Context, tx *sql.Tx, org uuid.UUID, key string
 		if err := rows.Scan(&permission); err != nil {
 			return RoleDefinition{}, err
 		}
-		role.Permissions = append(role.Permissions, authorization.Permission(permission))
+		role.Permissions = append(role.Permissions, CanonicalPermission(authorization.Permission(permission)))
 	}
 	if err := rows.Err(); err != nil {
 		return RoleDefinition{}, err
 	}
+	role.Permissions = CanonicalPermissions(role.Permissions)
 	return role, nil
 }
 

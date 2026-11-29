@@ -21,7 +21,9 @@ import (
 	"github.com/manovaspace/falak/apps/api/internal/modules/expenses"
 	"github.com/manovaspace/falak/apps/api/internal/modules/identity"
 	"github.com/manovaspace/falak/apps/api/internal/modules/inventory"
+	"github.com/manovaspace/falak/apps/api/internal/modules/structure"
 	"github.com/manovaspace/falak/apps/api/internal/versioning"
+	"github.com/manovaspace/orbit-auth/tenancy"
 )
 
 // apiMode is one process shape of the three-module contract. In all-in-one
@@ -160,7 +162,11 @@ func (s *modeServer) requestWithoutAuthorization(t *testing.T, method, path stri
 // makes them unique.
 func createModeLocation(t *testing.T, server *modeServer, code string) models.Location {
 	t.Helper()
-	body := fmt.Sprintf(`{"code":%q,"name_fa":"انبار تست %s","type":"storage","zone_slug":"inventory_storage","class_slug":"perishable","storage_capability":"ambient"}`, code, code)
+	site, err := structure.NewPostgresStore(server.db).DefaultSite(tenancy.WithOrg(context.Background(), testutil.OrgID))
+	if err != nil {
+		t.Fatalf("read default site: %v", err)
+	}
+	body := fmt.Sprintf(`{"site_id":%q,"code":%q,"name_fa":"انبار تست %s","type":"storage","zone_slug":"inventory_storage","class_slug":"perishable","storage_capability":"ambient"}`, site.ID.String(), code, code)
 	created := server.jsonRequest(t, http.MethodPost, "/api/v1/locations", body)
 	if created.StatusCode != fiber.StatusCreated {
 		contents, _ := io.ReadAll(created.Body)
