@@ -114,8 +114,8 @@ func TestLocationScopedRolesRestrictInventory(t *testing.T) {
 			}
 
 			// A location outside the organization is a 404, not a silent grant.
-			body := fmt.Sprintf(`{"roles":["staff"],"scope":{"type":"location","id":%q}}`, uuid.NewString())
-			expectStatus(mode.identity.request(t, http.MethodPut, "/api/v1/admin/users/scoped-missing/roles", body, "application/json"),
+			body := fmt.Sprintf(`{"subject":"scoped-missing","role":"staff","scope":{"type":"location","id":%q}}`, uuid.NewString())
+			expectStatus(mode.identity.request(t, http.MethodPost, "/api/v1/iam/assignments", body, "application/json"),
 				fiber.StatusNotFound, "assignment to an unknown location")
 		})
 	}
@@ -146,13 +146,13 @@ func signModeToken(t *testing.T, mode *apiMode, subject string) string {
 
 func assignScopedRole(t *testing.T, mode *apiMode, subject, role string, locationID uuid.UUID) {
 	t.Helper()
-	body := fmt.Sprintf(`{"roles":[%q]}`, role)
+	body := fmt.Sprintf(`{"subject":%q,"role":%q}`, subject, role)
 	if locationID != uuid.Nil {
-		body = fmt.Sprintf(`{"roles":[%q],"scope":{"type":"location","id":%q}}`, role, locationID)
+		body = fmt.Sprintf(`{"subject":%q,"role":%q,"scope":{"type":"location","id":%q}}`, subject, role, locationID)
 	}
-	response := mode.identity.request(t, http.MethodPut, "/api/v1/admin/users/"+subject+"/roles", body, "application/json")
+	response := mode.identity.request(t, http.MethodPost, "/api/v1/iam/assignments", body, "application/json")
 	defer func() { _ = response.Body.Close() }()
-	if response.StatusCode != fiber.StatusOK {
+	if response.StatusCode != fiber.StatusCreated {
 		contents, _ := io.ReadAll(response.Body)
 		t.Fatalf("assign %s to %s status = %d, body = %s", role, subject, response.StatusCode, contents)
 	}

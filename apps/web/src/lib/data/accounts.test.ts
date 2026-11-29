@@ -11,14 +11,15 @@ import {
   accountRolePolicy,
   assignableAccountRoles,
 } from "./accounts";
+import { memberKeys } from "./members";
 
-describe("OpsApiClient.updateAccountRoles", () => {
-  it("puts the subject in the path and the roles in the body", async () => {
+describe("OpsApiClient.updateAccountDisplayName", () => {
+  it("puts the subject in the IAM members path and the display name in the body", async () => {
     const calls: Array<{ path: string; init?: RequestInit }> = [];
     const api = new OpsApiClient(async (path, init) => {
       calls.push({ path, init });
       return new Response(
-        JSON.stringify({ subject: "sub-1", roles: ["supervisor", "staff"] }),
+        JSON.stringify({ subject: "sub-1", display_name: "Sara Rad" }),
         {
           status: 200,
           headers: { "Content-Type": "application/json" },
@@ -26,22 +27,19 @@ describe("OpsApiClient.updateAccountRoles", () => {
       );
     });
 
-    const result = await api.updateAccountRoles("sub-1", [
-      "supervisor",
-      "staff",
-    ]);
+    const result = await api.updateAccountDisplayName("sub-1", "Sara Rad");
 
     assert.deepEqual(result, {
       subject: "sub-1",
-      roles: ["supervisor", "staff"],
+      display_name: "Sara Rad",
     });
     assert.equal(calls.length, 1);
-    assert.equal(calls[0]?.path, "/admin/users/sub-1/roles");
+    assert.equal(calls[0]?.path, "/iam/members/sub-1/display-name");
     assert.equal(calls[0]?.init?.method, "PUT");
     const body = calls[0]?.init?.body;
     assert.ok(body instanceof ArrayBuffer);
     assert.deepEqual(JSON.parse(new TextDecoder().decode(body)), {
-      roles: ["supervisor", "staff"],
+      display_name: "Sara Rad",
     });
   });
 });
@@ -87,7 +85,9 @@ describe("accountNameMutationOptions", () => {
 
   it("invalidates specific related caches without purging unrelated queries", async () => {
     const client = new QueryClient();
+    const memberPageKey = memberKeys.page({ page: 1, page_size: 100 });
     client.setQueryData(accountKeys.list, { items: [] });
+    client.setQueryData(memberPageKey, { items: [], total: 0 });
     client.setQueryData(["expenses", "list"], { items: [] });
     client.setQueryData(["inventory", "movements"], { items: [] });
     client.setQueryData(["inventory", "categories"], { items: [] });
@@ -96,6 +96,7 @@ describe("accountNameMutationOptions", () => {
     await options.onSuccess();
 
     assert.equal(client.getQueryState(accountKeys.list)?.isInvalidated, true);
+    assert.equal(client.getQueryState(memberPageKey)?.isInvalidated, true);
     assert.equal(
       client.getQueryState(["expenses", "list"])?.isInvalidated,
       true,

@@ -57,9 +57,7 @@ func TestLastOwnerGuard(t *testing.T) {
 	iamStatus(t, removed, http.StatusNoContent)
 	_ = removed.Body.Close()
 
-	demoted := h.request(t, http.MethodPut, "/api/v1/admin/users/iam-supervisor/roles", "iam-developer", RoleAssignment{
-		Roles: []string{"staff"},
-	})
+	demoted := h.request(t, http.MethodDelete, "/api/v1/iam/assignments/"+second.ID.String(), "iam-developer", nil)
 	iamCodeError(t, demoted, http.StatusConflict, "last_owner")
 	if err := h.store.ReplaceAssignment(ctx, ReplaceAssignmentInput{
 		Subject: "iam-supervisor", Roles: []string{"staff"},
@@ -73,10 +71,8 @@ func TestLastOwnerGuard(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("grant a second owner back to iam-admin: %v", err)
 	}
-	demoted = h.request(t, http.MethodPut, "/api/v1/admin/users/iam-supervisor/roles", "iam-developer", RoleAssignment{
-		Roles: []string{"staff"},
-	})
-	iamStatus(t, demoted, http.StatusOK)
+	demoted = h.request(t, http.MethodDelete, "/api/v1/iam/assignments/"+second.ID.String(), "iam-developer", nil)
+	iamStatus(t, demoted, http.StatusNoContent)
 	_ = demoted.Body.Close()
 }
 

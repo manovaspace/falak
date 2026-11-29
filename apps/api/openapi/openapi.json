@@ -1,17 +1,6 @@
 {
   "components": {
     "parameters": {
-      "AccessState": {
-        "in": "query",
-        "name": "access_state",
-        "schema": {
-          "enum": [
-            "pending",
-            "assigned"
-          ],
-          "type": "string"
-        }
-      },
       "AccountId": {
         "description": "Filter by account UUID; only expenses paid from that account.",
         "in": "query",
@@ -212,19 +201,6 @@
           "enum": [
             "waste",
             "consume"
-          ],
-          "type": "string"
-        }
-      },
-      "Role": {
-        "in": "query",
-        "name": "role",
-        "schema": {
-          "enum": [
-            "developer",
-            "admin",
-            "supervisor",
-            "staff"
           ],
           "type": "string"
         }
@@ -3969,77 +3945,6 @@
         ],
         "type": "object"
       },
-      "RoleAssignmentInput": {
-        "properties": {
-          "roles": {
-            "items": {
-              "enum": [
-                "developer",
-                "admin",
-                "supervisor",
-                "staff"
-              ],
-              "type": "string"
-            },
-            "type": "array"
-          },
-          "scope": {
-            "$ref": "#/components/schemas/RoleAssignmentScope"
-          }
-        },
-        "required": [
-          "roles"
-        ],
-        "type": "object"
-      },
-      "RoleAssignmentPage": {
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/PageBase"
-          },
-          {
-            "properties": {
-              "items": {
-                "items": {
-                  "$ref": "#/components/schemas/RoleAssignment"
-                },
-                "type": "array"
-              }
-            },
-            "required": [
-              "items"
-            ],
-            "type": "object"
-          }
-        ]
-      },
-      "RoleAssignmentResult": {
-        "properties": {
-          "roles": {
-            "items": {
-              "enum": [
-                "developer",
-                "admin",
-                "supervisor",
-                "staff"
-              ],
-              "type": "string"
-            },
-            "type": "array"
-          },
-          "scope": {
-            "$ref": "#/components/schemas/RoleAssignmentScope"
-          },
-          "subject": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "subject",
-          "roles"
-        ],
-        "type": "object"
-      },
       "RoleAssignmentScope": {
         "properties": {
           "id": {
@@ -5688,203 +5593,6 @@
           }
         },
         "summary": "Update an account; only the fields sent change (requires expenses.write)"
-      }
-    },
-    "/api/v1/admin/users/roles": {
-      "get": {
-        "operationId": "listRoleAssignments",
-        "parameters": [
-          {
-            "$ref": "#/components/parameters/Page"
-          },
-          {
-            "$ref": "#/components/parameters/PageSize"
-          },
-          {
-            "$ref": "#/components/parameters/Search"
-          },
-          {
-            "$ref": "#/components/parameters/Role"
-          },
-          {
-            "$ref": "#/components/parameters/AccessState"
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/RoleAssignmentPage"
-                }
-              }
-            },
-            "description": "Page of accounts and their complete role assignments."
-          },
-          "default": {
-            "$ref": "#/components/responses/ApiError"
-          }
-        },
-        "summary": "List known Falak accounts, including signed-in accounts awaiting a role"
-      }
-    },
-    "/api/v1/admin/users/{subject}/display-name": {
-      "parameters": [
-        {
-          "in": "path",
-          "name": "subject",
-          "required": true,
-          "schema": {
-            "maxLength": 128,
-            "type": "string"
-          }
-        }
-      ],
-      "put": {
-        "operationId": "updateAccountDisplayName",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "properties": {
-                  "display_name": {
-                    "maxLength": 120,
-                    "minLength": 1,
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "display_name"
-                ],
-                "type": "object"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "properties": {
-                    "display_name": {
-                      "type": "string"
-                    },
-                    "subject": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "subject",
-                    "display_name"
-                  ],
-                  "type": "object"
-                }
-              }
-            },
-            "description": "Saved display name"
-          },
-          "default": {
-            "$ref": "#/components/responses/ApiError"
-          }
-        },
-        "summary": "Set the display name for another account. Admins cannot rename Admin or Developer accounts."
-      }
-    },
-    "/api/v1/admin/users/{subject}/roles": {
-      "parameters": [
-        {
-          "in": "path",
-          "name": "subject",
-          "required": true,
-          "schema": {
-            "maxLength": 128,
-            "type": "string"
-          }
-        }
-      ],
-      "put": {
-        "operationId": "replaceRoleAssignment",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "properties": {
-                  "roles": {
-                    "items": {
-                      "enum": [
-                        "developer",
-                        "admin",
-                        "supervisor",
-                        "staff"
-                      ],
-                      "type": "string"
-                    },
-                    "type": "array"
-                  },
-                  "scope": {
-                    "description": "Optional resource scope. An absent scope assigns the roles organization-wide; a location scope needs an existing location in the caller's organization (otherwise 404).",
-                    "properties": {
-                      "id": {
-                        "maxLength": 128,
-                        "type": "string"
-                      },
-                      "type": {
-                        "enum": [
-                          "location"
-                        ],
-                        "type": "string"
-                      }
-                    },
-                    "required": [
-                      "type",
-                      "id"
-                    ],
-                    "type": "object"
-                  }
-                },
-                "required": [
-                  "roles"
-                ],
-                "type": "object"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/RoleAssignmentResult"
-                }
-              }
-            },
-            "description": "Role assignment updated."
-          },
-          "400": {
-            "$ref": "#/components/responses/ApiError",
-            "description": "Codes: invalid_assignment (body), invalid_subject, invalid_role (role outside developer, admin, supervisor, staff), invalid_scope (scope type or id invalid)"
-          },
-          "403": {
-            "$ref": "#/components/responses/ApiError",
-            "description": "The seats plan limit is reached for a subject who holds no role yet (plan_limit_reached, see PlanLimitError); role_escalation when the caller cannot grant every permission; admin_role_forbidden when granting admin or developer without permission; admin_assignment_forbidden when the target holds admin or developer"
-          },
-          "404": {
-            "$ref": "#/components/responses/ApiError",
-            "description": "location_not_found when the scope names a location outside the organization"
-          },
-          "409": {
-            "$ref": "#/components/responses/ApiError",
-            "description": "last_admin when at least one Falak admin must remain; last_owner when the last owner cannot be demoted"
-          },
-          "default": {
-            "$ref": "#/components/responses/ApiError"
-          }
-        },
-        "summary": "Replace roles for an Orbit Auth subject"
       }
     },
     "/api/v1/auth/google": {
@@ -8300,6 +8008,82 @@
           }
         },
         "summary": "List the organization's access-change audit log, newest first"
+      }
+    },
+    "/api/v1/iam/members/{subject}/display-name": {
+      "parameters": [
+        {
+          "in": "path",
+          "name": "subject",
+          "required": true,
+          "schema": {
+            "maxLength": 128,
+            "type": "string"
+          }
+        }
+      ],
+      "put": {
+        "operationId": "updateMemberDisplayName",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "display_name": {
+                    "maxLength": 120,
+                    "minLength": 1,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "display_name"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "display_name": {
+                      "type": "string"
+                    },
+                    "subject": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "subject",
+                    "display_name"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Saved display name"
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Codes: display_name_required, invalid_display_name, invalid_subject"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "iam.assignments.manage is required, or account_rename_forbidden when renaming an admin or developer account without users.admins.manage"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "not_found when the subject is unknown in this organization"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Set the display name for a member. Admins cannot rename Admin or Developer accounts."
       }
     },
     "/api/v1/iam/permissions": {

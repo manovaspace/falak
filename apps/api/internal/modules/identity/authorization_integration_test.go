@@ -1,6 +1,7 @@
 package identity
 
 import (
+	"context"
 	"crypto/rand"
 	"crypto/rsa"
 	"encoding/json"
@@ -66,10 +67,11 @@ func TestAuthorizationRoleMatrixAndPendingSession(t *testing.T) {
 			return c.SendStatus(fiber.StatusNoContent)
 		})
 	}
+	if err := SyncSystemRoles(context.Background(), db, testutil.OrgID); err != nil {
+		t.Fatal(err)
+	}
 	AuthHandler{Authenticator: authenticator}.Register(app.Group("/api/v1"))
-	admin := app.Group("/api/v1/admin", authenticator.Middleware(PermUsersStaffManage))
-	admin.Get("/users/roles", Repository{Store: NewPostgresAccessStore(db), Evaluator: evaluator}.ListAssignments)
-	admin.Put("/users/:subject/roles", Repository{Store: NewPostgresAccessStore(db), Evaluator: evaluator}.ReplaceAssignment)
+	RegisterIAM(app.Group("/api/v1"), authenticator, Repository{Store: NewPostgresAccessStore(db), Evaluator: evaluator})
 
 	for _, role := range []string{"staff", "supervisor", "admin", "developer"} {
 		subject := role + "-subject"
@@ -183,61 +185,77 @@ func TestAuthorizationRoleMatrixAndPendingSession(t *testing.T) {
 		})
 	}
 
-	// Supervisor cannot manage roles (lacks PermUsersStaffManage)
-	if got := request(http.MethodPut, "/api/v1/admin/users/pending-subject/roles", tokens["supervisor-subject"], `{"roles":["staff"]}`).StatusCode; got != fiber.StatusForbidden {
+	// Supervisor cannot manage roles (lacks PermIAMAssignmentsManage)
+	if got := request(http.MethodPost, "/api/v1/iam/assignments", tokens["supervisor-subject"], `{"subject":"pending-subject","role":"staff"}`).StatusCode; got != fiber.StatusForbidden {
 		t.Fatalf("supervisor role assignment status = %d, want 403", got)
 	}
 
-	// Admin cannot assign admin or developer role (tiering)
-	if got := request(http.MethodPut, "/api/v1/admin/users/pending-subject/roles", tokens["admin-subject"], `{"roles":["admin"]}`).StatusCode; got != fiber.StatusForbidden {
+	// Admin cannot assign admin or developer role (escalation)
+	if got := request(http.MethodPost, "/api/v1/iam/assignments", tokens["admin-subject"], `{"subject":"pending-subject","role":"admin"}`).StatusCode; got != fiber.StatusForbidden {
 		t.Fatalf("admin assigning admin role status = %d, want 403", got)
 	}
-	if got := request(http.MethodPut, "/api/v1/admin/users/pending-subject/roles", tokens["admin-subject"], `{"roles":["developer"]}`).StatusCode; got != fiber.StatusForbidden {
+	if got := request(http.MethodPost, "/api/v1/iam/assignments", tokens["admin-subject"], `{"subject":"pending-subject","role":"developer"}`).StatusCode; got != fiber.StatusForbidden {
 		t.Fatalf("admin assigning developer role status = %d, want 403", got)
 	}
 
-	// Admin cannot modify an existing admin or developer user
-	if got := request(http.MethodPut, "/api/v1/admin/users/developer-subject/roles", tokens["admin-subject"], `{"roles":["staff"]}`).StatusCode; got != fiber.StatusForbidden {
-		t.Fatalf("admin modifying developer status = %d, want 403", got)
+	// Admin cannot revoke an existing developer grant
+	var developerGrantID string
+	if err := db.QueryRow(`SELECT id::text FROM identity.role_assignments WHERE org_id=$1 AND subject='developer-subject' AND role_key='developer'`, testutil.OrgID).Scan(&developerGrantID); err != nil {
+		t.Fatal(err)
+	}
+	if got := request(http.MethodDelete, "/api/v1/iam/assignments/"+developerGrantID, tokens["admin-subject"], "").StatusCode; got != fiber.StatusForbidden {
+		t.Fatalf("admin revoking developer grant status = %d, want 403", got)
 	}
 
 	// SystemAdmin can assign admin role to pending subject
-	assignedAdmin := request(http.MethodPut, "/api/v1/admin/users/pending-subject/roles", tokens["developer-subject"], `{"roles":["admin"]}`)
-	if assignedAdmin.StatusCode != fiber.StatusOK {
-		t.Fatalf("developer assigning admin role status = %d, want 200", assignedAdmin.StatusCode)
+	assignedAdmin := request(http.MethodPost, "/api/v1/iam/assignments", tokens["developer-subject"], `{"subject":"pending-subject","role":"admin"}`)
+	if assignedAdmin.StatusCode != fiber.StatusCreated {
+		t.Fatalf("developer assigning admin role status = %d, want 201", assignedAdmin.StatusCode)
+	}
+	var pendingAdminGrant IAMAssignment
+	if err := json.NewDecoder(assignedAdmin.Body).Decode(&pendingAdminGrant); err != nil {
+		t.Fatal(err)
 	}
 	_ = assignedAdmin.Body.Close()
 
-	// Admin assigning staff to a non-admin subject succeeds
-	assignedStaff := request(http.MethodPut, "/api/v1/admin/users/staff-subject/roles", tokens["admin-subject"], `{"roles":["supervisor"]}`)
-	if assignedStaff.StatusCode != fiber.StatusOK {
-		t.Fatalf("admin assigning supervisor to staff status = %d, want 200", assignedStaff.StatusCode)
+	// Admin assigning supervisor to a non-admin subject succeeds
+	assignedStaff := request(http.MethodPost, "/api/v1/iam/assignments", tokens["admin-subject"], `{"subject":"staff-subject","role":"supervisor"}`)
+	if assignedStaff.StatusCode != fiber.StatusCreated {
+		t.Fatalf("admin assigning supervisor to staff status = %d, want 201", assignedStaff.StatusCode)
 	}
 	_ = assignedStaff.Body.Close()
 
 	// Removing the last admin/developer triggers conflict guard
-	// First remove admin-subject's roles as developer
-	_ = request(http.MethodPut, "/api/v1/admin/users/admin-subject/roles", tokens["developer-subject"], `{"roles":["staff"]}`)
-	_ = request(http.MethodPut, "/api/v1/admin/users/pending-subject/roles", tokens["developer-subject"], `{"roles":["staff"]}`)
-	// Now developer-subject is the only remaining admin/developer. Attempting to demote them should fail with 409
-	if got := request(http.MethodPut, "/api/v1/admin/users/developer-subject/roles", tokens["developer-subject"], `{"roles":[]}`).StatusCode; got != fiber.StatusConflict {
+	// First revoke admin-subject's and pending-subject's admin grants as developer
+	var adminGrantID string
+	if err := db.QueryRow(`SELECT id::text FROM identity.role_assignments WHERE org_id=$1 AND subject='admin-subject' AND role_key='admin'`, testutil.OrgID).Scan(&adminGrantID); err != nil {
+		t.Fatal(err)
+	}
+	if got := request(http.MethodDelete, "/api/v1/iam/assignments/"+adminGrantID, tokens["developer-subject"], "").StatusCode; got != fiber.StatusNoContent {
+		t.Fatalf("developer revoking admin-subject grant status = %d, want 204", got)
+	}
+	if got := request(http.MethodDelete, "/api/v1/iam/assignments/"+pendingAdminGrant.ID, tokens["developer-subject"], "").StatusCode; got != fiber.StatusNoContent {
+		t.Fatalf("developer revoking pending-subject admin grant status = %d, want 204", got)
+	}
+	// Now developer-subject is the only remaining admin/developer. Attempting to revoke them should fail with 409
+	if got := request(http.MethodDelete, "/api/v1/iam/assignments/"+developerGrantID, tokens["developer-subject"], "").StatusCode; got != fiber.StatusConflict {
 		t.Fatalf("removing the last developer status = %d, want 409", got)
 	}
 
-	// admin-subject was demoted above, so list as the developer who is still an admin.
-	list := request(http.MethodGet, "/api/v1/admin/users/roles?role=staff&access_state=assigned&page=1&page_size=10", tokens["developer-subject"], "")
+	// Listing assignments requires iam.roles.read and returns the subject's grants.
+	if got := request(http.MethodGet, "/api/v1/iam/assignments?subject=staff-subject", tokens["staff-subject"], "").StatusCode; got != fiber.StatusForbidden {
+		t.Fatalf("staff assignment list status = %d, want 403", got)
+	}
+	list := request(http.MethodGet, "/api/v1/iam/assignments?subject=staff-subject", tokens["developer-subject"], "")
 	if list.StatusCode != fiber.StatusOK {
-		t.Fatalf("admin assignment list status = %d, want 200", list.StatusCode)
+		t.Fatalf("developer assignment list status = %d, want 200", list.StatusCode)
 	}
-	var result struct {
-		Items []RoleAssignment `json:"items"`
-		Total int              `json:"total"`
-	}
+	var result []IAMAssignment
 	if err := json.NewDecoder(list.Body).Decode(&result); err != nil {
 		t.Fatal(err)
 	}
 	_ = list.Body.Close()
-	if result.Total < 2 {
-		t.Fatalf("staff assignment filter total = %d, want at least 2", result.Total)
+	if len(result) != 2 {
+		t.Fatalf("staff-subject assignments = %+v, want 2", result)
 	}
 }

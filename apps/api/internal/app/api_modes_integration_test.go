@@ -200,7 +200,7 @@ func TestAPIContractRunsInAllAndSplitModes(t *testing.T) {
 					server *modeServer
 					path   string
 				}{
-					{name: "identity", server: mode.identity, path: "/api/v1/admin/users/roles"},
+					{name: "identity", server: mode.identity, path: "/api/v1/iam/roles"},
 					{name: "inventory", server: mode.inventory, path: "/api/v1/items"},
 					{name: "expenses", server: mode.expenses, path: "/api/v1/expenses"},
 				} {
@@ -228,8 +228,8 @@ func TestAPIContractRunsInAllAndSplitModes(t *testing.T) {
 					t.Fatalf("unassigned inventory status = %d, want 403", denied.StatusCode)
 				}
 
-				assigned := mode.identity.request(t, http.MethodPut, "/api/v1/admin/users/mode-none/roles", `{"roles":["staff"]}`, "application/json")
-				if assigned.StatusCode != fiber.StatusOK {
+				assigned := mode.identity.request(t, http.MethodPost, "/api/v1/iam/assignments", `{"subject":"mode-none","role":"staff"}`, "application/json")
+				if assigned.StatusCode != fiber.StatusCreated {
 					body, _ := io.ReadAll(assigned.Body)
 					_ = assigned.Body.Close()
 					t.Fatalf("role assignment status = %d, body = %s", assigned.StatusCode, body)

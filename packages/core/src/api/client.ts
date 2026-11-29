@@ -47,7 +47,6 @@ import type {
   ListMovementOperatorsData,
   ListMovementsData,
   ListProvidersData,
-  ListRoleAssignmentsData,
   Location,
   LocationInput,
   MemberInvite,
@@ -73,9 +72,6 @@ import type {
   RecordExpensePaymentInput,
   RestoreExpenseRevisionInput,
   RevokeMemberInviteResponses,
-  RoleAssignment,
-  RoleAssignmentPage,
-  RoleAssignmentResult,
   SetMemberTierResponses,
   SignInMethods,
   Site,
@@ -138,13 +134,11 @@ import {
   listMovementOperators,
   listMovements,
   listProviders,
-  listRoleAssignments,
   listStructureSites,
   putPeopleDocument,
   reactivateMember,
   recordExpensePayment,
   removeMember,
-  replaceRoleAssignment,
   requestModule,
   restoreExpenseRevision,
   revokeMemberInvite,
@@ -159,7 +153,6 @@ import {
   suspendMember,
   unlinkGoogle,
   updateAccount,
-  updateAccountDisplayName,
   updateBranding,
   updateCategory,
   updateExpense,
@@ -167,6 +160,7 @@ import {
   updateIamRole,
   updateItem,
   updateLocation,
+  updateMemberDisplayName,
   updateProvider,
   uploadBrandingIcon,
   uploadBrandingLogo,
@@ -614,40 +608,16 @@ export class OpsApiClient {
     return this.read(deleteBrandingIcon({ client: this.sdkClient }));
   }
 
-  /** Accounts known to Falak, including signed-in accounts awaiting a role. Admin only. */
-  listRoleAssignments(
-    query: NonNullable<ListRoleAssignmentsData["query"]>,
-  ): Promise<RoleAssignmentPage> {
-    return this.read(listRoleAssignments({ client: this.sdkClient, query }));
-  }
-
-  /** Names another account. Admin only; admins cannot rename Admin or Developer accounts. */
+  /** Names another member. Requires `iam.assignments.manage`; admins cannot rename Admin or Developer accounts. */
   updateAccountDisplayName(
     subject: string,
     displayName: string,
   ): Promise<{ subject: string; display_name: string }> {
     return this.read(
-      updateAccountDisplayName({
+      updateMemberDisplayName({
         client: this.sdkClient,
         path: { subject },
         body: { display_name: displayName },
-      }),
-    );
-  }
-
-  /**
-   * Replaces an account's roles. Admin only; granting Admin or Developer needs
-   * `users.admins.manage` (403) and the last assigned admin cannot be removed (409).
-   */
-  updateAccountRoles(
-    subject: string,
-    roles: RoleAssignment["roles"],
-  ): Promise<RoleAssignmentResult> {
-    return this.read(
-      replaceRoleAssignment({
-        client: this.sdkClient,
-        path: { subject },
-        body: { roles },
       }),
     );
   }

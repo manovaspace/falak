@@ -93,10 +93,6 @@ export type DashboardSummary = {
     severity_visible: boolean;
 };
 
-export type RoleAssignmentPage = PageBase & {
-    items: Array<RoleAssignment>;
-};
-
 export type PageBase = {
     page: number;
     page_size: number;
@@ -724,17 +720,6 @@ export type IamAuditPage = PageBase & {
 export type RoleAssignmentScope = {
     type: 'location';
     id: string;
-};
-
-export type RoleAssignmentInput = {
-    roles: Array<'developer' | 'admin' | 'supervisor' | 'staff'>;
-    scope?: RoleAssignmentScope;
-};
-
-export type RoleAssignmentResult = {
-    subject: string;
-    roles: Array<'developer' | 'admin' | 'supervisor' | 'staff'>;
-    scope?: RoleAssignmentScope;
 };
 
 export type AccessToken = {
@@ -1721,10 +1706,6 @@ export type From = string;
  * RFC3339 instant is exclusive; date-only value includes the full Asia/Tehran day.
  */
 export type To = string;
-
-export type Role = 'developer' | 'admin' | 'supervisor' | 'staff';
-
-export type AccessState = 'pending' | 'assigned';
 
 /**
  * Filter by reason type (waste or consume).
@@ -4906,130 +4887,6 @@ export type UploadBrandingIconResponses = {
 
 export type UploadBrandingIconResponse = UploadBrandingIconResponses[keyof UploadBrandingIconResponses];
 
-export type ListRoleAssignmentsData = {
-    body?: never;
-    path?: never;
-    query?: {
-        /**
-         * One-based page number; defaults to 1.
-         */
-        page?: number;
-        /**
-         * Page size; defaults to 50 and is capped at 100.
-         */
-        page_size?: number;
-        /**
-         * Case-insensitive literal substring search, up to 200 characters.
-         */
-        q?: string;
-        role?: 'developer' | 'admin' | 'supervisor' | 'staff';
-        access_state?: 'pending' | 'assigned';
-    };
-    url: '/api/v1/admin/users/roles';
-};
-
-export type ListRoleAssignmentsErrors = {
-    /**
-     * Standard API error envelope.
-     */
-    default: ErrorEnvelope;
-};
-
-export type ListRoleAssignmentsError = ListRoleAssignmentsErrors[keyof ListRoleAssignmentsErrors];
-
-export type ListRoleAssignmentsResponses = {
-    /**
-     * Page of accounts and their complete role assignments.
-     */
-    200: RoleAssignmentPage;
-};
-
-export type ListRoleAssignmentsResponse = ListRoleAssignmentsResponses[keyof ListRoleAssignmentsResponses];
-
-export type UpdateAccountDisplayNameData = {
-    body: {
-        display_name: string;
-    };
-    path: {
-        subject: string;
-    };
-    query?: never;
-    url: '/api/v1/admin/users/{subject}/display-name';
-};
-
-export type UpdateAccountDisplayNameErrors = {
-    /**
-     * Standard API error envelope.
-     */
-    default: ErrorEnvelope;
-};
-
-export type UpdateAccountDisplayNameError = UpdateAccountDisplayNameErrors[keyof UpdateAccountDisplayNameErrors];
-
-export type UpdateAccountDisplayNameResponses = {
-    /**
-     * Saved display name
-     */
-    200: {
-        subject: string;
-        display_name: string;
-    };
-};
-
-export type UpdateAccountDisplayNameResponse = UpdateAccountDisplayNameResponses[keyof UpdateAccountDisplayNameResponses];
-
-export type ReplaceRoleAssignmentData = {
-    body: {
-        roles: Array<'developer' | 'admin' | 'supervisor' | 'staff'>;
-        /**
-         * Optional resource scope. An absent scope assigns the roles organization-wide; a location scope needs an existing location in the caller's organization (otherwise 404).
-         */
-        scope?: {
-            type: 'location';
-            id: string;
-        };
-    };
-    path: {
-        subject: string;
-    };
-    query?: never;
-    url: '/api/v1/admin/users/{subject}/roles';
-};
-
-export type ReplaceRoleAssignmentErrors = {
-    /**
-     * Standard API error envelope.
-     */
-    400: ErrorEnvelope;
-    /**
-     * Standard API error envelope.
-     */
-    403: ErrorEnvelope;
-    /**
-     * Standard API error envelope.
-     */
-    404: ErrorEnvelope;
-    /**
-     * Standard API error envelope.
-     */
-    409: ErrorEnvelope;
-    /**
-     * Standard API error envelope.
-     */
-    default: ErrorEnvelope;
-};
-
-export type ReplaceRoleAssignmentError = ReplaceRoleAssignmentErrors[keyof ReplaceRoleAssignmentErrors];
-
-export type ReplaceRoleAssignmentResponses = {
-    /**
-     * Role assignment updated.
-     */
-    200: RoleAssignmentResult;
-};
-
-export type ReplaceRoleAssignmentResponse = ReplaceRoleAssignmentResponses[keyof ReplaceRoleAssignmentResponses];
-
 export type ListMembersData = {
     body?: never;
     path?: never;
@@ -6206,6 +6063,50 @@ export type DeleteIamAssignmentResponses = {
 };
 
 export type DeleteIamAssignmentResponse = DeleteIamAssignmentResponses[keyof DeleteIamAssignmentResponses];
+
+export type UpdateMemberDisplayNameData = {
+    body: {
+        display_name: string;
+    };
+    path: {
+        subject: string;
+    };
+    query?: never;
+    url: '/api/v1/iam/members/{subject}/display-name';
+};
+
+export type UpdateMemberDisplayNameErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type UpdateMemberDisplayNameError = UpdateMemberDisplayNameErrors[keyof UpdateMemberDisplayNameErrors];
+
+export type UpdateMemberDisplayNameResponses = {
+    /**
+     * Saved display name
+     */
+    200: {
+        subject: string;
+        display_name: string;
+    };
+};
+
+export type UpdateMemberDisplayNameResponse = UpdateMemberDisplayNameResponses[keyof UpdateMemberDisplayNameResponses];
 
 export type ListIamAuditData = {
     body?: never;

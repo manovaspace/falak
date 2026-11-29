@@ -544,7 +544,7 @@ func TestConcurrentAndRetriedPaymentsRunInBothModes(t *testing.T) {
 // only expenses routes.
 func TestExpensesModeDoesNotServeOtherModules(t *testing.T) {
 	server := newModeServer(t, app.ModeExpenses)
-	for _, path := range []string{"/api/v1/items", "/api/v1/admin/users/roles", "/api/v1/auth/session"} {
+	for _, path := range []string{"/api/v1/items", "/api/v1/iam/roles", "/api/v1/auth/session"} {
 		response := server.request(t, http.MethodGet, path, "", "")
 		_ = response.Body.Close()
 		if response.StatusCode != fiber.StatusNotFound {

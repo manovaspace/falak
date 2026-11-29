@@ -106,8 +106,6 @@ func newIAMHarness(t *testing.T) iamHarness {
 	app := fiber.New(fiber.Config{ErrorHandler: middleware.ErrorHandler})
 	repository := Repository{Store: store, Locations: iamLocations{}}
 	RegisterIAM(app.Group("/api/v1"), authenticator, repository)
-	admin := app.Group("/api/v1/admin", authenticator.Middleware(PermUsersStaffManage))
-	admin.Put("/users/:subject/roles", repository.ReplaceAssignment)
 
 	tokens := make(map[string]string)
 	for subject, org := range map[string]uuid.UUID{
@@ -421,4 +419,39 @@ func TestIAMPrivilegedGrantsAndRevokes(t *testing.T) {
 	}
 	otherOrg := h.request(t, http.MethodDelete, "/api/v1/iam/assignments/"+bGrants[0].ID.String(), "iam-admin", nil)
 	iamCodeError(t, otherOrg, http.StatusNotFound, "assignment_not_found")
+}
+
+// TestIAMMemberDisplayName covers PUT /api/v1/iam/members/:subject/display-name:
+// iam.assignments.manage is required, admins cannot rename admin/developer
+// accounts without users.admins.manage, whitespace is normalized, and unknown
+// subjects return 404.
+func TestIAMMemberDisplayName(t *testing.T) {
+	h := newIAMHarness(t)
+
+	denied := h.request(t, http.MethodPut, "/api/v1/iam/members/iam-target/display-name", "iam-supervisor", map[string]string{"display_name": "Sara"})
+	iamStatus(t, denied, http.StatusForbidden)
+	_ = denied.Body.Close()
+
+	renamed := h.request(t, http.MethodPut, "/api/v1/iam/members/iam-target/display-name", "iam-admin", map[string]string{"display_name": "  Sara   Rad  "})
+	iamStatus(t, renamed, http.StatusOK)
+	body := iamDecode[map[string]string](t, renamed)
+	if body["subject"] != "iam-target" || body["display_name"] != "Sara Rad" {
+		t.Fatalf("rename body = %+v, want normalized Sara Rad", body)
+	}
+
+	adminDenied := h.request(t, http.MethodPut, "/api/v1/iam/members/iam-developer/display-name", "iam-admin", map[string]string{"display_name": "Dev"})
+	iamCodeError(t, adminDenied, http.StatusForbidden, "account_rename_forbidden")
+
+	devAllowed := h.request(t, http.MethodPut, "/api/v1/iam/members/iam-developer/display-name", "iam-developer", map[string]string{"display_name": "Lead Dev"})
+	iamStatus(t, devAllowed, http.StatusOK)
+	devBody := iamDecode[map[string]string](t, devAllowed)
+	if devBody["display_name"] != "Lead Dev" {
+		t.Fatalf("developer rename body = %+v", devBody)
+	}
+
+	missing := h.request(t, http.MethodPut, "/api/v1/iam/members/no-such-subject/display-name", "iam-admin", map[string]string{"display_name": "Someone"})
+	iamCodeError(t, missing, http.StatusNotFound, "not_found")
+
+	blank := h.request(t, http.MethodPut, "/api/v1/iam/members/iam-target/display-name", "iam-admin", map[string]string{"display_name": "   "})
+	iamCodeError(t, blank, http.StatusBadRequest, "invalid_display_name")
 }

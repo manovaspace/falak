@@ -5,12 +5,12 @@ import type { RoleAssignment } from "@falak/core/api/generated";
 import {
   type QueryClient,
   useMutation,
-  useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
 import { OpsApiError, opsApi } from "../api";
 import { expenseKeys } from "./expenses";
 import { inventoryKeys } from "./inventory";
+import { memberKeys } from "./members";
 
 export const accountKeys = {
   all: ["accounts"] as const,
@@ -88,15 +88,6 @@ export function accountRoleErrorKey(error: unknown): AccountRoleErrorKey {
   return "accountRoleSaveFailed";
 }
 
-/** Accounts for the admin settings list. Needs `users.staff.manage`; the first page holds up to 100 accounts. */
-export function useAccounts(enabled: boolean) {
-  return useQuery({
-    queryKey: accountKeys.list,
-    queryFn: () => opsApi.listRoleAssignments({ page_size: 100 }),
-    enabled,
-  });
-}
-
 /** Mutation options shared by the hook and its test. */
 export function accountNameMutationOptions(client: QueryClient) {
   return {
@@ -104,6 +95,7 @@ export function accountNameMutationOptions(client: QueryClient) {
       opsApi.updateAccountDisplayName(subject, name),
     onSuccess: () => {
       void client.invalidateQueries({ queryKey: accountKeys.all });
+      void client.invalidateQueries({ queryKey: memberKeys.all });
       void client.invalidateQueries({ queryKey: expenseKeys.all });
       void client.invalidateQueries({ queryKey: inventoryKeys.movements });
       void client.invalidateQueries({ queryKey: inventoryKeys.operators });
