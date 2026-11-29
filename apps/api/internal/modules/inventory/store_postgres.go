@@ -12,6 +12,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/manovaspace/falak/apps/api/internal/models"
+	"github.com/manovaspace/falak/apps/api/internal/platform/database"
 	"github.com/manovaspace/falak/apps/api/internal/platform/pagination"
 	"github.com/manovaspace/falak/apps/api/internal/platform/planlimits"
 	"github.com/manovaspace/falak/apps/api/internal/sqlcgen"
@@ -509,7 +510,7 @@ func (s *PostgresStore) LocationSite(ctx context.Context, id uuid.UUID) (uuid.UU
 // exposing inventory SQL to structure (ADR-052).
 func (s *PostgresStore) HasActiveLocationsForSite(ctx context.Context, siteID uuid.UUID) (bool, error) {
 	var exists bool
-	err := s.db.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM inventory.locations WHERE org_id=$1 AND site_id=$2 AND is_active)`, orgID(ctx), siteID).Scan(&exists)
+	err := database.Conn(ctx, s.db).QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM inventory.locations WHERE org_id=$1 AND site_id=$2 AND is_active)`, orgID(ctx), siteID).Scan(&exists)
 	return exists, err
 }
 

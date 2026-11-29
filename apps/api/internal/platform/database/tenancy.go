@@ -22,3 +22,35 @@ func BeginTx(ctx context.Context, db *sql.DB, opts *sql.TxOptions) (*sql.Tx, err
 	}
 	return tx, nil
 }
+
+// Queryer is the query subset shared by *sql.DB and *sql.Tx so cross-module
+// port calls can reuse an open transaction instead of acquiring a second pool
+// connection.
+type Queryer interface {
+	QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row
+}
+
+type txContextKey struct{}
+
+// WithTx attaches tx to ctx so cross-module port queries inside an existing
+// transaction reuse tx rather than exhausting a bounded connection pool.
+func WithTx(ctx context.Context, tx *sql.Tx) context.Context {
+	if tx == nil {
+		return ctx
+	}
+	return context.WithValue(ctx, txContextKey{}, tx)
+}
+
+// TxFrom returns the transaction attached to ctx by WithTx, if any.
+func TxFrom(ctx context.Context) (*sql.Tx, bool) {
+	tx, ok := ctx.Value(txContextKey{}).(*sql.Tx)
+	return tx, ok && tx != nil
+}
+
+// Conn returns the active transaction from ctx when present, otherwise db.
+func Conn(ctx context.Context, db *sql.DB) Queryer {
+	if tx, ok := TxFrom(ctx); ok {
+		return tx
+	}
+	return db
+}

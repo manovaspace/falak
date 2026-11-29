@@ -45,8 +45,8 @@ func TestSystemRolesMatchLegacyEvaluator(t *testing.T) {
 				if err != nil {
 					t.Fatalf("check %s: %v", spec.Key, err)
 				}
-				want := evaluator.Allows([]authorization.Role{authorization.Role(role.Key)}, spec.Key) ||
-					impliedByRole(role.Permissions, spec.Key) //nolint:staticcheck // v1 is the reference implementation; v2 adds one-level implies.
+				allows := evaluator.Allows([]authorization.Role{authorization.Role(role.Key)}, spec.Key) //nolint:staticcheck // v1 is the reference implementation; v2 adds one-level implies.
+				want := allows || impliedByRole(role.Permissions, spec.Key)
 				if decision.Allowed != want {
 					t.Errorf("role %s permission %s: v2 allowed=%v, want=%v", role.Key, spec.Key, decision.Allowed, want)
 				}

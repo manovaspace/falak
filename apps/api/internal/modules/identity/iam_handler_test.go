@@ -316,6 +316,7 @@ func TestListPermissionsGroupsAndFiltersByEnabledModules(t *testing.T) {
 		Modules: func(context.Context, uuid.UUID) ([]string, error) {
 			return []string{"inventory"}, nil
 		},
+		SwitchableModules: []string{"inventory", "finance", "people"},
 	}
 	app.Get("/iam/permissions", repo.ListPermissions)
 

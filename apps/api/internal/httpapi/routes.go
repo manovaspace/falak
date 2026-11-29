@@ -164,10 +164,11 @@ func RegisterIdentity(app *fiber.App, dependencies RouteDependencies) {
 	}.Register(v1)
 	admin := v1.Group("/admin", dependencies.Authenticator.Middleware(identity.PermUsersStaffManage))
 	repository := identity.Repository{
-		Store:     dependencies.AccessStore,
-		Modules:   moduleLister(dependencies.Entitlements),
-		Locations: locationValidator{store: dependencies.InventoryStore},
-		Evaluator: dependencies.Authenticator.Evaluator,
+		Store:             dependencies.AccessStore,
+		Modules:           moduleLister(dependencies.Entitlements),
+		SwitchableModules: switchableModuleNames(),
+		Locations:         locationValidator{store: dependencies.InventoryStore},
+		Evaluator:         dependencies.Authenticator.Evaluator,
 	}
 	admin.Get("/users/roles", repository.ListAssignments)
 	admin.Put("/users/:subject/roles", repository.ReplaceAssignment)
@@ -408,6 +409,15 @@ func moduleLister(ent entitlements.Entitlements) identity.ModuleLister {
 	return func(ctx context.Context, orgID uuid.UUID) ([]string, error) {
 		return entitlements.EnabledNames(ctx, ent, orgID)
 	}
+}
+
+func switchableModuleNames() []string {
+	known := entitlements.ModuleNames()
+	names := make([]string, len(known))
+	for i, module := range known {
+		names[i] = string(module)
+	}
+	return names
 }
 
 // sessionPlanReader is the optional part of the entitlement strategy that
