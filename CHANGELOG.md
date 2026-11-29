@@ -1,5 +1,30 @@
 # Changelog
 
+## [0.38.0](https://github.com/manovaspace/falak/compare/v0.37.0...v0.38.0) (2026-11-29)
+
+
+### Features
+
+* **iam:** permission metadata and catalog endpoint ([#474](https://github.com/manovaspace/falak/issues/474)) ([b39702f](https://github.com/manovaspace/falak/commit/b39702f8a42e763e24ed1c6e813e99d762a09df0))
+* orbit.yaml and dev env sources for o setup ([cdc10e8](https://github.com/manovaspace/falak/commit/cdc10e8b85e78a5d4766ef2f25e5d36e153f6ae1))
+* **setup:** move env schema to apps/api and add local dev mode ([9a40a39](https://github.com/manovaspace/falak/commit/9a40a39f402f0b89de7b434b054b02822ad3b3d6))
+* **setup:** move env schema to apps/api and add local dev mode ([c534de9](https://github.com/manovaspace/falak/commit/c534de960d039a5efd63510c8961fa7378f4a591))
+* **structure:** sites with a default site per organization ([#476](https://github.com/manovaspace/falak/issues/476)) ([c8af262](https://github.com/manovaspace/falak/commit/c8af262fb80d1ba011861c7ca1bfa73ceafd8cbd))
+* **web:** search and page the expenses provider filter ([#432](https://github.com/manovaspace/falak/issues/432)) ([44dae25](https://github.com/manovaspace/falak/commit/44dae254127e249b04c736a77f09f827d20ebdf2))
+
+
+### Bug Fixes
+
+* **api:** resolve main Go lint and integration test failures ([7b55b6f](https://github.com/manovaspace/falak/commit/7b55b6fd005fb6c2f0a2edbd1775339a6551939f))
+* **api:** resolve main Go lint and integration test failures ([36053cc](https://github.com/manovaspace/falak/commit/36053cc02a1ad564bdd3e319ada7048362e9c443))
+* **setup:** default APP_DB_ROLE to falak_app for local dev migrations ([d10d35e](https://github.com/manovaspace/falak/commit/d10d35e8642994c5ca006aee9ee837fb050e1de6))
+* **setup:** default APP_DB_ROLE to falak_app for local dev migrations ([28c8b8c](https://github.com/manovaspace/falak/commit/28c8b8cae1e6100f888420ac6ae9c13e4150f49d))
+
+
+### Code Refactoring
+
+* **iam:** rename expenses permissions to finance with aliases ([#475](https://github.com/manovaspace/falak/issues/475)) ([322879f](https://github.com/manovaspace/falak/commit/322879ff8089efd27a6a85c5fc9ab6d43f64fadc))
+
 ## [0.37.0](https://github.com/manovaspace/falak/compare/v0.36.0...v0.37.0) (2026-11-24)
 
 
