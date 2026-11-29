@@ -506,6 +506,25 @@ func (s *PostgresStore) LocationSite(ctx context.Context, id uuid.UUID) (uuid.UU
 	return siteID, true, nil
 }
 
+// LocationsBySite returns all location ids belonging to siteID in the request's
+// organization for scope containment (IAM §6).
+func (s *PostgresStore) LocationsBySite(ctx context.Context, siteID uuid.UUID) ([]uuid.UUID, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT id FROM inventory.locations WHERE org_id=$1 AND site_id=$2 ORDER BY id`, orgID(ctx), siteID)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	var ids []uuid.UUID
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		ids = append(ids, id)
+	}
+	return ids, rows.Err()
+}
+
 // HasActiveLocationsForSite answers structure's deactivation guard without
 // exposing inventory SQL to structure (ADR-052).
 func (s *PostgresStore) HasActiveLocationsForSite(ctx context.Context, siteID uuid.UUID) (bool, error) {

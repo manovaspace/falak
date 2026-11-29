@@ -36,6 +36,9 @@ type Store interface {
 	// LocationSite returns the owning site id of a location for structure's
 	// SiteOfLocation containment port (ADR-052 / ADR-080).
 	LocationSite(ctx context.Context, id uuid.UUID) (uuid.UUID, bool, error)
+	// LocationsBySite returns the location ids belonging to siteID in the
+	// request's organization for scope containment (IAM §6).
+	LocationsBySite(ctx context.Context, siteID uuid.UUID) ([]uuid.UUID, error)
 	// HasActiveLocationsForSite answers structure's deactivation guard without
 	// exposing inventory SQL to structure (ADR-052).
 	HasActiveLocationsForSite(ctx context.Context, siteID uuid.UUID) (bool, error)

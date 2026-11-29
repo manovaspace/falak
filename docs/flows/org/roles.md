@@ -24,7 +24,7 @@ See the Falak roles and permissions, make custom roles, and give or take roles f
 3. To make a custom role, tap the create action. Enter a name and a key. The key must match `^[a-z][a-z0-9_.-]*$`. Choose permissions from the grouped list.
 4. Save. Editing an existing role keeps its key; the key is editable only on create.
 5. To delete a custom role, confirm «حذف نقش» (delete role). The body says the role is removed for good, and that a role still granted to someone cannot be deleted until its grants are removed.
-6. To grant a role to a member, open the member's «roles» sheet on `/org/members`. Pick a role (all Falak roles are listed) and a scope: the whole organization or one location. Revoke removes a grant.
+6. To grant a role to a member, open the member's «roles» sheet on `/org/members`. Pick a role (all Falak roles are listed) and a scope: the whole organization, one site (shown when the organization has more than one site), or one location. Revoke removes a grant.
 7. A member with an admin or developer role cannot be changed by someone without `users.admins.manage`. The locked row says «فقط توسعه‌دهنده می‌تواند نقش مدیر یا توسعه‌دهنده را تعیین یا حذف کند.» (only a developer can assign or remove the admin or developer role).
 
 ## States

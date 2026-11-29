@@ -2268,9 +2268,9 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/IamAssignment" }
-        "400": { $ref: "#/components/responses/ApiError", description: "Codes: invalid_subject (subject missing or too long), invalid_assignment (body), invalid_scope (scope type or id invalid)" }
+        "400": { $ref: "#/components/responses/ApiError", description: "Codes: invalid_subject (subject missing or too long), invalid_assignment (body), invalid_scope (scope type or id invalid, or role permissions do not support the scope)" }
         "403": { $ref: "#/components/responses/ApiError", description: "iam.assignments.manage is required, or role_escalation; or the seats plan limit is reached for a subject without a role (plan_limit_reached, see PlanLimitError)" }
-        "404": { $ref: "#/components/responses/ApiError", description: "Codes: role_not_found for an unknown role, location_not_found for an unknown location" }
+        "404": { $ref: "#/components/responses/ApiError", description: "Codes: role_not_found for an unknown role, site_not_found for an unknown site, location_not_found for an unknown location" }
   /api/v1/iam/assignments/{id}:
     parameters:
       - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
@@ -3838,10 +3838,11 @@ components:
             next_cursor: { type: string, description: Present when another page exists. }
     RoleAssignmentScope:
       type: object
+      description: Optional resource scope narrowing a role assignment to one site or one location.
       required: [type, id]
       properties:
-        type: { type: string, enum: [location] }
-        id: { type: string, maxLength: 128 }
+        type: { type: string, enum: [location, site], description: Scope level (site or location). }
+        id: { type: string, maxLength: 128, description: Target site or location UUID. }
     AccessToken:
       type: object
       required: [access_token, expires_at]

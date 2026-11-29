@@ -527,11 +527,27 @@ func systemRoleKeys() []string {
 	return keys
 }
 
+func registeredSpecsByKey() map[authorization.Permission]PermissionSpec {
+	specs := RegisteredPermissions()
+	byKey := make(map[authorization.Permission]PermissionSpec, len(specs))
+	for _, spec := range specs {
+		byKey[spec.Key] = spec
+	}
+	return byKey
+}
+
 // NewAuthorizer builds the scoped authorizer over a product-supplied store.
 // The catalog and the system roles are validated before any request can use
 // them. Stored grants and requested checks resolve one-release aliases via
 // CanonicalPermission.
 func NewAuthorizer(store authorization.Store) (authorization.Authorizer, error) {
+	return NewAuthorizerWithScopes(store, nil)
+}
+
+// NewAuthorizerWithScopes builds the scoped authorizer with hierarchical scope
+// containment (org ⊃ site ⊃ location) backed by lookup. A nil lookup disables
+// site-to-location expansion and matches NewAuthorizer.
+func NewAuthorizerWithScopes(store authorization.Store, lookup ScopeContainmentLookup) (authorization.Authorizer, error) {
 	catalog, err := NewCatalog()
 	if err != nil {
 		return nil, err
@@ -542,7 +558,11 @@ func NewAuthorizer(store authorization.Store) (authorization.Authorizer, error) 
 	if store != nil {
 		store = aliasingAuthorizationStore{inner: store}
 	}
-	return aliasingAuthorizer{inner: authorization.NewRBAC(catalog, store)}, nil
+	var authorizer authorization.Authorizer = authorization.NewRBAC(catalog, store)
+	if lookup != nil {
+		authorizer = containedAuthorizer{inner: authorizer, lookup: lookup}
+	}
+	return aliasingAuthorizer{inner: authorizer}, nil
 }
 
 type aliasingAuthorizationStore struct {

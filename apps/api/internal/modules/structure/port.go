@@ -6,10 +6,12 @@ import (
 	"github.com/google/uuid"
 )
 
-// LocationSiteLookup resolves the owning site of an inventory location through
-// inventory's port so structure never reads inventory tables (ADR-052).
+// LocationSiteLookup resolves the owning site of an inventory location and
+// lists locations inside a site through inventory's port so structure never
+// reads inventory tables (ADR-052).
 type LocationSiteLookup interface {
 	LocationSite(ctx context.Context, locationID uuid.UUID) (uuid.UUID, bool, error)
+	LocationsBySite(ctx context.Context, siteID uuid.UUID) ([]uuid.UUID, error)
 }
 
 // Port is the cross-module structure facade consumed by inventory (sites list
@@ -19,6 +21,7 @@ type Port interface {
 	ListSites(ctx context.Context) ([]Site, error)
 	SiteExists(ctx context.Context, id uuid.UUID) (bool, error)
 	SiteOfLocation(ctx context.Context, locationID uuid.UUID) (uuid.UUID, bool, error)
+	LocationsOfSite(ctx context.Context, siteID uuid.UUID) ([]uuid.UUID, error)
 }
 
 type portAdapter struct {
@@ -45,4 +48,11 @@ func (p portAdapter) SiteOfLocation(ctx context.Context, locationID uuid.UUID) (
 		return uuid.Nil, false, nil
 	}
 	return p.locations.LocationSite(ctx, locationID)
+}
+
+func (p portAdapter) LocationsOfSite(ctx context.Context, siteID uuid.UUID) ([]uuid.UUID, error) {
+	if p.locations == nil || siteID == uuid.Nil {
+		return nil, nil
+	}
+	return p.locations.LocationsBySite(ctx, siteID)
 }

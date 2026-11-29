@@ -815,8 +815,17 @@ export type IamAuditPage = PageBase & {
     next_cursor?: string;
 };
 
+/**
+ * Optional resource scope narrowing a role assignment to one site or one location.
+ */
 export type RoleAssignmentScope = {
-    type: 'location';
+    /**
+     * Scope level (site or location).
+     */
+    type: 'location' | 'site';
+    /**
+     * Target site or location UUID.
+     */
     id: string;
 };
 

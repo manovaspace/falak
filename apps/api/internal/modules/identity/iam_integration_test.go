@@ -98,13 +98,13 @@ func newIAMHarness(t *testing.T) iamHarness {
 		FallbackOrg: testutil.OrgID,
 		Verifier:    verifier,
 		Repository: Repository{
-			Store: store, Locations: iamLocations{},
+			Store: store, Locations: iamLocations{}, Sites: iamSites{}, ScopeContainment: iamContainment{},
 		},
 		Authorizer: authorizer,
 		Evaluator:  evaluator,
 	}
 	app := fiber.New(fiber.Config{ErrorHandler: middleware.ErrorHandler})
-	repository := Repository{Store: store, Locations: iamLocations{}}
+	repository := Repository{Store: store, Locations: iamLocations{}, Sites: iamSites{}, ScopeContainment: iamContainment{}}
 	RegisterIAM(app.Group("/api/v1"), authenticator, repository)
 
 	tokens := make(map[string]string)
@@ -137,6 +137,20 @@ func (h iamHarness) token(t *testing.T, subject string, org uuid.UUID) string {
 type iamLocations struct{}
 
 func (iamLocations) LocationExists(context.Context, uuid.UUID) (bool, error) { return true, nil }
+
+type iamSites struct{}
+
+func (iamSites) SiteExists(context.Context, uuid.UUID) (bool, error) { return true, nil }
+
+type iamContainment struct{}
+
+func (iamContainment) LocationSite(context.Context, uuid.UUID) (uuid.UUID, bool, error) {
+	return uuid.Nil, false, nil
+}
+
+func (iamContainment) LocationsBySite(context.Context, uuid.UUID) ([]uuid.UUID, error) {
+	return nil, nil
+}
 
 func (h iamHarness) request(t *testing.T, method, path, subject string, body any) *http.Response {
 	t.Helper()

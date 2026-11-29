@@ -4,6 +4,7 @@ import { OpsApiClient, OpsApiError } from "@falak/core/api/client";
 import type { IamPermission } from "@falak/core/api/generated";
 import {
   AUDIT_ACTIONS,
+  assignmentInput,
   assignmentScope,
   auditActionLabelKey,
   groupPermissions,
@@ -109,6 +110,7 @@ describe("permission grouping", () => {
     assert.equal(permissionModuleLabelKey("inventory"), "iamModuleInventory");
     assert.equal(permissionModuleLabelKey("finance"), "iamModuleExpenses");
     assert.equal(permissionModuleLabelKey("iam"), "iamModuleIam");
+    assert.equal(permissionModuleLabelKey("structure"), "iamModuleStructure");
     assert.equal(permissionModuleLabelKey("custom"), null);
   });
 });
@@ -125,7 +127,9 @@ describe("IAM error mapping", () => {
       ["invalid_role", 400, "iamErrorInvalidRole"],
       ["role_not_found", 404, "iamErrorNotFound"],
       ["assignment_not_found", 404, "iamErrorNotFound"],
+      ["site_not_found", 404, "iamErrorSite"],
       ["location_not_found", 404, "iamErrorLocation"],
+      ["invalid_scope", 400, "iamErrorInvalidScope"],
     ];
 
     for (const [code, status, key] of cases) {
@@ -220,6 +224,36 @@ describe("assignment scope selector", () => {
   it("sends no scope for a whole-organization grant", () => {
     assert.equal(assignmentScope({ kind: "organization" }), undefined);
     assert.equal(scopeValidationKey({ kind: "organization" }), null);
+  });
+
+  it("sends a site scope for a site-scoped grant", () => {
+    assert.deepEqual(assignmentScope({ kind: "site", siteId: " site-1 " }), {
+      type: "site",
+      id: "site-1",
+    });
+    assert.equal(scopeValidationKey({ kind: "site", siteId: "site-1" }), null);
+    assert.deepEqual(
+      assignmentInput("sub-1", "supervisor", {
+        kind: "site",
+        siteId: "site-1",
+      }),
+      {
+        subject: "sub-1",
+        role: "supervisor",
+        scope: { type: "site", id: "site-1" },
+      },
+    );
+  });
+
+  it("requires a site before a site-scoped grant is sent", () => {
+    assert.equal(
+      scopeValidationKey({ kind: "site", siteId: "   " }),
+      "iamScopeSiteRequired",
+    );
+    assert.equal(
+      assignmentInput("sub-1", "supervisor", { kind: "site", siteId: "   " }),
+      null,
+    );
   });
 
   it("sends a location scope for a scoped grant", () => {
@@ -348,6 +382,30 @@ describe("OpsApiClient IAM operations", () => {
       subject: "sub-1",
       role: "staff",
       scope: { type: "location", id: "loc-1" },
+    });
+  });
+
+  it("assigns a role with an optional site scope", async () => {
+    const calls: Array<{ path: string; init?: RequestInit }> = [];
+    const api = client(
+      { id: "assignment-2", subject: "sub-1", role: "supervisor" },
+      calls,
+    );
+
+    await api.createIamAssignment({
+      subject: "sub-1",
+      role: "supervisor",
+      scope: { type: "site", id: "site-1" },
+    });
+
+    assert.equal(calls[0]?.path, "/iam/assignments");
+    assert.equal(calls[0]?.init?.method, "POST");
+    const body = calls[0]?.init?.body;
+    assert.ok(body instanceof ArrayBuffer);
+    assert.deepEqual(JSON.parse(new TextDecoder().decode(body)), {
+      subject: "sub-1",
+      role: "supervisor",
+      scope: { type: "site", id: "site-1" },
     });
   });
 

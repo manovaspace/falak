@@ -68,17 +68,27 @@ func newSplitIdentityProcess(t *testing.T, fixture *modeFixture) (*fiber.App, *i
 	t.Helper()
 	accessStore := identity.NewPostgresAccessStore(fixture.db)
 	identityClient := identity.NewClient(accessStore)
-	authorizer, err := identity.NewAuthorizer(identity.NewPostgresAuthorizationStore(fixture.db))
+	structureStore := structure.NewPostgresStore(fixture.db)
+	inventoryStore := inventory.NewPostgresStore(fixture.db, identityClient)
+	sitePort := structure.NewPort(structureStore, inventoryStore)
+	inventoryStore = inventoryStore.WithSites(modeStructureSites{port: sitePort})
+	structureStore = structureStore.WithLocationChecker(inventoryStore)
+	authorizer, err := identity.NewAuthorizerWithScopes(
+		identity.NewPostgresAuthorizationStore(fixture.db),
+		httpapi.NewScopeContainmentPort(sitePort),
+	)
 	if err != nil {
 		t.Fatal(err)
 	}
+	identityClient.Authorizer = authorizer
 	identityApp := app.NewRouter(app.ModeIdentity, app.RouterConfig{
 		Context:   context.Background(),
 		BodyLimit: 2 << 20,
 	}, httpapi.RouteDependencies{
 		Database:       fixture.db,
 		AccessStore:    accessStore,
-		InventoryStore: inventory.NewPostgresStore(fixture.db, identityClient),
+		InventoryStore: inventoryStore,
+		StructureStore: structureStore,
 		Authenticator: identity.Authenticator{
 			FallbackOrg: testutil.OrgID,
 			Verifier:    fixture.verifier,
@@ -91,6 +101,24 @@ func newSplitIdentityProcess(t *testing.T, fixture *modeFixture) (*fiber.App, *i
 	})
 	identityURL := startModeListener(t, identityApp)
 	return identityApp, identity.NewHTTPClient(identityURL, splitInternalToken, &http.Client{Timeout: 5 * time.Second})
+}
+
+type modeStructureSites struct{ port structure.Port }
+
+func (a modeStructureSites) ListStructureSites(ctx context.Context) ([]inventory.SiteRef, error) {
+	sites, err := a.port.ListSites(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]inventory.SiteRef, 0, len(sites))
+	for _, s := range sites {
+		out = append(out, inventory.SiteRef{ID: s.ID, Name: s.Name, Active: s.Active})
+	}
+	return out, nil
+}
+
+func (a modeStructureSites) StructureSiteExists(ctx context.Context, id uuid.UUID) (bool, error) {
+	return a.port.SiteExists(ctx, id)
 }
 
 // newSplitAPIMode starts identity on a loopback listener and gives inventory
@@ -108,12 +136,15 @@ func newSplitAPIMode(t *testing.T) *apiMode {
 		Authorizer:  httpIdentity,
 		Evaluator:   fixture.evaluator,
 	}
+	inventoryStore := inventory.NewPostgresStore(fixture.db, httpIdentity)
+	sitePort := structure.NewPort(structure.NewPostgresStore(fixture.db), inventoryStore)
+	inventoryStore = inventoryStore.WithSites(modeStructureSites{port: sitePort})
 	inventoryApp := app.NewRouter(app.ModeInventory, app.RouterConfig{
 		Context:   context.Background(),
 		BodyLimit: 2 << 20,
 	}, httpapi.RouteDependencies{
 		Database:       fixture.db,
-		InventoryStore: inventory.NewPostgresStore(fixture.db, httpIdentity),
+		InventoryStore: inventoryStore,
 		ObjectStore:    &modeObjectStore{objects: map[string][]byte{}},
 		Authenticator:  authenticator,
 		Version:        versioning.GetCurrentIdentity(),

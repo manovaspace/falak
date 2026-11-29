@@ -22,7 +22,7 @@ import {
   ACCOUNT_ROLE_OPTIONS,
   type AccountRole,
 } from "../../lib/data/accounts";
-import { useIamRoles } from "../../lib/data/iam";
+import { useIamRoles, useSiteOptions } from "../../lib/data/iam";
 import {
   useMemberPage,
   useMemberScan,
@@ -91,6 +91,7 @@ export function MembersPage() {
   const { confirm } = useDialog();
   const canRead = permissions.has("users.staff.manage");
   const canReadRoles = permissions.has("iam.roles.read");
+  const canReadSites = permissions.has("structure.sites.read");
   const self = session?.subject ?? null;
 
   // The caller's own tier decides which actions are offered. It is read from
@@ -123,6 +124,7 @@ export function MembersPage() {
   const active = scanning ? scanQuery : pageQuery;
 
   const locations = useLocationOptions(canReadRoles);
+  const sites = useSiteOptions(canReadRoles && canReadSites);
   const roles = useIamRoles(canReadRoles);
   const setTier = useSetMemberTier();
   const suspend = useSuspendMember();
@@ -477,6 +479,7 @@ export function MembersPage() {
           key={roleMember.subject}
           account={roleAssignmentFor(roleMember)}
           roles={roles.data ?? []}
+          sites={sites.sites}
           locations={locations.locations}
           onClose={() => dispatch({ type: "close" })}
         />

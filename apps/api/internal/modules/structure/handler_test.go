@@ -111,6 +111,16 @@ func (m stubLocSites) LocationSite(_ context.Context, locationID uuid.UUID) (uui
 	return siteID, ok, nil
 }
 
+func (m stubLocSites) LocationsBySite(_ context.Context, siteID uuid.UUID) ([]uuid.UUID, error) {
+	var ids []uuid.UUID
+	for locID, ownerSiteID := range m {
+		if ownerSiteID == siteID {
+			ids = append(ids, locID)
+		}
+	}
+	return ids, nil
+}
+
 func TestValidSiteType(t *testing.T) {
 	for _, valid := range []structure.SiteType{
 		structure.SiteBranch, structure.SiteProduction, structure.SiteWarehouse, structure.SiteOffice, structure.SiteVirtual,
