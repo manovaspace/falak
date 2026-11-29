@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.39.0](https://github.com/manovaspace/falak/compare/v0.38.0...v0.39.0) (2026-11-29)
+
+
+### Features
+
+* **branding:** adopt @manovaspace/tokens v2 brand.tokens.json and M3 HCT tenant branding ([7e9fc12](https://github.com/manovaspace/falak/commit/7e9fc129938f888537f98d375e8e04683ff8600b))
+* **lint:** add kit-look-override and kit-name-clash aliases ([95ba0af](https://github.com/manovaspace/falak/commit/95ba0afe9af79517c4c0ca0415f6650614d39c38))
+
 ## [0.38.0](https://github.com/manovaspace/falak/compare/v0.37.0...v0.38.0) (2026-11-29)
 
 
