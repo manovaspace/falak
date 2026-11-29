@@ -15,8 +15,8 @@ SELECT is_active FROM expenses.expense_categories WHERE org_id=$1 AND id=$2;
 SELECT name_fa,name_en FROM expenses.expense_categories WHERE org_id=$1 AND id=$2;
 
 -- name: InsertExpense :exec
-INSERT INTO expenses.expenses(id,org_id,title,category_id,currency_code,denomination_code,entered_amount,amount_minor_units,quantity,quantity_unit,notes,purchase_at,uploader_subject,original_filename,media_type,file_size,object_key,due_on,extras,account_id,provider_id)
-VALUES($1,$2,$3,$4,'IRR','toman',$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19);
+INSERT INTO expenses.expenses(id,org_id,title,category_id,currency_code,denomination_code,entered_amount,amount_minor_units,quantity,quantity_unit,notes,purchase_at,uploader_subject,original_filename,media_type,file_size,object_key,due_on,extras,account_id,provider_id,record_status,posted_at)
+VALUES($1,$2,$3,$4,'IRR','toman',$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,'posted',now());
 
 -- name: InsertInitialPayment :exec
 INSERT INTO expenses.expense_payments(id,org_id,expense_id,entered_amount,amount_minor_units,paid_at,method,recorded_by_subject,idempotency_key)
@@ -115,7 +115,7 @@ SELECT count(*)::bigint AS expense_count,
   (COUNT(*) FILTER (WHERE r.amount_minor_units - s.paid > 0))::bigint AS unpaid_count
 FROM expenses.expenses r
 LEFT JOIN LATERAL (SELECT COALESCE(SUM(p.amount_minor_units), 0) AS paid FROM expenses.expense_payments p WHERE p.org_id=r.org_id AND p.expense_id=r.id AND p.voided_at IS NULL) s ON TRUE
-WHERE r.org_id=$1 AND r.account_id=$2;
+WHERE r.org_id=$1 AND r.account_id=$2 AND r.record_status='posted';
 
 -- name: ProviderExpenseSummary :one
 SELECT count(*)::bigint AS expense_count,
@@ -126,4 +126,4 @@ SELECT count(*)::bigint AS expense_count,
   (COUNT(*) FILTER (WHERE r.amount_minor_units - s.paid > 0))::bigint AS unpaid_count
 FROM expenses.expenses r
 LEFT JOIN LATERAL (SELECT COALESCE(SUM(p.amount_minor_units), 0) AS paid FROM expenses.expense_payments p WHERE p.org_id=r.org_id AND p.expense_id=r.id AND p.voided_at IS NULL) s ON TRUE
-WHERE r.org_id=$1 AND r.provider_id=$2;
+WHERE r.org_id=$1 AND r.provider_id=$2 AND r.record_status='posted';

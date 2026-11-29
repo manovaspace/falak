@@ -15,6 +15,11 @@ import type {
   ExpenseCategory,
   ExpenseCategoryInput,
   ExpenseCategoryPatch,
+  ExpenseDraft,
+  ExpenseDraftInput,
+  ExpenseDraftMultipartInput,
+  ExpenseDraftPage,
+  ExpenseDraftPostInput,
   ExpensePage,
   ExpensePayment,
   ExpenseRevision,
@@ -37,6 +42,7 @@ import type {
   ItemLocationSettings,
   ListAccountsData,
   ListCategoriesData,
+  ListExpenseDraftsData,
   ListExpensesData,
   ListIamAuditData,
   ListInventoryBalancesData,
@@ -88,6 +94,7 @@ import {
   createCategory,
   createExpense,
   createExpenseCategory,
+  createExpenseDraft,
   createIamAssignment,
   createIamRole,
   createItem,
@@ -97,6 +104,7 @@ import {
   createProvider,
   deleteBrandingIcon,
   deleteBrandingLogo,
+  deleteExpenseDraft,
   deleteIamAssignment,
   deleteIamRole,
   disableModule,
@@ -107,6 +115,7 @@ import {
   getCategory,
   getDashboardSummary,
   getExpense,
+  getExpenseDraft,
   getExpenseRevision,
   getItem,
   getLocation,
@@ -118,6 +127,7 @@ import {
   listAccounts,
   listCategories,
   listExpenseCategories,
+  listExpenseDrafts,
   listExpenseRevisions,
   listExpenses,
   listIamAssignments,
@@ -135,6 +145,7 @@ import {
   listMovements,
   listProviders,
   listStructureSites,
+  postExpenseDraft,
   putPeopleDocument,
   reactivateMember,
   recordExpensePayment,
@@ -157,6 +168,7 @@ import {
   updateCategory,
   updateExpense,
   updateExpenseCategory,
+  updateExpenseDraft,
   updateIamRole,
   updateItem,
   updateLocation,
@@ -166,7 +178,10 @@ import {
   uploadBrandingLogo,
   voidExpensePayment,
 } from "./generated";
-import { createClient as createFetchClient } from "./generated/client";
+import {
+  createClient as createFetchClient,
+  formDataBodySerializer,
+} from "./generated/client";
 
 export type AuthenticatedRequest = (
   path: string,
@@ -852,6 +867,90 @@ export class OpsApiClient {
   /** Uploads the expense file and metadata as one multipart request. */
   createExpense(body: CreateExpenseData["body"]): Promise<Expense> {
     return this.read(createExpense({ client: this.sdkClient, body }));
+  }
+
+  /** Open expense drafts: authors see their own, readers see all org drafts. */
+  listExpenseDrafts(
+    query?: NonNullable<ListExpenseDraftsData["query"]>,
+  ): Promise<ExpenseDraftPage> {
+    return this.read(listExpenseDrafts({ client: this.sdkClient, query }));
+  }
+
+  /** Fetches one expense draft by id. */
+  getExpenseDraft(id: string): Promise<ExpenseDraft> {
+    return this.read(getExpenseDraft({ client: this.sdkClient, path: { id } }));
+  }
+
+  /** Creates a server-side expense draft with optional partial data and file. */
+  createExpenseDraft(
+    body: ExpenseDraftInput | ExpenseDraftMultipartInput,
+  ): Promise<ExpenseDraft> {
+    if ("file" in body && body.file) {
+      return this.read(
+        this.sdkClient.post({
+          ...formDataBodySerializer,
+          security: [{ scheme: "bearer", type: "http" }],
+          url: "/api/v1/expenses/drafts",
+          body,
+          headers: { "Content-Type": null },
+        }) as OperationResult<ExpenseDraft>,
+      );
+    }
+    return this.read(
+      createExpenseDraft({
+        client: this.sdkClient,
+        body: body as ExpenseDraftInput,
+      }),
+    );
+  }
+
+  /** Updates a server-side expense draft with partial fields or file changes. */
+  updateExpenseDraft(
+    id: string,
+    body: ExpenseDraftInput | ExpenseDraftMultipartInput,
+  ): Promise<ExpenseDraft> {
+    if ("file" in body && body.file) {
+      return this.read(
+        this.sdkClient.put({
+          ...formDataBodySerializer,
+          security: [{ scheme: "bearer", type: "http" }],
+          url: "/api/v1/expenses/drafts/{id}",
+          path: { id },
+          body,
+          headers: { "Content-Type": null },
+        }) as OperationResult<ExpenseDraft>,
+      );
+    }
+    return this.read(
+      updateExpenseDraft({
+        client: this.sdkClient,
+        path: { id },
+        body: body as ExpenseDraftInput,
+      }),
+    );
+  }
+
+  /** Validates full posted expense rules and promotes an open draft to posted. */
+  postExpenseDraft(id: string, body?: ExpenseDraftPostInput): Promise<Expense> {
+    return this.read(
+      postExpenseDraft({ client: this.sdkClient, path: { id }, body }),
+    );
+  }
+
+  /** Deletes an open draft (audited server-side). */
+  deleteExpenseDraft(id: string): Promise<void> {
+    return this.read(
+      deleteExpenseDraft({ client: this.sdkClient, path: { id } }),
+    );
+  }
+
+  /** Fetches the stored file of an expense draft. */
+  async downloadExpenseDraftFile(id: string): Promise<Blob> {
+    const response = await this.request(
+      `/expenses/drafts/${encodeURIComponent(id)}/file`,
+    );
+    if (!response.ok) throw await this.error(response, undefined);
+    return response.blob();
   }
 
   /** Edits expense fields. Send only the changed fields plus `expected_version`; a stale version is refused with 409. */

@@ -18,11 +18,17 @@ import {
   Textarea,
   WheelDatePicker,
 } from "@manovaspace/ui/experimental";
-import { type FormEvent, useEffect, useMemo, useRef, useState } from "react";
+import { type FormEvent, useEffect, useRef, useState } from "react";
+import { usePermissions } from "../../lib/auth";
 import {
   type ExpenseCategory,
   useExpenseCategories,
 } from "../../lib/data/expense-categories";
+import {
+  useExpenseDraftActions,
+  useExpenseDraftFile,
+  useLatestExpenseDraft,
+} from "../../lib/data/expenses";
 import {
   accountRefEnding,
   type FinanceAccount,
@@ -35,11 +41,12 @@ import {
   useProviders,
 } from "../../lib/data/providers";
 import {
-  clearExpenseDraft,
+  draftFromApi,
+  draftToJsonInput,
+  draftToMultipartInput,
+  draftToPostInput,
   type ExpenseWizardDraft,
   isEmptyExpenseDraft,
-  readExpenseDraft,
-  writeExpenseDraft,
 } from "../../lib/expense-draft";
 import { formatFileSize } from "../../lib/file-size";
 import { useI18n } from "../../lib/i18n";
@@ -94,9 +101,9 @@ const categoryIcons: Record<string, IconName> = {
 export type ExpenseWizardProps = {
   onSubmit: (draft: ExpenseDraft) => Promise<void>;
   onClose: () => void;
-  /** The active organization; drafts are kept per organization. Null keeps no draft. */
+  /** The active organization; server drafts require an active organization. */
   orgId: string | null;
-  /** The signed-in account; drafts are kept per account in localStorage. */
+  /** The signed-in account; kept for wizard caller parity. */
   userId: string;
 };
 
@@ -104,69 +111,41 @@ const DRAFT_WRITE_DELAY_MS = 400;
 /** Pause before a typed picker search is sent to the server. */
 const PICKER_SEARCH_DELAY_MS = 250;
 
-function readInitialDraft(
-  orgId: string | null,
-  userId: string,
-): ExpenseWizardDraft | null {
-  if (typeof window === "undefined" || !orgId) return null;
-  return readExpenseDraft(window.localStorage, orgId, userId);
-}
-
-/** Rebuild the attached file from a stored data URL; null when unreadable. */
-function fileFromDraft(draft: ExpenseWizardDraft): File | null {
-  if (!draft.imageData) return null;
-  try {
-    const match = /^data:([^;,]+)?(;base64)?,([\s\S]*)$/.exec(draft.imageData);
-    if (!match) return null;
-    const [, type = "", base64, payload = ""] = match;
-    const bytes = base64
-      ? Uint8Array.from(atob(payload), (char) => char.charCodeAt(0))
-      : new TextEncoder().encode(decodeURIComponent(payload));
-    return new File([bytes], draft.imageName ?? "expense", {
-      type: draft.imageType || type,
-    });
-  } catch {
-    return null;
-  }
-}
-
 export function ExpenseWizard({
   onSubmit,
   onClose,
   orgId,
-  userId,
 }: ExpenseWizardProps) {
   const { locale, t, localizeDigits } = useI18n();
   const dialog = useDialog();
+  const permissions = usePermissions();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const cameraInputRef = useRef<HTMLInputElement>(null);
-  const initialDraft = useMemo(
-    () => readInitialDraft(orgId, userId),
-    [orgId, userId],
-  );
+  const canWriteDrafts =
+    Boolean(orgId) && permissions.has("finance.entries.write");
+  const latestDraftQuery = useLatestExpenseDraft(canWriteDrafts);
+  const draftActions = useExpenseDraftActions();
+
+  const [draftId, setDraftId] = useState<string | null>(null);
+  const draftIdRef = useRef<string | null>(null);
+  const dirtyRef = useRef(false);
+  const hydratedRef = useRef(false);
 
   // Step 0: Expense Image, Step 1: Fields
-  const [step, setStep] = useState(initialDraft?.step === 1 ? 1 : 0);
+  const [step, setStep] = useState<0 | 1>(0);
   const [complete, setComplete] = useState(false);
 
   // Image data
-  const [imageData, setImageData] = useState<string>(
-    initialDraft?.imageData ?? "",
-  );
-  const [_originalFilename, setOriginalFilename] = useState<string>(
-    initialDraft?.imageName ?? "",
-  );
-  const [fileSize, setFileSize] = useState<number>(
-    initialDraft?.imageSize ?? 0,
-  );
+  const [imageData, setImageData] = useState<string>("");
+  const [_originalFilename, setOriginalFilename] = useState<string>("");
+  const [fileSize, setFileSize] = useState<number>(0);
+  const [hasServerFile, setHasServerFile] = useState<boolean>(false);
 
   // Field data
   const categoriesQuery = useExpenseCategories();
   const categories = categoriesQuery.data ?? [];
-  const [amount, setAmount] = useState<string>(initialDraft?.amount ?? "");
-  const [categoryId, setCategoryId] = useState<string>(
-    initialDraft?.categoryId || categories[0]?.id || "",
-  );
+  const [amount, setAmount] = useState<string>("");
+  const [categoryId, setCategoryId] = useState<string>(categories[0]?.id || "");
 
   useEffect(() => {
     const firstCategory = categories[0];
@@ -174,26 +153,25 @@ export function ExpenseWizard({
       setCategoryId(firstCategory.id);
     }
   }, [categoryId, categories]);
-  const [title, setTitle] = useState<string>(initialDraft?.title ?? "");
-  const [purchaseDate, setPurchaseDate] = useState<string>(
-    initialDraft?.purchaseDate || getTodayString(),
-  );
-  const [accountId, setAccountId] = useState<string>(
-    initialDraft?.accountId ?? "",
-  );
-  const [providerId, setProviderId] = useState<string>(
-    initialDraft?.providerId ?? "",
-  );
-  const [paidAmount, setPaidAmount] = useState<string>(
-    initialDraft?.paidAmount ?? "",
-  );
-  const [paidAll, setPaidAll] = useState<boolean>(
-    initialDraft?.paidAll ?? false,
-  );
-  const [dueOn, setDueOn] = useState<string>(initialDraft?.dueOn ?? "");
+  const [title, setTitle] = useState<string>("");
+  const [purchaseDate, setPurchaseDate] = useState<string>(getTodayString);
+  const [accountId, setAccountId] = useState<string>("");
+  const [providerId, setProviderId] = useState<string>("");
+  const [paidAmount, setPaidAmount] = useState<string>("");
+  const [paidAll, setPaidAll] = useState<boolean>(false);
+  const [dueOn, setDueOn] = useState<string>("");
   const [file, setFile] = useState<File | null>(null);
+  const pendingFileRef = useRef<File | null>(null);
+  const pendingRemoveFileRef = useRef(false);
   const submitState = useSubmitState();
-  const [notes, setNotes] = useState<string>(initialDraft?.notes ?? "");
+  const [notes, setNotes] = useState<string>("");
+
+  const serverFileUrl = useExpenseDraftFile(
+    draftId,
+    hasServerFile && !file && !imageData,
+  );
+  const previewUrl = imageData || (hasServerFile ? (serverFileUrl ?? "") : "");
+  const hasImage = Boolean(previewUrl || hasServerFile);
 
   const [isDragging, setIsDragging] = useState(false);
   const [showFullPreview, setShowFullPreview] = useState(false);
@@ -217,8 +195,7 @@ export function ExpenseWizard({
   const paidExceedsTotal = parsedPaid > parsedAmount;
   const showDueDate = parsedAmount > 0 && parsedPaid < parsedAmount;
 
-  // One snapshot covers every field the operator can lose to an expired
-  // session. A ref keeps the unmount flush on the latest values.
+  // One snapshot covers every field persisted to the server draft.
   const draftSnapshot: ExpenseWizardDraft = {
     step: step === 1 ? 1 : 0,
     amount,
@@ -231,45 +208,110 @@ export function ExpenseWizard({
     providerId,
     dueOn,
     notes,
-    ...(imageData
-      ? {
-          imageData,
-          imageName: _originalFilename || undefined,
-          imageType: file?.type || undefined,
-          imageSize: fileSize || undefined,
-        }
-      : {}),
+    hasFile: hasImage,
+    fileName: _originalFilename || undefined,
+    fileSize: fileSize || undefined,
   };
   const draftRef = useRef(draftSnapshot);
   draftRef.current = draftSnapshot;
   const finishedRef = useRef(false);
+  const saveChainRef = useRef<Promise<void>>(Promise.resolve());
 
-  function finishDraft() {
+  function markDirty() {
+    dirtyRef.current = true;
+  }
+
+  function enqueueSave(snapshot: ExpenseWizardDraft): Promise<void> {
+    if (!canWriteDrafts || finishedRef.current) return Promise.resolve();
+    const run = saveChainRef.current.then(async () => {
+      if (finishedRef.current) return;
+      const fileToUpload = pendingFileRef.current;
+      const removeFile = pendingRemoveFileRef.current;
+      pendingFileRef.current = null;
+      pendingRemoveFileRef.current = false;
+      try {
+        const body = fileToUpload
+          ? draftToMultipartInput(snapshot, fileToUpload)
+          : draftToJsonInput(snapshot, { removeFile });
+        if (!draftIdRef.current) {
+          if (isEmptyExpenseDraft(snapshot)) return;
+          const created = await draftActions.createDraft(body);
+          draftIdRef.current = created.id;
+          setDraftId(created.id);
+          if (fileToUpload) {
+            setHasServerFile(true);
+            setFile(null);
+          }
+        } else {
+          await draftActions.updateDraft(draftIdRef.current, body);
+          if (fileToUpload) {
+            setHasServerFile(true);
+            setFile(null);
+          }
+        }
+      } catch {
+        if (fileToUpload) pendingFileRef.current = fileToUpload;
+        if (removeFile) pendingRemoveFileRef.current = true;
+      }
+    });
+    saveChainRef.current = run.catch(() => undefined);
+    return run;
+  }
+
+  async function discardDraft() {
     finishedRef.current = true;
-    if (typeof window !== "undefined" && orgId) {
-      clearExpenseDraft(window.localStorage, orgId, userId);
+    await saveChainRef.current;
+    const id = draftIdRef.current;
+    draftIdRef.current = null;
+    setDraftId(null);
+    if (id && canWriteDrafts) {
+      try {
+        await draftActions.deleteDraft(id);
+      } catch {
+        // Closing the wizard should not be blocked if cleanup fails.
+      }
     }
   }
 
-  // A restored photo arrives as a data URL; rebuild the File the submit needs.
+  // Hydrate the author's latest server draft when the wizard opens.
   useEffect(() => {
-    if (file || !initialDraft?.imageData) return;
-    const restored = fileFromDraft(initialDraft);
-    if (restored) setFile(restored);
-  }, [file, initialDraft]);
+    if (hydratedRef.current || dirtyRef.current) return;
+    if (latestDraftQuery.isPending) return;
+    hydratedRef.current = true;
+    const serverDraft = latestDraftQuery.data;
+    if (!serverDraft) return;
+    const mapped = draftFromApi(serverDraft);
+    draftIdRef.current = serverDraft.id;
+    setDraftId(serverDraft.id);
+    setStep(mapped.step);
+    setAmount(mapped.amount);
+    if (mapped.categoryId) setCategoryId(mapped.categoryId);
+    setTitle(mapped.title);
+    if (mapped.purchaseDate) setPurchaseDate(mapped.purchaseDate);
+    setAccountId(mapped.accountId);
+    setProviderId(mapped.providerId);
+    setPaidAmount(mapped.paidAmount);
+    setPaidAll(mapped.paidAll);
+    setDueOn(mapped.dueOn);
+    setNotes(mapped.notes);
+    if (mapped.hasFile) {
+      setHasServerFile(true);
+      setOriginalFilename(mapped.fileName ?? "");
+      setFileSize(mapped.fileSize ?? 0);
+    }
+  }, [latestDraftQuery.isPending, latestDraftQuery.data]);
 
-  // Save after a pause in typing so a lost connection or session keeps the draft.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: every field reschedules the debounced write.
+  // Save after a pause in editing so the draft survives across reloads and devices.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: every field reschedules the debounced server save.
   useEffect(() => {
-    if (finishedRef.current || isEmptyExpenseDraft(draftRef.current)) return;
+    if (!dirtyRef.current || finishedRef.current) return;
+    if (!draftIdRef.current && isEmptyExpenseDraft(draftRef.current)) return;
     const timer = setTimeout(() => {
-      if (typeof window === "undefined" || !orgId) return;
-      writeExpenseDraft(window.localStorage, orgId, userId, draftRef.current);
+      void enqueueSave(draftRef.current);
     }, DRAFT_WRITE_DELAY_MS);
     return () => clearTimeout(timer);
   }, [
-    orgId,
-    userId,
+    canWriteDrafts,
     step,
     amount,
     categoryId,
@@ -281,19 +323,10 @@ export function ExpenseWizard({
     providerId,
     dueOn,
     notes,
-    imageData,
+    hasImage,
+    file,
     fileSize,
   ]);
-
-  // The layout unmounts the wizard when the session expires, before the
-  // debounce fires; flush the latest draft on the way out.
-  useEffect(() => {
-    return () => {
-      if (finishedRef.current || isEmptyExpenseDraft(draftRef.current)) return;
-      if (typeof window === "undefined" || !orgId) return;
-      writeExpenseDraft(window.localStorage, orgId, userId, draftRef.current);
-    };
-  }, [orgId, userId]);
 
   // Account and provider lists: the full list drives the field labels and the
   // unfiltered page; a typed search asks the server for matching rows only.
@@ -390,7 +423,11 @@ export function ExpenseWizard({
       return;
     }
 
+    markDirty();
     setFile(file);
+    pendingFileRef.current = file;
+    pendingRemoveFileRef.current = false;
+    setHasServerFile(false);
     setOriginalFilename(file.name);
     setFileSize(file.size);
 
@@ -413,8 +450,8 @@ export function ExpenseWizard({
   };
 
   const attemptClose = async () => {
-    if (!imageData && !amount && !title) {
-      finishDraft();
+    if (!hasImage && !amount && !title) {
+      await discardDraft();
       onClose();
       return;
     }
@@ -425,7 +462,7 @@ export function ExpenseWizard({
       tone: "danger",
     });
     if (accepted) {
-      finishDraft();
+      await discardDraft();
       onClose();
     }
   };
@@ -442,8 +479,38 @@ export function ExpenseWizard({
     if (!canSubmitStep2) return;
 
     const purchaseIso = new Date(`${purchaseDate}T12:00:00.000Z`).toISOString();
-    const done = await submitState.run(() =>
-      onSubmit({
+    const done = await submitState.run(async () => {
+      await saveChainRef.current;
+      if (draftIdRef.current && canWriteDrafts) {
+        const fileToUpload = pendingFileRef.current;
+        const removeFile = pendingRemoveFileRef.current;
+        pendingFileRef.current = null;
+        pendingRemoveFileRef.current = false;
+        if (fileToUpload || removeFile) {
+          try {
+            await draftActions.updateDraft(
+              draftIdRef.current,
+              fileToUpload
+                ? draftToMultipartInput(draftRef.current, fileToUpload)
+                : draftToJsonInput(draftRef.current, { removeFile: true }),
+            );
+            if (fileToUpload) {
+              setHasServerFile(true);
+              setFile(null);
+            }
+          } catch (err) {
+            if (fileToUpload) pendingFileRef.current = fileToUpload;
+            if (removeFile) pendingRemoveFileRef.current = true;
+            throw err;
+          }
+        }
+        await draftActions.postDraft(
+          draftIdRef.current,
+          draftToPostInput(draftRef.current),
+        );
+        return;
+      }
+      await onSubmit({
         title: title.trim() || undefined,
         categoryId,
         amount: parsedAmount,
@@ -455,10 +522,12 @@ export function ExpenseWizard({
         notes: notes.trim() || undefined,
         purchaseAt: purchaseIso,
         file: file ?? undefined,
-      }),
-    );
+      });
+    });
     if (done) {
-      finishDraft();
+      finishedRef.current = true;
+      draftIdRef.current = null;
+      setDraftId(null);
       setComplete(true);
     }
   };
@@ -475,8 +544,11 @@ export function ExpenseWizard({
   const primaryAction =
     step === 0
       ? {
-          label: imageData ? t("continue") : t("continueWithoutImage"),
-          onClick: () => setStep(1),
+          label: hasImage ? t("continue") : t("continueWithoutImage"),
+          onClick: () => {
+            markDirty();
+            setStep(1);
+          },
         }
       : {
           label: t("submit"),
@@ -516,7 +588,14 @@ export function ExpenseWizard({
         steps={dialogSteps}
         stepIndex={step}
         progress="segments"
-        onBack={step === 1 ? () => setStep(0) : undefined}
+        onBack={
+          step === 1
+            ? () => {
+                markDirty();
+                setStep(0);
+              }
+            : undefined
+        }
         primaryAction={primaryAction}
         error={submitState.error}
         errorAction={{
@@ -530,7 +609,7 @@ export function ExpenseWizard({
         {step === 0 && (
           <StepSection
             title={t("expenseImage")}
-            subtitle={imageData ? undefined : t("expensePhotoOptional")}
+            subtitle={hasImage ? undefined : t("expensePhotoOptional")}
           >
             {errorMessage && (
               <div className="p-3 mb-4 rounded-xl bg-destructive/10 border border-destructive/20 text-destructive text-xs font-medium flex items-center gap-2">
@@ -539,7 +618,7 @@ export function ExpenseWizard({
               </div>
             )}
 
-            {imageData ? (
+            {hasImage ? (
               /* Attached image preview card - Minimal modern */
               <div className="space-y-4">
                 <div className="p-4 rounded-2xl border border-border bg-card shadow-xs flex flex-col sm:flex-row items-center gap-4">
@@ -549,11 +628,18 @@ export function ExpenseWizard({
                     className="relative w-28 sm:w-32 aspect-3/4 rounded-xl bg-muted/40 border border-border overflow-hidden shrink-0 group shadow-xs cursor-pointer focus-visible:ring-2 focus-visible:ring-ring flex items-center justify-center"
                     title={t("viewFullImage")}
                   >
-                    <img
-                      src={imageData}
-                      alt="Expense preview"
-                      className="size-full object-contain p-1 group-hover:scale-105 transition-transform duration-200"
-                    />
+                    {previewUrl ? (
+                      <img
+                        src={previewUrl}
+                        alt="Expense preview"
+                        className="size-full object-contain p-1 group-hover:scale-105 transition-transform duration-200"
+                      />
+                    ) : (
+                      <Icon
+                        name="receipt"
+                        className="size-8 text-muted-foreground"
+                      />
+                    )}
                     <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 flex items-center justify-center text-white transition-opacity">
                       <Icon name="search" className="size-5" />
                     </div>
@@ -598,9 +684,14 @@ export function ExpenseWizard({
                         variant="destructive"
                         size="sm"
                         onClick={() => {
+                          markDirty();
                           setImageData("");
+                          setFile(null);
+                          setHasServerFile(false);
                           setOriginalFilename("");
                           setFileSize(0);
+                          pendingFileRef.current = null;
+                          pendingRemoveFileRef.current = true;
                         }}
                       >
                         <Icon name="close" className="size-3.5" />
@@ -719,20 +810,27 @@ export function ExpenseWizard({
         {step === 1 && (
           <StepSection>
             {/* Top attached expense mini banner - Minimal modern */}
-            {imageData && (
+            {hasImage && (
               <div className="p-2.5 px-3 rounded-xl border border-border bg-card/80 flex items-center justify-between gap-3 mb-4 shadow-2xs">
                 <div className="flex items-center gap-2.5 min-w-0">
                   <button
                     type="button"
                     onClick={() => setShowFullPreview(true)}
-                    className="size-9 rounded-lg bg-muted border border-border overflow-hidden shrink-0 cursor-pointer hover:opacity-85 transition-opacity"
+                    className="size-9 rounded-lg bg-muted border border-border overflow-hidden shrink-0 cursor-pointer hover:opacity-85 transition-opacity flex items-center justify-center"
                     title={t("viewFullImage")}
                   >
-                    <img
-                      src={imageData}
-                      alt="Thumbnail"
-                      className="size-full object-cover"
-                    />
+                    {previewUrl ? (
+                      <img
+                        src={previewUrl}
+                        alt="Thumbnail"
+                        className="size-full object-cover"
+                      />
+                    ) : (
+                      <Icon
+                        name="receipt"
+                        className="size-4 text-muted-foreground"
+                      />
+                    )}
                   </button>
                   <div className="flex flex-col min-w-0 text-start">
                     <span className="text-xs font-semibold text-foreground">
@@ -775,7 +873,10 @@ export function ExpenseWizard({
                         type="button"
                         variant="link"
                         size="sm"
-                        onClick={() => setPurchaseDate(getTodayString())}
+                        onClick={() => {
+                          markDirty();
+                          setPurchaseDate(getTodayString());
+                        }}
                       >
                         <span
                           className={
@@ -792,7 +893,10 @@ export function ExpenseWizard({
                         type="button"
                         variant="link"
                         size="sm"
-                        onClick={() => setPurchaseDate(getYesterdayString())}
+                        onClick={() => {
+                          markDirty();
+                          setPurchaseDate(getYesterdayString());
+                        }}
                       >
                         <span
                           className={
@@ -809,7 +913,10 @@ export function ExpenseWizard({
                   <WheelDatePicker
                     placeholder={t("expenseDate")}
                     value={purchaseDate}
-                    onValueChange={setPurchaseDate}
+                    onValueChange={(v) => {
+                      markDirty();
+                      setPurchaseDate(v);
+                    }}
                     className="w-full"
                   />
                 </div>
@@ -855,7 +962,10 @@ export function ExpenseWizard({
                   id="wizard-expense-title"
                   size="touch"
                   value={title}
-                  onChange={(e) => setTitle(e.target.value)}
+                  onChange={(e) => {
+                    markDirty();
+                    setTitle(e.target.value);
+                  }}
                   placeholder={t("titlePlaceholder")}
                   maxLength={30}
                 />
@@ -872,7 +982,10 @@ export function ExpenseWizard({
                     id="wizard-expense-amount"
                     mode="digits"
                     value={amount}
-                    onValueChange={setAmount}
+                    onValueChange={(v) => {
+                      markDirty();
+                      setAmount(v);
+                    }}
                     unit={t("toman")}
                     locale={locale === "fa" ? "fa-IR" : "en-US"}
                     words={false}
@@ -940,6 +1053,7 @@ export function ExpenseWizard({
                       mode="digits"
                       value={paidDigits}
                       onValueChange={(digits) => {
+                        markDirty();
                         setPaidAll(false);
                         setPaidAmount(digits);
                       }}
@@ -956,6 +1070,7 @@ export function ExpenseWizard({
                       id="wizard-expense-paid-all"
                       checked={paidAll}
                       onCheckedChange={(checked) => {
+                        markDirty();
                         const next = checked === true;
                         // Unchecking keeps the figure on screen as the typed value.
                         setPaidAmount(next ? amount : paidDigits);
@@ -978,7 +1093,10 @@ export function ExpenseWizard({
                   <OptionalWheelDatePicker
                     placeholder={t("expenseDueDate")}
                     value={dueOn}
-                    onChange={setDueOn}
+                    onChange={(v) => {
+                      markDirty();
+                      setDueOn(v);
+                    }}
                   />
                 </Field>
               )}
@@ -989,7 +1107,10 @@ export function ExpenseWizard({
                   id="wizard-expense-notes"
                   rows={2}
                   value={notes}
-                  onChange={(e) => setNotes(e.target.value)}
+                  onChange={(e) => {
+                    markDirty();
+                    setNotes(e.target.value);
+                  }}
                   placeholder={t("notesPlaceholder")}
                 />
               </Field>
@@ -1013,7 +1134,10 @@ export function ExpenseWizard({
         }))}
         selectedId={categoryId}
         onSelect={(id) => {
-          if (id) setCategoryId(id);
+          if (id) {
+            markDirty();
+            setCategoryId(id);
+          }
           closePickers();
         }}
         isLoading={categoriesQuery.isLoading}
@@ -1033,6 +1157,7 @@ export function ExpenseWizard({
         onRetry={() => void accountList.refetch()}
         selectedId={accountId || null}
         onSelect={(id) => {
+          markDirty();
           setAccountId(id ?? "");
           closePickers();
         }}
@@ -1049,6 +1174,7 @@ export function ExpenseWizard({
               onCanSaveChange={setAccountCanSave}
               onSubmit={async (input) => {
                 const created = await createAccount.mutateAsync(input);
+                markDirty();
                 setAccountId(created.id);
                 closePickers();
               }}
@@ -1077,6 +1203,7 @@ export function ExpenseWizard({
         onRetry={() => void providerList.refetch()}
         selectedId={providerId || null}
         onSelect={(id) => {
+          markDirty();
           setProviderId(id ?? "");
           closePickers();
         }}
@@ -1093,6 +1220,7 @@ export function ExpenseWizard({
               onCanSaveChange={setProviderCanSave}
               onSubmit={async (input) => {
                 const created = await createProvider.mutateAsync(input);
+                markDirty();
                 setProviderId(created.id);
                 closePickers();
               }}
@@ -1118,10 +1246,10 @@ export function ExpenseWizard({
               {t("expenseImage")}
             </DialogDescription>
           </DialogHeader>
-          {imageData && (
+          {previewUrl && (
             <div className="overflow-auto p-2 flex items-center justify-center max-h-[75vh]">
               <img
-                src={imageData}
+                src={previewUrl}
                 alt="Full expense"
                 className="max-h-[70vh] w-auto object-contain rounded-lg"
               />

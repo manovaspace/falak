@@ -54,8 +54,8 @@ Record a purchase with its receipt photo, its amount, and whatever I have alread
 - Only money actually paid becomes a payment. Paid of 0 sends no `paidAmount`.
 - The due date is sent only when the field is shown and set. Title and notes are trimmed; empty values are not sent.
 - Photo limits: JPEG, PNG or PDF; at most 10 MiB (`apps/web/src/components/wizards/ExpenseWizard.tsx`).
-- Draft: saved 400 ms after a change to localStorage key `falak.draft.<orgId>.expenses`, one entry per signed-in user. A photo is kept only while its data URL is at most 2,000,000 characters; a larger photo is dropped and the text stays. Empty drafts are not saved. Sign-out clears all drafts (`signOut` in `apps/web/src/lib/auth-client.ts`).
-- Closing (X) with no photo, no amount and no title closes at once and clears the draft, even if notes, account or provider were typed. Otherwise «از این عملیات خارج می‌شوید؟» asks first. «خروج از عملیات» clears the draft.
+- Draft: saved on the server (`POST /api/v1/expenses/drafts` then debounced `PUT /api/v1/expenses/drafts/:id` 400 ms after a change), including optional attachment upload and `draft_step`. Empty drafts are not saved. Opening the wizard auto-loads the author's latest server draft across reloads and devices; confirming posts the draft (`POST /api/v1/expenses/drafts/:id/post`). Drafts are excluded from balances, summaries, reports, exports, and payment allocation.
+- Closing (X) with no photo, no amount and no title closes at once and deletes any server draft (`DELETE /api/v1/expenses/drafts/:id`), even if notes, account or provider were typed. Otherwise «از این عملیات خارج می‌شوید؟» asks first. «خروج از عملیات» deletes the server draft.
 - The account and provider pickers list active rows only. An inline add selects the new row.
 - With a photo attached, the photo step shows a notice about future OCR («در نسخه آینده، موتور هوشمند...»). No extraction runs in code.
 - Confirm dialogs and exit prompts: cancel first, action last, like sheet footers (D: 2026-11-24, manovaspace/falak#414).

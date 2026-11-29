@@ -1,24 +1,16 @@
-import { draftKey, isSignedOut } from "./drafts";
+import type {
+  ExpenseDraft as ApiExpenseDraft,
+  ExpenseDraftInput,
+  ExpenseDraftMultipartInput,
+  ExpenseDraftPostInput,
+} from "@falak/core/api/generated";
+import { expensePurchaseDay, purchaseInstantForDay } from "./expense-edit";
+import { priceDigits } from "./price-format";
 
 /**
- * Expense wizard draft, kept per organization and signed-in account so an
- * expired session does not throw away what the operator already typed or
- * attached, and so one organization's draft never shows in another.
- *
- * The photo is stored as a data URL only while it fits the localStorage
- * budget; a larger photo is dropped and its text fields are kept. All
- * functions take the storage they read or write, so the module never touches
- * `window` and stays testable.
+ * Expense wizard draft state backed by the server-side `/api/v1/expenses/drafts`
+ * endpoints. Drafts are never persisted in browser storage.
  */
-
-/** The storage key of one organization's expense drafts (one map per key). */
-export function expenseDraftKey(orgId: string): string {
-  return draftKey(orgId, "expenses");
-}
-
-/** About 1.5 MiB of base64, leaving room for the rest of the browser data. */
-export const MAX_DRAFT_IMAGE_CHARS = 2_000_000;
-
 export type ExpenseWizardDraft = {
   /** 0 is the image step, 1 is the details step. */
   step: 0 | 1;
@@ -34,114 +26,12 @@ export type ExpenseWizardDraft = {
   providerId: string;
   dueOn: string;
   notes: string;
-  /** Data URL of the attached photo; present only when it fits the budget. */
-  imageData?: string;
-  imageName?: string;
-  imageType?: string;
-  imageSize?: number;
+  hasFile: boolean;
+  fileName?: string;
+  fileSize?: number;
 };
 
-export type DraftStorage = {
-  getItem(key: string): string | null;
-  setItem(key: string, value: string): void;
-  removeItem(key: string): void;
-};
-
-type StoredDrafts = Record<string, ExpenseWizardDraft>;
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null;
-}
-
-function text(value: unknown, fallback: string): string {
-  return typeof value === "string" ? value : fallback;
-}
-
-function optionalText(value: unknown): string | undefined {
-  return typeof value === "string" && value ? value : undefined;
-}
-
-function optionalNumber(value: unknown): number | undefined {
-  return typeof value === "number" && Number.isFinite(value)
-    ? value
-    : undefined;
-}
-
-function parseDraft(value: unknown): ExpenseWizardDraft | null {
-  if (!isRecord(value)) return null;
-  const imageData = optionalText(value.imageData);
-  return {
-    step: value.step === 1 ? 1 : 0,
-    amount: text(value.amount, ""),
-    categoryId: text(value.categoryId, ""),
-    title: text(value.title, ""),
-    purchaseDate: text(value.purchaseDate, ""),
-    paidAmount: text(value.paidAmount, ""),
-    paidAll: value.paidAll === true,
-    // Drafts saved before the account/provider rename kept these as
-    // payerAccountId and receiverId; read them so an in-progress draft survives.
-    accountId: text(value.accountId ?? value.payerAccountId, ""),
-    providerId: text(value.providerId ?? value.receiverId, ""),
-    dueOn: text(value.dueOn, ""),
-    notes: text(value.notes, ""),
-    ...(imageData
-      ? {
-          imageData,
-          imageName: optionalText(value.imageName),
-          imageType: optionalText(value.imageType),
-          imageSize: optionalNumber(value.imageSize),
-        }
-      : {}),
-  };
-}
-
-function readAll(storage: DraftStorage, orgId: string): StoredDrafts {
-  try {
-    const raw = storage.getItem(expenseDraftKey(orgId));
-    if (!raw) return {};
-    const parsed: unknown = JSON.parse(raw);
-    if (!isRecord(parsed)) return {};
-    const drafts: StoredDrafts = {};
-    for (const [userId, value] of Object.entries(parsed)) {
-      const draft = parseDraft(value);
-      if (draft) drafts[userId] = draft;
-    }
-    return drafts;
-  } catch {
-    return {};
-  }
-}
-
-/**
- * The saved draft for one account in one organization, or null when there is
- * none. An empty organization id reads nothing.
- */
-export function readExpenseDraft(
-  storage: DraftStorage,
-  orgId: string,
-  userId: string,
-): ExpenseWizardDraft | null {
-  if (!orgId) return null;
-  return readAll(storage, orgId)[userId] ?? null;
-}
-
-/**
- * Drop a photo that would blow the storage budget. The text fields still
- * survive, so a big attachment costs the image, not the whole draft.
- */
-export function draftForStorage(draft: ExpenseWizardDraft): ExpenseWizardDraft {
-  if (draft.imageData && draft.imageData.length > MAX_DRAFT_IMAGE_CHARS) {
-    const rest = { ...draft };
-    delete rest.imageData;
-    delete rest.imageName;
-    delete rest.imageType;
-    delete rest.imageSize;
-    return rest;
-  }
-  return draft;
-}
-
-/** True when the operator has entered nothing worth restoring. */
+/** True when the operator has entered nothing worth saving as a server draft. */
 export function isEmptyExpenseDraft(draft: ExpenseWizardDraft): boolean {
   return (
     !draft.amount.trim() &&
@@ -151,51 +41,113 @@ export function isEmptyExpenseDraft(draft: ExpenseWizardDraft): boolean {
     !draft.accountId &&
     !draft.providerId &&
     !draft.dueOn &&
-    !draft.imageData
+    !draft.hasFile
   );
 }
 
-/**
- * Save one account's draft in one organization. Returns false when the
- * browser refuses the write or the organization id is empty.
- */
-export function writeExpenseDraft(
-  storage: DraftStorage,
-  orgId: string,
-  userId: string,
-  draft: ExpenseWizardDraft,
-): boolean {
-  if (!orgId || isSignedOut()) return false;
-  const drafts = readAll(storage, orgId);
-  drafts[userId] = draftForStorage(draft);
-  try {
-    storage.setItem(expenseDraftKey(orgId), JSON.stringify(drafts));
-    return true;
-  } catch {
-    return false;
-  }
+/** Maps a server draft record into the wizard's controlled form state. */
+export function draftFromApi(api: ApiExpenseDraft): ExpenseWizardDraft {
+  const amount = api.entered_amount ? priceDigits(api.entered_amount) : "";
+  const paidAmount = api.paid_amount ? priceDigits(api.paid_amount) : "";
+  const purchaseDate = api.purchase_at
+    ? expensePurchaseDay(api.purchase_at)
+    : "";
+  return {
+    step: api.step === 1 ? 1 : 0,
+    amount,
+    categoryId: api.category_id ?? "",
+    title: api.title ?? "",
+    purchaseDate,
+    paidAmount: api.paid_all ? "" : paidAmount,
+    paidAll: api.paid_all,
+    accountId: api.account_id ?? "",
+    providerId: api.provider_id ?? "",
+    dueOn: api.due_on ?? "",
+    notes: api.notes ?? "",
+    hasFile: Boolean(api.original_filename),
+    ...(api.original_filename ? { fileName: api.original_filename } : {}),
+    ...(api.file_size !== null ? { fileSize: api.file_size } : {}),
+  };
 }
 
-/**
- * Remove one account's draft in one organization; the storage key goes when
- * no drafts remain.
- */
-export function clearExpenseDraft(
-  storage: DraftStorage,
-  orgId: string,
-  userId: string,
-): void {
-  if (!orgId || isSignedOut()) return;
-  const drafts = readAll(storage, orgId);
-  if (!(userId in drafts)) return;
-  delete drafts[userId];
-  try {
-    if (Object.keys(drafts).length === 0) {
-      storage.removeItem(expenseDraftKey(orgId));
-    } else {
-      storage.setItem(expenseDraftKey(orgId), JSON.stringify(drafts));
-    }
-  } catch {
-    // A failed cleanup is not worth failing the screen for.
-  }
+function normalizedAmounts(draft: ExpenseWizardDraft) {
+  const amountDigits = priceDigits(draft.amount);
+  const amountNum = Number.parseInt(amountDigits, 10) || 0;
+  const paidDigits = draft.paidAll
+    ? amountDigits
+    : priceDigits(draft.paidAmount);
+  const paidNum = Number.parseInt(paidDigits, 10) || 0;
+  return { amountNum, paidNum };
+}
+
+/** JSON payload for creating or updating a server draft without a new file. */
+export function draftToJsonInput(
+  draft: ExpenseWizardDraft,
+  options: { removeFile?: boolean } = {},
+): ExpenseDraftInput {
+  const { amountNum, paidNum } = normalizedAmounts(draft);
+  return {
+    step: draft.step,
+    title: draft.title.trim() || null,
+    category_id: draft.categoryId || null,
+    amount: amountNum > 0 ? String(amountNum) : null,
+    purchase_at: draft.purchaseDate
+      ? purchaseInstantForDay(draft.purchaseDate)
+      : null,
+    account_id: draft.accountId || null,
+    provider_id: draft.providerId || null,
+    paid_amount: paidNum > 0 ? String(paidNum) : null,
+    payment_method: paidNum > 0 ? "cash" : null,
+    paid_all: draft.paidAll,
+    due_on: draft.dueOn || null,
+    notes: draft.notes.trim() || null,
+    ...(options.removeFile ? { remove_file: true } : {}),
+  };
+}
+
+/** Multipart payload for creating or updating a server draft with a file upload. */
+export function draftToMultipartInput(
+  draft: ExpenseWizardDraft,
+  file: File,
+): ExpenseDraftMultipartInput {
+  const { amountNum, paidNum } = normalizedAmounts(draft);
+  return {
+    file,
+    step: draft.step,
+    title: draft.title.trim(),
+    ...(draft.categoryId ? { category_id: draft.categoryId } : {}),
+    amount: amountNum > 0 ? String(amountNum) : "",
+    purchase_at: draft.purchaseDate
+      ? purchaseInstantForDay(draft.purchaseDate)
+      : "",
+    account_id: draft.accountId,
+    provider_id: draft.providerId,
+    paid_amount: paidNum > 0 ? String(paidNum) : "",
+    ...(paidNum > 0 ? { payment_method: "cash" as const } : {}),
+    paid_all: draft.paidAll,
+    due_on: draft.dueOn,
+    notes: draft.notes.trim(),
+  };
+}
+
+/** Full posting payload sent to `POST /expenses/drafts/:id/post`. */
+export function draftToPostInput(
+  draft: ExpenseWizardDraft,
+): ExpenseDraftPostInput {
+  const { amountNum, paidNum } = normalizedAmounts(draft);
+  const showDueDate = amountNum > 0 && paidNum < amountNum;
+  return {
+    title: draft.title.trim() || null,
+    category_id: draft.categoryId || null,
+    amount: amountNum > 0 ? String(amountNum) : null,
+    purchase_at: draft.purchaseDate
+      ? purchaseInstantForDay(draft.purchaseDate)
+      : null,
+    account_id: draft.accountId || null,
+    provider_id: draft.providerId || null,
+    paid_amount: paidNum > 0 ? String(paidNum) : null,
+    payment_method: paidNum > 0 ? "cash" : null,
+    due_on: showDueDate && draft.dueOn ? draft.dueOn : null,
+    notes: draft.notes.trim() || null,
+  };
 }

@@ -360,6 +360,7 @@ export type Expense = {
      * Revision number of the latest revision; send it back as expected_version to refuse a stale edit
      */
     version: number;
+    record_status?: 'draft' | 'posted';
     title?: string | null;
     category_id: string;
     category_name_fa: string;
@@ -628,6 +629,103 @@ export type ExpenseRevisionPage = {
     page: number;
     page_size: number;
     total: number;
+};
+
+export type ExpenseDraft = {
+    id: string;
+    record_status: 'draft';
+    title?: string | null;
+    category_id: string | null;
+    category_name_fa: string | null;
+    category_name_en: string | null;
+    currency_code: string;
+    currency_label: string;
+    denomination: string;
+    entered_amount: string | null;
+    amount_minor_units: string | null;
+    due_on: string | null;
+    account_id: string | null;
+    account_name: string | null;
+    provider_id: string | null;
+    provider_name: string | null;
+    paid_amount?: string | null;
+    payment_method?: 'cash' | 'card' | 'transfer' | 'cheque' | 'other' | null;
+    paid_at?: string | null;
+    paid_all: boolean;
+    step: 0 | 1;
+    quantity?: string | null;
+    quantity_unit?: 'kg' | 'g' | 'l' | 'ml' | 'count' | 'pack' | null;
+    notes?: string | null;
+    extras?: {
+        [key: string]: unknown;
+    };
+    lines?: Array<ExpenseLine>;
+    purchase_at: string | null;
+    uploader_subject: string;
+    uploader_name: string;
+    original_filename: string | null;
+    media_type: string | null;
+    file_size: number | null;
+    stale: boolean;
+    is_older_than_30_days: boolean;
+    created_at: string;
+    updated_at: string;
+};
+
+export type ExpenseDraftPage = {
+    items: Array<ExpenseDraft>;
+    page: number;
+    page_size: number;
+    total: number;
+};
+
+export type ExpenseDraftInput = {
+    title?: string | null;
+    category_id?: string | null;
+    amount?: string | null;
+    quantity?: string | null;
+    quantity_unit?: 'kg' | 'g' | 'l' | 'ml' | 'count' | 'pack' | null;
+    notes?: string | null;
+    purchase_at?: string | null;
+    due_on?: string | null;
+    account_id?: string | null;
+    provider_id?: string | null;
+    paid_amount?: string | null;
+    payment_method?: 'cash' | 'card' | 'transfer' | 'cheque' | 'other' | null;
+    paid_at?: string | null;
+    paid_all?: boolean;
+    step?: 0 | 1;
+    extras?: {
+        [key: string]: unknown;
+    };
+    lines?: Array<ExpenseLineInput>;
+    remove_file?: boolean;
+};
+
+export type ExpenseDraftMultipartInput = {
+    title?: string;
+    category_id?: string;
+    amount?: string;
+    quantity?: string;
+    quantity_unit?: 'kg' | 'g' | 'l' | 'ml' | 'count' | 'pack';
+    notes?: string;
+    purchase_at?: string;
+    due_on?: string;
+    account_id?: string;
+    provider_id?: string;
+    paid_amount?: string;
+    payment_method?: 'cash' | 'card' | 'transfer' | 'cheque' | 'other';
+    paid_at?: string;
+    paid_all?: boolean;
+    step?: 0 | 1;
+    extras?: string;
+    lines?: string;
+    remove_file?: boolean;
+    file?: Blob | File;
+};
+
+export type ExpenseDraftPostInput = ExpenseDraftInput & {
+    idempotency_key?: string | null;
 };
 
 export type IamPermissionGroup = {
@@ -4117,6 +4215,280 @@ export type CreateExpenseResponses = {
 };
 
 export type CreateExpenseResponse = CreateExpenseResponses[keyof CreateExpenseResponses];
+
+export type ListExpenseDraftsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * One-based page number; defaults to 1.
+         */
+        page?: number;
+        /**
+         * Page size; defaults to 50 and is capped at 100.
+         */
+        page_size?: number;
+        /**
+         * When true, return only the caller's own open drafts.
+         */
+        mine?: boolean;
+        /**
+         * When true, return only drafts older than 30 days.
+         */
+        stale?: boolean;
+    };
+    url: '/api/v1/expenses/drafts';
+};
+
+export type ListExpenseDraftsErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type ListExpenseDraftsError = ListExpenseDraftsErrors[keyof ListExpenseDraftsErrors];
+
+export type ListExpenseDraftsResponses = {
+    /**
+     * Expense draft page
+     */
+    200: ExpenseDraftPage;
+};
+
+export type ListExpenseDraftsResponse = ListExpenseDraftsResponses[keyof ListExpenseDraftsResponses];
+
+export type CreateExpenseDraftData = {
+    body: ExpenseDraftInput;
+    path?: never;
+    query?: never;
+    url: '/api/v1/expenses/drafts';
+};
+
+export type CreateExpenseDraftErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    413: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    415: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type CreateExpenseDraftError = CreateExpenseDraftErrors[keyof CreateExpenseDraftErrors];
+
+export type CreateExpenseDraftResponses = {
+    /**
+     * Expense draft created.
+     */
+    201: ExpenseDraft;
+};
+
+export type CreateExpenseDraftResponse = CreateExpenseDraftResponses[keyof CreateExpenseDraftResponses];
+
+export type DeleteExpenseDraftData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/expenses/drafts/{id}';
+};
+
+export type DeleteExpenseDraftErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type DeleteExpenseDraftError = DeleteExpenseDraftErrors[keyof DeleteExpenseDraftErrors];
+
+export type DeleteExpenseDraftResponses = {
+    /**
+     * Draft deleted and audited.
+     */
+    204: void;
+};
+
+export type DeleteExpenseDraftResponse = DeleteExpenseDraftResponses[keyof DeleteExpenseDraftResponses];
+
+export type GetExpenseDraftData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/expenses/drafts/{id}';
+};
+
+export type GetExpenseDraftErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type GetExpenseDraftError = GetExpenseDraftErrors[keyof GetExpenseDraftErrors];
+
+export type GetExpenseDraftResponses = {
+    /**
+     * Expense draft.
+     */
+    200: ExpenseDraft;
+};
+
+export type GetExpenseDraftResponse = GetExpenseDraftResponses[keyof GetExpenseDraftResponses];
+
+export type UpdateExpenseDraftData = {
+    body: ExpenseDraftInput;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/expenses/drafts/{id}';
+};
+
+export type UpdateExpenseDraftErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type UpdateExpenseDraftError = UpdateExpenseDraftErrors[keyof UpdateExpenseDraftErrors];
+
+export type UpdateExpenseDraftResponses = {
+    /**
+     * Updated expense draft.
+     */
+    200: ExpenseDraft;
+};
+
+export type UpdateExpenseDraftResponse = UpdateExpenseDraftResponses[keyof UpdateExpenseDraftResponses];
+
+export type DownloadExpenseDraftFileData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/expenses/drafts/{id}/file';
+};
+
+export type DownloadExpenseDraftFileErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type DownloadExpenseDraftFileError = DownloadExpenseDraftFileErrors[keyof DownloadExpenseDraftFileErrors];
+
+export type DownloadExpenseDraftFileResponses = {
+    /**
+     * Draft file bytes.
+     */
+    200: Blob | File;
+};
+
+export type DownloadExpenseDraftFileResponse = DownloadExpenseDraftFileResponses[keyof DownloadExpenseDraftFileResponses];
+
+export type PostExpenseDraftData = {
+    body?: ExpenseDraftPostInput;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/expenses/drafts/{id}/post';
+};
+
+export type PostExpenseDraftErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    409: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type PostExpenseDraftError = PostExpenseDraftErrors[keyof PostExpenseDraftErrors];
+
+export type PostExpenseDraftResponses = {
+    /**
+     * Expense posted from draft.
+     */
+    200: Expense;
+};
+
+export type PostExpenseDraftResponse = PostExpenseDraftResponses[keyof PostExpenseDraftResponses];
 
 export type ExportExpensesCsvData = {
     body?: never;

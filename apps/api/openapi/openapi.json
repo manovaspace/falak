@@ -1096,6 +1096,13 @@
               "null"
             ]
           },
+          "record_status": {
+            "enum": [
+              "draft",
+              "posted"
+            ],
+            "type": "string"
+          },
           "remaining_entered_amount": {
             "description": "Remaining Toman decimal; never negative",
             "type": "string"
@@ -1227,6 +1234,516 @@
           }
         },
         "type": "object"
+      },
+      "ExpenseDraft": {
+        "properties": {
+          "account_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "account_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "amount_minor_units": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "category_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "category_name_en": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "category_name_fa": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "currency_code": {
+            "type": "string"
+          },
+          "currency_label": {
+            "type": "string"
+          },
+          "denomination": {
+            "type": "string"
+          },
+          "due_on": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "entered_amount": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "extras": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "file_size": {
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "is_older_than_30_days": {
+            "type": "boolean"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/ExpenseLine"
+            },
+            "type": "array"
+          },
+          "media_type": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "notes": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "original_filename": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "paid_all": {
+            "type": "boolean"
+          },
+          "paid_amount": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "paid_at": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "payment_method": {
+            "enum": [
+              "cash",
+              "card",
+              "transfer",
+              "cheque",
+              "other",
+              null
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "provider_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "provider_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "purchase_at": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "quantity": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "quantity_unit": {
+            "enum": [
+              "kg",
+              "g",
+              "l",
+              "ml",
+              "count",
+              "pack",
+              null
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "record_status": {
+            "enum": [
+              "draft"
+            ],
+            "type": "string"
+          },
+          "stale": {
+            "type": "boolean"
+          },
+          "step": {
+            "enum": [
+              0,
+              1
+            ],
+            "type": "integer"
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "updated_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "uploader_name": {
+            "type": "string"
+          },
+          "uploader_subject": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "record_status",
+          "category_id",
+          "category_name_fa",
+          "category_name_en",
+          "currency_code",
+          "currency_label",
+          "denomination",
+          "entered_amount",
+          "amount_minor_units",
+          "due_on",
+          "account_id",
+          "account_name",
+          "provider_id",
+          "provider_name",
+          "paid_all",
+          "step",
+          "purchase_at",
+          "uploader_subject",
+          "uploader_name",
+          "original_filename",
+          "media_type",
+          "file_size",
+          "stale",
+          "is_older_than_30_days",
+          "created_at",
+          "updated_at"
+        ],
+        "type": "object"
+      },
+      "ExpenseDraftInput": {
+        "properties": {
+          "account_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "amount": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "category_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "due_on": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "extras": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/ExpenseLineInput"
+            },
+            "type": "array"
+          },
+          "notes": {
+            "maxLength": 10000,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "paid_all": {
+            "type": "boolean"
+          },
+          "paid_amount": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "paid_at": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "payment_method": {
+            "enum": [
+              "cash",
+              "card",
+              "transfer",
+              "cheque",
+              "other",
+              null
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "provider_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "purchase_at": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "quantity": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "quantity_unit": {
+            "enum": [
+              "kg",
+              "g",
+              "l",
+              "ml",
+              "count",
+              "pack",
+              null
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "remove_file": {
+            "type": "boolean"
+          },
+          "step": {
+            "enum": [
+              0,
+              1
+            ],
+            "type": "integer"
+          },
+          "title": {
+            "maxLength": 200,
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "ExpenseDraftMultipartInput": {
+        "properties": {
+          "account_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "amount": {
+            "type": "string"
+          },
+          "category_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "due_on": {
+            "type": "string"
+          },
+          "extras": {
+            "type": "string"
+          },
+          "file": {
+            "format": "binary",
+            "type": "string"
+          },
+          "lines": {
+            "type": "string"
+          },
+          "notes": {
+            "maxLength": 10000,
+            "type": "string"
+          },
+          "paid_all": {
+            "type": "boolean"
+          },
+          "paid_amount": {
+            "type": "string"
+          },
+          "paid_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "payment_method": {
+            "enum": [
+              "cash",
+              "card",
+              "transfer",
+              "cheque",
+              "other"
+            ],
+            "type": "string"
+          },
+          "provider_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "purchase_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "quantity": {
+            "type": "string"
+          },
+          "quantity_unit": {
+            "enum": [
+              "kg",
+              "g",
+              "l",
+              "ml",
+              "count",
+              "pack"
+            ],
+            "type": "string"
+          },
+          "remove_file": {
+            "type": "boolean"
+          },
+          "step": {
+            "enum": [
+              0,
+              1
+            ],
+            "type": "integer"
+          },
+          "title": {
+            "maxLength": 200,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "ExpenseDraftPage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ExpenseDraft"
+            },
+            "type": "array"
+          },
+          "page": {
+            "minimum": 1,
+            "type": "integer"
+          },
+          "page_size": {
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "total": {
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "page",
+          "page_size",
+          "total"
+        ],
+        "type": "object"
+      },
+      "ExpenseDraftPostInput": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/ExpenseDraftInput"
+          },
+          {
+            "properties": {
+              "idempotency_key": {
+                "maxLength": 64,
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "type": "object"
+          }
+        ]
       },
       "ExpenseFieldConfig": {
         "properties": {
@@ -7345,6 +7862,311 @@
           }
         },
         "summary": "Upload an expense and metadata"
+      }
+    },
+    "/api/v1/expenses/drafts": {
+      "get": {
+        "description": "Authors see their own drafts; holders of `finance.entries.read` see all organization drafts unless `mine=true` is passed. Drafts older than 30 days are flagged with `stale` and `is_older_than_30_days`.",
+        "operationId": "listExpenseDrafts",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Page"
+          },
+          {
+            "$ref": "#/components/parameters/PageSize"
+          },
+          {
+            "description": "When true, return only the caller's own open drafts.",
+            "in": "query",
+            "name": "mine",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "When true, return only drafts older than 30 days.",
+            "in": "query",
+            "name": "stale",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExpenseDraftPage"
+                }
+              }
+            },
+            "description": "Expense draft page"
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Invalid pagination"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "List open expense drafts"
+      },
+      "post": {
+        "operationId": "createExpenseDraft",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExpenseDraftInput"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/ExpenseDraftMultipartInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExpenseDraft"
+                }
+              }
+            },
+            "description": "Expense draft created."
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Invalid draft field"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Plan storage limit reached or missing permission"
+          },
+          "413": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "File exceeds configured size limit"
+          },
+          "415": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Unsupported file content"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Create a server-side expense draft with partial data and an optional attachment"
+      }
+    },
+    "/api/v1/expenses/drafts/{id}": {
+      "delete": {
+        "operationId": "deleteExpenseDraft",
+        "responses": {
+          "204": {
+            "description": "Draft deleted and audited."
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Forbidden for non-author without finance.entries.write"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Draft not found"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Delete an expense draft (author or manager); deletion is audited"
+      },
+      "get": {
+        "operationId": "getExpenseDraft",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExpenseDraft"
+                }
+              }
+            },
+            "description": "Expense draft."
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Forbidden for non-author without finance.entries.read"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Draft not found"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Fetch one expense draft (author or holder of finance.entries.read)"
+      },
+      "parameters": [
+        {
+          "in": "path",
+          "name": "id",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "type": "string"
+          }
+        }
+      ],
+      "put": {
+        "operationId": "updateExpenseDraft",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExpenseDraftInput"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/ExpenseDraftMultipartInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExpenseDraft"
+                }
+              }
+            },
+            "description": "Updated expense draft."
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Invalid draft field"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Forbidden for non-author without finance.entries.write"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Draft not found"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Update an expense draft with partial data or attachment replacement (author or manager)"
+      }
+    },
+    "/api/v1/expenses/drafts/{id}/file": {
+      "get": {
+        "operationId": "downloadExpenseDraftFile",
+        "responses": {
+          "200": {
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Draft file bytes."
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Forbidden for non-author without finance.entries.read"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Draft or file not found"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Download the file attached to an expense draft"
+      },
+      "parameters": [
+        {
+          "in": "path",
+          "name": "id",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "type": "string"
+          }
+        }
+      ]
+    },
+    "/api/v1/expenses/drafts/{id}/post": {
+      "parameters": [
+        {
+          "in": "path",
+          "name": "id",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "type": "string"
+          }
+        }
+      ],
+      "post": {
+        "operationId": "postExpenseDraft",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExpenseDraftPostInput"
+              }
+            }
+          },
+          "required": false
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Expense"
+                }
+              }
+            },
+            "description": "Expense posted from draft."
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Validation failed for posting"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Plan limit reached or missing permission"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Draft not found"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Idempotency key conflict"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Validate full posted expense rules and post an open draft"
       }
     },
     "/api/v1/expenses/export.csv": {

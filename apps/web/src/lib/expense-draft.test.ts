@@ -1,41 +1,23 @@
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
 import { describe, it } from "node:test";
-import { clearSignedOut, markSignedOut } from "./drafts";
+import type { ExpenseDraft as ApiExpenseDraft } from "@falak/core/api/generated";
 import {
-  clearExpenseDraft,
-  type DraftStorage,
-  draftForStorage,
+  draftFromApi,
+  draftToJsonInput,
+  draftToMultipartInput,
+  draftToPostInput,
   type ExpenseWizardDraft,
-  expenseDraftKey,
   isEmptyExpenseDraft,
-  MAX_DRAFT_IMAGE_CHARS,
-  readExpenseDraft,
-  writeExpenseDraft,
 } from "./expense-draft";
 
-const ORG = "org-1";
-const KEY = expenseDraftKey(ORG);
-
-function memoryStorage(): DraftStorage & { data: Map<string, string> } {
-  const data = new Map<string, string>();
-  return {
-    data,
-    getItem: (key) => data.get(key) ?? null,
-    setItem: (key, value) => {
-      data.set(key, value);
-    },
-    removeItem: (key) => {
-      data.delete(key);
-    },
-  };
-}
-
-const draft = (
+const wizardDraft = (
   overrides: Partial<ExpenseWizardDraft> = {},
 ): ExpenseWizardDraft => ({
   step: 1,
   amount: "250000",
-  categoryId: "ingredients",
+  categoryId: "c1111111-1111-1111-1111-111111111111",
   title: "بازار",
   purchaseDate: "2026-11-01",
   paidAmount: "100000",
@@ -44,179 +26,125 @@ const draft = (
   providerId: "provider-1",
   dueOn: "2026-11-08",
   notes: "سبزی و میوه",
+  hasFile: false,
   ...overrides,
 });
 
-describe("expense draft storage", () => {
-  it("restores the draft saved for the same account", () => {
-    const storage = memoryStorage();
-    assert.equal(writeExpenseDraft(storage, ORG, "u1", draft()), true);
-    assert.deepEqual(readExpenseDraft(storage, ORG, "u1"), draft());
-  });
+const serverDraft = (
+  overrides: Partial<ApiExpenseDraft> = {},
+): ApiExpenseDraft => ({
+  id: "d1111111-1111-1111-1111-111111111111",
+  record_status: "draft",
+  title: "بازار",
+  category_id: "c1111111-1111-1111-1111-111111111111",
+  category_name_fa: "مواد اولیه",
+  category_name_en: "Ingredients",
+  currency_code: "IRR",
+  currency_label: "Rial",
+  denomination: "toman",
+  entered_amount: "250000",
+  amount_minor_units: "2500000",
+  due_on: "2026-11-08",
+  account_id: "account-1",
+  account_name: "Reza — Melli",
+  provider_id: "provider-1",
+  provider_name: "Amin",
+  paid_amount: "100000",
+  payment_method: "cash",
+  paid_at: null,
+  paid_all: false,
+  step: 1,
+  notes: "سبزی و میوه",
+  purchase_at: "2026-11-01T12:00:00Z",
+  uploader_subject: "u1",
+  uploader_name: "Ali",
+  original_filename: null,
+  media_type: null,
+  file_size: null,
+  stale: false,
+  is_older_than_30_days: false,
+  created_at: "2026-11-01T10:00:00Z",
+  updated_at: "2026-11-01T10:05:00Z",
+  ...overrides,
+});
 
-  it("keeps one draft per account", () => {
-    const storage = memoryStorage();
-    writeExpenseDraft(storage, ORG, "u1", draft({ title: "one" }));
-    writeExpenseDraft(storage, ORG, "u2", draft({ title: "two" }));
-    assert.equal(readExpenseDraft(storage, ORG, "u1")?.title, "one");
-    assert.equal(readExpenseDraft(storage, ORG, "u2")?.title, "two");
-  });
-
-  it("keeps organizations apart: another organization sees no draft", () => {
-    const storage = memoryStorage();
-    writeExpenseDraft(storage, "org-1", "u1", draft({ title: "one" }));
-    assert.equal(readExpenseDraft(storage, "org-2", "u1"), null);
-    assert.equal(readExpenseDraft(storage, "org-1", "u1")?.title, "one");
-    assert.notEqual(expenseDraftKey("org-1"), expenseDraftKey("org-2"));
-  });
-
-  it("neither reads nor writes without an organization id", () => {
-    const storage = memoryStorage();
-    assert.equal(writeExpenseDraft(storage, "", "u1", draft()), false);
-    assert.equal(readExpenseDraft(storage, "", "u1"), null);
-    clearExpenseDraft(storage, "", "u1");
-    assert.equal(storage.data.size, 0);
-  });
-
-  it("returns null when nothing is stored or the JSON is corrupt", () => {
-    const storage = memoryStorage();
-    assert.equal(readExpenseDraft(storage, ORG, "u1"), null);
-    storage.setItem(KEY, "{not json");
-    assert.equal(readExpenseDraft(storage, ORG, "u1"), null);
-    storage.setItem(KEY, "[]");
-    assert.equal(readExpenseDraft(storage, ORG, "u1"), null);
-  });
-
-  it("ignores malformed entries and keeps valid ones", () => {
-    const storage = memoryStorage();
-    storage.setItem(
-      KEY,
-      JSON.stringify({ bad: "nope", good: { amount: "10" } }),
+describe("server expense draft mapping", () => {
+  it("never uses localStorage in expense-draft.ts", () => {
+    const src = fs.readFileSync(
+      path.resolve(__dirname, "./expense-draft.ts"),
+      "utf-8",
     );
-    assert.equal(readExpenseDraft(storage, ORG, "bad"), null);
-    assert.equal(readExpenseDraft(storage, ORG, "good")?.amount, "10");
-    assert.equal(readExpenseDraft(storage, ORG, "good")?.paidAll, false);
-    assert.equal(readExpenseDraft(storage, ORG, "good")?.paidAmount, "");
-    assert.equal(readExpenseDraft(storage, ORG, "good")?.accountId, "");
-    assert.equal(readExpenseDraft(storage, ORG, "good")?.step, 0);
+    assert.equal(src.includes("localStorage"), false);
+    assert.equal(src.includes("DraftStorage"), false);
   });
 
-  it("reads drafts saved under the old payer and receiver names", () => {
-    // Drafts written before the rename kept payerAccountId/receiverId; the
-    // reader maps them to accountId/providerId so in-progress drafts survive.
-    const storage = memoryStorage();
-    storage.setItem(
-      KEY,
-      JSON.stringify({
-        legacy: {
-          amount: "10",
-          payerAccountId: "account-7",
-          receiverId: "provider-7",
-        },
+  it("maps a server draft into wizard form state", () => {
+    const mapped = draftFromApi(
+      serverDraft({
+        original_filename: "receipt.jpg",
+        file_size: 4096,
       }),
     );
-    const restored = readExpenseDraft(storage, ORG, "legacy");
-    assert.equal(restored?.accountId, "account-7");
-    assert.equal(restored?.providerId, "provider-7");
-  });
-
-  it("prefers the new field names when both are present", () => {
-    const storage = memoryStorage();
-    storage.setItem(
-      KEY,
-      JSON.stringify({
-        mixed: { accountId: "new", payerAccountId: "old" },
+    assert.deepEqual(
+      mapped,
+      wizardDraft({
+        hasFile: true,
+        fileName: "receipt.jpg",
+        fileSize: 4096,
       }),
     );
-    assert.equal(readExpenseDraft(storage, ORG, "mixed")?.accountId, "new");
   });
 
-  it("clears only one account and removes the key when it was the last", () => {
-    const storage = memoryStorage();
-    writeExpenseDraft(storage, ORG, "u1", draft());
-    writeExpenseDraft(storage, ORG, "u2", draft());
-    clearExpenseDraft(storage, ORG, "u1");
-    assert.equal(readExpenseDraft(storage, ORG, "u1"), null);
-    assert.notEqual(readExpenseDraft(storage, ORG, "u2"), null);
-    clearExpenseDraft(storage, ORG, "u2");
-    assert.equal(storage.data.has(KEY), false);
-  });
-
-  it("reports a refused write instead of throwing", () => {
-    const storage: DraftStorage = {
-      getItem: () => null,
-      setItem: () => {
-        throw new Error("quota");
-      },
-      removeItem: () => undefined,
-    };
-    assert.equal(writeExpenseDraft(storage, ORG, "u1", draft()), false);
-  });
-
-  it("keeps a small photo and drops one over the budget", () => {
-    const storage = memoryStorage();
-    writeExpenseDraft(
-      storage,
-      ORG,
-      "u1",
-      draft({ imageData: "data:image/png;base64,AAAA", imageSize: 3 }),
+  it("clears paidAmount in wizard state when paid_all is true", () => {
+    const mapped = draftFromApi(
+      serverDraft({ paid_all: true, paid_amount: "250000" }),
     );
-    assert.equal(
-      readExpenseDraft(storage, ORG, "u1")?.imageData,
-      "data:image/png;base64,AAAA",
-    );
-
-    const huge = draftForStorage(
-      draft({ imageData: "x".repeat(MAX_DRAFT_IMAGE_CHARS + 1) }),
-    );
-    assert.equal(huge.imageData, undefined);
-    assert.equal(huge.amount, "250000");
+    assert.equal(mapped.paidAll, true);
+    assert.equal(mapped.paidAmount, "");
   });
 
-  it("keeps the payment fields and the paid-in-full box across a reload", () => {
-    const storage = memoryStorage();
-    writeExpenseDraft(
-      storage,
-      ORG,
-      "u1",
-      draft({ paidAmount: "", paidAll: true, accountId: "account-9" }),
+  it("builds JSON input with explicit nulls for cleared optional fields", () => {
+    const input = draftToJsonInput(
+      wizardDraft({
+        amount: "",
+        title: "",
+        notes: "",
+        paidAmount: "",
+        accountId: "",
+        providerId: "",
+        dueOn: "",
+      }),
+      { removeFile: true },
     );
-    const restored = readExpenseDraft(storage, ORG, "u1");
-    assert.equal(restored?.paidAll, true);
-    assert.equal(restored?.accountId, "account-9");
-    assert.equal(restored?.providerId, "provider-1");
+    assert.equal(input.amount, null);
+    assert.equal(input.title, null);
+    assert.equal(input.paid_amount, null);
+    assert.equal(input.payment_method, null);
+    assert.equal(input.remove_file, true);
   });
 
-  it("drops the retired pay-now/pay-later choice from stored drafts", () => {
-    const storage = memoryStorage();
-    storage.setItem(
-      KEY,
-      JSON.stringify({ u1: { amount: "10", paymentChoice: "later" } }),
+  it("builds multipart input when a file is attached", () => {
+    const file = new File([new Uint8Array([1, 2, 3])], "r.png", {
+      type: "image/png",
+    });
+    const input = draftToMultipartInput(wizardDraft({ paidAll: true }), file);
+    assert.equal(input.file, file);
+    assert.equal(input.paid_amount, "250000");
+    assert.equal(input.paid_all, true);
+  });
+
+  it("omits due_on in post payload when paid in full", () => {
+    const input = draftToPostInput(
+      wizardDraft({ paidAll: true, dueOn: "2026-11-08" }),
     );
-    const restored = readExpenseDraft(storage, ORG, "u1");
-    assert.equal(restored?.amount, "10");
-    assert.equal("paymentChoice" in (restored ?? {}), false);
+    assert.equal(input.paid_amount, "250000");
+    assert.equal(input.due_on, null);
   });
 
-  it("writes nothing after sign-out and saves again after sign-in", () => {
-    const storage = memoryStorage();
-    try {
-      markSignedOut();
-      assert.equal(writeExpenseDraft(storage, ORG, "u1", draft()), false);
-      assert.equal(storage.data.size, 0);
-
-      clearSignedOut();
-      assert.equal(writeExpenseDraft(storage, ORG, "u1", draft()), true);
-      assert.notEqual(readExpenseDraft(storage, ORG, "u1"), null);
-    } finally {
-      clearSignedOut();
-    }
-  });
-
-  it("treats a draft with no text, money or photo as empty", () => {
+  it("treats a draft with no text, money or file as empty", () => {
     assert.equal(
       isEmptyExpenseDraft(
-        draft({
+        wizardDraft({
           amount: "",
           title: "",
           notes: "",
@@ -224,21 +152,23 @@ describe("expense draft storage", () => {
           paidAmount: "",
           accountId: "",
           providerId: "",
+          hasFile: false,
         }),
       ),
       true,
     );
-    assert.equal(isEmptyExpenseDraft(draft({ amount: "" })), false);
+    assert.equal(isEmptyExpenseDraft(wizardDraft({ amount: "" })), false);
     assert.equal(
       isEmptyExpenseDraft(
-        draft({
+        wizardDraft({
           amount: "",
           title: "",
           notes: "",
           dueOn: "",
-          paidAmount: "5",
+          paidAmount: "",
           accountId: "",
           providerId: "",
+          hasFile: true,
         }),
       ),
       false,
