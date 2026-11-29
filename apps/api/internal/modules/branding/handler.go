@@ -69,18 +69,25 @@ func (h Handler) update(c fiber.Ctx) error {
 		DisplayName *string `json:"display_name"`
 		Primary     *string `json:"primary"`
 		Accent      *string `json:"accent"`
+		Seed        *struct {
+			Primary *string `json:"primary"`
+		} `json:"seed"`
 	}
 	if err := c.Bind().Body(&request); err != nil {
 		return middleware.RespondError(c, fiber.StatusBadRequest, apierr.InvalidBranding, "branding body is invalid")
 	}
-	if request.Primary == nil || strings.TrimSpace(*request.Primary) == "" {
+	rawPrimary := request.Primary
+	if (rawPrimary == nil || strings.TrimSpace(*rawPrimary) == "") && request.Seed != nil {
+		rawPrimary = request.Seed.Primary
+	}
+	if rawPrimary == nil || strings.TrimSpace(*rawPrimary) == "" {
 		return middleware.RespondError(c, fiber.StatusBadRequest, apierr.PrimaryRequired, "primary is required")
 	}
 	displayName, err := normalizeDisplayName(request.DisplayName)
 	if err != nil {
 		return middleware.RespondError(c, fiber.StatusBadRequest, apierr.InvalidDisplayName, err.Error())
 	}
-	palette, err := BuildPalette(*request.Primary, request.Accent)
+	palette, err := BuildPalette(*rawPrimary, request.Accent)
 	if err != nil {
 		return paletteError(c, err)
 	}

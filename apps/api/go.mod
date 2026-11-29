@@ -11,7 +11,7 @@ require (
 	github.com/golang-jwt/jwt/v5 v5.3.1
 	github.com/google/uuid v1.6.0
 	github.com/jackc/pgx/v5 v5.13.0
-	github.com/manovaspace/orbit-auth v0.12.0
+	github.com/manovaspace/orbit-auth v0.12.1-0.20261129102636-e08465d71d34
 	github.com/manovaspace/orbit-kit v0.1.1
 	github.com/pressly/goose/v3 v3.30.2
 	go.opentelemetry.io/otel v1.47.0
@@ -56,7 +56,6 @@ require (
 	github.com/nats-io/nuid v1.0.1 // indirect
 	github.com/philhofer/fwd v1.2.1 // indirect
 	github.com/redis/go-redis/v9 v9.23.0 // indirect
-	github.com/sethvargo/go-retry v0.5.0 // indirect
 	github.com/shamaton/msgpack/v3 v3.2.8 // indirect
 	github.com/tinylib/msgp v1.6.5 // indirect
 	github.com/valyala/bytebufferpool v1.0.0 // indirect

@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strconv"
 	"strings"
@@ -11,6 +12,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/manovaspace/falak/apps/api/internal/models"
+	"github.com/manovaspace/falak/apps/api/internal/platform/database"
 	"github.com/manovaspace/falak/apps/api/internal/platform/pagination"
 	"github.com/manovaspace/falak/apps/api/internal/platform/planlimits"
 	"github.com/manovaspace/falak/apps/api/internal/sqlcgen"
@@ -23,6 +25,9 @@ type PostgresStore struct {
 	db       *sql.DB
 	queries  *sqlcgen.Queries
 	identity Identity
+	// sites reads and validates organization sites through the structure port
+	// without querying structure tables directly (ADR-052).
+	sites SiteReader
 	// limits refuses a write the organization's plan has no room for. nil
 	// admits every write; the production wiring always sets it (WithLimits).
 	limits planlimits.Limits
@@ -36,6 +41,12 @@ func NewPostgresStore(db *sql.DB, identityClient Identity) *PostgresStore {
 // store so the wiring reads in one expression.
 func (s *PostgresStore) WithLimits(limits planlimits.Limits) *PostgresStore {
 	s.limits = limits
+	return s
+}
+
+// WithSites wires the structure site port for location validation and demo seeding.
+func (s *PostgresStore) WithSites(sites SiteReader) *PostgresStore {
+	s.sites = sites
 	return s
 }
 
@@ -193,10 +204,11 @@ const locationListSource = ` FROM inventory.locations l` + locationStockedItems 
 	    search_norm(l.name_fa) LIKE '%' || search_norm($3) || '%' OR
 	    search_norm(l.name_en) LIKE '%' || search_norm($3) || '%' OR
 	    search_norm(l.code) LIKE '%' || search_norm($3) || '%')
-	  AND ($4::uuid[] IS NULL OR l.id = ANY($4::uuid[]))`
+	  AND ($4::uuid[] IS NULL OR l.id = ANY($4::uuid[]))
+	  AND ($6::uuid IS NULL OR l.site_id=$6)`
 
 const locationListSelection = `
-	SELECT l.id, l.parent_id, l.code, l.name_fa, l.name_en, l.type, l.path::text,
+	SELECT l.id, l.site_id, l.parent_id, l.code, l.name_fa, l.name_en, l.type, l.path::text,
 	       l.is_active, l.is_facility, l.zone_slug, l.class_slug,
 	       l.storage_capability, nlevel(l.path)-1, l.created_at, l.updated_at,
 	       COALESCE(li.item_count, 0)`
@@ -236,7 +248,7 @@ func stockVisibleAt(scope StockScope, locationID uuid.UUID) bool {
 
 func (s *PostgresStore) GetLocations(ctx context.Context, page pagination.Params, filter LocationFilters) (pagination.Result[models.Location], error) {
 	rows, total, err := s.pageRows(ctx, page, orgID(ctx), locationListSelection, locationListSource, locationOrder(filter),
-		filter.IsActive, escapeSearch(filter.Q), idListArg(filter.IDs), locationFilterArg(filter.Stock.RestrictLocations, filter.Stock.AllowedLocations))
+		filter.IsActive, escapeSearch(filter.Q), idListArg(filter.IDs), locationFilterArg(filter.Stock.RestrictLocations, filter.Stock.AllowedLocations), nullableUUIDArg(filter.SiteID))
 	if err != nil {
 		return pagination.Result[models.Location]{}, err
 	}
@@ -245,7 +257,7 @@ func (s *PostgresStore) GetLocations(ctx context.Context, page pagination.Params
 	for rows.Next() {
 		var item models.Location
 		var itemCount int
-		if err := rows.Scan(&item.ID, &item.ParentID, &item.Code, &item.NameFA, &item.NameEN, &item.Type, &item.Path, &item.IsActive, &item.IsFacility, &item.ZoneSlug, &item.ClassSlug, &item.StorageCapability, &item.Depth, &item.CreatedAt, &item.UpdatedAt, &itemCount); err != nil {
+		if err := rows.Scan(&item.ID, &item.SiteID, &item.ParentID, &item.Code, &item.NameFA, &item.NameEN, &item.Type, &item.Path, &item.IsActive, &item.IsFacility, &item.ZoneSlug, &item.ClassSlug, &item.StorageCapability, &item.Depth, &item.CreatedAt, &item.UpdatedAt, &itemCount); err != nil {
 			return pagination.Result[models.Location]{}, err
 		}
 		if stockVisibleAt(filter.Stock, item.ID) {
@@ -467,15 +479,44 @@ func (s *PostgresStore) ItemLogoOrg(ctx context.Context, slug string) (uuid.UUID
 // LocationExists reports whether a location belongs to the request's
 // organization. The identity module uses it to validate a scoped role
 // assignment without reading inventory tables.
+func nullableUUIDArg(id *uuid.UUID) any {
+	if id == nil {
+		return nil
+	}
+	return *id
+}
+
 func (s *PostgresStore) LocationExists(ctx context.Context, id uuid.UUID) (bool, error) {
 	var exists bool
 	err := s.db.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM inventory.locations WHERE id=$1 AND org_id=$2)`, id, orgID(ctx)).Scan(&exists)
 	return exists, err
 }
 
+// LocationSite resolves the owning site id of one location for structure's
+// SiteOfLocation containment port (ADR-052 / ADR-080).
+func (s *PostgresStore) LocationSite(ctx context.Context, id uuid.UUID) (uuid.UUID, bool, error) {
+	var siteID uuid.UUID
+	err := s.db.QueryRowContext(ctx, `SELECT site_id FROM inventory.locations WHERE id=$1 AND org_id=$2`, id, orgID(ctx)).Scan(&siteID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return uuid.Nil, false, nil
+	}
+	if err != nil {
+		return uuid.Nil, false, err
+	}
+	return siteID, true, nil
+}
+
+// HasActiveLocationsForSite answers structure's deactivation guard without
+// exposing inventory SQL to structure (ADR-052).
+func (s *PostgresStore) HasActiveLocationsForSite(ctx context.Context, siteID uuid.UUID) (bool, error) {
+	var exists bool
+	err := database.Conn(ctx, s.db).QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM inventory.locations WHERE org_id=$1 AND site_id=$2 AND is_active)`, orgID(ctx), siteID).Scan(&exists)
+	return exists, err
+}
+
 // SeedDemoData inserts the optional development catalog without resetting data.
 func (s *PostgresStore) SeedDemoData(ctx context.Context) error {
-	if err := seedDemoCatalog(ctx, s.db, nowUTC()); err != nil {
+	if err := seedDemoCatalogWithSites(ctx, s.db, s.sites, nowUTC()); err != nil {
 		return fmt.Errorf("seed demo inventory: %w", err)
 	}
 	return nil

@@ -4,9 +4,9 @@ import {
   Badge,
   Button,
   DevicePhoneMobileIcon,
+  Field,
   FieldMessage,
   Input,
-  Label,
   MailIcon,
   MsisdnInput,
   Skeleton,
@@ -394,10 +394,10 @@ export function LoginPage({
         </div>
       ) : (
         <form onSubmit={submit} className="flex w-full flex-col gap-4">
-          <div className="space-y-1.5">
-            <Label htmlFor="login-identifier">
-              {t(isMobile ? "phone" : "accountIdentifierLabel")}
-            </Label>
+          <Field
+            label={t(isMobile ? "phone" : "accountIdentifierLabel")}
+            htmlFor="login-identifier"
+          >
             {isMobile ? (
               <MsisdnInput
                 id="login-identifier"
@@ -438,7 +438,7 @@ export function LoginPage({
                 aria-describedby={identifierRefused ? ERROR_ID : undefined}
               />
             )}
-          </div>
+          </Field>
 
           <div className="space-y-1.5">
             <PasswordField

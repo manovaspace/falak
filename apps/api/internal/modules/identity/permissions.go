@@ -1,10 +1,142 @@
 package identity
 
 import (
+	"context"
+	"fmt"
 	"sort"
+	"sync"
 
 	authorization "github.com/manovaspace/orbit-auth/authorization"
 )
+
+// PermissionRisk classifies the impact of granting a permission. High and
+// critical permissions are flagged in the role editor and audit log.
+type PermissionRisk string
+
+const (
+	RiskLow      PermissionRisk = "low"
+	RiskMedium   PermissionRisk = "medium"
+	RiskHigh     PermissionRisk = "high"
+	RiskCritical PermissionRisk = "critical"
+)
+
+// ScopeType identifies where a permission grant can apply.
+type ScopeType string
+
+const (
+	ScopeOrg      ScopeType = "org"
+	ScopeSite     ScopeType = "site"
+	ScopeLocation ScopeType = "location"
+)
+
+// PermissionSpec declares one permission with its catalog metadata (IAM design
+// §3.1). Each module defines its specs in its own permissions.go and registers
+// them at startup.
+type PermissionSpec struct {
+	Key             authorization.Permission
+	Module          string
+	TitleFA         string
+	TitleEN         string
+	DescriptionFA   string
+	DescriptionEN   string
+	Risk            PermissionRisk
+	Scopes          []ScopeType
+	Implies         []authorization.Permission
+	RequiresModule  string
+	SensitiveFields []string
+	Privileged      bool
+}
+
+// Validate verifies that a permission spec carries required catalog metadata.
+func (s PermissionSpec) Validate() error {
+	if s.Key == "" {
+		return fmt.Errorf("permission key is required")
+	}
+	if s.Module == "" {
+		return fmt.Errorf("permission %q module is required", s.Key)
+	}
+	if s.TitleFA == "" || s.TitleEN == "" {
+		return fmt.Errorf("permission %q requires both fa and en titles", s.Key)
+	}
+	if s.DescriptionFA == "" || s.DescriptionEN == "" {
+		return fmt.Errorf("permission %q requires both fa and en descriptions", s.Key)
+	}
+	switch s.Risk {
+	case RiskLow, RiskMedium, RiskHigh, RiskCritical:
+	default:
+		return fmt.Errorf("permission %q has invalid risk %q", s.Key, s.Risk)
+	}
+	if len(s.Scopes) == 0 {
+		return fmt.Errorf("permission %q requires at least one scope", s.Key)
+	}
+	for _, scope := range s.Scopes {
+		switch scope {
+		case ScopeOrg, ScopeSite, ScopeLocation:
+		default:
+			return fmt.Errorf("permission %q has invalid scope %q", s.Key, scope)
+		}
+	}
+	return nil
+}
+
+// SupportsScope reports whether the permission may be granted at scopeType.
+// Organization-wide grants ("") are always allowed when ScopeOrg is supported.
+func (s PermissionSpec) SupportsScope(scopeType ScopeType) bool {
+	if scopeType == "" {
+		scopeType = ScopeOrg
+	}
+	for _, supported := range s.Scopes {
+		if supported == scopeType {
+			return true
+		}
+	}
+	return false
+}
+
+func clonePermissionSpec(s PermissionSpec) PermissionSpec {
+	if len(s.Scopes) > 0 {
+		s.Scopes = append([]ScopeType(nil), s.Scopes...)
+	}
+	if len(s.Implies) > 0 {
+		s.Implies = append([]authorization.Permission(nil), s.Implies...)
+	}
+	if len(s.SensitiveFields) > 0 {
+		s.SensitiveFields = append([]string(nil), s.SensitiveFields...)
+	}
+	return s
+}
+
+var (
+	registryMu    sync.RWMutex
+	registrySpecs []PermissionSpec
+)
+
+// RegisterPermissions adds module permission specs to the process-wide
+// catalog registry. Duplicate keys are caught when building the catalog.
+func RegisterPermissions(specs ...PermissionSpec) {
+	registryMu.Lock()
+	defer registryMu.Unlock()
+	for _, spec := range specs {
+		registrySpecs = append(registrySpecs, clonePermissionSpec(spec))
+	}
+}
+
+// RegisteredPermissions returns a deterministic, key-sorted copy of all
+// registered permission specs.
+func RegisteredPermissions() []PermissionSpec {
+	registryMu.RLock()
+	defer registryMu.RUnlock()
+	result := make([]PermissionSpec, 0, len(registrySpecs))
+	for _, spec := range registrySpecs {
+		result = append(result, clonePermissionSpec(spec))
+	}
+	sort.Slice(result, func(i, j int) bool { return result[i].Key < result[j].Key })
+	return result
+}
+
+func init() {
+	RegisterPermissions(identityPermissionSpecs...)
+}
 
 const (
 	RoleDeveloper   = authorization.Role("developer")
@@ -24,21 +156,21 @@ const (
 	PermInventoryAdjust        = authorization.Permission("inventory.adjust")
 	PermMovementsReadOwn       = authorization.Permission("movements.read.own")
 	PermMovementsReadAll       = authorization.Permission("movements.read.all")
-	PermExpensesRead           = authorization.Permission("expenses.read")
-	PermExpensesWrite          = authorization.Permission("expenses.write")
-	PermExpensesExport         = authorization.Permission("expenses.export")
+	PermFinanceEntriesRead     = authorization.Permission("finance.entries.read")
+	PermFinanceEntriesWrite    = authorization.Permission("finance.entries.write")
+	PermFinanceEntriesExport   = authorization.Permission("finance.entries.export")
 	// Recording and voiding a payment moves money; it is narrower than editing
 	// expense metadata so a future role can keep one without the other.
-	PermExpensesPaymentsRecord   = authorization.Permission("expenses.payments.record")
-	PermExpensesCategoriesManage = authorization.Permission("expenses.categories.manage")
-	// Version history: reading shows every change to a expense; restoring
+	PermFinancePaymentsRecord   = authorization.Permission("finance.payments.record")
+	PermFinanceCategoriesManage = authorization.Permission("finance.categories.manage")
+	// Version history: reading shows every change to an entry; restoring
 	// appends a new revision that copies an older one.
-	PermExpensesHistoryRead    = authorization.Permission("expenses.history.read")
-	PermExpensesHistoryRestore = authorization.Permission("expenses.history.restore")
-	PermUsersStaffManage       = authorization.Permission("users.staff.manage")
-	PermUsersAdminsManage      = authorization.Permission("users.admins.manage")
-	PermSystemManage           = authorization.Permission("system.manage")
-	PermReportsRead            = authorization.Permission("reports.read")
+	PermFinanceHistoryRead    = authorization.Permission("finance.history.read")
+	PermFinanceHistoryRestore = authorization.Permission("finance.history.restore")
+	PermUsersStaffManage      = authorization.Permission("users.staff.manage")
+	PermUsersAdminsManage     = authorization.Permission("users.admins.manage")
+	PermSystemManage          = authorization.Permission("system.manage")
+	PermReportsRead           = authorization.Permission("reports.read")
 	// People holds payroll and KPI records, so reading and changing them are one
 	// permission held by managers only. The People module is a subscription.
 	PermPeopleManage = authorization.Permission("people.manage")
@@ -55,47 +187,158 @@ const (
 	PermIAMRolesManage       = authorization.Permission("iam.roles.manage")
 	PermIAMAssignmentsManage = authorization.Permission("iam.assignments.manage")
 	PermIAMAuditRead         = authorization.Permission("iam.audit.read")
+	// Core organization structure: reading and managing sites («مرکز»).
+	PermStructureSitesRead   = authorization.Permission("structure.sites.read")
+	PermStructureSitesManage = authorization.Permission("structure.sites.manage")
 
-	// Legacy aliases
-	PermissionCatalogManage  = PermInventoryCatalogManage
-	PermissionInventoryRead  = PermInventoryCatalogRead
-	PermissionInventoryWrite = PermInventoryWrite
-	PermissionExpensesRead   = PermExpensesRead
-	PermissionExpensesWrite  = PermExpensesWrite
-	PermissionExpensesExport = PermExpensesExport
-	PermissionRolesManage    = PermUsersStaffManage
-	// PermissionExpensesPaymentsRecord guards recording and voiding payments.
-	PermissionExpensesPaymentsRecord = PermExpensesPaymentsRecord
+	// Legacy aliases (one-release compatibility)
+	PermissionCatalogManage          = PermInventoryCatalogManage
+	PermissionInventoryRead          = PermInventoryCatalogRead
+	PermissionInventoryWrite         = PermInventoryWrite
+	PermExpensesRead                 = PermFinanceEntriesRead
+	PermExpensesWrite                = PermFinanceEntriesWrite
+	PermExpensesExport               = PermFinanceEntriesExport
+	PermExpensesPaymentsRecord       = PermFinancePaymentsRecord
+	PermExpensesCategoriesManage     = PermFinanceCategoriesManage
+	PermExpensesHistoryRead          = PermFinanceHistoryRead
+	PermExpensesHistoryRestore       = PermFinanceHistoryRestore
+	PermissionExpensesRead           = PermFinanceEntriesRead
+	PermissionExpensesWrite          = PermFinanceEntriesWrite
+	PermissionExpensesExport         = PermFinanceEntriesExport
+	PermissionRolesManage            = PermUsersStaffManage
+	PermissionExpensesPaymentsRecord = PermFinancePaymentsRecord
 )
 
-// permissionSpecs is the product's permission catalog. A permission that is
-// not declared here is never granted, even if a role references it.
-var permissionSpecs = []authorization.PermissionSpec{
-	{Key: PermInventoryCatalogManage, Description: "Create and edit the inventory catalog"},
-	{Key: PermInventoryCatalogRead, Description: "Read the inventory catalog"},
-	{Key: PermInventoryWrite, Description: "Record inventory movements"},
-	{Key: PermInventoryBalanceRead, Description: "Read inventory balances"},
-	{Key: PermInventoryAdjust, Description: "Record inventory adjustments"},
-	{Key: PermMovementsReadOwn, Description: "Read the caller's movements"},
-	{Key: PermMovementsReadAll, Description: "Read all movements"},
-	{Key: PermExpensesRead, Description: "Read expenses"},
-	{Key: PermExpensesWrite, Description: "Create and edit expenses"},
-	{Key: PermExpensesExport, Description: "Export expenses"},
-	{Key: PermExpensesPaymentsRecord, Description: "Record and void expense payments"},
-	{Key: PermExpensesCategoriesManage, Description: "Create and manage expense categories"},
-	{Key: PermExpensesHistoryRead, Description: "Read expense version history"},
-	{Key: PermExpensesHistoryRestore, Description: "Restore an earlier expense version"},
-	{Key: PermUsersStaffManage, Description: "Assign staff roles"},
-	{Key: PermUsersAdminsManage, Description: "Assign admin and developer roles"},
-	{Key: PermSystemManage, Description: "Manage system settings"},
-	{Key: PermReportsRead, Description: "Read reports"},
-	{Key: PermPeopleManage, Description: "Read and change payroll and KPI records"},
-	{Key: PermSettingsBrandingManage, Description: "Change the organization's branding"},
-	{Key: PermSettingsModulesManage, Description: "Turn modules on or off and request plan upgrades"},
-	{Key: PermIAMRolesRead, Description: "Read the permission catalog, roles and assignments"},
-	{Key: PermIAMRolesManage, Description: "Create, edit and delete custom roles"},
-	{Key: PermIAMAssignmentsManage, Description: "Assign and revoke roles"},
-	{Key: PermIAMAuditRead, Description: "Read the access-change audit log"},
+// permissionAliases maps deprecated permission keys to their canonical keys
+// for one release (IAM design §3.1 "Renames").
+var permissionAliases = map[authorization.Permission]authorization.Permission{
+	"expenses.read":              PermFinanceEntriesRead,
+	"expenses.write":             PermFinanceEntriesWrite,
+	"expenses.export":            PermFinanceEntriesExport,
+	"expenses.payments.record":   PermFinancePaymentsRecord,
+	"expenses.categories.manage": PermFinanceCategoriesManage,
+	"expenses.history.read":      PermFinanceHistoryRead,
+	"expenses.history.restore":   PermFinanceHistoryRestore,
+}
+
+// CanonicalPermission resolves a one-release permission alias to its canonical
+// key, returning permission unchanged when it has no alias.
+func CanonicalPermission(permission authorization.Permission) authorization.Permission {
+	if canonical, ok := permissionAliases[permission]; ok {
+		return canonical
+	}
+	return permission
+}
+
+// CanonicalPermissions normalizes each permission through CanonicalPermission
+// and deduplicates while preserving first-seen order.
+func CanonicalPermissions(permissions []authorization.Permission) []authorization.Permission {
+	if len(permissions) == 0 {
+		return nil
+	}
+	seen := make(map[authorization.Permission]struct{}, len(permissions))
+	result := make([]authorization.Permission, 0, len(permissions))
+	for _, permission := range permissions {
+		canonical := CanonicalPermission(permission)
+		if _, dup := seen[canonical]; dup {
+			continue
+		}
+		seen[canonical] = struct{}{}
+		result = append(result, canonical)
+	}
+	return result
+}
+
+// identityPermissionSpecs declares the identity, user-admin, system and
+// legacy-reports permissions owned by the core identity module.
+var identityPermissionSpecs = []PermissionSpec{
+	{
+		Key:           PermUsersStaffManage,
+		Module:        "users",
+		TitleFA:       "تخصیص نقش کارکنان",
+		TitleEN:       "Assign staff roles",
+		DescriptionFA: "تخصیص نقش‌های کارکنان",
+		DescriptionEN: "Assign staff roles",
+		Risk:          RiskHigh,
+		Scopes:        []ScopeType{ScopeOrg},
+		Privileged:    true,
+	},
+	{
+		Key:           PermUsersAdminsManage,
+		Module:        "users",
+		TitleFA:       "تخصیص نقش مدیر",
+		TitleEN:       "Assign admin roles",
+		DescriptionFA: "تخصیص نقش‌های مدیر و توسعه‌دهنده",
+		DescriptionEN: "Assign admin and developer roles",
+		Risk:          RiskCritical,
+		Scopes:        []ScopeType{ScopeOrg},
+		Privileged:    true,
+	},
+	{
+		Key:           PermSystemManage,
+		Module:        "system",
+		TitleFA:       "مدیریت تنظیمات سیستم",
+		TitleEN:       "Manage system settings",
+		DescriptionFA: "مدیریت تنظیمات سیستم",
+		DescriptionEN: "Manage system settings",
+		Risk:          RiskCritical,
+		Scopes:        []ScopeType{ScopeOrg},
+		Privileged:    true,
+	},
+	{
+		Key:           PermReportsRead,
+		Module:        "reports",
+		TitleFA:       "مشاهده گزارش‌ها",
+		TitleEN:       "View reports",
+		DescriptionFA: "مشاهدهٔ گزارش‌ها",
+		DescriptionEN: "Read reports",
+		Risk:          RiskLow,
+		Scopes:        []ScopeType{ScopeOrg, ScopeSite},
+	},
+	{
+		Key:           PermIAMRolesRead,
+		Module:        "iam",
+		TitleFA:       "مشاهده نقش‌ها",
+		TitleEN:       "View roles and catalog",
+		DescriptionFA: "مشاهدهٔ فهرست دسترسی، نقش‌ها و انتساب‌ها",
+		DescriptionEN: "Read the permission catalog, roles and assignments",
+		Risk:          RiskLow,
+		Scopes:        []ScopeType{ScopeOrg, ScopeSite},
+	},
+	{
+		Key:           PermIAMRolesManage,
+		Module:        "iam",
+		TitleFA:       "مدیریت نقش‌ها",
+		TitleEN:       "Manage custom roles",
+		DescriptionFA: "ساخت، ویرایش و حذف نقش‌های سفارشی",
+		DescriptionEN: "Create, edit and delete custom roles",
+		Risk:          RiskCritical,
+		Scopes:        []ScopeType{ScopeOrg},
+		Implies:       []authorization.Permission{PermIAMRolesRead},
+		Privileged:    true,
+	},
+	{
+		Key:           PermIAMAssignmentsManage,
+		Module:        "iam",
+		TitleFA:       "تخصیص نقش",
+		TitleEN:       "Manage role assignments",
+		DescriptionFA: "تخصیص و لغو نقش‌ها",
+		DescriptionEN: "Assign and revoke roles",
+		Risk:          RiskCritical,
+		Scopes:        []ScopeType{ScopeOrg, ScopeSite},
+		Implies:       []authorization.Permission{PermIAMRolesRead},
+		Privileged:    true,
+	},
+	{
+		Key:           PermIAMAuditRead,
+		Module:        "iam",
+		TitleFA:       "مشاهده رویدادها",
+		TitleEN:       "View access audit log",
+		DescriptionFA: "مشاهدهٔ گزارش تغییرات دسترسی",
+		DescriptionEN: "Read the access-change audit log",
+		Risk:          RiskLow,
+		Scopes:        []ScopeType{ScopeOrg},
+	},
 }
 
 // adminRolePermissions is the shared grant set behind both Admin and Owner.
@@ -108,13 +351,13 @@ var adminRolePermissions = []authorization.Permission{
 	PermInventoryAdjust,
 	PermInventoryWrite,
 	PermMovementsReadAll,
-	PermExpensesRead,
-	PermExpensesWrite,
-	PermExpensesExport,
-	PermExpensesPaymentsRecord,
-	PermExpensesCategoriesManage,
-	PermExpensesHistoryRead,
-	PermExpensesHistoryRestore,
+	PermFinanceEntriesRead,
+	PermFinanceEntriesWrite,
+	PermFinanceEntriesExport,
+	PermFinancePaymentsRecord,
+	PermFinanceCategoriesManage,
+	PermFinanceHistoryRead,
+	PermFinanceHistoryRestore,
 	PermUsersStaffManage,
 	PermReportsRead,
 	PermPeopleManage,
@@ -123,6 +366,8 @@ var adminRolePermissions = []authorization.Permission{
 	PermIAMRolesManage,
 	PermIAMAssignmentsManage,
 	PermIAMAuditRead,
+	PermStructureSitesRead,
+	PermStructureSitesManage,
 }
 
 // systemRoleDefs are the five system roles seeded from code. Their grants are
@@ -140,13 +385,13 @@ var systemRoleDefs = []authorization.RoleDef{
 			PermInventoryWrite,
 			PermMovementsReadAll,
 			PermMovementsReadOwn,
-			PermExpensesRead,
-			PermExpensesWrite,
-			PermExpensesExport,
-			PermExpensesPaymentsRecord,
-			PermExpensesCategoriesManage,
-			PermExpensesHistoryRead,
-			PermExpensesHistoryRestore,
+			PermFinanceEntriesRead,
+			PermFinanceEntriesWrite,
+			PermFinanceEntriesExport,
+			PermFinancePaymentsRecord,
+			PermFinanceCategoriesManage,
+			PermFinanceHistoryRead,
+			PermFinanceHistoryRestore,
 			PermUsersStaffManage,
 			PermUsersAdminsManage,
 			PermSystemManage,
@@ -158,6 +403,8 @@ var systemRoleDefs = []authorization.RoleDef{
 			PermIAMRolesManage,
 			PermIAMAssignmentsManage,
 			PermIAMAuditRead,
+			PermStructureSitesRead,
+			PermStructureSitesManage,
 		},
 	},
 	{
@@ -206,10 +453,50 @@ func withPermission(permissions []authorization.Permission, extra authorization.
 	return append(result, extra)
 }
 
-// NewCatalog builds the immutable permission catalog. It is the single source
-// of truth for permissions a role may reference.
+// NewCatalog builds the immutable permission catalog from all registered
+// module specs. It is the single source of truth for permissions a role may
+// reference.
 func NewCatalog() (*authorization.Catalog, error) {
-	return authorization.NewCatalog(permissionSpecs...)
+	return NewCatalogFromSpecs(RegisteredPermissions())
+}
+
+// NewCatalogFromSpecs validates each spec's metadata and builds an
+// authorization.Catalog, refusing duplicate keys, missing metadata, unknown
+// implied keys, or implication cycles.
+func NewCatalogFromSpecs(specs []PermissionSpec) (*authorization.Catalog, error) {
+	authSpecs := make([]authorization.PermissionSpec, 0, len(specs))
+	for _, spec := range specs {
+		if err := spec.Validate(); err != nil {
+			return nil, err
+		}
+		authSpecs = append(authSpecs, authorization.PermissionSpec{
+			Key:         spec.Key,
+			Description: spec.DescriptionEN,
+			Implies:     spec.Implies,
+		})
+	}
+	return authorization.NewCatalog(authSpecs...)
+}
+
+// ValidateStartup validates the permission catalog, every system role, and
+// every permission key referenced by an HTTP route handler.
+func ValidateStartup(specs []PermissionSpec, roles []authorization.RoleDef, handlerPermissions []authorization.Permission) (*authorization.Catalog, error) {
+	catalog, err := NewCatalogFromSpecs(specs)
+	if err != nil {
+		return nil, err
+	}
+	if err := authorization.ValidateRoles(catalog, roles); err != nil {
+		return nil, err
+	}
+	for _, permission := range handlerPermissions {
+		if permission == "" {
+			continue
+		}
+		if !catalog.Has(permission) {
+			return nil, fmt.Errorf("handler references unknown permission %q", permission)
+		}
+	}
+	return catalog, nil
 }
 
 // SystemRoles returns a copy of the five system role definitions. Role
@@ -242,7 +529,8 @@ func systemRoleKeys() []string {
 
 // NewAuthorizer builds the scoped authorizer over a product-supplied store.
 // The catalog and the system roles are validated before any request can use
-// them.
+// them. Stored grants and requested checks resolve one-release aliases via
+// CanonicalPermission.
 func NewAuthorizer(store authorization.Store) (authorization.Authorizer, error) {
 	catalog, err := NewCatalog()
 	if err != nil {
@@ -251,7 +539,46 @@ func NewAuthorizer(store authorization.Store) (authorization.Authorizer, error) 
 	if err := authorization.ValidateRoles(catalog, SystemRoles()); err != nil {
 		return nil, err
 	}
-	return authorization.NewRBAC(catalog, store), nil
+	if store != nil {
+		store = aliasingAuthorizationStore{inner: store}
+	}
+	return aliasingAuthorizer{inner: authorization.NewRBAC(catalog, store)}, nil
+}
+
+type aliasingAuthorizationStore struct {
+	inner authorization.Store
+}
+
+func (s aliasingAuthorizationStore) Roles(ctx context.Context, orgID string) ([]authorization.RoleDef, error) {
+	roles, err := s.inner.Roles(ctx, orgID)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]authorization.RoleDef, len(roles))
+	for i, role := range roles {
+		out[i] = authorization.RoleDef{
+			Key:         role.Key,
+			System:      role.System,
+			Permissions: CanonicalPermissions(role.Permissions),
+		}
+	}
+	return out, nil
+}
+
+func (s aliasingAuthorizationStore) Assignments(ctx context.Context, orgID, subject string) ([]authorization.Assignment, error) {
+	return s.inner.Assignments(ctx, orgID, subject)
+}
+
+type aliasingAuthorizer struct {
+	inner authorization.Authorizer
+}
+
+func (a aliasingAuthorizer) Check(ctx context.Context, p authorization.Principal, permission authorization.Permission, r authorization.Resource) (authorization.Decision, error) {
+	return a.inner.Check(ctx, p, CanonicalPermission(permission), r)
+}
+
+func (a aliasingAuthorizer) AllowedScopes(ctx context.Context, p authorization.Principal, permission authorization.Permission, scopeType string) (bool, []string, error) {
+	return a.inner.AllowedScopes(ctx, p, CanonicalPermission(permission), scopeType)
 }
 
 // PermissionsForRoles returns the sorted, deduplicated permissions granted by

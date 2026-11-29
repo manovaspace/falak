@@ -66,6 +66,7 @@ Get into my organization's workspace with my mobile number, username or email, o
 - `/` on the bare host (opener) at 390, 768, 1440
 - `/tenant-not-found` at 390, 1440
 - `/tenant-unavailable` at 390, 1440
+- Storybook: `pages-auth-login--fryto-tenant`, `pages-auth-login--platform-default`, `flows-auth-signin--switch-to-mobile-method`, `pages-workspace-launcher--default`
 
 ## Open questions
 - No password reset path exists on the sign-in page. Does the owner want one, or should admins set passwords only through invitations? `docs/accounts-and-access.md` §4 says only the member sets a password.

@@ -64,6 +64,7 @@ Keep the expense categories that the expense wizard and the expense filters offe
 ## Screens
 - `/finance/categories` at 390, 768, 1440 (list; filter sheet; add sheet)
 - `/finance/categories/<id>` at 390, 768, 1440 (active; inactive; no `expenses.read`)
+- Storybook: `pages-finance--categories`
 
 ## Open questions
 - The deactivate confirm on the category page uses generic copy: «غیرفعال‌سازی مورد» (Deactivate entry) and «...از ثبت عملیات‌های جدید مخفی خواهد شد.». Write category-specific copy?

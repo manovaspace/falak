@@ -4,6 +4,7 @@ import type { RoleAssignment } from "@falak/core/api/generated";
 import {
   Button,
   EmptyState,
+  Field,
   FieldMessage,
   Input,
   Label,
@@ -254,22 +255,24 @@ export function AccountAccessSheet({
     >
       <div className="grid gap-6">
         <form id="iam-name-form" onSubmit={saveName} className="grid gap-3">
-          <div className="grid gap-1.5">
-            <Label htmlFor="iam-account-name">{t("iamUserName")}</Label>
+          <Field
+            label={t("iamUserName")}
+            htmlFor="iam-account-name"
+            error={nameError ?? undefined}
+          >
             <Input
               id="iam-account-name"
+              size="touch"
               value={name}
               maxLength={120}
               disabled={locked}
               placeholder={t("profileNamePlaceholder")}
-              aria-invalid={nameError ? true : undefined}
               onChange={(event) => {
                 setName(event.target.value);
                 setNameError(null);
               }}
             />
-            {nameError && <FieldMessage>{nameError}</FieldMessage>}
-          </div>
+          </Field>
           {locked && (
             <p className="m-0 text-xs text-muted-foreground">
               {t("accountRoleForbidden")}

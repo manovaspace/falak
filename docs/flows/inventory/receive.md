@@ -68,6 +68,7 @@ When goods arrive, I record each item and how much goes to which location, in on
 ## Screens
 - `/inventory?action=receive` at 390, 768, 1440
 - `/inventory` (quick operation row) at 390, 768, 1440
+- Storybook: `flows-inventory-receive--receive-stock`, `pages-inventory--home`
 
 ## Open questions
 - Handbook `modules/inventory.md` (Receive, steps 2 and 4) requires a total per item that the rows must sum to. Code has no total field; rows are independent. Which rule stands?

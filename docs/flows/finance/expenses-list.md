@@ -68,6 +68,7 @@ Find one purchase by search, filter or sort, and open it.
 
 ## Screens
 - `/finance/expenses` at 390, 768, 1440 (default; with filter chips; no match; none; error)
+- Storybook: `pages-finance--expenses`, `pages-finance--expenses-fryto`, `pages-finance--expenses-empty`, `components-applistpage--ready`, `components-expenserow--unpaid`
 
 ## Open questions
 - The header «ثبت خرید جدید» button and the floating button show without an `expenses.write` check (`apps/web/src/components/ExpensesPage.tsx`). The accounts and providers pages hide their add controls without it. Gate this one too?

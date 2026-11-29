@@ -71,6 +71,7 @@ Record a purchase with its receipt photo, its amount, and whatever I have alread
 
 ## Screens
 - `/finance/expenses?action=expense` at 390, 768, 1440 (photo step; details step; success)
+- Storybook: `flows-finance-expensecreate--create-expense`
 
 ## Open questions
 - The wizard and its entry button do not check `expenses.write`. A role with only `expenses.read` sees a form that fails on submit. Gate it?

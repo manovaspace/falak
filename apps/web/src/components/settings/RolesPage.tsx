@@ -5,9 +5,9 @@ import {
   Button,
   Checkbox,
   EmptyState,
+  Field,
   FieldMessage,
   Input,
-  Label,
   Row,
   RowList,
   TableCell,
@@ -155,35 +155,30 @@ function RoleEditor({
       }
     >
       <form id="iam-role-form" onSubmit={save} className="grid gap-5">
-        <div className="grid gap-1.5">
-          <Label htmlFor="iam-role-name">{t("iamRoleName")}</Label>
+        <Field
+          label={t("iamRoleName")}
+          htmlFor="iam-role-name"
+          error={nameError ?? undefined}
+        >
           <Input
             id="iam-role-name"
+            size="touch"
             value={name}
             maxLength={120}
             autoFocus
             placeholder={t("iamRoleNamePlaceholder")}
-            aria-invalid={nameError ? true : undefined}
-            aria-describedby={nameError ? "iam-role-name-error" : undefined}
             onChange={(event) => {
               setName(event.target.value);
               setNameError(null);
             }}
           />
-          {nameError && (
-            <FieldMessage id="iam-role-name-error">{nameError}</FieldMessage>
-          )}
-        </div>
+        </Field>
 
-        <div className="grid gap-1.5">
-          {editing ? (
+        {editing ? (
+          <div className="grid gap-1.5">
             <span className="text-sm font-medium leading-none text-foreground">
               {t("iamRoleKey")}
             </span>
-          ) : (
-            <Label htmlFor="iam-role-key">{t("iamRoleKey")}</Label>
-          )}
-          {editing ? (
             <p
               id="iam-role-key"
               dir="ltr"
@@ -191,31 +186,37 @@ function RoleEditor({
             >
               {editing.key}
             </p>
-          ) : (
+            <p
+              id="iam-role-key-hint"
+              className="m-0 text-xs text-muted-foreground"
+            >
+              {t("iamRoleKeyHint")}
+            </p>
+            {keyError && (
+              <FieldMessage id="iam-role-key-error">{keyError}</FieldMessage>
+            )}
+          </div>
+        ) : (
+          <Field
+            label={t("iamRoleKey")}
+            htmlFor="iam-role-key"
+            hint={t("iamRoleKeyHint")}
+            error={keyError ?? undefined}
+          >
             <Input
               id="iam-role-key"
+              size="touch"
               value={key}
               dir="ltr"
               maxLength={64}
               placeholder="branch-accountant"
-              aria-invalid={keyError ? true : undefined}
-              aria-describedby={`iam-role-key-hint${keyError ? " iam-role-key-error" : ""}`}
               onChange={(event) => {
                 setKey(event.target.value.toLowerCase());
                 setKeyError(null);
               }}
             />
-          )}
-          <p
-            id="iam-role-key-hint"
-            className="m-0 text-xs text-muted-foreground"
-          >
-            {t("iamRoleKeyHint")}
-          </p>
-          {keyError && (
-            <FieldMessage id="iam-role-key-error">{keyError}</FieldMessage>
-          )}
-        </div>
+          </Field>
+        )}
 
         <fieldset className="m-0 grid gap-4 border-0 p-0">
           <legend className="mb-1 p-0 text-sm font-semibold text-foreground">
@@ -264,7 +265,8 @@ function RoleEditor({
                         <label htmlFor={id} className="grid flex-1 gap-0.5">
                           {locale === "fa" && (
                             <span className="text-sm font-medium text-foreground">
-                              {permissionLabel(permission.key, locale)}
+                              {permission.title_fa ||
+                                permissionLabel(permission.key, locale)}
                             </span>
                           )}
                           <span
@@ -275,14 +277,24 @@ function RoleEditor({
                                 : "text-sm font-medium text-foreground"
                             }
                           >
-                            {permission.key}
+                            {locale === "en" && permission.title_en
+                              ? `${permission.title_en} (${permission.key})`
+                              : permission.key}
                           </span>
                           <span className="text-xs text-muted-foreground">
-                            {permissionDescription(
-                              permission.key,
-                              locale,
-                              permission.description,
-                            )}
+                            {locale === "fa"
+                              ? permission.description_fa ||
+                                permissionDescription(
+                                  permission.key,
+                                  locale,
+                                  permission.description,
+                                )
+                              : permission.description_en ||
+                                permissionDescription(
+                                  permission.key,
+                                  locale,
+                                  permission.description,
+                                )}
                           </span>
                         </label>
                       </div>

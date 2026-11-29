@@ -1,0 +1,76 @@
+import FinanceAccountsRoute from "@falak/web/app/(ops)/finance/accounts/page";
+import FinanceCategoriesRoute from "@falak/web/app/(ops)/finance/categories/page";
+import ExpensesRoute from "@falak/web/app/(ops)/finance/expenses/page";
+import FinanceOverviewRoute from "@falak/web/app/(ops)/finance/page";
+import OpsLayout from "@falak/web/app/(ops)/layout";
+import type { Meta, StoryObj } from "@storybook/react-vite";
+
+const meta: Meta = {
+  title: "Pages/Finance",
+  parameters: {
+    layout: "fullscreen",
+    falakStandaloneLayout: true,
+  },
+};
+
+export default meta;
+
+export const Home: StoryObj = {
+  parameters: { falakRouter: { pathname: "/finance" } },
+  render: () => (
+    <OpsLayout>
+      <FinanceOverviewRoute />
+    </OpsLayout>
+  ),
+};
+
+export const Expenses: StoryObj = {
+  parameters: { falakRouter: { pathname: "/finance/expenses" } },
+  render: () => (
+    <OpsLayout>
+      <ExpensesRoute />
+    </OpsLayout>
+  ),
+};
+
+export const ExpensesFryto: StoryObj = {
+  parameters: {
+    falakRouter: { pathname: "/finance/expenses" },
+    falakMock: { brand: "fryto" },
+  },
+  render: () => (
+    <OpsLayout>
+      <ExpensesRoute />
+    </OpsLayout>
+  ),
+};
+
+export const ExpensesEmpty: StoryObj = {
+  parameters: {
+    falakRouter: { pathname: "/finance/expenses" },
+    falakMock: { mode: "empty" },
+  },
+  render: () => (
+    <OpsLayout>
+      <ExpensesRoute />
+    </OpsLayout>
+  ),
+};
+
+export const Accounts: StoryObj = {
+  parameters: { falakRouter: { pathname: "/finance/accounts" } },
+  render: () => (
+    <OpsLayout>
+      <FinanceAccountsRoute />
+    </OpsLayout>
+  ),
+};
+
+export const Categories: StoryObj = {
+  parameters: { falakRouter: { pathname: "/finance/categories" } },
+  render: () => (
+    <OpsLayout>
+      <FinanceCategoriesRoute />
+    </OpsLayout>
+  ),
+};

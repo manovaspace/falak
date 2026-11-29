@@ -3,7 +3,7 @@ export type PartyDetailView = { kind: "detail" } | { kind: "edit" };
 
 /**
  * The edit pen in the sheet header. It depends only on the view and the
- * `expenses.write` permission, never on whether the detail has loaded, so it
+ * `finance.entries.write` permission, never on whether the detail has loaded, so it
  * is there from the first frame.
  */
 export function showsPartyEditPen(

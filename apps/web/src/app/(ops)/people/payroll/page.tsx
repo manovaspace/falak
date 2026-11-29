@@ -5,8 +5,8 @@ import {
   Button,
   DataValue,
   EmptyState,
+  Field,
   Input,
-  Label,
   Row,
   RowList,
 } from "@manovaspace/ui";
@@ -89,16 +89,20 @@ export default function PeoplePayrollPage() {
               summary: localizeDigits(period),
               active: false,
               children: (
-                <div className="w-full max-w-64 space-y-1.5">
-                  <Label htmlFor="payroll-period">{t("peoplePayPeriod")}</Label>
+                <Field
+                  label={t("peoplePayPeriod")}
+                  htmlFor="payroll-period"
+                  className="w-full max-w-64"
+                >
                   <Input
                     id="payroll-period"
                     type="month"
+                    size="touch"
                     lang={localeTag(locale)}
                     value={period}
                     onChange={(event) => setPeriod(event.target.value)}
                   />
-                </div>
+                </Field>
               ),
             },
           ],
@@ -113,7 +117,7 @@ export default function PeoplePayrollPage() {
             title={t("peopleEmpty")}
             description={t("peopleEmptyHint")}
             action={
-              <Button asChild className="min-h-11">
+              <Button asChild size="touch">
                 <Link href="/people/staff">{t("peopleAddEmployee")}</Link>
               </Button>
             }

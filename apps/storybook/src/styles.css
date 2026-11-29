@@ -1,0 +1,11 @@
+@import "@fontsource/vazirmatn/400.css";
+@import "@fontsource/vazirmatn/500.css";
+@import "@fontsource/vazirmatn/600.css";
+@import "@fontsource/vazirmatn/700.css";
+@import "../../web/src/app/globals.css";
+@source "../src";
+@source "../../web/src";
+
+:root {
+  --font-vazirmatn: "Vazirmatn";
+}

@@ -6,8 +6,8 @@ import {
   DataValue,
   DecimalInput,
   EntityDataTable,
+  Field,
   Input,
-  Label,
   Row,
   RowList,
   TableCell,
@@ -172,18 +172,20 @@ export default function PeoplePage() {
                 summary: localizeDigits(period),
                 active: false,
                 children: (
-                  <div className="w-full max-w-64 space-y-1.5">
-                    <Label htmlFor="people-period">
-                      {t("peoplePayPeriod")}
-                    </Label>
+                  <Field
+                    label={t("peoplePayPeriod")}
+                    htmlFor="people-period"
+                    className="w-full max-w-64"
+                  >
                     <Input
                       id="people-period"
                       type="month"
+                      size="touch"
                       lang={localeTag(locale)}
                       value={period}
                       onChange={(event) => setPeriod(event.target.value)}
                     />
-                  </div>
+                  </Field>
                 ),
               },
             ],
@@ -354,10 +356,10 @@ export default function PeoplePage() {
           }
         >
           <form id="employee-form" onSubmit={submit} className="grid gap-4">
-            <div className="space-y-1.5">
-              <Label htmlFor="employee-name">{t("peopleName")}</Label>
+            <Field label={t("peopleName")} htmlFor="employee-name" required>
               <Input
                 id="employee-name"
+                size="touch"
                 value={name}
                 onChange={(event) => {
                   setName(event.target.value);
@@ -365,22 +367,19 @@ export default function PeoplePage() {
                 }}
                 required
               />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="employee-position">
-                {t("peopleJobPosition")}
-              </Label>
+            </Field>
+            <Field label={t("peopleJobPosition")} htmlFor="employee-position">
               <Input
                 id="employee-position"
+                size="touch"
                 value={position}
                 onChange={(event) => {
                   setPosition(event.target.value);
                   saved.clear();
                 }}
               />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="employee-level">{t("peopleJobLevel")}</Label>
+            </Field>
+            <Field label={t("peopleJobLevel")} htmlFor="employee-level">
               <DecimalInput
                 id="employee-level"
                 integer
@@ -392,7 +391,7 @@ export default function PeoplePage() {
                   saved.clear();
                 }}
               />
-            </div>
+            </Field>
           </form>
         </ResponsiveSheet>
       ) : null}

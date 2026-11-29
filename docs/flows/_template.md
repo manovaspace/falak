@@ -33,6 +33,7 @@ One sentence in the user's words.
 
 ## Screens
 - `/route` at 390, 768, 1440
+- Storybook: `pages-<id>` / `flows-<id>` (or `none yet`)
 
 ## Open questions
 - ...

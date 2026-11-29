@@ -62,6 +62,7 @@ I see each storage place, how many items it holds, and which items are in one pl
 - `/inventory/locations` at 390, 768, 1440
 - `/inventory/locations` with a location detail open at 390, 1440
 - `/inventory/locations` with no locations defined at 390 (empty state)
+- Storybook: `pages-inventory--locations`
 
 ## Open questions
 - Staff and the no-balance-read role: `InventoryPage.tsx` comment says roles without balance read browse the catalog. Route rules block `/inventory/locations` for them. Owner must confirm.

@@ -219,7 +219,8 @@ func TestRBACEndpointScopingAndProtection(t *testing.T) {
 	var catID uuid.UUID
 	_ = db.QueryRowContext(ctx, `SELECT id FROM categories LIMIT 1`).Scan(&catID)
 	locID := uuid.New()
-	_, _ = db.ExecContext(ctx, `INSERT INTO locations (id,code,name_fa,name_en,type,path,org_id) VALUES ($1,'TEST-LOC','مکان','Loc','STORE',text2ltree('loc_test'),$2)`, locID, testOrg)
+	siteID := ensureDefaultSite(t, ctx, db)
+	_, _ = db.ExecContext(ctx, `INSERT INTO locations (id,site_id,code,name_fa,name_en,type,path,org_id) VALUES ($1,$3,'TEST-LOC','مکان','Loc','STORE',text2ltree('loc_test'),$2)`, locID, testOrg, siteID)
 	itemID := uuid.New()
 	_, _ = db.ExecContext(ctx, `INSERT INTO items (id,category_id,sku,name_fa,name_en,unit,storage_requirement,org_id) VALUES ($1,$2,'TEST-SKU','کالا','Item','kg','ambient',$3)`, itemID, catID, testOrg)
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { Button, FieldMessage, Label } from "@manovaspace/ui";
+import { Button, Field, FieldMessage } from "@manovaspace/ui";
 import { Textarea } from "@manovaspace/ui/experimental";
 import { useCallback, useReducer, useRef, useState } from "react";
 import { apiErrorKind } from "../lib/errors";
@@ -93,10 +93,10 @@ export function VoidPaymentSheet({
           </Button>
           <Button
             type="button"
+            variant="destructive"
             disabled={!canSubmit}
             aria-busy={phase.kind === "submitting" || undefined}
             onClick={handleSubmit}
-            className="bg-destructive text-white hover:bg-destructive-hover"
           >
             {phase.kind === "submitting" && (
               <LoadingSpinner size="sm" tone="inverse" />
@@ -119,11 +119,12 @@ export function VoidPaymentSheet({
           </span>
         </div>
 
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor="void-payment-reason">
-            {t("voidReason")}
-            <span className="ms-1 text-destructive">*</span>
-          </Label>
+        <Field
+          label={t("voidReason")}
+          htmlFor="void-payment-reason"
+          required
+          hint={t("voidReasonTooShort")}
+        >
           <Textarea
             id="void-payment-reason"
             rows={3}
@@ -135,16 +136,8 @@ export function VoidPaymentSheet({
             placeholder={t("voidReasonPlaceholder")}
             aria-invalid={!valid && reason !== "" ? true : undefined}
             aria-required="true"
-            aria-describedby="void-payment-reason-hint"
-            className="w-full p-2.5 text-xs sm:text-sm rounded-lg border border-border bg-card text-foreground focus:outline-none focus:border-primary resize-none"
           />
-          <p
-            id="void-payment-reason-hint"
-            className="m-0 text-xs text-muted-foreground"
-          >
-            {t("voidReasonTooShort")}
-          </p>
-        </div>
+        </Field>
 
         {error && <FieldMessage variant="error">{error}</FieldMessage>}
       </div>

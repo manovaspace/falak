@@ -1,0 +1,20 @@
+{
+  "keys": [
+    "/storybook/pages-finance--categories|390|smallTargets|a.ui-row__action \"بسته‌بندیPackaging\"",
+    "/storybook/pages-finance--categories|390|smallTargets|a.ui-row__action \"قبوض و نگهداریUtilities & Upkeep\"",
+    "/storybook/pages-finance--categories|390|smallTargets|a.ui-row__action \"مواد اولیهIngredients\"",
+    "/storybook/pages-finance--categories|768|smallTargets|a.ui-row__action \"بسته‌بندیPackaging\"",
+    "/storybook/pages-finance--categories|768|smallTargets|a.ui-row__action \"قبوض و نگهداریUtilities & Upkeep\"",
+    "/storybook/pages-finance--categories|768|smallTargets|a.ui-row__action \"مواد اولیهIngredients\"",
+    "/storybook/pages-finance--home|390|smallTargets|a.ui-row__action \"خریدهای پرداخت‌نشده\"",
+    "/storybook/pages-finance--home|768|smallTargets|a.ui-row__action \"خریدهای پرداخت‌نشده\"",
+    "/storybook/pages-inventory--home|390|smallTargets|a.ui-row__action \"اقلام تمام‌شده\"",
+    "/storybook/pages-inventory--home|390|smallTargets|a.ui-row__action \"اقلام کم‌موجود\"",
+    "/storybook/pages-inventory--home|768|smallTargets|a.ui-row__action \"اقلام تمام‌شده\"",
+    "/storybook/pages-inventory--home|768|smallTargets|a.ui-row__action \"اقلام کم‌موجود\"",
+    "/storybook/pages-organdpeople--brand-settings|390|smallTargets|button.inline-flex.shrink-0 \"دکمه اصلی\"",
+    "/storybook/pages-organdpeople--brand-settings|390|smallTargets|button.inline-flex.shrink-0 \"پیوند\"",
+    "/storybook/pages-organdpeople--brand-settings|768|smallTargets|button.inline-flex.shrink-0 \"دکمه اصلی\"",
+    "/storybook/pages-organdpeople--brand-settings|768|smallTargets|button.inline-flex.shrink-0 \"پیوند\""
+  ]
+}

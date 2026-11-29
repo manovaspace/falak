@@ -53,7 +53,7 @@ export function inventoryAttention({
   ];
 }
 
-/** Finance entry: unpaid expenses. No entry without `expenses.read`. */
+/** Finance entry: unpaid expenses. No entry without `finance.entries.read`. */
 export function financeAttention({
   permitted,
   unpaid,

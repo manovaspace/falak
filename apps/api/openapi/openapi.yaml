@@ -318,6 +318,10 @@ paths:
         - $ref: "#/components/parameters/Search"
         - $ref: "#/components/parameters/LocationSort"
         - $ref: "#/components/parameters/Ids"
+        - name: site_id
+          in: query
+          description: Filter locations by owning site.
+          schema: { type: string, format: uuid }
       responses:
         default: { $ref: "#/components/responses/ApiError" }
         "200":
@@ -2106,16 +2110,17 @@ paths:
   /api/v1/iam/permissions:
     get:
       operationId: listIamPermissions
-      summary: List the permission catalog with descriptions
+      summary: List the permission catalog grouped by module
+      description: Returns permission metadata grouped by module and filtered to modules enabled for the organization.
       responses:
         default: { $ref: "#/components/responses/ApiError" }
         "200":
-          description: Permission catalog sorted by key.
+          description: Permission catalog grouped by module.
           content:
             application/json:
               schema:
                 type: array
-                items: { $ref: "#/components/schemas/IamPermission" }
+                items: { $ref: "#/components/schemas/IamPermissionGroup" }
         "403": { $ref: "#/components/responses/ApiError", description: iam.roles.read is required }
   /api/v1/iam/roles:
     get:
@@ -2820,6 +2825,70 @@ paths:
                   items:
                     type: array
                     items: { $ref: "#/components/schemas/StaffAuditItem" }
+  /api/v1/structure/sites:
+    get:
+      operationId: listStructureSites
+      summary: List organization sites (requires structure.sites.read)
+      parameters:
+        - $ref: "#/components/parameters/IncludeInactive"
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: Sites ordered by creation time.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/Site" } }
+    post:
+      operationId: createStructureSite
+      summary: Create an organization site (requires structure.sites.manage)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateSiteInput" }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "201": { description: Created site, content: { application/json: { schema: { $ref: "#/components/schemas/Site" } } } }
+        "400": { $ref: "#/components/responses/ApiError", description: Invalid site name or type }
+  /api/v1/structure/sites/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: getStructureSite
+      summary: Read one organization site (requires structure.sites.read)
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200": { description: Site record, content: { application/json: { schema: { $ref: "#/components/schemas/Site" } } } }
+        "404": { $ref: "#/components/responses/ApiError", description: Site not found (site_not_found) }
+    patch:
+      operationId: renameStructureSite
+      summary: Rename an organization site (requires structure.sites.manage)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RenameSiteInput" }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200": { description: Updated site, content: { application/json: { schema: { $ref: "#/components/schemas/Site" } } } }
+        "400": { $ref: "#/components/responses/ApiError", description: Invalid site name }
+        "404": { $ref: "#/components/responses/ApiError", description: Site not found (site_not_found) }
+  /api/v1/structure/sites/{id}/active:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    patch:
+      operationId: setStructureSiteActive
+      summary: Activate or deactivate an organization site (requires structure.sites.manage)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ActiveInput" }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "204": { description: Active state changed }
+        "404": { $ref: "#/components/responses/ApiError", description: Site not found (site_not_found) }
+        "409": { $ref: "#/components/responses/ApiError", description: Site still has active inventory locations (site_has_active_locations) }
 components:
   securitySchemes:
     bearerAuth:
@@ -3163,7 +3232,7 @@ components:
             invalid_limits, invalid_module, invalid_module_request, invalid_name, invalid_optional_field,
             invalid_org, invalid_org_id, invalid_pagination, invalid_people_record, invalid_quantity,
             invalid_query, invalid_reason, invalid_reason_type, invalid_recent_limit, invalid_request,
-            invalid_role, invalid_scope, invalid_sort, invalid_status, invalid_subject,
+            invalid_role, invalid_scope, invalid_site_type, invalid_sort, invalid_status, invalid_subject,
             invalid_summary_interval, invalid_svg, invalid_tier, invalid_timezone, invalid_token,
             invite_expired, invite_invalid, invite_needs_password, item_logo_not_found, item_not_found,
             last_admin, last_owner, last_sign_in_method, location_not_found, membership_removed,
@@ -3180,7 +3249,7 @@ components:
             reference_conflict, request_already_resolved, request_exists, request_failed, request_id_reused,
             request_not_found, role_escalation, role_exists, role_in_use, role_not_found, role_required,
             scope_id_required, scope_type_required, service_unavailable, session_expired, sign_up_disabled,
-            slug_taken, state_expired, storage_mismatch, subject_required, subjects_required,
+            site_has_active_locations, site_not_found, slug_taken, state_expired, storage_mismatch, subject_required, subjects_required,
             subscription_expired, subscription_suspended, summary_range_too_large, system_role,
             tenant_not_found, tenant_provision_incomplete, too_many_scopes, too_many_subjects,
             unknown_optional_field, unknown_permission, unreadable_asset, unsupported_asset_type,
@@ -3525,12 +3594,29 @@ components:
         page: { type: integer, minimum: 1 }
         page_size: { type: integer, minimum: 1, maximum: 100 }
         total: { type: integer, minimum: 0 }
+    IamPermissionGroup:
+      type: object
+      required: [module, permissions]
+      properties:
+        module: { type: string }
+        permissions: { type: array, items: { $ref: "#/components/schemas/IamPermission" } }
     IamPermission:
       type: object
-      required: [key, description]
+      required: [key, module, title_fa, title_en, description, description_fa, description_en, risk, scopes, implies, privileged]
       properties:
         key: { type: string }
+        module: { type: string }
+        title_fa: { type: string }
+        title_en: { type: string }
         description: { type: string }
+        description_fa: { type: string }
+        description_en: { type: string }
+        risk: { type: string, enum: [low, medium, high, critical] }
+        scopes: { type: array, items: { type: string, enum: [org, site, location] } }
+        implies: { type: array, items: { type: string } }
+        requires_module: { type: string }
+        sensitive_fields: { type: array, items: { type: string } }
+        privileged: { type: boolean }
     IamRole:
       type: object
       required: [key, name, system, permissions]
@@ -3784,6 +3870,30 @@ components:
       type: object
       description: Orbit Auth organization list, forwarded unchanged.
       additionalProperties: true
+    SiteType:
+      type: string
+      enum: [branch, production, warehouse, office, virtual]
+    CreateSiteInput:
+      type: object
+      required: [name, type]
+      properties:
+        name: { type: string, maxLength: 120 }
+        type: { $ref: "#/components/schemas/SiteType" }
+    RenameSiteInput:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string, maxLength: 120 }
+    Site:
+      type: object
+      required: [id, name, type, active, created_at, updated_at]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        type: { $ref: "#/components/schemas/SiteType" }
+        active: { type: boolean }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
     ActiveInput:
       type: object
       required: [active]
@@ -3812,8 +3922,9 @@ components:
             created_at: { type: string, format: date-time }
     LocationInput:
       type: object
-      required: [code, name_fa, type, zone_slug, class_slug]
+      required: [site_id, code, name_fa, type, zone_slug, class_slug]
       properties:
+        site_id: { type: string, format: uuid }
         parent_id: { type: [string, "null"], format: uuid }
         code: { type: string, maxLength: 30 }
         name_fa: { type: string, maxLength: 100 }

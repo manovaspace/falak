@@ -203,15 +203,22 @@ func TestIAMRoleAndAssignmentContract(t *testing.T) {
 
 	permissions := h.request(t, http.MethodGet, "/api/v1/iam/permissions", "iam-admin", nil)
 	iamStatus(t, permissions, http.StatusOK)
-	catalog := iamDecode[[]IAMPermission](t, permissions)
+	groups := iamDecode[[]IAMPermissionGroup](t, permissions)
 	foundManage := false
-	for _, permission := range catalog {
-		if permission.Key == string(PermIAMRolesManage) && permission.Description != "" {
-			foundManage = true
+	for _, group := range groups {
+		for _, permission := range group.Permissions {
+			if permission.Key == string(PermIAMRolesManage) &&
+				permission.TitleFA != "" &&
+				permission.TitleEN != "" &&
+				permission.Description != "" &&
+				permission.Risk != "" &&
+				len(permission.Scopes) > 0 {
+				foundManage = true
+			}
 		}
 	}
 	if !foundManage {
-		t.Fatalf("permission catalog does not contain %s with a description", PermIAMRolesManage)
+		t.Fatalf("permission catalog does not contain %s with full metadata", PermIAMRolesManage)
 	}
 
 	roles := h.request(t, http.MethodGet, "/api/v1/iam/roles", "iam-admin", nil)

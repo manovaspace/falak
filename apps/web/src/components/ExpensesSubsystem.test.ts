@@ -12,8 +12,8 @@ import { operationsForRole } from "../lib/operations";
 const adminPermissions = new Set([
   "inventory.catalog.manage",
   "inventory.balance.read",
-  "expenses.read",
-  "expenses.categories.manage",
+  "finance.entries.read",
+  "finance.categories.manage",
   "users.staff.manage",
   "reports.read",
 ]);
@@ -84,7 +84,7 @@ describe("Expenses Subsystem", () => {
       true,
     );
 
-    const readOnlyFinance = financeFor(new Set(["expenses.read"]));
+    const readOnlyFinance = financeFor(new Set(["finance.entries.read"]));
     assert.equal(
       readOnlyFinance?.sections.some((section) => section.key === "expenses"),
       true,

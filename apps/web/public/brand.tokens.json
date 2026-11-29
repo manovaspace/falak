@@ -1,0 +1,21 @@
+{
+  "$schema": "https://www.designtokens.org/schemas/draft.json",
+  "$description": "Falak platform default design tokens (M3 HCT + Vazirmatn)",
+  "seed": {
+    "primary": { "$type": "color", "$value": "#2563eb" }
+  },
+  "font": {
+    "sans": {
+      "$type": "fontFamily",
+      "$value": "var(--font-vazirmatn), system-ui, sans-serif"
+    },
+    "data": {
+      "$type": "fontFamily",
+      "$value": "var(--font-vazirmatn), system-ui, sans-serif"
+    }
+  },
+  "shape": "default",
+  "density": "default",
+  "motion": "standard",
+  "contrast": "standard"
+}

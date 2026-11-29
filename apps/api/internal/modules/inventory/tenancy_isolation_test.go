@@ -184,7 +184,8 @@ func saveCategory(t *testing.T, ctx context.Context, store *PostgresStore, slug,
 
 func saveLocation(t *testing.T, ctx context.Context, store *PostgresStore, code, name string) models.Location {
 	t.Helper()
-	location, err := store.SaveLocation(ctx, uuid.Nil, models.LocationInput{Code: code, NameFA: name, Type: "STORE"})
+	siteID := ensureDefaultSite(t, ctx, store.db)
+	location, err := store.SaveLocation(ctx, uuid.Nil, models.LocationInput{SiteID: siteID, Code: code, NameFA: name, Type: "STORE"})
 	if err != nil {
 		t.Fatalf("save location %s: %v", code, err)
 	}

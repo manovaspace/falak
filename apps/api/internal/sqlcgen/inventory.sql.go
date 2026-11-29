@@ -116,7 +116,7 @@ func (q *Queries) GetItem(ctx context.Context, arg GetItemParams) (GetItemRow, e
 }
 
 const getLocation = `-- name: GetLocation :one
-SELECT id,parent_id,code,name_fa,name_en,type,path::text,is_active,is_facility,zone_slug,class_slug,storage_capability,nlevel(path)-1,created_at,updated_at
+SELECT id,site_id,parent_id,code,name_fa,name_en,type,path::text,is_active,is_facility,zone_slug,class_slug,storage_capability,nlevel(path)-1,created_at,updated_at
 FROM inventory.locations WHERE id=$1 AND org_id=$2
 `
 
@@ -127,6 +127,7 @@ type GetLocationParams struct {
 
 type GetLocationRow struct {
 	ID                uuid.UUID
+	SiteID            uuid.UUID
 	ParentID          uuid.NullUUID
 	Code              string
 	NameFa            string
@@ -138,7 +139,7 @@ type GetLocationRow struct {
 	ZoneSlug          string
 	ClassSlug         string
 	StorageCapability sql.NullString
-	Column13          int32
+	Column14          int32
 	CreatedAt         time.Time
 	UpdatedAt         time.Time
 }
@@ -148,6 +149,7 @@ func (q *Queries) GetLocation(ctx context.Context, arg GetLocationParams) (GetLo
 	var i GetLocationRow
 	err := row.Scan(
 		&i.ID,
+		&i.SiteID,
 		&i.ParentID,
 		&i.Code,
 		&i.NameFa,
@@ -159,7 +161,7 @@ func (q *Queries) GetLocation(ctx context.Context, arg GetLocationParams) (GetLo
 		&i.ZoneSlug,
 		&i.ClassSlug,
 		&i.StorageCapability,
-		&i.Column13,
+		&i.Column14,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 	)

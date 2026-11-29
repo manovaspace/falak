@@ -1,6 +1,6 @@
 "use client";
 
-import { Button, Input, Label } from "@manovaspace/ui";
+import { Button, Field, Input } from "@manovaspace/ui";
 import { type FormEvent, useId, useState } from "react";
 import { isTenantSlug } from "../lib/tenant/host";
 
@@ -33,7 +33,6 @@ const ERROR_TEXT = "این نشانی درست نیست. فقط حروف انگ�
  */
 export function OpenWorkspaceForm({ suffix }: { suffix: string }) {
   const inputId = useId();
-  const errorId = useId();
   const [value, setValue] = useState("");
   const [invalid, setInvalid] = useState(false);
 
@@ -51,8 +50,11 @@ export function OpenWorkspaceForm({ suffix }: { suffix: string }) {
 
   return (
     <form onSubmit={submit} className="flex w-full flex-col gap-4">
-      <div className="space-y-1.5 text-start">
-        <Label htmlFor={inputId}>نشانی فضای کاری</Label>
+      <Field
+        label="نشانی فضای کاری"
+        htmlFor={inputId}
+        error={invalid ? ERROR_TEXT : undefined}
+      >
         <Input
           id={inputId}
           name="workspace"
@@ -68,20 +70,13 @@ export function OpenWorkspaceForm({ suffix }: { suffix: string }) {
             setValue(event.target.value);
             setInvalid(false);
           }}
-          aria-invalid={invalid || undefined}
-          aria-describedby={invalid ? errorId : undefined}
           endAddon={
             <code dir="ltr" className="font-mono text-xs">
               {suffix}
             </code>
           }
         />
-        {invalid && (
-          <p id={errorId} role="alert" className="text-sm text-destructive">
-            {ERROR_TEXT}
-          </p>
-        )}
-      </div>
+      </Field>
       <Button type="submit" size="touch" className="w-full">
         باز کردن
       </Button>

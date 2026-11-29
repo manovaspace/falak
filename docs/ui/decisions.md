@@ -207,6 +207,12 @@ Agents add an entry the same day the owner decides something; the open questions
 - **Where applied:** `apps/web/src/components/expenses/ExpensesToolbar.tsx`, `expense-provider-filter.ts`; `apps/web/src/components/PickerPagination.tsx`; `docs/flows/finance/expenses-list.md`.
 - **Source:** owner request in chat, 2026-11-24.
 
+### 2026-11-28 · Money, IAM and assets designs accepted
+- **Decision:** The owner accepted every decision of the money domain model (revision 3), the IAM design and the assets module design, and answered the open questions: payments by cheque are supported; one day cut-off hour per organization (default 04:00, optional per site); purchases may be recorded without a receipt photo; reference units are USD and gold; whether a site manager may invite staff is a role permission, and every page and field is hidden, masked, read-only or editable per person by permission; the cashier amount limit defaults to 10,000,000 toman and is configurable; assets are marked with a «ثبت به‌عنوان دارایی» checkbox with no amount threshold; a second factor is optional and admins can require it. Tips paid as food and Delino settlement terms are unknown and use the documented defaults.
+- **Why:** Owner review of the Persian design in the Fryto Docs Design tab.
+- **Where applied:** `docs/design/2026-11-26-money-domain-model.md` (sections 0, 27, 29), `docs/design/2026-11-27-iam-design.md` (sections 7, 10, 16), `docs/design/2026-11-27-assets-module.md`; manovaspace/falak#448, manovaspace/falak#449.
+- **Source:** owner in chat, 2026-11-28.
+
 ## Open questions for the owner
 
 Maintained, not append-only. When a question is answered, add a dated entry above and delete the question here.

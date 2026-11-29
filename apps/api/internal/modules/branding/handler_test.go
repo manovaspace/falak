@@ -27,7 +27,9 @@ func TestBrandingRefusalsCarryCodes(t *testing.T) {
 		code                          string
 	}{
 		{"low contrast primary", "/branding", jsonType, `{"primary":"#777777"}`, fiber.StatusBadRequest, "color_low_contrast"},
+		{"low contrast seed.primary", "/branding", jsonType, `{"seed":{"primary":"#777777"}}`, fiber.StatusBadRequest, "color_low_contrast"},
 		{"invalid primary color", "/branding", jsonType, `{"primary":"red"}`, fiber.StatusBadRequest, "invalid_color"},
+		{"invalid seed.primary color", "/branding", jsonType, `{"seed":{"primary":"red"}}`, fiber.StatusBadRequest, "invalid_color"},
 		{"primary missing", "/branding", jsonType, `{"primary":"  "}`, fiber.StatusBadRequest, "primary_required"},
 		{"display name too long", "/branding", jsonType, `{"display_name":"` + tooLong + `","primary":"#B82132"}`, fiber.StatusBadRequest, "invalid_display_name"},
 		{"empty logo body", "/branding/logo", imageType, ``, fiber.StatusBadRequest, "asset_required"},

@@ -45,13 +45,32 @@ func TestSystemRolesMatchLegacyEvaluator(t *testing.T) {
 				if err != nil {
 					t.Fatalf("check %s: %v", spec.Key, err)
 				}
-				want := evaluator.Allows([]authorization.Role{authorization.Role(role.Key)}, spec.Key) //nolint:staticcheck // v1 is the reference implementation.
+				allows := evaluator.Allows([]authorization.Role{authorization.Role(role.Key)}, spec.Key) //nolint:staticcheck // v1 is the reference implementation; v2 adds one-level implies.
+				want := allows || impliedByRole(role.Permissions, spec.Key)
 				if decision.Allowed != want {
-					t.Errorf("role %s permission %s: v2 allowed=%v, v1 allowed=%v", role.Key, spec.Key, decision.Allowed, want)
+					t.Errorf("role %s permission %s: v2 allowed=%v, want=%v", role.Key, spec.Key, decision.Allowed, want)
 				}
 			}
 		})
 	}
+}
+
+func impliedByRole(rolePermissions []authorization.Permission, target authorization.Permission) bool {
+	granted := make(map[authorization.Permission]struct{}, len(rolePermissions))
+	for _, perm := range rolePermissions {
+		granted[perm] = struct{}{}
+	}
+	for _, spec := range RegisteredPermissions() {
+		if _, ok := granted[spec.Key]; !ok {
+			continue
+		}
+		for _, implied := range spec.Implies {
+			if implied == target {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // TestOwnerRoleIsAdminSuperset pins the owner model: owner holds every admin

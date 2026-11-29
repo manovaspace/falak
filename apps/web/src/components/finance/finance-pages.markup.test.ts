@@ -20,13 +20,13 @@ const sheets = {
   providers: read("./ProviderDetailSheet.tsx"),
 };
 
-describe("finance list pages gate writes on expenses.write", () => {
+describe("finance list pages gate writes on finance.entries.write", () => {
   for (const [name, source] of Object.entries(pages)) {
     it(`${name}: the add action renders only with the permission`, () => {
       assert.match(
         source,
-        /canWrite\s*=\s*permissions\.has\("expenses\.write"\)/,
-        "canWrite must come from expenses.write",
+        /canWrite\s*=\s*permissions\.has\("finance\.entries\.write"\)/,
+        "canWrite must come from finance.entries.write",
       );
       assert.match(
         source,

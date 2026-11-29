@@ -64,6 +64,7 @@ Invite people into the organization, change their tier, suspend or remove them, 
 - `/org/members` at 390, 768, 1440
 - Invite dialog, step 1 and step 2, at 390, 1440
 - Confirm dialogs (suspend, remove) at 390, 1440
+- Storybook: `pages-organdpeople--members`
 
 ## Open questions
 - Handbook says the invite sheet shows the seat count. The members page and dialog show no seats meter; the only seat signal is the seats-full error.

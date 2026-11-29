@@ -1,19 +1,20 @@
 "use client";
 
-import { Input } from "@manovaspace/ui";
-import { Textarea, WheelDatePicker } from "@manovaspace/ui/experimental";
+import { AmountInput, Field, Input } from "@manovaspace/ui";
+import {
+  PickerTrigger,
+  Textarea,
+  WheelDatePicker,
+} from "@manovaspace/ui/experimental";
 import type {
   ExpenseEditErrors,
   ExpenseEditForm,
 } from "../../lib/expense-edit";
 import { useI18n } from "../../lib/i18n";
 import type { Expense } from "../../lib/store";
+import Icon from "../Icon";
 import { OptionalWheelDatePicker } from "../OptionalWheelDatePicker";
-import { PriceInput } from "../PriceInput";
-import {
-  EntityPickerSheet,
-  EntityPickerTrigger,
-} from "../wizards/EntityPicker";
+import { EntityPickerSheet } from "../wizards/EntityPicker";
 import type { ExpenseEditOptions } from "./use-expense-edit-options";
 
 /** The picker sheet open over the form, if any. */
@@ -32,9 +33,6 @@ export type ExpenseEditFieldsProps = {
   ) => void;
 };
 
-const LABEL_CLASS = "text-xs font-semibold text-foreground";
-const ERROR_CLASS = "text-xs text-destructive";
-
 /**
  * Editable expense fields. Each picker opens as a bottom sheet over the form
  * and closes on choice or on its close control.
@@ -49,158 +47,139 @@ export function ExpenseEditFields({
   onFieldChange,
 }: ExpenseEditFieldsProps) {
   const { locale, t, localizeDigits } = useI18n();
+  const kitLocale = locale === "fa" ? "fa-IR" : "en-US";
 
   return (
     <>
       <div className="space-y-4">
         {/* Title */}
-        <div className="space-y-1.5">
-          <label htmlFor="expense-edit-title" className={LABEL_CLASS}>
-            {t("expenseTitle")}
-          </label>
+        <Field
+          label={t("expenseTitle")}
+          htmlFor="expense-edit-title"
+          error={errors.title ? t(errors.title) : undefined}
+        >
           <Input
             id="expense-edit-title"
             type="text"
+            size="touch"
             value={form.title}
             onChange={(event) => onFieldChange("title", event.target.value)}
             placeholder={t("titlePlaceholder")}
-            aria-invalid={errors.title ? true : undefined}
-            aria-describedby={
-              errors.title ? "expense-edit-title-error" : undefined
-            }
-            className="h-11 text-sm"
           />
-          {errors.title && (
-            <p
-              id="expense-edit-title-error"
-              role="alert"
-              className={ERROR_CLASS}
-            >
-              {t(errors.title)}
-            </p>
-          )}
-        </div>
+        </Field>
 
         {/* Amount and purchase date */}
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <div className="space-y-1.5">
-            <label htmlFor="expense-edit-amount" className={LABEL_CLASS}>
-              {t("amount")}
-            </label>
-            <PriceInput
+          <Field
+            label={t("amount")}
+            htmlFor="expense-edit-amount"
+            required
+            error={errors.amount ? t(errors.amount) : undefined}
+          >
+            <AmountInput
               id="expense-edit-amount"
+              mode="digits"
               value={form.amount}
               onValueChange={(digits) => onFieldChange("amount", digits)}
-              unitLabel={t("toman")}
-              locale={locale}
+              unit={t("toman")}
+              locale={kitLocale}
+              words={false}
+              size="touch"
               placeholder={localizeDigits("0")}
-              aria-invalid={errors.amount ? true : undefined}
-              className="h-11 text-sm font-semibold"
+              aria-required="true"
             />
-            {errors.amount && (
-              <p role="alert" className={ERROR_CLASS}>
-                {t(errors.amount)}
-              </p>
-            )}
-          </div>
-          <div className="space-y-1.5">
-            <span className={LABEL_CLASS}>{t("expenseDate")}</span>
+          </Field>
+          <Field
+            label={t("expenseDate")}
+            required
+            error={errors.purchaseDate ? t(errors.purchaseDate) : undefined}
+          >
             <WheelDatePicker
               placeholder={t("expenseDate")}
               value={form.purchaseDate}
               onValueChange={(day) => onFieldChange("purchaseDate", day)}
               className="w-full"
             />
-            {errors.purchaseDate && (
-              <p role="alert" className={ERROR_CLASS}>
-                {t(errors.purchaseDate)}
-              </p>
-            )}
-          </div>
+          </Field>
         </div>
 
         {/* Category and account */}
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <div className="flex flex-col gap-1.5">
-            <span className={LABEL_CLASS}>{t("expenseCategory")}</span>
-            <EntityPickerTrigger
+          <Field
+            label={t("expenseCategory")}
+            htmlFor="expense-edit-category"
+            required
+            error={errors.categoryId ? t(errors.categoryId) : undefined}
+          >
+            <PickerTrigger
               id="expense-edit-category"
-              icon="receipt"
+              size="touch"
+              icon={<Icon name="receipt" className="size-3" />}
               label={options.category.labelOf(form.categoryId)}
               placeholder={t("expenseCategory")}
-              ariaRequired
+              changeLabel={t("change")}
+              aria-required="true"
               onClick={() => onPickerChange("category")}
             />
-            {errors.categoryId && (
-              <p role="alert" className={ERROR_CLASS}>
-                {t(errors.categoryId)}
-              </p>
-            )}
-          </div>
-          <div className="flex flex-col gap-1.5">
-            <span className={LABEL_CLASS}>{t("expenseAccount")}</span>
-            <EntityPickerTrigger
+          </Field>
+          <Field
+            label={t("expenseAccount")}
+            htmlFor="expense-edit-account"
+            required={expense.paid > 0}
+            hint={
+              expense.paid > 0 ? t("expenseEditAccountLockedHint") : undefined
+            }
+            error={errors.accountId ? t(errors.accountId) : undefined}
+          >
+            <PickerTrigger
               id="expense-edit-account"
-              icon="user"
+              size="touch"
+              icon={<Icon name="user" className="size-3" />}
               label={options.account.labelOf(form.accountId)}
               placeholder={t("selectAccount")}
+              changeLabel={t("change")}
+              aria-required={expense.paid > 0 || undefined}
               onClick={() => onPickerChange("account")}
             />
-            {expense.paid > 0 && (
-              <p className="text-xs text-muted-foreground">
-                {t("expenseEditAccountLockedHint")}
-              </p>
-            )}
-            {errors.accountId && (
-              <p role="alert" className={ERROR_CLASS}>
-                {t(errors.accountId)}
-              </p>
-            )}
-          </div>
+          </Field>
         </div>
 
         {/* Provider and due date */}
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <div className="flex flex-col gap-1.5">
-            <span className={LABEL_CLASS}>{t("provider")}</span>
-            <EntityPickerTrigger
+          <Field label={t("provider")} htmlFor="expense-edit-provider">
+            <PickerTrigger
               id="expense-edit-provider"
-              icon="users"
+              size="touch"
+              icon={<Icon name="users" className="size-3" />}
               label={options.provider.labelOf(form.providerId)}
               placeholder={t("selectProvider")}
+              changeLabel={t("change")}
               onClick={() => onPickerChange("provider")}
             />
-          </div>
-          <div className="space-y-1.5">
-            <span className={LABEL_CLASS}>{t("expenseDueDate")}</span>
+          </Field>
+          <Field label={t("expenseDueDate")}>
             <OptionalWheelDatePicker
               placeholder={t("expenseDueDate")}
               value={form.dueOn}
               onChange={(day) => onFieldChange("dueOn", day)}
             />
-          </div>
+          </Field>
         </div>
 
         {/* Notes */}
-        <div className="space-y-1.5">
-          <label htmlFor="expense-edit-notes" className={LABEL_CLASS}>
-            {t("expenseNotes")}
-          </label>
+        <Field
+          label={t("expenseNotes")}
+          htmlFor="expense-edit-notes"
+          error={errors.notes ? t(errors.notes) : undefined}
+        >
           <Textarea
             id="expense-edit-notes"
             rows={3}
             value={form.notes}
             onChange={(event) => onFieldChange("notes", event.target.value)}
             placeholder={t("notesPlaceholder")}
-            aria-invalid={errors.notes ? true : undefined}
-            className="text-sm resize-y"
           />
-          {errors.notes && (
-            <p role="alert" className={ERROR_CLASS}>
-              {t(errors.notes)}
-            </p>
-          )}
-        </div>
+        </Field>
       </div>
 
       <EntityPickerSheet

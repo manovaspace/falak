@@ -72,6 +72,7 @@ Fix a wrong field on a purchase, and see or restore an earlier version of it.
 ## Screens
 - `/finance/expenses` with the detail sheet, at 390, 768, 1440
 - Edit view, history view, version view, at 390 and 1440
+- Storybook: `components-expensedetaildialog--partial-expense`, `components-expensedetaildialog--read-only`
 
 ## Open questions
 - The design note (2026-11-15) describes a header overflow menu. The code shows two icon buttons: pen and history. Code wins here; confirm.

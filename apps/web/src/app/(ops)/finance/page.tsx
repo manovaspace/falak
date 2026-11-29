@@ -9,7 +9,7 @@ import finance from "../../../modules/finance/manifest";
 
 export default function FinanceOverviewRoute() {
   const permissions = usePermissions();
-  const canReadExpenses = permissions.has("expenses.read");
+  const canReadExpenses = permissions.has("finance.entries.read");
   const unpaid = useUnpaidExpenseCount(canReadExpenses);
 
   return (

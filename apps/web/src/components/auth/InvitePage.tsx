@@ -3,9 +3,9 @@
 import type { InvitePreview } from "@falak/core/api/generated";
 import {
   Button,
+  Field,
   FieldMessage,
   Input,
-  Label,
   MsisdnInput,
   OtpInput,
   Skeleton,
@@ -577,29 +577,32 @@ function InviteContent() {
           className="flex w-full flex-col gap-4"
         >
           <div className="space-y-1.5">
-            <Label htmlFor="invite-code">{t("inviteEntryLabel")}</Label>
-            <Input
-              id="invite-code"
-              ref={codeRef}
-              type="text"
-              size="touch"
-              name="invite-code"
-              autoComplete="off"
-              autoCapitalize="none"
-              autoCorrect="off"
-              spellCheck={false}
-              enterKeyHint="go"
-              dir="ltr"
-              value={code}
-              onChange={(event: React.ChangeEvent<HTMLInputElement>) => {
-                setCode(event.target.value);
-                setEntryError(false);
-              }}
-              aria-invalid={entryError || undefined}
-              aria-describedby={
-                entryError ? `${ERROR_ID} invite-code-help` : "invite-code-help"
-              }
-            />
+            <Field label={t("inviteEntryLabel")} htmlFor="invite-code">
+              <Input
+                id="invite-code"
+                ref={codeRef}
+                type="text"
+                size="touch"
+                name="invite-code"
+                autoComplete="off"
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
+                enterKeyHint="go"
+                dir="ltr"
+                value={code}
+                onChange={(event: React.ChangeEvent<HTMLInputElement>) => {
+                  setCode(event.target.value);
+                  setEntryError(false);
+                }}
+                aria-invalid={entryError || undefined}
+                aria-describedby={
+                  entryError
+                    ? `${ERROR_ID} invite-code-help`
+                    : "invite-code-help"
+                }
+              />
+            </Field>
             <p
               id="invite-code-help"
               className="m-0 text-sm text-muted-foreground"
@@ -810,47 +813,53 @@ function InviteContent() {
               {t("inviteSignInHint")}
             </p>
             <div className="space-y-1.5">
-              <Label htmlFor="invite-identifier">
-                {t(isPhone ? "phone" : "inviteEmailLabel")}
-              </Label>
-              {isPhone ? (
-                <MsisdnInput
-                  id="invite-identifier"
-                  ref={identifierRef}
-                  name="username"
-                  autoComplete="username"
-                  enterKeyHint="next"
-                  value={identifier}
-                  onValueChange={(value: string) => {
-                    setIdentifier(value);
-                    setFieldError(null);
-                  }}
-                  locale={locale === "fa" ? "fa-IR" : "en-US"}
-                  aria-invalid={fieldError?.field === "identifier" || undefined}
-                  aria-describedby={errorOn("identifier")}
-                />
-              ) : (
-                <Input
-                  id="invite-identifier"
-                  ref={identifierRef}
-                  type="email"
-                  size="touch"
-                  name="username"
-                  autoComplete="username"
-                  autoCapitalize="none"
-                  autoCorrect="off"
-                  spellCheck={false}
-                  enterKeyHint="next"
-                  dir="ltr"
-                  value={identifier}
-                  onChange={(event: React.ChangeEvent<HTMLInputElement>) => {
-                    setIdentifier(event.target.value);
-                    setFieldError(null);
-                  }}
-                  aria-invalid={fieldError?.field === "identifier" || undefined}
-                  aria-describedby={errorOn("identifier")}
-                />
-              )}
+              <Field
+                label={t(isPhone ? "phone" : "inviteEmailLabel")}
+                htmlFor="invite-identifier"
+              >
+                {isPhone ? (
+                  <MsisdnInput
+                    id="invite-identifier"
+                    ref={identifierRef}
+                    name="username"
+                    autoComplete="username"
+                    enterKeyHint="next"
+                    value={identifier}
+                    onValueChange={(value: string) => {
+                      setIdentifier(value);
+                      setFieldError(null);
+                    }}
+                    locale={locale === "fa" ? "fa-IR" : "en-US"}
+                    aria-invalid={
+                      fieldError?.field === "identifier" || undefined
+                    }
+                    aria-describedby={errorOn("identifier")}
+                  />
+                ) : (
+                  <Input
+                    id="invite-identifier"
+                    ref={identifierRef}
+                    type="email"
+                    size="touch"
+                    name="username"
+                    autoComplete="username"
+                    autoCapitalize="none"
+                    autoCorrect="off"
+                    spellCheck={false}
+                    enterKeyHint="next"
+                    dir="ltr"
+                    value={identifier}
+                    onChange={(event: React.ChangeEvent<HTMLInputElement>) => {
+                      setIdentifier(event.target.value);
+                      setFieldError(null);
+                    }}
+                    aria-invalid={
+                      fieldError?.field === "identifier" || undefined
+                    }
+                    aria-describedby={errorOn("identifier")}
+                  />
+                )}
+              </Field>
               {fieldError?.field === "identifier" && (
                 <FieldMessage id={ERROR_ID} variant="error" role="alert">
                   {errorText}
@@ -924,23 +933,24 @@ function InviteContent() {
             {t("inviteCreateHint")}
           </p>
           <div className="space-y-1.5">
-            <Label htmlFor="invite-name">{t("inviteNameLabel")}</Label>
-            <Input
-              id="invite-name"
-              ref={nameRef}
-              type="text"
-              size="touch"
-              name="name"
-              autoComplete="name"
-              enterKeyHint="next"
-              value={name}
-              onChange={(event: React.ChangeEvent<HTMLInputElement>) => {
-                setName(event.target.value);
-                setFieldError(null);
-              }}
-              aria-invalid={fieldError?.field === "name" || undefined}
-              aria-describedby={errorOn("name")}
-            />
+            <Field label={t("inviteNameLabel")} htmlFor="invite-name">
+              <Input
+                id="invite-name"
+                ref={nameRef}
+                type="text"
+                size="touch"
+                name="name"
+                autoComplete="name"
+                enterKeyHint="next"
+                value={name}
+                onChange={(event: React.ChangeEvent<HTMLInputElement>) => {
+                  setName(event.target.value);
+                  setFieldError(null);
+                }}
+                aria-invalid={fieldError?.field === "name" || undefined}
+                aria-describedby={errorOn("name")}
+              />
+            </Field>
             {fieldError?.field === "name" && (
               <FieldMessage id={ERROR_ID} variant="error" role="alert">
                 {errorText}
@@ -994,10 +1004,11 @@ function InviteContent() {
                 </p>
               )}
               {codeSent && (
-                <div className="space-y-1.5">
-                  <Label htmlFor="invite-phone-code">
-                    {t("inviteCodeLabel")}
-                  </Label>
+                <Field
+                  label={t("inviteCodeLabel")}
+                  htmlFor="invite-phone-code"
+                  hint={t("inviteCodeHelp")}
+                >
                   <OtpInput
                     id="invite-phone-code"
                     ref={otpRef}
@@ -1013,10 +1024,7 @@ function InviteContent() {
                     aria-invalid={fieldError?.field === "code" || undefined}
                     aria-describedby={errorOn("code")}
                   />
-                  <p className="m-0 text-sm text-muted-foreground">
-                    {t("inviteCodeHelp")}
-                  </p>
-                </div>
+                </Field>
               )}
               {codeSent && fieldError?.field !== "code" && (
                 <p role="status" className="m-0 text-sm text-muted-foreground">
