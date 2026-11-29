@@ -35,19 +35,29 @@ describe("PaymentSheet controls", () => {
     "utf-8",
   );
 
-  it("uses the kit WheelDatePicker instead of a native date input", () => {
+  it("uses the kit WheelDateTimePicker instead of a native date input or noon UTC", () => {
     assert.equal(
       source.includes('type="date"'),
       false,
       "must not render a native date input",
     );
+    assert.equal(
+      source.includes('type="datetime-local"'),
+      false,
+      "must not render a native datetime-local input",
+    );
+    assert.equal(
+      source.includes("T12:00:00"),
+      false,
+      "must not synthesize a noon-UTC timestamp",
+    );
     assert.ok(
-      source.includes("WheelDatePicker"),
-      "must render the kit WheelDatePicker",
+      source.includes("WheelDateTimePicker"),
+      "must render the kit WheelDateTimePicker",
     );
     assert.ok(
       source.includes('"@manovaspace/ui/experimental"'),
-      "must import WheelDatePicker from the experimental entry",
+      "must import WheelDateTimePicker from the experimental entry",
     );
   });
 

@@ -19,7 +19,7 @@ const wizardDraft = (
   amount: "250000",
   categoryId: "c1111111-1111-1111-1111-111111111111",
   title: "بازار",
-  purchaseDate: "2026-11-01",
+  purchaseAt: "2026-11-01T14:25:00.000Z",
   paidAmount: "100000",
   paidAll: false,
   accountId: "account-1",
@@ -55,7 +55,7 @@ const serverDraft = (
   paid_all: false,
   step: 1,
   notes: "سبزی و میوه",
-  purchase_at: "2026-11-01T12:00:00Z",
+  purchase_at: "2026-11-01T14:25:00Z",
   uploader_subject: "u1",
   uploader_name: "Ali",
   original_filename: null,
@@ -78,7 +78,7 @@ describe("server expense draft mapping", () => {
     assert.equal(src.includes("DraftStorage"), false);
   });
 
-  it("maps a server draft into wizard form state", () => {
+  it("maps a server draft into wizard form state and preserves the instant", () => {
     const mapped = draftFromApi(
       serverDraft({
         original_filename: "receipt.jpg",
@@ -92,6 +92,39 @@ describe("server expense draft mapping", () => {
         fileName: "receipt.jpg",
         fileSize: 4096,
       }),
+    );
+  });
+
+  it("converts legacy date-only purchase_at values gracefully", () => {
+    const mapped = draftFromApi(serverDraft({ purchase_at: "2026-11-01" }));
+    assert.equal(mapped.purchaseAt, "2026-11-01T08:30:00.000Z");
+
+    const json = draftToJsonInput(wizardDraft({ purchaseAt: "2026-11-01" }));
+    assert.equal(json.purchase_at, "2026-11-01T08:30:00.000Z");
+
+    const post = draftToPostInput(wizardDraft({ purchaseAt: "2026-11-01" }));
+    assert.equal(post.purchase_at, "2026-11-01T08:30:00.000Z");
+
+    const bad = draftFromApi(serverDraft({ purchase_at: "invalid" }));
+    assert.equal(bad.purchaseAt, "");
+  });
+
+  it("preserves the real purchase_at instant in JSON, multipart, and post payloads", () => {
+    const draft = wizardDraft({ purchaseAt: "2026-11-01T14:25:00.000Z" });
+    assert.equal(
+      draftToJsonInput(draft).purchase_at,
+      "2026-11-01T14:25:00.000Z",
+    );
+    const file = new File([new Uint8Array([1])], "r.png", {
+      type: "image/png",
+    });
+    assert.equal(
+      draftToMultipartInput(draft, file).purchase_at,
+      "2026-11-01T14:25:00.000Z",
+    );
+    assert.equal(
+      draftToPostInput(draft).purchase_at,
+      "2026-11-01T14:25:00.000Z",
     );
   });
 

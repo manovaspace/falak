@@ -16,7 +16,7 @@ import {
 import {
   PickerTrigger,
   Textarea,
-  WheelDatePicker,
+  WheelDateTimePicker,
 } from "@manovaspace/ui/experimental";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { usePermissions } from "../../lib/auth";
@@ -48,6 +48,12 @@ import {
   type ExpenseWizardDraft,
   isEmptyExpenseDraft,
 } from "../../lib/expense-draft";
+import {
+  normalizePurchaseInstant,
+  shiftCalendarDay,
+  shiftInstantToTehranDay,
+  tehranCalendarDay,
+} from "../../lib/expense-edit";
 import { formatFileSize } from "../../lib/file-size";
 import { useI18n } from "../../lib/i18n";
 import type { ExpenseDraft } from "../../lib/store";
@@ -67,22 +73,6 @@ import { useSubmitState } from "./WizardComponents";
 const MAX_FILE_BYTES = 10 * 1024 * 1024; // 10 MiB
 // The API accepts JPEG, PNG and PDF only.
 const ACCEPTED_TYPES = ["image/jpeg", "image/png", "application/pdf"];
-
-function getTodayString(): string {
-  const now = new Date();
-  const year = now.getFullYear();
-  const month = String(now.getMonth() + 1).padStart(2, "0");
-  const day = String(now.getDate()).padStart(2, "0");
-  return `${year}-${month}-${day}`;
-}
-
-function getYesterdayString(): string {
-  const d = new Date(Date.now() - 24 * 60 * 60 * 1000);
-  const year = d.getFullYear();
-  const month = String(d.getMonth() + 1).padStart(2, "0");
-  const day = String(d.getDate()).padStart(2, "0");
-  return `${year}-${month}-${day}`;
-}
 
 /** Whole Toman from the digits PriceInput keeps; 0 when empty. */
 function digitsToNumber(value: string): number {
@@ -154,7 +144,9 @@ export function ExpenseWizard({
     }
   }, [categoryId, categories]);
   const [title, setTitle] = useState<string>("");
-  const [purchaseDate, setPurchaseDate] = useState<string>(getTodayString);
+  const [purchaseAt, setPurchaseAt] = useState<string>(() =>
+    new Date().toISOString(),
+  );
   const [accountId, setAccountId] = useState<string>("");
   const [providerId, setProviderId] = useState<string>("");
   const [paidAmount, setPaidAmount] = useState<string>("");
@@ -194,6 +186,9 @@ export function ExpenseWizard({
   const parsedPaid = digitsToNumber(paidDigits);
   const paidExceedsTotal = parsedPaid > parsedAmount;
   const showDueDate = parsedAmount > 0 && parsedPaid < parsedAmount;
+  const todayTehranDay = tehranCalendarDay();
+  const yesterdayTehranDay = shiftCalendarDay(todayTehranDay, -1);
+  const purchaseTehranDay = tehranCalendarDay(purchaseAt);
 
   // One snapshot covers every field persisted to the server draft.
   const draftSnapshot: ExpenseWizardDraft = {
@@ -201,7 +196,7 @@ export function ExpenseWizard({
     amount,
     categoryId,
     title,
-    purchaseDate,
+    purchaseAt,
     paidAmount,
     paidAll,
     accountId,
@@ -287,7 +282,7 @@ export function ExpenseWizard({
     setAmount(mapped.amount);
     if (mapped.categoryId) setCategoryId(mapped.categoryId);
     setTitle(mapped.title);
-    if (mapped.purchaseDate) setPurchaseDate(mapped.purchaseDate);
+    if (mapped.purchaseAt) setPurchaseAt(mapped.purchaseAt);
     setAccountId(mapped.accountId);
     setProviderId(mapped.providerId);
     setPaidAmount(mapped.paidAmount);
@@ -316,7 +311,7 @@ export function ExpenseWizard({
     amount,
     categoryId,
     title,
-    purchaseDate,
+    purchaseAt,
     paidAmount,
     paidAll,
     accountId,
@@ -478,7 +473,8 @@ export function ExpenseWizard({
     e?.preventDefault();
     if (!canSubmitStep2) return;
 
-    const purchaseIso = new Date(`${purchaseDate}T12:00:00.000Z`).toISOString();
+    const purchaseIso =
+      normalizePurchaseInstant(purchaseAt) || new Date().toISOString();
     const done = await submitState.run(async () => {
       await saveChainRef.current;
       if (draftIdRef.current && canWriteDrafts) {
@@ -875,12 +871,14 @@ export function ExpenseWizard({
                         size="sm"
                         onClick={() => {
                           markDirty();
-                          setPurchaseDate(getTodayString());
+                          setPurchaseAt((current) =>
+                            shiftInstantToTehranDay(current, todayTehranDay),
+                          );
                         }}
                       >
                         <span
                           className={
-                            purchaseDate === getTodayString()
+                            purchaseTehranDay === todayTehranDay
                               ? "font-semibold"
                               : "text-muted-foreground"
                           }
@@ -895,12 +893,17 @@ export function ExpenseWizard({
                         size="sm"
                         onClick={() => {
                           markDirty();
-                          setPurchaseDate(getYesterdayString());
+                          setPurchaseAt((current) =>
+                            shiftInstantToTehranDay(
+                              current,
+                              yesterdayTehranDay,
+                            ),
+                          );
                         }}
                       >
                         <span
                           className={
-                            purchaseDate === getYesterdayString()
+                            purchaseTehranDay === yesterdayTehranDay
                               ? "font-semibold"
                               : "text-muted-foreground"
                           }
@@ -910,13 +913,18 @@ export function ExpenseWizard({
                       </Button>
                     </div>
                   </div>
-                  <WheelDatePicker
+                  <WheelDateTimePicker
                     placeholder={t("expenseDate")}
-                    value={purchaseDate}
-                    onValueChange={(v) => {
-                      markDirty();
-                      setPurchaseDate(v);
+                    value={purchaseAt}
+                    onValueChange={(next) => {
+                      if (next) {
+                        markDirty();
+                        setPurchaseAt(next);
+                      }
                     }}
+                    locale={locale}
+                    timeZone="Asia/Tehran"
+                    size="touch"
                     className="w-full"
                   />
                 </div>

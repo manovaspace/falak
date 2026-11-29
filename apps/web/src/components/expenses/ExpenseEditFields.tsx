@@ -4,7 +4,7 @@ import { AmountInput, Field, Input } from "@manovaspace/ui";
 import {
   PickerTrigger,
   Textarea,
-  WheelDatePicker,
+  WheelDateTimePicker,
 } from "@manovaspace/ui/experimental";
 import type {
   ExpenseEditErrors,
@@ -92,12 +92,18 @@ export function ExpenseEditFields({
           <Field
             label={t("expenseDate")}
             required
-            error={errors.purchaseDate ? t(errors.purchaseDate) : undefined}
+            error={errors.purchaseAt ? t(errors.purchaseAt) : undefined}
           >
-            <WheelDatePicker
+            <WheelDateTimePicker
               placeholder={t("expenseDate")}
-              value={form.purchaseDate}
-              onValueChange={(day) => onFieldChange("purchaseDate", day)}
+              value={form.purchaseAt}
+              onValueChange={(next) => {
+                if (next) onFieldChange("purchaseAt", next);
+              }}
+              locale={locale}
+              timeZone="Asia/Tehran"
+              size="touch"
+              aria-invalid={Boolean(errors.purchaseAt) || undefined}
               className="w-full"
             />
           </Field>

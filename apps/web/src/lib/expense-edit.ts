@@ -10,6 +10,8 @@ export const EXPENSE_NOTES_MAX = 10_000;
 
 const BUSINESS_TIME_ZONE = "Asia/Tehran";
 const CALENDAR_DAY = /^\d{4}-\d{2}-\d{2}$/;
+const ISO_INSTANT =
+  /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})$/;
 
 /**
  * Editable fields as the form holds them. Empty strings mean "none" for the
@@ -19,8 +21,8 @@ export type ExpenseEditForm = {
   title: string;
   amount: string;
   categoryId: string;
-  /** Purchase day, YYYY-MM-DD in the business time zone. */
-  purchaseDate: string;
+  /** Purchase moment as an ISO-8601 UTC instant. */
+  purchaseAt: string;
   /** Due day, YYYY-MM-DD; empty when the expense has none. */
   dueOn: string;
   accountId: string;
@@ -35,25 +37,114 @@ export type ExpenseEditErrors = Partial<
   Record<keyof ExpenseEditForm, MessageKey>
 >;
 
-/** Calendar day (YYYY-MM-DD) of an instant in the business time zone. */
-export function expensePurchaseDay(purchaseAt: string): string {
+function tehranDateParts(date: Date) {
   const parts = new Intl.DateTimeFormat("en-US", {
     timeZone: BUSINESS_TIME_ZONE,
     year: "numeric",
     month: "2-digit",
     day: "2-digit",
-  }).formatToParts(new Date(purchaseAt));
-  const pick = (type: "year" | "month" | "day") =>
-    parts.find((part) => part.type === type)?.value ?? "";
-  return `${pick("year")}-${pick("month")}-${pick("day")}`;
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(date);
+  const pick = (type: "year" | "month" | "day" | "hour" | "minute"): number =>
+    Number(parts.find((part) => part.type === type)?.value ?? 0);
+  return {
+    year: pick("year"),
+    month: pick("month"),
+    day: pick("day"),
+    hour: pick("hour") % 24,
+    minute: pick("minute"),
+  };
+}
+
+function pad2(value: number): string {
+  return String(value).padStart(2, "0");
+}
+
+/** Calendar day (YYYY-MM-DD) of an instant in the business time zone. */
+export function tehranCalendarDay(value: string | Date = new Date()): string {
+  const date = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  const parts = tehranDateParts(date);
+  return `${parts.year}-${pad2(parts.month)}-${pad2(parts.day)}`;
+}
+
+/** Shifts a YYYY-MM-DD calendar day by `deltaDays` days. */
+export function shiftCalendarDay(day: string, deltaDays: number): string {
+  const [year = 1970, month = 1, dayNum = 1] = day.split("-").map(Number);
+  const shifted = new Date(Date.UTC(year, month - 1, dayNum + deltaDays));
+  return `${shifted.getUTCFullYear()}-${pad2(shifted.getUTCMonth() + 1)}-${pad2(shifted.getUTCDate())}`;
+}
+
+/** Converts wall-clock fields in Asia/Tehran to a UTC ISO-8601 instant. */
+export function tehranWallTimeToInstant(
+  year: number,
+  month: number,
+  day: number,
+  hour: number,
+  minute: number,
+): string {
+  const target = Date.UTC(year, month - 1, day, hour, minute);
+  let instant = target;
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    const parts = tehranDateParts(new Date(instant));
+    const projected = Date.UTC(
+      parts.year,
+      parts.month - 1,
+      parts.day,
+      parts.hour,
+      parts.minute,
+    );
+    const adjustment = target - projected;
+    instant += adjustment;
+    if (adjustment === 0) break;
+  }
+  return new Date(instant).toISOString();
 }
 
 /**
- * Instant an edit sends for a chosen day. Noon UTC keeps the day stable in
- * every business time zone offset, the same way the upload wizard sends it.
+ * Moves an instant to `targetDay` (YYYY-MM-DD) in Asia/Tehran while keeping
+ * its Asia/Tehran hour and minute. Falls back to current time if invalid.
  */
-export function purchaseInstantForDay(day: string): string {
-  return `${day}T12:00:00.000Z`;
+export function shiftInstantToTehranDay(
+  instant: string,
+  targetDay: string,
+): string {
+  const parsed = new Date(instant);
+  const source = Number.isNaN(parsed.getTime()) ? new Date() : parsed;
+  const { hour, minute } = tehranDateParts(source);
+  const [year = 1970, month = 1, day = 1] = targetDay.split("-").map(Number);
+  return tehranWallTimeToInstant(year, month, day, hour, minute);
+}
+
+/**
+ * Normalizes a stored purchase timestamp to an ISO-8601 UTC instant.
+ * Legacy date-only values ("YYYY-MM-DD") map to noon in Asia/Tehran so the
+ * calendar day stays stable. Invalid or empty values return "".
+ */
+export function normalizePurchaseInstant(
+  value: string | null | undefined,
+): string {
+  const trimmed = value?.trim() ?? "";
+  if (!trimmed) return "";
+  if (CALENDAR_DAY.test(trimmed)) {
+    const [year = 1970, month = 1, day = 1] = trimmed.split("-").map(Number);
+    return tehranWallTimeToInstant(year, month, day, 12, 0);
+  }
+  const ms = Date.parse(trimmed);
+  return Number.isNaN(ms) ? "" : new Date(ms).toISOString();
+}
+
+function isValidPurchaseInstant(value: string): boolean {
+  const trimmed = value.trim();
+  return ISO_INSTANT.test(trimmed) && !Number.isNaN(Date.parse(trimmed));
+}
+
+function sameMinute(a: string, b: string): boolean {
+  return (
+    Math.floor(Date.parse(a) / 60_000) === Math.floor(Date.parse(b) / 60_000)
+  );
 }
 
 /** Whole Toman in the amount field; 0 when the field is empty. */
@@ -67,7 +158,7 @@ export function expenseEditFormFrom(expense: Expense): ExpenseEditForm {
     title: expense.title ?? "",
     amount: String(Math.round(expense.amount)),
     categoryId: expense.categoryId,
-    purchaseDate: expensePurchaseDay(expense.purchaseAt),
+    purchaseAt: normalizePurchaseInstant(expense.purchaseAt),
     dueOn: expense.dueOn ?? "",
     accountId: expense.accountId ?? "",
     providerId: expense.providerId ?? "",
@@ -92,8 +183,13 @@ export function expenseEditBody(
   }
   const amount = expenseEditAmount(form);
   if (amount !== Math.round(original.amount)) body.amount = String(amount);
-  if (form.purchaseDate !== expensePurchaseDay(original.purchaseAt)) {
-    body.purchase_at = purchaseInstantForDay(form.purchaseDate);
+  const nextPurchaseAt = normalizePurchaseInstant(form.purchaseAt);
+  const origPurchaseAt = normalizePurchaseInstant(original.purchaseAt);
+  if (
+    nextPurchaseAt &&
+    (!origPurchaseAt || !sameMinute(nextPurchaseAt, origPurchaseAt))
+  ) {
+    body.purchase_at = nextPurchaseAt;
   }
   if (form.dueOn !== (original.dueOn ?? "")) {
     body.due_on = form.dueOn || null;
@@ -141,8 +237,8 @@ export function expenseEditErrors(
     errors.amount = "expenseEditAmountBelowPaid";
   }
   if (!form.categoryId) errors.categoryId = "expenseEditCategoryRequired";
-  if (!CALENDAR_DAY.test(form.purchaseDate)) {
-    errors.purchaseDate = "expenseEditDateRequired";
+  if (!isValidPurchaseInstant(form.purchaseAt)) {
+    errors.purchaseAt = "expenseEditDateRequired";
   }
   if (original.paid > 0 && !form.accountId) {
     errors.accountId = "expenseAccountRequired";

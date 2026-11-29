@@ -2,10 +2,8 @@
 
 import { Badge, Button, cn, Row, RowList } from "@manovaspace/ui";
 import { displayName } from "../lib/display-name";
-import {
-  formatExpenseDate,
-  paymentMethodLabelKeys,
-} from "../lib/expense-payments";
+import { paymentMethodLabelKeys } from "../lib/expense-payments";
+import { formatDateTime } from "../lib/format-date";
 import { useI18n } from "../lib/i18n";
 import type { Expense, ExpensePayment } from "../lib/store";
 import { PriceValue } from "./PriceValue";
@@ -101,7 +99,7 @@ export function ExpensePaymentsTimeline({
                         voided && "text-muted-foreground line-through",
                       )}
                     >
-                      {formatExpenseDate(payment.paidAt, locale)}
+                      {formatDateTime(payment.paidAt, locale)}
                     </span>
                     <Badge
                       variant="secondary"

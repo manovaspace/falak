@@ -22,7 +22,7 @@ Record money I paid against a purchase, or void a payment I entered by mistake.
 1. Open an expense from `/finance/expenses`. The detail sheet shows «مبلغ خرید» (amount), «پرداخت‌شده» (paid), «باقی‌مانده» (remaining) and a progress bar with «٪ پرداخت شده».
 2. Tap «ثبت پرداخت». The sheet «ثبت پرداخت» opens over the detail sheet.
 3. «مبلغ پرداخت» (payment amount) defaults to the remaining amount. Quick chips: «مانده کامل» (full balance), «نصف» (half), «+۱ میلیون» (adds 1,000,000). Chips never go above the remaining amount. The hint «تا سقف باقی‌مانده خرید» shows the cap.
-4. «تاریخ پرداخت» (payment date) defaults to today.
+4. «تاریخ پرداخت» (payment date and time) defaults to now in `Asia/Tehran` (`WheelDateTimePicker`).
 5. «روش پرداخت» (payment method): «نقدی» (cash, default), «کارت» (card), «انتقال بانکی» (bank transfer), «چک» (cheque), «سایر» (other).
 6. Optional «شماره پیگیری» (reference) and «توضیح پرداخت» (note).
 7. Tap «ثبت پرداخت» with the amount shown. On success the sheet closes and the ledger, the detail and the list refresh.
@@ -46,7 +46,7 @@ Record money I paid against a purchase, or void a payment I entered by mistake.
 ## Rules
 - A payment is a whole «تومان» amount, above zero and at most the remaining amount. The submit button stays disabled otherwise.
 - Each opening of the sheet gets one idempotency key. A retry after a failure reuses it. Reopening after success or dismissal makes a new one. A request in flight keeps its key (`apps/web/src/components/PaymentSheet.tsx`).
-- The payment date is sent as 12:00 UTC of the chosen day. Reference and note are trimmed; empty values are not sent.
+- The payment moment is picked in `Asia/Tehran` (Jalali date and 24-hour time via `WheelDateTimePicker`) and sent as a UTC ISO-8601 instant. Reference and note are trimmed; empty values are not sent.
 - The sheet cannot be closed while a request is in flight.
 - The ledger is append-only. A void marks a row voided and never deletes it. Voided rows stay in the timeline and stop counting toward paid and remaining (`apps/web/src/components/ExpensePaymentsTimeline.tsx`).
 - The void reason is trimmed and must be at least 3 characters (`apps/web/src/components/VoidPaymentSheet.tsx`).

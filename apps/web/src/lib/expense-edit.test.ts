@@ -5,8 +5,9 @@ import {
   expenseEditErrors,
   expenseEditFormFrom,
   expenseEditHasChanges,
-  expensePurchaseDay,
-  purchaseInstantForDay,
+  normalizePurchaseInstant,
+  shiftInstantToTehranDay,
+  tehranCalendarDay,
 } from "./expense-edit";
 import type { Expense } from "./store";
 
@@ -28,31 +29,59 @@ const original = {
 const base = () => expenseEditFormFrom(original);
 
 describe("expenseEditFormFrom", () => {
-  it("starts the form from the expense as it is now", () => {
+  it("starts the form from the expense while preserving the real purchase instant", () => {
     assert.deepEqual(base(), {
       title: "Shop",
       amount: "1000",
       categoryId: "cat-1",
-      purchaseDate: "2026-11-10",
+      purchaseAt: "2026-11-10T08:00:00.000Z",
       dueOn: "2026-11-20",
       accountId: "acc-1",
       providerId: "rcv-1",
       notes: "note",
     });
   });
+
+  it("normalizes RFC3339 timestamps without milliseconds and legacy date-only values", () => {
+    const noMs = {
+      ...original,
+      purchaseAt: "2026-11-10T08:00:00Z",
+    } as unknown as Expense;
+    assert.equal(
+      expenseEditFormFrom(noMs).purchaseAt,
+      "2026-11-10T08:00:00.000Z",
+    );
+
+    const legacyDay = {
+      ...original,
+      purchaseAt: "2026-11-10",
+    } as unknown as Expense;
+    assert.equal(
+      tehranCalendarDay(expenseEditFormFrom(legacyDay).purchaseAt),
+      "2026-11-10",
+    );
+  });
 });
 
-describe("expensePurchaseDay and purchaseInstantForDay", () => {
+describe("tehranCalendarDay, shiftInstantToTehranDay and normalizePurchaseInstant", () => {
   it("reads the calendar day in the business time zone", () => {
     // 21:00 UTC is 00:30 the next day in Tehran.
-    assert.equal(expensePurchaseDay("2026-11-09T21:00:00.000Z"), "2026-11-10");
+    assert.equal(tehranCalendarDay("2026-11-09T21:00:00.000Z"), "2026-11-10");
   });
 
-  it("sends a chosen day as a noon UTC instant", () => {
-    assert.equal(
-      purchaseInstantForDay("2026-11-12"),
-      "2026-11-12T12:00:00.000Z",
+  it("preserves the Asia/Tehran time when shifting to another calendar day", () => {
+    // 2026-11-10T10:45:00.000Z is 14:15 in Tehran (+03:30).
+    const shifted = shiftInstantToTehranDay(
+      "2026-11-10T10:45:00.000Z",
+      "2026-11-12",
     );
+    assert.equal(shifted, "2026-11-12T10:45:00.000Z");
+  });
+
+  it("returns empty string for blank or invalid values without throwing", () => {
+    assert.equal(normalizePurchaseInstant(""), "");
+    assert.equal(normalizePurchaseInstant(null), "");
+    assert.equal(normalizePurchaseInstant("not-a-date"), "");
   });
 });
 
@@ -62,6 +91,18 @@ describe("expenseEditBody", () => {
       expected_version: 4,
     });
     assert.equal(expenseEditHasChanges(original, base()), false);
+  });
+
+  it("treats timestamps in the same minute as unchanged", () => {
+    const withSeconds = {
+      ...original,
+      purchaseAt: "2026-11-10T08:00:42.123Z",
+    } as unknown as Expense;
+    const form = { ...base(), purchaseAt: "2026-11-10T08:00:00.000Z" };
+    assert.deepEqual(expenseEditBody(withSeconds, form), {
+      expected_version: 4,
+    });
+    assert.equal(expenseEditHasChanges(withSeconds, form), false);
   });
 
   it("sends only the changed fields, with the amount as a string", () => {
@@ -93,12 +134,13 @@ describe("expenseEditBody", () => {
     });
   });
 
-  it("sends a changed purchase day as an instant", () => {
-    const form = { ...base(), purchaseDate: "2026-11-12" };
+  it("detects minute-level purchase instant edits", () => {
+    const form = { ...base(), purchaseAt: "2026-11-10T08:01:00.000Z" };
     assert.deepEqual(expenseEditBody(original, form), {
       expected_version: 4,
-      purchase_at: "2026-11-12T12:00:00.000Z",
+      purchase_at: "2026-11-10T08:01:00.000Z",
     });
+    assert.equal(expenseEditHasChanges(original, form), true);
   });
 
   it("does not treat a trimmed-equal title or notes as a change", () => {
@@ -136,12 +178,14 @@ describe("expenseEditErrors", () => {
     assert.equal(errors.categoryId, "expenseEditCategoryRequired");
   });
 
-  it("requires a calendar day for the purchase date", () => {
-    const errors = expenseEditErrors(original, {
-      ...base(),
-      purchaseDate: "2026/11/10",
-    });
-    assert.equal(errors.purchaseDate, "expenseEditDateRequired");
+  it("requires a valid ISO instant for the purchase moment", () => {
+    for (const invalid of ["", "2026/11/10", "2026-11-10", "not-a-date"]) {
+      const errors = expenseEditErrors(original, {
+        ...base(),
+        purchaseAt: invalid,
+      });
+      assert.equal(errors.purchaseAt, "expenseEditDateRequired");
+    }
   });
 
   it("requires an account once anything is paid", () => {
