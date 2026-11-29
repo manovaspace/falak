@@ -218,11 +218,11 @@ describe("ModuleHomeGrid Rendering & Permission Rules", () => {
     assert.ok(htmlInventory.includes('href="/inventory/locations"'));
     assert.ok(htmlInventory.includes('href="/inventory/history"'));
 
-    // Finance with expenses.read: expenses tile rendered, overview excluded
+    // Finance with finance.entries.read: expenses tile rendered, overview excluded
     const htmlFinance = render(
       createElement(ModuleHomeGrid, {
         manifest: finance,
-        permissions: new Set(["expenses.read"]),
+        permissions: new Set(["finance.entries.read"]),
       }),
     );
     assert.equal(htmlFinance.includes('href="/finance"'), false);

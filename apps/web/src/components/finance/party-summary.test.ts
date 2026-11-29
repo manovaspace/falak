@@ -55,7 +55,7 @@ describe("showsPartyEditPen", () => {
     assert.equal(showsPartyEditPen({ kind: "detail" }, true), true);
   });
 
-  it("hides the pen without expenses.write and inside the edit view", () => {
+  it("hides the pen without finance.entries.write and inside the edit view", () => {
     assert.equal(showsPartyEditPen({ kind: "detail" }, false), false);
     assert.equal(showsPartyEditPen({ kind: "edit" }, true), false);
   });

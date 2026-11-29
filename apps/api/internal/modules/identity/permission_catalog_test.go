@@ -1,8 +1,12 @@
 package identity
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"net/http"
+	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/gofiber/fiber/v3"
@@ -226,5 +230,97 @@ func TestPermissionCatalogEndpointFiltersByEnabledModules(t *testing.T) {
 	}
 	if _, ok := byModule["people"]; ok {
 		t.Fatal("disabled module people must be hidden from catalog")
+	}
+}
+
+func TestFinancePermissionAliases(t *testing.T) {
+	tests := []struct {
+		alias     authorization.Permission
+		canonical authorization.Permission
+	}{
+		{"expenses.read", PermFinanceEntriesRead},
+		{"expenses.write", PermFinanceEntriesWrite},
+		{"expenses.export", PermFinanceEntriesExport},
+		{"expenses.payments.record", PermFinancePaymentsRecord},
+		{"expenses.categories.manage", PermFinanceCategoriesManage},
+		{"expenses.history.read", PermFinanceHistoryRead},
+		{"expenses.history.restore", PermFinanceHistoryRestore},
+	}
+
+	// Catalog lists only the canonical finance.* keys, never the old aliases.
+	catalog, err := NewCatalog()
+	if err != nil {
+		t.Fatalf("NewCatalog() error = %v", err)
+	}
+	for _, tt := range tests {
+		if got := CanonicalPermission(tt.alias); got != tt.canonical {
+			t.Errorf("CanonicalPermission(%q) = %q, want %q", tt.alias, got, tt.canonical)
+		}
+		if catalog.Has(tt.alias) {
+			t.Errorf("catalog must not list deprecated alias %q", tt.alias)
+		}
+		if !catalog.Has(tt.canonical) {
+			t.Errorf("catalog missing canonical key %q", tt.canonical)
+		}
+	}
+
+	// A pre-migration role saved with old expenses.* keys passes checks for
+	// the new finance.* keys (including one-level implies).
+	const orgID = "org-alias"
+	const subject = "user-alias"
+	store := memstore.New()
+	store.SetRoles(orgID, []authorization.RoleDef{
+		{Key: "legacy-accountant", Permissions: []authorization.Permission{"expenses.write", "expenses.payments.record"}},
+	})
+	store.SetAssignments(orgID, subject, []authorization.Assignment{
+		{OrgID: orgID, Subject: subject, RoleKey: "legacy-accountant"},
+	})
+	authz, err := NewAuthorizer(store)
+	if err != nil {
+		t.Fatalf("NewAuthorizer() error = %v", err)
+	}
+	principal := authorization.Principal{Subject: subject, OrgID: orgID}
+	resource := authorization.Resource{OrgID: orgID}
+
+	for _, perm := range []authorization.Permission{
+		PermFinanceEntriesWrite,
+		PermFinanceEntriesRead, // implied by finance.entries.write
+		PermFinancePaymentsRecord,
+		"expenses.read",
+		"expenses.write",
+	} {
+		decision, err := authz.Check(context.Background(), principal, perm, resource)
+		if err != nil {
+			t.Fatalf("Check(%q) error = %v", perm, err)
+		}
+		if !decision.Allowed {
+			t.Errorf("Check(%q) allowed = false, want true for legacy-saved role", perm)
+		}
+	}
+
+	// Role writes accept deprecated expenses.* keys and persist canonical finance.* keys.
+	roleStore, _ := iamRoleWriteFixture()
+	app := iamRoleWriteApp(roleStore, "admin-user", RoleAdmin)
+	body, _ := json.Marshal(roleInput{
+		Key:         "legacy-input",
+		Name:        "Legacy input",
+		Permissions: []string{"expenses.read", "expenses.categories.manage"},
+	})
+	req := httptest.NewRequest(http.MethodPost, "/iam/roles", bytes.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := app.Test(req, fiber.TestConfig{Timeout: 0})
+	if err != nil {
+		t.Fatal(err)
+	}
+	iamStatus(t, resp, http.StatusCreated)
+	created := iamDecode[IAMRole](t, resp)
+	if !containsString(created.Permissions, string(PermFinanceEntriesRead)) ||
+		!containsString(created.Permissions, string(PermFinanceCategoriesManage)) {
+		t.Fatalf("created role permissions = %v, want canonical finance.* keys", created.Permissions)
+	}
+	for _, p := range created.Permissions {
+		if strings.HasPrefix(p, "expenses.") {
+			t.Fatalf("created role stored deprecated key %q", p)
+		}
 	}
 }

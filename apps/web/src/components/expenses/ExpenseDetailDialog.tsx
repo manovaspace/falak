@@ -30,7 +30,7 @@ export type ExpenseDialogBodyProps = {
   categoryName: string | undefined;
   uploaderName: string;
   canRecord: boolean;
-  /** Holders of `expenses.history.restore` may restore an older version. */
+  /** Holders of `finance.history.restore` may restore an older version. */
   canRestore: boolean;
   detailStatus: "disabled" | "loading" | "ready" | "error";
   onRetryDetail: () => void;
@@ -45,9 +45,9 @@ export type ExpenseDetailDialogProps = Omit<
   expense: Expense | null;
   open: boolean;
   onClose: () => void;
-  /** Holders of `expenses.write` may edit fields. */
+  /** Holders of `finance.entries.write` may edit fields. */
   canEdit: boolean;
-  /** Holders of `expenses.history.read` may open the version history. */
+  /** Holders of `finance.history.read` may open the version history. */
   canReadHistory: boolean;
 };
 

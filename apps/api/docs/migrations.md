@@ -874,6 +874,25 @@ the runtime role's table grants.
 4. If the down step or the previous image fails, restore the dump:
    `pg_restore --clean --if-exists --dbname "$DATABASE_URL" member-contacts-before-00056.dump`.
 
+## 00057 finance permission keys
+
+`00057_finance_permission_keys.sql` rewrites stored `expenses.*` permission keys in
+`identity.role_permissions` to their canonical `finance.*` keys (`finance.entries.read`,
+`finance.entries.write`, `finance.entries.export`, `finance.payments.record`,
+`finance.categories.manage`, `finance.history.read`, `finance.history.restore`).
+Because `identity.role_permissions` enforces `FORCE ROW LEVEL SECURITY`, the migration
+runs as the table owner and temporarily lifts `FORCE ROW LEVEL SECURITY` for the
+cross-tenant update before restoring it in the same transaction. Duplicate rows where
+both the legacy and canonical keys exist are removed before updating.
+
+### Named rollback: `finance-permission-keys-rollback`
+
+1. Take a dump first: `pg_dump --format=custom --file finance-permissions-before-00057.dump "$DATABASE_URL"`.
+2. Roll back exactly one migration: `go -C apps/api run ./cmd/migrate down`. It maps the seven `finance.*` permission keys in `identity.role_permissions` back to `expenses.*`.
+3. Deploy the previous image (note that the current release accepts both `expenses.*` and `finance.*` aliases during the one-release transition).
+4. If the down step or the previous image fails, restore the dump:
+   `pg_restore --clean --if-exists --dbname "$DATABASE_URL" finance-permissions-before-00057.dump`.
+
 ## Earlier migrations
 
 New schema changes add a file; they never change what an applied migration

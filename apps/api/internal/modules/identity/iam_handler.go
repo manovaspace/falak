@@ -512,10 +512,11 @@ func (r Repository) requireCanGrant(c fiber.Ctx, roles []RoleDefinition, roleKey
 		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to load permission catalog")
 	}
 	definitions := make([]authorization.RoleDef, 0, len(roles))
-	for _, role := range roles {
+	for i, role := range roles {
 		definitions = append(definitions, authorization.RoleDef{
-			Key: role.Key, System: role.System, Permissions: role.Permissions,
+			Key: role.Key, System: role.System, Permissions: CanonicalPermissions(role.Permissions),
 		})
+		_ = i
 	}
 	target := authorization.Assignment{
 		OrgID: principal.OrgID.String(), Subject: principal.Subject, RoleKey: roleKey,
@@ -616,7 +617,7 @@ func normalizeRole(key, name string, rawPermissions []string) (string, string, [
 	seen := make(map[authorization.Permission]struct{}, len(rawPermissions))
 	permissions := make([]authorization.Permission, 0, len(rawPermissions))
 	for _, raw := range rawPermissions {
-		permission := authorization.Permission(strings.TrimSpace(raw))
+		permission := CanonicalPermission(authorization.Permission(strings.TrimSpace(raw)))
 		if !catalog.Has(permission) {
 			return "", "", nil, &middleware.Failure{Status: fiber.StatusBadRequest, Code: apierr.UnknownPermission, Message: "permission is not in the catalog"}
 		}

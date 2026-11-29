@@ -47,8 +47,11 @@ func (s *PostgresAuthorizationStore) Roles(ctx context.Context, orgID string) ([
 			roles = append(roles, authorization.RoleDef{Key: row.Key, System: row.System})
 		}
 		if row.Permission != "" {
-			roles[index].Permissions = append(roles[index].Permissions, authorization.Permission(row.Permission))
+			roles[index].Permissions = append(roles[index].Permissions, CanonicalPermission(authorization.Permission(row.Permission)))
 		}
+	}
+	for i := range roles {
+		roles[i].Permissions = CanonicalPermissions(roles[i].Permissions)
 	}
 	storeRoles(ctx, orgID, roles)
 	return roles, nil

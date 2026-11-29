@@ -51,7 +51,10 @@ export function useExpensesQuery() {
     replaceListSearch(expenseListSearch(query));
   }, [query]);
 
-  const list = useExpensesInfiniteList(query, permissions.has("expenses.read"));
+  const list = useExpensesInfiniteList(
+    query,
+    permissions.has("finance.entries.read"),
+  );
 
   const patchFilters = useCallback(
     (next: Record<string, string | undefined>) => {

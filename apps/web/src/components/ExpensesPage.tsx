@@ -68,12 +68,13 @@ export default function ExpensesPage({
   );
   const detail = useExpenseDetail(selectedExpenseId ?? undefined);
   const selectedExpense = detail.expense ?? selectedRow;
-  const canRecord = permissions.has("expenses.payments.record");
+  const canRecord = permissions.has("finance.payments.record");
   // Editing reads the fresh detail first, so it needs read as well as write.
   const canEdit =
-    permissions.has("expenses.write") && permissions.has("expenses.read");
-  const canReadHistory = permissions.has("expenses.history.read");
-  const canRestore = permissions.has("expenses.history.restore");
+    permissions.has("finance.entries.write") &&
+    permissions.has("finance.entries.read");
+  const canReadHistory = permissions.has("finance.history.read");
+  const canRestore = permissions.has("finance.history.restore");
   const cat = selectedExpense
     ? categories.find((c) => c.id === selectedExpense.categoryId)
     : undefined;
@@ -99,7 +100,7 @@ export default function ExpensesPage({
 
   // Warms the detail the row is about to open, so the edit pen and the ledger
   // are ready from the first frame. Same options as useExpenseDetail.
-  const canReadDetail = permissions.has("expenses.read");
+  const canReadDetail = permissions.has("finance.entries.read");
   const prefetchExpense = useCallback(
     (expense: Expense) => {
       if (!canReadDetail) return;

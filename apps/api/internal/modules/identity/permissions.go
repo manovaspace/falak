@@ -1,6 +1,7 @@
 package identity
 
 import (
+	"context"
 	"fmt"
 	"sort"
 	"sync"
@@ -155,21 +156,21 @@ const (
 	PermInventoryAdjust        = authorization.Permission("inventory.adjust")
 	PermMovementsReadOwn       = authorization.Permission("movements.read.own")
 	PermMovementsReadAll       = authorization.Permission("movements.read.all")
-	PermExpensesRead           = authorization.Permission("expenses.read")
-	PermExpensesWrite          = authorization.Permission("expenses.write")
-	PermExpensesExport         = authorization.Permission("expenses.export")
+	PermFinanceEntriesRead     = authorization.Permission("finance.entries.read")
+	PermFinanceEntriesWrite    = authorization.Permission("finance.entries.write")
+	PermFinanceEntriesExport   = authorization.Permission("finance.entries.export")
 	// Recording and voiding a payment moves money; it is narrower than editing
 	// expense metadata so a future role can keep one without the other.
-	PermExpensesPaymentsRecord   = authorization.Permission("expenses.payments.record")
-	PermExpensesCategoriesManage = authorization.Permission("expenses.categories.manage")
-	// Version history: reading shows every change to a expense; restoring
+	PermFinancePaymentsRecord   = authorization.Permission("finance.payments.record")
+	PermFinanceCategoriesManage = authorization.Permission("finance.categories.manage")
+	// Version history: reading shows every change to an entry; restoring
 	// appends a new revision that copies an older one.
-	PermExpensesHistoryRead    = authorization.Permission("expenses.history.read")
-	PermExpensesHistoryRestore = authorization.Permission("expenses.history.restore")
-	PermUsersStaffManage       = authorization.Permission("users.staff.manage")
-	PermUsersAdminsManage      = authorization.Permission("users.admins.manage")
-	PermSystemManage           = authorization.Permission("system.manage")
-	PermReportsRead            = authorization.Permission("reports.read")
+	PermFinanceHistoryRead    = authorization.Permission("finance.history.read")
+	PermFinanceHistoryRestore = authorization.Permission("finance.history.restore")
+	PermUsersStaffManage      = authorization.Permission("users.staff.manage")
+	PermUsersAdminsManage     = authorization.Permission("users.admins.manage")
+	PermSystemManage          = authorization.Permission("system.manage")
+	PermReportsRead           = authorization.Permission("reports.read")
 	// People holds payroll and KPI records, so reading and changing them are one
 	// permission held by managers only. The People module is a subscription.
 	PermPeopleManage = authorization.Permission("people.manage")
@@ -187,17 +188,63 @@ const (
 	PermIAMAssignmentsManage = authorization.Permission("iam.assignments.manage")
 	PermIAMAuditRead         = authorization.Permission("iam.audit.read")
 
-	// Legacy aliases
-	PermissionCatalogManage  = PermInventoryCatalogManage
-	PermissionInventoryRead  = PermInventoryCatalogRead
-	PermissionInventoryWrite = PermInventoryWrite
-	PermissionExpensesRead   = PermExpensesRead
-	PermissionExpensesWrite  = PermExpensesWrite
-	PermissionExpensesExport = PermExpensesExport
-	PermissionRolesManage    = PermUsersStaffManage
-	// PermissionExpensesPaymentsRecord guards recording and voiding payments.
-	PermissionExpensesPaymentsRecord = PermExpensesPaymentsRecord
+	// Legacy aliases (one-release compatibility)
+	PermissionCatalogManage          = PermInventoryCatalogManage
+	PermissionInventoryRead          = PermInventoryCatalogRead
+	PermissionInventoryWrite         = PermInventoryWrite
+	PermExpensesRead                 = PermFinanceEntriesRead
+	PermExpensesWrite                = PermFinanceEntriesWrite
+	PermExpensesExport               = PermFinanceEntriesExport
+	PermExpensesPaymentsRecord       = PermFinancePaymentsRecord
+	PermExpensesCategoriesManage     = PermFinanceCategoriesManage
+	PermExpensesHistoryRead          = PermFinanceHistoryRead
+	PermExpensesHistoryRestore       = PermFinanceHistoryRestore
+	PermissionExpensesRead           = PermFinanceEntriesRead
+	PermissionExpensesWrite          = PermFinanceEntriesWrite
+	PermissionExpensesExport         = PermFinanceEntriesExport
+	PermissionRolesManage            = PermUsersStaffManage
+	PermissionExpensesPaymentsRecord = PermFinancePaymentsRecord
 )
+
+// permissionAliases maps deprecated permission keys to their canonical keys
+// for one release (IAM design §3.1 "Renames").
+var permissionAliases = map[authorization.Permission]authorization.Permission{
+	"expenses.read":              PermFinanceEntriesRead,
+	"expenses.write":             PermFinanceEntriesWrite,
+	"expenses.export":            PermFinanceEntriesExport,
+	"expenses.payments.record":   PermFinancePaymentsRecord,
+	"expenses.categories.manage": PermFinanceCategoriesManage,
+	"expenses.history.read":      PermFinanceHistoryRead,
+	"expenses.history.restore":   PermFinanceHistoryRestore,
+}
+
+// CanonicalPermission resolves a one-release permission alias to its canonical
+// key, returning permission unchanged when it has no alias.
+func CanonicalPermission(permission authorization.Permission) authorization.Permission {
+	if canonical, ok := permissionAliases[permission]; ok {
+		return canonical
+	}
+	return permission
+}
+
+// CanonicalPermissions normalizes each permission through CanonicalPermission
+// and deduplicates while preserving first-seen order.
+func CanonicalPermissions(permissions []authorization.Permission) []authorization.Permission {
+	if len(permissions) == 0 {
+		return nil
+	}
+	seen := make(map[authorization.Permission]struct{}, len(permissions))
+	result := make([]authorization.Permission, 0, len(permissions))
+	for _, permission := range permissions {
+		canonical := CanonicalPermission(permission)
+		if _, dup := seen[canonical]; dup {
+			continue
+		}
+		seen[canonical] = struct{}{}
+		result = append(result, canonical)
+	}
+	return result
+}
 
 // identityPermissionSpecs declares the identity, user-admin, system and
 // legacy-reports permissions owned by the core identity module.
@@ -301,13 +348,13 @@ var adminRolePermissions = []authorization.Permission{
 	PermInventoryAdjust,
 	PermInventoryWrite,
 	PermMovementsReadAll,
-	PermExpensesRead,
-	PermExpensesWrite,
-	PermExpensesExport,
-	PermExpensesPaymentsRecord,
-	PermExpensesCategoriesManage,
-	PermExpensesHistoryRead,
-	PermExpensesHistoryRestore,
+	PermFinanceEntriesRead,
+	PermFinanceEntriesWrite,
+	PermFinanceEntriesExport,
+	PermFinancePaymentsRecord,
+	PermFinanceCategoriesManage,
+	PermFinanceHistoryRead,
+	PermFinanceHistoryRestore,
 	PermUsersStaffManage,
 	PermReportsRead,
 	PermPeopleManage,
@@ -333,13 +380,13 @@ var systemRoleDefs = []authorization.RoleDef{
 			PermInventoryWrite,
 			PermMovementsReadAll,
 			PermMovementsReadOwn,
-			PermExpensesRead,
-			PermExpensesWrite,
-			PermExpensesExport,
-			PermExpensesPaymentsRecord,
-			PermExpensesCategoriesManage,
-			PermExpensesHistoryRead,
-			PermExpensesHistoryRestore,
+			PermFinanceEntriesRead,
+			PermFinanceEntriesWrite,
+			PermFinanceEntriesExport,
+			PermFinancePaymentsRecord,
+			PermFinanceCategoriesManage,
+			PermFinanceHistoryRead,
+			PermFinanceHistoryRestore,
 			PermUsersStaffManage,
 			PermUsersAdminsManage,
 			PermSystemManage,
@@ -475,7 +522,8 @@ func systemRoleKeys() []string {
 
 // NewAuthorizer builds the scoped authorizer over a product-supplied store.
 // The catalog and the system roles are validated before any request can use
-// them.
+// them. Stored grants and requested checks resolve one-release aliases via
+// CanonicalPermission.
 func NewAuthorizer(store authorization.Store) (authorization.Authorizer, error) {
 	catalog, err := NewCatalog()
 	if err != nil {
@@ -484,7 +532,46 @@ func NewAuthorizer(store authorization.Store) (authorization.Authorizer, error) 
 	if err := authorization.ValidateRoles(catalog, SystemRoles()); err != nil {
 		return nil, err
 	}
-	return authorization.NewRBAC(catalog, store), nil
+	if store != nil {
+		store = aliasingAuthorizationStore{inner: store}
+	}
+	return aliasingAuthorizer{inner: authorization.NewRBAC(catalog, store)}, nil
+}
+
+type aliasingAuthorizationStore struct {
+	inner authorization.Store
+}
+
+func (s aliasingAuthorizationStore) Roles(ctx context.Context, orgID string) ([]authorization.RoleDef, error) {
+	roles, err := s.inner.Roles(ctx, orgID)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]authorization.RoleDef, len(roles))
+	for i, role := range roles {
+		out[i] = authorization.RoleDef{
+			Key:         role.Key,
+			System:      role.System,
+			Permissions: CanonicalPermissions(role.Permissions),
+		}
+	}
+	return out, nil
+}
+
+func (s aliasingAuthorizationStore) Assignments(ctx context.Context, orgID, subject string) ([]authorization.Assignment, error) {
+	return s.inner.Assignments(ctx, orgID, subject)
+}
+
+type aliasingAuthorizer struct {
+	inner authorization.Authorizer
+}
+
+func (a aliasingAuthorizer) Check(ctx context.Context, p authorization.Principal, permission authorization.Permission, r authorization.Resource) (authorization.Decision, error) {
+	return a.inner.Check(ctx, p, CanonicalPermission(permission), r)
+}
+
+func (a aliasingAuthorizer) AllowedScopes(ctx context.Context, p authorization.Principal, permission authorization.Permission, scopeType string) (bool, []string, error) {
+	return a.inner.AllowedScopes(ctx, p, CanonicalPermission(permission), scopeType)
 }
 
 // PermissionsForRoles returns the sorted, deduplicated permissions granted by

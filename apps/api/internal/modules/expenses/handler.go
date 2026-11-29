@@ -97,51 +97,51 @@ type ExpenseLine struct {
 }
 
 func (h Handler) RegisterRoutes(api fiber.Router) {
-	api.Get("/expense-categories", h.Auth.Middleware(identity.PermissionExpensesRead), h.categories)
-	api.Post("/expense-categories", h.Auth.Middleware(identity.PermExpensesCategoriesManage), h.createCategory)
-	api.Patch("/expense-categories/:id", h.Auth.Middleware(identity.PermExpensesCategoriesManage), h.updateCategory)
-	api.Post("/expenses", h.Auth.Middleware(identity.PermissionExpensesWrite), h.create)
-	api.Get("/expenses", h.Auth.Middleware(identity.PermissionExpensesRead), h.list)
+	api.Get("/expense-categories", h.Auth.Middleware(identity.PermFinanceEntriesRead), h.categories)
+	api.Post("/expense-categories", h.Auth.Middleware(identity.PermFinanceCategoriesManage), h.createCategory)
+	api.Patch("/expense-categories/:id", h.Auth.Middleware(identity.PermFinanceCategoriesManage), h.updateCategory)
+	api.Post("/expenses", h.Auth.Middleware(identity.PermFinanceEntriesWrite), h.create)
+	api.Get("/expenses", h.Auth.Middleware(identity.PermFinanceEntriesRead), h.list)
 	// Field configuration precedes the expense-by-id routes so "field-config"
 	// is never read as an expense id.
-	api.Get("/expenses/field-config", h.Auth.Middleware(identity.PermissionExpensesRead), h.getFieldConfig)
-	api.Put("/expenses/field-config", h.Auth.Middleware(identity.PermissionExpensesWrite), h.saveFieldConfig)
-	api.Get("/expenses/export.csv", h.Auth.Middleware(identity.PermissionExpensesExport), h.exportCSV)
+	api.Get("/expenses/field-config", h.Auth.Middleware(identity.PermFinanceEntriesRead), h.getFieldConfig)
+	api.Put("/expenses/field-config", h.Auth.Middleware(identity.PermFinanceEntriesWrite), h.saveFieldConfig)
+	api.Get("/expenses/export.csv", h.Auth.Middleware(identity.PermFinanceEntriesExport), h.exportCSV)
 	// Payment routes precede the expense-by-id routes so "payments" is never
 	// read as an expense id.
-	api.Post("/expenses/:id/payments", h.Auth.Middleware(identity.PermissionExpensesPaymentsRecord), h.recordPayment)
-	api.Post("/expenses/:id/payments/:paymentId/void", h.Auth.Middleware(identity.PermissionExpensesPaymentsRecord), h.voidPayment)
+	api.Post("/expenses/:id/payments", h.Auth.Middleware(identity.PermFinancePaymentsRecord), h.recordPayment)
+	api.Post("/expenses/:id/payments/:paymentId/void", h.Auth.Middleware(identity.PermFinancePaymentsRecord), h.voidPayment)
 	// Revision routes precede the expense-by-id routes for the same reason.
-	api.Get("/expenses/:id/revisions", h.Auth.Middleware(identity.PermExpensesHistoryRead), h.listRevisions)
-	api.Get("/expenses/:id/revisions/:revision", h.Auth.Middleware(identity.PermExpensesHistoryRead), h.getRevision)
-	api.Post("/expenses/:id/revisions/:revision/restore", h.Auth.Middleware(identity.PermExpensesHistoryRestore), h.restoreRevision)
-	api.Get("/expenses/:id/file", h.Auth.Middleware(identity.PermissionExpensesRead), h.download)
-	api.Get("/expenses/:id", h.Auth.Middleware(identity.PermissionExpensesRead), h.get)
-	api.Put("/expenses/:id", h.Auth.Middleware(identity.PermissionExpensesWrite), h.update)
+	api.Get("/expenses/:id/revisions", h.Auth.Middleware(identity.PermFinanceHistoryRead), h.listRevisions)
+	api.Get("/expenses/:id/revisions/:revision", h.Auth.Middleware(identity.PermFinanceHistoryRead), h.getRevision)
+	api.Post("/expenses/:id/revisions/:revision/restore", h.Auth.Middleware(identity.PermFinanceHistoryRestore), h.restoreRevision)
+	api.Get("/expenses/:id/file", h.Auth.Middleware(identity.PermFinanceEntriesRead), h.download)
+	api.Get("/expenses/:id", h.Auth.Middleware(identity.PermFinanceEntriesRead), h.get)
+	api.Put("/expenses/:id", h.Auth.Middleware(identity.PermFinanceEntriesWrite), h.update)
 	// Accounts and providers are reference lists for expenses (00043, renamed in 00051).
-	api.Get("/accounts", h.Auth.Middleware(identity.PermissionExpensesRead), h.listAccounts)
-	api.Post("/accounts", h.Auth.Middleware(identity.PermissionExpensesWrite), h.createAccount)
-	api.Get("/accounts/:id", h.Auth.Middleware(identity.PermissionExpensesRead), h.getAccount)
-	api.Patch("/accounts/:id", h.Auth.Middleware(identity.PermissionExpensesWrite), h.updateAccount)
-	api.Get("/providers", h.Auth.Middleware(identity.PermissionExpensesRead), h.listProviders)
-	api.Post("/providers", h.Auth.Middleware(identity.PermissionExpensesWrite), h.createProvider)
-	api.Get("/providers/:id", h.Auth.Middleware(identity.PermissionExpensesRead), h.getProvider)
-	api.Patch("/providers/:id", h.Auth.Middleware(identity.PermissionExpensesWrite), h.updateProvider)
+	api.Get("/accounts", h.Auth.Middleware(identity.PermFinanceEntriesRead), h.listAccounts)
+	api.Post("/accounts", h.Auth.Middleware(identity.PermFinanceEntriesWrite), h.createAccount)
+	api.Get("/accounts/:id", h.Auth.Middleware(identity.PermFinanceEntriesRead), h.getAccount)
+	api.Patch("/accounts/:id", h.Auth.Middleware(identity.PermFinanceEntriesWrite), h.updateAccount)
+	api.Get("/providers", h.Auth.Middleware(identity.PermFinanceEntriesRead), h.listProviders)
+	api.Post("/providers", h.Auth.Middleware(identity.PermFinanceEntriesWrite), h.createProvider)
+	api.Get("/providers/:id", h.Auth.Middleware(identity.PermFinanceEntriesRead), h.getProvider)
+	api.Patch("/providers/:id", h.Auth.Middleware(identity.PermFinanceEntriesWrite), h.updateProvider)
 
 	// Deprecated: remove after the web release that uses /accounts and /providers.
-	api.Get("/bank-accounts", h.Auth.Middleware(identity.PermissionExpensesRead), h.listAccounts)
-	api.Post("/bank-accounts", h.Auth.Middleware(identity.PermissionExpensesWrite), h.createAccount)
-	api.Patch("/bank-accounts/:id", h.Auth.Middleware(identity.PermissionExpensesWrite), h.updateAccount)
+	api.Get("/bank-accounts", h.Auth.Middleware(identity.PermFinanceEntriesRead), h.listAccounts)
+	api.Post("/bank-accounts", h.Auth.Middleware(identity.PermFinanceEntriesWrite), h.createAccount)
+	api.Patch("/bank-accounts/:id", h.Auth.Middleware(identity.PermFinanceEntriesWrite), h.updateAccount)
 	// Deprecated: remove after the web release that uses /accounts and /providers.
-	api.Get("/receivers", h.Auth.Middleware(identity.PermissionExpensesRead), h.listProviders)
-	api.Post("/receivers", h.Auth.Middleware(identity.PermissionExpensesWrite), h.createProvider)
-	api.Patch("/receivers/:id", h.Auth.Middleware(identity.PermissionExpensesWrite), h.updateProvider)
+	api.Get("/receivers", h.Auth.Middleware(identity.PermFinanceEntriesRead), h.listProviders)
+	api.Post("/receivers", h.Auth.Middleware(identity.PermFinanceEntriesWrite), h.createProvider)
+	api.Patch("/receivers/:id", h.Auth.Middleware(identity.PermFinanceEntriesWrite), h.updateProvider)
 }
 
 func (h Handler) categories(c fiber.Ctx) error {
 	includeInactive := c.Query("include_inactive") == "true"
 	if includeInactive {
-		if !identity.HasPermission(c, identity.PermExpensesCategoriesManage) {
+		if !identity.HasPermission(c, identity.PermFinanceCategoriesManage) {
 			return apierr.New(fiber.StatusForbidden, apierr.Forbidden, "insufficient permissions")
 		}
 	}
