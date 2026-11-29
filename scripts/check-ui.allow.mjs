@@ -73,12 +73,6 @@ export const RAW_ELEMENT = {
       "two receipt image tiles and four hidden camera/file inputs; kit has no image tile or file-picker trigger",
     issue: "https://github.com/manovaspace/design-system/issues/142",
   },
-  "components/wizards/EntityPicker.tsx": {
-    count: 1,
-    reason:
-      "select-like field trigger that opens the picker sheet; kit does not export its field trigger",
-    issue: "https://github.com/manovaspace/design-system/issues/144",
-  },
   "components/wizards/WizardComponents.tsx": {
     count: 1,
     reason:
@@ -99,17 +93,6 @@ export const KIT_CLASH = {
       "promise confirm with warning tone, icon tile and focus restore the kit ConfirmDialog does not provide",
     issue: "https://github.com/manovaspace/design-system/issues/140",
   },
-  "components/PriceInput.tsx": {
-    count: 1,
-    reason:
-      "local Toman amount input pending kit AmountInput string-digits mode (Slice 1b/1d)",
-    issue: "https://github.com/manovaspace/falak/issues/438",
-  },
-  "components/wizards/EntityPicker.tsx": {
-    count: 1,
-    reason: "EntityPickerTrigger predates kit PickerTrigger (Slice 1a/1d)",
-    issue: "https://github.com/manovaspace/design-system/issues/144",
-  },
 };
 export const FONT_MONO = {
   "components/branding/BrandSettingsPage.tsx": {
@@ -121,9 +104,9 @@ export const FONT_MONO = {
 export const ARBITRARY_PX = {};
 export const HEX_COLOR = {
   "lib/branding/palette.ts": {
-    count: 7,
+    count: 3,
     reason:
-      "brand palette maths: the default brand colour, white/black/surface anchors for contrast calculation",
+      "brand palette maths: the default brand colour and white/near-black anchors for contrast calculation",
   },
   "lib/i18n.tsx": {
     count: 2,
@@ -181,11 +164,6 @@ export const KIT_LOOK_OVERRIDE = {
     count: 2,
     reason:
       "pre-ADR-078 look classes on kit components (min-h-11, text-destructive)",
-    issue: "https://github.com/manovaspace/falak/issues/438",
-  },
-  "app/(ops)/people/payroll/page.tsx": {
-    count: 1,
-    reason: "pre-ADR-078 look classes on kit components (min-h-11)",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
   "app/(ops)/people/staff/[id]/page.tsx": {
@@ -341,26 +319,9 @@ export const KIT_LOOK_OVERRIDE = {
       "pre-ADR-078 look classes on kit components (min-h-11, font-bold, size-7)",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
-  "components/OptionalWheelDatePicker.tsx": {
-    count: 1,
-    reason: "pre-ADR-078 look classes on kit components (touch-target)",
-    issue: "https://github.com/manovaspace/falak/issues/438",
-  },
-  "components/PaymentSheet.tsx": {
-    count: 28,
-    reason:
-      "pre-ADR-078 look classes on kit components (px-3, text-xs, font-medium, min-h-11, …)",
-    issue: "https://github.com/manovaspace/falak/issues/438",
-  },
   "components/PendingAccess.tsx": {
     count: 2,
     reason: "pre-ADR-078 look classes on kit components (min-h-11, font-bold)",
-    issue: "https://github.com/manovaspace/falak/issues/438",
-  },
-  "components/PriceInput.tsx": {
-    count: 5,
-    reason:
-      "pre-ADR-078 look classes on kit components (font-data, tabular-nums, text-start, min-h-11, …)",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
   "components/PriceValue.tsx": {
@@ -398,12 +359,6 @@ export const KIT_LOOK_OVERRIDE = {
     reason: "pre-ADR-078 look classes on kit components (transaction-lines)",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
-  "components/VoidPaymentSheet.tsx": {
-    count: 14,
-    reason:
-      "pre-ADR-078 look classes on kit components (bg-destructive, text-white, hover:bg-destructive-hover, p-2.5, …)",
-    issue: "https://github.com/manovaspace/falak/issues/438",
-  },
   "components/access-blocked.tsx": {
     count: 7,
     reason:
@@ -416,12 +371,6 @@ export const KIT_LOOK_OVERRIDE = {
       "pre-ADR-078 look classes on kit components (h-12, font-medium, min-h-11, px-3, …)",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
-  "components/auth/PasswordField.tsx": {
-    count: 4,
-    reason:
-      "pre-ADR-078 look classes on kit components (px-3, font-bold, text-primary, shadow-none)",
-    issue: "https://github.com/manovaspace/falak/issues/438",
-  },
   "components/branding/BrandPreview.tsx": {
     count: 7,
     reason:
@@ -429,7 +378,7 @@ export const KIT_LOOK_OVERRIDE = {
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
   "components/branding/BrandSettingsPage.tsx": {
-    count: 16,
+    count: 13,
     reason:
       "pre-ADR-078 look classes on kit components (min-h-11, size-4, font-mono, size-11, …)",
     issue: "https://github.com/manovaspace/falak/issues/438",
@@ -449,12 +398,6 @@ export const KIT_LOOK_OVERRIDE = {
     count: 13,
     reason:
       "pre-ADR-078 look classes on kit components (text-xs, font-semibold, h-7, px-2, …)",
-    issue: "https://github.com/manovaspace/falak/issues/438",
-  },
-  "components/expenses/ExpenseEditFields.tsx": {
-    count: 4,
-    reason:
-      "pre-ADR-078 look classes on kit components (h-11, text-sm, resize-y)",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
   "components/expenses/ExpenseEditView.tsx": {
@@ -572,9 +515,9 @@ export const KIT_LOOK_OVERRIDE = {
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
   "components/members/InviteMemberDialog.tsx": {
-    count: 10,
+    count: 6,
     reason:
-      "pre-ADR-078 look classes on kit components (h-11, text-sm, touch-target, rounded-lg, …)",
+      "pre-ADR-078 look classes on kit components (h-11, text-sm, rounded-lg, border-border, …)",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
   "components/members/MemberActionsSheet.tsx": {
@@ -634,11 +577,6 @@ export const KIT_LOOK_OVERRIDE = {
       "pre-ADR-078 look classes on kit components (touch-target, border-b, border-border, bg-muted/30, …)",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
-  "components/ui.tsx": {
-    count: 1,
-    reason: "pre-ADR-078 look classes on kit components (ps-9)",
-    issue: "https://github.com/manovaspace/falak/issues/438",
-  },
   "components/wizards/AdjustWizard.tsx": {
     count: 7,
     reason:
@@ -646,21 +584,8 @@ export const KIT_LOOK_OVERRIDE = {
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
   "components/wizards/EntityPicker.tsx": {
-    count: 7,
-    reason:
-      "pre-ADR-078 look classes on kit components (min-h-11, search-field)",
-    issue: "https://github.com/manovaspace/falak/issues/438",
-  },
-  "components/wizards/ExpensePartyForms.tsx": {
-    count: 6,
-    reason:
-      "pre-ADR-078 look classes on kit components (min-h-11, text-xs, px-4)",
-    issue: "https://github.com/manovaspace/falak/issues/438",
-  },
-  "components/wizards/ExpenseWizard.tsx": {
-    count: 47,
-    reason:
-      "pre-ADR-078 look classes on kit components (text-xs, px-2.5, py-0.5, bg-status-success/10, …)",
+    count: 1,
+    reason: "pre-ADR-078 look classes on kit components (search-field)",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
   "components/wizards/ItemPicker.tsx": {

@@ -3,6 +3,7 @@
 import {
   Button,
   DataValue,
+  Field,
   FieldMessage,
   Input,
   Label,
@@ -27,6 +28,7 @@ import {
   validateBrandingFile,
 } from "../../lib/branding/assets";
 import {
+  brandingColorError,
   brandTextContrast,
   colorInputValue,
   DEFAULT_BRAND_PRIMARY,
@@ -210,6 +212,7 @@ function ColorField({
       <div className="flex items-center gap-2">
         <Input
           id={id}
+          size="touch"
           dir="ltr"
           spellCheck={false}
           autoComplete="off"
@@ -249,12 +252,10 @@ function BrandSettings() {
 
   const [name, setName] = useState("");
   const [primary, setPrimary] = useState(DEFAULT_BRAND_PRIMARY);
-  const [accent, setAccent] = useState("");
   const [hydrated, setHydrated] = useState(false);
   const [saved, setSaved] = useState(false);
   const nameId = useId();
   const primaryId = useId();
-  const accentId = useId();
 
   const touch = () => {
     setSaved(false);
@@ -265,41 +266,22 @@ function BrandSettings() {
     if (hydrated || !branding.data) return;
     setName(branding.data.display_name ?? "");
     setPrimary(branding.data.primary ?? DEFAULT_BRAND_PRIMARY);
-    setAccent(branding.data.accent ?? "");
     setHydrated(true);
   }, [branding.data, hydrated]);
 
   const normalizedPrimary = normalizeBrandColor(primary);
-  const normalizedAccent = accent.trim() ? normalizeBrandColor(accent) : null;
-  const primaryInvalid = !normalizedPrimary;
-  const primaryLowContrast =
-    !primaryInvalid && brandTextContrast(normalizedPrimary) < 4.5;
-  const accentInvalid = accent.trim() !== "" && !normalizedAccent;
-  const accentLowContrast = normalizedAccent
-    ? brandTextContrast(normalizedAccent) < 3
-    : false;
+  const primaryValidation = brandingColorError(primary);
   const theme =
-    deriveBrandingTheme(
-      normalizedPrimary ?? DEFAULT_BRAND_PRIMARY,
-      normalizedAccent,
-    ) ?? deriveBrandingTheme(DEFAULT_BRAND_PRIMARY);
+    deriveBrandingTheme(normalizedPrimary ?? DEFAULT_BRAND_PRIMARY) ??
+    deriveBrandingTheme(DEFAULT_BRAND_PRIMARY);
 
-  const primaryError = primaryInvalid
-    ? t("brandInvalidColor")
-    : primaryLowContrast
-      ? t("brandColorLowContrast")
-      : undefined;
-  const accentError = accentInvalid
-    ? t("brandInvalidColor")
-    : accentLowContrast
-      ? t("brandAccentLowContrast")
-      : undefined;
-  const canSave =
-    !primaryInvalid &&
-    !primaryLowContrast &&
-    !accentInvalid &&
-    !accentLowContrast &&
-    !save.isPending;
+  const primaryError =
+    primaryValidation === "invalid_color"
+      ? t("brandInvalidColor")
+      : primaryValidation === "color_low_contrast"
+        ? t("brandColorLowContrast")
+        : undefined;
+  const canSave = primaryValidation === null && !save.isPending;
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -309,7 +291,7 @@ function BrandSettings() {
       await save.mutateAsync({
         display_name: name.trim() || null,
         primary: normalizedPrimary,
-        accent: normalizedAccent,
+        accent: null,
       });
       setSaved(true);
     } catch {}
@@ -351,10 +333,14 @@ function BrandSettings() {
 
         <div className="grid gap-6 md:grid-cols-2">
           <form className="grid content-start gap-5" onSubmit={submit}>
-            <div className="grid gap-1.5">
-              <Label htmlFor={nameId}>{t("brandDisplayName")}</Label>
+            <Field
+              label={t("brandDisplayName")}
+              htmlFor={nameId}
+              hint={t("brandDisplayNameHint")}
+            >
               <Input
                 id={nameId}
+                size="touch"
                 value={name}
                 maxLength={60}
                 placeholder={t("brandDisplayNamePlaceholder")}
@@ -363,10 +349,7 @@ function BrandSettings() {
                   touch();
                 }}
               />
-              <p className="m-0 text-xs text-muted-foreground">
-                {t("brandDisplayNameHint")}
-              </p>
-            </div>
+            </Field>
 
             <ColorField
               id={primaryId}
@@ -399,33 +382,6 @@ function BrandSettings() {
                   )}
                 </>
               }
-            />
-
-            <ColorField
-              id={accentId}
-              label={t("brandAccent")}
-              action={
-                accent ? (
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    className="min-h-11 px-2 text-muted-foreground"
-                    onClick={() => {
-                      setAccent("");
-                      touch();
-                    }}
-                  >
-                    {t("remove")}
-                  </Button>
-                ) : null
-              }
-              hint={t("brandAccentHint")}
-              value={accent}
-              onChange={(value) => {
-                setAccent(value);
-                touch();
-              }}
-              error={accentError}
             />
 
             <div className="grid gap-2">

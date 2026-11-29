@@ -68,6 +68,7 @@ I find an item, see how much stock it has and where, and check its recent moveme
 - `/inventory/items` at 390, 768, 1440
 - `/inventory/items` with a detail view open at 390, 1440
 - `/inventory/items?filter=out` at 390
+- Storybook: `pages-inventory--items`
 
 ## Open questions
 - Staff and the no-balance-read role: `apps/web/src/components/InventoryPage.tsx` says roles without balance read browse the catalog. Route rules (`apps/web/src/lib/access.ts`, from the manifest) block `/inventory/items` for them. Owner must say which is intended.

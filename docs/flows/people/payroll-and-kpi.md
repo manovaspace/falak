@@ -62,6 +62,7 @@ Each month I score every employee against the job categories, and see what each 
 - `/people/payroll` at 390, 768, 1440
 - `/people/kpi` at 390, 1440
 - `/people/payroll` with a negative net pay row at 390
+- Storybook: `pages-organdpeople--people-staff`
 
 ## Open questions
 - Handbook says net pay subtracts insurance only. Code subtracts all deductions. Owner must confirm which rule is correct.

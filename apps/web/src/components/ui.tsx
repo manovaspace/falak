@@ -1,4 +1,4 @@
-import { Button, cn, FieldMessage, Input, Label } from "@manovaspace/ui";
+import { Button, Field, Input } from "@manovaspace/ui";
 import type {
   ButtonHTMLAttributes,
   InputHTMLAttributes,
@@ -37,39 +37,35 @@ export function TextField({
   error,
   className = "",
   id,
-  "aria-describedby": describedBy,
+  required,
   ...props
-}: InputHTMLAttributes<HTMLInputElement> & {
+}: Omit<InputHTMLAttributes<HTMLInputElement>, "size"> & {
   label?: string;
   icon?: IconName;
   error?: string;
 }) {
   const generatedId = useId();
   const inputId = id ?? generatedId;
-  const errorId = `${inputId}-error`;
-  const describedByIds =
-    [describedBy, error ? errorId : undefined].filter(Boolean).join(" ") ||
-    undefined;
   return (
-    <div className={cn("grid gap-1.5", className)}>
-      {label && <Label htmlFor={inputId}>{label}</Label>}
-      <div className="relative">
-        {icon && (
-          <Icon
-            name={icon}
-            className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
-          />
-        )}
-        <Input
-          id={inputId}
-          aria-invalid={error ? true : undefined}
-          aria-describedby={describedByIds}
-          className={icon ? "ps-9" : undefined}
-          {...props}
-        />
-      </div>
-      {error && <FieldMessage id={errorId}>{error}</FieldMessage>}
-    </div>
+    <Field
+      label={label}
+      htmlFor={inputId}
+      error={error}
+      required={required}
+      className={className || undefined}
+    >
+      <Input
+        id={inputId}
+        size="touch"
+        required={required}
+        startAddon={
+          icon ? (
+            <Icon name={icon} className="size-4 text-muted-foreground" />
+          ) : undefined
+        }
+        {...props}
+      />
+    </Field>
   );
 }
 

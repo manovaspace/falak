@@ -12,7 +12,7 @@ export const BRANDING_LAST_KEY = "falak-branding:last";
 export type CachedBranding = {
   display_name: string | null;
   primary: string;
-  accent: string | null;
+  accent?: string | null;
   css: string;
 };
 
@@ -30,7 +30,7 @@ export function cacheBrandingTheme(
   branding: {
     display_name: string | null;
     primary: string;
-    accent: string | null;
+    accent?: string | null;
   },
 ): void {
   if (!orgId) return;
@@ -42,7 +42,7 @@ export function cacheBrandingTheme(
       JSON.stringify({
         display_name: branding.display_name,
         primary: branding.primary,
-        accent: branding.accent,
+        accent: branding.accent ?? null,
         css,
       } satisfies CachedBranding),
     );
@@ -147,10 +147,10 @@ export function applyCachedBrandingTheme(
   doc.head.appendChild(style);
 }
 
-/** Derive the variables a branding record should apply, or null when it has no primary. */
+/** Derive the M3 HCT variables a branding record should apply, or null when it has no primary. */
 export function themeForBranding(
-  branding: { primary: string | null; accent: string | null } | null,
+  branding: { primary: string | null; accent?: string | null } | null,
 ): BrandingTheme | null {
   if (!branding?.primary) return null;
-  return deriveBrandingTheme(branding.primary, branding.accent);
+  return deriveBrandingTheme(branding.primary);
 }

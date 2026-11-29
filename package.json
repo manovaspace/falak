@@ -7,6 +7,8 @@
     "dev:api": "bun --env-file=apps/api/.env run -- go -C apps/api run ./cmd/server",
     "dev:web": "bun --filter @falak/web dev",
     "dev:console": "bun --filter @falak/console dev",
+    "storybook": "bun --filter @falak/storybook storybook",
+    "build-storybook": "bun --filter @falak/storybook build-storybook",
     "selfcheck": "bun --filter @falak/core selfcheck",
     "build": "bun run --filter '*' build",
     "start": "bun --filter @falak/web start",

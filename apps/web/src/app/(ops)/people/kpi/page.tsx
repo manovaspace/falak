@@ -1,6 +1,6 @@
 "use client";
 
-import { DataValue, DecimalInput, Input, Label } from "@manovaspace/ui";
+import { DataValue, DecimalInput, Field, Input } from "@manovaspace/ui";
 import {
   localeTag,
   useCanManagePeople,
@@ -38,12 +38,10 @@ export default function PeopleConfigPage() {
               {locale === "fa" ? category.labelFa : category.labelEn}
             </h2>
             <div className="grid gap-4 sm:grid-cols-2">
-              <div className="space-y-1.5">
-                <Label htmlFor={`${category.id}-en`}>
-                  {t("peopleLabelEn")}
-                </Label>
+              <Field label={t("peopleLabelEn")} htmlFor={`${category.id}-en`}>
                 <Input
                   id={`${category.id}-en`}
+                  size="touch"
                   value={category.labelEn}
                   onChange={(event) =>
                     setState((previous) => ({
@@ -56,13 +54,11 @@ export default function PeopleConfigPage() {
                     }))
                   }
                 />
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor={`${category.id}-fa`}>
-                  {t("peopleLabelFa")}
-                </Label>
+              </Field>
+              <Field label={t("peopleLabelFa")} htmlFor={`${category.id}-fa`}>
                 <Input
                   id={`${category.id}-fa`}
+                  size="touch"
                   dir="rtl"
                   value={category.labelFa}
                   onChange={(event) =>
@@ -76,11 +72,12 @@ export default function PeopleConfigPage() {
                     }))
                   }
                 />
-              </div>
-              <div className="space-y-1.5 sm:col-span-2">
-                <Label htmlFor={`${category.id}-cap`}>
-                  {t("peopleMaxBonus")}
-                </Label>
+              </Field>
+              <Field
+                label={t("peopleMaxBonus")}
+                htmlFor={`${category.id}-cap`}
+                className="sm:col-span-2"
+              >
                 <DecimalInput
                   id={`${category.id}-cap`}
                   integer
@@ -104,7 +101,7 @@ export default function PeopleConfigPage() {
                     }));
                   }}
                 />
-              </div>
+              </Field>
             </div>
 
             <div className="space-y-3 border-t border-border pt-4">
@@ -117,12 +114,10 @@ export default function PeopleConfigPage() {
               </p>
               {category.metrics.map((metric) => (
                 <div key={metric.id} className="grid gap-4 sm:grid-cols-2">
-                  <div className="space-y-1.5">
-                    <Label htmlFor={`${metric.id}-en`}>
-                      {t("peopleLabelEn")}
-                    </Label>
+                  <Field label={t("peopleLabelEn")} htmlFor={`${metric.id}-en`}>
                     <Input
                       id={`${metric.id}-en`}
+                      size="touch"
                       value={metric.labelEn}
                       onChange={(event) =>
                         setState((previous) => ({
@@ -145,13 +140,11 @@ export default function PeopleConfigPage() {
                         }))
                       }
                     />
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label htmlFor={`${metric.id}-fa`}>
-                      {t("peopleLabelFa")}
-                    </Label>
+                  </Field>
+                  <Field label={t("peopleLabelFa")} htmlFor={`${metric.id}-fa`}>
                     <Input
                       id={`${metric.id}-fa`}
+                      size="touch"
                       dir="rtl"
                       value={metric.labelFa}
                       onChange={(event) =>
@@ -175,7 +168,7 @@ export default function PeopleConfigPage() {
                         }))
                       }
                     />
-                  </div>
+                  </Field>
                 </div>
               ))}
             </div>

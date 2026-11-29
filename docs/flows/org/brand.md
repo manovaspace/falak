@@ -53,6 +53,7 @@ Set my organization's name, logo, icon and colors, so the workspace looks like i
 - `/org/brand` at 390, 768, 1440
 - `/org/brand` with the contrast warning at 390, 1440
 - `/org/brand` without permission at 390, 1440
+- Storybook: `pages-organdpeople--brand-settings`, `flows-org-brandsettings--contrast-guard-and-save`, `components-brandpreview--fryto`, `theme-foundations--tenant-branding`
 
 ## Open questions
 - Confirm the upload limits in the API match the web limits (512 KB and 128 KB).

@@ -58,6 +58,7 @@ See the Falak roles and permissions, make custom roles, and give or take roles f
 - `/org/roles` list at 390, 768, 1440
 - Role editor at 390, 768, 1440
 - Account access sheet on `/org/members` at 390, 1440
+- Storybook: `pages-organdpeople--roles`
 
 ## Open questions
 - The owner's `users.admins.manage` and admin's lack of it is set in code. The accounts doc §4 says only developers manage admin roles; the code also gives owner that power. Decide the rule.

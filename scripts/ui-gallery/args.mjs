@@ -21,6 +21,8 @@ Captures every Falak web route at each width and runs mechanical UI checks
 Options:
   --base <url>          origin to test (default ${DEFAULT_BASE})
   --demo                test ${DEMO_BASE}
+  --storybook           capture built apps/storybook/storybook-static (no live API)
+  --story-prefix <p>    story id prefix in --storybook mode (default pages-)
   --routes <filter>     keep routes whose path contains <filter> or matches it as a regex
   --widths <a,b,c>      viewport widths (default ${DEFAULT_WIDTHS.join(",")})
   --baseline <file>     known failure keys (default scripts/ui-gallery/baseline.json if present)
@@ -38,9 +40,16 @@ or UI_GALLERY_CHROME=<path>.
 Exit codes: 0 ok, 1 new failures, 2 usage, browser or sign-in error, 3 internal error.
 `;
 
-const VALUE_FLAGS = new Set(["--base", "--routes", "--widths", "--baseline"]);
+const VALUE_FLAGS = new Set([
+  "--base",
+  "--routes",
+  "--widths",
+  "--baseline",
+  "--story-prefix",
+]);
 const SWITCHES = new Set([
   "--demo",
+  "--storybook",
   "--no-fail",
   "--write-baseline",
   "--fresh-login",
@@ -52,8 +61,13 @@ export function parseArgs(argv) {
   if (raw["--demo"] && raw["--base"]) {
     throw new UsageError("use either --demo or --base, not both");
   }
+  if (raw["--storybook"] && (raw["--demo"] || raw["--base"])) {
+    throw new UsageError("use --storybook without --demo or --base");
+  }
   return {
     help: false,
+    storybook: raw["--storybook"] === true,
+    storyPrefix: raw["--story-prefix"] ?? "pages-",
     base: normalizeBase(
       raw["--demo"] ? DEMO_BASE : (raw["--base"] ?? DEFAULT_BASE),
     ),

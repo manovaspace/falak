@@ -9,8 +9,8 @@ import {
   Button,
   DataValue,
   DecimalInput,
+  Field,
   Input,
-  Label,
 } from "@manovaspace/ui";
 import Link from "next/link";
 import { useParams } from "next/navigation";
@@ -103,8 +103,7 @@ export default function EmployeePage() {
     onChange: (value: number) => void,
     id: string,
   ) => (
-    <div className="space-y-1.5">
-      <Label htmlFor={id}>{label}</Label>
+    <Field label={label} htmlFor={id}>
       <DecimalInput
         id={id}
         integer
@@ -113,7 +112,7 @@ export default function EmployeePage() {
         locale={localeTag(locale)}
         onValueChange={(next) => onChange(numberValue(next))}
       />
-    </div>
+    </Field>
   );
 
   return (
@@ -141,16 +140,20 @@ export default function EmployeePage() {
                 : employee.position}
             </p>
           </div>
-          <div className="w-full space-y-1.5 sm:max-w-48">
-            <Label htmlFor="employee-period">{t("peoplePayPeriod")}</Label>
+          <Field
+            label={t("peoplePayPeriod")}
+            htmlFor="employee-period"
+            className="w-full sm:max-w-48"
+          >
             <Input
               id="employee-period"
               type="month"
+              size="touch"
               lang={localeTag(locale)}
               value={period}
               onChange={(event) => setPeriod(event.target.value)}
             />
-          </div>
+          </Field>
         </div>
 
         <section className="space-y-5 rounded-xl border border-border bg-card p-4">
@@ -163,16 +166,16 @@ export default function EmployeePage() {
             </p>
           </header>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <div className="space-y-1.5">
-              <Label htmlFor="employee-name">{t("peopleName")}</Label>
+            <Field label={t("peopleName")} htmlFor="employee-name" required>
               <Input
                 id="employee-name"
+                size="touch"
                 value={draft.name}
                 onChange={(event) =>
                   editDraft({ ...draft, name: event.target.value })
                 }
               />
-            </div>
+            </Field>
             <EmployeeAccountField
               subject={draft.subject}
               onChange={(subject) => {
@@ -180,44 +183,42 @@ export default function EmployeePage() {
                 editDraft(subject ? { ...rest, subject } : rest);
               }}
             />
-            <div className="space-y-1.5">
-              <Label htmlFor="employee-name-fa">{t("peopleNameFa")}</Label>
+            <Field label={t("peopleNameFa")} htmlFor="employee-name-fa">
               <Input
                 id="employee-name-fa"
+                size="touch"
                 value={draft.nameFa}
                 dir="rtl"
                 onChange={(event) =>
                   editDraft({ ...draft, nameFa: event.target.value })
                 }
               />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="employee-position">
-                {t("peopleJobPosition")}
-              </Label>
+            </Field>
+            <Field label={t("peopleJobPosition")} htmlFor="employee-position">
               <Input
                 id="employee-position"
+                size="touch"
                 value={draft.position}
                 onChange={(event) =>
                   editDraft({ ...draft, position: event.target.value })
                 }
               />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="employee-position-fa">
-                {t("peopleJobPositionFa")}
-              </Label>
+            </Field>
+            <Field
+              label={t("peopleJobPositionFa")}
+              htmlFor="employee-position-fa"
+            >
               <Input
                 id="employee-position-fa"
+                size="touch"
                 value={draft.positionFa}
                 dir="rtl"
                 onChange={(event) =>
                   editDraft({ ...draft, positionFa: event.target.value })
                 }
               />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="employee-level">{t("peopleJobLevel")}</Label>
+            </Field>
+            <Field label={t("peopleJobLevel")} htmlFor="employee-level">
               <DecimalInput
                 id="employee-level"
                 integer
@@ -231,7 +232,7 @@ export default function EmployeePage() {
                   })
                 }
               />
-            </div>
+            </Field>
             {moneyInput(
               t("peopleBaseWage"),
               draft.baseWageToman,

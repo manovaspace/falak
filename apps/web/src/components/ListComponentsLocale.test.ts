@@ -41,15 +41,15 @@ describe("List components locale and direction consistency", () => {
       ".action-card__arrow must use inset-inline-end for bidirectional alignment",
     );
 
-    // The TextField icon sits on the logical start edge (the .field__control rule is gone).
+    // The TextField icon sits on the logical start edge via the kit Input startAddon.
     const uiSource = fs.readFileSync(
       path.resolve(__dirname, "ui.tsx"),
       "utf-8",
     );
     assert.match(
       uiSource,
-      /absolute start-3\b/,
-      "TextField icon must use start-3 for bidirectional alignment",
+      /startAddon=/,
+      "TextField icon must pass through kit Input startAddon for bidirectional alignment",
     );
   });
 

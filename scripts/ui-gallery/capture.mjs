@@ -56,6 +56,7 @@ export async function captureRoute({
   warnings,
   axeSource,
   isPublic = false,
+  storybook = false,
 }) {
   const url = new URL(route, base).href;
   const label = `${route} ${width}px`;
@@ -64,6 +65,17 @@ export async function captureRoute({
   try {
     await page.setViewportSize({ width, height: viewportHeight(width) });
     await navigate(page, url, label, warnings);
+    if (storybook) {
+      await page
+        .waitForFunction(
+          () =>
+            (document.querySelector("#storybook-root")?.childElementCount ??
+              0) > 0,
+          undefined,
+          { timeout: 10_000 },
+        )
+        .catch(() => undefined);
+    }
     await page.waitForTimeout(SETTLE_MS);
     const finalUrl = page.url();
     const dom = await readDomChecks(
@@ -76,7 +88,7 @@ export async function captureRoute({
     const axe = AXE_WIDTHS.includes(width)
       ? await runAxe(page, axeSource, label, warnings)
       : null;
-    const redirect = redirectOf(route, finalUrl);
+    const redirect = storybook ? null : redirectOf(route, finalUrl);
     if (redirect) warnings.push(`${label}: redirected to ${redirect.to}`);
     return {
       width,

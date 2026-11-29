@@ -1,0 +1,10 @@
+{
+  "extends": "@manovaspace/tsconfig/react-library.json",
+  "compilerOptions": {
+    "jsx": "react-jsx",
+    "paths": {
+      "@falak/web/*": ["../web/src/*"]
+    }
+  },
+  "include": [".storybook", "src"]
+}

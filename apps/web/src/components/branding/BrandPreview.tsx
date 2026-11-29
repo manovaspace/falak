@@ -1,6 +1,7 @@
 "use client";
 
 import { Badge, Button, DataValue } from "@manovaspace/ui";
+import { useId } from "react";
 import {
   type BrandingPalette,
   type BrandingTheme,
@@ -62,10 +63,17 @@ function PreviewPanel({
 /** Side-by-side light and dark brand surfaces for the live draft. */
 export default function BrandPreview({ theme }: { theme: BrandingTheme }) {
   const { t } = useI18n();
+  const previewId = useId().replace(/[^a-zA-Z0-9_-]/g, "");
+  const headingId = `brand-preview-${previewId}-heading`;
+  const scopeSelector = `[data-brand-preview-id="${previewId}"]`;
   return (
-    <section className="grid gap-3" aria-labelledby="brand-preview-heading">
-      <style>{brandPreviewCss(theme)}</style>
-      <h2 id="brand-preview-heading" className="m-0 text-sm font-semibold">
+    <section
+      className="grid gap-3"
+      aria-labelledby={headingId}
+      data-brand-preview-id={previewId}
+    >
+      <style>{brandPreviewCss(theme, scopeSelector)}</style>
+      <h2 id={headingId} className="m-0 text-sm font-semibold">
         {t("brandPreview")}
       </h2>
       <div className="grid gap-3 sm:grid-cols-2">

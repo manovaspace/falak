@@ -3,6 +3,7 @@
 import type { MemberInviteInput } from "@falak/core/api/generated";
 import {
   Button,
+  Field,
   FieldMessage,
   Input,
   Label,
@@ -92,31 +93,26 @@ export function InviteLinkContent({
   return (
     <div className="grid gap-4">
       <p className="m-0 text-sm text-foreground">{sendTo}</p>
-      <div className="grid gap-1.5">
-        <Label htmlFor="invite-link-field">{t("inviteLinkField")}</Label>
+      <Field label={t("inviteLinkField")} htmlFor="invite-link-field">
         <Input
           id="invite-link-field"
           ref={fieldRef}
+          size="touch"
           dir="ltr"
           readOnly
           value={link}
-          className="h-11 text-sm"
           onFocus={(event) => event.currentTarget.select()}
         />
-      </div>
+      </Field>
       <div className="flex flex-wrap gap-2">
-        <Button
-          type="button"
-          className="touch-target"
-          onClick={() => void copy()}
-        >
+        <Button type="button" size="touch" onClick={() => void copy()}>
           {t("inviteLinkCopy")}
         </Button>
         {canShare && (
           <Button
             type="button"
             variant="secondary"
-            className="touch-target"
+            size="touch"
             onClick={() => void share()}
           >
             {t("inviteLinkShare")}
@@ -337,28 +333,27 @@ export function InviteMemberDialog({
               }
             />
             {channel === "phone" ? (
-              <div className="grid gap-1.5">
-                <Label htmlFor="invite-phone">{t("inviteContactPhone")}</Label>
+              <Field label={t("inviteContactPhone")} htmlFor="invite-phone">
                 <MsisdnInput
                   id="invite-phone"
                   value={phone}
                   onValueChange={setPhone}
                   locale={locale}
                 />
-              </div>
+              </Field>
             ) : (
-              <div className="grid gap-1.5">
-                <Label htmlFor="invite-email">{t("inviteContactEmail")}</Label>
+              <Field label={t("inviteContactEmail")} htmlFor="invite-email">
                 <Input
                   id="invite-email"
                   type="email"
+                  size="touch"
                   dir="ltr"
                   inputMode="email"
                   autoComplete="email"
                   value={email}
                   onChange={(event) => setEmail(event.target.value)}
                 />
-              </div>
+              </Field>
             )}
             <div className="grid gap-2">
               <p className="m-0 text-xs font-semibold text-muted-foreground">

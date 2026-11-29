@@ -1,5 +1,6 @@
 "use client";
 
+import { DirectionProvider } from "@manovaspace/ui";
 import {
   LocalePreferenceProvider,
   useLocalePreference,
@@ -54,15 +55,18 @@ function LocaleSync() {
  * the locale. Must sit inside I18nProvider, which owns the app locale.
  */
 export function KitLocaleBridge({ children }: { children: ReactNode }) {
+  const { locale } = useI18n();
   return (
-    <LocalePreferenceProvider
-      storageKey={KIT_STORAGE_KEY}
-      locales={KIT_LOCALES}
-      defaultLocale="fa"
-      rtlLocales={KIT_RTL_LOCALES}
-    >
-      <LocaleSync />
-      {children}
-    </LocalePreferenceProvider>
+    <DirectionProvider direction={locale === "fa" ? "rtl" : "ltr"}>
+      <LocalePreferenceProvider
+        storageKey={KIT_STORAGE_KEY}
+        locales={KIT_LOCALES}
+        defaultLocale="fa"
+        rtlLocales={KIT_RTL_LOCALES}
+      >
+        <LocaleSync />
+        {children}
+      </LocalePreferenceProvider>
+    </DirectionProvider>
   );
 }

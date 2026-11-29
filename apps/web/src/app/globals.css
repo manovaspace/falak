@@ -38,8 +38,8 @@
   --color-danger-ink: var(--danger-ink);
 }
 
-/* Product palette. Colour values come from public/theme.json through
-   @manovaspace/ui's runtime token style; this block keeps the product's own
+/* Product palette. Colour values come from public/brand.tokens.json through
+   @manovaspace/tokens v2 M3 HCT CSS; this block keeps the product's own
    aliases and the ancillary tones those values do not cover. */
 :root {
   /* Product aliases for the semantic tokens */
@@ -49,11 +49,16 @@
   --surface-soft: var(--muted);
   --line: var(--border);
   --brand: var(--primary);
-  /* Soft and dark brand shades come from the primary, never from the tenant
-     accent: a tenant may pick a strong accent colour, and the accent token is
-     a surface the kit uses for hover and selected states. */
-  --brand-dark: color-mix(in oklab, var(--primary) 72%, black);
-  --brand-soft: color-mix(in oklab, var(--primary) 12%, var(--background));
+  /* Soft and dark brand shades derive from the M3 primary container pair,
+     never from a tenant accent override. */
+  --brand-dark: var(
+    --md-sys-color-on-primary-container,
+    color-mix(in oklab, var(--primary) 72%, black)
+  );
+  --brand-soft: var(
+    --md-sys-color-primary-container,
+    color-mix(in oklab, var(--primary) 12%, var(--background))
+  );
   --danger: var(--destructive);
 
   /* Ancillary palette and layout tokens */
@@ -68,8 +73,8 @@
   --blue-soft: #e3eff2;
   --slate-soft: #e8e9e8;
   --slate-ink: #4a5750;
-  /* Readable green for small text; the token green is 3.5:1 on white. */
-  --success-ink: #047857;
+  /* Readable green for small text; uses M3 on-success-container for >=7:1 on tints. */
+  --success-ink: var(--md-sys-color-on-success-container, #005137);
   /* Readable red for small text on a 10% danger tint; the token red is 4.1:1. */
   --danger-ink: #b91c1c;
   /* The Google "G" keeps its four official brand colours in every theme. */
@@ -111,7 +116,10 @@
 
 .dark.dark {
   --input: hsl(0 0% 42%);
-  --brand-dark: color-mix(in oklab, var(--primary) 55%, white);
+  --brand-dark: var(
+    --md-sys-color-on-primary-container,
+    color-mix(in oklab, var(--primary) 55%, white)
+  );
 }
 
 /* Text-only list rows (members, roles, audit, invites) have no avatar to give
@@ -125,7 +133,7 @@
 .dark {
   --faint: #8a9096;
   --line-strong: #3a3a3a;
-  --success-ink: #6ee7b7;
+  --success-ink: var(--md-sys-color-on-success-container, #85f8c4);
   --danger-ink: #fca5a5;
 }
 
@@ -146,7 +154,7 @@
     color: var(--ink);
     background: var(--paper);
     /* The token stack owns the family: --font-sans and every other role point
-       at the Vazirmatn face that `next/font` loads (see public/theme.json). */
+       at the Vazirmatn face that `next/font` loads (see public/brand.tokens.json). */
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
   }
@@ -172,6 +180,9 @@
 
   button:disabled {
     cursor: not-allowed;
+  }
+
+  button:not([data-slot="button"]):disabled {
     opacity: 0.45;
   }
 

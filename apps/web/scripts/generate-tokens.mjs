@@ -1,12 +1,9 @@
 #!/usr/bin/env node
 /**
- * Turns public/theme.json into the two artifacts the app consumes:
+ * Turns public/brand.tokens.json into the two artifacts the app consumes:
  *
- *   src/app/tokens.css          CSS custom properties, imported by globals.css
- *   src/lib/tokens.generated.ts the same tokens as data, for TokenProvider
- *
- * Running it at build time keeps theme.json the only place a colour is written
- * down, without pulling token math into the app's module graph.
+ *   src/app/tokens.css          M3 HCT + shadcn CSS custom properties
+ *   src/lib/tokens.generated.ts pre-resolved v2 tokens for OrbitTokensHead & TokenProvider
  *
  * Usage: node scripts/generate-tokens.mjs   (wired to predev and prebuild)
  */
@@ -14,30 +11,29 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
-  defaultTokensRaw,
-  mergeTokenOverridesRaw,
-  parseTokenOverridePayload,
-  tokensToRuntimeCss,
+  parseBrandTokens,
+  resolveBrandTokens,
+  resolvedBrandTokensToCss,
 } from "@manovaspace/tokens";
 
 const appRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
-const themePath = join(appRoot, "public", "theme.json");
+const brandTokensPath = join(appRoot, "public", "brand.tokens.json");
 const cssPath = join(appRoot, "src", "app", "tokens.css");
 const dataPath = join(appRoot, "src", "lib", "tokens.generated.ts");
 
-const override = parseTokenOverridePayload(
-  JSON.parse(readFileSync(themePath, "utf8")),
-);
-const tokens = mergeTokenOverridesRaw(defaultTokensRaw, override);
+const raw = JSON.parse(readFileSync(brandTokensPath, "utf8"));
+const brandTokensConfig = parseBrandTokens(raw);
+const brandTokens = resolveBrandTokens(raw);
 
 const header =
-  "/* Generated from public/theme.json — run `bun run tokens`. */\n";
-writeFileSync(cssPath, header + tokensToRuntimeCss(tokens));
+  "/* Generated from public/brand.tokens.json — run `bun run tokens`. */\n";
+writeFileSync(cssPath, header + resolvedBrandTokensToCss(brandTokens));
 writeFileSync(
   dataPath,
-  `// Generated from public/theme.json — run \`bun run tokens\`.\n` +
-    `import type { OrbitTokensRaw } from "@manovaspace/tokens";\n\n` +
-    `export const tokens = ${JSON.stringify(tokens, null, 2)} as OrbitTokensRaw;\n`,
+  `// Generated from public/brand.tokens.json — run \`bun run tokens\`.\n` +
+    `import type { BrandTokensConfig, ResolvedBrandTokens } from "@manovaspace/tokens";\n\n` +
+    `export const brandTokensConfig = ${JSON.stringify(brandTokensConfig, null, 2)} as BrandTokensConfig;\n\n` +
+    `export const brandTokens = ${JSON.stringify(brandTokens, null, 2)} as ResolvedBrandTokens;\n`,
 );
 
 console.log(`tokens: wrote ${cssPath} and ${dataPath}`);

@@ -65,6 +65,7 @@ Keep the bank accounts and the providers that expenses name, so I can pick them 
 ## Screens
 - `/finance/accounts` at 390, 768, 1440 (list; filter sheet; detail sheet; create sheet)
 - `/finance/providers` at 390, 768, 1440 (list; detail sheet with phone; create sheet)
+- Storybook: `pages-finance--accounts`
 
 ## Open questions
 - Add, edit and activate controls here need `expenses.write`. The expenses list add button does not (see `finance/expenses-list`). Use one rule?

@@ -107,3 +107,21 @@ func TestNormalizeDisplayName(t *testing.T) {
 		t.Fatalf("NormalizeDisplayName(60 Persian runes) error = %v", err)
 	}
 }
+
+func TestBuildPaletteContrastParityAcrossSeeds(t *testing.T) {
+	// Seeds accepted by save-time validation must always maintain >= 4.5:1
+	// contrast with their derived primary foreground (White or NearBlack).
+	for _, primary := range []string{"#2563EB", "#B82132", "#123456", "#0A0A0A", "#FFFFFF", "#0000FF"} {
+		palette, err := BuildPalette(primary, nil)
+		if err != nil {
+			t.Fatalf("BuildPalette(%q) unexpected error = %v", primary, err)
+		}
+		ratio := contrastRatio(relativeLuminance(palette.Primary), relativeLuminance(palette.PrimaryForeground))
+		if ratio < MinPrimaryContrast {
+			t.Fatalf("BuildPalette(%q) foreground ratio = %.2f, want >= %.1f", primary, ratio, MinPrimaryContrast)
+		}
+		if palette.Accent != nil {
+			t.Fatalf("BuildPalette(%q, nil) accent = %v, want nil", primary, palette.Accent)
+		}
+	}
+}
