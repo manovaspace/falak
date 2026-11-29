@@ -102,6 +102,10 @@ type Repository struct {
 	// Modules returns the enabled module keys for the active organization.
 	// When nil, GET /iam/permissions returns every module.
 	Modules ModuleLister
+	// SwitchableModules lists the entitlement-gated module keys. When Modules
+	// is set, permissions belonging to a switchable module are hidden unless
+	// that module is enabled for the active organization.
+	SwitchableModules []string
 	// Locations validates location-scoped role assignments against the
 	// inventory module's locations without reading its tables directly.
 	Locations LocationValidator

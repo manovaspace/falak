@@ -9,7 +9,6 @@ import (
 	"github.com/gofiber/fiber/v3"
 	"github.com/google/uuid"
 	"github.com/manovaspace/falak/apps/api/internal/middleware"
-	"github.com/manovaspace/falak/apps/api/internal/modules/entitlements"
 	"github.com/manovaspace/falak/apps/api/internal/platform/apierr"
 	"github.com/manovaspace/falak/apps/api/internal/platform/pagination"
 	"github.com/manovaspace/falak/apps/api/internal/platform/planlimits"
@@ -108,10 +107,9 @@ func (r Repository) ListPermissions(c fiber.Ctx) error {
 		for _, module := range enabled {
 			enabledSet[module] = true
 		}
-		known := entitlements.ModuleNames()
-		switchableSet = make(map[string]bool, len(known))
-		for _, module := range known {
-			switchableSet[string(module)] = true
+		switchableSet = make(map[string]bool, len(r.SwitchableModules))
+		for _, module := range r.SwitchableModules {
+			switchableSet[module] = true
 		}
 	}
 

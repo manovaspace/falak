@@ -169,7 +169,7 @@ func (s *PostgresStore) SetSiteActive(ctx context.Context, id uuid.UUID, active 
 	}
 
 	if !active && currentActive && s.locations != nil {
-		hasActive, err := s.locations.HasActiveLocationsForSite(ctx, id)
+		hasActive, err := s.locations.HasActiveLocationsForSite(database.WithTx(ctx, tx), id)
 		if err != nil {
 			return fmt.Errorf("check active locations for site: %w", err)
 		}

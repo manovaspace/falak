@@ -196,6 +196,7 @@ func TestPermissionCatalogEndpointFiltersByEnabledModules(t *testing.T) {
 		Modules: func(context.Context, uuid.UUID) ([]string, error) {
 			return []string{"inventory"}, nil
 		},
+		SwitchableModules: []string{"inventory", "finance", "people"},
 	}
 	app.Use(func(c fiber.Ctx) error {
 		c.Locals("principal", Principal{Subject: "iam-admin", OrgID: testutil.OrgID})
