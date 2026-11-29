@@ -22,7 +22,7 @@ Record a purchase with its receipt photo, its amount, and whatever I have alread
 ## Steps
 1. Step «فاکتور» (Receipt). The photo is optional: «عکس فاکتور اختیاریه؛ اگه عکس نداری همینجا ادامه بده.». Choose «عکس‌برداری مستقیم» (take photo) or «انتخاب از گالری / فایل» (gallery or files). Drag and drop works on the drop area. Tap the attached photo to view it full size, or change or remove it. Primary button: «ادامه» with a photo, «ادامه بدون تصویر» without.
 2. Step «جزئیات خرید» (Expense Details), fields in this order:
-   - «تاریخ خرید» (purchase date). Defaults to today. Quick links «امروز» and «دیروز».
+   - «تاریخ خرید» (purchase date and time). Defaults to now in `Asia/Tehran` (`WheelDateTimePicker`). Quick links «امروز» and «دیروز» shift the Tehran day while keeping the time.
    - «دسته‌بندی هزینه» (category). Opens a picker sheet with search. Defaults to the first active category.
    - «عنوان خرید» (title). Optional.
    - «مبلغ هزینه» (amount), in «تومان».
@@ -50,7 +50,7 @@ Record a purchase with its receipt photo, its amount, and whatever I have alread
 
 ## Rules
 - Amounts and paid are whole «تومان» digits.
-- The purchase time sent is 12:00 UTC of the chosen day, so the day stays stable in Tehran.
+- The purchase moment is picked in `Asia/Tehran` (Jalali date and 24-hour time via `WheelDateTimePicker`) and sent as a UTC ISO-8601 instant. Quick «امروز» / «دیروز» links use the `Asia/Tehran` calendar day and preserve the selected time.
 - Only money actually paid becomes a payment. Paid of 0 sends no `paidAmount`.
 - The due date is sent only when the field is shown and set. Title and notes are trimmed; empty values are not sent.
 - Photo limits: JPEG, PNG or PDF; at most 10 MiB (`apps/web/src/components/wizards/ExpenseWizard.tsx`).
@@ -77,7 +77,6 @@ Record a purchase with its receipt photo, its amount, and whatever I have alread
 - The wizard and its entry button do not check `expenses.write`. A role with only `expenses.read` sees a form that fails on submit. Gate it?
 - Closing with only notes, an account or a provider typed clears the draft with no prompt. The prompt covers only photo, amount and title. Intended?
 - A draft that names an account or provider deactivated since it was saved: the picker lists active rows only, so the label is blank while the id still submits (inferred). Drop the id or keep it?
-- «امروز» and «دیروز» use the device clock. Overdue uses the Tehran day on the server. Near midnight they can disagree. Which clock is the business clock?
 - The upload hint says «JPG، PNG، WebP یا PDF»; the code accepts only JPEG, PNG and PDF. Fix the copy or the code.
 - The notes label «توضیحات و اقلام» (Notes & Items) suggests line items, but the wizard has no line items. Keep the label?
 - The OCR notice promises a future feature. Keep it?

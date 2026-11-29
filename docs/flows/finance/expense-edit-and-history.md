@@ -21,7 +21,7 @@ Fix a wrong field on a purchase, and see or restore an earlier version of it.
 - Tap an older version in the history to open «نسخه {n}» (Version {n}).
 
 ## Steps
-1. Edit: tap the pen. The edit view «ویرایش خرید» shows a skeleton until the fresh detail loads, because the form needs its version. Then the form shows the fields: title, amount, category, purchase date, due date, account, provider and notes.
+1. Edit: tap the pen. The edit view «ویرایش خرید» shows a skeleton until the fresh detail loads, because the form needs its version. Then the form shows the fields: title, amount, category, purchase date and time (`WheelDateTimePicker`), due date (`OptionalWheelDatePicker`), account, provider and notes.
 2. Change fields. «ذخیره» (Save) stays disabled until a field changes. With an inline error it stays enabled, but a tap does nothing and the error stays on its field (the submit handler returns early). «انصراف» (Cancel) returns to the detail.
 3. Save sends only the changed fields, with the version the form started from. On success the view returns to the detail with «تغییرات ذخیره شد.» (Changes saved).
 4. History: tap the history icon. The view «تاریخچه نسخه‌ها» (Version history) lists revisions 20 at a time. Each row shows the action, the version, the actor and the date and time. The current version is marked «نسخه فعلی» (Current version) and is not tappable.
@@ -57,7 +57,7 @@ Fix a wrong field on a purchase, and see or restore an earlier version of it.
 - Every edit, payment, void and restore appends a history revision. Actions: created, edited, restored, payment recorded, payment voided.
 - Restore is one way. It appends a new revision that copies an older version. It never rewrites or deletes a revision. Restore is not offered for the current version.
 - Restore does not change payments. The copy says so («پرداخت‌ها تغییر نمی‌کنند»). The handbook says the file and uploader are not restored too (inferred: server restore code not read).
-- Purchase date is sent as 12:00 UTC of the chosen day. Dates show in the Tehran business day.
+- Purchase moment is picked in `Asia/Tehran` (Jalali date and 24-hour time via `WheelDateTimePicker`) and sent as a UTC ISO-8601 instant. Due date stays a calendar date (`OptionalWheelDatePicker`). Timestamps show in `Asia/Tehran`.
 - After an edit or a restore, the detail shows the saved notice.
 
 ## Acceptance

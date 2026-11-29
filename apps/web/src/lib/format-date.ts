@@ -36,6 +36,9 @@ export function formatDateTime(
   options: FormatDateTimeOptions = {},
 ): string {
   const instant = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(instant.getTime())) {
+    return typeof value === "string" ? value : "";
+  }
 
   if (options.short) {
     return new Intl.DateTimeFormat(localeTag[locale], {

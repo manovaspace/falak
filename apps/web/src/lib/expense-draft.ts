@@ -4,7 +4,7 @@ import type {
   ExpenseDraftMultipartInput,
   ExpenseDraftPostInput,
 } from "@falak/core/api/generated";
-import { expensePurchaseDay, purchaseInstantForDay } from "./expense-edit";
+import { normalizePurchaseInstant } from "./expense-edit";
 import { priceDigits } from "./price-format";
 
 /**
@@ -17,7 +17,7 @@ export type ExpenseWizardDraft = {
   amount: string;
   categoryId: string;
   title: string;
-  purchaseDate: string;
+  purchaseAt: string;
   /** Paid Toman digits; ignored while `paidAll` is set (the total is paid then). */
   paidAmount: string;
   /** "Paid in full" box: the paid amount follows the total. */
@@ -49,15 +49,13 @@ export function isEmptyExpenseDraft(draft: ExpenseWizardDraft): boolean {
 export function draftFromApi(api: ApiExpenseDraft): ExpenseWizardDraft {
   const amount = api.entered_amount ? priceDigits(api.entered_amount) : "";
   const paidAmount = api.paid_amount ? priceDigits(api.paid_amount) : "";
-  const purchaseDate = api.purchase_at
-    ? expensePurchaseDay(api.purchase_at)
-    : "";
+  const purchaseAt = normalizePurchaseInstant(api.purchase_at);
   return {
     step: api.step === 1 ? 1 : 0,
     amount,
     categoryId: api.category_id ?? "",
     title: api.title ?? "",
-    purchaseDate,
+    purchaseAt,
     paidAmount: api.paid_all ? "" : paidAmount,
     paidAll: api.paid_all,
     accountId: api.account_id ?? "",
@@ -91,9 +89,7 @@ export function draftToJsonInput(
     title: draft.title.trim() || null,
     category_id: draft.categoryId || null,
     amount: amountNum > 0 ? String(amountNum) : null,
-    purchase_at: draft.purchaseDate
-      ? purchaseInstantForDay(draft.purchaseDate)
-      : null,
+    purchase_at: normalizePurchaseInstant(draft.purchaseAt) || null,
     account_id: draft.accountId || null,
     provider_id: draft.providerId || null,
     paid_amount: paidNum > 0 ? String(paidNum) : null,
@@ -117,9 +113,7 @@ export function draftToMultipartInput(
     title: draft.title.trim(),
     ...(draft.categoryId ? { category_id: draft.categoryId } : {}),
     amount: amountNum > 0 ? String(amountNum) : "",
-    purchase_at: draft.purchaseDate
-      ? purchaseInstantForDay(draft.purchaseDate)
-      : "",
+    purchase_at: normalizePurchaseInstant(draft.purchaseAt),
     account_id: draft.accountId,
     provider_id: draft.providerId,
     paid_amount: paidNum > 0 ? String(paidNum) : "",
@@ -140,9 +134,7 @@ export function draftToPostInput(
     title: draft.title.trim() || null,
     category_id: draft.categoryId || null,
     amount: amountNum > 0 ? String(amountNum) : null,
-    purchase_at: draft.purchaseDate
-      ? purchaseInstantForDay(draft.purchaseDate)
-      : null,
+    purchase_at: normalizePurchaseInstant(draft.purchaseAt) || null,
     account_id: draft.accountId || null,
     provider_id: draft.providerId || null,
     paid_amount: paidNum > 0 ? String(paidNum) : null,

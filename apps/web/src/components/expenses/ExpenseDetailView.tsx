@@ -8,15 +8,13 @@ import {
   financeAccountLabel,
   useFinanceAccounts,
 } from "../../lib/data/finance-accounts";
-import {
-  formatExpenseDate,
-  formatExpenseDueDate,
-} from "../../lib/expense-payments";
+import { formatExpenseDueDate } from "../../lib/expense-payments";
 import {
   EXPENSE_DETAIL_STATUS_CLASSES,
   expenseDetailStatus,
 } from "../../lib/expense-status";
 import { formatFileSize } from "../../lib/file-size";
+import { formatDateTime } from "../../lib/format-date";
 import { useI18n } from "../../lib/i18n";
 import type { Expense, ExpensePayment } from "../../lib/store";
 import { ExpenseDownload, ExpenseFile } from "../ExpenseFile";
@@ -232,7 +230,7 @@ export function ExpenseDetailView({
               {t("expenseDate")}
             </span>
             <span className="font-semibold text-foreground mt-0.5 block tabular-nums">
-              {formatExpenseDate(expense.purchaseAt, locale)}
+              {formatDateTime(expense.purchaseAt, locale)}
             </span>
           </div>
           <div className="p-2.5 rounded-lg bg-muted/40">

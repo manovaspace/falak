@@ -8,10 +8,9 @@ import {
   FieldMessage,
   Input,
 } from "@manovaspace/ui";
-import { Textarea, WheelDatePicker } from "@manovaspace/ui/experimental";
+import { Textarea, WheelDateTimePicker } from "@manovaspace/ui/experimental";
 import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 import type { PaymentInput } from "../lib/data/expenses";
-import { getTodayDateString } from "../lib/date-filter";
 import { apiErrorKind } from "../lib/errors";
 import { paymentMethodLabelKeys } from "../lib/expense-payments";
 import { useI18n } from "../lib/i18n";
@@ -62,7 +61,7 @@ export function PaymentSheet({
 }: PaymentSheetProps) {
   const { locale, t, localizeDigits } = useI18n();
   const [amount, setAmount] = useState("");
-  const [paidAt, setPaidAt] = useState(() => getTodayDateString());
+  const [paidAt, setPaidAt] = useState(() => new Date().toISOString());
   const [method, setMethod] = useState<PaymentMethod>("cash");
   const [reference, setReference] = useState("");
   const [note, setNote] = useState("");
@@ -95,7 +94,7 @@ export function PaymentSheet({
     setAmount(
       expense.remaining > 0 ? String(Math.round(expense.remaining)) : "",
     );
-    setPaidAt(getTodayDateString());
+    setPaidAt(new Date().toISOString());
     setMethod("cash");
     setReference("");
     setNote("");
@@ -145,8 +144,7 @@ export function PaymentSheet({
       const trimmedNote = note.trim();
       await onSubmit({
         amount: value,
-        // Noon UTC keeps the picked calendar day stable in the API timestamp.
-        paidAt: new Date(`${paidAt}T12:00:00.000Z`).toISOString(),
+        paidAt,
         method,
         ...(trimmedReference ? { reference: trimmedReference } : {}),
         ...(trimmedNote ? { note: trimmedNote } : {}),
@@ -278,10 +276,15 @@ export function PaymentSheet({
         </div>
 
         <Field label={t("paymentDate")}>
-          <WheelDatePicker
+          <WheelDateTimePicker
             placeholder={t("paymentDate")}
             value={paidAt}
-            onValueChange={setPaidAt}
+            onValueChange={(next) => {
+              if (next) setPaidAt(next);
+            }}
+            locale={locale}
+            timeZone="Asia/Tehran"
+            size="touch"
             className="w-full"
           />
         </Field>
