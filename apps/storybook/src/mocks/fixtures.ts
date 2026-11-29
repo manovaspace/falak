@@ -147,8 +147,11 @@ export const MOCK_API_CATEGORIES: Category[] = [
   CAT_INV_PACKAGING,
 ];
 
+const MOCK_SITE_ID = "22222222-2222-4222-8222-222222222200";
+
 const LOC_FREEZER: ApiLocation = {
   id: "22222222-2222-4222-8222-222222222201",
+  site_id: MOCK_SITE_ID,
   parent_id: null,
   code: "MAIN-FREEZER",
   name_fa: "سردخانه مرکزی",
@@ -167,6 +170,7 @@ const LOC_FREEZER: ApiLocation = {
 
 const LOC_PREP: ApiLocation = {
   id: "22222222-2222-4222-8222-222222222202",
+  site_id: MOCK_SITE_ID,
   parent_id: null,
   code: "PREP-KITCHEN",
   name_fa: "آشپزخانه آماده‌سازی",
@@ -185,6 +189,7 @@ const LOC_PREP: ApiLocation = {
 
 const LOC_DRY: ApiLocation = {
   id: "22222222-2222-4222-8222-222222222203",
+  site_id: MOCK_SITE_ID,
   parent_id: null,
   code: "DRY-PANTRY",
   name_fa: "انبار خشک",
@@ -822,7 +827,16 @@ export const MOCK_INVITES: MemberInvite[] = [
 export const MOCK_IAM_PERMISSIONS: IamPermission[] = ALL_PERMISSIONS.map(
   (key) => ({
     key,
+    module: key.split(".")[0] || key,
+    title_fa: key,
+    title_en: key,
     description: key,
+    description_fa: key,
+    description_en: key,
+    risk: "low",
+    scopes: ["org"],
+    implies: [],
+    privileged: false,
   }),
 );
 
