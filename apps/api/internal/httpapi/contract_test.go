@@ -515,7 +515,7 @@ func TestContractPaginationAndValidation(t *testing.T) {
 		{"/api/v1/dashboard-summary?recent_limit=0", apierr.InvalidRecentLimit, "recent_limit must be an integer from 1 to 10"},
 		{"/api/v1/reasons?type=other", apierr.InvalidReasonType, "type must be waste or consume"},
 		{"/api/v1/expenses/not-a-uuid", apierr.InvalidID, "invalid expense ID"},
-		{"/api/v1/admin/users/roles?role=owner", apierr.InvalidRole, "role must be developer, admin, supervisor, or staff"},
+		{"/api/v1/iam/assignments", apierr.InvalidSubject, "subject is required and must be at most 128 characters"},
 	}
 	for _, test := range cases {
 		t.Run(test.path, func(t *testing.T) {
@@ -627,29 +627,29 @@ func TestContractInventoryBodies(t *testing.T) {
 func TestContractAdminRoutes(t *testing.T) {
 	h := newContractHarness(t)
 
-	staff := h.request(t, http.MethodGet, "/api/v1/admin/users/roles", contractStaff, nil)
+	retired := h.request(t, http.MethodGet, "/api/v1/admin"+"/users/roles", contractAdmin, nil)
+	requireError(t, retired, http.StatusNotFound, apierr.NotFound, "route not found")
+
+	staff := h.request(t, http.MethodGet, "/api/v1/iam/assignments?subject="+contractStaff, contractStaff, nil)
 	requireError(t, staff, http.StatusForbidden, apierr.Forbidden, "insufficient permission")
 
-	admin := h.request(t, http.MethodGet, "/api/v1/admin/users/roles", contractAdmin, nil)
+	admin := h.request(t, http.MethodGet, "/api/v1/iam/assignments?subject="+contractStaff, contractAdmin, nil)
 	requireStatus(t, admin, http.StatusOK)
-	page := decodeBody[struct {
-		Items []struct {
-			Subject string   `json:"subject"`
-			Roles   []string `json:"roles"`
-		} `json:"items"`
-		Total int `json:"total"`
-	}](t, admin)
-	if page.Total < 2 || len(page.Items) == 0 {
-		t.Fatalf("assignment page = %+v", page)
+	assignments := decodeBody[[]identity.IAMAssignment](t, admin)
+	if len(assignments) != 1 || assignments[0].Subject != contractStaff || assignments[0].Role != "staff" {
+		t.Fatalf("assignments = %+v, want staff assignment for %s", assignments, contractStaff)
 	}
 
-	displayName := h.request(t, http.MethodPut, "/api/v1/admin/users/"+contractStaff+"/display-name", contractAdmin, []byte(`{"display_name":"  Contract   Staff  "}`))
+	staffRename := h.request(t, http.MethodPut, "/api/v1/iam/members/"+contractStaff+"/display-name", contractStaff, []byte(`{"display_name":"Self"}`))
+	requireError(t, staffRename, http.StatusForbidden, apierr.Forbidden, "insufficient permission")
+
+	displayName := h.request(t, http.MethodPut, "/api/v1/iam/members/"+contractStaff+"/display-name", contractAdmin, []byte(`{"display_name":"  Contract   Staff  "}`))
 	requireStatus(t, displayName, http.StatusOK)
 	if body := decodeBody[map[string]string](t, displayName); body["display_name"] != "Contract Staff" {
 		t.Fatalf("display name body = %+v", body)
 	}
 
-	badName := h.request(t, http.MethodPut, "/api/v1/admin/users/"+contractStaff+"/display-name", contractAdmin, []byte(`{"display_name":"   "}`))
+	badName := h.request(t, http.MethodPut, "/api/v1/iam/members/"+contractStaff+"/display-name", contractAdmin, []byte(`{"display_name":"   "}`))
 	requireError(t, badName, http.StatusBadRequest, apierr.InvalidDisplayName, "display_name must be 1 to 120 characters")
 }
 

@@ -60,7 +60,7 @@ func mustOneAuditRow(t *testing.T, rows []auditRow) auditRow {
 }
 
 // TestIAMActionsWriteOneAuditRow covers role create/edit/delete, assignment
-// grant/revoke, subject first seen and the legacy /admin replacement. Each
+// grant/revoke, subject first seen and store assignment replacement. Each
 // successful change writes exactly one row with the before/after value, and a
 // refused change writes none.
 func TestIAMActionsWriteOneAuditRow(t *testing.T) {
@@ -213,20 +213,19 @@ func TestIAMActionsWriteOneAuditRow(t *testing.T) {
 		t.Fatalf("subject.first_seen row = %+v", firstSeen)
 	}
 
-	// The legacy /admin replacement writes one row with the complete before and
-	// after role sets.
-	legacy := h.request(t, http.MethodPut, "/api/v1/admin/users/audit-legacy/roles", "iam-admin", RoleAssignment{
-		Roles: []string{"staff"},
-	})
-	iamStatus(t, legacy, http.StatusOK)
-	_ = legacy.Body.Close()
+	// Store replacement writes one row with the complete before and after role sets.
+	if err := h.store.ReplaceAssignment(ctxA, ReplaceAssignmentInput{
+		Subject: "audit-replace", Roles: []string{"staff"}, ActorSubject: "iam-admin", CanManageAdmins: false,
+	}); err != nil {
+		t.Fatalf("first ReplaceAssignment: %v", err)
+	}
 	time.Sleep(5 * time.Millisecond)
-	legacyAgain := h.request(t, http.MethodPut, "/api/v1/admin/users/audit-legacy/roles", "iam-admin", RoleAssignment{
-		Roles: []string{"supervisor"},
-	})
-	iamStatus(t, legacyAgain, http.StatusOK)
-	_ = legacyAgain.Body.Close()
-	replaced := auditRows(t, h, AuditActionAssignmentReplaced, "audit-legacy")
+	if err := h.store.ReplaceAssignment(ctxA, ReplaceAssignmentInput{
+		Subject: "audit-replace", Roles: []string{"supervisor"}, ActorSubject: "iam-admin", CanManageAdmins: false,
+	}); err != nil {
+		t.Fatalf("second ReplaceAssignment: %v", err)
+	}
+	replaced := auditRows(t, h, AuditActionAssignmentReplaced, "audit-replace")
 	if len(replaced) != 2 {
 		t.Fatalf("assignment.replaced rows = %d, want 2", len(replaced))
 	}
@@ -245,19 +244,37 @@ func TestIAMActionsWriteOneAuditRow(t *testing.T) {
 	if len(firstAfter.Assignments) != 1 || firstAfter.Assignments[0].Role != "staff" ||
 		len(secondBefore.Assignments) != 1 || secondBefore.Assignments[0].Role != "staff" ||
 		len(secondAfter.Assignments) != 1 || secondAfter.Assignments[0].Role != "supervisor" {
-		t.Fatalf("legacy replacement before/after = %+v / %+v / %+v", firstAfter, secondBefore, secondAfter)
+		t.Fatalf("store replacement before/after = %+v / %+v / %+v", firstAfter, secondBefore, secondAfter)
 	}
 
-	// An Admin cannot replace a Developer account, so the refused call writes
-	// no new audit row. The harness already replaced this subject, so compare
-	// the count before and after.
-	developerRowsBefore := len(auditRows(t, h, AuditActionAssignmentReplaced, "iam-developer"))
-	refused := h.request(t, http.MethodPut, "/api/v1/admin/users/iam-developer/roles", "iam-admin", RoleAssignment{
-		Roles: []string{"staff"},
+	// An Admin cannot grant a privileged role or revoke a Developer's grant, so
+	// refused IAM assignment calls write no audit row.
+	var totalGrantsBefore, totalRevokesBefore int
+	if err := h.db.QueryRow(`SELECT COUNT(*) FROM identity.iam_audit WHERE org_id=$1 AND action=$2`, testutil.OrgID, AuditActionAssignmentGranted).Scan(&totalGrantsBefore); err != nil {
+		t.Fatal(err)
+	}
+	if err := h.db.QueryRow(`SELECT COUNT(*) FROM identity.iam_audit WHERE org_id=$1 AND action=$2`, testutil.OrgID, AuditActionAssignmentRevoked).Scan(&totalRevokesBefore); err != nil {
+		t.Fatal(err)
+	}
+	refusedGrant := h.request(t, http.MethodPost, "/api/v1/iam/assignments", "iam-admin", assignmentInput{
+		Subject: "audit-target", Role: string(RoleDeveloper),
 	})
-	iamCodeError(t, refused, http.StatusForbidden, "admin_assignment_forbidden")
-	if got := len(auditRows(t, h, AuditActionAssignmentReplaced, "iam-developer")); got != developerRowsBefore {
-		t.Fatalf("refused legacy replacement wrote %d audit rows, want %d", got, developerRowsBefore)
+	iamCodeError(t, refusedGrant, http.StatusForbidden, "role_escalation")
+	devEntries, err := h.store.ListRoleAssignmentEntries(ctxA, "iam-developer")
+	if err != nil || len(devEntries) != 1 {
+		t.Fatalf("iam-developer assignments = %+v, err=%v; want 1", devEntries, err)
+	}
+	refusedRevoke := h.request(t, http.MethodDelete, "/api/v1/iam/assignments/"+devEntries[0].ID.String(), "iam-admin", nil)
+	iamCodeError(t, refusedRevoke, http.StatusForbidden, "role_escalation")
+	var totalGrantsAfter, totalRevokesAfter int
+	if err := h.db.QueryRow(`SELECT COUNT(*) FROM identity.iam_audit WHERE org_id=$1 AND action=$2`, testutil.OrgID, AuditActionAssignmentGranted).Scan(&totalGrantsAfter); err != nil {
+		t.Fatal(err)
+	}
+	if err := h.db.QueryRow(`SELECT COUNT(*) FROM identity.iam_audit WHERE org_id=$1 AND action=$2`, testutil.OrgID, AuditActionAssignmentRevoked).Scan(&totalRevokesAfter); err != nil {
+		t.Fatal(err)
+	}
+	if totalGrantsAfter != totalGrantsBefore || totalRevokesAfter != totalRevokesBefore {
+		t.Fatalf("refused escalation wrote audit rows: granted %d->%d, revoked %d->%d", totalGrantsBefore, totalGrantsAfter, totalRevokesBefore, totalRevokesAfter)
 	}
 
 	// The creator actor is recorded for every role change.

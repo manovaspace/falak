@@ -162,7 +162,6 @@ func RegisterIdentity(app *fiber.App, dependencies RouteDependencies) {
 		Branding:  brandingProvider(dependencies.Branding),
 		DemoLogin: dependencies.DemoLoginAccounts,
 	}.Register(v1)
-	admin := v1.Group("/admin", dependencies.Authenticator.Middleware(identity.PermUsersStaffManage))
 	repository := identity.Repository{
 		Store:             dependencies.AccessStore,
 		Modules:           moduleLister(dependencies.Entitlements),
@@ -170,9 +169,6 @@ func RegisterIdentity(app *fiber.App, dependencies RouteDependencies) {
 		Locations:         locationValidator{store: dependencies.InventoryStore},
 		Evaluator:         dependencies.Authenticator.Evaluator,
 	}
-	admin.Get("/users/roles", repository.ListAssignments)
-	admin.Put("/users/:subject/roles", repository.ReplaceAssignment)
-	admin.Put("/users/:subject/display-name", repository.UpdateAccountDisplayName)
 	identity.RegisterIAM(v1, dependencies.Authenticator, repository)
 	identity.MembersHandler{
 		GatewayURL: dependencies.AuthGateway, Client: dependencies.HTTPClient,

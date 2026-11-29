@@ -3,7 +3,6 @@ package identity
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -16,8 +15,6 @@ import (
 	"github.com/manovaspace/falak/apps/api/internal/middleware"
 	"github.com/manovaspace/falak/apps/api/internal/platform/apierr"
 	"github.com/manovaspace/falak/apps/api/internal/platform/gateway"
-	"github.com/manovaspace/falak/apps/api/internal/platform/pagination"
-	"github.com/manovaspace/falak/apps/api/internal/platform/planlimits"
 	orbit "github.com/manovaspace/orbit-kit/observability"
 )
 
@@ -326,44 +323,6 @@ func normalizeDisplayName(raw string) (string, error) {
 	return name, nil
 }
 
-// UpdateAccountDisplayName lets a Falak admin name another account. As with
-// role changes, only a developer can rename an Admin or Developer account.
-func (r Repository) UpdateAccountDisplayName(c fiber.Ctx) error {
-	var request struct {
-		DisplayName string `json:"display_name"`
-	}
-	if err := c.Bind().Body(&request); err != nil {
-		return apierr.New(400, apierr.DisplayNameRequired, "display_name is required")
-	}
-	name, err := normalizeDisplayName(request.DisplayName)
-	if err != nil {
-		return err
-	}
-	subject := strings.TrimSpace(c.Params("subject"))
-	if subject == "" || len(subject) > 128 {
-		return apierr.New(400, apierr.InvalidSubject, "invalid subject")
-	}
-	canManageAdmins := HasPermission(c, PermUsersAdminsManage)
-	ctx := c.Context()
-	if !canManageAdmins {
-		targetIsAdmin, err := r.Store.SubjectIsAdmin(ctx, subject)
-		if err != nil {
-			return apierr.New(500, apierr.InternalError, "unable to save display name")
-		}
-		if targetIsAdmin {
-			return apierr.New(fiber.StatusForbidden, apierr.AccountRenameForbidden, "cannot rename admin or developer accounts")
-		}
-	}
-	found, err := r.Store.UpdateDisplayName(ctx, subject, name)
-	if err != nil {
-		return apierr.New(500, apierr.InternalError, "unable to save display name")
-	}
-	if !found {
-		return apierr.New(404, apierr.NotFound, "account not found")
-	}
-	return c.JSON(fiber.Map{"subject": subject, "display_name": name})
-}
-
 // updateProfile lets any signed-in account, including one still waiting for a
 // Falak role, set the name shown on its profile and in shared history.
 func (h AuthHandler) updateProfile(c fiber.Ctx) error {
@@ -583,132 +542,6 @@ type RoleAssignment struct {
 type AssignmentScope struct {
 	Type string `json:"type"`
 	ID   string `json:"id"`
-}
-
-type AssignmentFilters struct {
-	Q           string
-	Role        string
-	AccessState string
-}
-
-func assignmentFilters(c fiber.Ctx) (AssignmentFilters, error) {
-	filter := AssignmentFilters{Q: strings.TrimSpace(c.Query("q")), Role: strings.TrimSpace(c.Query("role")), AccessState: strings.TrimSpace(c.Query("access_state"))}
-	if len(filter.Q) > 200 {
-		return AssignmentFilters{}, apierr.New(400, apierr.InvalidQuery, "q must be at most 200 characters")
-	}
-	switch filter.Role {
-	case "", "developer", "admin", "supervisor", "staff":
-	default:
-		return AssignmentFilters{}, apierr.New(400, apierr.InvalidRole, "role must be developer, admin, supervisor, or staff")
-	}
-	switch filter.AccessState {
-	case "", "pending", "assigned":
-	default:
-		return AssignmentFilters{}, apierr.New(400, apierr.InvalidAccessState, "access_state must be pending or assigned")
-	}
-	return filter, nil
-}
-
-func (r Repository) ListAssignments(c fiber.Ctx) error {
-	page, err := pagination.Parse(c.Query("page"), c.Query("page_size"))
-	if err != nil {
-		return apierr.New(fiber.StatusBadRequest, apierr.InvalidPagination, err.Error())
-	}
-	filter, err := assignmentFilters(c)
-	if err != nil {
-		return err
-	}
-	pattern := ""
-	if filter.Q != "" {
-		pattern = "%" + strings.NewReplacer(`\`, `\\`, "%", `\%`, "_", `\_`).Replace(filter.Q) + "%"
-	}
-	items, total, err := r.Store.ListAssignments(c.Context(), AssignmentQuery{
-		Pattern: pattern, Role: filter.Role, AccessState: filter.AccessState,
-		PageSize: page.PageSize, Offset: page.Offset(),
-	})
-	if err != nil {
-		return apierr.New(500, apierr.InternalError, "unable to list assignments")
-	}
-	return c.JSON(pagination.Result[RoleAssignment]{Items: items, Page: page.Page, PageSize: page.PageSize, Total: total})
-}
-
-func (r Repository) ReplaceAssignment(c fiber.Ctx) error {
-	var request RoleAssignment
-	if err := c.Bind().Body(&request); err != nil {
-		return middleware.RespondError(c, 400, apierr.InvalidAssignment, "assignment body is invalid")
-	}
-	subject := strings.TrimSpace(c.Params("subject"))
-	if subject == "" || len(subject) > 128 {
-		return middleware.RespondError(c, 400, apierr.InvalidSubject, "invalid subject")
-	}
-	allowed := map[string]bool{
-		"developer":  true,
-		"admin":      true,
-		"supervisor": true,
-		"staff":      true,
-	}
-	unique := make(map[string]bool)
-	for _, role := range request.Roles {
-		if !allowed[role] {
-			return middleware.RespondError(c, 400, apierr.InvalidRole, "role must be developer, admin, supervisor, or staff")
-		}
-		unique[role] = true
-	}
-
-	ctx := c.Context()
-	scopeType, scopeID, err := r.validateAssignmentScope(ctx, request.Scope)
-	if err != nil {
-		return middleware.RespondFailure(c, err)
-	}
-
-	canManageAdmins := HasPermission(c, PermUsersAdminsManage)
-
-	if !canManageAdmins && (unique["admin"] || unique["developer"]) {
-		return middleware.RespondError(c, fiber.StatusForbidden, apierr.AdminRoleForbidden, "cannot assign admin or developer role")
-	}
-
-	roles := make([]string, 0, len(unique))
-	for role := range unique {
-		roles = append(roles, role)
-	}
-	// The scoped authorizer is the escalation path. The legacy evaluator has
-	// no role definitions or assignments to compare, so keep its historical
-	// tier check only.
-	if CheckerFromCtx(c) != nil {
-		definitions, err := r.Store.ListRoleDefinitions(ctx)
-		if err != nil {
-			return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to check role escalation")
-		}
-		for _, role := range roles {
-			if err := r.requireCanGrant(c, definitions, role, scopeType, scopeID); err != nil {
-				return middleware.RespondFailure(c, err)
-			}
-		}
-	}
-	if err := r.Store.ReplaceAssignment(ctx, ReplaceAssignmentInput{
-		Subject: subject, Roles: roles, ScopeType: scopeType, ScopeID: scopeID,
-		ActorSubject: Subject(c), CanManageAdmins: canManageAdmins,
-	}); err != nil {
-		var limit *planlimits.LimitError
-		if errors.As(err, &limit) {
-			return c.Status(fiber.StatusForbidden).JSON(limit.ResponseBody())
-		}
-		switch {
-		case errors.Is(err, ErrAssignmentTargetIsAdmin):
-			return middleware.RespondError(c, fiber.StatusForbidden, apierr.AdminAssignmentForbidden, "cannot modify admin or developer role assignment")
-		case errors.Is(err, ErrLastAdmin):
-			return middleware.RespondError(c, fiber.StatusConflict, apierr.LastAdmin, "at least one Falak admin must remain assigned")
-		case errors.Is(err, ErrLastOwner):
-			return middleware.RespondError(c, fiber.StatusConflict, apierr.LastOwner, "at least one owner must remain assigned")
-		default:
-			return apierr.New(500, apierr.InternalError, "unable to update role assignment")
-		}
-	}
-	result := fiber.Map{"subject": subject, "roles": request.Roles}
-	if request.Scope != nil {
-		result["scope"] = request.Scope
-	}
-	return c.JSON(result)
 }
 
 // assignmentScope normalizes the optional scope on a role assignment. An absent

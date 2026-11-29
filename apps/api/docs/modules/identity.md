@@ -170,22 +170,20 @@ one SQL query, never a `Check` per row. The authenticated request context carrie
 the scoped authorizer and principal for that helper. Missing/invalid tokens return 401, a
 verified subject without a Falak role receives only the session response and
 pending-access UI, and protected product routes return 403. A subject lacking a
-route permission also receives 403. Every `/admin` route requires
-`users.staff.manage`. Assigning or revoking `admin` or `developer` also requires
-`users.admins.manage`. The legacy `/admin` assignment API only accepts the
-fixed role IDs, writes both the legacy and scoped assignment tables, and
-preserves at least one Admin or Developer. An optional `scope` object (`{"type":"location","id":"..."}`)
-makes the replacement location-scoped; the location must exist in the caller's
-organization or the API returns 404. The identity module validates it through the
-`LocationValidator` port implemented by inventory, never by reading inventory
-tables. The first Admin is assigned through the one-time CLI after the subject
-exists in Orbit Auth.
+route permission also receives 403. Assigning or revoking `admin`, `developer`,
+`owner` or any role with a privileged permission (`iam.*` or `users.*` except
+`.read`) also requires `users.admins.manage`. An optional `scope` object
+(`{"type":"location","id":"..."}`) makes an assignment location-scoped; the
+location must exist in the caller's organization or the API returns 404. The
+identity module validates it through the `LocationValidator` port implemented by
+inventory, never by reading inventory tables. The first Admin is assigned through
+the one-time CLI after the subject exists in Orbit Auth.
 
 ### Role administration API
 
-`/api/v1/iam` lets an organization's admins read the permission catalog and
-create custom roles from it. Every route requires a permission; the rules are
-the same for the JSON API and the legacy `/admin` routes.
+`/api/v1/iam` lets an organization's admins read the permission catalog, manage
+custom roles, assign or revoke roles, and name members. Every route requires a
+permission.
 
 | Method | Path | Permission |
 | --- | --- | --- |
@@ -197,6 +195,7 @@ the same for the JSON API and the legacy `/admin` routes.
 | `GET` | `/api/v1/iam/assignments?subject=` | `iam.roles.read` |
 | `POST` | `/api/v1/iam/assignments` | `iam.assignments.manage` |
 | `DELETE` | `/api/v1/iam/assignments/{id}` | `iam.assignments.manage` |
+| `PUT` | `/api/v1/iam/members/{subject}/display-name` | `iam.assignments.manage` (plus `users.admins.manage` for admin/developer targets) |
 | `GET` | `/api/v1/iam/audit?cursor=&action=&subject=` | `iam.audit.read` |
 
 A role key is lowercase and unique per organization. System roles are seeded
@@ -221,8 +220,8 @@ others.
 Every access change writes exactly one row to `identity.iam_audit` in the same
 transaction as the change, so a failed change writes none (ADR-045 D9). The
 audited actions are `role.created`, `role.updated`, `role.deleted`,
-`assignment.granted`, `assignment.revoked`, `assignment.replaced` (the legacy
-`/admin` replacement), `subject.first_seen`, `module.enabled`,
+`assignment.granted`, `assignment.revoked`, `assignment.replaced` (written by
+store-level `ReplaceAssignment`), `subject.first_seen`, `module.enabled`,
 `module.disabled`, `org.provisioned` and `assignments.removed` (a membership
 removal or suspension). `before` and `after` hold the changed object, null when
 it did not exist on that side. The actor is the verified token subject, except
@@ -237,22 +236,9 @@ trigger are created by `00026_iam_audit.sql`; the trigger refuses every
 `UPDATE` and `DELETE`, including for the database owner role the application uses in
 this repository.
 
-The legacy `/admin` routes keep their fixed four-role replacement contract and
-their JSON. They share the scope validation and `CanGrant` helpers with `/iam`;
-a scoped authorizer therefore enforces the same escalation rule there.
-
 Do not trust request headers, JSON identity fields, browser role state, or a
 display name as proof of identity. The verified token subject is movement audit
 attribution.
-
-`GET /admin/users/roles` returns the [shared pagination contract](../../internal/platform/pagination/pagination.go),
-described in [OpenAPI](../../openapi/openapi.yaml). Invalid page
-values return the standard 400 envelope before list SQL. Optional filters are
-`q` (literal subject substring, maximum 200 bytes), `role` (`developer`, `admin`,
-`supervisor`, `staff`), and `access_state` (`pending`, `assigned`); invalid filters return 400.
-Pending accounts appear first, then most recently seen, with subject ID as the
-unique tie-breaker. Counts and page bounds apply to accounts, and each returned
-account includes all its roles even when filtering by one role.
 
 ## Invitation seats
 

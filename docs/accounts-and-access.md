@@ -205,10 +205,14 @@ are `/api/v1/session/sign-in-methods`, `/api/v1/session/password`,
   `POST /api/v1/auth/google/link/complete`, `DELETE /api/v1/auth/google`.
 - Signed-in account routes: `GET /api/v1/auth/sign-in-methods`, `PUT /api/v1/auth/password`,
   `POST /api/v1/auth/sessions/revoke`.
-- Invitation and member routes: `POST /api/v1/members/invites`, `GET /api/v1/members/invites`,
+- Invitation and member routes: `GET /api/v1/members`, `POST /api/v1/members/invites`, `GET /api/v1/members/invites`,
   `DELETE /api/v1/members/invites/{id}`, `POST /api/v1/invites/accept`, `POST /api/v1/members/{subject}/suspend`,
   `POST /api/v1/members/{subject}/reactivate`, `PUT /api/v1/members/{subject}/tier`,
   `DELETE /api/v1/members/{subject}`.
+- IAM routes: `GET /api/v1/iam/permissions`, `GET /api/v1/iam/roles`, `POST /api/v1/iam/roles`,
+  `PATCH /api/v1/iam/roles/{key}`, `DELETE /api/v1/iam/roles/{key}`, `GET /api/v1/iam/assignments`,
+  `POST /api/v1/iam/assignments`, `DELETE /api/v1/iam/assignments/{id}`,
+  `PUT /api/v1/iam/members/{subject}/display-name`, `GET /api/v1/iam/audit`.
 - Falak keeps the Google hand-off rows in `identity.sso_states` (single use, 10 minutes) and stores only
   the SHA-256 of the state. It keeps mirrored membership and account states (`identity.membership_states`)
   and the Falak roles in `identity.role_assignments`.

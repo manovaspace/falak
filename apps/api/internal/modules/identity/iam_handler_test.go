@@ -20,29 +20,39 @@ func TestIAMRefusalsCarryCodes(t *testing.T) {
 	app := fiber.New(fiber.Config{ErrorHandler: middleware.ErrorHandler})
 	app.Post("/iam/roles", repository.CreateRole)
 	app.Patch("/iam/roles/:key", repository.UpdateRole)
+	app.Post("/iam/assignments", repository.CreateRoleAssignment)
 	app.Delete("/iam/assignments/:id", repository.DeleteRoleAssignment)
-	app.Put("/subjects/:subject/assignments", repository.ReplaceAssignment)
+	app.Put("/iam/members/:subject/display-name", repository.UpdateAccountDisplayName)
+
+	store, _ := iamEscalationFixture()
+	scopedRepo := Repository{Store: store}
+	scopedApp := fiber.New(fiber.Config{ErrorHandler: middleware.ErrorHandler})
+	scopedApp.Post("/iam/assignments", scopedRepo.CreateRoleAssignment)
 
 	tests := []struct {
 		name, method, path, body string
 		status                   int
 		code                     string
+		targetApp                *fiber.App
 	}{
-		{"role body is not JSON", http.MethodPost, "/iam/roles", `not-json`, http.StatusBadRequest, "invalid_role"},
-		{"role key is empty", http.MethodPost, "/iam/roles", `{"key":"","name":"Ops","permissions":[]}`, http.StatusBadRequest, "invalid_role"},
-		{"unknown permission", http.MethodPost, "/iam/roles", `{"key":"ops","name":"Ops","permissions":["no.such.permission"]}`, http.StatusBadRequest, "unknown_permission"},
-		{"patch without fields", http.MethodPatch, "/iam/roles/ops", `{}`, http.StatusBadRequest, "invalid_role"},
-		{"assignment id is not a UUID", http.MethodDelete, "/iam/assignments/not-a-uuid", "", http.StatusNotFound, "assignment_not_found"},
-		{"assignment body is not JSON", http.MethodPut, "/subjects/sub-1/assignments", `not-json`, http.StatusBadRequest, "invalid_assignment"},
-		{"assignment role is outside the set", http.MethodPut, "/subjects/sub-1/assignments", `{"roles":["owner"]}`, http.StatusBadRequest, "invalid_role"},
-		{"assignment scope type is unknown", http.MethodPut, "/subjects/sub-1/assignments", `{"roles":["staff"],"scope":{"type":"team","id":"x"}}`, http.StatusBadRequest, "invalid_scope"},
-		{"location scope without a location validator", http.MethodPut, "/subjects/sub-1/assignments", `{"roles":["staff"],"scope":{"type":"location","id":"0b8e2f2c-8f5e-4a53-9a0b-1f0c1d2e3f40"}}`, http.StatusNotFound, "location_not_found"},
+		{"role body is not JSON", http.MethodPost, "/iam/roles", `not-json`, http.StatusBadRequest, "invalid_role", app},
+		{"role key is empty", http.MethodPost, "/iam/roles", `{"key":"","name":"Ops","permissions":[]}`, http.StatusBadRequest, "invalid_role", app},
+		{"unknown permission", http.MethodPost, "/iam/roles", `{"key":"ops","name":"Ops","permissions":["no.such.permission"]}`, http.StatusBadRequest, "unknown_permission", app},
+		{"patch without fields", http.MethodPatch, "/iam/roles/ops", `{}`, http.StatusBadRequest, "invalid_role", app},
+		{"assignment id is not a UUID", http.MethodDelete, "/iam/assignments/not-a-uuid", "", http.StatusNotFound, "assignment_not_found", app},
+		{"assignment body is not JSON", http.MethodPost, "/iam/assignments", `not-json`, http.StatusBadRequest, "invalid_assignment", app},
+		{"assignment subject is empty", http.MethodPost, "/iam/assignments", `{"subject":"","role":"staff"}`, http.StatusBadRequest, "invalid_subject", app},
+		{"assignment role is unknown", http.MethodPost, "/iam/assignments", `{"subject":"sub-1","role":"no-such-role"}`, http.StatusNotFound, "role_not_found", scopedApp},
+		{"assignment scope type is unknown", http.MethodPost, "/iam/assignments", `{"subject":"sub-1","role":"staff","scope":{"type":"team","id":"x"}}`, http.StatusBadRequest, "invalid_scope", scopedApp},
+		{"location scope without a location validator", http.MethodPost, "/iam/assignments", `{"subject":"sub-1","role":"staff","scope":{"type":"location","id":"0b8e2f2c-8f5e-4a53-9a0b-1f0c1d2e3f40"}}`, http.StatusNotFound, "location_not_found", scopedApp},
+		{"display name body is not JSON", http.MethodPut, "/iam/members/sub-1/display-name", `not-json`, http.StatusBadRequest, "display_name_required", app},
+		{"display name is blank", http.MethodPut, "/iam/members/sub-1/display-name", `{"display_name":"   "}`, http.StatusBadRequest, "invalid_display_name", app},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			request := httptest.NewRequest(tt.method, tt.path, strings.NewReader(tt.body))
 			request.Header.Set("Content-Type", "application/json")
-			response, err := app.Test(request, fiber.TestConfig{Timeout: 0})
+			response, err := tt.targetApp.Test(request, fiber.TestConfig{Timeout: 0})
 			if err != nil {
 				t.Fatal(err)
 			}

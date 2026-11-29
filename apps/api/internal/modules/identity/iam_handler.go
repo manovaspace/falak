@@ -28,6 +28,7 @@ func RegisterIAM(app fiber.Router, authenticator Authenticator, repository Repos
 	iam.Get("/assignments", authenticator.Middleware(PermIAMRolesRead), repository.ListRoleAssignments)
 	iam.Post("/assignments", authenticator.Middleware(PermIAMAssignmentsManage), repository.CreateRoleAssignment)
 	iam.Delete("/assignments/:id", authenticator.Middleware(PermIAMAssignmentsManage), repository.DeleteRoleAssignment)
+	iam.Put("/members/:subject/display-name", authenticator.Middleware(PermIAMAssignmentsManage), repository.UpdateAccountDisplayName)
 	iam.Get("/audit", authenticator.Middleware(PermIAMAuditRead), repository.ListAudit)
 }
 
@@ -411,6 +412,44 @@ func (r Repository) DeleteRoleAssignment(c fiber.Ctx) error {
 		}
 	}
 	return c.SendStatus(fiber.StatusNoContent)
+}
+
+// UpdateAccountDisplayName lets a Falak member manager name another account.
+// Only a holder of users.admins.manage can rename an Admin or Developer account.
+func (r Repository) UpdateAccountDisplayName(c fiber.Ctx) error {
+	var request struct {
+		DisplayName string `json:"display_name"`
+	}
+	if err := c.Bind().Body(&request); err != nil {
+		return apierr.New(400, apierr.DisplayNameRequired, "display_name is required")
+	}
+	name, err := normalizeDisplayName(request.DisplayName)
+	if err != nil {
+		return err
+	}
+	subject := strings.TrimSpace(c.Params("subject"))
+	if subject == "" || len(subject) > 128 {
+		return apierr.New(400, apierr.InvalidSubject, "invalid subject")
+	}
+	canManageAdmins := HasPermission(c, PermUsersAdminsManage)
+	ctx := c.Context()
+	if !canManageAdmins {
+		targetIsAdmin, err := r.Store.SubjectIsAdmin(ctx, subject)
+		if err != nil {
+			return apierr.New(500, apierr.InternalError, "unable to save display name")
+		}
+		if targetIsAdmin {
+			return apierr.New(fiber.StatusForbidden, apierr.AccountRenameForbidden, "cannot rename admin or developer accounts")
+		}
+	}
+	found, err := r.Store.UpdateDisplayName(ctx, subject, name)
+	if err != nil {
+		return apierr.New(500, apierr.InternalError, "unable to save display name")
+	}
+	if !found {
+		return apierr.New(404, apierr.NotFound, "account not found")
+	}
+	return c.JSON(fiber.Map{"subject": subject, "display_name": name})
 }
 
 // IAMAuditPage is one newest-first page of the access audit log. next_cursor

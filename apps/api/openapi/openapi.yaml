@@ -1555,83 +1555,6 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Branding" }
-  /api/v1/admin/users/roles:
-    get:
-      operationId: listRoleAssignments
-      summary: List known Falak accounts, including signed-in accounts awaiting a role
-      parameters:
-        - $ref: "#/components/parameters/Page"
-        - $ref: "#/components/parameters/PageSize"
-        - $ref: "#/components/parameters/Search"
-        - $ref: "#/components/parameters/Role"
-        - $ref: "#/components/parameters/AccessState"
-      responses:
-        default: { $ref: "#/components/responses/ApiError" }
-        "200":
-          description: Page of accounts and their complete role assignments.
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/RoleAssignmentPage" }
-  /api/v1/admin/users/{subject}/display-name:
-    parameters:
-      - { name: subject, in: path, required: true, schema: { type: string, maxLength: 128 } }
-    put:
-      operationId: updateAccountDisplayName
-      summary: Set the display name for another account. Admins cannot rename Admin or Developer accounts.
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [display_name]
-              properties:
-                display_name: { type: string, minLength: 1, maxLength: 120 }
-      responses:
-        default: { $ref: "#/components/responses/ApiError" }
-        "200":
-          description: Saved display name
-          content:
-            application/json:
-              schema:
-                type: object
-                required: [subject, display_name]
-                properties:
-                  subject: { type: string }
-                  display_name: { type: string }
-  /api/v1/admin/users/{subject}/roles:
-    parameters:
-      - { name: subject, in: path, required: true, schema: { type: string, maxLength: 128 } }
-    put:
-      operationId: replaceRoleAssignment
-      summary: Replace roles for an Orbit Auth subject
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [roles]
-              properties:
-                roles: { type: array, items: { type: string, enum: [developer, admin, supervisor, staff] } }
-                scope:
-                  type: object
-                  description: Optional resource scope. An absent scope assigns the roles organization-wide; a location scope needs an existing location in the caller's organization (otherwise 404).
-                  required: [type, id]
-                  properties:
-                    type: { type: string, enum: [location] }
-                    id: { type: string, maxLength: 128 }
-      responses:
-        default: { $ref: "#/components/responses/ApiError" }
-        "404": { $ref: "#/components/responses/ApiError", description: "location_not_found when the scope names a location outside the organization" }
-        "400": { $ref: "#/components/responses/ApiError", description: "Codes: invalid_assignment (body), invalid_subject, invalid_role (role outside developer, admin, supervisor, staff), invalid_scope (scope type or id invalid)" }
-        "200":
-          description: Role assignment updated.
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/RoleAssignmentResult" }
-        "403": { $ref: "#/components/responses/ApiError", description: "The seats plan limit is reached for a subject who holds no role yet (plan_limit_reached, see PlanLimitError); role_escalation when the caller cannot grant every permission; admin_role_forbidden when granting admin or developer without permission; admin_assignment_forbidden when the target holds admin or developer" }
-        "409": { $ref: "#/components/responses/ApiError", description: "last_admin when at least one Falak admin must remain; last_owner when the last owner cannot be demoted" }
   /api/v1/members:
     get:
       operationId: listMembers
@@ -2232,6 +2155,36 @@ paths:
         "403": { $ref: "#/components/responses/ApiError", description: iam.assignments.manage is required }
         "404": { $ref: "#/components/responses/ApiError", description: "assignment_not_found when the id is unknown in this organization" }
         "409": { $ref: "#/components/responses/ApiError", description: "Codes: last_owner (the last org-wide owner), last_admin (the last admin or developer)" }
+  /api/v1/iam/members/{subject}/display-name:
+    parameters:
+      - { name: subject, in: path, required: true, schema: { type: string, maxLength: 128 } }
+    put:
+      operationId: updateMemberDisplayName
+      summary: Set the display name for a member. Admins cannot rename Admin or Developer accounts.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [display_name]
+              properties:
+                display_name: { type: string, minLength: 1, maxLength: 120 }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: Saved display name
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [subject, display_name]
+                properties:
+                  subject: { type: string }
+                  display_name: { type: string }
+        "400": { $ref: "#/components/responses/ApiError", description: "Codes: display_name_required, invalid_display_name, invalid_subject" }
+        "403": { $ref: "#/components/responses/ApiError", description: "iam.assignments.manage is required, or account_rename_forbidden when renaming an admin or developer account without users.admins.manage" }
+        "404": { $ref: "#/components/responses/ApiError", description: "not_found when the subject is unknown in this organization" }
   /api/v1/iam/audit:
     get:
       operationId: listIamAudit
@@ -3038,14 +2991,6 @@ components:
       in: query
       description: RFC3339 instant is exclusive; date-only value includes the full Asia/Tehran day.
       schema: { type: string, pattern: '^\d{4}-\d{2}-\d{2}($|T)' }
-    Role:
-      name: role
-      in: query
-      schema: { type: string, enum: [developer, admin, supervisor, staff] }
-    AccessState:
-      name: access_state
-      in: query
-      schema: { type: string, enum: [pending, assigned] }
     ReasonType:
       name: type
       in: query
@@ -3187,13 +3132,6 @@ components:
         severity_visible:
           type: boolean
           description: Whether the caller may read stock severity. When false, `critical_stock` and `approaching_stock` are zero placeholders and are not meaningful.
-    RoleAssignmentPage:
-      allOf:
-        - { $ref: "#/components/schemas/PageBase" }
-        - type: object
-          required: [items]
-          properties:
-            items: { type: array, items: { $ref: "#/components/schemas/RoleAssignment" } }
     PageBase:
       type: object
       required: [page, page_size, total]
@@ -3678,19 +3616,6 @@ components:
       properties:
         type: { type: string, enum: [location] }
         id: { type: string, maxLength: 128 }
-    RoleAssignmentInput:
-      type: object
-      required: [roles]
-      properties:
-        roles: { type: array, items: { type: string, enum: [developer, admin, supervisor, staff] } }
-        scope: { $ref: "#/components/schemas/RoleAssignmentScope" }
-    RoleAssignmentResult:
-      type: object
-      required: [subject, roles]
-      properties:
-        subject: { type: string }
-        roles: { type: array, items: { type: string, enum: [developer, admin, supervisor, staff] } }
-        scope: { $ref: "#/components/schemas/RoleAssignmentScope" }
     AccessToken:
       type: object
       required: [access_token, expires_at]

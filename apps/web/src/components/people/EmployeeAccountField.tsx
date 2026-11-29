@@ -2,7 +2,7 @@
 
 import { Combobox, type ComboboxOption, Label } from "@manovaspace/ui";
 import { useMemo } from "react";
-import { useAccounts } from "../../lib/data/accounts";
+import { useMemberPage } from "../../lib/data/members";
 import { useI18n } from "../../lib/i18n";
 import { memberDisplayName } from "../../lib/members";
 
@@ -23,7 +23,7 @@ export function EmployeeAccountField({
   onChange: (subject: string | undefined) => void;
 }) {
   const { locale, t } = useI18n();
-  const accounts = useAccounts(true);
+  const accounts = useMemberPage({ page: 1, page_size: 100 });
 
   const options = useMemo<ComboboxOption[]>(() => {
     const rows: ComboboxOption[] = [
