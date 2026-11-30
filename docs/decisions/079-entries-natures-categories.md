@@ -8,7 +8,7 @@ supersedes: []
 superseded_by: []
 amends: [053]
 related: [080, 081, 082, 083, 084]
-enforced_by: "planned: apps/api/internal/modules/finance/categories_test.go:TestCategoryNatureAndCoreFieldToggles (manovaspace/falak#453 planned slice 5; slice issue pending); planned: apps/api/internal/modules/finance/entries_test.go:TestEntryShapeAndTypeContract (manovaspace/falak#453 planned slice 6; slice issue pending); planned: apps/api/internal/modules/finance/payments_test.go:TestPaymentSpreading (manovaspace/falak#453 planned slice 7; slice issue pending); planned: apps/api/internal/modules/finance/reports_test.go:TestNatureToReportMapping (manovaspace/falak#455 planned slice 1; slice issue pending); planned: apps/web/src/lib/expense-edit.test.ts:preserves real purchase and payment times (manovaspace/falak#450, existing slice issue)"
+enforced_by: "planned: apps/api/internal/modules/finance/categories_test.go:TestCategoryNatureAndCoreFieldToggles (manovaspace/falak#453 planned slice 5; slice issue pending); apps/api/internal/modules/expenses/entries_test.go:TestEntryShapeAndTypeContract (manovaspace/falak#493); planned: apps/api/internal/modules/finance/payments_test.go:TestPaymentSpreading (manovaspace/falak#453 planned slice 7; slice issue pending); planned: apps/api/internal/modules/finance/reports_test.go:TestNatureToReportMapping (manovaspace/falak#455 planned slice 1; slice issue pending); planned: apps/web/src/lib/expense-edit.test.ts:preserves real purchase and payment times (manovaspace/falak#450, existing slice issue)"
 scope: clients
 tags: [architecture, finance, entries, natures, categories, tenancy]
 ---

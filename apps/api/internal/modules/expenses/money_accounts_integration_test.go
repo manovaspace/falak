@@ -41,6 +41,10 @@ func (p testPartyPort) PartyExists(ctx context.Context, id uuid.UUID) (bool, err
 	return false, err
 }
 
+func (p testPartyPort) PartyNames(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]string, error) {
+	return p.store.PartyNames(ctx, ids)
+}
+
 type stubAccountUsageChecker struct {
 	inUse map[uuid.UUID]bool
 }

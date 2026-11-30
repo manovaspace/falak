@@ -33,7 +33,9 @@ func TestRoleTemplateCloningAndAssignmentRules(t *testing.T) {
 				PermMovementsReadOwn,
 				PermFinanceEntriesRead,
 				PermFinanceEntriesWrite,
+				PermFinanceEntriesVoid,
 				PermFinanceEntriesExport,
+				PermFinanceTransfersRecord,
 				PermFinancePaymentsRecord,
 				PermFinanceCategoriesManage,
 				PermFinanceHistoryRead,
@@ -69,7 +71,9 @@ func TestRoleTemplateCloningAndAssignmentRules(t *testing.T) {
 				PermMovementsReadAll,
 				PermFinanceEntriesRead,
 				PermFinanceEntriesWrite,
+				PermFinanceEntriesVoid,
 				PermFinanceEntriesExport,
+				PermFinanceTransfersRecord,
 				PermFinancePaymentsRecord,
 				PermFinanceCategoriesManage,
 				PermFinanceHistoryRead,
@@ -104,7 +108,9 @@ func TestRoleTemplateCloningAndAssignmentRules(t *testing.T) {
 				PermMovementsReadAll,
 				PermFinanceEntriesRead,
 				PermFinanceEntriesWrite,
+				PermFinanceEntriesVoid,
 				PermFinanceEntriesExport,
+				PermFinanceTransfersRecord,
 				PermFinancePaymentsRecord,
 				PermFinanceCategoriesManage,
 				PermFinanceHistoryRead,
@@ -131,6 +137,8 @@ func TestRoleTemplateCloningAndAssignmentRules(t *testing.T) {
 			string(RoleSiteManager): {
 				PermFinanceEntriesRead,
 				PermFinanceEntriesWrite,
+				PermFinanceEntriesVoid,
+				PermFinanceTransfersRecord,
 				PermFinancePaymentsRecord,
 				PermFinanceHistoryRead,
 				PermFinanceAccountsRead,
@@ -149,7 +157,9 @@ func TestRoleTemplateCloningAndAssignmentRules(t *testing.T) {
 			string(RoleAccountant): {
 				PermFinanceEntriesRead,
 				PermFinanceEntriesWrite,
+				PermFinanceEntriesVoid,
 				PermFinanceEntriesExport,
+				PermFinanceTransfersRecord,
 				PermFinancePaymentsRecord,
 				PermFinanceCategoriesManage,
 				PermFinanceHistoryRead,
@@ -159,8 +169,8 @@ func TestRoleTemplateCloningAndAssignmentRules(t *testing.T) {
 				PermStructureSitesRead,
 			},
 			string(RoleCashier): {
-				PermFinanceEntriesRead,
-				PermFinanceEntriesWrite,
+				PermFinanceEntriesReadOwn,
+				PermFinanceEntriesWriteOwn,
 				PermStructureSitesRead,
 			},
 			string(RoleSupervisor): {
@@ -263,8 +273,8 @@ func TestRoleTemplateCloningAndAssignmentRules(t *testing.T) {
 			t.Fatalf("cloned role = %+v, want custom night_cashier", cloned)
 		}
 		wantCashier := []string{
-			string(PermFinanceEntriesRead),
-			string(PermFinanceEntriesWrite),
+			string(PermFinanceEntriesReadOwn),
+			string(PermFinanceEntriesWriteOwn),
 			string(PermStructureSitesRead),
 		}
 		if !slices.Equal(cloned.Permissions, wantCashier) {
@@ -289,7 +299,7 @@ func TestRoleTemplateCloningAndAssignmentRules(t *testing.T) {
 		// Cloned custom role is editable and writes before/after audit snapshots.
 		editedResp := h.request(t, http.MethodPatch, "/api/v1/iam/roles/night_cashier", "iam-admin", rolePatch{
 			Name:        stringPointer("Shift cashier"),
-			Permissions: stringSlicePointer([]string{string(PermFinanceEntriesRead), string(PermStructureSitesRead)}),
+			Permissions: stringSlicePointer([]string{string(PermFinanceEntriesReadOwn), string(PermStructureSitesRead)}),
 		})
 		iamStatus(t, editedResp, http.StatusOK)
 		edited := iamDecode[IAMRole](t, editedResp)

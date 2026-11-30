@@ -61,6 +61,7 @@ type LedgerReposter interface {
 // reading parties tables directly (ADR-052, ADR-081).
 type PartyReader interface {
 	PartyExists(ctx context.Context, id uuid.UUID) (bool, error)
+	PartyNames(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]string, error)
 }
 
 // AccountMovementReader supplies a money account's opening balance and posted,

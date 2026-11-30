@@ -53,7 +53,7 @@ func (h Handler) getProvider(c fiber.Ctx) error {
 	if err != nil {
 		return apierr.New(fiber.StatusBadRequest, apierr.InvalidID, "invalid provider ID")
 	}
-	scope, err := siteScopeFor(c, identity.PermFinanceEntriesRead)
+	scope, err := entryReadScopeFor(c, identity.PermFinanceEntriesRead, identity.PermFinanceEntriesReadOwn)
 	if err != nil {
 		return err
 	}

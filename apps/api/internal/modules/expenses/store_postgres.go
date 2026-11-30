@@ -63,10 +63,20 @@ type PostgresStore struct {
 	// parties mirrors provider and account holder writes inside the same
 	// transaction during the one-release alias window (#491).
 	parties PartySyncPort
+	// partyReader checks party existence and resolves batch display names across
+	// module boundaries without joining parties.* tables.
+	partyReader PartyReader
 }
 
 func NewPostgresStore(db *sql.DB, identityClient Identity) *PostgresStore {
 	return &PostgresStore{db: db, queries: sqlcgen.New(db), identity: identityClient}
+}
+
+// WithPartyReader sets the read-only party resolver used for entry party names
+// and provider->counterparty backfill checks.
+func (s *PostgresStore) WithPartyReader(parties PartyReader) *PostgresStore {
+	s.partyReader = parties
+	return s
 }
 
 // WithLimits sets the plan limit port the expense writes check. It returns the
@@ -110,7 +120,7 @@ func (s *PostgresStore) WithPartySync(parties PartySyncPort) *PostgresStore {
 
 func (s *PostgresStore) isCategoryInUseTx(ctx context.Context, tx *sql.Tx, orgID, categoryID uuid.UUID) (bool, error) {
 	var inExpenses bool
-	if err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM expenses.expenses WHERE org_id=$1 AND category_id=$2)`, orgID, categoryID).Scan(&inExpenses); err != nil {
+	if err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM expenses.expenses WHERE org_id=$1 AND category_id=$2) OR EXISTS(SELECT 1 FROM expenses.expense_lines WHERE org_id=$1 AND category_id=$2)`, orgID, categoryID).Scan(&inExpenses); err != nil {
 		return false, err
 	}
 	if inExpenses {
@@ -124,7 +134,7 @@ func (s *PostgresStore) isCategoryInUseTx(ctx context.Context, tx *sql.Tx, orgID
 
 func (s *PostgresStore) isAccountInUseTx(ctx context.Context, tx *sql.Tx, orgID, accountID uuid.UUID) (bool, error) {
 	var inExpenses bool
-	if err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM expenses.expenses WHERE org_id=$1 AND account_id=$2)`, orgID, accountID).Scan(&inExpenses); err != nil {
+	if err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM expenses.expenses WHERE org_id=$1 AND (account_id=$2 OR to_money_account_id=$2))`, orgID, accountID).Scan(&inExpenses); err != nil {
 		return false, err
 	}
 	if inExpenses {
@@ -134,6 +144,20 @@ func (s *PostgresStore) isAccountInUseTx(ctx context.Context, tx *sql.Tx, orgID,
 		return s.accountUsage.AccountInUseTx(ctx, tx, orgID, accountID)
 	}
 	return false, nil
+}
+
+func (s *PostgresStore) counterpartyForProvider(ctx context.Context, providerID uuid.NullUUID) (uuid.NullUUID, error) {
+	if !providerID.Valid || s.partyReader == nil {
+		return uuid.NullUUID{}, nil
+	}
+	exists, err := s.partyReader.PartyExists(ctx, providerID.UUID)
+	if err != nil {
+		return uuid.NullUUID{}, err
+	}
+	if !exists {
+		return uuid.NullUUID{}, nil
+	}
+	return providerID, nil
 }
 
 func (s *PostgresStore) isPeriodClosed(ctx context.Context, orgID uuid.UUID, at time.Time) error {
@@ -183,7 +207,7 @@ const paymentSelect = `SELECT p.id,p.expense_id,p.entered_amount::text,p.amount_
 // and export queries.
 func scopeExpenseWhere(where string, args []any, orgID uuid.UUID) (string, []any) {
 	args = append(append([]any{}, args...), orgID)
-	condition := fmt.Sprintf("r.org_id=$%d AND r.record_status='posted'", len(args))
+	condition := fmt.Sprintf("r.org_id=$%d AND r.record_status='posted' AND r.type='out'", len(args))
 	if where == "" {
 		return " WHERE " + condition, args
 	}
@@ -740,7 +764,7 @@ func (s *PostgresStore) Expense(ctx context.Context, id string) (Expense, *strin
 // is never visible here.
 func (s *PostgresStore) ExpenseByCreationKey(ctx context.Context, key string) (string, string, bool, error) {
 	var expenseID, creationHash string
-	err := s.db.QueryRowContext(ctx, `SELECT id::text,COALESCE(creation_hash,'') FROM expenses.expenses WHERE org_id=$1 AND creation_key=$2 AND record_status='posted'`, tenancy.MustOrg(ctx), key).Scan(&expenseID, &creationHash)
+	err := s.db.QueryRowContext(ctx, `SELECT id::text,COALESCE(creation_hash,'') FROM expenses.expenses WHERE org_id=$1 AND creation_key=$2 AND record_status='posted' AND type='out'`, tenancy.MustOrg(ctx), key).Scan(&expenseID, &creationHash)
 	if errors.Is(err, sql.ErrNoRows) {
 		return "", "", false, nil
 	}
@@ -754,11 +778,6 @@ func (s *PostgresStore) InsertExpense(ctx context.Context, input ExpenseInsert) 
 	// The expense and its optional first payment commit together. A create-time
 	// payment has no idempotency key: NULL is the absence of one, not a value.
 	orgID := tenancy.MustOrg(ctx)
-	tx, err := database.BeginTx(ctx, s.db, nil)
-	if err != nil {
-		return err
-	}
-	defer func() { _ = tx.Rollback() }()
 	expenseID, err := uuid.Parse(input.ID)
 	if err != nil {
 		return err
@@ -775,6 +794,10 @@ func (s *PostgresStore) InsertExpense(ctx context.Context, input ExpenseInsert) 
 	if err != nil {
 		return err
 	}
+	counterpartyID, err := s.counterpartyForProvider(ctx, providerID)
+	if err != nil {
+		return err
+	}
 	siteID, err := nullableUUID(input.SiteID)
 	if err != nil {
 		return err
@@ -786,6 +809,11 @@ func (s *PostgresStore) InsertExpense(ctx context.Context, input ExpenseInsert) 
 	if err := s.isPeriodClosed(ctx, orgID, input.PurchaseAt); err != nil {
 		return err
 	}
+	tx, err := database.BeginTx(ctx, s.db, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
 	// The plan check runs before the write and counts under the subscription
 	// lock, so the expense and the file it stores are admitted or refused together.
 	if err := s.admitExpenseTx(ctx, tx, orgID, input.FileSize); err != nil {
@@ -802,7 +830,7 @@ func (s *PostgresStore) InsertExpense(ctx context.Context, input ExpenseInsert) 
 		UploaderSubject:  input.UploaderSubject,
 		OriginalFilename: nullString(input.OriginalFilename), MediaType: nullString(input.MediaType),
 		FileSize: nullInt64(input.FileSize), ObjectKey: nullString(input.ObjectKey), DueOn: nullTime(input.DueOn),
-		Extras: extras, AccountID: accountID, ProviderID: providerID, SiteID: siteID,
+		Extras: extras, AccountID: accountID, ProviderID: providerID, CounterpartyPartyID: counterpartyID, SiteID: siteID,
 	}); err != nil {
 		return err
 	}
@@ -856,14 +884,31 @@ func (s *PostgresStore) InsertExpense(ctx context.Context, input ExpenseInsert) 
 	return tx.Commit()
 }
 
+func (s *PostgresStore) resolveUpdateCounterparty(ctx context.Context, update ExpenseUpdate) (uuid.NullUUID, error) {
+	if update.SetCounterpartyPartyID {
+		if update.CounterpartyPartyID == nil {
+			return uuid.NullUUID{}, nil
+		}
+		return uuid.NullUUID{UUID: *update.CounterpartyPartyID, Valid: true}, nil
+	}
+	if !update.SetProviderID || update.ProviderID == nil {
+		return uuid.NullUUID{}, nil
+	}
+	return s.counterpartyForProvider(ctx, uuid.NullUUID{UUID: *update.ProviderID, Valid: true})
+}
+
 func (s *PostgresStore) UpdateExpense(ctx context.Context, update ExpenseUpdate) error {
 	orgID := tenancy.MustOrg(ctx)
+	counterparty, err := s.resolveUpdateCounterparty(ctx, update)
+	if err != nil {
+		return err
+	}
 	tx, err := database.BeginTx(ctx, s.db, nil)
 	if err != nil {
 		return err
 	}
 	defer func() { _ = tx.Rollback() }()
-	if _, err := s.applyExpenseUpdate(ctx, tx, orgID, update, revisions.ActionUpdated, nil); err != nil {
+	if _, err := s.applyExpenseUpdate(ctx, tx, orgID, update, revisions.ActionUpdated, nil, counterparty); err != nil {
 		return err
 	}
 	return tx.Commit()
@@ -874,7 +919,7 @@ func (s *PostgresStore) UpdateExpense(ctx context.Context, update ExpenseUpdate)
 // closed fiscal periods, and totals below the paid sum, writes the edit without
 // touching payments/attachments/links, appends a revision when the stored state
 // changed, and invokes the M8 ledger re-post seam inside the same transaction.
-func (s *PostgresStore) applyExpenseUpdate(ctx context.Context, tx *sql.Tx, orgID uuid.UUID, update ExpenseUpdate, action string, restoredFrom *int) (bool, error) {
+func (s *PostgresStore) applyExpenseUpdate(ctx context.Context, tx *sql.Tx, orgID uuid.UUID, update ExpenseUpdate, action string, restoredFrom *int, counterparty uuid.NullUUID) (bool, error) {
 	// The lock serializes edits, voids and payments on this expense: a payment
 	// cannot land between the paid sum and the update, and two edits cannot both
 	// pass the version check.
@@ -888,23 +933,23 @@ func (s *PostgresStore) applyExpenseUpdate(ctx context.Context, tx *sql.Tx, orgI
 	if err := checkTotalCoversPaid(update.AmountMinorUnits, paidMinor); err != nil {
 		return false, err
 	}
-	beforeState, err := loadExpenseStateTx(ctx, tx, orgID, update.ID)
+	beforeState, err := loadEntryStateTx(ctx, tx, orgID, update.ID)
 	if err != nil {
 		return false, err
 	}
-	if err := s.isPeriodClosed(ctx, orgID, beforeState.PurchaseAt); err != nil {
+	if err := s.isPeriodClosed(ctx, orgID, beforeState.OccurredAt); err != nil {
 		return false, err
 	}
-	if !update.PurchaseAt.Equal(beforeState.PurchaseAt) {
+	if !update.PurchaseAt.Equal(beforeState.OccurredAt) {
 		if err := s.isPeriodClosed(ctx, orgID, update.PurchaseAt); err != nil {
 			return false, err
 		}
 	}
-	before, err := snapshotOf(beforeState).asMap()
+	before, err := snapshotOfEntry(beforeState).asMap()
 	if err != nil {
 		return false, err
 	}
-	if err := writeExpenseUpdate(ctx, tx, orgID, update); err != nil {
+	if err := s.writeExpenseUpdate(ctx, tx, orgID, update, counterparty); err != nil {
 		return false, err
 	}
 	after, err := expenseSnapshotTx(ctx, tx, orgID, update.ID)
@@ -944,6 +989,10 @@ func (s *PostgresStore) applyExpenseUpdate(ctx context.Context, tx *sql.Tx, orgI
 // VoidExpense marks a posted expense as voided (terminal), appends the final
 // voided revision, and invokes the ledger re-post seam inside one transaction.
 func (s *PostgresStore) VoidExpense(ctx context.Context, input VoidExpenseInput) error {
+	return s.voidRecord(ctx, input, true)
+}
+
+func (s *PostgresStore) voidRecord(ctx context.Context, input VoidExpenseInput, outOnly bool) error {
 	orgID := tenancy.MustOrg(ctx)
 	tx, err := database.BeginTx(ctx, s.db, nil)
 	if err != nil {
@@ -954,11 +1003,21 @@ func (s *PostgresStore) VoidExpense(ctx context.Context, input VoidExpenseInput)
 	if _, err := expenseRecorder.Lock(ctx, tx, orgID, input.ID, input.ExpectedVersion); err != nil {
 		return mapRecorderError(err)
 	}
-	beforeState, err := loadExpenseStateTx(ctx, tx, orgID, input.ID)
+	var entryType string
+	if err := tx.QueryRowContext(ctx, `SELECT type FROM expenses.expenses WHERE org_id=$1 AND id=$2`, orgID, input.ID).Scan(&entryType); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return ErrExpenseNotFound
+		}
+		return err
+	}
+	if outOnly && entryType != "out" {
+		return ErrExpenseNotFound
+	}
+	beforeState, err := loadEntryStateTx(ctx, tx, orgID, input.ID)
 	if err != nil {
 		return err
 	}
-	if err := s.isPeriodClosed(ctx, orgID, beforeState.PurchaseAt); err != nil {
+	if err := s.isPeriodClosed(ctx, orgID, beforeState.OccurredAt); err != nil {
 		return err
 	}
 	var activePayments int
@@ -969,7 +1028,7 @@ func (s *PostgresStore) VoidExpense(ctx context.Context, input VoidExpenseInput)
 	if activePayments > 0 {
 		return ErrExpenseHasActivePayments
 	}
-	before, err := snapshotOf(beforeState).asMap()
+	before, err := snapshotOfEntry(beforeState).asMap()
 	if err != nil {
 		return err
 	}
@@ -1011,7 +1070,7 @@ func (s *PostgresStore) VoidExpense(ctx context.Context, input VoidExpenseInput)
 
 // writeExpenseUpdate writes the expense's edited columns, extras and lines
 // inside the caller's transaction, which already holds the expense lock.
-func writeExpenseUpdate(ctx context.Context, tx *sql.Tx, orgID uuid.UUID, update ExpenseUpdate) error {
+func (s *PostgresStore) writeExpenseUpdate(ctx context.Context, tx *sql.Tx, orgID uuid.UUID, update ExpenseUpdate, counterparty uuid.NullUUID) error {
 	var quantity, unit any
 	if update.Quantity != nil {
 		quantity = *update.Quantity
@@ -1036,6 +1095,26 @@ func writeExpenseUpdate(ctx context.Context, tx *sql.Tx, orgID uuid.UUID, update
 	if update.SetProviderID {
 		args = append(args, optionalUUIDArg(update.ProviderID))
 		optionalSetClause += fmt.Sprintf(",provider_id=$%d", len(args))
+		if !update.SetCounterpartyPartyID {
+			args = append(args, counterparty)
+			optionalSetClause += fmt.Sprintf(",counterparty_party_id=$%d", len(args))
+		}
+	}
+	if update.SetCounterpartyPartyID {
+		args = append(args, optionalUUIDArg(update.CounterpartyPartyID))
+		optionalSetClause += fmt.Sprintf(",counterparty_party_id=$%d", len(args))
+	}
+	if update.SetPersonPartyID {
+		args = append(args, optionalUUIDArg(update.PersonPartyID))
+		optionalSetClause += fmt.Sprintf(",person_party_id=$%d", len(args))
+	}
+	if update.SetPeriodFrom {
+		args = append(args, nullTime(update.PeriodFrom))
+		optionalSetClause += fmt.Sprintf(",period_from=$%d", len(args))
+	}
+	if update.SetPeriodTo {
+		args = append(args, nullTime(update.PeriodTo))
+		optionalSetClause += fmt.Sprintf(",period_to=$%d", len(args))
 	}
 	if update.SetSiteID {
 		args = append(args, optionalUUIDArg(update.SiteID))
@@ -1055,8 +1134,14 @@ func writeExpenseUpdate(ctx context.Context, tx *sql.Tx, orgID uuid.UUID, update
 			return err
 		}
 	}
+	queries := sqlcgen.New(tx)
 	if update.SetLines {
-		if err := replaceExpenseLines(ctx, sqlcgen.New(tx), orgID, update.ID, update.Lines); err != nil {
+		if err := replaceExpenseLines(ctx, queries, orgID, update.ID, update.Lines); err != nil {
+			return err
+		}
+	}
+	if update.SetAllocations {
+		if err := replaceEntryLevelAllocations(ctx, queries, orgID, update.ID, update.Allocations); err != nil {
 			return err
 		}
 	}
@@ -1110,7 +1195,7 @@ func (s *PostgresStore) RecordPayment(ctx context.Context, in PaymentRecord) (Pa
 	var totalMinor string
 	var expenseSiteID uuid.NullUUID
 	var recordStatus string
-	if err := tx.QueryRowContext(ctx, `SELECT amount_minor_units::text, site_id, record_status FROM expenses.expenses WHERE org_id=$1 AND id=$2 FOR UPDATE`, orgID, in.ExpenseID).Scan(&totalMinor, &expenseSiteID, &recordStatus); err != nil {
+	if err := tx.QueryRowContext(ctx, `SELECT amount_minor_units::text, site_id, record_status FROM expenses.expenses WHERE org_id=$1 AND id=$2 AND type='out' FOR UPDATE`, orgID, in.ExpenseID).Scan(&totalMinor, &expenseSiteID, &recordStatus); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return Payment{}, ErrExpenseNotFound
 		}
@@ -1361,7 +1446,7 @@ func (s *PostgresStore) VoidPayment(ctx context.Context, expenseID, paymentID, a
 	defer func() { _ = tx.Rollback() }()
 	var lockedVersion int
 	var recordStatus string
-	if err := tx.QueryRowContext(ctx, `SELECT version, record_status FROM expenses.expenses WHERE org_id=$1 AND id=$2 FOR UPDATE`, orgID, expenseUUID).Scan(&lockedVersion, &recordStatus); err != nil {
+	if err := tx.QueryRowContext(ctx, `SELECT version, record_status FROM expenses.expenses WHERE org_id=$1 AND id=$2 AND type='out' FOR UPDATE`, orgID, expenseUUID).Scan(&lockedVersion, &recordStatus); err != nil {
 		// A payment on a missing expense reads as a missing payment, as it always has.
 		if errors.Is(err, sql.ErrNoRows) {
 			return Payment{}, ErrPaymentNotFound
@@ -1485,7 +1570,7 @@ func loadExpense(ctx context.Context, db *sql.DB, id string) (Expense, *string, 
 		return Expense{}, nil, errInvalidExpenseID
 	}
 	orgID := tenancy.MustOrg(ctx)
-	item, key, err := scanExpense(db.QueryRowContext(ctx, expenseSelect+` WHERE r.org_id=$1 AND r.id=$2 AND r.record_status IN ('posted','void')`, orgID, id))
+	item, key, err := scanExpense(db.QueryRowContext(ctx, expenseSelect+` WHERE r.org_id=$1 AND r.id=$2 AND r.record_status IN ('posted','void') AND r.type='out'`, orgID, id))
 	if err != nil {
 		return Expense{}, nil, err
 	}
@@ -1495,11 +1580,12 @@ func loadExpense(ctx context.Context, db *sql.DB, id string) (Expense, *string, 
 		return Expense{}, nil, err
 	}
 	item.Payments = payments
-	lines, err := loadExpenseLines(ctx, db, item.ID)
+	lines, hasEntryLevelAllocations, err := loadExpenseLinesAndEntryAllocFlag(ctx, db, item.ID)
 	if err != nil {
 		return Expense{}, nil, err
 	}
 	item.Lines = lines
+	item.hasEntryLevelAllocations = hasEntryLevelAllocations
 	return item, key, nil
 }
 
@@ -1579,64 +1665,103 @@ func nullableOrg(orgID uuid.UUID) uuid.UUID {
 	return orgID
 }
 
-// loadExpenseLines reads the relational line items for one expense. The table
-// exists for every organization; an empty result is normal (ADR-053).
+// loadExpenseLines reads the relational line items (and any per-line site
+// allocations) for one entry or expense.
 func loadExpenseLines(ctx context.Context, db sqlcgen.DBTX, expenseID string) ([]ExpenseLine, error) {
+	lines, _, err := loadExpenseLinesAndEntryAllocFlag(ctx, db, expenseID)
+	return lines, err
+}
+
+func loadExpenseLinesAndEntryAllocFlag(ctx context.Context, db sqlcgen.DBTX, expenseID string) ([]ExpenseLine, bool, error) {
 	id, err := uuid.Parse(expenseID)
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
-	rows, err := sqlcgen.New(db).ListExpenseLines(ctx, sqlcgen.ListExpenseLinesParams{
-		OrgID: tenancy.MustOrg(ctx), ExpenseID: id,
+	orgID := tenancy.MustOrg(ctx)
+	q := sqlcgen.New(db)
+	rows, err := q.ListExpenseLines(ctx, sqlcgen.ListExpenseLinesParams{
+		OrgID: orgID, ExpenseID: id,
 	})
 	if err != nil {
-		return nil, err
+		return nil, false, err
+	}
+	allocRows, err := q.ListEntryAllocations(ctx, sqlcgen.ListEntryAllocationsParams{
+		OrgID: orgID, EntryID: id,
+	})
+	if err != nil {
+		return nil, false, err
+	}
+	hasEntryLevelAllocations := false
+	lineAllocs := make(map[string][]EntryAllocation)
+	for _, a := range allocRows {
+		if !a.LineID.Valid {
+			hasEntryLevelAllocations = true
+			continue
+		}
+		lineAllocs[a.LineID.UUID.String()] = append(lineAllocs[a.LineID.UUID.String()], EntryAllocation{
+			ID:          a.ID.String(),
+			SiteID:      a.SiteID.String(),
+			BasisPoints: int(a.BasisPoints),
+		})
 	}
 	lines := make([]ExpenseLine, 0, len(rows))
 	for _, row := range rows {
 		quantity, err := strconv.ParseFloat(row.Quantity, 64)
 		if err != nil {
-			return nil, err
+			return nil, false, err
 		}
 		unitPrice, err := strconv.ParseFloat(row.UnitPrice, 64)
 		if err != nil {
-			return nil, err
+			return nil, false, err
 		}
 		totalPrice, err := strconv.ParseFloat(row.TotalPrice, 64)
 		if err != nil {
-			return nil, err
+			return nil, false, err
 		}
 		extras, err := decodeExpenseExtras(row.Extras)
 		if err != nil {
-			return nil, err
+			return nil, false, err
 		}
 		line := ExpenseLine{
 			ID: row.ID.String(), ExpenseID: row.ExpenseID.String(), Description: row.Description,
 			Quantity: quantity, UnitPrice: unitPrice, TotalPrice: totalPrice, Extras: extras,
+			Allocations: lineAllocs[row.ID.String()],
 		}
 		if row.ItemID.Valid {
 			itemID := row.ItemID.UUID.String()
 			line.ItemID = &itemID
 		}
+		if row.CategoryID.Valid {
+			catID := row.CategoryID.UUID.String()
+			line.CategoryID = &catID
+		}
+		if row.SiteID.Valid {
+			siteID := row.SiteID.UUID.String()
+			line.SiteID = &siteID
+		}
 		lines = append(lines, line)
 	}
-	return lines, nil
+	return lines, hasEntryLevelAllocations, nil
 }
 
-// replaceExpenseLines writes the complete line set for an expense inside the
-// caller's transaction.
+// replaceExpenseLines writes the complete line set (and each line's
+// allocations) for an entry or expense inside the caller's transaction.
 func replaceExpenseLines(ctx context.Context, queries *sqlcgen.Queries, orgID, expenseID uuid.UUID, lines []ExpenseLine) error {
 	if err := queries.DeleteExpenseLines(ctx, sqlcgen.DeleteExpenseLinesParams{OrgID: orgID, ExpenseID: expenseID}); err != nil {
 		return err
 	}
 	for _, line := range lines {
-		var itemID uuid.NullUUID
-		if line.ItemID != nil && *line.ItemID != "" {
-			parsed, err := uuid.Parse(*line.ItemID)
-			if err != nil {
-				return fmt.Errorf("expense line item_id must be a UUID: %w", err)
-			}
-			itemID = uuid.NullUUID{UUID: parsed, Valid: true}
+		itemID, err := parseNullUUID(line.ItemID, "expense line item_id must be a UUID")
+		if err != nil {
+			return err
+		}
+		categoryID, err := parseNullUUID(line.CategoryID, "expense line category_id must be a UUID")
+		if err != nil {
+			return err
+		}
+		siteID, err := parseNullUUID(line.SiteID, "expense line site_id must be a UUID")
+		if err != nil {
+			return err
 		}
 		extras, err := encodeExpenseExtras(line.Extras)
 		if err != nil {
@@ -1655,7 +1780,8 @@ func replaceExpenseLines(ctx context.Context, queries *sqlcgen.Queries, orgID, e
 			total = line.Quantity * line.UnitPrice
 		}
 		if err := queries.InsertExpenseLine(ctx, sqlcgen.InsertExpenseLineParams{
-			ID: id, OrgID: orgID, ExpenseID: expenseID, ItemID: itemID,
+			ID: id, OrgID: orgID, ExpenseID: expenseID,
+			ItemID: itemID, CategoryID: categoryID, SiteID: siteID,
 			Description: line.Description,
 			Quantity:    formatNumeric(line.Quantity),
 			UnitPrice:   formatNumeric(line.UnitPrice),
@@ -1664,8 +1790,37 @@ func replaceExpenseLines(ctx context.Context, queries *sqlcgen.Queries, orgID, e
 		}); err != nil {
 			return err
 		}
+		for _, alloc := range line.Allocations {
+			allocSite, err := uuid.Parse(strings.TrimSpace(alloc.SiteID))
+			if err != nil {
+				return fmt.Errorf("allocation site_id must be a UUID: %w", err)
+			}
+			allocID := uuid.New()
+			if strings.TrimSpace(alloc.ID) != "" {
+				if parsed, err := uuid.Parse(alloc.ID); err == nil {
+					allocID = parsed
+				}
+			}
+			if err := queries.InsertEntryAllocation(ctx, sqlcgen.InsertEntryAllocationParams{
+				ID: allocID, OrgID: orgID, EntryID: expenseID,
+				LineID: uuid.NullUUID{UUID: id, Valid: true}, SiteID: allocSite, BasisPoints: int32(alloc.BasisPoints),
+			}); err != nil {
+				return err
+			}
+		}
 	}
 	return nil
+}
+
+func parseNullUUID(raw *string, errMsg string) (uuid.NullUUID, error) {
+	if raw == nil || strings.TrimSpace(*raw) == "" {
+		return uuid.NullUUID{}, nil
+	}
+	parsed, err := uuid.Parse(strings.TrimSpace(*raw))
+	if err != nil {
+		return uuid.NullUUID{}, fmt.Errorf("%s: %w", errMsg, err)
+	}
+	return uuid.NullUUID{UUID: parsed, Valid: true}, nil
 }
 
 func encodeExpenseExtras(extras map[string]any) (json.RawMessage, error) {
@@ -1891,6 +2046,21 @@ func siteScopeQueryArgs(sites SiteScopeFilter) (bool, string) {
 	return true, strings.Join(parts, ",")
 }
 
+func summaryScopeArgs(sites SiteScopeFilter) (restrict bool, csv string, ownerOnly bool, ownerSubject string) {
+	if !sites.Restrict {
+		return false, "", false, ""
+	}
+	if len(sites.SiteIDs) == 0 && (sites.OwnAllSites || len(sites.OwnSiteIDs) > 0) {
+		if sites.OwnAllSites {
+			return false, "", true, sites.OwnerSubject
+		}
+		r, c := siteScopeQueryArgs(SiteScopeFilter{Restrict: true, SiteIDs: sites.OwnSiteIDs})
+		return r, c, true, sites.OwnerSubject
+	}
+	r, c := siteScopeQueryArgs(sites)
+	return r, c, false, ""
+}
+
 // AccountSummary returns one account with the expense summary of every expense
 // that names it within the caller's site scope. A missing account (or one in
 // another organization) is ErrAccountNotFound.
@@ -1899,12 +2069,14 @@ func (s *PostgresStore) AccountSummary(ctx context.Context, id uuid.UUID, sites 
 	if err != nil {
 		return AccountDetail{}, err
 	}
-	restrict, csv := siteScopeQueryArgs(sites)
+	restrict, csv, ownerOnly, ownerSubject := summaryScopeArgs(sites)
 	row, err := s.queries.AccountExpenseSummary(ctx, sqlcgen.AccountExpenseSummaryParams{
 		OrgID:           tenancy.MustOrg(ctx),
 		AccountID:       uuid.NullUUID{UUID: id, Valid: true},
 		RestrictSites:   restrict,
 		AllowedSitesCsv: csv,
+		OwnerOnly:       ownerOnly,
+		OwnerSubject:    ownerSubject,
 	})
 	if err != nil {
 		return AccountDetail{}, err
@@ -2500,12 +2672,14 @@ func (s *PostgresStore) ProviderSummary(ctx context.Context, id uuid.UUID, sites
 	if err != nil {
 		return ProviderDetail{}, err
 	}
-	restrict, csv := siteScopeQueryArgs(sites)
+	restrict, csv, ownerOnly, ownerSubject := summaryScopeArgs(sites)
 	row, err := s.queries.ProviderExpenseSummary(ctx, sqlcgen.ProviderExpenseSummaryParams{
 		OrgID:           tenancy.MustOrg(ctx),
 		ProviderID:      uuid.NullUUID{UUID: id, Valid: true},
 		RestrictSites:   restrict,
 		AllowedSitesCsv: csv,
+		OwnerOnly:       ownerOnly,
+		OwnerSubject:    ownerSubject,
 	})
 	if err != nil {
 		return ProviderDetail{}, err

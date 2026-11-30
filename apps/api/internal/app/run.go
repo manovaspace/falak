@@ -270,14 +270,20 @@ func Run(mode Mode) error {
 	}
 	staffAudit := staff.NewPostgresAuditReader(db)
 	partiesStore := parties.NewPostgresStore(db).WithSites(structureSiteReader{port: sitePort})
+	expenseStore := expenses.NewPostgresStore(db, identityModule).
+		WithLimits(entitlementsStore).
+		WithPartySync(partiesStore).
+		WithPartyReader(partiesStore)
 	describerRegistry := NewDescriberRegistry()
 	internalDescribers := NewDescriberRegistry()
 	describerRegistry.Register("parties", partiesStore)
 	internalDescribers.Register("parties", partiesStore)
+	describerRegistry.Register("finance", expenseStore)
+	internalDescribers.Register("finance", expenseStore)
 
 	dependencies := httpapi.RouteDependencies{
 		Database:              db,
-		ExpenseStore:          expenses.NewPostgresStore(db, identityModule).WithLimits(entitlementsStore).WithPartySync(partiesStore),
+		ExpenseStore:          expenseStore,
 		AccessStore:           accessStore,
 		InventoryStore:        inventoryStore,
 		Branding:              branding.NewStore(db, objectStore),

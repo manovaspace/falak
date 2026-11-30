@@ -90,6 +90,13 @@ func authorizationFromContext(ctx context.Context) (authorization.Authorizer, au
 	return value.authorizer, value.principal, true
 }
 
+// HasAuthorization reports whether ctx carries an attached authorizer and
+// non-empty caller principal (for fail-closed internal ports such as Describer).
+func HasAuthorization(ctx context.Context) bool {
+	_, principal, ok := authorizationFromContext(ctx)
+	return ok && principal.Subject != "" && principal.OrgID != ""
+}
+
 // ContextHasPermission reports whether the caller principal attached to ctx
 // holds perm on every given scope (or organization-wide when scopes is empty).
 // Unlike AllowedLocations and AllowedSites, it fails closed (false, nil) when

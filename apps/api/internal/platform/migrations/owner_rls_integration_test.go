@@ -314,6 +314,20 @@ func TestMigrationsAfter57RunAsNonSuperuserOwnerWithoutBypassRLS(t *testing.T) {
 		t.Fatalf("expense resolved account_id = %s, want %s", resolvedAccID, account1ID)
 	}
 
+	var migratedEntryID uuid.UUID
+	var migratedEntryType string
+	var migratedCounterparty uuid.NullUUID
+	if err := verifyTx.QueryRowContext(ctx, `
+		SELECT id, type, counterparty_party_id
+		FROM expenses.expenses
+		WHERE org_id = $1 AND id = $2`, orgID, expenseID).Scan(&migratedEntryID, &migratedEntryType, &migratedCounterparty); err != nil {
+		t.Fatalf("read migrated expense entry %s: %v", expenseID, err)
+	}
+	if migratedEntryID != expenseID || migratedEntryType != "out" || !migratedCounterparty.Valid || migratedCounterparty.UUID != providerID {
+		t.Fatalf("migrated expense = (id=%s, type=%q, counterparty=%+v), want (%s, out, %s)",
+			migratedEntryID, migratedEntryType, migratedCounterparty, expenseID, providerID)
+	}
+
 	var empPartyID, empEngagementID uuid.UUID
 	var empSubject sql.NullString
 	var empPosition sql.NullString
@@ -360,6 +374,8 @@ func TestMigrationsAfter57RunAsNonSuperuserOwnerWithoutBypassRLS(t *testing.T) {
 		"inventory.locations",
 		"identity.roles",
 		"expenses.expenses",
+		"expenses.expense_lines",
+		"expenses.entry_allocations",
 		"expenses.accounts",
 		"expenses.expense_categories",
 		"expenses.expense_payments",
