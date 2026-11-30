@@ -671,6 +671,77 @@ func PermissionsForRoles(roles []authorization.Role) []authorization.Permission 
 	return result
 }
 
+// SessionAccess resolves the sorted, deduplicated role keys (system and custom,
+// at any scope) and effective catalog permissions (including one-level implies,
+// matching the authorizer) held by subject in the caller's organization.
+func SessionAccess(ctx context.Context, store AccessStore, subject string) ([]string, []string, error) {
+	assignments, err := store.ListRoleAssignmentEntries(ctx, subject)
+	if err != nil {
+		return nil, nil, err
+	}
+	roleSet := make(map[string]struct{}, len(assignments))
+	for _, entry := range assignments {
+		if entry.Role != "" {
+			roleSet[entry.Role] = struct{}{}
+		}
+	}
+	roles := make([]string, 0, len(roleSet))
+	for role := range roleSet {
+		roles = append(roles, role)
+	}
+	sort.Strings(roles)
+	if len(roles) == 0 {
+		return roles, []string{}, nil
+	}
+
+	stored, err := store.ListRoleDefinitions(ctx)
+	if err != nil {
+		return nil, nil, err
+	}
+	byRole := make(map[string][]authorization.Permission, len(stored)+len(systemRoleDefs))
+	for _, role := range stored {
+		if !role.System {
+			byRole[role.Key] = role.Permissions
+		}
+	}
+	for _, role := range SystemRoles() {
+		byRole[role.Key] = CanonicalPermissions(role.Permissions)
+	}
+
+	catalog, err := NewCatalog()
+	if err != nil {
+		return nil, nil, err
+	}
+	impliesByKey := make(map[authorization.Permission][]authorization.Permission)
+	for _, spec := range catalog.All() {
+		if len(spec.Implies) > 0 {
+			impliesByKey[spec.Key] = spec.Implies
+		}
+	}
+
+	permSet := make(map[authorization.Permission]struct{})
+	for _, roleKey := range roles {
+		for _, raw := range byRole[roleKey] {
+			perm := CanonicalPermission(raw)
+			if !catalog.Has(perm) {
+				continue
+			}
+			permSet[perm] = struct{}{}
+			for _, implied := range impliesByKey[perm] {
+				if catalog.Has(implied) {
+					permSet[implied] = struct{}{}
+				}
+			}
+		}
+	}
+	permissions := make([]string, 0, len(permSet))
+	for perm := range permSet {
+		permissions = append(permissions, string(perm))
+	}
+	sort.Strings(permissions)
+	return roles, permissions, nil
+}
+
 // NewEvaluator builds the legacy static evaluator. It remains as the reference
 // implementation for the golden authorization test and as a fallback for
 // callers that have not been wired to the scoped Authorizer yet.

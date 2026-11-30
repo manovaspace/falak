@@ -281,14 +281,9 @@ func (h AuthHandler) session(c fiber.Ctx) error {
 	if err != nil {
 		return apierr.New(500, apierr.InternalError, "unable to load Falak account")
 	}
-	permissions := PermissionsForRoles(principal.Roles)
-	permissionStrings := make([]string, len(permissions))
-	for i, permission := range permissions {
-		permissionStrings[i] = string(permission)
-	}
-	roleStrings := make([]string, len(principal.Roles))
-	for i, role := range principal.Roles {
-		roleStrings[i] = string(role)
+	roleStrings, permissionStrings, err := SessionAccess(c.Context(), h.Authenticator.Repository.Store, principal.Subject)
+	if err != nil {
+		return apierr.New(500, apierr.InternalError, "unable to load Falak access")
 	}
 	modules := make([]string, 0)
 	if h.Modules != nil {

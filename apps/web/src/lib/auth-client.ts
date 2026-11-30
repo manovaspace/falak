@@ -35,7 +35,7 @@ export type Session = {
   subject: string;
   /** Self-reported name; empty until the account sets one. */
   displayName: string;
-  roles: SessionRole[];
+  roles: string[];
   permissions: string[];
   /** Product modules the active organization enabled. */
   modules: ModuleName[];
@@ -87,13 +87,6 @@ export class AuthError extends Error {
 }
 
 const API_BASE = "/api/v1";
-const ROLES: readonly SessionRole[] = [
-  "developer",
-  "owner",
-  "admin",
-  "supervisor",
-  "staff",
-];
 
 // The access token lives in memory only. The refresh token is an HttpOnly
 // cookie set by the API, so scripts never see it.
@@ -227,9 +220,10 @@ async function readSession(token: string): Promise<Session> {
   return {
     subject: body.subject,
     displayName: body.display_name ?? "",
-    roles: (body.roles ?? []).filter((role): role is SessionRole =>
-      (ROLES as readonly string[]).includes(role),
-    ),
+    roles: (body.roles ?? [])
+      .filter((role): role is string => typeof role === "string")
+      .map((role) => role.trim())
+      .filter((role) => role.length > 0),
     permissions: body.permissions ?? [],
     modules: modulesFromSession(body.modules),
     plan: parseSessionPlan(body.plan),

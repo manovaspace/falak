@@ -26,7 +26,7 @@ const json = (body: unknown, status = 200) =>
 
 const SESSION = {
   subject: "u1",
-  roles: ["admin", "bogus"],
+  roles: ["admin"],
   permissions: ["x"],
 };
 const realFetch = globalThis.fetch;
@@ -100,6 +100,16 @@ describe("signIn", () => {
     );
     await signIn("+989121234567", "pw");
     assert.deepEqual(getState().session?.roles, ["owner"]);
+  });
+
+  it("keeps custom roles and newer system roles while ignoring blank entries", async () => {
+    stub(({ url }) =>
+      url.endsWith("/auth/login")
+        ? json({ access_token: "tok" })
+        : json({ ...SESSION, roles: ["night_cashier", "cashier", "  ", 42] }),
+    );
+    await signIn("+989121234567", "pw");
+    assert.deepEqual(getState().session?.roles, ["night_cashier", "cashier"]);
   });
 
   it("reports rejected credentials as invalid and stays anonymous", async () => {

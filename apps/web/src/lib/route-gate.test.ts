@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { type ShellGateInput, shellGate } from "./route-gate";
+import { sessionUser } from "./session-user";
 
 const READY: ShellGateInput = {
   accessBlock: null,
@@ -66,6 +67,41 @@ describe("shell gate ordering", () => {
 
   it("treats an account without a role as pending access", () => {
     assert.equal(shellGate({ ...READY, hasUser: false }), "pending");
+    const pendingUser = sessionUser({
+      subject: "u1",
+      displayName: "",
+      roles: [],
+      permissions: [],
+      modules: [],
+      org: null,
+      orgs: [],
+      orgsLoaded: true,
+    });
+    assert.equal(
+      shellGate({ ...READY, hasUser: Boolean(pendingUser) }),
+      "pending",
+    );
+  });
+
+  it("does not treat a custom-role-only member as pending access", () => {
+    const customUser = sessionUser({
+      subject: "u1",
+      displayName: "Night Cashier",
+      roles: ["night_cashier"],
+      permissions: ["finance.entries.read"],
+      modules: ["finance"],
+      org: { id: "org-1", name: "Fryto" },
+      orgs: [{ id: "org-1", name: "Fryto" }],
+      orgsLoaded: true,
+    });
+    assert.equal(
+      shellGate({ ...READY, hasUser: Boolean(customUser) }),
+      "ready",
+    );
+    assert.equal(
+      shellGate({ ...READY, hasUser: Boolean(customUser), permitted: false }),
+      "forbidden",
+    );
   });
 
   it("waits for the organization list before choosing", () => {
