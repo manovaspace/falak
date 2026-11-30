@@ -178,6 +178,92 @@ func (q *Queries) GetAccountForUpdate(ctx context.Context, arg GetAccountForUpda
 	return i, err
 }
 
+const getExpenseCategory = `-- name: GetExpenseCategory :one
+SELECT id,parent_id,depth,nature,slug,name_fa,name_en,standard_category_code,field_toggles,sort_order,is_active
+FROM expenses.expense_categories WHERE org_id=$1 AND id=$2
+`
+
+type GetExpenseCategoryParams struct {
+	OrgID uuid.UUID
+	ID    uuid.UUID
+}
+
+type GetExpenseCategoryRow struct {
+	ID                   uuid.UUID
+	ParentID             uuid.NullUUID
+	Depth                int16
+	Nature               string
+	Slug                 string
+	NameFa               string
+	NameEn               string
+	StandardCategoryCode sql.NullString
+	FieldToggles         json.RawMessage
+	SortOrder            int32
+	IsActive             bool
+}
+
+func (q *Queries) GetExpenseCategory(ctx context.Context, arg GetExpenseCategoryParams) (GetExpenseCategoryRow, error) {
+	row := q.db.QueryRowContext(ctx, getExpenseCategory, arg.OrgID, arg.ID)
+	var i GetExpenseCategoryRow
+	err := row.Scan(
+		&i.ID,
+		&i.ParentID,
+		&i.Depth,
+		&i.Nature,
+		&i.Slug,
+		&i.NameFa,
+		&i.NameEn,
+		&i.StandardCategoryCode,
+		&i.FieldToggles,
+		&i.SortOrder,
+		&i.IsActive,
+	)
+	return i, err
+}
+
+const getExpenseCategoryForUpdate = `-- name: GetExpenseCategoryForUpdate :one
+SELECT id,parent_id,depth,nature,slug,name_fa,name_en,standard_category_code,field_toggles,sort_order,is_active
+FROM expenses.expense_categories WHERE org_id=$1 AND id=$2 FOR UPDATE
+`
+
+type GetExpenseCategoryForUpdateParams struct {
+	OrgID uuid.UUID
+	ID    uuid.UUID
+}
+
+type GetExpenseCategoryForUpdateRow struct {
+	ID                   uuid.UUID
+	ParentID             uuid.NullUUID
+	Depth                int16
+	Nature               string
+	Slug                 string
+	NameFa               string
+	NameEn               string
+	StandardCategoryCode sql.NullString
+	FieldToggles         json.RawMessage
+	SortOrder            int32
+	IsActive             bool
+}
+
+func (q *Queries) GetExpenseCategoryForUpdate(ctx context.Context, arg GetExpenseCategoryForUpdateParams) (GetExpenseCategoryForUpdateRow, error) {
+	row := q.db.QueryRowContext(ctx, getExpenseCategoryForUpdate, arg.OrgID, arg.ID)
+	var i GetExpenseCategoryForUpdateRow
+	err := row.Scan(
+		&i.ID,
+		&i.ParentID,
+		&i.Depth,
+		&i.Nature,
+		&i.Slug,
+		&i.NameFa,
+		&i.NameEn,
+		&i.StandardCategoryCode,
+		&i.FieldToggles,
+		&i.SortOrder,
+		&i.IsActive,
+	)
+	return i, err
+}
+
 const getProvider = `-- name: GetProvider :one
 SELECT id,name,description,phone,is_active,created_at,updated_at
 FROM expenses.providers WHERE org_id=$1 AND id=$2
@@ -299,6 +385,32 @@ func (q *Queries) InsertAccount(ctx context.Context, arg InsertAccountParams) (I
 	return i, err
 }
 
+const insertCategoryAudit = `-- name: InsertCategoryAudit :exec
+INSERT INTO expenses.expense_audit (org_id, actor_subject, action, target_type, target_id, before, after)
+VALUES ($1, $2, $3, 'expense_category', $4, NULLIF($5::text, '')::jsonb, NULLIF($6::text, '')::jsonb)
+`
+
+type InsertCategoryAuditParams struct {
+	OrgID        uuid.UUID
+	ActorSubject string
+	Action       string
+	TargetID     uuid.UUID
+	Before       sql.NullString
+	After        sql.NullString
+}
+
+func (q *Queries) InsertCategoryAudit(ctx context.Context, arg InsertCategoryAuditParams) error {
+	_, err := q.db.ExecContext(ctx, insertCategoryAudit,
+		arg.OrgID,
+		arg.ActorSubject,
+		arg.Action,
+		arg.TargetID,
+		arg.Before,
+		arg.After,
+	)
+	return err
+}
+
 const insertExpense = `-- name: InsertExpense :exec
 INSERT INTO expenses.expenses(id,org_id,title,category_id,currency_code,denomination_code,entered_amount,amount_minor_units,quantity,quantity_unit,notes,purchase_at,uploader_subject,original_filename,media_type,file_size,object_key,due_on,extras,account_id,provider_id,site_id,record_status,posted_at)
 VALUES($1,$2,$3,$4,'IRR','toman',$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,'posted',now())
@@ -354,44 +466,64 @@ func (q *Queries) InsertExpense(ctx context.Context, arg InsertExpenseParams) er
 }
 
 const insertExpenseCategory = `-- name: InsertExpenseCategory :one
-INSERT INTO expenses.expense_categories (id, org_id, slug, name_fa, name_en, sort_order)
-VALUES ($1, $2, $3, $4, $5, $6)
-RETURNING id, slug, name_fa, name_en, sort_order, is_active
+INSERT INTO expenses.expense_categories (id, org_id, parent_id, depth, nature, slug, name_fa, name_en, standard_category_code, field_toggles, sort_order)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+RETURNING id, parent_id, depth, nature, slug, name_fa, name_en, standard_category_code, field_toggles, sort_order, is_active
 `
 
 type InsertExpenseCategoryParams struct {
-	ID        uuid.UUID
-	OrgID     uuid.UUID
-	Slug      string
-	NameFa    string
-	NameEn    string
-	SortOrder int32
+	ID                   uuid.UUID
+	OrgID                uuid.UUID
+	ParentID             uuid.NullUUID
+	Depth                int16
+	Nature               string
+	Slug                 string
+	NameFa               string
+	NameEn               string
+	StandardCategoryCode sql.NullString
+	FieldToggles         json.RawMessage
+	SortOrder            int32
 }
 
 type InsertExpenseCategoryRow struct {
-	ID        uuid.UUID
-	Slug      string
-	NameFa    string
-	NameEn    string
-	SortOrder int32
-	IsActive  bool
+	ID                   uuid.UUID
+	ParentID             uuid.NullUUID
+	Depth                int16
+	Nature               string
+	Slug                 string
+	NameFa               string
+	NameEn               string
+	StandardCategoryCode sql.NullString
+	FieldToggles         json.RawMessage
+	SortOrder            int32
+	IsActive             bool
 }
 
 func (q *Queries) InsertExpenseCategory(ctx context.Context, arg InsertExpenseCategoryParams) (InsertExpenseCategoryRow, error) {
 	row := q.db.QueryRowContext(ctx, insertExpenseCategory,
 		arg.ID,
 		arg.OrgID,
+		arg.ParentID,
+		arg.Depth,
+		arg.Nature,
 		arg.Slug,
 		arg.NameFa,
 		arg.NameEn,
+		arg.StandardCategoryCode,
+		arg.FieldToggles,
 		arg.SortOrder,
 	)
 	var i InsertExpenseCategoryRow
 	err := row.Scan(
 		&i.ID,
+		&i.ParentID,
+		&i.Depth,
+		&i.Nature,
 		&i.Slug,
 		&i.NameFa,
 		&i.NameEn,
+		&i.StandardCategoryCode,
+		&i.FieldToggles,
 		&i.SortOrder,
 		&i.IsActive,
 	)
@@ -542,17 +674,22 @@ func (q *Queries) ListAccounts(ctx context.Context, arg ListAccountsParams) ([]L
 }
 
 const listAllExpenseCategories = `-- name: ListAllExpenseCategories :many
-SELECT id, slug, name_fa, name_en, sort_order, is_active FROM expenses.expense_categories
-WHERE org_id=$1 ORDER BY sort_order, slug
+SELECT id,parent_id,depth,nature,slug,name_fa,name_en,standard_category_code,field_toggles,sort_order,is_active
+FROM expenses.expense_categories WHERE org_id=$1 ORDER BY sort_order,slug
 `
 
 type ListAllExpenseCategoriesRow struct {
-	ID        uuid.UUID
-	Slug      string
-	NameFa    string
-	NameEn    string
-	SortOrder int32
-	IsActive  bool
+	ID                   uuid.UUID
+	ParentID             uuid.NullUUID
+	Depth                int16
+	Nature               string
+	Slug                 string
+	NameFa               string
+	NameEn               string
+	StandardCategoryCode sql.NullString
+	FieldToggles         json.RawMessage
+	SortOrder            int32
+	IsActive             bool
 }
 
 func (q *Queries) ListAllExpenseCategories(ctx context.Context, orgID uuid.UUID) ([]ListAllExpenseCategoriesRow, error) {
@@ -566,9 +703,14 @@ func (q *Queries) ListAllExpenseCategories(ctx context.Context, orgID uuid.UUID)
 		var i ListAllExpenseCategoriesRow
 		if err := rows.Scan(
 			&i.ID,
+			&i.ParentID,
+			&i.Depth,
+			&i.Nature,
 			&i.Slug,
 			&i.NameFa,
 			&i.NameEn,
+			&i.StandardCategoryCode,
+			&i.FieldToggles,
 			&i.SortOrder,
 			&i.IsActive,
 		); err != nil {
@@ -587,15 +729,22 @@ func (q *Queries) ListAllExpenseCategories(ctx context.Context, orgID uuid.UUID)
 
 const listExpenseCategories = `-- name: ListExpenseCategories :many
 
-SELECT id,slug,name_fa,name_en,sort_order FROM expenses.expense_categories WHERE org_id=$1 AND is_active=true ORDER BY sort_order,slug
+SELECT id,parent_id,depth,nature,slug,name_fa,name_en,standard_category_code,field_toggles,sort_order,is_active
+FROM expenses.expense_categories WHERE org_id=$1 AND is_active=true ORDER BY sort_order,slug
 `
 
 type ListExpenseCategoriesRow struct {
-	ID        uuid.UUID
-	Slug      string
-	NameFa    string
-	NameEn    string
-	SortOrder int32
+	ID                   uuid.UUID
+	ParentID             uuid.NullUUID
+	Depth                int16
+	Nature               string
+	Slug                 string
+	NameFa               string
+	NameEn               string
+	StandardCategoryCode sql.NullString
+	FieldToggles         json.RawMessage
+	SortOrder            int32
+	IsActive             bool
 }
 
 // Every query is scoped by org_id. The store takes the organization from the
@@ -611,10 +760,16 @@ func (q *Queries) ListExpenseCategories(ctx context.Context, orgID uuid.UUID) ([
 		var i ListExpenseCategoriesRow
 		if err := rows.Scan(
 			&i.ID,
+			&i.ParentID,
+			&i.Depth,
+			&i.Nature,
 			&i.Slug,
 			&i.NameFa,
 			&i.NameEn,
+			&i.StandardCategoryCode,
+			&i.FieldToggles,
 			&i.SortOrder,
+			&i.IsActive,
 		); err != nil {
 			return nil, err
 		}
@@ -745,19 +900,15 @@ func (q *Queries) ProviderExpenseSummary(ctx context.Context, arg ProviderExpens
 	return i, err
 }
 
-const setExpenseCategoryActive = `-- name: SetExpenseCategoryActive :exec
-UPDATE expenses.expense_categories SET is_active=$2 WHERE id=$1 AND org_id=$3
+const standardCategoryExists = `-- name: StandardCategoryExists :one
+SELECT EXISTS(SELECT 1 FROM expenses.standard_categories WHERE code=$1)
 `
 
-type SetExpenseCategoryActiveParams struct {
-	ID       uuid.UUID
-	IsActive bool
-	OrgID    uuid.UUID
-}
-
-func (q *Queries) SetExpenseCategoryActive(ctx context.Context, arg SetExpenseCategoryActiveParams) error {
-	_, err := q.db.ExecContext(ctx, setExpenseCategoryActive, arg.ID, arg.IsActive, arg.OrgID)
-	return err
+func (q *Queries) StandardCategoryExists(ctx context.Context, code string) (bool, error) {
+	row := q.db.QueryRowContext(ctx, standardCategoryExists, code)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
 }
 
 const updateAccount = `-- name: UpdateAccount :one
@@ -812,42 +963,66 @@ func (q *Queries) UpdateAccount(ctx context.Context, arg UpdateAccountParams) (U
 	return i, err
 }
 
-const updateExpenseCategoryNames = `-- name: UpdateExpenseCategoryNames :one
+const updateExpenseCategory = `-- name: UpdateExpenseCategory :one
 UPDATE expenses.expense_categories
-SET name_fa=COALESCE($3, name_fa), name_en=COALESCE($4, name_en)
+SET parent_id=$3, depth=$4, nature=$5, name_fa=$6, name_en=$7, standard_category_code=$8, field_toggles=$9, sort_order=$10, is_active=$11
 WHERE id=$1 AND org_id=$2
-RETURNING id, slug, name_fa, name_en, sort_order, is_active
+RETURNING id, parent_id, depth, nature, slug, name_fa, name_en, standard_category_code, field_toggles, sort_order, is_active
 `
 
-type UpdateExpenseCategoryNamesParams struct {
-	ID     uuid.UUID
-	OrgID  uuid.UUID
-	NameFa sql.NullString
-	NameEn sql.NullString
+type UpdateExpenseCategoryParams struct {
+	ID                   uuid.UUID
+	OrgID                uuid.UUID
+	ParentID             uuid.NullUUID
+	Depth                int16
+	Nature               string
+	NameFa               string
+	NameEn               string
+	StandardCategoryCode sql.NullString
+	FieldToggles         json.RawMessage
+	SortOrder            int32
+	IsActive             bool
 }
 
-type UpdateExpenseCategoryNamesRow struct {
-	ID        uuid.UUID
-	Slug      string
-	NameFa    string
-	NameEn    string
-	SortOrder int32
-	IsActive  bool
+type UpdateExpenseCategoryRow struct {
+	ID                   uuid.UUID
+	ParentID             uuid.NullUUID
+	Depth                int16
+	Nature               string
+	Slug                 string
+	NameFa               string
+	NameEn               string
+	StandardCategoryCode sql.NullString
+	FieldToggles         json.RawMessage
+	SortOrder            int32
+	IsActive             bool
 }
 
-func (q *Queries) UpdateExpenseCategoryNames(ctx context.Context, arg UpdateExpenseCategoryNamesParams) (UpdateExpenseCategoryNamesRow, error) {
-	row := q.db.QueryRowContext(ctx, updateExpenseCategoryNames,
+func (q *Queries) UpdateExpenseCategory(ctx context.Context, arg UpdateExpenseCategoryParams) (UpdateExpenseCategoryRow, error) {
+	row := q.db.QueryRowContext(ctx, updateExpenseCategory,
 		arg.ID,
 		arg.OrgID,
+		arg.ParentID,
+		arg.Depth,
+		arg.Nature,
 		arg.NameFa,
 		arg.NameEn,
+		arg.StandardCategoryCode,
+		arg.FieldToggles,
+		arg.SortOrder,
+		arg.IsActive,
 	)
-	var i UpdateExpenseCategoryNamesRow
+	var i UpdateExpenseCategoryRow
 	err := row.Scan(
 		&i.ID,
+		&i.ParentID,
+		&i.Depth,
+		&i.Nature,
 		&i.Slug,
 		&i.NameFa,
 		&i.NameEn,
+		&i.StandardCategoryCode,
+		&i.FieldToggles,
 		&i.SortOrder,
 		&i.IsActive,
 	)

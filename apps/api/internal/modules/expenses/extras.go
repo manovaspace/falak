@@ -15,10 +15,19 @@ type FieldDefinition = fieldconfig.FieldDefinition
 
 type OrgFieldConfig = fieldconfig.OrgFieldConfig
 
+// MaxCustomFieldsPerOrg caps custom extras fields per organization (ADR-079).
+const MaxCustomFieldsPerOrg = fieldconfig.MaxCustomFieldsPerOrg
+
 // ValidateExtras rejects any key outside the organization's expenses
 // allowlist.
 func ValidateExtras(extras map[string]any, allowlist []FieldDefinition) error {
 	return fieldconfig.ValidateExtras(extras, allowlist)
+}
+
+// ValidateFieldDefinitions validates and normalizes custom field definitions
+// against the per-organization 10-field cap.
+func ValidateFieldDefinitions(fields []FieldDefinition) ([]FieldDefinition, error) {
+	return fieldconfig.NormalizeFieldDefinitions(fields, MaxCustomFieldsPerOrg)
 }
 
 var (

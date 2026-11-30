@@ -9,33 +9,51 @@ import (
 	"github.com/google/uuid"
 )
 
-// ExpenseCategory is one active expense category as the API returns it.
+// ExpenseCategory is one expense category as the API returns it.
 type ExpenseCategory struct {
-	ID        string `json:"id"`
-	Slug      string `json:"slug"`
-	NameFA    string `json:"name_fa"`
-	NameEN    string `json:"name_en"`
-	SortOrder int    `json:"sort_order"`
-	IsActive  bool   `json:"is_active"`
+	ID                   string           `json:"id"`
+	ParentID             *string          `json:"parent_id"`
+	Depth                int              `json:"depth"`
+	Nature               CategoryNature   `json:"nature"`
+	Slug                 string           `json:"slug"`
+	NameFA               string           `json:"name_fa"`
+	NameEN               string           `json:"name_en"`
+	StandardCategoryCode *string          `json:"standard_category_code"`
+	FieldToggles         CoreFieldToggles `json:"field_toggles"`
+	SortOrder            int              `json:"sort_order"`
+	IsActive             bool             `json:"is_active"`
 }
 
 // ExpenseCategoryInsert is a validated new category to create for an org.
 type ExpenseCategoryInsert struct {
-	ID        string
-	Slug      string
-	NameFA    string
-	NameEN    string
-	SortOrder int
+	ID                   string
+	ParentID             *uuid.UUID
+	Nature               *CategoryNature
+	Slug                 string
+	NameFA               string
+	NameEN               string
+	StandardCategoryCode *string
+	FieldToggles         *CoreFieldToggles
+	SortOrder            int
+	Actor                string
 }
 
 // ExpenseCategoryUpdate is a partial update for an existing category.
-// SetActive distinguishes "leave alone" from an explicit toggle.
+// Set* flags distinguish "leave alone" from explicit updates or clears.
 type ExpenseCategoryUpdate struct {
-	ID        uuid.UUID
-	NameFA    *string
-	NameEN    *string
-	SetActive bool
-	Active    bool
+	ID                   uuid.UUID
+	Actor                string
+	NameFA               *string
+	NameEN               *string
+	Nature               *CategoryNature
+	SetParentID          bool
+	ParentID             *uuid.UUID
+	SetStandardCode      bool
+	StandardCategoryCode *string
+	FieldToggles         *CoreFieldTogglesPatch
+	SortOrder            *int
+	SetActive            bool
+	Active               bool
 }
 
 // ExpenseListQuery is one page of the expense list. The HTTP layer builds the
@@ -283,6 +301,7 @@ type Store interface {
 	// Categories returns active categories. If includeInactive is true,
 	// returns all categories (requires the caller to check expenses.categories.manage).
 	Categories(ctx context.Context, includeInactive bool) ([]ExpenseCategory, error)
+	Category(ctx context.Context, id uuid.UUID) (ExpenseCategory, error)
 	CategoryActive(ctx context.Context, id uuid.UUID) (bool, error)
 	CategoryNames(ctx context.Context, id uuid.UUID) (nameFA, nameEN string, err error)
 	InsertExpenseCategory(ctx context.Context, insert ExpenseCategoryInsert) (ExpenseCategory, error)
@@ -346,10 +365,16 @@ type Store interface {
 // ErrAccountNotFound and ErrProviderNotFound report a reference row that
 // does not exist in the caller's organization. The HTTP layer maps both to 404.
 var (
-	ErrExpenseCategoryNotFound = errors.New("expense category not found")
-	ErrExpenseCategoryConflict = errors.New("expense category with this name already exists")
-	ErrAccountNotFound         = errors.New("account not found")
-	ErrProviderNotFound        = errors.New("provider not found")
+	ErrExpenseCategoryNotFound            = errors.New("expense category not found")
+	ErrExpenseCategoryConflict            = errors.New("expense category with this name already exists")
+	ErrExpenseCategoryInvalidNature       = errors.New("invalid category nature")
+	ErrExpenseCategoryNatureLocked        = errors.New("category nature is locked once referenced by an entry")
+	ErrExpenseCategoryInvalidParent       = errors.New("invalid category parent")
+	ErrExpenseCategoryMaxDepth            = errors.New("category depth cannot exceed 3 levels")
+	ErrExpenseCategoryInvalidStandardCode = errors.New("unknown standard category code")
+	ErrExpenseCategoryInvalidFieldToggles = errors.New("invalid category field toggles")
+	ErrAccountNotFound                    = errors.New("account not found")
+	ErrProviderNotFound                   = errors.New("provider not found")
 	// ErrExpenseVersionConflict reports an edit or restore that started from a
 	// version the expense no longer has. The HTTP layer maps it to 409.
 	ErrExpenseVersionConflict = errors.New("expense was changed since it was loaded")

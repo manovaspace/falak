@@ -27,6 +27,39 @@ return not found instead of touching that row. Since `00028` the payment
 same caller key without replaying each other's payment. `00029` adds the
 `app.org_id` row-level policy as defense in depth.
 
+## Categories, natures, toggles and extras (ADR-079, ADR-053)
+
+Each organization owns its categories in `expenses.expense_categories` (migration
+`00062_finance_categories_natures.sql`):
+
+- **Ten closed natures:** `sales`, `cost_of_sales`, `staff`, `operating`,
+  `other_income`, `tax`, `assets`, `owner`, `financing`, and `held_for_others`.
+  Opposite entry direction represents a refund or correction of that nature.
+- **Tree up to 3 levels:** `parent_id` and `depth` (`1..3`). Children inherit
+  their parent's `nature` by default and may override it at creation. Once any
+  expense (draft or posted) references a category, changing `nature` fails with
+  `409 expense_category_nature_locked` (extensible via `CategoryUsageChecker`).
+- **Six core-field toggles:** `counterparty`, `person`, `site`, `item_lines`,
+  `attachment`, and `period`, each `required | optional | hidden`. Categories
+  store and validate all six toggles, while expense writes currently enforce
+  only `counterparty`, `site`, `item_lines`, and `attachment` (`400
+  expense_core_field_required` / `400 expense_core_field_hidden`). `person` is
+  enforced once parties add `person_party_id` (`#491`/`#493`), and `period` once
+  entries add the period (`#493`).
+- **Standard category mapping:** optional `standard_category_code` references the
+  global read-only `expenses.standard_categories` catalog.
+- **Restaurant template:** `provisioning` seeds the 3-level restaurant template
+  across all 10 natures for newly provisioned organizations. Existing
+  organizations keep their categories mapped by slug (`ingredients`, `produce`,
+  `packaging` → `cost_of_sales`; `equipment` → `assets`; `utilities`, `other`,
+  and unknown slugs → `operating`) with `optional` toggles.
+- **Audit:** `POST /api/v1/expense-categories` and
+  `PATCH /api/v1/expense-categories/:id` append `category.created` /
+  `category.updated` rows with `before`/`after` JSON snapshots to the
+  append-only `expenses.expense_audit` table (no restore).
+- **Custom fields cap:** `expenses.org_field_configs` allows at most 10 custom
+  `extras` fields per organization (`fieldconfig.MaxCustomFieldsPerOrg`).
+
 ## Money and purchase time
 
 - Currency is Rial (`IRR`); user entry is in Toman.

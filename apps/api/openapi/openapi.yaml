@@ -3344,7 +3344,11 @@ components:
             assignment_not_found, authentication_required, branding_asset_not_found, category_inactive,
             category_not_found, color_low_contrast, conflict, current_password_invalid, date_range_required,
             display_name_required, duplicate_code, expense_category_exists, expense_category_id_required,
-            expense_category_not_found, expense_category_unavailable, expense_field_config_invalid,
+            expense_category_invalid_field_toggles, expense_category_invalid_nature,
+            expense_category_invalid_parent, expense_category_invalid_standard_code,
+            expense_category_max_depth, expense_category_nature_locked,
+            expense_category_not_found, expense_category_unavailable,
+            expense_core_field_hidden, expense_core_field_required, expense_field_config_invalid,
             expense_file_not_found, expense_has_active_payments, expense_invalid_account_id, expense_invalid_category_id,
             expense_invalid_extras, expense_invalid_lines, expense_invalid_notes, expense_invalid_provider_id,
             expense_invalid_title, expense_line_invalid, expense_line_item_unavailable,
@@ -3459,14 +3463,45 @@ components:
         roles: { type: array, items: { type: string, enum: [developer, admin, supervisor, staff] } }
         first_seen_at: { type: string, format: date-time }
         last_seen_at: { type: string, format: date-time }
+    CategoryNature:
+      type: string
+      enum: [sales, cost_of_sales, staff, operating, other_income, tax, assets, owner, financing, held_for_others]
+      description: Closed set of 10 financial natures; opposite entry direction means refund/correction of that nature.
+    CoreFieldMode:
+      type: string
+      enum: [required, optional, hidden]
+    CoreFieldToggles:
+      type: object
+      required: [counterparty, person, site, item_lines, attachment, period]
+      properties:
+        counterparty: { $ref: "#/components/schemas/CoreFieldMode" }
+        person: { $ref: "#/components/schemas/CoreFieldMode" }
+        site: { $ref: "#/components/schemas/CoreFieldMode" }
+        item_lines: { $ref: "#/components/schemas/CoreFieldMode" }
+        attachment: { $ref: "#/components/schemas/CoreFieldMode" }
+        period: { $ref: "#/components/schemas/CoreFieldMode" }
+    CoreFieldTogglesPatch:
+      type: object
+      properties:
+        counterparty: { $ref: "#/components/schemas/CoreFieldMode" }
+        person: { $ref: "#/components/schemas/CoreFieldMode" }
+        site: { $ref: "#/components/schemas/CoreFieldMode" }
+        item_lines: { $ref: "#/components/schemas/CoreFieldMode" }
+        attachment: { $ref: "#/components/schemas/CoreFieldMode" }
+        period: { $ref: "#/components/schemas/CoreFieldMode" }
     ExpenseCategory:
       type: object
-      required: [id, slug, name_fa, name_en, sort_order, is_active]
+      required: [id, parent_id, depth, nature, slug, name_fa, name_en, standard_category_code, field_toggles, sort_order, is_active]
       properties:
         id: { type: string, format: uuid }
+        parent_id: { type: [string, "null"], format: uuid }
+        depth: { type: integer, minimum: 1, maximum: 3 }
+        nature: { $ref: "#/components/schemas/CategoryNature" }
         slug: { type: string }
         name_fa: { type: string }
         name_en: { type: string }
+        standard_category_code: { type: [string, "null"] }
+        field_toggles: { $ref: "#/components/schemas/CoreFieldToggles" }
         sort_order: { type: integer }
         is_active: { type: boolean }
     ExpenseCategoryInput:
@@ -3475,11 +3510,21 @@ components:
       properties:
         name_fa: { type: string, maxLength: 100 }
         name_en: { type: string, maxLength: 100 }
+        nature: { $ref: "#/components/schemas/CategoryNature" }
+        parent_id: { type: [string, "null"], format: uuid }
+        standard_category_code: { type: [string, "null"], maxLength: 64 }
+        field_toggles: { $ref: "#/components/schemas/CoreFieldTogglesPatch" }
+        sort_order: { type: integer, minimum: 0 }
     ExpenseCategoryPatch:
       type: object
       properties:
         name_fa: { type: string, maxLength: 100 }
         name_en: { type: string, maxLength: 100 }
+        nature: { $ref: "#/components/schemas/CategoryNature" }
+        parent_id: { type: [string, "null"], format: uuid }
+        standard_category_code: { type: [string, "null"], maxLength: 64 }
+        field_toggles: { $ref: "#/components/schemas/CoreFieldTogglesPatch" }
+        sort_order: { type: integer, minimum: 0 }
         is_active: { type: boolean }
     Account:
       type: object
@@ -4206,13 +4251,13 @@ components:
       properties:
         org_id: { type: string, format: uuid }
         expense_lines_enabled: { type: boolean }
-        fields: { type: array, items: { $ref: "#/components/schemas/FieldDefinition" } }
+        fields: { type: array, maxItems: 10, items: { $ref: "#/components/schemas/FieldDefinition" } }
     ExpenseFieldConfigInput:
       type: object
       required: [expense_lines_enabled, fields]
       properties:
         expense_lines_enabled: { type: boolean }
-        fields: { type: array, items: { $ref: "#/components/schemas/FieldDefinition" } }
+        fields: { type: array, maxItems: 10, items: { $ref: "#/components/schemas/FieldDefinition" } }
     ItemInput:
       type: object
       required: [category_id, sku, name_fa, unit, min_threshold, storage_requirement]

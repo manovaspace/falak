@@ -958,20 +958,27 @@ func (h Handler) postDraft(c fiber.Ctx) error {
 	}
 
 	var categoryID uuid.UUID
+	var category ExpenseCategory
 	if patch.hasCategoryID {
 		if patch.categoryID == nil {
 			return apierr.New(fiber.StatusBadRequest, apierr.ExpenseCategoryIDRequired, "valid category_id is required")
 		}
+		cat, catErr := h.Store.Category(c.Context(), *patch.categoryID)
+		if catErr != nil || !cat.IsActive {
+			return apierr.New(fiber.StatusBadRequest, apierr.ExpenseCategoryUnavailable, "expense category is unavailable")
+		}
+		category = cat
 		categoryID = *patch.categoryID
 	} else if existing.CategoryID != nil {
 		parsedCat, parseErr := uuid.Parse(*existing.CategoryID)
 		if parseErr != nil {
 			return apierr.New(fiber.StatusBadRequest, apierr.ExpenseCategoryIDRequired, "valid category_id is required")
 		}
-		active, activeErr := h.Store.CategoryActive(c.Context(), parsedCat)
-		if activeErr != nil || !active {
+		cat, catErr := h.Store.Category(c.Context(), parsedCat)
+		if catErr != nil || !cat.IsActive {
 			return apierr.New(fiber.StatusBadRequest, apierr.ExpenseCategoryUnavailable, "expense category is unavailable")
 		}
+		category = cat
 		categoryID = parsedCat
 	} else {
 		return apierr.New(fiber.StatusBadRequest, apierr.ExpenseCategoryIDRequired, "valid category_id is required")
@@ -1070,6 +1077,15 @@ func (h Handler) postDraft(c fiber.Ctx) error {
 	}
 	if err := validateExpenseFields(c.Context(), h.Store, h.Items, extras, lines); err != nil {
 		return expenseFieldError(err)
+	}
+	hasAttachment := (!patch.removeFile && existing.OriginalFilename != nil && *existing.OriginalFilename != "") || len(patch.contents) > 0
+	if err := ValidateCategoryCoreFields(category.FieldToggles, CoreFieldPresence{
+		Counterparty: providerID != nil,
+		Site:         siteID != nil,
+		ItemLines:    len(lines) > 0,
+		Attachment:   hasAttachment,
+	}); err != nil {
+		return coreFieldToggleError(err)
 	}
 
 	paidAmount := existing.PaidAmount

@@ -37,6 +37,13 @@ func (s *accountProviderStore) GetFieldConfig(context.Context) (OrgFieldConfig, 
 	return OrgFieldConfig{}, nil
 }
 
+func (s *accountProviderStore) Category(context.Context, uuid.UUID) (ExpenseCategory, error) {
+	return ExpenseCategory{
+		ID: accountTestCategoryID, NameFA: "پایه", NameEN: "Base",
+		Nature: NatureOperating, Depth: 1, FieldToggles: DefaultCoreFieldToggles(), IsActive: true,
+	}, nil
+}
+
 func (s *accountProviderStore) CategoryActive(context.Context, uuid.UUID) (bool, error) {
 	return true, nil
 }

@@ -2,11 +2,23 @@
 -- request context; handlers never pass it by hand.
 
 -- name: ListExpenseCategories :many
-SELECT id,slug,name_fa,name_en,sort_order FROM expenses.expense_categories WHERE org_id=$1 AND is_active=true ORDER BY sort_order,slug;
+SELECT id,parent_id,depth,nature,slug,name_fa,name_en,standard_category_code,field_toggles,sort_order,is_active
+FROM expenses.expense_categories WHERE org_id=$1 AND is_active=true ORDER BY sort_order,slug;
 
 -- name: ListAllExpenseCategories :many
-SELECT id, slug, name_fa, name_en, sort_order, is_active FROM expenses.expense_categories
-WHERE org_id=$1 ORDER BY sort_order, slug;
+SELECT id,parent_id,depth,nature,slug,name_fa,name_en,standard_category_code,field_toggles,sort_order,is_active
+FROM expenses.expense_categories WHERE org_id=$1 ORDER BY sort_order,slug;
+
+-- name: GetExpenseCategory :one
+SELECT id,parent_id,depth,nature,slug,name_fa,name_en,standard_category_code,field_toggles,sort_order,is_active
+FROM expenses.expense_categories WHERE org_id=$1 AND id=$2;
+
+-- name: GetExpenseCategoryForUpdate :one
+SELECT id,parent_id,depth,nature,slug,name_fa,name_en,standard_category_code,field_toggles,sort_order,is_active
+FROM expenses.expense_categories WHERE org_id=$1 AND id=$2 FOR UPDATE;
+
+-- name: StandardCategoryExists :one
+SELECT EXISTS(SELECT 1 FROM expenses.standard_categories WHERE code=$1);
 
 -- name: ExpenseCategoryActive :one
 SELECT is_active FROM expenses.expense_categories WHERE org_id=$1 AND id=$2;
@@ -84,21 +96,22 @@ WHERE org_id=$1 AND id=$2
 RETURNING id,name,description,phone,is_active,created_at,updated_at;
 
 -- name: InsertExpenseCategory :one
-INSERT INTO expenses.expense_categories (id, org_id, slug, name_fa, name_en, sort_order)
-VALUES ($1, $2, $3, $4, $5, $6)
-RETURNING id, slug, name_fa, name_en, sort_order, is_active;
+INSERT INTO expenses.expense_categories (id, org_id, parent_id, depth, nature, slug, name_fa, name_en, standard_category_code, field_toggles, sort_order)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+RETURNING id, parent_id, depth, nature, slug, name_fa, name_en, standard_category_code, field_toggles, sort_order, is_active;
 
 -- name: MaxExpenseCategorySortOrder :one
 SELECT COALESCE(MAX(sort_order), 0)::int FROM expenses.expense_categories WHERE org_id=$1;
 
--- name: UpdateExpenseCategoryNames :one
+-- name: UpdateExpenseCategory :one
 UPDATE expenses.expense_categories
-SET name_fa=COALESCE(sqlc.narg('name_fa'), name_fa), name_en=COALESCE(sqlc.narg('name_en'), name_en)
+SET parent_id=$3, depth=$4, nature=$5, name_fa=$6, name_en=$7, standard_category_code=$8, field_toggles=$9, sort_order=$10, is_active=$11
 WHERE id=$1 AND org_id=$2
-RETURNING id, slug, name_fa, name_en, sort_order, is_active;
+RETURNING id, parent_id, depth, nature, slug, name_fa, name_en, standard_category_code, field_toggles, sort_order, is_active;
 
--- name: SetExpenseCategoryActive :exec
-UPDATE expenses.expense_categories SET is_active=$2 WHERE id=$1 AND org_id=$3;
+-- name: InsertCategoryAudit :exec
+INSERT INTO expenses.expense_audit (org_id, actor_subject, action, target_type, target_id, before, after)
+VALUES ($1, $2, $3, 'expense_category', $4, NULLIF(sqlc.narg('before')::text, '')::jsonb, NULLIF(sqlc.narg('after')::text, '')::jsonb);
 
 
 -- Summaries of one account or provider over every expense of the organization

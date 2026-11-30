@@ -10,7 +10,6 @@ import (
 	"mime"
 	"net/http"
 	"path/filepath"
-	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -160,120 +159,6 @@ func (h Handler) RegisterRoutes(api fiber.Router) {
 	api.Patch("/receivers/:id", h.Auth.Middleware(identity.PermFinanceEntriesWrite), h.updateProvider)
 }
 
-func (h Handler) categories(c fiber.Ctx) error {
-	includeInactive := c.Query("include_inactive") == "true"
-	if includeInactive {
-		if !identity.HasPermission(c, identity.PermFinanceCategoriesManage) {
-			return apierr.New(fiber.StatusForbidden, apierr.Forbidden, "insufficient permissions")
-		}
-	}
-	list, err := h.Store.Categories(c.Context(), includeInactive)
-	if err != nil {
-		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to list expense categories")
-	}
-	return c.JSON(list)
-}
-
-type createCategoryRequest struct {
-	NameFA string `json:"name_fa"`
-	NameEN string `json:"name_en"`
-}
-
-func (h Handler) createCategory(c fiber.Ctx) error {
-	var req createCategoryRequest
-	if err := c.Bind().JSON(&req); err != nil {
-		return apierr.New(fiber.StatusBadRequest, apierr.InvalidBody, "invalid request body")
-	}
-	req.NameFA = strings.TrimSpace(req.NameFA)
-	req.NameEN = strings.TrimSpace(req.NameEN)
-	if req.NameFA == "" || req.NameEN == "" {
-		return apierr.New(fiber.StatusBadRequest, apierr.NameRequired, "name_fa and name_en are required")
-	}
-	if len([]rune(req.NameFA)) > 100 || len([]rune(req.NameEN)) > 100 {
-		return apierr.New(fiber.StatusBadRequest, apierr.InvalidName, "names must not exceed 100 characters")
-	}
-	slug := slugify(req.NameEN)
-	if slug == "" {
-		return apierr.New(fiber.StatusBadRequest, apierr.InvalidName, "name_en must contain at least one alphanumeric character")
-	}
-	id := uuid.New().String()
-	cat, err := h.Store.InsertExpenseCategory(c.Context(), ExpenseCategoryInsert{
-		ID: id, Slug: slug, NameFA: req.NameFA, NameEN: req.NameEN,
-	})
-	if err != nil {
-		if errors.Is(err, ErrExpenseCategoryConflict) {
-			return apierr.New(fiber.StatusConflict, apierr.ExpenseCategoryExists, "a category with this name already exists")
-		}
-		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to create expense category")
-	}
-	return c.Status(201).JSON(cat)
-}
-
-type updateCategoryRequest struct {
-	NameFA   *string `json:"name_fa,omitempty"`
-	NameEN   *string `json:"name_en,omitempty"`
-	IsActive *bool   `json:"is_active,omitempty"`
-}
-
-func (h Handler) updateCategory(c fiber.Ctx) error {
-	id, err := uuid.Parse(c.Params("id"))
-	if err != nil {
-		return apierr.New(fiber.StatusBadRequest, apierr.InvalidID, "invalid category id")
-	}
-	var req updateCategoryRequest
-	if err := c.Bind().JSON(&req); err != nil {
-		return apierr.New(fiber.StatusBadRequest, apierr.InvalidBody, "invalid request body")
-	}
-	update := ExpenseCategoryUpdate{ID: id}
-	if req.NameFA != nil {
-		v := strings.TrimSpace(*req.NameFA)
-		if v == "" {
-			return apierr.New(fiber.StatusBadRequest, apierr.NameRequired, "name_fa must not be empty")
-		}
-		if len([]rune(v)) > 100 {
-			return apierr.New(fiber.StatusBadRequest, apierr.InvalidName, "names must not exceed 100 characters")
-		}
-		update.NameFA = &v
-	}
-	if req.NameEN != nil {
-		v := strings.TrimSpace(*req.NameEN)
-		if v == "" {
-			return apierr.New(fiber.StatusBadRequest, apierr.NameRequired, "name_en must not be empty")
-		}
-		if len([]rune(v)) > 100 {
-			return apierr.New(fiber.StatusBadRequest, apierr.InvalidName, "names must not exceed 100 characters")
-		}
-		update.NameEN = &v
-	}
-	if req.IsActive != nil {
-		update.SetActive = true
-		update.Active = *req.IsActive
-	}
-	cat, err := h.Store.UpdateExpenseCategory(c.Context(), update)
-	if err != nil {
-		if errors.Is(err, ErrExpenseCategoryNotFound) {
-			return apierr.New(fiber.StatusNotFound, apierr.ExpenseCategoryNotFound, "expense category not found")
-		}
-		if errors.Is(err, ErrExpenseCategoryConflict) {
-			return apierr.New(fiber.StatusConflict, apierr.ExpenseCategoryExists, "a category with this name already exists")
-		}
-		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to update expense category")
-	}
-	return c.JSON(cat)
-}
-
-var nonAlphanumericRe = regexp.MustCompile(`[^a-z0-9]+`)
-
-func slugify(s string) string {
-	s = strings.ToLower(strings.TrimSpace(s))
-	s = nonAlphanumericRe.ReplaceAllString(s, "-")
-	s = strings.Trim(s, "-")
-	if len(s) > 50 {
-		s = s[:50]
-	}
-	return s
-}
-
 // readExpenseFile reads the optional photo. A missing or unreadable form file
 // means the expense is recorded without one; malformed fields fail the checks
 // in create.
@@ -327,14 +212,11 @@ func (h Handler) create(c fiber.Ctx) error {
 	if err != nil {
 		return apierr.New(fiber.StatusBadRequest, apierr.ExpenseCategoryIDRequired, "valid category_id is required")
 	}
-	var active bool
-	if active, err = h.Store.CategoryActive(c.Context(), categoryID); err != nil || !active {
+	category, err := h.Store.Category(c.Context(), categoryID)
+	if err != nil || !category.IsActive {
 		return apierr.New(fiber.StatusBadRequest, apierr.ExpenseCategoryUnavailable, "expense category is unavailable")
 	}
-	categoryNameFA, categoryNameEN, err := h.Store.CategoryNames(c.Context(), categoryID)
-	if err != nil {
-		return apierr.New(fiber.StatusBadRequest, apierr.ExpenseCategoryUnavailable, "expense category is unavailable")
-	}
+	categoryNameFA, categoryNameEN := category.NameFA, category.NameEN
 	amount := strings.TrimSpace(c.FormValue("amount"))
 	minorUnits, err := toMinorUnits(amount)
 	if err != nil {
@@ -414,6 +296,14 @@ func (h Handler) create(c fiber.Ctx) error {
 	}
 	if err := validateExpenseFields(c.Context(), h.Store, h.Items, extras, lines); err != nil {
 		return expenseFieldError(err)
+	}
+	if err := ValidateCategoryCoreFields(category.FieldToggles, CoreFieldPresence{
+		Counterparty: providerID != nil,
+		Site:         siteID != nil,
+		ItemLines:    len(lines) > 0,
+		Attachment:   len(contents) > 0,
+	}); err != nil {
+		return coreFieldToggleError(err)
 	}
 	created, err := NewExpenseCreationApplication(h.Store, h.Storage).Create(c.Context(), CreateExpenseInput{
 		Title: c.FormValue("title"), CategoryID: categoryID.String(),
@@ -915,16 +805,29 @@ func (h Handler) update(c fiber.Ctx) error {
 		return apierr.New(fiber.StatusBadRequest, apierr.ExpenseInvalidTitle, "title must be at most 200 characters")
 	}
 	categoryID := current.CategoryID
+	var category ExpenseCategory
 	if request.CategoryID != nil {
 		parsedCategory, err := uuid.Parse(*request.CategoryID)
 		if err != nil {
 			return apierr.New(fiber.StatusBadRequest, apierr.ExpenseInvalidCategoryID, "invalid category_id")
 		}
-		var active bool
-		if active, err = h.Store.CategoryActive(c.Context(), parsedCategory); err != nil || !active {
+		cat, err := h.Store.Category(c.Context(), parsedCategory)
+		if err != nil || !cat.IsActive {
 			return apierr.New(fiber.StatusBadRequest, apierr.ExpenseCategoryUnavailable, "expense category is unavailable")
 		}
+		category = cat
 		categoryID = parsedCategory.String()
+	} else {
+		parsedCurrent, parseErr := uuid.Parse(current.CategoryID)
+		if parseErr == nil {
+			if cat, catErr := h.Store.Category(c.Context(), parsedCurrent); catErr == nil {
+				category = cat
+			} else {
+				category.FieldToggles = DefaultCoreFieldToggles()
+			}
+		} else {
+			category.FieldToggles = DefaultCoreFieldToggles()
+		}
 	}
 	amount := current.EnteredAmount
 	if request.Amount != nil {
@@ -1044,6 +947,29 @@ func (h Handler) update(c fiber.Ctx) error {
 		if err := h.validateSiteExists(c.Context(), siteID); err != nil {
 			return err
 		}
+	}
+	effectiveProvider := current.ProviderID != nil && *current.ProviderID != ""
+	if setProvider {
+		effectiveProvider = providerID != nil
+	}
+	effectiveSite := current.SiteID != nil && *current.SiteID != ""
+	if setSiteID {
+		effectiveSite = siteID != nil
+	}
+	after := CoreFieldPresence{
+		Counterparty: effectiveProvider,
+		Site:         effectiveSite,
+		ItemLines:    len(lines) > 0,
+		Attachment:   current.OriginalFilename != nil && *current.OriginalFilename != "",
+	}
+	set := CoreFieldPresence{
+		Counterparty: setProvider && providerID != nil,
+		Site:         setSiteID && siteID != nil,
+		ItemLines:    setLines && len(lines) > 0,
+		Attachment:   false,
+	}
+	if err := ValidateCategoryCoreFieldsUpdate(category.FieldToggles, after, set); err != nil {
+		return coreFieldToggleError(err)
 	}
 	err = h.Store.UpdateExpense(c.Context(), ExpenseUpdate{
 		ID: id, ExpectedVersion: request.ExpectedVersion, Actor: identity.Subject(c),

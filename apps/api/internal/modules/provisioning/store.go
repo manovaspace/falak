@@ -11,6 +11,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/manovaspace/falak/apps/api/internal/modules/entitlements"
+	"github.com/manovaspace/falak/apps/api/internal/modules/expenses"
 	"github.com/manovaspace/falak/apps/api/internal/modules/identity"
 	"github.com/manovaspace/falak/apps/api/internal/modules/structure"
 	"github.com/manovaspace/falak/apps/api/internal/platform/database"
@@ -140,6 +141,9 @@ func (s *Store) ProvisionOrgWithMetadataCreated(ctx context.Context, orgID uuid.
 	}
 	if _, err := structure.EnsureDefaultSiteTx(orgCtx, tx, orgID); err != nil {
 		return false, fmt.Errorf("ensure default site: %w", err)
+	}
+	if err := expenses.EnsureRestaurantTemplateTx(orgCtx, tx, orgID); err != nil {
+		return false, fmt.Errorf("seed restaurant categories: %w", err)
 	}
 	var wasInserted bool
 	err = tx.QueryRowContext(orgCtx, `
