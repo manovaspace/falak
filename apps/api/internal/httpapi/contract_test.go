@@ -26,6 +26,7 @@ import (
 	"github.com/manovaspace/falak/apps/api/internal/modules/expenses"
 	"github.com/manovaspace/falak/apps/api/internal/modules/identity"
 	"github.com/manovaspace/falak/apps/api/internal/modules/inventory"
+	"github.com/manovaspace/falak/apps/api/internal/modules/structure"
 	"github.com/manovaspace/falak/apps/api/internal/platform/apierr"
 	"github.com/manovaspace/falak/apps/api/internal/platform/migrations"
 	"github.com/manovaspace/falak/apps/api/internal/platform/observability"
@@ -215,6 +216,7 @@ func newContractHarness(t *testing.T) contractHarness {
 		ExpenseStore:   expenses.NewPostgresStore(db, identity.NewClient(identity.NewPostgresAccessStore(db))),
 		AccessStore:    identity.NewPostgresAccessStore(db),
 		InventoryStore: inventory.NewPostgresStore(db, identity.NewClient(identity.NewPostgresAccessStore(db))),
+		StructureStore: structure.NewPostgresStore(db),
 		Branding:       branding.NewStore(db, objects),
 		ObjectStore:    objects,
 		ExpenseMax:     1 << 20,

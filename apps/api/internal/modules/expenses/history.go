@@ -50,6 +50,7 @@ type expenseSnapshot struct {
 	DueOn        *string        `json:"due_on"`
 	AccountID    *string        `json:"account_id"`
 	ProviderID   *string        `json:"provider_id"`
+	SiteID       *string        `json:"site_id"`
 	Extras       map[string]any `json:"extras"`
 	Lines        []snapshotLine `json:"lines"`
 }
@@ -94,6 +95,7 @@ func snapshotOf(r Expense) expenseSnapshot {
 		DueOn:        r.DueOn,
 		AccountID:    canonicalOptionalUUID(r.AccountID),
 		ProviderID:   canonicalOptionalUUID(r.ProviderID),
+		SiteID:       canonicalOptionalUUID(r.SiteID),
 		Extras:       extras,
 		Lines:        lines,
 	}
@@ -203,6 +205,7 @@ func updateFromSnapshot(snapshot expenseSnapshot) (ExpenseUpdate, error) {
 		SetDueOn:         true,
 		SetAccount:       true,
 		SetProviderID:    true,
+		SetSiteID:        true,
 		SetExtras:        true,
 		Extras:           snapshot.Extras,
 		SetLines:         true,
@@ -227,6 +230,13 @@ func updateFromSnapshot(snapshot expenseSnapshot) (ExpenseUpdate, error) {
 			return ExpenseUpdate{}, err
 		}
 		update.ProviderID = &provider
+	}
+	if snapshot.SiteID != nil {
+		site, err := uuid.Parse(*snapshot.SiteID)
+		if err != nil {
+			return ExpenseUpdate{}, err
+		}
+		update.SiteID = &site
 	}
 	update.Lines = make([]ExpenseLine, 0, len(snapshot.Lines))
 	for _, line := range snapshot.Lines {

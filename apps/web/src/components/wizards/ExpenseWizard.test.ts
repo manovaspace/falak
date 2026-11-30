@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { describe, it } from "node:test";
+import { visibleExpenseSites } from "../expenses/ExpenseSiteField";
 
 // Behaviour lives in the wizard itself; these checks pin how it is composed.
 const read = (...segments: string[]) =>
@@ -104,6 +105,32 @@ describe("ExpenseWizard composition", () => {
       wizard.includes("localStorage"),
       false,
       "ExpenseWizard must not read or write expense drafts in localStorage",
+    );
+  });
+
+  it("mounts ExpenseSiteField and hides site controls for single-site organizations", () => {
+    assert.ok(
+      wizard.includes("<ExpenseSiteField"),
+      "ExpenseWizard must render ExpenseSiteField",
+    );
+    assert.deepEqual(visibleExpenseSites([]), []);
+    assert.deepEqual(
+      visibleExpenseSites([{ id: "s1", name: "Main", active: true }]),
+      [],
+    );
+    assert.deepEqual(
+      visibleExpenseSites([
+        { id: "s1", name: "Main", active: true },
+        { id: "s2", name: "Branch", active: false },
+      ]),
+      [],
+    );
+    assert.deepEqual(
+      visibleExpenseSites([
+        { id: "s1", name: "Main", active: true },
+        { id: "s2", name: "Branch", active: true },
+      ]).map((s) => s.id),
+      ["s1", "s2"],
     );
   });
 });

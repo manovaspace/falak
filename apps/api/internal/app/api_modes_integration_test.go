@@ -153,12 +153,13 @@ func newSplitAPIMode(t *testing.T) *apiMode {
 		Context:   context.Background(),
 		BodyLimit: 2 << 20,
 	}, httpapi.RouteDependencies{
-		Database:      fixture.db,
-		ExpenseStore:  expenses.NewPostgresStore(fixture.db, httpIdentity),
-		ObjectStore:   &modeObjectStore{objects: map[string][]byte{}},
-		ExpenseMax:    1 << 20,
-		Authenticator: authenticator,
-		Version:       versioning.GetCurrentIdentity(),
+		Database:       fixture.db,
+		ExpenseStore:   expenses.NewPostgresStore(fixture.db, httpIdentity),
+		StructureStore: structure.NewPostgresStore(fixture.db),
+		ObjectStore:    &modeObjectStore{objects: map[string][]byte{}},
+		ExpenseMax:     1 << 20,
+		Authenticator:  authenticator,
+		Version:        versioning.GetCurrentIdentity(),
 	})
 	server := &modeServer{
 		db:          fixture.db,

@@ -59,6 +59,7 @@ import { useI18n } from "../../lib/i18n";
 import type { ExpenseDraft } from "../../lib/store";
 import { useDebouncedValue } from "../../lib/use-debounced-value";
 import { useDialog } from "../Dialog";
+import { ExpenseSiteField } from "../expenses/ExpenseSiteField";
 import Icon, { type IconName } from "../Icon";
 import { OptionalWheelDatePicker } from "../OptionalWheelDatePicker";
 import { type EntityPickerOption, EntityPickerSheet } from "./EntityPicker";
@@ -149,6 +150,7 @@ export function ExpenseWizard({
   );
   const [accountId, setAccountId] = useState<string>("");
   const [providerId, setProviderId] = useState<string>("");
+  const [siteId, setSiteId] = useState<string>("");
   const [paidAmount, setPaidAmount] = useState<string>("");
   const [paidAll, setPaidAll] = useState<boolean>(false);
   const [dueOn, setDueOn] = useState<string>("");
@@ -201,6 +203,7 @@ export function ExpenseWizard({
     paidAll,
     accountId,
     providerId,
+    siteId,
     dueOn,
     notes,
     hasFile: hasImage,
@@ -285,6 +288,7 @@ export function ExpenseWizard({
     if (mapped.purchaseAt) setPurchaseAt(mapped.purchaseAt);
     setAccountId(mapped.accountId);
     setProviderId(mapped.providerId);
+    setSiteId(mapped.siteId);
     setPaidAmount(mapped.paidAmount);
     setPaidAll(mapped.paidAll);
     setDueOn(mapped.dueOn);
@@ -316,6 +320,7 @@ export function ExpenseWizard({
     paidAll,
     accountId,
     providerId,
+    siteId,
     dueOn,
     notes,
     hasImage,
@@ -514,6 +519,7 @@ export function ExpenseWizard({
         ...(parsedPaid > 0 ? { paidAmount: parsedPaid } : {}),
         ...(accountId ? { accountId } : {}),
         ...(providerId ? { providerId } : {}),
+        ...(siteId ? { siteId } : {}),
         ...(showDueDate && dueOn ? { dueOn } : {}),
         notes: notes.trim() || undefined,
         purchaseAt: purchaseIso,
@@ -1108,6 +1114,16 @@ export function ExpenseWizard({
                   />
                 </Field>
               )}
+
+              {/* Site (shown only for multi-site organizations) */}
+              <ExpenseSiteField
+                id="wizard-expense-site"
+                value={siteId}
+                onChange={(next) => {
+                  markDirty();
+                  setSiteId(next);
+                }}
+              />
 
               {/* Notes */}
               <Field label={t("expenseNotes")} htmlFor="wizard-expense-notes">

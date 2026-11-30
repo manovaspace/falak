@@ -96,6 +96,17 @@ func AllowedLocations(ctx context.Context, permission authorization.Permission) 
 	return authorizer.AllowedScopes(ctx, principal, permission, "location")
 }
 
+// AllowedSites lists the sites where the request principal holds permission, or
+// reports that it is held organization-wide. Callers use it to filter list,
+// export, draft, and summary queries instead of asking Check for every row.
+func AllowedSites(ctx context.Context, permission authorization.Permission) (bool, []string, error) {
+	authorizer, principal, ok := authorizationFromContext(ctx)
+	if !ok {
+		return true, nil, nil
+	}
+	return authorizer.AllowedScopes(ctx, principal, permission, string(ScopeSite))
+}
+
 // RoleReader is the narrow identity port the authenticator needs. A module
 // running beside identity passes the store; a module running as its own service
 // passes the identity client instead.
@@ -281,14 +292,14 @@ func (a Authenticator) MiddlewareAnyScoped(scopes ScopeFunc, permissions ...auth
 }
 
 func (a Authenticator) middleware(scopes ScopeFunc, permissions ...authorization.Permission) fiber.Handler {
-	return a.serve(scopes, false, false, permissions...)
+	return a.serve(scopes, "", false, permissions...)
 }
 
 // MiddlewareAllScoped requires the permission on every scope the request
 // names. A transfer therefore needs it on both its source and destination,
 // unlike MiddlewareScoped, where one matching scope grants the resource.
 func (a Authenticator) MiddlewareAllScoped(scopes ScopeFunc, permission authorization.Permission) fiber.Handler {
-	return a.serve(scopes, false, true, permission)
+	return a.serve(scopes, "", true, permission)
 }
 
 // MiddlewareAnyScopedAcrossLocations checks the permission organization-wide
@@ -296,17 +307,25 @@ func (a Authenticator) MiddlewareAllScoped(scopes ScopeFunc, permission authoriz
 // any location. Handlers use AllowedLocations to narrow the rows to those
 // locations. Write routes must not use it.
 func (a Authenticator) MiddlewareAnyScopedAcrossLocations(scopes ScopeFunc, permissions ...authorization.Permission) fiber.Handler {
-	return a.serve(scopes, true, false, permissions...)
+	return a.serve(scopes, string(ScopeLocation), false, permissions...)
 }
 
-func (a Authenticator) serve(scopes ScopeFunc, acrossLocations, everyScope bool, permissions ...authorization.Permission) fiber.Handler {
+// MiddlewareAnyScopedAcrossSites checks the permission organization-wide first
+// and then, when the request names no site scope, accepts a scoped grant at
+// any site. Handlers narrow lists via AllowedSites and enforce exact record/target
+// site permissions via HasPermissionOn / SiteScope.
+func (a Authenticator) MiddlewareAnyScopedAcrossSites(scopes ScopeFunc, permissions ...authorization.Permission) fiber.Handler {
+	return a.serve(scopes, string(ScopeSite), false, permissions...)
+}
+
+func (a Authenticator) serve(scopes ScopeFunc, acrossScopeType string, everyScope bool, permissions ...authorization.Permission) fiber.Handler {
 	a.UsedPermissions.Record(permissions...)
 	return func(c fiber.Ctx) error {
 		auth, done, err := a.authenticate(c, strings.TrimSpace(c.Get("Authorization")))
 		if done || err != nil {
 			return err
 		}
-		return a.authorize(c, auth, scopes, acrossLocations, everyScope, permissions...)
+		return a.authorize(c, auth, scopes, acrossScopeType, everyScope, permissions...)
 	}
 }
 
@@ -388,7 +407,7 @@ func (a Authenticator) authenticate(c fiber.Ctx, value string) (auth authenticat
 
 // authorize runs one pass's permission check against the authenticated request
 // and attaches the principal to the request.
-func (a Authenticator) authorize(c fiber.Ctx, auth authenticatedRequest, scopes ScopeFunc, acrossLocations, everyScope bool, permissions ...authorization.Permission) error {
+func (a Authenticator) authorize(c fiber.Ctx, auth authenticatedRequest, scopes ScopeFunc, acrossScopeType string, everyScope bool, permissions ...authorization.Permission) error {
 	subject, orgID, roles := auth.subject, auth.orgID, auth.roles
 	if len(roles) == 0 && requiresPermission(permissions) {
 		return apierr.New(fiber.StatusForbidden, apierr.AccessNotAssigned, "Falak access has not been assigned")
@@ -435,9 +454,9 @@ func (a Authenticator) authorize(c fiber.Ctx, auth authenticatedRequest, scopes 
 				break
 			}
 		}
-		if !allowed && acrossLocations && len(resource.Scopes) == 0 && a.Authorizer != nil {
+		if !allowed && acrossScopeType != "" && len(resource.Scopes) == 0 && a.Authorizer != nil {
 			for _, permission := range permissions {
-				all, ids, err := a.Authorizer.AllowedScopes(c.Context(), principal, permission, "location")
+				all, ids, err := a.Authorizer.AllowedScopes(c.Context(), principal, permission, acrossScopeType)
 				if err != nil {
 					return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to check Falak access")
 				}
@@ -570,6 +589,28 @@ func LocationScopes(c fiber.Ctx) []authorization.Scope {
 			continue
 		}
 		scopes = append(scopes, LocationScope(id))
+	}
+	return scopes
+}
+
+// SiteScope is the authorization scope of one organization site.
+func SiteScope(siteID string) authorization.Scope {
+	return authorization.Scope{Type: string(ScopeSite), ID: siteID}
+}
+
+// SiteScopes reads the site id a request carries as its site_id query parameter
+// or :siteID/:site_id path parameter.
+func SiteScopes(c fiber.Ctx) []authorization.Scope {
+	var scopes []authorization.Scope
+	for _, id := range []string{
+		strings.TrimSpace(c.Query("site_id")),
+		strings.TrimSpace(c.Params("siteID")),
+		strings.TrimSpace(c.Params("site_id")),
+	} {
+		if id == "" {
+			continue
+		}
+		scopes = append(scopes, SiteScope(id))
 	}
 	return scopes
 }

@@ -150,6 +150,8 @@ export type Expense = {
   /** Provider the expense was paid to; absent when none was recorded. */
   providerId?: string;
   providerName?: string;
+  /** Owning site; absent when the expense is organization-wide. */
+  siteId?: string;
   /** Absent when the expense was recorded without a photo. */
   originalFilename?: string;
   mediaType?: string;
@@ -174,6 +176,8 @@ export type ExpenseDraft = {
   accountId?: string;
   /** Provider the expense was paid to; optional. */
   providerId?: string;
+  /** Owning site; optional (omit for organization-wide). */
+  siteId?: string;
   quantity?: number;
   quantityUnit?: Expense["quantityUnit"];
   notes?: string;

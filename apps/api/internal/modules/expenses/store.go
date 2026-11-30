@@ -49,11 +49,21 @@ type ExpenseListQuery struct {
 	Offset   int
 }
 
+// SiteScopeFilter narrows list, draft, export, and summary queries to the
+// caller's permitted sites. Restrict=false means organization-wide access.
+// Restrict=true with an empty SiteIDs slice matches zero rows and strictly
+// excludes organization-wide (NULL site_id) records.
+type SiteScopeFilter struct {
+	Restrict bool
+	SiteIDs  []uuid.UUID
+}
+
 // DraftListFilter narrows the open expense drafts returned to a caller.
 type DraftListFilter struct {
 	AuthorOnly bool
 	Author     string
 	StaleOnly  bool
+	SiteScope  SiteScopeFilter
 	PageSize   int
 	Offset     int
 }
@@ -72,6 +82,7 @@ type DraftInsert struct {
 	DueOn            *time.Time
 	AccountID        *string
 	ProviderID       *string
+	SiteID           *string
 	PaidAmount       *string
 	PaymentMethod    *string
 	PaidAt           *time.Time
@@ -110,6 +121,8 @@ type DraftUpdate struct {
 	AccountID        *uuid.UUID
 	SetProviderID    bool
 	ProviderID       *uuid.UUID
+	SetSiteID        bool
+	SiteID           *uuid.UUID
 	SetPaidAmount    bool
 	PaidAmount       *string
 	SetPaymentMethod bool
@@ -146,6 +159,7 @@ type DraftPost struct {
 	DueOn            *time.Time
 	AccountID        *uuid.UUID
 	ProviderID       *uuid.UUID
+	SiteID           *uuid.UUID
 	InitialPayment   *ExpensePaymentInsert
 	Extras           map[string]any
 	Lines            []ExpenseLine
@@ -172,10 +186,11 @@ type ExpenseInsert struct {
 	ObjectKey        *string
 	DueOn            *time.Time
 	InitialPayment   *ExpensePaymentInsert
-	// AccountID and ProviderID are canonical UUID text or nil. The HTTP
-	// layer has already checked that each row is active and in the organization.
+	// AccountID, ProviderID and SiteID are canonical UUID text or nil. The HTTP
+	// layer has already checked that each row is active/valid in the organization.
 	AccountID  *string
 	ProviderID *string
+	SiteID     *string
 	Extras     map[string]any
 	Lines      []ExpenseLine
 	// CreationKey and CreationHash are set together when the create carried an
@@ -212,12 +227,14 @@ type ExpenseUpdate struct {
 	PurchaseAt       time.Time
 	SetDueOn         bool
 	DueOn            *time.Time
-	// SetAccount and SetProviderID distinguish "leave alone" from "clear"
-	// (the field set with a nil value).
+	// SetAccount, SetProviderID and SetSiteID distinguish "leave alone" from
+	// "clear" (the field set with a nil value).
 	SetAccount    bool
 	AccountID     *uuid.UUID
 	SetProviderID bool
 	ProviderID    *uuid.UUID
+	SetSiteID     bool
+	SiteID        *uuid.UUID
 	Extras        map[string]any
 	SetExtras     bool
 	Lines         []ExpenseLine
@@ -238,6 +255,7 @@ type RestoreInput struct {
 // PaymentRecord is a validated payment the store records against one expense.
 type PaymentRecord struct {
 	ExpenseID        string
+	SiteID           *string
 	EnteredAmount    string
 	AmountMinorUnits string
 	Method           string
@@ -302,13 +320,13 @@ type Store interface {
 	// method is scoped to the organization in the context.
 	Accounts(ctx context.Context, filter ReferenceListFilter) ([]Account, error)
 	Account(ctx context.Context, id uuid.UUID) (Account, error)
-	AccountSummary(ctx context.Context, id uuid.UUID) (AccountDetail, error)
+	AccountSummary(ctx context.Context, id uuid.UUID, sites SiteScopeFilter) (AccountDetail, error)
 	InsertAccount(ctx context.Context, input AccountInput) (Account, error)
 	UpdateAccount(ctx context.Context, id uuid.UUID, patch AccountPatch) (Account, error)
 
 	Providers(ctx context.Context, filter ReferenceListFilter) ([]Provider, error)
 	Provider(ctx context.Context, id uuid.UUID) (Provider, error)
-	ProviderSummary(ctx context.Context, id uuid.UUID) (ProviderDetail, error)
+	ProviderSummary(ctx context.Context, id uuid.UUID, sites SiteScopeFilter) (ProviderDetail, error)
 	InsertProvider(ctx context.Context, input ProviderInput) (Provider, error)
 	UpdateProvider(ctx context.Context, id uuid.UUID, patch ProviderPatch) (Provider, error)
 }

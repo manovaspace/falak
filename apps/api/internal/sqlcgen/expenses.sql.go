@@ -25,11 +25,14 @@ SELECT count(*)::bigint AS expense_count,
 FROM expenses.expenses r
 LEFT JOIN LATERAL (SELECT COALESCE(SUM(p.amount_minor_units), 0) AS paid FROM expenses.expense_payments p WHERE p.org_id=r.org_id AND p.expense_id=r.id AND p.voided_at IS NULL) s ON TRUE
 WHERE r.org_id=$1 AND r.account_id=$2 AND r.record_status='posted'
+  AND (NOT $3::boolean OR r.site_id = ANY(string_to_array(NULLIF($4::text, ''), ',')::uuid[]))
 `
 
 type AccountExpenseSummaryParams struct {
-	OrgID     uuid.UUID
-	AccountID uuid.NullUUID
+	OrgID           uuid.UUID
+	AccountID       uuid.NullUUID
+	RestrictSites   bool
+	AllowedSitesCsv string
 }
 
 type AccountExpenseSummaryRow struct {
@@ -46,7 +49,12 @@ type AccountExpenseSummaryRow struct {
 // each expense, as the expense read model derives it; remaining is the total
 // minus paid, never below zero per expense. The store formats the amounts.
 func (q *Queries) AccountExpenseSummary(ctx context.Context, arg AccountExpenseSummaryParams) (AccountExpenseSummaryRow, error) {
-	row := q.db.QueryRowContext(ctx, accountExpenseSummary, arg.OrgID, arg.AccountID)
+	row := q.db.QueryRowContext(ctx, accountExpenseSummary,
+		arg.OrgID,
+		arg.AccountID,
+		arg.RestrictSites,
+		arg.AllowedSitesCsv,
+	)
 	var i AccountExpenseSummaryRow
 	err := row.Scan(
 		&i.ExpenseCount,
@@ -292,8 +300,8 @@ func (q *Queries) InsertAccount(ctx context.Context, arg InsertAccountParams) (I
 }
 
 const insertExpense = `-- name: InsertExpense :exec
-INSERT INTO expenses.expenses(id,org_id,title,category_id,currency_code,denomination_code,entered_amount,amount_minor_units,quantity,quantity_unit,notes,purchase_at,uploader_subject,original_filename,media_type,file_size,object_key,due_on,extras,account_id,provider_id,record_status,posted_at)
-VALUES($1,$2,$3,$4,'IRR','toman',$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,'posted',now())
+INSERT INTO expenses.expenses(id,org_id,title,category_id,currency_code,denomination_code,entered_amount,amount_minor_units,quantity,quantity_unit,notes,purchase_at,uploader_subject,original_filename,media_type,file_size,object_key,due_on,extras,account_id,provider_id,site_id,record_status,posted_at)
+VALUES($1,$2,$3,$4,'IRR','toman',$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,'posted',now())
 `
 
 type InsertExpenseParams struct {
@@ -316,6 +324,7 @@ type InsertExpenseParams struct {
 	Extras           json.RawMessage
 	AccountID        uuid.NullUUID
 	ProviderID       uuid.NullUUID
+	SiteID           uuid.NullUUID
 }
 
 func (q *Queries) InsertExpense(ctx context.Context, arg InsertExpenseParams) error {
@@ -339,6 +348,7 @@ func (q *Queries) InsertExpense(ctx context.Context, arg InsertExpenseParams) er
 		arg.Extras,
 		arg.AccountID,
 		arg.ProviderID,
+		arg.SiteID,
 	)
 	return err
 }
@@ -389,8 +399,8 @@ func (q *Queries) InsertExpenseCategory(ctx context.Context, arg InsertExpenseCa
 }
 
 const insertInitialPayment = `-- name: InsertInitialPayment :exec
-INSERT INTO expenses.expense_payments(id,org_id,expense_id,entered_amount,amount_minor_units,paid_at,method,recorded_by_subject,idempotency_key)
-VALUES($1,$2,$3,$4,$5,$6,$7,$8,NULL)
+INSERT INTO expenses.expense_payments(id,org_id,expense_id,entered_amount,amount_minor_units,paid_at,method,recorded_by_subject,site_id,idempotency_key)
+VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,NULL)
 `
 
 type InsertInitialPaymentParams struct {
@@ -402,6 +412,7 @@ type InsertInitialPaymentParams struct {
 	PaidAt            time.Time
 	Method            string
 	RecordedBySubject string
+	SiteID            uuid.NullUUID
 }
 
 func (q *Queries) InsertInitialPayment(ctx context.Context, arg InsertInitialPaymentParams) error {
@@ -414,6 +425,7 @@ func (q *Queries) InsertInitialPayment(ctx context.Context, arg InsertInitialPay
 		arg.PaidAt,
 		arg.Method,
 		arg.RecordedBySubject,
+		arg.SiteID,
 	)
 	return err
 }
@@ -695,11 +707,14 @@ SELECT count(*)::bigint AS expense_count,
 FROM expenses.expenses r
 LEFT JOIN LATERAL (SELECT COALESCE(SUM(p.amount_minor_units), 0) AS paid FROM expenses.expense_payments p WHERE p.org_id=r.org_id AND p.expense_id=r.id AND p.voided_at IS NULL) s ON TRUE
 WHERE r.org_id=$1 AND r.provider_id=$2 AND r.record_status='posted'
+  AND (NOT $3::boolean OR r.site_id = ANY(string_to_array(NULLIF($4::text, ''), ',')::uuid[]))
 `
 
 type ProviderExpenseSummaryParams struct {
-	OrgID      uuid.UUID
-	ProviderID uuid.NullUUID
+	OrgID           uuid.UUID
+	ProviderID      uuid.NullUUID
+	RestrictSites   bool
+	AllowedSitesCsv string
 }
 
 type ProviderExpenseSummaryRow struct {
@@ -712,7 +727,12 @@ type ProviderExpenseSummaryRow struct {
 }
 
 func (q *Queries) ProviderExpenseSummary(ctx context.Context, arg ProviderExpenseSummaryParams) (ProviderExpenseSummaryRow, error) {
-	row := q.db.QueryRowContext(ctx, providerExpenseSummary, arg.OrgID, arg.ProviderID)
+	row := q.db.QueryRowContext(ctx, providerExpenseSummary,
+		arg.OrgID,
+		arg.ProviderID,
+		arg.RestrictSites,
+		arg.AllowedSitesCsv,
+	)
 	var i ProviderExpenseSummaryRow
 	err := row.Scan(
 		&i.ExpenseCount,

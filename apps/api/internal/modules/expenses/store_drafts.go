@@ -19,7 +19,7 @@ import (
 
 const draftStaleAge = 30 * 24 * time.Hour
 
-const draftSelect = `SELECT r.id,r.record_status,r.title,r.category_id::text,c.name_fa,c.name_en,r.currency_code,r.denomination_code,r.entered_amount::text,r.amount_minor_units::text,r.quantity::text,r.quantity_unit,r.notes,r.purchase_at,r.due_on::text,r.account_id::text,pa.holder_name||' — '||pa.bank_name,r.provider_id::text,rc.name,r.draft_paid_amount::text,r.draft_payment_method,r.draft_paid_at,r.draft_paid_all,r.draft_step,r.uploader_subject,''::text,r.original_filename,r.media_type,r.file_size,r.object_key,r.extras,r.created_at,r.updated_at FROM expenses.expenses r LEFT JOIN expenses.expense_categories c ON c.org_id=r.org_id AND c.id=r.category_id` + expenseReferenceJoins
+const draftSelect = `SELECT r.id,r.record_status,r.title,r.category_id::text,c.name_fa,c.name_en,r.currency_code,r.denomination_code,r.entered_amount::text,r.amount_minor_units::text,r.quantity::text,r.quantity_unit,r.notes,r.purchase_at,r.due_on::text,r.account_id::text,pa.holder_name||' — '||pa.bank_name,r.provider_id::text,rc.name,r.site_id::text,r.draft_paid_amount::text,r.draft_payment_method,r.draft_paid_at,r.draft_paid_all,r.draft_step,r.uploader_subject,''::text,r.original_filename,r.media_type,r.file_size,r.object_key,r.extras,r.created_at,r.updated_at FROM expenses.expenses r LEFT JOIN expenses.expense_categories c ON c.org_id=r.org_id AND c.id=r.category_id` + expenseReferenceJoins
 
 func isDraftStale(createdAt, now time.Time) bool {
 	return now.Sub(createdAt) > draftStaleAge
@@ -35,6 +35,7 @@ func scanDraft(scanner interface{ Scan(...any) error }, now time.Time) (ExpenseD
 		dueOn                                  sql.NullString
 		accountID, accountName                 sql.NullString
 		providerID, providerName               sql.NullString
+		siteID                                 sql.NullString
 		paidAmount, paymentMethod              sql.NullString
 		originalFilename, mediaType, objectKey sql.NullString
 		fileSize                               sql.NullInt64
@@ -46,7 +47,7 @@ func scanDraft(scanner interface{ Scan(...any) error }, now time.Time) (ExpenseD
 		&item.CurrencyCode, &item.Denomination,
 		&enteredAmount, &amountMinor,
 		&quantity, &quantityUnit, &item.Notes, &purchaseAt, &dueOn,
-		&accountID, &accountName, &providerID, &providerName,
+		&accountID, &accountName, &providerID, &providerName, &siteID,
 		&paidAmount, &paymentMethod, &paidAt, &item.PaidAll, &item.Step,
 		&item.UploaderSubject, &item.UploaderName,
 		&originalFilename, &mediaType, &fileSize, &objectKey,
@@ -77,6 +78,7 @@ func scanDraft(scanner interface{ Scan(...any) error }, now time.Time) (ExpenseD
 	item.AccountName = optionalStringPointer(accountName)
 	item.ProviderID = optionalStringPointer(providerID)
 	item.ProviderName = optionalStringPointer(providerName)
+	item.SiteID = optionalStringPointer(siteID)
 	if paidAmount.Valid {
 		trimmed := trimToman(paidAmount.String)
 		item.PaidAmount = &trimmed
@@ -131,6 +133,14 @@ func (s *PostgresStore) ListDrafts(ctx context.Context, filter DraftListFilter) 
 	}
 	if filter.StaleOnly {
 		conditions = append(conditions, "r.created_at < now() - interval '30 days'")
+	}
+	if filter.SiteScope.Restrict {
+		siteIDs := filter.SiteScope.SiteIDs
+		if siteIDs == nil {
+			siteIDs = []uuid.UUID{}
+		}
+		args = append(args, siteIDs)
+		conditions = append(conditions, fmt.Sprintf("r.site_id = ANY($%d::uuid[])", len(args)))
 	}
 	where := " WHERE " + strings.Join(conditions, " AND ")
 
@@ -216,6 +226,10 @@ func (s *PostgresStore) InsertDraft(ctx context.Context, insert DraftInsert) err
 	if err != nil {
 		return err
 	}
+	siteID, err := nullableUUID(insert.SiteID)
+	if err != nil {
+		return err
+	}
 	extras, err := encodeExpenseExtras(insert.Extras)
 	if err != nil {
 		return err
@@ -234,19 +248,19 @@ func (s *PostgresStore) InsertDraft(ctx context.Context, insert DraftInsert) err
 	_, err = tx.ExecContext(ctx, `INSERT INTO expenses.expenses(
 		id, org_id, record_status, posted_at, title, category_id, currency_code, denomination_code,
 		entered_amount, amount_minor_units, quantity, quantity_unit, notes, purchase_at, due_on,
-		account_id, provider_id, draft_paid_amount, draft_payment_method, draft_paid_at, draft_paid_all, draft_step,
+		account_id, provider_id, site_id, draft_paid_amount, draft_payment_method, draft_paid_at, draft_paid_all, draft_step,
 		uploader_subject, original_filename, media_type, file_size, object_key, extras
 	) VALUES (
 		$1, $2, 'draft', NULL, $3, $4, 'IRR', 'toman',
 		$5, $6, $7, $8, $9, $10, $11,
-		$12, $13, $14, $15, $16, $17, $18,
-		$19, $20, $21, $22, $23, $24
+		$12, $13, $14, $15, $16, $17, $18, $19,
+		$20, $21, $22, $23, $24, $25
 	)`,
 		draftID, orgID, nullString(insert.Title), categoryID,
 		nullString(insert.EnteredAmount), nullString(insert.AmountMinorUnits),
 		nullString(insert.Quantity), nullString(insert.QuantityUnit),
 		nullString(insert.Notes), nullTime(insert.PurchaseAt), nullTime(insert.DueOn),
-		accountID, providerID,
+		accountID, providerID, siteID,
 		nullString(insert.PaidAmount), nullString(insert.PaymentMethod), nullTime(insert.PaidAt),
 		insert.PaidAll, insert.Step,
 		insert.UploaderSubject, nullString(insert.OriginalFilename), nullString(insert.MediaType),
@@ -322,6 +336,9 @@ func (s *PostgresStore) UpdateDraft(ctx context.Context, update DraftUpdate) (*s
 	}
 	if update.SetProviderID {
 		addSet("provider_id", optionalUUIDArg(update.ProviderID))
+	}
+	if update.SetSiteID {
+		addSet("site_id", optionalUUIDArg(update.SiteID))
 	}
 	if update.SetPaidAmount {
 		addSet("draft_paid_amount", nullString(update.PaidAmount))
@@ -413,9 +430,10 @@ func (s *PostgresStore) PostDraft(ctx context.Context, post DraftPost) error {
 		due_on=$11,
 		account_id=$12,
 		provider_id=$13,
-		extras=$14,
-		creation_key=$15,
-		creation_hash=$16,
+		site_id=$14,
+		extras=$15,
+		creation_key=$16,
+		creation_hash=$17,
 		draft_paid_amount=NULL,
 		draft_payment_method=NULL,
 		draft_paid_at=NULL,
@@ -427,7 +445,7 @@ func (s *PostgresStore) PostDraft(ctx context.Context, post DraftPost) error {
 		post.EnteredAmount, post.AmountMinorUnits,
 		nullString(post.Quantity), nullString(post.QuantityUnit),
 		nullString(post.Notes), post.PurchaseAt, nullTime(post.DueOn),
-		optionalUUIDArg(post.AccountID), optionalUUIDArg(post.ProviderID),
+		optionalUUIDArg(post.AccountID), optionalUUIDArg(post.ProviderID), optionalUUIDArg(post.SiteID),
 		extras, nullString(post.CreationKey), nullString(post.CreationHash),
 	)
 	if err != nil {
@@ -441,11 +459,15 @@ func (s *PostgresStore) PostDraft(ctx context.Context, post DraftPost) error {
 		return err
 	}
 	if post.InitialPayment != nil {
+		var paymentSite uuid.NullUUID
+		if post.SiteID != nil {
+			paymentSite = uuid.NullUUID{UUID: *post.SiteID, Valid: true}
+		}
 		if err := queries.InsertInitialPayment(ctx, sqlcgen.InsertInitialPaymentParams{
 			ID: uuid.New(), OrgID: nullableOrg(orgID), ExpenseID: post.ID,
 			EnteredAmount: post.InitialPayment.EnteredAmount, AmountMinorUnits: post.InitialPayment.AmountMinorUnits,
 			PaidAt: post.InitialPayment.PaidAt.UTC(), Method: post.InitialPayment.Method,
-			RecordedBySubject: post.Actor,
+			RecordedBySubject: post.Actor, SiteID: paymentSite,
 		}); err != nil {
 			return err
 		}

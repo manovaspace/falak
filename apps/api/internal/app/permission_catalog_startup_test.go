@@ -104,7 +104,7 @@ func TestAllModuleHandlerPermissionReferencesAreInCatalog(t *testing.T) {
 				return true
 			}
 			switch sel.Sel.Name {
-			case "Middleware", "MiddlewareAny", "MiddlewareScoped", "MiddlewareAnyScoped", "MiddlewareAllScoped", "MiddlewareAnyScopedAcrossLocations", "HasPermission", "HasPermissionOn", "HasPermissionOnEvery", "AllowedLocations":
+			case "Middleware", "MiddlewareAny", "MiddlewareScoped", "MiddlewareAnyScoped", "MiddlewareAllScoped", "MiddlewareAnyScopedAcrossLocations", "MiddlewareAnyScopedAcrossSites", "HasPermission", "HasPermissionOn", "HasPermissionOnEvery", "AllowedLocations", "AllowedSites":
 				for _, arg := range call.Args {
 					if ident, ok := arg.(*ast.Ident); ok {
 						if perm, exists := known[ident.Name]; exists && !catalog.Has(perm) {

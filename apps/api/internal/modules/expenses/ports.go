@@ -21,3 +21,9 @@ type InventoryItem struct {
 type ItemPort interface {
 	GetItem(ctx context.Context, itemID uuid.UUID) (*InventoryItem, error)
 }
+
+// SiteReader resolves core organization sites through structure ports without
+// reading structure tables directly (ADR-052, ADR-080).
+type SiteReader interface {
+	StructureSiteExists(ctx context.Context, id uuid.UUID) (bool, error)
+}

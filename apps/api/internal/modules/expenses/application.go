@@ -63,10 +63,11 @@ type CreateExpenseInput struct {
 	Contents            []byte
 	DueOn               *string
 	InitialPayment      *CreatePaymentInput
-	// AccountID and ProviderID are canonical UUID text or nil; the HTTP
-	// layer has already checked that each row is active and in the organization.
+	// AccountID, ProviderID and SiteID are canonical UUID text or nil; the HTTP
+	// layer has already checked that each row is active/valid in the organization.
 	AccountID  *string
 	ProviderID *string
+	SiteID     *string
 	Extras     map[string]any
 	Lines      []ExpenseLine
 	// IdempotencyKey is optional. Trimmed, at most 64 characters. A key makes a
@@ -211,7 +212,7 @@ func (a *ExpenseCreationApplication) Create(ctx context.Context, input CreateExp
 		PurchaseAt: input.PurchaseAt, UploaderSubject: input.UploaderSubject,
 		OriginalFilename: filename, MediaType: mediaType, FileSize: fileSize,
 		ObjectKey: storedKey, DueOn: dueOn, InitialPayment: initialPayment,
-		AccountID: input.AccountID, ProviderID: input.ProviderID,
+		AccountID: input.AccountID, ProviderID: input.ProviderID, SiteID: input.SiteID,
 		Extras: input.Extras, Lines: input.Lines,
 		CreationKey: creationKey, CreationHash: creationHash,
 	}); err != nil {
@@ -273,6 +274,7 @@ func createRequestHash(input CreateExpenseInput, hasFile bool, title, notes *str
 		Quantity: textOrEmpty(input.Quantity), QuantityUnit: textOrEmpty(input.QuantityUnit),
 		Notes: textOrEmpty(notes), PurchaseAt: optionalHashTime(input.RequestedPurchaseAt), DueOn: textOrEmpty(input.DueOn),
 		AccountID: textOrEmpty(input.AccountID), ProviderID: textOrEmpty(input.ProviderID),
+		SiteID: textOrEmpty(input.SiteID),
 		Extras: extras, Lines: lines,
 	}
 	if hasFile {

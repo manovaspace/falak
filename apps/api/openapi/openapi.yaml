@@ -1058,6 +1058,7 @@ paths:
         - $ref: "#/components/parameters/CategoryId"
         - $ref: "#/components/parameters/AccountId"
         - $ref: "#/components/parameters/ProviderId"
+        - $ref: "#/components/parameters/SiteId"
         - $ref: "#/components/parameters/From"
         - $ref: "#/components/parameters/To"
       responses:
@@ -1091,6 +1092,7 @@ paths:
                 lines: { type: string, description: "JSON array of expense lines; requires expense_lines_enabled for the organization" }
                 account_id: { type: string, format: uuid, description: "Active account the expense was paid from; required when paid_amount is positive" }
                 provider_id: { type: string, format: uuid, description: Optional active provider }
+                site_id: { type: string, format: uuid, description: Optional owning site; omit for organization-wide overhead }
                 paid_amount: { type: string, description: Optional first payment as a positive Toman decimal, stored as exact Rial value; zero or omitted records no payment; requires account_id }
                 payment_method: { type: string, enum: [cash, card, transfer, cheque, other], description: Method for paid_amount; defaults to cash and is ignored without paid_amount }
                 paid_at: { type: string, format: date-time, description: Paid-at instant for paid_amount; defaults to purchase_at and is ignored without paid_amount }
@@ -1105,6 +1107,7 @@ paths:
               schema: { $ref: "#/components/schemas/Expense" }
         "400": { $ref: "#/components/responses/ApiError", description: Invalid metadata }
         "403": { $ref: "#/components/responses/ApiError", description: "The expenses_per_month or storage_bytes plan limit is reached; nothing is stored (plan_limit_reached, see PlanLimitError). A suspended or expired subscription also refuses writes (subscription_suspended or subscription_expired)." }
+        "404": { $ref: "#/components/responses/ApiError", description: Site not found (site_not_found) }
         "413": { $ref: "#/components/responses/ApiError", description: File exceeds configured size limit }
         "415": { $ref: "#/components/responses/ApiError", description: Unsupported file content }
   /api/v1/expenses/drafts:
@@ -1153,6 +1156,7 @@ paths:
               schema: { $ref: "#/components/schemas/ExpenseDraft" }
         "400": { $ref: "#/components/responses/ApiError", description: Invalid draft field }
         "403": { $ref: "#/components/responses/ApiError", description: Plan storage limit reached or missing permission }
+        "404": { $ref: "#/components/responses/ApiError", description: Site not found (site_not_found) }
         "413": { $ref: "#/components/responses/ApiError", description: File exceeds configured size limit }
         "415": { $ref: "#/components/responses/ApiError", description: Unsupported file content }
   /api/v1/expenses/drafts/{id}:
@@ -1189,7 +1193,7 @@ paths:
               schema: { $ref: "#/components/schemas/ExpenseDraft" }
         "400": { $ref: "#/components/responses/ApiError", description: Invalid draft field }
         "403": { $ref: "#/components/responses/ApiError", description: Forbidden for non-author without finance.entries.write }
-        "404": { $ref: "#/components/responses/ApiError", description: Draft not found }
+        "404": { $ref: "#/components/responses/ApiError", description: Draft or site not found (site_not_found) }
     delete:
       operationId: deleteExpenseDraft
       summary: Delete an expense draft (author or manager); deletion is audited
@@ -1197,7 +1201,7 @@ paths:
         default: { $ref: "#/components/responses/ApiError" }
         "204": { description: Draft deleted and audited. }
         "403": { $ref: "#/components/responses/ApiError", description: Forbidden for non-author without finance.entries.write }
-        "404": { $ref: "#/components/responses/ApiError", description: Draft not found }
+        "404": { $ref: "#/components/responses/ApiError", description: Draft or site not found (site_not_found) }
   /api/v1/expenses/drafts/{id}/file:
     parameters:
       - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
@@ -1233,7 +1237,7 @@ paths:
               schema: { $ref: "#/components/schemas/Expense" }
         "400": { $ref: "#/components/responses/ApiError", description: Validation failed for posting }
         "403": { $ref: "#/components/responses/ApiError", description: Plan limit reached or missing permission }
-        "404": { $ref: "#/components/responses/ApiError", description: Draft not found }
+        "404": { $ref: "#/components/responses/ApiError", description: Draft or site not found (site_not_found) }
         "409": { $ref: "#/components/responses/ApiError", description: Idempotency key conflict }
   /api/v1/expenses/export.csv:
     get:
@@ -1248,6 +1252,7 @@ paths:
         - $ref: "#/components/parameters/CategoryId"
         - $ref: "#/components/parameters/AccountId"
         - $ref: "#/components/parameters/ProviderId"
+        - $ref: "#/components/parameters/SiteId"
         - $ref: "#/components/parameters/From"
         - $ref: "#/components/parameters/To"
       responses:
@@ -1285,6 +1290,7 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Expense" }
+        "404": { $ref: "#/components/responses/ApiError", description: Expense or site not found (site_not_found) }
         "409": { $ref: "#/components/responses/ApiError", description: "Stale expected_version (expense_version_conflict), or the new total is less than the amount already paid" }
   /api/v1/expenses/{id}/payments:
     parameters:
@@ -1308,7 +1314,7 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/ExpensePayment" }
         "400": { $ref: "#/components/responses/ApiError", description: "Invalid expense ID, amount, method, reference, note, or idempotency key" }
-        "404": { $ref: "#/components/responses/ApiError", description: Expense not found }
+        "404": { $ref: "#/components/responses/ApiError", description: Expense or site not found (site_not_found) }
         "409": { $ref: "#/components/responses/ApiError", description: "Payment exceeds the remaining total, or the idempotency key belongs to another expense" }
   /api/v1/expenses/{id}/payments/{paymentId}/void:
     parameters:
@@ -3077,6 +3083,11 @@ components:
       in: query
       description: Filter by provider UUID; only expenses paid to that provider.
       schema: { type: string, format: uuid }
+    SiteId:
+      name: site_id
+      in: query
+      description: Filter by site UUID; only expenses belonging to that site.
+      schema: { type: string, format: uuid }
     ItemId:
       name: item_id
       in: query
@@ -3553,6 +3564,7 @@ components:
         account_name: { type: [string, "null"], description: "Holder name and bank name of the account, joined by an em dash; null when none is named" }
         provider_id: { type: [string, "null"], format: uuid, description: "Provider the expense was paid to; null when none is named" }
         provider_name: { type: [string, "null"], description: "Name of the provider; null when none is named" }
+        site_id: { type: [string, "null"], format: uuid, description: "Owning site UUID; null when organization-wide" }
         paid_entered_amount: { type: string, description: Paid Toman decimal derived from the unvoided ledger }
         paid_minor_units: { type: string, description: Paid Rial value derived from the unvoided ledger }
         remaining_entered_amount: { type: string, description: Remaining Toman decimal; never negative }
@@ -3590,6 +3602,7 @@ components:
       properties:
         id: { type: string, format: uuid }
         expense_id: { type: string, format: uuid }
+        site_id: { type: [string, "null"], format: uuid, description: "Owning site UUID; null when organization-wide" }
         entered_amount: { type: string, description: Toman decimal exactly as recorded }
         amount_minor_units: { type: string, description: Exact Rial value }
         paid_at: { type: string, format: date-time }
@@ -3622,6 +3635,7 @@ components:
         reference: { type: [string, "null"], maxLength: 120 }
         note: { type: [string, "null"], maxLength: 1000 }
         idempotency_key: { type: [string, "null"], maxLength: 64, description: Reuse across retries so a replayed request returns the recorded payment instead of a second one }
+        site_id: { type: [string, "null"], format: uuid, description: "Optional site override for the payment; defaults to the expense site" }
     VoidExpensePaymentInput:
       type: object
       required: [reason]
@@ -3640,6 +3654,7 @@ components:
         due_on: { type: [string, "null"], description: "Absent keeps the current due date; null or an empty string clears it; otherwise YYYY-MM-DD" }
         account_id: { type: [string, "null"], format: uuid, description: "Absent keeps the current account; null or an empty string clears it, which is refused while payments are recorded" }
         provider_id: { type: [string, "null"], format: uuid, description: "Absent keeps the current provider; null or an empty string clears it" }
+        site_id: { type: [string, "null"], format: uuid, description: "Absent keeps the current site; null or an empty string clears it (organization-wide)" }
         extras: { type: object, additionalProperties: true, description: "Absent keeps the current extras; unknown keys are rejected" }
         lines: { type: array, items: { $ref: "#/components/schemas/ExpenseLineInput" }, description: "Absent keeps the current lines; requires expense_lines_enabled" }
         expected_version: { type: integer, minimum: 1, description: "Version the edit was made from. When sent, an edit against a different version is refused with expense_version_conflict (409)" }
@@ -3706,6 +3721,7 @@ components:
         account_name: { type: [string, "null"] }
         provider_id: { type: [string, "null"], format: uuid }
         provider_name: { type: [string, "null"] }
+        site_id: { type: [string, "null"], format: uuid }
         paid_amount: { type: [string, "null"] }
         payment_method: { type: [string, "null"], enum: [cash, card, transfer, cheque, other, null] }
         paid_at: { type: [string, "null"], format: date-time }
@@ -3747,6 +3763,7 @@ components:
         due_on: { type: [string, "null"] }
         account_id: { type: [string, "null"], format: uuid }
         provider_id: { type: [string, "null"], format: uuid }
+        site_id: { type: [string, "null"], format: uuid }
         paid_amount: { type: [string, "null"] }
         payment_method: { type: [string, "null"], enum: [cash, card, transfer, cheque, other, null] }
         paid_at: { type: [string, "null"], format: date-time }
@@ -3768,6 +3785,7 @@ components:
         due_on: { type: string }
         account_id: { type: string, format: uuid }
         provider_id: { type: string, format: uuid }
+        site_id: { type: string, format: uuid }
         paid_amount: { type: string }
         payment_method: { type: string, enum: [cash, card, transfer, cheque, other] }
         paid_at: { type: string, format: date-time }

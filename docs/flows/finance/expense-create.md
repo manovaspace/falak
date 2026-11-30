@@ -30,6 +30,7 @@ Record a purchase with its receipt photo, its amount, and whatever I have alread
    - «تامین‌کننده» (provider). Picker with «بدون تامین‌کننده». «افزودن تامین‌کننده» adds one inline.
    - «پرداخت‌شده» (paid), in «تومان». The checkbox «تسویه کامل» (paid in full) sets paid to the amount and follows later amount edits. Typing in paid clears the checkbox.
    - «تاریخ سررسید» (due date). Shown only while amount > 0 and paid < amount.
+   - «مرکز» (site). Shown only when the organization has more than one active site; defaults to «کل کسب‌وکار» (organization-wide overhead).
    - «توضیحات و اقلام» (notes). Optional.
 3. Tap «ثبت» (Record). It is disabled until: amount > 0, a category is set, paid is not above amount, and an account is set when paid > 0.
 4. Success shows «خرید جا گرفت و ذخیره شد!» with «بازگشت به خانه» (Return home), which closes the wizard. The list refreshes.
@@ -57,6 +58,7 @@ Record a purchase with its receipt photo, its amount, and whatever I have alread
 - Draft: saved on the server (`POST /api/v1/expenses/drafts` then debounced `PUT /api/v1/expenses/drafts/:id` 400 ms after a change), including optional attachment upload and `draft_step`. Empty drafts are not saved. Opening the wizard auto-loads the author's latest server draft across reloads and devices; confirming posts the draft (`POST /api/v1/expenses/drafts/:id/post`). Drafts are excluded from balances, summaries, reports, exports, and payment allocation.
 - Closing (X) with no photo, no amount and no title closes at once and deletes any server draft (`DELETE /api/v1/expenses/drafts/:id`), even if notes, account or provider were typed. Otherwise «از این عملیات خارج می‌شوید؟» asks first. «خروج از عملیات» deletes the server draft.
 - The account and provider pickers list active rows only. An inline add selects the new row.
+- Multi-site organizations (`activeSites.length > 1`) see the optional «مرکز» selector with «کل کسب‌وکار» (null `site_id`) and each active site; single-site organizations see no site field. Site-scoped callers may create drafts and expenses only for their permitted sites.
 - With a photo attached, the photo step shows a notice about future OCR («در نسخه آینده، موتور هوشمند...»). No extraction runs in code.
 - Confirm dialogs and exit prompts: cancel first, action last, like sheet footers (D: 2026-11-24, manovaspace/falak#414).
 

@@ -37,6 +37,10 @@ type paymentStore struct {
 	err error
 }
 
+func (s paymentStore) Expense(_ context.Context, id string) (Expense, *string, error) {
+	return Expense{ID: id}, nil, nil
+}
+
 func (s paymentStore) RecordPayment(context.Context, PaymentRecord) (Payment, error) {
 	return Payment{}, s.err
 }

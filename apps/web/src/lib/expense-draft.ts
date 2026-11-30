@@ -24,6 +24,7 @@ export type ExpenseWizardDraft = {
   paidAll: boolean;
   accountId: string;
   providerId: string;
+  siteId: string;
   dueOn: string;
   notes: string;
   hasFile: boolean;
@@ -40,6 +41,7 @@ export function isEmptyExpenseDraft(draft: ExpenseWizardDraft): boolean {
     !draft.paidAmount.trim() &&
     !draft.accountId &&
     !draft.providerId &&
+    !draft.siteId &&
     !draft.dueOn &&
     !draft.hasFile
   );
@@ -60,6 +62,7 @@ export function draftFromApi(api: ApiExpenseDraft): ExpenseWizardDraft {
     paidAll: api.paid_all,
     accountId: api.account_id ?? "",
     providerId: api.provider_id ?? "",
+    siteId: api.site_id ?? "",
     dueOn: api.due_on ?? "",
     notes: api.notes ?? "",
     hasFile: Boolean(api.original_filename),
@@ -92,6 +95,7 @@ export function draftToJsonInput(
     purchase_at: normalizePurchaseInstant(draft.purchaseAt) || null,
     account_id: draft.accountId || null,
     provider_id: draft.providerId || null,
+    site_id: draft.siteId || null,
     paid_amount: paidNum > 0 ? String(paidNum) : null,
     payment_method: paidNum > 0 ? "cash" : null,
     paid_all: draft.paidAll,
@@ -116,6 +120,7 @@ export function draftToMultipartInput(
     purchase_at: normalizePurchaseInstant(draft.purchaseAt),
     account_id: draft.accountId,
     provider_id: draft.providerId,
+    site_id: draft.siteId,
     paid_amount: paidNum > 0 ? String(paidNum) : "",
     ...(paidNum > 0 ? { payment_method: "cash" as const } : {}),
     paid_all: draft.paidAll,
@@ -137,6 +142,7 @@ export function draftToPostInput(
     purchase_at: normalizePurchaseInstant(draft.purchaseAt) || null,
     account_id: draft.accountId || null,
     provider_id: draft.providerId || null,
+    site_id: draft.siteId || null,
     paid_amount: paidNum > 0 ? String(paidNum) : null,
     payment_method: paidNum > 0 ? "cash" : null,
     due_on: showDueDate && draft.dueOn ? draft.dueOn : null,
