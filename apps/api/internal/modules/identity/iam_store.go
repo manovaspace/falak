@@ -53,8 +53,45 @@ func (s *PostgresAccessStore) CreateRoleDefinition(ctx context.Context, role Rol
 	if err := lockIAMTx(ctx, tx, org); err != nil {
 		return err
 	}
-	queries := sqlcgen.New(tx)
+	if err := insertRoleDefinitionTx(ctx, tx, org, role, actor, role); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
 
+// CloneRoleDefinition creates a custom role from an existing role's permissions
+// and records cloned_from in the role.created audit snapshot.
+func (s *PostgresAccessStore) CloneRoleDefinition(ctx context.Context, sourceKey string, role RoleDefinition, actor string) error {
+	org := orgID(ctx)
+	tx, err := database.BeginTx(ctx, s.db, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	if err := lockIAMTx(ctx, tx, org); err != nil {
+		return err
+	}
+	if _, err := sqlcgen.New(tx).GetAuthorizationRole(ctx, sqlcgen.GetAuthorizationRoleParams{OrgID: org, Key: sourceKey}); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return ErrRoleNotFound
+		}
+		return err
+	}
+	after := map[string]any{
+		"key":         role.Key,
+		"name":        role.Name,
+		"system":      false,
+		"permissions": role.Permissions,
+		"cloned_from": sourceKey,
+	}
+	if err := insertRoleDefinitionTx(ctx, tx, org, role, actor, after); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+func insertRoleDefinitionTx(ctx context.Context, tx *sql.Tx, org uuid.UUID, role RoleDefinition, actor string, after any) error {
+	queries := sqlcgen.New(tx)
 	rows, err := queries.CreateAuthorizationRole(ctx, sqlcgen.CreateAuthorizationRoleParams{
 		OrgID: org, Key: role.Key, Name: role.Name,
 	})
@@ -71,16 +108,13 @@ func (s *PostgresAccessStore) CreateRoleDefinition(ctx context.Context, role Rol
 			return err
 		}
 	}
-	if err := InsertAuditTx(ctx, tx, org, AuditEntry{
+	return InsertAuditTx(ctx, tx, org, AuditEntry{
 		ActorSubject: actor,
 		Action:       AuditActionRoleCreated,
 		TargetType:   "role",
 		TargetID:     role.Key,
-		After:        role,
-	}); err != nil {
-		return err
-	}
-	return tx.Commit()
+		After:        after,
+	})
 }
 
 // UpdateRoleDefinition replaces the name and permission set of a custom role.
@@ -172,6 +206,66 @@ func (s *PostgresAccessStore) DeleteRoleDefinition(ctx context.Context, key, act
 	if assignments > 0 {
 		return ErrRoleInUse
 	}
+	if err := deleteCustomRoleTx(ctx, tx, queries, org, key, actor, nil, ""); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+// DeleteRoleDefinitionWithMove atomically moves every assignment on key to
+// moveTo (deduplicating conflicts), deletes the custom role, and writes audit
+// rows for every moved assignment and the deleted role.
+func (s *PostgresAccessStore) DeleteRoleDefinitionWithMove(ctx context.Context, key, moveTo, actor string) error {
+	org := orgID(ctx)
+	tx, err := database.BeginTx(ctx, s.db, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	if err := lockIAMTx(ctx, tx, org); err != nil {
+		return err
+	}
+	queries := sqlcgen.New(tx)
+
+	role, err := queries.GetAuthorizationRole(ctx, sqlcgen.GetAuthorizationRoleParams{OrgID: org, Key: key})
+	switch {
+	case errors.Is(err, sql.ErrNoRows):
+		return ErrRoleNotFound
+	case err != nil:
+		return err
+	case role.System:
+		return ErrRoleSystem
+	}
+	targetRole, err := roleDefinitionTx(ctx, tx, org, moveTo)
+	switch {
+	case errors.Is(err, sql.ErrNoRows):
+		return ErrRoleNotFound
+	case err != nil:
+		return err
+	}
+
+	existing, err := assignmentsForRoleTx(ctx, tx, org, key)
+	if err != nil {
+		return err
+	}
+	for _, entry := range existing {
+		if err := validateRoleScopeSupport([]RoleDefinition{targetRole}, moveTo, entry.ScopeType); err != nil {
+			return err
+		}
+	}
+	if len(existing) > 0 {
+		if err := moveRoleAssignmentsTx(ctx, tx, org, key, moveTo, actor, existing); err != nil {
+			return err
+		}
+	}
+	after := map[string]any{"moved_to": moveTo, "moved_count": len(existing)}
+	if err := deleteCustomRoleTx(ctx, tx, queries, org, key, actor, after, "moved to "+moveTo); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+func deleteCustomRoleTx(ctx context.Context, tx *sql.Tx, queries *sqlcgen.Queries, org uuid.UUID, key, actor string, after any, reason string) error {
 	before, err := roleDefinitionTx(ctx, tx, org, key)
 	if err != nil {
 		return err
@@ -186,16 +280,95 @@ func (s *PostgresAccessStore) DeleteRoleDefinition(ctx context.Context, key, act
 	if rows == 0 {
 		return ErrRoleNotFound
 	}
-	if err := InsertAuditTx(ctx, tx, org, AuditEntry{
+	return InsertAuditTx(ctx, tx, org, AuditEntry{
 		ActorSubject: actor,
 		Action:       AuditActionRoleDeleted,
 		TargetType:   "role",
 		TargetID:     key,
 		Before:       before,
-	}); err != nil {
+		After:        after,
+		Reason:       reason,
+	})
+}
+
+func moveRoleAssignmentsTx(ctx context.Context, tx *sql.Tx, org uuid.UUID, fromRole, toRole, actor string, existing []AssignmentEntry) error {
+	rows, err := tx.QueryContext(ctx, `
+		INSERT INTO identity.role_assignments (org_id, subject, role_key, scope_type, scope_id)
+		SELECT org_id, subject, $3, scope_type, scope_id
+		FROM identity.role_assignments
+		WHERE org_id = $1 AND role_key = $2
+		ON CONFLICT (org_id, subject, role_key, scope_type, scope_id) DO NOTHING
+		RETURNING id, subject, role_key, scope_type, scope_id`, org, fromRole, toRole)
+	if err != nil {
 		return err
 	}
-	return tx.Commit()
+	var granted []AssignmentEntry
+	for rows.Next() {
+		var entry AssignmentEntry
+		if err := rows.Scan(&entry.ID, &entry.Subject, &entry.Role, &entry.ScopeType, &entry.ScopeID); err != nil {
+			_ = rows.Close()
+			return err
+		}
+		granted = append(granted, entry)
+	}
+	if err := rows.Err(); err != nil {
+		_ = rows.Close()
+		return err
+	}
+	_ = rows.Close()
+
+	if _, err := tx.ExecContext(ctx, `DELETE FROM identity.role_assignments WHERE org_id = $1 AND role_key = $2`, org, fromRole); err != nil {
+		return err
+	}
+	for _, entry := range existing {
+		if err := InsertAuditTx(ctx, tx, org, AuditEntry{
+			ActorSubject: actor,
+			Action:       AuditActionAssignmentRevoked,
+			TargetType:   "assignment",
+			TargetID:     entry.ID.String(),
+			Before:       entry,
+			Reason:       "moved to " + toRole,
+		}); err != nil {
+			return err
+		}
+	}
+	for _, entry := range granted {
+		if err := InsertAuditTx(ctx, tx, org, AuditEntry{
+			ActorSubject: actor,
+			Action:       AuditActionAssignmentGranted,
+			TargetType:   "assignment",
+			TargetID:     entry.ID.String(),
+			After:        entry,
+			Reason:       "moved from " + fromRole,
+		}); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func assignmentsForRoleTx(ctx context.Context, tx *sql.Tx, org uuid.UUID, roleKey string) ([]AssignmentEntry, error) {
+	rows, err := tx.QueryContext(ctx, `
+		SELECT id, subject, role_key, scope_type, scope_id
+		FROM identity.role_assignments
+		WHERE org_id = $1 AND role_key = $2
+		ORDER BY subject, scope_type, scope_id`, org, roleKey)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	var entries []AssignmentEntry
+	for rows.Next() {
+		var entry AssignmentEntry
+		if err := rows.Scan(&entry.ID, &entry.Subject, &entry.Role, &entry.ScopeType, &entry.ScopeID); err != nil {
+			return nil, err
+		}
+		entries = append(entries, entry)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return entries, nil
 }
 
 // ListRoleAssignmentEntries returns every grant for one subject.

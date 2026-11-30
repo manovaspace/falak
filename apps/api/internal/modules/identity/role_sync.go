@@ -13,14 +13,17 @@ import (
 )
 
 var systemRoleNames = map[string]string{
-	string(RoleDeveloper):  "Developer",
-	string(RoleOwner):      "Owner",
-	string(RoleAdmin):      "Admin",
-	string(RoleSupervisor): "Supervisor",
-	string(RoleStaff):      "Staff",
+	string(RoleDeveloper):   "Developer",
+	string(RoleOwner):       "Owner",
+	string(RoleAdmin):       "Admin",
+	string(RoleSiteManager): "Site manager",
+	string(RoleAccountant):  "Accountant",
+	string(RoleCashier):     "Cashier",
+	string(RoleSupervisor):  "Supervisor",
+	string(RoleStaff):       "Staff",
 }
 
-// SyncSystemRoles upserts the five system roles from code into every
+// SyncSystemRoles upserts the eight system roles from code into every
 // organization that already owns an identity row. It also includes the given
 // default organization so a fresh deployment has roles before its first
 // assignment. Every write is idempotent, so it is safe to call from
@@ -88,7 +91,7 @@ func uniqueOrganizations(orgs []uuid.UUID) []uuid.UUID {
 	return result
 }
 
-// SyncOrganizationRolesTx writes the five system roles and their permissions for
+// SyncOrganizationRolesTx writes the eight system roles and their permissions for
 // one organization inside the caller's transaction. Event-driven provisioning
 // uses it so the roles, the default entitlements and the provisioning row
 // commit together. It is idempotent and safe to call twice.

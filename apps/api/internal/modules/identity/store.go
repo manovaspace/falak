@@ -27,8 +27,10 @@ type AccessStore interface {
 	// scoped to the organization in ctx.
 	ListRoleDefinitions(ctx context.Context) ([]RoleDefinition, error)
 	CreateRoleDefinition(ctx context.Context, role RoleDefinition, actor string) error
+	CloneRoleDefinition(ctx context.Context, sourceKey string, role RoleDefinition, actor string) error
 	UpdateRoleDefinition(ctx context.Context, key, name string, permissions []authorization.Permission, actor string) error
 	DeleteRoleDefinition(ctx context.Context, key, actor string) error
+	DeleteRoleDefinitionWithMove(ctx context.Context, key, moveTo, actor string) error
 	ListRoleAssignmentEntries(ctx context.Context, subject string) ([]AssignmentEntry, error)
 	// GetRoleAssignmentEntry reads one grant by id. An id outside the
 	// organization in ctx returns ErrAssignmentNotFound.

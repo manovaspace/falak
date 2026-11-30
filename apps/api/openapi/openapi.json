@@ -2340,7 +2340,7 @@
             "type": "string"
           },
           "role": {
-            "description": "Open set: a system role key (developer, owner, admin, supervisor, staff) or a custom role key of the organization",
+            "description": "Open set: a system role key (developer, owner, admin, site_manager, accountant, cashier, supervisor, staff) or a custom role key of the organization",
             "type": "string"
           },
           "scope": {
@@ -2598,6 +2598,24 @@
           "name",
           "system",
           "permissions"
+        ],
+        "type": "object"
+      },
+      "IamRoleCloneInput": {
+        "properties": {
+          "key": {
+            "maxLength": 64,
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 120,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "name"
         ],
         "type": "object"
       },
@@ -9013,27 +9031,43 @@
     "/api/v1/iam/roles/{key}": {
       "delete": {
         "operationId": "deleteIamRole",
+        "parameters": [
+          {
+            "description": "Target role key to reassign existing holders to before deleting this role",
+            "in": "query",
+            "name": "move_to",
+            "required": false,
+            "schema": {
+              "maxLength": 64,
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "204": {
             "description": "Role deleted."
           },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Codes: invalid_role when move_to matches the deleted role, invalid_scope when an existing assignment scope is unsupported by move_to"
+          },
           "403": {
             "$ref": "#/components/responses/ApiError",
-            "description": "iam.roles.manage is required"
+            "description": "iam.roles.manage is required, or role_escalation when moving holders to a role the caller cannot grant"
           },
           "404": {
             "$ref": "#/components/responses/ApiError",
-            "description": "role_not_found when the role is not in this organization"
+            "description": "role_not_found when the role or move_to target is not in this organization"
           },
           "409": {
             "$ref": "#/components/responses/ApiError",
-            "description": "Codes: system_role for a system role, role_in_use while the role is still assigned"
+            "description": "Codes: system_role for a system role, role_in_use while the role is still assigned and move_to is omitted"
           },
           "default": {
             "$ref": "#/components/responses/ApiError"
           }
         },
-        "summary": "Delete an unassigned custom role"
+        "summary": "Delete a custom role, optionally moving holders to another role"
       },
       "parameters": [
         {
@@ -9090,6 +9124,64 @@
           }
         },
         "summary": "Change a custom role's name or permissions"
+      }
+    },
+    "/api/v1/iam/roles/{key}/clone": {
+      "parameters": [
+        {
+          "in": "path",
+          "name": "key",
+          "required": true,
+          "schema": {
+            "maxLength": 64,
+            "type": "string"
+          }
+        }
+      ],
+      "post": {
+        "operationId": "cloneIamRole",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IamRoleCloneInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IamRole"
+                }
+              }
+            },
+            "description": "Cloned custom role."
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "invalid_role when key or name is invalid"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "iam.roles.manage is required, or role_escalation when the caller cannot grant every cloned permission"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "role_not_found when the source role is not in this organization"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "role_exists when a role with this key already exists"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Clone a system or custom role into a new custom role"
       }
     },
     "/api/v1/inventory/field-config": {

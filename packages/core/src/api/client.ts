@@ -33,6 +33,7 @@ import type {
   IamAuditPage,
   IamPermissionGroup,
   IamRole,
+  IamRoleCloneInput,
   IamRoleInput,
   IamRoleUpdate,
   InventoryBalance,
@@ -89,6 +90,7 @@ import type {
 } from "./generated";
 import {
   changePassword,
+  cloneIamRole,
   completeGoogleLink,
   createAccount,
   createCategory,
@@ -757,6 +759,17 @@ export class OpsApiClient {
     return this.read(createIamRole({ client: this.sdkClient, body: input }));
   }
 
+  /** Clones a system or custom role into a new custom role. */
+  cloneIamRole(sourceKey: string, input: IamRoleCloneInput): Promise<IamRole> {
+    return this.read(
+      cloneIamRole({
+        client: this.sdkClient,
+        path: { key: sourceKey },
+        body: input,
+      }),
+    );
+  }
+
   /** Renames a custom role or replaces its permissions. System roles stay read-only (409). */
   updateIamRole(key: string, input: IamRoleUpdate): Promise<IamRole> {
     return this.read(
@@ -764,9 +777,15 @@ export class OpsApiClient {
     );
   }
 
-  /** Deletes an unassigned custom role; a role still in use returns 409. */
-  deleteIamRole(key: string): Promise<void> {
-    return this.read(deleteIamRole({ client: this.sdkClient, path: { key } }));
+  /** Deletes a custom role; optionally moves existing holders to moveTo first. */
+  deleteIamRole(key: string, moveTo?: string): Promise<void> {
+    return this.read(
+      deleteIamRole({
+        client: this.sdkClient,
+        path: { key },
+        query: moveTo ? { move_to: moveTo } : undefined,
+      }),
+    );
   }
 
   /** The grants held by one subject, with their optional location scope. */

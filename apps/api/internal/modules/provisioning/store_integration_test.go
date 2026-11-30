@@ -202,7 +202,7 @@ func provisioningCounts(t *testing.T, db *sql.DB, orgID uuid.UUID) counts {
 }
 
 func systemRoleKeys() []string {
-	return []string{"admin", "developer", "owner", "staff", "supervisor"}
+	return []string{"accountant", "admin", "cashier", "developer", "owner", "site_manager", "staff", "supervisor"}
 }
 
 func insertAssignment(t *testing.T, db *sql.DB, orgID uuid.UUID, subject, role string) {

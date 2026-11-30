@@ -101,14 +101,17 @@ Orbit Auth owns authentication and signs access tokens. Falak stores Orbit subje
 
 | Role | Permissions |
 | --- | --- |
-| Developer | Everything, including assigning Admin and Developer roles |
+| Developer | Manova-only (`system.manage` plus all permissions, including assigning Admin and Developer roles; hidden from tenant role editor) |
 | Owner | Admin, plus `users.admins.manage` (assign admin and developer roles) and `settings.modules.manage` (turn modules on or off) |
 | Admin | User/role assignment (not Admin or Developer), catalog management, inventory workflows, expenses and exports |
+| Site manager | Finance entries/payments/history, inventory catalog read/balances/adjustments/movements, site-scoped assignment management, IAM role reads, sites read |
+| Accountant | Finance entries/export/payments/categories/history/restore, reports read, sites read. No IAM or user management |
+| Cashier | Finance entries read/write, sites read |
 | Supervisor | Inventory workflows, adjustments and all movements. No expenses or user management |
 | Staff | Permitted inventory workflows on own movements. No expenses or user management |
 
-The source of truth is `apps/api/internal/modules/identity/permissions.go`. The
-database check constraint in migration 00009 must match it. Dev accounts and
+The source of truth is `apps/api/internal/modules/identity/permissions.go` (eight
+code-seeded system roles synced by `SyncSystemRoles`). Dev accounts and
 seed data are described in `apps/api/docs/dev-data.md`.
 
 The first Admin of tenant #1 (Fryto) is bootstrapped with `go run ./cmd/assign-role -subject <orbit-subject> -role admin` from `apps/api`, after migrations. Users sign in through Orbit Auth once; their verified subject appears in Settings as pending. Admins can assign or revoke roles there. A signed-in Orbit account without a Falak role can see only the pending-access screen.

@@ -2229,13 +2229,38 @@ paths:
         "409": { $ref: "#/components/responses/ApiError", description: "system_role when the role is a system role" }
     delete:
       operationId: deleteIamRole
-      summary: Delete an unassigned custom role
+      summary: Delete a custom role, optionally moving holders to another role
+      parameters:
+        - { name: move_to, in: query, required: false, schema: { type: string, maxLength: 64 }, description: "Target role key to reassign existing holders to before deleting this role" }
       responses:
         default: { $ref: "#/components/responses/ApiError" }
         "204": { description: Role deleted. }
-        "403": { $ref: "#/components/responses/ApiError", description: iam.roles.manage is required }
-        "404": { $ref: "#/components/responses/ApiError", description: "role_not_found when the role is not in this organization" }
-        "409": { $ref: "#/components/responses/ApiError", description: "Codes: system_role for a system role, role_in_use while the role is still assigned" }
+        "400": { $ref: "#/components/responses/ApiError", description: "Codes: invalid_role when move_to matches the deleted role, invalid_scope when an existing assignment scope is unsupported by move_to" }
+        "403": { $ref: "#/components/responses/ApiError", description: "iam.roles.manage is required, or role_escalation when moving holders to a role the caller cannot grant" }
+        "404": { $ref: "#/components/responses/ApiError", description: "role_not_found when the role or move_to target is not in this organization" }
+        "409": { $ref: "#/components/responses/ApiError", description: "Codes: system_role for a system role, role_in_use while the role is still assigned and move_to is omitted" }
+  /api/v1/iam/roles/{key}/clone:
+    parameters:
+      - { name: key, in: path, required: true, schema: { type: string, maxLength: 64 } }
+    post:
+      operationId: cloneIamRole
+      summary: Clone a system or custom role into a new custom role
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/IamRoleCloneInput" }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "201":
+          description: Cloned custom role.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/IamRole" }
+        "400": { $ref: "#/components/responses/ApiError", description: "invalid_role when key or name is invalid" }
+        "403": { $ref: "#/components/responses/ApiError", description: "iam.roles.manage is required, or role_escalation when the caller cannot grant every cloned permission" }
+        "404": { $ref: "#/components/responses/ApiError", description: "role_not_found when the source role is not in this organization" }
+        "409": { $ref: "#/components/responses/ApiError", description: "role_exists when a role with this key already exists" }
   /api/v1/iam/assignments:
     get:
       operationId: listIamAssignments
@@ -3796,6 +3821,12 @@ components:
         key: { type: string, maxLength: 64 }
         name: { type: string, minLength: 1, maxLength: 120 }
         permissions: { type: array, items: { type: string } }
+    IamRoleCloneInput:
+      type: object
+      required: [key, name]
+      properties:
+        key: { type: string, maxLength: 64 }
+        name: { type: string, minLength: 1, maxLength: 120 }
     IamRoleUpdate:
       type: object
       properties:
@@ -3807,7 +3838,7 @@ components:
       properties:
         id: { type: string, format: uuid }
         subject: { type: string }
-        role: { type: string, description: "Open set: a system role key (developer, owner, admin, supervisor, staff) or a custom role key of the organization" }
+        role: { type: string, description: "Open set: a system role key (developer, owner, admin, site_manager, accountant, cashier, supervisor, staff) or a custom role key of the organization" }
         scope: { $ref: "#/components/schemas/RoleAssignmentScope" }
     IamAssignmentInput:
       type: object
