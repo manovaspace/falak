@@ -49,6 +49,16 @@ const (
 	AccountInvalidHolderSubject        Code = "account_invalid_holder_subject"
 	AccountInvalidAccountRef           Code = "account_invalid_account_ref"
 	AccountUnavailable                 Code = "account_unavailable"
+	MoneyAccountNotFound               Code = "money_account_not_found"
+	MoneyAccountInvalidKind            Code = "money_account_invalid_kind"
+	MoneyAccountInvalidCurrency        Code = "money_account_invalid_currency"
+	MoneyAccountKindLocked             Code = "money_account_kind_locked"
+	MoneyAccountCurrencyLocked         Code = "money_account_currency_locked"
+	MoneyAccountSiteRequired           Code = "money_account_site_required"
+	MoneyAccountHolderPartyRequired    Code = "money_account_holder_party_required"
+	MoneyAccountTipBoxInvalid          Code = "money_account_tip_box_invalid"
+	MoneyAccountTipBoxExists           Code = "money_account_tip_box_exists"
+	MoneyAccountInvalidField           Code = "money_account_invalid_field"
 	ProviderNotFound                   Code = "provider_not_found"
 	ProviderFieldsRequired             Code = "provider_fields_required"
 	ProviderInvalidDescription         Code = "provider_invalid_description"
@@ -104,6 +114,16 @@ var expensesCodes = []Code{
 	AccountInvalidHolderSubject,
 	AccountInvalidAccountRef,
 	AccountUnavailable,
+	MoneyAccountNotFound,
+	MoneyAccountInvalidKind,
+	MoneyAccountInvalidCurrency,
+	MoneyAccountKindLocked,
+	MoneyAccountCurrencyLocked,
+	MoneyAccountSiteRequired,
+	MoneyAccountHolderPartyRequired,
+	MoneyAccountTipBoxInvalid,
+	MoneyAccountTipBoxExists,
+	MoneyAccountInvalidField,
 	ProviderNotFound,
 	ProviderFieldsRequired,
 	ProviderInvalidDescription,

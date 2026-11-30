@@ -117,6 +117,7 @@ func (h Handler) updateAccount(c fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
+	patch.ActorSubject = identity.Subject(c)
 	account, err := h.Store.UpdateAccount(c.Context(), id, patch)
 	switch {
 	case err == nil:

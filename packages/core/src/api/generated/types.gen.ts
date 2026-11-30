@@ -104,7 +104,7 @@ export type ErrorEnvelope = {
     /**
      * Stable machine code. Clients branch on this value. The message field is English text for logs, not for display.
      */
-    error: 'access_not_assigned' | 'account_fields_required' | 'account_invalid_account_ref' | 'account_invalid_holder_subject' | 'account_not_found' | 'account_rename_forbidden' | 'account_unavailable' | 'admin_assignment_forbidden' | 'admin_role_forbidden' | 'asset_required' | 'asset_too_large' | 'assignment_not_found' | 'authentication_required' | 'branding_asset_not_found' | 'category_inactive' | 'category_not_found' | 'color_low_contrast' | 'conflict' | 'current_password_invalid' | 'date_range_required' | 'display_name_required' | 'duplicate_code' | 'expense_category_exists' | 'expense_category_id_required' | 'expense_category_invalid_field_toggles' | 'expense_category_invalid_nature' | 'expense_category_invalid_parent' | 'expense_category_invalid_standard_code' | 'expense_category_max_depth' | 'expense_category_nature_locked' | 'expense_category_not_found' | 'expense_category_unavailable' | 'expense_core_field_hidden' | 'expense_core_field_required' | 'expense_field_config_invalid' | 'expense_file_not_found' | 'expense_has_active_payments' | 'expense_invalid_account_id' | 'expense_invalid_category_id' | 'expense_invalid_extras' | 'expense_invalid_lines' | 'expense_invalid_notes' | 'expense_invalid_provider_id' | 'expense_invalid_title' | 'expense_line_invalid' | 'expense_line_item_unavailable' | 'expense_lines_disabled' | 'expense_not_found' | 'expense_revision_not_found' | 'expense_total_below_paid' | 'expense_version_conflict' | 'expense_voided' | 'file_required' | 'file_too_large' | 'forbidden' | 'gone' | 'google_already_linked' | 'google_cancelled' | 'google_email_mismatch' | 'google_failed' | 'google_identity_taken' | 'google_not_allowed' | 'icon_not_square' | 'insufficient_stock' | 'internal_authentication_required' | 'internal_error' | 'invalid_access_state' | 'invalid_action' | 'invalid_amount' | 'invalid_asset_kind' | 'invalid_assignment' | 'invalid_body' | 'invalid_branding' | 'invalid_color' | 'invalid_contact' | 'invalid_cursor' | 'invalid_date' | 'invalid_date_range' | 'invalid_display_name' | 'invalid_file' | 'invalid_filter' | 'invalid_has_movements' | 'invalid_id' | 'invalid_idempotency_key' | 'invalid_image' | 'invalid_invite' | 'invalid_is_active' | 'invalid_limits' | 'invalid_module' | 'invalid_module_request' | 'invalid_name' | 'invalid_optional_field' | 'invalid_org' | 'invalid_org_id' | 'invalid_pagination' | 'invalid_people_record' | 'invalid_quantity' | 'invalid_query' | 'invalid_reason' | 'invalid_reason_type' | 'invalid_recent_limit' | 'invalid_request' | 'invalid_role' | 'invalid_scope' | 'invalid_site_type' | 'invalid_sort' | 'invalid_status' | 'invalid_subject' | 'invalid_summary_interval' | 'invalid_svg' | 'invalid_tier' | 'invalid_timezone' | 'invalid_token' | 'invite_expired' | 'invite_invalid' | 'invite_needs_password' | 'item_logo_not_found' | 'item_not_found' | 'last_admin' | 'last_owner' | 'last_sign_in_method' | 'location_not_found' | 'membership_removed' | 'membership_suspended' | 'method_not_allowed' | 'module_in_plan' | 'module_not_enabled' | 'module_not_found' | 'module_not_in_plan' | 'name_required' | 'no_password_identifier' | 'no_subscription' | 'not_found' | 'not_owner' | 'note_too_long' | 'optional_field_required' | 'org_id_required' | 'org_not_provisioned' | 'org_required' | 'org_suspended' | 'owner_contact_invalid' | 'party_already_linked' | 'party_engagement_not_found' | 'party_invalid_engagement_type' | 'party_invalid_kind' | 'party_invalid_payment_kind' | 'party_invalid_role' | 'party_merge_conflict' | 'party_not_found' | 'party_payment_detail_inactive' | 'party_payment_detail_not_found' | 'party_revision_not_found' | 'party_subject_already_linked' | 'password_too_short' | 'pattern_required' | 'payload_too_large' | 'payment_account_required' | 'payment_actor_required' | 'payment_already_voided' | 'payment_exceeds_expense_total' | 'payment_exceeds_remaining' | 'payment_idempotency_key_conflict' | 'payment_invalid_idempotency_key' | 'payment_invalid_method' | 'payment_invalid_note' | 'payment_invalid_reference' | 'payment_not_found' | 'period_closed' | 'permission_required' | 'plan_limit_reached' | 'plan_not_found' | 'primary_required' | 'provider_fields_required' | 'provider_invalid_description' | 'provider_invalid_phone' | 'provider_not_found' | 'provider_unavailable' | 'rate_limited' | 'reason_required' | 'reference_conflict' | 'request_already_resolved' | 'request_exists' | 'request_failed' | 'request_id_reused' | 'request_not_found' | 'role_escalation' | 'role_exists' | 'role_in_use' | 'role_not_found' | 'role_required' | 'scope_id_required' | 'scope_type_required' | 'service_unavailable' | 'session_expired' | 'sign_up_disabled' | 'site_has_active_locations' | 'site_not_found' | 'slug_taken' | 'state_expired' | 'storage_mismatch' | 'subject_required' | 'subjects_required' | 'subscription_expired' | 'subscription_suspended' | 'summary_range_too_large' | 'system_role' | 'tenant_not_found' | 'tenant_provision_incomplete' | 'too_many_scopes' | 'too_many_subjects' | 'unknown_optional_field' | 'unknown_permission' | 'unreadable_asset' | 'unsupported_asset_type' | 'unsupported_file_type' | 'unsupported_media_type' | 'upstream_unavailable' | 'user_not_found' | 'user_state_conflict' | 'version_conflict' | 'workspace_full';
+    error: 'access_not_assigned' | 'account_fields_required' | 'account_invalid_account_ref' | 'account_invalid_holder_subject' | 'account_not_found' | 'account_rename_forbidden' | 'account_unavailable' | 'admin_assignment_forbidden' | 'admin_role_forbidden' | 'asset_required' | 'asset_too_large' | 'assignment_not_found' | 'authentication_required' | 'branding_asset_not_found' | 'category_inactive' | 'category_not_found' | 'color_low_contrast' | 'conflict' | 'current_password_invalid' | 'date_range_required' | 'display_name_required' | 'duplicate_code' | 'expense_category_exists' | 'expense_category_id_required' | 'expense_category_invalid_field_toggles' | 'expense_category_invalid_nature' | 'expense_category_invalid_parent' | 'expense_category_invalid_standard_code' | 'expense_category_max_depth' | 'expense_category_nature_locked' | 'expense_category_not_found' | 'expense_category_unavailable' | 'expense_core_field_hidden' | 'expense_core_field_required' | 'expense_field_config_invalid' | 'expense_file_not_found' | 'expense_has_active_payments' | 'expense_invalid_account_id' | 'expense_invalid_category_id' | 'expense_invalid_extras' | 'expense_invalid_lines' | 'expense_invalid_notes' | 'expense_invalid_provider_id' | 'expense_invalid_title' | 'expense_line_invalid' | 'expense_line_item_unavailable' | 'expense_lines_disabled' | 'expense_not_found' | 'expense_revision_not_found' | 'expense_total_below_paid' | 'expense_version_conflict' | 'expense_voided' | 'file_required' | 'file_too_large' | 'forbidden' | 'gone' | 'google_already_linked' | 'google_cancelled' | 'google_email_mismatch' | 'google_failed' | 'google_identity_taken' | 'google_not_allowed' | 'icon_not_square' | 'insufficient_stock' | 'internal_authentication_required' | 'internal_error' | 'invalid_access_state' | 'invalid_action' | 'invalid_amount' | 'invalid_asset_kind' | 'invalid_assignment' | 'invalid_body' | 'invalid_branding' | 'invalid_color' | 'invalid_contact' | 'invalid_cursor' | 'invalid_date' | 'invalid_date_range' | 'invalid_display_name' | 'invalid_file' | 'invalid_filter' | 'invalid_has_movements' | 'invalid_id' | 'invalid_idempotency_key' | 'invalid_image' | 'invalid_invite' | 'invalid_is_active' | 'invalid_limits' | 'invalid_module' | 'invalid_module_request' | 'invalid_name' | 'invalid_optional_field' | 'invalid_org' | 'invalid_org_id' | 'invalid_pagination' | 'invalid_people_record' | 'invalid_quantity' | 'invalid_query' | 'invalid_reason' | 'invalid_reason_type' | 'invalid_recent_limit' | 'invalid_request' | 'invalid_role' | 'invalid_scope' | 'invalid_site_type' | 'invalid_sort' | 'invalid_status' | 'invalid_subject' | 'invalid_summary_interval' | 'invalid_svg' | 'invalid_tier' | 'invalid_timezone' | 'invalid_token' | 'invite_expired' | 'invite_invalid' | 'invite_needs_password' | 'item_logo_not_found' | 'item_not_found' | 'last_admin' | 'last_owner' | 'last_sign_in_method' | 'location_not_found' | 'membership_removed' | 'membership_suspended' | 'method_not_allowed' | 'module_in_plan' | 'module_not_enabled' | 'module_not_found' | 'module_not_in_plan' | 'money_account_currency_locked' | 'money_account_holder_party_required' | 'money_account_invalid_currency' | 'money_account_invalid_field' | 'money_account_invalid_kind' | 'money_account_kind_locked' | 'money_account_not_found' | 'money_account_site_required' | 'money_account_tip_box_exists' | 'money_account_tip_box_invalid' | 'name_required' | 'no_password_identifier' | 'no_subscription' | 'not_found' | 'not_owner' | 'note_too_long' | 'optional_field_required' | 'org_id_required' | 'org_not_provisioned' | 'org_required' | 'org_suspended' | 'owner_contact_invalid' | 'party_already_linked' | 'party_engagement_not_found' | 'party_invalid_engagement_type' | 'party_invalid_kind' | 'party_invalid_payment_kind' | 'party_invalid_role' | 'party_merge_conflict' | 'party_not_found' | 'party_payment_detail_inactive' | 'party_payment_detail_not_found' | 'party_revision_not_found' | 'party_subject_already_linked' | 'password_too_short' | 'pattern_required' | 'payload_too_large' | 'payment_account_required' | 'payment_actor_required' | 'payment_already_voided' | 'payment_exceeds_expense_total' | 'payment_exceeds_remaining' | 'payment_idempotency_key_conflict' | 'payment_invalid_idempotency_key' | 'payment_invalid_method' | 'payment_invalid_note' | 'payment_invalid_reference' | 'payment_not_found' | 'period_closed' | 'permission_required' | 'plan_limit_reached' | 'plan_not_found' | 'primary_required' | 'provider_fields_required' | 'provider_invalid_description' | 'provider_invalid_phone' | 'provider_not_found' | 'provider_unavailable' | 'rate_limited' | 'reason_required' | 'reference_conflict' | 'request_already_resolved' | 'request_exists' | 'request_failed' | 'request_id_reused' | 'request_not_found' | 'role_escalation' | 'role_exists' | 'role_in_use' | 'role_not_found' | 'role_required' | 'scope_id_required' | 'scope_type_required' | 'service_unavailable' | 'session_expired' | 'sign_up_disabled' | 'site_has_active_locations' | 'site_not_found' | 'slug_taken' | 'state_expired' | 'storage_mismatch' | 'subject_required' | 'subjects_required' | 'subscription_expired' | 'subscription_suspended' | 'summary_range_too_large' | 'system_role' | 'tenant_not_found' | 'tenant_provision_incomplete' | 'too_many_scopes' | 'too_many_subjects' | 'unknown_optional_field' | 'unknown_permission' | 'unreadable_asset' | 'unsupported_asset_type' | 'unsupported_file_type' | 'unsupported_media_type' | 'upstream_unavailable' | 'user_not_found' | 'user_state_conflict' | 'version_conflict' | 'workspace_full';
     message: string;
     requestId: string;
     timestamp: string;
@@ -323,6 +323,60 @@ export type AccountPatch = {
 
 export type AccountDetail = Account & {
     summary: ExpenseSummary;
+};
+
+export type MoneyAccountKind = 'cash_box' | 'petty_cash' | 'bank_account' | 'bank_card' | 'pos_terminal' | 'marketplace' | 'personal';
+
+export type MoneyAccount = {
+    id: string;
+    kind: MoneyAccountKind;
+    label: string;
+    notes: string | null;
+    site_id: string | null;
+    holder_party_id: string | null;
+    currency: string;
+    bank_code: string | null;
+    bank_name: string | null;
+    account_number: string | null;
+    iban: string | null;
+    card_number: string | null;
+    is_tip_box: boolean;
+    last_reconciled_at: string | null;
+    last_reconciled_diff_minor: number | null;
+    is_active: boolean;
+    created_at: string;
+    updated_at: string;
+};
+
+export type MoneyAccountCreate = {
+    kind: MoneyAccountKind;
+    label: string;
+    notes?: string | null;
+    site_id?: string | null;
+    holder_party_id?: string | null;
+    currency?: string | null;
+    bank_code?: string | null;
+    bank_name?: string | null;
+    account_number?: string | null;
+    iban?: string | null;
+    card_number?: string | null;
+    is_tip_box?: boolean | null;
+};
+
+export type MoneyAccountPatch = {
+    kind?: MoneyAccountKind;
+    label?: string;
+    notes?: string | null;
+    site_id?: string | null;
+    holder_party_id?: string | null;
+    currency?: string;
+    bank_code?: string | null;
+    bank_name?: string | null;
+    account_number?: string | null;
+    iban?: string | null;
+    card_number?: string | null;
+    is_tip_box?: boolean;
+    is_active?: boolean;
 };
 
 export type Provider = {
@@ -3960,6 +4014,163 @@ export type UpdateAccountResponses = {
 };
 
 export type UpdateAccountResponse = UpdateAccountResponses[keyof UpdateAccountResponses];
+
+export type ListMoneyAccountsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Case-insensitive literal substring search, up to 200 characters.
+         */
+        q?: string;
+        /**
+         * Include inactive rows. Defaults to false, so the list shows only active rows.
+         */
+        include_inactive?: boolean;
+        /**
+         * Filter by money account kind.
+         */
+        kind?: MoneyAccountKind;
+        /**
+         * Filter by site UUID. Site-scoped callers are refused 403 for sites they do not hold.
+         */
+        site_id?: string;
+        /**
+         * Filter by tip-box flag.
+         */
+        is_tip_box?: boolean;
+    };
+    url: '/api/v1/money-accounts';
+};
+
+export type ListMoneyAccountsErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type ListMoneyAccountsError = ListMoneyAccountsErrors[keyof ListMoneyAccountsErrors];
+
+export type ListMoneyAccountsResponses = {
+    /**
+     * Money accounts ordered by label. Org-level accounts (null site_id) are returned only to org-scoped grants.
+     */
+    200: Array<MoneyAccount>;
+};
+
+export type ListMoneyAccountsResponse = ListMoneyAccountsResponses[keyof ListMoneyAccountsResponses];
+
+export type CreateMoneyAccountData = {
+    body: MoneyAccountCreate;
+    path?: never;
+    query?: never;
+    url: '/api/v1/money-accounts';
+};
+
+export type CreateMoneyAccountErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    409: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type CreateMoneyAccountError = CreateMoneyAccountErrors[keyof CreateMoneyAccountErrors];
+
+export type CreateMoneyAccountResponses = {
+    /**
+     * Created money account
+     */
+    201: MoneyAccount;
+};
+
+export type CreateMoneyAccountResponse = CreateMoneyAccountResponses[keyof CreateMoneyAccountResponses];
+
+export type GetMoneyAccountData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/money-accounts/{id}';
+};
+
+export type GetMoneyAccountErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type GetMoneyAccountError = GetMoneyAccountErrors[keyof GetMoneyAccountErrors];
+
+export type GetMoneyAccountResponses = {
+    /**
+     * Money account details
+     */
+    200: MoneyAccount;
+};
+
+export type GetMoneyAccountResponse = GetMoneyAccountResponses[keyof GetMoneyAccountResponses];
+
+export type UpdateMoneyAccountData = {
+    body: MoneyAccountPatch;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/money-accounts/{id}';
+};
+
+export type UpdateMoneyAccountErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    409: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type UpdateMoneyAccountError = UpdateMoneyAccountErrors[keyof UpdateMoneyAccountErrors];
+
+export type UpdateMoneyAccountResponses = {
+    /**
+     * Updated money account
+     */
+    200: MoneyAccount;
+};
+
+export type UpdateMoneyAccountResponse = UpdateMoneyAccountResponses[keyof UpdateMoneyAccountResponses];
 
 export type ListProvidersData = {
     body?: never;

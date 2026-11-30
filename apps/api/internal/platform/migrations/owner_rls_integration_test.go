@@ -260,6 +260,60 @@ func TestMigrationsAfter57RunAsNonSuperuserOwnerWithoutBypassRLS(t *testing.T) {
 		t.Fatalf("migrated account holder parties = %d, want 2 (deduplicated from 3 accounts)", holderParties)
 	}
 
+	// Verify expenses.accounts migrated in place with preserved IDs, kind='bank_card',
+	// currency='IRR', is_tip_box=false, and holder_party_id linked to the 2 holder parties.
+	var fritoPartyID, ceoPartyID uuid.UUID
+	if err := verifyTx.QueryRowContext(ctx, `
+		SELECT id FROM parties.parties WHERE org_id = $1 AND display_name = 'رستوران فریتو'`, orgID).Scan(&fritoPartyID); err != nil {
+		t.Fatalf("read frito holder party: %v", err)
+	}
+	if err := verifyTx.QueryRowContext(ctx, `
+		SELECT id FROM parties.parties WHERE org_id = $1 AND display_name = 'مدیر مجموعه'`, orgID).Scan(&ceoPartyID); err != nil {
+		t.Fatalf("read ceo holder party: %v", err)
+	}
+	for _, wantAcc := range []struct {
+		id            uuid.UUID
+		holderPartyID uuid.UUID
+		bankName      string
+	}{
+		{account1ID, fritoPartyID, "سامان"},
+		{account2ID, fritoPartyID, "ملت"},
+		{account3ID, ceoPartyID, "ملی"},
+	} {
+		var kind, currency, label, bankName string
+		var isTipBox bool
+		var gotHolderParty uuid.NullUUID
+		if err := verifyTx.QueryRowContext(ctx, `
+			SELECT kind, currency, is_tip_box, label, bank_name, holder_party_id
+			FROM expenses.accounts
+			WHERE org_id = $1 AND id = $2`, orgID, wantAcc.id).Scan(
+			&kind, &currency, &isTipBox, &label, &bankName, &gotHolderParty,
+		); err != nil {
+			t.Fatalf("read migrated account %s: %v", wantAcc.id, err)
+		}
+		if kind != "bank_card" || currency != "IRR" || isTipBox {
+			t.Fatalf("account %s = (kind=%q, currency=%q, is_tip_box=%t), want (bank_card, IRR, false)",
+				wantAcc.id, kind, currency, isTipBox)
+		}
+		if !gotHolderParty.Valid || gotHolderParty.UUID != wantAcc.holderPartyID {
+			t.Fatalf("account %s holder_party_id = %+v, want %s", wantAcc.id, gotHolderParty, wantAcc.holderPartyID)
+		}
+		if label == "" || bankName != wantAcc.bankName {
+			t.Fatalf("account %s label=%q bank_name=%q, want non-empty / %q", wantAcc.id, label, bankName, wantAcc.bankName)
+		}
+	}
+	var resolvedAccID uuid.UUID
+	if err := verifyTx.QueryRowContext(ctx, `
+		SELECT a.id
+		FROM expenses.expenses e
+		JOIN expenses.accounts a ON a.org_id = e.org_id AND a.id = e.account_id
+		WHERE e.org_id = $1 AND e.id = $2`, orgID, expenseID).Scan(&resolvedAccID); err != nil {
+		t.Fatalf("verify expense.account_id still resolves: %v", err)
+	}
+	if resolvedAccID != account1ID {
+		t.Fatalf("expense resolved account_id = %s, want %s", resolvedAccID, account1ID)
+	}
+
 	var empPartyID, empEngagementID uuid.UUID
 	var empSubject sql.NullString
 	var empPosition sql.NullString
@@ -306,6 +360,7 @@ func TestMigrationsAfter57RunAsNonSuperuserOwnerWithoutBypassRLS(t *testing.T) {
 		"inventory.locations",
 		"identity.roles",
 		"expenses.expenses",
+		"expenses.accounts",
 		"expenses.expense_categories",
 		"expenses.expense_payments",
 		"expenses.expense_revisions",

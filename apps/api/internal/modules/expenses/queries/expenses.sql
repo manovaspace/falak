@@ -39,33 +39,114 @@ VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,NULL);
 -- metacharacters before it binds the term.
 
 -- name: ListAccounts :many
-SELECT id,holder_name,holder_subject,bank_name,account_ref,is_active,created_at,updated_at
+SELECT id,
+  COALESCE(holder_name, label, '')::text AS holder_name,
+  holder_subject,
+  COALESCE(bank_name, '')::text AS bank_name,
+  account_ref,
+  is_active,created_at,updated_at
 FROM expenses.accounts
 WHERE org_id=$1
+  AND kind IN ('bank_card', 'bank_account')
+  AND site_id IS NULL
   AND (sqlc.arg(include_inactive)::boolean OR is_active)
-  AND (sqlc.arg(search)::text = '' OR search_norm(holder_name) LIKE '%' || search_norm(sqlc.arg(search)::text) || '%'
-       OR search_norm(bank_name) LIKE '%' || search_norm(sqlc.arg(search)::text) || '%'
-       OR search_norm(account_ref) LIKE '%' || search_norm(sqlc.arg(search)::text) || '%')
-ORDER BY holder_name,id;
+  AND (sqlc.arg(search)::text = '' OR search_norm(COALESCE(holder_name, '')) LIKE '%' || search_norm(sqlc.arg(search)::text) || '%'
+       OR search_norm(COALESCE(bank_name, '')) LIKE '%' || search_norm(sqlc.arg(search)::text) || '%'
+       OR search_norm(COALESCE(label, '')) LIKE '%' || search_norm(sqlc.arg(search)::text) || '%'
+       OR search_norm(COALESCE(account_ref, '')) LIKE '%' || search_norm(sqlc.arg(search)::text) || '%')
+ORDER BY COALESCE(holder_name, label, ''),id;
 
 -- name: GetAccount :one
-SELECT id,holder_name,holder_subject,bank_name,account_ref,is_active,created_at,updated_at
-FROM expenses.accounts WHERE org_id=$1 AND id=$2;
+SELECT id,
+  COALESCE(holder_name, label, '')::text AS holder_name,
+  holder_subject,
+  COALESCE(bank_name, '')::text AS bank_name,
+  account_ref,
+  is_active,created_at,updated_at
+FROM expenses.accounts
+WHERE org_id=$1 AND id=$2
+  AND kind IN ('bank_card', 'bank_account')
+  AND site_id IS NULL;
 
 -- name: GetAccountForUpdate :one
-SELECT id,holder_name,holder_subject,bank_name,account_ref,is_active,created_at,updated_at
-FROM expenses.accounts WHERE org_id=$1 AND id=$2 FOR UPDATE;
+SELECT id,
+  holder_name,
+  holder_subject,
+  bank_name,
+  account_ref,
+  kind,label,notes,site_id,holder_party_id,currency,bank_code,account_number,iban,card_number,is_tip_box,last_reconciled_at,last_reconciled_diff_minor,
+  is_active,created_at,updated_at
+FROM expenses.accounts
+WHERE org_id=$1 AND id=$2
+  AND kind IN ('bank_card', 'bank_account')
+  AND site_id IS NULL
+FOR UPDATE;
 
 -- name: InsertAccount :one
-INSERT INTO expenses.accounts(id,org_id,holder_name,holder_subject,bank_name,account_ref,is_active)
-VALUES($1,$2,$3,$4,$5,$6,$7)
-RETURNING id,holder_name,holder_subject,bank_name,account_ref,is_active,created_at,updated_at;
+INSERT INTO expenses.accounts(id,org_id,kind,label,holder_name,holder_subject,holder_party_id,bank_name,account_ref,card_number,currency,is_tip_box,is_active)
+VALUES($1,$2,'bank_card',$3,$4,$5,$6,$7,$8,$9,'IRR',false,$10)
+RETURNING id,
+  COALESCE(holder_name, label, '')::text AS holder_name,
+  holder_subject,
+  COALESCE(bank_name, '')::text AS bank_name,
+  account_ref,
+  is_active,created_at,updated_at;
 
 -- name: UpdateAccount :one
 UPDATE expenses.accounts
-SET holder_name=$3,holder_subject=$4,bank_name=$5,account_ref=$6,is_active=$7,updated_at=now()
+SET holder_name=$3,holder_subject=$4,holder_party_id=$5,bank_name=$6,account_ref=$7,label=$8,card_number=$9,is_active=$10,updated_at=now()
 WHERE org_id=$1 AND id=$2
-RETURNING id,holder_name,holder_subject,bank_name,account_ref,is_active,created_at,updated_at;
+  AND kind IN ('bank_card', 'bank_account')
+  AND site_id IS NULL
+RETURNING id,
+  COALESCE(holder_name, label, '')::text AS holder_name,
+  holder_subject,
+  COALESCE(bank_name, '')::text AS bank_name,
+  account_ref,
+  is_active,created_at,updated_at;
+
+-- name: ListMoneyAccounts :many
+SELECT id,kind,label,notes,site_id,holder_party_id,currency,bank_code,bank_name,account_number,iban,card_number,is_tip_box,last_reconciled_at,last_reconciled_diff_minor,is_active,created_at,updated_at
+FROM expenses.accounts
+WHERE org_id=$1
+  AND (sqlc.arg(include_inactive)::boolean OR is_active)
+  AND (sqlc.narg(kind)::text IS NULL OR kind = sqlc.narg(kind)::text)
+  AND (sqlc.narg(site_id)::uuid IS NULL OR site_id = sqlc.narg(site_id)::uuid)
+  AND (sqlc.narg(is_tip_box)::boolean IS NULL OR is_tip_box = sqlc.narg(is_tip_box)::boolean)
+  AND (NOT sqlc.arg(restrict_sites)::boolean OR site_id = ANY(string_to_array(NULLIF(sqlc.arg(allowed_sites_csv)::text, ''), ',')::uuid[]))
+  AND (sqlc.arg(search)::text = ''
+       OR search_norm(label) LIKE '%' || search_norm(sqlc.arg(search)::text) || '%'
+       OR search_norm(COALESCE(notes, '')) LIKE '%' || search_norm(sqlc.arg(search)::text) || '%'
+       OR search_norm(COALESCE(holder_name, '')) LIKE '%' || search_norm(sqlc.arg(search)::text) || '%'
+       OR search_norm(COALESCE(bank_name, '')) LIKE '%' || search_norm(sqlc.arg(search)::text) || '%'
+       OR search_norm(COALESCE(bank_code, '')) LIKE '%' || search_norm(sqlc.arg(search)::text) || '%'
+       OR search_norm(COALESCE(account_number, '')) LIKE '%' || search_norm(sqlc.arg(search)::text) || '%'
+       OR search_norm(COALESCE(iban, '')) LIKE '%' || search_norm(sqlc.arg(search)::text) || '%'
+       OR search_norm(COALESCE(card_number, '')) LIKE '%' || search_norm(sqlc.arg(search)::text) || '%')
+ORDER BY label,id;
+
+-- name: GetMoneyAccount :one
+SELECT id,kind,label,notes,site_id,holder_party_id,currency,bank_code,bank_name,account_number,iban,card_number,is_tip_box,last_reconciled_at,last_reconciled_diff_minor,is_active,created_at,updated_at
+FROM expenses.accounts WHERE org_id=$1 AND id=$2;
+
+-- name: GetMoneyAccountForUpdate :one
+SELECT id,kind,label,notes,site_id,holder_party_id,currency,bank_code,bank_name,holder_name,holder_subject,account_ref,account_number,iban,card_number,is_tip_box,last_reconciled_at,last_reconciled_diff_minor,is_active,created_at,updated_at
+FROM expenses.accounts WHERE org_id=$1 AND id=$2 FOR UPDATE;
+
+-- name: InsertMoneyAccount :one
+INSERT INTO expenses.accounts(id,org_id,kind,label,notes,site_id,holder_party_id,currency,bank_code,bank_name,account_number,iban,card_number,is_tip_box,is_active)
+VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)
+RETURNING id,kind,label,notes,site_id,holder_party_id,currency,bank_code,bank_name,account_number,iban,card_number,is_tip_box,last_reconciled_at,last_reconciled_diff_minor,is_active,created_at,updated_at;
+
+-- name: UpdateMoneyAccount :one
+UPDATE expenses.accounts
+SET kind=$3,label=$4,notes=$5,site_id=$6,holder_party_id=$7,currency=$8,bank_code=$9,bank_name=$10,account_number=$11,iban=$12,card_number=$13,is_tip_box=$14,is_active=$15,updated_at=now()
+WHERE org_id=$1 AND id=$2
+RETURNING id,kind,label,notes,site_id,holder_party_id,currency,bank_code,bank_name,account_number,iban,card_number,is_tip_box,last_reconciled_at,last_reconciled_diff_minor,is_active,created_at,updated_at;
+
+-- name: InsertMoneyAccountAudit :exec
+INSERT INTO expenses.expense_audit (org_id, actor_subject, action, target_type, target_id, before, after)
+VALUES ($1, $2, $3, 'money_account', $4, NULLIF(sqlc.narg('before')::text, '')::jsonb, NULLIF(sqlc.narg('after')::text, '')::jsonb);
 
 -- name: ListProviders :many
 SELECT id,name,description,phone,is_active,created_at,updated_at

@@ -78,6 +78,38 @@ var permissionSpecs = []identity.PermissionSpec{
 		Scopes:        []identity.ScopeType{identity.ScopeOrg, identity.ScopeSite},
 		Implies:       []authorization.Permission{identity.PermFinanceHistoryRead},
 	},
+	{
+		Key:           identity.PermFinanceAccountsRead,
+		Module:        "finance",
+		TitleFA:       "مشاهده حساب‌های مالی",
+		TitleEN:       "View money accounts",
+		DescriptionFA: "مشاهدهٔ فهرست و جزئیات حساب‌های مالی",
+		DescriptionEN: "Read money accounts",
+		Risk:          identity.RiskLow,
+		Scopes:        []identity.ScopeType{identity.ScopeOrg, identity.ScopeSite},
+	},
+	{
+		Key:           identity.PermFinanceAccountsManage,
+		Module:        "finance",
+		TitleFA:       "مدیریت حساب‌های مالی",
+		TitleEN:       "Manage money accounts",
+		DescriptionFA: "ساخت و ویرایش حساب‌های مالی",
+		DescriptionEN: "Create and edit money accounts",
+		Risk:          identity.RiskMedium,
+		Scopes:        []identity.ScopeType{identity.ScopeOrg, identity.ScopeSite},
+		Implies:       []authorization.Permission{identity.PermFinanceAccountsRead},
+	},
+	{
+		Key:           identity.PermFinanceAccountsReconcile,
+		Module:        "finance",
+		TitleFA:       "مغایرت‌گیری حساب مالی",
+		TitleEN:       "Reconcile money accounts",
+		DescriptionFA: "تطبیق و مغایرت‌گیری موجودی حساب‌های مالی",
+		DescriptionEN: "Reconcile money account balances",
+		Risk:          identity.RiskHigh,
+		Scopes:        []identity.ScopeType{identity.ScopeOrg, identity.ScopeSite},
+		Implies:       []authorization.Permission{identity.PermFinanceAccountsRead},
+	},
 }
 
 func init() {

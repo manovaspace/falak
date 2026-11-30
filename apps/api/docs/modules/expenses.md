@@ -296,12 +296,55 @@ the same process as `/api/v1/expenses`.
 
 Error codes: `account_not_found`, `account_fields_required`,
 `account_invalid_holder_subject`, `account_invalid_account_ref`,
-`account_unavailable`, `provider_not_found`, `provider_fields_required`,
+`account_unavailable`, `money_account_not_found`, `money_account_invalid_kind`,
+`money_account_invalid_currency`, `money_account_kind_locked`,
+`money_account_currency_locked`, `money_account_site_required`,
+`money_account_holder_party_required`, `money_account_tip_box_invalid`,
+`money_account_tip_box_exists`, `money_account_invalid_field`,
+`provider_not_found`, `provider_fields_required`,
 `provider_invalid_description`, `provider_invalid_phone`,
 `provider_unavailable`, `expense_invalid_account_id`,
 `expense_invalid_provider_id`, and `payment_account_required` replace the
 `bank_account_*`, `receiver_*`, `expense_invalid_payer_account_id`,
 `expense_invalid_receiver_id`, and `payment_payer_account_required` codes.
+
+## Money accounts and derived balances (ADR-079, ADR-083)
+
+Migration `00064_money_accounts.sql` evolves `expenses.accounts` in place into
+typed money accounts while preserving all existing UUIDs as `kind = 'bank_card'`
+linked to their deduplicated holder parties (`holder_party_id`):
+
+- **Closed kinds:** `cash_box` (with `is_tip_box` for the site's «صندوق انعام»
+  tip box), `petty_cash`, `bank_account`, `bank_card`, `pos_terminal`,
+  `marketplace`, and `personal`.
+- **Database invariants:** `cash_box`, `is_tip_box = true`, and `pos_terminal`
+  require `site_id`; `is_tip_box = true` requires `kind = 'cash_box'` and is
+  unique per `(org_id, site_id)` while active; `petty_cash` and `personal`
+  require `holder_party_id`; `currency` is a 3-letter uppercase code (default
+  `IRR`).
+- **Routes & permissions:** `GET/POST /api/v1/money-accounts` and
+  `GET/PATCH /api/v1/money-accounts/:id` enforce `finance.accounts.read` and
+  `finance.accounts.manage` with ADR-089 site scoping (accounts with `site_id IS
+  NULL` are org-level and visible/manageable only to org-scoped grants).
+  `card_number` and `iban` are masked to their last four characters unless the
+  caller holds `parties.sensitive.read`. Legacy `/api/v1/accounts` and
+  `/api/v1/bank-accounts` remain compatible for one release and serve org-level
+  bank accounts only (`kind IN ('bank_card', 'bank_account') AND site_id IS
+  NULL`; `POST /api/v1/accounts` resolves and sets `holder_party_id` via
+  `EnsureAccountHolderPartyTx` in the same transaction).
+- **Immutability & audit:** `kind` and `currency` cannot change once the account
+  is referenced by `expenses.expenses` or by the `AccountUsageChecker` port seam
+  (`#493` entries / `#494` payments), returning `409 money_account_kind_locked`
+  or `409 money_account_currency_locked`. Account creates and updates append
+  before/after JSON snapshots (`account.created`, `account.updated`,
+  `target_type = 'money_account'`) to `expenses.expense_audit`.
+- **Derived balance rule & movement port:** Balances are never stored on
+  `expenses.accounts`. `DeriveBalance(opening, movements)` computes
+  `opening + in + incoming_transfer + adjustment - out - outgoing_transfer -
+  active_payments`, excluding drafts, voids, and uncleared cheques.
+  `AccountMovementReader` (`ListAccountMovements(ctx, accountID)`) defines the
+  port that `#493` (entries/transfers) and `#494` (payments) will implement;
+  until then, no balance field is exposed on API responses.
 
 ## Export
 

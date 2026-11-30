@@ -168,8 +168,8 @@ func (failingPartySync) SyncProviderPartyTx(context.Context, *sql.Tx, uuid.UUID,
 	return errors.New("injected party sync failure")
 }
 
-func (failingPartySync) EnsureAccountHolderPartyTx(context.Context, *sql.Tx, string, string) error {
-	return errors.New("injected account holder sync failure")
+func (failingPartySync) EnsureAccountHolderPartyTx(context.Context, *sql.Tx, string, string) (uuid.UUID, error) {
+	return uuid.Nil, errors.New("injected account holder sync failure")
 }
 
 // TestProviderAndAccountWritesRollBackWhenPartySyncFails proves provider and

@@ -1,0 +1,526 @@
+package expenses
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"strconv"
+	"strings"
+	"unicode/utf8"
+
+	"github.com/gofiber/fiber/v3"
+	"github.com/google/uuid"
+	"github.com/manovaspace/falak/apps/api/internal/modules/identity"
+	"github.com/manovaspace/falak/apps/api/internal/platform/apierr"
+	"github.com/manovaspace/falak/apps/api/internal/platform/revisions"
+	authorization "github.com/manovaspace/orbit-auth/authorization"
+)
+
+const (
+	maxMoneyAccountLabel    = 200
+	maxMoneyAccountNotes    = 1000
+	maxMoneyAccountBankCode = 32
+	maxMoneyAccountNumber   = 64
+	maxMoneyAccountIBAN     = 64
+	maxMoneyAccountCard     = 32
+)
+
+// DeriveBalance computes a money account's balance in minor units from its
+// opening balance and movements using:
+//
+//	opening + in + incoming_transfer + adjustment - out - outgoing_transfer - active_payments
+//
+// Drafts, voided movements, and uncleared cheques are strictly excluded.
+func DeriveBalance(opening int64, movements []AccountMovement) int64 {
+	balance := opening
+	for _, m := range movements {
+		if m.IsDraft || m.IsVoid || m.UnclearedCheque {
+			continue
+		}
+		switch m.Kind {
+		case MovementOpening, MovementIn, MovementIncomingTransfer, MovementAdjustment:
+			balance += m.AmountMinor
+		case MovementOut, MovementOutgoingTransfer, MovementActivePayment:
+			balance -= m.AmountMinor
+		}
+	}
+	return balance
+}
+
+// DeriveAccountBalance loads an account's movements through reader and applies
+// DeriveBalance. A nil reader treats the account as having zero movements.
+func DeriveAccountBalance(ctx context.Context, reader AccountMovementReader, accountID uuid.UUID) (int64, error) {
+	if reader == nil {
+		return 0, nil
+	}
+	opening, movements, err := reader.ListAccountMovements(ctx, accountID)
+	if err != nil {
+		return 0, err
+	}
+	return DeriveBalance(opening, movements), nil
+}
+
+// ValidMoneyAccountKind reports whether kind is one of the 7 closed account kinds.
+func ValidMoneyAccountKind(kind MoneyAccountKind) bool {
+	switch kind {
+	case KindCashBox, KindPettyCash, KindBankAccount, KindBankCard, KindPOSTerminal, KindMarketplace, KindPersonal:
+		return true
+	default:
+		return false
+	}
+}
+
+// ValidCurrency reports whether code is a 3-letter uppercase ASCII currency code.
+func ValidCurrency(code string) bool {
+	if len(code) != 3 {
+		return false
+	}
+	for i := 0; i < 3; i++ {
+		if code[i] < 'A' || code[i] > 'Z' {
+			return false
+		}
+	}
+	return true
+}
+
+func validateMoneyAccountInvariants(kind MoneyAccountKind, isTipBox bool, siteID, holderPartyID *uuid.UUID) error {
+	if !ValidMoneyAccountKind(kind) {
+		return ErrMoneyAccountInvalidKind
+	}
+	if isTipBox && kind != KindCashBox {
+		return ErrMoneyAccountTipBoxInvalid
+	}
+	if (kind == KindCashBox || kind == KindPOSTerminal || isTipBox) && siteID == nil {
+		return ErrMoneyAccountSiteRequired
+	}
+	if (kind == KindPettyCash || kind == KindPersonal) && holderPartyID == nil {
+		return ErrMoneyAccountHolderPartyRequired
+	}
+	return nil
+}
+
+func moneyAccountQuerySiteScopes(c fiber.Ctx) []authorization.Scope {
+	return expenseQuerySiteScopes(c)
+}
+
+func canUnmaskMoneyAccountIdentifiers(c fiber.Ctx) bool {
+	if identity.CheckerFromCtx(c) == nil {
+		return true
+	}
+	return identity.HasPermission(c, identity.PermPartiesSensitiveRead)
+}
+
+func maskOptionalLast4(value *string) *string {
+	if value == nil {
+		return nil
+	}
+	trimmed := strings.TrimSpace(*value)
+	if trimmed == "" {
+		empty := ""
+		return &empty
+	}
+	masked, _ := revisions.MaskValue(trimmed, revisions.MaskLast4).(string)
+	return &masked
+}
+
+func maskMoneyAccount(acc MoneyAccount, unmasked bool) MoneyAccount {
+	if unmasked {
+		return acc
+	}
+	acc.CardNumber = maskOptionalLast4(acc.CardNumber)
+	acc.IBAN = maskOptionalLast4(acc.IBAN)
+	return acc
+}
+
+func maskMoneyAccounts(items []MoneyAccount, unmasked bool) []MoneyAccount {
+	if unmasked || len(items) == 0 {
+		return items
+	}
+	out := make([]MoneyAccount, len(items))
+	for i, item := range items {
+		out[i] = maskMoneyAccount(item, false)
+	}
+	return out
+}
+
+func (h Handler) validatePartyExists(ctx context.Context, partyID *uuid.UUID) error {
+	if partyID == nil || h.Parties == nil {
+		return nil
+	}
+	exists, err := h.Parties.PartyExists(ctx, *partyID)
+	if err != nil {
+		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to verify party")
+	}
+	if !exists {
+		return apierr.New(fiber.StatusNotFound, apierr.PartyNotFound, "holder party not found")
+	}
+	return nil
+}
+
+type moneyAccountCreateRequest struct {
+	Kind          string  `json:"kind"`
+	Label         string  `json:"label"`
+	Notes         *string `json:"notes"`
+	SiteID        *string `json:"site_id"`
+	HolderPartyID *string `json:"holder_party_id"`
+	Currency      *string `json:"currency"`
+	BankCode      *string `json:"bank_code"`
+	BankName      *string `json:"bank_name"`
+	AccountNumber *string `json:"account_number"`
+	IBAN          *string `json:"iban"`
+	CardNumber    *string `json:"card_number"`
+	IsTipBox      *bool   `json:"is_tip_box"`
+}
+
+type moneyAccountPatchRequest struct {
+	Kind          *string         `json:"kind"`
+	Label         *string         `json:"label"`
+	Notes         *string         `json:"notes"`
+	SiteID        json.RawMessage `json:"site_id"`
+	HolderPartyID json.RawMessage `json:"holder_party_id"`
+	Currency      *string         `json:"currency"`
+	BankCode      *string         `json:"bank_code"`
+	BankName      *string         `json:"bank_name"`
+	AccountNumber *string         `json:"account_number"`
+	IBAN          *string         `json:"iban"`
+	CardNumber    *string         `json:"card_number"`
+	IsTipBox      *bool           `json:"is_tip_box"`
+	IsActive      *bool           `json:"is_active"`
+}
+
+func (h Handler) listMoneyAccounts(c fiber.Ctx) error {
+	base, err := referenceListFilter(c)
+	if err != nil {
+		return err
+	}
+	filter := MoneyAccountListFilter{
+		IncludeInactive: base.IncludeInactive,
+		Search:          base.Search,
+	}
+	if raw := strings.TrimSpace(c.Query("kind")); raw != "" {
+		k := MoneyAccountKind(strings.ToLower(raw))
+		if !ValidMoneyAccountKind(k) {
+			return apierr.New(fiber.StatusBadRequest, apierr.InvalidFilter, "invalid kind filter")
+		}
+		filter.Kind = &k
+	}
+	if raw := strings.TrimSpace(c.Query("site_id")); raw != "" {
+		parsed, err := uuid.Parse(raw)
+		if err != nil {
+			return apierr.New(fiber.StatusBadRequest, apierr.InvalidFilter, "site_id must be a valid UUID")
+		}
+		filter.SiteID = &parsed
+	}
+	if raw := strings.TrimSpace(c.Query("is_tip_box")); raw != "" {
+		parsed, err := strconv.ParseBool(raw)
+		if err != nil {
+			return apierr.New(fiber.StatusBadRequest, apierr.InvalidFilter, "is_tip_box must be true or false")
+		}
+		filter.IsTipBox = &parsed
+	}
+	scope, err := siteScopeFor(c, identity.PermFinanceAccountsRead)
+	if err != nil {
+		return err
+	}
+	filter.SiteScope = scope
+
+	list, err := h.Store.MoneyAccounts(c.Context(), filter)
+	if err != nil {
+		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to list money accounts")
+	}
+	return c.JSON(maskMoneyAccounts(list, canUnmaskMoneyAccountIdentifiers(c)))
+}
+
+func (h Handler) getMoneyAccount(c fiber.Ctx) error {
+	id, err := uuid.Parse(c.Params("id"))
+	if err != nil {
+		return apierr.New(fiber.StatusBadRequest, apierr.InvalidID, "invalid money account ID")
+	}
+	account, err := h.Store.MoneyAccount(c.Context(), id)
+	if err != nil {
+		return mapMoneyAccountStoreError(err, "unable to load money account")
+	}
+	if err := requireSitePermission(c, account.SiteID, identity.PermFinanceAccountsRead); err != nil {
+		return err
+	}
+	return c.JSON(maskMoneyAccount(account, canUnmaskMoneyAccountIdentifiers(c)))
+}
+
+func (h Handler) createMoneyAccount(c fiber.Ctx) error {
+	var req moneyAccountCreateRequest
+	if err := c.Bind().Body(&req); err != nil {
+		return apierr.New(fiber.StatusBadRequest, apierr.InvalidBody, "invalid money account body")
+	}
+	kind := MoneyAccountKind(strings.ToLower(strings.TrimSpace(req.Kind)))
+	if !ValidMoneyAccountKind(kind) {
+		return apierr.New(fiber.StatusBadRequest, apierr.MoneyAccountInvalidKind, "kind must be a valid money account kind")
+	}
+	label, err := requiredText(req.Label, "label", maxMoneyAccountLabel, apierr.NameRequired, apierr.InvalidName)
+	if err != nil {
+		return err
+	}
+	notes, err := optionalText(req.Notes, "notes", maxMoneyAccountNotes, apierr.MoneyAccountInvalidField)
+	if err != nil {
+		return err
+	}
+	var siteID *uuid.UUID
+	if req.SiteID != nil {
+		if siteID, err = parseOptionalSiteID(*req.SiteID); err != nil {
+			return err
+		}
+	}
+	var holderPartyID *uuid.UUID
+	if req.HolderPartyID != nil {
+		if holderPartyID, err = parseOptionalUUID(*req.HolderPartyID, "holder_party_id"); err != nil {
+			return err
+		}
+	}
+	currency := "IRR"
+	if req.Currency != nil && strings.TrimSpace(*req.Currency) != "" {
+		currency = strings.ToUpper(strings.TrimSpace(*req.Currency))
+	}
+	if !ValidCurrency(currency) {
+		return apierr.New(fiber.StatusBadRequest, apierr.MoneyAccountInvalidCurrency, "currency must be a 3-letter uppercase code")
+	}
+	bankCode, err := optionalText(req.BankCode, "bank_code", maxMoneyAccountBankCode, apierr.MoneyAccountInvalidField)
+	if err != nil {
+		return err
+	}
+	bankName, err := optionalText(req.BankName, "bank_name", maxBankName, apierr.InvalidName)
+	if err != nil {
+		return err
+	}
+	accountNumber, err := optionalText(req.AccountNumber, "account_number", maxMoneyAccountNumber, apierr.MoneyAccountInvalidField)
+	if err != nil {
+		return err
+	}
+	iban, err := optionalText(req.IBAN, "iban", maxMoneyAccountIBAN, apierr.MoneyAccountInvalidField)
+	if err != nil {
+		return err
+	}
+	cardNumber, err := optionalText(req.CardNumber, "card_number", maxMoneyAccountCard, apierr.MoneyAccountInvalidField)
+	if err != nil {
+		return err
+	}
+	isTipBox := false
+	if req.IsTipBox != nil {
+		isTipBox = *req.IsTipBox
+	}
+	if err := validateMoneyAccountInvariants(kind, isTipBox, siteID, holderPartyID); err != nil {
+		return mapMoneyAccountStoreError(err, "invalid money account")
+	}
+	if err := requireSitePermission(c, uuidText(siteID), identity.PermFinanceAccountsManage); err != nil {
+		return err
+	}
+	if err := h.validateSiteExists(c.Context(), siteID); err != nil {
+		return err
+	}
+	if err := h.validatePartyExists(c.Context(), holderPartyID); err != nil {
+		return err
+	}
+	created, err := h.Store.InsertMoneyAccount(c.Context(), MoneyAccountInput{
+		Kind:          kind,
+		Label:         label,
+		Notes:         notes,
+		SiteID:        siteID,
+		HolderPartyID: holderPartyID,
+		Currency:      currency,
+		BankCode:      bankCode,
+		BankName:      bankName,
+		AccountNumber: accountNumber,
+		IBAN:          iban,
+		CardNumber:    cardNumber,
+		IsTipBox:      isTipBox,
+		ActorSubject:  identity.Subject(c),
+	})
+	if err != nil {
+		return mapMoneyAccountStoreError(err, "unable to create money account")
+	}
+	return c.Status(fiber.StatusCreated).JSON(maskMoneyAccount(created, canUnmaskMoneyAccountIdentifiers(c)))
+}
+
+func (h Handler) updateMoneyAccount(c fiber.Ctx) error {
+	id, err := uuid.Parse(c.Params("id"))
+	if err != nil {
+		return apierr.New(fiber.StatusBadRequest, apierr.InvalidID, "invalid money account ID")
+	}
+	current, err := h.Store.MoneyAccount(c.Context(), id)
+	if err != nil {
+		return mapMoneyAccountStoreError(err, "unable to load money account")
+	}
+	if err := requireSitePermission(c, current.SiteID, identity.PermFinanceAccountsManage); err != nil {
+		return err
+	}
+
+	var req moneyAccountPatchRequest
+	if err := c.Bind().Body(&req); err != nil {
+		return apierr.New(fiber.StatusBadRequest, apierr.InvalidBody, "invalid money account body")
+	}
+	patch, err := parseMoneyAccountPatch(req)
+	if err != nil {
+		return err
+	}
+	patch.ActorSubject = identity.Subject(c)
+
+	if patch.SetSiteID {
+		if !sameOptionalUUID(current.SiteID, uuidText(patch.SiteID)) {
+			if err := requireSitePermission(c, uuidText(patch.SiteID), identity.PermFinanceAccountsManage); err != nil {
+				return err
+			}
+		}
+		if err := h.validateSiteExists(c.Context(), patch.SiteID); err != nil {
+			return err
+		}
+	}
+	if patch.SetHolderPartyID && patch.HolderPartyID != nil {
+		if err := h.validatePartyExists(c.Context(), patch.HolderPartyID); err != nil {
+			return err
+		}
+	}
+
+	updated, err := h.Store.UpdateMoneyAccount(c.Context(), id, patch)
+	if err != nil {
+		return mapMoneyAccountStoreError(err, "unable to update money account")
+	}
+	return c.JSON(maskMoneyAccount(updated, canUnmaskMoneyAccountIdentifiers(c)))
+}
+
+func parseMoneyAccountPatch(req moneyAccountPatchRequest) (MoneyAccountPatch, error) {
+	var patch MoneyAccountPatch
+	var err error
+	hasField := false
+
+	if req.Kind != nil {
+		hasField = true
+		k := MoneyAccountKind(strings.ToLower(strings.TrimSpace(*req.Kind)))
+		if !ValidMoneyAccountKind(k) {
+			return MoneyAccountPatch{}, apierr.New(fiber.StatusBadRequest, apierr.MoneyAccountInvalidKind, "kind must be a valid money account kind")
+		}
+		patch.Kind = &k
+	}
+	if req.Label != nil {
+		hasField = true
+		if patch.Label, err = requiredPointer(req.Label, "label", maxMoneyAccountLabel, apierr.NameRequired, apierr.InvalidName); err != nil {
+			return MoneyAccountPatch{}, err
+		}
+	}
+	if req.Notes != nil {
+		hasField = true
+		if patch.Notes, err = optionalText(req.Notes, "notes", maxMoneyAccountNotes, apierr.MoneyAccountInvalidField); err != nil {
+			return MoneyAccountPatch{}, err
+		}
+	}
+	if len(req.SiteID) > 0 {
+		hasField = true
+		patch.SetSiteID = true
+		raw, err := optionalJSONString(req.SiteID)
+		if err != nil {
+			return MoneyAccountPatch{}, apierr.New(fiber.StatusBadRequest, apierr.InvalidID, "site_id must be a UUID or null")
+		}
+		if patch.SiteID, err = parseOptionalSiteID(raw); err != nil {
+			return MoneyAccountPatch{}, err
+		}
+	}
+	if len(req.HolderPartyID) > 0 {
+		hasField = true
+		patch.SetHolderPartyID = true
+		raw, err := optionalJSONString(req.HolderPartyID)
+		if err != nil {
+			return MoneyAccountPatch{}, apierr.New(fiber.StatusBadRequest, apierr.InvalidID, "holder_party_id must be a UUID or null")
+		}
+		if patch.HolderPartyID, err = parseOptionalUUID(raw, "holder_party_id"); err != nil {
+			return MoneyAccountPatch{}, err
+		}
+	}
+	if req.Currency != nil {
+		hasField = true
+		c := strings.ToUpper(strings.TrimSpace(*req.Currency))
+		if !ValidCurrency(c) {
+			return MoneyAccountPatch{}, apierr.New(fiber.StatusBadRequest, apierr.MoneyAccountInvalidCurrency, "currency must be a 3-letter uppercase code")
+		}
+		patch.Currency = &c
+	}
+	if req.BankCode != nil {
+		hasField = true
+		if patch.BankCode, err = optionalText(req.BankCode, "bank_code", maxMoneyAccountBankCode, apierr.MoneyAccountInvalidField); err != nil {
+			return MoneyAccountPatch{}, err
+		}
+	}
+	if req.BankName != nil {
+		hasField = true
+		if patch.BankName, err = optionalText(req.BankName, "bank_name", maxBankName, apierr.InvalidName); err != nil {
+			return MoneyAccountPatch{}, err
+		}
+	}
+	if req.AccountNumber != nil {
+		hasField = true
+		if patch.AccountNumber, err = optionalText(req.AccountNumber, "account_number", maxMoneyAccountNumber, apierr.MoneyAccountInvalidField); err != nil {
+			return MoneyAccountPatch{}, err
+		}
+	}
+	if req.IBAN != nil {
+		hasField = true
+		if patch.IBAN, err = optionalText(req.IBAN, "iban", maxMoneyAccountIBAN, apierr.MoneyAccountInvalidField); err != nil {
+			return MoneyAccountPatch{}, err
+		}
+	}
+	if req.CardNumber != nil {
+		hasField = true
+		if patch.CardNumber, err = optionalText(req.CardNumber, "card_number", maxMoneyAccountCard, apierr.MoneyAccountInvalidField); err != nil {
+			return MoneyAccountPatch{}, err
+		}
+	}
+	if req.IsTipBox != nil {
+		hasField = true
+		patch.IsTipBox = req.IsTipBox
+	}
+	if req.IsActive != nil {
+		hasField = true
+		patch.IsActive = req.IsActive
+	}
+	if !hasField {
+		return MoneyAccountPatch{}, apierr.New(fiber.StatusBadRequest, apierr.AccountFieldsRequired, "no money account fields to update")
+	}
+	return patch, nil
+}
+
+func parseOptionalUUID(raw, field string) (*uuid.UUID, error) {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return nil, nil
+	}
+	id, err := uuid.Parse(raw)
+	if err != nil {
+		return nil, apierr.New(fiber.StatusBadRequest, apierr.InvalidID, fmt.Sprintf("invalid %s", field))
+	}
+	if utf8.RuneCountInString(raw) > 64 {
+		return nil, apierr.New(fiber.StatusBadRequest, apierr.InvalidID, fmt.Sprintf("invalid %s", field))
+	}
+	return &id, nil
+}
+
+func mapMoneyAccountStoreError(err error, fallback string) error {
+	switch {
+	case errors.Is(err, ErrMoneyAccountNotFound):
+		return apierr.New(fiber.StatusNotFound, apierr.MoneyAccountNotFound, err.Error())
+	case errors.Is(err, ErrMoneyAccountKindLocked):
+		return apierr.New(fiber.StatusConflict, apierr.MoneyAccountKindLocked, err.Error())
+	case errors.Is(err, ErrMoneyAccountCurrencyLocked):
+		return apierr.New(fiber.StatusConflict, apierr.MoneyAccountCurrencyLocked, err.Error())
+	case errors.Is(err, ErrMoneyAccountTipBoxExists):
+		return apierr.New(fiber.StatusConflict, apierr.MoneyAccountTipBoxExists, err.Error())
+	case errors.Is(err, ErrMoneyAccountInvalidKind):
+		return apierr.New(fiber.StatusBadRequest, apierr.MoneyAccountInvalidKind, err.Error())
+	case errors.Is(err, ErrMoneyAccountInvalidCurrency):
+		return apierr.New(fiber.StatusBadRequest, apierr.MoneyAccountInvalidCurrency, err.Error())
+	case errors.Is(err, ErrMoneyAccountSiteRequired):
+		return apierr.New(fiber.StatusBadRequest, apierr.MoneyAccountSiteRequired, err.Error())
+	case errors.Is(err, ErrMoneyAccountHolderPartyRequired):
+		return apierr.New(fiber.StatusBadRequest, apierr.MoneyAccountHolderPartyRequired, err.Error())
+	case errors.Is(err, ErrMoneyAccountTipBoxInvalid):
+		return apierr.New(fiber.StatusBadRequest, apierr.MoneyAccountTipBoxInvalid, err.Error())
+	default:
+		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, fallback)
+	}
+}

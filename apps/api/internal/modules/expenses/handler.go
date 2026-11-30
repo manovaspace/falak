@@ -33,6 +33,7 @@ type Handler struct {
 	Storage   storage.ObjectStore
 	Items     ItemPort
 	Sites     SiteReader
+	Parties   PartyReader
 	MaxUpload int64
 	Auth      identity.Authenticator
 }
@@ -144,6 +145,15 @@ func (h Handler) RegisterRoutes(api fiber.Router) {
 	api.Post("/accounts", h.Auth.Middleware(identity.PermFinanceEntriesWrite), h.createAccount)
 	api.Get("/accounts/:id", read, h.getAccount)
 	api.Patch("/accounts/:id", h.Auth.Middleware(identity.PermFinanceEntriesWrite), h.updateAccount)
+
+	// Typed money accounts with site scoping and finance.accounts.* permissions.
+	moneyAccountsRead := h.Auth.MiddlewareAnyScopedAcrossSites(moneyAccountQuerySiteScopes, identity.PermFinanceAccountsRead)
+	moneyAccountReadOne := h.Auth.MiddlewareAnyScopedAcrossSites(nil, identity.PermFinanceAccountsRead)
+	moneyAccountManage := h.Auth.MiddlewareAnyScopedAcrossSites(nil, identity.PermFinanceAccountsManage)
+	api.Get("/money-accounts", moneyAccountsRead, h.listMoneyAccounts)
+	api.Post("/money-accounts", moneyAccountManage, h.createMoneyAccount)
+	api.Get("/money-accounts/:id", moneyAccountReadOne, h.getMoneyAccount)
+	api.Patch("/money-accounts/:id", moneyAccountManage, h.updateMoneyAccount)
 	api.Get("/providers", read, h.listProviders)
 	api.Post("/providers", h.Auth.Middleware(identity.PermFinanceEntriesWrite), h.createProvider)
 	api.Get("/providers/:id", read, h.getProvider)

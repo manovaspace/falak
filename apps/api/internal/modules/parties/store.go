@@ -320,7 +320,9 @@ type Store interface {
 	EnsureMemberParty(ctx context.Context, subject, displayName, phone, email string) (uuid.UUID, error)
 	PartyIDsBySubjects(ctx context.Context, subjects []string) (map[string]uuid.UUID, error)
 
+	PartyExists(ctx context.Context, id uuid.UUID) (bool, error)
+
 	// One-release /api/v1/providers and /api/v1/accounts sync ports (used by expenses).
 	SyncProviderPartyTx(ctx context.Context, tx *sql.Tx, id uuid.UUID, name string, description, phone *string, isActive bool, actor string) error
-	EnsureAccountHolderPartyTx(ctx context.Context, tx *sql.Tx, holderName, actor string) error
+	EnsureAccountHolderPartyTx(ctx context.Context, tx *sql.Tx, holderName, actor string) (uuid.UUID, error)
 }

@@ -34,6 +34,13 @@ type CategoryUsageChecker interface {
 	CategoryInUseTx(ctx context.Context, tx *sql.Tx, orgID, categoryID uuid.UUID) (bool, error)
 }
 
+// AccountUsageChecker reports whether another module or future finance entity
+// (such as M1 entries #493 or payments #494) already references accountID
+// inside tx so its kind and currency must remain locked.
+type AccountUsageChecker interface {
+	AccountInUseTx(ctx context.Context, tx *sql.Tx, orgID, accountID uuid.UUID) (bool, error)
+}
+
 // PostgresStore is the Store implementation. Every SQL statement, transaction,
 // and row lock the expenses module uses lives in this file.
 type PostgresStore struct {
@@ -51,6 +58,8 @@ type PostgresStore struct {
 	reposter LedgerReposter
 	// categoryUsage extends the nature-lock check to M1 entries (#493 seam).
 	categoryUsage CategoryUsageChecker
+	// accountUsage extends the kind/currency-lock check to M1 entries (#493) and payments (#494).
+	accountUsage AccountUsageChecker
 	// parties mirrors provider and account holder writes inside the same
 	// transaction during the one-release alias window (#491).
 	parties PartySyncPort
@@ -85,6 +94,13 @@ func (s *PostgresStore) WithCategoryUsageChecker(checker CategoryUsageChecker) *
 	return s
 }
 
+// WithAccountUsageChecker sets the entry/payment usage hook for money-account
+// kind and currency locks (#493/#494 seam).
+func (s *PostgresStore) WithAccountUsageChecker(checker AccountUsageChecker) *PostgresStore {
+	s.accountUsage = checker
+	return s
+}
+
 // WithPartySync sets the transactional party mirror hook used by provider and
 // account mutations during the one-release alias window.
 func (s *PostgresStore) WithPartySync(parties PartySyncPort) *PostgresStore {
@@ -102,6 +118,20 @@ func (s *PostgresStore) isCategoryInUseTx(ctx context.Context, tx *sql.Tx, orgID
 	}
 	if s.categoryUsage != nil {
 		return s.categoryUsage.CategoryInUseTx(ctx, tx, orgID, categoryID)
+	}
+	return false, nil
+}
+
+func (s *PostgresStore) isAccountInUseTx(ctx context.Context, tx *sql.Tx, orgID, accountID uuid.UUID) (bool, error) {
+	var inExpenses bool
+	if err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM expenses.expenses WHERE org_id=$1 AND account_id=$2)`, orgID, accountID).Scan(&inExpenses); err != nil {
+		return false, err
+	}
+	if inExpenses {
+		return true, nil
+	}
+	if s.accountUsage != nil {
+		return s.accountUsage.AccountInUseTx(ctx, tx, orgID, accountID)
 	}
 	return false, nil
 }
@@ -142,7 +172,7 @@ const expenseCountFrom = ` FROM expenses.expenses r JOIN expenses.expense_catego
 // a expense. A expense with no account or provider gets NULL names.
 const expenseReferenceJoins = ` LEFT JOIN expenses.accounts pa ON pa.org_id=r.org_id AND pa.id=r.account_id LEFT JOIN expenses.providers rc ON rc.org_id=r.org_id AND rc.id=r.provider_id`
 
-const expenseSelect = `SELECT r.id,r.title,r.category_id,c.name_fa,c.name_en,r.currency_code,r.denomination_code,r.entered_amount::text,r.amount_minor_units::text,r.quantity::text,r.quantity_unit,r.notes,r.purchase_at,r.uploader_subject,''::text,r.original_filename,r.media_type,r.file_size,r.created_at,r.object_key,r.due_on::text,COALESCE(pay.paid,0)::text,r.extras,r.account_id::text,pa.holder_name||' — '||pa.bank_name,r.provider_id::text,rc.name,r.version,r.record_status,r.site_id::text,r.voided_at,r.voided_by_subject,r.void_reason FROM expenses.expenses r JOIN expenses.expense_categories c ON c.org_id=r.org_id AND c.id=r.category_id` + expenseReferenceJoins + expensePaidLateral
+const expenseSelect = `SELECT r.id,r.title,r.category_id,c.name_fa,c.name_en,r.currency_code,r.denomination_code,r.entered_amount::text,r.amount_minor_units::text,r.quantity::text,r.quantity_unit,r.notes,r.purchase_at,r.uploader_subject,''::text,r.original_filename,r.media_type,r.file_size,r.created_at,r.object_key,r.due_on::text,COALESCE(pay.paid,0)::text,r.extras,r.account_id::text,CASE WHEN NULLIF(btrim(pa.holder_name),'') IS NOT NULL AND NULLIF(btrim(pa.bank_name),'') IS NOT NULL THEN pa.holder_name||' — '||pa.bank_name ELSE NULLIF(btrim(pa.label),'') END,r.provider_id::text,rc.name,r.version,r.record_status,r.site_id::text,r.voided_at,r.voided_by_subject,r.void_reason FROM expenses.expenses r JOIN expenses.expense_categories c ON c.org_id=r.org_id AND c.id=r.category_id` + expenseReferenceJoins + expensePaidLateral
 
 const paymentSelect = `SELECT p.id,p.expense_id,p.entered_amount::text,p.amount_minor_units::text,p.paid_at,p.recorded_at,p.method,p.reference,p.note,p.recorded_by_subject,''::text,p.voided_at,p.voided_by_subject,p.void_reason,COALESCE(p.request_hash,'')::text,p.site_id::text FROM expenses.expense_payments p`
 
@@ -1886,30 +1916,90 @@ func (s *PostgresStore) AccountSummary(ctx context.Context, id uuid.UUID, sites 
 	return AccountDetail{Account: account, Summary: summary}, nil
 }
 
+func legacyAccountLabel(holderName, bankName string) string {
+	label := strings.TrimSpace(holderName) + " — " + strings.TrimSpace(bankName)
+	runes := []rune(label)
+	if len(runes) > maxMoneyAccountLabel {
+		return string(runes[:maxMoneyAccountLabel])
+	}
+	return label
+}
+
+func legacyCardNumber(ref *string) sql.NullString {
+	if ref == nil {
+		return sql.NullString{}
+	}
+	trimmed := strings.TrimSpace(*ref)
+	if trimmed == "" || len([]rune(trimmed)) > maxMoneyAccountCard {
+		return sql.NullString{}
+	}
+	return sql.NullString{String: trimmed, Valid: true}
+}
+
 func (s *PostgresStore) InsertAccount(ctx context.Context, input AccountInput) (Account, error) {
+	orgID := tenancy.MustOrg(ctx)
 	tx, err := database.BeginTx(ctx, s.db, nil)
 	if err != nil {
 		return Account{}, err
 	}
 	defer func() { _ = tx.Rollback() }()
+
+	var holderPartyID uuid.NullUUID
+	if s.parties != nil {
+		partyID, err := s.parties.EnsureAccountHolderPartyTx(ctx, tx, input.HolderName, input.ActorSubject)
+		if err != nil {
+			return Account{}, err
+		}
+		if partyID != uuid.Nil {
+			holderPartyID = uuid.NullUUID{UUID: partyID, Valid: true}
+		}
+	}
+
+	accountID := uuid.New()
+	label := legacyAccountLabel(input.HolderName, input.BankName)
 	row, err := s.queries.WithTx(tx).InsertAccount(ctx, sqlcgen.InsertAccountParams{
-		ID: uuid.New(), OrgID: tenancy.MustOrg(ctx), HolderName: input.HolderName,
-		HolderSubject: nullableText(input.HolderSubject), BankName: input.BankName,
-		AccountRef: nullableText(input.AccountRef), IsActive: true,
+		ID:            accountID,
+		OrgID:         orgID,
+		Label:         label,
+		HolderName:    sql.NullString{String: input.HolderName, Valid: true},
+		HolderSubject: nullableText(input.HolderSubject),
+		HolderPartyID: holderPartyID,
+		BankName:      sql.NullString{String: input.BankName, Valid: true},
+		AccountRef:    nullableText(input.AccountRef),
+		CardNumber:    legacyCardNumber(input.AccountRef),
+		IsActive:      true,
 	})
 	if err != nil {
 		return Account{}, err
 	}
-	account := accountFromColumns(row.ID, row.HolderName, row.HolderSubject, row.BankName, row.AccountRef, row.IsActive, row.CreatedAt, row.UpdatedAt)
-	if s.parties != nil {
-		if err := s.parties.EnsureAccountHolderPartyTx(ctx, tx, account.HolderName, input.ActorSubject); err != nil {
-			return Account{}, err
-		}
+
+	createdMA, err := s.queries.WithTx(tx).GetMoneyAccount(ctx, sqlcgen.GetMoneyAccountParams{OrgID: orgID, ID: accountID})
+	if err != nil {
+		return Account{}, err
+	}
+	afterJSON, err := json.Marshal(moneyAccountFromColumns(
+		createdMA.ID, createdMA.Kind, createdMA.Label, createdMA.Notes, createdMA.SiteID,
+		createdMA.HolderPartyID, createdMA.Currency, createdMA.BankCode, createdMA.BankName,
+		createdMA.AccountNumber, createdMA.Iban, createdMA.CardNumber, createdMA.IsTipBox,
+		createdMA.LastReconciledAt, createdMA.LastReconciledDiffMinor, createdMA.IsActive,
+		createdMA.CreatedAt, createdMA.UpdatedAt,
+	))
+	if err != nil {
+		return Account{}, err
+	}
+	if err := s.queries.WithTx(tx).InsertMoneyAccountAudit(ctx, sqlcgen.InsertMoneyAccountAuditParams{
+		OrgID:        orgID,
+		ActorSubject: normalizeAuditActor(input.ActorSubject),
+		Action:       "account.created",
+		TargetID:     accountID,
+		After:        sql.NullString{String: string(afterJSON), Valid: true},
+	}); err != nil {
+		return Account{}, err
 	}
 	if err := tx.Commit(); err != nil {
 		return Account{}, err
 	}
-	return account, nil
+	return accountFromColumns(row.ID, row.HolderName, row.HolderSubject, row.BankName, row.AccountRef, row.IsActive, row.CreatedAt, row.UpdatedAt), nil
 }
 
 // UpdateAccount reads the row under a lock, applies the set fields, and
@@ -1930,18 +2020,57 @@ func (s *PostgresStore) UpdateAccount(ctx context.Context, id uuid.UUID, patch A
 	if err != nil {
 		return Account{}, err
 	}
-	params := sqlcgen.UpdateAccountParams{
-		OrgID: orgID, ID: id, HolderName: current.HolderName, HolderSubject: current.HolderSubject,
-		BankName: current.BankName, AccountRef: current.AccountRef, IsActive: current.IsActive,
-	}
+	beforeSnap := moneyAccountFromColumns(
+		current.ID, current.Kind, current.Label, current.Notes, current.SiteID,
+		current.HolderPartyID, current.Currency, current.BankCode, current.BankName,
+		current.AccountNumber, current.Iban, current.CardNumber, current.IsTipBox,
+		current.LastReconciledAt, current.LastReconciledDiffMinor, current.IsActive,
+		current.CreatedAt, current.UpdatedAt,
+	)
+
+	holderName := current.HolderName
 	if patch.HolderName != nil {
-		params.HolderName = *patch.HolderName
+		holderName = sql.NullString{String: *patch.HolderName, Valid: true}
+	}
+	bankName := current.BankName
+	if patch.BankName != nil {
+		bankName = sql.NullString{String: *patch.BankName, Valid: true}
+	}
+	holderPartyID := current.HolderPartyID
+	if patch.HolderName != nil && s.parties != nil {
+		partyID, err := s.parties.EnsureAccountHolderPartyTx(ctx, tx, *patch.HolderName, patch.ActorSubject)
+		if err != nil {
+			return Account{}, err
+		}
+		if partyID != uuid.Nil {
+			holderPartyID = uuid.NullUUID{UUID: partyID, Valid: true}
+		}
+	}
+	label := current.Label
+	if patch.HolderName != nil || patch.BankName != nil {
+		if holderName.Valid && strings.TrimSpace(holderName.String) != "" && bankName.Valid && strings.TrimSpace(bankName.String) != "" {
+			label = legacyAccountLabel(holderName.String, bankName.String)
+		}
+	}
+	cardNumber := current.CardNumber
+	if patch.AccountRef != nil {
+		cardNumber = legacyCardNumber(patch.AccountRef)
+	}
+
+	params := sqlcgen.UpdateAccountParams{
+		OrgID:         orgID,
+		ID:            id,
+		HolderName:    holderName,
+		HolderSubject: current.HolderSubject,
+		HolderPartyID: holderPartyID,
+		BankName:      bankName,
+		AccountRef:    current.AccountRef,
+		Label:         label,
+		CardNumber:    cardNumber,
+		IsActive:      current.IsActive,
 	}
 	if patch.HolderSubject != nil {
 		params.HolderSubject = nullableText(patch.HolderSubject)
-	}
-	if patch.BankName != nil {
-		params.BankName = *patch.BankName
 	}
 	if patch.AccountRef != nil {
 		params.AccountRef = nullableText(patch.AccountRef)
@@ -1953,10 +2082,389 @@ func (s *PostgresStore) UpdateAccount(ctx context.Context, id uuid.UUID, patch A
 	if err != nil {
 		return Account{}, err
 	}
+
+	updatedMA, err := queries.GetMoneyAccount(ctx, sqlcgen.GetMoneyAccountParams{OrgID: orgID, ID: id})
+	if err != nil {
+		return Account{}, err
+	}
+	afterSnap := moneyAccountFromColumns(
+		updatedMA.ID, updatedMA.Kind, updatedMA.Label, updatedMA.Notes, updatedMA.SiteID,
+		updatedMA.HolderPartyID, updatedMA.Currency, updatedMA.BankCode, updatedMA.BankName,
+		updatedMA.AccountNumber, updatedMA.Iban, updatedMA.CardNumber, updatedMA.IsTipBox,
+		updatedMA.LastReconciledAt, updatedMA.LastReconciledDiffMinor, updatedMA.IsActive,
+		updatedMA.CreatedAt, updatedMA.UpdatedAt,
+	)
+	beforeJSON, err := json.Marshal(beforeSnap)
+	if err != nil {
+		return Account{}, err
+	}
+	afterJSON, err := json.Marshal(afterSnap)
+	if err != nil {
+		return Account{}, err
+	}
+	if err := queries.InsertMoneyAccountAudit(ctx, sqlcgen.InsertMoneyAccountAuditParams{
+		OrgID:        orgID,
+		ActorSubject: normalizeAuditActor(patch.ActorSubject),
+		Action:       "account.updated",
+		TargetID:     id,
+		Before:       sql.NullString{String: string(beforeJSON), Valid: true},
+		After:        sql.NullString{String: string(afterJSON), Valid: true},
+	}); err != nil {
+		return Account{}, err
+	}
 	if err := tx.Commit(); err != nil {
 		return Account{}, err
 	}
 	return accountFromColumns(row.ID, row.HolderName, row.HolderSubject, row.BankName, row.AccountRef, row.IsActive, row.CreatedAt, row.UpdatedAt), nil
+}
+
+func optionalUUIDPointer(v uuid.NullUUID) *string {
+	if !v.Valid {
+		return nil
+	}
+	s := v.UUID.String()
+	return &s
+}
+
+func nullUUIDFromPtr(v *uuid.UUID) uuid.NullUUID {
+	if v == nil {
+		return uuid.NullUUID{}
+	}
+	return uuid.NullUUID{UUID: *v, Valid: true}
+}
+
+func optionalTimePointer(v sql.NullTime) *time.Time {
+	if !v.Valid {
+		return nil
+	}
+	t := v.Time
+	return &t
+}
+
+func optionalInt64Pointer(v sql.NullInt64) *int64 {
+	if !v.Valid {
+		return nil
+	}
+	n := v.Int64
+	return &n
+}
+
+func moneyAccountFromColumns(
+	id uuid.UUID,
+	kind, label string,
+	notes sql.NullString,
+	siteID, holderPartyID uuid.NullUUID,
+	currency string,
+	bankCode, bankName, accountNumber, iban, cardNumber sql.NullString,
+	isTipBox bool,
+	lastReconciledAt sql.NullTime,
+	lastReconciledDiffMinor sql.NullInt64,
+	isActive bool,
+	createdAt, updatedAt time.Time,
+) MoneyAccount {
+	return MoneyAccount{
+		ID:                      id.String(),
+		Kind:                    MoneyAccountKind(kind),
+		Label:                   label,
+		Notes:                   optionalStringPointer(notes),
+		SiteID:                  optionalUUIDPointer(siteID),
+		HolderPartyID:           optionalUUIDPointer(holderPartyID),
+		Currency:                currency,
+		BankCode:                optionalStringPointer(bankCode),
+		BankName:                optionalStringPointer(bankName),
+		AccountNumber:           optionalStringPointer(accountNumber),
+		IBAN:                    optionalStringPointer(iban),
+		CardNumber:              optionalStringPointer(cardNumber),
+		IsTipBox:                isTipBox,
+		LastReconciledAt:        optionalTimePointer(lastReconciledAt),
+		LastReconciledDiffMinor: optionalInt64Pointer(lastReconciledDiffMinor),
+		IsActive:                isActive,
+		CreatedAt:               createdAt,
+		UpdatedAt:               updatedAt,
+	}
+}
+
+func isTipBoxUniqueViolation(err error) bool {
+	var pgErr *pgconn.PgError
+	return errors.As(err, &pgErr) && pgErr.Code == "23505" && pgErr.ConstraintName == "accounts_org_site_tip_box_uq"
+}
+
+func (s *PostgresStore) MoneyAccounts(ctx context.Context, filter MoneyAccountListFilter) ([]MoneyAccount, error) {
+	var kind sql.NullString
+	if filter.Kind != nil {
+		kind = sql.NullString{String: string(*filter.Kind), Valid: true}
+	}
+	var isTipBox sql.NullBool
+	if filter.IsTipBox != nil {
+		isTipBox = sql.NullBool{Bool: *filter.IsTipBox, Valid: true}
+	}
+	restrict, csv := siteScopeQueryArgs(filter.SiteScope)
+	rows, err := s.queries.ListMoneyAccounts(ctx, sqlcgen.ListMoneyAccountsParams{
+		OrgID:           tenancy.MustOrg(ctx),
+		IncludeInactive: filter.IncludeInactive,
+		Kind:            kind,
+		SiteID:          nullUUIDFromPtr(filter.SiteID),
+		IsTipBox:        isTipBox,
+		RestrictSites:   restrict,
+		AllowedSitesCsv: csv,
+		Search:          likeEscaped(filter.Search),
+	})
+	if err != nil {
+		return nil, err
+	}
+	list := make([]MoneyAccount, 0, len(rows))
+	for _, r := range rows {
+		list = append(list, moneyAccountFromColumns(
+			r.ID, r.Kind, r.Label, r.Notes, r.SiteID, r.HolderPartyID, r.Currency,
+			r.BankCode, r.BankName, r.AccountNumber, r.Iban, r.CardNumber, r.IsTipBox,
+			r.LastReconciledAt, r.LastReconciledDiffMinor, r.IsActive, r.CreatedAt, r.UpdatedAt,
+		))
+	}
+	return list, nil
+}
+
+func (s *PostgresStore) MoneyAccount(ctx context.Context, id uuid.UUID) (MoneyAccount, error) {
+	r, err := s.queries.GetMoneyAccount(ctx, sqlcgen.GetMoneyAccountParams{OrgID: tenancy.MustOrg(ctx), ID: id})
+	if errors.Is(err, sql.ErrNoRows) {
+		return MoneyAccount{}, ErrMoneyAccountNotFound
+	}
+	if err != nil {
+		return MoneyAccount{}, err
+	}
+	return moneyAccountFromColumns(
+		r.ID, r.Kind, r.Label, r.Notes, r.SiteID, r.HolderPartyID, r.Currency,
+		r.BankCode, r.BankName, r.AccountNumber, r.Iban, r.CardNumber, r.IsTipBox,
+		r.LastReconciledAt, r.LastReconciledDiffMinor, r.IsActive, r.CreatedAt, r.UpdatedAt,
+	), nil
+}
+
+func (s *PostgresStore) InsertMoneyAccount(ctx context.Context, input MoneyAccountInput) (MoneyAccount, error) {
+	if err := validateMoneyAccountInvariants(input.Kind, input.IsTipBox, input.SiteID, input.HolderPartyID); err != nil {
+		return MoneyAccount{}, err
+	}
+	currency := strings.ToUpper(strings.TrimSpace(input.Currency))
+	if currency == "" {
+		currency = "IRR"
+	}
+	if !ValidCurrency(currency) {
+		return MoneyAccount{}, ErrMoneyAccountInvalidCurrency
+	}
+
+	orgID := tenancy.MustOrg(ctx)
+	tx, err := database.BeginTx(ctx, s.db, nil)
+	if err != nil {
+		return MoneyAccount{}, err
+	}
+	defer func() { _ = tx.Rollback() }()
+	q := s.queries.WithTx(tx)
+
+	id := uuid.New()
+	r, err := q.InsertMoneyAccount(ctx, sqlcgen.InsertMoneyAccountParams{
+		ID:            id,
+		OrgID:         orgID,
+		Kind:          string(input.Kind),
+		Label:         strings.TrimSpace(input.Label),
+		Notes:         nullableText(input.Notes),
+		SiteID:        nullUUIDFromPtr(input.SiteID),
+		HolderPartyID: nullUUIDFromPtr(input.HolderPartyID),
+		Currency:      currency,
+		BankCode:      nullableText(input.BankCode),
+		BankName:      nullableText(input.BankName),
+		AccountNumber: nullableText(input.AccountNumber),
+		Iban:          nullableText(input.IBAN),
+		CardNumber:    nullableText(input.CardNumber),
+		IsTipBox:      input.IsTipBox,
+		IsActive:      true,
+	})
+	if err != nil {
+		if isTipBoxUniqueViolation(err) {
+			return MoneyAccount{}, ErrMoneyAccountTipBoxExists
+		}
+		return MoneyAccount{}, err
+	}
+	created := moneyAccountFromColumns(
+		r.ID, r.Kind, r.Label, r.Notes, r.SiteID, r.HolderPartyID, r.Currency,
+		r.BankCode, r.BankName, r.AccountNumber, r.Iban, r.CardNumber, r.IsTipBox,
+		r.LastReconciledAt, r.LastReconciledDiffMinor, r.IsActive, r.CreatedAt, r.UpdatedAt,
+	)
+	afterJSON, err := json.Marshal(created)
+	if err != nil {
+		return MoneyAccount{}, err
+	}
+	if err := q.InsertMoneyAccountAudit(ctx, sqlcgen.InsertMoneyAccountAuditParams{
+		OrgID:        orgID,
+		ActorSubject: normalizeAuditActor(input.ActorSubject),
+		Action:       "account.created",
+		TargetID:     id,
+		After:        sql.NullString{String: string(afterJSON), Valid: true},
+	}); err != nil {
+		return MoneyAccount{}, err
+	}
+	if err := tx.Commit(); err != nil {
+		return MoneyAccount{}, err
+	}
+	return created, nil
+}
+
+func (s *PostgresStore) UpdateMoneyAccount(ctx context.Context, id uuid.UUID, patch MoneyAccountPatch) (MoneyAccount, error) {
+	orgID := tenancy.MustOrg(ctx)
+	tx, err := database.BeginTx(ctx, s.db, nil)
+	if err != nil {
+		return MoneyAccount{}, err
+	}
+	defer func() { _ = tx.Rollback() }()
+	q := s.queries.WithTx(tx)
+
+	current, err := q.GetMoneyAccountForUpdate(ctx, sqlcgen.GetMoneyAccountForUpdateParams{OrgID: orgID, ID: id})
+	if errors.Is(err, sql.ErrNoRows) {
+		return MoneyAccount{}, ErrMoneyAccountNotFound
+	}
+	if err != nil {
+		return MoneyAccount{}, err
+	}
+
+	before := moneyAccountFromColumns(
+		current.ID, current.Kind, current.Label, current.Notes, current.SiteID,
+		current.HolderPartyID, current.Currency, current.BankCode, current.BankName,
+		current.AccountNumber, current.Iban, current.CardNumber, current.IsTipBox,
+		current.LastReconciledAt, current.LastReconciledDiffMinor, current.IsActive,
+		current.CreatedAt, current.UpdatedAt,
+	)
+
+	kind := MoneyAccountKind(current.Kind)
+	currency := current.Currency
+	kindChanged := patch.Kind != nil && *patch.Kind != kind
+	currencyChanged := patch.Currency != nil && strings.ToUpper(strings.TrimSpace(*patch.Currency)) != currency
+	if kindChanged || currencyChanged {
+		inUse, err := s.isAccountInUseTx(ctx, tx, orgID, id)
+		if err != nil {
+			return MoneyAccount{}, err
+		}
+		if inUse {
+			if kindChanged {
+				return MoneyAccount{}, ErrMoneyAccountKindLocked
+			}
+			return MoneyAccount{}, ErrMoneyAccountCurrencyLocked
+		}
+		if kindChanged {
+			kind = *patch.Kind
+		}
+		if currencyChanged {
+			currency = strings.ToUpper(strings.TrimSpace(*patch.Currency))
+		}
+	}
+
+	label := current.Label
+	if patch.Label != nil {
+		label = strings.TrimSpace(*patch.Label)
+	}
+	notes := current.Notes
+	if patch.Notes != nil {
+		notes = nullableText(patch.Notes)
+	}
+	siteID := current.SiteID
+	if patch.SetSiteID {
+		siteID = nullUUIDFromPtr(patch.SiteID)
+	}
+	holderPartyID := current.HolderPartyID
+	if patch.SetHolderPartyID {
+		holderPartyID = nullUUIDFromPtr(patch.HolderPartyID)
+	}
+	bankCode := current.BankCode
+	if patch.BankCode != nil {
+		bankCode = nullableText(patch.BankCode)
+	}
+	bankName := current.BankName
+	if patch.BankName != nil {
+		bankName = nullableText(patch.BankName)
+	}
+	accountNumber := current.AccountNumber
+	if patch.AccountNumber != nil {
+		accountNumber = nullableText(patch.AccountNumber)
+	}
+	iban := current.Iban
+	if patch.IBAN != nil {
+		iban = nullableText(patch.IBAN)
+	}
+	cardNumber := current.CardNumber
+	if patch.CardNumber != nil {
+		cardNumber = nullableText(patch.CardNumber)
+	}
+	isTipBox := current.IsTipBox
+	if patch.IsTipBox != nil {
+		isTipBox = *patch.IsTipBox
+	}
+	isActive := current.IsActive
+	if patch.IsActive != nil {
+		isActive = *patch.IsActive
+	}
+
+	var effSite, effHolder *uuid.UUID
+	if siteID.Valid {
+		v := siteID.UUID
+		effSite = &v
+	}
+	if holderPartyID.Valid {
+		v := holderPartyID.UUID
+		effHolder = &v
+	}
+	if err := validateMoneyAccountInvariants(kind, isTipBox, effSite, effHolder); err != nil {
+		return MoneyAccount{}, err
+	}
+	if !ValidCurrency(currency) {
+		return MoneyAccount{}, ErrMoneyAccountInvalidCurrency
+	}
+
+	r, err := q.UpdateMoneyAccount(ctx, sqlcgen.UpdateMoneyAccountParams{
+		OrgID:         orgID,
+		ID:            id,
+		Kind:          string(kind),
+		Label:         label,
+		Notes:         notes,
+		SiteID:        siteID,
+		HolderPartyID: holderPartyID,
+		Currency:      currency,
+		BankCode:      bankCode,
+		BankName:      bankName,
+		AccountNumber: accountNumber,
+		Iban:          iban,
+		CardNumber:    cardNumber,
+		IsTipBox:      isTipBox,
+		IsActive:      isActive,
+	})
+	if err != nil {
+		if isTipBoxUniqueViolation(err) {
+			return MoneyAccount{}, ErrMoneyAccountTipBoxExists
+		}
+		return MoneyAccount{}, err
+	}
+	after := moneyAccountFromColumns(
+		r.ID, r.Kind, r.Label, r.Notes, r.SiteID, r.HolderPartyID, r.Currency,
+		r.BankCode, r.BankName, r.AccountNumber, r.Iban, r.CardNumber, r.IsTipBox,
+		r.LastReconciledAt, r.LastReconciledDiffMinor, r.IsActive, r.CreatedAt, r.UpdatedAt,
+	)
+	beforeJSON, err := json.Marshal(before)
+	if err != nil {
+		return MoneyAccount{}, err
+	}
+	afterJSON, err := json.Marshal(after)
+	if err != nil {
+		return MoneyAccount{}, err
+	}
+	if err := q.InsertMoneyAccountAudit(ctx, sqlcgen.InsertMoneyAccountAuditParams{
+		OrgID:        orgID,
+		ActorSubject: normalizeAuditActor(patch.ActorSubject),
+		Action:       "account.updated",
+		TargetID:     id,
+		Before:       sql.NullString{String: string(beforeJSON), Valid: true},
+		After:        sql.NullString{String: string(afterJSON), Valid: true},
+	}); err != nil {
+		return MoneyAccount{}, err
+	}
+	if err := tx.Commit(); err != nil {
+		return MoneyAccount{}, err
+	}
+	return after, nil
 }
 
 func (s *PostgresStore) Providers(ctx context.Context, filter ReferenceListFilter) ([]Provider, error) {
