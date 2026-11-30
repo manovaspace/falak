@@ -40,6 +40,18 @@ describe("session user", () => {
     assert.equal(sessionUser({ ...base, roles: [] }), null);
   });
 
+  it("returns an active user when the session holds only a custom or template role", () => {
+    assert.equal(primaryRole({ ...base, roles: ["night_cashier"] }), null);
+    const custom = sessionUser({ ...base, roles: ["night_cashier"] });
+    assert.equal(custom?.id, base.subject);
+    assert.equal(custom?.role, "staff");
+    assert.equal(custom?.active, true);
+
+    const cashier = sessionUser({ ...base, roles: ["cashier"] });
+    assert.equal(cashier?.id, base.subject);
+    assert.equal(cashier?.active, true);
+  });
+
   it("maps the subject to the presentation user without credentials", () => {
     const user = sessionUser({ ...base, roles: ["staff"] });
     assert.equal(user?.id, base.subject);

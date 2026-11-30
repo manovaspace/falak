@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -258,4 +259,178 @@ func TestAuthorizationRoleMatrixAndPendingSession(t *testing.T) {
 	if len(result) != 2 {
 		t.Fatalf("staff-subject assignments = %+v, want 2", result)
 	}
+}
+
+func TestSessionListsClonedAndCustomRolesAndKeepsPendingAccess(t *testing.T) {
+	db := testutil.OpenPostgres(t)
+	if err := migrations.Up(db); err != nil {
+		t.Fatal(err)
+	}
+	if err := SyncSystemRoles(context.Background(), db, testutil.OrgID); err != nil {
+		t.Fatal(err)
+	}
+	key, err := rsa.GenerateKey(rand.Reader, 2048)
+	if err != nil {
+		t.Fatal(err)
+	}
+	keySet := orbittoken.KeySet{"test-key": &key.PublicKey}
+	jwksServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(keySet.Document())
+	}))
+	defer jwksServer.Close()
+	verifier, err := orbittoken.NewRemoteVerifier(jwksServer.URL, time.Minute)
+	if err != nil {
+		t.Fatal(err)
+	}
+	store := NewPostgresAccessStore(db)
+	authorizer, err := NewAuthorizer(NewPostgresAuthorizationStore(db))
+	if err != nil {
+		t.Fatal(err)
+	}
+	authenticator := Authenticator{
+		FallbackOrg: testutil.OrgID,
+		Verifier:    verifier,
+		Repository:  Repository{Store: store, Sites: iamSites{}},
+		Authorizer:  authorizer,
+	}
+	app := fiber.New(fiber.Config{ErrorHandler: middleware.ErrorHandler})
+	v1 := app.Group("/api/v1")
+	AuthHandler{Authenticator: authenticator}.Register(v1)
+	RegisterIAM(v1, authenticator, Repository{Store: store, Sites: iamSites{}})
+	app.Get("/api/v1/test/finance-read", authenticator.Middleware(PermFinanceEntriesRead), func(c fiber.Ctx) error {
+		return c.SendStatus(fiber.StatusNoContent)
+	})
+	app.Get("/api/v1/test/catalog-manage", authenticator.Middleware(PermInventoryCatalogManage), func(c fiber.Ctx) error {
+		return c.SendStatus(fiber.StatusNoContent)
+	})
+
+	if _, err := db.Exec(`INSERT INTO identity.role_assignments(org_id,subject,role_key) VALUES($1,$2,'admin') ON CONFLICT DO NOTHING`, testutil.OrgID, "session-admin"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(`INSERT INTO identity.access_subjects(subject_id,org_id) VALUES($1,$2) ON CONFLICT DO NOTHING`, "session-admin", testutil.OrgID); err != nil {
+		t.Fatal(err)
+	}
+
+	sign := func(subject string) string {
+		t.Helper()
+		raw, err := orbittoken.SignAccessTokenWithOrg(key, "test-key", subject, testutil.OrgID.String(), time.Now().Add(time.Minute))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return raw
+	}
+	do := func(method, path, token, body string) *http.Response {
+		t.Helper()
+		req := httptest.NewRequest(method, path, strings.NewReader(body))
+		req.Header.Set("Authorization", "Bearer "+token)
+		if body != "" {
+			req.Header.Set("Content-Type", fiber.MIMEApplicationJSON)
+		}
+		resp, err := app.Test(req, fiber.TestConfig{Timeout: 0})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return resp
+	}
+
+	adminToken := sign("session-admin")
+
+	// Clone cashier via HTTP API and assign only the cloned role to cloned-only.
+	cloneResp := do(http.MethodPost, "/api/v1/iam/roles/cashier/clone", adminToken, `{"key":"night_cashier","name":"Night cashier"}`)
+	if cloneResp.StatusCode != fiber.StatusCreated {
+		t.Fatalf("clone role status = %d, want 201", cloneResp.StatusCode)
+	}
+	_ = cloneResp.Body.Close()
+
+	assignClone := do(http.MethodPost, "/api/v1/iam/assignments", adminToken, `{"subject":"cloned-only","role":"night_cashier"}`)
+	if assignClone.StatusCode != fiber.StatusCreated {
+		t.Fatalf("assign cloned role status = %d, want 201", assignClone.StatusCode)
+	}
+	_ = assignClone.Body.Close()
+
+	// Create a custom role with an implies-bearing permission (finance.entries.write -> finance.entries.read)
+	// and assign it at two scopes so deduplication, sorting and implies are all exercised.
+	createCustom := do(http.MethodPost, "/api/v1/iam/roles", adminToken, `{"key":"entry_writer","name":"Entry writer","permissions":["finance.entries.write"]}`)
+	if createCustom.StatusCode != fiber.StatusCreated {
+		t.Fatalf("create custom role status = %d, want 201", createCustom.StatusCode)
+	}
+	_ = createCustom.Body.Close()
+
+	for _, siteID := range []string{uuid.NewString(), uuid.NewString()} {
+		assignScoped := do(http.MethodPost, "/api/v1/iam/assignments", adminToken, `{"subject":"scoped-writer","role":"entry_writer","scope":{"type":"site","id":"`+siteID+`"}}`)
+		if assignScoped.StatusCode != fiber.StatusCreated {
+			t.Fatalf("assign scoped custom role status = %d, want 201", assignScoped.StatusCode)
+		}
+		_ = assignScoped.Body.Close()
+	}
+
+	type sessionBody struct {
+		Roles       []string `json:"roles"`
+		Permissions []string `json:"permissions"`
+	}
+
+	// 1. Cloned-role-only member sees the cloned role and its permissions.
+	clonedToken := sign("cloned-only")
+	clonedSessionResp := do(http.MethodGet, "/api/v1/auth/session", clonedToken, "")
+	if clonedSessionResp.StatusCode != fiber.StatusOK {
+		t.Fatalf("cloned-only session status = %d, want 200", clonedSessionResp.StatusCode)
+	}
+	var clonedSession sessionBody
+	if err := json.NewDecoder(clonedSessionResp.Body).Decode(&clonedSession); err != nil {
+		t.Fatal(err)
+	}
+	_ = clonedSessionResp.Body.Close()
+	wantRoles := []string{"night_cashier"}
+	wantPerms := []string{
+		string(PermFinanceEntriesRead),
+		string(PermFinanceEntriesWrite),
+		string(PermStructureSitesRead),
+	}
+	if !slices.Equal(clonedSession.Roles, wantRoles) {
+		t.Fatalf("cloned-only session roles = %v, want %v", clonedSession.Roles, wantRoles)
+	}
+	if !slices.Equal(clonedSession.Permissions, wantPerms) {
+		t.Fatalf("cloned-only session permissions = %v, want %v", clonedSession.Permissions, wantPerms)
+	}
+	if got := do(http.MethodGet, "/api/v1/test/finance-read", clonedToken, "").StatusCode; got != fiber.StatusNoContent {
+		t.Fatalf("cloned-only finance-read status = %d, want 204", got)
+	}
+	deniedCatalog := do(http.MethodGet, "/api/v1/test/catalog-manage", clonedToken, "")
+	iamCodeError(t, deniedCatalog, fiber.StatusForbidden, "forbidden")
+
+	// 2. Multi-scoped custom-role member gets deduplicated roles and implied permissions.
+	writerSessionResp := do(http.MethodGet, "/api/v1/auth/session", sign("scoped-writer"), "")
+	if writerSessionResp.StatusCode != fiber.StatusOK {
+		t.Fatalf("scoped-writer session status = %d, want 200", writerSessionResp.StatusCode)
+	}
+	var writerSession sessionBody
+	if err := json.NewDecoder(writerSessionResp.Body).Decode(&writerSession); err != nil {
+		t.Fatal(err)
+	}
+	_ = writerSessionResp.Body.Close()
+	if !slices.Equal(writerSession.Roles, []string{"entry_writer"}) {
+		t.Fatalf("scoped-writer session roles = %v, want [entry_writer]", writerSession.Roles)
+	}
+	wantWriterPerms := []string{string(PermFinanceEntriesRead), string(PermFinanceEntriesWrite)}
+	if !slices.Equal(writerSession.Permissions, wantWriterPerms) {
+		t.Fatalf("scoped-writer session permissions = %v, want %v", writerSession.Permissions, wantWriterPerms)
+	}
+
+	// 3. Unassigned subject still gets empty session roles/permissions and access_not_assigned.
+	pendingToken := sign("pending-subject")
+	pendingSessionResp := do(http.MethodGet, "/api/v1/auth/session", pendingToken, "")
+	if pendingSessionResp.StatusCode != fiber.StatusOK {
+		t.Fatalf("pending session status = %d, want 200", pendingSessionResp.StatusCode)
+	}
+	var pendingSession sessionBody
+	if err := json.NewDecoder(pendingSessionResp.Body).Decode(&pendingSession); err != nil {
+		t.Fatal(err)
+	}
+	_ = pendingSessionResp.Body.Close()
+	if len(pendingSession.Roles) != 0 || len(pendingSession.Permissions) != 0 {
+		t.Fatalf("pending session = %+v, want empty roles and permissions", pendingSession)
+	}
+	pendingDenied := do(http.MethodGet, "/api/v1/test/finance-read", pendingToken, "")
+	iamCodeError(t, pendingDenied, fiber.StatusForbidden, "access_not_assigned")
 }

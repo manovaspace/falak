@@ -10,7 +10,7 @@ const PRECEDENCE: readonly SessionRole[] = [
   "staff",
 ];
 
-/** Highest role the session holds, or null while Falak access is still pending. */
+/** Highest legacy presentation role the session holds, or null when none matches. */
 export function primaryRole(session: Session): SessionRole | null {
   return PRECEDENCE.find((role) => session.roles.includes(role)) ?? null;
 }
@@ -18,10 +18,12 @@ export function primaryRole(session: Session): SessionRole | null {
 /**
  * Presentation model for the signed-in account. Authorization always comes
  * from the server; `role` here only decides which screens to show.
+ * Any member with at least one assigned role (system or custom) is active
+ * rather than pending access.
  */
 export function sessionUser(session: Session): User | null {
-  const role = primaryRole(session);
-  if (!role) return null;
+  if (session.roles.length === 0) return null;
+  const role = primaryRole(session) ?? "staff";
   return {
     id: session.subject,
     name: displayName(session.displayName),
