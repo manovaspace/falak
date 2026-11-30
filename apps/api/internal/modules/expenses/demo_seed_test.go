@@ -115,21 +115,22 @@ func TestSeedDemoExpensesCorpusCoversReportCases(t *testing.T) {
 	for _, item := range all {
 		wantPayments += len(item.payments)
 	}
-	demoSeedCount(t, db, "expense_payments", wantPayments)
+	demoSeedCount(t, db, "payments", wantPayments)
+	demoSeedCount(t, db, "payment_allocations", wantPayments)
 	demoSeedCountAtLeast(t, db, `SELECT count(DISTINCT to_char(purchase_at AT TIME ZONE 'Asia/Tehran', 'YYYY-MM')) FROM expenses`, 12, "purchase months")
 	demoSeedCountAtLeast(t, db, `SELECT count(*) FROM expenses WHERE quantity IS NOT NULL`, 150, "expenses with a quantity")
 	demoSeedCountAtLeast(t, db, `SELECT count(*) FROM expenses WHERE provider_id IS NOT NULL`, 150, "expenses with a provider")
 	demoSeedCountAtLeast(t, db, `SELECT count(*) FROM expenses WHERE account_id IS NOT NULL`, 80, "expenses with a account account")
-	demoSeedCountAtLeast(t, db, `SELECT count(*) FROM expense_payments WHERE voided_at IS NOT NULL`, 2, "voided payments")
+	demoSeedCountAtLeast(t, db, `SELECT count(*) FROM payments WHERE voided_at IS NOT NULL`, 2, "voided payments")
 	demoSeedCountAtLeast(t, db, `SELECT count(*) FROM providers`, 8, "providers")
 	demoSeedCountAtLeast(t, db, `SELECT count(*) FROM accounts`, 3, "accounts")
 
 	// Every category and every payment method is in use.
 	demoSeedCountExact(t, db, `SELECT count(DISTINCT c.slug) FROM expenses e JOIN expense_categories c ON c.id = e.category_id`, 6, "categories in use")
-	demoSeedCountExact(t, db, `SELECT count(DISTINCT method) FROM expense_payments WHERE voided_at IS NULL`, 5, "payment methods in use")
+	demoSeedCountExact(t, db, `SELECT count(DISTINCT method) FROM payments WHERE voided_at IS NULL`, 5, "payment methods in use")
 
 	// The payment states and the overdue flags the finance screens render.
-	openSum := `(SELECT coalesce(sum(p.amount_minor_units), 0) FROM expense_payments p WHERE p.expense_id = e.id AND p.voided_at IS NULL)`
+	openSum := `(SELECT coalesce(sum(pa.amount_minor_units), 0) FROM payment_allocations pa JOIN payments p ON p.id = pa.payment_id WHERE pa.entry_id = e.id AND p.voided_at IS NULL)`
 	today := `(now() AT TIME ZONE 'Asia/Tehran')::date`
 	demoSeedCountAtLeast(t, db, `SELECT count(*) FROM expenses e WHERE `+openSum+` >= e.amount_minor_units`, 200, "fully paid expenses")
 	demoSeedCountAtLeast(t, db, `SELECT count(*) FROM expenses e WHERE `+openSum+` > 0 AND `+openSum+` < e.amount_minor_units`, 40, "partially paid expenses")
@@ -237,7 +238,7 @@ func demoSeedSnapshot(ctx context.Context, t *testing.T, db *sql.DB) demoSeedRow
 	t.Helper()
 	return demoSeedRows{
 		expenses: demoSeedColumn(ctx, t, db, `SELECT id::text FROM expenses ORDER BY id`),
-		payments: demoSeedColumn(ctx, t, db, `SELECT id::text FROM expense_payments ORDER BY id`),
+		payments: demoSeedColumn(ctx, t, db, `SELECT id::text FROM payments ORDER BY id`),
 		subjects: demoSeedColumn(ctx, t, db, `SELECT subject_id FROM access_subjects WHERE subject_id LIKE 'seed-%' ORDER BY subject_id`),
 	}
 }

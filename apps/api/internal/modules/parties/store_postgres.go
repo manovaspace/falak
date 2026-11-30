@@ -1418,6 +1418,21 @@ func (s *PostgresStore) PartyNames(ctx context.Context, ids []uuid.UUID) (map[uu
 	return out, nil
 }
 
+// PartyPaymentDetailBelongsToParty reports whether detailID exists for partyID
+// in the caller's organization.
+func (s *PostgresStore) PartyPaymentDetailBelongsToParty(ctx context.Context, partyID, detailID uuid.UUID) (bool, error) {
+	var exists bool
+	err := s.db.QueryRowContext(ctx, `
+		SELECT EXISTS(
+			SELECT 1
+			FROM parties.party_payment_details
+			WHERE org_id = $1 AND party_id = $2 AND id = $3
+		)`,
+		orgID(ctx), partyID, detailID,
+	).Scan(&exists)
+	return exists, err
+}
+
 // EnsureAccountHolderPartyTx ensures a party exists for holderName inside the
 // caller's transaction without duplicating an existing holder party or
 // auto-linking any user_subject, returning the resolved party ID.

@@ -234,18 +234,29 @@ func seedDemoExpense(ctx context.Context, tx *sql.Tx, orgID uuid.UUID, item demo
 			voidBySubject = &subject
 			voidReason = &payment.voidReason
 		}
-		if _, err := tx.ExecContext(ctx, `INSERT INTO expenses.expense_payments(id,org_id,expense_id,entered_amount,amount_minor_units,paid_at,method,reference,note,recorded_by_subject,voided_at,voided_by_subject,void_reason)
-			VALUES($1,$2,$3,$4,$5,
+		closedMethod, ok := LegacyPaymentMethodIn(payment.method)
+		if !ok {
+			closedMethod = payment.method
+		}
+		paymentID := demoSeedID("payment", item.key, payment.key)
+		if _, err := tx.ExecContext(ctx, `INSERT INTO expenses.payments(id,org_id,direction,money_account_id,entered_amount,amount_minor_units,paid_at,method,reference,note,recorded_by_subject,voided_at,voided_by_subject,void_reason)
+			VALUES($1,$2,'out',$3,$4,$5,
 				(((now() AT TIME ZONE 'Asia/Tehran')::date - $6::int) + time '12:00') AT TIME ZONE 'Asia/Tehran',
 				$7,$8,$9,$10,
 				CASE WHEN $11::int IS NULL THEN NULL ELSE (((now() AT TIME ZONE 'Asia/Tehran')::date - $11::int) + time '15:00') AT TIME ZONE 'Asia/Tehran' END,
 				CASE WHEN $11::int IS NULL THEN NULL ELSE $12 END,
 				CASE WHEN $11::int IS NULL THEN NULL ELSE $13 END)
 			ON CONFLICT (id) DO NOTHING`,
-			demoSeedID("payment", item.key, payment.key), orgID, expenseID, payment.amount, paymentMinor,
-			payment.dayOffset, payment.method, demoNullString(payment.reference), demoNullString(payment.note), subject,
+			paymentID, orgID, accountID, payment.amount, paymentMinor,
+			payment.dayOffset, closedMethod, demoNullString(payment.reference), demoNullString(payment.note), subject,
 			voidDayOffset, voidBySubject, voidReason); err != nil {
 			return fmt.Errorf("expense %s payment %s: %w", item.key, payment.key, err)
+		}
+		if _, err := tx.ExecContext(ctx, `INSERT INTO expenses.payment_allocations(id,org_id,payment_id,entry_id,amount_minor_units,recorded_by_subject)
+			VALUES($1,$2,$3,$4,$5,$6)
+			ON CONFLICT (payment_id, entry_id) DO NOTHING`,
+			demoSeedID("payment_allocation", item.key, payment.key), orgID, paymentID, expenseID, paymentMinor, subject); err != nil {
+			return fmt.Errorf("expense %s payment allocation %s: %w", item.key, payment.key, err)
 		}
 	}
 	return nil

@@ -104,9 +104,9 @@ Orbit Auth owns authentication and signs access tokens. Falak stores Orbit subje
 | Developer | Manova-only (`system.manage` plus all permissions, including assigning Admin and Developer roles; hidden from tenant role editor) |
 | Owner | Admin, plus `users.admins.manage` (assign admin and developer roles) and `settings.modules.manage` (turn modules on or off) |
 | Admin | User/role assignment (not Admin or Developer), catalog management, inventory workflows, expenses and exports |
-| Site manager | Finance entries/payments/history, inventory catalog read/balances/adjustments/movements, site-scoped assignment management, IAM role reads, sites read |
-| Accountant | Finance entries/export/payments/categories/history/restore, reports read, sites read. No IAM or user management |
-| Cashier | Finance own entries read/write (`finance.entries.read.own`, `finance.entries.write.own`), sites read (no void, no transfers) |
+| Site manager | Finance entries/payments/payment-void/history, inventory catalog read/balances/adjustments/movements, site-scoped assignment management, IAM role reads, sites read |
+| Accountant | Finance entries/export/payments/payment-void/categories/history/restore, reports read, sites read. No IAM or user management |
+| Cashier | Finance own entries read/write (`finance.entries.read.own`, `finance.entries.write.own`), sites read (no void, no transfers, no standalone payments) |
 | Supervisor | Inventory workflows, adjustments and all movements. No expenses or user management |
 | Staff | Permitted inventory workflows on own movements. No expenses or user management |
 

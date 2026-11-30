@@ -326,7 +326,7 @@ func expenseFields(title string, amount string) map[string]string {
 func paymentCount(t *testing.T, db *sql.DB, expenseID string) int {
 	t.Helper()
 	var count int
-	if err := db.QueryRow(`SELECT count(*) FROM expenses.expense_payments WHERE expense_id=$1`, expenseID).Scan(&count); err != nil {
+	if err := db.QueryRow(`SELECT count(*) FROM expenses.payment_allocations WHERE entry_id=$1`, expenseID).Scan(&count); err != nil {
 		t.Fatal(err)
 	}
 	return count

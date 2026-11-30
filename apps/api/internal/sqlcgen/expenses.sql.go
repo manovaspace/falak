@@ -23,7 +23,12 @@ SELECT count(*)::bigint AS expense_count,
   COALESCE(SUM(GREATEST(r.amount_minor_units - s.paid, 0)), 0)::text AS remaining_minor_units,
   (COUNT(*) FILTER (WHERE r.amount_minor_units - s.paid > 0))::bigint AS unpaid_count
 FROM expenses.expenses r
-LEFT JOIN LATERAL (SELECT COALESCE(SUM(p.amount_minor_units), 0) AS paid FROM expenses.expense_payments p WHERE p.org_id=r.org_id AND p.expense_id=r.id AND p.voided_at IS NULL) s ON TRUE
+LEFT JOIN LATERAL (
+  SELECT COALESCE(SUM(pa.amount_minor_units), 0) AS paid
+  FROM expenses.payment_allocations pa
+  JOIN expenses.payments p ON p.org_id=pa.org_id AND p.id=pa.payment_id
+  WHERE pa.org_id=r.org_id AND pa.entry_id=r.id AND p.voided_at IS NULL
+) s ON TRUE
 WHERE r.org_id=$1 AND r.account_id=$2 AND r.type='out' AND r.record_status='posted'
   AND (NOT $3::boolean OR r.site_id = ANY(string_to_array(NULLIF($4::text, ''), ',')::uuid[]))
   AND (NOT $5::boolean OR r.uploader_subject = $6::text)
@@ -712,38 +717,6 @@ func (q *Queries) InsertExpenseCategory(ctx context.Context, arg InsertExpenseCa
 	return i, err
 }
 
-const insertInitialPayment = `-- name: InsertInitialPayment :exec
-INSERT INTO expenses.expense_payments(id,org_id,expense_id,entered_amount,amount_minor_units,paid_at,method,recorded_by_subject,site_id,idempotency_key)
-VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,NULL)
-`
-
-type InsertInitialPaymentParams struct {
-	ID                uuid.UUID
-	OrgID             uuid.UUID
-	ExpenseID         uuid.UUID
-	EnteredAmount     string
-	AmountMinorUnits  string
-	PaidAt            time.Time
-	Method            string
-	RecordedBySubject string
-	SiteID            uuid.NullUUID
-}
-
-func (q *Queries) InsertInitialPayment(ctx context.Context, arg InsertInitialPaymentParams) error {
-	_, err := q.db.ExecContext(ctx, insertInitialPayment,
-		arg.ID,
-		arg.OrgID,
-		arg.ExpenseID,
-		arg.EnteredAmount,
-		arg.AmountMinorUnits,
-		arg.PaidAt,
-		arg.Method,
-		arg.RecordedBySubject,
-		arg.SiteID,
-	)
-	return err
-}
-
 const insertMoneyAccount = `-- name: InsertMoneyAccount :one
 INSERT INTO expenses.accounts(id,org_id,kind,label,notes,site_id,holder_party_id,currency,bank_code,bank_name,account_number,iban,card_number,is_tip_box,is_active)
 VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)
@@ -904,56 +877,6 @@ func (q *Queries) InsertProvider(ctx context.Context, arg InsertProviderParams) 
 	return i, err
 }
 
-const listAccountEntryMovements = `-- name: ListAccountEntryMovements :many
-SELECT type, account_id, to_money_account_id, amount_minor_units::bigint AS amount_minor
-FROM expenses.expenses
-WHERE org_id=$1
-  AND record_status='posted'
-  AND type IN ('transfer', 'opening', 'adjustment')
-  AND (account_id=$2 OR to_money_account_id=$2)
-ORDER BY purchase_at, created_at, id
-`
-
-type ListAccountEntryMovementsParams struct {
-	OrgID     uuid.UUID
-	AccountID uuid.NullUUID
-}
-
-type ListAccountEntryMovementsRow struct {
-	Type             string
-	AccountID        uuid.NullUUID
-	ToMoneyAccountID uuid.NullUUID
-	AmountMinor      int64
-}
-
-func (q *Queries) ListAccountEntryMovements(ctx context.Context, arg ListAccountEntryMovementsParams) ([]ListAccountEntryMovementsRow, error) {
-	rows, err := q.db.QueryContext(ctx, listAccountEntryMovements, arg.OrgID, arg.AccountID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []ListAccountEntryMovementsRow
-	for rows.Next() {
-		var i ListAccountEntryMovementsRow
-		if err := rows.Scan(
-			&i.Type,
-			&i.AccountID,
-			&i.ToMoneyAccountID,
-			&i.AmountMinor,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const listAccounts = `-- name: ListAccounts :many
 
 SELECT id,
@@ -1012,6 +935,64 @@ func (q *Queries) ListAccounts(ctx context.Context, arg ListAccountsParams) ([]L
 			&i.IsActive,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listAccountsMovements = `-- name: ListAccountsMovements :many
+SELECT 'entry'::text AS source, e.type, e.account_id, e.to_money_account_id, e.amount_minor_units::bigint AS amount_minor
+FROM expenses.expenses e
+WHERE e.org_id=$1
+  AND e.record_status='posted'
+  AND e.type IN ('transfer', 'opening', 'adjustment')
+  AND (e.account_id = ANY(string_to_array(NULLIF($2::text, ''), ',')::uuid[])
+    OR e.to_money_account_id = ANY(string_to_array(NULLIF($2::text, ''), ',')::uuid[]))
+UNION ALL
+SELECT 'payment'::text AS source, p.direction AS type, p.money_account_id AS account_id, NULL::uuid AS to_money_account_id, p.amount_minor_units::bigint AS amount_minor
+FROM expenses.payments p
+WHERE p.org_id=$1
+  AND p.voided_at IS NULL
+  AND p.money_account_id = ANY(string_to_array(NULLIF($2::text, ''), ',')::uuid[])
+`
+
+type ListAccountsMovementsParams struct {
+	OrgID         uuid.UUID
+	AccountIdsCsv string
+}
+
+type ListAccountsMovementsRow struct {
+	Source           string
+	Type             string
+	AccountID        uuid.NullUUID
+	ToMoneyAccountID uuid.NullUUID
+	AmountMinor      int64
+}
+
+func (q *Queries) ListAccountsMovements(ctx context.Context, arg ListAccountsMovementsParams) ([]ListAccountsMovementsRow, error) {
+	rows, err := q.db.QueryContext(ctx, listAccountsMovements, arg.OrgID, arg.AccountIdsCsv)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListAccountsMovementsRow
+	for rows.Next() {
+		var i ListAccountsMovementsRow
+		if err := rows.Scan(
+			&i.Source,
+			&i.Type,
+			&i.AccountID,
+			&i.ToMoneyAccountID,
+			&i.AmountMinor,
 		); err != nil {
 			return nil, err
 		}
@@ -1317,7 +1298,12 @@ SELECT count(*)::bigint AS expense_count,
   COALESCE(SUM(GREATEST(r.amount_minor_units - s.paid, 0)), 0)::text AS remaining_minor_units,
   (COUNT(*) FILTER (WHERE r.amount_minor_units - s.paid > 0))::bigint AS unpaid_count
 FROM expenses.expenses r
-LEFT JOIN LATERAL (SELECT COALESCE(SUM(p.amount_minor_units), 0) AS paid FROM expenses.expense_payments p WHERE p.org_id=r.org_id AND p.expense_id=r.id AND p.voided_at IS NULL) s ON TRUE
+LEFT JOIN LATERAL (
+  SELECT COALESCE(SUM(pa.amount_minor_units), 0) AS paid
+  FROM expenses.payment_allocations pa
+  JOIN expenses.payments p ON p.org_id=pa.org_id AND p.id=pa.payment_id
+  WHERE pa.org_id=r.org_id AND pa.entry_id=r.id AND p.voided_at IS NULL
+) s ON TRUE
 WHERE r.org_id=$1 AND r.provider_id=$2 AND r.type='out' AND r.record_status='posted'
   AND (NOT $3::boolean OR r.site_id = ANY(string_to_array(NULLIF($4::text, ''), ',')::uuid[]))
   AND (NOT $5::boolean OR r.uploader_subject = $6::text)

@@ -244,6 +244,11 @@ func (h Handler) getMoneyAccount(c fiber.Ctx) error {
 	if err := requireSitePermission(c, account.SiteID, identity.PermFinanceAccountsRead); err != nil {
 		return err
 	}
+	bal, err := DeriveAccountBalance(c.Context(), h.Store, id)
+	if err != nil {
+		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to derive money account balance")
+	}
+	account.BalanceMinorUnits = bal
 	return c.JSON(maskMoneyAccount(account, canUnmaskMoneyAccountIdentifiers(c)))
 }
 

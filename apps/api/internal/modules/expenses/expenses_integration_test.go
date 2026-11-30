@@ -319,14 +319,23 @@ func TestExpenseDerivedAmountsAndCSV(t *testing.T) {
 	if _, err := server.db.Exec(`INSERT INTO access_subjects(subject_id,org_id,display_name) VALUES('account',$1,'Pardis Account')`, testutil.OrgID); err != nil {
 		t.Fatal(err)
 	}
-	const insert = `INSERT INTO expense_payments(id,org_id,expense_id,entered_amount,amount_minor_units,paid_at,method,recorded_by_subject,idempotency_key,voided_at,voided_by_subject,void_reason) VALUES($1,$2,$3,$4,$5,$6,'cash','account',$7,$8,$9,$10)`
+	const insertPayment = `INSERT INTO payments(id,org_id,direction,entered_amount,amount_minor_units,paid_at,method,recorded_by_subject,idempotency_key,voided_at,voided_by_subject,void_reason) VALUES($1,$2,'out',$3,$4,$5,'cash','account',$6,$7,$8,$9)`
+	const insertAlloc = `INSERT INTO payment_allocations(id,org_id,payment_id,entry_id,amount_minor_units,recorded_by_subject) VALUES($1,$2,$3,$4,$5,'account')`
 	paidAt := time.Date(2026, 10, 12, 8, 0, 0, 0, time.UTC)
-	if _, err := server.db.Exec(insert, uuid.New(), testutil.OrgID, first.ID, "2000000", "20000000", paidAt, uuid.NewString(), nil, nil, nil); err != nil {
+	p1 := uuid.New()
+	if _, err := server.db.Exec(insertPayment, p1, testutil.OrgID, "2000000", "20000000", paidAt, uuid.NewString(), nil, nil, nil); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := server.db.Exec(insertAlloc, uuid.New(), testutil.OrgID, p1, first.ID, "20000000"); err != nil {
 		t.Fatal(err)
 	}
 	// A voided payment must never count towards the paid aggregate.
 	voidedAt := time.Date(2026, 10, 13, 8, 0, 0, 0, time.UTC)
-	if _, err := server.db.Exec(insert, uuid.New(), testutil.OrgID, first.ID, "1000000", "10000000", voidedAt, uuid.NewString(), voidedAt, "account", "duplicate entry"); err != nil {
+	p2 := uuid.New()
+	if _, err := server.db.Exec(insertPayment, p2, testutil.OrgID, "1000000", "10000000", voidedAt, uuid.NewString(), voidedAt, "account", "duplicate entry"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := server.db.Exec(insertAlloc, uuid.New(), testutil.OrgID, p2, first.ID, "10000000"); err != nil {
 		t.Fatal(err)
 	}
 
@@ -406,7 +415,11 @@ func TestExpenseDerivedAmountsAndCSV(t *testing.T) {
 	}
 
 	// A second, earlier payment proves oldest-first ordering and the recorded-by join.
-	if _, err := server.db.Exec(insert, uuid.New(), testutil.OrgID, first.ID, "500000", "5000000", paidAt.Add(-24*time.Hour), uuid.NewString(), nil, nil, nil); err != nil {
+	p3 := uuid.New()
+	if _, err := server.db.Exec(insertPayment, p3, testutil.OrgID, "500000", "5000000", paidAt.Add(-24*time.Hour), uuid.NewString(), nil, nil, nil); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := server.db.Exec(insertAlloc, uuid.New(), testutil.OrgID, p3, first.ID, "5000000"); err != nil {
 		t.Fatal(err)
 	}
 	getResponse := server.request(t, http.MethodGet, "/api/v1/expenses/"+first.ID, "", "")

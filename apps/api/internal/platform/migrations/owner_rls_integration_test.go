@@ -48,6 +48,9 @@ func TestMigrationsAfter57RunAsNonSuperuserOwnerWithoutBypassRLS(t *testing.T) {
 	catID := uuid.New()
 	providerID := uuid.New()
 	providerBID := uuid.New()
+	catBID := uuid.New()
+	expenseBID := uuid.New()
+	paymentBID := uuid.New()
 	account1ID := uuid.New()
 	account2ID := uuid.New()
 	account3ID := uuid.New()
@@ -154,6 +157,27 @@ func TestMigrationsAfter57RunAsNonSuperuserOwnerWithoutBypassRLS(t *testing.T) {
 		providerBID, orgBID); err != nil {
 		_ = seedTx.Rollback()
 		t.Fatalf("seed org B provider: %v", err)
+	}
+	if _, err := seedTx.ExecContext(ctx, `
+		INSERT INTO expenses.expense_categories (id, org_id, slug, name_fa, name_en, sort_order)
+		VALUES ($1, $2, 'ops-b', 'عملیات ب', 'Operations B', 1)`,
+		catBID, orgBID); err != nil {
+		_ = seedTx.Rollback()
+		t.Fatalf("seed org B category: %v", err)
+	}
+	if _, err := seedTx.ExecContext(ctx, `
+		INSERT INTO expenses.expenses (id, org_id, title, category_id, provider_id, currency_code, denomination_code, entered_amount, amount_minor_units, purchase_at, uploader_subject)
+		VALUES ($1, $2, 'Org B Expense', $3, $4, 'IRR', 'toman', '25', '250', now(), 'sub-b')`,
+		expenseBID, orgBID, catBID, providerBID); err != nil {
+		_ = seedTx.Rollback()
+		t.Fatalf("seed org B expense: %v", err)
+	}
+	if _, err := seedTx.ExecContext(ctx, `
+		INSERT INTO expenses.expense_payments (id, org_id, expense_id, entered_amount, amount_minor_units, paid_at, method, recorded_by_subject, idempotency_key)
+		VALUES ($1, $2, $3, '25', '250', now(), 'card', 'sub-b', 'idem-b-58')`,
+		paymentBID, orgBID, expenseBID); err != nil {
+		_ = seedTx.Rollback()
+		t.Fatalf("seed org B expense payment: %v", err)
 	}
 	if err := seedTx.Commit(); err != nil {
 		t.Fatal(err)
@@ -352,8 +376,55 @@ func TestMigrationsAfter57RunAsNonSuperuserOwnerWithoutBypassRLS(t *testing.T) {
 		t.Fatalf("org A visible parties = %d, want 5 (1 provider + 2 holders + 2 employees)", totalOrgAParties)
 	}
 
+	var orgAPayments, orgAAllocations int
+	if err := verifyTx.QueryRowContext(ctx, `SELECT COUNT(*) FROM expenses.payments`).Scan(&orgAPayments); err != nil {
+		t.Fatalf("count org A visible payments: %v", err)
+	}
+	if err := verifyTx.QueryRowContext(ctx, `SELECT COUNT(*) FROM expenses.payment_allocations`).Scan(&orgAAllocations); err != nil {
+		t.Fatalf("count org A visible payment_allocations: %v", err)
+	}
+	if orgAPayments != 1 || orgAAllocations != 1 {
+		t.Fatalf("org A visible (payments=%d, allocations=%d), want (1, 1)", orgAPayments, orgAAllocations)
+	}
+	var gotPayDir, gotPayMethod, gotAllocAmt string
+	var gotPayAcc, gotPayCP, gotAllocEntry uuid.NullUUID
+	if err := verifyTx.QueryRowContext(ctx, `
+		SELECT p.direction, p.method, p.money_account_id, p.counterparty_party_id, pa.entry_id, pa.amount_minor_units::text
+		FROM expenses.payments p
+		JOIN expenses.payment_allocations pa ON pa.org_id = p.org_id AND pa.payment_id = p.id
+		WHERE p.id = $1`, paymentID).Scan(&gotPayDir, &gotPayMethod, &gotPayAcc, &gotPayCP, &gotAllocEntry, &gotAllocAmt); err != nil {
+		t.Fatalf("read backfilled org A payment + allocation: %v", err)
+	}
+	if gotPayDir != "out" || gotPayMethod != "cash" || !gotPayAcc.Valid || gotPayAcc.UUID != account1ID || !gotPayCP.Valid || gotPayCP.UUID != providerID || !gotAllocEntry.Valid || gotAllocEntry.UUID != expenseID || gotAllocAmt != "500" {
+		t.Fatalf("org A backfilled payment = (dir=%q, method=%q, acc=%+v, cp=%+v, entry=%+v, amt=%q)",
+			gotPayDir, gotPayMethod, gotPayAcc, gotPayCP, gotAllocEntry, gotAllocAmt)
+	}
+
 	if _, err := verifyTx.ExecContext(ctx, `SELECT set_config('app.org_id', $1, true)`, orgBID.String()); err != nil {
 		t.Fatal(err)
+	}
+	var orgBPayments, orgBAllocations int
+	if err := verifyTx.QueryRowContext(ctx, `SELECT COUNT(*) FROM expenses.payments`).Scan(&orgBPayments); err != nil {
+		t.Fatalf("count org B visible payments: %v", err)
+	}
+	if err := verifyTx.QueryRowContext(ctx, `SELECT COUNT(*) FROM expenses.payment_allocations`).Scan(&orgBAllocations); err != nil {
+		t.Fatalf("count org B visible payment_allocations: %v", err)
+	}
+	if orgBPayments != 1 || orgBAllocations != 1 {
+		t.Fatalf("org B visible (payments=%d, allocations=%d), want (1, 1)", orgBPayments, orgBAllocations)
+	}
+	var gotBDir, gotBMethod, gotBAllocAmt string
+	var gotBAcc, gotBCP, gotBEntry uuid.NullUUID
+	if err := verifyTx.QueryRowContext(ctx, `
+		SELECT p.direction, p.method, p.money_account_id, p.counterparty_party_id, pa.entry_id, pa.amount_minor_units::text
+		FROM expenses.payments p
+		JOIN expenses.payment_allocations pa ON pa.org_id = p.org_id AND pa.payment_id = p.id
+		WHERE p.id = $1`, paymentBID).Scan(&gotBDir, &gotBMethod, &gotBAcc, &gotBCP, &gotBEntry, &gotBAllocAmt); err != nil {
+		t.Fatalf("read backfilled org B payment + allocation: %v", err)
+	}
+	if gotBDir != "out" || gotBMethod != "card_to_card" || gotBAcc.Valid || !gotBCP.Valid || gotBCP.UUID != providerBID || !gotBEntry.Valid || gotBEntry.UUID != expenseBID || gotBAllocAmt != "250" {
+		t.Fatalf("org B backfilled payment = (dir=%q, method=%q, acc=%+v, cp=%+v, entry=%+v, amt=%q)",
+			gotBDir, gotBMethod, gotBAcc, gotBCP, gotBEntry, gotBAllocAmt)
 	}
 	var siteBID uuid.UUID
 	if err := verifyTx.QueryRowContext(ctx, `
@@ -379,6 +450,8 @@ func TestMigrationsAfter57RunAsNonSuperuserOwnerWithoutBypassRLS(t *testing.T) {
 		"expenses.accounts",
 		"expenses.expense_categories",
 		"expenses.expense_payments",
+		"expenses.payments",
+		"expenses.payment_allocations",
 		"expenses.expense_revisions",
 		"expenses.expense_audit",
 		"expenses.org_field_configs",

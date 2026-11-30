@@ -45,6 +45,10 @@ func (p testPartyPort) PartyNames(ctx context.Context, ids []uuid.UUID) (map[uui
 	return p.store.PartyNames(ctx, ids)
 }
 
+func (p testPartyPort) PartyPaymentDetailBelongsToParty(ctx context.Context, partyID, detailID uuid.UUID) (bool, error) {
+	return p.store.PartyPaymentDetailBelongsToParty(ctx, partyID, detailID)
+}
+
 type stubAccountUsageChecker struct {
 	inUse map[uuid.UUID]bool
 }

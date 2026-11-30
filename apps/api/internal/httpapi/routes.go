@@ -362,6 +362,13 @@ func (p partyPort) PartyNames(ctx context.Context, ids []uuid.UUID) (map[uuid.UU
 	return p.store.PartyNames(ctx, ids)
 }
 
+func (p partyPort) PartyPaymentDetailBelongsToParty(ctx context.Context, partyID, detailID uuid.UUID) (bool, error) {
+	if p.store == nil {
+		return false, nil
+	}
+	return p.store.PartyPaymentDetailBelongsToParty(ctx, partyID, detailID)
+}
+
 // RegisterItemLogos mounts the public catalog art route. Logos stay with
 // inventory until a separate need appears.
 func RegisterItemLogos(app *fiber.App, dependencies RouteDependencies) {
@@ -528,6 +535,7 @@ var expensesRoutePrefixes = []string{
 	"/api/v1/expense-categories",
 	"/api/v1/expenses",
 	"/api/v1/entries",
+	"/api/v1/payments",
 	"/api/v1/transfers",
 	"/api/v1/accounts",
 	"/api/v1/money-accounts",

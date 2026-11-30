@@ -114,6 +114,8 @@ func (h Handler) RegisterRoutes(api fiber.Router) {
 	transferWrite := h.Auth.MiddlewareAnyScopedAcrossSites(nil, identity.PermFinanceTransfersRecord)
 	exportCSV := h.Auth.MiddlewareAnyScopedAcrossSites(expenseQuerySiteScopes, identity.PermFinanceEntriesExport)
 	pay := h.Auth.MiddlewareAnyScopedAcrossSites(nil, identity.PermFinancePaymentsRecord)
+	voidPay := h.Auth.MiddlewareAnyScopedAcrossSites(nil, identity.PermFinancePaymentsVoid)
+	paymentsRead := h.Auth.MiddlewareAnyScopedAcrossSites(nil, identity.PermFinanceEntriesRead)
 	historyRead := h.Auth.MiddlewareAnyScopedAcrossSites(nil, identity.PermFinanceHistoryRead)
 	historyRestore := h.Auth.MiddlewareAnyScopedAcrossSites(nil, identity.PermFinanceHistoryRestore)
 
@@ -124,6 +126,13 @@ func (h Handler) RegisterRoutes(api fiber.Router) {
 	api.Patch("/entries/:id", write, h.updateEntry)
 	api.Post("/entries/:id/void", voidEntry, h.voidEntry)
 	api.Post("/transfers", transferWrite, h.createTransfer)
+
+	api.Post("/payments/spread", pay, h.spreadFinancePayment)
+	api.Get("/payments", paymentsRead, h.listFinancePayments)
+	api.Post("/payments", pay, h.recordFinancePayment)
+	api.Get("/payments/:id", paymentsRead, h.getFinancePayment)
+	api.Post("/payments/:id/allocations", pay, h.allocateFinancePayment)
+	api.Post("/payments/:id/void", voidPay, h.voidFinancePayment)
 
 	api.Get("/expense-categories", read, h.categories)
 	api.Post("/expense-categories", h.Auth.Middleware(identity.PermFinanceCategoriesManage), h.createCategory)
@@ -145,7 +154,7 @@ func (h Handler) RegisterRoutes(api fiber.Router) {
 	// Payment routes precede the expense-by-id routes so "payments" is never
 	// read as an expense id.
 	api.Post("/expenses/:id/payments", pay, h.recordPayment)
-	api.Post("/expenses/:id/payments/:paymentId/void", pay, h.voidPayment)
+	api.Post("/expenses/:id/payments/:paymentId/void", voidPay, h.voidPayment)
 	// Revision routes precede the expense-by-id routes for the same reason.
 	api.Get("/expenses/:id/revisions", historyRead, h.listRevisions)
 	api.Get("/expenses/:id/revisions/:revision", historyRead, h.getRevision)
@@ -656,13 +665,13 @@ func (h Handler) voidPayment(c fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
-	if err := requireSitePermission(c, expense.SiteID, identity.PermFinancePaymentsRecord); err != nil {
+	if err := requireSitePermission(c, expense.SiteID, identity.PermFinancePaymentsVoid); err != nil {
 		return err
 	}
 	if paymentUUID, parseErr := uuid.Parse(strings.TrimSpace(c.Params("paymentId"))); parseErr == nil {
 		for _, p := range expense.Payments {
 			if canonicalUUID(p.ID) == paymentUUID.String() && !sameOptionalUUID(p.SiteID, expense.SiteID) {
-				if err := requireSitePermission(c, p.SiteID, identity.PermFinancePaymentsRecord); err != nil {
+				if err := requireSitePermission(c, p.SiteID, identity.PermFinancePaymentsVoid); err != nil {
 					return err
 				}
 			}
@@ -704,6 +713,31 @@ func paymentError(err error, fallback string) error {
 		return apierr.New(fiber.StatusNotFound, apierr.PaymentNotFound, err.Error())
 	case errors.Is(err, ErrPaymentAlreadyVoided):
 		return apierr.New(fiber.StatusConflict, apierr.PaymentAlreadyVoided, err.Error())
+	case errors.Is(err, ErrPaymentHasOtherAllocations):
+		return apierr.New(fiber.StatusConflict, apierr.PaymentHasOtherAllocations, err.Error())
+	case errors.Is(err, ErrAllocationExceedsEntryRemaining), errors.Is(err, ErrAllocationExceedsPaymentAmount):
+		return apierr.New(fiber.StatusConflict, apierr.PaymentExceedsRemaining, err.Error())
+	case errors.Is(err, ErrAllocationEntryNotFound):
+		return apierr.New(fiber.StatusNotFound, apierr.ExpenseNotFound, err.Error())
+	case errors.Is(err, ErrAllocationEntryNotPosted):
+		return apierr.New(fiber.StatusConflict, apierr.ExpenseVoided, err.Error())
+	case errors.Is(err, ErrAllocationAmountInvalid),
+		errors.Is(err, ErrAllocationDuplicateEntry),
+		errors.Is(err, ErrAllocationDirectionMismatch),
+		errors.Is(err, ErrAllocationCounterpartyMismatch):
+		return apierr.New(fiber.StatusBadRequest, apierr.PaymentAllocationInvalid, err.Error())
+	case errors.Is(err, ErrPrepaymentRequiresCounterparty):
+		return apierr.New(fiber.StatusBadRequest, apierr.PaymentPrepaymentRequiresCounterparty, err.Error())
+	case errors.Is(err, ErrPaymentDetailInvalid):
+		return apierr.New(fiber.StatusBadRequest, apierr.PaymentInvalidDetail, err.Error())
+	case errors.Is(err, ErrPaymentDirectionInvalid):
+		return apierr.New(fiber.StatusBadRequest, apierr.PaymentInvalidDirection, err.Error())
+	case errors.Is(err, ErrPaymentClosedMethodInvalid):
+		return apierr.New(fiber.StatusBadRequest, apierr.PaymentInvalidMethod, err.Error())
+	case errors.Is(err, ErrMoneyAccountNotFound):
+		return apierr.New(fiber.StatusNotFound, apierr.MoneyAccountNotFound, err.Error())
+	case errors.Is(err, ErrMoneyAccountInactive):
+		return apierr.New(fiber.StatusBadRequest, apierr.AccountUnavailable, err.Error())
 	case errors.Is(err, ErrIdempotencyKeyConflict):
 		return apierr.New(fiber.StatusConflict, apierr.PaymentIdempotencyKeyConflict, err.Error())
 	case errors.Is(err, errInvalidExpenseID):

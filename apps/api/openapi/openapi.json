@@ -667,6 +667,20 @@
           }
         ]
       },
+      "ClosedPaymentMethod": {
+        "enum": [
+          "cash",
+          "card_on_pos",
+          "card_to_card",
+          "bank_transfer",
+          "cheque",
+          "online_gateway",
+          "marketplace",
+          "wallet",
+          "other"
+        ],
+        "type": "string"
+      },
       "CoreFieldMode": {
         "enum": [
           "required",
@@ -1013,7 +1027,7 @@
           },
           "payments": {
             "items": {
-              "$ref": "#/components/schemas/ExpensePayment"
+              "$ref": "#/components/schemas/EntryPayment"
             },
             "type": "array"
           },
@@ -1309,6 +1323,9 @@
               "null"
             ]
           },
+          "payment": {
+            "$ref": "#/components/schemas/ImmediateEntryPaymentInput"
+          },
           "period_from": {
             "type": [
               "string",
@@ -1453,6 +1470,107 @@
           "page",
           "page_size",
           "total"
+        ],
+        "type": "object"
+      },
+      "EntryPayment": {
+        "properties": {
+          "allocated_minor_units": {
+            "type": "string"
+          },
+          "direction": {
+            "enum": [
+              "in",
+              "out"
+            ],
+            "type": "string"
+          },
+          "entered_amount": {
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "method": {
+            "$ref": "#/components/schemas/ClosedPaymentMethod"
+          },
+          "money_account_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "money_account_label": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "note": {
+            "maxLength": 1000,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "paid_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "payment_total_minor_units": {
+            "type": "string"
+          },
+          "recorded_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "recorded_by_name": {
+            "type": "string"
+          },
+          "recorded_by_subject": {
+            "type": "string"
+          },
+          "reference": {
+            "maxLength": 120,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "void_reason": {
+            "maxLength": 200,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "voided_at": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "voided_by_subject": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "direction",
+          "allocated_minor_units",
+          "payment_total_minor_units",
+          "entered_amount",
+          "paid_at",
+          "recorded_at",
+          "method",
+          "recorded_by_subject",
+          "recorded_by_name"
         ],
         "type": "object"
       },
@@ -1799,15 +1917,20 @@
               "payload_too_large",
               "payment_account_required",
               "payment_actor_required",
+              "payment_allocation_invalid",
               "payment_already_voided",
               "payment_exceeds_expense_total",
               "payment_exceeds_remaining",
+              "payment_has_other_allocations",
               "payment_idempotency_key_conflict",
+              "payment_invalid_detail",
+              "payment_invalid_direction",
               "payment_invalid_idempotency_key",
               "payment_invalid_method",
               "payment_invalid_note",
               "payment_invalid_reference",
               "payment_not_found",
+              "payment_prepayment_requires_counterparty",
               "period_closed",
               "permission_required",
               "plan_limit_reached",
@@ -3428,6 +3551,250 @@
         ],
         "type": "object"
       },
+      "FinancePayment": {
+        "properties": {
+          "allocated_minor_units": {
+            "type": "string"
+          },
+          "allocations": {
+            "items": {
+              "$ref": "#/components/schemas/PaymentAllocationDetail"
+            },
+            "type": "array"
+          },
+          "amount_minor_units": {
+            "type": "string"
+          },
+          "counterparty_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "counterparty_party_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "direction": {
+            "enum": [
+              "in",
+              "out"
+            ],
+            "type": "string"
+          },
+          "entered_amount": {
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "method": {
+            "$ref": "#/components/schemas/ClosedPaymentMethod"
+          },
+          "money_account_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "money_account_label": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "note": {
+            "maxLength": 1000,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "paid_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "payment_detail_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "recorded_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "recorded_by_name": {
+            "type": "string"
+          },
+          "recorded_by_subject": {
+            "type": "string"
+          },
+          "reference": {
+            "maxLength": 120,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "site_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "unallocated_minor_units": {
+            "type": "string"
+          },
+          "void_reason": {
+            "maxLength": 200,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "voided_at": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "voided_by_subject": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "direction",
+          "entered_amount",
+          "amount_minor_units",
+          "allocated_minor_units",
+          "unallocated_minor_units",
+          "paid_at",
+          "recorded_at",
+          "method",
+          "recorded_by_subject",
+          "recorded_by_name",
+          "allocations"
+        ],
+        "type": "object"
+      },
+      "FinancePaymentCreate": {
+        "properties": {
+          "allocations": {
+            "items": {
+              "$ref": "#/components/schemas/PaymentAllocationInput"
+            },
+            "type": "array"
+          },
+          "amount": {
+            "type": "string"
+          },
+          "counterparty_party_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "direction": {
+            "enum": [
+              "in",
+              "out"
+            ],
+            "type": "string"
+          },
+          "idempotency_key": {
+            "maxLength": 64,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "method": {
+            "$ref": "#/components/schemas/ClosedPaymentMethod"
+          },
+          "money_account_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "note": {
+            "maxLength": 1000,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "paid_at": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "payment_detail_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reference": {
+            "maxLength": 120,
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "direction",
+          "money_account_id",
+          "amount",
+          "method"
+        ],
+        "type": "object"
+      },
+      "FinancePaymentPage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/FinancePayment"
+            },
+            "type": "array"
+          },
+          "page": {
+            "minimum": 1,
+            "type": "integer"
+          },
+          "page_size": {
+            "minimum": 1,
+            "type": "integer"
+          },
+          "total": {
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "page",
+          "page_size",
+          "total"
+        ],
+        "type": "object"
+      },
       "GoogleAuthorization": {
         "properties": {
           "authorization_url": {
@@ -3776,6 +4143,56 @@
             "type": "array"
           }
         },
+        "type": "object"
+      },
+      "ImmediateEntryPaymentInput": {
+        "properties": {
+          "amount": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "idempotency_key": {
+            "maxLength": 64,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "method": {
+            "$ref": "#/components/schemas/ClosedPaymentMethod"
+          },
+          "money_account_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "note": {
+            "maxLength": 1000,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "paid_at": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reference": {
+            "maxLength": 120,
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "money_account_id",
+          "method"
+        ],
         "type": "object"
       },
       "InventoryBalance": {
@@ -4874,6 +5291,10 @@
               "null"
             ]
           },
+          "balance_minor_units": {
+            "format": "int64",
+            "type": "integer"
+          },
           "bank_code": {
             "maxLength": 32,
             "type": [
@@ -4984,6 +5405,7 @@
           "is_tip_box",
           "last_reconciled_at",
           "last_reconciled_diff_minor",
+          "balance_minor_units",
           "is_active",
           "created_at",
           "updated_at"
@@ -5926,6 +6348,94 @@
         ],
         "type": "object"
       },
+      "PaymentAllocateInput": {
+        "properties": {
+          "allocations": {
+            "items": {
+              "$ref": "#/components/schemas/PaymentAllocationInput"
+            },
+            "minItems": 1,
+            "type": "array"
+          }
+        },
+        "required": [
+          "allocations"
+        ],
+        "type": "object"
+      },
+      "PaymentAllocationDetail": {
+        "properties": {
+          "amount_minor_units": {
+            "type": "string"
+          },
+          "category_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "category_name_en": {
+            "type": "string"
+          },
+          "category_name_fa": {
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "entry_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "entry_title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "entry_total_minor_units": {
+            "type": "string"
+          },
+          "entry_type": {
+            "enum": [
+              "in",
+              "out"
+            ],
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "entry_id",
+          "entry_type",
+          "category_id",
+          "category_name_fa",
+          "category_name_en",
+          "entry_total_minor_units",
+          "amount_minor_units",
+          "created_at"
+        ],
+        "type": "object"
+      },
+      "PaymentAllocationInput": {
+        "properties": {
+          "amount": {
+            "type": "string"
+          },
+          "entry_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "entry_id",
+          "amount"
+        ],
+        "type": "object"
+      },
       "PeopleDocument": {
         "properties": {
           "state": {
@@ -6640,6 +7150,105 @@
           "virtual"
         ],
         "type": "string"
+      },
+      "SpreadPaymentInput": {
+        "properties": {
+          "amount": {
+            "type": "string"
+          },
+          "counterparty_party_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "direction": {
+            "enum": [
+              "in",
+              "out"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "direction",
+          "counterparty_party_id",
+          "amount"
+        ],
+        "type": "object"
+      },
+      "SpreadPaymentResult": {
+        "properties": {
+          "allocated_minor_units": {
+            "type": "string"
+          },
+          "allocations": {
+            "items": {
+              "$ref": "#/components/schemas/SpreadProposalItem"
+            },
+            "type": "array"
+          },
+          "unallocated_minor_units": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "allocations",
+          "allocated_minor_units",
+          "unallocated_minor_units"
+        ],
+        "type": "object"
+      },
+      "SpreadProposalItem": {
+        "properties": {
+          "amount_minor_units": {
+            "type": "string"
+          },
+          "category_name_en": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "category_name_fa": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "due_on": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "entry_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "entry_title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "occurred_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "remaining_minor_units": {
+            "type": "string"
+          },
+          "total_minor_units": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "entry_id",
+          "occurred_at",
+          "total_minor_units",
+          "remaining_minor_units",
+          "amount_minor_units"
+        ],
+        "type": "object"
       },
       "StaffAuditItem": {
         "properties": {
@@ -14439,6 +15048,349 @@
           }
         }
       ]
+    },
+    "/api/v1/payments": {
+      "get": {
+        "operationId": "listFinancePayments",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Page"
+          },
+          {
+            "$ref": "#/components/parameters/PageSize"
+          },
+          {
+            "in": "query",
+            "name": "direction",
+            "schema": {
+              "enum": [
+                "in",
+                "out"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "counterparty_party_id",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "money_account_id",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "entry_id",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "method",
+            "schema": {
+              "$ref": "#/components/schemas/ClosedPaymentMethod"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/From"
+          },
+          {
+            "$ref": "#/components/parameters/To"
+          },
+          {
+            "in": "query",
+            "name": "unallocated",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "include_voided",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FinancePaymentPage"
+                }
+              }
+            },
+            "description": "Paged finance payments"
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Invalid filter or pagination"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "List payments within site scope (requires finance.entries.read)"
+      },
+      "post": {
+        "operationId": "recordFinancePayment",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FinancePaymentCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FinancePayment"
+                }
+              }
+            },
+            "description": "Recorded finance payment"
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Invalid payment or allocation input"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Forbidden or period closed"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Account",
+            "or entry not found": null,
+            "party": null
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Idempotency conflict",
+            "or over-allocation": null,
+            "voided entry": null
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Record a payment with optional multi-entry allocations (requires finance.payments.record)"
+      }
+    },
+    "/api/v1/payments/spread": {
+      "post": {
+        "operationId": "spreadFinancePayment",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SpreadPaymentInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SpreadPaymentResult"
+                }
+              }
+            },
+            "description": "Proposed allocations and unallocated remainder"
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Invalid spread request"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Counterparty party not found"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Preview oldest-due-first allocations across open counterparty entries (requires finance.payments.record)"
+      }
+    },
+    "/api/v1/payments/{id}": {
+      "get": {
+        "operationId": "getFinancePayment",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FinancePayment"
+                }
+              }
+            },
+            "description": "Finance payment detail"
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Invalid payment ID"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Forbidden by site scope"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Payment not found"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Get one finance payment and its entry allocations (requires finance.entries.read)"
+      },
+      "parameters": [
+        {
+          "in": "path",
+          "name": "id",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "type": "string"
+          }
+        }
+      ]
+    },
+    "/api/v1/payments/{id}/allocations": {
+      "parameters": [
+        {
+          "in": "path",
+          "name": "id",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "type": "string"
+          }
+        }
+      ],
+      "post": {
+        "operationId": "allocateFinancePayment",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PaymentAllocateInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FinancePayment"
+                }
+              }
+            },
+            "description": "Updated finance payment with new allocations"
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Invalid allocations"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Forbidden by site scope"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Payment or entry not found"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Payment voided or allocation exceeds remaining"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Allocate remaining unallocated prepayment amount onto entries (requires finance.payments.record)"
+      }
+    },
+    "/api/v1/payments/{id}/void": {
+      "parameters": [
+        {
+          "in": "path",
+          "name": "id",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "type": "string"
+          }
+        }
+      ],
+      "post": {
+        "operationId": "voidFinancePayment",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VoidExpensePaymentInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FinancePayment"
+                }
+              }
+            },
+            "description": "Voided finance payment"
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Invalid reason or payment ID"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Forbidden or period closed"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Payment not found"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Payment already voided"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Void a finance payment once (requires finance.payments.void)"
+      }
     },
     "/api/v1/people/state": {
       "get": {

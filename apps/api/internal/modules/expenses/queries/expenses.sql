@@ -30,10 +30,6 @@ SELECT name_fa,name_en FROM expenses.expense_categories WHERE org_id=$1 AND id=$
 INSERT INTO expenses.expenses(id,org_id,type,title,category_id,currency_code,denomination_code,entered_amount,amount_minor_units,quantity,quantity_unit,notes,purchase_at,uploader_subject,original_filename,media_type,file_size,object_key,due_on,extras,account_id,provider_id,counterparty_party_id,site_id,record_status,posted_at)
 VALUES($1,$2,'out',$3,$4,'IRR','toman',$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,'posted',now());
 
--- name: InsertInitialPayment :exec
-INSERT INTO expenses.expense_payments(id,org_id,expense_id,entered_amount,amount_minor_units,paid_at,method,recorded_by_subject,site_id,idempotency_key)
-VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,NULL);
-
 -- Accounts and providers are organization reference lists. Search uses the
 -- same search_norm normalisation as the expense list; the store escapes LIKE
 -- metacharacters before it binds the term.
@@ -208,7 +204,12 @@ SELECT count(*)::bigint AS expense_count,
   COALESCE(SUM(GREATEST(r.amount_minor_units - s.paid, 0)), 0)::text AS remaining_minor_units,
   (COUNT(*) FILTER (WHERE r.amount_minor_units - s.paid > 0))::bigint AS unpaid_count
 FROM expenses.expenses r
-LEFT JOIN LATERAL (SELECT COALESCE(SUM(p.amount_minor_units), 0) AS paid FROM expenses.expense_payments p WHERE p.org_id=r.org_id AND p.expense_id=r.id AND p.voided_at IS NULL) s ON TRUE
+LEFT JOIN LATERAL (
+  SELECT COALESCE(SUM(pa.amount_minor_units), 0) AS paid
+  FROM expenses.payment_allocations pa
+  JOIN expenses.payments p ON p.org_id=pa.org_id AND p.id=pa.payment_id
+  WHERE pa.org_id=r.org_id AND pa.entry_id=r.id AND p.voided_at IS NULL
+) s ON TRUE
 WHERE r.org_id=$1 AND r.account_id=$2 AND r.type='out' AND r.record_status='posted'
   AND (NOT sqlc.arg(restrict_sites)::boolean OR r.site_id = ANY(string_to_array(NULLIF(sqlc.arg(allowed_sites_csv)::text, ''), ',')::uuid[]))
   AND (NOT sqlc.arg(owner_only)::boolean OR r.uploader_subject = sqlc.arg(owner_subject)::text);
@@ -221,16 +222,27 @@ SELECT count(*)::bigint AS expense_count,
   COALESCE(SUM(GREATEST(r.amount_minor_units - s.paid, 0)), 0)::text AS remaining_minor_units,
   (COUNT(*) FILTER (WHERE r.amount_minor_units - s.paid > 0))::bigint AS unpaid_count
 FROM expenses.expenses r
-LEFT JOIN LATERAL (SELECT COALESCE(SUM(p.amount_minor_units), 0) AS paid FROM expenses.expense_payments p WHERE p.org_id=r.org_id AND p.expense_id=r.id AND p.voided_at IS NULL) s ON TRUE
+LEFT JOIN LATERAL (
+  SELECT COALESCE(SUM(pa.amount_minor_units), 0) AS paid
+  FROM expenses.payment_allocations pa
+  JOIN expenses.payments p ON p.org_id=pa.org_id AND p.id=pa.payment_id
+  WHERE pa.org_id=r.org_id AND pa.entry_id=r.id AND p.voided_at IS NULL
+) s ON TRUE
 WHERE r.org_id=$1 AND r.provider_id=$2 AND r.type='out' AND r.record_status='posted'
   AND (NOT sqlc.arg(restrict_sites)::boolean OR r.site_id = ANY(string_to_array(NULLIF(sqlc.arg(allowed_sites_csv)::text, ''), ',')::uuid[]))
   AND (NOT sqlc.arg(owner_only)::boolean OR r.uploader_subject = sqlc.arg(owner_subject)::text);
 
--- name: ListAccountEntryMovements :many
-SELECT type, account_id, to_money_account_id, amount_minor_units::bigint AS amount_minor
-FROM expenses.expenses
-WHERE org_id=$1
-  AND record_status='posted'
-  AND type IN ('transfer', 'opening', 'adjustment')
-  AND (account_id=$2 OR to_money_account_id=$2)
-ORDER BY purchase_at, created_at, id;
+-- name: ListAccountsMovements :many
+SELECT 'entry'::text AS source, e.type, e.account_id, e.to_money_account_id, e.amount_minor_units::bigint AS amount_minor
+FROM expenses.expenses e
+WHERE e.org_id=$1
+  AND e.record_status='posted'
+  AND e.type IN ('transfer', 'opening', 'adjustment')
+  AND (e.account_id = ANY(string_to_array(NULLIF(sqlc.arg(account_ids_csv)::text, ''), ',')::uuid[])
+    OR e.to_money_account_id = ANY(string_to_array(NULLIF(sqlc.arg(account_ids_csv)::text, ''), ',')::uuid[]))
+UNION ALL
+SELECT 'payment'::text AS source, p.direction AS type, p.money_account_id AS account_id, NULL::uuid AS to_money_account_id, p.amount_minor_units::bigint AS amount_minor
+FROM expenses.payments p
+WHERE p.org_id=$1
+  AND p.voided_at IS NULL
+  AND p.money_account_id = ANY(string_to_array(NULLIF(sqlc.arg(account_ids_csv)::text, ''), ',')::uuid[]);

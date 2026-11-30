@@ -62,6 +62,7 @@ type LedgerReposter interface {
 type PartyReader interface {
 	PartyExists(ctx context.Context, id uuid.UUID) (bool, error)
 	PartyNames(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]string, error)
+	PartyPaymentDetailBelongsToParty(ctx context.Context, partyID, detailID uuid.UUID) (bool, error)
 }
 
 // AccountMovementReader supplies a money account's opening balance and posted,
