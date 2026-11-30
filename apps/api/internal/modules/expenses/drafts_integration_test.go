@@ -20,6 +20,7 @@ import (
 	"github.com/manovaspace/falak/apps/api/internal/platform/migrations"
 	"github.com/manovaspace/falak/apps/api/internal/platform/pagination"
 	"github.com/manovaspace/falak/apps/api/internal/testutil"
+	authorization "github.com/manovaspace/orbit-auth/authorization"
 	"github.com/manovaspace/orbit-auth/tenancy"
 	orbittoken "github.com/manovaspace/orbit-auth/token"
 )
@@ -35,9 +36,16 @@ func TestDraftsNeverCountAndPostingValidates(t *testing.T) {
 	}
 	ctx := tenancy.WithOrg(context.Background(), testutil.OrgID)
 
+	if err := identity.SyncSystemRoles(context.Background(), db, testutil.OrgID); err != nil {
+		t.Fatal(err)
+	}
 	// Seed subjects: manager (admin), reader (custom role with finance.entries.read only),
 	// and staff (no finance permissions).
-	if _, err := db.Exec(`INSERT INTO identity.roles(org_id,key,name,system,permissions) VALUES($1,'finance-reader','Finance Reader',false,ARRAY['finance.entries.read']) ON CONFLICT (org_id,key) DO NOTHING`, testutil.OrgID); err != nil {
+	if err := identity.NewPostgresAccessStore(db).CreateRoleDefinition(ctx, identity.RoleDefinition{
+		Key:         "finance-reader",
+		Name:        "Finance Reader",
+		Permissions: []authorization.Permission{identity.PermFinanceEntriesRead},
+	}, "test-fixture"); err != nil {
 		t.Fatal(err)
 	}
 	for _, assign := range []struct{ subject, role string }{

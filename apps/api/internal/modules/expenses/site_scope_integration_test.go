@@ -82,6 +82,9 @@ func TestFinanceSiteScopeContract(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if err := identity.SyncSystemRoles(context.Background(), db, testutil.OrgID); err != nil {
+		t.Fatal(err)
+	}
 	authorizer, err := identity.NewAuthorizer(identity.NewPostgresAuthorizationStore(db))
 	if err != nil {
 		t.Fatal(err)
@@ -321,8 +324,8 @@ func TestFinanceSiteScopeContract(t *testing.T) {
 			t.Fatal(err)
 		}
 		_ = accSummaryRes.Body.Close()
-		if accDetail.Summary.ExpenseCount != 1 || accDetail.Summary.TotalEnteredAmount != "100" {
-			t.Fatalf("siteA account summary = %+v, want count=1 total=100", accDetail.Summary)
+		if accDetail.Summary.ExpenseCount != 1 || accDetail.Summary.TotalEnteredAmount != "100.00000000" || accDetail.Summary.TotalMinorUnits != "1000" {
+			t.Fatalf("siteA account summary = %+v, want count=1 total=100.00000000 (1000 minor)", accDetail.Summary)
 		}
 
 		provSummaryRes := reqAs("siteA", http.MethodGet, "/api/v1/providers/"+prov.ID, "", "")
@@ -334,8 +337,8 @@ func TestFinanceSiteScopeContract(t *testing.T) {
 			t.Fatal(err)
 		}
 		_ = provSummaryRes.Body.Close()
-		if provDetail.Summary.ExpenseCount != 1 || provDetail.Summary.TotalEnteredAmount != "100" {
-			t.Fatalf("siteA provider summary = %+v, want count=1 total=100", provDetail.Summary)
+		if provDetail.Summary.ExpenseCount != 1 || provDetail.Summary.TotalEnteredAmount != "100.00000000" || provDetail.Summary.TotalMinorUnits != "1000" {
+			t.Fatalf("siteA provider summary = %+v, want count=1 total=100.00000000 (1000 minor)", provDetail.Summary)
 		}
 	})
 
@@ -402,8 +405,8 @@ func TestFinanceSiteScopeContract(t *testing.T) {
 			t.Fatal(err)
 		}
 		_ = accSummaryRes.Body.Close()
-		if accDetail.Summary.ExpenseCount != 3 || accDetail.Summary.TotalEnteredAmount != "700" {
-			t.Fatalf("org account summary = %+v, want count=3 total=700", accDetail.Summary)
+		if accDetail.Summary.ExpenseCount != 3 || accDetail.Summary.TotalEnteredAmount != "700.00000000" || accDetail.Summary.TotalMinorUnits != "7000" {
+			t.Fatalf("org account summary = %+v, want count=3 total=700.00000000 (7000 minor)", accDetail.Summary)
 		}
 	})
 

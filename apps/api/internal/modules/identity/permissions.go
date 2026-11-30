@@ -603,7 +603,7 @@ func NewAuthorizerWithScopes(store authorization.Store, lookup ScopeContainmentL
 	if store != nil {
 		store = aliasingAuthorizationStore{inner: store}
 	}
-	var authorizer authorization.Authorizer = authorization.NewRBAC(catalog, store)
+	authorizer := authorization.NewRBAC(catalog, store)
 	if lookup != nil {
 		authorizer = containedAuthorizer{inner: authorizer, lookup: lookup}
 	}
