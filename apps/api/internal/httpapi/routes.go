@@ -21,6 +21,7 @@ import (
 	"github.com/manovaspace/falak/apps/api/internal/modules/tenantentry"
 	"github.com/manovaspace/falak/apps/api/internal/platform/apierr"
 	"github.com/manovaspace/falak/apps/api/internal/platform/planlimits"
+	"github.com/manovaspace/falak/apps/api/internal/platform/refs"
 	"github.com/manovaspace/falak/apps/api/internal/platform/storage"
 	"github.com/manovaspace/falak/apps/api/internal/versioning"
 	"github.com/manovaspace/orbit-auth/tenancy"
@@ -90,6 +91,12 @@ type RouteDependencies struct {
 	// SSOStates stores the Google sign-in hand-off states. nil answers 503 on the
 	// Google routes that need it.
 	SSOStates identity.SSOStore
+	// Describer resolves cross-module Ref summaries for handlers and services in
+	// this process.
+	Describer refs.Describer
+	// InternalDescriber serves POST /internal/refs/describe for the local
+	// modules hosted by this process in split mode.
+	InternalDescriber refs.Describer
 }
 
 // Register composes every route served by the all-in-one process. Keep route
@@ -266,6 +273,19 @@ func RegisterIdentityInternal(app *fiber.App, dependencies RouteDependencies) {
 		return
 	}
 	identity.InternalHandler{Store: dependencies.AccessStore, Authorizer: dependencies.Authenticator.Authorizer}.Register(app, dependencies.IdentityInternalToken)
+}
+
+// RegisterRefsInternal mounts the service-to-service cross-module reference
+// summary route (/internal/refs/describe). It is never part of the public
+// route table, so OpenAPI does not document it.
+func RegisterRefsInternal(app *fiber.App, dependencies RouteDependencies) {
+	if dependencies.IdentityInternalToken == "" {
+		return
+	}
+	RefsInternalHandler{
+		Describer:  dependencies.InternalDescriber,
+		Authorizer: dependencies.Authenticator.Authorizer,
+	}.Register(app, dependencies.IdentityInternalToken)
 }
 
 // RegisterInventory mounts the inventory module on the app it already groups

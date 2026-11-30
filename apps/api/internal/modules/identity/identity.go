@@ -75,12 +75,52 @@ func withAuthorization(ctx context.Context, authorizer authorization.Authorizer,
 	return context.WithValue(ctx, authorizationContextKey{}, authorizationContext{authorizer: authorizer, principal: principal})
 }
 
+// WithAuthorization attaches the scoped authorizer and caller principal to ctx
+// for internal ports and service-to-service handlers (such as
+// /internal/refs/describe) that execute outside the public auth middleware.
+func WithAuthorization(ctx context.Context, authorizer authorization.Authorizer, principal authorization.Principal) context.Context {
+	return withAuthorization(ctx, authorizer, principal)
+}
+
 func authorizationFromContext(ctx context.Context) (authorization.Authorizer, authorization.Principal, bool) {
 	value, ok := ctx.Value(authorizationContextKey{}).(authorizationContext)
 	if !ok || value.authorizer == nil {
 		return nil, authorization.Principal{}, false
 	}
 	return value.authorizer, value.principal, true
+}
+
+// ContextHasPermission reports whether the caller principal attached to ctx
+// holds perm on every given scope (or organization-wide when scopes is empty).
+// Unlike AllowedLocations and AllowedSites, it fails closed (false, nil) when
+// no authorizer or principal is present on ctx.
+func ContextHasPermission(ctx context.Context, perm authorization.Permission, scopes ...authorization.Scope) (bool, error) {
+	authorizer, principal, ok := authorizationFromContext(ctx)
+	if !ok || principal.Subject == "" || principal.OrgID == "" {
+		return false, nil
+	}
+	if len(scopes) == 0 {
+		decision, err := authorizer.Check(ctx, principal, perm, authorization.Resource{
+			OrgID: principal.OrgID,
+		})
+		if err != nil {
+			return false, err
+		}
+		return decision.Allowed, nil
+	}
+	for _, scope := range scopes {
+		decision, err := authorizer.Check(ctx, principal, perm, authorization.Resource{
+			OrgID:  principal.OrgID,
+			Scopes: []authorization.Scope{scope},
+		})
+		if err != nil {
+			return false, err
+		}
+		if !decision.Allowed {
+			return false, nil
+		}
+	}
+	return true, nil
 }
 
 // AllowedLocations lists the locations where the request principal holds
