@@ -51,6 +51,11 @@ type AccessStore interface {
 	PutInviteRole(ctx context.Context, inviteID, roleKey, createdBy string) error
 	InviteRoles(ctx context.Context, inviteIDs []string) (map[string]string, error)
 	DeleteInviteRole(ctx context.Context, inviteID string) error
+	// Invitation parties: the optional party_id an invitation carries until it
+	// is accepted through Falak. The organization comes from ctx.
+	PutInviteParty(ctx context.Context, inviteID string, partyID uuid.UUID, createdBy string) error
+	InviteParties(ctx context.Context, inviteIDs []string) (map[string]uuid.UUID, error)
+	DeleteInviteParty(ctx context.Context, inviteID string) error
 	// GrantInviteRoles gives the subject the named organization-wide roles when
 	// an invitation is accepted. The organization comes from ctx.
 	GrantInviteRoles(ctx context.Context, subject, displayName string, roleKeys ...string) error
@@ -144,4 +149,17 @@ var (
 	// ErrAssignmentNotFound is returned when an assignment id is not visible in
 	// the caller's organization.
 	ErrAssignmentNotFound = errors.New("assignment not found")
+	// ErrInvitePartyNotFound is returned when a party_id named on an invite does not exist.
+	ErrInvitePartyNotFound = errors.New("invite party not found")
+	// ErrInvitePartyAlreadyLinked is returned when a party_id named on an invite is already linked to a member.
+	ErrInvitePartyAlreadyLinked = errors.New("invite party already linked")
 )
+
+// PartyLinker connects Orbit Auth invitations and organization memberships to
+// the core parties directory without coupling identity to parties SQL (ADR-081).
+type PartyLinker interface {
+	ValidateInviteParty(ctx context.Context, partyID uuid.UUID) error
+	LinkAcceptedInviteParty(ctx context.Context, partyID uuid.UUID, subject, displayName, phone, email string) error
+	EnsureMemberParty(ctx context.Context, subject, displayName, phone, email string) (uuid.UUID, error)
+	PartyIDsBySubjects(ctx context.Context, subjects []string) (map[string]uuid.UUID, error)
+}

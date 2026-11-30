@@ -15,6 +15,7 @@ import (
 	"github.com/manovaspace/falak/apps/api/internal/modules/inventory"
 	"github.com/manovaspace/falak/apps/api/internal/modules/itemlogos"
 	"github.com/manovaspace/falak/apps/api/internal/modules/launcher"
+	"github.com/manovaspace/falak/apps/api/internal/modules/parties"
 	"github.com/manovaspace/falak/apps/api/internal/modules/people"
 	"github.com/manovaspace/falak/apps/api/internal/modules/staff"
 	"github.com/manovaspace/falak/apps/api/internal/modules/structure"
@@ -51,6 +52,8 @@ type RouteDependencies struct {
 	People people.Persister
 	// StructureStore manages organization sites («مرکز»). nil answers 503.
 	StructureStore structure.Store
+	// PartyStore manages the core party directory. nil answers 503.
+	PartyStore parties.Store
 	// Entitlements answers the module check that runs before every inventory
 	// and expenses permission check. nil is permissive and exists for route
 	// contract tests that do not exercise the module switch.
@@ -114,6 +117,7 @@ func Register(app *fiber.App, dependencies RouteDependencies) {
 	RegisterTenantEntry(app, dependencies)
 	RegisterPeople(app, dependencies)
 	RegisterStructure(app, dependencies)
+	RegisterParties(app, dependencies)
 	RegisterModules(app, dependencies)
 	RegisterStaff(app, dependencies)
 }
@@ -179,15 +183,20 @@ func RegisterIdentity(app *fiber.App, dependencies RouteDependencies) {
 		Evaluator:         dependencies.Authenticator.Evaluator,
 	}
 	identity.RegisterIAM(v1, dependencies.Authenticator, repository)
+	var partyLinker identity.PartyLinker
+	if dependencies.PartyStore != nil {
+		partyLinker = partyLinkerAdapter{store: dependencies.PartyStore}
+	}
 	identity.MembersHandler{
 		GatewayURL: dependencies.AuthGateway, Client: dependencies.HTTPClient,
-		Store: dependencies.AccessStore, TenantURLTemplate: dependencies.TenantURLTemplate,
+		Store: dependencies.AccessStore, Parties: partyLinker, TenantURLTemplate: dependencies.TenantURLTemplate,
 	}.Register(v1, dependencies.Authenticator)
 	identity.InvitesHandler{
 		GatewayURL: dependencies.AuthGateway, Client: dependencies.HTTPClient,
 		Authenticator: dependencies.Authenticator,
 		Store:         dependencies.AccessStore,
 		Provisioner:   dependencies.OrgProvisioner,
+		Parties:       partyLinker,
 		Tenants:       tenantLookup(dependencies.TenantResolver),
 	}.Register(v1)
 	identity.GoogleSSO{
@@ -196,6 +205,7 @@ func RegisterIdentity(app *fiber.App, dependencies RouteDependencies) {
 		States:            dependencies.SSOStates,
 		Access:            dependencies.AccessStore,
 		Provisioner:       dependencies.OrgProvisioner,
+		Parties:           partyLinker,
 		Tenants:           tenantLookup(dependencies.TenantResolver),
 		RedirectURI:       dependencies.GoogleRedirectURI,
 		TenantURLTemplate: dependencies.TenantURLTemplate,
@@ -375,6 +385,43 @@ func RegisterPeople(app *fiber.App, dependencies RouteDependencies) {
 func RegisterStructure(app *fiber.App, dependencies RouteDependencies) {
 	v1 := app.Group("/api/v1")
 	structure.Handler{Store: dependencies.StructureStore, Auth: dependencies.Authenticator}.RegisterRoutes(v1)
+}
+
+// RegisterParties mounts the core party directory endpoints under /api/v1/parties.
+// Parties is core tenant data (not gated by a subscribable entitlement).
+func RegisterParties(app *fiber.App, dependencies RouteDependencies) {
+	var sites parties.SiteReader
+	if dependencies.StructureStore != nil {
+		sites = sitePort{port: structure.NewPort(dependencies.StructureStore, dependencies.InventoryStore)}
+	}
+	v1 := app.Group("/api/v1")
+	parties.Handler{Store: dependencies.PartyStore, Sites: sites, Auth: dependencies.Authenticator}.RegisterRoutes(v1)
+}
+
+type partyLinkerAdapter struct{ store parties.Store }
+
+func (a partyLinkerAdapter) ValidateInviteParty(ctx context.Context, partyID uuid.UUID) error {
+	err := a.store.ValidateInviteParty(ctx, partyID)
+	switch {
+	case errors.Is(err, parties.ErrNotFound):
+		return identity.ErrInvitePartyNotFound
+	case errors.Is(err, parties.ErrConflict):
+		return identity.ErrInvitePartyAlreadyLinked
+	default:
+		return err
+	}
+}
+
+func (a partyLinkerAdapter) LinkAcceptedInviteParty(ctx context.Context, partyID uuid.UUID, subject, displayName, phone, email string) error {
+	return a.store.LinkAcceptedInviteParty(ctx, partyID, subject, displayName, phone, email)
+}
+
+func (a partyLinkerAdapter) EnsureMemberParty(ctx context.Context, subject, displayName, phone, email string) (uuid.UUID, error) {
+	return a.store.EnsureMemberParty(ctx, subject, displayName, phone, email)
+}
+
+func (a partyLinkerAdapter) PartyIDsBySubjects(ctx context.Context, subjects []string) (map[string]uuid.UUID, error) {
+	return a.store.PartyIDsBySubjects(ctx, subjects)
 }
 
 // RegisterModules mounts the module launcher: the catalog with each module's

@@ -912,6 +912,28 @@ before restoring forced RLS in the same transaction.
 4. If the down step or the previous image fails, restore the dump:
    `pg_restore --clean --if-exists --dbname "$DATABASE_URL" structure-sites-before-00058.dump`.
 
+## 00063 parties
+
+`00063_parties.sql` creates schema `parties` (`parties`, `party_roles`,
+`party_payment_details` with immutability trigger, `engagements`, `party_revisions`
+with append-only trigger), `identity.invite_parties`, and `people.employee_parties`,
+all under forced tenant RLS (`app.org_id`) and runtime role grants.
+It temporarily lifts forced RLS on `expenses.providers`, `expenses.accounts`, and
+`people.org_state` (within the single transaction, restoring `FORCE ROW LEVEL SECURITY`
+before commit) to backfill existing suppliers (preserving `expenses.providers.id` with
+role `supplier`), one party per distinct `expenses.accounts.holder_name` per org,
+and People document employees (with `staff` role and engagement). `expenses.providers`
+and `expenses.accounts` remain untouched for backwards compatibility, and no `user_subject`
+is inferred by matching phone or email.
+
+### Named rollback: `parties-rollback`
+
+1. Take a dump first: `pg_dump --format=custom --file parties-before-00063.dump "$DATABASE_URL"`.
+2. Roll back exactly one migration: `go -C apps/api run ./cmd/migrate down`. It drops `people.employee_parties`, `identity.invite_parties`, the five `parties.*` tables, trigger functions, and schema `parties`.
+3. Deploy the previous image. Its handlers do not read `parties.*`, `identity.invite_parties`, or `people.employee_parties`.
+4. If the down step or the previous image fails, restore the dump:
+   `pg_restore --clean --if-exists --dbname "$DATABASE_URL" parties-before-00063.dump`.
+
 ## Earlier migrations
 
 New schema changes add a file; they never change what an applied migration

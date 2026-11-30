@@ -18,6 +18,7 @@ import (
 	"github.com/manovaspace/falak/apps/api/internal/modules/expenses"
 	"github.com/manovaspace/falak/apps/api/internal/modules/identity"
 	"github.com/manovaspace/falak/apps/api/internal/modules/inventory"
+	"github.com/manovaspace/falak/apps/api/internal/modules/parties"
 	"github.com/manovaspace/falak/apps/api/internal/modules/people"
 	"github.com/manovaspace/falak/apps/api/internal/modules/provisioning"
 	"github.com/manovaspace/falak/apps/api/internal/modules/staff"
@@ -268,18 +269,22 @@ func Run(mode Mode) error {
 		Entitlements: entitlementsStore,
 	}
 	staffAudit := staff.NewPostgresAuditReader(db)
+	partiesStore := parties.NewPostgresStore(db).WithSites(structureSiteReader{port: sitePort})
 	describerRegistry := NewDescriberRegistry()
 	internalDescribers := NewDescriberRegistry()
+	describerRegistry.Register("parties", partiesStore)
+	internalDescribers.Register("parties", partiesStore)
 
 	dependencies := httpapi.RouteDependencies{
 		Database:              db,
-		ExpenseStore:          expenses.NewPostgresStore(db, identityModule).WithLimits(entitlementsStore),
+		ExpenseStore:          expenses.NewPostgresStore(db, identityModule).WithLimits(entitlementsStore).WithPartySync(partiesStore),
 		AccessStore:           accessStore,
 		InventoryStore:        inventoryStore,
 		Branding:              branding.NewStore(db, objectStore),
 		TenantResolver:        tenantentry.NewGatewayResolver(cfg.AuthGatewayURL, nil),
 		People:                people.NewStore(db),
 		StructureStore:        structureStore,
+		PartyStore:            partiesStore,
 		Entitlements:          entitlementsStore,
 		Subscriptions:         entitlementsStore,
 		PlanUsages:            PlanUsages(),

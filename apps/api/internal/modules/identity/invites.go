@@ -52,6 +52,9 @@ type InvitesHandler struct {
 	Store AccessStore
 	// Provisioner provisions the accepted organization before its roles are granted.
 	Provisioner OrgProvisioner
+	// Parties links accepted invitations to named parties or creates a staff
+	// party for directly invited members (ADR-081). Optional in unit tests.
+	Parties PartyLinker
 	// Tenants resolves an organization slug when the preview answers no org_id.
 	// nil leaves such an accept without a seat check, so it is refused with 502.
 	Tenants TenantLookup
@@ -335,6 +338,9 @@ func (h InvitesHandler) grantAccepted(ctx context.Context, accepted acceptedInvi
 				"org_id", orgID.String(), "invite_id", inviteID, "subject", subject, "error", err.Error())
 		}
 	}
+	if h.Parties != nil {
+		h.linkAcceptedParty(orgCtx, logger, orgID, inviteID, accepted)
+	}
 
 	var roleKeys []string
 	switch strings.TrimSpace(accepted.tier) {
@@ -363,6 +369,29 @@ func (h InvitesHandler) grantAccepted(ctx context.Context, accepted acceptedInvi
 	}
 	if err := h.Store.DeleteInviteRole(orgCtx, inviteID); err != nil {
 		failed("delete invite role", err)
+	}
+}
+
+func (h InvitesHandler) linkAcceptedParty(orgCtx context.Context, logger *slog.Logger, orgID uuid.UUID, inviteID string, accepted acceptedInvite) {
+	partiesMap, err := h.Store.InviteParties(orgCtx, []string{inviteID})
+	if err != nil {
+		logger.WarnContext(orgCtx, "accepted invitation party lookup failed; falling back to member party",
+			"action", "invite_party_link", "org_id", orgID.String(), "invite_id", inviteID, "subject", accepted.subject, "error", err.Error())
+	} else if partyID := partiesMap[inviteID]; partyID != uuid.Nil {
+		if err := h.Parties.LinkAcceptedInviteParty(orgCtx, partyID, accepted.subject, accepted.displayName, accepted.phone, accepted.email); err != nil {
+			logger.WarnContext(orgCtx, "accepted invitation party link failed; falling back to member party",
+				"action", "invite_party_link", "org_id", orgID.String(), "invite_id", inviteID, "party_id", partyID.String(), "subject", accepted.subject, "error", err.Error())
+		} else {
+			if err := h.Store.DeleteInviteParty(orgCtx, inviteID); err != nil {
+				logger.WarnContext(orgCtx, "accepted invitation party cleanup failed",
+					"action", "invite_party_link", "org_id", orgID.String(), "invite_id", inviteID, "error", err.Error())
+			}
+			return
+		}
+	}
+	if _, err := h.Parties.EnsureMemberParty(orgCtx, accepted.subject, accepted.displayName, accepted.phone, accepted.email); err != nil {
+		logger.WarnContext(orgCtx, "accepted invitation staff party create failed",
+			"action", "invite_party_create", "org_id", orgID.String(), "invite_id", inviteID, "subject", accepted.subject, "error", err.Error())
 	}
 }
 

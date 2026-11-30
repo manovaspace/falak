@@ -79,6 +79,8 @@ type GoogleSSO struct {
 	Access AccessStore
 	// Provisioner provisions the accepted organization before its roles are granted.
 	Provisioner OrgProvisioner
+	// Parties links accepted invitations to named parties or creates a staff party.
+	Parties PartyLinker
 	// Tenants resolves the slug a sign-in starts from.
 	Tenants TenantLookup
 	// RedirectURI is GOOGLE_REDIRECT_URI. Empty turns Google off.
@@ -346,7 +348,7 @@ func (h GoogleSSO) completeSignIn(c fiber.Ctx, stored SSOState, state, code stri
 		return h.signInErrorRedirect(c, stored.Purpose, "google_failed")
 	}
 	if strings.TrimSpace(answer.InviteID) != "" {
-		InvitesHandler{Store: h.Access, Provisioner: h.Provisioner, Logger: h.Logger}.grantAccepted(c.Context(), acceptedInvite{
+		InvitesHandler{Store: h.Access, Provisioner: h.Provisioner, Parties: h.Parties, Logger: h.Logger}.grantAccepted(c.Context(), acceptedInvite{
 			orgID: answer.OrgID, inviteID: answer.InviteID, tier: answer.Role, subject: claims.Subject,
 		})
 	}

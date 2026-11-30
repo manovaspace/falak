@@ -96,7 +96,7 @@ func (h Handler) createAccount(c fiber.Ctx) error {
 		return err
 	}
 	account, err := h.Store.InsertAccount(c.Context(), AccountInput{
-		HolderName: holderName, HolderSubject: holderSubject, BankName: bankName, AccountRef: accountRef,
+		HolderName: holderName, HolderSubject: holderSubject, BankName: bankName, AccountRef: accountRef, ActorSubject: identity.Subject(c),
 	})
 	if err != nil {
 		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to create account")

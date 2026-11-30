@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/gofiber/fiber/v3"
+	"github.com/google/uuid"
 	"github.com/manovaspace/falak/apps/api/internal/middleware"
 	"github.com/manovaspace/falak/apps/api/internal/platform/apierr"
 	"github.com/manovaspace/falak/apps/api/internal/platform/pagination"
@@ -52,6 +53,14 @@ func (s fakeMemberStore) InviteRoles(context.Context, []string) (map[string]stri
 }
 
 func (s fakeMemberStore) DeleteInviteRole(context.Context, string) error {
+	return nil
+}
+
+func (s fakeMemberStore) InviteParties(context.Context, []string) (map[string]uuid.UUID, error) {
+	return map[string]uuid.UUID{}, nil
+}
+
+func (s fakeMemberStore) DeleteInviteParty(context.Context, string) error {
 	return nil
 }
 

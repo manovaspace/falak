@@ -2,7 +2,7 @@
 
 import { type Client, type ClientMeta, formDataBodySerializer, type Options as Options2, type RequestResult, type TDataShape } from './client';
 import { client } from './client.gen';
-import type { AcceptInviteData, AcceptInviteErrors, AcceptInviteResponses, AcceptPublicInviteWithSignupData, AcceptPublicInviteWithSignupErrors, AcceptPublicInviteWithSignupResponses, AuthOrgListData, AuthOrgListErrors, AuthOrgListResponses, AuthSessionOrgData, AuthSessionOrgErrors, AuthSessionOrgResponses, CancelModuleRequestData, CancelModuleRequestErrors, CancelModuleRequestResponses, ChangePasswordData, ChangePasswordErrors, ChangePasswordResponses, CloneIamRoleData, CloneIamRoleErrors, CloneIamRoleResponses, CompleteGoogleLinkData, CompleteGoogleLinkErrors, CompleteGoogleLinkResponses, CreateAccountData, CreateAccountErrors, CreateAccountResponses, CreateBankAccountDeprecatedData, CreateBankAccountDeprecatedErrors, CreateBankAccountDeprecatedResponses, CreateCategoryData, CreateCategoryErrors, CreateCategoryResponses, CreateExpenseCategoryData, CreateExpenseCategoryErrors, CreateExpenseCategoryResponses, CreateExpenseData, CreateExpenseDraftData, CreateExpenseDraftErrors, CreateExpenseDraftResponses, CreateExpenseErrors, CreateExpenseResponses, CreateIamAssignmentData, CreateIamAssignmentErrors, CreateIamAssignmentResponses, CreateIamRoleData, CreateIamRoleErrors, CreateIamRoleResponses, CreateItemData, CreateItemErrors, CreateItemResponses, CreateLocationData, CreateLocationErrors, CreateLocationResponses, CreateMemberInviteData, CreateMemberInviteErrors, CreateMemberInviteResponses, CreateMovementBatchData, CreateMovementBatchErrors, CreateMovementBatchResponses, CreateProviderData, CreateProviderErrors, CreateProviderResponses, CreateReasonData, CreateReasonErrors, CreateReasonResponses, CreateReceiverDeprecatedData, CreateReceiverDeprecatedErrors, CreateReceiverDeprecatedResponses, CreateStructureSiteData, CreateStructureSiteErrors, CreateStructureSiteResponses, DeleteBrandingIconData, DeleteBrandingIconErrors, DeleteBrandingIconResponses, DeleteBrandingLogoData, DeleteBrandingLogoErrors, DeleteBrandingLogoResponses, DeleteExpenseDraftData, DeleteExpenseDraftErrors, DeleteExpenseDraftResponses, DeleteIamAssignmentData, DeleteIamAssignmentErrors, DeleteIamAssignmentResponses, DeleteIamRoleData, DeleteIamRoleErrors, DeleteIamRoleResponses, DisableModuleData, DisableModuleErrors, DisableModuleResponses, DisableStaffUserData, DisableStaffUserErrors, DisableStaffUserResponses, DownloadExpenseDraftFileData, DownloadExpenseDraftFileErrors, DownloadExpenseDraftFileResponses, DownloadExpenseFileData, DownloadExpenseFileErrors, DownloadExpenseFileResponses, EnableModuleData, EnableModuleErrors, EnableModuleResponses, EnableStaffUserData, EnableStaffUserErrors, EnableStaffUserResponses, ExportExpensesCsvData, ExportExpensesCsvErrors, ExportExpensesCsvResponses, FinishGoogleSignInData, FinishGoogleSignInErrors, FinishGoogleSignInResponses, GetAccountData, GetAccountErrors, GetAccountResponses, GetApiVersionMetadataData, GetApiVersionMetadataErrors, GetApiVersionMetadataResponses, GetAuthOptionsData, GetAuthOptionsErrors, GetAuthOptionsResponses, GetBrandingData, GetBrandingErrors, GetBrandingIconData, GetBrandingIconErrors, GetBrandingIconResponses, GetBrandingLogoData, GetBrandingLogoErrors, GetBrandingLogoResponses, GetBrandingResponses, GetCategoryData, GetCategoryErrors, GetCategoryResponses, GetDashboardSummaryData, GetDashboardSummaryErrors, GetDashboardSummaryResponses, GetExpenseData, GetExpenseDraftData, GetExpenseDraftErrors, GetExpenseDraftResponses, GetExpenseErrors, GetExpenseFieldConfigData, GetExpenseFieldConfigErrors, GetExpenseFieldConfigResponses, GetExpenseResponses, GetExpenseRevisionData, GetExpenseRevisionErrors, GetExpenseRevisionResponses, GetHealthData, GetHealthErrors, GetHealthResponses, GetInventoryFieldConfigData, GetInventoryFieldConfigErrors, GetInventoryFieldConfigResponses, GetItemData, GetItemErrors, GetItemLogoData, GetItemLogoErrors, GetItemLogoResponses, GetItemResponses, GetLocationData, GetLocationErrors, GetLocationResponses, GetMovementSummaryData, GetMovementSummaryErrors, GetMovementSummaryResponses, GetPeopleDocumentData, GetPeopleDocumentErrors, GetPeopleDocumentResponses, GetPlanData, GetPlanErrors, GetPlanResponses, GetProviderData, GetProviderErrors, GetProviderResponses, GetPublicTenantData, GetPublicTenantErrors, GetPublicTenantIconData, GetPublicTenantIconErrors, GetPublicTenantIconResponses, GetPublicTenantLogoData, GetPublicTenantLogoErrors, GetPublicTenantLogoResponses, GetPublicTenantResponses, GetReadinessData, GetReadinessErrors, GetReadinessResponses, GetSessionData, GetSessionErrors, GetSessionResponses, GetSignInMethodsData, GetSignInMethodsErrors, GetSignInMethodsResponses, GetStaffTenantData, GetStaffTenantErrors, GetStaffTenantResponses, GetStaffUserData, GetStaffUserErrors, GetStaffUserResponses, GetStructureSiteData, GetStructureSiteErrors, GetStructureSiteResponses, GetVersionMetadataData, GetVersionMetadataErrors, GetVersionMetadataResponses, GoogleSignInCallbackData, GoogleSignInCallbackErrors, GoogleSignInCallbackResponses, ListAccountsData, ListAccountsErrors, ListAccountsResponses, ListBankAccountsDeprecatedData, ListBankAccountsDeprecatedErrors, ListBankAccountsDeprecatedResponses, ListCategoriesData, ListCategoriesErrors, ListCategoriesResponses, ListExpenseCategoriesData, ListExpenseCategoriesErrors, ListExpenseCategoriesResponses, ListExpenseDraftsData, ListExpenseDraftsErrors, ListExpenseDraftsResponses, ListExpenseRevisionsData, ListExpenseRevisionsErrors, ListExpenseRevisionsResponses, ListExpensesData, ListExpensesErrors, ListExpensesResponses, ListIamAssignmentsData, ListIamAssignmentsErrors, ListIamAssignmentsResponses, ListIamAuditData, ListIamAuditErrors, ListIamAuditResponses, ListIamPermissionsData, ListIamPermissionsErrors, ListIamPermissionsResponses, ListIamRolesData, ListIamRolesErrors, ListIamRolesResponses, ListInventoryBalancesData, ListInventoryBalancesErrors, ListInventoryBalancesResponses, ListItemLocationSettingsData, ListItemLocationSettingsErrors, ListItemLocationSettingsResponses, ListItemsData, ListItemsErrors, ListItemsResponses, ListLocationsData, ListLocationsErrors, ListLocationsResponses, ListMemberInvitesData, ListMemberInvitesErrors, ListMemberInvitesResponses, ListMembersData, ListMembersErrors, ListMembersResponses, ListModulesData, ListModulesErrors, ListModulesResponses, ListMovementOperatorsData, ListMovementOperatorsErrors, ListMovementOperatorsResponses, ListMovementsData, ListMovementsErrors, ListMovementsResponses, ListProvidersData, ListProvidersErrors, ListProvidersResponses, ListReasonsData, ListReasonsErrors, ListReasonsResponses, ListReceiversDeprecatedData, ListReceiversDeprecatedErrors, ListReceiversDeprecatedResponses, ListStaffAuditData, ListStaffAuditErrors, ListStaffAuditResponses, ListStaffModuleRequestsData, ListStaffModuleRequestsErrors, ListStaffModuleRequestsResponses, ListStaffPlansData, ListStaffPlansErrors, ListStaffPlansResponses, ListStaffTenantsData, ListStaffTenantsErrors, ListStaffTenantsResponses, ListStaffUserEventsData, ListStaffUserEventsErrors, ListStaffUserEventsResponses, ListStaffUsersData, ListStaffUsersErrors, ListStaffUsersResponses, ListStructureSitesData, ListStructureSitesErrors, ListStructureSitesResponses, LoginData, LoginErrors, LoginResponses, LogoutData, LogoutErrors, LogoutResponses, PostExpenseDraftData, PostExpenseDraftErrors, PostExpenseDraftResponses, PreviewPublicInviteData, PreviewPublicInviteErrors, PreviewPublicInviteResponses, PutPeopleDocumentData, PutPeopleDocumentErrors, PutPeopleDocumentResponses, ReactivateMemberData, ReactivateMemberErrors, ReactivateMemberResponses, RecordExpensePaymentData, RecordExpensePaymentErrors, RecordExpensePaymentResponses, RefreshSessionData, RefreshSessionErrors, RefreshSessionResponses, RemoveMemberData, RemoveMemberErrors, RemoveMemberResponses, RenameStructureSiteData, RenameStructureSiteErrors, RenameStructureSiteResponses, RequestModuleData, RequestModuleErrors, RequestModuleResponses, RequestOtpData, RequestOtpErrors, RequestOtpResponses, RequestPublicInvitePhoneCodeData, RequestPublicInvitePhoneCodeErrors, RequestPublicInvitePhoneCodeResponses, ResolveStaffModuleRequestData, ResolveStaffModuleRequestErrors, ResolveStaffModuleRequestResponses, RestoreExpenseRevisionData, RestoreExpenseRevisionErrors, RestoreExpenseRevisionResponses, RevokeMemberInviteData, RevokeMemberInviteErrors, RevokeMemberInviteResponses, RevokeSessionsData, RevokeSessionsErrors, RevokeSessionsResponses, SaveExpenseFieldConfigData, SaveExpenseFieldConfigErrors, SaveExpenseFieldConfigResponses, SaveInventoryFieldConfigData, SaveInventoryFieldConfigErrors, SaveInventoryFieldConfigResponses, SetCategoryActiveData, SetCategoryActiveErrors, SetCategoryActiveResponses, SetItemActiveData, SetItemActiveErrors, SetItemActiveResponses, SetItemLocationThresholdsData, SetItemLocationThresholdsErrors, SetItemLocationThresholdsResponses, SetLocationActiveData, SetLocationActiveErrors, SetLocationActiveResponses, SetMemberTierData, SetMemberTierErrors, SetMemberTierResponses, SetReasonActiveData, SetReasonActiveErrors, SetReasonActiveResponses, SetStructureSiteActiveData, SetStructureSiteActiveErrors, SetStructureSiteActiveResponses, StaffCreateTenantData, StaffCreateTenantErrors, StaffCreateTenantResponses, StaffInviteTenantOwnerData, StaffInviteTenantOwnerErrors, StaffInviteTenantOwnerResponses, StaffListTenantOwnersData, StaffListTenantOwnersErrors, StaffListTenantOwnersResponses, StartGoogleLinkData, StartGoogleLinkErrors, StartGoogleLinkResponses, StartGoogleSignInData, StartGoogleSignInErrors, StartGoogleSignInResponses, SuspendMemberData, SuspendMemberErrors, SuspendMemberResponses, ToggleStaffTenantModuleData, ToggleStaffTenantModuleErrors, ToggleStaffTenantModuleResponses, UnlinkGoogleData, UnlinkGoogleErrors, UnlinkGoogleResponses, UpdateAccountData, UpdateAccountErrors, UpdateAccountResponses, UpdateBankAccountDeprecatedData, UpdateBankAccountDeprecatedErrors, UpdateBankAccountDeprecatedResponses, UpdateBrandingData, UpdateBrandingErrors, UpdateBrandingResponses, UpdateCategoryData, UpdateCategoryErrors, UpdateCategoryResponses, UpdateExpenseCategoryData, UpdateExpenseCategoryErrors, UpdateExpenseCategoryResponses, UpdateExpenseData, UpdateExpenseDraftData, UpdateExpenseDraftErrors, UpdateExpenseDraftResponses, UpdateExpenseErrors, UpdateExpenseResponses, UpdateIamRoleData, UpdateIamRoleErrors, UpdateIamRoleResponses, UpdateItemData, UpdateItemErrors, UpdateItemResponses, UpdateLocationData, UpdateLocationErrors, UpdateLocationResponses, UpdateMemberDisplayNameData, UpdateMemberDisplayNameErrors, UpdateMemberDisplayNameResponses, UpdateProfileData, UpdateProfileErrors, UpdateProfileResponses, UpdateProviderData, UpdateProviderErrors, UpdateProviderResponses, UpdateReasonData, UpdateReasonErrors, UpdateReasonResponses, UpdateReceiverDeprecatedData, UpdateReceiverDeprecatedErrors, UpdateReceiverDeprecatedResponses, UpdateStaffTenantLimitsData, UpdateStaffTenantLimitsErrors, UpdateStaffTenantLimitsResponses, UpdateStaffTenantSubscriptionData, UpdateStaffTenantSubscriptionErrors, UpdateStaffTenantSubscriptionResponses, UploadBrandingIconData, UploadBrandingIconErrors, UploadBrandingIconResponses, UploadBrandingLogoData, UploadBrandingLogoErrors, UploadBrandingLogoResponses, VerifyOtpData, VerifyOtpErrors, VerifyOtpResponses, VoidExpenseData, VoidExpenseErrors, VoidExpensePaymentData, VoidExpensePaymentErrors, VoidExpensePaymentResponses, VoidExpenseResponses } from './types.gen';
+import type { AcceptInviteData, AcceptInviteErrors, AcceptInviteResponses, AcceptPublicInviteWithSignupData, AcceptPublicInviteWithSignupErrors, AcceptPublicInviteWithSignupResponses, AddPartyEngagementData, AddPartyEngagementErrors, AddPartyEngagementResponses, AddPartyPaymentDetailData, AddPartyPaymentDetailErrors, AddPartyPaymentDetailResponses, AddPartyRoleData, AddPartyRoleErrors, AddPartyRoleResponses, AuthOrgListData, AuthOrgListErrors, AuthOrgListResponses, AuthSessionOrgData, AuthSessionOrgErrors, AuthSessionOrgResponses, CancelModuleRequestData, CancelModuleRequestErrors, CancelModuleRequestResponses, ChangePasswordData, ChangePasswordErrors, ChangePasswordResponses, CloneIamRoleData, CloneIamRoleErrors, CloneIamRoleResponses, CompleteGoogleLinkData, CompleteGoogleLinkErrors, CompleteGoogleLinkResponses, CreateAccountData, CreateAccountErrors, CreateAccountResponses, CreateBankAccountDeprecatedData, CreateBankAccountDeprecatedErrors, CreateBankAccountDeprecatedResponses, CreateCategoryData, CreateCategoryErrors, CreateCategoryResponses, CreateExpenseCategoryData, CreateExpenseCategoryErrors, CreateExpenseCategoryResponses, CreateExpenseData, CreateExpenseDraftData, CreateExpenseDraftErrors, CreateExpenseDraftResponses, CreateExpenseErrors, CreateExpenseResponses, CreateIamAssignmentData, CreateIamAssignmentErrors, CreateIamAssignmentResponses, CreateIamRoleData, CreateIamRoleErrors, CreateIamRoleResponses, CreateItemData, CreateItemErrors, CreateItemResponses, CreateLocationData, CreateLocationErrors, CreateLocationResponses, CreateMemberInviteData, CreateMemberInviteErrors, CreateMemberInviteResponses, CreateMovementBatchData, CreateMovementBatchErrors, CreateMovementBatchResponses, CreatePartyData, CreatePartyErrors, CreatePartyResponses, CreateProviderData, CreateProviderErrors, CreateProviderResponses, CreateReasonData, CreateReasonErrors, CreateReasonResponses, CreateReceiverDeprecatedData, CreateReceiverDeprecatedErrors, CreateReceiverDeprecatedResponses, CreateStructureSiteData, CreateStructureSiteErrors, CreateStructureSiteResponses, DeactivatePartyPaymentDetailData, DeactivatePartyPaymentDetailErrors, DeactivatePartyPaymentDetailResponses, DeleteBrandingIconData, DeleteBrandingIconErrors, DeleteBrandingIconResponses, DeleteBrandingLogoData, DeleteBrandingLogoErrors, DeleteBrandingLogoResponses, DeleteExpenseDraftData, DeleteExpenseDraftErrors, DeleteExpenseDraftResponses, DeleteIamAssignmentData, DeleteIamAssignmentErrors, DeleteIamAssignmentResponses, DeleteIamRoleData, DeleteIamRoleErrors, DeleteIamRoleResponses, DisableModuleData, DisableModuleErrors, DisableModuleResponses, DisableStaffUserData, DisableStaffUserErrors, DisableStaffUserResponses, DownloadExpenseDraftFileData, DownloadExpenseDraftFileErrors, DownloadExpenseDraftFileResponses, DownloadExpenseFileData, DownloadExpenseFileErrors, DownloadExpenseFileResponses, EnableModuleData, EnableModuleErrors, EnableModuleResponses, EnableStaffUserData, EnableStaffUserErrors, EnableStaffUserResponses, ExportExpensesCsvData, ExportExpensesCsvErrors, ExportExpensesCsvResponses, ExportPartiesCsvData, ExportPartiesCsvErrors, ExportPartiesCsvResponses, FinishGoogleSignInData, FinishGoogleSignInErrors, FinishGoogleSignInResponses, GetAccountData, GetAccountErrors, GetAccountResponses, GetApiVersionMetadataData, GetApiVersionMetadataErrors, GetApiVersionMetadataResponses, GetAuthOptionsData, GetAuthOptionsErrors, GetAuthOptionsResponses, GetBrandingData, GetBrandingErrors, GetBrandingIconData, GetBrandingIconErrors, GetBrandingIconResponses, GetBrandingLogoData, GetBrandingLogoErrors, GetBrandingLogoResponses, GetBrandingResponses, GetCategoryData, GetCategoryErrors, GetCategoryResponses, GetDashboardSummaryData, GetDashboardSummaryErrors, GetDashboardSummaryResponses, GetExpenseData, GetExpenseDraftData, GetExpenseDraftErrors, GetExpenseDraftResponses, GetExpenseErrors, GetExpenseFieldConfigData, GetExpenseFieldConfigErrors, GetExpenseFieldConfigResponses, GetExpenseResponses, GetExpenseRevisionData, GetExpenseRevisionErrors, GetExpenseRevisionResponses, GetHealthData, GetHealthErrors, GetHealthResponses, GetInventoryFieldConfigData, GetInventoryFieldConfigErrors, GetInventoryFieldConfigResponses, GetItemData, GetItemErrors, GetItemLogoData, GetItemLogoErrors, GetItemLogoResponses, GetItemResponses, GetLocationData, GetLocationErrors, GetLocationResponses, GetMovementSummaryData, GetMovementSummaryErrors, GetMovementSummaryResponses, GetPartyData, GetPartyErrors, GetPartyResponses, GetPartyRevisionData, GetPartyRevisionErrors, GetPartyRevisionResponses, GetPeopleDocumentData, GetPeopleDocumentErrors, GetPeopleDocumentResponses, GetPlanData, GetPlanErrors, GetPlanResponses, GetProviderData, GetProviderErrors, GetProviderResponses, GetPublicTenantData, GetPublicTenantErrors, GetPublicTenantIconData, GetPublicTenantIconErrors, GetPublicTenantIconResponses, GetPublicTenantLogoData, GetPublicTenantLogoErrors, GetPublicTenantLogoResponses, GetPublicTenantResponses, GetReadinessData, GetReadinessErrors, GetReadinessResponses, GetSessionData, GetSessionErrors, GetSessionResponses, GetSignInMethodsData, GetSignInMethodsErrors, GetSignInMethodsResponses, GetStaffTenantData, GetStaffTenantErrors, GetStaffTenantResponses, GetStaffUserData, GetStaffUserErrors, GetStaffUserResponses, GetStructureSiteData, GetStructureSiteErrors, GetStructureSiteResponses, GetVersionMetadataData, GetVersionMetadataErrors, GetVersionMetadataResponses, GoogleSignInCallbackData, GoogleSignInCallbackErrors, GoogleSignInCallbackResponses, LinkPartyMemberData, LinkPartyMemberErrors, LinkPartyMemberResponses, ListAccountsData, ListAccountsErrors, ListAccountsResponses, ListBankAccountsDeprecatedData, ListBankAccountsDeprecatedErrors, ListBankAccountsDeprecatedResponses, ListCategoriesData, ListCategoriesErrors, ListCategoriesResponses, ListExpenseCategoriesData, ListExpenseCategoriesErrors, ListExpenseCategoriesResponses, ListExpenseDraftsData, ListExpenseDraftsErrors, ListExpenseDraftsResponses, ListExpenseRevisionsData, ListExpenseRevisionsErrors, ListExpenseRevisionsResponses, ListExpensesData, ListExpensesErrors, ListExpensesResponses, ListIamAssignmentsData, ListIamAssignmentsErrors, ListIamAssignmentsResponses, ListIamAuditData, ListIamAuditErrors, ListIamAuditResponses, ListIamPermissionsData, ListIamPermissionsErrors, ListIamPermissionsResponses, ListIamRolesData, ListIamRolesErrors, ListIamRolesResponses, ListInventoryBalancesData, ListInventoryBalancesErrors, ListInventoryBalancesResponses, ListItemLocationSettingsData, ListItemLocationSettingsErrors, ListItemLocationSettingsResponses, ListItemsData, ListItemsErrors, ListItemsResponses, ListLocationsData, ListLocationsErrors, ListLocationsResponses, ListMemberInvitesData, ListMemberInvitesErrors, ListMemberInvitesResponses, ListMembersData, ListMembersErrors, ListMembersResponses, ListModulesData, ListModulesErrors, ListModulesResponses, ListMovementOperatorsData, ListMovementOperatorsErrors, ListMovementOperatorsResponses, ListMovementsData, ListMovementsErrors, ListMovementsResponses, ListPartiesData, ListPartiesErrors, ListPartiesResponses, ListPartyEngagementsData, ListPartyEngagementsErrors, ListPartyEngagementsResponses, ListPartyPaymentDetailsData, ListPartyPaymentDetailsErrors, ListPartyPaymentDetailsResponses, ListPartyRevisionsData, ListPartyRevisionsErrors, ListPartyRevisionsResponses, ListProvidersData, ListProvidersErrors, ListProvidersResponses, ListReasonsData, ListReasonsErrors, ListReasonsResponses, ListReceiversDeprecatedData, ListReceiversDeprecatedErrors, ListReceiversDeprecatedResponses, ListStaffAuditData, ListStaffAuditErrors, ListStaffAuditResponses, ListStaffModuleRequestsData, ListStaffModuleRequestsErrors, ListStaffModuleRequestsResponses, ListStaffPlansData, ListStaffPlansErrors, ListStaffPlansResponses, ListStaffTenantsData, ListStaffTenantsErrors, ListStaffTenantsResponses, ListStaffUserEventsData, ListStaffUserEventsErrors, ListStaffUserEventsResponses, ListStaffUsersData, ListStaffUsersErrors, ListStaffUsersResponses, ListStructureSitesData, ListStructureSitesErrors, ListStructureSitesResponses, LoginData, LoginErrors, LoginResponses, LogoutData, LogoutErrors, LogoutResponses, MergePartyData, MergePartyErrors, MergePartyResponses, PostExpenseDraftData, PostExpenseDraftErrors, PostExpenseDraftResponses, PreviewPublicInviteData, PreviewPublicInviteErrors, PreviewPublicInviteResponses, PutPeopleDocumentData, PutPeopleDocumentErrors, PutPeopleDocumentResponses, ReactivateMemberData, ReactivateMemberErrors, ReactivateMemberResponses, RecordExpensePaymentData, RecordExpensePaymentErrors, RecordExpensePaymentResponses, RefreshSessionData, RefreshSessionErrors, RefreshSessionResponses, RemoveMemberData, RemoveMemberErrors, RemoveMemberResponses, RemovePartyRoleData, RemovePartyRoleErrors, RemovePartyRoleResponses, RenameStructureSiteData, RenameStructureSiteErrors, RenameStructureSiteResponses, ReplacePartyPaymentDetailData, ReplacePartyPaymentDetailErrors, ReplacePartyPaymentDetailResponses, RequestModuleData, RequestModuleErrors, RequestModuleResponses, RequestOtpData, RequestOtpErrors, RequestOtpResponses, RequestPublicInvitePhoneCodeData, RequestPublicInvitePhoneCodeErrors, RequestPublicInvitePhoneCodeResponses, ResolveStaffModuleRequestData, ResolveStaffModuleRequestErrors, ResolveStaffModuleRequestResponses, RestoreExpenseRevisionData, RestoreExpenseRevisionErrors, RestoreExpenseRevisionResponses, RevokeMemberInviteData, RevokeMemberInviteErrors, RevokeMemberInviteResponses, RevokeSessionsData, RevokeSessionsErrors, RevokeSessionsResponses, SaveExpenseFieldConfigData, SaveExpenseFieldConfigErrors, SaveExpenseFieldConfigResponses, SaveInventoryFieldConfigData, SaveInventoryFieldConfigErrors, SaveInventoryFieldConfigResponses, SetCategoryActiveData, SetCategoryActiveErrors, SetCategoryActiveResponses, SetItemActiveData, SetItemActiveErrors, SetItemActiveResponses, SetItemLocationThresholdsData, SetItemLocationThresholdsErrors, SetItemLocationThresholdsResponses, SetLocationActiveData, SetLocationActiveErrors, SetLocationActiveResponses, SetMemberTierData, SetMemberTierErrors, SetMemberTierResponses, SetReasonActiveData, SetReasonActiveErrors, SetReasonActiveResponses, SetStructureSiteActiveData, SetStructureSiteActiveErrors, SetStructureSiteActiveResponses, StaffCreateTenantData, StaffCreateTenantErrors, StaffCreateTenantResponses, StaffInviteTenantOwnerData, StaffInviteTenantOwnerErrors, StaffInviteTenantOwnerResponses, StaffListTenantOwnersData, StaffListTenantOwnersErrors, StaffListTenantOwnersResponses, StartGoogleLinkData, StartGoogleLinkErrors, StartGoogleLinkResponses, StartGoogleSignInData, StartGoogleSignInErrors, StartGoogleSignInResponses, SuspendMemberData, SuspendMemberErrors, SuspendMemberResponses, ToggleStaffTenantModuleData, ToggleStaffTenantModuleErrors, ToggleStaffTenantModuleResponses, UnlinkGoogleData, UnlinkGoogleErrors, UnlinkGoogleResponses, UpdateAccountData, UpdateAccountErrors, UpdateAccountResponses, UpdateBankAccountDeprecatedData, UpdateBankAccountDeprecatedErrors, UpdateBankAccountDeprecatedResponses, UpdateBrandingData, UpdateBrandingErrors, UpdateBrandingResponses, UpdateCategoryData, UpdateCategoryErrors, UpdateCategoryResponses, UpdateExpenseCategoryData, UpdateExpenseCategoryErrors, UpdateExpenseCategoryResponses, UpdateExpenseData, UpdateExpenseDraftData, UpdateExpenseDraftErrors, UpdateExpenseDraftResponses, UpdateExpenseErrors, UpdateExpenseResponses, UpdateIamRoleData, UpdateIamRoleErrors, UpdateIamRoleResponses, UpdateItemData, UpdateItemErrors, UpdateItemResponses, UpdateLocationData, UpdateLocationErrors, UpdateLocationResponses, UpdateMemberDisplayNameData, UpdateMemberDisplayNameErrors, UpdateMemberDisplayNameResponses, UpdatePartyData, UpdatePartyEngagementData, UpdatePartyEngagementErrors, UpdatePartyEngagementResponses, UpdatePartyErrors, UpdatePartyResponses, UpdateProfileData, UpdateProfileErrors, UpdateProfileResponses, UpdateProviderData, UpdateProviderErrors, UpdateProviderResponses, UpdateReasonData, UpdateReasonErrors, UpdateReasonResponses, UpdateReceiverDeprecatedData, UpdateReceiverDeprecatedErrors, UpdateReceiverDeprecatedResponses, UpdateStaffTenantLimitsData, UpdateStaffTenantLimitsErrors, UpdateStaffTenantLimitsResponses, UpdateStaffTenantSubscriptionData, UpdateStaffTenantSubscriptionErrors, UpdateStaffTenantSubscriptionResponses, UploadBrandingIconData, UploadBrandingIconErrors, UploadBrandingIconResponses, UploadBrandingLogoData, UploadBrandingLogoErrors, UploadBrandingLogoResponses, VerifyOtpData, VerifyOtpErrors, VerifyOtpResponses, VoidExpenseData, VoidExpenseErrors, VoidExpensePaymentData, VoidExpensePaymentErrors, VoidExpensePaymentResponses, VoidExpenseResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -1768,4 +1768,202 @@ export const setStructureSiteActive = <ThrowOnError extends boolean = false>(opt
         'Content-Type': 'application/json',
         ...options.headers
     }
+});
+
+/**
+ * List parties in the organization directory (requires parties.read)
+ */
+export const listParties = <ThrowOnError extends boolean = false>(options?: Options<ListPartiesData, ThrowOnError>): RequestResult<ListPartiesResponses, ListPartiesErrors, ThrowOnError> => (options?.client ?? client).get<ListPartiesResponses, ListPartiesErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/parties',
+    ...options
+});
+
+/**
+ * Create a party in the organization directory (requires parties.write)
+ */
+export const createParty = <ThrowOnError extends boolean = false>(options: Options<CreatePartyData, ThrowOnError>): RequestResult<CreatePartyResponses, CreatePartyErrors, ThrowOnError> => (options.client ?? client).post<CreatePartyResponses, CreatePartyErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/parties',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Export matching parties as UTF-8 CSV with sensitive fields masked unless parties.sensitive.read
+ */
+export const exportPartiesCsv = <ThrowOnError extends boolean = false>(options?: Options<ExportPartiesCsvData, ThrowOnError>): RequestResult<ExportPartiesCsvResponses, ExportPartiesCsvErrors, ThrowOnError> => (options?.client ?? client).get<ExportPartiesCsvResponses, ExportPartiesCsvErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/parties/export.csv',
+    ...options
+});
+
+/**
+ * Get a party by id with roles, payment details and engagements (requires parties.read)
+ */
+export const getParty = <ThrowOnError extends boolean = false>(options: Options<GetPartyData, ThrowOnError>): RequestResult<GetPartyResponses, GetPartyErrors, ThrowOnError> => (options.client ?? client).get<GetPartyResponses, GetPartyErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/parties/{id}',
+    ...options
+});
+
+/**
+ * Update mutable party attributes under optimistic concurrency (requires parties.write)
+ */
+export const updateParty = <ThrowOnError extends boolean = false>(options: Options<UpdatePartyData, ThrowOnError>): RequestResult<UpdatePartyResponses, UpdatePartyErrors, ThrowOnError> => (options.client ?? client).patch<UpdatePartyResponses, UpdatePartyErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/parties/{id}',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Explicitly link a party to an Orbit member subject (requires parties.write)
+ */
+export const linkPartyMember = <ThrowOnError extends boolean = false>(options: Options<LinkPartyMemberData, ThrowOnError>): RequestResult<LinkPartyMemberResponses, LinkPartyMemberErrors, ThrowOnError> => (options.client ?? client).post<LinkPartyMemberResponses, LinkPartyMemberErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/parties/{id}/link',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Merge source_party_id into the target party (requires parties.merge)
+ */
+export const mergeParty = <ThrowOnError extends boolean = false>(options: Options<MergePartyData, ThrowOnError>): RequestResult<MergePartyResponses, MergePartyErrors, ThrowOnError> => (options.client ?? client).post<MergePartyResponses, MergePartyErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/parties/{id}/merge',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Add a role to a party (requires parties.write)
+ */
+export const addPartyRole = <ThrowOnError extends boolean = false>(options: Options<AddPartyRoleData, ThrowOnError>): RequestResult<AddPartyRoleResponses, AddPartyRoleErrors, ThrowOnError> => (options.client ?? client).post<AddPartyRoleResponses, AddPartyRoleErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/parties/{id}/roles',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Remove a role from a party (requires parties.write)
+ */
+export const removePartyRole = <ThrowOnError extends boolean = false>(options: Options<RemovePartyRoleData, ThrowOnError>): RequestResult<RemovePartyRoleResponses, RemovePartyRoleErrors, ThrowOnError> => (options.client ?? client).delete<RemovePartyRoleResponses, RemovePartyRoleErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/parties/{id}/roles/{role}',
+    ...options
+});
+
+/**
+ * List payment details for a party (requires parties.read)
+ */
+export const listPartyPaymentDetails = <ThrowOnError extends boolean = false>(options: Options<ListPartyPaymentDetailsData, ThrowOnError>): RequestResult<ListPartyPaymentDetailsResponses, ListPartyPaymentDetailsErrors, ThrowOnError> => (options.client ?? client).get<ListPartyPaymentDetailsResponses, ListPartyPaymentDetailsErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/parties/{id}/payment-details',
+    ...options
+});
+
+/**
+ * Add an immutable payment detail to a party (requires parties.payment_details.manage)
+ */
+export const addPartyPaymentDetail = <ThrowOnError extends boolean = false>(options: Options<AddPartyPaymentDetailData, ThrowOnError>): RequestResult<AddPartyPaymentDetailResponses, AddPartyPaymentDetailErrors, ThrowOnError> => (options.client ?? client).post<AddPartyPaymentDetailResponses, AddPartyPaymentDetailErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/parties/{id}/payment-details',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Deactivate an existing payment detail and insert a replacement row (requires parties.payment_details.manage)
+ */
+export const replacePartyPaymentDetail = <ThrowOnError extends boolean = false>(options: Options<ReplacePartyPaymentDetailData, ThrowOnError>): RequestResult<ReplacePartyPaymentDetailResponses, ReplacePartyPaymentDetailErrors, ThrowOnError> => (options.client ?? client).put<ReplacePartyPaymentDetailResponses, ReplacePartyPaymentDetailErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/parties/{id}/payment-details/{detailId}',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Deactivate a payment detail without deleting its history (requires parties.payment_details.manage)
+ */
+export const deactivatePartyPaymentDetail = <ThrowOnError extends boolean = false>(options: Options<DeactivatePartyPaymentDetailData, ThrowOnError>): RequestResult<DeactivatePartyPaymentDetailResponses, DeactivatePartyPaymentDetailErrors, ThrowOnError> => (options.client ?? client).post<DeactivatePartyPaymentDetailResponses, DeactivatePartyPaymentDetailErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/parties/{id}/payment-details/{detailId}/deactivate',
+    ...options
+});
+
+/**
+ * List engagements for a party within the caller's site scope (requires parties.read)
+ */
+export const listPartyEngagements = <ThrowOnError extends boolean = false>(options: Options<ListPartyEngagementsData, ThrowOnError>): RequestResult<ListPartyEngagementsResponses, ListPartyEngagementsErrors, ThrowOnError> => (options.client ?? client).get<ListPartyEngagementsResponses, ListPartyEngagementsErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/parties/{id}/engagements',
+    ...options
+});
+
+/**
+ * Create an engagement on a party (requires parties.write)
+ */
+export const addPartyEngagement = <ThrowOnError extends boolean = false>(options: Options<AddPartyEngagementData, ThrowOnError>): RequestResult<AddPartyEngagementResponses, AddPartyEngagementErrors, ThrowOnError> => (options.client ?? client).post<AddPartyEngagementResponses, AddPartyEngagementErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/parties/{id}/engagements',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Update an engagement on a party (requires parties.write)
+ */
+export const updatePartyEngagement = <ThrowOnError extends boolean = false>(options: Options<UpdatePartyEngagementData, ThrowOnError>): RequestResult<UpdatePartyEngagementResponses, UpdatePartyEngagementErrors, ThrowOnError> => (options.client ?? client).patch<UpdatePartyEngagementResponses, UpdatePartyEngagementErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/parties/{id}/engagements/{engagementId}',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * List immutable revisions of a party (requires parties.read)
+ */
+export const listPartyRevisions = <ThrowOnError extends boolean = false>(options: Options<ListPartyRevisionsData, ThrowOnError>): RequestResult<ListPartyRevisionsResponses, ListPartyRevisionsErrors, ThrowOnError> => (options.client ?? client).get<ListPartyRevisionsResponses, ListPartyRevisionsErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/parties/{id}/revisions',
+    ...options
+});
+
+/**
+ * Get one revision of a party (requires parties.read)
+ */
+export const getPartyRevision = <ThrowOnError extends boolean = false>(options: Options<GetPartyRevisionData, ThrowOnError>): RequestResult<GetPartyRevisionResponses, GetPartyRevisionErrors, ThrowOnError> => (options.client ?? client).get<GetPartyRevisionResponses, GetPartyRevisionErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/parties/{id}/revisions/{revision}',
+    ...options
 });

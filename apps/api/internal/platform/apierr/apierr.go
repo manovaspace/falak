@@ -62,13 +62,14 @@ func FromStatus(status int) Code {
 
 // All returns every code in the catalog, sorted, as a new slice.
 func All() []Code {
-	codes := make([]Code, 0, len(commonCodes)+len(inventoryCodes)+len(expensesCodes)+len(identityCodes)+len(platformCodes)+len(structureCodes))
+	codes := make([]Code, 0, len(commonCodes)+len(inventoryCodes)+len(expensesCodes)+len(identityCodes)+len(platformCodes)+len(structureCodes)+len(partiesCodes))
 	codes = append(codes, commonCodes...)
 	codes = append(codes, inventoryCodes...)
 	codes = append(codes, expensesCodes...)
 	codes = append(codes, identityCodes...)
 	codes = append(codes, platformCodes...)
 	codes = append(codes, structureCodes...)
+	codes = append(codes, partiesCodes...)
 	slices.Sort(codes)
 	return codes
 }

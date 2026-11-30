@@ -44,6 +44,8 @@ type MembersHandler struct {
 	// Store reads the Falak display names and role grants of the members, and
 	// keeps the Falak role each invitation carries until it is accepted.
 	Store AccessStore
+	// Parties links invitations to parties and populates member.party_id. Optional in unit tests.
+	Parties PartyLinker
 	// TenantURLTemplate is TENANT_URL_TEMPLATE, for example
 	// https://{slug}.falak.demo.manova.space. When set, a new invitation sends
 	// accept_url = template + "/invite" and Orbit Auth replaces {slug}. Empty
@@ -65,6 +67,7 @@ type Member struct {
 	Tier        string       `json:"tier"`
 	Status      string       `json:"status"`
 	JoinedAt    string       `json:"joined_at"`
+	PartyID     *uuid.UUID   `json:"party_id,omitempty"`
 	Roles       []MemberRole `json:"roles"`
 }
 
@@ -84,12 +87,13 @@ type MemberInvite struct {
 	Tier  string `json:"tier,omitempty"`
 	// Role is the Falak role the invitation grants on acceptance, when one was
 	// requested. Only a member-tier invitation carries one.
-	Role       string `json:"role,omitempty"`
-	Status     string `json:"status"`
-	InviterID  string `json:"inviter_id,omitempty"`
-	ExpiresAt  string `json:"expires_at,omitempty"`
-	AcceptedAt string `json:"accepted_at,omitempty"`
-	CreatedAt  string `json:"created_at,omitempty"`
+	Role       string     `json:"role,omitempty"`
+	PartyID    *uuid.UUID `json:"party_id,omitempty"`
+	Status     string     `json:"status"`
+	InviterID  string     `json:"inviter_id,omitempty"`
+	ExpiresAt  string     `json:"expires_at,omitempty"`
+	AcceptedAt string     `json:"accepted_at,omitempty"`
+	CreatedAt  string     `json:"created_at,omitempty"`
 }
 
 // gatewayMembership is the Orbit Auth membership JSON. Orbit Auth carries no
@@ -184,6 +188,13 @@ func (h MembersHandler) list(c fiber.Ctx) error {
 			return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to search members")
 		}
 	}
+	var partyIDs map[string]uuid.UUID
+	if h.Parties != nil {
+		partyIDs, err = h.Parties.PartyIDsBySubjects(ctx, subjects)
+		if err != nil {
+			return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to load member parties")
+		}
+	}
 
 	members := make([]Member, 0, len(listing.Members))
 	for _, membership := range listing.Members {
@@ -191,7 +202,12 @@ func (h MembersHandler) list(c fiber.Ctx) error {
 		if subject == "" || (term != "" && !matched[subject]) {
 			continue
 		}
-		members = append(members, joinMember(membership, subject, names[subject], contacts[subject], grants[subject], roleNames))
+		m := joinMember(membership, subject, names[subject], contacts[subject], grants[subject], roleNames)
+		if pid, ok := partyIDs[subject]; ok && pid != uuid.Nil {
+			idCopy := pid
+			m.PartyID = &idCopy
+		}
+		members = append(members, m)
 	}
 	sortMembers(members)
 
@@ -226,12 +242,20 @@ func (h MembersHandler) listInvites(c fiber.Ctx) error {
 	if err != nil {
 		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to load invitations")
 	}
+	inviteParties, err := h.Store.InviteParties(c.Context(), ids)
+	if err != nil {
+		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to load invitations")
+	}
 	now := time.Now()
 	invites := make([]MemberInvite, 0, len(listing.Invites))
 	for _, invite := range listing.Invites {
 		member := memberInviteFrom(invite)
 		member.Status = inviteStatusAt(invite, now)
 		member.Role = roles[invite.ID]
+		if pid, ok := inviteParties[invite.ID]; ok && pid != uuid.Nil {
+			idCopy := pid
+			member.PartyID = &idCopy
+		}
 		invites = append(invites, member)
 	}
 	return c.JSON(fiber.Map{"invites": invites})
@@ -260,10 +284,11 @@ func (h MembersHandler) createInvite(c fiber.Ctx) error {
 		return middleware.RespondFailure(c, err)
 	}
 	var request struct {
-		Email string `json:"email"`
-		Phone string `json:"phone"`
-		Tier  string `json:"tier"`
-		Role  string `json:"role"`
+		Email   string `json:"email"`
+		Phone   string `json:"phone"`
+		Tier    string `json:"tier"`
+		Role    string `json:"role"`
+		PartyID string `json:"party_id"`
 	}
 	if err := c.Bind().Body(&request); err != nil {
 		return middleware.RespondError(c, fiber.StatusBadRequest, apierr.InvalidContact, "email or phone and tier are required")
@@ -283,6 +308,26 @@ func (h MembersHandler) createInvite(c fiber.Ctx) error {
 	roleKey, err := h.checkInviteRole(c, request.Role, tier)
 	if err != nil {
 		return middleware.RespondFailure(c, err)
+	}
+	var partyID *uuid.UUID
+	if rawParty := strings.TrimSpace(request.PartyID); rawParty != "" {
+		parsed, err := uuid.Parse(rawParty)
+		if err != nil || parsed == uuid.Nil {
+			return middleware.RespondError(c, fiber.StatusBadRequest, apierr.InvalidID, "invalid party_id")
+		}
+		if h.Parties != nil {
+			if err := h.Parties.ValidateInviteParty(c.Context(), parsed); err != nil {
+				switch {
+				case errors.Is(err, ErrInvitePartyNotFound):
+					return middleware.RespondError(c, fiber.StatusNotFound, apierr.PartyNotFound, "party not found")
+				case errors.Is(err, ErrInvitePartyAlreadyLinked):
+					return middleware.RespondError(c, fiber.StatusConflict, apierr.PartyAlreadyLinked, "party is already linked to a member")
+				default:
+					return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to validate party")
+				}
+			}
+		}
+		partyID = &parsed
 	}
 	body := struct {
 		Email     string `json:"email,omitempty"`
@@ -319,6 +364,13 @@ func (h MembersHandler) createInvite(c fiber.Ctx) error {
 				return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to store the invitation role")
 			}
 		}
+		if partyID != nil {
+			if err := h.Store.PutInviteParty(ctx, created.Invite.ID, *partyID, principal.Subject); err != nil {
+				_ = h.Store.DeleteInviteRole(ctx, created.Invite.ID)
+				h.revokeUnstoredInvite(c, principal, created.Invite.ID)
+				return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to store the invitation party")
+			}
+		}
 		return nil
 	})
 	if err != nil {
@@ -334,6 +386,7 @@ func (h MembersHandler) createInvite(c fiber.Ctx) error {
 	}
 	response := createInviteResponse{Invite: memberInviteFrom(created.Invite)}
 	response.Invite.Role = roleKey
+	response.Invite.PartyID = partyID
 	if token != "" {
 		response.Token = token
 		response.InvitePath = "/invite#" + url.PathEscape(token)
@@ -361,6 +414,10 @@ func (h MembersHandler) revokeInvite(c fiber.Ctx) error {
 	// row that no invitation refers to; it is logged, not returned.
 	if err := h.Store.DeleteInviteRole(c.Context(), id); err != nil {
 		h.logger().WarnContext(c.Context(), "revoked invitation role was not deleted",
+			"org_id", principal.OrgID.String(), "invite_id", id, "error", err.Error())
+	}
+	if err := h.Store.DeleteInviteParty(c.Context(), id); err != nil {
+		h.logger().WarnContext(c.Context(), "revoked invitation party link was not deleted",
 			"org_id", principal.OrgID.String(), "invite_id", id, "error", err.Error())
 	}
 	return c.JSON(fiber.Map{"id": id, "status": result.Status})

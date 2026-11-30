@@ -2,10 +2,17 @@ package expenses
 
 import (
 	"context"
+	"database/sql"
+	"errors"
+	"net/http"
+	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
+	"github.com/gofiber/fiber/v3"
 	"github.com/google/uuid"
+	"github.com/manovaspace/falak/apps/api/internal/modules/identity"
 	"github.com/manovaspace/falak/apps/api/internal/platform/database"
 	"github.com/manovaspace/falak/apps/api/internal/platform/migrations"
 	"github.com/manovaspace/falak/apps/api/internal/testutil"
@@ -153,4 +160,87 @@ func insertAccount(t *testing.T, server expenseTestServer) string {
 		t.Fatalf("insert account account: %v", err)
 	}
 	return id
+}
+
+type failingPartySync struct{}
+
+func (failingPartySync) SyncProviderPartyTx(context.Context, *sql.Tx, uuid.UUID, string, *string, *string, bool, string) error {
+	return errors.New("injected party sync failure")
+}
+
+func (failingPartySync) EnsureAccountHolderPartyTx(context.Context, *sql.Tx, string, string) error {
+	return errors.New("injected account holder sync failure")
+}
+
+// TestProviderAndAccountWritesRollBackWhenPartySyncFails proves provider and
+// account mutations execute party sync inside the same SQL transaction so a
+// failing party sync rolls back the expense provider/account write.
+func TestProviderAndAccountWritesRollBackWhenPartySyncFails(t *testing.T) {
+	base := newExpenseTestServer(t)
+	if err := identity.SyncSystemRoles(context.Background(), base.db, testutil.OrgID); err != nil {
+		t.Fatal(err)
+	}
+	store := newTestExpenseStore(base.db).WithPartySync(failingPartySync{})
+	app := newTestApp()
+	api := app.Group("/api/v1")
+	Handler{
+		Store:   store,
+		Storage: base.objects,
+		Auth:    base.auth,
+	}.RegisterRoutes(api)
+	s := expenseTestServer{app: app, db: base.db, objects: base.objects, token: base.token, auth: base.auth}
+
+	// Failing provider create returns 500 and must leave 0 provider rows.
+	res := s.request(t, http.MethodPost, "/api/v1/providers", `{"name":"Should Roll Back Supplier"}`, fiber.MIMEApplicationJSON)
+	_ = res.Body.Close()
+	if res.StatusCode != http.StatusInternalServerError {
+		t.Fatalf("POST /api/v1/providers with failing sync = %d, want 500", res.StatusCode)
+	}
+	var providerCount int
+	if err := base.db.QueryRow(`SELECT COUNT(*) FROM expenses.providers WHERE org_id = $1 AND name = $2`,
+		testutil.OrgID, "Should Roll Back Supplier").Scan(&providerCount); err != nil {
+		t.Fatal(err)
+	}
+	if providerCount != 0 {
+		t.Fatalf("expenses.providers count = %d after failed party sync, want 0 (rollback)", providerCount)
+	}
+
+	// Failing provider update also rolls back changes on an existing provider.
+	existingProv, err := newTestExpenseStore(base.db).InsertProvider(tenancy.WithOrg(context.Background(), testutil.OrgID), ProviderInput{Name: "Original Synced Name"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	patchRes := s.request(t, http.MethodPatch, "/api/v1/providers/"+existingProv.ID, `{"name":"Should Roll Back Rename"}`, fiber.MIMEApplicationJSON)
+	_ = patchRes.Body.Close()
+	if patchRes.StatusCode != http.StatusInternalServerError {
+		t.Fatalf("PATCH /api/v1/providers with failing sync = %d, want 500", patchRes.StatusCode)
+	}
+	reloadedProv, err := newTestExpenseStore(base.db).Provider(tenancy.WithOrg(context.Background(), testutil.OrgID), uuid.MustParse(existingProv.ID))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if reloadedProv.Name != "Original Synced Name" {
+		t.Fatalf("provider name after failed sync = %q, want Original Synced Name", reloadedProv.Name)
+	}
+
+	// Failing account create returns 500 and must leave 0 account rows.
+	accReq := httptest.NewRequest(http.MethodPost, "/api/v1/accounts", strings.NewReader(`{"holder_name":"Rollback Holder","bank_name":"Saman"}`))
+	accReq.Header.Set(fiber.HeaderContentType, fiber.MIMEApplicationJSON)
+	accReq.Header.Set(fiber.HeaderAuthorization, "Bearer "+base.token)
+	accRes, err := app.Test(accReq, fiber.TestConfig{Timeout: 0})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = accRes.Body.Close()
+	if accRes.StatusCode != http.StatusInternalServerError {
+		t.Fatalf("POST /api/v1/accounts with failing sync = %d, want 500", accRes.StatusCode)
+	}
+	var accountCount int
+	if err := base.db.QueryRow(`SELECT COUNT(*) FROM expenses.accounts WHERE org_id = $1 AND holder_name = $2`,
+		testutil.OrgID, "Rollback Holder").Scan(&accountCount); err != nil {
+		t.Fatal(err)
+	}
+	if accountCount != 0 {
+		t.Fatalf("expenses.accounts count = %d after failed party sync, want 0 (rollback)", accountCount)
+	}
 }

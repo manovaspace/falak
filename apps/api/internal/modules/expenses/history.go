@@ -555,13 +555,11 @@ func (s *PostgresStore) revisionWithName(ctx context.Context, item Revision) (Re
 }
 
 // Sensitive-field masking rules (ADR-053, ADR-083, ADR-089).
-// Note: these two permissions are not yet in the catalog, so only revision
-// reads are masked until parties (M2) and payroll add them; record reads stay
-// unmasked so an edit never writes a masked value back.
-const (
-	permPeoplePayrollRead    = authorization.Permission("people.payroll.read")
-	permPartiesSensitiveRead = authorization.Permission("parties.sensitive.read")
-)
+// people.payroll.read is not yet in the catalog, so only revision reads are
+// masked for payroll fields until M6 adds it; parties.sensitive.read is in the
+// catalog (identity.PermPartiesSensitiveRead) and revision reads apply its
+// last-4 masking without adding record-read masking to expenses.
+const permPeoplePayrollRead = authorization.Permission("people.payroll.read")
 
 var payrollSensitiveFieldRules = map[string]revisions.MaskMode{
 	"salary":        revisions.MaskRedact,
@@ -597,7 +595,7 @@ func canUnmaskPayroll(c fiber.Ctx) bool {
 }
 
 func canUnmaskPartySensitive(c fiber.Ctx) bool {
-	return identity.HasPermission(c, permPartiesSensitiveRead)
+	return identity.HasPermission(c, identity.PermPartiesSensitiveRead)
 }
 
 func mapSignalsPayroll(m map[string]any) bool {

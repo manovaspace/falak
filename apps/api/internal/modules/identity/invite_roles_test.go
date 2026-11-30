@@ -117,6 +117,18 @@ func (s *inviteRoleStore) DeleteInviteRole(_ context.Context, inviteID string) e
 	return nil
 }
 
+func (s *inviteRoleStore) PutInviteParty(context.Context, string, uuid.UUID, string) error {
+	return nil
+}
+
+func (s *inviteRoleStore) InviteParties(context.Context, []string) (map[string]uuid.UUID, error) {
+	return map[string]uuid.UUID{}, nil
+}
+
+func (s *inviteRoleStore) DeleteInviteParty(context.Context, string) error {
+	return nil
+}
+
 // ActivateAcceptedMembership records the lift the accept path asks for; the
 // membership state itself is covered by the Postgres integration tests.
 func (s *inviteRoleStore) ActivateAcceptedMembership(_ context.Context, subject string) error {
