@@ -553,8 +553,8 @@ func TestRevisionHistoryMasksSensitiveFields(t *testing.T) {
 		}
 	}
 
-	// 2. Admin holding people.manage sees unmasked payroll fields, while party identifiers
-	// stay last-4 masked without parties.sensitive.read.
+	// 2. Admin holding the admin system role (which grants people.manage and
+	// parties.sensitive.read) sees unmasked payroll fields and unmasked identifiers.
 	adminRev := reqAs("history-admin", http.MethodGet, base+"/revisions/2", "", "")
 	if adminRev.StatusCode != http.StatusOK {
 		t.Fatalf("admin get revision 2 status = %d", adminRev.StatusCode)
@@ -569,8 +569,8 @@ func TestRevisionHistoryMasksSensitiveFields(t *testing.T) {
 	if adminExtras["salary"] != "27000000" {
 		t.Fatalf("admin snapshot salary = %v, want 27000000", adminExtras["salary"])
 	}
-	if adminExtras["iban"] != "****1234" || adminExtras["national_code"] != "****5678" {
-		t.Fatalf("admin without parties.sensitive.read should still get last-4 identifiers: %+v", adminExtras)
+	if adminExtras["iban"] != "IR123456789012345678901234" || adminExtras["national_code"] != "0012345678" {
+		t.Fatalf("admin with parties.sensitive.read should get full identifiers: %+v", adminExtras)
 	}
 
 	// 3. Restoring revision 1 by accountant (who has finance.history.restore but not people.manage)
@@ -589,11 +589,48 @@ func TestRevisionHistoryMasksSensitiveFields(t *testing.T) {
 		t.Fatalf("after restore = %+v, want amount 25000000 version 3", restoredExp)
 	}
 
-	// 4. Verify a caller with parties.sensitive.read sees full iban and national_code.
+	// 4. Verify people.manage without parties.sensitive.read masks identifiers to
+	// last-4 while leaving payroll amounts visible, and adding parties.sensitive.read
+	// unmasks full iban and national_code.
+	payrollOnlyApp := newTestApp()
+	payrollOnlyChecker := &fakePermChecker{allowed: []authorization.Permission{
+		identity.PermFinanceHistoryRead,
+		identity.PermPeopleManage,
+	}}
+	payrollOnlyApp.Use(func(c fiber.Ctx) error {
+		c.Locals("checker", payrollOnlyChecker)
+		c.Locals("principal", identity.Principal{OrgID: testutil.OrgID, Subject: "payroll-only"})
+		return c.Next()
+	})
+	payrollOnlyApp.Get("/revisions/:revision", func(c fiber.Ctx) error {
+		return c.JSON(maskRevisionForCaller(c, Revision{
+			Snapshot: map[string]any{
+				"amount": "25000000",
+				"extras": map[string]any{
+					"source_module": "people",
+					"salary":        "25000000",
+					"iban":          "IR123456789012345678901234",
+					"national_code": "0012345678",
+				},
+			},
+		}, true))
+	})
+	payrollOnlyRes, err := payrollOnlyApp.Test(httptest.NewRequest(http.MethodGet, "/revisions/1", nil), fiber.TestConfig{Timeout: 0})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var payrollOnly Revision
+	_ = json.NewDecoder(payrollOnlyRes.Body).Decode(&payrollOnly)
+	_ = payrollOnlyRes.Body.Close()
+	payrollOnlyExtras := payrollOnly.Snapshot["extras"].(map[string]any)
+	if payrollOnlyExtras["salary"] != "25000000" || payrollOnlyExtras["iban"] != "****1234" || payrollOnlyExtras["national_code"] != "****5678" {
+		t.Fatalf("people.manage without parties.sensitive.read = %+v, want unmasked salary + ****1234 / ****5678", payrollOnlyExtras)
+	}
+
 	checker := &fakePermChecker{allowed: []authorization.Permission{
 		identity.PermFinanceHistoryRead,
 		identity.PermPeopleManage,
-		permPartiesSensitiveRead,
+		identity.PermPartiesSensitiveRead,
 	}}
 	testApp := newTestApp()
 	testApp.Use(func(c fiber.Ctx) error {

@@ -24,6 +24,7 @@ import (
 	"github.com/manovaspace/falak/apps/api/internal/modules/expenses"
 	"github.com/manovaspace/falak/apps/api/internal/modules/identity"
 	"github.com/manovaspace/falak/apps/api/internal/modules/inventory"
+	"github.com/manovaspace/falak/apps/api/internal/modules/parties"
 	"github.com/manovaspace/falak/apps/api/internal/modules/structure"
 	"github.com/manovaspace/falak/apps/api/internal/platform/migrations"
 	"github.com/manovaspace/falak/apps/api/internal/platform/storage"
@@ -150,12 +151,14 @@ func newModeServer(t *testing.T, mode app.Mode) *modeServer {
 		t.Fatal(err)
 	}
 	identityClient.Authorizer = authorizer
+	partyStore := parties.NewPostgresStore(fixture.db).WithSites(modeStructureSites{port: sitePort})
 	dependencies := httpapi.RouteDependencies{
 		Database:       fixture.db,
-		ExpenseStore:   expenses.NewPostgresStore(fixture.db, identityClient),
+		ExpenseStore:   expenses.NewPostgresStore(fixture.db, identityClient).WithPartySync(partyStore),
 		AccessStore:    accessStore,
 		InventoryStore: inventoryStore,
 		StructureStore: structureStore,
+		PartyStore:     partyStore,
 		ObjectStore:    &modeObjectStore{objects: map[string][]byte{}},
 		ExpenseMax:     1 << 20,
 		Authenticator: identity.Authenticator{
@@ -195,7 +198,7 @@ func newSplitModeServer(t *testing.T) *modeServer {
 		BodyLimit: 2 << 20,
 	}, httpapi.RouteDependencies{
 		Database:       fixture.db,
-		ExpenseStore:   expenses.NewPostgresStore(fixture.db, httpIdentity),
+		ExpenseStore:   expenses.NewPostgresStore(fixture.db, httpIdentity).WithPartySync(parties.NewPostgresStore(fixture.db)),
 		StructureStore: structure.NewPostgresStore(fixture.db),
 		ObjectStore:    &modeObjectStore{objects: map[string][]byte{}},
 		ExpenseMax:     1 << 20,

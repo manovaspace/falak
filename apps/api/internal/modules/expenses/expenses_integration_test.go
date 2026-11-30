@@ -66,6 +66,7 @@ type expenseTestServer struct {
 	db      *sql.DB
 	objects *memoryObjectStore
 	token   string
+	auth    identity.Authenticator
 }
 
 func newExpenseTestServer(t *testing.T) expenseTestServer {
@@ -105,7 +106,7 @@ func newExpenseTestServer(t *testing.T) expenseTestServer {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return expenseTestServer{app: app, db: db, objects: objects, token: rawToken}
+	return expenseTestServer{app: app, db: db, objects: objects, token: rawToken, auth: authenticator}
 }
 
 func (s expenseTestServer) request(t *testing.T, method, path, body, contentType string) *http.Response {

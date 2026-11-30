@@ -460,6 +460,7 @@ type AccountInput struct {
 	HolderSubject *string
 	BankName      string
 	AccountRef    *string
+	ActorSubject  string
 }
 
 // AccountPatch changes the fields that are set. A nil field keeps its
@@ -475,17 +476,19 @@ type AccountPatch struct {
 // ProviderInput creates a provider. A nil or empty optional field is stored as
 // NULL; IsActive defaults to true when the caller leaves it nil.
 type ProviderInput struct {
-	Name        string
-	Description *string
-	Phone       *string
-	IsActive    *bool
+	Name         string
+	Description  *string
+	Phone        *string
+	IsActive     *bool
+	ActorSubject string
 }
 
 // ProviderPatch changes the fields that are set, with the same rules as
 // AccountPatch.
 type ProviderPatch struct {
-	Name        *string
-	Description *string
-	Phone       *string
-	IsActive    *bool
+	Name         *string
+	Description  *string
+	Phone        *string
+	IsActive     *bool
+	ActorSubject string
 }

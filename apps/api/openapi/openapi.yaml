@@ -3026,6 +3026,347 @@ paths:
         "204": { description: Active state changed }
         "404": { $ref: "#/components/responses/ApiError", description: Site not found (site_not_found) }
         "409": { $ref: "#/components/responses/ApiError", description: Site still has active inventory locations (site_has_active_locations) }
+  /api/v1/parties:
+    get:
+      operationId: listParties
+      summary: List parties in the organization directory (requires parties.read)
+      parameters:
+        - $ref: "#/components/parameters/Search"
+        - name: role
+          in: query
+          schema: { type: string, enum: [staff, supplier, customer, landlord, owner, courier, authority] }
+        - name: kind
+          in: query
+          schema: { type: string, enum: [person, organization] }
+        - $ref: "#/components/parameters/SiteId"
+        - $ref: "#/components/parameters/IncludeInactive"
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PageSize"
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: Party directory page
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PartyPage" }
+        "400": { $ref: "#/components/responses/ApiError", description: Invalid filter or pagination }
+        "403": { $ref: "#/components/responses/ApiError", description: Insufficient permission }
+    post:
+      operationId: createParty
+      summary: Create a party in the organization directory (requires parties.write)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreatePartyInput" }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "201":
+          description: Created party
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Party" }
+        "400": { $ref: "#/components/responses/ApiError", description: Invalid party fields }
+        "403": { $ref: "#/components/responses/ApiError", description: Insufficient permission }
+        "404": { $ref: "#/components/responses/ApiError", description: Site not found (site_not_found) }
+  /api/v1/parties/export.csv:
+    get:
+      operationId: exportPartiesCsv
+      summary: Export matching parties as UTF-8 CSV with sensitive fields masked unless parties.sensitive.read
+      parameters:
+        - $ref: "#/components/parameters/Search"
+        - name: role
+          in: query
+          schema: { type: string, enum: [staff, supplier, customer, landlord, owner, courier, authority] }
+        - name: kind
+          in: query
+          schema: { type: string, enum: [person, organization] }
+        - $ref: "#/components/parameters/SiteId"
+        - $ref: "#/components/parameters/IncludeInactive"
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: CSV export
+          content:
+            text/csv: { schema: { type: string } }
+        "400": { $ref: "#/components/responses/ApiError", description: Invalid filter }
+        "403": { $ref: "#/components/responses/ApiError", description: Insufficient permission }
+  /api/v1/parties/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: getParty
+      summary: Get a party by id with roles, payment details and engagements (requires parties.read)
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: Party details
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Party" }
+        "403": { $ref: "#/components/responses/ApiError", description: Insufficient permission }
+        "404": { $ref: "#/components/responses/ApiError", description: Party not found (party_not_found) }
+    patch:
+      operationId: updateParty
+      summary: Update mutable party attributes under optimistic concurrency (requires parties.write)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/UpdatePartyInput" }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: Updated party
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Party" }
+        "400": { $ref: "#/components/responses/ApiError", description: Invalid party body }
+        "403": { $ref: "#/components/responses/ApiError", description: Insufficient permission }
+        "404": { $ref: "#/components/responses/ApiError", description: Party not found (party_not_found) }
+        "409": { $ref: "#/components/responses/ApiError", description: Version conflict (version_conflict) }
+  /api/v1/parties/{id}/link:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: linkPartyMember
+      summary: Explicitly link a party to an Orbit member subject (requires parties.write)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/LinkPartyMemberInput" }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: Linked party
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Party" }
+        "400": { $ref: "#/components/responses/ApiError", description: Invalid link input }
+        "403": { $ref: "#/components/responses/ApiError", description: Insufficient permission }
+        "404": { $ref: "#/components/responses/ApiError", description: Party not found (party_not_found) }
+        "409": { $ref: "#/components/responses/ApiError", description: Party or subject already linked }
+  /api/v1/parties/{id}/merge:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: mergeParty
+      summary: Merge source_party_id into the target party (requires parties.merge)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MergePartyInput" }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: Merged target party
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Party" }
+        "400": { $ref: "#/components/responses/ApiError", description: Invalid merge input }
+        "403": { $ref: "#/components/responses/ApiError", description: Insufficient permission }
+        "404": { $ref: "#/components/responses/ApiError", description: Party not found (party_not_found) }
+        "409": { $ref: "#/components/responses/ApiError", description: Merge conflict (party_merge_conflict) }
+  /api/v1/parties/{id}/roles:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: addPartyRole
+      summary: Add a role to a party (requires parties.write)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PartyRoleInput" }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "201":
+          description: Added role
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PartyRoleRecord" }
+        "400": { $ref: "#/components/responses/ApiError", description: Invalid role }
+        "403": { $ref: "#/components/responses/ApiError", description: Insufficient permission }
+        "404": { $ref: "#/components/responses/ApiError", description: Party not found (party_not_found) }
+  /api/v1/parties/{id}/roles/{role}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: role, in: path, required: true, schema: { type: string, enum: [staff, supplier, customer, landlord, owner, courier, authority] } }
+    delete:
+      operationId: removePartyRole
+      summary: Remove a role from a party (requires parties.write)
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "204": { description: Role removed }
+        "403": { $ref: "#/components/responses/ApiError", description: Insufficient permission }
+        "404": { $ref: "#/components/responses/ApiError", description: Party not found (party_not_found) }
+  /api/v1/parties/{id}/payment-details:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: listPartyPaymentDetails
+      summary: List payment details for a party (requires parties.read)
+      parameters:
+        - $ref: "#/components/parameters/IncludeInactive"
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: Party payment details
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/PartyPaymentDetail" }
+        "403": { $ref: "#/components/responses/ApiError", description: Insufficient permission }
+        "404": { $ref: "#/components/responses/ApiError", description: Party not found (party_not_found) }
+    post:
+      operationId: addPartyPaymentDetail
+      summary: Add an immutable payment detail to a party (requires parties.payment_details.manage)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PartyPaymentDetailInput" }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "201":
+          description: Created payment detail
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PartyPaymentDetail" }
+        "400": { $ref: "#/components/responses/ApiError", description: Invalid payment detail }
+        "403": { $ref: "#/components/responses/ApiError", description: Insufficient permission }
+        "404": { $ref: "#/components/responses/ApiError", description: Party not found (party_not_found) }
+  /api/v1/parties/{id}/payment-details/{detailId}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: detailId, in: path, required: true, schema: { type: string, format: uuid } }
+    put:
+      operationId: replacePartyPaymentDetail
+      summary: Deactivate an existing payment detail and insert a replacement row (requires parties.payment_details.manage)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PartyPaymentDetailInput" }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: Replacement payment detail
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PartyPaymentDetail" }
+        "400": { $ref: "#/components/responses/ApiError", description: Invalid payment detail }
+        "403": { $ref: "#/components/responses/ApiError", description: Insufficient permission }
+        "404": { $ref: "#/components/responses/ApiError", description: Payment detail not found }
+        "409": { $ref: "#/components/responses/ApiError", description: Payment detail already inactive }
+  /api/v1/parties/{id}/payment-details/{detailId}/deactivate:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: detailId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: deactivatePartyPaymentDetail
+      summary: Deactivate a payment detail without deleting its history (requires parties.payment_details.manage)
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "204": { description: Payment detail deactivated }
+        "403": { $ref: "#/components/responses/ApiError", description: Insufficient permission }
+        "404": { $ref: "#/components/responses/ApiError", description: Payment detail not found }
+        "409": { $ref: "#/components/responses/ApiError", description: Payment detail already inactive }
+  /api/v1/parties/{id}/engagements:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: listPartyEngagements
+      summary: List engagements for a party within the caller's site scope (requires parties.read)
+      parameters:
+        - $ref: "#/components/parameters/IncludeInactive"
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: Party engagements
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/PartyEngagement" }
+        "403": { $ref: "#/components/responses/ApiError", description: Insufficient permission }
+        "404": { $ref: "#/components/responses/ApiError", description: Party not found (party_not_found) }
+    post:
+      operationId: addPartyEngagement
+      summary: Create an engagement on a party (requires parties.write)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PartyEngagementInput" }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "201":
+          description: Created engagement
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PartyEngagement" }
+        "400": { $ref: "#/components/responses/ApiError", description: Invalid engagement }
+        "403": { $ref: "#/components/responses/ApiError", description: Insufficient permission }
+        "404": { $ref: "#/components/responses/ApiError", description: Party or site not found }
+  /api/v1/parties/{id}/engagements/{engagementId}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: engagementId, in: path, required: true, schema: { type: string, format: uuid } }
+    patch:
+      operationId: updatePartyEngagement
+      summary: Update an engagement on a party (requires parties.write)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/UpdatePartyEngagementInput" }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: Updated engagement
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PartyEngagement" }
+        "400": { $ref: "#/components/responses/ApiError", description: Invalid engagement }
+        "403": { $ref: "#/components/responses/ApiError", description: Insufficient permission }
+        "404": { $ref: "#/components/responses/ApiError", description: Engagement or site not found }
+  /api/v1/parties/{id}/revisions:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: listPartyRevisions
+      summary: List immutable revisions of a party (requires parties.read)
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: Party revisions
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/PartyRevision" }
+        "403": { $ref: "#/components/responses/ApiError", description: Insufficient permission }
+        "404": { $ref: "#/components/responses/ApiError", description: Party not found (party_not_found) }
+  /api/v1/parties/{id}/revisions/{revision}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: revision, in: path, required: true, schema: { type: integer, minimum: 1 } }
+    get:
+      operationId: getPartyRevision
+      summary: Get one revision of a party (requires parties.read)
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: Party revision
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PartyRevision" }
+        "403": { $ref: "#/components/responses/ApiError", description: Insufficient permission }
+        "404": { $ref: "#/components/responses/ApiError", description: Revision not found (party_revision_not_found) }
 components:
   securitySchemes:
     bearerAuth:
@@ -3370,7 +3711,11 @@ components:
             membership_suspended, method_not_allowed, module_in_plan, module_not_enabled, module_not_found,
             module_not_in_plan, name_required, no_password_identifier, no_subscription, not_found, not_owner,
             note_too_long, optional_field_required, org_id_required, org_not_provisioned, org_required,
-            org_suspended, owner_contact_invalid, password_too_short, pattern_required, payload_too_large,
+            org_suspended, owner_contact_invalid, party_already_linked, party_engagement_not_found,
+            party_invalid_engagement_type, party_invalid_kind, party_invalid_payment_kind, party_invalid_role,
+            party_merge_conflict, party_not_found, party_payment_detail_inactive,
+            party_payment_detail_not_found, party_revision_not_found, party_subject_already_linked,
+            password_too_short, pattern_required, payload_too_large,
             payment_account_required, payment_actor_required, payment_already_voided,
             payment_exceeds_expense_total, payment_exceeds_remaining, payment_idempotency_key_conflict,
             payment_invalid_idempotency_key, payment_invalid_method, payment_invalid_note,
@@ -3987,6 +4332,7 @@ components:
         tier: { type: string, enum: [owner, admin, member] }
         status: { type: string, description: "Forwarded from Orbit Auth; today active, invited or suspended. Open set: clients must tolerate other values." }
         joined_at: { type: string, description: Orbit membership creation time. }
+        party_id: { type: string, format: uuid, description: Linked party directory UUID when present. }
         roles: { type: array, items: { $ref: "#/components/schemas/MemberRole" } }
     MemberRole:
       type: object
@@ -4017,6 +4363,7 @@ components:
         phone: { type: string }
         tier: { type: string, enum: [owner, admin, member] }
         role: { type: string, description: "The Falak role the invitation grants on acceptance. Present only for a member invitation created with a role." }
+        party_id: { type: string, format: uuid, description: "Optional party directory UUID linked when the invitation is accepted." }
         status: { type: string, description: "Forwarded from Orbit Auth; today pending, expired, accepted or revoked. An invitation still pending past its expires_at is answered expired. Open set: clients must tolerate other values." }
         inviter_id: { type: string }
         expires_at: { type: string }
@@ -4031,6 +4378,7 @@ components:
         phone: { type: string, maxLength: 32 }
         tier: { type: string, enum: [owner, admin, member] }
         role: { type: string, maxLength: 64, description: "Optional Falak role key of an existing organization role, granted when the invitation is accepted through Falak. Only with tier member. Owner, admin and developer are refused." }
+        party_id: { type: string, format: uuid, description: "Optional party directory UUID to link on invitation acceptance." }
     MemberInviteCreated:
       type: object
       required: [invite]
@@ -4776,3 +5124,203 @@ components:
         meter: { type: string, enum: [seats, active_items, expenses_per_month, storage_bytes] }
         limit: { type: integer, minimum: 0, description: The plan's cap on the meter }
         used: { type: integer, minimum: 0, description: The usage of the meter before the refused write }
+    PartyKind:
+      type: string
+      enum: [person, organization]
+    PartyRole:
+      type: string
+      enum: [staff, supplier, customer, landlord, owner, courier, authority]
+    PartyPaymentDetailKind:
+      type: string
+      enum: [card, iban, account]
+    PartyEngagementType:
+      type: string
+      enum: [full_time, part_time, hourly, daily, contractor, intern, partner]
+    PartyRoleRecord:
+      type: object
+      required: [id, party_id, role, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        party_id: { type: string, format: uuid }
+        role: { $ref: "#/components/schemas/PartyRole" }
+        since: { type: string, format: date }
+        until: { type: string, format: date }
+        created_at: { type: string, format: date-time }
+    PartyRoleInput:
+      type: object
+      required: [role]
+      properties:
+        role: { $ref: "#/components/schemas/PartyRole" }
+        since: { type: string, format: date }
+        until: { type: string, format: date }
+    PartyPaymentDetail:
+      type: object
+      required: [id, party_id, kind, value, is_default, is_active, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        party_id: { type: string, format: uuid }
+        kind: { $ref: "#/components/schemas/PartyPaymentDetailKind" }
+        value: { type: string, description: "Masked to last 4 characters unless caller holds parties.sensitive.read." }
+        bank_code: { type: string }
+        holder_name: { type: string }
+        is_default: { type: boolean }
+        is_active: { type: boolean }
+        deactivated_at: { type: string, format: date-time }
+        deactivated_by_subject: { type: string }
+        created_at: { type: string, format: date-time }
+    PartyPaymentDetailInput:
+      type: object
+      required: [kind, value]
+      properties:
+        kind: { $ref: "#/components/schemas/PartyPaymentDetailKind" }
+        value: { type: string }
+        bank_code: { type: string }
+        holder_name: { type: string }
+        is_default: { type: boolean }
+    PartyEngagement:
+      type: object
+      required: [id, party_id, type, insured, is_active, created_at, updated_at]
+      properties:
+        id: { type: string, format: uuid }
+        party_id: { type: string, format: uuid }
+        site_id: { type: string, format: uuid }
+        type: { $ref: "#/components/schemas/PartyEngagementType" }
+        label: { type: string }
+        position: { type: string }
+        starts_on: { type: string, format: date }
+        ends_on: { type: string, format: date }
+        insured: { type: boolean }
+        insurance_number: { type: string }
+        is_active: { type: boolean }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    PartyEngagementInput:
+      type: object
+      required: [type]
+      properties:
+        site_id: { type: string, format: uuid }
+        type: { $ref: "#/components/schemas/PartyEngagementType" }
+        label: { type: string }
+        position: { type: string }
+        starts_on: { type: string, format: date }
+        ends_on: { type: string, format: date }
+        insured: { type: boolean }
+        insurance_number: { type: string }
+        is_active: { type: boolean }
+    UpdatePartyEngagementInput:
+      type: object
+      properties:
+        site_id: { type: [string, "null"], format: uuid }
+        type: { $ref: "#/components/schemas/PartyEngagementType" }
+        label: { type: string }
+        position: { type: string }
+        starts_on: { type: string, format: date }
+        ends_on: { type: string, format: date }
+        insured: { type: boolean }
+        insurance_number: { type: string }
+        is_active: { type: boolean }
+    Party:
+      type: object
+      required: [id, kind, display_name, is_active, version, created_at, updated_at]
+      properties:
+        id: { type: string, format: uuid }
+        kind: { $ref: "#/components/schemas/PartyKind" }
+        display_name: { type: string }
+        first_name: { type: string }
+        last_name: { type: string }
+        national_code: { type: string, description: "Masked to last 4 characters unless caller holds parties.sensitive.read." }
+        legal_name: { type: string }
+        national_id: { type: string }
+        economic_code: { type: string }
+        mobile: { type: string }
+        email: { type: string }
+        description: { type: string }
+        user_subject: { type: string }
+        is_active: { type: boolean }
+        version: { type: integer, minimum: 1 }
+        extras: { type: object, additionalProperties: true }
+        roles: { type: array, items: { $ref: "#/components/schemas/PartyRoleRecord" } }
+        payment_details: { type: array, items: { $ref: "#/components/schemas/PartyPaymentDetail" } }
+        engagements: { type: array, items: { $ref: "#/components/schemas/PartyEngagement" } }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    PartyPage:
+      allOf:
+        - $ref: "#/components/schemas/PageBase"
+        - type: object
+          required: [items]
+          properties:
+            items: { type: array, items: { $ref: "#/components/schemas/Party" } }
+    CreatePartyInput:
+      type: object
+      required: [kind, display_name]
+      properties:
+        kind: { $ref: "#/components/schemas/PartyKind" }
+        display_name: { type: string }
+        first_name: { type: string }
+        last_name: { type: string }
+        national_code: { type: string }
+        legal_name: { type: string }
+        national_id: { type: string }
+        economic_code: { type: string }
+        mobile: { type: string }
+        email: { type: string }
+        description: { type: string }
+        is_active: { type: boolean }
+        extras: { type: object, additionalProperties: true }
+        roles: { type: array, items: { $ref: "#/components/schemas/PartyRoleInput" } }
+        payment_details: { type: array, items: { $ref: "#/components/schemas/PartyPaymentDetailInput" } }
+        engagements: { type: array, items: { $ref: "#/components/schemas/PartyEngagementInput" } }
+    UpdatePartyInput:
+      type: object
+      required: [expected_version]
+      properties:
+        expected_version: { type: integer, minimum: 1 }
+        kind: { $ref: "#/components/schemas/PartyKind" }
+        display_name: { type: string }
+        first_name: { type: string }
+        last_name: { type: string }
+        national_code: { type: string }
+        legal_name: { type: string }
+        national_id: { type: string }
+        economic_code: { type: string }
+        mobile: { type: string }
+        email: { type: string }
+        description: { type: string }
+        is_active: { type: boolean }
+        extras: { type: object, additionalProperties: true }
+    LinkPartyMemberInput:
+      type: object
+      required: [subject]
+      properties:
+        subject: { type: string }
+    MergePartyInput:
+      type: object
+      required: [source_party_id]
+      properties:
+        source_party_id: { type: string, format: uuid }
+    PartyRevisionActor:
+      type: object
+      required: [subject]
+      properties:
+        subject: { type: string }
+    PartyRevisionChange:
+      type: object
+      required: [field, before, after]
+      properties:
+        field: { type: string }
+        before: { description: "Value before the change; null when empty." }
+        after: { description: "Value after the change; null when now empty." }
+    PartyRevision:
+      type: object
+      required: [revision, action, actor, created_at, changes]
+      properties:
+        revision: { type: integer, minimum: 1 }
+        parent_revision: { type: [integer, "null"], minimum: 1 }
+        restored_from: { type: [integer, "null"], minimum: 1 }
+        action: { type: string }
+        actor: { $ref: "#/components/schemas/PartyRevisionActor" }
+        created_at: { type: string, format: date-time }
+        changes: { type: array, items: { $ref: "#/components/schemas/PartyRevisionChange" } }
+        details: { type: object, additionalProperties: true }
+        snapshot: { type: object, additionalProperties: true }

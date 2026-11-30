@@ -56,3 +56,11 @@ type LedgerRepostEvent struct {
 type LedgerReposter interface {
 	RepostExpenseTx(ctx context.Context, tx *sql.Tx, event LedgerRepostEvent) error
 }
+
+// PartySyncPort mirrors one-release /providers and /accounts writes into the
+// core parties directory inside the same SQL transaction without cross-module
+// SQL (ADR-052).
+type PartySyncPort interface {
+	SyncProviderPartyTx(ctx context.Context, tx *sql.Tx, id uuid.UUID, name string, description, phone *string, isActive bool, actor string) error
+	EnsureAccountHolderPartyTx(ctx context.Context, tx *sql.Tx, holderName, actor string) error
+}

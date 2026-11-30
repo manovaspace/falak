@@ -74,6 +74,72 @@ type InventoryOrgFieldConfig struct {
 	UpdatedAt time.Time
 }
 
+type PartiesEngagement struct {
+	ID              uuid.UUID
+	OrgID           uuid.UUID
+	PartyID         uuid.UUID
+	SiteID          uuid.NullUUID
+	Type            string
+	Label           sql.NullString
+	Position        sql.NullString
+	StartsOn        sql.NullTime
+	EndsOn          sql.NullTime
+	Insured         bool
+	InsuranceNumber sql.NullString
+	IsActive        bool
+	CreatedAt       time.Time
+	UpdatedAt       time.Time
+}
+
+type PartiesParty struct {
+	ID               uuid.UUID
+	OrgID            uuid.UUID
+	Kind             string
+	DisplayName      string
+	FirstName        sql.NullString
+	LastName         sql.NullString
+	NationalCode     sql.NullString
+	LegalName        sql.NullString
+	NationalID       sql.NullString
+	EconomicCode     sql.NullString
+	Mobile           sql.NullString
+	Email            sql.NullString
+	Description      sql.NullString
+	UserSubject      sql.NullString
+	IsActive         bool
+	Version          int32
+	Extras           json.RawMessage
+	CreatedBySubject string
+	CreatedAt        time.Time
+	UpdatedAt        time.Time
+}
+
+type PartiesPartyPaymentDetail struct {
+	ID                   uuid.UUID
+	OrgID                uuid.UUID
+	PartyID              uuid.UUID
+	Kind                 string
+	Value                string
+	BankCode             sql.NullString
+	HolderName           sql.NullString
+	IsDefault            bool
+	IsActive             bool
+	DeactivatedAt        sql.NullTime
+	DeactivatedBySubject sql.NullString
+	CreatedBySubject     string
+	CreatedAt            time.Time
+}
+
+type PartiesPartyRole struct {
+	ID        uuid.UUID
+	OrgID     uuid.UUID
+	PartyID   uuid.UUID
+	Role      string
+	Since     sql.NullTime
+	Until     sql.NullTime
+	CreatedAt time.Time
+}
+
 type StructureSite struct {
 	ID        uuid.UUID
 	OrgID     uuid.UUID

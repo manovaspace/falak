@@ -46,6 +46,11 @@ func TestMigrationsAfter57RunAsNonSuperuserOwnerWithoutBypassRLS(t *testing.T) {
 	loc2ID := uuid.New()
 	locBID := uuid.New()
 	catID := uuid.New()
+	providerID := uuid.New()
+	providerBID := uuid.New()
+	account1ID := uuid.New()
+	account2ID := uuid.New()
+	account3ID := uuid.New()
 	expenseID := uuid.New()
 	paymentID := uuid.New()
 
@@ -95,9 +100,33 @@ func TestMigrationsAfter57RunAsNonSuperuserOwnerWithoutBypassRLS(t *testing.T) {
 		t.Fatalf("seed expense category: %v", err)
 	}
 	if _, err := seedTx.ExecContext(ctx, `
-		INSERT INTO expenses.expenses (id, org_id, title, category_id, currency_code, denomination_code, entered_amount, amount_minor_units, purchase_at, uploader_subject)
-		VALUES ($1, $2, 'Demo Expense', $3, 'IRR', 'toman', '100', '1000', now(), 'sub-1')`,
-		expenseID, orgID, catID); err != nil {
+		INSERT INTO expenses.providers (id, org_id, name, description, phone)
+		VALUES ($1, $2, 'Pegah Protein', 'Chicken supplier', '021-88776655')`,
+		providerID, orgID); err != nil {
+		_ = seedTx.Rollback()
+		t.Fatalf("seed provider: %v", err)
+	}
+	if _, err := seedTx.ExecContext(ctx, `
+		INSERT INTO expenses.accounts (id, org_id, holder_name, bank_name, account_ref)
+		VALUES
+			($1, $4, 'رستوران فریتو', 'سامان', '6105-1'),
+			($2, $4, 'رستوران فریتو', 'ملت', '6104-2'),
+			($3, $4, 'مدیر مجموعه', 'ملی', '6037-3')`,
+		account1ID, account2ID, account3ID, orgID); err != nil {
+		_ = seedTx.Rollback()
+		t.Fatalf("seed accounts: %v", err)
+	}
+	if _, err := seedTx.ExecContext(ctx, `
+		INSERT INTO people.org_state (org_id, version, state, updated_by)
+		VALUES ($1, 1, '{"schemaVersion":1,"employees":[{"id":"emp-57","name":"Ali Emp","nameFa":"علی کارمند","position":"Cook","positionFa":"آشپز","subject":"emp-sub-57","active":true},{"id":"emp-58","name":"Cash Staff","active":false}],"categories":[],"evaluations":[]}'::jsonb, 'seed-actor')`,
+		orgID); err != nil {
+		_ = seedTx.Rollback()
+		t.Fatalf("seed people org_state: %v", err)
+	}
+	if _, err := seedTx.ExecContext(ctx, `
+		INSERT INTO expenses.expenses (id, org_id, title, category_id, provider_id, account_id, currency_code, denomination_code, entered_amount, amount_minor_units, purchase_at, uploader_subject)
+		VALUES ($1, $2, 'Demo Expense', $3, $4, $5, 'IRR', 'toman', '100', '1000', now(), 'sub-1')`,
+		expenseID, orgID, catID, providerID, account1ID); err != nil {
 		_ = seedTx.Rollback()
 		t.Fatalf("seed expense: %v", err)
 	}
@@ -118,6 +147,13 @@ func TestMigrationsAfter57RunAsNonSuperuserOwnerWithoutBypassRLS(t *testing.T) {
 		locBID, orgBID); err != nil {
 		_ = seedTx.Rollback()
 		t.Fatalf("seed org B location: %v", err)
+	}
+	if _, err := seedTx.ExecContext(ctx, `
+		INSERT INTO expenses.providers (id, org_id, name)
+		VALUES ($1, $2, 'Org B Provider')`,
+		providerBID, orgBID); err != nil {
+		_ = seedTx.Rollback()
+		t.Fatalf("seed org B provider: %v", err)
 	}
 	if err := seedTx.Commit(); err != nil {
 		t.Fatal(err)
@@ -197,6 +233,57 @@ func TestMigrationsAfter57RunAsNonSuperuserOwnerWithoutBypassRLS(t *testing.T) {
 		}
 	}
 
+	// Verify parties backfill under org A RLS:
+	// - provider kept same id, role supplier, and expense still joins to provider
+	// - 3 accounts with 2 distinct holders produced 2 holder parties
+	// - 2 People employees produced 2 staff parties, 2 engagements, and 2 mappings
+	var migratedProviderName string
+	if err := verifyTx.QueryRowContext(ctx, `
+		SELECT p.display_name
+		FROM parties.parties p
+		JOIN parties.party_roles r ON r.org_id = p.org_id AND r.party_id = p.id AND r.role = 'supplier'
+		JOIN expenses.expenses e ON e.org_id = p.org_id AND e.provider_id = p.id
+		WHERE e.id = $1`, expenseID).Scan(&migratedProviderName); err != nil {
+		t.Fatalf("verify migrated provider party + expense ref: %v", err)
+	}
+	if migratedProviderName != "Pegah Protein" {
+		t.Fatalf("migrated provider display_name = %q, want Pegah Protein", migratedProviderName)
+	}
+
+	var holderParties int
+	if err := verifyTx.QueryRowContext(ctx, `
+		SELECT COUNT(*) FROM parties.parties
+		WHERE org_id = $1 AND display_name IN ('رستوران فریتو', 'مدیر مجموعه')`, orgID).Scan(&holderParties); err != nil {
+		t.Fatalf("count migrated account holder parties: %v", err)
+	}
+	if holderParties != 2 {
+		t.Fatalf("migrated account holder parties = %d, want 2 (deduplicated from 3 accounts)", holderParties)
+	}
+
+	var empPartyID, empEngagementID uuid.UUID
+	var empSubject sql.NullString
+	var empPosition sql.NullString
+	if err := verifyTx.QueryRowContext(ctx, `
+		SELECT m.party_id, m.engagement_id, p.user_subject, eg.position
+		FROM people.employee_parties m
+		JOIN parties.parties p ON p.org_id = m.org_id AND p.id = m.party_id
+		JOIN parties.party_roles pr ON pr.org_id = m.org_id AND pr.party_id = m.party_id AND pr.role = 'staff'
+		JOIN parties.engagements eg ON eg.org_id = m.org_id AND eg.id = m.engagement_id
+		WHERE m.org_id = $1 AND m.employee_id = 'emp-57'`, orgID).Scan(&empPartyID, &empEngagementID, &empSubject, &empPosition); err != nil {
+		t.Fatalf("verify migrated people employee emp-57: %v", err)
+	}
+	if !empSubject.Valid || empSubject.String != "emp-sub-57" || !empPosition.Valid || empPosition.String != "آشپز" {
+		t.Fatalf("migrated emp-57 = (subject=%+v, position=%+v), want emp-sub-57 / آشپز", empSubject, empPosition)
+	}
+
+	var totalOrgAParties int
+	if err := verifyTx.QueryRowContext(ctx, `SELECT COUNT(*) FROM parties.parties`).Scan(&totalOrgAParties); err != nil {
+		t.Fatalf("count org A visible parties: %v", err)
+	}
+	if totalOrgAParties != 5 {
+		t.Fatalf("org A visible parties = %d, want 5 (1 provider + 2 holders + 2 employees)", totalOrgAParties)
+	}
+
 	if _, err := verifyTx.ExecContext(ctx, `SELECT set_config('app.org_id', $1, true)`, orgBID.String()); err != nil {
 		t.Fatal(err)
 	}
@@ -224,6 +311,13 @@ func TestMigrationsAfter57RunAsNonSuperuserOwnerWithoutBypassRLS(t *testing.T) {
 		"expenses.expense_revisions",
 		"expenses.expense_audit",
 		"expenses.org_field_configs",
+		"parties.parties",
+		"parties.party_roles",
+		"parties.party_payment_details",
+		"parties.engagements",
+		"parties.party_revisions",
+		"identity.invite_parties",
+		"people.employee_parties",
 	} {
 		var rlsEnabled, rlsForced bool
 		if err := verifyTx.QueryRowContext(ctx, `

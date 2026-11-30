@@ -104,7 +104,7 @@ export type ErrorEnvelope = {
     /**
      * Stable machine code. Clients branch on this value. The message field is English text for logs, not for display.
      */
-    error: 'access_not_assigned' | 'account_fields_required' | 'account_invalid_account_ref' | 'account_invalid_holder_subject' | 'account_not_found' | 'account_rename_forbidden' | 'account_unavailable' | 'admin_assignment_forbidden' | 'admin_role_forbidden' | 'asset_required' | 'asset_too_large' | 'assignment_not_found' | 'authentication_required' | 'branding_asset_not_found' | 'category_inactive' | 'category_not_found' | 'color_low_contrast' | 'conflict' | 'current_password_invalid' | 'date_range_required' | 'display_name_required' | 'duplicate_code' | 'expense_category_exists' | 'expense_category_id_required' | 'expense_category_invalid_field_toggles' | 'expense_category_invalid_nature' | 'expense_category_invalid_parent' | 'expense_category_invalid_standard_code' | 'expense_category_max_depth' | 'expense_category_nature_locked' | 'expense_category_not_found' | 'expense_category_unavailable' | 'expense_core_field_hidden' | 'expense_core_field_required' | 'expense_field_config_invalid' | 'expense_file_not_found' | 'expense_has_active_payments' | 'expense_invalid_account_id' | 'expense_invalid_category_id' | 'expense_invalid_extras' | 'expense_invalid_lines' | 'expense_invalid_notes' | 'expense_invalid_provider_id' | 'expense_invalid_title' | 'expense_line_invalid' | 'expense_line_item_unavailable' | 'expense_lines_disabled' | 'expense_not_found' | 'expense_revision_not_found' | 'expense_total_below_paid' | 'expense_version_conflict' | 'expense_voided' | 'file_required' | 'file_too_large' | 'forbidden' | 'gone' | 'google_already_linked' | 'google_cancelled' | 'google_email_mismatch' | 'google_failed' | 'google_identity_taken' | 'google_not_allowed' | 'icon_not_square' | 'insufficient_stock' | 'internal_authentication_required' | 'internal_error' | 'invalid_access_state' | 'invalid_action' | 'invalid_amount' | 'invalid_asset_kind' | 'invalid_assignment' | 'invalid_body' | 'invalid_branding' | 'invalid_color' | 'invalid_contact' | 'invalid_cursor' | 'invalid_date' | 'invalid_date_range' | 'invalid_display_name' | 'invalid_file' | 'invalid_filter' | 'invalid_has_movements' | 'invalid_id' | 'invalid_idempotency_key' | 'invalid_image' | 'invalid_invite' | 'invalid_is_active' | 'invalid_limits' | 'invalid_module' | 'invalid_module_request' | 'invalid_name' | 'invalid_optional_field' | 'invalid_org' | 'invalid_org_id' | 'invalid_pagination' | 'invalid_people_record' | 'invalid_quantity' | 'invalid_query' | 'invalid_reason' | 'invalid_reason_type' | 'invalid_recent_limit' | 'invalid_request' | 'invalid_role' | 'invalid_scope' | 'invalid_site_type' | 'invalid_sort' | 'invalid_status' | 'invalid_subject' | 'invalid_summary_interval' | 'invalid_svg' | 'invalid_tier' | 'invalid_timezone' | 'invalid_token' | 'invite_expired' | 'invite_invalid' | 'invite_needs_password' | 'item_logo_not_found' | 'item_not_found' | 'last_admin' | 'last_owner' | 'last_sign_in_method' | 'location_not_found' | 'membership_removed' | 'membership_suspended' | 'method_not_allowed' | 'module_in_plan' | 'module_not_enabled' | 'module_not_found' | 'module_not_in_plan' | 'name_required' | 'no_password_identifier' | 'no_subscription' | 'not_found' | 'not_owner' | 'note_too_long' | 'optional_field_required' | 'org_id_required' | 'org_not_provisioned' | 'org_required' | 'org_suspended' | 'owner_contact_invalid' | 'password_too_short' | 'pattern_required' | 'payload_too_large' | 'payment_account_required' | 'payment_actor_required' | 'payment_already_voided' | 'payment_exceeds_expense_total' | 'payment_exceeds_remaining' | 'payment_idempotency_key_conflict' | 'payment_invalid_idempotency_key' | 'payment_invalid_method' | 'payment_invalid_note' | 'payment_invalid_reference' | 'payment_not_found' | 'period_closed' | 'permission_required' | 'plan_limit_reached' | 'plan_not_found' | 'primary_required' | 'provider_fields_required' | 'provider_invalid_description' | 'provider_invalid_phone' | 'provider_not_found' | 'provider_unavailable' | 'rate_limited' | 'reason_required' | 'reference_conflict' | 'request_already_resolved' | 'request_exists' | 'request_failed' | 'request_id_reused' | 'request_not_found' | 'role_escalation' | 'role_exists' | 'role_in_use' | 'role_not_found' | 'role_required' | 'scope_id_required' | 'scope_type_required' | 'service_unavailable' | 'session_expired' | 'sign_up_disabled' | 'site_has_active_locations' | 'site_not_found' | 'slug_taken' | 'state_expired' | 'storage_mismatch' | 'subject_required' | 'subjects_required' | 'subscription_expired' | 'subscription_suspended' | 'summary_range_too_large' | 'system_role' | 'tenant_not_found' | 'tenant_provision_incomplete' | 'too_many_scopes' | 'too_many_subjects' | 'unknown_optional_field' | 'unknown_permission' | 'unreadable_asset' | 'unsupported_asset_type' | 'unsupported_file_type' | 'unsupported_media_type' | 'upstream_unavailable' | 'user_not_found' | 'user_state_conflict' | 'version_conflict' | 'workspace_full';
+    error: 'access_not_assigned' | 'account_fields_required' | 'account_invalid_account_ref' | 'account_invalid_holder_subject' | 'account_not_found' | 'account_rename_forbidden' | 'account_unavailable' | 'admin_assignment_forbidden' | 'admin_role_forbidden' | 'asset_required' | 'asset_too_large' | 'assignment_not_found' | 'authentication_required' | 'branding_asset_not_found' | 'category_inactive' | 'category_not_found' | 'color_low_contrast' | 'conflict' | 'current_password_invalid' | 'date_range_required' | 'display_name_required' | 'duplicate_code' | 'expense_category_exists' | 'expense_category_id_required' | 'expense_category_invalid_field_toggles' | 'expense_category_invalid_nature' | 'expense_category_invalid_parent' | 'expense_category_invalid_standard_code' | 'expense_category_max_depth' | 'expense_category_nature_locked' | 'expense_category_not_found' | 'expense_category_unavailable' | 'expense_core_field_hidden' | 'expense_core_field_required' | 'expense_field_config_invalid' | 'expense_file_not_found' | 'expense_has_active_payments' | 'expense_invalid_account_id' | 'expense_invalid_category_id' | 'expense_invalid_extras' | 'expense_invalid_lines' | 'expense_invalid_notes' | 'expense_invalid_provider_id' | 'expense_invalid_title' | 'expense_line_invalid' | 'expense_line_item_unavailable' | 'expense_lines_disabled' | 'expense_not_found' | 'expense_revision_not_found' | 'expense_total_below_paid' | 'expense_version_conflict' | 'expense_voided' | 'file_required' | 'file_too_large' | 'forbidden' | 'gone' | 'google_already_linked' | 'google_cancelled' | 'google_email_mismatch' | 'google_failed' | 'google_identity_taken' | 'google_not_allowed' | 'icon_not_square' | 'insufficient_stock' | 'internal_authentication_required' | 'internal_error' | 'invalid_access_state' | 'invalid_action' | 'invalid_amount' | 'invalid_asset_kind' | 'invalid_assignment' | 'invalid_body' | 'invalid_branding' | 'invalid_color' | 'invalid_contact' | 'invalid_cursor' | 'invalid_date' | 'invalid_date_range' | 'invalid_display_name' | 'invalid_file' | 'invalid_filter' | 'invalid_has_movements' | 'invalid_id' | 'invalid_idempotency_key' | 'invalid_image' | 'invalid_invite' | 'invalid_is_active' | 'invalid_limits' | 'invalid_module' | 'invalid_module_request' | 'invalid_name' | 'invalid_optional_field' | 'invalid_org' | 'invalid_org_id' | 'invalid_pagination' | 'invalid_people_record' | 'invalid_quantity' | 'invalid_query' | 'invalid_reason' | 'invalid_reason_type' | 'invalid_recent_limit' | 'invalid_request' | 'invalid_role' | 'invalid_scope' | 'invalid_site_type' | 'invalid_sort' | 'invalid_status' | 'invalid_subject' | 'invalid_summary_interval' | 'invalid_svg' | 'invalid_tier' | 'invalid_timezone' | 'invalid_token' | 'invite_expired' | 'invite_invalid' | 'invite_needs_password' | 'item_logo_not_found' | 'item_not_found' | 'last_admin' | 'last_owner' | 'last_sign_in_method' | 'location_not_found' | 'membership_removed' | 'membership_suspended' | 'method_not_allowed' | 'module_in_plan' | 'module_not_enabled' | 'module_not_found' | 'module_not_in_plan' | 'name_required' | 'no_password_identifier' | 'no_subscription' | 'not_found' | 'not_owner' | 'note_too_long' | 'optional_field_required' | 'org_id_required' | 'org_not_provisioned' | 'org_required' | 'org_suspended' | 'owner_contact_invalid' | 'party_already_linked' | 'party_engagement_not_found' | 'party_invalid_engagement_type' | 'party_invalid_kind' | 'party_invalid_payment_kind' | 'party_invalid_role' | 'party_merge_conflict' | 'party_not_found' | 'party_payment_detail_inactive' | 'party_payment_detail_not_found' | 'party_revision_not_found' | 'party_subject_already_linked' | 'password_too_short' | 'pattern_required' | 'payload_too_large' | 'payment_account_required' | 'payment_actor_required' | 'payment_already_voided' | 'payment_exceeds_expense_total' | 'payment_exceeds_remaining' | 'payment_idempotency_key_conflict' | 'payment_invalid_idempotency_key' | 'payment_invalid_method' | 'payment_invalid_note' | 'payment_invalid_reference' | 'payment_not_found' | 'period_closed' | 'permission_required' | 'plan_limit_reached' | 'plan_not_found' | 'primary_required' | 'provider_fields_required' | 'provider_invalid_description' | 'provider_invalid_phone' | 'provider_not_found' | 'provider_unavailable' | 'rate_limited' | 'reason_required' | 'reference_conflict' | 'request_already_resolved' | 'request_exists' | 'request_failed' | 'request_id_reused' | 'request_not_found' | 'role_escalation' | 'role_exists' | 'role_in_use' | 'role_not_found' | 'role_required' | 'scope_id_required' | 'scope_type_required' | 'service_unavailable' | 'session_expired' | 'sign_up_disabled' | 'site_has_active_locations' | 'site_not_found' | 'slug_taken' | 'state_expired' | 'storage_mismatch' | 'subject_required' | 'subjects_required' | 'subscription_expired' | 'subscription_suspended' | 'summary_range_too_large' | 'system_role' | 'tenant_not_found' | 'tenant_provision_incomplete' | 'too_many_scopes' | 'too_many_subjects' | 'unknown_optional_field' | 'unknown_permission' | 'unreadable_asset' | 'unsupported_asset_type' | 'unsupported_file_type' | 'unsupported_media_type' | 'upstream_unavailable' | 'user_not_found' | 'user_state_conflict' | 'version_conflict' | 'workspace_full';
     message: string;
     requestId: string;
     timestamp: string;
@@ -938,6 +938,10 @@ export type Member = {
      * Orbit membership creation time.
      */
     joined_at: string;
+    /**
+     * Linked party directory UUID when present.
+     */
+    party_id?: string;
     roles: Array<MemberRole>;
 };
 
@@ -967,6 +971,10 @@ export type MemberInvite = {
      */
     role?: string;
     /**
+     * Optional party directory UUID linked when the invitation is accepted.
+     */
+    party_id?: string;
+    /**
      * Forwarded from Orbit Auth; today pending, expired, accepted or revoked. An invitation still pending past its expires_at is answered expired. Open set: clients must tolerate other values.
      */
     status: string;
@@ -987,6 +995,10 @@ export type MemberInviteInput = {
      * Optional Falak role key of an existing organization role, granted when the invitation is accepted through Falak. Only with tier member. Owner, admin and developer are refused.
      */
     role?: string;
+    /**
+     * Optional party directory UUID to link on invitation acceptance.
+     */
+    party_id?: string;
 };
 
 export type MemberInviteCreated = {
@@ -1778,6 +1790,207 @@ export type PlanLimitError = {
      * The usage of the meter before the refused write
      */
     used: number;
+};
+
+export type PartyKind = 'person' | 'organization';
+
+export type PartyRole = 'staff' | 'supplier' | 'customer' | 'landlord' | 'owner' | 'courier' | 'authority';
+
+export type PartyPaymentDetailKind = 'card' | 'iban' | 'account';
+
+export type PartyEngagementType = 'full_time' | 'part_time' | 'hourly' | 'daily' | 'contractor' | 'intern' | 'partner';
+
+export type PartyRoleRecord = {
+    id: string;
+    party_id: string;
+    role: PartyRole;
+    since?: string;
+    until?: string;
+    created_at: string;
+};
+
+export type PartyRoleInput = {
+    role: PartyRole;
+    since?: string;
+    until?: string;
+};
+
+export type PartyPaymentDetail = {
+    id: string;
+    party_id: string;
+    kind: PartyPaymentDetailKind;
+    /**
+     * Masked to last 4 characters unless caller holds parties.sensitive.read.
+     */
+    value: string;
+    bank_code?: string;
+    holder_name?: string;
+    is_default: boolean;
+    is_active: boolean;
+    deactivated_at?: string;
+    deactivated_by_subject?: string;
+    created_at: string;
+};
+
+export type PartyPaymentDetailInput = {
+    kind: PartyPaymentDetailKind;
+    value: string;
+    bank_code?: string;
+    holder_name?: string;
+    is_default?: boolean;
+};
+
+export type PartyEngagement = {
+    id: string;
+    party_id: string;
+    site_id?: string;
+    type: PartyEngagementType;
+    label?: string;
+    position?: string;
+    starts_on?: string;
+    ends_on?: string;
+    insured: boolean;
+    insurance_number?: string;
+    is_active: boolean;
+    created_at: string;
+    updated_at: string;
+};
+
+export type PartyEngagementInput = {
+    site_id?: string;
+    type: PartyEngagementType;
+    label?: string;
+    position?: string;
+    starts_on?: string;
+    ends_on?: string;
+    insured?: boolean;
+    insurance_number?: string;
+    is_active?: boolean;
+};
+
+export type UpdatePartyEngagementInput = {
+    site_id?: string | null;
+    type?: PartyEngagementType;
+    label?: string;
+    position?: string;
+    starts_on?: string;
+    ends_on?: string;
+    insured?: boolean;
+    insurance_number?: string;
+    is_active?: boolean;
+};
+
+export type Party = {
+    id: string;
+    kind: PartyKind;
+    display_name: string;
+    first_name?: string;
+    last_name?: string;
+    /**
+     * Masked to last 4 characters unless caller holds parties.sensitive.read.
+     */
+    national_code?: string;
+    legal_name?: string;
+    national_id?: string;
+    economic_code?: string;
+    mobile?: string;
+    email?: string;
+    description?: string;
+    user_subject?: string;
+    is_active: boolean;
+    version: number;
+    extras?: {
+        [key: string]: unknown;
+    };
+    roles?: Array<PartyRoleRecord>;
+    payment_details?: Array<PartyPaymentDetail>;
+    engagements?: Array<PartyEngagement>;
+    created_at: string;
+    updated_at: string;
+};
+
+export type PartyPage = PageBase & {
+    items: Array<Party>;
+};
+
+export type CreatePartyInput = {
+    kind: PartyKind;
+    display_name: string;
+    first_name?: string;
+    last_name?: string;
+    national_code?: string;
+    legal_name?: string;
+    national_id?: string;
+    economic_code?: string;
+    mobile?: string;
+    email?: string;
+    description?: string;
+    is_active?: boolean;
+    extras?: {
+        [key: string]: unknown;
+    };
+    roles?: Array<PartyRoleInput>;
+    payment_details?: Array<PartyPaymentDetailInput>;
+    engagements?: Array<PartyEngagementInput>;
+};
+
+export type UpdatePartyInput = {
+    expected_version: number;
+    kind?: PartyKind;
+    display_name?: string;
+    first_name?: string;
+    last_name?: string;
+    national_code?: string;
+    legal_name?: string;
+    national_id?: string;
+    economic_code?: string;
+    mobile?: string;
+    email?: string;
+    description?: string;
+    is_active?: boolean;
+    extras?: {
+        [key: string]: unknown;
+    };
+};
+
+export type LinkPartyMemberInput = {
+    subject: string;
+};
+
+export type MergePartyInput = {
+    source_party_id: string;
+};
+
+export type PartyRevisionActor = {
+    subject: string;
+};
+
+export type PartyRevisionChange = {
+    field: string;
+    /**
+     * Value before the change; null when empty.
+     */
+    before: unknown;
+    /**
+     * Value after the change; null when now empty.
+     */
+    after: unknown;
+};
+
+export type PartyRevision = {
+    revision: number;
+    parent_revision?: number | null;
+    restored_from?: number | null;
+    action: string;
+    actor: PartyRevisionActor;
+    created_at: string;
+    changes: Array<PartyRevisionChange>;
+    details?: {
+        [key: string]: unknown;
+    };
+    snapshot?: {
+        [key: string]: unknown;
+    };
 };
 
 /**
@@ -7796,3 +8009,736 @@ export type SetStructureSiteActiveResponses = {
 };
 
 export type SetStructureSiteActiveResponse = SetStructureSiteActiveResponses[keyof SetStructureSiteActiveResponses];
+
+export type ListPartiesData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Case-insensitive literal substring search, up to 200 characters.
+         */
+        q?: string;
+        role?: 'staff' | 'supplier' | 'customer' | 'landlord' | 'owner' | 'courier' | 'authority';
+        kind?: 'person' | 'organization';
+        /**
+         * Filter by site UUID; only expenses belonging to that site.
+         */
+        site_id?: string;
+        /**
+         * Include inactive rows. Defaults to false, so the list shows only active rows.
+         */
+        include_inactive?: boolean;
+        /**
+         * One-based page number; defaults to 1.
+         */
+        page?: number;
+        /**
+         * Page size; defaults to 50 and is capped at 100.
+         */
+        page_size?: number;
+    };
+    url: '/api/v1/parties';
+};
+
+export type ListPartiesErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type ListPartiesError = ListPartiesErrors[keyof ListPartiesErrors];
+
+export type ListPartiesResponses = {
+    /**
+     * Party directory page
+     */
+    200: PartyPage;
+};
+
+export type ListPartiesResponse = ListPartiesResponses[keyof ListPartiesResponses];
+
+export type CreatePartyData = {
+    body: CreatePartyInput;
+    path?: never;
+    query?: never;
+    url: '/api/v1/parties';
+};
+
+export type CreatePartyErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type CreatePartyError = CreatePartyErrors[keyof CreatePartyErrors];
+
+export type CreatePartyResponses = {
+    /**
+     * Created party
+     */
+    201: Party;
+};
+
+export type CreatePartyResponse = CreatePartyResponses[keyof CreatePartyResponses];
+
+export type ExportPartiesCsvData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Case-insensitive literal substring search, up to 200 characters.
+         */
+        q?: string;
+        role?: 'staff' | 'supplier' | 'customer' | 'landlord' | 'owner' | 'courier' | 'authority';
+        kind?: 'person' | 'organization';
+        /**
+         * Filter by site UUID; only expenses belonging to that site.
+         */
+        site_id?: string;
+        /**
+         * Include inactive rows. Defaults to false, so the list shows only active rows.
+         */
+        include_inactive?: boolean;
+    };
+    url: '/api/v1/parties/export.csv';
+};
+
+export type ExportPartiesCsvErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type ExportPartiesCsvError = ExportPartiesCsvErrors[keyof ExportPartiesCsvErrors];
+
+export type ExportPartiesCsvResponses = {
+    /**
+     * CSV export
+     */
+    200: string;
+};
+
+export type ExportPartiesCsvResponse = ExportPartiesCsvResponses[keyof ExportPartiesCsvResponses];
+
+export type GetPartyData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/parties/{id}';
+};
+
+export type GetPartyErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type GetPartyError = GetPartyErrors[keyof GetPartyErrors];
+
+export type GetPartyResponses = {
+    /**
+     * Party details
+     */
+    200: Party;
+};
+
+export type GetPartyResponse = GetPartyResponses[keyof GetPartyResponses];
+
+export type UpdatePartyData = {
+    body: UpdatePartyInput;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/parties/{id}';
+};
+
+export type UpdatePartyErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    409: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type UpdatePartyError = UpdatePartyErrors[keyof UpdatePartyErrors];
+
+export type UpdatePartyResponses = {
+    /**
+     * Updated party
+     */
+    200: Party;
+};
+
+export type UpdatePartyResponse = UpdatePartyResponses[keyof UpdatePartyResponses];
+
+export type LinkPartyMemberData = {
+    body: LinkPartyMemberInput;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/parties/{id}/link';
+};
+
+export type LinkPartyMemberErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    409: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type LinkPartyMemberError = LinkPartyMemberErrors[keyof LinkPartyMemberErrors];
+
+export type LinkPartyMemberResponses = {
+    /**
+     * Linked party
+     */
+    200: Party;
+};
+
+export type LinkPartyMemberResponse = LinkPartyMemberResponses[keyof LinkPartyMemberResponses];
+
+export type MergePartyData = {
+    body: MergePartyInput;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/parties/{id}/merge';
+};
+
+export type MergePartyErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    409: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type MergePartyError = MergePartyErrors[keyof MergePartyErrors];
+
+export type MergePartyResponses = {
+    /**
+     * Merged target party
+     */
+    200: Party;
+};
+
+export type MergePartyResponse = MergePartyResponses[keyof MergePartyResponses];
+
+export type AddPartyRoleData = {
+    body: PartyRoleInput;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/parties/{id}/roles';
+};
+
+export type AddPartyRoleErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type AddPartyRoleError = AddPartyRoleErrors[keyof AddPartyRoleErrors];
+
+export type AddPartyRoleResponses = {
+    /**
+     * Added role
+     */
+    201: PartyRoleRecord;
+};
+
+export type AddPartyRoleResponse = AddPartyRoleResponses[keyof AddPartyRoleResponses];
+
+export type RemovePartyRoleData = {
+    body?: never;
+    path: {
+        id: string;
+        role: 'staff' | 'supplier' | 'customer' | 'landlord' | 'owner' | 'courier' | 'authority';
+    };
+    query?: never;
+    url: '/api/v1/parties/{id}/roles/{role}';
+};
+
+export type RemovePartyRoleErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type RemovePartyRoleError = RemovePartyRoleErrors[keyof RemovePartyRoleErrors];
+
+export type RemovePartyRoleResponses = {
+    /**
+     * Role removed
+     */
+    204: void;
+};
+
+export type RemovePartyRoleResponse = RemovePartyRoleResponses[keyof RemovePartyRoleResponses];
+
+export type ListPartyPaymentDetailsData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: {
+        /**
+         * Include inactive rows. Defaults to false, so the list shows only active rows.
+         */
+        include_inactive?: boolean;
+    };
+    url: '/api/v1/parties/{id}/payment-details';
+};
+
+export type ListPartyPaymentDetailsErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type ListPartyPaymentDetailsError = ListPartyPaymentDetailsErrors[keyof ListPartyPaymentDetailsErrors];
+
+export type ListPartyPaymentDetailsResponses = {
+    /**
+     * Party payment details
+     */
+    200: Array<PartyPaymentDetail>;
+};
+
+export type ListPartyPaymentDetailsResponse = ListPartyPaymentDetailsResponses[keyof ListPartyPaymentDetailsResponses];
+
+export type AddPartyPaymentDetailData = {
+    body: PartyPaymentDetailInput;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/parties/{id}/payment-details';
+};
+
+export type AddPartyPaymentDetailErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type AddPartyPaymentDetailError = AddPartyPaymentDetailErrors[keyof AddPartyPaymentDetailErrors];
+
+export type AddPartyPaymentDetailResponses = {
+    /**
+     * Created payment detail
+     */
+    201: PartyPaymentDetail;
+};
+
+export type AddPartyPaymentDetailResponse = AddPartyPaymentDetailResponses[keyof AddPartyPaymentDetailResponses];
+
+export type ReplacePartyPaymentDetailData = {
+    body: PartyPaymentDetailInput;
+    path: {
+        id: string;
+        detailId: string;
+    };
+    query?: never;
+    url: '/api/v1/parties/{id}/payment-details/{detailId}';
+};
+
+export type ReplacePartyPaymentDetailErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    409: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type ReplacePartyPaymentDetailError = ReplacePartyPaymentDetailErrors[keyof ReplacePartyPaymentDetailErrors];
+
+export type ReplacePartyPaymentDetailResponses = {
+    /**
+     * Replacement payment detail
+     */
+    200: PartyPaymentDetail;
+};
+
+export type ReplacePartyPaymentDetailResponse = ReplacePartyPaymentDetailResponses[keyof ReplacePartyPaymentDetailResponses];
+
+export type DeactivatePartyPaymentDetailData = {
+    body?: never;
+    path: {
+        id: string;
+        detailId: string;
+    };
+    query?: never;
+    url: '/api/v1/parties/{id}/payment-details/{detailId}/deactivate';
+};
+
+export type DeactivatePartyPaymentDetailErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    409: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type DeactivatePartyPaymentDetailError = DeactivatePartyPaymentDetailErrors[keyof DeactivatePartyPaymentDetailErrors];
+
+export type DeactivatePartyPaymentDetailResponses = {
+    /**
+     * Payment detail deactivated
+     */
+    204: void;
+};
+
+export type DeactivatePartyPaymentDetailResponse = DeactivatePartyPaymentDetailResponses[keyof DeactivatePartyPaymentDetailResponses];
+
+export type ListPartyEngagementsData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: {
+        /**
+         * Include inactive rows. Defaults to false, so the list shows only active rows.
+         */
+        include_inactive?: boolean;
+    };
+    url: '/api/v1/parties/{id}/engagements';
+};
+
+export type ListPartyEngagementsErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type ListPartyEngagementsError = ListPartyEngagementsErrors[keyof ListPartyEngagementsErrors];
+
+export type ListPartyEngagementsResponses = {
+    /**
+     * Party engagements
+     */
+    200: Array<PartyEngagement>;
+};
+
+export type ListPartyEngagementsResponse = ListPartyEngagementsResponses[keyof ListPartyEngagementsResponses];
+
+export type AddPartyEngagementData = {
+    body: PartyEngagementInput;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/parties/{id}/engagements';
+};
+
+export type AddPartyEngagementErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type AddPartyEngagementError = AddPartyEngagementErrors[keyof AddPartyEngagementErrors];
+
+export type AddPartyEngagementResponses = {
+    /**
+     * Created engagement
+     */
+    201: PartyEngagement;
+};
+
+export type AddPartyEngagementResponse = AddPartyEngagementResponses[keyof AddPartyEngagementResponses];
+
+export type UpdatePartyEngagementData = {
+    body: UpdatePartyEngagementInput;
+    path: {
+        id: string;
+        engagementId: string;
+    };
+    query?: never;
+    url: '/api/v1/parties/{id}/engagements/{engagementId}';
+};
+
+export type UpdatePartyEngagementErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type UpdatePartyEngagementError = UpdatePartyEngagementErrors[keyof UpdatePartyEngagementErrors];
+
+export type UpdatePartyEngagementResponses = {
+    /**
+     * Updated engagement
+     */
+    200: PartyEngagement;
+};
+
+export type UpdatePartyEngagementResponse = UpdatePartyEngagementResponses[keyof UpdatePartyEngagementResponses];
+
+export type ListPartyRevisionsData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/parties/{id}/revisions';
+};
+
+export type ListPartyRevisionsErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type ListPartyRevisionsError = ListPartyRevisionsErrors[keyof ListPartyRevisionsErrors];
+
+export type ListPartyRevisionsResponses = {
+    /**
+     * Party revisions
+     */
+    200: Array<PartyRevision>;
+};
+
+export type ListPartyRevisionsResponse = ListPartyRevisionsResponses[keyof ListPartyRevisionsResponses];
+
+export type GetPartyRevisionData = {
+    body?: never;
+    path: {
+        id: string;
+        revision: number;
+    };
+    query?: never;
+    url: '/api/v1/parties/{id}/revisions/{revision}';
+};
+
+export type GetPartyRevisionErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type GetPartyRevisionError = GetPartyRevisionErrors[keyof GetPartyRevisionErrors];
+
+export type GetPartyRevisionResponses = {
+    /**
+     * Party revision
+     */
+    200: PartyRevision;
+};
+
+export type GetPartyRevisionResponse = GetPartyRevisionResponses[keyof GetPartyRevisionResponses];

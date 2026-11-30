@@ -10,6 +10,7 @@ import (
 	_ "github.com/manovaspace/falak/apps/api/internal/modules/identity"
 	_ "github.com/manovaspace/falak/apps/api/internal/modules/inventory"
 	_ "github.com/manovaspace/falak/apps/api/internal/modules/launcher"
+	_ "github.com/manovaspace/falak/apps/api/internal/modules/parties"
 	_ "github.com/manovaspace/falak/apps/api/internal/modules/people"
 	_ "github.com/manovaspace/falak/apps/api/internal/modules/structure"
 )

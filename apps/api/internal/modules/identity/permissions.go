@@ -193,6 +193,12 @@ const (
 	// Core organization structure: reading and managing sites («مرکز»).
 	PermStructureSitesRead   = authorization.Permission("structure.sites.read")
 	PermStructureSitesManage = authorization.Permission("structure.sites.manage")
+	// Core party directory: business contacts, staff, suppliers, payment details and engagements.
+	PermPartiesRead                 = authorization.Permission("parties.read")
+	PermPartiesWrite                = authorization.Permission("parties.write")
+	PermPartiesMerge                = authorization.Permission("parties.merge")
+	PermPartiesSensitiveRead        = authorization.Permission("parties.sensitive.read")
+	PermPartiesPaymentDetailsManage = authorization.Permission("parties.payment_details.manage")
 
 	// Legacy aliases (one-release compatibility)
 	PermissionCatalogManage          = PermInventoryCatalogManage
@@ -371,6 +377,11 @@ var adminRolePermissions = []authorization.Permission{
 	PermIAMAuditRead,
 	PermStructureSitesRead,
 	PermStructureSitesManage,
+	PermPartiesRead,
+	PermPartiesWrite,
+	PermPartiesMerge,
+	PermPartiesSensitiveRead,
+	PermPartiesPaymentDetailsManage,
 }
 
 // systemRoleDefs are the eight system roles seeded from code (developer is
@@ -408,6 +419,11 @@ var systemRoleDefs = []authorization.RoleDef{
 			PermIAMAuditRead,
 			PermStructureSitesRead,
 			PermStructureSitesManage,
+			PermPartiesRead,
+			PermPartiesWrite,
+			PermPartiesMerge,
+			PermPartiesSensitiveRead,
+			PermPartiesPaymentDetailsManage,
 		},
 	},
 	{
@@ -439,6 +455,8 @@ var systemRoleDefs = []authorization.RoleDef{
 			PermIAMAssignmentsManage,
 			PermIAMRolesRead,
 			PermStructureSitesRead,
+			PermPartiesRead,
+			PermPartiesWrite,
 		},
 	},
 	{

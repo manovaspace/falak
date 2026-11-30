@@ -86,7 +86,7 @@ func (h Handler) createProvider(c fiber.Ctx) error {
 		return err
 	}
 	provider, err := h.Store.InsertProvider(c.Context(), ProviderInput{
-		Name: name, Description: description, Phone: phone, IsActive: request.IsActive,
+		Name: name, Description: description, Phone: phone, IsActive: request.IsActive, ActorSubject: identity.Subject(c),
 	})
 	if err != nil {
 		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to create provider")
@@ -107,6 +107,7 @@ func (h Handler) updateProvider(c fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
+	patch.ActorSubject = identity.Subject(c)
 	provider, err := h.Store.UpdateProvider(c.Context(), id, patch)
 	switch {
 	case err == nil:

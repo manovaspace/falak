@@ -42,6 +42,14 @@ var structureTables = []string{
 	"structure.sites",
 }
 
+var partiesTables = []string{
+	"parties.parties",
+	"parties.party_roles",
+	"parties.party_payment_details",
+	"parties.engagements",
+	"parties.party_revisions",
+}
+
 // sharedForbiddenTables forbids a shared cross-module links table (ADR-082):
 // each module owns its own <schema>.links table instead of public.links.
 var sharedForbiddenTables = []string{
@@ -58,13 +66,14 @@ func TestCrossModuleSQLBoundary(t *testing.T) {
 		dir       string
 		forbidden []string
 	}{
-		{dir: "expenses", forbidden: append(append(append([]string(nil), inventoryTables...), structureTables...), sharedForbiddenTables...)},
-		{dir: "inventory", forbidden: append(append(append([]string(nil), expensesTables...), structureTables...), sharedForbiddenTables...)},
-		{dir: "identity", forbidden: append(append([]string(nil), structureTables...), sharedForbiddenTables...)},
-		{dir: "provisioning", forbidden: append(append([]string(nil), structureTables...), sharedForbiddenTables...)},
-		{dir: "structure", forbidden: append(append([]string(nil), allModuleTables...), sharedForbiddenTables...)},
-		{dir: "people", forbidden: sharedForbiddenTables},
-		{dir: "metering", forbidden: sharedForbiddenTables},
+		{dir: "expenses", forbidden: append(append(append(append([]string(nil), inventoryTables...), structureTables...), partiesTables...), sharedForbiddenTables...)},
+		{dir: "inventory", forbidden: append(append(append(append([]string(nil), expensesTables...), structureTables...), partiesTables...), sharedForbiddenTables...)},
+		{dir: "identity", forbidden: append(append(append([]string(nil), structureTables...), partiesTables...), sharedForbiddenTables...)},
+		{dir: "provisioning", forbidden: append(append(append([]string(nil), structureTables...), partiesTables...), sharedForbiddenTables...)},
+		{dir: "structure", forbidden: append(append(append([]string(nil), allModuleTables...), partiesTables...), sharedForbiddenTables...)},
+		{dir: "parties", forbidden: append(append(append([]string(nil), allModuleTables...), structureTables...), sharedForbiddenTables...)},
+		{dir: "people", forbidden: append(append([]string(nil), partiesTables...), sharedForbiddenTables...)},
+		{dir: "metering", forbidden: append(append([]string(nil), partiesTables...), sharedForbiddenTables...)},
 		{dir: "../platform/migrations", forbidden: sharedForbiddenTables},
 	} {
 		if err := checkDirectory(check.dir, check.forbidden); err != nil {
@@ -82,6 +91,9 @@ func TestCrossModuleSQLBoundary(t *testing.T) {
 	}
 	if err := checkText("SELECT id FROM structure.sites WHERE org_id=$1", structureTables); err == nil {
 		t.Fatal("cross-module boundary checker did not detect a dummy structure reference")
+	}
+	if err := checkText("SELECT id FROM parties.parties WHERE org_id=$1", partiesTables); err == nil {
+		t.Fatal("cross-module boundary checker did not detect a dummy parties reference")
 	}
 	if err := checkText("SELECT id FROM public.links WHERE org_id=$1", sharedForbiddenTables); err == nil {
 		t.Fatal("cross-module boundary checker did not detect a dummy shared public.links reference")

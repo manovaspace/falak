@@ -51,6 +51,9 @@ type PostgresStore struct {
 	reposter LedgerReposter
 	// categoryUsage extends the nature-lock check to M1 entries (#493 seam).
 	categoryUsage CategoryUsageChecker
+	// parties mirrors provider and account holder writes inside the same
+	// transaction during the one-release alias window (#491).
+	parties PartySyncPort
 }
 
 func NewPostgresStore(db *sql.DB, identityClient Identity) *PostgresStore {
@@ -79,6 +82,13 @@ func (s *PostgresStore) WithLedgerReposter(reposter LedgerReposter) *PostgresSto
 // WithCategoryUsageChecker sets the entry usage hook for category nature locks (#493 seam).
 func (s *PostgresStore) WithCategoryUsageChecker(checker CategoryUsageChecker) *PostgresStore {
 	s.categoryUsage = checker
+	return s
+}
+
+// WithPartySync sets the transactional party mirror hook used by provider and
+// account mutations during the one-release alias window.
+func (s *PostgresStore) WithPartySync(parties PartySyncPort) *PostgresStore {
+	s.parties = parties
 	return s
 }
 
@@ -1890,10 +1900,16 @@ func (s *PostgresStore) InsertAccount(ctx context.Context, input AccountInput) (
 	if err != nil {
 		return Account{}, err
 	}
+	account := accountFromColumns(row.ID, row.HolderName, row.HolderSubject, row.BankName, row.AccountRef, row.IsActive, row.CreatedAt, row.UpdatedAt)
+	if s.parties != nil {
+		if err := s.parties.EnsureAccountHolderPartyTx(ctx, tx, account.HolderName, input.ActorSubject); err != nil {
+			return Account{}, err
+		}
+	}
 	if err := tx.Commit(); err != nil {
 		return Account{}, err
 	}
-	return accountFromColumns(row.ID, row.HolderName, row.HolderSubject, row.BankName, row.AccountRef, row.IsActive, row.CreatedAt, row.UpdatedAt), nil
+	return account, nil
 }
 
 // UpdateAccount reads the row under a lock, applies the set fields, and
@@ -2010,10 +2026,16 @@ func (s *PostgresStore) InsertProvider(ctx context.Context, input ProviderInput)
 	if err != nil {
 		return Provider{}, err
 	}
+	provider := providerFromColumns(row.ID, row.Name, row.Description, row.Phone, row.IsActive, row.CreatedAt, row.UpdatedAt)
+	if s.parties != nil {
+		if err := s.parties.SyncProviderPartyTx(ctx, tx, row.ID, provider.Name, provider.Description, provider.Phone, provider.IsActive, input.ActorSubject); err != nil {
+			return Provider{}, err
+		}
+	}
 	if err := tx.Commit(); err != nil {
 		return Provider{}, err
 	}
-	return providerFromColumns(row.ID, row.Name, row.Description, row.Phone, row.IsActive, row.CreatedAt, row.UpdatedAt), nil
+	return provider, nil
 }
 
 // UpdateProvider follows UpdateAccount: lock, merge the set fields, write
@@ -2053,8 +2075,14 @@ func (s *PostgresStore) UpdateProvider(ctx context.Context, id uuid.UUID, patch 
 	if err != nil {
 		return Provider{}, err
 	}
+	provider := providerFromColumns(row.ID, row.Name, row.Description, row.Phone, row.IsActive, row.CreatedAt, row.UpdatedAt)
+	if s.parties != nil {
+		if err := s.parties.SyncProviderPartyTx(ctx, tx, row.ID, provider.Name, provider.Description, provider.Phone, provider.IsActive, patch.ActorSubject); err != nil {
+			return Provider{}, err
+		}
+	}
 	if err := tx.Commit(); err != nil {
 		return Provider{}, err
 	}
-	return providerFromColumns(row.ID, row.Name, row.Description, row.Phone, row.IsActive, row.CreatedAt, row.UpdatedAt), nil
+	return provider, nil
 }

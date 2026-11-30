@@ -729,6 +729,73 @@
         },
         "type": "object"
       },
+      "CreatePartyInput": {
+        "properties": {
+          "description": {
+            "type": "string"
+          },
+          "display_name": {
+            "type": "string"
+          },
+          "economic_code": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "engagements": {
+            "items": {
+              "$ref": "#/components/schemas/PartyEngagementInput"
+            },
+            "type": "array"
+          },
+          "extras": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "first_name": {
+            "type": "string"
+          },
+          "is_active": {
+            "type": "boolean"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/PartyKind"
+          },
+          "last_name": {
+            "type": "string"
+          },
+          "legal_name": {
+            "type": "string"
+          },
+          "mobile": {
+            "type": "string"
+          },
+          "national_code": {
+            "type": "string"
+          },
+          "national_id": {
+            "type": "string"
+          },
+          "payment_details": {
+            "items": {
+              "$ref": "#/components/schemas/PartyPaymentDetailInput"
+            },
+            "type": "array"
+          },
+          "roles": {
+            "items": {
+              "$ref": "#/components/schemas/PartyRoleInput"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "kind",
+          "display_name"
+        ],
+        "type": "object"
+      },
       "CreateSiteInput": {
         "properties": {
           "name": {
@@ -940,6 +1007,18 @@
               "org_required",
               "org_suspended",
               "owner_contact_invalid",
+              "party_already_linked",
+              "party_engagement_not_found",
+              "party_invalid_engagement_type",
+              "party_invalid_kind",
+              "party_invalid_payment_kind",
+              "party_invalid_role",
+              "party_merge_conflict",
+              "party_not_found",
+              "party_payment_detail_inactive",
+              "party_payment_detail_not_found",
+              "party_revision_not_found",
+              "party_subject_already_linked",
               "password_too_short",
               "pattern_required",
               "payload_too_large",
@@ -3435,6 +3514,17 @@
         ],
         "type": "object"
       },
+      "LinkPartyMemberInput": {
+        "properties": {
+          "subject": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "subject"
+        ],
+        "type": "object"
+      },
       "Location": {
         "allOf": [
           {
@@ -3583,6 +3673,11 @@
             "description": "Orbit membership creation time.",
             "type": "string"
           },
+          "party_id": {
+            "description": "Linked party directory UUID when present.",
+            "format": "uuid",
+            "type": "string"
+          },
           "phone": {
             "anyOf": [
               {
@@ -3646,6 +3741,11 @@
           "inviter_id": {
             "type": "string"
           },
+          "party_id": {
+            "description": "Optional party directory UUID linked when the invitation is accepted.",
+            "format": "uuid",
+            "type": "string"
+          },
           "phone": {
             "type": "string"
           },
@@ -3698,6 +3798,11 @@
         "properties": {
           "email": {
             "maxLength": 320,
+            "type": "string"
+          },
+          "party_id": {
+            "description": "Optional party directory UUID to link on invitation acceptance.",
+            "format": "uuid",
             "type": "string"
           },
           "phone": {
@@ -3807,6 +3912,18 @@
         },
         "required": [
           "tier"
+        ],
+        "type": "object"
+      },
+      "MergePartyInput": {
+        "properties": {
+          "source_party_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source_party_id"
         ],
         "type": "object"
       },
@@ -4241,6 +4358,469 @@
           "page",
           "page_size",
           "total"
+        ],
+        "type": "object"
+      },
+      "Party": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "display_name": {
+            "type": "string"
+          },
+          "economic_code": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "engagements": {
+            "items": {
+              "$ref": "#/components/schemas/PartyEngagement"
+            },
+            "type": "array"
+          },
+          "extras": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "first_name": {
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "is_active": {
+            "type": "boolean"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/PartyKind"
+          },
+          "last_name": {
+            "type": "string"
+          },
+          "legal_name": {
+            "type": "string"
+          },
+          "mobile": {
+            "type": "string"
+          },
+          "national_code": {
+            "description": "Masked to last 4 characters unless caller holds parties.sensitive.read.",
+            "type": "string"
+          },
+          "national_id": {
+            "type": "string"
+          },
+          "payment_details": {
+            "items": {
+              "$ref": "#/components/schemas/PartyPaymentDetail"
+            },
+            "type": "array"
+          },
+          "roles": {
+            "items": {
+              "$ref": "#/components/schemas/PartyRoleRecord"
+            },
+            "type": "array"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "user_subject": {
+            "type": "string"
+          },
+          "version": {
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "display_name",
+          "is_active",
+          "version",
+          "created_at",
+          "updated_at"
+        ],
+        "type": "object"
+      },
+      "PartyEngagement": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "ends_on": {
+            "format": "date",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "insurance_number": {
+            "type": "string"
+          },
+          "insured": {
+            "type": "boolean"
+          },
+          "is_active": {
+            "type": "boolean"
+          },
+          "label": {
+            "type": "string"
+          },
+          "party_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "position": {
+            "type": "string"
+          },
+          "site_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "starts_on": {
+            "format": "date",
+            "type": "string"
+          },
+          "type": {
+            "$ref": "#/components/schemas/PartyEngagementType"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "party_id",
+          "type",
+          "insured",
+          "is_active",
+          "created_at",
+          "updated_at"
+        ],
+        "type": "object"
+      },
+      "PartyEngagementInput": {
+        "properties": {
+          "ends_on": {
+            "format": "date",
+            "type": "string"
+          },
+          "insurance_number": {
+            "type": "string"
+          },
+          "insured": {
+            "type": "boolean"
+          },
+          "is_active": {
+            "type": "boolean"
+          },
+          "label": {
+            "type": "string"
+          },
+          "position": {
+            "type": "string"
+          },
+          "site_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "starts_on": {
+            "format": "date",
+            "type": "string"
+          },
+          "type": {
+            "$ref": "#/components/schemas/PartyEngagementType"
+          }
+        },
+        "required": [
+          "type"
+        ],
+        "type": "object"
+      },
+      "PartyEngagementType": {
+        "enum": [
+          "full_time",
+          "part_time",
+          "hourly",
+          "daily",
+          "contractor",
+          "intern",
+          "partner"
+        ],
+        "type": "string"
+      },
+      "PartyKind": {
+        "enum": [
+          "person",
+          "organization"
+        ],
+        "type": "string"
+      },
+      "PartyPage": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/PageBase"
+          },
+          {
+            "properties": {
+              "items": {
+                "items": {
+                  "$ref": "#/components/schemas/Party"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "items"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "PartyPaymentDetail": {
+        "properties": {
+          "bank_code": {
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "deactivated_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "deactivated_by_subject": {
+            "type": "string"
+          },
+          "holder_name": {
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "is_active": {
+            "type": "boolean"
+          },
+          "is_default": {
+            "type": "boolean"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/PartyPaymentDetailKind"
+          },
+          "party_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "value": {
+            "description": "Masked to last 4 characters unless caller holds parties.sensitive.read.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "party_id",
+          "kind",
+          "value",
+          "is_default",
+          "is_active",
+          "created_at"
+        ],
+        "type": "object"
+      },
+      "PartyPaymentDetailInput": {
+        "properties": {
+          "bank_code": {
+            "type": "string"
+          },
+          "holder_name": {
+            "type": "string"
+          },
+          "is_default": {
+            "type": "boolean"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/PartyPaymentDetailKind"
+          },
+          "value": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "value"
+        ],
+        "type": "object"
+      },
+      "PartyPaymentDetailKind": {
+        "enum": [
+          "card",
+          "iban",
+          "account"
+        ],
+        "type": "string"
+      },
+      "PartyRevision": {
+        "properties": {
+          "action": {
+            "type": "string"
+          },
+          "actor": {
+            "$ref": "#/components/schemas/PartyRevisionActor"
+          },
+          "changes": {
+            "items": {
+              "$ref": "#/components/schemas/PartyRevisionChange"
+            },
+            "type": "array"
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "details": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "parent_revision": {
+            "minimum": 1,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "restored_from": {
+            "minimum": 1,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "revision": {
+            "minimum": 1,
+            "type": "integer"
+          },
+          "snapshot": {
+            "additionalProperties": true,
+            "type": "object"
+          }
+        },
+        "required": [
+          "revision",
+          "action",
+          "actor",
+          "created_at",
+          "changes"
+        ],
+        "type": "object"
+      },
+      "PartyRevisionActor": {
+        "properties": {
+          "subject": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "subject"
+        ],
+        "type": "object"
+      },
+      "PartyRevisionChange": {
+        "properties": {
+          "after": {
+            "description": "Value after the change; null when now empty."
+          },
+          "before": {
+            "description": "Value before the change; null when empty."
+          },
+          "field": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "field",
+          "before",
+          "after"
+        ],
+        "type": "object"
+      },
+      "PartyRole": {
+        "enum": [
+          "staff",
+          "supplier",
+          "customer",
+          "landlord",
+          "owner",
+          "courier",
+          "authority"
+        ],
+        "type": "string"
+      },
+      "PartyRoleInput": {
+        "properties": {
+          "role": {
+            "$ref": "#/components/schemas/PartyRole"
+          },
+          "since": {
+            "format": "date",
+            "type": "string"
+          },
+          "until": {
+            "format": "date",
+            "type": "string"
+          }
+        },
+        "required": [
+          "role"
+        ],
+        "type": "object"
+      },
+      "PartyRoleRecord": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "party_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "role": {
+            "$ref": "#/components/schemas/PartyRole"
+          },
+          "since": {
+            "format": "date",
+            "type": "string"
+          },
+          "until": {
+            "format": "date",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "party_id",
+          "role",
+          "created_at"
         ],
         "type": "object"
       },
@@ -6173,6 +6753,96 @@
         },
         "required": [
           "min_threshold"
+        ],
+        "type": "object"
+      },
+      "UpdatePartyEngagementInput": {
+        "properties": {
+          "ends_on": {
+            "format": "date",
+            "type": "string"
+          },
+          "insurance_number": {
+            "type": "string"
+          },
+          "insured": {
+            "type": "boolean"
+          },
+          "is_active": {
+            "type": "boolean"
+          },
+          "label": {
+            "type": "string"
+          },
+          "position": {
+            "type": "string"
+          },
+          "site_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "starts_on": {
+            "format": "date",
+            "type": "string"
+          },
+          "type": {
+            "$ref": "#/components/schemas/PartyEngagementType"
+          }
+        },
+        "type": "object"
+      },
+      "UpdatePartyInput": {
+        "properties": {
+          "description": {
+            "type": "string"
+          },
+          "display_name": {
+            "type": "string"
+          },
+          "economic_code": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "expected_version": {
+            "minimum": 1,
+            "type": "integer"
+          },
+          "extras": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "first_name": {
+            "type": "string"
+          },
+          "is_active": {
+            "type": "boolean"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/PartyKind"
+          },
+          "last_name": {
+            "type": "string"
+          },
+          "legal_name": {
+            "type": "string"
+          },
+          "mobile": {
+            "type": "string"
+          },
+          "national_code": {
+            "type": "string"
+          },
+          "national_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "expected_version"
         ],
         "type": "object"
       },
@@ -11126,6 +11796,938 @@
         },
         "summary": "List the organizations the signed-in Orbit account belongs to"
       }
+    },
+    "/api/v1/parties": {
+      "get": {
+        "operationId": "listParties",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Search"
+          },
+          {
+            "in": "query",
+            "name": "role",
+            "schema": {
+              "enum": [
+                "staff",
+                "supplier",
+                "customer",
+                "landlord",
+                "owner",
+                "courier",
+                "authority"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "kind",
+            "schema": {
+              "enum": [
+                "person",
+                "organization"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/SiteId"
+          },
+          {
+            "$ref": "#/components/parameters/IncludeInactive"
+          },
+          {
+            "$ref": "#/components/parameters/Page"
+          },
+          {
+            "$ref": "#/components/parameters/PageSize"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartyPage"
+                }
+              }
+            },
+            "description": "Party directory page"
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Invalid filter or pagination"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Insufficient permission"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "List parties in the organization directory (requires parties.read)"
+      },
+      "post": {
+        "operationId": "createParty",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreatePartyInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Party"
+                }
+              }
+            },
+            "description": "Created party"
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Invalid party fields"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Insufficient permission"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Site not found (site_not_found)"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Create a party in the organization directory (requires parties.write)"
+      }
+    },
+    "/api/v1/parties/export.csv": {
+      "get": {
+        "operationId": "exportPartiesCsv",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Search"
+          },
+          {
+            "in": "query",
+            "name": "role",
+            "schema": {
+              "enum": [
+                "staff",
+                "supplier",
+                "customer",
+                "landlord",
+                "owner",
+                "courier",
+                "authority"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "kind",
+            "schema": {
+              "enum": [
+                "person",
+                "organization"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/SiteId"
+          },
+          {
+            "$ref": "#/components/parameters/IncludeInactive"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "CSV export"
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Invalid filter"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Insufficient permission"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Export matching parties as UTF-8 CSV with sensitive fields masked unless parties.sensitive.read"
+      }
+    },
+    "/api/v1/parties/{id}": {
+      "get": {
+        "operationId": "getParty",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Party"
+                }
+              }
+            },
+            "description": "Party details"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Insufficient permission"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Party not found (party_not_found)"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Get a party by id with roles, payment details and engagements (requires parties.read)"
+      },
+      "parameters": [
+        {
+          "in": "path",
+          "name": "id",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "type": "string"
+          }
+        }
+      ],
+      "patch": {
+        "operationId": "updateParty",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdatePartyInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Party"
+                }
+              }
+            },
+            "description": "Updated party"
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Invalid party body"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Insufficient permission"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Party not found (party_not_found)"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Version conflict (version_conflict)"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Update mutable party attributes under optimistic concurrency (requires parties.write)"
+      }
+    },
+    "/api/v1/parties/{id}/engagements": {
+      "get": {
+        "operationId": "listPartyEngagements",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IncludeInactive"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PartyEngagement"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Party engagements"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Insufficient permission"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Party not found (party_not_found)"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "List engagements for a party within the caller's site scope (requires parties.read)"
+      },
+      "parameters": [
+        {
+          "in": "path",
+          "name": "id",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "type": "string"
+          }
+        }
+      ],
+      "post": {
+        "operationId": "addPartyEngagement",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PartyEngagementInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartyEngagement"
+                }
+              }
+            },
+            "description": "Created engagement"
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Invalid engagement"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Insufficient permission"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Party or site not found"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Create an engagement on a party (requires parties.write)"
+      }
+    },
+    "/api/v1/parties/{id}/engagements/{engagementId}": {
+      "parameters": [
+        {
+          "in": "path",
+          "name": "id",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        {
+          "in": "path",
+          "name": "engagementId",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "type": "string"
+          }
+        }
+      ],
+      "patch": {
+        "operationId": "updatePartyEngagement",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdatePartyEngagementInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartyEngagement"
+                }
+              }
+            },
+            "description": "Updated engagement"
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Invalid engagement"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Insufficient permission"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Engagement or site not found"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Update an engagement on a party (requires parties.write)"
+      }
+    },
+    "/api/v1/parties/{id}/link": {
+      "parameters": [
+        {
+          "in": "path",
+          "name": "id",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "type": "string"
+          }
+        }
+      ],
+      "post": {
+        "operationId": "linkPartyMember",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LinkPartyMemberInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Party"
+                }
+              }
+            },
+            "description": "Linked party"
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Invalid link input"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Insufficient permission"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Party not found (party_not_found)"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Party or subject already linked"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Explicitly link a party to an Orbit member subject (requires parties.write)"
+      }
+    },
+    "/api/v1/parties/{id}/merge": {
+      "parameters": [
+        {
+          "in": "path",
+          "name": "id",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "type": "string"
+          }
+        }
+      ],
+      "post": {
+        "operationId": "mergeParty",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MergePartyInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Party"
+                }
+              }
+            },
+            "description": "Merged target party"
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Invalid merge input"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Insufficient permission"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Party not found (party_not_found)"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Merge conflict (party_merge_conflict)"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Merge source_party_id into the target party (requires parties.merge)"
+      }
+    },
+    "/api/v1/parties/{id}/payment-details": {
+      "get": {
+        "operationId": "listPartyPaymentDetails",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IncludeInactive"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PartyPaymentDetail"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Party payment details"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Insufficient permission"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Party not found (party_not_found)"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "List payment details for a party (requires parties.read)"
+      },
+      "parameters": [
+        {
+          "in": "path",
+          "name": "id",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "type": "string"
+          }
+        }
+      ],
+      "post": {
+        "operationId": "addPartyPaymentDetail",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PartyPaymentDetailInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartyPaymentDetail"
+                }
+              }
+            },
+            "description": "Created payment detail"
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Invalid payment detail"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Insufficient permission"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Party not found (party_not_found)"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Add an immutable payment detail to a party (requires parties.payment_details.manage)"
+      }
+    },
+    "/api/v1/parties/{id}/payment-details/{detailId}": {
+      "parameters": [
+        {
+          "in": "path",
+          "name": "id",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        {
+          "in": "path",
+          "name": "detailId",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "type": "string"
+          }
+        }
+      ],
+      "put": {
+        "operationId": "replacePartyPaymentDetail",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PartyPaymentDetailInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartyPaymentDetail"
+                }
+              }
+            },
+            "description": "Replacement payment detail"
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Invalid payment detail"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Insufficient permission"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Payment detail not found"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Payment detail already inactive"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Deactivate an existing payment detail and insert a replacement row (requires parties.payment_details.manage)"
+      }
+    },
+    "/api/v1/parties/{id}/payment-details/{detailId}/deactivate": {
+      "parameters": [
+        {
+          "in": "path",
+          "name": "id",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        {
+          "in": "path",
+          "name": "detailId",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "type": "string"
+          }
+        }
+      ],
+      "post": {
+        "operationId": "deactivatePartyPaymentDetail",
+        "responses": {
+          "204": {
+            "description": "Payment detail deactivated"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Insufficient permission"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Payment detail not found"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Payment detail already inactive"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Deactivate a payment detail without deleting its history (requires parties.payment_details.manage)"
+      }
+    },
+    "/api/v1/parties/{id}/revisions": {
+      "get": {
+        "operationId": "listPartyRevisions",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PartyRevision"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Party revisions"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Insufficient permission"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Party not found (party_not_found)"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "List immutable revisions of a party (requires parties.read)"
+      },
+      "parameters": [
+        {
+          "in": "path",
+          "name": "id",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "type": "string"
+          }
+        }
+      ]
+    },
+    "/api/v1/parties/{id}/revisions/{revision}": {
+      "get": {
+        "operationId": "getPartyRevision",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartyRevision"
+                }
+              }
+            },
+            "description": "Party revision"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Insufficient permission"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Revision not found (party_revision_not_found)"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Get one revision of a party (requires parties.read)"
+      },
+      "parameters": [
+        {
+          "in": "path",
+          "name": "id",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        {
+          "in": "path",
+          "name": "revision",
+          "required": true,
+          "schema": {
+            "minimum": 1,
+            "type": "integer"
+          }
+        }
+      ]
+    },
+    "/api/v1/parties/{id}/roles": {
+      "parameters": [
+        {
+          "in": "path",
+          "name": "id",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "type": "string"
+          }
+        }
+      ],
+      "post": {
+        "operationId": "addPartyRole",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PartyRoleInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartyRoleRecord"
+                }
+              }
+            },
+            "description": "Added role"
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Invalid role"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Insufficient permission"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Party not found (party_not_found)"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Add a role to a party (requires parties.write)"
+      }
+    },
+    "/api/v1/parties/{id}/roles/{role}": {
+      "delete": {
+        "operationId": "removePartyRole",
+        "responses": {
+          "204": {
+            "description": "Role removed"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Insufficient permission"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Party not found (party_not_found)"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Remove a role from a party (requires parties.write)"
+      },
+      "parameters": [
+        {
+          "in": "path",
+          "name": "id",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        {
+          "in": "path",
+          "name": "role",
+          "required": true,
+          "schema": {
+            "enum": [
+              "staff",
+              "supplier",
+              "customer",
+              "landlord",
+              "owner",
+              "courier",
+              "authority"
+            ],
+            "type": "string"
+          }
+        }
+      ]
     },
     "/api/v1/people/state": {
       "get": {
