@@ -6,6 +6,8 @@ const (
 	ExpenseNotFound               Code = "expense_not_found"
 	ExpenseRevisionNotFound       Code = "expense_revision_not_found"
 	ExpenseVersionConflict        Code = "expense_version_conflict"
+	ExpenseVoided                 Code = "expense_voided"
+	ExpenseHasActivePayments      Code = "expense_has_active_payments"
 	ExpenseFileNotFound           Code = "expense_file_not_found"
 	ExpenseCategoryIDRequired     Code = "expense_category_id_required"
 	ExpenseInvalidTitle           Code = "expense_invalid_title"
@@ -51,6 +53,8 @@ var expensesCodes = []Code{
 	ExpenseNotFound,
 	ExpenseRevisionNotFound,
 	ExpenseVersionConflict,
+	ExpenseVoided,
+	ExpenseHasActivePayments,
 	ExpenseFileNotFound,
 	ExpenseCategoryIDRequired,
 	ExpenseInvalidTitle,

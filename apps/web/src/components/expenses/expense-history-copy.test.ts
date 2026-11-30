@@ -52,6 +52,7 @@ describe("revision action labels", () => {
       restored: "expenseHistoryActionRestored",
       payment_recorded: "expenseHistoryActionPaymentRecorded",
       payment_voided: "expenseHistoryActionPaymentVoided",
+      voided: "expenseHistoryActionVoided",
     });
   });
 
@@ -61,6 +62,7 @@ describe("revision action labels", () => {
       "updated",
       "payment_recorded",
       "payment_voided",
+      "voided",
     ] as const) {
       assert.equal(
         revisionActionText({ action, restored_from: null }, ctx),

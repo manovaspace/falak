@@ -216,7 +216,7 @@ func (a *ExpenseCreationApplication) Create(ctx context.Context, input CreateExp
 		Extras: input.Extras, Lines: input.Lines,
 		CreationKey: creationKey, CreationHash: creationHash,
 	}); err != nil {
-		if errors.Is(err, planlimits.ErrLimitReached) {
+		if errors.Is(err, planlimits.ErrLimitReached) || errors.Is(err, ErrPeriodClosed) {
 			return Expense{}, err
 		}
 		if errors.Is(err, errExpenseCreationKeyTaken) {

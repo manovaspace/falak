@@ -9,9 +9,12 @@ import (
 	"strings"
 	"time"
 
+	"github.com/gofiber/fiber/v3"
 	"github.com/google/uuid"
+	"github.com/manovaspace/falak/apps/api/internal/modules/identity"
 	"github.com/manovaspace/falak/apps/api/internal/platform/database"
 	"github.com/manovaspace/falak/apps/api/internal/platform/revisions"
+	authorization "github.com/manovaspace/orbit-auth/authorization"
 	"github.com/manovaspace/orbit-auth/tenancy"
 )
 
@@ -252,119 +255,43 @@ func updateFromSnapshot(snapshot expenseSnapshot) (ExpenseUpdate, error) {
 	return update, nil
 }
 
-// revisionRow is one revision as written to expenses.expense_revisions.
-type revisionRow struct {
-	Revision     int
-	Parent       *int
-	RestoredFrom *int
-	Action       string
-	Actor        string
-	CreatedAt    *time.Time
-	Changes      []revisions.Change
-	Details      map[string]any
-	Snapshot     map[string]any
+// expenseRecorder manages optimistic row locking, diffing, revision insertion,
+// and version bumping on expenses.expenses and expenses.expense_revisions.
+var expenseRecorder = mustExpenseRecorder()
+
+func mustExpenseRecorder() *revisions.Recorder {
+	rec, err := revisions.NewRecorder(revisions.Config{
+		EntityTable:         "expenses.expenses",
+		RevisionTable:       "expenses.expense_revisions",
+		EntityIDColumn:      "expense_id",
+		BaselineActorColumn: "uploader_subject",
+		StatusColumn:        "record_status",
+		ExcludedStatuses:    []string{"draft"},
+		TerminalStatuses:    []string{"void"},
+	})
+	if err != nil {
+		panic(err)
+	}
+	return rec
 }
 
-// insertRevision writes one revision row inside tx. A nil CreatedAt takes the
-// database clock; the baseline revision passes the expense's creation time.
-func insertRevision(ctx context.Context, tx *sql.Tx, orgID, expenseID uuid.UUID, row revisionRow) error {
-	snapshot, err := json.Marshal(row.Snapshot)
-	if err != nil {
+func mapRecorderError(err error) error {
+	switch {
+	case errors.Is(err, revisions.ErrEntityNotFound):
+		return ErrExpenseNotFound
+	case errors.Is(err, revisions.ErrTerminalState):
+		return ErrExpenseVoided
+	case errors.Is(err, revisions.ErrVersionConflict):
+		return ErrExpenseVersionConflict
+	default:
 		return err
 	}
-	changes := row.Changes
-	if changes == nil {
-		changes = []revisions.Change{}
-	}
-	changesJSON, err := json.Marshal(changes)
-	if err != nil {
-		return err
-	}
-	var details sql.NullString
-	if row.Details != nil {
-		encoded, err := json.Marshal(row.Details)
-		if err != nil {
-			return err
-		}
-		details = sql.NullString{String: string(encoded), Valid: true}
-	}
-	var createdAt sql.NullTime
-	if row.CreatedAt != nil {
-		createdAt = sql.NullTime{Time: *row.CreatedAt, Valid: true}
-	}
-	_, err = tx.ExecContext(ctx, `INSERT INTO expenses.expense_revisions(id,org_id,expense_id,revision,parent_revision,restored_from,action,actor_subject,created_at,snapshot,changes,details) VALUES($1,$2,$3,$4,$5,$6,$7,$8,COALESCE($9,now()),$10,$11,$12)`,
-		uuid.New(), orgID, expenseID, row.Revision, optionalInt(row.Parent), optionalInt(row.RestoredFrom),
-		row.Action, row.Actor, createdAt, string(snapshot), string(changesJSON), details)
-	return err
-}
-
-// optionalInt binds a nullable integer: nil is NULL.
-func optionalInt(value *int) any {
-	if value == nil {
-		return nil
-	}
-	return *value
-}
-
-// revisionEntry is one revision appended to a expense's history.
-type revisionEntry struct {
-	Action       string
-	RestoredFrom *int
-	Actor        string
-	Changes      []revisions.Change
-	Details      map[string]any
-	// Snapshot is the expense's state after the action.
-	Snapshot map[string]any
-}
-
-// appendRevision appends the next revision of a expense inside tx and sets the
-// expense's version to it. The caller holds the expense's row lock. A expense
-// with no revision rows gets a baseline first (revision 1, created, the uploader,
-// the expense's creation time, and before, the state before this change), so
-// every version the expense has reached has a row. The new revision is the
-// version plus one and its parent is the version it replaced.
-func appendRevision(ctx context.Context, tx *sql.Tx, orgID, expenseID uuid.UUID, before map[string]any, entry revisionEntry) (int, error) {
-	var version int
-	var uploader string
-	var createdAt time.Time
-	err := tx.QueryRowContext(ctx, `SELECT version,uploader_subject,created_at FROM expenses.expenses WHERE org_id=$1 AND id=$2 AND record_status='posted'`, orgID, expenseID).Scan(&version, &uploader, &createdAt)
-	if errors.Is(err, sql.ErrNoRows) {
-		return 0, ErrExpenseNotFound
-	}
-	if err != nil {
-		return 0, err
-	}
-	var rows int
-	if err := tx.QueryRowContext(ctx, `SELECT count(*) FROM expenses.expense_revisions WHERE org_id=$1 AND expense_id=$2`, orgID, expenseID).Scan(&rows); err != nil {
-		return 0, err
-	}
-	if rows == 0 {
-		baselineTime := createdAt
-		if err := insertRevision(ctx, tx, orgID, expenseID, revisionRow{
-			Revision: 1, Action: revisions.ActionCreated, Actor: uploader, CreatedAt: &baselineTime,
-			Snapshot: before,
-		}); err != nil {
-			return 0, err
-		}
-	}
-	next := version + 1
-	parent := version
-	if err := insertRevision(ctx, tx, orgID, expenseID, revisionRow{
-		Revision: next, Parent: &parent, RestoredFrom: entry.RestoredFrom, Action: entry.Action,
-		Actor: entry.Actor, Changes: entry.Changes, Details: entry.Details, Snapshot: entry.Snapshot,
-	}); err != nil {
-		return 0, err
-	}
-	if _, err := tx.ExecContext(ctx, `UPDATE expenses.expenses SET version=$3 WHERE org_id=$1 AND id=$2`, orgID, expenseID, next); err != nil {
-		return 0, err
-	}
-	return next, nil
 }
 
 // loadExpenseStateTx reads a expense's editable state inside tx, with its lines.
 // It never uses the pool, so it is safe under a expense lock on a one-connection pool.
 func loadExpenseStateTx(ctx context.Context, tx *sql.Tx, orgID, expenseID uuid.UUID) (Expense, error) {
-	item, _, err := scanExpense(tx.QueryRowContext(ctx, expenseSelect+` WHERE r.org_id=$1 AND r.id=$2 AND r.record_status='posted'`, orgID, expenseID))
+	item, _, err := scanExpense(tx.QueryRowContext(ctx, expenseSelect+` WHERE r.org_id=$1 AND r.id=$2 AND r.record_status IN ('posted','void')`, orgID, expenseID))
 	if errors.Is(err, sql.ErrNoRows) {
 		return Expense{}, ErrExpenseNotFound
 	}
@@ -502,9 +429,7 @@ func (s *PostgresStore) RestoreRevision(ctx context.Context, input RestoreInput)
 		return err
 	}
 	defer func() { _ = tx.Rollback() }()
-	if _, err := applyExpenseUpdate(ctx, tx, orgID, edit, revisionEntry{
-		Action: revisions.ActionRestored, RestoredFrom: &restoredFrom, Actor: input.Actor,
-	}); err != nil {
+	if _, err := s.applyExpenseUpdate(ctx, tx, orgID, edit, revisions.ActionRestored, &restoredFrom); err != nil {
 		return err
 	}
 	return tx.Commit()
@@ -516,7 +441,7 @@ func (s *PostgresStore) RestoreRevision(ctx context.Context, input RestoreInput)
 func (s *PostgresStore) expenseBaseline(ctx context.Context, orgID, expenseID uuid.UUID) (string, time.Time, error) {
 	var uploader string
 	var createdAt time.Time
-	err := s.db.QueryRowContext(ctx, `SELECT uploader_subject,created_at FROM expenses.expenses WHERE org_id=$1 AND id=$2 AND record_status='posted'`, orgID, expenseID).Scan(&uploader, &createdAt)
+	err := s.db.QueryRowContext(ctx, `SELECT uploader_subject,created_at FROM expenses.expenses WHERE org_id=$1 AND id=$2 AND record_status IN ('posted','void')`, orgID, expenseID).Scan(&uploader, &createdAt)
 	if errors.Is(err, sql.ErrNoRows) {
 		return "", time.Time{}, ErrExpenseNotFound
 	}
@@ -627,4 +552,130 @@ func (s *PostgresStore) revisionWithName(ctx context.Context, item Revision) (Re
 		return Revision{}, err
 	}
 	return items[0], nil
+}
+
+// Sensitive-field masking rules (ADR-053, ADR-083, ADR-089).
+// Note: these two permissions are not yet in the catalog, so only revision
+// reads are masked until parties (M2) and payroll add them; record reads stay
+// unmasked so an edit never writes a masked value back.
+const (
+	permPeoplePayrollRead    = authorization.Permission("people.payroll.read")
+	permPartiesSensitiveRead = authorization.Permission("parties.sensitive.read")
+)
+
+var payrollSensitiveFieldRules = map[string]revisions.MaskMode{
+	"salary":        revisions.MaskRedact,
+	"base_wage":     revisions.MaskRedact,
+	"net_pay":       revisions.MaskRedact,
+	"payslip_id":    revisions.MaskRedact,
+	"allowances":    revisions.MaskRedact,
+	"deductions":    revisions.MaskRedact,
+	"kpi_bonus":     revisions.MaskRedact,
+	"employee_id":   revisions.MaskRedact,
+	"employee_name": revisions.MaskRedact,
+}
+
+var payrollDocumentFieldRules = map[string]revisions.MaskMode{
+	"amount":             revisions.MaskRedact,
+	"entered_amount":     revisions.MaskRedact,
+	"amount_minor_units": revisions.MaskRedact,
+	"unit_price":         revisions.MaskRedact,
+	"total_price":        revisions.MaskRedact,
+	"title":              revisions.MaskRedact,
+	"notes":              revisions.MaskRedact,
+	"description":        revisions.MaskRedact,
+}
+
+var partySensitiveFieldRules = map[string]revisions.MaskMode{
+	"national_code": revisions.MaskLast4,
+	"card_number":   revisions.MaskLast4,
+	"iban":          revisions.MaskLast4,
+}
+
+func canUnmaskPayroll(c fiber.Ctx) bool {
+	return identity.HasPermission(c, permPeoplePayrollRead) || identity.HasPermission(c, identity.PermPeopleManage)
+}
+
+func canUnmaskPartySensitive(c fiber.Ctx) bool {
+	return identity.HasPermission(c, permPartiesSensitiveRead)
+}
+
+func mapSignalsPayroll(m map[string]any) bool {
+	if len(m) == 0 {
+		return false
+	}
+	if src, ok := m["source_module"].(string); ok && strings.EqualFold(strings.TrimSpace(src), "people") {
+		return true
+	}
+	if flag, ok := m["is_payroll"].(bool); ok && flag {
+		return true
+	}
+	if runID, ok := m["payroll_run_id"]; ok && runID != nil {
+		return true
+	}
+	return false
+}
+
+func isPayrollExpense(item Expense) bool {
+	return mapSignalsPayroll(item.Extras)
+}
+
+func isPayrollRevision(item Revision, expenseIsPayroll bool) bool {
+	if expenseIsPayroll {
+		return true
+	}
+	if mapSignalsPayroll(item.Details) {
+		return true
+	}
+	if item.Snapshot != nil {
+		if extras, ok := item.Snapshot["extras"].(map[string]any); ok && mapSignalsPayroll(extras) {
+			return true
+		}
+	}
+	for _, ch := range item.Changes {
+		if ch.Field != "extras" {
+			continue
+		}
+		if before, ok := ch.Before.(map[string]any); ok && mapSignalsPayroll(before) {
+			return true
+		}
+		if after, ok := ch.After.(map[string]any); ok && mapSignalsPayroll(after) {
+			return true
+		}
+	}
+	return false
+}
+
+func maskRulesForCaller(c fiber.Ctx, payrollDoc bool) map[string]revisions.MaskMode {
+	var sets []map[string]revisions.MaskMode
+	if !canUnmaskPayroll(c) {
+		sets = append(sets, payrollSensitiveFieldRules)
+		if payrollDoc {
+			sets = append(sets, payrollDocumentFieldRules)
+		}
+	}
+	if !canUnmaskPartySensitive(c) {
+		sets = append(sets, partySensitiveFieldRules)
+	}
+	if len(sets) == 0 {
+		return nil
+	}
+	return revisions.MergeMaskRules(sets...)
+}
+
+func maskRevisionForCaller(c fiber.Ctx, item Revision, expenseIsPayroll bool) Revision {
+	rules := maskRulesForCaller(c, isPayrollRevision(item, expenseIsPayroll))
+	if len(rules) == 0 {
+		return item
+	}
+	if item.Snapshot != nil {
+		item.Snapshot = revisions.MaskMap(item.Snapshot, rules)
+	}
+	if len(item.Changes) > 0 {
+		item.Changes = revisions.MaskChanges(item.Changes, rules)
+	}
+	if item.Details != nil {
+		item.Details = revisions.MaskMap(item.Details, rules)
+	}
+	return item
 }
