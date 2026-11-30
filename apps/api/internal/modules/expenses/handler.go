@@ -83,6 +83,9 @@ type Expense struct {
 	MediaType        *string        `json:"media_type"`
 	FileSize         *int64         `json:"file_size"`
 	CreatedAt        time.Time      `json:"created_at"`
+	VoidedAt         *time.Time     `json:"voided_at,omitempty"`
+	VoidedBySubject  *string        `json:"voided_by_subject,omitempty"`
+	VoidReason       *string        `json:"void_reason,omitempty"`
 }
 
 // ExpenseLine is one relational line item on an expense. The table exists for
@@ -133,6 +136,7 @@ func (h Handler) RegisterRoutes(api fiber.Router) {
 	api.Get("/expenses/:id/revisions", historyRead, h.listRevisions)
 	api.Get("/expenses/:id/revisions/:revision", historyRead, h.getRevision)
 	api.Post("/expenses/:id/revisions/:revision/restore", historyRestore, h.restoreRevision)
+	api.Post("/expenses/:id/void", write, h.voidExpense)
 	api.Get("/expenses/:id/file", read, h.download)
 	api.Get("/expenses/:id", read, h.get)
 	api.Put("/expenses/:id", write, h.update)
@@ -449,6 +453,8 @@ func (h Handler) create(c fiber.Ctx) error {
 			return apierr.New(fiber.StatusBadRequest, apierr.PaymentInvalidIdempotencyKey, err.Error())
 		case ErrIdempotencyKeyConflict:
 			return apierr.New(fiber.StatusConflict, apierr.PaymentIdempotencyKeyConflict, err.Error())
+		case ErrPeriodClosed:
+			return apierr.New(fiber.StatusForbidden, apierr.PeriodClosed, err.Error())
 		default:
 			return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to save expense metadata")
 		}
@@ -770,6 +776,12 @@ func paymentError(err error, fallback string) error {
 		return apierr.New(fiber.StatusNotFound, apierr.ExpenseNotFound, err.Error())
 	case errors.Is(err, ErrExpenseVersionConflict):
 		return apierr.New(fiber.StatusConflict, apierr.ExpenseVersionConflict, err.Error())
+	case errors.Is(err, ErrExpenseVoided):
+		return apierr.New(fiber.StatusConflict, apierr.ExpenseVoided, err.Error())
+	case errors.Is(err, ErrExpenseHasActivePayments):
+		return apierr.New(fiber.StatusConflict, apierr.ExpenseHasActivePayments, err.Error())
+	case errors.Is(err, ErrPeriodClosed):
+		return apierr.New(fiber.StatusForbidden, apierr.PeriodClosed, err.Error())
 	case errors.Is(err, ErrRevisionNotFound):
 		return apierr.New(fiber.StatusNotFound, apierr.ExpenseRevisionNotFound, err.Error())
 	case errors.Is(err, errExpenseAccountRequired):
@@ -891,6 +903,9 @@ func (h Handler) update(c fiber.Ctx) error {
 	}
 	if err := requireSitePermission(c, current.SiteID, identity.PermFinanceEntriesWrite); err != nil {
 		return err
+	}
+	if current.RecordStatus == "void" {
+		return apierr.New(fiber.StatusConflict, apierr.ExpenseVoided, ErrExpenseVoided.Error())
 	}
 	title := current.Title
 	if request.Title != nil {
@@ -1044,6 +1059,54 @@ func (h Handler) update(c fiber.Ctx) error {
 	})
 	if err != nil {
 		return paymentError(err, "unable to update expense")
+	}
+	updated, _, err := h.find(c)
+	if err != nil {
+		return err
+	}
+	return c.JSON(updated)
+}
+
+func (h Handler) voidExpense(c fiber.Ctx) error {
+	id, err := uuid.Parse(c.Params("id"))
+	if err != nil {
+		return apierr.New(fiber.StatusBadRequest, apierr.InvalidID, "invalid expense ID")
+	}
+	var request struct {
+		Reason          string `json:"reason"`
+		ExpectedVersion *int   `json:"expected_version"`
+	}
+	if len(bytes.TrimSpace(c.Body())) > 0 {
+		if err := c.Bind().Body(&request); err != nil {
+			return apierr.New(fiber.StatusBadRequest, apierr.InvalidBody, "invalid void body")
+		}
+	}
+	if err := checkExpectedVersion(request.ExpectedVersion); err != nil {
+		return err
+	}
+	reason := optionalTrim(request.Reason)
+	if reason != nil {
+		if length := utf8.RuneCountInString(*reason); length < 3 || length > 200 {
+			return apierr.New(fiber.StatusBadRequest, apierr.InvalidReason, errVoidReason.Error())
+		}
+	}
+	current, _, err := h.find(c)
+	if err != nil {
+		return err
+	}
+	if err := requireSitePermission(c, current.SiteID, identity.PermFinanceEntriesWrite); err != nil {
+		return err
+	}
+	if current.RecordStatus == "void" {
+		return apierr.New(fiber.StatusConflict, apierr.ExpenseVoided, ErrExpenseVoided.Error())
+	}
+	if err := h.Store.VoidExpense(c.Context(), VoidExpenseInput{
+		ID:              id,
+		ExpectedVersion: request.ExpectedVersion,
+		Actor:           identity.Subject(c),
+		Reason:          reason,
+	}); err != nil {
+		return paymentError(err, "unable to void expense")
 	}
 	updated, _, err := h.find(c)
 	if err != nil {
@@ -1384,6 +1447,10 @@ func (h Handler) listRevisions(c fiber.Ctx) error {
 	if err != nil {
 		return revisionError(err, "unable to load expense history")
 	}
+	payrollDoc := isPayrollExpense(current)
+	for i := range items {
+		items[i] = maskRevisionForCaller(c, items[i], payrollDoc)
+	}
 	return c.JSON(pagination.Result[Revision]{Items: items, Page: page.Page, PageSize: page.PageSize, Total: total})
 }
 
@@ -1408,7 +1475,7 @@ func (h Handler) getRevision(c fiber.Ctx) error {
 	if err != nil {
 		return revisionError(err, "unable to load expense revision")
 	}
-	return c.JSON(item)
+	return c.JSON(maskRevisionForCaller(c, item, isPayrollExpense(current)))
 }
 
 // restoreRevision makes the expense match an earlier revision. The restored
@@ -1440,6 +1507,9 @@ func (h Handler) restoreRevision(c fiber.Ctx) error {
 	}
 	if err := requireSitePermission(c, current.SiteID, identity.PermFinanceHistoryRestore); err != nil {
 		return err
+	}
+	if current.RecordStatus == "void" {
+		return apierr.New(fiber.StatusConflict, apierr.ExpenseVoided, ErrExpenseVoided.Error())
 	}
 	target, err := h.Store.Revision(c.Context(), id.String(), revision)
 	if err != nil {

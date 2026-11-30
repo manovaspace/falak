@@ -749,6 +749,7 @@
               "expense_category_unavailable",
               "expense_field_config_invalid",
               "expense_file_not_found",
+              "expense_has_active_payments",
               "expense_invalid_account_id",
               "expense_invalid_category_id",
               "expense_invalid_extras",
@@ -763,6 +764,7 @@
               "expense_revision_not_found",
               "expense_total_below_paid",
               "expense_version_conflict",
+              "expense_voided",
               "file_required",
               "file_too_large",
               "forbidden",
@@ -866,6 +868,7 @@
               "payment_invalid_note",
               "payment_invalid_reference",
               "payment_not_found",
+              "period_closed",
               "permission_required",
               "plan_limit_reached",
               "plan_not_found",
@@ -1108,7 +1111,8 @@
           "record_status": {
             "enum": [
               "draft",
-              "posted"
+              "posted",
+              "void"
             ],
             "type": "string"
           },
@@ -1153,6 +1157,27 @@
             "description": "Revision number of the latest revision; send it back as expected_version to refuse a stale edit",
             "minimum": 1,
             "type": "integer"
+          },
+          "void_reason": {
+            "maxLength": 200,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "voided_at": {
+            "description": "Set when the posted expense was voided",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "voided_by_subject": {
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
@@ -2128,7 +2153,8 @@
               "updated",
               "restored",
               "payment_recorded",
-              "payment_voided"
+              "payment_voided",
+              "voided"
             ],
             "type": "string"
           },
@@ -6017,6 +6043,22 @@
         ],
         "type": "object"
       },
+      "VoidExpenseInput": {
+        "properties": {
+          "expected_version": {
+            "description": "Current version the void starts from; refused with expense_version_conflict (409) when stale",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "reason": {
+            "description": "Optional reason the posted expense is voided",
+            "maxLength": 200,
+            "minLength": 3,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "VoidExpensePaymentInput": {
         "properties": {
           "reason": {
@@ -8750,6 +8792,69 @@
           }
         },
         "summary": "Restore a expense to an earlier revision (requires expenses.history.restore)"
+      }
+    },
+    "/api/v1/expenses/{id}/void": {
+      "parameters": [
+        {
+          "in": "path",
+          "name": "id",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "type": "string"
+          }
+        }
+      ],
+      "post": {
+        "description": "Marks a posted expense as terminal void and appends a voided revision as its last revision. Voided expenses cannot be edited, restored, paid, or voided again.",
+        "operationId": "voidExpense",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VoidExpenseInput"
+              }
+            }
+          },
+          "required": false
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Expense"
+                }
+              }
+            },
+            "description": "The voided expense."
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Invalid ID",
+            "expected_version": null,
+            "or void reason outside 3-200 characters": null
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Insufficient permission or closed fiscal period (period_closed)"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Expense not found"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiError",
+            "active payments exist (expense_has_active_payments)": null,
+            "description": "Stale expected_version (expense_version_conflict)",
+            "or expense is already voided (expense_voided)": null
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Void a posted expense (requires finance.entries.write)"
       }
     },
     "/api/v1/iam/assignments": {

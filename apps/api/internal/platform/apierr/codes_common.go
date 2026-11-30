@@ -52,6 +52,7 @@ const (
 	OptionalFieldRequired Code = "optional_field_required"
 	InvalidOptionalField  Code = "invalid_optional_field"
 	InvalidDisplayName    Code = "invalid_display_name"
+	PeriodClosed          Code = "period_closed"
 )
 
 var commonCodes = []Code{
@@ -103,4 +104,5 @@ var commonCodes = []Code{
 	OptionalFieldRequired,
 	InvalidOptionalField,
 	InvalidDisplayName,
+	PeriodClosed,
 }

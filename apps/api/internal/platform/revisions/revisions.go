@@ -21,6 +21,7 @@ const (
 	ActionRestored        = "restored"
 	ActionPaymentRecorded = "payment_recorded"
 	ActionPaymentVoided   = "payment_voided"
+	ActionVoided          = "voided"
 )
 
 // Change is one field that differs between two snapshots. Before and After are

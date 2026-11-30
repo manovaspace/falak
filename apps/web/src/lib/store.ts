@@ -121,6 +121,8 @@ export type Expense = {
   id: string;
   /** Revision of the latest change; sent back as expected_version when editing. */
   version: number;
+  /** Lifecycle status: draft, posted, or terminal void. */
+  recordStatus?: "draft" | "posted" | "void";
   title?: string;
   categoryId: string;
   categoryNameFA?: string;

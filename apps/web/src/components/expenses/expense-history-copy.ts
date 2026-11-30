@@ -51,6 +51,7 @@ export const REVISION_ACTION_LABEL_KEYS: Record<
   restored: "expenseHistoryActionRestored",
   payment_recorded: "expenseHistoryActionPaymentRecorded",
   payment_voided: "expenseHistoryActionPaymentVoided",
+  voided: "expenseHistoryActionVoided",
 };
 
 /** Label for a field of the snapshot or a change; unknown fields use the generic label. */

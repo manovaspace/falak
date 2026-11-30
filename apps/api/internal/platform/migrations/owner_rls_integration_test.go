@@ -201,6 +201,7 @@ func TestMigrationsAfter57RunAsNonSuperuserOwnerWithoutBypassRLS(t *testing.T) {
 		"identity.roles",
 		"expenses.expenses",
 		"expenses.expense_payments",
+		"expenses.expense_revisions",
 		"expenses.expense_audit",
 	} {
 		var rlsEnabled, rlsForced bool

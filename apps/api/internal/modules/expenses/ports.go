@@ -2,6 +2,8 @@ package expenses
 
 import (
 	"context"
+	"database/sql"
+	"time"
 
 	"github.com/google/uuid"
 )
@@ -26,4 +28,31 @@ type ItemPort interface {
 // reading structure tables directly (ADR-052, ADR-080).
 type SiteReader interface {
 	StructureSiteExists(ctx context.Context, id uuid.UUID) (bool, error)
+}
+
+// PeriodChecker reports whether an instant falls in a closed fiscal period for
+// the organization (ADR-088). Until M8 adds fiscal periods, a nil checker
+// treats every period as open.
+type PeriodChecker interface {
+	IsPeriodClosed(ctx context.Context, orgID uuid.UUID, at time.Time) (bool, error)
+}
+
+// LedgerRepostEvent carries the facts M8 (#460) needs to reverse the previous
+// journal entry and post the new one (or reverse on void) inside the same
+// database transaction as the revision.
+type LedgerRepostEvent struct {
+	OrgID     uuid.UUID
+	ExpenseID uuid.UUID
+	Action    string
+	Revision  int
+	Actor     string
+	Before    map[string]any
+	After     map[string]any
+}
+
+// LedgerReposter is the M8 (#460) seam invoked inside the write transaction
+// when a posted expense is edited, restored, or voided. A nil reposter is a
+// no-op until the ledger exists.
+type LedgerReposter interface {
+	RepostExpenseTx(ctx context.Context, tx *sql.Tx, event LedgerRepostEvent) error
 }

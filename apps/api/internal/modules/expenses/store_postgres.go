@@ -36,6 +36,12 @@ type PostgresStore struct {
 	// limits refuses an expense or a stored file the plan has no room for. nil
 	// admits every write; the production wiring always sets it (WithLimits).
 	limits planlimits.Limits
+	// periods checks whether a fiscal period is closed (M8 #460 seam). nil
+	// treats every period as open.
+	periods PeriodChecker
+	// reposter handles journal re-posting on edit/restore/void inside the same
+	// transaction (M8 #460 seam). nil is a no-op.
+	reposter LedgerReposter
 }
 
 func NewPostgresStore(db *sql.DB, identityClient Identity) *PostgresStore {
@@ -47,6 +53,39 @@ func NewPostgresStore(db *sql.DB, identityClient Identity) *PostgresStore {
 func (s *PostgresStore) WithLimits(limits planlimits.Limits) *PostgresStore {
 	s.limits = limits
 	return s
+}
+
+// WithPeriodChecker sets the fiscal period lock checker (M8 seam).
+func (s *PostgresStore) WithPeriodChecker(periods PeriodChecker) *PostgresStore {
+	s.periods = periods
+	return s
+}
+
+// WithLedgerReposter sets the journal re-posting hook (M8 seam).
+func (s *PostgresStore) WithLedgerReposter(reposter LedgerReposter) *PostgresStore {
+	s.reposter = reposter
+	return s
+}
+
+func (s *PostgresStore) isPeriodClosed(ctx context.Context, orgID uuid.UUID, at time.Time) error {
+	if s.periods == nil {
+		return nil
+	}
+	closed, err := s.periods.IsPeriodClosed(ctx, orgID, at)
+	if err != nil {
+		return err
+	}
+	if closed {
+		return ErrPeriodClosed
+	}
+	return nil
+}
+
+func (s *PostgresStore) repostTx(ctx context.Context, tx *sql.Tx, event LedgerRepostEvent) error {
+	if s.reposter == nil {
+		return nil
+	}
+	return s.reposter.RepostExpenseTx(ctx, tx, event)
 }
 
 // expensePaidLateral derives the paid Rial total once per expense so listing,
@@ -64,7 +103,7 @@ const expenseCountFrom = ` FROM expenses.expenses r JOIN expenses.expense_catego
 // a expense. A expense with no account or provider gets NULL names.
 const expenseReferenceJoins = ` LEFT JOIN expenses.accounts pa ON pa.org_id=r.org_id AND pa.id=r.account_id LEFT JOIN expenses.providers rc ON rc.org_id=r.org_id AND rc.id=r.provider_id`
 
-const expenseSelect = `SELECT r.id,r.title,r.category_id,c.name_fa,c.name_en,r.currency_code,r.denomination_code,r.entered_amount::text,r.amount_minor_units::text,r.quantity::text,r.quantity_unit,r.notes,r.purchase_at,r.uploader_subject,''::text,r.original_filename,r.media_type,r.file_size,r.created_at,r.object_key,r.due_on::text,COALESCE(pay.paid,0)::text,r.extras,r.account_id::text,pa.holder_name||' — '||pa.bank_name,r.provider_id::text,rc.name,r.version,r.record_status,r.site_id::text FROM expenses.expenses r JOIN expenses.expense_categories c ON c.org_id=r.org_id AND c.id=r.category_id` + expenseReferenceJoins + expensePaidLateral
+const expenseSelect = `SELECT r.id,r.title,r.category_id,c.name_fa,c.name_en,r.currency_code,r.denomination_code,r.entered_amount::text,r.amount_minor_units::text,r.quantity::text,r.quantity_unit,r.notes,r.purchase_at,r.uploader_subject,''::text,r.original_filename,r.media_type,r.file_size,r.created_at,r.object_key,r.due_on::text,COALESCE(pay.paid,0)::text,r.extras,r.account_id::text,pa.holder_name||' — '||pa.bank_name,r.provider_id::text,rc.name,r.version,r.record_status,r.site_id::text,r.voided_at,r.voided_by_subject,r.void_reason FROM expenses.expenses r JOIN expenses.expense_categories c ON c.org_id=r.org_id AND c.id=r.category_id` + expenseReferenceJoins + expensePaidLateral
 
 const paymentSelect = `SELECT p.id,p.expense_id,p.entered_amount::text,p.amount_minor_units::text,p.paid_at,p.recorded_at,p.method,p.reference,p.note,p.recorded_by_subject,''::text,p.voided_at,p.voided_by_subject,p.void_reason,COALESCE(p.request_hash,'')::text,p.site_id::text FROM expenses.expense_payments p`
 
@@ -370,6 +409,9 @@ func (s *PostgresStore) InsertExpense(ctx context.Context, input ExpenseInsert) 
 	if err != nil {
 		return err
 	}
+	if err := s.isPeriodClosed(ctx, orgID, input.PurchaseAt); err != nil {
+		return err
+	}
 	// The plan check runs before the write and counts under the subscription
 	// lock, so the expense and the file it stores are admitted or refused together.
 	if err := s.admitExpenseTx(ctx, tx, orgID, input.FileSize); err != nil {
@@ -419,10 +461,15 @@ func (s *PostgresStore) InsertExpense(ctx context.Context, input ExpenseInsert) 
 	if err != nil {
 		return err
 	}
-	if err := insertRevision(ctx, tx, orgID, expenseID, revisionRow{
-		Revision: 1, Action: revisions.ActionCreated, Actor: input.UploaderSubject, Snapshot: created,
+	if _, err := expenseRecorder.Record(ctx, tx, revisions.RecordInput{
+		OrgID:           orgID,
+		EntityID:        expenseID,
+		Action:          revisions.ActionCreated,
+		Actor:           input.UploaderSubject,
+		After:           created,
+		RecordUnchanged: true,
 	}); err != nil {
-		return err
+		return mapRecorderError(err)
 	}
 	expensePayload := metering.ExpensesCreatedPayload{
 		OrgID:     orgID.String(),
@@ -442,32 +489,23 @@ func (s *PostgresStore) UpdateExpense(ctx context.Context, update ExpenseUpdate)
 		return err
 	}
 	defer func() { _ = tx.Rollback() }()
-	if _, err := applyExpenseUpdate(ctx, tx, orgID, update, revisionEntry{
-		Action: revisions.ActionUpdated, Actor: update.Actor,
-	}); err != nil {
+	if _, err := s.applyExpenseUpdate(ctx, tx, orgID, update, revisions.ActionUpdated, nil); err != nil {
 		return err
 	}
 	return tx.Commit()
 }
 
-// applyExpenseUpdate writes one edit inside tx. It locks the expense, refuses a
-// stale expected version and a total below the paid sum, writes the edit, and
-// appends a revision when the stored state changed. It reports whether a
-// revision was appended: an edit that changes nothing appends none and leaves
-// the version where it was.
-func applyExpenseUpdate(ctx context.Context, tx *sql.Tx, orgID uuid.UUID, update ExpenseUpdate, entry revisionEntry) (bool, error) {
-	// The lock serializes edits and payments on this expense: a payment cannot
-	// land between the paid sum and the update, and two edits cannot both pass
-	// the version check. It also confirms the row exists after the handler's read.
-	var version int
-	if err := tx.QueryRowContext(ctx, `SELECT version FROM expenses.expenses WHERE org_id=$1 AND id=$2 AND record_status='posted' FOR UPDATE`, orgID, update.ID).Scan(&version); err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
-			return false, ErrExpenseNotFound
-		}
-		return false, err
-	}
-	if update.ExpectedVersion != nil && *update.ExpectedVersion != version {
-		return false, ErrExpenseVersionConflict
+// applyExpenseUpdate writes one edit or restore inside tx. It locks the expense
+// via expenseRecorder, refuses terminal void state, stale expected_version,
+// closed fiscal periods, and totals below the paid sum, writes the edit without
+// touching payments/attachments/links, appends a revision when the stored state
+// changed, and invokes the M8 ledger re-post seam inside the same transaction.
+func (s *PostgresStore) applyExpenseUpdate(ctx context.Context, tx *sql.Tx, orgID uuid.UUID, update ExpenseUpdate, action string, restoredFrom *int) (bool, error) {
+	// The lock serializes edits, voids and payments on this expense: a payment
+	// cannot land between the paid sum and the update, and two edits cannot both
+	// pass the version check.
+	if _, err := expenseRecorder.Lock(ctx, tx, orgID, update.ID, update.ExpectedVersion); err != nil {
+		return false, mapRecorderError(err)
 	}
 	var paidMinor string
 	if err := tx.QueryRowContext(ctx, `SELECT COALESCE(SUM(amount_minor_units),0)::text FROM expenses.expense_payments WHERE org_id=$1 AND expense_id=$2 AND voided_at IS NULL`, orgID, update.ID).Scan(&paidMinor); err != nil {
@@ -476,7 +514,19 @@ func applyExpenseUpdate(ctx context.Context, tx *sql.Tx, orgID uuid.UUID, update
 	if err := checkTotalCoversPaid(update.AmountMinorUnits, paidMinor); err != nil {
 		return false, err
 	}
-	before, err := expenseSnapshotTx(ctx, tx, orgID, update.ID)
+	beforeState, err := loadExpenseStateTx(ctx, tx, orgID, update.ID)
+	if err != nil {
+		return false, err
+	}
+	if err := s.isPeriodClosed(ctx, orgID, beforeState.PurchaseAt); err != nil {
+		return false, err
+	}
+	if !update.PurchaseAt.Equal(beforeState.PurchaseAt) {
+		if err := s.isPeriodClosed(ctx, orgID, update.PurchaseAt); err != nil {
+			return false, err
+		}
+	}
+	before, err := snapshotOf(beforeState).asMap()
 	if err != nil {
 		return false, err
 	}
@@ -487,16 +537,102 @@ func applyExpenseUpdate(ctx context.Context, tx *sql.Tx, orgID uuid.UUID, update
 	if err != nil {
 		return false, err
 	}
-	changes := revisions.Diff(before, after)
-	if len(changes) == 0 {
+	result, err := expenseRecorder.Record(ctx, tx, revisions.RecordInput{
+		OrgID:           orgID,
+		EntityID:        update.ID,
+		ExpectedVersion: update.ExpectedVersion,
+		Action:          action,
+		Actor:           update.Actor,
+		RestoredFrom:    restoredFrom,
+		Before:          before,
+		After:           after,
+	})
+	if err != nil {
+		return false, mapRecorderError(err)
+	}
+	if !result.Changed {
 		return false, nil
 	}
-	entry.Changes = changes
-	entry.Snapshot = after
-	if _, err := appendRevision(ctx, tx, orgID, update.ID, before, entry); err != nil {
+	if err := s.repostTx(ctx, tx, LedgerRepostEvent{
+		OrgID:     orgID,
+		ExpenseID: update.ID,
+		Action:    action,
+		Revision:  result.Version,
+		Actor:     update.Actor,
+		Before:    before,
+		After:     after,
+	}); err != nil {
 		return false, err
 	}
 	return true, nil
+}
+
+// VoidExpense marks a posted expense as voided (terminal), appends the final
+// voided revision, and invokes the ledger re-post seam inside one transaction.
+func (s *PostgresStore) VoidExpense(ctx context.Context, input VoidExpenseInput) error {
+	orgID := tenancy.MustOrg(ctx)
+	tx, err := database.BeginTx(ctx, s.db, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	if _, err := expenseRecorder.Lock(ctx, tx, orgID, input.ID, input.ExpectedVersion); err != nil {
+		return mapRecorderError(err)
+	}
+	beforeState, err := loadExpenseStateTx(ctx, tx, orgID, input.ID)
+	if err != nil {
+		return err
+	}
+	if err := s.isPeriodClosed(ctx, orgID, beforeState.PurchaseAt); err != nil {
+		return err
+	}
+	var activePayments int
+	if err := tx.QueryRowContext(ctx, `SELECT count(*) FROM expenses.expense_payments WHERE org_id=$1 AND expense_id=$2 AND voided_at IS NULL`,
+		orgID, input.ID).Scan(&activePayments); err != nil {
+		return err
+	}
+	if activePayments > 0 {
+		return ErrExpenseHasActivePayments
+	}
+	before, err := snapshotOf(beforeState).asMap()
+	if err != nil {
+		return err
+	}
+	var details map[string]any
+	if input.Reason != nil && strings.TrimSpace(*input.Reason) != "" {
+		details = map[string]any{"reason": strings.TrimSpace(*input.Reason)}
+	}
+	result, err := expenseRecorder.Record(ctx, tx, revisions.RecordInput{
+		OrgID:           orgID,
+		EntityID:        input.ID,
+		ExpectedVersion: input.ExpectedVersion,
+		Action:          revisions.ActionVoided,
+		Actor:           input.Actor,
+		Details:         details,
+		Before:          before,
+		After:           before,
+		RecordUnchanged: true,
+	})
+	if err != nil {
+		return mapRecorderError(err)
+	}
+	if _, err := tx.ExecContext(ctx, `UPDATE expenses.expenses SET record_status='void',voided_at=now(),voided_by_subject=$3,void_reason=$4,updated_at=now() WHERE org_id=$1 AND id=$2 AND record_status='posted'`,
+		orgID, input.ID, input.Actor, nullableText(input.Reason)); err != nil {
+		return err
+	}
+	if err := s.repostTx(ctx, tx, LedgerRepostEvent{
+		OrgID:     orgID,
+		ExpenseID: input.ID,
+		Action:    revisions.ActionVoided,
+		Revision:  result.Version,
+		Actor:     input.Actor,
+		Before:    before,
+		After:     before,
+	}); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 // writeExpenseUpdate writes the expense's edited columns, extras and lines
@@ -599,11 +735,18 @@ func (s *PostgresStore) RecordPayment(ctx context.Context, in PaymentRecord) (Pa
 
 	var totalMinor string
 	var expenseSiteID uuid.NullUUID
-	if err := tx.QueryRowContext(ctx, `SELECT amount_minor_units::text, site_id FROM expenses.expenses WHERE org_id=$1 AND id=$2 AND record_status='posted' FOR UPDATE`, orgID, in.ExpenseID).Scan(&totalMinor, &expenseSiteID); err != nil {
+	var recordStatus string
+	if err := tx.QueryRowContext(ctx, `SELECT amount_minor_units::text, site_id, record_status FROM expenses.expenses WHERE org_id=$1 AND id=$2 FOR UPDATE`, orgID, in.ExpenseID).Scan(&totalMinor, &expenseSiteID, &recordStatus); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return Payment{}, ErrExpenseNotFound
 		}
 		return Payment{}, err
+	}
+	if recordStatus == "draft" {
+		return Payment{}, ErrExpenseNotFound
+	}
+	if recordStatus == "void" {
+		return Payment{}, ErrExpenseVoided
 	}
 	paymentSiteID, err := nullableUUID(in.SiteID)
 	if err != nil {
@@ -677,11 +820,17 @@ VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) ON CONFLICT (org_id, idempote
 	if err != nil {
 		return Payment{}, err
 	}
-	if _, err := appendRevision(ctx, tx, orgID, expenseUUID, snapshot, revisionEntry{
-		Action: revisions.ActionPaymentRecorded, Actor: in.ActorSubject, Snapshot: snapshot,
-		Details: map[string]any{"payment_id": insertedID, "entered_amount": in.EnteredAmount, "amount_minor_units": in.AmountMinorUnits, "method": in.Method},
+	if _, err := expenseRecorder.Record(ctx, tx, revisions.RecordInput{
+		OrgID:           orgID,
+		EntityID:        expenseUUID,
+		Action:          revisions.ActionPaymentRecorded,
+		Actor:           in.ActorSubject,
+		Before:          snapshot,
+		After:           snapshot,
+		Details:         map[string]any{"payment_id": insertedID, "entered_amount": in.EnteredAmount, "amount_minor_units": in.AmountMinorUnits, "method": in.Method},
+		RecordUnchanged: true,
 	}); err != nil {
-		return Payment{}, err
+		return Payment{}, mapRecorderError(err)
 	}
 	payment := Payment{
 		ID:                insertedID,
@@ -837,12 +986,19 @@ func (s *PostgresStore) VoidPayment(ctx context.Context, expenseID, paymentID, a
 	}
 	defer func() { _ = tx.Rollback() }()
 	var lockedVersion int
-	if err := tx.QueryRowContext(ctx, `SELECT version FROM expenses.expenses WHERE org_id=$1 AND id=$2 AND record_status='posted' FOR UPDATE`, orgID, expenseUUID).Scan(&lockedVersion); err != nil {
+	var recordStatus string
+	if err := tx.QueryRowContext(ctx, `SELECT version, record_status FROM expenses.expenses WHERE org_id=$1 AND id=$2 FOR UPDATE`, orgID, expenseUUID).Scan(&lockedVersion, &recordStatus); err != nil {
 		// A payment on a missing expense reads as a missing payment, as it always has.
 		if errors.Is(err, sql.ErrNoRows) {
 			return Payment{}, ErrPaymentNotFound
 		}
 		return Payment{}, err
+	}
+	if recordStatus == "draft" {
+		return Payment{}, ErrPaymentNotFound
+	}
+	if recordStatus == "void" {
+		return Payment{}, ErrExpenseVoided
 	}
 
 	// The update returns the fields the event needs, so the transaction never
@@ -873,11 +1029,17 @@ func (s *PostgresStore) VoidPayment(ctx context.Context, expenseID, paymentID, a
 	if err != nil {
 		return Payment{}, err
 	}
-	if _, err := appendRevision(ctx, tx, orgID, expenseUUID, snapshot, revisionEntry{
-		Action: revisions.ActionPaymentVoided, Actor: actor, Snapshot: snapshot,
-		Details: map[string]any{"payment_id": voidedID, "amount_minor_units": amountMinor, "reason": reason},
+	if _, err := expenseRecorder.Record(ctx, tx, revisions.RecordInput{
+		OrgID:           orgID,
+		EntityID:        expenseUUID,
+		Action:          revisions.ActionPaymentVoided,
+		Actor:           actor,
+		Before:          snapshot,
+		After:           snapshot,
+		Details:         map[string]any{"payment_id": voidedID, "amount_minor_units": amountMinor, "reason": reason},
+		RecordUnchanged: true,
 	}); err != nil {
-		return Payment{}, err
+		return Payment{}, mapRecorderError(err)
 	}
 	refunded, err := paymentRefundedEvent(orgID, voidedID, voidedID, amountMinor)
 	if err != nil {
@@ -918,8 +1080,9 @@ func scanExpense(scanner interface{ Scan(...any) error }) (Expense, *string, err
 	var item Expense
 	var objectKey *string
 	var extras json.RawMessage
-	var accountID, accountName, providerID, providerName, siteID sql.NullString
-	err := scanner.Scan(&item.ID, &item.Title, &item.CategoryID, &item.CategoryNameFA, &item.CategoryNameEN, &item.CurrencyCode, &item.Denomination, &item.EnteredAmount, &item.AmountMinorUnits, &item.Quantity, &item.QuantityUnit, &item.Notes, &item.PurchaseAt, &item.UploaderSubject, &item.UploaderName, &item.OriginalFilename, &item.MediaType, &item.FileSize, &item.CreatedAt, &objectKey, &item.DueOn, &item.PaidMinorUnits, &extras, &accountID, &accountName, &providerID, &providerName, &item.Version, &item.RecordStatus, &siteID)
+	var accountID, accountName, providerID, providerName, siteID, voidedBy, voidReason sql.NullString
+	var voidedAt sql.NullTime
+	err := scanner.Scan(&item.ID, &item.Title, &item.CategoryID, &item.CategoryNameFA, &item.CategoryNameEN, &item.CurrencyCode, &item.Denomination, &item.EnteredAmount, &item.AmountMinorUnits, &item.Quantity, &item.QuantityUnit, &item.Notes, &item.PurchaseAt, &item.UploaderSubject, &item.UploaderName, &item.OriginalFilename, &item.MediaType, &item.FileSize, &item.CreatedAt, &objectKey, &item.DueOn, &item.PaidMinorUnits, &extras, &accountID, &accountName, &providerID, &providerName, &item.Version, &item.RecordStatus, &siteID, &voidedAt, &voidedBy, &voidReason)
 	if err != nil {
 		return item, objectKey, err
 	}
@@ -928,6 +1091,12 @@ func scanExpense(scanner interface{ Scan(...any) error }) (Expense, *string, err
 	item.ProviderID = optionalStringPointer(providerID)
 	item.ProviderName = optionalStringPointer(providerName)
 	item.SiteID = optionalStringPointer(siteID)
+	if voidedAt.Valid {
+		t := voidedAt.Time.UTC()
+		item.VoidedAt = &t
+	}
+	item.VoidedBySubject = optionalStringPointer(voidedBy)
+	item.VoidReason = optionalStringPointer(voidReason)
 	item.Extras, err = decodeExpenseExtras(extras)
 	item.CurrencyLabel = "Rial"
 	return item, objectKey, err
@@ -942,7 +1111,7 @@ func loadExpense(ctx context.Context, db *sql.DB, id string) (Expense, *string, 
 		return Expense{}, nil, errInvalidExpenseID
 	}
 	orgID := tenancy.MustOrg(ctx)
-	item, key, err := scanExpense(db.QueryRowContext(ctx, expenseSelect+` WHERE r.org_id=$1 AND r.id=$2 AND r.record_status='posted'`, orgID, id))
+	item, key, err := scanExpense(db.QueryRowContext(ctx, expenseSelect+` WHERE r.org_id=$1 AND r.id=$2 AND r.record_status IN ('posted','void')`, orgID, id))
 	if err != nil {
 		return Expense{}, nil, err
 	}

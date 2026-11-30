@@ -1404,6 +1404,31 @@ paths:
         "400": { $ref: "#/components/responses/ApiError", description: "Invalid ID, body or expected_version, or a restored value refused by a current rule" }
         "404": { $ref: "#/components/responses/ApiError", description: Expense or revision not found }
         "409": { $ref: "#/components/responses/ApiError", description: "Stale expected_version (expense_version_conflict), or the restored total is below the amount already paid" }
+  /api/v1/expenses/{id}/void:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: voidExpense
+      summary: Void a posted expense (requires finance.entries.write)
+      description: >-
+        Marks a posted expense as terminal void and appends a voided revision as its last revision.
+        Voided expenses cannot be edited, restored, paid, or voided again.
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/VoidExpenseInput" }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: The voided expense.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Expense" }
+        "400": { $ref: "#/components/responses/ApiError", description: Invalid ID, expected_version, or void reason outside 3-200 characters }
+        "403": { $ref: "#/components/responses/ApiError", description: Insufficient permission or closed fiscal period (period_closed) }
+        "404": { $ref: "#/components/responses/ApiError", description: Expense not found }
+        "409": { $ref: "#/components/responses/ApiError", description: Stale expected_version (expense_version_conflict), active payments exist (expense_has_active_payments), or expense is already voided (expense_voided) }
   /api/v1/expenses/{id}/file:
     parameters:
       - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
@@ -3320,11 +3345,11 @@ components:
             category_not_found, color_low_contrast, conflict, current_password_invalid, date_range_required,
             display_name_required, duplicate_code, expense_category_exists, expense_category_id_required,
             expense_category_not_found, expense_category_unavailable, expense_field_config_invalid,
-            expense_file_not_found, expense_invalid_account_id, expense_invalid_category_id,
+            expense_file_not_found, expense_has_active_payments, expense_invalid_account_id, expense_invalid_category_id,
             expense_invalid_extras, expense_invalid_lines, expense_invalid_notes, expense_invalid_provider_id,
             expense_invalid_title, expense_line_invalid, expense_line_item_unavailable,
             expense_lines_disabled, expense_not_found, expense_revision_not_found, expense_total_below_paid,
-            expense_version_conflict, file_required, file_too_large, forbidden, gone, google_already_linked,
+            expense_version_conflict, expense_voided, file_required, file_too_large, forbidden, gone, google_already_linked,
             google_cancelled, google_email_mismatch, google_failed, google_identity_taken, google_not_allowed,
             icon_not_square, insufficient_stock, internal_authentication_required, internal_error,
             invalid_access_state, invalid_action, invalid_amount, invalid_asset_kind, invalid_assignment,
@@ -3345,7 +3370,7 @@ components:
             payment_account_required, payment_actor_required, payment_already_voided,
             payment_exceeds_expense_total, payment_exceeds_remaining, payment_idempotency_key_conflict,
             payment_invalid_idempotency_key, payment_invalid_method, payment_invalid_note,
-            payment_invalid_reference, payment_not_found, permission_required, plan_limit_reached,
+            payment_invalid_reference, payment_not_found, period_closed, permission_required, plan_limit_reached,
             plan_not_found, primary_required, provider_fields_required, provider_invalid_description,
             provider_invalid_phone, provider_not_found, provider_unavailable, rate_limited, reason_required,
             reference_conflict, request_already_resolved, request_exists, request_failed, request_id_reused,
@@ -3549,7 +3574,7 @@ components:
       properties:
         id: { type: string, format: uuid }
         version: { type: integer, minimum: 1, description: "Revision number of the latest revision; send it back as expected_version to refuse a stale edit" }
-        record_status: { type: string, enum: [draft, posted] }
+        record_status: { type: string, enum: [draft, posted, void] }
         title: { type: [string, "null"] }
         category_id: { type: string, format: uuid }
         category_name_fa: { type: string }
@@ -3584,6 +3609,9 @@ components:
         created_at: { type: string, format: date-time }
         extras: { type: object, additionalProperties: true, description: Optional fields configured for the organization }
         lines: { type: array, items: { $ref: "#/components/schemas/ExpenseLine" }, description: "Relational line items; empty unless the organization enables expense_lines_enabled" }
+        voided_at: { type: [string, "null"], format: date-time, description: Set when the posted expense was voided }
+        voided_by_subject: { type: [string, "null"] }
+        void_reason: { type: [string, "null"], maxLength: 200 }
     ExpenseLine:
       type: object
       required: [id, expense_id, description, quantity, unit_price, total_price]
@@ -3662,6 +3690,11 @@ components:
       type: object
       properties:
         expected_version: { type: integer, minimum: 1, description: "Current version the restore starts from; refused with expense_version_conflict (409) when stale" }
+    VoidExpenseInput:
+      type: object
+      properties:
+        reason: { type: string, minLength: 3, maxLength: 200, description: "Optional reason the posted expense is voided" }
+        expected_version: { type: integer, minimum: 1, description: "Current version the void starts from; refused with expense_version_conflict (409) when stale" }
     ExpenseRevisionActor:
       type: object
       required: [subject, name]
@@ -3682,7 +3715,7 @@ components:
         revision: { type: integer, minimum: 1 }
         parent_revision: { type: [integer, "null"], minimum: 1 }
         restored_from: { type: [integer, "null"], minimum: 1, description: "Revision the restore copied; set only on restored revisions" }
-        action: { type: string, enum: [created, updated, restored, payment_recorded, payment_voided] }
+        action: { type: string, enum: [created, updated, restored, payment_recorded, payment_voided, voided] }
         actor: { $ref: "#/components/schemas/ExpenseRevisionActor" }
         created_at: { type: string, format: date-time }
         changes: { type: array, items: { $ref: "#/components/schemas/ExpenseRevisionChange" }, description: "Fields that changed, sorted by field; empty for payment actions and no-op revisions" }

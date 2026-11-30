@@ -15,6 +15,12 @@
   link relation constants (`derived_from`, `matches`, `settles`, `reverses`,
   `returns`), `Summary` / `Money`, and the batch `Describer` port
   ([ADR-082](../../../../docs/decisions/082-cross-module-facts.md)).
+- `platform/revisions` provides canonical revision actions (including
+  `ActionVoided`), `Diff` / `HasDiff`, the transactional `Recorder` (`Lock`,
+  `Record` with `FOR UPDATE`, `expected_version` conflict checks returning 409,
+  revision append, and version bump), and sensitive-field masking helpers
+  (`MaskMap`, `MaskChanges`)
+  ([ADR-083](../../../../docs/decisions/083-edit-drafts-history.md)).
 - `cmd/server` composes modules, common middleware, health/readiness, and
   graceful shutdown. Domain packages do not depend on Fiber route globals.
 

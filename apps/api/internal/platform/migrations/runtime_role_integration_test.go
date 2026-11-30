@@ -38,6 +38,7 @@ var runtimeReadOnlyTables = map[string]bool{
 // version history and revokes the rest, so the history cannot be rewritten.
 var runtimeAppendOnlyTables = map[string]bool{
 	"expenses.expense_revisions": true,
+	"expenses.expense_audit":     true,
 }
 
 // TestRuntimeRoleGrantsCoverOutboxAndFenceDDL runs every migration as the owner
@@ -258,6 +259,30 @@ func TestRuntimeRoleGrantsCoverOutboxAndFenceDDL(t *testing.T) {
 	}
 	if err := tx.Rollback(); err != nil {
 		t.Fatal(err)
+	}
+
+	// d2. Under the runtime role with app.org_id set, UPDATE and DELETE on
+	// append-only tables are refused with insufficient_privilege (42501).
+	for _, statement := range []string{
+		`UPDATE expenses.expense_revisions SET action = 'updated'`,
+		`DELETE FROM expenses.expense_revisions`,
+		`UPDATE expenses.expense_audit SET action = 'draft.deleted'`,
+		`DELETE FROM expenses.expense_audit`,
+	} {
+		txAppend, err := conn.BeginTx(ctx, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := txAppend.ExecContext(ctx, `SELECT set_config('app.org_id', $1, true)`, orgA.String()); err != nil {
+			_ = txAppend.Rollback()
+			t.Fatal(err)
+		}
+		_, err = txAppend.ExecContext(ctx, statement)
+		_ = txAppend.Rollback()
+		var pgErr *pgconn.PgError
+		if !errors.As(err, &pgErr) || pgErr.Code != "42501" {
+			t.Errorf("%s: err = %v, want SQLSTATE 42501 (insufficient_privilege)", statement, err)
+		}
 	}
 
 	// e. The staff console reads provisioning.orgs without an organization. The

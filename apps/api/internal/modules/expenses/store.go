@@ -252,6 +252,15 @@ type RestoreInput struct {
 	Edit            ExpenseUpdate
 }
 
+// VoidExpenseInput marks a posted expense as voided (terminal) and records
+// its final voided revision.
+type VoidExpenseInput struct {
+	ID              uuid.UUID
+	ExpectedVersion *int
+	Actor           string
+	Reason          *string
+}
+
 // PaymentRecord is a validated payment the store records against one expense.
 type PaymentRecord struct {
 	ExpenseID        string
@@ -291,6 +300,7 @@ type Store interface {
 	// before the file is written (planlimits.Limits.Admit).
 	AdmitStorage(ctx context.Context, size int64) error
 	UpdateExpense(ctx context.Context, update ExpenseUpdate) error
+	VoidExpense(ctx context.Context, input VoidExpenseInput) error
 	ExportExpenses(ctx context.Context, where string, args []any) (io.ReadCloser, error)
 
 	ListDrafts(ctx context.Context, filter DraftListFilter) ([]ExpenseDraft, int, error)
@@ -343,6 +353,15 @@ var (
 	// ErrExpenseVersionConflict reports an edit or restore that started from a
 	// version the expense no longer has. The HTTP layer maps it to 409.
 	ErrExpenseVersionConflict = errors.New("expense was changed since it was loaded")
+	// ErrExpenseVoided reports an edit, restore, payment, or void attempted on
+	// an expense whose terminal status is void. The HTTP layer maps it to 409.
+	ErrExpenseVoided = errors.New("voided expense cannot be edited, restored, or modified")
+	// ErrExpenseHasActivePayments reports an attempt to void an expense that
+	// still has non-voided payments. The HTTP layer maps it to 409.
+	ErrExpenseHasActivePayments = errors.New("expense has active payments; void them first")
+	// ErrPeriodClosed reports a write against a closed fiscal period. The HTTP
+	// layer maps it to 403 period_closed.
+	ErrPeriodClosed = errors.New("fiscal period is closed")
 	// ErrRevisionNotFound reports a revision number the expense does not have.
 	ErrRevisionNotFound = errors.New("expense revision not found")
 	// errExpenseCreationKeyTaken reports that a concurrent create committed the

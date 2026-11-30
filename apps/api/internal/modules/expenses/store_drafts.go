@@ -408,6 +408,9 @@ func (s *PostgresStore) PostDraft(ctx context.Context, post DraftPost) error {
 	if recordStatus != "draft" {
 		return ErrExpenseNotFound
 	}
+	if err := s.isPeriodClosed(ctx, orgID, post.PurchaseAt); err != nil {
+		return err
+	}
 	if err := s.admitExpenseTx(ctx, tx, orgID, nil); err != nil {
 		return err
 	}
@@ -476,10 +479,15 @@ func (s *PostgresStore) PostDraft(ctx context.Context, post DraftPost) error {
 	if err != nil {
 		return err
 	}
-	if err := insertRevision(ctx, tx, orgID, post.ID, revisionRow{
-		Revision: 1, Action: revisions.ActionCreated, Actor: post.Actor, Snapshot: created,
+	if _, err := expenseRecorder.Record(ctx, tx, revisions.RecordInput{
+		OrgID:           orgID,
+		EntityID:        post.ID,
+		Action:          revisions.ActionCreated,
+		Actor:           post.Actor,
+		After:           created,
+		RecordUnchanged: true,
 	}); err != nil {
-		return err
+		return mapRecorderError(err)
 	}
 	expensePayload := metering.ExpensesCreatedPayload{
 		OrgID:     orgID.String(),

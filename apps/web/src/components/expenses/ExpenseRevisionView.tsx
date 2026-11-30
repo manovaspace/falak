@@ -62,7 +62,10 @@ export function ExpenseRevisionView({
   const [failure, setFailure] = useState<string | null>(null);
 
   const data = detail.data;
-  const restorable = canRestore && revision !== expense.version;
+  const restorable =
+    canRestore &&
+    expense.recordStatus !== "void" &&
+    revision !== expense.version;
   const digits = localizeDigits(String(revision));
   const isPayment =
     data?.action === "payment_recorded" || data?.action === "payment_voided";

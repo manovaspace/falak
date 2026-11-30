@@ -358,6 +358,7 @@ export function expenseToUi(expense: ApiExpense): Expense {
   return {
     id: expense.id,
     version: expense.version,
+    recordStatus: expense.record_status ?? undefined,
     title: expense.title ?? undefined,
     categoryId: expense.category_id,
     categoryNameFA: expense.category_name_fa,

@@ -70,8 +70,19 @@ the expense is now fully paid. A key already used by a different expense is
 `POST /api/v1/expenses/:id/payments/:paymentId/void` marks the ledger row voided
 in place, once, instead of rewriting or deleting it: it sets `voided_at`,
 `voided_by_subject`, and a `void_reason` of 3–200 characters. Voiding only lowers
-the paid total, and a second void of the same row is `409`. A trigger rejects
-changes to recorded fields and every delete, so the ledger stays auditable.
+the paid total, and a second void of the same row is `409`. The
+`expenses.expense_payments_append_only` trigger (tightened in migration `00061`)
+rejects deletes and every non-void mutation (including `org_id`, `request_hash`,
+and `site_id`), so the ledger stays auditable.
+
+`POST /api/v1/expenses/:id/void` voids a posted expense itself with a reason of
+3–200 characters (`finance.entries.write` + site scope). If any non-voided
+payments remain on the expense (`voided_at IS NULL`), voiding is refused with
+`409 expense_has_active_payments` so active payments must be voided first.
+Otherwise voiding transitions `record_status` to `'void'`, sets `voided_at`,
+`voided_by_subject`, and `void_reason`, and appends a terminal `voided`
+revision. Subsequent edits, restores, payments, payment voids, and re-voids
+against a voided expense fail with `409 expense_voided`.
 
 CSV export keeps its original 13 columns and appends `due_on`, `paid_toman`,
 `remaining_toman`, and `status`, in that order, so existing spreadsheet imports
@@ -79,34 +90,47 @@ keep working.
 
 ## Version history
 
-Every change to a expense appends one revision to `expenses.expense_revisions`
-(migration `00048_receipt_revisions.sql`). The revision is written in the same
-transaction as the change, while the expense's row is locked. The expense's
-`version` (`bigint`) always equals its latest revision. The shared pattern
-(storage, grants, restore rules, and how another module adds history) is
+Every change to a posted expense appends one revision to
+`expenses.expense_revisions` (migrations `00048_receipt_revisions.sql` and
+`00061_revisions_immutability_and_void.sql`) through the shared
+`internal/platform/revisions.Recorder`. In the caller's transaction, `Recorder`
+acquires a row lock (`FOR UPDATE`), verifies `expected_version`, diffs snapshots
+with `revisions.Diff`, inserts the revision row, and bumps `version` on
+`expenses.expenses` so `version` always equals the latest revision. The shared
+pattern (storage, grants, restore rules, and how another module adds history) is
 documented in the Manova Handbook under "Version history" for Falak, at
 `handbook/docs/clients/manova/products/falak/version-history.md`.
 
 | Action | Written by | `details` |
 | --- | --- | --- |
-| `created` | `POST /api/v1/expenses` | none |
+| `created` | `POST /api/v1/expenses` or `POST /api/v1/expenses/drafts/:id/post` | none |
 | `updated` | `PUT /api/v1/expenses/:id` when at least one field changed | none |
 | `payment_recorded` | `POST /api/v1/expenses/:id/payments` | `payment_id`, `entered_amount`, `amount_minor_units`, `method` |
 | `payment_voided` | `POST /api/v1/expenses/:id/payments/:paymentId/void` | `payment_id`, `amount_minor_units`, `reason` |
 | `restored` | `POST /api/v1/expenses/:id/revisions/:revision/restore` | none; `restored_from` names the revision copied |
+| `voided` | `POST /api/v1/expenses/:id/void` | `reason`, `voided_at` |
 
 Each revision stores a `snapshot`, the expense's editable fields after the
 action. Every key is always present: `title`, `category_id`, `amount`,
 `quantity`, `quantity_unit`, `notes`, `purchase_at`, `due_on`,
 `account_id`, `provider_id`, `extras`, and `lines`. The expense file,
-the uploader, and payments are not part of the snapshot, so a restore never
-touches payments. `changes` lists the snapshot fields that differ, as
-`{field, before, after}`, sorted by field (from `revisions.Diff`).
+the uploader, attachments, links, and payments are not part of the snapshot, so
+an edit or restore never touches payments, attachments, or cross-module links.
+`changes` lists the snapshot fields that differ, as `{field, before, after}`,
+sorted by field (from `revisions.Diff`).
 
-`PUT /api/v1/expenses/:id` accepts an optional `expected_version`, and the
-restore route takes `expected_version` in its body. A mismatch returns `409
-expense_version_conflict`. Payment and void actions bump `version` too. An
-edit or restore that changes nothing appends no revision.
+`PUT /api/v1/expenses/:id` accepts an optional `expected_version`, and both
+restore and void accept `expected_version` in the body. A mismatch returns
+`409 expense_version_conflict` without inserting a revision or bumping
+`version`. Payment and void actions bump `version` too. An edit or restore that
+changes nothing appends no revision. Posted edits and restores also enforce:
+
+- Period status via the `PeriodChecker` port seam (`403 period_closed` when a
+  wired ledger period closes the expense date).
+- Paid floor (`409 expense_total_below_paid` when `amount_minor_units` is
+  reduced below recorded non-void payments).
+- Same-transaction journal re-posting via the `LedgerReposter` port seam
+  (`RepostExpenseTx`), remaining a no-op until the ledger module wires it.
 
 Expenses created before `00048` have no revision rows. Listing their history
 returns one synthesized `created` revision, with the uploader as actor and the
@@ -118,18 +142,31 @@ Routes:
 
 | Route | Permission | Behaviour |
 | --- | --- | --- |
-| `GET /api/v1/expenses/:id/revisions` | `expenses.history.read` | Newest first, with `page` and `page_size`. Items have no `snapshot`; they include `details` and `actor {subject, name}`. |
-| `GET /api/v1/expenses/:id/revisions/:revision` | `expenses.history.read` | One revision with its `snapshot`. Unknown revision returns `404 expense_revision_not_found`. |
-| `POST /api/v1/expenses/:id/revisions/:revision/restore` | `expenses.history.restore` | Body `{expected_version}`. Applies the snapshot through the same validation as an edit (`applyExpenseUpdate`) and appends a `restored` revision. |
+| `GET /api/v1/expenses/:id/revisions` | `finance.history.read` | Newest first, with `page` and `page_size`. Items have no `snapshot`; they include `details` and `actor {subject, name}` with sensitive-field masking when caller lacks unmask permissions. |
+| `GET /api/v1/expenses/:id/revisions/:revision` | `finance.history.read` | One revision with its `snapshot` (masked when caller lacks unmask permissions). Unknown revision returns `404 expense_revision_not_found`. |
+| `POST /api/v1/expenses/:id/revisions/:revision/restore` | `finance.history.restore` | Body `{expected_version}`. Applies the snapshot through the same validation as an edit (`applyExpenseUpdate`) and appends a `restored` revision; rejects `void` expenses (`409 expense_voided`). |
+| `POST /api/v1/expenses/:id/void` | `finance.entries.write` | Body `{reason, expected_version?}`. Marks the expense `void`, records `voided_at` / `voided_by_subject` / `void_reason`, and appends the terminal `voided` revision. |
+
+On revision read endpoints (`GET /api/v1/expenses/:id/revisions` and
+`GET /api/v1/expenses/:id/revisions/:revision`), callers missing unmask
+permissions (`people.payroll.read` / `people.manage`, `parties.sensitive.read`)
+receive masked sensitive fields (`[masked]` / last-4 via `revisions.MaskMap` and
+`revisions.MaskChanges`). Plain expense record reads (`GET /api/v1/expenses`,
+`GET /api/v1/expenses/:id`, `PUT`, `void`, `restore`) stay unmasked until
+parties (M2) and payroll add those permissions so edits never write a masked
+value back; canonical storage and restore operations remain unmasked.
 
 System roles `owner`, `admin`, and `developer` hold both history permissions.
 `supervisor` and `staff` hold neither by default.
 
-The history table is append-only. The runtime role has `SELECT, INSERT` on
-`expenses.expense_revisions` and no other right, and row-level security is
-forced. The foreign key to `expenses.expenses` has no `ON DELETE` clause, so
-deleting a expense that has history is refused. No code path deletes a
-expense today; the store notes that a expense is never deleted.
+The history table is append-only at both the privilege and trigger layers. The
+runtime role has `SELECT, INSERT` on `expenses.expense_revisions` and no other
+right, `FORCE ROW LEVEL SECURITY` is enabled, and the
+`expenses.expense_revisions_append_only` trigger blocks any `UPDATE` or `DELETE`
+even for privileged roles. The foreign key to `expenses.expenses` has no
+`ON DELETE` clause, so deleting an expense that has history is refused. No code
+path deletes a posted expense; the store notes that a posted expense is never
+deleted.
 
 ## File lifecycle
 
