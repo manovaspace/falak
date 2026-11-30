@@ -48,6 +48,7 @@ func (e *OverpaymentError) Error() string {
 // is the Rial derivation of EnteredAmount; when set it must agree with it.
 type RecordPaymentInput struct {
 	ExpenseID        string
+	SiteID           *string
 	EnteredAmount    string
 	AmountMinorUnits string
 	Method           string
@@ -115,6 +116,7 @@ func (a *PaymentApplication) Record(ctx context.Context, in RecordPaymentInput) 
 
 	return a.store.RecordPayment(ctx, PaymentRecord{
 		ExpenseID:        expenseID,
+		SiteID:           in.SiteID,
 		EnteredAmount:    entered,
 		AmountMinorUnits: minor,
 		Method:           method,

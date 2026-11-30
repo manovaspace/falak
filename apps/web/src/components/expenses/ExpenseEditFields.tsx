@@ -15,6 +15,7 @@ import type { Expense } from "../../lib/store";
 import Icon from "../Icon";
 import { OptionalWheelDatePicker } from "../OptionalWheelDatePicker";
 import { EntityPickerSheet } from "../wizards/EntityPicker";
+import { ExpenseSiteField } from "./ExpenseSiteField";
 import type { ExpenseEditOptions } from "./use-expense-edit-options";
 
 /** The picker sheet open over the form, if any. */
@@ -171,6 +172,13 @@ export function ExpenseEditFields({
             />
           </Field>
         </div>
+
+        {/* Site (shown only for multi-site organizations) */}
+        <ExpenseSiteField
+          id="expense-edit-site"
+          value={form.siteId}
+          onChange={(next) => onFieldChange("siteId", next)}
+        />
 
         {/* Notes */}
         <Field

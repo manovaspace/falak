@@ -64,9 +64,9 @@ const expenseCountFrom = ` FROM expenses.expenses r JOIN expenses.expense_catego
 // a expense. A expense with no account or provider gets NULL names.
 const expenseReferenceJoins = ` LEFT JOIN expenses.accounts pa ON pa.org_id=r.org_id AND pa.id=r.account_id LEFT JOIN expenses.providers rc ON rc.org_id=r.org_id AND rc.id=r.provider_id`
 
-const expenseSelect = `SELECT r.id,r.title,r.category_id,c.name_fa,c.name_en,r.currency_code,r.denomination_code,r.entered_amount::text,r.amount_minor_units::text,r.quantity::text,r.quantity_unit,r.notes,r.purchase_at,r.uploader_subject,''::text,r.original_filename,r.media_type,r.file_size,r.created_at,r.object_key,r.due_on::text,COALESCE(pay.paid,0)::text,r.extras,r.account_id::text,pa.holder_name||' — '||pa.bank_name,r.provider_id::text,rc.name,r.version,r.record_status FROM expenses.expenses r JOIN expenses.expense_categories c ON c.org_id=r.org_id AND c.id=r.category_id` + expenseReferenceJoins + expensePaidLateral
+const expenseSelect = `SELECT r.id,r.title,r.category_id,c.name_fa,c.name_en,r.currency_code,r.denomination_code,r.entered_amount::text,r.amount_minor_units::text,r.quantity::text,r.quantity_unit,r.notes,r.purchase_at,r.uploader_subject,''::text,r.original_filename,r.media_type,r.file_size,r.created_at,r.object_key,r.due_on::text,COALESCE(pay.paid,0)::text,r.extras,r.account_id::text,pa.holder_name||' — '||pa.bank_name,r.provider_id::text,rc.name,r.version,r.record_status,r.site_id::text FROM expenses.expenses r JOIN expenses.expense_categories c ON c.org_id=r.org_id AND c.id=r.category_id` + expenseReferenceJoins + expensePaidLateral
 
-const paymentSelect = `SELECT p.id,p.expense_id,p.entered_amount::text,p.amount_minor_units::text,p.paid_at,p.recorded_at,p.method,p.reference,p.note,p.recorded_by_subject,''::text,p.voided_at,p.voided_by_subject,p.void_reason,COALESCE(p.request_hash,'')::text FROM expenses.expense_payments p`
+const paymentSelect = `SELECT p.id,p.expense_id,p.entered_amount::text,p.amount_minor_units::text,p.paid_at,p.recorded_at,p.method,p.reference,p.note,p.recorded_by_subject,''::text,p.voided_at,p.voided_by_subject,p.void_reason,COALESCE(p.request_hash,'')::text,p.site_id::text FROM expenses.expense_payments p`
 
 // scopeExpenseWhere appends the organization from the request context and
 // excludes drafts to a filter fragment built by the HTTP layer. The caller's
@@ -362,6 +362,10 @@ func (s *PostgresStore) InsertExpense(ctx context.Context, input ExpenseInsert) 
 	if err != nil {
 		return err
 	}
+	siteID, err := nullableUUID(input.SiteID)
+	if err != nil {
+		return err
+	}
 	extras, err := encodeExpenseExtras(input.Extras)
 	if err != nil {
 		return err
@@ -382,7 +386,7 @@ func (s *PostgresStore) InsertExpense(ctx context.Context, input ExpenseInsert) 
 		UploaderSubject:  input.UploaderSubject,
 		OriginalFilename: nullString(input.OriginalFilename), MediaType: nullString(input.MediaType),
 		FileSize: nullInt64(input.FileSize), ObjectKey: nullString(input.ObjectKey), DueOn: nullTime(input.DueOn),
-		Extras: extras, AccountID: accountID, ProviderID: providerID,
+		Extras: extras, AccountID: accountID, ProviderID: providerID, SiteID: siteID,
 	}); err != nil {
 		return err
 	}
@@ -402,7 +406,7 @@ func (s *PostgresStore) InsertExpense(ctx context.Context, input ExpenseInsert) 
 			ID: uuid.New(), OrgID: nullableOrg(orgID), ExpenseID: expenseID,
 			EnteredAmount: input.InitialPayment.EnteredAmount, AmountMinorUnits: input.InitialPayment.AmountMinorUnits,
 			PaidAt: input.InitialPayment.PaidAt.UTC(), Method: input.InitialPayment.Method,
-			RecordedBySubject: input.UploaderSubject,
+			RecordedBySubject: input.UploaderSubject, SiteID: siteID,
 		}); err != nil {
 			return err
 		}
@@ -523,6 +527,10 @@ func writeExpenseUpdate(ctx context.Context, tx *sql.Tx, orgID uuid.UUID, update
 		args = append(args, optionalUUIDArg(update.ProviderID))
 		optionalSetClause += fmt.Sprintf(",provider_id=$%d", len(args))
 	}
+	if update.SetSiteID {
+		args = append(args, optionalUUIDArg(update.SiteID))
+		optionalSetClause += fmt.Sprintf(",site_id=$%d", len(args))
+	}
 	args = append(args, orgID)
 	updateSQL := `UPDATE expenses.expenses SET title=$2,category_id=$3,entered_amount=$4,amount_minor_units=$5,quantity=$6,quantity_unit=$7,notes=$8,purchase_at=$9` + optionalSetClause + `,updated_at=now() WHERE id=$1 AND org_id=` + fmt.Sprintf("$%d", len(args))
 	if _, err := tx.ExecContext(ctx, updateSQL, args...); err != nil {
@@ -569,7 +577,7 @@ func (s *PostgresStore) ExportExpenses(ctx context.Context, where string, args [
 // callers therefore serialize on the expense row and cannot overpay it.
 func (s *PostgresStore) RecordPayment(ctx context.Context, in PaymentRecord) (Payment, error) {
 	orgID := tenancy.MustOrg(ctx)
-	requestHash := paymentRequestHash(in.ExpenseID, in.EnteredAmount, in.AmountMinorUnits, in.Method)
+	requestHash := paymentRequestHash(in.ExpenseID, in.EnteredAmount, in.AmountMinorUnits, in.Method, textOrEmpty(in.SiteID))
 	if in.IdempotencyKey != "" {
 		existing, err := paymentForExpense(ctx, s.db, orgID, in.IdempotencyKey, in.ExpenseID)
 		if err == nil {
@@ -590,11 +598,19 @@ func (s *PostgresStore) RecordPayment(ctx context.Context, in PaymentRecord) (Pa
 	defer func() { _ = tx.Rollback() }()
 
 	var totalMinor string
-	if err := tx.QueryRowContext(ctx, `SELECT amount_minor_units::text FROM expenses.expenses WHERE org_id=$1 AND id=$2 AND record_status='posted' FOR UPDATE`, orgID, in.ExpenseID).Scan(&totalMinor); err != nil {
+	var expenseSiteID uuid.NullUUID
+	if err := tx.QueryRowContext(ctx, `SELECT amount_minor_units::text, site_id FROM expenses.expenses WHERE org_id=$1 AND id=$2 AND record_status='posted' FOR UPDATE`, orgID, in.ExpenseID).Scan(&totalMinor, &expenseSiteID); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return Payment{}, ErrExpenseNotFound
 		}
 		return Payment{}, err
+	}
+	paymentSiteID, err := nullableUUID(in.SiteID)
+	if err != nil {
+		return Payment{}, err
+	}
+	if in.SiteID == nil && expenseSiteID.Valid {
+		paymentSiteID = expenseSiteID
 	}
 	var paidMinor string
 	if err := tx.QueryRowContext(ctx, `SELECT COALESCE(SUM(amount_minor_units),0)::text FROM expenses.expense_payments WHERE org_id=$1 AND expense_id=$2 AND voided_at IS NULL`, orgID, in.ExpenseID).Scan(&paidMinor); err != nil {
@@ -624,9 +640,9 @@ func (s *PostgresStore) RecordPayment(ctx context.Context, in PaymentRecord) (Pa
 	}
 
 	var insertedID string
-	err = tx.QueryRowContext(ctx, `INSERT INTO expenses.expense_payments(id,org_id,expense_id,entered_amount,amount_minor_units,paid_at,method,reference,note,recorded_by_subject,idempotency_key,request_hash)
-VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) ON CONFLICT (org_id, idempotency_key) DO NOTHING RETURNING id`,
-		uuid.NewString(), orgID, in.ExpenseID, in.EnteredAmount, in.AmountMinorUnits, in.PaidAt, in.Method, in.Reference, in.Note, in.ActorSubject, nullableKey(in.IdempotencyKey), requestHash).Scan(&insertedID)
+	err = tx.QueryRowContext(ctx, `INSERT INTO expenses.expense_payments(id,org_id,expense_id,entered_amount,amount_minor_units,paid_at,method,reference,note,recorded_by_subject,idempotency_key,request_hash,site_id)
+VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) ON CONFLICT (org_id, idempotency_key) DO NOTHING RETURNING id`,
+		uuid.NewString(), orgID, in.ExpenseID, in.EnteredAmount, in.AmountMinorUnits, in.PaidAt, in.Method, in.Reference, in.Note, in.ActorSubject, nullableKey(in.IdempotencyKey), requestHash, paymentSiteID).Scan(&insertedID)
 	if errors.Is(err, sql.ErrNoRows) && in.IdempotencyKey != "" {
 		// A concurrent request with the same key won the insert. Return its row
 		// when it belongs to this expense; a key owned by another expense is a
@@ -902,8 +918,8 @@ func scanExpense(scanner interface{ Scan(...any) error }) (Expense, *string, err
 	var item Expense
 	var objectKey *string
 	var extras json.RawMessage
-	var accountID, accountName, providerID, providerName sql.NullString
-	err := scanner.Scan(&item.ID, &item.Title, &item.CategoryID, &item.CategoryNameFA, &item.CategoryNameEN, &item.CurrencyCode, &item.Denomination, &item.EnteredAmount, &item.AmountMinorUnits, &item.Quantity, &item.QuantityUnit, &item.Notes, &item.PurchaseAt, &item.UploaderSubject, &item.UploaderName, &item.OriginalFilename, &item.MediaType, &item.FileSize, &item.CreatedAt, &objectKey, &item.DueOn, &item.PaidMinorUnits, &extras, &accountID, &accountName, &providerID, &providerName, &item.Version, &item.RecordStatus)
+	var accountID, accountName, providerID, providerName, siteID sql.NullString
+	err := scanner.Scan(&item.ID, &item.Title, &item.CategoryID, &item.CategoryNameFA, &item.CategoryNameEN, &item.CurrencyCode, &item.Denomination, &item.EnteredAmount, &item.AmountMinorUnits, &item.Quantity, &item.QuantityUnit, &item.Notes, &item.PurchaseAt, &item.UploaderSubject, &item.UploaderName, &item.OriginalFilename, &item.MediaType, &item.FileSize, &item.CreatedAt, &objectKey, &item.DueOn, &item.PaidMinorUnits, &extras, &accountID, &accountName, &providerID, &providerName, &item.Version, &item.RecordStatus, &siteID)
 	if err != nil {
 		return item, objectKey, err
 	}
@@ -911,6 +927,7 @@ func scanExpense(scanner interface{ Scan(...any) error }) (Expense, *string, err
 	item.AccountName = optionalStringPointer(accountName)
 	item.ProviderID = optionalStringPointer(providerID)
 	item.ProviderName = optionalStringPointer(providerName)
+	item.SiteID = optionalStringPointer(siteID)
 	item.Extras, err = decodeExpenseExtras(extras)
 	item.CurrencyLabel = "Rial"
 	return item, objectKey, err
@@ -951,8 +968,8 @@ func loadPayments(ctx context.Context, db *sql.DB, expenseID string) ([]Payment,
 	defer func() { _ = rows.Close() }()
 	payments := make([]Payment, 0)
 	for rows.Next() {
-		var payment Payment
-		if err := rows.Scan(&payment.ID, &payment.ExpenseID, &payment.EnteredAmount, &payment.AmountMinorUnits, &payment.PaidAt, &payment.RecordedAt, &payment.Method, &payment.Reference, &payment.Note, &payment.RecordedBySubject, &payment.RecordedByName, &payment.VoidedAt, &payment.VoidedBySubject, &payment.VoidReason, &payment.RequestHash); err != nil {
+		payment, err := scanPayment(rows)
+		if err != nil {
 			return nil, err
 		}
 		payments = append(payments, payment)
@@ -1003,8 +1020,13 @@ func checkReplayHash(existing Payment, requestHash string) error {
 // scanPayment reads exactly the columns selected by paymentSelect.
 func scanPayment(scanner interface{ Scan(...any) error }) (Payment, error) {
 	var payment Payment
-	err := scanner.Scan(&payment.ID, &payment.ExpenseID, &payment.EnteredAmount, &payment.AmountMinorUnits, &payment.PaidAt, &payment.RecordedAt, &payment.Method, &payment.Reference, &payment.Note, &payment.RecordedBySubject, &payment.RecordedByName, &payment.VoidedAt, &payment.VoidedBySubject, &payment.VoidReason, &payment.RequestHash)
-	return payment, err
+	var siteID sql.NullString
+	err := scanner.Scan(&payment.ID, &payment.ExpenseID, &payment.EnteredAmount, &payment.AmountMinorUnits, &payment.PaidAt, &payment.RecordedAt, &payment.Method, &payment.Reference, &payment.Note, &payment.RecordedBySubject, &payment.RecordedByName, &payment.VoidedAt, &payment.VoidedBySubject, &payment.VoidReason, &payment.RequestHash, &siteID)
+	if err != nil {
+		return payment, err
+	}
+	payment.SiteID = optionalStringPointer(siteID)
+	return payment, nil
 }
 
 // nullableOrg adapts the resolved organization to the now NOT NULL org_id
@@ -1315,15 +1337,32 @@ func (s *PostgresStore) Account(ctx context.Context, id uuid.UUID) (Account, err
 	return accountFromColumns(row.ID, row.HolderName, row.HolderSubject, row.BankName, row.AccountRef, row.IsActive, row.CreatedAt, row.UpdatedAt), nil
 }
 
+func siteScopeQueryArgs(sites SiteScopeFilter) (bool, string) {
+	if !sites.Restrict {
+		return false, ""
+	}
+	parts := make([]string, 0, len(sites.SiteIDs))
+	for _, id := range sites.SiteIDs {
+		parts = append(parts, id.String())
+	}
+	return true, strings.Join(parts, ",")
+}
+
 // AccountSummary returns one account with the expense summary of every expense
-// that names it. A missing account (or one in another organization) is
-// ErrAccountNotFound.
-func (s *PostgresStore) AccountSummary(ctx context.Context, id uuid.UUID) (AccountDetail, error) {
+// that names it within the caller's site scope. A missing account (or one in
+// another organization) is ErrAccountNotFound.
+func (s *PostgresStore) AccountSummary(ctx context.Context, id uuid.UUID, sites SiteScopeFilter) (AccountDetail, error) {
 	account, err := s.Account(ctx, id)
 	if err != nil {
 		return AccountDetail{}, err
 	}
-	row, err := s.queries.AccountExpenseSummary(ctx, sqlcgen.AccountExpenseSummaryParams{OrgID: tenancy.MustOrg(ctx), AccountID: uuid.NullUUID{UUID: id, Valid: true}})
+	restrict, csv := siteScopeQueryArgs(sites)
+	row, err := s.queries.AccountExpenseSummary(ctx, sqlcgen.AccountExpenseSummaryParams{
+		OrgID:           tenancy.MustOrg(ctx),
+		AccountID:       uuid.NullUUID{UUID: id, Valid: true},
+		RestrictSites:   restrict,
+		AllowedSitesCsv: csv,
+	})
 	if err != nil {
 		return AccountDetail{}, err
 	}
@@ -1427,14 +1466,20 @@ func (s *PostgresStore) Provider(ctx context.Context, id uuid.UUID) (Provider, e
 }
 
 // ProviderSummary returns one provider with the expense summary of every
-// expense that names it. A missing provider (or one in another organization) is
-// ErrProviderNotFound.
-func (s *PostgresStore) ProviderSummary(ctx context.Context, id uuid.UUID) (ProviderDetail, error) {
+// expense that names it within the caller's site scope. A missing provider (or
+// one in another organization) is ErrProviderNotFound.
+func (s *PostgresStore) ProviderSummary(ctx context.Context, id uuid.UUID, sites SiteScopeFilter) (ProviderDetail, error) {
 	provider, err := s.Provider(ctx, id)
 	if err != nil {
 		return ProviderDetail{}, err
 	}
-	row, err := s.queries.ProviderExpenseSummary(ctx, sqlcgen.ProviderExpenseSummaryParams{OrgID: tenancy.MustOrg(ctx), ProviderID: uuid.NullUUID{UUID: id, Valid: true}})
+	restrict, csv := siteScopeQueryArgs(sites)
+	row, err := s.queries.ProviderExpenseSummary(ctx, sqlcgen.ProviderExpenseSummaryParams{
+		OrgID:           tenancy.MustOrg(ctx),
+		ProviderID:      uuid.NullUUID{UUID: id, Valid: true},
+		RestrictSites:   restrict,
+		AllowedSitesCsv: csv,
+	})
 	if err != nil {
 		return ProviderDetail{}, err
 	}

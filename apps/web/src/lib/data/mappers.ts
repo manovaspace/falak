@@ -381,6 +381,7 @@ export function expenseToUi(expense: ApiExpense): Expense {
     accountName: expense.account_name ?? undefined,
     providerId: expense.provider_id ?? undefined,
     providerName: expense.provider_name ?? undefined,
+    siteId: expense.site_id ?? undefined,
     originalFilename: expense.original_filename ?? undefined,
     mediaType: expense.media_type ?? undefined,
     fileSize: expense.file_size ?? undefined,
@@ -402,6 +403,7 @@ export function expenseDraftToBody(
     ...(draft.dueOn ? { due_on: draft.dueOn } : {}),
     ...(draft.accountId ? { account_id: draft.accountId } : {}),
     ...(draft.providerId ? { provider_id: draft.providerId } : {}),
+    ...(draft.siteId ? { site_id: draft.siteId } : {}),
     // A zero first payment means "unpaid", not a zero-amount ledger row.
     ...(draft.paidAmount !== undefined && draft.paidAmount > 0
       ? {

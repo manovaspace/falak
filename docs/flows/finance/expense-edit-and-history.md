@@ -21,7 +21,7 @@ Fix a wrong field on a purchase, and see or restore an earlier version of it.
 - Tap an older version in the history to open «نسخه {n}» (Version {n}).
 
 ## Steps
-1. Edit: tap the pen. The edit view «ویرایش خرید» shows a skeleton until the fresh detail loads, because the form needs its version. Then the form shows the fields: title, amount, category, purchase date and time (`WheelDateTimePicker`), due date (`OptionalWheelDatePicker`), account, provider and notes.
+1. Edit: tap the pen. The edit view «ویرایش خرید» shows a skeleton until the fresh detail loads, because the form needs its version. Then the form shows the fields: title, amount, category, purchase date and time (`WheelDateTimePicker`), due date (`OptionalWheelDatePicker`), account, provider, optional site (only when the organization has more than one active site), and notes.
 2. Change fields. «ذخیره» (Save) stays disabled until a field changes. With an inline error it stays enabled, but a tap does nothing and the error stays on its field (the submit handler returns early). «انصراف» (Cancel) returns to the detail.
 3. Save sends only the changed fields, with the version the form started from. On success the view returns to the detail with «تغییرات ذخیره شد.» (Changes saved).
 4. History: tap the history icon. The view «تاریخچه نسخه‌ها» (Version history) lists revisions 20 at a time. Each row shows the action, the version, the actor and the date and time. The current version is marked «نسخه فعلی» (Current version) and is not tappable.
@@ -50,7 +50,8 @@ Fix a wrong field on a purchase, and see or restore an earlier version of it.
 
 ## Rules
 - An edit carries `expected_version`. A stale version gets 409 `expense_version_conflict`, and the form reloads from the fresh expense (`apps/web/src/lib/expense-edit.ts`).
-- Clearing an optional field sends null: title, due date, account, provider, notes.
+- Clearing an optional field sends null: title, due date, account, provider, site, notes.
+- Moving an expense between sites (or between a site and organization-wide) requires `finance.entries.write` on both source and target scopes; single-site organizations see no site field in detail or edit views.
 - Amount cannot go below the amount already paid. Account is required once paid is above zero. The account cannot be cleared after a payment («بعد از ثبت پرداخت، حساب رو نمی‌شه خالی کرد.»).
 - The category picker offers active categories plus the expense's current one. The account and provider pickers offer active rows plus the current one if it is inactive.
 - The pen shows from the first frame, decided by the permission only, not by whether the detail loaded (`expense-edit-gate.ts`).

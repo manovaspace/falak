@@ -6,7 +6,7 @@ import (
 )
 
 func basePaymentHash() string {
-	return paymentRequestHash("r1", "2000000", "20000000", "cash")
+	return paymentRequestHash("r1", "2000000", "20000000", "cash", "s1")
 }
 
 func TestPaymentRequestHashIsStableAndFieldSensitive(t *testing.T) {
@@ -15,10 +15,11 @@ func TestPaymentRequestHashIsStableAndFieldSensitive(t *testing.T) {
 		t.Fatalf("same input hashed to %q and %q", base, again)
 	}
 	cases := map[string]string{
-		"expense id":  paymentRequestHash("r2", "2000000", "20000000", "cash"),
-		"entered":     paymentRequestHash("r1", "2000001", "20000000", "cash"),
-		"minor units": paymentRequestHash("r1", "2000000", "20000001", "cash"),
-		"method":      paymentRequestHash("r1", "2000000", "20000000", "card"),
+		"expense id":  paymentRequestHash("r2", "2000000", "20000000", "cash", "s1"),
+		"entered":     paymentRequestHash("r1", "2000001", "20000000", "cash", "s1"),
+		"minor units": paymentRequestHash("r1", "2000000", "20000001", "cash", "s1"),
+		"method":      paymentRequestHash("r1", "2000000", "20000000", "card", "s1"),
+		"site id":     paymentRequestHash("r1", "2000000", "20000000", "cash", "s2"),
 	}
 	for name, got := range cases {
 		if got == base {
@@ -42,7 +43,7 @@ func baseExpenseFields() expenseHashFields {
 	return expenseHashFields{
 		Title: "market", CategoryID: "c1", EnteredAmount: "125.5", AmountMinorUnits: "1255",
 		Quantity: "2.25", QuantityUnit: "kg", Notes: "weekly", PurchaseAt: "2026-10-10T02:30:00Z",
-		DueOn: "2026-11-10", AccountID: "p1", ProviderID: "v1", FileDigest: fileDigest([]byte("%PDF-1.7\nx")),
+		DueOn: "2026-11-10", AccountID: "p1", ProviderID: "v1", SiteID: "s1", FileDigest: fileDigest([]byte("%PDF-1.7\nx")),
 		OriginalFilename: "a.pdf", MediaType: "application/pdf",
 		HasPayment: true, PaymentEnteredAmount: "2000000", PaymentAmountMinorUnits: "20000000", PaymentMethod: "transfer",
 		PaymentPaidAt: "2026-10-10T02:30:00Z",
@@ -68,6 +69,7 @@ func TestExpenseRequestHashIsStableAndFieldSensitive(t *testing.T) {
 		"due on":            func(f *expenseHashFields) { f.DueOn = "" },
 		"account account":   func(f *expenseHashFields) { f.AccountID = "p2" },
 		"provider":          func(f *expenseHashFields) { f.ProviderID = "" },
+		"site id":           func(f *expenseHashFields) { f.SiteID = "s2" },
 		"file contents":     func(f *expenseHashFields) { f.FileDigest = fileDigest([]byte("other")) },
 		"file absent":       func(f *expenseHashFields) { f.FileDigest = "" },
 		"original filename": func(f *expenseHashFields) { f.OriginalFilename = "b.pdf" },

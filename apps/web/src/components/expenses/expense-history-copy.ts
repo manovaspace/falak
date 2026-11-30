@@ -18,6 +18,7 @@ export type ExpenseNameLookup = {
   categoryName: (id: string) => string | undefined;
   accountName: (id: string) => string | undefined;
   providerName: (id: string) => string | undefined;
+  siteName?: (id: string) => string | undefined;
 };
 
 export type HistoryCopyContext = {
@@ -61,6 +62,7 @@ const FIELD_LABEL_KEYS: Record<string, MessageKey> = {
   due_on: "expenseDueDate",
   account_id: "expenseAccount",
   provider_id: "provider",
+  site_id: "expenseSite",
   notes: "expenseNotes",
   quantity: "quantity",
   quantity_unit: "quantity",
@@ -162,6 +164,8 @@ export function fieldValue(
       return idValue(raw, ctx.names.accountName);
     case "provider_id":
       return idValue(raw, ctx.names.providerName);
+    case "site_id":
+      return idValue(raw, (id) => ctx.names.siteName?.(id));
     default:
       return textValue(raw);
   }
@@ -253,6 +257,7 @@ export type ExpenseNameLists = {
   categories: ReadonlyArray<{ id: string; label: string }>;
   accounts: ReadonlyArray<{ id: string; label: string }>;
   providers: ReadonlyArray<{ id: string; label: string }>;
+  sites?: ReadonlyArray<{ id: string; label: string }>;
 };
 
 /**
@@ -267,6 +272,7 @@ export function expenseNameLookup(lists: ExpenseNameLists): ExpenseNameLookup {
     categoryName: find(lists.categories),
     accountName: find(lists.accounts),
     providerName: find(lists.providers),
+    siteName: find(lists.sites ?? []),
   };
 }
 

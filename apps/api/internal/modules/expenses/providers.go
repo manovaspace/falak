@@ -6,6 +6,7 @@ import (
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/google/uuid"
+	"github.com/manovaspace/falak/apps/api/internal/modules/identity"
 	"github.com/manovaspace/falak/apps/api/internal/platform/apierr"
 )
 
@@ -52,7 +53,11 @@ func (h Handler) getProvider(c fiber.Ctx) error {
 	if err != nil {
 		return apierr.New(fiber.StatusBadRequest, apierr.InvalidID, "invalid provider ID")
 	}
-	provider, err := h.Store.ProviderSummary(c.Context(), id)
+	scope, err := siteScopeFor(c, identity.PermFinanceEntriesRead)
+	if err != nil {
+		return err
+	}
+	provider, err := h.Store.ProviderSummary(c.Context(), id, scope)
 	switch {
 	case err == nil:
 		return c.JSON(provider)

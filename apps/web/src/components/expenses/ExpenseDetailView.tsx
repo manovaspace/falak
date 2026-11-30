@@ -3,11 +3,13 @@
 import { Badge, Button, cn } from "@manovaspace/ui";
 import Link from "next/link";
 import { useState } from "react";
+import { usePermissions } from "../../lib/auth";
 import {
   accountRefEnding,
   financeAccountLabel,
   useFinanceAccounts,
 } from "../../lib/data/finance-accounts";
+import { useSiteOptions } from "../../lib/data/iam";
 import { formatExpenseDueDate } from "../../lib/expense-payments";
 import {
   EXPENSE_DETAIL_STATUS_CLASSES,
@@ -23,6 +25,7 @@ import { ExpensePaymentProgress } from "../ExpensePaymentProgress";
 import { ExpensePaymentsTimeline } from "../ExpensePaymentsTimeline";
 import Icon from "../Icon";
 import { PriceValue } from "../PriceValue";
+import { visibleExpenseSites } from "./ExpenseSiteField";
 
 export type ExpenseDetailViewProps = {
   expense: Expense;
@@ -50,8 +53,18 @@ export function ExpenseDetailView({
   onVoid,
 }: ExpenseDetailViewProps) {
   const { locale, t, localizeDigits } = useI18n();
+  const permissions = usePermissions();
   const [imageOpen, setImageOpen] = useState(false);
   const { data: accounts } = useFinanceAccounts({ includeInactive: true });
+  const { sites } = useSiteOptions(permissions.has("structure.sites.read"));
+  const multiSiteOptions = visibleExpenseSites(sites, expense.siteId);
+  const siteLabel =
+    multiSiteOptions.length > 0
+      ? expense.siteId
+        ? (multiSiteOptions.find((site) => site.id === expense.siteId)?.name ??
+          "—")
+        : t("expenseSiteWholeOrg")
+      : undefined;
   // The expense names its account by holder and bank; the card ending comes
   // from the account row, and the saved name stays when that row is not loaded.
   const account = expense.accountId
@@ -251,6 +264,16 @@ export function ExpenseDetailView({
                 : formatFileSize(expense.fileSize, locale, localizeDigits, t)}
             </span>
           </div>
+          {siteLabel && (
+            <div className="p-2.5 rounded-lg bg-muted/40">
+              <span className="text-muted-foreground block text-xs">
+                {t("expenseSite")}
+              </span>
+              <span className="font-semibold text-foreground mt-0.5 block truncate">
+                {siteLabel}
+              </span>
+            </div>
+          )}
           {expense.accountId && accountText && (
             <Link
               href={`/finance/accounts?open=${encodeURIComponent(expense.accountId)}`}

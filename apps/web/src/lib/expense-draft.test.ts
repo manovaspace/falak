@@ -24,6 +24,7 @@ const wizardDraft = (
   paidAll: false,
   accountId: "account-1",
   providerId: "provider-1",
+  siteId: "site-1",
   dueOn: "2026-11-08",
   notes: "سبزی و میوه",
   hasFile: false,
@@ -49,6 +50,7 @@ const serverDraft = (
   account_name: "Reza — Melli",
   provider_id: "provider-1",
   provider_name: "Amin",
+  site_id: "site-1",
   paid_amount: "100000",
   payment_method: "cash",
   paid_at: null,
@@ -145,12 +147,14 @@ describe("server expense draft mapping", () => {
         paidAmount: "",
         accountId: "",
         providerId: "",
+        siteId: "",
         dueOn: "",
       }),
       { removeFile: true },
     );
     assert.equal(input.amount, null);
     assert.equal(input.title, null);
+    assert.equal(input.site_id, null);
     assert.equal(input.paid_amount, null);
     assert.equal(input.payment_method, null);
     assert.equal(input.remove_file, true);
@@ -185,6 +189,7 @@ describe("server expense draft mapping", () => {
           paidAmount: "",
           accountId: "",
           providerId: "",
+          siteId: "",
           hasFile: false,
         }),
       ),
@@ -201,7 +206,24 @@ describe("server expense draft mapping", () => {
           paidAmount: "",
           accountId: "",
           providerId: "",
+          siteId: "",
           hasFile: true,
+        }),
+      ),
+      false,
+    );
+    assert.equal(
+      isEmptyExpenseDraft(
+        wizardDraft({
+          amount: "",
+          title: "",
+          notes: "",
+          dueOn: "",
+          paidAmount: "",
+          accountId: "",
+          providerId: "",
+          siteId: "site-1",
+          hasFile: false,
         }),
       ),
       false,

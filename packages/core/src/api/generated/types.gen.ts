@@ -391,6 +391,10 @@ export type Expense = {
      */
     provider_name: string | null;
     /**
+     * Owning site UUID; null when organization-wide
+     */
+    site_id?: string | null;
+    /**
      * Paid Toman decimal derived from the unvoided ledger
      */
     paid_entered_amount: string;
@@ -463,6 +467,10 @@ export type ExpensePayment = {
     id: string;
     expense_id: string;
     /**
+     * Owning site UUID; null when organization-wide
+     */
+    site_id?: string | null;
+    /**
      * Toman decimal exactly as recorded
      */
     entered_amount: string;
@@ -518,6 +526,10 @@ export type RecordExpensePaymentInput = {
      * Reuse across retries so a replayed request returns the recorded payment instead of a second one
      */
     idempotency_key?: string | null;
+    /**
+     * Optional site override for the payment; defaults to the expense site
+     */
+    site_id?: string | null;
 };
 
 export type VoidExpensePaymentInput = {
@@ -550,6 +562,10 @@ export type ExpenseUpdateInput = {
      * Absent keeps the current provider; null or an empty string clears it
      */
     provider_id?: string | null;
+    /**
+     * Absent keeps the current site; null or an empty string clears it (organization-wide)
+     */
+    site_id?: string | null;
     /**
      * Absent keeps the current extras; unknown keys are rejected
      */
@@ -648,6 +664,7 @@ export type ExpenseDraft = {
     account_name: string | null;
     provider_id: string | null;
     provider_name: string | null;
+    site_id?: string | null;
     paid_amount?: string | null;
     payment_method?: 'cash' | 'card' | 'transfer' | 'cheque' | 'other' | null;
     paid_at?: string | null;
@@ -690,6 +707,7 @@ export type ExpenseDraftInput = {
     due_on?: string | null;
     account_id?: string | null;
     provider_id?: string | null;
+    site_id?: string | null;
     paid_amount?: string | null;
     payment_method?: 'cash' | 'card' | 'transfer' | 'cheque' | 'other' | null;
     paid_at?: string | null;
@@ -713,6 +731,7 @@ export type ExpenseDraftMultipartInput = {
     due_on?: string;
     account_id?: string;
     provider_id?: string;
+    site_id?: string;
     paid_amount?: string;
     payment_method?: 'cash' | 'card' | 'transfer' | 'cheque' | 'other';
     paid_at?: string;
@@ -1763,6 +1782,11 @@ export type AccountId = string;
  * Filter by provider UUID; only expenses paid to that provider.
  */
 export type ProviderId = string;
+
+/**
+ * Filter by site UUID; only expenses belonging to that site.
+ */
+export type SiteId = string;
 
 /**
  * Filter by item UUID.
@@ -4099,6 +4123,10 @@ export type ListExpensesData = {
          */
         provider_id?: string;
         /**
+         * Filter by site UUID; only expenses belonging to that site.
+         */
+        site_id?: string;
+        /**
          * Inclusive YYYY-MM-DD business date in Asia/Tehran or RFC3339 instant.
          */
         from?: string;
@@ -4171,6 +4199,10 @@ export type CreateExpenseData = {
          */
         provider_id?: string;
         /**
+         * Optional owning site; omit for organization-wide overhead
+         */
+        site_id?: string;
+        /**
          * Optional first payment as a positive Toman decimal
          */
         paid_amount?: string;
@@ -4205,6 +4237,10 @@ export type CreateExpenseErrors = {
      * Standard API error envelope.
      */
     403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
     /**
      * Standard API error envelope.
      */
@@ -4292,6 +4328,10 @@ export type CreateExpenseDraftErrors = {
      * Standard API error envelope.
      */
     403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
     /**
      * Standard API error envelope.
      */
@@ -4525,6 +4565,10 @@ export type ExportExpensesCsvData = {
          */
         provider_id?: string;
         /**
+         * Filter by site UUID; only expenses belonging to that site.
+         */
+        site_id?: string;
+        /**
          * Inclusive YYYY-MM-DD business date in Asia/Tehran or RFC3339 instant.
          */
         from?: string;
@@ -4595,6 +4639,10 @@ export type UpdateExpenseData = {
 };
 
 export type UpdateExpenseErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
     /**
      * Standard API error envelope.
      */

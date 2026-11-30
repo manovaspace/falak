@@ -55,6 +55,17 @@ func (c *Client) AllowedLocations(ctx context.Context, permission authorization.
 	return c.AllowedScopes(ctx, principal, permission, "location")
 }
 
+// AllowedSites is the list-filter companion to Check for site-scoped modules.
+// It reads the principal the authentication middleware attached to the request
+// context.
+func (c *Client) AllowedSites(ctx context.Context, permission authorization.Permission) (bool, []string, error) {
+	_, principal, ok := authorizationFromContext(ctx)
+	if !ok {
+		return true, nil, nil
+	}
+	return c.AllowedScopes(ctx, principal, permission, string(ScopeSite))
+}
+
 // Roles returns the current Falak roles for one verified Orbit subject.
 func (c *Client) Roles(ctx context.Context, subject string) ([]authorization.Role, error) {
 	return c.Store.Roles(ctx, subject)

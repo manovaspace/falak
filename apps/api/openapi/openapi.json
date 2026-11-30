@@ -214,6 +214,15 @@
           "type": "string"
         }
       },
+      "SiteId": {
+        "description": "Filter by site UUID; only expenses belonging to that site.",
+        "in": "query",
+        "name": "site_id",
+        "schema": {
+          "format": "uuid",
+          "type": "string"
+        }
+      },
       "StockLocationId": {
         "description": "Scopes the stock fields, in_stock and the stock sorts to one location without filtering rows. Cannot differ from location_id; when both are given and differ the request is invalid_filter.",
         "in": "query",
@@ -1111,6 +1120,14 @@
             "description": "Remaining Rial value; never negative",
             "type": "string"
           },
+          "site_id": {
+            "description": "Owning site UUID; null when organization-wide",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "status": {
             "enum": [
               "unpaid",
@@ -1419,6 +1436,13 @@
             ],
             "type": "string"
           },
+          "site_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "stale": {
             "type": "boolean"
           },
@@ -1590,6 +1614,13 @@
           "remove_file": {
             "type": "boolean"
           },
+          "site_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "step": {
             "enum": [
               0,
@@ -1681,6 +1712,10 @@
           },
           "remove_file": {
             "type": "boolean"
+          },
+          "site_id": {
+            "format": "uuid",
+            "type": "string"
           },
           "step": {
             "enum": [
@@ -1955,6 +1990,14 @@
           },
           "reference": {
             "maxLength": 120,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "site_id": {
+            "description": "Owning site UUID; null when organization-wide",
+            "format": "uuid",
             "type": [
               "string",
               "null"
@@ -2265,6 +2308,14 @@
               "pack",
               null
             ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "site_id": {
+            "description": "Absent keeps the current site; null or an empty string clears it (organization-wide)",
+            "format": "uuid",
             "type": [
               "string",
               "null"
@@ -4408,6 +4459,14 @@
           },
           "reference": {
             "maxLength": 120,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "site_id": {
+            "description": "Optional site override for the payment; defaults to the expense site",
+            "format": "uuid",
             "type": [
               "string",
               "null"
@@ -7718,6 +7777,9 @@
             "$ref": "#/components/parameters/ProviderId"
           },
           {
+            "$ref": "#/components/parameters/SiteId"
+          },
+          {
             "$ref": "#/components/parameters/From"
           },
           {
@@ -7837,6 +7899,11 @@
                     ],
                     "type": "string"
                   },
+                  "site_id": {
+                    "description": "Optional owning site; omit for organization-wide overhead",
+                    "format": "uuid",
+                    "type": "string"
+                  },
                   "title": {
                     "maxLength": 200,
                     "type": "string"
@@ -7870,6 +7937,10 @@
           "403": {
             "$ref": "#/components/responses/ApiError",
             "description": "The expenses_per_month or storage_bytes plan limit is reached; nothing is stored (plan_limit_reached, see PlanLimitError). A suspended or expired subscription also refuses writes (subscription_suspended or subscription_expired)."
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Site not found (site_not_found)"
           },
           "413": {
             "$ref": "#/components/responses/ApiError",
@@ -7971,6 +8042,10 @@
             "$ref": "#/components/responses/ApiError",
             "description": "Plan storage limit reached or missing permission"
           },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Site not found (site_not_found)"
+          },
           "413": {
             "$ref": "#/components/responses/ApiError",
             "description": "File exceeds configured size limit"
@@ -7999,7 +8074,7 @@
           },
           "404": {
             "$ref": "#/components/responses/ApiError",
-            "description": "Draft not found"
+            "description": "Draft or site not found (site_not_found)"
           },
           "default": {
             "$ref": "#/components/responses/ApiError"
@@ -8083,7 +8158,7 @@
           },
           "404": {
             "$ref": "#/components/responses/ApiError",
-            "description": "Draft not found"
+            "description": "Draft or site not found (site_not_found)"
           },
           "default": {
             "$ref": "#/components/responses/ApiError"
@@ -8178,7 +8253,7 @@
           },
           "404": {
             "$ref": "#/components/responses/ApiError",
-            "description": "Draft not found"
+            "description": "Draft or site not found (site_not_found)"
           },
           "409": {
             "$ref": "#/components/responses/ApiError",
@@ -8207,6 +8282,9 @@
           },
           {
             "$ref": "#/components/parameters/ProviderId"
+          },
+          {
+            "$ref": "#/components/parameters/SiteId"
           },
           {
             "$ref": "#/components/parameters/From"
@@ -8345,6 +8423,10 @@
             },
             "description": "Updated expense metadata."
           },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Expense or site not found (site_not_found)"
+          },
           "409": {
             "$ref": "#/components/responses/ApiError",
             "description": "Stale expected_version (expense_version_conflict), or the new total is less than the amount already paid"
@@ -8431,7 +8513,7 @@
           },
           "404": {
             "$ref": "#/components/responses/ApiError",
-            "description": "Expense not found"
+            "description": "Expense or site not found (site_not_found)"
           },
           "409": {
             "$ref": "#/components/responses/ApiError",

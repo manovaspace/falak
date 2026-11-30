@@ -1,11 +1,13 @@
 "use client";
 
 import { useMemo } from "react";
+import { usePermissions } from "../../lib/auth";
 import { useExpenseCategories } from "../../lib/data/expense-categories";
 import {
   financeAccountLabel,
   useFinanceAccounts,
 } from "../../lib/data/finance-accounts";
+import { useSiteOptions } from "../../lib/data/iam";
 import { useProviders } from "../../lib/data/providers";
 import { useI18n } from "../../lib/i18n";
 import type { Expense } from "../../lib/store";
@@ -21,9 +23,11 @@ import {
  */
 export function useExpenseHistoryContext(expense: Expense): HistoryCopyContext {
   const { locale, t, localizeDigits } = useI18n();
+  const permissions = usePermissions();
   const categories = useExpenseCategories();
   const accounts = useFinanceAccounts({ includeInactive: true });
   const providers = useProviders({ includeInactive: true });
+  const { sites } = useSiteOptions(permissions.has("structure.sites.read"));
 
   return useMemo<HistoryCopyContext>(
     () => ({
@@ -53,6 +57,7 @@ export function useExpenseHistoryContext(expense: Expense): HistoryCopyContext {
             ? [{ id: expense.providerId, label: expense.providerName }]
             : []),
         ],
+        sites: sites.map((site) => ({ id: site.id, label: site.name })),
       }),
     }),
     [
@@ -62,6 +67,7 @@ export function useExpenseHistoryContext(expense: Expense): HistoryCopyContext {
       categories.data,
       accounts.data,
       providers.data,
+      sites,
       expense,
     ],
   );

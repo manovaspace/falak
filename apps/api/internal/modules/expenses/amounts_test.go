@@ -17,7 +17,7 @@ func TestPaymentJSONFields(t *testing.T) {
 		}
 		got = append(got, name)
 	}
-	want := []string{"id", "expense_id", "entered_amount", "amount_minor_units", "paid_at", "recorded_at", "method", "reference", "note", "recorded_by_subject", "recorded_by_name", "voided_at", "voided_by_subject", "void_reason"}
+	want := []string{"id", "expense_id", "site_id", "entered_amount", "amount_minor_units", "paid_at", "recorded_at", "method", "reference", "note", "recorded_by_subject", "recorded_by_name", "voided_at", "voided_by_subject", "void_reason"}
 	if len(got) != len(want) {
 		t.Fatalf("Payment exposes %d JSON fields %v, want %d %v", len(got), got, len(want), want)
 	}

@@ -23,6 +23,7 @@ var errInvalidExpenseID = errors.New("invalid expense ID")
 type Payment struct {
 	ID                string     `json:"id"`
 	ExpenseID         string     `json:"expense_id"`
+	SiteID            *string    `json:"site_id"`
 	EnteredAmount     string     `json:"entered_amount"`
 	AmountMinorUnits  string     `json:"amount_minor_units"`
 	PaidAt            time.Time  `json:"paid_at"`

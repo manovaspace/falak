@@ -41,6 +41,7 @@ type ExpenseDraft struct {
 	AccountName       *string        `json:"account_name"`
 	ProviderID        *string        `json:"provider_id"`
 	ProviderName      *string        `json:"provider_name"`
+	SiteID            *string        `json:"site_id"`
 	PaidAmount        *string        `json:"paid_amount,omitempty"`
 	PaymentMethod     *string        `json:"payment_method,omitempty"`
 	PaidAt            *time.Time     `json:"paid_at,omitempty"`
@@ -76,6 +77,7 @@ type draftJSONRequest struct {
 	DueOn          json.RawMessage `json:"due_on"`
 	AccountID      json.RawMessage `json:"account_id"`
 	ProviderID     json.RawMessage `json:"provider_id"`
+	SiteID         json.RawMessage `json:"site_id"`
 	PaidAmount     json.RawMessage `json:"paid_amount"`
 	PaymentMethod  json.RawMessage `json:"payment_method"`
 	PaidAt         json.RawMessage `json:"paid_at"`
@@ -111,6 +113,8 @@ type parsedDraftPatch struct {
 	accountID        *uuid.UUID
 	hasProviderID    bool
 	providerID       *uuid.UUID
+	hasSiteID        bool
+	siteID           *uuid.UUID
 	hasPaidAmount    bool
 	paidAmount       *string
 	hasPaymentMethod bool
@@ -235,6 +239,14 @@ func (h Handler) parseDraftMultipart(c fiber.Ctx) (parsedDraftPatch, error) {
 			return out, err
 		}
 		out.providerID = id
+	}
+	if raw, ok := hasField("site_id"); ok {
+		out.hasSiteID = true
+		id, err := parseOptionalSiteID(raw)
+		if err != nil {
+			return out, err
+		}
+		out.siteID = id
 	}
 	if raw, ok := hasField("paid_amount"); ok {
 		out.hasPaidAmount = true
@@ -428,6 +440,18 @@ func (h Handler) parseDraftJSON(c fiber.Ctx) (parsedDraftPatch, error) {
 		}
 		out.providerID = id
 	}
+	if len(req.SiteID) > 0 {
+		out.hasSiteID = true
+		val, err := optionalJSONString(req.SiteID)
+		if err != nil {
+			return out, apierr.New(fiber.StatusBadRequest, apierr.InvalidID, "site_id must be a UUID or null")
+		}
+		id, err := parseOptionalSiteID(val)
+		if err != nil {
+			return out, err
+		}
+		out.siteID = id
+	}
 	if len(req.PaidAmount) > 0 {
 		out.hasPaidAmount = true
 		val, err := optionalJSONString(req.PaidAmount)
@@ -603,6 +627,12 @@ func (h Handler) createDraft(c fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
+	if err := requireSitePermission(c, uuidText(patch.siteID), identity.PermFinanceEntriesWrite); err != nil {
+		return err
+	}
+	if err := h.validateSiteExists(c.Context(), patch.siteID); err != nil {
+		return err
+	}
 	if err := validateDraftQuantityPair(patch.quantity, patch.quantityUnit); err != nil {
 		return err
 	}
@@ -642,6 +672,7 @@ func (h Handler) createDraft(c fiber.Ctx) error {
 		DueOn:            patch.dueOn,
 		AccountID:        uuidText(patch.accountID),
 		ProviderID:       uuidText(patch.providerID),
+		SiteID:           uuidText(patch.siteID),
 		PaidAmount:       patch.paidAmount,
 		PaymentMethod:    patch.paymentMethod,
 		PaidAt:           patch.paidAt,
@@ -670,13 +701,18 @@ func (h Handler) listDrafts(c fiber.Ctx) error {
 	if err != nil {
 		return apierr.New(fiber.StatusBadRequest, apierr.InvalidPagination, err.Error())
 	}
+	scope, err := siteScopeFor(c, identity.PermFinanceEntriesRead)
+	if err != nil {
+		return err
+	}
 	mine := strings.EqualFold(strings.TrimSpace(c.Query("mine")), "true")
 	staleOnly := strings.EqualFold(strings.TrimSpace(c.Query("stale")), "true")
-	canReadAll := identity.HasPermission(c, identity.PermFinanceEntriesRead)
+	canReadAll := identity.HasPermission(c, identity.PermFinanceEntriesRead) || (scope.Restrict && len(scope.SiteIDs) > 0)
 	items, total, err := h.Store.ListDrafts(c.Context(), DraftListFilter{
 		AuthorOnly: mine || !canReadAll,
 		Author:     identity.Subject(c),
 		StaleOnly:  staleOnly,
+		SiteScope:  scope,
 		PageSize:   page.PageSize,
 		Offset:     page.Offset(),
 	})
@@ -705,7 +741,7 @@ func (h Handler) getDraft(c fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
-	if draft.UploaderSubject != identity.Subject(c) && !identity.HasPermission(c, identity.PermFinanceEntriesRead) {
+	if !canAccessDraft(c, draft.UploaderSubject, draft.SiteID, identity.PermFinanceEntriesRead) {
 		return apierr.New(fiber.StatusForbidden, apierr.Forbidden, "insufficient permissions")
 	}
 	return c.JSON(draft)
@@ -716,7 +752,7 @@ func (h Handler) downloadDraftFile(c fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
-	if draft.UploaderSubject != identity.Subject(c) && !identity.HasPermission(c, identity.PermFinanceEntriesRead) {
+	if !canAccessDraft(c, draft.UploaderSubject, draft.SiteID, identity.PermFinanceEntriesRead) {
 		return apierr.New(fiber.StatusForbidden, apierr.Forbidden, "insufficient permissions")
 	}
 	if key == nil {
@@ -744,12 +780,22 @@ func (h Handler) updateDraft(c fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
-	if existing.UploaderSubject != identity.Subject(c) && !identity.HasPermission(c, identity.PermFinanceEntriesWrite) {
+	if !canAccessDraft(c, existing.UploaderSubject, existing.SiteID, identity.PermFinanceEntriesWrite) {
 		return apierr.New(fiber.StatusForbidden, apierr.Forbidden, "insufficient permissions")
 	}
 	patch, err := h.parseDraftPatch(c)
 	if err != nil {
 		return err
+	}
+	if patch.hasSiteID {
+		if !sameOptionalUUID(existing.SiteID, uuidText(patch.siteID)) {
+			if err := requireSitePermission(c, uuidText(patch.siteID), identity.PermFinanceEntriesWrite); err != nil {
+				return err
+			}
+		}
+		if err := h.validateSiteExists(c.Context(), patch.siteID); err != nil {
+			return err
+		}
 	}
 
 	qty := existing.Quantity
@@ -801,6 +847,8 @@ func (h Handler) updateDraft(c fiber.Ctx) error {
 		AccountID:        patch.accountID,
 		SetProviderID:    patch.hasProviderID,
 		ProviderID:       patch.providerID,
+		SetSiteID:        patch.hasSiteID,
+		SiteID:           patch.siteID,
 		SetPaidAmount:    patch.hasPaidAmount,
 		PaidAmount:       patch.paidAmount,
 		SetPaymentMethod: patch.hasPaymentMethod,
@@ -876,6 +924,9 @@ func (h Handler) postDraft(c fiber.Ctx) error {
 				}
 				replayed, _, loadErr := h.Store.Expense(c.Context(), storedID)
 				if loadErr == nil {
+					if err := requireSitePermission(c, replayed.SiteID, identity.PermFinanceEntriesWrite); err != nil {
+						return err
+					}
 					return c.JSON(replayed)
 				}
 			}
@@ -884,6 +935,9 @@ func (h Handler) postDraft(c fiber.Ctx) error {
 	}
 	if err != nil {
 		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to load expense draft")
+	}
+	if err := requireSitePermission(c, existing.SiteID, identity.PermFinanceEntriesWrite); err != nil {
+		return err
 	}
 
 	// Merge optional post overrides with stored draft fields, then run the exact
@@ -988,6 +1042,24 @@ func (h Handler) postDraft(c fiber.Ctx) error {
 		}
 	}
 
+	var siteID *uuid.UUID
+	if patch.hasSiteID {
+		siteID = patch.siteID
+	} else if existing.SiteID != nil {
+		siteID, err = parseOptionalSiteID(*existing.SiteID)
+		if err != nil {
+			return err
+		}
+	}
+	if !sameOptionalUUID(existing.SiteID, uuidText(siteID)) {
+		if err := requireSitePermission(c, uuidText(siteID), identity.PermFinanceEntriesWrite); err != nil {
+			return err
+		}
+	}
+	if err := h.validateSiteExists(c.Context(), siteID); err != nil {
+		return err
+	}
+
 	extras := existing.Extras
 	if patch.hasExtras {
 		extras = patch.extras
@@ -1068,6 +1140,7 @@ func (h Handler) postDraft(c fiber.Ctx) error {
 		DueOn:            dueOn,
 		AccountID:        accountID,
 		ProviderID:       providerID,
+		SiteID:           siteID,
 		InitialPayment:   initialPayment,
 		Extras:           extras,
 		Lines:            lines,
@@ -1101,7 +1174,7 @@ func (h Handler) deleteDraft(c fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
-	if existing.UploaderSubject != identity.Subject(c) && !identity.HasPermission(c, identity.PermFinanceEntriesWrite) {
+	if !canAccessDraft(c, existing.UploaderSubject, existing.SiteID, identity.PermFinanceEntriesWrite) {
 		return apierr.New(fiber.StatusForbidden, apierr.Forbidden, "insufficient permissions")
 	}
 	deletedKey, err := h.Store.DeleteDraft(c.Context(), id, identity.Subject(c))

@@ -33,6 +33,7 @@ type Handler struct {
 	Store     Store
 	Storage   storage.ObjectStore
 	Items     ItemPort
+	Sites     SiteReader
 	MaxUpload int64
 	Auth      identity.Authenticator
 }
@@ -53,12 +54,13 @@ type Expense struct {
 	EnteredAmount    string  `json:"entered_amount"`
 	AmountMinorUnits string  `json:"amount_minor_units"`
 	DueOn            *string `json:"due_on"`
-	// AccountID and ProviderID are null when the expense names none. The
-	// names are resolved in the same query as the row.
+	// AccountID, ProviderID and SiteID are null when the expense names none.
+	// Account and provider names are resolved in the same query as the row.
 	AccountID    *string `json:"account_id"`
 	AccountName  *string `json:"account_name"`
 	ProviderID   *string `json:"provider_id"`
 	ProviderName *string `json:"provider_name"`
+	SiteID       *string `json:"site_id"`
 
 	// Derived from the payment ledger on every read; never stored on expenses.
 	PaidEnteredAmount      string    `json:"paid_entered_amount"`
@@ -98,50 +100,58 @@ type ExpenseLine struct {
 }
 
 func (h Handler) RegisterRoutes(api fiber.Router) {
-	api.Get("/expense-categories", h.Auth.Middleware(identity.PermFinanceEntriesRead), h.categories)
+	read := h.Auth.MiddlewareAnyScopedAcrossSites(nil, identity.PermFinanceEntriesRead)
+	listRead := h.Auth.MiddlewareAnyScopedAcrossSites(expenseQuerySiteScopes, identity.PermFinanceEntriesRead)
+	write := h.Auth.MiddlewareAnyScopedAcrossSites(nil, identity.PermFinanceEntriesWrite)
+	exportCSV := h.Auth.MiddlewareAnyScopedAcrossSites(expenseQuerySiteScopes, identity.PermFinanceEntriesExport)
+	pay := h.Auth.MiddlewareAnyScopedAcrossSites(nil, identity.PermFinancePaymentsRecord)
+	historyRead := h.Auth.MiddlewareAnyScopedAcrossSites(nil, identity.PermFinanceHistoryRead)
+	historyRestore := h.Auth.MiddlewareAnyScopedAcrossSites(nil, identity.PermFinanceHistoryRestore)
+
+	api.Get("/expense-categories", read, h.categories)
 	api.Post("/expense-categories", h.Auth.Middleware(identity.PermFinanceCategoriesManage), h.createCategory)
 	api.Patch("/expense-categories/:id", h.Auth.Middleware(identity.PermFinanceCategoriesManage), h.updateCategory)
-	api.Post("/expenses", h.Auth.Middleware(identity.PermFinanceEntriesWrite), h.create)
-	api.Get("/expenses", h.Auth.Middleware(identity.PermFinanceEntriesRead), h.list)
+	api.Post("/expenses", write, h.create)
+	api.Get("/expenses", listRead, h.list)
 	// Field configuration and drafts precede the expense-by-id routes so
 	// "field-config" and "drafts" are never read as an expense id.
-	api.Get("/expenses/field-config", h.Auth.Middleware(identity.PermFinanceEntriesRead), h.getFieldConfig)
+	api.Get("/expenses/field-config", read, h.getFieldConfig)
 	api.Put("/expenses/field-config", h.Auth.Middleware(identity.PermFinanceEntriesWrite), h.saveFieldConfig)
-	api.Get("/expenses/export.csv", h.Auth.Middleware(identity.PermFinanceEntriesExport), h.exportCSV)
-	api.Post("/expenses/drafts", h.Auth.Middleware(identity.PermFinanceEntriesWrite), h.createDraft)
-	api.Get("/expenses/drafts", h.Auth.Middleware(identity.PermFinanceEntriesRead), h.listDrafts)
-	api.Get("/expenses/drafts/:id/file", h.Auth.Middleware(identity.PermFinanceEntriesRead), h.downloadDraftFile)
-	api.Get("/expenses/drafts/:id", h.Auth.Middleware(identity.PermFinanceEntriesRead), h.getDraft)
-	api.Put("/expenses/drafts/:id", h.Auth.Middleware(identity.PermFinanceEntriesWrite), h.updateDraft)
-	api.Post("/expenses/drafts/:id/post", h.Auth.Middleware(identity.PermFinanceEntriesWrite), h.postDraft)
-	api.Delete("/expenses/drafts/:id", h.Auth.Middleware(identity.PermFinanceEntriesWrite), h.deleteDraft)
+	api.Get("/expenses/export.csv", exportCSV, h.exportCSV)
+	api.Post("/expenses/drafts", write, h.createDraft)
+	api.Get("/expenses/drafts", read, h.listDrafts)
+	api.Get("/expenses/drafts/:id/file", read, h.downloadDraftFile)
+	api.Get("/expenses/drafts/:id", read, h.getDraft)
+	api.Put("/expenses/drafts/:id", write, h.updateDraft)
+	api.Post("/expenses/drafts/:id/post", write, h.postDraft)
+	api.Delete("/expenses/drafts/:id", write, h.deleteDraft)
 	// Payment routes precede the expense-by-id routes so "payments" is never
 	// read as an expense id.
-	api.Post("/expenses/:id/payments", h.Auth.Middleware(identity.PermFinancePaymentsRecord), h.recordPayment)
-	api.Post("/expenses/:id/payments/:paymentId/void", h.Auth.Middleware(identity.PermFinancePaymentsRecord), h.voidPayment)
+	api.Post("/expenses/:id/payments", pay, h.recordPayment)
+	api.Post("/expenses/:id/payments/:paymentId/void", pay, h.voidPayment)
 	// Revision routes precede the expense-by-id routes for the same reason.
-	api.Get("/expenses/:id/revisions", h.Auth.Middleware(identity.PermFinanceHistoryRead), h.listRevisions)
-	api.Get("/expenses/:id/revisions/:revision", h.Auth.Middleware(identity.PermFinanceHistoryRead), h.getRevision)
-	api.Post("/expenses/:id/revisions/:revision/restore", h.Auth.Middleware(identity.PermFinanceHistoryRestore), h.restoreRevision)
-	api.Get("/expenses/:id/file", h.Auth.Middleware(identity.PermFinanceEntriesRead), h.download)
-	api.Get("/expenses/:id", h.Auth.Middleware(identity.PermFinanceEntriesRead), h.get)
-	api.Put("/expenses/:id", h.Auth.Middleware(identity.PermFinanceEntriesWrite), h.update)
+	api.Get("/expenses/:id/revisions", historyRead, h.listRevisions)
+	api.Get("/expenses/:id/revisions/:revision", historyRead, h.getRevision)
+	api.Post("/expenses/:id/revisions/:revision/restore", historyRestore, h.restoreRevision)
+	api.Get("/expenses/:id/file", read, h.download)
+	api.Get("/expenses/:id", read, h.get)
+	api.Put("/expenses/:id", write, h.update)
 	// Accounts and providers are reference lists for expenses (00043, renamed in 00051).
-	api.Get("/accounts", h.Auth.Middleware(identity.PermFinanceEntriesRead), h.listAccounts)
+	api.Get("/accounts", read, h.listAccounts)
 	api.Post("/accounts", h.Auth.Middleware(identity.PermFinanceEntriesWrite), h.createAccount)
-	api.Get("/accounts/:id", h.Auth.Middleware(identity.PermFinanceEntriesRead), h.getAccount)
+	api.Get("/accounts/:id", read, h.getAccount)
 	api.Patch("/accounts/:id", h.Auth.Middleware(identity.PermFinanceEntriesWrite), h.updateAccount)
-	api.Get("/providers", h.Auth.Middleware(identity.PermFinanceEntriesRead), h.listProviders)
+	api.Get("/providers", read, h.listProviders)
 	api.Post("/providers", h.Auth.Middleware(identity.PermFinanceEntriesWrite), h.createProvider)
-	api.Get("/providers/:id", h.Auth.Middleware(identity.PermFinanceEntriesRead), h.getProvider)
+	api.Get("/providers/:id", read, h.getProvider)
 	api.Patch("/providers/:id", h.Auth.Middleware(identity.PermFinanceEntriesWrite), h.updateProvider)
 
 	// Deprecated: remove after the web release that uses /accounts and /providers.
-	api.Get("/bank-accounts", h.Auth.Middleware(identity.PermFinanceEntriesRead), h.listAccounts)
+	api.Get("/bank-accounts", read, h.listAccounts)
 	api.Post("/bank-accounts", h.Auth.Middleware(identity.PermFinanceEntriesWrite), h.createAccount)
 	api.Patch("/bank-accounts/:id", h.Auth.Middleware(identity.PermFinanceEntriesWrite), h.updateAccount)
 	// Deprecated: remove after the web release that uses /accounts and /providers.
-	api.Get("/receivers", h.Auth.Middleware(identity.PermFinanceEntriesRead), h.listProviders)
+	api.Get("/receivers", read, h.listProviders)
 	api.Post("/receivers", h.Auth.Middleware(identity.PermFinanceEntriesWrite), h.createProvider)
 	api.Patch("/receivers/:id", h.Auth.Middleware(identity.PermFinanceEntriesWrite), h.updateProvider)
 }
@@ -299,6 +309,16 @@ func (h Handler) create(c fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
+	siteID, err := parseOptionalSiteID(c.FormValue("site_id"))
+	if err != nil {
+		return err
+	}
+	if err := requireSitePermission(c, uuidText(siteID), identity.PermFinanceEntriesWrite); err != nil {
+		return err
+	}
+	if err := h.validateSiteExists(c.Context(), siteID); err != nil {
+		return err
+	}
 	categoryID, err := uuid.Parse(strings.TrimSpace(c.FormValue("category_id")))
 	if err != nil {
 		return apierr.New(fiber.StatusBadRequest, apierr.ExpenseCategoryIDRequired, "valid category_id is required")
@@ -399,6 +419,7 @@ func (h Handler) create(c fiber.Ctx) error {
 		OriginalFilename: filename, MediaType: mediaType, Contents: contents,
 		DueOn: dueOn, InitialPayment: initialPayment, RequestedPurchaseAt: requestedPurchaseAt,
 		AccountID: uuidText(accountID), ProviderID: uuidText(providerID),
+		SiteID: uuidText(siteID),
 		Extras: extras, Lines: lines,
 		IdempotencyKey: c.FormValue("idempotency_key"),
 	})
@@ -442,10 +463,15 @@ func (h Handler) list(c fiber.Ctx) error {
 	if err != nil {
 		return apierr.New(fiber.StatusBadRequest, apierr.InvalidPagination, err.Error())
 	}
+	scope, err := siteScopeFor(c, identity.PermFinanceEntriesRead)
+	if err != nil {
+		return err
+	}
 	where, args, rank, err := expenseFilters(c)
 	if err != nil {
 		return err
 	}
+	where, args = applyExpenseSiteScope(where, args, scope)
 	// A search still ranks prefix, contains, and fuzzy hits ahead of the time
 	// sorts; the value sorts order by the key the caller asked for.
 	sort, err := expenseSort(c.Query("sort"))
@@ -593,6 +619,13 @@ func expenseFilters(c fiber.Ctx) (string, []any, string, error) {
 		}
 		add(`r.provider_id=$%d`, providerID)
 	}
+	if value := strings.TrimSpace(c.Query("site_id")); value != "" {
+		siteID, err := uuid.Parse(value)
+		if err != nil {
+			return "", nil, "", apierr.New(fiber.StatusBadRequest, apierr.InvalidFilter, "site_id must be a UUID")
+		}
+		add(`r.site_id=$%d`, siteID)
+	}
 	if value := strings.TrimSpace(c.Query("from")); value != "" {
 		from, err := parseFilterTime(value, false)
 		if err != nil {
@@ -633,15 +666,43 @@ func parseFilterTime(value string, endOfDay bool) (time.Time, error) {
 
 func (h Handler) recordPayment(c fiber.Ctx) error {
 	var request struct {
-		Amount         string     `json:"amount"`
-		Method         string     `json:"method"`
-		PaidAt         *time.Time `json:"paid_at"`
-		Reference      string     `json:"reference"`
-		Note           string     `json:"note"`
-		IdempotencyKey string     `json:"idempotency_key"`
+		Amount         string          `json:"amount"`
+		Method         string          `json:"method"`
+		PaidAt         *time.Time      `json:"paid_at"`
+		Reference      string          `json:"reference"`
+		Note           string          `json:"note"`
+		IdempotencyKey string          `json:"idempotency_key"`
+		SiteID         json.RawMessage `json:"site_id"`
 	}
 	if err := c.Bind().Body(&request); err != nil {
 		return apierr.New(fiber.StatusBadRequest, apierr.InvalidBody, "invalid payment body")
+	}
+	expense, _, err := h.find(c)
+	if err != nil {
+		return err
+	}
+	if err := requireSitePermission(c, expense.SiteID, identity.PermFinancePaymentsRecord); err != nil {
+		return err
+	}
+	paymentSiteID := expense.SiteID
+	if len(request.SiteID) > 0 {
+		raw, err := optionalJSONString(request.SiteID)
+		if err != nil {
+			return apierr.New(fiber.StatusBadRequest, apierr.InvalidID, "site_id must be a UUID or null")
+		}
+		parsed, err := parseOptionalSiteID(raw)
+		if err != nil {
+			return err
+		}
+		if parsed != nil {
+			if err := requireSitePermission(c, uuidText(parsed), identity.PermFinancePaymentsRecord); err != nil {
+				return err
+			}
+			if err := h.validateSiteExists(c.Context(), parsed); err != nil {
+				return err
+			}
+			paymentSiteID = uuidText(parsed)
+		}
 	}
 	var paidAt time.Time
 	if request.PaidAt != nil {
@@ -649,6 +710,7 @@ func (h Handler) recordPayment(c fiber.Ctx) error {
 	}
 	payment, err := NewPaymentApplication(h.Store).Record(c.Context(), RecordPaymentInput{
 		ExpenseID:      c.Params("id"),
+		SiteID:         paymentSiteID,
 		EnteredAmount:  request.Amount,
 		Method:         request.Method,
 		PaidAt:         paidAt,
@@ -669,6 +731,22 @@ func (h Handler) voidPayment(c fiber.Ctx) error {
 	}
 	if err := c.Bind().Body(&request); err != nil {
 		return apierr.New(fiber.StatusBadRequest, apierr.InvalidBody, "invalid void body")
+	}
+	expense, _, err := h.find(c)
+	if err != nil {
+		return err
+	}
+	if err := requireSitePermission(c, expense.SiteID, identity.PermFinancePaymentsRecord); err != nil {
+		return err
+	}
+	if paymentUUID, parseErr := uuid.Parse(strings.TrimSpace(c.Params("paymentId"))); parseErr == nil {
+		for _, p := range expense.Payments {
+			if canonicalUUID(p.ID) == paymentUUID.String() && !sameOptionalUUID(p.SiteID, expense.SiteID) {
+				if err := requireSitePermission(c, p.SiteID, identity.PermFinancePaymentsRecord); err != nil {
+					return err
+				}
+			}
+		}
 	}
 	payment, err := NewPaymentApplication(h.Store).Void(c.Context(), c.Params("id"), c.Params("paymentId"), identity.Subject(c), request.Reason)
 	if err != nil {
@@ -730,6 +808,9 @@ func (h Handler) get(c fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
+	if err := requireSitePermission(c, item.SiteID, identity.PermFinanceEntriesRead); err != nil {
+		return err
+	}
 	return c.JSON(item)
 }
 
@@ -750,6 +831,9 @@ func (h Handler) find(c fiber.Ctx) (Expense, *string, error) {
 func (h Handler) download(c fiber.Ctx) error {
 	item, key, err := h.find(c)
 	if err != nil {
+		return err
+	}
+	if err := requireSitePermission(c, item.SiteID, identity.PermFinanceEntriesRead); err != nil {
 		return err
 	}
 	if key == nil {
@@ -786,10 +870,11 @@ func (h Handler) update(c fiber.Ctx) error {
 		DueOn  json.RawMessage `json:"due_on"`
 		Extras json.RawMessage `json:"extras"`
 		Lines  json.RawMessage `json:"lines"`
-		// account_id and provider_id are three-state like due_on: absent
+		// account_id, provider_id, and site_id are three-state like due_on: absent
 		// keeps the stored reference, null or "" clears it, a UUID sets it.
 		AccountID  json.RawMessage `json:"account_id"`
 		ProviderID json.RawMessage `json:"provider_id"`
+		SiteID     json.RawMessage `json:"site_id"`
 		// expected_version is optional. When sent, the edit applies only if the
 		// expense is still at that version.
 		ExpectedVersion *int `json:"expected_version"`
@@ -802,6 +887,9 @@ func (h Handler) update(c fiber.Ctx) error {
 	}
 	current, _, err := h.find(c)
 	if err != nil {
+		return err
+	}
+	if err := requireSitePermission(c, current.SiteID, identity.PermFinanceEntriesWrite); err != nil {
 		return err
 	}
 	title := current.Title
@@ -922,6 +1010,26 @@ func (h Handler) update(c fiber.Ctx) error {
 			return err
 		}
 	}
+	setSiteID := len(request.SiteID) > 0
+	var siteID *uuid.UUID
+	if setSiteID {
+		raw, err := optionalJSONString(request.SiteID)
+		if err != nil {
+			return apierr.New(fiber.StatusBadRequest, apierr.InvalidID, "site_id must be a UUID or null")
+		}
+		siteID, err = parseOptionalSiteID(raw)
+		if err != nil {
+			return err
+		}
+		if !sameOptionalUUID(current.SiteID, uuidText(siteID)) {
+			if err := requireSitePermission(c, uuidText(siteID), identity.PermFinanceEntriesWrite); err != nil {
+				return err
+			}
+		}
+		if err := h.validateSiteExists(c.Context(), siteID); err != nil {
+			return err
+		}
+	}
 	err = h.Store.UpdateExpense(c.Context(), ExpenseUpdate{
 		ID: id, ExpectedVersion: request.ExpectedVersion, Actor: identity.Subject(c),
 		Title: title, CategoryID: categoryID,
@@ -930,6 +1038,7 @@ func (h Handler) update(c fiber.Ctx) error {
 		SetDueOn: setDueOn, DueOn: dueOn,
 		SetAccount: setAccount, AccountID: accountID,
 		SetProviderID: setProvider, ProviderID: providerID,
+		SetSiteID: setSiteID, SiteID: siteID,
 		SetExtras: setExtras, Extras: extras,
 		SetLines: setLines, Lines: lines,
 	})
@@ -944,10 +1053,15 @@ func (h Handler) update(c fiber.Ctx) error {
 }
 
 func (h Handler) exportCSV(c fiber.Ctx) error {
+	scope, err := siteScopeFor(c, identity.PermFinanceEntriesExport)
+	if err != nil {
+		return err
+	}
 	where, args, _, err := expenseFilters(c)
 	if err != nil {
 		return err
 	}
+	where, args = applyExpenseSiteScope(where, args, scope)
 	stream, err := h.Store.ExportExpenses(c.Context(), where, args)
 	if err != nil {
 		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to export expenses")
@@ -1259,6 +1373,13 @@ func (h Handler) listRevisions(c fiber.Ctx) error {
 	if err != nil {
 		return apierr.New(fiber.StatusBadRequest, apierr.InvalidPagination, err.Error())
 	}
+	current, _, err := h.find(c)
+	if err != nil {
+		return err
+	}
+	if err := requireSitePermission(c, current.SiteID, identity.PermFinanceHistoryRead); err != nil {
+		return err
+	}
 	items, total, err := h.Store.ListRevisions(c.Context(), id.String(), page.PageSize, page.Offset())
 	if err != nil {
 		return revisionError(err, "unable to load expense history")
@@ -1274,6 +1395,13 @@ func (h Handler) getRevision(c fiber.Ctx) error {
 	}
 	revision, err := revisionNumber(c)
 	if err != nil {
+		return err
+	}
+	current, _, err := h.find(c)
+	if err != nil {
+		return err
+	}
+	if err := requireSitePermission(c, current.SiteID, identity.PermFinanceHistoryRead); err != nil {
 		return err
 	}
 	item, err := h.Store.Revision(c.Context(), id.String(), revision)
@@ -1310,6 +1438,9 @@ func (h Handler) restoreRevision(c fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
+	if err := requireSitePermission(c, current.SiteID, identity.PermFinanceHistoryRestore); err != nil {
+		return err
+	}
 	target, err := h.Store.Revision(c.Context(), id.String(), revision)
 	if err != nil {
 		return revisionError(err, "unable to load expense revision")
@@ -1321,6 +1452,14 @@ func (h Handler) restoreRevision(c fiber.Ctx) error {
 	edit, err := updateFromSnapshot(snapshot)
 	if err != nil {
 		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to restore expense revision")
+	}
+	if !sameOptionalUUID(current.SiteID, uuidText(edit.SiteID)) {
+		if err := requireSitePermission(c, uuidText(edit.SiteID), identity.PermFinanceHistoryRestore); err != nil {
+			return err
+		}
+		if err := h.validateSiteExists(c.Context(), edit.SiteID); err != nil {
+			return err
+		}
 	}
 	if err := h.checkRestoredEdit(c, edit, current); err != nil {
 		return err

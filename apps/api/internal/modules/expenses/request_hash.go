@@ -37,8 +37,8 @@ func optionalHashTime(value *time.Time) string {
 // that define the money movement: the expense, the entered amount and its minor
 // units, and the method. Reference, note and paid_at are not hashed, so a replay
 // that omits them still matches the payment it repeats.
-func paymentRequestHash(expenseID, enteredAmount, amountMinorUnits, method string) string {
-	return hashFields(expenseID, enteredAmount, amountMinorUnits, method)
+func paymentRequestHash(expenseID, enteredAmount, amountMinorUnits, method, siteID string) string {
+	return hashFields(expenseID, enteredAmount, amountMinorUnits, method, siteID)
 }
 
 // expenseHashFields is the body of one create request in plain values. Optional
@@ -56,6 +56,7 @@ type expenseHashFields struct {
 	DueOn            string
 	AccountID        string
 	ProviderID       string
+	SiteID           string
 	FileDigest       string
 	OriginalFilename string
 	MediaType        string
@@ -80,7 +81,7 @@ func expenseRequestHash(f expenseHashFields) string {
 	return hashFields(
 		f.Title, f.CategoryID, f.EnteredAmount, f.AmountMinorUnits,
 		f.Quantity, f.QuantityUnit, f.Notes, f.PurchaseAt, f.DueOn,
-		f.AccountID, f.ProviderID, f.FileDigest, f.OriginalFilename, f.MediaType,
+		f.AccountID, f.ProviderID, f.SiteID, f.FileDigest, f.OriginalFilename, f.MediaType,
 		payment, f.PaymentEnteredAmount, f.PaymentAmountMinorUnits, f.PaymentMethod, f.PaymentPaidAt,
 		f.Extras, f.Lines,
 	)

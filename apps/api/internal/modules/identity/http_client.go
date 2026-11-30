@@ -158,6 +158,17 @@ func (c *HTTPClient) AllowedLocations(ctx context.Context, permission authorizat
 	return c.AllowedScopes(ctx, principal, permission, "location")
 }
 
+// AllowedSites is the list-filter companion to Check for site-scoped modules.
+// It reads the principal the authentication middleware attached to the request
+// context.
+func (c *HTTPClient) AllowedSites(ctx context.Context, permission authorization.Permission) (bool, []string, error) {
+	_, principal, ok := authorizationFromContext(ctx)
+	if !ok {
+		return true, nil, nil
+	}
+	return c.AllowedScopes(ctx, principal, permission, string(ScopeSite))
+}
+
 // DisplayName returns the self-reported display name, or "" when unset.
 func (c *HTTPClient) DisplayName(ctx context.Context, subject string) (string, error) {
 	var response struct {

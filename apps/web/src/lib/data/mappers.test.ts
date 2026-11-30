@@ -338,11 +338,13 @@ describe("expenses", () => {
       account_name: "Ali Rezaei",
       provider_id: "prov-1",
       provider_name: "Warehouse",
+      site_id: "site-1",
     } as never);
     assert.equal(withParties.accountId, "acc-1");
     assert.equal(withParties.accountName, "Ali Rezaei");
     assert.equal(withParties.providerId, "prov-1");
     assert.equal(withParties.providerName, "Warehouse");
+    assert.equal(withParties.siteId, "site-1");
 
     const bare = expenseToUi({
       ...base,
@@ -350,12 +352,14 @@ describe("expenses", () => {
       account_name: null,
       provider_id: null,
       provider_name: null,
+      site_id: null,
     } as never);
     assert.equal(bare.accountId, undefined);
     assert.equal(bare.providerId, undefined);
+    assert.equal(bare.siteId, undefined);
   });
 
-  it("sends account and provider only when chosen, and paid only when above zero", () => {
+  it("sends account, provider and site only when chosen, and paid only when above zero", () => {
     const base = {
       categoryId: "c1",
       amount: 1000,
@@ -365,16 +369,19 @@ describe("expenses", () => {
     assert.equal("paid_amount" in unpaid, false);
     assert.equal("account_id" in unpaid, false);
     assert.equal("provider_id" in unpaid, false);
+    assert.equal("site_id" in unpaid, false);
 
     const paid = expenseDraftToBody({
       ...base,
       paidAmount: 400,
       accountId: "acc-1",
       providerId: "prov-1",
+      siteId: "site-1",
     });
     assert.equal(paid.paid_amount, "400");
     assert.equal(paid.account_id, "acc-1");
     assert.equal(paid.provider_id, "prov-1");
+    assert.equal(paid.site_id, "site-1");
   });
 
   it("defaults payment totals on a expense without the new columns", () => {

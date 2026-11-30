@@ -289,12 +289,26 @@ func RegisterExpenses(app *fiber.App, dependencies RouteDependencies) {
 		entitlements.RequireModule(dependencies.Entitlements, entitlements.ModuleFinance),
 		entitlements.RequireWritableSubscription(dependencies.Subscriptions),
 	)
+	var sites expenses.SiteReader
+	if dependencies.StructureStore != nil {
+		sites = sitePort{port: structure.NewPort(dependencies.StructureStore, dependencies.InventoryStore)}
+	}
 	v1 := app.Group("/api/v1")
 	expenses.Handler{
 		Store: dependencies.ExpenseStore, Storage: dependencies.ObjectStore,
 		Items:     itemPort{store: dependencies.InventoryStore},
+		Sites:     sites,
 		MaxUpload: dependencies.ExpenseMax, Auth: dependencies.Authenticator,
 	}.RegisterRoutes(v1)
+}
+
+type sitePort struct{ port structure.Port }
+
+func (p sitePort) StructureSiteExists(ctx context.Context, id uuid.UUID) (bool, error) {
+	if p.port == nil {
+		return false, nil
+	}
+	return p.port.SiteExists(ctx, id)
 }
 
 // RegisterItemLogos mounts the public catalog art route. Logos stay with

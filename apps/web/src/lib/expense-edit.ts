@@ -27,6 +27,7 @@ export type ExpenseEditForm = {
   dueOn: string;
   accountId: string;
   providerId: string;
+  siteId: string;
   notes: string;
 };
 
@@ -162,6 +163,7 @@ export function expenseEditFormFrom(expense: Expense): ExpenseEditForm {
     dueOn: expense.dueOn ?? "",
     accountId: expense.accountId ?? "",
     providerId: expense.providerId ?? "",
+    siteId: expense.siteId ?? "",
     notes: expense.notes ?? "",
   };
 }
@@ -199,6 +201,9 @@ export function expenseEditBody(
   }
   if (form.providerId !== (original.providerId ?? "")) {
     body.provider_id = form.providerId || null;
+  }
+  if (form.siteId !== (original.siteId ?? "")) {
+    body.site_id = form.siteId || null;
   }
   const notes = form.notes.trim();
   if (notes !== (original.notes ?? "").trim()) body.notes = notes || null;

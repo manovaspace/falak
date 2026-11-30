@@ -23,6 +23,7 @@ const original = {
   dueOn: "2026-11-20",
   accountId: "acc-1",
   providerId: "rcv-1",
+  siteId: "site-1",
   notes: "note",
 } as unknown as Expense;
 
@@ -38,6 +39,7 @@ describe("expenseEditFormFrom", () => {
       dueOn: "2026-11-20",
       accountId: "acc-1",
       providerId: "rcv-1",
+      siteId: "site-1",
       notes: "note",
     });
   });
@@ -122,6 +124,7 @@ describe("expenseEditBody", () => {
       dueOn: "",
       accountId: "",
       providerId: "",
+      siteId: "",
       notes: "   ",
     };
     assert.deepEqual(expenseEditBody(original, form), {
@@ -130,8 +133,18 @@ describe("expenseEditBody", () => {
       due_on: null,
       account_id: null,
       provider_id: null,
+      site_id: null,
       notes: null,
     });
+  });
+
+  it("sends site_id when changed to another site", () => {
+    const form = { ...base(), siteId: "site-2" };
+    assert.deepEqual(expenseEditBody(original, form), {
+      expected_version: 4,
+      site_id: "site-2",
+    });
+    assert.equal(expenseEditHasChanges(original, form), true);
   });
 
   it("detects minute-level purchase instant edits", () => {
