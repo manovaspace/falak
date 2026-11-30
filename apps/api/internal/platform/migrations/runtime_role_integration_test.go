@@ -29,8 +29,9 @@ var runtimeGrantSchemas = []string{
 // balances and revokes writes: the ledger trigger, which runs as the owner,
 // maintains them.
 var runtimeReadOnlyTables = map[string]bool{
-	"entitlements.plans":       true,
-	"inventory.stock_balances": true,
+	"entitlements.plans":           true,
+	"expenses.standard_categories": true,
+	"inventory.stock_balances":     true,
 }
 
 // runtimeAppendOnlyTables are the tables the runtime role reads and inserts but

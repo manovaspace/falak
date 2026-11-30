@@ -7,8 +7,10 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/manovaspace/falak/apps/api/internal/modules/entitlements"
+	"github.com/manovaspace/falak/apps/api/internal/modules/expenses"
 	"github.com/manovaspace/falak/apps/api/internal/platform/migrations"
 	"github.com/manovaspace/falak/apps/api/internal/testutil"
+	"github.com/manovaspace/orbit-auth/tenancy"
 )
 
 func openProvisioningStore(t *testing.T, modules ...entitlements.Module) (*sql.DB, *Store) {
@@ -306,5 +308,50 @@ func TestGrantTierRoleProvisionsAndGrantsOnce(t *testing.T) {
 	}
 	if _, err := store.GrantTierRole(ctx, orgID, " ", "owner"); err == nil {
 		t.Fatal("blank subject accepted")
+	}
+}
+
+func TestProvisionOrgSeedsRestaurantCategoriesAcrossAllTenNatures(t *testing.T) {
+	db, store := openProvisioningStore(t)
+	ctx := context.Background()
+	orgID := uuid.New()
+
+	if err := store.ProvisionOrg(ctx, orgID); err != nil {
+		t.Fatalf("first ProvisionOrg: %v", err)
+	}
+	if err := store.ProvisionOrg(ctx, orgID); err != nil {
+		t.Fatalf("second ProvisionOrg: %v", err)
+	}
+
+	expStore := expenses.NewPostgresStore(db, nil)
+	cats, err := expStore.Categories(tenancy.WithOrg(ctx, orgID), true)
+	if err != nil {
+		t.Fatalf("list provisioned categories: %v", err)
+	}
+	wantTemplate := expenses.RestaurantTemplate()
+	if len(cats) != len(wantTemplate) {
+		t.Fatalf("provisioned categories = %d, want %d", len(cats), len(wantTemplate))
+	}
+
+	naturesSeen := make(map[expenses.CategoryNature]int)
+	depthsSeen := make(map[int]int)
+	for _, cat := range cats {
+		naturesSeen[cat.Nature]++
+		depthsSeen[cat.Depth]++
+		if cat.Nature == expenses.NatureStaff || cat.Nature == expenses.NatureOwner {
+			if cat.FieldToggles.Person != expenses.FieldRequired {
+				t.Fatalf("category %q (%s) person toggle = %q, want required", cat.Slug, cat.Nature, cat.FieldToggles.Person)
+			}
+		}
+	}
+	for _, n := range expenses.AllNatures() {
+		if naturesSeen[n] == 0 {
+			t.Fatalf("missing nature %q in provisioned restaurant template", n)
+		}
+	}
+	for d := 1; d <= 3; d++ {
+		if depthsSeen[d] == 0 {
+			t.Fatalf("missing depth %d in provisioned restaurant template", d)
+		}
 	}
 }

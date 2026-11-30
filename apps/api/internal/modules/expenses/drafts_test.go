@@ -39,6 +39,12 @@ func (s fakeDraftStore) UpdateDraft(ctx context.Context, u DraftUpdate) (*string
 func (s fakeDraftStore) DeleteDraft(ctx context.Context, id uuid.UUID, actor string) (*string, error) {
 	return s.deleteFn(ctx, id, actor)
 }
+func (s fakeDraftStore) Category(_ context.Context, id uuid.UUID) (ExpenseCategory, error) {
+	return ExpenseCategory{
+		ID: id.String(), NameFA: "تست", NameEN: "Test",
+		Nature: NatureOperating, Depth: 1, FieldToggles: DefaultCoreFieldToggles(), IsActive: s.catActive,
+	}, nil
+}
 func (s fakeDraftStore) CategoryActive(context.Context, uuid.UUID) (bool, error) {
 	return s.catActive, nil
 }

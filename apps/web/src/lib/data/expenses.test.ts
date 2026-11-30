@@ -30,9 +30,21 @@ const emptyQuery: ExpenseListQuery = {
 const categories: ExpenseCategory[] = [
   {
     id: "c1111111-1111-1111-1111-111111111111",
+    parent_id: null,
+    depth: 1,
+    nature: "cost_of_sales",
     slug: "ingredients",
     name_fa: "مواد اولیه",
     name_en: "Ingredients",
+    standard_category_code: "ingredients",
+    field_toggles: {
+      counterparty: "optional",
+      person: "optional",
+      site: "optional",
+      item_lines: "optional",
+      attachment: "optional",
+      period: "optional",
+    },
     sort_order: 1,
     is_active: true,
   },

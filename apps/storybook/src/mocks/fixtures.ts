@@ -328,29 +328,53 @@ export const MOCK_API_MOVEMENTS: StockMovement[] = [
   },
 ];
 
+const DEFAULT_FIELD_TOGGLES: ExpenseCategory["field_toggles"] = {
+  counterparty: "optional",
+  person: "optional",
+  site: "optional",
+  item_lines: "optional",
+  attachment: "optional",
+  period: "optional",
+};
+
 const EXP_CAT_INGREDIENTS: ExpenseCategory = {
   id: "55555555-5555-4555-8555-555555555501",
+  parent_id: null,
+  depth: 1,
+  nature: "cost_of_sales",
   slug: "ingredients",
   name_fa: "مواد اولیه",
   name_en: "Ingredients",
+  standard_category_code: "ingredients",
+  field_toggles: DEFAULT_FIELD_TOGGLES,
   sort_order: 1,
   is_active: true,
 };
 
 const EXP_CAT_PACKAGING: ExpenseCategory = {
   id: "55555555-5555-4555-8555-555555555502",
+  parent_id: null,
+  depth: 1,
+  nature: "cost_of_sales",
   slug: "packaging",
   name_fa: "بسته‌بندی",
   name_en: "Packaging",
+  standard_category_code: "packaging",
+  field_toggles: DEFAULT_FIELD_TOGGLES,
   sort_order: 2,
   is_active: true,
 };
 
 const EXP_CAT_UTILITIES: ExpenseCategory = {
   id: "55555555-5555-4555-8555-555555555503",
+  parent_id: null,
+  depth: 1,
+  nature: "operating",
   slug: "utilities",
   name_fa: "قبوض و نگهداری",
   name_en: "Utilities & Upkeep",
+  standard_category_code: "utilities",
+  field_toggles: DEFAULT_FIELD_TOGGLES,
   sort_order: 3,
   is_active: true,
 };

@@ -87,7 +87,10 @@ func TestMigrationsAfter57RunAsNonSuperuserOwnerWithoutBypassRLS(t *testing.T) {
 	}
 	if _, err := seedTx.ExecContext(ctx, `
 		INSERT INTO expenses.expense_categories (id, org_id, slug, name_fa, name_en, sort_order)
-		VALUES ($1, $2, 'ops', 'عملیات', 'Operations', 1)`, catID, orgID); err != nil {
+		VALUES
+			($1, $2, 'ops', 'عملیات', 'Operations', 1),
+			(gen_random_uuid(), $2, 'ingredients', 'مواد اولیه', 'Ingredients', 2),
+			(gen_random_uuid(), $2, 'equipment', 'تجهیزات', 'Equipment', 3)`, catID, orgID); err != nil {
 		_ = seedTx.Rollback()
 		t.Fatalf("seed expense category: %v", err)
 	}
@@ -178,6 +181,22 @@ func TestMigrationsAfter57RunAsNonSuperuserOwnerWithoutBypassRLS(t *testing.T) {
 		t.Fatalf("locations with NULL site_id = %d, want 0", unlinkedLocations)
 	}
 
+	for slug, wantNature := range map[string]string{
+		"ops":         "operating",
+		"ingredients": "cost_of_sales",
+		"equipment":   "assets",
+	} {
+		var gotNature string
+		if err := verifyTx.QueryRowContext(ctx, `
+			SELECT nature FROM expenses.expense_categories WHERE org_id = $1 AND slug = $2`,
+			orgID, slug).Scan(&gotNature); err != nil {
+			t.Fatalf("read backfilled category %s nature: %v", slug, err)
+		}
+		if gotNature != wantNature {
+			t.Fatalf("category %s nature = %q, want %q", slug, gotNature, wantNature)
+		}
+	}
+
 	if _, err := verifyTx.ExecContext(ctx, `SELECT set_config('app.org_id', $1, true)`, orgBID.String()); err != nil {
 		t.Fatal(err)
 	}
@@ -200,9 +219,11 @@ func TestMigrationsAfter57RunAsNonSuperuserOwnerWithoutBypassRLS(t *testing.T) {
 		"inventory.locations",
 		"identity.roles",
 		"expenses.expenses",
+		"expenses.expense_categories",
 		"expenses.expense_payments",
 		"expenses.expense_revisions",
 		"expenses.expense_audit",
+		"expenses.org_field_configs",
 	} {
 		var rlsEnabled, rlsForced bool
 		if err := verifyTx.QueryRowContext(ctx, `

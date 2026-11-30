@@ -630,6 +630,22 @@
         ],
         "type": "object"
       },
+      "CategoryNature": {
+        "description": "Closed set of 10 financial natures; opposite entry direction means refund/correction of that nature.",
+        "enum": [
+          "sales",
+          "cost_of_sales",
+          "staff",
+          "operating",
+          "other_income",
+          "tax",
+          "assets",
+          "owner",
+          "financing",
+          "held_for_others"
+        ],
+        "type": "string"
+      },
       "CategoryPage": {
         "allOf": [
           {
@@ -650,6 +666,68 @@
             "type": "object"
           }
         ]
+      },
+      "CoreFieldMode": {
+        "enum": [
+          "required",
+          "optional",
+          "hidden"
+        ],
+        "type": "string"
+      },
+      "CoreFieldToggles": {
+        "properties": {
+          "attachment": {
+            "$ref": "#/components/schemas/CoreFieldMode"
+          },
+          "counterparty": {
+            "$ref": "#/components/schemas/CoreFieldMode"
+          },
+          "item_lines": {
+            "$ref": "#/components/schemas/CoreFieldMode"
+          },
+          "period": {
+            "$ref": "#/components/schemas/CoreFieldMode"
+          },
+          "person": {
+            "$ref": "#/components/schemas/CoreFieldMode"
+          },
+          "site": {
+            "$ref": "#/components/schemas/CoreFieldMode"
+          }
+        },
+        "required": [
+          "counterparty",
+          "person",
+          "site",
+          "item_lines",
+          "attachment",
+          "period"
+        ],
+        "type": "object"
+      },
+      "CoreFieldTogglesPatch": {
+        "properties": {
+          "attachment": {
+            "$ref": "#/components/schemas/CoreFieldMode"
+          },
+          "counterparty": {
+            "$ref": "#/components/schemas/CoreFieldMode"
+          },
+          "item_lines": {
+            "$ref": "#/components/schemas/CoreFieldMode"
+          },
+          "period": {
+            "$ref": "#/components/schemas/CoreFieldMode"
+          },
+          "person": {
+            "$ref": "#/components/schemas/CoreFieldMode"
+          },
+          "site": {
+            "$ref": "#/components/schemas/CoreFieldMode"
+          }
+        },
+        "type": "object"
       },
       "CreateSiteInput": {
         "properties": {
@@ -745,8 +823,16 @@
               "duplicate_code",
               "expense_category_exists",
               "expense_category_id_required",
+              "expense_category_invalid_field_toggles",
+              "expense_category_invalid_nature",
+              "expense_category_invalid_parent",
+              "expense_category_invalid_standard_code",
+              "expense_category_max_depth",
+              "expense_category_nature_locked",
               "expense_category_not_found",
               "expense_category_unavailable",
+              "expense_core_field_hidden",
+              "expense_core_field_required",
               "expense_field_config_invalid",
               "expense_file_not_found",
               "expense_has_active_payments",
@@ -1214,6 +1300,14 @@
       },
       "ExpenseCategory": {
         "properties": {
+          "depth": {
+            "maximum": 3,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "field_toggles": {
+            "$ref": "#/components/schemas/CoreFieldToggles"
+          },
           "id": {
             "format": "uuid",
             "type": "string"
@@ -1227,18 +1321,39 @@
           "name_fa": {
             "type": "string"
           },
+          "nature": {
+            "$ref": "#/components/schemas/CategoryNature"
+          },
+          "parent_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "slug": {
             "type": "string"
           },
           "sort_order": {
             "type": "integer"
+          },
+          "standard_category_code": {
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
           "id",
+          "parent_id",
+          "depth",
+          "nature",
           "slug",
           "name_fa",
           "name_en",
+          "standard_category_code",
+          "field_toggles",
           "sort_order",
           "is_active"
         ],
@@ -1246,6 +1361,9 @@
       },
       "ExpenseCategoryInput": {
         "properties": {
+          "field_toggles": {
+            "$ref": "#/components/schemas/CoreFieldTogglesPatch"
+          },
           "name_en": {
             "maxLength": 100,
             "type": "string"
@@ -1253,6 +1371,27 @@
           "name_fa": {
             "maxLength": 100,
             "type": "string"
+          },
+          "nature": {
+            "$ref": "#/components/schemas/CategoryNature"
+          },
+          "parent_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sort_order": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "standard_category_code": {
+            "maxLength": 64,
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
@@ -1263,6 +1402,9 @@
       },
       "ExpenseCategoryPatch": {
         "properties": {
+          "field_toggles": {
+            "$ref": "#/components/schemas/CoreFieldTogglesPatch"
+          },
           "is_active": {
             "type": "boolean"
           },
@@ -1273,6 +1415,27 @@
           "name_fa": {
             "maxLength": 100,
             "type": "string"
+          },
+          "nature": {
+            "$ref": "#/components/schemas/CategoryNature"
+          },
+          "parent_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sort_order": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "standard_category_code": {
+            "maxLength": 64,
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "type": "object"
@@ -1814,6 +1977,7 @@
             "items": {
               "$ref": "#/components/schemas/FieldDefinition"
             },
+            "maxItems": 10,
             "type": "array"
           },
           "org_id": {
@@ -1837,6 +2001,7 @@
             "items": {
               "$ref": "#/components/schemas/FieldDefinition"
             },
+            "maxItems": 10,
             "type": "array"
           }
         },

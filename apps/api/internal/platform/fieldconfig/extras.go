@@ -6,11 +6,68 @@ package fieldconfig
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"sort"
+	"strings"
 
 	"github.com/google/uuid"
 )
+
+// MaxCustomFieldsPerOrg caps the number of custom extras fields an
+// organization may configure (ADR-079).
+const MaxCustomFieldsPerOrg = 10
+
+// ErrInvalidFieldConfig indicates an invalid field definition list.
+var ErrInvalidFieldConfig = errors.New("invalid field configuration")
+
+// TooManyFieldsError reports an org field configuration that exceeds the
+// per-organization custom field limit.
+type TooManyFieldsError struct {
+	Count int
+	Limit int
+}
+
+func (e *TooManyFieldsError) Error() string {
+	return fmt.Sprintf("at most %d custom fields are allowed per organization (got %d)", e.Limit, e.Count)
+}
+
+func (e *TooManyFieldsError) Unwrap() error {
+	return ErrInvalidFieldConfig
+}
+
+// NormalizeFieldDefinitions trims, validates, and deduplicates field
+// definitions. When maxFields > 0, definitions exceeding maxFields fail with
+// *TooManyFieldsError.
+func NormalizeFieldDefinitions(fields []FieldDefinition, maxFields int) ([]FieldDefinition, error) {
+	if fields == nil {
+		return []FieldDefinition{}, nil
+	}
+	if maxFields > 0 && len(fields) > maxFields {
+		return nil, &TooManyFieldsError{Count: len(fields), Limit: maxFields}
+	}
+	seen := make(map[string]struct{}, len(fields))
+	normalized := make([]FieldDefinition, 0, len(fields))
+	for _, field := range fields {
+		field.Key = strings.TrimSpace(field.Key)
+		field.Label = strings.TrimSpace(field.Label)
+		field.Type = strings.TrimSpace(strings.ToLower(field.Type))
+		if field.Key == "" {
+			return nil, fmt.Errorf("%w: optional field key is required", ErrInvalidFieldConfig)
+		}
+		if _, exists := seen[field.Key]; exists {
+			return nil, fmt.Errorf("%w: optional field %q is duplicated", ErrInvalidFieldConfig, field.Key)
+		}
+		seen[field.Key] = struct{}{}
+		switch field.Type {
+		case "", "string", "number", "boolean":
+		default:
+			return nil, fmt.Errorf("%w: optional field %q has an unsupported type", ErrInvalidFieldConfig, field.Key)
+		}
+		normalized = append(normalized, field)
+	}
+	return normalized, nil
+}
 
 // FieldDefinition is one optional field a tenant may store in extras.
 type FieldDefinition struct {

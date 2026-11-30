@@ -82,6 +82,13 @@ type siteScopeUnitStore struct {
 	updated *ExpenseUpdate
 }
 
+func (s *siteScopeUnitStore) Category(_ context.Context, id uuid.UUID) (ExpenseCategory, error) {
+	return ExpenseCategory{
+		ID: id.String(), NameFA: "تست", NameEN: "Test",
+		Nature: NatureOperating, Depth: 1, FieldToggles: DefaultCoreFieldToggles(), IsActive: true,
+	}, nil
+}
+
 func (s *siteScopeUnitStore) CategoryActive(context.Context, uuid.UUID) (bool, error) {
 	return true, nil
 }

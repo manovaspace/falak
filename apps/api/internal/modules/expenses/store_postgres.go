@@ -27,6 +27,13 @@ import (
 	orbit "github.com/manovaspace/orbit-kit/observability"
 )
 
+// CategoryUsageChecker reports whether another module (such as M1 finance
+// entries, #493) already references categoryID inside tx so its nature must
+// remain locked.
+type CategoryUsageChecker interface {
+	CategoryInUseTx(ctx context.Context, tx *sql.Tx, orgID, categoryID uuid.UUID) (bool, error)
+}
+
 // PostgresStore is the Store implementation. Every SQL statement, transaction,
 // and row lock the expenses module uses lives in this file.
 type PostgresStore struct {
@@ -42,6 +49,8 @@ type PostgresStore struct {
 	// reposter handles journal re-posting on edit/restore/void inside the same
 	// transaction (M8 #460 seam). nil is a no-op.
 	reposter LedgerReposter
+	// categoryUsage extends the nature-lock check to M1 entries (#493 seam).
+	categoryUsage CategoryUsageChecker
 }
 
 func NewPostgresStore(db *sql.DB, identityClient Identity) *PostgresStore {
@@ -65,6 +74,26 @@ func (s *PostgresStore) WithPeriodChecker(periods PeriodChecker) *PostgresStore 
 func (s *PostgresStore) WithLedgerReposter(reposter LedgerReposter) *PostgresStore {
 	s.reposter = reposter
 	return s
+}
+
+// WithCategoryUsageChecker sets the entry usage hook for category nature locks (#493 seam).
+func (s *PostgresStore) WithCategoryUsageChecker(checker CategoryUsageChecker) *PostgresStore {
+	s.categoryUsage = checker
+	return s
+}
+
+func (s *PostgresStore) isCategoryInUseTx(ctx context.Context, tx *sql.Tx, orgID, categoryID uuid.UUID) (bool, error) {
+	var inExpenses bool
+	if err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM expenses.expenses WHERE org_id=$1 AND category_id=$2)`, orgID, categoryID).Scan(&inExpenses); err != nil {
+		return false, err
+	}
+	if inExpenses {
+		return true, nil
+	}
+	if s.categoryUsage != nil {
+		return s.categoryUsage.CategoryInUseTx(ctx, tx, orgID, categoryID)
+	}
+	return false, nil
 }
 
 func (s *PostgresStore) isPeriodClosed(ctx context.Context, orgID uuid.UUID, at time.Time) error {
@@ -160,6 +189,45 @@ func (s *PostgresStore) applyPaymentNames(ctx context.Context, payments []Paymen
 	return nil
 }
 
+func mapCategoryFields(
+	id uuid.UUID,
+	parentID uuid.NullUUID,
+	depth int16,
+	nature, slug, nameFA, nameEN string,
+	standardCode sql.NullString,
+	rawToggles json.RawMessage,
+	sortOrder int32,
+	isActive bool,
+) (ExpenseCategory, error) {
+	toggles, err := decodeFieldToggles(rawToggles)
+	if err != nil {
+		return ExpenseCategory{}, err
+	}
+	var parentPtr *string
+	if parentID.Valid {
+		s := parentID.UUID.String()
+		parentPtr = &s
+	}
+	var stdPtr *string
+	if standardCode.Valid {
+		s := standardCode.String
+		stdPtr = &s
+	}
+	return ExpenseCategory{
+		ID:                   id.String(),
+		ParentID:             parentPtr,
+		Depth:                int(depth),
+		Nature:               CategoryNature(nature),
+		Slug:                 slug,
+		NameFA:               nameFA,
+		NameEN:               nameEN,
+		StandardCategoryCode: stdPtr,
+		FieldToggles:         toggles,
+		SortOrder:            int(sortOrder),
+		IsActive:             isActive,
+	}, nil
+}
+
 func (s *PostgresStore) Categories(ctx context.Context, includeInactive bool) ([]ExpenseCategory, error) {
 	org := nullableOrg(tenancy.MustOrg(ctx))
 	if includeInactive {
@@ -169,14 +237,11 @@ func (s *PostgresStore) Categories(ctx context.Context, includeInactive bool) ([
 		}
 		list := make([]ExpenseCategory, 0, len(rows))
 		for _, row := range rows {
-			list = append(list, ExpenseCategory{
-				ID:        row.ID.String(),
-				Slug:      row.Slug,
-				NameFA:    row.NameFa,
-				NameEN:    row.NameEn,
-				SortOrder: int(row.SortOrder),
-				IsActive:  row.IsActive,
-			})
+			cat, err := mapCategoryFields(row.ID, row.ParentID, row.Depth, row.Nature, row.Slug, row.NameFa, row.NameEn, row.StandardCategoryCode, row.FieldToggles, row.SortOrder, row.IsActive)
+			if err != nil {
+				return nil, err
+			}
+			list = append(list, cat)
 		}
 		return list, nil
 	}
@@ -187,16 +252,27 @@ func (s *PostgresStore) Categories(ctx context.Context, includeInactive bool) ([
 	}
 	list := make([]ExpenseCategory, 0, len(rows))
 	for _, row := range rows {
-		list = append(list, ExpenseCategory{
-			ID:        row.ID.String(),
-			Slug:      row.Slug,
-			NameFA:    row.NameFa,
-			NameEN:    row.NameEn,
-			SortOrder: int(row.SortOrder),
-			IsActive:  true,
-		})
+		cat, err := mapCategoryFields(row.ID, row.ParentID, row.Depth, row.Nature, row.Slug, row.NameFa, row.NameEn, row.StandardCategoryCode, row.FieldToggles, row.SortOrder, row.IsActive)
+		if err != nil {
+			return nil, err
+		}
+		list = append(list, cat)
 	}
 	return list, nil
+}
+
+func (s *PostgresStore) Category(ctx context.Context, id uuid.UUID) (ExpenseCategory, error) {
+	row, err := s.queries.GetExpenseCategory(ctx, sqlcgen.GetExpenseCategoryParams{
+		OrgID: nullableOrg(tenancy.MustOrg(ctx)),
+		ID:    id,
+	})
+	if errors.Is(err, sql.ErrNoRows) {
+		return ExpenseCategory{}, ErrExpenseCategoryNotFound
+	}
+	if err != nil {
+		return ExpenseCategory{}, err
+	}
+	return mapCategoryFields(row.ID, row.ParentID, row.Depth, row.Nature, row.Slug, row.NameFa, row.NameEn, row.StandardCategoryCode, row.FieldToggles, row.SortOrder, row.IsActive)
 }
 
 func (s *PostgresStore) CategoryActive(ctx context.Context, id uuid.UUID) (bool, error) {
@@ -211,6 +287,14 @@ func (s *PostgresStore) CategoryNames(ctx context.Context, id uuid.UUID) (string
 	return row.NameFa, row.NameEn, nil
 }
 
+func normalizeAuditActor(actor string) string {
+	trimmed := strings.TrimSpace(actor)
+	if trimmed == "" {
+		return "system"
+	}
+	return trimmed
+}
+
 func (s *PostgresStore) InsertExpenseCategory(ctx context.Context, insert ExpenseCategoryInsert) (ExpenseCategory, error) {
 	org := tenancy.MustOrg(ctx)
 	var id uuid.UUID
@@ -223,7 +307,66 @@ func (s *PostgresStore) InsertExpenseCategory(ctx context.Context, insert Expens
 			return ExpenseCategory{}, err
 		}
 	}
-	maxOrder, err := s.queries.MaxExpenseCategorySortOrder(ctx, nullableOrg(org))
+	tx, err := database.BeginTx(ctx, s.db, nil)
+	if err != nil {
+		return ExpenseCategory{}, err
+	}
+	defer func() { _ = tx.Rollback() }()
+	q := s.queries.WithTx(tx)
+
+	depth := int16(1)
+	nature := NatureOperating
+	var parentID uuid.NullUUID
+	if insert.ParentID != nil {
+		parent, err := q.GetExpenseCategory(ctx, sqlcgen.GetExpenseCategoryParams{OrgID: nullableOrg(org), ID: *insert.ParentID})
+		if errors.Is(err, sql.ErrNoRows) {
+			return ExpenseCategory{}, ErrExpenseCategoryInvalidParent
+		}
+		if err != nil {
+			return ExpenseCategory{}, err
+		}
+		if int(parent.Depth) >= MaxCategoryDepth {
+			return ExpenseCategory{}, ErrExpenseCategoryMaxDepth
+		}
+		depth = parent.Depth + 1
+		nature = CategoryNature(parent.Nature)
+		parentID = uuid.NullUUID{UUID: *insert.ParentID, Valid: true}
+	}
+	if insert.Nature != nil {
+		if !ValidNature(*insert.Nature) {
+			return ExpenseCategory{}, ErrExpenseCategoryInvalidNature
+		}
+		nature = *insert.Nature
+	}
+
+	var stdCode sql.NullString
+	if insert.StandardCategoryCode != nil {
+		code := strings.ToLower(strings.TrimSpace(*insert.StandardCategoryCode))
+		if code != "" {
+			exists, err := q.StandardCategoryExists(ctx, code)
+			if err != nil {
+				return ExpenseCategory{}, err
+			}
+			if !exists {
+				return ExpenseCategory{}, ErrExpenseCategoryInvalidStandardCode
+			}
+			stdCode = sql.NullString{String: code, Valid: true}
+		}
+	}
+
+	toggles := DefaultCoreFieldToggles()
+	if insert.FieldToggles != nil {
+		toggles = *insert.FieldToggles
+	}
+	if err := toggles.Validate(); err != nil {
+		return ExpenseCategory{}, err
+	}
+	togglesJSON, err := json.Marshal(toggles)
+	if err != nil {
+		return ExpenseCategory{}, err
+	}
+
+	maxOrder, err := q.MaxExpenseCategorySortOrder(ctx, nullableOrg(org))
 	if err != nil {
 		return ExpenseCategory{}, err
 	}
@@ -231,13 +374,19 @@ func (s *PostgresStore) InsertExpenseCategory(ctx context.Context, insert Expens
 	if insert.SortOrder > 0 {
 		sortOrder = int32(insert.SortOrder)
 	}
-	row, err := s.queries.InsertExpenseCategory(ctx, sqlcgen.InsertExpenseCategoryParams{
-		ID:        id,
-		OrgID:     nullableOrg(org),
-		Slug:      insert.Slug,
-		NameFa:    insert.NameFA,
-		NameEn:    insert.NameEN,
-		SortOrder: sortOrder,
+
+	row, err := q.InsertExpenseCategory(ctx, sqlcgen.InsertExpenseCategoryParams{
+		ID:                   id,
+		OrgID:                nullableOrg(org),
+		ParentID:             parentID,
+		Depth:                depth,
+		Nature:               string(nature),
+		Slug:                 insert.Slug,
+		NameFa:               insert.NameFA,
+		NameEn:               insert.NameEN,
+		StandardCategoryCode: stdCode,
+		FieldToggles:         togglesJSON,
+		SortOrder:            sortOrder,
 	})
 	if err != nil {
 		if isUniqueViolation(err) {
@@ -245,53 +394,238 @@ func (s *PostgresStore) InsertExpenseCategory(ctx context.Context, insert Expens
 		}
 		return ExpenseCategory{}, err
 	}
-	return ExpenseCategory{
-		ID:        row.ID.String(),
-		Slug:      row.Slug,
-		NameFA:    row.NameFa,
-		NameEN:    row.NameEn,
-		SortOrder: int(row.SortOrder),
-		IsActive:  row.IsActive,
-	}, nil
+	created, err := mapCategoryFields(row.ID, row.ParentID, row.Depth, row.Nature, row.Slug, row.NameFa, row.NameEn, row.StandardCategoryCode, row.FieldToggles, row.SortOrder, row.IsActive)
+	if err != nil {
+		return ExpenseCategory{}, err
+	}
+	afterJSON, err := json.Marshal(created)
+	if err != nil {
+		return ExpenseCategory{}, err
+	}
+	if err := q.InsertCategoryAudit(ctx, sqlcgen.InsertCategoryAuditParams{
+		OrgID:        org,
+		ActorSubject: normalizeAuditActor(insert.Actor),
+		Action:       "category.created",
+		TargetID:     id,
+		After:        sql.NullString{String: string(afterJSON), Valid: true},
+	}); err != nil {
+		return ExpenseCategory{}, err
+	}
+	if err := tx.Commit(); err != nil {
+		return ExpenseCategory{}, err
+	}
+	return created, nil
 }
 
 func (s *PostgresStore) UpdateExpenseCategory(ctx context.Context, update ExpenseCategoryUpdate) (ExpenseCategory, error) {
 	org := tenancy.MustOrg(ctx)
-	if update.SetActive {
-		if err := s.queries.SetExpenseCategoryActive(ctx, sqlcgen.SetExpenseCategoryActiveParams{
-			ID:       update.ID,
-			OrgID:    nullableOrg(org),
-			IsActive: update.Active,
-		}); err != nil {
-			if errors.Is(err, sql.ErrNoRows) {
-				return ExpenseCategory{}, ErrExpenseCategoryNotFound
+	tx, err := database.BeginTx(ctx, s.db, nil)
+	if err != nil {
+		return ExpenseCategory{}, err
+	}
+	defer func() { _ = tx.Rollback() }()
+	q := s.queries.WithTx(tx)
+
+	currentRow, err := q.GetExpenseCategoryForUpdate(ctx, sqlcgen.GetExpenseCategoryForUpdateParams{
+		OrgID: nullableOrg(org),
+		ID:    update.ID,
+	})
+	if errors.Is(err, sql.ErrNoRows) {
+		return ExpenseCategory{}, ErrExpenseCategoryNotFound
+	}
+	if err != nil {
+		return ExpenseCategory{}, err
+	}
+	beforeCat, err := mapCategoryFields(currentRow.ID, currentRow.ParentID, currentRow.Depth, currentRow.Nature, currentRow.Slug, currentRow.NameFa, currentRow.NameEn, currentRow.StandardCategoryCode, currentRow.FieldToggles, currentRow.SortOrder, currentRow.IsActive)
+	if err != nil {
+		return ExpenseCategory{}, err
+	}
+
+	parentID := currentRow.ParentID
+	depth := currentRow.Depth
+	if update.SetParentID {
+		if update.ParentID == nil {
+			parentID = uuid.NullUUID{}
+			depth = 1
+		} else {
+			if *update.ParentID == update.ID {
+				return ExpenseCategory{}, ErrExpenseCategoryInvalidParent
 			}
+			targetParent, err := q.GetExpenseCategory(ctx, sqlcgen.GetExpenseCategoryParams{
+				OrgID: nullableOrg(org),
+				ID:    *update.ParentID,
+			})
+			if errors.Is(err, sql.ErrNoRows) {
+				return ExpenseCategory{}, ErrExpenseCategoryInvalidParent
+			}
+			if err != nil {
+				return ExpenseCategory{}, err
+			}
+			// Cycle check: ensure targetParent is not a descendant of update.ID.
+			var isDescendant bool
+			if err := tx.QueryRowContext(ctx, `
+				WITH RECURSIVE tree AS (
+					SELECT id FROM expenses.expense_categories WHERE org_id=$1 AND parent_id=$2
+					UNION ALL
+					SELECT c.id FROM expenses.expense_categories c JOIN tree t ON c.parent_id=t.id WHERE c.org_id=$1
+				)
+				SELECT EXISTS(SELECT 1 FROM tree WHERE id=$3)`,
+				org, update.ID, *update.ParentID,
+			).Scan(&isDescendant); err != nil {
+				return ExpenseCategory{}, err
+			}
+			if isDescendant {
+				return ExpenseCategory{}, ErrExpenseCategoryInvalidParent
+			}
+			depth = targetParent.Depth + 1
+			parentID = uuid.NullUUID{UUID: *update.ParentID, Valid: true}
+		}
+		var maxSubtreeRel int16
+		if err := tx.QueryRowContext(ctx, `
+			WITH RECURSIVE tree AS (
+				SELECT id, 0::smallint AS rel FROM expenses.expense_categories WHERE org_id=$1 AND id=$2
+				UNION ALL
+				SELECT c.id, (t.rel + 1)::smallint FROM expenses.expense_categories c JOIN tree t ON c.parent_id=t.id WHERE c.org_id=$1
+			)
+			SELECT COALESCE(MAX(rel), 0)::smallint FROM tree`,
+			org, update.ID,
+		).Scan(&maxSubtreeRel); err != nil {
+			return ExpenseCategory{}, err
+		}
+		if int(depth)+int(maxSubtreeRel) > MaxCategoryDepth {
+			return ExpenseCategory{}, ErrExpenseCategoryMaxDepth
+		}
+	}
+
+	nature := currentRow.Nature
+	if update.Nature != nil {
+		if !ValidNature(*update.Nature) {
+			return ExpenseCategory{}, ErrExpenseCategoryInvalidNature
+		}
+		if string(*update.Nature) != currentRow.Nature {
+			inUse, err := s.isCategoryInUseTx(ctx, tx, org, update.ID)
+			if err != nil {
+				return ExpenseCategory{}, err
+			}
+			if inUse {
+				return ExpenseCategory{}, ErrExpenseCategoryNatureLocked
+			}
+			nature = string(*update.Nature)
+		}
+	}
+
+	nameFA := currentRow.NameFa
+	if update.NameFA != nil {
+		nameFA = *update.NameFA
+	}
+	nameEN := currentRow.NameEn
+	if update.NameEN != nil {
+		nameEN = *update.NameEN
+	}
+
+	stdCode := currentRow.StandardCategoryCode
+	if update.SetStandardCode {
+		if update.StandardCategoryCode == nil {
+			stdCode = sql.NullString{}
+		} else {
+			code := strings.ToLower(strings.TrimSpace(*update.StandardCategoryCode))
+			if code == "" {
+				stdCode = sql.NullString{}
+			} else {
+				exists, err := q.StandardCategoryExists(ctx, code)
+				if err != nil {
+					return ExpenseCategory{}, err
+				}
+				if !exists {
+					return ExpenseCategory{}, ErrExpenseCategoryInvalidStandardCode
+				}
+				stdCode = sql.NullString{String: code, Valid: true}
+			}
+		}
+	}
+
+	toggles := beforeCat.FieldToggles
+	if update.FieldToggles != nil {
+		toggles, err = toggles.Merge(*update.FieldToggles)
+		if err != nil {
 			return ExpenseCategory{}, err
 		}
 	}
-	row, err := s.queries.UpdateExpenseCategoryNames(ctx, sqlcgen.UpdateExpenseCategoryNamesParams{
-		ID:     update.ID,
-		OrgID:  nullableOrg(org),
-		NameFa: nullString(update.NameFA),
-		NameEn: nullString(update.NameEN),
+	togglesJSON, err := json.Marshal(toggles)
+	if err != nil {
+		return ExpenseCategory{}, err
+	}
+
+	sortOrder := currentRow.SortOrder
+	if update.SortOrder != nil {
+		sortOrder = int32(*update.SortOrder)
+	}
+	isActive := currentRow.IsActive
+	if update.SetActive {
+		isActive = update.Active
+	}
+
+	updatedRow, err := q.UpdateExpenseCategory(ctx, sqlcgen.UpdateExpenseCategoryParams{
+		ID:                   update.ID,
+		OrgID:                nullableOrg(org),
+		ParentID:             parentID,
+		Depth:                depth,
+		Nature:               nature,
+		NameFa:               nameFA,
+		NameEn:               nameEN,
+		StandardCategoryCode: stdCode,
+		FieldToggles:         togglesJSON,
+		SortOrder:            sortOrder,
+		IsActive:             isActive,
 	})
 	if err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
-			return ExpenseCategory{}, ErrExpenseCategoryNotFound
-		}
 		if isUniqueViolation(err) {
 			return ExpenseCategory{}, ErrExpenseCategoryConflict
 		}
 		return ExpenseCategory{}, err
 	}
-	return ExpenseCategory{
-		ID:        row.ID.String(),
-		Slug:      row.Slug,
-		NameFA:    row.NameFa,
-		NameEN:    row.NameEn,
-		SortOrder: int(row.SortOrder),
-		IsActive:  row.IsActive,
-	}, nil
+	if depthDelta := depth - currentRow.Depth; depthDelta != 0 {
+		if _, err := tx.ExecContext(ctx, `
+			WITH RECURSIVE descendants AS (
+				SELECT id FROM expenses.expense_categories WHERE org_id=$1 AND parent_id=$2
+				UNION ALL
+				SELECT c.id FROM expenses.expense_categories c JOIN descendants d ON c.parent_id=d.id WHERE c.org_id=$1
+			)
+			UPDATE expenses.expense_categories
+			SET depth = depth + $3
+			WHERE org_id=$1 AND id IN (SELECT id FROM descendants)`,
+			org, update.ID, depthDelta,
+		); err != nil {
+			return ExpenseCategory{}, err
+		}
+	}
+
+	afterCat, err := mapCategoryFields(updatedRow.ID, updatedRow.ParentID, updatedRow.Depth, updatedRow.Nature, updatedRow.Slug, updatedRow.NameFa, updatedRow.NameEn, updatedRow.StandardCategoryCode, updatedRow.FieldToggles, updatedRow.SortOrder, updatedRow.IsActive)
+	if err != nil {
+		return ExpenseCategory{}, err
+	}
+	beforeJSON, err := json.Marshal(beforeCat)
+	if err != nil {
+		return ExpenseCategory{}, err
+	}
+	afterJSON, err := json.Marshal(afterCat)
+	if err != nil {
+		return ExpenseCategory{}, err
+	}
+	if err := q.InsertCategoryAudit(ctx, sqlcgen.InsertCategoryAuditParams{
+		OrgID:        org,
+		ActorSubject: normalizeAuditActor(update.Actor),
+		Action:       "category.updated",
+		TargetID:     update.ID,
+		Before:       sql.NullString{String: string(beforeJSON), Valid: true},
+		After:        sql.NullString{String: string(afterJSON), Valid: true},
+	}); err != nil {
+		return ExpenseCategory{}, err
+	}
+	if err := tx.Commit(); err != nil {
+		return ExpenseCategory{}, err
+	}
+	return afterCat, nil
 }
 
 func isUniqueViolation(err error) bool {

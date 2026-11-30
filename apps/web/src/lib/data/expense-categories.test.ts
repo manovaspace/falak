@@ -21,20 +21,38 @@ describe("expense-categories data module", () => {
   });
 
   it("resolves category names localized or falls back to id", () => {
+    const field_toggles: ExpenseCategory["field_toggles"] = {
+      counterparty: "optional",
+      person: "optional",
+      site: "optional",
+      item_lines: "optional",
+      attachment: "optional",
+      period: "optional",
+    };
     const categories: ExpenseCategory[] = [
       {
         id: "c1",
+        parent_id: null,
+        depth: 1,
+        nature: "cost_of_sales",
         slug: "ingredients",
         name_fa: "مواد اولیه",
         name_en: "Ingredients",
+        standard_category_code: "ingredients",
+        field_toggles,
         sort_order: 1,
         is_active: true,
       },
       {
         id: "c2",
+        parent_id: null,
+        depth: 1,
+        nature: "cost_of_sales",
         slug: "produce",
         name_fa: "میوه و سبزیجات",
         name_en: "Produce",
+        standard_category_code: "produce",
+        field_toggles,
         sort_order: 2,
         is_active: true,
       },

@@ -28,9 +28,21 @@ describe("Expenses Subsystem", () => {
     const categories: ExpenseCategory[] = [
       {
         id: "cat-1",
+        parent_id: null,
+        depth: 1,
+        nature: "cost_of_sales",
         slug: "ingredients",
         name_fa: "مواد اولیه",
         name_en: "Ingredients",
+        standard_category_code: "ingredients",
+        field_toggles: {
+          counterparty: "optional",
+          person: "optional",
+          site: "optional",
+          item_lines: "optional",
+          attachment: "optional",
+          period: "optional",
+        },
         sort_order: 1,
         is_active: true,
       },
