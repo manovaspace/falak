@@ -18,17 +18,23 @@ ALTER TABLE expenses.expense_payments
   ADD CONSTRAINT expense_payments_org_site_fkey
   FOREIGN KEY (org_id, site_id) REFERENCES structure.sites (org_id, id) ON DELETE RESTRICT NOT VALID;
 
--- Lift FORCE ROW LEVEL SECURITY briefly while validating constraints as table owner.
+-- Lift FORCE ROW LEVEL SECURITY briefly on both the referencing tables and the
+-- referenced structure.sites table while validating foreign-key constraints as
+-- table owner.
 -- squawk-ignore prefer-robust-stmts -- goose wraps this migration in a transaction
 ALTER TABLE expenses.expenses NO FORCE ROW LEVEL SECURITY;
 -- squawk-ignore prefer-robust-stmts -- goose wraps this migration in a transaction
 ALTER TABLE expenses.expense_payments NO FORCE ROW LEVEL SECURITY;
+-- squawk-ignore prefer-robust-stmts -- goose wraps this migration in a transaction
+ALTER TABLE structure.sites NO FORCE ROW LEVEL SECURITY;
 
 -- squawk-ignore prefer-robust-stmts -- goose wraps this migration in a transaction
 ALTER TABLE expenses.expenses VALIDATE CONSTRAINT expenses_org_site_fkey;
 -- squawk-ignore prefer-robust-stmts -- goose wraps this migration in a transaction
 ALTER TABLE expenses.expense_payments VALIDATE CONSTRAINT expense_payments_org_site_fkey;
 
+-- squawk-ignore prefer-robust-stmts -- goose wraps this migration in a transaction
+ALTER TABLE structure.sites FORCE ROW LEVEL SECURITY;
 -- squawk-ignore prefer-robust-stmts -- goose wraps this migration in a transaction
 ALTER TABLE expenses.expenses FORCE ROW LEVEL SECURITY;
 -- squawk-ignore prefer-robust-stmts -- goose wraps this migration in a transaction

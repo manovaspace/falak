@@ -152,14 +152,14 @@ func OpenPostgres(t testing.TB) *sql.DB {
 	t.Helper()
 	return openPostgres(t, map[string]string{
 		"falak.default_org_id": defaultTestOrgID,
-	})
+	}, false, nil)
 }
 
 // OpenPostgresWithoutDefaultOrgID is OpenPostgres without the migration-time
 // organization setting.
 func OpenPostgresWithoutDefaultOrgID(t testing.TB) *sql.DB {
 	t.Helper()
-	return openPostgres(t, nil)
+	return openPostgres(t, nil, false, nil)
 }
 
 // OpenPostgresWithRuntimeParams creates a fresh database with the given
@@ -169,10 +169,21 @@ func OpenPostgresWithoutDefaultOrgID(t testing.TB) *sql.DB {
 // carried an explicit BEGIN/COMMIT from a NO TRANSACTION migration.
 func OpenPostgresWithRuntimeParams(t testing.TB, runtimeParams map[string]string) *sql.DB {
 	t.Helper()
-	return openPostgres(t, runtimeParams)
+	return openPostgres(t, runtimeParams, false, nil)
 }
 
-func openPostgres(t testing.TB, runtimeParams map[string]string) *sql.DB {
+// OpenPostgresAsOwner creates a fresh database, optionally runs setupAsSuperuser
+// while connected as the superuser (e.g. to reach an earlier migration version
+// whose historical DDL used superuser-only constructs like SET row_security = off),
+// transfers ownership of the database and all non-extension objects to a fresh
+// non-superuser login role without BYPASSRLS, and returns a pool connected
+// directly as that owner role.
+func OpenPostgresAsOwner(t testing.TB, runtimeParams map[string]string, setupAsSuperuser func(adminDB *sql.DB) error) *sql.DB {
+	t.Helper()
+	return openPostgres(t, runtimeParams, true, setupAsSuperuser)
+}
+
+func openPostgres(t testing.TB, runtimeParams map[string]string, asNonSuperuserOwner bool, setupAsSuperuser func(adminDB *sql.DB) error) *sql.DB {
 	t.Helper()
 	config := resolveTestDatabase(
 		os.Getenv("FALAK_TEST_DATABASE_URL"),
@@ -224,11 +235,45 @@ func openPostgres(t testing.TB, runtimeParams map[string]string) *sql.DB {
 		t.Fatalf("create isolated test database: %v", err)
 	}
 
+	var ownerRole, ownerPass string
+	cleanupResources := func(cleanupCtx context.Context) error {
+		var firstErr error
+		if _, err := baseDB.ExecContext(cleanupCtx, `DROP DATABASE IF EXISTS "`+isolatedName+`" WITH (FORCE)`); err != nil {
+			firstErr = fmt.Errorf("drop isolated test database: %w", err)
+		}
+		if ownerRole != "" {
+			if _, err := baseDB.ExecContext(cleanupCtx, `DROP ROLE IF EXISTS "`+ownerRole+`"`); err != nil && firstErr == nil {
+				firstErr = fmt.Errorf("drop isolated owner role: %w", err)
+			}
+		}
+		return firstErr
+	}
+	failSetup := func(format string, args ...any) {
+		cleanupCtx, cleanupCancel := context.WithTimeout(context.Background(), 15*time.Second)
+		defer cleanupCancel()
+		_ = cleanupResources(cleanupCtx)
+		_ = baseDB.Close()
+		t.Fatalf(format, args...)
+	}
+
+	if asNonSuperuserOwner {
+		ownerRole = "falak_owner_it_" + strings.ReplaceAll(uuid.NewString(), "-", "")[:16]
+		ownerPass = strings.ReplaceAll(uuid.NewString(), "-", "")
+		createRoleSQL := fmt.Sprintf(
+			`CREATE ROLE %q LOGIN PASSWORD '%s' NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS NOREPLICATION`,
+			ownerRole, ownerPass,
+		)
+		if _, err := baseDB.ExecContext(ctx, createRoleSQL); err != nil {
+			failSetup("create isolated owner role: %v", err)
+		}
+		if _, err := baseDB.ExecContext(ctx, fmt.Sprintf(`ALTER DATABASE %q OWNER TO %q`, isolatedName, ownerRole)); err != nil {
+			failSetup("transfer isolated database ownership: %v", err)
+		}
+	}
+
 	parsedURL, err := url.Parse(databaseURL)
 	if err != nil {
-		_, _ = baseDB.ExecContext(ctx, `DROP DATABASE IF EXISTS "`+isolatedName+`" WITH (FORCE)`)
-		_ = baseDB.Close()
-		t.Fatalf("parse test database URL: %v", err)
+		failSetup("parse test database URL: %v", err)
 	}
 	parsedURL.Path = "/" + isolatedName
 	query := parsedURL.Query()
@@ -244,38 +289,124 @@ func openPostgres(t testing.TB, runtimeParams map[string]string) *sql.DB {
 	// The default table is per database now; clear any name a previous test set.
 	goose.SetTableName("goose_db_version")
 
-	db, err := database.Open(ctx, parsedURL.String())
+	// Extensions are database-wide and require superuser to install, so install
+	// them as the base superuser before handing the database to a non-superuser
+	// owner role.
+	adminDB, err := database.Open(ctx, parsedURL.String())
 	if err != nil {
-		_, _ = baseDB.ExecContext(ctx, `DROP DATABASE IF EXISTS "`+isolatedName+`" WITH (FORCE)`)
-		_ = baseDB.Close()
-		t.Fatalf("open isolated test database: %v", err)
+		failSetup("open isolated test database: %v", err)
 	}
-	db.SetMaxOpenConns(1)
-	if err := db.PingContext(ctx); err != nil {
-		_ = db.Close()
-		_, _ = baseDB.ExecContext(ctx, `DROP DATABASE IF EXISTS "`+isolatedName+`" WITH (FORCE)`)
-		_ = baseDB.Close()
-		t.Fatalf("connect to isolated test database: %v", err)
+	adminDB.SetMaxOpenConns(1)
+	if err := adminDB.PingContext(ctx); err != nil {
+		_ = adminDB.Close()
+		failSetup("connect to isolated test database: %v", err)
 	}
-	// Extensions are database-wide; install them once before the migrations.
 	for _, extension := range []string{"ltree", "pg_trgm"} {
-		if _, err := db.ExecContext(ctx, `CREATE EXTENSION IF NOT EXISTS `+extension+` WITH SCHEMA public`); err != nil {
-			_ = db.Close()
-			_, _ = baseDB.ExecContext(ctx, `DROP DATABASE IF EXISTS "`+isolatedName+`" WITH (FORCE)`)
-			_ = baseDB.Close()
-			t.Fatalf("install %s in public schema for isolated test database: %v", extension, err)
+		if _, err := adminDB.ExecContext(ctx, `CREATE EXTENSION IF NOT EXISTS `+extension+` WITH SCHEMA public`); err != nil {
+			_ = adminDB.Close()
+			failSetup("install %s in public schema for isolated test database: %v", extension, err)
 		}
 	}
+
+	db := adminDB
+	if asNonSuperuserOwner {
+		if setupAsSuperuser != nil {
+			if err := setupAsSuperuser(adminDB); err != nil {
+				_ = adminDB.Close()
+				failSetup("setup isolated database before ownership transfer: %v", err)
+			}
+		}
+		if err := transferDatabaseObjectOwnership(ctx, adminDB, ownerRole); err != nil {
+			_ = adminDB.Close()
+			failSetup("transfer database object ownership: %v", err)
+		}
+		_ = adminDB.Close()
+
+		parsedURL.User = url.UserPassword(ownerRole, ownerPass)
+		db, err = database.Open(ctx, parsedURL.String())
+		if err != nil {
+			failSetup("open isolated test database as owner role: %v", err)
+		}
+		db.SetMaxOpenConns(1)
+		if err := db.PingContext(ctx); err != nil {
+			_ = db.Close()
+			failSetup("connect to isolated test database as owner role: %v", err)
+		}
+	}
+
 	t.Cleanup(func() {
 		_ = db.Close()
 		cleanupCtx, cleanupCancel := context.WithTimeout(context.Background(), 60*time.Second)
 		defer cleanupCancel()
-		if _, err := baseDB.ExecContext(cleanupCtx, `DROP DATABASE IF EXISTS "`+isolatedName+`" WITH (FORCE)`); err != nil {
-			t.Errorf("drop isolated test database: %v", err)
+		if err := cleanupResources(cleanupCtx); err != nil {
+			t.Error(err)
 		}
 		if err := baseDB.Close(); err != nil {
 			t.Errorf("close test database: %v", err)
 		}
 	})
 	return db
+}
+
+func transferDatabaseObjectOwnership(ctx context.Context, adminDB *sql.DB, ownerRole string) error {
+	query := fmt.Sprintf(`
+		DO $$
+		DECLARE
+			r record;
+			target_role text := '%s';
+		BEGIN
+			FOR r IN
+				SELECT nspname
+				FROM pg_namespace
+				WHERE nspname NOT LIKE 'pg\_%%'
+				  AND nspname <> 'information_schema'
+			LOOP
+				EXECUTE format('ALTER SCHEMA %%I OWNER TO %%I', r.nspname, target_role);
+			END LOOP;
+
+			FOR r IN
+				SELECT n.nspname, c.relname, c.relkind
+				FROM pg_class c
+				JOIN pg_namespace n ON n.oid = c.relnamespace
+				WHERE n.nspname NOT LIKE 'pg\_%%'
+				  AND n.nspname <> 'information_schema'
+				  AND c.relkind IN ('r', 'p', 'v', 'm', 'S')
+				  AND NOT EXISTS (
+					  SELECT 1 FROM pg_depend d
+					  WHERE d.objid = c.oid AND d.deptype IN ('e', 'a', 'i')
+				  )
+			LOOP
+				CASE r.relkind
+					WHEN 'v' THEN
+						EXECUTE format('ALTER VIEW %%I.%%I OWNER TO %%I', r.nspname, r.relname, target_role);
+					WHEN 'm' THEN
+						EXECUTE format('ALTER MATERIALIZED VIEW %%I.%%I OWNER TO %%I', r.nspname, r.relname, target_role);
+					WHEN 'S' THEN
+						EXECUTE format('ALTER SEQUENCE %%I.%%I OWNER TO %%I', r.nspname, r.relname, target_role);
+					ELSE
+						EXECUTE format('ALTER TABLE %%I.%%I OWNER TO %%I', r.nspname, r.relname, target_role);
+				END CASE;
+			END LOOP;
+
+			FOR r IN
+				SELECT p.oid::regprocedure AS sig, p.prokind
+				FROM pg_proc p
+				JOIN pg_namespace n ON n.oid = p.pronamespace
+				WHERE n.nspname NOT LIKE 'pg\_%%'
+				  AND n.nspname <> 'information_schema'
+				  AND NOT EXISTS (
+					  SELECT 1 FROM pg_depend d
+					  WHERE d.objid = p.oid AND d.deptype = 'e'
+				  )
+			LOOP
+				IF r.prokind = 'p' THEN
+					EXECUTE format('ALTER PROCEDURE %%s OWNER TO %%I', r.sig, target_role);
+				ELSE
+					EXECUTE format('ALTER FUNCTION %%s OWNER TO %%I', r.sig, target_role);
+				END IF;
+			END LOOP;
+		END
+		$$`, strings.ReplaceAll(ownerRole, "'", "''"))
+	_, err := adminDB.ExecContext(ctx, query)
+	return err
 }
