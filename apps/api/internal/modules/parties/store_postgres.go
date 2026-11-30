@@ -1365,27 +1365,36 @@ func (s *PostgresStore) SyncProviderPartyTx(ctx context.Context, tx *sql.Tx, id 
 	return err
 }
 
+// PartyExists reports whether id exists in the caller's organization.
+func (s *PostgresStore) PartyExists(ctx context.Context, id uuid.UUID) (bool, error) {
+	var exists bool
+	err := s.db.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM parties.parties WHERE org_id = $1 AND id = $2)`, orgID(ctx), id).Scan(&exists)
+	return exists, err
+}
+
 // EnsureAccountHolderPartyTx ensures a party exists for holderName inside the
 // caller's transaction without duplicating an existing holder party or
-// auto-linking any user_subject.
-func (s *PostgresStore) EnsureAccountHolderPartyTx(ctx context.Context, tx *sql.Tx, holderName, actor string) error {
+// auto-linking any user_subject, returning the resolved party ID.
+func (s *PostgresStore) EnsureAccountHolderPartyTx(ctx context.Context, tx *sql.Tx, holderName, actor string) (uuid.UUID, error) {
 	if tx == nil {
-		return sql.ErrTxDone
+		return uuid.Nil, sql.ErrTxDone
 	}
 	trimmed := strings.TrimSpace(holderName)
 	if trimmed == "" {
-		return nil
+		return uuid.Nil, nil
 	}
 	org := orgID(ctx)
 
-	var exists bool
-	if err := tx.QueryRowContext(ctx, `
-		SELECT EXISTS(SELECT 1 FROM parties.parties WHERE org_id = $1 AND btrim(display_name) = $2)`,
-		org, trimmed).Scan(&exists); err != nil {
-		return err
+	var existingID uuid.UUID
+	err := tx.QueryRowContext(ctx, `
+		SELECT id FROM parties.parties WHERE org_id = $1 AND btrim(display_name) = $2
+		ORDER BY created_at, id LIMIT 1`,
+		org, trimmed).Scan(&existingID)
+	if err == nil {
+		return existingID, nil
 	}
-	if exists {
-		return nil
+	if !errors.Is(err, sql.ErrNoRows) {
+		return uuid.Nil, err
 	}
 	id := uuid.New()
 	inserted, err := s.queries.WithTx(tx).InsertPartyRow(ctx, sqlcgen.InsertPartyRowParams{
@@ -1398,13 +1407,16 @@ func (s *PostgresStore) EnsureAccountHolderPartyTx(ctx context.Context, tx *sql.
 		CreatedBySubject: actor,
 	})
 	if err != nil {
-		return err
+		return uuid.Nil, err
 	}
 	p, err := mapPartyRow(inserted)
 	if err != nil {
-		return err
+		return uuid.Nil, err
 	}
-	return s.recordPartyCreatedTx(ctx, tx, org, p, actor)
+	if err := s.recordPartyCreatedTx(ctx, tx, org, p, actor); err != nil {
+		return uuid.Nil, err
+	}
+	return id, nil
 }
 
 const partySelectColumns = `SELECT p.id, p.org_id, p.kind, p.display_name, p.first_name, p.last_name,

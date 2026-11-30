@@ -995,6 +995,16 @@
               "module_not_enabled",
               "module_not_found",
               "module_not_in_plan",
+              "money_account_currency_locked",
+              "money_account_holder_party_required",
+              "money_account_invalid_currency",
+              "money_account_invalid_field",
+              "money_account_invalid_kind",
+              "money_account_kind_locked",
+              "money_account_not_found",
+              "money_account_site_required",
+              "money_account_tip_box_exists",
+              "money_account_tip_box_invalid",
               "name_required",
               "no_password_identifier",
               "no_subscription",
@@ -4064,6 +4074,311 @@
           "note": {
             "maxLength": 500,
             "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "MoneyAccount": {
+        "properties": {
+          "account_number": {
+            "maxLength": 64,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "bank_code": {
+            "maxLength": 32,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "bank_name": {
+            "maxLength": 80,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "card_number": {
+            "maxLength": 32,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "currency": {
+            "maxLength": 3,
+            "minLength": 3,
+            "type": "string"
+          },
+          "holder_party_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "iban": {
+            "maxLength": 64,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "is_active": {
+            "type": "boolean"
+          },
+          "is_tip_box": {
+            "type": "boolean"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/MoneyAccountKind"
+          },
+          "label": {
+            "maxLength": 200,
+            "type": "string"
+          },
+          "last_reconciled_at": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "last_reconciled_diff_minor": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "notes": {
+            "maxLength": 1000,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "site_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "updated_at": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "label",
+          "notes",
+          "site_id",
+          "holder_party_id",
+          "currency",
+          "bank_code",
+          "bank_name",
+          "account_number",
+          "iban",
+          "card_number",
+          "is_tip_box",
+          "last_reconciled_at",
+          "last_reconciled_diff_minor",
+          "is_active",
+          "created_at",
+          "updated_at"
+        ],
+        "type": "object"
+      },
+      "MoneyAccountCreate": {
+        "properties": {
+          "account_number": {
+            "maxLength": 64,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "bank_code": {
+            "maxLength": 32,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "bank_name": {
+            "maxLength": 80,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "card_number": {
+            "maxLength": 32,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "currency": {
+            "maxLength": 3,
+            "minLength": 3,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "holder_party_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "iban": {
+            "maxLength": 64,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "is_tip_box": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "kind": {
+            "$ref": "#/components/schemas/MoneyAccountKind"
+          },
+          "label": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          },
+          "notes": {
+            "maxLength": 1000,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "site_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "kind",
+          "label"
+        ],
+        "type": "object"
+      },
+      "MoneyAccountKind": {
+        "enum": [
+          "cash_box",
+          "petty_cash",
+          "bank_account",
+          "bank_card",
+          "pos_terminal",
+          "marketplace",
+          "personal"
+        ],
+        "type": "string"
+      },
+      "MoneyAccountPatch": {
+        "minProperties": 1,
+        "properties": {
+          "account_number": {
+            "maxLength": 64,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "bank_code": {
+            "maxLength": 32,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "bank_name": {
+            "maxLength": 80,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "card_number": {
+            "maxLength": 32,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "currency": {
+            "maxLength": 3,
+            "minLength": 3,
+            "type": "string"
+          },
+          "holder_party_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "iban": {
+            "maxLength": 64,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "is_active": {
+            "type": "boolean"
+          },
+          "is_tip_box": {
+            "type": "boolean"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/MoneyAccountKind"
+          },
+          "label": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          },
+          "notes": {
+            "maxLength": 1000,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "site_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "type": "object"
@@ -11553,6 +11868,185 @@
           }
         },
         "summary": "Cancel the organization's open request for a module"
+      }
+    },
+    "/api/v1/money-accounts": {
+      "get": {
+        "operationId": "listMoneyAccounts",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Search"
+          },
+          {
+            "$ref": "#/components/parameters/IncludeInactive"
+          },
+          {
+            "description": "Filter by money account kind.",
+            "in": "query",
+            "name": "kind",
+            "schema": {
+              "$ref": "#/components/schemas/MoneyAccountKind"
+            }
+          },
+          {
+            "description": "Filter by site UUID. Site-scoped callers are refused 403 for sites they do not hold.",
+            "in": "query",
+            "name": "site_id",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Filter by tip-box flag.",
+            "in": "query",
+            "name": "is_tip_box",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/MoneyAccount"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Money accounts ordered by label. Org-level accounts (null site_id) are returned only to org-scoped grants."
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Invalid filter or query"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "List typed money accounts within the caller's permitted site scope (requires finance.accounts.read)"
+      },
+      "post": {
+        "operationId": "createMoneyAccount",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MoneyAccountCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MoneyAccount"
+                }
+              }
+            },
+            "description": "Created money account"
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Invalid money account payload or invariant violation"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Duplicate active tip box on site"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Create a typed money account (requires finance.accounts.manage)"
+      }
+    },
+    "/api/v1/money-accounts/{id}": {
+      "get": {
+        "operationId": "getMoneyAccount",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MoneyAccount"
+                }
+              }
+            },
+            "description": "Money account details"
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Invalid money account ID"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Money account not found"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Read one money account within the caller's permitted site scope (requires finance.accounts.read)"
+      },
+      "parameters": [
+        {
+          "in": "path",
+          "name": "id",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "type": "string"
+          }
+        }
+      ],
+      "patch": {
+        "operationId": "updateMoneyAccount",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MoneyAccountPatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MoneyAccount"
+                }
+              }
+            },
+            "description": "Updated money account"
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Invalid money account payload"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Money account not found"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Kind/currency locked once referenced or duplicate active tip box"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Update a money account; kind and currency are immutable once referenced (requires finance.accounts.manage)"
       }
     },
     "/api/v1/movements": {

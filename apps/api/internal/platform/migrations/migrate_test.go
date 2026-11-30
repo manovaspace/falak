@@ -2,9 +2,11 @@ package migrations
 
 import (
 	"context"
+	"strings"
 	"testing"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/manovaspace/falak/apps/api/internal/testutil"
 	"github.com/pressly/goose/v3"
 )
@@ -14,8 +16,8 @@ func TestLatestVersionIncludesCurrentModuleMigrations(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if version != 63 {
-		t.Fatalf("latestVersion() = %d, want 63", version)
+	if version != 64 {
+		t.Fatalf("latestVersion() = %d, want 64", version)
 	}
 }
 
@@ -88,5 +90,40 @@ func TestMigrationsRunFreshAndUpgradePriorSchema(t *testing.T) {
 	}
 	if got := currentVersion(); got != latest {
 		t.Fatalf("fresh schema version = %d, want %d", got, latest)
+	}
+}
+
+func TestMigration00064DownRejectsNonBankOrNullableAccountsWithClearMessage(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		query string
+	}{
+		{
+			name:  "non-bank kind (marketplace)",
+			query: `INSERT INTO expenses.accounts (id, org_id, kind, label, holder_name, bank_name, currency) VALUES ($1, $2, 'marketplace', 'SnappFood', 'Snapp', 'Bank', 'IRR')`,
+		},
+		{
+			name:  "bank_account with null holder_name and bank_name",
+			query: `INSERT INTO expenses.accounts (id, org_id, kind, label, currency) VALUES ($1, $2, 'bank_account', 'Main Bank', 'IRR')`,
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			db := testutil.OpenPostgres(t)
+			if err := Up(db); err != nil {
+				t.Fatalf("apply migrations: %v", err)
+			}
+			configureGoose(t)
+			if _, err := db.Exec(tc.query, uuid.New(), testutil.OrgID); err != nil {
+				t.Fatalf("insert test account: %v", err)
+			}
+			err := goose.DownTo(db, ".", 63)
+			if err == nil {
+				t.Fatal("goose.DownTo(63) succeeded, want clear guard error")
+			}
+			const want = "cannot roll back money accounts: non-bank accounts exist"
+			if !strings.Contains(err.Error(), want) {
+				t.Fatalf("goose.DownTo(63) error = %v, want substring %q", err, want)
+			}
+		})
 	}
 }

@@ -57,10 +57,24 @@ type LedgerReposter interface {
 	RepostExpenseTx(ctx context.Context, tx *sql.Tx, event LedgerRepostEvent) error
 }
 
+// PartyReader resolves core organization parties through parties ports without
+// reading parties tables directly (ADR-052, ADR-081).
+type PartyReader interface {
+	PartyExists(ctx context.Context, id uuid.UUID) (bool, error)
+}
+
+// AccountMovementReader supplies a money account's opening balance and posted,
+// non-void movements for dynamic balance derivation. Entries (#493) and
+// payments (#494) will implement this port; until then, a nil reader treats
+// accounts as having no movements yet.
+type AccountMovementReader interface {
+	ListAccountMovements(ctx context.Context, accountID uuid.UUID) (openingMinor int64, movements []AccountMovement, err error)
+}
+
 // PartySyncPort mirrors one-release /providers and /accounts writes into the
 // core parties directory inside the same SQL transaction without cross-module
 // SQL (ADR-052).
 type PartySyncPort interface {
 	SyncProviderPartyTx(ctx context.Context, tx *sql.Tx, id uuid.UUID, name string, description, phone *string, isActive bool, actor string) error
-	EnsureAccountHolderPartyTx(ctx context.Context, tx *sql.Tx, holderName, actor string) error
+	EnsureAccountHolderPartyTx(ctx context.Context, tx *sql.Tx, holderName, actor string) (uuid.UUID, error)
 }

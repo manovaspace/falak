@@ -105,8 +105,16 @@ func (q *Queries) ExpenseCategoryNames(ctx context.Context, arg ExpenseCategoryN
 }
 
 const getAccount = `-- name: GetAccount :one
-SELECT id,holder_name,holder_subject,bank_name,account_ref,is_active,created_at,updated_at
-FROM expenses.accounts WHERE org_id=$1 AND id=$2
+SELECT id,
+  COALESCE(holder_name, label, '')::text AS holder_name,
+  holder_subject,
+  COALESCE(bank_name, '')::text AS bank_name,
+  account_ref,
+  is_active,created_at,updated_at
+FROM expenses.accounts
+WHERE org_id=$1 AND id=$2
+  AND kind IN ('bank_card', 'bank_account')
+  AND site_id IS NULL
 `
 
 type GetAccountParams struct {
@@ -142,8 +150,18 @@ func (q *Queries) GetAccount(ctx context.Context, arg GetAccountParams) (GetAcco
 }
 
 const getAccountForUpdate = `-- name: GetAccountForUpdate :one
-SELECT id,holder_name,holder_subject,bank_name,account_ref,is_active,created_at,updated_at
-FROM expenses.accounts WHERE org_id=$1 AND id=$2 FOR UPDATE
+SELECT id,
+  holder_name,
+  holder_subject,
+  bank_name,
+  account_ref,
+  kind,label,notes,site_id,holder_party_id,currency,bank_code,account_number,iban,card_number,is_tip_box,last_reconciled_at,last_reconciled_diff_minor,
+  is_active,created_at,updated_at
+FROM expenses.accounts
+WHERE org_id=$1 AND id=$2
+  AND kind IN ('bank_card', 'bank_account')
+  AND site_id IS NULL
+FOR UPDATE
 `
 
 type GetAccountForUpdateParams struct {
@@ -152,14 +170,27 @@ type GetAccountForUpdateParams struct {
 }
 
 type GetAccountForUpdateRow struct {
-	ID            uuid.UUID
-	HolderName    string
-	HolderSubject sql.NullString
-	BankName      string
-	AccountRef    sql.NullString
-	IsActive      bool
-	CreatedAt     time.Time
-	UpdatedAt     time.Time
+	ID                      uuid.UUID
+	HolderName              sql.NullString
+	HolderSubject           sql.NullString
+	BankName                sql.NullString
+	AccountRef              sql.NullString
+	Kind                    string
+	Label                   string
+	Notes                   sql.NullString
+	SiteID                  uuid.NullUUID
+	HolderPartyID           uuid.NullUUID
+	Currency                string
+	BankCode                sql.NullString
+	AccountNumber           sql.NullString
+	Iban                    sql.NullString
+	CardNumber              sql.NullString
+	IsTipBox                bool
+	LastReconciledAt        sql.NullTime
+	LastReconciledDiffMinor sql.NullInt64
+	IsActive                bool
+	CreatedAt               time.Time
+	UpdatedAt               time.Time
 }
 
 func (q *Queries) GetAccountForUpdate(ctx context.Context, arg GetAccountForUpdateParams) (GetAccountForUpdateRow, error) {
@@ -171,6 +202,19 @@ func (q *Queries) GetAccountForUpdate(ctx context.Context, arg GetAccountForUpda
 		&i.HolderSubject,
 		&i.BankName,
 		&i.AccountRef,
+		&i.Kind,
+		&i.Label,
+		&i.Notes,
+		&i.SiteID,
+		&i.HolderPartyID,
+		&i.Currency,
+		&i.BankCode,
+		&i.AccountNumber,
+		&i.Iban,
+		&i.CardNumber,
+		&i.IsTipBox,
+		&i.LastReconciledAt,
+		&i.LastReconciledDiffMinor,
 		&i.IsActive,
 		&i.CreatedAt,
 		&i.UpdatedAt,
@@ -264,6 +308,126 @@ func (q *Queries) GetExpenseCategoryForUpdate(ctx context.Context, arg GetExpens
 	return i, err
 }
 
+const getMoneyAccount = `-- name: GetMoneyAccount :one
+SELECT id,kind,label,notes,site_id,holder_party_id,currency,bank_code,bank_name,account_number,iban,card_number,is_tip_box,last_reconciled_at,last_reconciled_diff_minor,is_active,created_at,updated_at
+FROM expenses.accounts WHERE org_id=$1 AND id=$2
+`
+
+type GetMoneyAccountParams struct {
+	OrgID uuid.UUID
+	ID    uuid.UUID
+}
+
+type GetMoneyAccountRow struct {
+	ID                      uuid.UUID
+	Kind                    string
+	Label                   string
+	Notes                   sql.NullString
+	SiteID                  uuid.NullUUID
+	HolderPartyID           uuid.NullUUID
+	Currency                string
+	BankCode                sql.NullString
+	BankName                sql.NullString
+	AccountNumber           sql.NullString
+	Iban                    sql.NullString
+	CardNumber              sql.NullString
+	IsTipBox                bool
+	LastReconciledAt        sql.NullTime
+	LastReconciledDiffMinor sql.NullInt64
+	IsActive                bool
+	CreatedAt               time.Time
+	UpdatedAt               time.Time
+}
+
+func (q *Queries) GetMoneyAccount(ctx context.Context, arg GetMoneyAccountParams) (GetMoneyAccountRow, error) {
+	row := q.db.QueryRowContext(ctx, getMoneyAccount, arg.OrgID, arg.ID)
+	var i GetMoneyAccountRow
+	err := row.Scan(
+		&i.ID,
+		&i.Kind,
+		&i.Label,
+		&i.Notes,
+		&i.SiteID,
+		&i.HolderPartyID,
+		&i.Currency,
+		&i.BankCode,
+		&i.BankName,
+		&i.AccountNumber,
+		&i.Iban,
+		&i.CardNumber,
+		&i.IsTipBox,
+		&i.LastReconciledAt,
+		&i.LastReconciledDiffMinor,
+		&i.IsActive,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const getMoneyAccountForUpdate = `-- name: GetMoneyAccountForUpdate :one
+SELECT id,kind,label,notes,site_id,holder_party_id,currency,bank_code,bank_name,holder_name,holder_subject,account_ref,account_number,iban,card_number,is_tip_box,last_reconciled_at,last_reconciled_diff_minor,is_active,created_at,updated_at
+FROM expenses.accounts WHERE org_id=$1 AND id=$2 FOR UPDATE
+`
+
+type GetMoneyAccountForUpdateParams struct {
+	OrgID uuid.UUID
+	ID    uuid.UUID
+}
+
+type GetMoneyAccountForUpdateRow struct {
+	ID                      uuid.UUID
+	Kind                    string
+	Label                   string
+	Notes                   sql.NullString
+	SiteID                  uuid.NullUUID
+	HolderPartyID           uuid.NullUUID
+	Currency                string
+	BankCode                sql.NullString
+	BankName                sql.NullString
+	HolderName              sql.NullString
+	HolderSubject           sql.NullString
+	AccountRef              sql.NullString
+	AccountNumber           sql.NullString
+	Iban                    sql.NullString
+	CardNumber              sql.NullString
+	IsTipBox                bool
+	LastReconciledAt        sql.NullTime
+	LastReconciledDiffMinor sql.NullInt64
+	IsActive                bool
+	CreatedAt               time.Time
+	UpdatedAt               time.Time
+}
+
+func (q *Queries) GetMoneyAccountForUpdate(ctx context.Context, arg GetMoneyAccountForUpdateParams) (GetMoneyAccountForUpdateRow, error) {
+	row := q.db.QueryRowContext(ctx, getMoneyAccountForUpdate, arg.OrgID, arg.ID)
+	var i GetMoneyAccountForUpdateRow
+	err := row.Scan(
+		&i.ID,
+		&i.Kind,
+		&i.Label,
+		&i.Notes,
+		&i.SiteID,
+		&i.HolderPartyID,
+		&i.Currency,
+		&i.BankCode,
+		&i.BankName,
+		&i.HolderName,
+		&i.HolderSubject,
+		&i.AccountRef,
+		&i.AccountNumber,
+		&i.Iban,
+		&i.CardNumber,
+		&i.IsTipBox,
+		&i.LastReconciledAt,
+		&i.LastReconciledDiffMinor,
+		&i.IsActive,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
 const getProvider = `-- name: GetProvider :one
 SELECT id,name,description,phone,is_active,created_at,updated_at
 FROM expenses.providers WHERE org_id=$1 AND id=$2
@@ -335,18 +499,26 @@ func (q *Queries) GetProviderForUpdate(ctx context.Context, arg GetProviderForUp
 }
 
 const insertAccount = `-- name: InsertAccount :one
-INSERT INTO expenses.accounts(id,org_id,holder_name,holder_subject,bank_name,account_ref,is_active)
-VALUES($1,$2,$3,$4,$5,$6,$7)
-RETURNING id,holder_name,holder_subject,bank_name,account_ref,is_active,created_at,updated_at
+INSERT INTO expenses.accounts(id,org_id,kind,label,holder_name,holder_subject,holder_party_id,bank_name,account_ref,card_number,currency,is_tip_box,is_active)
+VALUES($1,$2,'bank_card',$3,$4,$5,$6,$7,$8,$9,'IRR',false,$10)
+RETURNING id,
+  COALESCE(holder_name, label, '')::text AS holder_name,
+  holder_subject,
+  COALESCE(bank_name, '')::text AS bank_name,
+  account_ref,
+  is_active,created_at,updated_at
 `
 
 type InsertAccountParams struct {
 	ID            uuid.UUID
 	OrgID         uuid.UUID
-	HolderName    string
+	Label         string
+	HolderName    sql.NullString
 	HolderSubject sql.NullString
-	BankName      string
+	HolderPartyID uuid.NullUUID
+	BankName      sql.NullString
 	AccountRef    sql.NullString
+	CardNumber    sql.NullString
 	IsActive      bool
 }
 
@@ -365,10 +537,13 @@ func (q *Queries) InsertAccount(ctx context.Context, arg InsertAccountParams) (I
 	row := q.db.QueryRowContext(ctx, insertAccount,
 		arg.ID,
 		arg.OrgID,
+		arg.Label,
 		arg.HolderName,
 		arg.HolderSubject,
+		arg.HolderPartyID,
 		arg.BankName,
 		arg.AccountRef,
+		arg.CardNumber,
 		arg.IsActive,
 	)
 	var i InsertAccountRow
@@ -562,6 +737,119 @@ func (q *Queries) InsertInitialPayment(ctx context.Context, arg InsertInitialPay
 	return err
 }
 
+const insertMoneyAccount = `-- name: InsertMoneyAccount :one
+INSERT INTO expenses.accounts(id,org_id,kind,label,notes,site_id,holder_party_id,currency,bank_code,bank_name,account_number,iban,card_number,is_tip_box,is_active)
+VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)
+RETURNING id,kind,label,notes,site_id,holder_party_id,currency,bank_code,bank_name,account_number,iban,card_number,is_tip_box,last_reconciled_at,last_reconciled_diff_minor,is_active,created_at,updated_at
+`
+
+type InsertMoneyAccountParams struct {
+	ID            uuid.UUID
+	OrgID         uuid.UUID
+	Kind          string
+	Label         string
+	Notes         sql.NullString
+	SiteID        uuid.NullUUID
+	HolderPartyID uuid.NullUUID
+	Currency      string
+	BankCode      sql.NullString
+	BankName      sql.NullString
+	AccountNumber sql.NullString
+	Iban          sql.NullString
+	CardNumber    sql.NullString
+	IsTipBox      bool
+	IsActive      bool
+}
+
+type InsertMoneyAccountRow struct {
+	ID                      uuid.UUID
+	Kind                    string
+	Label                   string
+	Notes                   sql.NullString
+	SiteID                  uuid.NullUUID
+	HolderPartyID           uuid.NullUUID
+	Currency                string
+	BankCode                sql.NullString
+	BankName                sql.NullString
+	AccountNumber           sql.NullString
+	Iban                    sql.NullString
+	CardNumber              sql.NullString
+	IsTipBox                bool
+	LastReconciledAt        sql.NullTime
+	LastReconciledDiffMinor sql.NullInt64
+	IsActive                bool
+	CreatedAt               time.Time
+	UpdatedAt               time.Time
+}
+
+func (q *Queries) InsertMoneyAccount(ctx context.Context, arg InsertMoneyAccountParams) (InsertMoneyAccountRow, error) {
+	row := q.db.QueryRowContext(ctx, insertMoneyAccount,
+		arg.ID,
+		arg.OrgID,
+		arg.Kind,
+		arg.Label,
+		arg.Notes,
+		arg.SiteID,
+		arg.HolderPartyID,
+		arg.Currency,
+		arg.BankCode,
+		arg.BankName,
+		arg.AccountNumber,
+		arg.Iban,
+		arg.CardNumber,
+		arg.IsTipBox,
+		arg.IsActive,
+	)
+	var i InsertMoneyAccountRow
+	err := row.Scan(
+		&i.ID,
+		&i.Kind,
+		&i.Label,
+		&i.Notes,
+		&i.SiteID,
+		&i.HolderPartyID,
+		&i.Currency,
+		&i.BankCode,
+		&i.BankName,
+		&i.AccountNumber,
+		&i.Iban,
+		&i.CardNumber,
+		&i.IsTipBox,
+		&i.LastReconciledAt,
+		&i.LastReconciledDiffMinor,
+		&i.IsActive,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const insertMoneyAccountAudit = `-- name: InsertMoneyAccountAudit :exec
+INSERT INTO expenses.expense_audit (org_id, actor_subject, action, target_type, target_id, before, after)
+VALUES ($1, $2, $3, 'money_account', $4, NULLIF($5::text, '')::jsonb, NULLIF($6::text, '')::jsonb)
+`
+
+type InsertMoneyAccountAuditParams struct {
+	OrgID        uuid.UUID
+	ActorSubject string
+	Action       string
+	TargetID     uuid.UUID
+	Before       sql.NullString
+	After        sql.NullString
+}
+
+func (q *Queries) InsertMoneyAccountAudit(ctx context.Context, arg InsertMoneyAccountAuditParams) error {
+	_, err := q.db.ExecContext(ctx, insertMoneyAccountAudit,
+		arg.OrgID,
+		arg.ActorSubject,
+		arg.Action,
+		arg.TargetID,
+		arg.Before,
+		arg.After,
+	)
+	return err
+}
+
 const insertProvider = `-- name: InsertProvider :one
 INSERT INTO expenses.providers(id,org_id,name,description,phone,is_active)
 VALUES($1,$2,$3,$4,$5,$6)
@@ -611,14 +899,22 @@ func (q *Queries) InsertProvider(ctx context.Context, arg InsertProviderParams) 
 
 const listAccounts = `-- name: ListAccounts :many
 
-SELECT id,holder_name,holder_subject,bank_name,account_ref,is_active,created_at,updated_at
+SELECT id,
+  COALESCE(holder_name, label, '')::text AS holder_name,
+  holder_subject,
+  COALESCE(bank_name, '')::text AS bank_name,
+  account_ref,
+  is_active,created_at,updated_at
 FROM expenses.accounts
 WHERE org_id=$1
+  AND kind IN ('bank_card', 'bank_account')
+  AND site_id IS NULL
   AND ($2::boolean OR is_active)
-  AND ($3::text = '' OR search_norm(holder_name) LIKE '%' || search_norm($3::text) || '%'
-       OR search_norm(bank_name) LIKE '%' || search_norm($3::text) || '%'
-       OR search_norm(account_ref) LIKE '%' || search_norm($3::text) || '%')
-ORDER BY holder_name,id
+  AND ($3::text = '' OR search_norm(COALESCE(holder_name, '')) LIKE '%' || search_norm($3::text) || '%'
+       OR search_norm(COALESCE(bank_name, '')) LIKE '%' || search_norm($3::text) || '%'
+       OR search_norm(COALESCE(label, '')) LIKE '%' || search_norm($3::text) || '%'
+       OR search_norm(COALESCE(account_ref, '')) LIKE '%' || search_norm($3::text) || '%')
+ORDER BY COALESCE(holder_name, label, ''),id
 `
 
 type ListAccountsParams struct {
@@ -784,6 +1080,110 @@ func (q *Queries) ListExpenseCategories(ctx context.Context, orgID uuid.UUID) ([
 	return items, nil
 }
 
+const listMoneyAccounts = `-- name: ListMoneyAccounts :many
+SELECT id,kind,label,notes,site_id,holder_party_id,currency,bank_code,bank_name,account_number,iban,card_number,is_tip_box,last_reconciled_at,last_reconciled_diff_minor,is_active,created_at,updated_at
+FROM expenses.accounts
+WHERE org_id=$1
+  AND ($2::boolean OR is_active)
+  AND ($3::text IS NULL OR kind = $3::text)
+  AND ($4::uuid IS NULL OR site_id = $4::uuid)
+  AND ($5::boolean IS NULL OR is_tip_box = $5::boolean)
+  AND (NOT $6::boolean OR site_id = ANY(string_to_array(NULLIF($7::text, ''), ',')::uuid[]))
+  AND ($8::text = ''
+       OR search_norm(label) LIKE '%' || search_norm($8::text) || '%'
+       OR search_norm(COALESCE(notes, '')) LIKE '%' || search_norm($8::text) || '%'
+       OR search_norm(COALESCE(holder_name, '')) LIKE '%' || search_norm($8::text) || '%'
+       OR search_norm(COALESCE(bank_name, '')) LIKE '%' || search_norm($8::text) || '%'
+       OR search_norm(COALESCE(bank_code, '')) LIKE '%' || search_norm($8::text) || '%'
+       OR search_norm(COALESCE(account_number, '')) LIKE '%' || search_norm($8::text) || '%'
+       OR search_norm(COALESCE(iban, '')) LIKE '%' || search_norm($8::text) || '%'
+       OR search_norm(COALESCE(card_number, '')) LIKE '%' || search_norm($8::text) || '%')
+ORDER BY label,id
+`
+
+type ListMoneyAccountsParams struct {
+	OrgID           uuid.UUID
+	IncludeInactive bool
+	Kind            sql.NullString
+	SiteID          uuid.NullUUID
+	IsTipBox        sql.NullBool
+	RestrictSites   bool
+	AllowedSitesCsv string
+	Search          string
+}
+
+type ListMoneyAccountsRow struct {
+	ID                      uuid.UUID
+	Kind                    string
+	Label                   string
+	Notes                   sql.NullString
+	SiteID                  uuid.NullUUID
+	HolderPartyID           uuid.NullUUID
+	Currency                string
+	BankCode                sql.NullString
+	BankName                sql.NullString
+	AccountNumber           sql.NullString
+	Iban                    sql.NullString
+	CardNumber              sql.NullString
+	IsTipBox                bool
+	LastReconciledAt        sql.NullTime
+	LastReconciledDiffMinor sql.NullInt64
+	IsActive                bool
+	CreatedAt               time.Time
+	UpdatedAt               time.Time
+}
+
+func (q *Queries) ListMoneyAccounts(ctx context.Context, arg ListMoneyAccountsParams) ([]ListMoneyAccountsRow, error) {
+	rows, err := q.db.QueryContext(ctx, listMoneyAccounts,
+		arg.OrgID,
+		arg.IncludeInactive,
+		arg.Kind,
+		arg.SiteID,
+		arg.IsTipBox,
+		arg.RestrictSites,
+		arg.AllowedSitesCsv,
+		arg.Search,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListMoneyAccountsRow
+	for rows.Next() {
+		var i ListMoneyAccountsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Kind,
+			&i.Label,
+			&i.Notes,
+			&i.SiteID,
+			&i.HolderPartyID,
+			&i.Currency,
+			&i.BankCode,
+			&i.BankName,
+			&i.AccountNumber,
+			&i.Iban,
+			&i.CardNumber,
+			&i.IsTipBox,
+			&i.LastReconciledAt,
+			&i.LastReconciledDiffMinor,
+			&i.IsActive,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listProviders = `-- name: ListProviders :many
 SELECT id,name,description,phone,is_active,created_at,updated_at
 FROM expenses.providers
@@ -913,18 +1313,28 @@ func (q *Queries) StandardCategoryExists(ctx context.Context, code string) (bool
 
 const updateAccount = `-- name: UpdateAccount :one
 UPDATE expenses.accounts
-SET holder_name=$3,holder_subject=$4,bank_name=$5,account_ref=$6,is_active=$7,updated_at=now()
+SET holder_name=$3,holder_subject=$4,holder_party_id=$5,bank_name=$6,account_ref=$7,label=$8,card_number=$9,is_active=$10,updated_at=now()
 WHERE org_id=$1 AND id=$2
-RETURNING id,holder_name,holder_subject,bank_name,account_ref,is_active,created_at,updated_at
+  AND kind IN ('bank_card', 'bank_account')
+  AND site_id IS NULL
+RETURNING id,
+  COALESCE(holder_name, label, '')::text AS holder_name,
+  holder_subject,
+  COALESCE(bank_name, '')::text AS bank_name,
+  account_ref,
+  is_active,created_at,updated_at
 `
 
 type UpdateAccountParams struct {
 	OrgID         uuid.UUID
 	ID            uuid.UUID
-	HolderName    string
+	HolderName    sql.NullString
 	HolderSubject sql.NullString
-	BankName      string
+	HolderPartyID uuid.NullUUID
+	BankName      sql.NullString
 	AccountRef    sql.NullString
+	Label         string
+	CardNumber    sql.NullString
 	IsActive      bool
 }
 
@@ -945,8 +1355,11 @@ func (q *Queries) UpdateAccount(ctx context.Context, arg UpdateAccountParams) (U
 		arg.ID,
 		arg.HolderName,
 		arg.HolderSubject,
+		arg.HolderPartyID,
 		arg.BankName,
 		arg.AccountRef,
+		arg.Label,
+		arg.CardNumber,
 		arg.IsActive,
 	)
 	var i UpdateAccountRow
@@ -1025,6 +1438,94 @@ func (q *Queries) UpdateExpenseCategory(ctx context.Context, arg UpdateExpenseCa
 		&i.FieldToggles,
 		&i.SortOrder,
 		&i.IsActive,
+	)
+	return i, err
+}
+
+const updateMoneyAccount = `-- name: UpdateMoneyAccount :one
+UPDATE expenses.accounts
+SET kind=$3,label=$4,notes=$5,site_id=$6,holder_party_id=$7,currency=$8,bank_code=$9,bank_name=$10,account_number=$11,iban=$12,card_number=$13,is_tip_box=$14,is_active=$15,updated_at=now()
+WHERE org_id=$1 AND id=$2
+RETURNING id,kind,label,notes,site_id,holder_party_id,currency,bank_code,bank_name,account_number,iban,card_number,is_tip_box,last_reconciled_at,last_reconciled_diff_minor,is_active,created_at,updated_at
+`
+
+type UpdateMoneyAccountParams struct {
+	OrgID         uuid.UUID
+	ID            uuid.UUID
+	Kind          string
+	Label         string
+	Notes         sql.NullString
+	SiteID        uuid.NullUUID
+	HolderPartyID uuid.NullUUID
+	Currency      string
+	BankCode      sql.NullString
+	BankName      sql.NullString
+	AccountNumber sql.NullString
+	Iban          sql.NullString
+	CardNumber    sql.NullString
+	IsTipBox      bool
+	IsActive      bool
+}
+
+type UpdateMoneyAccountRow struct {
+	ID                      uuid.UUID
+	Kind                    string
+	Label                   string
+	Notes                   sql.NullString
+	SiteID                  uuid.NullUUID
+	HolderPartyID           uuid.NullUUID
+	Currency                string
+	BankCode                sql.NullString
+	BankName                sql.NullString
+	AccountNumber           sql.NullString
+	Iban                    sql.NullString
+	CardNumber              sql.NullString
+	IsTipBox                bool
+	LastReconciledAt        sql.NullTime
+	LastReconciledDiffMinor sql.NullInt64
+	IsActive                bool
+	CreatedAt               time.Time
+	UpdatedAt               time.Time
+}
+
+func (q *Queries) UpdateMoneyAccount(ctx context.Context, arg UpdateMoneyAccountParams) (UpdateMoneyAccountRow, error) {
+	row := q.db.QueryRowContext(ctx, updateMoneyAccount,
+		arg.OrgID,
+		arg.ID,
+		arg.Kind,
+		arg.Label,
+		arg.Notes,
+		arg.SiteID,
+		arg.HolderPartyID,
+		arg.Currency,
+		arg.BankCode,
+		arg.BankName,
+		arg.AccountNumber,
+		arg.Iban,
+		arg.CardNumber,
+		arg.IsTipBox,
+		arg.IsActive,
+	)
+	var i UpdateMoneyAccountRow
+	err := row.Scan(
+		&i.ID,
+		&i.Kind,
+		&i.Label,
+		&i.Notes,
+		&i.SiteID,
+		&i.HolderPartyID,
+		&i.Currency,
+		&i.BankCode,
+		&i.BankName,
+		&i.AccountNumber,
+		&i.Iban,
+		&i.CardNumber,
+		&i.IsTipBox,
+		&i.LastReconciledAt,
+		&i.LastReconciledDiffMinor,
+		&i.IsActive,
+		&i.CreatedAt,
+		&i.UpdatedAt,
 	)
 	return i, err
 }

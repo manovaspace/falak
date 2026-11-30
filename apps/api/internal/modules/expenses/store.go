@@ -353,6 +353,13 @@ type Store interface {
 	InsertAccount(ctx context.Context, input AccountInput) (Account, error)
 	UpdateAccount(ctx context.Context, id uuid.UUID, patch AccountPatch) (Account, error)
 
+	// Money accounts evolve accounts with typed kinds, site scoping, party
+	// ownership, immutability, and before/after audit logging.
+	MoneyAccounts(ctx context.Context, filter MoneyAccountListFilter) ([]MoneyAccount, error)
+	MoneyAccount(ctx context.Context, id uuid.UUID) (MoneyAccount, error)
+	InsertMoneyAccount(ctx context.Context, input MoneyAccountInput) (MoneyAccount, error)
+	UpdateMoneyAccount(ctx context.Context, id uuid.UUID, patch MoneyAccountPatch) (MoneyAccount, error)
+
 	Providers(ctx context.Context, filter ReferenceListFilter) ([]Provider, error)
 	Provider(ctx context.Context, id uuid.UUID) (Provider, error)
 	ProviderSummary(ctx context.Context, id uuid.UUID, sites SiteScopeFilter) (ProviderDetail, error)
@@ -374,6 +381,15 @@ var (
 	ErrExpenseCategoryInvalidStandardCode = errors.New("unknown standard category code")
 	ErrExpenseCategoryInvalidFieldToggles = errors.New("invalid category field toggles")
 	ErrAccountNotFound                    = errors.New("account not found")
+	ErrMoneyAccountNotFound               = errors.New("money account not found")
+	ErrMoneyAccountInvalidKind            = errors.New("invalid money account kind")
+	ErrMoneyAccountInvalidCurrency        = errors.New("invalid money account currency")
+	ErrMoneyAccountKindLocked             = errors.New("money account kind is locked once referenced")
+	ErrMoneyAccountCurrencyLocked         = errors.New("money account currency is locked once referenced")
+	ErrMoneyAccountSiteRequired           = errors.New("site_id is required for this money account kind")
+	ErrMoneyAccountHolderPartyRequired    = errors.New("holder_party_id is required for this money account kind")
+	ErrMoneyAccountTipBoxInvalid          = errors.New("is_tip_box is only valid for cash_box accounts")
+	ErrMoneyAccountTipBoxExists           = errors.New("an active tip box already exists for this site")
 	ErrProviderNotFound                   = errors.New("provider not found")
 	// ErrExpenseVersionConflict reports an edit or restore that started from a
 	// version the expense no longer has. The HTTP layer maps it to 409.
@@ -471,6 +487,115 @@ type AccountPatch struct {
 	BankName      *string
 	AccountRef    *string
 	IsActive      *bool
+	ActorSubject  string
+}
+
+// MoneyAccountKind is the closed set of typed money account kinds (Money §7-8).
+type MoneyAccountKind string
+
+const (
+	KindCashBox     MoneyAccountKind = "cash_box"
+	KindPettyCash   MoneyAccountKind = "petty_cash"
+	KindBankAccount MoneyAccountKind = "bank_account"
+	KindBankCard    MoneyAccountKind = "bank_card"
+	KindPOSTerminal MoneyAccountKind = "pos_terminal"
+	KindMarketplace MoneyAccountKind = "marketplace"
+	KindPersonal    MoneyAccountKind = "personal"
+)
+
+// MoneyAccount is a typed finance money account with site scoping, holder party
+// ownership, reconciliation metadata, and derived-balance readiness.
+type MoneyAccount struct {
+	ID                      string           `json:"id"`
+	Kind                    MoneyAccountKind `json:"kind"`
+	Label                   string           `json:"label"`
+	Notes                   *string          `json:"notes"`
+	SiteID                  *string          `json:"site_id"`
+	HolderPartyID           *string          `json:"holder_party_id"`
+	Currency                string           `json:"currency"`
+	BankCode                *string          `json:"bank_code"`
+	BankName                *string          `json:"bank_name"`
+	AccountNumber           *string          `json:"account_number"`
+	IBAN                    *string          `json:"iban"`
+	CardNumber              *string          `json:"card_number"`
+	IsTipBox                bool             `json:"is_tip_box"`
+	LastReconciledAt        *time.Time       `json:"last_reconciled_at"`
+	LastReconciledDiffMinor *int64           `json:"last_reconciled_diff_minor"`
+	IsActive                bool             `json:"is_active"`
+	CreatedAt               time.Time        `json:"created_at"`
+	UpdatedAt               time.Time        `json:"updated_at"`
+}
+
+// MoneyAccountListFilter narrows money accounts by site scope, kind, tip box,
+// active flag, and normalized search text.
+type MoneyAccountListFilter struct {
+	IncludeInactive bool
+	Search          string
+	Kind            *MoneyAccountKind
+	SiteID          *uuid.UUID
+	IsTipBox        *bool
+	SiteScope       SiteScopeFilter
+}
+
+// MoneyAccountInput creates a typed money account.
+type MoneyAccountInput struct {
+	Kind          MoneyAccountKind
+	Label         string
+	Notes         *string
+	SiteID        *uuid.UUID
+	HolderPartyID *uuid.UUID
+	Currency      string
+	BankCode      *string
+	BankName      *string
+	AccountNumber *string
+	IBAN          *string
+	CardNumber    *string
+	IsTipBox      bool
+	ActorSubject  string
+}
+
+// MoneyAccountPatch updates a money account. Set* flags distinguish leaving
+// nullable UUIDs untouched from clearing them to NULL.
+type MoneyAccountPatch struct {
+	Kind             *MoneyAccountKind
+	Label            *string
+	Notes            *string
+	SetSiteID        bool
+	SiteID           *uuid.UUID
+	SetHolderPartyID bool
+	HolderPartyID    *uuid.UUID
+	Currency         *string
+	BankCode         *string
+	BankName         *string
+	AccountNumber    *string
+	IBAN             *string
+	CardNumber       *string
+	IsTipBox         *bool
+	IsActive         *bool
+	ActorSubject     string
+}
+
+// AccountMovementKind classifies one posted movement affecting a money account.
+type AccountMovementKind string
+
+const (
+	MovementOpening          AccountMovementKind = "opening"
+	MovementIn               AccountMovementKind = "in"
+	MovementOut              AccountMovementKind = "out"
+	MovementIncomingTransfer AccountMovementKind = "incoming_transfer"
+	MovementOutgoingTransfer AccountMovementKind = "outgoing_transfer"
+	MovementAdjustment       AccountMovementKind = "adjustment"
+	MovementActivePayment    AccountMovementKind = "active_payment"
+)
+
+// AccountMovement represents a single movement record supplied by entries (#493)
+// or payments (#494) for dynamic balance derivation.
+type AccountMovement struct {
+	Kind            AccountMovementKind
+	AmountMinor     int64
+	IsDraft         bool
+	IsVoid          bool
+	UnclearedCheque bool
 }
 
 // ProviderInput creates a provider. A nil or empty optional field is stored as

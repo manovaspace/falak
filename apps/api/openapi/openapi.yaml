@@ -850,6 +850,71 @@ paths:
         "200": { description: Updated account, content: { application/json: { schema: { $ref: "#/components/schemas/Account" } } } }
         "400": { $ref: "#/components/responses/ApiError", description: Invalid account or no fields to update }
         "404": { $ref: "#/components/responses/ApiError", description: Account not found }
+  /api/v1/money-accounts:
+    get:
+      operationId: listMoneyAccounts
+      summary: List typed money accounts within the caller's permitted site scope (requires finance.accounts.read)
+      parameters:
+        - $ref: "#/components/parameters/Search"
+        - $ref: "#/components/parameters/IncludeInactive"
+        - name: kind
+          in: query
+          description: Filter by money account kind.
+          schema: { $ref: "#/components/schemas/MoneyAccountKind" }
+        - name: site_id
+          in: query
+          description: Filter by site UUID. Site-scoped callers are refused 403 for sites they do not hold.
+          schema: { type: string, format: uuid }
+        - name: is_tip_box
+          in: query
+          description: Filter by tip-box flag.
+          schema: { type: boolean }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: Money accounts ordered by label. Org-level accounts (null site_id) are returned only to org-scoped grants.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/MoneyAccount" } }
+        "400": { $ref: "#/components/responses/ApiError", description: Invalid filter or query }
+    post:
+      operationId: createMoneyAccount
+      summary: Create a typed money account (requires finance.accounts.manage)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MoneyAccountCreate" }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "201": { description: Created money account, content: { application/json: { schema: { $ref: "#/components/schemas/MoneyAccount" } } } }
+        "400": { $ref: "#/components/responses/ApiError", description: Invalid money account payload or invariant violation }
+        "409": { $ref: "#/components/responses/ApiError", description: Duplicate active tip box on site }
+  /api/v1/money-accounts/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: getMoneyAccount
+      summary: Read one money account within the caller's permitted site scope (requires finance.accounts.read)
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200": { description: Money account details, content: { application/json: { schema: { $ref: "#/components/schemas/MoneyAccount" } } } }
+        "400": { $ref: "#/components/responses/ApiError", description: Invalid money account ID }
+        "404": { $ref: "#/components/responses/ApiError", description: Money account not found }
+    patch:
+      operationId: updateMoneyAccount
+      summary: Update a money account; kind and currency are immutable once referenced (requires finance.accounts.manage)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MoneyAccountPatch" }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200": { description: Updated money account, content: { application/json: { schema: { $ref: "#/components/schemas/MoneyAccount" } } } }
+        "400": { $ref: "#/components/responses/ApiError", description: Invalid money account payload }
+        "404": { $ref: "#/components/responses/ApiError", description: Money account not found }
+        "409": { $ref: "#/components/responses/ApiError", description: Kind/currency locked once referenced or duplicate active tip box }
   /api/v1/providers:
     get:
       operationId: listProviders
@@ -3709,7 +3774,10 @@ components:
             invite_expired, invite_invalid, invite_needs_password, item_logo_not_found, item_not_found,
             last_admin, last_owner, last_sign_in_method, location_not_found, membership_removed,
             membership_suspended, method_not_allowed, module_in_plan, module_not_enabled, module_not_found,
-            module_not_in_plan, name_required, no_password_identifier, no_subscription, not_found, not_owner,
+            module_not_in_plan, money_account_currency_locked, money_account_holder_party_required,
+            money_account_invalid_currency, money_account_invalid_field, money_account_invalid_kind,
+            money_account_kind_locked, money_account_not_found, money_account_site_required,
+            money_account_tip_box_exists, money_account_tip_box_invalid, name_required, no_password_identifier, no_subscription, not_found, not_owner,
             note_too_long, optional_field_required, org_id_required, org_not_provisioned, org_required,
             org_suspended, owner_contact_invalid, party_already_linked, party_engagement_not_found,
             party_invalid_engagement_type, party_invalid_kind, party_invalid_payment_kind, party_invalid_role,
@@ -3908,6 +3976,82 @@ components:
           required: [summary]
           properties:
             summary: { $ref: "#/components/schemas/ExpenseSummary" }
+    MoneyAccountKind:
+      type: string
+      enum: [cash_box, petty_cash, bank_account, bank_card, pos_terminal, marketplace, personal]
+    MoneyAccount:
+      type: object
+      required:
+        - id
+        - kind
+        - label
+        - notes
+        - site_id
+        - holder_party_id
+        - currency
+        - bank_code
+        - bank_name
+        - account_number
+        - iban
+        - card_number
+        - is_tip_box
+        - last_reconciled_at
+        - last_reconciled_diff_minor
+        - is_active
+        - created_at
+        - updated_at
+      properties:
+        id: { type: string, format: uuid }
+        kind: { $ref: "#/components/schemas/MoneyAccountKind" }
+        label: { type: string, maxLength: 200 }
+        notes: { type: [string, "null"], maxLength: 1000 }
+        site_id: { type: [string, "null"], format: uuid }
+        holder_party_id: { type: [string, "null"], format: uuid }
+        currency: { type: string, minLength: 3, maxLength: 3 }
+        bank_code: { type: [string, "null"], maxLength: 32 }
+        bank_name: { type: [string, "null"], maxLength: 80 }
+        account_number: { type: [string, "null"], maxLength: 64 }
+        iban: { type: [string, "null"], maxLength: 64 }
+        card_number: { type: [string, "null"], maxLength: 32 }
+        is_tip_box: { type: boolean }
+        last_reconciled_at: { type: [string, "null"], format: date-time }
+        last_reconciled_diff_minor: { type: [integer, "null"], format: int64 }
+        is_active: { type: boolean }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    MoneyAccountCreate:
+      type: object
+      required: [kind, label]
+      properties:
+        kind: { $ref: "#/components/schemas/MoneyAccountKind" }
+        label: { type: string, minLength: 1, maxLength: 200 }
+        notes: { type: [string, "null"], maxLength: 1000 }
+        site_id: { type: [string, "null"], format: uuid }
+        holder_party_id: { type: [string, "null"], format: uuid }
+        currency: { type: [string, "null"], minLength: 3, maxLength: 3 }
+        bank_code: { type: [string, "null"], maxLength: 32 }
+        bank_name: { type: [string, "null"], maxLength: 80 }
+        account_number: { type: [string, "null"], maxLength: 64 }
+        iban: { type: [string, "null"], maxLength: 64 }
+        card_number: { type: [string, "null"], maxLength: 32 }
+        is_tip_box: { type: [boolean, "null"] }
+    MoneyAccountPatch:
+      type: object
+      minProperties: 1
+      properties:
+        kind: { $ref: "#/components/schemas/MoneyAccountKind" }
+        label: { type: string, minLength: 1, maxLength: 200 }
+        notes: { type: [string, "null"], maxLength: 1000 }
+        site_id: { type: [string, "null"], format: uuid }
+        holder_party_id: { type: [string, "null"], format: uuid }
+        currency: { type: string, minLength: 3, maxLength: 3 }
+        bank_code: { type: [string, "null"], maxLength: 32 }
+        bank_name: { type: [string, "null"], maxLength: 80 }
+        account_number: { type: [string, "null"], maxLength: 64 }
+        iban: { type: [string, "null"], maxLength: 64 }
+        card_number: { type: [string, "null"], maxLength: 32 }
+        is_tip_box: { type: boolean }
+        is_active: { type: boolean }
     Provider:
       type: object
       required: [id, name, description, phone, is_active, created_at, updated_at]

@@ -170,10 +170,14 @@ const (
 	// appends a new revision that copies an older one.
 	PermFinanceHistoryRead    = authorization.Permission("finance.history.read")
 	PermFinanceHistoryRestore = authorization.Permission("finance.history.restore")
-	PermUsersStaffManage      = authorization.Permission("users.staff.manage")
-	PermUsersAdminsManage     = authorization.Permission("users.admins.manage")
-	PermSystemManage          = authorization.Permission("system.manage")
-	PermReportsRead           = authorization.Permission("reports.read")
+	// Money accounts: cash boxes, tip boxes, petty cash, bank accounts/cards, POS, marketplace, personal.
+	PermFinanceAccountsRead      = authorization.Permission("finance.accounts.read")
+	PermFinanceAccountsManage    = authorization.Permission("finance.accounts.manage")
+	PermFinanceAccountsReconcile = authorization.Permission("finance.accounts.reconcile")
+	PermUsersStaffManage         = authorization.Permission("users.staff.manage")
+	PermUsersAdminsManage        = authorization.Permission("users.admins.manage")
+	PermSystemManage             = authorization.Permission("system.manage")
+	PermReportsRead              = authorization.Permission("reports.read")
 	// People holds payroll and KPI records, so reading and changing them are one
 	// permission held by managers only. The People module is a subscription.
 	PermPeopleManage = authorization.Permission("people.manage")
@@ -367,6 +371,9 @@ var adminRolePermissions = []authorization.Permission{
 	PermFinanceCategoriesManage,
 	PermFinanceHistoryRead,
 	PermFinanceHistoryRestore,
+	PermFinanceAccountsRead,
+	PermFinanceAccountsManage,
+	PermFinanceAccountsReconcile,
 	PermUsersStaffManage,
 	PermReportsRead,
 	PermPeopleManage,
@@ -406,6 +413,9 @@ var systemRoleDefs = []authorization.RoleDef{
 			PermFinanceCategoriesManage,
 			PermFinanceHistoryRead,
 			PermFinanceHistoryRestore,
+			PermFinanceAccountsRead,
+			PermFinanceAccountsManage,
+			PermFinanceAccountsReconcile,
 			PermUsersStaffManage,
 			PermUsersAdminsManage,
 			PermSystemManage,
@@ -447,6 +457,8 @@ var systemRoleDefs = []authorization.RoleDef{
 			PermFinanceEntriesWrite,
 			PermFinancePaymentsRecord,
 			PermFinanceHistoryRead,
+			PermFinanceAccountsRead,
+			PermFinanceAccountsReconcile,
 			PermInventoryCatalogRead,
 			PermInventoryBalanceRead,
 			PermInventoryAdjust,
@@ -470,6 +482,7 @@ var systemRoleDefs = []authorization.RoleDef{
 			PermFinanceCategoriesManage,
 			PermFinanceHistoryRead,
 			PermFinanceHistoryRestore,
+			PermFinanceAccountsRead,
 			PermReportsRead,
 			PermStructureSitesRead,
 		},

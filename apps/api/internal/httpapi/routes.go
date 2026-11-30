@@ -323,11 +323,16 @@ func RegisterExpenses(app *fiber.App, dependencies RouteDependencies) {
 	if dependencies.StructureStore != nil {
 		sites = sitePort{port: structure.NewPort(dependencies.StructureStore, dependencies.InventoryStore)}
 	}
+	var partyReader expenses.PartyReader
+	if dependencies.PartyStore != nil {
+		partyReader = partyPort{store: dependencies.PartyStore}
+	}
 	v1 := app.Group("/api/v1")
 	expenses.Handler{
 		Store: dependencies.ExpenseStore, Storage: dependencies.ObjectStore,
 		Items:     itemPort{store: dependencies.InventoryStore},
 		Sites:     sites,
+		Parties:   partyReader,
 		MaxUpload: dependencies.ExpenseMax, Auth: dependencies.Authenticator,
 	}.RegisterRoutes(v1)
 }
@@ -339,6 +344,15 @@ func (p sitePort) StructureSiteExists(ctx context.Context, id uuid.UUID) (bool, 
 		return false, nil
 	}
 	return p.port.SiteExists(ctx, id)
+}
+
+type partyPort struct{ store parties.Store }
+
+func (p partyPort) PartyExists(ctx context.Context, id uuid.UUID) (bool, error) {
+	if p.store == nil {
+		return false, nil
+	}
+	return p.store.PartyExists(ctx, id)
 }
 
 // RegisterItemLogos mounts the public catalog art route. Logos stay with
@@ -507,6 +521,7 @@ var expensesRoutePrefixes = []string{
 	"/api/v1/expense-categories",
 	"/api/v1/expenses",
 	"/api/v1/accounts",
+	"/api/v1/money-accounts",
 	"/api/v1/providers",
 	// Deprecated: remove after the web release that uses /accounts and /providers.
 	"/api/v1/bank-accounts",
