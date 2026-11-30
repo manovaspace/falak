@@ -630,7 +630,7 @@ func TestContractAdminRoutes(t *testing.T) {
 	h := newContractHarness(t)
 
 	retired := h.request(t, http.MethodGet, "/api/v1/admin"+"/users/roles", contractAdmin, nil)
-	requireError(t, retired, http.StatusNotFound, apierr.NotFound, "route not found")
+	requireError(t, retired, http.StatusNotFound, apierr.NotFound, "Cannot GET /api/v1/admin/users/roles")
 
 	staff := h.request(t, http.MethodGet, "/api/v1/iam/assignments?subject="+contractStaff, contractStaff, nil)
 	requireError(t, staff, http.StatusForbidden, apierr.Forbidden, "insufficient permission")

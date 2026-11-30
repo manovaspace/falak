@@ -409,7 +409,7 @@ func (a Authenticator) authenticate(c fiber.Ctx, value string) (auth authenticat
 // and attaches the principal to the request.
 func (a Authenticator) authorize(c fiber.Ctx, auth authenticatedRequest, scopes ScopeFunc, acrossScopeType string, everyScope bool, permissions ...authorization.Permission) error {
 	subject, orgID, roles := auth.subject, auth.orgID, auth.roles
-	if len(roles) == 0 && requiresPermission(permissions) {
+	if a.Authorizer == nil && len(roles) == 0 && requiresPermission(permissions) {
 		return apierr.New(fiber.StatusForbidden, apierr.AccessNotAssigned, "Falak access has not been assigned")
 	}
 
@@ -468,6 +468,9 @@ func (a Authenticator) authorize(c fiber.Ctx, auth authenticatedRequest, scopes 
 		}
 	}
 	if !allowed {
+		if len(roles) == 0 && requiresPermission(permissions) && !a.hasAnyAssignment(c.Context(), subject) {
+			return apierr.New(fiber.StatusForbidden, apierr.AccessNotAssigned, "Falak access has not been assigned")
+		}
 		return apierr.New(fiber.StatusForbidden, apierr.Forbidden, "insufficient permission")
 	}
 
@@ -496,6 +499,14 @@ func (a Authenticator) check(ctx context.Context, principal authorization.Princi
 		allowed = a.Evaluator.Allows(roles, permission) //nolint:staticcheck // fallback for callers not yet on the scoped Authorizer.
 	}
 	return authorization.Decision{Allowed: allowed, Reason: "legacy"}, nil
+}
+
+func (a Authenticator) hasAnyAssignment(ctx context.Context, subject string) bool {
+	if a.Repository.Store == nil {
+		return false
+	}
+	entries, err := a.Repository.Store.ListRoleAssignmentEntries(ctx, subject)
+	return err == nil && len(entries) > 0
 }
 
 func requiresPermission(permissions []authorization.Permission) bool {
