@@ -69,11 +69,14 @@ type ExpenseListQuery struct {
 
 // SiteScopeFilter narrows list, draft, export, and summary queries to the
 // caller's permitted sites. Restrict=false means organization-wide access.
-// Restrict=true with an empty SiteIDs slice matches zero rows and strictly
-// excludes organization-wide (NULL site_id) records.
+// Restrict=true with an empty SiteIDs slice (and no Own sites) matches zero rows
+// and strictly excludes organization-wide (NULL site_id) records.
 type SiteScopeFilter struct {
-	Restrict bool
-	SiteIDs  []uuid.UUID
+	Restrict     bool
+	SiteIDs      []uuid.UUID
+	OwnAllSites  bool
+	OwnSiteIDs   []uuid.UUID
+	OwnerSubject string
 }
 
 // DraftListFilter narrows the open expense drafts returned to a caller.
@@ -247,16 +250,26 @@ type ExpenseUpdate struct {
 	DueOn            *time.Time
 	// SetAccount, SetProviderID and SetSiteID distinguish "leave alone" from
 	// "clear" (the field set with a nil value).
-	SetAccount    bool
-	AccountID     *uuid.UUID
-	SetProviderID bool
-	ProviderID    *uuid.UUID
-	SetSiteID     bool
-	SiteID        *uuid.UUID
-	Extras        map[string]any
-	SetExtras     bool
-	Lines         []ExpenseLine
-	SetLines      bool
+	SetAccount             bool
+	AccountID              *uuid.UUID
+	SetProviderID          bool
+	ProviderID             *uuid.UUID
+	SetSiteID              bool
+	SiteID                 *uuid.UUID
+	SetPeriodFrom          bool
+	PeriodFrom             *time.Time
+	SetPeriodTo            bool
+	PeriodTo               *time.Time
+	SetCounterpartyPartyID bool
+	CounterpartyPartyID    *uuid.UUID
+	SetPersonPartyID       bool
+	PersonPartyID          *uuid.UUID
+	SetAllocations         bool
+	Allocations            []EntryAllocation
+	Extras                 map[string]any
+	SetExtras              bool
+	Lines                  []ExpenseLine
+	SetLines               bool
 }
 
 // RestoreInput asks the store to make a expense match an earlier revision. The
@@ -321,6 +334,15 @@ type Store interface {
 	UpdateExpense(ctx context.Context, update ExpenseUpdate) error
 	VoidExpense(ctx context.Context, input VoidExpenseInput) error
 	ExportExpenses(ctx context.Context, where string, args []any) (io.ReadCloser, error)
+
+	CountEntries(ctx context.Context, where string, args []any) (int, error)
+	ListEntries(ctx context.Context, query ExpenseListQuery) ([]Entry, error)
+	Entry(ctx context.Context, id string) (Entry, error)
+	InsertEntry(ctx context.Context, insert EntryInsert) error
+	InsertTransfer(ctx context.Context, insert TransferInsert) error
+	UpdateEntry(ctx context.Context, update EntryUpdate) error
+	VoidEntry(ctx context.Context, input VoidExpenseInput) error
+	ListAccountMovements(ctx context.Context, accountID uuid.UUID) (openingMinor int64, movements []AccountMovement, err error)
 
 	ListDrafts(ctx context.Context, filter DraftListFilter) ([]ExpenseDraft, int, error)
 	Draft(ctx context.Context, id string) (ExpenseDraft, *string, error)

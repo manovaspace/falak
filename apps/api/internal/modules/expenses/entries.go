@@ -1,0 +1,1482 @@
+package expenses
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"strings"
+	"time"
+	"unicode/utf8"
+
+	"github.com/gofiber/fiber/v3"
+	"github.com/google/uuid"
+	"github.com/manovaspace/falak/apps/api/internal/modules/identity"
+	"github.com/manovaspace/falak/apps/api/internal/platform/apierr"
+	"github.com/manovaspace/falak/apps/api/internal/platform/pagination"
+	"github.com/manovaspace/falak/apps/api/internal/platform/planlimits"
+	authorization "github.com/manovaspace/orbit-auth/authorization"
+)
+
+const (
+	EntryTypeIn         = "in"
+	EntryTypeOut        = "out"
+	EntryTypeTransfer   = "transfer"
+	EntryTypeOpening    = "opening"
+	EntryTypeAdjustment = "adjustment"
+	EntryTypeReversal   = "reversal"
+)
+
+// EntryAllocation splits an entry or line across sites using basis points (sum = 10000).
+type EntryAllocation struct {
+	ID          string  `json:"id,omitempty"`
+	SiteID      string  `json:"site_id"`
+	SiteName    *string `json:"site_name,omitempty"`
+	BasisPoints int     `json:"basis_points"`
+}
+
+// Entry is the unified money entry read model spanning in, out, transfer,
+// opening, adjustment, and reversal records.
+type Entry struct {
+	ID                   string            `json:"id"`
+	Type                 string            `json:"type"`
+	Title                *string           `json:"title"`
+	CategoryID           *string           `json:"category_id"`
+	CategoryNameFA       *string           `json:"category_name_fa,omitempty"`
+	CategoryNameEN       *string           `json:"category_name_en,omitempty"`
+	Nature               *CategoryNature   `json:"nature,omitempty"`
+	CurrencyCode         string            `json:"currency_code"`
+	CurrencyLabel        string            `json:"currency_label"`
+	DenominationCode     string            `json:"denomination_code"`
+	EnteredAmount        string            `json:"entered_amount"`
+	AmountMinorUnits     string            `json:"amount_minor_units"`
+	AmountRemainingUnits string            `json:"amount_remaining_units"`
+	AmountPaidUnits      string            `json:"amount_paid_units"`
+	Quantity             *string           `json:"quantity"`
+	QuantityUnit         *string           `json:"quantity_unit"`
+	Notes                *string           `json:"notes"`
+	OccurredAt           time.Time         `json:"occurred_at"`
+	PurchaseAt           time.Time         `json:"purchase_at"`
+	PeriodFrom           *string           `json:"period_from"`
+	PeriodTo             *string           `json:"period_to"`
+	DueOn                *string           `json:"due_on"`
+	Status               string            `json:"status"`
+	PaymentStatus        string            `json:"payment_status"`
+	RecordStatus         string            `json:"record_status"`
+	Version              int               `json:"version"`
+	AccountID            *string           `json:"account_id"`
+	AccountName          *string           `json:"account_name"`
+	MoneyAccountID       *string           `json:"money_account_id"`
+	MoneyAccountName     *string           `json:"money_account_name"`
+	ToMoneyAccountID     *string           `json:"to_money_account_id"`
+	ToMoneyAccountName   *string           `json:"to_money_account_name"`
+	ProviderID           *string           `json:"provider_id"`
+	ProviderName         *string           `json:"provider_name"`
+	CounterpartyPartyID  *string           `json:"counterparty_party_id"`
+	CounterpartyName     *string           `json:"counterparty_name"`
+	PersonPartyID        *string           `json:"person_party_id"`
+	PersonName           *string           `json:"person_name"`
+	SiteID               *string           `json:"site_id"`
+	SourceModule         *string           `json:"source_module,omitempty"`
+	SourceType           *string           `json:"source_type,omitempty"`
+	SourceID             *string           `json:"source_id,omitempty"`
+	SourceVersion        *string           `json:"source_version,omitempty"`
+	Extras               map[string]any    `json:"extras,omitempty"`
+	Lines                []ExpenseLine     `json:"lines,omitempty"`
+	Allocations          []EntryAllocation `json:"allocations,omitempty"`
+	Payments             []Payment         `json:"payments,omitempty"`
+	RecordedBySubject    string            `json:"recorded_by_subject"`
+	RecordedByName       string            `json:"recorded_by_name"`
+	UploaderSubject      string            `json:"uploader_subject"`
+	UploaderName         string            `json:"uploader_name"`
+	OriginalFilename     *string           `json:"original_filename"`
+	MediaType            *string           `json:"media_type"`
+	FileSize             *int64            `json:"file_size"`
+	RecordedAt           time.Time         `json:"recorded_at"`
+	CreatedAt            time.Time         `json:"created_at"`
+	VoidedAt             *time.Time        `json:"voided_at,omitempty"`
+	VoidedBySubject      *string           `json:"voided_by_subject,omitempty"`
+	VoidReason           *string           `json:"void_reason,omitempty"`
+
+	fromAccountSiteID *string
+	toAccountSiteID   *string
+}
+
+// EntryInsert holds validated inputs to create an in/out entry.
+type EntryInsert struct {
+	ID                  uuid.UUID
+	Type                string
+	Title               *string
+	CategoryID          uuid.UUID
+	EnteredAmount       string
+	AmountMinorUnits    string
+	Quantity            *string
+	QuantityUnit        *string
+	Notes               *string
+	OccurredAt          time.Time
+	PeriodFrom          *time.Time
+	PeriodTo            *time.Time
+	DueOn               *time.Time
+	AccountID           *uuid.UUID
+	ProviderID          *uuid.UUID
+	CounterpartyPartyID *uuid.UUID
+	PersonPartyID       *uuid.UUID
+	SiteID              *uuid.UUID
+	UploaderSubject     string
+	OriginalFilename    *string
+	MediaType           *string
+	FileSize            *int64
+	ObjectKey           *string
+	Extras              map[string]any
+	Lines               []ExpenseLine
+	Allocations         []EntryAllocation
+}
+
+// TransferInsert holds validated inputs to create a transfer between two org money accounts.
+type TransferInsert struct {
+	ID               uuid.UUID
+	Title            *string
+	Notes            *string
+	EnteredAmount    string
+	AmountMinorUnits string
+	OccurredAt       time.Time
+	MoneyAccountID   uuid.UUID
+	ToMoneyAccountID uuid.UUID
+	UploaderSubject  string
+	Extras           map[string]any
+}
+
+// EntryUpdate applies a versioned update to an existing posted entry.
+type EntryUpdate struct {
+	ID                  uuid.UUID
+	ExpectedVersion     int
+	Actor               string
+	IsTransfer          bool
+	Title               *string
+	CategoryID          *uuid.UUID
+	EnteredAmount       string
+	AmountMinorUnits    string
+	Quantity            *string
+	QuantityUnit        *string
+	Notes               *string
+	OccurredAt          time.Time
+	SetPeriodFrom       bool
+	PeriodFrom          *time.Time
+	SetPeriodTo         bool
+	PeriodTo            *time.Time
+	SetDueOn            bool
+	DueOn               *time.Time
+	SetAccount          bool
+	AccountID           *uuid.UUID
+	SetToAccount        bool
+	ToMoneyAccountID    *uuid.UUID
+	SetProviderID       bool
+	ProviderID          *uuid.UUID
+	SetCounterparty     bool
+	CounterpartyPartyID *uuid.UUID
+	SetPerson           bool
+	PersonPartyID       *uuid.UUID
+	SetSiteID           bool
+	SiteID              *uuid.UUID
+	Extras              map[string]any
+	SetExtras           bool
+	Lines               []ExpenseLine
+	SetLines            bool
+	Allocations         []EntryAllocation
+	SetAllocations      bool
+}
+
+func (h Handler) listEntries(c fiber.Ctx) error {
+	page, err := pagination.Parse(c.Query("page"), c.Query("page_size"))
+	if err != nil {
+		return apierr.New(fiber.StatusBadRequest, apierr.InvalidPagination, err.Error())
+	}
+	scope, err := entryReadScopeFor(c, identity.PermFinanceEntriesRead, identity.PermFinanceEntriesReadOwn)
+	if err != nil {
+		return err
+	}
+	where, args, rank, err := entryFilters(c)
+	if err != nil {
+		return err
+	}
+	where, args = applyEntryVisibilityScope(where, args, scope)
+	sort, err := expenseSort(c.Query("sort"))
+	if err != nil {
+		return err
+	}
+	order := " ORDER BY "
+	if rank != "" && sort.ranked {
+		order += rank + ","
+	}
+	order += sort.orderBy
+	total, err := h.Store.CountEntries(c.Context(), where, args)
+	if err != nil {
+		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to count entries")
+	}
+	items, err := h.Store.ListEntries(c.Context(), ExpenseListQuery{
+		Where: where, Args: args, Order: order,
+		PageSize: page.PageSize, Offset: page.Offset(),
+	})
+	if err != nil {
+		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to list entries")
+	}
+	return c.JSON(pagination.Result[Entry]{Items: items, Page: page.Page, PageSize: page.PageSize, Total: total})
+}
+
+func (h Handler) findEntry(c fiber.Ctx) (Entry, error) {
+	item, err := h.Store.Entry(c.Context(), c.Params("id"))
+	switch {
+	case err == nil:
+		return item, nil
+	case errors.Is(err, errInvalidExpenseID):
+		return Entry{}, apierr.New(fiber.StatusBadRequest, apierr.InvalidID, "invalid entry ID")
+	case errors.Is(err, ErrExpenseNotFound):
+		return Entry{}, apierr.New(fiber.StatusNotFound, apierr.ExpenseNotFound, "entry not found")
+	default:
+		return Entry{}, apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to load entry")
+	}
+}
+
+func requireEntryReadAccess(c fiber.Ctx, item Entry) error {
+	if item.Type == EntryTypeTransfer {
+		return requireTransferSitesAccess(c, item.fromAccountSiteID, item.toAccountSiteID, item.UploaderSubject, identity.PermFinanceEntriesRead, identity.PermFinanceEntriesReadOwn)
+	}
+	return requireSiteEntryAccess(c, item.SiteID, item.UploaderSubject, identity.PermFinanceEntriesRead, identity.PermFinanceEntriesReadOwn)
+}
+
+func requireTransferSitesAccess(c fiber.Ctx, fromSiteID, toSiteID *string, ownerSubject string, fullPerm, ownPerm authorization.Permission) error {
+	if hasSitePermission(c, fromSiteID, fullPerm) && hasSitePermission(c, toSiteID, fullPerm) {
+		return nil
+	}
+	if identity.CheckerFromCtx(c) != nil &&
+		hasSiteAnyPermission(c, fromSiteID, fullPerm, ownPerm) &&
+		hasSiteAnyPermission(c, toSiteID, fullPerm, ownPerm) {
+		if ownerSubject == identity.Subject(c) {
+			return nil
+		}
+		return apierr.New(fiber.StatusNotFound, apierr.ExpenseNotFound, "entry not found")
+	}
+	return apierr.New(fiber.StatusForbidden, apierr.Forbidden, "insufficient permission")
+}
+
+func (h Handler) getEntry(c fiber.Ctx) error {
+	item, err := h.findEntry(c)
+	if err != nil {
+		return err
+	}
+	if err := requireEntryReadAccess(c, item); err != nil {
+		return err
+	}
+	return c.JSON(item)
+}
+
+func (h Handler) createEntry(c fiber.Ctx) error {
+	var request struct {
+		Type                string          `json:"type"`
+		Title               *string         `json:"title"`
+		CategoryID          string          `json:"category_id"`
+		Amount              string          `json:"amount"`
+		Quantity            *string         `json:"quantity"`
+		QuantityUnit        *string         `json:"quantity_unit"`
+		Notes               *string         `json:"notes"`
+		OccurredAt          *string         `json:"occurred_at"`
+		PeriodFrom          *string         `json:"period_from"`
+		PeriodTo            *string         `json:"period_to"`
+		DueOn               *string         `json:"due_on"`
+		AccountID           *string         `json:"account_id"`
+		MoneyAccountID      *string         `json:"money_account_id"`
+		ProviderID          *string         `json:"provider_id"`
+		CounterpartyPartyID *string         `json:"counterparty_party_id"`
+		PersonPartyID       *string         `json:"person_party_id"`
+		SiteID              *string         `json:"site_id"`
+		Extras              json.RawMessage `json:"extras"`
+		Lines               json.RawMessage `json:"lines"`
+		Allocations         json.RawMessage `json:"allocations"`
+	}
+	if err := c.Bind().Body(&request); err != nil {
+		return apierr.New(fiber.StatusBadRequest, apierr.InvalidBody, "invalid entry body")
+	}
+	entryType := strings.TrimSpace(request.Type)
+	if entryType == EntryTypeTransfer {
+		return apierr.New(fiber.StatusBadRequest, apierr.EntryUseTransfers, "transfers must be created via POST /api/v1/transfers")
+	}
+	if entryType != EntryTypeIn && entryType != EntryTypeOut {
+		return apierr.New(fiber.StatusBadRequest, apierr.EntryTypeNotAllowed, "entry type must be in or out")
+	}
+	siteID, err := parseOptionalSiteID(derefString(request.SiteID))
+	if err != nil {
+		return err
+	}
+	allocs, err := h.parseAndValidateAllocations(c, request.Allocations)
+	if err != nil {
+		return err
+	}
+	if siteID != nil && len(allocs) > 0 {
+		return apierr.New(fiber.StatusBadRequest, apierr.EntryAllocationInvalid, "cannot combine site_id with entry-level allocations")
+	}
+	if len(allocs) == 0 {
+		if err := requireSiteAnyPermission(c, uuidText(siteID), identity.PermFinanceEntriesWrite, identity.PermFinanceEntriesWriteOwn); err != nil {
+			return err
+		}
+		if err := h.validateSiteExists(c.Context(), siteID); err != nil {
+			return err
+		}
+	}
+
+	categoryID, err := uuid.Parse(strings.TrimSpace(request.CategoryID))
+	if err != nil {
+		return apierr.New(fiber.StatusBadRequest, apierr.ExpenseCategoryIDRequired, "valid category_id is required")
+	}
+	category, err := h.Store.Category(c.Context(), categoryID)
+	if err != nil || !category.IsActive {
+		return apierr.New(fiber.StatusBadRequest, apierr.ExpenseCategoryUnavailable, "expense category is unavailable")
+	}
+	minorUnits, err := toMinorUnits(strings.TrimSpace(request.Amount))
+	if err != nil {
+		return apierr.New(fiber.StatusBadRequest, apierr.InvalidAmount, "amount must be a positive whole Toman value")
+	}
+	title := optionalTrim(derefString(request.Title))
+	if title != nil && utf8.RuneCountInString(*title) > 200 {
+		return apierr.New(fiber.StatusBadRequest, apierr.ExpenseInvalidTitle, "title must be at most 200 characters")
+	}
+	notes := optionalTrim(derefString(request.Notes))
+	if notes != nil && utf8.RuneCountInString(*notes) > 10000 {
+		return apierr.New(fiber.StatusBadRequest, apierr.ExpenseInvalidNotes, "notes must be at most 10000 characters")
+	}
+	quantity, quantityUnit, err := validateEntryQuantity(request.Quantity, request.QuantityUnit)
+	if err != nil {
+		return err
+	}
+	occurredAt, err := parseEntryOccurredAtOptional(request.OccurredAt)
+	if err != nil {
+		return err
+	}
+	periodFrom, periodTo, err := parseEntryPeriod(derefString(request.PeriodFrom), derefString(request.PeriodTo))
+	if err != nil {
+		return err
+	}
+	var dueOn *time.Time
+	if rawDue := strings.TrimSpace(derefString(request.DueOn)); rawDue != "" {
+		parsedDue, parseErr := time.Parse("2006-01-02", rawDue)
+		if parseErr != nil {
+			return apierr.New(fiber.StatusBadRequest, apierr.InvalidDate, "due_on must be YYYY-MM-DD")
+		}
+		dueOn = &parsedDue
+	}
+
+	rawAccount, err := coalesceAccountID(request.MoneyAccountID, request.AccountID)
+	if err != nil {
+		return err
+	}
+	accountID, err := h.activeAccount(c, rawAccount)
+	if err != nil {
+		return err
+	}
+	providerID, counterpartyID, err := h.resolveEntryCounterparty(c, request.ProviderID, request.CounterpartyPartyID)
+	if err != nil {
+		return err
+	}
+	personID, err := h.parseAndValidateParty(c.Context(), request.PersonPartyID, "invalid person_party_id")
+	if err != nil {
+		return err
+	}
+	extras, err := decodeOptionalJSONObject(request.Extras)
+	if err != nil {
+		return apierr.New(fiber.StatusBadRequest, apierr.ExpenseInvalidExtras, "extras must be a JSON object")
+	}
+	lines, err := h.parseAndValidateEntryLines(c, request.Lines)
+	if err != nil {
+		return err
+	}
+	if err := validateExpenseFields(c.Context(), h.Store, h.Items, extras, lines); err != nil {
+		return expenseFieldError(err)
+	}
+	if err := ValidateCategoryCoreFields(category.FieldToggles, CoreFieldPresence{
+		Counterparty: providerID != nil || counterpartyID != nil,
+		Person:       personID != nil,
+		Site:         siteID != nil,
+		ItemLines:    len(lines) > 0,
+		Attachment:   false,
+		Period:       periodFrom != nil || periodTo != nil,
+	}); err != nil {
+		return coreFieldToggleError(err)
+	}
+
+	entryID := uuid.New()
+	if err := h.Store.InsertEntry(c.Context(), EntryInsert{
+		ID:                  entryID,
+		Type:                entryType,
+		Title:               title,
+		CategoryID:          categoryID,
+		EnteredAmount:       strings.TrimSpace(request.Amount),
+		AmountMinorUnits:    minorUnits,
+		Quantity:            quantity,
+		QuantityUnit:        quantityUnit,
+		Notes:               notes,
+		OccurredAt:          occurredAt,
+		PeriodFrom:          periodFrom,
+		PeriodTo:            periodTo,
+		DueOn:               dueOn,
+		AccountID:           accountID,
+		ProviderID:          providerID,
+		CounterpartyPartyID: counterpartyID,
+		PersonPartyID:       personID,
+		SiteID:              siteID,
+		UploaderSubject:     identity.Subject(c),
+		Extras:              extras,
+		Lines:               lines,
+		Allocations:         allocs,
+	}); err != nil {
+		var limit *planlimits.LimitError
+		if errors.As(err, &limit) {
+			return c.Status(fiber.StatusForbidden).JSON(limit.ResponseBody())
+		}
+		return paymentError(err, "unable to save entry")
+	}
+	created, err := h.Store.Entry(c.Context(), entryID.String())
+	if err != nil {
+		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to load created entry")
+	}
+	return c.Status(fiber.StatusCreated).JSON(created)
+}
+
+func (h Handler) createTransfer(c fiber.Ctx) error {
+	var request struct {
+		MoneyAccountID   string          `json:"money_account_id"`
+		ToMoneyAccountID string          `json:"to_money_account_id"`
+		Amount           string          `json:"amount"`
+		OccurredAt       *string         `json:"occurred_at"`
+		Title            *string         `json:"title"`
+		Notes            *string         `json:"notes"`
+		CategoryID       *string         `json:"category_id"`
+		ProviderID       *string         `json:"provider_id"`
+		CounterpartyID   *string         `json:"counterparty_party_id"`
+		PersonPartyID    *string         `json:"person_party_id"`
+		SiteID           *string         `json:"site_id"`
+		Extras           json.RawMessage `json:"extras"`
+		Lines            json.RawMessage `json:"lines"`
+		Allocations      json.RawMessage `json:"allocations"`
+	}
+	if err := c.Bind().Body(&request); err != nil {
+		return apierr.New(fiber.StatusBadRequest, apierr.InvalidBody, "invalid transfer body")
+	}
+	if hasNonEmptyString(request.CategoryID) || hasNonEmptyString(request.ProviderID) ||
+		hasNonEmptyString(request.CounterpartyID) || hasNonEmptyString(request.PersonPartyID) ||
+		hasNonEmptyString(request.SiteID) || hasJSONElements(request.Lines) || hasJSONElements(request.Allocations) {
+		return apierr.New(fiber.StatusBadRequest, apierr.EntryTransferInvalid, "transfers cannot carry category, counterparty, person, site, lines, or allocations")
+	}
+	fromID, err := uuid.Parse(strings.TrimSpace(request.MoneyAccountID))
+	if err != nil {
+		return apierr.New(fiber.StatusBadRequest, apierr.EntryTransferInvalid, "valid money_account_id is required")
+	}
+	toID, err := uuid.Parse(strings.TrimSpace(request.ToMoneyAccountID))
+	if err != nil {
+		return apierr.New(fiber.StatusBadRequest, apierr.EntryTransferInvalid, "valid to_money_account_id is required")
+	}
+	if fromID == toID {
+		return apierr.New(fiber.StatusBadRequest, apierr.EntryTransferInvalid, "money_account_id and to_money_account_id must be distinct accounts")
+	}
+	fromAcc, err := h.requireTransferAccount(c, fromID)
+	if err != nil {
+		return err
+	}
+	toAcc, err := h.requireTransferAccount(c, toID)
+	if err != nil {
+		return err
+	}
+	if err := requireSitePermission(c, fromAcc.SiteID, identity.PermFinanceTransfersRecord); err != nil {
+		return err
+	}
+	if err := requireSitePermission(c, toAcc.SiteID, identity.PermFinanceTransfersRecord); err != nil {
+		return err
+	}
+	minorUnits, err := toMinorUnits(strings.TrimSpace(request.Amount))
+	if err != nil {
+		return apierr.New(fiber.StatusBadRequest, apierr.InvalidAmount, "amount must be a positive whole Toman value")
+	}
+	occurredAt, err := parseEntryOccurredAtOptional(request.OccurredAt)
+	if err != nil {
+		return err
+	}
+	title := optionalTrim(derefString(request.Title))
+	if title != nil && utf8.RuneCountInString(*title) > 200 {
+		return apierr.New(fiber.StatusBadRequest, apierr.ExpenseInvalidTitle, "title must be at most 200 characters")
+	}
+	notes := optionalTrim(derefString(request.Notes))
+	if notes != nil && utf8.RuneCountInString(*notes) > 10000 {
+		return apierr.New(fiber.StatusBadRequest, apierr.ExpenseInvalidNotes, "notes must be at most 10000 characters")
+	}
+	extras, err := decodeOptionalJSONObject(request.Extras)
+	if err != nil {
+		return apierr.New(fiber.StatusBadRequest, apierr.ExpenseInvalidExtras, "extras must be a JSON object")
+	}
+	entryID := uuid.New()
+	if err := h.Store.InsertTransfer(c.Context(), TransferInsert{
+		ID:               entryID,
+		Title:            title,
+		Notes:            notes,
+		EnteredAmount:    strings.TrimSpace(request.Amount),
+		AmountMinorUnits: minorUnits,
+		OccurredAt:       occurredAt,
+		MoneyAccountID:   fromID,
+		ToMoneyAccountID: toID,
+		UploaderSubject:  identity.Subject(c),
+		Extras:           extras,
+	}); err != nil {
+		return paymentError(err, "unable to record transfer")
+	}
+	created, err := h.Store.Entry(c.Context(), entryID.String())
+	if err != nil {
+		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to load created transfer")
+	}
+	return c.Status(fiber.StatusCreated).JSON(created)
+}
+
+func (h Handler) updateEntry(c fiber.Ctx) error {
+	id, err := uuid.Parse(c.Params("id"))
+	if err != nil {
+		return apierr.New(fiber.StatusBadRequest, apierr.InvalidID, "invalid entry ID")
+	}
+	var request struct {
+		Type                *string         `json:"type"`
+		Title               *string         `json:"title"`
+		CategoryID          *string         `json:"category_id"`
+		Amount              *string         `json:"amount"`
+		Quantity            *string         `json:"quantity"`
+		QuantityUnit        *string         `json:"quantity_unit"`
+		Notes               *string         `json:"notes"`
+		OccurredAt          *string         `json:"occurred_at"`
+		PeriodFrom          json.RawMessage `json:"period_from"`
+		PeriodTo            json.RawMessage `json:"period_to"`
+		DueOn               json.RawMessage `json:"due_on"`
+		AccountID           json.RawMessage `json:"account_id"`
+		MoneyAccountID      json.RawMessage `json:"money_account_id"`
+		ToMoneyAccountID    json.RawMessage `json:"to_money_account_id"`
+		ProviderID          json.RawMessage `json:"provider_id"`
+		CounterpartyPartyID json.RawMessage `json:"counterparty_party_id"`
+		PersonPartyID       json.RawMessage `json:"person_party_id"`
+		SiteID              json.RawMessage `json:"site_id"`
+		Extras              json.RawMessage `json:"extras"`
+		Lines               json.RawMessage `json:"lines"`
+		Allocations         json.RawMessage `json:"allocations"`
+		ExpectedVersion     *int            `json:"expected_version"`
+	}
+	if err := c.Bind().Body(&request); err != nil {
+		return apierr.New(fiber.StatusBadRequest, apierr.InvalidBody, "invalid entry body")
+	}
+	if request.ExpectedVersion == nil || *request.ExpectedVersion < 1 {
+		return apierr.New(fiber.StatusBadRequest, apierr.InvalidBody, "expected_version is required and must be a positive integer")
+	}
+	current, err := h.findEntry(c)
+	if err != nil {
+		return err
+	}
+	if current.RecordStatus == "void" {
+		return apierr.New(fiber.StatusConflict, apierr.ExpenseVoided, ErrExpenseVoided.Error())
+	}
+	if request.Type != nil && strings.TrimSpace(*request.Type) != current.Type {
+		return apierr.New(fiber.StatusBadRequest, apierr.EntryTypeImmutable, "entry type cannot be changed after posting")
+	}
+
+	title := current.Title
+	if request.Title != nil {
+		title = optionalTrim(*request.Title)
+	}
+	if title != nil && utf8.RuneCountInString(*title) > 200 {
+		return apierr.New(fiber.StatusBadRequest, apierr.ExpenseInvalidTitle, "title must be at most 200 characters")
+	}
+	enteredAmount := current.EnteredAmount
+	minorUnits := current.AmountMinorUnits
+	if request.Amount != nil {
+		enteredAmount = strings.TrimSpace(*request.Amount)
+		minorUnits, err = toMinorUnits(enteredAmount)
+		if err != nil {
+			return apierr.New(fiber.StatusBadRequest, apierr.InvalidAmount, "amount must be a positive whole Toman value")
+		}
+	}
+	notes := current.Notes
+	if request.Notes != nil {
+		notes = optionalTrim(*request.Notes)
+	}
+	if notes != nil && utf8.RuneCountInString(*notes) > 10000 {
+		return apierr.New(fiber.StatusBadRequest, apierr.ExpenseInvalidNotes, "notes must be at most 10000 characters")
+	}
+	occurredAt := current.OccurredAt
+	if request.OccurredAt != nil {
+		occurredAt, err = parseEntryOccurredAtRequired(*request.OccurredAt)
+		if err != nil {
+			return err
+		}
+	}
+	setExtras := len(request.Extras) > 0
+	var extras map[string]any
+	if setExtras {
+		extras, err = decodeOptionalJSONObject(request.Extras)
+		if err != nil {
+			return apierr.New(fiber.StatusBadRequest, apierr.ExpenseInvalidExtras, "extras must be a JSON object")
+		}
+	}
+
+	if current.Type == EntryTypeTransfer {
+		if err := requireTransferSitesAccess(c, current.fromAccountSiteID, current.toAccountSiteID, current.UploaderSubject, identity.PermFinanceEntriesWrite, identity.PermFinanceEntriesWriteOwn); err != nil {
+			return err
+		}
+		if err := requireSitePermission(c, current.fromAccountSiteID, identity.PermFinanceTransfersRecord); err != nil {
+			return err
+		}
+		if err := requireSitePermission(c, current.toAccountSiteID, identity.PermFinanceTransfersRecord); err != nil {
+			return err
+		}
+		if request.CategoryID != nil || len(request.ProviderID) > 0 || len(request.CounterpartyPartyID) > 0 ||
+			len(request.PersonPartyID) > 0 || len(request.SiteID) > 0 || len(request.Lines) > 0 || len(request.Allocations) > 0 {
+			return apierr.New(fiber.StatusBadRequest, apierr.EntryTransferInvalid, "transfers cannot carry category, counterparty, person, site, lines, or allocations")
+		}
+		fromAccStr := derefString(current.AccountID)
+		setAccount := len(request.MoneyAccountID) > 0 || len(request.AccountID) > 0
+		var newFromID *uuid.UUID
+		if setAccount {
+			raw := request.MoneyAccountID
+			if len(raw) == 0 {
+				raw = request.AccountID
+			}
+			sVal, err := optionalJSONString(raw)
+			if err != nil || strings.TrimSpace(sVal) == "" {
+				return apierr.New(fiber.StatusBadRequest, apierr.EntryTransferInvalid, "money_account_id must be a valid UUID")
+			}
+			parsed, err := uuid.Parse(strings.TrimSpace(sVal))
+			if err != nil {
+				return apierr.New(fiber.StatusBadRequest, apierr.EntryTransferInvalid, "money_account_id must be a valid UUID")
+			}
+			acc, err := h.requireTransferAccount(c, parsed)
+			if err != nil {
+				return err
+			}
+			if err := requireSitePermission(c, acc.SiteID, identity.PermFinanceTransfersRecord); err != nil {
+				return err
+			}
+			newFromID = &parsed
+			fromAccStr = parsed.String()
+		}
+		toAccStr := derefString(current.ToMoneyAccountID)
+		setToAccount := len(request.ToMoneyAccountID) > 0
+		var newToID *uuid.UUID
+		if setToAccount {
+			sVal, err := optionalJSONString(request.ToMoneyAccountID)
+			if err != nil || strings.TrimSpace(sVal) == "" {
+				return apierr.New(fiber.StatusBadRequest, apierr.EntryTransferInvalid, "to_money_account_id must be a valid UUID")
+			}
+			parsed, err := uuid.Parse(strings.TrimSpace(sVal))
+			if err != nil {
+				return apierr.New(fiber.StatusBadRequest, apierr.EntryTransferInvalid, "to_money_account_id must be a valid UUID")
+			}
+			acc, err := h.requireTransferAccount(c, parsed)
+			if err != nil {
+				return err
+			}
+			if err := requireSitePermission(c, acc.SiteID, identity.PermFinanceTransfersRecord); err != nil {
+				return err
+			}
+			newToID = &parsed
+			toAccStr = parsed.String()
+		}
+		if fromAccStr == toAccStr {
+			return apierr.New(fiber.StatusBadRequest, apierr.EntryTransferInvalid, "money_account_id and to_money_account_id must be distinct accounts")
+		}
+		if err := h.Store.UpdateEntry(c.Context(), EntryUpdate{
+			ID:               id,
+			ExpectedVersion:  *request.ExpectedVersion,
+			Actor:            identity.Subject(c),
+			IsTransfer:       true,
+			Title:            title,
+			EnteredAmount:    enteredAmount,
+			AmountMinorUnits: minorUnits,
+			Notes:            notes,
+			OccurredAt:       occurredAt,
+			SetAccount:       setAccount,
+			AccountID:        newFromID,
+			SetToAccount:     setToAccount,
+			ToMoneyAccountID: newToID,
+			Extras:           extras,
+			SetExtras:        setExtras,
+		}); err != nil {
+			return paymentError(err, "unable to update entry")
+		}
+		updated, err := h.findEntry(c)
+		if err != nil {
+			return err
+		}
+		return c.JSON(updated)
+	}
+
+	// Standard in/out entry update.
+	if err := requireSiteEntryAccess(c, current.SiteID, current.UploaderSubject, identity.PermFinanceEntriesWrite, identity.PermFinanceEntriesWriteOwn); err != nil {
+		return err
+	}
+	var catID *uuid.UUID
+	var category ExpenseCategory
+	if request.CategoryID != nil {
+		parsedCat, err := uuid.Parse(strings.TrimSpace(*request.CategoryID))
+		if err != nil {
+			return apierr.New(fiber.StatusBadRequest, apierr.ExpenseInvalidCategoryID, "invalid category_id")
+		}
+		cat, err := h.Store.Category(c.Context(), parsedCat)
+		if err != nil || !cat.IsActive {
+			return apierr.New(fiber.StatusBadRequest, apierr.ExpenseCategoryUnavailable, "expense category is unavailable")
+		}
+		catID = &parsedCat
+		category = cat
+	} else if current.CategoryID != nil {
+		parsedCat, err := uuid.Parse(*current.CategoryID)
+		if err == nil {
+			catID = &parsedCat
+			if cat, catErr := h.Store.Category(c.Context(), parsedCat); catErr == nil {
+				category = cat
+			} else if !errors.Is(catErr, ErrExpenseCategoryNotFound) {
+				return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to load expense category")
+			}
+		}
+	}
+	qty, unit, err := resolveUpdatedQuantity(current.Quantity, current.QuantityUnit, request.Quantity, request.QuantityUnit)
+	if err != nil {
+		return err
+	}
+	setPeriodFrom, periodFrom, setPeriodTo, periodTo, err := resolveUpdatedPeriod(current.PeriodFrom, current.PeriodTo, request.PeriodFrom, request.PeriodTo)
+	if err != nil {
+		return err
+	}
+	setDueOn := len(request.DueOn) > 0
+	var dueOn *time.Time
+	if setDueOn {
+		raw, err := optionalJSONString(request.DueOn)
+		if err != nil {
+			return apierr.New(fiber.StatusBadRequest, apierr.InvalidDate, "due_on must be YYYY-MM-DD or null")
+		}
+		if raw != "" {
+			parsedDue, err := time.Parse("2006-01-02", raw)
+			if err != nil {
+				return apierr.New(fiber.StatusBadRequest, apierr.InvalidDate, "due_on must be YYYY-MM-DD")
+			}
+			dueOn = &parsedDue
+		}
+	}
+	setAccount := len(request.MoneyAccountID) > 0 || len(request.AccountID) > 0
+	var accountID *uuid.UUID
+	if setAccount {
+		rawMsg := request.MoneyAccountID
+		if len(rawMsg) == 0 {
+			rawMsg = request.AccountID
+		}
+		raw, err := optionalJSONString(rawMsg)
+		if err != nil {
+			return apierr.New(fiber.StatusBadRequest, apierr.ExpenseInvalidAccountID, "account_id must be a UUID or null")
+		}
+		if accountID, err = h.activeAccount(c, raw); err != nil {
+			return err
+		}
+	}
+	setProvider, providerID, setCounterparty, counterpartyID, err := h.resolveUpdatedCounterparty(c, request.ProviderID, request.CounterpartyPartyID)
+	if err != nil {
+		return err
+	}
+	setPerson := len(request.PersonPartyID) > 0
+	var personID *uuid.UUID
+	if setPerson {
+		raw, err := optionalJSONString(request.PersonPartyID)
+		if err != nil {
+			return apierr.New(fiber.StatusBadRequest, apierr.InvalidID, "person_party_id must be a UUID or null")
+		}
+		if raw != "" {
+			personID, err = h.parseAndValidateParty(c.Context(), &raw, "invalid person_party_id")
+			if err != nil {
+				return err
+			}
+		}
+	}
+	setSiteID := len(request.SiteID) > 0
+	var siteID *uuid.UUID
+	if setSiteID {
+		raw, err := optionalJSONString(request.SiteID)
+		if err != nil {
+			return apierr.New(fiber.StatusBadRequest, apierr.InvalidID, "site_id must be a UUID or null")
+		}
+		siteID, err = parseOptionalSiteID(raw)
+		if err != nil {
+			return err
+		}
+		if !sameOptionalUUID(current.SiteID, uuidText(siteID)) {
+			if err := requireSiteAnyPermission(c, uuidText(siteID), identity.PermFinanceEntriesWrite, identity.PermFinanceEntriesWriteOwn); err != nil {
+				return err
+			}
+		}
+		if err := h.validateSiteExists(c.Context(), siteID); err != nil {
+			return err
+		}
+	}
+	setLines := len(request.Lines) > 0
+	var lines []ExpenseLine
+	if setLines {
+		lines, err = h.parseAndValidateEntryLines(c, request.Lines)
+		if err != nil {
+			return err
+		}
+	} else {
+		lines = current.Lines
+	}
+	setAllocations := len(request.Allocations) > 0
+	var allocs []EntryAllocation
+	if setAllocations {
+		allocs, err = h.parseAndValidateAllocations(c, request.Allocations)
+		if err != nil {
+			return err
+		}
+	} else {
+		allocs = current.Allocations
+	}
+	effectiveSitePtr := current.SiteID
+	if setSiteID {
+		effectiveSitePtr = uuidText(siteID)
+	}
+	if effectiveSitePtr != nil && len(allocs) > 0 {
+		return apierr.New(fiber.StatusBadRequest, apierr.EntryAllocationInvalid, "cannot combine site_id with entry-level allocations")
+	}
+
+	effectiveExtras := current.Extras
+	if setExtras {
+		effectiveExtras = extras
+	}
+	if err := validateExpenseFields(c.Context(), h.Store, h.Items, effectiveExtras, lines); err != nil {
+		return expenseFieldError(err)
+	}
+	if category.ID != "" {
+		effectiveCounterparty := (current.CounterpartyPartyID != nil && *current.CounterpartyPartyID != "") || (current.ProviderID != nil && *current.ProviderID != "")
+		if setCounterparty && !setProvider {
+			effectiveCounterparty = counterpartyID != nil
+		} else if setProvider {
+			effectiveCounterparty = providerID != nil || (setCounterparty && counterpartyID != nil)
+		}
+		effectivePerson := current.PersonPartyID != nil && *current.PersonPartyID != ""
+		if setPerson {
+			effectivePerson = personID != nil
+		}
+		effectivePeriodFrom := current.PeriodFrom != nil && *current.PeriodFrom != ""
+		if setPeriodFrom {
+			effectivePeriodFrom = periodFrom != nil
+		}
+		effectivePeriodTo := current.PeriodTo != nil && *current.PeriodTo != ""
+		if setPeriodTo {
+			effectivePeriodTo = periodTo != nil
+		}
+		if err := ValidateCategoryCoreFieldsUpdate(category.FieldToggles, CoreFieldPresence{
+			Counterparty: effectiveCounterparty,
+			Person:       effectivePerson,
+			Site:         effectiveSitePtr != nil,
+			ItemLines:    len(lines) > 0,
+			Attachment:   current.OriginalFilename != nil && *current.OriginalFilename != "",
+			Period:       effectivePeriodFrom || effectivePeriodTo,
+		}, CoreFieldPresence{
+			Counterparty: (setCounterparty && counterpartyID != nil) || (setProvider && providerID != nil),
+			Person:       setPerson && personID != nil,
+			Site:         setSiteID && siteID != nil,
+			ItemLines:    setLines && len(lines) > 0,
+			Attachment:   false,
+			Period:       (setPeriodFrom && periodFrom != nil) || (setPeriodTo && periodTo != nil),
+		}); err != nil {
+			return coreFieldToggleError(err)
+		}
+	}
+
+	if err := h.Store.UpdateEntry(c.Context(), EntryUpdate{
+		ID:                  id,
+		ExpectedVersion:     *request.ExpectedVersion,
+		Actor:               identity.Subject(c),
+		Title:               title,
+		CategoryID:          catID,
+		EnteredAmount:       enteredAmount,
+		AmountMinorUnits:    minorUnits,
+		Quantity:            qty,
+		QuantityUnit:        unit,
+		Notes:               notes,
+		OccurredAt:          occurredAt,
+		SetPeriodFrom:       setPeriodFrom,
+		PeriodFrom:          periodFrom,
+		SetPeriodTo:         setPeriodTo,
+		PeriodTo:            periodTo,
+		SetDueOn:            setDueOn,
+		DueOn:               dueOn,
+		SetAccount:          setAccount,
+		AccountID:           accountID,
+		SetProviderID:       setProvider,
+		ProviderID:          providerID,
+		SetCounterparty:     setCounterparty,
+		CounterpartyPartyID: counterpartyID,
+		SetPerson:           setPerson,
+		PersonPartyID:       personID,
+		SetSiteID:           setSiteID,
+		SiteID:              siteID,
+		Extras:              extras,
+		SetExtras:           setExtras,
+		Lines:               lines,
+		SetLines:            setLines,
+		Allocations:         allocs,
+		SetAllocations:      setAllocations,
+	}); err != nil {
+		return paymentError(err, "unable to update entry")
+	}
+	updated, err := h.findEntry(c)
+	if err != nil {
+		return err
+	}
+	return c.JSON(updated)
+}
+
+func (h Handler) voidEntry(c fiber.Ctx) error {
+	id, err := uuid.Parse(c.Params("id"))
+	if err != nil {
+		return apierr.New(fiber.StatusBadRequest, apierr.InvalidID, "invalid entry ID")
+	}
+	var request struct {
+		ExpectedVersion *int   `json:"expected_version"`
+		Reason          string `json:"reason"`
+	}
+	if len(bytes.TrimSpace(c.Body())) > 0 {
+		if err := c.Bind().Body(&request); err != nil {
+			return apierr.New(fiber.StatusBadRequest, apierr.InvalidBody, "invalid void body")
+		}
+	}
+	if err := checkExpectedVersion(request.ExpectedVersion); err != nil {
+		return err
+	}
+	reason := optionalTrim(request.Reason)
+	if reason != nil {
+		if length := utf8.RuneCountInString(*reason); length < 3 || length > 200 {
+			return apierr.New(fiber.StatusBadRequest, apierr.InvalidReason, errVoidReason.Error())
+		}
+	}
+	current, err := h.findEntry(c)
+	if err != nil {
+		return err
+	}
+	if current.Type == EntryTypeTransfer {
+		if err := requireSitePermission(c, current.fromAccountSiteID, identity.PermFinanceEntriesVoid); err != nil {
+			return err
+		}
+		if err := requireSitePermission(c, current.toAccountSiteID, identity.PermFinanceEntriesVoid); err != nil {
+			return err
+		}
+		if err := requireSitePermission(c, current.fromAccountSiteID, identity.PermFinanceTransfersRecord); err != nil {
+			return err
+		}
+		if err := requireSitePermission(c, current.toAccountSiteID, identity.PermFinanceTransfersRecord); err != nil {
+			return err
+		}
+	} else {
+		if err := requireSitePermission(c, current.SiteID, identity.PermFinanceEntriesVoid); err != nil {
+			return err
+		}
+	}
+	if current.RecordStatus == "void" {
+		return apierr.New(fiber.StatusConflict, apierr.ExpenseVoided, ErrExpenseVoided.Error())
+	}
+	if err := h.Store.VoidEntry(c.Context(), VoidExpenseInput{
+		ID:              id,
+		ExpectedVersion: request.ExpectedVersion,
+		Actor:           identity.Subject(c),
+		Reason:          reason,
+	}); err != nil {
+		return paymentError(err, "unable to void entry")
+	}
+	updated, err := h.findEntry(c)
+	if err != nil {
+		return err
+	}
+	return c.JSON(updated)
+}
+
+func (h Handler) requireTransferAccount(c fiber.Ctx, id uuid.UUID) (MoneyAccount, error) {
+	acc, err := h.Store.MoneyAccount(c.Context(), id)
+	switch {
+	case err == nil:
+		if !acc.IsActive {
+			return MoneyAccount{}, apierr.New(fiber.StatusBadRequest, apierr.EntryTransferInvalid, "transfer money account must be active")
+		}
+		return acc, nil
+	case errors.Is(err, ErrMoneyAccountNotFound):
+		return MoneyAccount{}, apierr.New(fiber.StatusNotFound, apierr.MoneyAccountNotFound, "money account not found")
+	default:
+		return MoneyAccount{}, apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to verify money account")
+	}
+}
+
+func (h Handler) parseAndValidateAllocations(c fiber.Ctx, raw json.RawMessage) ([]EntryAllocation, error) {
+	trimmed := bytes.TrimSpace(raw)
+	if len(trimmed) == 0 || bytes.Equal(trimmed, []byte("null")) {
+		return nil, nil
+	}
+	var items []EntryAllocation
+	if err := json.Unmarshal(trimmed, &items); err != nil {
+		return nil, apierr.New(fiber.StatusBadRequest, apierr.EntryAllocationInvalid, "allocations must be a JSON array")
+	}
+	if len(items) == 0 {
+		return []EntryAllocation{}, nil
+	}
+	if err := h.validateAllocationSet(c, items); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+func (h Handler) validateAllocationSet(c fiber.Ctx, items []EntryAllocation) error {
+	if len(items) == 0 {
+		return nil
+	}
+	sum := 0
+	seen := make(map[uuid.UUID]struct{}, len(items))
+	for _, alloc := range items {
+		siteUUID, err := uuid.Parse(strings.TrimSpace(alloc.SiteID))
+		if err != nil || siteUUID == uuid.Nil {
+			return apierr.New(fiber.StatusBadRequest, apierr.EntryAllocationInvalid, "allocation site_id must be a UUID")
+		}
+		if _, dup := seen[siteUUID]; dup {
+			return apierr.New(fiber.StatusBadRequest, apierr.EntryAllocationInvalid, "allocation sites must be distinct")
+		}
+		seen[siteUUID] = struct{}{}
+		if alloc.BasisPoints <= 0 {
+			return apierr.New(fiber.StatusBadRequest, apierr.EntryAllocationInvalid, "allocation basis_points must be positive")
+		}
+		sum += alloc.BasisPoints
+		siteStr := siteUUID.String()
+		if err := requireSiteAnyPermission(c, &siteStr, identity.PermFinanceEntriesWrite, identity.PermFinanceEntriesWriteOwn); err != nil {
+			return err
+		}
+		if err := h.validateSiteExists(c.Context(), &siteUUID); err != nil {
+			return err
+		}
+	}
+	if sum != 10000 {
+		return apierr.New(fiber.StatusBadRequest, apierr.EntryAllocationInvalid, fmt.Sprintf("allocations must sum to 10000 basis points, got %d", sum))
+	}
+	return nil
+}
+
+func (h Handler) parseAndValidateEntryLines(c fiber.Ctx, raw json.RawMessage) ([]ExpenseLine, error) {
+	lines, err := decodeLinesJSON(raw)
+	if err != nil {
+		return nil, apierr.New(fiber.StatusBadRequest, apierr.ExpenseInvalidLines, "lines must be a JSON array")
+	}
+	for _, line := range lines {
+		if line.CategoryID != nil && strings.TrimSpace(*line.CategoryID) != "" {
+			catID, err := uuid.Parse(strings.TrimSpace(*line.CategoryID))
+			if err != nil {
+				return nil, apierr.New(fiber.StatusBadRequest, apierr.ExpenseInvalidCategoryID, "invalid line category_id")
+			}
+			cat, err := h.Store.Category(c.Context(), catID)
+			if err != nil || !cat.IsActive {
+				return nil, apierr.New(fiber.StatusBadRequest, apierr.ExpenseCategoryUnavailable, "line category is unavailable")
+			}
+		}
+		if line.SiteID != nil && strings.TrimSpace(*line.SiteID) != "" {
+			if len(line.Allocations) > 0 {
+				return nil, apierr.New(fiber.StatusBadRequest, apierr.EntryAllocationInvalid, "cannot combine line site_id with line allocations")
+			}
+			siteUUID, err := uuid.Parse(strings.TrimSpace(*line.SiteID))
+			if err != nil || siteUUID == uuid.Nil {
+				return nil, apierr.New(fiber.StatusBadRequest, apierr.InvalidID, "invalid line site_id")
+			}
+			siteStr := siteUUID.String()
+			if err := requireSiteAnyPermission(c, &siteStr, identity.PermFinanceEntriesWrite, identity.PermFinanceEntriesWriteOwn); err != nil {
+				return nil, err
+			}
+			if err := h.validateSiteExists(c.Context(), &siteUUID); err != nil {
+				return nil, err
+			}
+		}
+		if len(line.Allocations) > 0 {
+			if err := h.validateAllocationSet(c, line.Allocations); err != nil {
+				return nil, err
+			}
+		}
+	}
+	return lines, nil
+}
+
+func (h Handler) resolveEntryCounterparty(c fiber.Ctx, providerRaw, counterpartyRaw *string) (*uuid.UUID, *uuid.UUID, error) {
+	var providerID *uuid.UUID
+	if providerRaw != nil && strings.TrimSpace(*providerRaw) != "" {
+		id, err := h.activeProvider(c, *providerRaw)
+		if err != nil {
+			return nil, nil, err
+		}
+		providerID = id
+	}
+	var counterpartyID *uuid.UUID
+	if counterpartyRaw != nil && strings.TrimSpace(*counterpartyRaw) != "" {
+		id, err := h.parseAndValidateParty(c.Context(), counterpartyRaw, "invalid counterparty_party_id")
+		if err != nil {
+			return nil, nil, err
+		}
+		counterpartyID = id
+	}
+	if providerID != nil && counterpartyID != nil && *providerID != *counterpartyID {
+		return nil, nil, apierr.New(fiber.StatusBadRequest, apierr.InvalidBody, "provider_id and counterparty_party_id cannot conflict")
+	}
+	if counterpartyID == nil && providerID != nil {
+		cp := *providerID
+		if h.Parties != nil {
+			exists, err := h.Parties.PartyExists(c.Context(), cp)
+			if err != nil {
+				return nil, nil, apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to verify party")
+			}
+			if exists {
+				counterpartyID = &cp
+			}
+		}
+	}
+	return providerID, counterpartyID, nil
+}
+
+func (h Handler) resolveUpdatedCounterparty(c fiber.Ctx, provRaw, cpRaw json.RawMessage) (setProv bool, provID *uuid.UUID, setCP bool, cpID *uuid.UUID, err error) {
+	setProv = len(provRaw) > 0
+	if setProv {
+		raw, err := optionalJSONString(provRaw)
+		if err != nil {
+			return false, nil, false, nil, apierr.New(fiber.StatusBadRequest, apierr.ExpenseInvalidProviderID, "provider_id must be a UUID or null")
+		}
+		if provID, err = h.activeProvider(c, raw); err != nil {
+			return false, nil, false, nil, err
+		}
+	}
+	setCP = len(cpRaw) > 0
+	if setCP {
+		raw, err := optionalJSONString(cpRaw)
+		if err != nil {
+			return false, nil, false, nil, apierr.New(fiber.StatusBadRequest, apierr.InvalidID, "counterparty_party_id must be a UUID or null")
+		}
+		if raw != "" {
+			cpID, err = h.parseAndValidateParty(c.Context(), &raw, "invalid counterparty_party_id")
+			if err != nil {
+				return false, nil, false, nil, err
+			}
+		}
+	}
+	if setProv && setCP && provID != nil && cpID != nil && *provID != *cpID {
+		return false, nil, false, nil, apierr.New(fiber.StatusBadRequest, apierr.InvalidBody, "provider_id and counterparty_party_id cannot conflict")
+	}
+	if setProv && !setCP {
+		setCP = true
+		if provID != nil && h.Parties != nil {
+			exists, err := h.Parties.PartyExists(c.Context(), *provID)
+			if err != nil {
+				return false, nil, false, nil, apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to verify party")
+			}
+			if exists {
+				cp := *provID
+				cpID = &cp
+			}
+		}
+	}
+	return setProv, provID, setCP, cpID, nil
+}
+
+func (h Handler) parseAndValidateParty(ctx context.Context, raw *string, errMsg string) (*uuid.UUID, error) {
+	if raw == nil || strings.TrimSpace(*raw) == "" {
+		return nil, nil
+	}
+	id, err := uuid.Parse(strings.TrimSpace(*raw))
+	if err != nil || id == uuid.Nil {
+		return nil, apierr.New(fiber.StatusBadRequest, apierr.InvalidID, errMsg)
+	}
+	if err := h.validatePartyExists(ctx, &id); err != nil {
+		return nil, err
+	}
+	return &id, nil
+}
+
+func parseEntryOccurredAtOptional(raw *string) (time.Time, error) {
+	if raw == nil || strings.TrimSpace(*raw) == "" {
+		return time.Now().UTC().Truncate(time.Microsecond), nil
+	}
+	return parseEntryOccurredAtRequired(*raw)
+}
+
+func parseEntryOccurredAtRequired(raw string) (time.Time, error) {
+	trimmed := strings.TrimSpace(raw)
+	parsed, err := time.Parse(time.RFC3339Nano, trimmed)
+	if err != nil {
+		return time.Time{}, apierr.New(fiber.StatusBadRequest, apierr.InvalidDate, "occurred_at must be an RFC 3339 instant with offset")
+	}
+	return parsed.UTC(), nil
+}
+
+func parseEntryPeriod(rawFrom, rawTo string) (*time.Time, *time.Time, error) {
+	var fromPtr, toPtr *time.Time
+	if strings.TrimSpace(rawFrom) != "" {
+		parsed, err := time.Parse("2006-01-02", strings.TrimSpace(rawFrom))
+		if err != nil {
+			return nil, nil, apierr.New(fiber.StatusBadRequest, apierr.InvalidDate, "period_from must be YYYY-MM-DD")
+		}
+		fromPtr = &parsed
+	}
+	if strings.TrimSpace(rawTo) != "" {
+		parsed, err := time.Parse("2006-01-02", strings.TrimSpace(rawTo))
+		if err != nil {
+			return nil, nil, apierr.New(fiber.StatusBadRequest, apierr.InvalidDate, "period_to must be YYYY-MM-DD")
+		}
+		toPtr = &parsed
+	}
+	if fromPtr != nil && toPtr != nil && toPtr.Before(*fromPtr) {
+		return nil, nil, apierr.New(fiber.StatusBadRequest, apierr.InvalidDate, "period_to cannot be before period_from")
+	}
+	return fromPtr, toPtr, nil
+}
+
+func resolveUpdatedPeriod(curFrom, curTo *string, rawFrom, rawTo json.RawMessage) (setFrom bool, fromPtr *time.Time, setTo bool, toPtr *time.Time, err error) {
+	setFrom = len(rawFrom) > 0
+	if setFrom {
+		s, err := optionalJSONString(rawFrom)
+		if err != nil {
+			return false, nil, false, nil, apierr.New(fiber.StatusBadRequest, apierr.InvalidDate, "period_from must be YYYY-MM-DD or null")
+		}
+		if s != "" {
+			parsed, err := time.Parse("2006-01-02", s)
+			if err != nil {
+				return false, nil, false, nil, apierr.New(fiber.StatusBadRequest, apierr.InvalidDate, "period_from must be YYYY-MM-DD")
+			}
+			fromPtr = &parsed
+		}
+	}
+	setTo = len(rawTo) > 0
+	if setTo {
+		s, err := optionalJSONString(rawTo)
+		if err != nil {
+			return false, nil, false, nil, apierr.New(fiber.StatusBadRequest, apierr.InvalidDate, "period_to must be YYYY-MM-DD or null")
+		}
+		if s != "" {
+			parsed, err := time.Parse("2006-01-02", s)
+			if err != nil {
+				return false, nil, false, nil, apierr.New(fiber.StatusBadRequest, apierr.InvalidDate, "period_to must be YYYY-MM-DD")
+			}
+			toPtr = &parsed
+		}
+	}
+	effFrom := fromPtr
+	if !setFrom && curFrom != nil {
+		if parsed, parseErr := time.Parse("2006-01-02", *curFrom); parseErr == nil {
+			effFrom = &parsed
+		}
+	}
+	effTo := toPtr
+	if !setTo && curTo != nil {
+		if parsed, parseErr := time.Parse("2006-01-02", *curTo); parseErr == nil {
+			effTo = &parsed
+		}
+	}
+	if effFrom != nil && effTo != nil && effTo.Before(*effFrom) {
+		return false, nil, false, nil, apierr.New(fiber.StatusBadRequest, apierr.InvalidDate, "period_to cannot be before period_from")
+	}
+	return setFrom, fromPtr, setTo, toPtr, nil
+}
+
+func validateEntryQuantity(qtyPtr, unitPtr *string) (*string, *string, error) {
+	q := strings.TrimSpace(derefString(qtyPtr))
+	u := strings.TrimSpace(derefString(unitPtr))
+	if q == "" && u == "" {
+		return nil, nil, nil
+	}
+	if !validQuantity(q, u) {
+		return nil, nil, apierr.New(fiber.StatusBadRequest, apierr.InvalidQuantity, "quantity and a supported unit must be provided together")
+	}
+	return &q, &u, nil
+}
+
+func resolveUpdatedQuantity(curQty, curUnit, reqQty, reqUnit *string) (*string, *string, error) {
+	if reqQty == nil && reqUnit == nil {
+		return curQty, curUnit, nil
+	}
+	return validateEntryQuantity(reqQty, reqUnit)
+}
+
+func coalesceAccountID(moneyAcc, legacyAcc *string) (string, error) {
+	m := strings.TrimSpace(derefString(moneyAcc))
+	a := strings.TrimSpace(derefString(legacyAcc))
+	if m != "" && a != "" && m != a {
+		return "", apierr.New(fiber.StatusBadRequest, apierr.InvalidBody, "account_id and money_account_id cannot conflict")
+	}
+	if m != "" {
+		return m, nil
+	}
+	return a, nil
+}
+
+func decodeOptionalJSONObject(raw json.RawMessage) (map[string]any, error) {
+	trimmed := bytes.TrimSpace(raw)
+	if len(trimmed) == 0 || bytes.Equal(trimmed, []byte("null")) {
+		return map[string]any{}, nil
+	}
+	var out map[string]any
+	if err := json.Unmarshal(trimmed, &out); err != nil || out == nil {
+		return nil, errors.New("must be a JSON object")
+	}
+	return out, nil
+}
+
+func entryFilters(c fiber.Ctx) (string, []any, string, error) {
+	conditions := make([]string, 0, 10)
+	args := make([]any, 0, 10)
+	rank := ""
+	add := func(condition string, value any) {
+		args = append(args, value)
+		conditions = append(conditions, fmt.Sprintf(condition, len(args)))
+	}
+	if value := strings.TrimSpace(c.Query("q")); value != "" {
+		if len(value) > 200 {
+			return "", nil, "", apierr.New(fiber.StatusBadRequest, apierr.InvalidQuery, "q must be at most 200 characters")
+		}
+		args = append(args, likeEscaped(value))
+		normalized := fmt.Sprintf("search_norm($%d)", len(args))
+		starts := func(column string) string { return "search_norm(" + column + ") LIKE " + normalized + " || '%'" }
+		contains := func(column string) string {
+			return "search_norm(" + column + ") LIKE '%' || " + normalized + " || '%'"
+		}
+		fuzzy := func(column string) string {
+			return "(search_norm(" + column + ") % " + normalized + " AND similarity(search_norm(" + column + "), " + normalized + ") > 0.3)"
+		}
+		conditions = append(conditions, "("+starts("r.title")+" OR "+starts("r.notes")+" OR "+starts("r.original_filename")+
+			" OR "+contains("r.title")+" OR "+contains("r.notes")+" OR "+contains("r.original_filename")+
+			" OR "+fuzzy("r.title")+" OR "+fuzzy("r.notes")+" OR "+fuzzy("r.original_filename")+")")
+		rank = "CASE WHEN " + starts("r.title") + " OR " + starts("r.notes") + " OR " + starts("r.original_filename") +
+			" THEN 0 WHEN " + contains("r.title") + " OR " + contains("r.notes") + " OR " + contains("r.original_filename") +
+			" THEN 1 ELSE 2 END"
+	}
+	if value := strings.TrimSpace(c.Query("type")); value != "" {
+		switch value {
+		case EntryTypeIn, EntryTypeOut, EntryTypeTransfer, EntryTypeOpening, EntryTypeAdjustment, EntryTypeReversal:
+			add(`r.type=$%d`, value)
+		default:
+			return "", nil, "", apierr.New(fiber.StatusBadRequest, apierr.EntryTypeNotAllowed, "invalid entry type filter")
+		}
+	}
+	if value := strings.TrimSpace(c.Query("nature")); value != "" {
+		nature := CategoryNature(value)
+		if !ValidNature(nature) {
+			return "", nil, "", apierr.New(fiber.StatusBadRequest, apierr.ExpenseCategoryInvalidNature, "invalid nature filter")
+		}
+		add(`c.nature=$%d`, string(nature))
+	}
+	if value := strings.TrimSpace(c.Query("payment_status")); value != "" {
+		condition, binds, err := expenseStatusCondition(value, len(args)+1)
+		if err != nil {
+			return "", nil, "", err
+		}
+		if binds {
+			args = append(args, value)
+		}
+		conditions = append(conditions, condition)
+	}
+	if value := strings.TrimSpace(c.Query("status")); value != "" {
+		if value == "posted" || value == "void" {
+			add(`r.record_status=$%d`, value)
+		} else {
+			condition, binds, err := expenseStatusCondition(value, len(args)+1)
+			if err != nil {
+				return "", nil, "", err
+			}
+			if binds {
+				args = append(args, value)
+			}
+			conditions = append(conditions, condition)
+		}
+	} else {
+		conditions = append(conditions, "r.record_status='posted'")
+	}
+	if value := strings.TrimSpace(c.Query("category_id")); value != "" {
+		categoryID, err := uuid.Parse(value)
+		if err != nil {
+			return "", nil, "", apierr.New(fiber.StatusBadRequest, apierr.InvalidID, "category_id must be a UUID")
+		}
+		add(`r.category_id=$%d`, categoryID)
+	}
+	if accStr := firstNonEmptyQuery(c.Query("money_account_id"), c.Query("account_id")); accStr != "" {
+		accID, err := uuid.Parse(accStr)
+		if err != nil {
+			return "", nil, "", apierr.New(fiber.StatusBadRequest, apierr.InvalidFilter, "money_account_id must be a UUID")
+		}
+		args = append(args, accID)
+		pos := len(args)
+		conditions = append(conditions, fmt.Sprintf("(r.account_id=$%d OR r.to_money_account_id=$%d)", pos, pos))
+	}
+	if cpStr := strings.TrimSpace(c.Query("counterparty_party_id")); cpStr != "" {
+		cpID, err := uuid.Parse(cpStr)
+		if err != nil {
+			return "", nil, "", apierr.New(fiber.StatusBadRequest, apierr.InvalidFilter, "counterparty_party_id must be a UUID")
+		}
+		add(`r.counterparty_party_id=$%d`, cpID)
+	}
+	if provStr := strings.TrimSpace(c.Query("provider_id")); provStr != "" {
+		provID, err := uuid.Parse(provStr)
+		if err != nil {
+			return "", nil, "", apierr.New(fiber.StatusBadRequest, apierr.InvalidFilter, "provider_id must be a UUID")
+		}
+		add(`r.provider_id=$%d`, provID)
+	}
+	if personStr := strings.TrimSpace(c.Query("person_party_id")); personStr != "" {
+		personID, err := uuid.Parse(personStr)
+		if err != nil {
+			return "", nil, "", apierr.New(fiber.StatusBadRequest, apierr.InvalidFilter, "person_party_id must be a UUID")
+		}
+		add(`r.person_party_id=$%d`, personID)
+	}
+	if value := strings.TrimSpace(c.Query("site_id")); value != "" {
+		siteID, err := uuid.Parse(value)
+		if err != nil {
+			return "", nil, "", apierr.New(fiber.StatusBadRequest, apierr.InvalidFilter, "site_id must be a UUID")
+		}
+		add(`r.site_id=$%d`, siteID)
+	}
+	if value := strings.TrimSpace(c.Query("source_module")); value != "" {
+		add(`r.source_module=$%d`, value)
+	}
+	if value := strings.TrimSpace(c.Query("from")); value != "" {
+		from, err := parseFilterTime(value, false)
+		if err != nil {
+			return "", nil, "", apierr.New(fiber.StatusBadRequest, apierr.InvalidDate, "from must be YYYY-MM-DD or an ISO-8601 instant")
+		}
+		add(`r.purchase_at >= $%d`, from)
+	}
+	if value := strings.TrimSpace(c.Query("to")); value != "" {
+		to, err := parseFilterTime(value, true)
+		if err != nil {
+			return "", nil, "", apierr.New(fiber.StatusBadRequest, apierr.InvalidDate, "to must be YYYY-MM-DD or an ISO-8601 instant")
+		}
+		add(`r.purchase_at < $%d`, to)
+	}
+	if len(conditions) == 0 {
+		return "", args, rank, nil
+	}
+	return " WHERE " + strings.Join(conditions, " AND "), args, rank, nil
+}
+
+func firstNonEmptyQuery(values ...string) string {
+	for _, v := range values {
+		if trimmed := strings.TrimSpace(v); trimmed != "" {
+			return trimmed
+		}
+	}
+	return ""
+}
+
+func derefString(p *string) string {
+	if p == nil {
+		return ""
+	}
+	return *p
+}
+
+func hasNonEmptyString(p *string) bool {
+	return p != nil && strings.TrimSpace(*p) != ""
+}
+
+func hasJSONElements(raw json.RawMessage) bool {
+	trimmed := bytes.TrimSpace(raw)
+	return len(trimmed) > 0 && !bytes.Equal(trimmed, []byte("null")) && !bytes.Equal(trimmed, []byte("[]"))
+}

@@ -301,6 +301,9 @@ func TestSessionListsClonedAndCustomRolesAndKeepsPendingAccess(t *testing.T) {
 	app.Get("/api/v1/test/finance-read", authenticator.Middleware(PermFinanceEntriesRead), func(c fiber.Ctx) error {
 		return c.SendStatus(fiber.StatusNoContent)
 	})
+	app.Get("/api/v1/test/finance-read-own", authenticator.Middleware(PermFinanceEntriesReadOwn), func(c fiber.Ctx) error {
+		return c.SendStatus(fiber.StatusNoContent)
+	})
 	app.Get("/api/v1/test/catalog-manage", authenticator.Middleware(PermInventoryCatalogManage), func(c fiber.Ctx) error {
 		return c.SendStatus(fiber.StatusNoContent)
 	})
@@ -383,8 +386,8 @@ func TestSessionListsClonedAndCustomRolesAndKeepsPendingAccess(t *testing.T) {
 	_ = clonedSessionResp.Body.Close()
 	wantRoles := []string{"night_cashier"}
 	wantPerms := []string{
-		string(PermFinanceEntriesRead),
-		string(PermFinanceEntriesWrite),
+		string(PermFinanceEntriesReadOwn),
+		string(PermFinanceEntriesWriteOwn),
 		string(PermStructureSitesRead),
 	}
 	if !slices.Equal(clonedSession.Roles, wantRoles) {
@@ -393,9 +396,11 @@ func TestSessionListsClonedAndCustomRolesAndKeepsPendingAccess(t *testing.T) {
 	if !slices.Equal(clonedSession.Permissions, wantPerms) {
 		t.Fatalf("cloned-only session permissions = %v, want %v", clonedSession.Permissions, wantPerms)
 	}
-	if got := do(http.MethodGet, "/api/v1/test/finance-read", clonedToken, "").StatusCode; got != fiber.StatusNoContent {
-		t.Fatalf("cloned-only finance-read status = %d, want 204", got)
+	if got := do(http.MethodGet, "/api/v1/test/finance-read-own", clonedToken, "").StatusCode; got != fiber.StatusNoContent {
+		t.Fatalf("cloned-only finance-read-own status = %d, want 204", got)
 	}
+	deniedReadAll := do(http.MethodGet, "/api/v1/test/finance-read", clonedToken, "")
+	iamCodeError(t, deniedReadAll, fiber.StatusForbidden, "forbidden")
 	deniedCatalog := do(http.MethodGet, "/api/v1/test/catalog-manage", clonedToken, "")
 	iamCodeError(t, deniedCatalog, fiber.StatusForbidden, "forbidden")
 
@@ -412,7 +417,7 @@ func TestSessionListsClonedAndCustomRolesAndKeepsPendingAccess(t *testing.T) {
 	if !slices.Equal(writerSession.Roles, []string{"entry_writer"}) {
 		t.Fatalf("scoped-writer session roles = %v, want [entry_writer]", writerSession.Roles)
 	}
-	wantWriterPerms := []string{string(PermFinanceEntriesRead), string(PermFinanceEntriesWrite)}
+	wantWriterPerms := []string{string(PermFinanceEntriesRead), string(PermFinanceEntriesWrite), string(PermFinanceEntriesWriteOwn)}
 	if !slices.Equal(writerSession.Permissions, wantWriterPerms) {
 		t.Fatalf("scoped-writer session permissions = %v, want %v", writerSession.Permissions, wantWriterPerms)
 	}

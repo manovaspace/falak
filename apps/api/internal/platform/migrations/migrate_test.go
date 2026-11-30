@@ -2,6 +2,7 @@ package migrations
 
 import (
 	"context"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -16,8 +17,8 @@ func TestLatestVersionIncludesCurrentModuleMigrations(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if version != 64 {
-		t.Fatalf("latestVersion() = %d, want 64", version)
+	if version != 65 {
+		t.Fatalf("latestVersion() = %d, want 65", version)
 	}
 }
 
@@ -126,4 +127,70 @@ func TestMigration00064DownRejectsNonBankOrNullableAccountsWithClearMessage(t *t
 			}
 		})
 	}
+}
+
+func TestMigration00065DownRejectsEntryFieldsInUseWithClearMessage(t *testing.T) {
+	t.Run("rejects out row with person_party_id", func(t *testing.T) {
+		db := testutil.OpenPostgres(t)
+		if err := Up(db); err != nil {
+			t.Fatalf("apply migrations: %v", err)
+		}
+		configureGoose(t)
+
+		var catID uuid.UUID
+		if err := db.QueryRow(`SELECT id FROM expenses.expense_categories WHERE org_id = $1 LIMIT 1`, testutil.OrgID).Scan(&catID); err != nil {
+			t.Fatalf("lookup category: %v", err)
+		}
+		personID := uuid.New()
+		if _, err := db.Exec(`INSERT INTO parties.parties (id, org_id, kind, display_name) VALUES ($1, $2, 'person', 'Test Person')`, personID, testutil.OrgID); err != nil {
+			t.Fatalf("insert test party: %v", err)
+		}
+		if _, err := db.Exec(`
+			INSERT INTO expenses.expenses (id, org_id, type, record_status, posted_at, category_id, currency_code, denomination_code, entered_amount, amount_minor_units, purchase_at, person_party_id, uploader_subject)
+			VALUES ($1, $2, 'out', 'posted', now(), $3, 'IRR', 'toman', '100', '1000', now(), $4, 'test-sub')`,
+			uuid.New(), testutil.OrgID, catID, personID); err != nil {
+			t.Fatalf("insert test entry: %v", err)
+		}
+		err := goose.DownTo(db, ".", 64)
+		if err == nil {
+			t.Fatal("goose.DownTo(64) succeeded, want clear guard error")
+		}
+		const want = "cannot roll back finance entries: entry fields in use"
+		if !strings.Contains(err.Error(), want) {
+			t.Fatalf("goose.DownTo(64) error = %v, want substring %q", err, want)
+		}
+	})
+
+	t.Run("allows rollback with only backfilled provider rows", func(t *testing.T) {
+		db := testutil.OpenPostgres(t)
+		configureGoose(t)
+		if err := goose.UpTo(db, ".", 64); err != nil {
+			t.Fatalf("migrate up to 64: %v", err)
+		}
+
+		var catID uuid.UUID
+		if err := db.QueryRow(`SELECT id FROM expenses.expense_categories WHERE org_id = $1 LIMIT 1`, testutil.OrgID).Scan(&catID); err != nil {
+			t.Fatalf("lookup category: %v", err)
+		}
+		provID := uuid.New()
+		if _, err := db.Exec(`INSERT INTO expenses.providers (id, org_id, name) VALUES ($1, $2, 'Backfill Prov')`, provID, testutil.OrgID); err != nil {
+			t.Fatalf("insert provider: %v", err)
+		}
+		if _, err := db.Exec(`INSERT INTO parties.parties (id, org_id, kind, display_name) VALUES ($1, $2, 'organization', 'Backfill Prov')`, provID, testutil.OrgID); err != nil {
+			t.Fatalf("insert matching party: %v", err)
+		}
+		if _, err := db.Exec(`
+			INSERT INTO expenses.expenses (id, org_id, record_status, posted_at, category_id, provider_id, currency_code, denomination_code, entered_amount, amount_minor_units, purchase_at, uploader_subject)
+			VALUES ($1, $2, 'posted', now(), $3, $4, 'IRR', 'toman', '100', '1000', now(), 'test-sub')`,
+			uuid.New(), testutil.OrgID, catID, provID); err != nil {
+			t.Fatalf("insert expense: %v", err)
+		}
+
+		if err := Up(db); err != nil {
+			t.Fatalf("upgrade to 65: %v", err)
+		}
+		if err := goose.DownTo(db, ".", 64); err != nil {
+			t.Fatalf("goose.DownTo(64) with backfilled row failed: %v", fmt.Errorf("%w", err))
+		}
+	})
 }

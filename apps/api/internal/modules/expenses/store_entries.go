@@ -1,0 +1,743 @@
+package expenses
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"fmt"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/manovaspace/falak/apps/api/internal/platform/database"
+	"github.com/manovaspace/falak/apps/api/internal/platform/revisions"
+	"github.com/manovaspace/falak/apps/api/internal/sqlcgen"
+	"github.com/manovaspace/orbit-auth/tenancy"
+)
+
+const entryReferenceJoins = ` LEFT JOIN expenses.expense_categories c ON c.org_id=r.org_id AND c.id=r.category_id` +
+	` LEFT JOIN expenses.accounts pa ON pa.org_id=r.org_id AND pa.id=r.account_id` +
+	` LEFT JOIN expenses.accounts pta ON pta.org_id=r.org_id AND pta.id=r.to_money_account_id` +
+	` LEFT JOIN expenses.providers rc ON rc.org_id=r.org_id AND rc.id=r.provider_id`
+
+const entryCountFrom = ` FROM expenses.expenses r` + entryReferenceJoins + expensePaidLateral
+
+const entrySelect = `SELECT r.id,r.type,r.title,r.category_id::text,c.name_fa,c.name_en,c.nature,` +
+	`r.currency_code,r.denomination_code,r.entered_amount::text,r.amount_minor_units::text,` +
+	`r.quantity::text,r.quantity_unit,r.notes,r.purchase_at,r.period_from::text,r.period_to::text,` +
+	`r.due_on::text,COALESCE(pay.paid,0)::text,r.extras,` +
+	`r.account_id::text,COALESCE(NULLIF(btrim(pa.label),''), CASE WHEN NULLIF(btrim(pa.holder_name),'') IS NOT NULL AND NULLIF(btrim(pa.bank_name),'') IS NOT NULL THEN pa.holder_name||' — '||pa.bank_name END),` +
+	`r.to_money_account_id::text,COALESCE(NULLIF(btrim(pta.label),''), CASE WHEN NULLIF(btrim(pta.holder_name),'') IS NOT NULL AND NULLIF(btrim(pta.bank_name),'') IS NOT NULL THEN pta.holder_name||' — '||pta.bank_name END),` +
+	`r.provider_id::text,rc.name,r.counterparty_party_id::text,r.person_party_id::text,` +
+	`r.version,r.record_status,r.site_id::text,r.source_module,r.source_type,r.source_id,r.source_version,` +
+	`r.uploader_subject,r.original_filename,r.media_type,r.file_size,r.created_at,` +
+	`r.voided_at,r.voided_by_subject,r.void_reason,pa.site_id::text,pta.site_id::text` +
+	` FROM expenses.expenses r` + entryReferenceJoins + expensePaidLateral
+
+func scopeEntryWhere(where string, args []any, orgID uuid.UUID) (string, []any) {
+	args = append(append([]any{}, args...), orgID)
+	condition := fmt.Sprintf("r.org_id=$%d AND r.record_status IN ('posted','void')", len(args))
+	if where == "" {
+		return " WHERE " + condition, args
+	}
+	return where + " AND " + condition, args
+}
+
+// applyEntryVisibilityScope enforces site scope + .own across both regular
+// entries and inter-account transfers.
+// Non-transfers exclude r.site_id IS NULL (org overhead) for site-scoped callers.
+// Transfers require BOTH from-account and to-account sites to be permitted.
+func applyEntryVisibilityScope(where string, args []any, scope SiteScopeFilter) (string, []any) {
+	if !scope.Restrict {
+		return where, args
+	}
+	nextArgs := append([]any{}, args...)
+	fullIDs := scope.SiteIDs
+	if fullIDs == nil {
+		fullIDs = []uuid.UUID{}
+	}
+	nextArgs = append(nextArgs, fullIDs)
+	fullPos := strconv.Itoa(len(nextArgs))
+
+	nonTransfer := "(r.type <> 'transfer' AND r.site_id = ANY($" + fullPos + "::uuid[]))"
+	transferCond := "(r.type = 'transfer' AND pa.site_id = ANY($" + fullPos + "::uuid[]) AND pta.site_id = ANY($" + fullPos + "::uuid[]))"
+
+	var parts []string
+	parts = append(parts, nonTransfer, transferCond)
+	if scope.OwnerSubject != "" && (scope.OwnAllSites || len(scope.OwnSiteIDs) > 0) {
+		nextArgs = append(nextArgs, scope.OwnerSubject)
+		subjPos := strconv.Itoa(len(nextArgs))
+		if scope.OwnAllSites {
+			parts = append(parts, "r.uploader_subject = $"+subjPos)
+		} else {
+			merged := mergeUUIDSlices(scope.SiteIDs, scope.OwnSiteIDs)
+			nextArgs = append(nextArgs, merged)
+			ownPos := strconv.Itoa(len(nextArgs))
+			parts = append(parts,
+				"(r.type <> 'transfer' AND r.site_id = ANY($"+ownPos+"::uuid[]) AND r.uploader_subject = $"+subjPos+")",
+				"(r.type = 'transfer' AND pa.site_id = ANY($"+ownPos+"::uuid[]) AND pta.site_id = ANY($"+ownPos+"::uuid[]) AND r.uploader_subject = $"+subjPos+")",
+			)
+		}
+	}
+	condition := "(" + strings.Join(parts, " OR ") + ")"
+	if where == "" {
+		return " WHERE " + condition, nextArgs
+	}
+	return where + " AND " + condition, nextArgs
+}
+
+func (s *PostgresStore) CountEntries(ctx context.Context, where string, args []any) (int, error) {
+	where, args = scopeEntryWhere(where, args, tenancy.MustOrg(ctx))
+	var total int
+	if err := s.db.QueryRowContext(ctx, `SELECT count(*)`+entryCountFrom+where, args...).Scan(&total); err != nil {
+		return 0, err
+	}
+	return total, nil
+}
+
+func (s *PostgresStore) ListEntries(ctx context.Context, query ExpenseListQuery) ([]Entry, error) {
+	where, args := scopeEntryWhere(query.Where, query.Args, tenancy.MustOrg(ctx))
+	queryArgs := append(append([]any{}, args...), query.PageSize, query.Offset)
+	rows, err := s.db.QueryContext(ctx, entrySelect+where+query.Order+fmt.Sprintf(` LIMIT $%d OFFSET $%d`, len(args)+1, len(args)+2), queryArgs...)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	items := make([]Entry, 0)
+	today := todayTehran(time.Now())
+	for rows.Next() {
+		item, err := scanEntry(rows)
+		if err != nil {
+			return nil, err
+		}
+		deriveEntry(&item, today)
+		items = append(items, item)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	orgID := tenancy.MustOrg(ctx)
+	for i := range items {
+		if err := populateEntryDetails(ctx, s.db, orgID, &items[i]); err != nil {
+			return nil, err
+		}
+	}
+	if err := s.applyEntryNames(ctx, items); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+func (s *PostgresStore) Entry(ctx context.Context, id string) (Entry, error) {
+	if _, err := uuid.Parse(id); err != nil {
+		return Entry{}, errInvalidExpenseID
+	}
+	orgID := tenancy.MustOrg(ctx)
+	item, err := scanEntry(s.db.QueryRowContext(ctx, entrySelect+` WHERE r.org_id=$1 AND r.id=$2 AND r.record_status IN ('posted','void')`, orgID, id))
+	if errors.Is(err, sql.ErrNoRows) {
+		return Entry{}, ErrExpenseNotFound
+	}
+	if err != nil {
+		return Entry{}, err
+	}
+	deriveEntry(&item, todayTehran(time.Now()))
+	if err := populateEntryDetails(ctx, s.db, orgID, &item); err != nil {
+		return Entry{}, err
+	}
+	payments, err := loadPayments(ctx, s.db, item.ID)
+	if err != nil {
+		return Entry{}, err
+	}
+	item.Payments = payments
+	items := []Entry{item}
+	if err := s.applyEntryNames(ctx, items); err != nil {
+		return Entry{}, err
+	}
+	item = items[0]
+	if err := s.applyPaymentNames(ctx, item.Payments); err != nil {
+		return Entry{}, err
+	}
+	return item, nil
+}
+
+func (s *PostgresStore) InsertEntry(ctx context.Context, in EntryInsert) error {
+	orgID := tenancy.MustOrg(ctx)
+	var counterpartyArg any
+	if in.CounterpartyPartyID != nil {
+		counterpartyArg = *in.CounterpartyPartyID
+	} else if in.ProviderID != nil {
+		cp, cpErr := s.counterpartyForProvider(ctx, uuid.NullUUID{UUID: *in.ProviderID, Valid: true})
+		if cpErr != nil {
+			return cpErr
+		}
+		if cp.Valid {
+			counterpartyArg = cp.UUID
+		}
+	}
+	tx, err := database.BeginTx(ctx, s.db, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	if err := s.isPeriodClosed(ctx, orgID, in.OccurredAt); err != nil {
+		return err
+	}
+	if err := s.admitExpenseTx(ctx, tx, orgID, in.FileSize); err != nil {
+		return err
+	}
+	extras, err := encodeExpenseExtras(in.Extras)
+	if err != nil {
+		return err
+	}
+	var providerArg any
+	if in.ProviderID != nil {
+		providerArg = *in.ProviderID
+	}
+	if _, err := tx.ExecContext(ctx, `INSERT INTO expenses.expenses(
+		id, org_id, type, record_status, posted_at, title, category_id,
+		currency_code, denomination_code, entered_amount, amount_minor_units,
+		quantity, quantity_unit, notes, purchase_at, period_from, period_to, due_on,
+		extras, account_id, provider_id, counterparty_party_id, person_party_id, site_id,
+		uploader_subject, original_filename, media_type, file_size, object_key
+	) VALUES (
+		$1, $2, $3, 'posted', now(), $4, $5,
+		'IRR', 'toman', $6, $7,
+		$8, $9, $10, $11, $12, $13, $14,
+		$15, $16, $17, $18, $19, $20,
+		$21, $22, $23, $24, $25
+	)`,
+		in.ID, orgID, in.Type, nullString(in.Title), in.CategoryID,
+		in.EnteredAmount, in.AmountMinorUnits,
+		nullString(in.Quantity), nullString(in.QuantityUnit), nullString(in.Notes),
+		in.OccurredAt.UTC(), nullTime(in.PeriodFrom), nullTime(in.PeriodTo), nullTime(in.DueOn),
+		extras, optionalUUIDArg(in.AccountID), providerArg, counterpartyArg,
+		optionalUUIDArg(in.PersonPartyID), optionalUUIDArg(in.SiteID),
+		in.UploaderSubject, nullString(in.OriginalFilename), nullString(in.MediaType),
+		nullInt64(in.FileSize), nullString(in.ObjectKey),
+	); err != nil {
+		return err
+	}
+	queries := sqlcgen.New(tx)
+	if err := replaceExpenseLines(ctx, queries, orgID, in.ID, in.Lines); err != nil {
+		return err
+	}
+	if err := replaceEntryLevelAllocations(ctx, queries, orgID, in.ID, in.Allocations); err != nil {
+		return err
+	}
+	created, err := expenseSnapshotTx(ctx, tx, orgID, in.ID)
+	if err != nil {
+		return err
+	}
+	if _, err := expenseRecorder.Record(ctx, tx, revisions.RecordInput{
+		OrgID:           orgID,
+		EntityID:        in.ID,
+		Action:          revisions.ActionCreated,
+		Actor:           in.UploaderSubject,
+		After:           created,
+		RecordUnchanged: true,
+	}); err != nil {
+		return err
+	}
+	if err := s.repostTx(ctx, tx, LedgerRepostEvent{
+		OrgID:     orgID,
+		ExpenseID: in.ID,
+		Action:    revisions.ActionCreated,
+		Revision:  1,
+		Actor:     in.UploaderSubject,
+		After:     created,
+	}); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+func (s *PostgresStore) InsertTransfer(ctx context.Context, in TransferInsert) error {
+	orgID := tenancy.MustOrg(ctx)
+	tx, err := database.BeginTx(ctx, s.db, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	if err := s.isPeriodClosed(ctx, orgID, in.OccurredAt); err != nil {
+		return err
+	}
+	if err := s.admitExpenseTx(ctx, tx, orgID, nil); err != nil {
+		return err
+	}
+	extras, err := encodeExpenseExtras(in.Extras)
+	if err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, `INSERT INTO expenses.expenses(
+		id, org_id, type, record_status, posted_at, title, notes,
+		currency_code, denomination_code, entered_amount, amount_minor_units,
+		purchase_at, extras, account_id, to_money_account_id, uploader_subject
+	) VALUES (
+		$1, $2, 'transfer', 'posted', now(), $3, $4,
+		'IRR', 'toman', $5, $6,
+		$7, $8, $9, $10, $11
+	)`,
+		in.ID, orgID, nullString(in.Title), nullString(in.Notes),
+		in.EnteredAmount, in.AmountMinorUnits,
+		in.OccurredAt.UTC(), extras, in.MoneyAccountID, in.ToMoneyAccountID, in.UploaderSubject,
+	); err != nil {
+		return err
+	}
+	created, err := expenseSnapshotTx(ctx, tx, orgID, in.ID)
+	if err != nil {
+		return err
+	}
+	if _, err := expenseRecorder.Record(ctx, tx, revisions.RecordInput{
+		OrgID:           orgID,
+		EntityID:        in.ID,
+		Action:          revisions.ActionCreated,
+		Actor:           in.UploaderSubject,
+		After:           created,
+		RecordUnchanged: true,
+	}); err != nil {
+		return err
+	}
+	if err := s.repostTx(ctx, tx, LedgerRepostEvent{
+		OrgID:     orgID,
+		ExpenseID: in.ID,
+		Action:    revisions.ActionCreated,
+		Revision:  1,
+		Actor:     in.UploaderSubject,
+		After:     created,
+	}); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+func (s *PostgresStore) UpdateEntry(ctx context.Context, update EntryUpdate) error {
+	orgID := tenancy.MustOrg(ctx)
+	tx, err := database.BeginTx(ctx, s.db, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	if _, err := expenseRecorder.Lock(ctx, tx, orgID, update.ID, &update.ExpectedVersion); err != nil {
+		return mapRecorderError(err)
+	}
+	var paidMinor string
+	if err := tx.QueryRowContext(ctx, `SELECT COALESCE(SUM(amount_minor_units),0)::text FROM expenses.expense_payments WHERE org_id=$1 AND expense_id=$2 AND voided_at IS NULL`, orgID, update.ID).Scan(&paidMinor); err != nil {
+		return err
+	}
+	if err := checkTotalCoversPaid(update.AmountMinorUnits, paidMinor); err != nil {
+		return err
+	}
+	beforeState, err := loadEntryStateTx(ctx, tx, orgID, update.ID)
+	if err != nil {
+		return err
+	}
+	if err := s.isPeriodClosed(ctx, orgID, beforeState.OccurredAt); err != nil {
+		return err
+	}
+	if !update.OccurredAt.Equal(beforeState.OccurredAt) {
+		if err := s.isPeriodClosed(ctx, orgID, update.OccurredAt); err != nil {
+			return err
+		}
+	}
+	before, err := snapshotOfEntry(beforeState).asMap()
+	if err != nil {
+		return err
+	}
+	args := []any{update.ID, update.Title, update.EnteredAmount, update.AmountMinorUnits, nullString(update.Quantity), nullString(update.QuantityUnit), nullString(update.Notes), update.OccurredAt.UTC()}
+	sets := []string{
+		"title=$2", "entered_amount=$3", "amount_minor_units=$4",
+		"quantity=$5", "quantity_unit=$6", "notes=$7", "purchase_at=$8",
+	}
+	addSet := func(col string, val any) {
+		args = append(args, val)
+		sets = append(sets, fmt.Sprintf("%s=$%d", col, len(args)))
+	}
+	if !update.IsTransfer && update.CategoryID != nil {
+		addSet("category_id", *update.CategoryID)
+	}
+	if update.SetPeriodFrom {
+		addSet("period_from", nullTime(update.PeriodFrom))
+	}
+	if update.SetPeriodTo {
+		addSet("period_to", nullTime(update.PeriodTo))
+	}
+	if update.SetDueOn {
+		addSet("due_on", nullTime(update.DueOn))
+	}
+	if update.SetAccount {
+		addSet("account_id", optionalUUIDArg(update.AccountID))
+	}
+	if update.SetToAccount {
+		addSet("to_money_account_id", optionalUUIDArg(update.ToMoneyAccountID))
+	}
+	if update.SetProviderID {
+		addSet("provider_id", optionalUUIDArg(update.ProviderID))
+	}
+	if update.SetCounterparty {
+		addSet("counterparty_party_id", optionalUUIDArg(update.CounterpartyPartyID))
+	}
+	if update.SetPerson {
+		addSet("person_party_id", optionalUUIDArg(update.PersonPartyID))
+	}
+	if update.SetSiteID {
+		addSet("site_id", optionalUUIDArg(update.SiteID))
+	}
+	if update.SetExtras {
+		extras, err := encodeExpenseExtras(update.Extras)
+		if err != nil {
+			return err
+		}
+		addSet("extras", extras)
+	}
+	args = append(args, orgID)
+	orgPos := len(args)
+	updateSQL := fmt.Sprintf("UPDATE expenses.expenses SET %s,updated_at=now() WHERE id=$1 AND org_id=$%d", strings.Join(sets, ","), orgPos)
+	if _, err := tx.ExecContext(ctx, updateSQL, args...); err != nil {
+		return err
+	}
+	queries := sqlcgen.New(tx)
+	if update.SetLines {
+		if err := replaceExpenseLines(ctx, queries, orgID, update.ID, update.Lines); err != nil {
+			return err
+		}
+	}
+	if update.SetAllocations {
+		if err := replaceEntryLevelAllocations(ctx, queries, orgID, update.ID, update.Allocations); err != nil {
+			return err
+		}
+	}
+	after, err := expenseSnapshotTx(ctx, tx, orgID, update.ID)
+	if err != nil {
+		return err
+	}
+	result, err := expenseRecorder.Record(ctx, tx, revisions.RecordInput{
+		OrgID:           orgID,
+		EntityID:        update.ID,
+		ExpectedVersion: &update.ExpectedVersion,
+		Action:          revisions.ActionUpdated,
+		Actor:           update.Actor,
+		Before:          before,
+		After:           after,
+	})
+	if err != nil {
+		return mapRecorderError(err)
+	}
+	if result.Changed {
+		if err := s.repostTx(ctx, tx, LedgerRepostEvent{
+			OrgID:     orgID,
+			ExpenseID: update.ID,
+			Action:    revisions.ActionUpdated,
+			Revision:  result.Version,
+			Actor:     update.Actor,
+			Before:    before,
+			After:     after,
+		}); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
+}
+
+func (s *PostgresStore) VoidEntry(ctx context.Context, input VoidExpenseInput) error {
+	return s.voidRecord(ctx, input, false)
+}
+
+func (s *PostgresStore) ListAccountMovements(ctx context.Context, accountID uuid.UUID) (int64, []AccountMovement, error) {
+	orgID := tenancy.MustOrg(ctx)
+	var exists int
+	err := s.db.QueryRowContext(ctx, `SELECT 1 FROM expenses.accounts WHERE org_id=$1 AND id=$2`, orgID, accountID).Scan(&exists)
+	if errors.Is(err, sql.ErrNoRows) {
+		return 0, nil, ErrMoneyAccountNotFound
+	}
+	if err != nil {
+		return 0, nil, err
+	}
+	rows, err := s.queries.ListAccountEntryMovements(ctx, sqlcgen.ListAccountEntryMovementsParams{
+		OrgID:     orgID,
+		AccountID: uuid.NullUUID{UUID: accountID, Valid: true},
+	})
+	if err != nil {
+		return 0, nil, err
+	}
+	movements := make([]AccountMovement, 0, len(rows))
+	for _, row := range rows {
+		switch row.Type {
+		case EntryTypeTransfer:
+			if row.AccountID.Valid && row.AccountID.UUID == accountID {
+				movements = append(movements, AccountMovement{Kind: MovementOutgoingTransfer, AmountMinor: row.AmountMinor})
+			}
+			if row.ToMoneyAccountID.Valid && row.ToMoneyAccountID.UUID == accountID {
+				movements = append(movements, AccountMovement{Kind: MovementIncomingTransfer, AmountMinor: row.AmountMinor})
+			}
+		case EntryTypeOpening:
+			movements = append(movements, AccountMovement{Kind: MovementOpening, AmountMinor: row.AmountMinor})
+		case EntryTypeAdjustment:
+			movements = append(movements, AccountMovement{Kind: MovementAdjustment, AmountMinor: row.AmountMinor})
+		}
+	}
+	return 0, movements, nil
+}
+
+func loadEntryStateTx(ctx context.Context, tx *sql.Tx, orgID, entryID uuid.UUID) (Entry, error) {
+	item, err := scanEntry(tx.QueryRowContext(ctx, entrySelect+` WHERE r.org_id=$1 AND r.id=$2 AND r.record_status IN ('posted','void')`, orgID, entryID))
+	if errors.Is(err, sql.ErrNoRows) {
+		return Entry{}, ErrExpenseNotFound
+	}
+	if err != nil {
+		return Entry{}, err
+	}
+	if err := populateEntryDetails(ctx, tx, orgID, &item); err != nil {
+		return Entry{}, err
+	}
+	return item, nil
+}
+
+func populateEntryDetails(ctx context.Context, db sqlcgen.DBTX, orgID uuid.UUID, item *Entry) error {
+	lines, err := loadExpenseLines(ctx, db, item.ID)
+	if err != nil {
+		return err
+	}
+	item.Lines = lines
+	entryUUID, err := uuid.Parse(item.ID)
+	if err != nil {
+		return err
+	}
+	rows, err := sqlcgen.New(db).ListEntryAllocations(ctx, sqlcgen.ListEntryAllocationsParams{
+		OrgID:   orgID,
+		EntryID: entryUUID,
+	})
+	if err != nil {
+		return err
+	}
+	var entryAllocs []EntryAllocation
+	for _, a := range rows {
+		if a.LineID.Valid {
+			continue
+		}
+		entryAllocs = append(entryAllocs, EntryAllocation{
+			ID:          a.ID.String(),
+			SiteID:      a.SiteID.String(),
+			BasisPoints: int(a.BasisPoints),
+		})
+	}
+	item.Allocations = entryAllocs
+	return nil
+}
+
+func replaceEntryLevelAllocations(ctx context.Context, queries *sqlcgen.Queries, orgID, entryID uuid.UUID, allocs []EntryAllocation) error {
+	if err := queries.DeleteEntryLevelAllocations(ctx, sqlcgen.DeleteEntryLevelAllocationsParams{
+		OrgID: orgID, EntryID: entryID,
+	}); err != nil {
+		return err
+	}
+	for _, alloc := range allocs {
+		siteID, err := uuid.Parse(strings.TrimSpace(alloc.SiteID))
+		if err != nil {
+			return fmt.Errorf("allocation site_id must be a UUID: %w", err)
+		}
+		allocID := uuid.New()
+		if strings.TrimSpace(alloc.ID) != "" {
+			if parsed, parseErr := uuid.Parse(alloc.ID); parseErr == nil {
+				allocID = parsed
+			}
+		}
+		if err := queries.InsertEntryAllocation(ctx, sqlcgen.InsertEntryAllocationParams{
+			ID: allocID, OrgID: orgID, EntryID: entryID,
+			LineID: uuid.NullUUID{}, SiteID: siteID, BasisPoints: int32(alloc.BasisPoints),
+		}); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (s *PostgresStore) applyEntryNames(ctx context.Context, items []Entry) error {
+	if len(items) == 0 {
+		return nil
+	}
+	subjects := make([]string, 0, len(items))
+	partyIDs := make([]uuid.UUID, 0, len(items)*2)
+	for _, item := range items {
+		subjects = append(subjects, item.UploaderSubject)
+		if item.CounterpartyPartyID != nil {
+			if id, err := uuid.Parse(*item.CounterpartyPartyID); err == nil {
+				partyIDs = append(partyIDs, id)
+			}
+		}
+		if item.PersonPartyID != nil {
+			if id, err := uuid.Parse(*item.PersonPartyID); err == nil {
+				partyIDs = append(partyIDs, id)
+			}
+		}
+	}
+	names, err := s.displayNames(ctx, subjects)
+	if err != nil {
+		return err
+	}
+	partyNames := map[uuid.UUID]string{}
+	if s.partyReader != nil && len(partyIDs) > 0 {
+		partyNames, err = s.partyReader.PartyNames(ctx, partyIDs)
+		if err != nil {
+			return err
+		}
+	}
+	for i := range items {
+		items[i].UploaderName = names[items[i].UploaderSubject]
+		items[i].RecordedBySubject = items[i].UploaderSubject
+		items[i].RecordedByName = items[i].UploaderName
+		if items[i].CounterpartyPartyID != nil {
+			if id, err := uuid.Parse(*items[i].CounterpartyPartyID); err == nil {
+				if name, ok := partyNames[id]; ok {
+					items[i].CounterpartyName = &name
+				}
+			}
+		}
+		if items[i].CounterpartyName == nil && items[i].ProviderName != nil {
+			cpName := *items[i].ProviderName
+			items[i].CounterpartyName = &cpName
+		}
+		if items[i].PersonPartyID != nil {
+			if id, err := uuid.Parse(*items[i].PersonPartyID); err == nil {
+				if name, ok := partyNames[id]; ok {
+					items[i].PersonName = &name
+				}
+			}
+		}
+	}
+	return nil
+}
+
+func deriveEntry(item *Entry, today string) {
+	item.CurrencyLabel = "Rial"
+	item.OccurredAt = item.OccurredAt.UTC()
+	item.PurchaseAt = item.OccurredAt
+	item.RecordedAt = item.CreatedAt.UTC()
+	item.CreatedAt = item.RecordedAt
+	item.Status = item.RecordStatus
+	item.MoneyAccountID = item.AccountID
+	item.MoneyAccountName = item.AccountName
+	item.RecordedBySubject = item.UploaderSubject
+
+	tmp := Expense{
+		AmountMinorUnits: item.AmountMinorUnits,
+		PaidMinorUnits:   item.AmountPaidUnits,
+		DueOn:            item.DueOn,
+	}
+	deriveExpenseForDay(&tmp, today)
+	item.AmountPaidUnits = tmp.PaidMinorUnits
+	item.AmountRemainingUnits = tmp.RemainingMinorUnits
+	item.PaymentStatus = tmp.Status
+}
+
+func nullStrPtr(v sql.NullString) *string {
+	if !v.Valid {
+		return nil
+	}
+	s := v.String
+	return &s
+}
+
+func scanEntry(scanner interface{ Scan(...any) error }) (Entry, error) {
+	var (
+		item            Entry
+		title           sql.NullString
+		categoryID      sql.NullString
+		catFA, catEN    sql.NullString
+		catNature       sql.NullString
+		quantity        sql.NullString
+		unit            sql.NullString
+		notes           sql.NullString
+		periodFrom      sql.NullString
+		periodTo        sql.NullString
+		dueOn           sql.NullString
+		extras          []byte
+		accountID       sql.NullString
+		accountName     sql.NullString
+		toAccountID     sql.NullString
+		toAccountName   sql.NullString
+		providerID      sql.NullString
+		providerName    sql.NullString
+		counterpartyID  sql.NullString
+		personID        sql.NullString
+		siteID          sql.NullString
+		sourceModule    sql.NullString
+		sourceType      sql.NullString
+		sourceID        sql.NullString
+		sourceVersion   sql.NullString
+		origFilename    sql.NullString
+		mediaType       sql.NullString
+		fileSize        sql.NullInt64
+		voidedAt        sql.NullTime
+		voidedBySubject sql.NullString
+		voidReason      sql.NullString
+		fromAccSiteID   sql.NullString
+		toAccSiteID     sql.NullString
+	)
+	if err := scanner.Scan(
+		&item.ID, &item.Type, &title, &categoryID, &catFA, &catEN, &catNature,
+		&item.CurrencyCode, &item.DenominationCode, &item.EnteredAmount, &item.AmountMinorUnits,
+		&quantity, &unit, &notes, &item.OccurredAt, &periodFrom, &periodTo,
+		&dueOn, &item.AmountPaidUnits, &extras,
+		&accountID, &accountName, &toAccountID, &toAccountName,
+		&providerID, &providerName, &counterpartyID, &personID,
+		&item.Version, &item.RecordStatus, &siteID, &sourceModule, &sourceType, &sourceID, &sourceVersion,
+		&item.UploaderSubject, &origFilename, &mediaType, &fileSize, &item.CreatedAt,
+		&voidedAt, &voidedBySubject, &voidReason, &fromAccSiteID, &toAccSiteID,
+	); err != nil {
+		return Entry{}, err
+	}
+	item.Title = nullStrPtr(title)
+	item.CategoryID = nullStrPtr(categoryID)
+	item.CategoryNameFA = nullStrPtr(catFA)
+	item.CategoryNameEN = nullStrPtr(catEN)
+	if catNature.Valid {
+		n := CategoryNature(catNature.String)
+		item.Nature = &n
+	}
+	item.Quantity = nullStrPtr(quantity)
+	item.QuantityUnit = nullStrPtr(unit)
+	item.Notes = nullStrPtr(notes)
+	item.PeriodFrom = nullStrPtr(periodFrom)
+	item.PeriodTo = nullStrPtr(periodTo)
+	item.DueOn = nullStrPtr(dueOn)
+	decodedExtras, err := decodeExpenseExtras(extras)
+	if err != nil {
+		return Entry{}, err
+	}
+	item.Extras = decodedExtras
+	item.AccountID = nullStrPtr(accountID)
+	item.AccountName = nullStrPtr(accountName)
+	item.ToMoneyAccountID = nullStrPtr(toAccountID)
+	item.ToMoneyAccountName = nullStrPtr(toAccountName)
+	item.ProviderID = nullStrPtr(providerID)
+	item.ProviderName = nullStrPtr(providerName)
+	item.CounterpartyPartyID = nullStrPtr(counterpartyID)
+	item.PersonPartyID = nullStrPtr(personID)
+	item.SiteID = nullStrPtr(siteID)
+	item.SourceModule = nullStrPtr(sourceModule)
+	item.SourceType = nullStrPtr(sourceType)
+	item.SourceID = nullStrPtr(sourceID)
+	item.SourceVersion = nullStrPtr(sourceVersion)
+	item.OriginalFilename = nullStrPtr(origFilename)
+	item.MediaType = nullStrPtr(mediaType)
+	if fileSize.Valid {
+		sz := fileSize.Int64
+		item.FileSize = &sz
+	}
+	if voidedAt.Valid {
+		vt := voidedAt.Time.UTC()
+		item.VoidedAt = &vt
+	}
+	item.VoidedBySubject = nullStrPtr(voidedBySubject)
+	item.VoidReason = nullStrPtr(voidReason)
+	item.fromAccountSiteID = nullStrPtr(fromAccSiteID)
+	item.toAccountSiteID = nullStrPtr(toAccSiteID)
+	return item, nil
+}

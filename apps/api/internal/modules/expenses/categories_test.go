@@ -20,6 +20,7 @@ import (
 	"github.com/gofiber/fiber/v3"
 	"github.com/google/uuid"
 	"github.com/manovaspace/falak/apps/api/internal/modules/identity"
+	"github.com/manovaspace/falak/apps/api/internal/modules/parties"
 	"github.com/manovaspace/falak/apps/api/internal/modules/structure"
 	"github.com/manovaspace/falak/apps/api/internal/platform/apierr"
 	"github.com/manovaspace/falak/apps/api/internal/platform/fieldconfig"
@@ -73,7 +74,8 @@ func TestCategoryNatureAndCoreFieldToggles(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	store := newTestExpenseStore(db)
+	partyStore := parties.NewPostgresStore(db)
+	store := newTestExpenseStore(db).WithPartySync(partyStore).WithPartyReader(testPartyPort{store: partyStore})
 	objects := &memoryObjectStore{objects: make(map[string][]byte)}
 	siteStore := structure.NewPostgresStore(db)
 	app := newTestApp()
@@ -81,6 +83,7 @@ func TestCategoryNatureAndCoreFieldToggles(t *testing.T) {
 		Store:     store,
 		Storage:   objects,
 		Sites:     testStructureSiteReader{store: siteStore},
+		Parties:   testPartyPort{store: partyStore},
 		MaxUpload: 10 << 20,
 		Auth:      authenticator,
 	}.RegisterRoutes(app.Group("/api/v1"))
@@ -458,57 +461,55 @@ func TestCategoryNatureAndCoreFieldToggles(t *testing.T) {
 			})
 		}
 
-		t.Run("person and period required toggles do not block writes and person_id is not stored", func(t *testing.T) {
+		t.Run("person and period required and hidden toggles are enforced", func(t *testing.T) {
+			personParty, err := partyStore.CreateParty(ctx, parties.CreatePartyInput{
+				Kind:         parties.KindPerson,
+				DisplayName:  "پرسنل تست",
+				Roles:        []parties.RoleInput{{Role: parties.RoleStaff}},
+				ActorSubject: "test",
+			})
+			if err != nil {
+				t.Fatalf("create person party: %v", err)
+			}
+			_ = personID
+
 			reqPayload, _ := json.Marshal(map[string]any{
 				"name_fa":       "پرسنل و دوره",
 				"name_en":       "Person And Period Required",
 				"nature":        "staff",
 				"field_toggles": map[string]string{"person": "required", "period": "required"},
 			})
-			catRes := reqJSON(http.MethodPost, "/api/v1/expense-categories", string(reqPayload))
-			if catRes.StatusCode != http.StatusCreated {
-				raw, _ := io.ReadAll(catRes.Body)
-				_ = catRes.Body.Close()
-				t.Fatalf("create person/period category status = %d, body = %s", catRes.StatusCode, raw)
-			}
-			cat := decodeCategory(t, catRes)
+			cat := decodeCategory(t, reqJSON(http.MethodPost, "/api/v1/expense-categories", string(reqPayload)))
 			if cat.FieldToggles.Person != FieldRequired || cat.FieldToggles.Period != FieldRequired {
 				t.Fatalf("unexpected field_toggles stored: %+v", cat.FieldToggles)
 			}
 
-			// Create without person or period succeeds even though both toggles are required.
-			resWithout := postMultipart("/api/v1/expenses", map[string]string{
-				"category_id": cat.ID,
-				"amount":      "1500",
-			}, false)
-			if resWithout.StatusCode != http.StatusCreated {
-				raw, _ := io.ReadAll(resWithout.Body)
-				_ = resWithout.Body.Close()
-				t.Fatalf("create without person/period status = %d, want 201; body = %s", resWithout.StatusCode, raw)
-			}
-			_ = resWithout.Body.Close()
+			// Entry create without person_party_id or period -> 400 expense_core_field_required.
+			missingRes := reqJSON(http.MethodPost, "/api/v1/entries", fmt.Sprintf(`{
+				"type":"out","category_id":%q,"amount":"1500","occurred_at":"2026-11-20T10:00:00Z"
+			}`, cat.ID))
+			requireCode(missingRes, http.StatusBadRequest, apierr.ExpenseCoreFieldRequired)
 
-			// Draft post without person or period also succeeds.
-			draftRes := reqJSON(http.MethodPost, "/api/v1/expenses/drafts", fmt.Sprintf(`{"category_id":%q,"amount":"2500"}`, cat.ID))
-			if draftRes.StatusCode != http.StatusCreated {
-				raw, _ := io.ReadAll(draftRes.Body)
-				_ = draftRes.Body.Close()
-				t.Fatalf("create draft status = %d, body = %s", draftRes.StatusCode, raw)
-			}
-			var draft ExpenseDraft
-			_ = json.NewDecoder(draftRes.Body).Decode(&draft)
-			_ = draftRes.Body.Close()
+			// Entry create missing period only -> 400 expense_core_field_required.
+			missingPeriodRes := reqJSON(http.MethodPost, "/api/v1/entries", fmt.Sprintf(`{
+				"type":"out","category_id":%q,"amount":"1500","occurred_at":"2026-11-20T10:00:00Z",
+				"person_party_id":%q
+			}`, cat.ID, personParty.ID.String()))
+			requireCode(missingPeriodRes, http.StatusBadRequest, apierr.ExpenseCoreFieldRequired)
 
-			postRes := reqJSON(http.MethodPost, "/api/v1/expenses/drafts/"+draft.ID+"/post", `{}`)
-			if postRes.StatusCode != http.StatusOK {
-				raw, _ := io.ReadAll(postRes.Body)
-				_ = postRes.Body.Close()
-				t.Fatalf("post draft without person/period status = %d, want 200; body = %s", postRes.StatusCode, raw)
+			// Entry create with both person_party_id and period -> 201 Created.
+			okRes := reqJSON(http.MethodPost, "/api/v1/entries", fmt.Sprintf(`{
+				"type":"out","category_id":%q,"amount":"1500","occurred_at":"2026-11-20T10:00:00Z",
+				"person_party_id":%q,"period_from":"2026-11-01","period_to":"2026-11-30"
+			}`, cat.ID, personParty.ID.String()))
+			if okRes.StatusCode != http.StatusCreated {
+				raw, _ := io.ReadAll(okRes.Body)
+				_ = okRes.Body.Close()
+				t.Fatalf("create entry with person and period status = %d, want 201; body = %s", okRes.StatusCode, raw)
 			}
-			_ = postRes.Body.Close()
+			_ = okRes.Body.Close()
 
-			// A request that still sends person_id (even in a category with person/period hidden)
-			// is accepted without storing person_id anywhere (no DB column or extras key).
+			// Hidden person / period rejects supplied fields.
 			hidPayload, _ := json.Marshal(map[string]any{
 				"name_fa":       "مخفی پرسنل و دوره",
 				"name_en":       "Person And Period Hidden",
@@ -517,44 +518,39 @@ func TestCategoryNatureAndCoreFieldToggles(t *testing.T) {
 			})
 			hidCat := decodeCategory(t, reqJSON(http.MethodPost, "/api/v1/expense-categories", string(hidPayload)))
 
-			resWithPerson := postMultipart("/api/v1/expenses", map[string]string{
-				"category_id": hidCat.ID,
-				"amount":      "1800",
-				"person_id":   personID,
-			}, false)
-			rawWithPerson, _ := io.ReadAll(resWithPerson.Body)
-			_ = resWithPerson.Body.Close()
-			if resWithPerson.StatusCode != http.StatusCreated {
-				t.Fatalf("create sending ignored person_id status = %d, want 201; body = %s", resWithPerson.StatusCode, rawWithPerson)
+			hidPersonRes := reqJSON(http.MethodPost, "/api/v1/entries", fmt.Sprintf(`{
+				"type":"out","category_id":%q,"amount":"1800","occurred_at":"2026-11-20T10:00:00Z",
+				"person_party_id":%q
+			}`, hidCat.ID, personParty.ID.String()))
+			requireCode(hidPersonRes, http.StatusBadRequest, apierr.ExpenseCoreFieldHidden)
+
+			hidPeriodRes := reqJSON(http.MethodPost, "/api/v1/entries", fmt.Sprintf(`{
+				"type":"out","category_id":%q,"amount":"1800","occurred_at":"2026-11-20T10:00:00Z",
+				"period_from":"2026-11-01","period_to":"2026-11-30"
+			}`, hidCat.ID))
+			requireCode(hidPeriodRes, http.StatusBadRequest, apierr.ExpenseCoreFieldHidden)
+
+			hidOKRes := reqJSON(http.MethodPost, "/api/v1/entries", fmt.Sprintf(`{
+				"type":"out","category_id":%q,"amount":"1800","occurred_at":"2026-11-20T10:00:00Z"
+			}`, hidCat.ID))
+			if hidOKRes.StatusCode != http.StatusCreated {
+				raw, _ := io.ReadAll(hidOKRes.Body)
+				_ = hidOKRes.Body.Close()
+				t.Fatalf("create entry with hidden person/period omitted status = %d, want 201; body = %s", hidOKRes.StatusCode, raw)
 			}
-			if strings.Contains(string(rawWithPerson), personID) || strings.Contains(string(rawWithPerson), "person_id") {
-				t.Fatalf("expected person_id not to be stored or returned, got body = %s", rawWithPerson)
-			}
-			var created Expense
-			if err := json.Unmarshal(rawWithPerson, &created); err != nil {
-				t.Fatalf("decode expense: %v", err)
-			}
-			if _, ok := created.Extras["person_id"]; ok {
-				t.Fatalf("expected no person_id key in extras, got %+v", created.Extras)
-			}
+			_ = hidOKRes.Body.Close()
+
 			var colCount int
 			if err := db.QueryRowContext(ctx, `
 				SELECT count(*)
 				FROM information_schema.columns
 				WHERE table_schema = 'expenses' AND table_name = 'expenses'
-				  AND column_name IN ('person_id', 'person_party_id', 'period_from', 'period_to')`,
+				  AND column_name IN ('person_party_id', 'period_from', 'period_to')`,
 			).Scan(&colCount); err != nil {
 				t.Fatalf("check expenses columns: %v", err)
 			}
-			if colCount != 0 {
-				t.Fatalf("expected 0 person/period columns on expenses.expenses, got %d", colCount)
-			}
-			var storedExtras []byte
-			if err := db.QueryRowContext(ctx, `SELECT extras FROM expenses.expenses WHERE org_id = $1 AND id = $2`, testutil.OrgID, created.ID).Scan(&storedExtras); err != nil {
-				t.Fatalf("query stored extras: %v", err)
-			}
-			if strings.Contains(string(storedExtras), "person_id") || strings.Contains(string(storedExtras), personID) {
-				t.Fatalf("expected stored extras not to contain person_id, got %s", storedExtras)
+			if colCount != 3 {
+				t.Fatalf("expected 3 person/period columns on expenses.expenses, got %d", colCount)
 			}
 		})
 	})

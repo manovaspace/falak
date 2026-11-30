@@ -6,6 +6,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"slices"
 	"strings"
 	"time"
 
@@ -43,64 +44,128 @@ type RevisionActor struct {
 // Every key is always present, so a stored snapshot has the same shape as a
 // fresh one and a diff never reports a missing key as a change.
 type expenseSnapshot struct {
-	Title        *string        `json:"title"`
-	CategoryID   string         `json:"category_id"`
-	Amount       string         `json:"amount"`
-	Quantity     *string        `json:"quantity"`
-	QuantityUnit *string        `json:"quantity_unit"`
-	Notes        *string        `json:"notes"`
-	PurchaseAt   string         `json:"purchase_at"`
-	DueOn        *string        `json:"due_on"`
-	AccountID    *string        `json:"account_id"`
-	ProviderID   *string        `json:"provider_id"`
-	SiteID       *string        `json:"site_id"`
-	Extras       map[string]any `json:"extras"`
-	Lines        []snapshotLine `json:"lines"`
+	Type                string               `json:"type"`
+	Title               *string              `json:"title"`
+	CategoryID          string               `json:"category_id"`
+	Amount              string               `json:"amount"`
+	Quantity            *string              `json:"quantity"`
+	QuantityUnit        *string              `json:"quantity_unit"`
+	Notes               *string              `json:"notes"`
+	PurchaseAt          string               `json:"purchase_at"`
+	PeriodFrom          *string              `json:"period_from"`
+	PeriodTo            *string              `json:"period_to"`
+	DueOn               *string              `json:"due_on"`
+	AccountID           *string              `json:"account_id"`
+	ToMoneyAccountID    *string              `json:"to_money_account_id"`
+	ProviderID          *string              `json:"provider_id"`
+	CounterpartyPartyID *string              `json:"counterparty_party_id"`
+	PersonPartyID       *string              `json:"person_party_id"`
+	SiteID              *string              `json:"site_id"`
+	Extras              map[string]any       `json:"extras"`
+	Lines               []snapshotLine       `json:"lines"`
+	Allocations         []snapshotAllocation `json:"allocations"`
 }
 
-// snapshotLine is one expense line without its row identifiers, which differ
-// between the stored line and the edit that writes it. The total is derived the
-// way replaceExpenseLines derives it, so an edit and the stored line compare equal.
+// snapshotLine is one expense/entry line without its row identifiers, which
+// differ between the stored line and the edit that writes it.
 type snapshotLine struct {
-	ItemID      *string        `json:"item_id"`
-	Description string         `json:"description"`
-	Quantity    float64        `json:"quantity"`
-	UnitPrice   float64        `json:"unit_price"`
-	TotalPrice  float64        `json:"total_price"`
-	Extras      map[string]any `json:"extras"`
+	ItemID      *string              `json:"item_id"`
+	CategoryID  *string              `json:"category_id"`
+	SiteID      *string              `json:"site_id"`
+	Description string               `json:"description"`
+	Quantity    float64              `json:"quantity"`
+	UnitPrice   float64              `json:"unit_price"`
+	TotalPrice  float64              `json:"total_price"`
+	Extras      map[string]any       `json:"extras"`
+	Allocations []snapshotAllocation `json:"allocations"`
 }
 
-// snapshotOf builds the editable state of a expense. Amount and quantity are
-// trimmed of trailing zeros and identifiers are canonical, so the same value
-// written two ways (125.5 and 125.50000000) is one value in a diff.
+type snapshotAllocation struct {
+	SiteID      string `json:"site_id"`
+	BasisPoints int    `json:"basis_points"`
+}
+
+func snapshotAllocationsOf(allocs []EntryAllocation) []snapshotAllocation {
+	out := make([]snapshotAllocation, 0, len(allocs))
+	for _, a := range allocs {
+		out = append(out, snapshotAllocation{
+			SiteID:      canonicalUUID(a.SiteID),
+			BasisPoints: a.BasisPoints,
+		})
+	}
+	slices.SortFunc(out, func(a, b snapshotAllocation) int {
+		if a.SiteID != b.SiteID {
+			return strings.Compare(a.SiteID, b.SiteID)
+		}
+		return a.BasisPoints - b.BasisPoints
+	})
+	return out
+}
+
+// snapshotOf builds the editable state of an expense.
 func snapshotOf(r Expense) expenseSnapshot {
-	extras := r.Extras
+	return snapshotOfEntry(Entry{
+		Type:          "out",
+		Title:         r.Title,
+		CategoryID:    &r.CategoryID,
+		EnteredAmount: r.EnteredAmount,
+		Quantity:      r.Quantity,
+		QuantityUnit:  r.QuantityUnit,
+		Notes:         r.Notes,
+		OccurredAt:    r.PurchaseAt,
+		DueOn:         r.DueOn,
+		AccountID:     r.AccountID,
+		ProviderID:    r.ProviderID,
+		SiteID:        r.SiteID,
+		Extras:        r.Extras,
+		Lines:         r.Lines,
+	})
+}
+
+// snapshotOfEntry builds the editable state of an entry.
+func snapshotOfEntry(e Entry) expenseSnapshot {
+	extras := e.Extras
 	if extras == nil {
 		extras = map[string]any{}
 	}
-	lines := make([]snapshotLine, 0, len(r.Lines))
-	for _, line := range r.Lines {
+	lines := make([]snapshotLine, 0, len(e.Lines))
+	for _, line := range e.Lines {
 		lines = append(lines, snapshotLineOf(line))
 	}
 	var quantity *string
-	if r.Quantity != nil {
-		trimmed := trimToman(*r.Quantity)
+	if e.Quantity != nil {
+		trimmed := trimToman(*e.Quantity)
 		quantity = &trimmed
 	}
+	catID := ""
+	if e.CategoryID != nil {
+		catID = canonicalUUID(*e.CategoryID)
+	}
+	entryType := e.Type
+	if entryType == "" {
+		entryType = "out"
+	}
 	return expenseSnapshot{
-		Title:        r.Title,
-		CategoryID:   canonicalUUID(r.CategoryID),
-		Amount:       trimToman(r.EnteredAmount),
-		Quantity:     quantity,
-		QuantityUnit: r.QuantityUnit,
-		Notes:        r.Notes,
-		PurchaseAt:   r.PurchaseAt.UTC().Format(time.RFC3339Nano),
-		DueOn:        r.DueOn,
-		AccountID:    canonicalOptionalUUID(r.AccountID),
-		ProviderID:   canonicalOptionalUUID(r.ProviderID),
-		SiteID:       canonicalOptionalUUID(r.SiteID),
-		Extras:       extras,
-		Lines:        lines,
+		Type:                entryType,
+		Title:               e.Title,
+		CategoryID:          catID,
+		Amount:              trimToman(e.EnteredAmount),
+		Quantity:            quantity,
+		QuantityUnit:        e.QuantityUnit,
+		Notes:               e.Notes,
+		PurchaseAt:          e.OccurredAt.UTC().Format(time.RFC3339Nano),
+		PeriodFrom:          e.PeriodFrom,
+		PeriodTo:            e.PeriodTo,
+		DueOn:               e.DueOn,
+		AccountID:           canonicalOptionalUUID(e.AccountID),
+		ToMoneyAccountID:    canonicalOptionalUUID(e.ToMoneyAccountID),
+		ProviderID:          canonicalOptionalUUID(e.ProviderID),
+		CounterpartyPartyID: canonicalOptionalUUID(e.CounterpartyPartyID),
+		PersonPartyID:       canonicalOptionalUUID(e.PersonPartyID),
+		SiteID:              canonicalOptionalUUID(e.SiteID),
+		Extras:              extras,
+		Lines:               lines,
+		Allocations:         snapshotAllocationsOf(e.Allocations),
 	}
 }
 
@@ -115,11 +180,14 @@ func snapshotLineOf(line ExpenseLine) snapshotLine {
 	}
 	return snapshotLine{
 		ItemID:      canonicalOptionalUUID(line.ItemID),
+		CategoryID:  canonicalOptionalUUID(line.CategoryID),
+		SiteID:      canonicalOptionalUUID(line.SiteID),
 		Description: line.Description,
 		Quantity:    line.Quantity,
 		UnitPrice:   line.UnitPrice,
 		TotalPrice:  total,
 		Extras:      extras,
+		Allocations: snapshotAllocationsOf(line.Allocations),
 	}
 }
 
@@ -197,21 +265,40 @@ func updateFromSnapshot(snapshot expenseSnapshot) (ExpenseUpdate, error) {
 		return ExpenseUpdate{}, err
 	}
 	update := ExpenseUpdate{
-		Title:            snapshot.Title,
-		CategoryID:       categoryID.String(),
-		EnteredAmount:    snapshot.Amount,
-		AmountMinorUnits: minor,
-		Quantity:         snapshot.Quantity,
-		QuantityUnit:     snapshot.QuantityUnit,
-		Notes:            snapshot.Notes,
-		PurchaseAt:       purchaseAt.UTC(),
-		SetDueOn:         true,
-		SetAccount:       true,
-		SetProviderID:    true,
-		SetSiteID:        true,
-		SetExtras:        true,
-		Extras:           snapshot.Extras,
-		SetLines:         true,
+		Title:                  snapshot.Title,
+		CategoryID:             categoryID.String(),
+		EnteredAmount:          snapshot.Amount,
+		AmountMinorUnits:       minor,
+		Quantity:               snapshot.Quantity,
+		QuantityUnit:           snapshot.QuantityUnit,
+		Notes:                  snapshot.Notes,
+		PurchaseAt:             purchaseAt.UTC(),
+		SetPeriodFrom:          true,
+		SetPeriodTo:            true,
+		SetDueOn:               true,
+		SetAccount:             true,
+		SetProviderID:          true,
+		SetCounterpartyPartyID: true,
+		SetPersonPartyID:       true,
+		SetSiteID:              true,
+		SetExtras:              true,
+		Extras:                 snapshot.Extras,
+		SetLines:               true,
+		SetAllocations:         true,
+	}
+	if snapshot.PeriodFrom != nil {
+		periodFrom, err := time.Parse("2006-01-02", *snapshot.PeriodFrom)
+		if err != nil {
+			return ExpenseUpdate{}, err
+		}
+		update.PeriodFrom = &periodFrom
+	}
+	if snapshot.PeriodTo != nil {
+		periodTo, err := time.Parse("2006-01-02", *snapshot.PeriodTo)
+		if err != nil {
+			return ExpenseUpdate{}, err
+		}
+		update.PeriodTo = &periodTo
 	}
 	if snapshot.DueOn != nil {
 		dueOn, err := time.Parse("2006-01-02", *snapshot.DueOn)
@@ -234,6 +321,20 @@ func updateFromSnapshot(snapshot expenseSnapshot) (ExpenseUpdate, error) {
 		}
 		update.ProviderID = &provider
 	}
+	if snapshot.CounterpartyPartyID != nil {
+		cp, err := uuid.Parse(*snapshot.CounterpartyPartyID)
+		if err != nil {
+			return ExpenseUpdate{}, err
+		}
+		update.CounterpartyPartyID = &cp
+	}
+	if snapshot.PersonPartyID != nil {
+		person, err := uuid.Parse(*snapshot.PersonPartyID)
+		if err != nil {
+			return ExpenseUpdate{}, err
+		}
+		update.PersonPartyID = &person
+	}
 	if snapshot.SiteID != nil {
 		site, err := uuid.Parse(*snapshot.SiteID)
 		if err != nil {
@@ -241,15 +342,26 @@ func updateFromSnapshot(snapshot expenseSnapshot) (ExpenseUpdate, error) {
 		}
 		update.SiteID = &site
 	}
+	update.Allocations = make([]EntryAllocation, 0, len(snapshot.Allocations))
+	for _, a := range snapshot.Allocations {
+		update.Allocations = append(update.Allocations, EntryAllocation{SiteID: a.SiteID, BasisPoints: a.BasisPoints})
+	}
 	update.Lines = make([]ExpenseLine, 0, len(snapshot.Lines))
 	for _, line := range snapshot.Lines {
+		allocs := make([]EntryAllocation, 0, len(line.Allocations))
+		for _, a := range line.Allocations {
+			allocs = append(allocs, EntryAllocation{SiteID: a.SiteID, BasisPoints: a.BasisPoints})
+		}
 		update.Lines = append(update.Lines, ExpenseLine{
 			ItemID:      line.ItemID,
+			CategoryID:  line.CategoryID,
+			SiteID:      line.SiteID,
 			Description: line.Description,
 			Quantity:    line.Quantity,
 			UnitPrice:   line.UnitPrice,
 			TotalPrice:  line.TotalPrice,
 			Extras:      line.Extras,
+			Allocations: allocs,
 		})
 	}
 	return update, nil
@@ -288,32 +400,14 @@ func mapRecorderError(err error) error {
 	}
 }
 
-// loadExpenseStateTx reads a expense's editable state inside tx, with its lines.
-// It never uses the pool, so it is safe under a expense lock on a one-connection pool.
-func loadExpenseStateTx(ctx context.Context, tx *sql.Tx, orgID, expenseID uuid.UUID) (Expense, error) {
-	item, _, err := scanExpense(tx.QueryRowContext(ctx, expenseSelect+` WHERE r.org_id=$1 AND r.id=$2 AND r.record_status IN ('posted','void')`, orgID, expenseID))
-	if errors.Is(err, sql.ErrNoRows) {
-		return Expense{}, ErrExpenseNotFound
-	}
-	if err != nil {
-		return Expense{}, err
-	}
-	lines, err := loadExpenseLines(ctx, tx, item.ID)
-	if err != nil {
-		return Expense{}, err
-	}
-	item.Lines = lines
-	return item, nil
-}
-
-// expenseSnapshotTx returns the generic snapshot of a expense's current state,
-// read inside tx.
+// expenseSnapshotTx returns the generic snapshot of an entry or expense's
+// current state, read inside tx.
 func expenseSnapshotTx(ctx context.Context, tx *sql.Tx, orgID, expenseID uuid.UUID) (map[string]any, error) {
-	state, err := loadExpenseStateTx(ctx, tx, orgID, expenseID)
+	state, err := loadEntryStateTx(ctx, tx, orgID, expenseID)
 	if err != nil {
 		return nil, err
 	}
-	return snapshotOf(state).asMap()
+	return snapshotOfEntry(state).asMap()
 }
 
 // ListRevisions returns one page of the expense's history, newest first. A
@@ -424,12 +518,16 @@ func (s *PostgresStore) RestoreRevision(ctx context.Context, input RestoreInput)
 	edit.ExpectedVersion = input.ExpectedVersion
 	edit.Actor = input.Actor
 	restoredFrom := input.Revision
+	counterparty, err := s.resolveUpdateCounterparty(ctx, edit)
+	if err != nil {
+		return err
+	}
 	tx, err := database.BeginTx(ctx, s.db, nil)
 	if err != nil {
 		return err
 	}
 	defer func() { _ = tx.Rollback() }()
-	if _, err := s.applyExpenseUpdate(ctx, tx, orgID, edit, revisions.ActionRestored, &restoredFrom); err != nil {
+	if _, err := s.applyExpenseUpdate(ctx, tx, orgID, edit, revisions.ActionRestored, &restoredFrom, counterparty); err != nil {
 		return err
 	}
 	return tx.Commit()
@@ -441,7 +539,7 @@ func (s *PostgresStore) RestoreRevision(ctx context.Context, input RestoreInput)
 func (s *PostgresStore) expenseBaseline(ctx context.Context, orgID, expenseID uuid.UUID) (string, time.Time, error) {
 	var uploader string
 	var createdAt time.Time
-	err := s.db.QueryRowContext(ctx, `SELECT uploader_subject,created_at FROM expenses.expenses WHERE org_id=$1 AND id=$2 AND record_status IN ('posted','void')`, orgID, expenseID).Scan(&uploader, &createdAt)
+	err := s.db.QueryRowContext(ctx, `SELECT uploader_subject,created_at FROM expenses.expenses WHERE org_id=$1 AND id=$2 AND record_status IN ('posted','void') AND type='out'`, orgID, expenseID).Scan(&uploader, &createdAt)
 	if errors.Is(err, sql.ErrNoRows) {
 		return "", time.Time{}, ErrExpenseNotFound
 	}

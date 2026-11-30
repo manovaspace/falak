@@ -857,6 +857,766 @@
         ],
         "type": "object"
       },
+      "Entry": {
+        "properties": {
+          "account_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "account_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "allocations": {
+            "items": {
+              "$ref": "#/components/schemas/EntryAllocation"
+            },
+            "type": "array"
+          },
+          "amount_minor_units": {
+            "type": "string"
+          },
+          "amount_paid_units": {
+            "type": "string"
+          },
+          "amount_remaining_units": {
+            "type": "string"
+          },
+          "category_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "category_name_en": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "category_name_fa": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "counterparty_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "counterparty_party_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "currency_code": {
+            "type": "string"
+          },
+          "currency_label": {
+            "type": "string"
+          },
+          "denomination_code": {
+            "type": "string"
+          },
+          "due_on": {
+            "description": "YYYY-MM-DD",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "entered_amount": {
+            "type": "string"
+          },
+          "extras": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "file_size": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/ExpenseLine"
+            },
+            "type": "array"
+          },
+          "media_type": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "money_account_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "money_account_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "nature": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "notes": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "occurred_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "original_filename": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "payment_status": {
+            "enum": [
+              "unpaid",
+              "partial",
+              "paid"
+            ],
+            "type": "string"
+          },
+          "payments": {
+            "items": {
+              "$ref": "#/components/schemas/ExpensePayment"
+            },
+            "type": "array"
+          },
+          "period_from": {
+            "description": "YYYY-MM-DD",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "period_to": {
+            "description": "YYYY-MM-DD",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "person_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "person_party_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "provider_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "provider_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "purchase_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "quantity": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "quantity_unit": {
+            "enum": [
+              "kg",
+              "g",
+              "l",
+              "ml",
+              "count",
+              "pack",
+              null
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "record_status": {
+            "enum": [
+              "draft",
+              "posted",
+              "void"
+            ],
+            "type": "string"
+          },
+          "recorded_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "recorded_by_name": {
+            "type": "string"
+          },
+          "recorded_by_subject": {
+            "type": "string"
+          },
+          "site_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "source_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "source_module": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "source_type": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "source_version": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "enum": [
+              "draft",
+              "posted",
+              "void"
+            ],
+            "type": "string"
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "to_money_account_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "to_money_account_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "type": {
+            "$ref": "#/components/schemas/EntryType"
+          },
+          "uploader_name": {
+            "type": "string"
+          },
+          "uploader_subject": {
+            "type": "string"
+          },
+          "version": {
+            "minimum": 1,
+            "type": "integer"
+          },
+          "void_reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "voided_at": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "voided_by_subject": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "version",
+          "status",
+          "payment_status",
+          "record_status",
+          "currency_code",
+          "currency_label",
+          "denomination_code",
+          "entered_amount",
+          "amount_minor_units",
+          "amount_paid_units",
+          "amount_remaining_units",
+          "occurred_at",
+          "purchase_at",
+          "recorded_by_subject",
+          "recorded_by_name",
+          "uploader_subject",
+          "uploader_name",
+          "recorded_at",
+          "created_at"
+        ],
+        "type": "object"
+      },
+      "EntryAllocation": {
+        "properties": {
+          "basis_points": {
+            "maximum": 10000,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "site_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "site_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "site_id",
+          "basis_points"
+        ],
+        "type": "object"
+      },
+      "EntryCreate": {
+        "properties": {
+          "account_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "allocations": {
+            "items": {
+              "$ref": "#/components/schemas/EntryAllocation"
+            },
+            "type": "array"
+          },
+          "amount": {
+            "type": "string"
+          },
+          "category_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "counterparty_party_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "due_on": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "extras": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/EntryLineInput"
+            },
+            "type": "array"
+          },
+          "money_account_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "notes": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "occurred_at": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "period_from": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "period_to": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "person_party_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "provider_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "quantity": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "quantity_unit": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "site_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "type": {
+            "enum": [
+              "in",
+              "out"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "category_id",
+          "amount"
+        ],
+        "type": "object"
+      },
+      "EntryLineInput": {
+        "properties": {
+          "allocations": {
+            "items": {
+              "$ref": "#/components/schemas/EntryAllocation"
+            },
+            "type": "array"
+          },
+          "category_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "description": {
+            "type": "string"
+          },
+          "extras": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "item_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "quantity": {
+            "type": "number"
+          },
+          "site_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "total_price": {
+            "type": "number"
+          },
+          "unit_price": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "description"
+        ],
+        "type": "object"
+      },
+      "EntryPage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Entry"
+            },
+            "type": "array"
+          },
+          "page": {
+            "minimum": 1,
+            "type": "integer"
+          },
+          "page_size": {
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "total": {
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "page",
+          "page_size",
+          "total"
+        ],
+        "type": "object"
+      },
+      "EntryType": {
+        "enum": [
+          "in",
+          "out",
+          "transfer",
+          "opening",
+          "adjustment",
+          "reversal"
+        ],
+        "type": "string"
+      },
+      "EntryUpdate": {
+        "properties": {
+          "account_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "allocations": {
+            "items": {
+              "$ref": "#/components/schemas/EntryAllocation"
+            },
+            "type": "array"
+          },
+          "amount": {
+            "type": "string"
+          },
+          "category_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "counterparty_party_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "due_on": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "expected_version": {
+            "minimum": 1,
+            "type": "integer"
+          },
+          "extras": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/EntryLineInput"
+            },
+            "type": "array"
+          },
+          "money_account_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "notes": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "occurred_at": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "period_from": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "period_to": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "person_party_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "provider_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "quantity": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "quantity_unit": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "site_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "to_money_account_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "type": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "expected_version"
+        ],
+        "type": "object"
+      },
+      "EntryVoidRequest": {
+        "properties": {
+          "expected_version": {
+            "minimum": 1,
+            "type": "integer"
+          },
+          "reason": {
+            "maxLength": 200,
+            "minLength": 3,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "ErrorEnvelope": {
         "properties": {
           "details": {
@@ -888,6 +1648,11 @@
               "date_range_required",
               "display_name_required",
               "duplicate_code",
+              "entry_allocation_invalid",
+              "entry_transfer_invalid",
+              "entry_type_immutable",
+              "entry_type_not_allowed",
+              "entry_use_transfers",
               "expense_category_exists",
               "expense_category_id_required",
               "expense_category_invalid_field_toggles",
@@ -2102,6 +2867,20 @@
       },
       "ExpenseLine": {
         "properties": {
+          "allocations": {
+            "items": {
+              "$ref": "#/components/schemas/EntryAllocation"
+            },
+            "type": "array"
+          },
+          "category_id": {
+            "description": "Optional line-level category overriding the entry category",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "description": {
             "maxLength": 500,
             "type": "string"
@@ -2129,6 +2908,14 @@
           "quantity": {
             "minimum": 0,
             "type": "number"
+          },
+          "site_id": {
+            "description": "Optional line-level site override",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "total_price": {
             "minimum": 0,
@@ -7071,6 +7858,50 @@
         ],
         "type": "object"
       },
+      "TransferCreate": {
+        "properties": {
+          "amount": {
+            "type": "string"
+          },
+          "extras": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "money_account_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "notes": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "occurred_at": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "to_money_account_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "money_account_id",
+          "to_money_account_id",
+          "amount"
+        ],
+        "type": "object"
+      },
       "UpdatePartyEngagementInput": {
         "properties": {
           "ends_on": {
@@ -8795,6 +9626,392 @@
           }
         },
         "summary": "Get dashboard counts and recent inventory activity"
+      }
+    },
+    "/api/v1/entries": {
+      "get": {
+        "operationId": "listEntries",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Page"
+          },
+          {
+            "$ref": "#/components/parameters/PageSize"
+          },
+          {
+            "$ref": "#/components/parameters/Search"
+          },
+          {
+            "in": "query",
+            "name": "type",
+            "schema": {
+              "$ref": "#/components/schemas/EntryType"
+            }
+          },
+          {
+            "in": "query",
+            "name": "nature",
+            "schema": {
+              "enum": [
+                "sales",
+                "cost_of_sales",
+                "staff",
+                "operating",
+                "other_income",
+                "tax",
+                "assets",
+                "owner",
+                "financing",
+                "held_for_others"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "payment_status",
+            "schema": {
+              "enum": [
+                "unpaid",
+                "partial",
+                "paid",
+                "overdue"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sort",
+            "schema": {
+              "default": "newest",
+              "enum": [
+                "newest",
+                "oldest",
+                "amount_desc",
+                "amount_asc",
+                "remaining_desc",
+                "due_asc"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/CategoryId"
+          },
+          {
+            "$ref": "#/components/parameters/AccountId"
+          },
+          {
+            "in": "query",
+            "name": "money_account_id",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "counterparty_party_id",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/ProviderId"
+          },
+          {
+            "in": "query",
+            "name": "person_party_id",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/SiteId"
+          },
+          {
+            "in": "query",
+            "name": "source_module",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/From"
+          },
+          {
+            "$ref": "#/components/parameters/To"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EntryPage"
+                }
+              }
+            },
+            "description": "Unified money entry page"
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Invalid query filter"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Search unified money entries within the caller's site scope and .own rules"
+      },
+      "post": {
+        "operationId": "createEntry",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EntryCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Entry"
+                }
+              }
+            },
+            "description": "Created entry"
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Invalid entry or disallowed type"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Forbidden or period closed"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Referenced site or party not found"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Create an in or out money entry (transfers use POST /api/v1/transfers)"
+      }
+    },
+    "/api/v1/entries/{id}": {
+      "get": {
+        "operationId": "getEntry",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Entry"
+                }
+              }
+            },
+            "description": "Entry detail"
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Invalid entry ID"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Forbidden by site scope"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Entry not found or hidden by .own scope"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Read one money entry of any type"
+      },
+      "parameters": [
+        {
+          "in": "path",
+          "name": "id",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "type": "string"
+          }
+        }
+      ],
+      "patch": {
+        "operationId": "patchEntry",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EntryUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Entry"
+                }
+              }
+            },
+            "description": "Updated entry"
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Invalid payload",
+            "missing expected_version": null,
+            "or immutable type": null
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Forbidden or period closed"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Entry not found or hidden by .own scope"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Version conflict or voided entry"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Partially update a posted money entry (expected_version required; type immutable)"
+      },
+      "put": {
+        "operationId": "updateEntry",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EntryUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Entry"
+                }
+              }
+            },
+            "description": "Updated entry"
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Invalid payload",
+            "missing expected_version": null,
+            "or immutable type": null
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Forbidden or period closed"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Entry not found or hidden by .own scope"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Version conflict or voided entry"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Update a posted money entry (expected_version required; type immutable)"
+      }
+    },
+    "/api/v1/entries/{id}/void": {
+      "parameters": [
+        {
+          "in": "path",
+          "name": "id",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "type": "string"
+          }
+        }
+      ],
+      "post": {
+        "operationId": "voidEntry",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EntryVoidRequest"
+              }
+            }
+          },
+          "required": false
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Entry"
+                }
+              }
+            },
+            "description": "Voided entry"
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Invalid entry ID or void request"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Missing void/transfer permission or period closed"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Entry not found"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Entry already voided",
+            "has active payments": null,
+            "or version conflict": null
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Void a posted money entry (requires finance.entries.void; transfers also require finance.transfers.record)"
       }
     },
     "/api/v1/expense-categories": {
@@ -15481,6 +16698,52 @@
           }
         },
         "summary": "Activate or deactivate an organization site (requires structure.sites.manage)"
+      }
+    },
+    "/api/v1/transfers": {
+      "post": {
+        "operationId": "createTransfer",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TransferCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Entry"
+                }
+              }
+            },
+            "description": "Recorded transfer entry"
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "amount": null,
+            "description": "Invalid transfer accounts",
+            "instant": null,
+            "or disallowed fields": null
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Missing finance.transfers.record on either account site or period closed"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Money account not found"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Record a transfer between two distinct active organization money accounts (requires finance.transfers.record)"
       }
     },
     "/healthz": {

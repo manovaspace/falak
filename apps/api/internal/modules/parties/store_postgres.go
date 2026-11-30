@@ -1372,6 +1372,52 @@ func (s *PostgresStore) PartyExists(ctx context.Context, id uuid.UUID) (bool, er
 	return exists, err
 }
 
+// PartyNames returns display_name keyed by party id for the caller's organization.
+func (s *PostgresStore) PartyNames(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]string, error) {
+	out := make(map[uuid.UUID]string)
+	if len(ids) == 0 {
+		return out, nil
+	}
+	seen := make(map[uuid.UUID]struct{}, len(ids))
+	uniq := make([]uuid.UUID, 0, len(ids))
+	for _, id := range ids {
+		if id == uuid.Nil {
+			continue
+		}
+		if _, ok := seen[id]; ok {
+			continue
+		}
+		seen[id] = struct{}{}
+		uniq = append(uniq, id)
+	}
+	if len(uniq) == 0 {
+		return out, nil
+	}
+	rows, err := s.db.QueryContext(ctx, `
+		SELECT id, display_name
+		FROM parties.parties
+		WHERE org_id = $1 AND id = ANY($2::uuid[])`,
+		orgID(ctx), uniq)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	for rows.Next() {
+		var (
+			id   uuid.UUID
+			name string
+		)
+		if err := rows.Scan(&id, &name); err != nil {
+			return nil, err
+		}
+		out[id] = name
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // EnsureAccountHolderPartyTx ensures a party exists for holderName inside the
 // caller's transaction without duplicating an existing holder party or
 // auto-linking any user_subject, returning the resolved party ID.

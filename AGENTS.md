@@ -106,7 +106,7 @@ Orbit Auth owns authentication and signs access tokens. Falak stores Orbit subje
 | Admin | User/role assignment (not Admin or Developer), catalog management, inventory workflows, expenses and exports |
 | Site manager | Finance entries/payments/history, inventory catalog read/balances/adjustments/movements, site-scoped assignment management, IAM role reads, sites read |
 | Accountant | Finance entries/export/payments/categories/history/restore, reports read, sites read. No IAM or user management |
-| Cashier | Finance entries read/write, sites read |
+| Cashier | Finance own entries read/write (`finance.entries.read.own`, `finance.entries.write.own`), sites read (no void, no transfers) |
 | Supervisor | Inventory workflows, adjustments and all movements. No expenses or user management |
 | Staff | Permitted inventory workflows on own movements. No expenses or user management |
 

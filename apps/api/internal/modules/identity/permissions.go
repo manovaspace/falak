@@ -160,8 +160,12 @@ const (
 	PermMovementsReadOwn       = authorization.Permission("movements.read.own")
 	PermMovementsReadAll       = authorization.Permission("movements.read.all")
 	PermFinanceEntriesRead     = authorization.Permission("finance.entries.read")
+	PermFinanceEntriesReadOwn  = authorization.Permission("finance.entries.read.own")
 	PermFinanceEntriesWrite    = authorization.Permission("finance.entries.write")
+	PermFinanceEntriesWriteOwn = authorization.Permission("finance.entries.write.own")
+	PermFinanceEntriesVoid     = authorization.Permission("finance.entries.void")
 	PermFinanceEntriesExport   = authorization.Permission("finance.entries.export")
+	PermFinanceTransfersRecord = authorization.Permission("finance.transfers.record")
 	// Recording and voiding a payment moves money; it is narrower than editing
 	// expense metadata so a future role can keep one without the other.
 	PermFinancePaymentsRecord   = authorization.Permission("finance.payments.record")
@@ -366,7 +370,9 @@ var adminRolePermissions = []authorization.Permission{
 	PermMovementsReadAll,
 	PermFinanceEntriesRead,
 	PermFinanceEntriesWrite,
+	PermFinanceEntriesVoid,
 	PermFinanceEntriesExport,
+	PermFinanceTransfersRecord,
 	PermFinancePaymentsRecord,
 	PermFinanceCategoriesManage,
 	PermFinanceHistoryRead,
@@ -408,7 +414,9 @@ var systemRoleDefs = []authorization.RoleDef{
 			PermMovementsReadOwn,
 			PermFinanceEntriesRead,
 			PermFinanceEntriesWrite,
+			PermFinanceEntriesVoid,
 			PermFinanceEntriesExport,
+			PermFinanceTransfersRecord,
 			PermFinancePaymentsRecord,
 			PermFinanceCategoriesManage,
 			PermFinanceHistoryRead,
@@ -455,6 +463,8 @@ var systemRoleDefs = []authorization.RoleDef{
 		Permissions: []authorization.Permission{
 			PermFinanceEntriesRead,
 			PermFinanceEntriesWrite,
+			PermFinanceEntriesVoid,
+			PermFinanceTransfersRecord,
 			PermFinancePaymentsRecord,
 			PermFinanceHistoryRead,
 			PermFinanceAccountsRead,
@@ -477,7 +487,9 @@ var systemRoleDefs = []authorization.RoleDef{
 		Permissions: []authorization.Permission{
 			PermFinanceEntriesRead,
 			PermFinanceEntriesWrite,
+			PermFinanceEntriesVoid,
 			PermFinanceEntriesExport,
+			PermFinanceTransfersRecord,
 			PermFinancePaymentsRecord,
 			PermFinanceCategoriesManage,
 			PermFinanceHistoryRead,
@@ -491,8 +503,8 @@ var systemRoleDefs = []authorization.RoleDef{
 		Key:    string(RoleCashier),
 		System: true,
 		Permissions: []authorization.Permission{
-			PermFinanceEntriesRead,
-			PermFinanceEntriesWrite,
+			PermFinanceEntriesReadOwn,
+			PermFinanceEntriesWriteOwn,
 			PermStructureSitesRead,
 		},
 	},

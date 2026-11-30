@@ -33,6 +33,11 @@ const (
 	ExpenseCategoryInvalidFieldToggles Code = "expense_category_invalid_field_toggles"
 	ExpenseCoreFieldRequired           Code = "expense_core_field_required"
 	ExpenseCoreFieldHidden             Code = "expense_core_field_hidden"
+	EntryUseTransfers                  Code = "entry_use_transfers"
+	EntryTypeNotAllowed                Code = "entry_type_not_allowed"
+	EntryTransferInvalid               Code = "entry_transfer_invalid"
+	EntryAllocationInvalid             Code = "entry_allocation_invalid"
+	EntryTypeImmutable                 Code = "entry_type_immutable"
 	PaymentNotFound                    Code = "payment_not_found"
 	PaymentAlreadyVoided               Code = "payment_already_voided"
 	PaymentIdempotencyKeyConflict      Code = "payment_idempotency_key_conflict"
@@ -98,6 +103,11 @@ var expensesCodes = []Code{
 	ExpenseCategoryInvalidFieldToggles,
 	ExpenseCoreFieldRequired,
 	ExpenseCoreFieldHidden,
+	EntryUseTransfers,
+	EntryTypeNotAllowed,
+	EntryTransferInvalid,
+	EntryAllocationInvalid,
+	EntryTypeImmutable,
 	PaymentNotFound,
 	PaymentAlreadyVoided,
 	PaymentIdempotencyKeyConflict,

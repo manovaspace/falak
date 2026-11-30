@@ -58,9 +58,71 @@ func siteScopeFor(c fiber.Ctx, perm authorization.Permission) (SiteScopeFilter, 
 	return SiteScopeFilter{Restrict: true, SiteIDs: ids}, nil
 }
 
-// applyExpenseSiteScope appends the site visibility predicate to an expense
-// filter fragment. A restricted caller only sees rows whose site_id is in
-// SiteIDs, strictly excluding site_id IS NULL records.
+// entryReadScopeFor resolves site visibility combining a full-read permission
+// with its ".own" counterpart. Without a scoped checker on ctx it preserves legacy
+// organization-wide behavior.
+func entryReadScopeFor(c fiber.Ctx, fullPerm, ownPerm authorization.Permission) (SiteScopeFilter, error) {
+	if identity.CheckerFromCtx(c) == nil {
+		return SiteScopeFilter{}, nil
+	}
+	fullScope, err := siteScopeFor(c, fullPerm)
+	if err != nil || !fullScope.Restrict {
+		return fullScope, err
+	}
+	ownScope, err := siteScopeFor(c, ownPerm)
+	if err != nil {
+		return SiteScopeFilter{}, err
+	}
+	if !ownScope.Restrict {
+		fullScope.OwnAllSites = true
+		fullScope.OwnerSubject = identity.Subject(c)
+		return fullScope, nil
+	}
+	if len(ownScope.SiteIDs) > 0 {
+		fullScope.OwnSiteIDs = ownScope.SiteIDs
+		fullScope.OwnerSubject = identity.Subject(c)
+	}
+	return fullScope, nil
+}
+
+// intersectExportAndReadScope narrows export site access with read vs read.own
+// visibility when the caller holds read or read.own permissions.
+func intersectExportAndReadScope(exportScope, readScope SiteScopeFilter) SiteScopeFilter {
+	if !readScope.Restrict {
+		return exportScope
+	}
+	hasAnyRead := len(readScope.SiteIDs) > 0 || readScope.OwnAllSites || len(readScope.OwnSiteIDs) > 0
+	if !hasAnyRead {
+		return exportScope
+	}
+	if !exportScope.Restrict {
+		return readScope
+	}
+	exportSet := make(map[uuid.UUID]struct{}, len(exportScope.SiteIDs))
+	for _, id := range exportScope.SiteIDs {
+		exportSet[id] = struct{}{}
+	}
+	out := SiteScopeFilter{Restrict: true, OwnerSubject: readScope.OwnerSubject}
+	for _, id := range readScope.SiteIDs {
+		if _, ok := exportSet[id]; ok {
+			out.SiteIDs = append(out.SiteIDs, id)
+		}
+	}
+	if readScope.OwnAllSites {
+		out.OwnSiteIDs = append([]uuid.UUID(nil), exportScope.SiteIDs...)
+	} else {
+		for _, id := range readScope.OwnSiteIDs {
+			if _, ok := exportSet[id]; ok {
+				out.OwnSiteIDs = append(out.OwnSiteIDs, id)
+			}
+		}
+	}
+	return out
+}
+
+// applyExpenseSiteScope appends the site (and optional .own) visibility
+// predicate to an expense filter fragment. A restricted caller never sees
+// site_id IS NULL records unless another caller-specific entry predicate is used.
 func applyExpenseSiteScope(where string, args []any, scope SiteScopeFilter) (string, []any) {
 	if !scope.Restrict {
 		return where, args
@@ -71,6 +133,17 @@ func applyExpenseSiteScope(where string, args []any, scope SiteScopeFilter) (str
 	}
 	nextArgs := append(append([]any{}, args...), siteIDs)
 	condition := "r.site_id = ANY($" + strconv.Itoa(len(nextArgs)) + "::uuid[])"
+	if scope.OwnerSubject != "" && (scope.OwnAllSites || len(scope.OwnSiteIDs) > 0) {
+		nextArgs = append(nextArgs, scope.OwnerSubject)
+		subjPos := strconv.Itoa(len(nextArgs))
+		if scope.OwnAllSites {
+			condition = "(" + condition + " OR r.uploader_subject = $" + subjPos + ")"
+		} else {
+			nextArgs = append(nextArgs, scope.OwnSiteIDs)
+			ownPos := strconv.Itoa(len(nextArgs))
+			condition = "(" + condition + " OR (r.site_id = ANY($" + ownPos + "::uuid[]) AND r.uploader_subject = $" + subjPos + "))"
+		}
+	}
 	if where == "" {
 		return " WHERE " + condition, nextArgs
 	}
@@ -87,6 +160,15 @@ func hasSitePermission(c fiber.Ctx, siteID *string, perm authorization.Permissio
 	return identity.HasPermission(c, perm)
 }
 
+func hasSiteAnyPermission(c fiber.Ctx, siteID *string, perms ...authorization.Permission) bool {
+	for _, perm := range perms {
+		if hasSitePermission(c, siteID, perm) {
+			return true
+		}
+	}
+	return false
+}
+
 func requireSitePermission(c fiber.Ctx, siteID *string, perm authorization.Permission) error {
 	if !hasSitePermission(c, siteID, perm) {
 		return apierr.New(fiber.StatusForbidden, apierr.Forbidden, "insufficient permission")
@@ -94,11 +176,53 @@ func requireSitePermission(c fiber.Ctx, siteID *string, perm authorization.Permi
 	return nil
 }
 
-func canAccessDraft(c fiber.Ctx, uploaderSubject string, siteID *string, perm authorization.Permission) bool {
-	if identity.CheckerFromCtx(c) != nil {
-		return hasSitePermission(c, siteID, perm)
+func requireSiteAnyPermission(c fiber.Ctx, siteID *string, perms ...authorization.Permission) error {
+	if !hasSiteAnyPermission(c, siteID, perms...) {
+		return apierr.New(fiber.StatusForbidden, apierr.Forbidden, "insufficient permission")
 	}
-	return uploaderSubject == identity.Subject(c) || identity.HasPermission(c, perm)
+	return nil
+}
+
+// requireSiteEntryAccess enforces site scope plus .own ownership on a single
+// entry/expense/draft. Holding only ownPerm and targeting another subject's row
+// returns 404 (scope isolation), while lacking both permissions on siteID
+// returns 403.
+func requireSiteEntryAccess(c fiber.Ctx, siteID *string, ownerSubject string, fullPerm, ownPerm authorization.Permission) error {
+	if hasSitePermission(c, siteID, fullPerm) {
+		return nil
+	}
+	if identity.CheckerFromCtx(c) != nil && hasSitePermission(c, siteID, ownPerm) {
+		if ownerSubject == identity.Subject(c) {
+			return nil
+		}
+		return apierr.New(fiber.StatusNotFound, apierr.ExpenseNotFound, "expense not found")
+	}
+	return apierr.New(fiber.StatusForbidden, apierr.Forbidden, "insufficient permission")
+}
+
+func canAccessDraft(c fiber.Ctx, uploaderSubject string, siteID *string, fullPerm, ownPerm authorization.Permission) error {
+	if identity.CheckerFromCtx(c) != nil {
+		return requireSiteEntryAccess(c, siteID, uploaderSubject, fullPerm, ownPerm)
+	}
+	if uploaderSubject == identity.Subject(c) || identity.HasPermission(c, fullPerm) {
+		return nil
+	}
+	return apierr.New(fiber.StatusForbidden, apierr.Forbidden, "insufficient permissions")
+}
+
+func mergeUUIDSlices(a, b []uuid.UUID) []uuid.UUID {
+	seen := make(map[uuid.UUID]struct{}, len(a)+len(b))
+	out := make([]uuid.UUID, 0, len(a)+len(b))
+	for _, list := range [][]uuid.UUID{a, b} {
+		for _, id := range list {
+			if _, ok := seen[id]; ok {
+				continue
+			}
+			seen[id] = struct{}{}
+			out = append(out, id)
+		}
+	}
+	return out
 }
 
 func parseOptionalSiteID(raw string) (*uuid.UUID, error) {

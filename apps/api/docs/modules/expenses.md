@@ -41,11 +41,11 @@ Each organization owns its categories in `expenses.expense_categories` (migratio
   `409 expense_category_nature_locked` (extensible via `CategoryUsageChecker`).
 - **Six core-field toggles:** `counterparty`, `person`, `site`, `item_lines`,
   `attachment`, and `period`, each `required | optional | hidden`. Categories
-  store and validate all six toggles, while expense writes currently enforce
-  only `counterparty`, `site`, `item_lines`, and `attachment` (`400
-  expense_core_field_required` / `400 expense_core_field_hidden`). `person` is
-  enforced once parties add `person_party_id` (`#491`/`#493`), and `period` once
-  entries add the period (`#493`).
+  store, validate, and enforce all six toggles (`400
+  expense_core_field_required` / `400 expense_core_field_hidden`): `person` is
+  backed by `person_party_id` and `period` by `period_from` / `period_to`
+  (`00065_finance_entries.sql`), following the edit rules that keep older
+  entries editable unless hidden fields are explicitly supplied.
 - **Standard category mapping:** optional `standard_category_code` references the
   global read-only `expenses.standard_categories` catalog.
 - **Restaurant template:** `provisioning` seeds the 3-level restaurant template
@@ -286,13 +286,13 @@ Deprecated aliases: `GET|POST /api/v1/bank-accounts`, `PATCH /api/v1/bank-accoun
 registered to the same handlers for one release. They appear in the OpenAPI
 document with `deprecated: true` and `Deprecated` operation IDs. Remove them after the web release that uses `/accounts` and `/providers`.
 
-Route prefixes: the expenses handler registers `/api/v1/accounts` and
-`/api/v1/providers` (new) beside `/api/v1/expenses` and
-`/api/v1/expense-categories`, and still serves the deprecated
-`/api/v1/bank-accounts` and `/api/v1/receivers` prefixes (see
-`expensesRoutePrefixes` in `internal/httpapi/routes.go`). Any reverse proxy or
-split-process routing outside this repository must send the two new prefixes to
-the same process as `/api/v1/expenses`.
+Route prefixes: the expenses handler registers `/api/v1/entries`,
+`/api/v1/transfers`, `/api/v1/accounts`, `/api/v1/money-accounts`, and
+`/api/v1/providers` beside `/api/v1/expenses` and `/api/v1/expense-categories`,
+and still serves the deprecated `/api/v1/bank-accounts` and `/api/v1/receivers`
+prefixes (see `expensesRoutePrefixes` in `internal/httpapi/routes.go`). Any
+reverse proxy or split-process routing outside this repository must send all of
+those prefixes to the same process as `/api/v1/expenses`.
 
 Error codes: `account_not_found`, `account_fields_required`,
 `account_invalid_holder_subject`, `account_invalid_account_ref`,
@@ -342,9 +342,62 @@ linked to their deduplicated holder parties (`holder_party_id`):
   `expenses.accounts`. `DeriveBalance(opening, movements)` computes
   `opening + in + incoming_transfer + adjustment - out - outgoing_transfer -
   active_payments`, excluding drafts, voids, and uncleared cheques.
-  `AccountMovementReader` (`ListAccountMovements(ctx, accountID)`) defines the
-  port that `#493` (entries/transfers) and `#494` (payments) will implement;
-  until then, no balance field is exposed on API responses.
+  `PostgresStore` implements `AccountMovementReader` for `transfer`,
+  `opening`, and `adjustment` entries (`in`, `out`, drafts, and voids are
+  excluded until `#494` adds money-movement payments); no balance field is
+  exposed on API responses yet.
+
+## Unified entries, transfers, allocations, and `.own` permissions (`00065_finance_entries.sql`)
+
+Migration `00065_finance_entries.sql` evolves `expenses.expenses` and
+`expenses.expense_lines` in place into the unified M1 money-entry model while
+keeping the existing table and constraint names, preserving every existing
+UUID as `type = 'out'`, and backfilling `counterparty_party_id = provider_id`
+when a matching party exists:
+
+- **Types & instants:** User entry types are `in`, `out`, and `transfer`;
+  schema-only system types (`opening`, `adjustment`, `reversal`) are reserved for
+  system processes. `/api/v1/entries` creates only `in`/`out` (`transfer` -> `400
+  entry_use_transfers`; system/invalid types -> `400 entry_type_not_allowed`).
+  Opposite-direction entries (`sales`+`out`, `cost_of_sales`+`in`) represent
+  refunds or corrections. `/entries` and `/transfers` accept `occurred_at` strictly
+  as RFC 3339 instants with offset (stored in UTC `timestamptz`; date-only values
+  return `400 invalid_date`). On `Entry` responses, `status` is `record_status`
+  (`draft`/`posted`/`void`) and payment progress is exposed as `payment_status`.
+- **Transfers (`/api/v1/transfers`):** Records `type = 'transfer'` between two
+  distinct active organization money accounts with `nil` category, counterparty,
+  person, site, lines, and allocations (`400 entry_transfer_invalid`). Requires
+  `finance.transfers.record` on both accounts' sites (or org scope when an
+  account has `site_id = NULL`). Editing or voiding a transfer via `/entries/:id`
+  also requires `finance.transfers.record` on both accounts.
+- **Lines, allocations & org overhead:** Lines support optional `category_id`
+  (locking that category's nature via `isCategoryInUseTx`), `site_id`, and
+  per-line `allocations` (`expenses.entry_allocations`). Allocation sets (at entry
+  or line level) must sum to `10000` basis points, use distinct existing sites,
+  and pass write permission on every allocated site (`400 entry_allocation_invalid`).
+  Entries with entry-level allocations must keep `site_id = NULL` and are
+  visible only to org-scoped grants. Updating an entry requires
+  `expected_version` (`400 invalid_body` if missing, `409 expense_version_conflict`
+  if stale), refuses changing `type` after posting (`400 entry_type_immutable`),
+  replaces allocation sets whole, and records full diffs in `expense_revisions`.
+- **Legacy `/api/v1/expenses` isolation:** `/api/v1/expenses*`, its drafts,
+  exports, and account/provider summaries read and mutate `type = 'out'` rows
+  only (non-`out` entries return `404`), and legacy writes setting `provider_id`
+  also populate `counterparty_party_id`. Party display names are batch-resolved
+  through `PartyReader.PartyNames` without joining `parties.*`.
+- **Permissions & cross-module `Describer`:** `finance.entries.read` implies
+  `finance.entries.read.own`; `finance.entries.write` implies `read` and
+  `finance.entries.write.own`; `finance.entries.void` is separate and required on
+  all void endpoints. Cashiers receive `read.own` + `write.own` (no `void`, no
+  `transfers.record`) and receive `404` when targeting another user's entry or
+  draft in their permitted site. `PostgresStore` implements `refs.Describer`
+  (registered as `"finance"` for `entry`, `expense`, and `document`), failing
+  closed without authorization, enforcing site scope + `.own`, and masking
+  payroll entries unless the caller holds `people.payroll.read` or
+  `people.manage`.
+
+Error codes added in `00065`: `entry_use_transfers`, `entry_type_not_allowed`,
+`entry_transfer_invalid`, `entry_allocation_invalid`, and `entry_type_immutable`.
 
 ## Export
 

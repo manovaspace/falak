@@ -210,13 +210,15 @@ func decodeFieldToggles(raw json.RawMessage) (CoreFieldToggles, error) {
 	return toggles, nil
 }
 
-// CoreFieldPresence captures whether each currently enforced core field was
-// supplied on an expense write request.
+// CoreFieldPresence captures whether each core field was supplied on an entry or
+// expense write request.
 type CoreFieldPresence struct {
 	Counterparty bool
+	Person       bool
 	Site         bool
 	ItemLines    bool
 	Attachment   bool
+	Period       bool
 }
 
 // CoreFieldValidationError reports a core field missing when required or
@@ -233,23 +235,20 @@ func (e *CoreFieldValidationError) Error() string {
 	return fmt.Sprintf("core field %q is hidden by this category", e.Field)
 }
 
-// ValidateCategoryCoreFields enforces a category's currently backed core-field
-// toggles against the fields supplied on an expense create or draft post.
+// ValidateCategoryCoreFields enforces all 6 category core-field toggles
+// against the fields supplied on an entry/expense create or draft post.
 func ValidateCategoryCoreFields(toggles CoreFieldToggles, presence CoreFieldPresence) error {
 	return validateCategoryCoreFields(toggles, presence, presence)
 }
 
 // ValidateCategoryCoreFieldsUpdate enforces a category's core-field toggles on
-// an expense edit: required checks the field's value after the edit, while
+// an entry/expense edit: required checks the field's value after the edit, while
 // hidden refuses a field only when the request sets it to a value.
 func ValidateCategoryCoreFieldsUpdate(toggles CoreFieldToggles, after, set CoreFieldPresence) error {
 	return validateCategoryCoreFields(toggles, after, set)
 }
 
 func validateCategoryCoreFields(toggles CoreFieldToggles, requiredPresence, hiddenPresence CoreFieldPresence) error {
-	// Only counterparty, site, item_lines, and attachment are enforced on writes.
-	// person is enforced once parties add person_party_id (#491/#493), and
-	// period once entries add the period (#493).
 	checks := []struct {
 		name           string
 		mode           CoreFieldMode
@@ -257,9 +256,11 @@ func validateCategoryCoreFields(toggles CoreFieldToggles, requiredPresence, hidd
 		presentForHide bool
 	}{
 		{"counterparty", toggles.Counterparty, requiredPresence.Counterparty, hiddenPresence.Counterparty},
+		{"person", toggles.Person, requiredPresence.Person, hiddenPresence.Person},
 		{"site", toggles.Site, requiredPresence.Site, hiddenPresence.Site},
 		{"item_lines", toggles.ItemLines, requiredPresence.ItemLines, hiddenPresence.ItemLines},
 		{"attachment", toggles.Attachment, requiredPresence.Attachment, hiddenPresence.Attachment},
+		{"period", toggles.Period, requiredPresence.Period, hiddenPresence.Period},
 	}
 	for _, check := range checks {
 		switch check.mode {

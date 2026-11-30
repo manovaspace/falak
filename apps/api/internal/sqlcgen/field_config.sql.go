@@ -12,6 +12,20 @@ import (
 	"github.com/google/uuid"
 )
 
+const deleteEntryLevelAllocations = `-- name: DeleteEntryLevelAllocations :exec
+DELETE FROM expenses.entry_allocations WHERE org_id=$1 AND entry_id=$2 AND line_id IS NULL
+`
+
+type DeleteEntryLevelAllocationsParams struct {
+	OrgID   uuid.UUID
+	EntryID uuid.UUID
+}
+
+func (q *Queries) DeleteEntryLevelAllocations(ctx context.Context, arg DeleteEntryLevelAllocationsParams) error {
+	_, err := q.db.ExecContext(ctx, deleteEntryLevelAllocations, arg.OrgID, arg.EntryID)
+	return err
+}
+
 const deleteExpenseLines = `-- name: DeleteExpenseLines :exec
 DELETE FROM expenses.expense_lines WHERE org_id=$1 AND expense_id=$2
 `
@@ -59,9 +73,35 @@ func (q *Queries) GetOrgFieldConfig(ctx context.Context, orgID uuid.UUID) (Inven
 	return i, err
 }
 
+const insertEntryAllocation = `-- name: InsertEntryAllocation :exec
+INSERT INTO expenses.entry_allocations(id,org_id,entry_id,line_id,site_id,basis_points)
+VALUES($1,$2,$3,$4,$5,$6)
+`
+
+type InsertEntryAllocationParams struct {
+	ID          uuid.UUID
+	OrgID       uuid.UUID
+	EntryID     uuid.UUID
+	LineID      uuid.NullUUID
+	SiteID      uuid.UUID
+	BasisPoints int32
+}
+
+func (q *Queries) InsertEntryAllocation(ctx context.Context, arg InsertEntryAllocationParams) error {
+	_, err := q.db.ExecContext(ctx, insertEntryAllocation,
+		arg.ID,
+		arg.OrgID,
+		arg.EntryID,
+		arg.LineID,
+		arg.SiteID,
+		arg.BasisPoints,
+	)
+	return err
+}
+
 const insertExpenseLine = `-- name: InsertExpenseLine :exec
-INSERT INTO expenses.expense_lines(id,org_id,expense_id,item_id,description,quantity,unit_price,total_price,extras)
-VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)
+INSERT INTO expenses.expense_lines(id,org_id,expense_id,item_id,category_id,site_id,description,quantity,unit_price,total_price,extras)
+VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
 `
 
 type InsertExpenseLineParams struct {
@@ -69,6 +109,8 @@ type InsertExpenseLineParams struct {
 	OrgID       uuid.UUID
 	ExpenseID   uuid.UUID
 	ItemID      uuid.NullUUID
+	CategoryID  uuid.NullUUID
+	SiteID      uuid.NullUUID
 	Description string
 	Quantity    string
 	UnitPrice   string
@@ -82,6 +124,8 @@ func (q *Queries) InsertExpenseLine(ctx context.Context, arg InsertExpenseLinePa
 		arg.OrgID,
 		arg.ExpenseID,
 		arg.ItemID,
+		arg.CategoryID,
+		arg.SiteID,
 		arg.Description,
 		arg.Quantity,
 		arg.UnitPrice,
@@ -91,8 +135,55 @@ func (q *Queries) InsertExpenseLine(ctx context.Context, arg InsertExpenseLinePa
 	return err
 }
 
+const listEntryAllocations = `-- name: ListEntryAllocations :many
+SELECT id,entry_id,line_id,site_id,basis_points
+FROM expenses.entry_allocations WHERE org_id=$1 AND entry_id=$2 ORDER BY line_id NULLS FIRST,site_id,id
+`
+
+type ListEntryAllocationsParams struct {
+	OrgID   uuid.UUID
+	EntryID uuid.UUID
+}
+
+type ListEntryAllocationsRow struct {
+	ID          uuid.UUID
+	EntryID     uuid.UUID
+	LineID      uuid.NullUUID
+	SiteID      uuid.UUID
+	BasisPoints int32
+}
+
+func (q *Queries) ListEntryAllocations(ctx context.Context, arg ListEntryAllocationsParams) ([]ListEntryAllocationsRow, error) {
+	rows, err := q.db.QueryContext(ctx, listEntryAllocations, arg.OrgID, arg.EntryID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListEntryAllocationsRow
+	for rows.Next() {
+		var i ListEntryAllocationsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.EntryID,
+			&i.LineID,
+			&i.SiteID,
+			&i.BasisPoints,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listExpenseLines = `-- name: ListExpenseLines :many
-SELECT id,expense_id,item_id,description,quantity::text,unit_price::text,total_price::text,extras
+SELECT id,expense_id,item_id,category_id,site_id,description,quantity::text,unit_price::text,total_price::text,extras
 FROM expenses.expense_lines WHERE org_id=$1 AND expense_id=$2 ORDER BY created_at,id
 `
 
@@ -105,6 +196,8 @@ type ListExpenseLinesRow struct {
 	ID          uuid.UUID
 	ExpenseID   uuid.UUID
 	ItemID      uuid.NullUUID
+	CategoryID  uuid.NullUUID
+	SiteID      uuid.NullUUID
 	Description string
 	Quantity    string
 	UnitPrice   string
@@ -125,6 +218,8 @@ func (q *Queries) ListExpenseLines(ctx context.Context, arg ListExpenseLinesPara
 			&i.ID,
 			&i.ExpenseID,
 			&i.ItemID,
+			&i.CategoryID,
+			&i.SiteID,
 			&i.Description,
 			&i.Quantity,
 			&i.UnitPrice,

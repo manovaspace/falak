@@ -627,7 +627,7 @@ func (h Handler) createDraft(c fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
-	if err := requireSitePermission(c, uuidText(patch.siteID), identity.PermFinanceEntriesWrite); err != nil {
+	if err := requireSiteAnyPermission(c, uuidText(patch.siteID), identity.PermFinanceEntriesWrite, identity.PermFinanceEntriesWriteOwn); err != nil {
 		return err
 	}
 	if err := h.validateSiteExists(c.Context(), patch.siteID); err != nil {
@@ -701,15 +701,20 @@ func (h Handler) listDrafts(c fiber.Ctx) error {
 	if err != nil {
 		return apierr.New(fiber.StatusBadRequest, apierr.InvalidPagination, err.Error())
 	}
-	scope, err := siteScopeFor(c, identity.PermFinanceEntriesRead)
+	scope, err := entryReadScopeFor(c, identity.PermFinanceEntriesRead, identity.PermFinanceEntriesReadOwn)
 	if err != nil {
 		return err
 	}
 	mine := strings.EqualFold(strings.TrimSpace(c.Query("mine")), "true")
 	staleOnly := strings.EqualFold(strings.TrimSpace(c.Query("stale")), "true")
-	canReadAll := identity.HasPermission(c, identity.PermFinanceEntriesRead) || (scope.Restrict && len(scope.SiteIDs) > 0)
+	authorOnly := mine
+	if identity.CheckerFromCtx(c) == nil && !identity.HasPermission(c, identity.PermFinanceEntriesRead) {
+		authorOnly = true
+	} else if identity.CheckerFromCtx(c) != nil && scope.Restrict && len(scope.SiteIDs) == 0 {
+		authorOnly = true
+	}
 	items, total, err := h.Store.ListDrafts(c.Context(), DraftListFilter{
-		AuthorOnly: mine || !canReadAll,
+		AuthorOnly: authorOnly,
 		Author:     identity.Subject(c),
 		StaleOnly:  staleOnly,
 		SiteScope:  scope,
@@ -741,8 +746,8 @@ func (h Handler) getDraft(c fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
-	if !canAccessDraft(c, draft.UploaderSubject, draft.SiteID, identity.PermFinanceEntriesRead) {
-		return apierr.New(fiber.StatusForbidden, apierr.Forbidden, "insufficient permissions")
+	if err := canAccessDraft(c, draft.UploaderSubject, draft.SiteID, identity.PermFinanceEntriesRead, identity.PermFinanceEntriesReadOwn); err != nil {
+		return err
 	}
 	return c.JSON(draft)
 }
@@ -752,8 +757,8 @@ func (h Handler) downloadDraftFile(c fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
-	if !canAccessDraft(c, draft.UploaderSubject, draft.SiteID, identity.PermFinanceEntriesRead) {
-		return apierr.New(fiber.StatusForbidden, apierr.Forbidden, "insufficient permissions")
+	if err := canAccessDraft(c, draft.UploaderSubject, draft.SiteID, identity.PermFinanceEntriesRead, identity.PermFinanceEntriesReadOwn); err != nil {
+		return err
 	}
 	if key == nil {
 		return apierr.New(fiber.StatusNotFound, apierr.ExpenseFileNotFound, "expense draft has no file")
@@ -780,8 +785,8 @@ func (h Handler) updateDraft(c fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
-	if !canAccessDraft(c, existing.UploaderSubject, existing.SiteID, identity.PermFinanceEntriesWrite) {
-		return apierr.New(fiber.StatusForbidden, apierr.Forbidden, "insufficient permissions")
+	if err := canAccessDraft(c, existing.UploaderSubject, existing.SiteID, identity.PermFinanceEntriesWrite, identity.PermFinanceEntriesWriteOwn); err != nil {
+		return err
 	}
 	patch, err := h.parseDraftPatch(c)
 	if err != nil {
@@ -789,7 +794,7 @@ func (h Handler) updateDraft(c fiber.Ctx) error {
 	}
 	if patch.hasSiteID {
 		if !sameOptionalUUID(existing.SiteID, uuidText(patch.siteID)) {
-			if err := requireSitePermission(c, uuidText(patch.siteID), identity.PermFinanceEntriesWrite); err != nil {
+			if err := requireSiteAnyPermission(c, uuidText(patch.siteID), identity.PermFinanceEntriesWrite, identity.PermFinanceEntriesWriteOwn); err != nil {
 				return err
 			}
 		}
@@ -924,7 +929,7 @@ func (h Handler) postDraft(c fiber.Ctx) error {
 				}
 				replayed, _, loadErr := h.Store.Expense(c.Context(), storedID)
 				if loadErr == nil {
-					if err := requireSitePermission(c, replayed.SiteID, identity.PermFinanceEntriesWrite); err != nil {
+					if err := requireSiteEntryAccess(c, replayed.SiteID, replayed.UploaderSubject, identity.PermFinanceEntriesWrite, identity.PermFinanceEntriesWriteOwn); err != nil {
 						return err
 					}
 					return c.JSON(replayed)
@@ -936,7 +941,7 @@ func (h Handler) postDraft(c fiber.Ctx) error {
 	if err != nil {
 		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to load expense draft")
 	}
-	if err := requireSitePermission(c, existing.SiteID, identity.PermFinanceEntriesWrite); err != nil {
+	if err := canAccessDraft(c, existing.UploaderSubject, existing.SiteID, identity.PermFinanceEntriesWrite, identity.PermFinanceEntriesWriteOwn); err != nil {
 		return err
 	}
 
@@ -1059,7 +1064,7 @@ func (h Handler) postDraft(c fiber.Ctx) error {
 		}
 	}
 	if !sameOptionalUUID(existing.SiteID, uuidText(siteID)) {
-		if err := requireSitePermission(c, uuidText(siteID), identity.PermFinanceEntriesWrite); err != nil {
+		if err := requireSiteAnyPermission(c, uuidText(siteID), identity.PermFinanceEntriesWrite, identity.PermFinanceEntriesWriteOwn); err != nil {
 			return err
 		}
 	}
@@ -1190,8 +1195,8 @@ func (h Handler) deleteDraft(c fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
-	if !canAccessDraft(c, existing.UploaderSubject, existing.SiteID, identity.PermFinanceEntriesWrite) {
-		return apierr.New(fiber.StatusForbidden, apierr.Forbidden, "insufficient permissions")
+	if err := canAccessDraft(c, existing.UploaderSubject, existing.SiteID, identity.PermFinanceEntriesWrite, identity.PermFinanceEntriesWriteOwn); err != nil {
+		return err
 	}
 	deletedKey, err := h.Store.DeleteDraft(c.Context(), id, identity.Subject(c))
 	if err != nil {

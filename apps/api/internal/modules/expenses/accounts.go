@@ -59,7 +59,7 @@ func (h Handler) getAccount(c fiber.Ctx) error {
 	if err != nil {
 		return apierr.New(fiber.StatusBadRequest, apierr.InvalidID, "invalid account ID")
 	}
-	scope, err := siteScopeFor(c, identity.PermFinanceEntriesRead)
+	scope, err := entryReadScopeFor(c, identity.PermFinanceEntriesRead, identity.PermFinanceEntriesReadOwn)
 	if err != nil {
 		return err
 	}

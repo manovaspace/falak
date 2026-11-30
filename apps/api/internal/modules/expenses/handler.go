@@ -71,45 +71,59 @@ type Expense struct {
 	IsOverdue              bool      `json:"is_overdue"`
 	Payments               []Payment `json:"payments,omitempty"`
 
-	Quantity         *string        `json:"quantity,omitempty"`
-	QuantityUnit     *string        `json:"quantity_unit,omitempty"`
-	Notes            *string        `json:"notes,omitempty"`
-	Extras           map[string]any `json:"extras,omitempty"`
-	Lines            []ExpenseLine  `json:"lines,omitempty"`
-	PurchaseAt       time.Time      `json:"purchase_at"`
-	UploaderSubject  string         `json:"uploader_subject"`
-	UploaderName     string         `json:"uploader_name"`
-	OriginalFilename *string        `json:"original_filename"`
-	MediaType        *string        `json:"media_type"`
-	FileSize         *int64         `json:"file_size"`
-	CreatedAt        time.Time      `json:"created_at"`
-	VoidedAt         *time.Time     `json:"voided_at,omitempty"`
-	VoidedBySubject  *string        `json:"voided_by_subject,omitempty"`
-	VoidReason       *string        `json:"void_reason,omitempty"`
+	Quantity                 *string        `json:"quantity,omitempty"`
+	QuantityUnit             *string        `json:"quantity_unit,omitempty"`
+	Notes                    *string        `json:"notes,omitempty"`
+	Extras                   map[string]any `json:"extras,omitempty"`
+	Lines                    []ExpenseLine  `json:"lines,omitempty"`
+	PurchaseAt               time.Time      `json:"purchase_at"`
+	UploaderSubject          string         `json:"uploader_subject"`
+	UploaderName             string         `json:"uploader_name"`
+	OriginalFilename         *string        `json:"original_filename"`
+	MediaType                *string        `json:"media_type"`
+	FileSize                 *int64         `json:"file_size"`
+	CreatedAt                time.Time      `json:"created_at"`
+	VoidedAt                 *time.Time     `json:"voided_at,omitempty"`
+	VoidedBySubject          *string        `json:"voided_by_subject,omitempty"`
+	VoidReason               *string        `json:"void_reason,omitempty"`
+	hasEntryLevelAllocations bool
 }
 
-// ExpenseLine is one relational line item on an expense. The table exists for
-// every organization; the capability flag only changes whether writes accept
-// lines (ADR-053).
+// ExpenseLine is one relational line item on an entry or expense. The table
+// exists for every organization; the capability flag only changes whether writes
+// accept lines (ADR-053).
 type ExpenseLine struct {
-	ID          string         `json:"id"`
-	ExpenseID   string         `json:"expense_id,omitempty"`
-	ItemID      *string        `json:"item_id,omitempty"`
-	Description string         `json:"description"`
-	Quantity    float64        `json:"quantity"`
-	UnitPrice   float64        `json:"unit_price"`
-	TotalPrice  float64        `json:"total_price"`
-	Extras      map[string]any `json:"extras,omitempty"`
+	ID          string            `json:"id"`
+	ExpenseID   string            `json:"expense_id,omitempty"`
+	ItemID      *string           `json:"item_id,omitempty"`
+	CategoryID  *string           `json:"category_id,omitempty"`
+	SiteID      *string           `json:"site_id,omitempty"`
+	Description string            `json:"description"`
+	Quantity    float64           `json:"quantity"`
+	UnitPrice   float64           `json:"unit_price"`
+	TotalPrice  float64           `json:"total_price"`
+	Extras      map[string]any    `json:"extras,omitempty"`
+	Allocations []EntryAllocation `json:"allocations,omitempty"`
 }
 
 func (h Handler) RegisterRoutes(api fiber.Router) {
-	read := h.Auth.MiddlewareAnyScopedAcrossSites(nil, identity.PermFinanceEntriesRead)
-	listRead := h.Auth.MiddlewareAnyScopedAcrossSites(expenseQuerySiteScopes, identity.PermFinanceEntriesRead)
-	write := h.Auth.MiddlewareAnyScopedAcrossSites(nil, identity.PermFinanceEntriesWrite)
+	read := h.Auth.MiddlewareAnyScopedAcrossSites(nil, identity.PermFinanceEntriesRead, identity.PermFinanceEntriesReadOwn)
+	listRead := h.Auth.MiddlewareAnyScopedAcrossSites(expenseQuerySiteScopes, identity.PermFinanceEntriesRead, identity.PermFinanceEntriesReadOwn)
+	write := h.Auth.MiddlewareAnyScopedAcrossSites(nil, identity.PermFinanceEntriesWrite, identity.PermFinanceEntriesWriteOwn)
+	voidEntry := h.Auth.MiddlewareAnyScopedAcrossSites(nil, identity.PermFinanceEntriesVoid)
+	transferWrite := h.Auth.MiddlewareAnyScopedAcrossSites(nil, identity.PermFinanceTransfersRecord)
 	exportCSV := h.Auth.MiddlewareAnyScopedAcrossSites(expenseQuerySiteScopes, identity.PermFinanceEntriesExport)
 	pay := h.Auth.MiddlewareAnyScopedAcrossSites(nil, identity.PermFinancePaymentsRecord)
 	historyRead := h.Auth.MiddlewareAnyScopedAcrossSites(nil, identity.PermFinanceHistoryRead)
 	historyRestore := h.Auth.MiddlewareAnyScopedAcrossSites(nil, identity.PermFinanceHistoryRestore)
+
+	api.Get("/entries", listRead, h.listEntries)
+	api.Post("/entries", write, h.createEntry)
+	api.Get("/entries/:id", read, h.getEntry)
+	api.Put("/entries/:id", write, h.updateEntry)
+	api.Patch("/entries/:id", write, h.updateEntry)
+	api.Post("/entries/:id/void", voidEntry, h.voidEntry)
+	api.Post("/transfers", transferWrite, h.createTransfer)
 
 	api.Get("/expense-categories", read, h.categories)
 	api.Post("/expense-categories", h.Auth.Middleware(identity.PermFinanceCategoriesManage), h.createCategory)
@@ -136,7 +150,7 @@ func (h Handler) RegisterRoutes(api fiber.Router) {
 	api.Get("/expenses/:id/revisions", historyRead, h.listRevisions)
 	api.Get("/expenses/:id/revisions/:revision", historyRead, h.getRevision)
 	api.Post("/expenses/:id/revisions/:revision/restore", historyRestore, h.restoreRevision)
-	api.Post("/expenses/:id/void", write, h.voidExpense)
+	api.Post("/expenses/:id/void", voidEntry, h.voidExpense)
 	api.Get("/expenses/:id/file", read, h.download)
 	api.Get("/expenses/:id", read, h.get)
 	api.Put("/expenses/:id", write, h.update)
@@ -212,7 +226,7 @@ func (h Handler) create(c fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
-	if err := requireSitePermission(c, uuidText(siteID), identity.PermFinanceEntriesWrite); err != nil {
+	if err := requireSiteAnyPermission(c, uuidText(siteID), identity.PermFinanceEntriesWrite, identity.PermFinanceEntriesWriteOwn); err != nil {
 		return err
 	}
 	if err := h.validateSiteExists(c.Context(), siteID); err != nil {
@@ -369,7 +383,7 @@ func (h Handler) list(c fiber.Ctx) error {
 	if err != nil {
 		return apierr.New(fiber.StatusBadRequest, apierr.InvalidPagination, err.Error())
 	}
-	scope, err := siteScopeFor(c, identity.PermFinanceEntriesRead)
+	scope, err := entryReadScopeFor(c, identity.PermFinanceEntriesRead, identity.PermFinanceEntriesReadOwn)
 	if err != nil {
 		return err
 	}
@@ -720,7 +734,7 @@ func (h Handler) get(c fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
-	if err := requireSitePermission(c, item.SiteID, identity.PermFinanceEntriesRead); err != nil {
+	if err := requireSiteEntryAccess(c, item.SiteID, item.UploaderSubject, identity.PermFinanceEntriesRead, identity.PermFinanceEntriesReadOwn); err != nil {
 		return err
 	}
 	return c.JSON(item)
@@ -745,7 +759,7 @@ func (h Handler) download(c fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
-	if err := requireSitePermission(c, item.SiteID, identity.PermFinanceEntriesRead); err != nil {
+	if err := requireSiteEntryAccess(c, item.SiteID, item.UploaderSubject, identity.PermFinanceEntriesRead, identity.PermFinanceEntriesReadOwn); err != nil {
 		return err
 	}
 	if key == nil {
@@ -801,7 +815,7 @@ func (h Handler) update(c fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
-	if err := requireSitePermission(c, current.SiteID, identity.PermFinanceEntriesWrite); err != nil {
+	if err := requireSiteEntryAccess(c, current.SiteID, current.UploaderSubject, identity.PermFinanceEntriesWrite, identity.PermFinanceEntriesWriteOwn); err != nil {
 		return err
 	}
 	if current.RecordStatus == "void" {
@@ -950,13 +964,16 @@ func (h Handler) update(c fiber.Ctx) error {
 			return err
 		}
 		if !sameOptionalUUID(current.SiteID, uuidText(siteID)) {
-			if err := requireSitePermission(c, uuidText(siteID), identity.PermFinanceEntriesWrite); err != nil {
+			if err := requireSiteAnyPermission(c, uuidText(siteID), identity.PermFinanceEntriesWrite, identity.PermFinanceEntriesWriteOwn); err != nil {
 				return err
 			}
 		}
 		if err := h.validateSiteExists(c.Context(), siteID); err != nil {
 			return err
 		}
+	}
+	if setSiteID && siteID != nil && current.hasEntryLevelAllocations {
+		return apierr.New(fiber.StatusBadRequest, apierr.EntryAllocationInvalid, "cannot combine site_id with entry-level allocations")
 	}
 	effectiveProvider := current.ProviderID != nil && *current.ProviderID != ""
 	if setProvider {
@@ -1030,7 +1047,7 @@ func (h Handler) voidExpense(c fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
-	if err := requireSitePermission(c, current.SiteID, identity.PermFinanceEntriesWrite); err != nil {
+	if err := requireSitePermission(c, current.SiteID, identity.PermFinanceEntriesVoid); err != nil {
 		return err
 	}
 	if current.RecordStatus == "void" {
@@ -1052,10 +1069,15 @@ func (h Handler) voidExpense(c fiber.Ctx) error {
 }
 
 func (h Handler) exportCSV(c fiber.Ctx) error {
-	scope, err := siteScopeFor(c, identity.PermFinanceEntriesExport)
+	exportScope, err := siteScopeFor(c, identity.PermFinanceEntriesExport)
 	if err != nil {
 		return err
 	}
+	readScope, err := entryReadScopeFor(c, identity.PermFinanceEntriesRead, identity.PermFinanceEntriesReadOwn)
+	if err != nil {
+		return err
+	}
+	scope := intersectExportAndReadScope(exportScope, readScope)
 	where, args, _, err := expenseFilters(c)
 	if err != nil {
 		return err
@@ -1458,6 +1480,9 @@ func (h Handler) restoreRevision(c fiber.Ctx) error {
 	edit, err := updateFromSnapshot(snapshot)
 	if err != nil {
 		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to restore expense revision")
+	}
+	if _, hasCounterparty := target.Snapshot["counterparty_party_id"]; !hasCounterparty && edit.ProviderID != nil {
+		edit.SetCounterpartyPartyID = false
 	}
 	if !sameOptionalUUID(current.SiteID, uuidText(edit.SiteID)) {
 		if err := requireSitePermission(c, uuidText(edit.SiteID), identity.PermFinanceHistoryRestore); err != nil {

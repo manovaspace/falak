@@ -4,6 +4,13 @@ export type ClientOptions = {
     baseUrl: `${string}://${string}` | `${string}://${string}` | `${string}://${string}` | (string & {});
 };
 
+export type EntryPage = {
+    items: Array<Entry>;
+    page: number;
+    page_size: number;
+    total: number;
+};
+
 export type ExpensePage = {
     items: Array<Expense>;
     page: number;
@@ -104,7 +111,7 @@ export type ErrorEnvelope = {
     /**
      * Stable machine code. Clients branch on this value. The message field is English text for logs, not for display.
      */
-    error: 'access_not_assigned' | 'account_fields_required' | 'account_invalid_account_ref' | 'account_invalid_holder_subject' | 'account_not_found' | 'account_rename_forbidden' | 'account_unavailable' | 'admin_assignment_forbidden' | 'admin_role_forbidden' | 'asset_required' | 'asset_too_large' | 'assignment_not_found' | 'authentication_required' | 'branding_asset_not_found' | 'category_inactive' | 'category_not_found' | 'color_low_contrast' | 'conflict' | 'current_password_invalid' | 'date_range_required' | 'display_name_required' | 'duplicate_code' | 'expense_category_exists' | 'expense_category_id_required' | 'expense_category_invalid_field_toggles' | 'expense_category_invalid_nature' | 'expense_category_invalid_parent' | 'expense_category_invalid_standard_code' | 'expense_category_max_depth' | 'expense_category_nature_locked' | 'expense_category_not_found' | 'expense_category_unavailable' | 'expense_core_field_hidden' | 'expense_core_field_required' | 'expense_field_config_invalid' | 'expense_file_not_found' | 'expense_has_active_payments' | 'expense_invalid_account_id' | 'expense_invalid_category_id' | 'expense_invalid_extras' | 'expense_invalid_lines' | 'expense_invalid_notes' | 'expense_invalid_provider_id' | 'expense_invalid_title' | 'expense_line_invalid' | 'expense_line_item_unavailable' | 'expense_lines_disabled' | 'expense_not_found' | 'expense_revision_not_found' | 'expense_total_below_paid' | 'expense_version_conflict' | 'expense_voided' | 'file_required' | 'file_too_large' | 'forbidden' | 'gone' | 'google_already_linked' | 'google_cancelled' | 'google_email_mismatch' | 'google_failed' | 'google_identity_taken' | 'google_not_allowed' | 'icon_not_square' | 'insufficient_stock' | 'internal_authentication_required' | 'internal_error' | 'invalid_access_state' | 'invalid_action' | 'invalid_amount' | 'invalid_asset_kind' | 'invalid_assignment' | 'invalid_body' | 'invalid_branding' | 'invalid_color' | 'invalid_contact' | 'invalid_cursor' | 'invalid_date' | 'invalid_date_range' | 'invalid_display_name' | 'invalid_file' | 'invalid_filter' | 'invalid_has_movements' | 'invalid_id' | 'invalid_idempotency_key' | 'invalid_image' | 'invalid_invite' | 'invalid_is_active' | 'invalid_limits' | 'invalid_module' | 'invalid_module_request' | 'invalid_name' | 'invalid_optional_field' | 'invalid_org' | 'invalid_org_id' | 'invalid_pagination' | 'invalid_people_record' | 'invalid_quantity' | 'invalid_query' | 'invalid_reason' | 'invalid_reason_type' | 'invalid_recent_limit' | 'invalid_request' | 'invalid_role' | 'invalid_scope' | 'invalid_site_type' | 'invalid_sort' | 'invalid_status' | 'invalid_subject' | 'invalid_summary_interval' | 'invalid_svg' | 'invalid_tier' | 'invalid_timezone' | 'invalid_token' | 'invite_expired' | 'invite_invalid' | 'invite_needs_password' | 'item_logo_not_found' | 'item_not_found' | 'last_admin' | 'last_owner' | 'last_sign_in_method' | 'location_not_found' | 'membership_removed' | 'membership_suspended' | 'method_not_allowed' | 'module_in_plan' | 'module_not_enabled' | 'module_not_found' | 'module_not_in_plan' | 'money_account_currency_locked' | 'money_account_holder_party_required' | 'money_account_invalid_currency' | 'money_account_invalid_field' | 'money_account_invalid_kind' | 'money_account_kind_locked' | 'money_account_not_found' | 'money_account_site_required' | 'money_account_tip_box_exists' | 'money_account_tip_box_invalid' | 'name_required' | 'no_password_identifier' | 'no_subscription' | 'not_found' | 'not_owner' | 'note_too_long' | 'optional_field_required' | 'org_id_required' | 'org_not_provisioned' | 'org_required' | 'org_suspended' | 'owner_contact_invalid' | 'party_already_linked' | 'party_engagement_not_found' | 'party_invalid_engagement_type' | 'party_invalid_kind' | 'party_invalid_payment_kind' | 'party_invalid_role' | 'party_merge_conflict' | 'party_not_found' | 'party_payment_detail_inactive' | 'party_payment_detail_not_found' | 'party_revision_not_found' | 'party_subject_already_linked' | 'password_too_short' | 'pattern_required' | 'payload_too_large' | 'payment_account_required' | 'payment_actor_required' | 'payment_already_voided' | 'payment_exceeds_expense_total' | 'payment_exceeds_remaining' | 'payment_idempotency_key_conflict' | 'payment_invalid_idempotency_key' | 'payment_invalid_method' | 'payment_invalid_note' | 'payment_invalid_reference' | 'payment_not_found' | 'period_closed' | 'permission_required' | 'plan_limit_reached' | 'plan_not_found' | 'primary_required' | 'provider_fields_required' | 'provider_invalid_description' | 'provider_invalid_phone' | 'provider_not_found' | 'provider_unavailable' | 'rate_limited' | 'reason_required' | 'reference_conflict' | 'request_already_resolved' | 'request_exists' | 'request_failed' | 'request_id_reused' | 'request_not_found' | 'role_escalation' | 'role_exists' | 'role_in_use' | 'role_not_found' | 'role_required' | 'scope_id_required' | 'scope_type_required' | 'service_unavailable' | 'session_expired' | 'sign_up_disabled' | 'site_has_active_locations' | 'site_not_found' | 'slug_taken' | 'state_expired' | 'storage_mismatch' | 'subject_required' | 'subjects_required' | 'subscription_expired' | 'subscription_suspended' | 'summary_range_too_large' | 'system_role' | 'tenant_not_found' | 'tenant_provision_incomplete' | 'too_many_scopes' | 'too_many_subjects' | 'unknown_optional_field' | 'unknown_permission' | 'unreadable_asset' | 'unsupported_asset_type' | 'unsupported_file_type' | 'unsupported_media_type' | 'upstream_unavailable' | 'user_not_found' | 'user_state_conflict' | 'version_conflict' | 'workspace_full';
+    error: 'access_not_assigned' | 'account_fields_required' | 'account_invalid_account_ref' | 'account_invalid_holder_subject' | 'account_not_found' | 'account_rename_forbidden' | 'account_unavailable' | 'admin_assignment_forbidden' | 'admin_role_forbidden' | 'asset_required' | 'asset_too_large' | 'assignment_not_found' | 'authentication_required' | 'branding_asset_not_found' | 'category_inactive' | 'category_not_found' | 'color_low_contrast' | 'conflict' | 'current_password_invalid' | 'date_range_required' | 'display_name_required' | 'duplicate_code' | 'entry_allocation_invalid' | 'entry_transfer_invalid' | 'entry_type_immutable' | 'entry_type_not_allowed' | 'entry_use_transfers' | 'expense_category_exists' | 'expense_category_id_required' | 'expense_category_invalid_field_toggles' | 'expense_category_invalid_nature' | 'expense_category_invalid_parent' | 'expense_category_invalid_standard_code' | 'expense_category_max_depth' | 'expense_category_nature_locked' | 'expense_category_not_found' | 'expense_category_unavailable' | 'expense_core_field_hidden' | 'expense_core_field_required' | 'expense_field_config_invalid' | 'expense_file_not_found' | 'expense_has_active_payments' | 'expense_invalid_account_id' | 'expense_invalid_category_id' | 'expense_invalid_extras' | 'expense_invalid_lines' | 'expense_invalid_notes' | 'expense_invalid_provider_id' | 'expense_invalid_title' | 'expense_line_invalid' | 'expense_line_item_unavailable' | 'expense_lines_disabled' | 'expense_not_found' | 'expense_revision_not_found' | 'expense_total_below_paid' | 'expense_version_conflict' | 'expense_voided' | 'file_required' | 'file_too_large' | 'forbidden' | 'gone' | 'google_already_linked' | 'google_cancelled' | 'google_email_mismatch' | 'google_failed' | 'google_identity_taken' | 'google_not_allowed' | 'icon_not_square' | 'insufficient_stock' | 'internal_authentication_required' | 'internal_error' | 'invalid_access_state' | 'invalid_action' | 'invalid_amount' | 'invalid_asset_kind' | 'invalid_assignment' | 'invalid_body' | 'invalid_branding' | 'invalid_color' | 'invalid_contact' | 'invalid_cursor' | 'invalid_date' | 'invalid_date_range' | 'invalid_display_name' | 'invalid_file' | 'invalid_filter' | 'invalid_has_movements' | 'invalid_id' | 'invalid_idempotency_key' | 'invalid_image' | 'invalid_invite' | 'invalid_is_active' | 'invalid_limits' | 'invalid_module' | 'invalid_module_request' | 'invalid_name' | 'invalid_optional_field' | 'invalid_org' | 'invalid_org_id' | 'invalid_pagination' | 'invalid_people_record' | 'invalid_quantity' | 'invalid_query' | 'invalid_reason' | 'invalid_reason_type' | 'invalid_recent_limit' | 'invalid_request' | 'invalid_role' | 'invalid_scope' | 'invalid_site_type' | 'invalid_sort' | 'invalid_status' | 'invalid_subject' | 'invalid_summary_interval' | 'invalid_svg' | 'invalid_tier' | 'invalid_timezone' | 'invalid_token' | 'invite_expired' | 'invite_invalid' | 'invite_needs_password' | 'item_logo_not_found' | 'item_not_found' | 'last_admin' | 'last_owner' | 'last_sign_in_method' | 'location_not_found' | 'membership_removed' | 'membership_suspended' | 'method_not_allowed' | 'module_in_plan' | 'module_not_enabled' | 'module_not_found' | 'module_not_in_plan' | 'money_account_currency_locked' | 'money_account_holder_party_required' | 'money_account_invalid_currency' | 'money_account_invalid_field' | 'money_account_invalid_kind' | 'money_account_kind_locked' | 'money_account_not_found' | 'money_account_site_required' | 'money_account_tip_box_exists' | 'money_account_tip_box_invalid' | 'name_required' | 'no_password_identifier' | 'no_subscription' | 'not_found' | 'not_owner' | 'note_too_long' | 'optional_field_required' | 'org_id_required' | 'org_not_provisioned' | 'org_required' | 'org_suspended' | 'owner_contact_invalid' | 'party_already_linked' | 'party_engagement_not_found' | 'party_invalid_engagement_type' | 'party_invalid_kind' | 'party_invalid_payment_kind' | 'party_invalid_role' | 'party_merge_conflict' | 'party_not_found' | 'party_payment_detail_inactive' | 'party_payment_detail_not_found' | 'party_revision_not_found' | 'party_subject_already_linked' | 'password_too_short' | 'pattern_required' | 'payload_too_large' | 'payment_account_required' | 'payment_actor_required' | 'payment_already_voided' | 'payment_exceeds_expense_total' | 'payment_exceeds_remaining' | 'payment_idempotency_key_conflict' | 'payment_invalid_idempotency_key' | 'payment_invalid_method' | 'payment_invalid_note' | 'payment_invalid_reference' | 'payment_not_found' | 'period_closed' | 'permission_required' | 'plan_limit_reached' | 'plan_not_found' | 'primary_required' | 'provider_fields_required' | 'provider_invalid_description' | 'provider_invalid_phone' | 'provider_not_found' | 'provider_unavailable' | 'rate_limited' | 'reason_required' | 'reference_conflict' | 'request_already_resolved' | 'request_exists' | 'request_failed' | 'request_id_reused' | 'request_not_found' | 'role_escalation' | 'role_exists' | 'role_in_use' | 'role_not_found' | 'role_required' | 'scope_id_required' | 'scope_type_required' | 'service_unavailable' | 'session_expired' | 'sign_up_disabled' | 'site_has_active_locations' | 'site_not_found' | 'slug_taken' | 'state_expired' | 'storage_mismatch' | 'subject_required' | 'subjects_required' | 'subscription_expired' | 'subscription_suspended' | 'summary_range_too_large' | 'system_role' | 'tenant_not_found' | 'tenant_provision_incomplete' | 'too_many_scopes' | 'too_many_subjects' | 'unknown_optional_field' | 'unknown_permission' | 'unreadable_asset' | 'unsupported_asset_type' | 'unsupported_file_type' | 'unsupported_media_type' | 'upstream_unavailable' | 'user_not_found' | 'user_state_conflict' | 'version_conflict' | 'workspace_full';
     message: string;
     requestId: string;
     timestamp: string;
@@ -554,10 +561,184 @@ export type ExpenseLine = {
      * Inventory item resolved through the inventory port
      */
     item_id?: string | null;
+    /**
+     * Optional line-level category overriding the entry category
+     */
+    category_id?: string | null;
+    /**
+     * Optional line-level site override
+     */
+    site_id?: string | null;
     description: string;
     quantity: number;
     unit_price: number;
     total_price: number;
+    extras?: {
+        [key: string]: unknown;
+    };
+    allocations?: Array<EntryAllocation>;
+};
+
+export type EntryType = 'in' | 'out' | 'transfer' | 'opening' | 'adjustment' | 'reversal';
+
+export type EntryAllocation = {
+    id?: string;
+    site_id: string;
+    site_name?: string | null;
+    basis_points: number;
+};
+
+export type Entry = {
+    id: string;
+    type: EntryType;
+    version: number;
+    status: 'draft' | 'posted' | 'void';
+    payment_status: 'unpaid' | 'partial' | 'paid';
+    record_status: 'draft' | 'posted' | 'void';
+    title?: string | null;
+    category_id?: string | null;
+    category_name_fa?: string | null;
+    category_name_en?: string | null;
+    nature?: string | null;
+    currency_code: string;
+    currency_label: string;
+    denomination_code: string;
+    entered_amount: string;
+    amount_minor_units: string;
+    amount_paid_units: string;
+    amount_remaining_units: string;
+    quantity?: string | null;
+    quantity_unit?: 'kg' | 'g' | 'l' | 'ml' | 'count' | 'pack' | null;
+    notes?: string | null;
+    occurred_at: string;
+    purchase_at: string;
+    /**
+     * YYYY-MM-DD
+     */
+    period_from?: string | null;
+    /**
+     * YYYY-MM-DD
+     */
+    period_to?: string | null;
+    /**
+     * YYYY-MM-DD
+     */
+    due_on?: string | null;
+    account_id?: string | null;
+    account_name?: string | null;
+    money_account_id?: string | null;
+    money_account_name?: string | null;
+    to_money_account_id?: string | null;
+    to_money_account_name?: string | null;
+    provider_id?: string | null;
+    provider_name?: string | null;
+    counterparty_party_id?: string | null;
+    counterparty_name?: string | null;
+    person_party_id?: string | null;
+    person_name?: string | null;
+    site_id?: string | null;
+    source_module?: string | null;
+    source_type?: string | null;
+    source_id?: string | null;
+    source_version?: string | null;
+    extras?: {
+        [key: string]: unknown;
+    };
+    lines?: Array<ExpenseLine>;
+    allocations?: Array<EntryAllocation>;
+    payments?: Array<ExpensePayment>;
+    recorded_by_subject: string;
+    recorded_by_name: string;
+    uploader_subject: string;
+    uploader_name: string;
+    original_filename?: string | null;
+    media_type?: string | null;
+    file_size?: number | null;
+    recorded_at: string;
+    created_at: string;
+    voided_at?: string | null;
+    voided_by_subject?: string | null;
+    void_reason?: string | null;
+};
+
+export type EntryLineInput = {
+    item_id?: string | null;
+    category_id?: string | null;
+    site_id?: string | null;
+    description: string;
+    quantity?: number;
+    unit_price?: number;
+    total_price?: number;
+    extras?: {
+        [key: string]: unknown;
+    };
+    allocations?: Array<EntryAllocation>;
+};
+
+export type EntryCreate = {
+    type: 'in' | 'out';
+    category_id: string;
+    amount: string;
+    title?: string | null;
+    quantity?: string | null;
+    quantity_unit?: string | null;
+    notes?: string | null;
+    occurred_at?: string | null;
+    period_from?: string | null;
+    period_to?: string | null;
+    due_on?: string | null;
+    account_id?: string | null;
+    money_account_id?: string | null;
+    provider_id?: string | null;
+    counterparty_party_id?: string | null;
+    person_party_id?: string | null;
+    site_id?: string | null;
+    extras?: {
+        [key: string]: unknown;
+    };
+    lines?: Array<EntryLineInput>;
+    allocations?: Array<EntryAllocation>;
+};
+
+export type EntryUpdate = {
+    expected_version: number;
+    type?: string;
+    category_id?: string;
+    amount?: string;
+    title?: string | null;
+    quantity?: string | null;
+    quantity_unit?: string | null;
+    notes?: string | null;
+    occurred_at?: string | null;
+    period_from?: string | null;
+    period_to?: string | null;
+    due_on?: string | null;
+    account_id?: string | null;
+    money_account_id?: string | null;
+    to_money_account_id?: string | null;
+    provider_id?: string | null;
+    counterparty_party_id?: string | null;
+    person_party_id?: string | null;
+    site_id?: string | null;
+    extras?: {
+        [key: string]: unknown;
+    };
+    lines?: Array<EntryLineInput>;
+    allocations?: Array<EntryAllocation>;
+};
+
+export type EntryVoidRequest = {
+    expected_version?: number;
+    reason?: string;
+};
+
+export type TransferCreate = {
+    money_account_id: string;
+    to_money_account_id: string;
+    amount: string;
+    occurred_at?: string | null;
+    title?: string | null;
+    notes?: string | null;
     extras?: {
         [key: string]: unknown;
     };
@@ -4566,6 +4747,323 @@ export type SaveExpenseFieldConfigResponses = {
 };
 
 export type SaveExpenseFieldConfigResponse = SaveExpenseFieldConfigResponses[keyof SaveExpenseFieldConfigResponses];
+
+export type ListEntriesData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * One-based page number; defaults to 1.
+         */
+        page?: number;
+        /**
+         * Page size; defaults to 50 and is capped at 100.
+         */
+        page_size?: number;
+        /**
+         * Case-insensitive literal substring search, up to 200 characters.
+         */
+        q?: string;
+        type?: EntryType;
+        nature?: 'sales' | 'cost_of_sales' | 'staff' | 'operating' | 'other_income' | 'tax' | 'assets' | 'owner' | 'financing' | 'held_for_others';
+        status?: string;
+        payment_status?: 'unpaid' | 'partial' | 'paid' | 'overdue';
+        sort?: 'newest' | 'oldest' | 'amount_desc' | 'amount_asc' | 'remaining_desc' | 'due_asc';
+        /**
+         * Filter by category UUID.
+         */
+        category_id?: string;
+        /**
+         * Filter by account UUID; only expenses paid from that account.
+         */
+        account_id?: string;
+        money_account_id?: string;
+        counterparty_party_id?: string;
+        /**
+         * Filter by provider UUID; only expenses paid to that provider.
+         */
+        provider_id?: string;
+        person_party_id?: string;
+        /**
+         * Filter by site UUID; only expenses belonging to that site.
+         */
+        site_id?: string;
+        source_module?: string;
+        /**
+         * Inclusive YYYY-MM-DD business date in Asia/Tehran or RFC3339 instant.
+         */
+        from?: string;
+        /**
+         * RFC3339 instant is exclusive; date-only value includes the full Asia/Tehran day.
+         */
+        to?: string;
+    };
+    url: '/api/v1/entries';
+};
+
+export type ListEntriesErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type ListEntriesError = ListEntriesErrors[keyof ListEntriesErrors];
+
+export type ListEntriesResponses = {
+    /**
+     * Unified money entry page
+     */
+    200: EntryPage;
+};
+
+export type ListEntriesResponse = ListEntriesResponses[keyof ListEntriesResponses];
+
+export type CreateEntryData = {
+    body: EntryCreate;
+    path?: never;
+    query?: never;
+    url: '/api/v1/entries';
+};
+
+export type CreateEntryErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type CreateEntryError = CreateEntryErrors[keyof CreateEntryErrors];
+
+export type CreateEntryResponses = {
+    /**
+     * Created entry
+     */
+    201: Entry;
+};
+
+export type CreateEntryResponse = CreateEntryResponses[keyof CreateEntryResponses];
+
+export type GetEntryData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/entries/{id}';
+};
+
+export type GetEntryErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type GetEntryError = GetEntryErrors[keyof GetEntryErrors];
+
+export type GetEntryResponses = {
+    /**
+     * Entry detail
+     */
+    200: Entry;
+};
+
+export type GetEntryResponse = GetEntryResponses[keyof GetEntryResponses];
+
+export type PatchEntryData = {
+    body: EntryUpdate;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/entries/{id}';
+};
+
+export type PatchEntryErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    409: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type PatchEntryError = PatchEntryErrors[keyof PatchEntryErrors];
+
+export type PatchEntryResponses = {
+    /**
+     * Updated entry
+     */
+    200: Entry;
+};
+
+export type PatchEntryResponse = PatchEntryResponses[keyof PatchEntryResponses];
+
+export type UpdateEntryData = {
+    body: EntryUpdate;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/entries/{id}';
+};
+
+export type UpdateEntryErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    409: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type UpdateEntryError = UpdateEntryErrors[keyof UpdateEntryErrors];
+
+export type UpdateEntryResponses = {
+    /**
+     * Updated entry
+     */
+    200: Entry;
+};
+
+export type UpdateEntryResponse = UpdateEntryResponses[keyof UpdateEntryResponses];
+
+export type VoidEntryData = {
+    body?: EntryVoidRequest;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/entries/{id}/void';
+};
+
+export type VoidEntryErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    409: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type VoidEntryError = VoidEntryErrors[keyof VoidEntryErrors];
+
+export type VoidEntryResponses = {
+    /**
+     * Voided entry
+     */
+    200: Entry;
+};
+
+export type VoidEntryResponse = VoidEntryResponses[keyof VoidEntryResponses];
+
+export type CreateTransferData = {
+    body: TransferCreate;
+    path?: never;
+    query?: never;
+    url: '/api/v1/transfers';
+};
+
+export type CreateTransferErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type CreateTransferError = CreateTransferErrors[keyof CreateTransferErrors];
+
+export type CreateTransferResponses = {
+    /**
+     * Recorded transfer entry
+     */
+    201: Entry;
+};
+
+export type CreateTransferResponse = CreateTransferResponses[keyof CreateTransferResponses];
 
 export type ListExpensesData = {
     body?: never;

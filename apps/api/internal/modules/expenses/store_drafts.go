@@ -125,7 +125,7 @@ func (s *PostgresStore) applyDraftNames(ctx context.Context, items []ExpenseDraf
 
 func (s *PostgresStore) ListDrafts(ctx context.Context, filter DraftListFilter) ([]ExpenseDraft, int, error) {
 	orgID := tenancy.MustOrg(ctx)
-	conditions := []string{"r.org_id=$1", "r.record_status='draft'"}
+	conditions := []string{"r.org_id=$1", "r.record_status='draft'", "r.type='out'"}
 	args := []any{orgID}
 	if filter.AuthorOnly {
 		args = append(args, filter.Author)
@@ -135,12 +135,31 @@ func (s *PostgresStore) ListDrafts(ctx context.Context, filter DraftListFilter) 
 		conditions = append(conditions, "r.created_at < now() - interval '30 days'")
 	}
 	if filter.SiteScope.Restrict {
-		siteIDs := filter.SiteScope.SiteIDs
-		if siteIDs == nil {
-			siteIDs = []uuid.UUID{}
+		if filter.AuthorOnly {
+			if !filter.SiteScope.OwnAllSites {
+				merged := mergeUUIDSlices(filter.SiteScope.SiteIDs, filter.SiteScope.OwnSiteIDs)
+				args = append(args, merged)
+				conditions = append(conditions, fmt.Sprintf("r.site_id = ANY($%d::uuid[])", len(args)))
+			}
+		} else {
+			fullIDs := filter.SiteScope.SiteIDs
+			if fullIDs == nil {
+				fullIDs = []uuid.UUID{}
+			}
+			args = append(args, fullIDs)
+			cond := fmt.Sprintf("r.site_id = ANY($%d::uuid[])", len(args))
+			if filter.SiteScope.OwnerSubject != "" && (filter.SiteScope.OwnAllSites || len(filter.SiteScope.OwnSiteIDs) > 0) {
+				args = append(args, filter.SiteScope.OwnerSubject)
+				subjPos := len(args)
+				if filter.SiteScope.OwnAllSites {
+					cond = fmt.Sprintf("(%s OR r.uploader_subject=$%d)", cond, subjPos)
+				} else {
+					args = append(args, filter.SiteScope.OwnSiteIDs)
+					cond = fmt.Sprintf("(%s OR (r.site_id = ANY($%d::uuid[]) AND r.uploader_subject=$%d))", cond, len(args), subjPos)
+				}
+			}
+			conditions = append(conditions, cond)
 		}
-		args = append(args, siteIDs)
-		conditions = append(conditions, fmt.Sprintf("r.site_id = ANY($%d::uuid[])", len(args)))
 	}
 	where := " WHERE " + strings.Join(conditions, " AND ")
 
@@ -189,7 +208,7 @@ func (s *PostgresStore) Draft(ctx context.Context, id string) (ExpenseDraft, *st
 		return ExpenseDraft{}, nil, errInvalidExpenseID
 	}
 	orgID := tenancy.MustOrg(ctx)
-	item, key, err := scanDraft(s.db.QueryRowContext(ctx, draftSelect+` WHERE r.org_id=$1 AND r.id=$2 AND r.record_status='draft'`, orgID, id), time.Now().UTC())
+	item, key, err := scanDraft(s.db.QueryRowContext(ctx, draftSelect+` WHERE r.org_id=$1 AND r.id=$2 AND r.record_status='draft' AND r.type='out'`, orgID, id), time.Now().UTC())
 	if err == sql.ErrNoRows {
 		return ExpenseDraft{}, nil, ErrExpenseNotFound
 	}
@@ -234,6 +253,10 @@ func (s *PostgresStore) InsertDraft(ctx context.Context, insert DraftInsert) err
 	if err != nil {
 		return err
 	}
+	counterpartyID, err := s.counterpartyForProvider(ctx, providerID)
+	if err != nil {
+		return err
+	}
 	tx, err := database.BeginTx(ctx, s.db, nil)
 	if err != nil {
 		return err
@@ -246,21 +269,21 @@ func (s *PostgresStore) InsertDraft(ctx context.Context, insert DraftInsert) err
 		}
 	}
 	_, err = tx.ExecContext(ctx, `INSERT INTO expenses.expenses(
-		id, org_id, record_status, posted_at, title, category_id, currency_code, denomination_code,
+		id, org_id, type, record_status, posted_at, title, category_id, currency_code, denomination_code,
 		entered_amount, amount_minor_units, quantity, quantity_unit, notes, purchase_at, due_on,
-		account_id, provider_id, site_id, draft_paid_amount, draft_payment_method, draft_paid_at, draft_paid_all, draft_step,
+		account_id, provider_id, counterparty_party_id, site_id, draft_paid_amount, draft_payment_method, draft_paid_at, draft_paid_all, draft_step,
 		uploader_subject, original_filename, media_type, file_size, object_key, extras
 	) VALUES (
-		$1, $2, 'draft', NULL, $3, $4, 'IRR', 'toman',
+		$1, $2, 'out', 'draft', NULL, $3, $4, 'IRR', 'toman',
 		$5, $6, $7, $8, $9, $10, $11,
-		$12, $13, $14, $15, $16, $17, $18, $19,
-		$20, $21, $22, $23, $24, $25
+		$12, $13, $14, $15, $16, $17, $18, $19, $20,
+		$21, $22, $23, $24, $25, $26
 	)`,
 		draftID, orgID, nullString(insert.Title), categoryID,
 		nullString(insert.EnteredAmount), nullString(insert.AmountMinorUnits),
 		nullString(insert.Quantity), nullString(insert.QuantityUnit),
 		nullString(insert.Notes), nullTime(insert.PurchaseAt), nullTime(insert.DueOn),
-		accountID, providerID, siteID,
+		accountID, providerID, counterpartyID, siteID,
 		nullString(insert.PaidAmount), nullString(insert.PaymentMethod), nullTime(insert.PaidAt),
 		insert.PaidAll, insert.Step,
 		insert.UploaderSubject, nullString(insert.OriginalFilename), nullString(insert.MediaType),
@@ -279,6 +302,14 @@ func (s *PostgresStore) InsertDraft(ctx context.Context, insert DraftInsert) err
 
 func (s *PostgresStore) UpdateDraft(ctx context.Context, update DraftUpdate) (*string, error) {
 	orgID := tenancy.MustOrg(ctx)
+	var draftCounterparty uuid.NullUUID
+	if update.SetProviderID && update.ProviderID != nil {
+		var cpErr error
+		draftCounterparty, cpErr = s.counterpartyForProvider(ctx, uuid.NullUUID{UUID: *update.ProviderID, Valid: true})
+		if cpErr != nil {
+			return nil, cpErr
+		}
+	}
 	tx, err := database.BeginTx(ctx, s.db, nil)
 	if err != nil {
 		return nil, err
@@ -287,7 +318,7 @@ func (s *PostgresStore) UpdateDraft(ctx context.Context, update DraftUpdate) (*s
 
 	var oldKey sql.NullString
 	var oldSize sql.NullInt64
-	if err := tx.QueryRowContext(ctx, `SELECT object_key, file_size FROM expenses.expenses WHERE org_id=$1 AND id=$2 AND record_status='draft' FOR UPDATE`, orgID, update.ID).Scan(&oldKey, &oldSize); err != nil {
+	if err := tx.QueryRowContext(ctx, `SELECT object_key, file_size FROM expenses.expenses WHERE org_id=$1 AND id=$2 AND record_status='draft' AND type='out' FOR UPDATE`, orgID, update.ID).Scan(&oldKey, &oldSize); err != nil {
 		if err == sql.ErrNoRows {
 			return nil, ErrExpenseNotFound
 		}
@@ -336,6 +367,7 @@ func (s *PostgresStore) UpdateDraft(ctx context.Context, update DraftUpdate) (*s
 	}
 	if update.SetProviderID {
 		addSet("provider_id", optionalUUIDArg(update.ProviderID))
+		addSet("counterparty_party_id", draftCounterparty)
 	}
 	if update.SetSiteID {
 		addSet("site_id", optionalUUIDArg(update.SiteID))
@@ -369,7 +401,7 @@ func (s *PostgresStore) UpdateDraft(ctx context.Context, update DraftUpdate) (*s
 		addSet("object_key", nullString(update.ObjectKey))
 	}
 	sets = append(sets, "updated_at=now()")
-	sqlStmt := `UPDATE expenses.expenses SET ` + strings.Join(sets, ",") + ` WHERE org_id=$1 AND id=$2 AND record_status='draft'`
+	sqlStmt := `UPDATE expenses.expenses SET ` + strings.Join(sets, ",") + ` WHERE org_id=$1 AND id=$2 AND record_status='draft' AND type='out'`
 	if _, err := tx.ExecContext(ctx, sqlStmt, args...); err != nil {
 		return nil, err
 	}
@@ -392,30 +424,38 @@ func (s *PostgresStore) UpdateDraft(ctx context.Context, update DraftUpdate) (*s
 
 func (s *PostgresStore) PostDraft(ctx context.Context, post DraftPost) error {
 	orgID := tenancy.MustOrg(ctx)
+	extras, err := encodeExpenseExtras(post.Extras)
+	if err != nil {
+		return err
+	}
+	var provNull uuid.NullUUID
+	if post.ProviderID != nil {
+		provNull = uuid.NullUUID{UUID: *post.ProviderID, Valid: true}
+	}
+	counterparty, err := s.counterpartyForProvider(ctx, provNull)
+	if err != nil {
+		return err
+	}
 	tx, err := database.BeginTx(ctx, s.db, nil)
 	if err != nil {
 		return err
 	}
 	defer func() { _ = tx.Rollback() }()
 
-	var recordStatus string
-	if err := tx.QueryRowContext(ctx, `SELECT record_status FROM expenses.expenses WHERE org_id=$1 AND id=$2 FOR UPDATE`, orgID, post.ID).Scan(&recordStatus); err != nil {
+	var recordStatus, entryType string
+	if err := tx.QueryRowContext(ctx, `SELECT record_status, type FROM expenses.expenses WHERE org_id=$1 AND id=$2 FOR UPDATE`, orgID, post.ID).Scan(&recordStatus, &entryType); err != nil {
 		if err == sql.ErrNoRows {
 			return ErrExpenseNotFound
 		}
 		return err
 	}
-	if recordStatus != "draft" {
+	if recordStatus != "draft" || entryType != "out" {
 		return ErrExpenseNotFound
 	}
 	if err := s.isPeriodClosed(ctx, orgID, post.PurchaseAt); err != nil {
 		return err
 	}
 	if err := s.admitExpenseTx(ctx, tx, orgID, nil); err != nil {
-		return err
-	}
-	extras, err := encodeExpenseExtras(post.Extras)
-	if err != nil {
 		return err
 	}
 	_, err = tx.ExecContext(ctx, `UPDATE expenses.expenses SET
@@ -433,22 +473,23 @@ func (s *PostgresStore) PostDraft(ctx context.Context, post DraftPost) error {
 		due_on=$11,
 		account_id=$12,
 		provider_id=$13,
-		site_id=$14,
-		extras=$15,
-		creation_key=$16,
-		creation_hash=$17,
+		counterparty_party_id=$14,
+		site_id=$15,
+		extras=$16,
+		creation_key=$17,
+		creation_hash=$18,
 		draft_paid_amount=NULL,
 		draft_payment_method=NULL,
 		draft_paid_at=NULL,
 		draft_paid_all=false,
 		draft_step=0,
 		updated_at=now()
-	WHERE org_id=$1 AND id=$2 AND record_status='draft'`,
+	WHERE org_id=$1 AND id=$2 AND record_status='draft' AND type='out'`,
 		orgID, post.ID, nullString(post.Title), post.CategoryID,
 		post.EnteredAmount, post.AmountMinorUnits,
 		nullString(post.Quantity), nullString(post.QuantityUnit),
 		nullString(post.Notes), post.PurchaseAt, nullTime(post.DueOn),
-		optionalUUIDArg(post.AccountID), optionalUUIDArg(post.ProviderID), optionalUUIDArg(post.SiteID),
+		optionalUUIDArg(post.AccountID), optionalUUIDArg(post.ProviderID), counterparty, optionalUUIDArg(post.SiteID),
 		extras, nullString(post.CreationKey), nullString(post.CreationHash),
 	)
 	if err != nil {
@@ -513,7 +554,7 @@ func (s *PostgresStore) DeleteDraft(ctx context.Context, id uuid.UUID, actor str
 		uploaderSubject                                               string
 		createdAt, updatedAt                                          time.Time
 	)
-	err = tx.QueryRowContext(ctx, `SELECT title, category_id::text, entered_amount::text, uploader_subject, original_filename, object_key, created_at, updated_at FROM expenses.expenses WHERE org_id=$1 AND id=$2 AND record_status='draft' FOR UPDATE`, orgID, id).Scan(
+	err = tx.QueryRowContext(ctx, `SELECT title, category_id::text, entered_amount::text, uploader_subject, original_filename, object_key, created_at, updated_at FROM expenses.expenses WHERE org_id=$1 AND id=$2 AND record_status='draft' AND type='out' FOR UPDATE`, orgID, id).Scan(
 		&title, &categoryID, &enteredAmount, &uploaderSubject, &originalFilename, &objectKey, &createdAt, &updatedAt,
 	)
 	if err == sql.ErrNoRows {
@@ -541,7 +582,7 @@ func (s *PostgresStore) DeleteDraft(ctx context.Context, id uuid.UUID, actor str
 	); err != nil {
 		return nil, err
 	}
-	if _, err := tx.ExecContext(ctx, `DELETE FROM expenses.expenses WHERE org_id=$1 AND id=$2 AND record_status='draft'`, orgID, id); err != nil {
+	if _, err := tx.ExecContext(ctx, `DELETE FROM expenses.expenses WHERE org_id=$1 AND id=$2 AND record_status='draft' AND type='out'`, orgID, id); err != nil {
 		return nil, err
 	}
 	if err := tx.Commit(); err != nil {
