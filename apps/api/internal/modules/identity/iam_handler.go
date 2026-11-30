@@ -24,6 +24,7 @@ func RegisterIAM(app fiber.Router, authenticator Authenticator, repository Repos
 	iam.Get("/permissions", authenticator.Middleware(PermIAMRolesRead), repository.ListPermissions)
 	iam.Get("/roles", authenticator.Middleware(PermIAMRolesRead), repository.ListRoles)
 	iam.Post("/roles", authenticator.Middleware(PermIAMRolesManage), repository.CreateRole)
+	iam.Post("/roles/:key/clone", authenticator.Middleware(PermIAMRolesManage), repository.CloneRole)
 	iam.Patch("/roles/:key", authenticator.Middleware(PermIAMRolesManage), repository.UpdateRole)
 	iam.Delete("/roles/:key", authenticator.Middleware(PermIAMRolesManage), repository.DeleteRole)
 	iam.Get("/assignments", authenticator.Middleware(PermIAMRolesRead), repository.ListRoleAssignments)
@@ -77,6 +78,11 @@ type roleInput struct {
 	Key         string   `json:"key"`
 	Name        string   `json:"name"`
 	Permissions []string `json:"permissions"`
+}
+
+type roleCloneInput struct {
+	Key  string `json:"key"`
+	Name string `json:"name"`
 }
 
 type rolePatch struct {
@@ -226,6 +232,50 @@ func (r Repository) CreateRole(c fiber.Ctx) error {
 	return c.Status(fiber.StatusCreated).JSON(iamRole(definition))
 }
 
+// CloneRole creates a custom role from an existing role template or custom
+// role. The caller must be able to grant every cloned permission and hold
+// users.admins.manage when the source role is privileged.
+func (r Repository) CloneRole(c fiber.Ctx) error {
+	sourceKey := strings.TrimSpace(c.Params("key"))
+	if sourceKey == "" || len(sourceKey) > 64 {
+		return middleware.RespondError(c, fiber.StatusNotFound, apierr.RoleNotFound, "role not found")
+	}
+	var request roleCloneInput
+	if err := c.Bind().Body(&request); err != nil {
+		return middleware.RespondError(c, fiber.StatusBadRequest, apierr.InvalidRole, "role body is invalid")
+	}
+	roles, err := r.Store.ListRoleDefinitions(c.Context())
+	if err != nil {
+		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to load roles")
+	}
+	source, found := findRoleDefinition(roles, sourceKey)
+	if !found {
+		return middleware.RespondError(c, fiber.StatusNotFound, apierr.RoleNotFound, "role not found")
+	}
+	key, name, permissions, err := normalizeRole(request.Key, request.Name, permissionsToStrings(source.Permissions))
+	if err != nil {
+		return middleware.RespondFailure(c, err)
+	}
+	if _, exists := findRoleDefinition(roles, key); exists {
+		return middleware.RespondError(c, fiber.StatusConflict, apierr.RoleExists, "a role with this key already exists")
+	}
+	definition := RoleDefinition{Key: key, Name: name, Permissions: permissions}
+	rolesWithClone := replaceRoleDefinition(roles, definition)
+	if err := requirePrivilegedGrant(c, roles, sourceKey); err != nil {
+		return middleware.RespondFailure(c, err)
+	}
+	if err := r.requireCanGrant(c, rolesWithClone, key, "", ""); err != nil {
+		return middleware.RespondFailure(c, err)
+	}
+	if err := requirePrivilegedGrant(c, rolesWithClone, key); err != nil {
+		return middleware.RespondFailure(c, err)
+	}
+	if err := r.Store.CloneRoleDefinition(c.Context(), sourceKey, definition, Subject(c)); err != nil {
+		return roleWriteError(c, err)
+	}
+	return c.Status(fiber.StatusCreated).JSON(iamRole(definition))
+}
+
 // UpdateRole changes a custom role. System roles are immutable.
 func (r Repository) UpdateRole(c fiber.Ctx) error {
 	var request rolePatch
@@ -289,13 +339,64 @@ func (r Repository) UpdateRole(c fiber.Ctx) error {
 	return c.JSON(iamRole(definition))
 }
 
-// DeleteRole removes an unassigned custom role.
+// DeleteRole removes a custom role. Without move_to, an assigned role is
+// refused with 409 role_in_use. With move_to, holders are atomically reassigned
+// to the target role before the custom role is deleted.
 func (r Repository) DeleteRole(c fiber.Ctx) error {
 	key := strings.TrimSpace(c.Params("key"))
 	if key == "" || len(key) > 64 {
 		return middleware.RespondError(c, fiber.StatusNotFound, apierr.RoleNotFound, "role not found")
 	}
-	if err := r.Store.DeleteRoleDefinition(c.Context(), key, Subject(c)); err != nil {
+	moveTo := strings.TrimSpace(c.Query("move_to"))
+	if moveTo == "" && len(c.Body()) > 0 {
+		var body struct {
+			MoveTo string `json:"move_to"`
+		}
+		if err := c.Bind().Body(&body); err != nil {
+			return middleware.RespondError(c, fiber.StatusBadRequest, apierr.InvalidRole, "role body is invalid")
+		}
+		moveTo = strings.TrimSpace(body.MoveTo)
+	}
+	if moveTo == "" {
+		if err := r.Store.DeleteRoleDefinition(c.Context(), key, Subject(c)); err != nil {
+			return roleWriteError(c, err)
+		}
+		return c.SendStatus(fiber.StatusNoContent)
+	}
+	if len(moveTo) > 64 {
+		return middleware.RespondError(c, fiber.StatusNotFound, apierr.RoleNotFound, "role not found")
+	}
+	if moveTo == key {
+		return middleware.RespondError(c, fiber.StatusBadRequest, apierr.InvalidRole, "target role must differ from deleted role")
+	}
+	roles, err := r.Store.ListRoleDefinitions(c.Context())
+	if err != nil {
+		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to load roles")
+	}
+	source, found := findRoleDefinition(roles, key)
+	if !found {
+		return middleware.RespondError(c, fiber.StatusNotFound, apierr.RoleNotFound, "role not found")
+	}
+	if source.System {
+		return middleware.RespondError(c, fiber.StatusConflict, apierr.SystemRole, "system roles cannot be changed")
+	}
+	if _, found := findRoleDefinition(roles, moveTo); !found {
+		return middleware.RespondError(c, fiber.StatusNotFound, apierr.RoleNotFound, "role not found")
+	}
+	if err := requirePrivilegedGrant(c, roles, key); err != nil {
+		return middleware.RespondFailure(c, err)
+	}
+	if err := requirePrivilegedGrant(c, roles, moveTo); err != nil {
+		return middleware.RespondFailure(c, err)
+	}
+	if err := r.requireCanGrant(c, roles, moveTo, "", ""); err != nil {
+		return middleware.RespondFailure(c, err)
+	}
+	if err := r.Store.DeleteRoleDefinitionWithMove(c.Context(), key, moveTo, Subject(c)); err != nil {
+		var failure *middleware.Failure
+		if errors.As(err, &failure) {
+			return middleware.RespondFailure(c, err)
+		}
 		return roleWriteError(c, err)
 	}
 	return c.SendStatus(fiber.StatusNoContent)
@@ -730,6 +831,15 @@ func normalizeRole(key, name string, rawPermissions []string) (string, string, [
 		return "", "", nil, &middleware.Failure{Status: fiber.StatusBadRequest, Code: apierr.InvalidRole, Message: "role is invalid"}
 	}
 	return key, name, permissions, nil
+}
+
+func findRoleDefinition(roles []RoleDefinition, key string) (RoleDefinition, bool) {
+	for _, role := range roles {
+		if role.Key == key {
+			return role, true
+		}
+	}
+	return RoleDefinition{}, false
 }
 
 func replaceRoleDefinition(roles []RoleDefinition, definition RoleDefinition) []RoleDefinition {

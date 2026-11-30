@@ -143,10 +143,13 @@ const (
 	RoleSystemAdmin = RoleDeveloper
 	// RoleOwner is Admin plus the ability to grant or revoke the Admin role.
 	// It has no other privilege difference from Admin.
-	RoleOwner      = authorization.Role("owner")
-	RoleAdmin      = authorization.Role("admin")
-	RoleSupervisor = authorization.Role("supervisor")
-	RoleStaff      = authorization.Role("staff")
+	RoleOwner       = authorization.Role("owner")
+	RoleAdmin       = authorization.Role("admin")
+	RoleSiteManager = authorization.Role("site_manager")
+	RoleAccountant  = authorization.Role("accountant")
+	RoleCashier     = authorization.Role("cashier")
+	RoleSupervisor  = authorization.Role("supervisor")
+	RoleStaff       = authorization.Role("staff")
 
 	// Granular permissions
 	PermInventoryCatalogManage = authorization.Permission("inventory.catalog.manage")
@@ -370,9 +373,9 @@ var adminRolePermissions = []authorization.Permission{
 	PermStructureSitesManage,
 }
 
-// systemRoleDefs are the five system roles seeded from code. Their grants are
-// the policy this product has always enforced; changing one here changes what
-// every organization receives at the next sync.
+// systemRoleDefs are the eight system roles seeded from code (developer is
+// Manova-only; the remaining seven are tenant restaurant templates). Changing
+// one here changes what every organization receives at the next sync.
 var systemRoleDefs = []authorization.RoleDef{
 	{
 		Key:    string(RoleDeveloper),
@@ -419,6 +422,48 @@ var systemRoleDefs = []authorization.RoleDef{
 		Key:         string(RoleAdmin),
 		System:      true,
 		Permissions: adminRolePermissions,
+	},
+	{
+		Key:    string(RoleSiteManager),
+		System: true,
+		Permissions: []authorization.Permission{
+			PermFinanceEntriesRead,
+			PermFinanceEntriesWrite,
+			PermFinancePaymentsRecord,
+			PermFinanceHistoryRead,
+			PermInventoryCatalogRead,
+			PermInventoryBalanceRead,
+			PermInventoryAdjust,
+			PermInventoryWrite,
+			PermMovementsReadAll,
+			PermIAMAssignmentsManage,
+			PermIAMRolesRead,
+			PermStructureSitesRead,
+		},
+	},
+	{
+		Key:    string(RoleAccountant),
+		System: true,
+		Permissions: []authorization.Permission{
+			PermFinanceEntriesRead,
+			PermFinanceEntriesWrite,
+			PermFinanceEntriesExport,
+			PermFinancePaymentsRecord,
+			PermFinanceCategoriesManage,
+			PermFinanceHistoryRead,
+			PermFinanceHistoryRestore,
+			PermReportsRead,
+			PermStructureSitesRead,
+		},
+	},
+	{
+		Key:    string(RoleCashier),
+		System: true,
+		Permissions: []authorization.Permission{
+			PermFinanceEntriesRead,
+			PermFinanceEntriesWrite,
+			PermStructureSitesRead,
+		},
 	},
 	{
 		Key:    string(RoleSupervisor),
@@ -499,7 +544,7 @@ func ValidateStartup(specs []PermissionSpec, roles []authorization.RoleDef, hand
 	return catalog, nil
 }
 
-// SystemRoles returns a copy of the five system role definitions. Role
+// SystemRoles returns a copy of the eight system role definitions. Role
 // definitions are seeded from code into every organization.
 func SystemRoles() []authorization.RoleDef {
 	roles := make([]authorization.RoleDef, len(systemRoleDefs))
@@ -602,8 +647,7 @@ func (a aliasingAuthorizer) AllowedScopes(ctx context.Context, p authorization.P
 }
 
 // PermissionsForRoles returns the sorted, deduplicated permissions granted by
-// the five system roles. It mirrors the legacy evaluator for the session
-// response.
+// the system roles. It mirrors the legacy evaluator for the session response.
 func PermissionsForRoles(roles []authorization.Role) []authorization.Permission {
 	byRole := make(map[string]map[authorization.Permission]struct{}, len(systemRoleDefs))
 	for _, role := range systemRoleDefs {

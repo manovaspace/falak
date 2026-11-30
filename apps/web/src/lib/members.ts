@@ -421,12 +421,15 @@ const SYSTEM_ROLE_LABEL_KEYS: ReadonlyMap<string, MessageKey> = new Map([
   ["owner", "roleOwner"],
   ["admin", "admin"],
   ["developer", "developer"],
+  ["site_manager", "roleSiteManager"],
+  ["accountant", "roleAccountant"],
+  ["cashier", "roleCashier"],
   ["supervisor", "supervisor"],
   ["staff", "staff"],
 ]);
 
 /**
- * The translated label key for one of the five system roles, matched on the
+ * The translated label key for one of the eight system roles, matched on the
  * trimmed, lower-cased key or name. Null for anything else, so a custom role
  * keeps its own name.
  */

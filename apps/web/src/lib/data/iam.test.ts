@@ -438,4 +438,49 @@ describe("OpsApiClient IAM operations", () => {
     assert.equal(url.searchParams.get("subject"), "sub-1");
     assert.equal(url.searchParams.get("page_size"), "20");
   });
+
+  it("clones a role through /iam/roles/{key}/clone", async () => {
+    const calls: Array<{ path: string; init?: RequestInit }> = [];
+    const api = client(
+      {
+        key: "night_cashier",
+        name: "Night cashier",
+        system: false,
+        permissions: [],
+      },
+      calls,
+    );
+
+    await api.cloneIamRole("cashier", {
+      key: "night_cashier",
+      name: "Night cashier",
+    });
+
+    assert.equal(calls[0]?.path, "/iam/roles/cashier/clone");
+    assert.equal(calls[0]?.init?.method, "POST");
+    const body = calls[0]?.init?.body;
+    assert.ok(body instanceof ArrayBuffer);
+    assert.deepEqual(JSON.parse(new TextDecoder().decode(body)), {
+      key: "night_cashier",
+      name: "Night cashier",
+    });
+  });
+
+  it("deletes a role with optional move_to query param", async () => {
+    const calls: Array<{ path: string; init?: RequestInit }> = [];
+    const api = new OpsApiClient(async (path, init) => {
+      calls.push({ path, init });
+      return new Response(null, { status: 204 });
+    });
+
+    await api.deleteIamRole("branch_cashier");
+    await api.deleteIamRole("branch_cashier", "cashier");
+
+    assert.equal(calls[0]?.path, "/iam/roles/branch_cashier");
+    assert.equal(calls[0]?.init?.method, "DELETE");
+    const url = new URL(`http://api.invalid${calls[1]?.path ?? ""}`);
+    assert.equal(url.pathname, "/iam/roles/branch_cashier");
+    assert.equal(url.searchParams.get("move_to"), "cashier");
+    assert.equal(calls[1]?.init?.method, "DELETE");
+  });
 });

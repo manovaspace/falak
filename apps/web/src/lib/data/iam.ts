@@ -8,6 +8,7 @@ import type {
   IamPermission,
   IamPermissionGroup,
   IamRole,
+  IamRoleCloneInput,
   IamRoleInput,
   RoleAssignmentScope,
 } from "@falak/core/api/generated";
@@ -280,6 +281,20 @@ export function useCreateIamRole() {
   });
 }
 
+export function useCloneIamRole() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      sourceKey,
+      input,
+    }: {
+      sourceKey: string;
+      input: IamRoleCloneInput;
+    }) => opsApi.cloneIamRole(sourceKey, input),
+    onSuccess: () => invalidateAccess(client),
+  });
+}
+
 export function useUpdateIamRole() {
   const client = useQueryClient();
   return useMutation({
@@ -295,7 +310,8 @@ export function useUpdateIamRole() {
 export function useDeleteIamRole() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (key: string) => opsApi.deleteIamRole(key),
+    mutationFn: ({ key, moveTo }: { key: string; moveTo?: string }) =>
+      opsApi.deleteIamRole(key, moveTo),
     onSuccess: () => invalidateAccess(client),
   });
 }

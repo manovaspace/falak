@@ -247,12 +247,12 @@ func TestIAMRoleAndAssignmentContract(t *testing.T) {
 	}
 
 	created := h.request(t, http.MethodPost, "/api/v1/iam/roles", "iam-admin", roleInput{
-		Key: "cashier", Name: "Cashier",
+		Key: "barista", Name: "Barista",
 		Permissions: []string{string(PermInventoryCatalogRead), string(PermReportsRead)},
 	})
 	iamStatus(t, created, http.StatusCreated)
 	createdRole := iamDecode[IAMRole](t, created)
-	if createdRole.Key != "cashier" || createdRole.System || len(createdRole.Permissions) != 2 {
+	if createdRole.Key != "barista" || createdRole.System || len(createdRole.Permissions) != 2 {
 		t.Fatalf("created role = %+v", createdRole)
 	}
 
@@ -271,27 +271,27 @@ func TestIAMRoleAndAssignmentContract(t *testing.T) {
 	})
 	iamCodeError(t, systemEdit, http.StatusConflict, "system_role")
 
-	updated := h.request(t, http.MethodPatch, "/api/v1/iam/roles/cashier", "iam-admin", rolePatch{
-		Name:        stringPointer("Head cashier"),
+	updated := h.request(t, http.MethodPatch, "/api/v1/iam/roles/barista", "iam-admin", rolePatch{
+		Name:        stringPointer("Head barista"),
 		Permissions: stringSlicePointer([]string{string(PermInventoryCatalogRead)}),
 	})
 	iamStatus(t, updated, http.StatusOK)
 	updatedRole := iamDecode[IAMRole](t, updated)
-	if updatedRole.Name != "Head cashier" || len(updatedRole.Permissions) != 1 {
+	if updatedRole.Name != "Head barista" || len(updatedRole.Permissions) != 1 {
 		t.Fatalf("updated role = %+v", updatedRole)
 	}
 
-	escalatingEdit := h.request(t, http.MethodPatch, "/api/v1/iam/roles/cashier", "iam-admin", rolePatch{
+	escalatingEdit := h.request(t, http.MethodPatch, "/api/v1/iam/roles/barista", "iam-admin", rolePatch{
 		Permissions: stringSlicePointer([]string{string(PermUsersAdminsManage)}),
 	})
 	iamCodeError(t, escalatingEdit, http.StatusForbidden, "role_escalation")
 
 	assigned := h.request(t, http.MethodPost, "/api/v1/iam/assignments", "iam-admin", assignmentInput{
-		Subject: "iam-target", Role: "cashier",
+		Subject: "iam-target", Role: "barista",
 	})
 	iamStatus(t, assigned, http.StatusCreated)
 	assignment := iamDecode[IAMAssignment](t, assigned)
-	if assignment.ID == "" || assignment.Subject != "iam-target" || assignment.Role != "cashier" || assignment.Scope != nil {
+	if assignment.ID == "" || assignment.Subject != "iam-target" || assignment.Role != "barista" || assignment.Scope != nil {
 		t.Fatalf("assignment = %+v", assignment)
 	}
 
@@ -302,14 +302,14 @@ func TestIAMRoleAndAssignmentContract(t *testing.T) {
 		t.Fatalf("assignments = %+v, want the created assignment", assignments)
 	}
 
-	inUse := h.request(t, http.MethodDelete, "/api/v1/iam/roles/cashier", "iam-admin", nil)
+	inUse := h.request(t, http.MethodDelete, "/api/v1/iam/roles/barista", "iam-admin", nil)
 	iamCodeError(t, inUse, http.StatusConflict, "role_in_use")
 
 	deleted := h.request(t, http.MethodDelete, "/api/v1/iam/assignments/"+assignment.ID, "iam-admin", nil)
 	iamStatus(t, deleted, http.StatusNoContent)
 	_ = deleted.Body.Close()
 
-	removed := h.request(t, http.MethodDelete, "/api/v1/iam/roles/cashier", "iam-admin", nil)
+	removed := h.request(t, http.MethodDelete, "/api/v1/iam/roles/barista", "iam-admin", nil)
 	iamStatus(t, removed, http.StatusNoContent)
 	_ = removed.Body.Close()
 

@@ -762,6 +762,11 @@ export type IamRoleInput = {
     permissions: Array<string>;
 };
 
+export type IamRoleCloneInput = {
+    key: string;
+    name: string;
+};
+
 export type IamRoleUpdate = {
     name?: string;
     permissions?: Array<string>;
@@ -771,7 +776,7 @@ export type IamAssignment = {
     id: string;
     subject: string;
     /**
-     * Open set: a system role key (developer, owner, admin, supervisor, staff) or a custom role key of the organization
+     * Open set: a system role key (developer, owner, admin, site_manager, accountant, cashier, supervisor, staff) or a custom role key of the organization
      */
     role: string;
     scope?: RoleAssignmentScope;
@@ -6257,11 +6262,20 @@ export type DeleteIamRoleData = {
     path: {
         key: string;
     };
-    query?: never;
+    query?: {
+        /**
+         * Target role key to reassign existing holders to before deleting this role
+         */
+        move_to?: string;
+    };
     url: '/api/v1/iam/roles/{key}';
 };
 
 export type DeleteIamRoleErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
     /**
      * Standard API error envelope.
      */
@@ -6333,6 +6347,49 @@ export type UpdateIamRoleResponses = {
 };
 
 export type UpdateIamRoleResponse = UpdateIamRoleResponses[keyof UpdateIamRoleResponses];
+
+export type CloneIamRoleData = {
+    body: IamRoleCloneInput;
+    path: {
+        key: string;
+    };
+    query?: never;
+    url: '/api/v1/iam/roles/{key}/clone';
+};
+
+export type CloneIamRoleErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    409: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type CloneIamRoleError = CloneIamRoleErrors[keyof CloneIamRoleErrors];
+
+export type CloneIamRoleResponses = {
+    /**
+     * Cloned custom role.
+     */
+    201: IamRole;
+};
+
+export type CloneIamRoleResponse = CloneIamRoleResponses[keyof CloneIamRoleResponses];
 
 export type ListIamAssignmentsData = {
     body?: never;

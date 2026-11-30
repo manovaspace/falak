@@ -1,5 +1,6 @@
 "use client";
 
+import { apiErrorCode } from "@falak/core";
 import type { IamRole } from "@falak/core/api/generated";
 import {
   Button,
@@ -8,8 +9,14 @@ import {
   Field,
   FieldMessage,
   Input,
+  Label,
   Row,
   RowList,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
   TableCell,
   TableHead,
   TableHeader,
@@ -21,6 +28,7 @@ import {
   groupPermissions,
   iamErrorKey,
   permissionModuleLabelKey,
+  useCloneIamRole,
   useCreateIamRole,
   useDeleteIamRole,
   useIamPermissions,
@@ -36,7 +44,6 @@ import {
 } from "../../lib/permission-labels";
 import { normalizeSearchText } from "../../lib/search-text";
 import AdaptiveEntityTable from "../AdaptiveEntityTable";
-import { useDialog } from "../Dialog";
 import Icon from "../Icon";
 import { InlineLoadError } from "../InlineLoadError";
 import NotAllowed from "../NotAllowed";
@@ -47,15 +54,35 @@ import { IconButton, ToneBadge } from "../ui";
 /** Role keys follow the API's identifier rule: a letter, then a-z, 0-9, dot, dash, underscore. */
 export const ROLE_KEY_PATTERN = /^[a-z][a-z0-9_.-]*$/;
 
-type EditorTarget = { mode: "create" } | { mode: "edit"; role: IamRole };
+type EditorTarget =
+  | { mode: "create" }
+  | { mode: "edit"; role: IamRole }
+  | { mode: "clone"; source: IamRole };
+
+/** Filters out the Manova-only developer role from tenant role views. */
+export function visibleTenantRoles(roles: readonly IamRole[]): IamRole[] {
+  return roles.filter((role) => role.key !== "developer");
+}
 
 /** A role's name: the translated label for a system role, its own name otherwise. */
-function RoleName({ role, className }: { role: IamRole; className: string }) {
+export function RoleName({
+  role,
+  className,
+}: {
+  role: IamRole;
+  className?: string;
+}) {
   const { t } = useI18n();
   const labelKey = systemRoleLabelKey(role.key);
   return (
     <strong className={className}>{labelKey ? t(labelKey) : role.name}</strong>
   );
+}
+
+function samePermissions(left: readonly string[], right: readonly string[]) {
+  const a = [...new Set(left)].sort();
+  const b = [...new Set(right)].sort();
+  return a.length === b.length && a.every((value, index) => value === b[index]);
 }
 
 function RoleEditor({
@@ -68,12 +95,29 @@ function RoleEditor({
   const { locale, t } = useI18n();
   const catalog = useIamPermissions();
   const createRole = useCreateIamRole();
+  const cloneRole = useCloneIamRole();
   const updateRole = useUpdateIamRole();
   const editing = target.mode === "edit" ? target.role : null;
-  const [name, setName] = useState(editing?.name ?? "");
-  const [key, setKey] = useState(editing?.key ?? "");
+  const cloning = target.mode === "clone" ? target.source : null;
+  const cloningLabelKey = cloning ? systemRoleLabelKey(cloning.key) : null;
+  const cloningLabel = cloning
+    ? cloningLabelKey
+      ? t(cloningLabelKey)
+      : cloning.name
+    : "";
+  const [name, setName] = useState(
+    editing?.name ??
+      (cloning ? `${cloningLabel} (${t("iamRoleCopySuffix")})` : ""),
+  );
+  const [key, setKey] = useState(
+    editing?.key ?? (cloning ? `${cloning.key}_copy` : ""),
+  );
   const [selected, setSelected] = useState<string[]>(
-    editing ? [...editing.permissions] : [],
+    editing
+      ? [...editing.permissions]
+      : cloning
+        ? [...cloning.permissions]
+        : [],
   );
   const [nameError, setNameError] = useState<string | null>(null);
   const [keyError, setKeyError] = useState<string | null>(null);
@@ -82,7 +126,8 @@ function RoleEditor({
     () => groupPermissions(catalog.data ?? []),
     [catalog.data],
   );
-  const pending = createRole.isPending || updateRole.isPending;
+  const pending =
+    createRole.isPending || cloneRole.isPending || updateRole.isPending;
 
   const togglePermission = (permission: string) => {
     setSelected((current) =>
@@ -114,6 +159,17 @@ function RoleEditor({
           key: editing.key,
           input: { key: editing.key, name: trimmedName, permissions },
         });
+      } else if (cloning) {
+        await cloneRole.mutateAsync({
+          sourceKey: cloning.key,
+          input: { key: trimmedKey, name: trimmedName },
+        });
+        if (!samePermissions(permissions, cloning.permissions)) {
+          await updateRole.mutateAsync({
+            key: trimmedKey,
+            input: { key: trimmedKey, name: trimmedName, permissions },
+          });
+        }
       } else {
         await createRole.mutateAsync({
           key: trimmedKey,
@@ -127,11 +183,27 @@ function RoleEditor({
     }
   };
 
+  const sheetTitle = editing
+    ? t("iamRoleEdit")
+    : cloning
+      ? t("iamRoleCloneTitle")
+      : t("iamRoleCreate");
+  const sheetSubtitle = editing
+    ? editing.key
+    : cloning
+      ? cloning.key
+      : t("iamRolesHint");
+  const submitLabel = editing
+    ? t("save")
+    : cloning
+      ? t("iamRoleCloneCreate")
+      : t("iamRoleCreate");
+
   return (
     <ResponsiveSheet
       variant="full"
-      title={editing ? t("iamRoleEdit") : t("iamRoleCreate")}
-      subtitle={editing ? editing.key : t("iamRolesHint")}
+      title={sheetTitle}
+      subtitle={sheetSubtitle}
       onClose={onClose}
       footer={
         <>
@@ -149,7 +221,7 @@ function RoleEditor({
             className="flex-2 touch-target"
             disabled={pending}
           >
-            {editing ? t("save") : t("iamRoleCreate")}
+            {submitLabel}
           </Button>
         </>
       }
@@ -320,6 +392,112 @@ function RoleEditor({
   );
 }
 
+function DeleteRoleSheet({
+  role,
+  replacementRoles,
+  onClose,
+}: {
+  role: IamRole;
+  replacementRoles: readonly IamRole[];
+  onClose: () => void;
+}) {
+  const { t } = useI18n();
+  const deleteRole = useDeleteIamRole();
+  const [needsMove, setNeedsMove] = useState(false);
+  const [moveTo, setMoveTo] = useState("");
+  const [error, setError] = useState<string | null>(null);
+
+  const confirmDelete = async () => {
+    setError(null);
+    if (needsMove && !moveTo) {
+      setError(t("iamRoleMoveRequired"));
+      return;
+    }
+    try {
+      await deleteRole.mutateAsync({
+        key: role.key,
+        moveTo: needsMove ? moveTo : undefined,
+      });
+      onClose();
+    } catch (cause) {
+      if (!needsMove && apiErrorCode(cause) === "role_in_use") {
+        setNeedsMove(true);
+        return;
+      }
+      setError(t(iamErrorKey(cause)));
+    }
+  };
+
+  return (
+    <ResponsiveSheet
+      variant="bottom"
+      title={t("iamRoleDeleteTitle")}
+      subtitle={role.name}
+      onClose={onClose}
+      footer={
+        <>
+          <Button
+            type="button"
+            variant="secondary"
+            size="touch"
+            className="flex-1"
+            onClick={onClose}
+          >
+            {t("cancel")}
+          </Button>
+          <Button
+            type="button"
+            variant="destructive"
+            size="touch"
+            className="flex-2"
+            disabled={deleteRole.isPending}
+            onClick={() => void confirmDelete()}
+          >
+            {needsMove ? t("iamRoleMoveAndDelete") : t("iamRoleDelete")}
+          </Button>
+        </>
+      }
+    >
+      <div className="grid gap-4">
+        <p className="m-0 text-sm text-foreground">
+          {needsMove ? t("iamRoleInUseMoveHint") : t("iamRoleDeleteBody")}
+        </p>
+        {needsMove && (
+          <div className="grid gap-1.5">
+            <Label htmlFor="iam-role-move-to">{t("iamRoleMoveTo")}</Label>
+            <Select
+              value={moveTo || undefined}
+              onValueChange={(next: string) => {
+                setMoveTo(next);
+                setError(null);
+              }}
+            >
+              <SelectTrigger
+                id="iam-role-move-to"
+                size="touch"
+                className="w-full"
+              >
+                <SelectValue placeholder={t("iamRoleMoveToPlaceholder")} />
+              </SelectTrigger>
+              <SelectContent>
+                {replacementRoles.map((candidate) => {
+                  const labelKey = systemRoleLabelKey(candidate.key);
+                  return (
+                    <SelectItem key={candidate.key} value={candidate.key}>
+                      {labelKey ? t(labelKey) : candidate.name}
+                    </SelectItem>
+                  );
+                })}
+              </SelectContent>
+            </Select>
+          </div>
+        )}
+        {error && <FieldMessage appearance="callout">{error}</FieldMessage>}
+      </div>
+    </ResponsiveSheet>
+  );
+}
+
 /** Settings → Roles: the system and custom roles, with a custom-role editor. */
 export function RolesPage() {
   const { locale, localizeDigits, t } = useI18n();
@@ -327,38 +505,23 @@ export function RolesPage() {
   const canRead = permissions.has("iam.roles.read");
   const canManage = permissions.has("iam.roles.manage");
   const roles = useIamRoles(canRead);
-  const { confirm } = useDialog();
-  const deleteRole = useDeleteIamRole();
   const [query, setQuery] = useState("");
   const [editing, setEditing] = useState<EditorTarget | null>(null);
-  const [actionError, setActionError] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState<IamRole | null>(null);
 
+  const visibleRoles = useMemo(
+    () => visibleTenantRoles(roles.data ?? []),
+    [roles.data],
+  );
   const normalizedQuery = normalizeSearchText(query);
   const items = useMemo(() => {
-    const all = roles.data ?? [];
-    if (!normalizedQuery) return all;
-    return all.filter((role) =>
+    if (!normalizedQuery) return visibleRoles;
+    return visibleRoles.filter((role) =>
       normalizeSearchText(`${role.name} ${role.key}`).includes(normalizedQuery),
     );
-  }, [roles.data, normalizedQuery]);
+  }, [visibleRoles, normalizedQuery]);
 
   if (!canRead) return <NotAllowed />;
-
-  const remove = async (role: IamRole) => {
-    setActionError(null);
-    const confirmed = await confirm({
-      title: t("iamRoleDeleteTitle"),
-      body: t("iamRoleDeleteBody"),
-      confirmLabel: t("iamRoleDelete"),
-      tone: "danger",
-    });
-    if (!confirmed) return;
-    try {
-      await deleteRole.mutateAsync(role.key);
-    } catch (cause) {
-      setActionError(t(iamErrorKey(cause)));
-    }
-  };
 
   const tableState = {
     isLoading: roles.isPending,
@@ -395,7 +558,7 @@ export function RolesPage() {
           placeholder: roles.isSuccess
             ? t("iamRolesSearchCount").replace(
                 "{n}",
-                localizeDigits(String(roles.data?.length ?? 0)),
+                localizeDigits(String(visibleRoles.length)),
               )
             : t("iamRoleSearchPlaceholder"),
         }}
@@ -405,11 +568,6 @@ export function RolesPage() {
           </p>
         }
       >
-        {actionError && (
-          <div className="border-b border-border p-3">
-            <FieldMessage appearance="callout">{actionError}</FieldMessage>
-          </div>
-        )}
         <AdaptiveEntityTable
           colSpan={4}
           state={tableState}
@@ -437,25 +595,38 @@ export function RolesPage() {
                 <Row
                   key={role.key}
                   trailing={
-                    canManage && !role.system ? (
-                      <div className="flex gap-1.5">
-                        <Button
-                          type="button"
-                          variant="secondary"
-                          className="touch-target px-2.5 text-xs"
-                          onClick={() => setEditing({ mode: "edit", role })}
-                        >
-                          {t("edit")}
-                        </Button>
+                    canManage ? (
+                      <div className="flex flex-wrap gap-1.5">
                         <Button
                           type="button"
                           variant="outline"
-                          className="touch-target px-2.5 text-xs text-destructive"
-                          disabled={deleteRole.isPending}
-                          onClick={() => void remove(role)}
+                          size="touch"
+                          onClick={() =>
+                            setEditing({ mode: "clone", source: role })
+                          }
                         >
-                          {t("delete")}
+                          {t("iamRoleClone")}
                         </Button>
+                        {!role.system && (
+                          <>
+                            <Button
+                              type="button"
+                              variant="secondary"
+                              className="touch-target px-2.5 text-xs"
+                              onClick={() => setEditing({ mode: "edit", role })}
+                            >
+                              {t("edit")}
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="outline"
+                              className="touch-target px-2.5 text-xs text-destructive"
+                              onClick={() => setDeleting(role)}
+                            >
+                              {t("delete")}
+                            </Button>
+                          </>
+                        )}
                       </div>
                     ) : undefined
                   }
@@ -503,6 +674,18 @@ export function RolesPage() {
                   <ToneBadge tone={role.system ? "neutral" : "success"}>
                     {role.system ? t("iamRoleSystem") : t("iamRoleCustom")}
                   </ToneBadge>
+                  {canManage && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="touch"
+                      onClick={() =>
+                        setEditing({ mode: "clone", source: role })
+                      }
+                    >
+                      {t("iamRoleClone")}
+                    </Button>
+                  )}
                   {canManage && !role.system && (
                     <>
                       <IconButton
@@ -515,8 +698,7 @@ export function RolesPage() {
                         icon="waste"
                         label={t("iamRoleDelete")}
                         className="touch-target text-destructive"
-                        disabled={deleteRole.isPending}
-                        onClick={() => void remove(role)}
+                        onClick={() => setDeleting(role)}
                       />
                     </>
                   )}
@@ -529,6 +711,15 @@ export function RolesPage() {
 
       {editing && (
         <RoleEditor target={editing} onClose={() => setEditing(null)} />
+      )}
+      {deleting && (
+        <DeleteRoleSheet
+          role={deleting}
+          replacementRoles={visibleRoles.filter(
+            (candidate) => candidate.key !== deleting.key,
+          )}
+          onClose={() => setDeleting(null)}
+        />
       )}
     </>
   );
