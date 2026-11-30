@@ -362,6 +362,17 @@ type Store interface {
 	RecordPayment(ctx context.Context, payment PaymentRecord) (Payment, error)
 	VoidPayment(ctx context.Context, expenseID, paymentID, actor, reason string) (Payment, error)
 
+	// Finance payments and payment allocations (#494).
+	ListOpenEntriesForCounterparty(ctx context.Context, direction string, counterpartyPartyID uuid.UUID, sites SiteScopeFilter) ([]OpenEntry, error)
+	EntrySiteIDs(ctx context.Context, entryIDs []uuid.UUID) (map[uuid.UUID]*uuid.UUID, error)
+	FinancePaymentByIdempotencyKey(ctx context.Context, key string) (FinancePayment, bool, error)
+	CreateFinancePayment(ctx context.Context, input FinancePaymentCreateInput) (FinancePayment, error)
+	AllocateFinancePayment(ctx context.Context, paymentID uuid.UUID, actor string, allocations []Allocation) (FinancePayment, error)
+	VoidFinancePayment(ctx context.Context, paymentID uuid.UUID, actor, reason string) (FinancePayment, error)
+	CountFinancePayments(ctx context.Context, filter FinancePaymentListFilter) (int, error)
+	ListFinancePayments(ctx context.Context, filter FinancePaymentListFilter) ([]FinancePayment, error)
+	GetFinancePayment(ctx context.Context, paymentID uuid.UUID) (FinancePayment, error)
+
 	// GetFieldConfig and SaveFieldConfig own the organization's optional
 	// expense field allowlist and the expense-line capability (ADR-053).
 	GetFieldConfig(ctx context.Context) (OrgFieldConfig, error)
@@ -543,6 +554,7 @@ type MoneyAccount struct {
 	IsTipBox                bool             `json:"is_tip_box"`
 	LastReconciledAt        *time.Time       `json:"last_reconciled_at"`
 	LastReconciledDiffMinor *int64           `json:"last_reconciled_diff_minor"`
+	BalanceMinorUnits       int64            `json:"balance_minor_units"`
 	IsActive                bool             `json:"is_active"`
 	CreatedAt               time.Time        `json:"created_at"`
 	UpdatedAt               time.Time        `json:"updated_at"`
@@ -638,4 +650,119 @@ type ProviderPatch struct {
 	Phone        *string
 	IsActive     *bool
 	ActorSubject string
+}
+
+// EntryPayment represents one payment allocated to an entry on GET /api/v1/entries/:id.
+type EntryPayment struct {
+	ID                     string     `json:"id"`
+	MoneyAccountID         *string    `json:"money_account_id"`
+	MoneyAccountLabel      *string    `json:"money_account_label,omitempty"`
+	Direction              string     `json:"direction"`
+	AllocatedMinorUnits    string     `json:"allocated_minor_units"`
+	PaymentTotalMinorUnits string     `json:"payment_total_minor_units"`
+	EnteredAmount          string     `json:"entered_amount"`
+	PaidAt                 time.Time  `json:"paid_at"`
+	RecordedAt             time.Time  `json:"recorded_at"`
+	Method                 string     `json:"method"`
+	Reference              *string    `json:"reference,omitempty"`
+	Note                   *string    `json:"note,omitempty"`
+	RecordedBySubject      string     `json:"recorded_by_subject"`
+	RecordedByName         string     `json:"recorded_by_name"`
+	VoidedAt               *time.Time `json:"voided_at,omitempty"`
+	VoidedBySubject        *string    `json:"voided_by_subject,omitempty"`
+	VoidReason             *string    `json:"void_reason,omitempty"`
+}
+
+// ImmediateEntryPaymentInput captures an atomic immediate payment created alongside an entry.
+type ImmediateEntryPaymentInput struct {
+	ID               uuid.UUID
+	MoneyAccountID   uuid.UUID
+	SiteID           *uuid.UUID
+	EnteredAmount    string
+	AmountMinorUnits string
+	Method           string
+	PaidAt           time.Time
+	Reference        *string
+	Note             *string
+	IdempotencyKey   string
+	RequestHash      string
+	ActorSubject     string
+}
+
+// PaymentAllocationDetail is one entry allocation shown on a finance payment resource.
+type PaymentAllocationDetail struct {
+	ID                   string    `json:"id"`
+	EntryID              string    `json:"entry_id"`
+	EntryType            string    `json:"entry_type"`
+	EntryTitle           *string   `json:"entry_title,omitempty"`
+	CategoryID           string    `json:"category_id"`
+	CategoryNameFA       string    `json:"category_name_fa"`
+	CategoryNameEN       string    `json:"category_name_en"`
+	EntryTotalMinorUnits string    `json:"entry_total_minor_units"`
+	AmountMinorUnits     string    `json:"amount_minor_units"`
+	CreatedAt            time.Time `json:"created_at"`
+}
+
+// FinancePayment is a first-class payment ledger record with allocations and derived totals.
+type FinancePayment struct {
+	ID                    string                    `json:"id"`
+	Direction             string                    `json:"direction"`
+	MoneyAccountID        *string                   `json:"money_account_id"`
+	MoneyAccountLabel     *string                   `json:"money_account_label,omitempty"`
+	SiteID                *string                   `json:"site_id"`
+	CounterpartyPartyID   *string                   `json:"counterparty_party_id"`
+	CounterpartyName      *string                   `json:"counterparty_name,omitempty"`
+	PaymentDetailID       *string                   `json:"payment_detail_id,omitempty"`
+	EnteredAmount         string                    `json:"entered_amount"`
+	AmountMinorUnits      string                    `json:"amount_minor_units"`
+	AllocatedMinorUnits   string                    `json:"allocated_minor_units"`
+	UnallocatedMinorUnits string                    `json:"unallocated_minor_units"`
+	PaidAt                time.Time                 `json:"paid_at"`
+	RecordedAt            time.Time                 `json:"recorded_at"`
+	Method                string                    `json:"method"`
+	Reference             *string                   `json:"reference,omitempty"`
+	Note                  *string                   `json:"note,omitempty"`
+	RecordedBySubject     string                    `json:"recorded_by_subject"`
+	RecordedByName        string                    `json:"recorded_by_name"`
+	VoidedAt              *time.Time                `json:"voided_at,omitempty"`
+	VoidedBySubject       *string                   `json:"voided_by_subject,omitempty"`
+	VoidReason            *string                   `json:"void_reason,omitempty"`
+	Allocations           []PaymentAllocationDetail `json:"allocations"`
+	RequestHash           string                    `json:"-"`
+}
+
+// FinancePaymentCreateInput captures validated input for recording a finance payment.
+type FinancePaymentCreateInput struct {
+	ID                  uuid.UUID
+	Direction           string
+	MoneyAccountID      uuid.UUID
+	SiteID              *uuid.UUID
+	CounterpartyPartyID *uuid.UUID
+	PaymentDetailID     *uuid.UUID
+	EnteredAmount       string
+	AmountMinorUnits    string
+	PaidAt              time.Time
+	Method              string
+	Reference           *string
+	Note                *string
+	IdempotencyKey      string
+	RequestHash         string
+	ActorSubject        string
+	Allocations         []Allocation
+}
+
+// FinancePaymentListFilter narrows finance payments for GET /api/v1/payments.
+type FinancePaymentListFilter struct {
+	Direction           *string
+	CounterpartyPartyID *uuid.UUID
+	MoneyAccountID      *uuid.UUID
+	EntryID             *uuid.UUID
+	Method              *string
+	From                *time.Time
+	To                  *time.Time
+	UnallocatedOnly     bool
+	IncludeVoided       bool
+	SiteScope           SiteScopeFilter
+	PageSize            int
+	Offset              int
 }

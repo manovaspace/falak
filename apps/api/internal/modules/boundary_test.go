@@ -30,6 +30,8 @@ var expensesTables = []string{
 	"expenses.expense_lines",
 	"expenses.expense_categories",
 	"expenses.expense_payments",
+	"expenses.payments",
+	"expenses.payment_allocations",
 	"expenses.currencies",
 	"expenses.currency_denominations",
 	"expenses.exchange_rates",

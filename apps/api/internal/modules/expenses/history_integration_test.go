@@ -434,12 +434,14 @@ func TestExpenseRevisionsAndPaymentsDBImmutability(t *testing.T) {
 	runBlocked(`UPDATE expenses.expense_revisions SET action='updated' WHERE expense_id=$1`, exp.ID)
 	runBlocked(`DELETE FROM expenses.expense_revisions WHERE expense_id=$1`, exp.ID)
 
-	// Payment table blocks DELETE and non-void UPDATEs.
-	runBlocked(`DELETE FROM expenses.expense_payments WHERE id=$1`, payment.ID)
-	runBlocked(`UPDATE expenses.expense_payments SET amount_minor_units=9990 WHERE id=$1`, payment.ID)
-	runBlocked(`UPDATE expenses.expense_payments SET request_hash='tampered' WHERE id=$1`, payment.ID)
-	runBlocked(`UPDATE expenses.expense_payments SET site_id=NULL WHERE id=$1`, payment.ID)
-	runBlocked(`UPDATE expenses.expense_payments SET void_reason=NULL WHERE id=$1`, payment.ID)
+	// Payment and allocation tables block DELETE and non-void UPDATEs.
+	runBlocked(`DELETE FROM expenses.payments WHERE id=$1`, payment.ID)
+	runBlocked(`UPDATE expenses.payments SET amount_minor_units=9990 WHERE id=$1`, payment.ID)
+	runBlocked(`UPDATE expenses.payments SET request_hash='tampered' WHERE id=$1`, payment.ID)
+	runBlocked(`UPDATE expenses.payments SET site_id=NULL WHERE id=$1`, payment.ID)
+	runBlocked(`UPDATE expenses.payments SET void_reason=NULL WHERE id=$1`, payment.ID)
+	runBlocked(`DELETE FROM expenses.payment_allocations WHERE payment_id=$1`, payment.ID)
+	runBlocked(`UPDATE expenses.payment_allocations SET amount_minor_units=9990 WHERE payment_id=$1`, payment.ID)
 
 	// Voiding a payment once via API succeeds; second void or mutating voided row fails.
 	voidPayRes := reqAs("history-admin", http.MethodPost, "/api/v1/expenses/"+exp.ID+"/payments/"+payment.ID+"/void", `{"reason":"mistake"}`, "application/json")
@@ -448,8 +450,8 @@ func TestExpenseRevisionsAndPaymentsDBImmutability(t *testing.T) {
 	}
 	_ = voidPayRes.Body.Close()
 
-	runBlocked(`UPDATE expenses.expense_payments SET void_reason='rewritten' WHERE id=$1`, payment.ID)
-	runBlocked(`DELETE FROM expenses.expense_payments WHERE id=$1`, payment.ID)
+	runBlocked(`UPDATE expenses.payments SET void_reason='rewritten' WHERE id=$1`, payment.ID)
+	runBlocked(`DELETE FROM expenses.payments WHERE id=$1`, payment.ID)
 }
 
 func TestRevisionHistoryMasksSensitiveFields(t *testing.T) {

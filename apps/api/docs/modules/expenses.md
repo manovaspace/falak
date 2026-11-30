@@ -342,10 +342,11 @@ linked to their deduplicated holder parties (`holder_party_id`):
   `expenses.accounts`. `DeriveBalance(opening, movements)` computes
   `opening + in + incoming_transfer + adjustment - out - outgoing_transfer -
   active_payments`, excluding drafts, voids, and uncleared cheques.
-  `PostgresStore` implements `AccountMovementReader` for `transfer`,
-  `opening`, and `adjustment` entries (`in`, `out`, drafts, and voids are
-  excluded until `#494` adds money-movement payments); no balance field is
-  exposed on API responses yet.
+  `ListAccountMovements` / `ListAccountsMovements` combine posted `transfer`,
+  `opening`, and `adjustment` entries with non-voided `expenses.payments`
+  (`out` -> `active_payment`, `in` -> `in`, excluding NULL-account payments).
+  `GET /api/v1/money-accounts` (1 batched query) and
+  `GET /api/v1/money-accounts/:id` expose `balance_minor_units`.
 
 ## Unified entries, transfers, allocations, and `.own` permissions (`00065_finance_entries.sql`)
 
@@ -398,6 +399,41 @@ when a matching party exists:
 
 Error codes added in `00065`: `entry_use_transfers`, `entry_type_not_allowed`,
 `entry_transfer_invalid`, `entry_allocation_invalid`, and `entry_type_immutable`.
+
+## First-class payments & multi-bill allocations (`00066_finance_payments.sql`)
+
+Migration `00066_finance_payments.sql` introduces `expenses.payments`
+(direction `in`/`out`, closed 9-value `method` enum, `money_account_id`,
+`counterparty_party_id`, `payment_detail_id`, `site_id`, void-once + append-only
+triggers) and `expenses.payment_allocations` (strictly append-only join to
+`expenses.expenses` with `UNIQUE (payment_id, entry_id)`). It backfills all
+existing `expenses.expense_payments` rows into `expenses.payments` and
+full-amount allocations, keeping `expense_payments` frozen and unread.
+
+- **Routes:**
+  - `POST /api/v1/payments`: records an `in`/`out` payment against an active
+    money account (inheriting its `site_id`, verifying `payment_detail_id` via
+    `PartyReader.PartyPaymentDetailBelongsToParty`, checking closed fiscal periods
+    on `paid_at`, and validating allocations under `FOR UPDATE` entry locks).
+    Unallocated remainders stay as counterparty prepayment credit; payments without
+    a counterparty must be fully allocated.
+  - `POST /api/v1/payments/spread`: previews oldest-`due_on`-first allocations
+    (nil `due_on` falls back to Tehran `occurred_at`) over caller-visible open
+    counterparty entries.
+  - `POST /api/v1/payments/:id/allocations`: allocates unallocated prepayment
+    remainder onto additional entries of the same counterparty (append-only).
+  - `POST /api/v1/payments/:id/void`: voids a payment once (requiring
+    `finance.payments.void` on the payment site and every allocated entry's site,
+    and checking closed periods on `paid_at`).
+  - `GET /api/v1/payments` & `GET /api/v1/payments/:id`: reads payments under
+    `finance.entries.read` site scope (`site_id IS NULL` requires org-wide read).
+- **Immediate entry payment:** `POST /api/v1/entries` accepts an optional
+  `payment` object saved atomically with the entry under entry-write permission
+  only (allowing cashiers to record cash-box purchases without `finance.payments.record`).
+- **Legacy compatibility:** `/api/v1/expenses/:id/payments` maps closed methods
+  back and forth (`card <-> card_to_card`, `transfer <-> bank_transfer`); its void
+  endpoint now requires `finance.payments.void` and refuses with `409
+  payment_has_other_allocations` when the payment spans multiple entries.
 
 ## Export
 

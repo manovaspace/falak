@@ -65,7 +65,7 @@ func TestCreateExpenseWithInitialPayment(t *testing.T) {
 	}
 	// A create-time payment has no idempotency key; the column must hold NULL.
 	var idempotencyKey sql.NullString
-	if err := server.db.QueryRow(`SELECT idempotency_key FROM expense_payments WHERE id=$1`, payment.ID).Scan(&idempotencyKey); err != nil {
+	if err := server.db.QueryRow(`SELECT idempotency_key FROM payments WHERE id=$1`, payment.ID).Scan(&idempotencyKey); err != nil {
 		t.Fatal(err)
 	}
 	if idempotencyKey.Valid {
@@ -76,7 +76,7 @@ func TestCreateExpenseWithInitialPayment(t *testing.T) {
 	if err := server.db.QueryRow(`SELECT count(*) FROM expenses`).Scan(&expensesBefore); err != nil {
 		t.Fatal(err)
 	}
-	if err := server.db.QueryRow(`SELECT count(*) FROM expense_payments`).Scan(&paymentsBefore); err != nil {
+	if err := server.db.QueryRow(`SELECT count(*) FROM payments`).Scan(&paymentsBefore); err != nil {
 		t.Fatal(err)
 	}
 	fields["paid_amount"] = "11000000"
@@ -90,7 +90,7 @@ func TestCreateExpenseWithInitialPayment(t *testing.T) {
 	if err := server.db.QueryRow(`SELECT count(*) FROM expenses`).Scan(&expensesAfter); err != nil {
 		t.Fatal(err)
 	}
-	if err := server.db.QueryRow(`SELECT count(*) FROM expense_payments`).Scan(&paymentsAfter); err != nil {
+	if err := server.db.QueryRow(`SELECT count(*) FROM payments`).Scan(&paymentsAfter); err != nil {
 		t.Fatal(err)
 	}
 	if expensesAfter != expensesBefore || paymentsAfter != paymentsBefore {
@@ -106,11 +106,11 @@ func TestCreateExpenseRollsBackWhenPaymentInsertFails(t *testing.T) {
 	if _, err := server.db.Exec(`CREATE FUNCTION reject_payment_insert() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'injected payment failure'; END $$`); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := server.db.Exec(`CREATE TRIGGER reject_payment_insert BEFORE INSERT ON expense_payments FOR EACH ROW EXECUTE FUNCTION reject_payment_insert()`); err != nil {
+	if _, err := server.db.Exec(`CREATE TRIGGER reject_payment_insert BEFORE INSERT ON payments FOR EACH ROW EXECUTE FUNCTION reject_payment_insert()`); err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() {
-		_, _ = server.db.Exec(`DROP TRIGGER IF EXISTS reject_payment_insert ON expense_payments`)
+		_, _ = server.db.Exec(`DROP TRIGGER IF EXISTS reject_payment_insert ON payments`)
 		_, _ = server.db.Exec(`DROP FUNCTION IF EXISTS reject_payment_insert()`)
 	})
 	fields := map[string]string{
@@ -184,7 +184,7 @@ func TestCreateExpensePaymentFieldsWithoutAmountAreIgnored(t *testing.T) {
 		t.Fatalf("expense without paid_amount carries %d payments, want none", len(created.Payments))
 	}
 	var payments int
-	if err := server.db.QueryRow(`SELECT count(*) FROM expense_payments WHERE expense_id=$1`, created.ID).Scan(&payments); err != nil {
+	if err := server.db.QueryRow(`SELECT count(*) FROM payment_allocations WHERE entry_id=$1`, created.ID).Scan(&payments); err != nil {
 		t.Fatal(err)
 	}
 	if payments != 0 {
@@ -217,57 +217,57 @@ func TestCreateExpensePaymentFieldsWithoutAmountAreIgnored(t *testing.T) {
 func TestPaymentSchemaConstraints(t *testing.T) {
 	server := newExpenseTestServer(t)
 	expense := decodeExpense(t, server.upload(t, expenseFields("schema", "2026-10-10T06:00:00+03:30", ""), "r.pdf", []byte("%PDF-1.7\nx")))
-	const insert = `INSERT INTO expense_payments(id,org_id,expense_id,entered_amount,amount_minor_units,paid_at,method,recorded_by_subject,idempotency_key) VALUES($1,$2,$3,$4,$5,now(),'cash','tester',$6)`
-	if _, err := server.db.Exec(insert, uuid.New(), testutil.OrgID, expense.ID, "0", "0", uuid.NewString()); err == nil {
+	const insert = `INSERT INTO payments(id,org_id,direction,entered_amount,amount_minor_units,paid_at,method,recorded_by_subject,idempotency_key) VALUES($1,$2,'out',$3,$4,now(),'cash','tester',$5)`
+	if _, err := server.db.Exec(insert, uuid.New(), testutil.OrgID, "0", "0", uuid.NewString()); err == nil {
 		t.Fatal("zero-amount payment was accepted")
 	}
 	paymentID := uuid.New()
-	if _, err := server.db.Exec(insert, paymentID, testutil.OrgID, expense.ID, "1", "10", "same-key"); err != nil {
+	if _, err := server.db.Exec(insert, paymentID, testutil.OrgID, "1", "10", "same-key"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := server.db.Exec(insert, uuid.New(), testutil.OrgID, expense.ID, "1", "10", "same-key"); err == nil {
+	if _, err := server.db.Exec(insert, uuid.New(), testutil.OrgID, "1", "10", "same-key"); err == nil {
 		t.Fatal("duplicate idempotency key was accepted")
 	}
-	if _, err := server.db.Exec(`INSERT INTO expense_payments(id,org_id,expense_id,entered_amount,amount_minor_units,paid_at,method,recorded_by_subject,idempotency_key) VALUES($1,$2,$3,'1','10',now(),'barter','tester',$4)`, uuid.New(), testutil.OrgID, expense.ID, uuid.NewString()); err == nil {
+	if _, err := server.db.Exec(`INSERT INTO payments(id,org_id,direction,entered_amount,amount_minor_units,paid_at,method,recorded_by_subject,idempotency_key) VALUES($1,$2,'out','1','10',now(),'barter','tester',$3)`, uuid.New(), testutil.OrgID, uuid.NewString()); err == nil {
 		t.Fatal("unknown payment method was accepted")
 	}
-	if _, err := server.db.Exec(insert, uuid.New(), testutil.OrgID, expense.ID, "1", "100", uuid.NewString()); err == nil {
+	if _, err := server.db.Exec(insert, uuid.New(), testutil.OrgID, "1", "100", uuid.NewString()); err == nil {
 		t.Fatal("payment whose Rial minor units disagree with the toman amount was accepted")
 	}
-	const voidInsert = `INSERT INTO expense_payments(id,org_id,expense_id,entered_amount,amount_minor_units,paid_at,method,recorded_by_subject,idempotency_key,voided_at,voided_by_subject,void_reason) VALUES($1,$2,$3,'1','10',now(),'cash','tester',$4,now(),'tester',$5)`
-	if _, err := server.db.Exec(voidInsert, uuid.New(), testutil.OrgID, expense.ID, uuid.NewString(), nil); err == nil {
+	const voidInsert = `INSERT INTO payments(id,org_id,direction,entered_amount,amount_minor_units,paid_at,method,recorded_by_subject,idempotency_key,voided_at,voided_by_subject,void_reason) VALUES($1,$2,'out','1','10',now(),'cash','tester',$3,now(),'tester',$4)`
+	if _, err := server.db.Exec(voidInsert, uuid.New(), testutil.OrgID, uuid.NewString(), nil); err == nil {
 		t.Fatal("voided payment without a reason was accepted")
 	}
-	if _, err := server.db.Exec(voidInsert, uuid.New(), testutil.OrgID, expense.ID, uuid.NewString(), "no"); err == nil {
+	if _, err := server.db.Exec(voidInsert, uuid.New(), testutil.OrgID, uuid.NewString(), "no"); err == nil {
 		t.Fatal("void reason shorter than 3 characters was accepted")
 	}
 
 	// Both amount columns move together so only the append-only trigger can
 	// reject the update; the Rial/toman ratio CHECK stays satisfied.
-	if _, err := server.db.Exec(`UPDATE expense_payments SET entered_amount=2, amount_minor_units=20 WHERE id=$1`, paymentID); err == nil {
+	if _, err := server.db.Exec(`UPDATE payments SET entered_amount=2, amount_minor_units=20 WHERE id=$1`, paymentID); err == nil {
 		t.Fatal("recorded payment amount was updated")
 	}
 
 	var paidBefore time.Time
 	var amountBefore string
-	if err := server.db.QueryRow(`SELECT paid_at,amount_minor_units::text FROM expense_payments WHERE id=$1`, paymentID).Scan(&paidBefore, &amountBefore); err != nil {
+	if err := server.db.QueryRow(`SELECT paid_at,amount_minor_units::text FROM payments WHERE id=$1`, paymentID).Scan(&paidBefore, &amountBefore); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := server.db.Exec(`UPDATE expense_payments SET voided_at=now(),voided_by_subject='tester',void_reason='typo' WHERE id=$1`, paymentID); err != nil {
+	if _, err := server.db.Exec(`UPDATE payments SET voided_at=now(),voided_by_subject='tester',void_reason='typo' WHERE id=$1`, paymentID); err != nil {
 		t.Fatalf("first void was rejected: %v", err)
 	}
 	var paidAfter time.Time
 	var amountAfter, voidedBy, voidReason string
-	if err := server.db.QueryRow(`SELECT paid_at,amount_minor_units::text,voided_by_subject,void_reason FROM expense_payments WHERE id=$1`, paymentID).Scan(&paidAfter, &amountAfter, &voidedBy, &voidReason); err != nil {
+	if err := server.db.QueryRow(`SELECT paid_at,amount_minor_units::text,voided_by_subject,void_reason FROM payments WHERE id=$1`, paymentID).Scan(&paidAfter, &amountAfter, &voidedBy, &voidReason); err != nil {
 		t.Fatal(err)
 	}
 	if !paidAfter.Equal(paidBefore) || amountAfter != amountBefore || voidedBy != "tester" || voidReason != "typo" {
 		t.Fatalf("void changed recorded values: paid_at %v -> %v, amount %s -> %s, voided_by %q, reason %q", paidBefore, paidAfter, amountBefore, amountAfter, voidedBy, voidReason)
 	}
-	if _, err := server.db.Exec(`UPDATE expense_payments SET void_reason='again' WHERE id=$1`, paymentID); err == nil {
+	if _, err := server.db.Exec(`UPDATE payments SET void_reason='again' WHERE id=$1`, paymentID); err == nil {
 		t.Fatal("second update on a voided payment was accepted")
 	}
-	if _, err := server.db.Exec(`DELETE FROM expense_payments WHERE id=$1`, paymentID); err == nil {
+	if _, err := server.db.Exec(`DELETE FROM payments WHERE id=$1`, paymentID); err == nil {
 		t.Fatal("payment delete was accepted")
 	}
 
@@ -388,7 +388,7 @@ func createTenMillionExpense(t *testing.T, server expenseTestServer) Expense {
 func paymentCount(t *testing.T, server expenseTestServer, expenseID string) int {
 	t.Helper()
 	var count int
-	if err := server.db.QueryRow(`SELECT count(*) FROM expense_payments WHERE expense_id=$1`, expenseID).Scan(&count); err != nil {
+	if err := server.db.QueryRow(`SELECT count(*) FROM payment_allocations WHERE entry_id=$1`, expenseID).Scan(&count); err != nil {
 		t.Fatal(err)
 	}
 	return count
@@ -445,7 +445,7 @@ func TestRecordPaymentOverpayIdempotencyAndVoid(t *testing.T) {
 	}
 	var firstPaidAt time.Time
 	var firstRecordedAt time.Time
-	if err := server.db.QueryRow(`SELECT paid_at,recorded_at FROM expense_payments WHERE id=$1`, payment.ID).Scan(&firstPaidAt, &firstRecordedAt); err != nil {
+	if err := server.db.QueryRow(`SELECT paid_at,recorded_at FROM payments WHERE id=$1`, payment.ID).Scan(&firstPaidAt, &firstRecordedAt); err != nil {
 		t.Fatal(err)
 	}
 
@@ -622,7 +622,7 @@ func TestConcurrentPaymentsCannotExceedTotal(t *testing.T) {
 		t.Fatalf("concurrent payments: %d created, %d rejected, want one each", created, rejected)
 	}
 	var paid string
-	if err := server.db.QueryRow(`SELECT COALESCE(SUM(amount_minor_units),0)::text FROM expense_payments WHERE expense_id=$1 AND voided_at IS NULL`, expense.ID).Scan(&paid); err != nil {
+	if err := server.db.QueryRow(`SELECT COALESCE(SUM(pa.amount_minor_units),0)::text FROM payment_allocations pa JOIN payments p ON p.id=pa.payment_id WHERE pa.entry_id=$1 AND p.voided_at IS NULL`, expense.ID).Scan(&paid); err != nil {
 		t.Fatal(err)
 	}
 	if paid != "60000000" {
@@ -777,7 +777,7 @@ func TestConcurrentSameKeyPaymentsAreIdempotent(t *testing.T) {
 		t.Fatalf("concurrent same-key stored %d payments, want 1", got)
 	}
 	var paid string
-	if err := server.db.QueryRow(`SELECT COALESCE(SUM(amount_minor_units),0)::text FROM expense_payments WHERE expense_id=$1 AND voided_at IS NULL`, expense.ID).Scan(&paid); err != nil {
+	if err := server.db.QueryRow(`SELECT COALESCE(SUM(pa.amount_minor_units),0)::text FROM payment_allocations pa JOIN payments p ON p.id=pa.payment_id WHERE pa.entry_id=$1 AND p.voided_at IS NULL`, expense.ID).Scan(&paid); err != nil {
 		t.Fatal(err)
 	}
 	if paid != "60000000" {
@@ -865,7 +865,11 @@ func TestDuplicateKeyWinsOverOverpayAfterLockWait(t *testing.T) {
 	// assertions below still hold.
 	time.Sleep(150 * time.Millisecond)
 	winnerID := uuid.NewString()
-	if _, err := tx.Exec(`INSERT INTO expense_payments(id,org_id,expense_id,entered_amount,amount_minor_units,paid_at,method,recorded_by_subject,idempotency_key) VALUES($1,$2,$3,'6000000','60000000',now(),'cash','expense-manager','held-key')`, winnerID, testutil.OrgID, expense.ID); err != nil {
+	if _, err := tx.Exec(`INSERT INTO payments(id,org_id,direction,entered_amount,amount_minor_units,paid_at,method,recorded_by_subject,idempotency_key) VALUES($1,$2,'out','6000000','60000000',now(),'cash','expense-manager','held-key')`, winnerID, testutil.OrgID); err != nil {
+		_ = tx.Rollback()
+		t.Fatal(err)
+	}
+	if _, err := tx.Exec(`INSERT INTO payment_allocations(id,org_id,payment_id,entry_id,amount_minor_units,recorded_by_subject) VALUES($1,$2,$3,$4,'60000000','expense-manager')`, uuid.NewString(), testutil.OrgID, winnerID, expense.ID); err != nil {
 		_ = tx.Rollback()
 		t.Fatal(err)
 	}
@@ -1031,7 +1035,7 @@ func TestPaymentNotFoundPaths(t *testing.T) {
 	_ = crossExpense.Body.Close()
 
 	var voidedAt sql.NullTime
-	if err := server.db.QueryRow(`SELECT voided_at FROM expense_payments WHERE id=$1`, payment.ID).Scan(&voidedAt); err != nil {
+	if err := server.db.QueryRow(`SELECT voided_at FROM payments WHERE id=$1`, payment.ID).Scan(&voidedAt); err != nil {
 		t.Fatal(err)
 	}
 	if voidedAt.Valid {

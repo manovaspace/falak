@@ -1256,6 +1256,141 @@ paths:
         "400": { $ref: "#/components/responses/ApiError", description: Invalid transfer accounts, amount, instant, or disallowed fields }
         "403": { $ref: "#/components/responses/ApiError", description: Missing finance.transfers.record on either account site or period closed }
         "404": { $ref: "#/components/responses/ApiError", description: Money account not found }
+  /api/v1/payments:
+    get:
+      operationId: listFinancePayments
+      summary: List payments within site scope (requires finance.entries.read)
+      parameters:
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PageSize"
+        - name: direction
+          in: query
+          schema: { type: string, enum: [in, out] }
+        - name: counterparty_party_id
+          in: query
+          schema: { type: string, format: uuid }
+        - name: money_account_id
+          in: query
+          schema: { type: string, format: uuid }
+        - name: entry_id
+          in: query
+          schema: { type: string, format: uuid }
+        - name: method
+          in: query
+          schema: { $ref: "#/components/schemas/ClosedPaymentMethod" }
+        - $ref: "#/components/parameters/From"
+        - $ref: "#/components/parameters/To"
+        - name: unallocated
+          in: query
+          schema: { type: boolean }
+        - name: include_voided
+          in: query
+          schema: { type: boolean }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: Paged finance payments
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/FinancePaymentPage" }
+        "400": { $ref: "#/components/responses/ApiError", description: Invalid filter or pagination }
+    post:
+      operationId: recordFinancePayment
+      summary: Record a payment with optional multi-entry allocations (requires finance.payments.record)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/FinancePaymentCreate" }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "201":
+          description: Recorded finance payment
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/FinancePayment" }
+        "400": { $ref: "#/components/responses/ApiError", description: Invalid payment or allocation input }
+        "403": { $ref: "#/components/responses/ApiError", description: Forbidden or period closed }
+        "404": { $ref: "#/components/responses/ApiError", description: Account, party, or entry not found }
+        "409": { $ref: "#/components/responses/ApiError", description: Idempotency conflict, voided entry, or over-allocation }
+  /api/v1/payments/spread:
+    post:
+      operationId: spreadFinancePayment
+      summary: Preview oldest-due-first allocations across open counterparty entries (requires finance.payments.record)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SpreadPaymentInput" }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: Proposed allocations and unallocated remainder
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SpreadPaymentResult" }
+        "400": { $ref: "#/components/responses/ApiError", description: Invalid spread request }
+        "404": { $ref: "#/components/responses/ApiError", description: Counterparty party not found }
+  /api/v1/payments/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: getFinancePayment
+      summary: Get one finance payment and its entry allocations (requires finance.entries.read)
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: Finance payment detail
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/FinancePayment" }
+        "400": { $ref: "#/components/responses/ApiError", description: Invalid payment ID }
+        "403": { $ref: "#/components/responses/ApiError", description: Forbidden by site scope }
+        "404": { $ref: "#/components/responses/ApiError", description: Payment not found }
+  /api/v1/payments/{id}/allocations:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: allocateFinancePayment
+      summary: Allocate remaining unallocated prepayment amount onto entries (requires finance.payments.record)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PaymentAllocateInput" }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: Updated finance payment with new allocations
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/FinancePayment" }
+        "400": { $ref: "#/components/responses/ApiError", description: Invalid allocations }
+        "403": { $ref: "#/components/responses/ApiError", description: Forbidden by site scope }
+        "404": { $ref: "#/components/responses/ApiError", description: Payment or entry not found }
+        "409": { $ref: "#/components/responses/ApiError", description: Payment voided or allocation exceeds remaining }
+  /api/v1/payments/{id}/void:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: voidFinancePayment
+      summary: Void a finance payment once (requires finance.payments.void)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/VoidExpensePaymentInput" }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: Voided finance payment
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/FinancePayment" }
+        "400": { $ref: "#/components/responses/ApiError", description: Invalid reason or payment ID }
+        "403": { $ref: "#/components/responses/ApiError", description: Forbidden or period closed }
+        "404": { $ref: "#/components/responses/ApiError", description: Payment not found }
+        "409": { $ref: "#/components/responses/ApiError", description: Payment already voided }
   /api/v1/expenses:
     get:
       operationId: listExpenses
@@ -3955,10 +4090,10 @@ components:
             party_merge_conflict, party_not_found, party_payment_detail_inactive,
             party_payment_detail_not_found, party_revision_not_found, party_subject_already_linked,
             password_too_short, pattern_required, payload_too_large,
-            payment_account_required, payment_actor_required, payment_already_voided,
-            payment_exceeds_expense_total, payment_exceeds_remaining, payment_idempotency_key_conflict,
-            payment_invalid_idempotency_key, payment_invalid_method, payment_invalid_note,
-            payment_invalid_reference, payment_not_found, period_closed, permission_required, plan_limit_reached,
+            payment_account_required, payment_actor_required, payment_allocation_invalid, payment_already_voided,
+            payment_exceeds_expense_total, payment_exceeds_remaining, payment_has_other_allocations, payment_idempotency_key_conflict,
+            payment_invalid_detail, payment_invalid_direction, payment_invalid_idempotency_key, payment_invalid_method, payment_invalid_note,
+            payment_invalid_reference, payment_not_found, payment_prepayment_requires_counterparty, period_closed, permission_required, plan_limit_reached,
             plan_not_found, primary_required, provider_fields_required, provider_invalid_description,
             provider_invalid_phone, provider_not_found, provider_unavailable, rate_limited, reason_required,
             reference_conflict, request_already_resolved, request_exists, request_failed, request_id_reused,
@@ -4168,6 +4303,7 @@ components:
         - is_tip_box
         - last_reconciled_at
         - last_reconciled_diff_minor
+        - balance_minor_units
         - is_active
         - created_at
         - updated_at
@@ -4187,6 +4323,7 @@ components:
         is_tip_box: { type: boolean }
         last_reconciled_at: { type: [string, "null"], format: date-time }
         last_reconciled_diff_minor: { type: [integer, "null"], format: int64 }
+        balance_minor_units: { type: integer, format: int64 }
         is_active: { type: boolean }
         created_at: { type: string, format: date-time }
         updated_at: { type: string, format: date-time }
@@ -4393,7 +4530,7 @@ components:
         extras: { type: object, additionalProperties: true }
         lines: { type: array, items: { $ref: "#/components/schemas/ExpenseLine" } }
         allocations: { type: array, items: { $ref: "#/components/schemas/EntryAllocation" } }
-        payments: { type: array, items: { $ref: "#/components/schemas/ExpensePayment" } }
+        payments: { type: array, items: { $ref: "#/components/schemas/EntryPayment" } }
         recorded_by_subject: { type: string }
         recorded_by_name: { type: string }
         uploader_subject: { type: string }
@@ -4443,6 +4580,7 @@ components:
         extras: { type: object, additionalProperties: true }
         lines: { type: array, items: { $ref: "#/components/schemas/EntryLineInput" } }
         allocations: { type: array, items: { $ref: "#/components/schemas/EntryAllocation" } }
+        payment: { $ref: "#/components/schemas/ImmediateEntryPaymentInput" }
     EntryUpdate:
       type: object
       required: [expected_version]
@@ -4525,6 +4663,143 @@ components:
         note: { type: [string, "null"], maxLength: 1000 }
         idempotency_key: { type: [string, "null"], maxLength: 64, description: Reuse across retries so a replayed request returns the recorded payment instead of a second one }
         site_id: { type: [string, "null"], format: uuid, description: "Optional site override for the payment; defaults to the expense site" }
+    ClosedPaymentMethod:
+      type: string
+      enum: [cash, card_on_pos, card_to_card, bank_transfer, cheque, online_gateway, marketplace, wallet, other]
+    ImmediateEntryPaymentInput:
+      type: object
+      required: [money_account_id, method]
+      properties:
+        money_account_id: { type: string, format: uuid }
+        method: { $ref: "#/components/schemas/ClosedPaymentMethod" }
+        paid_at: { type: [string, "null"], format: date-time }
+        amount: { type: [string, "null"] }
+        reference: { type: [string, "null"], maxLength: 120 }
+        note: { type: [string, "null"], maxLength: 1000 }
+        idempotency_key: { type: [string, "null"], maxLength: 64 }
+    EntryPayment:
+      type: object
+      required: [id, direction, allocated_minor_units, payment_total_minor_units, entered_amount, paid_at, recorded_at, method, recorded_by_subject, recorded_by_name]
+      properties:
+        id: { type: string, format: uuid }
+        money_account_id: { type: [string, "null"], format: uuid }
+        money_account_label: { type: [string, "null"] }
+        direction: { type: string, enum: [in, out] }
+        allocated_minor_units: { type: string }
+        payment_total_minor_units: { type: string }
+        entered_amount: { type: string }
+        paid_at: { type: string, format: date-time }
+        recorded_at: { type: string, format: date-time }
+        method: { $ref: "#/components/schemas/ClosedPaymentMethod" }
+        reference: { type: [string, "null"], maxLength: 120 }
+        note: { type: [string, "null"], maxLength: 1000 }
+        recorded_by_subject: { type: string }
+        recorded_by_name: { type: string }
+        voided_at: { type: [string, "null"], format: date-time }
+        voided_by_subject: { type: [string, "null"] }
+        void_reason: { type: [string, "null"], maxLength: 200 }
+    PaymentAllocationInput:
+      type: object
+      required: [entry_id, amount]
+      properties:
+        entry_id: { type: string, format: uuid }
+        amount: { type: string }
+    PaymentAllocationDetail:
+      type: object
+      required: [id, entry_id, entry_type, category_id, category_name_fa, category_name_en, entry_total_minor_units, amount_minor_units, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        entry_id: { type: string, format: uuid }
+        entry_type: { type: string, enum: [in, out] }
+        entry_title: { type: [string, "null"] }
+        category_id: { type: string, format: uuid }
+        category_name_fa: { type: string }
+        category_name_en: { type: string }
+        entry_total_minor_units: { type: string }
+        amount_minor_units: { type: string }
+        created_at: { type: string, format: date-time }
+    FinancePayment:
+      type: object
+      required: [id, direction, entered_amount, amount_minor_units, allocated_minor_units, unallocated_minor_units, paid_at, recorded_at, method, recorded_by_subject, recorded_by_name, allocations]
+      properties:
+        id: { type: string, format: uuid }
+        direction: { type: string, enum: [in, out] }
+        money_account_id: { type: [string, "null"], format: uuid }
+        money_account_label: { type: [string, "null"] }
+        site_id: { type: [string, "null"], format: uuid }
+        counterparty_party_id: { type: [string, "null"], format: uuid }
+        counterparty_name: { type: [string, "null"] }
+        payment_detail_id: { type: [string, "null"], format: uuid }
+        entered_amount: { type: string }
+        amount_minor_units: { type: string }
+        allocated_minor_units: { type: string }
+        unallocated_minor_units: { type: string }
+        paid_at: { type: string, format: date-time }
+        recorded_at: { type: string, format: date-time }
+        method: { $ref: "#/components/schemas/ClosedPaymentMethod" }
+        reference: { type: [string, "null"], maxLength: 120 }
+        note: { type: [string, "null"], maxLength: 1000 }
+        recorded_by_subject: { type: string }
+        recorded_by_name: { type: string }
+        voided_at: { type: [string, "null"], format: date-time }
+        voided_by_subject: { type: [string, "null"] }
+        void_reason: { type: [string, "null"], maxLength: 200 }
+        allocations: { type: array, items: { $ref: "#/components/schemas/PaymentAllocationDetail" } }
+    FinancePaymentPage:
+      type: object
+      required: [items, page, page_size, total]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/FinancePayment" } }
+        page: { type: integer, minimum: 1 }
+        page_size: { type: integer, minimum: 1 }
+        total: { type: integer, minimum: 0 }
+    FinancePaymentCreate:
+      type: object
+      required: [direction, money_account_id, amount, method]
+      properties:
+        direction: { type: string, enum: [in, out] }
+        money_account_id: { type: string, format: uuid }
+        amount: { type: string }
+        paid_at: { type: [string, "null"], format: date-time }
+        method: { $ref: "#/components/schemas/ClosedPaymentMethod" }
+        counterparty_party_id: { type: [string, "null"], format: uuid }
+        payment_detail_id: { type: [string, "null"], format: uuid }
+        reference: { type: [string, "null"], maxLength: 120 }
+        note: { type: [string, "null"], maxLength: 1000 }
+        idempotency_key: { type: [string, "null"], maxLength: 64 }
+        allocations: { type: array, items: { $ref: "#/components/schemas/PaymentAllocationInput" } }
+    SpreadPaymentInput:
+      type: object
+      required: [direction, counterparty_party_id, amount]
+      properties:
+        direction: { type: string, enum: [in, out] }
+        counterparty_party_id: { type: string, format: uuid }
+        amount: { type: string }
+    SpreadProposalItem:
+      type: object
+      required: [entry_id, occurred_at, total_minor_units, remaining_minor_units, amount_minor_units]
+      properties:
+        entry_id: { type: string, format: uuid }
+        entry_title: { type: [string, "null"] }
+        category_name_fa: { type: [string, "null"] }
+        category_name_en: { type: [string, "null"] }
+        due_on: { type: [string, "null"] }
+        occurred_at: { type: string, format: date-time }
+        total_minor_units: { type: string }
+        remaining_minor_units: { type: string }
+        amount_minor_units: { type: string }
+    SpreadPaymentResult:
+      type: object
+      required: [allocations, allocated_minor_units, unallocated_minor_units]
+      properties:
+        allocations: { type: array, items: { $ref: "#/components/schemas/SpreadProposalItem" } }
+        allocated_minor_units: { type: string }
+        unallocated_minor_units: { type: string }
+    PaymentAllocateInput:
+      type: object
+      required: [allocations]
+      properties:
+        allocations: { type: array, minItems: 1, items: { $ref: "#/components/schemas/PaymentAllocationInput" } }
     VoidExpensePaymentInput:
       type: object
       required: [reason]

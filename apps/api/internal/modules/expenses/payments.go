@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"math/big"
+	"sort"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -28,6 +29,22 @@ var (
 	errPaymentIdempotencyKey = errors.New("idempotency_key must be at most 64 characters")
 	errPaymentActor          = errors.New("payment actor is required")
 	errVoidReason            = errors.New("void_reason must be between 3 and 200 characters")
+
+	// Typed allocation rule errors (Money §6, manovaspace/falak#494).
+	ErrAllocationAmountInvalid         = errors.New("allocation amount must be positive")
+	ErrAllocationDuplicateEntry        = errors.New("entry cannot appear more than once in allocations")
+	ErrAllocationEntryNotFound         = errors.New("allocated entry not found")
+	ErrAllocationEntryNotPosted        = errors.New("allocations require posted entries")
+	ErrAllocationDirectionMismatch     = errors.New("payment direction must match entry type")
+	ErrAllocationCounterpartyMismatch  = errors.New("allocated entry counterparty must match payment counterparty")
+	ErrAllocationExceedsEntryRemaining = errors.New("allocation exceeds entry remaining amount")
+	ErrAllocationExceedsPaymentAmount  = errors.New("allocations exceed payment unallocated amount")
+	ErrPrepaymentRequiresCounterparty  = errors.New("payment without a counterparty must be fully allocated")
+	ErrPaymentHasOtherAllocations      = errors.New("payment is allocated to other entries")
+	ErrPaymentDetailInvalid            = errors.New("payment_detail_id does not belong to counterparty")
+	ErrPaymentDirectionInvalid         = errors.New("direction must be in or out")
+	ErrPaymentClosedMethodInvalid      = errors.New("method must be a valid closed payment method")
+	ErrMoneyAccountInactive            = errors.New("money account is inactive")
 )
 
 // OverpaymentError reports a payment that would take the expense past its
@@ -197,4 +214,208 @@ func checkTotalCoversPaid(newTotalMinor, paidMinor string) error {
 		return &TotalBelowPaidError{PaidMinorUnits: paid.String()}
 	}
 	return nil
+}
+
+// Closed payment methods (Money doc §17.1, ADR-079).
+const (
+	PaymentMethodCash          = "cash"
+	PaymentMethodCardOnPOS     = "card_on_pos"
+	PaymentMethodCardToCard    = "card_to_card"
+	PaymentMethodBankTransfer  = "bank_transfer"
+	PaymentMethodCheque        = "cheque"
+	PaymentMethodOnlineGateway = "online_gateway"
+	PaymentMethodMarketplace   = "marketplace"
+	PaymentMethodWallet        = "wallet"
+	PaymentMethodOther         = "other"
+)
+
+// ValidClosedPaymentMethod reports whether method is in the closed payment method enum.
+func ValidClosedPaymentMethod(method string) bool {
+	switch method {
+	case PaymentMethodCash,
+		PaymentMethodCardOnPOS,
+		PaymentMethodCardToCard,
+		PaymentMethodBankTransfer,
+		PaymentMethodCheque,
+		PaymentMethodOnlineGateway,
+		PaymentMethodMarketplace,
+		PaymentMethodWallet,
+		PaymentMethodOther:
+		return true
+	default:
+		return false
+	}
+}
+
+// LegacyPaymentMethodIn maps legacy 5-method names to the closed enum.
+func LegacyPaymentMethodIn(method string) (string, bool) {
+	switch strings.ToLower(strings.TrimSpace(method)) {
+	case "cash":
+		return PaymentMethodCash, true
+	case "card":
+		return PaymentMethodCardToCard, true
+	case "transfer":
+		return PaymentMethodBankTransfer, true
+	case "cheque":
+		return PaymentMethodCheque, true
+	case "other":
+		return PaymentMethodOther, true
+	default:
+		return "", false
+	}
+}
+
+// LegacyPaymentMethodOut maps the closed enum back to the legacy 5-method names.
+func LegacyPaymentMethodOut(method string) string {
+	switch method {
+	case PaymentMethodCash:
+		return "cash"
+	case PaymentMethodCardOnPOS, PaymentMethodCardToCard:
+		return "card"
+	case PaymentMethodBankTransfer:
+		return "transfer"
+	case PaymentMethodCheque:
+		return "cheque"
+	default:
+		return "other"
+	}
+}
+
+// OpenEntry represents one open posted entry eligible for payment spreading.
+type OpenEntry struct {
+	ID             uuid.UUID
+	Title          *string
+	CategoryNameFA *string
+	CategoryNameEN *string
+	DueOn          *time.Time
+	OccurredAt     time.Time
+	TotalMinor     int64
+	RemainingMinor int64
+}
+
+// Allocation represents one payment-to-entry allocation in minor units.
+type Allocation struct {
+	EntryID     uuid.UUID
+	AmountMinor int64
+}
+
+// PaymentRuleTarget carries the payment attributes checked by ValidateAllocations.
+type PaymentRuleTarget struct {
+	Direction           string
+	CounterpartyPartyID *uuid.UUID
+	UnallocatedMinor    int64
+	ExistingEntryIDs    map[uuid.UUID]struct{}
+}
+
+// AllocationEntryTarget carries the entry attributes checked by ValidateAllocations.
+type AllocationEntryTarget struct {
+	ID                  uuid.UUID
+	Type                string
+	RecordStatus        string
+	CounterpartyPartyID *uuid.UUID
+	RemainingMinor      int64
+}
+
+// SpreadPayment proposes allocations across open entries oldest due_on first.
+// An entry with no due_on is due on its occurred_at Tehran calendar date. Ties
+// break by occurred_at ascending, then entry id ascending. Excess remains
+// unallocated.
+func SpreadPayment(amount int64, open []OpenEntry) (allocations []Allocation, unallocated int64) {
+	if amount <= 0 {
+		return nil, 0
+	}
+	candidates := make([]OpenEntry, 0, len(open))
+	for _, entry := range open {
+		if entry.RemainingMinor > 0 {
+			candidates = append(candidates, entry)
+		}
+	}
+	sort.Slice(candidates, func(i, j int) bool {
+		di := effectiveDueDate(candidates[i])
+		dj := effectiveDueDate(candidates[j])
+		if di != dj {
+			return di < dj
+		}
+		if !candidates[i].OccurredAt.Equal(candidates[j].OccurredAt) {
+			return candidates[i].OccurredAt.Before(candidates[j].OccurredAt)
+		}
+		return candidates[i].ID.String() < candidates[j].ID.String()
+	})
+	left := amount
+	for _, entry := range candidates {
+		if left <= 0 {
+			break
+		}
+		take := entry.RemainingMinor
+		if left < take {
+			take = left
+		}
+		allocations = append(allocations, Allocation{
+			EntryID:     entry.ID,
+			AmountMinor: take,
+		})
+		left -= take
+	}
+	return allocations, left
+}
+
+func effectiveDueDate(entry OpenEntry) string {
+	if entry.DueOn != nil {
+		return entry.DueOn.Format("2006-01-02")
+	}
+	return todayTehran(entry.OccurredAt)
+}
+
+// ValidateAllocations checks every domain invariant for a batch of allocations
+// against a payment's unallocated remainder and target entries.
+func ValidateAllocations(payment PaymentRuleTarget, allocations []Allocation, entries map[uuid.UUID]AllocationEntryTarget) error {
+	seen := make(map[uuid.UUID]struct{}, len(allocations))
+	var sum int64
+	for _, alloc := range allocations {
+		if alloc.AmountMinor <= 0 {
+			return ErrAllocationAmountInvalid
+		}
+		if _, dup := seen[alloc.EntryID]; dup {
+			return ErrAllocationDuplicateEntry
+		}
+		if _, existing := payment.ExistingEntryIDs[alloc.EntryID]; existing {
+			return ErrAllocationDuplicateEntry
+		}
+		seen[alloc.EntryID] = struct{}{}
+
+		entry, ok := entries[alloc.EntryID]
+		if !ok {
+			return ErrAllocationEntryNotFound
+		}
+		if entry.RecordStatus != "posted" {
+			return ErrAllocationEntryNotPosted
+		}
+		if entry.Type != payment.Direction {
+			return ErrAllocationDirectionMismatch
+		}
+		if !sameOptionalPartyUUID(payment.CounterpartyPartyID, entry.CounterpartyPartyID) {
+			return ErrAllocationCounterpartyMismatch
+		}
+		if alloc.AmountMinor > entry.RemainingMinor {
+			return ErrAllocationExceedsEntryRemaining
+		}
+		if sum > payment.UnallocatedMinor-alloc.AmountMinor {
+			return ErrAllocationExceedsPaymentAmount
+		}
+		sum += alloc.AmountMinor
+	}
+	if payment.CounterpartyPartyID == nil && sum < payment.UnallocatedMinor {
+		return ErrPrepaymentRequiresCounterparty
+	}
+	return nil
+}
+
+func sameOptionalPartyUUID(a, b *uuid.UUID) bool {
+	if a == nil && b == nil {
+		return true
+	}
+	if a == nil || b == nil {
+		return false
+	}
+	return *a == *b
 }

@@ -166,9 +166,10 @@ const (
 	PermFinanceEntriesVoid     = authorization.Permission("finance.entries.void")
 	PermFinanceEntriesExport   = authorization.Permission("finance.entries.export")
 	PermFinanceTransfersRecord = authorization.Permission("finance.transfers.record")
-	// Recording and voiding a payment moves money; it is narrower than editing
-	// expense metadata so a future role can keep one without the other.
+	// Recording and voiding a payment move money; voiding is separated so roles
+	// can grant recording without voiding.
 	PermFinancePaymentsRecord   = authorization.Permission("finance.payments.record")
+	PermFinancePaymentsVoid     = authorization.Permission("finance.payments.void")
 	PermFinanceCategoriesManage = authorization.Permission("finance.categories.manage")
 	// Version history: reading shows every change to an entry; restoring
 	// appends a new revision that copies an older one.
@@ -374,6 +375,7 @@ var adminRolePermissions = []authorization.Permission{
 	PermFinanceEntriesExport,
 	PermFinanceTransfersRecord,
 	PermFinancePaymentsRecord,
+	PermFinancePaymentsVoid,
 	PermFinanceCategoriesManage,
 	PermFinanceHistoryRead,
 	PermFinanceHistoryRestore,
@@ -418,6 +420,7 @@ var systemRoleDefs = []authorization.RoleDef{
 			PermFinanceEntriesExport,
 			PermFinanceTransfersRecord,
 			PermFinancePaymentsRecord,
+			PermFinancePaymentsVoid,
 			PermFinanceCategoriesManage,
 			PermFinanceHistoryRead,
 			PermFinanceHistoryRestore,
@@ -466,6 +469,7 @@ var systemRoleDefs = []authorization.RoleDef{
 			PermFinanceEntriesVoid,
 			PermFinanceTransfersRecord,
 			PermFinancePaymentsRecord,
+			PermFinancePaymentsVoid,
 			PermFinanceHistoryRead,
 			PermFinanceAccountsRead,
 			PermFinanceAccountsReconcile,
@@ -491,6 +495,7 @@ var systemRoleDefs = []authorization.RoleDef{
 			PermFinanceEntriesExport,
 			PermFinanceTransfersRecord,
 			PermFinancePaymentsRecord,
+			PermFinancePaymentsVoid,
 			PermFinanceCategoriesManage,
 			PermFinanceHistoryRead,
 			PermFinanceHistoryRestore,

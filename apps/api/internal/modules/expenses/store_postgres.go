@@ -140,6 +140,13 @@ func (s *PostgresStore) isAccountInUseTx(ctx context.Context, tx *sql.Tx, orgID,
 	if inExpenses {
 		return true, nil
 	}
+	var inPayments bool
+	if err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM expenses.payments WHERE org_id=$1 AND money_account_id=$2)`, orgID, accountID).Scan(&inPayments); err != nil {
+		return false, err
+	}
+	if inPayments {
+		return true, nil
+	}
 	if s.accountUsage != nil {
 		return s.accountUsage.AccountInUseTx(ctx, tx, orgID, accountID)
 	}
@@ -182,10 +189,10 @@ func (s *PostgresStore) repostTx(ctx context.Context, tx *sql.Tx, event LedgerRe
 }
 
 // expensePaidLateral derives the paid Rial total once per expense so listing,
-// counting, and status filtering share one definition. The payment rows are
-// correlated to the expense's organization, so a ledger row cannot contribute
-// to another organization's expense.
-const expensePaidLateral = ` LEFT JOIN LATERAL (SELECT COALESCE(SUM(p.amount_minor_units),0) AS paid FROM expenses.expense_payments p WHERE p.org_id=r.org_id AND p.expense_id=r.id AND p.voided_at IS NULL) pay ON TRUE`
+// counting, and status filtering share one definition. The allocations and
+// payment rows are correlated to the expense's organization, so a ledger row
+// cannot contribute to another organization's expense.
+const expensePaidLateral = ` LEFT JOIN LATERAL (SELECT COALESCE(SUM(pa.amount_minor_units),0) AS paid FROM expenses.payment_allocations pa JOIN expenses.payments p ON p.org_id=pa.org_id AND p.id=pa.payment_id WHERE pa.org_id=r.org_id AND pa.entry_id=r.id AND p.voided_at IS NULL) pay ON TRUE`
 
 const expenseCountFrom = ` FROM expenses.expenses r JOIN expenses.expense_categories c ON c.org_id=r.org_id AND c.id=r.category_id` + expensePaidLateral
 
@@ -198,7 +205,7 @@ const expenseReferenceJoins = ` LEFT JOIN expenses.accounts pa ON pa.org_id=r.or
 
 const expenseSelect = `SELECT r.id,r.title,r.category_id,c.name_fa,c.name_en,r.currency_code,r.denomination_code,r.entered_amount::text,r.amount_minor_units::text,r.quantity::text,r.quantity_unit,r.notes,r.purchase_at,r.uploader_subject,''::text,r.original_filename,r.media_type,r.file_size,r.created_at,r.object_key,r.due_on::text,COALESCE(pay.paid,0)::text,r.extras,r.account_id::text,CASE WHEN NULLIF(btrim(pa.holder_name),'') IS NOT NULL AND NULLIF(btrim(pa.bank_name),'') IS NOT NULL THEN pa.holder_name||' — '||pa.bank_name ELSE NULLIF(btrim(pa.label),'') END,r.provider_id::text,rc.name,r.version,r.record_status,r.site_id::text,r.voided_at,r.voided_by_subject,r.void_reason FROM expenses.expenses r JOIN expenses.expense_categories c ON c.org_id=r.org_id AND c.id=r.category_id` + expenseReferenceJoins + expensePaidLateral
 
-const paymentSelect = `SELECT p.id,p.expense_id,p.entered_amount::text,p.amount_minor_units::text,p.paid_at,p.recorded_at,p.method,p.reference,p.note,p.recorded_by_subject,''::text,p.voided_at,p.voided_by_subject,p.void_reason,COALESCE(p.request_hash,'')::text,p.site_id::text FROM expenses.expense_payments p`
+const paymentSelect = `SELECT p.id,pa.entry_id::text,CASE WHEN pa.amount_minor_units = p.amount_minor_units THEN p.entered_amount::text ELSE (pa.amount_minor_units / 10.0)::numeric(24,8)::text END,pa.amount_minor_units::text,p.paid_at,p.recorded_at,CASE p.method WHEN 'card_to_card' THEN 'card' WHEN 'card_on_pos' THEN 'card' WHEN 'bank_transfer' THEN 'transfer' WHEN 'online_gateway' THEN 'other' WHEN 'marketplace' THEN 'other' WHEN 'wallet' THEN 'other' ELSE p.method END,p.reference,p.note,p.recorded_by_subject,''::text,p.voided_at,p.voided_by_subject,p.void_reason,COALESCE(p.request_hash,'')::text,p.site_id::text FROM expenses.payment_allocations pa JOIN expenses.payments p ON p.org_id=pa.org_id AND p.id=pa.payment_id`
 
 // scopeExpenseWhere appends the organization from the request context and
 // excludes drafts to a filter fragment built by the HTTP layer. The caller's
@@ -846,12 +853,11 @@ func (s *PostgresStore) InsertExpense(ctx context.Context, input ExpenseInsert) 
 		}
 	}
 	if input.InitialPayment != nil {
-		if err := queries.InsertInitialPayment(ctx, sqlcgen.InsertInitialPaymentParams{
-			ID: uuid.New(), OrgID: nullableOrg(orgID), ExpenseID: expenseID,
-			EnteredAmount: input.InitialPayment.EnteredAmount, AmountMinorUnits: input.InitialPayment.AmountMinorUnits,
-			PaidAt: input.InitialPayment.PaidAt.UTC(), Method: input.InitialPayment.Method,
-			RecordedBySubject: input.UploaderSubject, SiteID: siteID,
-		}); err != nil {
+		if err := insertLegacyInitialPaymentTx(
+			ctx, tx, orgID, expenseID, siteID, accountID, counterpartyID,
+			input.UploaderSubject, input.InitialPayment.EnteredAmount, input.InitialPayment.AmountMinorUnits,
+			input.InitialPayment.PaidAt.UTC(), input.InitialPayment.Method,
+		); err != nil {
 			return err
 		}
 	}
@@ -927,7 +933,10 @@ func (s *PostgresStore) applyExpenseUpdate(ctx context.Context, tx *sql.Tx, orgI
 		return false, mapRecorderError(err)
 	}
 	var paidMinor string
-	if err := tx.QueryRowContext(ctx, `SELECT COALESCE(SUM(amount_minor_units),0)::text FROM expenses.expense_payments WHERE org_id=$1 AND expense_id=$2 AND voided_at IS NULL`, orgID, update.ID).Scan(&paidMinor); err != nil {
+	if err := tx.QueryRowContext(ctx, `SELECT COALESCE(SUM(pa.amount_minor_units),0)::text
+		FROM expenses.payment_allocations pa
+		JOIN expenses.payments p ON p.org_id=pa.org_id AND p.id=pa.payment_id
+		WHERE pa.org_id=$1 AND pa.entry_id=$2 AND p.voided_at IS NULL`, orgID, update.ID).Scan(&paidMinor); err != nil {
 		return false, err
 	}
 	if err := checkTotalCoversPaid(update.AmountMinorUnits, paidMinor); err != nil {
@@ -1021,7 +1030,10 @@ func (s *PostgresStore) voidRecord(ctx context.Context, input VoidExpenseInput, 
 		return err
 	}
 	var activePayments int
-	if err := tx.QueryRowContext(ctx, `SELECT count(*) FROM expenses.expense_payments WHERE org_id=$1 AND expense_id=$2 AND voided_at IS NULL`,
+	if err := tx.QueryRowContext(ctx, `SELECT count(*)
+		FROM expenses.payment_allocations pa
+		JOIN expenses.payments p ON p.org_id=pa.org_id AND p.id=pa.payment_id
+		WHERE pa.org_id=$1 AND pa.entry_id=$2 AND p.voided_at IS NULL`,
 		orgID, input.ID).Scan(&activePayments); err != nil {
 		return err
 	}
@@ -1153,7 +1165,7 @@ func (s *PostgresStore) writeExpenseUpdate(ctx context.Context, tx *sql.Tx, orgI
 // on a read error, so a partial CSV cannot end successfully.
 func (s *PostgresStore) ExportExpenses(ctx context.Context, where string, args []any) (io.ReadCloser, error) {
 	where, args = scopeExpenseWhere(where, args, tenancy.MustOrg(ctx))
-	rows, err := s.db.QueryContext(ctx, `SELECT r.id,COALESCE(r.title,''),c.name_en,r.currency_code,r.denomination_code,r.entered_amount::text,r.amount_minor_units::text,COALESCE(r.quantity::text,''),COALESCE(r.quantity_unit,''),COALESCE(r.notes,''),r.purchase_at,r.uploader_subject,COALESCE(r.original_filename,''),COALESCE(r.due_on::text,''),COALESCE(pay.paid,0)::text FROM expenses.expenses r JOIN expenses.expense_categories c ON c.org_id=r.org_id AND c.id=r.category_id LEFT JOIN LATERAL (SELECT COALESCE(SUM(p.amount_minor_units),0) AS paid FROM expenses.expense_payments p WHERE p.org_id=r.org_id AND p.expense_id=r.id AND p.voided_at IS NULL) pay ON TRUE`+where+` ORDER BY r.purchase_at DESC,r.id DESC`, args...)
+	rows, err := s.db.QueryContext(ctx, `SELECT r.id,COALESCE(r.title,''),c.name_en,r.currency_code,r.denomination_code,r.entered_amount::text,r.amount_minor_units::text,COALESCE(r.quantity::text,''),COALESCE(r.quantity_unit,''),COALESCE(r.notes,''),r.purchase_at,r.uploader_subject,COALESCE(r.original_filename,''),COALESCE(r.due_on::text,''),COALESCE(pay.paid,0)::text FROM expenses.expenses r JOIN expenses.expense_categories c ON c.org_id=r.org_id AND c.id=r.category_id`+expensePaidLateral+where+` ORDER BY r.purchase_at DESC,r.id DESC`, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -1194,8 +1206,10 @@ func (s *PostgresStore) RecordPayment(ctx context.Context, in PaymentRecord) (Pa
 
 	var totalMinor string
 	var expenseSiteID uuid.NullUUID
+	var expenseAccountID uuid.NullUUID
+	var expenseCounterpartyID uuid.NullUUID
 	var recordStatus string
-	if err := tx.QueryRowContext(ctx, `SELECT amount_minor_units::text, site_id, record_status FROM expenses.expenses WHERE org_id=$1 AND id=$2 AND type='out' FOR UPDATE`, orgID, in.ExpenseID).Scan(&totalMinor, &expenseSiteID, &recordStatus); err != nil {
+	if err := tx.QueryRowContext(ctx, `SELECT amount_minor_units::text, site_id, account_id, counterparty_party_id, record_status FROM expenses.expenses WHERE org_id=$1 AND id=$2 AND type='out' FOR UPDATE`, orgID, in.ExpenseID).Scan(&totalMinor, &expenseSiteID, &expenseAccountID, &expenseCounterpartyID, &recordStatus); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return Payment{}, ErrExpenseNotFound
 		}
@@ -1215,7 +1229,10 @@ func (s *PostgresStore) RecordPayment(ctx context.Context, in PaymentRecord) (Pa
 		paymentSiteID = expenseSiteID
 	}
 	var paidMinor string
-	if err := tx.QueryRowContext(ctx, `SELECT COALESCE(SUM(amount_minor_units),0)::text FROM expenses.expense_payments WHERE org_id=$1 AND expense_id=$2 AND voided_at IS NULL`, orgID, in.ExpenseID).Scan(&paidMinor); err != nil {
+	if err := tx.QueryRowContext(ctx, `SELECT COALESCE(SUM(pa.amount_minor_units),0)::text
+		FROM expenses.payment_allocations pa
+		JOIN expenses.payments p ON p.org_id=pa.org_id AND p.id=pa.payment_id
+		WHERE pa.org_id=$1 AND pa.entry_id=$2 AND p.voided_at IS NULL`, orgID, in.ExpenseID).Scan(&paidMinor); err != nil {
 		return Payment{}, err
 	}
 	var overpayment *OverpaymentError
@@ -1241,10 +1258,14 @@ func (s *PostgresStore) RecordPayment(ctx context.Context, in PaymentRecord) (Pa
 		return Payment{}, err
 	}
 
+	closedMethod, ok := LegacyPaymentMethodIn(in.Method)
+	if !ok {
+		closedMethod = in.Method
+	}
 	var insertedID string
-	err = tx.QueryRowContext(ctx, `INSERT INTO expenses.expense_payments(id,org_id,expense_id,entered_amount,amount_minor_units,paid_at,method,reference,note,recorded_by_subject,idempotency_key,request_hash,site_id)
-VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) ON CONFLICT (org_id, idempotency_key) DO NOTHING RETURNING id`,
-		uuid.NewString(), orgID, in.ExpenseID, in.EnteredAmount, in.AmountMinorUnits, in.PaidAt, in.Method, in.Reference, in.Note, in.ActorSubject, nullableKey(in.IdempotencyKey), requestHash, paymentSiteID).Scan(&insertedID)
+	err = tx.QueryRowContext(ctx, `INSERT INTO expenses.payments(id,org_id,direction,money_account_id,counterparty_party_id,entered_amount,amount_minor_units,paid_at,method,reference,note,recorded_by_subject,idempotency_key,request_hash,site_id)
+VALUES($1,$2,'out',$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) ON CONFLICT (org_id, idempotency_key) DO NOTHING RETURNING id`,
+		uuid.NewString(), orgID, expenseAccountID, expenseCounterpartyID, in.EnteredAmount, in.AmountMinorUnits, in.PaidAt, closedMethod, in.Reference, in.Note, in.ActorSubject, nullableKey(in.IdempotencyKey), requestHash, paymentSiteID).Scan(&insertedID)
 	if errors.Is(err, sql.ErrNoRows) && in.IdempotencyKey != "" {
 		// A concurrent request with the same key won the insert. Return its row
 		// when it belongs to this expense; a key owned by another expense is a
@@ -1267,6 +1288,10 @@ VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) ON CONFLICT (org_id, idempote
 		return s.paymentWithName(ctx, existing)
 	}
 	if err != nil {
+		return Payment{}, err
+	}
+	if _, err := tx.ExecContext(ctx, `INSERT INTO expenses.payment_allocations(id,org_id,payment_id,entry_id,amount_minor_units,recorded_by_subject) VALUES($1,$2,$3,$4,$5,$6)`,
+		uuid.New(), orgID, insertedID, in.ExpenseID, in.AmountMinorUnits, in.ActorSubject); err != nil {
 		return Payment{}, err
 	}
 	// The payment is not part of the editable snapshot, so the snapshot is
@@ -1318,7 +1343,7 @@ VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) ON CONFLICT (org_id, idempote
 	if err := tx.Commit(); err != nil {
 		return Payment{}, err
 	}
-	return s.payment(ctx, insertedID)
+	return s.paymentForEntry(ctx, insertedID, in.ExpenseID)
 }
 
 // Payment lifecycle subjects from ADR-048. `expenses.payment.recorded` and
@@ -1464,22 +1489,40 @@ func (s *PostgresStore) VoidPayment(ctx context.Context, expenseID, paymentID, a
 	// reads through s.db while it holds a connection. Reading outside the
 	// transaction here would deadlock a single-connection pool.
 	var (
+		paidAt   time.Time
+		voidedAt *time.Time
+	)
+	if err := tx.QueryRowContext(ctx, `SELECT p.paid_at, p.voided_at
+		FROM expenses.payment_allocations pa
+		JOIN expenses.payments p ON p.org_id=pa.org_id AND p.id=pa.payment_id
+		WHERE p.org_id=$1 AND p.id=$2 AND pa.entry_id=$3`, orgID, paymentID, expenseID).Scan(&paidAt, &voidedAt); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return Payment{}, ErrPaymentNotFound
+		}
+		return Payment{}, err
+	}
+	if voidedAt != nil {
+		return Payment{}, ErrPaymentAlreadyVoided
+	}
+	var hasOther bool
+	if err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM expenses.payment_allocations WHERE org_id=$1 AND payment_id=$2 AND entry_id <> $3)`,
+		orgID, paymentID, expenseID).Scan(&hasOther); err != nil {
+		return Payment{}, err
+	}
+	if hasOther {
+		return Payment{}, ErrPaymentHasOtherAllocations
+	}
+	if err := s.isPeriodClosed(ctx, orgID, paidAt); err != nil {
+		return Payment{}, err
+	}
+	var (
 		voidedID    string
 		amountMinor string
 	)
-	err = tx.QueryRowContext(ctx, `UPDATE expenses.expense_payments SET voided_at=now(),voided_by_subject=$4,void_reason=$5 WHERE org_id=$1 AND id=$2 AND expense_id=$3 AND voided_at IS NULL RETURNING id,amount_minor_units`,
-		orgID, paymentID, expenseID, actor, reason).Scan(&voidedID, &amountMinor)
+	err = tx.QueryRowContext(ctx, `UPDATE expenses.payments SET voided_at=now(),voided_by_subject=$3,void_reason=$4 WHERE org_id=$1 AND id=$2 AND voided_at IS NULL RETURNING id,amount_minor_units::text`,
+		orgID, paymentID, actor, reason).Scan(&voidedID, &amountMinor)
 	if errors.Is(err, sql.ErrNoRows) {
-		var alreadyVoided *time.Time
-		err := tx.QueryRowContext(ctx, `SELECT voided_at FROM expenses.expense_payments WHERE org_id=$1 AND id=$2 AND expense_id=$3`, orgID, paymentID, expenseID).Scan(&alreadyVoided)
-		switch {
-		case errors.Is(err, sql.ErrNoRows):
-			return Payment{}, ErrPaymentNotFound
-		case err != nil:
-			return Payment{}, err
-		default:
-			return Payment{}, ErrPaymentAlreadyVoided
-		}
+		return Payment{}, ErrPaymentAlreadyVoided
 	}
 	if err != nil {
 		return Payment{}, err
@@ -1510,11 +1553,11 @@ func (s *PostgresStore) VoidPayment(ctx context.Context, expenseID, paymentID, a
 	if err := tx.Commit(); err != nil {
 		return Payment{}, err
 	}
-	return s.payment(ctx, voidedID)
+	return s.paymentForEntry(ctx, voidedID, expenseID)
 }
 
-func (s *PostgresStore) payment(ctx context.Context, id string) (Payment, error) {
-	payment, err := scanPayment(s.db.QueryRowContext(ctx, paymentSelect+` WHERE p.org_id=$1 AND p.id=$2`, tenancy.MustOrg(ctx), id))
+func (s *PostgresStore) paymentForEntry(ctx context.Context, id, expenseID string) (Payment, error) {
+	payment, err := scanPayment(s.db.QueryRowContext(ctx, paymentSelect+` WHERE p.org_id=$1 AND p.id=$2 AND pa.entry_id=$3`, tenancy.MustOrg(ctx), id, expenseID))
 	if errors.Is(err, sql.ErrNoRows) {
 		return Payment{}, ErrPaymentNotFound
 	}
@@ -1589,8 +1632,50 @@ func loadExpense(ctx context.Context, db *sql.DB, id string) (Expense, *string, 
 	return item, key, nil
 }
 
+func insertLegacyInitialPaymentTx(
+	ctx context.Context,
+	tx *sql.Tx,
+	orgID uuid.UUID,
+	expenseID uuid.UUID,
+	siteID uuid.NullUUID,
+	accountID uuid.NullUUID,
+	counterpartyID uuid.NullUUID,
+	actor string,
+	enteredAmount string,
+	amountMinorUnits string,
+	paidAt time.Time,
+	rawMethod string,
+) error {
+	closedMethod, ok := LegacyPaymentMethodIn(rawMethod)
+	if !ok {
+		closedMethod = rawMethod
+	}
+	paymentID := uuid.New()
+	if _, err := tx.ExecContext(ctx, `INSERT INTO expenses.payments(
+		id, org_id, direction, money_account_id, counterparty_party_id,
+		entered_amount, amount_minor_units, paid_at, method,
+		recorded_by_subject, site_id
+	) VALUES (
+		$1, $2, 'out', $3, $4,
+		$5, $6, $7, $8,
+		$9, $10
+	)`,
+		paymentID, orgID, accountID, counterpartyID,
+		enteredAmount, amountMinorUnits, paidAt.UTC(), closedMethod,
+		actor, siteID,
+	); err != nil {
+		return err
+	}
+	_, err := tx.ExecContext(ctx, `INSERT INTO expenses.payment_allocations(
+		id, org_id, payment_id, entry_id, amount_minor_units, recorded_by_subject
+	) VALUES ($1, $2, $3, $4, $5, $6)`,
+		uuid.New(), orgID, paymentID, expenseID, amountMinorUnits, actor,
+	)
+	return err
+}
+
 func loadPayments(ctx context.Context, db *sql.DB, expenseID string) ([]Payment, error) {
-	rows, err := db.QueryContext(ctx, paymentSelect+` WHERE p.org_id=$1 AND p.expense_id=$2 ORDER BY p.paid_at,p.recorded_at,p.id`, tenancy.MustOrg(ctx), expenseID)
+	rows, err := db.QueryContext(ctx, paymentSelect+` WHERE pa.org_id=$1 AND pa.entry_id=$2 ORDER BY p.paid_at,p.recorded_at,p.id`, tenancy.MustOrg(ctx), expenseID)
 	if err != nil {
 		return nil, err
 	}
@@ -1609,31 +1694,40 @@ func loadPayments(ctx context.Context, db *sql.DB, expenseID string) ([]Payment,
 	return payments, nil
 }
 
-// findByKey works on both the pool and a transaction so a losing insert can
-// read the winner's committed row before committing its own empty transaction.
-func findByKey(ctx context.Context, queryer paymentQueryer, orgID uuid.UUID, key string) (Payment, error) {
-	return scanPayment(queryer.QueryRowContext(ctx, paymentSelect+` WHERE p.org_id=$1 AND p.idempotency_key=$2`, orgID, key))
-}
-
 // paymentForExpense resolves an idempotency key for this expense. A key owned by
-// another expense is a conflict: returning that row under this expense's path
-// would leak a payment across expenses. The lookup is scoped to the caller's
-// organization, so a key held by another organization is invisible here.
+// another expense (or by a multi-allocation/unallocated payment) is a conflict:
+// returning that row under this expense's path would leak a payment across expenses.
 func paymentForExpense(ctx context.Context, queryer paymentQueryer, orgID uuid.UUID, key, expenseID string) (Payment, error) {
-	payment, err := findByKey(ctx, queryer, orgID, key)
+	rows, err := queryer.QueryContext(ctx, `SELECT p.id,COALESCE(pa.entry_id::text,''),CASE WHEN pa.amount_minor_units IS NULL OR pa.amount_minor_units = p.amount_minor_units THEN p.entered_amount::text ELSE (pa.amount_minor_units / 10.0)::numeric(24,8)::text END,COALESCE(pa.amount_minor_units,p.amount_minor_units)::text,p.paid_at,p.recorded_at,CASE p.method WHEN 'card_to_card' THEN 'card' WHEN 'card_on_pos' THEN 'card' WHEN 'bank_transfer' THEN 'transfer' WHEN 'online_gateway' THEN 'other' WHEN 'marketplace' THEN 'other' WHEN 'wallet' THEN 'other' ELSE p.method END,p.reference,p.note,p.recorded_by_subject,''::text,p.voided_at,p.voided_by_subject,p.void_reason,COALESCE(p.request_hash,'')::text,p.site_id::text FROM expenses.payments p LEFT JOIN expenses.payment_allocations pa ON pa.org_id=p.org_id AND pa.payment_id=p.id WHERE p.org_id=$1 AND p.idempotency_key=$2`, orgID, key)
 	if err != nil {
 		return Payment{}, err
 	}
-	if payment.ExpenseID != expenseID {
+	defer func() { _ = rows.Close() }()
+	var found []Payment
+	for rows.Next() {
+		payment, err := scanPayment(rows)
+		if err != nil {
+			return Payment{}, err
+		}
+		found = append(found, payment)
+	}
+	if err := rows.Err(); err != nil {
+		return Payment{}, err
+	}
+	if len(found) == 0 {
+		return Payment{}, sql.ErrNoRows
+	}
+	if len(found) > 1 || found[0].ExpenseID != expenseID {
 		return Payment{}, ErrIdempotencyKeyConflict
 	}
-	return payment, nil
+	return found[0], nil
 }
 
 // paymentQueryer is the subset of *sql.DB and *sql.Tx the idempotency lookups
 // need, so the same read works before and inside the recording transaction.
 type paymentQueryer interface {
 	QueryRowContext(context.Context, string, ...any) *sql.Row
+	QueryContext(context.Context, string, ...any) (*sql.Rows, error)
 }
 
 // checkReplayHash refuses a replay whose key was used for a different payment.
@@ -2384,13 +2478,23 @@ func (s *PostgresStore) MoneyAccounts(ctx context.Context, filter MoneyAccountLi
 	if err != nil {
 		return nil, err
 	}
+	accountIDs := make([]uuid.UUID, 0, len(rows))
+	for _, r := range rows {
+		accountIDs = append(accountIDs, r.ID)
+	}
+	movementsByAccount, err := s.ListAccountsMovements(ctx, accountIDs)
+	if err != nil {
+		return nil, err
+	}
 	list := make([]MoneyAccount, 0, len(rows))
 	for _, r := range rows {
-		list = append(list, moneyAccountFromColumns(
+		acc := moneyAccountFromColumns(
 			r.ID, r.Kind, r.Label, r.Notes, r.SiteID, r.HolderPartyID, r.Currency,
 			r.BankCode, r.BankName, r.AccountNumber, r.Iban, r.CardNumber, r.IsTipBox,
 			r.LastReconciledAt, r.LastReconciledDiffMinor, r.IsActive, r.CreatedAt, r.UpdatedAt,
-		))
+		)
+		acc.BalanceMinorUnits = DeriveBalance(0, movementsByAccount[r.ID])
+		list = append(list, acc)
 	}
 	return list, nil
 }

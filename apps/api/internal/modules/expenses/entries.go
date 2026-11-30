@@ -85,7 +85,7 @@ type Entry struct {
 	Extras               map[string]any    `json:"extras,omitempty"`
 	Lines                []ExpenseLine     `json:"lines,omitempty"`
 	Allocations          []EntryAllocation `json:"allocations,omitempty"`
-	Payments             []Payment         `json:"payments,omitempty"`
+	Payments             []EntryPayment    `json:"payments,omitempty"`
 	RecordedBySubject    string            `json:"recorded_by_subject"`
 	RecordedByName       string            `json:"recorded_by_name"`
 	UploaderSubject      string            `json:"uploader_subject"`
@@ -131,6 +131,7 @@ type EntryInsert struct {
 	Extras              map[string]any
 	Lines               []ExpenseLine
 	Allocations         []EntryAllocation
+	ImmediatePayment    *ImmediateEntryPaymentInput
 }
 
 // TransferInsert holds validated inputs to create a transfer between two org money accounts.
@@ -273,26 +274,27 @@ func (h Handler) getEntry(c fiber.Ctx) error {
 
 func (h Handler) createEntry(c fiber.Ctx) error {
 	var request struct {
-		Type                string          `json:"type"`
-		Title               *string         `json:"title"`
-		CategoryID          string          `json:"category_id"`
-		Amount              string          `json:"amount"`
-		Quantity            *string         `json:"quantity"`
-		QuantityUnit        *string         `json:"quantity_unit"`
-		Notes               *string         `json:"notes"`
-		OccurredAt          *string         `json:"occurred_at"`
-		PeriodFrom          *string         `json:"period_from"`
-		PeriodTo            *string         `json:"period_to"`
-		DueOn               *string         `json:"due_on"`
-		AccountID           *string         `json:"account_id"`
-		MoneyAccountID      *string         `json:"money_account_id"`
-		ProviderID          *string         `json:"provider_id"`
-		CounterpartyPartyID *string         `json:"counterparty_party_id"`
-		PersonPartyID       *string         `json:"person_party_id"`
-		SiteID              *string         `json:"site_id"`
-		Extras              json.RawMessage `json:"extras"`
-		Lines               json.RawMessage `json:"lines"`
-		Allocations         json.RawMessage `json:"allocations"`
+		Type                string                   `json:"type"`
+		Title               *string                  `json:"title"`
+		CategoryID          string                   `json:"category_id"`
+		Amount              string                   `json:"amount"`
+		Quantity            *string                  `json:"quantity"`
+		QuantityUnit        *string                  `json:"quantity_unit"`
+		Notes               *string                  `json:"notes"`
+		OccurredAt          *string                  `json:"occurred_at"`
+		PeriodFrom          *string                  `json:"period_from"`
+		PeriodTo            *string                  `json:"period_to"`
+		DueOn               *string                  `json:"due_on"`
+		AccountID           *string                  `json:"account_id"`
+		MoneyAccountID      *string                  `json:"money_account_id"`
+		ProviderID          *string                  `json:"provider_id"`
+		CounterpartyPartyID *string                  `json:"counterparty_party_id"`
+		PersonPartyID       *string                  `json:"person_party_id"`
+		SiteID              *string                  `json:"site_id"`
+		Extras              json.RawMessage          `json:"extras"`
+		Lines               json.RawMessage          `json:"lines"`
+		Allocations         json.RawMessage          `json:"allocations"`
+		Payment             *immediatePaymentRequest `json:"payment"`
 	}
 	if err := c.Bind().Body(&request); err != nil {
 		return apierr.New(fiber.StatusBadRequest, apierr.InvalidBody, "invalid entry body")
@@ -369,7 +371,21 @@ func (h Handler) createEntry(c fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
-	accountID, err := h.activeAccount(c, rawAccount)
+	var accountID *uuid.UUID
+	if request.MoneyAccountID != nil && strings.TrimSpace(*request.MoneyAccountID) != "" {
+		acc, accErr := h.requireActiveMoneyAccountForEntry(c, *request.MoneyAccountID)
+		if accErr != nil {
+			return accErr
+		}
+		parsedAcc, _ := uuid.Parse(acc.ID)
+		accountID = &parsedAcc
+	} else {
+		accountID, err = h.activeAccount(c, rawAccount)
+		if err != nil {
+			return err
+		}
+	}
+	immediatePayment, err := h.parseImmediateEntryPayment(c, request.Payment, occurredAt, strings.TrimSpace(request.Amount), minorUnits)
 	if err != nil {
 		return err
 	}
@@ -427,6 +443,7 @@ func (h Handler) createEntry(c fiber.Ctx) error {
 		Extras:              extras,
 		Lines:               lines,
 		Allocations:         allocs,
+		ImmediatePayment:    immediatePayment,
 	}); err != nil {
 		var limit *planlimits.LimitError
 		if errors.As(err, &limit) {

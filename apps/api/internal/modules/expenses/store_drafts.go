@@ -503,16 +503,11 @@ func (s *PostgresStore) PostDraft(ctx context.Context, post DraftPost) error {
 		return err
 	}
 	if post.InitialPayment != nil {
-		var paymentSite uuid.NullUUID
-		if post.SiteID != nil {
-			paymentSite = uuid.NullUUID{UUID: *post.SiteID, Valid: true}
-		}
-		if err := queries.InsertInitialPayment(ctx, sqlcgen.InsertInitialPaymentParams{
-			ID: uuid.New(), OrgID: nullableOrg(orgID), ExpenseID: post.ID,
-			EnteredAmount: post.InitialPayment.EnteredAmount, AmountMinorUnits: post.InitialPayment.AmountMinorUnits,
-			PaidAt: post.InitialPayment.PaidAt.UTC(), Method: post.InitialPayment.Method,
-			RecordedBySubject: post.Actor, SiteID: paymentSite,
-		}); err != nil {
+		if err := insertLegacyInitialPaymentTx(
+			ctx, tx, orgID, post.ID, nullUUIDFromPtr(post.SiteID), nullUUIDFromPtr(post.AccountID), counterparty,
+			post.Actor, post.InitialPayment.EnteredAmount, post.InitialPayment.AmountMinorUnits,
+			post.InitialPayment.PaidAt.UTC(), post.InitialPayment.Method,
+		); err != nil {
 			return err
 		}
 	}

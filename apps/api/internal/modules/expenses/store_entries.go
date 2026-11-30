@@ -11,6 +11,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/manovaspace/falak/apps/api/internal/platform/database"
+	"github.com/manovaspace/falak/apps/api/internal/platform/outbox"
 	"github.com/manovaspace/falak/apps/api/internal/platform/revisions"
 	"github.com/manovaspace/falak/apps/api/internal/sqlcgen"
 	"github.com/manovaspace/orbit-auth/tenancy"
@@ -148,7 +149,7 @@ func (s *PostgresStore) Entry(ctx context.Context, id string) (Entry, error) {
 	if err := populateEntryDetails(ctx, s.db, orgID, &item); err != nil {
 		return Entry{}, err
 	}
-	payments, err := loadPayments(ctx, s.db, item.ID)
+	payments, err := loadEntryPayments(ctx, s.db, orgID, item.ID)
 	if err != nil {
 		return Entry{}, err
 	}
@@ -158,7 +159,7 @@ func (s *PostgresStore) Entry(ctx context.Context, id string) (Entry, error) {
 		return Entry{}, err
 	}
 	item = items[0]
-	if err := s.applyPaymentNames(ctx, item.Payments); err != nil {
+	if err := s.applyEntryPaymentNames(ctx, item.Payments); err != nil {
 		return Entry{}, err
 	}
 	return item, nil
@@ -228,6 +229,11 @@ func (s *PostgresStore) InsertEntry(ctx context.Context, in EntryInsert) error {
 	}
 	if err := replaceEntryLevelAllocations(ctx, queries, orgID, in.ID, in.Allocations); err != nil {
 		return err
+	}
+	if in.ImmediatePayment != nil {
+		if err := s.insertImmediateEntryPaymentTx(ctx, tx, orgID, in.ID, in.Type, counterpartyArg, *in.ImmediatePayment); err != nil {
+			return err
+		}
 	}
 	created, err := expenseSnapshotTx(ctx, tx, orgID, in.ID)
 	if err != nil {
@@ -328,7 +334,10 @@ func (s *PostgresStore) UpdateEntry(ctx context.Context, update EntryUpdate) err
 		return mapRecorderError(err)
 	}
 	var paidMinor string
-	if err := tx.QueryRowContext(ctx, `SELECT COALESCE(SUM(amount_minor_units),0)::text FROM expenses.expense_payments WHERE org_id=$1 AND expense_id=$2 AND voided_at IS NULL`, orgID, update.ID).Scan(&paidMinor); err != nil {
+	if err := tx.QueryRowContext(ctx, `SELECT COALESCE(SUM(pa.amount_minor_units),0)::text
+		FROM expenses.payment_allocations pa
+		JOIN expenses.payments p ON p.org_id=pa.org_id AND p.id=pa.payment_id
+		WHERE pa.org_id=$1 AND pa.entry_id=$2 AND p.voided_at IS NULL`, orgID, update.ID).Scan(&paidMinor); err != nil {
 		return err
 	}
 	if err := checkTotalCoversPaid(update.AmountMinorUnits, paidMinor); err != nil {
@@ -459,30 +468,73 @@ func (s *PostgresStore) ListAccountMovements(ctx context.Context, accountID uuid
 	if err != nil {
 		return 0, nil, err
 	}
-	rows, err := s.queries.ListAccountEntryMovements(ctx, sqlcgen.ListAccountEntryMovementsParams{
-		OrgID:     orgID,
-		AccountID: uuid.NullUUID{UUID: accountID, Valid: true},
-	})
+	byID, err := s.ListAccountsMovements(ctx, []uuid.UUID{accountID})
 	if err != nil {
 		return 0, nil, err
 	}
-	movements := make([]AccountMovement, 0, len(rows))
+	return 0, byID[accountID], nil
+}
+
+// ListAccountsMovements batch-loads non-voided posted entry and payment movements
+// affecting any of accountIDs within the organization.
+func (s *PostgresStore) ListAccountsMovements(ctx context.Context, accountIDs []uuid.UUID) (map[uuid.UUID][]AccountMovement, error) {
+	result := make(map[uuid.UUID][]AccountMovement, len(accountIDs))
+	if len(accountIDs) == 0 {
+		return result, nil
+	}
+	orgID := tenancy.MustOrg(ctx)
+	csvIDs := make([]string, 0, len(accountIDs))
+	wanted := make(map[uuid.UUID]struct{}, len(accountIDs))
+	for _, id := range accountIDs {
+		wanted[id] = struct{}{}
+		csvIDs = append(csvIDs, id.String())
+	}
+	rows, err := s.queries.ListAccountsMovements(ctx, sqlcgen.ListAccountsMovementsParams{
+		OrgID:         orgID,
+		AccountIdsCsv: strings.Join(csvIDs, ","),
+	})
+	if err != nil {
+		return nil, err
+	}
 	for _, row := range rows {
-		switch row.Type {
-		case EntryTypeTransfer:
-			if row.AccountID.Valid && row.AccountID.UUID == accountID {
-				movements = append(movements, AccountMovement{Kind: MovementOutgoingTransfer, AmountMinor: row.AmountMinor})
+		switch row.Source {
+		case "payment":
+			if !row.AccountID.Valid {
+				continue
 			}
-			if row.ToMoneyAccountID.Valid && row.ToMoneyAccountID.UUID == accountID {
-				movements = append(movements, AccountMovement{Kind: MovementIncomingTransfer, AmountMinor: row.AmountMinor})
+			kind := MovementActivePayment
+			if row.Type == EntryTypeIn {
+				kind = MovementIn
 			}
-		case EntryTypeOpening:
-			movements = append(movements, AccountMovement{Kind: MovementOpening, AmountMinor: row.AmountMinor})
-		case EntryTypeAdjustment:
-			movements = append(movements, AccountMovement{Kind: MovementAdjustment, AmountMinor: row.AmountMinor})
+			result[row.AccountID.UUID] = append(result[row.AccountID.UUID], AccountMovement{
+				Kind:        kind,
+				AmountMinor: row.AmountMinor,
+			})
+		case "entry":
+			switch row.Type {
+			case EntryTypeTransfer:
+				if row.AccountID.Valid {
+					if _, ok := wanted[row.AccountID.UUID]; ok {
+						result[row.AccountID.UUID] = append(result[row.AccountID.UUID], AccountMovement{Kind: MovementOutgoingTransfer, AmountMinor: row.AmountMinor})
+					}
+				}
+				if row.ToMoneyAccountID.Valid {
+					if _, ok := wanted[row.ToMoneyAccountID.UUID]; ok {
+						result[row.ToMoneyAccountID.UUID] = append(result[row.ToMoneyAccountID.UUID], AccountMovement{Kind: MovementIncomingTransfer, AmountMinor: row.AmountMinor})
+					}
+				}
+			case EntryTypeOpening:
+				if row.AccountID.Valid {
+					result[row.AccountID.UUID] = append(result[row.AccountID.UUID], AccountMovement{Kind: MovementOpening, AmountMinor: row.AmountMinor})
+				}
+			case EntryTypeAdjustment:
+				if row.AccountID.Valid {
+					result[row.AccountID.UUID] = append(result[row.AccountID.UUID], AccountMovement{Kind: MovementAdjustment, AmountMinor: row.AmountMinor})
+				}
+			}
 		}
 	}
-	return 0, movements, nil
+	return result, nil
 }
 
 func loadEntryStateTx(ctx context.Context, tx *sql.Tx, orgID, entryID uuid.UUID) (Entry, error) {
@@ -740,4 +792,155 @@ func scanEntry(scanner interface{ Scan(...any) error }) (Entry, error) {
 	item.fromAccountSiteID = nullStrPtr(fromAccSiteID)
 	item.toAccountSiteID = nullStrPtr(toAccSiteID)
 	return item, nil
+}
+
+const moneyAccountDisplayExpr = `COALESCE(NULLIF(btrim(ma.label),''), CASE WHEN NULLIF(btrim(ma.holder_name),'') IS NOT NULL AND NULLIF(btrim(ma.bank_name),'') IS NOT NULL THEN ma.holder_name||' — '||ma.bank_name END)`
+
+func (s *PostgresStore) insertImmediateEntryPaymentTx(
+	ctx context.Context,
+	tx *sql.Tx,
+	orgID uuid.UUID,
+	entryID uuid.UUID,
+	direction string,
+	counterpartyArg any,
+	in ImmediateEntryPaymentInput,
+) error {
+	if err := s.isPeriodClosed(ctx, orgID, in.PaidAt); err != nil {
+		return err
+	}
+	paymentID := in.ID
+	if paymentID == uuid.Nil {
+		paymentID = uuid.New()
+	}
+	idemKey := strings.TrimSpace(in.IdempotencyKey)
+	if idemKey == "" {
+		idemKey = paymentID.String()
+	}
+	reqHash := strings.TrimSpace(in.RequestHash)
+	if reqHash == "" {
+		reqHash = financePaymentRequestHash(direction, in.MoneyAccountID.String(), in.AmountMinorUnits, in.Method, "", "", entryID.String()+":"+in.AmountMinorUnits)
+	}
+	_, err := tx.ExecContext(ctx, `INSERT INTO expenses.payments(
+		id, org_id, direction, money_account_id, counterparty_party_id, site_id,
+		entered_amount, amount_minor_units, paid_at, method, reference, note,
+		recorded_by_subject, idempotency_key, request_hash
+	) VALUES (
+		$1, $2, $3, $4, $5, $6,
+		$7, $8, $9, $10, $11, $12,
+		$13, $14, $15
+	)`,
+		paymentID, orgID, direction, in.MoneyAccountID, counterpartyArg, optionalUUIDArg(in.SiteID),
+		in.EnteredAmount, in.AmountMinorUnits, in.PaidAt.UTC(), in.Method,
+		nullString(in.Reference), nullString(in.Note),
+		in.ActorSubject, idemKey, reqHash,
+	)
+	if err != nil {
+		if isUniqueViolation(err) {
+			return ErrIdempotencyKeyConflict
+		}
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, `INSERT INTO expenses.payment_allocations(
+		id, org_id, payment_id, entry_id, amount_minor_units, recorded_by_subject
+	) VALUES ($1, $2, $3, $4, $5, $6)`,
+		uuid.New(), orgID, paymentID, entryID, in.AmountMinorUnits, in.ActorSubject,
+	); err != nil {
+		return err
+	}
+	evPayment := Payment{
+		ID:                paymentID.String(),
+		ExpenseID:         entryID.String(),
+		EnteredAmount:     in.EnteredAmount,
+		AmountMinorUnits:  in.AmountMinorUnits,
+		PaidAt:            in.PaidAt.UTC(),
+		Method:            in.Method,
+		Reference:         in.Reference,
+		RecordedBySubject: in.ActorSubject,
+	}
+	return emitPaymentCreatedOutboxTx(ctx, tx, orgID, evPayment)
+}
+
+func emitPaymentCreatedOutboxTx(ctx context.Context, tx *sql.Tx, orgID uuid.UUID, p Payment) error {
+	created, err := paymentCreatedEvent(orgID, p)
+	if err != nil {
+		return err
+	}
+	succeeded, err := paymentSucceededEvent(orgID, p)
+	if err != nil {
+		return err
+	}
+	if err := outbox.Insert(ctx, tx, PaymentCreatedSubject, created); err != nil {
+		return err
+	}
+	return outbox.Insert(ctx, tx, PaymentSucceededSubject, succeeded)
+}
+
+func loadEntryPayments(ctx context.Context, db sqlcgen.DBTX, orgID uuid.UUID, entryID string) ([]EntryPayment, error) {
+	rows, err := db.QueryContext(ctx, `SELECT
+		p.id::text, p.money_account_id::text, `+moneyAccountDisplayExpr+`, p.direction,
+		pa.amount_minor_units::text, p.amount_minor_units::text, p.entered_amount::text,
+		p.paid_at, p.recorded_at, p.method, p.reference, p.note,
+		p.recorded_by_subject, p.voided_at, p.voided_by_subject, p.void_reason
+		FROM expenses.payment_allocations pa
+		JOIN expenses.payments p ON p.org_id=pa.org_id AND p.id=pa.payment_id
+		LEFT JOIN expenses.accounts ma ON ma.org_id=p.org_id AND ma.id=p.money_account_id
+		WHERE pa.org_id=$1 AND pa.entry_id=$2
+		ORDER BY p.paid_at ASC, p.recorded_at ASC, p.id ASC`, orgID, entryID)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	var items []EntryPayment
+	for rows.Next() {
+		var (
+			p        EntryPayment
+			accID    sql.NullString
+			accLabel sql.NullString
+			ref      sql.NullString
+			note     sql.NullString
+			voidedAt sql.NullTime
+			voidBy   sql.NullString
+			voidWhy  sql.NullString
+		)
+		if err := rows.Scan(
+			&p.ID, &accID, &accLabel, &p.Direction,
+			&p.AllocatedMinorUnits, &p.PaymentTotalMinorUnits, &p.EnteredAmount,
+			&p.PaidAt, &p.RecordedAt, &p.Method, &ref, &note,
+			&p.RecordedBySubject, &voidedAt, &voidBy, &voidWhy,
+		); err != nil {
+			return nil, err
+		}
+		p.PaidAt = p.PaidAt.UTC()
+		p.RecordedAt = p.RecordedAt.UTC()
+		p.MoneyAccountID = nullStrPtr(accID)
+		p.MoneyAccountLabel = nullStrPtr(accLabel)
+		p.Reference = nullStrPtr(ref)
+		p.Note = nullStrPtr(note)
+		if voidedAt.Valid {
+			t := voidedAt.Time.UTC()
+			p.VoidedAt = &t
+		}
+		p.VoidedBySubject = nullStrPtr(voidBy)
+		p.VoidReason = nullStrPtr(voidWhy)
+		items = append(items, p)
+	}
+	return items, rows.Err()
+}
+
+func (s *PostgresStore) applyEntryPaymentNames(ctx context.Context, items []EntryPayment) error {
+	if len(items) == 0 {
+		return nil
+	}
+	subjects := make([]string, 0, len(items))
+	for _, p := range items {
+		subjects = append(subjects, p.RecordedBySubject)
+	}
+	names, err := s.displayNames(ctx, subjects)
+	if err != nil {
+		return err
+	}
+	for i := range items {
+		items[i].RecordedByName = names[items[i].RecordedBySubject]
+	}
+	return nil
 }

@@ -215,7 +215,7 @@ func TestIdempotencyKeysAreScopedToOrganization(t *testing.T) {
 	}
 
 	var rows int
-	if err := db.QueryRow(`SELECT COUNT(*) FROM expenses.expense_payments WHERE idempotency_key=$1`, sharedKey).Scan(&rows); err != nil {
+	if err := db.QueryRow(`SELECT COUNT(*) FROM expenses.payments WHERE idempotency_key=$1`, sharedKey).Scan(&rows); err != nil {
 		t.Fatal(err)
 	}
 	if rows != 2 {

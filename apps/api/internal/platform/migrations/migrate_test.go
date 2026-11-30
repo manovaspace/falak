@@ -17,8 +17,8 @@ func TestLatestVersionIncludesCurrentModuleMigrations(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if version != 65 {
-		t.Fatalf("latestVersion() = %d, want 65", version)
+	if version != 66 {
+		t.Fatalf("latestVersion() = %d, want 66", version)
 	}
 }
 
@@ -193,4 +193,27 @@ func TestMigration00065DownRejectsEntryFieldsInUseWithClearMessage(t *testing.T)
 			t.Fatalf("goose.DownTo(64) with backfilled row failed: %v", fmt.Errorf("%w", err))
 		}
 	})
+}
+
+func TestMigration00066DownRejectsChangedPaymentsWithClearMessage(t *testing.T) {
+	db := testutil.OpenPostgres(t)
+	if err := Up(db); err != nil {
+		t.Fatalf("apply migrations: %v", err)
+	}
+	configureGoose(t)
+
+	if _, err := db.Exec(`
+		INSERT INTO expenses.payments (id, org_id, direction, entered_amount, amount_minor_units, paid_at, method, recorded_by_subject)
+		VALUES ($1, $2, 'out', '100', '1000', now(), 'cash', 'test-sub')`,
+		uuid.New(), testutil.OrgID); err != nil {
+		t.Fatalf("insert test payment: %v", err)
+	}
+	err := goose.DownTo(db, ".", 65)
+	if err == nil {
+		t.Fatal("goose.DownTo(65) succeeded, want clear guard error")
+	}
+	const want = "cannot roll back payments: payments changed since migration"
+	if !strings.Contains(err.Error(), want) {
+		t.Fatalf("goose.DownTo(65) error = %v, want substring %q", err, want)
+	}
 }

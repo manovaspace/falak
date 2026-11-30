@@ -41,6 +41,12 @@ func paymentRequestHash(expenseID, enteredAmount, amountMinorUnits, method, site
 	return hashFields(expenseID, enteredAmount, amountMinorUnits, method, siteID)
 }
 
+// financePaymentRequestHash identifies a POST /api/v1/payments payload so an
+// idempotent replay matches the original request and differing parameters trigger 409.
+func financePaymentRequestHash(direction, moneyAccountID, amountMinorUnits, method, counterpartyID, paymentDetailID, allocationsJSON string) string {
+	return hashFields(direction, moneyAccountID, amountMinorUnits, method, counterpartyID, paymentDetailID, allocationsJSON)
+}
+
 // expenseHashFields is the body of one create request in plain values. Optional
 // text is passed as "" when absent, the file as its digest from fileDigest, and
 // the client-sent instants as their hashTime text or "" when the client sent none.
