@@ -2,6 +2,13 @@
 -- Core structure.sites table and mandatory site_id on inventory.locations (ADR-080).
 -- Every existing organization receives one initial active site «مرکز اصلی», and
 -- every existing inventory location is backfilled to its organization's default site.
+--
+-- Edited in place (2026-11-30): this migration failed and rolled back on the
+-- shared demo database (where migrations run as the non-superuser table owner
+-- without BYPASSRLS) because ENABLE/FORCE RLS on structure.sites ran before the
+-- cross-tenant backfill UPDATE on inventory.locations. RLS on structure.sites
+-- and FORCE RLS on inventory.locations are now applied after the backfill and
+-- foreign-key validation complete inside the same transaction.
 SET lock_timeout = '5s';
 SET statement_timeout = '60s';
 
@@ -51,15 +58,6 @@ ALTER TABLE expenses.expenses FORCE ROW LEVEL SECURITY;
 -- squawk-ignore prefer-robust-stmts -- goose wraps this migration in a transaction
 ALTER TABLE identity.roles FORCE ROW LEVEL SECURITY;
 
--- squawk-ignore prefer-robust-stmts -- goose wraps this migration in a transaction
-ALTER TABLE structure.sites ENABLE ROW LEVEL SECURITY;
--- squawk-ignore prefer-robust-stmts -- goose wraps this migration in a transaction
-ALTER TABLE structure.sites FORCE ROW LEVEL SECURITY;
-DROP POLICY IF EXISTS tenant_isolation ON structure.sites;
-CREATE POLICY tenant_isolation ON structure.sites
-    USING (org_id = current_setting('app.org_id')::uuid)
-    WITH CHECK (org_id = current_setting('app.org_id')::uuid);
-
 -- +goose StatementBegin
 DO $$
 DECLARE
@@ -78,7 +76,7 @@ $$;
 ALTER TABLE inventory.locations ADD COLUMN IF NOT EXISTS site_id uuid;
 
 -- Backfill every existing location to its organization's initial site while
--- FORCE ROW LEVEL SECURITY is lifted above.
+-- structure.sites has RLS disabled and inventory.locations has FORCE RLS lifted.
 UPDATE inventory.locations l
 SET site_id = (
     SELECT s.id
@@ -88,9 +86,6 @@ SET site_id = (
     LIMIT 1
 )
 WHERE l.site_id IS NULL;
-
--- squawk-ignore prefer-robust-stmts -- goose wraps this migration in a transaction
-ALTER TABLE inventory.locations FORCE ROW LEVEL SECURITY;
 
 -- squawk-ignore prefer-robust-stmts -- backfilled every existing row above
 ALTER TABLE inventory.locations ALTER COLUMN site_id SET NOT NULL;
@@ -104,6 +99,21 @@ ALTER TABLE inventory.locations VALIDATE CONSTRAINT locations_org_site_fkey;
 
 -- squawk-ignore require-concurrent-index-creation -- existing tenant catalog tables are small and updated in a transaction
 CREATE INDEX IF NOT EXISTS locations_org_site_idx ON inventory.locations (org_id, site_id);
+
+-- Enforce tenant isolation on structure.sites and restore FORCE RLS on
+-- inventory.locations only after all cross-tenant reads and constraint
+-- validations in this transaction are complete.
+-- squawk-ignore prefer-robust-stmts -- goose wraps this migration in a transaction
+ALTER TABLE structure.sites ENABLE ROW LEVEL SECURITY;
+-- squawk-ignore prefer-robust-stmts -- goose wraps this migration in a transaction
+ALTER TABLE structure.sites FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS tenant_isolation ON structure.sites;
+CREATE POLICY tenant_isolation ON structure.sites
+    USING (org_id = current_setting('app.org_id')::uuid)
+    WITH CHECK (org_id = current_setting('app.org_id')::uuid);
+
+-- squawk-ignore prefer-robust-stmts -- goose wraps this migration in a transaction
+ALTER TABLE inventory.locations FORCE ROW LEVEL SECURITY;
 
 -- +goose Down
 SET lock_timeout = '5s';

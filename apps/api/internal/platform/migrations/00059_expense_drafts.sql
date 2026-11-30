@@ -171,6 +171,11 @@ $$;
 SET lock_timeout = '5s';
 SET statement_timeout = '60s';
 
+-- Lift FORCE ROW LEVEL SECURITY before checking for draft rows and re-validating
+-- legacy CHECK constraints as the table owner, then restore it below.
+-- squawk-ignore prefer-robust-stmts -- goose wraps this migration in a transaction
+ALTER TABLE expenses.expenses NO FORCE ROW LEVEL SECURITY;
+
 -- +goose StatementBegin
 DO $$
 BEGIN
@@ -206,8 +211,6 @@ ALTER TABLE expenses.expenses
   ALTER COLUMN amount_minor_units SET NOT NULL,
   ALTER COLUMN purchase_at SET NOT NULL;
 
--- squawk-ignore prefer-robust-stmts -- goose wraps this migration in a transaction
-ALTER TABLE expenses.expenses NO FORCE ROW LEVEL SECURITY;
 -- squawk-ignore prefer-robust-stmts -- validated immediately below
 ALTER TABLE expenses.expenses
   ADD CONSTRAINT expenses_entered_amount_check CHECK (entered_amount > 0) NOT VALID,
