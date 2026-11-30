@@ -21,6 +21,8 @@ var inventoryTables = []string{
 	"inventory.item_location_settings",
 	"inventory.inventory_movement_batches",
 	"inventory.org_field_configs",
+	"inventory.links",
+	"inventory.processed_events",
 }
 
 var expensesTables = []string{
@@ -32,14 +34,23 @@ var expensesTables = []string{
 	"expenses.currency_denominations",
 	"expenses.exchange_rates",
 	"expenses.org_field_configs",
+	"expenses.links",
+	"expenses.processed_events",
 }
 
 var structureTables = []string{
 	"structure.sites",
 }
 
+// sharedForbiddenTables forbids a shared cross-module links table (ADR-082):
+// each module owns its own <schema>.links table instead of public.links.
+var sharedForbiddenTables = []string{
+	"public.links",
+}
+
 // TestCrossModuleSQLBoundary is the ADR-052 enforcement point: bounded modules
-// do not name another module's tables (expenses vs inventory vs structure).
+// do not name another module's tables (expenses vs inventory vs structure) and
+// no module or migration creates a shared cross-module links table (ADR-082).
 // Cross-module reads go through a Go port instead.
 func TestCrossModuleSQLBoundary(t *testing.T) {
 	allModuleTables := append(append([]string(nil), inventoryTables...), expensesTables...)
@@ -47,11 +58,14 @@ func TestCrossModuleSQLBoundary(t *testing.T) {
 		dir       string
 		forbidden []string
 	}{
-		{dir: "expenses", forbidden: append(append([]string(nil), inventoryTables...), structureTables...)},
-		{dir: "inventory", forbidden: append(append([]string(nil), expensesTables...), structureTables...)},
-		{dir: "identity", forbidden: structureTables},
-		{dir: "provisioning", forbidden: structureTables},
-		{dir: "structure", forbidden: allModuleTables},
+		{dir: "expenses", forbidden: append(append(append([]string(nil), inventoryTables...), structureTables...), sharedForbiddenTables...)},
+		{dir: "inventory", forbidden: append(append(append([]string(nil), expensesTables...), structureTables...), sharedForbiddenTables...)},
+		{dir: "identity", forbidden: append(append([]string(nil), structureTables...), sharedForbiddenTables...)},
+		{dir: "provisioning", forbidden: append(append([]string(nil), structureTables...), sharedForbiddenTables...)},
+		{dir: "structure", forbidden: append(append([]string(nil), allModuleTables...), sharedForbiddenTables...)},
+		{dir: "people", forbidden: sharedForbiddenTables},
+		{dir: "metering", forbidden: sharedForbiddenTables},
+		{dir: "../platform/migrations", forbidden: sharedForbiddenTables},
 	} {
 		if err := checkDirectory(check.dir, check.forbidden); err != nil {
 			t.Error(err)
@@ -68,6 +82,9 @@ func TestCrossModuleSQLBoundary(t *testing.T) {
 	}
 	if err := checkText("SELECT id FROM structure.sites WHERE org_id=$1", structureTables); err == nil {
 		t.Fatal("cross-module boundary checker did not detect a dummy structure reference")
+	}
+	if err := checkText("SELECT id FROM public.links WHERE org_id=$1", sharedForbiddenTables); err == nil {
+		t.Fatal("cross-module boundary checker did not detect a dummy shared public.links reference")
 	}
 }
 

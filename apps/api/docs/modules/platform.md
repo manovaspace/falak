@@ -11,6 +11,10 @@
   schema version before serving traffic. Only `cmd/migrate` applies them.
 - `platform/observability` bridges Orbit logger/tracer context to Fiber and
   owns request IDs and an allowlist of request telemetry fields.
+- `platform/refs` defines the shared cross-module reference (`Ref`), closed
+  link relation constants (`derived_from`, `matches`, `settles`, `reverses`,
+  `returns`), `Summary` / `Money`, and the batch `Describer` port
+  ([ADR-082](../../../../docs/decisions/082-cross-module-facts.md)).
 - `cmd/server` composes modules, common middleware, health/readiness, and
   graceful shutdown. Domain packages do not depend on Fiber route globals.
 
@@ -81,3 +85,61 @@ the released module version `v0.1.1`, whose `go.mod` resolves Notifications
 and Observability to immutable module versions. `apps/api/go.mod` has no local
 replacements, so `GOWORK=off` builds and the API Docker image do not require
 sibling Orbit source checkouts.
+
+## Cross-module references, links, and idempotency (ADR-082)
+
+Cross-module references and links follow [ADR-082](../../../../docs/decisions/082-cross-module-facts.md)
+and Money domain model section 12:
+
+- **Shared reference type (`internal/platform/refs`).** `refs.Ref` carries
+  `Module`, `Type`, `ID` (UUID), and `Version` (`>= 0`, `0` for immutable
+  records). `refs.Relation` is closed to `derived_from`, `matches`, `settles`,
+  `reverses`, and `returns`.
+- **Indexed source-reference columns.** Any record derived from another module's
+  fact stores the source reference as indexed relational columns rather than
+  JSON:
+  - `source_module text`
+  - `source_type text`
+  - `source_id uuid`
+  - `source_version bigint`
+  with an index on `(org_id, source_module, source_type, source_id, source_version)`
+  so reverse lookups and source-revision staleness checks stay indexable.
+- **Module-owned `<schema>.links` (no shared `public.links`).** Each module
+  owns and writes only its own `<schema>.links` table:
+  ```sql
+  CREATE TABLE <schema>.links (
+      org_id          uuid NOT NULL,
+      local_type      text NOT NULL,
+      local_id        uuid NOT NULL,
+      remote_module   text NOT NULL,
+      remote_type     text NOT NULL,
+      remote_id       uuid NOT NULL,
+      remote_version  bigint NOT NULL DEFAULT 0,
+      relation        text NOT NULL CHECK (relation IN ('derived_from', 'matches', 'settles', 'reverses', 'returns')),
+      created_at      timestamptz NOT NULL DEFAULT now(),
+      unlinked_at     timestamptz,
+      unlinked_reason text
+  );
+  ```
+  with forced row-level security on `app.org_id` and indexes on
+  `(org_id, local_type, local_id)` and
+  `(org_id, remote_module, remote_type, remote_id)`. `TestCrossModuleSQLBoundary`
+  forbids any shared `public.links` table and any cross-module SQL references to
+  another module's `links` or `processed_events` tables.
+- **Module-owned `<schema>.processed_events`.** Every event consumer writes its
+  own inbox row in the same database transaction as its effect, paired with a
+  deterministic derived key (such as `request_id` or `idempotency_key`):
+  ```sql
+  CREATE TABLE <schema>.processed_events (
+      envelope_id  text PRIMARY KEY,
+      org_id       uuid NOT NULL,
+      processed_at timestamptz NOT NULL DEFAULT now()
+  );
+  ```
+- **Batch drill-down (`Describer.DescribeMany`).** `internal/app.DescriberRegistry`
+  groups `refs` by `Module`, makes one `DescribeMany` call per module, preserves
+  input order, and enforces caller access under the caller's principal
+  (`Accessible: false`, generic label, `Amount: nil`, empty `Status` and `Path`
+  when unauthorized). In split-process mode, `refs.HTTPClient` calls the target
+  service's internal `POST /internal/refs/describe` route authenticated with the
+  shared internal bearer token and carrying `X-Org-ID` and `X-Caller-Subject`.

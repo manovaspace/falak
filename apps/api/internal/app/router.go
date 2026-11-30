@@ -107,12 +107,15 @@ func NewRouter(mode Mode, cfg RouterConfig, dependencies httpapi.RouteDependenci
 	switch mode {
 	case ModeExpenses:
 		httpapi.RegisterExpenses(app, dependencies)
+		httpapi.RegisterRefsInternal(app, dependencies)
 	case ModeIdentity:
 		httpapi.RegisterIdentity(app, dependencies)
 		httpapi.RegisterIdentityInternal(app, dependencies)
+		httpapi.RegisterRefsInternal(app, dependencies)
 	case ModeInventory:
 		httpapi.RegisterInventory(app, dependencies)
 		httpapi.RegisterItemLogos(app, dependencies)
+		httpapi.RegisterRefsInternal(app, dependencies)
 	default:
 		httpapi.RegisterIdentity(app, dependencies)
 		httpapi.RegisterInventory(app, dependencies)
@@ -124,6 +127,7 @@ func NewRouter(mode Mode, cfg RouterConfig, dependencies httpapi.RouteDependenci
 		httpapi.RegisterStructure(app, dependencies)
 		httpapi.RegisterModules(app, dependencies)
 		httpapi.RegisterStaff(app, dependencies)
+		httpapi.RegisterRefsInternal(app, dependencies)
 	}
 	return app
 }

@@ -268,6 +268,8 @@ func Run(mode Mode) error {
 		Entitlements: entitlementsStore,
 	}
 	staffAudit := staff.NewPostgresAuditReader(db)
+	describerRegistry := NewDescriberRegistry()
+	internalDescribers := NewDescriberRegistry()
 
 	dependencies := httpapi.RouteDependencies{
 		Database:              db,
@@ -298,6 +300,8 @@ func Run(mode Mode) error {
 		GoogleRedirectURI:     cfg.GoogleRedirectURI,
 		DemoLoginAccounts:     cfg.DemoLoginAccounts,
 		SSOStates:             identity.NewPostgresSSOStore(db),
+		Describer:             describerRegistry,
+		InternalDescriber:     internalDescribers,
 	}
 	app := NewRouter(mode, RouterConfig{
 		Context:             ctx,
