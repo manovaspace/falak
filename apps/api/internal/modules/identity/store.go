@@ -3,10 +3,15 @@ package identity
 import (
 	"context"
 	"errors"
+	"time"
 
 	"github.com/google/uuid"
 	authorization "github.com/manovaspace/orbit-auth/authorization"
 )
+
+// DefaultCashierMaxAmountMinorUnits is the default per-entry/payment amount
+// limit for the cashier role template (10,000,000 toman = 100,000,000 Rials).
+const DefaultCashierMaxAmountMinorUnits int64 = 100_000_000
 
 // AccessStore owns the role assignments and access subjects: the tables
 // `role_assignments`, `roles`, `role_permissions` and `access_subjects` belong
@@ -36,6 +41,7 @@ type AccessStore interface {
 	// organization in ctx returns ErrAssignmentNotFound.
 	GetRoleAssignmentEntry(ctx context.Context, id uuid.UUID) (AssignmentEntry, error)
 	CreateRoleAssignmentEntry(ctx context.Context, input CreateRoleAssignmentInput) (AssignmentEntry, error)
+	UpdateRoleAssignmentEntry(ctx context.Context, input UpdateRoleAssignmentInput) (AssignmentEntry, error)
 	DeleteRoleAssignmentEntry(ctx context.Context, id uuid.UUID, actor string) error
 	ListAuditEntries(ctx context.Context, query AuditQuery) ([]IAMAuditEntry, int, error)
 
@@ -89,20 +95,54 @@ type RoleDefinition struct {
 // AssignmentEntry is one scoped role grant. An empty ScopeType means the whole
 // organization.
 type AssignmentEntry struct {
-	ID        uuid.UUID `json:"id"`
-	Subject   string    `json:"subject"`
-	Role      string    `json:"role"`
-	ScopeType string    `json:"scope_type,omitempty"`
-	ScopeID   string    `json:"scope_id,omitempty"`
+	ID                  uuid.UUID  `json:"id"`
+	Subject             string     `json:"subject"`
+	Role                string     `json:"role"`
+	ScopeType           string     `json:"scope_type,omitempty"`
+	ScopeID             string     `json:"scope_id,omitempty"`
+	ExpiresAt           *time.Time `json:"expires_at,omitempty"`
+	MaxAmountMinorUnits *int64     `json:"max_amount_minor_units,omitempty"`
 }
 
-// CreateRoleAssignmentInput adds one role grant to a subject.
+// CreateRoleAssignmentInput adds one role grant to a subject. When MaxAmountSet
+// is false and MaxAmountMinorUnits is nil, RoleCashier defaults to
+// DefaultCashierMaxAmountMinorUnits.
 type CreateRoleAssignmentInput struct {
-	Subject      string
-	Role         string
-	ScopeType    string
-	ScopeID      string
-	ActorSubject string
+	Subject             string
+	Role                string
+	ScopeType           string
+	ScopeID             string
+	ExpiresAt           *time.Time
+	MaxAmountMinorUnits *int64
+	MaxAmountSet        bool
+	ActorSubject        string
+}
+
+// UpdateRoleAssignmentInput modifies expiry and/or amount limit on an existing
+// assignment.
+type UpdateRoleAssignmentInput struct {
+	ID                  uuid.UUID
+	SetExpiresAt        bool
+	ExpiresAt           *time.Time
+	SetMaxAmount        bool
+	MaxAmountMinorUnits *int64
+	ActorSubject        string
+}
+
+// InviteRoleSpec carries the role key and optional assignment expiry and amount
+// limit stored on a member-tier invitation until acceptance.
+type InviteRoleSpec struct {
+	RoleKey             string
+	ExpiresAt           *time.Time
+	MaxAmountMinorUnits *int64
+}
+
+// InviteRoleLimitStore is an optional extension of AccessStore that persists
+// and applies assignment expiry and amount limits on invitations.
+type InviteRoleLimitStore interface {
+	PutInviteRoleGrant(ctx context.Context, inviteID string, spec InviteRoleSpec, createdBy string) error
+	InviteRoleGrants(ctx context.Context, inviteIDs []string) (map[string]InviteRoleSpec, error)
+	GrantInviteRoleSpecs(ctx context.Context, subject, displayName string, specs ...InviteRoleSpec) error
 }
 
 // AssignmentQuery is one page of the assignment list. Pattern is the escaped

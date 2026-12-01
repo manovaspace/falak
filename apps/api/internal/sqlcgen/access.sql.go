@@ -8,6 +8,7 @@ package sqlcgen
 import (
 	"context"
 	"database/sql"
+	"time"
 
 	"github.com/google/uuid"
 )
@@ -32,6 +33,7 @@ const accessSubjectIsAdmin = `-- name: AccessSubjectIsAdmin :one
 SELECT EXISTS(
   SELECT 1 FROM identity.role_assignments ra
   WHERE ra.subject = $1 AND ra.org_id = $2 AND ra.role_key IN ('admin', 'developer')
+  AND (ra.expires_at IS NULL OR ra.expires_at > $3::timestamptz)
   AND NOT EXISTS (
     SELECT 1 FROM identity.membership_states ms
     WHERE ms.org_id = ra.org_id AND ms.subject = ra.subject AND ms.status <> 'active')
@@ -44,11 +46,13 @@ SELECT EXISTS(
 type AccessSubjectIsAdminParams struct {
 	Subject string
 	OrgID   uuid.UUID
+	Column3 time.Time
 }
 
-// A suspended or removed membership, or a disabled account, is not an admin.
+// A suspended or removed membership, a disabled account, or an expired
+// assignment is not an admin.
 func (q *Queries) AccessSubjectIsAdmin(ctx context.Context, arg AccessSubjectIsAdminParams) (bool, error) {
-	row := q.db.QueryRowContext(ctx, accessSubjectIsAdmin, arg.Subject, arg.OrgID)
+	row := q.db.QueryRowContext(ctx, accessSubjectIsAdmin, arg.Subject, arg.OrgID, arg.Column3)
 	var exists bool
 	err := row.Scan(&exists)
 	return exists, err
@@ -89,6 +93,7 @@ func (q *Queries) ListAccessSubjectsMatching(ctx context.Context, arg ListAccess
 const listRoles = `-- name: ListRoles :many
 SELECT DISTINCT ra.role_key FROM identity.role_assignments ra
 WHERE ra.subject = $1 AND ra.org_id = $2
+  AND (ra.expires_at IS NULL OR ra.expires_at > $3::timestamptz)
   AND NOT EXISTS (
     SELECT 1 FROM identity.membership_states ms
     WHERE ms.org_id = ra.org_id AND ms.subject = ra.subject AND ms.status <> 'active')
@@ -101,12 +106,14 @@ ORDER BY ra.role_key
 type ListRolesParams struct {
 	Subject string
 	OrgID   uuid.UUID
+	Column3 time.Time
 }
 
-// A suspended or removed membership, or a disabled account, holds no role
-// here: the request gate already refuses them, and this read is the second check.
+// A suspended or removed membership, a disabled account, or an expired
+// assignment holds no role here: the request gate already refuses them, and
+// this read is the second check.
 func (q *Queries) ListRoles(ctx context.Context, arg ListRolesParams) ([]string, error) {
-	rows, err := q.db.QueryContext(ctx, listRoles, arg.Subject, arg.OrgID)
+	rows, err := q.db.QueryContext(ctx, listRoles, arg.Subject, arg.OrgID, arg.Column3)
 	if err != nil {
 		return nil, err
 	}

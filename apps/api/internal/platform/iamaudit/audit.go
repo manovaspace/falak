@@ -20,8 +20,10 @@ const (
 	ActionRoleUpdated        = "role.updated"
 	ActionRoleDeleted        = "role.deleted"
 	ActionAssignmentGranted  = "assignment.granted"
+	ActionAssignmentUpdated  = "assignment.updated"
 	ActionAssignmentRevoked  = "assignment.revoked"
 	ActionAssignmentReplaced = "assignment.replaced"
+	ActionAssignmentExpired  = "assignment.expired"
 	ActionSubjectFirstSeen   = "subject.first_seen"
 	ActionModuleEnabled      = "module.enabled"
 	ActionModuleDisabled     = "module.disabled"
@@ -63,6 +65,7 @@ const (
 const (
 	ActorSystemAuthEvent = "system:auth-event"
 	ActorSystemInvite    = "system:invite"
+	ActorSystemExpiry    = "system:expiry"
 	ActorOperatorPrefix  = "operator:"
 )
 

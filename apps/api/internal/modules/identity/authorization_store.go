@@ -4,7 +4,10 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"math/big"
+	"strings"
 	"sync"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/manovaspace/falak/apps/api/internal/sqlcgen"
@@ -12,16 +15,43 @@ import (
 	"github.com/manovaspace/orbit-auth/tenancy"
 )
 
+// AssignmentDetail carries one active role assignment together with its
+// optional expiry and amount limit.
+type AssignmentDetail struct {
+	OrgID               string
+	Subject             string
+	RoleKey             string
+	Scope               authorization.Scope
+	ExpiresAt           *time.Time
+	MaxAmountMinorUnits *big.Int
+}
+
+// AssignmentDetailStore is an optional extension of authorization.Store that
+// returns active assignment details including amount limits.
+type AssignmentDetailStore interface {
+	authorization.Store
+	AssignmentDetails(ctx context.Context, orgID, subject string) ([]AssignmentDetail, error)
+}
+
 // PostgresAuthorizationStore adapts the identity role tables to the shared
 // authorization.Store port. Every query is scoped by organization.
 type PostgresAuthorizationStore struct {
 	queries *sqlcgen.Queries
+	// Now returns the clock used when filtering expired assignments. Nil uses time.Now.
+	Now func() time.Time
 }
 
 // NewPostgresAuthorizationStore returns the authorization store over the
 // identity schema.
 func NewPostgresAuthorizationStore(db *sql.DB) *PostgresAuthorizationStore {
 	return &PostgresAuthorizationStore{queries: sqlcgen.New(db)}
+}
+
+func (s *PostgresAuthorizationStore) now() time.Time {
+	if s != nil && s.Now != nil {
+		return s.Now().UTC()
+	}
+	return time.Now().UTC()
 }
 
 // Roles returns the role definitions of one organization.
@@ -57,9 +87,29 @@ func (s *PostgresAuthorizationStore) Roles(ctx context.Context, orgID string) ([
 	return roles, nil
 }
 
-// Assignments returns the assignments for one subject in one organization.
+// Assignments returns the active (non-expired) assignments for one subject in
+// one organization.
 func (s *PostgresAuthorizationStore) Assignments(ctx context.Context, orgID, subject string) ([]authorization.Assignment, error) {
-	if cached, ok := cachedAssignments(ctx, orgID, subject); ok {
+	details, err := s.AssignmentDetails(ctx, orgID, subject)
+	if err != nil {
+		return nil, err
+	}
+	assignments := make([]authorization.Assignment, 0, len(details))
+	for _, d := range details {
+		assignments = append(assignments, authorization.Assignment{
+			OrgID:   d.OrgID,
+			Subject: d.Subject,
+			RoleKey: d.RoleKey,
+			Scope:   d.Scope,
+		})
+	}
+	return assignments, nil
+}
+
+// AssignmentDetails returns the active (non-expired) assignments with their
+// optional expiry and amount limits for one subject in one organization.
+func (s *PostgresAuthorizationStore) AssignmentDetails(ctx context.Context, orgID, subject string) ([]AssignmentDetail, error) {
+	if cached, ok := cachedAssignmentDetails(ctx, orgID, subject); ok {
 		return cached, nil
 	}
 	org, err := uuid.Parse(orgID)
@@ -69,21 +119,35 @@ func (s *PostgresAuthorizationStore) Assignments(ctx context.Context, orgID, sub
 	rows, err := s.queries.ListAuthorizationAssignments(tenancy.WithOrg(ctx, org), sqlcgen.ListAuthorizationAssignmentsParams{
 		OrgID:   org,
 		Subject: subject,
+		Column3: s.now(),
 	})
 	if err != nil {
 		return nil, err
 	}
-	assignments := make([]authorization.Assignment, 0, len(rows))
+	details := make([]AssignmentDetail, 0, len(rows))
 	for _, row := range rows {
-		assignments = append(assignments, authorization.Assignment{
-			OrgID:   orgID,
-			Subject: subject,
-			RoleKey: row.RoleKey,
-			Scope:   authorization.Scope{Type: row.ScopeType, ID: row.ScopeID},
+		var exp *time.Time
+		if row.ExpiresAt.Valid {
+			t := row.ExpiresAt.Time.UTC()
+			exp = &t
+		}
+		var maxAmt *big.Int
+		if row.MaxAmountMinorUnits.Valid {
+			if parsed, ok := new(big.Int).SetString(strings.TrimSpace(row.MaxAmountMinorUnits.String), 10); ok {
+				maxAmt = parsed
+			}
+		}
+		details = append(details, AssignmentDetail{
+			OrgID:               orgID,
+			Subject:             subject,
+			RoleKey:             row.RoleKey,
+			Scope:               authorization.Scope{Type: row.ScopeType, ID: row.ScopeID},
+			ExpiresAt:           exp,
+			MaxAmountMinorUnits: maxAmt,
 		})
 	}
-	storeAssignments(ctx, orgID, subject, assignments)
-	return assignments, nil
+	storeAssignmentDetails(ctx, orgID, subject, details)
+	return details, nil
 }
 
 // authorizationCache keeps role, assignment and scope-containment reads for
@@ -91,11 +155,11 @@ func (s *PostgresAuthorizationStore) Assignments(ctx context.Context, orgID, sub
 // so a repeated check in the same handler does not repeat the query and nothing
 // outlives the request.
 type authorizationCache struct {
-	mu            sync.Mutex
-	roles         map[string][]authorization.RoleDef
-	assignments   map[string][]authorization.Assignment
-	locationSites map[string]cachedLocationSite
-	siteLocations map[string][]uuid.UUID
+	mu                sync.Mutex
+	roles             map[string][]authorization.RoleDef
+	assignmentDetails map[string][]AssignmentDetail
+	locationSites     map[string]cachedLocationSite
+	siteLocations     map[string][]uuid.UUID
 }
 
 type cachedLocationSite struct {
@@ -107,10 +171,10 @@ type authorizationCacheKey struct{}
 
 func withAuthorizationCache(ctx context.Context) context.Context {
 	return context.WithValue(ctx, authorizationCacheKey{}, &authorizationCache{
-		roles:         make(map[string][]authorization.RoleDef),
-		assignments:   make(map[string][]authorization.Assignment),
-		locationSites: make(map[string]cachedLocationSite),
-		siteLocations: make(map[string][]uuid.UUID),
+		roles:             make(map[string][]authorization.RoleDef),
+		assignmentDetails: make(map[string][]AssignmentDetail),
+		locationSites:     make(map[string]cachedLocationSite),
+		siteLocations:     make(map[string][]uuid.UUID),
 	})
 }
 
@@ -140,25 +204,25 @@ func storeRoles(ctx context.Context, orgID string, roles []authorization.RoleDef
 	cache.roles[orgID] = cloneRoleDefs(roles)
 }
 
-func cachedAssignments(ctx context.Context, orgID, subject string) ([]authorization.Assignment, bool) {
+func cachedAssignmentDetails(ctx context.Context, orgID, subject string) ([]AssignmentDetail, bool) {
 	cache := authorizationCacheFrom(ctx)
 	if cache == nil {
 		return nil, false
 	}
 	cache.mu.Lock()
 	defer cache.mu.Unlock()
-	assignments, ok := cache.assignments[orgID+"\x00"+subject]
-	return cloneAssignments(assignments), ok
+	details, ok := cache.assignmentDetails[orgID+"\x00"+subject]
+	return cloneAssignmentDetails(details), ok
 }
 
-func storeAssignments(ctx context.Context, orgID, subject string, assignments []authorization.Assignment) {
+func storeAssignmentDetails(ctx context.Context, orgID, subject string, details []AssignmentDetail) {
 	cache := authorizationCacheFrom(ctx)
 	if cache == nil {
 		return
 	}
 	cache.mu.Lock()
 	defer cache.mu.Unlock()
-	cache.assignments[orgID+"\x00"+subject] = cloneAssignments(assignments)
+	cache.assignmentDetails[orgID+"\x00"+subject] = cloneAssignmentDetails(details)
 }
 
 func cloneRoleDefs(roles []authorization.RoleDef) []authorization.RoleDef {
@@ -176,12 +240,21 @@ func cloneRoleDefs(roles []authorization.RoleDef) []authorization.RoleDef {
 	return result
 }
 
-func cloneAssignments(assignments []authorization.Assignment) []authorization.Assignment {
-	if assignments == nil {
+func cloneAssignmentDetails(details []AssignmentDetail) []AssignmentDetail {
+	if details == nil {
 		return nil
 	}
-	result := make([]authorization.Assignment, len(assignments))
-	copy(result, assignments)
+	result := make([]AssignmentDetail, len(details))
+	for i, d := range details {
+		result[i] = d
+		if d.ExpiresAt != nil {
+			t := *d.ExpiresAt
+			result[i].ExpiresAt = &t
+		}
+		if d.MaxAmountMinorUnits != nil {
+			result[i].MaxAmountMinorUnits = new(big.Int).Set(d.MaxAmountMinorUnits)
+		}
+	}
 	return result
 }
 

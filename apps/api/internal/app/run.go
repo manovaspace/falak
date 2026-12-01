@@ -142,6 +142,7 @@ func Run(mode Mode) error {
 	// supplies the usage count (PlanUsages).
 	limits := entitlements.NewPostgresStore(db)
 	var accessStore identity.AccessStore
+	var expirer identity.AssignmentExpirer
 	var checker authorization.Authorizer
 	var identityModule moduleIdentity
 	var identityClient *identity.Client
@@ -150,7 +151,9 @@ func Run(mode Mode) error {
 		checker = httpClient
 		identityModule = httpClient
 	} else {
-		accessStore = identity.NewPostgresAccessStore(db).WithLimits(limits)
+		pgAccess := identity.NewPostgresAccessStore(db).WithLimits(limits)
+		accessStore = pgAccess
+		expirer = pgAccess
 		// System roles are code, but their definitions live per organization in
 		// the identity schema. The sync is idempotent and runs before the first
 		// request can check a permission.
@@ -298,6 +301,20 @@ func Run(mode Mode) error {
 			rateRunner.Run(rateCtx)
 		}()
 		orbit.Logger().Info("rate feed runner started", "source", cfg.RateFeedSource, "interval", cfg.RateFeedInterval.String())
+	}
+	if (mode == ModeAll || mode == ModeIdentity) && expirer != nil {
+		expiryRunner := identity.NewExpiryRunner(expirer, 24*time.Hour, orbit.Logger())
+		expiryCtx, stopExpiry := context.WithCancel(context.Background())
+		expiryDone := make(chan struct{})
+		defer func() {
+			stopExpiry()
+			<-expiryDone
+		}()
+		go func() {
+			defer close(expiryDone)
+			expiryRunner.Run(expiryCtx)
+		}()
+		orbit.Logger().Info("assignment expiry runner started", "interval", (24 * time.Hour).String())
 	}
 	describerRegistry := NewDescriberRegistry()
 	internalDescribers := NewDescriberRegistry()

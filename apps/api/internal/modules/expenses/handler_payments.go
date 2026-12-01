@@ -216,6 +216,9 @@ func (h Handler) recordFinancePayment(c fiber.Ctx) error {
 	if err != nil {
 		return apierr.New(fiber.StatusBadRequest, apierr.InvalidAmount, errPaymentAmount.Error())
 	}
+	if err := requireAmountLimit(c, acc.SiteID, identity.PermFinancePaymentsRecord, minorStr); err != nil {
+		return respondAmountLimit(c, err)
+	}
 
 	paidAt := time.Now().UTC()
 	if request.PaidAt != nil && strings.TrimSpace(*request.PaidAt) != "" {

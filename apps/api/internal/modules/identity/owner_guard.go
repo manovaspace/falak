@@ -21,6 +21,7 @@ const ownerGuardSQL = `
 	  AND ra.scope_type = ''
 	  AND ra.scope_id = ''
 	  AND ra.subject <> $3
+	  AND (ra.expires_at IS NULL OR ra.expires_at > now())
 	  AND NOT EXISTS (
 	    SELECT 1 FROM identity.membership_states ms
 	    WHERE ms.org_id = ra.org_id AND ms.subject = ra.subject AND ms.status <> 'active')
@@ -58,6 +59,7 @@ func holdsOrgWideOwner(ctx context.Context, tx *sql.Tx, orgID uuid.UUID, subject
 			SELECT 1 FROM identity.role_assignments
 			WHERE org_id = $1 AND subject = $2 AND role_key = $3
 			  AND scope_type = '' AND scope_id = ''
+			  AND (expires_at IS NULL OR expires_at > now())
 		)`, orgID, subject, string(RoleOwner)).Scan(&holds); err != nil {
 		return false, fmt.Errorf("check owner assignment: %w", err)
 	}

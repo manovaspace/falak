@@ -343,28 +343,50 @@ func (h InvitesHandler) grantAccepted(ctx context.Context, accepted acceptedInvi
 	}
 
 	var roleKeys []string
+	var roleSpecs []InviteRoleSpec
 	switch strings.TrimSpace(accepted.tier) {
 	case tierOwner:
 		roleKeys = []string{string(RoleOwner)}
 	case tierAdmin:
 		roleKeys = []string{string(RoleAdmin)}
 	case tierMember:
-		stored, err := h.Store.InviteRoles(orgCtx, []string{inviteID})
-		if err != nil {
-			failed("read role", err)
-			return
-		}
-		if role := stored[inviteID]; role != "" {
-			roleKeys = []string{role}
+		if limitStore, ok := h.Store.(InviteRoleLimitStore); ok {
+			stored, err := limitStore.InviteRoleGrants(orgCtx, []string{inviteID})
+			if err != nil {
+				failed("read role", err)
+				return
+			}
+			if spec, found := stored[inviteID]; found && spec.RoleKey != "" {
+				roleSpecs = []InviteRoleSpec{spec}
+			}
+		} else {
+			stored, err := h.Store.InviteRoles(orgCtx, []string{inviteID})
+			if err != nil {
+				failed("read role", err)
+				return
+			}
+			if role := stored[inviteID]; role != "" {
+				roleKeys = []string{role}
+			}
 		}
 	}
-	if len(roleKeys) == 0 {
+	if len(roleSpecs) == 0 && len(roleKeys) == 0 {
 		logger.DebugContext(ctx, "accepted invitation grants no Falak role",
 			"org_id", orgID.String(), "invite_id", inviteID)
 		return
 	}
-	if err := h.Store.GrantInviteRoles(orgCtx, subject, accepted.displayName, roleKeys...); err != nil {
-		failed("grant", err)
+	var grantErr error
+	if len(roleSpecs) > 0 {
+		if limitStore, ok := h.Store.(InviteRoleLimitStore); ok {
+			grantErr = limitStore.GrantInviteRoleSpecs(orgCtx, subject, accepted.displayName, roleSpecs...)
+		} else {
+			grantErr = h.Store.GrantInviteRoles(orgCtx, subject, accepted.displayName, roleSpecs[0].RoleKey)
+		}
+	} else {
+		grantErr = h.Store.GrantInviteRoles(orgCtx, subject, accepted.displayName, roleKeys...)
+	}
+	if grantErr != nil {
+		failed("grant", grantErr)
 		return
 	}
 	if err := h.Store.DeleteInviteRole(orgCtx, inviteID); err != nil {
