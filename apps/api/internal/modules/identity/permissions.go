@@ -209,6 +209,9 @@ const (
 	PermPartiesMerge                = authorization.Permission("parties.merge")
 	PermPartiesSensitiveRead        = authorization.Permission("parties.sensitive.read")
 	PermPartiesPaymentDetailsManage = authorization.Permission("parties.payment_details.manage")
+	// Core cross-module discrepancies inbox.
+	PermDiscrepanciesRead    = authorization.Permission("discrepancies.read")
+	PermDiscrepanciesResolve = authorization.Permission("discrepancies.resolve")
 
 	// Legacy aliases (one-release compatibility)
 	PermissionCatalogManage          = PermInventoryCatalogManage
@@ -399,6 +402,8 @@ var adminRolePermissions = []authorization.Permission{
 	PermPartiesMerge,
 	PermPartiesSensitiveRead,
 	PermPartiesPaymentDetailsManage,
+	PermDiscrepanciesRead,
+	PermDiscrepanciesResolve,
 }
 
 // systemRoleDefs are the eight system roles seeded from code (developer is
@@ -448,6 +453,8 @@ var systemRoleDefs = []authorization.RoleDef{
 			PermPartiesMerge,
 			PermPartiesSensitiveRead,
 			PermPartiesPaymentDetailsManage,
+			PermDiscrepanciesRead,
+			PermDiscrepanciesResolve,
 		},
 	},
 	{
@@ -487,6 +494,8 @@ var systemRoleDefs = []authorization.RoleDef{
 			PermStructureSitesRead,
 			PermPartiesRead,
 			PermPartiesWrite,
+			PermDiscrepanciesRead,
+			PermDiscrepanciesResolve,
 		},
 	},
 	{

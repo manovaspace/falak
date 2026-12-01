@@ -12,6 +12,7 @@ sql:
       - "internal/modules/people/queries"
       - "internal/modules/structure/queries"
       - "internal/modules/parties/queries"
+      - "internal/modules/discrepancies/queries"
     gen:
       go:
         package: "sqlcgen"

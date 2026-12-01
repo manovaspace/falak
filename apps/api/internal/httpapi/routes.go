@@ -9,6 +9,7 @@ import (
 	"github.com/gofiber/fiber/v3"
 	"github.com/google/uuid"
 	"github.com/manovaspace/falak/apps/api/internal/modules/branding"
+	"github.com/manovaspace/falak/apps/api/internal/modules/discrepancies"
 	"github.com/manovaspace/falak/apps/api/internal/modules/entitlements"
 	"github.com/manovaspace/falak/apps/api/internal/modules/expenses"
 	"github.com/manovaspace/falak/apps/api/internal/modules/identity"
@@ -56,6 +57,8 @@ type RouteDependencies struct {
 	StructureStore structure.Store
 	// PartyStore manages the core party directory. nil answers 503.
 	PartyStore parties.Store
+	// DiscrepancyStore manages cross-module discrepancy records and tolerances. nil answers 503.
+	DiscrepancyStore discrepancies.Store
 	// Entitlements answers the module check that runs before every inventory
 	// and expenses permission check. nil is permissive and exists for route
 	// contract tests that do not exercise the module switch.
@@ -122,6 +125,7 @@ func Register(app *fiber.App, dependencies RouteDependencies) {
 	RegisterPeople(app, dependencies)
 	RegisterStructure(app, dependencies)
 	RegisterParties(app, dependencies)
+	RegisterDiscrepancies(app, dependencies)
 	RegisterModules(app, dependencies)
 	RegisterStaff(app, dependencies)
 }
@@ -453,6 +457,17 @@ func RegisterParties(app *fiber.App, dependencies RouteDependencies) {
 	}
 	v1 := app.Group("/api/v1")
 	parties.Handler{Store: dependencies.PartyStore, Sites: sites, Auth: dependencies.Authenticator}.RegisterRoutes(v1)
+}
+
+// RegisterDiscrepancies mounts the core cross-module discrepancy inbox under /api/v1/discrepancies.
+// Discrepancies is core infrastructure (not gated by a subscribable entitlement).
+func RegisterDiscrepancies(app *fiber.App, dependencies RouteDependencies) {
+	v1 := app.Group("/api/v1")
+	discrepancies.Handler{
+		Store:     dependencies.DiscrepancyStore,
+		Describer: dependencies.Describer,
+		Auth:      dependencies.Authenticator,
+	}.RegisterRoutes(v1)
 }
 
 type partyLinkerAdapter struct{ store parties.Store }

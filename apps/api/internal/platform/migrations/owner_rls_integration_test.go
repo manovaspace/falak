@@ -515,6 +515,9 @@ func TestMigrationsAfter57RunAsNonSuperuserOwnerWithoutBypassRLS(t *testing.T) {
 		"parties.party_revisions",
 		"identity.invite_parties",
 		"people.employee_parties",
+		"discrepancies.discrepancies",
+		"discrepancies.discrepancy_refs",
+		"discrepancies.tolerances",
 	} {
 		var rlsEnabled, rlsForced bool
 		if err := verifyTx.QueryRowContext(ctx, `

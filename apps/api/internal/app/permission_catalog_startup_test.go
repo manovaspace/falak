@@ -93,6 +93,8 @@ func TestAllModuleHandlerPermissionReferencesAreInCatalog(t *testing.T) {
 		"PermPartiesMerge":                 identity.PermPartiesMerge,
 		"PermPartiesSensitiveRead":         identity.PermPartiesSensitiveRead,
 		"PermPartiesPaymentDetailsManage":  identity.PermPartiesPaymentDetailsManage,
+		"PermDiscrepanciesRead":            identity.PermDiscrepanciesRead,
+		"PermDiscrepanciesResolve":         identity.PermDiscrepanciesResolve,
 	}
 
 	fset := token.NewFileSet()
