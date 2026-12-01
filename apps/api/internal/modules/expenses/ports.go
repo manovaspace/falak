@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/manovaspace/falak/apps/api/internal/sqlcgen"
 )
 
 // InventoryItem is the narrow item read model expenses needs. It carries no
@@ -93,4 +94,46 @@ type AccountMovementReader interface {
 type PartySyncPort interface {
 	SyncProviderPartyTx(ctx context.Context, tx *sql.Tx, id uuid.UUID, name string, description, phone *string, isActive bool, actor string) error
 	EnsureAccountHolderPartyTx(ctx context.Context, tx *sql.Tx, holderName, actor string) (uuid.UUID, error)
+}
+
+// ValuationUnit describes a platform reference unit (USD, GOLD_18K_GRAM, ...).
+type ValuationUnit struct {
+	Code     string `json:"code"`
+	Name     string `json:"name"`
+	Kind     string `json:"kind"`
+	Decimals int    `json:"decimals"`
+}
+
+// RateQuote represents a platform exchange quote at a moment in time.
+// Staff-only authorship fields (manual_actor, manual_reason) are omitted at
+// the tenant port boundary.
+type RateQuote struct {
+	ID            string    `json:"id"`
+	UnitCode      string    `json:"unit_code"`
+	RateInIRR     string    `json:"rate_in_irr"`
+	QuotedAt      time.Time `json:"quoted_at"`
+	FetchedAt     time.Time `json:"fetched_at"`
+	Source        string    `json:"source"`
+	SourceVersion string    `json:"source_version"`
+	SourceKey     string    `json:"source_key"`
+	IsManual      bool      `json:"is_manual"`
+}
+
+// RateQuoteFilter filters platform rate quotes for GET /api/v1/rate-quotes.
+type RateQuoteFilter struct {
+	UnitCode string
+	From     *time.Time
+	To       *time.Time
+	Limit    int
+	Offset   int
+}
+
+// ValuationRateReader provides cross-module read access to platform
+// reference_units and rate_quotes without direct SQL on rates.* tables (ADR-052).
+type ValuationRateReader interface {
+	ListReferenceUnits(ctx context.Context) ([]ValuationUnit, error)
+	ListRateQuotes(ctx context.Context, filter RateQuoteFilter) ([]RateQuote, int, error)
+	ReferenceUnitsTx(ctx context.Context, tx sqlcgen.DBTX, codes []string) (map[string]ValuationUnit, error)
+	LatestQuotesTx(ctx context.Context, tx sqlcgen.DBTX, codes []string, at time.Time) (map[string]RateQuote, error)
+	QuoteSources(ctx context.Context, quoteIDs []uuid.UUID) (map[uuid.UUID]string, error)
 }

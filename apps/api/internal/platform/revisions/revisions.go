@@ -16,12 +16,13 @@ import (
 
 // Action names stored in the action column of every revision table.
 const (
-	ActionCreated         = "created"
-	ActionUpdated         = "updated"
-	ActionRestored        = "restored"
-	ActionPaymentRecorded = "payment_recorded"
-	ActionPaymentVoided   = "payment_voided"
-	ActionVoided          = "voided"
+	ActionCreated             = "created"
+	ActionUpdated             = "updated"
+	ActionRestored            = "restored"
+	ActionPaymentRecorded     = "payment_recorded"
+	ActionPaymentVoided       = "payment_voided"
+	ActionVoided              = "voided"
+	ActionValuationOverridden = "valuation_overridden"
 )
 
 // Change is one field that differs between two snapshots. Before and After are

@@ -599,13 +599,16 @@ func (s *PostgresStore) PostDraft(ctx context.Context, post DraftPost) (*string,
 		return nil, err
 	}
 	if post.InitialPayment != nil {
-		if err := insertLegacyInitialPaymentTx(
+		if err := s.insertLegacyInitialPaymentTx(
 			ctx, tx, orgID, post.ID, nullUUIDFromPtr(post.SiteID), nullUUIDFromPtr(post.AccountID), counterparty,
 			post.Actor, post.InitialPayment.EnteredAmount, post.InitialPayment.AmountMinorUnits,
 			post.InitialPayment.PaidAt.UTC(), post.InitialPayment.Method,
 		); err != nil {
 			return nil, err
 		}
+	}
+	if _, err := s.snapshotRecordValuationsTx(ctx, tx, orgID, "entry", post.ID, post.AmountMinorUnits, post.PurchaseAt, 1); err != nil {
+		return nil, err
 	}
 	created, err := expenseSnapshotTx(ctx, tx, orgID, post.ID)
 	if err != nil {

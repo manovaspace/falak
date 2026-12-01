@@ -66,6 +66,8 @@ type PostgresStore struct {
 	// partyReader checks party existence and resolves batch display names across
 	// module boundaries without joining parties.* tables.
 	partyReader PartyReader
+	// rates reads platform reference units and rate quotes through a port (ADR-052).
+	rates ValuationRateReader
 }
 
 func NewPostgresStore(db *sql.DB, identityClient Identity) *PostgresStore {
@@ -742,6 +744,26 @@ func (s *PostgresStore) ListExpenses(ctx context.Context, query ExpenseListQuery
 	if err := s.applyExpenseNames(ctx, items); err != nil {
 		return nil, err
 	}
+	if len(items) > 0 {
+		orgID := tenancy.MustOrg(ctx)
+		expIDs := make([]uuid.UUID, 0, len(items))
+		for _, it := range items {
+			if parsed, parseErr := uuid.Parse(it.ID); parseErr == nil {
+				expIDs = append(expIDs, parsed)
+			}
+		}
+		valsMap, err := s.loadCurrentValuationsMap(ctx, s.db, orgID, "entry", expIDs)
+		if err != nil {
+			return nil, err
+		}
+		for i := range items {
+			vals := valsMap[items[i].ID]
+			if vals == nil {
+				vals = []Valuation{}
+			}
+			items[i].Valuations = vals
+		}
+	}
 	return items, nil
 }
 
@@ -762,6 +784,36 @@ func (s *PostgresStore) Expense(ctx context.Context, id string) (Expense, *strin
 	item = items[0]
 	if err := s.applyPaymentNames(ctx, item.Payments); err != nil {
 		return Expense{}, nil, err
+	}
+	orgID := tenancy.MustOrg(ctx)
+	if expUUID, parseErr := uuid.Parse(item.ID); parseErr == nil {
+		valsMap, err := s.loadCurrentValuationsMap(ctx, s.db, orgID, "entry", []uuid.UUID{expUUID})
+		if err != nil {
+			return Expense{}, nil, err
+		}
+		item.Valuations = valsMap[item.ID]
+	}
+	if item.Valuations == nil {
+		item.Valuations = []Valuation{}
+	}
+	if len(item.Payments) > 0 {
+		payIDs := make([]uuid.UUID, 0, len(item.Payments))
+		for _, p := range item.Payments {
+			if parsed, parseErr := uuid.Parse(p.ID); parseErr == nil {
+				payIDs = append(payIDs, parsed)
+			}
+		}
+		payVals, err := s.loadCurrentValuationsMap(ctx, s.db, orgID, "payment", payIDs)
+		if err != nil {
+			return Expense{}, nil, err
+		}
+		for i := range item.Payments {
+			vals := payVals[item.Payments[i].ID]
+			if vals == nil {
+				vals = []Valuation{}
+			}
+			item.Payments[i].Valuations = vals
+		}
 	}
 	return item, key, nil
 }
@@ -869,13 +921,16 @@ func (s *PostgresStore) InsertExpense(ctx context.Context, input ExpenseInsert) 
 		}
 	}
 	if input.InitialPayment != nil {
-		if err := insertLegacyInitialPaymentTx(
+		if err := s.insertLegacyInitialPaymentTx(
 			ctx, tx, orgID, expenseID, siteID, accountID, counterpartyID,
 			input.UploaderSubject, input.InitialPayment.EnteredAmount, input.InitialPayment.AmountMinorUnits,
 			input.InitialPayment.PaidAt.UTC(), input.InitialPayment.Method,
 		); err != nil {
 			return err
 		}
+	}
+	if _, err := s.snapshotRecordValuationsTx(ctx, tx, orgID, "entry", expenseID, input.AmountMinorUnits, input.PurchaseAt, 1); err != nil {
+		return err
 	}
 	if err := replaceExpenseLines(ctx, queries, orgID, expenseID, input.Lines); err != nil {
 		return err
@@ -945,7 +1000,8 @@ func (s *PostgresStore) applyExpenseUpdate(ctx context.Context, tx *sql.Tx, orgI
 	// The lock serializes edits, voids and payments on this expense: a payment
 	// cannot land between the paid sum and the update, and two edits cannot both
 	// pass the version check.
-	if _, err := expenseRecorder.Lock(ctx, tx, orgID, update.ID, update.ExpectedVersion); err != nil {
+	locked, err := expenseRecorder.Lock(ctx, tx, orgID, update.ID, update.ExpectedVersion)
+	if err != nil {
 		return false, mapRecorderError(err)
 	}
 	var paidMinor string
@@ -981,6 +1037,19 @@ func (s *PostgresStore) applyExpenseUpdate(ctx context.Context, tx *sql.Tx, orgI
 	if err != nil {
 		return false, err
 	}
+	var revDetails map[string]any
+	amountChanged := !minorUnitsEqual(beforeState.AmountMinorUnits, update.AmountMinorUnits)
+	occurredAtChanged := !beforeState.OccurredAt.Equal(update.PurchaseAt)
+	if amountChanged || occurredAtChanged {
+		beforeVals, afterVals, valErr := s.supersedeAndSnapshotEntryValuationsTx(ctx, tx, orgID, update.ID, update.AmountMinorUnits, update.PurchaseAt, locked.Version+1)
+		if valErr != nil {
+			return false, valErr
+		}
+		revDetails = map[string]any{
+			"valuations_before": valuationRevisionDetails(beforeVals),
+			"valuations_after":  valuationRevisionDetails(afterVals),
+		}
+	}
 	result, err := expenseRecorder.Record(ctx, tx, revisions.RecordInput{
 		OrgID:           orgID,
 		EntityID:        update.ID,
@@ -988,6 +1057,7 @@ func (s *PostgresStore) applyExpenseUpdate(ctx context.Context, tx *sql.Tx, orgI
 		Action:          action,
 		Actor:           update.Actor,
 		RestoredFrom:    restoredFrom,
+		Details:         revDetails,
 		Before:          before,
 		After:           after,
 	})
@@ -1310,6 +1380,13 @@ VALUES($1,$2,'out',$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) ON CONFLICT (org_id
 		uuid.New(), orgID, insertedID, in.ExpenseID, in.AmountMinorUnits, in.ActorSubject); err != nil {
 		return Payment{}, err
 	}
+	payUUID, err := uuid.Parse(insertedID)
+	if err != nil {
+		return Payment{}, err
+	}
+	if _, err := s.snapshotRecordValuationsTx(ctx, tx, orgID, "payment", payUUID, in.AmountMinorUnits, in.PaidAt, 1); err != nil {
+		return Payment{}, err
+	}
 	// The payment is not part of the editable snapshot, so the snapshot is
 	// unchanged; the revision records the payment in its details and bumps the version.
 	expenseUUID, err := uuid.Parse(in.ExpenseID)
@@ -1591,6 +1668,16 @@ func (s *PostgresStore) paymentWithName(ctx context.Context, payment Payment) (P
 		return Payment{}, err
 	}
 	payment.RecordedByName = names[payment.RecordedBySubject]
+	if payUUID, parseErr := uuid.Parse(payment.ID); parseErr == nil {
+		valsMap, err := s.loadCurrentValuationsMap(ctx, s.db, tenancy.MustOrg(ctx), "payment", []uuid.UUID{payUUID})
+		if err != nil {
+			return Payment{}, err
+		}
+		payment.Valuations = valsMap[payment.ID]
+	}
+	if payment.Valuations == nil {
+		payment.Valuations = []Valuation{}
+	}
 	return payment, nil
 }
 
@@ -1653,7 +1740,7 @@ func loadExpense(ctx context.Context, db *sql.DB, id string) (Expense, *string, 
 	return item, key, nil
 }
 
-func insertLegacyInitialPaymentTx(
+func (s *PostgresStore) insertLegacyInitialPaymentTx(
 	ctx context.Context,
 	tx *sql.Tx,
 	orgID uuid.UUID,
@@ -1687,11 +1774,14 @@ func insertLegacyInitialPaymentTx(
 	); err != nil {
 		return err
 	}
-	_, err := tx.ExecContext(ctx, `INSERT INTO expenses.payment_allocations(
+	if _, err := tx.ExecContext(ctx, `INSERT INTO expenses.payment_allocations(
 		id, org_id, payment_id, entry_id, amount_minor_units, recorded_by_subject
 	) VALUES ($1, $2, $3, $4, $5, $6)`,
 		uuid.New(), orgID, paymentID, expenseID, amountMinorUnits, actor,
-	)
+	); err != nil {
+		return err
+	}
+	_, err := s.snapshotRecordValuationsTx(ctx, tx, orgID, "payment", paymentID, amountMinorUnits, paidAt.UTC(), 1)
 	return err
 }
 

@@ -450,6 +450,13 @@ func TestMigrationsAfter57RunAsNonSuperuserOwnerWithoutBypassRLS(t *testing.T) {
 	if err := verifyTx.QueryRowContext(ctx, `SELECT COUNT(*) FROM expenses.payments`).Scan(&orgBPayments); err != nil {
 		t.Fatalf("count org B visible payments: %v", err)
 	}
+	var orgBValuationUnits int
+	if err := verifyTx.QueryRowContext(ctx, `SELECT COUNT(*) FROM expenses.org_valuation_units`).Scan(&orgBValuationUnits); err != nil {
+		t.Fatalf("count org B visible org_valuation_units: %v", err)
+	}
+	if orgBValuationUnits != 2 {
+		t.Fatalf("org B visible org_valuation_units = %d, want 2", orgBValuationUnits)
+	}
 	if err := verifyTx.QueryRowContext(ctx, `SELECT COUNT(*) FROM expenses.payment_allocations`).Scan(&orgBAllocations); err != nil {
 		t.Fatalf("count org B visible payment_allocations: %v", err)
 	}
@@ -499,6 +506,8 @@ func TestMigrationsAfter57RunAsNonSuperuserOwnerWithoutBypassRLS(t *testing.T) {
 		"expenses.expense_revisions",
 		"expenses.expense_audit",
 		"expenses.org_field_configs",
+		"expenses.org_valuation_units",
+		"expenses.valuations",
 		"parties.parties",
 		"parties.party_roles",
 		"parties.party_payment_details",

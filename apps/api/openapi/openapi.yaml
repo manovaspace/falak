@@ -968,6 +968,62 @@ paths:
         "400": { $ref: "#/components/responses/ApiError", description: Invalid party ID, date filter, or pagination }
         "403": { $ref: "#/components/responses/ApiError", description: Missing finance.entries.read }
         "404": { $ref: "#/components/responses/ApiError", description: Party not found }
+  /api/v1/reference-units:
+    get:
+      operationId: listReferenceUnits
+      summary: List platform reference units enabled for valuation snapshots
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: Configured reference units.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: "#/components/schemas/ReferenceUnit" }
+        "403": { $ref: "#/components/responses/ApiError", description: Missing finance.entries.read or finance.entries.read.own }
+  /api/v1/rate-quotes:
+    get:
+      operationId: listRateQuotes
+      summary: List platform rate quotes (read-only)
+      parameters:
+        - name: unit
+          in: query
+          schema: { type: string }
+        - name: from
+          in: query
+          schema: { type: string }
+        - name: to
+          in: query
+          schema: { type: string }
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 200, default: 50 }
+        - name: offset
+          in: query
+          schema: { type: integer, minimum: 0, default: 0 }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: Paged platform rate quotes ordered newest first.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, total, limit, offset]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: "#/components/schemas/RateQuote" }
+                  total: { type: integer, minimum: 0 }
+                  limit: { type: integer, minimum: 1 }
+                  offset: { type: integer, minimum: 0 }
+        "400": { $ref: "#/components/responses/ApiError", description: Invalid filter or pagination parameters }
+        "403": { $ref: "#/components/responses/ApiError", description: Missing finance.entries.read or finance.entries.read.own }
   /api/v1/providers:
     get:
       operationId: listProviders
@@ -1366,6 +1422,50 @@ paths:
               schema: { type: string, format: binary }
         "403": { $ref: "#/components/responses/ApiError", description: Missing read permission }
         "404": { $ref: "#/components/responses/ApiError", description: Entry or attachment not found }
+  /api/v1/entries/{id}/valuations:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: listEntryValuations
+      summary: List current and superseded valuations for a money entry
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: Entry valuation history ordered newest first.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: "#/components/schemas/ValuationHistoryItem" }
+        "403": { $ref: "#/components/responses/ApiError", description: Missing read permission }
+        "404": { $ref: "#/components/responses/ApiError", description: Entry not found }
+  /api/v1/entries/{id}/valuations/{unit}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: unit, in: path, required: true, schema: { type: string } }
+    put:
+      operationId: overrideEntryValuation
+      summary: Override a posted entry's valuation rate for one reference unit (requires finance.rates.override)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ManualValuationOverrideRequest" }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: Updated valuation snapshot
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Valuation" }
+        "400": { $ref: "#/components/responses/ApiError", description: Invalid rate_in_irr, reason, or body }
+        "403": { $ref: "#/components/responses/ApiError", description: Missing finance.rates.override or closed period }
+        "404": { $ref: "#/components/responses/ApiError", description: Entry or valuation unit not found }
+        "409": { $ref: "#/components/responses/ApiError", description: Entry is voided }
   /api/v1/transfers:
     post:
       operationId: createTransfer
@@ -3523,6 +3623,25 @@ paths:
                   items:
                     type: array
                     items: { $ref: "#/components/schemas/StaffAuditItem" }
+  /api/v1/staff/rate-quotes:
+    post:
+      operationId: createStaffRateQuote
+      summary: Record a manual platform reference rate quote (staff console only)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/StaffManualRateQuoteRequest" }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "201":
+          description: Manual rate quote recorded
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StaffRateQuote" }
+        "400": { $ref: "#/components/responses/ApiError", description: Invalid rate_in_irr, quoted_at, reason, or body }
+        "404": { $ref: "#/components/responses/ApiError", description: Unknown reference unit }
+        "409": { $ref: "#/components/responses/ApiError", description: Duplicate manual quote for unit and timestamp }
   /api/v1/structure/sites:
     get:
       operationId: listStructureSites
@@ -4304,7 +4423,7 @@ components:
             tenant_not_found, tenant_provision_incomplete, too_many_scopes, too_many_subjects,
             unknown_optional_field, unknown_permission, unreadable_asset, unsupported_asset_type,
             unsupported_file_type, unsupported_media_type, upstream_unavailable, user_not_found,
-            user_state_conflict, version_conflict, workspace_full]
+            user_state_conflict, valuation_rate_invalid, valuation_unit_not_found, version_conflict, workspace_full]
         message: { type: string }
         requestId: { type: string, format: uuid }
         timestamp: { type: string, format: date-time }
@@ -4736,6 +4855,7 @@ components:
         voided_at: { type: [string, "null"], format: date-time, description: Set when the posted expense was voided }
         voided_by_subject: { type: [string, "null"] }
         void_reason: { type: [string, "null"], maxLength: 200 }
+        valuations: { type: array, items: { $ref: "#/components/schemas/Valuation" }, description: "Current reference-unit valuation snapshots (USD, GOLD_18K_GRAM, etc.)" }
     ExpenseLine:
       type: object
       required: [id, expense_id, description, quantity, unit_price, total_price]
@@ -4828,6 +4948,7 @@ components:
         voided_at: { type: [string, "null"], format: date-time }
         voided_by_subject: { type: [string, "null"] }
         void_reason: { type: [string, "null"] }
+        valuations: { type: array, items: { $ref: "#/components/schemas/Valuation" }, description: "Current reference-unit valuation snapshots (USD, GOLD_18K_GRAM, etc.)" }
     EntryLineInput:
       type: object
       required: [description]
@@ -4927,6 +5048,7 @@ components:
         voided_at: { type: [string, "null"], format: date-time, description: Set once the payment is voided }
         voided_by_subject: { type: [string, "null"] }
         void_reason: { type: [string, "null"], maxLength: 200 }
+        valuations: { type: array, items: { $ref: "#/components/schemas/Valuation" }, description: "Current reference-unit valuation snapshots at paid_at" }
     ExpenseLineInput:
       type: object
       required: [description, quantity, unit_price]
@@ -4983,6 +5105,7 @@ components:
         voided_at: { type: [string, "null"], format: date-time }
         voided_by_subject: { type: [string, "null"] }
         void_reason: { type: [string, "null"], maxLength: 200 }
+        valuations: { type: array, items: { $ref: "#/components/schemas/Valuation" }, description: "Current reference-unit valuation snapshots at paid_at" }
     PaymentAllocationInput:
       type: object
       required: [entry_id, amount]
@@ -5030,6 +5153,7 @@ components:
         voided_by_subject: { type: [string, "null"] }
         void_reason: { type: [string, "null"], maxLength: 200 }
         allocations: { type: array, items: { $ref: "#/components/schemas/PaymentAllocationDetail" } }
+        valuations: { type: array, items: { $ref: "#/components/schemas/Valuation" }, description: "Current reference-unit valuation snapshots at paid_at" }
     FinancePaymentPage:
       type: object
       required: [items, page, page_size, total]
@@ -6389,3 +6513,86 @@ components:
         changes: { type: array, items: { $ref: "#/components/schemas/PartyRevisionChange" } }
         details: { type: object, additionalProperties: true }
         snapshot: { type: object, additionalProperties: true }
+    Valuation:
+      type: object
+      required: [unit, is_stale, missing, is_manual_override]
+      properties:
+        unit: { type: string }
+        rate_quote_id: { type: [string, "null"], format: uuid }
+        rate_in_irr: { type: [string, "null"] }
+        quoted_at: { type: [string, "null"], format: date-time }
+        source: { type: [string, "null"] }
+        equivalent_amount: { type: [string, "null"] }
+        is_stale: { type: boolean }
+        missing: { type: boolean }
+        is_manual_override: { type: boolean }
+    ValuationHistoryItem:
+      type: object
+      required: [id, unit, is_stale, missing, is_manual_override, computed_at, record_version]
+      properties:
+        id: { type: string, format: uuid }
+        unit: { type: string }
+        rate_quote_id: { type: [string, "null"], format: uuid }
+        rate_in_irr: { type: [string, "null"] }
+        quoted_at: { type: [string, "null"], format: date-time }
+        source: { type: [string, "null"] }
+        equivalent_amount: { type: [string, "null"] }
+        is_stale: { type: boolean }
+        missing: { type: boolean }
+        is_manual_override: { type: boolean }
+        override_actor: { type: [string, "null"] }
+        override_reason: { type: [string, "null"] }
+        computed_at: { type: string, format: date-time }
+        record_version: { type: integer, minimum: 1 }
+        superseded_at: { type: [string, "null"], format: date-time }
+        superseded_reason: { type: [string, "null"] }
+    ReferenceUnit:
+      type: object
+      required: [code, name, kind, decimals]
+      properties:
+        code: { type: string }
+        name: { type: string }
+        kind: { type: string, enum: [currency, metal] }
+        decimals: { type: integer, minimum: 0 }
+    RateQuote:
+      type: object
+      required: [id, unit_code, rate_in_irr, quoted_at, fetched_at, source, source_version, source_key, is_manual]
+      properties:
+        id: { type: string, format: uuid }
+        unit_code: { type: string }
+        rate_in_irr: { type: string }
+        quoted_at: { type: string, format: date-time }
+        fetched_at: { type: string, format: date-time }
+        source: { type: string }
+        source_version: { type: string }
+        source_key: { type: string }
+        is_manual: { type: boolean }
+    StaffRateQuote:
+      type: object
+      required: [id, unit_code, rate_in_irr, quoted_at, fetched_at, source, source_version, source_key, is_manual]
+      properties:
+        id: { type: string, format: uuid }
+        unit_code: { type: string }
+        rate_in_irr: { type: string }
+        quoted_at: { type: string, format: date-time }
+        fetched_at: { type: string, format: date-time }
+        source: { type: string }
+        source_version: { type: string }
+        source_key: { type: string }
+        is_manual: { type: boolean }
+        manual_actor: { type: [string, "null"] }
+        manual_reason: { type: [string, "null"] }
+    ManualValuationOverrideRequest:
+      type: object
+      required: [rate_in_irr, reason]
+      properties:
+        rate_in_irr: { type: string }
+        reason: { type: string, minLength: 1, maxLength: 500 }
+    StaffManualRateQuoteRequest:
+      type: object
+      required: [unit, rate_in_irr, quoted_at, reason]
+      properties:
+        unit: { type: string }
+        rate_in_irr: { type: string }
+        quoted_at: { type: string, format: date-time }
+        reason: { type: string, minLength: 1, maxLength: 500 }

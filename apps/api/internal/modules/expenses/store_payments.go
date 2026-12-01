@@ -207,6 +207,9 @@ func (s *PostgresStore) CreateFinancePayment(ctx context.Context, input FinanceP
 	if err := insertPaymentAllocationsTx(ctx, tx, orgID, insertedID, input.ActorSubject, input.Allocations); err != nil {
 		return FinancePayment{}, err
 	}
+	if _, err := s.snapshotRecordValuationsTx(ctx, tx, orgID, "payment", insertedID, input.AmountMinorUnits, input.PaidAt.UTC(), 1); err != nil {
+		return FinancePayment{}, err
+	}
 	if err := emitPaymentCreatedOutboxTx(ctx, tx, orgID, Payment{
 		ID:                insertedID.String(),
 		EnteredAmount:     input.EnteredAmount,
@@ -506,6 +509,10 @@ func (s *PostgresStore) hydrateFinancePayments(ctx context.Context, items []Fina
 			return err
 		}
 	}
+	valsMap, err := s.loadCurrentValuationsMap(ctx, s.db, orgID, "payment", paymentIDs)
+	if err != nil {
+		return err
+	}
 
 	for i := range items {
 		items[i].RecordedByName = names[items[i].RecordedBySubject]
@@ -532,6 +539,11 @@ func (s *PostgresStore) hydrateFinancePayments(ctx context.Context, items []Fina
 			unallocated = 0
 		}
 		items[i].UnallocatedMinorUnits = strconv.FormatInt(unallocated, 10)
+		vals := valsMap[items[i].ID]
+		if vals == nil {
+			vals = []Valuation{}
+		}
+		items[i].Valuations = vals
 	}
 	return nil
 }

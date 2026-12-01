@@ -22,8 +22,10 @@ import (
 	"github.com/manovaspace/falak/apps/api/internal/modules/tenantentry"
 	"github.com/manovaspace/falak/apps/api/internal/platform/apierr"
 	"github.com/manovaspace/falak/apps/api/internal/platform/planlimits"
+	"github.com/manovaspace/falak/apps/api/internal/platform/rates"
 	"github.com/manovaspace/falak/apps/api/internal/platform/refs"
 	"github.com/manovaspace/falak/apps/api/internal/platform/storage"
+	"github.com/manovaspace/falak/apps/api/internal/sqlcgen"
 	"github.com/manovaspace/falak/apps/api/internal/versioning"
 	"github.com/manovaspace/orbit-auth/tenancy"
 )
@@ -100,6 +102,8 @@ type RouteDependencies struct {
 	// InternalDescriber serves POST /internal/refs/describe for the local
 	// modules hosted by this process in split mode.
 	InternalDescriber refs.Describer
+	// RatesStore serves staff manual rate quotes and tenant valuation rate reads.
+	RatesStore *rates.PostgresStore
 }
 
 // Register composes every route served by the all-in-one process. Keep route
@@ -495,6 +499,10 @@ func RegisterModules(app *fiber.App, dependencies RouteDependencies) {
 func RegisterStaff(app *fiber.App, dependencies RouteDependencies) {
 	v1 := app.Group("/api/v1")
 	staffGroup := v1.Group("/staff", staff.StaffAuth(dependencies.StaffAuthenticator))
+	var rateWriter staff.RateQuoteWriter
+	if dependencies.RatesStore != nil {
+		rateWriter = dependencies.RatesStore
+	}
 	staff.Handler{
 		Store:             dependencies.StaffStore,
 		Audit:             dependencies.StaffAudit,
@@ -503,6 +511,7 @@ func RegisterStaff(app *fiber.App, dependencies RouteDependencies) {
 		GatewayURL:        dependencies.AuthGateway,
 		Client:            dependencies.HTTPClient,
 		TenantURLTemplate: dependencies.TenantURLTemplate,
+		Rates:             rateWriter,
 	}.RegisterRoutes(staffGroup)
 }
 
@@ -566,6 +575,8 @@ var expensesRoutePrefixes = []string{
 	"/api/v1/money-accounts",
 	"/api/v1/current-accounts",
 	"/api/v1/providers",
+	"/api/v1/reference-units",
+	"/api/v1/rate-quotes",
 	// Deprecated: remove after the web release that uses /accounts and /providers.
 	"/api/v1/bank-accounts",
 	"/api/v1/receivers",
@@ -609,5 +620,100 @@ func planLister(ent entitlements.Entitlements) identity.PlanLister {
 			return nil, err
 		}
 		return &identity.SessionPlan{Key: plan.Key, NameFA: plan.NameFa, NameEN: plan.NameEn, State: string(plan.State)}, nil
+	}
+}
+
+type ratePort struct {
+	store *rates.PostgresStore
+}
+
+// NewRatePort wraps the platform rates store as expenses.ValuationRateReader so
+// the expenses module reads reference units and quotes without cross-module SQL.
+func NewRatePort(store *rates.PostgresStore) expenses.ValuationRateReader {
+	if store == nil {
+		return nil
+	}
+	return ratePort{store: store}
+}
+
+func (p ratePort) ListReferenceUnits(ctx context.Context) ([]expenses.ValuationUnit, error) {
+	rows, err := p.store.ListReferenceUnits(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]expenses.ValuationUnit, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, expenses.ValuationUnit{
+			Code:     r.Code,
+			Name:     r.Name,
+			Kind:     r.Kind,
+			Decimals: r.Decimals,
+		})
+	}
+	return out, nil
+}
+
+func (p ratePort) ListRateQuotes(ctx context.Context, filter expenses.RateQuoteFilter) ([]expenses.RateQuote, int, error) {
+	rows, total, err := p.store.ListRateQuotes(ctx, rates.RateQuoteFilter{
+		UnitCode: filter.UnitCode,
+		From:     filter.From,
+		To:       filter.To,
+		Limit:    filter.Limit,
+		Offset:   filter.Offset,
+	})
+	if err != nil {
+		return nil, 0, err
+	}
+	out := make([]expenses.RateQuote, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, toExpenseRateQuote(r))
+	}
+	return out, total, nil
+}
+
+func (p ratePort) ReferenceUnitsTx(ctx context.Context, tx sqlcgen.DBTX, codes []string) (map[string]expenses.ValuationUnit, error) {
+	rows, err := p.store.ReferenceUnitsTx(ctx, tx, codes)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[string]expenses.ValuationUnit, len(rows))
+	for code, u := range rows {
+		out[code] = expenses.ValuationUnit{
+			Code:     u.Code,
+			Name:     u.Name,
+			Kind:     u.Kind,
+			Decimals: u.Decimals,
+		}
+	}
+	return out, nil
+}
+
+func (p ratePort) LatestQuotesTx(ctx context.Context, tx sqlcgen.DBTX, codes []string, at time.Time) (map[string]expenses.RateQuote, error) {
+	rows, err := p.store.LatestQuotesTx(ctx, tx, codes, at)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[string]expenses.RateQuote, len(rows))
+	for code, q := range rows {
+		out[code] = toExpenseRateQuote(q)
+	}
+	return out, nil
+}
+
+func (p ratePort) QuoteSources(ctx context.Context, quoteIDs []uuid.UUID) (map[uuid.UUID]string, error) {
+	return p.store.QuoteSources(ctx, quoteIDs)
+}
+
+func toExpenseRateQuote(q rates.RateQuote) expenses.RateQuote {
+	return expenses.RateQuote{
+		ID:            q.ID,
+		UnitCode:      q.UnitCode,
+		RateInIRR:     q.RateInIRR,
+		QuotedAt:      q.QuotedAt,
+		FetchedAt:     q.FetchedAt,
+		Source:        q.Source,
+		SourceVersion: q.SourceVersion,
+		SourceKey:     q.SourceKey,
+		IsManual:      q.IsManual,
 	}
 }

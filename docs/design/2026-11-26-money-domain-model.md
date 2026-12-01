@@ -690,7 +690,7 @@ valuations (on each priced record): record ref, unit, rate_quote_id, rate_in_irr
 - **The rate is taken at the moment the money event happened** (`occurred_at`), not when it was typed. A backdated entry uses the rate of its own date and time.
 - **Missing or stale rates.** The latest quote at or before `occurred_at` is used; if it is older than 24 hours the valuation is marked stale. A manager can override a rate with a reason (audited).
 - **Edits.** Changing the amount or the date of an entry recomputes its valuation from the rate at the new `occurred_at`; the previous valuation stays in the entry's history.
-- **Rates are platform data**, fetched on a schedule from a configured source and shared by all tenants (each tenant reads, none writes). This is one of the network benefits: one rate feed serves everyone. Today's `exchange_rates` table becomes `rate_quotes`.
+- **Rates are platform data**, fetched on a schedule from `tgju.org` (`tgju-ajax-v1`, with fallback to the last stored quote when unreachable or incomplete and staff-entered manual quotes via `POST /api/v1/staff/rate-quotes`) and shared by all tenants (each tenant reads, none writes). This is one of the network benefits: one rate feed serves everyone. Today's `exchange_rates` table becomes `rate_quotes`.
 - **Item prices.** Every bill line keeps its unit price and its valuations, so price history per item and supplier is available in Toman and in each unit ("chicken rose 40 % in Toman but 5 % in USD").
 - **Reports** can show any total in Toman or in a reference unit, summing the stored equivalents (not converting the Toman total at today's rate).
 - **Paying in a foreign currency** (rare) is a different feature: the money account's currency. The schema already separates currency and denomination; it stays out of v1.
@@ -1033,7 +1033,7 @@ Round 3 answered or defaulted every earlier question (section 0, answers 24 to 3
 
 1. Tips paid as food: default "in kind" payout recorded as a sale paid from the tip balance (answer 27).
 2. Delino commission and settlement delay: channel settings, filled in when known (answer 28).
-3. Rate source for USD and gold: one free-market source chosen at build time, shown on every valuation, replaceable (section 16).
+3. Rate source for USD and gold: answered 2026-11-30 by owner (`tgju.org` public AJAX endpoint `tgju-ajax-v1`, falling back to the last stored quote when unreachable or incomplete, plus manual staff quote entry; see `docs/ui/decisions.md` and section 16).
 
 ## 30. Files this work touches
 

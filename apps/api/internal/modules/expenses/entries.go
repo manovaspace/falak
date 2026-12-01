@@ -96,6 +96,7 @@ type Entry struct {
 	Attachments          []Attachment      `json:"attachments,omitzero"`
 	AttachmentCount      int               `json:"attachment_count"`
 	HasReceipt           bool              `json:"has_receipt"`
+	Valuations           []Valuation       `json:"valuations"`
 	RecordedAt           time.Time         `json:"recorded_at"`
 	CreatedAt            time.Time         `json:"created_at"`
 	VoidedAt             *time.Time        `json:"voided_at,omitempty"`

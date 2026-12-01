@@ -18,8 +18,8 @@ func TestLatestVersionIncludesCurrentModuleMigrations(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if version != 67 {
-		t.Fatalf("latestVersion() = %d, want 67", version)
+	if version != 68 {
+		t.Fatalf("latestVersion() = %d, want 68", version)
 	}
 }
 
@@ -338,6 +338,101 @@ func TestMigration00067BackfillAndDownGuard(t *testing.T) {
 		const want = "cannot roll back attachments: attachments changed since migration"
 		if !strings.Contains(err.Error(), want) {
 			t.Fatalf("goose.DownTo(66) error = %v, want substring %q", err, want)
+		}
+	})
+}
+
+func TestMigration00068ValuationsAndExchangeRates(t *testing.T) {
+	t.Run("seeds reference units, drops empty exchange_rates, and rolls back cleanly when empty", func(t *testing.T) {
+		db := testutil.OpenPostgres(t)
+		if err := Up(db); err != nil {
+			t.Fatalf("apply migrations: %v", err)
+		}
+		configureGoose(t)
+
+		var usdDecimals, goldDecimals int
+		if err := db.QueryRow(`SELECT decimals FROM rates.reference_units WHERE code = 'USD'`).Scan(&usdDecimals); err != nil {
+			t.Fatalf("read USD reference unit: %v", err)
+		}
+		if err := db.QueryRow(`SELECT decimals FROM rates.reference_units WHERE code = 'GOLD_18K_GRAM'`).Scan(&goldDecimals); err != nil {
+			t.Fatalf("read GOLD_18K_GRAM reference unit: %v", err)
+		}
+		if usdDecimals != 2 || goldDecimals != 3 {
+			t.Fatalf("decimals = (USD:%d, GOLD_18K_GRAM:%d), want (2, 3)", usdDecimals, goldDecimals)
+		}
+
+		var reg sql.NullString
+		if err := db.QueryRow(`SELECT to_regclass('expenses.exchange_rates')::text`).Scan(&reg); err != nil {
+			t.Fatal(err)
+		}
+		if reg.Valid {
+			t.Fatalf("expenses.exchange_rates still exists after 00068")
+		}
+
+		if err := goose.DownTo(db, ".", 67); err != nil {
+			t.Fatalf("goose.DownTo(67) failed: %v", err)
+		}
+		if err := db.QueryRow(`SELECT to_regclass('expenses.exchange_rates')::text`).Scan(&reg); err != nil {
+			t.Fatal(err)
+		}
+		if !reg.Valid {
+			t.Fatalf("expenses.exchange_rates was not recreated on Down")
+		}
+	})
+
+	t.Run("up refuses if expenses.exchange_rates has rows", func(t *testing.T) {
+		db := testutil.OpenPostgres(t)
+		configureGoose(t)
+		if err := goose.UpTo(db, ".", 67); err != nil {
+			t.Fatalf("migrate up to 67: %v", err)
+		}
+		if _, err := db.Exec(`
+			INSERT INTO expenses.exchange_rates (id, org_id, base_currency, quote_currency, rate, effective_at, source)
+			VALUES ($1, $2, 'IRR', 'IRR', 1, now(), 'manual')`,
+			uuid.New(), testutil.OrgID); err != nil {
+			t.Fatalf("seed exchange_rates: %v", err)
+		}
+		err := Up(db)
+		if err == nil {
+			t.Fatal("Up() succeeded with non-empty expenses.exchange_rates, want refusal")
+		}
+		if !strings.Contains(err.Error(), "exchange_rates") {
+			t.Fatalf("Up() error = %v, want mention of exchange_rates", err)
+		}
+	})
+
+	t.Run("down refuses when valuations exist", func(t *testing.T) {
+		db := testutil.OpenPostgres(t)
+		if err := Up(db); err != nil {
+			t.Fatalf("apply migrations: %v", err)
+		}
+		configureGoose(t)
+
+		var catID uuid.UUID
+		if err := db.QueryRow(`SELECT id FROM expenses.expense_categories WHERE org_id = $1 LIMIT 1`, testutil.OrgID).Scan(&catID); err != nil {
+			t.Fatalf("lookup category: %v", err)
+		}
+		expID := uuid.New()
+		if _, err := db.Exec(`
+			INSERT INTO expenses.expenses (id, org_id, type, record_status, posted_at, category_id, currency_code, denomination_code, entered_amount, amount_minor_units, purchase_at, uploader_subject)
+			VALUES ($1, $2, 'out', 'posted', now(), $3, 'IRR', 'toman', '100', '1000', now(), 'sub-1')`,
+			expID, testutil.OrgID, catID); err != nil {
+			t.Fatalf("seed expense: %v", err)
+		}
+		if _, err := db.Exec(`
+			INSERT INTO expenses.valuations (id, org_id, record_type, record_id, unit_code, rate_quote_id, rate_in_irr, quoted_at, equivalent_amount, is_stale, is_manual_override)
+			VALUES ($1, $2, 'entry', $3, 'USD', NULL, NULL, NULL, NULL, false, false)`,
+			uuid.New(), testutil.OrgID, expID); err != nil {
+			t.Fatalf("insert test valuation: %v", err)
+		}
+
+		err := goose.DownTo(db, ".", 67)
+		if err == nil {
+			t.Fatal("goose.DownTo(67) succeeded with valuation rows, want clear guard error")
+		}
+		const want = "cannot roll back valuations: valuations recorded since migration"
+		if !strings.Contains(err.Error(), want) {
+			t.Fatalf("goose.DownTo(67) error = %v, want substring %q", err, want)
 		}
 	})
 }

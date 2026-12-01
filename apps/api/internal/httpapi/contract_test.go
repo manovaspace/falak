@@ -30,6 +30,7 @@ import (
 	"github.com/manovaspace/falak/apps/api/internal/platform/apierr"
 	"github.com/manovaspace/falak/apps/api/internal/platform/migrations"
 	"github.com/manovaspace/falak/apps/api/internal/platform/observability"
+	"github.com/manovaspace/falak/apps/api/internal/platform/rates"
 	"github.com/manovaspace/falak/apps/api/internal/platform/storage"
 	"github.com/manovaspace/falak/apps/api/internal/testutil"
 	"github.com/manovaspace/falak/apps/api/internal/versioning"
@@ -211,9 +212,11 @@ func newContractHarness(t *testing.T) contractHarness {
 	t.Cleanup(gateway.Close)
 
 	objects := &contractObjectStore{objects: map[string][]byte{}}
+	ratesStore := rates.NewPostgresStore(db)
 	dependencies := httpapi.RouteDependencies{
 		Database:       db,
-		ExpenseStore:   expenses.NewPostgresStore(db, identity.NewClient(identity.NewPostgresAccessStore(db))),
+		ExpenseStore:   expenses.NewPostgresStore(db, identity.NewClient(identity.NewPostgresAccessStore(db))).WithRates(httpapi.NewRatePort(ratesStore)),
+		RatesStore:     ratesStore,
 		AccessStore:    identity.NewPostgresAccessStore(db),
 		InventoryStore: inventory.NewPostgresStore(db, identity.NewClient(identity.NewPostgresAccessStore(db))),
 		StructureStore: structure.NewPostgresStore(db),

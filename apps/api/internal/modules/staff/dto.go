@@ -182,3 +182,11 @@ type AuditItemDTO struct {
 	Reason       string    `json:"reason"`
 	CreatedAt    time.Time `json:"created_at"`
 }
+
+// CreateRateQuoteRequest is the payload for inserting a manual platform rate quote.
+type CreateRateQuoteRequest struct {
+	Unit      string `json:"unit"`
+	RateInIRR string `json:"rate_in_irr"`
+	QuotedAt  string `json:"quoted_at"`
+	Reason    string `json:"reason"`
+}

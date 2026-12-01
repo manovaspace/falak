@@ -118,6 +118,12 @@ type Config struct {
 	// for each role. Nil turns the demo fast sign-in off. It is refused in
 	// production.
 	DemoLoginAccounts map[string]identity.DemoAccount
+	// RateFeedSource is RATE_FEED_SOURCE: tgju (default) or off.
+	RateFeedSource string
+	// RateFeedInterval is RATE_FEED_INTERVAL: default 30m, minimum 5m.
+	RateFeedInterval time.Duration
+	// RateFeedTGJUURL is RATE_FEED_TGJU_URL: default https://call1.tgju.org/ajax.json.
+	RateFeedTGJUURL string
 }
 
 // Load reads the configuration every deployed process needs.
@@ -262,6 +268,10 @@ func load(requireObjectStorage bool) (Config, error) {
 		return Config{}, err
 	}
 	cfg.DemoLoginAccounts, err = DemoLoginAccountsFromEnv()
+	if err != nil {
+		return Config{}, err
+	}
+	cfg.RateFeedSource, cfg.RateFeedInterval, cfg.RateFeedTGJUURL, err = RateFeedFromEnv()
 	if err != nil {
 		return Config{}, err
 	}
@@ -541,4 +551,36 @@ func deploymentEnvironment() string {
 
 func isLocalDeployment() bool {
 	return strings.EqualFold(strings.TrimSpace(os.Getenv("DEPLOYMENT_ENVIRONMENT")), "local")
+}
+
+// RateFeedFromEnv reads RATE_FEED_SOURCE (tgju or off, default tgju),
+// RATE_FEED_INTERVAL (default 30m, minimum 5m), and RATE_FEED_TGJU_URL
+// (default https://call1.tgju.org/ajax.json).
+func RateFeedFromEnv() (source string, interval time.Duration, tgjuURL string, err error) {
+	source = strings.ToLower(strings.TrimSpace(os.Getenv("RATE_FEED_SOURCE")))
+	if source == "" {
+		source = "tgju"
+	}
+	if source != "tgju" && source != "off" {
+		return "", 0, "", fmt.Errorf("RATE_FEED_SOURCE must be tgju or off")
+	}
+
+	interval = 30 * time.Minute
+	if raw := strings.TrimSpace(os.Getenv("RATE_FEED_INTERVAL")); raw != "" {
+		parsed, parseErr := time.ParseDuration(raw)
+		if parseErr != nil || parsed < 5*time.Minute {
+			return "", 0, "", fmt.Errorf("RATE_FEED_INTERVAL must be a duration of at least 5m")
+		}
+		interval = parsed
+	}
+
+	tgjuURL = strings.TrimSpace(os.Getenv("RATE_FEED_TGJU_URL"))
+	if tgjuURL == "" {
+		tgjuURL = "https://call1.tgju.org/ajax.json"
+	}
+	parsedURL, parseErr := url.Parse(tgjuURL)
+	if parseErr != nil || (parsedURL.Scheme != "https" && parsedURL.Scheme != "http") || parsedURL.Host == "" {
+		return "", 0, "", fmt.Errorf("RATE_FEED_TGJU_URL must be a valid HTTP or HTTPS URL")
+	}
+	return source, interval, tgjuURL, nil
 }

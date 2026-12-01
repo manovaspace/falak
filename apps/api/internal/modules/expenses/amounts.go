@@ -21,21 +21,22 @@ var errInvalidExpenseID = errors.New("invalid expense ID")
 // append-only: a correction sets the void fields instead of changing the
 // recorded amount.
 type Payment struct {
-	ID                string     `json:"id"`
-	ExpenseID         string     `json:"expense_id"`
-	SiteID            *string    `json:"site_id"`
-	EnteredAmount     string     `json:"entered_amount"`
-	AmountMinorUnits  string     `json:"amount_minor_units"`
-	PaidAt            time.Time  `json:"paid_at"`
-	RecordedAt        time.Time  `json:"recorded_at"`
-	Method            string     `json:"method"`
-	Reference         *string    `json:"reference,omitempty"`
-	Note              *string    `json:"note,omitempty"`
-	RecordedBySubject string     `json:"recorded_by_subject"`
-	RecordedByName    string     `json:"recorded_by_name"`
-	VoidedAt          *time.Time `json:"voided_at,omitempty"`
-	VoidedBySubject   *string    `json:"voided_by_subject,omitempty"`
-	VoidReason        *string    `json:"void_reason,omitempty"`
+	ID                string      `json:"id"`
+	ExpenseID         string      `json:"expense_id"`
+	SiteID            *string     `json:"site_id"`
+	EnteredAmount     string      `json:"entered_amount"`
+	AmountMinorUnits  string      `json:"amount_minor_units"`
+	PaidAt            time.Time   `json:"paid_at"`
+	RecordedAt        time.Time   `json:"recorded_at"`
+	Method            string      `json:"method"`
+	Reference         *string     `json:"reference,omitempty"`
+	Note              *string     `json:"note,omitempty"`
+	RecordedBySubject string      `json:"recorded_by_subject"`
+	RecordedByName    string      `json:"recorded_by_name"`
+	VoidedAt          *time.Time  `json:"voided_at,omitempty"`
+	VoidedBySubject   *string     `json:"voided_by_subject,omitempty"`
+	VoidReason        *string     `json:"void_reason,omitempty"`
+	Valuations        []Valuation `json:"valuations"`
 	// RequestHash is the stored paymentRequestHash, read only to compare a replay.
 	// It is never serialized.
 	RequestHash string `json:"-"`

@@ -518,3 +518,44 @@ func TestLoad_LocalLazyJWKSVerifierRecoversWhenEndpointStarts(t *testing.T) {
 		t.Fatalf("Subject = %q, want sub-1", claims.Subject)
 	}
 }
+
+func TestRateFeedFromEnv_DefaultsAndOverrides(t *testing.T) {
+	t.Setenv("RATE_FEED_SOURCE", "")
+	t.Setenv("RATE_FEED_INTERVAL", "")
+	t.Setenv("RATE_FEED_TGJU_URL", "")
+	source, interval, tgjuURL, err := RateFeedFromEnv()
+	if err != nil {
+		t.Fatalf("default RateFeedFromEnv: %v", err)
+	}
+	if source != "tgju" || interval != 30*time.Minute || tgjuURL != "https://call1.tgju.org/ajax.json" {
+		t.Fatalf("unexpected defaults: source=%q interval=%v url=%q", source, interval, tgjuURL)
+	}
+
+	t.Setenv("RATE_FEED_SOURCE", "off")
+	t.Setenv("RATE_FEED_INTERVAL", "5m")
+	source, interval, _, err = RateFeedFromEnv()
+	if err != nil {
+		t.Fatalf("off RateFeedFromEnv: %v", err)
+	}
+	if source != "off" || interval != 5*time.Minute {
+		t.Fatalf("unexpected off overrides: source=%q interval=%v", source, interval)
+	}
+
+	t.Setenv("RATE_FEED_SOURCE", "tgju")
+	t.Setenv("RATE_FEED_INTERVAL", "4m")
+	if _, _, _, err := RateFeedFromEnv(); err == nil {
+		t.Fatal("expected error for RATE_FEED_INTERVAL < 5m")
+	}
+
+	t.Setenv("RATE_FEED_INTERVAL", "30m")
+	t.Setenv("RATE_FEED_SOURCE", "unknown")
+	if _, _, _, err := RateFeedFromEnv(); err == nil {
+		t.Fatal("expected error for unknown RATE_FEED_SOURCE")
+	}
+
+	t.Setenv("RATE_FEED_SOURCE", "tgju")
+	t.Setenv("RATE_FEED_TGJU_URL", "not-a-url")
+	if _, _, _, err := RateFeedFromEnv(); err == nil {
+		t.Fatal("expected error for invalid RATE_FEED_TGJU_URL")
+	}
+}

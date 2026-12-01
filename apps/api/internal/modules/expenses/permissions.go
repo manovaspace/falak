@@ -103,6 +103,16 @@ var permissionSpecs = []identity.PermissionSpec{
 		Scopes:        []identity.ScopeType{identity.ScopeOrg, identity.ScopeSite},
 	},
 	{
+		Key:           identity.PermFinanceRatesOverride,
+		Module:        "finance",
+		TitleFA:       "تغییر دستی نرخ ارزیابی",
+		TitleEN:       "Override valuation rate",
+		DescriptionFA: "ثبت دستی نرخ ارز و طلا برای ارزیابی ثبت‌های مالی",
+		DescriptionEN: "Override reference-unit valuation rate on finance entries",
+		Risk:          identity.RiskHigh,
+		Scopes:        []identity.ScopeType{identity.ScopeOrg, identity.ScopeSite},
+	},
+	{
 		Key:           identity.PermFinanceCategoriesManage,
 		Module:        "finance",
 		TitleFA:       "مدیریت دسته‌بندی خرید",
