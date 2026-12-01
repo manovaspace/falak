@@ -39,6 +39,14 @@ var catalog = []Descriptor{
 		DescriptionEN: "Payroll, KPIs and staff records",
 		Icon:          "people",
 	},
+	{
+		Key:           ModuleSales,
+		NameFA:        "فروش",
+		NameEN:        "Sales",
+		DescriptionFA: "بستن روز، کانال‌های فروش و روش‌های پرداخت",
+		DescriptionEN: "Day close, sales channels and payment methods",
+		Icon:          "store",
+	},
 }
 
 // Catalog returns the launcher entries in display order. The slice is a copy.

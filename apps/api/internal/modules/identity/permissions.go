@@ -209,6 +209,9 @@ const (
 	PermPartiesMerge                = authorization.Permission("parties.merge")
 	PermPartiesSensitiveRead        = authorization.Permission("parties.sensitive.read")
 	PermPartiesPaymentDetailsManage = authorization.Permission("parties.payment_details.manage")
+	// Sales channels and closed payment methods.
+	PermSalesChannelsRead   = authorization.Permission("sales.channels.read")
+	PermSalesChannelsManage = authorization.Permission("sales.channels.manage")
 
 	// Legacy aliases (one-release compatibility)
 	PermissionCatalogManage          = PermInventoryCatalogManage
@@ -399,6 +402,8 @@ var adminRolePermissions = []authorization.Permission{
 	PermPartiesMerge,
 	PermPartiesSensitiveRead,
 	PermPartiesPaymentDetailsManage,
+	PermSalesChannelsRead,
+	PermSalesChannelsManage,
 }
 
 // systemRoleDefs are the eight system roles seeded from code (developer is
@@ -448,6 +453,8 @@ var systemRoleDefs = []authorization.RoleDef{
 			PermPartiesMerge,
 			PermPartiesSensitiveRead,
 			PermPartiesPaymentDetailsManage,
+			PermSalesChannelsRead,
+			PermSalesChannelsManage,
 		},
 	},
 	{

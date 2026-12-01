@@ -17,6 +17,7 @@ import (
 	"github.com/manovaspace/falak/apps/api/internal/modules/launcher"
 	"github.com/manovaspace/falak/apps/api/internal/modules/parties"
 	"github.com/manovaspace/falak/apps/api/internal/modules/people"
+	"github.com/manovaspace/falak/apps/api/internal/modules/sales"
 	"github.com/manovaspace/falak/apps/api/internal/modules/staff"
 	"github.com/manovaspace/falak/apps/api/internal/modules/structure"
 	"github.com/manovaspace/falak/apps/api/internal/modules/tenantentry"
@@ -56,6 +57,8 @@ type RouteDependencies struct {
 	StructureStore structure.Store
 	// PartyStore manages the core party directory. nil answers 503.
 	PartyStore parties.Store
+	// SalesStore manages sales channels. nil answers 503.
+	SalesStore sales.Store
 	// Entitlements answers the module check that runs before every inventory
 	// and expenses permission check. nil is permissive and exists for route
 	// contract tests that do not exercise the module switch.
@@ -122,6 +125,7 @@ func Register(app *fiber.App, dependencies RouteDependencies) {
 	RegisterPeople(app, dependencies)
 	RegisterStructure(app, dependencies)
 	RegisterParties(app, dependencies)
+	RegisterSales(app, dependencies)
 	RegisterModules(app, dependencies)
 	RegisterStaff(app, dependencies)
 }
@@ -517,6 +521,56 @@ func RegisterStaff(app *fiber.App, dependencies RouteDependencies) {
 
 // peopleRoutePrefixes are the paths the People handler registers.
 var peopleRoutePrefixes = []string{"/api/v1/people"}
+
+// salesRoutePrefixes are the paths the Sales handler registers.
+var salesRoutePrefixes = []string{"/api/v1/sales"}
+
+// RegisterSales mounts the Sales module under /api/v1/sales. The module guard
+// runs first so an organization without the `sales` entitlement answers
+// module_not_enabled before any permission check.
+func RegisterSales(app *fiber.App, dependencies RouteDependencies) {
+	app.Use(salesRoutePrefixes,
+		dependencies.Authenticator.Middleware(""),
+		entitlements.RequireModule(dependencies.Entitlements, entitlements.ModuleSales),
+		entitlements.RequireWritableSubscription(dependencies.Subscriptions),
+	)
+	var partyReader sales.PartyReader
+	if dependencies.PartyStore != nil {
+		partyReader = salesPartyPort{store: dependencies.PartyStore}
+	}
+	v1 := app.Group("/api/v1")
+	sales.Handler{
+		Store:          dependencies.SalesStore,
+		Parties:        partyReader,
+		PaymentMethods: paymentMethodPort{},
+		Auth:           dependencies.Authenticator,
+	}.RegisterRoutes(v1)
+}
+
+type salesPartyPort struct{ store parties.Store }
+
+func (p salesPartyPort) PartyExists(ctx context.Context, id uuid.UUID) (bool, error) {
+	return p.store.PartyExists(ctx, id)
+}
+
+func (p salesPartyPort) PartyNames(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]string, error) {
+	return p.store.PartyNames(ctx, ids)
+}
+
+type paymentMethodPort struct{}
+
+func (paymentMethodPort) PaymentMethods() []sales.PaymentMethod {
+	raw := expenses.ClosedPaymentMethods()
+	out := make([]sales.PaymentMethod, len(raw))
+	for i, m := range raw {
+		out[i] = sales.PaymentMethod{
+			Key:    m.Key,
+			NameFA: m.NameFA,
+			NameEN: m.NameEN,
+		}
+	}
+	return out
+}
 
 // brandingProvider adapts the branding store to the identity session response
 // without making identity import branding.

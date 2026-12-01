@@ -19,7 +19,9 @@ import (
 	"github.com/manovaspace/falak/apps/api/internal/modules/expenses"
 	"github.com/manovaspace/falak/apps/api/internal/modules/identity"
 	"github.com/manovaspace/falak/apps/api/internal/modules/inventory"
+	"github.com/manovaspace/falak/apps/api/internal/modules/parties"
 	"github.com/manovaspace/falak/apps/api/internal/modules/people"
+	"github.com/manovaspace/falak/apps/api/internal/modules/sales"
 	"github.com/manovaspace/falak/apps/api/internal/versioning"
 )
 
@@ -147,6 +149,8 @@ func newEntitlementModeServer(t *testing.T) (*modeServer, *entitlements.Postgres
 		InventoryStore: inventory.NewPostgresStore(fixture.db, identityClient),
 		Entitlements:   store,
 		People:         people.NewStore(fixture.db),
+		PartyStore:     parties.NewPostgresStore(fixture.db),
+		SalesStore:     sales.NewPostgresStore(fixture.db),
 		ObjectStore:    &modeObjectStore{objects: map[string][]byte{}},
 		ExpenseMax:     1 << 20,
 		Authenticator: identity.Authenticator{
@@ -278,5 +282,57 @@ func TestSessionReturnsThePlanOfTheOrganization(t *testing.T) {
 	}
 	if plan := readPlan(); plan["key"] != "lite" || plan["name_en"] != "Lite" {
 		t.Fatalf("session plan after the move = %v, want lite", plan)
+	}
+}
+
+func salesRoutes() []gatedRoute {
+	id := uuid.NewString()
+	return []gatedRoute{
+		{http.MethodGet, "/api/v1/sales/payment-methods"},
+		{http.MethodGet, "/api/v1/sales/channels"},
+		{http.MethodGet, "/api/v1/sales/channels/" + id},
+		{http.MethodPost, "/api/v1/sales/channels"},
+		{http.MethodPatch, "/api/v1/sales/channels/" + id},
+	}
+}
+
+func TestSalesIsASubscriptionOfItsOwn(t *testing.T) {
+	server, store := newEntitlementModeServer(t)
+	ctx := context.Background()
+
+	// With sales disabled, every /api/v1/sales/... route returns 403 module_not_enabled.
+	for _, route := range salesRoutes() {
+		var body, contentType string
+		if route.method == http.MethodPost || route.method == http.MethodPatch {
+			body = `{"kind":"online","name":"سایت"}`
+			contentType = "application/json"
+		}
+		response := server.requestAs(t, server.token, route.method, route.path, body, contentType)
+		requireModuleNotEnabled(t, response, entitlements.ModuleSales)
+	}
+
+	if err := store.Enable(ctx, testutil.OrgID, entitlements.ModuleSales, "test"); err != nil {
+		t.Fatal(err)
+	}
+
+	// Enabled: admin can read payment methods and channels, and create a channel.
+	pmResp := server.requestAs(t, server.token, http.MethodGet, "/api/v1/sales/payment-methods", "", "")
+	defer func() { _ = pmResp.Body.Close() }()
+	if pmResp.StatusCode != fiber.StatusOK {
+		body, _ := io.ReadAll(pmResp.Body)
+		t.Fatalf("payment-methods status = %d, want 200; body = %s", pmResp.StatusCode, body)
+	}
+
+	listResp := server.requestAs(t, server.token, http.MethodGet, "/api/v1/sales/channels", "", "")
+	defer func() { _ = listResp.Body.Close() }()
+	if listResp.StatusCode != fiber.StatusOK {
+		body, _ := io.ReadAll(listResp.Body)
+		t.Fatalf("channels status = %d, want 200; body = %s", listResp.StatusCode, body)
+	}
+
+	denied := server.requestAs(t, server.noRoleToken, http.MethodGet, "/api/v1/sales/channels", "", "")
+	defer func() { _ = denied.Body.Close() }()
+	if denied.StatusCode != fiber.StatusForbidden {
+		t.Fatalf("account without role got %d, want 403", denied.StatusCode)
 	}
 }
