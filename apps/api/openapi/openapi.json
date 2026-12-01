@@ -1517,6 +1517,13 @@
           "uploader_subject": {
             "type": "string"
           },
+          "valuations": {
+            "description": "Current reference-unit valuation snapshots (USD, GOLD_18K_GRAM, etc.)",
+            "items": {
+              "$ref": "#/components/schemas/Valuation"
+            },
+            "type": "array"
+          },
           "version": {
             "minimum": 1,
             "type": "integer"
@@ -1876,6 +1883,13 @@
               "string",
               "null"
             ]
+          },
+          "valuations": {
+            "description": "Current reference-unit valuation snapshots at paid_at",
+            "items": {
+              "$ref": "#/components/schemas/Valuation"
+            },
+            "type": "array"
           },
           "void_reason": {
             "maxLength": 200,
@@ -2325,6 +2339,8 @@
               "upstream_unavailable",
               "user_not_found",
               "user_state_conflict",
+              "valuation_rate_invalid",
+              "valuation_unit_not_found",
               "version_conflict",
               "workspace_full"
             ],
@@ -2571,6 +2587,13 @@
           },
           "uploader_subject": {
             "type": "string"
+          },
+          "valuations": {
+            "description": "Current reference-unit valuation snapshots (USD, GOLD_18K_GRAM, etc.)",
+            "items": {
+              "$ref": "#/components/schemas/Valuation"
+            },
+            "type": "array"
           },
           "version": {
             "description": "Revision number of the latest revision; send it back as expected_version to refuse a stale edit",
@@ -3566,6 +3589,13 @@
               "null"
             ]
           },
+          "valuations": {
+            "description": "Current reference-unit valuation snapshots at paid_at",
+            "items": {
+              "$ref": "#/components/schemas/Valuation"
+            },
+            "type": "array"
+          },
           "void_reason": {
             "maxLength": 200,
             "type": [
@@ -4026,6 +4056,13 @@
           },
           "unallocated_minor_units": {
             "type": "string"
+          },
+          "valuations": {
+            "description": "Current reference-unit valuation snapshots at paid_at",
+            "items": {
+              "$ref": "#/components/schemas/Valuation"
+            },
+            "type": "array"
           },
           "void_reason": {
             "maxLength": 200,
@@ -5239,6 +5276,23 @@
             "type": "object"
           }
         ]
+      },
+      "ManualValuationOverrideRequest": {
+        "properties": {
+          "rate_in_irr": {
+            "type": "string"
+          },
+          "reason": {
+            "maxLength": 500,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "rate_in_irr",
+          "reason"
+        ],
+        "type": "object"
       },
       "Member": {
         "properties": {
@@ -7096,6 +7150,52 @@
         ],
         "type": "object"
       },
+      "RateQuote": {
+        "properties": {
+          "fetched_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "is_manual": {
+            "type": "boolean"
+          },
+          "quoted_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "rate_in_irr": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          },
+          "source_key": {
+            "type": "string"
+          },
+          "source_version": {
+            "type": "string"
+          },
+          "unit_code": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "unit_code",
+          "rate_in_irr",
+          "quoted_at",
+          "fetched_at",
+          "source",
+          "source_version",
+          "source_key",
+          "is_manual"
+        ],
+        "type": "object"
+      },
       "Reason": {
         "allOf": [
           {
@@ -7233,6 +7333,34 @@
         "required": [
           "amount",
           "method"
+        ],
+        "type": "object"
+      },
+      "ReferenceUnit": {
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "decimals": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "kind": {
+            "enum": [
+              "currency",
+              "metal"
+            ],
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "name",
+          "kind",
+          "decimals"
         ],
         "type": "object"
       },
@@ -7837,6 +7965,32 @@
         },
         "type": "object"
       },
+      "StaffManualRateQuoteRequest": {
+        "properties": {
+          "quoted_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "rate_in_irr": {
+            "type": "string"
+          },
+          "reason": {
+            "maxLength": 500,
+            "minLength": 1,
+            "type": "string"
+          },
+          "unit": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "unit",
+          "rate_in_irr",
+          "quoted_at",
+          "reason"
+        ],
+        "type": "object"
+      },
       "StaffModuleRequestItem": {
         "properties": {
           "created_at": {
@@ -8077,6 +8231,64 @@
           "modules",
           "limits",
           "active"
+        ],
+        "type": "object"
+      },
+      "StaffRateQuote": {
+        "properties": {
+          "fetched_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "is_manual": {
+            "type": "boolean"
+          },
+          "manual_actor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "manual_reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "quoted_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "rate_in_irr": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          },
+          "source_key": {
+            "type": "string"
+          },
+          "source_version": {
+            "type": "string"
+          },
+          "unit_code": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "unit_code",
+          "rate_in_irr",
+          "quoted_at",
+          "fetched_at",
+          "source",
+          "source_version",
+          "source_key",
+          "is_manual"
         ],
         "type": "object"
       },
@@ -8972,6 +9184,156 @@
         },
         "required": [
           "expected_version"
+        ],
+        "type": "object"
+      },
+      "Valuation": {
+        "properties": {
+          "equivalent_amount": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "is_manual_override": {
+            "type": "boolean"
+          },
+          "is_stale": {
+            "type": "boolean"
+          },
+          "missing": {
+            "type": "boolean"
+          },
+          "quoted_at": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "rate_in_irr": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "rate_quote_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "source": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "unit": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "unit",
+          "is_stale",
+          "missing",
+          "is_manual_override"
+        ],
+        "type": "object"
+      },
+      "ValuationHistoryItem": {
+        "properties": {
+          "computed_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "equivalent_amount": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "is_manual_override": {
+            "type": "boolean"
+          },
+          "is_stale": {
+            "type": "boolean"
+          },
+          "missing": {
+            "type": "boolean"
+          },
+          "override_actor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "override_reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "quoted_at": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "rate_in_irr": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "rate_quote_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "record_version": {
+            "minimum": 1,
+            "type": "integer"
+          },
+          "source": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "superseded_at": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "superseded_reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "unit": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "unit",
+          "is_stale",
+          "missing",
+          "is_manual_override",
+          "computed_at",
+          "record_version"
         ],
         "type": "object"
       },
@@ -11286,6 +11648,125 @@
           }
         }
       ]
+    },
+    "/api/v1/entries/{id}/valuations": {
+      "get": {
+        "operationId": "listEntryValuations",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "items": {
+                      "items": {
+                        "$ref": "#/components/schemas/ValuationHistoryItem"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "items"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Entry valuation history ordered newest first."
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Missing read permission"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Entry not found"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "List current and superseded valuations for a money entry"
+      },
+      "parameters": [
+        {
+          "in": "path",
+          "name": "id",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "type": "string"
+          }
+        }
+      ]
+    },
+    "/api/v1/entries/{id}/valuations/{unit}": {
+      "parameters": [
+        {
+          "in": "path",
+          "name": "id",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        {
+          "in": "path",
+          "name": "unit",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "put": {
+        "operationId": "overrideEntryValuation",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ManualValuationOverrideRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Valuation"
+                }
+              }
+            },
+            "description": "Updated valuation snapshot"
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Invalid rate_in_irr",
+            "or body": null,
+            "reason": null
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Missing finance.rates.override or closed period"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Entry or valuation unit not found"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Entry is voided"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Override a posted entry's valuation rate for one reference unit (requires finance.rates.override)"
+      }
     },
     "/api/v1/entries/{id}/void": {
       "parameters": [
@@ -16954,6 +17435,103 @@
         "summary": "Stream a tenant's logo without a session, for its sign-in page"
       }
     },
+    "/api/v1/rate-quotes": {
+      "get": {
+        "operationId": "listRateQuotes",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "unit",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "from",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "to",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "items": {
+                      "items": {
+                        "$ref": "#/components/schemas/RateQuote"
+                      },
+                      "type": "array"
+                    },
+                    "limit": {
+                      "minimum": 1,
+                      "type": "integer"
+                    },
+                    "offset": {
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "total": {
+                      "minimum": 0,
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "total",
+                    "limit",
+                    "offset"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Paged platform rate quotes ordered newest first."
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Invalid filter or pagination parameters"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Missing finance.entries.read or finance.entries.read.own"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "List platform rate quotes (read-only)"
+      }
+    },
     "/api/v1/reasons": {
       "get": {
         "operationId": "listReasons",
@@ -17259,6 +17837,42 @@
         "summary": "Update a provider under the deprecated receivers path (requires expenses.write)"
       }
     },
+    "/api/v1/reference-units": {
+      "get": {
+        "operationId": "listReferenceUnits",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "items": {
+                      "items": {
+                        "$ref": "#/components/schemas/ReferenceUnit"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "items"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Configured reference units."
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Missing finance.entries.read or finance.entries.read.own"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "List platform reference units enabled for valuation snapshots"
+      }
+    },
     "/api/v1/session/org": {
       "post": {
         "description": "Reads the refresh token from the HttpOnly falak_refresh cookie, calls Orbit Auth POST /api/v1/session/org and writes the rotated refresh cookie. The refresh token is never returned in the body.",
@@ -17466,6 +18080,52 @@
           }
         },
         "summary": "List all plans from the catalog"
+      }
+    },
+    "/api/v1/staff/rate-quotes": {
+      "post": {
+        "operationId": "createStaffRateQuote",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StaffManualRateQuoteRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffRateQuote"
+                }
+              }
+            },
+            "description": "Manual rate quote recorded"
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Invalid rate_in_irr",
+            "or body": null,
+            "quoted_at": null,
+            "reason": null
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Unknown reference unit"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Duplicate manual quote for unit and timestamp"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Record a manual platform reference rate quote (staff console only)"
       }
     },
     "/api/v1/staff/requests": {

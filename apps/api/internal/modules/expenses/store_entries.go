@@ -130,6 +130,25 @@ func (s *PostgresStore) ListEntries(ctx context.Context, query ExpenseListQuery)
 	if err := s.applyEntryNames(ctx, items); err != nil {
 		return nil, err
 	}
+	if len(items) > 0 {
+		entryIDs := make([]uuid.UUID, 0, len(items))
+		for _, it := range items {
+			if parsed, parseErr := uuid.Parse(it.ID); parseErr == nil {
+				entryIDs = append(entryIDs, parsed)
+			}
+		}
+		valsMap, err := s.loadCurrentValuationsMap(ctx, s.db, orgID, "entry", entryIDs)
+		if err != nil {
+			return nil, err
+		}
+		for i := range items {
+			vals := valsMap[items[i].ID]
+			if vals == nil {
+				vals = []Valuation{}
+			}
+			items[i].Valuations = vals
+		}
+	}
 	return items, nil
 }
 
@@ -166,6 +185,35 @@ func (s *PostgresStore) Entry(ctx context.Context, id string) (Entry, error) {
 	item = items[0]
 	if err := s.applyEntryPaymentNames(ctx, item.Payments); err != nil {
 		return Entry{}, err
+	}
+	if entryUUID, parseErr := uuid.Parse(item.ID); parseErr == nil {
+		valsMap, err := s.loadCurrentValuationsMap(ctx, s.db, orgID, "entry", []uuid.UUID{entryUUID})
+		if err != nil {
+			return Entry{}, err
+		}
+		item.Valuations = valsMap[item.ID]
+	}
+	if item.Valuations == nil {
+		item.Valuations = []Valuation{}
+	}
+	if len(item.Payments) > 0 {
+		payIDs := make([]uuid.UUID, 0, len(item.Payments))
+		for _, p := range item.Payments {
+			if parsed, parseErr := uuid.Parse(p.ID); parseErr == nil {
+				payIDs = append(payIDs, parsed)
+			}
+		}
+		payVals, err := s.loadCurrentValuationsMap(ctx, s.db, orgID, "payment", payIDs)
+		if err != nil {
+			return Entry{}, err
+		}
+		for i := range item.Payments {
+			vals := payVals[item.Payments[i].ID]
+			if vals == nil {
+				vals = []Valuation{}
+			}
+			item.Payments[i].Valuations = vals
+		}
 	}
 	return item, nil
 }
@@ -255,6 +303,9 @@ func (s *PostgresStore) InsertEntry(ctx context.Context, in EntryInsert) error {
 			return err
 		}
 	}
+	if _, err := s.snapshotRecordValuationsTx(ctx, tx, orgID, "entry", in.ID, in.AmountMinorUnits, in.OccurredAt, 1); err != nil {
+		return err
+	}
 	created, err := expenseSnapshotTx(ctx, tx, orgID, in.ID)
 	if err != nil {
 		return err
@@ -315,6 +366,9 @@ func (s *PostgresStore) InsertTransfer(ctx context.Context, in TransferInsert) e
 	); err != nil {
 		return err
 	}
+	if _, err := s.snapshotRecordValuationsTx(ctx, tx, orgID, "entry", in.ID, in.AmountMinorUnits, in.OccurredAt, 1); err != nil {
+		return err
+	}
 	created, err := expenseSnapshotTx(ctx, tx, orgID, in.ID)
 	if err != nil {
 		return err
@@ -350,7 +404,8 @@ func (s *PostgresStore) UpdateEntry(ctx context.Context, update EntryUpdate) err
 	}
 	defer func() { _ = tx.Rollback() }()
 
-	if _, err := expenseRecorder.Lock(ctx, tx, orgID, update.ID, &update.ExpectedVersion); err != nil {
+	locked, err := expenseRecorder.Lock(ctx, tx, orgID, update.ID, &update.ExpectedVersion)
+	if err != nil {
 		return mapRecorderError(err)
 	}
 	var paidMinor string
@@ -446,12 +501,26 @@ func (s *PostgresStore) UpdateEntry(ctx context.Context, update EntryUpdate) err
 	if err != nil {
 		return err
 	}
+	var revDetails map[string]any
+	amountChanged := !minorUnitsEqual(beforeState.AmountMinorUnits, update.AmountMinorUnits)
+	occurredAtChanged := !beforeState.OccurredAt.Equal(update.OccurredAt)
+	if amountChanged || occurredAtChanged {
+		beforeVals, afterVals, valErr := s.supersedeAndSnapshotEntryValuationsTx(ctx, tx, orgID, update.ID, update.AmountMinorUnits, update.OccurredAt, locked.Version+1)
+		if valErr != nil {
+			return valErr
+		}
+		revDetails = map[string]any{
+			"valuations_before": valuationRevisionDetails(beforeVals),
+			"valuations_after":  valuationRevisionDetails(afterVals),
+		}
+	}
 	result, err := expenseRecorder.Record(ctx, tx, revisions.RecordInput{
 		OrgID:           orgID,
 		EntityID:        update.ID,
 		ExpectedVersion: &update.ExpectedVersion,
 		Action:          revisions.ActionUpdated,
 		Actor:           update.Actor,
+		Details:         revDetails,
 		Before:          before,
 		After:           after,
 	})
@@ -1029,6 +1098,9 @@ func (s *PostgresStore) insertImmediateEntryPaymentTx(
 	) VALUES ($1, $2, $3, $4, $5, $6)`,
 		uuid.New(), orgID, paymentID, entryID, in.AmountMinorUnits, in.ActorSubject,
 	); err != nil {
+		return err
+	}
+	if _, err := s.snapshotRecordValuationsTx(ctx, tx, orgID, "payment", paymentID, in.AmountMinorUnits, in.PaidAt.UTC(), 1); err != nil {
 		return err
 	}
 	evPayment := Payment{

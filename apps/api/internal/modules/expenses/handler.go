@@ -85,6 +85,7 @@ type Expense struct {
 	Attachments              []Attachment   `json:"attachments,omitzero"`
 	AttachmentCount          int            `json:"attachment_count"`
 	HasReceipt               bool           `json:"has_receipt"`
+	Valuations               []Valuation    `json:"valuations"`
 	CreatedAt                time.Time      `json:"created_at"`
 	VoidedAt                 *time.Time     `json:"voided_at,omitempty"`
 	VoidedBySubject          *string        `json:"voided_by_subject,omitempty"`
@@ -121,6 +122,10 @@ func (h Handler) RegisterRoutes(api fiber.Router) {
 	paymentsRead := h.Auth.MiddlewareAnyScopedAcrossSites(nil, identity.PermFinanceEntriesRead)
 	historyRead := h.Auth.MiddlewareAnyScopedAcrossSites(nil, identity.PermFinanceHistoryRead)
 	historyRestore := h.Auth.MiddlewareAnyScopedAcrossSites(nil, identity.PermFinanceHistoryRestore)
+	overrideRate := h.Auth.MiddlewareAnyScopedAcrossSites(nil, identity.PermFinanceRatesOverride)
+
+	api.Get("/reference-units", read, h.listReferenceUnits)
+	api.Get("/rate-quotes", read, h.listRateQuotes)
 
 	api.Get("/entries", listRead, h.listEntries)
 	api.Post("/entries", write, h.createEntry)
@@ -128,6 +133,8 @@ func (h Handler) RegisterRoutes(api fiber.Router) {
 	api.Patch("/entries/:id/attachments/:attachmentId", write, h.updateEntryAttachment)
 	api.Delete("/entries/:id/attachments/:attachmentId", write, h.deleteEntryAttachment)
 	api.Get("/entries/:id/attachments/:attachmentId/file", read, h.downloadEntryAttachment)
+	api.Get("/entries/:id/valuations", read, h.listEntryValuations)
+	api.Put("/entries/:id/valuations/:unit", overrideRate, h.overrideEntryValuation)
 	api.Get("/entries/:id", read, h.getEntry)
 	api.Put("/entries/:id", write, h.updateEntry)
 	api.Patch("/entries/:id", write, h.updateEntry)

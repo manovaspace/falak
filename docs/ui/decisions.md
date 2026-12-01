@@ -213,6 +213,12 @@ Agents add an entry the same day the owner decides something; the open questions
 - **Where applied:** `docs/design/2026-11-26-money-domain-model.md` (sections 0, 27, 29), `docs/design/2026-11-27-iam-design.md` (sections 7, 10, 16), `docs/design/2026-11-27-assets-module.md`; manovaspace/falak#448, manovaspace/falak#449.
 - **Source:** owner in chat, 2026-11-28.
 
+### 2026-11-30 · Rate feed source: tgju.org with fallback to last quote and staff manual quotes
+- **Decision:** Platform reference rates for `USD` and `GOLD_18K_GRAM` use `tgju.org` (`https://call1.tgju.org/ajax.json`, adapter `tgju-ajax-v1`), falling back to the last stored quote when the feed is unreachable or omits a unit (marking valuations stale once older than 24 hours), plus staff-authored manual quotes via `POST /api/v1/staff/rate-quotes` to cover feed outages or unscheduled market shifts.
+- **Why:** Resolves open question #3 in the money domain model so valuation snapshots work automatically across all tenants while keeping an audited manual escape hatch for staff.
+- **Where applied:** `apps/api/internal/platform/rates/`, `apps/api/internal/modules/expenses/`, `apps/api/internal/modules/staff/`, `docs/design/2026-11-26-money-domain-model.md` (§16, §29); manovaspace/falak#497.
+- **Source:** owner, 2026-11-30 (`manovaspace/falak#497`).
+
 ## Open questions for the owner
 
 Maintained, not append-only. When a question is answered, add a dated entry above and delete the question here.

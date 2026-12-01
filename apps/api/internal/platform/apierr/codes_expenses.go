@@ -78,6 +78,8 @@ const (
 	ProviderInvalidDescription            Code = "provider_invalid_description"
 	ProviderInvalidPhone                  Code = "provider_invalid_phone"
 	ProviderUnavailable                   Code = "provider_unavailable"
+	ValuationUnitNotFound                 Code = "valuation_unit_not_found"
+	ValuationRateInvalid                  Code = "valuation_rate_invalid"
 )
 
 // expensesCodes holds codes owned by the expenses module.
@@ -157,4 +159,6 @@ var expensesCodes = []Code{
 	ProviderInvalidDescription,
 	ProviderInvalidPhone,
 	ProviderUnavailable,
+	ValuationUnitNotFound,
+	ValuationRateInvalid,
 }

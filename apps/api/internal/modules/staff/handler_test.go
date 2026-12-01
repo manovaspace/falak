@@ -19,6 +19,7 @@ import (
 	"github.com/manovaspace/falak/apps/api/internal/modules/provisioning"
 	"github.com/manovaspace/falak/apps/api/internal/modules/staff"
 	"github.com/manovaspace/falak/apps/api/internal/platform/planlimits"
+	"github.com/manovaspace/falak/apps/api/internal/platform/rates"
 )
 
 type mockStore struct {
@@ -649,4 +650,97 @@ func TestStaffAuditRejectsMalformedFilters(t *testing.T) {
 			}
 		})
 	}
+}
+
+type mockRateQuoteWriter struct {
+	lastInput rates.ManualQuoteInput
+	err       error
+}
+
+func (m *mockRateQuoteWriter) InsertManualQuote(_ context.Context, in rates.ManualQuoteInput) (rates.RateQuote, error) {
+	m.lastInput = in
+	if m.err != nil {
+		return rates.RateQuote{}, m.err
+	}
+	actor := in.Actor
+	reason := in.Reason
+	return rates.RateQuote{
+		ID:            uuid.New().String(),
+		UnitCode:      in.UnitCode,
+		RateInIRR:     in.RateInIRR,
+		QuotedAt:      in.QuotedAt,
+		FetchedAt:     time.Now().UTC(),
+		Source:        "manual",
+		SourceVersion: "manual-v1",
+		SourceKey:     "manual",
+		IsManual:      true,
+		ManualActor:   &actor,
+		ManualReason:  &reason,
+	}, nil
+}
+
+func TestStaffCreateManualRateQuote(t *testing.T) {
+	writer := &mockRateQuoteWriter{}
+	app := fiber.New()
+	app.Use(func(c fiber.Ctx) error {
+		c.SetContext(staff.WithStaffSubject(c.Context(), "staff:ops-1"))
+		return c.Next()
+	})
+	staff.Handler{
+		Store: newMockStore(),
+		Audit: &mockAuditReader{},
+		Rates: writer,
+	}.RegisterRoutes(app.Group("/api/v1/staff"))
+
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/staff/rate-quotes",
+		strings.NewReader(`{"unit":"USD","rate_in_irr":"1050000","quoted_at":"2026-11-30T10:00:00Z","reason":"Bank holiday rate check"}`))
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := app.Test(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resp.StatusCode != http.StatusCreated {
+		t.Fatalf("status = %d, want 201", resp.StatusCode)
+	}
+	var created map[string]any
+	if err := json.NewDecoder(resp.Body).Decode(&created); err != nil {
+		t.Fatal(err)
+	}
+	if created["is_manual"] != true || created["manual_actor"] != "staff:ops-1" || created["manual_reason"] != "Bank holiday rate check" ||
+		created["unit_code"] != "USD" || created["rate_in_irr"] != "1050000" {
+		t.Fatalf("unexpected staff rate quote body: %v", created)
+	}
+	if writer.lastInput.Actor != "staff:ops-1" || writer.lastInput.UnitCode != "USD" || writer.lastInput.RateInIRR != "1050000" {
+		t.Fatalf("unexpected captured input: %+v", writer.lastInput)
+	}
+
+	t.Run("invalid rate returns 400", func(t *testing.T) {
+		writer.err = rates.ErrInvalidQuoteRate
+		defer func() { writer.err = nil }()
+		badReq := httptest.NewRequest(http.MethodPost, "/api/v1/staff/rate-quotes",
+			strings.NewReader(`{"unit":"USD","rate_in_irr":"-5","quoted_at":"2026-11-30T10:00:00Z","reason":"Bad"}`))
+		badReq.Header.Set("Content-Type", "application/json")
+		badResp, err := app.Test(badReq)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if badResp.StatusCode != http.StatusBadRequest {
+			t.Fatalf("status = %d, want 400", badResp.StatusCode)
+		}
+	})
+
+	t.Run("unknown unit returns 404", func(t *testing.T) {
+		writer.err = rates.ErrUnknownUnit
+		defer func() { writer.err = nil }()
+		badReq := httptest.NewRequest(http.MethodPost, "/api/v1/staff/rate-quotes",
+			strings.NewReader(`{"unit":"EUR","rate_in_irr":"1100000","quoted_at":"2026-11-30T10:00:00Z","reason":"Unknown"}`))
+		badReq.Header.Set("Content-Type", "application/json")
+		badResp, err := app.Test(badReq)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if badResp.StatusCode != http.StatusNotFound {
+			t.Fatalf("status = %d, want 404", badResp.StatusCode)
+		}
+	})
 }

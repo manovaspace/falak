@@ -8,7 +8,7 @@ supersedes: []
 superseded_by: []
 amends: []
 related: [53, 79, 83, 87]
-enforced_by: "planned: apps/api/internal/modules/finance/valuation_test.go:TestValuationRateSelectionAndStaleness (M1 #453 planned slice 10; slice issue pending)."
+enforced_by: "apps/api/internal/modules/expenses/valuation_test.go:TestValuationRateSelectionAndStaleness"
 scope: clients
 tags: [architecture, finance, money, valuation]
 ---

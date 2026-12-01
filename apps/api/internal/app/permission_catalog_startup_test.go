@@ -62,6 +62,7 @@ func TestAllModuleHandlerPermissionReferencesAreInCatalog(t *testing.T) {
 		"PermissionExpensesExport":         identity.PermissionExpensesExport,
 		"PermFinancePaymentsRecord":        identity.PermFinancePaymentsRecord,
 		"PermFinancePaymentsVoid":          identity.PermFinancePaymentsVoid,
+		"PermFinanceRatesOverride":         identity.PermFinanceRatesOverride,
 		"PermExpensesPaymentsRecord":       identity.PermExpensesPaymentsRecord,
 		"PermissionExpensesPaymentsRecord": identity.PermissionExpensesPaymentsRecord,
 		"PermFinanceCategoriesManage":      identity.PermFinanceCategoriesManage,

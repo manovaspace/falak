@@ -415,6 +415,12 @@ type Store interface {
 	ProviderSummary(ctx context.Context, id uuid.UUID, sites SiteScopeFilter) (ProviderDetail, error)
 	InsertProvider(ctx context.Context, input ProviderInput) (Provider, error)
 	UpdateProvider(ctx context.Context, id uuid.UUID, patch ProviderPatch) (Provider, error)
+
+	// Reference units, platform rate quotes, and entry/payment valuations (#497).
+	ListReferenceUnits(ctx context.Context) ([]ValuationUnit, error)
+	ListRateQuotes(ctx context.Context, filter RateQuoteFilter) ([]RateQuote, int, error)
+	ListEntryValuations(ctx context.Context, entryID uuid.UUID) ([]ValuationHistoryItem, error)
+	OverrideEntryValuation(ctx context.Context, input OverrideValuationInput) (Valuation, error)
 }
 
 // ErrExpenseCategoryNotFound reports a category that does not exist in the org.
@@ -685,23 +691,24 @@ type ProviderPatch struct {
 
 // EntryPayment represents one payment allocated to an entry on GET /api/v1/entries/:id.
 type EntryPayment struct {
-	ID                     string     `json:"id"`
-	MoneyAccountID         *string    `json:"money_account_id"`
-	MoneyAccountLabel      *string    `json:"money_account_label,omitempty"`
-	Direction              string     `json:"direction"`
-	AllocatedMinorUnits    string     `json:"allocated_minor_units"`
-	PaymentTotalMinorUnits string     `json:"payment_total_minor_units"`
-	EnteredAmount          string     `json:"entered_amount"`
-	PaidAt                 time.Time  `json:"paid_at"`
-	RecordedAt             time.Time  `json:"recorded_at"`
-	Method                 string     `json:"method"`
-	Reference              *string    `json:"reference,omitempty"`
-	Note                   *string    `json:"note,omitempty"`
-	RecordedBySubject      string     `json:"recorded_by_subject"`
-	RecordedByName         string     `json:"recorded_by_name"`
-	VoidedAt               *time.Time `json:"voided_at,omitempty"`
-	VoidedBySubject        *string    `json:"voided_by_subject,omitempty"`
-	VoidReason             *string    `json:"void_reason,omitempty"`
+	ID                     string      `json:"id"`
+	MoneyAccountID         *string     `json:"money_account_id"`
+	MoneyAccountLabel      *string     `json:"money_account_label,omitempty"`
+	Direction              string      `json:"direction"`
+	AllocatedMinorUnits    string      `json:"allocated_minor_units"`
+	PaymentTotalMinorUnits string      `json:"payment_total_minor_units"`
+	EnteredAmount          string      `json:"entered_amount"`
+	PaidAt                 time.Time   `json:"paid_at"`
+	RecordedAt             time.Time   `json:"recorded_at"`
+	Method                 string      `json:"method"`
+	Reference              *string     `json:"reference,omitempty"`
+	Note                   *string     `json:"note,omitempty"`
+	RecordedBySubject      string      `json:"recorded_by_subject"`
+	RecordedByName         string      `json:"recorded_by_name"`
+	VoidedAt               *time.Time  `json:"voided_at,omitempty"`
+	VoidedBySubject        *string     `json:"voided_by_subject,omitempty"`
+	VoidReason             *string     `json:"void_reason,omitempty"`
+	Valuations             []Valuation `json:"valuations"`
 }
 
 // ImmediateEntryPaymentInput captures an atomic immediate payment created alongside an entry.
@@ -759,6 +766,7 @@ type FinancePayment struct {
 	VoidedBySubject       *string                   `json:"voided_by_subject,omitempty"`
 	VoidReason            *string                   `json:"void_reason,omitempty"`
 	Allocations           []PaymentAllocationDetail `json:"allocations"`
+	Valuations            []Valuation               `json:"valuations"`
 	RequestHash           string                    `json:"-"`
 }
 

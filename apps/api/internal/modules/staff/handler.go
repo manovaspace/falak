@@ -17,7 +17,13 @@ import (
 	"github.com/manovaspace/falak/apps/api/internal/modules/provisioning"
 	"github.com/manovaspace/falak/apps/api/internal/platform/apierr"
 	"github.com/manovaspace/falak/apps/api/internal/platform/planlimits"
+	"github.com/manovaspace/falak/apps/api/internal/platform/rates"
 )
+
+// RateQuoteWriter inserts staff-authored manual rate quotes into the platform rates store.
+type RateQuoteWriter interface {
+	InsertManualQuote(ctx context.Context, in rates.ManualQuoteInput) (rates.RateQuote, error)
+}
 
 // Store aggregates the store operations the staff handler needs.
 type Store interface {
@@ -58,6 +64,8 @@ type Handler struct {
 	// TenantURLTemplate is TENANT_URL_TEMPLATE, for example
 	// https://{slug}.falak.demo.manova.space. It sets the invitation links.
 	TenantURLTemplate string
+	// Rates records staff-authored manual reference rate quotes.
+	Rates RateQuoteWriter
 }
 
 // RegisterRoutes mounts staff API endpoints onto the router.
@@ -79,6 +87,7 @@ func (h Handler) RegisterRoutes(router fiber.Router) {
 	router.Post("/requests/:id/resolve", h.resolveRequest)
 	router.Get("/plans", h.listPlans)
 	router.Get("/audit", h.listAudit)
+	router.Post("/rate-quotes", h.createManualRateQuote)
 }
 
 // tenantStatusFilters are the effective states the status query parameter accepts.
@@ -580,4 +589,55 @@ func (h Handler) listAudit(c fiber.Ctx) error {
 		return middleware.RespondError(c, fiber.StatusInternalServerError, apierr.InternalError, "unable to list audit records")
 	}
 	return c.JSON(fiber.Map{"items": items})
+}
+
+func (h Handler) createManualRateQuote(c fiber.Ctx) error {
+	if h.Rates == nil {
+		return middleware.RespondError(c, fiber.StatusServiceUnavailable, apierr.ServiceUnavailable, "rate store is not configured")
+	}
+	actor, _ := StaffSubjectFrom(c.Context())
+
+	var req CreateRateQuoteRequest
+	if err := c.Bind().Body(&req); err != nil {
+		return middleware.RespondError(c, fiber.StatusBadRequest, apierr.InvalidBody, "malformed request payload")
+	}
+	quotedAt, err := time.Parse(time.RFC3339Nano, strings.TrimSpace(req.QuotedAt))
+	if err != nil {
+		return middleware.RespondError(c, fiber.StatusBadRequest, apierr.InvalidDate, "quoted_at must be a valid RFC 3339 timestamp")
+	}
+	reason := strings.TrimSpace(req.Reason)
+	if reason == "" {
+		return middleware.RespondError(c, fiber.StatusBadRequest, apierr.ReasonRequired, "reason is required")
+	}
+	if len([]rune(reason)) > 500 {
+		return middleware.RespondError(c, fiber.StatusBadRequest, apierr.InvalidReason, "reason must be at most 500 characters")
+	}
+	if strings.TrimSpace(req.Unit) == "" {
+		return middleware.RespondError(c, fiber.StatusBadRequest, apierr.InvalidRequest, "unit is required")
+	}
+
+	quote, err := h.Rates.InsertManualQuote(c.Context(), rates.ManualQuoteInput{
+		UnitCode:  req.Unit,
+		RateInIRR: req.RateInIRR,
+		QuotedAt:  quotedAt.UTC(),
+		Actor:     actor,
+		Reason:    reason,
+	})
+	if err != nil {
+		switch {
+		case errors.Is(err, rates.ErrUnknownUnit):
+			return middleware.RespondError(c, fiber.StatusNotFound, apierr.ValuationUnitNotFound, "unknown reference unit")
+		case errors.Is(err, rates.ErrInvalidQuoteRate):
+			return middleware.RespondError(c, fiber.StatusBadRequest, apierr.ValuationRateInvalid, "rate_in_irr must be a positive decimal with at most 4 fractional digits")
+		case errors.Is(err, rates.ErrInvalidQuoteReason):
+			return middleware.RespondError(c, fiber.StatusBadRequest, apierr.InvalidReason, "reason must be between 1 and 500 characters")
+		case errors.Is(err, rates.ErrInvalidQuoteActor):
+			return middleware.RespondError(c, fiber.StatusBadRequest, apierr.InvalidSubject, "staff actor is required")
+		case errors.Is(err, rates.ErrQuoteConflict):
+			return middleware.RespondError(c, fiber.StatusConflict, apierr.Conflict, "a manual quote already exists for this unit and timestamp")
+		default:
+			return middleware.RespondError(c, fiber.StatusInternalServerError, apierr.InternalError, "unable to record manual rate quote")
+		}
+	}
+	return c.Status(fiber.StatusCreated).JSON(quote)
 }

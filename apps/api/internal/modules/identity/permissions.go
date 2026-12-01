@@ -170,6 +170,7 @@ const (
 	// can grant recording without voiding.
 	PermFinancePaymentsRecord   = authorization.Permission("finance.payments.record")
 	PermFinancePaymentsVoid     = authorization.Permission("finance.payments.void")
+	PermFinanceRatesOverride    = authorization.Permission("finance.rates.override")
 	PermFinanceCategoriesManage = authorization.Permission("finance.categories.manage")
 	// Version history: reading shows every change to an entry; restoring
 	// appends a new revision that copies an older one.
@@ -376,6 +377,7 @@ var adminRolePermissions = []authorization.Permission{
 	PermFinanceTransfersRecord,
 	PermFinancePaymentsRecord,
 	PermFinancePaymentsVoid,
+	PermFinanceRatesOverride,
 	PermFinanceCategoriesManage,
 	PermFinanceHistoryRead,
 	PermFinanceHistoryRestore,
@@ -421,6 +423,7 @@ var systemRoleDefs = []authorization.RoleDef{
 			PermFinanceTransfersRecord,
 			PermFinancePaymentsRecord,
 			PermFinancePaymentsVoid,
+			PermFinanceRatesOverride,
 			PermFinanceCategoriesManage,
 			PermFinanceHistoryRead,
 			PermFinanceHistoryRestore,
@@ -470,6 +473,7 @@ var systemRoleDefs = []authorization.RoleDef{
 			PermFinanceTransfersRecord,
 			PermFinancePaymentsRecord,
 			PermFinancePaymentsVoid,
+			PermFinanceRatesOverride,
 			PermFinanceHistoryRead,
 			PermFinanceAccountsRead,
 			PermFinanceAccountsReconcile,
@@ -496,6 +500,7 @@ var systemRoleDefs = []authorization.RoleDef{
 			PermFinanceTransfersRecord,
 			PermFinancePaymentsRecord,
 			PermFinancePaymentsVoid,
+			PermFinanceRatesOverride,
 			PermFinanceCategoriesManage,
 			PermFinanceHistoryRead,
 			PermFinanceHistoryRestore,

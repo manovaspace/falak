@@ -34,10 +34,16 @@ var expensesTables = []string{
 	"expenses.payment_allocations",
 	"expenses.currencies",
 	"expenses.currency_denominations",
-	"expenses.exchange_rates",
 	"expenses.org_field_configs",
+	"expenses.org_valuation_units",
+	"expenses.valuations",
 	"expenses.links",
 	"expenses.processed_events",
+}
+
+var ratesTables = []string{
+	"rates.reference_units",
+	"rates.rate_quotes",
 }
 
 var structureTables = []string{
@@ -68,7 +74,7 @@ func TestCrossModuleSQLBoundary(t *testing.T) {
 		dir       string
 		forbidden []string
 	}{
-		{dir: "expenses", forbidden: append(append(append(append([]string(nil), inventoryTables...), structureTables...), partiesTables...), sharedForbiddenTables...)},
+		{dir: "expenses", forbidden: append(append(append(append(append([]string(nil), inventoryTables...), structureTables...), partiesTables...), ratesTables...), sharedForbiddenTables...)},
 		{dir: "inventory", forbidden: append(append(append(append([]string(nil), expensesTables...), structureTables...), partiesTables...), sharedForbiddenTables...)},
 		{dir: "identity", forbidden: append(append(append([]string(nil), structureTables...), partiesTables...), sharedForbiddenTables...)},
 		{dir: "provisioning", forbidden: append(append(append([]string(nil), structureTables...), partiesTables...), sharedForbiddenTables...)},

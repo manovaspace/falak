@@ -29,6 +29,7 @@ import (
 	"github.com/manovaspace/falak/apps/api/internal/platform/migrations"
 	platformobservability "github.com/manovaspace/falak/apps/api/internal/platform/observability"
 	"github.com/manovaspace/falak/apps/api/internal/platform/outbox"
+	"github.com/manovaspace/falak/apps/api/internal/platform/rates"
 	"github.com/manovaspace/falak/apps/api/internal/platform/storage"
 	"github.com/manovaspace/falak/apps/api/internal/versioning"
 	authorization "github.com/manovaspace/orbit-auth/authorization"
@@ -270,10 +271,33 @@ func Run(mode Mode) error {
 	}
 	staffAudit := staff.NewPostgresAuditReader(db)
 	partiesStore := parties.NewPostgresStore(db).WithSites(structureSiteReader{port: sitePort})
+	ratesStore := rates.NewPostgresStore(db)
 	expenseStore := expenses.NewPostgresStore(db, identityModule).
 		WithLimits(entitlementsStore).
 		WithPartySync(partiesStore).
-		WithPartyReader(httpapi.NewPartyReaderPort(partiesStore))
+		WithPartyReader(httpapi.NewPartyReaderPort(partiesStore)).
+		WithRates(httpapi.NewRatePort(ratesStore))
+	var (
+		rateRunner *rates.Runner
+		stopRates  context.CancelFunc
+		ratesDone  chan struct{}
+	)
+	if (mode == ModeAll || mode == ModeExpenses) && cfg.RateFeedSource != "off" {
+		rateSource := rates.NewTGJUSource(cfg.RateFeedTGJUURL, nil, orbit.Logger())
+		rateRunner = rates.NewRunner(rateSource, ratesStore, cfg.RateFeedInterval, orbit.Logger())
+		rateCtx, cancelRates := context.WithCancel(context.Background())
+		stopRates = cancelRates
+		ratesDone = make(chan struct{})
+		defer func() {
+			stopRates()
+			<-ratesDone
+		}()
+		go func() {
+			defer close(ratesDone)
+			rateRunner.Run(rateCtx)
+		}()
+		orbit.Logger().Info("rate feed runner started", "source", cfg.RateFeedSource, "interval", cfg.RateFeedInterval.String())
+	}
 	describerRegistry := NewDescriberRegistry()
 	internalDescribers := NewDescriberRegistry()
 	describerRegistry.Register("parties", partiesStore)
@@ -313,6 +337,7 @@ func Run(mode Mode) error {
 		SSOStates:             identity.NewPostgresSSOStore(db),
 		Describer:             describerRegistry,
 		InternalDescriber:     internalDescribers,
+		RatesStore:            ratesStore,
 	}
 	app := NewRouter(mode, RouterConfig{
 		Context:             ctx,
@@ -361,6 +386,14 @@ func Run(mode Mode) error {
 			}
 		case <-shutdownCtx.Done():
 			orbit.Logger().Warn("outbox relay did not stop before the shutdown deadline")
+		}
+	}
+	if rateRunner != nil {
+		stopRates()
+		select {
+		case <-ratesDone:
+		case <-shutdownCtx.Done():
+			orbit.Logger().Warn("rate feed runner did not stop before the shutdown deadline")
 		}
 	}
 	orbit.Logger().Info("HTTP server stopped", "mode", string(mode))
