@@ -2,7 +2,7 @@
 
 import { type Client, type ClientMeta, formDataBodySerializer, type Options as Options2, type RequestResult, type TDataShape } from './client';
 import { client } from './client.gen';
-import type { AcceptInviteData, AcceptInviteErrors, AcceptInviteResponses, AcceptPublicInviteWithSignupData, AcceptPublicInviteWithSignupErrors, AcceptPublicInviteWithSignupResponses, AddEntryAttachmentData, AddEntryAttachmentErrors, AddEntryAttachmentResponses, AddExpenseDraftAttachmentData, AddExpenseDraftAttachmentErrors, AddExpenseDraftAttachmentResponses, AddPartyEngagementData, AddPartyEngagementErrors, AddPartyEngagementResponses, AddPartyPaymentDetailData, AddPartyPaymentDetailErrors, AddPartyPaymentDetailResponses, AddPartyRoleData, AddPartyRoleErrors, AddPartyRoleResponses, AllocateFinancePaymentData, AllocateFinancePaymentErrors, AllocateFinancePaymentResponses, AuthOrgListData, AuthOrgListErrors, AuthOrgListResponses, AuthSessionOrgData, AuthSessionOrgErrors, AuthSessionOrgResponses, CancelModuleRequestData, CancelModuleRequestErrors, CancelModuleRequestResponses, ChangePasswordData, ChangePasswordErrors, ChangePasswordResponses, CloneIamRoleData, CloneIamRoleErrors, CloneIamRoleResponses, CompleteGoogleLinkData, CompleteGoogleLinkErrors, CompleteGoogleLinkResponses, CreateAccountData, CreateAccountErrors, CreateAccountResponses, CreateBankAccountDeprecatedData, CreateBankAccountDeprecatedErrors, CreateBankAccountDeprecatedResponses, CreateCategoryData, CreateCategoryErrors, CreateCategoryResponses, CreateEntryData, CreateEntryErrors, CreateEntryResponses, CreateExpenseCategoryData, CreateExpenseCategoryErrors, CreateExpenseCategoryResponses, CreateExpenseData, CreateExpenseDraftData, CreateExpenseDraftErrors, CreateExpenseDraftResponses, CreateExpenseErrors, CreateExpenseResponses, CreateIamAssignmentData, CreateIamAssignmentErrors, CreateIamAssignmentResponses, CreateIamRoleData, CreateIamRoleErrors, CreateIamRoleResponses, CreateItemData, CreateItemErrors, CreateItemResponses, CreateLocationData, CreateLocationErrors, CreateLocationResponses, CreateMemberInviteData, CreateMemberInviteErrors, CreateMemberInviteResponses, CreateMoneyAccountData, CreateMoneyAccountErrors, CreateMoneyAccountResponses, CreateMovementBatchData, CreateMovementBatchErrors, CreateMovementBatchResponses, CreatePartyData, CreatePartyErrors, CreatePartyResponses, CreateProviderData, CreateProviderErrors, CreateProviderResponses, CreateReasonData, CreateReasonErrors, CreateReasonResponses, CreateReceiverDeprecatedData, CreateReceiverDeprecatedErrors, CreateReceiverDeprecatedResponses, CreateStaffRateQuoteData, CreateStaffRateQuoteErrors, CreateStaffRateQuoteResponses, CreateStructureSiteData, CreateStructureSiteErrors, CreateStructureSiteResponses, CreateTransferData, CreateTransferErrors, CreateTransferResponses, DeactivatePartyPaymentDetailData, DeactivatePartyPaymentDetailErrors, DeactivatePartyPaymentDetailResponses, DeleteBrandingIconData, DeleteBrandingIconErrors, DeleteBrandingIconResponses, DeleteBrandingLogoData, DeleteBrandingLogoErrors, DeleteBrandingLogoResponses, DeleteEntryAttachmentData, DeleteEntryAttachmentErrors, DeleteEntryAttachmentResponses, DeleteExpenseDraftAttachmentData, DeleteExpenseDraftAttachmentErrors, DeleteExpenseDraftAttachmentResponses, DeleteExpenseDraftData, DeleteExpenseDraftErrors, DeleteExpenseDraftResponses, DeleteIamAssignmentData, DeleteIamAssignmentErrors, DeleteIamAssignmentResponses, DeleteIamRoleData, DeleteIamRoleErrors, DeleteIamRoleResponses, DisableModuleData, DisableModuleErrors, DisableModuleResponses, DisableStaffUserData, DisableStaffUserErrors, DisableStaffUserResponses, DownloadEntryAttachmentData, DownloadEntryAttachmentErrors, DownloadEntryAttachmentResponses, DownloadExpenseDraftAttachmentData, DownloadExpenseDraftAttachmentErrors, DownloadExpenseDraftAttachmentResponses, DownloadExpenseDraftFileData, DownloadExpenseDraftFileErrors, DownloadExpenseDraftFileResponses, DownloadExpenseFileData, DownloadExpenseFileErrors, DownloadExpenseFileResponses, EnableModuleData, EnableModuleErrors, EnableModuleResponses, EnableStaffUserData, EnableStaffUserErrors, EnableStaffUserResponses, ExportExpensesCsvData, ExportExpensesCsvErrors, ExportExpensesCsvResponses, ExportPartiesCsvData, ExportPartiesCsvErrors, ExportPartiesCsvResponses, FinishGoogleSignInData, FinishGoogleSignInErrors, FinishGoogleSignInResponses, GetAccountData, GetAccountErrors, GetAccountResponses, GetApiVersionMetadataData, GetApiVersionMetadataErrors, GetApiVersionMetadataResponses, GetAuthOptionsData, GetAuthOptionsErrors, GetAuthOptionsResponses, GetBrandingData, GetBrandingErrors, GetBrandingIconData, GetBrandingIconErrors, GetBrandingIconResponses, GetBrandingLogoData, GetBrandingLogoErrors, GetBrandingLogoResponses, GetBrandingResponses, GetCategoryData, GetCategoryErrors, GetCategoryResponses, GetCurrentAccountData, GetCurrentAccountErrors, GetCurrentAccountResponses, GetDashboardSummaryData, GetDashboardSummaryErrors, GetDashboardSummaryResponses, GetEntryData, GetEntryErrors, GetEntryResponses, GetExpenseData, GetExpenseDraftData, GetExpenseDraftErrors, GetExpenseDraftResponses, GetExpenseErrors, GetExpenseFieldConfigData, GetExpenseFieldConfigErrors, GetExpenseFieldConfigResponses, GetExpenseResponses, GetExpenseRevisionData, GetExpenseRevisionErrors, GetExpenseRevisionResponses, GetFinancePaymentData, GetFinancePaymentErrors, GetFinancePaymentResponses, GetHealthData, GetHealthErrors, GetHealthResponses, GetInventoryFieldConfigData, GetInventoryFieldConfigErrors, GetInventoryFieldConfigResponses, GetItemData, GetItemErrors, GetItemLogoData, GetItemLogoErrors, GetItemLogoResponses, GetItemResponses, GetLocationData, GetLocationErrors, GetLocationResponses, GetMoneyAccountData, GetMoneyAccountErrors, GetMoneyAccountResponses, GetMovementSummaryData, GetMovementSummaryErrors, GetMovementSummaryResponses, GetPartyData, GetPartyErrors, GetPartyResponses, GetPartyRevisionData, GetPartyRevisionErrors, GetPartyRevisionResponses, GetPeopleDocumentData, GetPeopleDocumentErrors, GetPeopleDocumentResponses, GetPlanData, GetPlanErrors, GetPlanResponses, GetProviderData, GetProviderErrors, GetProviderResponses, GetPublicTenantData, GetPublicTenantErrors, GetPublicTenantIconData, GetPublicTenantIconErrors, GetPublicTenantIconResponses, GetPublicTenantLogoData, GetPublicTenantLogoErrors, GetPublicTenantLogoResponses, GetPublicTenantResponses, GetReadinessData, GetReadinessErrors, GetReadinessResponses, GetSessionData, GetSessionErrors, GetSessionResponses, GetSignInMethodsData, GetSignInMethodsErrors, GetSignInMethodsResponses, GetStaffTenantData, GetStaffTenantErrors, GetStaffTenantResponses, GetStaffUserData, GetStaffUserErrors, GetStaffUserResponses, GetStructureSiteData, GetStructureSiteErrors, GetStructureSiteResponses, GetVersionMetadataData, GetVersionMetadataErrors, GetVersionMetadataResponses, GoogleSignInCallbackData, GoogleSignInCallbackErrors, GoogleSignInCallbackResponses, LinkPartyMemberData, LinkPartyMemberErrors, LinkPartyMemberResponses, ListAccountsData, ListAccountsErrors, ListAccountsResponses, ListBankAccountsDeprecatedData, ListBankAccountsDeprecatedErrors, ListBankAccountsDeprecatedResponses, ListCategoriesData, ListCategoriesErrors, ListCategoriesResponses, ListCurrentAccountsData, ListCurrentAccountsErrors, ListCurrentAccountsResponses, ListEntriesData, ListEntriesErrors, ListEntriesResponses, ListEntryValuationsData, ListEntryValuationsErrors, ListEntryValuationsResponses, ListExpenseCategoriesData, ListExpenseCategoriesErrors, ListExpenseCategoriesResponses, ListExpenseDraftsData, ListExpenseDraftsErrors, ListExpenseDraftsResponses, ListExpenseRevisionsData, ListExpenseRevisionsErrors, ListExpenseRevisionsResponses, ListExpensesData, ListExpensesErrors, ListExpensesResponses, ListFinancePaymentsData, ListFinancePaymentsErrors, ListFinancePaymentsResponses, ListIamAssignmentsData, ListIamAssignmentsErrors, ListIamAssignmentsResponses, ListIamAuditData, ListIamAuditErrors, ListIamAuditResponses, ListIamPermissionsData, ListIamPermissionsErrors, ListIamPermissionsResponses, ListIamRolesData, ListIamRolesErrors, ListIamRolesResponses, ListInventoryBalancesData, ListInventoryBalancesErrors, ListInventoryBalancesResponses, ListItemLocationSettingsData, ListItemLocationSettingsErrors, ListItemLocationSettingsResponses, ListItemsData, ListItemsErrors, ListItemsResponses, ListLocationsData, ListLocationsErrors, ListLocationsResponses, ListMemberInvitesData, ListMemberInvitesErrors, ListMemberInvitesResponses, ListMembersData, ListMembersErrors, ListMembersResponses, ListModulesData, ListModulesErrors, ListModulesResponses, ListMoneyAccountsData, ListMoneyAccountsErrors, ListMoneyAccountsResponses, ListMovementOperatorsData, ListMovementOperatorsErrors, ListMovementOperatorsResponses, ListMovementsData, ListMovementsErrors, ListMovementsResponses, ListPartiesData, ListPartiesErrors, ListPartiesResponses, ListPartyEngagementsData, ListPartyEngagementsErrors, ListPartyEngagementsResponses, ListPartyPaymentDetailsData, ListPartyPaymentDetailsErrors, ListPartyPaymentDetailsResponses, ListPartyRevisionsData, ListPartyRevisionsErrors, ListPartyRevisionsResponses, ListProvidersData, ListProvidersErrors, ListProvidersResponses, ListRateQuotesData, ListRateQuotesErrors, ListRateQuotesResponses, ListReasonsData, ListReasonsErrors, ListReasonsResponses, ListReceiversDeprecatedData, ListReceiversDeprecatedErrors, ListReceiversDeprecatedResponses, ListReferenceUnitsData, ListReferenceUnitsErrors, ListReferenceUnitsResponses, ListStaffAuditData, ListStaffAuditErrors, ListStaffAuditResponses, ListStaffModuleRequestsData, ListStaffModuleRequestsErrors, ListStaffModuleRequestsResponses, ListStaffPlansData, ListStaffPlansErrors, ListStaffPlansResponses, ListStaffTenantsData, ListStaffTenantsErrors, ListStaffTenantsResponses, ListStaffUserEventsData, ListStaffUserEventsErrors, ListStaffUserEventsResponses, ListStaffUsersData, ListStaffUsersErrors, ListStaffUsersResponses, ListStructureSitesData, ListStructureSitesErrors, ListStructureSitesResponses, LoginData, LoginErrors, LoginResponses, LogoutData, LogoutErrors, LogoutResponses, MergePartyData, MergePartyErrors, MergePartyResponses, OverrideEntryValuationData, OverrideEntryValuationErrors, OverrideEntryValuationResponses, PatchEntryData, PatchEntryErrors, PatchEntryResponses, PostExpenseDraftData, PostExpenseDraftErrors, PostExpenseDraftResponses, PreviewPublicInviteData, PreviewPublicInviteErrors, PreviewPublicInviteResponses, PutPeopleDocumentData, PutPeopleDocumentErrors, PutPeopleDocumentResponses, ReactivateMemberData, ReactivateMemberErrors, ReactivateMemberResponses, RecordExpensePaymentData, RecordExpensePaymentErrors, RecordExpensePaymentResponses, RecordFinancePaymentData, RecordFinancePaymentErrors, RecordFinancePaymentResponses, RefreshSessionData, RefreshSessionErrors, RefreshSessionResponses, RemoveMemberData, RemoveMemberErrors, RemoveMemberResponses, RemovePartyRoleData, RemovePartyRoleErrors, RemovePartyRoleResponses, RenameStructureSiteData, RenameStructureSiteErrors, RenameStructureSiteResponses, ReplacePartyPaymentDetailData, ReplacePartyPaymentDetailErrors, ReplacePartyPaymentDetailResponses, RequestModuleData, RequestModuleErrors, RequestModuleResponses, RequestOtpData, RequestOtpErrors, RequestOtpResponses, RequestPublicInvitePhoneCodeData, RequestPublicInvitePhoneCodeErrors, RequestPublicInvitePhoneCodeResponses, ResolveStaffModuleRequestData, ResolveStaffModuleRequestErrors, ResolveStaffModuleRequestResponses, RestoreExpenseRevisionData, RestoreExpenseRevisionErrors, RestoreExpenseRevisionResponses, RevokeMemberInviteData, RevokeMemberInviteErrors, RevokeMemberInviteResponses, RevokeSessionsData, RevokeSessionsErrors, RevokeSessionsResponses, SaveExpenseFieldConfigData, SaveExpenseFieldConfigErrors, SaveExpenseFieldConfigResponses, SaveInventoryFieldConfigData, SaveInventoryFieldConfigErrors, SaveInventoryFieldConfigResponses, SetCategoryActiveData, SetCategoryActiveErrors, SetCategoryActiveResponses, SetItemActiveData, SetItemActiveErrors, SetItemActiveResponses, SetItemLocationThresholdsData, SetItemLocationThresholdsErrors, SetItemLocationThresholdsResponses, SetLocationActiveData, SetLocationActiveErrors, SetLocationActiveResponses, SetMemberTierData, SetMemberTierErrors, SetMemberTierResponses, SetReasonActiveData, SetReasonActiveErrors, SetReasonActiveResponses, SetStructureSiteActiveData, SetStructureSiteActiveErrors, SetStructureSiteActiveResponses, SpreadFinancePaymentData, SpreadFinancePaymentErrors, SpreadFinancePaymentResponses, StaffCreateTenantData, StaffCreateTenantErrors, StaffCreateTenantResponses, StaffInviteTenantOwnerData, StaffInviteTenantOwnerErrors, StaffInviteTenantOwnerResponses, StaffListTenantOwnersData, StaffListTenantOwnersErrors, StaffListTenantOwnersResponses, StartGoogleLinkData, StartGoogleLinkErrors, StartGoogleLinkResponses, StartGoogleSignInData, StartGoogleSignInErrors, StartGoogleSignInResponses, SuspendMemberData, SuspendMemberErrors, SuspendMemberResponses, ToggleStaffTenantModuleData, ToggleStaffTenantModuleErrors, ToggleStaffTenantModuleResponses, UnlinkGoogleData, UnlinkGoogleErrors, UnlinkGoogleResponses, UpdateAccountData, UpdateAccountErrors, UpdateAccountResponses, UpdateBankAccountDeprecatedData, UpdateBankAccountDeprecatedErrors, UpdateBankAccountDeprecatedResponses, UpdateBrandingData, UpdateBrandingErrors, UpdateBrandingResponses, UpdateCategoryData, UpdateCategoryErrors, UpdateCategoryResponses, UpdateEntryAttachmentData, UpdateEntryAttachmentErrors, UpdateEntryAttachmentResponses, UpdateEntryData, UpdateEntryErrors, UpdateEntryResponses, UpdateExpenseCategoryData, UpdateExpenseCategoryErrors, UpdateExpenseCategoryResponses, UpdateExpenseData, UpdateExpenseDraftAttachmentData, UpdateExpenseDraftAttachmentErrors, UpdateExpenseDraftAttachmentResponses, UpdateExpenseDraftData, UpdateExpenseDraftErrors, UpdateExpenseDraftResponses, UpdateExpenseErrors, UpdateExpenseResponses, UpdateIamRoleData, UpdateIamRoleErrors, UpdateIamRoleResponses, UpdateItemData, UpdateItemErrors, UpdateItemResponses, UpdateLocationData, UpdateLocationErrors, UpdateLocationResponses, UpdateMemberDisplayNameData, UpdateMemberDisplayNameErrors, UpdateMemberDisplayNameResponses, UpdateMoneyAccountData, UpdateMoneyAccountErrors, UpdateMoneyAccountResponses, UpdatePartyData, UpdatePartyEngagementData, UpdatePartyEngagementErrors, UpdatePartyEngagementResponses, UpdatePartyErrors, UpdatePartyResponses, UpdateProfileData, UpdateProfileErrors, UpdateProfileResponses, UpdateProviderData, UpdateProviderErrors, UpdateProviderResponses, UpdateReasonData, UpdateReasonErrors, UpdateReasonResponses, UpdateReceiverDeprecatedData, UpdateReceiverDeprecatedErrors, UpdateReceiverDeprecatedResponses, UpdateStaffTenantLimitsData, UpdateStaffTenantLimitsErrors, UpdateStaffTenantLimitsResponses, UpdateStaffTenantSubscriptionData, UpdateStaffTenantSubscriptionErrors, UpdateStaffTenantSubscriptionResponses, UploadBrandingIconData, UploadBrandingIconErrors, UploadBrandingIconResponses, UploadBrandingLogoData, UploadBrandingLogoErrors, UploadBrandingLogoResponses, VerifyOtpData, VerifyOtpErrors, VerifyOtpResponses, VoidEntryData, VoidEntryErrors, VoidEntryResponses, VoidExpenseData, VoidExpenseErrors, VoidExpensePaymentData, VoidExpensePaymentErrors, VoidExpensePaymentResponses, VoidExpenseResponses, VoidFinancePaymentData, VoidFinancePaymentErrors, VoidFinancePaymentResponses } from './types.gen';
+import type { AcceptInviteData, AcceptInviteErrors, AcceptInviteResponses, AcceptPublicInviteWithSignupData, AcceptPublicInviteWithSignupErrors, AcceptPublicInviteWithSignupResponses, AddEntryAttachmentData, AddEntryAttachmentErrors, AddEntryAttachmentResponses, AddExpenseDraftAttachmentData, AddExpenseDraftAttachmentErrors, AddExpenseDraftAttachmentResponses, AddPartyEngagementData, AddPartyEngagementErrors, AddPartyEngagementResponses, AddPartyPaymentDetailData, AddPartyPaymentDetailErrors, AddPartyPaymentDetailResponses, AddPartyRoleData, AddPartyRoleErrors, AddPartyRoleResponses, AllocateFinancePaymentData, AllocateFinancePaymentErrors, AllocateFinancePaymentResponses, AuthOrgListData, AuthOrgListErrors, AuthOrgListResponses, AuthSessionOrgData, AuthSessionOrgErrors, AuthSessionOrgResponses, CancelModuleRequestData, CancelModuleRequestErrors, CancelModuleRequestResponses, ChangePasswordData, ChangePasswordErrors, ChangePasswordResponses, CloneIamRoleData, CloneIamRoleErrors, CloneIamRoleResponses, CloseDayCloseData, CloseDayCloseErrors, CloseDayCloseResponses, CompleteGoogleLinkData, CompleteGoogleLinkErrors, CompleteGoogleLinkResponses, CreateAccountData, CreateAccountErrors, CreateAccountResponses, CreateBankAccountDeprecatedData, CreateBankAccountDeprecatedErrors, CreateBankAccountDeprecatedResponses, CreateCategoryData, CreateCategoryErrors, CreateCategoryResponses, CreateDayCloseData, CreateDayCloseErrors, CreateDayCloseResponses, CreateEntryData, CreateEntryErrors, CreateEntryResponses, CreateExpenseCategoryData, CreateExpenseCategoryErrors, CreateExpenseCategoryResponses, CreateExpenseData, CreateExpenseDraftData, CreateExpenseDraftErrors, CreateExpenseDraftResponses, CreateExpenseErrors, CreateExpenseResponses, CreateFinanceMoneyAccountReconciliationData, CreateFinanceMoneyAccountReconciliationErrors, CreateFinanceMoneyAccountReconciliationResponses, CreateIamAssignmentData, CreateIamAssignmentErrors, CreateIamAssignmentResponses, CreateIamRoleData, CreateIamRoleErrors, CreateIamRoleResponses, CreateItemData, CreateItemErrors, CreateItemResponses, CreateLocationData, CreateLocationErrors, CreateLocationResponses, CreateMemberInviteData, CreateMemberInviteErrors, CreateMemberInviteResponses, CreateMoneyAccountData, CreateMoneyAccountErrors, CreateMoneyAccountReconciliationData, CreateMoneyAccountReconciliationErrors, CreateMoneyAccountReconciliationResponses, CreateMoneyAccountResponses, CreateMovementBatchData, CreateMovementBatchErrors, CreateMovementBatchResponses, CreatePartyData, CreatePartyErrors, CreatePartyResponses, CreateProviderData, CreateProviderErrors, CreateProviderResponses, CreateReasonData, CreateReasonErrors, CreateReasonResponses, CreateReceiverDeprecatedData, CreateReceiverDeprecatedErrors, CreateReceiverDeprecatedResponses, CreateSalesChannelData, CreateSalesChannelErrors, CreateSalesChannelResponses, CreateStaffRateQuoteData, CreateStaffRateQuoteErrors, CreateStaffRateQuoteResponses, CreateStructureSiteData, CreateStructureSiteErrors, CreateStructureSiteResponses, CreateTransferData, CreateTransferErrors, CreateTransferResponses, DeactivatePartyPaymentDetailData, DeactivatePartyPaymentDetailErrors, DeactivatePartyPaymentDetailResponses, DeleteBrandingIconData, DeleteBrandingIconErrors, DeleteBrandingIconResponses, DeleteBrandingLogoData, DeleteBrandingLogoErrors, DeleteBrandingLogoResponses, DeleteEntryAttachmentData, DeleteEntryAttachmentErrors, DeleteEntryAttachmentResponses, DeleteExpenseDraftAttachmentData, DeleteExpenseDraftAttachmentErrors, DeleteExpenseDraftAttachmentResponses, DeleteExpenseDraftData, DeleteExpenseDraftErrors, DeleteExpenseDraftResponses, DeleteIamAssignmentData, DeleteIamAssignmentErrors, DeleteIamAssignmentResponses, DeleteIamRoleData, DeleteIamRoleErrors, DeleteIamRoleResponses, DisableModuleData, DisableModuleErrors, DisableModuleResponses, DisableStaffUserData, DisableStaffUserErrors, DisableStaffUserResponses, DismissDiscrepancyData, DismissDiscrepancyErrors, DismissDiscrepancyResponses, DownloadEntryAttachmentData, DownloadEntryAttachmentErrors, DownloadEntryAttachmentResponses, DownloadExpenseDraftAttachmentData, DownloadExpenseDraftAttachmentErrors, DownloadExpenseDraftAttachmentResponses, DownloadExpenseDraftFileData, DownloadExpenseDraftFileErrors, DownloadExpenseDraftFileResponses, DownloadExpenseFileData, DownloadExpenseFileErrors, DownloadExpenseFileResponses, EnableModuleData, EnableModuleErrors, EnableModuleResponses, EnableStaffUserData, EnableStaffUserErrors, EnableStaffUserResponses, ExportExpensesCsvData, ExportExpensesCsvErrors, ExportExpensesCsvResponses, ExportPartiesCsvData, ExportPartiesCsvErrors, ExportPartiesCsvResponses, FinishGoogleSignInData, FinishGoogleSignInErrors, FinishGoogleSignInResponses, GetAccountData, GetAccountErrors, GetAccountResponses, GetApiVersionMetadataData, GetApiVersionMetadataErrors, GetApiVersionMetadataResponses, GetAuthOptionsData, GetAuthOptionsErrors, GetAuthOptionsResponses, GetBrandingData, GetBrandingErrors, GetBrandingIconData, GetBrandingIconErrors, GetBrandingIconResponses, GetBrandingLogoData, GetBrandingLogoErrors, GetBrandingLogoResponses, GetBrandingResponses, GetCategoryData, GetCategoryErrors, GetCategoryResponses, GetCurrentAccountData, GetCurrentAccountErrors, GetCurrentAccountResponses, GetDashboardSummaryData, GetDashboardSummaryErrors, GetDashboardSummaryResponses, GetDayCloseData, GetDayCloseErrors, GetDayCloseResponses, GetDiscrepanciesSummaryData, GetDiscrepanciesSummaryErrors, GetDiscrepanciesSummaryResponses, GetDiscrepancyData, GetDiscrepancyErrors, GetDiscrepancyResponses, GetEntryData, GetEntryErrors, GetEntryResponses, GetExpenseData, GetExpenseDraftData, GetExpenseDraftErrors, GetExpenseDraftResponses, GetExpenseErrors, GetExpenseFieldConfigData, GetExpenseFieldConfigErrors, GetExpenseFieldConfigResponses, GetExpenseResponses, GetExpenseRevisionData, GetExpenseRevisionErrors, GetExpenseRevisionResponses, GetFinancePaymentData, GetFinancePaymentErrors, GetFinancePaymentResponses, GetHealthData, GetHealthErrors, GetHealthResponses, GetInventoryFieldConfigData, GetInventoryFieldConfigErrors, GetInventoryFieldConfigResponses, GetItemData, GetItemErrors, GetItemLogoData, GetItemLogoErrors, GetItemLogoResponses, GetItemResponses, GetLocationData, GetLocationErrors, GetLocationResponses, GetMoneyAccountData, GetMoneyAccountErrors, GetMoneyAccountResponses, GetMovementSummaryData, GetMovementSummaryErrors, GetMovementSummaryResponses, GetMyNotificationUnreadCountData, GetMyNotificationUnreadCountErrors, GetMyNotificationUnreadCountResponses, GetPartyData, GetPartyErrors, GetPartyResponses, GetPartyRevisionData, GetPartyRevisionErrors, GetPartyRevisionResponses, GetPeopleDocumentData, GetPeopleDocumentErrors, GetPeopleDocumentResponses, GetPlanData, GetPlanErrors, GetPlanResponses, GetProviderData, GetProviderErrors, GetProviderResponses, GetPublicTenantData, GetPublicTenantErrors, GetPublicTenantIconData, GetPublicTenantIconErrors, GetPublicTenantIconResponses, GetPublicTenantLogoData, GetPublicTenantLogoErrors, GetPublicTenantLogoResponses, GetPublicTenantResponses, GetReadinessData, GetReadinessErrors, GetReadinessResponses, GetSalesChannelData, GetSalesChannelErrors, GetSalesChannelResponses, GetSessionData, GetSessionErrors, GetSessionResponses, GetSignInMethodsData, GetSignInMethodsErrors, GetSignInMethodsResponses, GetStaffTenantData, GetStaffTenantErrors, GetStaffTenantResponses, GetStaffUserData, GetStaffUserErrors, GetStaffUserResponses, GetStructureSettingsData, GetStructureSettingsErrors, GetStructureSettingsResponses, GetStructureSiteData, GetStructureSiteErrors, GetStructureSiteResponses, GetVersionMetadataData, GetVersionMetadataErrors, GetVersionMetadataResponses, GoogleSignInCallbackData, GoogleSignInCallbackErrors, GoogleSignInCallbackResponses, LinkPartyMemberData, LinkPartyMemberErrors, LinkPartyMemberResponses, ListAccountsData, ListAccountsErrors, ListAccountsResponses, ListBankAccountsDeprecatedData, ListBankAccountsDeprecatedErrors, ListBankAccountsDeprecatedResponses, ListCategoriesData, ListCategoriesErrors, ListCategoriesResponses, ListCurrentAccountsData, ListCurrentAccountsErrors, ListCurrentAccountsResponses, ListDayCloseRevisionsData, ListDayCloseRevisionsErrors, ListDayCloseRevisionsResponses, ListDayClosesData, ListDayClosesErrors, ListDayClosesResponses, ListDiscrepanciesData, ListDiscrepanciesErrors, ListDiscrepanciesResponses, ListEntriesData, ListEntriesErrors, ListEntriesResponses, ListEntryValuationsData, ListEntryValuationsErrors, ListEntryValuationsResponses, ListExpenseCategoriesData, ListExpenseCategoriesErrors, ListExpenseCategoriesResponses, ListExpenseDraftsData, ListExpenseDraftsErrors, ListExpenseDraftsResponses, ListExpenseRevisionsData, ListExpenseRevisionsErrors, ListExpenseRevisionsResponses, ListExpensesData, ListExpensesErrors, ListExpensesResponses, ListFinanceMoneyAccountReconciliationsData, ListFinanceMoneyAccountReconciliationsErrors, ListFinanceMoneyAccountReconciliationsResponses, ListFinancePaymentsData, ListFinancePaymentsErrors, ListFinancePaymentsResponses, ListIamAssignmentsData, ListIamAssignmentsErrors, ListIamAssignmentsResponses, ListIamAuditData, ListIamAuditErrors, ListIamAuditResponses, ListIamPermissionsData, ListIamPermissionsErrors, ListIamPermissionsResponses, ListIamRolesData, ListIamRolesErrors, ListIamRolesResponses, ListInventoryBalancesData, ListInventoryBalancesErrors, ListInventoryBalancesResponses, ListItemLocationSettingsData, ListItemLocationSettingsErrors, ListItemLocationSettingsResponses, ListItemsData, ListItemsErrors, ListItemsResponses, ListLocationsData, ListLocationsErrors, ListLocationsResponses, ListMemberInvitesData, ListMemberInvitesErrors, ListMemberInvitesResponses, ListMembersData, ListMembersErrors, ListMembersResponses, ListModulesData, ListModulesErrors, ListModulesResponses, ListMoneyAccountReconciliationsData, ListMoneyAccountReconciliationsErrors, ListMoneyAccountReconciliationsResponses, ListMoneyAccountsData, ListMoneyAccountsErrors, ListMoneyAccountsResponses, ListMovementOperatorsData, ListMovementOperatorsErrors, ListMovementOperatorsResponses, ListMovementsData, ListMovementsErrors, ListMovementsResponses, ListMyNotificationsData, ListMyNotificationsErrors, ListMyNotificationsResponses, ListPartiesData, ListPartiesErrors, ListPartiesResponses, ListPartyEngagementsData, ListPartyEngagementsErrors, ListPartyEngagementsResponses, ListPartyPaymentDetailsData, ListPartyPaymentDetailsErrors, ListPartyPaymentDetailsResponses, ListPartyRevisionsData, ListPartyRevisionsErrors, ListPartyRevisionsResponses, ListProvidersData, ListProvidersErrors, ListProvidersResponses, ListRateQuotesData, ListRateQuotesErrors, ListRateQuotesResponses, ListReasonsData, ListReasonsErrors, ListReasonsResponses, ListReceiversDeprecatedData, ListReceiversDeprecatedErrors, ListReceiversDeprecatedResponses, ListReferenceUnitsData, ListReferenceUnitsErrors, ListReferenceUnitsResponses, ListSalesChannelsData, ListSalesChannelsErrors, ListSalesChannelsResponses, ListSalesPaymentMethodsData, ListSalesPaymentMethodsErrors, ListSalesPaymentMethodsResponses, ListSitePaymentMethodAccountsData, ListSitePaymentMethodAccountsErrors, ListSitePaymentMethodAccountsResponses, ListStaffAuditData, ListStaffAuditErrors, ListStaffAuditResponses, ListStaffModuleRequestsData, ListStaffModuleRequestsErrors, ListStaffModuleRequestsResponses, ListStaffPlansData, ListStaffPlansErrors, ListStaffPlansResponses, ListStaffTenantsData, ListStaffTenantsErrors, ListStaffTenantsResponses, ListStaffUserEventsData, ListStaffUserEventsErrors, ListStaffUserEventsResponses, ListStaffUsersData, ListStaffUsersErrors, ListStaffUsersResponses, ListStructureSitesData, ListStructureSitesErrors, ListStructureSitesResponses, LoginData, LoginErrors, LoginResponses, LogoutData, LogoutErrors, LogoutResponses, MarkAllMyNotificationsReadData, MarkAllMyNotificationsReadErrors, MarkAllMyNotificationsReadResponses, MarkMyNotificationReadData, MarkMyNotificationReadErrors, MarkMyNotificationReadResponses, MergePartyData, MergePartyErrors, MergePartyResponses, OverrideEntryValuationData, OverrideEntryValuationErrors, OverrideEntryValuationResponses, PatchEntryData, PatchEntryErrors, PatchEntryResponses, PostExpenseDraftData, PostExpenseDraftErrors, PostExpenseDraftResponses, PreviewPublicInviteData, PreviewPublicInviteErrors, PreviewPublicInviteResponses, PutPeopleDocumentData, PutPeopleDocumentErrors, PutPeopleDocumentResponses, ReactivateMemberData, ReactivateMemberErrors, ReactivateMemberResponses, ReassignDiscrepancyData, ReassignDiscrepancyErrors, ReassignDiscrepancyResponses, RecordExpensePaymentData, RecordExpensePaymentErrors, RecordExpensePaymentResponses, RecordFinancePaymentData, RecordFinancePaymentErrors, RecordFinancePaymentResponses, RefreshSessionData, RefreshSessionErrors, RefreshSessionResponses, RemoveMemberData, RemoveMemberErrors, RemoveMemberResponses, RemovePartyRoleData, RemovePartyRoleErrors, RemovePartyRoleResponses, RenameStructureSiteData, RenameStructureSiteErrors, RenameStructureSiteResponses, ReopenDayCloseData, ReopenDayCloseErrors, ReopenDayCloseResponses, ReplacePartyPaymentDetailData, ReplacePartyPaymentDetailErrors, ReplacePartyPaymentDetailResponses, ReplaceSitePaymentMethodAccountsData, ReplaceSitePaymentMethodAccountsErrors, ReplaceSitePaymentMethodAccountsResponses, RequestModuleData, RequestModuleErrors, RequestModuleResponses, RequestOtpData, RequestOtpErrors, RequestOtpResponses, RequestPublicInvitePhoneCodeData, RequestPublicInvitePhoneCodeErrors, RequestPublicInvitePhoneCodeResponses, ResolveDiscrepancyData, ResolveDiscrepancyErrors, ResolveDiscrepancyResponses, ResolveStaffModuleRequestData, ResolveStaffModuleRequestErrors, ResolveStaffModuleRequestResponses, RestoreExpenseRevisionData, RestoreExpenseRevisionErrors, RestoreExpenseRevisionResponses, RevokeMemberInviteData, RevokeMemberInviteErrors, RevokeMemberInviteResponses, RevokeSessionsData, RevokeSessionsErrors, RevokeSessionsResponses, SaveExpenseFieldConfigData, SaveExpenseFieldConfigErrors, SaveExpenseFieldConfigResponses, SaveInventoryFieldConfigData, SaveInventoryFieldConfigErrors, SaveInventoryFieldConfigResponses, SetCategoryActiveData, SetCategoryActiveErrors, SetCategoryActiveResponses, SetItemActiveData, SetItemActiveErrors, SetItemActiveResponses, SetItemLocationThresholdsData, SetItemLocationThresholdsErrors, SetItemLocationThresholdsResponses, SetLocationActiveData, SetLocationActiveErrors, SetLocationActiveResponses, SetMemberTierData, SetMemberTierErrors, SetMemberTierResponses, SetReasonActiveData, SetReasonActiveErrors, SetReasonActiveResponses, SetStructureSiteActiveData, SetStructureSiteActiveErrors, SetStructureSiteActiveResponses, SpreadFinancePaymentData, SpreadFinancePaymentErrors, SpreadFinancePaymentResponses, StaffCreateTenantData, StaffCreateTenantErrors, StaffCreateTenantResponses, StaffInviteTenantOwnerData, StaffInviteTenantOwnerErrors, StaffInviteTenantOwnerResponses, StaffListTenantOwnersData, StaffListTenantOwnersErrors, StaffListTenantOwnersResponses, StartGoogleLinkData, StartGoogleLinkErrors, StartGoogleLinkResponses, StartGoogleSignInData, StartGoogleSignInErrors, StartGoogleSignInResponses, SuspendMemberData, SuspendMemberErrors, SuspendMemberResponses, ToggleStaffTenantModuleData, ToggleStaffTenantModuleErrors, ToggleStaffTenantModuleResponses, UnlinkGoogleData, UnlinkGoogleErrors, UnlinkGoogleResponses, UpdateAccountData, UpdateAccountErrors, UpdateAccountResponses, UpdateBankAccountDeprecatedData, UpdateBankAccountDeprecatedErrors, UpdateBankAccountDeprecatedResponses, UpdateBrandingData, UpdateBrandingErrors, UpdateBrandingResponses, UpdateCategoryData, UpdateCategoryErrors, UpdateCategoryResponses, UpdateDayCloseData, UpdateDayCloseErrors, UpdateDayCloseResponses, UpdateEntryAttachmentData, UpdateEntryAttachmentErrors, UpdateEntryAttachmentResponses, UpdateEntryData, UpdateEntryErrors, UpdateEntryResponses, UpdateExpenseCategoryData, UpdateExpenseCategoryErrors, UpdateExpenseCategoryResponses, UpdateExpenseData, UpdateExpenseDraftAttachmentData, UpdateExpenseDraftAttachmentErrors, UpdateExpenseDraftAttachmentResponses, UpdateExpenseDraftData, UpdateExpenseDraftErrors, UpdateExpenseDraftResponses, UpdateExpenseErrors, UpdateExpenseResponses, UpdateIamAssignmentData, UpdateIamAssignmentErrors, UpdateIamAssignmentResponses, UpdateIamRoleData, UpdateIamRoleErrors, UpdateIamRoleResponses, UpdateItemData, UpdateItemErrors, UpdateItemResponses, UpdateLocationData, UpdateLocationErrors, UpdateLocationResponses, UpdateMemberDisplayNameData, UpdateMemberDisplayNameErrors, UpdateMemberDisplayNameResponses, UpdateMoneyAccountData, UpdateMoneyAccountErrors, UpdateMoneyAccountResponses, UpdatePartyData, UpdatePartyEngagementData, UpdatePartyEngagementErrors, UpdatePartyEngagementResponses, UpdatePartyErrors, UpdatePartyResponses, UpdateProfileData, UpdateProfileErrors, UpdateProfileResponses, UpdateProviderData, UpdateProviderErrors, UpdateProviderResponses, UpdateReasonData, UpdateReasonErrors, UpdateReasonResponses, UpdateReceiverDeprecatedData, UpdateReceiverDeprecatedErrors, UpdateReceiverDeprecatedResponses, UpdateSalesChannelData, UpdateSalesChannelErrors, UpdateSalesChannelResponses, UpdateStaffTenantLimitsData, UpdateStaffTenantLimitsErrors, UpdateStaffTenantLimitsResponses, UpdateStaffTenantSubscriptionData, UpdateStaffTenantSubscriptionErrors, UpdateStaffTenantSubscriptionResponses, UpdateStructureSettingsData, UpdateStructureSettingsErrors, UpdateStructureSettingsResponses, UploadBrandingIconData, UploadBrandingIconErrors, UploadBrandingIconResponses, UploadBrandingLogoData, UploadBrandingLogoErrors, UploadBrandingLogoResponses, VerifyOtpData, VerifyOtpErrors, VerifyOtpResponses, VoidEntryData, VoidEntryErrors, VoidEntryResponses, VoidExpenseData, VoidExpenseErrors, VoidExpensePaymentData, VoidExpensePaymentErrors, VoidExpensePaymentResponses, VoidExpenseResponses, VoidFinancePaymentData, VoidFinancePaymentErrors, VoidFinancePaymentResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -1771,6 +1771,19 @@ export const deleteIamAssignment = <ThrowOnError extends boolean = false>(option
 });
 
 /**
+ * Update expiry or max amount limit on one role assignment
+ */
+export const updateIamAssignment = <ThrowOnError extends boolean = false>(options: Options<UpdateIamAssignmentData, ThrowOnError>): RequestResult<UpdateIamAssignmentResponses, UpdateIamAssignmentErrors, ThrowOnError> => (options.client ?? client).patch<UpdateIamAssignmentResponses, UpdateIamAssignmentErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/iam/assignments/{id}',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
  * Set the display name for a member. Admins cannot rename Admin or Developer accounts.
  */
 export const updateMemberDisplayName = <ThrowOnError extends boolean = false>(options: Options<UpdateMemberDisplayNameData, ThrowOnError>): RequestResult<UpdateMemberDisplayNameResponses, UpdateMemberDisplayNameErrors, ThrowOnError> => (options.client ?? client).put<UpdateMemberDisplayNameResponses, UpdateMemberDisplayNameErrors, ThrowOnError>({
@@ -2072,6 +2085,28 @@ export const createStaffRateQuote = <ThrowOnError extends boolean = false>(optio
 });
 
 /**
+ * Read organization structure settings including business-day cut-off (requires structure.sites.read)
+ */
+export const getStructureSettings = <ThrowOnError extends boolean = false>(options?: Options<GetStructureSettingsData, ThrowOnError>): RequestResult<GetStructureSettingsResponses, GetStructureSettingsErrors, ThrowOnError> => (options?.client ?? client).get<GetStructureSettingsResponses, GetStructureSettingsErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/structure/settings',
+    ...options
+});
+
+/**
+ * Update organization business-day cut-off hour (requires structure.sites.manage)
+ */
+export const updateStructureSettings = <ThrowOnError extends boolean = false>(options: Options<UpdateStructureSettingsData, ThrowOnError>): RequestResult<UpdateStructureSettingsResponses, UpdateStructureSettingsErrors, ThrowOnError> => (options.client ?? client).patch<UpdateStructureSettingsResponses, UpdateStructureSettingsErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/structure/settings',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
  * List organization sites (requires structure.sites.read)
  */
 export const listStructureSites = <ThrowOnError extends boolean = false>(options?: Options<ListStructureSitesData, ThrowOnError>): RequestResult<ListStructureSitesResponses, ListStructureSitesErrors, ThrowOnError> => (options?.client ?? client).get<ListStructureSitesResponses, ListStructureSitesErrors, ThrowOnError>({
@@ -2323,5 +2358,305 @@ export const listPartyRevisions = <ThrowOnError extends boolean = false>(options
 export const getPartyRevision = <ThrowOnError extends boolean = false>(options: Options<GetPartyRevisionData, ThrowOnError>): RequestResult<GetPartyRevisionResponses, GetPartyRevisionErrors, ThrowOnError> => (options.client ?? client).get<GetPartyRevisionResponses, GetPartyRevisionErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/api/v1/parties/{id}/revisions/{revision}',
+    ...options
+});
+
+/**
+ * List reconciliations for a money account (requires finance.accounts.read)
+ */
+export const listMoneyAccountReconciliations = <ThrowOnError extends boolean = false>(options: Options<ListMoneyAccountReconciliationsData, ThrowOnError>): RequestResult<ListMoneyAccountReconciliationsResponses, ListMoneyAccountReconciliationsErrors, ThrowOnError> => (options.client ?? client).get<ListMoneyAccountReconciliationsResponses, ListMoneyAccountReconciliationsErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/money-accounts/{id}/reconciliations',
+    ...options
+});
+
+/**
+ * Reconcile a money account against a counted balance (requires finance.accounts.reconcile)
+ */
+export const createMoneyAccountReconciliation = <ThrowOnError extends boolean = false>(options: Options<CreateMoneyAccountReconciliationData, ThrowOnError>): RequestResult<CreateMoneyAccountReconciliationResponses, CreateMoneyAccountReconciliationErrors, ThrowOnError> => (options.client ?? client).post<CreateMoneyAccountReconciliationResponses, CreateMoneyAccountReconciliationErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/money-accounts/{id}/reconciliations',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * List reconciliations for a money account under /finance alias (requires finance.accounts.read)
+ */
+export const listFinanceMoneyAccountReconciliations = <ThrowOnError extends boolean = false>(options: Options<ListFinanceMoneyAccountReconciliationsData, ThrowOnError>): RequestResult<ListFinanceMoneyAccountReconciliationsResponses, ListFinanceMoneyAccountReconciliationsErrors, ThrowOnError> => (options.client ?? client).get<ListFinanceMoneyAccountReconciliationsResponses, ListFinanceMoneyAccountReconciliationsErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/finance/money-accounts/{id}/reconciliations',
+    ...options
+});
+
+/**
+ * Reconcile a money account under /finance alias (requires finance.accounts.reconcile)
+ */
+export const createFinanceMoneyAccountReconciliation = <ThrowOnError extends boolean = false>(options: Options<CreateFinanceMoneyAccountReconciliationData, ThrowOnError>): RequestResult<CreateFinanceMoneyAccountReconciliationResponses, CreateFinanceMoneyAccountReconciliationErrors, ThrowOnError> => (options.client ?? client).post<CreateFinanceMoneyAccountReconciliationResponses, CreateFinanceMoneyAccountReconciliationErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/finance/money-accounts/{id}/reconciliations',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * List the authenticated member's in-app notifications (unread first)
+ */
+export const listMyNotifications = <ThrowOnError extends boolean = false>(options?: Options<ListMyNotificationsData, ThrowOnError>): RequestResult<ListMyNotificationsResponses, ListMyNotificationsErrors, ThrowOnError> => (options?.client ?? client).get<ListMyNotificationsResponses, ListMyNotificationsErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/me/notifications',
+    ...options
+});
+
+/**
+ * Get unread in-app notification count for the authenticated member
+ */
+export const getMyNotificationUnreadCount = <ThrowOnError extends boolean = false>(options?: Options<GetMyNotificationUnreadCountData, ThrowOnError>): RequestResult<GetMyNotificationUnreadCountResponses, GetMyNotificationUnreadCountErrors, ThrowOnError> => (options?.client ?? client).get<GetMyNotificationUnreadCountResponses, GetMyNotificationUnreadCountErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/me/notifications/unread-count',
+    ...options
+});
+
+/**
+ * Mark all unread notifications for the authenticated member as read
+ */
+export const markAllMyNotificationsRead = <ThrowOnError extends boolean = false>(options?: Options<MarkAllMyNotificationsReadData, ThrowOnError>): RequestResult<MarkAllMyNotificationsReadResponses, MarkAllMyNotificationsReadErrors, ThrowOnError> => (options?.client ?? client).post<MarkAllMyNotificationsReadResponses, MarkAllMyNotificationsReadErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/me/notifications/read-all',
+    ...options
+});
+
+/**
+ * Mark a single notification belonging to the authenticated member as read
+ */
+export const markMyNotificationRead = <ThrowOnError extends boolean = false>(options: Options<MarkMyNotificationReadData, ThrowOnError>): RequestResult<MarkMyNotificationReadResponses, MarkMyNotificationReadErrors, ThrowOnError> => (options.client ?? client).post<MarkMyNotificationReadResponses, MarkMyNotificationReadErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/me/notifications/{id}/read',
+    ...options
+});
+
+/**
+ * List cross-module discrepancies filtered by site scope (requires discrepancies.read)
+ */
+export const listDiscrepancies = <ThrowOnError extends boolean = false>(options?: Options<ListDiscrepanciesData, ThrowOnError>): RequestResult<ListDiscrepanciesResponses, ListDiscrepanciesErrors, ThrowOnError> => (options?.client ?? client).get<ListDiscrepanciesResponses, ListDiscrepanciesErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/discrepancies',
+    ...options
+});
+
+/**
+ * Summarise open discrepancies by module and site (requires discrepancies.read)
+ */
+export const getDiscrepanciesSummary = <ThrowOnError extends boolean = false>(options?: Options<GetDiscrepanciesSummaryData, ThrowOnError>): RequestResult<GetDiscrepanciesSummaryResponses, GetDiscrepanciesSummaryErrors, ThrowOnError> => (options?.client ?? client).get<GetDiscrepanciesSummaryResponses, GetDiscrepanciesSummaryErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/discrepancies/summary',
+    ...options
+});
+
+/**
+ * Read one discrepancy with source/resulting ref summaries (requires discrepancies.read)
+ */
+export const getDiscrepancy = <ThrowOnError extends boolean = false>(options: Options<GetDiscrepancyData, ThrowOnError>): RequestResult<GetDiscrepancyResponses, GetDiscrepancyErrors, ThrowOnError> => (options.client ?? client).get<GetDiscrepancyResponses, GetDiscrepancyErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/discrepancies/{id}',
+    ...options
+});
+
+/**
+ * Resolve an open discrepancy (requires discrepancies.resolve)
+ */
+export const resolveDiscrepancy = <ThrowOnError extends boolean = false>(options: Options<ResolveDiscrepancyData, ThrowOnError>): RequestResult<ResolveDiscrepancyResponses, ResolveDiscrepancyErrors, ThrowOnError> => (options.client ?? client).post<ResolveDiscrepancyResponses, ResolveDiscrepancyErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/discrepancies/{id}/resolve',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Dismiss an open discrepancy with a reason (requires discrepancies.resolve)
+ */
+export const dismissDiscrepancy = <ThrowOnError extends boolean = false>(options: Options<DismissDiscrepancyData, ThrowOnError>): RequestResult<DismissDiscrepancyResponses, DismissDiscrepancyErrors, ThrowOnError> => (options.client ?? client).post<DismissDiscrepancyResponses, DismissDiscrepancyErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/discrepancies/{id}/dismiss',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Reassign an open discrepancy to another role or member (requires discrepancies.resolve)
+ */
+export const reassignDiscrepancy = <ThrowOnError extends boolean = false>(options: Options<ReassignDiscrepancyData, ThrowOnError>): RequestResult<ReassignDiscrepancyResponses, ReassignDiscrepancyErrors, ThrowOnError> => (options.client ?? client).post<ReassignDiscrepancyResponses, ReassignDiscrepancyErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/discrepancies/{id}/reassign',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * List closed payment methods available to sales (requires sales.channels.read)
+ */
+export const listSalesPaymentMethods = <ThrowOnError extends boolean = false>(options?: Options<ListSalesPaymentMethodsData, ThrowOnError>): RequestResult<ListSalesPaymentMethodsResponses, ListSalesPaymentMethodsErrors, ThrowOnError> => (options?.client ?? client).get<ListSalesPaymentMethodsResponses, ListSalesPaymentMethodsErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/sales/payment-methods',
+    ...options
+});
+
+/**
+ * List sales channels (requires sales.channels.read)
+ */
+export const listSalesChannels = <ThrowOnError extends boolean = false>(options?: Options<ListSalesChannelsData, ThrowOnError>): RequestResult<ListSalesChannelsResponses, ListSalesChannelsErrors, ThrowOnError> => (options?.client ?? client).get<ListSalesChannelsResponses, ListSalesChannelsErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/sales/channels',
+    ...options
+});
+
+/**
+ * Create a sales channel (requires sales.channels.manage)
+ */
+export const createSalesChannel = <ThrowOnError extends boolean = false>(options: Options<CreateSalesChannelData, ThrowOnError>): RequestResult<CreateSalesChannelResponses, CreateSalesChannelErrors, ThrowOnError> => (options.client ?? client).post<CreateSalesChannelResponses, CreateSalesChannelErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/sales/channels',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Read one sales channel (requires sales.channels.read)
+ */
+export const getSalesChannel = <ThrowOnError extends boolean = false>(options: Options<GetSalesChannelData, ThrowOnError>): RequestResult<GetSalesChannelResponses, GetSalesChannelErrors, ThrowOnError> => (options.client ?? client).get<GetSalesChannelResponses, GetSalesChannelErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/sales/channels/{id}',
+    ...options
+});
+
+/**
+ * Partially update a sales channel (requires sales.channels.manage)
+ */
+export const updateSalesChannel = <ThrowOnError extends boolean = false>(options: Options<UpdateSalesChannelData, ThrowOnError>): RequestResult<UpdateSalesChannelResponses, UpdateSalesChannelErrors, ThrowOnError> => (options.client ?? client).patch<UpdateSalesChannelResponses, UpdateSalesChannelErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/sales/channels/{id}',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * List payment method to money account mappings for a site
+ */
+export const listSitePaymentMethodAccounts = <ThrowOnError extends boolean = false>(options: Options<ListSitePaymentMethodAccountsData, ThrowOnError>): RequestResult<ListSitePaymentMethodAccountsResponses, ListSitePaymentMethodAccountsErrors, ThrowOnError> => (options.client ?? client).get<ListSitePaymentMethodAccountsResponses, ListSitePaymentMethodAccountsErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/sales/sites/{siteId}/payment-method-accounts',
+    ...options
+});
+
+/**
+ * Replace payment method to money account mappings for a site
+ */
+export const replaceSitePaymentMethodAccounts = <ThrowOnError extends boolean = false>(options: Options<ReplaceSitePaymentMethodAccountsData, ThrowOnError>): RequestResult<ReplaceSitePaymentMethodAccountsResponses, ReplaceSitePaymentMethodAccountsErrors, ThrowOnError> => (options.client ?? client).put<ReplaceSitePaymentMethodAccountsResponses, ReplaceSitePaymentMethodAccountsErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/sales/sites/{siteId}/payment-method-accounts',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * List day closes within site scope (requires sales.day_close.read)
+ */
+export const listDayCloses = <ThrowOnError extends boolean = false>(options?: Options<ListDayClosesData, ThrowOnError>): RequestResult<ListDayClosesResponses, ListDayClosesErrors, ThrowOnError> => (options?.client ?? client).get<ListDayClosesResponses, ListDayClosesErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/sales/day-closes',
+    ...options
+});
+
+/**
+ * Create an open day close for a site and business date (requires sales.day_close.write)
+ */
+export const createDayClose = <ThrowOnError extends boolean = false>(options: Options<CreateDayCloseData, ThrowOnError>): RequestResult<CreateDayCloseResponses, CreateDayCloseErrors, ThrowOnError> => (options.client ?? client).post<CreateDayCloseResponses, CreateDayCloseErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/sales/day-closes',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Read one day close (requires sales.day_close.read)
+ */
+export const getDayClose = <ThrowOnError extends boolean = false>(options: Options<GetDayCloseData, ThrowOnError>): RequestResult<GetDayCloseResponses, GetDayCloseErrors, ThrowOnError> => (options.client ?? client).get<GetDayCloseResponses, GetDayCloseErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/sales/day-closes/{id}',
+    ...options
+});
+
+/**
+ * Edit an open day close and record an audit revision (requires sales.day_close.write)
+ */
+export const updateDayClose = <ThrowOnError extends boolean = false>(options: Options<UpdateDayCloseData, ThrowOnError>): RequestResult<UpdateDayCloseResponses, UpdateDayCloseErrors, ThrowOnError> => (options.client ?? client).patch<UpdateDayCloseResponses, UpdateDayCloseErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/sales/day-closes/{id}',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Lock a day close and post sales, tips, and any cash over/short adjustment to finance (requires sales.day_close.close)
+ */
+export const closeDayClose = <ThrowOnError extends boolean = false>(options: Options<CloseDayCloseData, ThrowOnError>): RequestResult<CloseDayCloseResponses, CloseDayCloseErrors, ThrowOnError> => (options.client ?? client).post<CloseDayCloseResponses, CloseDayCloseErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/sales/day-closes/{id}/close',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Reopen a closed day close with a required reason and reverse posted entries (requires sales.day_close.reopen)
+ */
+export const reopenDayClose = <ThrowOnError extends boolean = false>(options: Options<ReopenDayCloseData, ThrowOnError>): RequestResult<ReopenDayCloseResponses, ReopenDayCloseErrors, ThrowOnError> => (options.client ?? client).post<ReopenDayCloseResponses, ReopenDayCloseErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/sales/day-closes/{id}/reopen',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * List immutable audit revisions for a day close (requires sales.day_close.read)
+ */
+export const listDayCloseRevisions = <ThrowOnError extends boolean = false>(options: Options<ListDayCloseRevisionsData, ThrowOnError>): RequestResult<ListDayCloseRevisionsResponses, ListDayCloseRevisionsErrors, ThrowOnError> => (options.client ?? client).get<ListDayCloseRevisionsResponses, ListDayCloseRevisionsErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/sales/day-closes/{id}/revisions',
     ...options
 });
