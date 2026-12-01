@@ -13,8 +13,8 @@ import (
 func TestMigration00071AssignmentLimitsAndDown(t *testing.T) {
 	db := testutil.OpenPostgres(t)
 	configureGoose(t)
-	if err := goose.UpTo(db, ".", 68); err != nil {
-		t.Fatalf("migrate up to 68: %v", err)
+	if err := goose.UpTo(db, ".", 70); err != nil {
+		t.Fatalf("migrate up to 70: %v", err)
 	}
 
 	ctx := context.Background()
@@ -44,15 +44,15 @@ func TestMigration00071AssignmentLimitsAndDown(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := Up(db); err != nil {
-		t.Fatalf("Up() to 71: %v", err)
+	if err := goose.UpTo(db, ".", 71); err != nil {
+		t.Fatalf("UpTo(71): %v", err)
 	}
 	version, err := latestVersion()
 	if err != nil {
 		t.Fatal(err)
 	}
-	if version != 71 {
-		t.Fatalf("latestVersion() = %d, want 71", version)
+	if version < 71 {
+		t.Fatalf("latestVersion() = %d, want >= 71", version)
 	}
 
 	checkTx, err := db.BeginTx(ctx, nil)
@@ -88,8 +88,8 @@ func TestMigration00071AssignmentLimitsAndDown(t *testing.T) {
 	_ = checkTx.Rollback()
 
 	// Down must cleanly remove columns and index.
-	if err := goose.DownTo(db, ".", 68); err != nil {
-		t.Fatalf("DownTo(68): %v", err)
+	if err := goose.DownTo(db, ".", 70); err != nil {
+		t.Fatalf("DownTo(70): %v", err)
 	}
 	var colCount int
 	if err := db.QueryRowContext(ctx, `
@@ -101,7 +101,7 @@ func TestMigration00071AssignmentLimitsAndDown(t *testing.T) {
 		t.Fatal(err)
 	}
 	if colCount != 0 {
-		t.Fatalf("remaining columns after DownTo(68) = %d, want 0", colCount)
+		t.Fatalf("remaining columns after DownTo(70) = %d, want 0", colCount)
 	}
 
 	// Re-apply Up so test DB finishes clean.

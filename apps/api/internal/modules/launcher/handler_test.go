@@ -190,8 +190,8 @@ func TestModulesListShowsStateAndWhoCanManage(t *testing.T) {
 		t.Fatalf("staff can_manage = %v, want false", body["can_manage"])
 	}
 	modules, ok := body["modules"].([]any)
-	if !ok || len(modules) != 3 {
-		t.Fatalf("modules = %v, want three entries", body["modules"])
+	if !ok || len(modules) != 4 {
+		t.Fatalf("modules = %v, want four entries", body["modules"])
 	}
 	first := modules[0].(map[string]any)
 	if first["key"] != "inventory" || first["state"] != entitlements.StateEnabled || first["request"] != nil {
