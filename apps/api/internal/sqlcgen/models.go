@@ -140,6 +140,19 @@ type PartiesPartyRole struct {
 	CreatedAt time.Time
 }
 
+type SalesChannel struct {
+	ID                    uuid.UUID
+	OrgID                 uuid.UUID
+	Kind                  string
+	Name                  string
+	PartyID               uuid.NullUUID
+	CommissionBasisPoints sql.NullInt32
+	SettlementDelayDays   sql.NullInt32
+	IsActive              bool
+	CreatedAt             time.Time
+	UpdatedAt             time.Time
+}
+
 type StructureSite struct {
 	ID        uuid.UUID
 	OrgID     uuid.UUID

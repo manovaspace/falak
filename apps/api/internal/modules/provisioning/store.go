@@ -13,6 +13,7 @@ import (
 	"github.com/manovaspace/falak/apps/api/internal/modules/entitlements"
 	"github.com/manovaspace/falak/apps/api/internal/modules/expenses"
 	"github.com/manovaspace/falak/apps/api/internal/modules/identity"
+	"github.com/manovaspace/falak/apps/api/internal/modules/sales"
 	"github.com/manovaspace/falak/apps/api/internal/modules/structure"
 	"github.com/manovaspace/falak/apps/api/internal/platform/database"
 	"github.com/manovaspace/falak/apps/api/internal/sqlcgen"
@@ -144,6 +145,9 @@ func (s *Store) ProvisionOrgWithMetadataCreated(ctx context.Context, orgID uuid.
 	}
 	if err := expenses.EnsureRestaurantTemplateTx(orgCtx, tx, orgID); err != nil {
 		return false, fmt.Errorf("seed restaurant categories: %w", err)
+	}
+	if err := sales.EnsureRestaurantTemplateTx(orgCtx, tx, orgID); err != nil {
+		return false, fmt.Errorf("seed restaurant sales channels: %w", err)
 	}
 	var wasInserted bool
 	err = tx.QueryRowContext(orgCtx, `

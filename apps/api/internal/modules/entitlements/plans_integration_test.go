@@ -39,8 +39,8 @@ func TestMigrationSeedsPilotPlanAndSubscribesExistingOrganizations(t *testing.T)
 	if err != nil {
 		t.Fatalf("get pilot: %v", err)
 	}
-	if len(plan.Modules) != 3 || !plan.Active {
-		t.Fatalf("pilot = %+v, want all three modules and active", plan)
+	if len(plan.Modules) != 4 || !plan.Active {
+		t.Fatalf("pilot = %+v, want all four modules and active", plan)
 	}
 	if plan.Limits.Seats != nil || plan.Limits.ActiveItems != nil || plan.Limits.ExpensesPerMonth != nil || plan.Limits.StorageBytes != nil {
 		t.Fatalf("pilot limits = %+v, want all unlimited", plan.Limits)

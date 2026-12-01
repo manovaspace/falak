@@ -20,7 +20,7 @@ import (
 // and grants the same privileges on the new name; the list must match the schema
 // lists in 00037 and 00050 as they stand after the rename.
 var runtimeGrantSchemas = []string{
-	"expenses", "inventory", "identity", "entitlements", "provisioning", "branding", "metering", "people", "structure", "parties", "rates",
+	"expenses", "inventory", "identity", "entitlements", "provisioning", "branding", "metering", "people", "structure", "parties", "rates", "sales",
 }
 
 // runtimeReadOnlyTables are the tables the runtime role only reads. 00039 grants

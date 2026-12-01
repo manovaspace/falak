@@ -20,13 +20,15 @@ const (
 	// ModulePeople is payroll and KPI records. It is a subscription of its own
 	// and is not part of DEFAULT_MODULES.
 	ModulePeople Module = "people"
+	// ModuleSales is sales channels, payment methods and day close.
+	ModuleSales Module = "sales"
 )
 
 // ErrUnknownModule is returned when an operator names a module this build does
 // not know.
 var ErrUnknownModule = errors.New("unknown module")
 
-var knownModules = []Module{ModuleInventory, ModuleFinance, ModulePeople}
+var knownModules = []Module{ModuleInventory, ModuleFinance, ModulePeople, ModuleSales}
 
 // Entitlements answers whether one organization has one module enabled. The
 // first strategy is in-process; an HTTP strategy waits until a split service
