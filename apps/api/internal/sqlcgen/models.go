@@ -139,7 +139,6 @@ type PartiesPartyRole struct {
 	Until     sql.NullTime
 	CreatedAt time.Time
 }
-
 type SalesChannel struct {
 	ID                    uuid.UUID
 	OrgID                 uuid.UUID
@@ -151,14 +150,4 @@ type SalesChannel struct {
 	IsActive              bool
 	CreatedAt             time.Time
 	UpdatedAt             time.Time
-}
-
-type StructureSite struct {
-	ID        uuid.UUID
-	OrgID     uuid.UUID
-	Name      string
-	Type      string
-	Active    bool
-	CreatedAt time.Time
-	UpdatedAt time.Time
 }
