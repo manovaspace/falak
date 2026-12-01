@@ -18,8 +18,8 @@ func TestLatestVersionIncludesCurrentModuleMigrations(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if version != 72 {
-		t.Fatalf("latestVersion() = %d, want 72", version)
+	if version != 74 {
+		t.Fatalf("latestVersion() = %d, want 74", version)
 	}
 }
 

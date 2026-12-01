@@ -152,3 +152,44 @@ type SalesChannel struct {
 	CreatedAt             time.Time
 	UpdatedAt             time.Time
 }
+
+type SalesDayClose struct {
+	ID                uuid.UUID
+	OrgID             uuid.UUID
+	SiteID            uuid.UUID
+	BusinessDate      time.Time
+	Status            string
+	Version           int32
+	Notes             sql.NullString
+	ClosedAt          sql.NullTime
+	ClosedBySubject   sql.NullString
+	ReopenedAt        sql.NullTime
+	ReopenedBySubject sql.NullString
+	ReopenReason      sql.NullString
+	CreatedBySubject  string
+	CreatedAt         time.Time
+	UpdatedAt         time.Time
+}
+
+type SalesDayCloseLine struct {
+	ID            uuid.UUID
+	OrgID         uuid.UUID
+	DayCloseID    uuid.UUID
+	ChannelID     uuid.NullUUID
+	PaymentMethod string
+	AmountMinor   int64
+	OrderCount    sql.NullInt32
+	Position      int32
+	CreatedAt     time.Time
+}
+
+type SalesPaymentMethodAccount struct {
+	ID             uuid.UUID
+	OrgID          uuid.UUID
+	SiteID         uuid.UUID
+	PaymentMethod  string
+	ChannelID      uuid.NullUUID
+	MoneyAccountID uuid.UUID
+	CreatedAt      time.Time
+	UpdatedAt      time.Time
+}
