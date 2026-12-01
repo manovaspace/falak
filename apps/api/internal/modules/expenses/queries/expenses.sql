@@ -27,8 +27,50 @@ SELECT is_active FROM expenses.expense_categories WHERE org_id=$1 AND id=$2;
 SELECT name_fa,name_en FROM expenses.expense_categories WHERE org_id=$1 AND id=$2;
 
 -- name: InsertExpense :exec
-INSERT INTO expenses.expenses(id,org_id,type,title,category_id,currency_code,denomination_code,entered_amount,amount_minor_units,quantity,quantity_unit,notes,purchase_at,uploader_subject,original_filename,media_type,file_size,object_key,due_on,extras,account_id,provider_id,counterparty_party_id,site_id,record_status,posted_at)
-VALUES($1,$2,'out',$3,$4,'IRR','toman',$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,'posted',now());
+INSERT INTO expenses.expenses(id,org_id,type,title,category_id,currency_code,denomination_code,entered_amount,amount_minor_units,quantity,quantity_unit,notes,purchase_at,uploader_subject,due_on,extras,account_id,provider_id,counterparty_party_id,site_id,record_status,posted_at)
+VALUES($1,$2,'out',$3,$4,'IRR','toman',$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,'posted',now());
+
+-- name: ListAttachmentsByOwner :many
+SELECT id,owner_type,owner_id,kind,caption,object_key,original_filename,media_type,size_bytes,sha256,position,created_at,created_by_subject
+FROM expenses.attachments
+WHERE org_id=$1 AND owner_type=$2 AND owner_id=$3 AND removed_at IS NULL
+ORDER BY position ASC, created_at ASC, id ASC;
+
+-- name: ListAttachmentsByOwners :many
+SELECT id,owner_type,owner_id,kind,caption,object_key,original_filename,media_type,size_bytes,sha256,position,created_at,created_by_subject
+FROM expenses.attachments
+WHERE org_id=$1 AND owner_type=$2 AND owner_id = ANY(string_to_array(NULLIF(sqlc.arg(owner_ids_csv)::text, ''), ',')::uuid[]) AND removed_at IS NULL
+ORDER BY position ASC, created_at ASC, id ASC;
+
+-- name: GetAttachment :one
+SELECT id,owner_type,owner_id,kind,caption,object_key,original_filename,media_type,size_bytes,sha256,position,created_at,created_by_subject
+FROM expenses.attachments
+WHERE org_id=$1 AND owner_type=$2 AND owner_id=$3 AND id=$4 AND removed_at IS NULL;
+
+-- name: CountActiveAttachmentsByOwner :one
+SELECT COUNT(*)::int
+FROM expenses.attachments
+WHERE org_id=$1 AND owner_type=$2 AND owner_id=$3 AND removed_at IS NULL;
+
+-- name: InsertAttachment :one
+INSERT INTO expenses.attachments(id,org_id,owner_type,owner_id,kind,caption,object_key,original_filename,media_type,size_bytes,sha256,position,created_by_subject)
+VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)
+RETURNING id,owner_type,owner_id,kind,caption,object_key,original_filename,media_type,size_bytes,sha256,position,created_at,created_by_subject;
+
+-- name: SoftRemoveAttachment :execrows
+UPDATE expenses.attachments
+SET removed_at=now(), removed_by_subject=$5
+WHERE org_id=$1 AND owner_type=$2 AND owner_id=$3 AND id=$4 AND removed_at IS NULL;
+
+-- name: HardDeleteAttachment :one
+DELETE FROM expenses.attachments
+WHERE org_id=$1 AND owner_type=$2 AND owner_id=$3 AND id=$4 AND removed_at IS NULL
+RETURNING object_key;
+
+-- name: ListAttachmentObjectKeysByOwner :many
+SELECT object_key
+FROM expenses.attachments
+WHERE org_id=$1 AND owner_type=$2 AND owner_id=$3;
 
 -- Accounts and providers are organization reference lists. Search uses the
 -- same search_norm normalisation as the expense list; the store escapes LIKE

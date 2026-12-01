@@ -494,6 +494,135 @@
         ],
         "type": "object"
       },
+      "Attachment": {
+        "properties": {
+          "caption": {
+            "maxLength": 500,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "created_by_subject": {
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "receipt",
+              "other"
+            ],
+            "type": "string"
+          },
+          "media_type": {
+            "type": "string"
+          },
+          "original_filename": {
+            "type": "string"
+          },
+          "owner_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "owner_type": {
+            "enum": [
+              "entry"
+            ],
+            "type": "string"
+          },
+          "position": {
+            "type": "integer"
+          },
+          "sha256": {
+            "pattern": "^[0-9a-f]{64}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "size_bytes": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "owner_type",
+          "owner_id",
+          "kind",
+          "caption",
+          "original_filename",
+          "media_type",
+          "size_bytes",
+          "sha256",
+          "position",
+          "created_at",
+          "created_by_subject"
+        ],
+        "type": "object"
+      },
+      "AttachmentMultipartInput": {
+        "properties": {
+          "caption": {
+            "maxLength": 500,
+            "type": "string"
+          },
+          "file": {
+            "format": "binary",
+            "type": "string"
+          },
+          "kind": {
+            "default": "receipt",
+            "enum": [
+              "receipt",
+              "other"
+            ],
+            "type": "string"
+          },
+          "position": {
+            "default": 0,
+            "type": "integer"
+          },
+          "sha256": {
+            "pattern": "^[0-9a-fA-F]{64}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "type": "object"
+      },
+      "AttachmentUpdateInput": {
+        "properties": {
+          "caption": {
+            "maxLength": 500,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "kind": {
+            "enum": [
+              "receipt",
+              "other"
+            ],
+            "type": "string"
+          },
+          "position": {
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
       "Branding": {
         "properties": {
           "accent": {
@@ -901,6 +1030,17 @@
           "amount_remaining_units": {
             "type": "string"
           },
+          "attachment_count": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "attachments": {
+            "description": "Ordered non-removed attachments; omitted from list rows",
+            "items": {
+              "$ref": "#/components/schemas/Attachment"
+            },
+            "type": "array"
+          },
           "category_id": {
             "format": "uuid",
             "type": [
@@ -965,6 +1105,9 @@
               "integer",
               "null"
             ]
+          },
+          "has_receipt": {
+            "type": "boolean"
           },
           "id": {
             "format": "uuid",
@@ -1225,6 +1368,8 @@
           "recorded_by_name",
           "uploader_subject",
           "uploader_name",
+          "attachment_count",
+          "has_receipt",
           "recorded_at",
           "created_at"
         ],
@@ -1756,6 +1901,9 @@
               "asset_required",
               "asset_too_large",
               "assignment_not_found",
+              "attachment_checksum_mismatch",
+              "attachment_limit_reached",
+              "attachment_not_found",
               "authentication_required",
               "branding_asset_not_found",
               "category_inactive",
@@ -2037,6 +2185,17 @@
           "amount_minor_units": {
             "type": "string"
           },
+          "attachment_count": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "attachments": {
+            "description": "Ordered non-removed attachments; omitted from list rows",
+            "items": {
+              "$ref": "#/components/schemas/Attachment"
+            },
+            "type": "array"
+          },
           "category_id": {
             "format": "uuid",
             "type": "string"
@@ -2082,6 +2241,9 @@
               "null"
             ]
           },
+          "has_receipt": {
+            "type": "boolean"
+          },
           "id": {
             "format": "uuid",
             "type": "string"
@@ -2110,7 +2272,7 @@
             ]
           },
           "original_filename": {
-            "description": "Null when the expense has no photo",
+            "description": "Null when the expense has no attachment",
             "type": [
               "string",
               "null"
@@ -2271,6 +2433,8 @@
           "original_filename",
           "media_type",
           "file_size",
+          "attachment_count",
+          "has_receipt",
           "created_at"
         ],
         "type": "object"
@@ -2438,6 +2602,16 @@
               "null"
             ]
           },
+          "attachment_count": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "attachments": {
+            "items": {
+              "$ref": "#/components/schemas/Attachment"
+            },
+            "type": "array"
+          },
           "category_id": {
             "format": "uuid",
             "type": [
@@ -2492,6 +2666,9 @@
               "integer",
               "null"
             ]
+          },
+          "has_receipt": {
+            "type": "boolean"
           },
           "id": {
             "format": "uuid",
@@ -2659,6 +2836,9 @@
           "original_filename",
           "media_type",
           "file_size",
+          "attachments",
+          "attachment_count",
+          "has_receipt",
           "stale",
           "is_older_than_30_days",
           "created_at",
@@ -10356,6 +10536,14 @@
             }
           },
           {
+            "description": "Filter by presence of at least one non-removed kind=receipt attachment",
+            "in": "query",
+            "name": "has_receipt",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
             "$ref": "#/components/parameters/From"
           },
           {
@@ -10562,6 +10750,218 @@
         },
         "summary": "Update a posted money entry (expected_version required; type immutable)"
       }
+    },
+    "/api/v1/entries/{id}/attachments": {
+      "parameters": [
+        {
+          "in": "path",
+          "name": "id",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "type": "string"
+          }
+        }
+      ],
+      "post": {
+        "operationId": "addEntryAttachment",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/AttachmentMultipartInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Attachment"
+                }
+              }
+            },
+            "description": "Attachment created"
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Invalid file",
+            "hidden attachment toggle": null,
+            "or sha256 mismatch": null
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "closed period": null,
+            "description": "Missing permission",
+            "or storage limit reached": null,
+            "site scope": null
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Entry not found"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Entry is voided or attachment limit reached"
+          },
+          "413": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "File too large"
+          },
+          "415": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Unsupported file type"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Attach a file to a money entry (max 20 non-removed per entry; does not bump entry version)"
+      }
+    },
+    "/api/v1/entries/{id}/attachments/{attachmentId}": {
+      "delete": {
+        "operationId": "deleteEntryAttachment",
+        "responses": {
+          "204": {
+            "description": "Attachment soft-removed"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Missing permission or closed period"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Entry or attachment not found"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Entry is voided"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Soft-remove an attachment from a posted entry (retains stored file for audit/storage metering)"
+      },
+      "parameters": [
+        {
+          "in": "path",
+          "name": "id",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        {
+          "in": "path",
+          "name": "attachmentId",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "type": "string"
+          }
+        }
+      ],
+      "patch": {
+        "operationId": "updateEntryAttachment",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AttachmentUpdateInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Attachment"
+                }
+              }
+            },
+            "description": "Updated attachment"
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Invalid ID or body"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Missing permission or closed period"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Entry or attachment not found"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Entry is voided"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Update caption, kind, or position of an entry attachment (does not create a revision)"
+      }
+    },
+    "/api/v1/entries/{id}/attachments/{attachmentId}/file": {
+      "get": {
+        "operationId": "downloadEntryAttachment",
+        "responses": {
+          "200": {
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Attachment bytes"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Missing read permission"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Entry or attachment not found"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Download one attachment file from a money entry"
+      },
+      "parameters": [
+        {
+          "in": "path",
+          "name": "id",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        {
+          "in": "path",
+          "name": "attachmentId",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "type": "string"
+          }
+        }
+      ]
     },
     "/api/v1/entries/{id}/void": {
       "parameters": [
@@ -11184,6 +11584,207 @@
         },
         "summary": "Update an expense draft with partial data or attachment replacement (author or manager)"
       }
+    },
+    "/api/v1/expenses/drafts/{id}/attachments": {
+      "parameters": [
+        {
+          "in": "path",
+          "name": "id",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "type": "string"
+          }
+        }
+      ],
+      "post": {
+        "operationId": "addExpenseDraftAttachment",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/AttachmentMultipartInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Attachment"
+                }
+              }
+            },
+            "description": "Attachment created"
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Invalid file",
+            "hidden attachment toggle": null,
+            "or sha256 mismatch": null
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Forbidden for non-author or storage limit reached"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Draft not found"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Attachment limit reached"
+          },
+          "413": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "File too large"
+          },
+          "415": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Unsupported file type"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Attach a file to an expense draft (max 20 non-removed per draft)"
+      }
+    },
+    "/api/v1/expenses/drafts/{id}/attachments/{attachmentId}": {
+      "delete": {
+        "operationId": "deleteExpenseDraftAttachment",
+        "responses": {
+          "204": {
+            "description": "Draft attachment deleted"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Forbidden for non-author without finance.entries.write"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Draft or attachment not found"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Hard-delete an attachment from an expense draft and best-effort delete its stored object"
+      },
+      "parameters": [
+        {
+          "in": "path",
+          "name": "id",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        {
+          "in": "path",
+          "name": "attachmentId",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "type": "string"
+          }
+        }
+      ],
+      "patch": {
+        "operationId": "updateExpenseDraftAttachment",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AttachmentUpdateInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Attachment"
+                }
+              }
+            },
+            "description": "Updated attachment"
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Invalid ID or body"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Forbidden for non-author without finance.entries.write"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Draft or attachment not found"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Update caption, kind, or position of an expense draft attachment"
+      }
+    },
+    "/api/v1/expenses/drafts/{id}/attachments/{attachmentId}/file": {
+      "get": {
+        "operationId": "downloadExpenseDraftAttachment",
+        "responses": {
+          "200": {
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Draft attachment bytes"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Forbidden for non-author without finance.entries.read"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Draft or attachment not found"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Download one attachment file from an expense draft"
+      },
+      "parameters": [
+        {
+          "in": "path",
+          "name": "id",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        {
+          "in": "path",
+          "name": "attachmentId",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "type": "string"
+          }
+        }
+      ]
     },
     "/api/v1/expenses/drafts/{id}/file": {
       "get": {

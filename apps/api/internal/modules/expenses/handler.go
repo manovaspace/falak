@@ -82,6 +82,9 @@ type Expense struct {
 	OriginalFilename         *string        `json:"original_filename"`
 	MediaType                *string        `json:"media_type"`
 	FileSize                 *int64         `json:"file_size"`
+	Attachments              []Attachment   `json:"attachments,omitzero"`
+	AttachmentCount          int            `json:"attachment_count"`
+	HasReceipt               bool           `json:"has_receipt"`
 	CreatedAt                time.Time      `json:"created_at"`
 	VoidedAt                 *time.Time     `json:"voided_at,omitempty"`
 	VoidedBySubject          *string        `json:"voided_by_subject,omitempty"`
@@ -121,6 +124,10 @@ func (h Handler) RegisterRoutes(api fiber.Router) {
 
 	api.Get("/entries", listRead, h.listEntries)
 	api.Post("/entries", write, h.createEntry)
+	api.Post("/entries/:id/attachments", write, h.addEntryAttachment)
+	api.Patch("/entries/:id/attachments/:attachmentId", write, h.updateEntryAttachment)
+	api.Delete("/entries/:id/attachments/:attachmentId", write, h.deleteEntryAttachment)
+	api.Get("/entries/:id/attachments/:attachmentId/file", read, h.downloadEntryAttachment)
 	api.Get("/entries/:id", read, h.getEntry)
 	api.Put("/entries/:id", write, h.updateEntry)
 	api.Patch("/entries/:id", write, h.updateEntry)
@@ -146,6 +153,10 @@ func (h Handler) RegisterRoutes(api fiber.Router) {
 	api.Get("/expenses/export.csv", exportCSV, h.exportCSV)
 	api.Post("/expenses/drafts", write, h.createDraft)
 	api.Get("/expenses/drafts", read, h.listDrafts)
+	api.Post("/expenses/drafts/:id/attachments", write, h.addDraftAttachment)
+	api.Patch("/expenses/drafts/:id/attachments/:attachmentId", write, h.updateDraftAttachment)
+	api.Delete("/expenses/drafts/:id/attachments/:attachmentId", write, h.deleteDraftAttachment)
+	api.Get("/expenses/drafts/:id/attachments/:attachmentId/file", read, h.downloadDraftAttachment)
 	api.Get("/expenses/drafts/:id/file", read, h.downloadDraftFile)
 	api.Get("/expenses/drafts/:id", read, h.getDraft)
 	api.Put("/expenses/drafts/:id", write, h.updateDraft)
@@ -481,6 +492,38 @@ func likeEscaped(value string) string {
 	return strings.NewReplacer(`\`, `\\`, "%", `\%`, "_", `\_`).Replace(value)
 }
 
+func buildExpenseSearchFilter(value string, args []any) (string, []any, string, error) {
+	if len(value) > 200 {
+		return "", nil, "", apierr.New(fiber.StatusBadRequest, apierr.InvalidQuery, "q must be at most 200 characters")
+	}
+	// Escape LIKE metacharacters before the database normalises the term, so
+	// a literal % or _ in the search stays literal.
+	nextArgs := append(append([]any{}, args...), likeEscaped(value))
+	normalized := fmt.Sprintf("search_norm($%d)", len(nextArgs))
+	starts := func(column string) string {
+		return "search_norm(" + column + ") LIKE " + normalized + " || '%'"
+	}
+	contains := func(column string) string {
+		return "search_norm(" + column + ") LIKE '%' || " + normalized + " || '%'"
+	}
+	fuzzy := func(column string) string {
+		return "(search_norm(" + column + ") % " + normalized + " AND similarity(search_norm(" + column + "), " + normalized + ") > 0.3)"
+	}
+	attMatch := func(pred func(string) string) string {
+		return "EXISTS (SELECT 1 FROM expenses.attachments att_q WHERE att_q.org_id=r.org_id AND att_q.owner_type='entry' AND att_q.owner_id=r.id AND att_q.removed_at IS NULL AND (" +
+			pred("att_q.original_filename") + " OR " + pred("att_q.caption") + "))"
+	}
+	condition := "(" + starts("r.title") + " OR " + starts("r.notes") + " OR " + attMatch(starts) +
+		" OR " + contains("r.title") + " OR " + contains("r.notes") + " OR " + attMatch(contains) +
+		" OR " + fuzzy("r.title") + " OR " + fuzzy("r.notes") + " OR " + attMatch(fuzzy) + ")"
+	// Prefix beats contains, which beats a fuzzy hit; ties fall through to
+	// the purchase date in the list query.
+	rank := "CASE WHEN " + starts("r.title") + " OR " + starts("r.notes") + " OR " + attMatch(starts) +
+		" THEN 0 WHEN " + contains("r.title") + " OR " + contains("r.notes") + " OR " + attMatch(contains) +
+		" THEN 1 ELSE 2 END"
+	return condition, nextArgs, rank, nil
+}
+
 func expenseFilters(c fiber.Ctx) (string, []any, string, error) {
 	conditions := make([]string, 0, 6)
 	args := make([]any, 0, 6)
@@ -490,30 +533,13 @@ func expenseFilters(c fiber.Ctx) (string, []any, string, error) {
 		conditions = append(conditions, fmt.Sprintf(condition, len(args)))
 	}
 	if value := strings.TrimSpace(c.Query("q")); value != "" {
-		if len(value) > 200 {
-			return "", nil, "", apierr.New(fiber.StatusBadRequest, apierr.InvalidQuery, "q must be at most 200 characters")
+		cond, nextArgs, searchRank, err := buildExpenseSearchFilter(value, args)
+		if err != nil {
+			return "", nil, "", err
 		}
-		// Escape LIKE metacharacters before the database normalises the term, so
-		// a literal % or _ in the search stays literal.
-		args = append(args, likeEscaped(value))
-		normalized := fmt.Sprintf("search_norm($%d)", len(args))
-		starts := func(column string) string {
-			return "search_norm(" + column + ") LIKE " + normalized + " || '%'"
-		}
-		contains := func(column string) string {
-			return "search_norm(" + column + ") LIKE '%' || " + normalized + " || '%'"
-		}
-		fuzzy := func(column string) string {
-			return "(search_norm(" + column + ") % " + normalized + " AND similarity(search_norm(" + column + "), " + normalized + ") > 0.3)"
-		}
-		conditions = append(conditions, "("+starts("r.title")+" OR "+starts("r.notes")+" OR "+starts("r.original_filename")+
-			" OR "+contains("r.title")+" OR "+contains("r.notes")+" OR "+contains("r.original_filename")+
-			" OR "+fuzzy("r.title")+" OR "+fuzzy("r.notes")+" OR "+fuzzy("r.original_filename")+")")
-		// Prefix beats contains, which beats a fuzzy hit; ties fall through to
-		// the purchase date in the list query.
-		rank = "CASE WHEN " + starts("r.title") + " OR " + starts("r.notes") + " OR " + starts("r.original_filename") +
-			" THEN 0 WHEN " + contains("r.title") + " OR " + contains("r.notes") + " OR " + contains("r.original_filename") +
-			" THEN 1 ELSE 2 END"
+		args = nextArgs
+		conditions = append(conditions, cond)
+		rank = searchRank
 	}
 	if value := strings.TrimSpace(c.Query("status")); value != "" {
 		// Status is derived from the ledger with the same rules as
@@ -707,6 +733,12 @@ func paymentError(err error, fallback string) error {
 		return apierr.New(fiber.StatusForbidden, apierr.PeriodClosed, err.Error())
 	case errors.Is(err, ErrRevisionNotFound):
 		return apierr.New(fiber.StatusNotFound, apierr.ExpenseRevisionNotFound, err.Error())
+	case errors.Is(err, ErrAttachmentNotFound):
+		return apierr.New(fiber.StatusNotFound, apierr.AttachmentNotFound, err.Error())
+	case errors.Is(err, ErrAttachmentLimitReached):
+		return apierr.New(fiber.StatusConflict, apierr.AttachmentLimitReached, err.Error())
+	case errors.Is(err, ErrAttachmentChecksumMismatch):
+		return apierr.New(fiber.StatusBadRequest, apierr.AttachmentChecksumMismatch, err.Error())
 	case errors.Is(err, errExpenseAccountRequired):
 		return apierr.New(fiber.StatusBadRequest, apierr.PaymentAccountRequired, err.Error())
 	case errors.Is(err, ErrPaymentNotFound):
@@ -1021,7 +1053,7 @@ func (h Handler) update(c fiber.Ctx) error {
 		Counterparty: effectiveProvider,
 		Site:         effectiveSite,
 		ItemLines:    len(lines) > 0,
-		Attachment:   current.OriginalFilename != nil && *current.OriginalFilename != "",
+		Attachment:   current.AttachmentCount > 0,
 	}
 	set := CoreFieldPresence{
 		Counterparty: setProvider && providerID != nil,

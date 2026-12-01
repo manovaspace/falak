@@ -189,17 +189,18 @@ func (a *ExpenseCreationApplication) Create(ctx context.Context, input CreateExp
 	if key != "" {
 		creationKey, creationHash = &key, &requestHash
 	}
-	var storedKey, filename, mediaType *string
+	var storedKey, filename, mediaType, sha256Sum *string
 	var fileSize *int64
 	if hasFile {
 		name := cleanFilename(input.OriginalFilename)
 		size := int64(len(input.Contents))
+		sum := sha256Hex(input.Contents)
 		// The storage limit is checked before the object is written, so a
 		// refused upload leaves nothing behind.
 		if err := a.store.AdmitStorage(ctx, size); err != nil {
 			return Expense{}, err
 		}
-		storedKey, filename, mediaType, fileSize = &objectKey, &name, &input.MediaType, &size
+		storedKey, filename, mediaType, fileSize, sha256Sum = &objectKey, &name, &input.MediaType, &size, &sum
 		uploaded = true
 		if err := a.objects.Put(ctx, objectKey, bytes.NewReader(input.Contents), size, input.MediaType); err != nil {
 			return Expense{}, errExpenseUpload
@@ -211,7 +212,7 @@ func (a *ExpenseCreationApplication) Create(ctx context.Context, input CreateExp
 		Quantity: input.Quantity, QuantityUnit: input.QuantityUnit, Notes: notes,
 		PurchaseAt: input.PurchaseAt, UploaderSubject: input.UploaderSubject,
 		OriginalFilename: filename, MediaType: mediaType, FileSize: fileSize,
-		ObjectKey: storedKey, DueOn: dueOn, InitialPayment: initialPayment,
+		ObjectKey: storedKey, SHA256: sha256Sum, DueOn: dueOn, InitialPayment: initialPayment,
 		AccountID: input.AccountID, ProviderID: input.ProviderID, SiteID: input.SiteID,
 		Extras: input.Extras, Lines: input.Lines,
 		CreationKey: creationKey, CreationHash: creationHash,

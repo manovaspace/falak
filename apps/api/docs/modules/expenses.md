@@ -435,6 +435,47 @@ full-amount allocations, keeping `expense_payments` frozen and unread.
   endpoint now requires `finance.payments.void` and refuses with `409
   payment_has_other_allocations` when the payment spans multiple entries.
 
+## Multi-file captioned attachments and «no receipt» (`00067_finance_attachments.sql`)
+
+Money doc §0 #26, §5, and §26 replace the single-file columns on
+`expenses.expenses` with a multi-file `expenses.attachments` table (`entry`
+owners today, schema-ready for future `owner_type` values such as `cheque`),
+ordered by `(position ASC, created_at ASC)`:
+
+- **Generated `entry_id` FK:** `entry_id` is a `GENERATED ALWAYS AS (CASE WHEN owner_type = 'entry' THEN owner_id END) STORED`
+  column with `FOREIGN KEY (org_id, entry_id) REFERENCES expenses.expenses (org_id, id) ON DELETE CASCADE`,
+  so deleting a draft cascades to its attachment rows without triggers.
+- **Draft vs. posted vs. void lifecycle:** Drafts (`record_status = 'draft'`)
+  hard-delete attachment rows and best-effort delete stored objects on both
+  `DELETE .../attachments/:attachmentId` and `DELETE /api/v1/expenses/drafts/:id`.
+  Posted entries (`record_status = 'posted'`) soft-remove via `removed_at` /
+  `removed_by_subject` and keep stored objects in place for audit. Void entries
+  (`record_status = 'void'`) reject attachment mutations with `409 expense_voided`.
+  Attachment mutations never bump `expenses.expenses.version` and never create
+  revisions (`RestoreRevision` leaves attachments untouched per ADR-083).
+- **Per-entry limit, checksum & search:** At most `20` non-removed attachments
+  are allowed per owner (`409 attachment_limit_reached`). Upload computes
+  lowercase hex `sha256` on the server and verifies an optional client-supplied
+  `sha256` form field (`400 attachment_checksum_mismatch`). Caption (max 500
+  chars, `kind` in `receipt | other`, `position` integer) and `original_filename`
+  carry normalized trigram indexes (`search_norm(...)`), and `q=` search matches
+  non-removed attachments.
+- **«No receipt» signal & category toggle:** Entries, expenses, and drafts
+  expose `attachment_count` (all non-removed attachments) and `has_receipt`
+  (whether any non-removed attachment has `kind = 'receipt'`). `GET /api/v1/entries`
+  supports `has_receipt=true|false`. Category core toggle `attachment` hides
+  attachment uploads (`400 expense_core_field_hidden`) when `hidden`, and enforces
+  at least one non-removed attachment (`400 expense_core_field_required`) on
+  draft post and legacy expense creation when `required`.
+- **Plan storage meter & legacy compatibility:** `StorageBytesUsage` sums
+  `size_bytes` across `expenses.attachments` (including soft-removed rows whose
+  objects remain retained); `AdmitStorage` checks before object `Put` and
+  `AdmitTx` enforces `MeterStorageBytes` inside the DB transaction. Legacy
+  `original_filename`, `media_type`, `file_size`, and `/file` download mirror
+  the first non-removed attachment by `(position, created_at)`. Error codes
+  added: `attachment_not_found`, `attachment_limit_reached`, and
+  `attachment_checksum_mismatch`.
+
 ## Export
 
 `expenses.export` protects UTF-8 CSV. The export uses stable headers, UTC

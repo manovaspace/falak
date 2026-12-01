@@ -77,6 +77,25 @@ func (q *Queries) AccountExpenseSummary(ctx context.Context, arg AccountExpenseS
 	return i, err
 }
 
+const countActiveAttachmentsByOwner = `-- name: CountActiveAttachmentsByOwner :one
+SELECT COUNT(*)::int
+FROM expenses.attachments
+WHERE org_id=$1 AND owner_type=$2 AND owner_id=$3 AND removed_at IS NULL
+`
+
+type CountActiveAttachmentsByOwnerParams struct {
+	OrgID     uuid.UUID
+	OwnerType string
+	OwnerID   uuid.UUID
+}
+
+func (q *Queries) CountActiveAttachmentsByOwner(ctx context.Context, arg CountActiveAttachmentsByOwnerParams) (int32, error) {
+	row := q.db.QueryRowContext(ctx, countActiveAttachmentsByOwner, arg.OrgID, arg.OwnerType, arg.OwnerID)
+	var column_1 int32
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const expenseCategoryActive = `-- name: ExpenseCategoryActive :one
 SELECT is_active FROM expenses.expense_categories WHERE org_id=$1 AND id=$2
 `
@@ -228,6 +247,61 @@ func (q *Queries) GetAccountForUpdate(ctx context.Context, arg GetAccountForUpda
 		&i.IsActive,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const getAttachment = `-- name: GetAttachment :one
+SELECT id,owner_type,owner_id,kind,caption,object_key,original_filename,media_type,size_bytes,sha256,position,created_at,created_by_subject
+FROM expenses.attachments
+WHERE org_id=$1 AND owner_type=$2 AND owner_id=$3 AND id=$4 AND removed_at IS NULL
+`
+
+type GetAttachmentParams struct {
+	OrgID     uuid.UUID
+	OwnerType string
+	OwnerID   uuid.UUID
+	ID        uuid.UUID
+}
+
+type GetAttachmentRow struct {
+	ID               uuid.UUID
+	OwnerType        string
+	OwnerID          uuid.UUID
+	Kind             string
+	Caption          sql.NullString
+	ObjectKey        string
+	OriginalFilename string
+	MediaType        string
+	SizeBytes        int64
+	Sha256           sql.NullString
+	Position         int32
+	CreatedAt        time.Time
+	CreatedBySubject string
+}
+
+func (q *Queries) GetAttachment(ctx context.Context, arg GetAttachmentParams) (GetAttachmentRow, error) {
+	row := q.db.QueryRowContext(ctx, getAttachment,
+		arg.OrgID,
+		arg.OwnerType,
+		arg.OwnerID,
+		arg.ID,
+	)
+	var i GetAttachmentRow
+	err := row.Scan(
+		&i.ID,
+		&i.OwnerType,
+		&i.OwnerID,
+		&i.Kind,
+		&i.Caption,
+		&i.ObjectKey,
+		&i.OriginalFilename,
+		&i.MediaType,
+		&i.SizeBytes,
+		&i.Sha256,
+		&i.Position,
+		&i.CreatedAt,
+		&i.CreatedBySubject,
 	)
 	return i, err
 }
@@ -508,6 +582,31 @@ func (q *Queries) GetProviderForUpdate(ctx context.Context, arg GetProviderForUp
 	return i, err
 }
 
+const hardDeleteAttachment = `-- name: HardDeleteAttachment :one
+DELETE FROM expenses.attachments
+WHERE org_id=$1 AND owner_type=$2 AND owner_id=$3 AND id=$4 AND removed_at IS NULL
+RETURNING object_key
+`
+
+type HardDeleteAttachmentParams struct {
+	OrgID     uuid.UUID
+	OwnerType string
+	OwnerID   uuid.UUID
+	ID        uuid.UUID
+}
+
+func (q *Queries) HardDeleteAttachment(ctx context.Context, arg HardDeleteAttachmentParams) (string, error) {
+	row := q.db.QueryRowContext(ctx, hardDeleteAttachment,
+		arg.OrgID,
+		arg.OwnerType,
+		arg.OwnerID,
+		arg.ID,
+	)
+	var object_key string
+	err := row.Scan(&object_key)
+	return object_key, err
+}
+
 const insertAccount = `-- name: InsertAccount :one
 INSERT INTO expenses.accounts(id,org_id,kind,label,holder_name,holder_subject,holder_party_id,bank_name,account_ref,card_number,currency,is_tip_box,is_active)
 VALUES($1,$2,'bank_card',$3,$4,$5,$6,$7,$8,$9,'IRR',false,$10)
@@ -570,6 +669,79 @@ func (q *Queries) InsertAccount(ctx context.Context, arg InsertAccountParams) (I
 	return i, err
 }
 
+const insertAttachment = `-- name: InsertAttachment :one
+INSERT INTO expenses.attachments(id,org_id,owner_type,owner_id,kind,caption,object_key,original_filename,media_type,size_bytes,sha256,position,created_by_subject)
+VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)
+RETURNING id,owner_type,owner_id,kind,caption,object_key,original_filename,media_type,size_bytes,sha256,position,created_at,created_by_subject
+`
+
+type InsertAttachmentParams struct {
+	ID               uuid.UUID
+	OrgID            uuid.UUID
+	OwnerType        string
+	OwnerID          uuid.UUID
+	Kind             string
+	Caption          sql.NullString
+	ObjectKey        string
+	OriginalFilename string
+	MediaType        string
+	SizeBytes        int64
+	Sha256           sql.NullString
+	Position         int32
+	CreatedBySubject string
+}
+
+type InsertAttachmentRow struct {
+	ID               uuid.UUID
+	OwnerType        string
+	OwnerID          uuid.UUID
+	Kind             string
+	Caption          sql.NullString
+	ObjectKey        string
+	OriginalFilename string
+	MediaType        string
+	SizeBytes        int64
+	Sha256           sql.NullString
+	Position         int32
+	CreatedAt        time.Time
+	CreatedBySubject string
+}
+
+func (q *Queries) InsertAttachment(ctx context.Context, arg InsertAttachmentParams) (InsertAttachmentRow, error) {
+	row := q.db.QueryRowContext(ctx, insertAttachment,
+		arg.ID,
+		arg.OrgID,
+		arg.OwnerType,
+		arg.OwnerID,
+		arg.Kind,
+		arg.Caption,
+		arg.ObjectKey,
+		arg.OriginalFilename,
+		arg.MediaType,
+		arg.SizeBytes,
+		arg.Sha256,
+		arg.Position,
+		arg.CreatedBySubject,
+	)
+	var i InsertAttachmentRow
+	err := row.Scan(
+		&i.ID,
+		&i.OwnerType,
+		&i.OwnerID,
+		&i.Kind,
+		&i.Caption,
+		&i.ObjectKey,
+		&i.OriginalFilename,
+		&i.MediaType,
+		&i.SizeBytes,
+		&i.Sha256,
+		&i.Position,
+		&i.CreatedAt,
+		&i.CreatedBySubject,
+	)
+	return i, err
+}
+
 const insertCategoryAudit = `-- name: InsertCategoryAudit :exec
 INSERT INTO expenses.expense_audit (org_id, actor_subject, action, target_type, target_id, before, after)
 VALUES ($1, $2, $3, 'expense_category', $4, NULLIF($5::text, '')::jsonb, NULLIF($6::text, '')::jsonb)
@@ -597,8 +769,8 @@ func (q *Queries) InsertCategoryAudit(ctx context.Context, arg InsertCategoryAud
 }
 
 const insertExpense = `-- name: InsertExpense :exec
-INSERT INTO expenses.expenses(id,org_id,type,title,category_id,currency_code,denomination_code,entered_amount,amount_minor_units,quantity,quantity_unit,notes,purchase_at,uploader_subject,original_filename,media_type,file_size,object_key,due_on,extras,account_id,provider_id,counterparty_party_id,site_id,record_status,posted_at)
-VALUES($1,$2,'out',$3,$4,'IRR','toman',$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,'posted',now())
+INSERT INTO expenses.expenses(id,org_id,type,title,category_id,currency_code,denomination_code,entered_amount,amount_minor_units,quantity,quantity_unit,notes,purchase_at,uploader_subject,due_on,extras,account_id,provider_id,counterparty_party_id,site_id,record_status,posted_at)
+VALUES($1,$2,'out',$3,$4,'IRR','toman',$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,'posted',now())
 `
 
 type InsertExpenseParams struct {
@@ -613,10 +785,6 @@ type InsertExpenseParams struct {
 	Notes               sql.NullString
 	PurchaseAt          sql.NullTime
 	UploaderSubject     string
-	OriginalFilename    sql.NullString
-	MediaType           sql.NullString
-	FileSize            sql.NullInt64
-	ObjectKey           sql.NullString
 	DueOn               sql.NullTime
 	Extras              json.RawMessage
 	AccountID           uuid.NullUUID
@@ -638,10 +806,6 @@ func (q *Queries) InsertExpense(ctx context.Context, arg InsertExpenseParams) er
 		arg.Notes,
 		arg.PurchaseAt,
 		arg.UploaderSubject,
-		arg.OriginalFilename,
-		arg.MediaType,
-		arg.FileSize,
-		arg.ObjectKey,
 		arg.DueOn,
 		arg.Extras,
 		arg.AccountID,
@@ -1061,6 +1225,173 @@ func (q *Queries) ListAllExpenseCategories(ctx context.Context, orgID uuid.UUID)
 	return items, nil
 }
 
+const listAttachmentObjectKeysByOwner = `-- name: ListAttachmentObjectKeysByOwner :many
+SELECT object_key
+FROM expenses.attachments
+WHERE org_id=$1 AND owner_type=$2 AND owner_id=$3
+`
+
+type ListAttachmentObjectKeysByOwnerParams struct {
+	OrgID     uuid.UUID
+	OwnerType string
+	OwnerID   uuid.UUID
+}
+
+func (q *Queries) ListAttachmentObjectKeysByOwner(ctx context.Context, arg ListAttachmentObjectKeysByOwnerParams) ([]string, error) {
+	rows, err := q.db.QueryContext(ctx, listAttachmentObjectKeysByOwner, arg.OrgID, arg.OwnerType, arg.OwnerID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var object_key string
+		if err := rows.Scan(&object_key); err != nil {
+			return nil, err
+		}
+		items = append(items, object_key)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listAttachmentsByOwner = `-- name: ListAttachmentsByOwner :many
+SELECT id,owner_type,owner_id,kind,caption,object_key,original_filename,media_type,size_bytes,sha256,position,created_at,created_by_subject
+FROM expenses.attachments
+WHERE org_id=$1 AND owner_type=$2 AND owner_id=$3 AND removed_at IS NULL
+ORDER BY position ASC, created_at ASC, id ASC
+`
+
+type ListAttachmentsByOwnerParams struct {
+	OrgID     uuid.UUID
+	OwnerType string
+	OwnerID   uuid.UUID
+}
+
+type ListAttachmentsByOwnerRow struct {
+	ID               uuid.UUID
+	OwnerType        string
+	OwnerID          uuid.UUID
+	Kind             string
+	Caption          sql.NullString
+	ObjectKey        string
+	OriginalFilename string
+	MediaType        string
+	SizeBytes        int64
+	Sha256           sql.NullString
+	Position         int32
+	CreatedAt        time.Time
+	CreatedBySubject string
+}
+
+func (q *Queries) ListAttachmentsByOwner(ctx context.Context, arg ListAttachmentsByOwnerParams) ([]ListAttachmentsByOwnerRow, error) {
+	rows, err := q.db.QueryContext(ctx, listAttachmentsByOwner, arg.OrgID, arg.OwnerType, arg.OwnerID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListAttachmentsByOwnerRow
+	for rows.Next() {
+		var i ListAttachmentsByOwnerRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.OwnerType,
+			&i.OwnerID,
+			&i.Kind,
+			&i.Caption,
+			&i.ObjectKey,
+			&i.OriginalFilename,
+			&i.MediaType,
+			&i.SizeBytes,
+			&i.Sha256,
+			&i.Position,
+			&i.CreatedAt,
+			&i.CreatedBySubject,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listAttachmentsByOwners = `-- name: ListAttachmentsByOwners :many
+SELECT id,owner_type,owner_id,kind,caption,object_key,original_filename,media_type,size_bytes,sha256,position,created_at,created_by_subject
+FROM expenses.attachments
+WHERE org_id=$1 AND owner_type=$2 AND owner_id = ANY(string_to_array(NULLIF($3::text, ''), ',')::uuid[]) AND removed_at IS NULL
+ORDER BY position ASC, created_at ASC, id ASC
+`
+
+type ListAttachmentsByOwnersParams struct {
+	OrgID       uuid.UUID
+	OwnerType   string
+	OwnerIdsCsv string
+}
+
+type ListAttachmentsByOwnersRow struct {
+	ID               uuid.UUID
+	OwnerType        string
+	OwnerID          uuid.UUID
+	Kind             string
+	Caption          sql.NullString
+	ObjectKey        string
+	OriginalFilename string
+	MediaType        string
+	SizeBytes        int64
+	Sha256           sql.NullString
+	Position         int32
+	CreatedAt        time.Time
+	CreatedBySubject string
+}
+
+func (q *Queries) ListAttachmentsByOwners(ctx context.Context, arg ListAttachmentsByOwnersParams) ([]ListAttachmentsByOwnersRow, error) {
+	rows, err := q.db.QueryContext(ctx, listAttachmentsByOwners, arg.OrgID, arg.OwnerType, arg.OwnerIdsCsv)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListAttachmentsByOwnersRow
+	for rows.Next() {
+		var i ListAttachmentsByOwnersRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.OwnerType,
+			&i.OwnerID,
+			&i.Kind,
+			&i.Caption,
+			&i.ObjectKey,
+			&i.OriginalFilename,
+			&i.MediaType,
+			&i.SizeBytes,
+			&i.Sha256,
+			&i.Position,
+			&i.CreatedAt,
+			&i.CreatedBySubject,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listExpenseCategories = `-- name: ListExpenseCategories :many
 
 SELECT id,parent_id,depth,nature,slug,name_fa,name_en,standard_category_code,field_toggles,sort_order,is_active
@@ -1346,6 +1677,34 @@ func (q *Queries) ProviderExpenseSummary(ctx context.Context, arg ProviderExpens
 		&i.UnpaidCount,
 	)
 	return i, err
+}
+
+const softRemoveAttachment = `-- name: SoftRemoveAttachment :execrows
+UPDATE expenses.attachments
+SET removed_at=now(), removed_by_subject=$5
+WHERE org_id=$1 AND owner_type=$2 AND owner_id=$3 AND id=$4 AND removed_at IS NULL
+`
+
+type SoftRemoveAttachmentParams struct {
+	OrgID            uuid.UUID
+	OwnerType        string
+	OwnerID          uuid.UUID
+	ID               uuid.UUID
+	RemovedBySubject sql.NullString
+}
+
+func (q *Queries) SoftRemoveAttachment(ctx context.Context, arg SoftRemoveAttachmentParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, softRemoveAttachment,
+		arg.OrgID,
+		arg.OwnerType,
+		arg.OwnerID,
+		arg.ID,
+		arg.RemovedBySubject,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
 }
 
 const standardCategoryExists = `-- name: StandardCategoryExists :one

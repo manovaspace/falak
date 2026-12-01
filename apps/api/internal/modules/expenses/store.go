@@ -114,6 +114,7 @@ type DraftInsert struct {
 	MediaType        *string
 	FileSize         *int64
 	ObjectKey        *string
+	SHA256           *string
 	Extras           map[string]any
 	Lines            []ExpenseLine
 }
@@ -122,6 +123,7 @@ type DraftInsert struct {
 // "leave alone" from "set or clear".
 type DraftUpdate struct {
 	ID               uuid.UUID
+	Actor            string
 	SetTitle         bool
 	Title            *string
 	SetCategoryID    bool
@@ -163,6 +165,7 @@ type DraftUpdate struct {
 	MediaType        *string
 	FileSize         *int64
 	ObjectKey        *string
+	SHA256           *string
 }
 
 // DraftPost carries the fully validated fields that promote a draft to posted.
@@ -184,6 +187,12 @@ type DraftPost struct {
 	InitialPayment   *ExpensePaymentInsert
 	Extras           map[string]any
 	Lines            []ExpenseLine
+	SetFile          bool
+	OriginalFilename *string
+	MediaType        *string
+	FileSize         *int64
+	ObjectKey        *string
+	SHA256           *string
 	CreationKey      *string
 	CreationHash     *string
 }
@@ -205,6 +214,7 @@ type ExpenseInsert struct {
 	MediaType        *string
 	FileSize         *int64
 	ObjectKey        *string
+	SHA256           *string
 	DueOn            *time.Time
 	InitialPayment   *ExpensePaymentInsert
 	// AccountID, ProviderID and SiteID are canonical UUID text or nil. The HTTP
@@ -348,8 +358,14 @@ type Store interface {
 	Draft(ctx context.Context, id string) (ExpenseDraft, *string, error)
 	InsertDraft(ctx context.Context, insert DraftInsert) error
 	UpdateDraft(ctx context.Context, update DraftUpdate) (*string, error)
-	PostDraft(ctx context.Context, post DraftPost) error
-	DeleteDraft(ctx context.Context, id uuid.UUID, actor string) (*string, error)
+	PostDraft(ctx context.Context, post DraftPost) (*string, error)
+	DeleteDraft(ctx context.Context, id uuid.UUID, actor string) ([]string, error)
+
+	CountAttachments(ctx context.Context, ownerID uuid.UUID) (int, error)
+	GetAttachment(ctx context.Context, ownerID, attachmentID uuid.UUID) (Attachment, error)
+	AddAttachment(ctx context.Context, insert AttachmentInsert, draftOnly bool) (Attachment, error)
+	UpdateAttachment(ctx context.Context, update AttachmentUpdate, draftOnly bool) (Attachment, error)
+	RemoveAttachment(ctx context.Context, ownerID, attachmentID uuid.UUID, actor string, draftOnly bool) (*string, error)
 
 	// ListRevisions returns one page of a expense's history, newest first, and
 	// the total number of revisions. Revision returns one revision with its
@@ -438,6 +454,12 @@ var (
 	ErrPeriodClosed = errors.New("fiscal period is closed")
 	// ErrRevisionNotFound reports a revision number the expense does not have.
 	ErrRevisionNotFound = errors.New("expense revision not found")
+	// ErrAttachmentNotFound reports an attachment missing or soft-removed on the owner.
+	ErrAttachmentNotFound = errors.New("attachment not found")
+	// ErrAttachmentLimitReached reports an owner that already holds 20 active attachments.
+	ErrAttachmentLimitReached = errors.New("attachment limit reached (maximum 20 per record)")
+	// ErrAttachmentChecksumMismatch reports a client-supplied sha256 that differs from the file bytes.
+	ErrAttachmentChecksumMismatch = errors.New("attachment sha256 checksum mismatch")
 	// errExpenseCreationKeyTaken reports that a concurrent create committed the
 	// same creation key first. The application looks that expense up.
 	errExpenseCreationKeyTaken = errors.New("expense creation key is already used")

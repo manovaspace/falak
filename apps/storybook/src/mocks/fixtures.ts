@@ -479,6 +479,8 @@ const API_EXPENSE_UNPAID: ApiExpense = {
   original_filename: null,
   media_type: null,
   file_size: null,
+  attachment_count: 0,
+  has_receipt: false,
   created_at: "2026-11-25T12:00:00Z",
 };
 
@@ -513,6 +515,8 @@ const API_EXPENSE_PARTIAL: ApiExpense = {
   original_filename: null,
   media_type: null,
   file_size: null,
+  attachment_count: 0,
+  has_receipt: false,
   created_at: "2026-11-18T12:00:00Z",
 };
 
@@ -555,6 +559,8 @@ const API_EXPENSE_PAID: ApiExpense = {
   original_filename: null,
   media_type: null,
   file_size: null,
+  attachment_count: 0,
+  has_receipt: false,
   created_at: "2026-11-15T12:00:00Z",
 };
 

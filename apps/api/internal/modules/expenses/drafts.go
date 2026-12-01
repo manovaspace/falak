@@ -58,6 +58,9 @@ type ExpenseDraft struct {
 	OriginalFilename  *string        `json:"original_filename"`
 	MediaType         *string        `json:"media_type"`
 	FileSize          *int64         `json:"file_size"`
+	Attachments       []Attachment   `json:"attachments"`
+	AttachmentCount   int            `json:"attachment_count"`
+	HasReceipt        bool           `json:"has_receipt"`
 	Stale             bool           `json:"stale"`
 	IsOlderThan30Days bool           `json:"is_older_than_30_days"`
 	CreatedAt         time.Time      `json:"created_at"`
@@ -642,14 +645,18 @@ func (h Handler) createDraft(c fiber.Ctx) error {
 		}
 	}
 
-	var storedKey, filename, mediaType *string
+	var storedKey, filename, mediaType, sha256Sum *string
 	var fileSize *int64
 	if len(patch.contents) > 0 {
+		if err := h.checkAttachmentAllowedForCategory(c.Context(), uuidText(patch.categoryID)); err != nil {
+			return coreFieldToggleError(err)
+		}
 		key, name, mType, size, uploadErr := h.uploadDraftFile(c.Context(), patch.filename, patch.mediaType, patch.contents)
 		if uploadErr != nil {
 			return draftStoreError(c, uploadErr, "unable to check storage limit")
 		}
-		storedKey, filename, mediaType, fileSize = &key, &name, &mType, &size
+		sum := sha256Hex(patch.contents)
+		storedKey, filename, mediaType, fileSize, sha256Sum = &key, &name, &mType, &size, &sum
 	}
 	persisted := false
 	defer func() {
@@ -683,6 +690,7 @@ func (h Handler) createDraft(c fiber.Ctx) error {
 		MediaType:        mediaType,
 		FileSize:         fileSize,
 		ObjectKey:        storedKey,
+		SHA256:           sha256Sum,
 		Extras:           patch.extras,
 		Lines:            patch.lines,
 	}); err != nil {
@@ -832,6 +840,7 @@ func (h Handler) updateDraft(c fiber.Ctx) error {
 
 	update := DraftUpdate{
 		ID:               id,
+		Actor:            identity.Subject(c),
 		SetTitle:         patch.hasTitle,
 		Title:            patch.title,
 		SetCategoryID:    patch.hasCategoryID,
@@ -872,16 +881,25 @@ func (h Handler) updateDraft(c fiber.Ctx) error {
 
 	var newKey *string
 	if len(patch.contents) > 0 {
+		effectiveCategoryID := existing.CategoryID
+		if patch.hasCategoryID {
+			effectiveCategoryID = uuidText(patch.categoryID)
+		}
+		if err := h.checkAttachmentAllowedForCategory(c.Context(), effectiveCategoryID); err != nil {
+			return coreFieldToggleError(err)
+		}
 		key, name, mType, size, uploadErr := h.uploadDraftFile(c.Context(), patch.filename, patch.mediaType, patch.contents)
 		if uploadErr != nil {
 			return draftStoreError(c, uploadErr, "unable to check storage limit")
 		}
+		sum := sha256Hex(patch.contents)
 		newKey = &key
 		update.SetFile = true
 		update.ObjectKey = newKey
 		update.OriginalFilename = &name
 		update.MediaType = &mType
 		update.FileSize = &size
+		update.SHA256 = &sum
 	} else if patch.removeFile {
 		update.SetFile = true
 	}
@@ -1083,7 +1101,11 @@ func (h Handler) postDraft(c fiber.Ctx) error {
 	if err := validateExpenseFields(c.Context(), h.Store, h.Items, extras, lines); err != nil {
 		return expenseFieldError(err)
 	}
-	hasAttachment := (!patch.removeFile && existing.OriginalFilename != nil && *existing.OriginalFilename != "") || len(patch.contents) > 0
+	remainingAttachments := existing.AttachmentCount
+	if patch.removeFile && len(patch.contents) == 0 && remainingAttachments > 0 {
+		remainingAttachments--
+	}
+	hasAttachment := remainingAttachments > 0 || len(patch.contents) > 0
 	if err := ValidateCategoryCoreFields(category.FieldToggles, CoreFieldPresence{
 		Counterparty: providerID != nil,
 		Site:         siteID != nil,
@@ -1147,7 +1169,30 @@ func (h Handler) postDraft(c fiber.Ctx) error {
 		creationKey, creationHash = &k, &hVal
 	}
 
-	err = h.Store.PostDraft(c.Context(), DraftPost{
+	var (
+		newKey, filename, mediaType, sha256Sum *string
+		fileSize                               *int64
+		setFile                                bool
+	)
+	if len(patch.contents) > 0 {
+		key, name, mType, size, uploadErr := h.uploadDraftFile(c.Context(), patch.filename, patch.mediaType, patch.contents)
+		if uploadErr != nil {
+			return draftStoreError(c, uploadErr, "unable to check storage limit")
+		}
+		sum := sha256Hex(patch.contents)
+		newKey, filename, mediaType, fileSize, sha256Sum = &key, &name, &mType, &size, &sum
+		setFile = true
+	} else if patch.removeFile {
+		setFile = true
+	}
+	persisted := false
+	defer func() {
+		if !persisted {
+			h.deleteObjectBestEffort(c.Context(), newKey)
+		}
+	}()
+
+	oldKey, err := h.Store.PostDraft(c.Context(), DraftPost{
 		ID:               id,
 		Actor:            identity.Subject(c),
 		Title:            title,
@@ -1165,6 +1210,12 @@ func (h Handler) postDraft(c fiber.Ctx) error {
 		InitialPayment:   initialPayment,
 		Extras:           extras,
 		Lines:            lines,
+		SetFile:          setFile,
+		OriginalFilename: filename,
+		MediaType:        mediaType,
+		FileSize:         fileSize,
+		ObjectKey:        newKey,
+		SHA256:           sha256Sum,
 		CreationKey:      creationKey,
 		CreationHash:     creationHash,
 	})
@@ -1178,6 +1229,8 @@ func (h Handler) postDraft(c fiber.Ctx) error {
 		}
 		return paymentError(err, "unable to post expense draft")
 	}
+	persisted = true
+	h.deleteObjectBestEffort(c.Context(), oldKey)
 
 	posted, _, err := h.Store.Expense(c.Context(), id.String())
 	if err != nil {
@@ -1198,10 +1251,12 @@ func (h Handler) deleteDraft(c fiber.Ctx) error {
 	if err := canAccessDraft(c, existing.UploaderSubject, existing.SiteID, identity.PermFinanceEntriesWrite, identity.PermFinanceEntriesWriteOwn); err != nil {
 		return err
 	}
-	deletedKey, err := h.Store.DeleteDraft(c.Context(), id, identity.Subject(c))
+	deletedKeys, err := h.Store.DeleteDraft(c.Context(), id, identity.Subject(c))
 	if err != nil {
 		return paymentError(err, "unable to delete expense draft")
 	}
-	h.deleteObjectBestEffort(c.Context(), deletedKey)
+	for i := range deletedKeys {
+		h.deleteObjectBestEffort(c.Context(), &deletedKeys[i])
+	}
 	return c.SendStatus(fiber.StatusNoContent)
 }
