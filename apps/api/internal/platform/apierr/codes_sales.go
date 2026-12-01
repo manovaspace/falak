@@ -16,6 +16,8 @@ const (
 	SalesPaymentMethodAccountMissing  Code = "sales_payment_method_account_missing"
 	SalesMoneyAccountInvalid          Code = "sales_money_account_invalid"
 	SalesMoneyAccountNotFound         Code = "sales_money_account_not_found"
+	SalesCashBoxNotFound              Code = "sales_cash_box_not_found"
+	SalesTipBoxNotFound               Code = "sales_tip_box_not_found"
 )
 
 var salesCodes = []Code{
@@ -33,4 +35,6 @@ var salesCodes = []Code{
 	SalesPaymentMethodAccountMissing,
 	SalesMoneyAccountInvalid,
 	SalesMoneyAccountNotFound,
+	SalesCashBoxNotFound,
+	SalesTipBoxNotFound,
 }

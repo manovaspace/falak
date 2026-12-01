@@ -1,6 +1,7 @@
 package sales
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -158,6 +159,9 @@ func (h Handler) listDayCloses(c fiber.Ctx) error {
 	if err != nil {
 		return salesError(err)
 	}
+	if err := h.enrichTipPartyNamesMany(c.Context(), items); err != nil {
+		return salesError(err)
+	}
 	return c.JSON(pagination.Result[DayClose]{
 		Items:    items,
 		Page:     filter.Page,
@@ -173,12 +177,24 @@ type dayCloseLineReqItem struct {
 	OrderCount    *int32          `json:"order_count"`
 }
 
+type dayCloseTipReqItem struct {
+	PaymentMethod string          `json:"payment_method"`
+	PersonPartyID json.RawMessage `json:"person_party_id"`
+	SplitMode     *string         `json:"split_mode"`
+	AmountMinor   int64           `json:"amount_minor"`
+}
+
 type createDayCloseRequest struct {
-	SiteID       string                `json:"site_id"`
-	BusinessDate *string               `json:"business_date"`
-	OccurredAt   *string               `json:"occurred_at"`
-	Notes        *string               `json:"notes"`
-	Lines        []dayCloseLineReqItem `json:"lines"`
+	SiteID             string                `json:"site_id"`
+	BusinessDate       *string               `json:"business_date"`
+	OccurredAt         *string               `json:"occurred_at"`
+	Notes              *string               `json:"notes"`
+	OpeningCashMinor   *int64                `json:"opening_cash_minor"`
+	CountedCashMinor   *int64                `json:"counted_cash_minor"`
+	TipBoxOpeningMinor *int64                `json:"tip_box_opening_minor"`
+	TipBoxCountedMinor *int64                `json:"tip_box_counted_minor"`
+	Lines              []dayCloseLineReqItem `json:"lines"`
+	Tips               []dayCloseTipReqItem  `json:"tips"`
 }
 
 func (h Handler) createDayClose(c fiber.Ctx) error {
@@ -212,15 +228,27 @@ func (h Handler) createDayClose(c fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
+	tips, err := h.parseAndValidateDayCloseTips(c.Context(), req.Tips)
+	if err != nil {
+		return err
+	}
 
 	created, err := h.DayCloses.CreateDayClose(c.Context(), CreateDayCloseInput{
-		SiteID:       siteID,
-		BusinessDate: bDate,
-		Notes:        notes,
-		Lines:        lines,
-		ActorSubject: identity.Subject(c),
+		SiteID:             siteID,
+		BusinessDate:       bDate,
+		Notes:              notes,
+		Lines:              lines,
+		OpeningCashMinor:   req.OpeningCashMinor,
+		CountedCashMinor:   req.CountedCashMinor,
+		TipBoxOpeningMinor: req.TipBoxOpeningMinor,
+		TipBoxCountedMinor: req.TipBoxCountedMinor,
+		Tips:               tips,
+		ActorSubject:       identity.Subject(c),
 	})
 	if err != nil {
+		return salesError(err)
+	}
+	if err := h.enrichTipPartyNames(c.Context(), &created); err != nil {
 		return salesError(err)
 	}
 	return c.Status(fiber.StatusCreated).JSON(created)
@@ -241,13 +269,21 @@ func (h Handler) getDayClose(c fiber.Ctx) error {
 	if err := requireSiteAnyPermission(c, dc.SiteID, identity.PermSalesDayCloseRead); err != nil {
 		return err
 	}
+	if err := h.enrichTipPartyNames(c.Context(), &dc); err != nil {
+		return salesError(err)
+	}
 	return c.JSON(dc)
 }
 
 type updateDayCloseRequest struct {
-	ExpectedVersion *int                   `json:"expected_version"`
-	Notes           json.RawMessage        `json:"notes"`
-	Lines           *[]dayCloseLineReqItem `json:"lines"`
+	ExpectedVersion    *int                   `json:"expected_version"`
+	Notes              json.RawMessage        `json:"notes"`
+	Lines              *[]dayCloseLineReqItem `json:"lines"`
+	OpeningCashMinor   json.RawMessage        `json:"opening_cash_minor"`
+	CountedCashMinor   json.RawMessage        `json:"counted_cash_minor"`
+	TipBoxOpeningMinor json.RawMessage        `json:"tip_box_opening_minor"`
+	TipBoxCountedMinor json.RawMessage        `json:"tip_box_counted_minor"`
+	Tips               *[]dayCloseTipReqItem  `json:"tips"`
 }
 
 func (h Handler) updateDayClose(c fiber.Ctx) error {
@@ -301,6 +337,43 @@ func (h Handler) updateDayClose(c fiber.Ctx) error {
 		}
 		patch.Lines = lines
 	}
+	if v, set, iErr := parseOptionalInt64(req.OpeningCashMinor, "opening_cash_minor"); iErr != nil {
+		return iErr
+	} else if set {
+		hasField = true
+		patch.SetOpeningCash = true
+		patch.OpeningCashMinor = v
+	}
+	if v, set, iErr := parseOptionalInt64(req.CountedCashMinor, "counted_cash_minor"); iErr != nil {
+		return iErr
+	} else if set {
+		hasField = true
+		patch.SetCountedCash = true
+		patch.CountedCashMinor = v
+	}
+	if v, set, iErr := parseOptionalInt64(req.TipBoxOpeningMinor, "tip_box_opening_minor"); iErr != nil {
+		return iErr
+	} else if set {
+		hasField = true
+		patch.SetTipBoxOpening = true
+		patch.TipBoxOpeningMinor = v
+	}
+	if v, set, iErr := parseOptionalInt64(req.TipBoxCountedMinor, "tip_box_counted_minor"); iErr != nil {
+		return iErr
+	} else if set {
+		hasField = true
+		patch.SetTipBoxCounted = true
+		patch.TipBoxCountedMinor = v
+	}
+	if req.Tips != nil {
+		hasField = true
+		patch.SetTips = true
+		tips, tErr := h.parseAndValidateDayCloseTips(c.Context(), *req.Tips)
+		if tErr != nil {
+			return tErr
+		}
+		patch.Tips = tips
+	}
 	if !hasField {
 		return apierr.New(fiber.StatusBadRequest, apierr.InvalidBody, "at least one field is required")
 	}
@@ -309,11 +382,19 @@ func (h Handler) updateDayClose(c fiber.Ctx) error {
 	if err != nil {
 		return salesError(err)
 	}
+	if err := h.enrichTipPartyNames(c.Context(), &updated); err != nil {
+		return salesError(err)
+	}
 	return c.JSON(updated)
 }
 
 type closeDayCloseRequest struct {
-	ExpectedVersion *int `json:"expected_version"`
+	ExpectedVersion    *int                  `json:"expected_version"`
+	OpeningCashMinor   json.RawMessage       `json:"opening_cash_minor"`
+	CountedCashMinor   json.RawMessage       `json:"counted_cash_minor"`
+	TipBoxOpeningMinor json.RawMessage       `json:"tip_box_opening_minor"`
+	TipBoxCountedMinor json.RawMessage       `json:"tip_box_counted_minor"`
+	Tips               *[]dayCloseTipReqItem `json:"tips"`
 }
 
 func (h Handler) closeDayClose(c fiber.Ctx) error {
@@ -339,6 +420,46 @@ func (h Handler) closeDayClose(c fiber.Ctx) error {
 		return err
 	}
 
+	closeInput := CloseDayCloseInput{
+		ExpectedVersion: req.ExpectedVersion,
+		ActorSubject:    identity.Subject(c),
+		Boxes:           h.Boxes,
+		Poster:          h.Finance,
+		Discrepancies:   h.Discrepancies,
+	}
+	if v, set, iErr := parseOptionalInt64(req.OpeningCashMinor, "opening_cash_minor"); iErr != nil {
+		return iErr
+	} else if set {
+		closeInput.SetOpeningCash = true
+		closeInput.OpeningCashMinor = v
+	}
+	if v, set, iErr := parseOptionalInt64(req.CountedCashMinor, "counted_cash_minor"); iErr != nil {
+		return iErr
+	} else if set {
+		closeInput.SetCountedCash = true
+		closeInput.CountedCashMinor = v
+	}
+	if v, set, iErr := parseOptionalInt64(req.TipBoxOpeningMinor, "tip_box_opening_minor"); iErr != nil {
+		return iErr
+	} else if set {
+		closeInput.SetTipBoxOpening = true
+		closeInput.TipBoxOpeningMinor = v
+	}
+	if v, set, iErr := parseOptionalInt64(req.TipBoxCountedMinor, "tip_box_counted_minor"); iErr != nil {
+		return iErr
+	} else if set {
+		closeInput.SetTipBoxCounted = true
+		closeInput.TipBoxCountedMinor = v
+	}
+	if req.Tips != nil {
+		tips, tErr := h.parseAndValidateDayCloseTips(c.Context(), *req.Tips)
+		if tErr != nil {
+			return tErr
+		}
+		closeInput.SetTips = true
+		closeInput.Tips = tips
+	}
+
 	bDate, err := businessday.ParseDate(current.BusinessDate)
 	if err != nil {
 		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "invalid stored business_date")
@@ -347,15 +468,16 @@ func (h Handler) closeDayClose(c fiber.Ctx) error {
 	if err != nil {
 		return salesError(err)
 	}
-	occurredAt := businessday.BusinessDayEnd(bDate, cutoff)
+	windowStart, windowEnd := businessday.BusinessDayRange(bDate, cutoff)
+	closeInput.OccurredAt = businessday.BusinessDayEnd(bDate, cutoff)
+	closeInput.WindowStart = windowStart
+	closeInput.WindowEnd = windowEnd
 
-	closed, err := h.DayCloses.CloseDayClose(c.Context(), id, CloseDayCloseInput{
-		ExpectedVersion: req.ExpectedVersion,
-		OccurredAt:      occurredAt,
-		ActorSubject:    identity.Subject(c),
-		Poster:          h.Finance,
-	})
+	closed, err := h.DayCloses.CloseDayClose(c.Context(), id, closeInput)
 	if err != nil {
+		return salesError(err)
+	}
+	if err := h.enrichTipPartyNames(c.Context(), &closed); err != nil {
 		return salesError(err)
 	}
 	return c.JSON(closed)
@@ -395,8 +517,12 @@ func (h Handler) reopenDayClose(c fiber.Ctx) error {
 		Reason:          req.Reason,
 		ActorSubject:    identity.Subject(c),
 		Poster:          h.Finance,
+		Discrepancies:   h.Discrepancies,
 	})
 	if err != nil {
+		return salesError(err)
+	}
+	if err := h.enrichTipPartyNames(c.Context(), &reopened); err != nil {
 		return salesError(err)
 	}
 	return c.JSON(reopened)
@@ -462,6 +588,117 @@ func (h Handler) parseAndValidateDayCloseLines(ctx context.Context, raw []dayClo
 		return nil, err
 	}
 	return normalized, nil
+}
+
+func (h Handler) parseAndValidateDayCloseTips(ctx context.Context, raw []dayCloseTipReqItem) ([]DayCloseTipInput, error) {
+	if len(raw) == 0 {
+		return nil, nil
+	}
+	allowedMethods, err := h.allowedPaymentMethodsMap()
+	if err != nil {
+		return nil, err
+	}
+	inputs := make([]DayCloseTipInput, 0, len(raw))
+	for _, item := range raw {
+		personID, _, err := parseOptionalUUID(item.PersonPartyID, "person_party_id")
+		if err != nil {
+			return nil, err
+		}
+		var mode string
+		if item.SplitMode != nil {
+			mode = *item.SplitMode
+		}
+		inputs = append(inputs, DayCloseTipInput{
+			PaymentMethod: item.PaymentMethod,
+			PersonPartyID: personID,
+			SplitMode:     mode,
+			AmountMinor:   item.AmountMinor,
+		})
+	}
+	normalized, err := NormalizeAndValidateDayCloseTips(inputs, allowedMethods)
+	if err != nil {
+		return nil, salesError(err)
+	}
+	seenParties := make(map[uuid.UUID]struct{})
+	for _, tip := range normalized {
+		if tip.PersonPartyID == nil {
+			continue
+		}
+		if _, dup := seenParties[*tip.PersonPartyID]; dup {
+			continue
+		}
+		seenParties[*tip.PersonPartyID] = struct{}{}
+		if err := h.validatePartyExists(ctx, tip.PersonPartyID); err != nil {
+			return nil, err
+		}
+	}
+	return normalized, nil
+}
+
+func parseOptionalInt64(raw json.RawMessage, field string) (*int64, bool, error) {
+	trimmed := bytes.TrimSpace(raw)
+	if len(trimmed) == 0 {
+		return nil, false, nil
+	}
+	if bytes.Equal(trimmed, []byte("null")) {
+		return nil, true, nil
+	}
+	var v int64
+	if err := json.Unmarshal(trimmed, &v); err != nil {
+		return nil, false, apierr.New(fiber.StatusBadRequest, apierr.InvalidAmount, field+" must be an integer or null")
+	}
+	return &v, true, nil
+}
+
+func (h Handler) enrichTipPartyNames(ctx context.Context, dc *DayClose) error {
+	if dc == nil || len(dc.Tips) == 0 {
+		return nil
+	}
+	items := []DayClose{*dc}
+	if err := h.enrichTipPartyNamesMany(ctx, items); err != nil {
+		return err
+	}
+	dc.Tips = items[0].Tips
+	return nil
+}
+
+func (h Handler) enrichTipPartyNamesMany(ctx context.Context, items []DayClose) error {
+	if h.Parties == nil || len(items) == 0 {
+		return nil
+	}
+	seen := make(map[uuid.UUID]struct{})
+	var ids []uuid.UUID
+	for _, dc := range items {
+		for _, tip := range dc.Tips {
+			if tip.PersonPartyID == nil {
+				continue
+			}
+			if _, dup := seen[*tip.PersonPartyID]; dup {
+				continue
+			}
+			seen[*tip.PersonPartyID] = struct{}{}
+			ids = append(ids, *tip.PersonPartyID)
+		}
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+	names, err := h.Parties.PartyNames(ctx, ids)
+	if err != nil {
+		return err
+	}
+	for i := range items {
+		for j := range items[i].Tips {
+			if items[i].Tips[j].PersonPartyID == nil {
+				continue
+			}
+			if name, ok := names[*items[i].Tips[j].PersonPartyID]; ok && name != "" {
+				n := name
+				items[i].Tips[j].PersonName = &n
+			}
+		}
+	}
+	return nil
 }
 
 func (h Handler) resolveDayCloseBusinessDate(ctx context.Context, siteID uuid.UUID, rawDate, rawOccurred *string) (businessday.Date, error) {

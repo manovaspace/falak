@@ -65,6 +65,7 @@ var salesTables = []string{
 	"sales.payment_method_accounts",
 	"sales.day_closes",
 	"sales.day_close_lines",
+	"sales.day_close_tips",
 	"sales.day_close_revisions",
 }
 

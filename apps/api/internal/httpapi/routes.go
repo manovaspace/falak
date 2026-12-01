@@ -62,6 +62,8 @@ type RouteDependencies struct {
 	PartyStore parties.Store
 	// SalesStore manages sales channels. nil answers 503.
 	SalesStore sales.Store
+	// SalesDiscrepancies opens and resolves cash_over_short discrepancies for day closes.
+	SalesDiscrepancies sales.DiscrepancyWriter
 	// DiscrepancyStore manages cross-module discrepancy records and tolerances. nil answers 503.
 	DiscrepancyStore discrepancies.Store
 	// NotificationStore manages per-subject in-app notifications. nil answers 503.
@@ -622,6 +624,10 @@ func RegisterSales(app *fiber.App, dependencies RouteDependencies) {
 	if dependencies.ExpenseStore != nil {
 		accountReader = salesAccountPort{store: dependencies.ExpenseStore}
 	}
+	var boxReader sales.SiteCashBoxReader
+	if reader, ok := dependencies.ExpenseStore.(expenses.SiteCashBoxReader); ok {
+		boxReader = salesSiteBoxesPort{reader: reader}
+	}
 	var financePoster sales.FinancePoster
 	if poster, ok := dependencies.ExpenseStore.(expenses.DayClosePoster); ok {
 		financePoster = salesFinancePort{poster: poster}
@@ -634,7 +640,9 @@ func RegisterSales(app *fiber.App, dependencies RouteDependencies) {
 		PaymentMethods: paymentMethodPort{},
 		Sites:          siteReader,
 		Accounts:       accountReader,
+		Boxes:          boxReader,
 		Finance:        financePoster,
+		Discrepancies:  dependencies.SalesDiscrepancies,
 		Auth:           dependencies.Authenticator,
 	}.RegisterRoutes(v1)
 }
@@ -692,6 +700,41 @@ func (p salesAccountPort) AccountLabels(ctx context.Context, ids []uuid.UUID) (m
 	return out, nil
 }
 
+type salesSiteBoxesPort struct{ reader expenses.SiteCashBoxReader }
+
+func (p salesSiteBoxesPort) SiteCashBoxesSummary(ctx context.Context, query sales.SiteCashBoxesQuery) (sales.SiteCashBoxesSummary, error) {
+	res, err := p.reader.SiteCashBoxesSummary(ctx, expenses.SiteCashBoxesQuery{
+		SiteID:             query.SiteID,
+		PreferredCashBoxID: query.PreferredCashBoxID,
+		WindowStart:        query.WindowStart,
+		WindowEnd:          query.WindowEnd,
+		ExcludeDayCloseID:  query.ExcludeDayCloseID,
+	})
+	if err != nil {
+		return sales.SiteCashBoxesSummary{}, err
+	}
+	var out sales.SiteCashBoxesSummary
+	if res.CashBox != nil {
+		out.CashBox = &sales.SiteBoxSummary{
+			AccountID:    res.CashBox.AccountID,
+			Currency:     res.CashBox.Currency,
+			OpeningMinor: res.CashBox.OpeningMinor,
+			InMinor:      res.CashBox.InMinor,
+			OutMinor:     res.CashBox.OutMinor,
+		}
+	}
+	if res.TipBox != nil {
+		out.TipBox = &sales.SiteBoxSummary{
+			AccountID:    res.TipBox.AccountID,
+			Currency:     res.TipBox.Currency,
+			OpeningMinor: res.TipBox.OpeningMinor,
+			InMinor:      res.TipBox.InMinor,
+			OutMinor:     res.TipBox.OutMinor,
+		}
+	}
+	return out, nil
+}
+
 type salesFinancePort struct{ poster expenses.DayClosePoster }
 
 func (p salesFinancePort) PostDayCloseEntries(ctx context.Context, input sales.PostDayCloseInput) ([]uuid.UUID, error) {
@@ -703,14 +746,32 @@ func (p salesFinancePort) PostDayCloseEntries(ctx context.Context, input sales.P
 			PaymentMethod:  t.PaymentMethod,
 		}
 	}
+	tips := make([]expenses.DayCloseTipPosting, len(input.TipPostings))
+	for i, t := range input.TipPostings {
+		tips[i] = expenses.DayCloseTipPosting{
+			MoneyAccountID: t.MoneyAccountID,
+			AmountMinor:    t.AmountMinor,
+			PaymentMethod:  t.PaymentMethod,
+			PersonPartyID:  t.PersonPartyID,
+		}
+	}
+	var adj *expenses.DayCloseCashAdjustment
+	if input.CashAdjustment != nil {
+		adj = &expenses.DayCloseCashAdjustment{
+			MoneyAccountID: input.CashAdjustment.MoneyAccountID,
+			DeltaMinor:     input.CashAdjustment.DeltaMinor,
+		}
+	}
 	return p.poster.PostDayCloseEntries(ctx, expenses.DayClosePostInput{
-		DayCloseID:    input.DayCloseID,
-		SiteID:        input.SiteID,
-		BusinessDate:  input.BusinessDate.String(),
-		Version:       input.Version,
-		OccurredAt:    input.OccurredAt,
-		ActorSubject:  input.ActorSubject,
-		AccountTotals: totals,
+		DayCloseID:     input.DayCloseID,
+		SiteID:         input.SiteID,
+		BusinessDate:   input.BusinessDate.String(),
+		Version:        input.Version,
+		OccurredAt:     input.OccurredAt,
+		ActorSubject:   input.ActorSubject,
+		AccountTotals:  totals,
+		TipPostings:    tips,
+		CashAdjustment: adj,
 	})
 }
 
