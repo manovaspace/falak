@@ -214,6 +214,9 @@ const (
 	// Sales channels and closed payment methods.
 	PermSalesChannelsRead   = authorization.Permission("sales.channels.read")
 	PermSalesChannelsManage = authorization.Permission("sales.channels.manage")
+	// Core cross-module discrepancies inbox.
+	PermDiscrepanciesRead    = authorization.Permission("discrepancies.read")
+	PermDiscrepanciesResolve = authorization.Permission("discrepancies.resolve")
 
 	// Legacy aliases (one-release compatibility)
 	PermissionCatalogManage          = PermInventoryCatalogManage
@@ -406,6 +409,8 @@ var adminRolePermissions = []authorization.Permission{
 	PermPartiesPaymentDetailsManage,
 	PermSalesChannelsRead,
 	PermSalesChannelsManage,
+	PermDiscrepanciesRead,
+	PermDiscrepanciesResolve,
 }
 
 // systemRoleDefs are the eight system roles seeded from code (developer is
@@ -457,6 +462,8 @@ var systemRoleDefs = []authorization.RoleDef{
 			PermPartiesPaymentDetailsManage,
 			PermSalesChannelsRead,
 			PermSalesChannelsManage,
+			PermDiscrepanciesRead,
+			PermDiscrepanciesResolve,
 		},
 	},
 	{
@@ -496,6 +503,8 @@ var systemRoleDefs = []authorization.RoleDef{
 			PermStructureSitesRead,
 			PermPartiesRead,
 			PermPartiesWrite,
+			PermDiscrepanciesRead,
+			PermDiscrepanciesResolve,
 		},
 	},
 	{

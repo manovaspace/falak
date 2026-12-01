@@ -14,6 +14,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/manovaspace/falak/apps/api/internal/httpapi"
 	"github.com/manovaspace/falak/apps/api/internal/modules/branding"
+	"github.com/manovaspace/falak/apps/api/internal/modules/discrepancies"
 	"github.com/manovaspace/falak/apps/api/internal/modules/entitlements"
 	"github.com/manovaspace/falak/apps/api/internal/modules/expenses"
 	"github.com/manovaspace/falak/apps/api/internal/modules/identity"
@@ -275,6 +276,7 @@ func Run(mode Mode) error {
 	}
 	staffAudit := staff.NewPostgresAuditReader(db)
 	partiesStore := parties.NewPostgresStore(db).WithSites(structureSiteReader{port: sitePort})
+	discrepancyStore := discrepancies.NewPostgresStore(db)
 	ratesStore := rates.NewPostgresStore(db)
 	expenseStore := expenses.NewPostgresStore(db, identityModule).
 		WithLimits(entitlementsStore).
@@ -334,6 +336,7 @@ func Run(mode Mode) error {
 		StructureStore:        structureStore,
 		PartyStore:            partiesStore,
 		SalesStore:            sales.NewPostgresStore(db),
+		DiscrepancyStore:      discrepancyStore,
 		Entitlements:          entitlementsStore,
 		Subscriptions:         entitlementsStore,
 		PlanUsages:            PlanUsages(),

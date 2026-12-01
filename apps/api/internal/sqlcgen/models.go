@@ -139,6 +139,7 @@ type PartiesPartyRole struct {
 	Until     sql.NullTime
 	CreatedAt time.Time
 }
+
 type SalesChannel struct {
 	ID                    uuid.UUID
 	OrgID                 uuid.UUID

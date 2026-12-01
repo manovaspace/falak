@@ -65,6 +65,8 @@ func TestRoleTemplateCloningAndAssignmentRules(t *testing.T) {
 				PermPartiesPaymentDetailsManage,
 				PermSalesChannelsRead,
 				PermSalesChannelsManage,
+				PermDiscrepanciesRead,
+				PermDiscrepanciesResolve,
 			},
 			string(RoleOwner): {
 				PermInventoryCatalogManage,
@@ -106,6 +108,8 @@ func TestRoleTemplateCloningAndAssignmentRules(t *testing.T) {
 				PermPartiesPaymentDetailsManage,
 				PermSalesChannelsRead,
 				PermSalesChannelsManage,
+				PermDiscrepanciesRead,
+				PermDiscrepanciesResolve,
 			},
 			string(RoleAdmin): {
 				PermInventoryCatalogManage,
@@ -145,6 +149,8 @@ func TestRoleTemplateCloningAndAssignmentRules(t *testing.T) {
 				PermPartiesPaymentDetailsManage,
 				PermSalesChannelsRead,
 				PermSalesChannelsManage,
+				PermDiscrepanciesRead,
+				PermDiscrepanciesResolve,
 			},
 			string(RoleSiteManager): {
 				PermFinanceEntriesRead,
@@ -167,6 +173,8 @@ func TestRoleTemplateCloningAndAssignmentRules(t *testing.T) {
 				PermStructureSitesRead,
 				PermPartiesRead,
 				PermPartiesWrite,
+				PermDiscrepanciesRead,
+				PermDiscrepanciesResolve,
 			},
 			string(RoleAccountant): {
 				PermFinanceEntriesRead,

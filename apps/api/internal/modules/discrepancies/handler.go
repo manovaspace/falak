@@ -1,0 +1,335 @@
+package discrepancies
+
+import (
+	"context"
+	"errors"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/gofiber/fiber/v3"
+	"github.com/google/uuid"
+	"github.com/manovaspace/falak/apps/api/internal/modules/identity"
+	"github.com/manovaspace/falak/apps/api/internal/platform/apierr"
+	"github.com/manovaspace/falak/apps/api/internal/platform/pagination"
+	"github.com/manovaspace/falak/apps/api/internal/platform/refs"
+	authorization "github.com/manovaspace/orbit-auth/authorization"
+)
+
+// Handler serves the cross-module discrepancy inbox endpoints under /api/v1/discrepancies.
+type Handler struct {
+	Store     Store
+	Describer refs.Describer
+	Auth      identity.Authenticator
+}
+
+// RegisterRoutes mounts /discrepancies routes on api (/api/v1).
+// /summary is registered before /:id so Fiber does not treat "summary" as an ID.
+func (h Handler) RegisterRoutes(api fiber.Router) {
+	readList := h.Auth.MiddlewareAnyScopedAcrossSites(siteQueryScopes, identity.PermDiscrepanciesRead)
+	readOne := h.Auth.MiddlewareAnyScopedAcrossSites(nil, identity.PermDiscrepanciesRead)
+	resolve := h.Auth.MiddlewareAnyScopedAcrossSites(nil, identity.PermDiscrepanciesResolve)
+
+	g := api.Group("/discrepancies")
+	g.Get("", readList, h.list)
+	g.Get("/summary", readList, h.summary)
+	g.Get("/:id", readOne, h.get)
+	g.Post("/:id/resolve", resolve, h.resolve)
+	g.Post("/:id/dismiss", resolve, h.dismiss)
+}
+
+func siteQueryScopes(c fiber.Ctx) []authorization.Scope {
+	raw := strings.TrimSpace(c.Query("site_id"))
+	if raw == "" {
+		return nil
+	}
+	parsed, err := uuid.Parse(raw)
+	if err != nil {
+		return nil
+	}
+	return []authorization.Scope{identity.SiteScope(parsed.String())}
+}
+
+func (h Handler) list(c fiber.Ctx) error {
+	if h.Store == nil {
+		return apierr.New(fiber.StatusServiceUnavailable, apierr.ServiceUnavailable, "discrepancies service unavailable")
+	}
+	filter, err := parseListFilter(c)
+	if err != nil {
+		return err
+	}
+	scope, err := siteScopeFor(c, identity.PermDiscrepanciesRead)
+	if err != nil {
+		return err
+	}
+	filter.SiteScope = scope
+
+	items, total, err := h.Store.List(c.Context(), filter)
+	if err != nil {
+		return discrepancyError(err)
+	}
+	h.attachSummaries(c.Context(), items)
+	return c.JSON(pagination.Result[Discrepancy]{
+		Items:    items,
+		Page:     filter.Page,
+		PageSize: filter.PageSize,
+		Total:    total,
+	})
+}
+
+func (h Handler) summary(c fiber.Ctx) error {
+	if h.Store == nil {
+		return apierr.New(fiber.StatusServiceUnavailable, apierr.ServiceUnavailable, "discrepancies service unavailable")
+	}
+	var siteID *uuid.UUID
+	if raw := strings.TrimSpace(c.Query("site_id")); raw != "" {
+		parsed, err := uuid.Parse(raw)
+		if err != nil || parsed == uuid.Nil {
+			return apierr.New(fiber.StatusBadRequest, apierr.InvalidID, "invalid site_id")
+		}
+		siteID = &parsed
+	}
+	scope, err := siteScopeFor(c, identity.PermDiscrepanciesRead)
+	if err != nil {
+		return err
+	}
+	sum, err := h.Store.Summary(c.Context(), siteID, scope)
+	if err != nil {
+		return discrepancyError(err)
+	}
+	return c.JSON(sum)
+}
+
+func (h Handler) get(c fiber.Ctx) error {
+	if h.Store == nil {
+		return apierr.New(fiber.StatusServiceUnavailable, apierr.ServiceUnavailable, "discrepancies service unavailable")
+	}
+	id, err := pathDiscrepancyID(c)
+	if err != nil {
+		return err
+	}
+	item, err := h.Store.Get(c.Context(), id)
+	if err != nil {
+		return discrepancyError(err)
+	}
+	if err := requireSitePermission(c, item.SiteID, identity.PermDiscrepanciesRead); err != nil {
+		return err
+	}
+	slice := []Discrepancy{item}
+	h.attachSummaries(c.Context(), slice)
+	return c.JSON(slice[0])
+}
+
+func (h Handler) resolve(c fiber.Ctx) error {
+	if h.Store == nil {
+		return apierr.New(fiber.StatusServiceUnavailable, apierr.ServiceUnavailable, "discrepancies service unavailable")
+	}
+	id, err := pathDiscrepancyID(c)
+	if err != nil {
+		return err
+	}
+	var req ResolveInput
+	if err := c.Bind().Body(&req); err != nil {
+		return apierr.New(fiber.StatusBadRequest, apierr.InvalidBody, "invalid resolve body")
+	}
+	current, err := h.Store.Get(c.Context(), id)
+	if err != nil {
+		return discrepancyError(err)
+	}
+	if err := requireSitePermission(c, current.SiteID, identity.PermDiscrepanciesResolve); err != nil {
+		return err
+	}
+	req.ActorSubject = identity.Subject(c)
+	updated, err := h.Store.Resolve(c.Context(), id, req)
+	if err != nil {
+		return discrepancyError(err)
+	}
+	slice := []Discrepancy{updated}
+	h.attachSummaries(c.Context(), slice)
+	return c.JSON(slice[0])
+}
+
+func (h Handler) dismiss(c fiber.Ctx) error {
+	if h.Store == nil {
+		return apierr.New(fiber.StatusServiceUnavailable, apierr.ServiceUnavailable, "discrepancies service unavailable")
+	}
+	id, err := pathDiscrepancyID(c)
+	if err != nil {
+		return err
+	}
+	var req DismissInput
+	if err := c.Bind().Body(&req); err != nil {
+		return apierr.New(fiber.StatusBadRequest, apierr.InvalidBody, "invalid dismiss body")
+	}
+	current, err := h.Store.Get(c.Context(), id)
+	if err != nil {
+		return discrepancyError(err)
+	}
+	if err := requireSitePermission(c, current.SiteID, identity.PermDiscrepanciesResolve); err != nil {
+		return err
+	}
+	req.ActorSubject = identity.Subject(c)
+	updated, err := h.Store.Dismiss(c.Context(), id, req)
+	if err != nil {
+		return discrepancyError(err)
+	}
+	slice := []Discrepancy{updated}
+	h.attachSummaries(c.Context(), slice)
+	return c.JSON(slice[0])
+}
+
+func (h Handler) attachSummaries(ctx context.Context, items []Discrepancy) {
+	if h.Describer == nil || len(items) == 0 {
+		return
+	}
+	var allRefs []refs.Ref
+	for _, item := range items {
+		allRefs = append(allRefs, item.SourceRefs...)
+		allRefs = append(allRefs, item.ResultingRefs...)
+	}
+	if len(allRefs) == 0 {
+		return
+	}
+	summaries, err := h.Describer.DescribeMany(ctx, allRefs)
+	if err != nil || len(summaries) != len(allRefs) {
+		return
+	}
+	offset := 0
+	for i := range items {
+		count := len(items[i].SourceRefs) + len(items[i].ResultingRefs)
+		if count > 0 {
+			items[i].RefSummaries = summaries[offset : offset+count]
+			offset += count
+		}
+	}
+}
+
+func parseListFilter(c fiber.Ctx) (ListFilter, error) {
+	pg, err := pagination.Parse(c.Query("page"), c.Query("page_size"))
+	if err != nil {
+		return ListFilter{}, apierr.New(fiber.StatusBadRequest, apierr.InvalidPagination, err.Error())
+	}
+	filter := ListFilter{
+		Page:     pg.Page,
+		PageSize: pg.PageSize,
+	}
+	if raw := strings.TrimSpace(c.Query("status")); raw != "" {
+		st, err := ParseStatus(raw)
+		if err != nil {
+			return ListFilter{}, apierr.New(fiber.StatusBadRequest, apierr.InvalidStatus, "status must be open, resolved, or dismissed")
+		}
+		filter.Status = &st
+	}
+	if raw := strings.TrimSpace(c.Query("kind")); raw != "" {
+		k, err := ParseKind(raw)
+		if err != nil {
+			return ListFilter{}, apierr.New(fiber.StatusBadRequest, apierr.DiscrepancyInvalidKind, "invalid discrepancy kind")
+		}
+		filter.Kind = &k
+	}
+	if raw := strings.TrimSpace(c.Query("site_id")); raw != "" {
+		id, err := uuid.Parse(raw)
+		if err != nil || id == uuid.Nil {
+			return ListFilter{}, apierr.New(fiber.StatusBadRequest, apierr.InvalidID, "invalid site_id")
+		}
+		filter.SiteID = &id
+	}
+	if raw := strings.TrimSpace(c.Query("module")); raw != "" {
+		filter.Module = &raw
+	}
+	if raw := strings.TrimSpace(c.Query("assignee")); raw != "" {
+		filter.Assignee = &raw
+	}
+	if raw := strings.TrimSpace(c.Query("due")); raw != "" {
+		t, err := time.Parse("2006-01-02", raw)
+		if err != nil {
+			return ListFilter{}, apierr.New(fiber.StatusBadRequest, apierr.InvalidDate, "due must be YYYY-MM-DD")
+		}
+		filter.Due = &t
+	}
+	if raw := strings.TrimSpace(c.Query("due_before")); raw != "" {
+		t, err := time.Parse("2006-01-02", raw)
+		if err != nil {
+			return ListFilter{}, apierr.New(fiber.StatusBadRequest, apierr.InvalidDate, "due_before must be YYYY-MM-DD")
+		}
+		filter.DueBefore = &t
+	}
+	if raw := strings.TrimSpace(c.Query("overdue")); raw != "" {
+		parsed, err := strconv.ParseBool(raw)
+		if err != nil {
+			return ListFilter{}, apierr.New(fiber.StatusBadRequest, apierr.InvalidFilter, "overdue must be true or false")
+		}
+		filter.Overdue = parsed
+	}
+	return filter, nil
+}
+
+func pathDiscrepancyID(c fiber.Ctx) (uuid.UUID, error) {
+	id, err := uuid.Parse(c.Params("id"))
+	if err != nil || id == uuid.Nil {
+		return uuid.Nil, apierr.New(fiber.StatusBadRequest, apierr.InvalidID, "invalid discrepancy ID")
+	}
+	return id, nil
+}
+
+func siteScopeFor(c fiber.Ctx, perm authorization.Permission) (SiteScopeFilter, error) {
+	if identity.CheckerFromCtx(c) == nil {
+		return SiteScopeFilter{}, nil
+	}
+	all, values, err := identity.AllowedSites(c.Context(), perm)
+	if err != nil {
+		return SiteScopeFilter{}, apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to resolve site access")
+	}
+	if all {
+		return SiteScopeFilter{}, nil
+	}
+	ids := make([]uuid.UUID, 0, len(values))
+	seen := make(map[uuid.UUID]struct{}, len(values))
+	for _, value := range values {
+		id, err := uuid.Parse(value)
+		if err != nil || id == uuid.Nil {
+			continue
+		}
+		if _, ok := seen[id]; ok {
+			continue
+		}
+		seen[id] = struct{}{}
+		ids = append(ids, id)
+	}
+	return SiteScopeFilter{Restrict: true, SiteIDs: ids}, nil
+}
+
+func requireSitePermission(c fiber.Ctx, siteID *uuid.UUID, perm authorization.Permission) error {
+	if identity.CheckerFromCtx(c) == nil {
+		return nil
+	}
+	if siteID != nil && *siteID != uuid.Nil {
+		if !identity.HasPermissionOn(c, perm, identity.SiteScope(siteID.String())) {
+			return apierr.New(fiber.StatusForbidden, apierr.Forbidden, "insufficient permission")
+		}
+		return nil
+	}
+	if !identity.HasPermission(c, perm) {
+		return apierr.New(fiber.StatusForbidden, apierr.Forbidden, "insufficient permission")
+	}
+	return nil
+}
+
+func discrepancyError(err error) error {
+	switch {
+	case errors.Is(err, ErrNotFound):
+		return apierr.New(fiber.StatusNotFound, apierr.DiscrepancyNotFound, "discrepancy not found")
+	case errors.Is(err, ErrAlreadyClosed):
+		return apierr.New(fiber.StatusConflict, apierr.DiscrepancyAlreadyClosed, "discrepancy is already resolved or dismissed")
+	case errors.Is(err, ErrResolutionKindRequired):
+		return apierr.New(fiber.StatusBadRequest, apierr.DiscrepancyResolutionKindRequired, "resolution_kind is required")
+	case errors.Is(err, ErrDismissReasonRequired):
+		return apierr.New(fiber.StatusBadRequest, apierr.ReasonRequired, "reason is required")
+	case errors.Is(err, ErrInvalidKind):
+		return apierr.New(fiber.StatusBadRequest, apierr.DiscrepancyInvalidKind, "invalid discrepancy kind")
+	case errors.Is(err, ErrInvalid):
+		return apierr.New(fiber.StatusBadRequest, apierr.InvalidRequest, err.Error())
+	default:
+		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "discrepancy operation failed")
+	}
+}
