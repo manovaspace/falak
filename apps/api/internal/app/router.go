@@ -128,6 +128,7 @@ func NewRouter(mode Mode, cfg RouterConfig, dependencies httpapi.RouteDependenci
 		httpapi.RegisterParties(app, dependencies)
 		httpapi.RegisterSales(app, dependencies)
 		httpapi.RegisterDiscrepancies(app, dependencies)
+		httpapi.RegisterNotifications(app, dependencies)
 		httpapi.RegisterModules(app, dependencies)
 		httpapi.RegisterStaff(app, dependencies)
 		httpapi.RegisterRefsInternal(app, dependencies)

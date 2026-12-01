@@ -36,6 +36,7 @@ func (h Handler) RegisterRoutes(api fiber.Router) {
 	g.Get("/:id", readOne, h.get)
 	g.Post("/:id/resolve", resolve, h.resolve)
 	g.Post("/:id/dismiss", resolve, h.dismiss)
+	g.Post("/:id/reassign", resolve, h.reassign)
 }
 
 func siteQueryScopes(c fiber.Ctx) []authorization.Scope {
@@ -170,6 +171,35 @@ func (h Handler) dismiss(c fiber.Ctx) error {
 	}
 	req.ActorSubject = identity.Subject(c)
 	updated, err := h.Store.Dismiss(c.Context(), id, req)
+	if err != nil {
+		return discrepancyError(err)
+	}
+	slice := []Discrepancy{updated}
+	h.attachSummaries(c.Context(), slice)
+	return c.JSON(slice[0])
+}
+
+func (h Handler) reassign(c fiber.Ctx) error {
+	if h.Store == nil {
+		return apierr.New(fiber.StatusServiceUnavailable, apierr.ServiceUnavailable, "discrepancies service unavailable")
+	}
+	id, err := pathDiscrepancyID(c)
+	if err != nil {
+		return err
+	}
+	var req ReassignInput
+	if err := c.Bind().Body(&req); err != nil {
+		return apierr.New(fiber.StatusBadRequest, apierr.InvalidBody, "invalid reassign body")
+	}
+	current, err := h.Store.Get(c.Context(), id)
+	if err != nil {
+		return discrepancyError(err)
+	}
+	if err := requireSitePermission(c, current.SiteID, identity.PermDiscrepanciesResolve); err != nil {
+		return err
+	}
+	req.ActorSubject = identity.Subject(c)
+	updated, err := h.Store.Reassign(c.Context(), id, req)
 	if err != nil {
 		return discrepancyError(err)
 	}

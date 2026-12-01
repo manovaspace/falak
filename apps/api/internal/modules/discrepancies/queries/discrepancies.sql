@@ -163,3 +163,32 @@ WHERE org_id = $1
   AND (NOT sqlc.arg(restrict_sites)::boolean OR site_id = ANY(string_to_array(NULLIF(sqlc.arg(allowed_sites_csv)::text, ''), ',')::uuid[]))
 GROUP BY site_id
 ORDER BY site_id ASC NULLS LAST;
+
+-- name: ReassignDiscrepancy :one
+UPDATE discrepancies.discrepancies
+SET assigned_role = COALESCE(NULLIF(sqlc.narg(assigned_role)::text, ''), assigned_role),
+    assignee_subject = CASE
+      WHEN sqlc.arg(clear_assignee)::boolean THEN NULL
+      WHEN sqlc.narg(assignee_subject)::text IS NOT NULL THEN sqlc.narg(assignee_subject)::text
+      ELSE assignee_subject
+    END,
+    updated_at = now()
+WHERE org_id = $1 AND id = $2 AND status = 'open'
+RETURNING id, org_id, site_id, kind, status,
+          expected::text, actual::text, difference::text, unit,
+          detected_at, assigned_role, assignee_subject, due_on,
+          resolution_kind, resolution_note, resolved_by_subject, resolved_at,
+          created_at, updated_at;
+
+-- name: ListOverdueOpenDiscrepancies :many
+SELECT id, org_id, site_id, kind, status,
+       expected::text, actual::text, difference::text, unit,
+       detected_at, assigned_role, assignee_subject, due_on,
+       resolution_kind, resolution_note, resolved_by_subject, resolved_at,
+       created_at, updated_at
+FROM discrepancies.discrepancies
+WHERE org_id = $1
+  AND status = 'open'
+  AND due_on IS NOT NULL
+  AND due_on < sqlc.arg(run_date)::date
+ORDER BY due_on ASC, id ASC;

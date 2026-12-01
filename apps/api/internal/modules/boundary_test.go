@@ -69,6 +69,10 @@ var discrepanciesTables = []string{
 	"discrepancies.tolerances",
 }
 
+var notificationsTables = []string{
+	"notifications.notifications",
+}
+
 // sharedForbiddenTables forbids a shared cross-module links table (ADR-082):
 // each module owns its own <schema>.links table instead of public.links.
 var sharedForbiddenTables = []string{
@@ -85,16 +89,17 @@ func TestCrossModuleSQLBoundary(t *testing.T) {
 		dir       string
 		forbidden []string
 	}{
-		{dir: "expenses", forbidden: append(append(append(append(append(append(append([]string(nil), inventoryTables...), structureTables...), partiesTables...), ratesTables...), salesTables...), discrepanciesTables...), sharedForbiddenTables...)},
-		{dir: "inventory", forbidden: append(append(append(append(append(append([]string(nil), expensesTables...), structureTables...), partiesTables...), salesTables...), discrepanciesTables...), sharedForbiddenTables...)},
-		{dir: "identity", forbidden: append(append(append(append([]string(nil), structureTables...), partiesTables...), salesTables...), discrepanciesTables...)},
-		{dir: "provisioning", forbidden: append(append(append(append(append([]string(nil), structureTables...), partiesTables...), salesTables...), discrepanciesTables...), sharedForbiddenTables...)},
-		{dir: "structure", forbidden: append(append(append(append(append([]string(nil), allModuleTables...), partiesTables...), salesTables...), discrepanciesTables...), sharedForbiddenTables...)},
-		{dir: "parties", forbidden: append(append(append(append(append([]string(nil), allModuleTables...), structureTables...), salesTables...), discrepanciesTables...), sharedForbiddenTables...)},
-		{dir: "sales", forbidden: append(append(append(append(append(append([]string(nil), allModuleTables...), structureTables...), partiesTables...), ratesTables...), discrepanciesTables...), sharedForbiddenTables...)},
-		{dir: "discrepancies", forbidden: append(append(append(append(append([]string(nil), allModuleTables...), structureTables...), partiesTables...), salesTables...), sharedForbiddenTables...)},
-		{dir: "people", forbidden: append(append(append(append([]string(nil), partiesTables...), salesTables...), discrepanciesTables...), sharedForbiddenTables...)},
-		{dir: "metering", forbidden: append(append(append(append([]string(nil), partiesTables...), salesTables...), discrepanciesTables...), sharedForbiddenTables...)},
+		{dir: "expenses", forbidden: append(append(append(append(append(append(append(append([]string(nil), inventoryTables...), structureTables...), partiesTables...), ratesTables...), salesTables...), discrepanciesTables...), notificationsTables...), sharedForbiddenTables...)},
+		{dir: "inventory", forbidden: append(append(append(append(append(append(append([]string(nil), expensesTables...), structureTables...), partiesTables...), salesTables...), discrepanciesTables...), notificationsTables...), sharedForbiddenTables...)},
+		{dir: "identity", forbidden: append(append(append(append(append([]string(nil), structureTables...), partiesTables...), salesTables...), discrepanciesTables...), notificationsTables...)},
+		{dir: "provisioning", forbidden: append(append(append(append(append(append([]string(nil), structureTables...), partiesTables...), salesTables...), discrepanciesTables...), notificationsTables...), sharedForbiddenTables...)},
+		{dir: "structure", forbidden: append(append(append(append(append(append([]string(nil), allModuleTables...), partiesTables...), salesTables...), discrepanciesTables...), notificationsTables...), sharedForbiddenTables...)},
+		{dir: "parties", forbidden: append(append(append(append(append(append([]string(nil), allModuleTables...), structureTables...), salesTables...), discrepanciesTables...), notificationsTables...), sharedForbiddenTables...)},
+		{dir: "sales", forbidden: append(append(append(append(append(append(append([]string(nil), allModuleTables...), structureTables...), partiesTables...), ratesTables...), discrepanciesTables...), notificationsTables...), sharedForbiddenTables...)},
+		{dir: "discrepancies", forbidden: append(append(append(append(append(append([]string(nil), allModuleTables...), structureTables...), partiesTables...), salesTables...), notificationsTables...), sharedForbiddenTables...)},
+		{dir: "notifications", forbidden: append(append(append(append(append(append([]string(nil), allModuleTables...), structureTables...), partiesTables...), salesTables...), discrepanciesTables...), sharedForbiddenTables...)},
+		{dir: "people", forbidden: append(append(append(append(append([]string(nil), partiesTables...), salesTables...), discrepanciesTables...), notificationsTables...), sharedForbiddenTables...)},
+		{dir: "metering", forbidden: append(append(append(append(append([]string(nil), partiesTables...), salesTables...), discrepanciesTables...), notificationsTables...), sharedForbiddenTables...)},
 		{dir: "../platform/migrations", forbidden: sharedForbiddenTables},
 	} {
 		if err := checkDirectory(check.dir, check.forbidden); err != nil {
@@ -121,6 +126,9 @@ func TestCrossModuleSQLBoundary(t *testing.T) {
 	}
 	if err := checkText("SELECT id FROM discrepancies.discrepancies WHERE org_id=$1", discrepanciesTables); err == nil {
 		t.Fatal("cross-module boundary checker did not detect a dummy discrepancies reference")
+	}
+	if err := checkText("SELECT id FROM notifications.notifications WHERE org_id=$1", notificationsTables); err == nil {
+		t.Fatal("cross-module boundary checker did not detect a dummy notifications reference")
 	}
 	if err := checkText("SELECT id FROM public.links WHERE org_id=$1", sharedForbiddenTables); err == nil {
 		t.Fatal("cross-module boundary checker did not detect a dummy shared public.links reference")

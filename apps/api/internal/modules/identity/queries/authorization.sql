@@ -117,3 +117,53 @@ WHERE ra.org_id = $1
   AND NOT EXISTS (
     SELECT 1 FROM identity.account_states acct
     WHERE acct.subject = ra.subject AND acct.status = 'disabled');
+
+-- name: ListActiveSubjectsByPermissionsAndScope :many
+SELECT DISTINCT ra.subject
+FROM identity.role_assignments ra
+JOIN identity.role_permissions rp
+  ON rp.org_id = ra.org_id AND rp.role_key = ra.role_key
+WHERE ra.org_id = $1
+  AND rp.permission = ANY(string_to_array(NULLIF(sqlc.arg(permissions_csv)::text, ''), ','))
+  AND (
+    (ra.scope_type = '' AND ra.scope_id = '')
+    OR (sqlc.narg(site_id)::text IS NOT NULL AND ra.scope_type = 'site' AND ra.scope_id = sqlc.narg(site_id)::text)
+  )
+  AND (ra.expires_at IS NULL OR ra.expires_at > sqlc.arg(as_of)::timestamptz)
+  AND NOT EXISTS (
+    SELECT 1 FROM identity.membership_states ms
+    WHERE ms.org_id = ra.org_id AND ms.subject = ra.subject AND ms.status <> 'active')
+  AND NOT EXISTS (
+    SELECT 1 FROM identity.account_states acct
+    WHERE acct.subject = ra.subject AND acct.status = 'disabled')
+ORDER BY ra.subject ASC;
+
+-- name: ListActiveSubjectsByRoleAndScope :many
+SELECT DISTINCT ra.subject
+FROM identity.role_assignments ra
+WHERE ra.org_id = $1
+  AND ra.role_key = sqlc.arg(role_key)::text
+  AND (
+    (ra.scope_type = '' AND ra.scope_id = '')
+    OR (sqlc.narg(site_id)::text IS NOT NULL AND ra.scope_type = 'site' AND ra.scope_id = sqlc.narg(site_id)::text)
+  )
+  AND (ra.expires_at IS NULL OR ra.expires_at > sqlc.arg(as_of)::timestamptz)
+  AND NOT EXISTS (
+    SELECT 1 FROM identity.membership_states ms
+    WHERE ms.org_id = ra.org_id AND ms.subject = ra.subject AND ms.status <> 'active')
+  AND NOT EXISTS (
+    SELECT 1 FROM identity.account_states acct
+    WHERE acct.subject = ra.subject AND acct.status = 'disabled')
+ORDER BY ra.subject ASC;
+
+-- name: IsSubjectActiveInOrg :one
+SELECT (
+  NOT EXISTS (
+    SELECT 1 FROM identity.membership_states ms
+    WHERE ms.org_id = $1 AND ms.subject = $2 AND ms.status <> 'active'
+  )
+  AND NOT EXISTS (
+    SELECT 1 FROM identity.account_states acct
+    WHERE acct.subject = $2 AND acct.status = 'disabled'
+  )
+)::boolean AS active;

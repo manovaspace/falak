@@ -175,6 +175,25 @@ type DismissInput struct {
 	ActorSubject string `json:"-"`
 }
 
+// ReassignInput updates the assigned role and/or specific assignee subject of an open discrepancy.
+type ReassignInput struct {
+	AssignedRole    *string `json:"assigned_role,omitempty"`
+	AssigneeSubject *string `json:"assignee_subject,omitempty"`
+	ClearAssignee   bool    `json:"clear_assignee,omitempty"`
+	ActorSubject    string  `json:"-"`
+}
+
+// NotificationInput is the port payload emitted when a discrepancy is opened,
+// reassigned, or ages past its due date.
+type NotificationInput struct {
+	RecipientSubjects []string
+	Kind              string
+	TitleKey          string
+	Params            map[string]any
+	Link              *refs.Ref
+	DedupKey          *string
+}
+
 // SiteScopeFilter restricts list and summary queries to the caller's allowed sites.
 type SiteScopeFilter struct {
 	Restrict bool
