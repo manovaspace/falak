@@ -18,8 +18,8 @@ func TestLatestVersionIncludesCurrentModuleMigrations(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if version != 72 {
-		t.Fatalf("latestVersion() = %d, want 72", version)
+	if version != 75 {
+		t.Fatalf("latestVersion() = %d, want 75", version)
 	}
 }
 
@@ -435,4 +435,35 @@ func TestMigration00068ValuationsAndExchangeRates(t *testing.T) {
 			t.Fatalf("goose.DownTo(67) error = %v, want substring %q", err, want)
 		}
 	})
+}
+
+func TestMigration00075DownRejectsExistingReconciliationsWithClearMessage(t *testing.T) {
+	db := testutil.OpenPostgres(t)
+	if err := Up(db); err != nil {
+		t.Fatalf("apply migrations: %v", err)
+	}
+	configureGoose(t)
+
+	accID := uuid.New()
+	if _, err := db.Exec(`
+		INSERT INTO expenses.accounts (id, org_id, kind, label, currency)
+		VALUES ($1, $2, 'bank_account', 'Test Bank', 'IRR')`,
+		accID, testutil.OrgID); err != nil {
+		t.Fatalf("seed money account: %v", err)
+	}
+	if _, err := db.Exec(`
+		INSERT INTO expenses.reconciliations (id, org_id, money_account_id, counted_balance_minor, system_balance_minor, difference_minor, reconciled_by_subject)
+		VALUES ($1, $2, $3, 0, 0, 0, 'test-sub')`,
+		uuid.New(), testutil.OrgID, accID); err != nil {
+		t.Fatalf("seed reconciliation: %v", err)
+	}
+
+	err := goose.DownTo(db, ".", 72)
+	if err == nil {
+		t.Fatal("goose.DownTo(72) succeeded with reconciliation row, want clear guard error")
+	}
+	const want = "cannot roll back reconciliations: reconciliation rows exist"
+	if !strings.Contains(err.Error(), want) {
+		t.Fatalf("goose.DownTo(72) error = %v, want substring %q", err, want)
+	}
 }

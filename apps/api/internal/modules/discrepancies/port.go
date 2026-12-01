@@ -19,6 +19,11 @@ type Port interface {
 	Dismiss(ctx context.Context, id uuid.UUID, input DismissInput) (Discrepancy, error)
 }
 
+// NewPort exposes store as a cross-module discrepancies.Port (ADR-052).
+func NewPort(store Store) Port {
+	return store
+}
+
 // Store is the persistence contract used by the HTTP handler and tests.
 type Store interface {
 	Port

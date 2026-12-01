@@ -12,6 +12,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/manovaspace/falak/apps/api/internal/platform/database"
 	"github.com/manovaspace/falak/apps/api/internal/platform/outbox"
+	"github.com/manovaspace/falak/apps/api/internal/platform/refs"
 	"github.com/manovaspace/falak/apps/api/internal/platform/revisions"
 	"github.com/manovaspace/falak/apps/api/internal/sqlcgen"
 	"github.com/manovaspace/orbit-auth/tenancy"
@@ -24,7 +25,7 @@ const entryReferenceJoins = ` LEFT JOIN expenses.expense_categories c ON c.org_i
 
 const entryCountFrom = ` FROM expenses.expenses r` + entryReferenceJoins + expensePaidLateral
 
-const entrySelect = `SELECT r.id,r.type,r.title,r.category_id::text,c.name_fa,c.name_en,c.nature,` +
+const entrySelect = `SELECT r.id,r.type,r.adjustment_direction,r.title,r.category_id::text,c.name_fa,c.name_en,c.nature,` +
 	`r.currency_code,r.denomination_code,r.entered_amount::text,r.amount_minor_units::text,` +
 	`r.quantity::text,r.quantity_unit,r.notes,r.purchase_at,r.period_from::text,r.period_to::text,` +
 	`r.due_on::text,COALESCE(pay.paid,0)::text,r.extras,` +
@@ -302,6 +303,11 @@ func (s *PostgresStore) InsertEntry(ctx context.Context, in EntryInsert) error {
 		if err := s.insertImmediateEntryPaymentTx(ctx, tx, orgID, in.ID, in.Type, counterpartyArg, *in.ImmediatePayment); err != nil {
 			return err
 		}
+		if err := s.trySelfCloseReconciliationsTx(ctx, tx, orgID, in.ImmediatePayment.MoneyAccountID, in.ImmediatePayment.PaidAt.UTC(), refs.Ref{
+			Module: "finance", Type: "entry", ID: in.ID, Version: 1,
+		}, in.UploaderSubject); err != nil {
+			return err
+		}
 	}
 	if _, err := s.snapshotRecordValuationsTx(ctx, tx, orgID, "entry", in.ID, in.AmountMinorUnits, in.OccurredAt, 1); err != nil {
 		return err
@@ -391,6 +397,13 @@ func (s *PostgresStore) InsertTransfer(ctx context.Context, in TransferInsert) e
 		Actor:     in.UploaderSubject,
 		After:     created,
 	}); err != nil {
+		return err
+	}
+	transferRef := refs.Ref{Module: "finance", Type: "entry", ID: in.ID, Version: 1}
+	if err := s.trySelfCloseReconciliationsTx(ctx, tx, orgID, in.MoneyAccountID, in.OccurredAt.UTC(), transferRef, in.UploaderSubject); err != nil {
+		return err
+	}
+	if err := s.trySelfCloseReconciliationsTx(ctx, tx, orgID, in.ToMoneyAccountID, in.OccurredAt.UTC(), transferRef, in.UploaderSubject); err != nil {
 		return err
 	}
 	return tx.Commit()
@@ -539,6 +552,16 @@ func (s *PostgresStore) UpdateEntry(ctx context.Context, update EntryUpdate) err
 		}); err != nil {
 			return err
 		}
+		if err := s.trySelfCloseReconciliationsForEntryTx(ctx, tx, orgID, beforeState, int64(result.Version), update.Actor); err != nil {
+			return err
+		}
+		if afterState, loadErr := loadEntryStateTx(ctx, tx, orgID, update.ID); loadErr == nil {
+			if err := s.trySelfCloseReconciliationsForEntryTx(ctx, tx, orgID, afterState, int64(result.Version), update.Actor); err != nil {
+				return err
+			}
+		} else {
+			return loadErr
+		}
 	}
 	return tx.Commit()
 }
@@ -567,18 +590,21 @@ func (s *PostgresStore) ListAccountMovements(ctx context.Context, accountID uuid
 // ListAccountsMovements batch-loads non-voided posted entry and payment movements
 // affecting any of accountIDs within the organization.
 func (s *PostgresStore) ListAccountsMovements(ctx context.Context, accountIDs []uuid.UUID) (map[uuid.UUID][]AccountMovement, error) {
+	return listAccountsMovementsTx(ctx, s.db, tenancy.MustOrg(ctx), accountIDs)
+}
+
+func listAccountsMovementsTx(ctx context.Context, db sqlcgen.DBTX, orgID uuid.UUID, accountIDs []uuid.UUID) (map[uuid.UUID][]AccountMovement, error) {
 	result := make(map[uuid.UUID][]AccountMovement, len(accountIDs))
 	if len(accountIDs) == 0 {
 		return result, nil
 	}
-	orgID := tenancy.MustOrg(ctx)
 	csvIDs := make([]string, 0, len(accountIDs))
 	wanted := make(map[uuid.UUID]struct{}, len(accountIDs))
 	for _, id := range accountIDs {
 		wanted[id] = struct{}{}
 		csvIDs = append(csvIDs, id.String())
 	}
-	rows, err := s.queries.ListAccountsMovements(ctx, sqlcgen.ListAccountsMovementsParams{
+	rows, err := sqlcgen.New(db).ListAccountsMovements(ctx, sqlcgen.ListAccountsMovementsParams{
 		OrgID:         orgID,
 		AccountIdsCsv: strings.Join(csvIDs, ","),
 	})
@@ -952,6 +978,7 @@ func nullStrPtr(v sql.NullString) *string {
 func scanEntry(scanner interface{ Scan(...any) error }) (Entry, error) {
 	var (
 		item            Entry
+		adjDirection    sql.NullString
 		title           sql.NullString
 		categoryID      sql.NullString
 		catFA, catEN    sql.NullString
@@ -986,7 +1013,7 @@ func scanEntry(scanner interface{ Scan(...any) error }) (Entry, error) {
 		toAccSiteID     sql.NullString
 	)
 	if err := scanner.Scan(
-		&item.ID, &item.Type, &title, &categoryID, &catFA, &catEN, &catNature,
+		&item.ID, &item.Type, &adjDirection, &title, &categoryID, &catFA, &catEN, &catNature,
 		&item.CurrencyCode, &item.DenominationCode, &item.EnteredAmount, &item.AmountMinorUnits,
 		&quantity, &unit, &notes, &item.OccurredAt, &periodFrom, &periodTo,
 		&dueOn, &item.AmountPaidUnits, &extras,
@@ -998,6 +1025,7 @@ func scanEntry(scanner interface{ Scan(...any) error }) (Entry, error) {
 	); err != nil {
 		return Entry{}, err
 	}
+	item.AdjustmentDirection = nullStrPtr(adjDirection)
 	item.Title = nullStrPtr(title)
 	item.CategoryID = nullStrPtr(categoryID)
 	item.CategoryNameFA = nullStrPtr(catFA)

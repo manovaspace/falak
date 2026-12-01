@@ -67,6 +67,21 @@ type ExpensesOrgFieldConfig struct {
 	UpdatedAt           time.Time
 }
 
+type ExpensesReconciliation struct {
+	ID                  uuid.UUID
+	OrgID               uuid.UUID
+	MoneyAccountID      uuid.UUID
+	CountedBalanceMinor int64
+	SystemBalanceMinor  int64
+	DifferenceMinor     int64
+	Reason              sql.NullString
+	ReconciledAt        time.Time
+	ReconciledBySubject string
+	ResultingEntryID    uuid.NullUUID
+	DiscrepancyID       uuid.NullUUID
+	CreatedAt           time.Time
+}
+
 type InventoryOrgFieldConfig struct {
 	OrgID     uuid.UUID
 	Fields    json.RawMessage

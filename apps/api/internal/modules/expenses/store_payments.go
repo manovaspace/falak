@@ -13,6 +13,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/manovaspace/falak/apps/api/internal/platform/database"
 	"github.com/manovaspace/falak/apps/api/internal/platform/outbox"
+	"github.com/manovaspace/falak/apps/api/internal/platform/refs"
 	"github.com/manovaspace/orbit-auth/tenancy"
 )
 
@@ -221,6 +222,11 @@ func (s *PostgresStore) CreateFinancePayment(ctx context.Context, input FinanceP
 	}); err != nil {
 		return FinancePayment{}, err
 	}
+	if err := s.trySelfCloseReconciliationsTx(ctx, tx, orgID, input.MoneyAccountID, input.PaidAt.UTC(), refs.Ref{
+		Module: "finance", Type: "payment", ID: insertedID, Version: 1,
+	}, input.ActorSubject); err != nil {
+		return FinancePayment{}, err
+	}
 	if err := tx.Commit(); err != nil {
 		return FinancePayment{}, err
 	}
@@ -297,13 +303,14 @@ func (s *PostgresStore) VoidFinancePayment(ctx context.Context, paymentID uuid.U
 	defer func() { _ = tx.Rollback() }()
 
 	var (
-		paidAt      time.Time
-		amountMinor string
-		voidedAt    sql.NullTime
+		paidAt         time.Time
+		amountMinor    string
+		voidedAt       sql.NullTime
+		moneyAccountID uuid.NullUUID
 	)
-	err = tx.QueryRowContext(ctx, `SELECT paid_at, amount_minor_units::text, voided_at
+	err = tx.QueryRowContext(ctx, `SELECT paid_at, amount_minor_units::text, voided_at, money_account_id
 		FROM expenses.payments WHERE org_id=$1 AND id=$2 FOR UPDATE`, orgID, paymentID).Scan(
-		&paidAt, &amountMinor, &voidedAt,
+		&paidAt, &amountMinor, &voidedAt, &moneyAccountID,
 	)
 	if errors.Is(err, sql.ErrNoRows) {
 		return FinancePayment{}, ErrPaymentNotFound
@@ -329,6 +336,13 @@ func (s *PostgresStore) VoidFinancePayment(ctx context.Context, paymentID uuid.U
 	}
 	if err := outbox.Insert(ctx, tx, PaymentRefundedSubject, refunded); err != nil {
 		return FinancePayment{}, err
+	}
+	if moneyAccountID.Valid {
+		if err := s.trySelfCloseReconciliationsTx(ctx, tx, orgID, moneyAccountID.UUID, paidAt.UTC(), refs.Ref{
+			Module: "finance", Type: "payment", ID: paymentID, Version: 1,
+		}, actor); err != nil {
+			return FinancePayment{}, err
+		}
 	}
 	if err := tx.Commit(); err != nil {
 		return FinancePayment{}, err

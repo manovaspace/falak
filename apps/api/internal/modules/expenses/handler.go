@@ -191,10 +191,15 @@ func (h Handler) RegisterRoutes(api fiber.Router) {
 	moneyAccountsRead := h.Auth.MiddlewareAnyScopedAcrossSites(moneyAccountQuerySiteScopes, identity.PermFinanceAccountsRead)
 	moneyAccountReadOne := h.Auth.MiddlewareAnyScopedAcrossSites(nil, identity.PermFinanceAccountsRead)
 	moneyAccountManage := h.Auth.MiddlewareAnyScopedAcrossSites(nil, identity.PermFinanceAccountsManage)
+	moneyAccountReconcile := h.Auth.MiddlewareAnyScopedAcrossSites(nil, identity.PermFinanceAccountsReconcile)
 	api.Get("/money-accounts", moneyAccountsRead, h.listMoneyAccounts)
 	api.Post("/money-accounts", moneyAccountManage, h.createMoneyAccount)
 	api.Get("/money-accounts/:id", moneyAccountReadOne, h.getMoneyAccount)
 	api.Patch("/money-accounts/:id", moneyAccountManage, h.updateMoneyAccount)
+	api.Post("/money-accounts/:id/reconciliations", moneyAccountReconcile, h.createReconciliation)
+	api.Get("/money-accounts/:id/reconciliations", moneyAccountReadOne, h.listReconciliations)
+	api.Post("/finance/money-accounts/:id/reconciliations", moneyAccountReconcile, h.createReconciliation)
+	api.Get("/finance/money-accounts/:id/reconciliations", moneyAccountReadOne, h.listReconciliations)
 
 	// Derived current accounts («حساب جاری») per person/party.
 	currentAccountsRead := h.Auth.MiddlewareAnyScopedAcrossSites(nil, identity.PermFinanceEntriesRead)

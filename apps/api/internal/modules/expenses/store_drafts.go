@@ -12,6 +12,7 @@ import (
 	"github.com/manovaspace/falak/apps/api/internal/modules/metering"
 	"github.com/manovaspace/falak/apps/api/internal/platform/database"
 	"github.com/manovaspace/falak/apps/api/internal/platform/planlimits"
+	"github.com/manovaspace/falak/apps/api/internal/platform/refs"
 	"github.com/manovaspace/falak/apps/api/internal/platform/revisions"
 	"github.com/manovaspace/falak/apps/api/internal/sqlcgen"
 	"github.com/manovaspace/orbit-auth/tenancy"
@@ -605,6 +606,13 @@ func (s *PostgresStore) PostDraft(ctx context.Context, post DraftPost) (*string,
 			post.InitialPayment.PaidAt.UTC(), post.InitialPayment.Method,
 		); err != nil {
 			return nil, err
+		}
+		if post.AccountID != nil {
+			if err := s.trySelfCloseReconciliationsTx(ctx, tx, orgID, *post.AccountID, post.InitialPayment.PaidAt.UTC(), refs.Ref{
+				Module: "finance", Type: "entry", ID: post.ID, Version: 1,
+			}, post.Actor); err != nil {
+				return nil, err
+			}
 		}
 	}
 	if _, err := s.snapshotRecordValuationsTx(ctx, tx, orgID, "entry", post.ID, post.AmountMinorUnits, post.PurchaseAt, 1); err != nil {

@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/manovaspace/falak/apps/api/internal/platform/refs"
 	"github.com/manovaspace/falak/apps/api/internal/sqlcgen"
 )
 
@@ -136,4 +137,24 @@ type ValuationRateReader interface {
 	ReferenceUnitsTx(ctx context.Context, tx sqlcgen.DBTX, codes []string) (map[string]ValuationUnit, error)
 	LatestQuotesTx(ctx context.Context, tx sqlcgen.DBTX, codes []string, at time.Time) (map[string]RateQuote, error)
 	QuoteSources(ctx context.Context, quoteIDs []uuid.UUID) (map[uuid.UUID]string, error)
+}
+
+// ReconciliationDiscrepancyInput carries the fields needed to open a
+// reconciliation_difference discrepancy inside the caller's DB transaction.
+type ReconciliationDiscrepancyInput struct {
+	ReconciliationID uuid.UUID
+	SiteID           *uuid.UUID
+	ExpectedMinor    int64
+	ActualMinor      int64
+	DifferenceMinor  int64
+	Unit             string
+	DetectedAt       time.Time
+}
+
+// DiscrepancyWriter opens and self-closes cross-module discrepancy records
+// inside the caller's SQL transaction without touching discrepancies.* tables
+// directly (ADR-052, ADR-084).
+type DiscrepancyWriter interface {
+	OpenReconciliationDiscrepancyTx(ctx context.Context, tx *sql.Tx, input ReconciliationDiscrepancyInput) (uuid.UUID, error)
+	CloseBySourceTx(ctx context.Context, tx *sql.Tx, source, closingRef refs.Ref, actor, note string) (int, error)
 }
