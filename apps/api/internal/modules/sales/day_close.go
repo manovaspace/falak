@@ -12,6 +12,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/manovaspace/falak/apps/api/internal/platform/apierr"
 	"github.com/manovaspace/falak/apps/api/internal/platform/businessday"
+	"github.com/manovaspace/falak/apps/api/internal/platform/refs"
 	"github.com/manovaspace/falak/apps/api/internal/platform/revisions"
 )
 
@@ -20,6 +21,11 @@ const (
 	DayCloseStatusOpen = "open"
 	// DayCloseStatusClosed locks edits and indicates Finance entries are posted.
 	DayCloseStatusClosed = "closed"
+
+	// TipSplitShared represents an unallocated ("shared") tip pool.
+	TipSplitShared = "shared"
+	// TipSplitPerson represents a tip slice assigned to a specific person_party_id.
+	TipSplitPerson = "person"
 
 	maxReopenReasonLen = 500
 	maxDayCloseNoteLen = 2000
@@ -55,15 +61,32 @@ type AccountSaleTotal struct {
 	PaymentMethod  string    `json:"payment_method"`
 }
 
+// DayCloseTipPosting is one positive tip slice posted into Finance under
+// nature='held_for_others'.
+type DayCloseTipPosting struct {
+	MoneyAccountID uuid.UUID  `json:"money_account_id"`
+	PaymentMethod  string     `json:"payment_method"`
+	PersonPartyID  *uuid.UUID `json:"person_party_id,omitempty"`
+	AmountMinor    int64      `json:"amount_minor"`
+}
+
+// DayCloseCashAdjustment is the over/short cash box adjustment posted on close.
+type DayCloseCashAdjustment struct {
+	MoneyAccountID uuid.UUID `json:"money_account_id"`
+	DeltaMinor     int64     `json:"delta_minor"`
+}
+
 // PostDayCloseInput is sent to Finance when closing a day close inside tx.
 type PostDayCloseInput struct {
-	DayCloseID    uuid.UUID
-	SiteID        uuid.UUID
-	BusinessDate  businessday.Date
-	Version       int
-	OccurredAt    time.Time
-	ActorSubject  string
-	AccountTotals []AccountSaleTotal
+	DayCloseID     uuid.UUID
+	SiteID         uuid.UUID
+	BusinessDate   businessday.Date
+	Version        int
+	OccurredAt     time.Time
+	ActorSubject   string
+	AccountTotals  []AccountSaleTotal
+	TipPostings    []DayCloseTipPosting
+	CashAdjustment *DayCloseCashAdjustment
 }
 
 // ReverseDayCloseInput is sent to Finance when reopening a closed day close inside tx.
@@ -81,6 +104,57 @@ type ReverseDayCloseInput struct {
 type FinancePoster interface {
 	PostDayCloseEntries(ctx context.Context, input PostDayCloseInput) ([]uuid.UUID, error)
 	ReverseDayCloseEntries(ctx context.Context, input ReverseDayCloseInput) error
+}
+
+// SiteBoxSummary holds a site's resolved box account and derived movement totals
+// for one business-date window.
+type SiteBoxSummary struct {
+	AccountID    uuid.UUID
+	Currency     string
+	OpeningMinor int64
+	InMinor      int64
+	OutMinor     int64
+}
+
+// SiteCashBoxesQuery specifies the site and business-date window for cash/tip box lookup.
+type SiteCashBoxesQuery struct {
+	SiteID             uuid.UUID
+	PreferredCashBoxID *uuid.UUID
+	WindowStart        time.Time
+	WindowEnd          time.Time
+	ExcludeDayCloseID  *uuid.UUID
+}
+
+// SiteCashBoxesSummary holds the resolved main cash box and tip box for a site.
+type SiteCashBoxesSummary struct {
+	CashBox *SiteBoxSummary
+	TipBox  *SiteBoxSummary
+}
+
+// SiteCashBoxReader resolves a site's active cash box and tip box balances
+// through an expenses port without touching expenses SQL (ADR-052).
+type SiteCashBoxReader interface {
+	SiteCashBoxesSummary(ctx context.Context, query SiteCashBoxesQuery) (SiteCashBoxesSummary, error)
+}
+
+// CashOverShortDiscrepancyInput carries the fields needed to open a cash_over_short
+// discrepancy inside the day-close transaction.
+type CashOverShortDiscrepancyInput struct {
+	DayCloseID     uuid.UUID
+	SiteID         uuid.UUID
+	Version        int
+	ExpectedMinor  int64
+	ActualMinor    int64
+	OverShortMinor int64
+	Unit           string
+	OccurredAt     time.Time
+}
+
+// DiscrepancyWriter opens and auto-closes cross-module cash_over_short
+// discrepancies inside the day-close transaction (via database.WithTx, ADR-052).
+type DiscrepancyWriter interface {
+	OpenCashOverShortDiscrepancy(ctx context.Context, input CashOverShortDiscrepancyInput) (uuid.UUID, error)
+	CloseBySource(ctx context.Context, source, closingRef refs.Ref, actor, note string) (int, error)
 }
 
 // PaymentMethodAccount maps a site's payment method (and optional channel) to a
@@ -122,24 +196,57 @@ type DayCloseLineInput struct {
 	OrderCount    *int32
 }
 
+// DayCloseTip is one recorded tip row on a day close, optionally attributed to
+// a person_party_id or left nil for the "shared" pool.
+type DayCloseTip struct {
+	ID            uuid.UUID  `json:"id"`
+	PaymentMethod string     `json:"payment_method"`
+	PersonPartyID *uuid.UUID `json:"person_party_id,omitempty"`
+	PersonName    *string    `json:"person_name,omitempty"`
+	SplitMode     string     `json:"split_mode"`
+	AmountMinor   int64      `json:"amount_minor"`
+	Position      int32      `json:"position"`
+}
+
+// DayCloseTipInput creates or replaces one tip row on a day close.
+type DayCloseTipInput struct {
+	PaymentMethod string
+	PersonPartyID *uuid.UUID
+	SplitMode     string
+	AmountMinor   int64
+}
+
 // DayClose is the per-site, per-business-date sales close aggregate.
 type DayClose struct {
-	ID                uuid.UUID      `json:"id"`
-	SiteID            uuid.UUID      `json:"site_id"`
-	BusinessDate      string         `json:"business_date"`
-	Status            string         `json:"status"`
-	Version           int            `json:"version"`
-	Notes             *string        `json:"notes,omitempty"`
-	TotalMinor        int64          `json:"total_minor"`
-	Lines             []DayCloseLine `json:"lines"`
-	ClosedAt          *time.Time     `json:"closed_at,omitempty"`
-	ClosedBySubject   *string        `json:"closed_by_subject,omitempty"`
-	ReopenedAt        *time.Time     `json:"reopened_at,omitempty"`
-	ReopenedBySubject *string        `json:"reopened_by_subject,omitempty"`
-	ReopenReason      *string        `json:"reopen_reason,omitempty"`
-	CreatedBySubject  string         `json:"created_by_subject"`
-	CreatedAt         time.Time      `json:"created_at"`
-	UpdatedAt         time.Time      `json:"updated_at"`
+	ID                   uuid.UUID      `json:"id"`
+	SiteID               uuid.UUID      `json:"site_id"`
+	BusinessDate         string         `json:"business_date"`
+	Status               string         `json:"status"`
+	Version              int            `json:"version"`
+	Notes                *string        `json:"notes,omitempty"`
+	TotalMinor           int64          `json:"total_minor"`
+	TipsTotalMinor       int64          `json:"tips_total_minor"`
+	Lines                []DayCloseLine `json:"lines"`
+	Tips                 []DayCloseTip  `json:"tips"`
+	OpeningCashMinor     *int64         `json:"opening_cash_minor,omitempty"`
+	CountedCashMinor     *int64         `json:"counted_cash_minor,omitempty"`
+	ExpectedCashMinor    *int64         `json:"expected_cash_minor,omitempty"`
+	OverShortMinor       *int64         `json:"over_short_minor,omitempty"`
+	CashBoxID            *uuid.UUID     `json:"cash_box_id,omitempty"`
+	TipBoxOpeningMinor   *int64         `json:"tip_box_opening_minor,omitempty"`
+	TipBoxCountedMinor   *int64         `json:"tip_box_counted_minor,omitempty"`
+	TipBoxExpectedMinor  *int64         `json:"tip_box_expected_minor,omitempty"`
+	TipBoxOverShortMinor *int64         `json:"tip_box_over_short_minor,omitempty"`
+	TipBoxID             *uuid.UUID     `json:"tip_box_id,omitempty"`
+	DiscrepancyID        *uuid.UUID     `json:"discrepancy_id,omitempty"`
+	ClosedAt             *time.Time     `json:"closed_at,omitempty"`
+	ClosedBySubject      *string        `json:"closed_by_subject,omitempty"`
+	ReopenedAt           *time.Time     `json:"reopened_at,omitempty"`
+	ReopenedBySubject    *string        `json:"reopened_by_subject,omitempty"`
+	ReopenReason         *string        `json:"reopen_reason,omitempty"`
+	CreatedBySubject     string         `json:"created_by_subject"`
+	CreatedAt            time.Time      `json:"created_at"`
+	UpdatedAt            time.Time      `json:"updated_at"`
 }
 
 // DayCloseRevision is one immutable entry in a day close's audit trail.
@@ -174,30 +281,59 @@ type DayCloseListFilter struct {
 
 // CreateDayCloseInput creates a new open day close.
 type CreateDayCloseInput struct {
-	SiteID       uuid.UUID
-	BusinessDate businessday.Date
-	Notes        *string
-	Lines        []DayCloseLineInput
-	ActorSubject string
+	SiteID             uuid.UUID
+	BusinessDate       businessday.Date
+	Notes              *string
+	Lines              []DayCloseLineInput
+	OpeningCashMinor   *int64
+	CountedCashMinor   *int64
+	TipBoxOpeningMinor *int64
+	TipBoxCountedMinor *int64
+	Tips               []DayCloseTipInput
+	ActorSubject       string
 }
 
-// UpdateDayCloseInput edits an open day close's notes and/or lines.
+// UpdateDayCloseInput edits an open day close's notes, lines, cash counts, and/or tips.
 type UpdateDayCloseInput struct {
-	ExpectedVersion *int
-	SetNotes        bool
-	Notes           *string
-	SetLines        bool
-	Lines           []DayCloseLineInput
-	ActorSubject    string
+	ExpectedVersion    *int
+	SetNotes           bool
+	Notes              *string
+	SetLines           bool
+	Lines              []DayCloseLineInput
+	SetOpeningCash     bool
+	OpeningCashMinor   *int64
+	SetCountedCash     bool
+	CountedCashMinor   *int64
+	SetTipBoxOpening   bool
+	TipBoxOpeningMinor *int64
+	SetTipBoxCounted   bool
+	TipBoxCountedMinor *int64
+	SetTips            bool
+	Tips               []DayCloseTipInput
+	ActorSubject       string
 }
 
 // CloseDayCloseInput closes an open day close and posts Finance entries.
 type CloseDayCloseInput struct {
-	ExpectedVersion *int
-	OccurredAt      time.Time
-	ActorSubject    string
-	ChannelNames    map[uuid.UUID]string
-	Poster          FinancePoster
+	ExpectedVersion    *int
+	OccurredAt         time.Time
+	WindowStart        time.Time
+	WindowEnd          time.Time
+	ActorSubject       string
+	ChannelNames       map[uuid.UUID]string
+	SetOpeningCash     bool
+	OpeningCashMinor   *int64
+	SetCountedCash     bool
+	CountedCashMinor   *int64
+	SetTipBoxOpening   bool
+	TipBoxOpeningMinor *int64
+	SetTipBoxCounted   bool
+	TipBoxCountedMinor *int64
+	SetTips            bool
+	Tips               []DayCloseTipInput
+	Boxes              SiteCashBoxReader
+	Poster             FinancePoster
+	Discrepancies      DiscrepancyWriter
 }
 
 // ReopenDayCloseInput reopens a closed day close and reverses Finance entries.
@@ -206,6 +342,7 @@ type ReopenDayCloseInput struct {
 	Reason          string
 	ActorSubject    string
 	Poster          FinancePoster
+	Discrepancies   DiscrepancyWriter
 }
 
 // DayCloseStore persists per-site payment-method account mappings and day closes.
@@ -405,4 +542,183 @@ func normalizeNotes(notes *string) (*string, error) {
 		return nil, invalidError(apierr.InvalidRequest, "notes must be 2000 characters or fewer")
 	}
 	return &trimmed, nil
+}
+
+// ExpectedCash computes expected drawer/box cash in minor units from opening,
+// cash sales, cash inflows, and cash outflows.
+func ExpectedCash(opening, cashSales, cashIn, cashOut int64) int64 {
+	return opening + cashSales + cashIn - cashOut
+}
+
+// OverOrShort computes counted minus expected cash in minor units (positive = over, negative = short).
+func OverOrShort(counted, expected int64) int64 {
+	return counted - expected
+}
+
+// CashSalesMinor sums the amount_minor across day close lines with payment_method == "cash".
+func CashSalesMinor(lines []DayCloseLine) int64 {
+	var total int64
+	for _, l := range lines {
+		if strings.TrimSpace(l.PaymentMethod) == "cash" {
+			total += l.AmountMinor
+		}
+	}
+	return total
+}
+
+// CashTipsMinor sums the amount_minor across day close tips with payment_method == "cash".
+func CashTipsMinor(tips []DayCloseTip) int64 {
+	var total int64
+	for _, t := range tips {
+		if strings.TrimSpace(t.PaymentMethod) == "cash" {
+			total += t.AmountMinor
+		}
+	}
+	return total
+}
+
+// PreferredCashAccountFromMappings returns the site's default mapped cash
+// money_account_id if configured.
+func PreferredCashAccountFromMappings(mappings []PaymentMethodAccount) *uuid.UUID {
+	for _, m := range mappings {
+		if strings.TrimSpace(m.PaymentMethod) == "cash" && m.ChannelID == nil && m.MoneyAccountID != uuid.Nil {
+			id := m.MoneyAccountID
+			return &id
+		}
+	}
+	return nil
+}
+
+type tipSplitKey struct {
+	method   string
+	hasParty bool
+	partyID  uuid.UUID
+}
+
+// NormalizeAndValidateDayCloseTips validates payment methods, amounts, and
+// shared/person split invariants, returning normalized DayCloseTipInput items.
+func NormalizeAndValidateDayCloseTips(tips []DayCloseTipInput, allowedMethods map[string]struct{}) ([]DayCloseTipInput, error) {
+	seen := make(map[tipSplitKey]struct{}, len(tips))
+	out := make([]DayCloseTipInput, 0, len(tips))
+	for _, tip := range tips {
+		method := strings.TrimSpace(tip.PaymentMethod)
+		if _, ok := allowedMethods[method]; !ok {
+			return nil, invalidError(apierr.SalesDayCloseInvalidPaymentMethod, fmt.Sprintf("invalid payment_method %q", method))
+		}
+		if tip.AmountMinor < 0 {
+			return nil, invalidError(apierr.InvalidAmount, "tip amount_minor must be zero or positive")
+		}
+		var personID *uuid.UUID
+		key := tipSplitKey{method: method}
+		if tip.PersonPartyID != nil {
+			if *tip.PersonPartyID == uuid.Nil {
+				return nil, invalidError(apierr.InvalidID, "person_party_id must be a valid UUID")
+			}
+			id := *tip.PersonPartyID
+			personID = &id
+			key.hasParty = true
+			key.partyID = id
+		}
+
+		mode := strings.TrimSpace(tip.SplitMode)
+		switch mode {
+		case "":
+			if personID == nil {
+				mode = TipSplitShared
+			} else {
+				mode = TipSplitPerson
+			}
+		case TipSplitShared:
+			if personID != nil {
+				return nil, invalidError(apierr.InvalidBody, "split_mode 'shared' cannot specify person_party_id")
+			}
+		case TipSplitPerson:
+			if personID == nil {
+				return nil, invalidError(apierr.InvalidBody, "split_mode 'person' requires person_party_id")
+			}
+		default:
+			return nil, invalidError(apierr.InvalidBody, "split_mode must be 'shared' or 'person'")
+		}
+
+		if _, dup := seen[key]; dup {
+			return nil, invalidError(apierr.InvalidBody, "duplicate tip payment_method and person_party_id")
+		}
+		seen[key] = struct{}{}
+		out = append(out, DayCloseTipInput{
+			PaymentMethod: method,
+			PersonPartyID: personID,
+			SplitMode:     mode,
+			AmountMinor:   tip.AmountMinor,
+		})
+	}
+	return out, nil
+}
+
+// AggregateDayCloseTips resolves each positive tip slice to its target Finance
+// money account: cash tips go to tipBoxID, and non-cash tips go to that method's
+// mapped receiving account. Zero-amount tips are skipped.
+func AggregateDayCloseTips(tips []DayCloseTip, mappings []PaymentMethodAccount, tipBoxID *uuid.UUID) ([]DayCloseTipPosting, error) {
+	byDefault := make(map[string]uuid.UUID, len(mappings))
+	byAnyMethod := make(map[string]uuid.UUID, len(mappings))
+	for _, m := range mappings {
+		method := strings.TrimSpace(m.PaymentMethod)
+		if m.ChannelID == nil {
+			byDefault[method] = m.MoneyAccountID
+		} else if _, exists := byAnyMethod[method]; !exists {
+			byAnyMethod[method] = m.MoneyAccountID
+		}
+	}
+
+	out := make([]DayCloseTipPosting, 0, len(tips))
+	for _, tip := range tips {
+		if tip.AmountMinor <= 0 {
+			continue
+		}
+		method := strings.TrimSpace(tip.PaymentMethod)
+		var targetAccountID uuid.UUID
+		if method == "cash" {
+			if tipBoxID == nil || *tipBoxID == uuid.Nil {
+				return nil, invalidError(apierr.SalesTipBoxNotFound, "no active tip box configured for site")
+			}
+			targetAccountID = *tipBoxID
+		} else {
+			accID, ok := byDefault[method]
+			if !ok {
+				accID, ok = byAnyMethod[method]
+			}
+			if !ok || accID == uuid.Nil {
+				return nil, &UnmappedPaymentMethodError{PaymentMethod: method}
+			}
+			targetAccountID = accID
+		}
+		var personCopy *uuid.UUID
+		if tip.PersonPartyID != nil {
+			id := *tip.PersonPartyID
+			personCopy = &id
+		}
+		out = append(out, DayCloseTipPosting{
+			MoneyAccountID: targetAccountID,
+			PaymentMethod:  method,
+			PersonPartyID:  personCopy,
+			AmountMinor:    tip.AmountMinor,
+		})
+	}
+
+	sort.Slice(out, func(i, j int) bool {
+		if out[i].MoneyAccountID.String() != out[j].MoneyAccountID.String() {
+			return out[i].MoneyAccountID.String() < out[j].MoneyAccountID.String()
+		}
+		if out[i].PaymentMethod != out[j].PaymentMethod {
+			return out[i].PaymentMethod < out[j].PaymentMethod
+		}
+		pi, pj := "", ""
+		if out[i].PersonPartyID != nil {
+			pi = out[i].PersonPartyID.String()
+		}
+		if out[j].PersonPartyID != nil {
+			pj = out[j].PersonPartyID.String()
+		}
+		return pi < pj
+	})
+	return out, nil
 }

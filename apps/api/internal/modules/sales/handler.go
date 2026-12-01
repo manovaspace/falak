@@ -22,7 +22,9 @@ type Handler struct {
 	PaymentMethods PaymentMethodProvider
 	Sites          SiteReader
 	Accounts       AccountReader
+	Boxes          SiteCashBoxReader
 	Finance        FinancePoster
+	Discrepancies  DiscrepancyWriter
 	Auth           identity.Authenticator
 }
 

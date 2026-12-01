@@ -105,6 +105,21 @@ func (q *Queries) DeleteDayCloseLines(ctx context.Context, arg DeleteDayCloseLin
 	return err
 }
 
+const deleteDayCloseTips = `-- name: DeleteDayCloseTips :exec
+DELETE FROM sales.day_close_tips
+WHERE org_id = $1 AND day_close_id = $2
+`
+
+type DeleteDayCloseTipsParams struct {
+	OrgID      uuid.UUID
+	DayCloseID uuid.UUID
+}
+
+func (q *Queries) DeleteDayCloseTips(ctx context.Context, arg DeleteDayCloseTipsParams) error {
+	_, err := q.db.ExecContext(ctx, deleteDayCloseTips, arg.OrgID, arg.DayCloseID)
+	return err
+}
+
 const deleteSitePaymentMethodAccounts = `-- name: DeleteSitePaymentMethodAccounts :exec
 DELETE FROM sales.payment_method_accounts
 WHERE org_id = $1 AND site_id = $2
@@ -121,7 +136,11 @@ func (q *Queries) DeleteSitePaymentMethodAccounts(ctx context.Context, arg Delet
 }
 
 const getDayClose = `-- name: GetDayClose :one
-SELECT id, org_id, site_id, business_date, status, version, notes, closed_at, closed_by_subject, reopened_at, reopened_by_subject, reopen_reason, created_by_subject, created_at, updated_at
+SELECT id, org_id, site_id, business_date, status, version, notes,
+       opening_cash_minor, counted_cash_minor, expected_cash_minor, over_short_minor, cash_box_id,
+       tip_box_opening_minor, tip_box_counted_minor, tip_box_expected_minor, tip_box_over_short_minor, tip_box_id,
+       discrepancy_id,
+       closed_at, closed_by_subject, reopened_at, reopened_by_subject, reopen_reason, created_by_subject, created_at, updated_at
 FROM sales.day_closes
 WHERE org_id = $1 AND id = $2
 `
@@ -131,9 +150,38 @@ type GetDayCloseParams struct {
 	ID    uuid.UUID
 }
 
-func (q *Queries) GetDayClose(ctx context.Context, arg GetDayCloseParams) (SalesDayClose, error) {
+type GetDayCloseRow struct {
+	ID                   uuid.UUID
+	OrgID                uuid.UUID
+	SiteID               uuid.UUID
+	BusinessDate         time.Time
+	Status               string
+	Version              int32
+	Notes                sql.NullString
+	OpeningCashMinor     sql.NullInt64
+	CountedCashMinor     sql.NullInt64
+	ExpectedCashMinor    sql.NullInt64
+	OverShortMinor       sql.NullInt64
+	CashBoxID            uuid.NullUUID
+	TipBoxOpeningMinor   sql.NullInt64
+	TipBoxCountedMinor   sql.NullInt64
+	TipBoxExpectedMinor  sql.NullInt64
+	TipBoxOverShortMinor sql.NullInt64
+	TipBoxID             uuid.NullUUID
+	DiscrepancyID        uuid.NullUUID
+	ClosedAt             sql.NullTime
+	ClosedBySubject      sql.NullString
+	ReopenedAt           sql.NullTime
+	ReopenedBySubject    sql.NullString
+	ReopenReason         sql.NullString
+	CreatedBySubject     string
+	CreatedAt            time.Time
+	UpdatedAt            time.Time
+}
+
+func (q *Queries) GetDayClose(ctx context.Context, arg GetDayCloseParams) (GetDayCloseRow, error) {
 	row := q.db.QueryRowContext(ctx, getDayClose, arg.OrgID, arg.ID)
-	var i SalesDayClose
+	var i GetDayCloseRow
 	err := row.Scan(
 		&i.ID,
 		&i.OrgID,
@@ -142,6 +190,17 @@ func (q *Queries) GetDayClose(ctx context.Context, arg GetDayCloseParams) (Sales
 		&i.Status,
 		&i.Version,
 		&i.Notes,
+		&i.OpeningCashMinor,
+		&i.CountedCashMinor,
+		&i.ExpectedCashMinor,
+		&i.OverShortMinor,
+		&i.CashBoxID,
+		&i.TipBoxOpeningMinor,
+		&i.TipBoxCountedMinor,
+		&i.TipBoxExpectedMinor,
+		&i.TipBoxOverShortMinor,
+		&i.TipBoxID,
+		&i.DiscrepancyID,
 		&i.ClosedAt,
 		&i.ClosedBySubject,
 		&i.ReopenedAt,
@@ -155,30 +214,75 @@ func (q *Queries) GetDayClose(ctx context.Context, arg GetDayCloseParams) (Sales
 }
 
 const insertDayClose = `-- name: InsertDayClose :one
-INSERT INTO sales.day_closes (id, org_id, site_id, business_date, status, version, notes, created_by_subject)
-VALUES ($1, $2, $3, $4, 'open', 1, $5, $6)
-RETURNING id, org_id, site_id, business_date, status, version, notes, closed_at, closed_by_subject, reopened_at, reopened_by_subject, reopen_reason, created_by_subject, created_at, updated_at
+INSERT INTO sales.day_closes (
+  id, org_id, site_id, business_date, status, version, notes,
+  opening_cash_minor, counted_cash_minor, tip_box_opening_minor, tip_box_counted_minor,
+  created_by_subject
+)
+VALUES ($1, $2, $3, $4, 'open', 1, $5, $6, $7, $8, $9, $10)
+RETURNING id, org_id, site_id, business_date, status, version, notes,
+          opening_cash_minor, counted_cash_minor, expected_cash_minor, over_short_minor, cash_box_id,
+          tip_box_opening_minor, tip_box_counted_minor, tip_box_expected_minor, tip_box_over_short_minor, tip_box_id,
+          discrepancy_id,
+          closed_at, closed_by_subject, reopened_at, reopened_by_subject, reopen_reason, created_by_subject, created_at, updated_at
 `
 
 type InsertDayCloseParams struct {
-	ID               uuid.UUID
-	OrgID            uuid.UUID
-	SiteID           uuid.UUID
-	BusinessDate     time.Time
-	Notes            sql.NullString
-	CreatedBySubject string
+	ID                 uuid.UUID
+	OrgID              uuid.UUID
+	SiteID             uuid.UUID
+	BusinessDate       time.Time
+	Notes              sql.NullString
+	OpeningCashMinor   sql.NullInt64
+	CountedCashMinor   sql.NullInt64
+	TipBoxOpeningMinor sql.NullInt64
+	TipBoxCountedMinor sql.NullInt64
+	CreatedBySubject   string
 }
 
-func (q *Queries) InsertDayClose(ctx context.Context, arg InsertDayCloseParams) (SalesDayClose, error) {
+type InsertDayCloseRow struct {
+	ID                   uuid.UUID
+	OrgID                uuid.UUID
+	SiteID               uuid.UUID
+	BusinessDate         time.Time
+	Status               string
+	Version              int32
+	Notes                sql.NullString
+	OpeningCashMinor     sql.NullInt64
+	CountedCashMinor     sql.NullInt64
+	ExpectedCashMinor    sql.NullInt64
+	OverShortMinor       sql.NullInt64
+	CashBoxID            uuid.NullUUID
+	TipBoxOpeningMinor   sql.NullInt64
+	TipBoxCountedMinor   sql.NullInt64
+	TipBoxExpectedMinor  sql.NullInt64
+	TipBoxOverShortMinor sql.NullInt64
+	TipBoxID             uuid.NullUUID
+	DiscrepancyID        uuid.NullUUID
+	ClosedAt             sql.NullTime
+	ClosedBySubject      sql.NullString
+	ReopenedAt           sql.NullTime
+	ReopenedBySubject    sql.NullString
+	ReopenReason         sql.NullString
+	CreatedBySubject     string
+	CreatedAt            time.Time
+	UpdatedAt            time.Time
+}
+
+func (q *Queries) InsertDayClose(ctx context.Context, arg InsertDayCloseParams) (InsertDayCloseRow, error) {
 	row := q.db.QueryRowContext(ctx, insertDayClose,
 		arg.ID,
 		arg.OrgID,
 		arg.SiteID,
 		arg.BusinessDate,
 		arg.Notes,
+		arg.OpeningCashMinor,
+		arg.CountedCashMinor,
+		arg.TipBoxOpeningMinor,
+		arg.TipBoxCountedMinor,
 		arg.CreatedBySubject,
 	)
-	var i SalesDayClose
+	var i InsertDayCloseRow
 	err := row.Scan(
 		&i.ID,
 		&i.OrgID,
@@ -187,6 +291,17 @@ func (q *Queries) InsertDayClose(ctx context.Context, arg InsertDayCloseParams) 
 		&i.Status,
 		&i.Version,
 		&i.Notes,
+		&i.OpeningCashMinor,
+		&i.CountedCashMinor,
+		&i.ExpectedCashMinor,
+		&i.OverShortMinor,
+		&i.CashBoxID,
+		&i.TipBoxOpeningMinor,
+		&i.TipBoxCountedMinor,
+		&i.TipBoxExpectedMinor,
+		&i.TipBoxOverShortMinor,
+		&i.TipBoxID,
+		&i.DiscrepancyID,
 		&i.ClosedAt,
 		&i.ClosedBySubject,
 		&i.ReopenedAt,
@@ -236,6 +351,49 @@ func (q *Queries) InsertDayCloseLine(ctx context.Context, arg InsertDayCloseLine
 		&i.PaymentMethod,
 		&i.AmountMinor,
 		&i.OrderCount,
+		&i.Position,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
+const insertDayCloseTip = `-- name: InsertDayCloseTip :one
+INSERT INTO sales.day_close_tips (id, org_id, day_close_id, payment_method, person_party_id, split_mode, amount_minor, position)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+RETURNING id, org_id, day_close_id, payment_method, person_party_id, split_mode, amount_minor, position, created_at
+`
+
+type InsertDayCloseTipParams struct {
+	ID            uuid.UUID
+	OrgID         uuid.UUID
+	DayCloseID    uuid.UUID
+	PaymentMethod string
+	PersonPartyID uuid.NullUUID
+	SplitMode     string
+	AmountMinor   int64
+	Position      int32
+}
+
+func (q *Queries) InsertDayCloseTip(ctx context.Context, arg InsertDayCloseTipParams) (SalesDayCloseTip, error) {
+	row := q.db.QueryRowContext(ctx, insertDayCloseTip,
+		arg.ID,
+		arg.OrgID,
+		arg.DayCloseID,
+		arg.PaymentMethod,
+		arg.PersonPartyID,
+		arg.SplitMode,
+		arg.AmountMinor,
+		arg.Position,
+	)
+	var i SalesDayCloseTip
+	err := row.Scan(
+		&i.ID,
+		&i.OrgID,
+		&i.DayCloseID,
+		&i.PaymentMethod,
+		&i.PersonPartyID,
+		&i.SplitMode,
+		&i.AmountMinor,
 		&i.Position,
 		&i.CreatedAt,
 	)
@@ -434,8 +592,103 @@ func (q *Queries) ListDayCloseRevisions(ctx context.Context, arg ListDayCloseRev
 	return items, nil
 }
 
+const listDayCloseTips = `-- name: ListDayCloseTips :many
+SELECT id, org_id, day_close_id, payment_method, person_party_id, split_mode, amount_minor, position, created_at
+FROM sales.day_close_tips
+WHERE org_id = $1 AND day_close_id = $2
+ORDER BY position ASC, id ASC
+`
+
+type ListDayCloseTipsParams struct {
+	OrgID      uuid.UUID
+	DayCloseID uuid.UUID
+}
+
+func (q *Queries) ListDayCloseTips(ctx context.Context, arg ListDayCloseTipsParams) ([]SalesDayCloseTip, error) {
+	rows, err := q.db.QueryContext(ctx, listDayCloseTips, arg.OrgID, arg.DayCloseID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []SalesDayCloseTip
+	for rows.Next() {
+		var i SalesDayCloseTip
+		if err := rows.Scan(
+			&i.ID,
+			&i.OrgID,
+			&i.DayCloseID,
+			&i.PaymentMethod,
+			&i.PersonPartyID,
+			&i.SplitMode,
+			&i.AmountMinor,
+			&i.Position,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listDayCloseTipsByIDs = `-- name: ListDayCloseTipsByIDs :many
+SELECT id, org_id, day_close_id, payment_method, person_party_id, split_mode, amount_minor, position, created_at
+FROM sales.day_close_tips
+WHERE org_id = $1
+  AND day_close_id = ANY(string_to_array(NULLIF($2::text, ''), ',')::uuid[])
+ORDER BY day_close_id ASC, position ASC, id ASC
+`
+
+type ListDayCloseTipsByIDsParams struct {
+	OrgID          uuid.UUID
+	DayCloseIdsCsv string
+}
+
+func (q *Queries) ListDayCloseTipsByIDs(ctx context.Context, arg ListDayCloseTipsByIDsParams) ([]SalesDayCloseTip, error) {
+	rows, err := q.db.QueryContext(ctx, listDayCloseTipsByIDs, arg.OrgID, arg.DayCloseIdsCsv)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []SalesDayCloseTip
+	for rows.Next() {
+		var i SalesDayCloseTip
+		if err := rows.Scan(
+			&i.ID,
+			&i.OrgID,
+			&i.DayCloseID,
+			&i.PaymentMethod,
+			&i.PersonPartyID,
+			&i.SplitMode,
+			&i.AmountMinor,
+			&i.Position,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listDayCloses = `-- name: ListDayCloses :many
-SELECT id, org_id, site_id, business_date, status, version, notes, closed_at, closed_by_subject, reopened_at, reopened_by_subject, reopen_reason, created_by_subject, created_at, updated_at
+SELECT id, org_id, site_id, business_date, status, version, notes,
+       opening_cash_minor, counted_cash_minor, expected_cash_minor, over_short_minor, cash_box_id,
+       tip_box_opening_minor, tip_box_counted_minor, tip_box_expected_minor, tip_box_over_short_minor, tip_box_id,
+       discrepancy_id,
+       closed_at, closed_by_subject, reopened_at, reopened_by_subject, reopen_reason, created_by_subject, created_at, updated_at
 FROM sales.day_closes
 WHERE org_id = $1
   AND ($4::uuid IS NULL OR site_id = $4::uuid)
@@ -459,7 +712,36 @@ type ListDayClosesParams struct {
 	AllowedSitesCsv string
 }
 
-func (q *Queries) ListDayCloses(ctx context.Context, arg ListDayClosesParams) ([]SalesDayClose, error) {
+type ListDayClosesRow struct {
+	ID                   uuid.UUID
+	OrgID                uuid.UUID
+	SiteID               uuid.UUID
+	BusinessDate         time.Time
+	Status               string
+	Version              int32
+	Notes                sql.NullString
+	OpeningCashMinor     sql.NullInt64
+	CountedCashMinor     sql.NullInt64
+	ExpectedCashMinor    sql.NullInt64
+	OverShortMinor       sql.NullInt64
+	CashBoxID            uuid.NullUUID
+	TipBoxOpeningMinor   sql.NullInt64
+	TipBoxCountedMinor   sql.NullInt64
+	TipBoxExpectedMinor  sql.NullInt64
+	TipBoxOverShortMinor sql.NullInt64
+	TipBoxID             uuid.NullUUID
+	DiscrepancyID        uuid.NullUUID
+	ClosedAt             sql.NullTime
+	ClosedBySubject      sql.NullString
+	ReopenedAt           sql.NullTime
+	ReopenedBySubject    sql.NullString
+	ReopenReason         sql.NullString
+	CreatedBySubject     string
+	CreatedAt            time.Time
+	UpdatedAt            time.Time
+}
+
+func (q *Queries) ListDayCloses(ctx context.Context, arg ListDayClosesParams) ([]ListDayClosesRow, error) {
 	rows, err := q.db.QueryContext(ctx, listDayCloses,
 		arg.OrgID,
 		arg.Limit,
@@ -475,9 +757,9 @@ func (q *Queries) ListDayCloses(ctx context.Context, arg ListDayClosesParams) ([
 		return nil, err
 	}
 	defer rows.Close()
-	var items []SalesDayClose
+	var items []ListDayClosesRow
 	for rows.Next() {
-		var i SalesDayClose
+		var i ListDayClosesRow
 		if err := rows.Scan(
 			&i.ID,
 			&i.OrgID,
@@ -486,6 +768,17 @@ func (q *Queries) ListDayCloses(ctx context.Context, arg ListDayClosesParams) ([
 			&i.Status,
 			&i.Version,
 			&i.Notes,
+			&i.OpeningCashMinor,
+			&i.CountedCashMinor,
+			&i.ExpectedCashMinor,
+			&i.OverShortMinor,
+			&i.CashBoxID,
+			&i.TipBoxOpeningMinor,
+			&i.TipBoxCountedMinor,
+			&i.TipBoxExpectedMinor,
+			&i.TipBoxOverShortMinor,
+			&i.TipBoxID,
+			&i.DiscrepancyID,
 			&i.ClosedAt,
 			&i.ClosedBySubject,
 			&i.ReopenedAt,

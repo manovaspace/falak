@@ -15,6 +15,7 @@ import (
 	"github.com/manovaspace/falak/apps/api/internal/platform/apierr"
 	"github.com/manovaspace/falak/apps/api/internal/platform/businessday"
 	"github.com/manovaspace/falak/apps/api/internal/platform/database"
+	"github.com/manovaspace/falak/apps/api/internal/platform/refs"
 	"github.com/manovaspace/falak/apps/api/internal/platform/revisions"
 	"github.com/manovaspace/falak/apps/api/internal/sqlcgen"
 )
@@ -203,15 +204,27 @@ func (s *PostgresStore) ListDayCloses(ctx context.Context, filter DayCloseListFi
 		linesByDC[lr.DayCloseID] = append(linesByDC[lr.DayCloseID], mapDayCloseLineRow(lr, channelNames))
 	}
 
+	tipRows, err := s.queries.ListDayCloseTipsByIDs(ctx, sqlcgen.ListDayCloseTipsByIDsParams{
+		OrgID:          org,
+		DayCloseIdsCsv: uuidCSV(ids),
+	})
+	if err != nil {
+		return nil, 0, err
+	}
+	tipsByDC := make(map[uuid.UUID][]DayCloseTip, len(rows))
+	for _, tr := range tipRows {
+		tipsByDC[tr.DayCloseID] = append(tipsByDC[tr.DayCloseID], mapDayCloseTipRow(tr))
+	}
+
 	items := make([]DayClose, 0, len(rows))
 	for _, r := range rows {
-		dc := mapDayCloseRow(r, linesByDC[r.ID])
+		dc := mapDayCloseRow(sqlcgen.GetDayCloseRow(r), linesByDC[r.ID], tipsByDC[r.ID])
 		items = append(items, dc)
 	}
 	return items, int(total), nil
 }
 
-// GetDayClose returns one day close with its breakdown lines.
+// GetDayClose returns one day close with its breakdown lines and tips.
 func (s *PostgresStore) GetDayClose(ctx context.Context, id uuid.UUID) (DayClose, error) {
 	org := orgID(ctx)
 	row, err := s.queries.GetDayClose(ctx, sqlcgen.GetDayCloseParams{
@@ -239,11 +252,28 @@ func (s *PostgresStore) GetDayClose(ctx context.Context, id uuid.UUID) (DayClose
 	for _, lr := range lineRows {
 		lines = append(lines, mapDayCloseLineRow(lr, channelNames))
 	}
-	return mapDayCloseRow(row, lines), nil
+	tipRows, err := s.queries.ListDayCloseTips(ctx, sqlcgen.ListDayCloseTipsParams{
+		OrgID:      org,
+		DayCloseID: id,
+	})
+	if err != nil {
+		return DayClose{}, err
+	}
+	tips := make([]DayCloseTip, 0, len(tipRows))
+	for _, tr := range tipRows {
+		tips = append(tips, mapDayCloseTipRow(tr))
+	}
+	return mapDayCloseRow(row, lines, tips), nil
 }
 
 // CreateDayClose creates a new open day close and records revision 1.
 func (s *PostgresStore) CreateDayClose(ctx context.Context, input CreateDayCloseInput) (DayClose, error) {
+	if input.CountedCashMinor != nil && *input.CountedCashMinor < 0 {
+		return DayClose{}, invalidError(apierr.InvalidAmount, "counted_cash_minor must be zero or positive")
+	}
+	if input.TipBoxCountedMinor != nil && *input.TipBoxCountedMinor < 0 {
+		return DayClose{}, invalidError(apierr.InvalidAmount, "tip_box_counted_minor must be zero or positive")
+	}
 	org := orgID(ctx)
 	tx, err := database.BeginTx(ctx, s.db, nil)
 	if err != nil {
@@ -259,12 +289,16 @@ func (s *PostgresStore) CreateDayClose(ctx context.Context, input CreateDayClose
 		notesParam = sql.NullString{String: *input.Notes, Valid: true}
 	}
 	if _, err := qtx.InsertDayClose(ctx, sqlcgen.InsertDayCloseParams{
-		ID:               dcID,
-		OrgID:            org,
-		SiteID:           input.SiteID,
-		BusinessDate:     bDate,
-		Notes:            notesParam,
-		CreatedBySubject: input.ActorSubject,
+		ID:                 dcID,
+		OrgID:              org,
+		SiteID:             input.SiteID,
+		BusinessDate:       bDate,
+		Notes:              notesParam,
+		OpeningCashMinor:   toNullInt64(input.OpeningCashMinor),
+		CountedCashMinor:   toNullInt64(input.CountedCashMinor),
+		TipBoxOpeningMinor: toNullInt64(input.TipBoxOpeningMinor),
+		TipBoxCountedMinor: toNullInt64(input.TipBoxCountedMinor),
+		CreatedBySubject:   input.ActorSubject,
 	}); err != nil {
 		if isUniqueViolation(err) {
 			return DayClose{}, conflictError(apierr.SalesDayCloseAlreadyExists, "day close already exists for this site and business date")
@@ -273,6 +307,9 @@ func (s *PostgresStore) CreateDayClose(ctx context.Context, input CreateDayClose
 	}
 
 	if err := insertDayCloseLinesTx(ctx, qtx, org, dcID, input.Lines); err != nil {
+		return DayClose{}, err
+	}
+	if err := insertDayCloseTipsTx(ctx, qtx, org, dcID, input.Tips); err != nil {
 		return DayClose{}, err
 	}
 
@@ -296,8 +333,14 @@ func (s *PostgresStore) CreateDayClose(ctx context.Context, input CreateDayClose
 	return created, nil
 }
 
-// UpdateDayClose updates notes/lines on an open day close and appends a revision.
+// UpdateDayClose updates notes/lines/cash counts/tips on an open day close and appends a revision.
 func (s *PostgresStore) UpdateDayClose(ctx context.Context, id uuid.UUID, input UpdateDayCloseInput) (DayClose, error) {
+	if input.SetCountedCash && input.CountedCashMinor != nil && *input.CountedCashMinor < 0 {
+		return DayClose{}, invalidError(apierr.InvalidAmount, "counted_cash_minor must be zero or positive")
+	}
+	if input.SetTipBoxCounted && input.TipBoxCountedMinor != nil && *input.TipBoxCountedMinor < 0 {
+		return DayClose{}, invalidError(apierr.InvalidAmount, "tip_box_counted_minor must be zero or positive")
+	}
 	org := orgID(ctx)
 	tx, err := database.BeginTx(ctx, s.db, nil)
 	if err != nil {
@@ -320,35 +363,8 @@ func (s *PostgresStore) UpdateDayClose(ctx context.Context, id uuid.UUID, input 
 	}
 	beforeSnap := dayCloseSnapshot(before)
 
-	if input.SetNotes {
-		var notesParam sql.NullString
-		if input.Notes != nil {
-			notesParam = sql.NullString{String: *input.Notes, Valid: true}
-		}
-		if _, err := tx.ExecContext(ctx, `
-			UPDATE sales.day_closes
-			SET notes = $3, updated_at = now()
-			WHERE org_id = $1 AND id = $2`,
-			org, id, notesParam,
-		); err != nil {
-			return DayClose{}, err
-		}
-	}
-	if input.SetLines {
-		if err := qtx.DeleteDayCloseLines(ctx, sqlcgen.DeleteDayCloseLinesParams{
-			OrgID:      org,
-			DayCloseID: id,
-		}); err != nil {
-			return DayClose{}, err
-		}
-		if err := insertDayCloseLinesTx(ctx, qtx, org, id, input.Lines); err != nil {
-			return DayClose{}, err
-		}
-		if !input.SetNotes {
-			if _, err := tx.ExecContext(ctx, `UPDATE sales.day_closes SET updated_at = now() WHERE org_id = $1 AND id = $2`, org, id); err != nil {
-				return DayClose{}, err
-			}
-		}
+	if err := applyDayCloseOpenUpdatesTx(ctx, tx, qtx, org, id, input); err != nil {
+		return DayClose{}, err
 	}
 
 	after, err := loadDayCloseTx(ctx, qtx, org, id)
@@ -374,11 +390,19 @@ func (s *PostgresStore) UpdateDayClose(ctx context.Context, id uuid.UUID, input 
 	return after, nil
 }
 
-// CloseDayClose validates mappings, transitions the day close to closed,
-// records a revision, and posts per-account Finance entries atomically.
+// CloseDayClose validates mappings, computes cash/tip box expected & over/short,
+// transitions the day close to closed, records a revision, posts Finance entries
+// (sales, held_for_others tips, and over/short cash adjustment), and opens a
+// cash_over_short discrepancy when over_short_minor != 0.
 func (s *PostgresStore) CloseDayClose(ctx context.Context, id uuid.UUID, input CloseDayCloseInput) (DayClose, error) {
 	if input.Poster == nil {
 		return DayClose{}, errors.New("finance poster is required")
+	}
+	if input.SetCountedCash && input.CountedCashMinor != nil && *input.CountedCashMinor < 0 {
+		return DayClose{}, invalidError(apierr.InvalidAmount, "counted_cash_minor must be zero or positive")
+	}
+	if input.SetTipBoxCounted && input.TipBoxCountedMinor != nil && *input.TipBoxCountedMinor < 0 {
+		return DayClose{}, invalidError(apierr.InvalidAmount, "tip_box_counted_minor must be zero or positive")
 	}
 	org := orgID(ctx)
 	tx, err := database.BeginTx(ctx, s.db, nil)
@@ -402,9 +426,31 @@ func (s *PostgresStore) CloseDayClose(ctx context.Context, id uuid.UUID, input C
 	}
 	beforeSnap := dayCloseSnapshot(before)
 
+	if input.SetOpeningCash || input.SetCountedCash || input.SetTipBoxOpening || input.SetTipBoxCounted || input.SetTips {
+		if err := applyDayCloseOpenUpdatesTx(ctx, tx, qtx, org, id, UpdateDayCloseInput{
+			SetOpeningCash:     input.SetOpeningCash,
+			OpeningCashMinor:   input.OpeningCashMinor,
+			SetCountedCash:     input.SetCountedCash,
+			CountedCashMinor:   input.CountedCashMinor,
+			SetTipBoxOpening:   input.SetTipBoxOpening,
+			TipBoxOpeningMinor: input.TipBoxOpeningMinor,
+			SetTipBoxCounted:   input.SetTipBoxCounted,
+			TipBoxCountedMinor: input.TipBoxCountedMinor,
+			SetTips:            input.SetTips,
+			Tips:               input.Tips,
+		}); err != nil {
+			return DayClose{}, err
+		}
+	}
+
+	current, err := loadDayCloseTx(ctx, qtx, org, id)
+	if err != nil {
+		return DayClose{}, err
+	}
+
 	mappingRows, err := qtx.ListPaymentMethodAccounts(ctx, sqlcgen.ListPaymentMethodAccountsParams{
 		OrgID:  org,
-		SiteID: before.SiteID,
+		SiteID: current.SiteID,
 	})
 	if err != nil {
 		return DayClose{}, err
@@ -414,9 +460,93 @@ func (s *PostgresStore) CloseDayClose(ctx context.Context, id uuid.UUID, input C
 		mappings = append(mappings, mapPaymentMethodAccountRow(r))
 	}
 
-	totals, err := AggregateDayCloseByAccount(before.Lines, mappings, input.ChannelNames)
+	totals, err := AggregateDayCloseByAccount(current.Lines, mappings, input.ChannelNames)
 	if err != nil {
 		return DayClose{}, err
+	}
+
+	var (
+		boxes           SiteCashBoxesSummary
+		tipBoxID        *uuid.UUID
+		cashBoxID       *uuid.UUID
+		openingCash     = current.OpeningCashMinor
+		expectedCash    *int64
+		overShort       *int64
+		tipBoxOpening   = current.TipBoxOpeningMinor
+		tipBoxExpected  *int64
+		tipBoxOverShort *int64
+		cashAdjustment  *DayCloseCashAdjustment
+		cashUnit        = "IRR"
+	)
+
+	cashTipsTotal := CashTipsMinor(current.Tips)
+	needBoxes := current.CountedCashMinor != nil || current.TipBoxCountedMinor != nil || cashTipsTotal > 0
+	if needBoxes {
+		if input.Boxes == nil {
+			return DayClose{}, errors.New("site cash box reader is required")
+		}
+		boxes, err = input.Boxes.SiteCashBoxesSummary(database.WithTx(ctx, tx), SiteCashBoxesQuery{
+			SiteID:             current.SiteID,
+			PreferredCashBoxID: PreferredCashAccountFromMappings(mappings),
+			WindowStart:        input.WindowStart,
+			WindowEnd:          input.WindowEnd,
+			ExcludeDayCloseID:  &id,
+		})
+		if err != nil {
+			return DayClose{}, err
+		}
+		if boxes.TipBox != nil {
+			idCopy := boxes.TipBox.AccountID
+			tipBoxID = &idCopy
+		}
+	}
+
+	tipPostings, err := AggregateDayCloseTips(current.Tips, mappings, tipBoxID)
+	if err != nil {
+		return DayClose{}, err
+	}
+
+	if current.CountedCashMinor != nil {
+		if boxes.CashBox == nil {
+			return DayClose{}, invalidError(apierr.SalesCashBoxNotFound, "no active cash box found for site")
+		}
+		cbID := boxes.CashBox.AccountID
+		cashBoxID = &cbID
+		if strings.TrimSpace(boxes.CashBox.Currency) != "" {
+			cashUnit = boxes.CashBox.Currency
+		}
+		openVal := boxes.CashBox.OpeningMinor
+		if openingCash != nil {
+			openVal = *openingCash
+		} else {
+			openingCash = &openVal
+		}
+		expVal := ExpectedCash(openVal, CashSalesMinor(current.Lines), boxes.CashBox.InMinor, boxes.CashBox.OutMinor)
+		osVal := OverOrShort(*current.CountedCashMinor, expVal)
+		expectedCash = &expVal
+		overShort = &osVal
+		if osVal != 0 {
+			cashAdjustment = &DayCloseCashAdjustment{
+				MoneyAccountID: cbID,
+				DeltaMinor:     osVal,
+			}
+		}
+	}
+
+	if current.TipBoxCountedMinor != nil {
+		if boxes.TipBox == nil {
+			return DayClose{}, invalidError(apierr.SalesTipBoxNotFound, "no active tip box found for site")
+		}
+		tipOpenVal := boxes.TipBox.OpeningMinor
+		if tipBoxOpening != nil {
+			tipOpenVal = *tipBoxOpening
+		} else {
+			tipBoxOpening = &tipOpenVal
+		}
+		tipExpVal := ExpectedCash(tipOpenVal, cashTipsTotal, boxes.TipBox.InMinor, boxes.TipBox.OutMinor)
+		tipOsVal := OverOrShort(*current.TipBoxCountedMinor, tipExpVal)
+		tipBoxExpected = &tipExpVal
+		tipBoxOverShort = &tipOsVal
 	}
 
 	if _, err := tx.ExecContext(ctx, `
@@ -424,9 +554,26 @@ func (s *PostgresStore) CloseDayClose(ctx context.Context, id uuid.UUID, input C
 		SET status = 'closed',
 		    closed_at = now(),
 		    closed_by_subject = $3,
+		    opening_cash_minor = $4,
+		    expected_cash_minor = $5,
+		    over_short_minor = $6,
+		    cash_box_id = $7,
+		    tip_box_opening_minor = $8,
+		    tip_box_expected_minor = $9,
+		    tip_box_over_short_minor = $10,
+		    tip_box_id = $11,
+		    discrepancy_id = NULL,
 		    updated_at = now()
 		WHERE org_id = $1 AND id = $2`,
 		org, id, input.ActorSubject,
+		toNullInt64(openingCash),
+		toNullInt64(expectedCash),
+		toNullInt64(overShort),
+		toNullUUID(cashBoxID),
+		toNullInt64(tipBoxOpening),
+		toNullInt64(tipBoxExpected),
+		toNullInt64(tipBoxOverShort),
+		toNullUUID(tipBoxID),
 	); err != nil {
 		return DayClose{}, err
 	}
@@ -455,15 +602,48 @@ func (s *PostgresStore) CloseDayClose(ctx context.Context, id uuid.UUID, input C
 		return DayClose{}, err
 	}
 	if _, err := input.Poster.PostDayCloseEntries(database.WithTx(ctx, tx), PostDayCloseInput{
-		DayCloseID:    id,
-		SiteID:        after.SiteID,
-		BusinessDate:  parsedDate,
-		Version:       res.Version,
-		OccurredAt:    input.OccurredAt,
-		ActorSubject:  input.ActorSubject,
-		AccountTotals: totals,
+		DayCloseID:     id,
+		SiteID:         after.SiteID,
+		BusinessDate:   parsedDate,
+		Version:        res.Version,
+		OccurredAt:     input.OccurredAt,
+		ActorSubject:   input.ActorSubject,
+		AccountTotals:  totals,
+		TipPostings:    tipPostings,
+		CashAdjustment: cashAdjustment,
 	}); err != nil {
 		return DayClose{}, err
+	}
+
+	discWriter := input.Discrepancies
+	if discWriter == nil {
+		discWriter = s.discrepancies
+	}
+	if cashAdjustment != nil && cashAdjustment.DeltaMinor != 0 && discWriter != nil {
+		discID, err := discWriter.OpenCashOverShortDiscrepancy(database.WithTx(ctx, tx), CashOverShortDiscrepancyInput{
+			DayCloseID:     id,
+			SiteID:         after.SiteID,
+			Version:        res.Version,
+			ExpectedMinor:  *expectedCash,
+			ActualMinor:    *current.CountedCashMinor,
+			OverShortMinor: cashAdjustment.DeltaMinor,
+			Unit:           cashUnit,
+			OccurredAt:     input.OccurredAt,
+		})
+		if err != nil {
+			return DayClose{}, err
+		}
+		if discID != uuid.Nil {
+			if _, err := tx.ExecContext(ctx, `
+				UPDATE sales.day_closes
+				SET discrepancy_id = $3
+				WHERE org_id = $1 AND id = $2`,
+				org, id, discID,
+			); err != nil {
+				return DayClose{}, err
+			}
+			after.DiscrepancyID = &discID
+		}
 	}
 
 	if err := tx.Commit(); err != nil {
@@ -473,7 +653,8 @@ func (s *PostgresStore) CloseDayClose(ctx context.Context, id uuid.UUID, input C
 }
 
 // ReopenDayClose transitions a closed day close back to open, records a
-// revision with reason, and reverses the posted Finance entries atomically.
+// revision with reason, reverses the posted Finance entries, and closes any
+// open cash_over_short discrepancy atomically.
 func (s *PostgresStore) ReopenDayClose(ctx context.Context, id uuid.UUID, input ReopenDayCloseInput) (DayClose, error) {
 	if input.Poster == nil {
 		return DayClose{}, errors.New("finance poster is required")
@@ -517,6 +698,11 @@ func (s *PostgresStore) ReopenDayClose(ctx context.Context, id uuid.UUID, input 
 		    reopened_at = now(),
 		    reopened_by_subject = $3,
 		    reopen_reason = $4,
+		    expected_cash_minor = NULL,
+		    over_short_minor = NULL,
+		    tip_box_expected_minor = NULL,
+		    tip_box_over_short_minor = NULL,
+		    discrepancy_id = NULL,
 		    updated_at = now()
 		WHERE org_id = $1 AND id = $2`,
 		org, id, input.ActorSubject, reason,
@@ -544,7 +730,8 @@ func (s *PostgresStore) ReopenDayClose(ctx context.Context, id uuid.UUID, input 
 	}
 	after.Version = res.Version
 
-	if err := input.Poster.ReverseDayCloseEntries(database.WithTx(ctx, tx), ReverseDayCloseInput{
+	txCtx := database.WithTx(ctx, tx)
+	if err := input.Poster.ReverseDayCloseEntries(txCtx, ReverseDayCloseInput{
 		DayCloseID:    id,
 		ClosedVersion: closedVersion,
 		ReopenVersion: res.Version,
@@ -552,6 +739,18 @@ func (s *PostgresStore) ReopenDayClose(ctx context.Context, id uuid.UUID, input 
 		Reason:        reason,
 	}); err != nil {
 		return DayClose{}, err
+	}
+
+	discWriter := input.Discrepancies
+	if discWriter == nil {
+		discWriter = s.discrepancies
+	}
+	if discWriter != nil {
+		sourceRef := refs.Ref{Module: "sales", Type: "day_close", ID: id, Version: int64(closedVersion)}
+		closingRef := refs.Ref{Module: "sales", Type: "day_close", ID: id, Version: int64(res.Version)}
+		if _, err := discWriter.CloseBySource(txCtx, sourceRef, closingRef, input.ActorSubject, "day_close reopened: "+reason); err != nil {
+			return DayClose{}, err
+		}
 	}
 
 	if err := tx.Commit(); err != nil {
@@ -618,6 +817,61 @@ func (s *PostgresStore) ListDayCloseRevisions(ctx context.Context, dayCloseID uu
 	return out, nil
 }
 
+func applyDayCloseOpenUpdatesTx(ctx context.Context, tx *sql.Tx, qtx *sqlcgen.Queries, org, id uuid.UUID, input UpdateDayCloseInput) error {
+	var sets []string
+	args := []any{org, id}
+	if input.SetNotes {
+		args = append(args, sql.NullString{String: derefStr(input.Notes), Valid: input.Notes != nil})
+		sets = append(sets, fmt.Sprintf("notes = $%d", len(args)))
+	}
+	if input.SetOpeningCash {
+		args = append(args, toNullInt64(input.OpeningCashMinor))
+		sets = append(sets, fmt.Sprintf("opening_cash_minor = $%d", len(args)))
+	}
+	if input.SetCountedCash {
+		args = append(args, toNullInt64(input.CountedCashMinor))
+		sets = append(sets, fmt.Sprintf("counted_cash_minor = $%d", len(args)))
+	}
+	if input.SetTipBoxOpening {
+		args = append(args, toNullInt64(input.TipBoxOpeningMinor))
+		sets = append(sets, fmt.Sprintf("tip_box_opening_minor = $%d", len(args)))
+	}
+	if input.SetTipBoxCounted {
+		args = append(args, toNullInt64(input.TipBoxCountedMinor))
+		sets = append(sets, fmt.Sprintf("tip_box_counted_minor = $%d", len(args)))
+	}
+	if len(sets) > 0 || input.SetLines || input.SetTips {
+		sets = append(sets, "updated_at = now()")
+		query := "UPDATE sales.day_closes SET " + strings.Join(sets, ", ") + " WHERE org_id = $1 AND id = $2"
+		if _, err := tx.ExecContext(ctx, query, args...); err != nil {
+			return err
+		}
+	}
+	if input.SetLines {
+		if err := qtx.DeleteDayCloseLines(ctx, sqlcgen.DeleteDayCloseLinesParams{
+			OrgID:      org,
+			DayCloseID: id,
+		}); err != nil {
+			return err
+		}
+		if err := insertDayCloseLinesTx(ctx, qtx, org, id, input.Lines); err != nil {
+			return err
+		}
+	}
+	if input.SetTips {
+		if err := qtx.DeleteDayCloseTips(ctx, sqlcgen.DeleteDayCloseTipsParams{
+			OrgID:      org,
+			DayCloseID: id,
+		}); err != nil {
+			return err
+		}
+		if err := insertDayCloseTipsTx(ctx, qtx, org, id, input.Tips); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 func insertDayCloseLinesTx(ctx context.Context, qtx *sqlcgen.Queries, org, dcID uuid.UUID, lines []DayCloseLineInput) error {
 	for idx, line := range lines {
 		if _, err := qtx.InsertDayCloseLine(ctx, sqlcgen.InsertDayCloseLineParams{
@@ -632,6 +886,35 @@ func insertDayCloseLinesTx(ctx context.Context, qtx *sqlcgen.Queries, org, dcID 
 		}); err != nil {
 			if isUniqueViolation(err) {
 				return invalidError(apierr.InvalidBody, "duplicate payment_method and channel_id line")
+			}
+			return err
+		}
+	}
+	return nil
+}
+
+func insertDayCloseTipsTx(ctx context.Context, qtx *sqlcgen.Queries, org, dcID uuid.UUID, tips []DayCloseTipInput) error {
+	for idx, tip := range tips {
+		mode := strings.TrimSpace(tip.SplitMode)
+		if mode == "" {
+			if tip.PersonPartyID == nil {
+				mode = TipSplitShared
+			} else {
+				mode = TipSplitPerson
+			}
+		}
+		if _, err := qtx.InsertDayCloseTip(ctx, sqlcgen.InsertDayCloseTipParams{
+			ID:            uuid.New(),
+			OrgID:         org,
+			DayCloseID:    dcID,
+			PaymentMethod: tip.PaymentMethod,
+			PersonPartyID: toNullUUID(tip.PersonPartyID),
+			SplitMode:     mode,
+			AmountMinor:   tip.AmountMinor,
+			Position:      int32(idx),
+		}); err != nil {
+			if isUniqueViolation(err) {
+				return invalidError(apierr.InvalidBody, "duplicate tip payment_method and person_party_id")
 			}
 			return err
 		}
@@ -665,7 +948,18 @@ func loadDayCloseTx(ctx context.Context, qtx *sqlcgen.Queries, org, id uuid.UUID
 	for _, lr := range lineRows {
 		lines = append(lines, mapDayCloseLineRow(lr, channelNames))
 	}
-	return mapDayCloseRow(row, lines), nil
+	tipRows, err := qtx.ListDayCloseTips(ctx, sqlcgen.ListDayCloseTipsParams{
+		OrgID:      org,
+		DayCloseID: id,
+	})
+	if err != nil {
+		return DayClose{}, err
+	}
+	tips := make([]DayCloseTip, 0, len(tipRows))
+	for _, tr := range tipRows {
+		tips = append(tips, mapDayCloseTipRow(tr))
+	}
+	return mapDayCloseRow(row, lines, tips), nil
 }
 
 func (s *PostgresStore) loadChannelNamesForLines(ctx context.Context, q *sqlcgen.Queries, org uuid.UUID, lineRows []sqlcgen.SalesDayCloseLine) (map[uuid.UUID]string, error) {
@@ -736,25 +1030,60 @@ func mapDayCloseLineRow(r sqlcgen.SalesDayCloseLine, channelNames map[uuid.UUID]
 	return out
 }
 
-func mapDayCloseRow(r sqlcgen.SalesDayClose, lines []DayCloseLine) DayClose {
+func mapDayCloseTipRow(r sqlcgen.SalesDayCloseTip) DayCloseTip {
+	out := DayCloseTip{
+		ID:            r.ID,
+		PaymentMethod: r.PaymentMethod,
+		SplitMode:     r.SplitMode,
+		AmountMinor:   r.AmountMinor,
+		Position:      r.Position,
+	}
+	if r.PersonPartyID.Valid {
+		id := r.PersonPartyID.UUID
+		out.PersonPartyID = &id
+	}
+	return out
+}
+
+func mapDayCloseRow(r sqlcgen.GetDayCloseRow, lines []DayCloseLine, tips []DayCloseTip) DayClose {
 	if lines == nil {
 		lines = []DayCloseLine{}
+	}
+	if tips == nil {
+		tips = []DayCloseTip{}
 	}
 	var total int64
 	for _, l := range lines {
 		total += l.AmountMinor
 	}
+	var tipsTotal int64
+	for _, t := range tips {
+		tipsTotal += t.AmountMinor
+	}
 	dc := DayClose{
-		ID:               r.ID,
-		SiteID:           r.SiteID,
-		BusinessDate:     r.BusinessDate.Format("2006-01-02"),
-		Status:           r.Status,
-		Version:          int(r.Version),
-		TotalMinor:       total,
-		Lines:            lines,
-		CreatedBySubject: r.CreatedBySubject,
-		CreatedAt:        r.CreatedAt.UTC(),
-		UpdatedAt:        r.UpdatedAt.UTC(),
+		ID:                   r.ID,
+		SiteID:               r.SiteID,
+		BusinessDate:         r.BusinessDate.Format("2006-01-02"),
+		Status:               r.Status,
+		Version:              int(r.Version),
+		TotalMinor:           total,
+		TipsTotalMinor:       tipsTotal,
+		Lines:                lines,
+		Tips:                 tips,
+		OpeningCashMinor:     fromNullInt64(r.OpeningCashMinor),
+		CountedCashMinor:     fromNullInt64(r.CountedCashMinor),
+		ExpectedCashMinor:    fromNullInt64(r.ExpectedCashMinor),
+		OverShortMinor:       fromNullInt64(r.OverShortMinor),
+		CashBoxID:            fromNullUUID(r.CashBoxID),
+		TipBoxOpeningMinor:   fromNullInt64(r.TipBoxOpeningMinor),
+		TipBoxCountedMinor:   fromNullInt64(r.TipBoxCountedMinor),
+		TipBoxExpectedMinor:  fromNullInt64(r.TipBoxExpectedMinor),
+		TipBoxOverShortMinor: fromNullInt64(r.TipBoxOverShortMinor),
+		TipBoxID:             fromNullUUID(r.TipBoxID),
+		DiscrepancyID:        fromNullUUID(r.DiscrepancyID),
+		CreatedBySubject:     r.CreatedBySubject,
+		CreatedAt:            r.CreatedAt.UTC(),
+		UpdatedAt:            r.UpdatedAt.UTC(),
 	}
 	if r.Notes.Valid {
 		v := r.Notes.String
@@ -802,6 +1131,20 @@ func dayCloseSnapshot(dc DayClose) map[string]any {
 			"position":       l.Position,
 		})
 	}
+	tipSnaps := make([]map[string]any, 0, len(dc.Tips))
+	for _, tip := range dc.Tips {
+		var personVal any
+		if tip.PersonPartyID != nil {
+			personVal = tip.PersonPartyID.String()
+		}
+		tipSnaps = append(tipSnaps, map[string]any{
+			"payment_method":  tip.PaymentMethod,
+			"person_party_id": personVal,
+			"split_mode":      tip.SplitMode,
+			"amount_minor":    tip.AmountMinor,
+			"position":        tip.Position,
+		})
+	}
 	var notesVal any
 	if dc.Notes != nil {
 		notesVal = *dc.Notes
@@ -827,19 +1170,76 @@ func dayCloseSnapshot(dc DayClose) map[string]any {
 		reopenReasonVal = *dc.ReopenReason
 	}
 	return map[string]any{
-		"id":                  dc.ID.String(),
-		"site_id":             dc.SiteID.String(),
-		"business_date":       dc.BusinessDate,
-		"status":              dc.Status,
-		"notes":               notesVal,
-		"total_minor":         dc.TotalMinor,
-		"lines":               lineSnaps,
-		"closed_at":           closedAtVal,
-		"closed_by_subject":   closedByVal,
-		"reopened_at":         reopenedAtVal,
-		"reopened_by_subject": reopenedByVal,
-		"reopen_reason":       reopenReasonVal,
+		"id":                       dc.ID.String(),
+		"site_id":                  dc.SiteID.String(),
+		"business_date":            dc.BusinessDate,
+		"status":                   dc.Status,
+		"notes":                    notesVal,
+		"total_minor":              dc.TotalMinor,
+		"tips_total_minor":         dc.TipsTotalMinor,
+		"lines":                    lineSnaps,
+		"tips":                     tipSnaps,
+		"opening_cash_minor":       int64Any(dc.OpeningCashMinor),
+		"counted_cash_minor":       int64Any(dc.CountedCashMinor),
+		"expected_cash_minor":      int64Any(dc.ExpectedCashMinor),
+		"over_short_minor":         int64Any(dc.OverShortMinor),
+		"cash_box_id":              uuidAny(dc.CashBoxID),
+		"tip_box_opening_minor":    int64Any(dc.TipBoxOpeningMinor),
+		"tip_box_counted_minor":    int64Any(dc.TipBoxCountedMinor),
+		"tip_box_expected_minor":   int64Any(dc.TipBoxExpectedMinor),
+		"tip_box_over_short_minor": int64Any(dc.TipBoxOverShortMinor),
+		"tip_box_id":               uuidAny(dc.TipBoxID),
+		"discrepancy_id":           uuidAny(dc.DiscrepancyID),
+		"closed_at":                closedAtVal,
+		"closed_by_subject":        closedByVal,
+		"reopened_at":              reopenedAtVal,
+		"reopened_by_subject":      reopenedByVal,
+		"reopen_reason":            reopenReasonVal,
 	}
+}
+
+func toNullInt64(v *int64) sql.NullInt64 {
+	if v == nil {
+		return sql.NullInt64{}
+	}
+	return sql.NullInt64{Int64: *v, Valid: true}
+}
+
+func fromNullInt64(v sql.NullInt64) *int64 {
+	if !v.Valid {
+		return nil
+	}
+	x := v.Int64
+	return &x
+}
+
+func fromNullUUID(v uuid.NullUUID) *uuid.UUID {
+	if !v.Valid {
+		return nil
+	}
+	id := v.UUID
+	return &id
+}
+
+func int64Any(v *int64) any {
+	if v == nil {
+		return nil
+	}
+	return *v
+}
+
+func uuidAny(v *uuid.UUID) any {
+	if v == nil {
+		return nil
+	}
+	return v.String()
+}
+
+func derefStr(v *string) string {
+	if v == nil {
+		return ""
+	}
+	return *v
 }
 
 func uuidCSV(ids []uuid.UUID) string {

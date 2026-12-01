@@ -16,11 +16,18 @@ money-account mappings, and per-site/business-date day closes (Money doc §17,
     `updated_at`) — per-site mapping from closed payment method (+ optional
     marketplace channel) to a Finance money account
   - `sales.day_closes` (`id`, `org_id`, `site_id`, `business_date`, `status`,
-    `version`, `notes`, `closed_at`, `closed_by_subject`, `reopened_at`,
-    `reopened_by_subject`, `reopen_reason`, `created_by_subject`, `created_at`,
-    `updated_at`) — unique per `(org_id, site_id, business_date)`
+    `version`, `notes`, `opening_cash_minor`, `counted_cash_minor`,
+    `expected_cash_minor`, `over_short_minor`, `cash_box_id`,
+    `tip_box_opening_minor`, `tip_box_counted_minor`, `tip_box_expected_minor`,
+    `tip_box_over_short_minor`, `tip_box_id`, `discrepancy_id`, `closed_at`,
+    `closed_by_subject`, `reopened_at`, `reopened_by_subject`, `reopen_reason`,
+    `created_by_subject`, `created_at`, `updated_at`) — unique per
+    `(org_id, site_id, business_date)`
   - `sales.day_close_lines` (`id`, `org_id`, `day_close_id`, `channel_id`,
     `payment_method`, `amount_minor`, `order_count`, `position`, `created_at`)
+  - `sales.day_close_tips` (`id`, `org_id`, `day_close_id`, `payment_method`,
+    `person_party_id`, `split_mode`, `amount_minor`, `position`, `created_at`) —
+    per-payment-method tips with optional `person_party_id` (`NULL` = `'shared'`)
   - `sales.day_close_revisions` — append-only revision history (`SELECT`,
     `INSERT` only for runtime role + DB trigger) driven by `revisions.Recorder`
 - All `sales.*` tables are isolated per organization with forced row-level
@@ -62,14 +69,28 @@ money-account mappings, and per-site/business-date day closes (Money doc §17,
   posts one `type='in'` entry (`nature='sales'`, `source_module='sales'`,
   `source_type='day_close'`, `source_id`, `source_version`, `occurred_at=EndOfDay(business_date, cutoff)`,
   valuation snapshot) + `in` payment/allocation per positive account total.
+- Tips on a day close (`sales.day_close_tips`, `'shared'` or per `person_party_id`)
+  post separate `type='in'` entries of category nature `'held_for_others'` (`slug='tips'`,
+  preserving `person_party_id`), routing `'cash'` tips to the site's active tip box
+  (`is_tip_box = true`, failing `400 sales_tip_box_not_found` when absent) and non-cash
+  tips to that payment method's mapped account — keeping tips strictly excluded from
+  `sales` and `staff` totals.
+- When `counted_cash_minor` is provided, closing resolves the site's cash box
+  opening balance (`< windowStart`) and in-day movements (`[windowStart, windowEnd)`),
+  computes `ExpectedCash(opening, cashSales, cashIn, cashOut)` and
+  `OverOrShort(counted, expected)`. When `over_short_minor != 0`, closing atomically
+  posts one `type='adjustment'` (`adjustment_direction = 'in' | 'out'`) entry on the
+  cash box and opens a `cash_over_short` discrepancy assigned to `site_manager`.
+  Tip box counting (`tip_box_counted_minor`) is tracked separately from the cash box.
 - Reopening a closed day close requires `sales.day_close.reopen` and a non-empty
   `reason`, transitions back to `open`, records a `reopened` revision, voids the
-  active `in` payments, and posts system `type='reversal'` entries (`nature='sales'`,
-  valuation snapshot).
+  active `in` payments, posts system `type='reversal'` entries (`nature='sales'`
+  and `nature='held_for_others'`, valuation snapshot), voids any `adjustment` entry
+  from the closed version, and auto-closes any open `cash_over_short` discrepancy.
 
 ## Ports & Boundaries (ADR-052)
 
-- `sales` never queries `parties.*`, `structure.*`, or `expenses.*` SQL directly.
+- `sales` never queries `parties.*`, `structure.*`, `discrepancies.*`, or `expenses.*` SQL directly.
 - Party existence and display-name enrichment go through `sales.PartyReader`
   (`PartyExists`, `PartyNames`), adapted from `parties.Store` in
   `internal/httpapi/routes.go`.
@@ -78,9 +99,13 @@ money-account mappings, and per-site/business-date day closes (Money doc §17,
   through `sales.PaymentMethodProvider`, adapted in `internal/httpapi/routes.go`.
 - Site existence and business-day cut-offs go through `sales.SiteReader`,
   adapted from `structure.Port` in `internal/httpapi/routes.go`.
-- Money-account validation/labels go through `sales.AccountReader`, and
-  transactional Finance entry posting/reversal go through `sales.FinancePoster`,
-  both adapted from `expenses` in `internal/httpapi/routes.go`.
+- Money-account validation/labels go through `sales.AccountReader`, cash/tip box
+  period balance lookups go through `sales.SiteCashBoxReader`, and transactional
+  Finance entry posting/reversal go through `sales.FinancePoster`, adapted from
+  `expenses` in `internal/httpapi/routes.go`.
+- Cross-module `cash_over_short` discrepancy opening and auto-closing go through
+  `sales.DiscrepancyWriter`, adapted from `discrepancies.Port` in
+  `internal/app/discrepancy_port.go`.
 
 ## API Routes
 

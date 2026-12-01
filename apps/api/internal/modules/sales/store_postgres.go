@@ -14,13 +14,20 @@ import (
 
 // PostgresStore persists organization sales channels in sales.channels.
 type PostgresStore struct {
-	db      *sql.DB
-	queries *sqlcgen.Queries
+	db            *sql.DB
+	queries       *sqlcgen.Queries
+	discrepancies DiscrepancyWriter
 }
 
 // NewPostgresStore builds a sales channel store over an already-open database.
 func NewPostgresStore(db *sql.DB) *PostgresStore {
 	return &PostgresStore{db: db, queries: sqlcgen.New(db)}
+}
+
+// WithDiscrepancies wires the cross-module discrepancy port onto the store (ADR-052).
+func (s *PostgresStore) WithDiscrepancies(discrepancies DiscrepancyWriter) *PostgresStore {
+	s.discrepancies = discrepancies
+	return s
 }
 
 func orgID(ctx context.Context) uuid.UUID { return tenancy.MustOrg(ctx) }

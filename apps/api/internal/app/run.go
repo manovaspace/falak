@@ -365,6 +365,7 @@ func Run(mode Mode) error {
 		StructureStore:        structureStore,
 		PartyStore:            partiesStore,
 		SalesStore:            sales.NewPostgresStore(db),
+		SalesDiscrepancies:    newSalesDiscrepancyPort(discrepancies.NewPort(discrepancyStore)),
 		DiscrepancyStore:      discrepancyStore,
 		NotificationStore:     notificationStore,
 		Entitlements:          entitlementsStore,
