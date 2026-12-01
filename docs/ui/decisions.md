@@ -219,6 +219,17 @@ Agents add an entry the same day the owner decides something; the open questions
 - **Where applied:** `apps/api/internal/platform/rates/`, `apps/api/internal/modules/expenses/`, `apps/api/internal/modules/staff/`, `docs/design/2026-11-26-money-domain-model.md` (§16, §29); manovaspace/falak#497.
 - **Source:** owner, 2026-11-30 (`manovaspace/falak#497`).
 
+### 2026-12-01 · Owner answers on six open money questions
+- **Decision:**
+  1. Voiding an expense that has active payments is refused. Its payments must be voided first (manovaspace/falak#488).
+  2. Accountants and cashiers pick a party by name, from a search. They see the name, the party type and the roles, and never the contact or payment details (manovaspace/falak#491).
+  3. A site-scoped writer pays only from money accounts that belong to their own site. Org-wide money accounts need an org-level permission (manovaspace/falak#522).
+  4. The M1 screen designs are not approved yet; approval is still pending (manovaspace/falak#489). Review copies: the flow specs in `docs/flows/finance/` and `docs/design/2026-11-26-money-domain-model.md` on main, plus the Persian design in the Fryto Docs Design tab.
+  5. Tips paid as food use the "in kind" payout, recorded as a sale paid from the tip balance (money doc §29, item 1). Confirmed.
+  6. Delino commission and settlement delay are not set. Until the owner gives figures, no commission is deducted, a Delino sale counts as received when it is paid, and the screen shows the values as "not set".
+- **Why:** The owner chose the safest option where a choice was offered, and the most reasonable default where the owner did not know the detail.
+- **Source:** owner in chat, 2026-12-01.
+
 ## Open questions for the owner
 
 Maintained, not append-only. When a question is answered, add a dated entry above and delete the question here.
