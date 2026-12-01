@@ -322,6 +322,7 @@ type Store interface {
 
 	PartyExists(ctx context.Context, id uuid.UUID) (bool, error)
 	PartyNames(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]string, error)
+	PartyRoles(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID][]PartyRole, error)
 	PartyPaymentDetailBelongsToParty(ctx context.Context, partyID, detailID uuid.UUID) (bool, error)
 
 	// One-release /api/v1/providers and /api/v1/accounts sync ports (used by expenses).

@@ -57,11 +57,25 @@ type LedgerReposter interface {
 	RepostExpenseTx(ctx context.Context, tx *sql.Tx, event LedgerRepostEvent) error
 }
 
+// PartyRole is the closed set of party relationship roles from parties (ADR-081).
+type PartyRole string
+
+const (
+	PartyRoleStaff     PartyRole = "staff"
+	PartyRoleSupplier  PartyRole = "supplier"
+	PartyRoleCustomer  PartyRole = "customer"
+	PartyRoleLandlord  PartyRole = "landlord"
+	PartyRoleOwner     PartyRole = "owner"
+	PartyRoleCourier   PartyRole = "courier"
+	PartyRoleAuthority PartyRole = "authority"
+)
+
 // PartyReader resolves core organization parties through parties ports without
 // reading parties tables directly (ADR-052, ADR-081).
 type PartyReader interface {
 	PartyExists(ctx context.Context, id uuid.UUID) (bool, error)
 	PartyNames(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]string, error)
+	PartyRoles(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID][]PartyRole, error)
 	PartyPaymentDetailBelongsToParty(ctx context.Context, partyID, detailID uuid.UUID) (bool, error)
 }
 

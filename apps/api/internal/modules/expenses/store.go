@@ -353,6 +353,7 @@ type Store interface {
 	UpdateEntry(ctx context.Context, update EntryUpdate) error
 	VoidEntry(ctx context.Context, input VoidExpenseInput) error
 	ListAccountMovements(ctx context.Context, accountID uuid.UUID) (openingMinor int64, movements []AccountMovement, err error)
+	ListCurrentAccountMovements(ctx context.Context, partyID *uuid.UUID, sites SiteScopeFilter) (map[uuid.UUID][]CurrentAccountRawMovement, error)
 
 	ListDrafts(ctx context.Context, filter DraftListFilter) ([]ExpenseDraft, int, error)
 	Draft(ctx context.Context, id string) (ExpenseDraft, *string, error)
@@ -647,11 +648,19 @@ const (
 // AccountMovement represents a single movement record supplied by entries (#493)
 // or payments (#494) for dynamic balance derivation.
 type AccountMovement struct {
-	Kind            AccountMovementKind
-	AmountMinor     int64
-	IsDraft         bool
-	IsVoid          bool
-	UnclearedCheque bool
+	ID                uuid.UUID
+	Kind              AccountMovementKind
+	AmountMinor       int64
+	OccurredAt        time.Time
+	EntryID           *uuid.UUID
+	PaymentID         *uuid.UUID
+	SiteID            *uuid.UUID
+	FromAccountSiteID *uuid.UUID
+	ToAccountSiteID   *uuid.UUID
+	Title             *string
+	IsDraft           bool
+	IsVoid            bool
+	UnclearedCheque   bool
 }
 
 // ProviderInput creates a provider. A nil or empty optional field is stored as

@@ -1114,6 +1114,9 @@ func (h Handler) postDraft(c fiber.Ctx) error {
 	}); err != nil {
 		return coreFieldToggleError(err)
 	}
+	if err := h.validateOwnerEntryParty(c.Context(), category.Nature, nil, providerID); err != nil {
+		return err
+	}
 
 	paidAmount := existing.PaidAmount
 	if patch.hasPaidAmount {

@@ -26,6 +26,19 @@ const (
 	maxMoneyAccountCard     = 32
 )
 
+// AccountMovementDelta returns the signed minor-unit effect of kind on a
+// money account's balance.
+func AccountMovementDelta(kind AccountMovementKind, amountMinor int64) int64 {
+	switch kind {
+	case MovementOpening, MovementIn, MovementIncomingTransfer, MovementAdjustment:
+		return amountMinor
+	case MovementOut, MovementOutgoingTransfer, MovementActivePayment:
+		return -amountMinor
+	default:
+		return 0
+	}
+}
+
 // DeriveBalance computes a money account's balance in minor units from its
 // opening balance and movements using:
 //
@@ -38,12 +51,7 @@ func DeriveBalance(opening int64, movements []AccountMovement) int64 {
 		if m.IsDraft || m.IsVoid || m.UnclearedCheque {
 			continue
 		}
-		switch m.Kind {
-		case MovementOpening, MovementIn, MovementIncomingTransfer, MovementAdjustment:
-			balance += m.AmountMinor
-		case MovementOut, MovementOutgoingTransfer, MovementActivePayment:
-			balance -= m.AmountMinor
-		}
+		balance += AccountMovementDelta(m.Kind, m.AmountMinor)
 	}
 	return balance
 }

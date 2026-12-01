@@ -45,6 +45,22 @@ func (p testPartyPort) PartyNames(ctx context.Context, ids []uuid.UUID) (map[uui
 	return p.store.PartyNames(ctx, ids)
 }
 
+func (p testPartyPort) PartyRoles(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID][]PartyRole, error) {
+	raw, err := p.store.PartyRoles(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[uuid.UUID][]PartyRole, len(raw))
+	for id, roles := range raw {
+		mapped := make([]PartyRole, len(roles))
+		for i, r := range roles {
+			mapped[i] = PartyRole(r)
+		}
+		out[id] = mapped
+	}
+	return out, nil
+}
+
 func (p testPartyPort) PartyPaymentDetailBelongsToParty(ctx context.Context, partyID, detailID uuid.UUID) (bool, error) {
 	return p.store.PartyPaymentDetailBelongsToParty(ctx, partyID, detailID)
 }

@@ -74,6 +74,19 @@ FROM parties.party_roles
 WHERE org_id = $1 AND party_id = $2
 ORDER BY created_at ASC, role ASC;
 
+-- name: ListPartyRolesByPartyIDs :many
+WITH tehran AS (
+    SELECT (now() AT TIME ZONE 'Asia/Tehran')::date AS today
+)
+SELECT party_id, role
+FROM parties.party_roles
+CROSS JOIN tehran
+WHERE org_id = $1
+  AND party_id = ANY(string_to_array(NULLIF(sqlc.arg(party_ids_csv)::text, ''), ',')::uuid[])
+  AND (since IS NULL OR since <= tehran.today)
+  AND (until IS NULL OR until >= tehran.today)
+ORDER BY created_at ASC, role ASC;
+
 -- name: UpsertPartyRole :one
 INSERT INTO parties.party_roles (id, org_id, party_id, role, since, until)
 VALUES ($1, $2, $3, $4, $5, $6)

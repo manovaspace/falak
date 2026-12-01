@@ -348,6 +348,12 @@ func (p sitePort) StructureSiteExists(ctx context.Context, id uuid.UUID) (bool, 
 
 type partyPort struct{ store parties.Store }
 
+// NewPartyReaderPort adapts parties.Store to expenses.PartyReader without
+// coupling expenses to parties (ADR-052).
+func NewPartyReaderPort(store parties.Store) expenses.PartyReader {
+	return partyPort{store: store}
+}
+
 func (p partyPort) PartyExists(ctx context.Context, id uuid.UUID) (bool, error) {
 	if p.store == nil {
 		return false, nil
@@ -360,6 +366,25 @@ func (p partyPort) PartyNames(ctx context.Context, ids []uuid.UUID) (map[uuid.UU
 		return map[uuid.UUID]string{}, nil
 	}
 	return p.store.PartyNames(ctx, ids)
+}
+
+func (p partyPort) PartyRoles(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID][]expenses.PartyRole, error) {
+	if p.store == nil {
+		return map[uuid.UUID][]expenses.PartyRole{}, nil
+	}
+	raw, err := p.store.PartyRoles(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[uuid.UUID][]expenses.PartyRole, len(raw))
+	for id, roles := range raw {
+		mapped := make([]expenses.PartyRole, len(roles))
+		for i, r := range roles {
+			mapped[i] = expenses.PartyRole(r)
+		}
+		out[id] = mapped
+	}
+	return out, nil
 }
 
 func (p partyPort) PartyPaymentDetailBelongsToParty(ctx context.Context, partyID, detailID uuid.UUID) (bool, error) {
@@ -539,6 +564,7 @@ var expensesRoutePrefixes = []string{
 	"/api/v1/transfers",
 	"/api/v1/accounts",
 	"/api/v1/money-accounts",
+	"/api/v1/current-accounts",
 	"/api/v1/providers",
 	// Deprecated: remove after the web release that uses /accounts and /providers.
 	"/api/v1/bank-accounts",

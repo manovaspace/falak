@@ -273,7 +273,7 @@ func Run(mode Mode) error {
 	expenseStore := expenses.NewPostgresStore(db, identityModule).
 		WithLimits(entitlementsStore).
 		WithPartySync(partiesStore).
-		WithPartyReader(partiesStore)
+		WithPartyReader(httpapi.NewPartyReaderPort(partiesStore))
 	describerRegistry := NewDescriberRegistry()
 	internalDescribers := NewDescriberRegistry()
 	describerRegistry.Register("parties", partiesStore)
