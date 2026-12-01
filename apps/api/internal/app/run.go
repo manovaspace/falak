@@ -291,7 +291,8 @@ func Run(mode Mode) error {
 		WithLimits(entitlementsStore).
 		WithPartySync(partiesStore).
 		WithPartyReader(httpapi.NewPartyReaderPort(partiesStore)).
-		WithRates(httpapi.NewRatePort(ratesStore))
+		WithRates(httpapi.NewRatePort(ratesStore)).
+		WithDiscrepancies(newExpenseDiscrepancyPort(discrepancies.NewPort(discrepancyStore)))
 	var (
 		rateRunner *rates.Runner
 		stopRates  context.CancelFunc

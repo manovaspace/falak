@@ -20,6 +20,7 @@ import (
 	"github.com/manovaspace/falak/apps/api/internal/platform/observability"
 	"github.com/manovaspace/falak/apps/api/internal/platform/outbox"
 	"github.com/manovaspace/falak/apps/api/internal/platform/planlimits"
+	"github.com/manovaspace/falak/apps/api/internal/platform/refs"
 	"github.com/manovaspace/falak/apps/api/internal/platform/revisions"
 	"github.com/manovaspace/falak/apps/api/internal/sqlcgen"
 	"github.com/manovaspace/orbit-auth/tenancy"
@@ -68,10 +69,18 @@ type PostgresStore struct {
 	partyReader PartyReader
 	// rates reads platform reference units and rate quotes through a port (ADR-052).
 	rates ValuationRateReader
+	// discrepancies opens and self-closes cross-module discrepancies through a port (ADR-052, ADR-084).
+	discrepancies DiscrepancyWriter
 }
 
 func NewPostgresStore(db *sql.DB, identityClient Identity) *PostgresStore {
 	return &PostgresStore{db: db, queries: sqlcgen.New(db), identity: identityClient}
+}
+
+// WithDiscrepancies sets the cross-module discrepancy port (ADR-052, ADR-084).
+func (s *PostgresStore) WithDiscrepancies(discrepancies DiscrepancyWriter) *PostgresStore {
+	s.discrepancies = discrepancies
+	return s
 }
 
 // WithPartyReader sets the read-only party resolver used for entry party names
@@ -928,6 +937,13 @@ func (s *PostgresStore) InsertExpense(ctx context.Context, input ExpenseInsert) 
 		); err != nil {
 			return err
 		}
+		if accountID.Valid {
+			if err := s.trySelfCloseReconciliationsTx(ctx, tx, orgID, accountID.UUID, input.InitialPayment.PaidAt.UTC(), refs.Ref{
+				Module: "finance", Type: "entry", ID: expenseID, Version: 1,
+			}, input.UploaderSubject); err != nil {
+				return err
+			}
+		}
 	}
 	if _, err := s.snapshotRecordValuationsTx(ctx, tx, orgID, "entry", expenseID, input.AmountMinorUnits, input.PurchaseAt, 1); err != nil {
 		return err
@@ -1161,6 +1177,9 @@ func (s *PostgresStore) voidRecord(ctx context.Context, input VoidExpenseInput, 
 		Before:    before,
 		After:     before,
 	}); err != nil {
+		return err
+	}
+	if err := s.trySelfCloseReconciliationsForEntryTx(ctx, tx, orgID, beforeState, int64(result.Version), input.Actor); err != nil {
 		return err
 	}
 	return tx.Commit()
@@ -1433,6 +1452,13 @@ VALUES($1,$2,'out',$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) ON CONFLICT (org_id
 	if err := outbox.Insert(ctx, tx, PaymentSucceededSubject, succeeded); err != nil {
 		return Payment{}, err
 	}
+	if expenseAccountID.Valid {
+		if err := s.trySelfCloseReconciliationsTx(ctx, tx, orgID, expenseAccountID.UUID, in.PaidAt.UTC(), refs.Ref{
+			Module: "finance", Type: "payment", ID: payUUID, Version: 1,
+		}, in.ActorSubject); err != nil {
+			return Payment{}, err
+		}
+	}
 	if err := tx.Commit(); err != nil {
 		return Payment{}, err
 	}
@@ -1582,13 +1608,14 @@ func (s *PostgresStore) VoidPayment(ctx context.Context, expenseID, paymentID, a
 	// reads through s.db while it holds a connection. Reading outside the
 	// transaction here would deadlock a single-connection pool.
 	var (
-		paidAt   time.Time
-		voidedAt *time.Time
+		paidAt         time.Time
+		voidedAt       *time.Time
+		moneyAccountID uuid.NullUUID
 	)
-	if err := tx.QueryRowContext(ctx, `SELECT p.paid_at, p.voided_at
+	if err := tx.QueryRowContext(ctx, `SELECT p.paid_at, p.voided_at, p.money_account_id
 		FROM expenses.payment_allocations pa
 		JOIN expenses.payments p ON p.org_id=pa.org_id AND p.id=pa.payment_id
-		WHERE p.org_id=$1 AND p.id=$2 AND pa.entry_id=$3`, orgID, paymentID, expenseID).Scan(&paidAt, &voidedAt); err != nil {
+		WHERE p.org_id=$1 AND p.id=$2 AND pa.entry_id=$3`, orgID, paymentID, expenseID).Scan(&paidAt, &voidedAt, &moneyAccountID); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return Payment{}, ErrPaymentNotFound
 		}
@@ -1642,6 +1669,15 @@ func (s *PostgresStore) VoidPayment(ctx context.Context, expenseID, paymentID, a
 	}
 	if err := outbox.Insert(ctx, tx, PaymentRefundedSubject, refunded); err != nil {
 		return Payment{}, err
+	}
+	if moneyAccountID.Valid {
+		if payUUID, parseErr := uuid.Parse(voidedID); parseErr == nil {
+			if err := s.trySelfCloseReconciliationsTx(ctx, tx, orgID, moneyAccountID.UUID, paidAt.UTC(), refs.Ref{
+				Module: "finance", Type: "payment", ID: payUUID, Version: 1,
+			}, actor); err != nil {
+				return Payment{}, err
+			}
+		}
 	}
 	if err := tx.Commit(); err != nil {
 		return Payment{}, err
@@ -2568,16 +2604,23 @@ func (s *PostgresStore) MoneyAccounts(ctx context.Context, filter MoneyAccountLi
 	if filter.IsTipBox != nil {
 		isTipBox = sql.NullBool{Bool: *filter.IsTipBox, Valid: true}
 	}
+	var notReconciledDays sql.NullInt32
+	if filter.NotReconciledDays != nil {
+		notReconciledDays = sql.NullInt32{Int32: int32(*filter.NotReconciledDays), Valid: true}
+	}
+	sortOldestReconciled := filter.Sort == "oldest_reconciled" || filter.Sort == "last_reconciled_at"
 	restrict, csv := siteScopeQueryArgs(filter.SiteScope)
 	rows, err := s.queries.ListMoneyAccounts(ctx, sqlcgen.ListMoneyAccountsParams{
-		OrgID:           tenancy.MustOrg(ctx),
-		IncludeInactive: filter.IncludeInactive,
-		Kind:            kind,
-		SiteID:          nullUUIDFromPtr(filter.SiteID),
-		IsTipBox:        isTipBox,
-		RestrictSites:   restrict,
-		AllowedSitesCsv: csv,
-		Search:          likeEscaped(filter.Search),
+		OrgID:                tenancy.MustOrg(ctx),
+		IncludeInactive:      filter.IncludeInactive,
+		Kind:                 kind,
+		SiteID:               nullUUIDFromPtr(filter.SiteID),
+		IsTipBox:             isTipBox,
+		NotReconciledDays:    notReconciledDays,
+		RestrictSites:        restrict,
+		AllowedSitesCsv:      csv,
+		Search:               likeEscaped(filter.Search),
+		SortOldestReconciled: sortOldestReconciled,
 	})
 	if err != nil {
 		return nil, err

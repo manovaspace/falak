@@ -151,6 +151,9 @@ WHERE org_id=$1
   AND (sqlc.narg(kind)::text IS NULL OR kind = sqlc.narg(kind)::text)
   AND (sqlc.narg(site_id)::uuid IS NULL OR site_id = sqlc.narg(site_id)::uuid)
   AND (sqlc.narg(is_tip_box)::boolean IS NULL OR is_tip_box = sqlc.narg(is_tip_box)::boolean)
+  AND (sqlc.narg(not_reconciled_days)::int IS NULL
+       OR last_reconciled_at IS NULL
+       OR last_reconciled_at < now() - make_interval(days => sqlc.narg(not_reconciled_days)::int))
   AND (NOT sqlc.arg(restrict_sites)::boolean OR site_id = ANY(string_to_array(NULLIF(sqlc.arg(allowed_sites_csv)::text, ''), ',')::uuid[]))
   AND (sqlc.arg(search)::text = ''
        OR search_norm(label) LIKE '%' || search_norm(sqlc.arg(search)::text) || '%'
@@ -161,7 +164,7 @@ WHERE org_id=$1
        OR search_norm(COALESCE(account_number, '')) LIKE '%' || search_norm(sqlc.arg(search)::text) || '%'
        OR search_norm(COALESCE(iban, '')) LIKE '%' || search_norm(sqlc.arg(search)::text) || '%'
        OR search_norm(COALESCE(card_number, '')) LIKE '%' || search_norm(sqlc.arg(search)::text) || '%')
-ORDER BY label,id;
+ORDER BY CASE WHEN sqlc.arg(sort_oldest_reconciled)::boolean THEN last_reconciled_at END ASC NULLS FIRST, label ASC, id ASC;
 
 -- name: GetMoneyAccount :one
 SELECT id,kind,label,notes,site_id,holder_party_id,currency,bank_code,bank_name,account_number,iban,card_number,is_tip_box,last_reconciled_at,last_reconciled_diff_minor,is_active,created_at,updated_at
@@ -280,7 +283,11 @@ SELECT 'entry'::text AS source,
        e.type,
        e.account_id,
        e.to_money_account_id,
-       e.amount_minor_units::bigint AS amount_minor,
+       CASE
+         WHEN e.type = 'adjustment' AND e.adjustment_direction = 'out'
+           THEN -(e.amount_minor_units::bigint)
+         ELSE e.amount_minor_units::bigint
+       END AS amount_minor,
        e.purchase_at AS occurred_at,
        e.site_id,
        fa.site_id AS from_account_site_id,
@@ -358,3 +365,50 @@ WHERE e.org_id = $1
     AND pma.kind = 'personal'
     AND pma.holder_party_id = COALESCE(e.person_party_id, e.counterparty_party_id)
   );
+
+-- name: InsertReconciliation :one
+INSERT INTO expenses.reconciliations (
+  id, org_id, money_account_id, counted_balance_minor, system_balance_minor,
+  difference_minor, reason, reconciled_at, reconciled_by_subject,
+  resulting_entry_id, discrepancy_id
+) VALUES (
+  $1, $2, $3, $4, $5,
+  $6, $7, $8, $9,
+  $10, $11
+)
+RETURNING id, org_id, money_account_id, counted_balance_minor, system_balance_minor,
+          difference_minor, reason, reconciled_at, reconciled_by_subject,
+          resulting_entry_id, discrepancy_id, created_at;
+
+-- name: UpdateMoneyAccountReconciled :exec
+UPDATE expenses.accounts
+SET last_reconciled_at = $3,
+    last_reconciled_diff_minor = $4,
+    updated_at = now()
+WHERE org_id = $1 AND id = $2
+  AND (last_reconciled_at IS NULL OR last_reconciled_at <= $3);
+
+-- name: CountReconciliationsByAccount :one
+SELECT count(*)::int
+FROM expenses.reconciliations
+WHERE org_id = $1 AND money_account_id = $2;
+
+-- name: ListReconciliationsByAccount :many
+SELECT id, org_id, money_account_id, counted_balance_minor, system_balance_minor,
+       difference_minor, reason, reconciled_at, reconciled_by_subject,
+       resulting_entry_id, discrepancy_id, created_at
+FROM expenses.reconciliations
+WHERE org_id = $1 AND money_account_id = $2
+ORDER BY reconciled_at DESC, created_at DESC, id DESC
+LIMIT $3 OFFSET $4;
+
+-- name: ListCandidateReconciliationsForSelfClose :many
+SELECT id, money_account_id, counted_balance_minor, system_balance_minor,
+       difference_minor, reconciled_at, resulting_entry_id, discrepancy_id
+FROM expenses.reconciliations
+WHERE org_id = $1
+  AND money_account_id = $2
+  AND difference_minor <> 0
+  AND discrepancy_id IS NOT NULL
+  AND reconciled_at >= $3
+ORDER BY reconciled_at ASC, id ASC;

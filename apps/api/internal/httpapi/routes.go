@@ -804,6 +804,7 @@ var expensesRoutePrefixes = []string{
 	"/api/v1/transfers",
 	"/api/v1/accounts",
 	"/api/v1/money-accounts",
+	"/api/v1/finance",
 	"/api/v1/current-accounts",
 	"/api/v1/providers",
 	"/api/v1/reference-units",

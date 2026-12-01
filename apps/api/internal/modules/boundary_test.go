@@ -37,6 +37,7 @@ var expensesTables = []string{
 	"expenses.org_field_configs",
 	"expenses.org_valuation_units",
 	"expenses.valuations",
+	"expenses.reconciliations",
 	"expenses.links",
 	"expenses.processed_events",
 }

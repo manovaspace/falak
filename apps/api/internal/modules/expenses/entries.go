@@ -41,6 +41,7 @@ type EntryAllocation struct {
 type Entry struct {
 	ID                   string            `json:"id"`
 	Type                 string            `json:"type"`
+	AdjustmentDirection  *string           `json:"adjustment_direction,omitempty"`
 	Title                *string           `json:"title"`
 	CategoryID           *string           `json:"category_id"`
 	CategoryNameFA       *string           `json:"category_name_fa,omitempty"`
