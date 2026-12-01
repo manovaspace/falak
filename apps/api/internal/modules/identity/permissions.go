@@ -211,9 +211,13 @@ const (
 	PermPartiesMerge                = authorization.Permission("parties.merge")
 	PermPartiesSensitiveRead        = authorization.Permission("parties.sensitive.read")
 	PermPartiesPaymentDetailsManage = authorization.Permission("parties.payment_details.manage")
-	// Sales channels and closed payment methods.
+	// Sales channels, closed payment methods, and per-site day closes.
 	PermSalesChannelsRead   = authorization.Permission("sales.channels.read")
 	PermSalesChannelsManage = authorization.Permission("sales.channels.manage")
+	PermSalesDayCloseRead   = authorization.Permission("sales.day_close.read")
+	PermSalesDayCloseWrite  = authorization.Permission("sales.day_close.write")
+	PermSalesDayCloseClose  = authorization.Permission("sales.day_close.close")
+	PermSalesDayCloseReopen = authorization.Permission("sales.day_close.reopen")
 	// Core cross-module discrepancies inbox.
 	PermDiscrepanciesRead    = authorization.Permission("discrepancies.read")
 	PermDiscrepanciesResolve = authorization.Permission("discrepancies.resolve")
@@ -409,6 +413,10 @@ var adminRolePermissions = []authorization.Permission{
 	PermPartiesPaymentDetailsManage,
 	PermSalesChannelsRead,
 	PermSalesChannelsManage,
+	PermSalesDayCloseRead,
+	PermSalesDayCloseWrite,
+	PermSalesDayCloseClose,
+	PermSalesDayCloseReopen,
 	PermDiscrepanciesRead,
 	PermDiscrepanciesResolve,
 }
@@ -462,6 +470,10 @@ var systemRoleDefs = []authorization.RoleDef{
 			PermPartiesPaymentDetailsManage,
 			PermSalesChannelsRead,
 			PermSalesChannelsManage,
+			PermSalesDayCloseRead,
+			PermSalesDayCloseWrite,
+			PermSalesDayCloseClose,
+			PermSalesDayCloseReopen,
 			PermDiscrepanciesRead,
 			PermDiscrepanciesResolve,
 		},
@@ -503,6 +515,9 @@ var systemRoleDefs = []authorization.RoleDef{
 			PermStructureSitesRead,
 			PermPartiesRead,
 			PermPartiesWrite,
+			PermSalesDayCloseRead,
+			PermSalesDayCloseWrite,
+			PermSalesDayCloseClose,
 			PermDiscrepanciesRead,
 			PermDiscrepanciesResolve,
 		},
@@ -525,6 +540,10 @@ var systemRoleDefs = []authorization.RoleDef{
 			PermFinanceAccountsRead,
 			PermReportsRead,
 			PermStructureSitesRead,
+			PermSalesDayCloseRead,
+			PermSalesDayCloseWrite,
+			PermSalesDayCloseClose,
+			PermSalesDayCloseReopen,
 		},
 	},
 	{

@@ -17,8 +17,12 @@ import (
 // Handler serves the Sales module endpoints under /api/v1/sales.
 type Handler struct {
 	Store          Store
+	DayCloses      DayCloseStore
 	Parties        PartyReader
 	PaymentMethods PaymentMethodProvider
+	Sites          SiteReader
+	Accounts       AccountReader
+	Finance        FinancePoster
 	Auth           identity.Authenticator
 }
 
@@ -30,6 +34,44 @@ func (h Handler) RegisterRoutes(api fiber.Router) {
 	g.Get("/channels/:id", h.Auth.Middleware(identity.PermSalesChannelsRead), h.getChannel)
 	g.Post("/channels", h.Auth.Middleware(identity.PermSalesChannelsManage), h.createChannel)
 	g.Patch("/channels/:id", h.Auth.Middleware(identity.PermSalesChannelsManage), h.updateChannel)
+
+	g.Get("/sites/:siteId/payment-method-accounts",
+		h.Auth.MiddlewareAnyScopedAcrossSites(siteParamScopes, identity.PermSalesDayCloseRead, identity.PermSalesChannelsRead),
+		h.listPaymentMethodAccounts,
+	)
+	g.Put("/sites/:siteId/payment-method-accounts",
+		h.Auth.MiddlewareAnyScopedAcrossSites(siteParamScopes, identity.PermSalesChannelsManage, identity.PermSalesDayCloseClose),
+		h.replacePaymentMethodAccounts,
+	)
+
+	g.Get("/day-closes",
+		h.Auth.MiddlewareAnyScopedAcrossSites(siteQueryScopes, identity.PermSalesDayCloseRead),
+		h.listDayCloses,
+	)
+	g.Post("/day-closes",
+		h.Auth.MiddlewareAnyScopedAcrossSites(nil, identity.PermSalesDayCloseWrite),
+		h.createDayClose,
+	)
+	g.Get("/day-closes/:id",
+		h.Auth.MiddlewareAnyScopedAcrossSites(nil, identity.PermSalesDayCloseRead),
+		h.getDayClose,
+	)
+	g.Patch("/day-closes/:id",
+		h.Auth.MiddlewareAnyScopedAcrossSites(nil, identity.PermSalesDayCloseWrite),
+		h.updateDayClose,
+	)
+	g.Post("/day-closes/:id/close",
+		h.Auth.MiddlewareAnyScopedAcrossSites(nil, identity.PermSalesDayCloseClose),
+		h.closeDayClose,
+	)
+	g.Post("/day-closes/:id/reopen",
+		h.Auth.MiddlewareAnyScopedAcrossSites(nil, identity.PermSalesDayCloseReopen),
+		h.reopenDayClose,
+	)
+	g.Get("/day-closes/:id/revisions",
+		h.Auth.MiddlewareAnyScopedAcrossSites(nil, identity.PermSalesDayCloseRead),
+		h.listDayCloseRevisions,
+	)
 }
 
 func (h Handler) listPaymentMethods(c fiber.Ctx) error {
@@ -363,13 +405,22 @@ func pathChannelID(c fiber.Ctx) (uuid.UUID, error) {
 
 func salesError(err error) error {
 	var coded *codedError
+	var unmapped *UnmappedPaymentMethodError
 	switch {
 	case errors.As(err, &coded):
 		return apierr.New(coded.status, coded.code, coded.message)
+	case errors.As(err, &unmapped):
+		return apierr.New(fiber.StatusBadRequest, apierr.SalesPaymentMethodAccountMissing, unmapped.Error())
 	case errors.Is(err, ErrInvalid):
 		return apierr.New(fiber.StatusBadRequest, apierr.InvalidRequest, strings.TrimSpace(strings.TrimPrefix(err.Error(), ErrInvalid.Error()+": ")))
 	case errors.Is(err, ErrNotFound):
 		return apierr.New(fiber.StatusNotFound, apierr.SalesChannelNotFound, "sales channel not found")
+	case errors.Is(err, ErrDayCloseNotFound):
+		return apierr.New(fiber.StatusNotFound, apierr.SalesDayCloseNotFound, "day close not found")
+	case errors.Is(err, ErrVersionConflict):
+		return apierr.New(fiber.StatusConflict, apierr.SalesDayCloseVersionConflict, "day close version conflict")
+	case errors.Is(err, ErrMoneyAccountNotFound):
+		return apierr.New(fiber.StatusNotFound, apierr.SalesMoneyAccountNotFound, "money account not found")
 	default:
 		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "sales operation failed")
 	}

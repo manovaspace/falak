@@ -43,6 +43,7 @@ var runtimeAppendOnlyTables = map[string]bool{
 	"expenses.expense_audit":     true,
 	"parties.party_revisions":    true,
 	"rates.rate_quotes":          true,
+	"sales.day_close_revisions":  true,
 }
 
 // TestRuntimeRoleGrantsCoverOutboxAndFenceDDL runs every migration as the owner
@@ -274,6 +275,8 @@ func TestRuntimeRoleGrantsCoverOutboxAndFenceDDL(t *testing.T) {
 		`DELETE FROM expenses.expense_audit`,
 		`UPDATE parties.party_revisions SET action = 'updated'`,
 		`DELETE FROM parties.party_revisions`,
+		`UPDATE sales.day_close_revisions SET action = 'updated'`,
+		`DELETE FROM sales.day_close_revisions`,
 	} {
 		txAppend, err := conn.BeginTx(ctx, nil)
 		if err != nil {

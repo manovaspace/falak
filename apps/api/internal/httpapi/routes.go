@@ -24,6 +24,7 @@ import (
 	"github.com/manovaspace/falak/apps/api/internal/modules/structure"
 	"github.com/manovaspace/falak/apps/api/internal/modules/tenantentry"
 	"github.com/manovaspace/falak/apps/api/internal/platform/apierr"
+	"github.com/manovaspace/falak/apps/api/internal/platform/businessday"
 	"github.com/manovaspace/falak/apps/api/internal/platform/planlimits"
 	"github.com/manovaspace/falak/apps/api/internal/platform/rates"
 	"github.com/manovaspace/falak/apps/api/internal/platform/refs"
@@ -612,13 +613,115 @@ func RegisterSales(app *fiber.App, dependencies RouteDependencies) {
 	if dependencies.PartyStore != nil {
 		partyReader = salesPartyPort{store: dependencies.PartyStore}
 	}
+	dayCloseStore, _ := dependencies.SalesStore.(sales.DayCloseStore)
+	var siteReader sales.SiteReader
+	if dependencies.StructureStore != nil {
+		siteReader = salesSitePort{port: structure.NewPort(dependencies.StructureStore, dependencies.InventoryStore)}
+	}
+	var accountReader sales.AccountReader
+	if dependencies.ExpenseStore != nil {
+		accountReader = salesAccountPort{store: dependencies.ExpenseStore}
+	}
+	var financePoster sales.FinancePoster
+	if poster, ok := dependencies.ExpenseStore.(expenses.DayClosePoster); ok {
+		financePoster = salesFinancePort{poster: poster}
+	}
 	v1 := app.Group("/api/v1")
 	sales.Handler{
 		Store:          dependencies.SalesStore,
+		DayCloses:      dayCloseStore,
 		Parties:        partyReader,
 		PaymentMethods: paymentMethodPort{},
+		Sites:          siteReader,
+		Accounts:       accountReader,
+		Finance:        financePoster,
 		Auth:           dependencies.Authenticator,
 	}.RegisterRoutes(v1)
+}
+
+type salesSitePort struct{ port structure.Port }
+
+func (p salesSitePort) SiteExists(ctx context.Context, id uuid.UUID) (bool, error) {
+	return p.port.SiteExists(ctx, id)
+}
+
+func (p salesSitePort) BusinessDayCutoff(ctx context.Context, siteID uuid.UUID) (time.Duration, error) {
+	return p.port.BusinessDayCutoff(ctx, siteID)
+}
+
+func (p salesSitePort) BusinessDateForSite(ctx context.Context, siteID uuid.UUID, occurredAt time.Time) (businessday.Date, error) {
+	return p.port.BusinessDateForSite(ctx, siteID, occurredAt)
+}
+
+type salesAccountPort struct{ store expenses.Store }
+
+func (p salesAccountPort) AccountInfo(ctx context.Context, id uuid.UUID) (sales.AccountInfo, error) {
+	acc, err := p.store.MoneyAccount(ctx, id)
+	if err != nil {
+		if errors.Is(err, expenses.ErrMoneyAccountNotFound) {
+			return sales.AccountInfo{}, sales.ErrMoneyAccountNotFound
+		}
+		return sales.AccountInfo{}, err
+	}
+	var siteID *uuid.UUID
+	if acc.SiteID != nil {
+		if parsed, parseErr := uuid.Parse(*acc.SiteID); parseErr == nil {
+			siteID = &parsed
+		}
+	}
+	return sales.AccountInfo{
+		ID:       id,
+		SiteID:   siteID,
+		Label:    acc.Label,
+		IsActive: acc.IsActive,
+	}, nil
+}
+
+func (p salesAccountPort) AccountLabels(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]string, error) {
+	out := make(map[uuid.UUID]string, len(ids))
+	for _, id := range ids {
+		acc, err := p.store.MoneyAccount(ctx, id)
+		if err != nil {
+			if errors.Is(err, expenses.ErrMoneyAccountNotFound) {
+				continue
+			}
+			return nil, err
+		}
+		out[id] = acc.Label
+	}
+	return out, nil
+}
+
+type salesFinancePort struct{ poster expenses.DayClosePoster }
+
+func (p salesFinancePort) PostDayCloseEntries(ctx context.Context, input sales.PostDayCloseInput) ([]uuid.UUID, error) {
+	totals := make([]expenses.DayCloseAccountTotal, len(input.AccountTotals))
+	for i, t := range input.AccountTotals {
+		totals[i] = expenses.DayCloseAccountTotal{
+			MoneyAccountID: t.MoneyAccountID,
+			AmountMinor:    t.AmountMinor,
+			PaymentMethod:  t.PaymentMethod,
+		}
+	}
+	return p.poster.PostDayCloseEntries(ctx, expenses.DayClosePostInput{
+		DayCloseID:    input.DayCloseID,
+		SiteID:        input.SiteID,
+		BusinessDate:  input.BusinessDate.String(),
+		Version:       input.Version,
+		OccurredAt:    input.OccurredAt,
+		ActorSubject:  input.ActorSubject,
+		AccountTotals: totals,
+	})
+}
+
+func (p salesFinancePort) ReverseDayCloseEntries(ctx context.Context, input sales.ReverseDayCloseInput) error {
+	return p.poster.ReverseDayCloseEntries(ctx, expenses.DayCloseReverseInput{
+		DayCloseID:    input.DayCloseID,
+		ClosedVersion: input.ClosedVersion,
+		ReopenVersion: input.ReopenVersion,
+		ActorSubject:  input.ActorSubject,
+		Reason:        input.Reason,
+	})
 }
 
 type salesPartyPort struct{ store parties.Store }
