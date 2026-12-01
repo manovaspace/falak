@@ -250,6 +250,141 @@ func (q *Queries) InsertAuthorizationRolePermission(ctx context.Context, arg Ins
 	return err
 }
 
+const isSubjectActiveInOrg = `-- name: IsSubjectActiveInOrg :one
+SELECT (
+  NOT EXISTS (
+    SELECT 1 FROM identity.membership_states ms
+    WHERE ms.org_id = $1 AND ms.subject = $2 AND ms.status <> 'active'
+  )
+  AND NOT EXISTS (
+    SELECT 1 FROM identity.account_states acct
+    WHERE acct.subject = $2 AND acct.status = 'disabled'
+  )
+)::boolean AS active
+`
+
+type IsSubjectActiveInOrgParams struct {
+	OrgID   uuid.UUID
+	Subject string
+}
+
+func (q *Queries) IsSubjectActiveInOrg(ctx context.Context, arg IsSubjectActiveInOrgParams) (bool, error) {
+	row := q.db.QueryRowContext(ctx, isSubjectActiveInOrg, arg.OrgID, arg.Subject)
+	var active bool
+	err := row.Scan(&active)
+	return active, err
+}
+
+const listActiveSubjectsByPermissionsAndScope = `-- name: ListActiveSubjectsByPermissionsAndScope :many
+SELECT DISTINCT ra.subject
+FROM identity.role_assignments ra
+JOIN identity.role_permissions rp
+  ON rp.org_id = ra.org_id AND rp.role_key = ra.role_key
+WHERE ra.org_id = $1
+  AND rp.permission = ANY(string_to_array(NULLIF($2::text, ''), ','))
+  AND (
+    (ra.scope_type = '' AND ra.scope_id = '')
+    OR ($3::text IS NOT NULL AND ra.scope_type = 'site' AND ra.scope_id = $3::text)
+  )
+  AND (ra.expires_at IS NULL OR ra.expires_at > $4::timestamptz)
+  AND NOT EXISTS (
+    SELECT 1 FROM identity.membership_states ms
+    WHERE ms.org_id = ra.org_id AND ms.subject = ra.subject AND ms.status <> 'active')
+  AND NOT EXISTS (
+    SELECT 1 FROM identity.account_states acct
+    WHERE acct.subject = ra.subject AND acct.status = 'disabled')
+ORDER BY ra.subject ASC
+`
+
+type ListActiveSubjectsByPermissionsAndScopeParams struct {
+	OrgID          uuid.UUID
+	PermissionsCsv string
+	SiteID         sql.NullString
+	AsOf           time.Time
+}
+
+func (q *Queries) ListActiveSubjectsByPermissionsAndScope(ctx context.Context, arg ListActiveSubjectsByPermissionsAndScopeParams) ([]string, error) {
+	rows, err := q.db.QueryContext(ctx, listActiveSubjectsByPermissionsAndScope,
+		arg.OrgID,
+		arg.PermissionsCsv,
+		arg.SiteID,
+		arg.AsOf,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var subject string
+		if err := rows.Scan(&subject); err != nil {
+			return nil, err
+		}
+		items = append(items, subject)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listActiveSubjectsByRoleAndScope = `-- name: ListActiveSubjectsByRoleAndScope :many
+SELECT DISTINCT ra.subject
+FROM identity.role_assignments ra
+WHERE ra.org_id = $1
+  AND ra.role_key = $2::text
+  AND (
+    (ra.scope_type = '' AND ra.scope_id = '')
+    OR ($3::text IS NOT NULL AND ra.scope_type = 'site' AND ra.scope_id = $3::text)
+  )
+  AND (ra.expires_at IS NULL OR ra.expires_at > $4::timestamptz)
+  AND NOT EXISTS (
+    SELECT 1 FROM identity.membership_states ms
+    WHERE ms.org_id = ra.org_id AND ms.subject = ra.subject AND ms.status <> 'active')
+  AND NOT EXISTS (
+    SELECT 1 FROM identity.account_states acct
+    WHERE acct.subject = ra.subject AND acct.status = 'disabled')
+ORDER BY ra.subject ASC
+`
+
+type ListActiveSubjectsByRoleAndScopeParams struct {
+	OrgID   uuid.UUID
+	RoleKey string
+	SiteID  sql.NullString
+	AsOf    time.Time
+}
+
+func (q *Queries) ListActiveSubjectsByRoleAndScope(ctx context.Context, arg ListActiveSubjectsByRoleAndScopeParams) ([]string, error) {
+	rows, err := q.db.QueryContext(ctx, listActiveSubjectsByRoleAndScope,
+		arg.OrgID,
+		arg.RoleKey,
+		arg.SiteID,
+		arg.AsOf,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var subject string
+		if err := rows.Scan(&subject); err != nil {
+			return nil, err
+		}
+		items = append(items, subject)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listAuthorizationAssignments = `-- name: ListAuthorizationAssignments :many
 SELECT ra.role_key, ra.scope_type, ra.scope_id, ra.expires_at, ra.max_amount_minor_units
 FROM identity.role_assignments ra

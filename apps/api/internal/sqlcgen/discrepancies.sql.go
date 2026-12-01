@@ -474,6 +474,90 @@ func (q *Queries) ListDiscrepancyRefsByDiscrepancyIDs(ctx context.Context, arg L
 	return items, nil
 }
 
+const listOverdueOpenDiscrepancies = `-- name: ListOverdueOpenDiscrepancies :many
+SELECT id, org_id, site_id, kind, status,
+       expected::text, actual::text, difference::text, unit,
+       detected_at, assigned_role, assignee_subject, due_on,
+       resolution_kind, resolution_note, resolved_by_subject, resolved_at,
+       created_at, updated_at
+FROM discrepancies.discrepancies
+WHERE org_id = $1
+  AND status = 'open'
+  AND due_on IS NOT NULL
+  AND due_on < $2::date
+ORDER BY due_on ASC, id ASC
+`
+
+type ListOverdueOpenDiscrepanciesParams struct {
+	OrgID   uuid.UUID
+	RunDate time.Time
+}
+
+type ListOverdueOpenDiscrepanciesRow struct {
+	ID                uuid.UUID
+	OrgID             uuid.UUID
+	SiteID            uuid.NullUUID
+	Kind              string
+	Status            string
+	Expected          string
+	Actual            string
+	Difference        string
+	Unit              string
+	DetectedAt        time.Time
+	AssignedRole      string
+	AssigneeSubject   sql.NullString
+	DueOn             sql.NullTime
+	ResolutionKind    sql.NullString
+	ResolutionNote    sql.NullString
+	ResolvedBySubject sql.NullString
+	ResolvedAt        sql.NullTime
+	CreatedAt         time.Time
+	UpdatedAt         time.Time
+}
+
+func (q *Queries) ListOverdueOpenDiscrepancies(ctx context.Context, arg ListOverdueOpenDiscrepanciesParams) ([]ListOverdueOpenDiscrepanciesRow, error) {
+	rows, err := q.db.QueryContext(ctx, listOverdueOpenDiscrepancies, arg.OrgID, arg.RunDate)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListOverdueOpenDiscrepanciesRow
+	for rows.Next() {
+		var i ListOverdueOpenDiscrepanciesRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.OrgID,
+			&i.SiteID,
+			&i.Kind,
+			&i.Status,
+			&i.Expected,
+			&i.Actual,
+			&i.Difference,
+			&i.Unit,
+			&i.DetectedAt,
+			&i.AssignedRole,
+			&i.AssigneeSubject,
+			&i.DueOn,
+			&i.ResolutionKind,
+			&i.ResolutionNote,
+			&i.ResolvedBySubject,
+			&i.ResolvedAt,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const openDiscrepancyIDsBySourceForUpdate = `-- name: OpenDiscrepancyIDsBySourceForUpdate :many
 SELECT d.id
 FROM discrepancies.discrepancies d
@@ -526,6 +610,86 @@ func (q *Queries) OpenDiscrepancyIDsBySourceForUpdate(ctx context.Context, arg O
 		return nil, err
 	}
 	return items, nil
+}
+
+const reassignDiscrepancy = `-- name: ReassignDiscrepancy :one
+UPDATE discrepancies.discrepancies
+SET assigned_role = COALESCE(NULLIF($3::text, ''), assigned_role),
+    assignee_subject = CASE
+      WHEN $4::boolean THEN NULL
+      WHEN $5::text IS NOT NULL THEN $5::text
+      ELSE assignee_subject
+    END,
+    updated_at = now()
+WHERE org_id = $1 AND id = $2 AND status = 'open'
+RETURNING id, org_id, site_id, kind, status,
+          expected::text, actual::text, difference::text, unit,
+          detected_at, assigned_role, assignee_subject, due_on,
+          resolution_kind, resolution_note, resolved_by_subject, resolved_at,
+          created_at, updated_at
+`
+
+type ReassignDiscrepancyParams struct {
+	OrgID           uuid.UUID
+	ID              uuid.UUID
+	AssignedRole    sql.NullString
+	ClearAssignee   bool
+	AssigneeSubject sql.NullString
+}
+
+type ReassignDiscrepancyRow struct {
+	ID                uuid.UUID
+	OrgID             uuid.UUID
+	SiteID            uuid.NullUUID
+	Kind              string
+	Status            string
+	Expected          string
+	Actual            string
+	Difference        string
+	Unit              string
+	DetectedAt        time.Time
+	AssignedRole      string
+	AssigneeSubject   sql.NullString
+	DueOn             sql.NullTime
+	ResolutionKind    sql.NullString
+	ResolutionNote    sql.NullString
+	ResolvedBySubject sql.NullString
+	ResolvedAt        sql.NullTime
+	CreatedAt         time.Time
+	UpdatedAt         time.Time
+}
+
+func (q *Queries) ReassignDiscrepancy(ctx context.Context, arg ReassignDiscrepancyParams) (ReassignDiscrepancyRow, error) {
+	row := q.db.QueryRowContext(ctx, reassignDiscrepancy,
+		arg.OrgID,
+		arg.ID,
+		arg.AssignedRole,
+		arg.ClearAssignee,
+		arg.AssigneeSubject,
+	)
+	var i ReassignDiscrepancyRow
+	err := row.Scan(
+		&i.ID,
+		&i.OrgID,
+		&i.SiteID,
+		&i.Kind,
+		&i.Status,
+		&i.Expected,
+		&i.Actual,
+		&i.Difference,
+		&i.Unit,
+		&i.DetectedAt,
+		&i.AssignedRole,
+		&i.AssigneeSubject,
+		&i.DueOn,
+		&i.ResolutionKind,
+		&i.ResolutionNote,
+		&i.ResolvedBySubject,
+		&i.ResolvedAt,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
 }
 
 const resolveDiscrepancy = `-- name: ResolveDiscrepancy :one

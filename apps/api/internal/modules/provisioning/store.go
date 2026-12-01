@@ -338,6 +338,19 @@ func (s *Store) RemoveSubjectAssignments(ctx context.Context, orgID uuid.UUID, s
 	return Removal{Scoped: removed.Scoped}, nil
 }
 
+// ListOrgIDs returns every provisioned organization ID.
+func (s *Store) ListOrgIDs(ctx context.Context) ([]uuid.UUID, error) {
+	rows, err := s.queries.ListProvisionedOrgs(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("list provisioned orgs: %w", err)
+	}
+	ids := make([]uuid.UUID, 0, len(rows))
+	for _, r := range rows {
+		ids = append(ids, r.OrgID)
+	}
+	return ids, nil
+}
+
 // idListArg encodes ids as the comma-separated text the filtered queries read.
 // A disabled list is NULL, which the query treats as no restriction.
 func idListArg(enabled bool, ids []uuid.UUID) sql.NullString {

@@ -16,6 +16,7 @@ import (
 	"github.com/manovaspace/falak/apps/api/internal/modules/inventory"
 	"github.com/manovaspace/falak/apps/api/internal/modules/itemlogos"
 	"github.com/manovaspace/falak/apps/api/internal/modules/launcher"
+	"github.com/manovaspace/falak/apps/api/internal/modules/notifications"
 	"github.com/manovaspace/falak/apps/api/internal/modules/parties"
 	"github.com/manovaspace/falak/apps/api/internal/modules/people"
 	"github.com/manovaspace/falak/apps/api/internal/modules/sales"
@@ -62,6 +63,8 @@ type RouteDependencies struct {
 	SalesStore sales.Store
 	// DiscrepancyStore manages cross-module discrepancy records and tolerances. nil answers 503.
 	DiscrepancyStore discrepancies.Store
+	// NotificationStore manages per-subject in-app notifications. nil answers 503.
+	NotificationStore notifications.Store
 	// Entitlements answers the module check that runs before every inventory
 	// and expenses permission check. nil is permissive and exists for route
 	// contract tests that do not exercise the module switch.
@@ -130,6 +133,7 @@ func Register(app *fiber.App, dependencies RouteDependencies) {
 	RegisterParties(app, dependencies)
 	RegisterSales(app, dependencies)
 	RegisterDiscrepancies(app, dependencies)
+	RegisterNotifications(app, dependencies)
 	RegisterModules(app, dependencies)
 	RegisterStaff(app, dependencies)
 }
@@ -472,6 +476,61 @@ func RegisterDiscrepancies(app *fiber.App, dependencies RouteDependencies) {
 		Describer: dependencies.Describer,
 		Auth:      dependencies.Authenticator,
 	}.RegisterRoutes(v1)
+}
+
+// RegisterNotifications mounts the core member in-app notification endpoints
+// under /api/v1/me/notifications (not gated by a subscribable entitlement).
+func RegisterNotifications(app *fiber.App, dependencies RouteDependencies) {
+	v1 := app.Group("/api/v1")
+	notifications.Handler{
+		Store: dependencies.NotificationStore,
+		Auth:  dependencies.Authenticator,
+	}.RegisterRoutes(v1)
+}
+
+type discrepancyNotifierPort struct{ port notifications.Port }
+
+// NewDiscrepancyNotifierPort adapts notifications.Port to discrepancies.Notifier
+// without coupling discrepancies to notifications SQL (ADR-052).
+func NewDiscrepancyNotifierPort(port notifications.Port) discrepancies.Notifier {
+	if port == nil {
+		return nil
+	}
+	return discrepancyNotifierPort{port: port}
+}
+
+func (p discrepancyNotifierPort) Notify(ctx context.Context, input discrepancies.NotificationInput) (int, error) {
+	return p.port.Notify(ctx, notifications.CreateInput{
+		RecipientSubjects: input.RecipientSubjects,
+		Kind:              input.Kind,
+		TitleKey:          input.TitleKey,
+		Params:            input.Params,
+		Link:              input.Link,
+		DedupKey:          input.DedupKey,
+	})
+}
+
+type discrepancyRecipientPort struct{ resolver identity.RecipientResolver }
+
+// NewDiscrepancyRecipientPort adapts identity.RecipientResolver to
+// discrepancies.RecipientResolver without coupling discrepancies to identity SQL (ADR-052).
+func NewDiscrepancyRecipientPort(resolver identity.RecipientResolver) discrepancies.RecipientResolver {
+	if resolver == nil {
+		return nil
+	}
+	return discrepancyRecipientPort{resolver: resolver}
+}
+
+func (p discrepancyRecipientPort) ResolveResolvers(ctx context.Context, siteID *uuid.UUID) ([]string, error) {
+	return p.resolver.ResolvePermissionSubjects(ctx, identity.PermDiscrepanciesResolve, siteID)
+}
+
+func (p discrepancyRecipientPort) ResolveRoleHolders(ctx context.Context, roleKey string, siteID *uuid.UUID) ([]string, error) {
+	return p.resolver.ResolveRoleSubjects(ctx, roleKey, siteID)
+}
+
+func (p discrepancyRecipientPort) SubjectActive(ctx context.Context, subject string) (bool, error) {
+	return p.resolver.SubjectActive(ctx, subject)
 }
 
 type partyLinkerAdapter struct{ store parties.Store }

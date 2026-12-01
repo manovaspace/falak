@@ -3,13 +3,38 @@ package discrepancies
 import (
 	"context"
 	"database/sql"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/manovaspace/falak/apps/api/internal/platform/refs"
 )
 
+// Notifier emits in-app notifications without coupling discrepancies to
+// notifications SQL (ADR-052).
+type Notifier interface {
+	Notify(ctx context.Context, input NotificationInput) (int, error)
+}
+
+// RecipientResolver resolves active, non-expired member subjects eligible to
+// receive notifications for a discrepancy (ADR-052).
+type RecipientResolver interface {
+	ResolveResolvers(ctx context.Context, siteID *uuid.UUID) ([]string, error)
+	ResolveRoleHolders(ctx context.Context, roleKey string, siteID *uuid.UUID) ([]string, error)
+	SubjectActive(ctx context.Context, subject string) (bool, error)
+}
+
+// OrgLister returns organization IDs scanned by the daily ageing sweep.
+type OrgLister interface {
+	ListOrgIDs(ctx context.Context) ([]uuid.UUID, error)
+}
+
+// OverdueNotifier scans overdue open discrepancies and emits idempotent daily notifications.
+type OverdueNotifier interface {
+	NotifyOverdue(ctx context.Context, orgs OrgLister, asOf time.Time) (int, error)
+}
+
 // Port is the cross-module Go port (ADR-052) other modules call to open,
-// self-close, resolve, or dismiss discrepancy records.
+// self-close, resolve, dismiss, or reassign discrepancy records.
 type Port interface {
 	Open(ctx context.Context, input OpenInput) (Discrepancy, error)
 	OpenTx(ctx context.Context, tx *sql.Tx, input OpenInput) (Discrepancy, error)
@@ -17,6 +42,7 @@ type Port interface {
 	CloseBySourceTx(ctx context.Context, tx *sql.Tx, source refs.Ref, closingRef refs.Ref, actor, note string) (int, error)
 	Resolve(ctx context.Context, id uuid.UUID, input ResolveInput) (Discrepancy, error)
 	Dismiss(ctx context.Context, id uuid.UUID, input DismissInput) (Discrepancy, error)
+	Reassign(ctx context.Context, id uuid.UUID, input ReassignInput) (Discrepancy, error)
 }
 
 // Store is the persistence contract used by the HTTP handler and tests.

@@ -74,6 +74,21 @@ type InventoryOrgFieldConfig struct {
 	UpdatedAt time.Time
 }
 
+type NotificationsNotification struct {
+	ID               uuid.UUID
+	OrgID            uuid.UUID
+	RecipientSubject string
+	Kind             string
+	TitleKey         string
+	Params           json.RawMessage
+	LinkModule       sql.NullString
+	LinkType         sql.NullString
+	LinkID           uuid.NullUUID
+	DedupKey         sql.NullString
+	ReadAt           sql.NullTime
+	CreatedAt        time.Time
+}
+
 type PartiesEngagement struct {
 	ID              uuid.UUID
 	OrgID           uuid.UUID

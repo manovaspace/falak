@@ -46,8 +46,14 @@ rules, source-based self-closing, and the discrepancy inbox API
 
 ## Ports & Boundaries (ADR-052, ADR-082)
 
-- Other modules never query `discrepancies.*` SQL directly; they call `discrepancies.Port` (`Open`, `OpenTx`, `CloseBySource`, `CloseBySourceTx`, `Resolve`, `Dismiss`).
-- `discrepancies` never queries another module's tables directly; optional cross-module reference summaries use `refs.Describer`.
+- Other modules never query `discrepancies.*` SQL directly; they call `discrepancies.Port` (`Open`, `OpenTx`, `CloseBySource`, `CloseBySourceTx`, `Resolve`, `Dismiss`, `Reassign`).
+- `discrepancies` never queries another module's tables directly; optional cross-module reference summaries use `refs.Describer`, recipient lookup uses `discrepancies.RecipientResolver` (backed by `identity`), and notifications use `discrepancies.Notifier` (backed by `notifications`).
+
+## Notifications & Ageing
+
+- Opening a discrepancy notifies active, non-expired members who may resolve it at that site (`discrepancies.resolve` covering `site_id`), or the explicit `assignee_subject` when set. `OpenTx` passes `database.WithTx` to `Notifier.Notify` so rolled-back transactions leave no phantom notifications.
+- Reassigning an open discrepancy notifies the new `assignee_subject` or active holders of the new `assigned_role` covering that site.
+- `AgeingRunner` runs every 24h (matching `identity.ExpiryRunner`) across organizations and emits `discrepancy_overdue` notifications for open discrepancies with `due_on < current_tehran_date`, deduplicated per day via `dedup_key = "discrepancy_overdue:<id>:<YYYY-MM-DD>"`.
 
 ## API Routes
 
@@ -58,3 +64,4 @@ rules, source-based self-closing, and the discrepancy inbox API
 | `GET` | `/api/v1/discrepancies/:id` | `discrepancies.read` | Fetch one discrepancy with `source_refs` and `resulting_refs` (site-checked) |
 | `POST` | `/api/v1/discrepancies/:id/resolve` | `discrepancies.resolve` | Resolve an open discrepancy with `resolution_kind` (site-checked) |
 | `POST` | `/api/v1/discrepancies/:id/dismiss` | `discrepancies.resolve` | Dismiss an open discrepancy with required `reason` (site-checked) |
+| `POST` | `/api/v1/discrepancies/:id/reassign` | `discrepancies.resolve` | Reassign an open discrepancy to a role or subject (site-checked) |

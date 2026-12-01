@@ -14,6 +14,7 @@ sql:
       - "internal/modules/parties/queries"
       - "internal/modules/sales/queries"
       - "internal/modules/discrepancies/queries"
+      - "internal/modules/notifications/queries"
     gen:
       go:
         package: "sqlcgen"

@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/manovaspace/falak/apps/api/internal/platform/businessday"
 	"github.com/manovaspace/falak/apps/api/internal/platform/database"
 	"github.com/manovaspace/falak/apps/api/internal/platform/pagination"
 	"github.com/manovaspace/falak/apps/api/internal/platform/refs"
@@ -19,7 +20,9 @@ import (
 
 // PostgresStore persists discrepancy records, references, and tolerances in PostgreSQL.
 type PostgresStore struct {
-	db *sql.DB
+	db       *sql.DB
+	notifier Notifier
+	resolver RecipientResolver
 }
 
 // NewPostgresStore constructs a PostgresStore backed by db.
@@ -27,7 +30,15 @@ func NewPostgresStore(db *sql.DB) *PostgresStore {
 	return &PostgresStore{db: db}
 }
 
-// Open creates a new open discrepancy inside its own transaction.
+// WithNotifications wires the notification and recipient resolution ports (ADR-052).
+func (s *PostgresStore) WithNotifications(notifier Notifier, resolver RecipientResolver) *PostgresStore {
+	s.notifier = notifier
+	s.resolver = resolver
+	return s
+}
+
+// Open creates a new open discrepancy inside its own transaction and emits
+// notifications post-commit.
 func (s *PostgresStore) Open(ctx context.Context, input OpenInput) (Discrepancy, error) {
 	tx, err := database.BeginTx(ctx, s.db, nil)
 	if err != nil {
@@ -35,18 +46,41 @@ func (s *PostgresStore) Open(ctx context.Context, input OpenInput) (Discrepancy,
 	}
 	defer func() { _ = tx.Rollback() }()
 
-	created, err := s.OpenTx(ctx, tx, input)
+	created, err := s.openTx(ctx, tx, input)
 	if err != nil {
 		return Discrepancy{}, err
 	}
 	if err := tx.Commit(); err != nil {
 		return Discrepancy{}, err
 	}
+	titleKey := "notifications.discrepancy.opened"
+	if created.AssigneeSubject != nil && *created.AssigneeSubject != "" {
+		titleKey = "notifications.discrepancy.assigned"
+	}
+	if _, err := s.notifyDiscrepancy(ctx, created, "discrepancy_opened", titleKey, false, nil); err != nil {
+		return Discrepancy{}, err
+	}
 	return created, nil
 }
 
-// OpenTx creates a new open discrepancy inside an existing transaction.
+// OpenTx creates a new open discrepancy inside an existing transaction and
+// emits notifications on the same transaction so rollbacks leave no phantoms.
 func (s *PostgresStore) OpenTx(ctx context.Context, tx *sql.Tx, input OpenInput) (Discrepancy, error) {
+	created, err := s.openTx(ctx, tx, input)
+	if err != nil {
+		return Discrepancy{}, err
+	}
+	titleKey := "notifications.discrepancy.opened"
+	if created.AssigneeSubject != nil && *created.AssigneeSubject != "" {
+		titleKey = "notifications.discrepancy.assigned"
+	}
+	if _, err := s.notifyDiscrepancy(database.WithTx(ctx, tx), created, "discrepancy_opened", titleKey, false, nil); err != nil {
+		return Discrepancy{}, err
+	}
+	return created, nil
+}
+
+func (s *PostgresStore) openTx(ctx context.Context, tx *sql.Tx, input OpenInput) (Discrepancy, error) {
 	orgID, ok := tenancy.OrgFrom(ctx)
 	if !ok {
 		return Discrepancy{}, tenancy.ErrOrgRequired
@@ -381,6 +415,221 @@ func (s *PostgresStore) Dismiss(ctx context.Context, id uuid.UUID, input Dismiss
 		return Discrepancy{}, err
 	}
 	return items[0], nil
+}
+
+// Reassign updates the assigned role and/or specific assignee of an open
+// discrepancy and notifies the newly assigned subject or role holders.
+func (s *PostgresStore) Reassign(ctx context.Context, id uuid.UUID, input ReassignInput) (Discrepancy, error) {
+	orgID, ok := tenancy.OrgFrom(ctx)
+	if !ok {
+		return Discrepancy{}, tenancy.ErrOrgRequired
+	}
+	if id == uuid.Nil {
+		return Discrepancy{}, fmt.Errorf("%w: id is required", ErrInvalid)
+	}
+	if input.AssignedRole == nil && input.AssigneeSubject == nil && !input.ClearAssignee {
+		return Discrepancy{}, fmt.Errorf("%w: assigned_role or assignee_subject is required", ErrInvalid)
+	}
+
+	var assignedRole sql.NullString
+	if input.AssignedRole != nil {
+		role := strings.TrimSpace(*input.AssignedRole)
+		if role == "" || len(role) > 64 {
+			return Discrepancy{}, fmt.Errorf("%w: assigned_role must be 1 to 64 characters", ErrInvalid)
+		}
+		assignedRole = sql.NullString{String: role, Valid: true}
+	}
+
+	clearAssignee := input.ClearAssignee
+	var assigneeSubject sql.NullString
+	if !clearAssignee && input.AssigneeSubject != nil {
+		subj := strings.TrimSpace(*input.AssigneeSubject)
+		if subj == "" {
+			clearAssignee = true
+		} else {
+			assigneeSubject = sql.NullString{String: subj, Valid: true}
+		}
+	} else if !clearAssignee && input.AssignedRole != nil && input.AssigneeSubject == nil {
+		// Reassigning to a role clears any prior individual assignee unless a new one is given.
+		clearAssignee = true
+	}
+
+	tx, err := database.BeginTx(ctx, s.db, nil)
+	if err != nil {
+		return Discrepancy{}, err
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	q := sqlcgen.New(tx)
+	current, err := q.GetDiscrepancyForUpdate(ctx, sqlcgen.GetDiscrepancyForUpdateParams{
+		OrgID: orgID,
+		ID:    id,
+	})
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return Discrepancy{}, ErrNotFound
+		}
+		return Discrepancy{}, err
+	}
+	if current.Status != string(StatusOpen) {
+		return Discrepancy{}, ErrAlreadyClosed
+	}
+
+	updated, err := q.ReassignDiscrepancy(ctx, sqlcgen.ReassignDiscrepancyParams{
+		OrgID:           orgID,
+		ID:              id,
+		AssignedRole:    assignedRole,
+		ClearAssignee:   clearAssignee,
+		AssigneeSubject: assigneeSubject,
+	})
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return Discrepancy{}, ErrAlreadyClosed
+		}
+		return Discrepancy{}, err
+	}
+
+	out := discrepancyFromRow(
+		updated.ID, updated.OrgID, updated.SiteID, updated.Kind, updated.Status,
+		updated.Expected, updated.Actual, updated.Difference, updated.Unit,
+		updated.DetectedAt, updated.AssignedRole, updated.AssigneeSubject, updated.DueOn,
+		updated.ResolutionKind, updated.ResolutionNote, updated.ResolvedBySubject, updated.ResolvedAt,
+		updated.CreatedAt, updated.UpdatedAt,
+	)
+	items := []Discrepancy{out}
+	if err := hydrateRefsTx(ctx, q, orgID, items); err != nil {
+		return Discrepancy{}, err
+	}
+	if err := tx.Commit(); err != nil {
+		return Discrepancy{}, err
+	}
+	if _, err := s.notifyDiscrepancy(ctx, items[0], "discrepancy_assigned", "notifications.discrepancy.assigned", true, nil); err != nil {
+		return Discrepancy{}, err
+	}
+	return items[0], nil
+}
+
+// NotifyOverdue scans open discrepancies past their due_on date in Tehran
+// business time across every organization from orgs (or ctx's org when orgs is nil)
+// and emits idempotent daily notifications keyed by (discrepancy_id, runDate).
+func (s *PostgresStore) NotifyOverdue(ctx context.Context, orgs OrgLister, asOf time.Time) (int, error) {
+	if s.notifier == nil || s.resolver == nil {
+		return 0, nil
+	}
+	var orgIDs []uuid.UUID
+	if orgs != nil {
+		var err error
+		orgIDs, err = orgs.ListOrgIDs(ctx)
+		if err != nil {
+			return 0, err
+		}
+	} else if org, ok := tenancy.OrgFrom(ctx); ok {
+		orgIDs = []uuid.UUID{org}
+	}
+	total := 0
+	for _, orgID := range orgIDs {
+		if orgID == uuid.Nil {
+			continue
+		}
+		sent, err := s.notifyOverdueOrg(ctx, orgID, asOf)
+		if err != nil {
+			return total, err
+		}
+		total += sent
+	}
+	return total, nil
+}
+
+func (s *PostgresStore) notifyOverdueOrg(ctx context.Context, orgID uuid.UUID, asOf time.Time) (int, error) {
+	orgCtx := tenancy.WithOrg(ctx, orgID)
+	runDate := asOf.In(businessday.TehranLocation()).Format("2006-01-02")
+	runDateTime, err := time.Parse("2006-01-02", runDate)
+	if err != nil {
+		return 0, err
+	}
+
+	tx, err := database.BeginTx(orgCtx, s.db, &sql.TxOptions{ReadOnly: true})
+	if err != nil {
+		return 0, err
+	}
+	rows, err := sqlcgen.New(tx).ListOverdueOpenDiscrepancies(orgCtx, sqlcgen.ListOverdueOpenDiscrepanciesParams{
+		OrgID:   orgID,
+		RunDate: runDateTime,
+	})
+	_ = tx.Rollback()
+	if err != nil {
+		return 0, err
+	}
+
+	total := 0
+	for _, r := range rows {
+		d := discrepancyFromRow(
+			r.ID, r.OrgID, r.SiteID, r.Kind, r.Status,
+			r.Expected, r.Actual, r.Difference, r.Unit,
+			r.DetectedAt, r.AssignedRole, r.AssigneeSubject, r.DueOn,
+			r.ResolutionKind, r.ResolutionNote, r.ResolvedBySubject, r.ResolvedAt,
+			r.CreatedAt, r.UpdatedAt,
+		)
+		dedupKey := fmt.Sprintf("discrepancy_overdue:%s:%s", d.ID, runDate)
+		sent, err := s.notifyDiscrepancy(orgCtx, d, "discrepancy_overdue", "notifications.discrepancy.overdue", false, &dedupKey)
+		if err != nil {
+			return total, err
+		}
+		total += sent
+	}
+	return total, nil
+}
+
+func (s *PostgresStore) notifyDiscrepancy(ctx context.Context, d Discrepancy, kind, titleKey string, preferRole bool, dedupKey *string) (int, error) {
+	if s.notifier == nil || s.resolver == nil {
+		return 0, nil
+	}
+	recipients, err := s.resolveRecipients(ctx, d, preferRole)
+	if err != nil {
+		return 0, err
+	}
+	if len(recipients) == 0 {
+		return 0, nil
+	}
+	params := map[string]any{
+		"discrepancy_id":   d.ID.String(),
+		"discrepancy_kind": string(d.Kind),
+		"assigned_role":    d.AssignedRole,
+		"difference":       d.Difference,
+		"unit":             d.Unit,
+	}
+	if d.SiteID != nil {
+		params["site_id"] = d.SiteID.String()
+	}
+	if d.AssigneeSubject != nil {
+		params["assignee_subject"] = *d.AssigneeSubject
+	}
+	if d.DueOn != nil {
+		params["due_on"] = *d.DueOn
+	}
+	return s.notifier.Notify(ctx, NotificationInput{
+		RecipientSubjects: recipients,
+		Kind:              kind,
+		TitleKey:          titleKey,
+		Params:            params,
+		Link:              &refs.Ref{Module: "discrepancies", Type: "discrepancy", ID: d.ID},
+		DedupKey:          dedupKey,
+	})
+}
+
+func (s *PostgresStore) resolveRecipients(ctx context.Context, d Discrepancy, preferRole bool) ([]string, error) {
+	if d.AssigneeSubject != nil && strings.TrimSpace(*d.AssigneeSubject) != "" {
+		subj := strings.TrimSpace(*d.AssigneeSubject)
+		active, err := s.resolver.SubjectActive(ctx, subj)
+		if err != nil || !active {
+			return nil, err
+		}
+		return []string{subj}, nil
+	}
+	if preferRole {
+		return s.resolver.ResolveRoleHolders(ctx, d.AssignedRole, d.SiteID)
+	}
+	return s.resolver.ResolveResolvers(ctx, d.SiteID)
 }
 
 // Get loads one discrepancy and its source and resulting refs.
