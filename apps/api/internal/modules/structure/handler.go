@@ -1,6 +1,7 @@
 package structure
 
 import (
+	"encoding/json"
 	"errors"
 	"strconv"
 	"strings"
@@ -17,14 +18,45 @@ type Handler struct {
 	Auth  identity.Authenticator
 }
 
-// RegisterRoutes mounts /structure/sites routes on api (/api/v1).
+// RegisterRoutes mounts /structure/settings and /structure/sites routes on api (/api/v1).
 func (h Handler) RegisterRoutes(api fiber.Router) {
+	settings := api.Group("/structure/settings")
+	settings.Get("", h.Auth.MiddlewareAnyScopedAcrossSites(nil, identity.PermStructureSitesRead), h.getSettings)
+	settings.Patch("", h.Auth.Middleware(identity.PermStructureSitesManage), h.updateSettings)
+
 	sites := api.Group("/structure/sites")
 	sites.Get("", h.Auth.Middleware(identity.PermStructureSitesRead), h.list)
 	sites.Get("/:id", h.Auth.Middleware(identity.PermStructureSitesRead), h.get)
 	sites.Post("", h.Auth.Middleware(identity.PermStructureSitesManage), h.create)
-	sites.Patch("/:id", h.Auth.Middleware(identity.PermStructureSitesManage), h.rename)
+	sites.Patch("/:id", h.Auth.Middleware(identity.PermStructureSitesManage), h.update)
 	sites.Patch("/:id/active", h.Auth.Middleware(identity.PermStructureSitesManage), h.setActive)
+}
+
+func (h Handler) getSettings(c fiber.Ctx) error {
+	if h.Store == nil {
+		return apierr.New(fiber.StatusServiceUnavailable, apierr.ServiceUnavailable, "structure service unavailable")
+	}
+	settings, err := h.Store.GetOrgSettings(c.Context())
+	if err != nil {
+		return structureError(err)
+	}
+	return c.JSON(settings)
+}
+
+func (h Handler) updateSettings(c fiber.Ctx) error {
+	if h.Store == nil {
+		return apierr.New(fiber.StatusServiceUnavailable, apierr.ServiceUnavailable, "structure service unavailable")
+	}
+	var input UpdateOrgSettingsInput
+	if err := c.Bind().Body(&input); err != nil {
+		return apierr.New(fiber.StatusBadRequest, apierr.InvalidBody, "invalid settings body")
+	}
+	input.ActorSubject = identity.Subject(c)
+	settings, err := h.Store.UpdateOrgSettings(c.Context(), input)
+	if err != nil {
+		return structureError(err)
+	}
+	return c.JSON(settings)
 }
 
 func (h Handler) list(c fiber.Ctx) error {
@@ -69,6 +101,7 @@ func (h Handler) create(c fiber.Ctx) error {
 	if err := c.Bind().Body(&input); err != nil {
 		return apierr.New(fiber.StatusBadRequest, apierr.InvalidBody, "invalid site body")
 	}
+	input.ActorSubject = identity.Subject(c)
 	site, err := h.Store.CreateSite(c.Context(), input)
 	if err != nil {
 		return structureError(err)
@@ -76,7 +109,7 @@ func (h Handler) create(c fiber.Ctx) error {
 	return c.Status(fiber.StatusCreated).JSON(site)
 }
 
-func (h Handler) rename(c fiber.Ctx) error {
+func (h Handler) update(c fiber.Ctx) error {
 	if h.Store == nil {
 		return apierr.New(fiber.StatusServiceUnavailable, apierr.ServiceUnavailable, "structure service unavailable")
 	}
@@ -84,11 +117,17 @@ func (h Handler) rename(c fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
-	var input RenameSiteInput
-	if err := c.Bind().Body(&input); err != nil {
+	var raw map[string]json.RawMessage
+	if err := json.Unmarshal(c.Body(), &raw); err != nil || raw == nil {
 		return apierr.New(fiber.StatusBadRequest, apierr.InvalidBody, "invalid site body")
 	}
-	site, err := h.Store.RenameSite(c.Context(), id, input)
+	var input UpdateSiteInput
+	if err := json.Unmarshal(c.Body(), &input); err != nil {
+		return apierr.New(fiber.StatusBadRequest, apierr.InvalidBody, "invalid site body")
+	}
+	_, input.SetBusinessDayCutoff = raw["business_day_cutoff"]
+	input.ActorSubject = identity.Subject(c)
+	site, err := h.Store.UpdateSite(c.Context(), id, input)
 	if err != nil {
 		return structureError(err)
 	}
@@ -126,8 +165,11 @@ func pathSiteID(c fiber.Ctx) (uuid.UUID, error) {
 }
 
 func structureError(err error) error {
+	var failure *apierr.Failure
 	var coded *codedError
 	switch {
+	case errors.As(err, &failure):
+		return failure
 	case errors.As(err, &coded):
 		return apierr.New(coded.status, coded.code, coded.message)
 	case errors.Is(err, ErrInvalid):

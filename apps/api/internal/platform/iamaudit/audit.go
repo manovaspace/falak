@@ -50,6 +50,13 @@ const (
 	ActionModuleRequestResolved  = "module.request_resolved"
 )
 
+// Structure actions record changes to organization business-day settings and
+// per-site cut-off overrides.
+const (
+	ActionStructureSettingsUpdated     = "structure.settings.updated"
+	ActionSiteBusinessDayCutoffUpdated = "structure.site.cutoff_updated"
+)
+
 // Actors that are not a signed-in subject. An operator command records
 // operator:<unix user>; an Orbit lifecycle event records system:auth-event; a
 // Falak role granted when an invitation is accepted records system:invite.

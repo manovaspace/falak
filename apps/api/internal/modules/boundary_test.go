@@ -48,6 +48,7 @@ var ratesTables = []string{
 
 var structureTables = []string{
 	"structure.sites",
+	"structure.org_settings",
 }
 
 var partiesTables = []string{

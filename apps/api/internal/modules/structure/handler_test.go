@@ -16,6 +16,7 @@ import (
 	"github.com/manovaspace/falak/apps/api/internal/modules/identity"
 	"github.com/manovaspace/falak/apps/api/internal/modules/structure"
 	"github.com/manovaspace/falak/apps/api/internal/platform/apierr"
+	"github.com/manovaspace/falak/apps/api/internal/platform/businessday"
 	authorization "github.com/manovaspace/orbit-auth/authorization"
 	"github.com/manovaspace/orbit-auth/authorization/memstore"
 	"github.com/manovaspace/orbit-auth/token"
@@ -24,6 +25,7 @@ import (
 type stubStore struct {
 	sites    map[uuid.UUID]structure.Site
 	hasLocs  map[uuid.UUID]bool
+	cutoff   string
 	createFn func(context.Context, structure.CreateSiteInput) (structure.Site, error)
 }
 
@@ -62,14 +64,68 @@ func (s *stubStore) CreateSite(ctx context.Context, input structure.CreateSiteIn
 	return site, nil
 }
 
-func (s *stubStore) RenameSite(_ context.Context, id uuid.UUID, input structure.RenameSiteInput) (structure.Site, error) {
+func (s *stubStore) RenameSite(ctx context.Context, id uuid.UUID, input structure.RenameSiteInput) (structure.Site, error) {
+	name := input.Name
+	return s.UpdateSite(ctx, id, structure.UpdateSiteInput{Name: &name})
+}
+
+func (s *stubStore) UpdateSite(_ context.Context, id uuid.UUID, input structure.UpdateSiteInput) (structure.Site, error) {
 	site, ok := s.sites[id]
 	if !ok {
 		return structure.Site{}, structure.ErrNotFound
 	}
-	site.Name = input.Name
+	if input.Name != nil {
+		site.Name = *input.Name
+	}
+	if input.SetBusinessDayCutoff {
+		if input.BusinessDayCutoff != nil {
+			if _, err := businessday.ParseCutoff(*input.BusinessDayCutoff); err != nil {
+				return structure.Site{}, apierr.New(fiber.StatusBadRequest, apierr.InvalidBusinessDayCutoff, "invalid business_day_cutoff")
+			}
+			val := *input.BusinessDayCutoff
+			site.BusinessDayCutoff = &val
+		} else {
+			site.BusinessDayCutoff = nil
+		}
+	}
 	s.sites[id] = site
 	return site, nil
+}
+
+func (s *stubStore) GetOrgSettings(_ context.Context) (structure.OrgSettings, error) {
+	if s.cutoff == "" {
+		return structure.OrgSettings{BusinessDayCutoff: businessday.DefaultCutoffString}, nil
+	}
+	return structure.OrgSettings{BusinessDayCutoff: s.cutoff}, nil
+}
+
+func (s *stubStore) UpdateOrgSettings(_ context.Context, input structure.UpdateOrgSettingsInput) (structure.OrgSettings, error) {
+	d, err := businessday.ParseCutoff(input.BusinessDayCutoff)
+	if err != nil {
+		return structure.OrgSettings{}, apierr.New(fiber.StatusBadRequest, apierr.InvalidBusinessDayCutoff, "invalid business_day_cutoff")
+	}
+	formatted, err := businessday.FormatCutoff(d)
+	if err != nil {
+		return structure.OrgSettings{}, apierr.New(fiber.StatusBadRequest, apierr.InvalidBusinessDayCutoff, "invalid business_day_cutoff")
+	}
+	s.cutoff = formatted
+	return structure.OrgSettings{BusinessDayCutoff: formatted}, nil
+}
+
+func (s *stubStore) BusinessDayCutoff(_ context.Context, siteID uuid.UUID) (time.Duration, error) {
+	if siteID != uuid.Nil {
+		site, ok := s.sites[siteID]
+		if !ok {
+			return 0, structure.ErrNotFound
+		}
+		if site.BusinessDayCutoff != nil {
+			return businessday.ParseCutoff(*site.BusinessDayCutoff)
+		}
+	}
+	if s.cutoff == "" {
+		return businessday.DefaultCutoff, nil
+	}
+	return businessday.ParseCutoff(s.cutoff)
 }
 
 func (s *stubStore) SetSiteActive(_ context.Context, id uuid.UUID, active bool) error {
