@@ -517,6 +517,16 @@ func (s *PostgresStore) ListAccountsMovements(ctx context.Context, accountIDs []
 		return nil, err
 	}
 	for _, row := range rows {
+		var occurredAt time.Time
+		if row.OccurredAt.Valid {
+			occurredAt = row.OccurredAt.Time.UTC()
+		}
+		var entryIDPtr *uuid.UUID
+		if row.RefEntryID != uuid.Nil {
+			v := row.RefEntryID
+			entryIDPtr = &v
+		}
+		titlePtr := optionalTrim(row.Title)
 		switch row.Source {
 		case "payment":
 			if !row.AccountID.Valid {
@@ -526,35 +536,189 @@ func (s *PostgresStore) ListAccountsMovements(ctx context.Context, accountIDs []
 			if row.Type == EntryTypeIn {
 				kind = MovementIn
 			}
+			payID := row.ID
 			result[row.AccountID.UUID] = append(result[row.AccountID.UUID], AccountMovement{
+				ID:          row.ID,
 				Kind:        kind,
 				AmountMinor: row.AmountMinor,
+				OccurredAt:  occurredAt,
+				EntryID:     entryIDPtr,
+				PaymentID:   &payID,
+				SiteID:      nullUUIDPtr(row.SiteID),
+				Title:       titlePtr,
 			})
 		case "entry":
+			fromSite := nullUUIDPtr(row.FromAccountSiteID)
+			toSite := nullUUIDPtr(row.ToAccountSiteID)
+			entrySite := nullUUIDPtr(row.SiteID)
 			switch row.Type {
 			case EntryTypeTransfer:
 				if row.AccountID.Valid {
 					if _, ok := wanted[row.AccountID.UUID]; ok {
-						result[row.AccountID.UUID] = append(result[row.AccountID.UUID], AccountMovement{Kind: MovementOutgoingTransfer, AmountMinor: row.AmountMinor})
+						result[row.AccountID.UUID] = append(result[row.AccountID.UUID], AccountMovement{
+							ID:                row.ID,
+							Kind:              MovementOutgoingTransfer,
+							AmountMinor:       row.AmountMinor,
+							OccurredAt:        occurredAt,
+							EntryID:           entryIDPtr,
+							SiteID:            entrySite,
+							FromAccountSiteID: fromSite,
+							ToAccountSiteID:   toSite,
+							Title:             titlePtr,
+						})
 					}
 				}
 				if row.ToMoneyAccountID.Valid {
 					if _, ok := wanted[row.ToMoneyAccountID.UUID]; ok {
-						result[row.ToMoneyAccountID.UUID] = append(result[row.ToMoneyAccountID.UUID], AccountMovement{Kind: MovementIncomingTransfer, AmountMinor: row.AmountMinor})
+						result[row.ToMoneyAccountID.UUID] = append(result[row.ToMoneyAccountID.UUID], AccountMovement{
+							ID:                row.ID,
+							Kind:              MovementIncomingTransfer,
+							AmountMinor:       row.AmountMinor,
+							OccurredAt:        occurredAt,
+							EntryID:           entryIDPtr,
+							SiteID:            entrySite,
+							FromAccountSiteID: fromSite,
+							ToAccountSiteID:   toSite,
+							Title:             titlePtr,
+						})
 					}
 				}
 			case EntryTypeOpening:
 				if row.AccountID.Valid {
-					result[row.AccountID.UUID] = append(result[row.AccountID.UUID], AccountMovement{Kind: MovementOpening, AmountMinor: row.AmountMinor})
+					result[row.AccountID.UUID] = append(result[row.AccountID.UUID], AccountMovement{
+						ID:                row.ID,
+						Kind:              MovementOpening,
+						AmountMinor:       row.AmountMinor,
+						OccurredAt:        occurredAt,
+						EntryID:           entryIDPtr,
+						SiteID:            entrySite,
+						FromAccountSiteID: fromSite,
+						Title:             titlePtr,
+					})
 				}
 			case EntryTypeAdjustment:
 				if row.AccountID.Valid {
-					result[row.AccountID.UUID] = append(result[row.AccountID.UUID], AccountMovement{Kind: MovementAdjustment, AmountMinor: row.AmountMinor})
+					result[row.AccountID.UUID] = append(result[row.AccountID.UUID], AccountMovement{
+						ID:                row.ID,
+						Kind:              MovementAdjustment,
+						AmountMinor:       row.AmountMinor,
+						OccurredAt:        occurredAt,
+						EntryID:           entryIDPtr,
+						SiteID:            entrySite,
+						FromAccountSiteID: fromSite,
+						Title:             titlePtr,
+					})
 				}
 			}
 		}
 	}
 	return result, nil
+}
+
+// ListCurrentAccountMovements loads Term A (personal money account movements)
+// and Term B (owner/financing allocated payment movements) scoped by sites.
+func (s *PostgresStore) ListCurrentAccountMovements(ctx context.Context, partyID *uuid.UUID, sites SiteScopeFilter) (map[uuid.UUID][]CurrentAccountRawMovement, error) {
+	orgID := tenancy.MustOrg(ctx)
+	var partyParam uuid.NullUUID
+	if partyID != nil {
+		partyParam = uuid.NullUUID{UUID: *partyID, Valid: true}
+	}
+
+	allowedSites := make(map[uuid.UUID]struct{}, len(sites.SiteIDs))
+	if sites.Restrict {
+		for _, id := range sites.SiteIDs {
+			allowedSites[id] = struct{}{}
+		}
+	}
+	siteAllowed := func(siteID *uuid.UUID) bool {
+		if !sites.Restrict {
+			return true
+		}
+		if siteID == nil {
+			return false
+		}
+		_, ok := allowedSites[*siteID]
+		return ok
+	}
+
+	out := make(map[uuid.UUID][]CurrentAccountRawMovement)
+
+	// Term A: personal money accounts held by party (reuses ListAccountsMovements).
+	personalAccounts, err := s.queries.ListPersonalMoneyAccounts(ctx, sqlcgen.ListPersonalMoneyAccountsParams{
+		OrgID:   orgID,
+		PartyID: partyParam,
+	})
+	if err != nil {
+		return nil, err
+	}
+	if len(personalAccounts) > 0 {
+		accountIDs := make([]uuid.UUID, 0, len(personalAccounts))
+		holderByAccount := make(map[uuid.UUID]uuid.UUID, len(personalAccounts))
+		for _, acc := range personalAccounts {
+			if !acc.HolderPartyID.Valid {
+				continue
+			}
+			accountIDs = append(accountIDs, acc.ID)
+			holderByAccount[acc.ID] = acc.HolderPartyID.UUID
+		}
+		movementsByAcc, err := s.ListAccountsMovements(ctx, accountIDs)
+		if err != nil {
+			return nil, err
+		}
+		for accID, movements := range movementsByAcc {
+			holderID := holderByAccount[accID]
+			for _, m := range movements {
+				raw, ok := mapTermAAccountMovement(accID, m)
+				if !ok || !siteAllowed(raw.SiteID) {
+					continue
+				}
+				out[holderID] = append(out[holderID], raw)
+			}
+		}
+	}
+
+	// Term B: non-voided payment allocations on posted owner/financing entries,
+	// excluding payments from the same party's personal account.
+	entryMovements, err := s.queries.ListCurrentAccountEntryMovements(ctx, sqlcgen.ListCurrentAccountEntryMovementsParams{
+		OrgID:   orgID,
+		PartyID: partyParam,
+	})
+	if err != nil {
+		return nil, err
+	}
+	for _, row := range entryMovements {
+		siteID := nullUUIDPtr(row.SiteID)
+		if !siteAllowed(siteID) {
+			continue
+		}
+		kind := MovementOwnerOrFinancingOut
+		if row.EntryType == EntryTypeIn {
+			kind = MovementOwnerOrFinancingIn
+		}
+		eID := row.EntryID
+		pID := row.PaymentID
+		out[row.PartyID] = append(out[row.PartyID], CurrentAccountRawMovement{
+			SortID:         row.AllocationID,
+			OccurredAt:     row.OccurredAt.UTC(),
+			Kind:           kind,
+			AmountMinor:    row.AmountMinor,
+			EntryID:        &eID,
+			PaymentID:      &pID,
+			MoneyAccountID: nullUUIDPtr(row.MoneyAccountID),
+			SiteID:         siteID,
+			Title:          optionalTrim(row.Title),
+		})
+	}
+
+	return out, nil
+}
+
+func nullUUIDPtr(v uuid.NullUUID) *uuid.UUID {
+	if !v.Valid {
+		return nil
+	}
+	u := v.UUID
+	return &u
 }
 
 func loadEntryStateTx(ctx context.Context, tx *sql.Tx, orgID, entryID uuid.UUID) (Entry, error) {

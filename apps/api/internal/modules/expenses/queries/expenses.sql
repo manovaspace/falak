@@ -275,16 +275,86 @@ WHERE r.org_id=$1 AND r.provider_id=$2 AND r.type='out' AND r.record_status='pos
   AND (NOT sqlc.arg(owner_only)::boolean OR r.uploader_subject = sqlc.arg(owner_subject)::text);
 
 -- name: ListAccountsMovements :many
-SELECT 'entry'::text AS source, e.type, e.account_id, e.to_money_account_id, e.amount_minor_units::bigint AS amount_minor
+SELECT 'entry'::text AS source,
+       e.id,
+       e.type,
+       e.account_id,
+       e.to_money_account_id,
+       e.amount_minor_units::bigint AS amount_minor,
+       e.purchase_at AS occurred_at,
+       e.site_id,
+       fa.site_id AS from_account_site_id,
+       ta.site_id AS to_account_site_id,
+       e.id AS ref_entry_id,
+       COALESCE(e.title, '')::text AS title
 FROM expenses.expenses e
+LEFT JOIN expenses.accounts fa ON fa.org_id=e.org_id AND fa.id=e.account_id
+LEFT JOIN expenses.accounts ta ON ta.org_id=e.org_id AND ta.id=e.to_money_account_id
 WHERE e.org_id=$1
   AND e.record_status='posted'
   AND e.type IN ('transfer', 'opening', 'adjustment')
   AND (e.account_id = ANY(string_to_array(NULLIF(sqlc.arg(account_ids_csv)::text, ''), ',')::uuid[])
     OR e.to_money_account_id = ANY(string_to_array(NULLIF(sqlc.arg(account_ids_csv)::text, ''), ',')::uuid[]))
 UNION ALL
-SELECT 'payment'::text AS source, p.direction AS type, p.money_account_id AS account_id, NULL::uuid AS to_money_account_id, p.amount_minor_units::bigint AS amount_minor
+SELECT 'payment'::text AS source,
+       p.id,
+       p.direction AS type,
+       p.money_account_id AS account_id,
+       NULL::uuid AS to_money_account_id,
+       p.amount_minor_units::bigint AS amount_minor,
+       p.paid_at AS occurred_at,
+       p.site_id,
+       NULL::uuid AS from_account_site_id,
+       NULL::uuid AS to_account_site_id,
+       COALESCE(alloc.single_entry_id, '00000000-0000-0000-0000-000000000000'::uuid) AS ref_entry_id,
+       COALESCE(NULLIF(alloc.single_entry_title, ''), NULLIF(p.note, ''), NULLIF(p.reference, ''), '')::text AS title
 FROM expenses.payments p
+LEFT JOIN LATERAL (
+  SELECT
+    CASE WHEN COUNT(*) = 1 THEN MAX(pa.entry_id::text)::uuid ELSE NULL::uuid END AS single_entry_id,
+    CASE WHEN COUNT(*) = 1 THEN MAX(ae.title)::text ELSE NULL::text END AS single_entry_title
+  FROM expenses.payment_allocations pa
+  JOIN expenses.expenses ae ON ae.org_id=pa.org_id AND ae.id=pa.entry_id
+  WHERE pa.org_id=p.org_id AND pa.payment_id=p.id
+) alloc ON TRUE
 WHERE p.org_id=$1
   AND p.voided_at IS NULL
   AND p.money_account_id = ANY(string_to_array(NULLIF(sqlc.arg(account_ids_csv)::text, ''), ',')::uuid[]);
+
+-- name: ListPersonalMoneyAccounts :many
+SELECT id, holder_party_id
+FROM expenses.accounts
+WHERE org_id = $1
+  AND kind = 'personal'
+  AND holder_party_id IS NOT NULL
+  AND (sqlc.narg(party_id)::uuid IS NULL OR holder_party_id = sqlc.narg(party_id)::uuid);
+
+-- name: ListCurrentAccountEntryMovements :many
+SELECT
+  pa.id AS allocation_id,
+  e.id AS entry_id,
+  p.id AS payment_id,
+  p.money_account_id,
+  p.site_id,
+  p.paid_at AS occurred_at,
+  e.type AS entry_type,
+  pa.amount_minor_units::bigint AS amount_minor,
+  COALESCE(e.person_party_id, e.counterparty_party_id)::uuid AS party_id,
+  COALESCE(NULLIF(e.title, ''), NULLIF(p.note, ''), NULLIF(p.reference, ''), '')::text AS title
+FROM expenses.expenses e
+JOIN expenses.expense_categories c ON c.org_id = e.org_id AND c.id = e.category_id
+JOIN expenses.payment_allocations pa ON pa.org_id = e.org_id AND pa.entry_id = e.id
+JOIN expenses.payments p ON p.org_id = pa.org_id AND p.id = pa.payment_id
+LEFT JOIN expenses.accounts pma ON pma.org_id = p.org_id AND pma.id = p.money_account_id
+WHERE e.org_id = $1
+  AND e.record_status = 'posted'
+  AND e.type IN ('in', 'out')
+  AND c.nature IN ('owner', 'financing')
+  AND COALESCE(e.person_party_id, e.counterparty_party_id) IS NOT NULL
+  AND (sqlc.narg(party_id)::uuid IS NULL OR COALESCE(e.person_party_id, e.counterparty_party_id) = sqlc.narg(party_id)::uuid)
+  AND p.voided_at IS NULL
+  AND NOT (
+    pma.id IS NOT NULL
+    AND pma.kind = 'personal'
+    AND pma.holder_party_id = COALESCE(e.person_party_id, e.counterparty_party_id)
+  );

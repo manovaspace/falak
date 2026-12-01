@@ -188,6 +188,11 @@ func (h Handler) RegisterRoutes(api fiber.Router) {
 	api.Post("/money-accounts", moneyAccountManage, h.createMoneyAccount)
 	api.Get("/money-accounts/:id", moneyAccountReadOne, h.getMoneyAccount)
 	api.Patch("/money-accounts/:id", moneyAccountManage, h.updateMoneyAccount)
+
+	// Derived current accounts («حساب جاری») per person/party.
+	currentAccountsRead := h.Auth.MiddlewareAnyScopedAcrossSites(nil, identity.PermFinanceEntriesRead)
+	api.Get("/current-accounts", currentAccountsRead, h.listCurrentAccounts)
+	api.Get("/current-accounts/:partyId", currentAccountsRead, h.getCurrentAccount)
 	api.Get("/providers", read, h.listProviders)
 	api.Post("/providers", h.Auth.Middleware(identity.PermFinanceEntriesWrite), h.createProvider)
 	api.Get("/providers/:id", read, h.getProvider)
@@ -348,6 +353,9 @@ func (h Handler) create(c fiber.Ctx) error {
 		Attachment:   len(contents) > 0,
 	}); err != nil {
 		return coreFieldToggleError(err)
+	}
+	if err := h.validateOwnerEntryParty(c.Context(), category.Nature, nil, providerID); err != nil {
+		return err
 	}
 	created, err := NewExpenseCreationApplication(h.Store, h.Storage).Create(c.Context(), CreateExpenseInput{
 		Title: c.FormValue("title"), CategoryID: categoryID.String(),
@@ -1064,6 +1072,22 @@ func (h Handler) update(c fiber.Ctx) error {
 	if err := ValidateCategoryCoreFieldsUpdate(category.FieldToggles, after, set); err != nil {
 		return coreFieldToggleError(err)
 	}
+	if category.Nature == NatureOwner && (request.CategoryID != nil || setProvider) {
+		var effPerson, effCounterparty *uuid.UUID
+		if entryRow, entryErr := h.Store.Entry(c.Context(), id.String()); entryErr == nil {
+			effPerson = parseUUIDPtr(entryRow.PersonPartyID)
+			effCounterparty = parseUUIDPtr(entryRow.CounterpartyPartyID)
+		}
+		if effCounterparty == nil {
+			effCounterparty = parseUUIDPtr(current.ProviderID)
+		}
+		if setProvider {
+			effCounterparty = providerID
+		}
+		if err := h.validateOwnerEntryParty(c.Context(), category.Nature, effPerson, effCounterparty); err != nil {
+			return err
+		}
+	}
 	err = h.Store.UpdateExpense(c.Context(), ExpenseUpdate{
 		ID: id, ExpectedVersion: request.ExpectedVersion, Actor: identity.Subject(c),
 		Title: title, CategoryID: categoryID,
@@ -1608,6 +1632,16 @@ func (h Handler) checkRestoredEdit(c fiber.Ctx, edit ExpenseUpdate, current Expe
 	}
 	if err := validateExpenseFields(c.Context(), h.Store, h.Items, edit.Extras, edit.Lines); err != nil {
 		return expenseFieldError(err)
+	}
+	if cat, catErr := h.Store.Category(c.Context(), categoryID); catErr == nil && cat.Nature == NatureOwner {
+		effPerson := edit.PersonPartyID
+		effCounterparty := edit.CounterpartyPartyID
+		if effCounterparty == nil {
+			effCounterparty = edit.ProviderID
+		}
+		if err := h.validateOwnerEntryParty(c.Context(), cat.Nature, effPerson, effCounterparty); err != nil {
+			return err
+		}
 	}
 	return nil
 }

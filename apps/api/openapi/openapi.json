@@ -955,6 +955,199 @@
         ],
         "type": "object"
       },
+      "CurrentAccountDetail": {
+        "properties": {
+          "balance_minor_units": {
+            "type": "string"
+          },
+          "direction": {
+            "$ref": "#/components/schemas/CurrentAccountDirection"
+          },
+          "movements": {
+            "items": {
+              "$ref": "#/components/schemas/CurrentAccountMovement"
+            },
+            "type": "array"
+          },
+          "nature": {
+            "$ref": "#/components/schemas/CategoryNature"
+          },
+          "opening_balance_minor_units": {
+            "type": "string"
+          },
+          "party_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "scope": {
+            "enum": [
+              "org",
+              "sites"
+            ],
+            "type": "string"
+          },
+          "total": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "party_id",
+          "nature",
+          "balance_minor_units",
+          "direction",
+          "scope",
+          "opening_balance_minor_units",
+          "movements",
+          "total"
+        ],
+        "type": "object"
+      },
+      "CurrentAccountDirection": {
+        "enum": [
+          "business_owes",
+          "party_owes",
+          "settled"
+        ],
+        "type": "string"
+      },
+      "CurrentAccountList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/CurrentAccountSummary"
+            },
+            "type": "array"
+          },
+          "page": {
+            "type": "integer"
+          },
+          "page_size": {
+            "type": "integer"
+          },
+          "scope": {
+            "enum": [
+              "org",
+              "sites"
+            ],
+            "type": "string"
+          },
+          "total": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "page",
+          "page_size",
+          "total",
+          "scope"
+        ],
+        "type": "object"
+      },
+      "CurrentAccountMovement": {
+        "properties": {
+          "amount_minor_units": {
+            "type": "string"
+          },
+          "entry_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "kind": {
+            "$ref": "#/components/schemas/CurrentAccountMovementKind"
+          },
+          "money_account_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "occurred_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "payment_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "running_balance_minor_units": {
+            "type": "string"
+          },
+          "site_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "occurred_at",
+          "kind",
+          "amount_minor_units",
+          "running_balance_minor_units",
+          "entry_id",
+          "payment_id",
+          "money_account_id",
+          "site_id",
+          "title"
+        ],
+        "type": "object"
+      },
+      "CurrentAccountMovementKind": {
+        "enum": [
+          "paid_from_personal_account",
+          "received_into_personal_account",
+          "transfer_from_personal_account",
+          "transfer_to_personal_account",
+          "personal_account_opening",
+          "personal_account_adjustment",
+          "owner_or_financing_out",
+          "owner_or_financing_in"
+        ],
+        "type": "string"
+      },
+      "CurrentAccountSummary": {
+        "properties": {
+          "balance_minor_units": {
+            "type": "string"
+          },
+          "direction": {
+            "$ref": "#/components/schemas/CurrentAccountDirection"
+          },
+          "display_name": {
+            "type": "string"
+          },
+          "nature": {
+            "$ref": "#/components/schemas/CategoryNature"
+          },
+          "party_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "party_id",
+          "display_name",
+          "nature",
+          "balance_minor_units",
+          "direction"
+        ],
+        "type": "object"
+      },
       "DashboardSummary": {
         "properties": {
           "active_items": {
@@ -1915,6 +2108,7 @@
               "display_name_required",
               "duplicate_code",
               "entry_allocation_invalid",
+              "entry_owner_party_required",
               "entry_transfer_invalid",
               "entry_type_immutable",
               "entry_type_not_allowed",
@@ -10381,6 +10575,136 @@
         },
         "summary": "Activate or deactivate a category (requires inventory.catalog.manage)"
       }
+    },
+    "/api/v1/current-accounts": {
+      "get": {
+        "operationId": "listCurrentAccounts",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Page"
+          },
+          {
+            "$ref": "#/components/parameters/PageSize"
+          },
+          {
+            "description": "Filter by balance direction.",
+            "in": "query",
+            "name": "direction",
+            "schema": {
+              "$ref": "#/components/schemas/CurrentAccountDirection"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CurrentAccountList"
+                }
+              }
+            },
+            "description": "Derived current-account balances per party within the caller's permitted site scope."
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Invalid filter or pagination"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Missing finance.entries.read"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "List non-zero party current accounts sorted by absolute balance (requires finance.entries.read)"
+      }
+    },
+    "/api/v1/current-accounts/{partyId}": {
+      "get": {
+        "operationId": "getCurrentAccount",
+        "parameters": [
+          {
+            "description": "Optional statement window start (YYYY-MM-DD in Asia/Tehran or RFC 3339 instant); does not change overall balance.",
+            "in": "query",
+            "name": "from",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Optional statement window end (YYYY-MM-DD in Asia/Tehran or RFC 3339 instant); does not change overall balance.",
+            "in": "query",
+            "name": "to",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Maximum number of movements to return (1-100, default 50).",
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "default": 50,
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Number of statement movements to skip (default 0).",
+            "in": "query",
+            "name": "offset",
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CurrentAccountDetail"
+                }
+              }
+            },
+            "description": "Party current-account balance and running-balance statement."
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "date filter": null,
+            "description": "Invalid party ID",
+            "or pagination": null
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Missing finance.entries.read"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Party not found"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Read one party's derived current account and statement movements (requires finance.entries.read)"
+      },
+      "parameters": [
+        {
+          "in": "path",
+          "name": "partyId",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "type": "string"
+          }
+        }
+      ]
     },
     "/api/v1/dashboard-summary": {
       "get": {

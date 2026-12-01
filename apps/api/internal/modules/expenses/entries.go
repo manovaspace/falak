@@ -421,6 +421,9 @@ func (h Handler) createEntry(c fiber.Ctx) error {
 	}); err != nil {
 		return coreFieldToggleError(err)
 	}
+	if err := h.validateOwnerEntryParty(c.Context(), category.Nature, personID, counterpartyID); err != nil {
+		return err
+	}
 
 	entryID := uuid.New()
 	if err := h.Store.InsertEntry(c.Context(), EntryInsert{
@@ -903,6 +906,22 @@ func (h Handler) updateEntry(c fiber.Ctx) error {
 			Period:       (setPeriodFrom && periodFrom != nil) || (setPeriodTo && periodTo != nil),
 		}); err != nil {
 			return coreFieldToggleError(err)
+		}
+		if request.CategoryID != nil || setPerson || setCounterparty || setProvider {
+			effPerson := parseUUIDPtr(current.PersonPartyID)
+			if setPerson {
+				effPerson = personID
+			}
+			effCounterparty := parseUUIDPtr(current.CounterpartyPartyID)
+			if effCounterparty == nil {
+				effCounterparty = parseUUIDPtr(current.ProviderID)
+			}
+			if setCounterparty || setProvider {
+				effCounterparty = counterpartyID
+			}
+			if err := h.validateOwnerEntryParty(c.Context(), category.Nature, effPerson, effCounterparty); err != nil {
+				return err
+			}
 		}
 	}
 

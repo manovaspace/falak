@@ -1418,6 +1418,44 @@ func (s *PostgresStore) PartyNames(ctx context.Context, ids []uuid.UUID) (map[uu
 	return out, nil
 }
 
+// PartyRoles returns party roles keyed by party id for the caller's organization.
+func (s *PostgresStore) PartyRoles(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID][]PartyRole, error) {
+	out := make(map[uuid.UUID][]PartyRole)
+	if len(ids) == 0 {
+		return out, nil
+	}
+	seen := make(map[uuid.UUID]struct{}, len(ids))
+	uniq := make([]uuid.UUID, 0, len(ids))
+	for _, id := range ids {
+		if id == uuid.Nil {
+			continue
+		}
+		if _, ok := seen[id]; ok {
+			continue
+		}
+		seen[id] = struct{}{}
+		uniq = append(uniq, id)
+	}
+	if len(uniq) == 0 {
+		return out, nil
+	}
+	csvIDs := make([]string, 0, len(uniq))
+	for _, id := range uniq {
+		csvIDs = append(csvIDs, id.String())
+	}
+	rows, err := s.queries.ListPartyRolesByPartyIDs(ctx, sqlcgen.ListPartyRolesByPartyIDsParams{
+		OrgID:       orgID(ctx),
+		PartyIdsCsv: strings.Join(csvIDs, ","),
+	})
+	if err != nil {
+		return nil, err
+	}
+	for _, row := range rows {
+		out[row.PartyID] = append(out[row.PartyID], PartyRole(row.Role))
+	}
+	return out, nil
+}
+
 // PartyPaymentDetailBelongsToParty reports whether detailID exists for partyID
 // in the caller's organization.
 func (s *PostgresStore) PartyPaymentDetailBelongsToParty(ctx context.Context, partyID, detailID uuid.UUID) (bool, error) {

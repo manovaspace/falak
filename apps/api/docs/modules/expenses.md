@@ -476,6 +476,44 @@ ordered by `(position ASC, created_at ASC)`:
   added: `attachment_not_found`, `attachment_limit_reached`, and
   `attachment_checksum_mismatch`.
 
+## Current account (`#496`)
+
+Each party's current account («حساب جاری») is derived on read from posted
+entries and non-voided payments — drafts and voided records never count.
+`GET /api/v1/current-accounts` and `GET /api/v1/current-accounts/:partyId`
+require `finance.entries.read` (`finance.entries.read.own`-only callers receive
+`403`), honor site scoping (`scope: "sites"` for partial site-scoped views;
+no-site movements require org scope), and return no card numbers, IBANs, or
+national codes.
+
+- **Two terms:**
+  - **Term A (personal money accounts):** `−(derived balance)` of accounts with
+    `kind = 'personal'` and `holder_party_id = P`, computed from the shared
+    `ListAccountsMovements` / `AccountMovementDelta` formula (payments,
+    transfers in/out, opening, adjustment). `petty_cash` accounts are business
+    money and are excluded.
+  - **Term B (owner and financing entries):** non-voided payment allocations
+    against posted `in`/`out` entries whose category nature is `owner` or
+    `financing` and whose party (`COALESCE(person_party_id, counterparty_party_id)`)
+    is `P`, dated by `paid_at`. Payments made from `P`'s own personal account
+    are skipped in Term B so they are counted only once (in Term A).
+- **Sign convention:** positive (`business_owes`) means the business owes the
+  person (e.g., paid a bill from their personal card, transferred from personal
+  to business, or recorded an owner contribution `in`); negative (`party_owes`)
+  means the person owes the business (e.g., took a staff advance `out`, owner
+  withdrawal `out`, or received a business transfer into their personal card);
+  zero is `settled`.
+- **Owner rule:** `CurrentAccountNature(roles)` classifies parties holding the
+  `owner` role as `owner` and all others as `financing`. Entries with an
+  `owner`-nature category must name a party holding the `owner` role on create,
+  legacy expense create, category/party edit, and draft post (`400
+  entry_owner_party_required`). `financing` entries with an owner party remain
+  allowed.
+- **Paying someone back:** record a `transfer` (`POST /api/v1/transfers`) from a
+  business money account to the person's `personal` account. Transfers have no
+  category or nature, so repayment reduces the current account without affecting
+  profit.
+
 ## Export
 
 `expenses.export` protects UTF-8 CSV. The export uses stable headers, UTC

@@ -41,6 +41,7 @@ const (
 	EntryTransferInvalid                  Code = "entry_transfer_invalid"
 	EntryAllocationInvalid                Code = "entry_allocation_invalid"
 	EntryTypeImmutable                    Code = "entry_type_immutable"
+	EntryOwnerPartyRequired               Code = "entry_owner_party_required"
 	PaymentNotFound                       Code = "payment_not_found"
 	PaymentAlreadyVoided                  Code = "payment_already_voided"
 	PaymentIdempotencyKeyConflict         Code = "payment_idempotency_key_conflict"
@@ -119,6 +120,7 @@ var expensesCodes = []Code{
 	EntryTransferInvalid,
 	EntryAllocationInvalid,
 	EntryTypeImmutable,
+	EntryOwnerPartyRequired,
 	PaymentNotFound,
 	PaymentAlreadyVoided,
 	PaymentIdempotencyKeyConflict,

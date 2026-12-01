@@ -915,6 +915,59 @@ paths:
         "400": { $ref: "#/components/responses/ApiError", description: Invalid money account payload }
         "404": { $ref: "#/components/responses/ApiError", description: Money account not found }
         "409": { $ref: "#/components/responses/ApiError", description: Kind/currency locked once referenced or duplicate active tip box }
+  /api/v1/current-accounts:
+    get:
+      operationId: listCurrentAccounts
+      summary: List non-zero party current accounts sorted by absolute balance (requires finance.entries.read)
+      parameters:
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PageSize"
+        - name: direction
+          in: query
+          description: Filter by balance direction.
+          schema: { $ref: "#/components/schemas/CurrentAccountDirection" }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: Derived current-account balances per party within the caller's permitted site scope.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CurrentAccountList" }
+        "400": { $ref: "#/components/responses/ApiError", description: Invalid filter or pagination }
+        "403": { $ref: "#/components/responses/ApiError", description: Missing finance.entries.read }
+  /api/v1/current-accounts/{partyId}:
+    parameters:
+      - { name: partyId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: getCurrentAccount
+      summary: Read one party's derived current account and statement movements (requires finance.entries.read)
+      parameters:
+        - name: from
+          in: query
+          description: Optional statement window start (YYYY-MM-DD in Asia/Tehran or RFC 3339 instant); does not change overall balance.
+          schema: { type: string }
+        - name: to
+          in: query
+          description: Optional statement window end (YYYY-MM-DD in Asia/Tehran or RFC 3339 instant); does not change overall balance.
+          schema: { type: string }
+        - name: limit
+          in: query
+          description: Maximum number of movements to return (1-100, default 50).
+          schema: { type: integer, minimum: 1, maximum: 100, default: 50 }
+        - name: offset
+          in: query
+          description: Number of statement movements to skip (default 0).
+          schema: { type: integer, minimum: 0, default: 0 }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: Party current-account balance and running-balance statement.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CurrentAccountDetail" }
+        "400": { $ref: "#/components/responses/ApiError", description: Invalid party ID, date filter, or pagination }
+        "403": { $ref: "#/components/responses/ApiError", description: Missing finance.entries.read }
+        "404": { $ref: "#/components/responses/ApiError", description: Party not found }
   /api/v1/providers:
     get:
       operationId: listProviders
@@ -4201,7 +4254,7 @@ components:
             assignment_not_found, attachment_checksum_mismatch, attachment_limit_reached,
             attachment_not_found, authentication_required, branding_asset_not_found, category_inactive,
             category_not_found, color_low_contrast, conflict, current_password_invalid, date_range_required,
-            display_name_required, duplicate_code, entry_allocation_invalid, entry_transfer_invalid,
+            display_name_required, duplicate_code, entry_allocation_invalid, entry_owner_party_required, entry_transfer_invalid,
             entry_type_immutable, entry_type_not_allowed, entry_use_transfers, expense_category_exists, expense_category_id_required,
             expense_category_invalid_field_toggles, expense_category_invalid_nature,
             expense_category_invalid_parent, expense_category_invalid_standard_code,
@@ -4507,6 +4560,85 @@ components:
         card_number: { type: [string, "null"], maxLength: 32 }
         is_tip_box: { type: boolean }
         is_active: { type: boolean }
+    CurrentAccountDirection:
+      type: string
+      enum: [business_owes, party_owes, settled]
+    CurrentAccountMovementKind:
+      type: string
+      enum:
+        - paid_from_personal_account
+        - received_into_personal_account
+        - transfer_from_personal_account
+        - transfer_to_personal_account
+        - personal_account_opening
+        - personal_account_adjustment
+        - owner_or_financing_out
+        - owner_or_financing_in
+    CurrentAccountMovement:
+      type: object
+      required:
+        - occurred_at
+        - kind
+        - amount_minor_units
+        - running_balance_minor_units
+        - entry_id
+        - payment_id
+        - money_account_id
+        - site_id
+        - title
+      properties:
+        occurred_at: { type: string, format: date-time }
+        kind: { $ref: "#/components/schemas/CurrentAccountMovementKind" }
+        amount_minor_units: { type: string }
+        running_balance_minor_units: { type: string }
+        entry_id: { type: [string, "null"], format: uuid }
+        payment_id: { type: [string, "null"], format: uuid }
+        money_account_id: { type: [string, "null"], format: uuid }
+        site_id: { type: [string, "null"], format: uuid }
+        title: { type: [string, "null"] }
+    CurrentAccountDetail:
+      type: object
+      required:
+        - party_id
+        - nature
+        - balance_minor_units
+        - direction
+        - scope
+        - opening_balance_minor_units
+        - movements
+        - total
+      properties:
+        party_id: { type: string, format: uuid }
+        nature: { $ref: "#/components/schemas/CategoryNature" }
+        balance_minor_units: { type: string }
+        direction: { $ref: "#/components/schemas/CurrentAccountDirection" }
+        scope: { type: string, enum: [org, sites] }
+        opening_balance_minor_units: { type: string }
+        movements: { type: array, items: { $ref: "#/components/schemas/CurrentAccountMovement" } }
+        total: { type: integer }
+    CurrentAccountSummary:
+      type: object
+      required:
+        - party_id
+        - display_name
+        - nature
+        - balance_minor_units
+        - direction
+      properties:
+        party_id: { type: string, format: uuid }
+        display_name: { type: string }
+        nature: { $ref: "#/components/schemas/CategoryNature" }
+        balance_minor_units: { type: string }
+        direction: { $ref: "#/components/schemas/CurrentAccountDirection" }
+    CurrentAccountList:
+      type: object
+      required: [items, page, page_size, total, scope]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/CurrentAccountSummary" } }
+        page: { type: integer }
+        page_size: { type: integer }
+        total: { type: integer }
+        scope: { type: string, enum: [org, sites] }
     Provider:
       type: object
       required: [id, name, description, phone, is_active, created_at, updated_at]

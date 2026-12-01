@@ -654,6 +654,53 @@ func (q *Queries) ListPartyRolesByParty(ctx context.Context, arg ListPartyRolesB
 	return items, nil
 }
 
+const listPartyRolesByPartyIDs = `-- name: ListPartyRolesByPartyIDs :many
+WITH tehran AS (
+    SELECT (now() AT TIME ZONE 'Asia/Tehran')::date AS today
+)
+SELECT party_id, role
+FROM parties.party_roles
+CROSS JOIN tehran
+WHERE org_id = $1
+  AND party_id = ANY(string_to_array(NULLIF($2::text, ''), ',')::uuid[])
+  AND (since IS NULL OR since <= tehran.today)
+  AND (until IS NULL OR until >= tehran.today)
+ORDER BY created_at ASC, role ASC
+`
+
+type ListPartyRolesByPartyIDsParams struct {
+	OrgID       uuid.UUID
+	PartyIdsCsv string
+}
+
+type ListPartyRolesByPartyIDsRow struct {
+	PartyID uuid.UUID
+	Role    string
+}
+
+func (q *Queries) ListPartyRolesByPartyIDs(ctx context.Context, arg ListPartyRolesByPartyIDsParams) ([]ListPartyRolesByPartyIDsRow, error) {
+	rows, err := q.db.QueryContext(ctx, listPartyRolesByPartyIDs, arg.OrgID, arg.PartyIdsCsv)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListPartyRolesByPartyIDsRow
+	for rows.Next() {
+		var i ListPartyRolesByPartyIDsRow
+		if err := rows.Scan(&i.PartyID, &i.Role); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const setPartyUserSubject = `-- name: SetPartyUserSubject :one
 UPDATE parties.parties
 SET user_subject = $3, updated_at = now()

@@ -717,3 +717,54 @@ func TestPartyOptimisticConcurrencyRolesAndMerge(t *testing.T) {
 func KindSupplierParty() PartyKind { return KindOrganization }
 
 func strPtr(s string) *string { return &s }
+
+// TestPartyRolesActiveOnTehranDate verifies PartyRoles excludes roles that ended
+// before today or start after today in Asia/Tehran, while keeping roles whose
+// until date is today.
+func TestPartyRolesActiveOnTehranDate(t *testing.T) {
+	h := newPartyTestHarness(t)
+	ctx := tenancy.WithOrg(context.Background(), testutil.OrgID)
+
+	var yesterday, today, tomorrow string
+	if err := h.db.QueryRowContext(ctx, `
+		SELECT ((now() AT TIME ZONE 'Asia/Tehran')::date - 1)::text,
+		       (now() AT TIME ZONE 'Asia/Tehran')::date::text,
+		       ((now() AT TIME ZONE 'Asia/Tehran')::date + 1)::text
+	`).Scan(&yesterday, &today, &tomorrow); err != nil {
+		t.Fatal(err)
+	}
+
+	mixed, err := h.store.CreateParty(ctx, CreatePartyInput{
+		Kind:         KindPerson,
+		DisplayName:  "Role Window Party",
+		ActorSubject: "setup",
+		Roles: []RoleInput{
+			{Role: RoleOwner, Until: &yesterday},
+			{Role: RoleStaff},
+			{Role: RoleSupplier, Since: &tomorrow},
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	endingToday, err := h.store.CreateParty(ctx, CreatePartyInput{
+		Kind:         KindPerson,
+		DisplayName:  "Ending Today Owner",
+		ActorSubject: "setup",
+		Roles:        []RoleInput{{Role: RoleOwner, Until: &today}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	got, err := h.store.PartyRoles(ctx, []uuid.UUID{mixed.ID, endingToday.ID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got[mixed.ID]) != 1 || got[mixed.ID][0] != RoleStaff {
+		t.Fatalf("PartyRoles(mixed) = %v, want [staff]", got[mixed.ID])
+	}
+	if len(got[endingToday.ID]) != 1 || got[endingToday.ID][0] != RoleOwner {
+		t.Fatalf("PartyRoles(endingToday) = %v, want [owner]", got[endingToday.ID])
+	}
+}
