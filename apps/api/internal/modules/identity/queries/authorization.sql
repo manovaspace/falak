@@ -6,12 +6,13 @@ WHERE r.org_id = $1
 ORDER BY r.key, p.permission;
 
 -- name: ListAuthorizationAssignments :many
--- The scoped authorizer reads these. A suspended or removed membership, or a
--- disabled account, has no assignments for permission checks; the rows stay in
--- identity.role_assignments for the administration reads.
-SELECT ra.role_key, ra.scope_type, ra.scope_id
+-- The scoped authorizer reads these. A suspended or removed membership, a
+-- disabled account, or an expired assignment has no assignments for permission
+-- checks; the rows stay in identity.role_assignments for administration reads.
+SELECT ra.role_key, ra.scope_type, ra.scope_id, ra.expires_at, ra.max_amount_minor_units
 FROM identity.role_assignments ra
 WHERE ra.org_id = $1 AND ra.subject = $2
+  AND (ra.expires_at IS NULL OR ra.expires_at > $3::timestamptz)
   AND NOT EXISTS (
     SELECT 1 FROM identity.membership_states ms
     WHERE ms.org_id = ra.org_id AND ms.subject = ra.subject AND ms.status <> 'active')
@@ -59,30 +60,49 @@ FROM identity.role_assignments
 WHERE org_id = $1 AND role_key = $2;
 
 -- name: ListAuthorizationRoleAssignmentsBySubject :many
-SELECT id, subject, role_key, scope_type, scope_id
+SELECT id, subject, role_key, scope_type, scope_id, expires_at, max_amount_minor_units
 FROM identity.role_assignments
 WHERE org_id = $1 AND subject = $2
 ORDER BY role_key, scope_type, scope_id;
 
 -- name: GetAuthorizationRoleAssignment :one
-SELECT id, subject, role_key, scope_type, scope_id
+SELECT id, subject, role_key, scope_type, scope_id, expires_at, max_amount_minor_units
 FROM identity.role_assignments
 WHERE org_id = $1 AND id = $2;
 
 -- name: InsertAuthorizationRoleAssignment :one
-INSERT INTO identity.role_assignments (org_id, subject, role_key, scope_type, scope_id)
-VALUES ($1, $2, $3, $4, $5)
+INSERT INTO identity.role_assignments (org_id, subject, role_key, scope_type, scope_id, expires_at, max_amount_minor_units)
+VALUES ($1, $2, $3, $4, $5, $6, $7)
 ON CONFLICT (org_id, subject, role_key, scope_type, scope_id)
-DO UPDATE SET role_key = EXCLUDED.role_key
+DO UPDATE SET
+  role_key = EXCLUDED.role_key,
+  expires_at = EXCLUDED.expires_at,
+  max_amount_minor_units = EXCLUDED.max_amount_minor_units,
+  expired_audited_at = CASE
+    WHEN identity.role_assignments.expires_at IS DISTINCT FROM EXCLUDED.expires_at THEN NULL
+    ELSE identity.role_assignments.expired_audited_at
+  END
 RETURNING id;
+
+-- name: UpdateAuthorizationRoleAssignment :one
+UPDATE identity.role_assignments
+SET expires_at = $3,
+    max_amount_minor_units = $4,
+    expired_audited_at = CASE
+      WHEN expires_at IS DISTINCT FROM $3 THEN NULL
+      ELSE expired_audited_at
+    END
+WHERE org_id = $1 AND id = $2
+RETURNING id, subject, role_key, scope_type, scope_id, expires_at, max_amount_minor_units;
 
 -- name: DeleteAuthorizationRoleAssignment :execrows
 DELETE FROM identity.role_assignments
 WHERE org_id = $1 AND id = $2;
 
 -- name: CountOtherOrgWideAdmins :one
--- Counts only admins who can act: a suspended or removed membership, or a
--- disabled account, does not keep the organization administered.
+-- Counts only admins who can act: a suspended or removed membership, a
+-- disabled account, or an expired assignment does not keep the organization
+-- administered.
 SELECT COUNT(*)
 FROM identity.role_assignments ra
 WHERE ra.org_id = $1
@@ -90,6 +110,7 @@ WHERE ra.org_id = $1
   AND ra.scope_type = ''
   AND ra.scope_id = ''
   AND ra.id <> $2
+  AND (ra.expires_at IS NULL OR ra.expires_at > now())
   AND NOT EXISTS (
     SELECT 1 FROM identity.membership_states ms
     WHERE ms.org_id = ra.org_id AND ms.subject = ra.subject AND ms.status <> 'active')

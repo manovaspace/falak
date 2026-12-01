@@ -1,11 +1,14 @@
 package identity
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"sort"
 	"strings"
+	"time"
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/google/uuid"
@@ -29,6 +32,7 @@ func RegisterIAM(app fiber.Router, authenticator Authenticator, repository Repos
 	iam.Delete("/roles/:key", authenticator.Middleware(PermIAMRolesManage), repository.DeleteRole)
 	iam.Get("/assignments", authenticator.Middleware(PermIAMRolesRead), repository.ListRoleAssignments)
 	iam.Post("/assignments", authenticator.Middleware(PermIAMAssignmentsManage), repository.CreateRoleAssignment)
+	iam.Patch("/assignments/:id", authenticator.Middleware(PermIAMAssignmentsManage), repository.UpdateRoleAssignment)
 	iam.Delete("/assignments/:id", authenticator.Middleware(PermIAMAssignmentsManage), repository.DeleteRoleAssignment)
 	iam.Put("/members/:subject/display-name", authenticator.Middleware(PermIAMAssignmentsManage), repository.UpdateAccountDisplayName)
 	iam.Get("/audit", authenticator.Middleware(PermIAMAuditRead), repository.ListAudit)
@@ -36,19 +40,20 @@ func RegisterIAM(app fiber.Router, authenticator Authenticator, repository Repos
 
 // IAMPermission is one catalog entry with its full IAM design metadata.
 type IAMPermission struct {
-	Key             string   `json:"key"`
-	Module          string   `json:"module"`
-	TitleFA         string   `json:"title_fa"`
-	TitleEN         string   `json:"title_en"`
-	Description     string   `json:"description"`
-	DescriptionFA   string   `json:"description_fa"`
-	DescriptionEN   string   `json:"description_en"`
-	Risk            string   `json:"risk"`
-	Scopes          []string `json:"scopes"`
-	Implies         []string `json:"implies"`
-	RequiresModule  string   `json:"requires_module,omitempty"`
-	SensitiveFields []string `json:"sensitive_fields,omitempty"`
-	Privileged      bool     `json:"privileged"`
+	Key                 string   `json:"key"`
+	Module              string   `json:"module"`
+	TitleFA             string   `json:"title_fa"`
+	TitleEN             string   `json:"title_en"`
+	Description         string   `json:"description"`
+	DescriptionFA       string   `json:"description_fa"`
+	DescriptionEN       string   `json:"description_en"`
+	Risk                string   `json:"risk"`
+	Scopes              []string `json:"scopes"`
+	Implies             []string `json:"implies"`
+	RequiresModule      string   `json:"requires_module,omitempty"`
+	SensitiveFields     []string `json:"sensitive_fields,omitempty"`
+	Privileged          bool     `json:"privileged"`
+	SupportsAmountLimit bool     `json:"supports_amount_limit"`
 }
 
 // IAMPermissionGroup groups catalog permissions by module.
@@ -68,10 +73,12 @@ type IAMRole struct {
 // IAMAssignment is one role grant. Scope is absent when the grant is
 // organization-wide.
 type IAMAssignment struct {
-	ID      string           `json:"id"`
-	Subject string           `json:"subject"`
-	Role    string           `json:"role"`
-	Scope   *AssignmentScope `json:"scope,omitempty"`
+	ID                  string           `json:"id"`
+	Subject             string           `json:"subject"`
+	Role                string           `json:"role"`
+	Scope               *AssignmentScope `json:"scope,omitempty"`
+	ExpiresAt           *time.Time       `json:"expires_at,omitempty"`
+	MaxAmountMinorUnits *int64           `json:"max_amount_minor_units,omitempty"`
 }
 
 type roleInput struct {
@@ -91,9 +98,18 @@ type rolePatch struct {
 }
 
 type assignmentInput struct {
-	Subject string           `json:"subject"`
-	Role    string           `json:"role"`
-	Scope   *AssignmentScope `json:"scope"`
+	Subject             string           `json:"subject"`
+	Role                string           `json:"role"`
+	Scope               *AssignmentScope `json:"scope"`
+	ExpiresAt           json.RawMessage  `json:"expires_at"`
+	MaxAmountMinorUnits json.RawMessage  `json:"max_amount_minor_units"`
+	MaxAmount           json.RawMessage  `json:"max_amount"`
+}
+
+type assignmentPatch struct {
+	ExpiresAt           json.RawMessage `json:"expires_at"`
+	MaxAmountMinorUnits json.RawMessage `json:"max_amount_minor_units"`
+	MaxAmount           json.RawMessage `json:"max_amount"`
 }
 
 // ListPermissions returns the permission catalog grouped by module and
@@ -166,19 +182,20 @@ func iamPermission(spec PermissionSpec) IAMPermission {
 		sensitive = append([]string(nil), spec.SensitiveFields...)
 	}
 	return IAMPermission{
-		Key:             string(spec.Key),
-		Module:          spec.Module,
-		TitleFA:         spec.TitleFA,
-		TitleEN:         spec.TitleEN,
-		Description:     spec.DescriptionEN,
-		DescriptionFA:   spec.DescriptionFA,
-		DescriptionEN:   spec.DescriptionEN,
-		Risk:            string(spec.Risk),
-		Scopes:          scopes,
-		Implies:         implies,
-		RequiresModule:  spec.RequiresModule,
-		SensitiveFields: sensitive,
-		Privileged:      spec.Privileged,
+		Key:                 string(spec.Key),
+		Module:              spec.Module,
+		TitleFA:             spec.TitleFA,
+		TitleEN:             spec.TitleEN,
+		Description:         spec.DescriptionEN,
+		DescriptionFA:       spec.DescriptionFA,
+		DescriptionEN:       spec.DescriptionEN,
+		Risk:                string(spec.Risk),
+		Scopes:              scopes,
+		Implies:             implies,
+		RequiresModule:      spec.RequiresModule,
+		SensitiveFields:     sensitive,
+		Privileged:          spec.Privileged,
+		SupportsAmountLimit: spec.SupportsAmountLimit,
 	}
 }
 
@@ -456,7 +473,19 @@ func (r Repository) CreateRoleAssignment(c fiber.Ctx) error {
 	if err := validateRoleScopeSupport(roles, roleKey, scopeType); err != nil {
 		return middleware.RespondFailure(c, err)
 	}
-	if err := r.requireCanGrant(c, roles, roleKey, scopeType, scopeID); err != nil {
+	_, expiresAt, err := parseOptionalTimestamp(request.ExpiresAt)
+	if err != nil {
+		return middleware.RespondFailure(c, err)
+	}
+	maxSet, maxAmount, err := parseThreeStateMaxAmount(request.MaxAmountMinorUnits, request.MaxAmount)
+	if err != nil {
+		return middleware.RespondFailure(c, err)
+	}
+	effectiveMax := maxAmount
+	if !maxSet {
+		effectiveMax = defaultMaxAmountForRole(roleKey)
+	}
+	if err := r.requireCanGrantWithLimits(c, roles, roleKey, scopeType, scopeID, expiresAt, effectiveMax); err != nil {
 		return middleware.RespondFailure(c, err)
 	}
 	if err := requirePrivilegedGrant(c, roles, roleKey); err != nil {
@@ -464,6 +493,7 @@ func (r Repository) CreateRoleAssignment(c fiber.Ctx) error {
 	}
 	entry, err := r.Store.CreateRoleAssignmentEntry(c.Context(), CreateRoleAssignmentInput{
 		Subject: subject, Role: roleKey, ScopeType: scopeType, ScopeID: scopeID,
+		ExpiresAt: expiresAt, MaxAmountMinorUnits: effectiveMax, MaxAmountSet: true,
 		ActorSubject: Subject(c),
 	})
 	if err != nil {
@@ -477,6 +507,71 @@ func (r Repository) CreateRoleAssignment(c fiber.Ctx) error {
 		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to create assignment")
 	}
 	return c.Status(fiber.StatusCreated).JSON(iamAssignment(entry))
+}
+
+// UpdateRoleAssignment updates or clears expires_at and/or
+// max_amount_minor_units on one existing role assignment.
+func (r Repository) UpdateRoleAssignment(c fiber.Ctx) error {
+	id, err := uuid.Parse(strings.TrimSpace(c.Params("id")))
+	if err != nil || id == uuid.Nil {
+		return middleware.RespondError(c, fiber.StatusNotFound, apierr.AssignmentNotFound, "assignment not found")
+	}
+	var request assignmentPatch
+	if err := c.Bind().Body(&request); err != nil {
+		return middleware.RespondError(c, fiber.StatusBadRequest, apierr.InvalidAssignment, "assignment patch body is invalid")
+	}
+	setExpires, expiresAt, err := parseOptionalTimestamp(request.ExpiresAt)
+	if err != nil {
+		return middleware.RespondFailure(c, err)
+	}
+	setMaxAmount, maxAmount, err := parseThreeStateMaxAmount(request.MaxAmountMinorUnits, request.MaxAmount)
+	if err != nil {
+		return middleware.RespondFailure(c, err)
+	}
+	if !setExpires && !setMaxAmount {
+		return middleware.RespondError(c, fiber.StatusBadRequest, apierr.InvalidAssignment, "expires_at or max_amount_minor_units is required")
+	}
+
+	assignment, err := r.Store.GetRoleAssignmentEntry(c.Context(), id)
+	switch {
+	case errors.Is(err, ErrAssignmentNotFound):
+		return middleware.RespondError(c, fiber.StatusNotFound, apierr.AssignmentNotFound, "assignment not found")
+	case err != nil:
+		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to load assignment")
+	}
+	roles, err := r.Store.ListRoleDefinitions(c.Context())
+	if err != nil {
+		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to load roles")
+	}
+	nextExpires := assignment.ExpiresAt
+	if setExpires {
+		nextExpires = expiresAt
+	}
+	nextMaxAmount := assignment.MaxAmountMinorUnits
+	if setMaxAmount {
+		nextMaxAmount = maxAmount
+	}
+	if err := r.requireCanGrantWithLimits(c, roles, assignment.Role, assignment.ScopeType, assignment.ScopeID, nextExpires, nextMaxAmount); err != nil {
+		return middleware.RespondFailure(c, err)
+	}
+	if err := requirePrivilegedGrant(c, roles, assignment.Role); err != nil {
+		return middleware.RespondFailure(c, err)
+	}
+	updated, err := r.Store.UpdateRoleAssignmentEntry(c.Context(), UpdateRoleAssignmentInput{
+		ID:                  id,
+		SetExpiresAt:        setExpires,
+		ExpiresAt:           expiresAt,
+		SetMaxAmount:        setMaxAmount,
+		MaxAmountMinorUnits: maxAmount,
+		ActorSubject:        Subject(c),
+	})
+	if err != nil {
+		if errors.Is(err, ErrAssignmentNotFound) {
+			return middleware.RespondError(c, fiber.StatusNotFound, apierr.AssignmentNotFound, "assignment not found")
+		}
+		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to update assignment")
+	}
+	return c.JSON(iamAssignment(updated))
 }
 
 // DeleteRoleAssignment revokes one grant by id. The caller must be able to grant
@@ -691,13 +786,108 @@ func validateRoleScopeSupport(roles []RoleDefinition, roleKey, scopeType string)
 // requireCanGrant enforces ADR-045 D7 for a role definition and, when
 // assigning, for one target scope.
 func (r Repository) requireCanGrant(c fiber.Ctx, roles []RoleDefinition, roleKey, scopeType, scopeID string) error {
+	_, _, _, err := r.evaluateCanGrant(c, roles, roleKey, scopeType, scopeID)
+	return err
+}
+
+// requireCanGrantWithLimits enforces ADR-045 D7 plus assignment expiry and
+// amount-limit delegation rules: a granter cannot grant a higher limit or
+// unlimited when limited, and cannot grant a later expiry or no-expiry when
+// expiring.
+func (r Repository) requireCanGrantWithLimits(c fiber.Ctx, roles []RoleDefinition, roleKey, scopeType, scopeID string, targetExpiresAt *time.Time, targetMaxAmount *int64) error {
+	activeGranter, catalog, definitions, err := r.evaluateCanGrant(c, roles, roleKey, scopeType, scopeID)
+	if err != nil {
+		return err
+	}
+	targetRole, found := findRoleDefinition(roles, roleKey)
+	if !found {
+		return &middleware.Failure{Status: fiber.StatusForbidden, Code: apierr.RoleEscalation, Message: "escalation"}
+	}
+	var parentSiteID uuid.UUID
+	if scopeType == string(ScopeLocation) && r.ScopeContainment != nil {
+		if locID, parseErr := uuid.Parse(scopeID); parseErr == nil && locID != uuid.Nil {
+			siteID, ok, lookupErr := resolveLocationSite(c.Context(), r.ScopeContainment, PrincipalFromCtx(c).OrgID.String(), locID)
+			if lookupErr != nil {
+				return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to check scope containment")
+			}
+			if ok {
+				parentSiteID = siteID
+			}
+		}
+	}
+
+	rolePermsByKey := make(map[string][]authorization.Permission, len(definitions))
+	for _, def := range definitions {
+		rolePermsByKey[def.Key] = def.Permissions
+	}
+	impliesByKey := catalogImpliesMap(catalog)
+	specs := registeredSpecsByKey()
+
+	for _, rawPerm := range targetRole.Permissions {
+		perm := CanonicalPermission(rawPerm)
+		spec := specs[perm]
+
+		hasUnlimitedExpiry := false
+		var maxGranterExpiry *time.Time
+		hasUnlimitedAmount := false
+		var maxGranterAmount *int64
+		matched := false
+
+		for _, entry := range activeGranter {
+			if !assignmentScopeCovers(entry, scopeType, scopeID, parentSiteID) {
+				continue
+			}
+			if !rolePermsGrant(impliesByKey, rolePermsByKey[entry.Role], perm) {
+				continue
+			}
+			matched = true
+			if entry.ExpiresAt == nil {
+				hasUnlimitedExpiry = true
+			} else if maxGranterExpiry == nil || entry.ExpiresAt.After(*maxGranterExpiry) {
+				t := entry.ExpiresAt.UTC()
+				maxGranterExpiry = &t
+			}
+			if entry.MaxAmountMinorUnits == nil {
+				hasUnlimitedAmount = true
+			} else if maxGranterAmount == nil || *entry.MaxAmountMinorUnits > *maxGranterAmount {
+				v := *entry.MaxAmountMinorUnits
+				maxGranterAmount = &v
+			}
+		}
+		if !matched {
+			return &middleware.Failure{Status: fiber.StatusForbidden, Code: apierr.RoleEscalation, Message: "escalation"}
+		}
+		if !hasUnlimitedExpiry {
+			if targetExpiresAt == nil || targetExpiresAt.UTC().After(*maxGranterExpiry) {
+				return &middleware.Failure{Status: fiber.StatusForbidden, Code: apierr.RoleEscalation, Message: "escalation"}
+			}
+		}
+		if spec.SupportsAmountLimit && !hasUnlimitedAmount {
+			if targetMaxAmount == nil || *targetMaxAmount > *maxGranterAmount {
+				return &middleware.Failure{Status: fiber.StatusForbidden, Code: apierr.RoleEscalation, Message: "escalation"}
+			}
+		}
+	}
+	return nil
+}
+
+func (r Repository) evaluateCanGrant(c fiber.Ctx, roles []RoleDefinition, roleKey, scopeType, scopeID string) ([]AssignmentEntry, *authorization.Catalog, []authorization.RoleDef, error) {
 	principal := PrincipalFromCtx(c)
 	assignments, err := r.Store.ListRoleAssignmentEntries(c.Context(), principal.Subject)
 	if err != nil {
-		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to check role escalation")
+		return nil, nil, nil, apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to check role escalation")
 	}
+	now := time.Now().UTC()
+	if pg, ok := r.Store.(*PostgresAccessStore); ok {
+		now = pg.now()
+	}
+	active := make([]AssignmentEntry, 0, len(assignments))
 	granted := make([]authorization.Assignment, 0, len(assignments))
 	for _, entry := range assignments {
+		if entry.ExpiresAt != nil && !entry.ExpiresAt.After(now) {
+			continue
+		}
+		active = append(active, entry)
 		granted = append(granted, authorization.Assignment{
 			OrgID: principal.OrgID.String(), Subject: entry.Subject, RoleKey: entry.Role,
 			Scope: authorization.Scope{Type: entry.ScopeType, ID: entry.ScopeID},
@@ -705,7 +895,7 @@ func (r Repository) requireCanGrant(c fiber.Ctx, roles []RoleDefinition, roleKey
 	}
 	catalog, err := NewCatalog()
 	if err != nil {
-		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to load permission catalog")
+		return nil, nil, nil, apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to load permission catalog")
 	}
 	definitions := make([]authorization.RoleDef, 0, len(roles))
 	for _, role := range roles {
@@ -719,12 +909,41 @@ func (r Repository) requireCanGrant(c fiber.Ctx, roles []RoleDefinition, roleKey
 	}
 	allowed, err := canGrantWithScopes(c.Context(), catalog, granted, definitions, target, r.ScopeContainment)
 	if err != nil {
-		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to check scope containment")
+		return nil, nil, nil, apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to check scope containment")
 	}
 	if !allowed {
-		return &middleware.Failure{Status: fiber.StatusForbidden, Code: apierr.RoleEscalation, Message: "escalation"}
+		return nil, nil, nil, &middleware.Failure{Status: fiber.StatusForbidden, Code: apierr.RoleEscalation, Message: "escalation"}
 	}
-	return nil
+	return active, catalog, definitions, nil
+}
+
+func assignmentScopeCovers(entry AssignmentEntry, targetType, targetID string, parentSiteID uuid.UUID) bool {
+	if entry.ScopeType == "" {
+		return true
+	}
+	if targetType == "" {
+		return false
+	}
+	if entry.ScopeType == targetType && entry.ScopeID == targetID {
+		return true
+	}
+	return targetType == string(ScopeLocation) && parentSiteID != uuid.Nil &&
+		entry.ScopeType == string(ScopeSite) && entry.ScopeID == parentSiteID.String()
+}
+
+func rolePermsGrant(impliesByKey map[authorization.Permission][]authorization.Permission, perms []authorization.Permission, target authorization.Permission) bool {
+	for _, p := range perms {
+		canonical := CanonicalPermission(p)
+		if canonical == target {
+			return true
+		}
+		for _, implied := range impliesByKey[canonical] {
+			if CanonicalPermission(implied) == target {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // privilegedPermission reports whether holding permission alone makes a role
@@ -785,11 +1004,81 @@ func iamRole(role RoleDefinition) IAMRole {
 }
 
 func iamAssignment(entry AssignmentEntry) IAMAssignment {
-	result := IAMAssignment{ID: entry.ID.String(), Subject: entry.Subject, Role: entry.Role}
+	result := IAMAssignment{
+		ID:                  entry.ID.String(),
+		Subject:             entry.Subject,
+		Role:                entry.Role,
+		ExpiresAt:           entry.ExpiresAt,
+		MaxAmountMinorUnits: entry.MaxAmountMinorUnits,
+	}
 	if entry.ScopeType != "" {
 		result.Scope = &AssignmentScope{Type: entry.ScopeType, ID: entry.ScopeID}
 	}
 	return result
+}
+
+func parseOptionalTimestamp(raw json.RawMessage) (bool, *time.Time, error) {
+	trimmed := bytes.TrimSpace(raw)
+	if len(trimmed) == 0 {
+		return false, nil, nil
+	}
+	if bytes.Equal(trimmed, []byte("null")) {
+		return true, nil, nil
+	}
+	var s string
+	if err := json.Unmarshal(trimmed, &s); err != nil {
+		return false, nil, &middleware.Failure{Status: fiber.StatusBadRequest, Code: apierr.InvalidAssignment, Message: "expires_at must be an RFC3339 timestamp or null"}
+	}
+	s = strings.TrimSpace(s)
+	if s == "" {
+		return true, nil, nil
+	}
+	parsed, err := time.Parse(time.RFC3339Nano, s)
+	if err != nil {
+		return false, nil, &middleware.Failure{Status: fiber.StatusBadRequest, Code: apierr.InvalidAssignment, Message: "expires_at must be an RFC3339 timestamp or null"}
+	}
+	u := parsed.UTC()
+	return true, &u, nil
+}
+
+func parseThreeStateMaxAmount(rawPrimary, rawAlias json.RawMessage) (bool, *int64, error) {
+	setPrimary, valPrimary, err := parseOneMaxAmount(rawPrimary)
+	if err != nil {
+		return false, nil, err
+	}
+	setAlias, valAlias, err := parseOneMaxAmount(rawAlias)
+	if err != nil {
+		return false, nil, err
+	}
+	if setPrimary && setAlias {
+		if (valPrimary == nil) != (valAlias == nil) || (valPrimary != nil && *valPrimary != *valAlias) {
+			return false, nil, &middleware.Failure{Status: fiber.StatusBadRequest, Code: apierr.InvalidAssignment, Message: "max_amount_minor_units and max_amount cannot conflict"}
+		}
+	}
+	if setPrimary {
+		return true, valPrimary, nil
+	}
+	if setAlias {
+		return true, valAlias, nil
+	}
+	return false, nil, nil
+}
+
+func parseOneMaxAmount(raw json.RawMessage) (bool, *int64, error) {
+	trimmed := bytes.TrimSpace(raw)
+	if len(trimmed) == 0 {
+		return false, nil, nil
+	}
+	if bytes.Equal(trimmed, []byte("null")) {
+		return true, nil, nil
+	}
+	var v int64
+	dec := json.NewDecoder(bytes.NewReader(trimmed))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&v); err != nil || dec.More() || v < 0 {
+		return false, nil, &middleware.Failure{Status: fiber.StatusBadRequest, Code: apierr.InvalidAssignment, Message: "max_amount_minor_units must be a non-negative integer or null"}
+	}
+	return true, &v, nil
 }
 
 func permissionsToStrings(permissions []authorization.Permission) []string {

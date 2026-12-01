@@ -19,11 +19,20 @@ import (
 type PostgresAccessStore struct {
 	db      *sql.DB
 	queries *sqlcgen.Queries
+	// Now returns the clock for active-role checks. Nil uses time.Now.
+	Now func() time.Time
 	// limits refuses a grant that takes a seat the plan has no room for. nil
 	// admits every grant; the production wiring always sets it (WithLimits).
 	limits planlimits.Limits
 	// seatGate keeps waiters of the invitation seat lock off the connection pool.
 	seatGate seatGate
+}
+
+func (s *PostgresAccessStore) now() time.Time {
+	if s != nil && s.Now != nil {
+		return s.Now().UTC()
+	}
+	return time.Now().UTC()
 }
 
 func NewPostgresAccessStore(db *sql.DB) *PostgresAccessStore {
@@ -44,7 +53,7 @@ func orgArg(ctx context.Context) uuid.UUID {
 }
 
 func (s *PostgresAccessStore) Roles(ctx context.Context, subject string) ([]authorization.Role, error) {
-	rows, err := s.queries.ListRoles(ctx, sqlcgen.ListRolesParams{Subject: subject, OrgID: orgArg(ctx)})
+	rows, err := s.queries.ListRoles(ctx, sqlcgen.ListRolesParams{Subject: subject, OrgID: orgArg(ctx), Column3: s.now()})
 	if err != nil {
 		return nil, err
 	}
@@ -135,7 +144,7 @@ func (s *PostgresAccessStore) SubjectsMatching(ctx context.Context, pattern stri
 
 // SubjectIsAdmin reports whether the subject holds an Admin or Developer role.
 func (s *PostgresAccessStore) SubjectIsAdmin(ctx context.Context, subject string) (bool, error) {
-	return s.queries.AccessSubjectIsAdmin(ctx, sqlcgen.AccessSubjectIsAdminParams{Subject: subject, OrgID: orgArg(ctx)})
+	return s.queries.AccessSubjectIsAdmin(ctx, sqlcgen.AccessSubjectIsAdminParams{Subject: subject, OrgID: orgArg(ctx), Column3: s.now()})
 }
 
 // UpdateDisplayName renames an existing access subject and reports whether one

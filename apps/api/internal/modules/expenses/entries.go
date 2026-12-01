@@ -425,6 +425,15 @@ func (h Handler) createEntry(c fiber.Ctx) error {
 	if err := h.validateOwnerEntryParty(c.Context(), category.Nature, personID, counterpartyID); err != nil {
 		return err
 	}
+	entryScopes := collectSiteScopes(siteID, allocs, lines)
+	if err := requireEntryWriteAmountLimitScopes(c, entryScopes, "", true, minorUnits); err != nil {
+		return respondAmountLimit(c, err)
+	}
+	if immediatePayment != nil {
+		if err := requireImmediatePaymentAmountLimit(c, uuidText(immediatePayment.SiteID), immediatePayment.AmountMinorUnits); err != nil {
+			return respondAmountLimit(c, err)
+		}
+	}
 
 	entryID := uuid.New()
 	if err := h.Store.InsertEntry(c.Context(), EntryInsert{
@@ -924,6 +933,14 @@ func (h Handler) updateEntry(c fiber.Ctx) error {
 				return err
 			}
 		}
+	}
+
+	effectiveScopes := collectSiteScopes(parseUUIDPtr(effectiveSitePtr), allocs, lines)
+	if !sameOptionalUUID(current.SiteID, effectiveSitePtr) && current.SiteID != nil && *current.SiteID != "" {
+		effectiveScopes = append(effectiveScopes, identity.SiteScope(*current.SiteID))
+	}
+	if err := requireEntryWriteAmountLimitScopes(c, effectiveScopes, current.UploaderSubject, false, minorUnits); err != nil {
+		return respondAmountLimit(c, err)
 	}
 
 	if err := h.Store.UpdateEntry(c.Context(), EntryUpdate{

@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math/big"
 	"net/http"
 	"net/url"
 	"strings"
@@ -115,6 +116,51 @@ func (c *HTTPClient) Check(ctx context.Context, principal authorization.Principa
 		return authorization.Decision{}, err
 	}
 	return authorization.Decision{Allowed: response.Allowed, Reason: response.Reason}, nil
+}
+
+// ResolveMaxAmountLimit resolves the effective amount limit through the
+// identity service's internal API.
+func (c *HTTPClient) ResolveMaxAmountLimit(ctx context.Context, principal authorization.Principal, permission authorization.Permission, resource authorization.Resource) (bool, bool, *big.Int, error) {
+	orgID, ok := tenancy.OrgFrom(ctx)
+	if !ok {
+		return false, false, nil, tenancy.ErrOrgRequired
+	}
+	if principal.OrgID != "" && principal.OrgID != orgID.String() {
+		return false, false, nil, nil
+	}
+	scopes := make([]struct {
+		Type string `json:"type"`
+		ID   string `json:"id"`
+	}, 0, len(resource.Scopes))
+	for _, scope := range resource.Scopes {
+		scopes = append(scopes, struct {
+			Type string `json:"type"`
+			ID   string `json:"id"`
+		}{Type: scope.Type, ID: scope.ID})
+	}
+	body := struct {
+		Subject    string `json:"subject"`
+		Permission string `json:"permission"`
+		Scopes     []struct {
+			Type string `json:"type"`
+			ID   string `json:"id"`
+		} `json:"scopes"`
+	}{Subject: principal.Subject, Permission: string(permission), Scopes: scopes}
+	var response struct {
+		Allowed         bool    `json:"allowed"`
+		Unlimited       bool    `json:"unlimited"`
+		LimitMinorUnits *string `json:"limit_minor_units"`
+	}
+	if err := c.do(ctx, http.MethodPost, "/internal/identity/v1/amount-limit", nil, body, &response, true); err != nil {
+		return false, false, nil, err
+	}
+	var limit *big.Int
+	if response.LimitMinorUnits != nil {
+		if parsed, ok := new(big.Int).SetString(strings.TrimSpace(*response.LimitMinorUnits), 10); ok {
+			limit = parsed
+		}
+	}
+	return response.Allowed, response.Unlimited, limit, nil
 }
 
 // AllowedScopes lists the scopes where a principal holds a permission through

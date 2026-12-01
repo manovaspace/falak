@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"crypto/subtle"
+	"math/big"
 	"strings"
 
 	"github.com/gofiber/fiber/v3"
@@ -40,6 +41,7 @@ func (h InternalHandler) Register(app fiber.Router, token string) {
 	group := app.Group("/internal/identity/v1", internalTokenMiddleware(token), internalOrgMiddleware())
 	group.Get("/roles", h.roles)
 	group.Post("/check", h.check)
+	group.Post("/amount-limit", h.amountLimit)
 	group.Post("/allowed-scopes", h.allowedScopes)
 	group.Get("/display-name", h.displayName)
 	group.Put("/display-name", h.setDisplayName)
@@ -90,6 +92,71 @@ func (h InternalHandler) check(c fiber.Ctx) error {
 		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to check identity access")
 	}
 	return c.JSON(fiber.Map{"allowed": decision.Allowed, "reason": decision.Reason})
+}
+
+func (h InternalHandler) amountLimit(c fiber.Ctx) error {
+	var request struct {
+		Subject    string `json:"subject"`
+		Permission string `json:"permission"`
+		Scopes     []struct {
+			Type string `json:"type"`
+			ID   string `json:"id"`
+		} `json:"scopes"`
+	}
+	if err := c.Bind().Body(&request); err != nil {
+		return apierr.New(fiber.StatusBadRequest, apierr.InvalidBody, "invalid amount-limit body")
+	}
+	subject := strings.TrimSpace(request.Subject)
+	if subject == "" || len(subject) > 128 {
+		return apierr.New(fiber.StatusBadRequest, apierr.InvalidSubject, "subject is required and must be at most 128 characters")
+	}
+	permission := authorization.Permission(strings.TrimSpace(request.Permission))
+	if permission == "" {
+		return apierr.New(fiber.StatusBadRequest, apierr.PermissionRequired, "permission is required")
+	}
+	if len(request.Scopes) > 32 {
+		return apierr.New(fiber.StatusBadRequest, apierr.TooManyScopes, "scopes must contain at most 32 entries")
+	}
+	resource := authorization.Resource{OrgID: tenancy.MustOrg(c.Context()).String()}
+	for _, scope := range request.Scopes {
+		if scope.Type == "" || len(scope.Type) > 64 {
+			return apierr.New(fiber.StatusBadRequest, apierr.ScopeTypeRequired, "scope type is required and must be at most 64 characters")
+		}
+		if scope.ID == "" || len(scope.ID) > 128 {
+			return apierr.New(fiber.StatusBadRequest, apierr.ScopeIDRequired, "scope id is required and must be at most 128 characters")
+		}
+		resource.Scopes = append(resource.Scopes, authorization.Scope{Type: scope.Type, ID: scope.ID})
+	}
+	if h.Authorizer == nil {
+		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "authorization is not configured")
+	}
+	principal := authorization.Principal{Subject: subject, OrgID: resource.OrgID}
+	var (
+		allowed   bool
+		unlimited bool
+		limit     *big.Int
+		err       error
+	)
+	if resolver, ok := h.Authorizer.(AmountLimitResolver); ok {
+		allowed, unlimited, limit, err = resolver.ResolveMaxAmountLimit(c.Context(), principal, permission, resource)
+	} else {
+		var decision authorization.Decision
+		decision, err = h.Authorizer.Check(c.Context(), principal, permission, resource)
+		allowed, unlimited = decision.Allowed, true
+	}
+	if err != nil {
+		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to check amount limit")
+	}
+	var limitStr *string
+	if limit != nil {
+		s := limit.String()
+		limitStr = &s
+	}
+	return c.JSON(fiber.Map{
+		"allowed":           allowed,
+		"unlimited":         unlimited,
+		"limit_minor_units": limitStr,
+	})
 }
 
 // allowedScopes lists the locations where a subject holds a permission. It is
