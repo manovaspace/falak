@@ -1,5 +1,47 @@
 # Changelog
 
+## [0.40.0](https://github.com/manovaspace/falak/compare/v0.39.0...v0.40.0) (2026-12-01)
+
+
+### ⚠ BREAKING CHANGES
+
+* **iam:** remove the legacy admin user routes
+
+### Features
+
+* **finance:** categories with ten closed natures, field toggles and restaurant template ([#517](https://github.com/manovaspace/falak/issues/517)) ([d8d689c](https://github.com/manovaspace/falak/commit/d8d689cb3e21bf6f4c9dffbf30f79fd792c01e8e)), closes [#490](https://github.com/manovaspace/falak/issues/490)
+* **finance:** derived current account per party and owner-party rule ([#550](https://github.com/manovaspace/falak/issues/550)) ([20e47ed](https://github.com/manovaspace/falak/commit/20e47ed99d8555c5d4d44dbc14e6ee67e6dc774b)), closes [#496](https://github.com/manovaspace/falak/issues/496)
+* **finance:** multi-bill payments, allocations and account balances ([#523](https://github.com/manovaspace/falak/issues/523)) ([05560d7](https://github.com/manovaspace/falak/commit/05560d7dff10fbe4479ce8490333a2aaddf85818)), closes [#494](https://github.com/manovaspace/falak/issues/494)
+* **finance:** multi-file captioned attachments and no-receipt labelling ([#549](https://github.com/manovaspace/falak/issues/549)) ([3b192d8](https://github.com/manovaspace/falak/commit/3b192d88870a5680dabdb0cf75f018bdc2b37133)), closes [#495](https://github.com/manovaspace/falak/issues/495)
+* **finance:** server drafts for expenses ([ebd08d7](https://github.com/manovaspace/falak/commit/ebd08d7abfda0939fc12c15443df366be13492d5))
+* **finance:** server drafts for expenses ([c96c10f](https://github.com/manovaspace/falak/commit/c96c10f27b3a5f06096c017ec8814a6f6a8c24f2))
+* **finance:** site on expenses and payments with site-scoped access ([5f94c5b](https://github.com/manovaspace/falak/commit/5f94c5b1aa020d0a5149f04b281361e8f3fc38e6))
+* **finance:** site on expenses and payments with site-scoped access ([1794408](https://github.com/manovaspace/falak/commit/17944082928212be0fb5c39e2df7793bd0addb2e))
+* **finance:** typed money accounts with site scope and holder parties ([#519](https://github.com/manovaspace/falak/issues/519)) ([d08eeca](https://github.com/manovaspace/falak/commit/d08eeca7497a42e6399c740583d6e1e1546f7c49)), closes [#492](https://github.com/manovaspace/falak/issues/492)
+* **finance:** unified entries, transfers and site allocations ([#520](https://github.com/manovaspace/falak/issues/520)) ([0e543da](https://github.com/manovaspace/falak/commit/0e543daca985a0bca3aed30a3d748b955b9f821f)), closes [#493](https://github.com/manovaspace/falak/issues/493)
+* **finance:** valuation snapshot in USD and 18k gold with platform rate feed ([#551](https://github.com/manovaspace/falak/issues/551)) ([62e83bf](https://github.com/manovaspace/falak/commit/62e83bf359a6690b0fdbbde966b896d1cc746a1a)), closes [#497](https://github.com/manovaspace/falak/issues/497)
+* **iam:** restaurant role templates and role cloning ([e0a088f](https://github.com/manovaspace/falak/commit/e0a088fc695230fd1af0db612a737adcb9efa54d))
+* **iam:** restaurant role templates and role cloning ([9e09d38](https://github.com/manovaspace/falak/commit/9e09d38b8060928a70b911422a2a6ad376a7f020))
+* **iam:** site scope with containment ([212fb48](https://github.com/manovaspace/falak/commit/212fb48d38c0e52ec089fe23816bc07b25da68f5))
+* **iam:** site scope with containment ([b54d76d](https://github.com/manovaspace/falak/commit/b54d76d68c506942fc4ca3c079c6bad7301c0d1d))
+* **parties:** core party directory, invitation links and payment details ([#518](https://github.com/manovaspace/falak/issues/518)) ([76f0a90](https://github.com/manovaspace/falak/commit/76f0a9052ce1f412760444f6c1607485083195ca)), closes [#491](https://github.com/manovaspace/falak/issues/491)
+* **platform:** shared refs package and Describer.DescribeMany port ([#515](https://github.com/manovaspace/falak/issues/515)) ([17a1a7b](https://github.com/manovaspace/falak/commit/17a1a7b17ddf72d8dd8c3285f360a1391aca433f)), closes [#487](https://github.com/manovaspace/falak/issues/487)
+* **revisions:** Recorder helper and per-entity edit, void and immutability rules ([#516](https://github.com/manovaspace/falak/issues/516)) ([054da28](https://github.com/manovaspace/falak/commit/054da2878798f0682a45ae0385d230957e0bbead)), closes [#488](https://github.com/manovaspace/falak/issues/488)
+
+
+### Bug Fixes
+
+* **api:** make the M0 database tests pass and let custom roles authorize ([#512](https://github.com/manovaspace/falak/issues/512)) ([8242b5c](https://github.com/manovaspace/falak/commit/8242b5c4aa171619b61dd8a4d28472402473f505))
+* **api:** run the site migrations as a non-superuser owner ([#513](https://github.com/manovaspace/falak/issues/513)) ([6d45f1e](https://github.com/manovaspace/falak/commit/6d45f1e24e7735ed26479d19b0abd2befbfc9de0))
+* **identity:** include custom roles in the session ([#514](https://github.com/manovaspace/falak/issues/514)) ([2814d71](https://github.com/manovaspace/falak/commit/2814d716d051212e09dccc258e5cfc66bda0d2a6))
+* **web:** capture real Asia/Tehran purchase and payment times with WheelDateTimePicker ([68bc9ad](https://github.com/manovaspace/falak/commit/68bc9aded35a82ba07beeb3cf2b7aea657203b44))
+* **web:** capture real Asia/Tehran purchase and payment times with WheelDateTimePicker ([36efc65](https://github.com/manovaspace/falak/commit/36efc65ebffd3ca8b7edd2464667f93ef291893f))
+
+
+### Code Refactoring
+
+* **iam:** remove the legacy admin user routes ([777a5a4](https://github.com/manovaspace/falak/commit/777a5a43fd93352132d99e8c8c9b470beb0dd0a6))
+
 ## [0.39.0](https://github.com/manovaspace/falak/compare/v0.38.0...v0.39.0) (2026-11-29)
 
 
