@@ -1133,6 +1133,10 @@ paths:
         - name: source_module
           in: query
           schema: { type: string }
+        - name: has_receipt
+          in: query
+          description: Filter by presence of at least one non-removed kind=receipt attachment
+          schema: { type: boolean }
         - $ref: "#/components/parameters/From"
         - $ref: "#/components/parameters/To"
       responses:
@@ -1237,6 +1241,78 @@ paths:
         "403": { $ref: "#/components/responses/ApiError", description: Missing void/transfer permission or period closed }
         "404": { $ref: "#/components/responses/ApiError", description: Entry not found }
         "409": { $ref: "#/components/responses/ApiError", description: Entry already voided, has active payments, or version conflict }
+  /api/v1/entries/{id}/attachments:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: addEntryAttachment
+      summary: Attach a file to a money entry (max 20 non-removed per entry; does not bump entry version)
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema: { $ref: "#/components/schemas/AttachmentMultipartInput" }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "201":
+          description: Attachment created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Attachment" }
+        "400": { $ref: "#/components/responses/ApiError", description: Invalid file, hidden attachment toggle, or sha256 mismatch }
+        "403": { $ref: "#/components/responses/ApiError", description: Missing permission, site scope, closed period, or storage limit reached }
+        "404": { $ref: "#/components/responses/ApiError", description: Entry not found }
+        "409": { $ref: "#/components/responses/ApiError", description: Entry is voided or attachment limit reached }
+        "413": { $ref: "#/components/responses/ApiError", description: File too large }
+        "415": { $ref: "#/components/responses/ApiError", description: Unsupported file type }
+  /api/v1/entries/{id}/attachments/{attachmentId}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: attachmentId, in: path, required: true, schema: { type: string, format: uuid } }
+    patch:
+      operationId: updateEntryAttachment
+      summary: Update caption, kind, or position of an entry attachment (does not create a revision)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AttachmentUpdateInput" }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: Updated attachment
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Attachment" }
+        "400": { $ref: "#/components/responses/ApiError", description: Invalid ID or body }
+        "403": { $ref: "#/components/responses/ApiError", description: Missing permission or closed period }
+        "404": { $ref: "#/components/responses/ApiError", description: Entry or attachment not found }
+        "409": { $ref: "#/components/responses/ApiError", description: Entry is voided }
+    delete:
+      operationId: deleteEntryAttachment
+      summary: Soft-remove an attachment from a posted entry (retains stored file for audit/storage metering)
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "204": { description: Attachment soft-removed }
+        "403": { $ref: "#/components/responses/ApiError", description: Missing permission or closed period }
+        "404": { $ref: "#/components/responses/ApiError", description: Entry or attachment not found }
+        "409": { $ref: "#/components/responses/ApiError", description: Entry is voided }
+  /api/v1/entries/{id}/attachments/{attachmentId}/file:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: attachmentId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: downloadEntryAttachment
+      summary: Download one attachment file from a money entry
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: Attachment bytes
+          content:
+            application/octet-stream:
+              schema: { type: string, format: binary }
+        "403": { $ref: "#/components/responses/ApiError", description: Missing read permission }
+        "404": { $ref: "#/components/responses/ApiError", description: Entry or attachment not found }
   /api/v1/transfers:
     post:
       operationId: createTransfer
@@ -1579,6 +1655,76 @@ paths:
               schema: { type: string, format: binary }
         "403": { $ref: "#/components/responses/ApiError", description: Forbidden for non-author without finance.entries.read }
         "404": { $ref: "#/components/responses/ApiError", description: Draft or file not found }
+  /api/v1/expenses/drafts/{id}/attachments:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: addExpenseDraftAttachment
+      summary: Attach a file to an expense draft (max 20 non-removed per draft)
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema: { $ref: "#/components/schemas/AttachmentMultipartInput" }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "201":
+          description: Attachment created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Attachment" }
+        "400": { $ref: "#/components/responses/ApiError", description: Invalid file, hidden attachment toggle, or sha256 mismatch }
+        "403": { $ref: "#/components/responses/ApiError", description: Forbidden for non-author or storage limit reached }
+        "404": { $ref: "#/components/responses/ApiError", description: Draft not found }
+        "409": { $ref: "#/components/responses/ApiError", description: Attachment limit reached }
+        "413": { $ref: "#/components/responses/ApiError", description: File too large }
+        "415": { $ref: "#/components/responses/ApiError", description: Unsupported file type }
+  /api/v1/expenses/drafts/{id}/attachments/{attachmentId}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: attachmentId, in: path, required: true, schema: { type: string, format: uuid } }
+    patch:
+      operationId: updateExpenseDraftAttachment
+      summary: Update caption, kind, or position of an expense draft attachment
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AttachmentUpdateInput" }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: Updated attachment
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Attachment" }
+        "400": { $ref: "#/components/responses/ApiError", description: Invalid ID or body }
+        "403": { $ref: "#/components/responses/ApiError", description: Forbidden for non-author without finance.entries.write }
+        "404": { $ref: "#/components/responses/ApiError", description: Draft or attachment not found }
+    delete:
+      operationId: deleteExpenseDraftAttachment
+      summary: Hard-delete an attachment from an expense draft and best-effort delete its stored object
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "204": { description: Draft attachment deleted }
+        "403": { $ref: "#/components/responses/ApiError", description: Forbidden for non-author without finance.entries.write }
+        "404": { $ref: "#/components/responses/ApiError", description: Draft or attachment not found }
+  /api/v1/expenses/drafts/{id}/attachments/{attachmentId}/file:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: attachmentId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: downloadExpenseDraftAttachment
+      summary: Download one attachment file from an expense draft
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: Draft attachment bytes
+          content:
+            application/octet-stream:
+              schema: { type: string, format: binary }
+        "403": { $ref: "#/components/responses/ApiError", description: Forbidden for non-author without finance.entries.read }
+        "404": { $ref: "#/components/responses/ApiError", description: Draft or attachment not found }
   /api/v1/expenses/drafts/{id}/post:
     parameters:
       - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
@@ -4052,7 +4198,8 @@ components:
             access_not_assigned, account_fields_required, account_invalid_account_ref,
             account_invalid_holder_subject, account_not_found, account_rename_forbidden, account_unavailable,
             admin_assignment_forbidden, admin_role_forbidden, asset_required, asset_too_large,
-            assignment_not_found, authentication_required, branding_asset_not_found, category_inactive,
+            assignment_not_found, attachment_checksum_mismatch, attachment_limit_reached,
+            attachment_not_found, authentication_required, branding_asset_not_found, category_inactive,
             category_not_found, color_low_contrast, conflict, current_password_invalid, date_range_required,
             display_name_required, duplicate_code, entry_allocation_invalid, entry_transfer_invalid,
             entry_type_immutable, entry_type_not_allowed, entry_use_transfers, expense_category_exists, expense_category_id_required,
@@ -4412,7 +4559,7 @@ components:
         unpaid_count: { type: integer, minimum: 0, description: Expenses whose remaining amount is above zero }
     Expense:
       type: object
-      required: [id, version, category_id, category_name_fa, category_name_en, currency_code, currency_label, denomination, entered_amount, amount_minor_units, due_on, account_id, account_name, provider_id, provider_name, paid_entered_amount, paid_minor_units, remaining_entered_amount, remaining_minor_units, status, is_overdue, purchase_at, uploader_subject, uploader_name, original_filename, media_type, file_size, created_at]
+      required: [id, version, category_id, category_name_fa, category_name_en, currency_code, currency_label, denomination, entered_amount, amount_minor_units, due_on, account_id, account_name, provider_id, provider_name, paid_entered_amount, paid_minor_units, remaining_entered_amount, remaining_minor_units, status, is_overdue, purchase_at, uploader_subject, uploader_name, original_filename, media_type, file_size, attachment_count, has_receipt, created_at]
       properties:
         id: { type: string, format: uuid }
         version: { type: integer, minimum: 1, description: "Revision number of the latest revision; send it back as expected_version to refuse a stale edit" }
@@ -4445,9 +4592,12 @@ components:
         purchase_at: { type: string, format: date-time }
         uploader_subject: { type: string }
         uploader_name: { type: string, description: Current display name of the uploader; empty when unset }
-        original_filename: { type: [string, "null"], description: Null when the expense has no photo }
+        original_filename: { type: [string, "null"], description: Null when the expense has no attachment }
         media_type: { type: [string, "null"] }
         file_size: { type: [integer, "null"], minimum: 0 }
+        attachments: { type: array, items: { $ref: "#/components/schemas/Attachment" }, description: "Ordered non-removed attachments; omitted from list rows" }
+        attachment_count: { type: integer, minimum: 0 }
+        has_receipt: { type: boolean }
         created_at: { type: string, format: date-time }
         extras: { type: object, additionalProperties: true, description: Optional fields configured for the organization }
         lines: { type: array, items: { $ref: "#/components/schemas/ExpenseLine" }, description: "Relational line items; empty unless the organization enables expense_lines_enabled" }
@@ -4482,7 +4632,7 @@ components:
         basis_points: { type: integer, minimum: 1, maximum: 10000 }
     Entry:
       type: object
-      required: [id, type, version, status, payment_status, record_status, currency_code, currency_label, denomination_code, entered_amount, amount_minor_units, amount_paid_units, amount_remaining_units, occurred_at, purchase_at, recorded_by_subject, recorded_by_name, uploader_subject, uploader_name, recorded_at, created_at]
+      required: [id, type, version, status, payment_status, record_status, currency_code, currency_label, denomination_code, entered_amount, amount_minor_units, amount_paid_units, amount_remaining_units, occurred_at, purchase_at, recorded_by_subject, recorded_by_name, uploader_subject, uploader_name, attachment_count, has_receipt, recorded_at, created_at]
       properties:
         id: { type: string, format: uuid }
         type: { $ref: "#/components/schemas/EntryType" }
@@ -4538,6 +4688,9 @@ components:
         original_filename: { type: [string, "null"] }
         media_type: { type: [string, "null"] }
         file_size: { type: [integer, "null"] }
+        attachments: { type: array, items: { $ref: "#/components/schemas/Attachment" }, description: "Ordered non-removed attachments; omitted from list rows" }
+        attachment_count: { type: integer, minimum: 0 }
+        has_receipt: { type: boolean }
         recorded_at: { type: string, format: date-time }
         created_at: { type: string, format: date-time }
         voided_at: { type: [string, "null"], format: date-time }
@@ -4872,7 +5025,7 @@ components:
         total: { type: integer, minimum: 0 }
     ExpenseDraft:
       type: object
-      required: [id, record_status, category_id, category_name_fa, category_name_en, currency_code, currency_label, denomination, entered_amount, amount_minor_units, due_on, account_id, account_name, provider_id, provider_name, paid_all, step, purchase_at, uploader_subject, uploader_name, original_filename, media_type, file_size, stale, is_older_than_30_days, created_at, updated_at]
+      required: [id, record_status, category_id, category_name_fa, category_name_en, currency_code, currency_label, denomination, entered_amount, amount_minor_units, due_on, account_id, account_name, provider_id, provider_name, paid_all, step, purchase_at, uploader_subject, uploader_name, original_filename, media_type, file_size, attachments, attachment_count, has_receipt, stale, is_older_than_30_days, created_at, updated_at]
       properties:
         id: { type: string, format: uuid }
         record_status: { type: string, enum: [draft] }
@@ -4907,6 +5060,9 @@ components:
         original_filename: { type: [string, "null"] }
         media_type: { type: [string, "null"] }
         file_size: { type: [integer, "null"], minimum: 0 }
+        attachments: { type: array, items: { $ref: "#/components/schemas/Attachment" } }
+        attachment_count: { type: integer, minimum: 0 }
+        has_receipt: { type: boolean }
         stale: { type: boolean }
         is_older_than_30_days: { type: boolean }
         created_at: { type: string, format: date-time }
@@ -4964,6 +5120,37 @@ components:
         lines: { type: string }
         remove_file: { type: boolean }
         file: { type: string, format: binary }
+    Attachment:
+      type: object
+      required: [id, owner_type, owner_id, kind, caption, original_filename, media_type, size_bytes, sha256, position, created_at, created_by_subject]
+      properties:
+        id: { type: string, format: uuid }
+        owner_type: { type: string, enum: [entry] }
+        owner_id: { type: string, format: uuid }
+        kind: { type: string, enum: [receipt, other] }
+        caption: { type: [string, "null"], maxLength: 500 }
+        original_filename: { type: string }
+        media_type: { type: string }
+        size_bytes: { type: integer, format: int64, minimum: 1 }
+        sha256: { type: [string, "null"], pattern: "^[0-9a-f]{64}$" }
+        position: { type: integer }
+        created_at: { type: string, format: date-time }
+        created_by_subject: { type: string }
+    AttachmentUpdateInput:
+      type: object
+      properties:
+        caption: { type: [string, "null"], maxLength: 500 }
+        kind: { type: string, enum: [receipt, other] }
+        position: { type: integer }
+    AttachmentMultipartInput:
+      type: object
+      required: [file]
+      properties:
+        file: { type: string, format: binary }
+        caption: { type: string, maxLength: 500 }
+        kind: { type: string, enum: [receipt, other], default: receipt }
+        position: { type: integer, default: 0 }
+        sha256: { type: string, pattern: "^[0-9a-fA-F]{64}$" }
     ExpenseDraftPostInput:
       allOf:
         - $ref: "#/components/schemas/ExpenseDraftInput"

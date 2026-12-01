@@ -19,7 +19,7 @@ import (
 
 const draftStaleAge = 30 * 24 * time.Hour
 
-const draftSelect = `SELECT r.id,r.record_status,r.title,r.category_id::text,c.name_fa,c.name_en,r.currency_code,r.denomination_code,r.entered_amount::text,r.amount_minor_units::text,r.quantity::text,r.quantity_unit,r.notes,r.purchase_at,r.due_on::text,r.account_id::text,CASE WHEN NULLIF(btrim(pa.holder_name),'') IS NOT NULL AND NULLIF(btrim(pa.bank_name),'') IS NOT NULL THEN pa.holder_name||' — '||pa.bank_name ELSE NULLIF(btrim(pa.label),'') END,r.provider_id::text,rc.name,r.site_id::text,r.draft_paid_amount::text,r.draft_payment_method,r.draft_paid_at,r.draft_paid_all,r.draft_step,r.uploader_subject,''::text,r.original_filename,r.media_type,r.file_size,r.object_key,r.extras,r.created_at,r.updated_at FROM expenses.expenses r LEFT JOIN expenses.expense_categories c ON c.org_id=r.org_id AND c.id=r.category_id` + expenseReferenceJoins
+const draftSelect = `SELECT r.id,r.record_status,r.title,r.category_id::text,c.name_fa,c.name_en,r.currency_code,r.denomination_code,r.entered_amount::text,r.amount_minor_units::text,r.quantity::text,r.quantity_unit,r.notes,r.purchase_at,r.due_on::text,r.account_id::text,CASE WHEN NULLIF(btrim(pa.holder_name),'') IS NOT NULL AND NULLIF(btrim(pa.bank_name),'') IS NOT NULL THEN pa.holder_name||' — '||pa.bank_name ELSE NULLIF(btrim(pa.label),'') END,r.provider_id::text,rc.name,r.site_id::text,r.draft_paid_amount::text,r.draft_payment_method,r.draft_paid_at,r.draft_paid_all,r.draft_step,r.uploader_subject,''::text,att.first_filename,att.first_media_type,att.first_size_bytes,att.first_object_key,r.extras,r.created_at,r.updated_at,att.attachment_count,att.has_receipt FROM expenses.expenses r LEFT JOIN expenses.expense_categories c ON c.org_id=r.org_id AND c.id=r.category_id` + expenseReferenceJoins + attachmentSummaryLateral
 
 func isDraftStale(createdAt, now time.Time) bool {
 	return now.Sub(createdAt) > draftStaleAge
@@ -51,7 +51,7 @@ func scanDraft(scanner interface{ Scan(...any) error }, now time.Time) (ExpenseD
 		&paidAmount, &paymentMethod, &paidAt, &item.PaidAll, &item.Step,
 		&item.UploaderSubject, &item.UploaderName,
 		&originalFilename, &mediaType, &fileSize, &objectKey,
-		&extras, &item.CreatedAt, &item.UpdatedAt,
+		&extras, &item.CreatedAt, &item.UpdatedAt, &item.AttachmentCount, &item.HasReceipt,
 	)
 	if err != nil {
 		return item, nil, err
@@ -190,12 +190,27 @@ func (s *PostgresStore) ListDrafts(ctx context.Context, filter DraftListFilter) 
 	if err := rows.Close(); err != nil {
 		return nil, 0, err
 	}
+	draftIDs := make([]uuid.UUID, 0, len(items))
 	for i := range items {
 		lines, err := loadExpenseLines(ctx, s.db, items[i].ID)
 		if err != nil {
 			return nil, 0, err
 		}
 		items[i].Lines = lines
+		if parsed, parseErr := uuid.Parse(items[i].ID); parseErr == nil {
+			draftIDs = append(draftIDs, parsed)
+		}
+	}
+	attMap, err := loadAttachmentsMap(ctx, s.db, orgID, draftIDs)
+	if err != nil {
+		return nil, 0, err
+	}
+	for i := range items {
+		atts := attMap[items[i].ID]
+		if atts == nil {
+			atts = []Attachment{}
+		}
+		items[i].Attachments = atts
 	}
 	if err := s.applyDraftNames(ctx, items); err != nil {
 		return nil, 0, err
@@ -220,6 +235,11 @@ func (s *PostgresStore) Draft(ctx context.Context, id string) (ExpenseDraft, *st
 		return ExpenseDraft{}, nil, err
 	}
 	item.Lines = lines
+	atts, err := loadOwnerAttachments(ctx, s.db, orgID, item.ID)
+	if err != nil {
+		return ExpenseDraft{}, nil, err
+	}
+	item.Attachments = atts
 	items := []ExpenseDraft{item}
 	if err := s.applyDraftNames(ctx, items); err != nil {
 		return ExpenseDraft{}, nil, err
@@ -272,12 +292,12 @@ func (s *PostgresStore) InsertDraft(ctx context.Context, insert DraftInsert) err
 		id, org_id, type, record_status, posted_at, title, category_id, currency_code, denomination_code,
 		entered_amount, amount_minor_units, quantity, quantity_unit, notes, purchase_at, due_on,
 		account_id, provider_id, counterparty_party_id, site_id, draft_paid_amount, draft_payment_method, draft_paid_at, draft_paid_all, draft_step,
-		uploader_subject, original_filename, media_type, file_size, object_key, extras
+		uploader_subject, extras
 	) VALUES (
 		$1, $2, 'out', 'draft', NULL, $3, $4, 'IRR', 'toman',
 		$5, $6, $7, $8, $9, $10, $11,
 		$12, $13, $14, $15, $16, $17, $18, $19, $20,
-		$21, $22, $23, $24, $25, $26
+		$21, $22
 	)`,
 		draftID, orgID, nullString(insert.Title), categoryID,
 		nullString(insert.EnteredAmount), nullString(insert.AmountMinorUnits),
@@ -286,14 +306,31 @@ func (s *PostgresStore) InsertDraft(ctx context.Context, insert DraftInsert) err
 		accountID, providerID, counterpartyID, siteID,
 		nullString(insert.PaidAmount), nullString(insert.PaymentMethod), nullTime(insert.PaidAt),
 		insert.PaidAll, insert.Step,
-		insert.UploaderSubject, nullString(insert.OriginalFilename), nullString(insert.MediaType),
-		nullInt64(insert.FileSize), nullString(insert.ObjectKey), extras,
+		insert.UploaderSubject, extras,
 	)
 	if err != nil {
 		return err
 	}
+	queries := sqlcgen.New(tx)
+	if insert.ObjectKey != nil && insert.OriginalFilename != nil && insert.MediaType != nil && insert.FileSize != nil {
+		if _, err := insertAttachmentTx(ctx, queries, orgID, AttachmentInsert{
+			ID:               uuid.New(),
+			OwnerType:        AttachmentOwnerEntry,
+			OwnerID:          draftID,
+			Kind:             AttachmentKindReceipt,
+			ObjectKey:        *insert.ObjectKey,
+			OriginalFilename: *insert.OriginalFilename,
+			MediaType:        *insert.MediaType,
+			SizeBytes:        *insert.FileSize,
+			SHA256:           insert.SHA256,
+			Position:         0,
+			CreatedBySubject: insert.UploaderSubject,
+		}); err != nil {
+			return err
+		}
+	}
 	if len(insert.Lines) > 0 {
-		if err := replaceExpenseLines(ctx, sqlcgen.New(tx), orgID, draftID, insert.Lines); err != nil {
+		if err := replaceExpenseLines(ctx, queries, orgID, draftID, insert.Lines); err != nil {
 			return err
 		}
 	}
@@ -316,20 +353,20 @@ func (s *PostgresStore) UpdateDraft(ctx context.Context, update DraftUpdate) (*s
 	}
 	defer func() { _ = tx.Rollback() }()
 
-	var oldKey sql.NullString
-	var oldSize sql.NullInt64
-	if err := tx.QueryRowContext(ctx, `SELECT object_key, file_size FROM expenses.expenses WHERE org_id=$1 AND id=$2 AND record_status='draft' AND type='out' FOR UPDATE`, orgID, update.ID).Scan(&oldKey, &oldSize); err != nil {
+	var uploaderSubject string
+	if err := tx.QueryRowContext(ctx, `SELECT uploader_subject FROM expenses.expenses WHERE org_id=$1 AND id=$2 AND record_status='draft' AND type='out' FOR UPDATE`, orgID, update.ID).Scan(&uploaderSubject); err != nil {
 		if err == sql.ErrNoRows {
 			return nil, ErrExpenseNotFound
 		}
 		return nil, err
 	}
-	if update.SetFile && update.FileSize != nil && s.limits != nil {
-		delta := *update.FileSize - oldSize.Int64
-		if delta > 0 {
-			if err := s.limits.AdmitTx(ctx, tx, orgID, planlimits.MeterStorageBytes, delta, StorageBytesUsage); err != nil {
-				return nil, err
-			}
+
+	var oldKey sql.NullString
+	if update.SetFile {
+		var fileErr error
+		oldKey, fileErr = s.prepareDraftFileTx(ctx, tx, orgID, update.ID, update.FileSize)
+		if fileErr != nil {
+			return nil, fileErr
 		}
 	}
 
@@ -394,39 +431,85 @@ func (s *PostgresStore) UpdateDraft(ctx context.Context, update DraftUpdate) (*s
 		}
 		addSet("extras", extras)
 	}
-	if update.SetFile {
-		addSet("original_filename", nullString(update.OriginalFilename))
-		addSet("media_type", nullString(update.MediaType))
-		addSet("file_size", nullInt64(update.FileSize))
-		addSet("object_key", nullString(update.ObjectKey))
-	}
 	sets = append(sets, "updated_at=now()")
 	sqlStmt := `UPDATE expenses.expenses SET ` + strings.Join(sets, ",") + ` WHERE org_id=$1 AND id=$2 AND record_status='draft' AND type='out'`
 	if _, err := tx.ExecContext(ctx, sqlStmt, args...); err != nil {
 		return nil, err
 	}
+	queries := sqlcgen.New(tx)
+	if update.SetFile {
+		if err := finishDraftFileTx(ctx, queries, orgID, update.ID, draftActor(update.Actor, uploaderSubject), update.ObjectKey, update.OriginalFilename, update.MediaType, update.FileSize, update.SHA256); err != nil {
+			return nil, err
+		}
+	}
 	if update.SetLines {
-		if err := replaceExpenseLines(ctx, sqlcgen.New(tx), orgID, update.ID, update.Lines); err != nil {
+		if err := replaceExpenseLines(ctx, queries, orgID, update.ID, update.Lines); err != nil {
 			return nil, err
 		}
 	}
 	if err := tx.Commit(); err != nil {
 		return nil, err
 	}
-	if update.SetFile && oldKey.Valid {
-		if update.ObjectKey == nil || *update.ObjectKey != oldKey.String {
-			prev := oldKey.String
-			return &prev, nil
-		}
-	}
-	return nil, nil
+	return replacedObjectKey(update.SetFile, oldKey, update.ObjectKey), nil
 }
 
-func (s *PostgresStore) PostDraft(ctx context.Context, post DraftPost) error {
+func draftActor(actor, fallback string) string {
+	trimmed := strings.TrimSpace(actor)
+	if trimmed != "" {
+		return trimmed
+	}
+	return fallback
+}
+
+func (s *PostgresStore) prepareDraftFileTx(ctx context.Context, tx *sql.Tx, orgID, draftID uuid.UUID, fileSize *int64) (sql.NullString, error) {
+	oldKey, _, err := deleteFirstDraftAttachmentTx(ctx, tx, orgID, draftID)
+	if err != nil {
+		return sql.NullString{}, err
+	}
+	if fileSize != nil && s.limits != nil {
+		if err := s.limits.AdmitTx(ctx, tx, orgID, planlimits.MeterStorageBytes, *fileSize, StorageBytesUsage); err != nil {
+			return sql.NullString{}, err
+		}
+	}
+	return oldKey, nil
+}
+
+func finishDraftFileTx(ctx context.Context, queries *sqlcgen.Queries, orgID, draftID uuid.UUID, actor string, objectKey, filename, mediaType *string, fileSize *int64, sha256Sum *string) error {
+	if objectKey == nil || filename == nil || mediaType == nil || fileSize == nil {
+		return nil
+	}
+	_, err := insertAttachmentTx(ctx, queries, orgID, AttachmentInsert{
+		ID:               uuid.New(),
+		OwnerType:        AttachmentOwnerEntry,
+		OwnerID:          draftID,
+		Kind:             AttachmentKindReceipt,
+		ObjectKey:        *objectKey,
+		OriginalFilename: *filename,
+		MediaType:        *mediaType,
+		SizeBytes:        *fileSize,
+		SHA256:           sha256Sum,
+		Position:         0,
+		CreatedBySubject: actor,
+	})
+	return err
+}
+
+func replacedObjectKey(setFile bool, oldKey sql.NullString, newKey *string) *string {
+	if !setFile || !oldKey.Valid {
+		return nil
+	}
+	if newKey != nil && *newKey == oldKey.String {
+		return nil
+	}
+	prev := oldKey.String
+	return &prev
+}
+
+func (s *PostgresStore) PostDraft(ctx context.Context, post DraftPost) (*string, error) {
 	orgID := tenancy.MustOrg(ctx)
 	extras, err := encodeExpenseExtras(post.Extras)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	var provNull uuid.NullUUID
 	if post.ProviderID != nil {
@@ -434,29 +517,37 @@ func (s *PostgresStore) PostDraft(ctx context.Context, post DraftPost) error {
 	}
 	counterparty, err := s.counterpartyForProvider(ctx, provNull)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	tx, err := database.BeginTx(ctx, s.db, nil)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	defer func() { _ = tx.Rollback() }()
 
-	var recordStatus, entryType string
-	if err := tx.QueryRowContext(ctx, `SELECT record_status, type FROM expenses.expenses WHERE org_id=$1 AND id=$2 FOR UPDATE`, orgID, post.ID).Scan(&recordStatus, &entryType); err != nil {
+	var recordStatus, entryType, uploaderSubject string
+	if err := tx.QueryRowContext(ctx, `SELECT record_status, type, uploader_subject FROM expenses.expenses WHERE org_id=$1 AND id=$2 FOR UPDATE`, orgID, post.ID).Scan(&recordStatus, &entryType, &uploaderSubject); err != nil {
 		if err == sql.ErrNoRows {
-			return ErrExpenseNotFound
+			return nil, ErrExpenseNotFound
 		}
-		return err
+		return nil, err
 	}
 	if recordStatus != "draft" || entryType != "out" {
-		return ErrExpenseNotFound
+		return nil, ErrExpenseNotFound
 	}
 	if err := s.isPeriodClosed(ctx, orgID, post.PurchaseAt); err != nil {
-		return err
+		return nil, err
+	}
+	var oldKey sql.NullString
+	if post.SetFile {
+		var fileErr error
+		oldKey, fileErr = s.prepareDraftFileTx(ctx, tx, orgID, post.ID, post.FileSize)
+		if fileErr != nil {
+			return nil, fileErr
+		}
 	}
 	if err := s.admitExpenseTx(ctx, tx, orgID, nil); err != nil {
-		return err
+		return nil, err
 	}
 	_, err = tx.ExecContext(ctx, `UPDATE expenses.expenses SET
 		record_status='posted',
@@ -494,13 +585,18 @@ func (s *PostgresStore) PostDraft(ctx context.Context, post DraftPost) error {
 	)
 	if err != nil {
 		if isUniqueViolation(err) {
-			return errExpenseCreationKeyTaken
+			return nil, errExpenseCreationKeyTaken
 		}
-		return err
+		return nil, err
 	}
 	queries := s.queries.WithTx(tx)
+	if post.SetFile {
+		if err := finishDraftFileTx(ctx, queries, orgID, post.ID, draftActor(post.Actor, uploaderSubject), post.ObjectKey, post.OriginalFilename, post.MediaType, post.FileSize, post.SHA256); err != nil {
+			return nil, err
+		}
+	}
 	if err := replaceExpenseLines(ctx, queries, orgID, post.ID, post.Lines); err != nil {
-		return err
+		return nil, err
 	}
 	if post.InitialPayment != nil {
 		if err := insertLegacyInitialPaymentTx(
@@ -508,12 +604,12 @@ func (s *PostgresStore) PostDraft(ctx context.Context, post DraftPost) error {
 			post.Actor, post.InitialPayment.EnteredAmount, post.InitialPayment.AmountMinorUnits,
 			post.InitialPayment.PaidAt.UTC(), post.InitialPayment.Method,
 		); err != nil {
-			return err
+			return nil, err
 		}
 	}
 	created, err := expenseSnapshotTx(ctx, tx, orgID, post.ID)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if _, err := expenseRecorder.Record(ctx, tx, revisions.RecordInput{
 		OrgID:           orgID,
@@ -523,7 +619,7 @@ func (s *PostgresStore) PostDraft(ctx context.Context, post DraftPost) error {
 		After:           created,
 		RecordUnchanged: true,
 	}); err != nil {
-		return mapRecorderError(err)
+		return nil, mapRecorderError(err)
 	}
 	expensePayload := metering.ExpensesCreatedPayload{
 		OrgID:     orgID.String(),
@@ -531,12 +627,15 @@ func (s *PostgresStore) PostDraft(ctx context.Context, post DraftPost) error {
 		Delta:     1,
 	}
 	if err := metering.RecordUsageTx(ctx, tx, orgID, metering.MeterExpenses, 1, uuid.NewString(), metering.SubjectExpensesCreated, expensePayload); err != nil {
-		return err
+		return nil, err
 	}
-	return tx.Commit()
+	if err := tx.Commit(); err != nil {
+		return nil, err
+	}
+	return replacedObjectKey(post.SetFile, oldKey, post.ObjectKey), nil
 }
 
-func (s *PostgresStore) DeleteDraft(ctx context.Context, id uuid.UUID, actor string) (*string, error) {
+func (s *PostgresStore) DeleteDraft(ctx context.Context, id uuid.UUID, actor string) ([]string, error) {
 	orgID := tenancy.MustOrg(ctx)
 	tx, err := database.BeginTx(ctx, s.db, nil)
 	if err != nil {
@@ -545,16 +644,27 @@ func (s *PostgresStore) DeleteDraft(ctx context.Context, id uuid.UUID, actor str
 	defer func() { _ = tx.Rollback() }()
 
 	var (
-		title, categoryID, enteredAmount, originalFilename, objectKey sql.NullString
-		uploaderSubject                                               string
-		createdAt, updatedAt                                          time.Time
+		title, categoryID, enteredAmount sql.NullString
+		uploaderSubject                  string
+		createdAt, updatedAt             time.Time
 	)
-	err = tx.QueryRowContext(ctx, `SELECT title, category_id::text, entered_amount::text, uploader_subject, original_filename, object_key, created_at, updated_at FROM expenses.expenses WHERE org_id=$1 AND id=$2 AND record_status='draft' AND type='out' FOR UPDATE`, orgID, id).Scan(
-		&title, &categoryID, &enteredAmount, &uploaderSubject, &originalFilename, &objectKey, &createdAt, &updatedAt,
+	err = tx.QueryRowContext(ctx, `SELECT title, category_id::text, entered_amount::text, uploader_subject, created_at, updated_at FROM expenses.expenses WHERE org_id=$1 AND id=$2 AND record_status='draft' AND type='out' FOR UPDATE`, orgID, id).Scan(
+		&title, &categoryID, &enteredAmount, &uploaderSubject, &createdAt, &updatedAt,
 	)
 	if err == sql.ErrNoRows {
 		return nil, ErrExpenseNotFound
 	}
+	if err != nil {
+		return nil, err
+	}
+	var originalFilename sql.NullString
+	_ = tx.QueryRowContext(ctx, `SELECT original_filename FROM expenses.attachments WHERE org_id=$1 AND owner_type='entry' AND owner_id=$2 AND removed_at IS NULL ORDER BY position ASC, created_at ASC, id ASC LIMIT 1`, orgID, id).Scan(&originalFilename)
+
+	deletedKeys, err := s.queries.WithTx(tx).ListAttachmentObjectKeysByOwner(ctx, sqlcgen.ListAttachmentObjectKeysByOwnerParams{
+		OrgID:     orgID,
+		OwnerType: AttachmentOwnerEntry,
+		OwnerID:   id,
+	})
 	if err != nil {
 		return nil, err
 	}
@@ -583,5 +693,5 @@ func (s *PostgresStore) DeleteDraft(ctx context.Context, id uuid.UUID, actor str
 	if err := tx.Commit(); err != nil {
 		return nil, err
 	}
-	return optionalStringPointer(objectKey), nil
+	return deletedKeys, nil
 }

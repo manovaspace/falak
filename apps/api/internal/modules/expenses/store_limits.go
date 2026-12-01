@@ -19,11 +19,11 @@ func ExpensesThisMonthUsage(ctx context.Context, q planlimits.Querier, org uuid.
 	return count, nil
 }
 
-// StorageBytesUsage sums the bytes of the organization's stored expense files.
-// Expenses recorded without a file have a NULL file_size and add nothing.
+// StorageBytesUsage sums the bytes of the organization's stored attachments
+// (including soft-removed rows on posted entries whose objects are kept).
 func StorageBytesUsage(ctx context.Context, q planlimits.Querier, org uuid.UUID) (int64, error) {
 	var bytes int64
-	if err := q.QueryRowContext(ctx, `SELECT COALESCE(SUM(file_size), 0)::bigint FROM expenses.expenses WHERE org_id=$1`, org).Scan(&bytes); err != nil {
+	if err := q.QueryRowContext(ctx, `SELECT COALESCE(SUM(size_bytes), 0)::bigint FROM expenses.attachments WHERE org_id=$1`, org).Scan(&bytes); err != nil {
 		return 0, err
 	}
 	return bytes, nil

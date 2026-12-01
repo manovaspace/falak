@@ -189,7 +189,7 @@ func TestPostedEditAndRestoreRepostWithoutTouchingPayments(t *testing.T) {
 	base := "/api/v1/expenses/" + exp.ID
 
 	var storedObjectKey string
-	if err := db.QueryRow(`SELECT object_key FROM expenses.expenses WHERE id=$1`, exp.ID).Scan(&storedObjectKey); err != nil {
+	if err := db.QueryRow(`SELECT object_key FROM expenses.attachments WHERE owner_type='entry' AND owner_id=$1 AND removed_at IS NULL`, exp.ID).Scan(&storedObjectKey); err != nil {
 		t.Fatal(err)
 	}
 

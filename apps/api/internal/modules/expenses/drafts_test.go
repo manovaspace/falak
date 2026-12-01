@@ -22,7 +22,7 @@ type fakeDraftStore struct {
 	listDraftsFn func(context.Context, DraftListFilter) ([]ExpenseDraft, int, error)
 	draftFn      func(context.Context, string) (ExpenseDraft, *string, error)
 	updateFn     func(context.Context, DraftUpdate) (*string, error)
-	deleteFn     func(context.Context, uuid.UUID, string) (*string, error)
+	deleteFn     func(context.Context, uuid.UUID, string) ([]string, error)
 	catActive    bool
 	account      Account
 }
@@ -36,7 +36,7 @@ func (s fakeDraftStore) Draft(ctx context.Context, id string) (ExpenseDraft, *st
 func (s fakeDraftStore) UpdateDraft(ctx context.Context, u DraftUpdate) (*string, error) {
 	return s.updateFn(ctx, u)
 }
-func (s fakeDraftStore) DeleteDraft(ctx context.Context, id uuid.UUID, actor string) (*string, error) {
+func (s fakeDraftStore) DeleteDraft(ctx context.Context, id uuid.UUID, actor string) ([]string, error) {
 	return s.deleteFn(ctx, id, actor)
 }
 func (s fakeDraftStore) Category(_ context.Context, id uuid.UUID) (ExpenseCategory, error) {
@@ -148,7 +148,7 @@ func TestDraftAuthorizationIsolation(t *testing.T) {
 				return authorDraft, nil, nil
 			},
 			updateFn: func(context.Context, DraftUpdate) (*string, error) { return nil, nil },
-			deleteFn: func(context.Context, uuid.UUID, string) (*string, error) { return nil, nil },
+			deleteFn: func(context.Context, uuid.UUID, string) ([]string, error) { return nil, nil },
 		}}
 		runAs := func(subject string, roles []authorization.Role, method, path, body string) int {
 			app := newTestApp()

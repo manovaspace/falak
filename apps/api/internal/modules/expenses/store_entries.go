@@ -32,9 +32,9 @@ const entrySelect = `SELECT r.id,r.type,r.title,r.category_id::text,c.name_fa,c.
 	`r.to_money_account_id::text,COALESCE(NULLIF(btrim(pta.label),''), CASE WHEN NULLIF(btrim(pta.holder_name),'') IS NOT NULL AND NULLIF(btrim(pta.bank_name),'') IS NOT NULL THEN pta.holder_name||' — '||pta.bank_name END),` +
 	`r.provider_id::text,rc.name,r.counterparty_party_id::text,r.person_party_id::text,` +
 	`r.version,r.record_status,r.site_id::text,r.source_module,r.source_type,r.source_id,r.source_version,` +
-	`r.uploader_subject,r.original_filename,r.media_type,r.file_size,r.created_at,` +
-	`r.voided_at,r.voided_by_subject,r.void_reason,pa.site_id::text,pta.site_id::text` +
-	` FROM expenses.expenses r` + entryReferenceJoins + expensePaidLateral
+	`r.uploader_subject,att.first_filename,att.first_media_type,att.first_size_bytes,r.created_at,` +
+	`r.voided_at,r.voided_by_subject,r.void_reason,pa.site_id::text,pta.site_id::text,att.attachment_count,att.has_receipt` +
+	` FROM expenses.expenses r` + entryReferenceJoins + expensePaidLateral + attachmentSummaryLateral
 
 func scopeEntryWhere(where string, args []any, orgID uuid.UUID) (string, []any) {
 	args = append(append([]any{}, args...), orgID)
@@ -154,6 +154,11 @@ func (s *PostgresStore) Entry(ctx context.Context, id string) (Entry, error) {
 		return Entry{}, err
 	}
 	item.Payments = payments
+	attachments, err := loadOwnerAttachments(ctx, s.db, orgID, item.ID)
+	if err != nil {
+		return Entry{}, err
+	}
+	item.Attachments = attachments
 	items := []Entry{item}
 	if err := s.applyEntryNames(ctx, items); err != nil {
 		return Entry{}, err
@@ -204,13 +209,13 @@ func (s *PostgresStore) InsertEntry(ctx context.Context, in EntryInsert) error {
 		currency_code, denomination_code, entered_amount, amount_minor_units,
 		quantity, quantity_unit, notes, purchase_at, period_from, period_to, due_on,
 		extras, account_id, provider_id, counterparty_party_id, person_party_id, site_id,
-		uploader_subject, original_filename, media_type, file_size, object_key
+		uploader_subject
 	) VALUES (
 		$1, $2, $3, 'posted', now(), $4, $5,
 		'IRR', 'toman', $6, $7,
 		$8, $9, $10, $11, $12, $13, $14,
 		$15, $16, $17, $18, $19, $20,
-		$21, $22, $23, $24, $25
+		$21
 	)`,
 		in.ID, orgID, in.Type, nullString(in.Title), in.CategoryID,
 		in.EnteredAmount, in.AmountMinorUnits,
@@ -218,12 +223,27 @@ func (s *PostgresStore) InsertEntry(ctx context.Context, in EntryInsert) error {
 		in.OccurredAt.UTC(), nullTime(in.PeriodFrom), nullTime(in.PeriodTo), nullTime(in.DueOn),
 		extras, optionalUUIDArg(in.AccountID), providerArg, counterpartyArg,
 		optionalUUIDArg(in.PersonPartyID), optionalUUIDArg(in.SiteID),
-		in.UploaderSubject, nullString(in.OriginalFilename), nullString(in.MediaType),
-		nullInt64(in.FileSize), nullString(in.ObjectKey),
+		in.UploaderSubject,
 	); err != nil {
 		return err
 	}
 	queries := sqlcgen.New(tx)
+	if in.ObjectKey != nil && in.OriginalFilename != nil && in.MediaType != nil && in.FileSize != nil {
+		if _, err := insertAttachmentTx(ctx, queries, orgID, AttachmentInsert{
+			ID:               uuid.New(),
+			OwnerType:        AttachmentOwnerEntry,
+			OwnerID:          in.ID,
+			Kind:             AttachmentKindReceipt,
+			ObjectKey:        *in.ObjectKey,
+			OriginalFilename: *in.OriginalFilename,
+			MediaType:        *in.MediaType,
+			SizeBytes:        *in.FileSize,
+			Position:         0,
+			CreatedBySubject: in.UploaderSubject,
+		}); err != nil {
+			return err
+		}
+	}
 	if err := replaceExpenseLines(ctx, queries, orgID, in.ID, in.Lines); err != nil {
 		return err
 	}
@@ -741,7 +761,7 @@ func scanEntry(scanner interface{ Scan(...any) error }) (Entry, error) {
 		&providerID, &providerName, &counterpartyID, &personID,
 		&item.Version, &item.RecordStatus, &siteID, &sourceModule, &sourceType, &sourceID, &sourceVersion,
 		&item.UploaderSubject, &origFilename, &mediaType, &fileSize, &item.CreatedAt,
-		&voidedAt, &voidedBySubject, &voidReason, &fromAccSiteID, &toAccSiteID,
+		&voidedAt, &voidedBySubject, &voidReason, &fromAccSiteID, &toAccSiteID, &item.AttachmentCount, &item.HasReceipt,
 	); err != nil {
 		return Entry{}, err
 	}

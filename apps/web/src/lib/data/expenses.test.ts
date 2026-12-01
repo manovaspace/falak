@@ -81,6 +81,8 @@ function apiExpense(
     original_filename: null,
     media_type: null,
     file_size: null,
+    attachment_count: 0,
+    has_receipt: false,
     created_at: "2026-10-01T10:00:00.000Z",
     ...overrides,
   };

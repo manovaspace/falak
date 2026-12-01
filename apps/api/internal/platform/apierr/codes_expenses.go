@@ -9,6 +9,9 @@ const (
 	ExpenseVoided                         Code = "expense_voided"
 	ExpenseHasActivePayments              Code = "expense_has_active_payments"
 	ExpenseFileNotFound                   Code = "expense_file_not_found"
+	AttachmentNotFound                    Code = "attachment_not_found"
+	AttachmentLimitReached                Code = "attachment_limit_reached"
+	AttachmentChecksumMismatch            Code = "attachment_checksum_mismatch"
 	ExpenseCategoryIDRequired             Code = "expense_category_id_required"
 	ExpenseInvalidTitle                   Code = "expense_invalid_title"
 	ExpenseInvalidNotes                   Code = "expense_invalid_notes"
@@ -84,6 +87,9 @@ var expensesCodes = []Code{
 	ExpenseVoided,
 	ExpenseHasActivePayments,
 	ExpenseFileNotFound,
+	AttachmentNotFound,
+	AttachmentLimitReached,
+	AttachmentChecksumMismatch,
 	ExpenseCategoryIDRequired,
 	ExpenseInvalidTitle,
 	ExpenseInvalidNotes,

@@ -203,7 +203,7 @@ const expenseCountFrom = ` FROM expenses.expenses r JOIN expenses.expense_catego
 // a expense. A expense with no account or provider gets NULL names.
 const expenseReferenceJoins = ` LEFT JOIN expenses.accounts pa ON pa.org_id=r.org_id AND pa.id=r.account_id LEFT JOIN expenses.providers rc ON rc.org_id=r.org_id AND rc.id=r.provider_id`
 
-const expenseSelect = `SELECT r.id,r.title,r.category_id,c.name_fa,c.name_en,r.currency_code,r.denomination_code,r.entered_amount::text,r.amount_minor_units::text,r.quantity::text,r.quantity_unit,r.notes,r.purchase_at,r.uploader_subject,''::text,r.original_filename,r.media_type,r.file_size,r.created_at,r.object_key,r.due_on::text,COALESCE(pay.paid,0)::text,r.extras,r.account_id::text,CASE WHEN NULLIF(btrim(pa.holder_name),'') IS NOT NULL AND NULLIF(btrim(pa.bank_name),'') IS NOT NULL THEN pa.holder_name||' — '||pa.bank_name ELSE NULLIF(btrim(pa.label),'') END,r.provider_id::text,rc.name,r.version,r.record_status,r.site_id::text,r.voided_at,r.voided_by_subject,r.void_reason FROM expenses.expenses r JOIN expenses.expense_categories c ON c.org_id=r.org_id AND c.id=r.category_id` + expenseReferenceJoins + expensePaidLateral
+const expenseSelect = `SELECT r.id,r.title,r.category_id,c.name_fa,c.name_en,r.currency_code,r.denomination_code,r.entered_amount::text,r.amount_minor_units::text,r.quantity::text,r.quantity_unit,r.notes,r.purchase_at,r.uploader_subject,''::text,att.first_filename,att.first_media_type,att.first_size_bytes,r.created_at,att.first_object_key,r.due_on::text,COALESCE(pay.paid,0)::text,r.extras,r.account_id::text,CASE WHEN NULLIF(btrim(pa.holder_name),'') IS NOT NULL AND NULLIF(btrim(pa.bank_name),'') IS NOT NULL THEN pa.holder_name||' — '||pa.bank_name ELSE NULLIF(btrim(pa.label),'') END,r.provider_id::text,rc.name,r.version,r.record_status,r.site_id::text,r.voided_at,r.voided_by_subject,r.void_reason,att.attachment_count,att.has_receipt FROM expenses.expenses r JOIN expenses.expense_categories c ON c.org_id=r.org_id AND c.id=r.category_id` + expenseReferenceJoins + expensePaidLateral + attachmentSummaryLateral
 
 const paymentSelect = `SELECT p.id,pa.entry_id::text,CASE WHEN pa.amount_minor_units = p.amount_minor_units THEN p.entered_amount::text ELSE (pa.amount_minor_units / 10.0)::numeric(24,8)::text END,pa.amount_minor_units::text,p.paid_at,p.recorded_at,CASE p.method WHEN 'card_to_card' THEN 'card' WHEN 'card_on_pos' THEN 'card' WHEN 'bank_transfer' THEN 'transfer' WHEN 'online_gateway' THEN 'other' WHEN 'marketplace' THEN 'other' WHEN 'wallet' THEN 'other' ELSE p.method END,p.reference,p.note,p.recorded_by_subject,''::text,p.voided_at,p.voided_by_subject,p.void_reason,COALESCE(p.request_hash,'')::text,p.site_id::text FROM expenses.payment_allocations pa JOIN expenses.payments p ON p.org_id=pa.org_id AND p.id=pa.payment_id`
 
@@ -833,13 +833,29 @@ func (s *PostgresStore) InsertExpense(ctx context.Context, input ExpenseInsert) 
 		EnteredAmount:    sql.NullString{String: input.EnteredAmount, Valid: true},
 		AmountMinorUnits: sql.NullString{String: input.AmountMinorUnits, Valid: true},
 		Quantity:         nullString(input.Quantity), QuantityUnit: nullString(input.QuantityUnit), Notes: nullString(input.Notes),
-		PurchaseAt:       sql.NullTime{Time: input.PurchaseAt, Valid: true},
-		UploaderSubject:  input.UploaderSubject,
-		OriginalFilename: nullString(input.OriginalFilename), MediaType: nullString(input.MediaType),
-		FileSize: nullInt64(input.FileSize), ObjectKey: nullString(input.ObjectKey), DueOn: nullTime(input.DueOn),
-		Extras: extras, AccountID: accountID, ProviderID: providerID, CounterpartyPartyID: counterpartyID, SiteID: siteID,
+		PurchaseAt:      sql.NullTime{Time: input.PurchaseAt, Valid: true},
+		UploaderSubject: input.UploaderSubject,
+		DueOn:           nullTime(input.DueOn),
+		Extras:          extras, AccountID: accountID, ProviderID: providerID, CounterpartyPartyID: counterpartyID, SiteID: siteID,
 	}); err != nil {
 		return err
+	}
+	if input.ObjectKey != nil && input.OriginalFilename != nil && input.MediaType != nil && input.FileSize != nil {
+		if _, err := insertAttachmentTx(ctx, queries, orgID, AttachmentInsert{
+			ID:               uuid.New(),
+			OwnerType:        AttachmentOwnerEntry,
+			OwnerID:          expenseID,
+			Kind:             AttachmentKindReceipt,
+			ObjectKey:        *input.ObjectKey,
+			OriginalFilename: *input.OriginalFilename,
+			MediaType:        *input.MediaType,
+			SizeBytes:        *input.FileSize,
+			SHA256:           input.SHA256,
+			Position:         0,
+			CreatedBySubject: input.UploaderSubject,
+		}); err != nil {
+			return err
+		}
 	}
 	// The creation key is written in the same transaction as the expense. The
 	// unique index on (org_id, creation_key) rejects a concurrent create with the
@@ -1165,7 +1181,7 @@ func (s *PostgresStore) writeExpenseUpdate(ctx context.Context, tx *sql.Tx, orgI
 // on a read error, so a partial CSV cannot end successfully.
 func (s *PostgresStore) ExportExpenses(ctx context.Context, where string, args []any) (io.ReadCloser, error) {
 	where, args = scopeExpenseWhere(where, args, tenancy.MustOrg(ctx))
-	rows, err := s.db.QueryContext(ctx, `SELECT r.id,COALESCE(r.title,''),c.name_en,r.currency_code,r.denomination_code,r.entered_amount::text,r.amount_minor_units::text,COALESCE(r.quantity::text,''),COALESCE(r.quantity_unit,''),COALESCE(r.notes,''),r.purchase_at,r.uploader_subject,COALESCE(r.original_filename,''),COALESCE(r.due_on::text,''),COALESCE(pay.paid,0)::text FROM expenses.expenses r JOIN expenses.expense_categories c ON c.org_id=r.org_id AND c.id=r.category_id`+expensePaidLateral+where+` ORDER BY r.purchase_at DESC,r.id DESC`, args...)
+	rows, err := s.db.QueryContext(ctx, `SELECT r.id,COALESCE(r.title,''),c.name_en,r.currency_code,r.denomination_code,r.entered_amount::text,r.amount_minor_units::text,COALESCE(r.quantity::text,''),COALESCE(r.quantity_unit,''),COALESCE(r.notes,''),r.purchase_at,r.uploader_subject,COALESCE((SELECT a.original_filename FROM expenses.attachments a WHERE a.org_id=r.org_id AND a.owner_type='entry' AND a.owner_id=r.id AND a.removed_at IS NULL ORDER BY a.position ASC, a.created_at ASC, a.id ASC LIMIT 1),''),COALESCE(r.due_on::text,''),COALESCE(pay.paid,0)::text FROM expenses.expenses r JOIN expenses.expense_categories c ON c.org_id=r.org_id AND c.id=r.category_id`+expensePaidLateral+where+` ORDER BY r.purchase_at DESC,r.id DESC`, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -1584,7 +1600,7 @@ func scanExpense(scanner interface{ Scan(...any) error }) (Expense, *string, err
 	var extras json.RawMessage
 	var accountID, accountName, providerID, providerName, siteID, voidedBy, voidReason sql.NullString
 	var voidedAt sql.NullTime
-	err := scanner.Scan(&item.ID, &item.Title, &item.CategoryID, &item.CategoryNameFA, &item.CategoryNameEN, &item.CurrencyCode, &item.Denomination, &item.EnteredAmount, &item.AmountMinorUnits, &item.Quantity, &item.QuantityUnit, &item.Notes, &item.PurchaseAt, &item.UploaderSubject, &item.UploaderName, &item.OriginalFilename, &item.MediaType, &item.FileSize, &item.CreatedAt, &objectKey, &item.DueOn, &item.PaidMinorUnits, &extras, &accountID, &accountName, &providerID, &providerName, &item.Version, &item.RecordStatus, &siteID, &voidedAt, &voidedBy, &voidReason)
+	err := scanner.Scan(&item.ID, &item.Title, &item.CategoryID, &item.CategoryNameFA, &item.CategoryNameEN, &item.CurrencyCode, &item.Denomination, &item.EnteredAmount, &item.AmountMinorUnits, &item.Quantity, &item.QuantityUnit, &item.Notes, &item.PurchaseAt, &item.UploaderSubject, &item.UploaderName, &item.OriginalFilename, &item.MediaType, &item.FileSize, &item.CreatedAt, &objectKey, &item.DueOn, &item.PaidMinorUnits, &extras, &accountID, &accountName, &providerID, &providerName, &item.Version, &item.RecordStatus, &siteID, &voidedAt, &voidedBy, &voidReason, &item.AttachmentCount, &item.HasReceipt)
 	if err != nil {
 		return item, objectKey, err
 	}
@@ -1629,6 +1645,11 @@ func loadExpense(ctx context.Context, db *sql.DB, id string) (Expense, *string, 
 	}
 	item.Lines = lines
 	item.hasEntryLevelAllocations = hasEntryLevelAllocations
+	attachments, err := loadOwnerAttachments(ctx, db, orgID, item.ID)
+	if err != nil {
+		return Expense{}, nil, err
+	}
+	item.Attachments = attachments
 	return item, key, nil
 }
 
@@ -1974,13 +1995,6 @@ func optionalUUIDArg(value *uuid.UUID) any {
 		return nil
 	}
 	return value.String()
-}
-
-func nullInt64(value *int64) sql.NullInt64 {
-	if value == nil {
-		return sql.NullInt64{}
-	}
-	return sql.NullInt64{Int64: *value, Valid: true}
 }
 
 func nullTime(value *time.Time) sql.NullTime {

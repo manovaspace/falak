@@ -93,6 +93,9 @@ type Entry struct {
 	OriginalFilename     *string           `json:"original_filename"`
 	MediaType            *string           `json:"media_type"`
 	FileSize             *int64            `json:"file_size"`
+	Attachments          []Attachment      `json:"attachments,omitzero"`
+	AttachmentCount      int               `json:"attachment_count"`
+	HasReceipt           bool              `json:"has_receipt"`
 	RecordedAt           time.Time         `json:"recorded_at"`
 	CreatedAt            time.Time         `json:"created_at"`
 	VoidedAt             *time.Time        `json:"voided_at,omitempty"`
@@ -889,7 +892,7 @@ func (h Handler) updateEntry(c fiber.Ctx) error {
 			Person:       effectivePerson,
 			Site:         effectiveSitePtr != nil,
 			ItemLines:    len(lines) > 0,
-			Attachment:   current.OriginalFilename != nil && *current.OriginalFilename != "",
+			Attachment:   current.AttachmentCount > 0,
 			Period:       effectivePeriodFrom || effectivePeriodTo,
 		}, CoreFieldPresence{
 			Counterparty: (setCounterparty && counterpartyID != nil) || (setProvider && providerID != nil),
@@ -1346,24 +1349,23 @@ func entryFilters(c fiber.Ctx) (string, []any, string, error) {
 		conditions = append(conditions, fmt.Sprintf(condition, len(args)))
 	}
 	if value := strings.TrimSpace(c.Query("q")); value != "" {
-		if len(value) > 200 {
-			return "", nil, "", apierr.New(fiber.StatusBadRequest, apierr.InvalidQuery, "q must be at most 200 characters")
+		cond, nextArgs, searchRank, err := buildExpenseSearchFilter(value, args)
+		if err != nil {
+			return "", nil, "", err
 		}
-		args = append(args, likeEscaped(value))
-		normalized := fmt.Sprintf("search_norm($%d)", len(args))
-		starts := func(column string) string { return "search_norm(" + column + ") LIKE " + normalized + " || '%'" }
-		contains := func(column string) string {
-			return "search_norm(" + column + ") LIKE '%' || " + normalized + " || '%'"
+		args = nextArgs
+		conditions = append(conditions, cond)
+		rank = searchRank
+	}
+	if value := strings.TrimSpace(c.Query("has_receipt")); value != "" {
+		switch strings.ToLower(value) {
+		case "true":
+			conditions = append(conditions, `EXISTS (SELECT 1 FROM expenses.attachments a WHERE a.org_id=r.org_id AND a.owner_type='entry' AND a.owner_id=r.id AND a.removed_at IS NULL AND a.kind='receipt')`)
+		case "false":
+			conditions = append(conditions, `NOT EXISTS (SELECT 1 FROM expenses.attachments a WHERE a.org_id=r.org_id AND a.owner_type='entry' AND a.owner_id=r.id AND a.removed_at IS NULL AND a.kind='receipt')`)
+		default:
+			return "", nil, "", apierr.New(fiber.StatusBadRequest, apierr.InvalidFilter, "has_receipt must be true or false")
 		}
-		fuzzy := func(column string) string {
-			return "(search_norm(" + column + ") % " + normalized + " AND similarity(search_norm(" + column + "), " + normalized + ") > 0.3)"
-		}
-		conditions = append(conditions, "("+starts("r.title")+" OR "+starts("r.notes")+" OR "+starts("r.original_filename")+
-			" OR "+contains("r.title")+" OR "+contains("r.notes")+" OR "+contains("r.original_filename")+
-			" OR "+fuzzy("r.title")+" OR "+fuzzy("r.notes")+" OR "+fuzzy("r.original_filename")+")")
-		rank = "CASE WHEN " + starts("r.title") + " OR " + starts("r.notes") + " OR " + starts("r.original_filename") +
-			" THEN 0 WHEN " + contains("r.title") + " OR " + contains("r.notes") + " OR " + contains("r.original_filename") +
-			" THEN 1 ELSE 2 END"
 	}
 	if value := strings.TrimSpace(c.Query("type")); value != "" {
 		switch value {

@@ -55,6 +55,8 @@ func TestMigrationsAfter57RunAsNonSuperuserOwnerWithoutBypassRLS(t *testing.T) {
 	account2ID := uuid.New()
 	account3ID := uuid.New()
 	expenseID := uuid.New()
+	fileExpenseID := uuid.New()
+	fileExpenseBID := uuid.New()
 	paymentID := uuid.New()
 
 	seedTx, err := db.BeginTx(ctx, nil)
@@ -134,6 +136,13 @@ func TestMigrationsAfter57RunAsNonSuperuserOwnerWithoutBypassRLS(t *testing.T) {
 		t.Fatalf("seed expense: %v", err)
 	}
 	if _, err := seedTx.ExecContext(ctx, `
+		INSERT INTO expenses.expenses (id, org_id, title, category_id, provider_id, account_id, currency_code, denomination_code, entered_amount, amount_minor_units, purchase_at, uploader_subject, original_filename, media_type, file_size, object_key)
+		VALUES ($1, $2, 'Demo File Expense', $3, $4, $5, 'IRR', 'toman', '150', '1500', now(), 'sub-1', 'org-a-receipt.pdf', 'application/pdf', 321, $6)`,
+		fileExpenseID, orgID, catID, providerID, account1ID, "receipts/"+fileExpenseID.String()); err != nil {
+		_ = seedTx.Rollback()
+		t.Fatalf("seed file expense: %v", err)
+	}
+	if _, err := seedTx.ExecContext(ctx, `
 		INSERT INTO expenses.expense_payments (id, org_id, expense_id, entered_amount, amount_minor_units, paid_at, method, recorded_by_subject, idempotency_key)
 		VALUES ($1, $2, $3, '50', '500', now(), 'cash', 'sub-1', 'idem-58')`,
 		paymentID, orgID, expenseID); err != nil {
@@ -171,6 +180,13 @@ func TestMigrationsAfter57RunAsNonSuperuserOwnerWithoutBypassRLS(t *testing.T) {
 		expenseBID, orgBID, catBID, providerBID); err != nil {
 		_ = seedTx.Rollback()
 		t.Fatalf("seed org B expense: %v", err)
+	}
+	if _, err := seedTx.ExecContext(ctx, `
+		INSERT INTO expenses.expenses (id, org_id, title, category_id, provider_id, currency_code, denomination_code, entered_amount, amount_minor_units, purchase_at, uploader_subject, original_filename, media_type, file_size, object_key)
+		VALUES ($1, $2, 'Org B File Expense', $3, $4, 'IRR', 'toman', '35', '350', now(), 'sub-b', 'org-b-receipt.png', 'image/png', 654, $5)`,
+		fileExpenseBID, orgBID, catBID, providerBID, "receipts/"+fileExpenseBID.String()); err != nil {
+		_ = seedTx.Rollback()
+		t.Fatalf("seed org B file expense: %v", err)
 	}
 	if _, err := seedTx.ExecContext(ctx, `
 		INSERT INTO expenses.expense_payments (id, org_id, expense_id, entered_amount, amount_minor_units, paid_at, method, recorded_by_subject, idempotency_key)
@@ -400,8 +416,35 @@ func TestMigrationsAfter57RunAsNonSuperuserOwnerWithoutBypassRLS(t *testing.T) {
 			gotPayDir, gotPayMethod, gotPayAcc, gotPayCP, gotAllocEntry, gotAllocAmt)
 	}
 
+	var orgAAttachments int
+	if err := verifyTx.QueryRowContext(ctx, `SELECT COUNT(*) FROM expenses.attachments`).Scan(&orgAAttachments); err != nil {
+		t.Fatalf("count org A visible attachments: %v", err)
+	}
+	if orgAAttachments != 1 {
+		t.Fatalf("org A visible attachments = %d, want 1", orgAAttachments)
+	}
+	var gotAFilename string
+	var gotAObjKey sql.NullString
+	if err := verifyTx.QueryRowContext(ctx, `
+		SELECT a.original_filename, e.object_key
+		FROM expenses.attachments a
+		JOIN expenses.expenses e ON e.org_id = a.org_id AND e.id = a.owner_id
+		WHERE a.owner_id = $1`, fileExpenseID).Scan(&gotAFilename, &gotAObjKey); err != nil {
+		t.Fatalf("read backfilled org A attachment: %v", err)
+	}
+	if gotAFilename != "org-a-receipt.pdf" || gotAObjKey.Valid {
+		t.Fatalf("org A attachment = (%q, legacy object_key=%v), want (org-a-receipt.pdf, NULL)", gotAFilename, gotAObjKey)
+	}
+
 	if _, err := verifyTx.ExecContext(ctx, `SELECT set_config('app.org_id', $1, true)`, orgBID.String()); err != nil {
 		t.Fatal(err)
+	}
+	var orgBAttachments int
+	if err := verifyTx.QueryRowContext(ctx, `SELECT COUNT(*) FROM expenses.attachments`).Scan(&orgBAttachments); err != nil {
+		t.Fatalf("count org B visible attachments: %v", err)
+	}
+	if orgBAttachments != 1 {
+		t.Fatalf("org B visible attachments = %d, want 1", orgBAttachments)
 	}
 	var orgBPayments, orgBAllocations int
 	if err := verifyTx.QueryRowContext(ctx, `SELECT COUNT(*) FROM expenses.payments`).Scan(&orgBPayments); err != nil {
@@ -447,6 +490,7 @@ func TestMigrationsAfter57RunAsNonSuperuserOwnerWithoutBypassRLS(t *testing.T) {
 		"expenses.expenses",
 		"expenses.expense_lines",
 		"expenses.entry_allocations",
+		"expenses.attachments",
 		"expenses.accounts",
 		"expenses.expense_categories",
 		"expenses.expense_payments",

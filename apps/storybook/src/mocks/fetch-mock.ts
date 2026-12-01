@@ -361,6 +361,8 @@ async function handleApiRequest(
         original_filename: null,
         media_type: null,
         file_size: null,
+        attachment_count: 0,
+        has_receipt: false,
         created_at: new Date().toISOString(),
       };
       expensesDb = [created, ...expensesDb];

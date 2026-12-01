@@ -2,6 +2,7 @@ package migrations
 
 import (
 	"context"
+	"database/sql"
 	"fmt"
 	"strings"
 	"testing"
@@ -17,8 +18,8 @@ func TestLatestVersionIncludesCurrentModuleMigrations(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if version != 66 {
-		t.Fatalf("latestVersion() = %d, want 66", version)
+	if version != 67 {
+		t.Fatalf("latestVersion() = %d, want 67", version)
 	}
 }
 
@@ -216,4 +217,127 @@ func TestMigration00066DownRejectsChangedPaymentsWithClearMessage(t *testing.T) 
 	if !strings.Contains(err.Error(), want) {
 		t.Fatalf("goose.DownTo(65) error = %v, want substring %q", err, want)
 	}
+}
+
+func TestMigration00067BackfillAndDownGuard(t *testing.T) {
+	t.Run("backfills legacy file columns and rolls back cleanly when unchanged", func(t *testing.T) {
+		db := testutil.OpenPostgres(t)
+		configureGoose(t)
+		if err := goose.UpTo(db, ".", 66); err != nil {
+			t.Fatalf("migrate up to 66: %v", err)
+		}
+
+		var catID uuid.UUID
+		if err := db.QueryRow(`SELECT id FROM expenses.expense_categories WHERE org_id = $1 LIMIT 1`, testutil.OrgID).Scan(&catID); err != nil {
+			t.Fatalf("lookup category: %v", err)
+		}
+		fileExpID := uuid.New()
+		noFileExpID := uuid.New()
+		objKey := "receipts/" + fileExpID.String()
+		if _, err := db.Exec(`
+			INSERT INTO expenses.expenses (id, org_id, type, record_status, posted_at, category_id, currency_code, denomination_code, entered_amount, amount_minor_units, purchase_at, uploader_subject, original_filename, media_type, file_size, object_key)
+			VALUES
+				($1, $2, 'out', 'posted', now(), $3, 'IRR', 'toman', '100', '1000', now(), 'sub-file', 'bill.pdf', 'application/pdf', 1234, $4),
+				($5, $2, 'out', 'posted', now(), $3, 'IRR', 'toman', '200', '2000', now(), 'sub-nofile', NULL, NULL, NULL, NULL)`,
+			fileExpID, testutil.OrgID, catID, objKey, noFileExpID); err != nil {
+			t.Fatalf("seed expenses at 66: %v", err)
+		}
+
+		if err := Up(db); err != nil {
+			t.Fatalf("migrate up to 67: %v", err)
+		}
+
+		var attCount int
+		if err := db.QueryRow(`SELECT COUNT(*) FROM expenses.attachments WHERE org_id = $1`, testutil.OrgID).Scan(&attCount); err != nil {
+			t.Fatalf("count backfilled attachments: %v", err)
+		}
+		if attCount != 1 {
+			t.Fatalf("backfilled attachment count = %d, want 1", attCount)
+		}
+
+		var ownerType, kind, gotKey, origName, mediaType, subject string
+		var ownerID, entryID uuid.UUID
+		var sizeBytes int64
+		var position int
+		var caption, sha256 sql.NullString
+		var removedAt sql.NullTime
+		if err := db.QueryRow(`
+			SELECT owner_type, owner_id, entry_id, kind, caption, object_key, original_filename, media_type, size_bytes, sha256, position, created_by_subject, removed_at
+			FROM expenses.attachments
+			WHERE org_id = $1`, testutil.OrgID).Scan(
+			&ownerType, &ownerID, &entryID, &kind, &caption, &gotKey, &origName, &mediaType, &sizeBytes, &sha256, &position, &subject, &removedAt,
+		); err != nil {
+			t.Fatalf("read backfilled attachment: %v", err)
+		}
+		if ownerType != "entry" || ownerID != fileExpID || entryID != fileExpID || kind != "receipt" ||
+			caption.Valid || gotKey != objKey || origName != "bill.pdf" || mediaType != "application/pdf" ||
+			sizeBytes != 1234 || sha256.Valid || position != 0 || subject != "sub-file" || removedAt.Valid {
+			t.Fatalf("unexpected backfilled row: owner=(%s,%s,%s) kind=%s key=%s name=%s media=%s size=%d pos=%d sub=%s",
+				ownerType, ownerID, entryID, kind, gotKey, origName, mediaType, sizeBytes, position, subject)
+		}
+
+		var legacyKey, legacyName, legacyMedia sql.NullString
+		var legacySize sql.NullInt64
+		if err := db.QueryRow(`
+			SELECT object_key, original_filename, media_type, file_size
+			FROM expenses.expenses
+			WHERE org_id = $1 AND id = $2`, testutil.OrgID, fileExpID).Scan(&legacyKey, &legacyName, &legacyMedia, &legacySize); err != nil {
+			t.Fatalf("read legacy columns after backfill: %v", err)
+		}
+		if legacyKey.Valid || legacyName.Valid || legacyMedia.Valid || legacySize.Valid {
+			t.Fatalf("legacy file columns not cleared after backfill: key=%v name=%v media=%v size=%v",
+				legacyKey, legacyName, legacyMedia, legacySize)
+		}
+
+		if err := goose.DownTo(db, ".", 66); err != nil {
+			t.Fatalf("goose.DownTo(66) with migrated row failed: %v", err)
+		}
+		if err := db.QueryRow(`
+			SELECT object_key, original_filename, media_type, file_size
+			FROM expenses.expenses
+			WHERE org_id = $1 AND id = $2`, testutil.OrgID, fileExpID).Scan(&legacyKey, &legacyName, &legacyMedia, &legacySize); err != nil {
+			t.Fatalf("read restored legacy columns after Down: %v", err)
+		}
+		if !legacyKey.Valid || legacyKey.String != objKey || !legacyName.Valid || legacyName.String != "bill.pdf" ||
+			!legacyMedia.Valid || legacyMedia.String != "application/pdf" || !legacySize.Valid || legacySize.Int64 != 1234 {
+			t.Fatalf("restored legacy columns = (%v, %v, %v, %v), want (%s, bill.pdf, application/pdf, 1234)",
+				legacyKey, legacyName, legacyMedia, legacySize, objKey)
+		}
+	})
+
+	t.Run("down refuses when a second attachment or metadata exists", func(t *testing.T) {
+		db := testutil.OpenPostgres(t)
+		configureGoose(t)
+		if err := goose.UpTo(db, ".", 66); err != nil {
+			t.Fatalf("migrate up to 66: %v", err)
+		}
+		var catID uuid.UUID
+		if err := db.QueryRow(`SELECT id FROM expenses.expense_categories WHERE org_id = $1 LIMIT 1`, testutil.OrgID).Scan(&catID); err != nil {
+			t.Fatalf("lookup category: %v", err)
+		}
+		expID := uuid.New()
+		if _, err := db.Exec(`
+			INSERT INTO expenses.expenses (id, org_id, type, record_status, posted_at, category_id, currency_code, denomination_code, entered_amount, amount_minor_units, purchase_at, uploader_subject, original_filename, media_type, file_size, object_key)
+			VALUES ($1, $2, 'out', 'posted', now(), $3, 'IRR', 'toman', '100', '1000', now(), 'sub-1', 'first.pdf', 'application/pdf', 100, $4)`,
+			expID, testutil.OrgID, catID, "receipts/"+expID.String()); err != nil {
+			t.Fatalf("seed expense: %v", err)
+		}
+		if err := Up(db); err != nil {
+			t.Fatalf("migrate up to 67: %v", err)
+		}
+		if _, err := db.Exec(`
+			INSERT INTO expenses.attachments (id, org_id, owner_type, owner_id, kind, object_key, original_filename, media_type, size_bytes, created_by_subject)
+			VALUES ($1, $2, 'entry', $3, 'receipt', $4, 'second.pdf', 'application/pdf', 200, 'sub-1')`,
+			uuid.New(), testutil.OrgID, expID, "receipts/"+uuid.NewString()); err != nil {
+			t.Fatalf("insert second attachment: %v", err)
+		}
+		err := goose.DownTo(db, ".", 66)
+		if err == nil {
+			t.Fatal("goose.DownTo(66) succeeded with two attachments, want clear guard error")
+		}
+		const want = "cannot roll back attachments: attachments changed since migration"
+		if !strings.Contains(err.Error(), want) {
+			t.Fatalf("goose.DownTo(66) error = %v, want substring %q", err, want)
+		}
+	})
 }
