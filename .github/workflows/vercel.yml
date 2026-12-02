@@ -4,7 +4,7 @@ run-name: Vercel ${{ github.event.pull_request.head.sha || github.sha }}
 
 on:
   push:
-    branches: [main, staging]
+    branches: [main, release]
   workflow_dispatch:
 
 permissions:
