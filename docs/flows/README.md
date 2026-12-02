@@ -23,6 +23,8 @@ Copy `docs/flows/_template.md` to `docs/flows/<module>/<flow>.md`. Set `id` to `
 | Flow | Spec | Routes |
 | --- | --- | --- |
 | Workspace home (خانه فضای کاری) | [workspace/home](workspace/home.md) | `/`, `/inventory`, `/falak-home` |
+| Needs-attention strip (draft) | [workspace/needs-attention-strip](workspace/needs-attention-strip.md) | `/`, `/finance`, `/inventory`, `/people`, `/sales` |
+| Notification bell (draft) | [workspace/notification-bell](workspace/notification-bell.md) | `/` (app shell) |
 
 ### Inventory
 
@@ -51,6 +53,19 @@ Copy `docs/flows/_template.md` to `docs/flows/<module>/<flow>.md`. Set `id` to `
 | Record and void payment (ثبت و ابطال پرداخت) | [finance/expense-pay](finance/expense-pay.md) | `/finance/expenses` |
 | Expense categories (دسته‌بندی‌های مالی) | [finance/categories](finance/categories.md) | `/finance/categories`, `/finance/categories/[id]` |
 | Accounts and providers (حساب‌ها و تامین‌کننده‌ها) | [finance/accounts-and-providers](finance/accounts-and-providers.md) | `/finance/accounts`, `/finance/providers` |
+| Reconcile a money account (draft) | [finance/account-reconcile](finance/account-reconcile.md) | `/finance/accounts` |
+
+### Sales
+
+| Flow | Spec | Routes |
+| --- | --- | --- |
+| Day close per site and business date (draft) | [sales/day-close](sales/day-close.md) | `/sales/day-closes` |
+
+### Discrepancies
+
+| Flow | Spec | Routes |
+| --- | --- | --- |
+| Discrepancies inbox and detail (draft) | [discrepancies/inbox-and-detail](discrepancies/inbox-and-detail.md) | `/discrepancies` |
 
 ### People
 
