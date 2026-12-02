@@ -21,10 +21,7 @@ const reconciliationAdjustmentTitle = "تعدیل تطبیق حساب"
 
 func (s *PostgresStore) ReconcileMoneyAccount(ctx context.Context, input ReconcileMoneyAccountInput) (Reconciliation, error) {
 	orgID := tenancy.MustOrg(ctx)
-	reconciledAt := input.ReconciledAt.UTC()
-	if reconciledAt.IsZero() {
-		reconciledAt = time.Now().UTC()
-	}
+	reconciledAt := time.Now().UTC()
 	var reason *string
 	if input.Reason != nil {
 		trimmed := strings.TrimSpace(*input.Reason)
@@ -52,6 +49,9 @@ func (s *PostgresStore) ReconcileMoneyAccount(ctx context.Context, input Reconci
 	}
 	if err != nil {
 		return Reconciliation{}, err
+	}
+	if current.IsTipBox {
+		return Reconciliation{}, ErrReconciliationTipBoxForbidden
 	}
 
 	movementsByAcc, err := listAccountsMovementsTx(ctx, tx, orgID, []uuid.UUID{input.MoneyAccountID})
@@ -194,6 +194,9 @@ func (s *PostgresStore) ReconcileMoneyAccount(ctx context.Context, input Reconci
 	if err := s.applyReconciliationNames(ctx, items); err != nil {
 		return Reconciliation{}, err
 	}
+	if err := s.applyReconciliationDiscrepancyStatuses(ctx, items); err != nil {
+		return Reconciliation{}, err
+	}
 	return items[0], nil
 }
 
@@ -228,7 +231,56 @@ func (s *PostgresStore) ListReconciliations(ctx context.Context, accountID uuid.
 	if err := s.applyReconciliationNames(ctx, items); err != nil {
 		return nil, 0, err
 	}
+	if err := s.applyReconciliationDiscrepancyStatuses(ctx, items); err != nil {
+		return nil, 0, err
+	}
 	return items, int(total), nil
+}
+
+func (s *PostgresStore) applyReconciliationDiscrepancyStatuses(ctx context.Context, items []Reconciliation) error {
+	if len(items) == 0 || s.discrepancies == nil {
+		return nil
+	}
+	reader, ok := s.discrepancies.(DiscrepancyStatusReader)
+	if !ok {
+		return nil
+	}
+	ids := make([]uuid.UUID, 0, len(items))
+	for _, it := range items {
+		if it.DiscrepancyID == nil || *it.DiscrepancyID == "" {
+			continue
+		}
+		if id, err := uuid.Parse(*it.DiscrepancyID); err == nil {
+			ids = append(ids, id)
+		}
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+	statuses, err := reader.ReconciliationDiscrepancyStatuses(ctx, ids)
+	if err != nil {
+		return err
+	}
+	for i := range items {
+		if items[i].DiscrepancyID == nil || *items[i].DiscrepancyID == "" {
+			continue
+		}
+		id, err := uuid.Parse(*items[i].DiscrepancyID)
+		if err != nil {
+			continue
+		}
+		st, found := statuses[id]
+		if !found {
+			continue
+		}
+		statusCopy := st.Status
+		items[i].DiscrepancyStatus = &statusCopy
+		if st.ResolutionKind != nil {
+			kindCopy := *st.ResolutionKind
+			items[i].DiscrepancyResolutionKind = &kindCopy
+		}
+	}
+	return nil
 }
 
 func (s *PostgresStore) applyReconciliationNames(ctx context.Context, items []Reconciliation) error {

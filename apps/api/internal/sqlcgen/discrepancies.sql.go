@@ -474,6 +474,47 @@ func (q *Queries) ListDiscrepancyRefsByDiscrepancyIDs(ctx context.Context, arg L
 	return items, nil
 }
 
+const listDiscrepancyStatusesByIDs = `-- name: ListDiscrepancyStatusesByIDs :many
+SELECT id, status, resolution_kind
+FROM discrepancies.discrepancies
+WHERE org_id = $1
+  AND id = ANY(string_to_array(NULLIF($2::text, ''), ',')::uuid[])
+`
+
+type ListDiscrepancyStatusesByIDsParams struct {
+	OrgID  uuid.UUID
+	IdsCsv string
+}
+
+type ListDiscrepancyStatusesByIDsRow struct {
+	ID             uuid.UUID
+	Status         string
+	ResolutionKind sql.NullString
+}
+
+func (q *Queries) ListDiscrepancyStatusesByIDs(ctx context.Context, arg ListDiscrepancyStatusesByIDsParams) ([]ListDiscrepancyStatusesByIDsRow, error) {
+	rows, err := q.db.QueryContext(ctx, listDiscrepancyStatusesByIDs, arg.OrgID, arg.IdsCsv)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListDiscrepancyStatusesByIDsRow
+	for rows.Next() {
+		var i ListDiscrepancyStatusesByIDsRow
+		if err := rows.Scan(&i.ID, &i.Status, &i.ResolutionKind); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listOverdueOpenDiscrepancies = `-- name: ListOverdueOpenDiscrepancies :many
 SELECT id, org_id, site_id, kind, status,
        expected::text, actual::text, difference::text, unit,

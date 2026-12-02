@@ -96,6 +96,61 @@ func (q *Queries) CountActiveAttachmentsByOwner(ctx context.Context, arg CountAc
 	return column_1, err
 }
 
+const countMoneyAccounts = `-- name: CountMoneyAccounts :one
+SELECT count(*)::int
+FROM expenses.accounts
+WHERE org_id=$1
+  AND ($2::boolean OR is_active)
+  AND ($3::text IS NULL OR kind = $3::text)
+  AND ($4::uuid IS NULL OR site_id = $4::uuid)
+  AND ($5::boolean IS NULL OR is_tip_box = $5::boolean)
+  AND ($6::int IS NULL
+       OR last_reconciled_at IS NULL
+       OR ((COALESCE($7::timestamptz, now()) AT TIME ZONE 'Asia/Tehran')::date
+           - (last_reconciled_at AT TIME ZONE 'Asia/Tehran')::date) >= $6::int)
+  AND (NOT $8::boolean OR site_id = ANY(string_to_array(NULLIF($9::text, ''), ',')::uuid[]))
+  AND ($10::text = ''
+       OR search_norm(label) LIKE '%' || search_norm($10::text) || '%'
+       OR search_norm(COALESCE(notes, '')) LIKE '%' || search_norm($10::text) || '%'
+       OR search_norm(COALESCE(holder_name, '')) LIKE '%' || search_norm($10::text) || '%'
+       OR search_norm(COALESCE(bank_name, '')) LIKE '%' || search_norm($10::text) || '%'
+       OR search_norm(COALESCE(bank_code, '')) LIKE '%' || search_norm($10::text) || '%'
+       OR search_norm(COALESCE(account_number, '')) LIKE '%' || search_norm($10::text) || '%'
+       OR search_norm(COALESCE(iban, '')) LIKE '%' || search_norm($10::text) || '%'
+       OR search_norm(COALESCE(card_number, '')) LIKE '%' || search_norm($10::text) || '%')
+`
+
+type CountMoneyAccountsParams struct {
+	OrgID             uuid.UUID
+	IncludeInactive   bool
+	Kind              sql.NullString
+	SiteID            uuid.NullUUID
+	IsTipBox          sql.NullBool
+	NotReconciledDays sql.NullInt32
+	AsOf              sql.NullTime
+	RestrictSites     bool
+	AllowedSitesCsv   string
+	Search            string
+}
+
+func (q *Queries) CountMoneyAccounts(ctx context.Context, arg CountMoneyAccountsParams) (int32, error) {
+	row := q.db.QueryRowContext(ctx, countMoneyAccounts,
+		arg.OrgID,
+		arg.IncludeInactive,
+		arg.Kind,
+		arg.SiteID,
+		arg.IsTipBox,
+		arg.NotReconciledDays,
+		arg.AsOf,
+		arg.RestrictSites,
+		arg.AllowedSitesCsv,
+		arg.Search,
+	)
+	var column_1 int32
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const countReconciliationsByAccount = `-- name: CountReconciliationsByAccount :one
 SELECT count(*)::int
 FROM expenses.reconciliations
@@ -1732,18 +1787,19 @@ WHERE org_id=$1
   AND ($5::boolean IS NULL OR is_tip_box = $5::boolean)
   AND ($6::int IS NULL
        OR last_reconciled_at IS NULL
-       OR last_reconciled_at < now() - make_interval(days => $6::int))
-  AND (NOT $7::boolean OR site_id = ANY(string_to_array(NULLIF($8::text, ''), ',')::uuid[]))
-  AND ($9::text = ''
-       OR search_norm(label) LIKE '%' || search_norm($9::text) || '%'
-       OR search_norm(COALESCE(notes, '')) LIKE '%' || search_norm($9::text) || '%'
-       OR search_norm(COALESCE(holder_name, '')) LIKE '%' || search_norm($9::text) || '%'
-       OR search_norm(COALESCE(bank_name, '')) LIKE '%' || search_norm($9::text) || '%'
-       OR search_norm(COALESCE(bank_code, '')) LIKE '%' || search_norm($9::text) || '%'
-       OR search_norm(COALESCE(account_number, '')) LIKE '%' || search_norm($9::text) || '%'
-       OR search_norm(COALESCE(iban, '')) LIKE '%' || search_norm($9::text) || '%'
-       OR search_norm(COALESCE(card_number, '')) LIKE '%' || search_norm($9::text) || '%')
-ORDER BY CASE WHEN $10::boolean THEN last_reconciled_at END ASC NULLS FIRST, label ASC, id ASC
+       OR ((COALESCE($7::timestamptz, now()) AT TIME ZONE 'Asia/Tehran')::date
+           - (last_reconciled_at AT TIME ZONE 'Asia/Tehran')::date) >= $6::int)
+  AND (NOT $8::boolean OR site_id = ANY(string_to_array(NULLIF($9::text, ''), ',')::uuid[]))
+  AND ($10::text = ''
+       OR search_norm(label) LIKE '%' || search_norm($10::text) || '%'
+       OR search_norm(COALESCE(notes, '')) LIKE '%' || search_norm($10::text) || '%'
+       OR search_norm(COALESCE(holder_name, '')) LIKE '%' || search_norm($10::text) || '%'
+       OR search_norm(COALESCE(bank_name, '')) LIKE '%' || search_norm($10::text) || '%'
+       OR search_norm(COALESCE(bank_code, '')) LIKE '%' || search_norm($10::text) || '%'
+       OR search_norm(COALESCE(account_number, '')) LIKE '%' || search_norm($10::text) || '%'
+       OR search_norm(COALESCE(iban, '')) LIKE '%' || search_norm($10::text) || '%'
+       OR search_norm(COALESCE(card_number, '')) LIKE '%' || search_norm($10::text) || '%')
+ORDER BY CASE WHEN $11::boolean THEN last_reconciled_at END ASC NULLS FIRST, label ASC, id ASC
 `
 
 type ListMoneyAccountsParams struct {
@@ -1753,6 +1809,7 @@ type ListMoneyAccountsParams struct {
 	SiteID               uuid.NullUUID
 	IsTipBox             sql.NullBool
 	NotReconciledDays    sql.NullInt32
+	AsOf                 sql.NullTime
 	RestrictSites        bool
 	AllowedSitesCsv      string
 	Search               string
@@ -1788,6 +1845,7 @@ func (q *Queries) ListMoneyAccounts(ctx context.Context, arg ListMoneyAccountsPa
 		arg.SiteID,
 		arg.IsTipBox,
 		arg.NotReconciledDays,
+		arg.AsOf,
 		arg.RestrictSites,
 		arg.AllowedSitesCsv,
 		arg.Search,

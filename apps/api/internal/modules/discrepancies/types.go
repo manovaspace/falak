@@ -89,6 +89,13 @@ const (
 	StatusDismissed Status = "dismissed"
 )
 
+// DiscrepancyStatusSummary exposes only the lifecycle status and resolution
+// kind of a discrepancy across module boundaries (ADR-052).
+type DiscrepancyStatusSummary struct {
+	Status         Status
+	ResolutionKind *string
+}
+
 // ValidStatus reports whether s is open, resolved, or dismissed.
 func ValidStatus(s Status) bool {
 	switch s {

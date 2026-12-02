@@ -896,4 +896,64 @@ func TestDiscrepancyInboxFilters(t *testing.T) {
 	}
 }
 
+func TestStatusesByIDsCrossOrgAndStates(t *testing.T) {
+	h := newDiscrepancyHarness(t)
+	ctxA := tenancy.WithOrg(context.Background(), testutil.OrgID)
+	ctxB := tenancy.WithOrg(context.Background(), uuid.New())
+	siteA, err := h.structureStore.DefaultSite(ctxA)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	openDisc, err := h.store.Open(ctxA, discrepancies.OpenInput{
+		SiteID:     &siteA.ID,
+		Kind:       discrepancies.KindReconciliationDifference,
+		SourceRefs: []refs.Ref{{Module: "finance", Type: "reconciliation", ID: uuid.New(), Version: 1}},
+		Expected:   "1000",
+		Actual:     "900",
+		Difference: "-100",
+		Unit:       "IRR",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	autoSource := refs.Ref{Module: "finance", Type: "reconciliation", ID: uuid.New(), Version: 1}
+	autoDisc, err := h.store.Open(ctxA, discrepancies.OpenInput{
+		SiteID:     &siteA.ID,
+		Kind:       discrepancies.KindReconciliationDifference,
+		SourceRefs: []refs.Ref{autoSource},
+		Expected:   "1000",
+		Actual:     "950",
+		Difference: "-50",
+		Unit:       "IRR",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := h.store.CloseBySource(ctxA, autoSource, refs.Ref{Module: "finance", Type: "entry", ID: uuid.New(), Version: 1}, "system", "auto"); err != nil {
+		t.Fatal(err)
+	}
+
+	statusesA, err := h.store.StatusesByIDs(ctxA, []uuid.UUID{openDisc.ID, autoDisc.ID})
+	if err != nil {
+		t.Fatalf("StatusesByIDs(orgA): %v", err)
+	}
+	if statusesA[openDisc.ID].Status != discrepancies.StatusOpen || statusesA[openDisc.ID].ResolutionKind != nil {
+		t.Fatalf("open status = %+v, want open/nil", statusesA[openDisc.ID])
+	}
+	if statusesA[autoDisc.ID].Status != discrepancies.StatusResolved || statusesA[autoDisc.ID].ResolutionKind == nil || *statusesA[autoDisc.ID].ResolutionKind != "auto_closed" {
+		t.Fatalf("auto-closed status = %+v, want resolved/auto_closed", statusesA[autoDisc.ID])
+	}
+
+	// Cross-org isolation: orgB must see nothing for orgA IDs.
+	statusesB, err := h.store.StatusesByIDs(ctxB, []uuid.UUID{openDisc.ID, autoDisc.ID})
+	if err != nil {
+		t.Fatalf("StatusesByIDs(orgB): %v", err)
+	}
+	if len(statusesB) != 0 {
+		t.Fatalf("StatusesByIDs(orgB) leaked %+v, want empty", statusesB)
+	}
+}
+
 func strPtr(s string) *string { return &s }

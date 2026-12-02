@@ -192,3 +192,9 @@ WHERE org_id = $1
   AND due_on IS NOT NULL
   AND due_on < sqlc.arg(run_date)::date
 ORDER BY due_on ASC, id ASC;
+
+-- name: ListDiscrepancyStatusesByIDs :many
+SELECT id, status, resolution_kind
+FROM discrepancies.discrepancies
+WHERE org_id = $1
+  AND id = ANY(string_to_array(NULLIF(sqlc.arg(ids_csv)::text, ''), ',')::uuid[]);

@@ -629,7 +629,7 @@ func computeMoneyAccountAllowedActionsWithEval(e *actionEvaluator, acc MoneyAcco
 	if e.hasSitePerm(identity.PermFinanceAccountsManage, acc.SiteID) {
 		actions = append(actions, ActionEdit)
 	}
-	if e.hasSitePerm(identity.PermFinanceAccountsReconcile, acc.SiteID) {
+	if !acc.IsTipBox && e.hasSitePerm(identity.PermFinanceAccountsReconcile, acc.SiteID) {
 		actions = append(actions, ActionReconcile)
 	}
 	return actions
