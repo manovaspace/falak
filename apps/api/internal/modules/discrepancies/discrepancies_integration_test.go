@@ -557,6 +557,109 @@ func TestDiscrepancySiteScopeContract(t *testing.T) {
 	_ = resAResp.Body.Close()
 }
 
+func TestDiscrepancySystemRoleReadOnlyAccess(t *testing.T) {
+	h := newDiscrepancyHarness(t)
+	ctx := tenancy.WithOrg(context.Background(), testutil.OrgID)
+
+	siteA, err := h.structureStore.DefaultSite(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	siteB, err := h.structureStore.CreateSite(ctx, structure.CreateSiteInput{
+		Name: "Salman Branch",
+		Type: structure.SiteBranch,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	assignSystem := func(subject string, role identity.ScopeType, roleKey string, scopeID string) string {
+		if err := h.access.TouchSubject(ctx, subject); err != nil {
+			t.Fatal(err)
+		}
+		var scopeType string
+		if scopeID != "" {
+			scopeType = string(role)
+		}
+		if _, err := h.access.CreateRoleAssignmentEntry(ctx, identity.CreateRoleAssignmentInput{
+			Subject:      subject,
+			Role:         roleKey,
+			ScopeType:    scopeType,
+			ScopeID:      scopeID,
+			ActorSubject: "test-setup",
+		}); err != nil {
+			t.Fatal(err)
+		}
+		return h.token(t, testutil.OrgID, subject)
+	}
+
+	acctTok := assignSystem("disc-accountant", identity.ScopeOrg, string(identity.RoleAccountant), "")
+	supATok := assignSystem("disc-supervisor-a", identity.ScopeSite, string(identity.RoleSupervisor), siteA.ID.String())
+
+	discA, err := h.store.Open(ctx, discrepancies.OpenInput{
+		SiteID:     &siteA.ID,
+		Kind:       discrepancies.KindQuantityShort,
+		SourceRefs: []refs.Ref{{Module: "inventory", Type: "receive_batch", ID: uuid.New(), Version: 0}},
+		Expected:   "10",
+		Actual:     "8",
+		Unit:       "kg",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	discB, err := h.store.Open(ctx, discrepancies.OpenInput{
+		SiteID:     &siteB.ID,
+		Kind:       discrepancies.KindCashOverShort,
+		SourceRefs: []refs.Ref{{Module: "sales", Type: "day_close", ID: uuid.New(), Version: 1}},
+		Expected:   "1000",
+		Actual:     "900",
+		Unit:       "IRR",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Accountant reads org-wide discrepancies (200), cannot resolve/dismiss (403).
+	if resp := h.do(t, http.MethodGet, "/api/v1/discrepancies", acctTok, nil); resp.StatusCode != http.StatusOK {
+		_ = resp.Body.Close()
+		t.Fatalf("accountant GET /discrepancies = %d, want 200", resp.StatusCode)
+	} else {
+		_ = resp.Body.Close()
+	}
+	if resp := h.do(t, http.MethodGet, "/api/v1/discrepancies/"+discB.ID.String(), acctTok, nil); resp.StatusCode != http.StatusOK {
+		_ = resp.Body.Close()
+		t.Fatalf("accountant GET /discrepancies/:id = %d, want 200", resp.StatusCode)
+	} else {
+		_ = resp.Body.Close()
+	}
+	if resp := h.do(t, http.MethodPost, fmt.Sprintf("/api/v1/discrepancies/%s/resolve", discA.ID), acctTok, map[string]any{"resolution_kind": "explained"}); resp.StatusCode != http.StatusForbidden {
+		_ = resp.Body.Close()
+		t.Fatalf("accountant resolve = %d, want 403", resp.StatusCode)
+	} else {
+		_ = resp.Body.Close()
+	}
+
+	// Supervisor reads siteA discrepancies (200), cannot read siteB (403) or resolve/dismiss (403).
+	if resp := h.do(t, http.MethodGet, "/api/v1/discrepancies/"+discA.ID.String(), supATok, nil); resp.StatusCode != http.StatusOK {
+		_ = resp.Body.Close()
+		t.Fatalf("supervisor GET siteA discrepancy = %d, want 200", resp.StatusCode)
+	} else {
+		_ = resp.Body.Close()
+	}
+	if resp := h.do(t, http.MethodGet, "/api/v1/discrepancies/"+discB.ID.String(), supATok, nil); resp.StatusCode != http.StatusForbidden {
+		_ = resp.Body.Close()
+		t.Fatalf("supervisor GET siteB discrepancy = %d, want 403", resp.StatusCode)
+	} else {
+		_ = resp.Body.Close()
+	}
+	if resp := h.do(t, http.MethodPost, fmt.Sprintf("/api/v1/discrepancies/%s/resolve", discA.ID), supATok, map[string]any{"resolution_kind": "explained"}); resp.StatusCode != http.StatusForbidden {
+		_ = resp.Body.Close()
+		t.Fatalf("supervisor resolve = %d, want 403", resp.StatusCode)
+	} else {
+		_ = resp.Body.Close()
+	}
+}
+
 func TestDiscrepancyTenancyIsolation(t *testing.T) {
 	h := newDiscrepancyHarness(t)
 	ctx := context.Background()

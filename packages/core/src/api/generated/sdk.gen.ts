@@ -2714,7 +2714,7 @@ export const updateDayClose = <ThrowOnError extends boolean = false>(options: Op
 });
 
 /**
- * Lock a day close and post sales, tips, and any cash over/short adjustment to finance (requires sales.day_close.close)
+ * Lock a day close and post sales, tips, and any cash over/short adjustment to finance (requires sales.day_close.finalize)
  */
 export const closeDayClose = <ThrowOnError extends boolean = false>(options: Options<CloseDayCloseData, ThrowOnError>): RequestResult<CloseDayCloseResponses, CloseDayCloseErrors, ThrowOnError> => (options.client ?? client).post<CloseDayCloseResponses, CloseDayCloseErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],

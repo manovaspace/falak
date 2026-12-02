@@ -915,7 +915,7 @@ func TestMoneyAccountAllowedActionsPerRole(t *testing.T) {
 		{role: "owner", canRead: true, wantActions: []string{"edit", "reconcile"}},
 		{role: "admin", canRead: true, wantActions: []string{"edit", "reconcile"}},
 		{role: "site_manager", canRead: true, wantActions: []string{"reconcile"}},
-		{role: "accountant", canRead: true, wantActions: []string{}},
+		{role: "accountant", canRead: true, wantActions: []string{"reconcile"}},
 		{role: "reader", canRead: true, wantActions: []string{}},
 		{role: "cashier", canRead: false},
 		{role: "supervisor", canRead: false},

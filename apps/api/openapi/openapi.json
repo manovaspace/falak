@@ -22646,7 +22646,7 @@
             "$ref": "#/components/responses/ApiError"
           }
         },
-        "summary": "Lock a day close and post sales, tips, and any cash over/short adjustment to finance (requires sales.day_close.close)"
+        "summary": "Lock a day close and post sales, tips, and any cash over/short adjustment to finance (requires sales.day_close.finalize)"
       }
     },
     "/api/v1/sales/day-closes/{id}/reopen": {

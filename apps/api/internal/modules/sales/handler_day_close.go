@@ -83,7 +83,7 @@ func (h Handler) replacePaymentMethodAccounts(c fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
-	if err := requireSiteAnyPermission(c, siteID, identity.PermSalesChannelsManage, identity.PermSalesDayCloseClose); err != nil {
+	if err := requireSiteAnyPermission(c, siteID, identity.PermSalesChannelsManage, identity.PermSalesDayCloseFinalize); err != nil {
 		return err
 	}
 	if err := h.validateSiteExists(c.Context(), siteID); err != nil {
@@ -416,7 +416,7 @@ func (h Handler) closeDayClose(c fiber.Ctx) error {
 	if err != nil {
 		return salesError(err)
 	}
-	if err := requireSiteAnyPermission(c, current.SiteID, identity.PermSalesDayCloseClose); err != nil {
+	if err := requireSiteAnyPermission(c, current.SiteID, identity.PermSalesDayCloseFinalize); err != nil {
 		return err
 	}
 

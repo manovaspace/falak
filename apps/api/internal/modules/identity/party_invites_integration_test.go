@@ -291,6 +291,7 @@ func TestAcceptedInvitationLinksNamedParty(t *testing.T) {
 		"tier":     "member",
 		"role":     "cashier",
 		"party_id": namedParty.ID.String(),
+		"reason":   "cashier invite",
 	})
 	if status != http.StatusCreated {
 		t.Fatalf("create invite status = %d, body = %s", status, raw)
@@ -447,9 +448,10 @@ func TestAcceptanceLeavesOnePartyPerMember(t *testing.T) {
 
 	// Second acceptance by the same subject must not create a second party.
 	status2, raw2 := h.do(t, http.MethodPost, "/api/v1/members/invites", h.adminToken, map[string]any{
-		"email": "direct.member@example.com",
-		"tier":  "member",
-		"role":  "cashier",
+		"email":  "direct.member@example.com",
+		"tier":   "member",
+		"role":   "cashier",
+		"reason": "cashier invite",
 	})
 	if status2 != http.StatusCreated {
 		t.Fatalf("second invite status = %d, body = %s", status2, raw2)

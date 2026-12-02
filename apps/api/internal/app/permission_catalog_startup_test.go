@@ -100,6 +100,10 @@ func TestAllModuleHandlerPermissionReferencesAreInCatalog(t *testing.T) {
 		"PermPartiesPaymentDetailsManage":  identity.PermPartiesPaymentDetailsManage,
 		"PermSalesChannelsRead":            identity.PermSalesChannelsRead,
 		"PermSalesChannelsManage":          identity.PermSalesChannelsManage,
+		"PermSalesDayCloseRead":            identity.PermSalesDayCloseRead,
+		"PermSalesDayCloseWrite":           identity.PermSalesDayCloseWrite,
+		"PermSalesDayCloseFinalize":        identity.PermSalesDayCloseFinalize,
+		"PermSalesDayCloseReopen":          identity.PermSalesDayCloseReopen,
 		"PermDiscrepanciesRead":            identity.PermDiscrepanciesRead,
 		"PermDiscrepanciesResolve":         identity.PermDiscrepanciesResolve,
 	}

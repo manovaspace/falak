@@ -520,22 +520,18 @@ func TestReconciliationSiteScopeAndTenancyIsolation(t *testing.T) {
 		}
 	}
 
-	// Accountant has finance.accounts.read only (not finance.accounts.reconcile) -> 403.
-	acctDenied := h.req(t, "rec-accountant", http.MethodPost, "/api/v1/money-accounts/"+bankOrg.ID+"/reconciliations", map[string]any{
-		"counted_balance_minor": 50_000,
-		"reason":                "موجودی واقعی بانک",
-	})
-	_ = acctDenied.Body.Close()
-	if acctDenied.StatusCode != http.StatusForbidden {
-		t.Fatalf("accountant reconcile bankOrg status = %d, want 403", acctDenied.StatusCode)
-	}
-
-	// Admin (org-wide finance.accounts.reconcile) can reconcile org-level bank account (201).
-	acctBank := h.req(t, "rec-admin", http.MethodPost, "/api/v1/money-accounts/"+bankOrg.ID+"/reconciliations", map[string]any{
+	// Accountant holds finance.accounts.reconcile and can reconcile org-level bank account (201).
+	acctBank := h.req(t, "rec-accountant", http.MethodPost, "/api/v1/money-accounts/"+bankOrg.ID+"/reconciliations", map[string]any{
 		"counted_balance_minor": 50_000,
 		"reason":                "موجودی واقعی بانک",
 	})
 	recBank := decodeJSONBody[Reconciliation](t, acctBank, http.StatusCreated)
+
+	// Admin (org-wide finance.accounts.reconcile) can also reconcile org-level bank account (201).
+	adminBank := h.req(t, "rec-admin", http.MethodPost, "/api/v1/money-accounts/"+bankOrg.ID+"/reconciliations", map[string]any{
+		"counted_balance_minor": 50_000,
+	})
+	_ = decodeJSONBody[Reconciliation](t, adminBank, http.StatusCreated)
 
 	// Cross-org tenancy isolation: org B cannot see or reconcile org A's account.
 	orgB := uuid.MustParse("b7d4e72c-3f9a-4a94-9c0e-5ab9f63b1d24")
