@@ -115,6 +115,22 @@ export type ErrorEnvelope = {
     message: string;
     requestId: string;
     timestamp: string;
+    /**
+     * Structured 403 refusal reason (e.g. forbidden, module_not_enabled, amount_limit_exceeded, period_closed, scope, member_suspended).
+     */
+    reason?: string;
+    /**
+     * Missing permission key on permission refusals.
+     */
+    missing_permission?: string;
+    /**
+     * Role keys in the organization that can grant the missing permission or fix the refusal.
+     */
+    fixable_by?: Array<string>;
+    /**
+     * Configured limit in minor units when reason is amount_limit_exceeded.
+     */
+    limit_minor_units?: number | string;
     module?: string;
     details?: {
         [key: string]: unknown;
@@ -354,6 +370,7 @@ export type MoneyAccount = {
     is_active: boolean;
     created_at: string;
     updated_at: string;
+    allowed_actions?: Array<string>;
 };
 
 export type MoneyAccountCreate = {
@@ -606,6 +623,7 @@ export type Expense = {
      * Current reference-unit valuation snapshots (USD, GOLD_18K_GRAM, etc.)
      */
     valuations?: Array<Valuation>;
+    allowed_actions?: Array<string>;
 };
 
 export type ExpenseLine = {
@@ -723,6 +741,7 @@ export type Entry = {
      * Current reference-unit valuation snapshots (USD, GOLD_18K_GRAM, etc.)
      */
     valuations?: Array<Valuation>;
+    allowed_actions?: Array<string>;
 };
 
 export type EntryLineInput = {
@@ -844,6 +863,7 @@ export type ExpensePayment = {
      * Current reference-unit valuation snapshots at paid_at
      */
     valuations?: Array<Valuation>;
+    allowed_actions?: Array<string>;
 };
 
 export type ExpenseLineInput = {
@@ -916,6 +936,7 @@ export type EntryPayment = {
      * Current reference-unit valuation snapshots at paid_at
      */
     valuations?: Array<Valuation>;
+    allowed_actions?: Array<string>;
 };
 
 export type PaymentAllocationInput = {
@@ -964,6 +985,7 @@ export type FinancePayment = {
      * Current reference-unit valuation snapshots at paid_at
      */
     valuations?: Array<Valuation>;
+    allowed_actions?: Array<string>;
 };
 
 export type FinancePaymentPage = {
@@ -1184,6 +1206,7 @@ export type ExpenseDraft = {
     is_older_than_30_days: boolean;
     created_at: string;
     updated_at: string;
+    allowed_actions?: Array<string>;
 };
 
 export type ExpenseDraftPage = {
@@ -1301,20 +1324,27 @@ export type IamRole = {
     permissions: Array<string>;
 };
 
+export type IamReasonInput = {
+    reason?: string;
+};
+
 export type IamRoleInput = {
     key: string;
     name: string;
     permissions: Array<string>;
+    reason?: string;
 };
 
 export type IamRoleCloneInput = {
     key: string;
     name: string;
+    reason?: string;
 };
 
 export type IamRoleUpdate = {
     name?: string;
     permissions?: Array<string>;
+    reason?: string;
 };
 
 export type IamAssignment = {
@@ -1339,19 +1369,21 @@ export type IamAssignmentInput = {
     expires_at?: string | null;
     max_amount_minor_units?: string | null;
     max_amount?: number | null;
+    reason?: string;
 };
 
 export type IamAssignmentPatchInput = {
     expires_at?: string | null;
     max_amount_minor_units?: string | null;
     max_amount?: number | null;
+    reason?: string;
 };
 
 export type IamAuditEntry = {
     id: string;
     actor_subject: string;
-    action: 'role.created' | 'role.updated' | 'role.deleted' | 'assignment.granted' | 'assignment.revoked' | 'assignment.replaced' | 'subject.first_seen' | 'module.enabled' | 'module.disabled' | 'org.provisioned' | 'assignments.removed' | 'subscription.changed' | 'limits.overridden' | 'module.requested' | 'module.request_cancelled' | 'module.request_resolved' | 'staff.tenant.create' | 'staff.owner.invite';
-    target_type: 'role' | 'assignment' | 'subject' | 'module' | 'limits' | 'subscription' | 'org' | 'invite';
+    action: 'role.created' | 'role.updated' | 'role.deleted' | 'assignment.granted' | 'assignment.updated' | 'assignment.revoked' | 'assignment.replaced' | 'assignment.expired' | 'subject.first_seen' | 'module.enabled' | 'module.disabled' | 'org.provisioned' | 'assignments.removed' | 'subscription.changed' | 'limits.overridden' | 'module.requested' | 'module.request_cancelled' | 'module.request_resolved' | 'staff.tenant.create' | 'staff.owner.invite' | 'access.requested' | 'member.suspended' | 'member.removed' | 'member.offboarding_handover' | 'structure.settings.updated' | 'structure.site.cutoff_updated';
+    target_type: 'role' | 'assignment' | 'subject' | 'module' | 'limits' | 'subscription' | 'org' | 'invite' | 'access_request' | 'member' | 'offboarding';
     target_id: string;
     /**
      * State before the change; null when the change created the target.
@@ -1365,6 +1397,7 @@ export type IamAuditEntry = {
     after?: {
         [key: string]: unknown;
     } | null;
+    reason?: string;
     created_at: string;
 };
 
@@ -1450,6 +1483,7 @@ export type MemberInvite = {
      * The Falak role the invitation grants on acceptance. Present only for a member invitation created with a role.
      */
     role?: string;
+    scope?: RoleAssignmentScope;
     /**
      * Optional party directory UUID linked when the invitation is accepted.
      */
@@ -1475,6 +1509,8 @@ export type MemberInviteInput = {
      * Optional Falak role key of an existing organization role, granted when the invitation is accepted through Falak. Only with tier member. Owner, admin and developer are refused.
      */
     role?: string;
+    scope?: RoleAssignmentScope;
+    reason?: string;
     /**
      * Optional party directory UUID to link on invitation acceptance.
      */
@@ -2403,6 +2439,7 @@ export type Party = {
     engagements?: Array<PartyEngagement>;
     created_at: string;
     updated_at: string;
+    allowed_actions?: Array<string>;
 };
 
 export type PartyPage = PageBase & {
@@ -2877,6 +2914,307 @@ export type DayCloseRevision = {
     details?: {
         [key: string]: unknown;
     } | null;
+};
+
+export type PermissionCapability = {
+    scope: 'org' | 'sites' | 'locations';
+    sites?: Array<string>;
+    locations?: Array<string>;
+    max_amount?: number;
+};
+
+export type CapabilityManifest = {
+    org_id: string;
+    version: string;
+    modules: Array<string>;
+    permissions: {
+        [key: string]: PermissionCapability;
+    };
+    fields: {
+        [key: string]: 'hidden' | 'masked' | 'read_only' | 'editable';
+    };
+};
+
+export type AccessRequestInput = {
+    permission: string;
+    scope?: RoleAssignmentScope;
+    note?: string;
+};
+
+export type AccessRequest = {
+    id: string;
+    subject: string;
+    permission: string;
+    scope?: RoleAssignmentScope;
+    note?: string;
+    status: string;
+    created_at: string;
+};
+
+export type AccessRequestPage = PageBase & {
+    items: Array<AccessRequest>;
+};
+
+export type AccessReviewPermissionRow = {
+    subject: string;
+    display_name?: string;
+    role: string;
+    role_name?: string;
+    source_type: string;
+    source: string;
+    scope?: RoleAssignmentScope;
+    expires_at?: string;
+    via_implies?: boolean;
+};
+
+export type AccessReviewPermissionResponse = {
+    permission: string;
+    scope?: RoleAssignmentScope;
+    members: Array<AccessReviewPermissionRow>;
+};
+
+export type AccessReviewMemberGrant = {
+    permission: string;
+    scope?: RoleAssignmentScope;
+    role: string;
+    role_name?: string;
+    source_type: string;
+    source: string;
+    expires_at?: string;
+    max_amount_minor_units?: number;
+    via_implies?: boolean;
+};
+
+export type AccessReviewMemberResponse = {
+    subject: string;
+    display_name?: string;
+    status: string;
+    permissions: Array<AccessReviewMemberGrant>;
+};
+
+export type OffboardingPettyCashAccount = {
+    id: string;
+    label: string;
+    currency: string;
+    site_id?: string;
+    balance_minor_units: number;
+};
+
+export type OffboardingDraft = {
+    id: string;
+    title?: string;
+    site_id?: string;
+    entered_amount?: string;
+    updated_at: string;
+};
+
+export type OffboardingDiscrepancy = {
+    id: string;
+    kind: string;
+    site_id?: string;
+    assigned_role: string;
+    difference: string;
+    unit: string;
+    detected_at: string;
+};
+
+export type OffboardingCheque = {
+    id: string;
+    site_id?: string;
+};
+
+export type OffboardingAsset = {
+    id: string;
+    site_id?: string;
+};
+
+export type OffboardingChecklist = {
+    subject: string;
+    total_open: number;
+    petty_cash_accounts: Array<OffboardingPettyCashAccount>;
+    drafts: Array<OffboardingDraft>;
+    discrepancies: Array<OffboardingDiscrepancy>;
+    cheques: Array<OffboardingCheque>;
+    assets: Array<OffboardingAsset>;
+};
+
+export type HandoverItemRef = {
+    kind: 'petty_cash' | 'draft' | 'discrepancy' | 'cheque' | 'asset';
+    id: string;
+};
+
+export type HandoverOffboardingRequest = {
+    to_subject: string;
+    reason?: string;
+    items: Array<HandoverItemRef>;
+};
+
+export type PlCategoryRow = {
+    category_id: string;
+    category_slug: string;
+    category_name_fa: string;
+    category_name_en: string;
+    amount: string;
+    entry_count: number;
+    masked?: boolean;
+    masked_count?: number;
+    stale_count: number;
+    missing_count: number;
+};
+
+export type PlPersonRow = {
+    person_party_id: string;
+    person_name: string;
+    amount: string;
+    entry_count: number;
+    stale_count: number;
+    missing_count: number;
+};
+
+export type PlSalesSection = {
+    gross: string;
+    refunds: string;
+    net: string;
+    entry_count: number;
+    stale_count: number;
+    missing_count: number;
+    rows: Array<PlCategoryRow>;
+    refund_rows?: Array<PlCategoryRow>;
+};
+
+export type PlSection = {
+    total: string;
+    entry_count: number;
+    stale_count: number;
+    missing_count: number;
+    rows: Array<PlCategoryRow>;
+};
+
+export type PlStaffSection = {
+    total: string;
+    entry_count: number;
+    stale_count: number;
+    missing_count: number;
+    payroll_masked: boolean;
+    masked_count: number;
+    rows: Array<PlCategoryRow>;
+    by_person?: Array<PlPersonRow>;
+};
+
+export type PlFlowBucket = {
+    in: string;
+    out: string;
+    net: string;
+    entry_count: number;
+    stale_count: number;
+    missing_count: number;
+    rows?: Array<PlCategoryRow>;
+};
+
+export type PlOutsideProfitSection = {
+    assets: PlFlowBucket;
+    owner: PlFlowBucket;
+    financing: PlFlowBucket;
+    held_for_others: PlFlowBucket;
+    transfers: PlFlowBucket;
+};
+
+export type ValuationWarnings = {
+    unit: string;
+    stale_count: number;
+    missing_count: number;
+    missing_irr_minor: string;
+};
+
+export type DayCloseChannelTotal = {
+    channel_id: string;
+    channel_name: string;
+    channel_kind: string;
+    amount_minor: number;
+    order_count: number;
+};
+
+export type SalesDayCloseSummary = {
+    closed_count: number;
+    open_count: number;
+    open_total_minor: string;
+    by_channel: Array<DayCloseChannelTotal>;
+};
+
+export type ProfitAndLossReport = {
+    unit: string;
+    decimals: number;
+    from?: string;
+    to?: string;
+    site_id?: string;
+    sales: PlSalesSection;
+    cost_of_sales: PlSection;
+    gross_profit: string;
+    food_cost_percent: string | null;
+    staff: PlStaffSection;
+    operating: PlSection;
+    operating_profit: string;
+    labor_cost_percent: string | null;
+    other_income: PlSection;
+    tax: PlSection;
+    net_profit: string;
+    outside_profit: PlOutsideProfitSection;
+    valuation_warnings: ValuationWarnings;
+    sales_summary?: SalesDayCloseSummary;
+};
+
+export type CashAccountRow = {
+    account_id: string;
+    kind: string;
+    label: string;
+    site_id?: string;
+    site_name?: string;
+    currency: string;
+    is_tip_box: boolean;
+    is_active: boolean;
+    balance_minor_units: string;
+    last_reconciled_at?: string;
+    last_reconciled_diff_minor?: number;
+};
+
+export type CashReport = {
+    at?: string;
+    site_id?: string;
+    currency: string;
+    total_balance_minor: string;
+    accounts: Array<CashAccountRow>;
+};
+
+export type TotalsGroupRow = {
+    key: string;
+    label: string;
+    label_fa?: string;
+    label_en?: string;
+    nature?: string;
+    in_amount: string;
+    out_amount: string;
+    net_amount: string;
+    amount: string;
+    entry_count: number;
+    masked?: boolean;
+    masked_count?: number;
+    stale_count: number;
+    missing_count: number;
+};
+
+export type TotalsReport = {
+    group_by: 'site' | 'category' | 'recorder' | 'nature';
+    unit: string;
+    decimals: number;
+    from?: string;
+    to?: string;
+    site_id?: string;
+    groups: Array<TotalsGroupRow>;
+    total_in: string;
+    total_out: string;
+    total_net: string;
+    entry_count: number;
+    valuation_warnings: ValuationWarnings;
 };
 
 /**
@@ -8027,11 +8365,13 @@ export type RevokeMemberInviteResponses = {
 export type RevokeMemberInviteResponse = RevokeMemberInviteResponses[keyof RevokeMemberInviteResponses];
 
 export type RemoveMemberData = {
-    body?: never;
+    body?: IamReasonInput;
     path: {
         subject: string;
     };
-    query?: never;
+    query?: {
+        reason?: string;
+    };
     url: '/api/v1/members/{subject}';
 };
 
@@ -8120,7 +8460,7 @@ export type SetMemberTierResponses = {
 export type SetMemberTierResponse = SetMemberTierResponses[keyof SetMemberTierResponses];
 
 export type SuspendMemberData = {
-    body?: never;
+    body?: IamReasonInput;
     path: {
         subject: string;
     };
@@ -8835,7 +9175,7 @@ export type CreateIamRoleResponses = {
 export type CreateIamRoleResponse = CreateIamRoleResponses[keyof CreateIamRoleResponses];
 
 export type DeleteIamRoleData = {
-    body?: never;
+    body?: IamReasonInput;
     path: {
         key: string;
     };
@@ -8844,6 +9184,7 @@ export type DeleteIamRoleData = {
          * Target role key to reassign existing holders to before deleting this role
          */
         move_to?: string;
+        reason?: string;
     };
     url: '/api/v1/iam/roles/{key}';
 };
@@ -9041,11 +9382,13 @@ export type CreateIamAssignmentResponses = {
 export type CreateIamAssignmentResponse = CreateIamAssignmentResponses[keyof CreateIamAssignmentResponses];
 
 export type DeleteIamAssignmentData = {
-    body?: never;
+    body?: IamReasonInput;
     path: {
         id: string;
     };
-    query?: never;
+    query?: {
+        reason?: string;
+    };
     url: '/api/v1/iam/assignments/{id}';
 };
 
@@ -9215,6 +9558,212 @@ export type ListIamAuditResponses = {
 };
 
 export type ListIamAuditResponse = ListIamAuditResponses[keyof ListIamAuditResponses];
+
+export type ListIamAccessRequestsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * One-based page number; defaults to 1.
+         */
+        page?: number;
+        /**
+         * Page size; defaults to 50 and is capped at 100.
+         */
+        page_size?: number;
+    };
+    url: '/api/v1/iam/access-requests';
+};
+
+export type ListIamAccessRequestsErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type ListIamAccessRequestsError = ListIamAccessRequestsErrors[keyof ListIamAccessRequestsErrors];
+
+export type ListIamAccessRequestsResponses = {
+    /**
+     * Paginated access requests visible to the caller.
+     */
+    200: AccessRequestPage;
+};
+
+export type ListIamAccessRequestsResponse = ListIamAccessRequestsResponses[keyof ListIamAccessRequestsResponses];
+
+export type ReviewIamPermissionData = {
+    body?: never;
+    path: {
+        permission: string;
+    };
+    query?: {
+        scope_type?: 'org' | 'site' | 'location';
+        scope_id?: string;
+        format?: 'json' | 'csv';
+    };
+    url: '/api/v1/iam/review/permissions/{permission}';
+};
+
+export type ReviewIamPermissionErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type ReviewIamPermissionError = ReviewIamPermissionErrors[keyof ReviewIamPermissionErrors];
+
+export type ReviewIamPermissionResponses = {
+    /**
+     * Permission access review report.
+     */
+    200: AccessReviewPermissionResponse;
+};
+
+export type ReviewIamPermissionResponse = ReviewIamPermissionResponses[keyof ReviewIamPermissionResponses];
+
+export type ReviewIamMemberData = {
+    body?: never;
+    path: {
+        subject: string;
+    };
+    query?: {
+        scope_type?: 'org' | 'site' | 'location';
+        scope_id?: string;
+        format?: 'json' | 'csv';
+    };
+    url: '/api/v1/iam/review/members/{subject}';
+};
+
+export type ReviewIamMemberErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type ReviewIamMemberError = ReviewIamMemberErrors[keyof ReviewIamMemberErrors];
+
+export type ReviewIamMemberResponses = {
+    /**
+     * Member effective permissions report.
+     */
+    200: AccessReviewMemberResponse;
+};
+
+export type ReviewIamMemberResponse = ReviewIamMemberResponses[keyof ReviewIamMemberResponses];
+
+export type GetMemberOffboardingData = {
+    body?: never;
+    path: {
+        subject: string;
+    };
+    query?: never;
+    url: '/api/v1/iam/members/{subject}/offboarding';
+};
+
+export type GetMemberOffboardingErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type GetMemberOffboardingError = GetMemberOffboardingErrors[keyof GetMemberOffboardingErrors];
+
+export type GetMemberOffboardingResponses = {
+    /**
+     * Member offboarding checklist.
+     */
+    200: OffboardingChecklist;
+};
+
+export type GetMemberOffboardingResponse = GetMemberOffboardingResponses[keyof GetMemberOffboardingResponses];
+
+export type HandoverMemberOffboardingData = {
+    body: HandoverOffboardingRequest;
+    path: {
+        subject: string;
+    };
+    query?: never;
+    url: '/api/v1/iam/members/{subject}/offboarding/handover';
+};
+
+export type HandoverMemberOffboardingErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    409: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type HandoverMemberOffboardingError = HandoverMemberOffboardingErrors[keyof HandoverMemberOffboardingErrors];
+
+export type HandoverMemberOffboardingResponses = {
+    /**
+     * Updated offboarding checklist after handover.
+     */
+    200: OffboardingChecklist;
+};
+
+export type HandoverMemberOffboardingResponse = HandoverMemberOffboardingResponses[keyof HandoverMemberOffboardingResponses];
 
 export type GetPlanData = {
     body?: never;
@@ -11263,6 +11812,72 @@ export type CreateFinanceMoneyAccountReconciliationResponses = {
 
 export type CreateFinanceMoneyAccountReconciliationResponse = CreateFinanceMoneyAccountReconciliationResponses[keyof CreateFinanceMoneyAccountReconciliationResponses];
 
+export type GetMyCapabilitiesData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/me/capabilities';
+};
+
+export type GetMyCapabilitiesErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    401: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type GetMyCapabilitiesError = GetMyCapabilitiesErrors[keyof GetMyCapabilitiesErrors];
+
+export type GetMyCapabilitiesResponses = {
+    /**
+     * Capability manifest for the active organization.
+     */
+    200: CapabilityManifest;
+};
+
+export type GetMyCapabilitiesResponse = GetMyCapabilitiesResponses[keyof GetMyCapabilitiesResponses];
+
+export type CreateMyAccessRequestData = {
+    body: AccessRequestInput;
+    path?: never;
+    query?: never;
+    url: '/api/v1/me/access-requests';
+};
+
+export type CreateMyAccessRequestErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type CreateMyAccessRequestError = CreateMyAccessRequestErrors[keyof CreateMyAccessRequestErrors];
+
+export type CreateMyAccessRequestResponses = {
+    /**
+     * Access request recorded.
+     */
+    201: AccessRequest;
+};
+
+export type CreateMyAccessRequestResponse = CreateMyAccessRequestResponses[keyof CreateMyAccessRequestResponses];
+
 export type ListMyNotificationsData = {
     body?: never;
     path?: never;
@@ -12181,3 +12796,286 @@ export type ListDayCloseRevisionsResponses = {
 };
 
 export type ListDayCloseRevisionsResponse = ListDayCloseRevisionsResponses[keyof ListDayCloseRevisionsResponses];
+
+export type GetProfitAndLossReportData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Inclusive YYYY-MM-DD business date in Asia/Tehran or RFC3339 instant.
+         */
+        from?: string;
+        /**
+         * RFC3339 instant is exclusive; date-only value includes the full Asia/Tehran day.
+         */
+        to?: string;
+        site?: string;
+        /**
+         * Filter by site UUID; only expenses belonging to that site.
+         */
+        site_id?: string;
+        /**
+         * TOMAN (default) or a platform reference unit code (e.g. USD, GOLD_18K_GRAM).
+         */
+        unit?: string;
+        format?: 'json' | 'csv';
+    };
+    url: '/api/v1/reports/profit-and-loss';
+};
+
+export type GetProfitAndLossReportErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type GetProfitAndLossReportError = GetProfitAndLossReportErrors[keyof GetProfitAndLossReportErrors];
+
+export type GetProfitAndLossReportResponses = {
+    /**
+     * Profit and loss report.
+     */
+    200: ProfitAndLossReport;
+};
+
+export type GetProfitAndLossReportResponse = GetProfitAndLossReportResponses[keyof GetProfitAndLossReportResponses];
+
+export type ExportProfitAndLossReportCsvData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Inclusive YYYY-MM-DD business date in Asia/Tehran or RFC3339 instant.
+         */
+        from?: string;
+        /**
+         * RFC3339 instant is exclusive; date-only value includes the full Asia/Tehran day.
+         */
+        to?: string;
+        site?: string;
+        /**
+         * Filter by site UUID; only expenses belonging to that site.
+         */
+        site_id?: string;
+        unit?: string;
+    };
+    url: '/api/v1/reports/profit-and-loss.csv';
+};
+
+export type ExportProfitAndLossReportCsvErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type ExportProfitAndLossReportCsvError = ExportProfitAndLossReportCsvErrors[keyof ExportProfitAndLossReportCsvErrors];
+
+export type ExportProfitAndLossReportCsvResponses = {
+    /**
+     * CSV profit and loss report.
+     */
+    200: string;
+};
+
+export type ExportProfitAndLossReportCsvResponse = ExportProfitAndLossReportCsvResponses[keyof ExportProfitAndLossReportCsvResponses];
+
+export type GetCashReportData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Optional RFC3339 instant or YYYY-MM-DD date (end of Asia/Tehran day).
+         */
+        at?: string;
+        site?: string;
+        /**
+         * Filter by site UUID; only expenses belonging to that site.
+         */
+        site_id?: string;
+        format?: 'json' | 'csv';
+    };
+    url: '/api/v1/reports/cash';
+};
+
+export type GetCashReportErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type GetCashReportError = GetCashReportErrors[keyof GetCashReportErrors];
+
+export type GetCashReportResponses = {
+    /**
+     * Cash balances report.
+     */
+    200: CashReport;
+};
+
+export type GetCashReportResponse = GetCashReportResponses[keyof GetCashReportResponses];
+
+export type ExportCashReportCsvData = {
+    body?: never;
+    path?: never;
+    query?: {
+        at?: string;
+        site?: string;
+        /**
+         * Filter by site UUID; only expenses belonging to that site.
+         */
+        site_id?: string;
+    };
+    url: '/api/v1/reports/cash.csv';
+};
+
+export type ExportCashReportCsvErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type ExportCashReportCsvError = ExportCashReportCsvErrors[keyof ExportCashReportCsvErrors];
+
+export type ExportCashReportCsvResponses = {
+    /**
+     * CSV cash report.
+     */
+    200: string;
+};
+
+export type ExportCashReportCsvResponse = ExportCashReportCsvResponses[keyof ExportCashReportCsvResponses];
+
+export type GetTotalsReportData = {
+    body?: never;
+    path?: never;
+    query?: {
+        group_by?: 'site' | 'category' | 'recorder' | 'nature';
+        /**
+         * Inclusive YYYY-MM-DD business date in Asia/Tehran or RFC3339 instant.
+         */
+        from?: string;
+        /**
+         * RFC3339 instant is exclusive; date-only value includes the full Asia/Tehran day.
+         */
+        to?: string;
+        site?: string;
+        /**
+         * Filter by site UUID; only expenses belonging to that site.
+         */
+        site_id?: string;
+        unit?: string;
+        format?: 'json' | 'csv';
+    };
+    url: '/api/v1/reports/totals';
+};
+
+export type GetTotalsReportErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type GetTotalsReportError = GetTotalsReportErrors[keyof GetTotalsReportErrors];
+
+export type GetTotalsReportResponses = {
+    /**
+     * Grouped totals report.
+     */
+    200: TotalsReport;
+};
+
+export type GetTotalsReportResponse = GetTotalsReportResponses[keyof GetTotalsReportResponses];
+
+export type ExportTotalsReportCsvData = {
+    body?: never;
+    path?: never;
+    query?: {
+        group_by?: 'site' | 'category' | 'recorder' | 'nature';
+        /**
+         * Inclusive YYYY-MM-DD business date in Asia/Tehran or RFC3339 instant.
+         */
+        from?: string;
+        /**
+         * RFC3339 instant is exclusive; date-only value includes the full Asia/Tehran day.
+         */
+        to?: string;
+        site?: string;
+        /**
+         * Filter by site UUID; only expenses belonging to that site.
+         */
+        site_id?: string;
+        unit?: string;
+    };
+    url: '/api/v1/reports/totals.csv';
+};
+
+export type ExportTotalsReportCsvErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type ExportTotalsReportCsvError = ExportTotalsReportCsvErrors[keyof ExportTotalsReportCsvErrors];
+
+export type ExportTotalsReportCsvResponses = {
+    /**
+     * CSV totals report.
+     */
+    200: string;
+};
+
+export type ExportTotalsReportCsvResponse = ExportTotalsReportCsvResponses[keyof ExportTotalsReportCsvResponses];

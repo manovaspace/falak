@@ -2468,7 +2468,14 @@ paths:
     delete:
       operationId: removeMember
       summary: Remove a member from the active organization
-      description: Deletes the Orbit membership. The Falak role grants of the member are revoked by the provisioning consumer of auth.membership.removed.
+      description: Deletes the Orbit membership, writes remaining offboarding open items into the IAM audit row, and revokes the member's Falak role grants.
+      parameters:
+        - { name: reason, in: query, required: false, schema: { type: string, maxLength: 500 } }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/IamReasonInput" }
       responses:
         default: { $ref: "#/components/responses/ApiError" }
         "400": { $ref: "#/components/responses/ApiError", description: "invalid_subject when the subject is empty or too long" }
@@ -2514,7 +2521,12 @@ paths:
     post:
       operationId: suspendMember
       summary: Suspend a member without deleting the membership
-      description: Suspension removes the member's Falak role grants through the provisioning consumer of auth.membership.suspended.
+      description: Suspends the membership and writes remaining offboarding open items into the IAM audit row.
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/IamReasonInput" }
       responses:
         default: { $ref: "#/components/responses/ApiError" }
         "400": { $ref: "#/components/responses/ApiError", description: "invalid_subject when the subject is empty or too long" }
@@ -2932,6 +2944,12 @@ paths:
       summary: Delete a custom role, optionally moving holders to another role
       parameters:
         - { name: move_to, in: query, required: false, schema: { type: string, maxLength: 64 }, description: "Target role key to reassign existing holders to before deleting this role" }
+        - { name: reason, in: query, required: false, schema: { type: string, maxLength: 500 } }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/IamReasonInput" }
       responses:
         default: { $ref: "#/components/responses/ApiError" }
         "204": { description: Role deleted. }
@@ -3020,6 +3038,13 @@ paths:
     delete:
       operationId: deleteIamAssignment
       summary: Revoke one role grant
+      parameters:
+        - { name: reason, in: query, required: false, schema: { type: string, maxLength: 500 } }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/IamReasonInput" }
       responses:
         default: { $ref: "#/components/responses/ApiError" }
         "204": { description: Assignment revoked. }
@@ -3084,6 +3109,115 @@ paths:
               schema: { $ref: "#/components/schemas/IamAuditPage" }
         "400": { $ref: "#/components/responses/ApiError", description: "Codes: invalid_cursor, invalid_action, invalid_subject, invalid_pagination (page or page_size)" }
         "403": { $ref: "#/components/responses/ApiError", description: iam.audit.read is required }
+  /api/v1/iam/access-requests:
+    get:
+      operationId: listIamAccessRequests
+      summary: List member access requests the calling manager is eligible to grant
+      parameters:
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PageSize"
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: Paginated access requests visible to the caller.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AccessRequestPage" }
+        "400": { $ref: "#/components/responses/ApiError", description: Invalid pagination }
+        "403": { $ref: "#/components/responses/ApiError", description: iam.assignments.manage is required }
+  /api/v1/iam/review/permissions/{permission}:
+    parameters:
+      - { name: permission, in: path, required: true, schema: { type: string, maxLength: 128 } }
+    get:
+      operationId: reviewIamPermission
+      summary: List members who hold a permission, with scope and source role
+      parameters:
+        - name: scope_type
+          in: query
+          schema: { type: string, enum: [org, site, location] }
+        - name: scope_id
+          in: query
+          schema: { type: string, maxLength: 128 }
+        - name: format
+          in: query
+          schema: { type: string, enum: [json, csv] }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: Permission access review report.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AccessReviewPermissionResponse" }
+            text/csv:
+              schema: { type: string }
+        "400": { $ref: "#/components/responses/ApiError", description: Unknown permission or invalid scope }
+        "403": { $ref: "#/components/responses/ApiError", description: iam.review.read is required }
+  /api/v1/iam/review/members/{subject}:
+    parameters:
+      - { name: subject, in: path, required: true, schema: { type: string, maxLength: 128 } }
+    get:
+      operationId: reviewIamMember
+      summary: List effective permissions held by one member
+      parameters:
+        - name: scope_type
+          in: query
+          schema: { type: string, enum: [org, site, location] }
+        - name: scope_id
+          in: query
+          schema: { type: string, maxLength: 128 }
+        - name: format
+          in: query
+          schema: { type: string, enum: [json, csv] }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: Member effective permissions report.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AccessReviewMemberResponse" }
+            text/csv:
+              schema: { type: string }
+        "400": { $ref: "#/components/responses/ApiError", description: Invalid subject or scope }
+        "403": { $ref: "#/components/responses/ApiError", description: iam.review.read is required }
+        "404": { $ref: "#/components/responses/ApiError", description: Member not found }
+  /api/v1/iam/members/{subject}/offboarding:
+    parameters:
+      - { name: subject, in: path, required: true, schema: { type: string, maxLength: 128 } }
+    get:
+      operationId: getMemberOffboarding
+      summary: List open custody items held by a member prior to suspension or removal
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: Member offboarding checklist.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OffboardingChecklist" }
+        "400": { $ref: "#/components/responses/ApiError", description: Invalid subject }
+        "403": { $ref: "#/components/responses/ApiError", description: iam.members.suspend and delegation checks failed }
+        "404": { $ref: "#/components/responses/ApiError", description: Member not found }
+  /api/v1/iam/members/{subject}/offboarding/handover:
+    parameters:
+      - { name: subject, in: path, required: true, schema: { type: string, maxLength: 128 } }
+    post:
+      operationId: handoverMemberOffboarding
+      summary: Reassign open offboarding items from one member to another active member
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/HandoverOffboardingRequest" }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: Updated offboarding checklist after handover.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OffboardingChecklist" }
+        "400": { $ref: "#/components/responses/ApiError", description: Invalid target member or handover items }
+        "403": { $ref: "#/components/responses/ApiError", description: Insufficient permission or delegation }
+        "404": { $ref: "#/components/responses/ApiError", description: Source or target member or item not found }
+        "409": { $ref: "#/components/responses/ApiError", description: Target member is not active or item cannot be handed over }
   # Module launcher (ADR-061): the catalog, the owner switches and upgrade requests.
   /api/v1/plan:
     get:
@@ -4174,6 +4308,41 @@ paths:
         "400": { $ref: "#/components/responses/ApiError", description: Missing counted_balance_minor or missing reason when difference != 0 }
         "403": { $ref: "#/components/responses/ApiError", description: Insufficient permission or closed period }
         "404": { $ref: "#/components/responses/ApiError", description: Money account not found }
+  /api/v1/me/capabilities:
+    get:
+      operationId: getMyCapabilities
+      summary: Return the authenticated member's capability manifest (modules, permissions, field states, and version)
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: Capability manifest for the active organization.
+          headers:
+            X-Capabilities-Version:
+              description: Deterministic hash of the member's effective capability manifest.
+              schema: { type: string }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CapabilityManifest" }
+        "401": { $ref: "#/components/responses/ApiError", description: Authentication required }
+        "403": { $ref: "#/components/responses/ApiError", description: Membership suspended or organization required }
+  /api/v1/me/access-requests:
+    post:
+      operationId: createMyAccessRequest
+      summary: Request a permission (optionally scoped) and notify eligible managers
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AccessRequestInput" }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "201":
+          description: Access request recorded.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AccessRequest" }
+        "400": { $ref: "#/components/responses/ApiError", description: Invalid permission, scope, or note }
+        "404": { $ref: "#/components/responses/ApiError", description: Target site or location not found }
   /api/v1/me/notifications:
     get:
       operationId: listMyNotifications
@@ -4629,6 +4798,124 @@ paths:
                 items: { $ref: "#/components/schemas/DayCloseRevision" }
         "403": { $ref: "#/components/responses/ApiError", description: Insufficient permission or site scope }
         "404": { $ref: "#/components/responses/ApiError", description: Day close not found }
+  /api/v1/reports/profit-and-loss:
+    get:
+      operationId: getProfitAndLossReport
+      summary: Profit and loss report by closed nature and tenant categories from entries and day closes
+      parameters:
+        - $ref: "#/components/parameters/From"
+        - $ref: "#/components/parameters/To"
+        - { name: site, in: query, schema: { type: string, format: uuid } }
+        - $ref: "#/components/parameters/SiteId"
+        - { name: unit, in: query, schema: { type: string }, description: "TOMAN (default) or a platform reference unit code (e.g. USD, GOLD_18K_GRAM)." }
+        - { name: format, in: query, schema: { type: string, enum: [json, csv] } }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: Profit and loss report.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProfitAndLossReport" }
+            text/csv:
+              schema: { type: string }
+        "400": { $ref: "#/components/responses/ApiError", description: Invalid date range or unknown reference unit }
+        "403": { $ref: "#/components/responses/ApiError", description: reports.read is required or module disabled }
+  /api/v1/reports/profit-and-loss.csv:
+    get:
+      operationId: exportProfitAndLossReportCsv
+      summary: Export profit and loss report as spreadsheet-safe UTF-8 CSV
+      parameters:
+        - $ref: "#/components/parameters/From"
+        - $ref: "#/components/parameters/To"
+        - { name: site, in: query, schema: { type: string, format: uuid } }
+        - $ref: "#/components/parameters/SiteId"
+        - { name: unit, in: query, schema: { type: string } }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: CSV profit and loss report.
+          content:
+            text/csv: { schema: { type: string } }
+        "400": { $ref: "#/components/responses/ApiError", description: Invalid date range or unknown reference unit }
+        "403": { $ref: "#/components/responses/ApiError", description: reports.read is required or module disabled }
+  /api/v1/reports/cash:
+    get:
+      operationId: getCashReport
+      summary: Cash balance per money account as of an optional timestamp
+      parameters:
+        - { name: at, in: query, schema: { type: string }, description: "Optional RFC3339 instant or YYYY-MM-DD date (end of Asia/Tehran day)." }
+        - { name: site, in: query, schema: { type: string, format: uuid } }
+        - $ref: "#/components/parameters/SiteId"
+        - { name: format, in: query, schema: { type: string, enum: [json, csv] } }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: Cash balances report.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CashReport" }
+            text/csv:
+              schema: { type: string }
+        "400": { $ref: "#/components/responses/ApiError", description: Invalid at timestamp or site filter }
+        "403": { $ref: "#/components/responses/ApiError", description: reports.read is required or module disabled }
+  /api/v1/reports/cash.csv:
+    get:
+      operationId: exportCashReportCsv
+      summary: Export cash balance report as spreadsheet-safe UTF-8 CSV
+      parameters:
+        - { name: at, in: query, schema: { type: string } }
+        - { name: site, in: query, schema: { type: string, format: uuid } }
+        - $ref: "#/components/parameters/SiteId"
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: CSV cash report.
+          content:
+            text/csv: { schema: { type: string } }
+        "400": { $ref: "#/components/responses/ApiError", description: Invalid at timestamp or site filter }
+        "403": { $ref: "#/components/responses/ApiError", description: reports.read is required or module disabled }
+  /api/v1/reports/totals:
+    get:
+      operationId: getTotalsReport
+      summary: Entry totals grouped by site, category, recorder, or nature
+      parameters:
+        - { name: group_by, in: query, schema: { type: string, enum: [site, category, recorder, nature], default: site } }
+        - $ref: "#/components/parameters/From"
+        - $ref: "#/components/parameters/To"
+        - { name: site, in: query, schema: { type: string, format: uuid } }
+        - $ref: "#/components/parameters/SiteId"
+        - { name: unit, in: query, schema: { type: string } }
+        - { name: format, in: query, schema: { type: string, enum: [json, csv] } }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: Grouped totals report.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TotalsReport" }
+            text/csv:
+              schema: { type: string }
+        "400": { $ref: "#/components/responses/ApiError", description: Invalid group_by, date range, or unit }
+        "403": { $ref: "#/components/responses/ApiError", description: reports.read is required or module disabled }
+  /api/v1/reports/totals.csv:
+    get:
+      operationId: exportTotalsReportCsv
+      summary: Export grouped totals report as spreadsheet-safe UTF-8 CSV
+      parameters:
+        - { name: group_by, in: query, schema: { type: string, enum: [site, category, recorder, nature], default: site } }
+        - $ref: "#/components/parameters/From"
+        - $ref: "#/components/parameters/To"
+        - { name: site, in: query, schema: { type: string, format: uuid } }
+        - $ref: "#/components/parameters/SiteId"
+        - { name: unit, in: query, schema: { type: string } }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: CSV totals report.
+          content:
+            text/csv: { schema: { type: string } }
+        "400": { $ref: "#/components/responses/ApiError", description: Invalid group_by, date range, or unit }
+        "403": { $ref: "#/components/responses/ApiError", description: reports.read is required or module disabled }
 components:
   securitySchemes:
     bearerAuth:
@@ -5015,6 +5302,10 @@ components:
         message: { type: string }
         requestId: { type: string, format: uuid }
         timestamp: { type: string, format: date-time }
+        reason: { type: string, description: "Structured 403 refusal reason (e.g. forbidden, module_not_enabled, amount_limit_exceeded, period_closed, scope, member_suspended)." }
+        missing_permission: { type: string, description: "Missing permission key on permission refusals." }
+        fixable_by: { type: array, items: { type: string }, description: "Role keys in the organization that can grant the missing permission or fix the refusal." }
+        limit_minor_units: { type: [integer, string], description: "Configured limit in minor units when reason is amount_limit_exceeded." }
         module: { type: string }
         details: { type: object, additionalProperties: true }
     VersionMetadata:
@@ -5234,6 +5525,7 @@ components:
         is_active: { type: boolean }
         created_at: { type: string, format: date-time }
         updated_at: { type: string, format: date-time }
+        allowed_actions: { type: array, items: { type: string } }
     MoneyAccountCreate:
       type: object
       required: [kind, label]
@@ -5444,6 +5736,7 @@ components:
         voided_by_subject: { type: [string, "null"] }
         void_reason: { type: [string, "null"], maxLength: 200 }
         valuations: { type: array, items: { $ref: "#/components/schemas/Valuation" }, description: "Current reference-unit valuation snapshots (USD, GOLD_18K_GRAM, etc.)" }
+        allowed_actions: { type: array, items: { type: string } }
     ExpenseLine:
       type: object
       required: [id, expense_id, description, quantity, unit_price, total_price]
@@ -5537,6 +5830,7 @@ components:
         voided_by_subject: { type: [string, "null"] }
         void_reason: { type: [string, "null"] }
         valuations: { type: array, items: { $ref: "#/components/schemas/Valuation" }, description: "Current reference-unit valuation snapshots (USD, GOLD_18K_GRAM, etc.)" }
+        allowed_actions: { type: array, items: { type: string } }
     EntryLineInput:
       type: object
       required: [description]
@@ -5637,6 +5931,7 @@ components:
         voided_by_subject: { type: [string, "null"] }
         void_reason: { type: [string, "null"], maxLength: 200 }
         valuations: { type: array, items: { $ref: "#/components/schemas/Valuation" }, description: "Current reference-unit valuation snapshots at paid_at" }
+        allowed_actions: { type: array, items: { type: string } }
     ExpenseLineInput:
       type: object
       required: [description, quantity, unit_price]
@@ -5694,6 +5989,7 @@ components:
         voided_by_subject: { type: [string, "null"] }
         void_reason: { type: [string, "null"], maxLength: 200 }
         valuations: { type: array, items: { $ref: "#/components/schemas/Valuation" }, description: "Current reference-unit valuation snapshots at paid_at" }
+        allowed_actions: { type: array, items: { type: string } }
     PaymentAllocationInput:
       type: object
       required: [entry_id, amount]
@@ -5742,6 +6038,7 @@ components:
         void_reason: { type: [string, "null"], maxLength: 200 }
         allocations: { type: array, items: { $ref: "#/components/schemas/PaymentAllocationDetail" } }
         valuations: { type: array, items: { $ref: "#/components/schemas/Valuation" }, description: "Current reference-unit valuation snapshots at paid_at" }
+        allowed_actions: { type: array, items: { type: string } }
     FinancePaymentPage:
       type: object
       required: [items, page, page_size, total]
@@ -5911,6 +6208,7 @@ components:
         is_older_than_30_days: { type: boolean }
         created_at: { type: string, format: date-time }
         updated_at: { type: string, format: date-time }
+        allowed_actions: { type: array, items: { type: string } }
     ExpenseDraftPage:
       type: object
       required: [items, page, page_size, total]
@@ -6032,6 +6330,10 @@ components:
         name: { type: string }
         system: { type: boolean }
         permissions: { type: array, items: { type: string } }
+    IamReasonInput:
+      type: object
+      properties:
+        reason: { type: string, maxLength: 500 }
     IamRoleInput:
       type: object
       required: [key, name, permissions]
@@ -6039,17 +6341,20 @@ components:
         key: { type: string, maxLength: 64 }
         name: { type: string, minLength: 1, maxLength: 120 }
         permissions: { type: array, items: { type: string } }
+        reason: { type: string, maxLength: 500 }
     IamRoleCloneInput:
       type: object
       required: [key, name]
       properties:
         key: { type: string, maxLength: 64 }
         name: { type: string, minLength: 1, maxLength: 120 }
+        reason: { type: string, maxLength: 500 }
     IamRoleUpdate:
       type: object
       properties:
         name: { type: string, minLength: 1, maxLength: 120 }
         permissions: { type: array, items: { type: string } }
+        reason: { type: string, maxLength: 500 }
     IamAssignment:
       type: object
       required: [id, subject, role]
@@ -6070,23 +6375,26 @@ components:
         expires_at: { type: [string, "null"], format: date-time }
         max_amount_minor_units: { type: [string, "null"] }
         max_amount: { type: [integer, "null"] }
+        reason: { type: string, maxLength: 500 }
     IamAssignmentPatchInput:
       type: object
       properties:
         expires_at: { type: [string, "null"], format: date-time }
         max_amount_minor_units: { type: [string, "null"] }
         max_amount: { type: [integer, "null"] }
+        reason: { type: string, maxLength: 500 }
     IamAuditEntry:
       type: object
       required: [id, actor_subject, action, target_type, target_id, created_at]
       properties:
         id: { type: string, format: uuid }
         actor_subject: { type: string }
-        action: { type: string, enum: [role.created, role.updated, role.deleted, assignment.granted, assignment.revoked, assignment.replaced, subject.first_seen, module.enabled, module.disabled, org.provisioned, assignments.removed, subscription.changed, limits.overridden, module.requested, module.request_cancelled, module.request_resolved, staff.tenant.create, staff.owner.invite] }
-        target_type: { type: string, enum: [role, assignment, subject, module, limits, subscription, org, invite] }
+        action: { type: string, enum: [role.created, role.updated, role.deleted, assignment.granted, assignment.updated, assignment.revoked, assignment.replaced, assignment.expired, subject.first_seen, module.enabled, module.disabled, org.provisioned, assignments.removed, subscription.changed, limits.overridden, module.requested, module.request_cancelled, module.request_resolved, staff.tenant.create, staff.owner.invite, access.requested, member.suspended, member.removed, member.offboarding_handover, structure.settings.updated, structure.site.cutoff_updated] }
+        target_type: { type: string, enum: [role, assignment, subject, module, limits, subscription, org, invite, access_request, member, offboarding] }
         target_id: { type: string }
         before: { type: [object, "null"], description: State before the change; null when the change created the target. }
         after: { type: [object, "null"], description: State after the change; null when the change removed the target. }
+        reason: { type: string }
         created_at: { type: string, format: date-time }
     IamAuditPage:
       allOf:
@@ -6151,6 +6459,7 @@ components:
         phone: { type: string }
         tier: { type: string, enum: [owner, admin, member] }
         role: { type: string, description: "The Falak role the invitation grants on acceptance. Present only for a member invitation created with a role." }
+        scope: { $ref: "#/components/schemas/RoleAssignmentScope" }
         party_id: { type: string, format: uuid, description: "Optional party directory UUID linked when the invitation is accepted." }
         status: { type: string, description: "Forwarded from Orbit Auth; today pending, expired, accepted or revoked. An invitation still pending past its expires_at is answered expired. Open set: clients must tolerate other values." }
         inviter_id: { type: string }
@@ -6166,6 +6475,8 @@ components:
         phone: { type: string, maxLength: 32 }
         tier: { type: string, enum: [owner, admin, member] }
         role: { type: string, maxLength: 64, description: "Optional Falak role key of an existing organization role, granted when the invitation is accepted through Falak. Only with tier member. Owner, admin and developer are refused." }
+        scope: { $ref: "#/components/schemas/RoleAssignmentScope" }
+        reason: { type: string, maxLength: 500 }
         party_id: { type: string, format: uuid, description: "Optional party directory UUID to link on invitation acceptance." }
     MemberInviteCreated:
       type: object
@@ -7039,6 +7350,7 @@ components:
         engagements: { type: array, items: { $ref: "#/components/schemas/PartyEngagement" } }
         created_at: { type: string, format: date-time }
         updated_at: { type: string, format: date-time }
+        allowed_actions: { type: array, items: { type: string } }
     PartyPage:
       allOf:
         - $ref: "#/components/schemas/PageBase"
@@ -7582,3 +7894,340 @@ components:
         snapshot: { type: object, additionalProperties: true }
         changes: { type: array, items: { $ref: "#/components/schemas/DayCloseRevisionChange" } }
         details: { type: [object, "null"], additionalProperties: true }
+    PermissionCapability:
+      type: object
+      required: [scope]
+      properties:
+        scope: { type: string, enum: [org, sites, locations] }
+        sites: { type: array, items: { type: string } }
+        locations: { type: array, items: { type: string } }
+        max_amount: { type: integer, format: int64 }
+    CapabilityManifest:
+      type: object
+      required: [org_id, version, modules, permissions, fields]
+      properties:
+        org_id: { type: string, format: uuid }
+        version: { type: string }
+        modules: { type: array, items: { type: string } }
+        permissions:
+          type: object
+          additionalProperties: { $ref: "#/components/schemas/PermissionCapability" }
+        fields:
+          type: object
+          additionalProperties:
+            type: string
+            enum: [hidden, masked, read_only, editable]
+    AccessRequestInput:
+      type: object
+      required: [permission]
+      properties:
+        permission: { type: string }
+        scope: { $ref: "#/components/schemas/RoleAssignmentScope" }
+        note: { type: string, maxLength: 500 }
+    AccessRequest:
+      type: object
+      required: [id, subject, permission, status, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        subject: { type: string }
+        permission: { type: string }
+        scope: { $ref: "#/components/schemas/RoleAssignmentScope" }
+        note: { type: string }
+        status: { type: string }
+        created_at: { type: string, format: date-time }
+    AccessRequestPage:
+      allOf:
+        - { $ref: "#/components/schemas/PageBase" }
+        - type: object
+          required: [items]
+          properties:
+            items: { type: array, items: { $ref: "#/components/schemas/AccessRequest" } }
+    AccessReviewPermissionRow:
+      type: object
+      required: [subject, role, source_type, source]
+      properties:
+        subject: { type: string }
+        display_name: { type: string }
+        role: { type: string }
+        role_name: { type: string }
+        source_type: { type: string }
+        source: { type: string }
+        scope: { $ref: "#/components/schemas/RoleAssignmentScope" }
+        expires_at: { type: string, format: date-time }
+        via_implies: { type: boolean }
+    AccessReviewPermissionResponse:
+      type: object
+      required: [permission, members]
+      properties:
+        permission: { type: string }
+        scope: { $ref: "#/components/schemas/RoleAssignmentScope" }
+        members: { type: array, items: { $ref: "#/components/schemas/AccessReviewPermissionRow" } }
+    AccessReviewMemberGrant:
+      type: object
+      required: [permission, role, source_type, source]
+      properties:
+        permission: { type: string }
+        scope: { $ref: "#/components/schemas/RoleAssignmentScope" }
+        role: { type: string }
+        role_name: { type: string }
+        source_type: { type: string }
+        source: { type: string }
+        expires_at: { type: string, format: date-time }
+        max_amount_minor_units: { type: integer, format: int64 }
+        via_implies: { type: boolean }
+    AccessReviewMemberResponse:
+      type: object
+      required: [subject, status, permissions]
+      properties:
+        subject: { type: string }
+        display_name: { type: string }
+        status: { type: string }
+        permissions: { type: array, items: { $ref: "#/components/schemas/AccessReviewMemberGrant" } }
+    OffboardingPettyCashAccount:
+      type: object
+      required: [id, label, currency, balance_minor_units]
+      properties:
+        id: { type: string, format: uuid }
+        label: { type: string }
+        currency: { type: string }
+        site_id: { type: string, format: uuid }
+        balance_minor_units: { type: integer, format: int64 }
+    OffboardingDraft:
+      type: object
+      required: [id, updated_at]
+      properties:
+        id: { type: string, format: uuid }
+        title: { type: string }
+        site_id: { type: string, format: uuid }
+        entered_amount: { type: string }
+        updated_at: { type: string, format: date-time }
+    OffboardingDiscrepancy:
+      type: object
+      required: [id, kind, assigned_role, difference, unit, detected_at]
+      properties:
+        id: { type: string, format: uuid }
+        kind: { type: string }
+        site_id: { type: string, format: uuid }
+        assigned_role: { type: string }
+        difference: { type: string }
+        unit: { type: string }
+        detected_at: { type: string, format: date-time }
+    OffboardingCheque:
+      type: object
+      required: [id]
+      properties:
+        id: { type: string, format: uuid }
+        site_id: { type: string, format: uuid }
+    OffboardingAsset:
+      type: object
+      required: [id]
+      properties:
+        id: { type: string, format: uuid }
+        site_id: { type: string, format: uuid }
+    OffboardingChecklist:
+      type: object
+      required: [subject, total_open, petty_cash_accounts, drafts, discrepancies, cheques, assets]
+      properties:
+        subject: { type: string }
+        total_open: { type: integer, minimum: 0 }
+        petty_cash_accounts: { type: array, items: { $ref: "#/components/schemas/OffboardingPettyCashAccount" } }
+        drafts: { type: array, items: { $ref: "#/components/schemas/OffboardingDraft" } }
+        discrepancies: { type: array, items: { $ref: "#/components/schemas/OffboardingDiscrepancy" } }
+        cheques: { type: array, items: { $ref: "#/components/schemas/OffboardingCheque" } }
+        assets: { type: array, items: { $ref: "#/components/schemas/OffboardingAsset" } }
+    HandoverItemRef:
+      type: object
+      required: [kind, id]
+      properties:
+        kind: { type: string, enum: [petty_cash, draft, discrepancy, cheque, asset] }
+        id: { type: string, format: uuid }
+    HandoverOffboardingRequest:
+      type: object
+      required: [to_subject, items]
+      properties:
+        to_subject: { type: string }
+        reason: { type: string }
+        items: { type: array, minItems: 1, items: { $ref: "#/components/schemas/HandoverItemRef" } }
+    PLCategoryRow:
+      type: object
+      required: [category_id, category_slug, category_name_fa, category_name_en, amount, entry_count, stale_count, missing_count]
+      properties:
+        category_id: { type: string }
+        category_slug: { type: string }
+        category_name_fa: { type: string }
+        category_name_en: { type: string }
+        amount: { type: string }
+        entry_count: { type: integer }
+        masked: { type: boolean }
+        masked_count: { type: integer }
+        stale_count: { type: integer }
+        missing_count: { type: integer }
+    PLPersonRow:
+      type: object
+      required: [person_party_id, person_name, amount, entry_count, stale_count, missing_count]
+      properties:
+        person_party_id: { type: string }
+        person_name: { type: string }
+        amount: { type: string }
+        entry_count: { type: integer }
+        stale_count: { type: integer }
+        missing_count: { type: integer }
+    PLSalesSection:
+      type: object
+      required: [gross, refunds, net, entry_count, stale_count, missing_count, rows]
+      properties:
+        gross: { type: string }
+        refunds: { type: string }
+        net: { type: string }
+        entry_count: { type: integer }
+        stale_count: { type: integer }
+        missing_count: { type: integer }
+        rows: { type: array, items: { $ref: "#/components/schemas/PLCategoryRow" } }
+        refund_rows: { type: array, items: { $ref: "#/components/schemas/PLCategoryRow" } }
+    PLSection:
+      type: object
+      required: [total, entry_count, stale_count, missing_count, rows]
+      properties:
+        total: { type: string }
+        entry_count: { type: integer }
+        stale_count: { type: integer }
+        missing_count: { type: integer }
+        rows: { type: array, items: { $ref: "#/components/schemas/PLCategoryRow" } }
+    PLStaffSection:
+      type: object
+      required: [total, entry_count, stale_count, missing_count, payroll_masked, masked_count, rows]
+      properties:
+        total: { type: string }
+        entry_count: { type: integer }
+        stale_count: { type: integer }
+        missing_count: { type: integer }
+        payroll_masked: { type: boolean }
+        masked_count: { type: integer }
+        rows: { type: array, items: { $ref: "#/components/schemas/PLCategoryRow" } }
+        by_person: { type: array, items: { $ref: "#/components/schemas/PLPersonRow" } }
+    PLFlowBucket:
+      type: object
+      required: [in, out, net, entry_count, stale_count, missing_count]
+      properties:
+        in: { type: string }
+        out: { type: string }
+        net: { type: string }
+        entry_count: { type: integer }
+        stale_count: { type: integer }
+        missing_count: { type: integer }
+        rows: { type: array, items: { $ref: "#/components/schemas/PLCategoryRow" } }
+    PLOutsideProfitSection:
+      type: object
+      required: [assets, owner, financing, held_for_others, transfers]
+      properties:
+        assets: { $ref: "#/components/schemas/PLFlowBucket" }
+        owner: { $ref: "#/components/schemas/PLFlowBucket" }
+        financing: { $ref: "#/components/schemas/PLFlowBucket" }
+        held_for_others: { $ref: "#/components/schemas/PLFlowBucket" }
+        transfers: { $ref: "#/components/schemas/PLFlowBucket" }
+    ValuationWarnings:
+      type: object
+      required: [unit, stale_count, missing_count, missing_irr_minor]
+      properties:
+        unit: { type: string }
+        stale_count: { type: integer }
+        missing_count: { type: integer }
+        missing_irr_minor: { type: string }
+    DayCloseChannelTotal:
+      type: object
+      required: [channel_id, channel_name, channel_kind, amount_minor, order_count]
+      properties:
+        channel_id: { type: string, format: uuid }
+        channel_name: { type: string }
+        channel_kind: { type: string }
+        amount_minor: { type: integer, format: int64 }
+        order_count: { type: integer }
+    SalesDayCloseSummary:
+      type: object
+      required: [closed_count, open_count, open_total_minor, by_channel]
+      properties:
+        closed_count: { type: integer }
+        open_count: { type: integer }
+        open_total_minor: { type: string }
+        by_channel: { type: array, items: { $ref: "#/components/schemas/DayCloseChannelTotal" } }
+    ProfitAndLossReport:
+      type: object
+      required: [unit, decimals, sales, cost_of_sales, gross_profit, food_cost_percent, staff, operating, operating_profit, labor_cost_percent, other_income, tax, net_profit, outside_profit, valuation_warnings]
+      properties:
+        unit: { type: string }
+        decimals: { type: integer }
+        from: { type: string }
+        to: { type: string }
+        site_id: { type: string }
+        sales: { $ref: "#/components/schemas/PLSalesSection" }
+        cost_of_sales: { $ref: "#/components/schemas/PLSection" }
+        gross_profit: { type: string }
+        food_cost_percent: { type: [string, "null"] }
+        staff: { $ref: "#/components/schemas/PLStaffSection" }
+        operating: { $ref: "#/components/schemas/PLSection" }
+        operating_profit: { type: string }
+        labor_cost_percent: { type: [string, "null"] }
+        other_income: { $ref: "#/components/schemas/PLSection" }
+        tax: { $ref: "#/components/schemas/PLSection" }
+        net_profit: { type: string }
+        outside_profit: { $ref: "#/components/schemas/PLOutsideProfitSection" }
+        valuation_warnings: { $ref: "#/components/schemas/ValuationWarnings" }
+        sales_summary: { $ref: "#/components/schemas/SalesDayCloseSummary" }
+    CashAccountRow:
+      type: object
+      required: [account_id, kind, label, currency, is_tip_box, is_active, balance_minor_units]
+      properties:
+        account_id: { type: string }
+        kind: { type: string }
+        label: { type: string }
+        site_id: { type: string }
+        site_name: { type: string }
+        currency: { type: string }
+        is_tip_box: { type: boolean }
+        is_active: { type: boolean }
+        balance_minor_units: { type: string }
+        last_reconciled_at: { type: string, format: date-time }
+        last_reconciled_diff_minor: { type: integer, format: int64 }
+    CashReport:
+      type: object
+      required: [currency, total_balance_minor, accounts]
+      properties:
+        at: { type: string }
+        site_id: { type: string }
+        currency: { type: string }
+        total_balance_minor: { type: string }
+        accounts: { type: array, items: { $ref: "#/components/schemas/CashAccountRow" } }
+    TotalsGroupRow:
+      type: object
+      required: [key, label, in_amount, out_amount, net_amount, amount, entry_count, stale_count, missing_count]
+      properties:
+        key: { type: string }
+        label: { type: string }
+        label_fa: { type: string }
+        label_en: { type: string }
+        nature: { type: string }
+        in_amount: { type: string }
+        out_amount: { type: string }
+        net_amount: { type: string }
+        amount: { type: string }
+        entry_count: { type: integer }
+        masked: { type: boolean }
+        masked_count: { type: integer }
+        stale_count: { type: integer }
+        missing_count: { type: integer }
+    TotalsReport:
+      type: object
+      required: [group_by, unit, decimals, groups, total_in, total_out, total_net, entry_count, valuation_warnings]
+      properties:
+        group_by: { type: string, enum: [site, category, recorder, nature] }
+        unit: { type: string }
+        decimals: { type: integer }
+        from: { type: string }
+        to: { type: string }
+        site_id: { type: string }
+        groups: { type: array, items: { $ref: "#/components/schemas/TotalsGroupRow" } }
+        total_in: { type: string }
+        total_out: { type: string }
+        total_net: { type: string }
+        entry_count: { type: integer }
+        valuation_warnings: { $ref: "#/components/schemas/ValuationWarnings" }
