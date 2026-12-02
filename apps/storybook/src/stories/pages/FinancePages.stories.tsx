@@ -66,6 +66,20 @@ export const Accounts: StoryObj = {
   ),
 };
 
+export const AccountDetail: StoryObj = {
+  parameters: {
+    falakRouter: {
+      pathname: "/finance/accounts",
+      search: "?open=66666666-6666-4666-8666-666666666601",
+    },
+  },
+  render: () => (
+    <OpsLayout>
+      <FinanceAccountsRoute />
+    </OpsLayout>
+  ),
+};
+
 export const Categories: StoryObj = {
   parameters: { falakRouter: { pathname: "/finance/categories" } },
   render: () => (

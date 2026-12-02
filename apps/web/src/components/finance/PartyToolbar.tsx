@@ -1,15 +1,19 @@
 "use client";
 
+import {
+  MONEY_ACCOUNT_KINDS,
+  type MoneyAccountKindFilter,
+} from "../../lib/data/money-accounts";
 import { useI18n } from "../../lib/i18n";
 import { singleField } from "../../lib/list/filter-fields";
 import type { SortOption } from "../ListToolbar";
 import type { AppListPageFilters, AppListPageProps } from "../page/AppListPage";
+import { MONEY_ACCOUNT_KIND_LABEL_KEYS } from "./money-account-helpers";
 import type { PartyStatusFilter } from "./party-list-url";
 
 /**
- * Search and status filter of the accounts and providers lists, in the
- * AppListPage shape. The search placeholder carries the count; the filter
- * sheet holds the status.
+ * Search and status (plus optional account kind) filters of the accounts and
+ * providers lists, in the AppListPage shape.
  */
 export function usePartyListControls({
   id,
@@ -18,6 +22,8 @@ export function usePartyListControls({
   onSearchChange,
   status,
   onStatusChange,
+  kind,
+  onKindChange,
   resultCount,
 }: {
   id: string;
@@ -26,6 +32,8 @@ export function usePartyListControls({
   onSearchChange: (value: string) => void;
   status: PartyStatusFilter;
   onStatusChange: (status: PartyStatusFilter) => void;
+  kind?: MoneyAccountKindFilter;
+  onKindChange?: (kind: MoneyAccountKindFilter) => void;
   /** Rows matching the current filters; shown on the filter sheet's apply button. */
   resultCount?: number;
 }): Pick<AppListPageProps, "search" | "filters"> {
@@ -35,7 +43,17 @@ export function usePartyListControls({
     { value: "active", label: t("active") },
     { value: "inactive", label: t("inactive") },
   ];
-  const activeCount = status === "all" ? 0 : 1;
+  const hasKindFilter = kind !== undefined && onKindChange !== undefined;
+  const kindOptions: SortOption<MoneyAccountKindFilter>[] = [
+    { value: "all", label: t("allAccountKinds") },
+    ...MONEY_ACCOUNT_KINDS.map((k) => ({
+      value: k,
+      label: t(MONEY_ACCOUNT_KIND_LABEL_KEYS[k]),
+    })),
+  ];
+
+  const activeCount =
+    (status === "all" ? 0 : 1) + (hasKindFilter && kind !== "all" ? 1 : 0);
   const chips: AppListPageFilters["chips"] = [];
   if (status !== "all") {
     chips.push({
@@ -44,6 +62,36 @@ export function usePartyListControls({
       onRemove: () => onStatusChange("all"),
     });
   }
+  if (hasKindFilter && kind !== "all") {
+    chips.push({
+      id: "kind",
+      label: t(MONEY_ACCOUNT_KIND_LABEL_KEYS[kind]),
+      onRemove: () => onKindChange("all"),
+    });
+  }
+
+  const fields = [
+    singleField<PartyStatusFilter>({
+      id: "status",
+      label: t("status"),
+      options: statusOptions,
+      value: status,
+      allValue: "all",
+      onChange: onStatusChange,
+    }),
+    ...(hasKindFilter
+      ? [
+          singleField<MoneyAccountKindFilter>({
+            id: "kind",
+            label: t("accountKind"),
+            options: kindOptions,
+            value: kind,
+            allValue: "all",
+            onChange: onKindChange,
+          }),
+        ]
+      : []),
+  ];
 
   return {
     search: {
@@ -56,19 +104,16 @@ export function usePartyListControls({
       chips,
       activeCount,
       resultCount,
-      onClearChips: () => onStatusChange("all"),
+      onClearChips: () => {
+        onStatusChange("all");
+        onKindChange?.("all");
+      },
       sheet: {
-        fields: [
-          singleField<PartyStatusFilter>({
-            id: "status",
-            label: t("status"),
-            options: statusOptions,
-            value: status,
-            allValue: "all",
-            onChange: onStatusChange,
-          }),
-        ],
-        onReset: () => onStatusChange("all"),
+        fields,
+        onReset: () => {
+          onStatusChange("all");
+          onKindChange?.("all");
+        },
         resetDisabled: activeCount === 0,
       },
     },

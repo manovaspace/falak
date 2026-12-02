@@ -430,11 +430,6 @@ export const KIT_LOOK_OVERRIDE = {
       "pre-ADR-078 look classes on kit components ([--ui-row-gutter:0.5rem], falak-skeleton, h-3.5, rounded, …)",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
-  "components/finance/FinanceAccountsPage.tsx": {
-    count: 3,
-    reason: "pre-ADR-078 look classes on kit components (min-h-11, text-xs)",
-    issue: "https://github.com/manovaspace/falak/issues/438",
-  },
   "components/finance/PartyFactsSkeleton.tsx": {
     count: 6,
     reason:

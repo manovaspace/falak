@@ -117,6 +117,40 @@ describe("accounts and providers paths", () => {
     assert.equal(url.searchParams.get("q"), "x");
   });
 
+  it("lists, reads, creates and updates money accounts on /money-accounts", async () => {
+    const { client, calls } = recordingClient([]);
+    await client.listMoneyAccounts({
+      include_inactive: true,
+      q: "saman",
+      kind: "bank_account",
+    });
+    await client.getMoneyAccount("ma-1");
+    await client.createMoneyAccount({
+      kind: "cash_box",
+      label: "صندوق",
+      site_id: "site-1",
+    });
+    await client.updateMoneyAccount("ma-1", { is_active: false });
+    await client.listParties({ include_inactive: false, page_size: 100 });
+
+    assert.equal(calls.length, 5);
+    const listUrl = new URL(calls[0]!.path, "http://local.invalid");
+    assert.equal(listUrl.pathname, "/money-accounts");
+    assert.equal(listUrl.searchParams.get("include_inactive"), "true");
+    assert.equal(listUrl.searchParams.get("q"), "saman");
+    assert.equal(listUrl.searchParams.get("kind"), "bank_account");
+    assert.equal(calls[1]?.path, "/money-accounts/ma-1");
+    assert.equal(calls[1]?.init?.method, "GET");
+    assert.equal(calls[2]?.path, "/money-accounts");
+    assert.equal(calls[2]?.init?.method, "POST");
+    assert.equal(calls[3]?.path, "/money-accounts/ma-1");
+    assert.equal(calls[3]?.init?.method, "PATCH");
+    const partiesUrl = new URL(calls[4]!.path, "http://local.invalid");
+    assert.equal(partiesUrl.pathname, "/parties");
+    assert.equal(partiesUrl.searchParams.get("include_inactive"), "false");
+    assert.equal(partiesUrl.searchParams.get("page_size"), "100");
+  });
+
   it("creates a account with POST to /accounts and the JSON body", async () => {
     const { client, calls } = recordingClient({ id: "ba-1" });
     await client.createAccount({
