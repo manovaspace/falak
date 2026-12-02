@@ -883,8 +883,9 @@ var reportsRoutePrefixes = []string{"/api/v1/reports"}
 // entitlement and reading finance, sales (when present), and structure through
 // Go ports (ADR-052).
 func RegisterReports(app *fiber.App, dependencies RouteDependencies) {
+	auth := withCapabilityAuthenticator(dependencies)
 	app.Use(reportsRoutePrefixes,
-		dependencies.Authenticator.Middleware(""),
+		auth.Middleware(""),
 		entitlements.RequireModule(dependencies.Entitlements, entitlements.ModuleFinance),
 		entitlements.RequireWritableSubscription(dependencies.Subscriptions),
 	)
@@ -906,7 +907,7 @@ func RegisterReports(app *fiber.App, dependencies RouteDependencies) {
 		Sales:        salesReader,
 		Structure:    structureReader,
 		Entitlements: dependencies.Entitlements,
-		Auth:         dependencies.Authenticator,
+		Auth:         auth,
 	}.RegisterRoutes(v1)
 }
 

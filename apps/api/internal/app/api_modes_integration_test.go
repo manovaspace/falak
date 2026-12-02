@@ -392,7 +392,7 @@ func TestAPIContractRunsInAllAndSplitModes(t *testing.T) {
 
 				// Granting mode-none an accountant role bumps mode-none's version across all
 				// services while leaving mode-admin's version untouched.
-				assigned := mode.identity.request(t, http.MethodPost, "/api/v1/iam/assignments", `{"subject":"mode-none","role":"accountant"}`, "application/json")
+				assigned := mode.identity.request(t, http.MethodPost, "/api/v1/iam/assignments", `{"subject":"mode-none","role":"accountant","reason":"grant accountant for capabilities check"}`, "application/json")
 				_ = assigned.Body.Close()
 				if assigned.StatusCode != fiber.StatusCreated {
 					t.Fatalf("assign accountant status = %d, want 201", assigned.StatusCode)
