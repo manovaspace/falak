@@ -32,6 +32,8 @@ var expensesTables = []string{
 	"expenses.expense_payments",
 	"expenses.payments",
 	"expenses.payment_allocations",
+	"expenses.accounts",
+	"expenses.entry_allocations",
 	"expenses.currencies",
 	"expenses.currency_denominations",
 	"expenses.org_field_configs",
@@ -106,6 +108,7 @@ func TestCrossModuleSQLBoundary(t *testing.T) {
 		{dir: "notifications", forbidden: append(append(append(append(append(append([]string(nil), allModuleTables...), structureTables...), partiesTables...), salesTables...), discrepanciesTables...), sharedForbiddenTables...)},
 		{dir: "people", forbidden: append(append(append(append(append([]string(nil), partiesTables...), salesTables...), discrepanciesTables...), notificationsTables...), sharedForbiddenTables...)},
 		{dir: "metering", forbidden: append(append(append(append(append([]string(nil), partiesTables...), salesTables...), discrepanciesTables...), notificationsTables...), sharedForbiddenTables...)},
+		{dir: "reports", forbidden: append(append(append(append(append(append(append(append([]string(nil), allModuleTables...), structureTables...), partiesTables...), ratesTables...), salesTables...), discrepanciesTables...), notificationsTables...), sharedForbiddenTables...)},
 		{dir: "../platform/migrations", forbidden: sharedForbiddenTables},
 	} {
 		if err := checkDirectory(check.dir, check.forbidden); err != nil {
