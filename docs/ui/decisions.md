@@ -239,6 +239,42 @@ Agents add an entry the same day the owner decides something; the open questions
 - **Where applied:** `docs/design/2026-11-26-money-domain-model.md` (section 29); manovaspace/falak#448.
 - **Source:** owner, 2026-12-02 (11 Azar 1405).
 
+### 2026-12-02 · M2 owner answers
+- **Decision:**
+  1. Cashier can finalize a day close (permission `sales.day_close.finalize`, default on for `cashier`).
+  2. Accountant can read day closes (`sales.day_close.read`; `accountant` is a role).
+  3. Finalizing a day close when the difference is not 0 shows a confirmation warning and requires a note.
+  4. `sales` is a separate `/sales` top-level module.
+  5. Unmapped payment method or marketplace channel shows `"not mapped"`; the fix shortcut link appears only with the settings permission.
+  6. Order count (`order_count`) is visible on every sales line row by default, with no toggle.
+  7. A non-zero tip-box difference (`tip_box_counted_cash != tip_box_expected_cash`) opens a discrepancy.
+  8. Use `sales.day_close.*` as the canonical permission key set (with `sales.day_close.finalize` per item 1).
+  9. Discrepancies inbox route is `/discrepancies` (workspace level).
+  10. Discrepancies inbox defaults to `status=open`, sorted oldest first.
+  11. Assignee (`assignee_subject`) and due date (`due_on`) can be changed from the discrepancy detail sheet, with both changes logged in history.
+  12. Accountant and supervisor hold `discrepancies.read`; resolving requires `discrepancies.resolve`.
+  13. After resolving or dismissing a discrepancy, stay on the item in the detail sheet showing `"Resolved"` (or dismissed state) and a `"Next"` action.
+  14. Resolution uses a fixed list (`corrected`, `explained`, `written off`, `dismissed`); a note is required for `written off` and `dismissed`.
+  15. The needs-attention strip appears on `/` and module homes, above the module tiles, with one row per kind, hidden when zero.
+  16. Open discrepancies render as one combined row in the needs-attention strip; the per-site split lives in the `/discrepancies` list.
+  17. Accounts not reconciled after 7 days appear in the needs-attention strip (configurable later).
+  18. Include unclosed previous-day day closes in the needs-attention strip.
+  19. On summary request failure, the needs-attention strip shows an inline `"couldn't load, retry"` notice while the rest of the page renders.
+  20. The shell notification bell opens a unified feed combining stock alerts and assigned discrepancies, with assigned discrepancies (`/api/v1/me/notifications`) first.
+  21. The notification bell is shown to all signed-in members; items inside are filtered by permission on read.
+  22. Tapping a notification marks it as read and navigates to its target.
+  23. Navigation and actions are gated via one `can(permission)` check and declarative config; no builder pattern.
+  24. A bell unread badge over 99 shows `"99+"`.
+  25. Accountant holds `finance.accounts.reconcile`.
+  26. The "not reconciled for N days" filter on `/finance/accounts` offers day-threshold presets: `3`, `7`, `14`, `30`.
+  27. When reconciliation difference is 0, hide the `reason` field.
+  28. When reconciliation difference is not 0, show a confirmation dialog with the difference amount, and require `reason`.
+  29. Reconciliation stamps the current time only (no custom past timestamp).
+  30. Tip-box accounts (`is_tip_box = true`) are reconciled only through Day Close, not from `/finance/accounts`.
+- **Why:** Owner answers to all 30 questions in `docs/ui/m2-owner-review.md` (#532) so the five M2 flow specs can move to implementation.
+- **Where applied:** `docs/flows/sales/day-close.md`, `docs/flows/discrepancies/inbox-and-detail.md`, `docs/flows/workspace/needs-attention-strip.md`, `docs/flows/workspace/notification-bell.md`, `docs/flows/finance/account-reconcile.md`, `docs/ui/m2-owner-review.md`.
+- **Source:** owner, 2026-12-02.
+
 ## Open questions for the owner
 
 Maintained, not append-only. When a question is answered, add a dated entry above and delete the question here.
