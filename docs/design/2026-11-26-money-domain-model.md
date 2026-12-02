@@ -1029,11 +1029,11 @@ An ADR (architecture decision record) is a one-page file in `docs/decisions/` th
 
 ## 29. Open questions
 
-Round 3 answered or defaulted every earlier question (section 0, answers 24 to 35). Still open, with the default the build uses until the owner says otherwise:
+Round 3 answered every earlier question (section 0, answers 24 to 35). All three items below were confirmed by the owner on 2026-12-02 (11 Azar 1405); see `docs/ui/decisions.md`:
 
-1. Tips paid as food: default "in kind" payout recorded as a sale paid from the tip balance (answer 27).
-2. Delino commission and settlement delay: channel settings, filled in when known (answer 28).
-3. Rate source for USD and gold: answered 2026-11-30 by owner (`tgju.org` public AJAX endpoint `tgju-ajax-v1`, falling back to the last stored quote when unreachable or incomplete, plus manual staff quote entry; see `docs/ui/decisions.md` and section 16).
+1. Food tips — **confirmed 2026-12-02 (11 Azar 1405)**: recorded as food at menu value, charged against the tip balance that paid it (answer 27).
+2. Delino commission and settlement time — **confirmed 2026-12-02 (11 Azar 1405)**: entered in the sales channel settings once known (answer 28).
+3. Gold and dollar rate source — **confirmed 2026-12-02 (11 Azar 1405)**: a free-market source chosen at build time, shown on every valuation, swappable (section 16; current build adapter: `tgju.org` `tgju-ajax-v1` with fallback to the last stored quote and manual staff quote entry).
 
 ## 30. Files this work touches
 
