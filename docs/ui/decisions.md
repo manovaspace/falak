@@ -230,6 +230,15 @@ Agents add an entry the same day the owner decides something; the open questions
 - **Why:** The owner chose the safest option where a choice was offered, and the most reasonable default where the owner did not know the detail.
 - **Source:** owner in chat, 2026-12-01.
 
+### 2026-12-02 · Money domain model section 29 questions confirmed
+- **Decision:** On 2026-12-02 (11 Azar 1405), the owner confirmed the three open questions in section 29 of `docs/design/2026-11-26-money-domain-model.md` (superseding the provisional "until owner answers" framing from 2026-11-28 and 2026-12-01):
+  1. Food tips: recorded as food at menu value, charged against the tip balance that paid it.
+  2. Delino commission and settlement time: entered in the sales channel settings once known.
+  3. Gold and dollar rate source: a free-market source chosen at build time, shown on every valuation, swappable.
+- **Why:** Owner confirmation of the three remaining items in section 29 of the money domain model.
+- **Where applied:** `docs/design/2026-11-26-money-domain-model.md` (section 29); manovaspace/falak#448.
+- **Source:** owner, 2026-12-02 (11 Azar 1405).
+
 ## Open questions for the owner
 
 Maintained, not append-only. When a question is answered, add a dated entry above and delete the question here.
