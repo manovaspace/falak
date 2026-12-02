@@ -118,11 +118,23 @@ type RouteDependencies struct {
 	RatesStore *rates.PostgresStore
 }
 
+func withCapabilityAuthenticator(dependencies RouteDependencies) identity.Authenticator {
+	auth := dependencies.Authenticator
+	if auth.Repository.Modules == nil && dependencies.Entitlements != nil {
+		auth.Repository.Modules = moduleLister(dependencies.Entitlements)
+	}
+	if len(auth.Repository.SwitchableModules) == 0 {
+		auth.Repository.SwitchableModules = switchableModuleNames()
+	}
+	return auth
+}
+
 // Register composes every route served by the all-in-one process. Keep route
 // changes here so openapi-check inspects the same Fiber route table as the
 // server. The split entrypoint selects module registrars instead of calling
 // this function.
 func Register(app *fiber.App, dependencies RouteDependencies) {
+	dependencies.Authenticator = withCapabilityAuthenticator(dependencies)
 	RegisterHealth(app, dependencies)
 	versioning.RegisterRoutes(app, dependencies.Version)
 	RegisterIdentity(app, dependencies)
@@ -183,14 +195,16 @@ func (p itemPort) GetItem(ctx context.Context, id uuid.UUID) (*expenses.Inventor
 // member and invitation proxies. The identity service owns these routes; split
 // modes do not call it.
 func RegisterIdentity(app *fiber.App, dependencies RouteDependencies) {
+	auth := withCapabilityAuthenticator(dependencies)
 	v1 := app.Group("/api/v1")
 	identity.AuthHandler{
 		GatewayURL: dependencies.AuthGateway, Client: dependencies.HTTPClient,
-		CookieSecure: dependencies.CookieSecure, Authenticator: dependencies.Authenticator,
-		Modules:   moduleLister(dependencies.Entitlements),
-		Plan:      planLister(dependencies.Entitlements),
-		Branding:  brandingProvider(dependencies.Branding),
-		DemoLogin: dependencies.DemoLoginAccounts,
+		CookieSecure: dependencies.CookieSecure, Authenticator: auth,
+		Modules:           moduleLister(dependencies.Entitlements),
+		SwitchableModules: switchableModuleNames(),
+		Plan:              planLister(dependencies.Entitlements),
+		Branding:          brandingProvider(dependencies.Branding),
+		DemoLogin:         dependencies.DemoLoginAccounts,
 	}.Register(v1)
 	repository := identity.Repository{
 		Store:             dependencies.AccessStore,
@@ -199,9 +213,9 @@ func RegisterIdentity(app *fiber.App, dependencies RouteDependencies) {
 		Locations:         locationValidator{store: dependencies.InventoryStore},
 		Sites:             siteValidator{store: dependencies.StructureStore},
 		ScopeContainment:  NewScopeContainmentPort(structure.NewPort(dependencies.StructureStore, dependencies.InventoryStore)),
-		Evaluator:         dependencies.Authenticator.Evaluator,
+		Evaluator:         auth.Evaluator,
 	}
-	identity.RegisterIAM(v1, dependencies.Authenticator, repository)
+	identity.RegisterIAM(v1, auth, repository)
 	var partyLinker identity.PartyLinker
 	if dependencies.PartyStore != nil {
 		partyLinker = partyLinkerAdapter{store: dependencies.PartyStore}
@@ -209,10 +223,10 @@ func RegisterIdentity(app *fiber.App, dependencies RouteDependencies) {
 	identity.MembersHandler{
 		GatewayURL: dependencies.AuthGateway, Client: dependencies.HTTPClient,
 		Store: dependencies.AccessStore, Parties: partyLinker, TenantURLTemplate: dependencies.TenantURLTemplate,
-	}.Register(v1, dependencies.Authenticator)
+	}.Register(v1, auth)
 	identity.InvitesHandler{
 		GatewayURL: dependencies.AuthGateway, Client: dependencies.HTTPClient,
-		Authenticator: dependencies.Authenticator,
+		Authenticator: auth,
 		Store:         dependencies.AccessStore,
 		Provisioner:   dependencies.OrgProvisioner,
 		Parties:       partyLinker,
@@ -220,7 +234,7 @@ func RegisterIdentity(app *fiber.App, dependencies RouteDependencies) {
 	}.Register(v1)
 	identity.GoogleSSO{
 		GatewayURL: dependencies.AuthGateway, Client: dependencies.HTTPClient,
-		CookieSecure: dependencies.CookieSecure, Authenticator: dependencies.Authenticator,
+		CookieSecure: dependencies.CookieSecure, Authenticator: auth,
 		States:            dependencies.SSOStates,
 		Access:            dependencies.AccessStore,
 		Provisioner:       dependencies.OrgProvisioner,
@@ -301,7 +315,12 @@ func RegisterIdentityInternal(app *fiber.App, dependencies RouteDependencies) {
 	if dependencies.IdentityInternalToken == "" {
 		return
 	}
-	identity.InternalHandler{Store: dependencies.AccessStore, Authorizer: dependencies.Authenticator.Authorizer}.Register(app, dependencies.IdentityInternalToken)
+	identity.InternalHandler{
+		Store:             dependencies.AccessStore,
+		Authorizer:        dependencies.Authenticator.Authorizer,
+		Modules:           moduleLister(dependencies.Entitlements),
+		SwitchableModules: switchableModuleNames(),
+	}.Register(app, dependencies.IdentityInternalToken)
 }
 
 // RegisterRefsInternal mounts the service-to-service cross-module reference
@@ -321,20 +340,22 @@ func RegisterRefsInternal(app *fiber.App, dependencies RouteDependencies) {
 // under /api/v1. The module guard is registered first so a disabled inventory
 // answers module_not_enabled before any permission check.
 func RegisterInventory(app *fiber.App, dependencies RouteDependencies) {
+	auth := withCapabilityAuthenticator(dependencies)
 	app.Use(inventoryRoutePrefixes,
-		dependencies.Authenticator.Middleware(""),
+		auth.Middleware(""),
 		entitlements.RequireModule(dependencies.Entitlements, entitlements.ModuleInventory),
 		entitlements.RequireWritableSubscription(dependencies.Subscriptions),
 	)
-	inventory.NewHandler(dependencies.InventoryStore).RegisterRoutes(app, dependencies.Authenticator)
+	inventory.NewHandler(dependencies.InventoryStore).RegisterRoutes(app, auth)
 }
 
 // RegisterExpenses mounts the expenses module. It is the only module the
 // expenses split entrypoint registers. Finance is today's entitlement name for
 // expenses (ADR-045 D8).
 func RegisterExpenses(app *fiber.App, dependencies RouteDependencies) {
+	auth := withCapabilityAuthenticator(dependencies)
 	app.Use(expensesRoutePrefixes,
-		dependencies.Authenticator.Middleware(""),
+		auth.Middleware(""),
 		entitlements.RequireModule(dependencies.Entitlements, entitlements.ModuleFinance),
 		entitlements.RequireWritableSubscription(dependencies.Subscriptions),
 	)
@@ -352,7 +373,7 @@ func RegisterExpenses(app *fiber.App, dependencies RouteDependencies) {
 		Items:     itemPort{store: dependencies.InventoryStore},
 		Sites:     sites,
 		Parties:   partyReader,
-		MaxUpload: dependencies.ExpenseMax, Auth: dependencies.Authenticator,
+		MaxUpload: dependencies.ExpenseMax, Auth: auth,
 	}.RegisterRoutes(v1)
 }
 

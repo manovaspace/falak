@@ -455,6 +455,9 @@ func (a Authenticator) authenticate(c fiber.Ctx, value string) (auth authenticat
 // authorize runs one pass's permission check against the authenticated request
 // and attaches the principal to the request.
 func (a Authenticator) authorize(c fiber.Ctx, auth authenticatedRequest, scopes ScopeFunc, acrossScopeType string, everyScope bool, permissions ...authorization.Permission) error {
+	if err := a.setCapabilitiesHeader(c, auth); err != nil {
+		return err
+	}
 	subject, orgID, roles := auth.subject, auth.orgID, auth.roles
 	if a.Authorizer == nil && len(roles) == 0 && requiresPermission(permissions) {
 		return apierr.New(fiber.StatusForbidden, apierr.AccessNotAssigned, "Falak access has not been assigned")

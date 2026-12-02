@@ -11,6 +11,7 @@ import (
 	"github.com/gofiber/fiber/v3/middleware/recover"
 	"github.com/manovaspace/falak/apps/api/internal/httpapi"
 	"github.com/manovaspace/falak/apps/api/internal/middleware"
+	"github.com/manovaspace/falak/apps/api/internal/modules/identity"
 	"github.com/manovaspace/falak/apps/api/internal/platform/observability"
 	"github.com/manovaspace/falak/apps/api/internal/versioning"
 )
@@ -97,6 +98,7 @@ func NewRouter(mode Mode, cfg RouterConfig, dependencies httpapi.RouteDependenci
 		app.Use(cors.New(cors.Config{
 			AllowOrigins:     cfg.AllowedOrigins,
 			AllowHeaders:     []string{"Origin", "Content-Type", "Accept", "Authorization", "X-Request-ID", "Traceparent", "Tracestate"},
+			ExposeHeaders:    []string{identity.CapabilitiesVersionHeader},
 			AllowMethods:     []string{"GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"},
 			AllowCredentials: true,
 		}))

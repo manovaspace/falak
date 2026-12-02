@@ -286,3 +286,92 @@ func TestHTTPClientCheckRejectsAnotherOrganization(t *testing.T) {
 		t.Fatalf("decision = %+v", decision)
 	}
 }
+
+func TestHTTPClientCapabilityManifest(t *testing.T) {
+	t.Run("posts enabled and switchable modules and normalizes nil collections", func(t *testing.T) {
+		var attempts int32
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if got := atomic.AddInt32(&attempts, 1); got == 1 {
+				w.WriteHeader(http.StatusServiceUnavailable)
+				return
+			}
+			if r.Method != http.MethodPost || r.URL.Path != "/internal/identity/v1/capabilities" {
+				t.Errorf("unexpected request %s %s", r.Method, r.URL.Path)
+			}
+			if got := r.Header.Get(OrgIDHeader); got != clientTestOrg.String() {
+				t.Errorf("%s = %q, want %q", OrgIDHeader, got, clientTestOrg)
+			}
+			var req struct {
+				Subject           string   `json:"subject"`
+				Modules           []string `json:"modules"`
+				SwitchableModules []string `json:"switchable_modules"`
+			}
+			if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+				t.Fatalf("decode body: %v", err)
+			}
+			if req.Subject != "orbit-1" {
+				t.Errorf("subject = %q, want orbit-1", req.Subject)
+			}
+			if len(req.Modules) != 2 || req.Modules[0] != "finance" || req.Modules[1] != "inventory" {
+				t.Errorf("modules = %#v", req.Modules)
+			}
+			if len(req.SwitchableModules) != 2 || req.SwitchableModules[0] != "inventory" {
+				t.Errorf("switchable_modules = %#v", req.SwitchableModules)
+			}
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = w.Write([]byte(`{"org_id":"` + clientTestOrg.String() + `","version":"c-1234","modules":null,"permissions":null,"fields":null}`))
+		}))
+		defer server.Close()
+
+		client := NewHTTPClient(server.URL, clientTestToken, server.Client())
+		client.RetryDelay = time.Millisecond
+		manifest, err := client.CapabilityManifest(
+			clientOrgContext(),
+			authorization.Principal{Subject: "orbit-1", OrgID: clientTestOrg.String()},
+			[]string{"finance", "inventory"},
+			[]string{"inventory", "finance"},
+		)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := atomic.LoadInt32(&attempts); got != 2 {
+			t.Fatalf("attempts = %d, want 2", got)
+		}
+		if manifest.OrgID != clientTestOrg.String() || manifest.Version != "c-1234" {
+			t.Fatalf("manifest = %+v", manifest)
+		}
+		if manifest.Modules == nil || manifest.Permissions == nil || manifest.Fields == nil {
+			t.Fatalf("expected non-nil initialized slices/maps, got %+v", manifest)
+		}
+	})
+
+	t.Run("rejects mismatched organization without calling server", func(t *testing.T) {
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			t.Error("request sent for mismatched organization")
+			w.WriteHeader(http.StatusInternalServerError)
+		}))
+		defer server.Close()
+
+		client := NewHTTPClient(server.URL, clientTestToken, server.Client())
+		manifest, err := client.CapabilityManifest(
+			clientOrgContext(),
+			authorization.Principal{Subject: "orbit-1", OrgID: uuid.NewString()},
+			[]string{"inventory"},
+			[]string{"inventory"},
+		)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if manifest.OrgID != clientTestOrg.String() || manifest.Version == "" || len(manifest.Permissions) != 0 {
+			t.Fatalf("manifest = %+v", manifest)
+		}
+	})
+
+	t.Run("requires organization in context", func(t *testing.T) {
+		client := NewHTTPClient("http://127.0.0.1:1", clientTestToken, nil)
+		_, err := client.CapabilityManifest(context.Background(), authorization.Principal{Subject: "orbit-1"}, nil, nil)
+		if !errors.Is(err, tenancy.ErrOrgRequired) {
+			t.Fatalf("error = %v, want ErrOrgRequired", err)
+		}
+	})
+}
