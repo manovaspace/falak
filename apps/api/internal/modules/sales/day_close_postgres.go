@@ -148,15 +148,19 @@ func (s *PostgresStore) ListDayCloses(ctx context.Context, filter DayCloseListFi
 		statusParam = sql.NullString{String: *filter.Status, Valid: true}
 	}
 	allowedCSV := uuidCSV(filter.SiteScope.SiteIDs)
+	searchTerm := likeEscaped(strings.TrimSpace(filter.Search))
+	matchingSitesCSV := uuidCSV(filter.MatchingSiteIDs)
 
 	total, err := s.queries.CountDayCloses(ctx, sqlcgen.CountDayClosesParams{
-		OrgID:           org,
-		SiteID:          siteParam,
-		FromDate:        fromParam,
-		ToDate:          toParam,
-		Status:          statusParam,
-		RestrictSites:   filter.SiteScope.Restrict,
-		AllowedSitesCsv: allowedCSV,
+		OrgID:              org,
+		SiteID:             siteParam,
+		FromDate:           fromParam,
+		ToDate:             toParam,
+		Status:             statusParam,
+		RestrictSites:      filter.SiteScope.Restrict,
+		AllowedSitesCsv:    allowedCSV,
+		Search:             searchTerm,
+		MatchingSiteIdsCsv: matchingSitesCSV,
 	})
 	if err != nil {
 		return nil, 0, err
@@ -167,15 +171,17 @@ func (s *PostgresStore) ListDayCloses(ctx context.Context, filter DayCloseListFi
 
 	offset := (filter.Page - 1) * filter.PageSize
 	rows, err := s.queries.ListDayCloses(ctx, sqlcgen.ListDayClosesParams{
-		OrgID:           org,
-		Limit:           int32(filter.PageSize),
-		Offset:          int32(offset),
-		SiteID:          siteParam,
-		FromDate:        fromParam,
-		ToDate:          toParam,
-		Status:          statusParam,
-		RestrictSites:   filter.SiteScope.Restrict,
-		AllowedSitesCsv: allowedCSV,
+		OrgID:              org,
+		Limit:              int32(filter.PageSize),
+		Offset:             int32(offset),
+		SiteID:             siteParam,
+		FromDate:           fromParam,
+		ToDate:             toParam,
+		Status:             statusParam,
+		RestrictSites:      filter.SiteScope.Restrict,
+		AllowedSitesCsv:    allowedCSV,
+		Search:             searchTerm,
+		MatchingSiteIdsCsv: matchingSitesCSV,
 	})
 	if err != nil {
 		return nil, 0, err
@@ -477,7 +483,13 @@ func (s *PostgresStore) CloseDayClose(ctx context.Context, id uuid.UUID, input C
 		tipBoxOverShort *int64
 		cashAdjustment  *DayCloseCashAdjustment
 		cashUnit        = "IRR"
+		tipBoxUnit      = "IRR"
 	)
+
+	diffNote, err := normalizeNoteField(input.DifferenceNote, "difference_note")
+	if err != nil {
+		return DayClose{}, err
+	}
 
 	cashTipsTotal := CashTipsMinor(current.Tips)
 	needBoxes := current.CountedCashMinor != nil || current.TipBoxCountedMinor != nil || cashTipsTotal > 0
@@ -498,6 +510,9 @@ func (s *PostgresStore) CloseDayClose(ctx context.Context, id uuid.UUID, input C
 		if boxes.TipBox != nil {
 			idCopy := boxes.TipBox.AccountID
 			tipBoxID = &idCopy
+			if strings.TrimSpace(boxes.TipBox.Currency) != "" {
+				tipBoxUnit = boxes.TipBox.Currency
+			}
 		}
 	}
 
@@ -549,6 +564,17 @@ func (s *PostgresStore) CloseDayClose(ctx context.Context, id uuid.UUID, input C
 		tipBoxOverShort = &tipOsVal
 	}
 
+	hasCashDiff := overShort != nil && *overShort != 0
+	hasTipBoxDiff := tipBoxOverShort != nil && *tipBoxOverShort != 0
+	if (hasCashDiff || hasTipBoxDiff) && diffNote == nil {
+		return DayClose{}, invalidError(apierr.SalesDayCloseDifferenceNoteRequired, "difference_note is required when cash or tip-box difference is non-zero")
+	}
+
+	var diffNoteParam sql.NullString
+	if diffNote != nil {
+		diffNoteParam = sql.NullString{String: *diffNote, Valid: true}
+	}
+
 	if _, err := tx.ExecContext(ctx, `
 		UPDATE sales.day_closes
 		SET status = 'closed',
@@ -562,6 +588,7 @@ func (s *PostgresStore) CloseDayClose(ctx context.Context, id uuid.UUID, input C
 		    tip_box_expected_minor = $9,
 		    tip_box_over_short_minor = $10,
 		    tip_box_id = $11,
+		    difference_note = $12,
 		    discrepancy_id = NULL,
 		    updated_at = now()
 		WHERE org_id = $1 AND id = $2`,
@@ -574,6 +601,7 @@ func (s *PostgresStore) CloseDayClose(ctx context.Context, id uuid.UUID, input C
 		toNullInt64(tipBoxExpected),
 		toNullInt64(tipBoxOverShort),
 		toNullUUID(tipBoxID),
+		diffNoteParam,
 	); err != nil {
 		return DayClose{}, err
 	}
@@ -601,7 +629,7 @@ func (s *PostgresStore) CloseDayClose(ctx context.Context, id uuid.UUID, input C
 	if err != nil {
 		return DayClose{}, err
 	}
-	if _, err := input.Poster.PostDayCloseEntries(database.WithTx(ctx, tx), PostDayCloseInput{
+	postedIDs, err := input.Poster.PostDayCloseEntries(database.WithTx(ctx, tx), PostDayCloseInput{
 		DayCloseID:     id,
 		SiteID:         after.SiteID,
 		BusinessDate:   parsedDate,
@@ -611,8 +639,12 @@ func (s *PostgresStore) CloseDayClose(ctx context.Context, id uuid.UUID, input C
 		AccountTotals:  totals,
 		TipPostings:    tipPostings,
 		CashAdjustment: cashAdjustment,
-	}); err != nil {
+	})
+	if err != nil {
 		return DayClose{}, err
+	}
+	if postedIDs != nil {
+		after.PostedEntryIDs = postedIDs
 	}
 
 	discWriter := input.Discrepancies
@@ -643,6 +675,24 @@ func (s *PostgresStore) CloseDayClose(ctx context.Context, id uuid.UUID, input C
 				return DayClose{}, err
 			}
 			after.DiscrepancyID = &discID
+		}
+	}
+	if hasTipBoxDiff && discWriter != nil {
+		tipDiscID, err := discWriter.OpenCashOverShortDiscrepancy(database.WithTx(ctx, tx), CashOverShortDiscrepancyInput{
+			DayCloseID:     id,
+			SiteID:         after.SiteID,
+			Version:        res.Version,
+			ExpectedMinor:  *tipBoxExpected,
+			ActualMinor:    *current.TipBoxCountedMinor,
+			OverShortMinor: *tipBoxOverShort,
+			Unit:           tipBoxUnit,
+			OccurredAt:     input.OccurredAt,
+		})
+		if err != nil {
+			return DayClose{}, err
+		}
+		if tipDiscID != uuid.Nil {
+			after.TipBoxDiscrepancyID = &tipDiscID
 		}
 	}
 
@@ -702,6 +752,7 @@ func (s *PostgresStore) ReopenDayClose(ctx context.Context, id uuid.UUID, input 
 		    over_short_minor = NULL,
 		    tip_box_expected_minor = NULL,
 		    tip_box_over_short_minor = NULL,
+		    difference_note = NULL,
 		    discrepancy_id = NULL,
 		    updated_at = now()
 		WHERE org_id = $1 AND id = $2`,
@@ -1081,6 +1132,9 @@ func mapDayCloseRow(r sqlcgen.GetDayCloseRow, lines []DayCloseLine, tips []DayCl
 		TipBoxOverShortMinor: fromNullInt64(r.TipBoxOverShortMinor),
 		TipBoxID:             fromNullUUID(r.TipBoxID),
 		DiscrepancyID:        fromNullUUID(r.DiscrepancyID),
+		PostedEntryIDs:       []uuid.UUID{},
+		Valuations:           []DayCloseValuation{},
+		AllowedActions:       []string{},
 		CreatedBySubject:     r.CreatedBySubject,
 		CreatedAt:            r.CreatedAt.UTC(),
 		UpdatedAt:            r.UpdatedAt.UTC(),
@@ -1088,6 +1142,10 @@ func mapDayCloseRow(r sqlcgen.GetDayCloseRow, lines []DayCloseLine, tips []DayCl
 	if r.Notes.Valid {
 		v := r.Notes.String
 		dc.Notes = &v
+	}
+	if r.DifferenceNote.Valid {
+		v := r.DifferenceNote.String
+		dc.DifferenceNote = &v
 	}
 	if r.ClosedAt.Valid {
 		t := r.ClosedAt.Time.UTC()
@@ -1149,6 +1207,10 @@ func dayCloseSnapshot(dc DayClose) map[string]any {
 	if dc.Notes != nil {
 		notesVal = *dc.Notes
 	}
+	var diffNoteVal any
+	if dc.DifferenceNote != nil {
+		diffNoteVal = *dc.DifferenceNote
+	}
 	var closedAtVal any
 	if dc.ClosedAt != nil {
 		closedAtVal = dc.ClosedAt.UTC().Format(time.RFC3339Nano)
@@ -1175,6 +1237,7 @@ func dayCloseSnapshot(dc DayClose) map[string]any {
 		"business_date":            dc.BusinessDate,
 		"status":                   dc.Status,
 		"notes":                    notesVal,
+		"difference_note":          diffNoteVal,
 		"total_minor":              dc.TotalMinor,
 		"tips_total_minor":         dc.TipsTotalMinor,
 		"lines":                    lineSnaps,
@@ -1251,4 +1314,72 @@ func uuidCSV(ids []uuid.UUID) string {
 		parts[i] = id.String()
 	}
 	return strings.Join(parts, ",")
+}
+
+func likeEscaped(value string) string {
+	return strings.NewReplacer(`\`, `\\`, "%", `\%`, "_", `\_`).Replace(value)
+}
+
+func normalizeNoteField(note *string, field string) (*string, error) {
+	if note == nil {
+		return nil, nil
+	}
+	trimmed := strings.TrimSpace(*note)
+	if trimmed == "" {
+		return nil, nil
+	}
+	if utf8.RuneCountInString(trimmed) > maxDayCloseNoteLen {
+		return nil, invalidError(apierr.InvalidRequest, field+" must be 2000 characters or fewer")
+	}
+	return &trimmed, nil
+}
+
+// SummaryUnclosedPrevious counts open day closes whose business_date is
+// strictly before each site's current business date.
+func (s *PostgresStore) SummaryUnclosedPrevious(ctx context.Context, siteDates map[uuid.UUID]businessday.Date) (map[uuid.UUID]int, error) {
+	counts := make(map[uuid.UUID]int, len(siteDates))
+	if len(siteDates) == 0 {
+		return counts, nil
+	}
+	ids := make([]uuid.UUID, 0, len(siteDates))
+	var maxDate businessday.Date
+	for siteID, d := range siteDates {
+		if siteID == uuid.Nil || d.IsZero() {
+			continue
+		}
+		ids = append(ids, siteID)
+		if maxDate.IsZero() || d.String() > maxDate.String() {
+			maxDate = d
+		}
+	}
+	if len(ids) == 0 {
+		return counts, nil
+	}
+
+	tx, err := database.BeginTx(ctx, s.db, &sql.TxOptions{ReadOnly: true})
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	beforeDate := time.Date(maxDate.Year, maxDate.Month, maxDate.Day, 0, 0, 0, 0, time.UTC)
+	rows, err := s.queries.WithTx(tx).ListOpenDayClosesBeforeDateBySites(ctx, sqlcgen.ListOpenDayClosesBeforeDateBySitesParams{
+		OrgID:      orgID(ctx),
+		SiteIdsCsv: uuidCSV(ids),
+		BeforeDate: beforeDate,
+	})
+	if err != nil {
+		return nil, err
+	}
+	for _, r := range rows {
+		siteCurrent, ok := siteDates[r.SiteID]
+		if !ok {
+			continue
+		}
+		rowDate := r.BusinessDate.Format("2006-01-02")
+		if rowDate < siteCurrent.String() {
+			counts[r.SiteID]++
+		}
+	}
+	return counts, nil
 }

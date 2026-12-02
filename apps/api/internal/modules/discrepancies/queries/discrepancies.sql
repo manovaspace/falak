@@ -198,3 +198,16 @@ SELECT id, status, resolution_kind
 FROM discrepancies.discrepancies
 WHERE org_id = $1
   AND id = ANY(string_to_array(NULLIF(sqlc.arg(ids_csv)::text, ''), ',')::uuid[]);
+
+-- name: ListDiscrepanciesBySourceRecords :many
+SELECT DISTINCT d.id, dr.record_id AS source_record_id, dr.version AS source_version
+FROM discrepancies.discrepancies d
+JOIN discrepancies.discrepancy_refs dr
+  ON dr.org_id = d.org_id
+ AND dr.discrepancy_id = d.id
+ AND dr.ref_role = 'source'
+WHERE d.org_id = $1
+  AND dr.module = $2
+  AND dr.type = $3
+  AND dr.record_id = ANY(string_to_array(NULLIF(sqlc.arg(record_ids_csv)::text, ''), ',')::uuid[])
+ORDER BY d.id ASC;

@@ -4545,7 +4545,7 @@ paths:
   /api/v1/sales/payment-methods:
     get:
       operationId: listSalesPaymentMethods
-      summary: List closed payment methods available to sales (requires sales.channels.read)
+      summary: List closed payment methods available to sales (requires sales.day_close.read or sales.channels.read)
       responses:
         default: { $ref: "#/components/responses/ApiError" }
         "200":
@@ -4559,7 +4559,7 @@ paths:
   /api/v1/sales/channels:
     get:
       operationId: listSalesChannels
-      summary: List sales channels (requires sales.channels.read)
+      summary: List sales channels (requires sales.day_close.read or sales.channels.read)
       parameters:
         - $ref: "#/components/parameters/IncludeInactive"
       responses:
@@ -4677,6 +4677,9 @@ paths:
         - name: status
           in: query
           schema: { type: string, enum: [open, closed] }
+        - name: search
+          in: query
+          schema: { type: string, maxLength: 200 }
       responses:
         default: { $ref: "#/components/responses/ApiError" }
         "200":
@@ -4705,6 +4708,22 @@ paths:
         "403": { $ref: "#/components/responses/ApiError", description: Insufficient permission or site scope }
         "404": { $ref: "#/components/responses/ApiError", description: Site, channel, or party not found }
         "409": { $ref: "#/components/responses/ApiError", description: Day close already exists for site and business date }
+  /api/v1/sales/day-closes/summary:
+    get:
+      operationId: getDayCloseSummary
+      summary: Summarize unclosed previous-day day closes within site scope (requires sales.day_close.read)
+      parameters:
+        - $ref: "#/components/parameters/SiteId"
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: Site-scoped count of unclosed previous-day day closes.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DayCloseSummary" }
+        "400": { $ref: "#/components/responses/ApiError", description: Invalid site_id }
+        "403": { $ref: "#/components/responses/ApiError", description: Insufficient permission or site scope }
+        "404": { $ref: "#/components/responses/ApiError", description: Site not found }
   /api/v1/sales/day-closes/{id}:
     parameters:
       - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
@@ -5292,7 +5311,7 @@ components:
             sales_cash_box_not_found, sales_channel_invalid_commission, sales_channel_invalid_delay,
             sales_channel_invalid_kind, sales_channel_not_found, sales_channel_party_required,
             sales_day_close_already_closed, sales_day_close_already_exists, sales_day_close_already_open,
-            sales_day_close_invalid_payment_method, sales_day_close_not_found, sales_day_close_version_conflict,
+            sales_day_close_difference_note_required, sales_day_close_invalid_payment_method, sales_day_close_not_found, sales_day_close_version_conflict,
             sales_money_account_invalid, sales_money_account_not_found, sales_payment_method_account_missing, sales_tip_box_not_found,
             scope_id_required, scope_type_required, service_unavailable, session_expired, sign_up_disabled,
             site_has_active_locations, site_not_found, slug_taken, state_expired, storage_mismatch, subject_required, subjects_required,
@@ -7799,7 +7818,7 @@ components:
         amount_minor: { type: integer, format: int64, minimum: 0 }
     DayClose:
       type: object
-      required: [id, site_id, business_date, status, version, total_minor, tips_total_minor, lines, tips, created_by_subject, created_at, updated_at]
+      required: [id, site_id, business_date, status, version, total_minor, tips_total_minor, lines, tips, posted_entry_ids, valuations, allowed_actions, created_by_subject, created_at, updated_at]
       properties:
         id: { type: string, format: uuid }
         site_id: { type: string, format: uuid }
@@ -7807,11 +7826,15 @@ components:
         status: { type: string, enum: [open, closed] }
         version: { type: integer, minimum: 1 }
         notes: { type: [string, "null"] }
+        difference_note: { type: [string, "null"] }
         total_minor: { type: integer, format: int64 }
         tips_total_minor: { type: integer, format: int64 }
         lines: { type: array, items: { $ref: "#/components/schemas/DayCloseLine" } }
         tips: { type: array, items: { $ref: "#/components/schemas/DayCloseTip" } }
         opening_cash_minor: { type: [integer, "null"], format: int64 }
+        cash_sales_minor: { type: [integer, "null"], format: int64 }
+        cash_in_minor: { type: [integer, "null"], format: int64 }
+        cash_out_minor: { type: [integer, "null"], format: int64 }
         counted_cash_minor: { type: [integer, "null"], format: int64 }
         expected_cash_minor: { type: [integer, "null"], format: int64 }
         over_short_minor: { type: [integer, "null"], format: int64 }
@@ -7822,6 +7845,10 @@ components:
         tip_box_over_short_minor: { type: [integer, "null"], format: int64 }
         tip_box_id: { type: [string, "null"], format: uuid }
         discrepancy_id: { type: [string, "null"], format: uuid }
+        tip_box_discrepancy_id: { type: [string, "null"], format: uuid }
+        posted_entry_ids: { type: array, items: { type: string, format: uuid } }
+        valuations: { type: array, items: { $ref: "#/components/schemas/Valuation" } }
+        allowed_actions: { type: array, items: { type: string } }
         closed_at: { type: [string, "null"], format: date-time }
         closed_by_subject: { type: [string, "null"] }
         reopened_at: { type: [string, "null"], format: date-time }
@@ -7830,6 +7857,20 @@ components:
         created_by_subject: { type: string }
         created_at: { type: string, format: date-time }
         updated_at: { type: string, format: date-time }
+    DayCloseSiteSummary:
+      type: object
+      required: [site_id, site_name, current_business_date, unclosed_previous_count]
+      properties:
+        site_id: { type: string, format: uuid }
+        site_name: { type: string }
+        current_business_date: { type: string, format: date }
+        unclosed_previous_count: { type: integer, minimum: 0 }
+    DayCloseSummary:
+      type: object
+      required: [unclosed_previous_count, by_site]
+      properties:
+        unclosed_previous_count: { type: integer, minimum: 0 }
+        by_site: { type: array, items: { $ref: "#/components/schemas/DayCloseSiteSummary" } }
     DayClosePage:
       allOf:
         - { $ref: "#/components/schemas/PageBase" }
@@ -7866,6 +7907,7 @@ components:
       type: object
       properties:
         expected_version: { type: [integer, "null"], minimum: 1 }
+        difference_note: { type: [string, "null"], maxLength: 2000 }
         opening_cash_minor: { type: [integer, "null"], format: int64 }
         counted_cash_minor: { type: [integer, "null"], format: int64 }
         tip_box_opening_minor: { type: [integer, "null"], format: int64 }

@@ -44,6 +44,7 @@ type Port interface {
 	Dismiss(ctx context.Context, id uuid.UUID, input DismissInput) (Discrepancy, error)
 	Reassign(ctx context.Context, id uuid.UUID, input ReassignInput) (Discrepancy, error)
 	StatusesByIDs(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]DiscrepancyStatusSummary, error)
+	DiscrepanciesBySourceRecords(ctx context.Context, module, recordType string, recordIDs []uuid.UUID) ([]SourceRecordDiscrepancy, error)
 }
 
 // NewPort exposes store as a cross-module discrepancies.Port (ADR-052).

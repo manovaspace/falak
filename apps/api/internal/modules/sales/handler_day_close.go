@@ -5,8 +5,11 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"sort"
 	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/google/uuid"
@@ -154,6 +157,13 @@ func (h Handler) listDayCloses(c fiber.Ctx) error {
 		return err
 	}
 	filter.SiteScope = scope
+	if filter.Search != "" && h.Sites != nil {
+		matchingSites, mErr := h.matchingSiteIDsForSearch(c.Context(), filter.Search)
+		if mErr != nil {
+			return salesError(mErr)
+		}
+		filter.MatchingSiteIDs = matchingSites
+	}
 
 	items, total, err := h.DayCloses.ListDayCloses(c.Context(), filter)
 	if err != nil {
@@ -162,11 +172,95 @@ func (h Handler) listDayCloses(c fiber.Ctx) error {
 	if err := h.enrichTipPartyNamesMany(c.Context(), items); err != nil {
 		return salesError(err)
 	}
+	if err := h.enrichClosedArtifactsMany(c.Context(), items); err != nil {
+		return salesError(err)
+	}
+	populateDayClosesAllowedActions(c, items)
 	return c.JSON(pagination.Result[DayClose]{
 		Items:    items,
 		Page:     filter.Page,
 		PageSize: filter.PageSize,
 		Total:    total,
+	})
+}
+
+func (h Handler) dayCloseSummary(c fiber.Ctx) error {
+	if h.DayCloses == nil || h.Sites == nil {
+		return apierr.New(fiber.StatusServiceUnavailable, apierr.ServiceUnavailable, "sales day close service unavailable")
+	}
+	var targetSiteID *uuid.UUID
+	if raw := strings.TrimSpace(c.Query("site_id")); raw != "" {
+		parsed, err := uuid.Parse(raw)
+		if err != nil || parsed == uuid.Nil {
+			return apierr.New(fiber.StatusBadRequest, apierr.InvalidID, "invalid site_id")
+		}
+		if err := requireSiteAnyPermission(c, parsed, identity.PermSalesDayCloseRead); err != nil {
+			return err
+		}
+		if err := h.validateSiteExists(c.Context(), parsed); err != nil {
+			return err
+		}
+		targetSiteID = &parsed
+	}
+	scope, err := siteScopeFor(c, identity.PermSalesDayCloseRead)
+	if err != nil {
+		return err
+	}
+	if scope.Restrict && len(scope.SiteIDs) == 0 {
+		return c.JSON(DayCloseSummary{BySite: []DayCloseSiteSummary{}})
+	}
+
+	sites, err := h.Sites.ListSites(c.Context())
+	if err != nil {
+		return salesError(err)
+	}
+	allowedSet := make(map[uuid.UUID]struct{}, len(scope.SiteIDs))
+	for _, id := range scope.SiteIDs {
+		allowedSet[id] = struct{}{}
+	}
+
+	now := time.Now().UTC()
+	selected := make([]SiteInfo, 0, len(sites))
+	siteDates := make(map[uuid.UUID]businessday.Date, len(sites))
+	for _, s := range sites {
+		if targetSiteID != nil && s.ID != *targetSiteID {
+			continue
+		}
+		if scope.Restrict {
+			if _, ok := allowedSet[s.ID]; !ok {
+				continue
+			}
+		}
+		selected = append(selected, s)
+		siteDates[s.ID] = businessday.BusinessDate(now, s.BusinessDayCutoff)
+	}
+
+	counts, err := h.DayCloses.SummaryUnclosedPrevious(c.Context(), siteDates)
+	if err != nil {
+		return salesError(err)
+	}
+
+	sort.Slice(selected, func(i, j int) bool {
+		if selected[i].Name != selected[j].Name {
+			return selected[i].Name < selected[j].Name
+		}
+		return selected[i].ID.String() < selected[j].ID.String()
+	})
+	bySite := make([]DayCloseSiteSummary, 0, len(selected))
+	total := 0
+	for _, s := range selected {
+		cnt := counts[s.ID]
+		total += cnt
+		bySite = append(bySite, DayCloseSiteSummary{
+			SiteID:                s.ID,
+			SiteName:              s.Name,
+			CurrentBusinessDate:   siteDates[s.ID].String(),
+			UnclosedPreviousCount: cnt,
+		})
+	}
+	return c.JSON(DayCloseSummary{
+		UnclosedPreviousCount: total,
+		BySite:                bySite,
 	})
 }
 
@@ -251,6 +345,10 @@ func (h Handler) createDayClose(c fiber.Ctx) error {
 	if err := h.enrichTipPartyNames(c.Context(), &created); err != nil {
 		return salesError(err)
 	}
+	if err := h.enrichDayCloseBoxPreview(c.Context(), &created); err != nil {
+		return salesError(err)
+	}
+	populateDayCloseAllowedActions(c, &created)
 	return c.Status(fiber.StatusCreated).JSON(created)
 }
 
@@ -272,6 +370,13 @@ func (h Handler) getDayClose(c fiber.Ctx) error {
 	if err := h.enrichTipPartyNames(c.Context(), &dc); err != nil {
 		return salesError(err)
 	}
+	if err := h.enrichDayCloseBoxPreview(c.Context(), &dc); err != nil {
+		return salesError(err)
+	}
+	if err := h.enrichClosedArtifacts(c.Context(), &dc); err != nil {
+		return salesError(err)
+	}
+	populateDayCloseAllowedActions(c, &dc)
 	return c.JSON(dc)
 }
 
@@ -385,11 +490,16 @@ func (h Handler) updateDayClose(c fiber.Ctx) error {
 	if err := h.enrichTipPartyNames(c.Context(), &updated); err != nil {
 		return salesError(err)
 	}
+	if err := h.enrichDayCloseBoxPreview(c.Context(), &updated); err != nil {
+		return salesError(err)
+	}
+	populateDayCloseAllowedActions(c, &updated)
 	return c.JSON(updated)
 }
 
 type closeDayCloseRequest struct {
 	ExpectedVersion    *int                  `json:"expected_version"`
+	DifferenceNote     *string               `json:"difference_note"`
 	OpeningCashMinor   json.RawMessage       `json:"opening_cash_minor"`
 	CountedCashMinor   json.RawMessage       `json:"counted_cash_minor"`
 	TipBoxOpeningMinor json.RawMessage       `json:"tip_box_opening_minor"`
@@ -422,6 +532,7 @@ func (h Handler) closeDayClose(c fiber.Ctx) error {
 
 	closeInput := CloseDayCloseInput{
 		ExpectedVersion: req.ExpectedVersion,
+		DifferenceNote:  req.DifferenceNote,
 		ActorSubject:    identity.Subject(c),
 		Boxes:           h.Boxes,
 		Poster:          h.Finance,
@@ -480,6 +591,13 @@ func (h Handler) closeDayClose(c fiber.Ctx) error {
 	if err := h.enrichTipPartyNames(c.Context(), &closed); err != nil {
 		return salesError(err)
 	}
+	if err := h.enrichDayCloseBoxPreview(c.Context(), &closed); err != nil {
+		return salesError(err)
+	}
+	if err := h.enrichClosedArtifacts(c.Context(), &closed); err != nil {
+		return salesError(err)
+	}
+	populateDayCloseAllowedActions(c, &closed)
 	return c.JSON(closed)
 }
 
@@ -525,6 +643,10 @@ func (h Handler) reopenDayClose(c fiber.Ctx) error {
 	if err := h.enrichTipPartyNames(c.Context(), &reopened); err != nil {
 		return salesError(err)
 	}
+	if err := h.enrichDayCloseBoxPreview(c.Context(), &reopened); err != nil {
+		return salesError(err)
+	}
+	populateDayCloseAllowedActions(c, &reopened)
 	return c.JSON(reopened)
 }
 
@@ -791,7 +913,245 @@ func parseDayCloseListFilter(c fiber.Ctx) (DayCloseListFilter, error) {
 		}
 		filter.Status = &raw
 	}
+	if raw := strings.TrimSpace(c.Query("search")); raw != "" {
+		if utf8.RuneCountInString(raw) > 200 {
+			return DayCloseListFilter{}, apierr.New(fiber.StatusBadRequest, apierr.InvalidQuery, "search must be at most 200 characters")
+		}
+		filter.Search = raw
+	}
 	return filter, nil
+}
+
+func (h Handler) enrichDayCloseBoxPreview(ctx context.Context, dc *DayClose) error {
+	if dc == nil || h.Sites == nil || h.Boxes == nil {
+		return nil
+	}
+	bDate, err := businessday.ParseDate(dc.BusinessDate)
+	if err != nil {
+		return err
+	}
+	cutoff, err := h.Sites.BusinessDayCutoff(ctx, dc.SiteID)
+	if err != nil {
+		return err
+	}
+	windowStart, windowEnd := businessday.BusinessDayRange(bDate, cutoff)
+
+	var preferredCashBox *uuid.UUID
+	if dc.CashBoxID != nil && *dc.CashBoxID != uuid.Nil {
+		id := *dc.CashBoxID
+		preferredCashBox = &id
+	} else {
+		mappings, err := h.DayCloses.ListPaymentMethodAccounts(ctx, dc.SiteID)
+		if err != nil {
+			return err
+		}
+		preferredCashBox = PreferredCashAccountFromMappings(mappings)
+	}
+
+	boxes, err := h.Boxes.SiteCashBoxesSummary(ctx, SiteCashBoxesQuery{
+		SiteID:             dc.SiteID,
+		PreferredCashBoxID: preferredCashBox,
+		WindowStart:        windowStart,
+		WindowEnd:          windowEnd,
+		ExcludeDayCloseID:  &dc.ID,
+	})
+	if err != nil {
+		return err
+	}
+
+	cashSales := CashSalesMinor(dc.Lines)
+	dc.CashSalesMinor = &cashSales
+	if boxes.CashBox != nil {
+		inVal := boxes.CashBox.InMinor
+		outVal := boxes.CashBox.OutMinor
+		dc.CashInMinor = &inVal
+		dc.CashOutMinor = &outVal
+		if dc.Status == DayCloseStatusOpen {
+			cbID := boxes.CashBox.AccountID
+			dc.CashBoxID = &cbID
+			openVal := boxes.CashBox.OpeningMinor
+			if dc.OpeningCashMinor != nil {
+				openVal = *dc.OpeningCashMinor
+			} else {
+				dc.OpeningCashMinor = &openVal
+			}
+			expVal := ExpectedCash(openVal, cashSales, inVal, outVal)
+			dc.ExpectedCashMinor = &expVal
+			if dc.CountedCashMinor != nil {
+				osVal := OverOrShort(*dc.CountedCashMinor, expVal)
+				dc.OverShortMinor = &osVal
+			}
+		}
+	} else if dc.Status == DayCloseStatusOpen {
+		zero := int64(0)
+		dc.CashInMinor = &zero
+		dc.CashOutMinor = &zero
+	}
+
+	if boxes.TipBox != nil && dc.Status == DayCloseStatusOpen {
+		tbID := boxes.TipBox.AccountID
+		dc.TipBoxID = &tbID
+		tipOpenVal := boxes.TipBox.OpeningMinor
+		if dc.TipBoxOpeningMinor != nil {
+			tipOpenVal = *dc.TipBoxOpeningMinor
+		} else {
+			dc.TipBoxOpeningMinor = &tipOpenVal
+		}
+		tipExpVal := ExpectedCash(tipOpenVal, CashTipsMinor(dc.Tips), boxes.TipBox.InMinor, boxes.TipBox.OutMinor)
+		dc.TipBoxExpectedMinor = &tipExpVal
+		if dc.TipBoxCountedMinor != nil {
+			tipOsVal := OverOrShort(*dc.TipBoxCountedMinor, tipExpVal)
+			dc.TipBoxOverShortMinor = &tipOsVal
+		}
+	}
+	return nil
+}
+
+func (h Handler) enrichClosedArtifacts(ctx context.Context, dc *DayClose) error {
+	if dc == nil || dc.Status != DayCloseStatusClosed {
+		return nil
+	}
+	items := []DayClose{*dc}
+	if err := h.enrichClosedArtifactsMany(ctx, items); err != nil {
+		return err
+	}
+	*dc = items[0]
+	return nil
+}
+
+func (h Handler) enrichClosedArtifactsMany(ctx context.Context, items []DayClose) error {
+	if len(items) == 0 {
+		return nil
+	}
+	keys := make([]DayCloseArtifactKey, 0, len(items))
+	tipDiffIDs := make([]uuid.UUID, 0)
+	for i := range items {
+		if items[i].PostedEntryIDs == nil {
+			items[i].PostedEntryIDs = []uuid.UUID{}
+		}
+		if items[i].Valuations == nil {
+			items[i].Valuations = []DayCloseValuation{}
+		}
+		if items[i].Status != DayCloseStatusClosed {
+			continue
+		}
+		keys = append(keys, DayCloseArtifactKey{
+			DayCloseID: items[i].ID,
+			Version:    items[i].Version,
+		})
+		if items[i].TipBoxOverShortMinor != nil && *items[i].TipBoxOverShortMinor != 0 && items[i].TipBoxDiscrepancyID == nil {
+			tipDiffIDs = append(tipDiffIDs, items[i].ID)
+		}
+	}
+
+	if len(keys) > 0 && h.Finance != nil {
+		artifacts, err := h.Finance.DayCloseArtifacts(ctx, keys)
+		if err != nil {
+			return err
+		}
+		for i := range items {
+			if items[i].Status != DayCloseStatusClosed {
+				continue
+			}
+			art, ok := artifacts[items[i].ID]
+			if !ok {
+				continue
+			}
+			if art.PostedEntryIDs != nil {
+				items[i].PostedEntryIDs = art.PostedEntryIDs
+			}
+			if art.Valuations != nil {
+				items[i].Valuations = art.Valuations
+			}
+		}
+	}
+
+	if len(tipDiffIDs) > 0 && h.Discrepancies != nil {
+		refsList, err := h.Discrepancies.DiscrepanciesByDayClose(ctx, tipDiffIDs)
+		if err != nil {
+			return err
+		}
+		byKey := make(map[uuid.UUID][]DayCloseDiscrepancyRef, len(tipDiffIDs))
+		for _, r := range refsList {
+			byKey[r.DayCloseID] = append(byKey[r.DayCloseID], r)
+		}
+		for i := range items {
+			if items[i].Status != DayCloseStatusClosed || items[i].TipBoxDiscrepancyID != nil {
+				continue
+			}
+			if items[i].TipBoxOverShortMinor == nil || *items[i].TipBoxOverShortMinor == 0 {
+				continue
+			}
+			for _, r := range byKey[items[i].ID] {
+				if r.Version != int64(items[i].Version) {
+					continue
+				}
+				if items[i].DiscrepancyID != nil && r.DiscrepancyID == *items[i].DiscrepancyID {
+					continue
+				}
+				idCopy := r.DiscrepancyID
+				items[i].TipBoxDiscrepancyID = &idCopy
+				break
+			}
+		}
+	}
+	return nil
+}
+
+func (h Handler) matchingSiteIDsForSearch(ctx context.Context, rawSearch string) ([]uuid.UUID, error) {
+	needle := normalizeSearchText(rawSearch)
+	if needle == "" || h.Sites == nil {
+		return nil, nil
+	}
+	sites, err := h.Sites.ListSites(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var out []uuid.UUID
+	for _, s := range sites {
+		if strings.Contains(normalizeSearchText(s.Name), needle) {
+			out = append(out, s.ID)
+		}
+	}
+	return out, nil
+}
+
+var searchCharReplacer = strings.NewReplacer(
+	"ي", "ی",
+	"ى", "ی",
+	"ك", "ک",
+	"أ", "ا",
+	"إ", "ا",
+	"آ", "ا",
+	"ة", "ه",
+	"\u200c", "",
+	"\u0640", "",
+	"۰", "0", "۱", "1", "۲", "2", "۳", "3", "۴", "4",
+	"۵", "5", "۶", "6", "۷", "7", "۸", "8", "۹", "9",
+	"٠", "0", "١", "1", "٢", "2", "٣", "3", "٤", "4",
+	"٥", "5", "٦", "6", "٧", "7", "٨", "8", "٩", "9",
+)
+
+func normalizeSearchText(raw string) string {
+	replaced := searchCharReplacer.Replace(strings.ToLower(strings.TrimSpace(raw)))
+	var b strings.Builder
+	b.Grow(len(replaced))
+	inSpace := false
+	for _, r := range replaced {
+		if unicode.Is(unicode.Mn, r) {
+			continue
+		}
+		if unicode.IsSpace(r) {
+			if !inSpace && b.Len() > 0 {
+				b.WriteByte(' ')
+				inSpace = true
+			}
+			continue
+		}
+		inSpace = false
+		b.WriteRune(r)
+	}
+	return strings.TrimSpace(b.String())
 }
 
 func (h Handler) validateSiteExists(ctx context.Context, siteID uuid.UUID) error {

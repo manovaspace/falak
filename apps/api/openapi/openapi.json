@@ -1124,6 +1124,13 @@
               "null"
             ]
           },
+          "difference_note": {
+            "maxLength": 2000,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "expected_version": {
             "minimum": 1,
             "type": [
@@ -1641,6 +1648,12 @@
       },
       "DayClose": {
         "properties": {
+          "allowed_actions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "business_date": {
             "format": "date",
             "type": "string"
@@ -1649,6 +1662,27 @@
             "format": "uuid",
             "type": [
               "string",
+              "null"
+            ]
+          },
+          "cash_in_minor": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "cash_out_minor": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "cash_sales_minor": {
+            "format": "int64",
+            "type": [
+              "integer",
               "null"
             ]
           },
@@ -1678,6 +1712,12 @@
           },
           "created_by_subject": {
             "type": "string"
+          },
+          "difference_note": {
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "discrepancy_id": {
             "format": "uuid",
@@ -1723,6 +1763,13 @@
               "null"
             ]
           },
+          "posted_entry_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "type": "array"
+          },
           "reopen_reason": {
             "type": [
               "string",
@@ -1757,6 +1804,13 @@
             "format": "int64",
             "type": [
               "integer",
+              "null"
+            ]
+          },
+          "tip_box_discrepancy_id": {
+            "format": "uuid",
+            "type": [
+              "string",
               "null"
             ]
           },
@@ -1806,6 +1860,12 @@
             "format": "date-time",
             "type": "string"
           },
+          "valuations": {
+            "items": {
+              "$ref": "#/components/schemas/Valuation"
+            },
+            "type": "array"
+          },
           "version": {
             "minimum": 1,
             "type": "integer"
@@ -1821,6 +1881,9 @@
           "tips_total_minor",
           "lines",
           "tips",
+          "posted_entry_ids",
+          "valuations",
+          "allowed_actions",
           "created_by_subject",
           "created_at",
           "updated_at"
@@ -2023,6 +2086,51 @@
         },
         "required": [
           "field"
+        ],
+        "type": "object"
+      },
+      "DayCloseSiteSummary": {
+        "properties": {
+          "current_business_date": {
+            "format": "date",
+            "type": "string"
+          },
+          "site_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "site_name": {
+            "type": "string"
+          },
+          "unclosed_previous_count": {
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "site_id",
+          "site_name",
+          "current_business_date",
+          "unclosed_previous_count"
+        ],
+        "type": "object"
+      },
+      "DayCloseSummary": {
+        "properties": {
+          "by_site": {
+            "items": {
+              "$ref": "#/components/schemas/DayCloseSiteSummary"
+            },
+            "type": "array"
+          },
+          "unclosed_previous_count": {
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "unclosed_previous_count",
+          "by_site"
         ],
         "type": "object"
       },
@@ -3561,6 +3669,7 @@
               "sales_day_close_already_closed",
               "sales_day_close_already_exists",
               "sales_day_close_already_open",
+              "sales_day_close_difference_note_required",
               "sales_day_close_invalid_payment_method",
               "sales_day_close_not_found",
               "sales_day_close_version_conflict",
@@ -22285,7 +22394,7 @@
             "$ref": "#/components/responses/ApiError"
           }
         },
-        "summary": "List sales channels (requires sales.channels.read)"
+        "summary": "List sales channels (requires sales.day_close.read or sales.channels.read)"
       },
       "post": {
         "operationId": "createSalesChannel",
@@ -22449,6 +22558,14 @@
               ],
               "type": "string"
             }
+          },
+          {
+            "in": "query",
+            "name": "search",
+            "schema": {
+              "maxLength": 200,
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -22522,6 +22639,44 @@
           }
         },
         "summary": "Create an open day close for a site and business date (requires sales.day_close.write)"
+      }
+    },
+    "/api/v1/sales/day-closes/summary": {
+      "get": {
+        "operationId": "getDayCloseSummary",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/SiteId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DayCloseSummary"
+                }
+              }
+            },
+            "description": "Site-scoped count of unclosed previous-day day closes."
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Invalid site_id"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Insufficient permission or site scope"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Site not found"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Summarize unclosed previous-day day closes within site scope (requires sales.day_close.read)"
       }
     },
     "/api/v1/sales/day-closes/{id}": {
@@ -22795,7 +22950,7 @@
             "$ref": "#/components/responses/ApiError"
           }
         },
-        "summary": "List closed payment methods available to sales (requires sales.channels.read)"
+        "summary": "List closed payment methods available to sales (requires sales.day_close.read or sales.channels.read)"
       }
     },
     "/api/v1/sales/sites/{siteId}/payment-method-accounts": {

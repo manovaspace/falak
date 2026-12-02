@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"math/big"
 	"strconv"
 	"strings"
 	"time"
@@ -65,11 +66,26 @@ type DayCloseReverseInput struct {
 	Reason        string
 }
 
+// DayCloseArtifactKey identifies one closed day-close version whose Finance
+// postings and valuation snapshots should be loaded.
+type DayCloseArtifactKey struct {
+	DayCloseID uuid.UUID
+	Version    int
+}
+
+// DayCloseArtifacts holds the posted Finance entry IDs and valuation snapshots
+// for one closed day-close version.
+type DayCloseArtifacts struct {
+	PostedEntryIDs []uuid.UUID
+	Valuations     []Valuation
+}
+
 // DayClosePoster is the cross-module Finance port invoked inside a day-close
 // transaction (via database.WithTx) on close and reopen (ADR-052).
 type DayClosePoster interface {
 	PostDayCloseEntries(ctx context.Context, input DayClosePostInput) ([]uuid.UUID, error)
 	ReverseDayCloseEntries(ctx context.Context, input DayCloseReverseInput) error
+	DayCloseArtifacts(ctx context.Context, keys []DayCloseArtifactKey) (map[uuid.UUID]DayCloseArtifacts, error)
 }
 
 // SiteBoxSummary holds the resolved box account and its movement totals for a
@@ -1027,4 +1043,200 @@ func formatDayCloseVoidReason(reason string) string {
 	}
 	runes := []rune(full)
 	return string(runes[:200])
+}
+
+// DayCloseArtifacts loads posted Finance entry IDs and immutable closed
+// valuation snapshots for the requested closed (day_close_id, version) pairs.
+func (s *PostgresStore) DayCloseArtifacts(ctx context.Context, keys []DayCloseArtifactKey) (map[uuid.UUID]DayCloseArtifacts, error) {
+	out := make(map[uuid.UUID]DayCloseArtifacts, len(keys))
+	if len(keys) == 0 {
+		return out, nil
+	}
+	orgID := tenancy.MustOrg(ctx)
+
+	targetVersions := make(map[uuid.UUID]int, len(keys))
+	idStrs := make([]string, 0, len(keys))
+	for _, k := range keys {
+		if k.DayCloseID == uuid.Nil || k.Version < 1 {
+			continue
+		}
+		if _, dup := targetVersions[k.DayCloseID]; !dup {
+			idStrs = append(idStrs, k.DayCloseID.String())
+		}
+		targetVersions[k.DayCloseID] = k.Version
+		out[k.DayCloseID] = DayCloseArtifacts{
+			PostedEntryIDs: []uuid.UUID{},
+			Valuations:     []Valuation{},
+		}
+	}
+	if len(idStrs) == 0 {
+		return out, nil
+	}
+
+	decimalsByUnit, err := s.unitDecimalsMap(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	type matchedEntry struct {
+		id          uuid.UUID
+		dayCloseID  uuid.UUID
+		entryType   string
+		nature      string
+		amountMinor string
+	}
+	var (
+		matched    []matchedEntry
+		entryIDs   []uuid.UUID
+		rawVals    []rawValuationRow
+		quoteIDSet map[uuid.UUID]struct{}
+	)
+
+	if err := func() error {
+		var (
+			dbtx sqlcgen.DBTX
+			tx   *sql.Tx
+		)
+		if activeTx, ok := database.TxFrom(ctx); ok {
+			dbtx = activeTx
+		} else {
+			var beginErr error
+			tx, beginErr = database.BeginTx(ctx, s.db, &sql.TxOptions{ReadOnly: true})
+			if beginErr != nil {
+				return beginErr
+			}
+			defer func() { _ = tx.Rollback() }()
+			dbtx = tx
+		}
+
+		rows, qErr := dbtx.QueryContext(ctx, `
+			SELECT e.id, e.source_id, e.source_version, e.type, COALESCE(c.nature, ''), e.amount_minor_units::text
+			FROM expenses.expenses e
+			LEFT JOIN expenses.expense_categories c
+			  ON c.org_id = e.org_id AND c.id = e.category_id
+			WHERE e.org_id = $1
+			  AND e.source_module = 'sales'
+			  AND e.source_type = 'day_close'
+			  AND e.source_id = ANY(string_to_array(NULLIF($2::text, ''), ',')::uuid[])
+			  AND e.record_status = 'posted'
+			  AND e.type IN ('in', 'adjustment')
+			ORDER BY e.created_at ASC, e.id ASC`,
+			orgID, strings.Join(idStrs, ","),
+		)
+		if qErr != nil {
+			return qErr
+		}
+		for rows.Next() {
+			var (
+				id, dcID          uuid.UUID
+				ver               int
+				entryType, nature string
+				amountMinor       string
+			)
+			if scanErr := rows.Scan(&id, &dcID, &ver, &entryType, &nature, &amountMinor); scanErr != nil {
+				_ = rows.Close()
+				return scanErr
+			}
+			if targetVersions[dcID] != ver {
+				continue
+			}
+			matched = append(matched, matchedEntry{
+				id:          id,
+				dayCloseID:  dcID,
+				entryType:   entryType,
+				nature:      nature,
+				amountMinor: amountMinor,
+			})
+			entryIDs = append(entryIDs, id)
+		}
+		if rErr := rows.Err(); rErr != nil {
+			_ = rows.Close()
+			return rErr
+		}
+		if cErr := rows.Close(); cErr != nil {
+			return cErr
+		}
+		if len(entryIDs) == 0 {
+			return nil
+		}
+		rawVals, quoteIDSet, qErr = queryCurrentValuationRows(ctx, dbtx, orgID, "entry", entryIDs)
+		return qErr
+	}(); err != nil {
+		return nil, err
+	}
+
+	if len(entryIDs) == 0 {
+		return out, nil
+	}
+
+	quoteSources, err := s.resolveQuoteSources(ctx, quoteIDSet)
+	if err != nil {
+		return nil, err
+	}
+	valsByEntry := make(map[string][]Valuation, len(entryIDs))
+	for _, r := range rawVals {
+		val := buildValuationFromRow(r, quoteSources, decimalsByUnit)
+		valsByEntry[r.recordID] = append(valsByEntry[r.recordID], val)
+	}
+
+	type acc struct {
+		entryIDs      []uuid.UUID
+		salesMinor    *big.Int
+		salesTemplate []Valuation
+		anyTemplate   []Valuation
+	}
+	grouped := make(map[uuid.UUID]*acc, len(keys))
+	for _, m := range matched {
+		g, exists := grouped[m.dayCloseID]
+		if !exists {
+			g = &acc{salesMinor: new(big.Int)}
+			grouped[m.dayCloseID] = g
+		}
+		g.entryIDs = append(g.entryIDs, m.id)
+		vals := valsByEntry[m.id.String()]
+		if len(g.anyTemplate) == 0 && len(vals) > 0 {
+			g.anyTemplate = vals
+		}
+		if m.entryType == EntryTypeIn && m.nature == string(NatureSales) {
+			if amt, ok := new(big.Int).SetString(strings.TrimSpace(m.amountMinor), 10); ok && amt.Sign() > 0 {
+				g.salesMinor.Add(g.salesMinor, amt)
+			}
+			if len(g.salesTemplate) == 0 && len(vals) > 0 {
+				g.salesTemplate = vals
+			}
+		}
+	}
+
+	for dcID, g := range grouped {
+		template := g.salesTemplate
+		if len(template) == 0 {
+			template = g.anyTemplate
+		}
+		aggregated := make([]Valuation, 0, len(template))
+		for _, v := range template {
+			item := v
+			decimals, ok := decimalsByUnit[item.Unit]
+			if !ok {
+				decimals = 2
+			}
+			if item.Missing || item.RateInIRR == nil {
+				item.EquivalentAmount = nil
+			} else if g.salesMinor.Sign() > 0 {
+				equiv, calcErr := ComputeEquivalent(g.salesMinor.String(), *item.RateInIRR, decimals)
+				if calcErr != nil {
+					return nil, calcErr
+				}
+				item.EquivalentAmount = &equiv
+			} else {
+				zero := FormatDecimalHalfAwayFromZero(new(big.Rat), decimals)
+				item.EquivalentAmount = &zero
+			}
+			aggregated = append(aggregated, item)
+		}
+		out[dcID] = DayCloseArtifacts{
+			PostedEntryIDs: g.entryIDs,
+			Valuations:     aggregated,
+		}
+	}
+	return out, nil
 }

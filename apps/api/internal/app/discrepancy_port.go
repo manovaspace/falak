@@ -108,3 +108,19 @@ func (p salesDiscrepancyPort) CloseBySource(ctx context.Context, source, closing
 	}
 	return p.port.CloseBySource(ctx, source, closingRef, actor, note)
 }
+
+func (p salesDiscrepancyPort) DiscrepanciesByDayClose(ctx context.Context, dayCloseIDs []uuid.UUID) ([]sales.DayCloseDiscrepancyRef, error) {
+	raw, err := p.port.DiscrepanciesBySourceRecords(ctx, "sales", "day_close", dayCloseIDs)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]sales.DayCloseDiscrepancyRef, len(raw))
+	for i, r := range raw {
+		out[i] = sales.DayCloseDiscrepancyRef{
+			DiscrepancyID: r.DiscrepancyID,
+			DayCloseID:    r.SourceRecordID,
+			Version:       r.SourceVersion,
+		}
+	}
+	return out, nil
+}

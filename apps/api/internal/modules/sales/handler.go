@@ -31,8 +31,14 @@ type Handler struct {
 // RegisterRoutes mounts /sales routes on api (/api/v1).
 func (h Handler) RegisterRoutes(api fiber.Router) {
 	g := api.Group("/sales")
-	g.Get("/payment-methods", h.Auth.Middleware(identity.PermSalesChannelsRead), h.listPaymentMethods)
-	g.Get("/channels", h.Auth.Middleware(identity.PermSalesChannelsRead), h.listChannels)
+	g.Get("/payment-methods",
+		h.Auth.MiddlewareAnyScopedAcrossSites(nil, identity.PermSalesDayCloseRead, identity.PermSalesChannelsRead),
+		h.listPaymentMethods,
+	)
+	g.Get("/channels",
+		h.Auth.MiddlewareAnyScopedAcrossSites(nil, identity.PermSalesDayCloseRead, identity.PermSalesChannelsRead),
+		h.listChannels,
+	)
 	g.Get("/channels/:id", h.Auth.Middleware(identity.PermSalesChannelsRead), h.getChannel)
 	g.Post("/channels", h.Auth.Middleware(identity.PermSalesChannelsManage), h.createChannel)
 	g.Patch("/channels/:id", h.Auth.Middleware(identity.PermSalesChannelsManage), h.updateChannel)
@@ -49,6 +55,10 @@ func (h Handler) RegisterRoutes(api fiber.Router) {
 	g.Get("/day-closes",
 		h.Auth.MiddlewareAnyScopedAcrossSites(siteQueryScopes, identity.PermSalesDayCloseRead),
 		h.listDayCloses,
+	)
+	g.Get("/day-closes/summary",
+		h.Auth.MiddlewareAnyScopedAcrossSites(siteQueryScopes, identity.PermSalesDayCloseRead),
+		h.dayCloseSummary,
 	)
 	g.Post("/day-closes",
 		h.Auth.MiddlewareAnyScopedAcrossSites(nil, identity.PermSalesDayCloseWrite),

@@ -31,10 +31,18 @@ const (
 	maxDayCloseNoteLen = 2000
 )
 
+// SiteInfo is the narrow site metadata sales needs from structure (ADR-052).
+type SiteInfo struct {
+	ID                uuid.UUID
+	Name              string
+	BusinessDayCutoff time.Duration
+}
+
 // SiteReader resolves core organization sites and their business-day cut-offs
 // through structure ports without reading structure SQL tables (ADR-052).
 type SiteReader interface {
 	SiteExists(ctx context.Context, id uuid.UUID) (bool, error)
+	ListSites(ctx context.Context) ([]SiteInfo, error)
 	BusinessDayCutoff(ctx context.Context, siteID uuid.UUID) (time.Duration, error)
 	BusinessDateForSite(ctx context.Context, siteID uuid.UUID, occurredAt time.Time) (businessday.Date, error)
 }
@@ -98,12 +106,40 @@ type ReverseDayCloseInput struct {
 	Reason        string
 }
 
+// DayCloseValuation holds one reference-unit valuation snapshot for a closed
+// day close, matching the Finance valuation response shape.
+type DayCloseValuation struct {
+	Unit             string     `json:"unit"`
+	RateQuoteID      *string    `json:"rate_quote_id,omitempty"`
+	RateInIRR        *string    `json:"rate_in_irr"`
+	QuotedAt         *time.Time `json:"quoted_at"`
+	Source           *string    `json:"source"`
+	EquivalentAmount *string    `json:"equivalent_amount"`
+	IsStale          bool       `json:"is_stale"`
+	Missing          bool       `json:"missing"`
+	IsManualOverride bool       `json:"is_manual_override"`
+}
+
+// DayCloseArtifactKey identifies one closed day-close version whose posted
+// entry IDs and valuation snapshots are requested from Finance.
+type DayCloseArtifactKey struct {
+	DayCloseID uuid.UUID
+	Version    int
+}
+
+// DayCloseArtifacts holds posted entry IDs and closed valuations for one day close.
+type DayCloseArtifacts struct {
+	PostedEntryIDs []uuid.UUID
+	Valuations     []DayCloseValuation
+}
+
 // FinancePoster posts and reverses day-close entries inside the caller's
 // database transaction (propagated via database.WithTx) without coupling sales
 // to expenses SQL (ADR-052).
 type FinancePoster interface {
 	PostDayCloseEntries(ctx context.Context, input PostDayCloseInput) ([]uuid.UUID, error)
 	ReverseDayCloseEntries(ctx context.Context, input ReverseDayCloseInput) error
+	DayCloseArtifacts(ctx context.Context, keys []DayCloseArtifactKey) (map[uuid.UUID]DayCloseArtifacts, error)
 }
 
 // SiteBoxSummary holds a site's resolved box account and derived movement totals
@@ -150,11 +186,19 @@ type CashOverShortDiscrepancyInput struct {
 	OccurredAt     time.Time
 }
 
+// DayCloseDiscrepancyRef identifies one discrepancy opened by a day close.
+type DayCloseDiscrepancyRef struct {
+	DiscrepancyID uuid.UUID
+	DayCloseID    uuid.UUID
+	Version       int64
+}
+
 // DiscrepancyWriter opens and auto-closes cross-module cash_over_short
 // discrepancies inside the day-close transaction (via database.WithTx, ADR-052).
 type DiscrepancyWriter interface {
 	OpenCashOverShortDiscrepancy(ctx context.Context, input CashOverShortDiscrepancyInput) (uuid.UUID, error)
 	CloseBySource(ctx context.Context, source, closingRef refs.Ref, actor, note string) (int, error)
+	DiscrepanciesByDayClose(ctx context.Context, dayCloseIDs []uuid.UUID) ([]DayCloseDiscrepancyRef, error)
 }
 
 // PaymentMethodAccount maps a site's payment method (and optional channel) to a
@@ -218,35 +262,57 @@ type DayCloseTipInput struct {
 
 // DayClose is the per-site, per-business-date sales close aggregate.
 type DayClose struct {
-	ID                   uuid.UUID      `json:"id"`
-	SiteID               uuid.UUID      `json:"site_id"`
-	BusinessDate         string         `json:"business_date"`
-	Status               string         `json:"status"`
-	Version              int            `json:"version"`
-	Notes                *string        `json:"notes,omitempty"`
-	TotalMinor           int64          `json:"total_minor"`
-	TipsTotalMinor       int64          `json:"tips_total_minor"`
-	Lines                []DayCloseLine `json:"lines"`
-	Tips                 []DayCloseTip  `json:"tips"`
-	OpeningCashMinor     *int64         `json:"opening_cash_minor,omitempty"`
-	CountedCashMinor     *int64         `json:"counted_cash_minor,omitempty"`
-	ExpectedCashMinor    *int64         `json:"expected_cash_minor,omitempty"`
-	OverShortMinor       *int64         `json:"over_short_minor,omitempty"`
-	CashBoxID            *uuid.UUID     `json:"cash_box_id,omitempty"`
-	TipBoxOpeningMinor   *int64         `json:"tip_box_opening_minor,omitempty"`
-	TipBoxCountedMinor   *int64         `json:"tip_box_counted_minor,omitempty"`
-	TipBoxExpectedMinor  *int64         `json:"tip_box_expected_minor,omitempty"`
-	TipBoxOverShortMinor *int64         `json:"tip_box_over_short_minor,omitempty"`
-	TipBoxID             *uuid.UUID     `json:"tip_box_id,omitempty"`
-	DiscrepancyID        *uuid.UUID     `json:"discrepancy_id,omitempty"`
-	ClosedAt             *time.Time     `json:"closed_at,omitempty"`
-	ClosedBySubject      *string        `json:"closed_by_subject,omitempty"`
-	ReopenedAt           *time.Time     `json:"reopened_at,omitempty"`
-	ReopenedBySubject    *string        `json:"reopened_by_subject,omitempty"`
-	ReopenReason         *string        `json:"reopen_reason,omitempty"`
-	CreatedBySubject     string         `json:"created_by_subject"`
-	CreatedAt            time.Time      `json:"created_at"`
-	UpdatedAt            time.Time      `json:"updated_at"`
+	ID                   uuid.UUID           `json:"id"`
+	SiteID               uuid.UUID           `json:"site_id"`
+	BusinessDate         string              `json:"business_date"`
+	Status               string              `json:"status"`
+	Version              int                 `json:"version"`
+	Notes                *string             `json:"notes,omitempty"`
+	DifferenceNote       *string             `json:"difference_note,omitempty"`
+	TotalMinor           int64               `json:"total_minor"`
+	TipsTotalMinor       int64               `json:"tips_total_minor"`
+	Lines                []DayCloseLine      `json:"lines"`
+	Tips                 []DayCloseTip       `json:"tips"`
+	OpeningCashMinor     *int64              `json:"opening_cash_minor,omitempty"`
+	CashSalesMinor       *int64              `json:"cash_sales_minor,omitempty"`
+	CashInMinor          *int64              `json:"cash_in_minor,omitempty"`
+	CashOutMinor         *int64              `json:"cash_out_minor,omitempty"`
+	CountedCashMinor     *int64              `json:"counted_cash_minor,omitempty"`
+	ExpectedCashMinor    *int64              `json:"expected_cash_minor,omitempty"`
+	OverShortMinor       *int64              `json:"over_short_minor,omitempty"`
+	CashBoxID            *uuid.UUID          `json:"cash_box_id,omitempty"`
+	TipBoxOpeningMinor   *int64              `json:"tip_box_opening_minor,omitempty"`
+	TipBoxCountedMinor   *int64              `json:"tip_box_counted_minor,omitempty"`
+	TipBoxExpectedMinor  *int64              `json:"tip_box_expected_minor,omitempty"`
+	TipBoxOverShortMinor *int64              `json:"tip_box_over_short_minor,omitempty"`
+	TipBoxID             *uuid.UUID          `json:"tip_box_id,omitempty"`
+	DiscrepancyID        *uuid.UUID          `json:"discrepancy_id,omitempty"`
+	TipBoxDiscrepancyID  *uuid.UUID          `json:"tip_box_discrepancy_id,omitempty"`
+	PostedEntryIDs       []uuid.UUID         `json:"posted_entry_ids"`
+	Valuations           []DayCloseValuation `json:"valuations"`
+	AllowedActions       []string            `json:"allowed_actions"`
+	ClosedAt             *time.Time          `json:"closed_at,omitempty"`
+	ClosedBySubject      *string             `json:"closed_by_subject,omitempty"`
+	ReopenedAt           *time.Time          `json:"reopened_at,omitempty"`
+	ReopenedBySubject    *string             `json:"reopened_by_subject,omitempty"`
+	ReopenReason         *string             `json:"reopen_reason,omitempty"`
+	CreatedBySubject     string              `json:"created_by_subject"`
+	CreatedAt            time.Time           `json:"created_at"`
+	UpdatedAt            time.Time           `json:"updated_at"`
+}
+
+// DayCloseSiteSummary reports unclosed previous-day day closes for one site.
+type DayCloseSiteSummary struct {
+	SiteID                uuid.UUID `json:"site_id"`
+	SiteName              string    `json:"site_name"`
+	CurrentBusinessDate   string    `json:"current_business_date"`
+	UnclosedPreviousCount int       `json:"unclosed_previous_count"`
+}
+
+// DayCloseSummary reports site-scoped unclosed previous-day day closes.
+type DayCloseSummary struct {
+	UnclosedPreviousCount int                   `json:"unclosed_previous_count"`
+	BySite                []DayCloseSiteSummary `json:"by_site"`
 }
 
 // DayCloseRevision is one immutable entry in a day close's audit trail.
@@ -270,13 +336,15 @@ type SiteScopeFilter struct {
 
 // DayCloseListFilter narrows day-close list queries.
 type DayCloseListFilter struct {
-	SiteID    *uuid.UUID
-	FromDate  *businessday.Date
-	ToDate    *businessday.Date
-	Status    *string
-	SiteScope SiteScopeFilter
-	Page      int
-	PageSize  int
+	SiteID          *uuid.UUID
+	FromDate        *businessday.Date
+	ToDate          *businessday.Date
+	Status          *string
+	Search          string
+	MatchingSiteIDs []uuid.UUID
+	SiteScope       SiteScopeFilter
+	Page            int
+	PageSize        int
 }
 
 // CreateDayCloseInput creates a new open day close.
@@ -316,6 +384,7 @@ type UpdateDayCloseInput struct {
 // CloseDayCloseInput closes an open day close and posts Finance entries.
 type CloseDayCloseInput struct {
 	ExpectedVersion    *int
+	DifferenceNote     *string
 	OccurredAt         time.Time
 	WindowStart        time.Time
 	WindowEnd          time.Time
@@ -356,6 +425,7 @@ type DayCloseStore interface {
 	CloseDayClose(ctx context.Context, id uuid.UUID, input CloseDayCloseInput) (DayClose, error)
 	ReopenDayClose(ctx context.Context, id uuid.UUID, input ReopenDayCloseInput) (DayClose, error)
 	ListDayCloseRevisions(ctx context.Context, dayCloseID uuid.UUID) ([]DayCloseRevision, error)
+	SummaryUnclosedPrevious(ctx context.Context, siteDates map[uuid.UUID]businessday.Date) (map[uuid.UUID]int, error)
 }
 
 type channelMethodKey struct {
