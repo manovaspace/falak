@@ -747,3 +747,112 @@ func TestLegacyAccountPatchPreservesNullableHolderAndBankNames(t *testing.T) {
 		t.Fatalf("bankOnly bank_name after is_active PATCH = %+v, want سامان", bankName)
 	}
 }
+
+func TestMoneyAccountsMaskSensitiveIdentifiers(t *testing.T) {
+	h := setupMoneyAccountsHarness(t, nil)
+
+	const (
+		rawAccountNumber = "102030405678"
+		rawCardNumber    = "6037991122334455"
+		rawIBAN          = "IR060560000000000123456789"
+	)
+
+	createRes := h.req(t, "ma-admin", http.MethodPost, "/api/v1/money-accounts", fmt.Sprintf(
+		`{"kind":"bank_account","label":"حساب جاری سامان","bank_code":"SAMAN","bank_name":"سامان","account_number":%q,"card_number":%q,"iban":%q}`,
+		rawAccountNumber, rawCardNumber, rawIBAN,
+	))
+	if createRes.StatusCode != http.StatusCreated {
+		b, _ := io.ReadAll(createRes.Body)
+		_ = createRes.Body.Close()
+		t.Fatalf("create bank_account = %d, body = %s", createRes.StatusCode, b)
+	}
+	var created MoneyAccount
+	_ = json.NewDecoder(createRes.Body).Decode(&created)
+	_ = createRes.Body.Close()
+
+	// Caller without parties.sensitive.read (ma-accountant) gets last-4 masked identifiers on detail and list.
+	maskedDetailRes := h.req(t, "ma-accountant", http.MethodGet, "/api/v1/money-accounts/"+created.ID, "")
+	if maskedDetailRes.StatusCode != http.StatusOK {
+		b, _ := io.ReadAll(maskedDetailRes.Body)
+		_ = maskedDetailRes.Body.Close()
+		t.Fatalf("accountant GET detail = %d, body = %s", maskedDetailRes.StatusCode, b)
+	}
+	var maskedDetail MoneyAccount
+	_ = json.NewDecoder(maskedDetailRes.Body).Decode(&maskedDetail)
+	_ = maskedDetailRes.Body.Close()
+
+	if maskedDetail.AccountNumber == nil || *maskedDetail.AccountNumber != "****5678" {
+		t.Fatalf("accountant detail account_number = %v, want ****5678", maskedDetail.AccountNumber)
+	}
+	if maskedDetail.CardNumber == nil || *maskedDetail.CardNumber != "****4455" {
+		t.Fatalf("accountant detail card_number = %v, want ****4455", maskedDetail.CardNumber)
+	}
+	if maskedDetail.IBAN == nil || *maskedDetail.IBAN != "****6789" {
+		t.Fatalf("accountant detail iban = %v, want ****6789", maskedDetail.IBAN)
+	}
+
+	maskedListRes := h.req(t, "ma-accountant", http.MethodGet, "/api/v1/money-accounts", "")
+	if maskedListRes.StatusCode != http.StatusOK {
+		b, _ := io.ReadAll(maskedListRes.Body)
+		_ = maskedListRes.Body.Close()
+		t.Fatalf("accountant GET list = %d, body = %s", maskedListRes.StatusCode, b)
+	}
+	var maskedList []MoneyAccount
+	_ = json.NewDecoder(maskedListRes.Body).Decode(&maskedList)
+	_ = maskedListRes.Body.Close()
+	if len(maskedList) != 1 {
+		t.Fatalf("accountant list len = %d, want 1", len(maskedList))
+	}
+	if maskedList[0].AccountNumber == nil || *maskedList[0].AccountNumber != "****5678" {
+		t.Fatalf("accountant list account_number = %v, want ****5678", maskedList[0].AccountNumber)
+	}
+	if maskedList[0].CardNumber == nil || *maskedList[0].CardNumber != "****4455" {
+		t.Fatalf("accountant list card_number = %v, want ****4455", maskedList[0].CardNumber)
+	}
+	if maskedList[0].IBAN == nil || *maskedList[0].IBAN != "****6789" {
+		t.Fatalf("accountant list iban = %v, want ****6789", maskedList[0].IBAN)
+	}
+
+	// Caller with parties.sensitive.read (ma-admin) gets full unmasked values on detail and list.
+	fullDetailRes := h.req(t, "ma-admin", http.MethodGet, "/api/v1/money-accounts/"+created.ID, "")
+	if fullDetailRes.StatusCode != http.StatusOK {
+		b, _ := io.ReadAll(fullDetailRes.Body)
+		_ = fullDetailRes.Body.Close()
+		t.Fatalf("admin GET detail = %d, body = %s", fullDetailRes.StatusCode, b)
+	}
+	var fullDetail MoneyAccount
+	_ = json.NewDecoder(fullDetailRes.Body).Decode(&fullDetail)
+	_ = fullDetailRes.Body.Close()
+
+	if fullDetail.AccountNumber == nil || *fullDetail.AccountNumber != rawAccountNumber {
+		t.Fatalf("admin detail account_number = %v, want %q", fullDetail.AccountNumber, rawAccountNumber)
+	}
+	if fullDetail.CardNumber == nil || *fullDetail.CardNumber != rawCardNumber {
+		t.Fatalf("admin detail card_number = %v, want %q", fullDetail.CardNumber, rawCardNumber)
+	}
+	if fullDetail.IBAN == nil || *fullDetail.IBAN != rawIBAN {
+		t.Fatalf("admin detail iban = %v, want %q", fullDetail.IBAN, rawIBAN)
+	}
+
+	fullListRes := h.req(t, "ma-admin", http.MethodGet, "/api/v1/money-accounts", "")
+	if fullListRes.StatusCode != http.StatusOK {
+		b, _ := io.ReadAll(fullListRes.Body)
+		_ = fullListRes.Body.Close()
+		t.Fatalf("admin GET list = %d, body = %s", fullListRes.StatusCode, b)
+	}
+	var fullList []MoneyAccount
+	_ = json.NewDecoder(fullListRes.Body).Decode(&fullList)
+	_ = fullListRes.Body.Close()
+	if len(fullList) != 1 {
+		t.Fatalf("admin list len = %d, want 1", len(fullList))
+	}
+	if fullList[0].AccountNumber == nil || *fullList[0].AccountNumber != rawAccountNumber {
+		t.Fatalf("admin list account_number = %v, want %q", fullList[0].AccountNumber, rawAccountNumber)
+	}
+	if fullList[0].CardNumber == nil || *fullList[0].CardNumber != rawCardNumber {
+		t.Fatalf("admin list card_number = %v, want %q", fullList[0].CardNumber, rawCardNumber)
+	}
+	if fullList[0].IBAN == nil || *fullList[0].IBAN != rawIBAN {
+		t.Fatalf("admin list iban = %v, want %q", fullList[0].IBAN, rawIBAN)
+	}
+}

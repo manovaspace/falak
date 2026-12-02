@@ -123,6 +123,7 @@ func maskMoneyAccount(acc MoneyAccount, unmasked bool) MoneyAccount {
 	if unmasked {
 		return acc
 	}
+	acc.AccountNumber = revisions.MaskLast4Optional(acc.AccountNumber)
 	acc.CardNumber = revisions.MaskLast4Optional(acc.CardNumber)
 	acc.IBAN = revisions.MaskLast4Optional(acc.IBAN)
 	return acc
