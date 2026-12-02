@@ -28,7 +28,7 @@ const finance: ModuleManifest = {
       key: "accounts",
       path: "/finance/accounts",
       labelKey: "financeAccounts",
-      permission: "finance.entries.read",
+      permission: "finance.accounts.read",
       icon: "wallet",
     },
     {

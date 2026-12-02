@@ -1,16 +1,23 @@
 "use client";
 
 import { OpsApiError } from "@falak/core";
-import { buttonVariants, cn } from "@manovaspace/ui";
+import { Skeleton, Stat } from "@manovaspace/ui";
 import { useMinimumVisible } from "@manovaspace/ui/loading";
-import Link from "next/link";
 import { useEffect, useState } from "react";
+import { usePermissions } from "../../lib/auth";
+import type { SiteOption } from "../../lib/data/iam";
 import {
-  type FinanceAccount,
-  type FinanceAccountInput,
-  useFinanceAccountDetail,
-  useUpdateFinanceAccount,
-} from "../../lib/data/finance-accounts";
+  canEditMoneyAccount,
+  canReadSensitiveAccountFields,
+  type MoneyAccount,
+  type MoneyAccountInput,
+  maskAccountIdentifier,
+  moneyAccountPatch,
+  useMoneyAccountDetail,
+  useUpdateMoneyAccount,
+} from "../../lib/data/money-accounts";
+import type { PartyOption } from "../../lib/data/parties";
+import { formatDateTime } from "../../lib/format-date";
 import { useI18n } from "../../lib/i18n";
 import Icon from "../Icon";
 import { InlineLoadError } from "../InlineLoadError";
@@ -18,53 +25,63 @@ import { MIN_SKELETON_MS } from "../loading/min-skeleton";
 import { useSavedNotice } from "../people/saved-notice";
 import ResponsiveSheet from "../Sheet";
 import { IconButton } from "../ui";
+import { PartyFormFooter } from "../wizards/ExpensePartyForms";
+import { MoneyAccountForm } from "./MoneyAccountForm";
 import {
-  FinanceAccountForm,
-  PartyFormFooter,
-} from "../wizards/ExpensePartyForms";
+  MONEY_ACCOUNT_KIND_LABEL_KEYS,
+  MoneyAccountBalance,
+} from "./money-account-helpers";
 import { PartyFact } from "./PartyFact";
 import { PartyFactsSkeleton } from "./PartyFactsSkeleton";
 import { PartyStatusToggle } from "./PartyStatusToggle";
-import { PartySummaryCards } from "./PartySummaryCards";
 import { type PartyDetailView, showsPartyEditPen } from "./party-detail-view";
-import { financeAccountPatch } from "./party-patch";
-import { partySummaryView } from "./party-summary";
 
-const EDIT_FORM_ID = "finance-account-edit-form";
+const EDIT_FORM_ID = "money-account-edit-form";
 
 /**
- * Detail of one finance account in a full sheet: summary, facts, the expenses
- * that name it, activate or deactivate, and the edit view. The list row shows
- * at once; the detail request adds the summary. `accountId` null means closed.
+ * Detail of one typed money account in a full sheet: derived balance, last
+ * reconciliation, kind/site/holder facts, sensitive-field masking, activate or
+ * deactivate, and the edit view. `accountId` null means closed.
  */
 export function FinanceAccountDetailSheet({
   accountId,
   row,
-  canWrite,
+  sites,
+  parties,
+  canReadSites,
+  canReadParties,
   onClose,
   onMissing,
 }: {
   accountId: string | null;
   /** The account from the loaded list, shown before the detail arrives. */
-  row: FinanceAccount | undefined;
-  /** Holders of `finance.entries.write` see the edit pen and the activate toggle. */
-  canWrite: boolean;
+  row: MoneyAccount | undefined;
+  sites: readonly SiteOption[];
+  parties: readonly PartyOption[];
+  canReadSites: boolean;
+  canReadParties: boolean;
   onClose: () => void;
   /** The account does not exist any more: the page closes the sheet and drops `open`. */
   onMissing: () => void;
 }) {
-  const { t, localizeDigits } = useI18n();
-  const detail = useFinanceAccountDetail(accountId ?? "", accountId !== null);
-  const update = useUpdateFinanceAccount();
+  const { t, locale, localizeDigits } = useI18n();
+  const permissions = usePermissions();
+  const canReadSensitive = canReadSensitiveAccountFields(permissions);
+  const detail = useMoneyAccountDetail(accountId ?? "", accountId !== null);
+  const update = useUpdateMoneyAccount();
   const saved = useSavedNotice();
   const [view, setView] = useState<PartyDetailView>({ kind: "detail" });
   const [toggleFailed, setToggleFailed] = useState(false);
   const [editCanSave, setEditCanSave] = useState(false);
 
-  const account: FinanceAccount | undefined = detail.data ?? row;
-  const summary = detail.data?.summary;
-  const summaryPending = accountId !== null && detail.isPending;
-  // Deep link before the list loaded: no row yet, so the facts wait for the detail.
+  const account: MoneyAccount | undefined = detail.data ?? row;
+  const canEdit = canEditMoneyAccount(permissions, account);
+  const balancePending =
+    account === undefined && accountId !== null && detail.isPending;
+  const showBalanceSkeleton = useMinimumVisible(
+    balancePending,
+    MIN_SKELETON_MS,
+  );
   const factsPending =
     account === undefined && accountId !== null && detail.isPending;
   const showFactsSkeleton = useMinimumVisible(factsPending, MIN_SKELETON_MS);
@@ -81,9 +98,9 @@ export function FinanceAccountDetailSheet({
     onClose();
   };
 
-  const save = async (input: FinanceAccountInput) => {
+  const save = async (input: MoneyAccountInput) => {
     if (!account) return;
-    const patch = financeAccountPatch(account, input);
+    const patch = moneyAccountPatch(account, input, { canReadSensitive });
     if (Object.keys(patch).length === 0) {
       setView({ kind: "detail" });
       return;
@@ -101,17 +118,40 @@ export function FinanceAccountDetailSheet({
       .catch(() => setToggleFailed(true));
   };
 
+  const siteLabel = account
+    ? account.siteId
+      ? (sites.find((s) => s.id === account.siteId)?.name ??
+        t("accountBindingUnavailable"))
+      : t("expenseSiteWholeOrg")
+    : undefined;
+  const holderLabel = account
+    ? account.holderPartyId
+      ? (parties.find((p) => p.id === account.holderPartyId)?.displayName ??
+        t("accountBindingUnavailable"))
+      : "—"
+    : undefined;
+
+  const maskedAccountNumber = account
+    ? maskAccountIdentifier(account.accountNumber, canReadSensitive)
+    : undefined;
+  const maskedCardNumber = account
+    ? maskAccountIdentifier(account.cardNumber, canReadSensitive)
+    : undefined;
+  const maskedIban = account
+    ? maskAccountIdentifier(account.iban, canReadSensitive)
+    : undefined;
+
   return (
     <ResponsiveSheet
       variant="full"
-      title={account?.holderName ?? t("expenseAccount")}
+      title={account?.label ?? t("expenseAccount")}
       open={accountId !== null}
       onClose={handleClose}
       onBack={
         view.kind === "edit" ? () => setView({ kind: "detail" }) : undefined
       }
       actions={
-        showsPartyEditPen(view, canWrite) ? (
+        showsPartyEditPen(view, canEdit) ? (
           <IconButton
             type="button"
             icon="edit"
@@ -135,14 +175,27 @@ export function FinanceAccountDetailSheet({
       focusKey={view.kind}
     >
       {view.kind === "edit" && account && (
-        <FinanceAccountForm
+        <MoneyAccountForm
           formId={EDIT_FORM_ID}
-          idPrefix="finance-account-edit"
+          idPrefix="money-account-edit"
           initial={{
-            holderName: account.holderName,
+            kind: account.kind,
+            label: account.label,
+            notes: account.notes,
+            siteId: account.siteId,
+            holderPartyId: account.holderPartyId,
+            bankCode: account.bankCode,
             bankName: account.bankName,
-            accountRef: account.accountRef ?? "",
+            accountNumber: account.accountNumber,
+            cardNumber: account.cardNumber,
+            iban: account.iban,
+            isTipBox: account.isTipBox,
           }}
+          sites={sites}
+          parties={parties}
+          canReadSites={canReadSites}
+          canReadParties={canReadParties}
+          canReadSensitive={canReadSensitive}
           pending={update.isPending}
           onCanSaveChange={setEditCanSave}
           onSubmit={save}
@@ -164,31 +217,122 @@ export function FinanceAccountDetailSheet({
             </p>
           )}
 
-          <PartySummaryCards
-            summary={summary}
-            pending={summaryPending}
-            failed={detail.isError}
-            onRetry={() => void detail.refetch()}
-          />
+          {showBalanceSkeleton ? (
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              <div className="flex h-24 items-start rounded-xl bg-muted/40 p-3">
+                <div className="flex h-4 w-1/2">
+                  <Skeleton className="w-full" />
+                </div>
+              </div>
+              <div className="flex h-24 items-start rounded-xl bg-muted/40 p-3">
+                <div className="flex h-4 w-1/2">
+                  <Skeleton className="w-full" />
+                </div>
+              </div>
+            </div>
+          ) : account ? (
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              <Stat
+                label={t("accountBalance")}
+                value={
+                  <MoneyAccountBalance
+                    balanceMinorUnits={account.balanceMinorUnits}
+                    currency={account.currency}
+                    locale={locale}
+                  />
+                }
+                description={t("moneyAccountReadOnlySummaryNote")}
+              />
+              <Stat
+                label={t("lastReconciled")}
+                value={
+                  account.lastReconciledAt
+                    ? formatDateTime(account.lastReconciledAt, locale, {
+                        time: false,
+                        short: true,
+                      })
+                    : t("notReconciledYet")
+                }
+                description={
+                  account.lastReconciledDiffMinor !== undefined &&
+                  account.lastReconciledDiffMinor !== 0 ? (
+                    <span className="inline-flex items-center gap-1">
+                      <span>{t("reconciledDiff")}:</span>
+                      <MoneyAccountBalance
+                        balanceMinorUnits={account.lastReconciledDiffMinor}
+                        currency={account.currency}
+                        locale={locale}
+                      />
+                    </span>
+                  ) : undefined
+                }
+              />
+            </div>
+          ) : (
+            detail.isError && (
+              <InlineLoadError
+                message={t("partySummaryFailed")}
+                onRetry={() => void detail.refetch()}
+              />
+            )
+          )}
 
           {showFactsSkeleton ? (
-            <PartyFactsSkeleton cells={["half", "half", "full", "full"]} />
+            <PartyFactsSkeleton
+              cells={["half", "half", "half", "half", "full"]}
+            />
           ) : account ? (
             <div className="grid grid-cols-2 gap-3 text-xs">
-              <PartyFact label={t("accountHolder")}>
-                {account.holderName}
+              <PartyFact label={t("accountKind")}>
+                {t(MONEY_ACCOUNT_KIND_LABEL_KEYS[account.kind])}
+                {account.isTipBox ? ` · ${t("accountTipBox")}` : ""}
               </PartyFact>
-              <PartyFact label={t("bankLabel")}>{account.bankName}</PartyFact>
-              <PartyFact
-                label={t("accountRefLabel")}
-                ltr
-                className="col-span-2"
-              >
-                {account.accountRef ? localizeDigits(account.accountRef) : "—"}
-              </PartyFact>
-              <PartyFact label={t("status")} className="col-span-2">
+              <PartyFact label={t("status")}>
                 {account.isActive ? t("active") : t("inactive")}
               </PartyFact>
+              <PartyFact label={t("accountSite")}>{siteLabel ?? "—"}</PartyFact>
+              <PartyFact label={t("accountHolderParty")}>
+                {holderLabel ?? "—"}
+              </PartyFact>
+              {account.bankName && (
+                <PartyFact label={t("bankLabel")}>{account.bankName}</PartyFact>
+              )}
+              {account.bankCode && (
+                <PartyFact label={t("accountBankCodeLabel")} ltr>
+                  {localizeDigits(account.bankCode)}
+                </PartyFact>
+              )}
+              {maskedAccountNumber && (
+                <PartyFact
+                  label={t("accountNumberLabel")}
+                  ltr
+                  className="col-span-2"
+                >
+                  {localizeDigits(maskedAccountNumber)}
+                </PartyFact>
+              )}
+              {maskedCardNumber && (
+                <PartyFact
+                  label={t("cardNumberLabel")}
+                  ltr
+                  className="col-span-2"
+                >
+                  {localizeDigits(maskedCardNumber)}
+                </PartyFact>
+              )}
+              {maskedIban && (
+                <PartyFact label={t("ibanLabel")} ltr className="col-span-2">
+                  {localizeDigits(maskedIban)}
+                </PartyFact>
+              )}
+              {account.notes && (
+                <PartyFact
+                  label={t("accountNotesLabel")}
+                  className="col-span-2"
+                >
+                  {account.notes}
+                </PartyFact>
+              )}
             </div>
           ) : (
             detail.isError && (
@@ -199,22 +343,7 @@ export function FinanceAccountDetailSheet({
             )
           )}
 
-          {account &&
-            summary &&
-            (partySummaryView(summary).hasExpenses ? (
-              <Link
-                href={`/finance/expenses?account=${encodeURIComponent(account.id)}`}
-                className={cn(buttonVariants(), "w-full min-h-11")}
-              >
-                {t("viewAccountExpenses")}
-              </Link>
-            ) : (
-              <p className="m-0 text-center text-xs text-muted-foreground">
-                {t("noAccountExpenses")}
-              </p>
-            ))}
-
-          {canWrite && account && (
+          {canEdit && account && (
             <>
               <PartyStatusToggle
                 isActive={account.isActive}

@@ -20,56 +20,115 @@ const sheets = {
   providers: read("./ProviderDetailSheet.tsx"),
 };
 
-describe("finance list pages gate writes on finance.entries.write", () => {
-  for (const [name, source] of Object.entries(pages)) {
-    it(`${name}: the add action renders only with the permission`, () => {
-      assert.match(
-        source,
-        /canWrite\s*=\s*permissions\.has\("finance\.entries\.write"\)/,
-        "canWrite must come from finance.entries.write",
-      );
-      assert.match(
-        source,
-        /addAction=\{\s*canWrite\s*\?\s*\{/,
-        "addAction must be behind canWrite",
-      );
-    });
+describe("finance accounts page gates writes on finance.accounts.manage", () => {
+  it("accounts: the add action renders only with finance.accounts.manage", () => {
+    assert.match(
+      pages.accounts,
+      /canManage\s*=\s*canManageMoneyAccounts\(permissions\)/,
+      "canManage must come from finance.accounts.manage",
+    );
+    assert.match(
+      pages.accounts,
+      /addAction=\{\s*canManage\s*\?\s*\{/,
+      "addAction must be behind canManage",
+    );
+  });
 
-    it(`${name}: the page renders no floating add button of its own`, () => {
-      assert.ok(
-        source.includes("<AppListPage"),
-        "the list must render through AppListPage",
-      );
-      assert.equal(
-        source.includes("FloatingActionButton"),
-        false,
-        "addAction supplies the header button and the floating button below lg",
-      );
-    });
-  }
+  it("accounts: the page renders no floating add button of its own", () => {
+    assert.ok(
+      pages.accounts.includes("<AppListPage"),
+      "the list must render through AppListPage",
+    );
+    assert.equal(
+      pages.accounts.includes("FloatingActionButton"),
+      false,
+      "addAction supplies the header button and the floating button below lg",
+    );
+  });
+});
+
+describe("providers list page gates writes on finance.entries.write", () => {
+  it("providers: the add action renders only with the permission", () => {
+    assert.match(
+      pages.providers,
+      /canWrite\s*=\s*permissions\.has\("finance\.entries\.write"\)/,
+      "canWrite must come from finance.entries.write",
+    );
+    assert.match(
+      pages.providers,
+      /addAction=\{\s*canWrite\s*\?\s*\{/,
+      "addAction must be behind canWrite",
+    );
+  });
+
+  it("providers: the page renders no floating add button of its own", () => {
+    assert.ok(
+      pages.providers.includes("<AppListPage"),
+      "the list must render through AppListPage",
+    );
+    assert.equal(
+      pages.providers.includes("FloatingActionButton"),
+      false,
+      "addAction supplies the header button and the floating button below lg",
+    );
+  });
 });
 
 describe("finance detail sheets", () => {
-  for (const [name, source] of Object.entries(sheets)) {
-    it(`${name}: the edit pen depends on the permission and the view, not on the detail load`, () => {
-      assert.match(
-        source,
-        /showsPartyEditPen\(view, canWrite\)/,
-        "the pen must use showsPartyEditPen with the view and canWrite",
-      );
-      assert.ok(
-        !/showsPartyEditPen\([^)]*(detail|isPending|isLoading|summary)/.test(
-          source,
-        ),
-        "the pen must not depend on the detail query state",
-      );
-      assert.match(
-        source,
-        /disabled=\{!(account|provider)\}/,
-        "the pen may be disabled only until a row or detail is known",
-      );
-    });
+  it("accounts: edit pen and status toggle depend on finance.accounts.manage, and identifiers mask without parties.sensitive.read", () => {
+    assert.match(
+      sheets.accounts,
+      /canReadSensitiveAccountFields\(permissions\)/,
+      "sensitive account fields must check parties.sensitive.read",
+    );
+    assert.match(
+      sheets.accounts,
+      /maskAccountIdentifier\(/,
+      "identifiers must pass through maskAccountIdentifier",
+    );
+    assert.match(
+      sheets.accounts,
+      /canEditMoneyAccount\(permissions,\s*account\)/,
+      "edit gating must check finance.accounts.manage + allowed_actions",
+    );
+    assert.match(
+      sheets.accounts,
+      /showsPartyEditPen\(view, canEdit\)/,
+      "the pen must use showsPartyEditPen with the view and canEdit",
+    );
+    assert.ok(
+      !/showsPartyEditPen\([^)]*(detail|isPending|isLoading|summary)/.test(
+        sheets.accounts,
+      ),
+      "the pen must not depend on the detail query state",
+    );
+    assert.match(
+      sheets.accounts,
+      /disabled=\{!account\}/,
+      "the pen may be disabled only until a row or detail is known",
+    );
+  });
 
+  it("providers: the edit pen depends on the permission and the view, not on the detail load", () => {
+    assert.match(
+      sheets.providers,
+      /showsPartyEditPen\(view, canWrite\)/,
+      "the pen must use showsPartyEditPen with the view and canWrite",
+    );
+    assert.ok(
+      !/showsPartyEditPen\([^)]*(detail|isPending|isLoading|summary)/.test(
+        sheets.providers,
+      ),
+      "the pen must not depend on the detail query state",
+    );
+    assert.match(
+      sheets.providers,
+      /disabled=\{!provider\}/,
+      "the pen may be disabled only until a row or detail is known",
+    );
+  });
+
+  for (const [name, source] of Object.entries(sheets)) {
     it(`${name}: deactivation goes through the confirm, activation does not`, () => {
       assert.match(source, /<PartyStatusToggle/);
       assert.match(
@@ -77,14 +136,14 @@ describe("finance detail sheets", () => {
         /isActive \? setConfirming\(true\) : onChange\(true\)/,
       );
     });
-
-    it(`${name}: the footer order is cancel then save`, () => {
-      assert.match(
-        read("../wizards/ExpensePartyForms.tsx"),
-        /PartyFormFooter[\s\S]*?cancel[\s\S]*?type="submit"/,
-      );
-    });
   }
+
+  it("party footers put cancel before save", () => {
+    assert.match(
+      read("../wizards/ExpensePartyForms.tsx"),
+      /PartyFormFooter[\s\S]*?cancel[\s\S]*?type="submit"/,
+    );
+  });
 });
 
 describe("finance routes", () => {
@@ -133,7 +192,7 @@ describe("party save gating", () => {
   });
 
   it("prefetch uses the shared query options, not a second queryFn", () => {
-    assert.match(forms.accountsPage, /financeAccountDetailQueryOptions\(id\)/);
+    assert.match(forms.accountsPage, /moneyAccountDetailQueryOptions\(id\)/);
     assert.match(forms.providersPage, /providerDetailQueryOptions\(id\)/);
   });
 });

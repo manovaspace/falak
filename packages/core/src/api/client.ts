@@ -51,8 +51,10 @@ import type {
   ListItemsData,
   ListLocationsData,
   ListMembersData,
+  ListMoneyAccountsData,
   ListMovementOperatorsData,
   ListMovementsData,
+  ListPartiesData,
   ListProvidersData,
   Location,
   LocationInput,
@@ -65,11 +67,15 @@ import type {
   ModuleEntry,
   ModuleLauncher,
   ModuleRequest,
+  MoneyAccount,
+  MoneyAccountCreate,
+  MoneyAccountPatch,
   MovementBatch,
   MovementBatchInput,
   MovementOperatorPage,
   MovementPage,
   MovementSummary,
+  PartyPage,
   PeopleDocument,
   PlanStatus,
   Provider,
@@ -102,6 +108,7 @@ import {
   createItem,
   createLocation,
   createMemberInvite,
+  createMoneyAccount,
   createMovementBatch,
   createProvider,
   deleteBrandingIcon,
@@ -121,6 +128,7 @@ import {
   getExpenseRevision,
   getItem,
   getLocation,
+  getMoneyAccount,
   getMovementSummary,
   getPeopleDocument,
   getPlan,
@@ -143,8 +151,10 @@ import {
   listMemberInvites,
   listMembers,
   listModules,
+  listMoneyAccounts,
   listMovementOperators,
   listMovements,
+  listParties,
   listProviders,
   listStructureSites,
   postExpenseDraft,
@@ -175,6 +185,7 @@ import {
   updateItem,
   updateLocation,
   updateMemberDisplayName,
+  updateMoneyAccount,
   updateProvider,
   uploadBrandingIcon,
   uploadBrandingLogo,
@@ -858,6 +869,39 @@ export class OpsApiClient {
     return this.read(
       updateAccount({ client: this.sdkClient, path: { id }, body }),
     );
+  }
+
+  /** Typed money accounts with derived balances; inactive rows included with `include_inactive`. */
+  listMoneyAccounts(
+    query?: NonNullable<ListMoneyAccountsData["query"]>,
+  ): Promise<MoneyAccount[]> {
+    return this.read(listMoneyAccounts({ client: this.sdkClient, query }));
+  }
+
+  createMoneyAccount(body: MoneyAccountCreate): Promise<MoneyAccount> {
+    return this.read(createMoneyAccount({ client: this.sdkClient, body }));
+  }
+
+  /** One typed money account with its derived balance. */
+  getMoneyAccount(id: string): Promise<MoneyAccount> {
+    return this.read(getMoneyAccount({ client: this.sdkClient, path: { id } }));
+  }
+
+  /** Partial update of a money account; `site_id` / `holder_party_id` null clears the binding. */
+  updateMoneyAccount(
+    id: string,
+    body: MoneyAccountPatch,
+  ): Promise<MoneyAccount> {
+    return this.read(
+      updateMoneyAccount({ client: this.sdkClient, path: { id }, body }),
+    );
+  }
+
+  /** Party directory page; requires `parties.read`. */
+  listParties(
+    query?: NonNullable<ListPartiesData["query"]>,
+  ): Promise<PartyPage> {
+    return this.read(listParties({ client: this.sdkClient, query }));
   }
 
   /** Providers, ordered by name; inactive ones are included only with `include_inactive`, `q` filters by name. */

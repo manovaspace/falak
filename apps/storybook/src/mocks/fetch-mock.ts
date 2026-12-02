@@ -3,6 +3,9 @@ import type {
   Branding,
   Expense,
   ExpensePayment,
+  MoneyAccount,
+  MoneyAccountCreate,
+  MoneyAccountPatch,
   Provider,
 } from "@falak/core/api/generated";
 import {
@@ -25,12 +28,15 @@ import {
   MOCK_INVITES,
   MOCK_MEMBERS,
   MOCK_MODULES,
+  MOCK_MONEY_ACCOUNTS,
   MOCK_ORG_FRYTO,
   MOCK_ORG_ID,
   MOCK_ORGS,
+  MOCK_PARTIES,
   MOCK_PEOPLE_STATE,
   MOCK_PLAN_STATUS,
   MOCK_PROVIDERS,
+  MOCK_SITES,
   MOCK_USER_SUBJECT,
 } from "./fixtures";
 
@@ -53,6 +59,7 @@ let activeConfig: FalakMockOptions = {
 
 let expensesDb: Expense[] = structuredClone(MOCK_API_EXPENSES);
 let accountsDb: Account[] = structuredClone(MOCK_ACCOUNTS);
+let moneyAccountsDb: MoneyAccount[] = structuredClone(MOCK_MONEY_ACCOUNTS);
 let providersDb: Provider[] = structuredClone(MOCK_PROVIDERS);
 let brandingDb: Branding = structuredClone(BRANDING_PRESETS.default);
 let idCounter = 1;
@@ -267,6 +274,137 @@ async function handleApiRequest(
   // Finance / Expenses
   if (path === "/api/v1/expense-categories") {
     return jsonResponse(isEmpty ? [] : MOCK_EXPENSE_CATEGORIES);
+  }
+  if (path === "/api/v1/money-accounts") {
+    const perms = new Set(activeConfig.permissions ?? ALL_PERMISSIONS);
+    const unmask = perms.has("parties.sensitive.read");
+    const canManage = perms.has("finance.accounts.manage");
+    const maskValue = (val: string | null) => {
+      if (!val || unmask) return val;
+      const chars = Array.from(val.trim());
+      return chars.length <= 4 ? "****" : `****${chars.slice(-4).join("")}`;
+    };
+    const shapeAccount = (acc: MoneyAccount): MoneyAccount => ({
+      ...acc,
+      card_number: maskValue(acc.card_number),
+      iban: maskValue(acc.iban),
+      allowed_actions: canManage
+        ? acc.is_tip_box
+          ? ["edit"]
+          : ["edit", "reconcile"]
+        : [],
+    });
+    if (method === "POST") {
+      const body = parseBody<MoneyAccountCreate>(init);
+      const created: MoneyAccount = {
+        id: `66666666-6666-4666-8666-6666666600${String(idCounter++).padStart(2, "0")}`,
+        kind: body.kind,
+        label: body.label,
+        notes: body.notes ?? null,
+        site_id: body.site_id ?? null,
+        holder_party_id: body.holder_party_id ?? null,
+        currency: body.currency ?? "IRR",
+        bank_code: body.bank_code ?? null,
+        bank_name: body.bank_name ?? null,
+        account_number: body.account_number ?? null,
+        iban: body.iban ?? null,
+        card_number: body.card_number ?? null,
+        is_tip_box: Boolean(body.is_tip_box),
+        last_reconciled_at: null,
+        last_reconciled_diff_minor: null,
+        balance_minor_units: 0,
+        is_active: true,
+        created_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+      };
+      moneyAccountsDb = [created, ...moneyAccountsDb];
+      return jsonResponse(shapeAccount(created), 201);
+    }
+    if (isEmpty) return jsonResponse([]);
+    const includeInactive = url.searchParams.get("include_inactive") === "true";
+    const q = (url.searchParams.get("q") ?? "").trim().toLowerCase();
+    const filtered = moneyAccountsDb
+      .filter((acc) => includeInactive || acc.is_active)
+      .filter((acc) => {
+        if (!q) return true;
+        return `${acc.label} ${acc.bank_name ?? ""} ${acc.card_number ?? ""} ${acc.account_number ?? ""}`
+          .toLowerCase()
+          .includes(q);
+      })
+      .map(shapeAccount);
+    return jsonResponse(filtered);
+  }
+  const moneyAccountMatch = /^\/api\/v1\/money-accounts\/([^/]+)$/.exec(path);
+  if (moneyAccountMatch) {
+    const perms = new Set(activeConfig.permissions ?? ALL_PERMISSIONS);
+    const unmask = perms.has("parties.sensitive.read");
+    const canManage = perms.has("finance.accounts.manage");
+    const maskValue = (val: string | null) => {
+      if (!val || unmask) return val;
+      const chars = Array.from(val.trim());
+      return chars.length <= 4 ? "****" : `****${chars.slice(-4).join("")}`;
+    };
+    const id = moneyAccountMatch[1];
+    const idx = moneyAccountsDb.findIndex((a) => a.id === id);
+    if (idx === -1) return errorResponse(404, "money_account_not_found");
+    if (method === "PATCH") {
+      const patch = parseBody<MoneyAccountPatch>(init);
+      const current = moneyAccountsDb[idx]!;
+      const updated: MoneyAccount = {
+        ...current,
+        ...(patch.kind !== undefined ? { kind: patch.kind } : {}),
+        ...(patch.label !== undefined ? { label: patch.label } : {}),
+        ...(patch.notes !== undefined ? { notes: patch.notes || null } : {}),
+        ...(patch.site_id !== undefined ? { site_id: patch.site_id } : {}),
+        ...(patch.holder_party_id !== undefined
+          ? { holder_party_id: patch.holder_party_id }
+          : {}),
+        ...(patch.bank_code !== undefined
+          ? { bank_code: patch.bank_code || null }
+          : {}),
+        ...(patch.bank_name !== undefined
+          ? { bank_name: patch.bank_name || null }
+          : {}),
+        ...(patch.account_number !== undefined
+          ? { account_number: patch.account_number || null }
+          : {}),
+        ...(patch.iban !== undefined ? { iban: patch.iban || null } : {}),
+        ...(patch.card_number !== undefined
+          ? { card_number: patch.card_number || null }
+          : {}),
+        ...(patch.is_tip_box !== undefined
+          ? { is_tip_box: patch.is_tip_box }
+          : {}),
+        ...(patch.is_active !== undefined
+          ? { is_active: patch.is_active }
+          : {}),
+        updated_at: new Date().toISOString(),
+      };
+      moneyAccountsDb[idx] = updated;
+    }
+    const acc = moneyAccountsDb[idx]!;
+    return jsonResponse({
+      ...acc,
+      card_number: maskValue(acc.card_number),
+      iban: maskValue(acc.iban),
+      allowed_actions: canManage
+        ? acc.is_tip_box
+          ? ["edit"]
+          : ["edit", "reconcile"]
+        : [],
+    });
+  }
+  if (path === "/api/v1/structure/sites") {
+    return jsonResponse(isEmpty ? [] : MOCK_SITES);
+  }
+  if (path === "/api/v1/parties") {
+    const items = isEmpty ? [] : MOCK_PARTIES;
+    return jsonResponse({
+      items,
+      page: 1,
+      page_size: 100,
+      total: items.length,
+    });
   }
   if (path === "/api/v1/accounts") {
     if (method === "POST") {
@@ -550,6 +688,7 @@ export function installFalakApiMock(options: FalakMockOptions = {}): void {
   activeConfig = { ...options, brand };
   expensesDb = structuredClone(MOCK_API_EXPENSES);
   accountsDb = structuredClone(MOCK_ACCOUNTS);
+  moneyAccountsDb = structuredClone(MOCK_MONEY_ACCOUNTS);
   providersDb = structuredClone(MOCK_PROVIDERS);
   brandingDb = {
     ...structuredClone(BRANDING_PRESETS[brand]),
