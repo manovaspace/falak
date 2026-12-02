@@ -4415,9 +4415,14 @@ paths:
       parameters:
         - $ref: "#/components/parameters/Page"
         - $ref: "#/components/parameters/PageSize"
+        - $ref: "#/components/parameters/Search"
         - name: status
           in: query
-          schema: { type: string, enum: [open, resolved, dismissed] }
+          schema: { type: string, enum: [open, resolved, dismissed, all], default: open }
+        - name: sort
+          in: query
+          description: Result order; defaults to oldest first (detected_at ASC).
+          schema: { type: string, enum: [oldest, newest, due_asc, difference_desc], default: oldest }
         - name: kind
           in: query
           schema: { $ref: "#/components/schemas/DiscrepancyKind" }
@@ -4430,7 +4435,8 @@ paths:
           schema: { type: string }
         - name: due
           in: query
-          schema: { type: string, format: date }
+          description: Due preset (overdue, due_today, upcoming, all) or YYYY-MM-DD civil date.
+          schema: { type: string }
         - name: due_before
           in: query
           schema: { type: string, format: date }
@@ -4474,6 +4480,40 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Discrepancy" }
+        "403": { $ref: "#/components/responses/ApiError", description: Insufficient permission or site scope }
+        "404": { $ref: "#/components/responses/ApiError", description: Discrepancy not found (discrepancy_not_found) }
+    patch:
+      operationId: updateDiscrepancy
+      summary: Update assignee, assigned_role, or due_on on an open discrepancy (requires discrepancies.resolve)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DiscrepancyUpdateInput" }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: Updated discrepancy.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Discrepancy" }
+        "400": { $ref: "#/components/responses/ApiError", description: Invalid update input or date }
+        "403": { $ref: "#/components/responses/ApiError", description: Insufficient permission or site scope }
+        "404": { $ref: "#/components/responses/ApiError", description: Discrepancy not found (discrepancy_not_found) }
+        "409": { $ref: "#/components/responses/ApiError", description: Discrepancy is already resolved or dismissed }
+  /api/v1/discrepancies/{id}/history:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: listDiscrepancyHistory
+      summary: List append-only history entries for a discrepancy (requires discrepancies.read)
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: Chronological discrepancy history entries.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DiscrepancyHistoryList" }
         "403": { $ref: "#/components/responses/ApiError", description: Insufficient permission or site scope }
         "404": { $ref: "#/components/responses/ApiError", description: Discrepancy not found (discrepancy_not_found) }
   /api/v1/discrepancies/{id}/resolve:
@@ -5263,7 +5303,8 @@ components:
             assignment_not_found, attachment_checksum_mismatch, attachment_limit_reached,
             attachment_not_found, authentication_required, branding_asset_not_found, category_inactive,
             category_not_found, color_low_contrast, conflict, current_password_invalid, date_range_required,
-            discrepancy_already_closed, discrepancy_invalid_kind, discrepancy_not_found, discrepancy_resolution_kind_required,
+            discrepancy_already_closed, discrepancy_invalid_kind, discrepancy_invalid_resolution_kind, discrepancy_not_found,
+            discrepancy_resolution_kind_required, discrepancy_resolution_note_required,
             display_name_required, duplicate_code, entry_allocation_invalid, entry_owner_party_required, entry_transfer_invalid,
             entry_type_immutable, entry_type_not_allowed, entry_use_transfers, expense_category_exists, expense_category_id_required,
             expense_category_invalid_field_toggles, expense_category_invalid_nature,
@@ -7641,6 +7682,7 @@ components:
         - assigned_role
         - source_refs
         - resulting_refs
+        - allowed_actions
         - created_at
         - updated_at
       properties:
@@ -7664,6 +7706,7 @@ components:
         source_refs: { type: array, items: { $ref: "#/components/schemas/EntityRef" } }
         resulting_refs: { type: array, items: { $ref: "#/components/schemas/EntityRef" } }
         ref_summaries: { type: array, items: { $ref: "#/components/schemas/EntityRefSummary" } }
+        allowed_actions: { type: array, items: { type: string } }
         created_at: { type: string, format: date-time }
         updated_at: { type: string, format: date-time }
     DiscrepancyPage:
@@ -7697,7 +7740,7 @@ components:
       type: object
       required: [resolution_kind]
       properties:
-        resolution_kind: { type: string }
+        resolution_kind: { type: string, enum: [corrected, explained, written_off, dismissed] }
         resolution_note: { type: [string, "null"] }
         resulting_refs: { type: array, items: { $ref: "#/components/schemas/EntityRef" } }
     DiscrepancyDismissInput:
@@ -7711,6 +7754,42 @@ components:
         assigned_role: { type: [string, "null"] }
         assignee_subject: { type: [string, "null"] }
         clear_assignee: { type: boolean }
+        due_on: { type: [string, "null"], format: date }
+        clear_due_on: { type: boolean }
+    DiscrepancyUpdateInput:
+      type: object
+      properties:
+        assigned_role: { type: [string, "null"] }
+        assignee_subject: { type: [string, "null"] }
+        clear_assignee: { type: boolean }
+        due_on: { type: [string, "null"], format: date }
+        clear_due_on: { type: boolean }
+    DiscrepancyHistoryEventKind:
+      type: string
+      enum: [opened, reassigned, due_on_changed, resolved, dismissed, auto_closed]
+    DiscrepancyHistoryEntry:
+      type: object
+      required: [id, org_id, discrepancy_id, event_kind, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        org_id: { type: string, format: uuid }
+        discrepancy_id: { type: string, format: uuid }
+        event_kind: { $ref: "#/components/schemas/DiscrepancyHistoryEventKind" }
+        actor_subject: { type: [string, "null"] }
+        previous_assigned_role: { type: [string, "null"] }
+        new_assigned_role: { type: [string, "null"] }
+        previous_assignee_subject: { type: [string, "null"] }
+        new_assignee_subject: { type: [string, "null"] }
+        previous_due_on: { type: [string, "null"], format: date }
+        new_due_on: { type: [string, "null"], format: date }
+        resolution_kind: { type: [string, "null"] }
+        note: { type: [string, "null"] }
+        created_at: { type: string, format: date-time }
+    DiscrepancyHistoryList:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/DiscrepancyHistoryEntry" } }
     SalesPaymentMethod:
       type: object
       required: [key, name_fa, name_en]

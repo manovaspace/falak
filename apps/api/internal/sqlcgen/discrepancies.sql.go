@@ -47,7 +47,7 @@ func (q *Queries) CloseDiscrepancyByID(ctx context.Context, arg CloseDiscrepancy
 const dismissDiscrepancy = `-- name: DismissDiscrepancy :one
 UPDATE discrepancies.discrepancies
 SET status = 'dismissed',
-    resolution_kind = NULL,
+    resolution_kind = 'dismissed',
     resolution_note = $3,
     resolved_by_subject = $4,
     resolved_at = now(),
@@ -389,6 +389,96 @@ func (q *Queries) InsertDiscrepancy(ctx context.Context, arg InsertDiscrepancyPa
 	return i, err
 }
 
+const insertDiscrepancyHistory = `-- name: InsertDiscrepancyHistory :one
+INSERT INTO discrepancies.discrepancy_history (
+    id, org_id, discrepancy_id, event_kind, actor_subject,
+    previous_assigned_role, new_assigned_role,
+    previous_assignee_subject, new_assignee_subject,
+    previous_due_on, new_due_on,
+    resolution_kind, note
+) VALUES (
+    $1, $2, $3, $4, $5,
+    $6, $7,
+    $8, $9,
+    $10, $11,
+    $12, $13
+)
+RETURNING id, org_id, discrepancy_id, event_kind, actor_subject,
+          previous_assigned_role, new_assigned_role,
+          previous_assignee_subject, new_assignee_subject,
+          previous_due_on, new_due_on,
+          resolution_kind, note, created_at
+`
+
+type InsertDiscrepancyHistoryParams struct {
+	ID                      uuid.UUID
+	OrgID                   uuid.UUID
+	DiscrepancyID           uuid.UUID
+	EventKind               string
+	ActorSubject            sql.NullString
+	PreviousAssignedRole    sql.NullString
+	NewAssignedRole         sql.NullString
+	PreviousAssigneeSubject sql.NullString
+	NewAssigneeSubject      sql.NullString
+	PreviousDueOn           sql.NullTime
+	NewDueOn                sql.NullTime
+	ResolutionKind          sql.NullString
+	Note                    sql.NullString
+}
+
+type InsertDiscrepancyHistoryRow struct {
+	ID                      uuid.UUID
+	OrgID                   uuid.UUID
+	DiscrepancyID           uuid.UUID
+	EventKind               string
+	ActorSubject            sql.NullString
+	PreviousAssignedRole    sql.NullString
+	NewAssignedRole         sql.NullString
+	PreviousAssigneeSubject sql.NullString
+	NewAssigneeSubject      sql.NullString
+	PreviousDueOn           sql.NullTime
+	NewDueOn                sql.NullTime
+	ResolutionKind          sql.NullString
+	Note                    sql.NullString
+	CreatedAt               time.Time
+}
+
+func (q *Queries) InsertDiscrepancyHistory(ctx context.Context, arg InsertDiscrepancyHistoryParams) (InsertDiscrepancyHistoryRow, error) {
+	row := q.db.QueryRowContext(ctx, insertDiscrepancyHistory,
+		arg.ID,
+		arg.OrgID,
+		arg.DiscrepancyID,
+		arg.EventKind,
+		arg.ActorSubject,
+		arg.PreviousAssignedRole,
+		arg.NewAssignedRole,
+		arg.PreviousAssigneeSubject,
+		arg.NewAssigneeSubject,
+		arg.PreviousDueOn,
+		arg.NewDueOn,
+		arg.ResolutionKind,
+		arg.Note,
+	)
+	var i InsertDiscrepancyHistoryRow
+	err := row.Scan(
+		&i.ID,
+		&i.OrgID,
+		&i.DiscrepancyID,
+		&i.EventKind,
+		&i.ActorSubject,
+		&i.PreviousAssignedRole,
+		&i.NewAssignedRole,
+		&i.PreviousAssigneeSubject,
+		&i.NewAssigneeSubject,
+		&i.PreviousDueOn,
+		&i.NewDueOn,
+		&i.ResolutionKind,
+		&i.Note,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
 const insertDiscrepancyRef = `-- name: InsertDiscrepancyRef :exec
 INSERT INTO discrepancies.discrepancy_refs (
     id, org_id, discrepancy_id, ref_role, module, type, record_id, version
@@ -464,6 +554,77 @@ func (q *Queries) ListDiscrepanciesBySourceRecords(ctx context.Context, arg List
 	for rows.Next() {
 		var i ListDiscrepanciesBySourceRecordsRow
 		if err := rows.Scan(&i.ID, &i.SourceRecordID, &i.SourceVersion); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listDiscrepancyHistory = `-- name: ListDiscrepancyHistory :many
+SELECT id, org_id, discrepancy_id, event_kind, actor_subject,
+       previous_assigned_role, new_assigned_role,
+       previous_assignee_subject, new_assignee_subject,
+       previous_due_on, new_due_on,
+       resolution_kind, note, created_at
+FROM discrepancies.discrepancy_history
+WHERE org_id = $1 AND discrepancy_id = $2
+ORDER BY created_at ASC, seq ASC
+`
+
+type ListDiscrepancyHistoryParams struct {
+	OrgID         uuid.UUID
+	DiscrepancyID uuid.UUID
+}
+
+type ListDiscrepancyHistoryRow struct {
+	ID                      uuid.UUID
+	OrgID                   uuid.UUID
+	DiscrepancyID           uuid.UUID
+	EventKind               string
+	ActorSubject            sql.NullString
+	PreviousAssignedRole    sql.NullString
+	NewAssignedRole         sql.NullString
+	PreviousAssigneeSubject sql.NullString
+	NewAssigneeSubject      sql.NullString
+	PreviousDueOn           sql.NullTime
+	NewDueOn                sql.NullTime
+	ResolutionKind          sql.NullString
+	Note                    sql.NullString
+	CreatedAt               time.Time
+}
+
+func (q *Queries) ListDiscrepancyHistory(ctx context.Context, arg ListDiscrepancyHistoryParams) ([]ListDiscrepancyHistoryRow, error) {
+	rows, err := q.db.QueryContext(ctx, listDiscrepancyHistory, arg.OrgID, arg.DiscrepancyID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListDiscrepancyHistoryRow
+	for rows.Next() {
+		var i ListDiscrepancyHistoryRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.OrgID,
+			&i.DiscrepancyID,
+			&i.EventKind,
+			&i.ActorSubject,
+			&i.PreviousAssignedRole,
+			&i.NewAssignedRole,
+			&i.PreviousAssigneeSubject,
+			&i.NewAssigneeSubject,
+			&i.PreviousDueOn,
+			&i.NewDueOn,
+			&i.ResolutionKind,
+			&i.Note,
+			&i.CreatedAt,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -716,6 +877,11 @@ SET assigned_role = COALESCE(NULLIF($3::text, ''), assigned_role),
       WHEN $5::text IS NOT NULL THEN $5::text
       ELSE assignee_subject
     END,
+    due_on = CASE
+      WHEN $6::boolean THEN NULL
+      WHEN $7::date IS NOT NULL THEN $7::date
+      ELSE due_on
+    END,
     updated_at = now()
 WHERE org_id = $1 AND id = $2 AND status = 'open'
 RETURNING id, org_id, site_id, kind, status,
@@ -731,6 +897,8 @@ type ReassignDiscrepancyParams struct {
 	AssignedRole    sql.NullString
 	ClearAssignee   bool
 	AssigneeSubject sql.NullString
+	ClearDueOn      bool
+	DueOn           sql.NullTime
 }
 
 type ReassignDiscrepancyRow struct {
@@ -762,6 +930,8 @@ func (q *Queries) ReassignDiscrepancy(ctx context.Context, arg ReassignDiscrepan
 		arg.AssignedRole,
 		arg.ClearAssignee,
 		arg.AssigneeSubject,
+		arg.ClearDueOn,
+		arg.DueOn,
 	)
 	var i ReassignDiscrepancyRow
 	err := row.Scan(

@@ -57,6 +57,7 @@ type Store interface {
 	Port
 	Get(ctx context.Context, id uuid.UUID) (Discrepancy, error)
 	List(ctx context.Context, filter ListFilter) ([]Discrepancy, int, error)
+	ListHistory(ctx context.Context, discrepancyID uuid.UUID) ([]HistoryEntry, error)
 	Summary(ctx context.Context, siteID *uuid.UUID, scope SiteScopeFilter) (Summary, error)
 	UpsertTolerance(ctx context.Context, tol Tolerance) (Tolerance, error)
 	GetTolerance(ctx context.Context, targetType string, targetID uuid.UUID) (Tolerance, error)

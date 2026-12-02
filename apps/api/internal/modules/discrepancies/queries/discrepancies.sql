@@ -65,7 +65,7 @@ RETURNING id, org_id, site_id, kind, status,
 -- name: DismissDiscrepancy :one
 UPDATE discrepancies.discrepancies
 SET status = 'dismissed',
-    resolution_kind = NULL,
+    resolution_kind = 'dismissed',
     resolution_note = $3,
     resolved_by_subject = $4,
     resolved_at = now(),
@@ -172,6 +172,11 @@ SET assigned_role = COALESCE(NULLIF(sqlc.narg(assigned_role)::text, ''), assigne
       WHEN sqlc.narg(assignee_subject)::text IS NOT NULL THEN sqlc.narg(assignee_subject)::text
       ELSE assignee_subject
     END,
+    due_on = CASE
+      WHEN sqlc.arg(clear_due_on)::boolean THEN NULL
+      WHEN sqlc.narg(due_on)::date IS NOT NULL THEN sqlc.narg(due_on)::date
+      ELSE due_on
+    END,
     updated_at = now()
 WHERE org_id = $1 AND id = $2 AND status = 'open'
 RETURNING id, org_id, site_id, kind, status,
@@ -179,6 +184,36 @@ RETURNING id, org_id, site_id, kind, status,
           detected_at, assigned_role, assignee_subject, due_on,
           resolution_kind, resolution_note, resolved_by_subject, resolved_at,
           created_at, updated_at;
+
+-- name: InsertDiscrepancyHistory :one
+INSERT INTO discrepancies.discrepancy_history (
+    id, org_id, discrepancy_id, event_kind, actor_subject,
+    previous_assigned_role, new_assigned_role,
+    previous_assignee_subject, new_assignee_subject,
+    previous_due_on, new_due_on,
+    resolution_kind, note
+) VALUES (
+    $1, $2, $3, $4, $5,
+    $6, $7,
+    $8, $9,
+    $10, $11,
+    $12, $13
+)
+RETURNING id, org_id, discrepancy_id, event_kind, actor_subject,
+          previous_assigned_role, new_assigned_role,
+          previous_assignee_subject, new_assignee_subject,
+          previous_due_on, new_due_on,
+          resolution_kind, note, created_at;
+
+-- name: ListDiscrepancyHistory :many
+SELECT id, org_id, discrepancy_id, event_kind, actor_subject,
+       previous_assigned_role, new_assigned_role,
+       previous_assignee_subject, new_assignee_subject,
+       previous_due_on, new_due_on,
+       resolution_kind, note, created_at
+FROM discrepancies.discrepancy_history
+WHERE org_id = $1 AND discrepancy_id = $2
+ORDER BY created_at ASC, seq ASC;
 
 -- name: ListOverdueOpenDiscrepancies :many
 SELECT id, org_id, site_id, kind, status,

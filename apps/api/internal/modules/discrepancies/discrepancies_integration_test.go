@@ -228,14 +228,14 @@ func TestDiscrepancyStatusFlow(t *testing.T) {
 				{
 					method:   http.MethodPost,
 					action:   "resolve",
-					body:     map[string]any{"resolution_kind": "accept_loss", "resolution_note": "shrinkage"},
+					body:     map[string]any{"resolution_kind": "written_off", "resolution_note": "shrinkage"},
 					wantCode: http.StatusOK,
 					wantStat: discrepancies.StatusResolved,
 				},
 				{
 					method:   http.MethodPost,
 					action:   "resolve",
-					body:     map[string]any{"resolution_kind": "credit_note"},
+					body:     map[string]any{"resolution_kind": "explained"},
 					wantCode: http.StatusConflict,
 					wantErr:  apierr.DiscrepancyAlreadyClosed,
 				},
@@ -275,7 +275,7 @@ func TestDiscrepancyStatusFlow(t *testing.T) {
 				{
 					method:   http.MethodPost,
 					action:   "resolve",
-					body:     map[string]any{"resolution_kind": "accept_loss"},
+					body:     map[string]any{"resolution_kind": "explained"},
 					wantCode: http.StatusConflict,
 					wantErr:  apierr.DiscrepancyAlreadyClosed,
 				},
@@ -522,7 +522,7 @@ func TestDiscrepancySiteScopeContract(t *testing.T) {
 		}
 
 		resResp := h.do(t, http.MethodPost, fmt.Sprintf("/api/v1/discrepancies/%s/resolve", targetID), siteATok, map[string]any{
-			"resolution_kind": "accept_loss",
+			"resolution_kind": "explained",
 		})
 		_ = resResp.Body.Close()
 		if resResp.StatusCode != http.StatusForbidden && resResp.StatusCode != http.StatusNotFound {
@@ -713,6 +713,7 @@ func TestDiscrepancyTenancyIsolation(t *testing.T) {
 		fmt.Sprintf(`CREATE ROLE "%s" NOLOGIN`, role),
 		fmt.Sprintf(`GRANT USAGE ON SCHEMA discrepancies TO "%s"`, role),
 		fmt.Sprintf(`GRANT SELECT, INSERT, UPDATE, DELETE ON discrepancies.discrepancies, discrepancies.discrepancy_refs, discrepancies.tolerances TO "%s"`, role),
+		fmt.Sprintf(`GRANT SELECT, INSERT ON discrepancies.discrepancy_history TO "%s"`, role),
 	} {
 		if _, err := h.db.ExecContext(ctx, stmt); err != nil {
 			t.Fatalf("%s: %v", stmt, err)
@@ -765,6 +766,7 @@ func TestDiscrepancyTenancyIsolation(t *testing.T) {
 	}{
 		{"discrepancies", `SELECT COUNT(*) FROM discrepancies.discrepancies WHERE id = $1`, discA.ID},
 		{"discrepancy_refs", `SELECT COUNT(*) FROM discrepancies.discrepancy_refs WHERE discrepancy_id = $1`, discA.ID},
+		{"discrepancy_history", `SELECT COUNT(*) FROM discrepancies.discrepancy_history WHERE discrepancy_id = $1`, discA.ID},
 		{"tolerances", `SELECT COUNT(*) FROM discrepancies.tolerances WHERE id = $1`, tolA.ID},
 	} {
 		var count int
@@ -807,7 +809,7 @@ func TestDiscrepancyTenancyIsolation(t *testing.T) {
 		t.Fatalf("cross-tenant HTTP GET status = %d, want 404", getCross.StatusCode)
 	}
 	resolveCross := h.do(t, http.MethodPost, fmt.Sprintf("/api/v1/discrepancies/%s/resolve", discB.ID), tokA, map[string]any{
-		"resolution_kind": "accept_loss",
+		"resolution_kind": "explained",
 	})
 	_ = resolveCross.Body.Close()
 	if resolveCross.StatusCode != http.StatusNotFound {
@@ -858,7 +860,7 @@ func TestDiscrepancyInboxFilters(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, err := h.store.Resolve(ctx, d2.ID, discrepancies.ResolveInput{
-		ResolutionKind: "accepted",
+		ResolutionKind: "explained",
 		ActorSubject:   "inbox-mgr",
 	}); err != nil {
 		t.Fatal(err)
@@ -871,12 +873,12 @@ func TestDiscrepancyInboxFilters(t *testing.T) {
 		{"?status=open", []uuid.UUID{d1.ID}},
 		{"?status=resolved", []uuid.UUID{d2.ID}},
 		{"?kind=cash_over_short", []uuid.UUID{d1.ID}},
-		{"?module=finance", []uuid.UUID{d2.ID}},
+		{"?status=all&module=finance", []uuid.UUID{d2.ID}},
 		{"?assignee=cashier-1", []uuid.UUID{d1.ID}},
 		{"?due=2025-01-10", []uuid.UUID{d1.ID}},
 		{"?due_before=2025-01-10", []uuid.UUID{d1.ID}},
 		{"?overdue=true", []uuid.UUID{d1.ID}},
-		{"?page=1&page_size=1", []uuid.UUID{d2.ID}},
+		{"?status=all&page=1&page_size=1", []uuid.UUID{d1.ID}},
 	} {
 		resp := h.do(t, http.MethodGet, "/api/v1/discrepancies"+tc.query, tok, nil)
 		if resp.StatusCode != http.StatusOK {
