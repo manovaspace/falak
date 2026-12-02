@@ -35,7 +35,6 @@ import (
 	"github.com/manovaspace/falak/apps/api/internal/platform/rates"
 	"github.com/manovaspace/falak/apps/api/internal/platform/refs"
 	"github.com/manovaspace/falak/apps/api/internal/testutil"
-	authorization "github.com/manovaspace/orbit-auth/authorization"
 	"github.com/manovaspace/orbit-auth/tenancy"
 	orbittoken "github.com/manovaspace/orbit-auth/token"
 )
@@ -131,14 +130,6 @@ func newDayCloseHarness(t *testing.T) dayCloseTestHarness {
 		t.Fatal(err)
 	}
 
-	if err := access.CreateRoleDefinition(orgCtx, identity.RoleDefinition{
-		Key:         "day_close_clerk",
-		Name:        "Day Close Clerk",
-		Permissions: []authorization.Permission{identity.PermSalesDayCloseRead, identity.PermSalesDayCloseWrite},
-	}, "setup"); err != nil {
-		t.Fatalf("CreateRoleDefinition(day_close_clerk): %v", err)
-	}
-
 	assign := func(subject string, role string, scopeType identity.ScopeType, scopeID string) {
 		if err := access.TouchSubject(orgCtx, subject); err != nil {
 			t.Fatalf("TouchSubject(%s): %v", subject, err)
@@ -161,7 +152,7 @@ func newDayCloseHarness(t *testing.T) dayCloseTestHarness {
 	assign("owner-1", string(identity.RoleOwner), identity.ScopeOrg, "")
 	assign("accountant-1", string(identity.RoleAccountant), identity.ScopeOrg, "")
 	assign("mgr-a", string(identity.RoleSiteManager), identity.ScopeSite, siteA.String())
-	assign("cashier-a", "day_close_clerk", identity.ScopeSite, siteA.String())
+	assign("cashier-a", string(identity.RoleCashier), identity.ScopeSite, siteA.String())
 
 	tokens := map[string]string{}
 	for _, subj := range []string{"owner-1", "accountant-1", "mgr-a", "cashier-a"} {
@@ -367,17 +358,47 @@ func TestDayCloseLifecycleFinancePostingReopenAndBalances(t *testing.T) {
 	}
 	_ = dupResp.Body.Close()
 
-	// Cashier cannot close.
-	cashierClose := h.req(t, http.MethodPost, "/api/v1/sales/day-closes/"+dcID+"/close", "cashier-a", map[string]any{})
-	if cashierClose.StatusCode != http.StatusForbidden {
-		t.Fatalf("cashier close status = %d, want 403", cashierClose.StatusCode)
+	// Accountant is read-only: can read day closes, cannot create, edit, finalize, or reopen (403).
+	acctList := h.req(t, http.MethodGet, "/api/v1/sales/day-closes", "accountant-1", nil)
+	if acctList.StatusCode != http.StatusOK {
+		t.Fatalf("accountant list status = %d, want 200", acctList.StatusCode)
 	}
-	_ = cashierClose.Body.Close()
+	_ = acctList.Body.Close()
 
-	// Closing with missing mapping for card_on_pos returns 400 naming card_on_pos.
-	missingMapClose := h.req(t, http.MethodPost, "/api/v1/sales/day-closes/"+dcID+"/close", "mgr-a", map[string]any{})
+	acctGet := h.req(t, http.MethodGet, "/api/v1/sales/day-closes/"+dcID, "accountant-1", nil)
+	if acctGet.StatusCode != http.StatusOK {
+		t.Fatalf("accountant get status = %d, want 200", acctGet.StatusCode)
+	}
+	_ = acctGet.Body.Close()
+
+	acctCreate := h.req(t, http.MethodPost, "/api/v1/sales/day-closes", "accountant-1", map[string]any{
+		"site_id":       h.siteA.String(),
+		"business_date": "2026-11-16",
+		"lines":         []map[string]any{},
+	})
+	if acctCreate.StatusCode != http.StatusForbidden {
+		t.Fatalf("accountant create status = %d, want 403", acctCreate.StatusCode)
+	}
+	_ = acctCreate.Body.Close()
+
+	acctPatch := h.req(t, http.MethodPatch, "/api/v1/sales/day-closes/"+dcID, "accountant-1", map[string]any{
+		"notes": "forbidden",
+	})
+	if acctPatch.StatusCode != http.StatusForbidden {
+		t.Fatalf("accountant patch status = %d, want 403", acctPatch.StatusCode)
+	}
+	_ = acctPatch.Body.Close()
+
+	acctClose := h.req(t, http.MethodPost, "/api/v1/sales/day-closes/"+dcID+"/close", "accountant-1", map[string]any{})
+	if acctClose.StatusCode != http.StatusForbidden {
+		t.Fatalf("accountant close status = %d, want 403", acctClose.StatusCode)
+	}
+	_ = acctClose.Body.Close()
+
+	// Cashier has sales.day_close.finalize: closing with missing mapping for card_on_pos reaches validation (400 naming card_on_pos).
+	missingMapClose := h.req(t, http.MethodPost, "/api/v1/sales/day-closes/"+dcID+"/close", "cashier-a", map[string]any{})
 	if missingMapClose.StatusCode != http.StatusBadRequest {
-		t.Fatalf("close with missing mapping status = %d, want 400; body = %s", missingMapClose.StatusCode, readBodyString(t, missingMapClose))
+		t.Fatalf("cashier close with missing mapping status = %d, want 400; body = %s", missingMapClose.StatusCode, readBodyString(t, missingMapClose))
 	}
 	missingMsg := readBodyString(t, missingMapClose)
 	if !strings.Contains(missingMsg, "card_on_pos") {
@@ -396,10 +417,10 @@ func TestDayCloseLifecycleFinancePostingReopenAndBalances(t *testing.T) {
 	}
 	_ = mapResp2.Body.Close()
 
-	// Close day close.
-	closeResp := h.req(t, http.MethodPost, "/api/v1/sales/day-closes/"+dcID+"/close", "mgr-a", map[string]any{})
+	// Cashier finalizes day close.
+	closeResp := h.req(t, http.MethodPost, "/api/v1/sales/day-closes/"+dcID+"/close", "cashier-a", map[string]any{})
 	if closeResp.StatusCode != http.StatusOK {
-		t.Fatalf("close day close status = %d, body = %s", closeResp.StatusCode, readBodyString(t, closeResp))
+		t.Fatalf("cashier close day close status = %d, body = %s", closeResp.StatusCode, readBodyString(t, closeResp))
 	}
 	closedDC := decodeBodyMap(t, closeResp)
 	if closedDC["status"] != "closed" {
@@ -477,16 +498,25 @@ func TestDayCloseLifecycleFinancePostingReopenAndBalances(t *testing.T) {
 		}
 	}
 
-	// Reopen requires sales.day_close.reopen and non-empty reason.
-	mgrReopen := h.req(t, http.MethodPost, "/api/v1/sales/day-closes/"+dcID+"/reopen", "mgr-a", map[string]any{
+	// Reopen requires sales.day_close.reopen and non-empty reason:
+	// cashier and accountant are forbidden (403); site_manager succeeds (200).
+	cashierReopen := h.req(t, http.MethodPost, "/api/v1/sales/day-closes/"+dcID+"/reopen", "cashier-a", map[string]any{
 		"reason": "need change",
 	})
-	if mgrReopen.StatusCode != http.StatusForbidden {
-		t.Fatalf("site_manager reopen status = %d, want 403", mgrReopen.StatusCode)
+	if cashierReopen.StatusCode != http.StatusForbidden {
+		t.Fatalf("cashier reopen status = %d, want 403", cashierReopen.StatusCode)
 	}
-	_ = mgrReopen.Body.Close()
+	_ = cashierReopen.Body.Close()
 
-	blankReasonReopen := h.req(t, http.MethodPost, "/api/v1/sales/day-closes/"+dcID+"/reopen", "accountant-1", map[string]any{
+	acctReopen := h.req(t, http.MethodPost, "/api/v1/sales/day-closes/"+dcID+"/reopen", "accountant-1", map[string]any{
+		"reason": "need change",
+	})
+	if acctReopen.StatusCode != http.StatusForbidden {
+		t.Fatalf("accountant reopen status = %d, want 403", acctReopen.StatusCode)
+	}
+	_ = acctReopen.Body.Close()
+
+	blankReasonReopen := h.req(t, http.MethodPost, "/api/v1/sales/day-closes/"+dcID+"/reopen", "mgr-a", map[string]any{
 		"reason": "   ",
 	})
 	if blankReasonReopen.StatusCode != http.StatusBadRequest {
@@ -494,7 +524,7 @@ func TestDayCloseLifecycleFinancePostingReopenAndBalances(t *testing.T) {
 	}
 	_ = blankReasonReopen.Body.Close()
 
-	reopenResp := h.req(t, http.MethodPost, "/api/v1/sales/day-closes/"+dcID+"/reopen", "accountant-1", map[string]any{
+	reopenResp := h.req(t, http.MethodPost, "/api/v1/sales/day-closes/"+dcID+"/reopen", "mgr-a", map[string]any{
 		"reason": "اصلاح مبلغ کارتخوان",
 	})
 	if reopenResp.StatusCode != http.StatusOK {
@@ -506,7 +536,7 @@ func TestDayCloseLifecycleFinancePostingReopenAndBalances(t *testing.T) {
 	}
 
 	// Reopening an already-open day close returns 409.
-	reopenAgain := h.req(t, http.MethodPost, "/api/v1/sales/day-closes/"+dcID+"/reopen", "accountant-1", map[string]any{
+	reopenAgain := h.req(t, http.MethodPost, "/api/v1/sales/day-closes/"+dcID+"/reopen", "mgr-a", map[string]any{
 		"reason": "again",
 	})
 	if reopenAgain.StatusCode != http.StatusConflict {
@@ -1018,7 +1048,7 @@ func TestDayCloseCashCountOverShortAndReopen(t *testing.T) {
 	}
 
 	// Reopen reverses sales entries, voids adjustment entry, and auto-closes the discrepancy.
-	reopenResp := h.req(t, http.MethodPost, "/api/v1/sales/day-closes/"+dcID+"/reopen", "accountant-1", map[string]any{
+	reopenResp := h.req(t, http.MethodPost, "/api/v1/sales/day-closes/"+dcID+"/reopen", "mgr-a", map[string]any{
 		"reason": "تصحیح شمارش صندوق",
 	})
 	if reopenResp.StatusCode != http.StatusOK {
@@ -1291,7 +1321,7 @@ func TestDayCloseTipsHeldForOthersAndSeparateTipBox(t *testing.T) {
 	}
 
 	// Reopening reverses both sales and tips entries.
-	reopenA := h.req(t, http.MethodPost, "/api/v1/sales/day-closes/"+dcAID+"/reopen", "accountant-1", map[string]any{
+	reopenA := h.req(t, http.MethodPost, "/api/v1/sales/day-closes/"+dcAID+"/reopen", "mgr-a", map[string]any{
 		"reason": "اصلاح انعام",
 	})
 	if reopenA.StatusCode != http.StatusOK {

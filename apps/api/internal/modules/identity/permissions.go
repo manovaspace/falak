@@ -218,12 +218,12 @@ const (
 	PermPartiesSensitiveRead        = authorization.Permission("parties.sensitive.read")
 	PermPartiesPaymentDetailsManage = authorization.Permission("parties.payment_details.manage")
 	// Sales channels, closed payment methods, and per-site day closes.
-	PermSalesChannelsRead   = authorization.Permission("sales.channels.read")
-	PermSalesChannelsManage = authorization.Permission("sales.channels.manage")
-	PermSalesDayCloseRead   = authorization.Permission("sales.day_close.read")
-	PermSalesDayCloseWrite  = authorization.Permission("sales.day_close.write")
-	PermSalesDayCloseClose  = authorization.Permission("sales.day_close.close")
-	PermSalesDayCloseReopen = authorization.Permission("sales.day_close.reopen")
+	PermSalesChannelsRead     = authorization.Permission("sales.channels.read")
+	PermSalesChannelsManage   = authorization.Permission("sales.channels.manage")
+	PermSalesDayCloseRead     = authorization.Permission("sales.day_close.read")
+	PermSalesDayCloseWrite    = authorization.Permission("sales.day_close.write")
+	PermSalesDayCloseFinalize = authorization.Permission("sales.day_close.finalize")
+	PermSalesDayCloseReopen   = authorization.Permission("sales.day_close.reopen")
 	// Core cross-module discrepancies inbox.
 	PermDiscrepanciesRead    = authorization.Permission("discrepancies.read")
 	PermDiscrepanciesResolve = authorization.Permission("discrepancies.resolve")
@@ -256,6 +256,7 @@ var permissionAliases = map[authorization.Permission]authorization.Permission{
 	"expenses.categories.manage": PermFinanceCategoriesManage,
 	"expenses.history.read":      PermFinanceHistoryRead,
 	"expenses.history.restore":   PermFinanceHistoryRestore,
+	"sales.day_close.close":      PermSalesDayCloseFinalize,
 }
 
 // CanonicalPermission resolves a one-release permission alias to its canonical
@@ -458,7 +459,7 @@ var adminRolePermissions = []authorization.Permission{
 	PermSalesChannelsManage,
 	PermSalesDayCloseRead,
 	PermSalesDayCloseWrite,
-	PermSalesDayCloseClose,
+	PermSalesDayCloseFinalize,
 	PermSalesDayCloseReopen,
 	PermDiscrepanciesRead,
 	PermDiscrepanciesResolve,
@@ -520,7 +521,7 @@ var systemRoleDefs = []authorization.RoleDef{
 			PermSalesChannelsManage,
 			PermSalesDayCloseRead,
 			PermSalesDayCloseWrite,
-			PermSalesDayCloseClose,
+			PermSalesDayCloseFinalize,
 			PermSalesDayCloseReopen,
 			PermDiscrepanciesRead,
 			PermDiscrepanciesResolve,
@@ -569,7 +570,8 @@ var systemRoleDefs = []authorization.RoleDef{
 			PermPartiesWrite,
 			PermSalesDayCloseRead,
 			PermSalesDayCloseWrite,
-			PermSalesDayCloseClose,
+			PermSalesDayCloseFinalize,
+			PermSalesDayCloseReopen,
 			PermDiscrepanciesRead,
 			PermDiscrepanciesResolve,
 		},
@@ -590,12 +592,11 @@ var systemRoleDefs = []authorization.RoleDef{
 			PermFinanceHistoryRead,
 			PermFinanceHistoryRestore,
 			PermFinanceAccountsRead,
+			PermFinanceAccountsReconcile,
 			PermReportsRead,
 			PermStructureSitesRead,
 			PermSalesDayCloseRead,
-			PermSalesDayCloseWrite,
-			PermSalesDayCloseClose,
-			PermSalesDayCloseReopen,
+			PermDiscrepanciesRead,
 		},
 	},
 	{
@@ -605,6 +606,9 @@ var systemRoleDefs = []authorization.RoleDef{
 			PermFinanceEntriesReadOwn,
 			PermFinanceEntriesWriteOwn,
 			PermStructureSitesRead,
+			PermSalesDayCloseRead,
+			PermSalesDayCloseWrite,
+			PermSalesDayCloseFinalize,
 		},
 	},
 	{
@@ -616,6 +620,7 @@ var systemRoleDefs = []authorization.RoleDef{
 			PermInventoryAdjust,
 			PermInventoryWrite,
 			PermMovementsReadAll,
+			PermDiscrepanciesRead,
 		},
 	},
 	{

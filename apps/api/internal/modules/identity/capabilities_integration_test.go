@@ -475,6 +475,7 @@ func TestCapabilitiesVersionChangesForAffectedMembersOnlyAndHeaderPresent(t *tes
 	// 2. Updating Alice's assignment limit bumps Alice's version and NOT Bob's or Carol's.
 	patchResp := h.requestToken(t, http.MethodPatch, "/api/v1/iam/assignments/"+aliceAssign.ID.String(), ownerTok, map[string]any{
 		"max_amount_minor_units": 250_000_000,
+		"reason":                 "update cashier limit",
 	})
 	_ = patchResp.Body.Close()
 	if patchResp.StatusCode != http.StatusOK {
@@ -539,6 +540,7 @@ func TestCapabilitiesVersionChangesForAffectedMembersOnlyAndHeaderPresent(t *tes
 		"subject": "cap-alice",
 		"role":    string(RoleCashier),
 		"scope":   map[string]string{"type": "site", "id": siteB},
+		"reason":  "add siteB cashier",
 	})
 	grantRaw, _ := io.ReadAll(grantResp.Body)
 	_ = grantResp.Body.Close()
@@ -561,7 +563,7 @@ func TestCapabilitiesVersionChangesForAffectedMembersOnlyAndHeaderPresent(t *tes
 		t.Fatalf("bob version changed on alice grant: before=%q after=%q", bobBeforeGrant.Version, bobAfterGrant.Version)
 	}
 
-	delResp := h.requestToken(t, http.MethodDelete, "/api/v1/iam/assignments/"+granted.ID, ownerTok, nil)
+	delResp := h.requestToken(t, http.MethodDelete, "/api/v1/iam/assignments/"+granted.ID+"?reason=cleanup", ownerTok, nil)
 	_ = delResp.Body.Close()
 	if delResp.StatusCode != http.StatusNoContent {
 		t.Fatalf("revoke alice siteB status = %d, want 204", delResp.StatusCode)

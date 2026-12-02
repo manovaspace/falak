@@ -42,7 +42,7 @@ func (h Handler) RegisterRoutes(api fiber.Router) {
 		h.listPaymentMethodAccounts,
 	)
 	g.Put("/sites/:siteId/payment-method-accounts",
-		h.Auth.MiddlewareAnyScopedAcrossSites(siteParamScopes, identity.PermSalesChannelsManage, identity.PermSalesDayCloseClose),
+		h.Auth.MiddlewareAnyScopedAcrossSites(siteParamScopes, identity.PermSalesChannelsManage, identity.PermSalesDayCloseFinalize),
 		h.replacePaymentMethodAccounts,
 	)
 
@@ -63,7 +63,7 @@ func (h Handler) RegisterRoutes(api fiber.Router) {
 		h.updateDayClose,
 	)
 	g.Post("/day-closes/:id/close",
-		h.Auth.MiddlewareAnyScopedAcrossSites(nil, identity.PermSalesDayCloseClose),
+		h.Auth.MiddlewareAnyScopedAcrossSites(nil, identity.PermSalesDayCloseFinalize),
 		h.closeDayClose,
 	)
 	g.Post("/day-closes/:id/reopen",

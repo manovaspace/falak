@@ -164,6 +164,7 @@ func TestAssignmentLimitsDefaultsClearAndCombination(t *testing.T) {
 		"subject": "cashier-def",
 		"role":    "cashier",
 		"scope":   map[string]any{"type": "site", "id": siteID},
+		"reason":  "cashier test",
 	})
 	iamStatus(t, resp, http.StatusCreated)
 	defAssign := iamDecode[IAMAssignment](t, resp)
@@ -177,6 +178,7 @@ func TestAssignmentLimitsDefaultsClearAndCombination(t *testing.T) {
 		"role":                   "cashier",
 		"scope":                  map[string]any{"type": "site", "id": siteID},
 		"max_amount_minor_units": nil,
+		"reason":                 "cashier test",
 	})
 	iamStatus(t, resp, http.StatusCreated)
 	unlimAssign := iamDecode[IAMAssignment](t, resp)
@@ -189,6 +191,7 @@ func TestAssignmentLimitsDefaultsClearAndCombination(t *testing.T) {
 	patchResp := h.request(t, http.MethodPatch, "/api/v1/iam/assignments/"+defAssign.ID, "iam-admin", map[string]any{
 		"expires_at":             exp.Format(time.RFC3339),
 		"max_amount_minor_units": 250_000_000,
+		"reason":                 "cashier test",
 	})
 	iamStatus(t, patchResp, http.StatusOK)
 	patched := iamDecode[IAMAssignment](t, patchResp)
@@ -203,6 +206,7 @@ func TestAssignmentLimitsDefaultsClearAndCombination(t *testing.T) {
 	clearResp := h.request(t, http.MethodPatch, "/api/v1/iam/assignments/"+defAssign.ID, "iam-admin", map[string]any{
 		"expires_at":             nil,
 		"max_amount_minor_units": nil,
+		"reason":                 "cashier test",
 	})
 	iamStatus(t, clearResp, http.StatusOK)
 	cleared := iamDecode[IAMAssignment](t, clearResp)
@@ -228,6 +232,7 @@ func TestAssignmentLimitsDefaultsClearAndCombination(t *testing.T) {
 		"role":                   "cashier",
 		"scope":                  map[string]any{"type": "site", "id": siteID},
 		"max_amount_minor_units": 50_000_000,
+		"reason":                 "cashier test",
 	})
 	iamStatus(t, resp, http.StatusCreated)
 	_ = resp.Body.Close()
@@ -272,11 +277,11 @@ func TestAssignmentLimitsDelegationCanGrant(t *testing.T) {
 	baseTime := time.Now().UTC().Truncate(time.Second)
 	granterExp := baseTime.Add(24 * time.Hour)
 
-	// Create delegator role with iam.assignments.manage + finance.entries.read + finance.entries.write + structure.sites.read.
+	// Create delegator role with iam.assignments.manage + finance.entries.* + structure.sites.read + sales.day_close.*.
 	resp := h.request(t, http.MethodPost, "/api/v1/iam/roles", "iam-developer", roleInput{
 		Key:         "branch_delegator",
 		Name:        "Branch Delegator",
-		Permissions: []string{string(PermIAMAssignmentsManage), string(PermFinanceEntriesRead), string(PermFinanceEntriesWrite), string(PermStructureSitesRead)},
+		Permissions: []string{string(PermIAMAssignmentsManage), string(PermFinanceEntriesRead), string(PermFinanceEntriesWrite), string(PermStructureSitesRead), string(PermSalesDayCloseRead), string(PermSalesDayCloseWrite), string(PermSalesDayCloseFinalize)},
 		Reason:      "create delegator role for test",
 	})
 	iamStatus(t, resp, http.StatusCreated)
@@ -301,6 +306,7 @@ func TestAssignmentLimitsDelegationCanGrant(t *testing.T) {
 		"scope":                  map[string]any{"type": "site", "id": siteID},
 		"expires_at":             granterExp.Format(time.RFC3339),
 		"max_amount_minor_units": 50_000_000,
+		"reason":                 "delegation test",
 	})
 	iamStatus(t, okResp, http.StatusCreated)
 	subAssign := iamDecode[IAMAssignment](t, okResp)
@@ -311,6 +317,7 @@ func TestAssignmentLimitsDelegationCanGrant(t *testing.T) {
 		"role":       "cashier",
 		"scope":      map[string]any{"type": "site", "id": siteID},
 		"expires_at": granterExp.Format(time.RFC3339),
+		"reason":     "delegation test",
 	})
 	iamCodeError(t, defResp, http.StatusForbidden, string(apierr.RoleEscalation))
 
@@ -321,6 +328,7 @@ func TestAssignmentLimitsDelegationCanGrant(t *testing.T) {
 		"scope":                  map[string]any{"type": "site", "id": siteID},
 		"expires_at":             granterExp.Format(time.RFC3339),
 		"max_amount_minor_units": nil,
+		"reason":                 "delegation test",
 	})
 	iamCodeError(t, unlimResp, http.StatusForbidden, string(apierr.RoleEscalation))
 
@@ -330,6 +338,7 @@ func TestAssignmentLimitsDelegationCanGrant(t *testing.T) {
 		"role":                   "cashier",
 		"scope":                  map[string]any{"type": "site", "id": siteID},
 		"max_amount_minor_units": 40_000_000,
+		"reason":                 "delegation test",
 	})
 	iamCodeError(t, noExpResp, http.StatusForbidden, string(apierr.RoleEscalation))
 
@@ -340,23 +349,27 @@ func TestAssignmentLimitsDelegationCanGrant(t *testing.T) {
 		"scope":                  map[string]any{"type": "site", "id": siteID},
 		"expires_at":             granterExp.Add(time.Hour).Format(time.RFC3339),
 		"max_amount_minor_units": 40_000_000,
+		"reason":                 "delegation test",
 	})
 	iamCodeError(t, laterExpResp, http.StatusForbidden, string(apierr.RoleEscalation))
 
 	// 6. PATCH cannot raise limit above 50M or clear limit/expiry.
 	patchHigher := h.request(t, http.MethodPatch, "/api/v1/iam/assignments/"+subAssign.ID, "limited-delegator", map[string]any{
 		"max_amount_minor_units": 50_000_001,
+		"reason":                 "delegation test",
 	})
 	iamCodeError(t, patchHigher, http.StatusForbidden, string(apierr.RoleEscalation))
 
 	patchClearExp := h.request(t, http.MethodPatch, "/api/v1/iam/assignments/"+subAssign.ID, "limited-delegator", map[string]any{
 		"expires_at": nil,
+		"reason":     "delegation test",
 	})
 	iamCodeError(t, patchClearExp, http.StatusForbidden, string(apierr.RoleEscalation))
 
 	// PATCH lowering limit to 20M succeeds.
 	patchLower := h.request(t, http.MethodPatch, "/api/v1/iam/assignments/"+subAssign.ID, "limited-delegator", map[string]any{
 		"max_amount_minor_units": 20_000_000,
+		"reason":                 "delegation test",
 	})
 	iamStatus(t, patchLower, http.StatusOK)
 	_ = patchLower.Body.Close()
@@ -364,6 +377,7 @@ func TestAssignmentLimitsDelegationCanGrant(t *testing.T) {
 	// 7. Granter without PermFinanceEntriesWrite (e.g. supervisor) cannot PATCH cashier assignment.
 	patchDenied := h.request(t, http.MethodPatch, "/api/v1/iam/assignments/"+subAssign.ID, "iam-supervisor", map[string]any{
 		"max_amount_minor_units": 10_000_000,
+		"reason":                 "delegation test",
 	})
 	if patchDenied.StatusCode != http.StatusForbidden {
 		t.Fatalf("supervisor patch status = %d, want 403", patchDenied.StatusCode)
@@ -449,6 +463,7 @@ func TestInviteAssignmentLimitsAndExpiry(t *testing.T) {
 		"role":                   "cashier",
 		"expires_at":             roleExp.Format(time.RFC3339),
 		"max_amount_minor_units": 75_000_000,
+		"reason":                 "cashier invite",
 	})
 	req := httptest.NewRequest(http.MethodPost, "/api/v1/members/invites", bytes.NewReader(createBody))
 	req.Header.Set("Authorization", "Bearer "+adminTok)

@@ -67,9 +67,15 @@ func TestLocationScopedRolesRestrictInventory(t *testing.T) {
 			expectStatus(mode.inventory.requestAs(t, staffToken, http.MethodPost, "/api/v1/movements/batches", transfer, "application/json"),
 				fiber.StatusForbidden, "scoped staff transfer A to B")
 
-			// Supervisor scoped to A reads only A's ledger and thresholds.
+			// Location-scoped supervisor-equivalent custom role reads only A's ledger and thresholds
+			// (the built-in supervisor template also holds site/org-scoped discrepancies.read).
+			createRoleResp := mode.identity.request(t, http.MethodPost, "/api/v1/iam/roles",
+				`{"key":"location_supervisor","name":"Location Supervisor","permissions":["inventory.catalog.read","inventory.balance.read","inventory.adjust","inventory.write","movements.read.all"],"reason":"location test"}`,
+				"application/json")
+			expectStatus(createRoleResp, fiber.StatusCreated, "create location_supervisor role")
 			supervisorToken := signModeToken(t, mode, "scoped-supervisor")
-			assignScopedRole(t, mode, "scoped-supervisor", "supervisor", locationA.ID)
+			assignScopedRole(t, mode, "scoped-supervisor", "location_supervisor", locationA.ID)
+			expectStatus(receive(supervisorToken, locationA.ID, 1), fiber.StatusCreated, "scoped supervisor receive at A")
 			supervisorBalances := mode.inventory.requestAs(t, supervisorToken, http.MethodGet,
 				fmt.Sprintf("/api/v1/balances?item_id=%s", itemID), "", "")
 			supervisorBalancePage := decodeModePage[models.InventoryBalance](t, supervisorBalances, fiber.StatusOK, "scoped supervisor balances")
@@ -81,7 +87,7 @@ func TestLocationScopedRolesRestrictInventory(t *testing.T) {
 				fiber.StatusForbidden, "scoped supervisor balance at B")
 
 			movements := mode.inventory.requestAs(t, supervisorToken, http.MethodGet,
-				fmt.Sprintf("/api/v1/movements?item_id=%s&operator_id=mode-admin", itemID), "", "")
+				fmt.Sprintf("/api/v1/movements?item_id=%s", itemID), "", "")
 			movementPage := decodeModePage[inventory.MovementOperation](t, movements, fiber.StatusOK, "scoped supervisor movements")
 			if movementPage.Total == 0 {
 				t.Fatal("scoped supervisor saw no movements at A")

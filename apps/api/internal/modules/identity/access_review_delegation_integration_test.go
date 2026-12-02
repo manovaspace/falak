@@ -470,10 +470,11 @@ func TestDelegationSiteManagerInviteAssignSuspend(t *testing.T) {
 
 	// 1. Default site_manager can invite cashier within siteA (owner answer 30).
 	invOK := h.do(t, http.MethodPost, "/api/v1/members/invites", "mgr-a", map[string]any{
-		"email": "cashier-a@example.test",
-		"tier":  "member",
-		"role":  "cashier",
-		"scope": map[string]any{"type": "site", "id": h.locs.siteA.String()},
+		"email":  "cashier-a@example.test",
+		"tier":   "member",
+		"role":   "cashier",
+		"scope":  map[string]any{"type": "site", "id": h.locs.siteA.String()},
+		"reason": "site cashier",
 	})
 	iamStatus(t, invOK, http.StatusCreated)
 	_ = invOK.Body.Close()
@@ -558,6 +559,7 @@ func TestDelegationSiteManagerInviteAssignSuspend(t *testing.T) {
 	// SiteA manager can update and revoke siteA cashier assignment.
 	patchSiteA := h.do(t, http.MethodPatch, "/api/v1/iam/assignments/"+aAssign.ID.String(), "mgr-a", map[string]any{
 		"max_amount_minor_units": 50_000_000,
+		"reason":                 "adjust cashier limit",
 	})
 	iamStatus(t, patchSiteA, http.StatusOK)
 	_ = patchSiteA.Body.Close()
@@ -640,7 +642,7 @@ func TestDelegationSiteManagerInviteAssignSuspend(t *testing.T) {
 		t.Fatalf("refused multi-site suspend/reactivate reached gateway")
 	}
 
-	revokeSiteA := h.do(t, http.MethodDelete, "/api/v1/iam/assignments/"+aAssign.ID.String(), "mgr-a", nil)
+	revokeSiteA := h.do(t, http.MethodDelete, "/api/v1/iam/assignments/"+aAssign.ID.String()+"?reason=cleanup", "mgr-a", nil)
 	iamStatus(t, revokeSiteA, http.StatusNoContent)
 	_ = revokeSiteA.Body.Close()
 }

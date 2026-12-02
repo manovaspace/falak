@@ -72,7 +72,7 @@ func TestRoleTemplateCloningAndAssignmentRules(t *testing.T) {
 				PermSalesChannelsManage,
 				PermSalesDayCloseRead,
 				PermSalesDayCloseWrite,
-				PermSalesDayCloseClose,
+				PermSalesDayCloseFinalize,
 				PermSalesDayCloseReopen,
 				PermDiscrepanciesRead,
 				PermDiscrepanciesResolve,
@@ -124,7 +124,7 @@ func TestRoleTemplateCloningAndAssignmentRules(t *testing.T) {
 				PermSalesChannelsManage,
 				PermSalesDayCloseRead,
 				PermSalesDayCloseWrite,
-				PermSalesDayCloseClose,
+				PermSalesDayCloseFinalize,
 				PermSalesDayCloseReopen,
 				PermDiscrepanciesRead,
 				PermDiscrepanciesResolve,
@@ -174,7 +174,7 @@ func TestRoleTemplateCloningAndAssignmentRules(t *testing.T) {
 				PermSalesChannelsManage,
 				PermSalesDayCloseRead,
 				PermSalesDayCloseWrite,
-				PermSalesDayCloseClose,
+				PermSalesDayCloseFinalize,
 				PermSalesDayCloseReopen,
 				PermDiscrepanciesRead,
 				PermDiscrepanciesResolve,
@@ -206,7 +206,8 @@ func TestRoleTemplateCloningAndAssignmentRules(t *testing.T) {
 				PermPartiesWrite,
 				PermSalesDayCloseRead,
 				PermSalesDayCloseWrite,
-				PermSalesDayCloseClose,
+				PermSalesDayCloseFinalize,
+				PermSalesDayCloseReopen,
 				PermDiscrepanciesRead,
 				PermDiscrepanciesResolve,
 			},
@@ -223,17 +224,19 @@ func TestRoleTemplateCloningAndAssignmentRules(t *testing.T) {
 				PermFinanceHistoryRead,
 				PermFinanceHistoryRestore,
 				PermFinanceAccountsRead,
+				PermFinanceAccountsReconcile,
 				PermReportsRead,
 				PermStructureSitesRead,
 				PermSalesDayCloseRead,
-				PermSalesDayCloseWrite,
-				PermSalesDayCloseClose,
-				PermSalesDayCloseReopen,
+				PermDiscrepanciesRead,
 			},
 			string(RoleCashier): {
 				PermFinanceEntriesReadOwn,
 				PermFinanceEntriesWriteOwn,
 				PermStructureSitesRead,
+				PermSalesDayCloseRead,
+				PermSalesDayCloseWrite,
+				PermSalesDayCloseFinalize,
 			},
 			string(RoleSupervisor): {
 				PermInventoryCatalogRead,
@@ -241,6 +244,7 @@ func TestRoleTemplateCloningAndAssignmentRules(t *testing.T) {
 				PermInventoryAdjust,
 				PermInventoryWrite,
 				PermMovementsReadAll,
+				PermDiscrepanciesRead,
 			},
 			string(RoleStaff): {
 				PermInventoryCatalogRead,
@@ -325,9 +329,9 @@ func TestRoleTemplateCloningAndAssignmentRules(t *testing.T) {
 			iamCodeError(t, deleteResp, http.StatusConflict, "system_role")
 		}
 
-		// Admin can clone non-privileged templates such as cashier.
+		// Admin can clone non-privileged templates such as cashier (requires reason for high-risk sales.day_close.finalize).
 		clonedResp := h.request(t, http.MethodPost, "/api/v1/iam/roles/cashier/clone", "iam-admin", roleCloneInput{
-			Key: "night_cashier", Name: "Night cashier",
+			Key: "night_cashier", Name: "Night cashier", Reason: "clone cashier template",
 		})
 		iamStatus(t, clonedResp, http.StatusCreated)
 		cloned := iamDecode[IAMRole](t, clonedResp)
@@ -337,6 +341,9 @@ func TestRoleTemplateCloningAndAssignmentRules(t *testing.T) {
 		wantCashier := []string{
 			string(PermFinanceEntriesReadOwn),
 			string(PermFinanceEntriesWriteOwn),
+			string(PermSalesDayCloseFinalize),
+			string(PermSalesDayCloseRead),
+			string(PermSalesDayCloseWrite),
 			string(PermStructureSitesRead),
 		}
 		if !slices.Equal(cloned.Permissions, wantCashier) {
@@ -362,6 +369,7 @@ func TestRoleTemplateCloningAndAssignmentRules(t *testing.T) {
 		editedResp := h.request(t, http.MethodPatch, "/api/v1/iam/roles/night_cashier", "iam-admin", rolePatch{
 			Name:        stringPointer("Shift cashier"),
 			Permissions: stringSlicePointer([]string{string(PermFinanceEntriesReadOwn), string(PermStructureSitesRead)}),
+			Reason:      "narrow shift cashier permissions",
 		})
 		iamStatus(t, editedResp, http.StatusOK)
 		edited := iamDecode[IAMRole](t, editedResp)
@@ -376,7 +384,7 @@ func TestRoleTemplateCloningAndAssignmentRules(t *testing.T) {
 		if err := json.Unmarshal(updatedAudit.after, &afterRole); err != nil {
 			t.Fatal(err)
 		}
-		if beforeRole.Name != "Night cashier" || len(beforeRole.Permissions) != 3 ||
+		if beforeRole.Name != "Night cashier" || len(beforeRole.Permissions) != len(wantCashier) ||
 			afterRole.Name != "Shift cashier" || len(afterRole.Permissions) != 2 {
 			t.Fatalf("clone update audit before/after = %+v / %+v", beforeRole, afterRole)
 		}
@@ -446,7 +454,7 @@ func TestRoleTemplateCloningAndAssignmentRules(t *testing.T) {
 		// holder-dup has BOTH branch_cashier and cashier org-wide, so moving must deduplicate.
 		for _, input := range []assignmentInput{
 			{Subject: "holder-dup", Role: "branch_cashier"},
-			{Subject: "holder-dup", Role: "cashier"},
+			{Subject: "holder-dup", Role: "cashier", Reason: "assign cashier"},
 			{Subject: "holder-site", Role: "branch_cashier", Scope: &AssignmentScope{Type: string(ScopeSite), ID: siteID}},
 		} {
 			resp := h.request(t, http.MethodPost, "/api/v1/iam/assignments", "iam-admin", input)
@@ -473,8 +481,8 @@ func TestRoleTemplateCloningAndAssignmentRules(t *testing.T) {
 		badScopeTarget := h.request(t, http.MethodDelete, "/api/v1/iam/roles/branch_cashier?move_to=accountant&reason=test", "iam-admin", nil)
 		iamCodeError(t, badScopeTarget, http.StatusBadRequest, "invalid_scope")
 
-		// Moving into cashier succeeds atomically.
-		moved := h.request(t, http.MethodDelete, "/api/v1/iam/roles/branch_cashier?move_to=cashier", "iam-admin", nil)
+		// Moving into cashier succeeds atomically (reason required for high-risk sales.day_close.finalize).
+		moved := h.request(t, http.MethodDelete, "/api/v1/iam/roles/branch_cashier?move_to=cashier&reason=migrate+to+cashier", "iam-admin", nil)
 		iamStatus(t, moved, http.StatusNoContent)
 		_ = moved.Body.Close()
 

@@ -49,13 +49,13 @@ money-account mappings, and per-site/business-date day closes (Money doc §17,
   - `sales.channels.manage` (`medium`, `org`, implies `sales.channels.read`)
   - `sales.day_close.read` (`low`, `org` + `site`)
   - `sales.day_close.write` (`medium`, `org` + `site`, implies `sales.day_close.read`)
-  - `sales.day_close.close` (`high`, `org` + `site`, implies `sales.day_close.read`)
+  - `sales.day_close.finalize` (`high`, `org` + `site`, implies `sales.day_close.read`)
   - `sales.day_close.reopen` (`high`, `org` + `site`, implies `sales.day_close.read`)
 - System role defaults:
   - `developer`, `owner`, `admin`: all `sales.channels.*` and `sales.day_close.*`
-  - `site_manager`: `sales.day_close.read`, `sales.day_close.write`, `sales.day_close.close`
-  - `accountant`: `sales.day_close.read`, `sales.day_close.write`, `sales.day_close.close`, `sales.day_close.reopen`
-  - `cashier`: unchanged (`finance.entries.read.own`, `finance.entries.write.own`, `structure.sites.read` to preserve delegation limits); custom roles may grant `sales.day_close.read` / `sales.day_close.write` per site
+  - `site_manager`: `sales.day_close.read`, `sales.day_close.write`, `sales.day_close.finalize`, `sales.day_close.reopen`
+  - `accountant`: `sales.day_close.read` (read-only)
+  - `cashier`: `finance.entries.read.own`, `finance.entries.write.own`, `structure.sites.read`, `sales.day_close.read`, `sales.day_close.write`, `sales.day_close.finalize`
 
 ## Day Close & Finance Integration
 
@@ -117,11 +117,11 @@ money-account mappings, and per-site/business-date day closes (Money doc §17,
 | `POST` | `/api/v1/sales/channels` | `sales.channels.manage` | Create a sales channel |
 | `PATCH` | `/api/v1/sales/channels/{id}` | `sales.channels.manage` | Update or activate/deactivate a sales channel |
 | `GET` | `/api/v1/sales/sites/{siteId}/payment-method-accounts` | `sales.day_close.read` or `sales.channels.read` | List per-site payment-method/channel money-account mappings |
-| `PUT` | `/api/v1/sales/sites/{siteId}/payment-method-accounts` | `sales.channels.manage` or `sales.day_close.close` | Replace per-site payment-method/channel money-account mappings |
+| `PUT` | `/api/v1/sales/sites/{siteId}/payment-method-accounts` | `sales.channels.manage` or `sales.day_close.finalize` | Replace per-site payment-method/channel money-account mappings |
 | `GET` | `/api/v1/sales/day-closes` | `sales.day_close.read` (site-scoped) | List day closes (`site_id`, `from`, `to`, `status`, pagination) |
 | `POST` | `/api/v1/sales/day-closes` | `sales.day_close.write` (site-scoped) | Create an open day close for `(site_id, business_date)` |
 | `GET` | `/api/v1/sales/day-closes/{id}` | `sales.day_close.read` (site-scoped) | Read one day close and its lines |
 | `PATCH` | `/api/v1/sales/day-closes/{id}` | `sales.day_close.write` (site-scoped) | Edit lines/notes while `open` (409 when `closed`) |
-| `POST` | `/api/v1/sales/day-closes/{id}/close` | `sales.day_close.close` (site-scoped) | Close day close and post Finance entries |
+| `POST` | `/api/v1/sales/day-closes/{id}/close` | `sales.day_close.finalize` (site-scoped) | Finalize day close and post Finance entries |
 | `POST` | `/api/v1/sales/day-closes/{id}/reopen` | `sales.day_close.reopen` (site-scoped) | Reopen closed day close (`reason` required) and reverse Finance entries |
 | `GET` | `/api/v1/sales/day-closes/{id}/revisions` | `sales.day_close.read` (site-scoped) | Read append-only day close revision history |

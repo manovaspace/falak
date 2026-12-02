@@ -325,3 +325,76 @@ func TestFinancePermissionAliases(t *testing.T) {
 		}
 	}
 }
+
+func TestSalesDayCloseFinalizeAlias(t *testing.T) {
+	const oldKey = authorization.Permission("sales.day_close.close")
+	const newKey = PermSalesDayCloseFinalize
+
+	catalog, err := NewCatalog()
+	if err != nil {
+		t.Fatalf("NewCatalog() error = %v", err)
+	}
+	if got := CanonicalPermission(oldKey); got != newKey {
+		t.Errorf("CanonicalPermission(%q) = %q, want %q", oldKey, got, newKey)
+	}
+	if catalog.Has(oldKey) {
+		t.Errorf("catalog must not list deprecated alias %q", oldKey)
+	}
+	if !catalog.Has(newKey) {
+		t.Errorf("catalog missing canonical key %q", newKey)
+	}
+
+	const orgID = "org-dc-alias"
+	const subject = "user-dc-alias"
+	store := memstore.New()
+	store.SetRoles(orgID, []authorization.RoleDef{
+		{Key: "legacy-closer", Permissions: []authorization.Permission{oldKey}},
+	})
+	store.SetAssignments(orgID, subject, []authorization.Assignment{
+		{OrgID: orgID, Subject: subject, RoleKey: "legacy-closer"},
+	})
+	authz, err := NewAuthorizer(store)
+	if err != nil {
+		t.Fatalf("NewAuthorizer() error = %v", err)
+	}
+	principal := authorization.Principal{Subject: subject, OrgID: orgID}
+	resource := authorization.Resource{OrgID: orgID}
+
+	for _, perm := range []authorization.Permission{
+		newKey,
+		PermSalesDayCloseRead, // implied by sales.day_close.finalize
+		oldKey,
+	} {
+		decision, err := authz.Check(context.Background(), principal, perm, resource)
+		if err != nil {
+			t.Fatalf("Check(%q) error = %v", perm, err)
+		}
+		if !decision.Allowed {
+			t.Errorf("Check(%q) allowed = false, want true for legacy-saved role", perm)
+		}
+	}
+
+	// Role writes accept deprecated sales.day_close.close and persist canonical sales.day_close.finalize.
+	roleStore, _ := iamRoleWriteFixture()
+	app := iamRoleWriteApp(roleStore, "admin-user", RoleAdmin)
+	body, _ := json.Marshal(roleInput{
+		Key:         "legacy-closer-input",
+		Name:        "Legacy closer",
+		Permissions: []string{string(oldKey)},
+		Reason:      "legacy test",
+	})
+	req := httptest.NewRequest(http.MethodPost, "/iam/roles", bytes.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := app.Test(req, fiber.TestConfig{Timeout: 0})
+	if err != nil {
+		t.Fatal(err)
+	}
+	iamStatus(t, resp, http.StatusCreated)
+	created := iamDecode[IAMRole](t, resp)
+	if !containsString(created.Permissions, string(newKey)) {
+		t.Fatalf("created role permissions = %v, want %q", created.Permissions, newKey)
+	}
+	if containsString(created.Permissions, string(oldKey)) {
+		t.Fatalf("created role stored deprecated key %q", oldKey)
+	}
+}

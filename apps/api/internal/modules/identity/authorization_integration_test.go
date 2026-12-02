@@ -340,13 +340,13 @@ func TestSessionListsClonedAndCustomRolesAndKeepsPendingAccess(t *testing.T) {
 	adminToken := sign("session-admin")
 
 	// Clone cashier via HTTP API and assign only the cloned role to cloned-only.
-	cloneResp := do(http.MethodPost, "/api/v1/iam/roles/cashier/clone", adminToken, `{"key":"night_cashier","name":"Night cashier"}`)
+	cloneResp := do(http.MethodPost, "/api/v1/iam/roles/cashier/clone", adminToken, `{"key":"night_cashier","name":"Night cashier","reason":"clone cashier"}`)
 	if cloneResp.StatusCode != fiber.StatusCreated {
 		t.Fatalf("clone role status = %d, want 201", cloneResp.StatusCode)
 	}
 	_ = cloneResp.Body.Close()
 
-	assignClone := do(http.MethodPost, "/api/v1/iam/assignments", adminToken, `{"subject":"cloned-only","role":"night_cashier"}`)
+	assignClone := do(http.MethodPost, "/api/v1/iam/assignments", adminToken, `{"subject":"cloned-only","role":"night_cashier","reason":"assign cloned cashier"}`)
 	if assignClone.StatusCode != fiber.StatusCreated {
 		t.Fatalf("assign cloned role status = %d, want 201", assignClone.StatusCode)
 	}
@@ -388,6 +388,9 @@ func TestSessionListsClonedAndCustomRolesAndKeepsPendingAccess(t *testing.T) {
 	wantPerms := []string{
 		string(PermFinanceEntriesReadOwn),
 		string(PermFinanceEntriesWriteOwn),
+		string(PermSalesDayCloseFinalize),
+		string(PermSalesDayCloseRead),
+		string(PermSalesDayCloseWrite),
 		string(PermStructureSitesRead),
 	}
 	if !slices.Equal(clonedSession.Roles, wantRoles) {
