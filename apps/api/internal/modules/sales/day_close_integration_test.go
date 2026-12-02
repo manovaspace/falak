@@ -820,6 +820,22 @@ func (a testSalesDiscrepancyAdapter) CloseBySource(ctx context.Context, source, 
 	return a.port.CloseBySourceTx(ctx, tx, source, closingRef, actor, note)
 }
 
+func (a testSalesDiscrepancyAdapter) DiscrepanciesByDayClose(ctx context.Context, dayCloseIDs []uuid.UUID) ([]sales.DayCloseDiscrepancyRef, error) {
+	raw, err := a.port.DiscrepanciesBySourceRecords(ctx, "sales", "day_close", dayCloseIDs)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]sales.DayCloseDiscrepancyRef, len(raw))
+	for i, r := range raw {
+		out[i] = sales.DayCloseDiscrepancyRef{
+			DiscrepancyID: r.DiscrepancyID,
+			DayCloseID:    r.SourceRecordID,
+			Version:       r.SourceVersion,
+		}
+	}
+	return out, nil
+}
+
 func TestDayCloseCashCountOverShortAndReopen(t *testing.T) {
 	h := newDayCloseHarness(t)
 	orgCtx := tenancy.WithOrg(context.Background(), h.orgID)
@@ -961,7 +977,9 @@ func TestDayCloseCashCountOverShortAndReopen(t *testing.T) {
 	dcID, _ := created["id"].(string)
 
 	// Close day close (uses defaulted opening_cash_minor=1,000,000 and saved counted_cash_minor=1,530,000).
-	closeResp := h.req(t, http.MethodPost, "/api/v1/sales/day-closes/"+dcID+"/close", "mgr-a", map[string]any{})
+	closeResp := h.req(t, http.MethodPost, "/api/v1/sales/day-closes/"+dcID+"/close", "mgr-a", map[string]any{
+		"difference_note": "کسری شمارش شیفت",
+	})
 	if closeResp.StatusCode != http.StatusOK {
 		t.Fatalf("close day close status = %d, body = %s", closeResp.StatusCode, readBodyString(t, closeResp))
 	}
@@ -1240,7 +1258,9 @@ func TestDayCloseTipsHeldForOthersAndSeparateTipBox(t *testing.T) {
 		t.Fatalf("tips_total_minor = %v, want 120000", dcA["tips_total_minor"])
 	}
 
-	closeAResp := h.req(t, http.MethodPost, "/api/v1/sales/day-closes/"+dcAID+"/close", "mgr-a", map[string]any{})
+	closeAResp := h.req(t, http.MethodPost, "/api/v1/sales/day-closes/"+dcAID+"/close", "mgr-a", map[string]any{
+		"difference_note": "اضافه انعام نقدی",
+	})
 	if closeAResp.StatusCode != http.StatusOK {
 		t.Fatalf("close dcA status = %d, body = %s", closeAResp.StatusCode, readBodyString(t, closeAResp))
 	}
@@ -1380,5 +1400,454 @@ func TestDayCloseCashAndTipsSiteScopeContract(t *testing.T) {
 	_ = badTipResp.Body.Close()
 	if badTipResp.StatusCode != http.StatusNotFound {
 		t.Fatalf("non-existent person_party_id tip returned %d, want 404", badTipResp.StatusCode)
+	}
+}
+
+func TestDayCloseDifferenceNoteAndTipBoxDiscrepancy(t *testing.T) {
+	h := newDayCloseHarness(t)
+	orgCtx := tenancy.WithOrg(context.Background(), h.orgID)
+
+	cashAcc, err := h.expenseDB.InsertMoneyAccount(orgCtx, expenses.MoneyAccountInput{
+		Kind: expenses.KindCashBox, Label: "صندوق نقدی", SiteID: &h.siteA, Currency: "IRR", ActorSubject: "setup",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	tipBoxAcc, err := h.expenseDB.InsertMoneyAccount(orgCtx, expenses.MoneyAccountInput{
+		Kind: expenses.KindCashBox, Label: "صندوق انعام", SiteID: &h.siteA, IsTipBox: true, Currency: "IRR", ActorSubject: "setup",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = tipBoxAcc
+
+	mr := h.req(t, http.MethodPut, "/api/v1/sales/sites/"+h.siteA.String()+"/payment-method-accounts", "owner-1", map[string]any{
+		"mappings": []map[string]any{
+			{"payment_method": "cash", "money_account_id": cashAcc.ID},
+		},
+	})
+	if mr.StatusCode != http.StatusOK {
+		t.Fatalf("PUT mapping status = %d", mr.StatusCode)
+	}
+	_ = mr.Body.Close()
+
+	// 1. Create day close with cash over/short != 0 and tip_box_over_short == 0.
+	dcCashResp := h.req(t, http.MethodPost, "/api/v1/sales/day-closes", "mgr-a", map[string]any{
+		"site_id":               h.siteA.String(),
+		"business_date":         "2026-11-15",
+		"counted_cash_minor":    450000, // expected 500,000 -> -50,000 short
+		"tip_box_counted_minor": 20000,  // expected 20,000 -> 0
+		"lines": []map[string]any{
+			{"payment_method": "cash", "amount_minor": 500000},
+		},
+		"tips": []map[string]any{
+			{"payment_method": "cash", "split_mode": "shared", "amount_minor": 20000},
+		},
+	})
+	if dcCashResp.StatusCode != http.StatusCreated {
+		t.Fatalf("create dcCash status = %d, body = %s", dcCashResp.StatusCode, readBodyString(t, dcCashResp))
+	}
+	dcCashID := decodeBodyMap(t, dcCashResp)["id"].(string)
+
+	// Closing without difference_note must fail 400.
+	noNote := h.req(t, http.MethodPost, "/api/v1/sales/day-closes/"+dcCashID+"/close", "mgr-a", map[string]any{})
+	if noNote.StatusCode != http.StatusBadRequest {
+		t.Fatalf("close cash diff without difference_note = %d, want 400; body = %s", noNote.StatusCode, readBodyString(t, noNote))
+	}
+	_ = noNote.Body.Close()
+
+	// Blank difference_note must fail 400.
+	blankNote := h.req(t, http.MethodPost, "/api/v1/sales/day-closes/"+dcCashID+"/close", "mgr-a", map[string]any{
+		"difference_note": "   ",
+	})
+	if blankNote.StatusCode != http.StatusBadRequest {
+		t.Fatalf("close cash diff with blank difference_note = %d, want 400", blankNote.StatusCode)
+	}
+	_ = blankNote.Body.Close()
+
+	// Closing with difference_note succeeds and stores difference_note.
+	closeCash := h.req(t, http.MethodPost, "/api/v1/sales/day-closes/"+dcCashID+"/close", "mgr-a", map[string]any{
+		"difference_note": "کسری شمارش شیفت شب",
+	})
+	if closeCash.StatusCode != http.StatusOK {
+		t.Fatalf("close cash diff with difference_note = %d, body = %s", closeCash.StatusCode, readBodyString(t, closeCash))
+	}
+	closedCash := decodeBodyMap(t, closeCash)
+	if closedCash["difference_note"] != "کسری شمارش شیفت شب" {
+		t.Fatalf("difference_note = %v, want stored note", closedCash["difference_note"])
+	}
+
+	getCash := h.req(t, http.MethodGet, "/api/v1/sales/day-closes/"+dcCashID, "mgr-a", nil)
+	if getCash.StatusCode != http.StatusOK {
+		t.Fatalf("GET dcCash status = %d", getCash.StatusCode)
+	}
+	gotCash := decodeBodyMap(t, getCash)
+	if gotCash["difference_note"] != "کسری شمارش شیفت شب" {
+		t.Fatalf("GET difference_note = %v, want stored note", gotCash["difference_note"])
+	}
+
+	// 2. Create day close on 2026-11-16 with cash over/short == 0 and tip_box_over_short != 0, plus later both != 0.
+	// Note: 2026-11-15 left cashBox=450,000 and tipBox=20,000, so on 2026-11-16:
+	// expected cash = 450,000 + 300,000 = 750,000; expected tip box = 20,000 + 25,000 = 45,000.
+	dcTipResp := h.req(t, http.MethodPost, "/api/v1/sales/day-closes", "mgr-a", map[string]any{
+		"site_id":               h.siteA.String(),
+		"business_date":         "2026-11-16",
+		"counted_cash_minor":    750000, // expected 750,000 -> 0
+		"tip_box_counted_minor": 55000,  // expected 45,000 -> +10,000 over
+		"lines": []map[string]any{
+			{"payment_method": "cash", "amount_minor": 300000},
+		},
+		"tips": []map[string]any{
+			{"payment_method": "cash", "split_mode": "shared", "amount_minor": 25000},
+		},
+	})
+	if dcTipResp.StatusCode != http.StatusCreated {
+		t.Fatalf("create dcTip status = %d, body = %s", dcTipResp.StatusCode, readBodyString(t, dcTipResp))
+	}
+	dcTipID := decodeBodyMap(t, dcTipResp)["id"].(string)
+
+	// Non-zero tip_box_over_short without difference_note must fail 400.
+	noTipNote := h.req(t, http.MethodPost, "/api/v1/sales/day-closes/"+dcTipID+"/close", "mgr-a", map[string]any{})
+	if noTipNote.StatusCode != http.StatusBadRequest {
+		t.Fatalf("close tip diff without difference_note = %d, want 400; body = %s", noTipNote.StatusCode, readBodyString(t, noTipNote))
+	}
+	_ = noTipNote.Body.Close()
+
+	// Closing with difference_note opens tip-box discrepancy and exposes tip_box_discrepancy_id.
+	closeTip := h.req(t, http.MethodPost, "/api/v1/sales/day-closes/"+dcTipID+"/close", "mgr-a", map[string]any{
+		"difference_note": "اضافه انعام نقدی",
+	})
+	if closeTip.StatusCode != http.StatusOK {
+		t.Fatalf("close tip diff = %d, body = %s", closeTip.StatusCode, readBodyString(t, closeTip))
+	}
+	closedTip := decodeBodyMap(t, closeTip)
+	if closedTip["discrepancy_id"] != nil {
+		t.Fatalf("expected nil cash discrepancy_id when cash over_short == 0, got %v", closedTip["discrepancy_id"])
+	}
+	tipDiscID, _ := closedTip["tip_box_discrepancy_id"].(string)
+	if tipDiscID == "" {
+		t.Fatalf("expected non-empty tip_box_discrepancy_id, got %+v", closedTip)
+	}
+
+	discResp := h.req(t, http.MethodGet, "/api/v1/discrepancies/"+tipDiscID, "mgr-a", nil)
+	if discResp.StatusCode != http.StatusOK {
+		t.Fatalf("GET tip discrepancy status = %d", discResp.StatusCode)
+	}
+	discObj := decodeBodyMap(t, discResp)
+	if discObj["kind"] != "cash_over_short" || discObj["status"] != "open" || discObj["assigned_role"] != "site_manager" {
+		t.Fatalf("tip discrepancy = %+v", discObj)
+	}
+
+	// GET /day-closes/:id also returns tip_box_discrepancy_id.
+	getTip := h.req(t, http.MethodGet, "/api/v1/sales/day-closes/"+dcTipID, "mgr-a", nil)
+	if getTip.StatusCode != http.StatusOK {
+		t.Fatalf("GET dcTip status = %d", getTip.StatusCode)
+	}
+	if gotTip := decodeBodyMap(t, getTip); gotTip["tip_box_discrepancy_id"] != tipDiscID {
+		t.Fatalf("GET tip_box_discrepancy_id = %v, want %s", gotTip["tip_box_discrepancy_id"], tipDiscID)
+	}
+
+	// Reopening auto-closes tip-box discrepancy and clears difference_note & tip_box_discrepancy_id.
+	reopenTip := h.req(t, http.MethodPost, "/api/v1/sales/day-closes/"+dcTipID+"/reopen", "mgr-a", map[string]any{
+		"reason": "بازشماری انعام",
+	})
+	if reopenTip.StatusCode != http.StatusOK {
+		t.Fatalf("reopen tip dc status = %d, body = %s", reopenTip.StatusCode, readBodyString(t, reopenTip))
+	}
+	reopenedTip := decodeBodyMap(t, reopenTip)
+	if reopenedTip["tip_box_discrepancy_id"] != nil || reopenedTip["difference_note"] != nil {
+		t.Fatalf("expected cleared tip_box_discrepancy_id and difference_note on reopen, got %+v", reopenedTip)
+	}
+	discAfterReopen := decodeBodyMap(t, h.req(t, http.MethodGet, "/api/v1/discrepancies/"+tipDiscID, "mgr-a", nil))
+	if discAfterReopen["status"] != "resolved" {
+		t.Fatalf("tip discrepancy status after reopen = %v, want resolved", discAfterReopen["status"])
+	}
+
+	// Re-close with BOTH cash and tip-box differences -> opens TWO distinct discrepancies.
+	recloseBoth := h.req(t, http.MethodPost, "/api/v1/sales/day-closes/"+dcTipID+"/close", "mgr-a", map[string]any{
+		"counted_cash_minor":    740000, // -10,000 short
+		"tip_box_counted_minor": 50000,  // +5,000 over
+		"difference_note":       "مغایرت صندوق و انعام",
+	})
+	if recloseBoth.StatusCode != http.StatusOK {
+		t.Fatalf("reclose both diffs status = %d, body = %s", recloseBoth.StatusCode, readBodyString(t, recloseBoth))
+	}
+	closedBoth := decodeBodyMap(t, recloseBoth)
+	cashDisc2, _ := closedBoth["discrepancy_id"].(string)
+	tipDisc2, _ := closedBoth["tip_box_discrepancy_id"].(string)
+	if cashDisc2 == "" || tipDisc2 == "" || cashDisc2 == tipDisc2 {
+		t.Fatalf("expected two distinct discrepancy IDs, got cash=%q tip=%q", cashDisc2, tipDisc2)
+	}
+}
+
+func TestDayCloseOpenLivePreviewAndClosedArtifacts(t *testing.T) {
+	h := newDayCloseHarness(t)
+	orgCtx := tenancy.WithOrg(context.Background(), h.orgID)
+
+	bankAcc, err := h.expenseDB.InsertMoneyAccount(orgCtx, expenses.MoneyAccountInput{
+		Kind: expenses.KindBankAccount, Label: "بانک", Currency: "IRR", ActorSubject: "setup",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	cashAcc, err := h.expenseDB.InsertMoneyAccount(orgCtx, expenses.MoneyAccountInput{
+		Kind: expenses.KindCashBox, Label: "صندوق", SiteID: &h.siteA, Currency: "IRR", ActorSubject: "setup",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	tipBoxAcc, err := h.expenseDB.InsertMoneyAccount(orgCtx, expenses.MoneyAccountInput{
+		Kind: expenses.KindCashBox, Label: "انعام", SiteID: &h.siteA, IsTipBox: true, Currency: "IRR", ActorSubject: "setup",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	posAcc, err := h.expenseDB.InsertMoneyAccount(orgCtx, expenses.MoneyAccountInput{
+		Kind: expenses.KindPOSTerminal, Label: "پوز", SiteID: &h.siteA, Currency: "IRR", ActorSubject: "setup",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	mr := h.req(t, http.MethodPut, "/api/v1/sales/sites/"+h.siteA.String()+"/payment-method-accounts", "owner-1", map[string]any{
+		"mappings": []map[string]any{
+			{"payment_method": "cash", "money_account_id": cashAcc.ID},
+			{"payment_method": "card_on_pos", "money_account_id": posAcc.ID},
+		},
+	})
+	if mr.StatusCode != http.StatusOK {
+		t.Fatalf("PUT mapping status = %d", mr.StatusCode)
+	}
+	_ = mr.Body.Close()
+
+	// Seed opening cash (100,000 toman = 1,000,000 minor) and tip box opening (10,000 toman = 100,000 minor) before 2026-11-15.
+	for _, tr := range []struct {
+		to  string
+		amt string
+		at  string
+	}{
+		{cashAcc.ID, "100000", "2026-11-14T20:00:00+03:30"},
+		{tipBoxAcc.ID, "10000", "2026-11-14T20:00:00+03:30"},
+		{cashAcc.ID, "20000", "2026-11-15T12:00:00+03:30"}, // mid-day cash-in 200,000 minor
+	} {
+		r := h.req(t, http.MethodPost, "/api/v1/transfers", "owner-1", map[string]any{
+			"money_account_id": bankAcc.ID, "to_money_account_id": tr.to, "amount": tr.amt, "occurred_at": tr.at,
+		})
+		if r.StatusCode != http.StatusCreated {
+			t.Fatalf("transfer status = %d, body = %s", r.StatusCode, readBodyString(t, r))
+		}
+		_ = r.Body.Close()
+	}
+
+	// Mid-day cash-out payment: 5,000 toman = 50,000 minor.
+	catsResp := h.req(t, http.MethodGet, "/api/v1/expense-categories", "owner-1", nil)
+	var cats []map[string]any
+	_ = json.NewDecoder(catsResp.Body).Decode(&cats)
+	_ = catsResp.Body.Close()
+	var outCatID string
+	for _, cat := range cats {
+		if cat["nature"] == "operating" {
+			outCatID, _ = cat["id"].(string)
+			break
+		}
+	}
+	expResp := h.req(t, http.MethodPost, "/api/v1/entries", "owner-1", map[string]any{
+		"type": "out", "title": "یخ", "category_id": outCatID, "amount": "5000",
+		"occurred_at": "2026-11-15T14:00:00+03:30", "site_id": h.siteA.String(),
+	})
+	expID := decodeBodyMap(t, expResp)["id"].(string)
+	payResp := h.req(t, http.MethodPost, "/api/v1/payments", "owner-1", map[string]any{
+		"direction": "out", "money_account_id": cashAcc.ID, "amount": "5000",
+		"paid_at": "2026-11-15T14:00:00+03:30", "method": "cash",
+		"allocations": []map[string]any{{"entry_id": expID, "amount": "5000"}},
+	})
+	_ = payResp.Body.Close()
+
+	// Create open day close with cash + card lines and cash tips.
+	createResp := h.req(t, http.MethodPost, "/api/v1/sales/day-closes", "cashier-a", map[string]any{
+		"site_id":       h.siteA.String(),
+		"business_date": "2026-11-15",
+		"lines": []map[string]any{
+			{"payment_method": "cash", "amount_minor": 500000},
+			{"payment_method": "card_on_pos", "amount_minor": 1200000},
+		},
+		"tips": []map[string]any{
+			{"payment_method": "cash", "split_mode": "shared", "amount_minor": 40000},
+		},
+	})
+	if createResp.StatusCode != http.StatusCreated {
+		t.Fatalf("create status = %d, body = %s", createResp.StatusCode, readBodyString(t, createResp))
+	}
+	dcID := decodeBodyMap(t, createResp)["id"].(string)
+
+	// GET /day-closes/:id on open day returns live cash & tip-box preview + allowed_actions.
+	getOpen := h.req(t, http.MethodGet, "/api/v1/sales/day-closes/"+dcID, "cashier-a", nil)
+	if getOpen.StatusCode != http.StatusOK {
+		t.Fatalf("GET open status = %d", getOpen.StatusCode)
+	}
+	openDC := decodeBodyMap(t, getOpen)
+	// opening=1,000,000, cash_sales=500,000, cash_in=200,000, cash_out=50,000 => expected=1,650,000.
+	// tip_box_opening=100,000, cash_tips=40,000 => tip_box_expected=140,000.
+	for field, want := range map[string]int64{
+		"opening_cash_minor":     1000000,
+		"cash_sales_minor":       500000,
+		"cash_in_minor":          200000,
+		"cash_out_minor":         50000,
+		"expected_cash_minor":    1650000,
+		"tip_box_opening_minor":  100000,
+		"tip_box_expected_minor": 140000,
+	} {
+		raw, ok := openDC[field].(float64)
+		if !ok || int64(raw) != want {
+			t.Fatalf("open GET %s = %v (ok=%t), want %d", field, openDC[field], ok, want)
+		}
+	}
+
+	assertActions := func(dc map[string]any, want []string, label string) {
+		t.Helper()
+		raw, ok := dc["allowed_actions"].([]any)
+		if !ok {
+			t.Fatalf("%s: missing or non-array allowed_actions: %T %+v", label, dc["allowed_actions"], dc)
+		}
+		got := make([]string, len(raw))
+		for i, v := range raw {
+			got[i], _ = v.(string)
+		}
+		if len(got) != len(want) {
+			t.Fatalf("%s: allowed_actions = %v, want %v", label, got, want)
+		}
+		for i := range want {
+			if got[i] != want[i] {
+				t.Fatalf("%s: allowed_actions = %v, want %v", label, got, want)
+			}
+		}
+	}
+	assertActions(openDC, []string{"edit", "finalize"}, "cashier open")
+	acctOpen := decodeBodyMap(t, h.req(t, http.MethodGet, "/api/v1/sales/day-closes/"+dcID, "accountant-1", nil))
+	assertActions(acctOpen, []string{}, "accountant open")
+
+	// Close day close with exact counts.
+	closeResp := h.req(t, http.MethodPost, "/api/v1/sales/day-closes/"+dcID+"/close", "cashier-a", map[string]any{
+		"counted_cash_minor":    1650000,
+		"tip_box_counted_minor": 140000,
+	})
+	if closeResp.StatusCode != http.StatusOK {
+		t.Fatalf("close status = %d, body = %s", closeResp.StatusCode, readBodyString(t, closeResp))
+	}
+	closedDC := decodeBodyMap(t, closeResp)
+	assertActions(closedDC, []string{}, "cashier closed")
+
+	postedIDs, ok := closedDC["posted_entry_ids"].([]any)
+	if !ok || len(postedIDs) != 3 { // cash sales + card sales + shared cash tip
+		t.Fatalf("posted_entry_ids = %v (ok=%t), want 3 entry IDs", closedDC["posted_entry_ids"], ok)
+	}
+	vals, ok := closedDC["valuations"].([]any)
+	if !ok || len(vals) < 2 {
+		t.Fatalf("closed valuations = %v (ok=%t), want USD and GOLD_18K_GRAM", closedDC["valuations"], ok)
+	}
+
+	// Insert a much later quote; GET /day-closes/:id must preserve the closed snapshot.
+	if _, err := h.ratesStore.InsertManualQuote(orgCtx, rates.ManualQuoteInput{
+		UnitCode: "USD", RateInIRR: "9999999", QuotedAt: time.Date(2026, 11, 20, 12, 0, 0, 0, time.UTC),
+		Actor: "staff-1", Reason: "later rate change",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	mgrClosed := decodeBodyMap(t, h.req(t, http.MethodGet, "/api/v1/sales/day-closes/"+dcID, "mgr-a", nil))
+	assertActions(mgrClosed, []string{"reopen"}, "site_manager closed")
+	mgrVals := mgrClosed["valuations"].([]any)
+	var usdRate string
+	for _, rawV := range mgrVals {
+		vm := rawV.(map[string]any)
+		if vm["unit"] == "USD" {
+			usdRate, _ = vm["rate_in_irr"].(string)
+		}
+	}
+	if usdRate != "700000" {
+		t.Fatalf("closed USD valuation rate_in_irr = %q, want preserved 700000", usdRate)
+	}
+}
+
+func TestDayCloseSearchSummaryAndReadPermissions(t *testing.T) {
+	h := newDayCloseHarness(t)
+
+	// 1. /payment-methods and /channels allow sales.day_close.read (accountant & site-scoped cashier/mgr).
+	for _, subj := range []string{"accountant-1", "cashier-a", "mgr-a"} {
+		for _, ep := range []string{"/api/v1/sales/payment-methods", "/api/v1/sales/channels"} {
+			r := h.req(t, http.MethodGet, ep, subj, nil)
+			_ = r.Body.Close()
+			if r.StatusCode != http.StatusOK {
+				t.Fatalf("%s GET %s = %d, want 200", subj, ep, r.StatusCode)
+			}
+		}
+	}
+
+	// 2. Search matches site name and notes within site scope.
+	todayTehran := businessday.BusinessDate(time.Now().UTC(), businessday.DefaultCutoff)
+	prevDay1 := todayTehran.AddDays(-1).String()
+	prevDay2 := todayTehran.AddDays(-2).String()
+	prevDay3 := todayTehran.AddDays(-3).String()
+
+	createDC := func(site uuid.UUID, date, note string) string {
+		r := h.req(t, http.MethodPost, "/api/v1/sales/day-closes", "owner-1", map[string]any{
+			"site_id":       site.String(),
+			"business_date": date,
+			"notes":         note,
+			"lines":         []map[string]any{},
+		})
+		if r.StatusCode != http.StatusCreated {
+			t.Fatalf("createDC(%s, %s) = %d, body=%s", site, date, r.StatusCode, readBodyString(t, r))
+		}
+		return decodeBodyMap(t, r)["id"].(string)
+	}
+
+	dcA1 := createDC(h.siteA, prevDay1, "یادداشت ویژه آلفا")
+	_ = createDC(h.siteA, prevDay2, "روز قبل")
+	dcAClosed := createDC(h.siteA, prevDay3, "بسته شده")
+	closeResp := h.req(t, http.MethodPost, "/api/v1/sales/day-closes/"+dcAClosed+"/close", "owner-1", map[string]any{})
+	if closeResp.StatusCode != http.StatusOK {
+		t.Fatalf("close dcAClosed = %d", closeResp.StatusCode)
+	}
+	_ = closeResp.Body.Close()
+	_ = createDC(h.siteA, todayTehran.String(), "امروز باز") // today's open day close must NOT count as previous day
+	_ = createDC(h.siteB, prevDay1, "یادداشت عادی")
+
+	// Search by note (including Arabic yeh normalization).
+	searchNote := decodeBodyMap(t, h.req(t, http.MethodGet, "/api/v1/sales/day-closes?search=ويژه", "owner-1", nil))
+	if int(searchNote["total"].(float64)) != 1 {
+		t.Fatalf("search note total = %v, want 1", searchNote["total"])
+	}
+	items := searchNote["items"].([]any)
+	if items[0].(map[string]any)["id"] != dcA1 {
+		t.Fatalf("search note item id = %v, want %s", items[0].(map[string]any)["id"], dcA1)
+	}
+
+	// Search by siteB name ("شعبه دوم") with Arabic kaf/yeh normalization -> owner sees siteB row; mgr-a (siteA-only) sees 0.
+	searchSiteOwner := decodeBodyMap(t, h.req(t, http.MethodGet, "/api/v1/sales/day-closes?search=دوم", "owner-1", nil))
+	if int(searchSiteOwner["total"].(float64)) != 1 {
+		t.Fatalf("search siteB owner total = %v, want 1", searchSiteOwner["total"])
+	}
+	searchSiteMgrA := decodeBodyMap(t, h.req(t, http.MethodGet, "/api/v1/sales/day-closes?search=دوم", "mgr-a", nil))
+	if int(searchSiteMgrA["total"].(float64)) != 0 {
+		t.Fatalf("search siteB mgr-a total = %v, want 0", searchSiteMgrA["total"])
+	}
+
+	// 3. Summary endpoint: siteA has 2 unclosed previous days (prevDay1, prevDay2); siteB has 1 (prevDay1).
+	sumOwner := decodeBodyMap(t, h.req(t, http.MethodGet, "/api/v1/sales/day-closes/summary", "owner-1", nil))
+	if int(sumOwner["unclosed_previous_count"].(float64)) != 3 {
+		t.Fatalf("owner unclosed_previous_count = %v, want 3", sumOwner["unclosed_previous_count"])
+	}
+	sumOwnerSiteA := decodeBodyMap(t, h.req(t, http.MethodGet, "/api/v1/sales/day-closes/summary?site_id="+h.siteA.String(), "owner-1", nil))
+	if int(sumOwnerSiteA["unclosed_previous_count"].(float64)) != 2 {
+		t.Fatalf("owner siteA unclosed_previous_count = %v, want 2", sumOwnerSiteA["unclosed_previous_count"])
+	}
+	sumCashier := decodeBodyMap(t, h.req(t, http.MethodGet, "/api/v1/sales/day-closes/summary", "cashier-a", nil))
+	if int(sumCashier["unclosed_previous_count"].(float64)) != 2 {
+		t.Fatalf("cashier-a unclosed_previous_count = %v, want 2", sumCashier["unclosed_previous_count"])
+	}
+	forbiddenSum := h.req(t, http.MethodGet, "/api/v1/sales/day-closes/summary?site_id="+h.siteB.String(), "mgr-a", nil)
+	_ = forbiddenSum.Body.Close()
+	if forbiddenSum.StatusCode != http.StatusForbidden {
+		t.Fatalf("mgr-a summary for siteB status = %d, want 403", forbiddenSum.StatusCode)
 	}
 }

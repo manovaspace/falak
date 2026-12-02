@@ -63,16 +63,25 @@ WHERE org_id = $1
   AND ($4::date IS NULL OR business_date <= $4::date)
   AND ($5::text IS NULL OR status = $5::text)
   AND (NOT $6::boolean OR site_id = ANY(string_to_array(NULLIF($7::text, ''), ',')::uuid[]))
+  AND (
+    $8::text = ''
+    OR search_norm(COALESCE(notes, '')) LIKE '%' || search_norm($8::text) || '%'
+    OR search_norm(COALESCE(difference_note, '')) LIKE '%' || search_norm($8::text) || '%'
+    OR search_norm(COALESCE(reopen_reason, '')) LIKE '%' || search_norm($8::text) || '%'
+    OR site_id = ANY(string_to_array(NULLIF($9::text, ''), ',')::uuid[])
+  )
 `
 
 type CountDayClosesParams struct {
-	OrgID           uuid.UUID
-	SiteID          uuid.NullUUID
-	FromDate        sql.NullTime
-	ToDate          sql.NullTime
-	Status          sql.NullString
-	RestrictSites   bool
-	AllowedSitesCsv string
+	OrgID              uuid.UUID
+	SiteID             uuid.NullUUID
+	FromDate           sql.NullTime
+	ToDate             sql.NullTime
+	Status             sql.NullString
+	RestrictSites      bool
+	AllowedSitesCsv    string
+	Search             string
+	MatchingSiteIdsCsv string
 }
 
 func (q *Queries) CountDayCloses(ctx context.Context, arg CountDayClosesParams) (int64, error) {
@@ -84,6 +93,8 @@ func (q *Queries) CountDayCloses(ctx context.Context, arg CountDayClosesParams) 
 		arg.Status,
 		arg.RestrictSites,
 		arg.AllowedSitesCsv,
+		arg.Search,
+		arg.MatchingSiteIdsCsv,
 	)
 	var column_1 int64
 	err := row.Scan(&column_1)
@@ -136,7 +147,7 @@ func (q *Queries) DeleteSitePaymentMethodAccounts(ctx context.Context, arg Delet
 }
 
 const getDayClose = `-- name: GetDayClose :one
-SELECT id, org_id, site_id, business_date, status, version, notes,
+SELECT id, org_id, site_id, business_date, status, version, notes, difference_note,
        opening_cash_minor, counted_cash_minor, expected_cash_minor, over_short_minor, cash_box_id,
        tip_box_opening_minor, tip_box_counted_minor, tip_box_expected_minor, tip_box_over_short_minor, tip_box_id,
        discrepancy_id,
@@ -158,6 +169,7 @@ type GetDayCloseRow struct {
 	Status               string
 	Version              int32
 	Notes                sql.NullString
+	DifferenceNote       sql.NullString
 	OpeningCashMinor     sql.NullInt64
 	CountedCashMinor     sql.NullInt64
 	ExpectedCashMinor    sql.NullInt64
@@ -190,6 +202,7 @@ func (q *Queries) GetDayClose(ctx context.Context, arg GetDayCloseParams) (GetDa
 		&i.Status,
 		&i.Version,
 		&i.Notes,
+		&i.DifferenceNote,
 		&i.OpeningCashMinor,
 		&i.CountedCashMinor,
 		&i.ExpectedCashMinor,
@@ -220,7 +233,7 @@ INSERT INTO sales.day_closes (
   created_by_subject
 )
 VALUES ($1, $2, $3, $4, 'open', 1, $5, $6, $7, $8, $9, $10)
-RETURNING id, org_id, site_id, business_date, status, version, notes,
+RETURNING id, org_id, site_id, business_date, status, version, notes, difference_note,
           opening_cash_minor, counted_cash_minor, expected_cash_minor, over_short_minor, cash_box_id,
           tip_box_opening_minor, tip_box_counted_minor, tip_box_expected_minor, tip_box_over_short_minor, tip_box_id,
           discrepancy_id,
@@ -248,6 +261,7 @@ type InsertDayCloseRow struct {
 	Status               string
 	Version              int32
 	Notes                sql.NullString
+	DifferenceNote       sql.NullString
 	OpeningCashMinor     sql.NullInt64
 	CountedCashMinor     sql.NullInt64
 	ExpectedCashMinor    sql.NullInt64
@@ -291,6 +305,7 @@ func (q *Queries) InsertDayClose(ctx context.Context, arg InsertDayCloseParams) 
 		&i.Status,
 		&i.Version,
 		&i.Notes,
+		&i.DifferenceNote,
 		&i.OpeningCashMinor,
 		&i.CountedCashMinor,
 		&i.ExpectedCashMinor,
@@ -684,7 +699,7 @@ func (q *Queries) ListDayCloseTipsByIDs(ctx context.Context, arg ListDayCloseTip
 }
 
 const listDayCloses = `-- name: ListDayCloses :many
-SELECT id, org_id, site_id, business_date, status, version, notes,
+SELECT id, org_id, site_id, business_date, status, version, notes, difference_note,
        opening_cash_minor, counted_cash_minor, expected_cash_minor, over_short_minor, cash_box_id,
        tip_box_opening_minor, tip_box_counted_minor, tip_box_expected_minor, tip_box_over_short_minor, tip_box_id,
        discrepancy_id,
@@ -696,20 +711,29 @@ WHERE org_id = $1
   AND ($6::date IS NULL OR business_date <= $6::date)
   AND ($7::text IS NULL OR status = $7::text)
   AND (NOT $8::boolean OR site_id = ANY(string_to_array(NULLIF($9::text, ''), ',')::uuid[]))
+  AND (
+    $10::text = ''
+    OR search_norm(COALESCE(notes, '')) LIKE '%' || search_norm($10::text) || '%'
+    OR search_norm(COALESCE(difference_note, '')) LIKE '%' || search_norm($10::text) || '%'
+    OR search_norm(COALESCE(reopen_reason, '')) LIKE '%' || search_norm($10::text) || '%'
+    OR site_id = ANY(string_to_array(NULLIF($11::text, ''), ',')::uuid[])
+  )
 ORDER BY business_date DESC, created_at DESC, id DESC
 LIMIT $2 OFFSET $3
 `
 
 type ListDayClosesParams struct {
-	OrgID           uuid.UUID
-	Limit           int32
-	Offset          int32
-	SiteID          uuid.NullUUID
-	FromDate        sql.NullTime
-	ToDate          sql.NullTime
-	Status          sql.NullString
-	RestrictSites   bool
-	AllowedSitesCsv string
+	OrgID              uuid.UUID
+	Limit              int32
+	Offset             int32
+	SiteID             uuid.NullUUID
+	FromDate           sql.NullTime
+	ToDate             sql.NullTime
+	Status             sql.NullString
+	RestrictSites      bool
+	AllowedSitesCsv    string
+	Search             string
+	MatchingSiteIdsCsv string
 }
 
 type ListDayClosesRow struct {
@@ -720,6 +744,7 @@ type ListDayClosesRow struct {
 	Status               string
 	Version              int32
 	Notes                sql.NullString
+	DifferenceNote       sql.NullString
 	OpeningCashMinor     sql.NullInt64
 	CountedCashMinor     sql.NullInt64
 	ExpectedCashMinor    sql.NullInt64
@@ -752,6 +777,8 @@ func (q *Queries) ListDayCloses(ctx context.Context, arg ListDayClosesParams) ([
 		arg.Status,
 		arg.RestrictSites,
 		arg.AllowedSitesCsv,
+		arg.Search,
+		arg.MatchingSiteIdsCsv,
 	)
 	if err != nil {
 		return nil, err
@@ -768,6 +795,7 @@ func (q *Queries) ListDayCloses(ctx context.Context, arg ListDayClosesParams) ([
 			&i.Status,
 			&i.Version,
 			&i.Notes,
+			&i.DifferenceNote,
 			&i.OpeningCashMinor,
 			&i.CountedCashMinor,
 			&i.ExpectedCashMinor,
@@ -788,6 +816,50 @@ func (q *Queries) ListDayCloses(ctx context.Context, arg ListDayClosesParams) ([
 			&i.CreatedAt,
 			&i.UpdatedAt,
 		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listOpenDayClosesBeforeDateBySites = `-- name: ListOpenDayClosesBeforeDateBySites :many
+SELECT site_id, business_date
+FROM sales.day_closes
+WHERE org_id = $1
+  AND status = 'open'
+  AND site_id = ANY(string_to_array(NULLIF($2::text, ''), ',')::uuid[])
+  AND business_date < $3::date
+ORDER BY site_id ASC, business_date ASC
+`
+
+type ListOpenDayClosesBeforeDateBySitesParams struct {
+	OrgID      uuid.UUID
+	SiteIdsCsv string
+	BeforeDate time.Time
+}
+
+type ListOpenDayClosesBeforeDateBySitesRow struct {
+	SiteID       uuid.UUID
+	BusinessDate time.Time
+}
+
+func (q *Queries) ListOpenDayClosesBeforeDateBySites(ctx context.Context, arg ListOpenDayClosesBeforeDateBySitesParams) ([]ListOpenDayClosesBeforeDateBySitesRow, error) {
+	rows, err := q.db.QueryContext(ctx, listOpenDayClosesBeforeDateBySites, arg.OrgID, arg.SiteIdsCsv, arg.BeforeDate)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListOpenDayClosesBeforeDateBySitesRow
+	for rows.Next() {
+		var i ListOpenDayClosesBeforeDateBySitesRow
+		if err := rows.Scan(&i.SiteID, &i.BusinessDate); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

@@ -720,6 +720,55 @@ func (s *PostgresStore) StatusesByIDs(ctx context.Context, ids []uuid.UUID) (map
 	return out, nil
 }
 
+// DiscrepanciesBySourceRecords returns discrepancy IDs linked as source refs to
+// any of recordIDs for (module, recordType) in the caller's organization.
+func (s *PostgresStore) DiscrepanciesBySourceRecords(ctx context.Context, module, recordType string, recordIDs []uuid.UUID) ([]SourceRecordDiscrepancy, error) {
+	orgID, ok := tenancy.OrgFrom(ctx)
+	if !ok {
+		return nil, tenancy.ErrOrgRequired
+	}
+	parts := make([]string, 0, len(recordIDs))
+	seen := make(map[uuid.UUID]struct{}, len(recordIDs))
+	for _, id := range recordIDs {
+		if id == uuid.Nil {
+			continue
+		}
+		if _, dup := seen[id]; dup {
+			continue
+		}
+		seen[id] = struct{}{}
+		parts = append(parts, id.String())
+	}
+	if len(parts) == 0 {
+		return []SourceRecordDiscrepancy{}, nil
+	}
+
+	tx, err := database.BeginTx(ctx, s.db, &sql.TxOptions{ReadOnly: true})
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	rows, err := sqlcgen.New(tx).ListDiscrepanciesBySourceRecords(ctx, sqlcgen.ListDiscrepanciesBySourceRecordsParams{
+		OrgID:        orgID,
+		Module:       strings.TrimSpace(module),
+		Type:         strings.TrimSpace(recordType),
+		RecordIdsCsv: strings.Join(parts, ","),
+	})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]SourceRecordDiscrepancy, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, SourceRecordDiscrepancy{
+			DiscrepancyID:  r.ID,
+			SourceRecordID: r.SourceRecordID,
+			SourceVersion:  r.SourceVersion,
+		})
+	}
+	return out, nil
+}
+
 // List returns filtered, paginated discrepancies scoped to the caller's sites.
 func (s *PostgresStore) List(ctx context.Context, filter ListFilter) ([]Discrepancy, int, error) {
 	orgID, ok := tenancy.OrgFrom(ctx)

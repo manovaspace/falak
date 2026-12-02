@@ -147,10 +147,11 @@ func newSalesTestApp(t *testing.T, store *stubChannelStore, parties sales.PartyR
 	ms := memstore.New()
 	ms.SetRoles(orgID.String(), []authorization.RoleDef{
 		{Key: "reader", Permissions: []authorization.Permission{identity.PermSalesChannelsRead}},
+		{Key: "day_close_reader", Permissions: []authorization.Permission{identity.PermSalesDayCloseRead}},
 		{Key: "manager", Permissions: []authorization.Permission{identity.PermSalesChannelsManage}},
 		{Key: "none", Permissions: nil},
 	})
-	for _, role := range []string{"reader", "manager", "none"} {
+	for _, role := range []string{"reader", "day_close_reader", "manager", "none"} {
 		ms.SetAssignments(orgID.String(), role, []authorization.Assignment{
 			{OrgID: orgID.String(), Subject: role, RoleKey: role},
 		})
@@ -342,8 +343,8 @@ func TestSalesChannelPermissions(t *testing.T) {
 	store := &stubChannelStore{channels: map[uuid.UUID]sales.Channel{}}
 	app := newSalesTestApp(t, store, stubPartyReader{})
 
-	// Reader can read channels & payment methods (and manager gets read via implies).
-	for _, subj := range []string{"reader", "manager"} {
+	// Reader and day_close_reader can read channels & payment methods (and manager gets read via implies).
+	for _, subj := range []string{"reader", "day_close_reader", "manager"} {
 		resp := doSalesReq(t, app, http.MethodGet, "/api/v1/sales/channels", subj, nil)
 		_ = resp.Body.Close()
 		if resp.StatusCode != http.StatusOK {
