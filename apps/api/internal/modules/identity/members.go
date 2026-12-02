@@ -53,6 +53,8 @@ type MembersHandler struct {
 	Sites SiteValidator
 	// ScopeContainment resolves location->site containment when delegating scoped invites/suspends.
 	ScopeContainment ScopeContainmentLookup
+	// Offboarding collects remaining open items recorded in iam_audit when suspending or removing members.
+	Offboarding OffboardingPorts
 	// TenantURLTemplate is TENANT_URL_TEMPLATE, for example
 	// https://{slug}.falak.demo.manova.space. When set, a new invitation sends
 	// accept_url = template + "/invite" and Orbit Auth replaces {slug}. Empty
@@ -678,20 +680,13 @@ func (h MembersHandler) setTier(c fiber.Ctx) error {
 
 // suspend suspends one membership without deleting it.
 func (h MembersHandler) suspend(c fiber.Ctx) error {
-	principal, subject, err := memberTarget(c)
-	if err != nil {
-		return middleware.RespondFailure(c, err)
-	}
-	if err := h.requireMemberSuspensionDelegation(c, subject, true); err != nil {
-		return middleware.RespondFailure(c, err)
-	}
-	var result struct {
-		Status string `json:"status"`
-	}
-	if err := h.gatewayCall(c, http.MethodPost, orgMembersPath(principal.OrgID, subject, "suspend"), nil, &result); err != nil {
-		return middleware.RespondFailure(c, err)
-	}
-	return c.JSON(fiber.Map{"subject": subject, "status": result.Status})
+	return h.transitionMemberLifecycle(
+		c,
+		http.MethodPost,
+		func(orgID uuid.UUID, subject string) string { return orgMembersPath(orgID, subject, "suspend") },
+		AuditActionMemberSuspended,
+		false,
+	)
 }
 
 // reactivate lifts a suspension. The gateway owns the rules and answers the
@@ -713,7 +708,76 @@ func (h MembersHandler) reactivate(c fiber.Ctx) error {
 	return c.JSON(fiber.Map{"subject": subject, "status": result.Status})
 }
 
+func parseOptionalLifecycleReason(c fiber.Ctx, allowQuery bool) (string, error) {
+	rawBody := strings.TrimSpace(string(c.Body()))
+	var reason string
+	if rawBody != "" {
+		var body struct {
+			Reason string `json:"reason"`
+		}
+		if err := json.Unmarshal([]byte(rawBody), &body); err != nil {
+			return "", apierr.New(fiber.StatusBadRequest, apierr.InvalidBody, "invalid JSON request body")
+		}
+		reason = body.Reason
+	}
+	if strings.TrimSpace(reason) == "" && allowQuery {
+		reason = c.Query("reason")
+	}
+	return normalizeAuditReason(reason, false)
+}
+
+func (h MembersHandler) transitionMemberLifecycle(
+	c fiber.Ctx,
+	method string,
+	pathFn func(uuid.UUID, string) string,
+	auditAction string,
+	allowReasonQuery bool,
+) error {
+	principal, subject, err := memberTarget(c)
+	if err != nil {
+		return middleware.RespondFailure(c, err)
+	}
+	reason, err := parseOptionalLifecycleReason(c, allowReasonQuery)
+	if err != nil {
+		return middleware.RespondFailure(c, err)
+	}
+	if err := h.requireMemberSuspensionDelegation(c, subject, true); err != nil {
+		return middleware.RespondFailure(c, err)
+	}
+	openItems, err := collectOffboardingChecklist(c.Context(), subject, h.Parties, h.Offboarding)
+	if err != nil {
+		return middleware.RespondFailure(c, apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to collect member offboarding items"))
+	}
+	var result struct {
+		Status string `json:"status"`
+	}
+	if err := h.gatewayCall(c, method, pathFn(principal.OrgID, subject), nil, &result); err != nil {
+		return middleware.RespondFailure(c, err)
+	}
+	if auditStore, ok := h.Store.(MemberAuditStore); ok {
+		if err := auditStore.RecordMemberLifecycleAudit(
+			c.Context(),
+			principal.Subject,
+			auditAction,
+			subject,
+			map[string]any{
+				"subject":    subject,
+				"status":     result.Status,
+				"open_items": openItems,
+			},
+			reason,
+		); err != nil {
+			return middleware.RespondFailure(c, apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to record member lifecycle audit"))
+		}
+	}
+	return c.JSON(fiber.Map{"subject": subject, "status": result.Status})
+}
+
 func (h MembersHandler) requireMemberSuspensionDelegation(c fiber.Ctx, subject string, checkLastOwner bool) error {
+	return h.repo().requireMemberSuspensionDelegation(c, subject, checkLastOwner)
+}
+
+func (r Repository) requireMemberSuspensionDelegation(c fiber.Ctx, subject string, checkLastOwner bool) error {
 	var allSites bool
 	if CheckerFromCtx(c) != nil {
 		var allowedSites []string
@@ -732,12 +796,12 @@ func (h MembersHandler) requireMemberSuspensionDelegation(c fiber.Ctx, subject s
 		}
 	}
 
-	targetAssignments, err := h.Store.ListRoleAssignmentEntries(c.Context(), subject)
+	targetAssignments, err := r.Store.ListRoleAssignmentEntries(c.Context(), subject)
 	if err != nil {
 		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to load member assignments")
 	}
 	if checkLastOwner && hasOrgWideOwnerEntry(targetAssignments) {
-		if guard, ok := h.Store.(interface {
+		if guard, ok := r.Store.(interface {
 			CheckNotLastOwner(context.Context, string) error
 		}); ok {
 			if err := guard.CheckNotLastOwner(c.Context(), subject); err != nil {
@@ -754,11 +818,10 @@ func (h MembersHandler) requireMemberSuspensionDelegation(c fiber.Ctx, subject s
 		}
 		return nil
 	}
-	roles, err := h.Store.ListRoleDefinitions(c.Context())
+	roles, err := r.Store.ListRoleDefinitions(c.Context())
 	if err != nil {
 		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to load roles")
 	}
-	repo := h.repo()
 	for _, entry := range targetAssignments {
 		var entryScopes []authorization.Scope
 		if entry.ScopeType != "" {
@@ -770,7 +833,7 @@ func (h MembersHandler) requireMemberSuspensionDelegation(c fiber.Ctx, subject s
 		if !HasPermissionOn(c, PermIAMAssignmentsManage, entryScopes...) {
 			return forbiddenFixable("insufficient permission to manage member on this scope", []string{"owner", "admin"})
 		}
-		if err := repo.requireCanGrant(c, roles, entry.Role, entry.ScopeType, entry.ScopeID); err != nil {
+		if err := r.requireCanGrant(c, roles, entry.Role, entry.ScopeType, entry.ScopeID); err != nil {
 			return err
 		}
 		if err := requirePrivilegedGrant(c, roles, entry.Role); err != nil {
@@ -783,17 +846,13 @@ func (h MembersHandler) requireMemberSuspensionDelegation(c fiber.Ctx, subject s
 // remove deletes one membership. Falak role grants of the member are revoked by
 // the provisioning consumer of auth.membership.removed.
 func (h MembersHandler) remove(c fiber.Ctx) error {
-	principal, subject, err := memberTarget(c)
-	if err != nil {
-		return middleware.RespondFailure(c, err)
-	}
-	var result struct {
-		Status string `json:"status"`
-	}
-	if err := h.gatewayCall(c, http.MethodDelete, orgMembersPath(principal.OrgID, subject), nil, &result); err != nil {
-		return middleware.RespondFailure(c, err)
-	}
-	return c.JSON(fiber.Map{"subject": subject, "status": result.Status})
+	return h.transitionMemberLifecycle(
+		c,
+		http.MethodDelete,
+		func(orgID uuid.UUID, subject string) string { return orgMembersPath(orgID, subject) },
+		AuditActionMemberRemoved,
+		true,
+	)
 }
 
 // gatewayCall sends one authorized request to Orbit Auth and decodes a 2xx body

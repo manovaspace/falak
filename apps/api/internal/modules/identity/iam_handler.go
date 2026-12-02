@@ -35,6 +35,8 @@ func RegisterIAM(app fiber.Router, authenticator Authenticator, repository Repos
 	iam.Patch("/assignments/:id", authenticator.MiddlewareAnyScopedAcrossSites(nil, PermIAMAssignmentsManage), repository.UpdateRoleAssignment)
 	iam.Delete("/assignments/:id", authenticator.MiddlewareAnyScopedAcrossSites(nil, PermIAMAssignmentsManage), repository.DeleteRoleAssignment)
 	iam.Put("/members/:subject/display-name", authenticator.Middleware(PermIAMAssignmentsManage), repository.UpdateAccountDisplayName)
+	iam.Get("/members/:subject/offboarding", authenticator.MiddlewareAnyScopedAcrossSites(nil, PermIAMMembersSuspend), repository.GetOffboarding)
+	iam.Post("/members/:subject/offboarding/handover", authenticator.MiddlewareAnyScopedAcrossSites(nil, PermIAMMembersSuspend), repository.HandoverOffboarding)
 	iam.Get("/audit", authenticator.Middleware(PermIAMAuditRead), repository.ListAudit)
 	iam.Get("/access-requests", authenticator.MiddlewareAnyScopedAcrossSites(nil, PermIAMAssignmentsManage), repository.ListAccessRequests)
 	app.Post("/me/access-requests", authenticator.Middleware(""), repository.CreateAccessRequest)

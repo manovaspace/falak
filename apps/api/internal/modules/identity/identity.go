@@ -191,6 +191,13 @@ type Repository struct {
 	// Notifier delivers access-request notifications through the notifications
 	// module port without coupling identity to notifications SQL (ADR-052).
 	Notifier AccessRequestNotifier
+	// Parties resolves member subjects to party IDs for offboarding petty-cash custody checks.
+	Parties PartyLinker
+	// Offboarding collects and hands over open member responsibilities across modules (ADR-052).
+	Offboarding OffboardingPorts
+	// Authorizer evaluates whether a handover target member holds the required
+	// scoped permission before items are transferred.
+	Authorizer authorization.Authorizer
 	// Evaluator is the legacy static evaluator. The scoped Authorizer is the
 	// path route checks use; the evaluator remains for the session response
 	// and for callers that have not been rewired yet.
