@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"strconv"
 	"time"
 
 	"github.com/gofiber/fiber/v3"
@@ -19,6 +20,7 @@ import (
 	"github.com/manovaspace/falak/apps/api/internal/modules/notifications"
 	"github.com/manovaspace/falak/apps/api/internal/modules/parties"
 	"github.com/manovaspace/falak/apps/api/internal/modules/people"
+	"github.com/manovaspace/falak/apps/api/internal/modules/reports"
 	"github.com/manovaspace/falak/apps/api/internal/modules/sales"
 	"github.com/manovaspace/falak/apps/api/internal/modules/staff"
 	"github.com/manovaspace/falak/apps/api/internal/modules/structure"
@@ -149,6 +151,7 @@ func Register(app *fiber.App, dependencies RouteDependencies) {
 	RegisterSales(app, dependencies)
 	RegisterDiscrepancies(app, dependencies)
 	RegisterNotifications(app, dependencies)
+	RegisterReports(app, dependencies)
 	RegisterModules(app, dependencies)
 	RegisterStaff(app, dependencies)
 }
@@ -858,6 +861,7 @@ func (p salesPartyPort) PartyNames(ctx context.Context, ids []uuid.UUID) (map[uu
 	return p.store.PartyNames(ctx, ids)
 }
 
+// paymentMethodPort adapts expenses' closed payment methods to sales.
 type paymentMethodPort struct{}
 
 func (paymentMethodPort) PaymentMethods() []sales.PaymentMethod {
@@ -871,6 +875,193 @@ func (paymentMethodPort) PaymentMethods() []sales.PaymentMethod {
 		}
 	}
 	return out
+}
+
+var reportsRoutePrefixes = []string{"/api/v1/reports"}
+
+// RegisterReports mounts /api/v1/reports endpoints, gated by the finance
+// entitlement and reading finance, sales (when present), and structure through
+// Go ports (ADR-052).
+func RegisterReports(app *fiber.App, dependencies RouteDependencies) {
+	app.Use(reportsRoutePrefixes,
+		dependencies.Authenticator.Middleware(""),
+		entitlements.RequireModule(dependencies.Entitlements, entitlements.ModuleFinance),
+		entitlements.RequireWritableSubscription(dependencies.Subscriptions),
+	)
+	var financeReader reports.FinanceReader
+	if rs, ok := dependencies.ExpenseStore.(reportFinanceReader); ok {
+		financeReader = reportFinancePort{store: rs}
+	}
+	var salesReader reports.SalesReader
+	if rs, ok := dependencies.SalesStore.(reportSalesReader); ok {
+		salesReader = reportSalesPort{store: rs}
+	}
+	var structureReader reports.StructureReader
+	if dependencies.StructureStore != nil {
+		structureReader = reportStructurePort{store: dependencies.StructureStore}
+	}
+	v1 := app.Group("/api/v1")
+	reports.Handler{
+		Finance:      financeReader,
+		Sales:        salesReader,
+		Structure:    structureReader,
+		Entitlements: dependencies.Entitlements,
+		Auth:         dependencies.Authenticator,
+	}.RegisterRoutes(v1)
+}
+
+type reportFinanceReader interface {
+	ListReportEntries(ctx context.Context, filter expenses.ReportEntryFilter) ([]expenses.ReportEntry, error)
+	ListMoneyAccountBalances(ctx context.Context, at *time.Time) ([]expenses.ReportMoneyAccount, error)
+	ListReportValuationUnits(ctx context.Context) ([]expenses.ReportValuationUnit, error)
+}
+
+type reportFinancePort struct{ store reportFinanceReader }
+
+func (p reportFinancePort) ListReportEntries(ctx context.Context, filter reports.FinanceEntryFilter) ([]reports.EntryRecord, error) {
+	rows, err := p.store.ListReportEntries(ctx, expenses.ReportEntryFilter{
+		From: filter.From,
+		To:   filter.To,
+	})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]reports.EntryRecord, len(rows))
+	for i, r := range rows {
+		allocs := make([]reports.EntryAllocation, len(r.Allocations))
+		for j, a := range r.Allocations {
+			allocs[j] = reports.EntryAllocation{SiteID: a.SiteID, BasisPoints: a.BasisPoints}
+		}
+		vals := make([]reports.EntryValuation, len(r.Valuations))
+		for j, v := range r.Valuations {
+			vals[j] = reports.EntryValuation{
+				UnitCode:         v.UnitCode,
+				EquivalentAmount: v.EquivalentAmount,
+				IsStale:          v.IsStale,
+				Missing:          v.Missing,
+			}
+		}
+		out[i] = reports.EntryRecord{
+			ID:                r.ID,
+			Type:              r.Type,
+			ReversesEntryType: r.ReversesEntryType,
+			CategoryID:        r.CategoryID,
+			CategorySlug:      r.CategorySlug,
+			CategoryNameFA:    r.CategoryNameFA,
+			CategoryNameEN:    r.CategoryNameEN,
+			StandardCode:      r.StandardCode,
+			Nature:            r.Nature,
+			AmountMinorUnits:  r.AmountMinorUnits,
+			OccurredAt:        r.OccurredAt,
+			SiteID:            r.SiteID,
+			FromAccountSiteID: r.FromAccountSiteID,
+			ToAccountSiteID:   r.ToAccountSiteID,
+			Allocations:       allocs,
+			PersonPartyID:     r.PersonPartyID,
+			PersonName:        r.PersonName,
+			SourceModule:      r.SourceModule,
+			Extras:            r.Extras,
+			RecordedBySubject: r.RecordedBySubject,
+			RecordedByName:    r.RecordedByName,
+			Valuations:        vals,
+		}
+	}
+	return out, nil
+}
+
+func (p reportFinancePort) ListMoneyAccountBalances(ctx context.Context, at *time.Time) ([]reports.MoneyAccountBalance, error) {
+	rows, err := p.store.ListMoneyAccountBalances(ctx, at)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]reports.MoneyAccountBalance, len(rows))
+	for i, r := range rows {
+		out[i] = reports.MoneyAccountBalance{
+			AccountID:               r.AccountID,
+			Kind:                    r.Kind,
+			Label:                   r.Label,
+			SiteID:                  r.SiteID,
+			Currency:                r.Currency,
+			IsTipBox:                r.IsTipBox,
+			IsActive:                r.IsActive,
+			BalanceMinorUnits:       r.BalanceMinorUnits,
+			LastReconciledAt:        r.LastReconciledAt,
+			LastReconciledDiffMinor: r.LastReconciledDiffMinor,
+		}
+	}
+	return out, nil
+}
+
+func (p reportFinancePort) ListValuationUnits(ctx context.Context) ([]reports.ValuationUnit, error) {
+	rows, err := p.store.ListReportValuationUnits(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]reports.ValuationUnit, len(rows))
+	for i, r := range rows {
+		out[i] = reports.ValuationUnit{
+			Code:     r.Code,
+			Name:     r.Name,
+			Kind:     r.Kind,
+			Decimals: r.Decimals,
+		}
+	}
+	return out, nil
+}
+
+type reportSalesReader interface {
+	SummarizeDayClosesForReports(ctx context.Context, filter sales.ReportDayCloseFilter) (*sales.ReportDayCloseSummary, error)
+}
+
+type reportSalesPort struct{ store reportSalesReader }
+
+func (p reportSalesPort) SummarizeDayCloses(ctx context.Context, filter reports.SalesDayCloseFilter) (*reports.SalesDayCloseSummary, error) {
+	res, err := p.store.SummarizeDayClosesForReports(ctx, sales.ReportDayCloseFilter{
+		From:   filter.From,
+		To:     filter.To,
+		SiteID: filter.SiteID,
+		SiteScope: sales.SiteScopeFilter{
+			Restrict: filter.SiteScope.Restrict,
+			SiteIDs:  filter.SiteScope.SiteIDs,
+		},
+	})
+	if err != nil || res == nil {
+		return nil, err
+	}
+	channels := make([]reports.DayCloseChannelTotal, len(res.ByChannel))
+	for i, ch := range res.ByChannel {
+		channels[i] = reports.DayCloseChannelTotal{
+			ChannelID:   ch.ChannelID,
+			ChannelName: ch.ChannelName,
+			ChannelKind: ch.ChannelKind,
+			AmountMinor: ch.AmountMinor,
+			OrderCount:  ch.OrderCount,
+		}
+	}
+	return &reports.SalesDayCloseSummary{
+		ClosedCount:    res.ClosedCount,
+		OpenCount:      res.OpenCount,
+		OpenTotalMinor: strconv.FormatInt(res.OpenTotalMinor, 10),
+		ByChannel:      channels,
+	}, nil
+}
+
+type reportStructurePort struct{ store structure.Store }
+
+func (p reportStructurePort) ListSites(ctx context.Context) ([]reports.SiteInfo, error) {
+	rows, err := p.store.ListSites(ctx, true)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]reports.SiteInfo, len(rows))
+	for i, s := range rows {
+		out[i] = reports.SiteInfo{
+			ID:     s.ID,
+			Name:   s.Name,
+			Active: s.Active,
+		}
+	}
+	return out, nil
 }
 
 // brandingProvider adapts the branding store to the identity session response
