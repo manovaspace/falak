@@ -971,3 +971,63 @@ func TestMoneyAccountAllowedActionsPerRole(t *testing.T) {
 		})
 	}
 }
+
+func TestMoneyAccountTipBoxOmitsReconcileAllowedAction(t *testing.T) {
+	env := newAllowedActionsTestEnv(t)
+	orgCtx := tenancy.WithOrg(context.Background(), testutil.OrgID)
+
+	tipBox, err := env.store.InsertMoneyAccount(orgCtx, MoneyAccountInput{
+		Kind: KindCashBox, Label: "صندوق انعام شعبه اول", SiteID: &env.siteA, IsTipBox: true, Currency: "IRR", ActorSubject: "setup",
+	})
+	if err != nil {
+		t.Fatalf("create tipBox: %v", err)
+	}
+
+	roleExpectations := []struct {
+		role        string
+		wantActions []string
+	}{
+		{role: "owner", wantActions: []string{"edit"}},
+		{role: "admin", wantActions: []string{"edit"}},
+		{role: "site_manager", wantActions: []string{}},
+		{role: "accountant", wantActions: []string{}},
+		{role: "reader", wantActions: []string{}},
+	}
+
+	for _, tc := range roleExpectations {
+		t.Run("tip_box_"+tc.role, func(t *testing.T) {
+			getRes := env.req(t, tc.role, http.MethodGet, "/api/v1/money-accounts/"+tipBox.ID, "", "")
+			if getRes.StatusCode != http.StatusOK {
+				_ = getRes.Body.Close()
+				t.Fatalf("%s GET tip-box = %d, want 200", tc.role, getRes.StatusCode)
+			}
+			got := assertAllowedActionsField(t, decodeRawJSONMap(t, getRes))
+			if slices.Contains(got, "reconcile") {
+				t.Fatalf("%s tip-box allowed_actions = %v, must omit reconcile", tc.role, got)
+			}
+			if !slices.Equal(sortedCopy(got), sortedCopy(tc.wantActions)) {
+				t.Fatalf("%s tip-box allowed_actions = %v, want %v", tc.role, got, tc.wantActions)
+			}
+
+			listRes := env.req(t, tc.role, http.MethodGet, "/api/v1/money-accounts?is_tip_box=true", "", "")
+			defer func() { _ = listRes.Body.Close() }()
+			var items []map[string]json.RawMessage
+			_ = json.NewDecoder(listRes.Body).Decode(&items)
+			var found bool
+			for _, it := range items {
+				var id string
+				_ = json.Unmarshal(it["id"], &id)
+				if id == tipBox.ID {
+					found = true
+					la := assertAllowedActionsField(t, it)
+					if slices.Contains(la, "reconcile") || !slices.Equal(sortedCopy(la), sortedCopy(tc.wantActions)) {
+						t.Fatalf("%s tip-box list allowed_actions = %v, want %v", tc.role, la, tc.wantActions)
+					}
+				}
+			}
+			if !found {
+				t.Fatalf("%s tip-box %s missing from list", tc.role, tipBox.ID)
+			}
+		})
+	}
+}

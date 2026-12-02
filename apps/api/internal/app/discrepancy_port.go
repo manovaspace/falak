@@ -46,6 +46,21 @@ func (p expenseDiscrepancyPort) CloseBySourceTx(ctx context.Context, tx *sql.Tx,
 	return p.port.CloseBySourceTx(ctx, tx, source, closingRef, actor, note)
 }
 
+func (p expenseDiscrepancyPort) ReconciliationDiscrepancyStatuses(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]expenses.ReconciliationDiscrepancyStatus, error) {
+	raw, err := p.port.StatusesByIDs(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[uuid.UUID]expenses.ReconciliationDiscrepancyStatus, len(raw))
+	for id, st := range raw {
+		out[id] = expenses.ReconciliationDiscrepancyStatus{
+			Status:         string(st.Status),
+			ResolutionKind: st.ResolutionKind,
+		}
+	}
+	return out, nil
+}
+
 type salesDiscrepancyPort struct{ port discrepancies.Port }
 
 // newSalesDiscrepancyPort adapts discrepancies.Port to sales.DiscrepancyWriter

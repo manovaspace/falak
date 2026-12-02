@@ -871,7 +871,7 @@ paths:
           schema: { type: boolean }
         - name: not_reconciled_days
           in: query
-          description: Filter accounts never reconciled or last reconciled more than N days ago.
+          description: Filter accounts never reconciled or last reconciled at least N Asia/Tehran calendar days ago.
           schema: { type: integer, minimum: 0 }
         - name: sort
           in: query
@@ -4271,6 +4271,7 @@ paths:
         "400": { $ref: "#/components/responses/ApiError", description: Missing counted_balance_minor or missing reason when difference != 0 }
         "403": { $ref: "#/components/responses/ApiError", description: Insufficient permission or closed period }
         "404": { $ref: "#/components/responses/ApiError", description: Money account not found }
+        "409": { $ref: "#/components/responses/ApiError", description: Tip-box account cannot be reconciled outside day close }
   /api/v1/finance/money-accounts/{id}/reconciliations:
     parameters:
       - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
@@ -4308,6 +4309,7 @@ paths:
         "400": { $ref: "#/components/responses/ApiError", description: Missing counted_balance_minor or missing reason when difference != 0 }
         "403": { $ref: "#/components/responses/ApiError", description: Insufficient permission or closed period }
         "404": { $ref: "#/components/responses/ApiError", description: Money account not found }
+        "409": { $ref: "#/components/responses/ApiError", description: Tip-box account cannot be reconciled outside day close }
   /api/v1/me/capabilities:
     get:
       operationId: getMyCapabilities
@@ -5272,7 +5274,7 @@ components:
             module_not_in_plan, money_account_currency_locked, money_account_holder_party_required,
             money_account_invalid_currency, money_account_invalid_field, money_account_invalid_kind,
             money_account_kind_locked, money_account_not_found, money_account_site_required,
-            money_account_tip_box_exists, money_account_tip_box_invalid, name_required, no_password_identifier, no_subscription, not_found, not_owner,
+            money_account_tip_box_exists, money_account_tip_box_invalid, money_account_tip_box_reconcile_forbidden, name_required, no_password_identifier, no_subscription, not_found, not_owner,
             note_too_long, optional_field_required, org_id_required, org_not_provisioned, org_required,
             org_suspended, owner_contact_invalid, party_already_linked, party_engagement_not_found,
             party_invalid_engagement_type, party_invalid_kind, party_invalid_payment_kind, party_invalid_role,
@@ -7537,7 +7539,6 @@ components:
       properties:
         counted_balance_minor: { type: integer, format: int64 }
         reason: { type: [string, "null"], maxLength: 500 }
-        reconciled_at: { type: [string, "null"], format: date-time }
     Reconciliation:
       type: object
       required:
@@ -7562,6 +7563,8 @@ components:
         reconciled_by_name: { type: string }
         resulting_entry_id: { type: [string, "null"], format: uuid }
         discrepancy_id: { type: [string, "null"], format: uuid }
+        discrepancy_status: { type: [string, "null"], enum: [open, resolved, dismissed, null] }
+        discrepancy_resolution_kind: { type: [string, "null"] }
         created_at: { type: string, format: date-time }
     ReconciliationPage:
       allOf:

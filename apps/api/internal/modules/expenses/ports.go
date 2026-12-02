@@ -151,10 +151,23 @@ type ReconciliationDiscrepancyInput struct {
 	DetectedAt       time.Time
 }
 
+// ReconciliationDiscrepancyStatus exposes only the lifecycle status and
+// resolution kind of a linked discrepancy across module boundaries (ADR-052).
+type ReconciliationDiscrepancyStatus struct {
+	Status         string
+	ResolutionKind *string
+}
+
 // DiscrepancyWriter opens and self-closes cross-module discrepancy records
 // inside the caller's SQL transaction without touching discrepancies.* tables
 // directly (ADR-052, ADR-084).
 type DiscrepancyWriter interface {
 	OpenReconciliationDiscrepancyTx(ctx context.Context, tx *sql.Tx, input ReconciliationDiscrepancyInput) (uuid.UUID, error)
 	CloseBySourceTx(ctx context.Context, tx *sql.Tx, source, closingRef refs.Ref, actor, note string) (int, error)
+}
+
+// DiscrepancyStatusReader resolves linked discrepancy statuses across the
+// discrepancies port without exposing unpermitted discrepancy details (ADR-052).
+type DiscrepancyStatusReader interface {
+	ReconciliationDiscrepancyStatuses(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]ReconciliationDiscrepancyStatus, error)
 }

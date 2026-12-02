@@ -406,6 +406,7 @@ type Store interface {
 	// Money accounts evolve accounts with typed kinds, site scoping, party
 	// ownership, immutability, and before/after audit logging.
 	MoneyAccounts(ctx context.Context, filter MoneyAccountListFilter) ([]MoneyAccount, error)
+	CountMoneyAccounts(ctx context.Context, filter MoneyAccountListFilter) (int, error)
 	MoneyAccount(ctx context.Context, id uuid.UUID) (MoneyAccount, error)
 	InsertMoneyAccount(ctx context.Context, input MoneyAccountInput) (MoneyAccount, error)
 	UpdateMoneyAccount(ctx context.Context, id uuid.UUID, patch MoneyAccountPatch) (MoneyAccount, error)
@@ -448,6 +449,7 @@ var (
 	ErrMoneyAccountHolderPartyRequired    = errors.New("holder_party_id is required for this money account kind")
 	ErrMoneyAccountTipBoxInvalid          = errors.New("is_tip_box is only valid for cash_box accounts")
 	ErrMoneyAccountTipBoxExists           = errors.New("an active tip box already exists for this site")
+	ErrReconciliationTipBoxForbidden      = errors.New("tip-box accounts are reconciled only through day close")
 	ErrReconciliationReasonRequired       = errors.New("reason is required when counted balance differs from system balance")
 	ErrReconciliationReasonTooLong        = errors.New("reason must be at most 1000 characters")
 	ErrProviderNotFound                   = errors.New("provider not found")
@@ -594,6 +596,10 @@ type MoneyAccount struct {
 	AllowedActions          []string         `json:"allowed_actions"`
 }
 
+// DefaultStaleReconciledDays is the default threshold (decisions item 17) for
+// surfacing unreconciled non-tip-box money accounts in the needs-attention strip.
+const DefaultStaleReconciledDays = 7
+
 // MoneyAccountListFilter narrows money accounts by site scope, kind, tip box,
 // active flag, unreconciled staleness, sort order, and normalized search text.
 type MoneyAccountListFilter struct {
@@ -603,24 +609,27 @@ type MoneyAccountListFilter struct {
 	SiteID            *uuid.UUID
 	IsTipBox          *bool
 	NotReconciledDays *int
+	AsOf              *time.Time
 	Sort              string
 	SiteScope         SiteScopeFilter
 }
 
 // Reconciliation represents a counted-balance check against a money account.
 type Reconciliation struct {
-	ID                  string    `json:"id"`
-	MoneyAccountID      string    `json:"money_account_id"`
-	CountedBalanceMinor int64     `json:"counted_balance_minor"`
-	SystemBalanceMinor  int64     `json:"system_balance_minor"`
-	DifferenceMinor     int64     `json:"difference_minor"`
-	Reason              *string   `json:"reason,omitempty"`
-	ReconciledAt        time.Time `json:"reconciled_at"`
-	ReconciledBySubject string    `json:"reconciled_by_subject"`
-	ReconciledByName    string    `json:"reconciled_by_name"`
-	ResultingEntryID    *string   `json:"resulting_entry_id,omitempty"`
-	DiscrepancyID       *string   `json:"discrepancy_id,omitempty"`
-	CreatedAt           time.Time `json:"created_at"`
+	ID                        string    `json:"id"`
+	MoneyAccountID            string    `json:"money_account_id"`
+	CountedBalanceMinor       int64     `json:"counted_balance_minor"`
+	SystemBalanceMinor        int64     `json:"system_balance_minor"`
+	DifferenceMinor           int64     `json:"difference_minor"`
+	Reason                    *string   `json:"reason,omitempty"`
+	ReconciledAt              time.Time `json:"reconciled_at"`
+	ReconciledBySubject       string    `json:"reconciled_by_subject"`
+	ReconciledByName          string    `json:"reconciled_by_name"`
+	ResultingEntryID          *string   `json:"resulting_entry_id,omitempty"`
+	DiscrepancyID             *string   `json:"discrepancy_id,omitempty"`
+	DiscrepancyStatus         *string   `json:"discrepancy_status,omitempty"`
+	DiscrepancyResolutionKind *string   `json:"discrepancy_resolution_kind,omitempty"`
+	CreatedAt                 time.Time `json:"created_at"`
 }
 
 // ReconcileMoneyAccountInput records a counted balance on a money account.
@@ -628,7 +637,6 @@ type ReconcileMoneyAccountInput struct {
 	MoneyAccountID      uuid.UUID
 	CountedBalanceMinor int64
 	Reason              *string
-	ReconciledAt        time.Time
 	ActorSubject        string
 }
 

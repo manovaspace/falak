@@ -153,7 +153,8 @@ WHERE org_id=$1
   AND (sqlc.narg(is_tip_box)::boolean IS NULL OR is_tip_box = sqlc.narg(is_tip_box)::boolean)
   AND (sqlc.narg(not_reconciled_days)::int IS NULL
        OR last_reconciled_at IS NULL
-       OR last_reconciled_at < now() - make_interval(days => sqlc.narg(not_reconciled_days)::int))
+       OR ((COALESCE(sqlc.narg(as_of)::timestamptz, now()) AT TIME ZONE 'Asia/Tehran')::date
+           - (last_reconciled_at AT TIME ZONE 'Asia/Tehran')::date) >= sqlc.narg(not_reconciled_days)::int)
   AND (NOT sqlc.arg(restrict_sites)::boolean OR site_id = ANY(string_to_array(NULLIF(sqlc.arg(allowed_sites_csv)::text, ''), ',')::uuid[]))
   AND (sqlc.arg(search)::text = ''
        OR search_norm(label) LIKE '%' || search_norm(sqlc.arg(search)::text) || '%'
@@ -165,6 +166,29 @@ WHERE org_id=$1
        OR search_norm(COALESCE(iban, '')) LIKE '%' || search_norm(sqlc.arg(search)::text) || '%'
        OR search_norm(COALESCE(card_number, '')) LIKE '%' || search_norm(sqlc.arg(search)::text) || '%')
 ORDER BY CASE WHEN sqlc.arg(sort_oldest_reconciled)::boolean THEN last_reconciled_at END ASC NULLS FIRST, label ASC, id ASC;
+
+-- name: CountMoneyAccounts :one
+SELECT count(*)::int
+FROM expenses.accounts
+WHERE org_id=$1
+  AND (sqlc.arg(include_inactive)::boolean OR is_active)
+  AND (sqlc.narg(kind)::text IS NULL OR kind = sqlc.narg(kind)::text)
+  AND (sqlc.narg(site_id)::uuid IS NULL OR site_id = sqlc.narg(site_id)::uuid)
+  AND (sqlc.narg(is_tip_box)::boolean IS NULL OR is_tip_box = sqlc.narg(is_tip_box)::boolean)
+  AND (sqlc.narg(not_reconciled_days)::int IS NULL
+       OR last_reconciled_at IS NULL
+       OR ((COALESCE(sqlc.narg(as_of)::timestamptz, now()) AT TIME ZONE 'Asia/Tehran')::date
+           - (last_reconciled_at AT TIME ZONE 'Asia/Tehran')::date) >= sqlc.narg(not_reconciled_days)::int)
+  AND (NOT sqlc.arg(restrict_sites)::boolean OR site_id = ANY(string_to_array(NULLIF(sqlc.arg(allowed_sites_csv)::text, ''), ',')::uuid[]))
+  AND (sqlc.arg(search)::text = ''
+       OR search_norm(label) LIKE '%' || search_norm(sqlc.arg(search)::text) || '%'
+       OR search_norm(COALESCE(notes, '')) LIKE '%' || search_norm(sqlc.arg(search)::text) || '%'
+       OR search_norm(COALESCE(holder_name, '')) LIKE '%' || search_norm(sqlc.arg(search)::text) || '%'
+       OR search_norm(COALESCE(bank_name, '')) LIKE '%' || search_norm(sqlc.arg(search)::text) || '%'
+       OR search_norm(COALESCE(bank_code, '')) LIKE '%' || search_norm(sqlc.arg(search)::text) || '%'
+       OR search_norm(COALESCE(account_number, '')) LIKE '%' || search_norm(sqlc.arg(search)::text) || '%'
+       OR search_norm(COALESCE(iban, '')) LIKE '%' || search_norm(sqlc.arg(search)::text) || '%'
+       OR search_norm(COALESCE(card_number, '')) LIKE '%' || search_norm(sqlc.arg(search)::text) || '%');
 
 -- name: GetMoneyAccount :one
 SELECT id,kind,label,notes,site_id,holder_party_id,currency,bank_code,bank_name,account_number,iban,card_number,is_tip_box,last_reconciled_at,last_reconciled_diff_minor,is_active,created_at,updated_at

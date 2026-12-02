@@ -2620,21 +2620,26 @@ func isTipBoxUniqueViolation(err error) bool {
 	return errors.As(err, &pgErr) && pgErr.Code == "23505" && pgErr.ConstraintName == "accounts_org_site_tip_box_uq"
 }
 
-func (s *PostgresStore) MoneyAccounts(ctx context.Context, filter MoneyAccountListFilter) ([]MoneyAccount, error) {
-	var kind sql.NullString
+func moneyAccountListQueryArgs(filter MoneyAccountListFilter) (kind sql.NullString, isTipBox sql.NullBool, notReconciledDays sql.NullInt32, asOf sql.NullTime, restrict bool, csv string) {
 	if filter.Kind != nil {
 		kind = sql.NullString{String: string(*filter.Kind), Valid: true}
 	}
-	var isTipBox sql.NullBool
 	if filter.IsTipBox != nil {
 		isTipBox = sql.NullBool{Bool: *filter.IsTipBox, Valid: true}
 	}
-	var notReconciledDays sql.NullInt32
 	if filter.NotReconciledDays != nil {
 		notReconciledDays = sql.NullInt32{Int32: int32(*filter.NotReconciledDays), Valid: true}
 	}
+	if filter.AsOf != nil && !filter.AsOf.IsZero() {
+		asOf = sql.NullTime{Time: filter.AsOf.UTC(), Valid: true}
+	}
+	restrict, csv = siteScopeQueryArgs(filter.SiteScope)
+	return kind, isTipBox, notReconciledDays, asOf, restrict, csv
+}
+
+func (s *PostgresStore) MoneyAccounts(ctx context.Context, filter MoneyAccountListFilter) ([]MoneyAccount, error) {
+	kind, isTipBox, notReconciledDays, asOf, restrict, csv := moneyAccountListQueryArgs(filter)
 	sortOldestReconciled := filter.Sort == "oldest_reconciled" || filter.Sort == "last_reconciled_at"
-	restrict, csv := siteScopeQueryArgs(filter.SiteScope)
 	rows, err := s.queries.ListMoneyAccounts(ctx, sqlcgen.ListMoneyAccountsParams{
 		OrgID:                tenancy.MustOrg(ctx),
 		IncludeInactive:      filter.IncludeInactive,
@@ -2642,6 +2647,7 @@ func (s *PostgresStore) MoneyAccounts(ctx context.Context, filter MoneyAccountLi
 		SiteID:               nullUUIDFromPtr(filter.SiteID),
 		IsTipBox:             isTipBox,
 		NotReconciledDays:    notReconciledDays,
+		AsOf:                 asOf,
 		RestrictSites:        restrict,
 		AllowedSitesCsv:      csv,
 		Search:               likeEscaped(filter.Search),
@@ -2669,6 +2675,40 @@ func (s *PostgresStore) MoneyAccounts(ctx context.Context, filter MoneyAccountLi
 		list = append(list, acc)
 	}
 	return list, nil
+}
+
+// CountMoneyAccounts returns the count of money accounts matching filter
+// without loading derived movement balances.
+func (s *PostgresStore) CountMoneyAccounts(ctx context.Context, filter MoneyAccountListFilter) (int, error) {
+	kind, isTipBox, notReconciledDays, asOf, restrict, csv := moneyAccountListQueryArgs(filter)
+	total, err := s.queries.CountMoneyAccounts(ctx, sqlcgen.CountMoneyAccountsParams{
+		OrgID:             tenancy.MustOrg(ctx),
+		IncludeInactive:   filter.IncludeInactive,
+		Kind:              kind,
+		SiteID:            nullUUIDFromPtr(filter.SiteID),
+		IsTipBox:          isTipBox,
+		NotReconciledDays: notReconciledDays,
+		AsOf:              asOf,
+		RestrictSites:     restrict,
+		AllowedSitesCsv:   csv,
+		Search:            likeEscaped(filter.Search),
+	})
+	if err != nil {
+		return 0, err
+	}
+	return int(total), nil
+}
+
+// CountStaleMoneyAccounts counts active non-tip-box accounts within site scope
+// not reconciled within DefaultStaleReconciledDays (7 Tehran calendar days).
+func (s *PostgresStore) CountStaleMoneyAccounts(ctx context.Context, scope SiteScopeFilter) (int, error) {
+	notTipBox := false
+	days := DefaultStaleReconciledDays
+	return s.CountMoneyAccounts(ctx, MoneyAccountListFilter{
+		IsTipBox:          &notTipBox,
+		NotReconciledDays: &days,
+		SiteScope:         scope,
+	})
 }
 
 func (s *PostgresStore) MoneyAccount(ctx context.Context, id uuid.UUID) (MoneyAccount, error) {

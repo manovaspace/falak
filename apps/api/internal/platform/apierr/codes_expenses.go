@@ -72,6 +72,7 @@ const (
 	MoneyAccountHolderPartyRequired       Code = "money_account_holder_party_required"
 	MoneyAccountTipBoxInvalid             Code = "money_account_tip_box_invalid"
 	MoneyAccountTipBoxExists              Code = "money_account_tip_box_exists"
+	MoneyAccountTipBoxReconcileForbidden  Code = "money_account_tip_box_reconcile_forbidden"
 	MoneyAccountInvalidField              Code = "money_account_invalid_field"
 	ProviderNotFound                      Code = "provider_not_found"
 	ProviderFieldsRequired                Code = "provider_fields_required"
@@ -153,6 +154,7 @@ var expensesCodes = []Code{
 	MoneyAccountHolderPartyRequired,
 	MoneyAccountTipBoxInvalid,
 	MoneyAccountTipBoxExists,
+	MoneyAccountTipBoxReconcileForbidden,
 	MoneyAccountInvalidField,
 	ProviderNotFound,
 	ProviderFieldsRequired,

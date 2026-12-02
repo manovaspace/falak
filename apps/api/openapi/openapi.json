@@ -3485,6 +3485,7 @@
               "money_account_site_required",
               "money_account_tip_box_exists",
               "money_account_tip_box_invalid",
+              "money_account_tip_box_reconcile_forbidden",
               "name_required",
               "no_password_identifier",
               "no_subscription",
@@ -9497,13 +9498,6 @@
               "string",
               "null"
             ]
-          },
-          "reconciled_at": {
-            "format": "date-time",
-            "type": [
-              "string",
-              "null"
-            ]
           }
         },
         "required": [
@@ -9527,6 +9521,24 @@
           },
           "discrepancy_id": {
             "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "discrepancy_resolution_kind": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "discrepancy_status": {
+            "enum": [
+              "open",
+              "resolved",
+              "dismissed",
+              null
+            ],
             "type": [
               "string",
               "null"
@@ -16454,6 +16466,10 @@
             "$ref": "#/components/responses/ApiError",
             "description": "Money account not found"
           },
+          "409": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Tip-box account cannot be reconciled outside day close"
+          },
           "default": {
             "$ref": "#/components/responses/ApiError"
           }
@@ -18986,7 +19002,7 @@
             }
           },
           {
-            "description": "Filter accounts never reconciled or last reconciled more than N days ago.",
+            "description": "Filter accounts never reconciled or last reconciled at least N Asia/Tehran calendar days ago.",
             "in": "query",
             "name": "not_reconciled_days",
             "schema": {
@@ -19235,6 +19251,10 @@
           "404": {
             "$ref": "#/components/responses/ApiError",
             "description": "Money account not found"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Tip-box account cannot be reconciled outside day close"
           },
           "default": {
             "$ref": "#/components/responses/ApiError"

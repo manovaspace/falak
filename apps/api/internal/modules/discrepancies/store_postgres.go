@@ -671,6 +671,55 @@ func (s *PostgresStore) Get(ctx context.Context, id uuid.UUID) (Discrepancy, err
 	return items[0], nil
 }
 
+// StatusesByIDs returns only status and resolution_kind for the requested
+// discrepancy IDs in the caller's organization without exposing notes, actors,
+// or refs across module boundaries (ADR-052).
+func (s *PostgresStore) StatusesByIDs(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]DiscrepancyStatusSummary, error) {
+	orgID, ok := tenancy.OrgFrom(ctx)
+	if !ok {
+		return nil, tenancy.ErrOrgRequired
+	}
+	parts := make([]string, 0, len(ids))
+	seen := make(map[uuid.UUID]struct{}, len(ids))
+	for _, id := range ids {
+		if id == uuid.Nil {
+			continue
+		}
+		if _, dup := seen[id]; dup {
+			continue
+		}
+		seen[id] = struct{}{}
+		parts = append(parts, id.String())
+	}
+	out := make(map[uuid.UUID]DiscrepancyStatusSummary, len(parts))
+	if len(parts) == 0 {
+		return out, nil
+	}
+
+	tx, err := database.BeginTx(ctx, s.db, &sql.TxOptions{ReadOnly: true})
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	rows, err := sqlcgen.New(tx).ListDiscrepancyStatusesByIDs(ctx, sqlcgen.ListDiscrepancyStatusesByIDsParams{
+		OrgID:  orgID,
+		IdsCsv: strings.Join(parts, ","),
+	})
+	if err != nil {
+		return nil, err
+	}
+	for _, r := range rows {
+		summary := DiscrepancyStatusSummary{Status: Status(r.Status)}
+		if r.ResolutionKind.Valid {
+			v := r.ResolutionKind.String
+			summary.ResolutionKind = &v
+		}
+		out[r.ID] = summary
+	}
+	return out, nil
+}
+
 // List returns filtered, paginated discrepancies scoped to the caller's sites.
 func (s *PostgresStore) List(ctx context.Context, filter ListFilter) ([]Discrepancy, int, error) {
 	orgID, ok := tenancy.OrgFrom(ctx)
