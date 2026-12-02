@@ -4,7 +4,7 @@ module: finance
 personas: [owner, admin, developer]
 devices: [phone, tablet, desktop]
 routes: [/finance/expenses]
-permissions: [expenses.read]
+permissions: [finance.entries.read, finance.entries.read.own]
 entitlement: finance
 status: current
 ---
@@ -38,7 +38,7 @@ Find one purchase by search, filter or sort, and open it.
 - **No match:** a search or filter returns nothing. «خریدی پیدا نشد.» with «پاک کردن همه فیلترها» (clears the search and all four filters; sort stays).
 - **Page empty:** the total is above zero but this page has no rows. «این صفحه خالی است؛ شاید خریدهایش حذف شده‌اند.» with «تلاش دوباره» (Try again).
 - **Error:** the first load failed. «خریدها نیومدن! یه دفه دیگه امتحان کنین.» with retry. A failed next page shows retry on the trigger.
-- **No permission:** no `expenses.read`. The shell shows «به این بخش دسترسی ندارید».
+- **No permission:** no `finance.entries.read` or `finance.entries.read.own`. The shell shows «به این بخش دسترسی ندارید».
 - **Module off:** no `finance` entitlement. The shell shows «این بخش برای سازمان شما فعال نیست».
 
 ## Rules
@@ -71,7 +71,7 @@ Find one purchase by search, filter or sort, and open it.
 - Storybook: `pages-finance--expenses`, `pages-finance--expenses-fryto`, `pages-finance--expenses-empty`, `components-applistpage--ready`, `components-expenserow--unpaid`
 
 ## Open questions
-- The header «ثبت خرید جدید» button and the floating button show without an `expenses.write` check (`apps/web/src/components/ExpensesPage.tsx`). The accounts and providers pages hide their add controls without it. Gate this one too?
+- The header «ثبت خرید جدید» button and the floating button show without a `finance.entries.write` / `finance.entries.write.own` check (`apps/web/src/components/ExpensesPage.tsx`). The accounts and providers pages hide their add controls without it. Gate this one too?
 - No in-app link sets the category filter. Add one from the category page, or keep it URL-only?
 - The `expense` deep link is removed from the URL on mount. Keep, or write `expense=<id>` while the sheet is open?
-- The API has a CSV export (`expenses.export`). This page has no export control. Where should export live?
+- The API has a CSV export (`finance.entries.export`). This page has no export control. Where should export live?

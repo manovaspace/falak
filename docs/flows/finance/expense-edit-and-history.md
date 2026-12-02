@@ -4,7 +4,7 @@ module: finance
 personas: [owner, admin, developer]
 devices: [phone, tablet, desktop]
 routes: [/finance/expenses]
-permissions: [expenses.read, expenses.write, expenses.history.read, expenses.history.restore]
+permissions: [finance.entries.read, finance.entries.write, finance.entries.void, finance.history.read, finance.history.restore]
 entitlement: finance
 status: current
 ---
@@ -16,8 +16,8 @@ Fix a wrong field on a purchase, and see or restore an earlier version of it.
 
 ## Entry points
 - Tap a row on `/finance/expenses`. The detail sheet «جزئیات خرید» (Expense Details) opens full screen.
-- Pen icon «ویرایش» (Edit) in the sheet header on the detail view. Needs `expenses.write` and `expenses.read`.
-- History icon «تاریخچه» (History) in the sheet header on the detail view. Needs `expenses.history.read`.
+- Pen icon «ویرایش» (Edit) in the sheet header on the detail view. Needs `finance.entries.write` and `finance.entries.read`.
+- History icon «تاریخچه» (History) in the sheet header on the detail view. Needs `finance.history.read`.
 - Tap an older version in the history to open «نسخه {n}» (Version {n}).
 
 ## Steps
@@ -26,7 +26,7 @@ Fix a wrong field on a purchase, and see or restore an earlier version of it.
 3. Save sends only the changed fields, with the version the form started from. On success the view returns to the detail with «تغییرات ذخیره شد.» (Changes saved).
 4. History: tap the history icon. The view «تاریخچه نسخه‌ها» (Version history) lists revisions 20 at a time. Each row shows the action, the version, the actor and the date and time. The current version is marked «نسخه فعلی» (Current version) and is not tappable.
 5. Tap an older version to open its read-only snapshot.
-6. Restore (only `expenses.history.restore`, and not on the current version): tap «بازگردانی این نسخه» (Restore this version). Confirm «بازگردانی نسخه {n}؟» with «بازگردانی» (Restore). On success the detail shows «نسخه {n} بازگردانی شد.».
+6. Restore (only `finance.history.restore`, and not on the current version): tap «بازگردانی این نسخه» (Restore this version). Confirm «بازگردانی نسخه {n}؟» with «بازگردانی» (Restore). On success the detail shows «نسخه {n} بازگردانی شد.».
 
 ## States
 - **Edit loading:** a skeleton of the form and footer, held for a minimum time.
@@ -46,7 +46,7 @@ Fix a wrong field on a purchase, and see or restore an earlier version of it.
 - **History error:** «تاریخچه بارگذاری نشد.» with retry. «نمایش موارد بیشتر» (Show more) loads the next 20.
 - **Version not found / not loaded / no snapshot:** «این نسخه پیدا نشد.», «این نسخه بارگذاری نشد.», or «این نسخه جزئیات ذخیره‌شده‌ای ندارد.»
 - **Restore conflict:** the same conflict copy appears in the version view.
-- **No permission:** no pen without `expenses.write`; no history icon without `expenses.history.read`; no restore button without `expenses.history.restore`.
+- **No permission:** no pen without `finance.entries.write`; no history icon without `finance.history.read`; no restore button without `finance.history.restore`.
 
 ## Rules
 - An edit carries `expected_version`. A stale version gets 409 `expense_version_conflict`, and the form reloads from the fresh expense (`apps/web/src/lib/expense-edit.ts`).
@@ -55,7 +55,7 @@ Fix a wrong field on a purchase, and see or restore an earlier version of it.
 - Amount cannot go below the amount already paid. Account is required once paid is above zero. The account cannot be cleared after a payment («بعد از ثبت پرداخت، حساب رو نمی‌شه خالی کرد.»).
 - The category picker offers active categories plus the expense's current one. The account and provider pickers offer active rows plus the current one if it is inactive.
 - The pen shows from the first frame, decided by the permission only, not by whether the detail loaded (`expense-edit-gate.ts`).
-- Every edit, payment, void and restore appends a history revision. Actions: created, edited, restored, payment recorded, payment voided.
+- Every edit, payment, void and restore appends a history revision. Actions: created, edited, restored, payment recorded, payment voided, voided.
 - Restore is one way. It appends a new revision that copies an older version. It never rewrites or deletes a revision. Restore is not offered for the current version.
 - Restore does not change payments. The copy says so («پرداخت‌ها تغییر نمی‌کنند»). The handbook says the file and uploader are not restored too (inferred: server restore code not read).
 - Purchase moment is picked in `Asia/Tehran` (Jalali date and 24-hour time via `WheelDateTimePicker`) and sent as a UTC ISO-8601 instant. Due date stays a calendar date (`OptionalWheelDatePicker`). Timestamps show in `Asia/Tehran`.
@@ -65,10 +65,10 @@ Fix a wrong field on a purchase, and see or restore an earlier version of it.
 - Given an expense at version 3 at 390, when the owner taps the pen, changes the title and taps «ذخیره», then the detail shows «تغییرات ذخیره شد.» and a new edited revision appears in history.
 - Given the amount is set below the paid amount at 768, then «مبلغ نمی‌تواند کمتر از مبلغ پرداخت‌شده باشد.» shows, and tapping «ذخیره» saves nothing.
 - Given another user changed the expense first, when the owner saves at 390, then «این خرید همین حالا تغییر کرده است...» shows and the form shows the fresh values.
-- Given version 2 of 4 at 1440 and the `expenses.history.restore` permission, when the owner taps «بازگردانی این نسخه» and confirms, then the detail shows «نسخه ۲ بازگردانی شد.» and history gains a restored revision.
+- Given version 2 of 4 at 1440 and the `finance.history.restore` permission, when the owner taps «بازگردانی این نسخه» and confirms, then the detail shows «نسخه ۲ بازگردانی شد.» and history gains a restored revision.
 - Given the current version in history at 390, then its row shows «نسخه فعلی» and does not open anything.
 - Given more than 20 revisions at 390, then «نمایش موارد بیشتر» shows and loads the next 20.
-- Given an account with `expenses.history.read` but without `expenses.history.restore` at 390, then no restore button shows in any version view.
+- Given an account with `finance.history.read` but without `finance.history.restore` at 390, then no restore button shows in any version view.
 
 ## Screens
 - `/finance/expenses` with the detail sheet, at 390, 768, 1440

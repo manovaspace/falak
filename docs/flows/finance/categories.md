@@ -4,7 +4,7 @@ module: finance
 personas: [owner, admin, developer]
 devices: [phone, tablet, desktop]
 routes: [/finance/categories, /finance/categories/[id]]
-permissions: [expenses.categories.manage, expenses.read]
+permissions: [finance.categories.manage, finance.entries.read]
 entitlement: finance
 status: current
 ---
@@ -15,7 +15,7 @@ status: current
 Keep the expense categories that the expense wizard and the expense filters offer, each with a Persian and an English name.
 
 ## Entry points
-- «دسته‌بندی‌های مالی» tile on `/finance` (needs `expenses.categories.manage`), or the finance navigation item.
+- «دسته‌بندی‌های مالی» tile on `/finance` (needs `finance.categories.manage`), or the finance navigation item.
 - A row on `/finance/categories` opens `/finance/categories/<id>`.
 - The back button on a category page returns to `/finance/categories`.
 
@@ -27,7 +27,7 @@ Keep the expense categories that the expense wizard and the expense filters offe
 5. Tap a row. `/finance/categories/<id>` shows the name, the badge and the other name in the header. The first section «ویرایش دسته‌بندی» (Edit category) has both name fields.
 6. Edit a name, then tap «ذخیره» (Save). «ذخیره شد» (Saved) shows under the form.
 7. Tap «غیرفعال‌سازی» (Deactivate) or «فعال‌سازی» (Activate). Deactivating asks first. Activating does not.
-8. Section «خریدهای این دسته» (Expenses in this category), with the count in the heading. It shows 20 rows per page with numbered pages. Only with `expenses.read`. Tapping a row opens `/finance/expenses?expense=<id>`.
+8. Section «خریدهای این دسته» (Expenses in this category), with the count in the heading. It shows 20 rows per page with numbered pages. Only with `finance.entries.read`. Tapping a row opens `/finance/expenses?expense=<id>`.
 
 ## States
 - **List loading:** a row skeleton, held for a minimum time.
@@ -39,12 +39,12 @@ Keep the expense categories that the expense wizard and the expense filters offe
 - **Name conflict:** «دسته‌بندی با این نام از قبل وجود دارد.» (A category with this name already exists.). The sheet or form stays open.
 - **Save or toggle failed:** «خطایی رخ داد؛ دوباره تلاش کنید.»
 - **Expenses section:** loading text, error with retry, or «هنوز چیزی اینجا نیست.» when the category has none.
-- **No permission:** the route needs `expenses.categories.manage`. The shell shows «به این بخش دسترسی ندارید». Without `expenses.read` the detail still shows the edit form and hides the expenses section.
+- **No permission:** the route needs `finance.categories.manage`. The shell shows «به این بخش دسترسی ندارید». Without `finance.entries.read` the detail still shows the edit form and hides the expenses section.
 - **Module off:** the shell shows «این بخش برای سازمان شما فعال نیست».
 
 ## Rules
-- Both names are required on create and on edit. Values are trimmed. Save is enabled only when a name changed and both names are filled (`apps/web/src/components/expenses/ExpenseCategoryDetailPage.tsx`).
-- The UI edits the two names and the active flag only. The `slug` is not shown. Expense filters use the slug in the URL.
+- Both names are required on create and on edit. Values are trimmed. Save is enabled only when a field changed and both names are filled (`apps/web/src/components/expenses/ExpenseCategoryDetailPage.tsx`).
+- Every category carries one closed `nature` (`sales`, `cost_of_sales`, `staff`, `operating`, `other_income`, `tax`, `assets`, `owner`, `financing`, `held_for_others`), an optional parent (up to 3 levels; child inherits parent's nature unless overridden at creation), and 6 core-field toggles (`counterparty`, `person`, `site`, `item_lines`, `attachment`, `period`, each `required | optional | hidden`). Once any entry uses a category, its `nature` is locked (`409 expense_category_nature_locked`). The `slug` is not shown. Expense filters use the slug in the URL.
 - Create is a POST; edit and activate are a PATCH of `is_active` or the names (`apps/web/src/lib/data/expense-categories.ts`).
 - A name conflict comes back as `expense_category_exists`.
 - Inactive categories leave the wizard and filter pickers. A category already chosen in a filter stays in its picker.
@@ -58,12 +58,12 @@ Keep the expense categories that the expense wizard and the expense filters offe
 - Given a name that already exists at 390, when the owner saves, then «دسته‌بندی با این نام از قبل وجود دارد.» shows and the sheet stays open.
 - Given a category detail at 390, when the owner changes the Persian name, then «ذخیره» enables; after saving, «ذخیره شد» shows.
 - Given an active category at 390, when the owner taps «غیرفعال‌سازی» and confirms, then the badge reads «غیرفعال» and «فعال‌سازی» shows on the button.
-- Given an account without `expenses.read` at 390, when it opens a category, then the edit form shows and «خریدهای این دسته» does not.
+- Given an account without `finance.entries.read` at 390, when it opens a category, then the edit form shows and «خریدهای این دسته» does not.
 - Given a category with 25 expenses at 768, then the section shows 20 rows and a pager. Tapping a row opens `/finance/expenses?expense=<id>` with the detail sheet.
 
 ## Screens
 - `/finance/categories` at 390, 768, 1440 (list; filter sheet; add sheet)
-- `/finance/categories/<id>` at 390, 768, 1440 (active; inactive; no `expenses.read`)
+- `/finance/categories/<id>` at 390, 768, 1440 (active; inactive; no `finance.entries.read`)
 - Storybook: `pages-finance--categories`
 
 ## Open questions

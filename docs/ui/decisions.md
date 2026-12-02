@@ -239,6 +239,14 @@ Agents add an entry the same day the owner decides something; the open questions
 - **Where applied:** `docs/design/2026-11-26-money-domain-model.md` (section 29); manovaspace/falak#448.
 - **Source:** owner, 2026-12-02 (11 Azar 1405).
 
+### 2026-12-02 · M1 money screens approved
+- **Decision:** The owner approved the M1 money screens on 2026-12-02 (superseding the pending status in item 4 of 2026-12-01): entries (`in`, `out`, `transfer`, attachments, valuation snapshots), payments and supplier spreading (allocations and prepayments), money accounts (closed kinds and derived balances), categories with natures (closed natures, hierarchy, core-field toggles), and parties and current accounts (party directory, payment details masking, member linking, current account balances).
+- **Why:** Completes the M1 UI design gate (`manovaspace/falak#489`) so per-screen UI build slices can start under `#453`.
+- **Where applied:**
+  - Flow specs covered: `docs/flows/finance/home.md`, `docs/flows/finance/expenses-list.md`, `docs/flows/finance/expense-create.md`, `docs/flows/finance/expense-edit-and-history.md`, `docs/flows/finance/expense-pay.md`, `docs/flows/finance/accounts-and-providers.md`, `docs/flows/finance/categories.md`, and `docs/flows/org/members-and-invite.md` (`docs/flows/finance/account-reconcile.md` remains an M2 draft under `#532`).
+  - Tracking: `manovaspace/falak#489`, `manovaspace/falak#453`.
+- **Source:** owner, 2026-12-02.
+
 ### 2026-12-02 · M2 owner answers
 - **Decision:**
   1. Cashier can finalize a day close (permission `sales.day_close.finalize`, default on for `cashier`).

@@ -4,7 +4,7 @@ module: finance
 personas: [owner, admin, developer]
 devices: [phone, tablet, desktop]
 routes: [/finance/expenses]
-permissions: [expenses.read, expenses.write]
+permissions: [finance.entries.read, finance.entries.write, finance.entries.write.own]
 entitlement: finance
 status: current
 ---
@@ -17,10 +17,10 @@ Record a purchase with its receipt photo, its amount, and whatever I have alread
 ## Entry points
 - «ثبت خرید جدید» in the header of `/finance/expenses`, or the floating button below `lg`.
 - Both push `/finance/expenses?action=expense` (`apps/web/src/app/(ops)/layout.tsx`, `handleAction`).
-- Staff never get the wizard. The gate is the role and the `finance` module, not `expenses.write` (`apps/web/src/lib/operations.ts`).
+- Staff never get the wizard. The gate is the role and the `finance` module, not `finance.entries.write` (`apps/web/src/lib/operations.ts`).
 
 ## Steps
-1. Step «فاکتور» (Receipt). The photo is optional: «عکس فاکتور اختیاریه؛ اگه عکس نداری همینجا ادامه بده.». Choose «عکس‌برداری مستقیم» (take photo) or «انتخاب از گالری / فایل» (gallery or files). Drag and drop works on the drop area. Tap the attached photo to view it full size, or change or remove it. Primary button: «ادامه» with a photo, «ادامه بدون تصویر» without.
+1. Step «فاکتور» (Receipt). By default attachments are optional («عکس فاکتور اختیاریه؛ اگه عکس نداری همینجا ادامه بده.», flagging entries without a receipt as «بدون رسید»); a category's `attachment` toggle can make attachments required or hidden. Choose «عکس‌برداری مستقیم» (take photo) or «انتخاب از گالری / فایل» (gallery or files). Drag and drop works on the drop area. Up to 20 captioned attachments (`receipt` or `other`) are supported. Tap an attached photo to view it full size, or change or remove it. Primary button: «ادامه» with an attachment, «ادامه بدون تصویر» without.
 2. Step «جزئیات خرید» (Expense Details), fields in this order:
    - «تاریخ خرید» (purchase date and time). Defaults to now in `Asia/Tehran` (`WheelDateTimePicker`). Quick links «امروز» and «دیروز» shift the Tehran day while keeping the time.
    - «دسته‌بندی هزینه» (category). Opens a picker sheet with search. Defaults to the first active category.
@@ -47,14 +47,14 @@ Record a purchase with its receipt photo, its amount, and whatever I have alread
 - **File error:** «فایل از ۱۰ مگابایت بزرگتره؛ یه فایل کوچیکتر بفرستین.» (over 10 MiB) or «فقط عکس JPEG یا PNG و فایل PDF قبوله؛ بقیه ونه.» (other type). The file is not attached.
 - **Draft restored:** reopening the wizard restores the last values and step (see Rules).
 - **Success:** the success screen replaces the form.
-- **No permission:** the wizard opens for any non-staff role. Without `expenses.write` the submit fails with the generic error (inferred from the API route guard; see Open questions).
+- **No permission:** the wizard opens for any non-staff role. Without `finance.entries.write` or `finance.entries.write.own` the submit fails with the generic error (inferred from the API route guard; see Open questions).
 
 ## Rules
 - Amounts and paid are whole «تومان» digits.
 - The purchase moment is picked in `Asia/Tehran` (Jalali date and 24-hour time via `WheelDateTimePicker`) and sent as a UTC ISO-8601 instant. Quick «امروز» / «دیروز» links use the `Asia/Tehran` calendar day and preserve the selected time.
 - Only money actually paid becomes a payment. Paid of 0 sends no `paidAmount`.
 - The due date is sent only when the field is shown and set. Title and notes are trimmed; empty values are not sent.
-- Photo limits: JPEG, PNG or PDF; at most 10 MiB (`apps/web/src/components/wizards/ExpenseWizard.tsx`).
+- Attachment limits: up to 20 captioned attachments per entry (JPEG, PNG or PDF; at most 10 MiB each; `apps/web/src/components/wizards/ExpenseWizard.tsx`).
 - Draft: saved on the server (`POST /api/v1/expenses/drafts` then debounced `PUT /api/v1/expenses/drafts/:id` 400 ms after a change), including optional attachment upload and `draft_step`. Empty drafts are not saved. Opening the wizard auto-loads the author's latest server draft across reloads and devices; confirming posts the draft (`POST /api/v1/expenses/drafts/:id/post`). Drafts are excluded from balances, summaries, reports, exports, and payment allocation.
 - Closing (X) with no photo, no amount and no title closes at once and deletes any server draft (`DELETE /api/v1/expenses/drafts/:id`), even if notes, account or provider were typed. Otherwise «از این عملیات خارج می‌شوید؟» asks first. «خروج از عملیات» deletes the server draft.
 - The account and provider pickers list active rows only. An inline add selects the new row.
@@ -76,7 +76,7 @@ Record a purchase with its receipt photo, its amount, and whatever I have alread
 - Storybook: `flows-finance-expensecreate--create-expense`
 
 ## Open questions
-- The wizard and its entry button do not check `expenses.write`. A role with only `expenses.read` sees a form that fails on submit. Gate it?
+- The wizard and its entry button do not check `finance.entries.write` / `finance.entries.write.own`. A role with only `finance.entries.read` sees a form that fails on submit. Gate it?
 - Closing with only notes, an account or a provider typed clears the draft with no prompt. The prompt covers only photo, amount and title. Intended?
 - A draft that names an account or provider deactivated since it was saved: the picker lists active rows only, so the label is blank while the id still submits (inferred). Drop the id or keep it?
 - The upload hint says «JPG، PNG، WebP یا PDF»; the code accepts only JPEG, PNG and PDF. Fix the copy or the code.
