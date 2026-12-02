@@ -128,6 +128,20 @@ func (s *PostgresStore) HandoverDiscrepancy(ctx context.Context, id uuid.UUID, f
 		return fmt.Errorf("reassign discrepancy: %w", err)
 	}
 
+	if _, err := q.InsertDiscrepancyHistory(ctx, sqlcgen.InsertDiscrepancyHistoryParams{
+		ID:                      uuid.New(),
+		OrgID:                   orgID,
+		DiscrepancyID:           id,
+		EventKind:               string(HistoryEventReassigned),
+		ActorSubject:            sql.NullString{String: fromSubject, Valid: true},
+		PreviousAssignedRole:    sql.NullString{String: current.AssignedRole, Valid: true},
+		NewAssignedRole:         sql.NullString{String: updated.AssignedRole, Valid: true},
+		PreviousAssigneeSubject: current.AssigneeSubject,
+		NewAssigneeSubject:      updated.AssigneeSubject,
+	}); err != nil {
+		return fmt.Errorf("record discrepancy handover history: %w", err)
+	}
+
 	out := discrepancyFromRow(
 		updated.ID, updated.OrgID, updated.SiteID, updated.Kind, updated.Status,
 		updated.Expected, updated.Actual, updated.Difference, updated.Unit,

@@ -169,6 +169,18 @@ func (s *PostgresStore) openTx(ctx context.Context, tx *sql.Tx, input OpenInput)
 		}
 	}
 
+	if _, err := q.InsertDiscrepancyHistory(ctx, sqlcgen.InsertDiscrepancyHistoryParams{
+		ID:                 uuid.New(),
+		OrgID:              orgID,
+		DiscrepancyID:      id,
+		EventKind:          string(HistoryEventOpened),
+		NewAssignedRole:    sql.NullString{String: assignedRole, Valid: true},
+		NewAssigneeSubject: nullStringFromPtr(input.AssigneeSubject),
+		NewDueOn:           nullDateFromPtr(input.DueOn),
+	}); err != nil {
+		return Discrepancy{}, err
+	}
+
 	out := discrepancyFromRow(
 		row.ID, row.OrgID, row.SiteID, row.Kind, row.Status,
 		row.Expected, row.Actual, row.Difference, row.Unit,
@@ -257,12 +269,24 @@ func (s *PostgresStore) CloseBySourceTx(ctx context.Context, tx *sql.Tx, source 
 		}); err != nil {
 			return 0, err
 		}
+		if _, err := q.InsertDiscrepancyHistory(ctx, sqlcgen.InsertDiscrepancyHistoryParams{
+			ID:             uuid.New(),
+			OrgID:          orgID,
+			DiscrepancyID:  discID,
+			EventKind:      string(HistoryEventAutoClosed),
+			ActorSubject:   actorNull,
+			ResolutionKind: sql.NullString{String: "auto_closed", Valid: true},
+			Note:           noteNull,
+		}); err != nil {
+			return 0, err
+		}
 		closed++
 	}
 	return closed, nil
 }
 
-// Resolve transitions an open discrepancy to resolved with a required resolution_kind.
+// Resolve transitions an open discrepancy to resolved (or dismissed when
+// resolution_kind is "dismissed") using the fixed resolution list (Decision 14).
 func (s *PostgresStore) Resolve(ctx context.Context, id uuid.UUID, input ResolveInput) (Discrepancy, error) {
 	orgID, ok := tenancy.OrgFrom(ctx)
 	if !ok {
@@ -271,12 +295,13 @@ func (s *PostgresStore) Resolve(ctx context.Context, id uuid.UUID, input Resolve
 	if id == uuid.Nil {
 		return Discrepancy{}, fmt.Errorf("%w: id is required", ErrInvalid)
 	}
-	kind := strings.TrimSpace(input.ResolutionKind)
-	if kind == "" {
-		return Discrepancy{}, ErrResolutionKindRequired
+	kind, err := ParseResolutionKind(input.ResolutionKind)
+	if err != nil {
+		return Discrepancy{}, err
 	}
-	if len(kind) > 64 {
-		return Discrepancy{}, fmt.Errorf("%w: resolution_kind must be at most 64 characters", ErrInvalid)
+	noteNull := nullStringFromPtr(input.ResolutionNote)
+	if RequiresResolutionNote(kind) && !noteNull.Valid {
+		return Discrepancy{}, ErrResolutionNoteRequired
 	}
 	if err := refs.ValidateMany(input.ResultingRefs); err != nil {
 		return Discrepancy{}, fmt.Errorf("%w: resulting_refs: %v", ErrInvalid, err)
@@ -303,18 +328,51 @@ func (s *PostgresStore) Resolve(ctx context.Context, id uuid.UUID, input Resolve
 		return Discrepancy{}, ErrAlreadyClosed
 	}
 
-	updated, err := q.ResolveDiscrepancy(ctx, sqlcgen.ResolveDiscrepancyParams{
-		OrgID:             orgID,
-		ID:                id,
-		ResolutionKind:    sql.NullString{String: kind, Valid: true},
-		ResolutionNote:    nullStringFromPtr(input.ResolutionNote),
-		ResolvedBySubject: nullStringFromTrimmed(input.ActorSubject),
-	})
-	if err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
-			return Discrepancy{}, ErrAlreadyClosed
+	actorNull := nullStringFromTrimmed(input.ActorSubject)
+	var out Discrepancy
+	eventKind := HistoryEventResolved
+	if kind == ResolutionDismissed {
+		eventKind = HistoryEventDismissed
+		updated, err := q.DismissDiscrepancy(ctx, sqlcgen.DismissDiscrepancyParams{
+			OrgID:             orgID,
+			ID:                id,
+			ResolutionNote:    noteNull,
+			ResolvedBySubject: actorNull,
+		})
+		if err != nil {
+			if errors.Is(err, sql.ErrNoRows) {
+				return Discrepancy{}, ErrAlreadyClosed
+			}
+			return Discrepancy{}, err
 		}
-		return Discrepancy{}, err
+		out = discrepancyFromRow(
+			updated.ID, updated.OrgID, updated.SiteID, updated.Kind, updated.Status,
+			updated.Expected, updated.Actual, updated.Difference, updated.Unit,
+			updated.DetectedAt, updated.AssignedRole, updated.AssigneeSubject, updated.DueOn,
+			updated.ResolutionKind, updated.ResolutionNote, updated.ResolvedBySubject, updated.ResolvedAt,
+			updated.CreatedAt, updated.UpdatedAt,
+		)
+	} else {
+		updated, err := q.ResolveDiscrepancy(ctx, sqlcgen.ResolveDiscrepancyParams{
+			OrgID:             orgID,
+			ID:                id,
+			ResolutionKind:    sql.NullString{String: string(kind), Valid: true},
+			ResolutionNote:    noteNull,
+			ResolvedBySubject: actorNull,
+		})
+		if err != nil {
+			if errors.Is(err, sql.ErrNoRows) {
+				return Discrepancy{}, ErrAlreadyClosed
+			}
+			return Discrepancy{}, err
+		}
+		out = discrepancyFromRow(
+			updated.ID, updated.OrgID, updated.SiteID, updated.Kind, updated.Status,
+			updated.Expected, updated.Actual, updated.Difference, updated.Unit,
+			updated.DetectedAt, updated.AssignedRole, updated.AssigneeSubject, updated.DueOn,
+			updated.ResolutionKind, updated.ResolutionNote, updated.ResolvedBySubject, updated.ResolvedAt,
+			updated.CreatedAt, updated.UpdatedAt,
+		)
 	}
 
 	for _, ref := range input.ResultingRefs {
@@ -332,13 +390,18 @@ func (s *PostgresStore) Resolve(ctx context.Context, id uuid.UUID, input Resolve
 		}
 	}
 
-	out := discrepancyFromRow(
-		updated.ID, updated.OrgID, updated.SiteID, updated.Kind, updated.Status,
-		updated.Expected, updated.Actual, updated.Difference, updated.Unit,
-		updated.DetectedAt, updated.AssignedRole, updated.AssigneeSubject, updated.DueOn,
-		updated.ResolutionKind, updated.ResolutionNote, updated.ResolvedBySubject, updated.ResolvedAt,
-		updated.CreatedAt, updated.UpdatedAt,
-	)
+	if _, err := q.InsertDiscrepancyHistory(ctx, sqlcgen.InsertDiscrepancyHistoryParams{
+		ID:             uuid.New(),
+		OrgID:          orgID,
+		DiscrepancyID:  id,
+		EventKind:      string(eventKind),
+		ActorSubject:   actorNull,
+		ResolutionKind: sql.NullString{String: string(kind), Valid: true},
+		Note:           noteNull,
+	}); err != nil {
+		return Discrepancy{}, err
+	}
+
 	items := []Discrepancy{out}
 	if err := hydrateRefsTx(ctx, q, orgID, items); err != nil {
 		return Discrepancy{}, err
@@ -387,16 +450,30 @@ func (s *PostgresStore) Dismiss(ctx context.Context, id uuid.UUID, input Dismiss
 		return Discrepancy{}, ErrAlreadyClosed
 	}
 
+	actorNull := nullStringFromTrimmed(input.ActorSubject)
+	reasonNull := sql.NullString{String: reason, Valid: true}
 	updated, err := q.DismissDiscrepancy(ctx, sqlcgen.DismissDiscrepancyParams{
 		OrgID:             orgID,
 		ID:                id,
-		ResolutionNote:    sql.NullString{String: reason, Valid: true},
-		ResolvedBySubject: nullStringFromTrimmed(input.ActorSubject),
+		ResolutionNote:    reasonNull,
+		ResolvedBySubject: actorNull,
 	})
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return Discrepancy{}, ErrAlreadyClosed
 		}
+		return Discrepancy{}, err
+	}
+
+	if _, err := q.InsertDiscrepancyHistory(ctx, sqlcgen.InsertDiscrepancyHistoryParams{
+		ID:             uuid.New(),
+		OrgID:          orgID,
+		DiscrepancyID:  id,
+		EventKind:      string(HistoryEventDismissed),
+		ActorSubject:   actorNull,
+		ResolutionKind: sql.NullString{String: string(ResolutionDismissed), Valid: true},
+		Note:           reasonNull,
+	}); err != nil {
 		return Discrepancy{}, err
 	}
 
@@ -417,8 +494,9 @@ func (s *PostgresStore) Dismiss(ctx context.Context, id uuid.UUID, input Dismiss
 	return items[0], nil
 }
 
-// Reassign updates the assigned role and/or specific assignee of an open
-// discrepancy and notifies the newly assigned subject or role holders.
+// Reassign updates the assigned role, assignee subject, and/or due_on of an
+// open discrepancy, records history entries for changes, and notifies when the
+// assignment changes.
 func (s *PostgresStore) Reassign(ctx context.Context, id uuid.UUID, input ReassignInput) (Discrepancy, error) {
 	orgID, ok := tenancy.OrgFrom(ctx)
 	if !ok {
@@ -427,8 +505,8 @@ func (s *PostgresStore) Reassign(ctx context.Context, id uuid.UUID, input Reassi
 	if id == uuid.Nil {
 		return Discrepancy{}, fmt.Errorf("%w: id is required", ErrInvalid)
 	}
-	if input.AssignedRole == nil && input.AssigneeSubject == nil && !input.ClearAssignee {
-		return Discrepancy{}, fmt.Errorf("%w: assigned_role or assignee_subject is required", ErrInvalid)
+	if input.AssignedRole == nil && input.AssigneeSubject == nil && !input.ClearAssignee && input.DueOn == nil && !input.ClearDueOn {
+		return Discrepancy{}, fmt.Errorf("%w: at least one field to update is required", ErrInvalid)
 	}
 
 	var assignedRole sql.NullString
@@ -452,6 +530,21 @@ func (s *PostgresStore) Reassign(ctx context.Context, id uuid.UUID, input Reassi
 	} else if !clearAssignee && input.AssignedRole != nil && input.AssigneeSubject == nil {
 		// Reassigning to a role clears any prior individual assignee unless a new one is given.
 		clearAssignee = true
+	}
+
+	clearDueOn := input.ClearDueOn
+	var dueOn sql.NullTime
+	if !clearDueOn && input.DueOn != nil {
+		raw := strings.TrimSpace(*input.DueOn)
+		if raw == "" {
+			clearDueOn = true
+		} else {
+			parsed, err := time.Parse("2006-01-02", raw)
+			if err != nil {
+				return Discrepancy{}, ErrInvalidDueOn
+			}
+			dueOn = sql.NullTime{Time: time.Date(parsed.Year(), parsed.Month(), parsed.Day(), 0, 0, 0, 0, time.UTC), Valid: true}
+		}
 	}
 
 	tx, err := database.BeginTx(ctx, s.db, nil)
@@ -481,12 +574,48 @@ func (s *PostgresStore) Reassign(ctx context.Context, id uuid.UUID, input Reassi
 		AssignedRole:    assignedRole,
 		ClearAssignee:   clearAssignee,
 		AssigneeSubject: assigneeSubject,
+		ClearDueOn:      clearDueOn,
+		DueOn:           dueOn,
 	})
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return Discrepancy{}, ErrAlreadyClosed
 		}
 		return Discrepancy{}, err
+	}
+
+	actorNull := nullStringFromTrimmed(input.ActorSubject)
+	assignmentChanged := updated.AssignedRole != current.AssignedRole || !nullStringsEqual(updated.AssigneeSubject, current.AssigneeSubject)
+	dueOnChanged := !nullDatesEqual(updated.DueOn, current.DueOn)
+
+	if assignmentChanged {
+		if _, err := q.InsertDiscrepancyHistory(ctx, sqlcgen.InsertDiscrepancyHistoryParams{
+			ID:                      uuid.New(),
+			OrgID:                   orgID,
+			DiscrepancyID:           id,
+			EventKind:               string(HistoryEventReassigned),
+			ActorSubject:            actorNull,
+			PreviousAssignedRole:    sql.NullString{String: current.AssignedRole, Valid: true},
+			NewAssignedRole:         sql.NullString{String: updated.AssignedRole, Valid: true},
+			PreviousAssigneeSubject: current.AssigneeSubject,
+			NewAssigneeSubject:      updated.AssigneeSubject,
+		}); err != nil {
+			return Discrepancy{}, err
+		}
+	}
+
+	if dueOnChanged {
+		if _, err := q.InsertDiscrepancyHistory(ctx, sqlcgen.InsertDiscrepancyHistoryParams{
+			ID:            uuid.New(),
+			OrgID:         orgID,
+			DiscrepancyID: id,
+			EventKind:     string(HistoryEventDueOnChanged),
+			ActorSubject:  actorNull,
+			PreviousDueOn: current.DueOn,
+			NewDueOn:      updated.DueOn,
+		}); err != nil {
+			return Discrepancy{}, err
+		}
 	}
 
 	out := discrepancyFromRow(
@@ -503,8 +632,10 @@ func (s *PostgresStore) Reassign(ctx context.Context, id uuid.UUID, input Reassi
 	if err := tx.Commit(); err != nil {
 		return Discrepancy{}, err
 	}
-	if _, err := s.notifyDiscrepancy(ctx, items[0], "discrepancy_assigned", "notifications.discrepancy.assigned", true, nil); err != nil {
-		return Discrepancy{}, err
+	if assignmentChanged {
+		if _, err := s.notifyDiscrepancy(ctx, items[0], "discrepancy_assigned", "notifications.discrepancy.assigned", true, nil); err != nil {
+			return Discrepancy{}, err
+		}
 	}
 	return items[0], nil
 }
@@ -807,7 +938,7 @@ func (s *PostgresStore) List(ctx context.Context, filter ListFilter) ([]Discrepa
 		d.resolution_kind, d.resolution_note, d.resolved_by_subject, d.resolved_at,
 		d.created_at, d.updated_at
 		FROM discrepancies.discrepancies d` + where +
-		fmt.Sprintf(` ORDER BY d.detected_at DESC, d.id DESC LIMIT $%d OFFSET $%d`, len(listArgs)-1, len(listArgs))
+		fmt.Sprintf(` ORDER BY %s LIMIT $%d OFFSET $%d`, orderByClause(filter.Sort), len(listArgs)-1, len(listArgs))
 
 	rows, err := tx.QueryContext(ctx, query, listArgs...)
 	if err != nil {
@@ -850,6 +981,46 @@ func (s *PostgresStore) List(ctx context.Context, filter ListFilter) ([]Discrepa
 		return nil, 0, err
 	}
 	return items, total, nil
+}
+
+// ListHistory returns chronological audit entries for discrepancyID in the caller's org.
+func (s *PostgresStore) ListHistory(ctx context.Context, discrepancyID uuid.UUID) ([]HistoryEntry, error) {
+	orgID, ok := tenancy.OrgFrom(ctx)
+	if !ok {
+		return nil, tenancy.ErrOrgRequired
+	}
+	if discrepancyID == uuid.Nil {
+		return nil, ErrNotFound
+	}
+	tx, err := database.BeginTx(ctx, s.db, &sql.TxOptions{ReadOnly: true})
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	q := sqlcgen.New(tx)
+	if _, err := q.GetDiscrepancy(ctx, sqlcgen.GetDiscrepancyParams{
+		OrgID: orgID,
+		ID:    discrepancyID,
+	}); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, ErrNotFound
+		}
+		return nil, err
+	}
+
+	rows, err := q.ListDiscrepancyHistory(ctx, sqlcgen.ListDiscrepancyHistoryParams{
+		OrgID:         orgID,
+		DiscrepancyID: discrepancyID,
+	})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]HistoryEntry, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, historyEntryFromRow(r))
+	}
+	return out, nil
 }
 
 // Summary returns open discrepancy counts per module and site within the caller's site scope.
@@ -1047,8 +1218,34 @@ func buildListWhere(orgID uuid.UUID, filter ListFilter) (string, []any) {
 	if filter.DueBefore != nil {
 		clauses = append(clauses, "d.due_on IS NOT NULL AND d.due_on <= "+next(filter.DueBefore.Format("2006-01-02"))+"::date")
 	}
-	if filter.Overdue {
+	if filter.Overdue || filter.DuePreset == DuePresetOverdue {
 		clauses = append(clauses, "d.status = 'open' AND d.due_on IS NOT NULL AND d.due_on < (now() AT TIME ZONE 'Asia/Tehran')::date")
+	} else {
+		switch filter.DuePreset {
+		case DuePresetDueToday:
+			clauses = append(clauses, "d.due_on = (now() AT TIME ZONE 'Asia/Tehran')::date")
+		case DuePresetUpcoming:
+			clauses = append(clauses, "d.due_on IS NOT NULL AND d.due_on > (now() AT TIME ZONE 'Asia/Tehran')::date")
+		}
+	}
+	if q := strings.TrimSpace(filter.Search); q != "" {
+		term := next(likeEscaped(q))
+		norm := "search_norm(" + term + ")"
+		like := "'%' || " + norm + " || '%'"
+		rawLike := "'%' || " + term + " || '%'"
+		clauses = append(clauses, "("+
+			"search_norm(d.kind) LIKE "+like+
+			" OR search_norm(d.unit) LIKE "+like+
+			" OR search_norm(d.assigned_role) LIKE "+like+
+			" OR search_norm(COALESCE(d.assignee_subject, '')) LIKE "+like+
+			" OR search_norm(COALESCE(d.resolution_kind, '')) LIKE "+like+
+			" OR search_norm(COALESCE(d.resolution_note, '')) LIKE "+like+
+			" OR d.expected::text ILIKE "+rawLike+
+			" OR d.actual::text ILIKE "+rawLike+
+			" OR d.difference::text ILIKE "+rawLike+
+			" OR d.id::text ILIKE "+rawLike+
+			" OR EXISTS (SELECT 1 FROM discrepancies.discrepancy_refs dr WHERE dr.org_id = d.org_id AND dr.discrepancy_id = d.id AND (search_norm(dr.module) LIKE "+like+" OR search_norm(dr.type) LIKE "+like+" OR dr.record_id::text ILIKE "+rawLike+"))"+
+			")")
 	}
 	if filter.SiteScope.Restrict {
 		ids := filter.SiteScope.SiteIDs
@@ -1115,20 +1312,21 @@ func discrepancyFromRow(
 	createdAt, updatedAt time.Time,
 ) Discrepancy {
 	d := Discrepancy{
-		ID:            id,
-		OrgID:         orgID,
-		Kind:          Kind(kind),
-		Status:        Status(status),
-		Expected:      expected,
-		Actual:        actual,
-		Difference:    difference,
-		Unit:          unit,
-		DetectedAt:    detectedAt.UTC(),
-		AssignedRole:  assignedRole,
-		SourceRefs:    []refs.Ref{},
-		ResultingRefs: []refs.Ref{},
-		CreatedAt:     createdAt.UTC(),
-		UpdatedAt:     updatedAt.UTC(),
+		ID:             id,
+		OrgID:          orgID,
+		Kind:           Kind(kind),
+		Status:         Status(status),
+		Expected:       expected,
+		Actual:         actual,
+		Difference:     difference,
+		Unit:           unit,
+		DetectedAt:     detectedAt.UTC(),
+		AssignedRole:   assignedRole,
+		SourceRefs:     []refs.Ref{},
+		ResultingRefs:  []refs.Ref{},
+		AllowedActions: []string{},
+		CreatedAt:      createdAt.UTC(),
+		UpdatedAt:      updatedAt.UTC(),
 	}
 	if siteID.Valid {
 		v := siteID.UUID
@@ -1236,4 +1434,85 @@ func nullDateFromPtr(t *time.Time) sql.NullTime {
 	}
 	d := time.Date(t.Year(), t.Month(), t.Day(), 0, 0, 0, 0, time.UTC)
 	return sql.NullTime{Time: d, Valid: true}
+}
+
+func likeEscaped(value string) string {
+	return strings.NewReplacer(`\`, `\\`, "%", `\%`, "_", `\_`).Replace(value)
+}
+
+func orderByClause(sort string) string {
+	switch sort {
+	case SortNewest:
+		return "d.detected_at DESC, d.id DESC"
+	case SortDueAsc:
+		return "d.due_on ASC NULLS LAST, d.detected_at ASC, d.id ASC"
+	case SortDifferenceDesc:
+		return "ABS(d.difference) DESC, d.detected_at ASC, d.id ASC"
+	default:
+		return "d.detected_at ASC, d.id ASC"
+	}
+}
+
+func nullStringsEqual(a, b sql.NullString) bool {
+	if a.Valid != b.Valid {
+		return false
+	}
+	return !a.Valid || a.String == b.String
+}
+
+func nullDatesEqual(a, b sql.NullTime) bool {
+	if a.Valid != b.Valid {
+		return false
+	}
+	if !a.Valid {
+		return true
+	}
+	return a.Time.Format("2006-01-02") == b.Time.Format("2006-01-02")
+}
+
+func historyEntryFromRow(r sqlcgen.ListDiscrepancyHistoryRow) HistoryEntry {
+	entry := HistoryEntry{
+		ID:            r.ID,
+		OrgID:         r.OrgID,
+		DiscrepancyID: r.DiscrepancyID,
+		EventKind:     HistoryEventKind(r.EventKind),
+		CreatedAt:     r.CreatedAt.UTC(),
+	}
+	if r.ActorSubject.Valid {
+		v := r.ActorSubject.String
+		entry.ActorSubject = &v
+	}
+	if r.PreviousAssignedRole.Valid {
+		v := r.PreviousAssignedRole.String
+		entry.PreviousAssignedRole = &v
+	}
+	if r.NewAssignedRole.Valid {
+		v := r.NewAssignedRole.String
+		entry.NewAssignedRole = &v
+	}
+	if r.PreviousAssigneeSubject.Valid {
+		v := r.PreviousAssigneeSubject.String
+		entry.PreviousAssigneeSubject = &v
+	}
+	if r.NewAssigneeSubject.Valid {
+		v := r.NewAssigneeSubject.String
+		entry.NewAssigneeSubject = &v
+	}
+	if r.PreviousDueOn.Valid {
+		v := r.PreviousDueOn.Time.Format("2006-01-02")
+		entry.PreviousDueOn = &v
+	}
+	if r.NewDueOn.Valid {
+		v := r.NewDueOn.Time.Format("2006-01-02")
+		entry.NewDueOn = &v
+	}
+	if r.ResolutionKind.Valid {
+		v := r.ResolutionKind.String
+		entry.ResolutionKind = &v
+	}
+	if r.Note.Valid {
+		v := r.Note.String
+		entry.Note = &v
+	}
+	return entry
 }

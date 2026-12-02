@@ -2222,6 +2222,12 @@
           "actual": {
             "type": "string"
           },
+          "allowed_actions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "assigned_role": {
             "type": "string"
           },
@@ -2342,6 +2348,7 @@
           "assigned_role",
           "source_refs",
           "resulting_refs",
+          "allowed_actions",
           "created_at",
           "updated_at"
         ],
@@ -2356,6 +2363,118 @@
         },
         "required": [
           "reason"
+        ],
+        "type": "object"
+      },
+      "DiscrepancyHistoryEntry": {
+        "properties": {
+          "actor_subject": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "discrepancy_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "event_kind": {
+            "$ref": "#/components/schemas/DiscrepancyHistoryEventKind"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "new_assigned_role": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "new_assignee_subject": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "new_due_on": {
+            "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "org_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "previous_assigned_role": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "previous_assignee_subject": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "previous_due_on": {
+            "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "resolution_kind": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "org_id",
+          "discrepancy_id",
+          "event_kind",
+          "created_at"
+        ],
+        "type": "object"
+      },
+      "DiscrepancyHistoryEventKind": {
+        "enum": [
+          "opened",
+          "reassigned",
+          "due_on_changed",
+          "resolved",
+          "dismissed",
+          "auto_closed"
+        ],
+        "type": "string"
+      },
+      "DiscrepancyHistoryList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/DiscrepancyHistoryEntry"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
         ],
         "type": "object"
       },
@@ -2410,6 +2529,16 @@
           },
           "clear_assignee": {
             "type": "boolean"
+          },
+          "clear_due_on": {
+            "type": "boolean"
+          },
+          "due_on": {
+            "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "type": "object"
@@ -2417,6 +2546,12 @@
       "DiscrepancyResolveInput": {
         "properties": {
           "resolution_kind": {
+            "enum": [
+              "corrected",
+              "explained",
+              "written_off",
+              "dismissed"
+            ],
             "type": "string"
           },
           "resolution_note": {
@@ -2466,6 +2601,36 @@
           "by_module",
           "by_site"
         ],
+        "type": "object"
+      },
+      "DiscrepancyUpdateInput": {
+        "properties": {
+          "assigned_role": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "assignee_subject": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "clear_assignee": {
+            "type": "boolean"
+          },
+          "clear_due_on": {
+            "type": "boolean"
+          },
+          "due_on": {
+            "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
         "type": "object"
       },
       "EntityRef": {
@@ -3465,8 +3630,10 @@
               "date_range_required",
               "discrepancy_already_closed",
               "discrepancy_invalid_kind",
+              "discrepancy_invalid_resolution_kind",
               "discrepancy_not_found",
               "discrepancy_resolution_kind_required",
+              "discrepancy_resolution_note_required",
               "display_name_required",
               "duplicate_code",
               "entry_allocation_invalid",
@@ -14020,13 +14187,33 @@
             "$ref": "#/components/parameters/PageSize"
           },
           {
+            "$ref": "#/components/parameters/Search"
+          },
+          {
             "in": "query",
             "name": "status",
             "schema": {
+              "default": "open",
               "enum": [
                 "open",
                 "resolved",
-                "dismissed"
+                "dismissed",
+                "all"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "Result order; defaults to oldest first (detected_at ASC).",
+            "in": "query",
+            "name": "sort",
+            "schema": {
+              "default": "oldest",
+              "enum": [
+                "oldest",
+                "newest",
+                "due_asc",
+                "difference_desc"
               ],
               "type": "string"
             }
@@ -14056,10 +14243,10 @@
             }
           },
           {
+            "description": "Due preset (overdue, due_today, upcoming, all) or YYYY-MM-DD civil date.",
             "in": "query",
             "name": "due",
             "schema": {
-              "format": "date",
               "type": "string"
             }
           },
@@ -14177,7 +14364,52 @@
             "type": "string"
           }
         }
-      ]
+      ],
+      "patch": {
+        "operationId": "updateDiscrepancy",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DiscrepancyUpdateInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Discrepancy"
+                }
+              }
+            },
+            "description": "Updated discrepancy."
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Invalid update input or date"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Insufficient permission or site scope"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Discrepancy not found (discrepancy_not_found)"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Discrepancy is already resolved or dismissed"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Update assignee, assigned_role, or due_on on an open discrepancy (requires discrepancies.resolve)"
+      }
     },
     "/api/v1/discrepancies/{id}/dismiss": {
       "parameters": [
@@ -14236,6 +14468,46 @@
         },
         "summary": "Dismiss an open discrepancy with a reason (requires discrepancies.resolve)"
       }
+    },
+    "/api/v1/discrepancies/{id}/history": {
+      "get": {
+        "operationId": "listDiscrepancyHistory",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DiscrepancyHistoryList"
+                }
+              }
+            },
+            "description": "Chronological discrepancy history entries."
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Insufficient permission or site scope"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Discrepancy not found (discrepancy_not_found)"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "List append-only history entries for a discrepancy (requires discrepancies.read)"
+      },
+      "parameters": [
+        {
+          "in": "path",
+          "name": "id",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "type": "string"
+          }
+        }
+      ]
     },
     "/api/v1/discrepancies/{id}/reassign": {
       "parameters": [

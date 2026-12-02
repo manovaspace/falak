@@ -18,10 +18,18 @@ var (
 	ErrAlreadyClosed = errors.New("discrepancy is already resolved or dismissed")
 	// ErrResolutionKindRequired is returned when resolving without a resolution_kind.
 	ErrResolutionKindRequired = errors.New("resolution_kind is required")
+	// ErrInvalidResolutionKind is returned when resolution_kind is not in the fixed resolution list.
+	ErrInvalidResolutionKind = errors.New("resolution_kind must be corrected, explained, written_off, or dismissed")
+	// ErrResolutionNoteRequired is returned when written_off or dismissed lacks a note.
+	ErrResolutionNoteRequired = errors.New("resolution_note is required for written_off and dismissed")
 	// ErrDismissReasonRequired is returned when dismissing without a reason.
 	ErrDismissReasonRequired = errors.New("reason is required")
 	// ErrInvalidKind is returned when kind is not in the closed set.
 	ErrInvalidKind = errors.New("invalid discrepancy kind")
+	// ErrInvalidSort is returned when sort is not an accepted ordering.
+	ErrInvalidSort = errors.New("sort must be oldest, newest, due_asc, or difference_desc")
+	// ErrInvalidDueOn is returned when due_on is not a valid YYYY-MM-DD date.
+	ErrInvalidDueOn = errors.New("due_on must be YYYY-MM-DD")
 )
 
 // Kind identifies one of the nine closed discrepancy categories (Money doc §15, ADR-084).
@@ -87,6 +95,78 @@ const (
 	StatusOpen      Status = "open"
 	StatusResolved  Status = "resolved"
 	StatusDismissed Status = "dismissed"
+)
+
+// ResolutionKind is one of the fixed resolution choices (Decision 14).
+type ResolutionKind string
+
+const (
+	ResolutionCorrected  ResolutionKind = "corrected"
+	ResolutionExplained  ResolutionKind = "explained"
+	ResolutionWrittenOff ResolutionKind = "written_off"
+	ResolutionDismissed  ResolutionKind = "dismissed"
+)
+
+// ParseResolutionKind parses raw into one of the four fixed resolution kinds.
+func ParseResolutionKind(raw string) (ResolutionKind, error) {
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" {
+		return "", ErrResolutionKindRequired
+	}
+	k := ResolutionKind(trimmed)
+	switch k {
+	case ResolutionCorrected, ResolutionExplained, ResolutionWrittenOff, ResolutionDismissed:
+		return k, nil
+	default:
+		return "", ErrInvalidResolutionKind
+	}
+}
+
+// RequiresResolutionNote reports whether kind requires a non-empty note.
+func RequiresResolutionNote(kind ResolutionKind) bool {
+	return kind == ResolutionWrittenOff || kind == ResolutionDismissed
+}
+
+// HistoryEventKind identifies an immutable entry in discrepancy_history.
+type HistoryEventKind string
+
+const (
+	HistoryEventOpened       HistoryEventKind = "opened"
+	HistoryEventReassigned   HistoryEventKind = "reassigned"
+	HistoryEventDueOnChanged HistoryEventKind = "due_on_changed"
+	HistoryEventResolved     HistoryEventKind = "resolved"
+	HistoryEventDismissed    HistoryEventKind = "dismissed"
+	HistoryEventAutoClosed   HistoryEventKind = "auto_closed"
+)
+
+// Inbox sort constants.
+const (
+	SortOldest         = "oldest"
+	SortNewest         = "newest"
+	SortDueAsc         = "due_asc"
+	SortDifferenceDesc = "difference_desc"
+)
+
+// ParseListSort normalizes and validates an inbox sort option.
+func ParseListSort(raw string) (string, error) {
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" {
+		return SortOldest, nil
+	}
+	switch trimmed {
+	case SortOldest, SortNewest, SortDueAsc, SortDifferenceDesc:
+		return trimmed, nil
+	default:
+		return "", ErrInvalidSort
+	}
+}
+
+// Due preset filter constants.
+const (
+	DuePresetOverdue  = "overdue"
+	DuePresetDueToday = "due_today"
+	DuePresetUpcoming = "upcoming"
+	DuePresetAll      = "all"
 )
 
 // DiscrepancyStatusSummary exposes only the lifecycle status and resolution
@@ -157,8 +237,32 @@ type Discrepancy struct {
 	SourceRefs        []refs.Ref     `json:"source_refs"`
 	ResultingRefs     []refs.Ref     `json:"resulting_refs"`
 	RefSummaries      []refs.Summary `json:"ref_summaries,omitempty"`
+	AllowedActions    []string       `json:"allowed_actions"`
 	CreatedAt         time.Time      `json:"created_at"`
 	UpdatedAt         time.Time      `json:"updated_at"`
+}
+
+// HistoryEntry represents one append-only audit entry for a discrepancy.
+type HistoryEntry struct {
+	ID                      uuid.UUID        `json:"id"`
+	OrgID                   uuid.UUID        `json:"org_id"`
+	DiscrepancyID           uuid.UUID        `json:"discrepancy_id"`
+	EventKind               HistoryEventKind `json:"event_kind"`
+	ActorSubject            *string          `json:"actor_subject,omitempty"`
+	PreviousAssignedRole    *string          `json:"previous_assigned_role,omitempty"`
+	NewAssignedRole         *string          `json:"new_assigned_role,omitempty"`
+	PreviousAssigneeSubject *string          `json:"previous_assignee_subject,omitempty"`
+	NewAssigneeSubject      *string          `json:"new_assignee_subject,omitempty"`
+	PreviousDueOn           *string          `json:"previous_due_on,omitempty"`
+	NewDueOn                *string          `json:"new_due_on,omitempty"`
+	ResolutionKind          *string          `json:"resolution_kind,omitempty"`
+	Note                    *string          `json:"note,omitempty"`
+	CreatedAt               time.Time        `json:"created_at"`
+}
+
+// HistoryResult wraps discrepancy history entries for HTTP JSON responses.
+type HistoryResult struct {
+	Items []HistoryEntry `json:"items"`
 }
 
 // OpenInput contains the fields required to open a discrepancy record.
@@ -190,11 +294,13 @@ type DismissInput struct {
 	ActorSubject string `json:"-"`
 }
 
-// ReassignInput updates the assigned role and/or specific assignee subject of an open discrepancy.
+// ReassignInput updates the assigned role, assignee subject, and/or due_on of an open discrepancy.
 type ReassignInput struct {
 	AssignedRole    *string `json:"assigned_role,omitempty"`
 	AssigneeSubject *string `json:"assignee_subject,omitempty"`
 	ClearAssignee   bool    `json:"clear_assignee,omitempty"`
+	DueOn           *string `json:"due_on,omitempty"`
+	ClearDueOn      bool    `json:"clear_due_on,omitempty"`
 	ActorSubject    string  `json:"-"`
 }
 
@@ -224,7 +330,10 @@ type ListFilter struct {
 	Assignee  *string
 	Due       *time.Time
 	DueBefore *time.Time
+	DuePreset string
 	Overdue   bool
+	Search    string
+	Sort      string
 	SiteScope SiteScopeFilter
 	Page      int
 	PageSize  int

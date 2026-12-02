@@ -1,7 +1,9 @@
 package discrepancies
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"strconv"
 	"strings"
@@ -34,6 +36,8 @@ func (h Handler) RegisterRoutes(api fiber.Router) {
 	g.Get("", readList, h.list)
 	g.Get("/summary", readList, h.summary)
 	g.Get("/:id", readOne, h.get)
+	g.Patch("/:id", resolve, h.update)
+	g.Get("/:id/history", readOne, h.history)
 	g.Post("/:id/resolve", resolve, h.resolve)
 	g.Post("/:id/dismiss", resolve, h.dismiss)
 	g.Post("/:id/reassign", resolve, h.reassign)
@@ -70,6 +74,7 @@ func (h Handler) list(c fiber.Ctx) error {
 		return discrepancyError(err)
 	}
 	h.attachSummaries(c.Context(), items)
+	populateManyAllowedActions(c, items)
 	return c.JSON(pagination.Result[Discrepancy]{
 		Items:    items,
 		Page:     filter.Page,
@@ -118,6 +123,113 @@ func (h Handler) get(c fiber.Ctx) error {
 	}
 	slice := []Discrepancy{item}
 	h.attachSummaries(c.Context(), slice)
+	populateAllowedActions(c, &slice[0])
+	return c.JSON(slice[0])
+}
+
+func (h Handler) history(c fiber.Ctx) error {
+	if h.Store == nil {
+		return apierr.New(fiber.StatusServiceUnavailable, apierr.ServiceUnavailable, "discrepancies service unavailable")
+	}
+	id, err := pathDiscrepancyID(c)
+	if err != nil {
+		return err
+	}
+	item, err := h.Store.Get(c.Context(), id)
+	if err != nil {
+		return discrepancyError(err)
+	}
+	if err := requireSitePermission(c, item.SiteID, identity.PermDiscrepanciesRead); err != nil {
+		return err
+	}
+	entries, err := h.Store.ListHistory(c.Context(), id)
+	if err != nil {
+		return discrepancyError(err)
+	}
+	return c.JSON(HistoryResult{Items: entries})
+}
+
+type optionalStringPatch struct {
+	Set   bool
+	Value *string
+}
+
+func (p *optionalStringPatch) UnmarshalJSON(data []byte) error {
+	p.Set = true
+	trimmed := bytes.TrimSpace(data)
+	if bytes.Equal(trimmed, []byte("null")) {
+		p.Value = nil
+		return nil
+	}
+	var s string
+	if err := json.Unmarshal(trimmed, &s); err != nil {
+		return err
+	}
+	p.Value = &s
+	return nil
+}
+
+type updateDiscrepancyRequest struct {
+	AssignedRole    optionalStringPatch `json:"assigned_role"`
+	AssigneeSubject optionalStringPatch `json:"assignee_subject"`
+	ClearAssignee   bool                `json:"clear_assignee"`
+	DueOn           optionalStringPatch `json:"due_on"`
+	ClearDueOn      bool                `json:"clear_due_on"`
+}
+
+func (h Handler) update(c fiber.Ctx) error {
+	if h.Store == nil {
+		return apierr.New(fiber.StatusServiceUnavailable, apierr.ServiceUnavailable, "discrepancies service unavailable")
+	}
+	id, err := pathDiscrepancyID(c)
+	if err != nil {
+		return err
+	}
+	var req updateDiscrepancyRequest
+	if err := json.Unmarshal(c.Body(), &req); err != nil {
+		return apierr.New(fiber.StatusBadRequest, apierr.InvalidBody, "invalid discrepancy update body")
+	}
+
+	input := ReassignInput{
+		ClearAssignee: req.ClearAssignee,
+		ClearDueOn:    req.ClearDueOn,
+		ActorSubject:  identity.Subject(c),
+	}
+	if req.AssignedRole.Set {
+		if req.AssignedRole.Value == nil || strings.TrimSpace(*req.AssignedRole.Value) == "" {
+			return apierr.New(fiber.StatusBadRequest, apierr.InvalidRequest, "assigned_role cannot be empty")
+		}
+		input.AssignedRole = req.AssignedRole.Value
+	}
+	if req.AssigneeSubject.Set {
+		if req.AssigneeSubject.Value == nil || strings.TrimSpace(*req.AssigneeSubject.Value) == "" {
+			input.ClearAssignee = true
+		} else {
+			input.AssigneeSubject = req.AssigneeSubject.Value
+		}
+	}
+	if req.DueOn.Set {
+		if req.DueOn.Value == nil || strings.TrimSpace(*req.DueOn.Value) == "" {
+			input.ClearDueOn = true
+		} else {
+			input.DueOn = req.DueOn.Value
+		}
+	}
+
+	current, err := h.Store.Get(c.Context(), id)
+	if err != nil {
+		return discrepancyError(err)
+	}
+	if err := requireSitePermission(c, current.SiteID, identity.PermDiscrepanciesResolve); err != nil {
+		return err
+	}
+	updated, err := h.Store.Reassign(c.Context(), id, input)
+	if err != nil {
+		return discrepancyError(err)
+	}
+	slice := []Discrepancy{updated}
+	h.attachSummaries(c.Context(), slice)
+	populateAllowedActions(c, &slice[0])
 	return c.JSON(slice[0])
 }
 
@@ -147,6 +259,7 @@ func (h Handler) resolve(c fiber.Ctx) error {
 	}
 	slice := []Discrepancy{updated}
 	h.attachSummaries(c.Context(), slice)
+	populateAllowedActions(c, &slice[0])
 	return c.JSON(slice[0])
 }
 
@@ -176,6 +289,7 @@ func (h Handler) dismiss(c fiber.Ctx) error {
 	}
 	slice := []Discrepancy{updated}
 	h.attachSummaries(c.Context(), slice)
+	populateAllowedActions(c, &slice[0])
 	return c.JSON(slice[0])
 }
 
@@ -205,6 +319,7 @@ func (h Handler) reassign(c fiber.Ctx) error {
 	}
 	slice := []Discrepancy{updated}
 	h.attachSummaries(c.Context(), slice)
+	populateAllowedActions(c, &slice[0])
 	return c.JSON(slice[0])
 }
 
@@ -239,17 +354,40 @@ func parseListFilter(c fiber.Ctx) (ListFilter, error) {
 	if err != nil {
 		return ListFilter{}, apierr.New(fiber.StatusBadRequest, apierr.InvalidPagination, err.Error())
 	}
+	defaultStatus := StatusOpen
 	filter := ListFilter{
+		Status:   &defaultStatus,
+		Sort:     SortOldest,
 		Page:     pg.Page,
 		PageSize: pg.PageSize,
 	}
 	if raw := strings.TrimSpace(c.Query("status")); raw != "" {
-		st, err := ParseStatus(raw)
-		if err != nil {
-			return ListFilter{}, apierr.New(fiber.StatusBadRequest, apierr.InvalidStatus, "status must be open, resolved, or dismissed")
+		if raw == "all" {
+			filter.Status = nil
+		} else {
+			st, err := ParseStatus(raw)
+			if err != nil {
+				return ListFilter{}, apierr.New(fiber.StatusBadRequest, apierr.InvalidStatus, "status must be open, resolved, dismissed, or all")
+			}
+			filter.Status = &st
 		}
-		filter.Status = &st
 	}
+	if raw := strings.TrimSpace(c.Query("sort")); raw != "" {
+		sortVal, err := ParseListSort(raw)
+		if err != nil {
+			return ListFilter{}, apierr.New(fiber.StatusBadRequest, apierr.InvalidSort, err.Error())
+		}
+		filter.Sort = sortVal
+	}
+	q := strings.TrimSpace(c.Query("q"))
+	if q == "" {
+		q = strings.TrimSpace(c.Query("search"))
+	}
+	if len(q) > 200 {
+		return ListFilter{}, apierr.New(fiber.StatusBadRequest, apierr.InvalidQuery, "q must be at most 200 characters")
+	}
+	filter.Search = q
+
 	if raw := strings.TrimSpace(c.Query("kind")); raw != "" {
 		k, err := ParseKind(raw)
 		if err != nil {
@@ -271,11 +409,18 @@ func parseListFilter(c fiber.Ctx) (ListFilter, error) {
 		filter.Assignee = &raw
 	}
 	if raw := strings.TrimSpace(c.Query("due")); raw != "" {
-		t, err := time.Parse("2006-01-02", raw)
-		if err != nil {
-			return ListFilter{}, apierr.New(fiber.StatusBadRequest, apierr.InvalidDate, "due must be YYYY-MM-DD")
+		switch raw {
+		case DuePresetAll:
+			// Keep all due dates unfiltered.
+		case DuePresetOverdue, DuePresetDueToday, DuePresetUpcoming:
+			filter.DuePreset = raw
+		default:
+			t, err := time.Parse("2006-01-02", raw)
+			if err != nil {
+				return ListFilter{}, apierr.New(fiber.StatusBadRequest, apierr.InvalidDate, "due must be overdue, due_today, upcoming, all, or YYYY-MM-DD")
+			}
+			filter.Due = &t
 		}
-		filter.Due = &t
 	}
 	if raw := strings.TrimSpace(c.Query("due_before")); raw != "" {
 		t, err := time.Parse("2006-01-02", raw)
@@ -353,10 +498,18 @@ func discrepancyError(err error) error {
 		return apierr.New(fiber.StatusConflict, apierr.DiscrepancyAlreadyClosed, "discrepancy is already resolved or dismissed")
 	case errors.Is(err, ErrResolutionKindRequired):
 		return apierr.New(fiber.StatusBadRequest, apierr.DiscrepancyResolutionKindRequired, "resolution_kind is required")
+	case errors.Is(err, ErrInvalidResolutionKind):
+		return apierr.New(fiber.StatusBadRequest, apierr.DiscrepancyInvalidResolutionKind, err.Error())
+	case errors.Is(err, ErrResolutionNoteRequired):
+		return apierr.New(fiber.StatusBadRequest, apierr.DiscrepancyResolutionNoteRequired, err.Error())
 	case errors.Is(err, ErrDismissReasonRequired):
 		return apierr.New(fiber.StatusBadRequest, apierr.ReasonRequired, "reason is required")
 	case errors.Is(err, ErrInvalidKind):
 		return apierr.New(fiber.StatusBadRequest, apierr.DiscrepancyInvalidKind, "invalid discrepancy kind")
+	case errors.Is(err, ErrInvalidDueOn):
+		return apierr.New(fiber.StatusBadRequest, apierr.InvalidDate, err.Error())
+	case errors.Is(err, ErrInvalidSort):
+		return apierr.New(fiber.StatusBadRequest, apierr.InvalidSort, err.Error())
 	case errors.Is(err, ErrInvalid):
 		return apierr.New(fiber.StatusBadRequest, apierr.InvalidRequest, err.Error())
 	default:

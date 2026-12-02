@@ -74,6 +74,7 @@ var salesTables = []string{
 var discrepanciesTables = []string{
 	"discrepancies.discrepancies",
 	"discrepancies.discrepancy_refs",
+	"discrepancies.discrepancy_history",
 	"discrepancies.tolerances",
 }
 
