@@ -65,6 +65,7 @@ type ExpenseDraft struct {
 	IsOlderThan30Days bool           `json:"is_older_than_30_days"`
 	CreatedAt         time.Time      `json:"created_at"`
 	UpdatedAt         time.Time      `json:"updated_at"`
+	sourceModule      string
 }
 
 // draftJSONRequest captures both absent and explicit-null fields when a draft
@@ -701,7 +702,7 @@ func (h Handler) createDraft(c fiber.Ctx) error {
 	if err != nil {
 		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to load expense draft")
 	}
-	return c.Status(fiber.StatusCreated).JSON(created)
+	return c.Status(fiber.StatusCreated).JSON(maskDraftForCaller(c, created))
 }
 
 func (h Handler) listDrafts(c fiber.Ctx) error {
@@ -732,7 +733,7 @@ func (h Handler) listDrafts(c fiber.Ctx) error {
 	if err != nil {
 		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to list expense drafts")
 	}
-	return c.JSON(pagination.Result[ExpenseDraft]{Items: items, Page: page.Page, PageSize: page.PageSize, Total: total})
+	return c.JSON(pagination.Result[ExpenseDraft]{Items: maskDraftsForCaller(c, items), Page: page.Page, PageSize: page.PageSize, Total: total})
 }
 
 func (h Handler) findDraft(c fiber.Ctx) (ExpenseDraft, *string, error) {
@@ -757,7 +758,7 @@ func (h Handler) getDraft(c fiber.Ctx) error {
 	if err := canAccessDraft(c, draft.UploaderSubject, draft.SiteID, identity.PermFinanceEntriesRead, identity.PermFinanceEntriesReadOwn); err != nil {
 		return err
 	}
-	return c.JSON(draft)
+	return c.JSON(maskDraftForCaller(c, draft))
 }
 
 func (h Handler) downloadDraftFile(c fiber.Ctx) error {
@@ -922,7 +923,7 @@ func (h Handler) updateDraft(c fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
-	return c.JSON(updated)
+	return c.JSON(maskDraftForCaller(c, updated))
 }
 
 func (h Handler) postDraft(c fiber.Ctx) error {
@@ -950,7 +951,7 @@ func (h Handler) postDraft(c fiber.Ctx) error {
 					if err := requireSiteEntryAccess(c, replayed.SiteID, replayed.UploaderSubject, identity.PermFinanceEntriesWrite, identity.PermFinanceEntriesWriteOwn); err != nil {
 						return err
 					}
-					return c.JSON(replayed)
+					return c.JSON(maskExpenseForCaller(c, replayed))
 				}
 			}
 		}
@@ -1247,7 +1248,7 @@ func (h Handler) postDraft(c fiber.Ctx) error {
 	if err != nil {
 		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to load posted expense")
 	}
-	return c.JSON(posted)
+	return c.JSON(maskExpenseForCaller(c, posted))
 }
 
 func (h Handler) deleteDraft(c fiber.Ctx) error {

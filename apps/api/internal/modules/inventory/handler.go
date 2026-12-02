@@ -242,6 +242,7 @@ func (h *Handler) GetItems(c fiber.Ctx) error {
 	if err != nil {
 		return inventoryError(err)
 	}
+	items.Items = maskItemsForCaller(items.Items, canReadInventoryCost(c))
 	return c.JSON(items)
 }
 
@@ -264,7 +265,7 @@ func (h *Handler) GetItem(c fiber.Ctx) error {
 	if len(result.Items) == 0 {
 		return apierr.New(fiber.StatusNotFound, apierr.ItemNotFound, "item not found")
 	}
-	return c.JSON(result.Items[0])
+	return c.JSON(maskItemForCaller(result.Items[0], canReadInventoryCost(c)))
 }
 func (h *Handler) GetLocationSettings(c fiber.Ctx) error {
 	page, err := collectionPage(c)
@@ -949,8 +950,18 @@ func (h *Handler) SaveItem(c fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
-	if err := h.validateItemExtras(c, input.Extras); err != nil {
+	canReadCost := canReadInventoryCost(c)
+	if !canReadCost && extrasHasCostKey(input.Extras) {
+		return identity.PermissionRequiredError(c, "inventory.cost.read is required to set item cost or supplier price fields", identity.PermInventoryCostRead)
+	}
+	if err := h.validateItemExtras(c, input.Extras, canReadCost); err != nil {
 		return err
+	}
+	if !canReadCost && id != uuid.Nil {
+		existing, getErr := h.store.GetItemByID(c.Context(), id)
+		if getErr == nil && existing != nil {
+			input.Extras = mergePreservedCostExtras(input.Extras, existing.Extras)
+		}
 	}
 	item, err := h.store.SaveItem(c.Context(), id, input)
 	if err != nil {
@@ -964,18 +975,19 @@ func (h *Handler) SaveItem(c fiber.Ctx) error {
 	if id == uuid.Nil {
 		status = fiber.StatusCreated
 	}
-	return c.Status(status).JSON(item)
+	return c.Status(status).JSON(maskItemForCaller(item, canReadCost))
 }
 
 // validateItemExtras checks the optional fields against the organization's
 // allowlist before the item write (ADR-053). Unknown keys are a caller error,
 // never a silent drop.
-func (h *Handler) validateItemExtras(c fiber.Ctx, extras map[string]any) error {
+func (h *Handler) validateItemExtras(c fiber.Ctx, extras map[string]any, canReadCost bool) error {
 	config, err := h.store.GetFieldConfig(c.Context())
 	if err != nil {
 		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to load item field configuration")
 	}
-	if err := ValidateExtras(extras, config.Fields); err != nil {
+	fields := filterFieldConfigForCaller(config, canReadCost).Fields
+	if err := ValidateExtras(extras, fields); err != nil {
 		return extrasError(err)
 	}
 	return nil
@@ -1004,7 +1016,7 @@ func (h *Handler) GetFieldConfig(c fiber.Ctx) error {
 	if err != nil {
 		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to load item field configuration")
 	}
-	return c.JSON(config)
+	return c.JSON(filterFieldConfigForCaller(config, canReadInventoryCost(c)))
 }
 
 func (h *Handler) SaveFieldConfig(c fiber.Ctx) error {

@@ -90,6 +90,7 @@ type Expense struct {
 	VoidedAt                 *time.Time     `json:"voided_at,omitempty"`
 	VoidedBySubject          *string        `json:"voided_by_subject,omitempty"`
 	VoidReason               *string        `json:"void_reason,omitempty"`
+	sourceModule             string
 	hasEntryLevelAllocations bool
 }
 
@@ -423,7 +424,7 @@ func (h Handler) create(c fiber.Ctx) error {
 	}
 	created.CategoryNameFA, created.CategoryNameEN = categoryNameFA, categoryNameEN
 	created.CurrencyLabel = "Rial"
-	return c.Status(201).JSON(created)
+	return c.Status(201).JSON(maskExpenseForCaller(c, created))
 }
 
 func (h Handler) list(c fiber.Ctx) error {
@@ -462,7 +463,7 @@ func (h Handler) list(c fiber.Ctx) error {
 	if err != nil {
 		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to list expenses")
 	}
-	return c.JSON(pagination.Result[Expense]{Items: items, Page: page.Page, PageSize: page.PageSize, Total: total})
+	return c.JSON(pagination.Result[Expense]{Items: maskExpensesForCaller(c, items), Page: page.Page, PageSize: page.PageSize, Total: total})
 }
 
 // expenseSortSpec is one accepted sort: the ORDER BY body and whether a search
@@ -836,7 +837,7 @@ func (h Handler) get(c fiber.Ctx) error {
 	if err := requireSiteEntryAccess(c, item.SiteID, item.UploaderSubject, identity.PermFinanceEntriesRead, identity.PermFinanceEntriesReadOwn); err != nil {
 		return err
 	}
-	return c.JSON(item)
+	return c.JSON(maskExpenseForCaller(c, item))
 }
 
 func (h Handler) find(c fiber.Ctx) (Expense, *string, error) {
@@ -1144,7 +1145,7 @@ func (h Handler) update(c fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
-	return c.JSON(updated)
+	return c.JSON(maskExpenseForCaller(c, updated))
 }
 
 func (h Handler) voidExpense(c fiber.Ctx) error {
@@ -1192,7 +1193,7 @@ func (h Handler) voidExpense(c fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
-	return c.JSON(updated)
+	return c.JSON(maskExpenseForCaller(c, updated))
 }
 
 func (h Handler) exportCSV(c fiber.Ctx) error {
@@ -1633,7 +1634,7 @@ func (h Handler) restoreRevision(c fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
-	return c.JSON(updated)
+	return c.JSON(maskExpenseForCaller(c, updated))
 }
 
 // checkRestoredEdit applies to a restored snapshot the checks an ordinary edit

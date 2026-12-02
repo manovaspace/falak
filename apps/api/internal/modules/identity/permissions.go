@@ -156,6 +156,7 @@ const (
 	// Granular permissions
 	PermInventoryCatalogManage = authorization.Permission("inventory.catalog.manage")
 	PermInventoryCatalogRead   = authorization.Permission("inventory.catalog.read")
+	PermInventoryCostRead      = authorization.Permission("inventory.cost.read")
 	PermInventoryWrite         = authorization.Permission("inventory.write")
 	PermInventoryBalanceRead   = authorization.Permission("inventory.balance.read")
 	PermInventoryAdjust        = authorization.Permission("inventory.adjust")
@@ -186,9 +187,11 @@ const (
 	PermUsersAdminsManage        = authorization.Permission("users.admins.manage")
 	PermSystemManage             = authorization.Permission("system.manage")
 	PermReportsRead              = authorization.Permission("reports.read")
-	// People holds payroll and KPI records, so reading and changing them are one
-	// permission held by managers only. The People module is a subscription.
-	PermPeopleManage = authorization.Permission("people.manage")
+	// People holds payroll and KPI records, so reading and changing them are
+	// separated: people.payroll.read reveals salary/payslip/payroll amounts and
+	// persons, while people.manage covers editing and implies people.payroll.read.
+	PermPeopleManage      = authorization.Permission("people.manage")
+	PermPeoplePayrollRead = authorization.Permission("people.payroll.read")
 	// Branding is tenant configuration: any member reads it, while changing
 	// the display name, palette or images is an administrative setting.
 	PermSettingsBrandingManage = authorization.Permission("settings.branding.manage")
@@ -413,6 +416,7 @@ var identityPermissionSpecs = []PermissionSpec{
 var adminRolePermissions = []authorization.Permission{
 	PermInventoryCatalogManage,
 	PermInventoryCatalogRead,
+	PermInventoryCostRead,
 	PermInventoryBalanceRead,
 	PermInventoryAdjust,
 	PermInventoryWrite,
@@ -434,6 +438,7 @@ var adminRolePermissions = []authorization.Permission{
 	PermUsersStaffManage,
 	PermReportsRead,
 	PermPeopleManage,
+	PermPeoplePayrollRead,
 	PermSettingsBrandingManage,
 	PermIAMRolesRead,
 	PermIAMRolesManage,
@@ -469,6 +474,7 @@ var systemRoleDefs = []authorization.RoleDef{
 		Permissions: []authorization.Permission{
 			PermInventoryCatalogManage,
 			PermInventoryCatalogRead,
+			PermInventoryCostRead,
 			PermInventoryBalanceRead,
 			PermInventoryAdjust,
 			PermInventoryWrite,
@@ -493,6 +499,7 @@ var systemRoleDefs = []authorization.RoleDef{
 			PermSystemManage,
 			PermReportsRead,
 			PermPeopleManage,
+			PermPeoplePayrollRead,
 			PermSettingsBrandingManage,
 			PermSettingsModulesManage,
 			PermIAMRolesRead,
@@ -547,6 +554,7 @@ var systemRoleDefs = []authorization.RoleDef{
 			PermFinanceAccountsRead,
 			PermFinanceAccountsReconcile,
 			PermInventoryCatalogRead,
+			PermInventoryCostRead,
 			PermInventoryBalanceRead,
 			PermInventoryAdjust,
 			PermInventoryWrite,

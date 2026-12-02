@@ -227,7 +227,7 @@ func (h Handler) listEntries(c fiber.Ctx) error {
 	if err != nil {
 		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to list entries")
 	}
-	return c.JSON(pagination.Result[Entry]{Items: items, Page: page.Page, PageSize: page.PageSize, Total: total})
+	return c.JSON(pagination.Result[Entry]{Items: maskEntriesForCaller(c, items), Page: page.Page, PageSize: page.PageSize, Total: total})
 }
 
 func (h Handler) findEntry(c fiber.Ctx) (Entry, error) {
@@ -277,7 +277,7 @@ func (h Handler) getEntry(c fiber.Ctx) error {
 	if err := requireEntryReadAccess(c, item); err != nil {
 		return err
 	}
-	return c.JSON(item)
+	return c.JSON(maskEntryForCaller(c, item))
 }
 
 func (h Handler) createEntry(c fiber.Ctx) error {
@@ -475,7 +475,7 @@ func (h Handler) createEntry(c fiber.Ctx) error {
 	if err != nil {
 		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to load created entry")
 	}
-	return c.Status(fiber.StatusCreated).JSON(created)
+	return c.Status(fiber.StatusCreated).JSON(maskEntryForCaller(c, created))
 }
 
 func (h Handler) createTransfer(c fiber.Ctx) error {
@@ -567,7 +567,7 @@ func (h Handler) createTransfer(c fiber.Ctx) error {
 	if err != nil {
 		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to load created transfer")
 	}
-	return c.Status(fiber.StatusCreated).JSON(created)
+	return c.Status(fiber.StatusCreated).JSON(maskEntryForCaller(c, created))
 }
 
 func (h Handler) updateEntry(c fiber.Ctx) error {
@@ -743,7 +743,7 @@ func (h Handler) updateEntry(c fiber.Ctx) error {
 		if err != nil {
 			return err
 		}
-		return c.JSON(updated)
+		return c.JSON(maskEntryForCaller(c, updated))
 	}
 
 	// Standard in/out entry update.
@@ -988,7 +988,7 @@ func (h Handler) updateEntry(c fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
-	return c.JSON(updated)
+	return c.JSON(maskEntryForCaller(c, updated))
 }
 
 func (h Handler) voidEntry(c fiber.Ctx) error {
@@ -1051,7 +1051,7 @@ func (h Handler) voidEntry(c fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
-	return c.JSON(updated)
+	return c.JSON(maskEntryForCaller(c, updated))
 }
 
 func (h Handler) requireTransferAccount(c fiber.Ctx, id uuid.UUID) (MoneyAccount, error) {

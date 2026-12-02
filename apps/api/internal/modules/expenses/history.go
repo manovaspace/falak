@@ -15,7 +15,6 @@ import (
 	"github.com/manovaspace/falak/apps/api/internal/modules/identity"
 	"github.com/manovaspace/falak/apps/api/internal/platform/database"
 	"github.com/manovaspace/falak/apps/api/internal/platform/revisions"
-	authorization "github.com/manovaspace/orbit-auth/authorization"
 	"github.com/manovaspace/orbit-auth/tenancy"
 )
 
@@ -653,22 +652,18 @@ func (s *PostgresStore) revisionWithName(ctx context.Context, item Revision) (Re
 }
 
 // Sensitive-field masking rules (ADR-053, ADR-083, ADR-089).
-// people.payroll.read is not yet in the catalog, so only revision reads are
-// masked for payroll fields until M6 adds it; parties.sensitive.read is in the
-// catalog (identity.PermPartiesSensitiveRead) and revision reads apply its
-// last-4 masking without adding record-read masking to expenses.
-const permPeoplePayrollRead = authorization.Permission("people.payroll.read")
-
 var payrollSensitiveFieldRules = map[string]revisions.MaskMode{
-	"salary":        revisions.MaskRedact,
-	"base_wage":     revisions.MaskRedact,
-	"net_pay":       revisions.MaskRedact,
-	"payslip_id":    revisions.MaskRedact,
-	"allowances":    revisions.MaskRedact,
-	"deductions":    revisions.MaskRedact,
-	"kpi_bonus":     revisions.MaskRedact,
-	"employee_id":   revisions.MaskRedact,
-	"employee_name": revisions.MaskRedact,
+	"salary":          revisions.MaskRedact,
+	"base_wage":       revisions.MaskRedact,
+	"net_pay":         revisions.MaskRedact,
+	"payslip_id":      revisions.MaskRedact,
+	"allowances":      revisions.MaskRedact,
+	"deductions":      revisions.MaskRedact,
+	"kpi_bonus":       revisions.MaskRedact,
+	"employee_id":     revisions.MaskRedact,
+	"employee_name":   revisions.MaskRedact,
+	"person_party_id": revisions.MaskRedact,
+	"person_name":     revisions.MaskRedact,
 }
 
 var payrollDocumentFieldRules = map[string]revisions.MaskMode{
@@ -680,16 +675,14 @@ var payrollDocumentFieldRules = map[string]revisions.MaskMode{
 	"title":              revisions.MaskRedact,
 	"notes":              revisions.MaskRedact,
 	"description":        revisions.MaskRedact,
+	"person_party_id":    revisions.MaskRedact,
+	"person_name":        revisions.MaskRedact,
 }
 
-var partySensitiveFieldRules = map[string]revisions.MaskMode{
-	"national_code": revisions.MaskLast4,
-	"card_number":   revisions.MaskLast4,
-	"iban":          revisions.MaskLast4,
-}
+var partySensitiveFieldRules = revisions.PartySensitiveFieldRules()
 
 func canUnmaskPayroll(c fiber.Ctx) bool {
-	return identity.HasPermission(c, permPeoplePayrollRead) || identity.HasPermission(c, identity.PermPeopleManage)
+	return identity.HasPermission(c, identity.PermPeoplePayrollRead) || identity.HasPermission(c, identity.PermPeopleManage)
 }
 
 func canUnmaskPartySensitive(c fiber.Ctx) bool {
@@ -713,7 +706,7 @@ func mapSignalsPayroll(m map[string]any) bool {
 }
 
 func isPayrollExpense(item Expense) bool {
-	return mapSignalsPayroll(item.Extras)
+	return isPayrollSourceAndExtras(item.sourceModule, item.Extras)
 }
 
 func isPayrollRevision(item Revision, expenseIsPayroll bool) bool {

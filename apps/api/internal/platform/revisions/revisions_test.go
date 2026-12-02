@@ -71,3 +71,44 @@ func TestDiffMatchesStructAgainstDecodedMap(t *testing.T) {
 		t.Fatalf("struct and decoded map reported as changed: %+v", got)
 	}
 }
+
+func TestMaskSharedHelpersAndOmitMode(t *testing.T) {
+	if got := MaskLast4String("IR820540102680020817909876"); got != "****9876" {
+		t.Fatalf("MaskLast4String = %q, want ****9876", got)
+	}
+	if got := MaskLast4String("1234"); got != "****" {
+		t.Fatalf("MaskLast4String(short) = %q, want ****", got)
+	}
+	if got := MaskLast4Optional(nil); got != nil {
+		t.Fatalf("MaskLast4Optional(nil) = %v, want nil", got)
+	}
+	raw := "  0012345678 "
+	if got := MaskLast4Optional(&raw); got == nil || *got != "****5678" {
+		t.Fatalf("MaskLast4Optional = %v, want ****5678", got)
+	}
+
+	rules := MergeMaskRules(PartySensitiveFieldRules(), map[string]MaskMode{
+		"supplier_price": MaskOmit,
+		"salary":         MaskRedact,
+	})
+	masked := MaskMap(map[string]any{
+		"iban":           "IR820540102680020817909876",
+		"supplier_price": 450000,
+		"salary":         "35000000",
+		"note":           "keep",
+	}, rules)
+	if _, exists := masked["supplier_price"]; exists {
+		t.Fatalf("MaskOmit key leaked in MaskMap: %+v", masked)
+	}
+	if masked["iban"] != "****9876" || masked["salary"] != RedactedPlaceholder || masked["note"] != "keep" {
+		t.Fatalf("MaskMap = %+v", masked)
+	}
+
+	changes := MaskChanges([]Change{
+		{Field: "supplier_price", Before: 100, After: 200},
+		{Field: "iban", Before: "IR123456", After: "IR654321"},
+	}, rules)
+	if len(changes) != 1 || changes[0].Field != "iban" || changes[0].After != "****4321" {
+		t.Fatalf("MaskChanges = %+v", changes)
+	}
+}

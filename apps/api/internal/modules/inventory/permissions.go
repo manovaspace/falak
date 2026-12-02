@@ -28,6 +28,16 @@ var permissionSpecs = []identity.PermissionSpec{
 		Scopes:        []identity.ScopeType{identity.ScopeOrg, identity.ScopeSite, identity.ScopeLocation},
 	},
 	{
+		Key:           identity.PermInventoryCostRead,
+		Module:        "inventory",
+		TitleFA:       "مشاهده قیمت خرید و بهای تمام‌شده کالا",
+		TitleEN:       "View item costs and supplier prices",
+		DescriptionFA: "مشاهدهٔ بهای تمام‌شده کالاها و قیمت خرید تامین‌کنندگان",
+		DescriptionEN: "Read item unit costs and supplier prices",
+		Risk:          identity.RiskHigh,
+		Scopes:        []identity.ScopeType{identity.ScopeOrg, identity.ScopeSite, identity.ScopeLocation},
+	},
+	{
 		Key:           identity.PermInventoryWrite,
 		Module:        "inventory",
 		TitleFA:       "ثبت گردش کالا",

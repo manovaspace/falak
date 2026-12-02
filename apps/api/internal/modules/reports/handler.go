@@ -14,8 +14,6 @@ import (
 	"github.com/manovaspace/orbit-auth/tenancy"
 )
 
-const permPeoplePayrollRead = authorization.Permission("people.payroll.read")
-
 var tehranLocation = time.FixedZone("Asia/Tehran", 3*3600+30*60)
 
 // Handler serves /api/v1/reports endpoints.
@@ -389,7 +387,7 @@ func siteScopeFor(c fiber.Ctx, perm authorization.Permission) (SiteScopeFilter, 
 }
 
 func canUnmaskPayroll(c fiber.Ctx) bool {
-	return identity.HasPermission(c, permPeoplePayrollRead) || identity.HasPermission(c, identity.PermPeopleManage)
+	return identity.HasPermission(c, identity.PermPeoplePayrollRead) || identity.HasPermission(c, identity.PermPeopleManage)
 }
 
 func mapComputeError(err error) error {
