@@ -55,7 +55,7 @@ func (s *PostgresStore) DescribeMany(ctx context.Context, targetRefs []refs.Ref)
 		return out, nil
 	}
 
-	hasPayrollRead, err := identity.ContextHasPermission(ctx, permPeoplePayrollRead)
+	hasPayrollRead, err := identity.ContextHasPermission(ctx, identity.PermPeoplePayrollRead)
 	if err != nil {
 		return nil, err
 	}

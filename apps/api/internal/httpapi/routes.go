@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"strconv"
 	"time"
 
 	"github.com/gofiber/fiber/v3"
@@ -19,6 +20,7 @@ import (
 	"github.com/manovaspace/falak/apps/api/internal/modules/notifications"
 	"github.com/manovaspace/falak/apps/api/internal/modules/parties"
 	"github.com/manovaspace/falak/apps/api/internal/modules/people"
+	"github.com/manovaspace/falak/apps/api/internal/modules/reports"
 	"github.com/manovaspace/falak/apps/api/internal/modules/sales"
 	"github.com/manovaspace/falak/apps/api/internal/modules/staff"
 	"github.com/manovaspace/falak/apps/api/internal/modules/structure"
@@ -118,11 +120,23 @@ type RouteDependencies struct {
 	RatesStore *rates.PostgresStore
 }
 
+func withCapabilityAuthenticator(dependencies RouteDependencies) identity.Authenticator {
+	auth := dependencies.Authenticator
+	if auth.Repository.Modules == nil && dependencies.Entitlements != nil {
+		auth.Repository.Modules = moduleLister(dependencies.Entitlements)
+	}
+	if len(auth.Repository.SwitchableModules) == 0 {
+		auth.Repository.SwitchableModules = switchableModuleNames()
+	}
+	return auth
+}
+
 // Register composes every route served by the all-in-one process. Keep route
 // changes here so openapi-check inspects the same Fiber route table as the
 // server. The split entrypoint selects module registrars instead of calling
 // this function.
 func Register(app *fiber.App, dependencies RouteDependencies) {
+	dependencies.Authenticator = withCapabilityAuthenticator(dependencies)
 	RegisterHealth(app, dependencies)
 	versioning.RegisterRoutes(app, dependencies.Version)
 	RegisterIdentity(app, dependencies)
@@ -137,6 +151,7 @@ func Register(app *fiber.App, dependencies RouteDependencies) {
 	RegisterSales(app, dependencies)
 	RegisterDiscrepancies(app, dependencies)
 	RegisterNotifications(app, dependencies)
+	RegisterReports(app, dependencies)
 	RegisterModules(app, dependencies)
 	RegisterStaff(app, dependencies)
 }
@@ -183,15 +198,22 @@ func (p itemPort) GetItem(ctx context.Context, id uuid.UUID) (*expenses.Inventor
 // member and invitation proxies. The identity service owns these routes; split
 // modes do not call it.
 func RegisterIdentity(app *fiber.App, dependencies RouteDependencies) {
+	auth := withCapabilityAuthenticator(dependencies)
 	v1 := app.Group("/api/v1")
 	identity.AuthHandler{
 		GatewayURL: dependencies.AuthGateway, Client: dependencies.HTTPClient,
-		CookieSecure: dependencies.CookieSecure, Authenticator: dependencies.Authenticator,
-		Modules:   moduleLister(dependencies.Entitlements),
-		Plan:      planLister(dependencies.Entitlements),
-		Branding:  brandingProvider(dependencies.Branding),
-		DemoLogin: dependencies.DemoLoginAccounts,
+		CookieSecure: dependencies.CookieSecure, Authenticator: auth,
+		Modules:           moduleLister(dependencies.Entitlements),
+		SwitchableModules: switchableModuleNames(),
+		Plan:              planLister(dependencies.Entitlements),
+		Branding:          brandingProvider(dependencies.Branding),
+		DemoLogin:         dependencies.DemoLoginAccounts,
 	}.Register(v1)
+	var partyLinker identity.PartyLinker
+	if dependencies.PartyStore != nil {
+		partyLinker = partyLinkerAdapter{store: dependencies.PartyStore}
+	}
+	offboardingPorts := newOffboardingPorts(dependencies)
 	repository := identity.Repository{
 		Store:             dependencies.AccessStore,
 		Modules:           moduleLister(dependencies.Entitlements),
@@ -199,20 +221,23 @@ func RegisterIdentity(app *fiber.App, dependencies RouteDependencies) {
 		Locations:         locationValidator{store: dependencies.InventoryStore},
 		Sites:             siteValidator{store: dependencies.StructureStore},
 		ScopeContainment:  NewScopeContainmentPort(structure.NewPort(dependencies.StructureStore, dependencies.InventoryStore)),
-		Evaluator:         dependencies.Authenticator.Evaluator,
+		Notifier:          NewAccessRequestNotifierPort(dependencies.NotificationStore),
+		Parties:           partyLinker,
+		Offboarding:       offboardingPorts,
+		Authorizer:        auth.Authorizer,
+		Evaluator:         auth.Evaluator,
 	}
-	identity.RegisterIAM(v1, dependencies.Authenticator, repository)
-	var partyLinker identity.PartyLinker
-	if dependencies.PartyStore != nil {
-		partyLinker = partyLinkerAdapter{store: dependencies.PartyStore}
-	}
+	identity.RegisterIAM(v1, auth, repository)
 	identity.MembersHandler{
 		GatewayURL: dependencies.AuthGateway, Client: dependencies.HTTPClient,
-		Store: dependencies.AccessStore, Parties: partyLinker, TenantURLTemplate: dependencies.TenantURLTemplate,
-	}.Register(v1, dependencies.Authenticator)
+		Store: dependencies.AccessStore, Parties: partyLinker,
+		Locations: repository.Locations, Sites: repository.Sites, ScopeContainment: repository.ScopeContainment,
+		Offboarding:       offboardingPorts,
+		TenantURLTemplate: dependencies.TenantURLTemplate,
+	}.Register(v1, auth)
 	identity.InvitesHandler{
 		GatewayURL: dependencies.AuthGateway, Client: dependencies.HTTPClient,
-		Authenticator: dependencies.Authenticator,
+		Authenticator: auth,
 		Store:         dependencies.AccessStore,
 		Provisioner:   dependencies.OrgProvisioner,
 		Parties:       partyLinker,
@@ -220,7 +245,7 @@ func RegisterIdentity(app *fiber.App, dependencies RouteDependencies) {
 	}.Register(v1)
 	identity.GoogleSSO{
 		GatewayURL: dependencies.AuthGateway, Client: dependencies.HTTPClient,
-		CookieSecure: dependencies.CookieSecure, Authenticator: dependencies.Authenticator,
+		CookieSecure: dependencies.CookieSecure, Authenticator: auth,
 		States:            dependencies.SSOStates,
 		Access:            dependencies.AccessStore,
 		Provisioner:       dependencies.OrgProvisioner,
@@ -301,7 +326,12 @@ func RegisterIdentityInternal(app *fiber.App, dependencies RouteDependencies) {
 	if dependencies.IdentityInternalToken == "" {
 		return
 	}
-	identity.InternalHandler{Store: dependencies.AccessStore, Authorizer: dependencies.Authenticator.Authorizer}.Register(app, dependencies.IdentityInternalToken)
+	identity.InternalHandler{
+		Store:             dependencies.AccessStore,
+		Authorizer:        dependencies.Authenticator.Authorizer,
+		Modules:           moduleLister(dependencies.Entitlements),
+		SwitchableModules: switchableModuleNames(),
+	}.Register(app, dependencies.IdentityInternalToken)
 }
 
 // RegisterRefsInternal mounts the service-to-service cross-module reference
@@ -321,20 +351,22 @@ func RegisterRefsInternal(app *fiber.App, dependencies RouteDependencies) {
 // under /api/v1. The module guard is registered first so a disabled inventory
 // answers module_not_enabled before any permission check.
 func RegisterInventory(app *fiber.App, dependencies RouteDependencies) {
+	auth := withCapabilityAuthenticator(dependencies)
 	app.Use(inventoryRoutePrefixes,
-		dependencies.Authenticator.Middleware(""),
+		auth.Middleware(""),
 		entitlements.RequireModule(dependencies.Entitlements, entitlements.ModuleInventory),
 		entitlements.RequireWritableSubscription(dependencies.Subscriptions),
 	)
-	inventory.NewHandler(dependencies.InventoryStore).RegisterRoutes(app, dependencies.Authenticator)
+	inventory.NewHandler(dependencies.InventoryStore).RegisterRoutes(app, auth)
 }
 
 // RegisterExpenses mounts the expenses module. It is the only module the
 // expenses split entrypoint registers. Finance is today's entitlement name for
 // expenses (ADR-045 D8).
 func RegisterExpenses(app *fiber.App, dependencies RouteDependencies) {
+	auth := withCapabilityAuthenticator(dependencies)
 	app.Use(expensesRoutePrefixes,
-		dependencies.Authenticator.Middleware(""),
+		auth.Middleware(""),
 		entitlements.RequireModule(dependencies.Entitlements, entitlements.ModuleFinance),
 		entitlements.RequireWritableSubscription(dependencies.Subscriptions),
 	)
@@ -352,7 +384,7 @@ func RegisterExpenses(app *fiber.App, dependencies RouteDependencies) {
 		Items:     itemPort{store: dependencies.InventoryStore},
 		Sites:     sites,
 		Parties:   partyReader,
-		MaxUpload: dependencies.ExpenseMax, Auth: dependencies.Authenticator,
+		MaxUpload: dependencies.ExpenseMax, Auth: auth,
 	}.RegisterRoutes(v1)
 }
 
@@ -489,6 +521,45 @@ func RegisterNotifications(app *fiber.App, dependencies RouteDependencies) {
 		Store: dependencies.NotificationStore,
 		Auth:  dependencies.Authenticator,
 	}.RegisterRoutes(v1)
+}
+
+type accessRequestNotifierPort struct{ port notifications.Port }
+
+// NewAccessRequestNotifierPort adapts notifications.Port to
+// identity.AccessRequestNotifier without coupling identity to notifications
+// SQL (ADR-052).
+func NewAccessRequestNotifierPort(port notifications.Port) identity.AccessRequestNotifier {
+	if port == nil {
+		return nil
+	}
+	return accessRequestNotifierPort{port: port}
+}
+
+func (p accessRequestNotifierPort) NotifyAccessRequest(ctx context.Context, input identity.AccessRequestNotification) error {
+	if len(input.RecipientSubjects) == 0 {
+		return nil
+	}
+	params := map[string]any{
+		"request_id":        input.Request.ID.String(),
+		"requester_subject": input.Request.Subject,
+		"permission":        input.Request.Permission,
+	}
+	if input.Request.Scope != nil {
+		params["scope_type"] = input.Request.Scope.Type
+		params["scope_id"] = input.Request.Scope.ID
+	}
+	if input.Request.Note != "" {
+		params["note"] = input.Request.Note
+	}
+	dedupKey := "access_request:" + input.Request.ID.String()
+	_, err := p.port.Notify(ctx, notifications.CreateInput{
+		RecipientSubjects: input.RecipientSubjects,
+		Kind:              "access_request",
+		TitleKey:          "notifications.access_request.requested",
+		Params:            params,
+		DedupKey:          &dedupKey,
+	})
+	return err
 }
 
 type discrepancyNotifierPort struct{ port notifications.Port }
@@ -795,6 +866,7 @@ func (p salesPartyPort) PartyNames(ctx context.Context, ids []uuid.UUID) (map[uu
 	return p.store.PartyNames(ctx, ids)
 }
 
+// paymentMethodPort adapts expenses' closed payment methods to sales.
 type paymentMethodPort struct{}
 
 func (paymentMethodPort) PaymentMethods() []sales.PaymentMethod {
@@ -808,6 +880,194 @@ func (paymentMethodPort) PaymentMethods() []sales.PaymentMethod {
 		}
 	}
 	return out
+}
+
+var reportsRoutePrefixes = []string{"/api/v1/reports"}
+
+// RegisterReports mounts /api/v1/reports endpoints, gated by the finance
+// entitlement and reading finance, sales (when present), and structure through
+// Go ports (ADR-052).
+func RegisterReports(app *fiber.App, dependencies RouteDependencies) {
+	auth := withCapabilityAuthenticator(dependencies)
+	app.Use(reportsRoutePrefixes,
+		auth.Middleware(""),
+		entitlements.RequireModule(dependencies.Entitlements, entitlements.ModuleFinance),
+		entitlements.RequireWritableSubscription(dependencies.Subscriptions),
+	)
+	var financeReader reports.FinanceReader
+	if rs, ok := dependencies.ExpenseStore.(reportFinanceReader); ok {
+		financeReader = reportFinancePort{store: rs}
+	}
+	var salesReader reports.SalesReader
+	if rs, ok := dependencies.SalesStore.(reportSalesReader); ok {
+		salesReader = reportSalesPort{store: rs}
+	}
+	var structureReader reports.StructureReader
+	if dependencies.StructureStore != nil {
+		structureReader = reportStructurePort{store: dependencies.StructureStore}
+	}
+	v1 := app.Group("/api/v1")
+	reports.Handler{
+		Finance:      financeReader,
+		Sales:        salesReader,
+		Structure:    structureReader,
+		Entitlements: dependencies.Entitlements,
+		Auth:         auth,
+	}.RegisterRoutes(v1)
+}
+
+type reportFinanceReader interface {
+	ListReportEntries(ctx context.Context, filter expenses.ReportEntryFilter) ([]expenses.ReportEntry, error)
+	ListMoneyAccountBalances(ctx context.Context, at *time.Time) ([]expenses.ReportMoneyAccount, error)
+	ListReportValuationUnits(ctx context.Context) ([]expenses.ReportValuationUnit, error)
+}
+
+type reportFinancePort struct{ store reportFinanceReader }
+
+func (p reportFinancePort) ListReportEntries(ctx context.Context, filter reports.FinanceEntryFilter) ([]reports.EntryRecord, error) {
+	rows, err := p.store.ListReportEntries(ctx, expenses.ReportEntryFilter{
+		From: filter.From,
+		To:   filter.To,
+	})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]reports.EntryRecord, len(rows))
+	for i, r := range rows {
+		allocs := make([]reports.EntryAllocation, len(r.Allocations))
+		for j, a := range r.Allocations {
+			allocs[j] = reports.EntryAllocation{SiteID: a.SiteID, BasisPoints: a.BasisPoints}
+		}
+		vals := make([]reports.EntryValuation, len(r.Valuations))
+		for j, v := range r.Valuations {
+			vals[j] = reports.EntryValuation{
+				UnitCode:         v.UnitCode,
+				EquivalentAmount: v.EquivalentAmount,
+				IsStale:          v.IsStale,
+				Missing:          v.Missing,
+			}
+		}
+		out[i] = reports.EntryRecord{
+			ID:                r.ID,
+			Type:              r.Type,
+			ReversesEntryType: r.ReversesEntryType,
+			CategoryID:        r.CategoryID,
+			CategorySlug:      r.CategorySlug,
+			CategoryNameFA:    r.CategoryNameFA,
+			CategoryNameEN:    r.CategoryNameEN,
+			StandardCode:      r.StandardCode,
+			Nature:            r.Nature,
+			AmountMinorUnits:  r.AmountMinorUnits,
+			OccurredAt:        r.OccurredAt,
+			SiteID:            r.SiteID,
+			FromAccountSiteID: r.FromAccountSiteID,
+			ToAccountSiteID:   r.ToAccountSiteID,
+			Allocations:       allocs,
+			PersonPartyID:     r.PersonPartyID,
+			PersonName:        r.PersonName,
+			SourceModule:      r.SourceModule,
+			Extras:            r.Extras,
+			RecordedBySubject: r.RecordedBySubject,
+			RecordedByName:    r.RecordedByName,
+			Valuations:        vals,
+		}
+	}
+	return out, nil
+}
+
+func (p reportFinancePort) ListMoneyAccountBalances(ctx context.Context, at *time.Time) ([]reports.MoneyAccountBalance, error) {
+	rows, err := p.store.ListMoneyAccountBalances(ctx, at)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]reports.MoneyAccountBalance, len(rows))
+	for i, r := range rows {
+		out[i] = reports.MoneyAccountBalance{
+			AccountID:               r.AccountID,
+			Kind:                    r.Kind,
+			Label:                   r.Label,
+			SiteID:                  r.SiteID,
+			Currency:                r.Currency,
+			IsTipBox:                r.IsTipBox,
+			IsActive:                r.IsActive,
+			BalanceMinorUnits:       r.BalanceMinorUnits,
+			LastReconciledAt:        r.LastReconciledAt,
+			LastReconciledDiffMinor: r.LastReconciledDiffMinor,
+		}
+	}
+	return out, nil
+}
+
+func (p reportFinancePort) ListValuationUnits(ctx context.Context) ([]reports.ValuationUnit, error) {
+	rows, err := p.store.ListReportValuationUnits(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]reports.ValuationUnit, len(rows))
+	for i, r := range rows {
+		out[i] = reports.ValuationUnit{
+			Code:     r.Code,
+			Name:     r.Name,
+			Kind:     r.Kind,
+			Decimals: r.Decimals,
+		}
+	}
+	return out, nil
+}
+
+type reportSalesReader interface {
+	SummarizeDayClosesForReports(ctx context.Context, filter sales.ReportDayCloseFilter) (*sales.ReportDayCloseSummary, error)
+}
+
+type reportSalesPort struct{ store reportSalesReader }
+
+func (p reportSalesPort) SummarizeDayCloses(ctx context.Context, filter reports.SalesDayCloseFilter) (*reports.SalesDayCloseSummary, error) {
+	res, err := p.store.SummarizeDayClosesForReports(ctx, sales.ReportDayCloseFilter{
+		From:   filter.From,
+		To:     filter.To,
+		SiteID: filter.SiteID,
+		SiteScope: sales.SiteScopeFilter{
+			Restrict: filter.SiteScope.Restrict,
+			SiteIDs:  filter.SiteScope.SiteIDs,
+		},
+	})
+	if err != nil || res == nil {
+		return nil, err
+	}
+	channels := make([]reports.DayCloseChannelTotal, len(res.ByChannel))
+	for i, ch := range res.ByChannel {
+		channels[i] = reports.DayCloseChannelTotal{
+			ChannelID:   ch.ChannelID,
+			ChannelName: ch.ChannelName,
+			ChannelKind: ch.ChannelKind,
+			AmountMinor: ch.AmountMinor,
+			OrderCount:  ch.OrderCount,
+		}
+	}
+	return &reports.SalesDayCloseSummary{
+		ClosedCount:    res.ClosedCount,
+		OpenCount:      res.OpenCount,
+		OpenTotalMinor: strconv.FormatInt(res.OpenTotalMinor, 10),
+		ByChannel:      channels,
+	}, nil
+}
+
+type reportStructurePort struct{ store structure.Store }
+
+func (p reportStructurePort) ListSites(ctx context.Context) ([]reports.SiteInfo, error) {
+	rows, err := p.store.ListSites(ctx, true)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]reports.SiteInfo, len(rows))
+	for i, s := range rows {
+		out[i] = reports.SiteInfo{
+			ID:     s.ID,
+			Name:   s.Name,
+			Active: s.Active,
+		}
+	}
+	return out, nil
 }
 
 // brandingProvider adapts the branding store to the identity session response

@@ -191,11 +191,20 @@ func Run(mode Mode) error {
 	// processes only read the row, matching how they read entitlements.
 	provisioningStore := provisioning.NewStore(db, cfg.DefaultModules, cfg.DefaultPlan)
 	usedPermissions := &identity.PermissionRecorder{}
+	knownModules := entitlements.ModuleNames()
+	switchableModules := make([]string, len(knownModules))
+	for i, module := range knownModules {
+		switchableModules[i] = string(module)
+	}
 	authenticator := identity.Authenticator{
 		Verifier: cfg.JWTVerifier,
 		Repository: identity.Repository{
 			Store: accessStore,
 			Roles: identityModule,
+			Modules: func(ctx context.Context, orgID uuid.UUID) ([]string, error) {
+				return entitlements.EnabledNames(ctx, entitlementsStore, orgID)
+			},
+			SwitchableModules: switchableModules,
 		},
 		Authorizer:      checker,
 		Evaluator:       evaluator,

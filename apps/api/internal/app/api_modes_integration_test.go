@@ -337,6 +337,84 @@ func TestAPIContractRunsInAllAndSplitModes(t *testing.T) {
 					t.Fatalf("read expense = %+v", got)
 				}
 			})
+
+			t.Run("returns consistent capabilities manifest and X-Capabilities-Version across processes", func(t *testing.T) {
+				readCaps := func(tok string) (string, map[string]any, string) {
+					t.Helper()
+					resp := mode.identity.requestAs(t, tok, http.MethodGet, "/api/v1/me/capabilities", "", "")
+					body, _ := io.ReadAll(resp.Body)
+					_ = resp.Body.Close()
+					if resp.StatusCode != fiber.StatusOK {
+						t.Fatalf("GET /api/v1/me/capabilities status = %d, body = %s", resp.StatusCode, string(body))
+					}
+					var decoded struct {
+						OrgID       string         `json:"org_id"`
+						Version     string         `json:"version"`
+						Permissions map[string]any `json:"permissions"`
+					}
+					if err := json.Unmarshal(body, &decoded); err != nil {
+						t.Fatal(err)
+					}
+					return decoded.Version, decoded.Permissions, resp.Header.Get(identity.CapabilitiesVersionHeader)
+				}
+
+				adminVer, _, adminHdr := readCaps(mode.token)
+				noRoleVer, noRolePerms, noRoleHdr := readCaps(mode.noRole)
+				if adminVer == "" || adminHdr != adminVer {
+					t.Fatalf("admin capabilities version/header = %q / %q", adminVer, adminHdr)
+				}
+				if noRoleVer == "" || noRoleHdr != noRoleVer {
+					t.Fatalf("staff capabilities version/header = %q / %q", noRoleVer, noRoleHdr)
+				}
+				if _, ok := noRolePerms[string(identity.PermInventoryCatalogRead)]; !ok {
+					t.Fatalf("expected %s in staff manifest", identity.PermInventoryCatalogRead)
+				}
+
+				// Both inventory and expenses (in-process or over /internal/identity/v1/capabilities)
+				// must carry the same X-Capabilities-Version header, including on 403 responses.
+				invResp := mode.inventory.requestAs(t, mode.noRole, http.MethodGet, "/api/v1/items?page_size=1", "", "")
+				_ = invResp.Body.Close()
+				if invResp.StatusCode != fiber.StatusOK {
+					t.Fatalf("inventory status = %d, want 200", invResp.StatusCode)
+				}
+				if got := invResp.Header.Get(identity.CapabilitiesVersionHeader); got != noRoleVer {
+					t.Fatalf("inventory %s = %q, want %q", identity.CapabilitiesVersionHeader, got, noRoleVer)
+				}
+
+				expResp := mode.expenses.requestAs(t, mode.noRole, http.MethodGet, "/api/v1/expenses", "", "")
+				_ = expResp.Body.Close()
+				if expResp.StatusCode != fiber.StatusForbidden {
+					t.Fatalf("expenses status = %d, want 403", expResp.StatusCode)
+				}
+				if got := expResp.Header.Get(identity.CapabilitiesVersionHeader); got != noRoleVer {
+					t.Fatalf("expenses 403 %s = %q, want %q", identity.CapabilitiesVersionHeader, got, noRoleVer)
+				}
+
+				// Granting mode-none an accountant role bumps mode-none's version across all
+				// services while leaving mode-admin's version untouched.
+				assigned := mode.identity.request(t, http.MethodPost, "/api/v1/iam/assignments", `{"subject":"mode-none","role":"accountant","reason":"grant accountant for capabilities check"}`, "application/json")
+				_ = assigned.Body.Close()
+				if assigned.StatusCode != fiber.StatusCreated {
+					t.Fatalf("assign accountant status = %d, want 201", assigned.StatusCode)
+				}
+
+				updatedVer, _, _ := readCaps(mode.noRole)
+				if updatedVer == noRoleVer {
+					t.Fatalf("expected version bump after assignment, stayed %q", updatedVer)
+				}
+				adminAfterVer, _, _ := readCaps(mode.token)
+				if adminAfterVer != adminVer {
+					t.Fatalf("admin version changed unexpectedly: %q -> %q", adminVer, adminAfterVer)
+				}
+				expAfter := mode.expenses.requestAs(t, mode.noRole, http.MethodGet, "/api/v1/expenses", "", "")
+				_ = expAfter.Body.Close()
+				if expAfter.StatusCode != fiber.StatusOK {
+					t.Fatalf("expenses after accountant grant status = %d, want 200", expAfter.StatusCode)
+				}
+				if got := expAfter.Header.Get(identity.CapabilitiesVersionHeader); got != updatedVer {
+					t.Fatalf("expenses after grant %s = %q, want %q", identity.CapabilitiesVersionHeader, got, updatedVer)
+				}
+			})
 		})
 	}
 }

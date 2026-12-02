@@ -6,10 +6,18 @@ import "slices"
 type Code string
 
 // Failure is a refusal with a status, a stable code and a client-safe message.
+// For 403 refusals it may also carry structured reason, missing_permission and
+// fixable_by fields so clients never hit a dead end.
 type Failure struct {
-	Status  int
-	Code    Code
-	Message string
+	Status            int
+	Code              Code
+	Message           string
+	Reason            string
+	MissingPermission string
+	FixableBy         []string
+	Module            string
+	LimitMinorUnits   any
+	Details           map[string]any
 }
 
 // Error implements error.
@@ -20,6 +28,18 @@ func (f *Failure) Error() string {
 // New returns a *Failure with the given status, code and message.
 func New(status int, code Code, message string) error {
 	return &Failure{Status: status, Code: code, Message: message}
+}
+
+// NewForbidden returns a 403 *Failure carrying structured authorization context.
+func NewForbidden(code Code, message, reason, missingPermission string, fixableBy []string) error {
+	return &Failure{
+		Status:            403,
+		Code:              code,
+		Message:           message,
+		Reason:            reason,
+		MissingPermission: missingPermission,
+		FixableBy:         fixableBy,
+	}
 }
 
 // FromStatus returns the generic code for an HTTP status.

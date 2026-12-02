@@ -427,7 +427,7 @@ func (h Handler) categories(c fiber.Ctx) error {
 	includeInactive := c.Query("include_inactive") == "true"
 	if includeInactive {
 		if !identity.HasPermission(c, identity.PermFinanceCategoriesManage) {
-			return apierr.New(fiber.StatusForbidden, apierr.Forbidden, "insufficient permissions")
+			return identity.ForbiddenError(c, identity.PermFinanceCategoriesManage)
 		}
 	}
 	list, err := h.Store.Categories(c.Context(), includeInactive)

@@ -177,7 +177,7 @@ func TestIAMActionsWriteOneAuditRow(t *testing.T) {
 	if len(bEntries) != 1 {
 		t.Fatalf("org B assignments = %+v, want one", bEntries)
 	}
-	lastAdmin := h.request(t, http.MethodDelete, "/api/v1/iam/assignments/"+bEntries[0].ID, "iam-b-developer", nil)
+	lastAdmin := h.request(t, http.MethodDelete, "/api/v1/iam/assignments/"+bEntries[0].ID+"?reason=cleanup", "iam-b-developer", nil)
 	iamCodeError(t, lastAdmin, http.StatusConflict, "last_admin")
 	var lastAdminRows int
 	if err := h.db.QueryRow(`SELECT COUNT(*) FROM identity.iam_audit WHERE org_id=$1 AND action=$2 AND target_id=$3`, identityOtherOrg, AuditActionAssignmentRevoked, bEntries[0].ID).Scan(&lastAdminRows); err != nil {

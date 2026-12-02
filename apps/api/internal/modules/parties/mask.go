@@ -2,19 +2,13 @@ package parties
 
 import (
 	"maps"
-	"strings"
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/manovaspace/falak/apps/api/internal/modules/identity"
 	"github.com/manovaspace/falak/apps/api/internal/platform/revisions"
 )
 
-var partySensitiveFieldRules = map[string]revisions.MaskMode{
-	"national_code": revisions.MaskLast4,
-	"card":          revisions.MaskLast4,
-	"card_number":   revisions.MaskLast4,
-	"iban":          revisions.MaskLast4,
-}
+var partySensitiveFieldRules = revisions.PartySensitiveFieldRules()
 
 func canUnmaskSensitiveFiber(c fiber.Ctx) bool {
 	return identity.HasPermission(c, identity.PermPartiesSensitiveRead)
@@ -22,21 +16,7 @@ func canUnmaskSensitiveFiber(c fiber.Ctx) bool {
 
 // MaskLast4 masks a sensitive identifier string to its last four runes.
 func MaskLast4(value string) string {
-	masked, _ := revisions.MaskValue(value, revisions.MaskLast4).(string)
-	return masked
-}
-
-func maskOptionalLast4(value *string) *string {
-	if value == nil {
-		return nil
-	}
-	trimmed := strings.TrimSpace(*value)
-	if trimmed == "" {
-		empty := ""
-		return &empty
-	}
-	masked := MaskLast4(trimmed)
-	return &masked
+	return revisions.MaskLast4String(value)
 }
 
 // MaskParty returns a copy of p with national_code, card/iban payment details,
@@ -46,7 +26,7 @@ func MaskParty(p Party, unmasked bool) Party {
 		return p
 	}
 	if p.NationalCode != nil {
-		p.NationalCode = maskOptionalLast4(p.NationalCode)
+		p.NationalCode = revisions.MaskLast4Optional(p.NationalCode)
 	}
 	if len(p.PaymentDetails) > 0 {
 		p.PaymentDetails = MaskPaymentDetails(p.PaymentDetails, false)

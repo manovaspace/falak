@@ -164,12 +164,12 @@ func TestIAMPrivilegedAssignmentsNeedUsersAdminsManage(t *testing.T) {
 		{"admin grants owner", "admin-user", RoleAdmin, http.MethodPost, "", false, `{"subject":"target-user","role":"owner"}`, http.StatusForbidden, "role_escalation"},
 		{"admin grants developer", "admin-user", RoleAdmin, http.MethodPost, "", false, `{"subject":"target-user","role":"developer"}`, http.StatusForbidden, "role_escalation"},
 		{"admin grants a plain member role", "admin-user", RoleAdmin, http.MethodPost, "", false, `{"subject":"target-user","role":"staff"}`, http.StatusCreated, ""},
-		{"owner grants admin", "owner-user", RoleOwner, http.MethodPost, "", false, `{"subject":"target-user","role":"admin"}`, http.StatusCreated, ""},
-		{"developer grants admin", "developer-user", RoleDeveloper, http.MethodPost, "", false, `{"subject":"target-user","role":"admin"}`, http.StatusCreated, ""},
+		{"owner grants admin", "owner-user", RoleOwner, http.MethodPost, "", false, `{"subject":"target-user","role":"admin","reason":"promote"}`, http.StatusCreated, ""},
+		{"developer grants admin", "developer-user", RoleDeveloper, http.MethodPost, "", false, `{"subject":"target-user","role":"admin","reason":"promote"}`, http.StatusCreated, ""},
 		{"admin deletes another admin's grant", "admin-user", RoleAdmin, http.MethodDelete, "admin-other", false, "", http.StatusForbidden, "role_escalation"},
 		{"admin deletes an owner's grant", "admin-user", RoleAdmin, http.MethodDelete, "owner", false, "", http.StatusForbidden, "role_escalation"},
 		{"admin deletes a plain member grant", "admin-user", RoleAdmin, http.MethodDelete, "staff", false, "", http.StatusNoContent, ""},
-		{"owner deletes an admin's grant", "owner-user", RoleOwner, http.MethodDelete, "admin-other", false, "", http.StatusNoContent, ""},
+		{"owner deletes an admin's grant", "owner-user", RoleOwner, http.MethodDelete, "admin-other", false, `{"reason":"offboarding"}`, http.StatusNoContent, ""},
 		{"delete an id outside the organization", "admin-user", RoleAdmin, http.MethodDelete, "", true, "", http.StatusNotFound, "assignment_not_found"},
 	}
 	for _, tt := range tests {
@@ -269,9 +269,9 @@ func TestIAMPrivilegedPermissionsNeedUsersAdminsManage(t *testing.T) {
 		{"admin edits an already privileged custom role", "admin-user", RoleAdmin, http.MethodPatch, "/iam/roles/role-admin", `{"name":"Renamed"}`, http.StatusForbidden, "role_escalation"},
 		{"admin assigns a privileged custom role", "admin-user", RoleAdmin, http.MethodPost, "/iam/assignments", `{"subject":"target-user","role":"role-admin"}`, http.StatusForbidden, "role_escalation"},
 		{"admin assigns a read-only iam role", "admin-user", RoleAdmin, http.MethodPost, "/iam/assignments", `{"subject":"target-user","role":"auditor"}`, http.StatusCreated, ""},
-		{"owner creates a role with users.staff.manage", "owner-user", RoleOwner, http.MethodPost, "/iam/roles", `{"key":"staffers","name":"Staffers","permissions":["users.staff.manage"]}`, http.StatusCreated, ""},
-		{"owner edits an already privileged custom role", "owner-user", RoleOwner, http.MethodPatch, "/iam/roles/role-admin", `{"name":"Renamed"}`, http.StatusOK, ""},
-		{"owner assigns a privileged custom role", "owner-user", RoleOwner, http.MethodPost, "/iam/assignments", `{"subject":"target-user","role":"role-admin"}`, http.StatusCreated, ""},
+		{"owner creates a role with users.staff.manage", "owner-user", RoleOwner, http.MethodPost, "/iam/roles", `{"key":"staffers","name":"Staffers","permissions":["users.staff.manage"],"reason":"policy"}`, http.StatusCreated, ""},
+		{"owner edits an already privileged custom role", "owner-user", RoleOwner, http.MethodPatch, "/iam/roles/role-admin", `{"name":"Renamed","reason":"policy"}`, http.StatusOK, ""},
+		{"owner assigns a privileged custom role", "owner-user", RoleOwner, http.MethodPost, "/iam/assignments", `{"subject":"target-user","role":"role-admin","reason":"policy"}`, http.StatusCreated, ""},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

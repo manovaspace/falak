@@ -919,7 +919,7 @@ func requireSiteAnyPermission(c fiber.Ctx, siteID uuid.UUID, perms ...authorizat
 			return nil
 		}
 	}
-	return apierr.New(fiber.StatusForbidden, apierr.Forbidden, "insufficient permission")
+	return identity.ForbiddenAnyError(c, []authorization.Scope{scope}, perms...)
 }
 
 func pathSiteID(c fiber.Ctx) (uuid.UUID, error) {

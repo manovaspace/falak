@@ -31,6 +31,7 @@ import (
 type fakeMemberStore struct {
 	AccessStore
 
+	callerRoles []authorization.Role
 	names       map[string]string
 	contacts    map[string]MemberContact
 	grants      map[string][]AssignmentEntry
@@ -39,7 +40,18 @@ type fakeMemberStore struct {
 }
 
 func (s fakeMemberStore) Roles(context.Context, string) ([]authorization.Role, error) {
-	return nil, nil
+	return s.callerRoles, nil
+}
+
+func (s fakeMemberStore) ListRoleAssignmentEntries(_ context.Context, subject string) ([]AssignmentEntry, error) {
+	if subject == "caller-subject" && len(s.callerRoles) > 0 {
+		out := make([]AssignmentEntry, 0, len(s.callerRoles))
+		for _, r := range s.callerRoles {
+			out = append(out, AssignmentEntry{Subject: subject, Role: string(r)})
+		}
+		return out, nil
+	}
+	return s.grants[subject], nil
 }
 
 func (s fakeMemberStore) ListRoleDefinitions(context.Context) ([]RoleDefinition, error) {
@@ -244,6 +256,7 @@ func (f memberFixture) do(t *testing.T, method, path string, body string, header
 
 func joinFixtureStore() fakeMemberStore {
 	return fakeMemberStore{
+		callerRoles: []authorization.Role{RoleOwner},
 		names: map[string]string{
 			"owner-sub": "Sara",
 			"admin-sub": "Reza",
@@ -254,8 +267,9 @@ func joinFixtureStore() fakeMemberStore {
 			"staff-sub": {{Subject: "staff-sub", Role: "staff", ScopeType: "location", ScopeID: "loc-1"}},
 		},
 		definitions: []RoleDefinition{
+			{Key: "owner", Name: "Owner", System: true, Permissions: withPermission(withPermission(adminRolePermissions, PermUsersAdminsManage), PermSettingsModulesManage)},
 			{Key: "admin", Name: "Admin"},
-			{Key: "staff", Name: "Staff"},
+			{Key: "staff", Name: "Staff", System: true, Permissions: []authorization.Permission{PermInventoryCatalogRead, PermInventoryWrite, PermMovementsReadOwn}},
 		},
 	}
 }

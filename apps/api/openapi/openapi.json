@@ -326,6 +326,205 @@
         ],
         "type": "object"
       },
+      "AccessRequest": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          },
+          "permission": {
+            "type": "string"
+          },
+          "scope": {
+            "$ref": "#/components/schemas/RoleAssignmentScope"
+          },
+          "status": {
+            "type": "string"
+          },
+          "subject": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "subject",
+          "permission",
+          "status",
+          "created_at"
+        ],
+        "type": "object"
+      },
+      "AccessRequestInput": {
+        "properties": {
+          "note": {
+            "maxLength": 500,
+            "type": "string"
+          },
+          "permission": {
+            "type": "string"
+          },
+          "scope": {
+            "$ref": "#/components/schemas/RoleAssignmentScope"
+          }
+        },
+        "required": [
+          "permission"
+        ],
+        "type": "object"
+      },
+      "AccessRequestPage": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/PageBase"
+          },
+          {
+            "properties": {
+              "items": {
+                "items": {
+                  "$ref": "#/components/schemas/AccessRequest"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "items"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "AccessReviewMemberGrant": {
+        "properties": {
+          "expires_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "max_amount_minor_units": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "permission": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string"
+          },
+          "role_name": {
+            "type": "string"
+          },
+          "scope": {
+            "$ref": "#/components/schemas/RoleAssignmentScope"
+          },
+          "source": {
+            "type": "string"
+          },
+          "source_type": {
+            "type": "string"
+          },
+          "via_implies": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "permission",
+          "role",
+          "source_type",
+          "source"
+        ],
+        "type": "object"
+      },
+      "AccessReviewMemberResponse": {
+        "properties": {
+          "display_name": {
+            "type": "string"
+          },
+          "permissions": {
+            "items": {
+              "$ref": "#/components/schemas/AccessReviewMemberGrant"
+            },
+            "type": "array"
+          },
+          "status": {
+            "type": "string"
+          },
+          "subject": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "subject",
+          "status",
+          "permissions"
+        ],
+        "type": "object"
+      },
+      "AccessReviewPermissionResponse": {
+        "properties": {
+          "members": {
+            "items": {
+              "$ref": "#/components/schemas/AccessReviewPermissionRow"
+            },
+            "type": "array"
+          },
+          "permission": {
+            "type": "string"
+          },
+          "scope": {
+            "$ref": "#/components/schemas/RoleAssignmentScope"
+          }
+        },
+        "required": [
+          "permission",
+          "members"
+        ],
+        "type": "object"
+      },
+      "AccessReviewPermissionRow": {
+        "properties": {
+          "display_name": {
+            "type": "string"
+          },
+          "expires_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "role": {
+            "type": "string"
+          },
+          "role_name": {
+            "type": "string"
+          },
+          "scope": {
+            "$ref": "#/components/schemas/RoleAssignmentScope"
+          },
+          "source": {
+            "type": "string"
+          },
+          "source_type": {
+            "type": "string"
+          },
+          "subject": {
+            "type": "string"
+          },
+          "via_implies": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "subject",
+          "role",
+          "source_type",
+          "source"
+        ],
+        "type": "object"
+      },
       "AccessToken": {
         "properties": {
           "access_token": {
@@ -682,6 +881,126 @@
           "primary_foreground",
           "logo_url",
           "icon_url"
+        ],
+        "type": "object"
+      },
+      "CapabilityManifest": {
+        "properties": {
+          "fields": {
+            "additionalProperties": {
+              "enum": [
+                "hidden",
+                "masked",
+                "read_only",
+                "editable"
+              ],
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "modules": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "org_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "permissions": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/PermissionCapability"
+            },
+            "type": "object"
+          },
+          "version": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "org_id",
+          "version",
+          "modules",
+          "permissions",
+          "fields"
+        ],
+        "type": "object"
+      },
+      "CashAccountRow": {
+        "properties": {
+          "account_id": {
+            "type": "string"
+          },
+          "balance_minor_units": {
+            "type": "string"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "is_active": {
+            "type": "boolean"
+          },
+          "is_tip_box": {
+            "type": "boolean"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "last_reconciled_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "last_reconciled_diff_minor": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "site_id": {
+            "type": "string"
+          },
+          "site_name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "account_id",
+          "kind",
+          "label",
+          "currency",
+          "is_tip_box",
+          "is_active",
+          "balance_minor_units"
+        ],
+        "type": "object"
+      },
+      "CashReport": {
+        "properties": {
+          "accounts": {
+            "items": {
+              "$ref": "#/components/schemas/CashAccountRow"
+            },
+            "type": "array"
+          },
+          "at": {
+            "type": "string"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "site_id": {
+            "type": "string"
+          },
+          "total_balance_minor": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "currency",
+          "total_balance_minor",
+          "accounts"
         ],
         "type": "object"
       },
@@ -1508,6 +1827,35 @@
         ],
         "type": "object"
       },
+      "DayCloseChannelTotal": {
+        "properties": {
+          "amount_minor": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "channel_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "channel_kind": {
+            "type": "string"
+          },
+          "channel_name": {
+            "type": "string"
+          },
+          "order_count": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "channel_id",
+          "channel_name",
+          "channel_kind",
+          "amount_minor",
+          "order_count"
+        ],
+        "type": "object"
+      },
       "DayCloseLine": {
         "properties": {
           "amount_minor": {
@@ -2086,6 +2434,12 @@
           "allocations": {
             "items": {
               "$ref": "#/components/schemas/EntryAllocation"
+            },
+            "type": "array"
+          },
+          "allowed_actions": {
+            "items": {
+              "type": "string"
             },
             "type": "array"
           },
@@ -2698,6 +3052,12 @@
           "allocated_minor_units": {
             "type": "string"
           },
+          "allowed_actions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "direction": {
             "enum": [
               "in",
@@ -3243,10 +3603,32 @@
             ],
             "type": "string"
           },
+          "fixable_by": {
+            "description": "Role keys in the organization that can grant the missing permission or fix the refusal.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "limit_minor_units": {
+            "description": "Configured limit in minor units when reason is amount_limit_exceeded.",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
           "message": {
             "type": "string"
           },
+          "missing_permission": {
+            "description": "Missing permission key on permission refusals.",
+            "type": "string"
+          },
           "module": {
+            "type": "string"
+          },
+          "reason": {
+            "description": "Structured 403 refusal reason (e.g. forbidden, module_not_enabled, amount_limit_exceeded, period_closed, scope, member_suspended).",
             "type": "string"
           },
           "requestId": {
@@ -3288,6 +3670,12 @@
               "string",
               "null"
             ]
+          },
+          "allowed_actions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
           },
           "amount_minor_units": {
             "type": "string"
@@ -3709,6 +4097,12 @@
               "string",
               "null"
             ]
+          },
+          "allowed_actions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
           },
           "amount_minor_units": {
             "type": [
@@ -4423,6 +4817,12 @@
       },
       "ExpensePayment": {
         "properties": {
+          "allowed_actions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "amount_minor_units": {
             "description": "Exact Rial value",
             "type": "string"
@@ -4863,6 +5263,12 @@
             },
             "type": "array"
           },
+          "allowed_actions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "amount_minor_units": {
             "type": "string"
           },
@@ -5126,6 +5532,51 @@
         ],
         "type": "object"
       },
+      "HandoverItemRef": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "petty_cash",
+              "draft",
+              "discrepancy",
+              "cheque",
+              "asset"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "id"
+        ],
+        "type": "object"
+      },
+      "HandoverOffboardingRequest": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/HandoverItemRef"
+            },
+            "minItems": 1,
+            "type": "array"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "to_subject": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "to_subject",
+          "items"
+        ],
+        "type": "object"
+      },
       "IamAssignment": {
         "properties": {
           "expires_at": {
@@ -5184,6 +5635,10 @@
               "null"
             ]
           },
+          "reason": {
+            "maxLength": 500,
+            "type": "string"
+          },
           "role": {
             "description": "Open set: a system role key or a custom role key of the organization",
             "maxLength": 64,
@@ -5223,6 +5678,10 @@
               "string",
               "null"
             ]
+          },
+          "reason": {
+            "maxLength": 500,
+            "type": "string"
           }
         },
         "type": "object"
@@ -5235,8 +5694,10 @@
               "role.updated",
               "role.deleted",
               "assignment.granted",
+              "assignment.updated",
               "assignment.revoked",
               "assignment.replaced",
+              "assignment.expired",
               "subject.first_seen",
               "module.enabled",
               "module.disabled",
@@ -5248,7 +5709,13 @@
               "module.request_cancelled",
               "module.request_resolved",
               "staff.tenant.create",
-              "staff.owner.invite"
+              "staff.owner.invite",
+              "access.requested",
+              "member.suspended",
+              "member.removed",
+              "member.offboarding_handover",
+              "structure.settings.updated",
+              "structure.site.cutoff_updated"
             ],
             "type": "string"
           },
@@ -5277,6 +5744,9 @@
             "format": "uuid",
             "type": "string"
           },
+          "reason": {
+            "type": "string"
+          },
           "target_id": {
             "type": "string"
           },
@@ -5289,7 +5759,10 @@
               "limits",
               "subscription",
               "org",
-              "invite"
+              "invite",
+              "access_request",
+              "member",
+              "offboarding"
             ],
             "type": "string"
           }
@@ -5424,6 +5897,15 @@
         ],
         "type": "object"
       },
+      "IamReasonInput": {
+        "properties": {
+          "reason": {
+            "maxLength": 500,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "IamRole": {
         "properties": {
           "key": {
@@ -5460,6 +5942,10 @@
             "maxLength": 120,
             "minLength": 1,
             "type": "string"
+          },
+          "reason": {
+            "maxLength": 500,
+            "type": "string"
           }
         },
         "required": [
@@ -5484,6 +5970,10 @@
               "type": "string"
             },
             "type": "array"
+          },
+          "reason": {
+            "maxLength": 500,
+            "type": "string"
           }
         },
         "required": [
@@ -5505,6 +5995,10 @@
               "type": "string"
             },
             "type": "array"
+          },
+          "reason": {
+            "maxLength": 500,
+            "type": "string"
           }
         },
         "type": "object"
@@ -6348,6 +6842,9 @@
             "description": "The Falak role the invitation grants on acceptance. Present only for a member invitation created with a role.",
             "type": "string"
           },
+          "scope": {
+            "$ref": "#/components/schemas/RoleAssignmentScope"
+          },
           "status": {
             "description": "Forwarded from Orbit Auth; today pending, expired, accepted or revoked. An invitation still pending past its expires_at is answered expired. Open set: clients must tolerate other values.",
             "type": "string"
@@ -6404,10 +6901,17 @@
             "maxLength": 32,
             "type": "string"
           },
+          "reason": {
+            "maxLength": 500,
+            "type": "string"
+          },
           "role": {
             "description": "Optional Falak role key of an existing organization role, granted when the invitation is accepted through Falak. Only with tier member. Owner, admin and developer are refused.",
             "maxLength": 64,
             "type": "string"
+          },
+          "scope": {
+            "$ref": "#/components/schemas/RoleAssignmentScope"
           },
           "tier": {
             "enum": [
@@ -6687,6 +7191,12 @@
               "string",
               "null"
             ]
+          },
+          "allowed_actions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
           },
           "balance_minor_units": {
             "format": "int64",
@@ -7342,9 +7852,443 @@
           }
         ]
       },
+      "OffboardingAsset": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "site_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "OffboardingChecklist": {
+        "properties": {
+          "assets": {
+            "items": {
+              "$ref": "#/components/schemas/OffboardingAsset"
+            },
+            "type": "array"
+          },
+          "cheques": {
+            "items": {
+              "$ref": "#/components/schemas/OffboardingCheque"
+            },
+            "type": "array"
+          },
+          "discrepancies": {
+            "items": {
+              "$ref": "#/components/schemas/OffboardingDiscrepancy"
+            },
+            "type": "array"
+          },
+          "drafts": {
+            "items": {
+              "$ref": "#/components/schemas/OffboardingDraft"
+            },
+            "type": "array"
+          },
+          "petty_cash_accounts": {
+            "items": {
+              "$ref": "#/components/schemas/OffboardingPettyCashAccount"
+            },
+            "type": "array"
+          },
+          "subject": {
+            "type": "string"
+          },
+          "total_open": {
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "subject",
+          "total_open",
+          "petty_cash_accounts",
+          "drafts",
+          "discrepancies",
+          "cheques",
+          "assets"
+        ],
+        "type": "object"
+      },
+      "OffboardingCheque": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "site_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "OffboardingDiscrepancy": {
+        "properties": {
+          "assigned_role": {
+            "type": "string"
+          },
+          "detected_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "difference": {
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "site_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "unit": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "assigned_role",
+          "difference",
+          "unit",
+          "detected_at"
+        ],
+        "type": "object"
+      },
+      "OffboardingDraft": {
+        "properties": {
+          "entered_amount": {
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "site_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "updated_at"
+        ],
+        "type": "object"
+      },
+      "OffboardingPettyCashAccount": {
+        "properties": {
+          "balance_minor_units": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "site_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "currency",
+          "balance_minor_units"
+        ],
+        "type": "object"
+      },
       "OrganizationList": {
         "additionalProperties": true,
         "description": "Orbit Auth organization list, forwarded unchanged.",
+        "type": "object"
+      },
+      "PLCategoryRow": {
+        "properties": {
+          "amount": {
+            "type": "string"
+          },
+          "category_id": {
+            "type": "string"
+          },
+          "category_name_en": {
+            "type": "string"
+          },
+          "category_name_fa": {
+            "type": "string"
+          },
+          "category_slug": {
+            "type": "string"
+          },
+          "entry_count": {
+            "type": "integer"
+          },
+          "masked": {
+            "type": "boolean"
+          },
+          "masked_count": {
+            "type": "integer"
+          },
+          "missing_count": {
+            "type": "integer"
+          },
+          "stale_count": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "category_id",
+          "category_slug",
+          "category_name_fa",
+          "category_name_en",
+          "amount",
+          "entry_count",
+          "stale_count",
+          "missing_count"
+        ],
+        "type": "object"
+      },
+      "PLFlowBucket": {
+        "properties": {
+          "entry_count": {
+            "type": "integer"
+          },
+          "in": {
+            "type": "string"
+          },
+          "missing_count": {
+            "type": "integer"
+          },
+          "net": {
+            "type": "string"
+          },
+          "out": {
+            "type": "string"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/PLCategoryRow"
+            },
+            "type": "array"
+          },
+          "stale_count": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "in",
+          "out",
+          "net",
+          "entry_count",
+          "stale_count",
+          "missing_count"
+        ],
+        "type": "object"
+      },
+      "PLOutsideProfitSection": {
+        "properties": {
+          "assets": {
+            "$ref": "#/components/schemas/PLFlowBucket"
+          },
+          "financing": {
+            "$ref": "#/components/schemas/PLFlowBucket"
+          },
+          "held_for_others": {
+            "$ref": "#/components/schemas/PLFlowBucket"
+          },
+          "owner": {
+            "$ref": "#/components/schemas/PLFlowBucket"
+          },
+          "transfers": {
+            "$ref": "#/components/schemas/PLFlowBucket"
+          }
+        },
+        "required": [
+          "assets",
+          "owner",
+          "financing",
+          "held_for_others",
+          "transfers"
+        ],
+        "type": "object"
+      },
+      "PLPersonRow": {
+        "properties": {
+          "amount": {
+            "type": "string"
+          },
+          "entry_count": {
+            "type": "integer"
+          },
+          "missing_count": {
+            "type": "integer"
+          },
+          "person_name": {
+            "type": "string"
+          },
+          "person_party_id": {
+            "type": "string"
+          },
+          "stale_count": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "person_party_id",
+          "person_name",
+          "amount",
+          "entry_count",
+          "stale_count",
+          "missing_count"
+        ],
+        "type": "object"
+      },
+      "PLSalesSection": {
+        "properties": {
+          "entry_count": {
+            "type": "integer"
+          },
+          "gross": {
+            "type": "string"
+          },
+          "missing_count": {
+            "type": "integer"
+          },
+          "net": {
+            "type": "string"
+          },
+          "refund_rows": {
+            "items": {
+              "$ref": "#/components/schemas/PLCategoryRow"
+            },
+            "type": "array"
+          },
+          "refunds": {
+            "type": "string"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/PLCategoryRow"
+            },
+            "type": "array"
+          },
+          "stale_count": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "gross",
+          "refunds",
+          "net",
+          "entry_count",
+          "stale_count",
+          "missing_count",
+          "rows"
+        ],
+        "type": "object"
+      },
+      "PLSection": {
+        "properties": {
+          "entry_count": {
+            "type": "integer"
+          },
+          "missing_count": {
+            "type": "integer"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/PLCategoryRow"
+            },
+            "type": "array"
+          },
+          "stale_count": {
+            "type": "integer"
+          },
+          "total": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "total",
+          "entry_count",
+          "stale_count",
+          "missing_count",
+          "rows"
+        ],
+        "type": "object"
+      },
+      "PLStaffSection": {
+        "properties": {
+          "by_person": {
+            "items": {
+              "$ref": "#/components/schemas/PLPersonRow"
+            },
+            "type": "array"
+          },
+          "entry_count": {
+            "type": "integer"
+          },
+          "masked_count": {
+            "type": "integer"
+          },
+          "missing_count": {
+            "type": "integer"
+          },
+          "payroll_masked": {
+            "type": "boolean"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/PLCategoryRow"
+            },
+            "type": "array"
+          },
+          "stale_count": {
+            "type": "integer"
+          },
+          "total": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "total",
+          "entry_count",
+          "stale_count",
+          "missing_count",
+          "payroll_masked",
+          "masked_count",
+          "rows"
+        ],
         "type": "object"
       },
       "PageBase": {
@@ -7372,6 +8316,12 @@
       },
       "Party": {
         "properties": {
+          "allowed_actions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "created_at": {
             "format": "date-time",
             "type": "string"
@@ -8021,6 +8971,38 @@
         ],
         "type": "object"
       },
+      "PermissionCapability": {
+        "properties": {
+          "locations": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "max_amount": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "scope": {
+            "enum": [
+              "org",
+              "sites",
+              "locations"
+            ],
+            "type": "string"
+          },
+          "sites": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "scope"
+        ],
+        "type": "object"
+      },
       "PlanLimitError": {
         "description": "The 403 body of a write refused by a plan limit (error plan_limit_reached). Nothing was written. Fields are in the order the API writes them.",
         "properties": {
@@ -8113,6 +9095,91 @@
         "required": [
           "plan",
           "meters"
+        ],
+        "type": "object"
+      },
+      "ProfitAndLossReport": {
+        "properties": {
+          "cost_of_sales": {
+            "$ref": "#/components/schemas/PLSection"
+          },
+          "decimals": {
+            "type": "integer"
+          },
+          "food_cost_percent": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "from": {
+            "type": "string"
+          },
+          "gross_profit": {
+            "type": "string"
+          },
+          "labor_cost_percent": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "net_profit": {
+            "type": "string"
+          },
+          "operating": {
+            "$ref": "#/components/schemas/PLSection"
+          },
+          "operating_profit": {
+            "type": "string"
+          },
+          "other_income": {
+            "$ref": "#/components/schemas/PLSection"
+          },
+          "outside_profit": {
+            "$ref": "#/components/schemas/PLOutsideProfitSection"
+          },
+          "sales": {
+            "$ref": "#/components/schemas/PLSalesSection"
+          },
+          "sales_summary": {
+            "$ref": "#/components/schemas/SalesDayCloseSummary"
+          },
+          "site_id": {
+            "type": "string"
+          },
+          "staff": {
+            "$ref": "#/components/schemas/PLStaffSection"
+          },
+          "tax": {
+            "$ref": "#/components/schemas/PLSection"
+          },
+          "to": {
+            "type": "string"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "valuation_warnings": {
+            "$ref": "#/components/schemas/ValuationWarnings"
+          }
+        },
+        "required": [
+          "unit",
+          "decimals",
+          "sales",
+          "cost_of_sales",
+          "gross_profit",
+          "food_cost_percent",
+          "staff",
+          "operating",
+          "operating_profit",
+          "labor_cost_percent",
+          "other_income",
+          "tax",
+          "net_profit",
+          "outside_profit",
+          "valuation_warnings"
         ],
         "type": "object"
       },
@@ -8879,6 +9946,32 @@
             ]
           }
         },
+        "type": "object"
+      },
+      "SalesDayCloseSummary": {
+        "properties": {
+          "by_channel": {
+            "items": {
+              "$ref": "#/components/schemas/DayCloseChannelTotal"
+            },
+            "type": "array"
+          },
+          "closed_count": {
+            "type": "integer"
+          },
+          "open_count": {
+            "type": "integer"
+          },
+          "open_total_minor": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "closed_count",
+          "open_count",
+          "open_total_minor",
+          "by_channel"
+        ],
         "type": "object"
       },
       "SalesPaymentMethod": {
@@ -10544,6 +11637,125 @@
         ],
         "type": "object"
       },
+      "TotalsGroupRow": {
+        "properties": {
+          "amount": {
+            "type": "string"
+          },
+          "entry_count": {
+            "type": "integer"
+          },
+          "in_amount": {
+            "type": "string"
+          },
+          "key": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "label_en": {
+            "type": "string"
+          },
+          "label_fa": {
+            "type": "string"
+          },
+          "masked": {
+            "type": "boolean"
+          },
+          "masked_count": {
+            "type": "integer"
+          },
+          "missing_count": {
+            "type": "integer"
+          },
+          "nature": {
+            "type": "string"
+          },
+          "net_amount": {
+            "type": "string"
+          },
+          "out_amount": {
+            "type": "string"
+          },
+          "stale_count": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "in_amount",
+          "out_amount",
+          "net_amount",
+          "amount",
+          "entry_count",
+          "stale_count",
+          "missing_count"
+        ],
+        "type": "object"
+      },
+      "TotalsReport": {
+        "properties": {
+          "decimals": {
+            "type": "integer"
+          },
+          "entry_count": {
+            "type": "integer"
+          },
+          "from": {
+            "type": "string"
+          },
+          "group_by": {
+            "enum": [
+              "site",
+              "category",
+              "recorder",
+              "nature"
+            ],
+            "type": "string"
+          },
+          "groups": {
+            "items": {
+              "$ref": "#/components/schemas/TotalsGroupRow"
+            },
+            "type": "array"
+          },
+          "site_id": {
+            "type": "string"
+          },
+          "to": {
+            "type": "string"
+          },
+          "total_in": {
+            "type": "string"
+          },
+          "total_net": {
+            "type": "string"
+          },
+          "total_out": {
+            "type": "string"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "valuation_warnings": {
+            "$ref": "#/components/schemas/ValuationWarnings"
+          }
+        },
+        "required": [
+          "group_by",
+          "unit",
+          "decimals",
+          "groups",
+          "total_in",
+          "total_out",
+          "total_net",
+          "entry_count",
+          "valuation_warnings"
+        ],
+        "type": "object"
+      },
       "TransferCreate": {
         "properties": {
           "amount": {
@@ -10884,6 +12096,29 @@
           "is_manual_override",
           "computed_at",
           "record_version"
+        ],
+        "type": "object"
+      },
+      "ValuationWarnings": {
+        "properties": {
+          "missing_count": {
+            "type": "integer"
+          },
+          "missing_irr_minor": {
+            "type": "string"
+          },
+          "stale_count": {
+            "type": "integer"
+          },
+          "unit": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "unit",
+          "stale_count",
+          "missing_count",
+          "missing_irr_minor"
         ],
         "type": "object"
       },
@@ -15226,6 +16461,43 @@
         "summary": "Reconcile a money account under /finance alias (requires finance.accounts.reconcile)"
       }
     },
+    "/api/v1/iam/access-requests": {
+      "get": {
+        "operationId": "listIamAccessRequests",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Page"
+          },
+          {
+            "$ref": "#/components/parameters/PageSize"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccessRequestPage"
+                }
+              }
+            },
+            "description": "Paginated access requests visible to the caller."
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Invalid pagination"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "iam.assignments.manage is required"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "List member access requests the calling manager is eligible to grant"
+      }
+    },
     "/api/v1/iam/assignments": {
       "get": {
         "operationId": "listIamAssignments",
@@ -15313,6 +16585,27 @@
     "/api/v1/iam/assignments/{id}": {
       "delete": {
         "operationId": "deleteIamAssignment",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "reason",
+            "required": false,
+            "schema": {
+              "maxLength": 500,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IamReasonInput"
+              }
+            }
+          },
+          "required": false
+        },
         "responses": {
           "204": {
             "description": "Assignment revoked."
@@ -15527,6 +16820,108 @@
         "summary": "Set the display name for a member. Admins cannot rename Admin or Developer accounts."
       }
     },
+    "/api/v1/iam/members/{subject}/offboarding": {
+      "get": {
+        "operationId": "getMemberOffboarding",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OffboardingChecklist"
+                }
+              }
+            },
+            "description": "Member offboarding checklist."
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Invalid subject"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "iam.members.suspend and delegation checks failed"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Member not found"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "List open custody items held by a member prior to suspension or removal"
+      },
+      "parameters": [
+        {
+          "in": "path",
+          "name": "subject",
+          "required": true,
+          "schema": {
+            "maxLength": 128,
+            "type": "string"
+          }
+        }
+      ]
+    },
+    "/api/v1/iam/members/{subject}/offboarding/handover": {
+      "parameters": [
+        {
+          "in": "path",
+          "name": "subject",
+          "required": true,
+          "schema": {
+            "maxLength": 128,
+            "type": "string"
+          }
+        }
+      ],
+      "post": {
+        "operationId": "handoverMemberOffboarding",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HandoverOffboardingRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OffboardingChecklist"
+                }
+              }
+            },
+            "description": "Updated offboarding checklist after handover."
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Invalid target member or handover items"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Insufficient permission or delegation"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Source or target member or item not found"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Target member is not active or item cannot be handed over"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Reassign open offboarding items from one member to another active member"
+      }
+    },
     "/api/v1/iam/permissions": {
       "get": {
         "description": "Returns permission metadata grouped by module and filtered to modules enabled for the organization.",
@@ -15555,6 +16950,166 @@
         },
         "summary": "List the permission catalog grouped by module"
       }
+    },
+    "/api/v1/iam/review/members/{subject}": {
+      "get": {
+        "operationId": "reviewIamMember",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "scope_type",
+            "schema": {
+              "enum": [
+                "org",
+                "site",
+                "location"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "scope_id",
+            "schema": {
+              "maxLength": 128,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "format",
+            "schema": {
+              "enum": [
+                "json",
+                "csv"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccessReviewMemberResponse"
+                }
+              },
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Member effective permissions report."
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Invalid subject or scope"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "iam.review.read is required"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Member not found"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "List effective permissions held by one member"
+      },
+      "parameters": [
+        {
+          "in": "path",
+          "name": "subject",
+          "required": true,
+          "schema": {
+            "maxLength": 128,
+            "type": "string"
+          }
+        }
+      ]
+    },
+    "/api/v1/iam/review/permissions/{permission}": {
+      "get": {
+        "operationId": "reviewIamPermission",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "scope_type",
+            "schema": {
+              "enum": [
+                "org",
+                "site",
+                "location"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "scope_id",
+            "schema": {
+              "maxLength": 128,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "format",
+            "schema": {
+              "enum": [
+                "json",
+                "csv"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccessReviewPermissionResponse"
+                }
+              },
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Permission access review report."
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Unknown permission or invalid scope"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "iam.review.read is required"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "List members who hold a permission, with scope and source role"
+      },
+      "parameters": [
+        {
+          "in": "path",
+          "name": "permission",
+          "required": true,
+          "schema": {
+            "maxLength": 128,
+            "type": "string"
+          }
+        }
+      ]
     },
     "/api/v1/iam/roles": {
       "get": {
@@ -15638,8 +17193,27 @@
               "maxLength": 64,
               "type": "string"
             }
+          },
+          {
+            "in": "query",
+            "name": "reason",
+            "required": false,
+            "schema": {
+              "maxLength": 500,
+              "type": "string"
+            }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IamReasonInput"
+              }
+            }
+          },
+          "required": false
+        },
         "responses": {
           "204": {
             "description": "Role deleted."
@@ -16470,6 +18044,84 @@
         "summary": "Activate or deactivate a location (requires inventory.catalog.manage)"
       }
     },
+    "/api/v1/me/access-requests": {
+      "post": {
+        "operationId": "createMyAccessRequest",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AccessRequestInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccessRequest"
+                }
+              }
+            },
+            "description": "Access request recorded."
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Invalid permission",
+            "or note": null,
+            "scope": null
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Target site or location not found"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Request a permission (optionally scoped) and notify eligible managers"
+      }
+    },
+    "/api/v1/me/capabilities": {
+      "get": {
+        "operationId": "getMyCapabilities",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityManifest"
+                }
+              }
+            },
+            "description": "Capability manifest for the active organization.",
+            "headers": {
+              "X-Capabilities-Version": {
+                "description": "Deterministic hash of the member's effective capability manifest.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Authentication required"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Membership suspended or organization required"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Return the authenticated member's capability manifest (modules, permissions, field states, and version)"
+      }
+    },
     "/api/v1/me/notifications": {
       "get": {
         "operationId": "listMyNotifications",
@@ -16807,8 +18459,29 @@
     },
     "/api/v1/members/{subject}": {
       "delete": {
-        "description": "Deletes the Orbit membership. The Falak role grants of the member are revoked by the provisioning consumer of auth.membership.removed.",
+        "description": "Deletes the Orbit membership, writes remaining offboarding open items into the IAM audit row, and revokes the member's Falak role grants.",
         "operationId": "removeMember",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "reason",
+            "required": false,
+            "schema": {
+              "maxLength": 500,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IamReasonInput"
+              }
+            }
+          },
+          "required": false
+        },
         "responses": {
           "200": {
             "content": {
@@ -16913,8 +18586,18 @@
         }
       ],
       "post": {
-        "description": "Suspension removes the member's Falak role grants through the provisioning consumer of auth.membership.suspended.",
+        "description": "Suspends the membership and writes remaining offboarding open items into the IAM audit row.",
         "operationId": "suspendMember",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IamReasonInput"
+              }
+            }
+          },
+          "required": false
+        },
         "responses": {
           "200": {
             "content": {
@@ -20150,6 +21833,406 @@
           }
         },
         "summary": "List platform reference units enabled for valuation snapshots"
+      }
+    },
+    "/api/v1/reports/cash": {
+      "get": {
+        "operationId": "getCashReport",
+        "parameters": [
+          {
+            "description": "Optional RFC3339 instant or YYYY-MM-DD date (end of Asia/Tehran day).",
+            "in": "query",
+            "name": "at",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "site",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/SiteId"
+          },
+          {
+            "in": "query",
+            "name": "format",
+            "schema": {
+              "enum": [
+                "json",
+                "csv"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CashReport"
+                }
+              },
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Cash balances report."
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Invalid at timestamp or site filter"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "reports.read is required or module disabled"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Cash balance per money account as of an optional timestamp"
+      }
+    },
+    "/api/v1/reports/cash.csv": {
+      "get": {
+        "operationId": "exportCashReportCsv",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "at",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "site",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/SiteId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "CSV cash report."
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Invalid at timestamp or site filter"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "reports.read is required or module disabled"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Export cash balance report as spreadsheet-safe UTF-8 CSV"
+      }
+    },
+    "/api/v1/reports/profit-and-loss": {
+      "get": {
+        "operationId": "getProfitAndLossReport",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/From"
+          },
+          {
+            "$ref": "#/components/parameters/To"
+          },
+          {
+            "in": "query",
+            "name": "site",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/SiteId"
+          },
+          {
+            "description": "TOMAN (default) or a platform reference unit code (e.g. USD, GOLD_18K_GRAM).",
+            "in": "query",
+            "name": "unit",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "format",
+            "schema": {
+              "enum": [
+                "json",
+                "csv"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfitAndLossReport"
+                }
+              },
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Profit and loss report."
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Invalid date range or unknown reference unit"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "reports.read is required or module disabled"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Profit and loss report by closed nature and tenant categories from entries and day closes"
+      }
+    },
+    "/api/v1/reports/profit-and-loss.csv": {
+      "get": {
+        "operationId": "exportProfitAndLossReportCsv",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/From"
+          },
+          {
+            "$ref": "#/components/parameters/To"
+          },
+          {
+            "in": "query",
+            "name": "site",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/SiteId"
+          },
+          {
+            "in": "query",
+            "name": "unit",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "CSV profit and loss report."
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Invalid date range or unknown reference unit"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "reports.read is required or module disabled"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Export profit and loss report as spreadsheet-safe UTF-8 CSV"
+      }
+    },
+    "/api/v1/reports/totals": {
+      "get": {
+        "operationId": "getTotalsReport",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "group_by",
+            "schema": {
+              "default": "site",
+              "enum": [
+                "site",
+                "category",
+                "recorder",
+                "nature"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/From"
+          },
+          {
+            "$ref": "#/components/parameters/To"
+          },
+          {
+            "in": "query",
+            "name": "site",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/SiteId"
+          },
+          {
+            "in": "query",
+            "name": "unit",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "format",
+            "schema": {
+              "enum": [
+                "json",
+                "csv"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TotalsReport"
+                }
+              },
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Grouped totals report."
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "date range": null,
+            "description": "Invalid group_by",
+            "or unit": null
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "reports.read is required or module disabled"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Entry totals grouped by site, category, recorder, or nature"
+      }
+    },
+    "/api/v1/reports/totals.csv": {
+      "get": {
+        "operationId": "exportTotalsReportCsv",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "group_by",
+            "schema": {
+              "default": "site",
+              "enum": [
+                "site",
+                "category",
+                "recorder",
+                "nature"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/From"
+          },
+          {
+            "$ref": "#/components/parameters/To"
+          },
+          {
+            "in": "query",
+            "name": "site",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/SiteId"
+          },
+          {
+            "in": "query",
+            "name": "unit",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "CSV totals report."
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "date range": null,
+            "description": "Invalid group_by",
+            "or unit": null
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "reports.read is required or module disabled"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Export grouped totals report as spreadsheet-safe UTF-8 CSV"
       }
     },
     "/api/v1/sales/channels": {

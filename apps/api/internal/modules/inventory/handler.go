@@ -149,7 +149,7 @@ func (h *Handler) GetLocations(c fiber.Ctx) error {
 	}
 	// The item-count orders read the same counts as the item_count field.
 	if !stock.Visible && isLocationItemSort(sort) {
-		return apierr.New(fiber.StatusForbidden, apierr.PermissionRequired, "inventory.balance.read is required to sort locations by item count")
+		return identity.PermissionRequiredError(c, "inventory.balance.read is required to sort locations by item count", identity.PermInventoryBalanceRead)
 	}
 	items, err := h.store.GetLocations(c.Context(), page, LocationFilters{IsActive: active, Q: q, Sort: sort, SiteID: siteID, IDs: ids, Stock: stock})
 	if err != nil {
@@ -236,12 +236,13 @@ func (h *Handler) GetItems(c fiber.Ctx) error {
 	// Stock filters and sorts read the same totals as the stock fields, so a
 	// caller without balance access is refused rather than given a silent order.
 	if !stock.Visible && (inStock || isStockSort(sort)) {
-		return apierr.New(fiber.StatusForbidden, apierr.PermissionRequired, "inventory.balance.read is required to filter or sort items by stock")
+		return identity.PermissionRequiredError(c, "inventory.balance.read is required to filter or sort items by stock", identity.PermInventoryBalanceRead)
 	}
 	items, err := h.store.GetItems(c.Context(), page, ItemFilters{Q: q, CategoryID: categoryID, LocationID: locationID, StockLocationID: stockLocationID, IsActive: active, Status: status, Sort: sort, IDs: ids, Stock: stock, InStock: inStock})
 	if err != nil {
 		return inventoryError(err)
 	}
+	items.Items = maskItemsForCaller(items.Items, canReadInventoryCost(c))
 	return c.JSON(items)
 }
 
@@ -264,7 +265,7 @@ func (h *Handler) GetItem(c fiber.Ctx) error {
 	if len(result.Items) == 0 {
 		return apierr.New(fiber.StatusNotFound, apierr.ItemNotFound, "item not found")
 	}
-	return c.JSON(result.Items[0])
+	return c.JSON(maskItemForCaller(result.Items[0], canReadInventoryCost(c)))
 }
 func (h *Handler) GetLocationSettings(c fiber.Ctx) error {
 	page, err := collectionPage(c)
@@ -317,9 +318,9 @@ func (h *Handler) GetBalances(c fiber.Ctx) error {
 	}
 	if !stock.Visible {
 		if locationID != nil {
-			return apierr.New(fiber.StatusForbidden, apierr.PermissionRequired, "inventory.balance.read is required to read balances at this location")
+			return identity.PermissionRequiredError(c, "inventory.balance.read is required to read balances at this location", identity.PermInventoryBalanceRead, identity.LocationScope(locationID.String()))
 		}
-		return apierr.New(fiber.StatusForbidden, apierr.PermissionRequired, "inventory.balance.read is required to read balances across locations")
+		return identity.PermissionRequiredError(c, "inventory.balance.read is required to read balances across locations", identity.PermInventoryBalanceRead)
 	}
 	filter := BalanceFilters{Q: q, ItemID: itemID, LocationID: locationID, RestrictLocations: stock.RestrictLocations, AllowedLocations: stock.AllowedLocations}
 	status := strings.TrimSpace(c.Query("status"))
@@ -625,7 +626,7 @@ func dashboardScope(c fiber.Ctx) (DashboardScope, error) {
 	}
 	subject := strings.TrimSpace(identity.Subject(c))
 	if subject == "" {
-		return DashboardScope{}, apierr.New(fiber.StatusForbidden, apierr.PermissionRequired, "movements.read.all or an identified subject is required to read the dashboard")
+		return DashboardScope{}, identity.PermissionRequiredError(c, "movements.read.all or an identified subject is required to read the dashboard", identity.PermMovementsReadAll)
 	}
 	scope.OperatorID = subject
 	return scope, nil
@@ -949,8 +950,18 @@ func (h *Handler) SaveItem(c fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
-	if err := h.validateItemExtras(c, input.Extras); err != nil {
+	canReadCost := canReadInventoryCost(c)
+	if !canReadCost && extrasHasCostKey(input.Extras) {
+		return identity.PermissionRequiredError(c, "inventory.cost.read is required to set item cost or supplier price fields", identity.PermInventoryCostRead)
+	}
+	if err := h.validateItemExtras(c, input.Extras, canReadCost); err != nil {
 		return err
+	}
+	if !canReadCost && id != uuid.Nil {
+		existing, getErr := h.store.GetItemByID(c.Context(), id)
+		if getErr == nil && existing != nil {
+			input.Extras = mergePreservedCostExtras(input.Extras, existing.Extras)
+		}
 	}
 	item, err := h.store.SaveItem(c.Context(), id, input)
 	if err != nil {
@@ -964,18 +975,19 @@ func (h *Handler) SaveItem(c fiber.Ctx) error {
 	if id == uuid.Nil {
 		status = fiber.StatusCreated
 	}
-	return c.Status(status).JSON(item)
+	return c.Status(status).JSON(maskItemForCaller(item, canReadCost))
 }
 
 // validateItemExtras checks the optional fields against the organization's
 // allowlist before the item write (ADR-053). Unknown keys are a caller error,
 // never a silent drop.
-func (h *Handler) validateItemExtras(c fiber.Ctx, extras map[string]any) error {
+func (h *Handler) validateItemExtras(c fiber.Ctx, extras map[string]any, canReadCost bool) error {
 	config, err := h.store.GetFieldConfig(c.Context())
 	if err != nil {
 		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to load item field configuration")
 	}
-	if err := ValidateExtras(extras, config.Fields); err != nil {
+	fields := filterFieldConfigForCaller(config, canReadCost).Fields
+	if err := ValidateExtras(extras, fields); err != nil {
 		return extrasError(err)
 	}
 	return nil
@@ -1004,7 +1016,7 @@ func (h *Handler) GetFieldConfig(c fiber.Ctx) error {
 	if err != nil {
 		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to load item field configuration")
 	}
-	return c.JSON(config)
+	return c.JSON(filterFieldConfigForCaller(config, canReadInventoryCost(c)))
 }
 
 func (h *Handler) SaveFieldConfig(c fiber.Ctx) error {
@@ -1065,6 +1077,10 @@ func (h *Handler) CreateMovementBatch(c fiber.Ctx) error {
 	canAdjust := identity.HasPermissionOnEvery(c, identity.PermInventoryAdjust, movementBatchScopesForRequest(request)...)
 	result, err := h.batches.Create(c.Context(), request, identity.Subject(c), canAdjust)
 	if err != nil {
+		var coded *codedError
+		if errors.As(err, &coded) && coded.status == fiber.StatusForbidden && coded.perm != "" {
+			return identity.PermissionRequiredError(c, coded.message, coded.perm, movementBatchScopesForRequest(request)...)
+		}
 		return inventoryError(err)
 	}
 	if len(result.Movements) == 0 {
@@ -1153,6 +1169,9 @@ func inventoryError(err error) error {
 	var coded *codedError
 	switch {
 	case errors.As(err, &coded):
+		if coded.status == fiber.StatusForbidden && coded.perm != "" {
+			return apierr.NewForbidden(coded.code, coded.message, "forbidden", string(coded.perm), identity.FixableByRoles(nil, coded.perm))
+		}
 		return apierr.New(coded.status, coded.code, coded.message)
 	case errors.Is(err, ErrInvalid):
 		return apierr.New(fiber.StatusBadRequest, apierr.InvalidRequest, strings.TrimSpace(strings.TrimPrefix(err.Error(), ErrInvalid.Error()+": ")))

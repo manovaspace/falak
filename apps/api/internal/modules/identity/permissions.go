@@ -156,6 +156,7 @@ const (
 	// Granular permissions
 	PermInventoryCatalogManage = authorization.Permission("inventory.catalog.manage")
 	PermInventoryCatalogRead   = authorization.Permission("inventory.catalog.read")
+	PermInventoryCostRead      = authorization.Permission("inventory.cost.read")
 	PermInventoryWrite         = authorization.Permission("inventory.write")
 	PermInventoryBalanceRead   = authorization.Permission("inventory.balance.read")
 	PermInventoryAdjust        = authorization.Permission("inventory.adjust")
@@ -186,9 +187,11 @@ const (
 	PermUsersAdminsManage        = authorization.Permission("users.admins.manage")
 	PermSystemManage             = authorization.Permission("system.manage")
 	PermReportsRead              = authorization.Permission("reports.read")
-	// People holds payroll and KPI records, so reading and changing them are one
-	// permission held by managers only. The People module is a subscription.
-	PermPeopleManage = authorization.Permission("people.manage")
+	// People holds payroll and KPI records, so reading and changing them are
+	// separated: people.payroll.read reveals salary/payslip/payroll amounts and
+	// persons, while people.manage covers editing and implies people.payroll.read.
+	PermPeopleManage      = authorization.Permission("people.manage")
+	PermPeoplePayrollRead = authorization.Permission("people.payroll.read")
 	// Branding is tenant configuration: any member reads it, while changing
 	// the display name, palette or images is an administrative setting.
 	PermSettingsBrandingManage = authorization.Permission("settings.branding.manage")
@@ -202,6 +205,9 @@ const (
 	PermIAMRolesManage       = authorization.Permission("iam.roles.manage")
 	PermIAMAssignmentsManage = authorization.Permission("iam.assignments.manage")
 	PermIAMAuditRead         = authorization.Permission("iam.audit.read")
+	PermIAMReviewRead        = authorization.Permission("iam.review.read")
+	PermIAMMembersInvite     = authorization.Permission("iam.members.invite")
+	PermIAMMembersSuspend    = authorization.Permission("iam.members.suspend")
 	// Core organization structure: reading and managing sites («مرکز»).
 	PermStructureSitesRead   = authorization.Permission("structure.sites.read")
 	PermStructureSitesManage = authorization.Permission("structure.sites.manage")
@@ -370,6 +376,38 @@ var identityPermissionSpecs = []PermissionSpec{
 		Risk:          RiskLow,
 		Scopes:        []ScopeType{ScopeOrg},
 	},
+	{
+		Key:           PermIAMReviewRead,
+		Module:        "iam",
+		TitleFA:       "مرور دسترسی‌ها",
+		TitleEN:       "Review access",
+		DescriptionFA: "بررسی دسترسی اعضا و مجوزها",
+		DescriptionEN: "Review who holds a permission and what each member can do",
+		Risk:          RiskLow,
+		Scopes:        []ScopeType{ScopeOrg, ScopeSite},
+	},
+	{
+		Key:           PermIAMMembersInvite,
+		Module:        "iam",
+		TitleFA:       "دعوت عضو",
+		TitleEN:       "Invite members",
+		DescriptionFA: "ارسال دعوت‌نامه برای اعضای جدید",
+		DescriptionEN: "Invite new members to the organization or site",
+		Risk:          RiskHigh,
+		Scopes:        []ScopeType{ScopeOrg, ScopeSite},
+		Privileged:    true,
+	},
+	{
+		Key:           PermIAMMembersSuspend,
+		Module:        "iam",
+		TitleFA:       "تعلیق عضو",
+		TitleEN:       "Suspend members",
+		DescriptionFA: "تعلیق یا رفع تعلیق دسترسی اعضا",
+		DescriptionEN: "Suspend and reactivate organization or site members",
+		Risk:          RiskHigh,
+		Scopes:        []ScopeType{ScopeOrg, ScopeSite},
+		Privileged:    true,
+	},
 }
 
 // adminRolePermissions is the shared grant set behind both Admin and Owner.
@@ -378,6 +416,7 @@ var identityPermissionSpecs = []PermissionSpec{
 var adminRolePermissions = []authorization.Permission{
 	PermInventoryCatalogManage,
 	PermInventoryCatalogRead,
+	PermInventoryCostRead,
 	PermInventoryBalanceRead,
 	PermInventoryAdjust,
 	PermInventoryWrite,
@@ -399,11 +438,15 @@ var adminRolePermissions = []authorization.Permission{
 	PermUsersStaffManage,
 	PermReportsRead,
 	PermPeopleManage,
+	PermPeoplePayrollRead,
 	PermSettingsBrandingManage,
 	PermIAMRolesRead,
 	PermIAMRolesManage,
 	PermIAMAssignmentsManage,
 	PermIAMAuditRead,
+	PermIAMReviewRead,
+	PermIAMMembersInvite,
+	PermIAMMembersSuspend,
 	PermStructureSitesRead,
 	PermStructureSitesManage,
 	PermPartiesRead,
@@ -431,6 +474,7 @@ var systemRoleDefs = []authorization.RoleDef{
 		Permissions: []authorization.Permission{
 			PermInventoryCatalogManage,
 			PermInventoryCatalogRead,
+			PermInventoryCostRead,
 			PermInventoryBalanceRead,
 			PermInventoryAdjust,
 			PermInventoryWrite,
@@ -455,12 +499,16 @@ var systemRoleDefs = []authorization.RoleDef{
 			PermSystemManage,
 			PermReportsRead,
 			PermPeopleManage,
+			PermPeoplePayrollRead,
 			PermSettingsBrandingManage,
 			PermSettingsModulesManage,
 			PermIAMRolesRead,
 			PermIAMRolesManage,
 			PermIAMAssignmentsManage,
 			PermIAMAuditRead,
+			PermIAMReviewRead,
+			PermIAMMembersInvite,
+			PermIAMMembersSuspend,
 			PermStructureSitesRead,
 			PermStructureSitesManage,
 			PermPartiesRead,
@@ -506,12 +554,16 @@ var systemRoleDefs = []authorization.RoleDef{
 			PermFinanceAccountsRead,
 			PermFinanceAccountsReconcile,
 			PermInventoryCatalogRead,
+			PermInventoryCostRead,
 			PermInventoryBalanceRead,
 			PermInventoryAdjust,
 			PermInventoryWrite,
 			PermMovementsReadAll,
 			PermIAMAssignmentsManage,
 			PermIAMRolesRead,
+			PermIAMReviewRead,
+			PermIAMMembersInvite,
+			PermIAMMembersSuspend,
 			PermStructureSitesRead,
 			PermPartiesRead,
 			PermPartiesWrite,
@@ -699,10 +751,11 @@ func NewAuthorizerWithScopes(store authorization.Store, lookup ScopeContainmentL
 		authorizer = containedAuthorizer{inner: authorizer, lookup: lookup}
 	}
 	return aliasingAuthorizer{
-		inner:   authorizer,
-		catalog: catalog,
-		store:   detailStore,
-		lookup:  lookup,
+		inner:    authorizer,
+		catalog:  catalog,
+		store:    detailStore,
+		rawStore: store,
+		lookup:   lookup,
 	}, nil
 }
 
@@ -731,10 +784,11 @@ func (s aliasingAuthorizationStore) Assignments(ctx context.Context, orgID, subj
 }
 
 type aliasingAuthorizer struct {
-	inner   authorization.Authorizer
-	catalog *authorization.Catalog
-	store   AssignmentDetailStore
-	lookup  ScopeContainmentLookup
+	inner    authorization.Authorizer
+	catalog  *authorization.Catalog
+	store    AssignmentDetailStore
+	rawStore authorization.Store
+	lookup   ScopeContainmentLookup
 }
 
 func (a aliasingAuthorizer) Check(ctx context.Context, p authorization.Principal, permission authorization.Permission, r authorization.Resource) (authorization.Decision, error) {

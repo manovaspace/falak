@@ -349,3 +349,84 @@ func TestInternalIdentityChecksPermission(t *testing.T) {
 		t.Fatalf("denied body = %+v", deniedBody)
 	}
 }
+
+func TestInternalIdentityCapabilities(t *testing.T) {
+	authStore := memstore.New()
+	authStore.SetRoles(internalTestOrgID, SystemRoles())
+	authStore.SetAssignments(internalTestOrgID, "orbit-1", []authorization.Assignment{
+		{OrgID: internalTestOrgID, Subject: "orbit-1", RoleKey: string(RoleCashier), Scope: authorization.Scope{Type: "site", ID: "site-1"}},
+	})
+	authorizer, err := NewAuthorizer(authStore)
+	if err != nil {
+		t.Fatal(err)
+	}
+	app := fiber.New(fiber.Config{ErrorHandler: middleware.ErrorHandler})
+	InternalHandler{
+		Store:      &fakeInternalAccess{},
+		Authorizer: authorizer,
+		Modules: func(_ context.Context, _ uuid.UUID) ([]string, error) {
+			return []string{"finance", "inventory"}, nil
+		},
+		SwitchableModules: []string{"inventory", "finance", "people", "sales"},
+	}.Register(app, internalTestToken)
+
+	t.Run("omitted modules falls back to handler module lister", func(t *testing.T) {
+		resp := internalRequest(t, app, http.MethodPost, "/internal/identity/v1/capabilities", internalTestToken, `{"subject":"orbit-1"}`)
+		if resp.StatusCode != fiber.StatusOK {
+			t.Fatalf("status = %d, want 200", resp.StatusCode)
+		}
+		defer func() { _ = resp.Body.Close() }()
+		var body CapabilityManifest
+		if err := json.NewDecoder(resp.Body).Decode(&body); err != nil {
+			t.Fatal(err)
+		}
+		if body.OrgID != internalTestOrgID || body.Version == "" {
+			t.Fatalf("manifest = %+v", body)
+		}
+		if len(body.Modules) != 2 || body.Modules[0] != "finance" || body.Modules[1] != "inventory" {
+			t.Fatalf("modules = %v", body.Modules)
+		}
+		perm, ok := body.Permissions[string(PermFinanceEntriesWriteOwn)]
+		if !ok || perm.Scope != "sites" || len(perm.Sites) != 1 || perm.Sites[0] != "site-1" {
+			t.Fatalf("finance.entries.write.own = %+v, ok=%v", perm, ok)
+		}
+		if _, ok := body.Permissions[string(PermStructureSitesRead)]; !ok {
+			t.Fatal("expected core structure.sites.read permission")
+		}
+	})
+
+	t.Run("explicit empty modules disables switchable modules without fallback", func(t *testing.T) {
+		resp := internalRequest(t, app, http.MethodPost, "/internal/identity/v1/capabilities", internalTestToken, `{"subject":"orbit-1","modules":[]}`)
+		if resp.StatusCode != fiber.StatusOK {
+			t.Fatalf("status = %d, want 200", resp.StatusCode)
+		}
+		defer func() { _ = resp.Body.Close() }()
+		var body CapabilityManifest
+		if err := json.NewDecoder(resp.Body).Decode(&body); err != nil {
+			t.Fatal(err)
+		}
+		if len(body.Modules) != 0 {
+			t.Fatalf("modules = %v, want empty", body.Modules)
+		}
+		if _, ok := body.Permissions[string(PermFinanceEntriesWriteOwn)]; ok {
+			t.Fatal("disabled finance permission should be omitted")
+		}
+		if _, ok := body.Permissions[string(PermStructureSitesRead)]; !ok {
+			t.Fatal("core structure.sites.read should remain when finance is disabled")
+		}
+	})
+
+	t.Run("validates subject and body", func(t *testing.T) {
+		badBody := internalRequest(t, app, http.MethodPost, "/internal/identity/v1/capabilities", internalTestToken, `{`)
+		if badBody.StatusCode != fiber.StatusBadRequest {
+			t.Fatalf("bad body status = %d, want 400", badBody.StatusCode)
+		}
+		internalErrorEnvelopeWithCode(t, badBody, apierr.InvalidBody)
+
+		badSubject := internalRequest(t, app, http.MethodPost, "/internal/identity/v1/capabilities", internalTestToken, `{"subject":"  "}`)
+		if badSubject.StatusCode != fiber.StatusBadRequest {
+			t.Fatalf("bad subject status = %d, want 400", badSubject.StatusCode)
+		}
+		internalErrorEnvelopeWithCode(t, badSubject, apierr.InvalidSubject)
+	})
+}

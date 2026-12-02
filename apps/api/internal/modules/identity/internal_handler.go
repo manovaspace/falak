@@ -32,8 +32,10 @@ type InternalAccess interface {
 // authenticated by the shared internal bearer token; a deployment never
 // publishes this group at the public edge.
 type InternalHandler struct {
-	Store      InternalAccess
-	Authorizer authorization.Authorizer
+	Store             InternalAccess
+	Authorizer        authorization.Authorizer
+	Modules           ModuleLister
+	SwitchableModules []string
 }
 
 // Register mounts the internal API under /internal/identity/v1.
@@ -43,6 +45,7 @@ func (h InternalHandler) Register(app fiber.Router, token string) {
 	group.Post("/check", h.check)
 	group.Post("/amount-limit", h.amountLimit)
 	group.Post("/allowed-scopes", h.allowedScopes)
+	group.Post("/capabilities", h.capabilities)
 	group.Get("/display-name", h.displayName)
 	group.Put("/display-name", h.setDisplayName)
 	group.Post("/display-names", h.displayNames)
@@ -195,6 +198,54 @@ func (h InternalHandler) allowedScopes(c fiber.Ctx) error {
 		ids = []string{}
 	}
 	return c.JSON(fiber.Map{"all": all, "ids": ids})
+}
+
+func (h InternalHandler) capabilities(c fiber.Ctx) error {
+	var request struct {
+		Subject           string   `json:"subject"`
+		Modules           []string `json:"modules"`
+		SwitchableModules []string `json:"switchable_modules"`
+	}
+	if err := c.Bind().Body(&request); err != nil {
+		return apierr.New(fiber.StatusBadRequest, apierr.InvalidBody, "invalid capabilities body")
+	}
+	subject := strings.TrimSpace(request.Subject)
+	if subject == "" || len(subject) > 128 {
+		return apierr.New(fiber.StatusBadRequest, apierr.InvalidSubject, "subject is required and must be at most 128 characters")
+	}
+	if h.Authorizer == nil {
+		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "authorization is not configured")
+	}
+	orgUUID := tenancy.MustOrg(c.Context())
+	enabledModules := request.Modules
+	if enabledModules == nil && h.Modules != nil {
+		mods, err := h.Modules(c.Context(), orgUUID)
+		if err != nil {
+			return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to load enabled modules")
+		}
+		if mods == nil {
+			mods = []string{}
+		}
+		enabledModules = mods
+	}
+	switchableModules := request.SwitchableModules
+	if len(switchableModules) == 0 {
+		switchableModules = h.SwitchableModules
+	}
+	resolver, ok := h.Authorizer.(CapabilitiesResolver)
+	if !ok {
+		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "capabilities resolver is not configured")
+	}
+	manifest, err := resolver.CapabilityManifest(
+		c.Context(),
+		authorization.Principal{Subject: subject, OrgID: orgUUID.String()},
+		enabledModules,
+		switchableModules,
+	)
+	if err != nil {
+		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to resolve identity capabilities")
+	}
+	return c.JSON(manifest)
 }
 
 func (h InternalHandler) roles(c fiber.Ctx) error {

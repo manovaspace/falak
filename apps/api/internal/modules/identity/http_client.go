@@ -194,6 +194,41 @@ func (c *HTTPClient) AllowedScopes(ctx context.Context, principal authorization.
 	return response.All, response.IDs, nil
 }
 
+// CapabilityManifest resolves the member's capability manifest through the
+// identity service's internal API.
+func (c *HTTPClient) CapabilityManifest(ctx context.Context, principal authorization.Principal, enabledModules, switchableModules []string) (CapabilityManifest, error) {
+	orgID, ok := tenancy.OrgFrom(ctx)
+	if !ok {
+		return CapabilityManifest{}, tenancy.ErrOrgRequired
+	}
+	if principal.OrgID != "" && principal.OrgID != orgID.String() {
+		return emptyManifest(orgID.String(), enabledModules), nil
+	}
+	body := struct {
+		Subject           string   `json:"subject"`
+		Modules           []string `json:"modules"`
+		SwitchableModules []string `json:"switchable_modules,omitempty"`
+	}{
+		Subject:           principal.Subject,
+		Modules:           enabledModules,
+		SwitchableModules: switchableModules,
+	}
+	var manifest CapabilityManifest
+	if err := c.do(ctx, http.MethodPost, "/internal/identity/v1/capabilities", nil, body, &manifest, true); err != nil {
+		return CapabilityManifest{}, err
+	}
+	if manifest.Modules == nil {
+		manifest.Modules = []string{}
+	}
+	if manifest.Permissions == nil {
+		manifest.Permissions = make(map[string]PermissionCapability)
+	}
+	if manifest.Fields == nil {
+		manifest.Fields = make(map[string]string)
+	}
+	return manifest, nil
+}
+
 // AllowedLocations is the list-filter companion to Check. It reads the
 // principal the authentication middleware attached to the request context.
 func (c *HTTPClient) AllowedLocations(ctx context.Context, permission authorization.Permission) (bool, []string, error) {

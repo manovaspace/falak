@@ -209,7 +209,7 @@ func TestAuthorizationRoleMatrixAndPendingSession(t *testing.T) {
 	}
 
 	// SystemAdmin can assign admin role to pending subject
-	assignedAdmin := request(http.MethodPost, "/api/v1/iam/assignments", tokens["developer-subject"], `{"subject":"pending-subject","role":"admin"}`)
+	assignedAdmin := request(http.MethodPost, "/api/v1/iam/assignments", tokens["developer-subject"], `{"subject":"pending-subject","role":"admin","reason":"promote"}`)
 	if assignedAdmin.StatusCode != fiber.StatusCreated {
 		t.Fatalf("developer assigning admin role status = %d, want 201", assignedAdmin.StatusCode)
 	}
@@ -220,7 +220,7 @@ func TestAuthorizationRoleMatrixAndPendingSession(t *testing.T) {
 	_ = assignedAdmin.Body.Close()
 
 	// Admin assigning supervisor to a non-admin subject succeeds
-	assignedStaff := request(http.MethodPost, "/api/v1/iam/assignments", tokens["admin-subject"], `{"subject":"staff-subject","role":"supervisor"}`)
+	assignedStaff := request(http.MethodPost, "/api/v1/iam/assignments", tokens["admin-subject"], `{"subject":"staff-subject","role":"supervisor","reason":"shift lead"}`)
 	if assignedStaff.StatusCode != fiber.StatusCreated {
 		t.Fatalf("admin assigning supervisor to staff status = %d, want 201", assignedStaff.StatusCode)
 	}
@@ -232,14 +232,14 @@ func TestAuthorizationRoleMatrixAndPendingSession(t *testing.T) {
 	if err := db.QueryRow(`SELECT id::text FROM identity.role_assignments WHERE org_id=$1 AND subject='admin-subject' AND role_key='admin'`, testutil.OrgID).Scan(&adminGrantID); err != nil {
 		t.Fatal(err)
 	}
-	if got := request(http.MethodDelete, "/api/v1/iam/assignments/"+adminGrantID, tokens["developer-subject"], "").StatusCode; got != fiber.StatusNoContent {
+	if got := request(http.MethodDelete, "/api/v1/iam/assignments/"+adminGrantID+"?reason=cleanup", tokens["developer-subject"], "").StatusCode; got != fiber.StatusNoContent {
 		t.Fatalf("developer revoking admin-subject grant status = %d, want 204", got)
 	}
-	if got := request(http.MethodDelete, "/api/v1/iam/assignments/"+pendingAdminGrant.ID, tokens["developer-subject"], "").StatusCode; got != fiber.StatusNoContent {
+	if got := request(http.MethodDelete, "/api/v1/iam/assignments/"+pendingAdminGrant.ID+"?reason=cleanup", tokens["developer-subject"], "").StatusCode; got != fiber.StatusNoContent {
 		t.Fatalf("developer revoking pending-subject admin grant status = %d, want 204", got)
 	}
 	// Now developer-subject is the only remaining admin/developer. Attempting to revoke them should fail with 409
-	if got := request(http.MethodDelete, "/api/v1/iam/assignments/"+developerGrantID, tokens["developer-subject"], "").StatusCode; got != fiber.StatusConflict {
+	if got := request(http.MethodDelete, "/api/v1/iam/assignments/"+developerGrantID+"?reason=cleanup", tokens["developer-subject"], "").StatusCode; got != fiber.StatusConflict {
 		t.Fatalf("removing the last developer status = %d, want 409", got)
 	}
 

@@ -591,6 +591,7 @@ type MoneyAccount struct {
 	IsActive                bool             `json:"is_active"`
 	CreatedAt               time.Time        `json:"created_at"`
 	UpdatedAt               time.Time        `json:"updated_at"`
+	AllowedActions          []string         `json:"allowed_actions"`
 }
 
 // MoneyAccountListFilter narrows money accounts by site scope, kind, tip box,
@@ -741,6 +742,9 @@ type EntryPayment struct {
 	VoidedBySubject        *string     `json:"voided_by_subject,omitempty"`
 	VoidReason             *string     `json:"void_reason,omitempty"`
 	Valuations             []Valuation `json:"valuations"`
+	AllowedActions         []string    `json:"allowed_actions"`
+
+	siteID *string
 }
 
 // ImmediateEntryPaymentInput captures an atomic immediate payment created alongside an entry.
@@ -771,6 +775,9 @@ type PaymentAllocationDetail struct {
 	EntryTotalMinorUnits string    `json:"entry_total_minor_units"`
 	AmountMinorUnits     string    `json:"amount_minor_units"`
 	CreatedAt            time.Time `json:"created_at"`
+
+	entrySiteLoaded bool
+	entrySiteID     *string
 }
 
 // FinancePayment is a first-class payment ledger record with allocations and derived totals.
@@ -799,6 +806,7 @@ type FinancePayment struct {
 	VoidReason            *string                   `json:"void_reason,omitempty"`
 	Allocations           []PaymentAllocationDetail `json:"allocations"`
 	Valuations            []Valuation               `json:"valuations"`
+	AllowedActions        []string                  `json:"allowed_actions"`
 	RequestHash           string                    `json:"-"`
 }
 
