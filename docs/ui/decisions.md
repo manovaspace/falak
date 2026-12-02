@@ -272,7 +272,7 @@ Agents add an entry the same day the owner decides something; the open questions
   29. Reconciliation stamps the current time only (no custom past timestamp).
   30. Tip-box accounts (`is_tip_box = true`) are reconciled only through Day Close, not from `/finance/accounts`.
 - **Why:** Owner answers to all 30 questions in `docs/ui/m2-owner-review.md` (#532) so the five M2 flow specs can move to implementation.
-- **Where applied:** `docs/flows/sales/day-close.md`, `docs/flows/discrepancies/inbox-and-detail.md`, `docs/flows/workspace/needs-attention-strip.md`, `docs/flows/workspace/notification-bell.md`, `docs/flows/finance/account-reconcile.md`; `docs/ui/m2-owner-review.md`; manovaspace/falak#532.
+- **Where applied:** `docs/flows/sales/day-close.md`, `docs/flows/discrepancies/inbox-and-detail.md`, `docs/flows/workspace/needs-attention-strip.md`, `docs/flows/workspace/notification-bell.md`, `docs/flows/finance/account-reconcile.md`, `docs/ui/m2-owner-review.md`.
 - **Source:** owner, 2026-12-02.
 
 ## Open questions for the owner
