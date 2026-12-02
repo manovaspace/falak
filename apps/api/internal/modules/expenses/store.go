@@ -602,6 +602,7 @@ type MoneyAccountListFilter struct {
 
 // MoneyAccountInput creates a typed money account.
 type MoneyAccountInput struct {
+	ID            *uuid.UUID
 	Kind          MoneyAccountKind
 	Label         string
 	Notes         *string

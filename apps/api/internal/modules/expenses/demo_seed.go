@@ -3,22 +3,17 @@ package expenses
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"strings"
 
 	"github.com/google/uuid"
-	"github.com/manovaspace/falak/apps/api/internal/platform/database"
-	"github.com/manovaspace/orbit-auth/tenancy"
 )
 
 // demoSeedNamespace keeps the demo IDs stable, so running the seed again finds
 // the rows it wrote earlier instead of adding copies.
 var demoSeedNamespace = uuid.MustParse("6a34b7d1-9e2c-4f58-8d17-2f0c5b9e4a63")
 
-// demoSeedSubject is the uploader and account recorded on every pinned demo
-// expense. demoFinanceSubject records the report corpus's bookkeeping rows
-// (bills, rent and supplier transfers). Neither has an Orbit account, so
-// neither can sign in; they only name demo rows.
 const (
 	demoSeedSubject        = "seed-demo"
 	demoSeedSubjectName    = "دمو"
@@ -26,251 +21,461 @@ const (
 	demoFinanceSubjectName = "حسابداری"
 )
 
-// demoExpensePayment is one movement of money seeded against a demo expense.
-// amount is Toman as entered; dayOffset counts days before the Tehran today.
-// reference, note and the void fields are optional and stay unset on the
-// pinned cases. An empty subject means demoSeedSubject.
-type demoExpensePayment struct {
-	key           string
-	amount        string
-	method        string
-	dayOffset     int
-	reference     string
-	note          string
-	subject       string
-	voided        bool
-	voidReason    string
-	voidDayOffset int
+// DemoPartyWriter seeds parties for the shared Fryto fixture without expenses
+// writing parties.* SQL directly (ADR-052).
+type DemoPartyWriter interface {
+	EnsureSeedParty(ctx context.Context, party FrytoPartySpec) error
 }
 
-// demoExpenseCase is one demo expense. total is Toman as entered, purchaseDay
-// counts days before the Tehran today, and dueOffset counts days from it.
-// The remaining fields are report-corpus extras the pinned cases leave zero:
-// provider and account name corpus reference rows, an empty uploader
-// means demoSeedSubject, and hour 0 keeps the pinned 10:00 purchase time.
-type demoExpenseCase struct {
-	key          string
-	title        string
-	category     string
-	total        string
-	purchaseDay  int
-	dueOffset    *int
-	payments     []demoExpensePayment
-	quantity     *string
-	quantityUnit string
-	notes        string
-	provider     string
-	account      string
-	uploader     string
-	hour         int
+// DemoRateWriter seeds manual rate quotes for the shared Fryto fixture without
+// expenses writing rates.* SQL directly (ADR-052).
+type DemoRateWriter interface {
+	EnsureSeedManualQuote(ctx context.Context, quote FrytoRateQuoteSpec) error
 }
 
-// demoExpenses covers the four payment states the UI renders: paid, unpaid with
-// a future due date, partially paid, and overdue. Every expense is file-less,
-// which migration 00012 allows, so the seed uploads nothing to object storage.
-var demoExpenses = []demoExpenseCase{
-	{
-		key:         "paid",
-		title:       "خرید مواد اولیه از بازار",
-		category:    "ingredients",
-		total:       "4500000",
-		purchaseDay: 8,
-		payments: []demoExpensePayment{
-			{key: "paid-cash", amount: "4500000", method: "cash", dayOffset: 8},
-		},
-	},
-	{
-		key:         "unpaid",
-		title:       "خرید هفتگی مواد اولیه",
-		category:    "ingredients",
-		total:       "10000000",
-		purchaseDay: 2,
-		dueOffset:   demoDayOffset(7),
-	},
-	{
-		key:         "partial",
-		title:       "خرید میوه و سبزیجات",
-		category:    "produce",
-		total:       "10000000",
-		purchaseDay: 12,
-		dueOffset:   demoDayOffset(14),
-		payments: []demoExpensePayment{
-			{key: "partial-transfer", amount: "2000000", method: "transfer", dayOffset: 11},
-			{key: "partial-cash", amount: "1000000", method: "cash", dayOffset: 6},
-		},
-	},
-	{
-		key:         "overdue",
-		title:       "خرید تجهیزات آشپزخانه",
-		category:    "equipment",
-		total:       "6000000",
-		purchaseDay: 20,
-		dueOffset:   demoDayOffset(-5),
-		payments: []demoExpensePayment{
-			{key: "overdue-cash", amount: "2400000", method: "cash", dayOffset: 18},
-		},
-	},
+// DemoSubjectPort combines Identity (for store reads) and SubjectWriter (for
+// naming demo subjects without touching identity tables).
+type DemoSubjectPort interface {
+	Identity
+	SubjectWriter
 }
 
-// SeedDemoExpenses inserts the development expenses and their payments: the
-// four pinned payment-state cases plus the report corpus, a deterministic
-// year of demo expenses for the finance reports. It is idempotent: every row
-// has a stable ID, and ON CONFLICT (id) DO NOTHING leaves an existing row
-// alone. The seed never deletes or rewrites expense data. The demo subjects'
-// display names are written through the identity port, never by this module
-// touching an identity table.
-func SeedDemoExpenses(ctx context.Context, db *sql.DB, subjects SubjectWriter) error {
-	if err := seedDemoExpenses(ctx, db, subjects); err != nil {
-		return fmt.Errorf("seed demo expenses: %w", err)
+// DemoSeedDeps carries the cross-module ports and sites required to seed the
+// Fryto fixture.
+type DemoSeedDeps struct {
+	Sites     DemoSites
+	Subjects  DemoSubjectPort
+	Parties   DemoPartyWriter
+	PartyRead PartyReader
+	Rates     DemoRateWriter
+	RateRead  ValuationRateReader
+}
+
+// SeedDemoExpenses idempotently seeds the shared Fryto M1 fixture across Qaren
+// and Salman sites. Categories, money accounts, entries, transfers, drafts,
+// attachments, payments, allocations, and valuation snapshots are written through
+// the expenses store's normal paths; parties and rate quotes go through ports.
+func SeedDemoExpenses(ctx context.Context, db *sql.DB, deps DemoSeedDeps) error {
+	if deps.Sites.QarenID == uuid.Nil || deps.Sites.SalmanID == uuid.Nil {
+		return errors.New("seed demo expenses: both Qaren and Salman site IDs are required")
 	}
-	return nil
-}
+	fixture := BuildFrytoFixture(deps.Sites)
 
-func seedDemoExpenses(ctx context.Context, db *sql.DB, subjects SubjectWriter) error {
-	if subjects != nil {
-		if err := subjects.SetDisplayName(ctx, demoSeedSubject, demoSeedSubjectName); err != nil {
-			return fmt.Errorf("subject %s: %w", demoSeedSubject, err)
-		}
-		if err := subjects.SetDisplayName(ctx, demoFinanceSubject, demoFinanceSubjectName); err != nil {
-			return fmt.Errorf("subject %s: %w", demoFinanceSubject, err)
+	if deps.Subjects != nil {
+		for _, subj := range fixture.Subjects {
+			if err := deps.Subjects.SetDisplayName(ctx, subj.Subject, subj.Name); err != nil {
+				return fmt.Errorf("seed subject %s: %w", subj.Subject, err)
+			}
 		}
 	}
-	// cmd/seed resolves the configured DEFAULT_ORG_ID and puts it in ctx, so the
-	// demo rows belong to the configured default organization.
-	orgID := tenancy.MustOrg(ctx)
-	tx, err := database.BeginTx(ctx, db, nil)
+	if deps.Rates != nil {
+		for _, q := range fixture.RateQuotes {
+			if err := deps.Rates.EnsureSeedManualQuote(ctx, q); err != nil {
+				return fmt.Errorf("seed rate quote %s @ %s: %w", q.UnitCode, q.QuotedAt, err)
+			}
+		}
+	}
+	if deps.Parties != nil {
+		for _, p := range fixture.Parties {
+			if err := deps.Parties.EnsureSeedParty(ctx, p); err != nil {
+				return fmt.Errorf("seed party %s: %w", p.Key, err)
+			}
+		}
+	}
+
+	store := NewPostgresStore(db, deps.Subjects).
+		WithPartyReader(deps.PartyRead).
+		WithRates(deps.RateRead)
+
+	catIDs, err := seedFrytoCategories(ctx, store, fixture.Categories)
 	if err != nil {
-		return err
+		return fmt.Errorf("seed categories: %w", err)
 	}
-	defer func() { _ = tx.Rollback() }()
-	for _, account := range demoCorpusAccounts() {
-		if err := seedDemoAccount(ctx, tx, orgID, account); err != nil {
-			return err
-		}
-	}
-	for _, provider := range demoCorpusProviders() {
-		if err := seedDemoProvider(ctx, tx, orgID, provider); err != nil {
-			return err
-		}
-	}
-	for _, item := range demoExpenses {
-		if err := seedDemoExpense(ctx, tx, orgID, item); err != nil {
-			return err
-		}
-	}
-	for _, item := range demoCorpusExpenses() {
-		if err := seedDemoExpense(ctx, tx, orgID, item); err != nil {
-			return err
-		}
-	}
-	return tx.Commit()
-}
-
-func seedDemoAccount(ctx context.Context, tx *sql.Tx, orgID uuid.UUID, account demoAccount) error {
-	if _, err := tx.ExecContext(ctx, `INSERT INTO expenses.accounts(id,org_id,holder_name,bank_name,account_ref)
-		VALUES($1,$2,$3,$4,$5)
-		ON CONFLICT (id) DO NOTHING`,
-		demoSeedID("account", account.key), orgID, account.holder, account.bank, account.ref); err != nil {
-		return fmt.Errorf("account %s: %w", account.key, err)
-	}
-	return nil
-}
-
-func seedDemoProvider(ctx context.Context, tx *sql.Tx, orgID uuid.UUID, provider demoProvider) error {
-	if _, err := tx.ExecContext(ctx, `INSERT INTO expenses.providers(id,org_id,name,description,phone)
-		VALUES($1,$2,$3,$4,$5)
-		ON CONFLICT (id) DO NOTHING`,
-		demoSeedID("provider", provider.key), orgID, provider.name, provider.description, provider.phone); err != nil {
-		return fmt.Errorf("provider %s: %w", provider.key, err)
-	}
-	return nil
-}
-
-func seedDemoExpense(ctx context.Context, tx *sql.Tx, orgID uuid.UUID, item demoExpenseCase) error {
-	expenseID := demoSeedID("expense", item.key)
-	// Use the API's conversion so a fractional Rial fails the seed instead of
-	// being rounded or mis-scaled.
-	totalMinor, err := toMinorUnits(item.total)
+	accIDs, err := seedFrytoMoneyAccounts(ctx, store, fixture.MoneyAccounts)
 	if err != nil {
-		return fmt.Errorf("expense %s amount: %w", item.key, err)
+		return fmt.Errorf("seed money accounts: %w", err)
 	}
-	uploader := item.uploader
-	if uploader == "" {
-		uploader = demoSeedSubject
+	if err := seedFrytoEntries(ctx, store, fixture.Entries, catIDs, accIDs); err != nil {
+		return fmt.Errorf("seed entries: %w", err)
 	}
-	purchaseHour := item.hour
-	if purchaseHour == 0 {
-		purchaseHour = 10
+	if err := seedFrytoDrafts(ctx, store, fixture.Drafts, catIDs, accIDs); err != nil {
+		return fmt.Errorf("seed drafts: %w", err)
 	}
-	var providerID, accountID uuid.NullUUID
-	if item.provider != "" {
-		providerID = uuid.NullUUID{UUID: demoSeedID("provider", item.provider), Valid: true}
+	if err := seedFrytoPayments(ctx, store, fixture.Payments, accIDs); err != nil {
+		return fmt.Errorf("seed payments: %w", err)
 	}
-	if item.account != "" {
-		accountID = uuid.NullUUID{UUID: demoSeedID("account", item.account), Valid: true}
+	return nil
+}
+
+func seedFrytoCategories(ctx context.Context, store *PostgresStore, specs []FrytoCategorySpec) (map[string]uuid.UUID, error) {
+	existing, err := store.Categories(ctx, true)
+	if err != nil {
+		return nil, err
 	}
-	if _, err := tx.ExecContext(ctx, `INSERT INTO expenses.expenses(id,org_id,title,category_id,currency_code,denomination_code,entered_amount,amount_minor_units,quantity,quantity_unit,notes,purchase_at,uploader_subject,due_on,account_id,provider_id)
-		VALUES($1,$2,$3,(SELECT id FROM expenses.expense_categories WHERE slug=$4 AND org_id=$2),'IRR','toman',$5,$6,$7,$8,$9,
-			(((now() AT TIME ZONE 'Asia/Tehran')::date - $10::int) + make_interval(hours => $11::int)) AT TIME ZONE 'Asia/Tehran',
-			$12,((now() AT TIME ZONE 'Asia/Tehran')::date - $10::int + $13::int),$14,$15)
-		ON CONFLICT (id) DO NOTHING`,
-		expenseID, orgID, item.title, item.category, item.total, totalMinor, item.quantity, demoNullString(item.quantityUnit), demoNullString(item.notes),
-		item.purchaseDay, purchaseHour, uploader, item.dueOffset, accountID, providerID); err != nil {
-		return fmt.Errorf("expense %s: %w", item.key, err)
+	bySlug := make(map[string]uuid.UUID, len(existing)+len(specs))
+	for _, c := range existing {
+		id, parseErr := uuid.Parse(c.ID)
+		if parseErr != nil {
+			return nil, parseErr
+		}
+		bySlug[c.Slug] = id
 	}
-	for _, payment := range item.payments {
-		paymentMinor, err := toMinorUnits(payment.amount)
+	for _, spec := range specs {
+		if _, ok := bySlug[spec.Slug]; ok {
+			continue
+		}
+		var parentPtr *uuid.UUID
+		if spec.ParentSlug != "" {
+			pid, ok := bySlug[spec.ParentSlug]
+			if !ok {
+				return nil, fmt.Errorf("missing parent category %q for %q", spec.ParentSlug, spec.Slug)
+			}
+			parentPtr = &pid
+		}
+		nature := spec.Nature
+		var stdPtr *string
+		if spec.StandardCode != "" {
+			code := spec.StandardCode
+			stdPtr = &code
+		}
+		toggles := spec.Toggles
+		created, err := store.InsertExpenseCategory(ctx, ExpenseCategoryInsert{
+			ID:                   spec.ID.String(),
+			ParentID:             parentPtr,
+			Nature:               &nature,
+			Slug:                 spec.Slug,
+			NameFA:               spec.NameFA,
+			NameEN:               spec.NameEN,
+			StandardCategoryCode: stdPtr,
+			FieldToggles:         &toggles,
+			SortOrder:            spec.SortOrder,
+			Actor:                demoFinanceSubject,
+		})
 		if err != nil {
-			return fmt.Errorf("expense %s payment %s amount: %w", item.key, payment.key, err)
+			return nil, fmt.Errorf("insert category %q: %w", spec.Slug, err)
 		}
-		subject := payment.subject
-		if subject == "" {
-			subject = demoSeedSubject
+		bySlug[spec.Slug] = uuid.MustParse(created.ID)
+	}
+	return bySlug, nil
+}
+
+func seedFrytoMoneyAccounts(ctx context.Context, store *PostgresStore, specs []FrytoMoneyAccountSpec) (map[string]uuid.UUID, error) {
+	existing, err := store.MoneyAccounts(ctx, MoneyAccountListFilter{IncludeInactive: true})
+	if err != nil {
+		return nil, err
+	}
+	existingIDs := make(map[string]bool, len(existing))
+	tipBoxBySite := make(map[string]uuid.UUID)
+	for _, acc := range existing {
+		existingIDs[acc.ID] = true
+		if acc.IsTipBox && acc.IsActive && acc.SiteID != nil {
+			tipBoxBySite[*acc.SiteID] = uuid.MustParse(acc.ID)
 		}
-		var voidDayOffset *int
-		var voidBySubject, voidReason *string
-		if payment.voided {
-			voidDayOffset = &payment.voidDayOffset
-			voidBySubject = &subject
-			voidReason = &payment.voidReason
+	}
+
+	resolved := make(map[string]uuid.UUID, len(specs))
+	for _, spec := range specs {
+		if existingIDs[spec.ID.String()] {
+			resolved[spec.Key] = spec.ID
+			continue
 		}
-		closedMethod, ok := LegacyPaymentMethodIn(payment.method)
-		if !ok {
-			closedMethod = payment.method
+		if spec.IsTipBox && spec.SiteID != nil {
+			if existingTipID, ok := tipBoxBySite[spec.SiteID.String()]; ok {
+				resolved[spec.Key] = existingTipID
+				continue
+			}
 		}
-		paymentID := demoSeedID("payment", item.key, payment.key)
-		if _, err := tx.ExecContext(ctx, `INSERT INTO expenses.payments(id,org_id,direction,money_account_id,entered_amount,amount_minor_units,paid_at,method,reference,note,recorded_by_subject,voided_at,voided_by_subject,void_reason)
-			VALUES($1,$2,'out',$3,$4,$5,
-				(((now() AT TIME ZONE 'Asia/Tehran')::date - $6::int) + time '12:00') AT TIME ZONE 'Asia/Tehran',
-				$7,$8,$9,$10,
-				CASE WHEN $11::int IS NULL THEN NULL ELSE (((now() AT TIME ZONE 'Asia/Tehran')::date - $11::int) + time '15:00') AT TIME ZONE 'Asia/Tehran' END,
-				CASE WHEN $11::int IS NULL THEN NULL ELSE $12 END,
-				CASE WHEN $11::int IS NULL THEN NULL ELSE $13 END)
-			ON CONFLICT (id) DO NOTHING`,
-			paymentID, orgID, accountID, payment.amount, paymentMinor,
-			payment.dayOffset, closedMethod, demoNullString(payment.reference), demoNullString(payment.note), subject,
-			voidDayOffset, voidBySubject, voidReason); err != nil {
-			return fmt.Errorf("expense %s payment %s: %w", item.key, payment.key, err)
+		id := spec.ID
+		created, err := store.InsertMoneyAccount(ctx, MoneyAccountInput{
+			ID:            &id,
+			Kind:          spec.Kind,
+			Label:         spec.Label,
+			Notes:         spec.Notes,
+			SiteID:        spec.SiteID,
+			HolderPartyID: spec.HolderPartyID,
+			Currency:      "IRR",
+			BankCode:      spec.BankCode,
+			BankName:      spec.BankName,
+			AccountNumber: spec.AccountNumber,
+			IBAN:          spec.IBAN,
+			CardNumber:    spec.CardNumber,
+			IsTipBox:      spec.IsTipBox,
+			ActorSubject:  demoFinanceSubject,
+		})
+		if err != nil {
+			return nil, fmt.Errorf("insert money account %q: %w", spec.Key, err)
 		}
-		if _, err := tx.ExecContext(ctx, `INSERT INTO expenses.payment_allocations(id,org_id,payment_id,entry_id,amount_minor_units,recorded_by_subject)
-			VALUES($1,$2,$3,$4,$5,$6)
-			ON CONFLICT (payment_id, entry_id) DO NOTHING`,
-			demoSeedID("payment_allocation", item.key, payment.key), orgID, paymentID, expenseID, paymentMinor, subject); err != nil {
-			return fmt.Errorf("expense %s payment allocation %s: %w", item.key, payment.key, err)
+		resolved[spec.Key] = uuid.MustParse(created.ID)
+	}
+	return resolved, nil
+}
+
+func seedFrytoEntries(
+	ctx context.Context,
+	store *PostgresStore,
+	specs []FrytoEntrySpec,
+	catIDs map[string]uuid.UUID,
+	accIDs map[string]uuid.UUID,
+) error {
+	for _, spec := range specs {
+		_, err := store.Entry(ctx, spec.ID.String())
+		if err != nil && !errors.Is(err, ErrExpenseNotFound) {
+			return fmt.Errorf("lookup entry %q: %w", spec.Key, err)
+		}
+		if errors.Is(err, ErrExpenseNotFound) {
+			minor, err := toMinorUnits(spec.EnteredAmount)
+			if err != nil {
+				return fmt.Errorf("entry %q amount: %w", spec.Key, err)
+			}
+			if spec.Type == EntryTypeTransfer {
+				fromID, ok := accIDs[spec.MoneyAccountKey]
+				if !ok {
+					return fmt.Errorf("transfer %q unknown from account %q", spec.Key, spec.MoneyAccountKey)
+				}
+				toID, ok := accIDs[spec.ToMoneyAccountKey]
+				if !ok {
+					return fmt.Errorf("transfer %q unknown to account %q", spec.Key, spec.ToMoneyAccountKey)
+				}
+				title := spec.Title
+				if err := store.InsertTransfer(ctx, TransferInsert{
+					ID:               spec.ID,
+					Title:            &title,
+					Notes:            spec.Notes,
+					EnteredAmount:    spec.EnteredAmount,
+					AmountMinorUnits: minor,
+					OccurredAt:       spec.OccurredAt,
+					MoneyAccountID:   fromID,
+					ToMoneyAccountID: toID,
+					UploaderSubject:  spec.UploaderSubject,
+				}); err != nil {
+					return fmt.Errorf("insert transfer %q: %w", spec.Key, err)
+				}
+			} else {
+				catID, ok := catIDs[spec.CategorySlug]
+				if !ok {
+					return fmt.Errorf("entry %q unknown category %q", spec.Key, spec.CategorySlug)
+				}
+				var accPtr *uuid.UUID
+				if spec.MoneyAccountKey != "" {
+					aid, ok := accIDs[spec.MoneyAccountKey]
+					if !ok {
+						return fmt.Errorf("entry %q unknown account %q", spec.Key, spec.MoneyAccountKey)
+					}
+					accPtr = &aid
+				}
+				var immPay *ImmediateEntryPaymentInput
+				if spec.ImmediatePayment != nil {
+					p := spec.ImmediatePayment
+					pAccID, ok := accIDs[p.MoneyAccountKey]
+					if !ok {
+						return fmt.Errorf("entry %q immediate payment unknown account %q", spec.Key, p.MoneyAccountKey)
+					}
+					pMinor, err := toMinorUnits(p.EnteredAmount)
+					if err != nil {
+						return fmt.Errorf("entry %q immediate payment amount: %w", spec.Key, err)
+					}
+					immPay = &ImmediateEntryPaymentInput{
+						ID:               p.ID,
+						MoneyAccountID:   pAccID,
+						SiteID:           p.SiteID,
+						EnteredAmount:    p.EnteredAmount,
+						AmountMinorUnits: pMinor,
+						Method:           p.Method,
+						PaidAt:           p.PaidAt,
+						Reference:        p.Reference,
+						Note:             p.Note,
+						IdempotencyKey:   p.IdempotencyKey,
+						ActorSubject:     p.ActorSubject,
+					}
+				}
+				title := spec.Title
+				var qUnit *string
+				if spec.QuantityUnit != "" {
+					u := spec.QuantityUnit
+					qUnit = &u
+				}
+				if err := store.InsertEntry(ctx, EntryInsert{
+					ID:                  spec.ID,
+					Type:                spec.Type,
+					Title:               &title,
+					CategoryID:          catID,
+					EnteredAmount:       spec.EnteredAmount,
+					AmountMinorUnits:    minor,
+					Quantity:            spec.Quantity,
+					QuantityUnit:        qUnit,
+					Notes:               spec.Notes,
+					OccurredAt:          spec.OccurredAt,
+					PeriodFrom:          spec.PeriodFrom,
+					PeriodTo:            spec.PeriodTo,
+					DueOn:               spec.DueOn,
+					AccountID:           accPtr,
+					CounterpartyPartyID: spec.CounterpartyPartyID,
+					PersonPartyID:       spec.PersonPartyID,
+					SiteID:              spec.SiteID,
+					UploaderSubject:     spec.UploaderSubject,
+					ImmediatePayment:    immPay,
+				}); err != nil {
+					return fmt.Errorf("insert entry %q: %w", spec.Key, err)
+				}
+			}
+		}
+
+		for _, att := range spec.Attachments {
+			_, attErr := store.GetAttachment(ctx, spec.ID, att.ID)
+			if attErr == nil {
+				continue
+			}
+			if !errors.Is(attErr, ErrAttachmentNotFound) {
+				return fmt.Errorf("lookup attachment %q: %w", att.Key, attErr)
+			}
+			caption := att.Caption
+			if _, err := store.AddAttachment(ctx, AttachmentInsert{
+				ID:               att.ID,
+				OwnerType:        AttachmentOwnerEntry,
+				OwnerID:          spec.ID,
+				Kind:             att.Kind,
+				Caption:          &caption,
+				ObjectKey:        att.ObjectKey,
+				OriginalFilename: att.OriginalFilename,
+				MediaType:        att.MediaType,
+				SizeBytes:        att.SizeBytes,
+				Position:         att.Position,
+				CreatedBySubject: spec.UploaderSubject,
+			}, false); err != nil {
+				return fmt.Errorf("insert attachment %q: %w", att.Key, err)
+			}
 		}
 	}
 	return nil
 }
 
-// demoDayOffset returns a due-date offset as a pointer, so an expense without a
-// due date can store NULL instead of a zero offset.
-func demoDayOffset(days int) *int { return &days }
+func seedFrytoDrafts(
+	ctx context.Context,
+	store *PostgresStore,
+	specs []FrytoDraftSpec,
+	catIDs map[string]uuid.UUID,
+	accIDs map[string]uuid.UUID,
+) error {
+	for _, spec := range specs {
+		_, _, err := store.Draft(ctx, spec.ID.String())
+		if err == nil {
+			continue
+		}
+		if !errors.Is(err, ErrExpenseNotFound) {
+			return fmt.Errorf("lookup draft %q: %w", spec.Key, err)
+		}
+		catID, ok := catIDs[spec.CategorySlug]
+		if !ok {
+			return fmt.Errorf("draft %q unknown category %q", spec.Key, spec.CategorySlug)
+		}
+		catStr := catID.String()
+		minor, err := toMinorUnits(spec.EnteredAmount)
+		if err != nil {
+			return fmt.Errorf("draft %q amount: %w", spec.Key, err)
+		}
+		var accStrPtr *string
+		if spec.MoneyAccountKey != "" {
+			aid, ok := accIDs[spec.MoneyAccountKey]
+			if !ok {
+				return fmt.Errorf("draft %q unknown account %q", spec.Key, spec.MoneyAccountKey)
+			}
+			s := aid.String()
+			accStrPtr = &s
+		}
+		siteStr := spec.SiteID.String()
+		title := spec.Title
+		entered := spec.EnteredAmount
+		occ := spec.OccurredAt
+		if err := store.InsertDraft(ctx, DraftInsert{
+			ID:               spec.ID.String(),
+			Title:            &title,
+			CategoryID:       &catStr,
+			EnteredAmount:    &entered,
+			AmountMinorUnits: &minor,
+			Notes:            spec.Notes,
+			PurchaseAt:       &occ,
+			DueOn:            spec.DueOn,
+			AccountID:        accStrPtr,
+			SiteID:           &siteStr,
+			Step:             spec.Step,
+			UploaderSubject:  spec.UploaderSubject,
+		}); err != nil {
+			return fmt.Errorf("insert draft %q: %w", spec.Key, err)
+		}
+	}
+	return nil
+}
 
-// demoNullString stores an empty optional string as NULL rather than an empty
-// string, so the seeded columns stay exactly as optional as their checks and
-// filters expect.
-func demoNullString(value string) sql.NullString {
-	return sql.NullString{String: value, Valid: value != ""}
+func seedFrytoPayments(
+	ctx context.Context,
+	store *PostgresStore,
+	specs []FrytoPaymentSpec,
+	accIDs map[string]uuid.UUID,
+) error {
+	for _, spec := range specs {
+		accID, ok := accIDs[spec.MoneyAccountKey]
+		if !ok {
+			return fmt.Errorf("payment %q unknown account %q", spec.Key, spec.MoneyAccountKey)
+		}
+		minor, err := toMinorUnits(spec.EnteredAmount)
+		if err != nil {
+			return fmt.Errorf("payment %q amount: %w", spec.Key, err)
+		}
+		allocs := make([]Allocation, 0, len(spec.Allocations))
+		var allocParts []string
+		for _, a := range spec.Allocations {
+			aMinorStr, err := toMinorUnits(a.EnteredAmount)
+			if err != nil {
+				return fmt.Errorf("payment %q allocation amount: %w", spec.Key, err)
+			}
+			var aMinor int64
+			if _, scanErr := fmt.Sscan(aMinorStr, &aMinor); scanErr != nil {
+				return scanErr
+			}
+			allocs = append(allocs, Allocation{EntryID: a.EntryID, AmountMinor: aMinor})
+			allocParts = append(allocParts, a.EntryID.String()+":"+aMinorStr)
+		}
+		cpStr := ""
+		if spec.CounterpartyPartyID != nil {
+			cpStr = spec.CounterpartyPartyID.String()
+		}
+		pdStr := ""
+		if spec.PaymentDetailID != nil {
+			pdStr = spec.PaymentDetailID.String()
+		}
+		reqHash := financePaymentRequestHash(spec.Direction, accID.String(), minor, spec.Method, cpStr, pdStr, strings.Join(allocParts, ","))
+		created, err := store.CreateFinancePayment(ctx, FinancePaymentCreateInput{
+			ID:                  spec.ID,
+			Direction:           spec.Direction,
+			MoneyAccountID:      accID,
+			SiteID:              spec.SiteID,
+			CounterpartyPartyID: spec.CounterpartyPartyID,
+			PaymentDetailID:     spec.PaymentDetailID,
+			EnteredAmount:       spec.EnteredAmount,
+			AmountMinorUnits:    minor,
+			PaidAt:              spec.PaidAt,
+			Method:              spec.Method,
+			Reference:           spec.Reference,
+			Note:                spec.Note,
+			IdempotencyKey:      spec.IdempotencyKey,
+			RequestHash:         reqHash,
+			ActorSubject:        spec.ActorSubject,
+			Allocations:         allocs,
+		})
+		if err != nil {
+			return fmt.Errorf("create payment %q: %w", spec.Key, err)
+		}
+		if spec.Voided && created.VoidedAt == nil {
+			payID, parseErr := uuid.Parse(created.ID)
+			if parseErr != nil {
+				return parseErr
+			}
+			if _, err := store.VoidFinancePayment(ctx, payID, spec.ActorSubject, spec.VoidReason); err != nil {
+				return fmt.Errorf("void payment %q: %w", spec.Key, err)
+			}
+		}
+	}
+	return nil
 }
 
 // demoSeedID derives a stable UUID from the parts that identify a demo row.

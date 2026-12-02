@@ -200,6 +200,7 @@ type RoleInput struct {
 
 // PaymentDetailInput creates an immutable payment detail row.
 type PaymentDetailInput struct {
+	ID           *uuid.UUID        `json:"-"`
 	Kind         PaymentDetailKind `json:"kind"`
 	Value        string            `json:"value"`
 	BankCode     *string           `json:"bank_code,omitempty"`

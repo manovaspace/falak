@@ -1,770 +1,1539 @@
 package expenses
 
 import (
-	"math"
 	"strconv"
 	"time"
+
+	"github.com/google/uuid"
 )
 
-// The report corpus is a deterministic year of demo expenses for the finance
-// reports: about 350 expenses over the last twelve months, spread across
-// every category, payment method and payment state the screens and charts
-// render. Rows are anchored to the Tehran calendar day the seed first runs,
-// the same relativity the pinned cases use, so a fresh database always shows a
-// full year of recent history.
-//
-// Every row's key names what it is, so re-running the seed finds its own rows
-// and inserts nothing new. Every random choice comes from a per-key generator,
-// so building the corpus twice on the same day produces identical rows, and a
-// row's values never depend on how other rows were generated.
+// DemoReferenceDate is the fixed Asia/Tehran calendar day anchoring every
+// relative date and rate quote in the shared Fryto fixture (no wall clock).
+var DemoReferenceDate = time.Date(2026, 11, 1, 0, 0, 0, 0, demoTehranLocation)
 
-const (
-	demoCorpusWeeks  = 52
-	demoCorpusMonths = 12
+var demoTehranLocation = time.FixedZone("Asia/Tehran", 3*3600+30*60)
 
-	// demoInflationMonthly is the monthly price drift applied backwards, so a
-	// purchase from six months ago costs less than the same purchase today and
-	// monthly report totals trend upward.
-	demoInflationMonthly = 1.022
-)
-
-// demoAccount is one seeded account account. holder_subject stays unset:
-// the accounts belong to the restaurant, not to a system account.
-type demoAccount struct {
-	key    string
-	holder string
-	bank   string
-	ref    string
+// DemoSites holds the two Fryto site IDs passed by the caller from structure.
+type DemoSites struct {
+	QarenID  uuid.UUID
+	SalmanID uuid.UUID
 }
 
-// demoProvider is one seeded payee (supplier, utility company or landlord).
-type demoProvider struct {
-	key         string
-	name        string
-	description string
-	phone       string
+// FrytoSubject is one display-name subject written via identity.
+type FrytoSubject struct {
+	Subject string
+	Name    string
 }
 
-// demoCorpusAccounts returns the restaurant's accounts that transfer
-// payments are recorded against.
-func demoCorpusAccounts() []demoAccount {
-	return []demoAccount{
-		{key: "saman-main", holder: "رستوران فریتو", bank: "سامان", ref: "6105-9987-6543-21"},
-		{key: "mellat-main", holder: "رستوران فریتو", bank: "ملت", ref: "6104-4455-6677-88"},
-		{key: "ceo-personal", holder: "مدیر مجموعه", bank: "ملی", ref: "6037-9911-2233-44"},
+// FrytoPartyRoleSpec is one role granted to a seeded party.
+type FrytoPartyRoleSpec struct {
+	Role  PartyRole
+	Since *string
+	Until *string
+}
+
+// FrytoPaymentDetailSpec is one immutable payment destination for a seeded party.
+type FrytoPaymentDetailSpec struct {
+	ID         uuid.UUID
+	Kind       string
+	Value      string
+	BankCode   *string
+	HolderName *string
+	IsDefault  bool
+}
+
+// FrytoEngagementSpec is one site-scoped or org-scoped engagement for a party.
+type FrytoEngagementSpec struct {
+	SiteID   *uuid.UUID
+	Type     string
+	Label    *string
+	Position *string
+	StartsOn *string
+}
+
+// FrytoPartySpec is one seeded party (supplier, staff, owner, courier, landlord, authority).
+type FrytoPartySpec struct {
+	ID             uuid.UUID
+	Key            string
+	Kind           string
+	DisplayName    string
+	FirstName      *string
+	LastName       *string
+	NationalCode   *string
+	Mobile         *string
+	Description    *string
+	Roles          []FrytoPartyRoleSpec
+	PaymentDetails []FrytoPaymentDetailSpec
+	Engagements    []FrytoEngagementSpec
+}
+
+// FrytoRateQuoteSpec is one platform manual rate quote in rates.rate_quotes.
+type FrytoRateQuoteSpec struct {
+	UnitCode  string
+	RateInIRR string
+	QuotedAt  time.Time
+	Actor     string
+	Reason    string
+}
+
+// FrytoCategorySpec is one category derived from the restaurant template.
+type FrytoCategorySpec struct {
+	ID           uuid.UUID
+	Slug         string
+	ParentSlug   string
+	Depth        int
+	Nature       CategoryNature
+	NameFA       string
+	NameEN       string
+	StandardCode string
+	Toggles      CoreFieldToggles
+	SortOrder    int
+}
+
+// FrytoMoneyAccountSpec is one typed money account across Qaren and Salman.
+type FrytoMoneyAccountSpec struct {
+	ID            uuid.UUID
+	Key           string
+	Kind          MoneyAccountKind
+	Label         string
+	Notes         *string
+	SiteID        *uuid.UUID
+	HolderPartyID *uuid.UUID
+	BankCode      *string
+	BankName      *string
+	AccountNumber *string
+	IBAN          *string
+	CardNumber    *string
+	IsTipBox      bool
+}
+
+// FrytoAttachmentSpec is one captioned attachment metadata row on an entry.
+type FrytoAttachmentSpec struct {
+	ID               uuid.UUID
+	Key              string
+	Kind             string
+	Caption          string
+	ObjectKey        string
+	OriginalFilename string
+	MediaType        string
+	SizeBytes        int64
+	Position         int
+}
+
+// FrytoImmediatePaymentSpec is an immediate payment created alongside an entry.
+type FrytoImmediatePaymentSpec struct {
+	ID              uuid.UUID
+	MoneyAccountKey string
+	SiteID          *uuid.UUID
+	EnteredAmount   string
+	Method          string
+	PaidAt          time.Time
+	Reference       *string
+	Note            *string
+	IdempotencyKey  string
+	ActorSubject    string
+}
+
+// FrytoEntrySpec is one posted in, out, or transfer entry in the fixture.
+type FrytoEntrySpec struct {
+	ID                  uuid.UUID
+	Key                 string
+	Type                string
+	Title               string
+	CategorySlug        string
+	EnteredAmount       string
+	Quantity            *string
+	QuantityUnit        string
+	Notes               *string
+	OccurredAt          time.Time
+	PeriodFrom          *time.Time
+	PeriodTo            *time.Time
+	DueOn               *time.Time
+	MoneyAccountKey     string
+	ToMoneyAccountKey   string
+	CounterpartyPartyID *uuid.UUID
+	PersonPartyID       *uuid.UUID
+	SiteID              *uuid.UUID
+	UploaderSubject     string
+	Attachments         []FrytoAttachmentSpec
+	ImmediatePayment    *FrytoImmediatePaymentSpec
+}
+
+// FrytoDraftSpec is one unposted draft entry in the fixture.
+type FrytoDraftSpec struct {
+	ID                  uuid.UUID
+	Key                 string
+	Title               string
+	CategorySlug        string
+	EnteredAmount       string
+	Notes               *string
+	OccurredAt          time.Time
+	DueOn               *time.Time
+	MoneyAccountKey     string
+	CounterpartyPartyID *uuid.UUID
+	SiteID              uuid.UUID
+	UploaderSubject     string
+	Step                int
+}
+
+// FrytoAllocationSpec allocates part of a payment to an entry.
+type FrytoAllocationSpec struct {
+	EntryID       uuid.UUID
+	EnteredAmount string
+}
+
+// FrytoPaymentSpec is one standalone, spread, prepayment, or voided payment.
+type FrytoPaymentSpec struct {
+	ID                  uuid.UUID
+	Key                 string
+	Direction           string
+	MoneyAccountKey     string
+	SiteID              *uuid.UUID
+	CounterpartyPartyID *uuid.UUID
+	PaymentDetailID     *uuid.UUID
+	EnteredAmount       string
+	PaidAt              time.Time
+	Method              string
+	Reference           *string
+	Note                *string
+	ActorSubject        string
+	IdempotencyKey      string
+	Allocations         []FrytoAllocationSpec
+	Voided              bool
+	VoidReason          string
+}
+
+// FrytoFixture is the complete deterministic M1 Fryto dataset shared by
+// cmd/seed and Go integration tests.
+type FrytoFixture struct {
+	ReferenceDate time.Time
+	Sites         DemoSites
+	Subjects      []FrytoSubject
+	Categories    []FrytoCategorySpec
+	Parties       []FrytoPartySpec
+	RateQuotes    []FrytoRateQuoteSpec
+	MoneyAccounts []FrytoMoneyAccountSpec
+	Entries       []FrytoEntrySpec
+	Drafts        []FrytoDraftSpec
+	Payments      []FrytoPaymentSpec
+}
+
+// BuildFrytoFixture constructs the deterministic Fryto M1 fixture spanning
+// Qaren (قارن) and Salman (سلمان) sites without touching the wall clock or database.
+func BuildFrytoFixture(sites DemoSites) FrytoFixture {
+	qaren := sites.QarenID
+	salman := sites.SalmanID
+
+	subjects := []FrytoSubject{
+		{Subject: demoSeedSubject, Name: demoSeedSubjectName},
+		{Subject: demoFinanceSubject, Name: demoFinanceSubjectName},
+	}
+
+	categories := buildFrytoCategories()
+	parties := buildFrytoParties(qaren, salman)
+	partyByKey := make(map[string]FrytoPartySpec, len(parties))
+	for _, p := range parties {
+		partyByKey[p.Key] = p
+	}
+	rateQuotes := buildFrytoRateQuotes()
+	moneyAccounts := buildFrytoMoneyAccounts(qaren, salman, partyByKey)
+	entries, drafts, payments := buildFrytoLedger(qaren, salman, partyByKey)
+
+	return FrytoFixture{
+		ReferenceDate: DemoReferenceDate,
+		Sites:         sites,
+		Subjects:      subjects,
+		Categories:    categories,
+		Parties:       parties,
+		RateQuotes:    rateQuotes,
+		MoneyAccounts: moneyAccounts,
+		Entries:       entries,
+		Drafts:        drafts,
+		Payments:      payments,
 	}
 }
 
-// demoCorpusProviders returns the payees the corpus expenses name.
-func demoCorpusProviders() []demoProvider {
-	return []demoProvider{
-		{key: "protein-pasargad", name: "پروتئین پگاه", description: "تأمین‌کننده مرغ و پروتئین", phone: "021-88776655"},
-		{key: "bazaar-rooz", name: "میوه‌فروشی بازار روز", description: "میوه و سبزی تازه روزانه", phone: "021-88554433"},
-		{key: "novin-pack", name: "بسته‌بندی نوین", description: "جعبه و ملزومات بسته‌بندی", phone: "026-33445566"},
-		{key: "electric-co", name: "شرکت توزیع برق استان", description: "قبض برق شعبه مرکزی", phone: "021-55112233"},
-		{key: "gas-co", name: "شرکت گاز استان", description: "قبض گاز شعبه مرکزی", phone: "021-55443322"},
-		{key: "water-co", name: "شرکت آب و فاضلاب استان", description: "قبض آب و فاضلاب", phone: "021-55667788"},
-		{key: "landlord", name: "مالک ملک شعبه مرکزی", description: "اجاره ماهانه ملک", phone: "0912-1234567"},
-		{key: "arta-kitchen", name: "تجهیزات آشپزخانه صنعتی آرتا", description: "خرید و سرویس تجهیزات", phone: "021-77998877"},
+func buildFrytoCategories() []FrytoCategorySpec {
+	tpl := RestaurantTemplate()
+	out := make([]FrytoCategorySpec, 0, len(tpl))
+	for _, item := range tpl {
+		out = append(out, FrytoCategorySpec{
+			ID:           demoSeedID("category", item.Slug),
+			Slug:         item.Slug,
+			ParentSlug:   item.ParentSlug,
+			Depth:        item.Depth,
+			Nature:       item.Nature,
+			NameFA:       item.NameFA,
+			NameEN:       item.NameEN,
+			StandardCode: item.StandardCode,
+			Toggles:      item.Toggles,
+			SortOrder:    item.SortOrder,
+		})
 	}
+	return out
 }
 
-// demoCorpusExpenses builds the full report corpus. The weekly purchases, the
-// monthly bills and the pinned specials are three separate schedules, so the
-// generator stays readable and each schedule is deterministic on its own.
-func demoCorpusExpenses() []demoExpenseCase {
-	corpus := make([]demoExpenseCase, 0, 400)
-	for w := 0; w < demoCorpusWeeks; w++ {
-		demoAppendWeek(&corpus, w)
-	}
-	demoAppendMonths(&corpus)
-	demoAppendPinned(&corpus)
-	return corpus
-}
-
-// demoAppendWeek appends one week of recurring purchases: chicken, potatoes,
-// buns, produce, and on alternating weeks frying oil and packaging.
-func demoAppendWeek(corpus *[]demoExpenseCase, w int) {
-	base := (demoCorpusWeeks - 1 - w) * 7
-
-	{
-		key := "corpus|chicken|" + strconv.Itoa(w)
-		rng := demoCorpusRNG(key)
-		daysBack := base + 1
-		total := rng.toman(6500000, 14000000, daysBack/31)
-		c := demoExpenseCase{
-			key:         key,
-			title:       "خرید مرغ از پروتئین پگاه",
-			category:    "ingredients",
-			total:       demoToman(total),
-			purchaseDay: daysBack,
-			hour:        8 + rng.intn(3),
-			quantity:    demoQuantity(rng.rangeInt(180, 420), "kg"),
-			provider:    "protein-pasargad",
-		}
-		demoMaybeNotes(rng, &c)
-		demoPlanSupplier(&c, total, rng)
-		*corpus = append(*corpus, c)
-	}
-	{
-		key := "corpus|potato|" + strconv.Itoa(w)
-		rng := demoCorpusRNG(key)
-		daysBack := base + 2
-		total := rng.toman(2000000, 5000000, daysBack/31)
-		c := demoExpenseCase{
-			key:         key,
-			title:       "خرید سیب‌زمینی سرخ‌کردنی",
-			category:    "produce",
-			total:       demoToman(total),
-			purchaseDay: daysBack,
-			hour:        9 + rng.intn(3),
-			quantity:    demoQuantity(rng.rangeInt(150, 400), "kg"),
-			provider:    "bazaar-rooz",
-		}
-		demoMaybeNotes(rng, &c)
-		demoPlanSpot(&c, total, rng)
-		*corpus = append(*corpus, c)
-	}
-	{
-		key := "corpus|buns|" + strconv.Itoa(w)
-		rng := demoCorpusRNG(key)
-		daysBack := base
-		total := rng.toman(1500000, 3200000, daysBack/31)
-		c := demoExpenseCase{
-			key:         key,
-			title:       "نان برگر و پنیر چدار",
-			category:    "ingredients",
-			total:       demoToman(total),
-			purchaseDay: daysBack,
-			hour:        8 + rng.intn(4),
-			quantity:    demoQuantity(rng.rangeInt(25, 60), "pack"),
-		}
-		demoMaybeNotes(rng, &c)
-		demoPlanSpot(&c, total, rng)
-		*corpus = append(*corpus, c)
-	}
-	{
-		key := "corpus|produce|" + strconv.Itoa(w)
-		rng := demoCorpusRNG(key)
-		daysBack := base + 3
-		total := rng.toman(2000000, 7000000, daysBack/31)
-		c := demoExpenseCase{
-			key:         key,
-			title:       "خرید میوه و سبزی از بازار روز",
-			category:    "produce",
-			total:       demoToman(total),
-			purchaseDay: daysBack,
-			hour:        9 + rng.intn(4),
-			provider:    "bazaar-rooz",
-		}
-		demoMaybeNotes(rng, &c)
-		demoPlanSupplier(&c, total, rng)
-		*corpus = append(*corpus, c)
-	}
-	if rng := demoCorpusRNG("corpus|produce2|" + strconv.Itoa(w)); rng.chance(30) {
-		daysBack := base + 4
-		total := rng.toman(1200000, 2800000, daysBack/31)
-		c := demoExpenseCase{
-			key:         "corpus|produce2|" + strconv.Itoa(w),
-			title:       "خرید سبزی تازه شاخه ۲",
-			category:    "produce",
-			total:       demoToman(total),
-			purchaseDay: daysBack,
-			hour:        10 + rng.intn(4),
-			provider:    "bazaar-rooz",
-		}
-		demoPlanSpot(&c, total, rng)
-		*corpus = append(*corpus, c)
-	}
-	if w%2 == 0 {
-		key := "corpus|oil|" + strconv.Itoa(w)
-		rng := demoCorpusRNG(key)
-		daysBack := base + 2
-		total := rng.toman(3200000, 6000000, daysBack/31)
-		c := demoExpenseCase{
-			key:         key,
-			title:       "روغن آفتابگردان سرخ‌کردنی",
-			category:    "ingredients",
-			total:       demoToman(total),
-			purchaseDay: daysBack,
-			hour:        11 + rng.intn(3),
-			quantity:    demoQuantity(rng.rangeInt(60, 120), "l"),
-		}
-		demoMaybeNotes(rng, &c)
-		demoPlanSupplier(&c, total, rng)
-		*corpus = append(*corpus, c)
-	}
-	if w%2 == 1 {
-		key := "corpus|packaging|" + strconv.Itoa(w)
-		rng := demoCorpusRNG(key)
-		daysBack := base + 4
-		total := rng.toman(4000000, 9000000, daysBack/31)
-		c := demoExpenseCase{
-			key:         key,
-			title:       "بسته‌بندی جعبه و دستمال روغن‌گیر",
-			category:    "packaging",
-			total:       demoToman(total),
-			purchaseDay: daysBack,
-			hour:        10 + rng.intn(5),
-			quantity:    demoQuantity(rng.rangeInt(10, 25), "pack"),
-			provider:    "novin-pack",
-		}
-		demoMaybeNotes(rng, &c)
-		demoPlanSupplier(&c, total, rng)
-		*corpus = append(*corpus, c)
-	}
-	if w == 6 || w == 20 || w == 34 || w == 47 {
-		key := "corpus|hood|" + strconv.Itoa(w)
-		rng := demoCorpusRNG(key)
-		daysBack := base + 5
-		total := rng.toman(5000000, 12000000, daysBack/31)
-		c := demoExpenseCase{
-			key:         key,
-			title:       "تعمیر هود و کولر آشپزخانه",
-			category:    "equipment",
-			total:       demoToman(total),
-			purchaseDay: daysBack,
-			hour:        14 + rng.intn(3),
-			provider:    "arta-kitchen",
-		}
-		demoPlanEquipment(&c, total, rng)
-		*corpus = append(*corpus, c)
-	}
-	if w == 14 || w == 40 {
-		key := "corpus|uniform|" + strconv.Itoa(w)
-		rng := demoCorpusRNG(key)
-		daysBack := base + 6
-		total := rng.toman(6000000, 12000000, daysBack/31)
-		c := demoExpenseCase{
-			key:         key,
-			title:       "یونیفرم جدید پرسنل آشپزخانه",
-			category:    "other",
-			total:       demoToman(total),
-			purchaseDay: daysBack,
-			hour:        12 + rng.intn(4),
-			quantity:    demoQuantity(rng.rangeInt(20, 40), "count"),
-		}
-		demoPlanEquipment(&c, total, rng)
-		*corpus = append(*corpus, c)
-	}
-}
-
-// demoAppendMonths appends the recurring monthly items: rent, the four
-// utilities, cleaning supplies and small repairs, plus an occasional
-// fryer service. A month whose bill day has not passed yet contributes
-// nothing, exactly like a bill nobody has recorded yet.
-func demoAppendMonths(corpus *[]demoExpenseCase) {
-	for m := 0; m < demoCorpusMonths; m++ {
-		demoAppendRent(corpus, m)
-		demoAppendBill(corpus, m, 8, "corpus|electric|", "قبض برق شعبه مرکزی", "electric-co", demoElectricityBand)
-		demoAppendBill(corpus, m, 12, "corpus|gas|", "قبض گاز شعبه مرکزی", "gas-co", demoGasBand)
-		demoAppendBill(corpus, m, 15, "corpus|water|", "قبض آب و فاضلاب", "water-co", demoWaterBand)
+func buildFrytoParties(qaren, salman uuid.UUID) []FrytoPartySpec {
+	startDate := "2026-03-21"
+	return []FrytoPartySpec{
 		{
-			key := "corpus|internet|" + strconv.Itoa(m)
-			rng := demoCorpusRNG(key)
-			if daysBack, ok := demoMonthDay(m, 18); ok {
-				c := demoExpenseCase{
-					key:         key,
-					title:       "اینترنت و تلفن ثابت",
-					category:    "utilities",
-					total:       demoToman(rng.toman(900000, 1200000, m)),
-					purchaseDay: daysBack,
-					hour:        11 + rng.intn(3),
-					uploader:    demoFinanceSubject,
-				}
-				p := demoPayAt(daysBack, "spot", c.total, "card", 1, "", "")
-				p.subject = demoFinanceSubject
-				c.payments = append(c.payments, p)
-				*corpus = append(*corpus, c)
-			}
-		}
-		{
-			key := "corpus|chemicals|" + strconv.Itoa(m)
-			rng := demoCorpusRNG(key)
-			if daysBack, ok := demoMonthDay(m, 21); ok {
-				c := demoExpenseCase{
-					key:         key,
-					title:       "مواد شوینده و بهداشتی",
-					category:    "other",
-					total:       demoToman(rng.toman(1500000, 3000000, m)),
-					purchaseDay: daysBack,
-					hour:        9 + rng.intn(5),
-				}
-				p := demoPayAt(daysBack, "spot", c.total, "cash", 0, "", "")
-				c.payments = append(c.payments, p)
-				*corpus = append(*corpus, c)
-			}
-		}
-		{
-			key := "corpus|repairs|" + strconv.Itoa(m)
-			rng := demoCorpusRNG(key)
-			if daysBack, ok := demoMonthDay(m, 26); ok {
-				c := demoExpenseCase{
-					key:         key,
-					title:       "تعمیرات جزئی آشپزخانه",
-					category:    "equipment",
-					total:       demoToman(rng.toman(300000, 900000, m)),
-					purchaseDay: daysBack,
-					hour:        10 + rng.intn(6),
-				}
-				p := demoPayAt(daysBack, "spot", c.total, "cash", 0, "", "")
-				c.payments = append(c.payments, p)
-				*corpus = append(*corpus, c)
-			}
-		}
-		if m%3 == 1 {
-			key := "corpus|fryer-service|" + strconv.Itoa(m)
-			rng := demoCorpusRNG(key)
-			if daysBack, ok := demoMonthDay(m, 11); ok {
-				total := rng.toman(4000000, 9000000, m)
-				c := demoExpenseCase{
-					key:         key,
-					title:       "سرویس دوره‌ای سرخ‌کن شعبه ۲",
-					category:    "equipment",
-					total:       demoToman(total),
-					purchaseDay: daysBack,
-					hour:        13 + rng.intn(4),
-					provider:    "arta-kitchen",
-				}
-				demoPlanEquipment(&c, total, rng)
-				*corpus = append(*corpus, c)
-			}
-		}
-	}
-}
-
-// demoAppendRent appends one month of the fixed rent, paid by transfer from
-// the restaurant's main account a few days after the first of the month.
-func demoAppendRent(corpus *[]demoExpenseCase, m int) {
-	key := "corpus|rent|" + strconv.Itoa(m)
-	rng := demoCorpusRNG(key)
-	daysBack, ok := demoMonthDay(m, 3)
-	if !ok {
-		return
-	}
-	c := demoExpenseCase{
-		key:         key,
-		title:       "اجاره ملک شعبه مرکزی",
-		category:    "other",
-		total:       demoToman(40000000),
-		purchaseDay: daysBack,
-		hour:        10,
-		dueOffset:   demoDayOffset(2),
-		provider:    "landlord",
-		account:     "saman-main",
-		uploader:    demoFinanceSubject,
-	}
-	p := demoPayAt(daysBack, "rent", c.total, "transfer", 1+rng.intn(3), "TRF-RENT-"+strconv.Itoa(m+1), "")
-	p.subject = demoFinanceSubject
-	c.payments = append(c.payments, p)
-	*corpus = append(*corpus, c)
-}
-
-// demoAppendBill appends one utility bill whose amount band depends on the
-// season of its due month, so the utilities chart shows summer and winter
-// peaks. Bills are recorded by the finance subject and are mostly paid on
-// time by transfer; about one in ten is paid late in two parts and a few
-// stay open past their due date.
-func demoAppendBill(corpus *[]demoExpenseCase, m, day int, keyPrefix, title, provider string, band func(time.Month) (int64, int64)) {
-	key := keyPrefix + strconv.Itoa(m)
-	rng := demoCorpusRNG(key)
-	daysBack, month, ok := demoMonthDayMonth(m, day)
-	if !ok {
-		return
-	}
-	low, high := band(month)
-	total := rng.toman(low, high, m)
-	c := demoExpenseCase{
-		key:         key,
-		title:       title,
-		category:    "utilities",
-		total:       demoToman(total),
-		purchaseDay: daysBack,
-		hour:        9 + rng.intn(3),
-		provider:    provider,
-	}
-	demoPlanBill(&c, total, rng, "TRF-"+strconv.Itoa(rng.intn(90)+10))
-	*corpus = append(*corpus, c)
-}
-
-// demoAppendPinned appends the hand-authored cases that guarantee the rarer
-// ledger shapes exist regardless of what the generators roll: cheque and
-// card payments, a payment voided in error and paid again, a voided partial
-// payment, an expense due today, an installment plan and one payment in the
-// "other" method.
-func demoAppendPinned(corpus *[]demoExpenseCase) {
-	pinned := []demoExpenseCase{
-		{
-			key:         "corpus|pinned|fridge",
-			title:       "خرید یخچال ویترینی نوشیدنی",
-			category:    "equipment",
-			total:       demoToman(12500000),
-			purchaseDay: 35,
-			hour:        16,
-			dueOffset:   demoDayOffset(30),
-			provider:    "arta-kitchen",
-			payments: []demoExpensePayment{
-				{key: "cheque", amount: demoToman(6250000), method: "cheque", dayOffset: 34, reference: "CHQ-784512", note: "چک سررسید ۳۰ روزه"},
+			ID:          demoSeedID("party", "supplier-protein"),
+			Key:         "supplier-protein",
+			Kind:        "organization",
+			DisplayName: "پروتئین پگاه",
+			Mobile:      demoStrPtr("+982100000001"),
+			Description: demoStrPtr("تأمین‌کننده مرغ و پروتئین"),
+			Roles:       []FrytoPartyRoleSpec{{Role: PartyRoleSupplier, Since: &startDate}},
+			PaymentDetails: []FrytoPaymentDetailSpec{
+				{
+					ID:         demoSeedID("party_detail", "supplier-protein", "iban"),
+					Kind:       "iban",
+					Value:      "IR00 0000 0000 0000 0000 0000 01",
+					BankCode:   demoStrPtr("056"),
+					HolderName: demoStrPtr("پروتئین پگاه"),
+					IsDefault:  true,
+				},
+				{
+					ID:         demoSeedID("party_detail", "supplier-protein", "card"),
+					Kind:       "card",
+					Value:      "0000-0000-0000-0001",
+					BankCode:   demoStrPtr("017"),
+					HolderName: demoStrPtr("پروتئین پگاه"),
+				},
 			},
 		},
 		{
-			key:         "corpus|pinned|spice",
-			title:       "خرید ادویه و افزودنی‌ها",
-			category:    "ingredients",
-			total:       demoToman(3500000),
-			purchaseDay: 60,
-			hour:        11,
-			payments: []demoExpensePayment{
-				{key: "wrong-cash", amount: demoToman(3500000), method: "cash", dayOffset: 59,
-					voided: true, voidReason: "پرداخت اشتباهی دو بار ثبت شد", voidDayOffset: 56},
-				{key: "again", amount: demoToman(3500000), method: "transfer", dayOffset: 55, reference: "TRF-88213"},
+			ID:          demoSeedID("party", "supplier-bazaar"),
+			Key:         "supplier-bazaar",
+			Kind:        "organization",
+			DisplayName: "میوه‌فروشی بازار روز",
+			Mobile:      demoStrPtr("+982100000002"),
+			Description: demoStrPtr("میوه و سبزیجات تازه"),
+			Roles:       []FrytoPartyRoleSpec{{Role: PartyRoleSupplier, Since: &startDate}},
+			PaymentDetails: []FrytoPaymentDetailSpec{
+				{
+					ID:         demoSeedID("party_detail", "supplier-bazaar", "card"),
+					Kind:       "card",
+					Value:      "0000-0000-0000-0002",
+					BankCode:   demoStrPtr("012"),
+					HolderName: demoStrPtr("بازار روز"),
+					IsDefault:  true,
+				},
 			},
 		},
 		{
-			key:         "corpus|pinned|chutney",
-			title:       "خرید سس و چاتنی",
-			category:    "ingredients",
-			total:       demoToman(2800000),
-			purchaseDay: 45,
-			hour:        10,
-			payments: []demoExpensePayment{
-				{key: "wrong-cash", amount: demoToman(1000000), method: "cash", dayOffset: 44,
-					voided: true, voidReason: "ثبت روی فاکتور اشتباه بود", voidDayOffset: 42},
-				{key: "part", amount: demoToman(1500000), method: "cash", dayOffset: 40},
+			ID:          demoSeedID("party", "supplier-pack"),
+			Key:         "supplier-pack",
+			Kind:        "organization",
+			DisplayName: "بسته‌بندی نوین",
+			Mobile:      demoStrPtr("+982600000003"),
+			Description: demoStrPtr("جعبه و ملزومات بسته‌بندی"),
+			Roles:       []FrytoPartyRoleSpec{{Role: PartyRoleSupplier, Since: &startDate}},
+			PaymentDetails: []FrytoPaymentDetailSpec{
+				{
+					ID:         demoSeedID("party_detail", "supplier-pack", "iban"),
+					Kind:       "iban",
+					Value:      "IR00 0000 0000 0000 0000 0000 03",
+					BankCode:   demoStrPtr("054"),
+					HolderName: demoStrPtr("بسته‌بندی نوین"),
+					IsDefault:  true,
+				},
 			},
 		},
 		{
-			key:         "corpus|pinned|branch2",
-			title:       "خرید هفتگی مواد اولیه شعبه ۲",
-			category:    "ingredients",
-			total:       demoToman(9000000),
-			purchaseDay: 0,
-			hour:        9,
-			dueOffset:   demoDayOffset(0),
-		},
-		{
-			key:         "corpus|pinned|pos",
-			title:       "لوازم جانبی بار",
-			category:    "other",
-			total:       demoToman(800000),
-			purchaseDay: 1,
-			hour:        17,
-			payments: []demoExpensePayment{
-				{key: "card", amount: demoToman(800000), method: "card", dayOffset: 1},
+			ID:          demoSeedID("party", "supplier-arta"),
+			Key:         "supplier-arta",
+			Kind:        "organization",
+			DisplayName: "تجهیزات آشپزخانه صنعتی آرتا",
+			Mobile:      demoStrPtr("+982100000004"),
+			Description: demoStrPtr("تجهیزات و تعمیرات تخصصی"),
+			Roles:       []FrytoPartyRoleSpec{{Role: PartyRoleSupplier, Since: &startDate}},
+			PaymentDetails: []FrytoPaymentDetailSpec{
+				{
+					ID:         demoSeedID("party_detail", "supplier-arta", "iban"),
+					Kind:       "iban",
+					Value:      "IR00 0000 0000 0000 0000 0000 04",
+					BankCode:   demoStrPtr("019"),
+					HolderName: demoStrPtr("آرتا تجهیزات"),
+					IsDefault:  true,
+				},
 			},
 		},
 		{
-			key:         "corpus|pinned|courier",
-			title:       "هزینه رفت‌وآمد و پیک",
-			category:    "other",
-			total:       demoToman(450000),
-			purchaseDay: 2,
-			hour:        15,
-			payments: []demoExpensePayment{
-				{key: "other", amount: demoToman(450000), method: "other", dayOffset: 2},
+			ID:          demoSeedID("party", "supplier-utilities"),
+			Key:         "supplier-utilities",
+			Kind:        "organization",
+			DisplayName: "اداره برق و گاز استان",
+			Mobile:      demoStrPtr("+982100000005"),
+			Description: demoStrPtr("قبوض آب، برق و گاز شعب"),
+			Roles:       []FrytoPartyRoleSpec{{Role: PartyRoleSupplier, Since: &startDate}},
+			PaymentDetails: []FrytoPaymentDetailSpec{
+				{
+					ID:         demoSeedID("party_detail", "supplier-utilities", "account"),
+					Kind:       "account",
+					Value:      "0000-00000005",
+					HolderName: demoStrPtr("قبوض خدماتی"),
+					IsDefault:  true,
+				},
 			},
 		},
 		{
-			key:         "corpus|pinned|campaign-pack",
-			title:       "سفارش بسته‌بندی مخصوص کمپین",
-			category:    "packaging",
-			total:       demoToman(24000000),
-			purchaseDay: 80,
-			hour:        12,
-			dueOffset:   demoDayOffset(35),
-			provider:    "novin-pack",
-			account:     "mellat-main",
-			payments: []demoExpensePayment{
-				{key: "installment-1", amount: demoToman(6000000), method: "transfer", dayOffset: 73, reference: "TRF-CAMP-101"},
-				{key: "installment-2", amount: demoToman(6000000), method: "transfer", dayOffset: 66, reference: "TRF-CAMP-102"},
-				{key: "installment-3", amount: demoToman(6000000), method: "transfer", dayOffset: 59, reference: "TRF-CAMP-103"},
-				{key: "installment-4", amount: demoToman(6000000), method: "transfer", dayOffset: 52, reference: "TRF-CAMP-104"},
+			ID:          demoSeedID("party", "landlord-qaren"),
+			Key:         "landlord-qaren",
+			Kind:        "person",
+			DisplayName: "مالک ملک شعبه قارن",
+			Mobile:      demoStrPtr("+989120000006"),
+			Description: demoStrPtr("موجر ملک شعبه قارن"),
+			Roles:       []FrytoPartyRoleSpec{{Role: PartyRoleLandlord, Since: &startDate}},
+			PaymentDetails: []FrytoPaymentDetailSpec{
+				{
+					ID:         demoSeedID("party_detail", "landlord-qaren", "iban"),
+					Kind:       "iban",
+					Value:      "IR00 0000 0000 0000 0000 0000 06",
+					BankCode:   demoStrPtr("056"),
+					HolderName: demoStrPtr("مالک قارن"),
+					IsDefault:  true,
+				},
 			},
 		},
 		{
-			key:         "corpus|pinned|capex-fryer",
-			title:       "خرید سرخ‌کن صنعتی جدید شعبه ۲",
-			category:    "equipment",
-			total:       demoToman(85000000),
-			purchaseDay: 150,
-			hour:        13,
-			dueOffset:   demoDayOffset(90),
-			provider:    "arta-kitchen",
-			account:     "saman-main",
-			notes:       "خرید به صورت اقساطی با دو پرداخت اول انجام شد",
-			payments: []demoExpensePayment{
-				{key: "installment-1", amount: demoToman(30000000), method: "transfer", dayOffset: 143, reference: "TRF-CAPEX-01"},
-				{key: "installment-2", amount: demoToman(30000000), method: "transfer", dayOffset: 110, reference: "TRF-CAPEX-02"},
+			ID:           demoSeedID("party", "owner-ali"),
+			Key:          "owner-ali",
+			Kind:         "person",
+			DisplayName:  "امیرحسین رضایی",
+			FirstName:    demoStrPtr("امیرحسین"),
+			LastName:     demoStrPtr("رضایی"),
+			NationalCode: demoStrPtr("0000000001"),
+			Mobile:       demoStrPtr("+989120000007"),
+			Description:  demoStrPtr("شریک و مدیر مجموعه فریتو"),
+			Roles:        []FrytoPartyRoleSpec{{Role: PartyRoleOwner, Since: &startDate}},
+			PaymentDetails: []FrytoPaymentDetailSpec{
+				{
+					ID:         demoSeedID("party_detail", "owner-ali", "card"),
+					Kind:       "card",
+					Value:      "0000-0000-0000-0007",
+					BankCode:   demoStrPtr("017"),
+					HolderName: demoStrPtr("امیرحسین رضایی"),
+					IsDefault:  true,
+				},
+				{
+					ID:         demoSeedID("party_detail", "owner-ali", "iban"),
+					Kind:       "iban",
+					Value:      "IR00 0000 0000 0000 0000 0000 07",
+					BankCode:   demoStrPtr("017"),
+					HolderName: demoStrPtr("امیرحسین رضایی"),
+				},
+			},
+			Engagements: []FrytoEngagementSpec{
+				{SiteID: &qaren, Type: "partner", Label: demoStrPtr("شریک شعبه قارن"), Position: demoStrPtr("مدیر مجموعه"), StartsOn: &startDate},
 			},
 		},
 		{
-			key:         "corpus|pinned|coffee",
-			title:       "خرید قهوه و مواد بار",
-			category:    "other",
-			total:       demoToman(2400000),
-			purchaseDay: 10,
-			hour:        16,
-			payments: []demoExpensePayment{
-				{key: "card-1", amount: demoToman(1400000), method: "card", dayOffset: 9},
-				{key: "card-2", amount: demoToman(1000000), method: "card", dayOffset: 4},
+			ID:           demoSeedID("party", "owner-sara"),
+			Key:          "owner-sara",
+			Kind:         "person",
+			DisplayName:  "سارا محمدی",
+			FirstName:    demoStrPtr("سارا"),
+			LastName:     demoStrPtr("محمدی"),
+			NationalCode: demoStrPtr("0000000002"),
+			Mobile:       demoStrPtr("+989120000008"),
+			Description:  demoStrPtr("شریک شعبه سلمان"),
+			Roles:        []FrytoPartyRoleSpec{{Role: PartyRoleOwner, Since: &startDate}},
+			PaymentDetails: []FrytoPaymentDetailSpec{
+				{
+					ID:         demoSeedID("party_detail", "owner-sara", "card"),
+					Kind:       "card",
+					Value:      "0000-0000-0000-0008",
+					BankCode:   demoStrPtr("012"),
+					HolderName: demoStrPtr("سارا محمدی"),
+					IsDefault:  true,
+				},
+			},
+			Engagements: []FrytoEngagementSpec{
+				{SiteID: &salman, Type: "partner", Label: demoStrPtr("شریک شعبه سلمان"), Position: demoStrPtr("مدیر شعبه"), StartsOn: &startDate},
 			},
 		},
 		{
-			key:         "corpus|pinned|van-tyres",
-			title:       "تعویض لاستیک وانت بار",
-			category:    "other",
-			total:       demoToman(4200000),
-			purchaseDay: 33,
-			hour:        11,
-			payments: []demoExpensePayment{
-				{key: "transfer", amount: demoToman(4200000), method: "transfer", dayOffset: 32, reference: "TRF-51902"},
+			ID:           demoSeedID("party", "staff-mehdi"),
+			Key:          "staff-mehdi",
+			Kind:         "person",
+			DisplayName:  "مهدی کریمی",
+			FirstName:    demoStrPtr("مهدی"),
+			LastName:     demoStrPtr("کریمی"),
+			NationalCode: demoStrPtr("0000000003"),
+			Mobile:       demoStrPtr("+989120000009"),
+			Description:  demoStrPtr("سرآشپز شعبه قارن"),
+			Roles:        []FrytoPartyRoleSpec{{Role: PartyRoleStaff, Since: &startDate}},
+			PaymentDetails: []FrytoPaymentDetailSpec{
+				{
+					ID:         demoSeedID("party_detail", "staff-mehdi", "iban"),
+					Kind:       "iban",
+					Value:      "IR00 0000 0000 0000 0000 0000 09",
+					BankCode:   demoStrPtr("012"),
+					HolderName: demoStrPtr("مهدی کریمی"),
+					IsDefault:  true,
+				},
+			},
+			Engagements: []FrytoEngagementSpec{
+				{SiteID: &qaren, Type: "full_time", Label: demoStrPtr("سرآشپز قارن"), Position: demoStrPtr("سرآشپز"), StartsOn: &startDate},
+			},
+		},
+		{
+			ID:           demoSeedID("party", "staff-neda"),
+			Key:          "staff-neda",
+			Kind:         "person",
+			DisplayName:  "ندا حسینی",
+			FirstName:    demoStrPtr("ندا"),
+			LastName:     demoStrPtr("حسینی"),
+			NationalCode: demoStrPtr("0000000004"),
+			Mobile:       demoStrPtr("+989120000010"),
+			Description:  demoStrPtr("صندوقدار شعبه سلمان"),
+			Roles:        []FrytoPartyRoleSpec{{Role: PartyRoleStaff, Since: &startDate}},
+			PaymentDetails: []FrytoPaymentDetailSpec{
+				{
+					ID:         demoSeedID("party_detail", "staff-neda", "card"),
+					Kind:       "card",
+					Value:      "0000-0000-0000-0010",
+					BankCode:   demoStrPtr("056"),
+					HolderName: demoStrPtr("ندا حسینی"),
+					IsDefault:  true,
+				},
+			},
+			Engagements: []FrytoEngagementSpec{
+				{SiteID: &salman, Type: "full_time", Label: demoStrPtr("صندوقدار سلمان"), Position: demoStrPtr("صندوقدار"), StartsOn: &startDate},
+			},
+		},
+		{
+			ID:           demoSeedID("party", "courier-reza"),
+			Key:          "courier-reza",
+			Kind:         "person",
+			DisplayName:  "رضا مرادی",
+			FirstName:    demoStrPtr("رضا"),
+			LastName:     demoStrPtr("مرادی"),
+			NationalCode: demoStrPtr("0000000005"),
+			Mobile:       demoStrPtr("+989120000011"),
+			Description:  demoStrPtr("پیک موتوری شعبه قارن"),
+			Roles:        []FrytoPartyRoleSpec{{Role: PartyRoleCourier, Since: &startDate}},
+			PaymentDetails: []FrytoPaymentDetailSpec{
+				{
+					ID:         demoSeedID("party_detail", "courier-reza", "card"),
+					Kind:       "card",
+					Value:      "0000-0000-0000-0011",
+					BankCode:   demoStrPtr("017"),
+					HolderName: demoStrPtr("رضا مرادی"),
+					IsDefault:  true,
+				},
+			},
+			Engagements: []FrytoEngagementSpec{
+				{SiteID: &qaren, Type: "hourly", Label: demoStrPtr("پیک قارن"), Position: demoStrPtr("پیک"), StartsOn: &startDate},
+			},
+		},
+		{
+			ID:           demoSeedID("party", "courier-hossein"),
+			Key:          "courier-hossein",
+			Kind:         "person",
+			DisplayName:  "حسین صادقی",
+			FirstName:    demoStrPtr("حسین"),
+			LastName:     demoStrPtr("صادقی"),
+			NationalCode: demoStrPtr("0000000006"),
+			Mobile:       demoStrPtr("+989120000012"),
+			Description:  demoStrPtr("پیک موتوری شعبه سلمان"),
+			Roles:        []FrytoPartyRoleSpec{{Role: PartyRoleCourier, Since: &startDate}},
+			PaymentDetails: []FrytoPaymentDetailSpec{
+				{
+					ID:         demoSeedID("party_detail", "courier-hossein", "card"),
+					Kind:       "card",
+					Value:      "0000-0000-0000-0012",
+					BankCode:   demoStrPtr("012"),
+					HolderName: demoStrPtr("حسین صادقی"),
+					IsDefault:  true,
+				},
+			},
+			Engagements: []FrytoEngagementSpec{
+				{SiteID: &salman, Type: "hourly", Label: demoStrPtr("پیک سلمان"), Position: demoStrPtr("پیک"), StartsOn: &startDate},
+			},
+		},
+		{
+			ID:          demoSeedID("party", "authority-tax"),
+			Key:         "authority-tax",
+			Kind:        "organization",
+			DisplayName: "سازمان امور مالیاتی و شهرداری",
+			Mobile:      demoStrPtr("+982100000013"),
+			Description: demoStrPtr("مالیات و عوارض صنفی"),
+			Roles:       []FrytoPartyRoleSpec{{Role: PartyRoleAuthority, Since: &startDate}},
+			PaymentDetails: []FrytoPaymentDetailSpec{
+				{
+					ID:         demoSeedID("party_detail", "authority-tax", "account"),
+					Kind:       "account",
+					Value:      "0000-00000013",
+					HolderName: demoStrPtr("خزانه عوارض"),
+					IsDefault:  true,
+				},
 			},
 		},
 	}
-	*corpus = append(*corpus, pinned...)
 }
 
-// Payment plans. Each plan fills c.payments (and possibly c.dueOffset) from
-// the case's own purchase day, so callers only pass the total and the row's
-// generator.
+func buildFrytoRateQuotes() []FrytoRateQuoteSpec {
+	var quotes []FrytoRateQuoteSpec
+	// Earliest quote is 28 days before DemoReferenceDate (2026-10-04 08:00 Tehran)
+	// so entries at daysBack=30 (2026-10-02) produce a missing valuation.
+	// Days 27 and 26 are intentionally skipped so an entry at daysBack=26 (14:00)
+	// resolves to the 2026-10-04 quote (54h old > 24h) and is marked stale.
+	appendPair := func(daysBack int, usdRate, goldRate string) {
+		at := demoTehranInstant(daysBack, 7, 30)
+		quotes = append(quotes,
+			FrytoRateQuoteSpec{
+				UnitCode:  "USD",
+				RateInIRR: usdRate,
+				QuotedAt:  at,
+				Actor:     demoFinanceSubject,
+				Reason:    "نرخ مرجع نمونه فریتو (دلار)",
+			},
+			FrytoRateQuoteSpec{
+				UnitCode:  "GOLD_18K_GRAM",
+				RateInIRR: goldRate,
+				QuotedAt:  at,
+				Actor:     demoFinanceSubject,
+				Reason:    "نرخ مرجع نمونه فریتو (طلای ۱۸ عیار)",
+			},
+		)
+	}
+	appendPair(28, "682000", "42400000")
+	for daysBack := 25; daysBack >= 0; daysBack-- {
+		rngUSD := demoCorpusRNG("rate|usd|" + strconv.Itoa(daysBack))
+		rngGold := demoCorpusRNG("rate|gold|" + strconv.Itoa(daysBack))
+		step := int64(25 - daysBack)
+		usd := int64(684000) + step*800 + int64(rngUSD.intn(5)*200)
+		gold := int64(42600000) + step*70000 + int64(rngGold.intn(6)*25000)
+		appendPair(daysBack, strconv.FormatInt(usd, 10), strconv.FormatInt(gold, 10))
+	}
+	return quotes
+}
 
-// demoPlanSpot pays a small purchase the way a market stall is paid: nearly
-// always settled at once, sometimes left partially open with the seller, and
-// occasionally put on the account entirely.
-func demoPlanSpot(c *demoExpenseCase, total int64, rng *demoRNG) {
-	roll := rng.intn(100)
-	switch {
-	case roll < 87:
-		method := "cash"
-		if rng.chance(35) {
-			method = "card"
-		}
-		rel := 0
-		if rng.chance(40) {
-			rel = 1
-		}
-		c.payments = append(c.payments, demoPayAt(c.purchaseDay, "spot", demoToman(total), method, rel, "", ""))
-	case roll < 93:
-		first, _ := demoSplit(total, 55+rng.intn(11))
-		c.dueOffset = demoDayOffset(5 + rng.intn(6))
-		c.payments = append(c.payments, demoPayAt(c.purchaseDay, "part", demoToman(first), "cash", 1, "", ""))
-	default:
-		c.dueOffset = demoDayOffset(5 + rng.intn(11))
+func buildFrytoMoneyAccounts(qaren, salman uuid.UUID, partyByKey map[string]FrytoPartySpec) []FrytoMoneyAccountSpec {
+	ownerAliID := partyByKey["owner-ali"].ID
+	staffMehdiID := partyByKey["staff-mehdi"].ID
+	staffNedaID := partyByKey["staff-neda"].ID
+
+	return []FrytoMoneyAccountSpec{
+		{
+			ID:       demoSeedID("money_account", "cash-qaren"),
+			Key:      "cash-qaren",
+			Kind:     KindCashBox,
+			Label:    "صندوق نقدی قارن",
+			SiteID:   &qaren,
+			IsTipBox: false,
+		},
+		{
+			ID:       demoSeedID("money_account", "cash-salman"),
+			Key:      "cash-salman",
+			Kind:     KindCashBox,
+			Label:    "صندوق نقدی سلمان",
+			SiteID:   &salman,
+			IsTipBox: false,
+		},
+		{
+			ID:       demoSeedID("money_account", "tip-qaren"),
+			Key:      "tip-qaren",
+			Kind:     KindCashBox,
+			Label:    "صندوق انعام قارن",
+			Notes:    demoStrPtr("انعام نقدی و کارتی پرسنل شعبه قارن"),
+			SiteID:   &qaren,
+			IsTipBox: true,
+		},
+		{
+			ID:       demoSeedID("money_account", "tip-salman"),
+			Key:      "tip-salman",
+			Kind:     KindCashBox,
+			Label:    "صندوق انعام سلمان",
+			Notes:    demoStrPtr("انعام نقدی و کارتی پرسنل شعبه سلمان"),
+			SiteID:   &salman,
+			IsTipBox: true,
+		},
+		{
+			ID:            demoSeedID("money_account", "petty-qaren"),
+			Key:           "petty-qaren",
+			Kind:          KindPettyCash,
+			Label:         "تنخواه آشپزخانه قارن",
+			SiteID:        &qaren,
+			HolderPartyID: &staffMehdiID,
+		},
+		{
+			ID:            demoSeedID("money_account", "petty-salman"),
+			Key:           "petty-salman",
+			Kind:          KindPettyCash,
+			Label:         "تنخواه شعبه سلمان",
+			SiteID:        &salman,
+			HolderPartyID: &staffNedaID,
+		},
+		{
+			ID:            demoSeedID("money_account", "bank-saman"),
+			Key:           "bank-saman",
+			Kind:          KindBankAccount,
+			Label:         "حساب جاری سامان مرکزی",
+			BankCode:      demoStrPtr("056"),
+			BankName:      demoStrPtr("سامان"),
+			AccountNumber: demoStrPtr("0000-00000001"),
+			IBAN:          demoStrPtr("IR00 0000 0000 0000 0000 0001 00"),
+		},
+		{
+			ID:         demoSeedID("money_account", "card-mellat"),
+			Key:        "card-mellat",
+			Kind:       KindBankCard,
+			Label:      "کارت خرید ملت فریتو",
+			BankCode:   demoStrPtr("012"),
+			BankName:   demoStrPtr("ملت"),
+			CardNumber: demoStrPtr("0000-0000-0000-0101"),
+		},
+		{
+			ID:            demoSeedID("money_account", "pos-qaren"),
+			Key:           "pos-qaren",
+			Kind:          KindPOSTerminal,
+			Label:         "کارتخوان پذیرش قارن",
+			SiteID:        &qaren,
+			BankCode:      demoStrPtr("056"),
+			BankName:      demoStrPtr("سامان"),
+			AccountNumber: demoStrPtr("TERM-0001"),
+		},
+		{
+			ID:            demoSeedID("money_account", "pos-salman"),
+			Key:           "pos-salman",
+			Kind:          KindPOSTerminal,
+			Label:         "کارتخوان پذیرش سلمان",
+			SiteID:        &salman,
+			BankCode:      demoStrPtr("012"),
+			BankName:      demoStrPtr("ملت"),
+			AccountNumber: demoStrPtr("TERM-0002"),
+		},
+		{
+			ID:    demoSeedID("money_account", "market-snappfood"),
+			Key:   "market-snappfood",
+			Kind:  KindMarketplace,
+			Label: "حساب تسویه اسنپ‌فود",
+			Notes: demoStrPtr("تسویه سفارش‌های آنلاین"),
+		},
+		{
+			ID:            demoSeedID("money_account", "personal-owner-ali"),
+			Key:           "personal-owner-ali",
+			Kind:          KindPersonal,
+			Label:         "کارت شخصی امیرحسین رضایی",
+			HolderPartyID: &ownerAliID,
+			BankCode:      demoStrPtr("017"),
+			BankName:      demoStrPtr("ملی"),
+			CardNumber:    demoStrPtr("0000-0000-0000-0007"),
+		},
+		{
+			ID:            demoSeedID("money_account", "personal-staff-mehdi"),
+			Key:           "personal-staff-mehdi",
+			Kind:          KindPersonal,
+			Label:         "کارت شخصی مهدی کریمی",
+			HolderPartyID: &staffMehdiID,
+			BankCode:      demoStrPtr("012"),
+			BankName:      demoStrPtr("ملت"),
+			CardNumber:    demoStrPtr("0000-0000-0000-0009"),
+		},
 	}
 }
 
-// demoPlanSupplier pays like a running supplier account: some purchases are
-// settled at once, some are cleared in two payments around a due date, a
-// quarter stay partially open, and the rest are put on the account with a due
-// date. Older open rows become the corpus's naturally overdue expenses.
-func demoPlanSupplier(c *demoExpenseCase, total int64, rng *demoRNG) {
-	roll := rng.intn(100)
-	switch {
-	case roll < 40:
-		method := "cash"
-		reference := ""
-		if rng.chance(40) {
-			method = "transfer"
-			reference = demoTransferRef(rng)
-			c.account = demoPickAccount(rng)
-		}
-		c.payments = append(c.payments, demoPayAt(c.purchaseDay, "full", demoToman(total), method, 0, reference, ""))
-	case roll < 60:
-		first, rest := demoSplit(total, 40+rng.intn(21))
-		c.dueOffset = demoDayOffset(10 + rng.intn(11))
-		c.account = demoPickAccount(rng)
-		c.payments = append(c.payments,
-			demoPayAt(c.purchaseDay, "part-1", demoToman(first), "cash", 1, "", ""),
-			demoPayAt(c.purchaseDay, "part-2", demoToman(rest), "transfer", 5+rng.intn(8), demoTransferRef(rng), ""))
-	case roll < 80:
-		first, rest := demoSplit(total, 40+rng.intn(21))
-		c.dueOffset = demoDayOffset(10 + rng.intn(11))
-		c.payments = append(c.payments, demoPayAt(c.purchaseDay, "part-1", demoToman(first), "cash", 1, "", ""))
-		if rng.chance(40) {
-			second := rest / 2 / 10000 * 10000
-			if second < 10000 {
-				second = 10000
-			}
-			c.account = demoPickAccount(rng)
-			c.payments = append(c.payments, demoPayAt(c.purchaseDay, "part-2", demoToman(second), "transfer", 5+rng.intn(8), demoTransferRef(rng), ""))
-		}
-	default:
-		c.dueOffset = demoDayOffset(15 + rng.intn(16))
+func buildFrytoLedger(qaren, salman uuid.UUID, partyByKey map[string]FrytoPartySpec) ([]FrytoEntrySpec, []FrytoDraftSpec, []FrytoPaymentSpec) {
+	protein := partyByKey["supplier-protein"]
+	bazaar := partyByKey["supplier-bazaar"]
+	pack := partyByKey["supplier-pack"]
+	arta := partyByKey["supplier-arta"]
+	utilities := partyByKey["supplier-utilities"]
+	landlord := partyByKey["landlord-qaren"]
+	ownerAli := partyByKey["owner-ali"]
+	ownerSara := partyByKey["owner-sara"]
+	staffMehdi := partyByKey["staff-mehdi"]
+	staffNeda := partyByKey["staff-neda"]
+	courierReza := partyByKey["courier-reza"]
+	courierHossein := partyByKey["courier-hossein"]
+	authorityTax := partyByKey["authority-tax"]
+
+	periodOctStart := demoTehranDate(-31) // 2026-10-01
+	periodOctEnd := demoTehranDate(-1)    // 2026-10-31
+
+	entries := []FrytoEntrySpec{
+		// 1. Missing-valuation entry (occurred_at before earliest quote at daysBack=28).
+		{
+			ID:                  demoSeedID("entry", "fryto|qaren|chicken-w1"),
+			Key:                 "fryto|qaren|chicken-w1",
+			Type:                EntryTypeOut,
+			Title:               "خرید مرغ گرم قارن (هفته اول)",
+			CategorySlug:        "meat-poultry",
+			EnteredAmount:       "9500000",
+			Quantity:            demoStrPtr("240"),
+			QuantityUnit:        "kg",
+			Notes:               demoStrPtr("فاکتور قبل از شروع فید نرخ مرجع"),
+			OccurredAt:          demoTehranInstant(30, 10, 0),
+			MoneyAccountKey:     "bank-saman",
+			CounterpartyPartyID: &protein.ID,
+			SiteID:              &qaren,
+			UploaderSubject:     demoFinanceSubject,
+			Attachments: []FrytoAttachmentSpec{
+				frytoAtt("fryto|qaren|chicken-w1", "inv", AttachmentKindReceipt, "فاکتور اصلی پروتئین پگاه", "invoice-w1.jpg", "image/jpeg", 184320, 0),
+				frytoAtt("fryto|qaren|chicken-w1", "scale", AttachmentKindOther, "برگه باسکول تحویل سردخانه", "scale-w1.jpg", "image/jpeg", 92160, 1),
+			},
+			ImmediatePayment: frytoImmPay("fryto|qaren|chicken-w1", "bank-saman", &qaren, "9500000", "bank_transfer", demoTehranInstant(30, 11, 0), demoStrPtr("TRF-1001"), nil, demoFinanceSubject),
+		},
+		// 2. Stale-valuation entry (daysBack=26 -> 54h after 2026-10-04 quote) + unpaid overdue bill.
+		{
+			ID:                  demoSeedID("entry", "fryto|salman|chicken-w2"),
+			Key:                 "fryto|salman|chicken-w2",
+			Type:                EntryTypeOut,
+			Title:               "خرید مرغ و فیله سلمان (هفته دوم)",
+			CategorySlug:        "meat-poultry",
+			EnteredAmount:       "7800000",
+			Quantity:            demoStrPtr("195"),
+			QuantityUnit:        "kg",
+			Notes:               demoStrPtr("ثبت با نرخ قدیمی و سررسید گذشته (بدون رسید)"),
+			OccurredAt:          demoTehranInstant(26, 14, 0),
+			DueOn:               demoDatePtr(-12), // 2026-10-20 (< 2026-11-01, overdue)
+			CounterpartyPartyID: &protein.ID,
+			SiteID:              &salman,
+			UploaderSubject:     demoSeedSubject,
+		},
+		// 3. Open bill #1 for spread payment (Qaren, supplier-protein).
+		{
+			ID:                  demoSeedID("entry", "fryto|qaren|chicken-w3"),
+			Key:                 "fryto|qaren|chicken-w3",
+			Type:                EntryTypeOut,
+			Title:               "خرید مرغ و بال قارن (هفته سوم)",
+			CategorySlug:        "meat-poultry",
+			EnteredAmount:       "8500000",
+			Quantity:            demoStrPtr("215"),
+			QuantityUnit:        "kg",
+			OccurredAt:          demoTehranInstant(18, 9, 30),
+			DueOn:               demoDatePtr(-4),
+			CounterpartyPartyID: &protein.ID,
+			SiteID:              &qaren,
+			UploaderSubject:     demoFinanceSubject,
+			Attachments: []FrytoAttachmentSpec{
+				frytoAtt("fryto|qaren|chicken-w3", "inv", AttachmentKindReceipt, "فاکتور خرید هفته سوم", "invoice-w3.pdf", "application/pdf", 215040, 0),
+				frytoAtt("fryto|qaren|chicken-w3", "qc", AttachmentKindOther, "برگه کنترل دما هنگام تحویل", "temp-w3.jpg", "image/jpeg", 78400, 1),
+			},
+		},
+		// 4. Open bill #2 for spread payment (Salman, supplier-protein).
+		{
+			ID:                  demoSeedID("entry", "fryto|salman|chicken-w4"),
+			Key:                 "fryto|salman|chicken-w4",
+			Type:                EntryTypeOut,
+			Title:               "خرید مرغ و ران سلمان (هفته چهارم)",
+			CategorySlug:        "meat-poultry",
+			EnteredAmount:       "9200000",
+			Quantity:            demoStrPtr("230"),
+			QuantityUnit:        "kg",
+			OccurredAt:          demoTehranInstant(11, 10, 15),
+			DueOn:               demoDatePtr(3),
+			CounterpartyPartyID: &protein.ID,
+			SiteID:              &salman,
+			UploaderSubject:     demoFinanceSubject,
+			Attachments: []FrytoAttachmentSpec{
+				frytoAtt("fryto|salman|chicken-w4", "inv", AttachmentKindReceipt, "فاکتور پروتئین پگاه شعبه سلمان", "invoice-w4.jpg", "image/jpeg", 165000, 0),
+			},
+		},
+		// 5. Unpaid future-due bill (Qaren, no receipt).
+		{
+			ID:                  demoSeedID("entry", "fryto|qaren|chicken-open-future"),
+			Key:                 "fryto|qaren|chicken-open-future",
+			Type:                EntryTypeOut,
+			Title:               "سفارش مرغ آخر ماه قارن",
+			CategorySlug:        "meat-poultry",
+			EnteredAmount:       "10400000",
+			Quantity:            demoStrPtr("260"),
+			QuantityUnit:        "kg",
+			OccurredAt:          demoTehranInstant(3, 9, 0),
+			DueOn:               demoDatePtr(11), // 2026-11-12
+			CounterpartyPartyID: &protein.ID,
+			SiteID:              &qaren,
+			UploaderSubject:     demoSeedSubject,
+		},
+		// 6. Produce bill partially paid by prepayment payment (Qaren, supplier-bazaar).
+		{
+			ID:                  demoSeedID("entry", "fryto|qaren|produce-prepay-bill"),
+			Key:                 "fryto|qaren|produce-prepay-bill",
+			Type:                EntryTypeOut,
+			Title:               "خرید سیب‌زمینی و سبزیجات قارن",
+			CategorySlug:        "produce",
+			EnteredAmount:       "2000000",
+			Quantity:            demoStrPtr("120"),
+			QuantityUnit:        "kg",
+			OccurredAt:          demoTehranInstant(15, 9, 0),
+			DueOn:               demoDatePtr(0), // due on reference date
+			CounterpartyPartyID: &bazaar.ID,
+			SiteID:              &qaren,
+			UploaderSubject:     demoSeedSubject,
+			Attachments: []FrytoAttachmentSpec{
+				frytoAtt("fryto|qaren|produce-prepay-bill", "rec", AttachmentKindReceipt, "رسید بار بازار روز", "produce-1.jpg", "image/jpeg", 112000, 0),
+			},
+		},
+		// 7. Produce bill with voided payment + replacement payment (Salman, supplier-bazaar).
+		{
+			ID:                  demoSeedID("entry", "fryto|salman|produce-void-case"),
+			Key:                 "fryto|salman|produce-void-case",
+			Type:                EntryTypeOut,
+			Title:               "خرید میوه و سیب‌زمینی سلمان",
+			CategorySlug:        "produce",
+			EnteredAmount:       "3400000",
+			Quantity:            demoStrPtr("180"),
+			QuantityUnit:        "kg",
+			OccurredAt:          demoTehranInstant(12, 10, 0),
+			DueOn:               demoDatePtr(-2),
+			CounterpartyPartyID: &bazaar.ID,
+			SiteID:              &salman,
+			UploaderSubject:     demoSeedSubject,
+		},
+		// 8. Personal-card purchase by staff-mehdi (Term A current account for staff).
+		{
+			ID:                  demoSeedID("entry", "fryto|qaren|produce-staff-personal"),
+			Key:                 "fryto|qaren|produce-staff-personal",
+			Type:                EntryTypeOut,
+			Title:               "خرید فوری کاهو و گوجه با کارت شخصی سرآشپز",
+			CategorySlug:        "produce",
+			EnteredAmount:       "1450000",
+			Quantity:            demoStrPtr("45"),
+			QuantityUnit:        "kg",
+			OccurredAt:          demoTehranInstant(9, 11, 30),
+			MoneyAccountKey:     "personal-staff-mehdi",
+			CounterpartyPartyID: &bazaar.ID,
+			SiteID:              &qaren,
+			UploaderSubject:     demoSeedSubject,
+			ImmediatePayment:    frytoImmPay("fryto|qaren|produce-staff-personal", "personal-staff-mehdi", &qaren, "1450000", "card_to_card", demoTehranInstant(9, 11, 45), demoStrPtr("C2C-2011"), nil, demoSeedSubject),
+		},
+		// 9. Personal-card purchase by owner-ali (Term A current account for owner).
+		{
+			ID:                  demoSeedID("entry", "fryto|qaren|pack-owner-personal"),
+			Key:                 "fryto|qaren|pack-owner-personal",
+			Type:                EntryTypeOut,
+			Title:               "خرید فوری جعبه برگر با کارت شخصی مدیر",
+			CategorySlug:        "packaging",
+			EnteredAmount:       "4200000",
+			Quantity:            demoStrPtr("20"),
+			QuantityUnit:        "pack",
+			OccurredAt:          demoTehranInstant(14, 15, 0),
+			MoneyAccountKey:     "personal-owner-ali",
+			CounterpartyPartyID: &pack.ID,
+			SiteID:              &qaren,
+			UploaderSubject:     demoFinanceSubject,
+			Attachments: []FrytoAttachmentSpec{
+				frytoAtt("fryto|qaren|pack-owner-personal", "inv", AttachmentKindReceipt, "فاکتور بسته‌بندی نوین", "pack-inv.jpg", "image/jpeg", 142000, 0),
+				frytoAtt("fryto|qaren|pack-owner-personal", "c2c", AttachmentKindOther, "رسید انتقال کارت به کارت شخصی", "pack-c2c.jpg", "image/jpeg", 64000, 1),
+			},
+			ImmediatePayment: frytoImmPay("fryto|qaren|pack-owner-personal", "personal-owner-ali", &qaren, "4200000", "card_to_card", demoTehranInstant(14, 15, 10), demoStrPtr("C2C-2002"), nil, demoFinanceSubject),
+		},
+		// 10. Bread & Beverages across Qaren and Salman.
+		{
+			ID:               demoSeedID("entry", "fryto|qaren|bread-1"),
+			Key:              "fryto|qaren|bread-1",
+			Type:             EntryTypeOut,
+			Title:            "خرید نان برگر تازه قارن",
+			CategorySlug:     "bread",
+			EnteredAmount:    "2100000",
+			Quantity:         demoStrPtr("40"),
+			QuantityUnit:     "pack",
+			OccurredAt:       demoTehranInstant(20, 8, 30),
+			MoneyAccountKey:  "petty-qaren",
+			SiteID:           &qaren,
+			UploaderSubject:  demoSeedSubject,
+			ImmediatePayment: frytoImmPay("fryto|qaren|bread-1", "petty-qaren", &qaren, "2100000", "cash", demoTehranInstant(20, 8, 45), nil, nil, demoSeedSubject),
+		},
+		{
+			ID:               demoSeedID("entry", "fryto|salman|beverages-1"),
+			Key:              "fryto|salman|beverages-1",
+			Type:             EntryTypeOut,
+			Title:            "خرید نوشابه و آب معدنی سلمان",
+			CategorySlug:     "beverages",
+			EnteredAmount:    "3600000",
+			Quantity:         demoStrPtr("60"),
+			QuantityUnit:     "pack",
+			OccurredAt:       demoTehranInstant(16, 12, 0),
+			MoneyAccountKey:  "card-mellat",
+			SiteID:           &salman,
+			UploaderSubject:  demoSeedSubject,
+			ImmediatePayment: frytoImmPay("fryto|salman|beverages-1", "card-mellat", &salman, "3600000", "card_on_pos", demoTehranInstant(16, 12, 15), demoStrPtr("POS-3310"), nil, demoSeedSubject),
+		},
+		{
+			ID:                  demoSeedID("entry", "fryto|salman|packaging-1"),
+			Key:                 "fryto|salman|packaging-1",
+			Type:                EntryTypeOut,
+			Title:               "خرید پاکت بیرون‌بر و دستمال سلمان",
+			CategorySlug:        "packaging",
+			EnteredAmount:       "4800000",
+			Quantity:            demoStrPtr("25"),
+			QuantityUnit:        "pack",
+			OccurredAt:          demoTehranInstant(7, 13, 0),
+			MoneyAccountKey:     "bank-saman",
+			CounterpartyPartyID: &pack.ID,
+			SiteID:              &salman,
+			UploaderSubject:     demoFinanceSubject,
+			ImmediatePayment:    frytoImmPay("fryto|salman|packaging-1", "bank-saman", &salman, "4800000", "bank_transfer", demoTehranInstant(7, 13, 30), demoStrPtr("TRF-3320"), nil, demoFinanceSubject),
+		},
+		// 11. Sales correction (nature: sales, in).
+		{
+			ID:               demoSeedID("entry", "fryto|qaren|sales-1"),
+			Key:              "fryto|qaren|sales-1",
+			Type:             EntryTypeIn,
+			Title:            "ثبت فروش روزانه کارتخوان قارن",
+			CategorySlug:     "sales-correction",
+			EnteredAmount:    "48500000",
+			OccurredAt:       demoTehranInstant(22, 23, 0),
+			MoneyAccountKey:  "pos-qaren",
+			SiteID:           &qaren,
+			UploaderSubject:  demoFinanceSubject,
+			ImmediatePayment: frytoImmPay("fryto|qaren|sales-1", "pos-qaren", &qaren, "48500000", "card_on_pos", demoTehranInstant(22, 23, 5), demoStrPtr("POS-Q-01"), nil, demoFinanceSubject),
+		},
+		{
+			ID:               demoSeedID("entry", "fryto|salman|sales-market"),
+			Key:              "fryto|salman|sales-market",
+			Type:             EntryTypeIn,
+			Title:            "تسویه فروش اسنپ‌فود شعبه سلمان",
+			CategorySlug:     "sales-correction",
+			EnteredAmount:    "31200000",
+			OccurredAt:       demoTehranInstant(8, 16, 0),
+			MoneyAccountKey:  "market-snappfood",
+			SiteID:           &salman,
+			UploaderSubject:  demoFinanceSubject,
+			ImmediatePayment: frytoImmPay("fryto|salman|sales-market", "market-snappfood", &salman, "31200000", "marketplace", demoTehranInstant(8, 16, 5), demoStrPtr("SNP-8801"), nil, demoFinanceSubject),
+		},
+		// 12. Other income (nature: other_income, in, no receipt).
+		{
+			ID:               demoSeedID("entry", "fryto|qaren|other-income-oil"),
+			Key:              "fryto|qaren|other-income-oil",
+			Type:             EntryTypeIn,
+			Title:            "فروش روغن سوخته و کارتن ضایعاتی قارن",
+			CategorySlug:     "other-income",
+			EnteredAmount:    "1800000",
+			OccurredAt:       demoTehranInstant(6, 17, 0),
+			MoneyAccountKey:  "cash-qaren",
+			SiteID:           &qaren,
+			UploaderSubject:  demoSeedSubject,
+			ImmediatePayment: frytoImmPay("fryto|qaren|other-income-oil", "cash-qaren", &qaren, "1800000", "cash", demoTehranInstant(6, 17, 5), nil, nil, demoSeedSubject),
+		},
+		// 13. Staff salaries & meals (nature: staff, person_party_id required).
+		{
+			ID:              demoSeedID("entry", "fryto|qaren|salary-mehdi"),
+			Key:             "fryto|qaren|salary-mehdi",
+			Type:            EntryTypeOut,
+			Title:           "حقوق مهرماه سرآشپز قارن",
+			CategorySlug:    "salary",
+			EnteredAmount:   "22000000",
+			OccurredAt:      demoTehranInstant(2, 11, 0),
+			PeriodFrom:      &periodOctStart,
+			PeriodTo:        &periodOctEnd,
+			MoneyAccountKey: "bank-saman",
+			PersonPartyID:   &staffMehdi.ID,
+			SiteID:          &qaren,
+			UploaderSubject: demoFinanceSubject,
+			Attachments: []FrytoAttachmentSpec{
+				frytoAtt("fryto|qaren|salary-mehdi", "slip", AttachmentKindReceipt, "فیش حقوقی تاییدشده مهرماه", "salary-mehdi.pdf", "application/pdf", 128000, 0),
+			},
+			ImmediatePayment: frytoImmPay("fryto|qaren|salary-mehdi", "bank-saman", &qaren, "22000000", "bank_transfer", demoTehranInstant(2, 11, 15), demoStrPtr("PAY-SAL-01"), nil, demoFinanceSubject),
+		},
+		{
+			ID:               demoSeedID("entry", "fryto|salman|salary-neda"),
+			Key:              "fryto|salman|salary-neda",
+			Type:             EntryTypeOut,
+			Title:            "حقوق مهرماه صندوقدار سلمان",
+			CategorySlug:     "salary",
+			EnteredAmount:    "16500000",
+			OccurredAt:       demoTehranInstant(2, 11, 30),
+			PeriodFrom:       &periodOctStart,
+			PeriodTo:         &periodOctEnd,
+			MoneyAccountKey:  "bank-saman",
+			PersonPartyID:    &staffNeda.ID,
+			SiteID:           &salman,
+			UploaderSubject:  demoFinanceSubject,
+			ImmediatePayment: frytoImmPay("fryto|salman|salary-neda", "bank-saman", &salman, "16500000", "bank_transfer", demoTehranInstant(2, 11, 45), demoStrPtr("PAY-SAL-02"), nil, demoFinanceSubject),
+		},
+		{
+			ID:               demoSeedID("entry", "fryto|qaren|staff-meals"),
+			Key:              "fryto|qaren|staff-meals",
+			Type:             EntryTypeOut,
+			Title:            "هزینه غذای پرسنل شیفت شب قارن",
+			CategorySlug:     "staff-meals",
+			EnteredAmount:    "1200000",
+			OccurredAt:       demoTehranInstant(10, 21, 0),
+			MoneyAccountKey:  "petty-qaren",
+			PersonPartyID:    &staffMehdi.ID,
+			SiteID:           &qaren,
+			UploaderSubject:  demoSeedSubject,
+			ImmediatePayment: frytoImmPay("fryto|qaren|staff-meals", "petty-qaren", &qaren, "1200000", "cash", demoTehranInstant(10, 21, 10), nil, nil, demoSeedSubject),
+		},
+		// 14. Operating: rent, utilities, logistics (couriers), repairs, cleaning, fees.
+		{
+			ID:                  demoSeedID("entry", "fryto|qaren|rent-oct"),
+			Key:                 "fryto|qaren|rent-oct",
+			Type:                EntryTypeOut,
+			Title:               "اجاره ماهانه ملک شعبه قارن",
+			CategorySlug:        "rent",
+			EnteredAmount:       "45000000",
+			OccurredAt:          demoTehranInstant(24, 10, 0),
+			PeriodFrom:          &periodOctStart,
+			PeriodTo:            &periodOctEnd,
+			DueOn:               demoDatePtr(-22),
+			MoneyAccountKey:     "bank-saman",
+			CounterpartyPartyID: &landlord.ID,
+			SiteID:              &qaren,
+			UploaderSubject:     demoFinanceSubject,
+			Attachments: []FrytoAttachmentSpec{
+				frytoAtt("fryto|qaren|rent-oct", "trf", AttachmentKindReceipt, "رسید واریز پایا اجاره قارن", "rent-oct.pdf", "application/pdf", 198000, 0),
+				frytoAtt("fryto|qaren|rent-oct", "note", AttachmentKindOther, "توافق‌نامه تمدید قرارداد", "rent-memo.jpg", "image/jpeg", 145000, 1),
+			},
+			ImmediatePayment: frytoImmPay("fryto|qaren|rent-oct", "bank-saman", &qaren, "45000000", "bank_transfer", demoTehranInstant(24, 10, 30), demoStrPtr("TRF-RENT-OCT"), nil, demoFinanceSubject),
+		},
+		{
+			ID:                  demoSeedID("entry", "fryto|qaren|electricity"),
+			Key:                 "fryto|qaren|electricity",
+			Type:                EntryTypeOut,
+			Title:               "قبض برق شعبه قارن",
+			CategorySlug:        "electricity",
+			EnteredAmount:       "8900000",
+			OccurredAt:          demoTehranInstant(19, 9, 0),
+			PeriodFrom:          &periodOctStart,
+			PeriodTo:            &periodOctEnd,
+			MoneyAccountKey:     "bank-saman",
+			CounterpartyPartyID: &utilities.ID,
+			SiteID:              &qaren,
+			UploaderSubject:     demoFinanceSubject,
+			ImmediatePayment:    frytoImmPay("fryto|qaren|electricity", "bank-saman", &qaren, "8900000", "online_gateway", demoTehranInstant(19, 9, 15), demoStrPtr("GW-ELEC-01"), nil, demoFinanceSubject),
+		},
+		{
+			ID:                  demoSeedID("entry", "fryto|salman|gas"),
+			Key:                 "fryto|salman|gas",
+			Type:                EntryTypeOut,
+			Title:               "قبض گاز شعبه سلمان",
+			CategorySlug:        "gas",
+			EnteredAmount:       "2400000",
+			OccurredAt:          demoTehranInstant(17, 10, 0),
+			PeriodFrom:          &periodOctStart,
+			PeriodTo:            &periodOctEnd,
+			MoneyAccountKey:     "card-mellat",
+			CounterpartyPartyID: &utilities.ID,
+			SiteID:              &salman,
+			UploaderSubject:     demoFinanceSubject,
+			ImmediatePayment:    frytoImmPay("fryto|salman|gas", "card-mellat", &salman, "2400000", "online_gateway", demoTehranInstant(17, 10, 10), demoStrPtr("GW-GAS-02"), nil, demoFinanceSubject),
+		},
+		{
+			ID:                  demoSeedID("entry", "fryto|qaren|water"),
+			Key:                 "fryto|qaren|water",
+			Type:                EntryTypeOut,
+			Title:               "قبض آب شعبه قارن",
+			CategorySlug:        "water",
+			EnteredAmount:       "1350000",
+			OccurredAt:          demoTehranInstant(5, 9, 0),
+			PeriodFrom:          &periodOctStart,
+			PeriodTo:            &periodOctEnd,
+			DueOn:               demoDatePtr(0),
+			CounterpartyPartyID: &utilities.ID,
+			SiteID:              &qaren,
+			UploaderSubject:     demoFinanceSubject,
+		},
+		{
+			ID:               demoSeedID("entry", "fryto|qaren|courier-reza"),
+			Key:              "fryto|qaren|courier-reza",
+			Type:             EntryTypeOut,
+			Title:            "کارکرد پیک موتوری قارن",
+			CategorySlug:     "logistics",
+			EnteredAmount:    "3200000",
+			OccurredAt:       demoTehranInstant(4, 19, 0),
+			MoneyAccountKey:  "cash-qaren",
+			PersonPartyID:    &courierReza.ID,
+			SiteID:           &qaren,
+			UploaderSubject:  demoSeedSubject,
+			ImmediatePayment: frytoImmPay("fryto|qaren|courier-reza", "cash-qaren", &qaren, "3200000", "cash", demoTehranInstant(4, 19, 5), nil, nil, demoSeedSubject),
+		},
+		{
+			ID:               demoSeedID("entry", "fryto|salman|courier-hossein"),
+			Key:              "fryto|salman|courier-hossein",
+			Type:             EntryTypeOut,
+			Title:            "کرایه پیک شعبه سلمان",
+			CategorySlug:     "logistics",
+			EnteredAmount:    "2750000",
+			OccurredAt:       demoTehranInstant(3, 20, 0),
+			MoneyAccountKey:  "petty-salman",
+			PersonPartyID:    &courierHossein.ID,
+			SiteID:           &salman,
+			UploaderSubject:  demoSeedSubject,
+			ImmediatePayment: frytoImmPay("fryto|salman|courier-hossein", "petty-salman", &salman, "2750000", "wallet", demoTehranInstant(3, 20, 10), demoStrPtr("WLT-402"), nil, demoSeedSubject),
+		},
+		{
+			ID:                  demoSeedID("entry", "fryto|qaren|repairs-hood"),
+			Key:                 "fryto|qaren|repairs-hood",
+			Type:                EntryTypeOut,
+			Title:               "سرویس و تعمیر هود صنعتی قارن",
+			CategorySlug:        "repairs-maintenance",
+			EnteredAmount:       "6500000",
+			OccurredAt:          demoTehranInstant(13, 14, 0),
+			MoneyAccountKey:     "bank-saman",
+			CounterpartyPartyID: &arta.ID,
+			SiteID:              &qaren,
+			UploaderSubject:     demoFinanceSubject,
+			Attachments: []FrytoAttachmentSpec{
+				frytoAtt("fryto|qaren|repairs-hood", "inv", AttachmentKindReceipt, "فاکتور سرویس هود آرتا", "hood-inv.jpg", "image/jpeg", 153600, 0),
+				frytoAtt("fryto|qaren|repairs-hood", "chk", AttachmentKindOther, "تصویر چک تسویه", "hood-chq.jpg", "image/jpeg", 104200, 1),
+			},
+			ImmediatePayment: frytoImmPay("fryto|qaren|repairs-hood", "bank-saman", &qaren, "6500000", "cheque", demoTehranInstant(13, 14, 30), demoStrPtr("CHQ-7701"), demoStrPtr("چک صیادی سررسید ۱۰ روزه"), demoFinanceSubject),
+		},
+		{
+			ID:              demoSeedID("entry", "fryto|salman|cleaning"),
+			Key:             "fryto|salman|cleaning",
+			Type:            EntryTypeOut,
+			Title:           "خرید مواد شوینده و ضدعفونی سلمان",
+			CategorySlug:    "cleaning-supplies",
+			EnteredAmount:   "1600000",
+			OccurredAt:      demoTehranInstant(6, 11, 0),
+			MoneyAccountKey: "petty-salman",
+			SiteID:          &salman,
+			UploaderSubject: demoSeedSubject,
+			Attachments: []FrytoAttachmentSpec{
+				// Only kind='other' -> still counts as no-receipt for receipt presence checks.
+				frytoAtt("fryto|salman|cleaning", "list", AttachmentKindOther, "لیست اقلام خریداری‌شده انبار", "cleaning-list.jpg", "image/jpeg", 51200, 0),
+			},
+			ImmediatePayment: frytoImmPay("fryto|salman|cleaning", "petty-salman", &salman, "1600000", "cash", demoTehranInstant(6, 11, 15), nil, nil, demoSeedSubject),
+		},
+		{
+			ID:               demoSeedID("entry", "fryto|salman|platform-fee"),
+			Key:              "fryto|salman|platform-fee",
+			Type:             EntryTypeOut,
+			Title:            "کارمزد پلتفرم سفارش آنلاین سلمان",
+			CategorySlug:     "bank-platform-fees",
+			EnteredAmount:    "950000",
+			OccurredAt:       demoTehranInstant(8, 16, 30),
+			MoneyAccountKey:  "market-snappfood",
+			SiteID:           &salman,
+			UploaderSubject:  demoFinanceSubject,
+			ImmediatePayment: frytoImmPay("fryto|salman|platform-fee", "market-snappfood", &salman, "950000", "other", demoTehranInstant(8, 16, 35), demoStrPtr("FEE-SNP-08"), nil, demoFinanceSubject),
+		},
+		// 15. Tax (nature: tax).
+		{
+			ID:                  demoSeedID("entry", "fryto|qaren|tax-municipal"),
+			Key:                 "fryto|qaren|tax-municipal",
+			Type:                EntryTypeOut,
+			Title:               "عوارض صنفی و پسماند شعبه قارن",
+			CategorySlug:        "municipal-levies",
+			EnteredAmount:       "4500000",
+			OccurredAt:          demoTehranInstant(5, 13, 0),
+			PeriodFrom:          &periodOctStart,
+			PeriodTo:            &periodOctEnd,
+			MoneyAccountKey:     "bank-saman",
+			CounterpartyPartyID: &authorityTax.ID,
+			SiteID:              &qaren,
+			UploaderSubject:     demoFinanceSubject,
+			ImmediatePayment:    frytoImmPay("fryto|qaren|tax-municipal", "bank-saman", &qaren, "4500000", "online_gateway", demoTehranInstant(5, 13, 20), demoStrPtr("TAX-401"), nil, demoFinanceSubject),
+		},
+		// 16. Assets (nature: assets).
+		{
+			ID:                  demoSeedID("entry", "fryto|salman|asset-fryer"),
+			Key:                 "fryto|salman|asset-fryer",
+			Type:                EntryTypeOut,
+			Title:               "خرید سرخ‌کن رومیزی شعبه سلمان",
+			CategorySlug:        "equipment",
+			EnteredAmount:       "32000000",
+			OccurredAt:          demoTehranInstant(21, 14, 0),
+			DueOn:               demoDatePtr(14),
+			MoneyAccountKey:     "bank-saman",
+			CounterpartyPartyID: &arta.ID,
+			SiteID:              &salman,
+			UploaderSubject:     demoFinanceSubject,
+			Attachments: []FrytoAttachmentSpec{
+				frytoAtt("fryto|salman|asset-fryer", "inv", AttachmentKindReceipt, "فاکتور رسمی تجهیزات آرتا", "fryer-inv.pdf", "application/pdf", 310000, 0),
+				frytoAtt("fryto|salman|asset-fryer", "war", AttachmentKindOther, "برگه گارانتی ۱۸ ماهه", "fryer-warranty.pdf", "application/pdf", 142000, 1),
+			},
+			ImmediatePayment: frytoImmPay("fryto|salman|asset-fryer", "bank-saman", &salman, "18000000", "bank_transfer", demoTehranInstant(21, 14, 20), demoStrPtr("TRF-ASSET-01"), demoStrPtr("پیش‌پرداخت تجهیز"), demoFinanceSubject),
+		},
+		// 17. Owner entries (nature: owner, party holds active RoleOwner).
+		{
+			ID:               demoSeedID("entry", "fryto|qaren|owner-withdrawal"),
+			Key:              "fryto|qaren|owner-withdrawal",
+			Type:             EntryTypeOut,
+			Title:            "برداشت علی‌الحساب شریک شعبه قارن",
+			CategorySlug:     "owner-withdrawal",
+			EnteredAmount:    "15000000",
+			OccurredAt:       demoTehranInstant(6, 15, 0),
+			MoneyAccountKey:  "bank-saman",
+			PersonPartyID:    &ownerAli.ID,
+			SiteID:           &qaren,
+			UploaderSubject:  demoFinanceSubject,
+			ImmediatePayment: frytoImmPay("fryto|qaren|owner-withdrawal", "bank-saman", &qaren, "15000000", "bank_transfer", demoTehranInstant(6, 15, 10), demoStrPtr("TRF-OWN-OUT"), nil, demoFinanceSubject),
+		},
+		{
+			ID:               demoSeedID("entry", "fryto|salman|owner-contribution"),
+			Key:              "fryto|salman|owner-contribution",
+			Type:             EntryTypeIn,
+			Title:            "آورده نقدی شریک برای سرمایه در گردش سلمان",
+			CategorySlug:     "owner-contribution",
+			EnteredAmount:    "25000000",
+			OccurredAt:       demoTehranInstant(23, 10, 0),
+			MoneyAccountKey:  "bank-saman",
+			PersonPartyID:    &ownerSara.ID,
+			SiteID:           &salman,
+			UploaderSubject:  demoFinanceSubject,
+			ImmediatePayment: frytoImmPay("fryto|salman|owner-contribution", "bank-saman", &salman, "25000000", "bank_transfer", demoTehranInstant(23, 10, 15), demoStrPtr("TRF-OWN-IN"), nil, demoFinanceSubject),
+		},
+		// 18. Financing (nature: financing).
+		{
+			ID:               demoSeedID("entry", "fryto|salman|staff-advance"),
+			Key:              "fryto|salman|staff-advance",
+			Type:             EntryTypeOut,
+			Title:            "مساعده وسط ماه صندوقدار سلمان",
+			CategorySlug:     "staff-advance",
+			EnteredAmount:    "3000000",
+			OccurredAt:       demoTehranInstant(10, 12, 0),
+			MoneyAccountKey:  "cash-salman",
+			PersonPartyID:    &staffNeda.ID,
+			SiteID:           &salman,
+			UploaderSubject:  demoFinanceSubject,
+			ImmediatePayment: frytoImmPay("fryto|salman|staff-advance", "cash-salman", &salman, "3000000", "cash", demoTehranInstant(10, 12, 10), nil, nil, demoFinanceSubject),
+		},
+		// 19. Held for others (nature: held_for_others — tips received & payout).
+		{
+			ID:               demoSeedID("entry", "fryto|qaren|tips-in"),
+			Key:              "fryto|qaren|tips-in",
+			Type:             EntryTypeIn,
+			Title:            "جمع‌آوری انعام مشتریان شعبه قارن",
+			CategorySlug:     "tips",
+			EnteredAmount:    "2600000",
+			OccurredAt:       demoTehranInstant(4, 22, 30),
+			MoneyAccountKey:  "tip-qaren",
+			SiteID:           &qaren,
+			UploaderSubject:  demoSeedSubject,
+			ImmediatePayment: frytoImmPay("fryto|qaren|tips-in", "tip-qaren", &qaren, "2600000", "cash", demoTehranInstant(4, 22, 35), nil, nil, demoSeedSubject),
+		},
+		{
+			ID:               demoSeedID("entry", "fryto|salman|tips-in"),
+			Key:              "fryto|salman|tips-in",
+			Type:             EntryTypeIn,
+			Title:            "جمع‌آوری انعام مشتریان شعبه سلمان",
+			CategorySlug:     "tips",
+			EnteredAmount:    "1900000",
+			OccurredAt:       demoTehranInstant(3, 22, 30),
+			MoneyAccountKey:  "tip-salman",
+			SiteID:           &salman,
+			UploaderSubject:  demoSeedSubject,
+			ImmediatePayment: frytoImmPay("fryto|salman|tips-in", "tip-salman", &salman, "1900000", "cash", demoTehranInstant(3, 22, 35), nil, nil, demoSeedSubject),
+		},
+		{
+			ID:               demoSeedID("entry", "fryto|qaren|tips-payout"),
+			Key:              "fryto|qaren|tips-payout",
+			Type:             EntryTypeOut,
+			Title:            "پرداخت سهم انعام سرآشپز قارن",
+			CategorySlug:     "tips",
+			EnteredAmount:    "900000",
+			OccurredAt:       demoTehranInstant(1, 21, 0),
+			MoneyAccountKey:  "tip-qaren",
+			PersonPartyID:    &staffMehdi.ID,
+			SiteID:           &qaren,
+			UploaderSubject:  demoFinanceSubject,
+			ImmediatePayment: frytoImmPay("fryto|qaren|tips-payout", "tip-qaren", &qaren, "900000", "cash", demoTehranInstant(1, 21, 5), nil, nil, demoFinanceSubject),
+		},
+		// 20. Transfers (type = 'transfer', site_id = nil per DB constraint).
+		{
+			ID:                demoSeedID("entry", "fryto|transfer|pos-qaren-to-saman"),
+			Key:               "fryto|transfer|pos-qaren-to-saman",
+			Type:              EntryTypeTransfer,
+			Title:             "واریز تسویه کارتخوان قارن به حساب سامان",
+			EnteredAmount:     "30000000",
+			OccurredAt:        demoTehranInstant(21, 9, 0),
+			MoneyAccountKey:   "pos-qaren",
+			ToMoneyAccountKey: "bank-saman",
+			UploaderSubject:   demoFinanceSubject,
+		},
+		{
+			ID:                demoSeedID("entry", "fryto|transfer|cash-salman-to-mellat"),
+			Key:               "fryto|transfer|cash-salman-to-mellat",
+			Type:              EntryTypeTransfer,
+			Title:             "واریز نقدی صندوق سلمان به کارت ملت",
+			EnteredAmount:     "8000000",
+			OccurredAt:        demoTehranInstant(5, 16, 0),
+			MoneyAccountKey:   "cash-salman",
+			ToMoneyAccountKey: "card-mellat",
+			UploaderSubject:   demoFinanceSubject,
+		},
+		{
+			ID:                demoSeedID("entry", "fryto|transfer|reimburse-owner-ali"),
+			Key:               "fryto|transfer|reimburse-owner-ali",
+			Type:              EntryTypeTransfer,
+			Title:             "تسویه بخشی از هزینه کارت شخصی امیرحسین رضایی",
+			EnteredAmount:     "2500000",
+			OccurredAt:        demoTehranInstant(11, 14, 0),
+			MoneyAccountKey:   "bank-saman",
+			ToMoneyAccountKey: "personal-owner-ali",
+			UploaderSubject:   demoFinanceSubject,
+		},
+		{
+			ID:                demoSeedID("entry", "fryto|transfer|reimburse-staff-mehdi"),
+			Key:               "fryto|transfer|reimburse-staff-mehdi",
+			Type:              EntryTypeTransfer,
+			Title:             "بازپرداخت بخشی از خرید کارت شخصی مهدی کریمی",
+			EnteredAmount:     "500000",
+			OccurredAt:        demoTehranInstant(7, 17, 0),
+			MoneyAccountKey:   "cash-qaren",
+			ToMoneyAccountKey: "personal-staff-mehdi",
+			UploaderSubject:   demoFinanceSubject,
+		},
+	}
+
+	// Unposted draft at Salman.
+	drafts := []FrytoDraftSpec{
+		{
+			ID:                  demoSeedID("draft", "fryto|salman|draft-repair"),
+			Key:                 "fryto|salman|draft-repair",
+			Title:               "پیش‌نویس تعمیر یخچال زیرمیز سلمان",
+			CategorySlug:        "repairs-maintenance",
+			EnteredAmount:       "3800000",
+			Notes:               demoStrPtr("در انتظار تایید فاکتور نهایی تکنسین"),
+			OccurredAt:          demoTehranInstant(1, 15, 0),
+			DueOn:               demoDatePtr(6),
+			MoneyAccountKey:     "bank-saman",
+			CounterpartyPartyID: &arta.ID,
+			SiteID:              salman,
+			UploaderSubject:     demoSeedSubject,
+			Step:                1,
+		},
+	}
+
+	// Standalone payments: spread payment across Qaren & Salman bills, prepayment, and voided + replacement payment.
+	chickenW3ID := demoSeedID("entry", "fryto|qaren|chicken-w3")
+	chickenW4ID := demoSeedID("entry", "fryto|salman|chicken-w4")
+	producePrepayBillID := demoSeedID("entry", "fryto|qaren|produce-prepay-bill")
+	produceVoidBillID := demoSeedID("entry", "fryto|salman|produce-void-case")
+
+	proteinIBANID := protein.PaymentDetails[0].ID
+	bazaarCardID := bazaar.PaymentDetails[0].ID
+
+	payments := []FrytoPaymentSpec{
+		// Spread payment: 12,000,000 Toman allocated to Qaren (8,500,000) + Salman (3,500,000).
+		{
+			ID:                  demoSeedID("payment", "fryto|spread|protein"),
+			Key:                 "fryto|spread|protein",
+			Direction:           EntryTypeOut,
+			MoneyAccountKey:     "bank-saman",
+			CounterpartyPartyID: &protein.ID,
+			PaymentDetailID:     &proteinIBANID,
+			EnteredAmount:       "12000000",
+			PaidAt:              demoTehranInstant(9, 14, 0),
+			Method:              "bank_transfer",
+			Reference:           demoStrPtr("TRF-SPR-901"),
+			Note:                demoStrPtr("پرداخت تجمیعی دو فاکتور قارن و سلمان"),
+			ActorSubject:        demoFinanceSubject,
+			IdempotencyKey:      "seed:fryto|spread|protein",
+			Allocations: []FrytoAllocationSpec{
+				{EntryID: chickenW3ID, EnteredAmount: "8500000"},
+				{EntryID: chickenW4ID, EnteredAmount: "3500000"},
+			},
+		},
+		// Prepayment: 5,000,000 Toman paid to supplier-bazaar with 2,000,000 allocated (3,000,000 unallocated).
+		{
+			ID:                  demoSeedID("payment", "fryto|prepayment|bazaar"),
+			Key:                 "fryto|prepayment|bazaar",
+			Direction:           EntryTypeOut,
+			MoneyAccountKey:     "bank-saman",
+			SiteID:              &qaren,
+			CounterpartyPartyID: &bazaar.ID,
+			PaymentDetailID:     &bazaarCardID,
+			EnteredAmount:       "5000000",
+			PaidAt:              demoTehranInstant(13, 11, 0),
+			Method:              "card_to_card",
+			Reference:           demoStrPtr("C2C-PREP-301"),
+			Note:                demoStrPtr("علی‌الحساب بازار روز با مانده پیش‌پرداخت"),
+			ActorSubject:        demoFinanceSubject,
+			IdempotencyKey:      "seed:fryto|prepayment|bazaar",
+			Allocations: []FrytoAllocationSpec{
+				{EntryID: producePrepayBillID, EnteredAmount: "2000000"},
+			},
+		},
+		// Voided payment against Salman produce bill.
+		{
+			ID:                  demoSeedID("payment", "fryto|voided|produce-salman"),
+			Key:                 "fryto|voided|produce-salman",
+			Direction:           EntryTypeOut,
+			MoneyAccountKey:     "cash-salman",
+			SiteID:              &salman,
+			CounterpartyPartyID: &bazaar.ID,
+			EnteredAmount:       "3400000",
+			PaidAt:              demoTehranInstant(11, 12, 0),
+			Method:              "cash",
+			Reference:           demoStrPtr("CSH-ERR-01"),
+			Note:                demoStrPtr("ثبت اشتباه از صندوق به جای کارت بانکی"),
+			ActorSubject:        demoSeedSubject,
+			IdempotencyKey:      "seed:fryto|voided|produce-salman",
+			Allocations: []FrytoAllocationSpec{
+				{EntryID: produceVoidBillID, EnteredAmount: "3400000"},
+			},
+			Voided:     true,
+			VoidReason: "مبلغ از کارت بانکی پرداخت شده بود نه صندوق نقدی",
+		},
+		// Replacement partial payment after voiding the erroneous cash payment.
+		{
+			ID:                  demoSeedID("payment", "fryto|replacement|produce-salman"),
+			Key:                 "fryto|replacement|produce-salman",
+			Direction:           EntryTypeOut,
+			MoneyAccountKey:     "card-mellat",
+			SiteID:              &salman,
+			CounterpartyPartyID: &bazaar.ID,
+			PaymentDetailID:     &bazaarCardID,
+			EnteredAmount:       "2000000",
+			PaidAt:              demoTehranInstant(10, 15, 0),
+			Method:              "card_to_card",
+			Reference:           demoStrPtr("C2C-FIX-02"),
+			Note:                demoStrPtr("پرداخت اصلاحی از کارت ملت"),
+			ActorSubject:        demoFinanceSubject,
+			IdempotencyKey:      "seed:fryto|replacement|produce-salman",
+			Allocations: []FrytoAllocationSpec{
+				{EntryID: produceVoidBillID, EnteredAmount: "2000000"},
+			},
+		},
+	}
+
+	return entries, drafts, payments
+}
+
+func frytoAtt(entryKey, suffix, kind, caption, filename, mediaType string, sizeBytes int64, position int) FrytoAttachmentSpec {
+	return FrytoAttachmentSpec{
+		ID:               demoSeedID("attachment", entryKey, suffix),
+		Key:              entryKey + "|" + suffix,
+		Kind:             kind,
+		Caption:          caption,
+		ObjectKey:        "seed/fryto/" + demoSeedID("att-obj", entryKey, suffix).String() + "-" + filename,
+		OriginalFilename: filename,
+		MediaType:        mediaType,
+		SizeBytes:        sizeBytes,
+		Position:         position,
 	}
 }
 
-// demoPlanBill pays a recorded bill: on time by transfer in most months, late
-// in two parts about one month in ten, and not at all in a few.
-func demoPlanBill(c *demoExpenseCase, total int64, rng *demoRNG, refPrefix string) {
-	c.uploader = demoFinanceSubject
-	c.dueOffset = demoDayOffset(10 + rng.intn(8))
-	roll := rng.intn(100)
-	switch {
-	case roll < 85:
-		c.account = demoPickAccount(rng)
-		p := demoPayAt(c.purchaseDay, "bill", demoToman(total), "transfer", 3+rng.intn(5), refPrefix, "")
-		p.subject = demoFinanceSubject
-		c.payments = append(c.payments, p)
-	case roll < 95:
-		first, rest := demoSplit(total, 50)
-		c.account = demoPickAccount(rng)
-		p1 := demoPayAt(c.purchaseDay, "bill-1", demoToman(first), "transfer", 3, refPrefix+"-A", "")
-		p1.subject = demoFinanceSubject
-		p2 := demoPayAt(c.purchaseDay, "bill-2", demoToman(rest), "transfer", 20+rng.intn(10), refPrefix+"-B", "")
-		p2.subject = demoFinanceSubject
-		c.payments = append(c.payments, p1, p2)
+func frytoImmPay(entryKey, accountKey string, siteID *uuid.UUID, entered, method string, paidAt time.Time, ref, note *string, actor string) *FrytoImmediatePaymentSpec {
+	return &FrytoImmediatePaymentSpec{
+		ID:              demoSeedID("payment", entryKey, "imm"),
+		MoneyAccountKey: accountKey,
+		SiteID:          siteID,
+		EnteredAmount:   entered,
+		Method:          method,
+		PaidAt:          paidAt,
+		Reference:       ref,
+		Note:            note,
+		IdempotencyKey:  "seed:" + entryKey + "|imm",
+		ActorSubject:    actor,
 	}
 }
 
-// demoPlanEquipment pays like an equipment vendor: settled by transfer, by
-// cheque, or in two parts with a due date.
-func demoPlanEquipment(c *demoExpenseCase, total int64, rng *demoRNG) {
-	roll := rng.intn(100)
-	switch {
-	case roll < 40:
-		c.account = demoPickAccount(rng)
-		c.payments = append(c.payments, demoPayAt(c.purchaseDay, "full", demoToman(total), "transfer", 1+rng.intn(3), demoTransferRef(rng), ""))
-	case roll < 70:
-		c.payments = append(c.payments, demoPayAt(c.purchaseDay, "cheque", demoToman(total), "cheque", 1, demoChequeRef(rng), "چک سررسید ۳۰ روزه"))
-	default:
-		first, rest := demoSplit(total, 40+rng.intn(21))
-		c.dueOffset = demoDayOffset(20)
-		c.account = demoPickAccount(rng)
-		c.payments = append(c.payments,
-			demoPayAt(c.purchaseDay, "part-1", demoToman(first), "transfer", 2, demoTransferRef(rng), ""),
-			demoPayAt(c.purchaseDay, "part-2", demoToman(rest), "cheque", 25+rng.intn(15), demoChequeRef(rng), ""))
-	}
+func demoTehranInstant(daysBack, hour, minute int) time.Time {
+	day := DemoReferenceDate.AddDate(0, 0, -daysBack)
+	return time.Date(day.Year(), day.Month(), day.Day(), hour, minute, 0, 0, demoTehranLocation).UTC()
 }
 
-// demoPayAt builds one payment at rel days after the purchase. dayOffset
-// counts days before the Tehran today and clamps at zero so no payment lands
-// in the future.
-func demoPayAt(purchaseDay int, key, amount, method string, rel int, reference, note string) demoExpensePayment {
-	return demoExpensePayment{
-		key:       key,
-		amount:    amount,
-		method:    method,
-		dayOffset: demoRel(purchaseDay, rel),
-		reference: reference,
-		note:      note,
-	}
+func demoTehranDate(daysOffset int) time.Time {
+	d := DemoReferenceDate.AddDate(0, 0, daysOffset)
+	return time.Date(d.Year(), d.Month(), d.Day(), 0, 0, 0, 0, time.UTC)
 }
 
-// demoRel converts a day count relative to the purchase into an absolute
-// "days before today" offset, clamped so it never points at a future day.
-func demoRel(purchaseDay, rel int) int {
-	if rel > purchaseDay {
-		return 0
-	}
-	return purchaseDay - rel
+func demoDatePtr(daysOffset int) *time.Time {
+	t := demoTehranDate(daysOffset)
+	return &t
 }
 
-// demoMaybeNotes adds one of the running commentary notes to roughly a
-// quarter of the rows, so the notes column is populated but not uniform.
-func demoMaybeNotes(rng *demoRNG, c *demoExpenseCase) {
-	if !rng.chance(25) {
-		return
-	}
-	notes := []string{
-		"تسویه نقدی سر محل",
-		"تحویل به انبار مرکزی",
-		"فاکتور رسمی صادر شد",
-		"خرید برای شاخه ۲",
-		"هماهنگی تلفنی با تأمین‌کننده",
-		"تخفیف خرید عمده گرفته شد",
-	}
-	c.notes = notes[rng.intn(len(notes))]
-}
-
-// demoSplit divides total into two Toman amounts summing back to it exactly,
-// with the first part rounded to a clean ten thousand.
-func demoSplit(total int64, percent int) (int64, int64) {
-	first := total * int64(percent) / 100
-	first = first / 10000 * 10000
-	return first, total - first
-}
-
-// demoPickAccount names the account a transfer was paid from: the main Saman
-// account most of the time, the Mellat account otherwise.
-func demoPickAccount(rng *demoRNG) string {
-	if rng.chance(80) {
-		return "saman-main"
-	}
-	return "mellat-main"
-}
-
-// demoTransferRef and demoChequeRef build the reference strings recorded on
-// transfer and cheque payments.
-func demoTransferRef(rng *demoRNG) string { return "TRF-" + demoDigits(rng) }
-func demoChequeRef(rng *demoRNG) string   { return "CHQ-" + demoDigits(rng) }
-
-func demoDigits(rng *demoRNG) string {
-	return strconv.Itoa(100000 + rng.intn(900000))
-}
-
-// demoQuantity formats a quantity and returns it as a pointer so absent
-// quantities stay NULL.
-func demoQuantity(value int64, unit string) *string {
-	formatted := strconv.FormatInt(value, 10)
-	return &formatted
-}
-
-// demoToman formats a Toman amount for the entered_amount column.
-func demoToman(amount int64) string { return strconv.FormatInt(amount, 10) }
-
-// demoElectricityBand, demoGasBand and demoWaterBand return the seasonal
-// Toman ranges of one bill, so the utilities charts show summer and winter
-// peaks.
-func demoElectricityBand(month time.Month) (int64, int64) {
-	switch month {
-	case time.June, time.July, time.August:
-		return 19000000, 26000000
-	case time.December, time.January, time.February:
-		return 15000000, 22000000
-	default:
-		return 8000000, 14000000
-	}
-}
-
-func demoGasBand(month time.Month) (int64, int64) {
-	switch month {
-	case time.December, time.January, time.February:
-		return 4500000, 7000000
-	default:
-		return 1000000, 2500000
-	}
-}
-
-func demoWaterBand(time.Month) (int64, int64) {
-	return 800000, 2000000
-}
-
-// demoTehranToday returns the current Tehran calendar day at UTC midnight.
-// Iran has kept a fixed +03:30 offset since 2022, so shifting the instant
-// before truncating to a day needs no time-zone database.
-func demoTehranToday() time.Time {
-	return time.Now().UTC().Add(3*time.Hour + 30*time.Minute).Truncate(24 * time.Hour)
-}
-
-// demoMonthDay resolves the day-of-month of the month m months back into an
-// absolute "days before today" offset. It reports false when that day has not
-// passed yet this month, exactly like a bill nobody has recorded yet.
-func demoMonthDay(m, day int) (int, bool) {
-	daysBack, _, ok := demoMonthDayMonth(m, day)
-	return daysBack, ok
-}
-
-// demoMonthDayMonth is demoMonthDay and also returns the calendar month of
-// the resolved day, for seasonal amount bands.
-func demoMonthDayMonth(m, day int) (int, time.Month, bool) {
-	today := demoTehranToday()
-	first := time.Date(today.Year(), today.Month(), 1, 0, 0, 0, 0, time.UTC).AddDate(0, -m, 0)
-	date := first.AddDate(0, 0, day-1)
-	if date.After(today) {
-		return 0, 0, false
-	}
-	return int(today.Sub(date).Hours() / 24), date.Month(), true
-}
+func demoStrPtr(s string) *string { return &s }
 
 // demoRNG is a splitmix64 generator seeded from a row key. Its sequence is a
 // pure function of the key, so every corpus row is reproducible from its own
@@ -791,22 +1560,4 @@ func (r *demoRNG) next() uint64 {
 	return z ^ (z >> 31)
 }
 
-func (r *demoRNG) intn(n int) int      { return int(r.next() % uint64(n)) }
-func (r *demoRNG) chance(pct int) bool { return r.intn(100) < pct }
-
-func (r *demoRNG) rangeInt(low, high int64) int64 {
-	return low + int64(float64(r.next()>>11)/(1<<53)*float64(high-low))
-}
-
-// toman draws an amount between low and high, discounts it by the corpus
-// inflation for purchases monthsBack months old, and rounds it to a clean
-// fifty thousand Toman like a real invoice.
-func (r *demoRNG) toman(low, high int64, monthsBack int) int64 {
-	amount := r.rangeInt(low, high)
-	amount = int64(float64(amount) / math.Pow(demoInflationMonthly, float64(monthsBack)))
-	amount = (amount + 25000) / 50000 * 50000
-	if amount < 50000 {
-		amount = 50000
-	}
-	return amount
-}
+func (r *demoRNG) intn(n int) int { return int(r.next() % uint64(n)) }
