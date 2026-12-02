@@ -116,6 +116,7 @@ type CreateRoleAssignmentInput struct {
 	MaxAmountMinorUnits *int64
 	MaxAmountSet        bool
 	ActorSubject        string
+	Reason              string
 }
 
 // UpdateRoleAssignmentInput modifies expiry and/or amount limit on an existing
@@ -127,14 +128,19 @@ type UpdateRoleAssignmentInput struct {
 	SetMaxAmount        bool
 	MaxAmountMinorUnits *int64
 	ActorSubject        string
+	Reason              string
 }
 
-// InviteRoleSpec carries the role key and optional assignment expiry and amount
-// limit stored on a member-tier invitation until acceptance.
+// InviteRoleSpec carries the role key, optional scope, assignment expiry,
+// amount limit, and audit reason stored on a member-tier invitation until
+// acceptance.
 type InviteRoleSpec struct {
 	RoleKey             string
+	ScopeType           string
+	ScopeID             string
 	ExpiresAt           *time.Time
 	MaxAmountMinorUnits *int64
+	Reason              string
 }
 
 // InviteRoleLimitStore is an optional extension of AccessStore that persists

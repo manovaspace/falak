@@ -324,7 +324,7 @@ func TestIAMRoleAndAssignmentContract(t *testing.T) {
 	iamCodeError(t, crossOrgEdit, http.StatusNotFound, "role_not_found")
 
 	elevated := h.request(t, http.MethodPost, "/api/v1/iam/roles", "iam-developer", roleInput{
-		Key: "elevated", Name: "Elevated", Permissions: []string{string(PermUsersAdminsManage)},
+		Key: "elevated", Name: "Elevated", Permissions: []string{string(PermUsersAdminsManage)}, Reason: "test",
 	})
 	iamStatus(t, elevated, http.StatusCreated)
 	_ = elevated.Body.Close()
@@ -348,7 +348,7 @@ func TestIAMLastAdminGuard(t *testing.T) {
 	if len(entries) != 1 {
 		t.Fatalf("assignments = %+v, want one", entries)
 	}
-	removed := h.request(t, http.MethodDelete, "/api/v1/iam/assignments/"+entries[0].ID, "iam-b-developer", nil)
+	removed := h.request(t, http.MethodDelete, "/api/v1/iam/assignments/"+entries[0].ID+"?reason=cleanup", "iam-b-developer", nil)
 	iamCodeError(t, removed, http.StatusConflict, "last_admin")
 }
 
@@ -393,19 +393,19 @@ func TestIAMPrivilegedGrantsAndRevokes(t *testing.T) {
 		iamCodeError(t, denied, http.StatusForbidden, "role_escalation")
 	}
 	plain := h.request(t, http.MethodPost, "/api/v1/iam/assignments", "iam-admin", assignmentInput{
-		Subject: "iam-target", Role: "supervisor",
+		Subject: "iam-target", Role: "supervisor", Reason: "test",
 	})
 	iamStatus(t, plain, http.StatusCreated)
 	_ = plain.Body.Close()
 
 	adminByOwner := h.request(t, http.MethodPost, "/api/v1/iam/assignments", "iam-owner", assignmentInput{
-		Subject: "iam-target", Role: "admin",
+		Subject: "iam-target", Role: "admin", Reason: "test",
 	})
 	iamStatus(t, adminByOwner, http.StatusCreated)
 	adminGrant := iamDecode[IAMAssignment](t, adminByOwner)
 
 	adminByDeveloper := h.request(t, http.MethodPost, "/api/v1/iam/assignments", "iam-developer", assignmentInput{
-		Subject: "iam-second", Role: "admin",
+		Subject: "iam-second", Role: "admin", Reason: "test",
 	})
 	iamStatus(t, adminByDeveloper, http.StatusCreated)
 	_ = adminByDeveloper.Body.Close()
@@ -414,7 +414,7 @@ func TestIAMPrivilegedGrantsAndRevokes(t *testing.T) {
 	if err != nil || len(supervisors) != 1 {
 		t.Fatalf("supervisor grants = %+v, %v; want one", supervisors, err)
 	}
-	plainRevoke := h.request(t, http.MethodDelete, "/api/v1/iam/assignments/"+supervisors[0].ID.String(), "iam-admin", nil)
+	plainRevoke := h.request(t, http.MethodDelete, "/api/v1/iam/assignments/"+supervisors[0].ID.String()+"?reason=test", "iam-admin", nil)
 	iamStatus(t, plainRevoke, http.StatusNoContent)
 	_ = plainRevoke.Body.Close()
 
@@ -423,7 +423,7 @@ func TestIAMPrivilegedGrantsAndRevokes(t *testing.T) {
 	ownerRevoke := h.request(t, http.MethodDelete, "/api/v1/iam/assignments/"+ownerGrant.ID.String(), "iam-admin", nil)
 	iamCodeError(t, ownerRevoke, http.StatusForbidden, "role_escalation")
 
-	ownerAdminRevoke := h.request(t, http.MethodDelete, "/api/v1/iam/assignments/"+adminGrant.ID, "iam-owner", nil)
+	ownerAdminRevoke := h.request(t, http.MethodDelete, "/api/v1/iam/assignments/"+adminGrant.ID+"?reason=test", "iam-owner", nil)
 	iamStatus(t, ownerAdminRevoke, http.StatusNoContent)
 	_ = ownerAdminRevoke.Body.Close()
 

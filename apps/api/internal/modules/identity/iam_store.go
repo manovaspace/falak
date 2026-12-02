@@ -473,6 +473,7 @@ func (s *PostgresAccessStore) CreateRoleAssignmentEntry(ctx context.Context, inp
 		TargetType:   "assignment",
 		TargetID:     id.String(),
 		After:        entry,
+		Reason:       input.Reason,
 	}); err != nil {
 		return AssignmentEntry{}, err
 	}
@@ -549,6 +550,7 @@ func (s *PostgresAccessStore) UpdateRoleAssignmentEntry(ctx context.Context, inp
 		TargetID:     input.ID.String(),
 		Before:       before,
 		After:        after,
+		Reason:       input.Reason,
 	}); err != nil {
 		return AssignmentEntry{}, err
 	}
@@ -652,7 +654,7 @@ func (s *PostgresAccessStore) ListAuditEntries(ctx context.Context, query AuditQ
 	// Fetch one extra row to know whether another page exists.
 	args = append(args, query.PageSize+1)
 	limitParam := len(args)
-	listQuery := `SELECT id, actor_subject, action, target_type, target_id, before, after, created_at
+	listQuery := `SELECT id, actor_subject, action, target_type, target_id, before, after, reason, created_at
 		FROM identity.iam_audit WHERE ` + where + `
 		ORDER BY created_at DESC, id DESC LIMIT $` + fmt.Sprint(limitParam)
 	if query.Cursor == nil && query.Offset > 0 {
@@ -669,7 +671,7 @@ func (s *PostgresAccessStore) ListAuditEntries(ctx context.Context, query AuditQ
 	for rows.Next() {
 		var entry IAMAuditEntry
 		var before, after []byte
-		if err := rows.Scan(&entry.ID, &entry.ActorSubject, &entry.Action, &entry.TargetType, &entry.TargetID, &before, &after, &entry.CreatedAt); err != nil {
+		if err := rows.Scan(&entry.ID, &entry.ActorSubject, &entry.Action, &entry.TargetType, &entry.TargetID, &before, &after, &entry.Reason, &entry.CreatedAt); err != nil {
 			return nil, 0, err
 		}
 		if before != nil {

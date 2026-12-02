@@ -31,13 +31,15 @@ func RegisterIAM(app fiber.Router, authenticator Authenticator, repository Repos
 	iam.Patch("/roles/:key", authenticator.Middleware(PermIAMRolesManage), repository.UpdateRole)
 	iam.Delete("/roles/:key", authenticator.Middleware(PermIAMRolesManage), repository.DeleteRole)
 	iam.Get("/assignments", authenticator.Middleware(PermIAMRolesRead), repository.ListRoleAssignments)
-	iam.Post("/assignments", authenticator.Middleware(PermIAMAssignmentsManage), repository.CreateRoleAssignment)
-	iam.Patch("/assignments/:id", authenticator.Middleware(PermIAMAssignmentsManage), repository.UpdateRoleAssignment)
-	iam.Delete("/assignments/:id", authenticator.Middleware(PermIAMAssignmentsManage), repository.DeleteRoleAssignment)
+	iam.Post("/assignments", authenticator.MiddlewareAnyScopedAcrossSites(nil, PermIAMAssignmentsManage), repository.CreateRoleAssignment)
+	iam.Patch("/assignments/:id", authenticator.MiddlewareAnyScopedAcrossSites(nil, PermIAMAssignmentsManage), repository.UpdateRoleAssignment)
+	iam.Delete("/assignments/:id", authenticator.MiddlewareAnyScopedAcrossSites(nil, PermIAMAssignmentsManage), repository.DeleteRoleAssignment)
 	iam.Put("/members/:subject/display-name", authenticator.Middleware(PermIAMAssignmentsManage), repository.UpdateAccountDisplayName)
 	iam.Get("/audit", authenticator.Middleware(PermIAMAuditRead), repository.ListAudit)
 	iam.Get("/access-requests", authenticator.MiddlewareAnyScopedAcrossSites(nil, PermIAMAssignmentsManage), repository.ListAccessRequests)
 	app.Post("/me/access-requests", authenticator.Middleware(""), repository.CreateAccessRequest)
+	iam.Get("/review/permissions/:permission", authenticator.MiddlewareAnyScopedAcrossSites(nil, PermIAMReviewRead), repository.ReviewPermission)
+	iam.Get("/review/members/:subject", authenticator.MiddlewareAnyScopedAcrossSites(nil, PermIAMReviewRead), repository.ReviewMember)
 }
 
 // IAMPermission is one catalog entry with its full IAM design metadata.
@@ -87,16 +89,19 @@ type roleInput struct {
 	Key         string   `json:"key"`
 	Name        string   `json:"name"`
 	Permissions []string `json:"permissions"`
+	Reason      string   `json:"reason"`
 }
 
 type roleCloneInput struct {
-	Key  string `json:"key"`
-	Name string `json:"name"`
+	Key    string `json:"key"`
+	Name   string `json:"name"`
+	Reason string `json:"reason"`
 }
 
 type rolePatch struct {
 	Name        *string   `json:"name"`
 	Permissions *[]string `json:"permissions"`
+	Reason      string    `json:"reason"`
 }
 
 type assignmentInput struct {
@@ -106,12 +111,14 @@ type assignmentInput struct {
 	ExpiresAt           json.RawMessage  `json:"expires_at"`
 	MaxAmountMinorUnits json.RawMessage  `json:"max_amount_minor_units"`
 	MaxAmount           json.RawMessage  `json:"max_amount"`
+	Reason              string           `json:"reason"`
 }
 
 type assignmentPatch struct {
 	ExpiresAt           json.RawMessage `json:"expires_at"`
 	MaxAmountMinorUnits json.RawMessage `json:"max_amount_minor_units"`
 	MaxAmount           json.RawMessage `json:"max_amount"`
+	Reason              string          `json:"reason"`
 }
 
 // ListPermissions returns the permission catalog grouped by module and
@@ -242,7 +249,11 @@ func (r Repository) CreateRole(c fiber.Ctx) error {
 	if err := requirePrivilegedGrant(c, roles, key); err != nil {
 		return middleware.RespondFailure(c, err)
 	}
-	if err := r.Store.CreateRoleDefinition(c.Context(), definition, Subject(c)); err != nil {
+	reason, err := normalizeAuditReason(request.Reason, permissionsRequireAuditReason(permissions))
+	if err != nil {
+		return middleware.RespondFailure(c, err)
+	}
+	if err := r.Store.CreateRoleDefinition(withAuditReason(c.Context(), reason), definition, Subject(c)); err != nil {
 		if errors.Is(err, ErrRoleExists) {
 			return middleware.RespondError(c, fiber.StatusConflict, apierr.RoleExists, "a role with this key already exists")
 		}
@@ -289,7 +300,11 @@ func (r Repository) CloneRole(c fiber.Ctx) error {
 	if err := requirePrivilegedGrant(c, rolesWithClone, key); err != nil {
 		return middleware.RespondFailure(c, err)
 	}
-	if err := r.Store.CloneRoleDefinition(c.Context(), sourceKey, definition, Subject(c)); err != nil {
+	reason, err := normalizeAuditReason(request.Reason, permissionsRequireAuditReason(permissions))
+	if err != nil {
+		return middleware.RespondFailure(c, err)
+	}
+	if err := r.Store.CloneRoleDefinition(withAuditReason(c.Context(), reason), sourceKey, definition, Subject(c)); err != nil {
 		return roleWriteError(c, err)
 	}
 	return c.Status(fiber.StatusCreated).JSON(iamRole(definition))
@@ -352,7 +367,11 @@ func (r Repository) UpdateRole(c fiber.Ctx) error {
 	if err := requirePrivilegedGrant(c, roles, key); err != nil {
 		return middleware.RespondFailure(c, err)
 	}
-	if err := r.Store.UpdateRoleDefinition(c.Context(), key, name, permissions, Subject(c)); err != nil {
+	reason, err := normalizeAuditReason(request.Reason, permissionsRequireAuditReason(existing.Permissions) || permissionsRequireAuditReason(permissions))
+	if err != nil {
+		return middleware.RespondFailure(c, err)
+	}
+	if err := r.Store.UpdateRoleDefinition(withAuditReason(c.Context(), reason), key, name, permissions, Subject(c)); err != nil {
 		return roleWriteError(c, err)
 	}
 	return c.JSON(iamRole(definition))
@@ -367,26 +386,21 @@ func (r Repository) DeleteRole(c fiber.Ctx) error {
 		return middleware.RespondError(c, fiber.StatusNotFound, apierr.RoleNotFound, "role not found")
 	}
 	moveTo := strings.TrimSpace(c.Query("move_to"))
-	if moveTo == "" && len(c.Body()) > 0 {
+	rawReason := c.Query("reason")
+	if len(c.Body()) > 0 {
 		var body struct {
 			MoveTo string `json:"move_to"`
+			Reason string `json:"reason"`
 		}
 		if err := c.Bind().Body(&body); err != nil {
 			return middleware.RespondError(c, fiber.StatusBadRequest, apierr.InvalidRole, "role body is invalid")
 		}
-		moveTo = strings.TrimSpace(body.MoveTo)
-	}
-	if moveTo == "" {
-		if err := r.Store.DeleteRoleDefinition(c.Context(), key, Subject(c)); err != nil {
-			return roleWriteError(c, err)
+		if moveTo == "" {
+			moveTo = strings.TrimSpace(body.MoveTo)
 		}
-		return c.SendStatus(fiber.StatusNoContent)
-	}
-	if len(moveTo) > 64 {
-		return middleware.RespondError(c, fiber.StatusNotFound, apierr.RoleNotFound, "role not found")
-	}
-	if moveTo == key {
-		return middleware.RespondError(c, fiber.StatusBadRequest, apierr.InvalidRole, "target role must differ from deleted role")
+		if strings.TrimSpace(rawReason) == "" {
+			rawReason = body.Reason
+		}
 	}
 	roles, err := r.Store.ListRoleDefinitions(c.Context())
 	if err != nil {
@@ -398,6 +412,28 @@ func (r Repository) DeleteRole(c fiber.Ctx) error {
 	}
 	if source.System {
 		return middleware.RespondError(c, fiber.StatusConflict, apierr.SystemRole, "system roles cannot be changed")
+	}
+	if moveTo == "" {
+		if err := requirePrivilegedGrant(c, roles, key); err != nil {
+			return middleware.RespondFailure(c, err)
+		}
+		if err := r.requireCanGrant(c, roles, key, "", ""); err != nil {
+			return middleware.RespondFailure(c, err)
+		}
+		reason, err := normalizeAuditReason(rawReason, roleRequiresAuditReason(roles, key))
+		if err != nil {
+			return middleware.RespondFailure(c, err)
+		}
+		if err := r.Store.DeleteRoleDefinition(withAuditReason(c.Context(), reason), key, Subject(c)); err != nil {
+			return roleWriteError(c, err)
+		}
+		return c.SendStatus(fiber.StatusNoContent)
+	}
+	if len(moveTo) > 64 {
+		return middleware.RespondError(c, fiber.StatusNotFound, apierr.RoleNotFound, "role not found")
+	}
+	if moveTo == key {
+		return middleware.RespondError(c, fiber.StatusBadRequest, apierr.InvalidRole, "target role must differ from deleted role")
 	}
 	if _, found := findRoleDefinition(roles, moveTo); !found {
 		return middleware.RespondError(c, fiber.StatusNotFound, apierr.RoleNotFound, "role not found")
@@ -411,7 +447,11 @@ func (r Repository) DeleteRole(c fiber.Ctx) error {
 	if err := r.requireCanGrant(c, roles, moveTo, "", ""); err != nil {
 		return middleware.RespondFailure(c, err)
 	}
-	if err := r.Store.DeleteRoleDefinitionWithMove(c.Context(), key, moveTo, Subject(c)); err != nil {
+	reason, err := normalizeAuditReason(rawReason, roleRequiresAuditReason(roles, key) || roleRequiresAuditReason(roles, moveTo))
+	if err != nil {
+		return middleware.RespondFailure(c, err)
+	}
+	if err := r.Store.DeleteRoleDefinitionWithMove(withAuditReason(c.Context(), reason), key, moveTo, Subject(c)); err != nil {
 		var failure *middleware.Failure
 		if errors.As(err, &failure) {
 			return middleware.RespondFailure(c, err)
@@ -472,9 +512,6 @@ func (r Repository) CreateRoleAssignment(c fiber.Ctx) error {
 	if err != nil {
 		return middleware.RespondFailure(c, err)
 	}
-	if err := validateRoleScopeSupport(roles, roleKey, scopeType); err != nil {
-		return middleware.RespondFailure(c, err)
-	}
 	_, expiresAt, err := parseOptionalTimestamp(request.ExpiresAt)
 	if err != nil {
 		return middleware.RespondFailure(c, err)
@@ -490,13 +527,21 @@ func (r Repository) CreateRoleAssignment(c fiber.Ctx) error {
 	if err := r.requireCanGrantWithLimits(c, roles, roleKey, scopeType, scopeID, expiresAt, effectiveMax); err != nil {
 		return middleware.RespondFailure(c, err)
 	}
+	if err := validateRoleScopeSupport(roles, roleKey, scopeType); err != nil {
+		return middleware.RespondFailure(c, err)
+	}
 	if err := requirePrivilegedGrant(c, roles, roleKey); err != nil {
+		return middleware.RespondFailure(c, err)
+	}
+	reason, err := normalizeAuditReason(request.Reason, roleRequiresAuditReason(roles, roleKey))
+	if err != nil {
 		return middleware.RespondFailure(c, err)
 	}
 	entry, err := r.Store.CreateRoleAssignmentEntry(c.Context(), CreateRoleAssignmentInput{
 		Subject: subject, Role: roleKey, ScopeType: scopeType, ScopeID: scopeID,
 		ExpiresAt: expiresAt, MaxAmountMinorUnits: effectiveMax, MaxAmountSet: true,
 		ActorSubject: Subject(c),
+		Reason:       reason,
 	})
 	if err != nil {
 		var limit *planlimits.LimitError
@@ -559,6 +604,10 @@ func (r Repository) UpdateRoleAssignment(c fiber.Ctx) error {
 	if err := requirePrivilegedGrant(c, roles, assignment.Role); err != nil {
 		return middleware.RespondFailure(c, err)
 	}
+	reason, err := normalizeAuditReason(request.Reason, roleRequiresAuditReason(roles, assignment.Role))
+	if err != nil {
+		return middleware.RespondFailure(c, err)
+	}
 	updated, err := r.Store.UpdateRoleAssignmentEntry(c.Context(), UpdateRoleAssignmentInput{
 		ID:                  id,
 		SetExpiresAt:        setExpires,
@@ -566,6 +615,7 @@ func (r Repository) UpdateRoleAssignment(c fiber.Ctx) error {
 		SetMaxAmount:        setMaxAmount,
 		MaxAmountMinorUnits: maxAmount,
 		ActorSubject:        Subject(c),
+		Reason:              reason,
 	})
 	if err != nil {
 		if errors.Is(err, ErrAssignmentNotFound) {
@@ -584,6 +634,16 @@ func (r Repository) DeleteRoleAssignment(c fiber.Ctx) error {
 	if err != nil || id == uuid.Nil {
 		return middleware.RespondError(c, fiber.StatusNotFound, apierr.AssignmentNotFound, "assignment not found")
 	}
+	rawReason := c.Query("reason")
+	if strings.TrimSpace(rawReason) == "" && len(c.Body()) > 0 {
+		var body struct {
+			Reason string `json:"reason"`
+		}
+		if err := c.Bind().Body(&body); err != nil {
+			return middleware.RespondError(c, fiber.StatusBadRequest, apierr.InvalidAssignment, "assignment delete body is invalid")
+		}
+		rawReason = body.Reason
+	}
 	assignment, err := r.Store.GetRoleAssignmentEntry(c.Context(), id)
 	switch {
 	case errors.Is(err, ErrAssignmentNotFound):
@@ -601,7 +661,11 @@ func (r Repository) DeleteRoleAssignment(c fiber.Ctx) error {
 	if err := requirePrivilegedGrant(c, roles, assignment.Role); err != nil {
 		return middleware.RespondFailure(c, err)
 	}
-	if err := r.Store.DeleteRoleAssignmentEntry(c.Context(), id, Subject(c)); err != nil {
+	reason, err := normalizeAuditReason(rawReason, roleRequiresAuditReason(roles, assignment.Role))
+	if err != nil {
+		return middleware.RespondFailure(c, err)
+	}
+	if err := r.Store.DeleteRoleAssignmentEntry(withAuditReason(c.Context(), reason), id, Subject(c)); err != nil {
 		switch {
 		case errors.Is(err, ErrAssignmentNotFound):
 			return middleware.RespondError(c, fiber.StatusNotFound, apierr.AssignmentNotFound, "assignment not found")
@@ -803,7 +867,7 @@ func (r Repository) requireCanGrantWithLimits(c fiber.Ctx, roles []RoleDefinitio
 	}
 	targetRole, found := findRoleDefinition(roles, roleKey)
 	if !found {
-		return &middleware.Failure{Status: fiber.StatusForbidden, Code: apierr.RoleEscalation, Message: "escalation"}
+		return escalationFixable(roles, roleKey)
 	}
 	var parentSiteID uuid.UUID
 	if scopeType == string(ScopeLocation) && r.ScopeContainment != nil {
@@ -857,16 +921,16 @@ func (r Repository) requireCanGrantWithLimits(c fiber.Ctx, roles []RoleDefinitio
 			}
 		}
 		if !matched {
-			return &middleware.Failure{Status: fiber.StatusForbidden, Code: apierr.RoleEscalation, Message: "escalation"}
+			return escalationFixable(roles, roleKey)
 		}
 		if !hasUnlimitedExpiry {
 			if targetExpiresAt == nil || targetExpiresAt.UTC().After(*maxGranterExpiry) {
-				return &middleware.Failure{Status: fiber.StatusForbidden, Code: apierr.RoleEscalation, Message: "escalation"}
+				return escalationFixable(roles, roleKey)
 			}
 		}
 		if spec.SupportsAmountLimit && !hasUnlimitedAmount {
 			if targetMaxAmount == nil || *targetMaxAmount > *maxGranterAmount {
-				return &middleware.Failure{Status: fiber.StatusForbidden, Code: apierr.RoleEscalation, Message: "escalation"}
+				return escalationFixable(roles, roleKey)
 			}
 		}
 	}
@@ -914,7 +978,7 @@ func (r Repository) evaluateCanGrant(c fiber.Ctx, roles []RoleDefinition, roleKe
 		return nil, nil, nil, apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to check scope containment")
 	}
 	if !allowed {
-		return nil, nil, nil, &middleware.Failure{Status: fiber.StatusForbidden, Code: apierr.RoleEscalation, Message: "escalation"}
+		return nil, nil, nil, escalationFixable(roles, roleKey)
 	}
 	return active, catalog, definitions, nil
 }
@@ -997,7 +1061,7 @@ func requirePrivilegedGrant(c fiber.Ctx, roles []RoleDefinition, roleKey string)
 	if !privilegedRole(roles, roleKey) || HasPermission(c, PermUsersAdminsManage) {
 		return nil
 	}
-	return &middleware.Failure{Status: fiber.StatusForbidden, Code: apierr.RoleEscalation, Message: "escalation"}
+	return escalationFixable(roles, roleKey)
 }
 
 func iamRole(role RoleDefinition) IAMRole {

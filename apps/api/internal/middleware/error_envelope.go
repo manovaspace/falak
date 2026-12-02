@@ -203,7 +203,7 @@ func filterOutDeveloper(roles []string) []string {
 }
 
 func renderFailure(c fiber.Ctx, failure *apierr.Failure) error {
-	if failure.Status != fiber.StatusForbidden && failure.Module == "" {
+	if failure.Status != fiber.StatusForbidden && failure.Module == "" && len(failure.Details) == 0 {
 		return RespondError(c, failure.Status, failure.Code, failure.Message)
 	}
 	extra := fiber.Map{}
@@ -216,11 +216,20 @@ func renderFailure(c fiber.Ctx, failure *apierr.Failure) error {
 	if failure.MissingPermission != "" {
 		extra["missing_permission"] = failure.MissingPermission
 	}
-	if len(failure.FixableBy) > 0 {
-		extra["fixable_by"] = failure.FixableBy
+	fixableBy := failure.FixableBy
+	if len(fixableBy) == 0 && failure.Status == fiber.StatusForbidden && len(failure.Details) > 0 {
+		if fb, ok := failure.Details["fixable_by"].([]string); ok {
+			fixableBy = fb
+		}
+	}
+	if len(fixableBy) > 0 {
+		extra["fixable_by"] = fixableBy
 	}
 	if failure.LimitMinorUnits != nil {
 		extra["limit_minor_units"] = failure.LimitMinorUnits
+	}
+	if len(failure.Details) > 0 {
+		extra["details"] = failure.Details
 	}
 	if len(extra) == 0 {
 		return RespondError(c, failure.Status, failure.Code, failure.Message)

@@ -202,6 +202,9 @@ const (
 	PermIAMRolesManage       = authorization.Permission("iam.roles.manage")
 	PermIAMAssignmentsManage = authorization.Permission("iam.assignments.manage")
 	PermIAMAuditRead         = authorization.Permission("iam.audit.read")
+	PermIAMReviewRead        = authorization.Permission("iam.review.read")
+	PermIAMMembersInvite     = authorization.Permission("iam.members.invite")
+	PermIAMMembersSuspend    = authorization.Permission("iam.members.suspend")
 	// Core organization structure: reading and managing sites («مرکز»).
 	PermStructureSitesRead   = authorization.Permission("structure.sites.read")
 	PermStructureSitesManage = authorization.Permission("structure.sites.manage")
@@ -370,6 +373,38 @@ var identityPermissionSpecs = []PermissionSpec{
 		Risk:          RiskLow,
 		Scopes:        []ScopeType{ScopeOrg},
 	},
+	{
+		Key:           PermIAMReviewRead,
+		Module:        "iam",
+		TitleFA:       "مرور دسترسی‌ها",
+		TitleEN:       "Review access",
+		DescriptionFA: "بررسی دسترسی اعضا و مجوزها",
+		DescriptionEN: "Review who holds a permission and what each member can do",
+		Risk:          RiskLow,
+		Scopes:        []ScopeType{ScopeOrg, ScopeSite},
+	},
+	{
+		Key:           PermIAMMembersInvite,
+		Module:        "iam",
+		TitleFA:       "دعوت عضو",
+		TitleEN:       "Invite members",
+		DescriptionFA: "ارسال دعوت‌نامه برای اعضای جدید",
+		DescriptionEN: "Invite new members to the organization or site",
+		Risk:          RiskHigh,
+		Scopes:        []ScopeType{ScopeOrg, ScopeSite},
+		Privileged:    true,
+	},
+	{
+		Key:           PermIAMMembersSuspend,
+		Module:        "iam",
+		TitleFA:       "تعلیق عضو",
+		TitleEN:       "Suspend members",
+		DescriptionFA: "تعلیق یا رفع تعلیق دسترسی اعضا",
+		DescriptionEN: "Suspend and reactivate organization or site members",
+		Risk:          RiskHigh,
+		Scopes:        []ScopeType{ScopeOrg, ScopeSite},
+		Privileged:    true,
+	},
 }
 
 // adminRolePermissions is the shared grant set behind both Admin and Owner.
@@ -404,6 +439,9 @@ var adminRolePermissions = []authorization.Permission{
 	PermIAMRolesManage,
 	PermIAMAssignmentsManage,
 	PermIAMAuditRead,
+	PermIAMReviewRead,
+	PermIAMMembersInvite,
+	PermIAMMembersSuspend,
 	PermStructureSitesRead,
 	PermStructureSitesManage,
 	PermPartiesRead,
@@ -461,6 +499,9 @@ var systemRoleDefs = []authorization.RoleDef{
 			PermIAMRolesManage,
 			PermIAMAssignmentsManage,
 			PermIAMAuditRead,
+			PermIAMReviewRead,
+			PermIAMMembersInvite,
+			PermIAMMembersSuspend,
 			PermStructureSitesRead,
 			PermStructureSitesManage,
 			PermPartiesRead,
@@ -512,6 +553,9 @@ var systemRoleDefs = []authorization.RoleDef{
 			PermMovementsReadAll,
 			PermIAMAssignmentsManage,
 			PermIAMRolesRead,
+			PermIAMReviewRead,
+			PermIAMMembersInvite,
+			PermIAMMembersSuspend,
 			PermStructureSitesRead,
 			PermPartiesRead,
 			PermPartiesWrite,

@@ -17,6 +17,7 @@ type Failure struct {
 	FixableBy         []string
 	Module            string
 	LimitMinorUnits   any
+	Details           map[string]any
 }
 
 // Error implements error.
