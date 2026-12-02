@@ -4,7 +4,7 @@ module: finance
 personas: [owner, admin, developer]
 devices: [phone, tablet, desktop]
 routes: [/finance/expenses]
-permissions: [expenses.read, expenses.payments.record]
+permissions: [finance.entries.read, finance.payments.record, finance.payments.void]
 entitlement: finance
 status: current
 ---
@@ -15,15 +15,15 @@ status: current
 Record money I paid against a purchase, or void a payment I entered by mistake.
 
 ## Entry points
-- «ثبت پرداخت» (Record payment) in the footer of the expense detail sheet. It shows only when `expenses.payments.record` is held and the remaining amount is above zero.
-- «برگشت پرداخت» (Void payment) on a payment row in the «پرداخت‌ها» (Payments) ledger of the detail sheet. It shows on each payment that is not voided, for holders of `expenses.payments.record`.
+- «ثبت پرداخت» (Record payment) in the footer of the expense detail sheet. It shows only when `finance.payments.record` is held and the remaining amount is above zero.
+- «برگشت پرداخت» (Void payment) on a payment row in the «پرداخت‌ها» (Payments) ledger of the detail sheet. It shows on each payment that is not voided, for holders of `finance.payments.void`.
 
 ## Steps
 1. Open an expense from `/finance/expenses`. The detail sheet shows «مبلغ خرید» (amount), «پرداخت‌شده» (paid), «باقی‌مانده» (remaining) and a progress bar with «٪ پرداخت شده».
 2. Tap «ثبت پرداخت». The sheet «ثبت پرداخت» opens over the detail sheet.
 3. «مبلغ پرداخت» (payment amount) defaults to the remaining amount. Quick chips: «مانده کامل» (full balance), «نصف» (half), «+۱ میلیون» (adds 1,000,000). Chips never go above the remaining amount. The hint «تا سقف باقی‌مانده خرید» shows the cap.
 4. «تاریخ پرداخت» (payment date and time) defaults to now in `Asia/Tehran` (`WheelDateTimePicker`).
-5. «روش پرداخت» (payment method): «نقدی» (cash, default), «کارت» (card), «انتقال بانکی» (bank transfer), «چک» (cheque), «سایر» (other).
+5. «روش پرداخت» (payment method): closed M1 method list (`cash`, `card_on_pos`, `card_to_card`, `bank_transfer`, `cheque`, `online_gateway`, `marketplace`, `wallet`, `other`; legacy `/api/v1/expenses/:id/payments` maps `card` / `transfer`).
 6. Optional «شماره پیگیری» (reference) and «توضیح پرداخت» (note).
 7. Tap «ثبت پرداخت» with the amount shown. On success the sheet closes and the ledger, the detail and the list refresh.
 8. To void: tap «برگشت پرداخت» on a payment row. The sheet «ابطال پرداخت» (Void this payment) shows the payment's date and amount and a required «دلیل ابطال» (reason).
@@ -41,7 +41,7 @@ Record money I paid against a purchase, or void a payment I entered by mistake.
   - anything else: «ثبت پرداخت انجام نشد.»
 - **Void error (sheet stays open):** already voided: «این پرداخت قبلاً ابطال شده است.»; not voidable: «این پرداخت قابل ابطال نیست؛ تاریخچه را دوباره ببینید.»; anything else: «ابطال پرداخت انجام نشد.»
 - **Fully paid:** the «ثبت پرداخت» footer is hidden. The progress bar shows «کامل پرداخت شده» (Fully paid).
-- **No permission:** no «ثبت پرداخت» footer and no void action. The ledger still shows.
+- **No permission:** no «ثبت پرداخت» footer without `finance.payments.record`; no void action without `finance.payments.void`. The ledger still shows.
 
 ## Rules
 - A payment is a whole «تومان» amount, above zero and at most the remaining amount. The submit button stays disabled otherwise.
@@ -60,7 +60,7 @@ Record money I paid against a purchase, or void a payment I entered by mistake.
 - Given the server answers 409 on submit at 390, then the sheet stays open with «پرداخت ثبت نشد؛ مانده خرید به‌روز شد. ...».
 - Given a 2-character void reason at 390, then the «برگشت پرداخت» button stays disabled. With 3 characters it enables.
 - Given a voided payment at 390, then its amount is struck through, the row shows «باطل‌شده» and «دلیل ابطال: ...», and no void button shows on it.
-- Given an account without `expenses.payments.record`, when it opens an expense with remaining above zero at 1440, then there is no «ثبت پرداخت» footer and no void button.
+- Given an account without `finance.payments.record` or `finance.payments.void`, when it opens an expense with remaining above zero at 1440, then there is no «ثبت پرداخت» footer and no void button.
 
 ## Screens
 - `/finance/expenses` with the detail sheet open, at 390, 768, 1440
@@ -68,4 +68,4 @@ Record money I paid against a purchase, or void a payment I entered by mistake.
 - Storybook: `components-expensedetaildialog--partial-expense`, `components-pricevalue--amounts-and-progress`
 
 ## Open questions
-- The record sheet has no account check. An expense without an account can take a payment here. `payment_account_required` is defined in `apps/api/internal/platform/apierr/codes_expenses.go` but no raise site was found. Confirm the rule.
+- Resolved in M1 (`#494`, D: 2026-12-01): every standalone payment requires an active `money_account_id` within the writer's permitted site (org-wide accounts require an org-level permission).
