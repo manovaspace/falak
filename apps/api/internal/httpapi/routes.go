@@ -209,6 +209,11 @@ func RegisterIdentity(app *fiber.App, dependencies RouteDependencies) {
 		Branding:          brandingProvider(dependencies.Branding),
 		DemoLogin:         dependencies.DemoLoginAccounts,
 	}.Register(v1)
+	var partyLinker identity.PartyLinker
+	if dependencies.PartyStore != nil {
+		partyLinker = partyLinkerAdapter{store: dependencies.PartyStore}
+	}
+	offboardingPorts := newOffboardingPorts(dependencies)
 	repository := identity.Repository{
 		Store:             dependencies.AccessStore,
 		Modules:           moduleLister(dependencies.Entitlements),
@@ -217,17 +222,17 @@ func RegisterIdentity(app *fiber.App, dependencies RouteDependencies) {
 		Sites:             siteValidator{store: dependencies.StructureStore},
 		ScopeContainment:  NewScopeContainmentPort(structure.NewPort(dependencies.StructureStore, dependencies.InventoryStore)),
 		Notifier:          NewAccessRequestNotifierPort(dependencies.NotificationStore),
+		Parties:           partyLinker,
+		Offboarding:       offboardingPorts,
+		Authorizer:        auth.Authorizer,
 		Evaluator:         auth.Evaluator,
 	}
 	identity.RegisterIAM(v1, auth, repository)
-	var partyLinker identity.PartyLinker
-	if dependencies.PartyStore != nil {
-		partyLinker = partyLinkerAdapter{store: dependencies.PartyStore}
-	}
 	identity.MembersHandler{
 		GatewayURL: dependencies.AuthGateway, Client: dependencies.HTTPClient,
 		Store: dependencies.AccessStore, Parties: partyLinker,
 		Locations: repository.Locations, Sites: repository.Sites, ScopeContainment: repository.ScopeContainment,
+		Offboarding:       offboardingPorts,
 		TenantURLTemplate: dependencies.TenantURLTemplate,
 	}.Register(v1, auth)
 	identity.InvitesHandler{

@@ -15,19 +15,22 @@ import (
 
 // Audit actions are aliases of the stable names in the shared audit package.
 const (
-	AuditActionRoleCreated        = iamaudit.ActionRoleCreated
-	AuditActionRoleUpdated        = iamaudit.ActionRoleUpdated
-	AuditActionRoleDeleted        = iamaudit.ActionRoleDeleted
-	AuditActionAssignmentGranted  = iamaudit.ActionAssignmentGranted
-	AuditActionAssignmentUpdated  = iamaudit.ActionAssignmentUpdated
-	AuditActionAssignmentRevoked  = iamaudit.ActionAssignmentRevoked
-	AuditActionAssignmentReplaced = iamaudit.ActionAssignmentReplaced
-	AuditActionAssignmentExpired  = iamaudit.ActionAssignmentExpired
-	AuditActionSubjectFirstSeen   = iamaudit.ActionSubjectFirstSeen
-	AuditActionModuleEnabled      = iamaudit.ActionModuleEnabled
-	AuditActionModuleDisabled     = iamaudit.ActionModuleDisabled
-	AuditActionOrgProvisioned     = iamaudit.ActionOrgProvisioned
-	AuditActionAssignmentsRemoved = iamaudit.ActionAssignmentsRemoved
+	AuditActionRoleCreated         = iamaudit.ActionRoleCreated
+	AuditActionRoleUpdated         = iamaudit.ActionRoleUpdated
+	AuditActionRoleDeleted         = iamaudit.ActionRoleDeleted
+	AuditActionAssignmentGranted   = iamaudit.ActionAssignmentGranted
+	AuditActionAssignmentUpdated   = iamaudit.ActionAssignmentUpdated
+	AuditActionAssignmentRevoked   = iamaudit.ActionAssignmentRevoked
+	AuditActionAssignmentReplaced  = iamaudit.ActionAssignmentReplaced
+	AuditActionAssignmentExpired   = iamaudit.ActionAssignmentExpired
+	AuditActionSubjectFirstSeen    = iamaudit.ActionSubjectFirstSeen
+	AuditActionModuleEnabled       = iamaudit.ActionModuleEnabled
+	AuditActionModuleDisabled      = iamaudit.ActionModuleDisabled
+	AuditActionOrgProvisioned      = iamaudit.ActionOrgProvisioned
+	AuditActionAssignmentsRemoved  = iamaudit.ActionAssignmentsRemoved
+	AuditActionMemberSuspended     = iamaudit.ActionMemberSuspended
+	AuditActionMemberRemoved       = iamaudit.ActionMemberRemoved
+	AuditActionOffboardingHandover = iamaudit.ActionOffboardingHandover
 )
 
 // Audit actors that are not a signed-in subject.

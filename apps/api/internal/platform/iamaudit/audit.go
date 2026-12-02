@@ -16,20 +16,23 @@ import (
 // Audit actions are stable identifiers the audit API filters on. They name the
 // access change, not the HTTP route that produced it.
 const (
-	ActionRoleCreated        = "role.created"
-	ActionRoleUpdated        = "role.updated"
-	ActionRoleDeleted        = "role.deleted"
-	ActionAssignmentGranted  = "assignment.granted"
-	ActionAssignmentUpdated  = "assignment.updated"
-	ActionAssignmentRevoked  = "assignment.revoked"
-	ActionAssignmentReplaced = "assignment.replaced"
-	ActionAssignmentExpired  = "assignment.expired"
-	ActionSubjectFirstSeen   = "subject.first_seen"
-	ActionModuleEnabled      = "module.enabled"
-	ActionModuleDisabled     = "module.disabled"
-	ActionOrgProvisioned     = "org.provisioned"
-	ActionAssignmentsRemoved = "assignments.removed"
-	ActionAccessRequested    = "access.requested"
+	ActionRoleCreated         = "role.created"
+	ActionRoleUpdated         = "role.updated"
+	ActionRoleDeleted         = "role.deleted"
+	ActionAssignmentGranted   = "assignment.granted"
+	ActionAssignmentUpdated   = "assignment.updated"
+	ActionAssignmentRevoked   = "assignment.revoked"
+	ActionAssignmentReplaced  = "assignment.replaced"
+	ActionAssignmentExpired   = "assignment.expired"
+	ActionSubjectFirstSeen    = "subject.first_seen"
+	ActionModuleEnabled       = "module.enabled"
+	ActionModuleDisabled      = "module.disabled"
+	ActionOrgProvisioned      = "org.provisioned"
+	ActionAssignmentsRemoved  = "assignments.removed"
+	ActionAccessRequested     = "access.requested"
+	ActionMemberSuspended     = "member.suspended"
+	ActionMemberRemoved       = "member.removed"
+	ActionOffboardingHandover = "member.offboarding_handover"
 )
 
 // ActionSubscriptionChanged names a plan subscription change for an organization.
