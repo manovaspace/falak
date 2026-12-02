@@ -119,25 +119,12 @@ func canUnmaskMoneyAccountIdentifiers(c fiber.Ctx) bool {
 	return identity.HasPermission(c, identity.PermPartiesSensitiveRead)
 }
 
-func maskOptionalLast4(value *string) *string {
-	if value == nil {
-		return nil
-	}
-	trimmed := strings.TrimSpace(*value)
-	if trimmed == "" {
-		empty := ""
-		return &empty
-	}
-	masked, _ := revisions.MaskValue(trimmed, revisions.MaskLast4).(string)
-	return &masked
-}
-
 func maskMoneyAccount(acc MoneyAccount, unmasked bool) MoneyAccount {
 	if unmasked {
 		return acc
 	}
-	acc.CardNumber = maskOptionalLast4(acc.CardNumber)
-	acc.IBAN = maskOptionalLast4(acc.IBAN)
+	acc.CardNumber = revisions.MaskLast4Optional(acc.CardNumber)
+	acc.IBAN = revisions.MaskLast4Optional(acc.IBAN)
 	return acc
 }
 

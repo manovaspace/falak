@@ -91,6 +91,7 @@ type Expense struct {
 	VoidedBySubject          *string        `json:"voided_by_subject,omitempty"`
 	VoidReason               *string        `json:"void_reason,omitempty"`
 	AllowedActions           []string       `json:"allowed_actions"`
+	sourceModule             string
 	hasEntryLevelAllocations bool
 }
 
@@ -424,7 +425,7 @@ func (h Handler) create(c fiber.Ctx) error {
 	}
 	created.CategoryNameFA, created.CategoryNameEN = categoryNameFA, categoryNameEN
 	created.CurrencyLabel = "Rial"
-	return c.Status(201).JSON(h.populateExpenseAllowedActions(c, created))
+	return c.Status(201).JSON(maskExpenseForCaller(c, h.populateExpenseAllowedActions(c, created)))
 }
 
 func (h Handler) list(c fiber.Ctx) error {
@@ -463,7 +464,7 @@ func (h Handler) list(c fiber.Ctx) error {
 	if err != nil {
 		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to list expenses")
 	}
-	items = h.populateExpensesAllowedActions(c, items)
+	items = maskExpensesForCaller(c, h.populateExpensesAllowedActions(c, items))
 	return c.JSON(pagination.Result[Expense]{Items: items, Page: page.Page, PageSize: page.PageSize, Total: total})
 }
 
@@ -838,7 +839,7 @@ func (h Handler) get(c fiber.Ctx) error {
 	if err := requireSiteEntryAccess(c, item.SiteID, item.UploaderSubject, identity.PermFinanceEntriesRead, identity.PermFinanceEntriesReadOwn); err != nil {
 		return err
 	}
-	return c.JSON(h.populateExpenseAllowedActions(c, item))
+	return c.JSON(maskExpenseForCaller(c, h.populateExpenseAllowedActions(c, item)))
 }
 
 func (h Handler) find(c fiber.Ctx) (Expense, *string, error) {
@@ -1146,7 +1147,7 @@ func (h Handler) update(c fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
-	return c.JSON(h.populateExpenseAllowedActions(c, updated))
+	return c.JSON(maskExpenseForCaller(c, h.populateExpenseAllowedActions(c, updated)))
 }
 
 func (h Handler) voidExpense(c fiber.Ctx) error {
@@ -1194,7 +1195,7 @@ func (h Handler) voidExpense(c fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
-	return c.JSON(h.populateExpenseAllowedActions(c, updated))
+	return c.JSON(maskExpenseForCaller(c, h.populateExpenseAllowedActions(c, updated)))
 }
 
 func (h Handler) exportCSV(c fiber.Ctx) error {
@@ -1635,7 +1636,7 @@ func (h Handler) restoreRevision(c fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
-	return c.JSON(h.populateExpenseAllowedActions(c, updated))
+	return c.JSON(maskExpenseForCaller(c, h.populateExpenseAllowedActions(c, updated)))
 }
 
 // checkRestoredEdit applies to a restored snapshot the checks an ordinary edit

@@ -292,7 +292,7 @@ func TestCapabilityManifestPerDefaultRoleTemplate(t *testing.T) {
 				t.Fatalf("assign %s: %v", tc.name, err)
 			}
 			tok := h.sign(t, subject, testutil.OrgID)
-			manifest, rawMap, headerVer := h.getCapabilities(t, tok)
+			manifest, _, headerVer := h.getCapabilities(t, tok)
 
 			if manifest.OrgID != testutil.OrgID.String() {
 				t.Fatalf("org_id = %q, want %q", manifest.OrgID, testutil.OrgID.String())
@@ -307,9 +307,9 @@ func TestCapabilityManifestPerDefaultRoleTemplate(t *testing.T) {
 			if !slices.Equal(manifest.Modules, wantModules) {
 				t.Fatalf("modules = %v, want %v", manifest.Modules, wantModules)
 			}
-			fieldsRaw, ok := rawMap["fields"].(map[string]any)
-			if !ok || len(fieldsRaw) != 0 {
-				t.Fatalf("fields = %#v, want empty JSON object {}", rawMap["fields"])
+			wantFields := expectedFieldsForRole(tc.roleKey, wantModules)
+			if !mapsEqual(manifest.Fields, wantFields) {
+				t.Fatalf("fields mismatch for %s:\ngot:  %v\nwant: %v", tc.name, manifest.Fields, wantFields)
 			}
 
 			wantPerms := expectedEffectivePermissions(t, tc.roleKey)
@@ -692,5 +692,154 @@ func TestCapabilityManifestCollapsesContainedLocationsIntoSites(t *testing.T) {
 	}
 	if !slices.Equal(writeCap.Locations, []string{locOutside.String()}) {
 		t.Fatalf("inventory.write locations = %v, want [%s] (covered locInside should be collapsed)", writeCap.Locations, locOutside.String())
+	}
+}
+
+func expectedFieldsForRole(roleKey string, modules []string) map[string]string {
+	hasMod := func(name string) bool {
+		return slices.Contains(modules, name)
+	}
+	var rolePerms []authorization.Permission
+	for _, r := range SystemRoles() {
+		if r.Key == roleKey {
+			rolePerms = r.Permissions
+			break
+		}
+	}
+	hasPerm := func(p authorization.Permission) bool {
+		return slices.Contains(rolePerms, p)
+	}
+	// Resolve implied permissions via catalog (e.g. people.manage -> people.payroll.read).
+	if hasPerm(PermPeopleManage) {
+		rolePerms = append(rolePerms, PermPeoplePayrollRead)
+	}
+
+	out := make(map[string]string)
+	if hasMod("inventory") {
+		state := "hidden"
+		if hasPerm(PermInventoryCostRead) {
+			if hasPerm(PermInventoryCatalogManage) {
+				state = "editable"
+			} else {
+				state = "read_only"
+			}
+		}
+		out["inventory.items.cost"] = state
+		out["inventory.supplier_prices"] = state
+	}
+	// parties is core (always enabled)
+	ncState := "hidden"
+	if hasPerm(PermPartiesRead) {
+		switch {
+		case !hasPerm(PermPartiesSensitiveRead):
+			ncState = "masked"
+		case hasPerm(PermPartiesWrite):
+			ncState = "editable"
+		default:
+			ncState = "read_only"
+		}
+	}
+	out["parties.national_code"] = ncState
+
+	payState := "hidden"
+	if hasPerm(PermPartiesRead) || hasPerm(PermFinanceAccountsRead) {
+		switch {
+		case !hasPerm(PermPartiesSensitiveRead):
+			payState = "masked"
+		case hasPerm(PermPartiesPaymentDetailsManage) || hasPerm(PermFinanceAccountsManage):
+			payState = "editable"
+		default:
+			payState = "read_only"
+		}
+	}
+	out["parties.card_number"] = payState
+	out["parties.iban"] = payState
+
+	if hasMod("people") {
+		state := "hidden"
+		if hasPerm(PermPeoplePayrollRead) {
+			if hasPerm(PermPeopleManage) {
+				state = "editable"
+			} else {
+				state = "read_only"
+			}
+		}
+		out["people.payroll"] = state
+	}
+	if hasMod("finance") {
+		state := "hidden"
+		if hasPerm(PermPeoplePayrollRead) && (hasPerm(PermFinanceEntriesRead) || hasPerm(PermFinanceEntriesReadOwn)) {
+			if hasPerm(PermFinanceEntriesWrite) {
+				state = "editable"
+			} else {
+				state = "read_only"
+			}
+		}
+		out["finance.payroll_entries"] = state
+	}
+	if hasMod("assets") {
+		state := "hidden"
+		if hasPerm(authorization.Permission("assets.cost.read")) {
+			if hasPerm(authorization.Permission("assets.write")) {
+				state = "editable"
+			} else {
+				state = "read_only"
+			}
+		}
+		out["assets.cost"] = state
+	}
+	return out
+}
+
+func mapsEqual(a, b map[string]string) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for k, v := range a {
+		if b[k] != v {
+			return false
+		}
+	}
+	return true
+}
+
+func TestCapabilityManifestFieldsModuleGatingAndVersionBump(t *testing.T) {
+	h := newCapHarness(t, true)
+	ctx := tenancy.WithOrg(context.Background(), testutil.OrgID)
+	if err := h.store.TouchSubject(ctx, "cap-mod-admin"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := h.store.CreateRoleAssignmentEntry(ctx, CreateRoleAssignmentInput{
+		Subject: "cap-mod-admin", Role: string(RoleAdmin), ActorSubject: "fixture",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	tok := h.sign(t, "cap-mod-admin", testutil.OrgID)
+
+	h.modules.set(testutil.OrgID, "finance", "sales")
+	manifest, _, _ := h.getCapabilities(t, tok)
+	if _, ok := manifest.Fields["inventory.items.cost"]; ok {
+		t.Fatalf("inventory.items.cost present when inventory disabled: %v", manifest.Fields)
+	}
+	if _, ok := manifest.Fields["people.payroll"]; ok {
+		t.Fatalf("people.payroll present when people disabled: %v", manifest.Fields)
+	}
+	if manifest.Fields["finance.payroll_entries"] != "hidden" {
+		t.Fatalf("finance.payroll_entries = %q, want hidden when people module disabled", manifest.Fields["finance.payroll_entries"])
+	}
+	if manifest.Fields["parties.national_code"] != "editable" {
+		t.Fatalf("parties.national_code = %q, want editable", manifest.Fields["parties.national_code"])
+	}
+
+	// Verify resolveFieldCapabilities handles assets module when M5 is enabled.
+	enabledWithAssets, switchableWithAssets := buildModuleSets(
+		[]string{"finance", "inventory", "people", "assets"},
+		[]string{"finance", "inventory", "people", "assets"},
+	)
+	fieldsWithAssets := resolveFieldCapabilities(map[string]PermissionCapability{
+		"assets.cost.read": {Scope: "org"},
+	}, enabledWithAssets, switchableWithAssets)
+	if fieldsWithAssets["assets.cost"] != "read_only" {
+		t.Fatalf("assets.cost = %q, want read_only", fieldsWithAssets["assets.cost"])
 	}
 }

@@ -125,17 +125,7 @@ func buildCapabilityManifest(
 		return manifest, nil
 	}
 
-	var enabledSet, switchableSet map[string]bool
-	if enabledModules != nil && len(switchableModules) > 0 {
-		enabledSet = make(map[string]bool, len(modules))
-		for _, m := range modules {
-			enabledSet[m] = true
-		}
-		switchableSet = make(map[string]bool, len(switchableModules))
-		for _, m := range switchableModules {
-			switchableSet[m] = true
-		}
-	}
+	enabledSet, switchableSet := buildModuleSets(enabledModules, switchableModules)
 
 	rolePermsByKey := make(map[string][]authorization.Permission, len(roles))
 	for _, role := range roles {
@@ -197,6 +187,7 @@ func buildCapabilityManifest(
 		}
 	}
 
+	manifest.Fields = resolveFieldCapabilities(manifest.Permissions, enabledSet, switchableSet)
 	manifest.Version = computeManifestVersion(manifest)
 	return manifest, nil
 }
@@ -384,17 +375,7 @@ func resolveManifestFromRoles(
 	if len(roles) == 0 {
 		return manifest
 	}
-	var enabledSet, switchableSet map[string]bool
-	if enabledModules != nil && len(switchableModules) > 0 {
-		enabledSet = make(map[string]bool, len(manifest.Modules))
-		for _, m := range manifest.Modules {
-			enabledSet[m] = true
-		}
-		switchableSet = make(map[string]bool, len(switchableModules))
-		for _, m := range switchableModules {
-			switchableSet[m] = true
-		}
-	}
+	enabledSet, switchableSet := buildModuleSets(enabledModules, switchableModules)
 	specsByKey := registeredSpecsByKey()
 	catalog, _ := NewCatalog()
 	impliesByKey := catalogImpliesMap(catalog)
@@ -411,6 +392,7 @@ func resolveManifestFromRoles(
 			}
 		}
 	}
+	manifest.Fields = resolveFieldCapabilities(manifest.Permissions, enabledSet, switchableSet)
 	manifest.Version = computeManifestVersion(manifest)
 	return manifest
 }
