@@ -29,6 +29,7 @@ const (
 	ActionModuleDisabled     = "module.disabled"
 	ActionOrgProvisioned     = "org.provisioned"
 	ActionAssignmentsRemoved = "assignments.removed"
+	ActionAccessRequested    = "access.requested"
 )
 
 // ActionSubscriptionChanged names a plan subscription change for an organization.

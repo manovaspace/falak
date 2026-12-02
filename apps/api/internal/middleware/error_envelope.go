@@ -15,13 +15,17 @@ import (
 
 // ErrorResponse represents a Goldstein-style standardized API error envelope.
 type ErrorResponse struct {
-	StatusCode int            `json:"statusCode"`
-	Error      string         `json:"error"`
-	Message    string         `json:"message"`
-	RequestID  string         `json:"requestId"`
-	Timestamp  string         `json:"timestamp"`
-	Module     string         `json:"module,omitempty"`
-	Details    map[string]any `json:"details,omitempty"`
+	StatusCode        int            `json:"statusCode"`
+	Error             string         `json:"error"`
+	Message           string         `json:"message"`
+	RequestID         string         `json:"requestId"`
+	Timestamp         string         `json:"timestamp"`
+	Reason            string         `json:"reason,omitempty"`
+	MissingPermission string         `json:"missing_permission,omitempty"`
+	FixableBy         []string       `json:"fixable_by,omitempty"`
+	Module            string         `json:"module,omitempty"`
+	LimitMinorUnits   any            `json:"limit_minor_units,omitempty"`
+	Details           map[string]any `json:"details,omitempty"`
 }
 
 // internalErrorMessage is the only message clients see for an unexpected error.
@@ -67,6 +71,32 @@ func RespondError(c fiber.Ctx, status int, errorCode apierr.Code, message string
 					}
 					continue
 				}
+				if status == fiber.StatusForbidden {
+					switch k {
+					case "reason":
+						if s, ok := v.(string); ok {
+							resp.Reason = s
+						} else if v != nil {
+							resp.Reason = fmt.Sprint(v)
+						}
+						continue
+					case "missing_permission":
+						if s, ok := v.(string); ok {
+							resp.MissingPermission = s
+						} else if v != nil {
+							resp.MissingPermission = fmt.Sprint(v)
+						}
+						continue
+					case "fixable_by":
+						if roles, ok := v.([]string); ok {
+							resp.FixableBy = roles
+						}
+						continue
+					case "limit_minor_units":
+						resp.LimitMinorUnits = v
+						continue
+					}
+				}
 				if k == "details" {
 					if dMap, ok := v.(map[string]any); ok {
 						for dk, dv := range dMap {
@@ -98,14 +128,111 @@ func RespondError(c fiber.Ctx, status int, errorCode apierr.Code, message string
 		}
 	}
 
+	if status == fiber.StatusForbidden {
+		applyForbiddenDefaults(&resp, errorCode)
+	}
+
 	return c.Status(status).JSON(resp)
+}
+
+func applyForbiddenDefaults(resp *ErrorResponse, code apierr.Code) {
+	var defaultReason string
+	var defaultFixable []string
+	switch code {
+	case apierr.ModuleNotEnabled:
+		defaultReason = "module_not_enabled"
+		defaultFixable = []string{"owner"}
+	case apierr.PeriodClosed:
+		defaultReason = "period_closed"
+		defaultFixable = []string{"owner", "admin", "accountant"}
+	case apierr.MembershipSuspended:
+		defaultReason = "member_suspended"
+		defaultFixable = []string{"owner", "admin"}
+	case apierr.AmountLimitExceeded:
+		defaultReason = "amount_limit_exceeded"
+		defaultFixable = []string{"owner", "admin"}
+	case apierr.MembershipRemoved:
+		defaultReason = "membership_removed"
+		defaultFixable = []string{"owner", "admin"}
+	case apierr.OrgNotProvisioned:
+		defaultReason = "org_not_provisioned"
+	case apierr.OrgSuspended:
+		defaultReason = "org_suspended"
+	case apierr.SubscriptionSuspended:
+		defaultReason = "subscription_suspended"
+		defaultFixable = []string{"owner"}
+	case apierr.SubscriptionExpired:
+		defaultReason = "subscription_expired"
+		defaultFixable = []string{"owner"}
+	case apierr.WorkspaceFull:
+		defaultReason = "workspace_full"
+		defaultFixable = []string{"owner"}
+	case apierr.RoleEscalation, apierr.AccountRenameForbidden:
+		defaultReason = "forbidden"
+		defaultFixable = []string{"owner"}
+	case apierr.AccessNotAssigned, apierr.Forbidden, apierr.PermissionRequired:
+		defaultReason = "forbidden"
+		defaultFixable = []string{"owner", "admin"}
+	default:
+		defaultReason = string(code)
+	}
+	if resp.Reason == "" {
+		resp.Reason = defaultReason
+	}
+	if len(resp.FixableBy) == 0 && len(defaultFixable) > 0 {
+		resp.FixableBy = defaultFixable
+	}
+	resp.FixableBy = filterOutDeveloper(resp.FixableBy)
+}
+
+func filterOutDeveloper(roles []string) []string {
+	if len(roles) == 0 {
+		return nil
+	}
+	out := make([]string, 0, len(roles))
+	for _, r := range roles {
+		if r == "" || r == "developer" {
+			continue
+		}
+		out = append(out, r)
+	}
+	if len(out) == 0 {
+		return nil
+	}
+	return out
+}
+
+func renderFailure(c fiber.Ctx, failure *apierr.Failure) error {
+	if failure.Status != fiber.StatusForbidden && failure.Module == "" {
+		return RespondError(c, failure.Status, failure.Code, failure.Message)
+	}
+	extra := fiber.Map{}
+	if failure.Module != "" {
+		extra["module"] = failure.Module
+	}
+	if failure.Reason != "" {
+		extra["reason"] = failure.Reason
+	}
+	if failure.MissingPermission != "" {
+		extra["missing_permission"] = failure.MissingPermission
+	}
+	if len(failure.FixableBy) > 0 {
+		extra["fixable_by"] = failure.FixableBy
+	}
+	if failure.LimitMinorUnits != nil {
+		extra["limit_minor_units"] = failure.LimitMinorUnits
+	}
+	if len(extra) == 0 {
+		return RespondError(c, failure.Status, failure.Code, failure.Message)
+	}
+	return RespondError(c, failure.Status, failure.Code, failure.Message, extra)
 }
 
 // ErrorHandler is the global Go Fiber error handler middleware.
 func ErrorHandler(c fiber.Ctx, err error) error {
 	var failure *apierr.Failure
 	if errors.As(err, &failure) {
-		return RespondError(c, failure.Status, failure.Code, failure.Message)
+		return renderFailure(c, failure)
 	}
 	status := fiber.StatusInternalServerError
 	code := apierr.InternalError
@@ -144,7 +271,7 @@ type Failure = apierr.Failure
 func RespondFailure(c fiber.Ctx, err error) error {
 	var failure *Failure
 	if errors.As(err, &failure) {
-		return RespondError(c, failure.Status, failure.Code, failure.Message)
+		return renderFailure(c, failure)
 	}
 	return err
 }

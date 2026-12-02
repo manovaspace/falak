@@ -335,12 +335,12 @@ func requireSitePermission(c fiber.Ctx, siteID *uuid.UUID, perm authorization.Pe
 	}
 	if siteID != nil && *siteID != uuid.Nil {
 		if !identity.HasPermissionOn(c, perm, identity.SiteScope(siteID.String())) {
-			return apierr.New(fiber.StatusForbidden, apierr.Forbidden, "insufficient permission")
+			return identity.ForbiddenError(c, perm, identity.SiteScope(siteID.String()))
 		}
 		return nil
 	}
 	if !identity.HasPermission(c, perm) {
-		return apierr.New(fiber.StatusForbidden, apierr.Forbidden, "insufficient permission")
+		return identity.ForbiddenError(c, perm)
 	}
 	return nil
 }

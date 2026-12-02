@@ -199,6 +199,7 @@ func RegisterIdentity(app *fiber.App, dependencies RouteDependencies) {
 		Locations:         locationValidator{store: dependencies.InventoryStore},
 		Sites:             siteValidator{store: dependencies.StructureStore},
 		ScopeContainment:  NewScopeContainmentPort(structure.NewPort(dependencies.StructureStore, dependencies.InventoryStore)),
+		Notifier:          NewAccessRequestNotifierPort(dependencies.NotificationStore),
 		Evaluator:         dependencies.Authenticator.Evaluator,
 	}
 	identity.RegisterIAM(v1, dependencies.Authenticator, repository)
@@ -489,6 +490,45 @@ func RegisterNotifications(app *fiber.App, dependencies RouteDependencies) {
 		Store: dependencies.NotificationStore,
 		Auth:  dependencies.Authenticator,
 	}.RegisterRoutes(v1)
+}
+
+type accessRequestNotifierPort struct{ port notifications.Port }
+
+// NewAccessRequestNotifierPort adapts notifications.Port to
+// identity.AccessRequestNotifier without coupling identity to notifications
+// SQL (ADR-052).
+func NewAccessRequestNotifierPort(port notifications.Port) identity.AccessRequestNotifier {
+	if port == nil {
+		return nil
+	}
+	return accessRequestNotifierPort{port: port}
+}
+
+func (p accessRequestNotifierPort) NotifyAccessRequest(ctx context.Context, input identity.AccessRequestNotification) error {
+	if len(input.RecipientSubjects) == 0 {
+		return nil
+	}
+	params := map[string]any{
+		"request_id":        input.Request.ID.String(),
+		"requester_subject": input.Request.Subject,
+		"permission":        input.Request.Permission,
+	}
+	if input.Request.Scope != nil {
+		params["scope_type"] = input.Request.Scope.Type
+		params["scope_id"] = input.Request.Scope.ID
+	}
+	if input.Request.Note != "" {
+		params["note"] = input.Request.Note
+	}
+	dedupKey := "access_request:" + input.Request.ID.String()
+	_, err := p.port.Notify(ctx, notifications.CreateInput{
+		RecipientSubjects: input.RecipientSubjects,
+		Kind:              "access_request",
+		TitleKey:          "notifications.access_request.requested",
+		Params:            params,
+		DedupKey:          &dedupKey,
+	})
+	return err
 }
 
 type discrepancyNotifierPort struct{ port notifications.Port }
