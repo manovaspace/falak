@@ -103,6 +103,7 @@ type Entry struct {
 	VoidedAt             *time.Time        `json:"voided_at,omitempty"`
 	VoidedBySubject      *string           `json:"voided_by_subject,omitempty"`
 	VoidReason           *string           `json:"void_reason,omitempty"`
+	AllowedActions       []string          `json:"allowed_actions"`
 
 	fromAccountSiteID *string
 	toAccountSiteID   *string
@@ -227,6 +228,7 @@ func (h Handler) listEntries(c fiber.Ctx) error {
 	if err != nil {
 		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to list entries")
 	}
+	items = h.populateEntriesAllowedActions(c, items)
 	return c.JSON(pagination.Result[Entry]{Items: items, Page: page.Page, PageSize: page.PageSize, Total: total})
 }
 
@@ -277,7 +279,7 @@ func (h Handler) getEntry(c fiber.Ctx) error {
 	if err := requireEntryReadAccess(c, item); err != nil {
 		return err
 	}
-	return c.JSON(item)
+	return c.JSON(h.populateEntryAllowedActions(c, item))
 }
 
 func (h Handler) createEntry(c fiber.Ctx) error {
@@ -475,7 +477,7 @@ func (h Handler) createEntry(c fiber.Ctx) error {
 	if err != nil {
 		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to load created entry")
 	}
-	return c.Status(fiber.StatusCreated).JSON(created)
+	return c.Status(fiber.StatusCreated).JSON(h.populateEntryAllowedActions(c, created))
 }
 
 func (h Handler) createTransfer(c fiber.Ctx) error {
@@ -567,7 +569,7 @@ func (h Handler) createTransfer(c fiber.Ctx) error {
 	if err != nil {
 		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to load created transfer")
 	}
-	return c.Status(fiber.StatusCreated).JSON(created)
+	return c.Status(fiber.StatusCreated).JSON(h.populateEntryAllowedActions(c, created))
 }
 
 func (h Handler) updateEntry(c fiber.Ctx) error {
@@ -743,7 +745,7 @@ func (h Handler) updateEntry(c fiber.Ctx) error {
 		if err != nil {
 			return err
 		}
-		return c.JSON(updated)
+		return c.JSON(h.populateEntryAllowedActions(c, updated))
 	}
 
 	// Standard in/out entry update.
@@ -988,7 +990,7 @@ func (h Handler) updateEntry(c fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
-	return c.JSON(updated)
+	return c.JSON(h.populateEntryAllowedActions(c, updated))
 }
 
 func (h Handler) voidEntry(c fiber.Ctx) error {
@@ -1018,23 +1020,8 @@ func (h Handler) voidEntry(c fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
-	if current.Type == EntryTypeTransfer {
-		if err := requireSitePermission(c, current.fromAccountSiteID, identity.PermFinanceEntriesVoid); err != nil {
-			return err
-		}
-		if err := requireSitePermission(c, current.toAccountSiteID, identity.PermFinanceEntriesVoid); err != nil {
-			return err
-		}
-		if err := requireSitePermission(c, current.fromAccountSiteID, identity.PermFinanceTransfersRecord); err != nil {
-			return err
-		}
-		if err := requireSitePermission(c, current.toAccountSiteID, identity.PermFinanceTransfersRecord); err != nil {
-			return err
-		}
-	} else {
-		if err := requireSitePermission(c, current.SiteID, identity.PermFinanceEntriesVoid); err != nil {
-			return err
-		}
+	if err := requireVoidEntryPermissions(c, current); err != nil {
+		return err
 	}
 	if current.RecordStatus == "void" {
 		return apierr.New(fiber.StatusConflict, apierr.ExpenseVoided, ErrExpenseVoided.Error())
@@ -1051,7 +1038,7 @@ func (h Handler) voidEntry(c fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
-	return c.JSON(updated)
+	return c.JSON(h.populateEntryAllowedActions(c, updated))
 }
 
 func (h Handler) requireTransferAccount(c fiber.Ctx, id uuid.UUID) (MoneyAccount, error) {

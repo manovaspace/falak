@@ -252,7 +252,7 @@ func (h Handler) listMoneyAccounts(c fiber.Ctx) error {
 	if err != nil {
 		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to list money accounts")
 	}
-	return c.JSON(maskMoneyAccounts(list, canUnmaskMoneyAccountIdentifiers(c)))
+	return c.JSON(h.populateMoneyAccountsAllowedActions(c, maskMoneyAccounts(list, canUnmaskMoneyAccountIdentifiers(c))))
 }
 
 func (h Handler) getMoneyAccount(c fiber.Ctx) error {
@@ -272,7 +272,7 @@ func (h Handler) getMoneyAccount(c fiber.Ctx) error {
 		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to derive money account balance")
 	}
 	account.BalanceMinorUnits = bal
-	return c.JSON(maskMoneyAccount(account, canUnmaskMoneyAccountIdentifiers(c)))
+	return c.JSON(h.populateMoneyAccountAllowedActions(c, maskMoneyAccount(account, canUnmaskMoneyAccountIdentifiers(c))))
 }
 
 func (h Handler) createMoneyAccount(c fiber.Ctx) error {
@@ -365,7 +365,7 @@ func (h Handler) createMoneyAccount(c fiber.Ctx) error {
 	if err != nil {
 		return mapMoneyAccountStoreError(err, "unable to create money account")
 	}
-	return c.Status(fiber.StatusCreated).JSON(maskMoneyAccount(created, canUnmaskMoneyAccountIdentifiers(c)))
+	return c.Status(fiber.StatusCreated).JSON(h.populateMoneyAccountAllowedActions(c, maskMoneyAccount(created, canUnmaskMoneyAccountIdentifiers(c))))
 }
 
 func (h Handler) updateMoneyAccount(c fiber.Ctx) error {
@@ -411,7 +411,7 @@ func (h Handler) updateMoneyAccount(c fiber.Ctx) error {
 	if err != nil {
 		return mapMoneyAccountStoreError(err, "unable to update money account")
 	}
-	return c.JSON(maskMoneyAccount(updated, canUnmaskMoneyAccountIdentifiers(c)))
+	return c.JSON(h.populateMoneyAccountAllowedActions(c, maskMoneyAccount(updated, canUnmaskMoneyAccountIdentifiers(c))))
 }
 
 func parseMoneyAccountPatch(req moneyAccountPatchRequest) (MoneyAccountPatch, error) {

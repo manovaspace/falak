@@ -319,7 +319,7 @@ func (h Handler) recordFinancePayment(c fiber.Ctx) error {
 	if err != nil {
 		return paymentError(err, "unable to save payment")
 	}
-	return c.Status(fiber.StatusCreated).JSON(created)
+	return c.Status(fiber.StatusCreated).JSON(h.populateFinancePaymentAllowedActions(c, created))
 }
 
 func (h Handler) spreadFinancePayment(c fiber.Ctx) error {
@@ -432,7 +432,7 @@ func (h Handler) allocateFinancePayment(c fiber.Ctx) error {
 	if err != nil {
 		return paymentError(err, "unable to allocate payment")
 	}
-	return c.JSON(updated)
+	return c.JSON(h.populateFinancePaymentAllowedActions(c, updated))
 }
 
 func (h Handler) voidFinancePayment(c fiber.Ctx) error {
@@ -455,26 +455,15 @@ func (h Handler) voidFinancePayment(c fiber.Ctx) error {
 	if err != nil {
 		return paymentError(err, "unable to load payment")
 	}
-	if err := requireSitePermission(c, existing.SiteID, identity.PermFinancePaymentsVoid); err != nil {
+	if err := requireVoidFinancePaymentPermissions(c, h, existing); err != nil {
 		return err
-	}
-	if len(existing.Allocations) > 0 {
-		entryIDs := make([]uuid.UUID, 0, len(existing.Allocations))
-		for _, a := range existing.Allocations {
-			if id, parseErr := uuid.Parse(a.EntryID); parseErr == nil {
-				entryIDs = append(entryIDs, id)
-			}
-		}
-		if err := h.requireEntrySitesPermission(c, entryIDs, identity.PermFinancePaymentsVoid); err != nil {
-			return err
-		}
 	}
 
 	voided, err := h.Store.VoidFinancePayment(c.Context(), paymentID, identity.Subject(c), reason)
 	if err != nil {
 		return paymentError(err, "unable to void payment")
 	}
-	return c.JSON(voided)
+	return c.JSON(h.populateFinancePaymentAllowedActions(c, voided))
 }
 
 func (h Handler) listFinancePayments(c fiber.Ctx) error {
@@ -562,6 +551,7 @@ func (h Handler) listFinancePayments(c fiber.Ctx) error {
 	if err != nil {
 		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to list payments")
 	}
+	items = h.populateFinancePaymentsAllowedActions(c, items)
 	return c.JSON(pagination.Result[FinancePayment]{
 		Items:    items,
 		Total:    total,
@@ -582,7 +572,7 @@ func (h Handler) getFinancePayment(c fiber.Ctx) error {
 	if err := requireSitePermission(c, item.SiteID, identity.PermFinanceEntriesRead); err != nil {
 		return err
 	}
-	return c.JSON(item)
+	return c.JSON(h.populateFinancePaymentAllowedActions(c, item))
 }
 
 func parseAllocationItems(raw []paymentAllocationRequestItem) ([]Allocation, error) {

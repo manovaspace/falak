@@ -121,10 +121,8 @@ func (h Handler) overrideEntryValuation(c fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
-	for _, siteID := range entryOverrideSites(current) {
-		if err := requireSitePermission(c, siteID, identity.PermFinanceRatesOverride); err != nil {
-			return err
-		}
+	if err := requireOverrideEntryRatePermissions(c, current); err != nil {
+		return err
 	}
 	if current.RecordStatus == "void" {
 		return apierr.New(fiber.StatusConflict, apierr.ExpenseVoided, ErrExpenseVoided.Error())
