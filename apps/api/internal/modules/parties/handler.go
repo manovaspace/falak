@@ -76,7 +76,7 @@ func (h Handler) list(c fiber.Ctx) error {
 	if err != nil {
 		return partyError(err)
 	}
-	items = MaskParties(items, canUnmaskSensitiveFiber(c))
+	items = h.populatePartiesAllowedActions(c, MaskParties(items, canUnmaskSensitiveFiber(c)))
 	return c.JSON(pagination.Result[Party]{
 		Items:    items,
 		Page:     filter.Page,
@@ -167,7 +167,7 @@ func (h Handler) get(c fiber.Ctx) error {
 		}
 		party.Engagements = filtered
 	}
-	return c.JSON(MaskParty(party, canUnmaskSensitiveFiber(c)))
+	return c.JSON(h.populatePartyAllowedActions(c, MaskParty(party, canUnmaskSensitiveFiber(c))))
 }
 
 func (h Handler) create(c fiber.Ctx) error {
@@ -188,7 +188,7 @@ func (h Handler) create(c fiber.Ctx) error {
 	if err != nil {
 		return partyError(err)
 	}
-	return c.Status(fiber.StatusCreated).JSON(MaskParty(created, canUnmaskSensitiveFiber(c)))
+	return c.Status(fiber.StatusCreated).JSON(h.populatePartyAllowedActions(c, MaskParty(created, canUnmaskSensitiveFiber(c))))
 }
 
 func (h Handler) update(c fiber.Ctx) error {
@@ -213,7 +213,7 @@ func (h Handler) update(c fiber.Ctx) error {
 	if err != nil {
 		return partyError(err)
 	}
-	return c.JSON(MaskParty(updated, canUnmaskSensitiveFiber(c)))
+	return c.JSON(h.populatePartyAllowedActions(c, MaskParty(updated, canUnmaskSensitiveFiber(c))))
 }
 
 func (h Handler) linkMember(c fiber.Ctx) error {
@@ -234,7 +234,7 @@ func (h Handler) linkMember(c fiber.Ctx) error {
 	if err != nil {
 		return partyError(err)
 	}
-	return c.JSON(MaskParty(linked, canUnmaskSensitiveFiber(c)))
+	return c.JSON(h.populatePartyAllowedActions(c, MaskParty(linked, canUnmaskSensitiveFiber(c))))
 }
 
 func (h Handler) merge(c fiber.Ctx) error {
@@ -254,7 +254,7 @@ func (h Handler) merge(c fiber.Ctx) error {
 	if err != nil {
 		return partyError(err)
 	}
-	return c.JSON(MaskParty(merged, canUnmaskSensitiveFiber(c)))
+	return c.JSON(h.populatePartyAllowedActions(c, MaskParty(merged, canUnmaskSensitiveFiber(c))))
 }
 
 func (h Handler) addRole(c fiber.Ctx) error {

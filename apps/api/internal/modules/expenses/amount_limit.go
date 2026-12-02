@@ -112,13 +112,7 @@ func requireEntryWriteAmountLimit(c fiber.Ctx, siteID *string, ownerSubject stri
 }
 
 func requireEntryWriteAmountLimitScopes(c fiber.Ctx, scopes []authorization.Scope, ownerSubject string, isCreate bool, minorUnits string) error {
-	perm := identity.PermFinanceEntriesWrite
-	if isCreate || (ownerSubject != "" && ownerSubject == identity.Subject(c)) {
-		// PermFinanceEntriesWrite implies PermFinanceEntriesWriteOwn, so checking
-		// WriteOwn resolves the maximum limit across both Write and WriteOwn grants.
-		perm = identity.PermFinanceEntriesWriteOwn
-	}
-	return requireAmountLimitScopes(c, scopes, perm, minorUnits)
+	return requireAmountLimitScopes(c, scopes, entryWriteLimitPerm(c, ownerSubject, isCreate), minorUnits)
 }
 
 func requireImmediatePaymentAmountLimit(c fiber.Ctx, siteID *string, minorUnits string) error {

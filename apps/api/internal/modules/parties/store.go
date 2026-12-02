@@ -106,6 +106,7 @@ type Party struct {
 	Engagements    []Engagement      `json:"engagements,omitempty"`
 	CreatedAt      time.Time         `json:"created_at"`
 	UpdatedAt      time.Time         `json:"updated_at"`
+	AllowedActions []string          `json:"allowed_actions"`
 }
 
 // PartyRoleRecord is one relationship role held by a party.

@@ -192,6 +192,15 @@ func (s *PostgresStore) isPeriodClosed(ctx context.Context, orgID uuid.UUID, at 
 	return nil
 }
 
+// IsPeriodClosed reports whether at falls inside a closed fiscal period for the
+// context organization.
+func (s *PostgresStore) IsPeriodClosed(ctx context.Context, at time.Time) (bool, error) {
+	if s.periods == nil {
+		return false, nil
+	}
+	return s.periods.IsPeriodClosed(ctx, tenancy.MustOrg(ctx), at)
+}
+
 func (s *PostgresStore) repostTx(ctx context.Context, tx *sql.Tx, event LedgerRepostEvent) error {
 	if s.reposter == nil {
 		return nil

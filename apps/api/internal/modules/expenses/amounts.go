@@ -37,6 +37,7 @@ type Payment struct {
 	VoidedBySubject   *string     `json:"voided_by_subject,omitempty"`
 	VoidReason        *string     `json:"void_reason,omitempty"`
 	Valuations        []Valuation `json:"valuations"`
+	AllowedActions    []string    `json:"allowed_actions"`
 	// RequestHash is the stored paymentRequestHash, read only to compare a replay.
 	// It is never serialized.
 	RequestHash string `json:"-"`
