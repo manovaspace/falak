@@ -96,6 +96,24 @@ func (q *Queries) CountActiveAttachmentsByOwner(ctx context.Context, arg CountAc
 	return column_1, err
 }
 
+const countReconciliationsByAccount = `-- name: CountReconciliationsByAccount :one
+SELECT count(*)::int
+FROM expenses.reconciliations
+WHERE org_id = $1 AND money_account_id = $2
+`
+
+type CountReconciliationsByAccountParams struct {
+	OrgID          uuid.UUID
+	MoneyAccountID uuid.UUID
+}
+
+func (q *Queries) CountReconciliationsByAccount(ctx context.Context, arg CountReconciliationsByAccountParams) (int32, error) {
+	row := q.db.QueryRowContext(ctx, countReconciliationsByAccount, arg.OrgID, arg.MoneyAccountID)
+	var column_1 int32
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const expenseCategoryActive = `-- name: ExpenseCategoryActive :one
 SELECT is_active FROM expenses.expense_categories WHERE org_id=$1 AND id=$2
 `
@@ -1041,6 +1059,67 @@ func (q *Queries) InsertProvider(ctx context.Context, arg InsertProviderParams) 
 	return i, err
 }
 
+const insertReconciliation = `-- name: InsertReconciliation :one
+INSERT INTO expenses.reconciliations (
+  id, org_id, money_account_id, counted_balance_minor, system_balance_minor,
+  difference_minor, reason, reconciled_at, reconciled_by_subject,
+  resulting_entry_id, discrepancy_id
+) VALUES (
+  $1, $2, $3, $4, $5,
+  $6, $7, $8, $9,
+  $10, $11
+)
+RETURNING id, org_id, money_account_id, counted_balance_minor, system_balance_minor,
+          difference_minor, reason, reconciled_at, reconciled_by_subject,
+          resulting_entry_id, discrepancy_id, created_at
+`
+
+type InsertReconciliationParams struct {
+	ID                  uuid.UUID
+	OrgID               uuid.UUID
+	MoneyAccountID      uuid.UUID
+	CountedBalanceMinor int64
+	SystemBalanceMinor  int64
+	DifferenceMinor     int64
+	Reason              sql.NullString
+	ReconciledAt        time.Time
+	ReconciledBySubject string
+	ResultingEntryID    uuid.NullUUID
+	DiscrepancyID       uuid.NullUUID
+}
+
+func (q *Queries) InsertReconciliation(ctx context.Context, arg InsertReconciliationParams) (ExpensesReconciliation, error) {
+	row := q.db.QueryRowContext(ctx, insertReconciliation,
+		arg.ID,
+		arg.OrgID,
+		arg.MoneyAccountID,
+		arg.CountedBalanceMinor,
+		arg.SystemBalanceMinor,
+		arg.DifferenceMinor,
+		arg.Reason,
+		arg.ReconciledAt,
+		arg.ReconciledBySubject,
+		arg.ResultingEntryID,
+		arg.DiscrepancyID,
+	)
+	var i ExpensesReconciliation
+	err := row.Scan(
+		&i.ID,
+		&i.OrgID,
+		&i.MoneyAccountID,
+		&i.CountedBalanceMinor,
+		&i.SystemBalanceMinor,
+		&i.DifferenceMinor,
+		&i.Reason,
+		&i.ReconciledAt,
+		&i.ReconciledBySubject,
+		&i.ResultingEntryID,
+		&i.DiscrepancyID,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
 const listAccounts = `-- name: ListAccounts :many
 
 SELECT id,
@@ -1119,7 +1198,11 @@ SELECT 'entry'::text AS source,
        e.type,
        e.account_id,
        e.to_money_account_id,
-       e.amount_minor_units::bigint AS amount_minor,
+       CASE
+         WHEN e.type = 'adjustment' AND e.adjustment_direction = 'out'
+           THEN -(e.amount_minor_units::bigint)
+         ELSE e.amount_minor_units::bigint
+       END AS amount_minor,
        e.purchase_at AS occurred_at,
        e.site_id,
        fa.site_id AS from_account_site_id,
@@ -1438,6 +1521,67 @@ func (q *Queries) ListAttachmentsByOwners(ctx context.Context, arg ListAttachmen
 	return items, nil
 }
 
+const listCandidateReconciliationsForSelfClose = `-- name: ListCandidateReconciliationsForSelfClose :many
+SELECT id, money_account_id, counted_balance_minor, system_balance_minor,
+       difference_minor, reconciled_at, resulting_entry_id, discrepancy_id
+FROM expenses.reconciliations
+WHERE org_id = $1
+  AND money_account_id = $2
+  AND difference_minor <> 0
+  AND discrepancy_id IS NOT NULL
+  AND reconciled_at >= $3
+ORDER BY reconciled_at ASC, id ASC
+`
+
+type ListCandidateReconciliationsForSelfCloseParams struct {
+	OrgID          uuid.UUID
+	MoneyAccountID uuid.UUID
+	ReconciledAt   time.Time
+}
+
+type ListCandidateReconciliationsForSelfCloseRow struct {
+	ID                  uuid.UUID
+	MoneyAccountID      uuid.UUID
+	CountedBalanceMinor int64
+	SystemBalanceMinor  int64
+	DifferenceMinor     int64
+	ReconciledAt        time.Time
+	ResultingEntryID    uuid.NullUUID
+	DiscrepancyID       uuid.NullUUID
+}
+
+func (q *Queries) ListCandidateReconciliationsForSelfClose(ctx context.Context, arg ListCandidateReconciliationsForSelfCloseParams) ([]ListCandidateReconciliationsForSelfCloseRow, error) {
+	rows, err := q.db.QueryContext(ctx, listCandidateReconciliationsForSelfClose, arg.OrgID, arg.MoneyAccountID, arg.ReconciledAt)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListCandidateReconciliationsForSelfCloseRow
+	for rows.Next() {
+		var i ListCandidateReconciliationsForSelfCloseRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.MoneyAccountID,
+			&i.CountedBalanceMinor,
+			&i.SystemBalanceMinor,
+			&i.DifferenceMinor,
+			&i.ReconciledAt,
+			&i.ResultingEntryID,
+			&i.DiscrepancyID,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listCurrentAccountEntryMovements = `-- name: ListCurrentAccountEntryMovements :many
 SELECT
   pa.id AS allocation_id,
@@ -1586,28 +1730,33 @@ WHERE org_id=$1
   AND ($3::text IS NULL OR kind = $3::text)
   AND ($4::uuid IS NULL OR site_id = $4::uuid)
   AND ($5::boolean IS NULL OR is_tip_box = $5::boolean)
-  AND (NOT $6::boolean OR site_id = ANY(string_to_array(NULLIF($7::text, ''), ',')::uuid[]))
-  AND ($8::text = ''
-       OR search_norm(label) LIKE '%' || search_norm($8::text) || '%'
-       OR search_norm(COALESCE(notes, '')) LIKE '%' || search_norm($8::text) || '%'
-       OR search_norm(COALESCE(holder_name, '')) LIKE '%' || search_norm($8::text) || '%'
-       OR search_norm(COALESCE(bank_name, '')) LIKE '%' || search_norm($8::text) || '%'
-       OR search_norm(COALESCE(bank_code, '')) LIKE '%' || search_norm($8::text) || '%'
-       OR search_norm(COALESCE(account_number, '')) LIKE '%' || search_norm($8::text) || '%'
-       OR search_norm(COALESCE(iban, '')) LIKE '%' || search_norm($8::text) || '%'
-       OR search_norm(COALESCE(card_number, '')) LIKE '%' || search_norm($8::text) || '%')
-ORDER BY label,id
+  AND ($6::int IS NULL
+       OR last_reconciled_at IS NULL
+       OR last_reconciled_at < now() - make_interval(days => $6::int))
+  AND (NOT $7::boolean OR site_id = ANY(string_to_array(NULLIF($8::text, ''), ',')::uuid[]))
+  AND ($9::text = ''
+       OR search_norm(label) LIKE '%' || search_norm($9::text) || '%'
+       OR search_norm(COALESCE(notes, '')) LIKE '%' || search_norm($9::text) || '%'
+       OR search_norm(COALESCE(holder_name, '')) LIKE '%' || search_norm($9::text) || '%'
+       OR search_norm(COALESCE(bank_name, '')) LIKE '%' || search_norm($9::text) || '%'
+       OR search_norm(COALESCE(bank_code, '')) LIKE '%' || search_norm($9::text) || '%'
+       OR search_norm(COALESCE(account_number, '')) LIKE '%' || search_norm($9::text) || '%'
+       OR search_norm(COALESCE(iban, '')) LIKE '%' || search_norm($9::text) || '%'
+       OR search_norm(COALESCE(card_number, '')) LIKE '%' || search_norm($9::text) || '%')
+ORDER BY CASE WHEN $10::boolean THEN last_reconciled_at END ASC NULLS FIRST, label ASC, id ASC
 `
 
 type ListMoneyAccountsParams struct {
-	OrgID           uuid.UUID
-	IncludeInactive bool
-	Kind            sql.NullString
-	SiteID          uuid.NullUUID
-	IsTipBox        sql.NullBool
-	RestrictSites   bool
-	AllowedSitesCsv string
-	Search          string
+	OrgID                uuid.UUID
+	IncludeInactive      bool
+	Kind                 sql.NullString
+	SiteID               uuid.NullUUID
+	IsTipBox             sql.NullBool
+	NotReconciledDays    sql.NullInt32
+	RestrictSites        bool
+	AllowedSitesCsv      string
+	Search               string
+	SortOldestReconciled bool
 }
 
 type ListMoneyAccountsRow struct {
@@ -1638,9 +1787,11 @@ func (q *Queries) ListMoneyAccounts(ctx context.Context, arg ListMoneyAccountsPa
 		arg.Kind,
 		arg.SiteID,
 		arg.IsTipBox,
+		arg.NotReconciledDays,
 		arg.RestrictSites,
 		arg.AllowedSitesCsv,
 		arg.Search,
+		arg.SortOldestReconciled,
 	)
 	if err != nil {
 		return nil, err
@@ -1767,6 +1918,64 @@ func (q *Queries) ListProviders(ctx context.Context, arg ListProvidersParams) ([
 			&i.IsActive,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listReconciliationsByAccount = `-- name: ListReconciliationsByAccount :many
+SELECT id, org_id, money_account_id, counted_balance_minor, system_balance_minor,
+       difference_minor, reason, reconciled_at, reconciled_by_subject,
+       resulting_entry_id, discrepancy_id, created_at
+FROM expenses.reconciliations
+WHERE org_id = $1 AND money_account_id = $2
+ORDER BY reconciled_at DESC, created_at DESC, id DESC
+LIMIT $3 OFFSET $4
+`
+
+type ListReconciliationsByAccountParams struct {
+	OrgID          uuid.UUID
+	MoneyAccountID uuid.UUID
+	Limit          int32
+	Offset         int32
+}
+
+func (q *Queries) ListReconciliationsByAccount(ctx context.Context, arg ListReconciliationsByAccountParams) ([]ExpensesReconciliation, error) {
+	rows, err := q.db.QueryContext(ctx, listReconciliationsByAccount,
+		arg.OrgID,
+		arg.MoneyAccountID,
+		arg.Limit,
+		arg.Offset,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ExpensesReconciliation
+	for rows.Next() {
+		var i ExpensesReconciliation
+		if err := rows.Scan(
+			&i.ID,
+			&i.OrgID,
+			&i.MoneyAccountID,
+			&i.CountedBalanceMinor,
+			&i.SystemBalanceMinor,
+			&i.DifferenceMinor,
+			&i.Reason,
+			&i.ReconciledAt,
+			&i.ReconciledBySubject,
+			&i.ResultingEntryID,
+			&i.DiscrepancyID,
+			&i.CreatedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -2106,6 +2315,32 @@ func (q *Queries) UpdateMoneyAccount(ctx context.Context, arg UpdateMoneyAccount
 		&i.UpdatedAt,
 	)
 	return i, err
+}
+
+const updateMoneyAccountReconciled = `-- name: UpdateMoneyAccountReconciled :exec
+UPDATE expenses.accounts
+SET last_reconciled_at = $3,
+    last_reconciled_diff_minor = $4,
+    updated_at = now()
+WHERE org_id = $1 AND id = $2
+  AND (last_reconciled_at IS NULL OR last_reconciled_at <= $3)
+`
+
+type UpdateMoneyAccountReconciledParams struct {
+	OrgID                   uuid.UUID
+	ID                      uuid.UUID
+	LastReconciledAt        sql.NullTime
+	LastReconciledDiffMinor sql.NullInt64
+}
+
+func (q *Queries) UpdateMoneyAccountReconciled(ctx context.Context, arg UpdateMoneyAccountReconciledParams) error {
+	_, err := q.db.ExecContext(ctx, updateMoneyAccountReconciled,
+		arg.OrgID,
+		arg.ID,
+		arg.LastReconciledAt,
+		arg.LastReconciledDiffMinor,
+	)
+	return err
 }
 
 const updateProvider = `-- name: UpdateProvider :one

@@ -7,12 +7,41 @@ package sqlcgen
 
 import (
 	"context"
+	"database/sql"
+	"time"
 
 	"github.com/google/uuid"
 )
 
+const getOrgSettings = `-- name: GetOrgSettings :one
+SELECT org_id, to_char(business_day_cutoff, 'HH24:MI')::text AS business_day_cutoff, created_at, updated_at
+FROM structure.org_settings
+WHERE org_id = $1
+`
+
+type GetOrgSettingsRow struct {
+	OrgID             uuid.UUID
+	BusinessDayCutoff string
+	CreatedAt         time.Time
+	UpdatedAt         time.Time
+}
+
+func (q *Queries) GetOrgSettings(ctx context.Context, orgID uuid.UUID) (GetOrgSettingsRow, error) {
+	row := q.db.QueryRowContext(ctx, getOrgSettings, orgID)
+	var i GetOrgSettingsRow
+	err := row.Scan(
+		&i.OrgID,
+		&i.BusinessDayCutoff,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
 const getSite = `-- name: GetSite :one
-SELECT id, org_id, name, type, active, created_at, updated_at
+SELECT id, org_id, name, type, active,
+       COALESCE(to_char(business_day_cutoff, 'HH24:MI'), '')::text AS business_day_cutoff,
+       created_at, updated_at
 FROM structure.sites
 WHERE id = $1 AND org_id = $2
 `
@@ -22,15 +51,27 @@ type GetSiteParams struct {
 	OrgID uuid.UUID
 }
 
-func (q *Queries) GetSite(ctx context.Context, arg GetSiteParams) (StructureSite, error) {
+type GetSiteRow struct {
+	ID                uuid.UUID
+	OrgID             uuid.UUID
+	Name              string
+	Type              string
+	Active            bool
+	BusinessDayCutoff string
+	CreatedAt         time.Time
+	UpdatedAt         time.Time
+}
+
+func (q *Queries) GetSite(ctx context.Context, arg GetSiteParams) (GetSiteRow, error) {
 	row := q.db.QueryRowContext(ctx, getSite, arg.ID, arg.OrgID)
-	var i StructureSite
+	var i GetSiteRow
 	err := row.Scan(
 		&i.ID,
 		&i.OrgID,
 		&i.Name,
 		&i.Type,
 		&i.Active,
+		&i.BusinessDayCutoff,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 	)
@@ -38,32 +79,48 @@ func (q *Queries) GetSite(ctx context.Context, arg GetSiteParams) (StructureSite
 }
 
 const insertSite = `-- name: InsertSite :one
-INSERT INTO structure.sites (id, org_id, name, type, active)
-VALUES ($1, $2, $3, $4, TRUE)
-RETURNING id, org_id, name, type, active, created_at, updated_at
+INSERT INTO structure.sites (id, org_id, name, type, active, business_day_cutoff)
+VALUES ($1, $2, $3, $4, TRUE, $5::text::time)
+RETURNING id, org_id, name, type, active,
+          COALESCE(to_char(business_day_cutoff, 'HH24:MI'), '')::text AS business_day_cutoff,
+          created_at, updated_at
 `
 
 type InsertSiteParams struct {
-	ID    uuid.UUID
-	OrgID uuid.UUID
-	Name  string
-	Type  string
+	ID                uuid.UUID
+	OrgID             uuid.UUID
+	Name              string
+	Type              string
+	BusinessDayCutoff sql.NullString
 }
 
-func (q *Queries) InsertSite(ctx context.Context, arg InsertSiteParams) (StructureSite, error) {
+type InsertSiteRow struct {
+	ID                uuid.UUID
+	OrgID             uuid.UUID
+	Name              string
+	Type              string
+	Active            bool
+	BusinessDayCutoff string
+	CreatedAt         time.Time
+	UpdatedAt         time.Time
+}
+
+func (q *Queries) InsertSite(ctx context.Context, arg InsertSiteParams) (InsertSiteRow, error) {
 	row := q.db.QueryRowContext(ctx, insertSite,
 		arg.ID,
 		arg.OrgID,
 		arg.Name,
 		arg.Type,
+		arg.BusinessDayCutoff,
 	)
-	var i StructureSite
+	var i InsertSiteRow
 	err := row.Scan(
 		&i.ID,
 		&i.OrgID,
 		&i.Name,
 		&i.Type,
 		&i.Active,
+		&i.BusinessDayCutoff,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 	)
@@ -71,7 +128,9 @@ func (q *Queries) InsertSite(ctx context.Context, arg InsertSiteParams) (Structu
 }
 
 const listSites = `-- name: ListSites :many
-SELECT id, org_id, name, type, active, created_at, updated_at
+SELECT id, org_id, name, type, active,
+       COALESCE(to_char(business_day_cutoff, 'HH24:MI'), '')::text AS business_day_cutoff,
+       created_at, updated_at
 FROM structure.sites
 WHERE org_id = $1
   AND ($2::boolean OR active)
@@ -83,21 +142,33 @@ type ListSitesParams struct {
 	Column2 bool
 }
 
-func (q *Queries) ListSites(ctx context.Context, arg ListSitesParams) ([]StructureSite, error) {
+type ListSitesRow struct {
+	ID                uuid.UUID
+	OrgID             uuid.UUID
+	Name              string
+	Type              string
+	Active            bool
+	BusinessDayCutoff string
+	CreatedAt         time.Time
+	UpdatedAt         time.Time
+}
+
+func (q *Queries) ListSites(ctx context.Context, arg ListSitesParams) ([]ListSitesRow, error) {
 	rows, err := q.db.QueryContext(ctx, listSites, arg.OrgID, arg.Column2)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []StructureSite
+	var items []ListSitesRow
 	for rows.Next() {
-		var i StructureSite
+		var i ListSitesRow
 		if err := rows.Scan(
 			&i.ID,
 			&i.OrgID,
 			&i.Name,
 			&i.Type,
 			&i.Active,
+			&i.BusinessDayCutoff,
 			&i.CreatedAt,
 			&i.UpdatedAt,
 		); err != nil {
@@ -118,7 +189,9 @@ const renameSite = `-- name: RenameSite :one
 UPDATE structure.sites
 SET name = $3, updated_at = now()
 WHERE id = $1 AND org_id = $2
-RETURNING id, org_id, name, type, active, created_at, updated_at
+RETURNING id, org_id, name, type, active,
+          COALESCE(to_char(business_day_cutoff, 'HH24:MI'), '')::text AS business_day_cutoff,
+          created_at, updated_at
 `
 
 type RenameSiteParams struct {
@@ -127,15 +200,27 @@ type RenameSiteParams struct {
 	Name  string
 }
 
-func (q *Queries) RenameSite(ctx context.Context, arg RenameSiteParams) (StructureSite, error) {
+type RenameSiteRow struct {
+	ID                uuid.UUID
+	OrgID             uuid.UUID
+	Name              string
+	Type              string
+	Active            bool
+	BusinessDayCutoff string
+	CreatedAt         time.Time
+	UpdatedAt         time.Time
+}
+
+func (q *Queries) RenameSite(ctx context.Context, arg RenameSiteParams) (RenameSiteRow, error) {
 	row := q.db.QueryRowContext(ctx, renameSite, arg.ID, arg.OrgID, arg.Name)
-	var i StructureSite
+	var i RenameSiteRow
 	err := row.Scan(
 		&i.ID,
 		&i.OrgID,
 		&i.Name,
 		&i.Type,
 		&i.Active,
+		&i.BusinessDayCutoff,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 	)
@@ -158,4 +243,87 @@ func (q *Queries) SiteExists(ctx context.Context, arg SiteExistsParams) (bool, e
 	var exists bool
 	err := row.Scan(&exists)
 	return exists, err
+}
+
+const updateSite = `-- name: UpdateSite :one
+UPDATE structure.sites
+SET name = $3,
+    business_day_cutoff = $4::text::time,
+    updated_at = now()
+WHERE id = $1 AND org_id = $2
+RETURNING id, org_id, name, type, active,
+          COALESCE(to_char(business_day_cutoff, 'HH24:MI'), '')::text AS business_day_cutoff,
+          created_at, updated_at
+`
+
+type UpdateSiteParams struct {
+	ID                uuid.UUID
+	OrgID             uuid.UUID
+	Name              string
+	BusinessDayCutoff sql.NullString
+}
+
+type UpdateSiteRow struct {
+	ID                uuid.UUID
+	OrgID             uuid.UUID
+	Name              string
+	Type              string
+	Active            bool
+	BusinessDayCutoff string
+	CreatedAt         time.Time
+	UpdatedAt         time.Time
+}
+
+func (q *Queries) UpdateSite(ctx context.Context, arg UpdateSiteParams) (UpdateSiteRow, error) {
+	row := q.db.QueryRowContext(ctx, updateSite,
+		arg.ID,
+		arg.OrgID,
+		arg.Name,
+		arg.BusinessDayCutoff,
+	)
+	var i UpdateSiteRow
+	err := row.Scan(
+		&i.ID,
+		&i.OrgID,
+		&i.Name,
+		&i.Type,
+		&i.Active,
+		&i.BusinessDayCutoff,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const upsertOrgSettings = `-- name: UpsertOrgSettings :one
+INSERT INTO structure.org_settings (org_id, business_day_cutoff)
+VALUES ($1, $2::text::time)
+ON CONFLICT (org_id) DO UPDATE
+SET business_day_cutoff = EXCLUDED.business_day_cutoff,
+    updated_at = now()
+RETURNING org_id, to_char(business_day_cutoff, 'HH24:MI')::text AS business_day_cutoff, created_at, updated_at
+`
+
+type UpsertOrgSettingsParams struct {
+	OrgID             uuid.UUID
+	BusinessDayCutoff string
+}
+
+type UpsertOrgSettingsRow struct {
+	OrgID             uuid.UUID
+	BusinessDayCutoff string
+	CreatedAt         time.Time
+	UpdatedAt         time.Time
+}
+
+func (q *Queries) UpsertOrgSettings(ctx context.Context, arg UpsertOrgSettingsParams) (UpsertOrgSettingsRow, error) {
+	row := q.db.QueryRowContext(ctx, upsertOrgSettings, arg.OrgID, arg.BusinessDayCutoff)
+	var i UpsertOrgSettingsRow
+	err := row.Scan(
+		&i.OrgID,
+		&i.BusinessDayCutoff,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
 }

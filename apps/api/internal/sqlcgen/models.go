@@ -67,11 +67,41 @@ type ExpensesOrgFieldConfig struct {
 	UpdatedAt           time.Time
 }
 
+type ExpensesReconciliation struct {
+	ID                  uuid.UUID
+	OrgID               uuid.UUID
+	MoneyAccountID      uuid.UUID
+	CountedBalanceMinor int64
+	SystemBalanceMinor  int64
+	DifferenceMinor     int64
+	Reason              sql.NullString
+	ReconciledAt        time.Time
+	ReconciledBySubject string
+	ResultingEntryID    uuid.NullUUID
+	DiscrepancyID       uuid.NullUUID
+	CreatedAt           time.Time
+}
+
 type InventoryOrgFieldConfig struct {
 	OrgID     uuid.UUID
 	Fields    json.RawMessage
 	CreatedAt time.Time
 	UpdatedAt time.Time
+}
+
+type NotificationsNotification struct {
+	ID               uuid.UUID
+	OrgID            uuid.UUID
+	RecipientSubject string
+	Kind             string
+	TitleKey         string
+	Params           json.RawMessage
+	LinkModule       sql.NullString
+	LinkType         sql.NullString
+	LinkID           uuid.NullUUID
+	DedupKey         sql.NullString
+	ReadAt           sql.NullTime
+	CreatedAt        time.Time
 }
 
 type PartiesEngagement struct {
@@ -140,12 +170,50 @@ type PartiesPartyRole struct {
 	CreatedAt time.Time
 }
 
-type StructureSite struct {
-	ID        uuid.UUID
-	OrgID     uuid.UUID
-	Name      string
-	Type      string
-	Active    bool
-	CreatedAt time.Time
-	UpdatedAt time.Time
+type SalesChannel struct {
+	ID                    uuid.UUID
+	OrgID                 uuid.UUID
+	Kind                  string
+	Name                  string
+	PartyID               uuid.NullUUID
+	CommissionBasisPoints sql.NullInt32
+	SettlementDelayDays   sql.NullInt32
+	IsActive              bool
+	CreatedAt             time.Time
+	UpdatedAt             time.Time
+}
+
+type SalesDayCloseLine struct {
+	ID            uuid.UUID
+	OrgID         uuid.UUID
+	DayCloseID    uuid.UUID
+	ChannelID     uuid.NullUUID
+	PaymentMethod string
+	AmountMinor   int64
+	OrderCount    sql.NullInt32
+	Position      int32
+	CreatedAt     time.Time
+}
+
+type SalesDayCloseTip struct {
+	ID            uuid.UUID
+	OrgID         uuid.UUID
+	DayCloseID    uuid.UUID
+	PaymentMethod string
+	PersonPartyID uuid.NullUUID
+	SplitMode     string
+	AmountMinor   int64
+	Position      int32
+	CreatedAt     time.Time
+}
+
+type SalesPaymentMethodAccount struct {
+	ID             uuid.UUID
+	OrgID          uuid.UUID
+	SiteID         uuid.UUID
+	PaymentMethod  string
+	ChannelID      uuid.NullUUID
+	MoneyAccountID uuid.UUID
+	CreatedAt      time.Time
+	UpdatedAt      time.Time
 }

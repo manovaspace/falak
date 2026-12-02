@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"sort"
 	"sync"
+	"time"
 
 	authorization "github.com/manovaspace/orbit-auth/authorization"
 )
@@ -33,18 +34,19 @@ const (
 // §3.1). Each module defines its specs in its own permissions.go and registers
 // them at startup.
 type PermissionSpec struct {
-	Key             authorization.Permission
-	Module          string
-	TitleFA         string
-	TitleEN         string
-	DescriptionFA   string
-	DescriptionEN   string
-	Risk            PermissionRisk
-	Scopes          []ScopeType
-	Implies         []authorization.Permission
-	RequiresModule  string
-	SensitiveFields []string
-	Privileged      bool
+	Key                 authorization.Permission
+	Module              string
+	TitleFA             string
+	TitleEN             string
+	DescriptionFA       string
+	DescriptionEN       string
+	Risk                PermissionRisk
+	Scopes              []ScopeType
+	Implies             []authorization.Permission
+	RequiresModule      string
+	SensitiveFields     []string
+	Privileged          bool
+	SupportsAmountLimit bool
 }
 
 // Validate verifies that a permission spec carries required catalog metadata.
@@ -209,6 +211,16 @@ const (
 	PermPartiesMerge                = authorization.Permission("parties.merge")
 	PermPartiesSensitiveRead        = authorization.Permission("parties.sensitive.read")
 	PermPartiesPaymentDetailsManage = authorization.Permission("parties.payment_details.manage")
+	// Sales channels, closed payment methods, and per-site day closes.
+	PermSalesChannelsRead   = authorization.Permission("sales.channels.read")
+	PermSalesChannelsManage = authorization.Permission("sales.channels.manage")
+	PermSalesDayCloseRead   = authorization.Permission("sales.day_close.read")
+	PermSalesDayCloseWrite  = authorization.Permission("sales.day_close.write")
+	PermSalesDayCloseClose  = authorization.Permission("sales.day_close.close")
+	PermSalesDayCloseReopen = authorization.Permission("sales.day_close.reopen")
+	// Core cross-module discrepancies inbox.
+	PermDiscrepanciesRead    = authorization.Permission("discrepancies.read")
+	PermDiscrepanciesResolve = authorization.Permission("discrepancies.resolve")
 
 	// Legacy aliases (one-release compatibility)
 	PermissionCatalogManage          = PermInventoryCatalogManage
@@ -399,6 +411,14 @@ var adminRolePermissions = []authorization.Permission{
 	PermPartiesMerge,
 	PermPartiesSensitiveRead,
 	PermPartiesPaymentDetailsManage,
+	PermSalesChannelsRead,
+	PermSalesChannelsManage,
+	PermSalesDayCloseRead,
+	PermSalesDayCloseWrite,
+	PermSalesDayCloseClose,
+	PermSalesDayCloseReopen,
+	PermDiscrepanciesRead,
+	PermDiscrepanciesResolve,
 }
 
 // systemRoleDefs are the eight system roles seeded from code (developer is
@@ -448,6 +468,14 @@ var systemRoleDefs = []authorization.RoleDef{
 			PermPartiesMerge,
 			PermPartiesSensitiveRead,
 			PermPartiesPaymentDetailsManage,
+			PermSalesChannelsRead,
+			PermSalesChannelsManage,
+			PermSalesDayCloseRead,
+			PermSalesDayCloseWrite,
+			PermSalesDayCloseClose,
+			PermSalesDayCloseReopen,
+			PermDiscrepanciesRead,
+			PermDiscrepanciesResolve,
 		},
 	},
 	{
@@ -487,6 +515,11 @@ var systemRoleDefs = []authorization.RoleDef{
 			PermStructureSitesRead,
 			PermPartiesRead,
 			PermPartiesWrite,
+			PermSalesDayCloseRead,
+			PermSalesDayCloseWrite,
+			PermSalesDayCloseClose,
+			PermDiscrepanciesRead,
+			PermDiscrepanciesResolve,
 		},
 	},
 	{
@@ -507,6 +540,10 @@ var systemRoleDefs = []authorization.RoleDef{
 			PermFinanceAccountsRead,
 			PermReportsRead,
 			PermStructureSitesRead,
+			PermSalesDayCloseRead,
+			PermSalesDayCloseWrite,
+			PermSalesDayCloseClose,
+			PermSalesDayCloseReopen,
 		},
 	},
 	{
@@ -653,6 +690,7 @@ func NewAuthorizerWithScopes(store authorization.Store, lookup ScopeContainmentL
 	if err := authorization.ValidateRoles(catalog, SystemRoles()); err != nil {
 		return nil, err
 	}
+	detailStore, _ := store.(AssignmentDetailStore)
 	if store != nil {
 		store = aliasingAuthorizationStore{inner: store}
 	}
@@ -660,7 +698,12 @@ func NewAuthorizerWithScopes(store authorization.Store, lookup ScopeContainmentL
 	if lookup != nil {
 		authorizer = containedAuthorizer{inner: authorizer, lookup: lookup}
 	}
-	return aliasingAuthorizer{inner: authorizer}, nil
+	return aliasingAuthorizer{
+		inner:   authorizer,
+		catalog: catalog,
+		store:   detailStore,
+		lookup:  lookup,
+	}, nil
 }
 
 type aliasingAuthorizationStore struct {
@@ -688,7 +731,10 @@ func (s aliasingAuthorizationStore) Assignments(ctx context.Context, orgID, subj
 }
 
 type aliasingAuthorizer struct {
-	inner authorization.Authorizer
+	inner   authorization.Authorizer
+	catalog *authorization.Catalog
+	store   AssignmentDetailStore
+	lookup  ScopeContainmentLookup
 }
 
 func (a aliasingAuthorizer) Check(ctx context.Context, p authorization.Principal, permission authorization.Permission, r authorization.Resource) (authorization.Decision, error) {
@@ -732,8 +778,15 @@ func SessionAccess(ctx context.Context, store AccessStore, subject string) ([]st
 	if err != nil {
 		return nil, nil, err
 	}
+	now := time.Now().UTC()
+	if pg, ok := store.(*PostgresAccessStore); ok {
+		now = pg.now()
+	}
 	roleSet := make(map[string]struct{}, len(assignments))
 	for _, entry := range assignments {
+		if entry.ExpiresAt != nil && !entry.ExpiresAt.After(now) {
+			continue
+		}
 		if entry.Role != "" {
 			roleSet[entry.Role] = struct{}{}
 		}

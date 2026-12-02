@@ -74,9 +74,11 @@ type Member struct {
 // MemberRole is one Falak role grant. Scope is absent for an organization-wide
 // grant.
 type MemberRole struct {
-	Key   string           `json:"key"`
-	Name  string           `json:"name"`
-	Scope *AssignmentScope `json:"scope,omitempty"`
+	Key                 string           `json:"key"`
+	Name                string           `json:"name"`
+	Scope               *AssignmentScope `json:"scope,omitempty"`
+	ExpiresAt           *time.Time       `json:"expires_at,omitempty"`
+	MaxAmountMinorUnits *int64           `json:"max_amount_minor_units,omitempty"`
 }
 
 // MemberInvite is one invitation as the member routes return it.
@@ -87,13 +89,15 @@ type MemberInvite struct {
 	Tier  string `json:"tier,omitempty"`
 	// Role is the Falak role the invitation grants on acceptance, when one was
 	// requested. Only a member-tier invitation carries one.
-	Role       string     `json:"role,omitempty"`
-	PartyID    *uuid.UUID `json:"party_id,omitempty"`
-	Status     string     `json:"status"`
-	InviterID  string     `json:"inviter_id,omitempty"`
-	ExpiresAt  string     `json:"expires_at,omitempty"`
-	AcceptedAt string     `json:"accepted_at,omitempty"`
-	CreatedAt  string     `json:"created_at,omitempty"`
+	Role                string     `json:"role,omitempty"`
+	RoleExpiresAt       *time.Time `json:"role_expires_at,omitempty"`
+	MaxAmountMinorUnits *int64     `json:"max_amount_minor_units,omitempty"`
+	PartyID             *uuid.UUID `json:"party_id,omitempty"`
+	Status              string     `json:"status"`
+	InviterID           string     `json:"inviter_id,omitempty"`
+	ExpiresAt           string     `json:"expires_at,omitempty"`
+	AcceptedAt          string     `json:"accepted_at,omitempty"`
+	CreatedAt           string     `json:"created_at,omitempty"`
 }
 
 // gatewayMembership is the Orbit Auth membership JSON. Orbit Auth carries no
@@ -238,7 +242,13 @@ func (h MembersHandler) listInvites(c fiber.Ctx) error {
 		}
 	}
 	// One query for every listed invitation, not one per invitation.
-	roles, err := h.Store.InviteRoles(c.Context(), ids)
+	var roles map[string]string
+	var roleGrants map[string]InviteRoleSpec
+	if limitStore, ok := h.Store.(InviteRoleLimitStore); ok {
+		roleGrants, err = limitStore.InviteRoleGrants(c.Context(), ids)
+	} else {
+		roles, err = h.Store.InviteRoles(c.Context(), ids)
+	}
 	if err != nil {
 		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to load invitations")
 	}
@@ -251,7 +261,13 @@ func (h MembersHandler) listInvites(c fiber.Ctx) error {
 	for _, invite := range listing.Invites {
 		member := memberInviteFrom(invite)
 		member.Status = inviteStatusAt(invite, now)
-		member.Role = roles[invite.ID]
+		if spec, ok := roleGrants[invite.ID]; ok {
+			member.Role = spec.RoleKey
+			member.RoleExpiresAt = spec.ExpiresAt
+			member.MaxAmountMinorUnits = spec.MaxAmountMinorUnits
+		} else {
+			member.Role = roles[invite.ID]
+		}
 		if pid, ok := inviteParties[invite.ID]; ok && pid != uuid.Nil {
 			idCopy := pid
 			member.PartyID = &idCopy
@@ -284,11 +300,15 @@ func (h MembersHandler) createInvite(c fiber.Ctx) error {
 		return middleware.RespondFailure(c, err)
 	}
 	var request struct {
-		Email   string `json:"email"`
-		Phone   string `json:"phone"`
-		Tier    string `json:"tier"`
-		Role    string `json:"role"`
-		PartyID string `json:"party_id"`
+		Email               string          `json:"email"`
+		Phone               string          `json:"phone"`
+		Tier                string          `json:"tier"`
+		Role                string          `json:"role"`
+		PartyID             string          `json:"party_id"`
+		ExpiresAt           json.RawMessage `json:"expires_at"`
+		RoleExpiresAt       json.RawMessage `json:"role_expires_at"`
+		MaxAmountMinorUnits json.RawMessage `json:"max_amount_minor_units"`
+		MaxAmount           json.RawMessage `json:"max_amount"`
 	}
 	if err := c.Bind().Body(&request); err != nil {
 		return middleware.RespondError(c, fiber.StatusBadRequest, apierr.InvalidContact, "email or phone and tier are required")
@@ -305,7 +325,18 @@ func (h MembersHandler) createInvite(c fiber.Ctx) error {
 	if err != nil {
 		return middleware.RespondFailure(c, err)
 	}
-	roleKey, err := h.checkInviteRole(c, request.Role, tier)
+	setRoleExp, roleExpiresAt, err := parseInviteRoleExpiry(request.RoleExpiresAt, request.ExpiresAt)
+	if err != nil {
+		return middleware.RespondFailure(c, err)
+	}
+	maxSet, maxAmount, err := parseThreeStateMaxAmount(request.MaxAmountMinorUnits, request.MaxAmount)
+	if err != nil {
+		return middleware.RespondFailure(c, err)
+	}
+	if tier != tierMember && (setRoleExp || maxSet) {
+		return middleware.RespondError(c, fiber.StatusBadRequest, apierr.InvalidTier, "expires_at and max_amount_minor_units can only be set with the member tier")
+	}
+	roleKey, effectiveMax, err := h.checkInviteRoleWithLimits(c, request.Role, tier, roleExpiresAt, maxSet, maxAmount)
 	if err != nil {
 		return middleware.RespondFailure(c, err)
 	}
@@ -357,7 +388,17 @@ func (h MembersHandler) createInvite(c fiber.Ctx) error {
 			return err
 		}
 		if roleKey != "" {
-			if err := h.Store.PutInviteRole(ctx, created.Invite.ID, roleKey, principal.Subject); err != nil {
+			var storeErr error
+			if limitStore, ok := h.Store.(InviteRoleLimitStore); ok {
+				storeErr = limitStore.PutInviteRoleGrant(ctx, created.Invite.ID, InviteRoleSpec{
+					RoleKey:             roleKey,
+					ExpiresAt:           roleExpiresAt,
+					MaxAmountMinorUnits: effectiveMax,
+				}, principal.Subject)
+			} else {
+				storeErr = h.Store.PutInviteRole(ctx, created.Invite.ID, roleKey, principal.Subject)
+			}
+			if storeErr != nil {
 				// No invitation may exist without the role it was created with, so the
 				// new invitation is revoked. The revoke is best effort.
 				h.revokeUnstoredInvite(c, principal, created.Invite.ID)
@@ -386,6 +427,10 @@ func (h MembersHandler) createInvite(c fiber.Ctx) error {
 	}
 	response := createInviteResponse{Invite: memberInviteFrom(created.Invite)}
 	response.Invite.Role = roleKey
+	if roleKey != "" {
+		response.Invite.RoleExpiresAt = roleExpiresAt
+		response.Invite.MaxAmountMinorUnits = effectiveMax
+	}
 	response.Invite.PartyID = partyID
 	if token != "" {
 		response.Token = token
@@ -430,30 +475,30 @@ func (h MembersHandler) revokeInvite(c fiber.Ctx) error {
 // owner, admin or developer, and the caller must hold iam.assignments.manage and
 // pass the same delegation check as a role assignment, plus the privileged-role
 // check (users.admins.manage for a role with a privileged permission).
-func (h MembersHandler) checkInviteRole(c fiber.Ctx, raw, tier string) (string, error) {
+func (h MembersHandler) checkInviteRoleWithLimits(c fiber.Ctx, raw, tier string, roleExpiresAt *time.Time, maxSet bool, maxAmount *int64) (string, *int64, error) {
 	roleKey := strings.TrimSpace(raw)
 	if roleKey == "" {
 		if tier == tierMember {
-			return "", &middleware.Failure{Status: fiber.StatusBadRequest, Code: apierr.RoleRequired, Message: "a member needs a Falak role"}
+			return "", nil, &middleware.Failure{Status: fiber.StatusBadRequest, Code: apierr.RoleRequired, Message: "a member needs a Falak role"}
 		}
-		return "", nil
+		return "", nil, nil
 	}
 	if tier != tierMember {
-		return "", &middleware.Failure{Status: fiber.StatusBadRequest, Code: apierr.InvalidTier, Message: "a role can only be granted with the member tier"}
+		return "", nil, &middleware.Failure{Status: fiber.StatusBadRequest, Code: apierr.InvalidTier, Message: "a role can only be granted with the member tier"}
 	}
 	if len(roleKey) > maxInviteRole {
-		return "", &middleware.Failure{Status: fiber.StatusBadRequest, Code: apierr.InvalidRole, Message: "role must be at most 64 characters"}
+		return "", nil, &middleware.Failure{Status: fiber.StatusBadRequest, Code: apierr.InvalidRole, Message: "role must be at most 64 characters"}
 	}
 	switch roleKey {
 	case string(RoleOwner), string(RoleAdmin), string(RoleDeveloper):
-		return "", &middleware.Failure{Status: fiber.StatusBadRequest, Code: apierr.InvalidRole, Message: "owner, admin and developer are not granted with an invitation"}
+		return "", nil, &middleware.Failure{Status: fiber.StatusBadRequest, Code: apierr.InvalidRole, Message: "owner, admin and developer are not granted with an invitation"}
 	}
 	if !HasPermission(c, PermIAMAssignmentsManage) {
-		return "", &middleware.Failure{Status: fiber.StatusForbidden, Code: apierr.Forbidden, Message: "insufficient permission"}
+		return "", nil, &middleware.Failure{Status: fiber.StatusForbidden, Code: apierr.Forbidden, Message: "insufficient permission"}
 	}
 	roles, err := h.Store.ListRoleDefinitions(c.Context())
 	if err != nil {
-		return "", apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to load roles")
+		return "", nil, apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to load roles")
 	}
 	found := false
 	for _, candidate := range roles {
@@ -463,15 +508,43 @@ func (h MembersHandler) checkInviteRole(c fiber.Ctx, raw, tier string) (string, 
 		}
 	}
 	if !found {
-		return "", &middleware.Failure{Status: fiber.StatusNotFound, Code: apierr.RoleNotFound, Message: "role not found"}
+		return "", nil, &middleware.Failure{Status: fiber.StatusNotFound, Code: apierr.RoleNotFound, Message: "role not found"}
 	}
-	if err := (Repository{Store: h.Store}).requireCanGrant(c, roles, roleKey, "", ""); err != nil {
-		return "", err
+	effectiveMax := maxAmount
+	if !maxSet {
+		effectiveMax = defaultMaxAmountForRole(roleKey)
+	}
+	if err := (Repository{Store: h.Store}).requireCanGrantWithLimits(c, roles, roleKey, "", "", roleExpiresAt, effectiveMax); err != nil {
+		return "", nil, err
 	}
 	if err := requirePrivilegedGrant(c, roles, roleKey); err != nil {
-		return "", err
+		return "", nil, err
 	}
-	return roleKey, nil
+	return roleKey, effectiveMax, nil
+}
+
+func parseInviteRoleExpiry(rawPrimary, rawAlias json.RawMessage) (bool, *time.Time, error) {
+	setPrimary, valPrimary, err := parseOptionalTimestamp(rawPrimary)
+	if err != nil {
+		return false, nil, err
+	}
+	setAlias, valAlias, err := parseOptionalTimestamp(rawAlias)
+	if err != nil {
+		return false, nil, err
+	}
+	if setPrimary && setAlias {
+		same := (valPrimary == nil && valAlias == nil) || (valPrimary != nil && valAlias != nil && valPrimary.Equal(*valAlias))
+		if !same {
+			return false, nil, &middleware.Failure{Status: fiber.StatusBadRequest, Code: apierr.InvalidAssignment, Message: "role_expires_at and expires_at cannot conflict"}
+		}
+	}
+	if setPrimary {
+		return true, valPrimary, nil
+	}
+	if setAlias {
+		return true, valAlias, nil
+	}
+	return false, nil, nil
 }
 
 // revokeUnstoredInvite revokes an invitation whose role could not be stored.
@@ -750,7 +823,12 @@ func memberSubjects(memberships []gatewayMembership) []string {
 func joinMember(membership gatewayMembership, subject, name string, contact MemberContact, grants []AssignmentEntry, roleNames map[string]string) Member {
 	roles := make([]MemberRole, 0, len(grants))
 	for _, grant := range grants {
-		role := MemberRole{Key: grant.Role, Name: roleNames[grant.Role]}
+		role := MemberRole{
+			Key:                 grant.Role,
+			Name:                roleNames[grant.Role],
+			ExpiresAt:           grant.ExpiresAt,
+			MaxAmountMinorUnits: grant.MaxAmountMinorUnits,
+		}
 		if role.Name == "" {
 			role.Name = grant.Role
 		}

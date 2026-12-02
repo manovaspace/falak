@@ -3,6 +3,7 @@ package expenses
 import (
 	"context"
 	"database/sql"
+	"fmt"
 	"strings"
 
 	"github.com/google/uuid"
@@ -15,9 +16,7 @@ import (
 )
 
 // DescribeMany implements refs.Describer for cross-module drill-down into
-// finance entries, expenses, and documents ("finance" module). Access follows
-// finance.entries.read / finance.entries.read.own and site scope, and payroll
-// items are masked unless the caller holds people.payroll.read or people.manage.
+// finance entries, expenses, documents, payments, and reconciliations ("finance" module).
 func (s *PostgresStore) DescribeMany(ctx context.Context, targetRefs []refs.Ref) ([]refs.Summary, error) {
 	if err := refs.ValidateMany(targetRefs); err != nil {
 		return nil, err
@@ -42,9 +41,14 @@ func (s *PostgresStore) DescribeMany(ctx context.Context, targetRefs []refs.Ref)
 	if err != nil {
 		return nil, err
 	}
+	accAll, accSites, err := identity.AllowedSites(ctx, identity.PermFinanceAccountsRead)
+	if err != nil {
+		return nil, err
+	}
 	fullSet := parseUUIDSet(fullSites)
 	ownSet := parseUUIDSet(ownSites)
-	if !fullAll && len(fullSet) == 0 && !ownAll && len(ownSet) == 0 {
+	accSet := parseUUIDSet(accSites)
+	if !fullAll && len(fullSet) == 0 && !ownAll && len(ownSet) == 0 && !accAll && len(accSet) == 0 {
 		for i, ref := range targetRefs {
 			out[i] = refs.RestrictedSummary(ref)
 		}
@@ -62,13 +66,19 @@ func (s *PostgresStore) DescribeMany(ctx context.Context, targetRefs []refs.Ref)
 	canPayroll := hasPayrollRead || hasPeopleManage
 
 	ids := make([]uuid.UUID, 0, len(targetRefs))
+	payIDs := make([]uuid.UUID, 0)
+	recIDs := make([]uuid.UUID, 0)
 	for _, ref := range targetRefs {
 		switch ref.Type {
 		case "entry", "expense", "document":
 			ids = append(ids, ref.ID)
+		case "payment":
+			payIDs = append(payIDs, ref.ID)
+		case "reconciliation":
+			recIDs = append(recIDs, ref.ID)
 		}
 	}
-	if len(ids) == 0 {
+	if len(ids) == 0 && len(payIDs) == 0 && len(recIDs) == 0 {
 		for i, ref := range targetRefs {
 			out[i] = refs.RestrictedSummary(ref)
 		}
@@ -81,21 +91,6 @@ func (s *PostgresStore) DescribeMany(ctx context.Context, targetRefs []refs.Ref)
 		return nil, err
 	}
 	defer func() { _ = tx.Rollback() }()
-
-	rows, err := tx.QueryContext(ctx, `
-		SELECT r.id, r.type, r.title, r.amount_minor_units::text, r.currency_code, r.record_status,
-			r.site_id, pa.site_id, pta.site_id, r.uploader_subject, r.source_module, r.extras,
-			c.name_fa, c.name_en
-		FROM expenses.expenses r
-		LEFT JOIN expenses.expense_categories c ON c.org_id=r.org_id AND c.id=r.category_id
-		LEFT JOIN expenses.accounts pa ON pa.org_id=r.org_id AND pa.id=r.account_id
-		LEFT JOIN expenses.accounts pta ON pta.org_id=r.org_id AND pta.id=r.to_money_account_id
-		WHERE r.org_id=$1 AND r.id = ANY($2::uuid[]) AND r.record_status IN ('posted','void')`,
-		org, ids)
-	if err != nil {
-		return nil, err
-	}
-	defer func() { _ = rows.Close() }()
 
 	type rowRecord struct {
 		entryType       string
@@ -112,28 +107,171 @@ func (s *PostgresStore) DescribeMany(ctx context.Context, targetRefs []refs.Ref)
 		catFA, catEN    sql.NullString
 	}
 	byID := make(map[uuid.UUID]rowRecord, len(ids))
-	for rows.Next() {
-		var (
-			id  uuid.UUID
-			rec rowRecord
-		)
-		if err := rows.Scan(
-			&id, &rec.entryType, &rec.title, &rec.amountMinor, &rec.currency, &rec.recordStatus,
-			&rec.siteID, &rec.fromAccSiteID, &rec.toAccSiteID, &rec.uploaderSubject, &rec.sourceModule, &rec.extrasRaw,
-			&rec.catFA, &rec.catEN,
-		); err != nil {
+	if len(ids) > 0 {
+		rows, err := tx.QueryContext(ctx, `
+			SELECT r.id, r.type, r.title, r.amount_minor_units::text, r.currency_code, r.record_status,
+				r.site_id, pa.site_id, pta.site_id, r.uploader_subject, r.source_module, r.extras,
+				c.name_fa, c.name_en
+			FROM expenses.expenses r
+			LEFT JOIN expenses.expense_categories c ON c.org_id=r.org_id AND c.id=r.category_id
+			LEFT JOIN expenses.accounts pa ON pa.org_id=r.org_id AND pa.id=r.account_id
+			LEFT JOIN expenses.accounts pta ON pta.org_id=r.org_id AND pta.id=r.to_money_account_id
+			WHERE r.org_id=$1 AND r.id = ANY($2::uuid[]) AND r.record_status IN ('posted','void')`,
+			org, ids)
+		if err != nil {
 			return nil, err
 		}
-		byID[id] = rec
+		for rows.Next() {
+			var (
+				id  uuid.UUID
+				rec rowRecord
+			)
+			if err := rows.Scan(
+				&id, &rec.entryType, &rec.title, &rec.amountMinor, &rec.currency, &rec.recordStatus,
+				&rec.siteID, &rec.fromAccSiteID, &rec.toAccSiteID, &rec.uploaderSubject, &rec.sourceModule, &rec.extrasRaw,
+				&rec.catFA, &rec.catEN,
+			); err != nil {
+				_ = rows.Close()
+				return nil, err
+			}
+			byID[id] = rec
+		}
+		if err := rows.Err(); err != nil {
+			_ = rows.Close()
+			return nil, err
+		}
+		_ = rows.Close()
 	}
-	if err := rows.Err(); err != nil {
-		return nil, err
+
+	type payRecord struct {
+		direction   string
+		amountMinor string
+		siteID      uuid.NullUUID
+		voided      bool
+		ref, note   sql.NullString
+	}
+	payByID := make(map[uuid.UUID]payRecord, len(payIDs))
+	if len(payIDs) > 0 {
+		rows, err := tx.QueryContext(ctx, `
+			SELECT id, direction, amount_minor_units::text, site_id, (voided_at IS NOT NULL), reference, note
+			FROM expenses.payments
+			WHERE org_id=$1 AND id = ANY($2::uuid[])`, org, payIDs)
+		if err != nil {
+			return nil, err
+		}
+		for rows.Next() {
+			var (
+				id  uuid.UUID
+				rec payRecord
+			)
+			if err := rows.Scan(&id, &rec.direction, &rec.amountMinor, &rec.siteID, &rec.voided, &rec.ref, &rec.note); err != nil {
+				_ = rows.Close()
+				return nil, err
+			}
+			payByID[id] = rec
+		}
+		if err := rows.Err(); err != nil {
+			_ = rows.Close()
+			return nil, err
+		}
+		_ = rows.Close()
+	}
+
+	type recRecord struct {
+		accountID uuid.UUID
+		label     string
+		currency  string
+		siteID    uuid.NullUUID
+		diffMinor int64
+	}
+	recByID := make(map[uuid.UUID]recRecord, len(recIDs))
+	if len(recIDs) > 0 {
+		rows, err := tx.QueryContext(ctx, `
+			SELECT r.id, r.money_account_id, ma.label, ma.currency, ma.site_id, r.difference_minor
+			FROM expenses.reconciliations r
+			JOIN expenses.accounts ma ON ma.org_id=r.org_id AND ma.id=r.money_account_id
+			WHERE r.org_id=$1 AND r.id = ANY($2::uuid[])`, org, recIDs)
+		if err != nil {
+			return nil, err
+		}
+		for rows.Next() {
+			var (
+				id  uuid.UUID
+				rec recRecord
+			)
+			if err := rows.Scan(&id, &rec.accountID, &rec.label, &rec.currency, &rec.siteID, &rec.diffMinor); err != nil {
+				_ = rows.Close()
+				return nil, err
+			}
+			recByID[id] = rec
+		}
+		if err := rows.Err(); err != nil {
+			_ = rows.Close()
+			return nil, err
+		}
+		_ = rows.Close()
 	}
 
 	callerSubject := middleware.SubjectFromContext(ctx)
 	for i, ref := range targetRefs {
+		switch ref.Type {
+		case "payment":
+			rec, ok := payByID[ref.ID]
+			if !ok || !siteAllowedForDescriber(rec.siteID, fullAll, fullSet) {
+				out[i] = refs.RestrictedSummary(ref)
+				continue
+			}
+			label := strings.TrimSpace(rec.note.String)
+			if label == "" {
+				label = strings.TrimSpace(rec.ref.String)
+			}
+			if label == "" {
+				label = "payment (" + rec.direction + ")"
+			}
+			status := "posted"
+			if rec.voided {
+				status = "void"
+			}
+			out[i] = refs.SanitizeSummary(refs.Summary{
+				Ref:        ref,
+				Accessible: true,
+				Label:      label,
+				Status:     status,
+				Path:       "/payments/" + ref.ID.String(),
+				Amount:     &refs.Money{AmountMinorUnits: rec.amountMinor, Currency: "IRR"},
+			})
+			continue
+		case "reconciliation":
+			rec, ok := recByID[ref.ID]
+			if !ok || !siteAllowedForDescriber(rec.siteID, accAll, accSet) {
+				out[i] = refs.RestrictedSummary(ref)
+				continue
+			}
+			absDiff := rec.diffMinor
+			status := "matched"
+			if absDiff < 0 {
+				absDiff = -absDiff
+				status = "adjusted"
+			} else if absDiff > 0 {
+				status = "adjusted"
+			}
+			out[i] = refs.SanitizeSummary(refs.Summary{
+				Ref:        ref,
+				Accessible: true,
+				Label:      fmt.Sprintf("تطبیق حساب %s", rec.label),
+				Status:     status,
+				Path:       "/money-accounts/" + rec.accountID.String(),
+				Amount:     &refs.Money{AmountMinorUnits: fmt.Sprintf("%d", absDiff), Currency: rec.currency},
+			})
+			continue
+		case "entry", "expense", "document":
+		default:
+			out[i] = refs.RestrictedSummary(ref)
+			continue
+		}
+
 		rec, ok := byID[ref.ID]
-		if !ok || (ref.Type != "entry" && ref.Type != "expense" && ref.Type != "document") {
+		if !ok {
 			out[i] = refs.RestrictedSummary(ref)
 			continue
 		}
@@ -235,4 +373,15 @@ func entryDescriberAccessible(
 		}
 	}
 	return ownAll && callerSubject != "" && uploader == callerSubject
+}
+
+func siteAllowedForDescriber(siteID uuid.NullUUID, all bool, set map[uuid.UUID]struct{}) bool {
+	if all {
+		return true
+	}
+	if !siteID.Valid {
+		return false
+	}
+	_, ok := set[siteID.UUID]
+	return ok
 }

@@ -13,6 +13,7 @@ import (
 	"github.com/manovaspace/falak/apps/api/internal/modules/entitlements"
 	"github.com/manovaspace/falak/apps/api/internal/modules/expenses"
 	"github.com/manovaspace/falak/apps/api/internal/modules/identity"
+	"github.com/manovaspace/falak/apps/api/internal/modules/sales"
 	"github.com/manovaspace/falak/apps/api/internal/modules/structure"
 	"github.com/manovaspace/falak/apps/api/internal/platform/database"
 	"github.com/manovaspace/falak/apps/api/internal/sqlcgen"
@@ -144,6 +145,9 @@ func (s *Store) ProvisionOrgWithMetadataCreated(ctx context.Context, orgID uuid.
 	}
 	if err := expenses.EnsureRestaurantTemplateTx(orgCtx, tx, orgID); err != nil {
 		return false, fmt.Errorf("seed restaurant categories: %w", err)
+	}
+	if err := sales.EnsureRestaurantTemplateTx(orgCtx, tx, orgID); err != nil {
+		return false, fmt.Errorf("seed restaurant sales channels: %w", err)
 	}
 	var wasInserted bool
 	err = tx.QueryRowContext(orgCtx, `
@@ -332,6 +336,19 @@ func (s *Store) RemoveSubjectAssignments(ctx context.Context, orgID uuid.UUID, s
 		return Removal{}, fmt.Errorf("commit assignment removal transaction: %w", err)
 	}
 	return Removal{Scoped: removed.Scoped}, nil
+}
+
+// ListOrgIDs returns every provisioned organization ID.
+func (s *Store) ListOrgIDs(ctx context.Context) ([]uuid.UUID, error) {
+	rows, err := s.queries.ListProvisionedOrgs(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("list provisioned orgs: %w", err)
+	}
+	ids := make([]uuid.UUID, 0, len(rows))
+	for _, r := range rows {
+		ids = append(ids, r.OrgID)
+	}
+	return ids, nil
 }
 
 // idListArg encodes ids as the comma-separated text the filtered queries read.

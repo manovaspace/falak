@@ -21,7 +21,7 @@ func CapPlan(t testing.TB, db *sql.DB, limits entitlements.Limits) {
 		NameFa: "محدود",
 		NameEn: "Capped",
 		Modules: []entitlements.Module{
-			entitlements.ModuleInventory, entitlements.ModuleFinance, entitlements.ModulePeople,
+			entitlements.ModuleInventory, entitlements.ModuleFinance, entitlements.ModulePeople, entitlements.ModuleSales,
 		},
 		Limits: limits,
 		Active: true,

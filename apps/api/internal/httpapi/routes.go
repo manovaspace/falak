@@ -9,18 +9,22 @@ import (
 	"github.com/gofiber/fiber/v3"
 	"github.com/google/uuid"
 	"github.com/manovaspace/falak/apps/api/internal/modules/branding"
+	"github.com/manovaspace/falak/apps/api/internal/modules/discrepancies"
 	"github.com/manovaspace/falak/apps/api/internal/modules/entitlements"
 	"github.com/manovaspace/falak/apps/api/internal/modules/expenses"
 	"github.com/manovaspace/falak/apps/api/internal/modules/identity"
 	"github.com/manovaspace/falak/apps/api/internal/modules/inventory"
 	"github.com/manovaspace/falak/apps/api/internal/modules/itemlogos"
 	"github.com/manovaspace/falak/apps/api/internal/modules/launcher"
+	"github.com/manovaspace/falak/apps/api/internal/modules/notifications"
 	"github.com/manovaspace/falak/apps/api/internal/modules/parties"
 	"github.com/manovaspace/falak/apps/api/internal/modules/people"
+	"github.com/manovaspace/falak/apps/api/internal/modules/sales"
 	"github.com/manovaspace/falak/apps/api/internal/modules/staff"
 	"github.com/manovaspace/falak/apps/api/internal/modules/structure"
 	"github.com/manovaspace/falak/apps/api/internal/modules/tenantentry"
 	"github.com/manovaspace/falak/apps/api/internal/platform/apierr"
+	"github.com/manovaspace/falak/apps/api/internal/platform/businessday"
 	"github.com/manovaspace/falak/apps/api/internal/platform/planlimits"
 	"github.com/manovaspace/falak/apps/api/internal/platform/rates"
 	"github.com/manovaspace/falak/apps/api/internal/platform/refs"
@@ -56,6 +60,14 @@ type RouteDependencies struct {
 	StructureStore structure.Store
 	// PartyStore manages the core party directory. nil answers 503.
 	PartyStore parties.Store
+	// SalesStore manages sales channels. nil answers 503.
+	SalesStore sales.Store
+	// SalesDiscrepancies opens and resolves cash_over_short discrepancies for day closes.
+	SalesDiscrepancies sales.DiscrepancyWriter
+	// DiscrepancyStore manages cross-module discrepancy records and tolerances. nil answers 503.
+	DiscrepancyStore discrepancies.Store
+	// NotificationStore manages per-subject in-app notifications. nil answers 503.
+	NotificationStore notifications.Store
 	// Entitlements answers the module check that runs before every inventory
 	// and expenses permission check. nil is permissive and exists for route
 	// contract tests that do not exercise the module switch.
@@ -122,6 +134,9 @@ func Register(app *fiber.App, dependencies RouteDependencies) {
 	RegisterPeople(app, dependencies)
 	RegisterStructure(app, dependencies)
 	RegisterParties(app, dependencies)
+	RegisterSales(app, dependencies)
+	RegisterDiscrepancies(app, dependencies)
+	RegisterNotifications(app, dependencies)
 	RegisterModules(app, dependencies)
 	RegisterStaff(app, dependencies)
 }
@@ -455,6 +470,72 @@ func RegisterParties(app *fiber.App, dependencies RouteDependencies) {
 	parties.Handler{Store: dependencies.PartyStore, Sites: sites, Auth: dependencies.Authenticator}.RegisterRoutes(v1)
 }
 
+// RegisterDiscrepancies mounts the core cross-module discrepancy inbox under /api/v1/discrepancies.
+// Discrepancies is core infrastructure (not gated by a subscribable entitlement).
+func RegisterDiscrepancies(app *fiber.App, dependencies RouteDependencies) {
+	v1 := app.Group("/api/v1")
+	discrepancies.Handler{
+		Store:     dependencies.DiscrepancyStore,
+		Describer: dependencies.Describer,
+		Auth:      dependencies.Authenticator,
+	}.RegisterRoutes(v1)
+}
+
+// RegisterNotifications mounts the core member in-app notification endpoints
+// under /api/v1/me/notifications (not gated by a subscribable entitlement).
+func RegisterNotifications(app *fiber.App, dependencies RouteDependencies) {
+	v1 := app.Group("/api/v1")
+	notifications.Handler{
+		Store: dependencies.NotificationStore,
+		Auth:  dependencies.Authenticator,
+	}.RegisterRoutes(v1)
+}
+
+type discrepancyNotifierPort struct{ port notifications.Port }
+
+// NewDiscrepancyNotifierPort adapts notifications.Port to discrepancies.Notifier
+// without coupling discrepancies to notifications SQL (ADR-052).
+func NewDiscrepancyNotifierPort(port notifications.Port) discrepancies.Notifier {
+	if port == nil {
+		return nil
+	}
+	return discrepancyNotifierPort{port: port}
+}
+
+func (p discrepancyNotifierPort) Notify(ctx context.Context, input discrepancies.NotificationInput) (int, error) {
+	return p.port.Notify(ctx, notifications.CreateInput{
+		RecipientSubjects: input.RecipientSubjects,
+		Kind:              input.Kind,
+		TitleKey:          input.TitleKey,
+		Params:            input.Params,
+		Link:              input.Link,
+		DedupKey:          input.DedupKey,
+	})
+}
+
+type discrepancyRecipientPort struct{ resolver identity.RecipientResolver }
+
+// NewDiscrepancyRecipientPort adapts identity.RecipientResolver to
+// discrepancies.RecipientResolver without coupling discrepancies to identity SQL (ADR-052).
+func NewDiscrepancyRecipientPort(resolver identity.RecipientResolver) discrepancies.RecipientResolver {
+	if resolver == nil {
+		return nil
+	}
+	return discrepancyRecipientPort{resolver: resolver}
+}
+
+func (p discrepancyRecipientPort) ResolveResolvers(ctx context.Context, siteID *uuid.UUID) ([]string, error) {
+	return p.resolver.ResolvePermissionSubjects(ctx, identity.PermDiscrepanciesResolve, siteID)
+}
+
+func (p discrepancyRecipientPort) ResolveRoleHolders(ctx context.Context, roleKey string, siteID *uuid.UUID) ([]string, error) {
+	return p.resolver.ResolveRoleSubjects(ctx, roleKey, siteID)
+}
+
+func (p discrepancyRecipientPort) SubjectActive(ctx context.Context, subject string) (bool, error) {
+	return p.resolver.SubjectActive(ctx, subject)
+}
+
 type partyLinkerAdapter struct{ store parties.Store }
 
 func (a partyLinkerAdapter) ValidateInviteParty(ctx context.Context, partyID uuid.UUID) error {
@@ -518,6 +599,217 @@ func RegisterStaff(app *fiber.App, dependencies RouteDependencies) {
 // peopleRoutePrefixes are the paths the People handler registers.
 var peopleRoutePrefixes = []string{"/api/v1/people"}
 
+// salesRoutePrefixes are the paths the Sales handler registers.
+var salesRoutePrefixes = []string{"/api/v1/sales"}
+
+// RegisterSales mounts the Sales module under /api/v1/sales. The module guard
+// runs first so an organization without the `sales` entitlement answers
+// module_not_enabled before any permission check.
+func RegisterSales(app *fiber.App, dependencies RouteDependencies) {
+	app.Use(salesRoutePrefixes,
+		dependencies.Authenticator.Middleware(""),
+		entitlements.RequireModule(dependencies.Entitlements, entitlements.ModuleSales),
+		entitlements.RequireWritableSubscription(dependencies.Subscriptions),
+	)
+	var partyReader sales.PartyReader
+	if dependencies.PartyStore != nil {
+		partyReader = salesPartyPort{store: dependencies.PartyStore}
+	}
+	dayCloseStore, _ := dependencies.SalesStore.(sales.DayCloseStore)
+	var siteReader sales.SiteReader
+	if dependencies.StructureStore != nil {
+		siteReader = salesSitePort{port: structure.NewPort(dependencies.StructureStore, dependencies.InventoryStore)}
+	}
+	var accountReader sales.AccountReader
+	if dependencies.ExpenseStore != nil {
+		accountReader = salesAccountPort{store: dependencies.ExpenseStore}
+	}
+	var boxReader sales.SiteCashBoxReader
+	if reader, ok := dependencies.ExpenseStore.(expenses.SiteCashBoxReader); ok {
+		boxReader = salesSiteBoxesPort{reader: reader}
+	}
+	var financePoster sales.FinancePoster
+	if poster, ok := dependencies.ExpenseStore.(expenses.DayClosePoster); ok {
+		financePoster = salesFinancePort{poster: poster}
+	}
+	v1 := app.Group("/api/v1")
+	sales.Handler{
+		Store:          dependencies.SalesStore,
+		DayCloses:      dayCloseStore,
+		Parties:        partyReader,
+		PaymentMethods: paymentMethodPort{},
+		Sites:          siteReader,
+		Accounts:       accountReader,
+		Boxes:          boxReader,
+		Finance:        financePoster,
+		Discrepancies:  dependencies.SalesDiscrepancies,
+		Auth:           dependencies.Authenticator,
+	}.RegisterRoutes(v1)
+}
+
+type salesSitePort struct{ port structure.Port }
+
+func (p salesSitePort) SiteExists(ctx context.Context, id uuid.UUID) (bool, error) {
+	return p.port.SiteExists(ctx, id)
+}
+
+func (p salesSitePort) BusinessDayCutoff(ctx context.Context, siteID uuid.UUID) (time.Duration, error) {
+	return p.port.BusinessDayCutoff(ctx, siteID)
+}
+
+func (p salesSitePort) BusinessDateForSite(ctx context.Context, siteID uuid.UUID, occurredAt time.Time) (businessday.Date, error) {
+	return p.port.BusinessDateForSite(ctx, siteID, occurredAt)
+}
+
+type salesAccountPort struct{ store expenses.Store }
+
+func (p salesAccountPort) AccountInfo(ctx context.Context, id uuid.UUID) (sales.AccountInfo, error) {
+	acc, err := p.store.MoneyAccount(ctx, id)
+	if err != nil {
+		if errors.Is(err, expenses.ErrMoneyAccountNotFound) {
+			return sales.AccountInfo{}, sales.ErrMoneyAccountNotFound
+		}
+		return sales.AccountInfo{}, err
+	}
+	var siteID *uuid.UUID
+	if acc.SiteID != nil {
+		if parsed, parseErr := uuid.Parse(*acc.SiteID); parseErr == nil {
+			siteID = &parsed
+		}
+	}
+	return sales.AccountInfo{
+		ID:       id,
+		SiteID:   siteID,
+		Label:    acc.Label,
+		IsActive: acc.IsActive,
+	}, nil
+}
+
+func (p salesAccountPort) AccountLabels(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]string, error) {
+	out := make(map[uuid.UUID]string, len(ids))
+	for _, id := range ids {
+		acc, err := p.store.MoneyAccount(ctx, id)
+		if err != nil {
+			if errors.Is(err, expenses.ErrMoneyAccountNotFound) {
+				continue
+			}
+			return nil, err
+		}
+		out[id] = acc.Label
+	}
+	return out, nil
+}
+
+type salesSiteBoxesPort struct{ reader expenses.SiteCashBoxReader }
+
+func (p salesSiteBoxesPort) SiteCashBoxesSummary(ctx context.Context, query sales.SiteCashBoxesQuery) (sales.SiteCashBoxesSummary, error) {
+	res, err := p.reader.SiteCashBoxesSummary(ctx, expenses.SiteCashBoxesQuery{
+		SiteID:             query.SiteID,
+		PreferredCashBoxID: query.PreferredCashBoxID,
+		WindowStart:        query.WindowStart,
+		WindowEnd:          query.WindowEnd,
+		ExcludeDayCloseID:  query.ExcludeDayCloseID,
+	})
+	if err != nil {
+		return sales.SiteCashBoxesSummary{}, err
+	}
+	var out sales.SiteCashBoxesSummary
+	if res.CashBox != nil {
+		out.CashBox = &sales.SiteBoxSummary{
+			AccountID:    res.CashBox.AccountID,
+			Currency:     res.CashBox.Currency,
+			OpeningMinor: res.CashBox.OpeningMinor,
+			InMinor:      res.CashBox.InMinor,
+			OutMinor:     res.CashBox.OutMinor,
+		}
+	}
+	if res.TipBox != nil {
+		out.TipBox = &sales.SiteBoxSummary{
+			AccountID:    res.TipBox.AccountID,
+			Currency:     res.TipBox.Currency,
+			OpeningMinor: res.TipBox.OpeningMinor,
+			InMinor:      res.TipBox.InMinor,
+			OutMinor:     res.TipBox.OutMinor,
+		}
+	}
+	return out, nil
+}
+
+type salesFinancePort struct{ poster expenses.DayClosePoster }
+
+func (p salesFinancePort) PostDayCloseEntries(ctx context.Context, input sales.PostDayCloseInput) ([]uuid.UUID, error) {
+	totals := make([]expenses.DayCloseAccountTotal, len(input.AccountTotals))
+	for i, t := range input.AccountTotals {
+		totals[i] = expenses.DayCloseAccountTotal{
+			MoneyAccountID: t.MoneyAccountID,
+			AmountMinor:    t.AmountMinor,
+			PaymentMethod:  t.PaymentMethod,
+		}
+	}
+	tips := make([]expenses.DayCloseTipPosting, len(input.TipPostings))
+	for i, t := range input.TipPostings {
+		tips[i] = expenses.DayCloseTipPosting{
+			MoneyAccountID: t.MoneyAccountID,
+			AmountMinor:    t.AmountMinor,
+			PaymentMethod:  t.PaymentMethod,
+			PersonPartyID:  t.PersonPartyID,
+		}
+	}
+	var adj *expenses.DayCloseCashAdjustment
+	if input.CashAdjustment != nil {
+		adj = &expenses.DayCloseCashAdjustment{
+			MoneyAccountID: input.CashAdjustment.MoneyAccountID,
+			DeltaMinor:     input.CashAdjustment.DeltaMinor,
+		}
+	}
+	return p.poster.PostDayCloseEntries(ctx, expenses.DayClosePostInput{
+		DayCloseID:     input.DayCloseID,
+		SiteID:         input.SiteID,
+		BusinessDate:   input.BusinessDate.String(),
+		Version:        input.Version,
+		OccurredAt:     input.OccurredAt,
+		ActorSubject:   input.ActorSubject,
+		AccountTotals:  totals,
+		TipPostings:    tips,
+		CashAdjustment: adj,
+	})
+}
+
+func (p salesFinancePort) ReverseDayCloseEntries(ctx context.Context, input sales.ReverseDayCloseInput) error {
+	return p.poster.ReverseDayCloseEntries(ctx, expenses.DayCloseReverseInput{
+		DayCloseID:    input.DayCloseID,
+		ClosedVersion: input.ClosedVersion,
+		ReopenVersion: input.ReopenVersion,
+		ActorSubject:  input.ActorSubject,
+		Reason:        input.Reason,
+	})
+}
+
+type salesPartyPort struct{ store parties.Store }
+
+func (p salesPartyPort) PartyExists(ctx context.Context, id uuid.UUID) (bool, error) {
+	return p.store.PartyExists(ctx, id)
+}
+
+func (p salesPartyPort) PartyNames(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]string, error) {
+	return p.store.PartyNames(ctx, ids)
+}
+
+type paymentMethodPort struct{}
+
+func (paymentMethodPort) PaymentMethods() []sales.PaymentMethod {
+	raw := expenses.ClosedPaymentMethods()
+	out := make([]sales.PaymentMethod, len(raw))
+	for i, m := range raw {
+		out[i] = sales.PaymentMethod{
+			Key:    m.Key,
+			NameFA: m.NameFA,
+			NameEN: m.NameEN,
+		}
+	}
+	return out
+}
+
 // brandingProvider adapts the branding store to the identity session response
 // without making identity import branding.
 func brandingProvider(store *branding.Store) identity.BrandingProvider {
@@ -573,6 +865,7 @@ var expensesRoutePrefixes = []string{
 	"/api/v1/transfers",
 	"/api/v1/accounts",
 	"/api/v1/money-accounts",
+	"/api/v1/finance",
 	"/api/v1/current-accounts",
 	"/api/v1/providers",
 	"/api/v1/reference-units",

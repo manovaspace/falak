@@ -89,3 +89,48 @@ func TestStructureSitesMigrationBackfillAndRoundTrip(t *testing.T) {
 		t.Fatalf("re-apply migration 58: %v", err)
 	}
 }
+
+func TestBusinessDayCutoffMigrationRoundTrip(t *testing.T) {
+	db := testutil.OpenPostgres(t)
+	ctx := context.Background()
+
+	configureGoose(t)
+	if err := goose.Up(db, "."); err != nil {
+		t.Fatalf("apply migrations: %v", err)
+	}
+
+	orgID := uuid.New()
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := tx.ExecContext(ctx, `SELECT set_config('app.org_id', $1, true)`, orgID.String()); err != nil {
+		_ = tx.Rollback()
+		t.Fatal(err)
+	}
+	if _, err := tx.ExecContext(ctx, `INSERT INTO structure.org_settings (org_id) VALUES ($1)`, orgID); err != nil {
+		_ = tx.Rollback()
+		t.Fatalf("insert default org_settings: %v", err)
+	}
+	var cutoff string
+	if err := tx.QueryRowContext(ctx, `SELECT to_char(business_day_cutoff, 'HH24:MI:SS') FROM structure.org_settings WHERE org_id = $1`, orgID).Scan(&cutoff); err != nil {
+		_ = tx.Rollback()
+		t.Fatalf("read default org_settings: %v", err)
+	}
+	if cutoff != "04:00:00" {
+		_ = tx.Rollback()
+		t.Fatalf("default business_day_cutoff = %q, want 04:00:00", cutoff)
+	}
+	if _, err := tx.ExecContext(ctx, `INSERT INTO structure.org_settings (org_id, business_day_cutoff) VALUES ($1, '04:00:30')`, uuid.New()); err == nil {
+		_ = tx.Rollback()
+		t.Fatal("non-zero seconds accepted by structure.org_settings check constraint")
+	}
+	_ = tx.Rollback()
+
+	if err := goose.DownTo(db, ".", 68); err != nil {
+		t.Fatalf("migrate down to 68: %v", err)
+	}
+	if err := goose.Up(db, "."); err != nil {
+		t.Fatalf("re-apply migration 70: %v", err)
+	}
+}

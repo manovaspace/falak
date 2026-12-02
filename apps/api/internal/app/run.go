@@ -14,13 +14,16 @@ import (
 	"github.com/google/uuid"
 	"github.com/manovaspace/falak/apps/api/internal/httpapi"
 	"github.com/manovaspace/falak/apps/api/internal/modules/branding"
+	"github.com/manovaspace/falak/apps/api/internal/modules/discrepancies"
 	"github.com/manovaspace/falak/apps/api/internal/modules/entitlements"
 	"github.com/manovaspace/falak/apps/api/internal/modules/expenses"
 	"github.com/manovaspace/falak/apps/api/internal/modules/identity"
 	"github.com/manovaspace/falak/apps/api/internal/modules/inventory"
+	"github.com/manovaspace/falak/apps/api/internal/modules/notifications"
 	"github.com/manovaspace/falak/apps/api/internal/modules/parties"
 	"github.com/manovaspace/falak/apps/api/internal/modules/people"
 	"github.com/manovaspace/falak/apps/api/internal/modules/provisioning"
+	"github.com/manovaspace/falak/apps/api/internal/modules/sales"
 	"github.com/manovaspace/falak/apps/api/internal/modules/staff"
 	"github.com/manovaspace/falak/apps/api/internal/modules/structure"
 	"github.com/manovaspace/falak/apps/api/internal/modules/tenantentry"
@@ -141,6 +144,8 @@ func Run(mode Mode) error {
 	// supplies the usage count (PlanUsages).
 	limits := entitlements.NewPostgresStore(db)
 	var accessStore identity.AccessStore
+	var pgAccess *identity.PostgresAccessStore
+	var expirer identity.AssignmentExpirer
 	var checker authorization.Authorizer
 	var identityModule moduleIdentity
 	var identityClient *identity.Client
@@ -149,7 +154,9 @@ func Run(mode Mode) error {
 		checker = httpClient
 		identityModule = httpClient
 	} else {
-		accessStore = identity.NewPostgresAccessStore(db).WithLimits(limits)
+		pgAccess = identity.NewPostgresAccessStore(db).WithLimits(limits)
+		accessStore = pgAccess
+		expirer = pgAccess
 		// System roles are code, but their definitions live per organization in
 		// the identity schema. The sync is idempotent and runs before the first
 		// request can check a permission.
@@ -271,12 +278,21 @@ func Run(mode Mode) error {
 	}
 	staffAudit := staff.NewPostgresAuditReader(db)
 	partiesStore := parties.NewPostgresStore(db).WithSites(structureSiteReader{port: sitePort})
+	notificationStore := notifications.NewPostgresStore(db)
+	discrepancyStore := discrepancies.NewPostgresStore(db)
+	if pgAccess != nil {
+		discrepancyStore = discrepancyStore.WithNotifications(
+			httpapi.NewDiscrepancyNotifierPort(notificationStore),
+			httpapi.NewDiscrepancyRecipientPort(pgAccess),
+		)
+	}
 	ratesStore := rates.NewPostgresStore(db)
 	expenseStore := expenses.NewPostgresStore(db, identityModule).
 		WithLimits(entitlementsStore).
 		WithPartySync(partiesStore).
 		WithPartyReader(httpapi.NewPartyReaderPort(partiesStore)).
-		WithRates(httpapi.NewRatePort(ratesStore))
+		WithRates(httpapi.NewRatePort(ratesStore)).
+		WithDiscrepancies(newExpenseDiscrepancyPort(discrepancies.NewPort(discrepancyStore)))
 	var (
 		rateRunner *rates.Runner
 		stopRates  context.CancelFunc
@@ -298,6 +314,39 @@ func Run(mode Mode) error {
 		}()
 		orbit.Logger().Info("rate feed runner started", "source", cfg.RateFeedSource, "interval", cfg.RateFeedInterval.String())
 	}
+	if (mode == ModeAll || mode == ModeIdentity) && expirer != nil {
+		expiryRunner := identity.NewExpiryRunner(expirer, 24*time.Hour, orbit.Logger())
+		expiryCtx, stopExpiry := context.WithCancel(context.Background())
+		expiryDone := make(chan struct{})
+		defer func() {
+			stopExpiry()
+			<-expiryDone
+		}()
+		go func() {
+			defer close(expiryDone)
+			expiryRunner.Run(expiryCtx)
+		}()
+		orbit.Logger().Info("assignment expiry runner started", "interval", (24 * time.Hour).String())
+	}
+	if mode == ModeAll && pgAccess != nil {
+		ageingRunner := discrepancies.NewAgeingRunner(
+			discrepancyStore,
+			ageingOrgLister{prov: provisioningStore, access: pgAccess},
+			24*time.Hour,
+			orbit.Logger(),
+		)
+		ageingCtx, stopAgeing := context.WithCancel(context.Background())
+		ageingDone := make(chan struct{})
+		defer func() {
+			stopAgeing()
+			<-ageingDone
+		}()
+		go func() {
+			defer close(ageingDone)
+			ageingRunner.Run(ageingCtx)
+		}()
+		orbit.Logger().Info("discrepancy ageing runner started", "interval", (24 * time.Hour).String())
+	}
 	describerRegistry := NewDescriberRegistry()
 	internalDescribers := NewDescriberRegistry()
 	describerRegistry.Register("parties", partiesStore)
@@ -315,6 +364,10 @@ func Run(mode Mode) error {
 		People:                people.NewStore(db),
 		StructureStore:        structureStore,
 		PartyStore:            partiesStore,
+		SalesStore:            sales.NewPostgresStore(db),
+		SalesDiscrepancies:    newSalesDiscrepancyPort(discrepancies.NewPort(discrepancyStore)),
+		DiscrepancyStore:      discrepancyStore,
+		NotificationStore:     notificationStore,
 		Entitlements:          entitlementsStore,
 		Subscriptions:         entitlementsStore,
 		PlanUsages:            PlanUsages(),
@@ -434,4 +487,41 @@ func (a structureSiteReader) ListStructureSites(ctx context.Context) ([]inventor
 
 func (a structureSiteReader) StructureSiteExists(ctx context.Context, id uuid.UUID) (bool, error) {
 	return a.port.SiteExists(ctx, id)
+}
+
+type ageingOrgLister struct {
+	prov   *provisioning.Store
+	access *identity.PostgresAccessStore
+}
+
+func (l ageingOrgLister) ListOrgIDs(ctx context.Context) ([]uuid.UUID, error) {
+	seen := make(map[uuid.UUID]struct{})
+	var out []uuid.UUID
+	add := func(ids []uuid.UUID) {
+		for _, id := range ids {
+			if id == uuid.Nil {
+				continue
+			}
+			if _, ok := seen[id]; ok {
+				continue
+			}
+			seen[id] = struct{}{}
+			out = append(out, id)
+		}
+	}
+	if l.prov != nil {
+		ids, err := l.prov.ListOrgIDs(ctx)
+		if err != nil {
+			return nil, err
+		}
+		add(ids)
+	}
+	if l.access != nil {
+		ids, err := l.access.ListOrganizationIDs(ctx)
+		if err != nil {
+			return nil, err
+		}
+		add(ids)
+	}
+	return out, nil
 }

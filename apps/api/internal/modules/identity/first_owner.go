@@ -49,11 +49,25 @@ func (s *PostgresAccessStore) GrantAuthEventRole(ctx context.Context, subject, r
 // *planlimits.LimitError, and nothing is written. The organization comes from
 // the context.
 func (s *PostgresAccessStore) GrantInviteRoles(ctx context.Context, subject, displayName string, roleKeys ...string) error {
+	specs := make([]InviteRoleSpec, 0, len(roleKeys))
+	for _, key := range roleKeys {
+		specs = append(specs, InviteRoleSpec{
+			RoleKey:             key,
+			MaxAmountMinorUnits: defaultMaxAmountForRole(key),
+		})
+	}
+	return s.GrantInviteRoleSpecs(ctx, subject, displayName, specs...)
+}
+
+// GrantInviteRoleSpecs gives subject each InviteRoleSpec organization-wide when
+// an invitation is accepted through Falak, preserving any preset expiry and
+// amount limit.
+func (s *PostgresAccessStore) GrantInviteRoleSpecs(ctx context.Context, subject, displayName string, specs ...InviteRoleSpec) error {
 	subject = strings.TrimSpace(subject)
 	if subject == "" {
 		return errors.New("subject is required")
 	}
-	if len(roleKeys) == 0 {
+	if len(specs) == 0 {
 		return nil
 	}
 	name := ""
@@ -81,7 +95,7 @@ func (s *PostgresAccessStore) GrantInviteRoles(ctx context.Context, subject, dis
 	if err := activateAcceptedMembershipTx(ctx, tx, org, subject); err != nil {
 		return err
 	}
-	if _, err := grantOrgRolesTx(ctx, tx, org, subject, name, AuditActorSystemInvite, roleKeys...); err != nil {
+	if _, err := grantOrgRoleSpecsTx(ctx, tx, org, subject, name, AuditActorSystemInvite, specs...); err != nil {
 		return err
 	}
 	return tx.Commit()
@@ -94,9 +108,20 @@ func (s *PostgresAccessStore) GrantInviteRoles(ctx context.Context, subject, dis
 // row. It returns how many assignments it created. An empty displayName stores
 // no name.
 func grantOrgRolesTx(ctx context.Context, tx *sql.Tx, org uuid.UUID, subject, displayName, actor string, roleKeys ...string) (int, error) {
-	queries := sqlcgen.New(tx)
+	specs := make([]InviteRoleSpec, 0, len(roleKeys))
 	for _, key := range roleKeys {
-		if _, err := queries.GetAuthorizationRole(ctx, sqlcgen.GetAuthorizationRoleParams{OrgID: org, Key: key}); err != nil {
+		specs = append(specs, InviteRoleSpec{
+			RoleKey:             key,
+			MaxAmountMinorUnits: defaultMaxAmountForRole(key),
+		})
+	}
+	return grantOrgRoleSpecsTx(ctx, tx, org, subject, displayName, actor, specs...)
+}
+
+func grantOrgRoleSpecsTx(ctx context.Context, tx *sql.Tx, org uuid.UUID, subject, displayName, actor string, specs ...InviteRoleSpec) (int, error) {
+	queries := sqlcgen.New(tx)
+	for _, spec := range specs {
+		if _, err := queries.GetAuthorizationRole(ctx, sqlcgen.GetAuthorizationRoleParams{OrgID: org, Key: spec.RoleKey}); err != nil {
 			if errors.Is(err, sql.ErrNoRows) {
 				return 0, ErrRoleNotFound
 			}
@@ -119,20 +144,22 @@ func grantOrgRolesTx(ctx context.Context, tx *sql.Tx, org uuid.UUID, subject, di
 	}
 
 	granted := 0
-	for _, key := range roleKeys {
+	for _, spec := range specs {
 		var exists bool
 		if err := tx.QueryRowContext(ctx, `
 			SELECT EXISTS(
 				SELECT 1 FROM identity.role_assignments
 				WHERE org_id = $1 AND subject = $2 AND role_key = $3 AND scope_type = '' AND scope_id = '')`,
-			org, subject, key).Scan(&exists); err != nil {
+			org, subject, spec.RoleKey).Scan(&exists); err != nil {
 			return granted, fmt.Errorf("check for an existing grant: %w", err)
 		}
 		if exists {
 			continue
 		}
 		id, err := queries.InsertAuthorizationRoleAssignment(ctx, sqlcgen.InsertAuthorizationRoleAssignmentParams{
-			OrgID: org, Subject: subject, RoleKey: key, ScopeType: "", ScopeID: "",
+			OrgID: org, Subject: subject, RoleKey: spec.RoleKey, ScopeType: "", ScopeID: "",
+			ExpiresAt:           nullTimeFromPtr(spec.ExpiresAt),
+			MaxAmountMinorUnits: nullStringFromInt64Ptr(spec.MaxAmountMinorUnits),
 		})
 		if err != nil {
 			return granted, err
@@ -142,7 +169,10 @@ func grantOrgRolesTx(ctx context.Context, tx *sql.Tx, org uuid.UUID, subject, di
 			Action:       AuditActionAssignmentGranted,
 			TargetType:   "assignment",
 			TargetID:     id.String(),
-			After:        AssignmentEntry{ID: id, Subject: subject, Role: key},
+			After: AssignmentEntry{
+				ID: id, Subject: subject, Role: spec.RoleKey,
+				ExpiresAt: spec.ExpiresAt, MaxAmountMinorUnits: spec.MaxAmountMinorUnits,
+			},
 		}); err != nil {
 			return granted, err
 		}

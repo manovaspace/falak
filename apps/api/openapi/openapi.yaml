@@ -869,6 +869,14 @@ paths:
           in: query
           description: Filter by tip-box flag.
           schema: { type: boolean }
+        - name: not_reconciled_days
+          in: query
+          description: Filter accounts never reconciled or last reconciled more than N days ago.
+          schema: { type: integer, minimum: 0 }
+        - name: sort
+          in: query
+          description: Sort money accounts (oldest_reconciled or last_reconciled_at).
+          schema: { type: string, enum: [oldest_reconciled, last_reconciled_at] }
       responses:
         default: { $ref: "#/components/responses/ApiError" }
         "200":
@@ -2991,6 +2999,24 @@ paths:
   /api/v1/iam/assignments/{id}:
     parameters:
       - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    patch:
+      operationId: updateIamAssignment
+      summary: Update expiry or max amount limit on one role assignment
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/IamAssignmentPatchInput" }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: Updated assignment.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/IamAssignment" }
+        "400": { $ref: "#/components/responses/ApiError", description: Invalid expiry or amount limit }
+        "403": { $ref: "#/components/responses/ApiError", description: iam.assignments.manage is required }
+        "404": { $ref: "#/components/responses/ApiError", description: "assignment_not_found when the id is unknown in this organization" }
     delete:
       operationId: deleteIamAssignment
       summary: Revoke one role grant
@@ -3642,6 +3668,33 @@ paths:
         "400": { $ref: "#/components/responses/ApiError", description: Invalid rate_in_irr, quoted_at, reason, or body }
         "404": { $ref: "#/components/responses/ApiError", description: Unknown reference unit }
         "409": { $ref: "#/components/responses/ApiError", description: Duplicate manual quote for unit and timestamp }
+  /api/v1/structure/settings:
+    get:
+      operationId: getStructureSettings
+      summary: Read organization structure settings including business-day cut-off (requires structure.sites.read)
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: Organization structure settings.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StructureOrgSettings" }
+    patch:
+      operationId: updateStructureSettings
+      summary: Update organization business-day cut-off hour (requires structure.sites.manage)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/StructureOrgSettings" }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: Updated organization structure settings.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StructureOrgSettings" }
+        "400": { $ref: "#/components/responses/ApiError", description: Invalid business-day cut-off (invalid_business_day_cutoff) }
   /api/v1/structure/sites:
     get:
       operationId: listStructureSites
@@ -4047,6 +4100,535 @@ paths:
               schema: { $ref: "#/components/schemas/PartyRevision" }
         "403": { $ref: "#/components/responses/ApiError", description: Insufficient permission }
         "404": { $ref: "#/components/responses/ApiError", description: Revision not found (party_revision_not_found) }
+  /api/v1/money-accounts/{id}/reconciliations:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: listMoneyAccountReconciliations
+      summary: List reconciliations for a money account (requires finance.accounts.read)
+      parameters:
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PageSize"
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: Paginated money account reconciliations ordered newest first.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ReconciliationPage" }
+        "400": { $ref: "#/components/responses/ApiError", description: Invalid money account ID or pagination }
+        "403": { $ref: "#/components/responses/ApiError", description: Insufficient permission or site scope }
+        "404": { $ref: "#/components/responses/ApiError", description: Money account not found }
+    post:
+      operationId: createMoneyAccountReconciliation
+      summary: Reconcile a money account against a counted balance (requires finance.accounts.reconcile)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ReconcileMoneyAccountInput" }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "201":
+          description: Created reconciliation record.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Reconciliation" }
+        "400": { $ref: "#/components/responses/ApiError", description: Missing counted_balance_minor or missing reason when difference != 0 }
+        "403": { $ref: "#/components/responses/ApiError", description: Insufficient permission or closed period }
+        "404": { $ref: "#/components/responses/ApiError", description: Money account not found }
+  /api/v1/finance/money-accounts/{id}/reconciliations:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: listFinanceMoneyAccountReconciliations
+      summary: List reconciliations for a money account under /finance alias (requires finance.accounts.read)
+      parameters:
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PageSize"
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: Paginated money account reconciliations ordered newest first.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ReconciliationPage" }
+        "400": { $ref: "#/components/responses/ApiError", description: Invalid money account ID or pagination }
+        "403": { $ref: "#/components/responses/ApiError", description: Insufficient permission or site scope }
+        "404": { $ref: "#/components/responses/ApiError", description: Money account not found }
+    post:
+      operationId: createFinanceMoneyAccountReconciliation
+      summary: Reconcile a money account under /finance alias (requires finance.accounts.reconcile)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ReconcileMoneyAccountInput" }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "201":
+          description: Created reconciliation record.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Reconciliation" }
+        "400": { $ref: "#/components/responses/ApiError", description: Missing counted_balance_minor or missing reason when difference != 0 }
+        "403": { $ref: "#/components/responses/ApiError", description: Insufficient permission or closed period }
+        "404": { $ref: "#/components/responses/ApiError", description: Money account not found }
+  /api/v1/me/notifications:
+    get:
+      operationId: listMyNotifications
+      summary: List the authenticated member's in-app notifications (unread first)
+      parameters:
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PageSize"
+        - name: unread
+          in: query
+          description: When true, return only unread notifications.
+          schema: { type: boolean }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: Paginated notifications and unread count.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/NotificationListResult" }
+        "400": { $ref: "#/components/responses/ApiError", description: Invalid filter or pagination }
+  /api/v1/me/notifications/unread-count:
+    get:
+      operationId: getMyNotificationUnreadCount
+      summary: Get unread in-app notification count for the authenticated member
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: Unread notification count.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [unread_count]
+                properties:
+                  unread_count: { type: integer, minimum: 0 }
+  /api/v1/me/notifications/read-all:
+    post:
+      operationId: markAllMyNotificationsRead
+      summary: Mark all unread notifications for the authenticated member as read
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: Number of notifications marked read.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [updated]
+                properties:
+                  updated: { type: integer, minimum: 0 }
+  /api/v1/me/notifications/{id}/read:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: markMyNotificationRead
+      summary: Mark a single notification belonging to the authenticated member as read
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: Updated notification.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Notification" }
+        "404": { $ref: "#/components/responses/ApiError", description: Notification not found }
+  /api/v1/discrepancies:
+    get:
+      operationId: listDiscrepancies
+      summary: List cross-module discrepancies filtered by site scope (requires discrepancies.read)
+      parameters:
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PageSize"
+        - name: status
+          in: query
+          schema: { type: string, enum: [open, resolved, dismissed] }
+        - name: kind
+          in: query
+          schema: { $ref: "#/components/schemas/DiscrepancyKind" }
+        - $ref: "#/components/parameters/SiteId"
+        - name: module
+          in: query
+          schema: { type: string }
+        - name: assignee
+          in: query
+          schema: { type: string }
+        - name: due
+          in: query
+          schema: { type: string, format: date }
+        - name: due_before
+          in: query
+          schema: { type: string, format: date }
+        - name: overdue
+          in: query
+          schema: { type: boolean }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: Paginated discrepancy inbox list.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DiscrepancyPage" }
+        "400": { $ref: "#/components/responses/ApiError", description: Invalid filter or pagination }
+        "403": { $ref: "#/components/responses/ApiError", description: Insufficient permission or site scope }
+  /api/v1/discrepancies/summary:
+    get:
+      operationId: getDiscrepanciesSummary
+      summary: Summarise open discrepancies by module and site (requires discrepancies.read)
+      parameters:
+        - $ref: "#/components/parameters/SiteId"
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: Open discrepancy counts by module and site.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DiscrepancySummary" }
+        "400": { $ref: "#/components/responses/ApiError", description: Invalid site_id }
+        "403": { $ref: "#/components/responses/ApiError", description: Insufficient permission or site scope }
+  /api/v1/discrepancies/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: getDiscrepancy
+      summary: Read one discrepancy with source/resulting ref summaries (requires discrepancies.read)
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: Discrepancy record.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Discrepancy" }
+        "403": { $ref: "#/components/responses/ApiError", description: Insufficient permission or site scope }
+        "404": { $ref: "#/components/responses/ApiError", description: Discrepancy not found (discrepancy_not_found) }
+  /api/v1/discrepancies/{id}/resolve:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: resolveDiscrepancy
+      summary: Resolve an open discrepancy (requires discrepancies.resolve)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DiscrepancyResolveInput" }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: Resolved discrepancy.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Discrepancy" }
+        "400": { $ref: "#/components/responses/ApiError", description: Missing resolution_kind }
+        "403": { $ref: "#/components/responses/ApiError", description: Insufficient permission or site scope }
+        "404": { $ref: "#/components/responses/ApiError", description: Discrepancy not found }
+        "409": { $ref: "#/components/responses/ApiError", description: Discrepancy is already resolved or dismissed }
+  /api/v1/discrepancies/{id}/dismiss:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: dismissDiscrepancy
+      summary: Dismiss an open discrepancy with a reason (requires discrepancies.resolve)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DiscrepancyDismissInput" }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: Dismissed discrepancy.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Discrepancy" }
+        "400": { $ref: "#/components/responses/ApiError", description: Missing dismissal reason }
+        "403": { $ref: "#/components/responses/ApiError", description: Insufficient permission or site scope }
+        "404": { $ref: "#/components/responses/ApiError", description: Discrepancy not found }
+        "409": { $ref: "#/components/responses/ApiError", description: Discrepancy is already resolved or dismissed }
+  /api/v1/discrepancies/{id}/reassign:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: reassignDiscrepancy
+      summary: Reassign an open discrepancy to another role or member (requires discrepancies.resolve)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DiscrepancyReassignInput" }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: Reassigned discrepancy.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Discrepancy" }
+        "400": { $ref: "#/components/responses/ApiError", description: Invalid reassignment input }
+        "403": { $ref: "#/components/responses/ApiError", description: Insufficient permission or site scope }
+        "404": { $ref: "#/components/responses/ApiError", description: Discrepancy not found }
+        "409": { $ref: "#/components/responses/ApiError", description: Discrepancy is already resolved or dismissed }
+  /api/v1/sales/payment-methods:
+    get:
+      operationId: listSalesPaymentMethods
+      summary: List closed payment methods available to sales (requires sales.channels.read)
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: Closed list of payment methods.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/SalesPaymentMethod" }
+        "403": { $ref: "#/components/responses/ApiError", description: Insufficient permission }
+  /api/v1/sales/channels:
+    get:
+      operationId: listSalesChannels
+      summary: List sales channels (requires sales.channels.read)
+      parameters:
+        - $ref: "#/components/parameters/IncludeInactive"
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: Sales channels ordered by creation time.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/SalesChannel" }
+        "403": { $ref: "#/components/responses/ApiError", description: Insufficient permission }
+    post:
+      operationId: createSalesChannel
+      summary: Create a sales channel (requires sales.channels.manage)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SalesChannelCreateInput" }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "201":
+          description: Created sales channel.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SalesChannel" }
+        "400": { $ref: "#/components/responses/ApiError", description: Invalid channel input or marketplace missing party_id }
+        "403": { $ref: "#/components/responses/ApiError", description: Insufficient permission }
+        "404": { $ref: "#/components/responses/ApiError", description: Referenced party not found }
+  /api/v1/sales/channels/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: getSalesChannel
+      summary: Read one sales channel (requires sales.channels.read)
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: Sales channel record.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SalesChannel" }
+        "403": { $ref: "#/components/responses/ApiError", description: Insufficient permission }
+        "404": { $ref: "#/components/responses/ApiError", description: Sales channel not found }
+    patch:
+      operationId: updateSalesChannel
+      summary: Partially update a sales channel (requires sales.channels.manage)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SalesChannelUpdateInput" }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: Updated sales channel.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SalesChannel" }
+        "400": { $ref: "#/components/responses/ApiError", description: Invalid channel input }
+        "403": { $ref: "#/components/responses/ApiError", description: Insufficient permission }
+        "404": { $ref: "#/components/responses/ApiError", description: Sales channel or party not found }
+  /api/v1/sales/sites/{siteId}/payment-method-accounts:
+    parameters:
+      - { name: siteId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: listSitePaymentMethodAccounts
+      summary: List payment method to money account mappings for a site
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: Configured payment method account mappings.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/PaymentMethodAccount" }
+        "403": { $ref: "#/components/responses/ApiError", description: Insufficient permission or site scope }
+        "404": { $ref: "#/components/responses/ApiError", description: Site not found }
+    put:
+      operationId: replaceSitePaymentMethodAccounts
+      summary: Replace payment method to money account mappings for a site
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PutPaymentMethodAccountsInput" }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: Saved payment method account mappings.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/PaymentMethodAccount" }
+        "400": { $ref: "#/components/responses/ApiError", description: Invalid mapping payload }
+        "403": { $ref: "#/components/responses/ApiError", description: Insufficient permission or site scope }
+        "404": { $ref: "#/components/responses/ApiError", description: Site or money account not found }
+  /api/v1/sales/day-closes:
+    get:
+      operationId: listDayCloses
+      summary: List day closes within site scope (requires sales.day_close.read)
+      parameters:
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PageSize"
+        - $ref: "#/components/parameters/SiteId"
+        - name: from
+          in: query
+          schema: { type: string, format: date }
+        - name: to
+          in: query
+          schema: { type: string, format: date }
+        - name: status
+          in: query
+          schema: { type: string, enum: [open, closed] }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: Paginated day closes.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DayClosePage" }
+        "400": { $ref: "#/components/responses/ApiError", description: Invalid filter or date range }
+        "403": { $ref: "#/components/responses/ApiError", description: Insufficient permission or site scope }
+    post:
+      operationId: createDayClose
+      summary: Create an open day close for a site and business date (requires sales.day_close.write)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateDayCloseInput" }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "201":
+          description: Created open day close.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DayClose" }
+        "400": { $ref: "#/components/responses/ApiError", description: Invalid day close payload }
+        "403": { $ref: "#/components/responses/ApiError", description: Insufficient permission or site scope }
+        "404": { $ref: "#/components/responses/ApiError", description: Site, channel, or party not found }
+        "409": { $ref: "#/components/responses/ApiError", description: Day close already exists for site and business date }
+  /api/v1/sales/day-closes/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: getDayClose
+      summary: Read one day close (requires sales.day_close.read)
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: Day close record.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DayClose" }
+        "403": { $ref: "#/components/responses/ApiError", description: Insufficient permission or site scope }
+        "404": { $ref: "#/components/responses/ApiError", description: Day close not found }
+    patch:
+      operationId: updateDayClose
+      summary: Edit an open day close and record an audit revision (requires sales.day_close.write)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/UpdateDayCloseInput" }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: Updated day close.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DayClose" }
+        "400": { $ref: "#/components/responses/ApiError", description: Invalid update payload }
+        "403": { $ref: "#/components/responses/ApiError", description: Insufficient permission or site scope }
+        "404": { $ref: "#/components/responses/ApiError", description: Day close not found }
+        "409": { $ref: "#/components/responses/ApiError", description: Day close is closed or version conflict }
+  /api/v1/sales/day-closes/{id}/close:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: closeDayClose
+      summary: Lock a day close and post sales, tips, and any cash over/short adjustment to finance (requires sales.day_close.close)
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CloseDayCloseInput" }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: Closed day close.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DayClose" }
+        "400": { $ref: "#/components/responses/ApiError", description: Missing payment method account mapping or cash/tip box }
+        "403": { $ref: "#/components/responses/ApiError", description: Insufficient permission, site scope, or closed period }
+        "404": { $ref: "#/components/responses/ApiError", description: Day close not found }
+        "409": { $ref: "#/components/responses/ApiError", description: Already closed or version conflict }
+  /api/v1/sales/day-closes/{id}/reopen:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: reopenDayClose
+      summary: Reopen a closed day close with a required reason and reverse posted entries (requires sales.day_close.reopen)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ReopenDayCloseInput" }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: Reopened day close.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DayClose" }
+        "400": { $ref: "#/components/responses/ApiError", description: Reason required }
+        "403": { $ref: "#/components/responses/ApiError", description: Insufficient permission or site scope }
+        "404": { $ref: "#/components/responses/ApiError", description: Day close not found }
+        "409": { $ref: "#/components/responses/ApiError", description: Already open or version conflict }
+  /api/v1/sales/day-closes/{id}/revisions:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: listDayCloseRevisions
+      summary: List immutable audit revisions for a day close (requires sales.day_close.read)
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: Day close revision history.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/DayCloseRevision" }
+        "403": { $ref: "#/components/responses/ApiError", description: Insufficient permission or site scope }
+        "404": { $ref: "#/components/responses/ApiError", description: Day close not found }
 components:
   securitySchemes:
     bearerAuth:
@@ -4369,10 +4951,11 @@ components:
           enum: [
             access_not_assigned, account_fields_required, account_invalid_account_ref,
             account_invalid_holder_subject, account_not_found, account_rename_forbidden, account_unavailable,
-            admin_assignment_forbidden, admin_role_forbidden, asset_required, asset_too_large,
+            admin_assignment_forbidden, admin_role_forbidden, amount_limit_exceeded, asset_required, asset_too_large,
             assignment_not_found, attachment_checksum_mismatch, attachment_limit_reached,
             attachment_not_found, authentication_required, branding_asset_not_found, category_inactive,
             category_not_found, color_low_contrast, conflict, current_password_invalid, date_range_required,
+            discrepancy_already_closed, discrepancy_invalid_kind, discrepancy_not_found, discrepancy_resolution_kind_required,
             display_name_required, duplicate_code, entry_allocation_invalid, entry_owner_party_required, entry_transfer_invalid,
             entry_type_immutable, entry_type_not_allowed, entry_use_transfers, expense_category_exists, expense_category_id_required,
             expense_category_invalid_field_toggles, expense_category_invalid_nature,
@@ -4388,7 +4971,7 @@ components:
             google_cancelled, google_email_mismatch, google_failed, google_identity_taken, google_not_allowed,
             icon_not_square, insufficient_stock, internal_authentication_required, internal_error,
             invalid_access_state, invalid_action, invalid_amount, invalid_asset_kind, invalid_assignment,
-            invalid_body, invalid_branding, invalid_color, invalid_contact, invalid_cursor, invalid_date,
+            invalid_body, invalid_branding, invalid_business_day_cutoff, invalid_color, invalid_contact, invalid_cursor, invalid_date,
             invalid_date_range, invalid_display_name, invalid_file, invalid_filter, invalid_has_movements,
             invalid_id, invalid_idempotency_key, invalid_image, invalid_invite, invalid_is_active,
             invalid_limits, invalid_module, invalid_module_request, invalid_name, invalid_optional_field,
@@ -4417,6 +5000,11 @@ components:
             provider_invalid_phone, provider_not_found, provider_unavailable, rate_limited, reason_required,
             reference_conflict, request_already_resolved, request_exists, request_failed, request_id_reused,
             request_not_found, role_escalation, role_exists, role_in_use, role_not_found, role_required,
+            sales_cash_box_not_found, sales_channel_invalid_commission, sales_channel_invalid_delay,
+            sales_channel_invalid_kind, sales_channel_not_found, sales_channel_party_required,
+            sales_day_close_already_closed, sales_day_close_already_exists, sales_day_close_already_open,
+            sales_day_close_invalid_payment_method, sales_day_close_not_found, sales_day_close_version_conflict,
+            sales_money_account_invalid, sales_money_account_not_found, sales_payment_method_account_missing, sales_tip_box_not_found,
             scope_id_required, scope_type_required, service_unavailable, session_expired, sign_up_disabled,
             site_has_active_locations, site_not_found, slug_taken, state_expired, storage_mismatch, subject_required, subjects_required,
             subscription_expired, subscription_suspended, summary_range_too_large, system_role,
@@ -5470,6 +6058,8 @@ components:
         subject: { type: string }
         role: { type: string, description: "Open set: a system role key (developer, owner, admin, site_manager, accountant, cashier, supervisor, staff) or a custom role key of the organization" }
         scope: { $ref: "#/components/schemas/RoleAssignmentScope" }
+        expires_at: { type: [string, "null"], format: date-time }
+        max_amount_minor_units: { type: [string, "null"] }
     IamAssignmentInput:
       type: object
       required: [subject, role]
@@ -5477,6 +6067,15 @@ components:
         subject: { type: string, maxLength: 128 }
         role: { type: string, maxLength: 64, description: "Open set: a system role key or a custom role key of the organization" }
         scope: { $ref: "#/components/schemas/RoleAssignmentScope" }
+        expires_at: { type: [string, "null"], format: date-time }
+        max_amount_minor_units: { type: [string, "null"] }
+        max_amount: { type: [integer, "null"] }
+    IamAssignmentPatchInput:
+      type: object
+      properties:
+        expires_at: { type: [string, "null"], format: date-time }
+        max_amount_minor_units: { type: [string, "null"] }
+        max_amount: { type: [integer, "null"] }
     IamAuditEntry:
       type: object
       required: [id, actor_subject, action, target_type, target_id, created_at]
@@ -5689,17 +6288,23 @@ components:
     SiteType:
       type: string
       enum: [branch, production, warehouse, office, virtual]
+    StructureOrgSettings:
+      type: object
+      required: [business_day_cutoff]
+      properties:
+        business_day_cutoff: { type: string, description: "Business-day cut-off hour (HH:MM in Asia/Tehran, default 05:00)" }
     CreateSiteInput:
       type: object
       required: [name, type]
       properties:
         name: { type: string, maxLength: 120 }
         type: { $ref: "#/components/schemas/SiteType" }
+        business_day_cutoff: { type: [string, "null"], description: "Optional per-site cut-off override (HH:MM)" }
     RenameSiteInput:
       type: object
-      required: [name]
       properties:
         name: { type: string, maxLength: 120 }
+        business_day_cutoff: { type: [string, "null"], description: "Optional per-site cut-off override; null resets to org default" }
     Site:
       type: object
       required: [id, name, type, active, created_at, updated_at]
@@ -5708,6 +6313,7 @@ components:
         name: { type: string }
         type: { $ref: "#/components/schemas/SiteType" }
         active: { type: boolean }
+        business_day_cutoff: { type: [string, "null"] }
         created_at: { type: string, format: date-time }
         updated_at: { type: string, format: date-time }
     ActiveInput:
@@ -6596,3 +7202,383 @@ components:
         rate_in_irr: { type: string }
         quoted_at: { type: string, format: date-time }
         reason: { type: string, minLength: 1, maxLength: 500 }
+    EntityRef:
+      type: object
+      required: [module, type, id]
+      properties:
+        module: { type: string }
+        type: { type: string }
+        id: { type: string, format: uuid }
+    EntityRefSummary:
+      type: object
+      required: [module, type, id, title]
+      properties:
+        module: { type: string }
+        type: { type: string }
+        id: { type: string, format: uuid }
+        title: { type: string }
+        subtitle: { type: [string, "null"] }
+        status: { type: [string, "null"] }
+    ReconcileMoneyAccountInput:
+      type: object
+      required: [counted_balance_minor]
+      properties:
+        counted_balance_minor: { type: integer, format: int64 }
+        reason: { type: [string, "null"], maxLength: 500 }
+        reconciled_at: { type: [string, "null"], format: date-time }
+    Reconciliation:
+      type: object
+      required:
+        - id
+        - money_account_id
+        - counted_balance_minor
+        - system_balance_minor
+        - difference_minor
+        - reconciled_at
+        - reconciled_by_subject
+        - reconciled_by_name
+        - created_at
+      properties:
+        id: { type: string, format: uuid }
+        money_account_id: { type: string, format: uuid }
+        counted_balance_minor: { type: integer, format: int64 }
+        system_balance_minor: { type: integer, format: int64 }
+        difference_minor: { type: integer, format: int64 }
+        reason: { type: [string, "null"] }
+        reconciled_at: { type: string, format: date-time }
+        reconciled_by_subject: { type: string }
+        reconciled_by_name: { type: string }
+        resulting_entry_id: { type: [string, "null"], format: uuid }
+        discrepancy_id: { type: [string, "null"], format: uuid }
+        created_at: { type: string, format: date-time }
+    ReconciliationPage:
+      allOf:
+        - { $ref: "#/components/schemas/PageBase" }
+        - type: object
+          required: [items]
+          properties:
+            items: { type: array, items: { $ref: "#/components/schemas/Reconciliation" } }
+    Notification:
+      type: object
+      required: [id, org_id, recipient_subject, kind, title_key, params, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        org_id: { type: string, format: uuid }
+        recipient_subject: { type: string }
+        kind: { type: string }
+        title_key: { type: string }
+        params: { type: object, additionalProperties: true }
+        link: { anyOf: [{ $ref: "#/components/schemas/EntityRef" }, { type: "null" }] }
+        dedup_key: { type: [string, "null"] }
+        read_at: { type: [string, "null"], format: date-time }
+        created_at: { type: string, format: date-time }
+    NotificationListResult:
+      allOf:
+        - { $ref: "#/components/schemas/PageBase" }
+        - type: object
+          required: [items, unread_count]
+          properties:
+            items: { type: array, items: { $ref: "#/components/schemas/Notification" } }
+            unread_count: { type: integer, minimum: 0 }
+    DiscrepancyKind:
+      type: string
+      enum:
+        - quantity_short
+        - quantity_over
+        - price_variance
+        - unbilled_receive
+        - cash_over_short
+        - settlement_mismatch
+        - reconciliation_difference
+        - cheque_bounced
+        - asset_count_difference
+    Discrepancy:
+      type: object
+      required:
+        - id
+        - org_id
+        - kind
+        - status
+        - expected
+        - actual
+        - difference
+        - unit
+        - detected_at
+        - assigned_role
+        - source_refs
+        - resulting_refs
+        - created_at
+        - updated_at
+      properties:
+        id: { type: string, format: uuid }
+        org_id: { type: string, format: uuid }
+        site_id: { type: [string, "null"], format: uuid }
+        kind: { $ref: "#/components/schemas/DiscrepancyKind" }
+        status: { type: string, enum: [open, resolved, dismissed] }
+        expected: { type: string }
+        actual: { type: string }
+        difference: { type: string }
+        unit: { type: string }
+        detected_at: { type: string, format: date-time }
+        assigned_role: { type: string }
+        assignee_subject: { type: [string, "null"] }
+        due_on: { type: [string, "null"], format: date }
+        resolution_kind: { type: [string, "null"] }
+        resolution_note: { type: [string, "null"] }
+        resolved_by_subject: { type: [string, "null"] }
+        resolved_at: { type: [string, "null"], format: date-time }
+        source_refs: { type: array, items: { $ref: "#/components/schemas/EntityRef" } }
+        resulting_refs: { type: array, items: { $ref: "#/components/schemas/EntityRef" } }
+        ref_summaries: { type: array, items: { $ref: "#/components/schemas/EntityRefSummary" } }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    DiscrepancyPage:
+      allOf:
+        - { $ref: "#/components/schemas/PageBase" }
+        - type: object
+          required: [items]
+          properties:
+            items: { type: array, items: { $ref: "#/components/schemas/Discrepancy" } }
+    ModuleSummaryCount:
+      type: object
+      required: [module, open_count]
+      properties:
+        module: { type: string }
+        open_count: { type: integer, minimum: 0 }
+    SiteSummaryCount:
+      type: object
+      required: [site_id, open_count]
+      properties:
+        site_id: { type: [string, "null"], format: uuid }
+        open_count: { type: integer, minimum: 0 }
+    DiscrepancySummary:
+      type: object
+      required: [total_open, overdue_count, by_module, by_site]
+      properties:
+        total_open: { type: integer, minimum: 0 }
+        overdue_count: { type: integer, minimum: 0 }
+        by_module: { type: array, items: { $ref: "#/components/schemas/ModuleSummaryCount" } }
+        by_site: { type: array, items: { $ref: "#/components/schemas/SiteSummaryCount" } }
+    DiscrepancyResolveInput:
+      type: object
+      required: [resolution_kind]
+      properties:
+        resolution_kind: { type: string }
+        resolution_note: { type: [string, "null"] }
+        resulting_refs: { type: array, items: { $ref: "#/components/schemas/EntityRef" } }
+    DiscrepancyDismissInput:
+      type: object
+      required: [reason]
+      properties:
+        reason: { type: string, minLength: 1 }
+    DiscrepancyReassignInput:
+      type: object
+      properties:
+        assigned_role: { type: [string, "null"] }
+        assignee_subject: { type: [string, "null"] }
+        clear_assignee: { type: boolean }
+    SalesPaymentMethod:
+      type: object
+      required: [key, name_fa, name_en]
+      properties:
+        key: { type: string }
+        name_fa: { type: string }
+        name_en: { type: string }
+    SalesChannelKind:
+      type: string
+      enum: [dine_in, takeaway, own_delivery, marketplace, online]
+    SalesChannel:
+      type: object
+      required: [id, kind, name, is_active, created_at, updated_at]
+      properties:
+        id: { type: string, format: uuid }
+        kind: { $ref: "#/components/schemas/SalesChannelKind" }
+        name: { type: string }
+        party_id: { type: [string, "null"], format: uuid }
+        party_name: { type: [string, "null"] }
+        commission_basis_points: { type: [integer, "null"], minimum: 0, maximum: 10000 }
+        settlement_delay_days: { type: [integer, "null"], minimum: 0 }
+        is_active: { type: boolean }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    SalesChannelCreateInput:
+      type: object
+      required: [kind, name]
+      properties:
+        kind: { $ref: "#/components/schemas/SalesChannelKind" }
+        name: { type: string, maxLength: 120 }
+        party_id: { type: [string, "null"], format: uuid }
+        commission_basis_points: { type: [integer, "null"], minimum: 0, maximum: 10000 }
+        settlement_delay_days: { type: [integer, "null"], minimum: 0 }
+        is_active: { type: boolean }
+    SalesChannelUpdateInput:
+      type: object
+      properties:
+        kind: { $ref: "#/components/schemas/SalesChannelKind" }
+        name: { type: string, maxLength: 120 }
+        party_id: { type: [string, "null"], format: uuid }
+        commission_basis_points: { type: [integer, "null"], minimum: 0, maximum: 10000 }
+        settlement_delay_days: { type: [integer, "null"], minimum: 0 }
+        is_active: { type: boolean }
+    PaymentMethodAccount:
+      type: object
+      required: [id, site_id, payment_method, money_account_id, created_at, updated_at]
+      properties:
+        id: { type: string, format: uuid }
+        site_id: { type: string, format: uuid }
+        payment_method: { type: string }
+        channel_id: { type: [string, "null"], format: uuid }
+        money_account_id: { type: string, format: uuid }
+        money_account_name: { type: [string, "null"] }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    PaymentMethodAccountItemInput:
+      type: object
+      required: [payment_method, money_account_id]
+      properties:
+        payment_method: { type: string }
+        channel_id: { type: [string, "null"], format: uuid }
+        money_account_id: { type: string, format: uuid }
+    PutPaymentMethodAccountsInput:
+      type: object
+      required: [mappings]
+      properties:
+        mappings: { type: array, items: { $ref: "#/components/schemas/PaymentMethodAccountItemInput" } }
+    DayCloseLine:
+      type: object
+      required: [id, payment_method, amount_minor, position]
+      properties:
+        id: { type: string, format: uuid }
+        channel_id: { type: [string, "null"], format: uuid }
+        channel_name: { type: [string, "null"] }
+        payment_method: { type: string }
+        amount_minor: { type: integer, format: int64, minimum: 0 }
+        order_count: { type: [integer, "null"], minimum: 0 }
+        position: { type: integer, minimum: 0 }
+    DayCloseLineInput:
+      type: object
+      required: [payment_method, amount_minor]
+      properties:
+        channel_id: { type: [string, "null"], format: uuid }
+        payment_method: { type: string }
+        amount_minor: { type: integer, format: int64, minimum: 0 }
+        order_count: { type: [integer, "null"], minimum: 0 }
+    DayCloseTip:
+      type: object
+      required: [id, payment_method, split_mode, amount_minor, position]
+      properties:
+        id: { type: string, format: uuid }
+        payment_method: { type: string }
+        person_party_id: { type: [string, "null"], format: uuid }
+        person_name: { type: [string, "null"] }
+        split_mode: { type: string, enum: [shared, person] }
+        amount_minor: { type: integer, format: int64, minimum: 0 }
+        position: { type: integer, minimum: 0 }
+    DayCloseTipInput:
+      type: object
+      required: [payment_method, amount_minor]
+      properties:
+        payment_method: { type: string }
+        person_party_id: { type: [string, "null"], format: uuid }
+        split_mode: { type: [string, "null"], enum: [shared, person, null] }
+        amount_minor: { type: integer, format: int64, minimum: 0 }
+    DayClose:
+      type: object
+      required: [id, site_id, business_date, status, version, total_minor, tips_total_minor, lines, tips, created_by_subject, created_at, updated_at]
+      properties:
+        id: { type: string, format: uuid }
+        site_id: { type: string, format: uuid }
+        business_date: { type: string, format: date }
+        status: { type: string, enum: [open, closed] }
+        version: { type: integer, minimum: 1 }
+        notes: { type: [string, "null"] }
+        total_minor: { type: integer, format: int64 }
+        tips_total_minor: { type: integer, format: int64 }
+        lines: { type: array, items: { $ref: "#/components/schemas/DayCloseLine" } }
+        tips: { type: array, items: { $ref: "#/components/schemas/DayCloseTip" } }
+        opening_cash_minor: { type: [integer, "null"], format: int64 }
+        counted_cash_minor: { type: [integer, "null"], format: int64 }
+        expected_cash_minor: { type: [integer, "null"], format: int64 }
+        over_short_minor: { type: [integer, "null"], format: int64 }
+        cash_box_id: { type: [string, "null"], format: uuid }
+        tip_box_opening_minor: { type: [integer, "null"], format: int64 }
+        tip_box_counted_minor: { type: [integer, "null"], format: int64 }
+        tip_box_expected_minor: { type: [integer, "null"], format: int64 }
+        tip_box_over_short_minor: { type: [integer, "null"], format: int64 }
+        tip_box_id: { type: [string, "null"], format: uuid }
+        discrepancy_id: { type: [string, "null"], format: uuid }
+        closed_at: { type: [string, "null"], format: date-time }
+        closed_by_subject: { type: [string, "null"] }
+        reopened_at: { type: [string, "null"], format: date-time }
+        reopened_by_subject: { type: [string, "null"] }
+        reopen_reason: { type: [string, "null"] }
+        created_by_subject: { type: string }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    DayClosePage:
+      allOf:
+        - { $ref: "#/components/schemas/PageBase" }
+        - type: object
+          required: [items]
+          properties:
+            items: { type: array, items: { $ref: "#/components/schemas/DayClose" } }
+    CreateDayCloseInput:
+      type: object
+      required: [site_id, lines]
+      properties:
+        site_id: { type: string, format: uuid }
+        business_date: { type: [string, "null"], format: date }
+        occurred_at: { type: [string, "null"], format: date-time }
+        notes: { type: [string, "null"], maxLength: 2000 }
+        opening_cash_minor: { type: [integer, "null"], format: int64 }
+        counted_cash_minor: { type: [integer, "null"], format: int64 }
+        tip_box_opening_minor: { type: [integer, "null"], format: int64 }
+        tip_box_counted_minor: { type: [integer, "null"], format: int64 }
+        lines: { type: array, items: { $ref: "#/components/schemas/DayCloseLineInput" } }
+        tips: { type: array, items: { $ref: "#/components/schemas/DayCloseTipInput" } }
+    UpdateDayCloseInput:
+      type: object
+      properties:
+        expected_version: { type: [integer, "null"], minimum: 1 }
+        notes: { type: [string, "null"], maxLength: 2000 }
+        lines: { type: array, items: { $ref: "#/components/schemas/DayCloseLineInput" } }
+        opening_cash_minor: { type: [integer, "null"], format: int64 }
+        counted_cash_minor: { type: [integer, "null"], format: int64 }
+        tip_box_opening_minor: { type: [integer, "null"], format: int64 }
+        tip_box_counted_minor: { type: [integer, "null"], format: int64 }
+        tips: { type: array, items: { $ref: "#/components/schemas/DayCloseTipInput" } }
+    CloseDayCloseInput:
+      type: object
+      properties:
+        expected_version: { type: [integer, "null"], minimum: 1 }
+        opening_cash_minor: { type: [integer, "null"], format: int64 }
+        counted_cash_minor: { type: [integer, "null"], format: int64 }
+        tip_box_opening_minor: { type: [integer, "null"], format: int64 }
+        tip_box_counted_minor: { type: [integer, "null"], format: int64 }
+        tips: { type: array, items: { $ref: "#/components/schemas/DayCloseTipInput" } }
+    ReopenDayCloseInput:
+      type: object
+      required: [reason]
+      properties:
+        reason: { type: string, minLength: 1, maxLength: 500 }
+        expected_version: { type: [integer, "null"], minimum: 1 }
+    DayCloseRevisionChange:
+      type: object
+      required: [field]
+      properties:
+        field: { type: string }
+        from: {}
+        to: {}
+    DayCloseRevision:
+      type: object
+      required: [revision, action, actor_subject, created_at, snapshot, changes]
+      properties:
+        revision: { type: integer, minimum: 1 }
+        parent_revision: { type: [integer, "null"], minimum: 1 }
+        restored_from: { type: [integer, "null"], minimum: 1 }
+        action: { type: string }
+        actor_subject: { type: string }
+        created_at: { type: string, format: date-time }
+        snapshot: { type: object, additionalProperties: true }
+        changes: { type: array, items: { $ref: "#/components/schemas/DayCloseRevisionChange" } }
+        details: { type: [object, "null"], additionalProperties: true }

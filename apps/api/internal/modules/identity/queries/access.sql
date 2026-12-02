@@ -1,8 +1,10 @@
 -- name: ListRoles :many
--- A suspended or removed membership, or a disabled account, holds no role
--- here: the request gate already refuses them, and this read is the second check.
+-- A suspended or removed membership, a disabled account, or an expired
+-- assignment holds no role here: the request gate already refuses them, and
+-- this read is the second check.
 SELECT DISTINCT ra.role_key FROM identity.role_assignments ra
 WHERE ra.subject = $1 AND ra.org_id = $2
+  AND (ra.expires_at IS NULL OR ra.expires_at > $3::timestamptz)
   AND NOT EXISTS (
     SELECT 1 FROM identity.membership_states ms
     WHERE ms.org_id = ra.org_id AND ms.subject = ra.subject AND ms.status <> 'active')
@@ -26,10 +28,12 @@ ON CONFLICT(org_id,subject_id) DO UPDATE SET display_name=EXCLUDED.display_name;
 SELECT subject_id FROM identity.access_subjects WHERE display_name ILIKE $1 AND org_id=$2 ORDER BY subject_id;
 
 -- name: AccessSubjectIsAdmin :one
--- A suspended or removed membership, or a disabled account, is not an admin.
+-- A suspended or removed membership, a disabled account, or an expired
+-- assignment is not an admin.
 SELECT EXISTS(
   SELECT 1 FROM identity.role_assignments ra
   WHERE ra.subject = $1 AND ra.org_id = $2 AND ra.role_key IN ('admin', 'developer')
+  AND (ra.expires_at IS NULL OR ra.expires_at > $3::timestamptz)
   AND NOT EXISTS (
     SELECT 1 FROM identity.membership_states ms
     WHERE ms.org_id = ra.org_id AND ms.subject = ra.subject AND ms.status <> 'active')

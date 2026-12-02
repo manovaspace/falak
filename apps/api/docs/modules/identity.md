@@ -101,6 +101,7 @@ internal routes are:
 | --- | --- | --- |
 | `GET` | `/internal/identity/v1/roles?subject=` | Falak roles for one subject |
 | `POST` | `/internal/identity/v1/check` | Scoped permission decision for one subject |
+| `POST` | `/internal/identity/v1/amount-limit` | Effective per-assignment amount limit for one subject, permission and scopes |
 | `POST` | `/internal/identity/v1/allowed-scopes` | Bulk scopes where a subject holds one permission |
 | `GET` | `/internal/identity/v1/display-name?subject=` | Display name, empty when unset |
 | `POST` | `/internal/identity/v1/display-names` | Names for `{"subjects":[...]}` |
@@ -194,6 +195,7 @@ permission.
 | `DELETE` | `/api/v1/iam/roles/{key}` | `iam.roles.manage` |
 | `GET` | `/api/v1/iam/assignments?subject=` | `iam.roles.read` |
 | `POST` | `/api/v1/iam/assignments` | `iam.assignments.manage` |
+| `PATCH` | `/api/v1/iam/assignments/{id}` | `iam.assignments.manage` |
 | `DELETE` | `/api/v1/iam/assignments/{id}` | `iam.assignments.manage` |
 | `PUT` | `/api/v1/iam/members/{subject}/display-name` | `iam.assignments.manage` (plus `users.admins.manage` for admin/developer targets) |
 | `GET` | `/api/v1/iam/audit?cursor=&action=&subject=` | `iam.audit.read` |
@@ -215,18 +217,53 @@ lists but holds no role at request time. The API writes an assignment id
 (migration `00025`) so one scoped grant can be revoked without touching the
 others.
 
+### Assignment expiry and amount limits
+
+Migration `00071_assignment_limits.sql` adds `expires_at`,
+`max_amount_minor_units` (`numeric(30,0)`), and `expired_audited_at` to
+`identity.role_assignments` and `expires_at` and `max_amount_minor_units` to
+`identity.invite_roles`:
+
+- **Expiry.** Assignments with `expires_at <= now` stop granting permissions on
+  the next request (`ListAuthorizationAssignments`, `ListRoles`, `SessionAccess`).
+  `ExpiryRunner` runs `ExpireAssignments` daily in `cmd/all` and `cmd/identity`,
+  stamping `expired_audited_at` and writing one `assignment.expired` audit row
+  per newly expired assignment (`actor_subject = "system:expiry"`).
+- **Amount limits.** Permissions that support an amount cap
+  (`finance.entries.write`, `finance.entries.write.own`,
+  `finance.payments.record`) set `supports_amount_limit: true` in
+  `GET /api/v1/iam/permissions`. Granting `cashier` via
+  `POST /api/v1/iam/assignments` or `POST /api/v1/members/invites` defaults
+  `max_amount_minor_units` to `100000000` (10,000,000 toman in Rials) when
+  omitted; explicit `null` or `PATCH /api/v1/iam/assignments/{id}` clears it
+  to unlimited. Holding both a limited and an unlimited grant on the same
+  scope resolves to unlimited (maximum across active matching grants). Finance
+  enforces the resolved limit on entry/expense create, edit, draft post,
+  payment record, and immediate payments, returning `403 amount_limit_exceeded`
+  with `{"error":"amount_limit_exceeded","message":"...","limit_minor_units":...}`.
+- **Delegation and invites.** `POST /api/v1/iam/assignments`,
+  `PATCH /api/v1/iam/assignments/{id}`, and `POST /api/v1/members/invites`
+  refuse with `403 role_escalation` when a limited or expiring granter attempts
+  to set or raise a limit or expiry beyond their own active grants on that
+  scope. `POST /api/v1/members/invites` accepts optional `expires_at` /
+  `role_expires_at` and `max_amount_minor_units` / `max_amount`, exposes them
+  on `MemberInvite` as `role_expires_at` and `max_amount_minor_units`, and
+  applies them on acceptance.
+
 ### Access audit
 
 Every access change writes exactly one row to `identity.iam_audit` in the same
 transaction as the change, so a failed change writes none (ADR-045 D9). The
 audited actions are `role.created`, `role.updated`, `role.deleted`,
-`assignment.granted`, `assignment.revoked`, `assignment.replaced` (written by
-store-level `ReplaceAssignment`), `subject.first_seen`, `module.enabled`,
+`assignment.granted`, `assignment.updated`, `assignment.revoked`,
+`assignment.replaced` (written by store-level `ReplaceAssignment`),
+`assignment.expired`, `subject.first_seen`, `module.enabled`,
 `module.disabled`, `org.provisioned` and `assignments.removed` (a membership
 removal or suspension). `before` and `after` hold the changed object, null when
 it did not exist on that side. The actor is the verified token subject, except
-that the operator command records `operator:<unix user>` and the provisioning
-consumer records `system:auth-event`.
+that the operator command records `operator:<unix user>`, the provisioning
+consumer records `system:auth-event`, accepted invitations record
+`system:invite`, and the daily expiry sweep records `system:expiry`.
 
 `GET /api/v1/iam/audit` lists one organization's rows newest first. `cursor`
 is the opaque `next_cursor` from the previous page; `page`/`page_size` remain

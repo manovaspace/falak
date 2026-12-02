@@ -19,8 +19,10 @@ const (
 	AuditActionRoleUpdated        = iamaudit.ActionRoleUpdated
 	AuditActionRoleDeleted        = iamaudit.ActionRoleDeleted
 	AuditActionAssignmentGranted  = iamaudit.ActionAssignmentGranted
+	AuditActionAssignmentUpdated  = iamaudit.ActionAssignmentUpdated
 	AuditActionAssignmentRevoked  = iamaudit.ActionAssignmentRevoked
 	AuditActionAssignmentReplaced = iamaudit.ActionAssignmentReplaced
+	AuditActionAssignmentExpired  = iamaudit.ActionAssignmentExpired
 	AuditActionSubjectFirstSeen   = iamaudit.ActionSubjectFirstSeen
 	AuditActionModuleEnabled      = iamaudit.ActionModuleEnabled
 	AuditActionModuleDisabled     = iamaudit.ActionModuleDisabled
@@ -32,6 +34,7 @@ const (
 const (
 	AuditActorSystemAuthEvent = iamaudit.ActorSystemAuthEvent
 	AuditActorSystemInvite    = iamaudit.ActorSystemInvite
+	AuditActorSystemExpiry    = iamaudit.ActorSystemExpiry
 	AuditActorOperatorPrefix  = iamaudit.ActorOperatorPrefix
 )
 

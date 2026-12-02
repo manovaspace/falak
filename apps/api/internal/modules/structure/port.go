@@ -2,8 +2,10 @@ package structure
 
 import (
 	"context"
+	"time"
 
 	"github.com/google/uuid"
+	"github.com/manovaspace/falak/apps/api/internal/platform/businessday"
 )
 
 // LocationSiteLookup resolves the owning site of an inventory location and
@@ -15,13 +17,15 @@ type LocationSiteLookup interface {
 }
 
 // Port is the cross-module structure facade consumed by inventory (sites list
-// and validation) and identity (site-to-location containment in ADR-080 / IAM
-// §6).
+// and validation), identity (site-to-location containment in ADR-080 / IAM §6),
+// and sales/finance (effective business-day cut-off per site).
 type Port interface {
 	ListSites(ctx context.Context) ([]Site, error)
 	SiteExists(ctx context.Context, id uuid.UUID) (bool, error)
 	SiteOfLocation(ctx context.Context, locationID uuid.UUID) (uuid.UUID, bool, error)
 	LocationsOfSite(ctx context.Context, siteID uuid.UUID) ([]uuid.UUID, error)
+	BusinessDayCutoff(ctx context.Context, siteID uuid.UUID) (time.Duration, error)
+	BusinessDateForSite(ctx context.Context, siteID uuid.UUID, occurredAt time.Time) (businessday.Date, error)
 }
 
 type portAdapter struct {
@@ -55,4 +59,16 @@ func (p portAdapter) LocationsOfSite(ctx context.Context, siteID uuid.UUID) ([]u
 		return nil, nil
 	}
 	return p.locations.LocationsBySite(ctx, siteID)
+}
+
+func (p portAdapter) BusinessDayCutoff(ctx context.Context, siteID uuid.UUID) (time.Duration, error) {
+	return p.store.BusinessDayCutoff(ctx, siteID)
+}
+
+func (p portAdapter) BusinessDateForSite(ctx context.Context, siteID uuid.UUID, occurredAt time.Time) (businessday.Date, error) {
+	cutoff, err := p.store.BusinessDayCutoff(ctx, siteID)
+	if err != nil {
+		return businessday.Date{}, err
+	}
+	return businessday.BusinessDate(occurredAt, cutoff), nil
 }

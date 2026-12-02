@@ -191,10 +191,15 @@ func (h Handler) RegisterRoutes(api fiber.Router) {
 	moneyAccountsRead := h.Auth.MiddlewareAnyScopedAcrossSites(moneyAccountQuerySiteScopes, identity.PermFinanceAccountsRead)
 	moneyAccountReadOne := h.Auth.MiddlewareAnyScopedAcrossSites(nil, identity.PermFinanceAccountsRead)
 	moneyAccountManage := h.Auth.MiddlewareAnyScopedAcrossSites(nil, identity.PermFinanceAccountsManage)
+	moneyAccountReconcile := h.Auth.MiddlewareAnyScopedAcrossSites(nil, identity.PermFinanceAccountsReconcile)
 	api.Get("/money-accounts", moneyAccountsRead, h.listMoneyAccounts)
 	api.Post("/money-accounts", moneyAccountManage, h.createMoneyAccount)
 	api.Get("/money-accounts/:id", moneyAccountReadOne, h.getMoneyAccount)
 	api.Patch("/money-accounts/:id", moneyAccountManage, h.updateMoneyAccount)
+	api.Post("/money-accounts/:id/reconciliations", moneyAccountReconcile, h.createReconciliation)
+	api.Get("/money-accounts/:id/reconciliations", moneyAccountReadOne, h.listReconciliations)
+	api.Post("/finance/money-accounts/:id/reconciliations", moneyAccountReconcile, h.createReconciliation)
+	api.Get("/finance/money-accounts/:id/reconciliations", moneyAccountReadOne, h.listReconciliations)
 
 	// Derived current accounts («حساب جاری») per person/party.
 	currentAccountsRead := h.Auth.MiddlewareAnyScopedAcrossSites(nil, identity.PermFinanceEntriesRead)
@@ -363,6 +368,14 @@ func (h Handler) create(c fiber.Ctx) error {
 	}
 	if err := h.validateOwnerEntryParty(c.Context(), category.Nature, nil, providerID); err != nil {
 		return err
+	}
+	if err := requireEntryWriteAmountLimit(c, uuidText(siteID), "", true, minorUnits); err != nil {
+		return respondAmountLimit(c, err)
+	}
+	if initialPayment != nil {
+		if err := requireImmediatePaymentAmountLimit(c, uuidText(siteID), initialPayment.AmountMinorUnits); err != nil {
+			return respondAmountLimit(c, err)
+		}
 	}
 	created, err := NewExpenseCreationApplication(h.Store, h.Storage).Create(c.Context(), CreateExpenseInput{
 		Title: c.FormValue("title"), CategoryID: categoryID.String(),
@@ -677,6 +690,11 @@ func (h Handler) recordPayment(c fiber.Ctx) error {
 	var paidAt time.Time
 	if request.PaidAt != nil {
 		paidAt = request.PaidAt.UTC()
+	}
+	if paymentMinor, parseErr := toMinorUnits(strings.TrimSpace(request.Amount)); parseErr == nil {
+		if err := requireAmountLimit(c, paymentSiteID, identity.PermFinancePaymentsRecord, paymentMinor); err != nil {
+			return respondAmountLimit(c, err)
+		}
 	}
 	payment, err := NewPaymentApplication(h.Store).Record(c.Context(), RecordPaymentInput{
 		ExpenseID:      c.Params("id"),
@@ -1093,6 +1111,18 @@ func (h Handler) update(c fiber.Ctx) error {
 		}
 		if err := h.validateOwnerEntryParty(c.Context(), category.Nature, effPerson, effCounterparty); err != nil {
 			return err
+		}
+	}
+	effectiveSitePtr := current.SiteID
+	if setSiteID {
+		effectiveSitePtr = uuidText(siteID)
+	}
+	if err := requireEntryWriteAmountLimit(c, effectiveSitePtr, current.UploaderSubject, false, minor); err != nil {
+		return respondAmountLimit(c, err)
+	}
+	if !sameOptionalUUID(current.SiteID, effectiveSitePtr) {
+		if err := requireEntryWriteAmountLimit(c, current.SiteID, current.UploaderSubject, false, minor); err != nil {
+			return respondAmountLimit(c, err)
 		}
 	}
 	err = h.Store.UpdateExpense(c.Context(), ExpenseUpdate{

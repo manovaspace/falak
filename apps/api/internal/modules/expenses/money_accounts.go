@@ -227,6 +227,21 @@ func (h Handler) listMoneyAccounts(c fiber.Ctx) error {
 		}
 		filter.IsTipBox = &parsed
 	}
+	if raw := strings.TrimSpace(c.Query("not_reconciled_days")); raw != "" {
+		days, err := strconv.Atoi(raw)
+		if err != nil || days < 0 {
+			return apierr.New(fiber.StatusBadRequest, apierr.InvalidFilter, "not_reconciled_days must be a non-negative integer")
+		}
+		filter.NotReconciledDays = &days
+	}
+	if raw := strings.TrimSpace(c.Query("sort")); raw != "" {
+		switch raw {
+		case "oldest_reconciled", "last_reconciled_at":
+			filter.Sort = raw
+		default:
+			return apierr.New(fiber.StatusBadRequest, apierr.InvalidSort, "invalid sort value")
+		}
+	}
 	scope, err := siteScopeFor(c, identity.PermFinanceAccountsRead)
 	if err != nil {
 		return err

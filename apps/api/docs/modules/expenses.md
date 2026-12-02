@@ -345,8 +345,20 @@ linked to their deduplicated holder parties (`holder_party_id`):
   `ListAccountMovements` / `ListAccountsMovements` combine posted `transfer`,
   `opening`, and `adjustment` entries with non-voided `expenses.payments`
   (`out` -> `active_payment`, `in` -> `in`, excluding NULL-account payments).
-  `GET /api/v1/money-accounts` (1 batched query) and
+  `GET /api/v1/money-accounts` (1 batched query, supporting `?not_reconciled_days=N` and `?sort=oldest_reconciled`) and
   `GET /api/v1/money-accounts/:id` expose `balance_minor_units`.
+
+## Money account reconciliation (`00075_reconciliations.sql`, `#531`)
+
+Migration `00075_reconciliations.sql` adds nullable `adjustment_direction` (`'in' | 'out'`, defaulting NULL to `'in'` for backward compatibility) on `expenses.expenses` and creates the insert-only `expenses.reconciliations` table (with forced `tenant_isolation` RLS, `reconciliations_append_only` trigger rejecting `UPDATE`/`DELETE`, and `SELECT, INSERT` grants for `falak.app_role`).
+
+- **Routes & permissions:**
+  - `POST /api/v1/money-accounts/:id/reconciliations` and `/api/v1/finance/money-accounts/:id/reconciliations`: requires `finance.accounts.reconcile` (site-scoped to `account.site_id`, or org-wide when `site_id IS NULL`).
+  - `GET /api/v1/money-accounts/:id/reconciliations` and `/api/v1/finance/money-accounts/:id/reconciliations`: requires `finance.accounts.read` (same site scope), returning paginated history ordered newest first.
+- **Reconciliation workflow:** Inside one transaction, `ReconcileMoneyAccount` locks the money account row (`FOR UPDATE`), derives `system_balance_minor` from posted non-voided movements up to `reconciled_at`, and computes `difference_minor = counted_balance_minor - system_balance_minor`.
+  - When `difference_minor == 0`, it records a clean reconciliation row and updates `last_reconciled_at` / `last_reconciled_diff_minor` on `expenses.accounts` without creating an entry or discrepancy.
+  - When `difference_minor != 0`, a non-empty `reason` is required (`400 reason_required`); it posts a system `adjustment` entry (`adjustment_direction` `'in'` for positive diff, `'out'` for negative diff; `source_module='finance'`, `source_type='reconciliation'`, `source_id=reconciliation.id`), snapshots valuations, opens a `reconciliation_difference` discrepancy through the `DiscrepancyWriter` port (ADR-052, ADR-084), and updates `last_reconciled_at` / `last_reconciled_diff_minor`.
+- **Self-closing discrepancy:** When later posted movements (entries with immediate/initial payments, standalone payments, transfers, or voids) dated at or before a prior reconciliation's `reconciled_at` bring the pre-reconciliation derived balance (excluding that reconciliation's adjustment entry) equal to `counted_balance_minor`, the open `reconciliation_difference` discrepancy closes automatically via `DiscrepancyWriter.CloseBySourceTx` with the explaining entry/payment as its resulting ref, while leaving the historical adjustment entry immutable per ADR-083/ADR-084.
 
 ## Unified entries, transfers, allocations, and `.own` permissions (`00065_finance_entries.sql`)
 

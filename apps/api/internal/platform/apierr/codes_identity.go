@@ -57,6 +57,7 @@ const (
 	SignUpDisabled                 Code = "sign_up_disabled"
 	RoleRequired                   Code = "role_required"
 	WorkspaceFull                  Code = "workspace_full"
+	AmountLimitExceeded            Code = "amount_limit_exceeded"
 )
 
 // identityCodes holds codes owned by the identity module, including iam, org,
@@ -116,4 +117,5 @@ var identityCodes = []Code{
 	SignUpDisabled,
 	RoleRequired,
 	WorkspaceFull,
+	AmountLimitExceeded,
 }

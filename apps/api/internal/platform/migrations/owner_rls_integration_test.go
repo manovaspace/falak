@@ -490,6 +490,39 @@ func TestMigrationsAfter57RunAsNonSuperuserOwnerWithoutBypassRLS(t *testing.T) {
 		t.Fatalf("org B location site_id = %s, want %s", locBSiteID, siteBID)
 	}
 
+	// Verify seeded sales.channels (dine_in «سالن» and takeaway «بیرون‌بر») for both orgs under RLS.
+	if _, err := verifyTx.ExecContext(ctx, `SELECT set_config('app.org_id', $1, true)`, orgID.String()); err != nil {
+		t.Fatal(err)
+	}
+	var orgAChannels int
+	if err := verifyTx.QueryRowContext(ctx, `SELECT COUNT(*) FROM sales.channels`).Scan(&orgAChannels); err != nil {
+		t.Fatalf("count org A visible sales.channels: %v", err)
+	}
+	if orgAChannels != 2 {
+		t.Fatalf("org A visible sales.channels = %d, want 2", orgAChannels)
+	}
+	for kind, wantName := range map[string]string{"dine_in": "سالن", "takeaway": "بیرون‌بر"} {
+		var gotName string
+		var active bool
+		if err := verifyTx.QueryRowContext(ctx, `
+			SELECT name, is_active FROM sales.channels WHERE org_id = $1 AND kind = $2`, orgID, kind).Scan(&gotName, &active); err != nil {
+			t.Fatalf("read seeded org A channel %s: %v", kind, err)
+		}
+		if gotName != wantName || !active {
+			t.Fatalf("org A channel %s = (%q, active=%t), want (%q, true)", kind, gotName, active, wantName)
+		}
+	}
+	if _, err := verifyTx.ExecContext(ctx, `SELECT set_config('app.org_id', $1, true)`, orgBID.String()); err != nil {
+		t.Fatal(err)
+	}
+	var orgBChannels int
+	if err := verifyTx.QueryRowContext(ctx, `SELECT COUNT(*) FROM sales.channels`).Scan(&orgBChannels); err != nil {
+		t.Fatalf("count org B visible sales.channels: %v", err)
+	}
+	if orgBChannels != 2 {
+		t.Fatalf("org B visible sales.channels = %d, want 2", orgBChannels)
+	}
+
 	for _, tbl := range []string{
 		"structure.sites",
 		"inventory.locations",
@@ -508,6 +541,7 @@ func TestMigrationsAfter57RunAsNonSuperuserOwnerWithoutBypassRLS(t *testing.T) {
 		"expenses.org_field_configs",
 		"expenses.org_valuation_units",
 		"expenses.valuations",
+		"expenses.reconciliations",
 		"parties.parties",
 		"parties.party_roles",
 		"parties.party_payment_details",
@@ -515,6 +549,16 @@ func TestMigrationsAfter57RunAsNonSuperuserOwnerWithoutBypassRLS(t *testing.T) {
 		"parties.party_revisions",
 		"identity.invite_parties",
 		"people.employee_parties",
+		"sales.channels",
+		"sales.payment_method_accounts",
+		"sales.day_closes",
+		"sales.day_close_lines",
+		"sales.day_close_tips",
+		"sales.day_close_revisions",
+		"discrepancies.discrepancies",
+		"discrepancies.discrepancy_refs",
+		"discrepancies.tolerances",
+		"notifications.notifications",
 	} {
 		var rlsEnabled, rlsForced bool
 		if err := verifyTx.QueryRowContext(ctx, `

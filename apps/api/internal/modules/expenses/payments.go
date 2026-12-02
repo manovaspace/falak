@@ -229,22 +229,40 @@ const (
 	PaymentMethodOther         = "other"
 )
 
+// ClosedPaymentMethod describes one closed payment method (Money doc §17.1, ADR-079).
+type ClosedPaymentMethod struct {
+	Key    string
+	NameFA string
+	NameEN string
+}
+
+var closedPaymentMethods = []ClosedPaymentMethod{
+	{Key: PaymentMethodCash, NameFA: "نقدی", NameEN: "Cash"},
+	{Key: PaymentMethodCardOnPOS, NameFA: "کارتخوان", NameEN: "Card on POS"},
+	{Key: PaymentMethodCardToCard, NameFA: "کارت به کارت", NameEN: "Card to card"},
+	{Key: PaymentMethodBankTransfer, NameFA: "حواله بانکی", NameEN: "Bank transfer"},
+	{Key: PaymentMethodCheque, NameFA: "چک", NameEN: "Cheque"},
+	{Key: PaymentMethodOnlineGateway, NameFA: "درگاه آنلاین", NameEN: "Online gateway"},
+	{Key: PaymentMethodMarketplace, NameFA: "پلتفرم فروش", NameEN: "Marketplace"},
+	{Key: PaymentMethodWallet, NameFA: "کیف پول", NameEN: "Wallet"},
+	{Key: PaymentMethodOther, NameFA: "سایر", NameEN: "Other"},
+}
+
+// ClosedPaymentMethods returns the 9 closed payment methods in canonical order.
+func ClosedPaymentMethods() []ClosedPaymentMethod {
+	out := make([]ClosedPaymentMethod, len(closedPaymentMethods))
+	copy(out, closedPaymentMethods)
+	return out
+}
+
 // ValidClosedPaymentMethod reports whether method is in the closed payment method enum.
 func ValidClosedPaymentMethod(method string) bool {
-	switch method {
-	case PaymentMethodCash,
-		PaymentMethodCardOnPOS,
-		PaymentMethodCardToCard,
-		PaymentMethodBankTransfer,
-		PaymentMethodCheque,
-		PaymentMethodOnlineGateway,
-		PaymentMethodMarketplace,
-		PaymentMethodWallet,
-		PaymentMethodOther:
-		return true
-	default:
-		return false
+	for _, m := range closedPaymentMethods {
+		if m.Key == method {
+			return true
+		}
 	}
+	return false
 }
 
 // LegacyPaymentMethodIn maps legacy 5-method names to the closed enum.

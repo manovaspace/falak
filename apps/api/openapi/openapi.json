@@ -796,6 +796,52 @@
           }
         ]
       },
+      "CloseDayCloseInput": {
+        "properties": {
+          "counted_cash_minor": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "expected_version": {
+            "minimum": 1,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "opening_cash_minor": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "tip_box_counted_minor": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "tip_box_opening_minor": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "tips": {
+            "items": {
+              "$ref": "#/components/schemas/DayCloseTipInput"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
       "ClosedPaymentMethod": {
         "enum": [
           "cash",
@@ -872,6 +918,80 @@
         },
         "type": "object"
       },
+      "CreateDayCloseInput": {
+        "properties": {
+          "business_date": {
+            "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "counted_cash_minor": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/DayCloseLineInput"
+            },
+            "type": "array"
+          },
+          "notes": {
+            "maxLength": 2000,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "occurred_at": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "opening_cash_minor": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "site_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "tip_box_counted_minor": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "tip_box_opening_minor": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "tips": {
+            "items": {
+              "$ref": "#/components/schemas/DayCloseTipInput"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "site_id",
+          "lines"
+        ],
+        "type": "object"
+      },
       "CreatePartyInput": {
         "properties": {
           "description": {
@@ -941,6 +1061,13 @@
       },
       "CreateSiteInput": {
         "properties": {
+          "business_day_cutoff": {
+            "description": "Optional per-site cut-off override (HH:MM)",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "name": {
             "maxLength": 120,
             "type": "string"
@@ -1190,6 +1317,754 @@
           "movement_total",
           "recent_movements",
           "severity_visible"
+        ],
+        "type": "object"
+      },
+      "DayClose": {
+        "properties": {
+          "business_date": {
+            "format": "date",
+            "type": "string"
+          },
+          "cash_box_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "closed_at": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "closed_by_subject": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "counted_cash_minor": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "created_by_subject": {
+            "type": "string"
+          },
+          "discrepancy_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "expected_cash_minor": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/DayCloseLine"
+            },
+            "type": "array"
+          },
+          "notes": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "opening_cash_minor": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "over_short_minor": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "reopen_reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reopened_at": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reopened_by_subject": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "site_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "open",
+              "closed"
+            ],
+            "type": "string"
+          },
+          "tip_box_counted_minor": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "tip_box_expected_minor": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "tip_box_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "tip_box_opening_minor": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "tip_box_over_short_minor": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "tips": {
+            "items": {
+              "$ref": "#/components/schemas/DayCloseTip"
+            },
+            "type": "array"
+          },
+          "tips_total_minor": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "total_minor": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "version": {
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "site_id",
+          "business_date",
+          "status",
+          "version",
+          "total_minor",
+          "tips_total_minor",
+          "lines",
+          "tips",
+          "created_by_subject",
+          "created_at",
+          "updated_at"
+        ],
+        "type": "object"
+      },
+      "DayCloseLine": {
+        "properties": {
+          "amount_minor": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "channel_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "channel_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "order_count": {
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "payment_method": {
+            "type": "string"
+          },
+          "position": {
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "payment_method",
+          "amount_minor",
+          "position"
+        ],
+        "type": "object"
+      },
+      "DayCloseLineInput": {
+        "properties": {
+          "amount_minor": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "channel_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "order_count": {
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "payment_method": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "payment_method",
+          "amount_minor"
+        ],
+        "type": "object"
+      },
+      "DayClosePage": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/PageBase"
+          },
+          {
+            "properties": {
+              "items": {
+                "items": {
+                  "$ref": "#/components/schemas/DayClose"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "items"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "DayCloseRevision": {
+        "properties": {
+          "action": {
+            "type": "string"
+          },
+          "actor_subject": {
+            "type": "string"
+          },
+          "changes": {
+            "items": {
+              "$ref": "#/components/schemas/DayCloseRevisionChange"
+            },
+            "type": "array"
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "details": {
+            "additionalProperties": true,
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "parent_revision": {
+            "minimum": 1,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "restored_from": {
+            "minimum": 1,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "revision": {
+            "minimum": 1,
+            "type": "integer"
+          },
+          "snapshot": {
+            "additionalProperties": true,
+            "type": "object"
+          }
+        },
+        "required": [
+          "revision",
+          "action",
+          "actor_subject",
+          "created_at",
+          "snapshot",
+          "changes"
+        ],
+        "type": "object"
+      },
+      "DayCloseRevisionChange": {
+        "properties": {
+          "field": {
+            "type": "string"
+          },
+          "from": {},
+          "to": {}
+        },
+        "required": [
+          "field"
+        ],
+        "type": "object"
+      },
+      "DayCloseTip": {
+        "properties": {
+          "amount_minor": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "payment_method": {
+            "type": "string"
+          },
+          "person_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "person_party_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "position": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "split_mode": {
+            "enum": [
+              "shared",
+              "person"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "payment_method",
+          "split_mode",
+          "amount_minor",
+          "position"
+        ],
+        "type": "object"
+      },
+      "DayCloseTipInput": {
+        "properties": {
+          "amount_minor": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "payment_method": {
+            "type": "string"
+          },
+          "person_party_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "split_mode": {
+            "enum": [
+              "shared",
+              "person",
+              null
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "payment_method",
+          "amount_minor"
+        ],
+        "type": "object"
+      },
+      "Discrepancy": {
+        "properties": {
+          "actual": {
+            "type": "string"
+          },
+          "assigned_role": {
+            "type": "string"
+          },
+          "assignee_subject": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "detected_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "difference": {
+            "type": "string"
+          },
+          "due_on": {
+            "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "expected": {
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/DiscrepancyKind"
+          },
+          "org_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "ref_summaries": {
+            "items": {
+              "$ref": "#/components/schemas/EntityRefSummary"
+            },
+            "type": "array"
+          },
+          "resolution_kind": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "resolution_note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "resolved_at": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "resolved_by_subject": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "resulting_refs": {
+            "items": {
+              "$ref": "#/components/schemas/EntityRef"
+            },
+            "type": "array"
+          },
+          "site_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "source_refs": {
+            "items": {
+              "$ref": "#/components/schemas/EntityRef"
+            },
+            "type": "array"
+          },
+          "status": {
+            "enum": [
+              "open",
+              "resolved",
+              "dismissed"
+            ],
+            "type": "string"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "org_id",
+          "kind",
+          "status",
+          "expected",
+          "actual",
+          "difference",
+          "unit",
+          "detected_at",
+          "assigned_role",
+          "source_refs",
+          "resulting_refs",
+          "created_at",
+          "updated_at"
+        ],
+        "type": "object"
+      },
+      "DiscrepancyDismissInput": {
+        "properties": {
+          "reason": {
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason"
+        ],
+        "type": "object"
+      },
+      "DiscrepancyKind": {
+        "enum": [
+          "quantity_short",
+          "quantity_over",
+          "price_variance",
+          "unbilled_receive",
+          "cash_over_short",
+          "settlement_mismatch",
+          "reconciliation_difference",
+          "cheque_bounced",
+          "asset_count_difference"
+        ],
+        "type": "string"
+      },
+      "DiscrepancyPage": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/PageBase"
+          },
+          {
+            "properties": {
+              "items": {
+                "items": {
+                  "$ref": "#/components/schemas/Discrepancy"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "items"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "DiscrepancyReassignInput": {
+        "properties": {
+          "assigned_role": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "assignee_subject": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "clear_assignee": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "DiscrepancyResolveInput": {
+        "properties": {
+          "resolution_kind": {
+            "type": "string"
+          },
+          "resolution_note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "resulting_refs": {
+            "items": {
+              "$ref": "#/components/schemas/EntityRef"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "resolution_kind"
+        ],
+        "type": "object"
+      },
+      "DiscrepancySummary": {
+        "properties": {
+          "by_module": {
+            "items": {
+              "$ref": "#/components/schemas/ModuleSummaryCount"
+            },
+            "type": "array"
+          },
+          "by_site": {
+            "items": {
+              "$ref": "#/components/schemas/SiteSummaryCount"
+            },
+            "type": "array"
+          },
+          "overdue_count": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "total_open": {
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total_open",
+          "overdue_count",
+          "by_module",
+          "by_site"
+        ],
+        "type": "object"
+      },
+      "EntityRef": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "module": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "module",
+          "type",
+          "id"
+        ],
+        "type": "object"
+      },
+      "EntityRefSummary": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "module": {
+            "type": "string"
+          },
+          "status": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "subtitle": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "title": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "module",
+          "type",
+          "id",
+          "title"
         ],
         "type": "object"
       },
@@ -2105,6 +2980,7 @@
               "account_unavailable",
               "admin_assignment_forbidden",
               "admin_role_forbidden",
+              "amount_limit_exceeded",
               "asset_required",
               "asset_too_large",
               "assignment_not_found",
@@ -2119,6 +2995,10 @@
               "conflict",
               "current_password_invalid",
               "date_range_required",
+              "discrepancy_already_closed",
+              "discrepancy_invalid_kind",
+              "discrepancy_not_found",
+              "discrepancy_resolution_kind_required",
               "display_name_required",
               "duplicate_code",
               "entry_allocation_invalid",
@@ -2178,6 +3058,7 @@
               "invalid_assignment",
               "invalid_body",
               "invalid_branding",
+              "invalid_business_day_cutoff",
               "invalid_color",
               "invalid_contact",
               "invalid_cursor",
@@ -2310,6 +3191,22 @@
               "role_in_use",
               "role_not_found",
               "role_required",
+              "sales_cash_box_not_found",
+              "sales_channel_invalid_commission",
+              "sales_channel_invalid_delay",
+              "sales_channel_invalid_kind",
+              "sales_channel_not_found",
+              "sales_channel_party_required",
+              "sales_day_close_already_closed",
+              "sales_day_close_already_exists",
+              "sales_day_close_already_open",
+              "sales_day_close_invalid_payment_method",
+              "sales_day_close_not_found",
+              "sales_day_close_version_conflict",
+              "sales_money_account_invalid",
+              "sales_money_account_not_found",
+              "sales_payment_method_account_missing",
+              "sales_tip_box_not_found",
               "scope_id_required",
               "scope_type_required",
               "service_unavailable",
@@ -4231,9 +5128,22 @@
       },
       "IamAssignment": {
         "properties": {
+          "expires_at": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "id": {
             "format": "uuid",
             "type": "string"
+          },
+          "max_amount_minor_units": {
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "role": {
             "description": "Open set: a system role key (developer, owner, admin, site_manager, accountant, cashier, supervisor, staff) or a custom role key of the organization",
@@ -4255,6 +5165,25 @@
       },
       "IamAssignmentInput": {
         "properties": {
+          "expires_at": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "max_amount": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "max_amount_minor_units": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "role": {
             "description": "Open set: a system role key or a custom role key of the organization",
             "maxLength": 64,
@@ -4272,6 +5201,30 @@
           "subject",
           "role"
         ],
+        "type": "object"
+      },
+      "IamAssignmentPatchInput": {
+        "properties": {
+          "expires_at": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "max_amount": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "max_amount_minor_units": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
         "type": "object"
       },
       "IamAuditEntry": {
@@ -5710,6 +6663,22 @@
         },
         "type": "object"
       },
+      "ModuleSummaryCount": {
+        "properties": {
+          "module": {
+            "type": "string"
+          },
+          "open_count": {
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "module",
+          "open_count"
+        ],
+        "type": "object"
+      },
       "MoneyAccount": {
         "properties": {
           "account_number": {
@@ -6284,6 +7253,94 @@
           "adjust"
         ],
         "type": "object"
+      },
+      "Notification": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "dedup_key": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "link": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EntityRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "org_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "params": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "read_at": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "recipient_subject": {
+            "type": "string"
+          },
+          "title_key": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "org_id",
+          "recipient_subject",
+          "kind",
+          "title_key",
+          "params",
+          "created_at"
+        ],
+        "type": "object"
+      },
+      "NotificationListResult": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/PageBase"
+          },
+          {
+            "properties": {
+              "items": {
+                "items": {
+                  "$ref": "#/components/schemas/Notification"
+                },
+                "type": "array"
+              },
+              "unread_count": {
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "items",
+              "unread_count"
+            ],
+            "type": "object"
+          }
+        ]
       },
       "OrganizationList": {
         "additionalProperties": true,
@@ -6864,6 +7921,78 @@
         ],
         "type": "object"
       },
+      "PaymentMethodAccount": {
+        "properties": {
+          "channel_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "money_account_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "money_account_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "payment_method": {
+            "type": "string"
+          },
+          "site_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "site_id",
+          "payment_method",
+          "money_account_id",
+          "created_at",
+          "updated_at"
+        ],
+        "type": "object"
+      },
+      "PaymentMethodAccountItemInput": {
+        "properties": {
+          "channel_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "money_account_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "payment_method": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "payment_method",
+          "money_account_id"
+        ],
+        "type": "object"
+      },
       "PeopleDocument": {
         "properties": {
           "state": {
@@ -7150,6 +8279,20 @@
         ],
         "type": "object"
       },
+      "PutPaymentMethodAccountsInput": {
+        "properties": {
+          "mappings": {
+            "items": {
+              "$ref": "#/components/schemas/PaymentMethodAccountItemInput"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "mappings"
+        ],
+        "type": "object"
+      },
       "RateQuote": {
         "properties": {
           "fetched_at": {
@@ -7275,6 +8418,123 @@
           }
         ]
       },
+      "ReconcileMoneyAccountInput": {
+        "properties": {
+          "counted_balance_minor": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "reason": {
+            "maxLength": 500,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reconciled_at": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "counted_balance_minor"
+        ],
+        "type": "object"
+      },
+      "Reconciliation": {
+        "properties": {
+          "counted_balance_minor": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "difference_minor": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "discrepancy_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "money_account_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reconciled_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "reconciled_by_name": {
+            "type": "string"
+          },
+          "reconciled_by_subject": {
+            "type": "string"
+          },
+          "resulting_entry_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "system_balance_minor": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "money_account_id",
+          "counted_balance_minor",
+          "system_balance_minor",
+          "difference_minor",
+          "reconciled_at",
+          "reconciled_by_subject",
+          "reconciled_by_name",
+          "created_at"
+        ],
+        "type": "object"
+      },
+      "ReconciliationPage": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/PageBase"
+          },
+          {
+            "properties": {
+              "items": {
+                "items": {
+                  "$ref": "#/components/schemas/Reconciliation"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "items"
+            ],
+            "type": "object"
+          }
+        ]
+      },
       "RecordExpensePaymentInput": {
         "properties": {
           "amount": {
@@ -7366,13 +8626,37 @@
       },
       "RenameSiteInput": {
         "properties": {
+          "business_day_cutoff": {
+            "description": "Optional per-site cut-off override; null resets to org default",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "name": {
             "maxLength": 120,
             "type": "string"
           }
         },
+        "type": "object"
+      },
+      "ReopenDayCloseInput": {
+        "properties": {
+          "expected_version": {
+            "minimum": 1,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "reason": {
+            "maxLength": 500,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
         "required": [
-          "name"
+          "reason"
         ],
         "type": "object"
       },
@@ -7444,6 +8728,175 @@
         "required": [
           "type",
           "id"
+        ],
+        "type": "object"
+      },
+      "SalesChannel": {
+        "properties": {
+          "commission_basis_points": {
+            "maximum": 10000,
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "is_active": {
+            "type": "boolean"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/SalesChannelKind"
+          },
+          "name": {
+            "type": "string"
+          },
+          "party_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "party_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "settlement_delay_days": {
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "updated_at": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "name",
+          "is_active",
+          "created_at",
+          "updated_at"
+        ],
+        "type": "object"
+      },
+      "SalesChannelCreateInput": {
+        "properties": {
+          "commission_basis_points": {
+            "maximum": 10000,
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "is_active": {
+            "type": "boolean"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/SalesChannelKind"
+          },
+          "name": {
+            "maxLength": 120,
+            "type": "string"
+          },
+          "party_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "settlement_delay_days": {
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "kind",
+          "name"
+        ],
+        "type": "object"
+      },
+      "SalesChannelKind": {
+        "enum": [
+          "dine_in",
+          "takeaway",
+          "own_delivery",
+          "marketplace",
+          "online"
+        ],
+        "type": "string"
+      },
+      "SalesChannelUpdateInput": {
+        "properties": {
+          "commission_basis_points": {
+            "maximum": 10000,
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "is_active": {
+            "type": "boolean"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/SalesChannelKind"
+          },
+          "name": {
+            "maxLength": 120,
+            "type": "string"
+          },
+          "party_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "settlement_delay_days": {
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "SalesPaymentMethod": {
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "name_en": {
+            "type": "string"
+          },
+          "name_fa": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "name_fa",
+          "name_en"
         ],
         "type": "object"
       },
@@ -7614,6 +9067,12 @@
           "active": {
             "type": "boolean"
           },
+          "business_day_cutoff": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "created_at": {
             "format": "date-time",
             "type": "string"
@@ -7640,6 +9099,26 @@
           "active",
           "created_at",
           "updated_at"
+        ],
+        "type": "object"
+      },
+      "SiteSummaryCount": {
+        "properties": {
+          "open_count": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "site_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "site_id",
+          "open_count"
         ],
         "type": "object"
       },
@@ -9034,6 +10513,18 @@
         ],
         "type": "object"
       },
+      "StructureOrgSettings": {
+        "properties": {
+          "business_day_cutoff": {
+            "description": "Business-day cut-off hour (HH:MM in Asia/Tehran, default 05:00)",
+            "type": "string"
+          }
+        },
+        "required": [
+          "business_day_cutoff"
+        ],
+        "type": "object"
+      },
       "ThresholdInput": {
         "properties": {
           "min_threshold": {
@@ -9095,6 +10586,65 @@
           "to_money_account_id",
           "amount"
         ],
+        "type": "object"
+      },
+      "UpdateDayCloseInput": {
+        "properties": {
+          "counted_cash_minor": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "expected_version": {
+            "minimum": 1,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/DayCloseLineInput"
+            },
+            "type": "array"
+          },
+          "notes": {
+            "maxLength": 2000,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "opening_cash_minor": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "tip_box_counted_minor": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "tip_box_opening_minor": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "tips": {
+            "items": {
+              "$ref": "#/components/schemas/DayCloseTipInput"
+            },
+            "type": "array"
+          }
+        },
         "type": "object"
       },
       "UpdatePartyEngagementInput": {
@@ -11101,6 +12651,350 @@
           }
         },
         "summary": "Get dashboard counts and recent inventory activity"
+      }
+    },
+    "/api/v1/discrepancies": {
+      "get": {
+        "operationId": "listDiscrepancies",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Page"
+          },
+          {
+            "$ref": "#/components/parameters/PageSize"
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "schema": {
+              "enum": [
+                "open",
+                "resolved",
+                "dismissed"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "kind",
+            "schema": {
+              "$ref": "#/components/schemas/DiscrepancyKind"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/SiteId"
+          },
+          {
+            "in": "query",
+            "name": "module",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "assignee",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "due",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "due_before",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "overdue",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DiscrepancyPage"
+                }
+              }
+            },
+            "description": "Paginated discrepancy inbox list."
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Invalid filter or pagination"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Insufficient permission or site scope"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "List cross-module discrepancies filtered by site scope (requires discrepancies.read)"
+      }
+    },
+    "/api/v1/discrepancies/summary": {
+      "get": {
+        "operationId": "getDiscrepanciesSummary",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/SiteId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DiscrepancySummary"
+                }
+              }
+            },
+            "description": "Open discrepancy counts by module and site."
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Invalid site_id"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Insufficient permission or site scope"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Summarise open discrepancies by module and site (requires discrepancies.read)"
+      }
+    },
+    "/api/v1/discrepancies/{id}": {
+      "get": {
+        "operationId": "getDiscrepancy",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Discrepancy"
+                }
+              }
+            },
+            "description": "Discrepancy record."
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Insufficient permission or site scope"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Discrepancy not found (discrepancy_not_found)"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Read one discrepancy with source/resulting ref summaries (requires discrepancies.read)"
+      },
+      "parameters": [
+        {
+          "in": "path",
+          "name": "id",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "type": "string"
+          }
+        }
+      ]
+    },
+    "/api/v1/discrepancies/{id}/dismiss": {
+      "parameters": [
+        {
+          "in": "path",
+          "name": "id",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "type": "string"
+          }
+        }
+      ],
+      "post": {
+        "operationId": "dismissDiscrepancy",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DiscrepancyDismissInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Discrepancy"
+                }
+              }
+            },
+            "description": "Dismissed discrepancy."
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Missing dismissal reason"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Insufficient permission or site scope"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Discrepancy not found"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Discrepancy is already resolved or dismissed"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Dismiss an open discrepancy with a reason (requires discrepancies.resolve)"
+      }
+    },
+    "/api/v1/discrepancies/{id}/reassign": {
+      "parameters": [
+        {
+          "in": "path",
+          "name": "id",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "type": "string"
+          }
+        }
+      ],
+      "post": {
+        "operationId": "reassignDiscrepancy",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DiscrepancyReassignInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Discrepancy"
+                }
+              }
+            },
+            "description": "Reassigned discrepancy."
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Invalid reassignment input"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Insufficient permission or site scope"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Discrepancy not found"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Discrepancy is already resolved or dismissed"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Reassign an open discrepancy to another role or member (requires discrepancies.resolve)"
+      }
+    },
+    "/api/v1/discrepancies/{id}/resolve": {
+      "parameters": [
+        {
+          "in": "path",
+          "name": "id",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "type": "string"
+          }
+        }
+      ],
+      "post": {
+        "operationId": "resolveDiscrepancy",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DiscrepancyResolveInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Discrepancy"
+                }
+              }
+            },
+            "description": "Resolved discrepancy."
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Missing resolution_kind"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Insufficient permission or site scope"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Discrepancy not found"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Discrepancy is already resolved or dismissed"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Resolve an open discrepancy (requires discrepancies.resolve)"
       }
     },
     "/api/v1/entries": {
@@ -13239,6 +15133,99 @@
         "summary": "Void a posted expense (requires finance.entries.write)"
       }
     },
+    "/api/v1/finance/money-accounts/{id}/reconciliations": {
+      "get": {
+        "operationId": "listFinanceMoneyAccountReconciliations",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Page"
+          },
+          {
+            "$ref": "#/components/parameters/PageSize"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReconciliationPage"
+                }
+              }
+            },
+            "description": "Paginated money account reconciliations ordered newest first."
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Invalid money account ID or pagination"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Insufficient permission or site scope"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Money account not found"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "List reconciliations for a money account under /finance alias (requires finance.accounts.read)"
+      },
+      "parameters": [
+        {
+          "in": "path",
+          "name": "id",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "type": "string"
+          }
+        }
+      ],
+      "post": {
+        "operationId": "createFinanceMoneyAccountReconciliation",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReconcileMoneyAccountInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Reconciliation"
+                }
+              }
+            },
+            "description": "Created reconciliation record."
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Missing counted_balance_minor or missing reason when difference != 0"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Insufficient permission or closed period"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Money account not found"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Reconcile a money account under /finance alias (requires finance.accounts.reconcile)"
+      }
+    },
     "/api/v1/iam/assignments": {
       "get": {
         "operationId": "listIamAssignments",
@@ -13358,7 +15345,48 @@
             "type": "string"
           }
         }
-      ]
+      ],
+      "patch": {
+        "operationId": "updateIamAssignment",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IamAssignmentPatchInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IamAssignment"
+                }
+              }
+            },
+            "description": "Updated assignment."
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Invalid expiry or amount limit"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "iam.assignments.manage is required"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "assignment_not_found when the id is unknown in this organization"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Update expiry or max amount limit on one role assignment"
+      }
     },
     "/api/v1/iam/audit": {
       "get": {
@@ -14442,6 +16470,143 @@
         "summary": "Activate or deactivate a location (requires inventory.catalog.manage)"
       }
     },
+    "/api/v1/me/notifications": {
+      "get": {
+        "operationId": "listMyNotifications",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Page"
+          },
+          {
+            "$ref": "#/components/parameters/PageSize"
+          },
+          {
+            "description": "When true, return only unread notifications.",
+            "in": "query",
+            "name": "unread",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationListResult"
+                }
+              }
+            },
+            "description": "Paginated notifications and unread count."
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Invalid filter or pagination"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "List the authenticated member's in-app notifications (unread first)"
+      }
+    },
+    "/api/v1/me/notifications/read-all": {
+      "post": {
+        "operationId": "markAllMyNotificationsRead",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "updated": {
+                      "minimum": 0,
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "updated"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Number of notifications marked read."
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Mark all unread notifications for the authenticated member as read"
+      }
+    },
+    "/api/v1/me/notifications/unread-count": {
+      "get": {
+        "operationId": "getMyNotificationUnreadCount",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "unread_count": {
+                      "minimum": 0,
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "unread_count"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Unread notification count."
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Get unread in-app notification count for the authenticated member"
+      }
+    },
+    "/api/v1/me/notifications/{id}/read": {
+      "parameters": [
+        {
+          "in": "path",
+          "name": "id",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "type": "string"
+          }
+        }
+      ],
+      "post": {
+        "operationId": "markMyNotificationRead",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Notification"
+                }
+              }
+            },
+            "description": "Updated notification."
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Notification not found"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Mark a single notification belonging to the authenticated member as read"
+      }
+    },
     "/api/v1/members": {
       "get": {
         "description": "Every Orbit membership of the active organization, joined with the Falak display name (empty when none) and the Falak role grants of the same subject. A member with no Falak role or name is still listed. Sorted owners, admins, members, then display name with unnamed members last. q matches the subject and the display name with the search normalisation. Any signed-in member of the organization may list; Orbit Auth enforces membership.",
@@ -15136,6 +17301,27 @@
             "schema": {
               "type": "boolean"
             }
+          },
+          {
+            "description": "Filter accounts never reconciled or last reconciled more than N days ago.",
+            "in": "query",
+            "name": "not_reconciled_days",
+            "schema": {
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Sort money accounts (oldest_reconciled or last_reconciled_at).",
+            "in": "query",
+            "name": "sort",
+            "schema": {
+              "enum": [
+                "oldest_reconciled",
+                "last_reconciled_at"
+              ],
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -15279,6 +17465,99 @@
           }
         },
         "summary": "Update a money account; kind and currency are immutable once referenced (requires finance.accounts.manage)"
+      }
+    },
+    "/api/v1/money-accounts/{id}/reconciliations": {
+      "get": {
+        "operationId": "listMoneyAccountReconciliations",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Page"
+          },
+          {
+            "$ref": "#/components/parameters/PageSize"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReconciliationPage"
+                }
+              }
+            },
+            "description": "Paginated money account reconciliations ordered newest first."
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Invalid money account ID or pagination"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Insufficient permission or site scope"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Money account not found"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "List reconciliations for a money account (requires finance.accounts.read)"
+      },
+      "parameters": [
+        {
+          "in": "path",
+          "name": "id",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "type": "string"
+          }
+        }
+      ],
+      "post": {
+        "operationId": "createMoneyAccountReconciliation",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReconcileMoneyAccountInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Reconciliation"
+                }
+              }
+            },
+            "description": "Created reconciliation record."
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Missing counted_balance_minor or missing reason when difference != 0"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Insufficient permission or closed period"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Money account not found"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Reconcile a money account against a counted balance (requires finance.accounts.reconcile)"
       }
     },
     "/api/v1/movements": {
@@ -17873,6 +20152,636 @@
         "summary": "List platform reference units enabled for valuation snapshots"
       }
     },
+    "/api/v1/sales/channels": {
+      "get": {
+        "operationId": "listSalesChannels",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IncludeInactive"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SalesChannel"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Sales channels ordered by creation time."
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Insufficient permission"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "List sales channels (requires sales.channels.read)"
+      },
+      "post": {
+        "operationId": "createSalesChannel",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SalesChannelCreateInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SalesChannel"
+                }
+              }
+            },
+            "description": "Created sales channel."
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Invalid channel input or marketplace missing party_id"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Insufficient permission"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Referenced party not found"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Create a sales channel (requires sales.channels.manage)"
+      }
+    },
+    "/api/v1/sales/channels/{id}": {
+      "get": {
+        "operationId": "getSalesChannel",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SalesChannel"
+                }
+              }
+            },
+            "description": "Sales channel record."
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Insufficient permission"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Sales channel not found"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Read one sales channel (requires sales.channels.read)"
+      },
+      "parameters": [
+        {
+          "in": "path",
+          "name": "id",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "type": "string"
+          }
+        }
+      ],
+      "patch": {
+        "operationId": "updateSalesChannel",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SalesChannelUpdateInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SalesChannel"
+                }
+              }
+            },
+            "description": "Updated sales channel."
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Invalid channel input"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Insufficient permission"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Sales channel or party not found"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Partially update a sales channel (requires sales.channels.manage)"
+      }
+    },
+    "/api/v1/sales/day-closes": {
+      "get": {
+        "operationId": "listDayCloses",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Page"
+          },
+          {
+            "$ref": "#/components/parameters/PageSize"
+          },
+          {
+            "$ref": "#/components/parameters/SiteId"
+          },
+          {
+            "in": "query",
+            "name": "from",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "to",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "schema": {
+              "enum": [
+                "open",
+                "closed"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DayClosePage"
+                }
+              }
+            },
+            "description": "Paginated day closes."
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Invalid filter or date range"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Insufficient permission or site scope"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "List day closes within site scope (requires sales.day_close.read)"
+      },
+      "post": {
+        "operationId": "createDayClose",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateDayCloseInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DayClose"
+                }
+              }
+            },
+            "description": "Created open day close."
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Invalid day close payload"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Insufficient permission or site scope"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "channel": null,
+            "description": "Site",
+            "or party not found": null
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Day close already exists for site and business date"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Create an open day close for a site and business date (requires sales.day_close.write)"
+      }
+    },
+    "/api/v1/sales/day-closes/{id}": {
+      "get": {
+        "operationId": "getDayClose",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DayClose"
+                }
+              }
+            },
+            "description": "Day close record."
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Insufficient permission or site scope"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Day close not found"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Read one day close (requires sales.day_close.read)"
+      },
+      "parameters": [
+        {
+          "in": "path",
+          "name": "id",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "type": "string"
+          }
+        }
+      ],
+      "patch": {
+        "operationId": "updateDayClose",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateDayCloseInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DayClose"
+                }
+              }
+            },
+            "description": "Updated day close."
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Invalid update payload"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Insufficient permission or site scope"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Day close not found"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Day close is closed or version conflict"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Edit an open day close and record an audit revision (requires sales.day_close.write)"
+      }
+    },
+    "/api/v1/sales/day-closes/{id}/close": {
+      "parameters": [
+        {
+          "in": "path",
+          "name": "id",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "type": "string"
+          }
+        }
+      ],
+      "post": {
+        "operationId": "closeDayClose",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CloseDayCloseInput"
+              }
+            }
+          },
+          "required": false
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DayClose"
+                }
+              }
+            },
+            "description": "Closed day close."
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Missing payment method account mapping or cash/tip box"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Insufficient permission",
+            "or closed period": null,
+            "site scope": null
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Day close not found"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Already closed or version conflict"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Lock a day close and post sales, tips, and any cash over/short adjustment to finance (requires sales.day_close.close)"
+      }
+    },
+    "/api/v1/sales/day-closes/{id}/reopen": {
+      "parameters": [
+        {
+          "in": "path",
+          "name": "id",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "type": "string"
+          }
+        }
+      ],
+      "post": {
+        "operationId": "reopenDayClose",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReopenDayCloseInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DayClose"
+                }
+              }
+            },
+            "description": "Reopened day close."
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Reason required"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Insufficient permission or site scope"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Day close not found"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Already open or version conflict"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Reopen a closed day close with a required reason and reverse posted entries (requires sales.day_close.reopen)"
+      }
+    },
+    "/api/v1/sales/day-closes/{id}/revisions": {
+      "get": {
+        "operationId": "listDayCloseRevisions",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/DayCloseRevision"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Day close revision history."
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Insufficient permission or site scope"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Day close not found"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "List immutable audit revisions for a day close (requires sales.day_close.read)"
+      },
+      "parameters": [
+        {
+          "in": "path",
+          "name": "id",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "type": "string"
+          }
+        }
+      ]
+    },
+    "/api/v1/sales/payment-methods": {
+      "get": {
+        "operationId": "listSalesPaymentMethods",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SalesPaymentMethod"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Closed list of payment methods."
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Insufficient permission"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "List closed payment methods available to sales (requires sales.channels.read)"
+      }
+    },
+    "/api/v1/sales/sites/{siteId}/payment-method-accounts": {
+      "get": {
+        "operationId": "listSitePaymentMethodAccounts",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PaymentMethodAccount"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Configured payment method account mappings."
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Insufficient permission or site scope"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Site not found"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "List payment method to money account mappings for a site"
+      },
+      "parameters": [
+        {
+          "in": "path",
+          "name": "siteId",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "type": "string"
+          }
+        }
+      ],
+      "put": {
+        "operationId": "replaceSitePaymentMethodAccounts",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PutPaymentMethodAccountsInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PaymentMethodAccount"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Saved payment method account mappings."
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Invalid mapping payload"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Insufficient permission or site scope"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Site or money account not found"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Replace payment method to money account mappings for a site"
+      }
+    },
     "/api/v1/session/org": {
       "post": {
         "description": "Reads the refresh token from the HttpOnly falak_refresh cookie, calls Orbit Auth POST /api/v1/session/org and writes the rotated refresh cookie. The refresh token is never returned in the body.",
@@ -19057,6 +21966,60 @@
           }
         },
         "summary": "List the audit rows of one account"
+      }
+    },
+    "/api/v1/structure/settings": {
+      "get": {
+        "operationId": "getStructureSettings",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StructureOrgSettings"
+                }
+              }
+            },
+            "description": "Organization structure settings."
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Read organization structure settings including business-day cut-off (requires structure.sites.read)"
+      },
+      "patch": {
+        "operationId": "updateStructureSettings",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StructureOrgSettings"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StructureOrgSettings"
+                }
+              }
+            },
+            "description": "Updated organization structure settings."
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Invalid business-day cut-off (invalid_business_day_cutoff)"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Update organization business-day cut-off hour (requires structure.sites.manage)"
       }
     },
     "/api/v1/structure/sites": {

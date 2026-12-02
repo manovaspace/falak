@@ -111,7 +111,7 @@ export type ErrorEnvelope = {
     /**
      * Stable machine code. Clients branch on this value. The message field is English text for logs, not for display.
      */
-    error: 'access_not_assigned' | 'account_fields_required' | 'account_invalid_account_ref' | 'account_invalid_holder_subject' | 'account_not_found' | 'account_rename_forbidden' | 'account_unavailable' | 'admin_assignment_forbidden' | 'admin_role_forbidden' | 'asset_required' | 'asset_too_large' | 'assignment_not_found' | 'attachment_checksum_mismatch' | 'attachment_limit_reached' | 'attachment_not_found' | 'authentication_required' | 'branding_asset_not_found' | 'category_inactive' | 'category_not_found' | 'color_low_contrast' | 'conflict' | 'current_password_invalid' | 'date_range_required' | 'display_name_required' | 'duplicate_code' | 'entry_allocation_invalid' | 'entry_owner_party_required' | 'entry_transfer_invalid' | 'entry_type_immutable' | 'entry_type_not_allowed' | 'entry_use_transfers' | 'expense_category_exists' | 'expense_category_id_required' | 'expense_category_invalid_field_toggles' | 'expense_category_invalid_nature' | 'expense_category_invalid_parent' | 'expense_category_invalid_standard_code' | 'expense_category_max_depth' | 'expense_category_nature_locked' | 'expense_category_not_found' | 'expense_category_unavailable' | 'expense_core_field_hidden' | 'expense_core_field_required' | 'expense_field_config_invalid' | 'expense_file_not_found' | 'expense_has_active_payments' | 'expense_invalid_account_id' | 'expense_invalid_category_id' | 'expense_invalid_extras' | 'expense_invalid_lines' | 'expense_invalid_notes' | 'expense_invalid_provider_id' | 'expense_invalid_title' | 'expense_line_invalid' | 'expense_line_item_unavailable' | 'expense_lines_disabled' | 'expense_not_found' | 'expense_revision_not_found' | 'expense_total_below_paid' | 'expense_version_conflict' | 'expense_voided' | 'file_required' | 'file_too_large' | 'forbidden' | 'gone' | 'google_already_linked' | 'google_cancelled' | 'google_email_mismatch' | 'google_failed' | 'google_identity_taken' | 'google_not_allowed' | 'icon_not_square' | 'insufficient_stock' | 'internal_authentication_required' | 'internal_error' | 'invalid_access_state' | 'invalid_action' | 'invalid_amount' | 'invalid_asset_kind' | 'invalid_assignment' | 'invalid_body' | 'invalid_branding' | 'invalid_color' | 'invalid_contact' | 'invalid_cursor' | 'invalid_date' | 'invalid_date_range' | 'invalid_display_name' | 'invalid_file' | 'invalid_filter' | 'invalid_has_movements' | 'invalid_id' | 'invalid_idempotency_key' | 'invalid_image' | 'invalid_invite' | 'invalid_is_active' | 'invalid_limits' | 'invalid_module' | 'invalid_module_request' | 'invalid_name' | 'invalid_optional_field' | 'invalid_org' | 'invalid_org_id' | 'invalid_pagination' | 'invalid_people_record' | 'invalid_quantity' | 'invalid_query' | 'invalid_reason' | 'invalid_reason_type' | 'invalid_recent_limit' | 'invalid_request' | 'invalid_role' | 'invalid_scope' | 'invalid_site_type' | 'invalid_sort' | 'invalid_status' | 'invalid_subject' | 'invalid_summary_interval' | 'invalid_svg' | 'invalid_tier' | 'invalid_timezone' | 'invalid_token' | 'invite_expired' | 'invite_invalid' | 'invite_needs_password' | 'item_logo_not_found' | 'item_not_found' | 'last_admin' | 'last_owner' | 'last_sign_in_method' | 'location_not_found' | 'membership_removed' | 'membership_suspended' | 'method_not_allowed' | 'module_in_plan' | 'module_not_enabled' | 'module_not_found' | 'module_not_in_plan' | 'money_account_currency_locked' | 'money_account_holder_party_required' | 'money_account_invalid_currency' | 'money_account_invalid_field' | 'money_account_invalid_kind' | 'money_account_kind_locked' | 'money_account_not_found' | 'money_account_site_required' | 'money_account_tip_box_exists' | 'money_account_tip_box_invalid' | 'name_required' | 'no_password_identifier' | 'no_subscription' | 'not_found' | 'not_owner' | 'note_too_long' | 'optional_field_required' | 'org_id_required' | 'org_not_provisioned' | 'org_required' | 'org_suspended' | 'owner_contact_invalid' | 'party_already_linked' | 'party_engagement_not_found' | 'party_invalid_engagement_type' | 'party_invalid_kind' | 'party_invalid_payment_kind' | 'party_invalid_role' | 'party_merge_conflict' | 'party_not_found' | 'party_payment_detail_inactive' | 'party_payment_detail_not_found' | 'party_revision_not_found' | 'party_subject_already_linked' | 'password_too_short' | 'pattern_required' | 'payload_too_large' | 'payment_account_required' | 'payment_actor_required' | 'payment_allocation_invalid' | 'payment_already_voided' | 'payment_exceeds_expense_total' | 'payment_exceeds_remaining' | 'payment_has_other_allocations' | 'payment_idempotency_key_conflict' | 'payment_invalid_detail' | 'payment_invalid_direction' | 'payment_invalid_idempotency_key' | 'payment_invalid_method' | 'payment_invalid_note' | 'payment_invalid_reference' | 'payment_not_found' | 'payment_prepayment_requires_counterparty' | 'period_closed' | 'permission_required' | 'plan_limit_reached' | 'plan_not_found' | 'primary_required' | 'provider_fields_required' | 'provider_invalid_description' | 'provider_invalid_phone' | 'provider_not_found' | 'provider_unavailable' | 'rate_limited' | 'reason_required' | 'reference_conflict' | 'request_already_resolved' | 'request_exists' | 'request_failed' | 'request_id_reused' | 'request_not_found' | 'role_escalation' | 'role_exists' | 'role_in_use' | 'role_not_found' | 'role_required' | 'scope_id_required' | 'scope_type_required' | 'service_unavailable' | 'session_expired' | 'sign_up_disabled' | 'site_has_active_locations' | 'site_not_found' | 'slug_taken' | 'state_expired' | 'storage_mismatch' | 'subject_required' | 'subjects_required' | 'subscription_expired' | 'subscription_suspended' | 'summary_range_too_large' | 'system_role' | 'tenant_not_found' | 'tenant_provision_incomplete' | 'too_many_scopes' | 'too_many_subjects' | 'unknown_optional_field' | 'unknown_permission' | 'unreadable_asset' | 'unsupported_asset_type' | 'unsupported_file_type' | 'unsupported_media_type' | 'upstream_unavailable' | 'user_not_found' | 'user_state_conflict' | 'valuation_rate_invalid' | 'valuation_unit_not_found' | 'version_conflict' | 'workspace_full';
+    error: 'access_not_assigned' | 'account_fields_required' | 'account_invalid_account_ref' | 'account_invalid_holder_subject' | 'account_not_found' | 'account_rename_forbidden' | 'account_unavailable' | 'admin_assignment_forbidden' | 'admin_role_forbidden' | 'amount_limit_exceeded' | 'asset_required' | 'asset_too_large' | 'assignment_not_found' | 'attachment_checksum_mismatch' | 'attachment_limit_reached' | 'attachment_not_found' | 'authentication_required' | 'branding_asset_not_found' | 'category_inactive' | 'category_not_found' | 'color_low_contrast' | 'conflict' | 'current_password_invalid' | 'date_range_required' | 'discrepancy_already_closed' | 'discrepancy_invalid_kind' | 'discrepancy_not_found' | 'discrepancy_resolution_kind_required' | 'display_name_required' | 'duplicate_code' | 'entry_allocation_invalid' | 'entry_owner_party_required' | 'entry_transfer_invalid' | 'entry_type_immutable' | 'entry_type_not_allowed' | 'entry_use_transfers' | 'expense_category_exists' | 'expense_category_id_required' | 'expense_category_invalid_field_toggles' | 'expense_category_invalid_nature' | 'expense_category_invalid_parent' | 'expense_category_invalid_standard_code' | 'expense_category_max_depth' | 'expense_category_nature_locked' | 'expense_category_not_found' | 'expense_category_unavailable' | 'expense_core_field_hidden' | 'expense_core_field_required' | 'expense_field_config_invalid' | 'expense_file_not_found' | 'expense_has_active_payments' | 'expense_invalid_account_id' | 'expense_invalid_category_id' | 'expense_invalid_extras' | 'expense_invalid_lines' | 'expense_invalid_notes' | 'expense_invalid_provider_id' | 'expense_invalid_title' | 'expense_line_invalid' | 'expense_line_item_unavailable' | 'expense_lines_disabled' | 'expense_not_found' | 'expense_revision_not_found' | 'expense_total_below_paid' | 'expense_version_conflict' | 'expense_voided' | 'file_required' | 'file_too_large' | 'forbidden' | 'gone' | 'google_already_linked' | 'google_cancelled' | 'google_email_mismatch' | 'google_failed' | 'google_identity_taken' | 'google_not_allowed' | 'icon_not_square' | 'insufficient_stock' | 'internal_authentication_required' | 'internal_error' | 'invalid_access_state' | 'invalid_action' | 'invalid_amount' | 'invalid_asset_kind' | 'invalid_assignment' | 'invalid_body' | 'invalid_branding' | 'invalid_business_day_cutoff' | 'invalid_color' | 'invalid_contact' | 'invalid_cursor' | 'invalid_date' | 'invalid_date_range' | 'invalid_display_name' | 'invalid_file' | 'invalid_filter' | 'invalid_has_movements' | 'invalid_id' | 'invalid_idempotency_key' | 'invalid_image' | 'invalid_invite' | 'invalid_is_active' | 'invalid_limits' | 'invalid_module' | 'invalid_module_request' | 'invalid_name' | 'invalid_optional_field' | 'invalid_org' | 'invalid_org_id' | 'invalid_pagination' | 'invalid_people_record' | 'invalid_quantity' | 'invalid_query' | 'invalid_reason' | 'invalid_reason_type' | 'invalid_recent_limit' | 'invalid_request' | 'invalid_role' | 'invalid_scope' | 'invalid_site_type' | 'invalid_sort' | 'invalid_status' | 'invalid_subject' | 'invalid_summary_interval' | 'invalid_svg' | 'invalid_tier' | 'invalid_timezone' | 'invalid_token' | 'invite_expired' | 'invite_invalid' | 'invite_needs_password' | 'item_logo_not_found' | 'item_not_found' | 'last_admin' | 'last_owner' | 'last_sign_in_method' | 'location_not_found' | 'membership_removed' | 'membership_suspended' | 'method_not_allowed' | 'module_in_plan' | 'module_not_enabled' | 'module_not_found' | 'module_not_in_plan' | 'money_account_currency_locked' | 'money_account_holder_party_required' | 'money_account_invalid_currency' | 'money_account_invalid_field' | 'money_account_invalid_kind' | 'money_account_kind_locked' | 'money_account_not_found' | 'money_account_site_required' | 'money_account_tip_box_exists' | 'money_account_tip_box_invalid' | 'name_required' | 'no_password_identifier' | 'no_subscription' | 'not_found' | 'not_owner' | 'note_too_long' | 'optional_field_required' | 'org_id_required' | 'org_not_provisioned' | 'org_required' | 'org_suspended' | 'owner_contact_invalid' | 'party_already_linked' | 'party_engagement_not_found' | 'party_invalid_engagement_type' | 'party_invalid_kind' | 'party_invalid_payment_kind' | 'party_invalid_role' | 'party_merge_conflict' | 'party_not_found' | 'party_payment_detail_inactive' | 'party_payment_detail_not_found' | 'party_revision_not_found' | 'party_subject_already_linked' | 'password_too_short' | 'pattern_required' | 'payload_too_large' | 'payment_account_required' | 'payment_actor_required' | 'payment_allocation_invalid' | 'payment_already_voided' | 'payment_exceeds_expense_total' | 'payment_exceeds_remaining' | 'payment_has_other_allocations' | 'payment_idempotency_key_conflict' | 'payment_invalid_detail' | 'payment_invalid_direction' | 'payment_invalid_idempotency_key' | 'payment_invalid_method' | 'payment_invalid_note' | 'payment_invalid_reference' | 'payment_not_found' | 'payment_prepayment_requires_counterparty' | 'period_closed' | 'permission_required' | 'plan_limit_reached' | 'plan_not_found' | 'primary_required' | 'provider_fields_required' | 'provider_invalid_description' | 'provider_invalid_phone' | 'provider_not_found' | 'provider_unavailable' | 'rate_limited' | 'reason_required' | 'reference_conflict' | 'request_already_resolved' | 'request_exists' | 'request_failed' | 'request_id_reused' | 'request_not_found' | 'role_escalation' | 'role_exists' | 'role_in_use' | 'role_not_found' | 'role_required' | 'sales_cash_box_not_found' | 'sales_channel_invalid_commission' | 'sales_channel_invalid_delay' | 'sales_channel_invalid_kind' | 'sales_channel_not_found' | 'sales_channel_party_required' | 'sales_day_close_already_closed' | 'sales_day_close_already_exists' | 'sales_day_close_already_open' | 'sales_day_close_invalid_payment_method' | 'sales_day_close_not_found' | 'sales_day_close_version_conflict' | 'sales_money_account_invalid' | 'sales_money_account_not_found' | 'sales_payment_method_account_missing' | 'sales_tip_box_not_found' | 'scope_id_required' | 'scope_type_required' | 'service_unavailable' | 'session_expired' | 'sign_up_disabled' | 'site_has_active_locations' | 'site_not_found' | 'slug_taken' | 'state_expired' | 'storage_mismatch' | 'subject_required' | 'subjects_required' | 'subscription_expired' | 'subscription_suspended' | 'summary_range_too_large' | 'system_role' | 'tenant_not_found' | 'tenant_provision_incomplete' | 'too_many_scopes' | 'too_many_subjects' | 'unknown_optional_field' | 'unknown_permission' | 'unreadable_asset' | 'unsupported_asset_type' | 'unsupported_file_type' | 'unsupported_media_type' | 'upstream_unavailable' | 'user_not_found' | 'user_state_conflict' | 'valuation_rate_invalid' | 'valuation_unit_not_found' | 'version_conflict' | 'workspace_full';
     message: string;
     requestId: string;
     timestamp: string;
@@ -1325,6 +1325,8 @@ export type IamAssignment = {
      */
     role: string;
     scope?: RoleAssignmentScope;
+    expires_at?: string | null;
+    max_amount_minor_units?: string | null;
 };
 
 export type IamAssignmentInput = {
@@ -1334,6 +1336,15 @@ export type IamAssignmentInput = {
      */
     role: string;
     scope?: RoleAssignmentScope;
+    expires_at?: string | null;
+    max_amount_minor_units?: string | null;
+    max_amount?: number | null;
+};
+
+export type IamAssignmentPatchInput = {
+    expires_at?: string | null;
+    max_amount_minor_units?: string | null;
+    max_amount?: number | null;
 };
 
 export type IamAuditEntry = {
@@ -1629,13 +1640,28 @@ export type OrganizationList = {
 
 export type SiteType = 'branch' | 'production' | 'warehouse' | 'office' | 'virtual';
 
+export type StructureOrgSettings = {
+    /**
+     * Business-day cut-off hour (HH:MM in Asia/Tehran, default 05:00)
+     */
+    business_day_cutoff: string;
+};
+
 export type CreateSiteInput = {
     name: string;
     type: SiteType;
+    /**
+     * Optional per-site cut-off override (HH:MM)
+     */
+    business_day_cutoff?: string | null;
 };
 
 export type RenameSiteInput = {
-    name: string;
+    name?: string;
+    /**
+     * Optional per-site cut-off override; null resets to org default
+     */
+    business_day_cutoff?: string | null;
 };
 
 export type Site = {
@@ -1643,6 +1669,7 @@ export type Site = {
     name: string;
     type: SiteType;
     active: boolean;
+    business_day_cutoff?: string | null;
     created_at: string;
     updated_at: string;
 };
@@ -2536,6 +2563,320 @@ export type StaffManualRateQuoteRequest = {
     rate_in_irr: string;
     quoted_at: string;
     reason: string;
+};
+
+export type EntityRef = {
+    module: string;
+    type: string;
+    id: string;
+};
+
+export type EntityRefSummary = {
+    module: string;
+    type: string;
+    id: string;
+    title: string;
+    subtitle?: string | null;
+    status?: string | null;
+};
+
+export type ReconcileMoneyAccountInput = {
+    counted_balance_minor: number;
+    reason?: string | null;
+    reconciled_at?: string | null;
+};
+
+export type Reconciliation = {
+    id: string;
+    money_account_id: string;
+    counted_balance_minor: number;
+    system_balance_minor: number;
+    difference_minor: number;
+    reason?: string | null;
+    reconciled_at: string;
+    reconciled_by_subject: string;
+    reconciled_by_name: string;
+    resulting_entry_id?: string | null;
+    discrepancy_id?: string | null;
+    created_at: string;
+};
+
+export type ReconciliationPage = PageBase & {
+    items: Array<Reconciliation>;
+};
+
+export type Notification = {
+    id: string;
+    org_id: string;
+    recipient_subject: string;
+    kind: string;
+    title_key: string;
+    params: {
+        [key: string]: unknown;
+    };
+    link?: EntityRef | null;
+    dedup_key?: string | null;
+    read_at?: string | null;
+    created_at: string;
+};
+
+export type NotificationListResult = PageBase & {
+    items: Array<Notification>;
+    unread_count: number;
+};
+
+export type DiscrepancyKind = 'quantity_short' | 'quantity_over' | 'price_variance' | 'unbilled_receive' | 'cash_over_short' | 'settlement_mismatch' | 'reconciliation_difference' | 'cheque_bounced' | 'asset_count_difference';
+
+export type Discrepancy = {
+    id: string;
+    org_id: string;
+    site_id?: string | null;
+    kind: DiscrepancyKind;
+    status: 'open' | 'resolved' | 'dismissed';
+    expected: string;
+    actual: string;
+    difference: string;
+    unit: string;
+    detected_at: string;
+    assigned_role: string;
+    assignee_subject?: string | null;
+    due_on?: string | null;
+    resolution_kind?: string | null;
+    resolution_note?: string | null;
+    resolved_by_subject?: string | null;
+    resolved_at?: string | null;
+    source_refs: Array<EntityRef>;
+    resulting_refs: Array<EntityRef>;
+    ref_summaries?: Array<EntityRefSummary>;
+    created_at: string;
+    updated_at: string;
+};
+
+export type DiscrepancyPage = PageBase & {
+    items: Array<Discrepancy>;
+};
+
+export type ModuleSummaryCount = {
+    module: string;
+    open_count: number;
+};
+
+export type SiteSummaryCount = {
+    site_id: string | null;
+    open_count: number;
+};
+
+export type DiscrepancySummary = {
+    total_open: number;
+    overdue_count: number;
+    by_module: Array<ModuleSummaryCount>;
+    by_site: Array<SiteSummaryCount>;
+};
+
+export type DiscrepancyResolveInput = {
+    resolution_kind: string;
+    resolution_note?: string | null;
+    resulting_refs?: Array<EntityRef>;
+};
+
+export type DiscrepancyDismissInput = {
+    reason: string;
+};
+
+export type DiscrepancyReassignInput = {
+    assigned_role?: string | null;
+    assignee_subject?: string | null;
+    clear_assignee?: boolean;
+};
+
+export type SalesPaymentMethod = {
+    key: string;
+    name_fa: string;
+    name_en: string;
+};
+
+export type SalesChannelKind = 'dine_in' | 'takeaway' | 'own_delivery' | 'marketplace' | 'online';
+
+export type SalesChannel = {
+    id: string;
+    kind: SalesChannelKind;
+    name: string;
+    party_id?: string | null;
+    party_name?: string | null;
+    commission_basis_points?: number | null;
+    settlement_delay_days?: number | null;
+    is_active: boolean;
+    created_at: string;
+    updated_at: string;
+};
+
+export type SalesChannelCreateInput = {
+    kind: SalesChannelKind;
+    name: string;
+    party_id?: string | null;
+    commission_basis_points?: number | null;
+    settlement_delay_days?: number | null;
+    is_active?: boolean;
+};
+
+export type SalesChannelUpdateInput = {
+    kind?: SalesChannelKind;
+    name?: string;
+    party_id?: string | null;
+    commission_basis_points?: number | null;
+    settlement_delay_days?: number | null;
+    is_active?: boolean;
+};
+
+export type PaymentMethodAccount = {
+    id: string;
+    site_id: string;
+    payment_method: string;
+    channel_id?: string | null;
+    money_account_id: string;
+    money_account_name?: string | null;
+    created_at: string;
+    updated_at: string;
+};
+
+export type PaymentMethodAccountItemInput = {
+    payment_method: string;
+    channel_id?: string | null;
+    money_account_id: string;
+};
+
+export type PutPaymentMethodAccountsInput = {
+    mappings: Array<PaymentMethodAccountItemInput>;
+};
+
+export type DayCloseLine = {
+    id: string;
+    channel_id?: string | null;
+    channel_name?: string | null;
+    payment_method: string;
+    amount_minor: number;
+    order_count?: number | null;
+    position: number;
+};
+
+export type DayCloseLineInput = {
+    channel_id?: string | null;
+    payment_method: string;
+    amount_minor: number;
+    order_count?: number | null;
+};
+
+export type DayCloseTip = {
+    id: string;
+    payment_method: string;
+    person_party_id?: string | null;
+    person_name?: string | null;
+    split_mode: 'shared' | 'person';
+    amount_minor: number;
+    position: number;
+};
+
+export type DayCloseTipInput = {
+    payment_method: string;
+    person_party_id?: string | null;
+    split_mode?: 'shared' | 'person' | null;
+    amount_minor: number;
+};
+
+export type DayClose = {
+    id: string;
+    site_id: string;
+    business_date: string;
+    status: 'open' | 'closed';
+    version: number;
+    notes?: string | null;
+    total_minor: number;
+    tips_total_minor: number;
+    lines: Array<DayCloseLine>;
+    tips: Array<DayCloseTip>;
+    opening_cash_minor?: number | null;
+    counted_cash_minor?: number | null;
+    expected_cash_minor?: number | null;
+    over_short_minor?: number | null;
+    cash_box_id?: string | null;
+    tip_box_opening_minor?: number | null;
+    tip_box_counted_minor?: number | null;
+    tip_box_expected_minor?: number | null;
+    tip_box_over_short_minor?: number | null;
+    tip_box_id?: string | null;
+    discrepancy_id?: string | null;
+    closed_at?: string | null;
+    closed_by_subject?: string | null;
+    reopened_at?: string | null;
+    reopened_by_subject?: string | null;
+    reopen_reason?: string | null;
+    created_by_subject: string;
+    created_at: string;
+    updated_at: string;
+};
+
+export type DayClosePage = PageBase & {
+    items: Array<DayClose>;
+};
+
+export type CreateDayCloseInput = {
+    site_id: string;
+    business_date?: string | null;
+    occurred_at?: string | null;
+    notes?: string | null;
+    opening_cash_minor?: number | null;
+    counted_cash_minor?: number | null;
+    tip_box_opening_minor?: number | null;
+    tip_box_counted_minor?: number | null;
+    lines: Array<DayCloseLineInput>;
+    tips?: Array<DayCloseTipInput>;
+};
+
+export type UpdateDayCloseInput = {
+    expected_version?: number | null;
+    notes?: string | null;
+    lines?: Array<DayCloseLineInput>;
+    opening_cash_minor?: number | null;
+    counted_cash_minor?: number | null;
+    tip_box_opening_minor?: number | null;
+    tip_box_counted_minor?: number | null;
+    tips?: Array<DayCloseTipInput>;
+};
+
+export type CloseDayCloseInput = {
+    expected_version?: number | null;
+    opening_cash_minor?: number | null;
+    counted_cash_minor?: number | null;
+    tip_box_opening_minor?: number | null;
+    tip_box_counted_minor?: number | null;
+    tips?: Array<DayCloseTipInput>;
+};
+
+export type ReopenDayCloseInput = {
+    reason: string;
+    expected_version?: number | null;
+};
+
+export type DayCloseRevisionChange = {
+    field: string;
+    from?: unknown;
+    to?: unknown;
+};
+
+export type DayCloseRevision = {
+    revision: number;
+    parent_revision?: number | null;
+    restored_from?: number | null;
+    action: string;
+    actor_subject: string;
+    created_at: string;
+    snapshot: {
+        [key: string]: unknown;
+    };
+    changes: Array<DayCloseRevisionChange>;
+    details?: {
+        [key: string]: unknown;
+    } | null;
 };
 
 /**
@@ -4530,6 +4871,14 @@ export type ListMoneyAccountsData = {
          * Filter by tip-box flag.
          */
         is_tip_box?: boolean;
+        /**
+         * Filter accounts never reconciled or last reconciled more than N days ago.
+         */
+        not_reconciled_days?: number;
+        /**
+         * Sort money accounts (oldest_reconciled or last_reconciled_at).
+         */
+        sort?: 'oldest_reconciled' | 'last_reconciled_at';
     };
     url: '/api/v1/money-accounts';
 };
@@ -8730,6 +9079,45 @@ export type DeleteIamAssignmentResponses = {
 
 export type DeleteIamAssignmentResponse = DeleteIamAssignmentResponses[keyof DeleteIamAssignmentResponses];
 
+export type UpdateIamAssignmentData = {
+    body: IamAssignmentPatchInput;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/iam/assignments/{id}';
+};
+
+export type UpdateIamAssignmentErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type UpdateIamAssignmentError = UpdateIamAssignmentErrors[keyof UpdateIamAssignmentErrors];
+
+export type UpdateIamAssignmentResponses = {
+    /**
+     * Updated assignment.
+     */
+    200: IamAssignment;
+};
+
+export type UpdateIamAssignmentResponse = UpdateIamAssignmentResponses[keyof UpdateIamAssignmentResponses];
+
 export type UpdateMemberDisplayNameData = {
     body: {
         display_name: string;
@@ -9754,6 +10142,60 @@ export type CreateStaffRateQuoteResponses = {
 
 export type CreateStaffRateQuoteResponse = CreateStaffRateQuoteResponses[keyof CreateStaffRateQuoteResponses];
 
+export type GetStructureSettingsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/structure/settings';
+};
+
+export type GetStructureSettingsErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type GetStructureSettingsError = GetStructureSettingsErrors[keyof GetStructureSettingsErrors];
+
+export type GetStructureSettingsResponses = {
+    /**
+     * Organization structure settings.
+     */
+    200: StructureOrgSettings;
+};
+
+export type GetStructureSettingsResponse = GetStructureSettingsResponses[keyof GetStructureSettingsResponses];
+
+export type UpdateStructureSettingsData = {
+    body: StructureOrgSettings;
+    path?: never;
+    query?: never;
+    url: '/api/v1/structure/settings';
+};
+
+export type UpdateStructureSettingsErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type UpdateStructureSettingsError = UpdateStructureSettingsErrors[keyof UpdateStructureSettingsErrors];
+
+export type UpdateStructureSettingsResponses = {
+    /**
+     * Updated organization structure settings.
+     */
+    200: StructureOrgSettings;
+};
+
+export type UpdateStructureSettingsResponse = UpdateStructureSettingsResponses[keyof UpdateStructureSettingsResponses];
+
 export type ListStructureSitesData = {
     body?: never;
     path?: never;
@@ -10646,3 +11088,1096 @@ export type GetPartyRevisionResponses = {
 };
 
 export type GetPartyRevisionResponse = GetPartyRevisionResponses[keyof GetPartyRevisionResponses];
+
+export type ListMoneyAccountReconciliationsData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: {
+        /**
+         * One-based page number; defaults to 1.
+         */
+        page?: number;
+        /**
+         * Page size; defaults to 50 and is capped at 100.
+         */
+        page_size?: number;
+    };
+    url: '/api/v1/money-accounts/{id}/reconciliations';
+};
+
+export type ListMoneyAccountReconciliationsErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type ListMoneyAccountReconciliationsError = ListMoneyAccountReconciliationsErrors[keyof ListMoneyAccountReconciliationsErrors];
+
+export type ListMoneyAccountReconciliationsResponses = {
+    /**
+     * Paginated money account reconciliations ordered newest first.
+     */
+    200: ReconciliationPage;
+};
+
+export type ListMoneyAccountReconciliationsResponse = ListMoneyAccountReconciliationsResponses[keyof ListMoneyAccountReconciliationsResponses];
+
+export type CreateMoneyAccountReconciliationData = {
+    body: ReconcileMoneyAccountInput;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/money-accounts/{id}/reconciliations';
+};
+
+export type CreateMoneyAccountReconciliationErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type CreateMoneyAccountReconciliationError = CreateMoneyAccountReconciliationErrors[keyof CreateMoneyAccountReconciliationErrors];
+
+export type CreateMoneyAccountReconciliationResponses = {
+    /**
+     * Created reconciliation record.
+     */
+    201: Reconciliation;
+};
+
+export type CreateMoneyAccountReconciliationResponse = CreateMoneyAccountReconciliationResponses[keyof CreateMoneyAccountReconciliationResponses];
+
+export type ListFinanceMoneyAccountReconciliationsData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: {
+        /**
+         * One-based page number; defaults to 1.
+         */
+        page?: number;
+        /**
+         * Page size; defaults to 50 and is capped at 100.
+         */
+        page_size?: number;
+    };
+    url: '/api/v1/finance/money-accounts/{id}/reconciliations';
+};
+
+export type ListFinanceMoneyAccountReconciliationsErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type ListFinanceMoneyAccountReconciliationsError = ListFinanceMoneyAccountReconciliationsErrors[keyof ListFinanceMoneyAccountReconciliationsErrors];
+
+export type ListFinanceMoneyAccountReconciliationsResponses = {
+    /**
+     * Paginated money account reconciliations ordered newest first.
+     */
+    200: ReconciliationPage;
+};
+
+export type ListFinanceMoneyAccountReconciliationsResponse = ListFinanceMoneyAccountReconciliationsResponses[keyof ListFinanceMoneyAccountReconciliationsResponses];
+
+export type CreateFinanceMoneyAccountReconciliationData = {
+    body: ReconcileMoneyAccountInput;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/finance/money-accounts/{id}/reconciliations';
+};
+
+export type CreateFinanceMoneyAccountReconciliationErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type CreateFinanceMoneyAccountReconciliationError = CreateFinanceMoneyAccountReconciliationErrors[keyof CreateFinanceMoneyAccountReconciliationErrors];
+
+export type CreateFinanceMoneyAccountReconciliationResponses = {
+    /**
+     * Created reconciliation record.
+     */
+    201: Reconciliation;
+};
+
+export type CreateFinanceMoneyAccountReconciliationResponse = CreateFinanceMoneyAccountReconciliationResponses[keyof CreateFinanceMoneyAccountReconciliationResponses];
+
+export type ListMyNotificationsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * One-based page number; defaults to 1.
+         */
+        page?: number;
+        /**
+         * Page size; defaults to 50 and is capped at 100.
+         */
+        page_size?: number;
+        /**
+         * When true, return only unread notifications.
+         */
+        unread?: boolean;
+    };
+    url: '/api/v1/me/notifications';
+};
+
+export type ListMyNotificationsErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type ListMyNotificationsError = ListMyNotificationsErrors[keyof ListMyNotificationsErrors];
+
+export type ListMyNotificationsResponses = {
+    /**
+     * Paginated notifications and unread count.
+     */
+    200: NotificationListResult;
+};
+
+export type ListMyNotificationsResponse = ListMyNotificationsResponses[keyof ListMyNotificationsResponses];
+
+export type GetMyNotificationUnreadCountData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/me/notifications/unread-count';
+};
+
+export type GetMyNotificationUnreadCountErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type GetMyNotificationUnreadCountError = GetMyNotificationUnreadCountErrors[keyof GetMyNotificationUnreadCountErrors];
+
+export type GetMyNotificationUnreadCountResponses = {
+    /**
+     * Unread notification count.
+     */
+    200: {
+        unread_count: number;
+    };
+};
+
+export type GetMyNotificationUnreadCountResponse = GetMyNotificationUnreadCountResponses[keyof GetMyNotificationUnreadCountResponses];
+
+export type MarkAllMyNotificationsReadData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/me/notifications/read-all';
+};
+
+export type MarkAllMyNotificationsReadErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type MarkAllMyNotificationsReadError = MarkAllMyNotificationsReadErrors[keyof MarkAllMyNotificationsReadErrors];
+
+export type MarkAllMyNotificationsReadResponses = {
+    /**
+     * Number of notifications marked read.
+     */
+    200: {
+        updated: number;
+    };
+};
+
+export type MarkAllMyNotificationsReadResponse = MarkAllMyNotificationsReadResponses[keyof MarkAllMyNotificationsReadResponses];
+
+export type MarkMyNotificationReadData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/me/notifications/{id}/read';
+};
+
+export type MarkMyNotificationReadErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type MarkMyNotificationReadError = MarkMyNotificationReadErrors[keyof MarkMyNotificationReadErrors];
+
+export type MarkMyNotificationReadResponses = {
+    /**
+     * Updated notification.
+     */
+    200: Notification;
+};
+
+export type MarkMyNotificationReadResponse = MarkMyNotificationReadResponses[keyof MarkMyNotificationReadResponses];
+
+export type ListDiscrepanciesData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * One-based page number; defaults to 1.
+         */
+        page?: number;
+        /**
+         * Page size; defaults to 50 and is capped at 100.
+         */
+        page_size?: number;
+        status?: 'open' | 'resolved' | 'dismissed';
+        kind?: DiscrepancyKind;
+        /**
+         * Filter by site UUID; only expenses belonging to that site.
+         */
+        site_id?: string;
+        module?: string;
+        assignee?: string;
+        due?: string;
+        due_before?: string;
+        overdue?: boolean;
+    };
+    url: '/api/v1/discrepancies';
+};
+
+export type ListDiscrepanciesErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type ListDiscrepanciesError = ListDiscrepanciesErrors[keyof ListDiscrepanciesErrors];
+
+export type ListDiscrepanciesResponses = {
+    /**
+     * Paginated discrepancy inbox list.
+     */
+    200: DiscrepancyPage;
+};
+
+export type ListDiscrepanciesResponse = ListDiscrepanciesResponses[keyof ListDiscrepanciesResponses];
+
+export type GetDiscrepanciesSummaryData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Filter by site UUID; only expenses belonging to that site.
+         */
+        site_id?: string;
+    };
+    url: '/api/v1/discrepancies/summary';
+};
+
+export type GetDiscrepanciesSummaryErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type GetDiscrepanciesSummaryError = GetDiscrepanciesSummaryErrors[keyof GetDiscrepanciesSummaryErrors];
+
+export type GetDiscrepanciesSummaryResponses = {
+    /**
+     * Open discrepancy counts by module and site.
+     */
+    200: DiscrepancySummary;
+};
+
+export type GetDiscrepanciesSummaryResponse = GetDiscrepanciesSummaryResponses[keyof GetDiscrepanciesSummaryResponses];
+
+export type GetDiscrepancyData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/discrepancies/{id}';
+};
+
+export type GetDiscrepancyErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type GetDiscrepancyError = GetDiscrepancyErrors[keyof GetDiscrepancyErrors];
+
+export type GetDiscrepancyResponses = {
+    /**
+     * Discrepancy record.
+     */
+    200: Discrepancy;
+};
+
+export type GetDiscrepancyResponse = GetDiscrepancyResponses[keyof GetDiscrepancyResponses];
+
+export type ResolveDiscrepancyData = {
+    body: DiscrepancyResolveInput;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/discrepancies/{id}/resolve';
+};
+
+export type ResolveDiscrepancyErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    409: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type ResolveDiscrepancyError = ResolveDiscrepancyErrors[keyof ResolveDiscrepancyErrors];
+
+export type ResolveDiscrepancyResponses = {
+    /**
+     * Resolved discrepancy.
+     */
+    200: Discrepancy;
+};
+
+export type ResolveDiscrepancyResponse = ResolveDiscrepancyResponses[keyof ResolveDiscrepancyResponses];
+
+export type DismissDiscrepancyData = {
+    body: DiscrepancyDismissInput;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/discrepancies/{id}/dismiss';
+};
+
+export type DismissDiscrepancyErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    409: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type DismissDiscrepancyError = DismissDiscrepancyErrors[keyof DismissDiscrepancyErrors];
+
+export type DismissDiscrepancyResponses = {
+    /**
+     * Dismissed discrepancy.
+     */
+    200: Discrepancy;
+};
+
+export type DismissDiscrepancyResponse = DismissDiscrepancyResponses[keyof DismissDiscrepancyResponses];
+
+export type ReassignDiscrepancyData = {
+    body: DiscrepancyReassignInput;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/discrepancies/{id}/reassign';
+};
+
+export type ReassignDiscrepancyErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    409: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type ReassignDiscrepancyError = ReassignDiscrepancyErrors[keyof ReassignDiscrepancyErrors];
+
+export type ReassignDiscrepancyResponses = {
+    /**
+     * Reassigned discrepancy.
+     */
+    200: Discrepancy;
+};
+
+export type ReassignDiscrepancyResponse = ReassignDiscrepancyResponses[keyof ReassignDiscrepancyResponses];
+
+export type ListSalesPaymentMethodsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/sales/payment-methods';
+};
+
+export type ListSalesPaymentMethodsErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type ListSalesPaymentMethodsError = ListSalesPaymentMethodsErrors[keyof ListSalesPaymentMethodsErrors];
+
+export type ListSalesPaymentMethodsResponses = {
+    /**
+     * Closed list of payment methods.
+     */
+    200: Array<SalesPaymentMethod>;
+};
+
+export type ListSalesPaymentMethodsResponse = ListSalesPaymentMethodsResponses[keyof ListSalesPaymentMethodsResponses];
+
+export type ListSalesChannelsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Include inactive rows. Defaults to false, so the list shows only active rows.
+         */
+        include_inactive?: boolean;
+    };
+    url: '/api/v1/sales/channels';
+};
+
+export type ListSalesChannelsErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type ListSalesChannelsError = ListSalesChannelsErrors[keyof ListSalesChannelsErrors];
+
+export type ListSalesChannelsResponses = {
+    /**
+     * Sales channels ordered by creation time.
+     */
+    200: Array<SalesChannel>;
+};
+
+export type ListSalesChannelsResponse = ListSalesChannelsResponses[keyof ListSalesChannelsResponses];
+
+export type CreateSalesChannelData = {
+    body: SalesChannelCreateInput;
+    path?: never;
+    query?: never;
+    url: '/api/v1/sales/channels';
+};
+
+export type CreateSalesChannelErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type CreateSalesChannelError = CreateSalesChannelErrors[keyof CreateSalesChannelErrors];
+
+export type CreateSalesChannelResponses = {
+    /**
+     * Created sales channel.
+     */
+    201: SalesChannel;
+};
+
+export type CreateSalesChannelResponse = CreateSalesChannelResponses[keyof CreateSalesChannelResponses];
+
+export type GetSalesChannelData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/sales/channels/{id}';
+};
+
+export type GetSalesChannelErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type GetSalesChannelError = GetSalesChannelErrors[keyof GetSalesChannelErrors];
+
+export type GetSalesChannelResponses = {
+    /**
+     * Sales channel record.
+     */
+    200: SalesChannel;
+};
+
+export type GetSalesChannelResponse = GetSalesChannelResponses[keyof GetSalesChannelResponses];
+
+export type UpdateSalesChannelData = {
+    body: SalesChannelUpdateInput;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/sales/channels/{id}';
+};
+
+export type UpdateSalesChannelErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type UpdateSalesChannelError = UpdateSalesChannelErrors[keyof UpdateSalesChannelErrors];
+
+export type UpdateSalesChannelResponses = {
+    /**
+     * Updated sales channel.
+     */
+    200: SalesChannel;
+};
+
+export type UpdateSalesChannelResponse = UpdateSalesChannelResponses[keyof UpdateSalesChannelResponses];
+
+export type ListSitePaymentMethodAccountsData = {
+    body?: never;
+    path: {
+        siteId: string;
+    };
+    query?: never;
+    url: '/api/v1/sales/sites/{siteId}/payment-method-accounts';
+};
+
+export type ListSitePaymentMethodAccountsErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type ListSitePaymentMethodAccountsError = ListSitePaymentMethodAccountsErrors[keyof ListSitePaymentMethodAccountsErrors];
+
+export type ListSitePaymentMethodAccountsResponses = {
+    /**
+     * Configured payment method account mappings.
+     */
+    200: Array<PaymentMethodAccount>;
+};
+
+export type ListSitePaymentMethodAccountsResponse = ListSitePaymentMethodAccountsResponses[keyof ListSitePaymentMethodAccountsResponses];
+
+export type ReplaceSitePaymentMethodAccountsData = {
+    body: PutPaymentMethodAccountsInput;
+    path: {
+        siteId: string;
+    };
+    query?: never;
+    url: '/api/v1/sales/sites/{siteId}/payment-method-accounts';
+};
+
+export type ReplaceSitePaymentMethodAccountsErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type ReplaceSitePaymentMethodAccountsError = ReplaceSitePaymentMethodAccountsErrors[keyof ReplaceSitePaymentMethodAccountsErrors];
+
+export type ReplaceSitePaymentMethodAccountsResponses = {
+    /**
+     * Saved payment method account mappings.
+     */
+    200: Array<PaymentMethodAccount>;
+};
+
+export type ReplaceSitePaymentMethodAccountsResponse = ReplaceSitePaymentMethodAccountsResponses[keyof ReplaceSitePaymentMethodAccountsResponses];
+
+export type ListDayClosesData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * One-based page number; defaults to 1.
+         */
+        page?: number;
+        /**
+         * Page size; defaults to 50 and is capped at 100.
+         */
+        page_size?: number;
+        /**
+         * Filter by site UUID; only expenses belonging to that site.
+         */
+        site_id?: string;
+        from?: string;
+        to?: string;
+        status?: 'open' | 'closed';
+    };
+    url: '/api/v1/sales/day-closes';
+};
+
+export type ListDayClosesErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type ListDayClosesError = ListDayClosesErrors[keyof ListDayClosesErrors];
+
+export type ListDayClosesResponses = {
+    /**
+     * Paginated day closes.
+     */
+    200: DayClosePage;
+};
+
+export type ListDayClosesResponse = ListDayClosesResponses[keyof ListDayClosesResponses];
+
+export type CreateDayCloseData = {
+    body: CreateDayCloseInput;
+    path?: never;
+    query?: never;
+    url: '/api/v1/sales/day-closes';
+};
+
+export type CreateDayCloseErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    409: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type CreateDayCloseError = CreateDayCloseErrors[keyof CreateDayCloseErrors];
+
+export type CreateDayCloseResponses = {
+    /**
+     * Created open day close.
+     */
+    201: DayClose;
+};
+
+export type CreateDayCloseResponse = CreateDayCloseResponses[keyof CreateDayCloseResponses];
+
+export type GetDayCloseData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/sales/day-closes/{id}';
+};
+
+export type GetDayCloseErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type GetDayCloseError = GetDayCloseErrors[keyof GetDayCloseErrors];
+
+export type GetDayCloseResponses = {
+    /**
+     * Day close record.
+     */
+    200: DayClose;
+};
+
+export type GetDayCloseResponse = GetDayCloseResponses[keyof GetDayCloseResponses];
+
+export type UpdateDayCloseData = {
+    body: UpdateDayCloseInput;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/sales/day-closes/{id}';
+};
+
+export type UpdateDayCloseErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    409: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type UpdateDayCloseError = UpdateDayCloseErrors[keyof UpdateDayCloseErrors];
+
+export type UpdateDayCloseResponses = {
+    /**
+     * Updated day close.
+     */
+    200: DayClose;
+};
+
+export type UpdateDayCloseResponse = UpdateDayCloseResponses[keyof UpdateDayCloseResponses];
+
+export type CloseDayCloseData = {
+    body?: CloseDayCloseInput;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/sales/day-closes/{id}/close';
+};
+
+export type CloseDayCloseErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    409: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type CloseDayCloseError = CloseDayCloseErrors[keyof CloseDayCloseErrors];
+
+export type CloseDayCloseResponses = {
+    /**
+     * Closed day close.
+     */
+    200: DayClose;
+};
+
+export type CloseDayCloseResponse = CloseDayCloseResponses[keyof CloseDayCloseResponses];
+
+export type ReopenDayCloseData = {
+    body: ReopenDayCloseInput;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/sales/day-closes/{id}/reopen';
+};
+
+export type ReopenDayCloseErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    409: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type ReopenDayCloseError = ReopenDayCloseErrors[keyof ReopenDayCloseErrors];
+
+export type ReopenDayCloseResponses = {
+    /**
+     * Reopened day close.
+     */
+    200: DayClose;
+};
+
+export type ReopenDayCloseResponse = ReopenDayCloseResponses[keyof ReopenDayCloseResponses];
+
+export type ListDayCloseRevisionsData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/sales/day-closes/{id}/revisions';
+};
+
+export type ListDayCloseRevisionsErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type ListDayCloseRevisionsError = ListDayCloseRevisionsErrors[keyof ListDayCloseRevisionsErrors];
+
+export type ListDayCloseRevisionsResponses = {
+    /**
+     * Day close revision history.
+     */
+    200: Array<DayCloseRevision>;
+};
+
+export type ListDayCloseRevisionsResponse = ListDayCloseRevisionsResponses[keyof ListDayCloseRevisionsResponses];

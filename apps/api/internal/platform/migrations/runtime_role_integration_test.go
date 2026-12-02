@@ -20,7 +20,7 @@ import (
 // and grants the same privileges on the new name; the list must match the schema
 // lists in 00037 and 00050 as they stand after the rename.
 var runtimeGrantSchemas = []string{
-	"expenses", "inventory", "identity", "entitlements", "provisioning", "branding", "metering", "people", "structure", "parties", "rates",
+	"expenses", "inventory", "identity", "entitlements", "provisioning", "branding", "metering", "people", "structure", "parties", "rates", "sales", "discrepancies", "notifications",
 }
 
 // runtimeReadOnlyTables are the tables the runtime role only reads. 00039 grants
@@ -43,6 +43,7 @@ var runtimeAppendOnlyTables = map[string]bool{
 	"expenses.expense_audit":     true,
 	"parties.party_revisions":    true,
 	"rates.rate_quotes":          true,
+	"sales.day_close_revisions":  true,
 }
 
 // TestRuntimeRoleGrantsCoverOutboxAndFenceDDL runs every migration as the owner
@@ -274,6 +275,8 @@ func TestRuntimeRoleGrantsCoverOutboxAndFenceDDL(t *testing.T) {
 		`DELETE FROM expenses.expense_audit`,
 		`UPDATE parties.party_revisions SET action = 'updated'`,
 		`DELETE FROM parties.party_revisions`,
+		`UPDATE sales.day_close_revisions SET action = 'updated'`,
+		`DELETE FROM sales.day_close_revisions`,
 	} {
 		txAppend, err := conn.BeginTx(ctx, nil)
 		if err != nil {

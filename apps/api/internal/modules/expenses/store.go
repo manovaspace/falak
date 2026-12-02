@@ -409,6 +409,8 @@ type Store interface {
 	MoneyAccount(ctx context.Context, id uuid.UUID) (MoneyAccount, error)
 	InsertMoneyAccount(ctx context.Context, input MoneyAccountInput) (MoneyAccount, error)
 	UpdateMoneyAccount(ctx context.Context, id uuid.UUID, patch MoneyAccountPatch) (MoneyAccount, error)
+	ReconcileMoneyAccount(ctx context.Context, input ReconcileMoneyAccountInput) (Reconciliation, error)
+	ListReconciliations(ctx context.Context, accountID uuid.UUID, limit, offset int) ([]Reconciliation, int, error)
 
 	Providers(ctx context.Context, filter ReferenceListFilter) ([]Provider, error)
 	Provider(ctx context.Context, id uuid.UUID) (Provider, error)
@@ -446,6 +448,8 @@ var (
 	ErrMoneyAccountHolderPartyRequired    = errors.New("holder_party_id is required for this money account kind")
 	ErrMoneyAccountTipBoxInvalid          = errors.New("is_tip_box is only valid for cash_box accounts")
 	ErrMoneyAccountTipBoxExists           = errors.New("an active tip box already exists for this site")
+	ErrReconciliationReasonRequired       = errors.New("reason is required when counted balance differs from system balance")
+	ErrReconciliationReasonTooLong        = errors.New("reason must be at most 1000 characters")
 	ErrProviderNotFound                   = errors.New("provider not found")
 	// ErrExpenseVersionConflict reports an edit or restore that started from a
 	// version the expense no longer has. The HTTP layer maps it to 409.
@@ -590,14 +594,41 @@ type MoneyAccount struct {
 }
 
 // MoneyAccountListFilter narrows money accounts by site scope, kind, tip box,
-// active flag, and normalized search text.
+// active flag, unreconciled staleness, sort order, and normalized search text.
 type MoneyAccountListFilter struct {
-	IncludeInactive bool
-	Search          string
-	Kind            *MoneyAccountKind
-	SiteID          *uuid.UUID
-	IsTipBox        *bool
-	SiteScope       SiteScopeFilter
+	IncludeInactive   bool
+	Search            string
+	Kind              *MoneyAccountKind
+	SiteID            *uuid.UUID
+	IsTipBox          *bool
+	NotReconciledDays *int
+	Sort              string
+	SiteScope         SiteScopeFilter
+}
+
+// Reconciliation represents a counted-balance check against a money account.
+type Reconciliation struct {
+	ID                  string    `json:"id"`
+	MoneyAccountID      string    `json:"money_account_id"`
+	CountedBalanceMinor int64     `json:"counted_balance_minor"`
+	SystemBalanceMinor  int64     `json:"system_balance_minor"`
+	DifferenceMinor     int64     `json:"difference_minor"`
+	Reason              *string   `json:"reason,omitempty"`
+	ReconciledAt        time.Time `json:"reconciled_at"`
+	ReconciledBySubject string    `json:"reconciled_by_subject"`
+	ReconciledByName    string    `json:"reconciled_by_name"`
+	ResultingEntryID    *string   `json:"resulting_entry_id,omitempty"`
+	DiscrepancyID       *string   `json:"discrepancy_id,omitempty"`
+	CreatedAt           time.Time `json:"created_at"`
+}
+
+// ReconcileMoneyAccountInput records a counted balance on a money account.
+type ReconcileMoneyAccountInput struct {
+	MoneyAccountID      uuid.UUID
+	CountedBalanceMinor int64
+	Reason              *string
+	ReconciledAt        time.Time
+	ActorSubject        string
 }
 
 // MoneyAccountInput creates a typed money account.

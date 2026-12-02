@@ -1164,6 +1164,14 @@ func (h Handler) postDraft(c fiber.Ctx) error {
 			PaidAt:           resolvedPaidAt,
 		}
 	}
+	if err := requireEntryWriteAmountLimit(c, uuidText(siteID), existing.UploaderSubject, false, minorUnits); err != nil {
+		return respondAmountLimit(c, err)
+	}
+	if initialPayment != nil {
+		if err := requireImmediatePaymentAmountLimit(c, uuidText(siteID), initialPayment.AmountMinorUnits); err != nil {
+			return respondAmountLimit(c, err)
+		}
+	}
 
 	var creationKey, creationHash *string
 	if patch.idempotencyKey != "" {
