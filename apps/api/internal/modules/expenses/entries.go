@@ -263,7 +263,10 @@ func requireTransferSitesAccess(c fiber.Ctx, fromSiteID, toSiteID *string, owner
 		}
 		return apierr.New(fiber.StatusNotFound, apierr.ExpenseNotFound, "entry not found")
 	}
-	return apierr.New(fiber.StatusForbidden, apierr.Forbidden, "insufficient permission")
+	var scopes []authorization.Scope
+	scopes = append(scopes, siteScopesForID(fromSiteID)...)
+	scopes = append(scopes, siteScopesForID(toSiteID)...)
+	return identity.ForbiddenAnyError(c, scopes, fullPerm, ownPerm)
 }
 
 func (h Handler) getEntry(c fiber.Ctx) error {

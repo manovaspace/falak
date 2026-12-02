@@ -140,7 +140,7 @@ func validateBatch(request models.MovementBatchRequest, canAdjust bool, validato
 		return fmt.Errorf("%w: unsupported inventory action", ErrInvalid)
 	}
 	if (request.Action == models.InventoryActionAdjust || request.Action == "adjust") && !canAdjust {
-		return forbiddenError(apierr.PermissionRequired, "adjustment requires inventory.adjust permission")
+		return forbiddenError(apierr.PermissionRequired, "adjustment requires inventory.adjust permission", "inventory.adjust")
 	}
 	if request.Action == models.InventoryActionWaste {
 		if request.ReasonCode != nil {

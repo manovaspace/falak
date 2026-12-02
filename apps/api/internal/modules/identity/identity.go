@@ -188,6 +188,9 @@ type Repository struct {
 	// ScopeContainment resolves location->site containment when delegating
 	// location grants from a site-scoped granter.
 	ScopeContainment ScopeContainmentLookup
+	// Notifier delivers access-request notifications through the notifications
+	// module port without coupling identity to notifications SQL (ADR-052).
+	Notifier AccessRequestNotifier
 	// Evaluator is the legacy static evaluator. The scoped Authorizer is the
 	// path route checks use; the evaluator remains for the session response
 	// and for callers that have not been rewired yet.
@@ -459,17 +462,24 @@ func (a Authenticator) authorize(c fiber.Ctx, auth authenticatedRequest, scopes 
 		return err
 	}
 	subject, orgID, roles := auth.subject, auth.orgID, auth.roles
+	if a.Repository.Store != nil {
+		c.Locals("role_store", a.Repository.Store)
+	}
 	if a.Authorizer == nil && len(roles) == 0 && requiresPermission(permissions) {
-		return apierr.New(fiber.StatusForbidden, apierr.AccessNotAssigned, "Falak access has not been assigned")
+		missingPerm := firstNonEmptyPermission(permissions...)
+		fixableBy := fixableByFromStoreOrFallback(c.Context(), a.Repository.Store, missingPerm)
+		return apierr.NewForbidden(apierr.AccessNotAssigned, "Falak access has not been assigned", "forbidden", string(missingPerm), fixableBy)
 	}
 
 	principal := authorization.Principal{Subject: subject, OrgID: orgID.String()}
 	allowed := !requiresPermission(permissions)
+	var checkedScopes []authorization.Scope
 	if !allowed {
 		resource := authorization.Resource{OrgID: orgID.String()}
 		if scopes != nil {
 			resource.Scopes = scopes(c)
 		}
+		checkedScopes = resource.Scopes
 		for _, permission := range permissions {
 			if permission == "" {
 				allowed = true
@@ -518,10 +528,21 @@ func (a Authenticator) authorize(c fiber.Ctx, auth authenticatedRequest, scopes 
 		}
 	}
 	if !allowed {
-		if len(roles) == 0 && requiresPermission(permissions) && !a.hasAnyAssignment(c.Context(), subject) {
-			return apierr.New(fiber.StatusForbidden, apierr.AccessNotAssigned, "Falak access has not been assigned")
+		missingPerm := firstNonEmptyPermission(permissions...)
+		reason := "forbidden"
+		if len(checkedScopes) > 0 && a.Authorizer != nil {
+			if held, matchedPerm := holdsAnyPermissionAnywhere(c.Context(), a.Authorizer, principal, permissions...); held {
+				reason = "scope"
+				if matchedPerm != "" {
+					missingPerm = matchedPerm
+				}
+			}
 		}
-		return apierr.New(fiber.StatusForbidden, apierr.Forbidden, "insufficient permission")
+		fixableBy := fixableByFromStoreOrFallback(c.Context(), a.Repository.Store, missingPerm)
+		if len(roles) == 0 && requiresPermission(permissions) && !a.hasAnyAssignment(c.Context(), subject) {
+			return apierr.NewForbidden(apierr.AccessNotAssigned, "Falak access has not been assigned", reason, string(missingPerm), fixableBy)
+		}
+		return apierr.NewForbidden(apierr.Forbidden, "insufficient permission", reason, string(missingPerm), fixableBy)
 	}
 
 	c.Locals("principal", Principal{Subject: subject, OrgID: orgID, Roles: roles})

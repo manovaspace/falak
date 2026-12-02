@@ -157,6 +157,7 @@ func (s *PostgresAuthorizationStore) AssignmentDetails(ctx context.Context, orgI
 type authorizationCache struct {
 	mu                sync.Mutex
 	roles             map[string][]authorization.RoleDef
+	roleDefs          map[string][]RoleDefinition
 	assignmentDetails map[string][]AssignmentDetail
 	locationSites     map[string]cachedLocationSite
 	siteLocations     map[string][]uuid.UUID
@@ -174,6 +175,7 @@ type authorizationCacheKey struct{}
 func withAuthorizationCache(ctx context.Context) context.Context {
 	return context.WithValue(ctx, authorizationCacheKey{}, &authorizationCache{
 		roles:             make(map[string][]authorization.RoleDef),
+		roleDefs:          make(map[string][]RoleDefinition),
 		assignmentDetails: make(map[string][]AssignmentDetail),
 		locationSites:     make(map[string]cachedLocationSite),
 		siteLocations:     make(map[string][]uuid.UUID),
@@ -204,6 +206,51 @@ func storeRoles(ctx context.Context, orgID string, roles []authorization.RoleDef
 	cache.mu.Lock()
 	defer cache.mu.Unlock()
 	cache.roles[orgID] = cloneRoleDefs(roles)
+}
+
+func cachedRoleDefinitions(ctx context.Context, orgID string) ([]RoleDefinition, bool) {
+	cache := authorizationCacheFrom(ctx)
+	if cache == nil || cache.roleDefs == nil {
+		return nil, false
+	}
+	cache.mu.Lock()
+	defer cache.mu.Unlock()
+	defs, ok := cache.roleDefs[orgID]
+	if !ok {
+		return nil, false
+	}
+	out := make([]RoleDefinition, len(defs))
+	for i, d := range defs {
+		out[i] = RoleDefinition{
+			Key:         d.Key,
+			Name:        d.Name,
+			System:      d.System,
+			Permissions: append([]authorization.Permission(nil), d.Permissions...),
+		}
+	}
+	return out, true
+}
+
+func storeRoleDefinitions(ctx context.Context, orgID string, defs []RoleDefinition) {
+	cache := authorizationCacheFrom(ctx)
+	if cache == nil {
+		return
+	}
+	cache.mu.Lock()
+	defer cache.mu.Unlock()
+	if cache.roleDefs == nil {
+		cache.roleDefs = make(map[string][]RoleDefinition)
+	}
+	copied := make([]RoleDefinition, len(defs))
+	for i, d := range defs {
+		copied[i] = RoleDefinition{
+			Key:         d.Key,
+			Name:        d.Name,
+			System:      d.System,
+			Permissions: append([]authorization.Permission(nil), d.Permissions...),
+		}
+	}
+	cache.roleDefs[orgID] = copied
 }
 
 func cachedAssignmentDetails(ctx context.Context, orgID, subject string) ([]AssignmentDetail, bool) {

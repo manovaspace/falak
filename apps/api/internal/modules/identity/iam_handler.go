@@ -36,6 +36,8 @@ func RegisterIAM(app fiber.Router, authenticator Authenticator, repository Repos
 	iam.Delete("/assignments/:id", authenticator.Middleware(PermIAMAssignmentsManage), repository.DeleteRoleAssignment)
 	iam.Put("/members/:subject/display-name", authenticator.Middleware(PermIAMAssignmentsManage), repository.UpdateAccountDisplayName)
 	iam.Get("/audit", authenticator.Middleware(PermIAMAuditRead), repository.ListAudit)
+	iam.Get("/access-requests", authenticator.MiddlewareAnyScopedAcrossSites(nil, PermIAMAssignmentsManage), repository.ListAccessRequests)
+	app.Post("/me/access-requests", authenticator.Middleware(""), repository.CreateAccessRequest)
 }
 
 // IAMPermission is one catalog entry with its full IAM design metadata.

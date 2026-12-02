@@ -7,19 +7,15 @@ import (
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/google/uuid"
+	"github.com/manovaspace/falak/apps/api/internal/middleware"
 	"github.com/manovaspace/falak/apps/api/internal/modules/identity"
 	"github.com/manovaspace/falak/apps/api/internal/platform/apierr"
 	authorization "github.com/manovaspace/orbit-auth/authorization"
 )
 
-type amountLimitErrorBody struct {
-	Error           string `json:"error"`
-	Message         string `json:"message"`
-	LimitMinorUnits any    `json:"limit_minor_units"`
-}
-
 type amountLimitExceededError struct {
-	Limit *big.Int
+	Limit      *big.Int
+	Permission authorization.Permission
 }
 
 func (e *amountLimitExceededError) Error() string {
@@ -33,11 +29,14 @@ func respondAmountLimit(c fiber.Ctx, err error) error {
 		if exceeded.Limit.IsInt64() {
 			limitOut = exceeded.Limit.Int64()
 		}
-		return c.Status(fiber.StatusForbidden).JSON(amountLimitErrorBody{
-			Error:           string(apierr.AmountLimitExceeded),
-			Message:         exceeded.Error(),
-			LimitMinorUnits: limitOut,
-		})
+		extra := fiber.Map{
+			"reason":            "amount_limit_exceeded",
+			"limit_minor_units": limitOut,
+		}
+		if fixableBy := identity.FixableByRoles(c, exceeded.Permission); len(fixableBy) > 0 {
+			extra["fixable_by"] = fixableBy
+		}
+		return middleware.RespondError(c, fiber.StatusForbidden, apierr.AmountLimitExceeded, exceeded.Error(), extra)
 	}
 	return err
 }
@@ -97,13 +96,13 @@ func requireAmountLimitScopes(c fiber.Ctx, scopes []authorization.Scope, perm au
 		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to verify amount limit")
 	}
 	if !allowed {
-		return apierr.New(fiber.StatusForbidden, apierr.Forbidden, "insufficient permission")
+		return identity.ForbiddenError(c, perm, scopes...)
 	}
 	if unlimited || limit == nil {
 		return nil
 	}
 	if amountBig.Cmp(limit) > 0 {
-		return &amountLimitExceededError{Limit: limit}
+		return &amountLimitExceededError{Limit: limit, Permission: perm}
 	}
 	return nil
 }
@@ -143,7 +142,7 @@ func requireImmediatePaymentAmountLimit(c fiber.Ctx, siteID *string, minorUnits 
 		return nil
 	}
 	if amountBig.Cmp(limit) > 0 {
-		return &amountLimitExceededError{Limit: limit}
+		return &amountLimitExceededError{Limit: limit, Permission: identity.PermFinancePaymentsRecord}
 	}
 	return nil
 }

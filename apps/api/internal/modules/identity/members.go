@@ -494,7 +494,7 @@ func (h MembersHandler) checkInviteRoleWithLimits(c fiber.Ctx, raw, tier string,
 		return "", nil, &middleware.Failure{Status: fiber.StatusBadRequest, Code: apierr.InvalidRole, Message: "owner, admin and developer are not granted with an invitation"}
 	}
 	if !HasPermission(c, PermIAMAssignmentsManage) {
-		return "", nil, &middleware.Failure{Status: fiber.StatusForbidden, Code: apierr.Forbidden, Message: "insufficient permission"}
+		return "", nil, ForbiddenError(c, PermIAMAssignmentsManage)
 	}
 	roles, err := h.Store.ListRoleDefinitions(c.Context())
 	if err != nil {
