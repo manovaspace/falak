@@ -2639,6 +2639,9 @@ func (s *PostgresStore) InsertMoneyAccount(ctx context.Context, input MoneyAccou
 	q := s.queries.WithTx(tx)
 
 	id := uuid.New()
+	if input.ID != nil && *input.ID != uuid.Nil {
+		id = *input.ID
+	}
 	r, err := q.InsertMoneyAccount(ctx, sqlcgen.InsertMoneyAccountParams{
 		ID:            id,
 		OrgID:         orgID,

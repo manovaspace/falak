@@ -1668,8 +1668,12 @@ func engagementVisibleInScope(eg Engagement, scope SiteScopeFilter) bool {
 }
 
 func insertPaymentDetailTx(ctx context.Context, q *sqlcgen.Queries, org, partyID uuid.UUID, input PaymentDetailInput) (sqlcgen.PartiesPartyPaymentDetail, error) {
+	id := uuid.New()
+	if input.ID != nil && *input.ID != uuid.Nil {
+		id = *input.ID
+	}
 	return q.InsertPartyPaymentDetail(ctx, sqlcgen.InsertPartyPaymentDetailParams{
-		ID:               uuid.New(),
+		ID:               id,
 		OrgID:            org,
 		PartyID:          partyID,
 		Kind:             string(input.Kind),

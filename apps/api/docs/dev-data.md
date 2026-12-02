@@ -5,7 +5,7 @@ the explicit seed command adds, what it never adds, and how a developer gets a
 signed-in account with a Falak role. It applies to the shared **dev**
 environment and to a local database. It does not apply to production.
 
-Last verified against migrations 00001–00050 and `cmd/seed` on 2026-11-20; account table and quick sign-in section checked against the demo on 2026-11-24. Migration 00051 renames the tables below (`expenses.accounts`, `expenses.providers`) and the expense columns; this page is updated for the new names but has not been re-run with `cmd/seed` since.
+Last verified against migrations 00001–00068 and `cmd/seed` on 2026-12-01.
 
 ## What migrations create
 
@@ -14,11 +14,13 @@ database receives on `go run ./cmd/migrate`:
 
 | Table | Rows | Source |
 | --- | --- | --- |
-| `categories` | 22 (5 top-level from 00001, the rest from 00005) | `00001_inventory.sql`, `00005_inventory_categories.sql` |
-| `locations` | 4: `REST-MAIN` › `COLD-ROOM` › `FREEZER-1` › `FRZ-1-SHELF-B` | `00001_inventory.sql` |
-| `currencies` | 1: `IRR` | `00003_receipts.sql` |
-| `currency_denominations` | 1: Toman (`IRR`) | `00003_receipts.sql` |
-| `expense_categories` | 6 | `00003_receipts.sql` |
+| `inventory.categories` | 22 (5 top-level from 00001, the rest from 00005) | `00001_inventory.sql`, `00005_inventory_categories.sql` |
+| `inventory.locations` | 4: `REST-MAIN` › `COLD-ROOM` › `FREEZER-1` › `FRZ-1-SHELF-B` | `00001_inventory.sql` |
+| `expenses.currencies` | 1: `IRR` | `00003_receipts.sql` |
+| `expenses.currency_denominations` | 1: Toman (`IRR`) | `00003_receipts.sql` |
+| `expenses.expense_categories` | 6 (`ingredients`, `produce`, `packaging`, `equipment`, `utilities`, `other`) | `00003_receipts.sql` |
+| `rates.reference_units` | 2 (`USD`, `GOLD_18K_GRAM`) | `00068_valuation_snapshot.sql` |
+| `structure.sites` | 1 (`مرکز اصلی` per existing org) | `00058_structure_sites.sql` |
 
 Migration 00007 creates the access-subject table and backfills it from existing
 role rows; `00017` moves both identity tables into schema `identity`. On an
@@ -27,99 +29,78 @@ a subject.
 
 ## What `cmd/seed` adds
 
-`go run ./cmd/seed` (from `apps/api`) loads a demo catalog and stock history for
-a large multi-site restaurant, then four demo expenses with their payments.
-Every item gets a logo from the food set
-(`image_slug`, stored in object storage; see the handbook page
-`handbook/docs/clients/manova/products/falak/item-logos.md`). Re-running the seed fills the logo
-of rows that have none.
+Run from `apps/api`:
 
-| Data | Rows | Notes |
+```bash
+DEFAULT_ORG_ID=461c9ad2-afef-4f6c-810c-0a828a51c23f DATABASE_URL=... GOWORK=off go run ./cmd/seed
+```
+
+`cmd/seed` runs in order: `structure.SeedDemoSites` (Qaren `قارن` and Salman
+`سلمان`), `inventory.PostgresStore.SeedDemoData` (demo catalog and stock
+history), and `expenses.SeedDemoExpenses` (the shared deterministic Fryto M1
+fixture built by `BuildFrytoFixture` in
+`internal/modules/expenses/demo_seed_corpus.go`, which Go integration tests also
+consume).
+
+| Data | Rows (fresh DB) | Notes |
 | --- | --- | --- |
-| `items` | 197 | 18 categories. Protein, seafood, dairy, produce, bakery, dry goods, oils, sauces, spices, beverages, packaging, disposables, cleaning, smallwares, equipment, uniforms, office |
-| `item_location_settings` | 412 | Min, warn and target at the restaurant storage, the warehouse and, for fryer stock, the fryer line |
-| `locations` | 12 added (16 in total) | Central Warehouse (chiller, freezer, dry store), Branch 2 (chiller, dry store), restaurant dry, beverage, packaging and chemical stores, fryer line fridge |
-| `reasons` | 7 | Four waste reasons (the same codes the API accepts) and three usage reasons |
-| `inventory_movement_batches` | 35 | About two weeks of history, 16–28 October |
-| `stock_movements` | 2,036 | Receiving, warehouse to restaurant transfers, fryer line and Branch 2 transfers, daily use, waste with all four reasons, and monthly counts |
-| `expenses` | 4 pinned + ~375 corpus | The four payment-state cases below, plus the report corpus (see below) |
-| `expense_payments` | 4 pinned + ~400 corpus | Every method (`cash`, `card`, `transfer`, `cheque`, `other`), references, notes, and two voided rows |
-| `expenses.accounts` | 3 | The restaurant's Saman and Mellat accounts and the manager's personal account |
-| `expenses.providers` | 8 | Protein supplier, produce market, packaging vendor, the three utilities, the landlord and the equipment vendor |
-| `identity.access_subjects` | 2 | `seed-demo` (دمو), uploader and payer on the pinned cases, and `seed-finance` (حسابداری), which records the corpus's bills, rent and supplier transfers |
+| `structure.sites` | 2 total | `قارن` (renames initial `مرکز اصلی` if present) and `سلمان` |
+| `inventory.items` | 197 | 18 categories across protein, seafood, dairy, produce, bakery, dry goods, oils, sauces, spices, beverages, packaging, disposables, cleaning, smallwares, equipment, uniforms, office |
+| `inventory.item_location_settings` | 412 | Min, warn and target at restaurant storage, warehouse, and fryer line |
+| `inventory.locations` | 12 added (16 total) | Warehouse, Branch 2 (`سلمان`), and Qaren (`قارن`) storage locations |
+| `inventory.reasons` | 7 | Four waste reasons and three usage reasons |
+| `inventory.inventory_movement_batches` | 35 | About two weeks of inventory history |
+| `inventory.stock_movements` | 2,036 | Receiving, transfers, daily use, waste, and monthly counts |
+| `rates.rate_quotes` | 54 | Manual `USD` and `GOLD_18K_GRAM` quotes (`source = 'manual'`) anchored to the fixed reference date, with a gap for a stale case and entries before the earliest quote for a missing case |
+| `parties.parties` | 13 | Suppliers, landlord, owners, staff, couriers, and tax authority, with roles, engagements, and **fake** payment details |
+| `expenses.expense_categories` | 39 total (33 added) | Full `RestaurantTemplate()` across all 10 closed natures (`sales`, `cost_of_sales`, `staff`, `operating`, `other_income`, `tax`, `assets`, `owner`, `financing`, `held_for_others`) alongside the 6 migration rows |
+| `expenses.accounts` | 13 | All 7 closed kinds (`cash_box`, `petty_cash`, `bank_account`, `bank_card`, `pos_terminal`, `marketplace`, `personal`) plus «صندوق انعام» (`cash_box` with `is_tip_box = true`) across Qaren and Salman |
+| `expenses.expenses` | 39 posted + 1 draft | ~1 month (`2026-10-02` to `2026-11-01`) of `in`, `out`, and `transfer` entries across Qaren and Salman, plus 1 unposted draft |
+| `expenses.payments` | 32 | Immediate payments, 1 multi-bill spread payment, 1 unallocated prepayment, and 1 voided + replacement payment |
+| `expenses.payment_allocations` | 33 | Allocations linking payments to posted entries without exceeding entry or payment amounts |
+| `expenses.attachments` | 16 | Captioned `receipt` and `other` metadata rows across multi-attachment entries, alongside no-receipt entries |
+| `expenses.valuations` | 142 | `USD` and `GOLD_18K_GRAM` snapshots on all 39 entries and 32 payments (fresh, stale, and missing cases) |
+| `identity.access_subjects` | 2 | `seed-demo` (`دمو`) and `seed-finance` (`حسابداری`) |
 
-The stock is a history, not a snapshot. Balances are the sum of its movements.
-Some items are out at the restaurant but stocked at the warehouse, some are
-low, and most are normal. None is negative.
+### Shared Fryto M1 fixture
 
-The first five items are the original demo SKUs. They keep their names and
-thresholds. Two of them, `RAW-CHK-01` and `SAU-FRY-01`, move from the legacy
-Raw Ingredients and Sauces categories to Protein and Sauces & Condiments.
-
-### Seeded expenses
-
-Four file-less expenses cover the states the expenses screens render. The
-`seed-demo` subject records all of them. Dates are relative to the Tehran
-calendar day when the rows are first inserted; due dates count from the
-purchase day. A later re-run adds nothing, so it does not move them.
-
-| Case | Title | Category | Total (Toman) | Payments | Due |
-| --- | --- | --- | --- | --- | --- |
-| Fully paid | خرید مواد اولیه از بازار | `ingredients` | 4,500,000 | 4,500,000 cash | none |
-| Unpaid, future | خرید هفتگی مواد اولیه | `ingredients` | 10,000,000 | none | purchase + 7 |
-| Partial | خرید میوه و سبزیجات | `produce` | 10,000,000 | 2,000,000 transfer, 1,000,000 cash | purchase + 14 |
-| Overdue | خرید تجهیزات آشپزخانه | `equipment` | 6,000,000 | 2,400,000 cash | purchase − 5 |
-
-Because the dates are fixed at insertion, the unpaid case stops being
-"future" seven days after its purchase, and the partial case follows two
-weeks after that. Reset and re-seed a development database when a fresh set of
-relative dates is needed.
-
-### The report corpus
-
-`SeedDemoExpenses` also inserts a deterministic year of demo expenses for the
-finance reports: about 375 expenses and 400 payments over the last twelve
-months, in `internal/modules/expenses/demo_seed_corpus.go`.
-
-| Schedule | Rows | Notes |
-| --- | --- | --- |
-| Weekly purchases | ~215 | Chicken from the protein supplier, potatoes, burger buns and cheddar, and a produce run; a second produce run on some weeks |
-| Biweekly purchases | ~52 | Frying oil and packaging boxes with greaseproof paper, on alternating weeks |
-| Monthly bills | ~80 | Rent on the 3rd, electricity, gas, water, internet, cleaning supplies and small repairs; a month whose bill day has not passed yet contributes nothing |
-| Occasional | ~10 | Fryer services every third month, hood and cooler repairs, uniforms twice a year, and a new industrial fryer bought on installments |
-| Pinned specials | 10 | Cheque and card payments, a payment recorded twice and voided, a voided partial payment, an expense due today, a four-instalment campaign order and one `other`-method payment |
-
-The corpus is built for the finance charts: every category and every payment
-method is in use, monthly totals trend upward with a light inflation
-discount on older rows, electricity and gas bills peak in summer and winter,
-and the status mix covers fully paid, partially paid, unpaid with a future
-due date and overdue rows of both kinds. Providers and accounts are
-seeded first and referenced through `provider_id` and `account_id`, so
-provider breakdowns have data too.
-
-Every random value comes from a per-key splitmix64 generator seeded by the
-row's own key, so the corpus is reproducible: building it twice on the same
-day produces identical rows, and no row's values depend on the rows around
-it. Row IDs are stable (`demoSeedID`), so like the pinned cases a re-run adds
-nothing. The same relativity caveat applies: the year of history is anchored
-to the day the seed first inserted it, and a later re-run does not move it.
-
-`TestSeedDemoExpensesCorpusCoversReportCases` pins the coverage — a year of
-months, all categories and methods, quantities, providers and
-accounts, both voided rows, and every payment state including due-today and
-overdue.
-
-The command never resets data. Every row has a stable ID, so running it again,
-on the same day or a later one, adds nothing. Stock batches are keyed by the
-number of days from the run's day, not by timestamp, so a run on another day
-resolves to the same batches. It does not import anything from a browser.
+- **Fixed reference date (no wall clock):** `DemoReferenceDate` is fixed to
+  `2026-11-01` in `Asia/Tehran` (`+03:30`). Every entry timestamp, due date,
+  accounting period, and rate quote is anchored to this constant, and random
+  amounts use the deterministic `demoCorpusRNG` splitmix64 generator with fixed
+  UUIDs (`demoSeedID`).
+- **Sites and accounts:** Every `in`/`out` entry and the draft carry a `site_id`
+  (`قارن` or `سلمان`); `transfer` entries leave `site_id` NULL per
+  `expenses_transfer_shape_check` and move money between typed accounts (including
+  per-site cash boxes, tip boxes «صندوق انعام», petty cash, POS terminals, bank
+  account, bank card, marketplace, and personal cards driving current-account
+  Term A balances).
+- **Fake payment details and identifiers:** Every seeded party card number
+  (`0000-0000-0000-0001`..`0012`), IBAN (`IR00 0000 0000 0000 0000 0000 01`..`09`),
+  account number (`0000-00000005`, `0000-00000013`), national code
+  (`0000000001`–`0000000006`), and phone number is synthetic and cannot match real
+  banking or identity records.
+- **Units:** Toman is stored in `entered_amount` and Rial (`toman × 10`) in
+  `amount_minor_units`.
+- **Idempotence guarantee:** `cmd/seed` never deletes or overwrites existing
+  rows. Every fixture record has a stable deterministic ID or idempotency key;
+  categories, money accounts, entries, drafts, attachments, parties, and rate
+  quotes check existence or conflict-ignore (`ON CONFLICT DO NOTHING` /
+  idempotency key), so running `cmd/seed` twice leaves row counts and data
+  unchanged.
+- **Earlier site-less rows stay.** Rows written by the earlier demo seed, which
+  have no site, are not deleted. `cmd/seed` only adds rows, so the demo keeps
+  them next to the Qaren and Salman fixture. Removing them is a separate,
+  reviewed step, decided by the owner.
 
 ## What is never seeded
 
 A database that has only run migrations and `cmd/seed` has:
 
-- **No expense files.** Expense rows are inserted without a file, and the seed
-  never uploads anything to object storage.
+- **No object-storage bytes for attachments.** `expenses.attachments` contains
+  captioned metadata rows (`seed/fryto/...`), and `cmd/seed` never uploads bytes
+  to object storage (S3). Calling a file-download endpoint on those seeded keys
+  will fail with not-found unless objects are uploaded separately.
 - **No Orbit accounts and no Falak role assignments.** Sign-in is handled by Orbit
   Auth, and a Falak role must be granted to an existing subject (see below).
 - **No users in the database.** The team list in the web app is browser-only.
@@ -136,20 +117,27 @@ These queries are read-only. Run them with the environment's `DATABASE_URL`
 (for example, from `apps/api/.env`). They print counts and role names only.
 
 ```bash
+psql "$DATABASE_URL" -c "SELECT count(*) AS sites FROM structure.sites;"
 psql "$DATABASE_URL" -c "SELECT count(*) AS items FROM inventory.items;"
 psql "$DATABASE_URL" -c "SELECT count(*) AS locations FROM inventory.locations;"
 psql "$DATABASE_URL" -c "SELECT count(*) AS movements FROM inventory.stock_movements;"
-psql "$DATABASE_URL" -c "SELECT count(*) AS expenses FROM expenses.expenses;"
-psql "$DATABASE_URL" -c "SELECT count(*) AS payments FROM expenses.expense_payments;"
+psql "$DATABASE_URL" -c "SELECT count(*) AS parties FROM parties.parties;"
+psql "$DATABASE_URL" -c "SELECT count(*) AS accounts FROM expenses.accounts;"
+psql "$DATABASE_URL" -c "SELECT record_status, count(*) FROM expenses.expenses GROUP BY record_status ORDER BY record_status;"
+psql "$DATABASE_URL" -c "SELECT count(*) AS payments FROM expenses.payments;"
+psql "$DATABASE_URL" -c "SELECT count(*) AS allocations FROM expenses.payment_allocations;"
+psql "$DATABASE_URL" -c "SELECT count(*) AS attachments FROM expenses.attachments;"
+psql "$DATABASE_URL" -c "SELECT count(*) AS valuations FROM expenses.valuations;"
+psql "$DATABASE_URL" -c "SELECT count(*) AS rate_quotes FROM rates.rate_quotes;"
 psql "$DATABASE_URL" -c "SELECT role_key, count(*) FROM identity.role_assignments GROUP BY role_key ORDER BY role_key;"
 ```
 
-A freshly seeded database that has run all migrations should show
-`items = 197`, `locations = 16`, `item_location_settings = 412`,
-`stock_movements = 2036`, and about 380 expenses with about 408 payments
-(four pinned cases plus the report corpus; the corpus count moves by a few
-rows with the current day of the month). Role counts depend on who has been
-bootstrapped.
+A freshly seeded database that has run all migrations and `cmd/seed` should show
+`sites = 2`, `items = 197`, `locations = 16`, `item_location_settings = 412`,
+`stock_movements = 2036`, `parties = 13`, `expense_categories = 39`,
+`accounts = 13`, `expenses = 39 posted + 1 draft`, `payments = 32`,
+`payment_allocations = 33`, `attachments = 16`, `valuations = 142`, and
+`rate_quotes = 54`. Role counts depend on who has been bootstrapped.
 
 ## Getting a signed-in account with a Falak role
 
