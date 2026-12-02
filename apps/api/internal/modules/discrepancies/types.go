@@ -96,6 +96,14 @@ type DiscrepancyStatusSummary struct {
 	ResolutionKind *string
 }
 
+// SourceRecordDiscrepancy identifies a discrepancy linked by source ref to a
+// caller-owned record without exposing discrepancy internals (ADR-052).
+type SourceRecordDiscrepancy struct {
+	DiscrepancyID  uuid.UUID
+	SourceRecordID uuid.UUID
+	SourceVersion  int64
+}
+
 // ValidStatus reports whether s is open, resolved, or dismissed.
 func ValidStatus(s Status) bool {
 	switch s {

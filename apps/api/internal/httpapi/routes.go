@@ -724,6 +724,26 @@ func (p salesSitePort) SiteExists(ctx context.Context, id uuid.UUID) (bool, erro
 	return p.port.SiteExists(ctx, id)
 }
 
+func (p salesSitePort) ListSites(ctx context.Context) ([]sales.SiteInfo, error) {
+	sites, err := p.port.ListSites(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]sales.SiteInfo, 0, len(sites))
+	for _, s := range sites {
+		cutoff, cErr := p.port.BusinessDayCutoff(ctx, s.ID)
+		if cErr != nil {
+			return nil, cErr
+		}
+		out = append(out, sales.SiteInfo{
+			ID:                s.ID,
+			Name:              s.Name,
+			BusinessDayCutoff: cutoff,
+		})
+	}
+	return out, nil
+}
+
 func (p salesSitePort) BusinessDayCutoff(ctx context.Context, siteID uuid.UUID) (time.Duration, error) {
 	return p.port.BusinessDayCutoff(ctx, siteID)
 }
@@ -854,6 +874,42 @@ func (p salesFinancePort) ReverseDayCloseEntries(ctx context.Context, input sale
 		ActorSubject:  input.ActorSubject,
 		Reason:        input.Reason,
 	})
+}
+
+func (p salesFinancePort) DayCloseArtifacts(ctx context.Context, keys []sales.DayCloseArtifactKey) (map[uuid.UUID]sales.DayCloseArtifacts, error) {
+	expKeys := make([]expenses.DayCloseArtifactKey, len(keys))
+	for i, k := range keys {
+		expKeys[i] = expenses.DayCloseArtifactKey{
+			DayCloseID: k.DayCloseID,
+			Version:    k.Version,
+		}
+	}
+	raw, err := p.poster.DayCloseArtifacts(ctx, expKeys)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[uuid.UUID]sales.DayCloseArtifacts, len(raw))
+	for id, art := range raw {
+		vals := make([]sales.DayCloseValuation, len(art.Valuations))
+		for i, v := range art.Valuations {
+			vals[i] = sales.DayCloseValuation{
+				Unit:             v.Unit,
+				RateQuoteID:      v.RateQuoteID,
+				RateInIRR:        v.RateInIRR,
+				QuotedAt:         v.QuotedAt,
+				Source:           v.Source,
+				EquivalentAmount: v.EquivalentAmount,
+				IsStale:          v.IsStale,
+				Missing:          v.Missing,
+				IsManualOverride: v.IsManualOverride,
+			}
+		}
+		out[id] = sales.DayCloseArtifacts{
+			PostedEntryIDs: art.PostedEntryIDs,
+			Valuations:     vals,
+		}
+	}
+	return out, nil
 }
 
 type salesPartyPort struct{ store parties.Store }

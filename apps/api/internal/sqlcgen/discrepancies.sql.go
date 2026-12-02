@@ -422,6 +422,61 @@ func (q *Queries) InsertDiscrepancyRef(ctx context.Context, arg InsertDiscrepanc
 	return err
 }
 
+const listDiscrepanciesBySourceRecords = `-- name: ListDiscrepanciesBySourceRecords :many
+SELECT DISTINCT d.id, dr.record_id AS source_record_id, dr.version AS source_version
+FROM discrepancies.discrepancies d
+JOIN discrepancies.discrepancy_refs dr
+  ON dr.org_id = d.org_id
+ AND dr.discrepancy_id = d.id
+ AND dr.ref_role = 'source'
+WHERE d.org_id = $1
+  AND dr.module = $2
+  AND dr.type = $3
+  AND dr.record_id = ANY(string_to_array(NULLIF($4::text, ''), ',')::uuid[])
+ORDER BY d.id ASC
+`
+
+type ListDiscrepanciesBySourceRecordsParams struct {
+	OrgID        uuid.UUID
+	Module       string
+	Type         string
+	RecordIdsCsv string
+}
+
+type ListDiscrepanciesBySourceRecordsRow struct {
+	ID             uuid.UUID
+	SourceRecordID uuid.UUID
+	SourceVersion  int64
+}
+
+func (q *Queries) ListDiscrepanciesBySourceRecords(ctx context.Context, arg ListDiscrepanciesBySourceRecordsParams) ([]ListDiscrepanciesBySourceRecordsRow, error) {
+	rows, err := q.db.QueryContext(ctx, listDiscrepanciesBySourceRecords,
+		arg.OrgID,
+		arg.Module,
+		arg.Type,
+		arg.RecordIdsCsv,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListDiscrepanciesBySourceRecordsRow
+	for rows.Next() {
+		var i ListDiscrepanciesBySourceRecordsRow
+		if err := rows.Scan(&i.ID, &i.SourceRecordID, &i.SourceVersion); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listDiscrepancyRefsByDiscrepancyIDs = `-- name: ListDiscrepancyRefsByDiscrepancyIDs :many
 SELECT discrepancy_id, ref_role, module, type, record_id, version
 FROM discrepancies.discrepancy_refs

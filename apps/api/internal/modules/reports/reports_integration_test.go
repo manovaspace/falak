@@ -256,6 +256,22 @@ func (a reportSalesDiscrepancyAdapter) CloseBySource(ctx context.Context, source
 	return a.port.CloseBySourceTx(ctx, tx, source, closingRef, actor, note)
 }
 
+func (a reportSalesDiscrepancyAdapter) DiscrepanciesByDayClose(ctx context.Context, dayCloseIDs []uuid.UUID) ([]sales.DayCloseDiscrepancyRef, error) {
+	raw, err := a.port.DiscrepanciesBySourceRecords(ctx, "sales", "day_close", dayCloseIDs)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]sales.DayCloseDiscrepancyRef, len(raw))
+	for i, r := range raw {
+		out[i] = sales.DayCloseDiscrepancyRef{
+			DiscrepancyID: r.DiscrepancyID,
+			DayCloseID:    r.SourceRecordID,
+			Version:       r.SourceVersion,
+		}
+	}
+	return out, nil
+}
+
 type reportsTestHarness struct {
 	app         *fiber.App
 	db          *sql.DB
