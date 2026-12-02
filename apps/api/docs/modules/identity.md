@@ -103,6 +103,7 @@ internal routes are:
 | `POST` | `/internal/identity/v1/check` | Scoped permission decision for one subject |
 | `POST` | `/internal/identity/v1/amount-limit` | Effective per-assignment amount limit for one subject, permission and scopes |
 | `POST` | `/internal/identity/v1/allowed-scopes` | Bulk scopes where a subject holds one permission |
+| `POST` | `/internal/identity/v1/capabilities` | Effective capability manifest (`org_id`, `version`, `modules`, `permissions`, `fields`) for one subject |
 | `GET` | `/internal/identity/v1/display-name?subject=` | Display name, empty when unset |
 | `POST` | `/internal/identity/v1/display-names` | Names for `{"subjects":[...]}` |
 | `GET` | `/internal/identity/v1/subjects?pattern=` | Escaped ILIKE search over display names |
@@ -199,6 +200,18 @@ permission.
 | `DELETE` | `/api/v1/iam/assignments/{id}` | `iam.assignments.manage` |
 | `PUT` | `/api/v1/iam/members/{subject}/display-name` | `iam.assignments.manage` (plus `users.admins.manage` for admin/developer targets) |
 | `GET` | `/api/v1/iam/audit?cursor=&action=&subject=` | `iam.audit.read` |
+
+### Capability manifest and version header
+
+`GET /api/v1/me/capabilities` returns the authenticated caller's effective capability manifest computed from the same `Authorizer` store (`identity.roles`, `identity.role_permissions`, `identity.role_assignments`, and scope containment) and enabled modules that enforce route checks:
+
+- `org_id` — active organization UUID
+- `version` — deterministic `c-<hex>` SHA-256 digest of the manifest (`org_id`, `modules`, `permissions`, `fields`), bumping whenever role definitions, assignments, amount limits, expirations, or enabled modules/entitlements change for affected members
+- `modules` — sorted list of enabled switchable modules for the organization
+- `permissions` — effective permissions (after one-level `implies` and module filtering), each carrying `scope` (`org`, `sites`, or `locations`), `sites` / `locations` when scoped, and `max_amount` (minor units) when capped on an amount-limited permission
+- `fields` — map of field states (empty `{}` until field groups are populated)
+
+Every authenticated response passing through `Authenticator.Middleware*` sets the `X-Capabilities-Version` response header (exposed in CORS via `Access-Control-Expose-Headers`). Split services (`cmd/inventory`, `cmd/expenses`) resolve the manifest over `POST /internal/identity/v1/capabilities` through `HTTPClient.CapabilityManifest`.
 
 A role key is lowercase and unique per organization. System roles are seeded
 from code: editing or deleting one returns `409 system_role`. Deleting a custom

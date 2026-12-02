@@ -63,6 +63,9 @@ type AuthHandler struct {
 	// Modules lists the enabled modules for the session response. A nil
 	// lister keeps older tests working and returns an empty list.
 	Modules ModuleLister
+	// SwitchableModules lists the entitlement-gated module keys used to filter
+	// capability manifest permissions when Modules is set.
+	SwitchableModules []string
 	// Plan supplies the plan for the session response. A nil lister, or a nil
 	// plan, answers plan: null.
 	Plan PlanLister
@@ -188,8 +191,10 @@ func (h AuthHandler) Register(app fiber.Router) {
 	}
 	app.Post("/auth/refresh", h.refresh)
 	app.Post("/auth/logout", h.logout)
-	app.Get("/auth/session", h.Authenticator.Middleware(""), h.session)
-	app.Put("/auth/profile", h.Authenticator.Middleware(""), h.updateProfile)
+	auth := h.withCapabilityDefaults()
+	app.Get("/auth/session", auth.Middleware(""), h.session)
+	app.Put("/auth/profile", auth.Middleware(""), h.updateProfile)
+	app.Get("/me/capabilities", auth.Middleware(""), h.capabilities)
 	// Organization listing and selection sit beside the auth proxies: they
 	// need a verified token but no active organization, provisioning or
 	// entitlement.

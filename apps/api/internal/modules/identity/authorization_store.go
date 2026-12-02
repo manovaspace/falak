@@ -160,6 +160,8 @@ type authorizationCache struct {
 	assignmentDetails map[string][]AssignmentDetail
 	locationSites     map[string]cachedLocationSite
 	siteLocations     map[string][]uuid.UUID
+	enabledModules    map[string][]string
+	manifests         map[string]CapabilityManifest
 }
 
 type cachedLocationSite struct {
@@ -307,4 +309,57 @@ func storeSiteLocationsFor(ctx context.Context, orgID string, siteID uuid.UUID, 
 		cache.siteLocations = make(map[string][]uuid.UUID)
 	}
 	cache.siteLocations[orgID+"\x00"+siteID.String()] = append([]uuid.UUID(nil), ids...)
+}
+
+func cachedEnabledModulesFor(ctx context.Context, orgID string) ([]string, bool) {
+	cache := authorizationCacheFrom(ctx)
+	if cache == nil || cache.enabledModules == nil {
+		return nil, false
+	}
+	cache.mu.Lock()
+	defer cache.mu.Unlock()
+	mods, ok := cache.enabledModules[orgID]
+	if !ok {
+		return nil, false
+	}
+	return append([]string(nil), mods...), true
+}
+
+func storeEnabledModulesFor(ctx context.Context, orgID string, mods []string) {
+	cache := authorizationCacheFrom(ctx)
+	if cache == nil {
+		return
+	}
+	cache.mu.Lock()
+	defer cache.mu.Unlock()
+	if cache.enabledModules == nil {
+		cache.enabledModules = make(map[string][]string)
+	}
+	copied := make([]string, len(mods))
+	copy(copied, mods)
+	cache.enabledModules[orgID] = copied
+}
+
+func cachedCapabilityManifestFor(ctx context.Context, orgID, subject string) (CapabilityManifest, bool) {
+	cache := authorizationCacheFrom(ctx)
+	if cache == nil || cache.manifests == nil {
+		return CapabilityManifest{}, false
+	}
+	cache.mu.Lock()
+	defer cache.mu.Unlock()
+	m, ok := cache.manifests[orgID+"\x00"+subject]
+	return m, ok
+}
+
+func storeCapabilityManifestFor(ctx context.Context, orgID, subject string, m CapabilityManifest) {
+	cache := authorizationCacheFrom(ctx)
+	if cache == nil {
+		return
+	}
+	cache.mu.Lock()
+	defer cache.mu.Unlock()
+	if cache.manifests == nil {
+		cache.manifests = make(map[string]CapabilityManifest)
+	}
+	cache.manifests[orgID+"\x00"+subject] = m
 }

@@ -336,3 +336,85 @@ func TestSalesIsASubscriptionOfItsOwn(t *testing.T) {
 		t.Fatalf("account without role got %d, want 403", denied.StatusCode)
 	}
 }
+
+func TestCapabilityManifestTracksPostgresEntitlementChangesAndExposesCORSHeader(t *testing.T) {
+	server, _ := newEntitlementModeServer(t)
+	if _, err := server.db.Exec(`INSERT INTO identity.role_assignments(org_id,subject,role_key) VALUES($1,'mode-admin','owner') ON CONFLICT DO NOTHING`, testutil.OrgID); err != nil {
+		t.Fatal(err)
+	}
+
+	// Verify NewRouter exposes X-Capabilities-Version via CORS when AllowedOrigins is configured.
+	corsRouter := app.NewRouter(app.ModeAll, app.RouterConfig{
+		Context:        context.Background(),
+		AllowedOrigins: []string{"https://fryto.falak.test"},
+		BodyLimit:      1 << 20,
+	}, httpapi.RouteDependencies{Database: server.db})
+	corsReq, err := http.NewRequest(http.MethodGet, "/healthz", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	corsReq.Header.Set("Origin", "https://fryto.falak.test")
+	corsResp, err := corsRouter.Test(corsReq, fiber.TestConfig{Timeout: 0})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = corsResp.Body.Close()
+	if got := corsResp.Header.Get("Access-Control-Expose-Headers"); !strings.Contains(got, identity.CapabilitiesVersionHeader) {
+		t.Fatalf("Access-Control-Expose-Headers = %q, want %s", got, identity.CapabilitiesVersionHeader)
+	}
+
+	readManifest := func() (string, []string, map[string]any, string) {
+		t.Helper()
+		resp := server.requestAs(t, server.token, http.MethodGet, "/api/v1/me/capabilities", "", "")
+		body, _ := io.ReadAll(resp.Body)
+		_ = resp.Body.Close()
+		if resp.StatusCode != fiber.StatusOK {
+			t.Fatalf("GET /api/v1/me/capabilities status = %d, body = %s", resp.StatusCode, string(body))
+		}
+		var dto struct {
+			Version     string         `json:"version"`
+			Modules     []string       `json:"modules"`
+			Permissions map[string]any `json:"permissions"`
+		}
+		if err := json.Unmarshal(body, &dto); err != nil {
+			t.Fatal(err)
+		}
+		return dto.Version, dto.Modules, dto.Permissions, resp.Header.Get(identity.CapabilitiesVersionHeader)
+	}
+
+	initVer, initMods, initPerms, initHdr := readManifest()
+	if initVer == "" || initHdr != initVer {
+		t.Fatalf("initial version/header = %q / %q", initVer, initHdr)
+	}
+	if _, ok := initPerms[string(identity.PermFinanceEntriesRead)]; !ok {
+		t.Fatalf("expected %s when finance is enabled; modules=%v", identity.PermFinanceEntriesRead, initMods)
+	}
+
+	disable := server.requestAs(t, server.token, http.MethodPost, "/api/v1/modules/finance/disable", "", "")
+	_ = disable.Body.Close()
+	if disable.StatusCode != fiber.StatusOK && disable.StatusCode != fiber.StatusNoContent {
+		t.Fatalf("disable finance status = %d", disable.StatusCode)
+	}
+
+	afterDisableVer, afterDisableMods, afterDisablePerms, afterDisableHdr := readManifest()
+	if afterDisableVer == initVer || afterDisableHdr != afterDisableVer {
+		t.Fatalf("version after disable = %q (hdr=%q), want != %q", afterDisableVer, afterDisableHdr, initVer)
+	}
+	if _, ok := afterDisablePerms[string(identity.PermFinanceEntriesRead)]; ok {
+		t.Fatalf("disabled finance permission still in manifest; modules=%v", afterDisableMods)
+	}
+
+	enable := server.requestAs(t, server.token, http.MethodPost, "/api/v1/modules/finance/enable", "", "")
+	_ = enable.Body.Close()
+	if enable.StatusCode != fiber.StatusOK && enable.StatusCode != fiber.StatusNoContent {
+		t.Fatalf("enable finance status = %d", enable.StatusCode)
+	}
+
+	afterEnableVer, _, afterEnablePerms, _ := readManifest()
+	if afterEnableVer != initVer {
+		t.Fatalf("version after re-enable = %q, want %q", afterEnableVer, initVer)
+	}
+	if _, ok := afterEnablePerms[string(identity.PermFinanceEntriesRead)]; !ok {
+		t.Fatalf("re-enabled finance permission missing from manifest")
+	}
+}

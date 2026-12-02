@@ -699,10 +699,11 @@ func NewAuthorizerWithScopes(store authorization.Store, lookup ScopeContainmentL
 		authorizer = containedAuthorizer{inner: authorizer, lookup: lookup}
 	}
 	return aliasingAuthorizer{
-		inner:   authorizer,
-		catalog: catalog,
-		store:   detailStore,
-		lookup:  lookup,
+		inner:    authorizer,
+		catalog:  catalog,
+		store:    detailStore,
+		rawStore: store,
+		lookup:   lookup,
 	}, nil
 }
 
@@ -731,10 +732,11 @@ func (s aliasingAuthorizationStore) Assignments(ctx context.Context, orgID, subj
 }
 
 type aliasingAuthorizer struct {
-	inner   authorization.Authorizer
-	catalog *authorization.Catalog
-	store   AssignmentDetailStore
-	lookup  ScopeContainmentLookup
+	inner    authorization.Authorizer
+	catalog  *authorization.Catalog
+	store    AssignmentDetailStore
+	rawStore authorization.Store
+	lookup   ScopeContainmentLookup
 }
 
 func (a aliasingAuthorizer) Check(ctx context.Context, p authorization.Principal, permission authorization.Permission, r authorization.Resource) (authorization.Decision, error) {
