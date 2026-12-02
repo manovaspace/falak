@@ -121,7 +121,7 @@ func TestSiteScopedRolesRestrictInventory(t *testing.T) {
 
 func assignRoleAtSite(t *testing.T, mode *apiMode, subject, role string, siteID uuid.UUID) {
 	t.Helper()
-	body := fmt.Sprintf(`{"subject":%q,"role":%q,"scope":{"type":"site","id":%q}}`, subject, role, siteID)
+	body := fmt.Sprintf(`{"subject":%q,"role":%q,"scope":{"type":"site","id":%q},"reason":"site test"}`, subject, role, siteID)
 	response := mode.identity.request(t, http.MethodPost, "/api/v1/iam/assignments", body, "application/json")
 	defer func() { _ = response.Body.Close() }()
 	if response.StatusCode != fiber.StatusCreated {

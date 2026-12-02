@@ -23,8 +23,8 @@ func (s *PostgresAccessStore) PutInviteRole(ctx context.Context, inviteID, roleK
 	}, createdBy)
 }
 
-// PutInviteRoleGrant records the Falak role and optional expiry/amount limit of
-// one invitation in the caller's organization.
+// PutInviteRoleGrant records the Falak role and optional scope, expiry, amount
+// limit, and audit reason of one invitation in the caller's organization.
 func (s *PostgresAccessStore) PutInviteRoleGrant(ctx context.Context, inviteID string, spec InviteRoleSpec, createdBy string) error {
 	org := orgID(ctx)
 	tx, err := database.BeginTx(ctx, s.db, nil)
@@ -33,9 +33,10 @@ func (s *PostgresAccessStore) PutInviteRoleGrant(ctx context.Context, inviteID s
 	}
 	defer func() { _ = tx.Rollback() }()
 	if _, err := tx.ExecContext(ctx, `
-		INSERT INTO identity.invite_roles (org_id, invite_id, role_key, created_by, expires_at, max_amount_minor_units)
-		VALUES ($1, $2, $3, $4, $5, $6)`,
+		INSERT INTO identity.invite_roles (org_id, invite_id, role_key, created_by, expires_at, max_amount_minor_units, scope_type, scope_id, reason)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
 		org, inviteID, spec.RoleKey, createdBy, nullTimeFromPtr(spec.ExpiresAt), nullStringFromInt64Ptr(spec.MaxAmountMinorUnits),
+		spec.ScopeType, spec.ScopeID, spec.Reason,
 	); err != nil {
 		return fmt.Errorf("record the invitation role: %w", err)
 	}
@@ -57,8 +58,8 @@ func (s *PostgresAccessStore) InviteRoles(ctx context.Context, inviteIDs []strin
 	return roles, nil
 }
 
-// InviteRoleGrants returns the stored Falak role and optional expiry/amount
-// limit of each invitation id in the caller's organization.
+// InviteRoleGrants returns the stored Falak role and optional scope, expiry,
+// amount limit, and audit reason of each invitation id in the caller's organization.
 func (s *PostgresAccessStore) InviteRoleGrants(ctx context.Context, inviteIDs []string) (map[string]InviteRoleSpec, error) {
 	grants := make(map[string]InviteRoleSpec, len(inviteIDs))
 	if len(inviteIDs) == 0 {
@@ -66,23 +67,26 @@ func (s *PostgresAccessStore) InviteRoleGrants(ctx context.Context, inviteIDs []
 	}
 	err := s.inOrgRead(ctx, func(tx *sql.Tx) error {
 		rows, err := tx.QueryContext(ctx, `
-			SELECT invite_id, role_key, expires_at, max_amount_minor_units FROM identity.invite_roles
+			SELECT invite_id, role_key, expires_at, max_amount_minor_units, scope_type, scope_id, reason FROM identity.invite_roles
 			WHERE org_id = $1 AND invite_id = ANY($2::text[])`, orgID(ctx), inviteIDs)
 		if err != nil {
 			return err
 		}
 		defer func() { _ = rows.Close() }()
 		for rows.Next() {
-			var inviteID, roleKey string
+			var inviteID, roleKey, scopeType, scopeID, reason string
 			var exp sql.NullTime
 			var maxAmt sql.NullString
-			if err := rows.Scan(&inviteID, &roleKey, &exp, &maxAmt); err != nil {
+			if err := rows.Scan(&inviteID, &roleKey, &exp, &maxAmt, &scopeType, &scopeID, &reason); err != nil {
 				return err
 			}
 			grants[inviteID] = InviteRoleSpec{
 				RoleKey:             roleKey,
+				ScopeType:           scopeType,
+				ScopeID:             scopeID,
 				ExpiresAt:           ptrFromNullTime(exp),
 				MaxAmountMinorUnits: ptrFromNullInt64String(maxAmt),
+				Reason:              reason,
 			}
 		}
 		return rows.Err()

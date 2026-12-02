@@ -149,15 +149,15 @@ func grantOrgRoleSpecsTx(ctx context.Context, tx *sql.Tx, org uuid.UUID, subject
 		if err := tx.QueryRowContext(ctx, `
 			SELECT EXISTS(
 				SELECT 1 FROM identity.role_assignments
-				WHERE org_id = $1 AND subject = $2 AND role_key = $3 AND scope_type = '' AND scope_id = '')`,
-			org, subject, spec.RoleKey).Scan(&exists); err != nil {
+				WHERE org_id = $1 AND subject = $2 AND role_key = $3 AND scope_type = $4 AND scope_id = $5)`,
+			org, subject, spec.RoleKey, spec.ScopeType, spec.ScopeID).Scan(&exists); err != nil {
 			return granted, fmt.Errorf("check for an existing grant: %w", err)
 		}
 		if exists {
 			continue
 		}
 		id, err := queries.InsertAuthorizationRoleAssignment(ctx, sqlcgen.InsertAuthorizationRoleAssignmentParams{
-			OrgID: org, Subject: subject, RoleKey: spec.RoleKey, ScopeType: "", ScopeID: "",
+			OrgID: org, Subject: subject, RoleKey: spec.RoleKey, ScopeType: spec.ScopeType, ScopeID: spec.ScopeID,
 			ExpiresAt:           nullTimeFromPtr(spec.ExpiresAt),
 			MaxAmountMinorUnits: nullStringFromInt64Ptr(spec.MaxAmountMinorUnits),
 		})
@@ -171,8 +171,10 @@ func grantOrgRoleSpecsTx(ctx context.Context, tx *sql.Tx, org uuid.UUID, subject
 			TargetID:     id.String(),
 			After: AssignmentEntry{
 				ID: id, Subject: subject, Role: spec.RoleKey,
+				ScopeType: spec.ScopeType, ScopeID: spec.ScopeID,
 				ExpiresAt: spec.ExpiresAt, MaxAmountMinorUnits: spec.MaxAmountMinorUnits,
 			},
+			Reason: spec.Reason,
 		}); err != nil {
 			return granted, err
 		}

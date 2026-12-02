@@ -208,7 +208,9 @@ func RegisterIdentity(app *fiber.App, dependencies RouteDependencies) {
 	}
 	identity.MembersHandler{
 		GatewayURL: dependencies.AuthGateway, Client: dependencies.HTTPClient,
-		Store: dependencies.AccessStore, Parties: partyLinker, TenantURLTemplate: dependencies.TenantURLTemplate,
+		Store: dependencies.AccessStore, Parties: partyLinker,
+		Locations: repository.Locations, Sites: repository.Sites, ScopeContainment: repository.ScopeContainment,
+		TenantURLTemplate: dependencies.TenantURLTemplate,
 	}.Register(v1, dependencies.Authenticator)
 	identity.InvitesHandler{
 		GatewayURL: dependencies.AuthGateway, Client: dependencies.HTTPClient,

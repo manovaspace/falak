@@ -146,9 +146,9 @@ func signModeToken(t *testing.T, mode *apiMode, subject string) string {
 
 func assignScopedRole(t *testing.T, mode *apiMode, subject, role string, locationID uuid.UUID) {
 	t.Helper()
-	body := fmt.Sprintf(`{"subject":%q,"role":%q}`, subject, role)
+	body := fmt.Sprintf(`{"subject":%q,"role":%q,"reason":"location test"}`, subject, role)
 	if locationID != uuid.Nil {
-		body = fmt.Sprintf(`{"subject":%q,"role":%q,"scope":{"type":"location","id":%q}}`, subject, role, locationID)
+		body = fmt.Sprintf(`{"subject":%q,"role":%q,"scope":{"type":"location","id":%q},"reason":"location test"}`, subject, role, locationID)
 	}
 	response := mode.identity.request(t, http.MethodPost, "/api/v1/iam/assignments", body, "application/json")
 	defer func() { _ = response.Body.Close() }()

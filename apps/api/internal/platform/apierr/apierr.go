@@ -6,10 +6,12 @@ import "slices"
 type Code string
 
 // Failure is a refusal with a status, a stable code and a client-safe message.
+// Details optionally carries structured fields such as fixable_by.
 type Failure struct {
 	Status  int
 	Code    Code
 	Message string
+	Details map[string]any
 }
 
 // Error implements error.

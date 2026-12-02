@@ -194,11 +194,13 @@ permission.
 | `PATCH` | `/api/v1/iam/roles/{key}` | `iam.roles.manage` |
 | `DELETE` | `/api/v1/iam/roles/{key}` | `iam.roles.manage` |
 | `GET` | `/api/v1/iam/assignments?subject=` | `iam.roles.read` |
-| `POST` | `/api/v1/iam/assignments` | `iam.assignments.manage` |
-| `PATCH` | `/api/v1/iam/assignments/{id}` | `iam.assignments.manage` |
-| `DELETE` | `/api/v1/iam/assignments/{id}` | `iam.assignments.manage` |
+| `POST` | `/api/v1/iam/assignments` | `iam.assignments.manage` (per target scope) |
+| `PATCH` | `/api/v1/iam/assignments/{id}` | `iam.assignments.manage` (per target scope) |
+| `DELETE` | `/api/v1/iam/assignments/{id}` | `iam.assignments.manage` (per target scope) |
 | `PUT` | `/api/v1/iam/members/{subject}/display-name` | `iam.assignments.manage` (plus `users.admins.manage` for admin/developer targets) |
 | `GET` | `/api/v1/iam/audit?cursor=&action=&subject=` | `iam.audit.read` |
+| `GET` | `/api/v1/iam/review/permissions/{permission}` | `iam.review.read` (filtered to caller's allowed sites; JSON or CSV) |
+| `GET` | `/api/v1/iam/review/members/{subject}` | `iam.review.read` (filtered to caller's allowed sites; JSON or CSV) |
 
 A role key is lowercase and unique per organization. System roles are seeded
 from code: editing or deleting one returns `409 system_role`. Deleting a custom
@@ -242,18 +244,39 @@ Migration `00071_assignment_limits.sql` adds `expires_at`,
   payment record, and immediate payments, returning `403 amount_limit_exceeded`
   with `{"error":"amount_limit_exceeded","message":"...","limit_minor_units":...}`.
 - **Delegation and invites.** `POST /api/v1/iam/assignments`,
-  `PATCH /api/v1/iam/assignments/{id}`, and `POST /api/v1/members/invites`
-  refuse with `403 role_escalation` when a limited or expiring granter attempts
-  to set or raise a limit or expiry beyond their own active grants on that
-  scope. `POST /api/v1/members/invites` accepts optional `expires_at` /
-  `role_expires_at` and `max_amount_minor_units` / `max_amount`, exposes them
-  on `MemberInvite` as `role_expires_at` and `max_amount_minor_units`, and
-  applies them on acceptance.
+  `PATCH /api/v1/iam/assignments/{id}`, `DELETE /api/v1/iam/assignments/{id}`,
+  `POST /api/v1/members/invites`, `POST /api/v1/members/{subject}/suspend`, and
+  `POST /api/v1/members/{subject}/reactivate` check scope containment
+  (`org ⊃ site ⊃ location`), `CanGrantWithCatalog`, privileged-role
+  (`users.admins.manage`), and limit/expiry bounds per scope. A `site_manager`
+  holds `iam.members.invite`, `iam.members.suspend`, `iam.assignments.manage`,
+  and `iam.review.read` within its own site and cannot touch org-scoped grants
+  or other sites; refusals answer `403` with `details.fixable_by`.
+  `POST /api/v1/members/invites` accepts optional `scope`, `expires_at` /
+  `role_expires_at`, `max_amount_minor_units` / `max_amount`, and `reason`,
+  persists them in `identity.invite_roles` (`00080_access_review.sql`), exposes
+  them on `MemberInvite`, and applies them on acceptance.
+
+### Access review
+
+`GET /api/v1/iam/review/permissions/{permission}` answers who currently holds
+the given canonical permission (directly or through one-level `implies`), with
+the grant's `scope`, `source_type`, `source` role, and `via_implies`, filtered by
+optional `scope_type` and `scope_id`. `GET /api/v1/iam/review/members/{subject}`
+answers a member's active effective permissions (expanding one-level `implies`
+and honoring expiry, membership suspension/removal, and account disablement).
+Both routes require `iam.review.read` (scoped to the caller's allowed sites)
+and export CSV (`text/csv; charset=utf-8` with UTF-8 BOM) when `format=csv` or
+`Accept: text/csv` is sent.
 
 ### Access audit
 
 Every access change writes exactly one row to `identity.iam_audit` in the same
-transaction as the change, so a failed change writes none (ADR-045 D9). The
+transaction as the change, so a failed change writes none (ADR-045 D9). Changes
+involving `high` or `critical` permissions (role create/clone/update/delete,
+assignment grant/update/revoke, and member-tier invites) require a non-empty
+`reason` (`400 reason_required`) and persist it on the audit row (for invites,
+carried onto `assignment.granted` on acceptance). The
 audited actions are `role.created`, `role.updated`, `role.deleted`,
 `assignment.granted`, `assignment.updated`, `assignment.revoked`,
 `assignment.replaced` (written by store-level `ReplaceAssignment`),

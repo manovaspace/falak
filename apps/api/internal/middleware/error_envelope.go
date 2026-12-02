@@ -105,6 +105,9 @@ func RespondError(c fiber.Ctx, status int, errorCode apierr.Code, message string
 func ErrorHandler(c fiber.Ctx, err error) error {
 	var failure *apierr.Failure
 	if errors.As(err, &failure) {
+		if len(failure.Details) > 0 {
+			return RespondError(c, failure.Status, failure.Code, failure.Message, fiber.Map{"details": failure.Details})
+		}
 		return RespondError(c, failure.Status, failure.Code, failure.Message)
 	}
 	status := fiber.StatusInternalServerError
@@ -144,6 +147,9 @@ type Failure = apierr.Failure
 func RespondFailure(c fiber.Ctx, err error) error {
 	var failure *Failure
 	if errors.As(err, &failure) {
+		if len(failure.Details) > 0 {
+			return RespondError(c, failure.Status, failure.Code, failure.Message, fiber.Map{"details": failure.Details})
+		}
 		return RespondError(c, failure.Status, failure.Code, failure.Message)
 	}
 	return err

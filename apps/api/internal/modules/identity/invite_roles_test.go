@@ -676,7 +676,7 @@ func TestCreateInviteAllowsAPrivilegedCustomRoleForAnOwner(t *testing.T) {
 	store.definitions = append(store.definitions, RoleDefinition{
 		Key: "role-admin", Name: "Role admin", Permissions: []authorization.Permission{PermIAMRolesManage},
 	})
-	status, raw := createInviteRoleCase(t, store, server.URL, `{"email":"new@example.test","tier":"member","role":"role-admin"}`)
+	status, raw := createInviteRoleCase(t, store, server.URL, `{"email":"new@example.test","tier":"member","role":"role-admin","reason":"owner invite"}`)
 	if status != http.StatusCreated {
 		t.Fatalf("owner invite = %d %s, want 201", status, raw)
 	}

@@ -277,6 +277,7 @@ func TestAssignmentLimitsDelegationCanGrant(t *testing.T) {
 		Key:         "branch_delegator",
 		Name:        "Branch Delegator",
 		Permissions: []string{string(PermIAMAssignmentsManage), string(PermFinanceEntriesRead), string(PermFinanceEntriesWrite), string(PermStructureSitesRead)},
+		Reason:      "create delegator role for test",
 	})
 	iamStatus(t, resp, http.StatusCreated)
 	_ = resp.Body.Close()
@@ -287,6 +288,7 @@ func TestAssignmentLimitsDelegationCanGrant(t *testing.T) {
 		"role":                   "branch_delegator",
 		"expires_at":             granterExp.Format(time.RFC3339),
 		"max_amount_minor_units": 50_000_000,
+		"reason":                 "assign delegator for test",
 	})
 	iamStatus(t, resp, http.StatusCreated)
 	_ = resp.Body.Close()
