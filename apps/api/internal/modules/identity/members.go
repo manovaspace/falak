@@ -18,6 +18,7 @@ import (
 	"github.com/manovaspace/falak/apps/api/internal/platform/apierr"
 	"github.com/manovaspace/falak/apps/api/internal/platform/pagination"
 	"github.com/manovaspace/falak/apps/api/internal/platform/planlimits"
+	authorization "github.com/manovaspace/orbit-auth/authorization"
 )
 
 // Organization members. Orbit Auth owns memberships, tiers, suspension and
@@ -46,6 +47,14 @@ type MembersHandler struct {
 	Store AccessStore
 	// Parties links invitations to parties and populates member.party_id. Optional in unit tests.
 	Parties PartyLinker
+	// Locations validates location-scoped invitations without reading inventory tables.
+	Locations LocationValidator
+	// Sites validates site-scoped invitations without reading structure tables.
+	Sites SiteValidator
+	// ScopeContainment resolves location->site containment when delegating scoped invites/suspends.
+	ScopeContainment ScopeContainmentLookup
+	// Offboarding collects remaining open items recorded in iam_audit when suspending or removing members.
+	Offboarding OffboardingPorts
 	// TenantURLTemplate is TENANT_URL_TEMPLATE, for example
 	// https://{slug}.falak.demo.manova.space. When set, a new invitation sends
 	// accept_url = template + "/invite" and Orbit Auth replaces {slug}. Empty
@@ -89,15 +98,16 @@ type MemberInvite struct {
 	Tier  string `json:"tier,omitempty"`
 	// Role is the Falak role the invitation grants on acceptance, when one was
 	// requested. Only a member-tier invitation carries one.
-	Role                string     `json:"role,omitempty"`
-	RoleExpiresAt       *time.Time `json:"role_expires_at,omitempty"`
-	MaxAmountMinorUnits *int64     `json:"max_amount_minor_units,omitempty"`
-	PartyID             *uuid.UUID `json:"party_id,omitempty"`
-	Status              string     `json:"status"`
-	InviterID           string     `json:"inviter_id,omitempty"`
-	ExpiresAt           string     `json:"expires_at,omitempty"`
-	AcceptedAt          string     `json:"accepted_at,omitempty"`
-	CreatedAt           string     `json:"created_at,omitempty"`
+	Role                string           `json:"role,omitempty"`
+	Scope               *AssignmentScope `json:"scope,omitempty"`
+	RoleExpiresAt       *time.Time       `json:"role_expires_at,omitempty"`
+	MaxAmountMinorUnits *int64           `json:"max_amount_minor_units,omitempty"`
+	PartyID             *uuid.UUID       `json:"party_id,omitempty"`
+	Status              string           `json:"status"`
+	InviterID           string           `json:"inviter_id,omitempty"`
+	ExpiresAt           string           `json:"expires_at,omitempty"`
+	AcceptedAt          string           `json:"accepted_at,omitempty"`
+	CreatedAt           string           `json:"created_at,omitempty"`
 }
 
 // gatewayMembership is the Orbit Auth membership JSON. Orbit Auth carries no
@@ -131,6 +141,15 @@ type gatewayInvite struct {
 // active organization and no Falak permission: Orbit Auth enforces the owner,
 // admin and member tiers on every call the handler proxies.
 func (h MembersHandler) Register(v1 fiber.Router, authenticator Authenticator) {
+	if h.Locations == nil {
+		h.Locations = authenticator.Repository.Locations
+	}
+	if h.Sites == nil {
+		h.Sites = authenticator.Repository.Sites
+	}
+	if h.ScopeContainment == nil {
+		h.ScopeContainment = authenticator.Repository.ScopeContainment
+	}
 	guard := authenticator.Middleware("")
 	v1.Get("/members", guard, h.list)
 	v1.Get("/members/invites", guard, h.listInvites)
@@ -140,6 +159,15 @@ func (h MembersHandler) Register(v1 fiber.Router, authenticator Authenticator) {
 	v1.Post("/members/:subject/suspend", guard, h.suspend)
 	v1.Post("/members/:subject/reactivate", guard, h.reactivate)
 	v1.Delete("/members/:subject", guard, h.remove)
+}
+
+func (h MembersHandler) repo() Repository {
+	return Repository{
+		Store:            h.Store,
+		Locations:        h.Locations,
+		Sites:            h.Sites,
+		ScopeContainment: h.ScopeContainment,
+	}
 }
 
 // list joins every membership of the active organization with the Falak display
@@ -263,6 +291,7 @@ func (h MembersHandler) listInvites(c fiber.Ctx) error {
 		member.Status = inviteStatusAt(invite, now)
 		if spec, ok := roleGrants[invite.ID]; ok {
 			member.Role = spec.RoleKey
+			member.Scope = assignmentScopePtr(spec.ScopeType, spec.ScopeID)
 			member.RoleExpiresAt = spec.ExpiresAt
 			member.MaxAmountMinorUnits = spec.MaxAmountMinorUnits
 		} else {
@@ -300,15 +329,17 @@ func (h MembersHandler) createInvite(c fiber.Ctx) error {
 		return middleware.RespondFailure(c, err)
 	}
 	var request struct {
-		Email               string          `json:"email"`
-		Phone               string          `json:"phone"`
-		Tier                string          `json:"tier"`
-		Role                string          `json:"role"`
-		PartyID             string          `json:"party_id"`
-		ExpiresAt           json.RawMessage `json:"expires_at"`
-		RoleExpiresAt       json.RawMessage `json:"role_expires_at"`
-		MaxAmountMinorUnits json.RawMessage `json:"max_amount_minor_units"`
-		MaxAmount           json.RawMessage `json:"max_amount"`
+		Email               string           `json:"email"`
+		Phone               string           `json:"phone"`
+		Tier                string           `json:"tier"`
+		Role                string           `json:"role"`
+		Scope               *AssignmentScope `json:"scope"`
+		PartyID             string           `json:"party_id"`
+		ExpiresAt           json.RawMessage  `json:"expires_at"`
+		RoleExpiresAt       json.RawMessage  `json:"role_expires_at"`
+		MaxAmountMinorUnits json.RawMessage  `json:"max_amount_minor_units"`
+		MaxAmount           json.RawMessage  `json:"max_amount"`
+		Reason              string           `json:"reason"`
 	}
 	if err := c.Bind().Body(&request); err != nil {
 		return middleware.RespondError(c, fiber.StatusBadRequest, apierr.InvalidContact, "email or phone and tier are required")
@@ -333,13 +364,14 @@ func (h MembersHandler) createInvite(c fiber.Ctx) error {
 	if err != nil {
 		return middleware.RespondFailure(c, err)
 	}
-	if tier != tierMember && (setRoleExp || maxSet) {
-		return middleware.RespondError(c, fiber.StatusBadRequest, apierr.InvalidTier, "expires_at and max_amount_minor_units can only be set with the member tier")
+	if tier != tierMember && (setRoleExp || maxSet || request.Scope != nil) {
+		return middleware.RespondError(c, fiber.StatusBadRequest, apierr.InvalidTier, "scope, expires_at and max_amount_minor_units can only be set with the member tier")
 	}
-	roleKey, effectiveMax, err := h.checkInviteRoleWithLimits(c, request.Role, tier, roleExpiresAt, maxSet, maxAmount)
+	inviteCheck, err := h.checkInviteRoleWithLimits(c, request.Role, tier, request.Scope, roleExpiresAt, maxSet, maxAmount, request.Reason)
 	if err != nil {
 		return middleware.RespondFailure(c, err)
 	}
+	roleKey, scopeType, scopeID, effectiveMax, reason := inviteCheck.roleKey, inviteCheck.scopeType, inviteCheck.scopeID, inviteCheck.effectiveMax, inviteCheck.reason
 	var partyID *uuid.UUID
 	if rawParty := strings.TrimSpace(request.PartyID); rawParty != "" {
 		parsed, err := uuid.Parse(rawParty)
@@ -392,8 +424,11 @@ func (h MembersHandler) createInvite(c fiber.Ctx) error {
 			if limitStore, ok := h.Store.(InviteRoleLimitStore); ok {
 				storeErr = limitStore.PutInviteRoleGrant(ctx, created.Invite.ID, InviteRoleSpec{
 					RoleKey:             roleKey,
+					ScopeType:           scopeType,
+					ScopeID:             scopeID,
 					ExpiresAt:           roleExpiresAt,
 					MaxAmountMinorUnits: effectiveMax,
+					Reason:              reason,
 				}, principal.Subject)
 			} else {
 				storeErr = h.Store.PutInviteRole(ctx, created.Invite.ID, roleKey, principal.Subject)
@@ -428,6 +463,7 @@ func (h MembersHandler) createInvite(c fiber.Ctx) error {
 	response := createInviteResponse{Invite: memberInviteFrom(created.Invite)}
 	response.Invite.Role = roleKey
 	if roleKey != "" {
+		response.Invite.Scope = assignmentScopePtr(scopeType, scopeID)
 		response.Invite.RoleExpiresAt = roleExpiresAt
 		response.Invite.MaxAmountMinorUnits = effectiveMax
 	}
@@ -468,37 +504,63 @@ func (h MembersHandler) revokeInvite(c fiber.Ctx) error {
 	return c.JSON(fiber.Map{"id": id, "status": result.Status})
 }
 
-// checkInviteRole validates the Falak role of a new invitation and returns its
-// key. A member-tier invitation requires a role (role_required). Owner and admin
-// invitations carry none, and a role with them is refused. A role is allowed
-// only with the member tier. It must be an existing role of the organization, other than
-// owner, admin or developer, and the caller must hold iam.assignments.manage and
-// pass the same delegation check as a role assignment, plus the privileged-role
-// check (users.admins.manage for a role with a privileged permission).
-func (h MembersHandler) checkInviteRoleWithLimits(c fiber.Ctx, raw, tier string, roleExpiresAt *time.Time, maxSet bool, maxAmount *int64) (string, *int64, error) {
+type checkedInviteRole struct {
+	roleKey      string
+	scopeType    string
+	scopeID      string
+	effectiveMax *int64
+	reason       string
+}
+
+// checkInviteRoleWithLimits validates the Falak role, optional scope, and
+// delegation/audit-reason rules of a new invitation.
+func (h MembersHandler) checkInviteRoleWithLimits(
+	c fiber.Ctx,
+	raw, tier string,
+	scope *AssignmentScope,
+	roleExpiresAt *time.Time,
+	maxSet bool,
+	maxAmount *int64,
+	rawReason string,
+) (checkedInviteRole, error) {
 	roleKey := strings.TrimSpace(raw)
 	if roleKey == "" {
 		if tier == tierMember {
-			return "", nil, &middleware.Failure{Status: fiber.StatusBadRequest, Code: apierr.RoleRequired, Message: "a member needs a Falak role"}
+			return checkedInviteRole{}, &middleware.Failure{Status: fiber.StatusBadRequest, Code: apierr.RoleRequired, Message: "a member needs a Falak role"}
 		}
-		return "", nil, nil
+		if !HasPermission(c, PermIAMMembersInvite) {
+			return checkedInviteRole{}, forbiddenFixable("insufficient permission to invite members", []string{"owner", "admin"})
+		}
+		return checkedInviteRole{}, nil
 	}
 	if tier != tierMember {
-		return "", nil, &middleware.Failure{Status: fiber.StatusBadRequest, Code: apierr.InvalidTier, Message: "a role can only be granted with the member tier"}
+		return checkedInviteRole{}, &middleware.Failure{Status: fiber.StatusBadRequest, Code: apierr.InvalidTier, Message: "a role can only be granted with the member tier"}
 	}
 	if len(roleKey) > maxInviteRole {
-		return "", nil, &middleware.Failure{Status: fiber.StatusBadRequest, Code: apierr.InvalidRole, Message: "role must be at most 64 characters"}
+		return checkedInviteRole{}, &middleware.Failure{Status: fiber.StatusBadRequest, Code: apierr.InvalidRole, Message: "role must be at most 64 characters"}
 	}
 	switch roleKey {
 	case string(RoleOwner), string(RoleAdmin), string(RoleDeveloper):
-		return "", nil, &middleware.Failure{Status: fiber.StatusBadRequest, Code: apierr.InvalidRole, Message: "owner, admin and developer are not granted with an invitation"}
+		return checkedInviteRole{}, &middleware.Failure{Status: fiber.StatusBadRequest, Code: apierr.InvalidRole, Message: "owner, admin and developer are not granted with an invitation"}
 	}
-	if !HasPermission(c, PermIAMAssignmentsManage) {
-		return "", nil, &middleware.Failure{Status: fiber.StatusForbidden, Code: apierr.Forbidden, Message: "insufficient permission"}
+	repo := h.repo()
+	scopeType, scopeID, err := repo.validateAssignmentScope(c.Context(), scope)
+	if err != nil {
+		return checkedInviteRole{}, err
+	}
+	var inviteScopes []authorization.Scope
+	if scopeType != "" {
+		inviteScopes = []authorization.Scope{{Type: scopeType, ID: scopeID}}
+	}
+	if !HasPermissionOn(c, PermIAMMembersInvite, inviteScopes...) {
+		return checkedInviteRole{}, forbiddenFixable("insufficient permission to invite members for this scope", []string{"owner", "admin"})
+	}
+	if !HasPermissionOn(c, PermIAMAssignmentsManage, inviteScopes...) {
+		return checkedInviteRole{}, forbiddenFixable("insufficient permission to assign roles for this scope", []string{"owner", "admin"})
 	}
 	roles, err := h.Store.ListRoleDefinitions(c.Context())
 	if err != nil {
-		return "", nil, apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to load roles")
+		return checkedInviteRole{}, apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to load roles")
 	}
 	found := false
 	for _, candidate := range roles {
@@ -508,19 +570,32 @@ func (h MembersHandler) checkInviteRoleWithLimits(c fiber.Ctx, raw, tier string,
 		}
 	}
 	if !found {
-		return "", nil, &middleware.Failure{Status: fiber.StatusNotFound, Code: apierr.RoleNotFound, Message: "role not found"}
+		return checkedInviteRole{}, &middleware.Failure{Status: fiber.StatusNotFound, Code: apierr.RoleNotFound, Message: "role not found"}
 	}
 	effectiveMax := maxAmount
 	if !maxSet {
 		effectiveMax = defaultMaxAmountForRole(roleKey)
 	}
-	if err := (Repository{Store: h.Store}).requireCanGrantWithLimits(c, roles, roleKey, "", "", roleExpiresAt, effectiveMax); err != nil {
-		return "", nil, err
+	if err := repo.requireCanGrantWithLimits(c, roles, roleKey, scopeType, scopeID, roleExpiresAt, effectiveMax); err != nil {
+		return checkedInviteRole{}, err
+	}
+	if err := validateRoleScopeSupport(roles, roleKey, scopeType); err != nil {
+		return checkedInviteRole{}, err
 	}
 	if err := requirePrivilegedGrant(c, roles, roleKey); err != nil {
-		return "", nil, err
+		return checkedInviteRole{}, err
 	}
-	return roleKey, effectiveMax, nil
+	reason, err := normalizeAuditReason(rawReason, roleRequiresAuditReason(roles, roleKey))
+	if err != nil {
+		return checkedInviteRole{}, err
+	}
+	return checkedInviteRole{
+		roleKey:      roleKey,
+		scopeType:    scopeType,
+		scopeID:      scopeID,
+		effectiveMax: effectiveMax,
+		reason:       reason,
+	}, nil
 }
 
 func parseInviteRoleExpiry(rawPrimary, rawAlias json.RawMessage) (bool, *time.Time, error) {
@@ -605,17 +680,13 @@ func (h MembersHandler) setTier(c fiber.Ctx) error {
 
 // suspend suspends one membership without deleting it.
 func (h MembersHandler) suspend(c fiber.Ctx) error {
-	principal, subject, err := memberTarget(c)
-	if err != nil {
-		return middleware.RespondFailure(c, err)
-	}
-	var result struct {
-		Status string `json:"status"`
-	}
-	if err := h.gatewayCall(c, http.MethodPost, orgMembersPath(principal.OrgID, subject, "suspend"), nil, &result); err != nil {
-		return middleware.RespondFailure(c, err)
-	}
-	return c.JSON(fiber.Map{"subject": subject, "status": result.Status})
+	return h.transitionMemberLifecycle(
+		c,
+		http.MethodPost,
+		func(orgID uuid.UUID, subject string) string { return orgMembersPath(orgID, subject, "suspend") },
+		AuditActionMemberSuspended,
+		false,
+	)
 }
 
 // reactivate lifts a suspension. The gateway owns the rules and answers the
@@ -623,6 +694,9 @@ func (h MembersHandler) suspend(c fiber.Ctx) error {
 func (h MembersHandler) reactivate(c fiber.Ctx) error {
 	principal, subject, err := memberTarget(c)
 	if err != nil {
+		return middleware.RespondFailure(c, err)
+	}
+	if err := h.requireMemberSuspensionDelegation(c, subject, false); err != nil {
 		return middleware.RespondFailure(c, err)
 	}
 	var result struct {
@@ -634,20 +708,151 @@ func (h MembersHandler) reactivate(c fiber.Ctx) error {
 	return c.JSON(fiber.Map{"subject": subject, "status": result.Status})
 }
 
-// remove deletes one membership. Falak role grants of the member are revoked by
-// the provisioning consumer of auth.membership.removed.
-func (h MembersHandler) remove(c fiber.Ctx) error {
+func parseOptionalLifecycleReason(c fiber.Ctx, allowQuery bool) (string, error) {
+	rawBody := strings.TrimSpace(string(c.Body()))
+	var reason string
+	if rawBody != "" {
+		var body struct {
+			Reason string `json:"reason"`
+		}
+		if err := json.Unmarshal([]byte(rawBody), &body); err != nil {
+			return "", apierr.New(fiber.StatusBadRequest, apierr.InvalidBody, "invalid JSON request body")
+		}
+		reason = body.Reason
+	}
+	if strings.TrimSpace(reason) == "" && allowQuery {
+		reason = c.Query("reason")
+	}
+	return normalizeAuditReason(reason, false)
+}
+
+func (h MembersHandler) transitionMemberLifecycle(
+	c fiber.Ctx,
+	method string,
+	pathFn func(uuid.UUID, string) string,
+	auditAction string,
+	allowReasonQuery bool,
+) error {
 	principal, subject, err := memberTarget(c)
 	if err != nil {
 		return middleware.RespondFailure(c, err)
 	}
+	reason, err := parseOptionalLifecycleReason(c, allowReasonQuery)
+	if err != nil {
+		return middleware.RespondFailure(c, err)
+	}
+	if err := h.requireMemberSuspensionDelegation(c, subject, true); err != nil {
+		return middleware.RespondFailure(c, err)
+	}
+	openItems, err := collectOffboardingChecklist(c.Context(), subject, h.Parties, h.Offboarding)
+	if err != nil {
+		return middleware.RespondFailure(c, apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to collect member offboarding items"))
+	}
 	var result struct {
 		Status string `json:"status"`
 	}
-	if err := h.gatewayCall(c, http.MethodDelete, orgMembersPath(principal.OrgID, subject), nil, &result); err != nil {
+	if err := h.gatewayCall(c, method, pathFn(principal.OrgID, subject), nil, &result); err != nil {
 		return middleware.RespondFailure(c, err)
 	}
+	if auditStore, ok := h.Store.(MemberAuditStore); ok {
+		if err := auditStore.RecordMemberLifecycleAudit(
+			c.Context(),
+			principal.Subject,
+			auditAction,
+			subject,
+			map[string]any{
+				"subject":    subject,
+				"status":     result.Status,
+				"open_items": openItems,
+			},
+			reason,
+		); err != nil {
+			return middleware.RespondFailure(c, apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to record member lifecycle audit"))
+		}
+	}
 	return c.JSON(fiber.Map{"subject": subject, "status": result.Status})
+}
+
+func (h MembersHandler) requireMemberSuspensionDelegation(c fiber.Ctx, subject string, checkLastOwner bool) error {
+	return h.repo().requireMemberSuspensionDelegation(c, subject, checkLastOwner)
+}
+
+func (r Repository) requireMemberSuspensionDelegation(c fiber.Ctx, subject string, checkLastOwner bool) error {
+	var allSites bool
+	if CheckerFromCtx(c) != nil {
+		var allowedSites []string
+		var err error
+		allSites, allowedSites, err = AllowedSites(c.Context(), PermIAMMembersSuspend)
+		if err != nil {
+			return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to check suspension permission")
+		}
+		if !allSites && len(allowedSites) == 0 {
+			return forbiddenFixable("insufficient permission to suspend members", []string{"owner", "admin"})
+		}
+	} else {
+		allSites = HasPermission(c, PermIAMMembersSuspend)
+		if !allSites {
+			return forbiddenFixable("insufficient permission to suspend members", []string{"owner", "admin"})
+		}
+	}
+
+	targetAssignments, err := r.Store.ListRoleAssignmentEntries(c.Context(), subject)
+	if err != nil {
+		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to load member assignments")
+	}
+	if checkLastOwner && hasOrgWideOwnerEntry(targetAssignments) {
+		if guard, ok := r.Store.(interface {
+			CheckNotLastOwner(context.Context, string) error
+		}); ok {
+			if err := guard.CheckNotLastOwner(c.Context(), subject); err != nil {
+				if errors.Is(err, ErrLastOwner) {
+					return &middleware.Failure{Status: fiber.StatusConflict, Code: apierr.LastOwner, Message: "at least one owner must remain assigned"}
+				}
+				return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to check owner guard")
+			}
+		}
+	}
+	if len(targetAssignments) == 0 {
+		if !allSites {
+			return forbiddenFixable("site managers can only suspend members assigned within their site", []string{"owner", "admin"})
+		}
+		return nil
+	}
+	roles, err := r.Store.ListRoleDefinitions(c.Context())
+	if err != nil {
+		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to load roles")
+	}
+	for _, entry := range targetAssignments {
+		var entryScopes []authorization.Scope
+		if entry.ScopeType != "" {
+			entryScopes = []authorization.Scope{{Type: entry.ScopeType, ID: entry.ScopeID}}
+		}
+		if !HasPermissionOn(c, PermIAMMembersSuspend, entryScopes...) {
+			return forbiddenFixable("insufficient permission to suspend member on this scope", []string{"owner", "admin"})
+		}
+		if !HasPermissionOn(c, PermIAMAssignmentsManage, entryScopes...) {
+			return forbiddenFixable("insufficient permission to manage member on this scope", []string{"owner", "admin"})
+		}
+		if err := r.requireCanGrant(c, roles, entry.Role, entry.ScopeType, entry.ScopeID); err != nil {
+			return err
+		}
+		if err := requirePrivilegedGrant(c, roles, entry.Role); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// remove deletes one membership. Falak role grants of the member are revoked by
+// the provisioning consumer of auth.membership.removed.
+func (h MembersHandler) remove(c fiber.Ctx) error {
+	return h.transitionMemberLifecycle(
+		c,
+		http.MethodDelete,
+		func(orgID uuid.UUID, subject string) string { return orgMembersPath(orgID, subject) },
+		AuditActionMemberRemoved,
+		true,
+	)
 }
 
 // gatewayCall sends one authorized request to Orbit Auth and decodes a 2xx body

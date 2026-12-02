@@ -97,6 +97,15 @@ func countOtherActingOwnersTx(ctx context.Context, tx *sql.Tx, orgID uuid.UUID, 
 	return others, nil
 }
 
+// CheckNotLastOwner verifies that suspending or demoting subject does not
+// leave the organization without an acting organization-wide owner.
+func (s *PostgresAccessStore) CheckNotLastOwner(ctx context.Context, subject string) error {
+	org := orgID(ctx)
+	return s.inOrgRead(ctx, func(tx *sql.Tx) error {
+		return ensureLastOwnerRemainsTx(ctx, tx, org, subject)
+	})
+}
+
 // isOrgWideOwnerGrant reports whether one assignment is an organization-wide
 // owner grant. A scoped owner grant does not grant ownership of the organization
 // in the scoped authorizer.

@@ -477,7 +477,7 @@ func (s *PostgresStore) hydrateFinancePayments(ctx context.Context, items []Fina
 	}
 
 	rows, err := s.db.QueryContext(ctx, `SELECT
-		pa.payment_id::text, pa.id::text, pa.entry_id::text, e.type, e.title,
+		pa.payment_id::text, pa.id::text, pa.entry_id::text, e.type, e.title, e.site_id::text,
 		COALESCE(e.category_id::text,''), COALESCE(c.name_fa,''), COALESCE(c.name_en,''),
 		e.amount_minor_units::text, pa.amount_minor_units::text, pa.created_at
 		FROM expenses.payment_allocations pa
@@ -493,12 +493,13 @@ func (s *PostgresStore) hydrateFinancePayments(ctx context.Context, items []Fina
 	allocsByPayment := make(map[string][]PaymentAllocationDetail, len(items))
 	for rows.Next() {
 		var (
-			pid   string
-			det   PaymentAllocationDetail
-			title sql.NullString
+			pid       string
+			det       PaymentAllocationDetail
+			title     sql.NullString
+			entrySite sql.NullString
 		)
 		if err := rows.Scan(
-			&pid, &det.ID, &det.EntryID, &det.EntryType, &title,
+			&pid, &det.ID, &det.EntryID, &det.EntryType, &title, &entrySite,
 			&det.CategoryID, &det.CategoryNameFA, &det.CategoryNameEN,
 			&det.EntryTotalMinorUnits, &det.AmountMinorUnits, &det.CreatedAt,
 		); err != nil {
@@ -506,6 +507,8 @@ func (s *PostgresStore) hydrateFinancePayments(ctx context.Context, items []Fina
 		}
 		det.CreatedAt = det.CreatedAt.UTC()
 		det.EntryTitle = nullStrPtr(title)
+		det.entrySiteLoaded = true
+		det.entrySiteID = nullStrPtr(entrySite)
 		allocsByPayment[pid] = append(allocsByPayment[pid], det)
 	}
 	if err := rows.Err(); err != nil {

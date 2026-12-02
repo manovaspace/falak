@@ -1161,7 +1161,7 @@ func emitPaymentCreatedOutboxTx(ctx context.Context, tx *sql.Tx, orgID uuid.UUID
 
 func loadEntryPayments(ctx context.Context, db sqlcgen.DBTX, orgID uuid.UUID, entryID string) ([]EntryPayment, error) {
 	rows, err := db.QueryContext(ctx, `SELECT
-		p.id::text, p.money_account_id::text, `+moneyAccountDisplayExpr+`, p.direction,
+		p.id::text, p.money_account_id::text, `+moneyAccountDisplayExpr+`, p.site_id::text, p.direction,
 		pa.amount_minor_units::text, p.amount_minor_units::text, p.entered_amount::text,
 		p.paid_at, p.recorded_at, p.method, p.reference, p.note,
 		p.recorded_by_subject, p.voided_at, p.voided_by_subject, p.void_reason
@@ -1180,6 +1180,7 @@ func loadEntryPayments(ctx context.Context, db sqlcgen.DBTX, orgID uuid.UUID, en
 			p        EntryPayment
 			accID    sql.NullString
 			accLabel sql.NullString
+			siteID   sql.NullString
 			ref      sql.NullString
 			note     sql.NullString
 			voidedAt sql.NullTime
@@ -1187,7 +1188,7 @@ func loadEntryPayments(ctx context.Context, db sqlcgen.DBTX, orgID uuid.UUID, en
 			voidWhy  sql.NullString
 		)
 		if err := rows.Scan(
-			&p.ID, &accID, &accLabel, &p.Direction,
+			&p.ID, &accID, &accLabel, &siteID, &p.Direction,
 			&p.AllocatedMinorUnits, &p.PaymentTotalMinorUnits, &p.EnteredAmount,
 			&p.PaidAt, &p.RecordedAt, &p.Method, &ref, &note,
 			&p.RecordedBySubject, &voidedAt, &voidBy, &voidWhy,
@@ -1198,6 +1199,7 @@ func loadEntryPayments(ctx context.Context, db sqlcgen.DBTX, orgID uuid.UUID, en
 		p.RecordedAt = p.RecordedAt.UTC()
 		p.MoneyAccountID = nullStrPtr(accID)
 		p.MoneyAccountLabel = nullStrPtr(accLabel)
+		p.siteID = nullStrPtr(siteID)
 		p.Reference = nullStrPtr(ref)
 		p.Note = nullStrPtr(note)
 		if voidedAt.Valid {

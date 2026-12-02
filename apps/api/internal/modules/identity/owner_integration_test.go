@@ -28,7 +28,7 @@ func TestLastOwnerGuard(t *testing.T) {
 	iamCodeError(t, denied, http.StatusForbidden, "role_escalation")
 
 	granted := h.request(t, http.MethodPost, "/api/v1/iam/assignments", "iam-developer", assignmentInput{
-		Subject: "iam-admin", Role: string(RoleOwner),
+		Subject: "iam-admin", Role: string(RoleOwner), Reason: "promote owner",
 	})
 	iamStatus(t, granted, http.StatusCreated)
 	firstAssignment := iamDecode[IAMAssignment](t, granted)
@@ -37,7 +37,7 @@ func TestLastOwnerGuard(t *testing.T) {
 		t.Fatalf("parse owner assignment id: %v", err)
 	}
 
-	removed := h.request(t, http.MethodDelete, "/api/v1/iam/assignments/"+firstID.String(), "iam-developer", nil)
+	removed := h.request(t, http.MethodDelete, "/api/v1/iam/assignments/"+firstID.String()+"?reason=test", "iam-developer", nil)
 	iamCodeError(t, removed, http.StatusConflict, "last_owner")
 	if err := h.store.DeleteRoleAssignmentEntry(ctx, firstID, "iam-developer"); !errors.Is(err, ErrLastOwner) {
 		t.Fatalf("store delete the only owner = %v, want ErrLastOwner", err)
@@ -53,11 +53,11 @@ func TestLastOwnerGuard(t *testing.T) {
 		t.Fatal("owner grants share an id")
 	}
 
-	removed = h.request(t, http.MethodDelete, "/api/v1/iam/assignments/"+firstID.String(), "iam-developer", nil)
+	removed = h.request(t, http.MethodDelete, "/api/v1/iam/assignments/"+firstID.String()+"?reason=test", "iam-developer", nil)
 	iamStatus(t, removed, http.StatusNoContent)
 	_ = removed.Body.Close()
 
-	demoted := h.request(t, http.MethodDelete, "/api/v1/iam/assignments/"+second.ID.String(), "iam-developer", nil)
+	demoted := h.request(t, http.MethodDelete, "/api/v1/iam/assignments/"+second.ID.String()+"?reason=test", "iam-developer", nil)
 	iamCodeError(t, demoted, http.StatusConflict, "last_owner")
 	if err := h.store.ReplaceAssignment(ctx, ReplaceAssignmentInput{
 		Subject: "iam-supervisor", Roles: []string{"staff"},
@@ -71,7 +71,7 @@ func TestLastOwnerGuard(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("grant a second owner back to iam-admin: %v", err)
 	}
-	demoted = h.request(t, http.MethodDelete, "/api/v1/iam/assignments/"+second.ID.String(), "iam-developer", nil)
+	demoted = h.request(t, http.MethodDelete, "/api/v1/iam/assignments/"+second.ID.String()+"?reason=test", "iam-developer", nil)
 	iamStatus(t, demoted, http.StatusNoContent)
 	_ = demoted.Body.Close()
 }

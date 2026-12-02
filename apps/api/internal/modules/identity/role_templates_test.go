@@ -26,6 +26,7 @@ func TestRoleTemplateCloningAndAssignmentRules(t *testing.T) {
 			string(RoleDeveloper): {
 				PermInventoryCatalogManage,
 				PermInventoryCatalogRead,
+				PermInventoryCostRead,
 				PermInventoryBalanceRead,
 				PermInventoryAdjust,
 				PermInventoryWrite,
@@ -50,12 +51,16 @@ func TestRoleTemplateCloningAndAssignmentRules(t *testing.T) {
 				PermSystemManage,
 				PermReportsRead,
 				PermPeopleManage,
+				PermPeoplePayrollRead,
 				PermSettingsBrandingManage,
 				PermSettingsModulesManage,
 				PermIAMRolesRead,
 				PermIAMRolesManage,
 				PermIAMAssignmentsManage,
 				PermIAMAuditRead,
+				PermIAMReviewRead,
+				PermIAMMembersInvite,
+				PermIAMMembersSuspend,
 				PermStructureSitesRead,
 				PermStructureSitesManage,
 				PermPartiesRead,
@@ -75,6 +80,7 @@ func TestRoleTemplateCloningAndAssignmentRules(t *testing.T) {
 			string(RoleOwner): {
 				PermInventoryCatalogManage,
 				PermInventoryCatalogRead,
+				PermInventoryCostRead,
 				PermInventoryBalanceRead,
 				PermInventoryAdjust,
 				PermInventoryWrite,
@@ -97,12 +103,16 @@ func TestRoleTemplateCloningAndAssignmentRules(t *testing.T) {
 				PermUsersAdminsManage,
 				PermReportsRead,
 				PermPeopleManage,
+				PermPeoplePayrollRead,
 				PermSettingsBrandingManage,
 				PermSettingsModulesManage,
 				PermIAMRolesRead,
 				PermIAMRolesManage,
 				PermIAMAssignmentsManage,
 				PermIAMAuditRead,
+				PermIAMReviewRead,
+				PermIAMMembersInvite,
+				PermIAMMembersSuspend,
 				PermStructureSitesRead,
 				PermStructureSitesManage,
 				PermPartiesRead,
@@ -122,6 +132,7 @@ func TestRoleTemplateCloningAndAssignmentRules(t *testing.T) {
 			string(RoleAdmin): {
 				PermInventoryCatalogManage,
 				PermInventoryCatalogRead,
+				PermInventoryCostRead,
 				PermInventoryBalanceRead,
 				PermInventoryAdjust,
 				PermInventoryWrite,
@@ -143,11 +154,15 @@ func TestRoleTemplateCloningAndAssignmentRules(t *testing.T) {
 				PermUsersStaffManage,
 				PermReportsRead,
 				PermPeopleManage,
+				PermPeoplePayrollRead,
 				PermSettingsBrandingManage,
 				PermIAMRolesRead,
 				PermIAMRolesManage,
 				PermIAMAssignmentsManage,
 				PermIAMAuditRead,
+				PermIAMReviewRead,
+				PermIAMMembersInvite,
+				PermIAMMembersSuspend,
 				PermStructureSitesRead,
 				PermStructureSitesManage,
 				PermPartiesRead,
@@ -176,12 +191,16 @@ func TestRoleTemplateCloningAndAssignmentRules(t *testing.T) {
 				PermFinanceAccountsRead,
 				PermFinanceAccountsReconcile,
 				PermInventoryCatalogRead,
+				PermInventoryCostRead,
 				PermInventoryBalanceRead,
 				PermInventoryAdjust,
 				PermInventoryWrite,
 				PermMovementsReadAll,
 				PermIAMAssignmentsManage,
 				PermIAMRolesRead,
+				PermIAMReviewRead,
+				PermIAMMembersInvite,
+				PermIAMMembersSuspend,
 				PermStructureSitesRead,
 				PermPartiesRead,
 				PermPartiesWrite,
@@ -372,7 +391,7 @@ func TestRoleTemplateCloningAndAssignmentRules(t *testing.T) {
 
 		// Owner can clone site_manager, but not developer (lacks system.manage).
 		ownerCloneSiteMgr := h.request(t, http.MethodPost, "/api/v1/iam/roles/site_manager/clone", "iam-owner", roleCloneInput{
-			Key: "branch_lead", Name: "Branch lead",
+			Key: "branch_lead", Name: "Branch lead", Reason: "delegation template",
 		})
 		iamStatus(t, ownerCloneSiteMgr, http.StatusCreated)
 		_ = ownerCloneSiteMgr.Body.Close()
@@ -451,7 +470,7 @@ func TestRoleTemplateCloningAndAssignmentRules(t *testing.T) {
 
 		// Moving a site-scoped holder into an org-only role (accountant includes
 		// finance.categories.manage which is org-only) is refused with invalid_scope.
-		badScopeTarget := h.request(t, http.MethodDelete, "/api/v1/iam/roles/branch_cashier?move_to=accountant", "iam-admin", nil)
+		badScopeTarget := h.request(t, http.MethodDelete, "/api/v1/iam/roles/branch_cashier?move_to=accountant&reason=test", "iam-admin", nil)
 		iamCodeError(t, badScopeTarget, http.StatusBadRequest, "invalid_scope")
 
 		// Moving into cashier succeeds atomically.

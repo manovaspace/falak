@@ -157,9 +157,12 @@ func (s *PostgresAuthorizationStore) AssignmentDetails(ctx context.Context, orgI
 type authorizationCache struct {
 	mu                sync.Mutex
 	roles             map[string][]authorization.RoleDef
+	roleDefs          map[string][]RoleDefinition
 	assignmentDetails map[string][]AssignmentDetail
 	locationSites     map[string]cachedLocationSite
 	siteLocations     map[string][]uuid.UUID
+	enabledModules    map[string][]string
+	manifests         map[string]CapabilityManifest
 }
 
 type cachedLocationSite struct {
@@ -172,6 +175,7 @@ type authorizationCacheKey struct{}
 func withAuthorizationCache(ctx context.Context) context.Context {
 	return context.WithValue(ctx, authorizationCacheKey{}, &authorizationCache{
 		roles:             make(map[string][]authorization.RoleDef),
+		roleDefs:          make(map[string][]RoleDefinition),
 		assignmentDetails: make(map[string][]AssignmentDetail),
 		locationSites:     make(map[string]cachedLocationSite),
 		siteLocations:     make(map[string][]uuid.UUID),
@@ -202,6 +206,51 @@ func storeRoles(ctx context.Context, orgID string, roles []authorization.RoleDef
 	cache.mu.Lock()
 	defer cache.mu.Unlock()
 	cache.roles[orgID] = cloneRoleDefs(roles)
+}
+
+func cachedRoleDefinitions(ctx context.Context, orgID string) ([]RoleDefinition, bool) {
+	cache := authorizationCacheFrom(ctx)
+	if cache == nil || cache.roleDefs == nil {
+		return nil, false
+	}
+	cache.mu.Lock()
+	defer cache.mu.Unlock()
+	defs, ok := cache.roleDefs[orgID]
+	if !ok {
+		return nil, false
+	}
+	out := make([]RoleDefinition, len(defs))
+	for i, d := range defs {
+		out[i] = RoleDefinition{
+			Key:         d.Key,
+			Name:        d.Name,
+			System:      d.System,
+			Permissions: append([]authorization.Permission(nil), d.Permissions...),
+		}
+	}
+	return out, true
+}
+
+func storeRoleDefinitions(ctx context.Context, orgID string, defs []RoleDefinition) {
+	cache := authorizationCacheFrom(ctx)
+	if cache == nil {
+		return
+	}
+	cache.mu.Lock()
+	defer cache.mu.Unlock()
+	if cache.roleDefs == nil {
+		cache.roleDefs = make(map[string][]RoleDefinition)
+	}
+	copied := make([]RoleDefinition, len(defs))
+	for i, d := range defs {
+		copied[i] = RoleDefinition{
+			Key:         d.Key,
+			Name:        d.Name,
+			System:      d.System,
+			Permissions: append([]authorization.Permission(nil), d.Permissions...),
+		}
+	}
+	cache.roleDefs[orgID] = copied
 }
 
 func cachedAssignmentDetails(ctx context.Context, orgID, subject string) ([]AssignmentDetail, bool) {
@@ -307,4 +356,57 @@ func storeSiteLocationsFor(ctx context.Context, orgID string, siteID uuid.UUID, 
 		cache.siteLocations = make(map[string][]uuid.UUID)
 	}
 	cache.siteLocations[orgID+"\x00"+siteID.String()] = append([]uuid.UUID(nil), ids...)
+}
+
+func cachedEnabledModulesFor(ctx context.Context, orgID string) ([]string, bool) {
+	cache := authorizationCacheFrom(ctx)
+	if cache == nil || cache.enabledModules == nil {
+		return nil, false
+	}
+	cache.mu.Lock()
+	defer cache.mu.Unlock()
+	mods, ok := cache.enabledModules[orgID]
+	if !ok {
+		return nil, false
+	}
+	return append([]string(nil), mods...), true
+}
+
+func storeEnabledModulesFor(ctx context.Context, orgID string, mods []string) {
+	cache := authorizationCacheFrom(ctx)
+	if cache == nil {
+		return
+	}
+	cache.mu.Lock()
+	defer cache.mu.Unlock()
+	if cache.enabledModules == nil {
+		cache.enabledModules = make(map[string][]string)
+	}
+	copied := make([]string, len(mods))
+	copy(copied, mods)
+	cache.enabledModules[orgID] = copied
+}
+
+func cachedCapabilityManifestFor(ctx context.Context, orgID, subject string) (CapabilityManifest, bool) {
+	cache := authorizationCacheFrom(ctx)
+	if cache == nil || cache.manifests == nil {
+		return CapabilityManifest{}, false
+	}
+	cache.mu.Lock()
+	defer cache.mu.Unlock()
+	m, ok := cache.manifests[orgID+"\x00"+subject]
+	return m, ok
+}
+
+func storeCapabilityManifestFor(ctx context.Context, orgID, subject string, m CapabilityManifest) {
+	cache := authorizationCacheFrom(ctx)
+	if cache == nil {
+		return
+	}
+	cache.mu.Lock()
+	defer cache.mu.Unlock()
+	if cache.manifests == nil {
+		cache.manifests = make(map[string]CapabilityManifest)
+	}
+	cache.manifests[orgID+"\x00"+subject] = m
 }

@@ -5,6 +5,7 @@ import (
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/manovaspace/falak/apps/api/internal/platform/apierr"
+	authorization "github.com/manovaspace/orbit-auth/authorization"
 )
 
 var (
@@ -22,6 +23,7 @@ type codedError struct {
 	status  int
 	code    apierr.Code
 	message string
+	perm    authorization.Permission
 }
 
 func (e *codedError) Error() string { return e.message }
@@ -34,6 +36,10 @@ func conflictError(code apierr.Code, message string) error {
 }
 
 // forbiddenError returns a 403 refusal that unwraps to ErrForbidden.
-func forbiddenError(code apierr.Code, message string) error {
-	return &codedError{base: ErrForbidden, status: fiber.StatusForbidden, code: code, message: message}
+func forbiddenError(code apierr.Code, message string, perm ...authorization.Permission) error {
+	var p authorization.Permission
+	if len(perm) > 0 {
+		p = perm[0]
+	}
+	return &codedError{base: ErrForbidden, status: fiber.StatusForbidden, code: code, message: message, perm: p}
 }

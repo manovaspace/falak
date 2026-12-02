@@ -171,14 +171,14 @@ func hasSiteAnyPermission(c fiber.Ctx, siteID *string, perms ...authorization.Pe
 
 func requireSitePermission(c fiber.Ctx, siteID *string, perm authorization.Permission) error {
 	if !hasSitePermission(c, siteID, perm) {
-		return apierr.New(fiber.StatusForbidden, apierr.Forbidden, "insufficient permission")
+		return identity.ForbiddenError(c, perm, siteScopesForID(siteID)...)
 	}
 	return nil
 }
 
 func requireSiteAnyPermission(c fiber.Ctx, siteID *string, perms ...authorization.Permission) error {
 	if !hasSiteAnyPermission(c, siteID, perms...) {
-		return apierr.New(fiber.StatusForbidden, apierr.Forbidden, "insufficient permission")
+		return identity.ForbiddenAnyError(c, siteScopesForID(siteID), perms...)
 	}
 	return nil
 }
@@ -197,7 +197,7 @@ func requireSiteEntryAccess(c fiber.Ctx, siteID *string, ownerSubject string, fu
 		}
 		return apierr.New(fiber.StatusNotFound, apierr.ExpenseNotFound, "expense not found")
 	}
-	return apierr.New(fiber.StatusForbidden, apierr.Forbidden, "insufficient permission")
+	return identity.ForbiddenAnyError(c, siteScopesForID(siteID), fullPerm, ownPerm)
 }
 
 func canAccessDraft(c fiber.Ctx, uploaderSubject string, siteID *string, fullPerm, ownPerm authorization.Permission) error {
@@ -207,7 +207,7 @@ func canAccessDraft(c fiber.Ctx, uploaderSubject string, siteID *string, fullPer
 	if uploaderSubject == identity.Subject(c) || identity.HasPermission(c, fullPerm) {
 		return nil
 	}
-	return apierr.New(fiber.StatusForbidden, apierr.Forbidden, "insufficient permissions")
+	return identity.ForbiddenAnyError(c, siteScopesForID(siteID), fullPerm, ownPerm)
 }
 
 func mergeUUIDSlices(a, b []uuid.UUID) []uuid.UUID {
