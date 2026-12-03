@@ -3,14 +3,13 @@
 import { useState } from "react";
 import { useExpenseCategories } from "../../lib/data/expense-categories";
 import type {
+  EntryReceiptFilter,
+  EntryTypeFilter,
   ExpenseListQuery,
   ExpenseSortKey,
   ExpenseStatusFilter,
 } from "../../lib/data/expenses";
-import {
-  financeAccountLabel,
-  useFinanceAccounts,
-} from "../../lib/data/finance-accounts";
+import { useMoneyAccounts } from "../../lib/data/money-accounts";
 import { useProviders } from "../../lib/data/providers";
 import { useI18n } from "../../lib/i18n";
 import type { ListStatus } from "../../lib/list";
@@ -32,11 +31,15 @@ export function useExpensesListControls({
   query,
   searchInput,
   setSearchInput,
+  typeFilter = "all",
+  hasReceiptFilter = "all",
   statusFilter,
   categoryFilter,
   accountFilter,
   providerFilter,
   setSort,
+  setType,
+  setHasReceipt,
   setStatus,
   setCategory,
   setAccount,
@@ -46,11 +49,15 @@ export function useExpensesListControls({
   query: ExpenseListQuery;
   searchInput: string;
   setSearchInput: (value: string) => void;
+  typeFilter?: EntryTypeFilter;
+  hasReceiptFilter?: EntryReceiptFilter;
   statusFilter: ExpenseStatusFilter;
   categoryFilter: string | undefined;
   accountFilter: string | undefined;
   providerFilter: string | undefined;
   setSort: (sort: ExpenseSortKey) => void;
+  setType?: (type: EntryTypeFilter) => void;
+  setHasReceipt?: (hasReceipt: EntryReceiptFilter) => void;
   setStatus: (status: ExpenseStatusFilter) => void;
   setCategory: (category: string) => void;
   setAccount: (account: string) => void;
@@ -59,7 +66,7 @@ export function useExpensesListControls({
 }): Pick<AppListPageProps, "search" | "sort" | "filters"> {
   const { locale, t, localizeDigits } = useI18n();
   const { data: categories = [] } = useExpenseCategories();
-  const { data: accounts = [] } = useFinanceAccounts({ includeInactive: true });
+  const { data: accounts = [] } = useMoneyAccounts({ includeInactive: true });
   const {
     data: providers = [],
     isError: providersFailed,
@@ -74,6 +81,19 @@ export function useExpensesListControls({
     search: providerSearch,
     page: providerPage,
   });
+
+  const typeOptions: SortOption<EntryTypeFilter>[] = [
+    { value: "all", label: t("allEntryTypes") },
+    { value: "out", label: t("entryTypeOut") },
+    { value: "in", label: t("entryTypeIn") },
+    { value: "transfer", label: t("entryTypeTransfer") },
+  ];
+
+  const receiptOptions: SortOption<EntryReceiptFilter>[] = [
+    { value: "all", label: t("allReceiptStates") },
+    { value: "true", label: t("hasReceiptFilter") },
+    { value: "false", label: t("noReceiptFilter") },
+  ];
 
   const statusOptions: SortOption<ExpenseStatusFilter>[] = [
     { value: "all", label: t("allStatuses") },
@@ -95,12 +115,12 @@ export function useExpensesListControls({
   ];
 
   // Inactive accounts and providers stay out of the pickers, except the one
-  // already chosen. The label is "holder · bank" for an account.
+  // already chosen.
   const accountOptions: SortOption<string>[] = [
     { value: "all", label: t("allAccounts") },
     ...accounts
       .filter((row) => row.isActive || row.id === accountFilter)
-      .map((row) => ({ value: row.id, label: financeAccountLabel(row) })),
+      .map((row) => ({ value: row.id, label: row.label })),
   ];
   const providerOptions: SortOption<string>[] = [
     { value: "all", label: t("allProviders") },
@@ -108,12 +128,16 @@ export function useExpensesListControls({
   ];
 
   const activeCount =
+    (typeFilter === "all" ? 0 : 1) +
+    (hasReceiptFilter === "all" ? 0 : 1) +
     (statusFilter === "all" ? 0 : 1) +
     (categoryFilter ? 1 : 0) +
     (accountFilter ? 1 : 0) +
     (providerFilter ? 1 : 0);
 
   const resetFilters = () => {
+    setType?.("all");
+    setHasReceipt?.("all");
     setStatus("all");
     setCategory("all");
     setAccount("all");
@@ -122,6 +146,26 @@ export function useExpensesListControls({
 
   // One chip per active filter, each removes only its own filter.
   const chips: AppListPageFilters["chips"] = [];
+  if (typeFilter !== "all") {
+    const typeLabel =
+      typeOptions.find((option) => option.value === typeFilter)?.label ??
+      typeFilter;
+    chips.push({
+      id: "type",
+      label: typeLabel,
+      onRemove: () => setType?.("all"),
+    });
+  }
+  if (hasReceiptFilter !== "all") {
+    const receiptLabel =
+      receiptOptions.find((option) => option.value === hasReceiptFilter)
+        ?.label ?? hasReceiptFilter;
+    chips.push({
+      id: "has_receipt",
+      label: receiptLabel,
+      onRemove: () => setHasReceipt?.("all"),
+    });
+  }
   if (statusFilter !== "all") {
     const statusLabel =
       statusOptions.find((option) => option.value === statusFilter)?.label ??
@@ -150,7 +194,7 @@ export function useExpensesListControls({
     const account = accounts.find((row) => row.id === accountFilter);
     chips.push({
       id: "account",
-      label: account ? financeAccountLabel(account) : t("expenseAccount"),
+      label: account ? account.label : t("expenseAccount"),
       onRemove: () => setAccount("all"),
     });
   }
@@ -201,6 +245,30 @@ export function useExpensesListControls({
       onClearChips: resetFilters,
       sheet: {
         fields: [
+          ...(setType
+            ? [
+                singleField<EntryTypeFilter>({
+                  id: "type",
+                  label: t("entryTypeLabel"),
+                  options: typeOptions,
+                  value: typeFilter,
+                  allValue: "all",
+                  onChange: setType,
+                }),
+              ]
+            : []),
+          ...(setHasReceipt
+            ? [
+                singleField<EntryReceiptFilter>({
+                  id: "has_receipt",
+                  label: t("entryReceiptFilterLabel"),
+                  options: receiptOptions,
+                  value: hasReceiptFilter,
+                  allValue: "all",
+                  onChange: setHasReceipt,
+                }),
+              ]
+            : []),
           singleField<ExpenseStatusFilter>({
             id: "status",
             label: t("status"),

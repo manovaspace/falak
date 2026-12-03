@@ -409,4 +409,26 @@ describe("module-gated routes", () => {
       true,
     );
   });
+
+  it("allows cashier finance.entries.read.own on /finance and /finance/expenses and parties.read on /finance/providers", () => {
+    const cashier = new Set([
+      "finance.entries.read.own",
+      "finance.entries.write.own",
+    ]);
+    assert.equal(canAccess("/finance", cashier), true);
+    assert.equal(canAccess("/finance/expenses", cashier), true);
+    assert.equal(canAccess("/finance/categories", cashier), false);
+
+    const finance = navigationFor(cashier, ALL_MODULES).modules.find(
+      (group) => group.manifest.key === "finance",
+    );
+    assert.deepEqual(
+      finance?.sections.map((section) => section.key),
+      ["overview", "expenses"],
+    );
+
+    const partiesOnly = new Set(["parties.read"]);
+    assert.equal(canAccess("/finance", partiesOnly), true);
+    assert.equal(canAccess("/finance/providers", partiesOnly), true);
+  });
 });

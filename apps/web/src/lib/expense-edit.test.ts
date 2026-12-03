@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
+  entryEditErrors,
+  entryEditFormFrom,
+  entryUpdateBody,
   expenseEditBody,
   expenseEditErrors,
   expenseEditFormFrom,
@@ -213,5 +216,60 @@ describe("expenseEditErrors", () => {
       notes: "n".repeat(10_001),
     });
     assert.equal(errors.notes, "expenseEditNotesTooLong");
+  });
+});
+
+describe("entryUpdateBody and entryEditErrors", () => {
+  it("builds M1 entry diffs including person, period, and money_account_id", () => {
+    const entry = {
+      ...original,
+      type: "out" as const,
+      moneyAccountId: "m-1",
+      counterpartyPartyId: "p-1",
+      personPartyId: "",
+      periodFrom: "",
+      periodTo: "",
+    } as unknown as Expense;
+    const form = {
+      ...entryEditFormFrom(entry),
+      personPartyId: "p-2",
+      periodFrom: "2026-11-01",
+      periodTo: "2026-11-30",
+      accountId: "m-2",
+    };
+    assert.deepEqual(entryUpdateBody(entry, form), {
+      expected_version: 4,
+      money_account_id: "m-2",
+      person_party_id: "p-2",
+      period_from: "2026-11-01",
+      period_to: "2026-11-30",
+    });
+  });
+
+  it("validates transfer accounts differ and builds transfer update diffs", () => {
+    const transfer = {
+      ...original,
+      type: "transfer" as const,
+      moneyAccountId: "m-1",
+      toMoneyAccountId: "m-2",
+    } as unknown as Expense;
+    const sameErrs = entryEditErrors(transfer, {
+      ...entryEditFormFrom(transfer),
+      toMoneyAccountId: "m-1",
+    });
+    assert.equal(sameErrs.toMoneyAccountId, "transferAccountsMustDiffer");
+
+    assert.deepEqual(
+      entryUpdateBody(transfer, {
+        ...entryEditFormFrom(transfer),
+        toMoneyAccountId: "m-3",
+        amount: "2000",
+      }),
+      {
+        expected_version: 4,
+        amount: "2000",
+        to_money_account_id: "m-3",
+      },
+    );
   });
 });

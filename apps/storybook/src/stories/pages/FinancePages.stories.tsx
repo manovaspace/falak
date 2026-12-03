@@ -57,6 +57,20 @@ export const ExpensesEmpty: StoryObj = {
   ),
 };
 
+export const EntryDetail: StoryObj = {
+  parameters: {
+    falakRouter: {
+      pathname: "/finance/expenses",
+      search: "?expense=99999999-9999-4999-8999-999999999901",
+    },
+  },
+  render: () => (
+    <OpsLayout>
+      <ExpensesRoute />
+    </OpsLayout>
+  ),
+};
+
 export const Accounts: StoryObj = {
   parameters: { falakRouter: { pathname: "/finance/accounts" } },
   render: () => (

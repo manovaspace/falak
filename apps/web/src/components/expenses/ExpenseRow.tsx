@@ -7,16 +7,28 @@ import {
   EXPENSE_DETAIL_STATUS_CLASSES,
   expenseDetailStatus,
 } from "../../lib/expense-status";
-import { useI18n } from "../../lib/i18n";
+import { type MessageKey, useI18n } from "../../lib/i18n";
 import type { Expense } from "../../lib/store";
 import { PriceValue } from "../PriceValue";
 import { truncateExpenseTitle } from "./title-display";
 
+const ENTRY_TYPE_BADGE_KEYS: Record<
+  NonNullable<Expense["type"]>,
+  MessageKey
+> = {
+  out: "entryTypeOut",
+  in: "entryTypeIn",
+  transfer: "entryTypeTransfer",
+  opening: "entryTypeOpening",
+  adjustment: "entryTypeAdjustment",
+  reversal: "entryTypeReversal",
+};
+
 /**
- * One expense card. The whole card is the press target. Lines, top to bottom:
- * the title with the category after it on the same line (a titled expense),
- * the status badge with the purchase date after it, then the money line: any
- * remaining amount at the start and the total at the end.
+ * One entry/expense card. The whole card is the press target. Lines, top to
+ * bottom: the title with the category (or transfer accounts) after it, badges
+ * (entry type, payment status, missing-receipt badge when missing receipt, purchase date),
+ * then the money line.
  */
 export function ExpenseRow({
   expense,
@@ -30,8 +42,9 @@ export function ExpenseRow({
   /** Warms the detail before the row opens: on mouse hover and on press. */
   onPrefetch?: (expense: Expense) => void;
 }) {
-  const { locale, t } = useI18n();
+  const { locale, t, localizeDigits } = useI18n();
   const { data: categories = [] } = useExpenseCategories();
+  const isTransfer = expense.type === "transfer";
   const cat = categories.find((c) => c.id === expense.categoryId);
   const historicName =
     locale === "fa" ? expense.categoryNameFA : expense.categoryNameEN;
@@ -40,12 +53,33 @@ export function ExpenseRow({
       ? cat.name_fa
       : cat.name_en
     : historicName || undefined;
-  const title = expense.title || categoryLabel || t("expenseAction");
-  // A titled expense shows its category after the title. Without a title the
-  // category is the title itself, so it is not repeated.
+  const transferRouteLabel =
+    isTransfer && (expense.moneyAccountName || expense.toMoneyAccountName)
+      ? `${expense.moneyAccountName ?? "—"} → ${expense.toMoneyAccountName ?? "—"}`
+      : undefined;
+  const title =
+    expense.title ||
+    (isTransfer
+      ? transferRouteLabel || t("entryTypeTransfer")
+      : categoryLabel) ||
+    t("expenseAction");
+  // A titled entry shows its category (or transfer accounts) after the title.
   const trailingCategory =
-    expense.title && categoryLabel ? categoryLabel : null;
+    expense.title && (isTransfer ? transferRouteLabel : categoryLabel)
+      ? isTransfer
+        ? transferRouteLabel
+        : categoryLabel
+      : null;
   const status = expenseDetailStatus(expense);
+  const showNoReceipt =
+    !isTransfer &&
+    expense.type !== "opening" &&
+    expense.type !== "adjustment" &&
+    expense.type !== "reversal" &&
+    expense.hasReceipt === false;
+  const entryTypeKey = expense.type
+    ? ENTRY_TYPE_BADGE_KEYS[expense.type]
+    : undefined;
 
   return (
     <Row
@@ -76,20 +110,40 @@ export function ExpenseRow({
           ) : null}
         </p>
         <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground tabular-nums">
-          <Badge
-            variant="secondary"
-            className={cn(
-              "text-xs font-semibold",
-              EXPENSE_DETAIL_STATUS_CLASSES[status.tone],
+          {expense.recordStatus === "void" && (
+            <Badge variant="destructive">{t("voidedBadge")}</Badge>
+          )}
+          {entryTypeKey && expense.type !== "out" && (
+            <Badge variant="secondary">{t(entryTypeKey)}</Badge>
+          )}
+          {!isTransfer && (
+            <Badge
+              variant="secondary"
+              className={cn(
+                "text-xs font-semibold",
+                EXPENSE_DETAIL_STATUS_CLASSES[status.tone],
+              )}
+            >
+              {t(status.labelKey)}
+            </Badge>
+          )}
+          {showNoReceipt && (
+            <Badge variant="outline">{t("noReceiptBadge")}</Badge>
+          )}
+          {expense.attachmentCount !== undefined &&
+            expense.attachmentCount > 0 && (
+              <span className="text-xs text-muted-foreground">
+                {t("attachmentCountLabel").replace(
+                  "{n}",
+                  localizeDigits(String(expense.attachmentCount)),
+                )}
+              </span>
             )}
-          >
-            {t(status.labelKey)}
-          </Badge>
           <span>{formatExpenseDate(expense.purchaseAt, locale)}</span>
         </div>
         <div className="flex items-center justify-between gap-3">
           <div className="flex min-w-0 flex-wrap items-center gap-2">
-            {expense.paid > 0 && expense.remaining > 0 ? (
+            {!isTransfer && expense.paid > 0 && expense.remaining > 0 ? (
               <span className="text-xs text-muted-foreground tabular-nums">
                 {t("expenseRemaining")}{" "}
                 <PriceValue amount={expense.remaining} locale={locale} />{" "}

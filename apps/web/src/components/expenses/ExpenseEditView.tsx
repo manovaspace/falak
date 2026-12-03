@@ -3,14 +3,14 @@
 import { apiErrorCode } from "@falak/core";
 import { Alert, AlertDescription, Button, Skeleton } from "@manovaspace/ui";
 import { type FormEvent, useEffect, useMemo, useRef, useState } from "react";
-import { useUpdateExpense } from "../../lib/data/expenses";
+import { useUpdateEntry } from "../../lib/data/expenses";
 import { apiErrorMessageKey } from "../../lib/errors";
 import {
   type ExpenseEditForm,
-  expenseEditBody,
-  expenseEditErrors,
-  expenseEditFormFrom,
-  expenseEditHasChanges,
+  entryEditErrors,
+  entryEditFormFrom,
+  entryEditHasChanges,
+  entryUpdateBody,
 } from "../../lib/expense-edit";
 import { useI18n } from "../../lib/i18n";
 import type { Expense } from "../../lib/store";
@@ -36,10 +36,10 @@ export function ExpenseEditView({
   onSaved,
 }: ExpenseEditViewProps) {
   const { t } = useI18n();
-  const update = useUpdateExpense();
+  const update = useUpdateEntry();
   const options = useExpenseEditOptions(expense);
   const [form, setForm] = useState<ExpenseEditForm>(() =>
-    expenseEditFormFrom(expense),
+    entryEditFormFrom(expense),
   );
   const [picker, setPicker] = useState<EditPicker | null>(null);
   const [conflict, setConflict] = useState(false);
@@ -50,15 +50,15 @@ export function ExpenseEditView({
   useEffect(() => {
     if (!reloadOnNextExpense.current) return;
     reloadOnNextExpense.current = false;
-    setForm(expenseEditFormFrom(expense));
+    setForm(entryEditFormFrom(expense));
   }, [expense]);
 
   const errors = useMemo(
-    () => expenseEditErrors(expense, form),
-    [expense, form],
+    () => entryEditErrors(expense, form, options.selectedCategory),
+    [expense, form, options.selectedCategory],
   );
   const hasErrors = Object.keys(errors).length > 0;
-  const changed = expenseEditHasChanges(expense, form);
+  const changed = entryEditHasChanges(expense, form, options.selectedCategory);
 
   function setField<K extends keyof ExpenseEditForm>(
     key: K,
@@ -76,7 +76,7 @@ export function ExpenseEditView({
     try {
       await update.mutateAsync({
         id: expense.id,
-        body: expenseEditBody(expense, form),
+        body: entryUpdateBody(expense, form, options.selectedCategory),
       });
       onSaved(t("expenseSavedNotice"));
     } catch (error) {

@@ -156,7 +156,7 @@ describe("Single create action and ListToolbar order", () => {
       "Inventory primaryAction must be the AppListPage addAction",
     );
     assert.ok(
-      expenses.includes("<AppListPage") && expenses.includes("addAction={{"),
+      expenses.includes("<AppListPage") && expenses.includes("addAction={"),
       "Expenses primaryAction must be the AppListPage addAction",
     );
     assert.ok(

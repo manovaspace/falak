@@ -5,12 +5,20 @@ import type {
   AccountDetail,
   AccountPatch,
   DashboardSummary as ApiDashboardSummary,
+  Attachment,
+  AttachmentMultipartInput,
+  AttachmentUpdateInput,
   Branding,
   Category,
   CategoryInput,
   ChangePasswordData,
   CompleteGoogleLinkData,
   CreateExpenseData,
+  Entry,
+  EntryCreate,
+  EntryPage,
+  EntryUpdate,
+  EntryVoidRequest,
   Expense,
   ExpenseCategory,
   ExpenseCategoryInput,
@@ -43,6 +51,7 @@ import type {
   ItemLocationSettings,
   ListAccountsData,
   ListCategoriesData,
+  ListEntriesData,
   ListExpenseDraftsData,
   ListExpensesData,
   ListIamAuditData,
@@ -58,6 +67,7 @@ import type {
   ListProvidersData,
   Location,
   LocationInput,
+  ManualValuationOverrideRequest,
   MemberInvite,
   MemberInviteCreated,
   MemberInviteInput,
@@ -83,6 +93,7 @@ import type {
   ProviderDetail,
   ProviderPatch,
   RecordExpensePaymentInput,
+  ReferenceUnit,
   RestoreExpenseRevisionInput,
   RevokeMemberInviteResponses,
   SetMemberTierResponses,
@@ -92,14 +103,20 @@ import type {
   StartGoogleSignInData,
   StockMovement,
   ThresholdInput,
+  TransferCreate,
+  Valuation,
+  ValuationHistoryItem,
   VoidExpensePaymentInput,
 } from "./generated";
 import {
+  addEntryAttachment,
+  addExpenseDraftAttachment,
   changePassword,
   cloneIamRole,
   completeGoogleLink,
   createAccount,
   createCategory,
+  createEntry,
   createExpense,
   createExpenseCategory,
   createExpenseDraft,
@@ -111,9 +128,12 @@ import {
   createMoneyAccount,
   createMovementBatch,
   createProvider,
+  createTransfer,
   deleteBrandingIcon,
   deleteBrandingLogo,
+  deleteEntryAttachment,
   deleteExpenseDraft,
+  deleteExpenseDraftAttachment,
   deleteIamAssignment,
   deleteIamRole,
   disableModule,
@@ -123,6 +143,7 @@ import {
   getBranding,
   getCategory,
   getDashboardSummary,
+  getEntry,
   getExpense,
   getExpenseDraft,
   getExpenseRevision,
@@ -136,6 +157,8 @@ import {
   getSignInMethods,
   listAccounts,
   listCategories,
+  listEntries,
+  listEntryValuations,
   listExpenseCategories,
   listExpenseDrafts,
   listExpenseRevisions,
@@ -156,7 +179,9 @@ import {
   listMovements,
   listParties,
   listProviders,
+  listReferenceUnits,
   listStructureSites,
+  overrideEntryValuation,
   postExpenseDraft,
   putPeopleDocument,
   reactivateMember,
@@ -178,9 +203,12 @@ import {
   updateAccount,
   updateBranding,
   updateCategory,
+  updateEntry,
+  updateEntryAttachment,
   updateExpense,
   updateExpenseCategory,
   updateExpenseDraft,
+  updateExpenseDraftAttachment,
   updateIamRole,
   updateItem,
   updateLocation,
@@ -189,6 +217,7 @@ import {
   updateProvider,
   uploadBrandingIcon,
   uploadBrandingLogo,
+  voidEntry,
   voidExpensePayment,
 } from "./generated";
 import {
@@ -546,6 +575,164 @@ export class OpsApiClient {
   /** One expense with its payment ledger; list rows omit the ledger. */
   getExpense(id: string): Promise<Expense> {
     return this.read(getExpense({ client: this.sdkClient, path: { id } }));
+  }
+
+  /** Search unified M1 money entries (in, out, transfer, system types). */
+  listEntries(
+    query: NonNullable<ListEntriesData["query"]>,
+  ): Promise<EntryPage> {
+    return this.read(listEntries({ client: this.sdkClient, query }));
+  }
+
+  /** Read one M1 money entry with attachments, payments, and valuations. */
+  getEntry(id: string): Promise<Entry> {
+    return this.read(getEntry({ client: this.sdkClient, path: { id } }));
+  }
+
+  /** Create an `in` or `out` money entry. */
+  createEntry(body: EntryCreate): Promise<Entry> {
+    return this.read(createEntry({ client: this.sdkClient, body }));
+  }
+
+  /** Create a transfer between two distinct active organization money accounts. */
+  createTransfer(body: TransferCreate): Promise<Entry> {
+    return this.read(createTransfer({ client: this.sdkClient, body }));
+  }
+
+  /** Edit a posted money entry under optimistic concurrency (`expected_version`). */
+  updateEntry(id: string, body: EntryUpdate): Promise<Entry> {
+    return this.read(
+      updateEntry({ client: this.sdkClient, path: { id }, body }),
+    );
+  }
+
+  /** Void a posted money entry (transfers also require `finance.transfers.record`). */
+  voidEntry(id: string, body: EntryVoidRequest): Promise<Entry> {
+    return this.read(voidEntry({ client: this.sdkClient, path: { id }, body }));
+  }
+
+  /** Upload one captioned attachment to a posted entry. */
+  addEntryAttachment(
+    id: string,
+    body: AttachmentMultipartInput,
+  ): Promise<Attachment> {
+    return this.read(
+      addEntryAttachment({ client: this.sdkClient, path: { id }, body }),
+    );
+  }
+
+  /** Update caption, kind, or position of an entry attachment. */
+  updateEntryAttachment(
+    id: string,
+    attachmentId: string,
+    body: AttachmentUpdateInput,
+  ): Promise<Attachment> {
+    return this.read(
+      updateEntryAttachment({
+        client: this.sdkClient,
+        path: { id, attachmentId },
+        body,
+      }),
+    );
+  }
+
+  /** Soft-remove an attachment from a posted entry. */
+  deleteEntryAttachment(id: string, attachmentId: string): Promise<void> {
+    return this.read(
+      deleteEntryAttachment({
+        client: this.sdkClient,
+        path: { id, attachmentId },
+      }),
+    );
+  }
+
+  /** Download one attachment file from a money entry. */
+  async downloadEntryAttachmentFile(
+    id: string,
+    attachmentId: string,
+  ): Promise<Blob> {
+    const response = await this.request(
+      `/entries/${encodeURIComponent(id)}/attachments/${encodeURIComponent(attachmentId)}/file`,
+    );
+    if (!response.ok) throw await this.error(response, undefined);
+    return response.blob();
+  }
+
+  /** Upload one captioned attachment to an expense draft. */
+  addExpenseDraftAttachment(
+    id: string,
+    body: AttachmentMultipartInput,
+  ): Promise<Attachment> {
+    return this.read(
+      addExpenseDraftAttachment({ client: this.sdkClient, path: { id }, body }),
+    );
+  }
+
+  /** Update caption, kind, or position of an expense draft attachment. */
+  updateExpenseDraftAttachment(
+    id: string,
+    attachmentId: string,
+    body: AttachmentUpdateInput,
+  ): Promise<Attachment> {
+    return this.read(
+      updateExpenseDraftAttachment({
+        client: this.sdkClient,
+        path: { id, attachmentId },
+        body,
+      }),
+    );
+  }
+
+  /** Remove an attachment from an expense draft. */
+  deleteExpenseDraftAttachment(
+    id: string,
+    attachmentId: string,
+  ): Promise<void> {
+    return this.read(
+      deleteExpenseDraftAttachment({
+        client: this.sdkClient,
+        path: { id, attachmentId },
+      }),
+    );
+  }
+
+  /** Download one attachment file from an expense draft. */
+  async downloadExpenseDraftAttachmentFile(
+    id: string,
+    attachmentId: string,
+  ): Promise<Blob> {
+    const response = await this.request(
+      `/expenses/drafts/${encodeURIComponent(id)}/attachments/${encodeURIComponent(attachmentId)}/file`,
+    );
+    if (!response.ok) throw await this.error(response, undefined);
+    return response.blob();
+  }
+
+  /** List current and superseded valuations for a money entry. */
+  listEntryValuations(id: string): Promise<{ items: ValuationHistoryItem[] }> {
+    return this.read(
+      listEntryValuations({ client: this.sdkClient, path: { id } }),
+    );
+  }
+
+  /** Override an entry's valuation rate for one reference unit. */
+  overrideEntryValuation(
+    id: string,
+    unit: string,
+    body: ManualValuationOverrideRequest,
+  ): Promise<Valuation> {
+    return this.read(
+      overrideEntryValuation({
+        client: this.sdkClient,
+        path: { id, unit },
+        body,
+      }),
+    );
+  }
+
+  /** List supported valuation reference units. */
+  listReferenceUnits(): Promise<{ items: ReferenceUnit[] }> {
+    return this.read(listReferenceUnits({ client: this.sdkClient }));
   }
 
   /**

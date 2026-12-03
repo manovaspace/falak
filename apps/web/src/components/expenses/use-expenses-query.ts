@@ -5,10 +5,14 @@ import { useCallback, useEffect, useState } from "react";
 import { usePermissions } from "../../lib/auth";
 import { useExpenseCategories } from "../../lib/data/expense-categories";
 import {
+  type EntryReceiptFilter,
+  type EntryTypeFilter,
   EXPENSE_SEARCH_DEBOUNCE_MS,
   type ExpenseListQuery,
   type ExpenseSortKey,
   type ExpenseStatusFilter,
+  entryHasReceiptOf,
+  entryTypeOf,
   expenseAccountOf,
   expenseCategoryOf,
   expenseListQueryFromSearch,
@@ -17,8 +21,9 @@ import {
   expenseStatusOf,
   useExpensesInfiniteList,
 } from "../../lib/data/expenses";
-import { useFinanceAccounts } from "../../lib/data/finance-accounts";
+import { useMoneyAccounts } from "../../lib/data/money-accounts";
 import { useProviders } from "../../lib/data/providers";
+import { canReadEntries } from "../../lib/entry-rules";
 import { replaceListSearch } from "../../lib/list";
 
 /**
@@ -51,10 +56,7 @@ export function useExpensesQuery() {
     replaceListSearch(expenseListSearch(query));
   }, [query]);
 
-  const list = useExpensesInfiniteList(
-    query,
-    permissions.has("finance.entries.read"),
-  );
+  const list = useExpensesInfiniteList(query, canReadEntries(permissions));
 
   const patchFilters = useCallback(
     (next: Record<string, string | undefined>) => {
@@ -73,6 +75,20 @@ export function useExpensesQuery() {
   const setSort = useCallback((sort: ExpenseSortKey) => {
     setQuery((current) => ({ ...current, sort }));
   }, []);
+
+  const setType = useCallback(
+    (next: EntryTypeFilter) => {
+      patchFilters({ type: next === "all" ? undefined : next });
+    },
+    [patchFilters],
+  );
+
+  const setHasReceipt = useCallback(
+    (next: EntryReceiptFilter) => {
+      patchFilters({ has_receipt: next === "all" ? undefined : next });
+    },
+    [patchFilters],
+  );
 
   const setStatus = useCallback(
     (next: ExpenseStatusFilter) => {
@@ -119,7 +135,7 @@ export function useExpensesQuery() {
 
   // Account and provider ids are checked against the lists with inactive rows,
   // so a filter on a deactivated party still resolves and is kept.
-  const { data: accounts } = useFinanceAccounts({ includeInactive: true });
+  const { data: accounts } = useMoneyAccounts({ includeInactive: true });
   useEffect(() => {
     const id = expenseAccountOf(query);
     if (!id || !accounts) return;
@@ -140,11 +156,15 @@ export function useExpensesQuery() {
     searchInput,
     setSearchInput,
     list,
+    typeFilter: entryTypeOf(query),
+    hasReceiptFilter: entryHasReceiptOf(query),
     statusFilter: expenseStatusOf(query),
     categoryFilter: expenseCategoryOf(query),
     accountFilter: expenseAccountOf(query),
     providerFilter: expenseProviderOf(query),
     setSort,
+    setType,
+    setHasReceipt,
     setStatus,
     setCategory,
     setAccount,

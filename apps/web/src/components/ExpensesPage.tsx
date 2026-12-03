@@ -11,6 +11,13 @@ import {
   useExpenseDetail,
 } from "../lib/data/expenses";
 import { displayName } from "../lib/display-name";
+import {
+  canEditEntry,
+  canOpenEntryCreate,
+  canReadEntries,
+  canReadEntryHistory,
+  canRestoreEntryHistory,
+} from "../lib/entry-rules";
 import { expenseListLabels } from "../lib/expense-list-copy";
 import { useI18n } from "../lib/i18n";
 import { asExpenseId, type ExpenseId } from "../lib/list";
@@ -68,13 +75,13 @@ export default function ExpensesPage({
   );
   const detail = useExpenseDetail(selectedExpenseId ?? undefined);
   const selectedExpense = detail.expense ?? selectedRow;
+  const canCreate = canOpenEntryCreate(permissions);
   const canRecord = permissions.has("finance.payments.record");
   // Editing reads the fresh detail first, so it needs read as well as write.
   const canEdit =
-    permissions.has("finance.entries.write") &&
-    permissions.has("finance.entries.read");
-  const canReadHistory = permissions.has("finance.history.read");
-  const canRestore = permissions.has("finance.history.restore");
+    canReadEntries(permissions) && canEditEntry(permissions, selectedExpense);
+  const canReadHistory = canReadEntryHistory(permissions, selectedExpense);
+  const canRestore = canRestoreEntryHistory(permissions, selectedExpense);
   const cat = selectedExpense
     ? categories.find((c) => c.id === selectedExpense.categoryId)
     : undefined;
@@ -100,7 +107,7 @@ export default function ExpensesPage({
 
   // Warms the detail the row is about to open, so the edit pen and the ledger
   // are ready from the first frame. Same options as useExpenseDetail.
-  const canReadDetail = permissions.has("finance.entries.read");
+  const canReadDetail = canReadEntries(permissions);
   const prefetchExpense = useCallback(
     (expense: Expense) => {
       if (!canReadDetail) return;
@@ -126,11 +133,15 @@ export default function ExpensesPage({
     query,
     searchInput: expensesQuery.searchInput,
     setSearchInput: expensesQuery.setSearchInput,
+    typeFilter: expensesQuery.typeFilter,
+    hasReceiptFilter: expensesQuery.hasReceiptFilter,
     statusFilter: expensesQuery.statusFilter,
     categoryFilter: expensesQuery.categoryFilter,
     accountFilter: expensesQuery.accountFilter,
     providerFilter: expensesQuery.providerFilter,
     setSort: expensesQuery.setSort,
+    setType: expensesQuery.setType,
+    setHasReceipt: expensesQuery.setHasReceipt,
     setStatus: expensesQuery.setStatus,
     setCategory: expensesQuery.setCategory,
     setAccount: expensesQuery.setAccount,
@@ -142,11 +153,15 @@ export default function ExpensesPage({
     <>
       <AppListPage
         aria-label={t("expensesTitle")}
-        addAction={{
-          label: t("addExpense"),
-          icon: <Icon name="plus" className="size-5 shrink-0" />,
-          onClick: onOpenExpenseWizard,
-        }}
+        addAction={
+          canCreate
+            ? {
+                label: t("addExpense"),
+                icon: <Icon name="plus" className="size-5 shrink-0" />,
+                onClick: onOpenExpenseWizard,
+              }
+            : undefined
+        }
         {...listControls}
       >
         <ExpenseDirectory

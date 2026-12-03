@@ -85,4 +85,14 @@ describe("operation URL state", () => {
     );
     assert.equal(operationsForRole("admin", inventory).includes("waste"), true);
   });
+
+  it("allows staff to open entry wizard when granted M1 write or transfer permission", () => {
+    const finance = new Set(["finance"]);
+    const perms = new Set(["finance.transfers.record"]);
+    assert.deepEqual(operationsForRole("staff", finance, perms), ["expense"]);
+    assert.equal(
+      operationFromParam("expense", "staff", finance, perms),
+      "expense",
+    );
+  });
 });

@@ -6,6 +6,7 @@ import {
   Textarea,
   WheelDateTimePicker,
 } from "@manovaspace/ui/experimental";
+import { entryFieldVisibility } from "../../lib/entry-rules";
 import type {
   ExpenseEditErrors,
   ExpenseEditForm,
@@ -15,11 +16,17 @@ import type { Expense } from "../../lib/store";
 import Icon from "../Icon";
 import { OptionalWheelDatePicker } from "../OptionalWheelDatePicker";
 import { EntityPickerSheet } from "../wizards/EntityPicker";
+import { EntryEditExtraPickers } from "./EntryEditExtraPickers";
 import { ExpenseSiteField } from "./ExpenseSiteField";
 import type { ExpenseEditOptions } from "./use-expense-edit-options";
 
 /** The picker sheet open over the form, if any. */
-export type EditPicker = "category" | "account" | "provider";
+export type EditPicker =
+  | "category"
+  | "account"
+  | "toAccount"
+  | "provider"
+  | "person";
 
 export type ExpenseEditFieldsProps = {
   expense: Expense;
@@ -49,6 +56,11 @@ export function ExpenseEditFields({
 }: ExpenseEditFieldsProps) {
   const { locale, t, localizeDigits } = useI18n();
   const kitLocale = locale === "fa" ? "fa-IR" : "en-US";
+  const isTransfer = expense.type === "transfer";
+  const vis = entryFieldVisibility(
+    options.selectedCategory,
+    expense.type ?? "out",
+  );
 
   return (
     <>
@@ -69,7 +81,7 @@ export function ExpenseEditFields({
           />
         </Field>
 
-        {/* Amount and purchase date */}
+        {/* Amount and purchase/occurred date */}
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Field
             label={t("amount")}
@@ -110,75 +122,177 @@ export function ExpenseEditFields({
           </Field>
         </div>
 
-        {/* Category and account */}
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <Field
-            label={t("expenseCategory")}
-            htmlFor="expense-edit-category"
-            required
-            error={errors.categoryId ? t(errors.categoryId) : undefined}
-          >
-            <PickerTrigger
-              id="expense-edit-category"
-              size="touch"
-              icon={<Icon name="receipt" className="size-3" />}
-              label={options.category.labelOf(form.categoryId)}
-              placeholder={t("expenseCategory")}
-              changeLabel={t("change")}
-              aria-required="true"
-              onClick={() => onPickerChange("category")}
-            />
-          </Field>
-          <Field
-            label={t("expenseAccount")}
-            htmlFor="expense-edit-account"
-            required={expense.paid > 0}
-            hint={
-              expense.paid > 0 ? t("expenseEditAccountLockedHint") : undefined
-            }
-            error={errors.accountId ? t(errors.accountId) : undefined}
-          >
-            <PickerTrigger
-              id="expense-edit-account"
-              size="touch"
-              icon={<Icon name="user" className="size-3" />}
-              label={options.account.labelOf(form.accountId)}
-              placeholder={t("selectAccount")}
-              changeLabel={t("change")}
-              aria-required={expense.paid > 0 || undefined}
-              onClick={() => onPickerChange("account")}
-            />
-          </Field>
-        </div>
+        {isTransfer ? (
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <Field
+              label={t("entryFromAccount")}
+              htmlFor="expense-edit-account"
+              required
+              error={errors.accountId ? t(errors.accountId) : undefined}
+            >
+              <PickerTrigger
+                id="expense-edit-account"
+                size="touch"
+                icon={<Icon name="user" className="size-3" />}
+                label={options.account.labelOf(form.accountId)}
+                placeholder={t("selectAccount")}
+                changeLabel={t("change")}
+                aria-required="true"
+                onClick={() => onPickerChange("account")}
+              />
+            </Field>
+            <Field
+              label={t("entryToAccount")}
+              htmlFor="expense-edit-to-account"
+              required
+              error={
+                errors.toMoneyAccountId ? t(errors.toMoneyAccountId) : undefined
+              }
+            >
+              <PickerTrigger
+                id="expense-edit-to-account"
+                size="touch"
+                icon={<Icon name="user" className="size-3" />}
+                label={options.toAccount.labelOf(form.toMoneyAccountId ?? "")}
+                placeholder={t("selectAccount")}
+                changeLabel={t("change")}
+                aria-required="true"
+                onClick={() => onPickerChange("toAccount")}
+              />
+            </Field>
+          </div>
+        ) : (
+          <>
+            {/* Category and money account */}
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <Field
+                label={t("expenseCategory")}
+                htmlFor="expense-edit-category"
+                required
+                error={errors.categoryId ? t(errors.categoryId) : undefined}
+              >
+                <PickerTrigger
+                  id="expense-edit-category"
+                  size="touch"
+                  icon={<Icon name="receipt" className="size-3" />}
+                  label={options.category.labelOf(form.categoryId)}
+                  placeholder={t("expenseCategory")}
+                  changeLabel={t("change")}
+                  aria-required="true"
+                  onClick={() => onPickerChange("category")}
+                />
+              </Field>
+              <Field
+                label={t("expenseAccount")}
+                htmlFor="expense-edit-account"
+                required={expense.paid > 0}
+                hint={
+                  expense.paid > 0
+                    ? t("expenseEditAccountLockedHint")
+                    : undefined
+                }
+                error={errors.accountId ? t(errors.accountId) : undefined}
+              >
+                <PickerTrigger
+                  id="expense-edit-account"
+                  size="touch"
+                  icon={<Icon name="user" className="size-3" />}
+                  label={options.account.labelOf(form.accountId)}
+                  placeholder={t("selectAccount")}
+                  changeLabel={t("change")}
+                  aria-required={expense.paid > 0 || undefined}
+                  onClick={() => onPickerChange("account")}
+                />
+              </Field>
+            </div>
 
-        {/* Provider and due date */}
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <Field label={t("provider")} htmlFor="expense-edit-provider">
-            <PickerTrigger
-              id="expense-edit-provider"
-              size="touch"
-              icon={<Icon name="users" className="size-3" />}
-              label={options.provider.labelOf(form.providerId)}
-              placeholder={t("selectProvider")}
-              changeLabel={t("change")}
-              onClick={() => onPickerChange("provider")}
-            />
-          </Field>
-          <Field label={t("expenseDueDate")}>
-            <OptionalWheelDatePicker
-              placeholder={t("expenseDueDate")}
-              value={form.dueOn}
-              onChange={(day) => onFieldChange("dueOn", day)}
-            />
-          </Field>
-        </div>
+            {/* Counterparty and due date */}
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              {vis.counterparty !== "hidden" && (
+                <Field
+                  label={t("provider")}
+                  htmlFor="expense-edit-provider"
+                  required={vis.counterparty === "required"}
+                  error={errors.providerId ? t(errors.providerId) : undefined}
+                >
+                  <PickerTrigger
+                    id="expense-edit-provider"
+                    size="touch"
+                    icon={<Icon name="users" className="size-3" />}
+                    label={options.provider.labelOf(form.providerId)}
+                    placeholder={t("selectProvider")}
+                    changeLabel={t("change")}
+                    aria-required={vis.counterparty === "required" || undefined}
+                    onClick={() => onPickerChange("provider")}
+                  />
+                </Field>
+              )}
+              <Field label={t("expenseDueDate")}>
+                <OptionalWheelDatePicker
+                  placeholder={t("expenseDueDate")}
+                  value={form.dueOn}
+                  onChange={(day) => onFieldChange("dueOn", day)}
+                />
+              </Field>
+            </div>
 
-        {/* Site (shown only for multi-site organizations) */}
-        <ExpenseSiteField
-          id="expense-edit-site"
-          value={form.siteId}
-          onChange={(next) => onFieldChange("siteId", next)}
-        />
+            {/* Person */}
+            {vis.person !== "hidden" && (
+              <Field
+                label={t("entryPersonLabel")}
+                htmlFor="expense-edit-person"
+                required={vis.person === "required"}
+                error={
+                  errors.personPartyId ? t(errors.personPartyId) : undefined
+                }
+              >
+                <PickerTrigger
+                  id="expense-edit-person"
+                  size="touch"
+                  icon={<Icon name="user" className="size-3" />}
+                  label={options.person.labelOf(form.personPartyId ?? "")}
+                  placeholder={t("selectPerson")}
+                  changeLabel={t("change")}
+                  aria-required={vis.person === "required" || undefined}
+                  onClick={() => onPickerChange("person")}
+                />
+              </Field>
+            )}
+
+            {/* Period */}
+            {vis.period !== "hidden" && (
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <Field
+                  label={t("entryPeriodFrom")}
+                  required={vis.period === "required"}
+                  error={errors.periodFrom ? t(errors.periodFrom) : undefined}
+                >
+                  <OptionalWheelDatePicker
+                    placeholder={t("entryPeriodFrom")}
+                    value={form.periodFrom ?? ""}
+                    onChange={(day) => onFieldChange("periodFrom", day)}
+                  />
+                </Field>
+                <Field label={t("entryPeriodTo")}>
+                  <OptionalWheelDatePicker
+                    placeholder={t("entryPeriodTo")}
+                    value={form.periodTo ?? ""}
+                    onChange={(day) => onFieldChange("periodTo", day)}
+                  />
+                </Field>
+              </div>
+            )}
+
+            {/* Site (shown only for multi-site organizations) */}
+            {vis.site !== "hidden" && (
+              <ExpenseSiteField
+                id="expense-edit-site"
+                value={form.siteId}
+                onChange={(next) => onFieldChange("siteId", next)}
+              />
+            )}
+          </>
+        )}
 
         {/* Notes */}
         <Field
@@ -229,7 +343,9 @@ export function ExpenseEditFields({
           onFieldChange("accountId", id ?? "");
           onPickerChange(null);
         }}
-        noneOption={expense.paid > 0 ? undefined : { label: t("noAccount") }}
+        noneOption={
+          isTransfer || expense.paid > 0 ? undefined : { label: t("noAccount") }
+        }
       />
       <EntityPickerSheet
         open={picker === "provider"}
@@ -248,6 +364,13 @@ export function ExpenseEditFields({
           onPickerChange(null);
         }}
         noneOption={{ label: t("noProvider") }}
+      />
+      <EntryEditExtraPickers
+        picker={picker}
+        form={form}
+        options={options}
+        onPickerChange={onPickerChange}
+        onFieldChange={onFieldChange}
       />
     </>
   );

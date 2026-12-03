@@ -1,4 +1,5 @@
 import type { IconName } from "../components/Icon";
+import { canOpenEntryCreate } from "./entry-rules";
 import type { OperationAction, Role } from "./store";
 
 export const actionMeta: Record<
@@ -35,11 +36,16 @@ export const quickOperations: OperationAction[] = [
 export function operationsForRole(
   role: Role,
   modules?: ReadonlySet<string>,
+  permissions?: ReadonlySet<string>,
 ): OperationAction[] {
-  const actions: OperationAction[] =
+  const base: OperationAction[] =
     role === "staff"
       ? ["receive", "transfer", "consume", "waste"]
       : ["receive", "transfer", "consume", "waste", "adjust", "expense"];
+  const actions: OperationAction[] =
+    permissions && !base.includes("expense") && canOpenEntryCreate(permissions)
+      ? [...base, "expense"]
+      : base;
   if (!modules) return actions;
   return actions.filter((action) =>
     action === "expense" ? modules.has("finance") : modules.has("inventory"),
@@ -52,14 +58,15 @@ export function transactionHref(id: string): string {
   return `/inventory/history/${encodeURIComponent(id)}`;
 }
 
-// Staff never get the adjust or expense wizards, even when the URL asks for one.
+// Staff never get the adjust or expense wizards, unless M1 entry/transfer permissions grant it.
 export function operationFromParam(
   value: string | null,
   role: Role | undefined,
   modules?: ReadonlySet<string>,
+  permissions?: ReadonlySet<string>,
 ): OperationAction | null {
   if (!value) return null;
-  const allowed = role ? operationsForRole(role, modules) : [];
+  const allowed = role ? operationsForRole(role, modules, permissions) : [];
   return allowed.find((action) => action === value) ?? null;
 }
 

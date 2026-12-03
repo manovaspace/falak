@@ -13,6 +13,12 @@ const finance: ModuleManifest = {
       path: "/finance",
       labelKey: "overview",
       permission: "finance.entries.read",
+      extraPermissions: [
+        "finance.entries.read.own",
+        "finance.accounts.read",
+        "finance.categories.manage",
+        "parties.read",
+      ],
       icon: "home",
       pinned: 1,
     },
@@ -21,6 +27,7 @@ const finance: ModuleManifest = {
       path: "/finance/expenses",
       labelKey: "expenses",
       permission: "finance.entries.read",
+      extraPermissions: ["finance.entries.read.own"],
       icon: "receipt",
       pinned: 2,
     },
@@ -36,6 +43,7 @@ const finance: ModuleManifest = {
       path: "/finance/providers",
       labelKey: "providers",
       permission: "finance.entries.read",
+      extraPermissions: ["parties.read"],
       icon: "truck",
     },
     {

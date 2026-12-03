@@ -211,7 +211,7 @@ describe("touch targets below the lg breakpoint", () => {
   it("raises Expenses, Timeline, Profile controls, and filter chips to 44px", () => {
     const expenses = read("components/ExpensesPage.tsx");
     assert.ok(
-      expenses.includes("<AppListPage") && expenses.includes("addAction={{"),
+      expenses.includes("<AppListPage") && expenses.includes("addAction={"),
       "ExpensesPage add expense button is the AppListPage addAction",
     );
     assert.ok(
