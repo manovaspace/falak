@@ -5896,6 +5896,7 @@ components:
         last_reconciled_at: { type: [string, "null"], format: date-time }
         last_reconciled_diff_minor: { type: [integer, "null"], format: int64 }
         balance_minor_units: { type: integer, format: int64 }
+        balance_after_due_cheques_minor_units: { type: integer, format: int64, description: "Balance minus issued payment cheques in status delivered whose due_date is on or before today in Asia/Tehran" }
         expense_summary: { $ref: "#/components/schemas/MoneyAccountExpenseSummary" }
         is_active: { type: boolean }
         created_at: { type: string, format: date-time }
@@ -6365,6 +6366,7 @@ components:
       required: [money_account_id, method]
       properties:
         money_account_id: { type: string, format: uuid }
+        cheque_id: { type: [string, "null"], format: uuid }
         method: { $ref: "#/components/schemas/ClosedPaymentMethod" }
         paid_at: { type: [string, "null"], format: date-time }
         amount: { type: [string, "null"] }
@@ -6378,6 +6380,7 @@ components:
         id: { type: string, format: uuid }
         money_account_id: { type: [string, "null"], format: uuid }
         money_account_label: { type: [string, "null"] }
+        cheque_id: { type: [string, "null"], format: uuid }
         direction: { type: string, enum: [in, out] }
         allocated_minor_units: { type: string }
         payment_total_minor_units: { type: string }
@@ -6422,6 +6425,7 @@ components:
         direction: { type: string, enum: [in, out] }
         money_account_id: { type: [string, "null"], format: uuid }
         money_account_label: { type: [string, "null"] }
+        cheque_id: { type: [string, "null"], format: uuid }
         site_id: { type: [string, "null"], format: uuid }
         counterparty_party_id: { type: [string, "null"], format: uuid }
         counterparty_name: { type: [string, "null"] }
@@ -6456,7 +6460,8 @@ components:
       required: [direction, money_account_id, amount, method]
       properties:
         direction: { type: string, enum: [in, out] }
-        money_account_id: { type: string, format: uuid }
+        money_account_id: { type: [string, "null"], format: uuid }
+        cheque_id: { type: [string, "null"], format: uuid }
         amount: { type: string }
         paid_at: { type: [string, "null"], format: date-time }
         method: { $ref: "#/components/schemas/ClosedPaymentMethod" }
@@ -8761,6 +8766,7 @@ components:
         cheque_book_id: { type: [string, "null"], format: uuid }
         money_account_id: { type: [string, "null"], format: uuid }
         money_account_label: { type: [string, "null"] }
+        cheque_id: { type: [string, "null"], format: uuid }
         site_id: { type: [string, "null"], format: uuid }
         drawer_party_id: { type: [string, "null"], format: uuid }
         drawer_party_name: { type: [string, "null"] }

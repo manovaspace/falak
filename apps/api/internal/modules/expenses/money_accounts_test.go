@@ -178,3 +178,33 @@ func TestMaskMoneyAccount(t *testing.T) {
 		t.Fatalf("nil identifiers unexpectedly non-nil: %+v", nilMasked)
 	}
 }
+
+func TestDeriveBalanceAfterDueCheques(t *testing.T) {
+	today := "2026-12-03"
+	balance := int64(100_000_000)
+	cheques := []DueChequeExposure{
+		// Due yesterday, delivered issued payment -> included (-10M)
+		{Direction: ChequeDirectionIssued, Purpose: ChequePurposePayment, Status: ChequeStatusDelivered, DueDate: "2026-12-02", AmountMinorUnits: 10_000_000},
+		// Due today, delivered issued payment -> included (-5M)
+		{Direction: ChequeDirectionIssued, Purpose: ChequePurposePayment, Status: ChequeStatusDelivered, DueDate: "2026-12-03", AmountMinorUnits: 5_000_000},
+		// Due tomorrow, delivered issued payment -> excluded
+		{Direction: ChequeDirectionIssued, Purpose: ChequePurposePayment, Status: ChequeStatusDelivered, DueDate: "2026-12-04", AmountMinorUnits: 20_000_000},
+		// Registered (not delivered) due yesterday -> excluded
+		{Direction: ChequeDirectionIssued, Purpose: ChequePurposePayment, Status: ChequeStatusRegistered, DueDate: "2026-12-02", AmountMinorUnits: 7_000_000},
+		// Cleared due yesterday -> excluded (already in balance)
+		{Direction: ChequeDirectionIssued, Purpose: ChequePurposePayment, Status: ChequeStatusCleared, DueDate: "2026-12-02", AmountMinorUnits: 12_000_000},
+		// Bounced / returned / cancelled -> excluded
+		{Direction: ChequeDirectionIssued, Purpose: ChequePurposePayment, Status: ChequeStatusBounced, DueDate: "2026-12-02", AmountMinorUnits: 3_000_000},
+		{Direction: ChequeDirectionIssued, Purpose: ChequePurposePayment, Status: ChequeStatusReturned, DueDate: "2026-12-02", AmountMinorUnits: 4_000_000},
+		// Received cheque due yesterday -> excluded
+		{Direction: ChequeDirectionReceived, Purpose: ChequePurposePayment, Status: ChequeStatusDeposited, DueDate: "2026-12-02", AmountMinorUnits: 8_000_000},
+		// Guarantee cheque due yesterday -> excluded
+		{Direction: ChequeDirectionIssued, Purpose: ChequePurposeGuarantee, Status: ChequeStatusDelivered, DueDate: "2026-12-02", AmountMinorUnits: 9_000_000},
+	}
+
+	got := DeriveBalanceAfterDueCheques(balance, cheques, today)
+	want := int64(85_000_000) // 100M - 10M - 5M
+	if got != want {
+		t.Fatalf("DeriveBalanceAfterDueCheques = %d, want %d", got, want)
+	}
+}

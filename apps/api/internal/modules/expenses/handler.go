@@ -833,6 +833,22 @@ func paymentError(err error, fallback string) error {
 		return apierr.New(fiber.StatusNotFound, apierr.MoneyAccountNotFound, err.Error())
 	case errors.Is(err, ErrMoneyAccountInactive):
 		return apierr.New(fiber.StatusBadRequest, apierr.AccountUnavailable, err.Error())
+	case errors.Is(err, ErrChequeNotFound):
+		return apierr.New(fiber.StatusNotFound, apierr.ChequeNotFound, err.Error())
+	case errors.Is(err, ErrChequeInvalidPurpose):
+		return apierr.New(fiber.StatusBadRequest, apierr.ChequeInvalidPurpose, err.Error())
+	case errors.Is(err, ErrChequePaymentRequiresChequeMethod):
+		return apierr.New(fiber.StatusBadRequest, apierr.PaymentInvalidMethod, err.Error())
+	case errors.Is(err, ErrChequePaymentDirectionMismatch):
+		return apierr.New(fiber.StatusBadRequest, apierr.PaymentInvalidDirection, err.Error())
+	case errors.Is(err, ErrChequePaymentAmountMismatch):
+		return apierr.New(fiber.StatusBadRequest, apierr.InvalidAmount, err.Error())
+	case errors.Is(err, ErrChequePaymentAccountMismatch):
+		return apierr.New(fiber.StatusBadRequest, apierr.InvalidBody, err.Error())
+	case errors.Is(err, ErrChequePaymentNotAllowed):
+		return apierr.New(fiber.StatusConflict, apierr.ChequeInvalidTransition, err.Error())
+	case errors.Is(err, ErrChequeAlreadyLinkedToPayment):
+		return apierr.New(fiber.StatusConflict, apierr.Conflict, err.Error())
 	case errors.Is(err, ErrIdempotencyKeyConflict):
 		return apierr.New(fiber.StatusConflict, apierr.PaymentIdempotencyKeyConflict, err.Error())
 	case errors.Is(err, errInvalidExpenseID):

@@ -437,6 +437,7 @@ type Store interface {
 	ListCheques(ctx context.Context, filter ChequeListFilter) ([]Cheque, error)
 	TransitionCheque(ctx context.Context, input ChequeTransitionInput) (Cheque, error)
 	ListChequeEvents(ctx context.Context, chequeID uuid.UUID) ([]ChequeEvent, error)
+	ListIssuedDeliveredChequesForAccounts(ctx context.Context, accountIDs []uuid.UUID) (map[uuid.UUID][]DueChequeExposure, error)
 
 	// Cheque books and drafted leaves (M4 slice 2, #603).
 	CreateChequeBook(ctx context.Context, input ChequeBookCreateInput) (ChequeBook, error)
@@ -602,29 +603,30 @@ type MoneyAccountExpenseSummary struct {
 // MoneyAccount is a typed finance money account with site scoping, holder party
 // ownership, reconciliation metadata, and derived-balance readiness.
 type MoneyAccount struct {
-	ID                      string                      `json:"id"`
-	Kind                    MoneyAccountKind            `json:"kind"`
-	Label                   string                      `json:"label"`
-	Notes                   *string                     `json:"notes"`
-	SiteID                  *string                     `json:"site_id"`
-	SiteName                *string                     `json:"site_name"`
-	HolderPartyID           *string                     `json:"holder_party_id"`
-	HolderPartyName         *string                     `json:"holder_party_name"`
-	Currency                string                      `json:"currency"`
-	BankCode                *string                     `json:"bank_code"`
-	BankName                *string                     `json:"bank_name"`
-	AccountNumber           *string                     `json:"account_number"`
-	IBAN                    *string                     `json:"iban"`
-	CardNumber              *string                     `json:"card_number"`
-	IsTipBox                bool                        `json:"is_tip_box"`
-	LastReconciledAt        *time.Time                  `json:"last_reconciled_at"`
-	LastReconciledDiffMinor *int64                      `json:"last_reconciled_diff_minor"`
-	BalanceMinorUnits       int64                       `json:"balance_minor_units"`
-	ExpenseSummary          *MoneyAccountExpenseSummary `json:"expense_summary,omitempty"`
-	IsActive                bool                        `json:"is_active"`
-	CreatedAt               time.Time                   `json:"created_at"`
-	UpdatedAt               time.Time                   `json:"updated_at"`
-	AllowedActions          []string                    `json:"allowed_actions"`
+	ID                               string                      `json:"id"`
+	Kind                             MoneyAccountKind            `json:"kind"`
+	Label                            string                      `json:"label"`
+	Notes                            *string                     `json:"notes"`
+	SiteID                           *string                     `json:"site_id"`
+	SiteName                         *string                     `json:"site_name"`
+	HolderPartyID                    *string                     `json:"holder_party_id"`
+	HolderPartyName                  *string                     `json:"holder_party_name"`
+	Currency                         string                      `json:"currency"`
+	BankCode                         *string                     `json:"bank_code"`
+	BankName                         *string                     `json:"bank_name"`
+	AccountNumber                    *string                     `json:"account_number"`
+	IBAN                             *string                     `json:"iban"`
+	CardNumber                       *string                     `json:"card_number"`
+	IsTipBox                         bool                        `json:"is_tip_box"`
+	LastReconciledAt                 *time.Time                  `json:"last_reconciled_at"`
+	LastReconciledDiffMinor          *int64                      `json:"last_reconciled_diff_minor"`
+	BalanceMinorUnits                int64                       `json:"balance_minor_units"`
+	BalanceAfterDueChequesMinorUnits int64                       `json:"balance_after_due_cheques_minor_units"`
+	ExpenseSummary                   *MoneyAccountExpenseSummary `json:"expense_summary,omitempty"`
+	IsActive                         bool                        `json:"is_active"`
+	CreatedAt                        time.Time                   `json:"created_at"`
+	UpdatedAt                        time.Time                   `json:"updated_at"`
+	AllowedActions                   []string                    `json:"allowed_actions"`
 }
 
 // DefaultStaleReconciledDays is the default threshold (decisions item 17) for
@@ -766,6 +768,7 @@ type EntryPayment struct {
 	ID                     string      `json:"id"`
 	MoneyAccountID         *string     `json:"money_account_id"`
 	MoneyAccountLabel      *string     `json:"money_account_label,omitempty"`
+	ChequeID               *string     `json:"cheque_id"`
 	Direction              string      `json:"direction"`
 	AllocatedMinorUnits    string      `json:"allocated_minor_units"`
 	PaymentTotalMinorUnits string      `json:"payment_total_minor_units"`
@@ -790,6 +793,7 @@ type EntryPayment struct {
 type ImmediateEntryPaymentInput struct {
 	ID               uuid.UUID
 	MoneyAccountID   uuid.UUID
+	ChequeID         *uuid.UUID
 	SiteID           *uuid.UUID
 	EnteredAmount    string
 	AmountMinorUnits string
@@ -825,6 +829,7 @@ type FinancePayment struct {
 	Direction             string                    `json:"direction"`
 	MoneyAccountID        *string                   `json:"money_account_id"`
 	MoneyAccountLabel     *string                   `json:"money_account_label,omitempty"`
+	ChequeID              *string                   `json:"cheque_id"`
 	SiteID                *string                   `json:"site_id"`
 	CounterpartyPartyID   *string                   `json:"counterparty_party_id"`
 	CounterpartyName      *string                   `json:"counterparty_name,omitempty"`
@@ -853,7 +858,8 @@ type FinancePayment struct {
 type FinancePaymentCreateInput struct {
 	ID                  uuid.UUID
 	Direction           string
-	MoneyAccountID      uuid.UUID
+	MoneyAccountID      *uuid.UUID
+	ChequeID            *uuid.UUID
 	SiteID              *uuid.UUID
 	CounterpartyPartyID *uuid.UUID
 	PaymentDetailID     *uuid.UUID

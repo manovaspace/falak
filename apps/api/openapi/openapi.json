@@ -1137,6 +1137,13 @@
               "null"
             ]
           },
+          "cheque_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "created_at": {
             "format": "date-time",
             "type": "string"
@@ -4192,6 +4199,13 @@
             },
             "type": "array"
           },
+          "cheque_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "direction": {
             "enum": [
               "in",
@@ -6430,6 +6444,13 @@
           "amount_minor_units": {
             "type": "string"
           },
+          "cheque_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "counterparty_name": {
             "type": [
               "string",
@@ -6573,6 +6594,13 @@
           "amount": {
             "type": "string"
           },
+          "cheque_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "counterparty_party_id": {
             "format": "uuid",
             "type": [
@@ -6599,7 +6627,10 @@
           },
           "money_account_id": {
             "format": "uuid",
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "note": {
             "maxLength": 1000,
@@ -7164,6 +7195,13 @@
       "ImmediateEntryPaymentInput": {
         "properties": {
           "amount": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "cheque_id": {
+            "format": "uuid",
             "type": [
               "string",
               "null"
@@ -8355,6 +8393,11 @@
               "type": "string"
             },
             "type": "array"
+          },
+          "balance_after_due_cheques_minor_units": {
+            "description": "Balance minus issued payment cheques in status delivered whose due_date is on or before today in Asia/Tehran",
+            "format": "int64",
+            "type": "integer"
           },
           "balance_minor_units": {
             "format": "int64",

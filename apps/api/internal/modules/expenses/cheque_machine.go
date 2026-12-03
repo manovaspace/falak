@@ -347,3 +347,147 @@ func ReverseClearedCheque(in ReverseChequeInput) (ChequeTransitionSpecResult, er
 		Reason:     reason,
 	}, nil
 }
+
+// ChequeObligationEffect describes how a cheque transition affects the linked
+// bill or receivable obligation (Money §18.4).
+type ChequeObligationEffect string
+
+const (
+	ChequeObligationNone    ChequeObligationEffect = "none"
+	ChequeObligationSettled ChequeObligationEffect = "settled"
+	ChequeObligationReopens ChequeObligationEffect = "reopens"
+)
+
+// ChequeMoneyEffectInput holds the inputs to ChequeTransitionMoneyEffect.
+// FromStatus is nil for the initial creation transition (new -> drafted / new -> received).
+type ChequeMoneyEffectInput struct {
+	Direction      ChequeDirection
+	FromStatus     *ChequeStatus
+	ToStatus       ChequeStatus
+	HasReplacement bool
+}
+
+// ChequeMoneyEffect captures the exact Money §18.4 accounting effect of a
+// cheque creation or status transition.
+type ChequeMoneyEffect struct {
+	AccountDeltaSign        int
+	ChequesPayableDeltaSign int
+	ChequesInHandDeltaSign  int
+	ObligationEffect        ChequeObligationEffect
+	SupplierTransferSettled bool
+	VoidLinkedPayment       bool
+}
+
+// ChequeTransitionMoneyEffect computes the Money §18.4 money effect of an issued
+// or received payment cheque transition as a pure function.
+func ChequeTransitionMoneyEffect(in ChequeMoneyEffectInput) (ChequeMoneyEffect, error) {
+	if !ValidChequeDirection(in.Direction) {
+		return ChequeMoneyEffect{}, ErrChequeInvalidDirection
+	}
+	if !ValidChequeStatus(in.ToStatus) {
+		return ChequeMoneyEffect{}, ErrChequeInvalidStatus
+	}
+
+	if in.Direction == ChequeDirectionIssued {
+		return issuedChequeMoneyEffect(in.FromStatus, in.ToStatus, in.HasReplacement)
+	}
+	return receivedChequeMoneyEffect(in.FromStatus, in.ToStatus, in.HasReplacement)
+}
+
+func issuedChequeMoneyEffect(from *ChequeStatus, to ChequeStatus, hasReplacement bool) (ChequeMoneyEffect, error) {
+	if from == nil {
+		if to != ChequeStatusDrafted {
+			return ChequeMoneyEffect{}, ErrChequeInvalidTransition
+		}
+		return ChequeMoneyEffect{ObligationEffect: ChequeObligationNone}, nil
+	}
+	switch {
+	case *from == ChequeStatusDrafted && to == ChequeStatusRegistered:
+		return ChequeMoneyEffect{ObligationEffect: ChequeObligationNone}, nil
+	case *from == ChequeStatusRegistered && to == ChequeStatusDelivered:
+		return ChequeMoneyEffect{
+			ChequesPayableDeltaSign: 1,
+			ObligationEffect:        ChequeObligationSettled,
+		}, nil
+	case *from == ChequeStatusDelivered && to == ChequeStatusCleared:
+		return ChequeMoneyEffect{
+			AccountDeltaSign:        -1,
+			ChequesPayableDeltaSign: -1,
+			ObligationEffect:        ChequeObligationNone,
+		}, nil
+	case *from == ChequeStatusDelivered && to == ChequeStatusBounced:
+		return ChequeMoneyEffect{
+			ChequesPayableDeltaSign: -1,
+			ObligationEffect:        ChequeObligationReopens,
+		}, nil
+	case (*from == ChequeStatusDrafted || *from == ChequeStatusRegistered) && to == ChequeStatusCancelled:
+		return ChequeMoneyEffect{ObligationEffect: ChequeObligationNone}, nil
+	case (*from == ChequeStatusDelivered || *from == ChequeStatusBounced) && to == ChequeStatusReturned:
+		obEffect := ChequeObligationReopens
+		if hasReplacement {
+			obEffect = ChequeObligationNone
+		}
+		payableDelta := 0
+		if *from == ChequeStatusDelivered {
+			payableDelta = -1
+		}
+		return ChequeMoneyEffect{
+			ChequesPayableDeltaSign: payableDelta,
+			ObligationEffect:        obEffect,
+			VoidLinkedPayment:       true,
+		}, nil
+	default:
+		return ChequeMoneyEffect{}, ErrChequeInvalidTransition
+	}
+}
+
+func receivedChequeMoneyEffect(from *ChequeStatus, to ChequeStatus, hasReplacement bool) (ChequeMoneyEffect, error) {
+	if from == nil {
+		if to != ChequeStatusReceived {
+			return ChequeMoneyEffect{}, ErrChequeInvalidTransition
+		}
+		return ChequeMoneyEffect{
+			ChequesInHandDeltaSign: 1,
+			ObligationEffect:       ChequeObligationSettled,
+		}, nil
+	}
+	switch {
+	case *from == ChequeStatusReceived && to == ChequeStatusConfirmed:
+		return ChequeMoneyEffect{ObligationEffect: ChequeObligationNone}, nil
+	case *from == ChequeStatusConfirmed && to == ChequeStatusDeposited:
+		return ChequeMoneyEffect{ObligationEffect: ChequeObligationNone}, nil
+	case *from == ChequeStatusDeposited && to == ChequeStatusCleared:
+		return ChequeMoneyEffect{
+			AccountDeltaSign:       1,
+			ChequesInHandDeltaSign: -1,
+			ObligationEffect:       ChequeObligationNone,
+		}, nil
+	case *from == ChequeStatusDeposited && to == ChequeStatusBounced:
+		return ChequeMoneyEffect{
+			ChequesInHandDeltaSign: -1,
+			ObligationEffect:       ChequeObligationReopens,
+		}, nil
+	case *from == ChequeStatusConfirmed && to == ChequeStatusTransferred:
+		return ChequeMoneyEffect{
+			ChequesInHandDeltaSign:  -1,
+			ObligationEffect:        ChequeObligationNone,
+			SupplierTransferSettled: true,
+		}, nil
+	case (*from == ChequeStatusReceived || *from == ChequeStatusConfirmed || *from == ChequeStatusBounced) && to == ChequeStatusReturned:
+		obEffect := ChequeObligationReopens
+		if hasReplacement {
+			obEffect = ChequeObligationNone
+		}
+		inHandDelta := 0
+		if *from == ChequeStatusReceived || *from == ChequeStatusConfirmed {
+			inHandDelta = -1
+		}
+		return ChequeMoneyEffect{
+			ChequesInHandDeltaSign: inHandDelta,
+			ObligationEffect:       obEffect,
+			VoidLinkedPayment:      true,
+		}, nil
+	default:
+		return ChequeMoneyEffect{}, ErrChequeInvalidTransition
+	}
+}

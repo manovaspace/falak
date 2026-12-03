@@ -45,6 +45,14 @@ var (
 	ErrPaymentDirectionInvalid         = errors.New("direction must be in or out")
 	ErrPaymentClosedMethodInvalid      = errors.New("method must be a valid closed payment method")
 	ErrMoneyAccountInactive            = errors.New("money account is inactive")
+
+	// Cheque payment linkage errors (Money §18.3–18.4, manovaspace/falak#604).
+	ErrChequePaymentRequiresChequeMethod = errors.New("cheque_id requires payment method cheque")
+	ErrChequePaymentDirectionMismatch    = errors.New("payment direction does not match cheque direction")
+	ErrChequePaymentAmountMismatch       = errors.New("payment amount must match cheque amount_minor_units")
+	ErrChequePaymentAccountMismatch      = errors.New("payment money_account_id must match cheque money_account_id")
+	ErrChequePaymentNotAllowed           = errors.New("cheque status does not allow payment linkage")
+	ErrChequeAlreadyLinkedToPayment      = errors.New("cheque is already linked to an active payment")
 )
 
 // OverpaymentError reports a payment that would take the expense past its

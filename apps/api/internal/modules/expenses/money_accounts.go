@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"github.com/gofiber/fiber/v3"
@@ -67,6 +68,33 @@ func DeriveAccountBalance(ctx context.Context, reader AccountMovementReader, acc
 		return 0, err
 	}
 	return DeriveBalance(opening, movements), nil
+}
+
+// DueChequeExposure carries the cheque attributes needed to compute
+// balance_after_due_cheques_minor_units for a money account.
+type DueChequeExposure struct {
+	Direction        ChequeDirection
+	Purpose          ChequePurpose
+	Status           ChequeStatus
+	DueDate          string
+	AmountMinorUnits int64
+}
+
+// DeriveBalanceAfterDueCheques subtracts issued payment cheques in status
+// delivered whose due_date is on or before tehranToday (YYYY-MM-DD in Asia/Tehran)
+// from balance (Money §7, §18.3).
+func DeriveBalanceAfterDueCheques(balance int64, cheques []DueChequeExposure, tehranToday string) int64 {
+	after := balance
+	for _, ch := range cheques {
+		if ch.Direction != ChequeDirectionIssued || ch.Purpose != ChequePurposePayment || ch.Status != ChequeStatusDelivered {
+			continue
+		}
+		if ch.AmountMinorUnits <= 0 || ch.DueDate == "" || ch.DueDate > tehranToday {
+			continue
+		}
+		after -= ch.AmountMinorUnits
+	}
+	return after
 }
 
 // ValidMoneyAccountKind reports whether kind is one of the 7 closed account kinds.
@@ -264,6 +292,11 @@ func (h Handler) getMoneyAccount(c fiber.Ctx) error {
 		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to derive money account balance")
 	}
 	account.BalanceMinorUnits = bal
+	dueChequesByAcc, err := h.Store.ListIssuedDeliveredChequesForAccounts(c.Context(), []uuid.UUID{id})
+	if err != nil {
+		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to derive money account balance after due cheques")
+	}
+	account.BalanceAfterDueChequesMinorUnits = DeriveBalanceAfterDueCheques(bal, dueChequesByAcc[id], todayTehran(time.Now()))
 	scope, err := siteScopeFor(c, identity.PermFinanceAccountsRead)
 	if err != nil {
 		return err

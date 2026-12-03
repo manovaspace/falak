@@ -309,10 +309,12 @@ func (s *PostgresStore) InsertEntry(ctx context.Context, in EntryInsert) error {
 		if err := s.insertImmediateEntryPaymentTx(ctx, tx, orgID, in.ID, in.Type, counterpartyArg, *in.ImmediatePayment); err != nil {
 			return err
 		}
-		if err := s.trySelfCloseReconciliationsTx(ctx, tx, orgID, in.ImmediatePayment.MoneyAccountID, in.ImmediatePayment.PaidAt.UTC(), refs.Ref{
-			Module: "finance", Type: "entry", ID: in.ID, Version: 1,
-		}, in.UploaderSubject); err != nil {
-			return err
+		if in.ImmediatePayment.ChequeID == nil {
+			if err := s.trySelfCloseReconciliationsTx(ctx, tx, orgID, in.ImmediatePayment.MoneyAccountID, in.ImmediatePayment.PaidAt.UTC(), refs.Ref{
+				Module: "finance", Type: "entry", ID: in.ID, Version: 1,
+			}, in.UploaderSubject); err != nil {
+				return err
+			}
 		}
 	}
 	if _, err := s.snapshotRecordValuationsTx(ctx, tx, orgID, "entry", in.ID, in.AmountMinorUnits, in.OccurredAt, 1); err != nil {
@@ -639,14 +641,15 @@ func listAccountsMovementsTx(ctx context.Context, db sqlcgen.DBTX, orgID uuid.UU
 			}
 			payID := row.ID
 			result[row.AccountID.UUID] = append(result[row.AccountID.UUID], AccountMovement{
-				ID:          row.ID,
-				Kind:        kind,
-				AmountMinor: row.AmountMinor,
-				OccurredAt:  occurredAt,
-				EntryID:     entryIDPtr,
-				PaymentID:   &payID,
-				SiteID:      nullUUIDPtr(row.SiteID),
-				Title:       titlePtr,
+				ID:              row.ID,
+				Kind:            kind,
+				AmountMinor:     row.AmountMinor,
+				OccurredAt:      occurredAt,
+				EntryID:         entryIDPtr,
+				PaymentID:       &payID,
+				SiteID:          nullUUIDPtr(row.SiteID),
+				Title:           titlePtr,
+				UnclearedCheque: row.UnclearedCheque,
 			})
 		case "entry":
 			fromSite := nullUUIDPtr(row.FromAccountSiteID)
@@ -1095,6 +1098,29 @@ func (s *PostgresStore) insertImmediateEntryPaymentTx(
 	if err := s.isPeriodClosed(ctx, orgID, in.PaidAt); err != nil {
 		return err
 	}
+	if in.ChequeID != nil && in.Method != PaymentMethodCheque {
+		return ErrChequePaymentRequiresChequeMethod
+	}
+	effectiveAccountID := in.MoneyAccountID
+	effectiveSiteID := in.SiteID
+	if in.ChequeID != nil {
+		amountMinor, parseErr := strconv.ParseInt(strings.TrimSpace(in.AmountMinorUnits), 10, 64)
+		if parseErr != nil || amountMinor <= 0 {
+			return errPaymentAmount
+		}
+		accPtr, chequeSiteID, _, chErr := validateAndLockChequeForPaymentTx(
+			ctx, tx, orgID, *in.ChequeID, direction, &in.MoneyAccountID, amountMinor,
+		)
+		if chErr != nil {
+			return chErr
+		}
+		if accPtr != nil {
+			effectiveAccountID = *accPtr
+		}
+		if effectiveSiteID == nil && chequeSiteID != nil {
+			effectiveSiteID = chequeSiteID
+		}
+	}
 	paymentID := in.ID
 	if paymentID == uuid.Nil {
 		paymentID = uuid.New()
@@ -1105,23 +1131,26 @@ func (s *PostgresStore) insertImmediateEntryPaymentTx(
 	}
 	reqHash := strings.TrimSpace(in.RequestHash)
 	if reqHash == "" {
-		reqHash = financePaymentRequestHash(direction, in.MoneyAccountID.String(), in.AmountMinorUnits, in.Method, "", "", entryID.String()+":"+in.AmountMinorUnits)
+		reqHash = financePaymentRequestHashWithCheque(direction, effectiveAccountID.String(), in.AmountMinorUnits, in.Method, "", "", entryID.String()+":"+in.AmountMinorUnits, derefUUIDString(in.ChequeID))
 	}
 	_, err := tx.ExecContext(ctx, `INSERT INTO expenses.payments(
-		id, org_id, direction, money_account_id, counterparty_party_id, site_id,
+		id, org_id, direction, money_account_id, cheque_id, counterparty_party_id, site_id,
 		entered_amount, amount_minor_units, paid_at, method, reference, note,
 		recorded_by_subject, idempotency_key, request_hash
 	) VALUES (
-		$1, $2, $3, $4, $5, $6,
-		$7, $8, $9, $10, $11, $12,
-		$13, $14, $15
+		$1, $2, $3, $4, $5, $6, $7,
+		$8, $9, $10, $11, $12, $13,
+		$14, $15, $16
 	)`,
-		paymentID, orgID, direction, in.MoneyAccountID, counterpartyArg, optionalUUIDArg(in.SiteID),
+		paymentID, orgID, direction, effectiveAccountID, optionalUUIDArg(in.ChequeID), counterpartyArg, optionalUUIDArg(effectiveSiteID),
 		in.EnteredAmount, in.AmountMinorUnits, in.PaidAt.UTC(), in.Method,
 		nullString(in.Reference), nullString(in.Note),
 		in.ActorSubject, idemKey, reqHash,
 	)
 	if err != nil {
+		if isChequePaymentUniqueViolation(err) {
+			return ErrChequeAlreadyLinkedToPayment
+		}
 		if isUniqueViolation(err) {
 			return ErrIdempotencyKeyConflict
 		}
@@ -1167,7 +1196,7 @@ func emitPaymentCreatedOutboxTx(ctx context.Context, tx *sql.Tx, orgID uuid.UUID
 
 func loadEntryPayments(ctx context.Context, db sqlcgen.DBTX, orgID uuid.UUID, entryID string) ([]EntryPayment, error) {
 	rows, err := db.QueryContext(ctx, `SELECT
-		p.id::text, p.money_account_id::text, `+moneyAccountDisplayExpr+`, p.site_id::text, p.direction,
+		p.id::text, p.money_account_id::text, `+moneyAccountDisplayExpr+`, p.cheque_id::text, p.site_id::text, p.direction,
 		pa.amount_minor_units::text, p.amount_minor_units::text, p.entered_amount::text,
 		p.paid_at, p.recorded_at, p.method, p.reference, p.note,
 		p.recorded_by_subject, p.voided_at, p.voided_by_subject, p.void_reason
@@ -1186,6 +1215,7 @@ func loadEntryPayments(ctx context.Context, db sqlcgen.DBTX, orgID uuid.UUID, en
 			p        EntryPayment
 			accID    sql.NullString
 			accLabel sql.NullString
+			chequeID sql.NullString
 			siteID   sql.NullString
 			ref      sql.NullString
 			note     sql.NullString
@@ -1194,7 +1224,7 @@ func loadEntryPayments(ctx context.Context, db sqlcgen.DBTX, orgID uuid.UUID, en
 			voidWhy  sql.NullString
 		)
 		if err := rows.Scan(
-			&p.ID, &accID, &accLabel, &siteID, &p.Direction,
+			&p.ID, &accID, &accLabel, &chequeID, &siteID, &p.Direction,
 			&p.AllocatedMinorUnits, &p.PaymentTotalMinorUnits, &p.EnteredAmount,
 			&p.PaidAt, &p.RecordedAt, &p.Method, &ref, &note,
 			&p.RecordedBySubject, &voidedAt, &voidBy, &voidWhy,
@@ -1205,6 +1235,7 @@ func loadEntryPayments(ctx context.Context, db sqlcgen.DBTX, orgID uuid.UUID, en
 		p.RecordedAt = p.RecordedAt.UTC()
 		p.MoneyAccountID = nullStrPtr(accID)
 		p.MoneyAccountLabel = nullStrPtr(accLabel)
+		p.ChequeID = nullStrPtr(chequeID)
 		p.siteID = nullStrPtr(siteID)
 		p.Reference = nullStrPtr(ref)
 		p.Note = nullStrPtr(note)

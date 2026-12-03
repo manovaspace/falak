@@ -277,7 +277,13 @@ LEFT JOIN LATERAL (
   SELECT COALESCE(SUM(pa.amount_minor_units), 0) AS paid
   FROM expenses.payment_allocations pa
   JOIN expenses.payments p ON p.org_id=pa.org_id AND p.id=pa.payment_id
+  LEFT JOIN expenses.cheques ch ON ch.org_id=p.org_id AND ch.id=p.cheque_id
   WHERE pa.org_id=r.org_id AND pa.entry_id=r.id AND p.voided_at IS NULL
+    AND (
+      p.cheque_id IS NULL
+      OR (p.direction = 'out' AND ((ch.direction = 'issued' AND ch.status IN ('delivered', 'cleared')) OR (ch.direction = 'received' AND ch.status = 'transferred')))
+      OR (p.direction = 'in' AND ch.direction = 'received' AND ch.status IN ('received', 'confirmed', 'deposited', 'cleared', 'transferred'))
+    )
 ) s ON TRUE
 WHERE r.org_id=$1 AND r.account_id=$2 AND r.type='out' AND r.record_status='posted'
   AND (NOT sqlc.arg(restrict_sites)::boolean OR r.site_id = ANY(string_to_array(NULLIF(sqlc.arg(allowed_sites_csv)::text, ''), ',')::uuid[]))
@@ -295,7 +301,13 @@ LEFT JOIN LATERAL (
   SELECT COALESCE(SUM(pa.amount_minor_units), 0) AS paid
   FROM expenses.payment_allocations pa
   JOIN expenses.payments p ON p.org_id=pa.org_id AND p.id=pa.payment_id
+  LEFT JOIN expenses.cheques ch ON ch.org_id=p.org_id AND ch.id=p.cheque_id
   WHERE pa.org_id=r.org_id AND pa.entry_id=r.id AND p.voided_at IS NULL
+    AND (
+      p.cheque_id IS NULL
+      OR (p.direction = 'out' AND ((ch.direction = 'issued' AND ch.status IN ('delivered', 'cleared')) OR (ch.direction = 'received' AND ch.status = 'transferred')))
+      OR (p.direction = 'in' AND ch.direction = 'received' AND ch.status IN ('received', 'confirmed', 'deposited', 'cleared', 'transferred'))
+    )
 ) s ON TRUE
 WHERE r.org_id=$1 AND r.provider_id=$2 AND r.type='out' AND r.record_status='posted'
   AND (NOT sqlc.arg(restrict_sites)::boolean OR r.site_id = ANY(string_to_array(NULLIF(sqlc.arg(allowed_sites_csv)::text, ''), ',')::uuid[]))
@@ -317,7 +329,8 @@ SELECT 'entry'::text AS source,
        fa.site_id AS from_account_site_id,
        ta.site_id AS to_account_site_id,
        e.id AS ref_entry_id,
-       COALESCE(e.title, '')::text AS title
+       COALESCE(e.title, '')::text AS title,
+       false AS uncleared_cheque
 FROM expenses.expenses e
 LEFT JOIN expenses.accounts fa ON fa.org_id=e.org_id AND fa.id=e.account_id
 LEFT JOIN expenses.accounts ta ON ta.org_id=e.org_id AND ta.id=e.to_money_account_id
@@ -330,16 +343,21 @@ UNION ALL
 SELECT 'payment'::text AS source,
        p.id,
        p.direction AS type,
-       p.money_account_id AS account_id,
+       COALESCE(ch.money_account_id, p.money_account_id)::uuid AS account_id,
        NULL::uuid AS to_money_account_id,
        p.amount_minor_units::bigint AS amount_minor,
-       p.paid_at AS occurred_at,
+       CASE
+         WHEN ch.id IS NOT NULL AND ch.status = 'cleared' THEN ch.status_at
+         ELSE p.paid_at
+       END AS occurred_at,
        p.site_id,
        NULL::uuid AS from_account_site_id,
        NULL::uuid AS to_account_site_id,
        COALESCE(alloc.single_entry_id, '00000000-0000-0000-0000-000000000000'::uuid) AS ref_entry_id,
-       COALESCE(NULLIF(alloc.single_entry_title, ''), NULLIF(p.note, ''), NULLIF(p.reference, ''), '')::text AS title
+       COALESCE(NULLIF(alloc.single_entry_title, ''), NULLIF(p.note, ''), NULLIF(p.reference, ''), '')::text AS title,
+       (ch.id IS NOT NULL AND ch.status <> 'cleared')::boolean AS uncleared_cheque
 FROM expenses.payments p
+LEFT JOIN expenses.cheques ch ON ch.org_id = p.org_id AND ch.id = p.cheque_id
 LEFT JOIN LATERAL (
   SELECT
     CASE WHEN COUNT(*) = 1 THEN MAX(pa.entry_id::text)::uuid ELSE NULL::uuid END AS single_entry_id,
@@ -350,7 +368,23 @@ LEFT JOIN LATERAL (
 ) alloc ON TRUE
 WHERE p.org_id=$1
   AND p.voided_at IS NULL
-  AND p.money_account_id = ANY(string_to_array(NULLIF(sqlc.arg(account_ids_csv)::text, ''), ',')::uuid[]);
+  AND COALESCE(ch.money_account_id, p.money_account_id) = ANY(string_to_array(NULLIF(sqlc.arg(account_ids_csv)::text, ''), ',')::uuid[]);
+
+-- name: ListIssuedDeliveredChequesForAccounts :many
+SELECT
+  ch.money_account_id,
+  ch.direction,
+  ch.purpose,
+  ch.status,
+  ch.due_date::text AS due_date,
+  ch.amount_minor_units
+FROM expenses.cheques ch
+WHERE ch.org_id = $1
+  AND ch.direction = 'issued'
+  AND ch.purpose = 'payment'
+  AND ch.status = 'delivered'
+  AND ch.money_account_id IS NOT NULL
+  AND ch.money_account_id = ANY(string_to_array(NULLIF(sqlc.arg(account_ids_csv)::text, ''), ',')::uuid[]);
 
 -- name: ListPersonalMoneyAccounts :many
 SELECT id, holder_party_id

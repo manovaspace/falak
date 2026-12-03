@@ -11,11 +11,125 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/manovaspace/falak/apps/api/internal/platform/database"
 	"github.com/manovaspace/falak/apps/api/internal/platform/outbox"
 	"github.com/manovaspace/falak/apps/api/internal/platform/refs"
 	"github.com/manovaspace/orbit-auth/tenancy"
 )
+
+const settledPaymentChequeCondition = `(
+	p.cheque_id IS NULL
+	OR EXISTS (
+		SELECT 1 FROM expenses.cheques ch
+		WHERE ch.org_id = p.org_id AND ch.id = p.cheque_id
+		  AND (
+			(p.direction = 'out' AND ((ch.direction = 'issued' AND ch.status IN ('delivered', 'cleared')) OR (ch.direction = 'received' AND ch.status = 'transferred')))
+			OR (p.direction = 'in' AND ch.direction = 'received' AND ch.status IN ('received', 'confirmed', 'deposited', 'cleared', 'transferred'))
+		  )
+	)
+)`
+
+const committedPaymentChequeCondition = `(
+	p.cheque_id IS NULL
+	OR EXISTS (
+		SELECT 1 FROM expenses.cheques ch
+		WHERE ch.org_id = p.org_id AND ch.id = p.cheque_id
+		  AND (
+			(p.direction = 'out' AND ((ch.direction = 'issued' AND ch.status IN ('drafted', 'registered', 'delivered', 'cleared')) OR (ch.direction = 'received' AND ch.status = 'transferred')))
+			OR (p.direction = 'in' AND ch.direction = 'received' AND ch.status IN ('received', 'confirmed', 'deposited', 'cleared', 'transferred'))
+		  )
+	)
+)`
+
+func isChequePaymentUniqueViolation(err error) bool {
+	var pgErr *pgconn.PgError
+	return errors.As(err, &pgErr) && pgErr.Code == "23505" && pgErr.ConstraintName == "payments_org_cheque_direction_active_uq"
+}
+
+func validateAndLockChequeForPaymentTx(
+	ctx context.Context,
+	tx *sql.Tx,
+	orgID uuid.UUID,
+	chequeID uuid.UUID,
+	direction string,
+	moneyAccountID *uuid.UUID,
+	amountMinor int64,
+) (effectiveAccountID *uuid.UUID, siteID *uuid.UUID, isCleared bool, err error) {
+	var (
+		chDirection string
+		chPurpose   string
+		chAccID     uuid.NullUUID
+		chSiteID    uuid.NullUUID
+		chAmount    int64
+		chStatus    string
+	)
+	err = tx.QueryRowContext(ctx, `SELECT
+		ch.direction, ch.purpose, ch.money_account_id, ma.site_id, ch.amount_minor_units, ch.status
+		FROM expenses.cheques ch
+		LEFT JOIN expenses.accounts ma ON ma.org_id = ch.org_id AND ma.id = ch.money_account_id
+		WHERE ch.org_id = $1 AND ch.id = $2
+		FOR UPDATE OF ch`, orgID, chequeID).Scan(
+		&chDirection, &chPurpose, &chAccID, &chSiteID, &chAmount, &chStatus,
+	)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil, false, ErrChequeNotFound
+	}
+	if err != nil {
+		return nil, nil, false, err
+	}
+	if chPurpose != string(ChequePurposePayment) {
+		return nil, nil, false, ErrChequeInvalidPurpose
+	}
+	switch ChequeStatus(chStatus) {
+	case ChequeStatusCancelled, ChequeStatusBounced, ChequeStatusReturned:
+		return nil, nil, false, ErrChequePaymentNotAllowed
+	}
+	if chDirection == string(ChequeDirectionIssued) {
+		if direction != EntryTypeOut {
+			return nil, nil, false, ErrChequePaymentDirectionMismatch
+		}
+	} else {
+		if chStatus == string(ChequeStatusTransferred) {
+			if direction != EntryTypeOut {
+				return nil, nil, false, ErrChequePaymentDirectionMismatch
+			}
+		} else if direction != EntryTypeIn {
+			return nil, nil, false, ErrChequePaymentDirectionMismatch
+		}
+	}
+	if chAmount <= 0 || chAmount != amountMinor {
+		return nil, nil, false, ErrChequePaymentAmountMismatch
+	}
+
+	effectiveAccountID = moneyAccountID
+	if chDirection != string(ChequeDirectionReceived) || chStatus != string(ChequeStatusTransferred) {
+		if chAccID.Valid {
+			if moneyAccountID != nil && *moneyAccountID != chAccID.UUID {
+				return nil, nil, false, ErrChequePaymentAccountMismatch
+			}
+			id := chAccID.UUID
+			effectiveAccountID = &id
+			if chSiteID.Valid {
+				s := chSiteID.UUID
+				siteID = &s
+			}
+		}
+	}
+
+	var alreadyLinked bool
+	if err := tx.QueryRowContext(ctx, `SELECT EXISTS(
+		SELECT 1 FROM expenses.payments
+		WHERE org_id = $1 AND cheque_id = $2 AND direction = $3 AND voided_at IS NULL
+	)`, orgID, chequeID, direction).Scan(&alreadyLinked); err != nil {
+		return nil, nil, false, err
+	}
+	if alreadyLinked {
+		return nil, nil, false, ErrChequeAlreadyLinkedToPayment
+	}
+
+	return effectiveAccountID, siteID, chStatus == string(ChequeStatusCleared), nil
+}
 
 func (s *PostgresStore) ListOpenEntriesForCounterparty(
 	ctx context.Context,
@@ -32,8 +146,13 @@ func (s *PostgresStore) ListOpenEntriesForCounterparty(
 		r.id, r.title, c.name_fa, c.name_en, r.due_on, r.purchase_at,
 		r.amount_minor_units::bigint, (r.amount_minor_units - COALESCE(pay.paid,0))::bigint
 		FROM expenses.expenses r
-		LEFT JOIN expenses.expense_categories c ON c.org_id=r.org_id AND c.id=r.category_id`+
-		expensePaidLateral+where+`
+		LEFT JOIN expenses.expense_categories c ON c.org_id=r.org_id AND c.id=r.category_id
+		LEFT JOIN LATERAL (
+			SELECT COALESCE(SUM(pa.amount_minor_units),0) AS paid
+			FROM expenses.payment_allocations pa
+			JOIN expenses.payments p ON p.org_id=pa.org_id AND p.id=pa.payment_id
+			WHERE pa.org_id=r.org_id AND pa.entry_id=r.id AND p.voided_at IS NULL AND `+settledPaymentChequeCondition+`
+		) pay ON TRUE`+where+`
 		ORDER BY COALESCE(r.due_on, (r.purchase_at AT TIME ZONE 'Asia/Tehran')::date) ASC, r.purchase_at ASC, r.id ASC`, args...)
 	if err != nil {
 		return nil, err
@@ -144,16 +263,37 @@ func (s *PostgresStore) CreateFinancePayment(ctx context.Context, input FinanceP
 	if err := s.isPeriodClosed(ctx, orgID, input.PaidAt); err != nil {
 		return FinancePayment{}, err
 	}
-	var isActive bool
-	err = tx.QueryRowContext(ctx, `SELECT is_active FROM expenses.accounts WHERE org_id=$1 AND id=$2`, orgID, input.MoneyAccountID).Scan(&isActive)
-	if errors.Is(err, sql.ErrNoRows) {
-		return FinancePayment{}, ErrMoneyAccountNotFound
+	if input.ChequeID != nil && input.Method != PaymentMethodCheque {
+		return FinancePayment{}, ErrChequePaymentRequiresChequeMethod
 	}
-	if err != nil {
-		return FinancePayment{}, err
+
+	effectiveAccountID := input.MoneyAccountID
+	effectiveSiteID := input.SiteID
+	chequeCleared := false
+	if input.ChequeID != nil {
+		var chequeSiteID *uuid.UUID
+		effectiveAccountID, chequeSiteID, chequeCleared, err = validateAndLockChequeForPaymentTx(
+			ctx, tx, orgID, *input.ChequeID, input.Direction, input.MoneyAccountID, amountMinor,
+		)
+		if err != nil {
+			return FinancePayment{}, err
+		}
+		if effectiveSiteID == nil && chequeSiteID != nil {
+			effectiveSiteID = chequeSiteID
+		}
 	}
-	if !isActive {
-		return FinancePayment{}, ErrMoneyAccountInactive
+	if effectiveAccountID != nil {
+		var isActive bool
+		err = tx.QueryRowContext(ctx, `SELECT is_active FROM expenses.accounts WHERE org_id=$1 AND id=$2`, orgID, *effectiveAccountID).Scan(&isActive)
+		if errors.Is(err, sql.ErrNoRows) {
+			return FinancePayment{}, ErrMoneyAccountNotFound
+		}
+		if err != nil {
+			return FinancePayment{}, err
+		}
+		if !isActive {
+			return FinancePayment{}, ErrMoneyAccountInactive
+		}
 	}
 
 	entries, err := loadAndLockAllocationEntriesTx(ctx, tx, orgID, allocationEntryIDs(input.Allocations))
@@ -174,16 +314,16 @@ func (s *PostgresStore) CreateFinancePayment(ctx context.Context, input FinanceP
 	}
 	var insertedID uuid.UUID
 	err = tx.QueryRowContext(ctx, `INSERT INTO expenses.payments(
-		id, org_id, direction, money_account_id, entered_amount, amount_minor_units,
+		id, org_id, direction, money_account_id, cheque_id, entered_amount, amount_minor_units,
 		paid_at, method, counterparty_party_id, payment_detail_id, site_id,
 		reference, note, recorded_by_subject, idempotency_key, request_hash
 	) VALUES (
-		$1, $2, $3, $4, $5, $6,
-		$7, $8, $9, $10, $11,
-		$12, $13, $14, $15, $16
+		$1, $2, $3, $4, $5, $6, $7,
+		$8, $9, $10, $11, $12,
+		$13, $14, $15, $16, $17
 	) ON CONFLICT (org_id, idempotency_key) DO NOTHING RETURNING id`,
-		paymentID, orgID, input.Direction, input.MoneyAccountID, input.EnteredAmount, input.AmountMinorUnits,
-		input.PaidAt.UTC(), input.Method, optionalUUIDArg(input.CounterpartyPartyID), optionalUUIDArg(input.PaymentDetailID), optionalUUIDArg(input.SiteID),
+		paymentID, orgID, input.Direction, optionalUUIDArg(effectiveAccountID), optionalUUIDArg(input.ChequeID), input.EnteredAmount, input.AmountMinorUnits,
+		input.PaidAt.UTC(), input.Method, optionalUUIDArg(input.CounterpartyPartyID), optionalUUIDArg(input.PaymentDetailID), optionalUUIDArg(effectiveSiteID),
 		nullString(input.Reference), nullString(input.Note), input.ActorSubject, nullableKey(input.IdempotencyKey), input.RequestHash,
 	).Scan(&insertedID)
 	if errors.Is(err, sql.ErrNoRows) && strings.TrimSpace(input.IdempotencyKey) != "" {
@@ -202,6 +342,9 @@ func (s *PostgresStore) CreateFinancePayment(ctx context.Context, input FinanceP
 		return s.GetFinancePayment(ctx, winnerID)
 	}
 	if err != nil {
+		if isChequePaymentUniqueViolation(err) {
+			return FinancePayment{}, ErrChequeAlreadyLinkedToPayment
+		}
 		return FinancePayment{}, err
 	}
 
@@ -222,10 +365,12 @@ func (s *PostgresStore) CreateFinancePayment(ctx context.Context, input FinanceP
 	}); err != nil {
 		return FinancePayment{}, err
 	}
-	if err := s.trySelfCloseReconciliationsTx(ctx, tx, orgID, input.MoneyAccountID, input.PaidAt.UTC(), refs.Ref{
-		Module: "finance", Type: "payment", ID: insertedID, Version: 1,
-	}, input.ActorSubject); err != nil {
-		return FinancePayment{}, err
+	if effectiveAccountID != nil && (input.ChequeID == nil || chequeCleared) {
+		if err := s.trySelfCloseReconciliationsTx(ctx, tx, orgID, *effectiveAccountID, input.PaidAt.UTC(), refs.Ref{
+			Module: "finance", Type: "payment", ID: insertedID, Version: 1,
+		}, input.ActorSubject); err != nil {
+			return FinancePayment{}, err
+		}
 	}
 	if err := tx.Commit(); err != nil {
 		return FinancePayment{}, err
@@ -244,12 +389,13 @@ func (s *PostgresStore) AllocateFinancePayment(ctx context.Context, paymentID uu
 	var (
 		direction   string
 		cpID        uuid.NullUUID
+		chequeID    uuid.NullUUID
 		amountMinor int64
 		voidedAt    sql.NullTime
 	)
-	err = tx.QueryRowContext(ctx, `SELECT direction, counterparty_party_id, amount_minor_units::bigint, voided_at
+	err = tx.QueryRowContext(ctx, `SELECT direction, counterparty_party_id, cheque_id, amount_minor_units::bigint, voided_at
 		FROM expenses.payments WHERE org_id=$1 AND id=$2 FOR UPDATE`, orgID, paymentID).Scan(
-		&direction, &cpID, &amountMinor, &voidedAt,
+		&direction, &cpID, &chequeID, &amountMinor, &voidedAt,
 	)
 	if errors.Is(err, sql.ErrNoRows) {
 		return FinancePayment{}, ErrPaymentNotFound
@@ -259,6 +405,16 @@ func (s *PostgresStore) AllocateFinancePayment(ctx context.Context, paymentID uu
 	}
 	if voidedAt.Valid {
 		return FinancePayment{}, ErrPaymentAlreadyVoided
+	}
+	if chequeID.Valid {
+		var chStatus string
+		if err := tx.QueryRowContext(ctx, `SELECT status FROM expenses.cheques WHERE org_id=$1 AND id=$2`, orgID, chequeID.UUID).Scan(&chStatus); err != nil {
+			return FinancePayment{}, err
+		}
+		switch ChequeStatus(chStatus) {
+		case ChequeStatusCancelled, ChequeStatusBounced, ChequeStatusReturned:
+			return FinancePayment{}, ErrChequePaymentNotAllowed
+		}
 	}
 	var counterpartyPtr *uuid.UUID
 	if cpID.Valid {
@@ -405,7 +561,7 @@ func (s *PostgresStore) GetFinancePayment(ctx context.Context, paymentID uuid.UU
 
 const financePaymentSelect = `SELECT
 	p.id::text, p.direction, p.money_account_id::text, ` + moneyAccountDisplayExpr + `,
-	p.site_id::text, p.counterparty_party_id::text, p.payment_detail_id::text,
+	p.cheque_id::text, p.site_id::text, p.counterparty_party_id::text, p.payment_detail_id::text,
 	p.entered_amount::text, p.amount_minor_units::text,
 	p.paid_at, p.recorded_at, p.method, p.reference, p.note,
 	p.recorded_by_subject, p.voided_at, p.voided_by_subject, p.void_reason,
@@ -418,6 +574,7 @@ func scanFinancePayment(scanner interface{ Scan(...any) error }) (FinancePayment
 		item       FinancePayment
 		accID      sql.NullString
 		accLabel   sql.NullString
+		chequeID   sql.NullString
 		siteID     sql.NullString
 		cpID       sql.NullString
 		detailID   sql.NullString
@@ -429,7 +586,7 @@ func scanFinancePayment(scanner interface{ Scan(...any) error }) (FinancePayment
 	)
 	if err := scanner.Scan(
 		&item.ID, &item.Direction, &accID, &accLabel,
-		&siteID, &cpID, &detailID,
+		&chequeID, &siteID, &cpID, &detailID,
 		&item.EnteredAmount, &item.AmountMinorUnits,
 		&item.PaidAt, &item.RecordedAt, &item.Method, &ref, &note,
 		&item.RecordedBySubject, &voidedAt, &voidBy, &voidReason,
@@ -441,6 +598,7 @@ func scanFinancePayment(scanner interface{ Scan(...any) error }) (FinancePayment
 	item.RecordedAt = item.RecordedAt.UTC()
 	item.MoneyAccountID = nullStrPtr(accID)
 	item.MoneyAccountLabel = nullStrPtr(accLabel)
+	item.ChequeID = nullStrPtr(chequeID)
 	item.SiteID = nullStrPtr(siteID)
 	item.CounterpartyPartyID = nullStrPtr(cpID)
 	item.PaymentDetailID = nullStrPtr(detailID)
@@ -671,7 +829,7 @@ func loadAndLockAllocationEntriesTx(ctx context.Context, tx *sql.Tx, orgID uuid.
 	paidRows, err := tx.QueryContext(ctx, `SELECT pa.entry_id, COALESCE(SUM(pa.amount_minor_units),0)::bigint
 		FROM expenses.payment_allocations pa
 		JOIN expenses.payments p ON p.org_id=pa.org_id AND p.id=pa.payment_id
-		WHERE pa.org_id=$1 AND pa.entry_id = ANY($2::uuid[]) AND p.voided_at IS NULL
+		WHERE pa.org_id=$1 AND pa.entry_id = ANY($2::uuid[]) AND p.voided_at IS NULL AND `+committedPaymentChequeCondition+`
 		GROUP BY pa.entry_id`, orgID, entryIDs)
 	if err != nil {
 		return nil, err

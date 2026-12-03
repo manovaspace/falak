@@ -47,6 +47,13 @@ func financePaymentRequestHash(direction, moneyAccountID, amountMinorUnits, meth
 	return hashFields(direction, moneyAccountID, amountMinorUnits, method, counterpartyID, paymentDetailID, allocationsJSON)
 }
 
+func financePaymentRequestHashWithCheque(direction, moneyAccountID, amountMinorUnits, method, counterpartyID, paymentDetailID, allocationsJSON, chequeID string) string {
+	if chequeID == "" {
+		return financePaymentRequestHash(direction, moneyAccountID, amountMinorUnits, method, counterpartyID, paymentDetailID, allocationsJSON)
+	}
+	return hashFields(direction, moneyAccountID, amountMinorUnits, method, counterpartyID, paymentDetailID, allocationsJSON, chequeID)
+}
+
 // expenseHashFields is the body of one create request in plain values. Optional
 // text is passed as "" when absent, the file as its digest from fileDigest, and
 // the client-sent instants as their hashTime text or "" when the client sent none.
