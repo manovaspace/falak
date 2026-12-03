@@ -232,6 +232,13 @@ func (s *PostgresStore) isAccountInUseTx(ctx context.Context, tx *sql.Tx, orgID,
 	if inPayments {
 		return true, nil
 	}
+	var inCheques bool
+	if err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM expenses.cheques WHERE org_id=$1 AND money_account_id=$2)`, orgID, accountID).Scan(&inCheques); err != nil {
+		return false, err
+	}
+	if inCheques {
+		return true, nil
+	}
 	if s.accountUsage != nil {
 		return s.accountUsage.AccountInUseTx(ctx, tx, orgID, accountID)
 	}

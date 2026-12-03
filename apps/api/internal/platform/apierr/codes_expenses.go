@@ -81,6 +81,17 @@ const (
 	ProviderUnavailable                   Code = "provider_unavailable"
 	ValuationUnitNotFound                 Code = "valuation_unit_not_found"
 	ValuationRateInvalid                  Code = "valuation_rate_invalid"
+	ChequeNotFound                        Code = "cheque_not_found"
+	ChequeDuplicateSayadID                Code = "cheque_duplicate_sayad_id"
+	ChequeInvalidSayadID                  Code = "cheque_invalid_sayad_id"
+	ChequeSayadIDRequired                 Code = "cheque_sayad_id_required"
+	ChequeInvalidDirection                Code = "cheque_invalid_direction"
+	ChequeInvalidPurpose                  Code = "cheque_invalid_purpose"
+	ChequeInvalidStatus                   Code = "cheque_invalid_status"
+	ChequeInvalidTransition               Code = "cheque_invalid_transition"
+	ChequeInvalidTransitionKind           Code = "cheque_invalid_transition_kind"
+	ChequeInvalidDates                    Code = "cheque_invalid_dates"
+	ChequeOwnerRequired                   Code = "cheque_owner_required"
 )
 
 // expensesCodes holds codes owned by the expenses module.
@@ -163,4 +174,15 @@ var expensesCodes = []Code{
 	ProviderUnavailable,
 	ValuationUnitNotFound,
 	ValuationRateInvalid,
+	ChequeNotFound,
+	ChequeDuplicateSayadID,
+	ChequeInvalidSayadID,
+	ChequeSayadIDRequired,
+	ChequeInvalidDirection,
+	ChequeInvalidPurpose,
+	ChequeInvalidStatus,
+	ChequeInvalidTransition,
+	ChequeInvalidTransitionKind,
+	ChequeInvalidDates,
+	ChequeOwnerRequired,
 }

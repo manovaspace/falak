@@ -1715,6 +1715,110 @@ paths:
         "403": { $ref: "#/components/responses/ApiError", description: Forbidden or period closed }
         "404": { $ref: "#/components/responses/ApiError", description: Payment not found }
         "409": { $ref: "#/components/responses/ApiError", description: Payment already voided }
+  /api/v1/cheques:
+    get:
+      operationId: listCheques
+      summary: List payment cheques within site scope (requires finance.cheques.read)
+      parameters:
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PageSize"
+        - name: direction
+          in: query
+          schema: { $ref: "#/components/schemas/ChequeDirection" }
+        - name: status
+          in: query
+          schema: { $ref: "#/components/schemas/ChequeStatus" }
+        - name: money_account_id
+          in: query
+          schema: { type: string, format: uuid }
+        - name: due_from
+          in: query
+          schema: { type: string, format: date }
+        - name: due_to
+          in: query
+          schema: { type: string, format: date }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: Paged cheques
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ChequePage" }
+        "400": { $ref: "#/components/responses/ApiError", description: Invalid filter or pagination }
+        "403": { $ref: "#/components/responses/ApiError", description: Missing finance.cheques.read permission }
+    post:
+      operationId: createCheque
+      summary: Record an issued or received payment cheque (requires finance.cheques.write)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ChequeCreate" }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "201":
+          description: Created cheque
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Cheque" }
+        "400": { $ref: "#/components/responses/ApiError", description: Invalid cheque fields, Sayad ID, or dates }
+        "403": { $ref: "#/components/responses/ApiError", description: Missing finance.cheques.write permission on account site }
+        "404": { $ref: "#/components/responses/ApiError", description: Money account, party, or replaced cheque not found }
+        "409": { $ref: "#/components/responses/ApiError", description: Duplicate sayad_id in organization }
+  /api/v1/cheques/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: getCheque
+      summary: Get one payment cheque (requires finance.cheques.read)
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: Cheque detail
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Cheque" }
+        "400": { $ref: "#/components/responses/ApiError", description: Invalid cheque ID }
+        "403": { $ref: "#/components/responses/ApiError", description: Forbidden by site scope }
+        "404": { $ref: "#/components/responses/ApiError", description: Cheque not found }
+  /api/v1/cheques/{id}/transitions:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: transitionCheque
+      summary: Transition a cheque status by appending an immutable cheque event
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ChequeTransitionInput" }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: Updated cheque
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Cheque" }
+        "400": { $ref: "#/components/responses/ApiError", description: Invalid transition kind, Sayad ID, or missing required reason }
+        "403": { $ref: "#/components/responses/ApiError", description: Missing required transition permission or site scope }
+        "404": { $ref: "#/components/responses/ApiError", description: Cheque, money account, or party not found }
+        "409": { $ref: "#/components/responses/ApiError", description: Invalid status transition, duplicate sayad_id, or version conflict }
+  /api/v1/cheques/{id}/events:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: listChequeEvents
+      summary: List append-only lifecycle events for a cheque (requires finance.cheques.read)
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: Chronological cheque events
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ChequeEventList" }
+        "400": { $ref: "#/components/responses/ApiError", description: Invalid cheque ID }
+        "403": { $ref: "#/components/responses/ApiError", description: Forbidden by site scope }
+        "404": { $ref: "#/components/responses/ApiError", description: Cheque not found }
   /api/v1/expenses:
     get:
       operationId: listExpenses
@@ -5389,7 +5493,10 @@ components:
             admin_assignment_forbidden, admin_role_forbidden, amount_limit_exceeded, asset_required, asset_too_large,
             assignment_not_found, attachment_checksum_mismatch, attachment_limit_reached,
             attachment_not_found, authentication_required, branding_asset_not_found, category_inactive,
-            category_not_found, color_low_contrast, conflict, current_password_invalid, date_range_required,
+            category_not_found, cheque_duplicate_sayad_id, cheque_invalid_dates, cheque_invalid_direction,
+            cheque_invalid_purpose, cheque_invalid_sayad_id, cheque_invalid_status, cheque_invalid_transition,
+            cheque_invalid_transition_kind, cheque_not_found, cheque_owner_required, cheque_sayad_id_required,
+            color_low_contrast, conflict, current_password_invalid, date_range_required,
             discrepancy_already_closed, discrepancy_invalid_kind, discrepancy_invalid_resolution_kind, discrepancy_not_found,
             discrepancy_resolution_kind_required, discrepancy_resolution_note_required,
             display_name_required, duplicate_code, entry_allocation_invalid, entry_owner_party_required, entry_transfer_invalid,
@@ -8485,3 +8592,153 @@ components:
         total_net: { type: string }
         entry_count: { type: integer }
         valuation_warnings: { $ref: "#/components/schemas/ValuationWarnings" }
+    ChequeDirection:
+      type: string
+      enum: [issued, received]
+    ChequePurpose:
+      type: string
+      enum: [payment, guarantee]
+    ChequeStatus:
+      type: string
+      enum:
+        - drafted
+        - registered
+        - delivered
+        - received
+        - confirmed
+        - deposited
+        - cleared
+        - bounced
+        - transferred
+        - cancelled
+        - returned
+    ChequeEventKind:
+      type: string
+      enum:
+        - created
+        - register
+        - deliver
+        - confirm
+        - deposit
+        - clear
+        - bounce
+        - transfer
+        - cancel
+        - return
+        - reverse_bounce
+    Cheque:
+      type: object
+      required:
+        - id
+        - direction
+        - purpose
+        - serial
+        - bank_code
+        - amount_minor_units
+        - currency
+        - issue_date
+        - due_date
+        - status
+        - status_at
+        - extras
+        - version
+        - created_by_subject
+        - created_at
+        - updated_at
+      properties:
+        id: { type: string, format: uuid }
+        direction: { $ref: "#/components/schemas/ChequeDirection" }
+        purpose: { $ref: "#/components/schemas/ChequePurpose" }
+        sayad_id: { type: [string, "null"] }
+        serial: { type: string }
+        bank_code: { type: string }
+        branch: { type: [string, "null"] }
+        cheque_book_id: { type: [string, "null"], format: uuid }
+        money_account_id: { type: [string, "null"], format: uuid }
+        money_account_label: { type: [string, "null"] }
+        site_id: { type: [string, "null"], format: uuid }
+        drawer_party_id: { type: [string, "null"], format: uuid }
+        drawer_party_name: { type: [string, "null"] }
+        payee_party_id: { type: [string, "null"], format: uuid }
+        payee_party_name: { type: [string, "null"] }
+        amount_minor_units: { type: integer, format: int64 }
+        currency: { type: string }
+        issue_date: { type: string, format: date }
+        due_date: { type: string, format: date }
+        sayad_registered_at: { type: [string, "null"], format: date-time }
+        sayad_confirmed_at: { type: [string, "null"], format: date-time }
+        status: { $ref: "#/components/schemas/ChequeStatus" }
+        status_at: { type: string, format: date-time }
+        replaces_cheque_id: { type: [string, "null"], format: uuid }
+        note: { type: [string, "null"] }
+        extras: { type: object, additionalProperties: true }
+        version: { type: integer }
+        created_by_subject: { type: string }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    ChequePage:
+      type: object
+      required: [items, page, page_size, total]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/Cheque" } }
+        page: { type: integer, minimum: 1 }
+        page_size: { type: integer, minimum: 1, maximum: 100 }
+        total: { type: integer, minimum: 0 }
+    ChequeCreate:
+      type: object
+      required: [direction, serial, bank_code, amount_minor_units, issue_date, due_date]
+      properties:
+        direction: { $ref: "#/components/schemas/ChequeDirection" }
+        purpose: { type: [string, "null"], enum: [payment, null] }
+        sayad_id: { type: [string, "null"] }
+        serial: { type: string, maxLength: 64 }
+        bank_code: { type: string, maxLength: 32 }
+        branch: { type: [string, "null"], maxLength: 120 }
+        cheque_book_id: { type: [string, "null"], format: uuid }
+        money_account_id: { type: [string, "null"], format: uuid }
+        drawer_party_id: { type: [string, "null"], format: uuid }
+        payee_party_id: { type: [string, "null"], format: uuid }
+        amount_minor_units: { type: integer, format: int64, minimum: 1 }
+        currency: { type: [string, "null"] }
+        issue_date: { type: string, format: date }
+        due_date: { type: string, format: date }
+        occurred_at: { type: [string, "null"], format: date-time }
+        replaces_cheque_id: { type: [string, "null"], format: uuid }
+        note: { type: [string, "null"], maxLength: 2000 }
+        extras: { type: object, additionalProperties: true }
+    ChequeTransitionInput:
+      type: object
+      required: [kind]
+      properties:
+        kind:
+          type: string
+          enum: [register, deliver, confirm, deposit, clear, bounce, transfer, cancel, return]
+        occurred_at: { type: [string, "null"], format: date-time }
+        reason: { type: [string, "null"], maxLength: 1000 }
+        sayad_id: { type: [string, "null"] }
+        money_account_id: { type: [string, "null"], format: uuid }
+        party_id: { type: [string, "null"], format: uuid }
+        expected_version: { type: [integer, "null"], minimum: 1 }
+    ChequeEvent:
+      type: object
+      required: [id, cheque_id, kind, occurred_at, actor_subject, actor_name, to_status, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        cheque_id: { type: string, format: uuid }
+        kind: { $ref: "#/components/schemas/ChequeEventKind" }
+        occurred_at: { type: string, format: date-time }
+        actor_subject: { type: string }
+        actor_name: { type: string }
+        from_status: { anyOf: [{ $ref: "#/components/schemas/ChequeStatus" }, { type: "null" }] }
+        to_status: { $ref: "#/components/schemas/ChequeStatus" }
+        party_id: { type: [string, "null"], format: uuid }
+        party_name: { type: [string, "null"] }
+        money_account_id: { type: [string, "null"], format: uuid }
+        amount_minor_units: { type: [integer, "null"], format: int64 }
+        note: { type: [string, "null"] }
+        created_at: { type: string, format: date-time }
+    ChequeEventList:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/ChequeEvent" } }

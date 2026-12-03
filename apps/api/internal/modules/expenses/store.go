@@ -429,6 +429,14 @@ type Store interface {
 	ListRateQuotes(ctx context.Context, filter RateQuoteFilter) ([]RateQuote, int, error)
 	ListEntryValuations(ctx context.Context, entryID uuid.UUID) ([]ValuationHistoryItem, error)
 	OverrideEntryValuation(ctx context.Context, input OverrideValuationInput) (Valuation, error)
+
+	// Payment cheque register and append-only event lifecycle (M4 slice 1, #602).
+	CreateCheque(ctx context.Context, input ChequeCreateInput) (Cheque, error)
+	GetCheque(ctx context.Context, id uuid.UUID) (Cheque, error)
+	CountCheques(ctx context.Context, filter ChequeListFilter) (int, error)
+	ListCheques(ctx context.Context, filter ChequeListFilter) ([]Cheque, error)
+	TransitionCheque(ctx context.Context, input ChequeTransitionInput) (Cheque, error)
+	ListChequeEvents(ctx context.Context, chequeID uuid.UUID) ([]ChequeEvent, error)
 }
 
 // ErrExpenseCategoryNotFound reports a category that does not exist in the org.

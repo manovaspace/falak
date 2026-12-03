@@ -184,6 +184,10 @@ const (
 	PermFinanceAccountsRead      = authorization.Permission("finance.accounts.read")
 	PermFinanceAccountsManage    = authorization.Permission("finance.accounts.manage")
 	PermFinanceAccountsReconcile = authorization.Permission("finance.accounts.reconcile")
+	PermFinanceChequesRead       = authorization.Permission("finance.cheques.read")
+	PermFinanceChequesWrite      = authorization.Permission("finance.cheques.write")
+	PermFinanceChequesSettle     = authorization.Permission("finance.cheques.settle")
+	PermFinanceChequesCancel     = authorization.Permission("finance.cheques.cancel")
 	PermUsersStaffManage         = authorization.Permission("users.staff.manage")
 	PermUsersAdminsManage        = authorization.Permission("users.admins.manage")
 	PermSystemManage             = authorization.Permission("system.manage")
@@ -438,6 +442,10 @@ var adminRolePermissions = []authorization.Permission{
 	PermFinanceAccountsRead,
 	PermFinanceAccountsManage,
 	PermFinanceAccountsReconcile,
+	PermFinanceChequesRead,
+	PermFinanceChequesWrite,
+	PermFinanceChequesSettle,
+	PermFinanceChequesCancel,
 	PermUsersStaffManage,
 	PermReportsRead,
 	PermPeopleManage,
@@ -498,6 +506,10 @@ var systemRoleDefs = []authorization.RoleDef{
 			PermFinanceAccountsRead,
 			PermFinanceAccountsManage,
 			PermFinanceAccountsReconcile,
+			PermFinanceChequesRead,
+			PermFinanceChequesWrite,
+			PermFinanceChequesSettle,
+			PermFinanceChequesCancel,
 			PermUsersStaffManage,
 			PermUsersAdminsManage,
 			PermSystemManage,
@@ -558,6 +570,10 @@ var systemRoleDefs = []authorization.RoleDef{
 			PermFinanceHistoryRead,
 			PermFinanceAccountsRead,
 			PermFinanceAccountsReconcile,
+			PermFinanceChequesRead,
+			PermFinanceChequesWrite,
+			PermFinanceChequesSettle,
+			PermFinanceChequesCancel,
 			PermInventoryCatalogRead,
 			PermInventoryCostRead,
 			PermInventoryBalanceRead,
@@ -598,6 +614,10 @@ var systemRoleDefs = []authorization.RoleDef{
 			PermFinanceHistoryRestore,
 			PermFinanceAccountsRead,
 			PermFinanceAccountsReconcile,
+			PermFinanceChequesRead,
+			PermFinanceChequesWrite,
+			PermFinanceChequesSettle,
+			PermFinanceChequesCancel,
 			PermReportsRead,
 			PermStructureSitesRead,
 			PermSalesDayCloseRead,
