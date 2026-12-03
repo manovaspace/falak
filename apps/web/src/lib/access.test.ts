@@ -267,7 +267,14 @@ describe("access manifest navigation", () => {
         ],
         [
           "finance",
-          ["overview", "expenses", "accounts", "providers", "categories"],
+          [
+            "overview",
+            "expenses",
+            "accounts",
+            "providers",
+            "categories",
+            "payments",
+          ],
         ],
         ["people", ["overview", "staff", "payroll", "kpi"]],
       ],

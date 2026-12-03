@@ -2,6 +2,7 @@ import FinanceAccountsRoute from "@falak/web/app/(ops)/finance/accounts/page";
 import FinanceCategoriesRoute from "@falak/web/app/(ops)/finance/categories/page";
 import ExpensesRoute from "@falak/web/app/(ops)/finance/expenses/page";
 import FinanceOverviewRoute from "@falak/web/app/(ops)/finance/page";
+import FinancePaymentsRoute from "@falak/web/app/(ops)/finance/payments/page";
 import OpsLayout from "@falak/web/app/(ops)/layout";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 
@@ -113,6 +114,29 @@ export const CategoryDetail: StoryObj = {
   render: () => (
     <OpsLayout>
       <FinanceCategoriesRoute />
+    </OpsLayout>
+  ),
+};
+
+export const Payments: StoryObj = {
+  parameters: { falakRouter: { pathname: "/finance/payments" } },
+  render: () => (
+    <OpsLayout>
+      <FinancePaymentsRoute />
+    </OpsLayout>
+  ),
+};
+
+export const PaymentDetail: StoryObj = {
+  parameters: {
+    falakRouter: {
+      pathname: "/finance/payments",
+      search: "?open=88888888-8888-4888-8888-888888880101",
+    },
+  },
+  render: () => (
+    <OpsLayout>
+      <FinancePaymentsRoute />
     </OpsLayout>
   ),
 };

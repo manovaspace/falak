@@ -228,3 +228,35 @@ describe("module launcher paths", () => {
     assert.equal(calls[0]?.init?.method, "POST");
   });
 });
+
+describe("M1 payments and spreading paths", () => {
+  it("targets /payments, /payments/spread, /payments/:id/allocate, and /payments/:id/void", async () => {
+    const { client, calls } = recordingClient({ items: [], total: 0 });
+    await client.listFinancePayments({ direction: "out", unallocated: true });
+    await client.spreadFinancePayment({
+      direction: "out",
+      counterparty_party_id: "p-1",
+      amount: "500000",
+    });
+    await client.recordFinancePayment({
+      direction: "out",
+      money_account_id: "m-1",
+      amount: "500000",
+      method: "bank_transfer",
+    });
+    await client.allocateFinancePayment("pay-1", {
+      allocations: [{ entry_id: "e-1", amount: "500000" }],
+    });
+    await client.voidFinancePayment("pay-1", { reason: "duplicate" });
+    await client.listPartyPaymentDetails("p-1");
+
+    assert.equal(calls[0]?.path, "/payments?direction=out&unallocated=true");
+    assert.equal(calls[1]?.path, "/payments/spread");
+    assert.equal(calls[1]?.init?.method, "POST");
+    assert.equal(calls[2]?.path, "/payments");
+    assert.equal(calls[2]?.init?.method, "POST");
+    assert.equal(calls[3]?.path, "/payments/pay-1/allocations");
+    assert.equal(calls[4]?.path, "/payments/pay-1/void");
+    assert.equal(calls[5]?.path, "/parties/p-1/payment-details");
+  });
+});

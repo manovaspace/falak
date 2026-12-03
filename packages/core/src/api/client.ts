@@ -33,6 +33,9 @@ import type {
   ExpenseRevision,
   ExpenseRevisionPage,
   ExpenseUpdateInput,
+  FinancePayment,
+  FinancePaymentCreate,
+  FinancePaymentPage,
   GetMovementSummaryData,
   GoogleAuthorization,
   GoogleLinked,
@@ -54,6 +57,7 @@ import type {
   ListEntriesData,
   ListExpenseDraftsData,
   ListExpensesData,
+  ListFinancePaymentsData,
   ListIamAuditData,
   ListInventoryBalancesData,
   ListItemLocationSettingsData,
@@ -86,6 +90,8 @@ import type {
   MovementPage,
   MovementSummary,
   PartyPage,
+  PartyPaymentDetail,
+  PaymentAllocateInput,
   PeopleDocument,
   PlanStatus,
   Provider,
@@ -99,6 +105,8 @@ import type {
   SetMemberTierResponses,
   SignInMethods,
   Site,
+  SpreadPaymentInput,
+  SpreadPaymentResult,
   StartGoogleLinkData,
   StartGoogleSignInData,
   StockMovement,
@@ -111,6 +119,7 @@ import type {
 import {
   addEntryAttachment,
   addExpenseDraftAttachment,
+  allocateFinancePayment,
   changePassword,
   cloneIamRole,
   completeGoogleLink,
@@ -147,6 +156,7 @@ import {
   getExpense,
   getExpenseDraft,
   getExpenseRevision,
+  getFinancePayment,
   getItem,
   getLocation,
   getMoneyAccount,
@@ -163,6 +173,7 @@ import {
   listExpenseDrafts,
   listExpenseRevisions,
   listExpenses,
+  listFinancePayments,
   listIamAssignments,
   listIamAudit,
   listIamPermissions,
@@ -178,6 +189,7 @@ import {
   listMovementOperators,
   listMovements,
   listParties,
+  listPartyPaymentDetails,
   listProviders,
   listReferenceUnits,
   listStructureSites,
@@ -186,6 +198,7 @@ import {
   putPeopleDocument,
   reactivateMember,
   recordExpensePayment,
+  recordFinancePayment,
   removeMember,
   requestModule,
   restoreExpenseRevision,
@@ -196,6 +209,7 @@ import {
   setItemLocationThresholds,
   setLocationActive,
   setMemberTier,
+  spreadFinancePayment,
   startGoogleLink,
   startGoogleSignIn,
   suspendMember,
@@ -219,6 +233,7 @@ import {
   uploadBrandingLogo,
   voidEntry,
   voidExpensePayment,
+  voidFinancePayment,
 } from "./generated";
 import {
   createClient as createFetchClient,
@@ -1263,6 +1278,64 @@ export class OpsApiClient {
         client: this.sdkClient,
         path: { id, paymentId },
         body,
+      }),
+    );
+  }
+
+  /** List M1 standalone and allocated finance payments. */
+  listFinancePayments(
+    query?: NonNullable<ListFinancePaymentsData["query"]>,
+  ): Promise<FinancePaymentPage> {
+    return this.read(listFinancePayments({ client: this.sdkClient, query }));
+  }
+
+  /** One M1 finance payment with its bill allocations. */
+  getFinancePayment(id: string): Promise<FinancePayment> {
+    return this.read(
+      getFinancePayment({ client: this.sdkClient, path: { id } }),
+    );
+  }
+
+  /** Record an M1 payment (standalone, bill-linked, or spread across bills). */
+  recordFinancePayment(body: FinancePaymentCreate): Promise<FinancePayment> {
+    return this.read(recordFinancePayment({ client: this.sdkClient, body }));
+  }
+
+  /** Suggest a FIFO spread across open bills for a counterparty without writing. */
+  spreadFinancePayment(body: SpreadPaymentInput): Promise<SpreadPaymentResult> {
+    return this.read(spreadFinancePayment({ client: this.sdkClient, body }));
+  }
+
+  /** Allocate unallocated prepayment remainder to open bills. */
+  allocateFinancePayment(
+    id: string,
+    body: PaymentAllocateInput,
+  ): Promise<FinancePayment> {
+    return this.read(
+      allocateFinancePayment({ client: this.sdkClient, path: { id }, body }),
+    );
+  }
+
+  /** Void one M1 finance payment with a required reason. */
+  voidFinancePayment(
+    id: string,
+    body: VoidExpensePaymentInput,
+  ): Promise<FinancePayment> {
+    return this.read(
+      voidFinancePayment({ client: this.sdkClient, path: { id }, body }),
+    );
+  }
+
+  /** List payout destinations (bank cards / IBANs) for a counterparty party. */
+  listPartyPaymentDetails(
+    partyId: string,
+    includeInactive = false,
+  ): Promise<PartyPaymentDetail[]> {
+    return this.read(
+      listPartyPaymentDetails({
+        client: this.sdkClient,
+        path: { id: partyId },
+        query: includeInactive ? { include_inactive: true } : undefined,
       }),
     );
   }

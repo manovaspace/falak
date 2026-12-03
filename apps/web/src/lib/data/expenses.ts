@@ -4,6 +4,7 @@ import type {
   ExpenseDraft as ApiExpenseDraft,
   AttachmentMultipartInput,
   AttachmentUpdateInput,
+  ClosedPaymentMethod,
   EntryCreate,
   EntryPage,
   EntryType,
@@ -40,6 +41,7 @@ import {
   type ListStatus,
   type PageSize,
 } from "../list";
+import { toClosedPaymentMethod } from "../payment-rules";
 import type {
   Expense,
   ExpenseDraft,
@@ -53,6 +55,7 @@ import {
   expenseToUi,
   paymentToUi,
 } from "./mappers";
+import { moneyAccountKeys } from "./money-accounts";
 
 /** Wait for a pause in typing before asking the server for a new page. */
 export const EXPENSE_SEARCH_DEBOUNCE_MS = 250;
@@ -543,38 +546,89 @@ export type PaymentInput = {
   /** Positive Toman amount. */
   amount: number;
   paidAt: string;
-  method: PaymentMethod;
+  method: PaymentMethod | ClosedPaymentMethod;
+  moneyAccountId?: string;
+  counterpartyPartyId?: string;
+  direction?: "in" | "out";
   reference?: string;
   note?: string;
   idempotencyKey: string;
 };
 
+function toLegacyMethod(
+  method: PaymentMethod | ClosedPaymentMethod,
+): PaymentMethod {
+  if (method === "card_on_pos" || method === "card_to_card") return "card";
+  if (
+    method === "bank_transfer" ||
+    method === "online_gateway" ||
+    method === "marketplace"
+  ) {
+    return "transfer";
+  }
+  if (method === "wallet") return "other";
+  return method;
+}
+
 export function useExpenseActions() {
   const client = useQueryClient();
   // Payment writes refresh the list, this expense and its history, not the image blob.
-  const invalidateLedger = (expenseId: string) =>
+  const invalidateLedger = (expenseId: string) => {
     invalidateExpenseRecord(client, expenseId);
+    void client.invalidateQueries({ queryKey: ["finance-payments"] });
+    void client.invalidateQueries({ queryKey: moneyAccountKeys.all });
+  };
   const create = useMutation({
     mutationFn: (draft: ExpenseDraft) =>
       opsApi.createExpense(expenseDraftToBody(draft)),
     onSuccess: () => client.invalidateQueries({ queryKey: expenseKeys.all }),
   });
   const record = useMutation({
-    mutationFn: ({
+    mutationFn: async ({
       expenseId,
       input,
     }: {
       expenseId: string;
       input: PaymentInput;
-    }) =>
-      opsApi.recordExpensePayment(expenseId, {
+    }): Promise<ExpensePayment> => {
+      if (input.moneyAccountId) {
+        const payment = await opsApi.recordFinancePayment({
+          direction: input.direction ?? "out",
+          money_account_id: input.moneyAccountId,
+          amount: String(input.amount),
+          paid_at: input.paidAt,
+          method: toClosedPaymentMethod(input.method),
+          ...(input.counterpartyPartyId
+            ? { counterparty_party_id: input.counterpartyPartyId }
+            : {}),
+          ...(input.reference ? { reference: input.reference } : {}),
+          ...(input.note ? { note: input.note } : {}),
+          idempotency_key: input.idempotencyKey,
+          allocations: [{ entry_id: expenseId, amount: String(input.amount) }],
+        });
+        return {
+          id: payment.id,
+          amount: Math.round(Number(payment.amount_minor_units) / 10),
+          paidAt: payment.paid_at,
+          recordedAt: payment.recorded_at,
+          method: toLegacyMethod(payment.method),
+          reference: payment.reference ?? undefined,
+          note: payment.note ?? undefined,
+          recordedByName: payment.recorded_by_name,
+          voidedAt: payment.voided_at ?? undefined,
+          voidReason: payment.void_reason ?? undefined,
+        };
+      }
+      const legacy = await opsApi.recordExpensePayment(expenseId, {
         amount: String(input.amount),
-        method: input.method,
+        method: toLegacyMethod(input.method),
         paid_at: input.paidAt,
         ...(input.reference ? { reference: input.reference } : {}),
         ...(input.note ? { note: input.note } : {}),
         idempotency_key: input.idempotencyKey,
-      }),
+      });
+      return paymentToUi(legacy);
+    },
     onSuccess: (_payment, { expenseId }) => invalidateLedger(expenseId),
     // A 409 means the expense moved on; refresh the ledger and the remaining
     // amount so the retry is based on the current balance.
@@ -599,8 +653,7 @@ export function useExpenseActions() {
     recordPayment: (
       expenseId: string,
       input: PaymentInput,
-    ): Promise<ExpensePayment> =>
-      record.mutateAsync({ expenseId, input }).then(paymentToUi),
+    ): Promise<ExpensePayment> => record.mutateAsync({ expenseId, input }),
     voidPayment: (
       expenseId: string,
       paymentId: string,

@@ -11,12 +11,17 @@ import type {
   ExpenseCategoryInput,
   ExpenseCategoryPatch,
   ExpensePayment,
+  FinancePayment,
+  FinancePaymentCreate,
   ManualValuationOverrideRequest,
   MoneyAccount,
   MoneyAccountCreate,
   MoneyAccountPatch,
+  PaymentAllocateInput,
   Provider,
+  SpreadPaymentInput,
   TransferCreate,
+  VoidExpensePaymentInput,
 } from "@falak/core/api/generated";
 import {
   ALL_MODULES,
@@ -33,6 +38,7 @@ import {
   MOCK_API_MOVEMENTS,
   MOCK_API_REFERENCE_UNITS,
   MOCK_EXPENSE_CATEGORIES,
+  MOCK_FINANCE_PAYMENTS,
   MOCK_FRYTO_SVG,
   MOCK_IAM_ASSIGNMENTS,
   MOCK_IAM_PERMISSIONS,
@@ -71,6 +77,7 @@ let activeConfig: FalakMockOptions = {
 
 let expensesDb: Expense[] = structuredClone(MOCK_API_EXPENSES);
 let entriesDb: Entry[] = structuredClone(MOCK_API_ENTRIES);
+let paymentsDb: FinancePayment[] = structuredClone(MOCK_FINANCE_PAYMENTS);
 let expenseCategoriesDb: ExpenseCategory[] = structuredClone(
   MOCK_EXPENSE_CATEGORIES,
 );
@@ -537,6 +544,173 @@ async function handleApiRequest(
       page_size: 100,
       total: items.length,
     });
+  }
+  if (/^\/api\/v1\/parties\/[^/]+\/payment-details$/.test(path)) {
+    return jsonResponse([]);
+  }
+  if (path === "/api/v1/payments/spread" && method === "POST") {
+    const body = parseBody<SpreadPaymentInput>(init);
+    const totalMinor = Math.max(0, Number(body.amount || 0) * 10);
+    let leftMinor = totalMinor;
+    const allocations = expensesDb
+      .filter((e) => Number(e.remaining_minor_units) > 0)
+      .map((e) => {
+        const rem = Number(e.remaining_minor_units);
+        const take = Math.min(leftMinor, rem);
+        leftMinor -= take;
+        return {
+          entry_id: e.id,
+          entry_title: e.title ?? null,
+          category_name_fa: e.category_name_fa,
+          category_name_en: e.category_name_en,
+          due_on: e.due_on ?? null,
+          occurred_at: e.purchase_at,
+          total_minor_units: e.amount_minor_units,
+          remaining_minor_units: e.remaining_minor_units,
+          amount_minor_units: String(take),
+        };
+      });
+    return jsonResponse({
+      allocations,
+      allocated_minor_units: String(totalMinor - leftMinor),
+      unallocated_minor_units: String(leftMinor),
+    });
+  }
+  if (path === "/api/v1/payments") {
+    if (method === "POST") {
+      const body = parseBody<FinancePaymentCreate>(init);
+      const acc = moneyAccountsDb.find((a) => a.id === body.money_account_id);
+      const party = MOCK_PARTIES.find(
+        (p) => p.id === body.counterparty_party_id,
+      );
+      const totalMinor = Number(body.amount || 0) * 10;
+      const allocs = (body.allocations ?? []).map((a, idx) => {
+        const exp = expensesDb.find((e) => e.id === a.entry_id);
+        return {
+          id: `alloc-new-${idCounter++}-${idx}`,
+          entry_id: a.entry_id,
+          entry_type: body.direction,
+          entry_title: exp?.title ?? null,
+          category_id: exp?.category_id ?? "",
+          category_name_fa: exp?.category_name_fa ?? "",
+          category_name_en: exp?.category_name_en ?? "",
+          entry_total_minor_units: exp?.amount_minor_units ?? "0",
+          amount_minor_units: String(Number(a.amount || 0) * 10),
+          created_at: new Date().toISOString(),
+        };
+      });
+      const allocatedMinor = allocs.reduce(
+        (sum, item) => sum + Number(item.amount_minor_units),
+        0,
+      );
+      const unallocatedMinor = Math.max(0, totalMinor - allocatedMinor);
+      const created: FinancePayment = {
+        id: `88888888-8888-4888-8888-8888888801${String(idCounter++).padStart(2, "0")}`,
+        direction: body.direction,
+        money_account_id: body.money_account_id,
+        money_account_label: acc?.label ?? null,
+        counterparty_party_id: body.counterparty_party_id ?? null,
+        counterparty_name: party?.display_name ?? null,
+        payment_detail_id: body.payment_detail_id ?? null,
+        entered_amount: body.amount,
+        amount_minor_units: String(totalMinor),
+        allocated_minor_units: String(allocatedMinor),
+        unallocated_minor_units: String(unallocatedMinor),
+        paid_at: body.paid_at ?? new Date().toISOString(),
+        recorded_at: new Date().toISOString(),
+        method: body.method,
+        reference: body.reference ?? null,
+        note: body.note ?? null,
+        recorded_by_subject: MOCK_USER_SUBJECT,
+        recorded_by_name: "علیرضای جعفرتاش",
+        allocations: allocs,
+        allowed_actions: unallocatedMinor > 0 ? ["allocate", "void"] : ["void"],
+      };
+      paymentsDb = [created, ...paymentsDb];
+      return jsonResponse(created, 201);
+    }
+    if (isEmpty) {
+      return jsonResponse({ items: [], page: 1, page_size: 50, total: 0 });
+    }
+    const dir = url.searchParams.get("direction");
+    const methodFilter = url.searchParams.get("method");
+    const unallocatedOnly = url.searchParams.get("unallocated") === "true";
+    const includeVoided = url.searchParams.get("include_voided") === "true";
+    const items = paymentsDb.filter((p) => {
+      if (!includeVoided && p.voided_at) return false;
+      if (dir && p.direction !== dir) return false;
+      if (methodFilter && p.method !== methodFilter) return false;
+      if (unallocatedOnly && Number(p.unallocated_minor_units) <= 0) {
+        return false;
+      }
+      return true;
+    });
+    return jsonResponse({ items, page: 1, page_size: 50, total: items.length });
+  }
+  const paymentAllocateMatch =
+    /^\/api\/v1\/payments\/([^/]+)\/allocations$/.exec(path);
+  if (paymentAllocateMatch && method === "POST") {
+    const id = paymentAllocateMatch[1];
+    const body = parseBody<PaymentAllocateInput>(init);
+    const idx = paymentsDb.findIndex((p) => p.id === id);
+    if (idx === -1) return errorResponse(404, "payment_not_found");
+    const current = paymentsDb[idx]!;
+    const addedAllocs = (body.allocations ?? []).map((a, i) => {
+      const exp = expensesDb.find((e) => e.id === a.entry_id);
+      return {
+        id: `alloc-more-${idCounter++}-${i}`,
+        entry_id: a.entry_id,
+        entry_type: current.direction,
+        entry_title: exp?.title ?? null,
+        category_id: exp?.category_id ?? "",
+        category_name_fa: exp?.category_name_fa ?? "",
+        category_name_en: exp?.category_name_en ?? "",
+        entry_total_minor_units: exp?.amount_minor_units ?? "0",
+        amount_minor_units: String(Number(a.amount || 0) * 10),
+        created_at: new Date().toISOString(),
+      };
+    });
+    const nextAllocs = [...current.allocations, ...addedAllocs];
+    const allocMinor = nextAllocs.reduce(
+      (sum, item) => sum + Number(item.amount_minor_units),
+      0,
+    );
+    const unallocMinor = Math.max(
+      0,
+      Number(current.amount_minor_units) - allocMinor,
+    );
+    const updated: FinancePayment = {
+      ...current,
+      allocations: nextAllocs,
+      allocated_minor_units: String(allocMinor),
+      unallocated_minor_units: String(unallocMinor),
+      allowed_actions: unallocMinor > 0 ? ["allocate", "void"] : ["void"],
+    };
+    paymentsDb[idx] = updated;
+    return jsonResponse(updated);
+  }
+  const paymentVoidMatch = /^\/api\/v1\/payments\/([^/]+)\/void$/.exec(path);
+  if (paymentVoidMatch && method === "POST") {
+    const id = paymentVoidMatch[1];
+    const body = parseBody<VoidExpensePaymentInput>(init);
+    const idx = paymentsDb.findIndex((p) => p.id === id);
+    if (idx === -1) return errorResponse(404, "payment_not_found");
+    const updated: FinancePayment = {
+      ...paymentsDb[idx]!,
+      voided_at: new Date().toISOString(),
+      void_reason: body.reason,
+      allowed_actions: [],
+    };
+    paymentsDb[idx] = updated;
+    return jsonResponse(updated);
+  }
+  const paymentDetailMatch = /^\/api\/v1\/payments\/([^/]+)$/.exec(path);
+  if (paymentDetailMatch && method === "GET") {
+    const found =
+      paymentsDb.find((p) => p.id === paymentDetailMatch[1]) ?? paymentsDb[0];
+    return found
+      ? jsonResponse(found)
+      : errorResponse(404, "payment_not_found");
   }
   if (path === "/api/v1/accounts") {
     if (method === "POST") {
@@ -1050,6 +1224,7 @@ export function installFalakApiMock(options: FalakMockOptions = {}): void {
   activeConfig = { ...options, brand };
   expensesDb = structuredClone(MOCK_API_EXPENSES);
   entriesDb = structuredClone(MOCK_API_ENTRIES);
+  paymentsDb = structuredClone(MOCK_FINANCE_PAYMENTS);
   expenseCategoriesDb = structuredClone(MOCK_EXPENSE_CATEGORIES);
   accountsDb = structuredClone(MOCK_ACCOUNTS);
   moneyAccountsDb = structuredClone(MOCK_MONEY_ACCOUNTS);

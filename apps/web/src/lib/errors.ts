@@ -139,7 +139,10 @@ export type ApiErrorMessageKey =
   | "entryVoidedError"
   | "entryPeriodClosedError"
   | "entryOwnerPartyRequiredError"
-  | "valuationRateInvalid";
+  | "valuationRateInvalid"
+  | "paymentExceedsRemaining"
+  | "paymentAllocationExceedsRemaining"
+  | "paymentAllocationExceedsUnallocated";
 
 const API_ERROR_MESSAGE_KEYS: Record<ApiErrorKind, ApiErrorMessageKey> = {
   conflict: "actionConflict",
@@ -166,6 +169,12 @@ const API_ERROR_CODE_KEYS = new Map<string, ApiErrorMessageKey>([
   ["period_closed", "entryPeriodClosedError"],
   ["entry_owner_party_required", "entryOwnerPartyRequiredError"],
   ["valuation_rate_invalid", "valuationRateInvalid"],
+  ["payment_exceeds_remaining", "paymentExceedsRemaining"],
+  ["payment_allocation_exceeds_remaining", "paymentAllocationExceedsRemaining"],
+  [
+    "payment_allocation_exceeds_unallocated",
+    "paymentAllocationExceedsUnallocated",
+  ],
 ]);
 
 /**
