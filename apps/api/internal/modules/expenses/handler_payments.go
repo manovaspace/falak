@@ -262,6 +262,8 @@ func (h Handler) recordFinancePayment(c fiber.Ctx) error {
 				maID = &parsedAcc
 				siteStr = acc.SiteID
 			}
+		} else if ch.SiteID != nil {
+			siteStr = ch.SiteID
 		}
 	} else {
 		return apierr.New(fiber.StatusBadRequest, apierr.PaymentAccountRequired, "money_account_id is required")

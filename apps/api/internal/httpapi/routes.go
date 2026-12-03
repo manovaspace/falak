@@ -1223,6 +1223,7 @@ var expensesRoutePrefixes = []string{
 	"/api/v1/money-accounts",
 	"/api/v1/cheques",
 	"/api/v1/cheque-books",
+	"/api/v1/guarantees",
 	"/api/v1/finance",
 	"/api/v1/current-accounts",
 	"/api/v1/providers",
