@@ -260,3 +260,32 @@ describe("M1 payments and spreading paths", () => {
     assert.equal(calls[5]?.path, "/parties/p-1/payment-details");
   });
 });
+
+describe("parties and current-accounts paths", () => {
+  it("targets /parties, /parties/:id/roles, /parties/:id/payment-details, and /current-accounts", async () => {
+    const { client, calls } = recordingClient({ items: [], total: 0 });
+    await client.listParties({ q: "ali", role: "staff" });
+    await client.getParty("p-1");
+    await client.linkPartyMember("p-1", { subject: "usr-1" });
+    await client.addPartyRole("p-1", { role: "staff" });
+    await client.addPartyPaymentDetail("p-1", {
+      kind: "card",
+      value: "6104337812345678",
+    });
+    await client.deactivatePartyPaymentDetail("p-1", "pd-1");
+    await client.listCurrentAccounts({ direction: "business_owes" });
+    await client.getCurrentAccount("p-1", { from: "2026-11-01" });
+
+    assert.equal(calls[0]?.path, "/parties?q=ali&role=staff");
+    assert.equal(calls[1]?.path, "/parties/p-1");
+    assert.equal(calls[2]?.path, "/parties/p-1/link");
+    assert.equal(calls[3]?.path, "/parties/p-1/roles");
+    assert.equal(calls[4]?.path, "/parties/p-1/payment-details");
+    assert.equal(
+      calls[5]?.path,
+      "/parties/p-1/payment-details/pd-1/deactivate",
+    );
+    assert.equal(calls[6]?.path, "/current-accounts?direction=business_owes");
+    assert.equal(calls[7]?.path, "/current-accounts/p-1?from=2026-11-01");
+  });
+});

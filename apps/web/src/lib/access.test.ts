@@ -28,6 +28,7 @@ const ROLE_PERMISSIONS: Record<SessionRole, readonly string[]> = {
     "finance.payments.record",
     "finance.categories.manage",
     "finance.accounts.read",
+    "parties.read",
     "users.staff.manage",
     "users.admins.manage",
     "system.manage",
@@ -52,6 +53,7 @@ const ROLE_PERMISSIONS: Record<SessionRole, readonly string[]> = {
     "finance.payments.record",
     "finance.categories.manage",
     "finance.accounts.read",
+    "parties.read",
     "users.staff.manage",
     "users.admins.manage",
     "reports.read",
@@ -75,6 +77,7 @@ const ROLE_PERMISSIONS: Record<SessionRole, readonly string[]> = {
     "finance.payments.record",
     "finance.categories.manage",
     "finance.accounts.read",
+    "parties.read",
     "users.staff.manage",
     "reports.read",
     "people.manage",
@@ -234,7 +237,7 @@ describe("access manifest navigation", () => {
     );
     assert.deepEqual(
       nav.organization?.sections.map((section) => section.key),
-      ["members", "roles", "audit", "brand", "plan"],
+      ["members", "parties", "roles", "audit", "brand", "plan"],
     );
   });
 
@@ -274,11 +277,12 @@ describe("access manifest navigation", () => {
             "providers",
             "categories",
             "payments",
+            "currentAccounts",
           ],
         ],
         ["people", ["overview", "staff", "payroll", "kpi"]],
       ],
-      organization: ["members", "roles", "audit", "brand", "plan"],
+      organization: ["members", "parties", "roles", "audit", "brand", "plan"],
     });
   });
 
@@ -347,7 +351,7 @@ describe("module-gated navigation", () => {
     assert.deepEqual(nav.modules, []);
     assert.deepEqual(
       nav.organization?.sections.map((section) => section.key),
-      ["members", "roles", "audit", "brand", "plan"],
+      ["members", "parties", "roles", "audit", "brand", "plan"],
     );
   });
 

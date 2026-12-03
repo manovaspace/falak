@@ -2,6 +2,8 @@ import type {
   Account,
   Attachment,
   Branding,
+  CreatePartyInput,
+  CurrentAccountDetail,
   Entry,
   EntryCreate,
   EntryUpdate,
@@ -13,14 +15,20 @@ import type {
   ExpensePayment,
   FinancePayment,
   FinancePaymentCreate,
+  LinkPartyMemberInput,
   ManualValuationOverrideRequest,
   MoneyAccount,
   MoneyAccountCreate,
   MoneyAccountPatch,
+  Party,
+  PartyPaymentDetailInput,
+  PartyRole,
+  PartyRoleInput,
   PaymentAllocateInput,
   Provider,
   SpreadPaymentInput,
   TransferCreate,
+  UpdatePartyInput,
   VoidExpensePaymentInput,
 } from "@falak/core/api/generated";
 import {
@@ -37,6 +45,7 @@ import {
   MOCK_API_LOCATIONS,
   MOCK_API_MOVEMENTS,
   MOCK_API_REFERENCE_UNITS,
+  MOCK_CURRENT_ACCOUNTS,
   MOCK_EXPENSE_CATEGORIES,
   MOCK_FINANCE_PAYMENTS,
   MOCK_FRYTO_SVG,
@@ -83,6 +92,10 @@ let expenseCategoriesDb: ExpenseCategory[] = structuredClone(
 );
 let accountsDb: Account[] = structuredClone(MOCK_ACCOUNTS);
 let moneyAccountsDb: MoneyAccount[] = structuredClone(MOCK_MONEY_ACCOUNTS);
+let partiesDb: Party[] = structuredClone(MOCK_PARTIES);
+let currentAccountsDb: CurrentAccountDetail[] = structuredClone(
+  MOCK_CURRENT_ACCOUNTS,
+);
 let providersDb: Provider[] = structuredClone(MOCK_PROVIDERS);
 let brandingDb: Branding = structuredClone(BRANDING_PRESETS.default);
 let idCounter = 1;
@@ -537,16 +550,72 @@ async function handleApiRequest(
     return jsonResponse(isEmpty ? [] : MOCK_SITES);
   }
   if (path === "/api/v1/parties") {
-    const items = isEmpty ? [] : MOCK_PARTIES;
+    const perms = new Set(activeConfig.permissions ?? ALL_PERMISSIONS);
+    const unmask = perms.has("parties.sensitive.read");
+    const maskParty = (party: Party): Party => ({
+      ...party,
+      ...(party.national_code
+        ? {
+            national_code: unmask
+              ? party.national_code
+              : `****${party.national_code.slice(-4)}`,
+          }
+        : {}),
+      payment_details: (party.payment_details ?? []).map((detail) => ({
+        ...detail,
+        value: unmask ? detail.value : `****${detail.value.slice(-4)}`,
+      })),
+    });
+    if (method === "POST") {
+      const body = parseBody<CreatePartyInput>(init);
+      const id = `aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa00${String(idCounter++).padStart(2, "0")}`;
+      const created: Party = {
+        id,
+        kind: body.kind,
+        display_name: body.display_name,
+        first_name: body.first_name,
+        last_name: body.last_name,
+        national_code: body.national_code,
+        legal_name: body.legal_name,
+        national_id: body.national_id,
+        economic_code: body.economic_code,
+        mobile: body.mobile,
+        email: body.email,
+        description: body.description,
+        is_active: body.is_active ?? true,
+        version: 1,
+        roles: [],
+        payment_details: [],
+        created_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+      };
+      partiesDb = [created, ...partiesDb];
+      return jsonResponse(maskParty(created), 201);
+    }
+    const q = (url.searchParams.get("q") ?? "").trim().toLowerCase();
+    const roleFilter = url.searchParams.get("role");
+    const includeInactive = url.searchParams.get("include_inactive") === "true";
+    const items = (isEmpty ? [] : partiesDb)
+      .filter((party) => includeInactive || party.is_active)
+      .filter((party) =>
+        roleFilter
+          ? (party.roles ?? []).some((item) => item.role === roleFilter)
+          : true,
+      )
+      .filter((party) => {
+        if (!q) return true;
+        return (
+          party.display_name.toLowerCase().includes(q) ||
+          (party.mobile ?? "").toLowerCase().includes(q)
+        );
+      })
+      .map(maskParty);
     return jsonResponse({
       items,
       page: 1,
       page_size: 100,
       total: items.length,
     });
-  }
-  if (/^\/api\/v1\/parties\/[^/]+\/payment-details$/.test(path)) {
-    return jsonResponse([]);
   }
   if (path === "/api/v1/payments/spread" && method === "POST") {
     const body = parseBody<SpreadPaymentInput>(init);
@@ -711,6 +780,252 @@ async function handleApiRequest(
     return found
       ? jsonResponse(found)
       : errorResponse(404, "payment_not_found");
+  }
+  const partyDetailMatch = path.match(/^\/api\/v1\/parties\/([^/]+)$/);
+  if (partyDetailMatch) {
+    const id = partyDetailMatch[1]!;
+    const perms = new Set(activeConfig.permissions ?? ALL_PERMISSIONS);
+    const unmask = perms.has("parties.sensitive.read");
+    const maskParty = (party: Party): Party => ({
+      ...party,
+      ...(party.national_code
+        ? {
+            national_code: unmask
+              ? party.national_code
+              : `****${party.national_code.slice(-4)}`,
+          }
+        : {}),
+      payment_details: (party.payment_details ?? []).map((detail) => ({
+        ...detail,
+        value: unmask ? detail.value : `****${detail.value.slice(-4)}`,
+      })),
+    });
+    const idx = partiesDb.findIndex((party) => party.id === id);
+    if (idx === -1) return errorResponse(404, "not_found");
+    if (method === "PATCH") {
+      const body = parseBody<UpdatePartyInput>(init);
+      const current = partiesDb[idx]!;
+      const updated: Party = {
+        ...current,
+        ...(body.kind !== undefined ? { kind: body.kind } : {}),
+        ...(body.display_name !== undefined
+          ? { display_name: body.display_name }
+          : {}),
+        ...(body.first_name !== undefined
+          ? { first_name: body.first_name }
+          : {}),
+        ...(body.last_name !== undefined ? { last_name: body.last_name } : {}),
+        ...(body.national_code !== undefined
+          ? { national_code: body.national_code }
+          : {}),
+        ...(body.legal_name !== undefined
+          ? { legal_name: body.legal_name }
+          : {}),
+        ...(body.national_id !== undefined
+          ? { national_id: body.national_id }
+          : {}),
+        ...(body.economic_code !== undefined
+          ? { economic_code: body.economic_code }
+          : {}),
+        ...(body.mobile !== undefined ? { mobile: body.mobile } : {}),
+        ...(body.email !== undefined ? { email: body.email } : {}),
+        ...(body.description !== undefined
+          ? { description: body.description }
+          : {}),
+        ...(body.is_active !== undefined ? { is_active: body.is_active } : {}),
+        version: current.version + 1,
+        updated_at: new Date().toISOString(),
+      };
+      partiesDb[idx] = updated;
+    }
+    return jsonResponse(maskParty(partiesDb[idx]!));
+  }
+  const partyLinkMatch = path.match(/^\/api\/v1\/parties\/([^/]+)\/link$/);
+  if (partyLinkMatch && method === "POST") {
+    const id = partyLinkMatch[1]!;
+    const idx = partiesDb.findIndex((p) => p.id === id);
+    if (idx === -1) return errorResponse(404, "not_found");
+    const body = parseBody<LinkPartyMemberInput>(init);
+    const updated: Party = {
+      ...partiesDb[idx]!,
+      user_subject: body.subject,
+      version: partiesDb[idx]!.version + 1,
+    };
+    partiesDb[idx] = updated;
+    return jsonResponse(updated);
+  }
+  const partyRolesMatch = path.match(/^\/api\/v1\/parties\/([^/]+)\/roles$/);
+  if (partyRolesMatch && method === "POST") {
+    const id = partyRolesMatch[1]!;
+    const idx = partiesDb.findIndex((p) => p.id === id);
+    if (idx === -1) return errorResponse(404, "not_found");
+    const body = parseBody<PartyRoleInput>(init);
+    const created = {
+      id: `r0000000-0000-4000-8000-0000000000${String(idCounter++).padStart(2, "0")}`,
+      party_id: id,
+      role: body.role,
+      since: body.since,
+      until: body.until,
+      created_at: new Date().toISOString(),
+    };
+    const prev = partiesDb[idx]!.roles ?? [];
+    partiesDb[idx] = {
+      ...partiesDb[idx]!,
+      roles: [...prev.filter((r) => r.role !== body.role), created],
+    };
+    return jsonResponse(created, 201);
+  }
+  const partyRoleDeleteMatch = path.match(
+    /^\/api\/v1\/parties\/([^/]+)\/roles\/([^/]+)$/,
+  );
+  if (partyRoleDeleteMatch && method === "DELETE") {
+    const id = partyRoleDeleteMatch[1]!;
+    const role = partyRoleDeleteMatch[2] as PartyRole;
+    const idx = partiesDb.findIndex((p) => p.id === id);
+    if (idx === -1) return errorResponse(404, "not_found");
+    partiesDb[idx] = {
+      ...partiesDb[idx]!,
+      roles: (partiesDb[idx]!.roles ?? []).filter((r) => r.role !== role),
+    };
+    return new Response(null, { status: 204 });
+  }
+  const partyPayMatch = path.match(
+    /^\/api\/v1\/parties\/([^/]+)\/payment-details$/,
+  );
+  if (partyPayMatch) {
+    const id = partyPayMatch[1]!;
+    const idx = partiesDb.findIndex((p) => p.id === id);
+    if (idx === -1) return errorResponse(404, "not_found");
+    const perms = new Set(activeConfig.permissions ?? ALL_PERMISSIONS);
+    const unmask = perms.has("parties.sensitive.read");
+    const maskDetail = (
+      detail: NonNullable<Party["payment_details"]>[number],
+    ) => ({
+      ...detail,
+      value: unmask ? detail.value : `****${detail.value.slice(-4)}`,
+    });
+    if (method === "POST") {
+      const body = parseBody<PartyPaymentDetailInput>(init);
+      const created = {
+        id: `d0000000-0000-4000-8000-0000000000${String(idCounter++).padStart(2, "0")}`,
+        party_id: id,
+        kind: body.kind,
+        value: body.value,
+        bank_code: body.bank_code,
+        holder_name: body.holder_name,
+        is_default: Boolean(body.is_default),
+        is_active: true,
+        created_at: new Date().toISOString(),
+      };
+      const prev = partiesDb[idx]!.payment_details ?? [];
+      partiesDb[idx] = {
+        ...partiesDb[idx]!,
+        payment_details: [
+          created,
+          ...prev.map((d) =>
+            created.is_default ? { ...d, is_default: false } : d,
+          ),
+        ],
+      };
+      return jsonResponse(maskDetail(created), 201);
+    }
+    const includeInactive = url.searchParams.get("include_inactive") === "true";
+    const list = (partiesDb[idx]!.payment_details ?? [])
+      .filter((d) => includeInactive || d.is_active)
+      .map(maskDetail);
+    return jsonResponse(list);
+  }
+  const partyPayActionMatch = path.match(
+    /^\/api\/v1\/parties\/([^/]+)\/payment-details\/([^/]+)\/(replace|deactivate)$/,
+  );
+  if (partyPayActionMatch && method === "POST") {
+    const id = partyPayActionMatch[1]!;
+    const detailId = partyPayActionMatch[2]!;
+    const action = partyPayActionMatch[3]!;
+    const idx = partiesDb.findIndex((p) => p.id === id);
+    if (idx === -1) return errorResponse(404, "not_found");
+    const prev = partiesDb[idx]!.payment_details ?? [];
+    if (action === "deactivate") {
+      partiesDb[idx] = {
+        ...partiesDb[idx]!,
+        payment_details: prev.map((d) =>
+          d.id === detailId ? { ...d, is_active: false } : d,
+        ),
+      };
+      return new Response(null, { status: 204 });
+    }
+    const body = parseBody<PartyPaymentDetailInput>(init);
+    const created = {
+      id: `d0000000-0000-4000-8000-0000000000${String(idCounter++).padStart(2, "0")}`,
+      party_id: id,
+      kind: body.kind,
+      value: body.value,
+      bank_code: body.bank_code,
+      holder_name: body.holder_name,
+      is_default: Boolean(body.is_default),
+      is_active: true,
+      created_at: new Date().toISOString(),
+    };
+    partiesDb[idx] = {
+      ...partiesDb[idx]!,
+      payment_details: [
+        created,
+        ...prev.map((d) =>
+          d.id === detailId
+            ? { ...d, is_active: false, is_default: false }
+            : created.is_default
+              ? { ...d, is_default: false }
+              : d,
+        ),
+      ],
+    };
+    return jsonResponse(created, 201);
+  }
+  if (path === "/api/v1/current-accounts") {
+    const q = (url.searchParams.get("q") ?? "").trim().toLowerCase();
+    const dir = url.searchParams.get("direction");
+    const items = (isEmpty ? [] : currentAccountsDb)
+      .map((acct) => {
+        const party = partiesDb.find((p) => p.id === acct.party_id);
+        return {
+          party_id: acct.party_id,
+          display_name: party?.display_name ?? acct.party_id,
+          nature: acct.nature,
+          balance_minor_units: acct.balance_minor_units,
+          direction: acct.direction,
+        };
+      })
+      .filter((item) => (!dir ? true : item.direction === dir))
+      .filter((item) =>
+        !q ? true : item.display_name.toLowerCase().includes(q),
+      );
+    return jsonResponse({
+      items,
+      page: 1,
+      page_size: 100,
+      total: items.length,
+      scope: "org",
+    });
+  }
+  const currentAccountMatch = path.match(
+    /^\/api\/v1\/current-accounts\/([^/]+)$/,
+  );
+  if (currentAccountMatch) {
+    const partyId = currentAccountMatch[1]!;
+    const found = currentAccountsDb.find((a) => a.party_id === partyId);
+    if (!found) return errorResponse(404, "not_found");
+    const from = url.searchParams.get("from");
+    const to = url.searchParams.get("to");
+    const movements = found.movements.filter((m) => {
+      if (from && m.occurred_at < from) return false;
+      if (to && m.occurred_at > to) return false;
+      return true;
+    });
+    return jsonResponse({
+      ...found,
+      movements,
+      total: movements.length,
+    });
   }
   if (path === "/api/v1/accounts") {
     if (method === "POST") {
@@ -1228,6 +1543,8 @@ export function installFalakApiMock(options: FalakMockOptions = {}): void {
   expenseCategoriesDb = structuredClone(MOCK_EXPENSE_CATEGORIES);
   accountsDb = structuredClone(MOCK_ACCOUNTS);
   moneyAccountsDb = structuredClone(MOCK_MONEY_ACCOUNTS);
+  partiesDb = structuredClone(MOCK_PARTIES);
+  currentAccountsDb = structuredClone(MOCK_CURRENT_ACCOUNTS);
   providersDb = structuredClone(MOCK_PROVIDERS);
   brandingDb = {
     ...structuredClone(BRANDING_PRESETS[brand]),

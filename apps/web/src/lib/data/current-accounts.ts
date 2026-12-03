@@ -1,0 +1,54 @@
+"use client";
+
+import type {
+  CurrentAccountDirection,
+  GetCurrentAccountData,
+  ListCurrentAccountsData,
+} from "@falak/core/api/generated";
+import { useQuery } from "@tanstack/react-query";
+import { opsApi } from "../api";
+import { usePermissions } from "../auth";
+import { canReadCurrentAccounts } from "../party-rules";
+
+export type CurrentAccountDirectionFilter = "all" | CurrentAccountDirection;
+
+export const currentAccountKeys = {
+  all: ["current-accounts"] as const,
+  list: (query: NonNullable<ListCurrentAccountsData["query"]>) =>
+    ["current-accounts", "list", query] as const,
+  detail: (partyId: string, query?: GetCurrentAccountData["query"]) =>
+    ["current-accounts", "detail", partyId, query ?? {}] as const,
+};
+
+export function useCurrentAccounts(
+  query: NonNullable<ListCurrentAccountsData["query"]> = {},
+) {
+  const permissions = usePermissions();
+  return useQuery({
+    queryKey: currentAccountKeys.list(query),
+    queryFn: () => opsApi.listCurrentAccounts({ page_size: 100, ...query }),
+    enabled: canReadCurrentAccounts(permissions),
+  });
+}
+
+export function currentAccountDetailQueryOptions(
+  partyId: string,
+  query?: GetCurrentAccountData["query"],
+) {
+  return {
+    queryKey: currentAccountKeys.detail(partyId, query),
+    queryFn: () => opsApi.getCurrentAccount(partyId, query),
+  };
+}
+
+export function useCurrentAccountDetail(
+  partyId: string,
+  query?: GetCurrentAccountData["query"],
+  enabled = true,
+) {
+  const permissions = usePermissions();
+  return useQuery({
+    ...currentAccountDetailQueryOptions(partyId, query),
+    enabled: enabled && Boolean(partyId) && canReadCurrentAccounts(permissions),
+  });
+}
