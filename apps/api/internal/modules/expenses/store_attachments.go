@@ -55,21 +55,28 @@ func attachmentFromSQLCRow(
 	}
 }
 
-func (s *PostgresStore) CountAttachments(ctx context.Context, ownerID uuid.UUID) (int, error) {
+func normalizeAttachmentOwnerType(ownerType string) string {
+	if strings.TrimSpace(ownerType) == "" {
+		return AttachmentOwnerEntry
+	}
+	return ownerType
+}
+
+func (s *PostgresStore) CountAttachments(ctx context.Context, ownerType string, ownerID uuid.UUID) (int, error) {
 	orgID := tenancy.MustOrg(ctx)
 	count, err := s.queries.CountActiveAttachmentsByOwner(ctx, sqlcgen.CountActiveAttachmentsByOwnerParams{
 		OrgID:     orgID,
-		OwnerType: AttachmentOwnerEntry,
+		OwnerType: normalizeAttachmentOwnerType(ownerType),
 		OwnerID:   ownerID,
 	})
 	return int(count), err
 }
 
-func (s *PostgresStore) GetAttachment(ctx context.Context, ownerID, attachmentID uuid.UUID) (Attachment, error) {
+func (s *PostgresStore) GetAttachment(ctx context.Context, ownerType string, ownerID, attachmentID uuid.UUID) (Attachment, error) {
 	orgID := tenancy.MustOrg(ctx)
 	row, err := s.queries.GetAttachment(ctx, sqlcgen.GetAttachmentParams{
 		OrgID:     orgID,
-		OwnerType: AttachmentOwnerEntry,
+		OwnerType: normalizeAttachmentOwnerType(ownerType),
 		OwnerID:   ownerID,
 		ID:        attachmentID,
 	})
@@ -88,13 +95,15 @@ func (s *PostgresStore) GetAttachment(ctx context.Context, ownerID, attachmentID
 
 func (s *PostgresStore) AddAttachment(ctx context.Context, insert AttachmentInsert, draftOnly bool) (Attachment, error) {
 	orgID := tenancy.MustOrg(ctx)
+	ownerType := normalizeAttachmentOwnerType(insert.OwnerType)
+	insert.OwnerType = ownerType
 	tx, err := database.BeginTx(ctx, s.db, nil)
 	if err != nil {
 		return Attachment{}, err
 	}
 	defer func() { _ = tx.Rollback() }()
 
-	if err := lockAttachmentOwnerTx(ctx, tx, orgID, insert.OwnerID, draftOnly); err != nil {
+	if err := lockAttachmentOwnerTx(ctx, tx, orgID, ownerType, insert.OwnerID, draftOnly); err != nil {
 		return Attachment{}, err
 	}
 	queries := s.queries.WithTx(tx)
@@ -126,13 +135,15 @@ func (s *PostgresStore) AddAttachment(ctx context.Context, insert AttachmentInse
 
 func (s *PostgresStore) UpdateAttachment(ctx context.Context, update AttachmentUpdate, draftOnly bool) (Attachment, error) {
 	orgID := tenancy.MustOrg(ctx)
+	ownerType := normalizeAttachmentOwnerType(update.OwnerType)
+	update.OwnerType = ownerType
 	tx, err := database.BeginTx(ctx, s.db, nil)
 	if err != nil {
 		return Attachment{}, err
 	}
 	defer func() { _ = tx.Rollback() }()
 
-	if err := lockAttachmentOwnerTx(ctx, tx, orgID, update.OwnerID, draftOnly); err != nil {
+	if err := lockAttachmentOwnerTx(ctx, tx, orgID, ownerType, update.OwnerID, draftOnly); err != nil {
 		return Attachment{}, err
 	}
 
@@ -192,23 +203,24 @@ func (s *PostgresStore) UpdateAttachment(ctx context.Context, update AttachmentU
 	return att, nil
 }
 
-func (s *PostgresStore) RemoveAttachment(ctx context.Context, ownerID, attachmentID uuid.UUID, actor string, draftOnly bool) (*string, error) {
+func (s *PostgresStore) RemoveAttachment(ctx context.Context, ownerType string, ownerID, attachmentID uuid.UUID, actor string, draftOnly bool) (*string, error) {
 	orgID := tenancy.MustOrg(ctx)
+	ownerType = normalizeAttachmentOwnerType(ownerType)
 	tx, err := database.BeginTx(ctx, s.db, nil)
 	if err != nil {
 		return nil, err
 	}
 	defer func() { _ = tx.Rollback() }()
 
-	if err := lockAttachmentOwnerTx(ctx, tx, orgID, ownerID, draftOnly); err != nil {
+	if err := lockAttachmentOwnerTx(ctx, tx, orgID, ownerType, ownerID, draftOnly); err != nil {
 		return nil, err
 	}
 	queries := s.queries.WithTx(tx)
 	var deletedKey *string
-	if draftOnly {
+	if draftOnly && ownerType == AttachmentOwnerEntry {
 		key, err := queries.HardDeleteAttachment(ctx, sqlcgen.HardDeleteAttachmentParams{
 			OrgID:     orgID,
-			OwnerType: AttachmentOwnerEntry,
+			OwnerType: ownerType,
 			OwnerID:   ownerID,
 			ID:        attachmentID,
 		})
@@ -222,7 +234,7 @@ func (s *PostgresStore) RemoveAttachment(ctx context.Context, ownerID, attachmen
 	} else {
 		n, err := queries.SoftRemoveAttachment(ctx, sqlcgen.SoftRemoveAttachmentParams{
 			OrgID:            orgID,
-			OwnerType:        AttachmentOwnerEntry,
+			OwnerType:        ownerType,
 			OwnerID:          ownerID,
 			ID:               attachmentID,
 			RemovedBySubject: sql.NullString{String: actor, Valid: true},
@@ -240,7 +252,15 @@ func (s *PostgresStore) RemoveAttachment(ctx context.Context, ownerID, attachmen
 	return deletedKey, nil
 }
 
-func lockAttachmentOwnerTx(ctx context.Context, tx *sql.Tx, orgID, ownerID uuid.UUID, draftOnly bool) error {
+func lockAttachmentOwnerTx(ctx context.Context, tx *sql.Tx, orgID uuid.UUID, ownerType string, ownerID uuid.UUID, draftOnly bool) error {
+	if ownerType == AttachmentOwnerCheque {
+		var status string
+		err := tx.QueryRowContext(ctx, `SELECT status FROM expenses.cheques WHERE org_id=$1 AND id=$2 FOR UPDATE`, orgID, ownerID).Scan(&status)
+		if errors.Is(err, sql.ErrNoRows) {
+			return ErrChequeNotFound
+		}
+		return err
+	}
 	var recordStatus string
 	err := tx.QueryRowContext(ctx, `SELECT record_status FROM expenses.expenses WHERE org_id=$1 AND id=$2 FOR UPDATE`, orgID, ownerID).Scan(&recordStatus)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -324,6 +344,10 @@ func loadOwnerAttachments(ctx context.Context, db sqlcgen.DBTX, orgID uuid.UUID,
 }
 
 func loadAttachmentsMap(ctx context.Context, db sqlcgen.DBTX, orgID uuid.UUID, ownerIDs []uuid.UUID) (map[string][]Attachment, error) {
+	return loadAttachmentsMapByOwnerType(ctx, db, orgID, AttachmentOwnerEntry, ownerIDs)
+}
+
+func loadAttachmentsMapByOwnerType(ctx context.Context, db sqlcgen.DBTX, orgID uuid.UUID, ownerType string, ownerIDs []uuid.UUID) (map[string][]Attachment, error) {
 	result := make(map[string][]Attachment, len(ownerIDs))
 	if len(ownerIDs) == 0 {
 		return result, nil
@@ -334,7 +358,7 @@ func loadAttachmentsMap(ctx context.Context, db sqlcgen.DBTX, orgID uuid.UUID, o
 	}
 	rows, err := sqlcgen.New(db).ListAttachmentsByOwners(ctx, sqlcgen.ListAttachmentsByOwnersParams{
 		OrgID:       orgID,
-		OwnerType:   AttachmentOwnerEntry,
+		OwnerType:   ownerType,
 		OwnerIdsCsv: strings.Join(csvIDs, ","),
 	})
 	if err != nil {

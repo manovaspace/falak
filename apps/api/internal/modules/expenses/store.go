@@ -366,11 +366,11 @@ type Store interface {
 	PostDraft(ctx context.Context, post DraftPost) (*string, error)
 	DeleteDraft(ctx context.Context, id uuid.UUID, actor string) ([]string, error)
 
-	CountAttachments(ctx context.Context, ownerID uuid.UUID) (int, error)
-	GetAttachment(ctx context.Context, ownerID, attachmentID uuid.UUID) (Attachment, error)
+	CountAttachments(ctx context.Context, ownerType string, ownerID uuid.UUID) (int, error)
+	GetAttachment(ctx context.Context, ownerType string, ownerID, attachmentID uuid.UUID) (Attachment, error)
 	AddAttachment(ctx context.Context, insert AttachmentInsert, draftOnly bool) (Attachment, error)
 	UpdateAttachment(ctx context.Context, update AttachmentUpdate, draftOnly bool) (Attachment, error)
-	RemoveAttachment(ctx context.Context, ownerID, attachmentID uuid.UUID, actor string, draftOnly bool) (*string, error)
+	RemoveAttachment(ctx context.Context, ownerType string, ownerID, attachmentID uuid.UUID, actor string, draftOnly bool) (*string, error)
 
 	// ListRevisions returns one page of a expense's history, newest first, and
 	// the total number of revisions. Revision returns one revision with its
@@ -436,6 +436,8 @@ type Store interface {
 	CountCheques(ctx context.Context, filter ChequeListFilter) (int, error)
 	ListCheques(ctx context.Context, filter ChequeListFilter) ([]Cheque, error)
 	TransitionCheque(ctx context.Context, input ChequeTransitionInput) (Cheque, error)
+	ReverseBounceCheque(ctx context.Context, input ChequeReverseBounceInput) (Cheque, error)
+	UpdateChequeFollowUp(ctx context.Context, input ChequeFollowUpInput) (Cheque, error)
 	ListChequeEvents(ctx context.Context, chequeID uuid.UUID) ([]ChequeEvent, error)
 	ListIssuedDeliveredChequesForAccounts(ctx context.Context, accountIDs []uuid.UUID) (map[uuid.UUID][]DueChequeExposure, error)
 
@@ -453,6 +455,7 @@ type Store interface {
 // does not exist in the caller's organization. The HTTP layer maps both to 404.
 var (
 	ErrExpenseCategoryNotFound            = errors.New("expense category not found")
+	ErrExpenseCategoryUnavailable         = errors.New("expense category is inactive")
 	ErrExpenseCategoryConflict            = errors.New("expense category with this name already exists")
 	ErrExpenseCategoryInvalidNature       = errors.New("invalid category nature")
 	ErrExpenseCategoryNatureLocked        = errors.New("category nature is locked once referenced by an entry")

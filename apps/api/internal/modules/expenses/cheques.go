@@ -8,36 +8,44 @@ import (
 
 // Cheque is a payment (or future guarantee) cheque in the organization's cheque register.
 type Cheque struct {
-	ID                string          `json:"id"`
-	Direction         ChequeDirection `json:"direction"`
-	Purpose           ChequePurpose   `json:"purpose"`
-	SayadID           *string         `json:"sayad_id"`
-	Serial            string          `json:"serial"`
-	BankCode          string          `json:"bank_code"`
-	Branch            *string         `json:"branch"`
-	ChequeBookID      *string         `json:"cheque_book_id"`
-	MoneyAccountID    *string         `json:"money_account_id"`
-	MoneyAccountLabel *string         `json:"money_account_label,omitempty"`
-	SiteID            *string         `json:"site_id"`
-	DrawerPartyID     *string         `json:"drawer_party_id"`
-	DrawerPartyName   *string         `json:"drawer_party_name,omitempty"`
-	PayeePartyID      *string         `json:"payee_party_id"`
-	PayeePartyName    *string         `json:"payee_party_name,omitempty"`
-	AmountMinorUnits  int64           `json:"amount_minor_units"`
-	Currency          string          `json:"currency"`
-	IssueDate         string          `json:"issue_date"`
-	DueDate           string          `json:"due_date"`
-	SayadRegisteredAt *time.Time      `json:"sayad_registered_at"`
-	SayadConfirmedAt  *time.Time      `json:"sayad_confirmed_at"`
-	Status            ChequeStatus    `json:"status"`
-	StatusAt          time.Time       `json:"status_at"`
-	ReplacesChequeID  *string         `json:"replaces_cheque_id"`
-	Note              *string         `json:"note"`
-	Extras            map[string]any  `json:"extras"`
-	Version           int             `json:"version"`
-	CreatedBySubject  string          `json:"created_by_subject"`
-	CreatedAt         time.Time       `json:"created_at"`
-	UpdatedAt         time.Time       `json:"updated_at"`
+	ID                                string          `json:"id"`
+	Direction                         ChequeDirection `json:"direction"`
+	Purpose                           ChequePurpose   `json:"purpose"`
+	SayadID                           *string         `json:"sayad_id"`
+	Serial                            string          `json:"serial"`
+	BankCode                          string          `json:"bank_code"`
+	Branch                            *string         `json:"branch"`
+	ChequeBookID                      *string         `json:"cheque_book_id"`
+	MoneyAccountID                    *string         `json:"money_account_id"`
+	MoneyAccountLabel                 *string         `json:"money_account_label,omitempty"`
+	SiteID                            *string         `json:"site_id"`
+	DrawerPartyID                     *string         `json:"drawer_party_id"`
+	DrawerPartyName                   *string         `json:"drawer_party_name,omitempty"`
+	PayeePartyID                      *string         `json:"payee_party_id"`
+	PayeePartyName                    *string         `json:"payee_party_name,omitempty"`
+	AmountMinorUnits                  int64           `json:"amount_minor_units"`
+	Currency                          string          `json:"currency"`
+	IssueDate                         string          `json:"issue_date"`
+	DueDate                           string          `json:"due_date"`
+	SayadRegisteredAt                 *time.Time      `json:"sayad_registered_at"`
+	SayadConfirmedAt                  *time.Time      `json:"sayad_confirmed_at"`
+	Status                            ChequeStatus    `json:"status"`
+	StatusAt                          time.Time       `json:"status_at"`
+	ReplacesChequeID                  *string         `json:"replaces_cheque_id"`
+	BounceReason                      *string         `json:"bounce_reason"`
+	BouncedOn                         *string         `json:"bounced_on"`
+	NonPaymentCertificateAttachmentID *string         `json:"non_payment_certificate_attachment_id"`
+	FollowUpNote                      *string         `json:"follow_up_note"`
+	FollowUpOn                        *string         `json:"follow_up_on"`
+	BankFeeEntryID                    *string         `json:"bank_fee_entry_id"`
+	DiscrepancyID                     *string         `json:"discrepancy_id"`
+	Attachments                       []Attachment    `json:"attachments,omitzero"`
+	Note                              *string         `json:"note"`
+	Extras                            map[string]any  `json:"extras"`
+	Version                           int             `json:"version"`
+	CreatedBySubject                  string          `json:"created_by_subject"`
+	CreatedAt                         time.Time       `json:"created_at"`
+	UpdatedAt                         time.Time       `json:"updated_at"`
 }
 
 // ChequeEvent is one immutable append-only lifecycle event on a cheque.
@@ -77,6 +85,7 @@ type ChequeCreateInput struct {
 	DueDate          time.Time
 	OccurredAt       time.Time
 	ReplacesChequeID *uuid.UUID
+	ReplaceReason    *string
 	Note             *string
 	Extras           map[string]any
 	ActorSubject     string
@@ -84,15 +93,52 @@ type ChequeCreateInput struct {
 
 // ChequeTransitionInput captures validated fields for transitioning a cheque via POST /cheques/:id/transitions.
 type ChequeTransitionInput struct {
-	ChequeID        uuid.UUID
-	Kind            ChequeEventKind
-	OccurredAt      time.Time
-	Reason          *string
-	SayadID         *string
-	MoneyAccountID  *uuid.UUID
-	PartyID         *uuid.UUID
-	ExpectedVersion *int
-	ActorSubject    string
+	ChequeID                          uuid.UUID
+	Kind                              ChequeEventKind
+	OccurredAt                        time.Time
+	BounceDate                        *time.Time
+	Reason                            *string
+	SayadID                           *string
+	MoneyAccountID                    *uuid.UUID
+	PartyID                           *uuid.UUID
+	NonPaymentCertificateAttachmentID *uuid.UUID
+	FollowUpNote                      *string
+	FollowUpOn                        *time.Time
+	BankFeeMinorUnits                 *int64
+	BankFeeCategoryID                 *uuid.UUID
+	BankFeeMoneyAccountID             *uuid.UUID
+	ExpectedVersion                   *int
+	ActorSubject                      string
+}
+
+// ChequeReverseBounceInput captures validated fields for the owner-only cleared -> bounced reverse event (Money §18.7).
+type ChequeReverseBounceInput struct {
+	ChequeID                          uuid.UUID
+	IsOwner                           bool
+	OccurredAt                        time.Time
+	BounceDate                        *time.Time
+	Reason                            *string
+	NonPaymentCertificateAttachmentID *uuid.UUID
+	FollowUpNote                      *string
+	FollowUpOn                        *time.Time
+	BankFeeMinorUnits                 *int64
+	BankFeeCategoryID                 *uuid.UUID
+	BankFeeMoneyAccountID             *uuid.UUID
+	ExpectedVersion                   *int
+	ActorSubject                      string
+}
+
+// ChequeFollowUpInput captures validated fields for updating bounce follow-up metadata via PATCH /cheques/:id/follow-up.
+type ChequeFollowUpInput struct {
+	ChequeID                   uuid.UUID
+	SetFollowUpNote            bool
+	FollowUpNote               *string
+	SetFollowUpOn              bool
+	FollowUpOn                 *time.Time
+	SetCertificateAttachmentID bool
+	CertificateAttachmentID    *uuid.UUID
+	ExpectedVersion            *int
+	ActorSubject               string
 }
 
 // ChequeListFilter narrows GET /api/v1/cheques by direction, status, account, due dates, and site scope.

@@ -1121,8 +1121,34 @@
             "format": "int64",
             "type": "integer"
           },
+          "attachments": {
+            "items": {
+              "$ref": "#/components/schemas/ChequeAttachment"
+            },
+            "type": "array"
+          },
           "bank_code": {
             "type": "string"
+          },
+          "bank_fee_entry_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "bounce_reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "bounced_on": {
+            "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "branch": {
             "type": [
@@ -1157,6 +1183,13 @@
           "direction": {
             "$ref": "#/components/schemas/ChequeDirection"
           },
+          "discrepancy_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "drawer_party_id": {
             "format": "uuid",
             "type": [
@@ -1178,6 +1211,19 @@
             "additionalProperties": true,
             "type": "object"
           },
+          "follow_up_note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "follow_up_on": {
+            "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "id": {
             "format": "uuid",
             "type": "string"
@@ -1194,6 +1240,13 @@
             ]
           },
           "money_account_label": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "non_payment_certificate_attachment_id": {
+            "format": "uuid",
             "type": [
               "string",
               "null"
@@ -1291,6 +1344,138 @@
           "created_at",
           "updated_at"
         ],
+        "type": "object"
+      },
+      "ChequeAttachment": {
+        "properties": {
+          "caption": {
+            "maxLength": 500,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "created_by_subject": {
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "receipt",
+              "other",
+              "non_payment_certificate"
+            ],
+            "type": "string"
+          },
+          "media_type": {
+            "type": "string"
+          },
+          "original_filename": {
+            "type": "string"
+          },
+          "owner_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "owner_type": {
+            "enum": [
+              "cheque"
+            ],
+            "type": "string"
+          },
+          "position": {
+            "type": "integer"
+          },
+          "sha256": {
+            "pattern": "^[0-9a-f]{64}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "size_bytes": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "owner_type",
+          "owner_id",
+          "kind",
+          "caption",
+          "original_filename",
+          "media_type",
+          "size_bytes",
+          "sha256",
+          "position",
+          "created_at",
+          "created_by_subject"
+        ],
+        "type": "object"
+      },
+      "ChequeAttachmentMultipartInput": {
+        "properties": {
+          "caption": {
+            "maxLength": 500,
+            "type": "string"
+          },
+          "file": {
+            "format": "binary",
+            "type": "string"
+          },
+          "kind": {
+            "default": "non_payment_certificate",
+            "enum": [
+              "receipt",
+              "other",
+              "non_payment_certificate"
+            ],
+            "type": "string"
+          },
+          "position": {
+            "default": 0,
+            "type": "integer"
+          },
+          "sha256": {
+            "pattern": "^[0-9a-fA-F]{64}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "type": "object"
+      },
+      "ChequeAttachmentUpdateInput": {
+        "properties": {
+          "caption": {
+            "maxLength": 500,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "kind": {
+            "enum": [
+              "receipt",
+              "other",
+              "non_payment_certificate"
+            ],
+            "type": "string"
+          },
+          "position": {
+            "type": "integer"
+          }
+        },
         "type": "object"
       },
       "ChequeBook": {
@@ -1601,6 +1786,13 @@
               "null"
             ]
           },
+          "replace_reason": {
+            "maxLength": 1000,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "replaces_cheque_id": {
             "format": "uuid",
             "type": [
@@ -1734,7 +1926,8 @@
           "transfer",
           "cancel",
           "return",
-          "reverse_bounce"
+          "reverse_bounce",
+          "follow_up"
         ],
         "type": "string"
       },
@@ -1750,6 +1943,39 @@
         "required": [
           "items"
         ],
+        "type": "object"
+      },
+      "ChequeFollowUpInput": {
+        "properties": {
+          "expected_version": {
+            "minimum": 1,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "follow_up_note": {
+            "maxLength": 2000,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "follow_up_on": {
+            "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "non_payment_certificate_attachment_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
         "type": "object"
       },
       "ChequePage": {
@@ -1789,6 +2015,83 @@
         ],
         "type": "string"
       },
+      "ChequeReverseBounceInput": {
+        "properties": {
+          "bank_fee_category_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "bank_fee_minor_units": {
+            "format": "int64",
+            "minimum": 1,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "bank_fee_money_account_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "bounce_date": {
+            "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "expected_version": {
+            "minimum": 1,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "follow_up_note": {
+            "maxLength": 2000,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "follow_up_on": {
+            "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "non_payment_certificate_attachment_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "occurred_at": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reason": {
+            "maxLength": 1000,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason"
+        ],
+        "type": "object"
+      },
       "ChequeStatus": {
         "enum": [
           "drafted",
@@ -1807,10 +2110,53 @@
       },
       "ChequeTransitionInput": {
         "properties": {
+          "bank_fee_category_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "bank_fee_minor_units": {
+            "format": "int64",
+            "minimum": 1,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "bank_fee_money_account_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "bounce_date": {
+            "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "expected_version": {
             "minimum": 1,
             "type": [
               "integer",
+              "null"
+            ]
+          },
+          "follow_up_note": {
+            "maxLength": 2000,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "follow_up_on": {
+            "format": "date",
+            "type": [
+              "string",
               "null"
             ]
           },
@@ -1829,6 +2175,13 @@
             "type": "string"
           },
           "money_account_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "non_payment_certificate_attachment_id": {
             "format": "uuid",
             "type": [
               "string",
@@ -4499,11 +4852,13 @@
               "branding_asset_not_found",
               "category_inactive",
               "category_not_found",
+              "cheque_bank_fee_category_not_found",
               "cheque_book_closed",
               "cheque_book_invalid_status",
               "cheque_book_invalid_transition",
               "cheque_book_not_found",
               "cheque_book_serial_overlap",
+              "cheque_certificate_attachment_invalid",
               "cheque_duplicate_sayad_id",
               "cheque_invalid_dates",
               "cheque_invalid_direction",
@@ -15414,6 +15769,207 @@
         }
       ]
     },
+    "/api/v1/cheques/{id}/attachments": {
+      "parameters": [
+        {
+          "in": "path",
+          "name": "id",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "type": "string"
+          }
+        }
+      ],
+      "post": {
+        "operationId": "addChequeAttachment",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/ChequeAttachmentMultipartInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChequeAttachment"
+                }
+              }
+            },
+            "description": "Attachment created"
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Invalid file or sha256 mismatch"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Missing permission",
+            "or storage limit reached": null,
+            "site scope": null
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Cheque not found"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Attachment limit reached"
+          },
+          "413": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "File too large"
+          },
+          "415": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Unsupported file type"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Attach a file (such as a non-payment certificate) to a cheque"
+      }
+    },
+    "/api/v1/cheques/{id}/attachments/{attachmentId}": {
+      "delete": {
+        "operationId": "deleteChequeAttachment",
+        "responses": {
+          "204": {
+            "description": "Attachment soft-removed"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Missing permission or site scope"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Cheque or attachment not found"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Soft-remove an attachment from a cheque"
+      },
+      "parameters": [
+        {
+          "in": "path",
+          "name": "id",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        {
+          "in": "path",
+          "name": "attachmentId",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "type": "string"
+          }
+        }
+      ],
+      "patch": {
+        "operationId": "updateChequeAttachment",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChequeAttachmentUpdateInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChequeAttachment"
+                }
+              }
+            },
+            "description": "Updated attachment"
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Invalid ID or body"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Missing permission or site scope"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Cheque or attachment not found"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Update caption, kind, or position of a cheque attachment"
+      }
+    },
+    "/api/v1/cheques/{id}/attachments/{attachmentId}/file": {
+      "get": {
+        "operationId": "downloadChequeAttachment",
+        "responses": {
+          "200": {
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Attachment bytes"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Missing read permission or site scope"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Cheque or attachment not found"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Download one attachment file from a cheque"
+      },
+      "parameters": [
+        {
+          "in": "path",
+          "name": "id",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        {
+          "in": "path",
+          "name": "attachmentId",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "type": "string"
+          }
+        }
+      ]
+    },
     "/api/v1/cheques/{id}/events": {
       "get": {
         "operationId": "listChequeEvents",
@@ -15457,6 +16013,133 @@
           }
         }
       ]
+    },
+    "/api/v1/cheques/{id}/follow-up": {
+      "parameters": [
+        {
+          "in": "path",
+          "name": "id",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "type": "string"
+          }
+        }
+      ],
+      "patch": {
+        "operationId": "updateChequeFollowUp",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChequeFollowUpInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Cheque"
+                }
+              }
+            },
+            "description": "Updated cheque"
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Invalid follow-up date",
+            "note": null,
+            "or attachment": null
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Missing permission or forbidden by site scope"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Cheque not found"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Cheque is not bounced or version conflict"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Update bounce follow-up note, follow_up_on date, or non-payment certificate attachment"
+      }
+    },
+    "/api/v1/cheques/{id}/reverse-bounce": {
+      "parameters": [
+        {
+          "in": "path",
+          "name": "id",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "type": "string"
+          }
+        }
+      ],
+      "post": {
+        "operationId": "reverseBounceCheque",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChequeReverseBounceInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Cheque"
+                }
+              }
+            },
+            "description": "Reversed cheque in bounced status"
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Missing reason",
+            "invalid bounce fields": null,
+            "or missing bank-fee category": null
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Owner role required",
+            "missing permission": null,
+            "or period closed": null,
+            "site scope": null
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Cheque",
+            "money account": null,
+            "or category not found": null
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Cheque is not issued+cleared",
+            "inactive category": null,
+            "or version conflict": null
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Owner-only reverse event from cleared to bounced with reason (Money §18.7)"
+      }
     },
     "/api/v1/cheques/{id}/transitions": {
       "parameters": [

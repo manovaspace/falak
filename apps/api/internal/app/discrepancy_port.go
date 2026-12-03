@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"strconv"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/manovaspace/falak/apps/api/internal/modules/discrepancies"
@@ -35,6 +36,29 @@ func (p expenseDiscrepancyPort) OpenReconciliationDiscrepancyTx(ctx context.Cont
 		Difference: strconv.FormatInt(input.DifferenceMinor, 10),
 		Unit:       input.Unit,
 		DetectedAt: &detectedAt,
+	})
+	if err != nil {
+		return uuid.Nil, err
+	}
+	return created.ID, nil
+}
+
+func (p expenseDiscrepancyPort) OpenChequeBouncedDiscrepancyTx(ctx context.Context, tx *sql.Tx, input expenses.ChequeBouncedDiscrepancyInput) (uuid.UUID, error) {
+	detectedAt := input.DetectedAt.UTC()
+	var dueOn *time.Time
+	if input.DueOn != nil && !input.DueOn.IsZero() {
+		d := input.DueOn.UTC()
+		dueOn = &d
+	}
+	created, err := p.port.OpenTx(ctx, tx, discrepancies.OpenInput{
+		SiteID:     input.SiteID,
+		Kind:       discrepancies.KindChequeBounced,
+		SourceRefs: []refs.Ref{{Module: "finance", Type: "cheque", ID: input.ChequeID, Version: input.ChequeVersion}},
+		Expected:   strconv.FormatInt(input.AmountMinor, 10),
+		Actual:     "0",
+		Unit:       input.Currency,
+		DetectedAt: &detectedAt,
+		DueOn:      dueOn,
 	})
 	if err != nil {
 		return uuid.Nil, err

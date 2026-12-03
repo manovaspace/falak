@@ -18,8 +18,8 @@ func TestLatestVersionIncludesCurrentModuleMigrations(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if version != 85 {
-		t.Fatalf("latestVersion() = %d, want 85", version)
+	if version != 86 {
+		t.Fatalf("latestVersion() = %d, want 86", version)
 	}
 }
 
@@ -466,4 +466,52 @@ func TestMigration00075DownRejectsExistingReconciliationsWithClearMessage(t *tes
 	if !strings.Contains(err.Error(), want) {
 		t.Fatalf("goose.DownTo(72) error = %v, want substring %q", err, want)
 	}
+}
+
+func TestMigration00086ChequeBounceFollowUp(t *testing.T) {
+	t.Run("rolls back cleanly when empty and refuses when bounce metadata or cheque attachment exists", func(t *testing.T) {
+		db := testutil.OpenPostgres(t)
+		if err := Up(db); err != nil {
+			t.Fatalf("apply migrations: %v", err)
+		}
+		configureGoose(t)
+
+		if err := goose.DownTo(db, ".", 85); err != nil {
+			t.Fatalf("goose.DownTo(85) failed when empty: %v", err)
+		}
+		if err := Up(db); err != nil {
+			t.Fatalf("re-apply 00086 failed: %v", err)
+		}
+
+		chequeID := uuid.New()
+		if _, err := db.Exec(`
+			INSERT INTO expenses.cheques (id, org_id, direction, purpose, serial, bank_code, amount_minor_units, currency, issue_date, due_date, status, status_at, created_by_subject)
+			VALUES ($1, $2, 'issued', 'payment', 'MIG-86', 'SAMAN', 100000, 'IRR', '2026-12-01', '2026-12-10', 'bounced', now(), 'test-sub')`,
+			chequeID, testutil.OrgID); err != nil {
+			t.Fatalf("seed cheque: %v", err)
+		}
+		attID := uuid.New()
+		if _, err := db.Exec(`
+			INSERT INTO expenses.attachments (id, org_id, owner_type, owner_id, kind, object_key, original_filename, media_type, size_bytes, created_by_subject)
+			VALUES ($1, $2, 'cheque', $3, 'non_payment_certificate', $4, 'cert.pdf', 'application/pdf', 123, 'test-sub')`,
+			attID, testutil.OrgID, chequeID, "receipts/"+attID.String()); err != nil {
+			t.Fatalf("insert cheque attachment: %v", err)
+		}
+		var storedChequeID uuid.UUID
+		if err := db.QueryRow(`SELECT cheque_id FROM expenses.attachments WHERE id = $1`, attID).Scan(&storedChequeID); err != nil {
+			t.Fatalf("read generated cheque_id: %v", err)
+		}
+		if storedChequeID != chequeID {
+			t.Fatalf("generated cheque_id = %s, want %s", storedChequeID, chequeID)
+		}
+
+		err := goose.DownTo(db, ".", 85)
+		if err == nil {
+			t.Fatal("goose.DownTo(85) succeeded with cheque attachment, want guard error")
+		}
+		const want = "cannot roll back cheque_bounce_follow_up"
+		if !strings.Contains(err.Error(), want) {
+			t.Fatalf("goose.DownTo(85) error = %v, want substring %q", err, want)
+		}
+	})
 }

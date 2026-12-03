@@ -321,7 +321,7 @@ func seedFrytoEntries(
 		}
 
 		for _, att := range spec.Attachments {
-			_, attErr := store.GetAttachment(ctx, spec.ID, att.ID)
+			_, attErr := store.GetAttachment(ctx, AttachmentOwnerEntry, spec.ID, att.ID)
 			if attErr == nil {
 				continue
 			}

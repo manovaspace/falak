@@ -92,6 +92,8 @@ const (
 	ChequeInvalidTransitionKind           Code = "cheque_invalid_transition_kind"
 	ChequeInvalidDates                    Code = "cheque_invalid_dates"
 	ChequeOwnerRequired                   Code = "cheque_owner_required"
+	ChequeBankFeeCategoryNotFound         Code = "cheque_bank_fee_category_not_found"
+	ChequeCertificateAttachmentInvalid    Code = "cheque_certificate_attachment_invalid"
 	ChequeBookNotFound                    Code = "cheque_book_not_found"
 	ChequeBookSerialOverlap               Code = "cheque_book_serial_overlap"
 	ChequeBookClosed                      Code = "cheque_book_closed"
@@ -190,6 +192,8 @@ var expensesCodes = []Code{
 	ChequeInvalidTransitionKind,
 	ChequeInvalidDates,
 	ChequeOwnerRequired,
+	ChequeBankFeeCategoryNotFound,
+	ChequeCertificateAttachmentInvalid,
 	ChequeBookNotFound,
 	ChequeBookSerialOverlap,
 	ChequeBookClosed,

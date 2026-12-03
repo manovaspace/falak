@@ -159,11 +159,24 @@ type ReconciliationDiscrepancyStatus struct {
 	ResolutionKind *string
 }
 
+// ChequeBouncedDiscrepancyInput carries the fields needed to open a
+// cheque_bounced discrepancy inside the caller's DB transaction (Money §15, §18.5).
+type ChequeBouncedDiscrepancyInput struct {
+	ChequeID      uuid.UUID
+	ChequeVersion int64
+	SiteID        *uuid.UUID
+	AmountMinor   int64
+	Currency      string
+	DetectedAt    time.Time
+	DueOn         *time.Time
+}
+
 // DiscrepancyWriter opens and self-closes cross-module discrepancy records
 // inside the caller's SQL transaction without touching discrepancies.* tables
 // directly (ADR-052, ADR-084).
 type DiscrepancyWriter interface {
 	OpenReconciliationDiscrepancyTx(ctx context.Context, tx *sql.Tx, input ReconciliationDiscrepancyInput) (uuid.UUID, error)
+	OpenChequeBouncedDiscrepancyTx(ctx context.Context, tx *sql.Tx, input ChequeBouncedDiscrepancyInput) (uuid.UUID, error)
 	CloseBySourceTx(ctx context.Context, tx *sql.Tx, source, closingRef refs.Ref, actor, note string) (int, error)
 }
 

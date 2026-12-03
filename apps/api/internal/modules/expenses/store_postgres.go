@@ -74,6 +74,9 @@ type PostgresStore struct {
 	// testBeforeChequeTransitionCommit is an unexported test hook that runs
 	// inside TransitionCheque after applying money effects and before Commit.
 	testBeforeChequeTransitionCommit func() error
+	// testBeforeChequeCreateCommit is an unexported test hook that runs
+	// inside CreateCheque after replacing an old cheque and before Commit.
+	testBeforeChequeCreateCommit func() error
 }
 
 func NewPostgresStore(db *sql.DB, identityClient Identity) *PostgresStore {

@@ -320,7 +320,7 @@ func (h Handler) parseCreateEntryPayload(c fiber.Ctx) (createEntryRequest, *pars
 
 	var attachment *parsedAttachmentUpload
 	if fileHeader, formErr := c.FormFile("file"); formErr == nil && fileHeader != nil {
-		upload, err := h.parseAttachmentUpload(c)
+		upload, err := h.parseAttachmentUpload(c, AttachmentOwnerEntry)
 		if err != nil {
 			return request, nil, err
 		}
