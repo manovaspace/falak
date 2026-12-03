@@ -31,6 +31,29 @@ func (r testStructureSiteReader) StructureSiteExists(ctx context.Context, id uui
 	return r.store.SiteExists(ctx, id)
 }
 
+func (r testStructureSiteReader) SiteNames(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]string, error) {
+	out := make(map[uuid.UUID]string)
+	if len(ids) == 0 {
+		return out, nil
+	}
+	sites, err := r.store.ListSites(ctx, true)
+	if err != nil {
+		return nil, err
+	}
+	wanted := make(map[uuid.UUID]struct{}, len(ids))
+	for _, id := range ids {
+		if id != uuid.Nil {
+			wanted[id] = struct{}{}
+		}
+	}
+	for _, s := range sites {
+		if _, ok := wanted[s.ID]; ok {
+			out[s.ID] = s.Name
+		}
+	}
+	return out, nil
+}
+
 // TestFinanceSiteScopeContract enforces ADR-089: finance site isolation across
 // list, detail, file, history, restore, export, drafts, payments, account/provider
 // summaries, site moves, and unknown-site validation.

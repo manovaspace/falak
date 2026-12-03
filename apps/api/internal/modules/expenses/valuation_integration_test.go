@@ -211,6 +211,29 @@ func (a valStructureSites) StructureSiteExists(ctx context.Context, id uuid.UUID
 	return a.store.SiteExists(ctx, id)
 }
 
+func (a valStructureSites) SiteNames(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]string, error) {
+	out := make(map[uuid.UUID]string)
+	if len(ids) == 0 {
+		return out, nil
+	}
+	sites, err := a.store.ListSites(ctx, true)
+	if err != nil {
+		return nil, err
+	}
+	wanted := make(map[uuid.UUID]struct{}, len(ids))
+	for _, id := range ids {
+		if id != uuid.Nil {
+			wanted[id] = struct{}{}
+		}
+	}
+	for _, s := range sites {
+		if _, ok := wanted[s.ID]; ok {
+			out[s.ID] = s.Name
+		}
+	}
+	return out, nil
+}
+
 func (e *valuationTestEnv) req(t *testing.T, method, path, token string, body any) (int, []byte) {
 	t.Helper()
 	var r io.Reader

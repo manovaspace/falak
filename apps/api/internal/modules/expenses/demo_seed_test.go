@@ -30,6 +30,10 @@ func (a testSeedSiteAdapter) StructureSiteExists(ctx context.Context, id uuid.UU
 	return a.store.SiteExists(ctx, id)
 }
 
+func (a testSeedSiteAdapter) SiteNames(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]string, error) {
+	return (testStructureSiteReader{store: a.store}).SiteNames(ctx, ids)
+}
+
 type testSeedPartyAdapter struct{ store *parties.PostgresStore }
 
 func (a testSeedPartyAdapter) EnsureSeedParty(ctx context.Context, spec FrytoPartySpec) error {

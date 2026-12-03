@@ -240,6 +240,10 @@ func (h Handler) listMoneyAccounts(c fiber.Ctx) error {
 	if err != nil {
 		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to list money accounts")
 	}
+	list, err = h.enrichMoneyAccounts(c.Context(), list)
+	if err != nil {
+		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to resolve money account names")
+	}
 	return c.JSON(h.populateMoneyAccountsAllowedActions(c, maskMoneyAccounts(list, canUnmaskMoneyAccountIdentifiers(c))))
 }
 
@@ -260,6 +264,19 @@ func (h Handler) getMoneyAccount(c fiber.Ctx) error {
 		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to derive money account balance")
 	}
 	account.BalanceMinorUnits = bal
+	scope, err := siteScopeFor(c, identity.PermFinanceAccountsRead)
+	if err != nil {
+		return err
+	}
+	summary, err := h.Store.MoneyAccountExpenseSummary(c.Context(), id, scope)
+	if err != nil {
+		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to load money account expense summary")
+	}
+	account.ExpenseSummary = &summary
+	account, err = h.enrichMoneyAccount(c.Context(), account)
+	if err != nil {
+		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to resolve money account names")
+	}
 	return c.JSON(h.populateMoneyAccountAllowedActions(c, maskMoneyAccount(account, canUnmaskMoneyAccountIdentifiers(c))))
 }
 
@@ -353,6 +370,10 @@ func (h Handler) createMoneyAccount(c fiber.Ctx) error {
 	if err != nil {
 		return mapMoneyAccountStoreError(err, "unable to create money account")
 	}
+	created, err = h.enrichMoneyAccount(c.Context(), created)
+	if err != nil {
+		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to resolve money account names")
+	}
 	return c.Status(fiber.StatusCreated).JSON(h.populateMoneyAccountAllowedActions(c, maskMoneyAccount(created, canUnmaskMoneyAccountIdentifiers(c))))
 }
 
@@ -399,7 +420,80 @@ func (h Handler) updateMoneyAccount(c fiber.Ctx) error {
 	if err != nil {
 		return mapMoneyAccountStoreError(err, "unable to update money account")
 	}
+	updated, err = h.enrichMoneyAccount(c.Context(), updated)
+	if err != nil {
+		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to resolve money account names")
+	}
 	return c.JSON(h.populateMoneyAccountAllowedActions(c, maskMoneyAccount(updated, canUnmaskMoneyAccountIdentifiers(c))))
+}
+
+func (h Handler) enrichMoneyAccount(ctx context.Context, item MoneyAccount) (MoneyAccount, error) {
+	items, err := h.enrichMoneyAccounts(ctx, []MoneyAccount{item})
+	if err != nil {
+		return MoneyAccount{}, err
+	}
+	return items[0], nil
+}
+
+func (h Handler) enrichMoneyAccounts(ctx context.Context, items []MoneyAccount) ([]MoneyAccount, error) {
+	if len(items) == 0 {
+		return items, nil
+	}
+	siteIDs := make([]uuid.UUID, 0, len(items))
+	siteSeen := make(map[uuid.UUID]struct{}, len(items))
+	partyIDs := make([]uuid.UUID, 0, len(items))
+	partySeen := make(map[uuid.UUID]struct{}, len(items))
+	for _, item := range items {
+		if item.SiteID != nil {
+			if id, err := uuid.Parse(*item.SiteID); err == nil && id != uuid.Nil {
+				if _, ok := siteSeen[id]; !ok {
+					siteSeen[id] = struct{}{}
+					siteIDs = append(siteIDs, id)
+				}
+			}
+		}
+		if item.HolderPartyID != nil {
+			if id, err := uuid.Parse(*item.HolderPartyID); err == nil && id != uuid.Nil {
+				if _, ok := partySeen[id]; !ok {
+					partySeen[id] = struct{}{}
+					partyIDs = append(partyIDs, id)
+				}
+			}
+		}
+	}
+	var siteNames map[uuid.UUID]string
+	if len(siteIDs) > 0 && h.Sites != nil {
+		var err error
+		siteNames, err = h.Sites.SiteNames(ctx, siteIDs)
+		if err != nil {
+			return nil, err
+		}
+	}
+	var partyNames map[uuid.UUID]string
+	if len(partyIDs) > 0 && h.Parties != nil {
+		var err error
+		partyNames, err = h.Parties.PartyNames(ctx, partyIDs)
+		if err != nil {
+			return nil, err
+		}
+	}
+	for i := range items {
+		if items[i].SiteID != nil {
+			if id, err := uuid.Parse(*items[i].SiteID); err == nil {
+				if name, ok := siteNames[id]; ok {
+					items[i].SiteName = &name
+				}
+			}
+		}
+		if items[i].HolderPartyID != nil {
+			if id, err := uuid.Parse(*items[i].HolderPartyID); err == nil {
+				if name, ok := partyNames[id]; ok {
+					items[i].HolderPartyName = &name
+				}
+			}
+		}
+	}
+	return items, nil
 }
 
 func parseMoneyAccountPatch(req moneyAccountPatchRequest) (MoneyAccountPatch, error) {

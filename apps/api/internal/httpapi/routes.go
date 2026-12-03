@@ -372,7 +372,10 @@ func RegisterExpenses(app *fiber.App, dependencies RouteDependencies) {
 	)
 	var sites expenses.SiteReader
 	if dependencies.StructureStore != nil {
-		sites = sitePort{port: structure.NewPort(dependencies.StructureStore, dependencies.InventoryStore)}
+		sites = sitePort{
+			port:  structure.NewPort(dependencies.StructureStore, dependencies.InventoryStore),
+			store: dependencies.StructureStore,
+		}
 	}
 	var partyReader expenses.PartyReader
 	if dependencies.PartyStore != nil {
@@ -388,13 +391,50 @@ func RegisterExpenses(app *fiber.App, dependencies RouteDependencies) {
 	}.RegisterRoutes(v1)
 }
 
-type sitePort struct{ port structure.Port }
+type sitePort struct {
+	port  structure.Port
+	store structure.Store
+}
 
 func (p sitePort) StructureSiteExists(ctx context.Context, id uuid.UUID) (bool, error) {
 	if p.port == nil {
 		return false, nil
 	}
 	return p.port.SiteExists(ctx, id)
+}
+
+func (p sitePort) SiteNames(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]string, error) {
+	out := make(map[uuid.UUID]string)
+	if len(ids) == 0 {
+		return out, nil
+	}
+	var (
+		sites []structure.Site
+		err   error
+	)
+	switch {
+	case p.store != nil:
+		sites, err = p.store.ListSites(ctx, true)
+	case p.port != nil:
+		sites, err = p.port.ListSites(ctx)
+	default:
+		return out, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	wanted := make(map[uuid.UUID]struct{}, len(ids))
+	for _, id := range ids {
+		if id != uuid.Nil {
+			wanted[id] = struct{}{}
+		}
+	}
+	for _, s := range sites {
+		if _, ok := wanted[s.ID]; ok {
+			out[s.ID] = s.Name
+		}
+	}
+	return out, nil
 }
 
 type partyPort struct{ store parties.Store }

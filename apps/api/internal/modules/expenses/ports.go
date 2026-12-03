@@ -30,6 +30,7 @@ type ItemPort interface {
 // reading structure tables directly (ADR-052, ADR-080).
 type SiteReader interface {
 	StructureSiteExists(ctx context.Context, id uuid.UUID) (bool, error)
+	SiteNames(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]string, error)
 }
 
 // PeriodChecker reports whether an instant falls in a closed fiscal period for
