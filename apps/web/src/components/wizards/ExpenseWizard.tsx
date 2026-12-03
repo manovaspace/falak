@@ -25,6 +25,7 @@ import {
   useExpenseCategories,
 } from "../../lib/data/expense-categories";
 import {
+  buildCreateEntryBody,
   useCreateEntry,
   useCreateTransfer,
   useEntryAttachmentActions,
@@ -197,6 +198,7 @@ export function ExpenseWizard({
   const [paidAll, setPaidAll] = useState<boolean>(false);
   const [dueOn, setDueOn] = useState<string>("");
   const [file, setFile] = useState<File | null>(null);
+  const pickedFileRef = useRef<File | null>(null);
   const pendingFileRef = useRef<File | null>(null);
   const pendingRemoveFileRef = useRef(false);
   const submitState = useSubmitState();
@@ -538,6 +540,7 @@ export function ExpenseWizard({
 
     markDirty();
     setFile(file);
+    pickedFileRef.current = file;
     pendingFileRef.current = file;
     pendingRemoveFileRef.current = false;
     setHasServerFile(false);
@@ -648,48 +651,22 @@ export function ExpenseWizard({
       }
 
       if (orgId) {
-        const created = await createEntry.mutateAsync({
-          type: entryType,
-          category_id: categoryId,
-          amount: String(parsedAmount),
-          ...(title.trim() ? { title: title.trim() } : {}),
-          occurred_at: purchaseIso,
-          ...(vis.period !== "hidden" && periodFrom
-            ? { period_from: periodFrom }
-            : {}),
-          ...(vis.period !== "hidden" && periodTo
-            ? { period_to: periodTo }
-            : {}),
-          ...(showDueDate && dueOn ? { due_on: dueOn } : {}),
-          ...(accountId ? { money_account_id: accountId } : {}),
-          ...(vis.counterparty !== "hidden" && providerId
-            ? { counterparty_party_id: providerId }
-            : {}),
-          ...(vis.person !== "hidden" && personPartyId
-            ? { person_party_id: personPartyId }
-            : {}),
-          ...(vis.site !== "hidden" && siteId ? { site_id: siteId } : {}),
-          ...(notes.trim() ? { notes: notes.trim() } : {}),
-          ...(parsedPaid > 0 && accountId
-            ? {
-                payment: {
-                  money_account_id: accountId,
-                  method: "cash",
-                  amount: String(parsedPaid),
-                  paid_at: purchaseIso,
-                },
-              }
-            : {}),
-        });
+        let primaryFile = file ?? pickedFileRef.current;
+        if (!primaryFile && hasServerFile && draftIdRef.current) {
+          const blob = await draftActions.downloadFile(draftIdRef.current);
+          primaryFile = new File([blob], _originalFilename || "attachment", {
+            type: blob.type || "application/octet-stream",
+          });
+        }
 
         const filesToUpload: Array<{
           file: File;
           kind: "receipt" | "other";
           caption: string;
         }> = [];
-        if (file) {
+        if (primaryFile) {
           filesToUpload.push({
-            file,
+            file: primaryFile,
             kind: primaryAttachmentKind,
             caption: primaryAttachmentCaption.trim(),
           });
@@ -701,14 +678,49 @@ export function ExpenseWizard({
             caption: extra.caption.trim(),
           });
         }
-        for (let idx = 0; idx < filesToUpload.length; idx += 1) {
-          const item = filesToUpload[idx];
+        const [firstAttachment, ...remainingAttachments] = filesToUpload;
+
+        const created = await createEntry.mutateAsync(
+          buildCreateEntryBody({
+            type: entryType,
+            categoryId,
+            amount: String(parsedAmount),
+            title,
+            occurredAt: purchaseIso,
+            ...(vis.period !== "hidden" && periodFrom ? { periodFrom } : {}),
+            ...(vis.period !== "hidden" && periodTo ? { periodTo } : {}),
+            ...(showDueDate && dueOn ? { dueOn } : {}),
+            ...(accountId ? { moneyAccountId: accountId } : {}),
+            ...(vis.counterparty !== "hidden" && providerId
+              ? { counterpartyPartyId: providerId }
+              : {}),
+            ...(vis.person !== "hidden" && personPartyId
+              ? { personPartyId }
+              : {}),
+            ...(vis.site !== "hidden" && siteId ? { siteId } : {}),
+            notes,
+            ...(parsedPaid > 0 && accountId
+              ? {
+                  payment: {
+                    moneyAccountId: accountId,
+                    method: "cash",
+                    amount: String(parsedPaid),
+                    paidAt: purchaseIso,
+                  },
+                }
+              : {}),
+            ...(firstAttachment ? { attachment: firstAttachment } : {}),
+          }),
+        );
+
+        for (let idx = 0; idx < remainingAttachments.length; idx += 1) {
+          const item = remainingAttachments[idx];
           if (!item) continue;
           await attachmentActions.addAttachment(created.id, {
             file: item.file,
             kind: item.kind,
             ...(item.caption ? { caption: item.caption } : {}),
-            position: idx,
+            position: idx + 1,
           });
         }
 
@@ -906,6 +918,7 @@ export function ExpenseWizard({
                           markDirty();
                           setImageData("");
                           setFile(null);
+                          pickedFileRef.current = null;
                           setHasServerFile(false);
                           setOriginalFilename("");
                           setFileSize(0);

@@ -289,3 +289,89 @@ describe("parties and current-accounts paths", () => {
     assert.equal(calls[7]?.path, "/current-accounts/p-1?from=2026-11-01");
   });
 });
+
+describe("createEntry JSON and multipart", () => {
+  it("sends JSON to /entries when no file is provided", async () => {
+    const { client, calls } = recordingClient({ id: "ent-1" });
+    await client.createEntry({
+      type: "out",
+      category_id: "cat-1",
+      amount: "50000",
+      payment: {
+        money_account_id: "acc-1",
+        method: "cash",
+        amount: "50000",
+        paid_at: "2026-12-03T10:00:00.000Z",
+      },
+    });
+    assert.equal(calls.length, 1);
+    const [call] = calls;
+    assert.ok(call);
+    assert.equal(call.path, "/entries");
+    assert.equal(call.init?.method, "POST");
+    const contentType = new Headers(call.init?.headers).get("Content-Type");
+    assert.ok(contentType?.includes("application/json"));
+    const sent = JSON.parse(
+      new TextDecoder().decode(call.init?.body as ArrayBuffer),
+    );
+    assert.equal(sent.type, "out");
+    assert.equal(sent.amount, "50000");
+    assert.equal(sent.payment.money_account_id, "acc-1");
+  });
+
+  it("sends multipart/form-data to /entries when a file is provided", async () => {
+    const { client, calls } = recordingClient({ id: "ent-2" });
+    const file = new File(["%PDF-1.7\nreceipt"], "deposit.pdf", {
+      type: "application/pdf",
+    });
+    await client.createEntry({
+      type: "in",
+      category_id: "cat-in",
+      amount: "25000",
+      title: "Deposit slip",
+      file,
+      kind: "receipt",
+      caption: "Bank slip",
+      sha256: "a".repeat(64),
+      payment: JSON.stringify({
+        money_account_id: "acc-1",
+        method: "cash",
+        amount: "25000",
+        paid_at: "2026-12-03T10:00:00.000Z",
+      }),
+    });
+    assert.equal(calls.length, 1);
+    const [call] = calls;
+    assert.ok(call);
+    assert.equal(call.path, "/entries");
+    assert.equal(call.init?.method, "POST");
+    const headers = new Headers(call.init?.headers);
+    const contentType = headers.get("Content-Type") ?? "";
+    assert.ok(
+      contentType.startsWith("multipart/form-data;"),
+      `expected multipart/form-data, got ${contentType}`,
+    );
+    const formData = await new Request("http://local.invalid/entries", {
+      method: "POST",
+      headers,
+      body: call.init?.body,
+    }).formData();
+    assert.equal(formData.get("type"), "in");
+    assert.equal(formData.get("category_id"), "cat-in");
+    assert.equal(formData.get("amount"), "25000");
+    assert.equal(formData.get("title"), "Deposit slip");
+    assert.equal(formData.get("kind"), "receipt");
+    assert.equal(formData.get("caption"), "Bank slip");
+    assert.equal(formData.get("sha256"), "a".repeat(64));
+    assert.deepEqual(JSON.parse(String(formData.get("payment"))), {
+      money_account_id: "acc-1",
+      method: "cash",
+      amount: "25000",
+      paid_at: "2026-12-03T10:00:00.000Z",
+    });
+    const uploaded = formData.get("file");
+    assert.ok(uploaded instanceof File);
+    assert.equal(uploaded.name, "deposit.pdf");
+    assert.equal(await uploaded.text(), "%PDF-1.7\nreceipt");
+  });
+});
