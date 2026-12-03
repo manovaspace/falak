@@ -16,6 +16,13 @@ const org: ModuleManifest = {
       permission: "users.staff.manage",
     },
     {
+      key: "parties",
+      path: "/org/parties",
+      labelKey: "sectionParties",
+      icon: "users",
+      permission: "parties.read",
+    },
+    {
       key: "roles",
       path: "/org/roles",
       labelKey: "sectionRoles",

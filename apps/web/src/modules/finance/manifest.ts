@@ -60,6 +60,13 @@ const finance: ModuleManifest = {
       permission: "finance.entries.read",
       icon: "wallet",
     },
+    {
+      key: "currentAccounts",
+      path: "/finance/current-accounts",
+      labelKey: "sectionCurrentAccounts",
+      permission: "finance.entries.read",
+      icon: "chart",
+    },
   ],
 };
 

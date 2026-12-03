@@ -14,6 +14,9 @@ import type {
   ChangePasswordData,
   CompleteGoogleLinkData,
   CreateExpenseData,
+  CreatePartyInput,
+  CurrentAccountDetail,
+  CurrentAccountList,
   Entry,
   EntryCreate,
   EntryPage,
@@ -36,6 +39,7 @@ import type {
   FinancePayment,
   FinancePaymentCreate,
   FinancePaymentPage,
+  GetCurrentAccountData,
   GetMovementSummaryData,
   GoogleAuthorization,
   GoogleLinked,
@@ -52,8 +56,10 @@ import type {
   Item,
   ItemInput,
   ItemLocationSettings,
+  LinkPartyMemberInput,
   ListAccountsData,
   ListCategoriesData,
+  ListCurrentAccountsData,
   ListEntriesData,
   ListExpenseDraftsData,
   ListExpensesData,
@@ -89,8 +95,13 @@ import type {
   MovementOperatorPage,
   MovementPage,
   MovementSummary,
+  Party,
   PartyPage,
   PartyPaymentDetail,
+  PartyPaymentDetailInput,
+  PartyRole,
+  PartyRoleInput,
+  PartyRoleRecord,
   PaymentAllocateInput,
   PeopleDocument,
   PlanStatus,
@@ -112,6 +123,7 @@ import type {
   StockMovement,
   ThresholdInput,
   TransferCreate,
+  UpdatePartyInput,
   Valuation,
   ValuationHistoryItem,
   VoidExpensePaymentInput,
@@ -119,6 +131,8 @@ import type {
 import {
   addEntryAttachment,
   addExpenseDraftAttachment,
+  addPartyPaymentDetail,
+  addPartyRole,
   allocateFinancePayment,
   changePassword,
   cloneIamRole,
@@ -136,8 +150,10 @@ import {
   createMemberInvite,
   createMoneyAccount,
   createMovementBatch,
+  createParty,
   createProvider,
   createTransfer,
+  deactivatePartyPaymentDetail,
   deleteBrandingIcon,
   deleteBrandingLogo,
   deleteEntryAttachment,
@@ -151,6 +167,7 @@ import {
   getAuthOptions,
   getBranding,
   getCategory,
+  getCurrentAccount,
   getDashboardSummary,
   getEntry,
   getExpense,
@@ -161,12 +178,15 @@ import {
   getLocation,
   getMoneyAccount,
   getMovementSummary,
+  getParty,
   getPeopleDocument,
   getPlan,
   getProvider,
   getSignInMethods,
+  linkPartyMember,
   listAccounts,
   listCategories,
+  listCurrentAccounts,
   listEntries,
   listEntryValuations,
   listExpenseCategories,
@@ -200,6 +220,8 @@ import {
   recordExpensePayment,
   recordFinancePayment,
   removeMember,
+  removePartyRole,
+  replacePartyPaymentDetail,
   requestModule,
   restoreExpenseRevision,
   revokeMemberInvite,
@@ -228,6 +250,7 @@ import {
   updateLocation,
   updateMemberDisplayName,
   updateMoneyAccount,
+  updateParty,
   updateProvider,
   uploadBrandingIcon,
   uploadBrandingLogo,
@@ -1104,6 +1127,100 @@ export class OpsApiClient {
     query?: NonNullable<ListPartiesData["query"]>,
   ): Promise<PartyPage> {
     return this.read(listParties({ client: this.sdkClient, query }));
+  }
+
+  /** One party with roles, payment details, and engagements. */
+  getParty(id: string): Promise<Party> {
+    return this.read(getParty({ client: this.sdkClient, path: { id } }));
+  }
+
+  /** Create a party in the directory (`parties.write`). */
+  createParty(body: CreatePartyInput): Promise<Party> {
+    return this.read(createParty({ client: this.sdkClient, body }));
+  }
+
+  /** Update a party with expected_version optimistic concurrency (`parties.write`). */
+  updateParty(id: string, body: UpdatePartyInput): Promise<Party> {
+    return this.read(
+      updateParty({ client: this.sdkClient, path: { id }, body }),
+    );
+  }
+
+  /** Link an existing organization member subject to a party (`parties.write`). */
+  linkPartyMember(id: string, body: LinkPartyMemberInput): Promise<Party> {
+    return this.read(
+      linkPartyMember({ client: this.sdkClient, path: { id }, body }),
+    );
+  }
+
+  /** Assign a role with optional date window to a party (`parties.write`). */
+  addPartyRole(id: string, body: PartyRoleInput): Promise<PartyRoleRecord> {
+    return this.read(
+      addPartyRole({ client: this.sdkClient, path: { id }, body }),
+    );
+  }
+
+  /** Remove one role from a party (`parties.write`). */
+  removePartyRole(id: string, role: PartyRole): Promise<void> {
+    return this.read(
+      removePartyRole({ client: this.sdkClient, path: { id, role } }),
+    );
+  }
+
+  /** Append a new immutable payment detail (`parties.payment_details.manage`). */
+  addPartyPaymentDetail(
+    id: string,
+    body: PartyPaymentDetailInput,
+  ): Promise<PartyPaymentDetail> {
+    return this.read(
+      addPartyPaymentDetail({ client: this.sdkClient, path: { id }, body }),
+    );
+  }
+
+  /** Replace an immutable payment detail by creating a successor (`parties.payment_details.manage`). */
+  replacePartyPaymentDetail(
+    id: string,
+    detailId: string,
+    body: PartyPaymentDetailInput,
+  ): Promise<PartyPaymentDetail> {
+    return this.read(
+      replacePartyPaymentDetail({
+        client: this.sdkClient,
+        path: { id, detailId },
+        body,
+      }),
+    );
+  }
+
+  /** Deactivate an existing payment detail (`parties.payment_details.manage`). */
+  deactivatePartyPaymentDetail(id: string, detailId: string): Promise<void> {
+    return this.read(
+      deactivatePartyPaymentDetail({
+        client: this.sdkClient,
+        path: { id, detailId },
+      }),
+    );
+  }
+
+  /** List derived per-person current accounts (`finance.entries.read`). */
+  listCurrentAccounts(
+    query?: NonNullable<ListCurrentAccountsData["query"]>,
+  ): Promise<CurrentAccountList> {
+    return this.read(listCurrentAccounts({ client: this.sdkClient, query }));
+  }
+
+  /** Statement detail and movements for one party's current account (`finance.entries.read`). */
+  getCurrentAccount(
+    partyId: string,
+    query?: GetCurrentAccountData["query"],
+  ): Promise<CurrentAccountDetail> {
+    return this.read(
+      getCurrentAccount({
+        client: this.sdkClient,
+        path: { partyId },
+        query,
+      }),
+    );
   }
 
   /** Providers, ordered by name; inactive ones are included only with `include_inactive`, `q` filters by name. */

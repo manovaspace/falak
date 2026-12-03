@@ -793,7 +793,8 @@ html[dir="rtl"] .management-row--action > svg {
 
   .touch-target-field,
   .touch-target-field input:not([type="checkbox"]):not([type="radio"]),
-  .touch-target-field select {
+  .touch-target-field select,
+  .touch-target-field button {
     min-height: 2.75rem;
   }
 
@@ -801,6 +802,15 @@ html[dir="rtl"] .management-row--action > svg {
   [data-slot="button"][aria-haspopup="dialog"] {
     min-width: 2.75rem;
     min-height: 2.75rem;
+  }
+
+  /* SegmentedControl uses role=radiogroup + button[role=radio] with kit h-9; grow to 44px below lg. */
+  [role="radiogroup"]:has(> button[role="radio"]) {
+    height: auto;
+  }
+  [role="radiogroup"] > button[role="radio"] {
+    min-height: 2.75rem;
+    min-width: 2.75rem;
   }
 
   /* Composite UI controls that take no per-control class: pagination. */

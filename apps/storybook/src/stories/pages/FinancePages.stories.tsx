@@ -1,5 +1,6 @@
 import FinanceAccountsRoute from "@falak/web/app/(ops)/finance/accounts/page";
 import FinanceCategoriesRoute from "@falak/web/app/(ops)/finance/categories/page";
+import FinanceCurrentAccountsRoute from "@falak/web/app/(ops)/finance/current-accounts/page";
 import ExpensesRoute from "@falak/web/app/(ops)/finance/expenses/page";
 import FinanceOverviewRoute from "@falak/web/app/(ops)/finance/page";
 import FinancePaymentsRoute from "@falak/web/app/(ops)/finance/payments/page";
@@ -137,6 +138,29 @@ export const PaymentDetail: StoryObj = {
   render: () => (
     <OpsLayout>
       <FinancePaymentsRoute />
+    </OpsLayout>
+  ),
+};
+
+export const CurrentAccounts: StoryObj = {
+  parameters: { falakRouter: { pathname: "/finance/current-accounts" } },
+  render: () => (
+    <OpsLayout>
+      <FinanceCurrentAccountsRoute />
+    </OpsLayout>
+  ),
+};
+
+export const CurrentAccountDetail: StoryObj = {
+  parameters: {
+    falakRouter: {
+      pathname: "/finance/current-accounts",
+      search: "?open=aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaa01",
+    },
+  },
+  render: () => (
+    <OpsLayout>
+      <FinanceCurrentAccountsRoute />
     </OpsLayout>
   ),
 };

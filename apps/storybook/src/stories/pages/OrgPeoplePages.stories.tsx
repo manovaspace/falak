@@ -1,6 +1,7 @@
 import OpsLayout from "@falak/web/app/(ops)/layout";
 import BrandRoute from "@falak/web/app/(ops)/org/brand/page";
 import OrgMembersRoute from "@falak/web/app/(ops)/org/members/page";
+import OrgPartiesRoute from "@falak/web/app/(ops)/org/parties/page";
 import OrgPlanRoute from "@falak/web/app/(ops)/org/plan/page";
 import SettingsRolesRoute from "@falak/web/app/(ops)/org/roles/page";
 import PeopleLayout from "@falak/web/app/(ops)/people/layout";
@@ -63,6 +64,29 @@ export const Roles: StoryObj = {
   render: () => (
     <OpsLayout>
       <SettingsRolesRoute />
+    </OpsLayout>
+  ),
+};
+
+export const Parties: StoryObj = {
+  parameters: { falakRouter: { pathname: "/org/parties" } },
+  render: () => (
+    <OpsLayout>
+      <OrgPartiesRoute />
+    </OpsLayout>
+  ),
+};
+
+export const PartyDetail: StoryObj = {
+  parameters: {
+    falakRouter: {
+      pathname: "/org/parties",
+      search: "?open=aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaa02",
+    },
+  },
+  render: () => (
+    <OpsLayout>
+      <OrgPartiesRoute />
     </OpsLayout>
   ),
 };

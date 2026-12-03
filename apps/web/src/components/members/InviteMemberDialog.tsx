@@ -186,10 +186,12 @@ export function InviteMemberDialog({
   tiers,
   onClose,
   prefill,
+  partyId,
 }: {
   tiers: readonly MemberTier[];
   onClose: () => void;
   prefill?: InvitePrefill;
+  partyId?: string;
 }) {
   const { locale, t } = useI18n();
   const create = useCreateMemberInvite();
@@ -262,10 +264,11 @@ export function InviteMemberDialog({
       return;
     }
     const roleFields = activeTier === "member" ? { role } : {};
+    const partyFields = partyId ? { party_id: partyId } : {};
     input =
       channel === "phone"
-        ? { phone: contact, tier: activeTier, ...roleFields }
-        : { email: contact, tier: activeTier, ...roleFields };
+        ? { phone: contact, tier: activeTier, ...roleFields, ...partyFields }
+        : { email: contact, tier: activeTier, ...roleFields, ...partyFields };
     try {
       const created = await create.mutateAsync(input);
       setIssued({
