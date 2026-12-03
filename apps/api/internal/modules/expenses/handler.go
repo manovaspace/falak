@@ -213,9 +213,14 @@ func (h Handler) RegisterRoutes(api fiber.Router) {
 	api.Get("/current-accounts", currentAccountsRead, h.listCurrentAccounts)
 	api.Get("/current-accounts/:partyId", currentAccountsRead, h.getCurrentAccount)
 
-	// Payment cheque register and lifecycle events (M4 slice 1, #602).
+	// Payment cheque register and lifecycle events (M4 slice 1, #602; slice 4, #605).
 	chequesRead := h.Auth.MiddlewareAnyScopedAcrossSites(nil, identity.PermFinanceChequesRead)
 	chequesWrite := h.Auth.MiddlewareAnyScopedAcrossSites(nil, identity.PermFinanceChequesWrite)
+	chequesSettle := h.Auth.MiddlewareAnyScopedAcrossSites(nil, identity.PermFinanceChequesSettle)
+	chequesAttachmentWrite := h.Auth.MiddlewareAnyScopedAcrossSites(nil,
+		identity.PermFinanceChequesWrite,
+		identity.PermFinanceChequesSettle,
+	)
 	chequesTransition := h.Auth.MiddlewareAnyScopedAcrossSites(nil,
 		identity.PermFinanceChequesWrite,
 		identity.PermFinanceChequesSettle,
@@ -225,6 +230,12 @@ func (h Handler) RegisterRoutes(api fiber.Router) {
 	api.Get("/cheques", chequesRead, h.listCheques)
 	api.Get("/cheques/:id", chequesRead, h.getCheque)
 	api.Post("/cheques/:id/transitions", chequesTransition, h.transitionCheque)
+	api.Post("/cheques/:id/reverse-bounce", chequesSettle, h.reverseBounceCheque)
+	api.Patch("/cheques/:id/follow-up", chequesAttachmentWrite, h.updateChequeFollowUp)
+	api.Post("/cheques/:id/attachments", chequesAttachmentWrite, h.addChequeAttachment)
+	api.Patch("/cheques/:id/attachments/:attachmentId", chequesAttachmentWrite, h.updateChequeAttachment)
+	api.Delete("/cheques/:id/attachments/:attachmentId", chequesAttachmentWrite, h.deleteChequeAttachment)
+	api.Get("/cheques/:id/attachments/:attachmentId/file", chequesRead, h.downloadChequeAttachment)
 	api.Get("/cheques/:id/events", chequesRead, h.listChequeEvents)
 
 	// Cheque books and drafted leaves (M4 slice 2, #603).

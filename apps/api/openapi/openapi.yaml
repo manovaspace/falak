@@ -1806,6 +1806,120 @@ paths:
         "403": { $ref: "#/components/responses/ApiError", description: Missing required transition permission or site scope }
         "404": { $ref: "#/components/responses/ApiError", description: Cheque, money account, or party not found }
         "409": { $ref: "#/components/responses/ApiError", description: Invalid status transition, duplicate sayad_id, or version conflict }
+  /api/v1/cheques/{id}/reverse-bounce:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: reverseBounceCheque
+      summary: Owner-only reverse event from cleared to bounced with reason (Money §18.7)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ChequeReverseBounceInput" }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: Reversed cheque in bounced status
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Cheque" }
+        "400": { $ref: "#/components/responses/ApiError", description: Missing reason, invalid bounce fields, or missing bank-fee category }
+        "403": { $ref: "#/components/responses/ApiError", description: Owner role required, missing permission, site scope, or period closed }
+        "404": { $ref: "#/components/responses/ApiError", description: Cheque, money account, or category not found }
+        "409": { $ref: "#/components/responses/ApiError", description: Cheque is not issued+cleared, inactive category, or version conflict }
+  /api/v1/cheques/{id}/follow-up:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    patch:
+      operationId: updateChequeFollowUp
+      summary: Update bounce follow-up note, follow_up_on date, or non-payment certificate attachment
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ChequeFollowUpInput" }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: Updated cheque
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Cheque" }
+        "400": { $ref: "#/components/responses/ApiError", description: Invalid follow-up date, note, or attachment }
+        "403": { $ref: "#/components/responses/ApiError", description: Missing permission or forbidden by site scope }
+        "404": { $ref: "#/components/responses/ApiError", description: Cheque not found }
+        "409": { $ref: "#/components/responses/ApiError", description: Cheque is not bounced or version conflict }
+  /api/v1/cheques/{id}/attachments:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: addChequeAttachment
+      summary: Attach a file (such as a non-payment certificate) to a cheque
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema: { $ref: "#/components/schemas/ChequeAttachmentMultipartInput" }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "201":
+          description: Attachment created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ChequeAttachment" }
+        "400": { $ref: "#/components/responses/ApiError", description: Invalid file or sha256 mismatch }
+        "403": { $ref: "#/components/responses/ApiError", description: Missing permission, site scope, or storage limit reached }
+        "404": { $ref: "#/components/responses/ApiError", description: Cheque not found }
+        "409": { $ref: "#/components/responses/ApiError", description: Attachment limit reached }
+        "413": { $ref: "#/components/responses/ApiError", description: File too large }
+        "415": { $ref: "#/components/responses/ApiError", description: Unsupported file type }
+  /api/v1/cheques/{id}/attachments/{attachmentId}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: attachmentId, in: path, required: true, schema: { type: string, format: uuid } }
+    patch:
+      operationId: updateChequeAttachment
+      summary: Update caption, kind, or position of a cheque attachment
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ChequeAttachmentUpdateInput" }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: Updated attachment
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ChequeAttachment" }
+        "400": { $ref: "#/components/responses/ApiError", description: Invalid ID or body }
+        "403": { $ref: "#/components/responses/ApiError", description: Missing permission or site scope }
+        "404": { $ref: "#/components/responses/ApiError", description: Cheque or attachment not found }
+    delete:
+      operationId: deleteChequeAttachment
+      summary: Soft-remove an attachment from a cheque
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "204": { description: Attachment soft-removed }
+        "403": { $ref: "#/components/responses/ApiError", description: Missing permission or site scope }
+        "404": { $ref: "#/components/responses/ApiError", description: Cheque or attachment not found }
+  /api/v1/cheques/{id}/attachments/{attachmentId}/file:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: attachmentId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: downloadChequeAttachment
+      summary: Download one attachment file from a cheque
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: Attachment bytes
+          content:
+            application/octet-stream:
+              schema: { type: string, format: binary }
+        "403": { $ref: "#/components/responses/ApiError", description: Missing read permission or site scope }
+        "404": { $ref: "#/components/responses/ApiError", description: Cheque or attachment not found }
   /api/v1/cheques/{id}/events:
     parameters:
       - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
@@ -5597,8 +5711,8 @@ components:
             admin_assignment_forbidden, admin_role_forbidden, amount_limit_exceeded, asset_required, asset_too_large,
             assignment_not_found, attachment_checksum_mismatch, attachment_limit_reached,
             attachment_not_found, authentication_required, branding_asset_not_found, category_inactive,
-            category_not_found, cheque_book_closed, cheque_book_invalid_status, cheque_book_invalid_transition,
-            cheque_book_not_found, cheque_book_serial_overlap, cheque_duplicate_sayad_id, cheque_invalid_dates, cheque_invalid_direction,
+            category_not_found, cheque_bank_fee_category_not_found, cheque_book_closed, cheque_book_invalid_status, cheque_book_invalid_transition,
+            cheque_book_not_found, cheque_book_serial_overlap, cheque_certificate_attachment_invalid, cheque_duplicate_sayad_id, cheque_invalid_dates, cheque_invalid_direction,
             cheque_invalid_purpose, cheque_invalid_sayad_id, cheque_invalid_status, cheque_invalid_transition,
             cheque_invalid_transition_kind, cheque_not_found, cheque_owner_required, cheque_sayad_id_required,
             color_low_contrast, conflict, current_password_invalid, date_range_required,
@@ -6700,6 +6814,37 @@ components:
         file: { type: string, format: binary }
         caption: { type: string, maxLength: 500 }
         kind: { type: string, enum: [receipt, other], default: receipt }
+        position: { type: integer, default: 0 }
+        sha256: { type: string, pattern: "^[0-9a-fA-F]{64}$" }
+    ChequeAttachment:
+      type: object
+      required: [id, owner_type, owner_id, kind, caption, original_filename, media_type, size_bytes, sha256, position, created_at, created_by_subject]
+      properties:
+        id: { type: string, format: uuid }
+        owner_type: { type: string, enum: [cheque] }
+        owner_id: { type: string, format: uuid }
+        kind: { type: string, enum: [receipt, other, non_payment_certificate] }
+        caption: { type: [string, "null"], maxLength: 500 }
+        original_filename: { type: string }
+        media_type: { type: string }
+        size_bytes: { type: integer, format: int64, minimum: 1 }
+        sha256: { type: [string, "null"], pattern: "^[0-9a-f]{64}$" }
+        position: { type: integer }
+        created_at: { type: string, format: date-time }
+        created_by_subject: { type: string }
+    ChequeAttachmentUpdateInput:
+      type: object
+      properties:
+        caption: { type: [string, "null"], maxLength: 500 }
+        kind: { type: string, enum: [receipt, other, non_payment_certificate] }
+        position: { type: integer }
+    ChequeAttachmentMultipartInput:
+      type: object
+      required: [file]
+      properties:
+        file: { type: string, format: binary }
+        caption: { type: string, maxLength: 500 }
+        kind: { type: string, enum: [receipt, other, non_payment_certificate], default: non_payment_certificate }
         position: { type: integer, default: 0 }
         sha256: { type: string, pattern: "^[0-9a-fA-F]{64}$" }
     ExpenseDraftPostInput:
@@ -8736,6 +8881,7 @@ components:
         - cancel
         - return
         - reverse_bounce
+        - follow_up
     Cheque:
       type: object
       required:
@@ -8781,6 +8927,16 @@ components:
         status: { $ref: "#/components/schemas/ChequeStatus" }
         status_at: { type: string, format: date-time }
         replaces_cheque_id: { type: [string, "null"], format: uuid }
+        bounce_reason: { type: [string, "null"] }
+        bounced_on: { type: [string, "null"], format: date }
+        non_payment_certificate_attachment_id: { type: [string, "null"], format: uuid }
+        follow_up_note: { type: [string, "null"] }
+        follow_up_on: { type: [string, "null"], format: date }
+        bank_fee_entry_id: { type: [string, "null"], format: uuid }
+        discrepancy_id: { type: [string, "null"], format: uuid }
+        attachments:
+          type: array
+          items: { $ref: "#/components/schemas/ChequeAttachment" }
         note: { type: [string, "null"] }
         extras: { type: object, additionalProperties: true }
         version: { type: integer }
@@ -8815,6 +8971,7 @@ components:
         due_date: { type: string, format: date }
         occurred_at: { type: [string, "null"], format: date-time }
         replaces_cheque_id: { type: [string, "null"], format: uuid }
+        replace_reason: { type: [string, "null"], maxLength: 1000 }
         note: { type: [string, "null"], maxLength: 2000 }
         extras: { type: object, additionalProperties: true }
     ChequeTransitionInput:
@@ -8825,10 +8982,38 @@ components:
           type: string
           enum: [register, deliver, confirm, deposit, clear, bounce, transfer, cancel, return]
         occurred_at: { type: [string, "null"], format: date-time }
+        bounce_date: { type: [string, "null"], format: date }
         reason: { type: [string, "null"], maxLength: 1000 }
         sayad_id: { type: [string, "null"] }
         money_account_id: { type: [string, "null"], format: uuid }
         party_id: { type: [string, "null"], format: uuid }
+        non_payment_certificate_attachment_id: { type: [string, "null"], format: uuid }
+        follow_up_note: { type: [string, "null"], maxLength: 2000 }
+        follow_up_on: { type: [string, "null"], format: date }
+        bank_fee_minor_units: { type: [integer, "null"], format: int64, minimum: 1 }
+        bank_fee_category_id: { type: [string, "null"], format: uuid }
+        bank_fee_money_account_id: { type: [string, "null"], format: uuid }
+        expected_version: { type: [integer, "null"], minimum: 1 }
+    ChequeReverseBounceInput:
+      type: object
+      required: [reason]
+      properties:
+        occurred_at: { type: [string, "null"], format: date-time }
+        bounce_date: { type: [string, "null"], format: date }
+        reason: { type: string, minLength: 1, maxLength: 1000 }
+        non_payment_certificate_attachment_id: { type: [string, "null"], format: uuid }
+        follow_up_note: { type: [string, "null"], maxLength: 2000 }
+        follow_up_on: { type: [string, "null"], format: date }
+        bank_fee_minor_units: { type: [integer, "null"], format: int64, minimum: 1 }
+        bank_fee_category_id: { type: [string, "null"], format: uuid }
+        bank_fee_money_account_id: { type: [string, "null"], format: uuid }
+        expected_version: { type: [integer, "null"], minimum: 1 }
+    ChequeFollowUpInput:
+      type: object
+      properties:
+        follow_up_note: { type: [string, "null"], maxLength: 2000 }
+        follow_up_on: { type: [string, "null"], format: date }
+        non_payment_certificate_attachment_id: { type: [string, "null"], format: uuid }
         expected_version: { type: [integer, "null"], minimum: 1 }
     ChequeEvent:
       type: object

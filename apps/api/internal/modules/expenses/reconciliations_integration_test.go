@@ -51,6 +51,29 @@ func (a testDiscrepancyAdapter) OpenReconciliationDiscrepancyTx(ctx context.Cont
 	return created.ID, nil
 }
 
+func (a testDiscrepancyAdapter) OpenChequeBouncedDiscrepancyTx(ctx context.Context, tx *sql.Tx, input ChequeBouncedDiscrepancyInput) (uuid.UUID, error) {
+	detectedAt := input.DetectedAt.UTC()
+	var dueOn *time.Time
+	if input.DueOn != nil && !input.DueOn.IsZero() {
+		d := input.DueOn.UTC()
+		dueOn = &d
+	}
+	created, err := a.port.OpenTx(ctx, tx, discrepancies.OpenInput{
+		SiteID:     input.SiteID,
+		Kind:       discrepancies.KindChequeBounced,
+		SourceRefs: []refs.Ref{{Module: "finance", Type: "cheque", ID: input.ChequeID, Version: input.ChequeVersion}},
+		Expected:   fmt.Sprintf("%d", input.AmountMinor),
+		Actual:     "0",
+		Unit:       input.Currency,
+		DetectedAt: &detectedAt,
+		DueOn:      dueOn,
+	})
+	if err != nil {
+		return uuid.Nil, err
+	}
+	return created.ID, nil
+}
+
 func (a testDiscrepancyAdapter) CloseBySourceTx(ctx context.Context, tx *sql.Tx, source, closingRef refs.Ref, actor, note string) (int, error) {
 	return a.port.CloseBySourceTx(ctx, tx, source, closingRef, actor, note)
 }

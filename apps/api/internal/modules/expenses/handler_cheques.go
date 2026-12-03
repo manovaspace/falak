@@ -1,6 +1,7 @@
 package expenses
 
 import (
+	"encoding/json"
 	"errors"
 	"strings"
 	"time"
@@ -30,18 +31,46 @@ type createChequeRequest struct {
 	DueDate          string         `json:"due_date"`
 	OccurredAt       *string        `json:"occurred_at"`
 	ReplacesChequeID *string        `json:"replaces_cheque_id"`
+	ReplaceReason    *string        `json:"replace_reason"`
 	Note             *string        `json:"note"`
 	Extras           map[string]any `json:"extras"`
 }
 
 type transitionChequeRequest struct {
-	Kind            string  `json:"kind"`
-	OccurredAt      *string `json:"occurred_at"`
-	Reason          *string `json:"reason"`
-	SayadID         *string `json:"sayad_id"`
-	MoneyAccountID  *string `json:"money_account_id"`
-	PartyID         *string `json:"party_id"`
-	ExpectedVersion *int    `json:"expected_version"`
+	Kind                              string  `json:"kind"`
+	OccurredAt                        *string `json:"occurred_at"`
+	BounceDate                        *string `json:"bounce_date"`
+	Reason                            *string `json:"reason"`
+	SayadID                           *string `json:"sayad_id"`
+	MoneyAccountID                    *string `json:"money_account_id"`
+	PartyID                           *string `json:"party_id"`
+	NonPaymentCertificateAttachmentID *string `json:"non_payment_certificate_attachment_id"`
+	FollowUpNote                      *string `json:"follow_up_note"`
+	FollowUpOn                        *string `json:"follow_up_on"`
+	BankFeeMinorUnits                 *int64  `json:"bank_fee_minor_units"`
+	BankFeeCategoryID                 *string `json:"bank_fee_category_id"`
+	BankFeeMoneyAccountID             *string `json:"bank_fee_money_account_id"`
+	ExpectedVersion                   *int    `json:"expected_version"`
+}
+
+type reverseBounceChequeRequest struct {
+	OccurredAt                        *string `json:"occurred_at"`
+	BounceDate                        *string `json:"bounce_date"`
+	Reason                            *string `json:"reason"`
+	NonPaymentCertificateAttachmentID *string `json:"non_payment_certificate_attachment_id"`
+	FollowUpNote                      *string `json:"follow_up_note"`
+	FollowUpOn                        *string `json:"follow_up_on"`
+	BankFeeMinorUnits                 *int64  `json:"bank_fee_minor_units"`
+	BankFeeCategoryID                 *string `json:"bank_fee_category_id"`
+	BankFeeMoneyAccountID             *string `json:"bank_fee_money_account_id"`
+	ExpectedVersion                   *int    `json:"expected_version"`
+}
+
+type updateChequeFollowUpRequest struct {
+	FollowUpNote                      json.RawMessage `json:"follow_up_note"`
+	FollowUpOn                        json.RawMessage `json:"follow_up_on"`
+	NonPaymentCertificateAttachmentID json.RawMessage `json:"non_payment_certificate_attachment_id"`
+	ExpectedVersion                   *int            `json:"expected_version"`
 }
 
 func parseChequeCalendarDate(raw, field string) (time.Time, error) {
@@ -108,6 +137,22 @@ func chequeStoreError(err error, fallback string) error {
 		return apierr.New(fiber.StatusBadRequest, apierr.InvalidReason, err.Error())
 	case errors.Is(err, ErrChequeOwnerRequired):
 		return apierr.New(fiber.StatusForbidden, apierr.ChequeOwnerRequired, err.Error())
+	case errors.Is(err, ErrChequeBankFeeCategoryNotFound):
+		return apierr.New(fiber.StatusBadRequest, apierr.ChequeBankFeeCategoryNotFound, err.Error())
+	case errors.Is(err, ErrChequeCertificateAttachmentInvalid):
+		return apierr.New(fiber.StatusBadRequest, apierr.ChequeCertificateAttachmentInvalid, err.Error())
+	case errors.Is(err, ErrExpenseCategoryNotFound):
+		return apierr.New(fiber.StatusNotFound, apierr.ExpenseCategoryNotFound, err.Error())
+	case errors.Is(err, ErrExpenseCategoryUnavailable):
+		return apierr.New(fiber.StatusConflict, apierr.ExpenseCategoryUnavailable, err.Error())
+	case errors.Is(err, ErrExpenseCategoryInvalidNature):
+		return apierr.New(fiber.StatusBadRequest, apierr.ExpenseCategoryInvalidNature, err.Error())
+	case errors.Is(err, ErrPeriodClosed):
+		return apierr.New(fiber.StatusForbidden, apierr.PeriodClosed, err.Error())
+	case errors.Is(err, ErrAttachmentNotFound):
+		return apierr.New(fiber.StatusNotFound, apierr.AttachmentNotFound, err.Error())
+	case errors.Is(err, ErrAttachmentLimitReached):
+		return apierr.New(fiber.StatusConflict, apierr.AttachmentLimitReached, err.Error())
 	case errors.Is(err, ErrChequeBookNotFound):
 		return apierr.New(fiber.StatusNotFound, apierr.ChequeBookNotFound, err.Error())
 	case errors.Is(err, ErrChequeBookClosed):
@@ -212,6 +257,10 @@ func (h Handler) createCheque(c fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
+	replaceReason, err := optionalText(req.ReplaceReason, "replace_reason", maxChequeReasonRunes, apierr.InvalidReason)
+	if err != nil {
+		return err
+	}
 
 	var accountSiteID *string
 	if chequeBookID != nil {
@@ -247,6 +296,15 @@ func (h Handler) createCheque(c fiber.Ctx) error {
 	if err := requireSitePermission(c, accountSiteID, identity.PermFinanceChequesWrite); err != nil {
 		return err
 	}
+	if replacesChequeID != nil {
+		oldCh, oldErr := h.Store.GetCheque(c.Context(), *replacesChequeID)
+		if oldErr != nil {
+			return chequeStoreError(oldErr, "unable to verify replaced cheque")
+		}
+		if err := requireSitePermission(c, oldCh.SiteID, identity.PermFinanceChequesSettle); err != nil {
+			return err
+		}
+	}
 
 	if err := h.validatePartyExists(c.Context(), drawerPartyID); err != nil {
 		return err
@@ -273,6 +331,7 @@ func (h Handler) createCheque(c fiber.Ctx) error {
 		DueDate:          dueDate,
 		OccurredAt:       occurredAt,
 		ReplacesChequeID: replacesChequeID,
+		ReplaceReason:    replaceReason,
 		Note:             note,
 		Extras:           req.Extras,
 		ActorSubject:     identity.Subject(c),
@@ -377,6 +436,97 @@ func (h Handler) getCheque(c fiber.Ctx) error {
 	return c.JSON(ch)
 }
 
+type parsedBounceOptions struct {
+	bounceDate              *time.Time
+	certificateAttachmentID *uuid.UUID
+	followUpNote            *string
+	followUpOn              *time.Time
+	bankFeeMinorUnits       *int64
+	bankFeeCategoryID       *uuid.UUID
+	bankFeeMoneyAccountID   *uuid.UUID
+}
+
+func hasAnyBounceOption(
+	bounceDate *string,
+	certID *string,
+	followUpNote *string,
+	followUpOn *string,
+	bankFeeMinor *int64,
+	bankFeeCatID *string,
+	bankFeeAccID *string,
+) bool {
+	return bounceDate != nil || certID != nil || followUpNote != nil || followUpOn != nil ||
+		bankFeeMinor != nil || bankFeeCatID != nil || bankFeeAccID != nil
+}
+
+func parseOptionalCalendarDate(raw *string, field string) (*time.Time, error) {
+	if raw == nil || strings.TrimSpace(*raw) == "" {
+		return nil, nil
+	}
+	parsed, err := parseChequeCalendarDate(*raw, field)
+	if err != nil {
+		return nil, err
+	}
+	return &parsed, nil
+}
+
+func (h Handler) parseAndValidateBounceOptions(
+	c fiber.Ctx,
+	bounceDateRaw, certIDRaw, followUpNoteRaw, followUpOnRaw *string,
+	bankFeeMinor *int64,
+	bankFeeCatIDRaw, bankFeeAccIDRaw *string,
+) (parsedBounceOptions, error) {
+	var out parsedBounceOptions
+	var err error
+	out.bounceDate, err = parseOptionalCalendarDate(bounceDateRaw, "bounce_date")
+	if err != nil {
+		return out, err
+	}
+	out.certificateAttachmentID, err = parseOptionalBodyUUID(certIDRaw, "non_payment_certificate_attachment_id")
+	if err != nil {
+		return out, err
+	}
+	out.followUpNote, err = optionalText(followUpNoteRaw, "follow_up_note", maxChequeNoteRunes, apierr.InvalidBody)
+	if err != nil {
+		return out, err
+	}
+	out.followUpOn, err = parseOptionalCalendarDate(followUpOnRaw, "follow_up_on")
+	if err != nil {
+		return out, err
+	}
+	if bankFeeMinor != nil {
+		if *bankFeeMinor <= 0 {
+			return out, apierr.New(fiber.StatusBadRequest, apierr.InvalidAmount, "bank_fee_minor_units must be positive")
+		}
+		v := *bankFeeMinor
+		out.bankFeeMinorUnits = &v
+	}
+	out.bankFeeCategoryID, err = parseOptionalBodyUUID(bankFeeCatIDRaw, "bank_fee_category_id")
+	if err != nil {
+		return out, err
+	}
+	out.bankFeeMoneyAccountID, err = parseOptionalBodyUUID(bankFeeAccIDRaw, "bank_fee_money_account_id")
+	if err != nil {
+		return out, err
+	}
+	if (out.bankFeeCategoryID != nil || out.bankFeeMoneyAccountID != nil) && out.bankFeeMinorUnits == nil {
+		return out, apierr.New(fiber.StatusBadRequest, apierr.InvalidBody, "bank_fee_minor_units is required when bank_fee_category_id or bank_fee_money_account_id is provided")
+	}
+	if out.bankFeeMoneyAccountID != nil {
+		acc, accErr := h.Store.MoneyAccount(c.Context(), *out.bankFeeMoneyAccountID)
+		if accErr != nil {
+			return out, chequeStoreError(accErr, "unable to verify bank fee money account")
+		}
+		if !acc.IsActive {
+			return out, apierr.New(fiber.StatusBadRequest, apierr.AccountUnavailable, "money account is inactive")
+		}
+		if err := requireSitePermission(c, acc.SiteID, identity.PermFinanceChequesSettle); err != nil {
+			return out, err
+		}
+	}
+	return out, nil
+}
+
 func (h Handler) transitionCheque(c fiber.Ctx) error {
 	id, err := uuid.Parse(strings.TrimSpace(c.Params("id")))
 	if err != nil || id == uuid.Nil {
@@ -397,6 +547,12 @@ func (h Handler) transitionCheque(c fiber.Ctx) error {
 	perm, ok := TransitionRequiredPermission(kind)
 	if !ok {
 		return apierr.New(fiber.StatusBadRequest, apierr.ChequeInvalidTransitionKind, ErrChequeInvalidTransitionKind.Error())
+	}
+	if kind != ChequeEventBounce && hasAnyBounceOption(
+		req.BounceDate, req.NonPaymentCertificateAttachmentID, req.FollowUpNote, req.FollowUpOn,
+		req.BankFeeMinorUnits, req.BankFeeCategoryID, req.BankFeeMoneyAccountID,
+	) {
+		return apierr.New(fiber.StatusBadRequest, apierr.InvalidBody, "bounce fields are only allowed on bounce transitions")
 	}
 
 	occurredAt, err := parseChequeOccurredAt(req.OccurredAt)
@@ -443,19 +599,168 @@ func (h Handler) transitionCheque(c fiber.Ctx) error {
 		return err
 	}
 
+	var bounceOpts parsedBounceOptions
+	if kind == ChequeEventBounce {
+		bounceOpts, err = h.parseAndValidateBounceOptions(
+			c,
+			req.BounceDate, req.NonPaymentCertificateAttachmentID, req.FollowUpNote, req.FollowUpOn,
+			req.BankFeeMinorUnits, req.BankFeeCategoryID, req.BankFeeMoneyAccountID,
+		)
+		if err != nil {
+			return err
+		}
+	}
+
 	updated, err := h.Store.TransitionCheque(c.Context(), ChequeTransitionInput{
-		ChequeID:        id,
-		Kind:            kind,
-		OccurredAt:      occurredAt,
-		Reason:          req.Reason,
-		SayadID:         sayadID,
-		MoneyAccountID:  moneyAccountID,
-		PartyID:         partyID,
-		ExpectedVersion: req.ExpectedVersion,
-		ActorSubject:    identity.Subject(c),
+		ChequeID:                          id,
+		Kind:                              kind,
+		OccurredAt:                        occurredAt,
+		BounceDate:                        bounceOpts.bounceDate,
+		Reason:                            req.Reason,
+		SayadID:                           sayadID,
+		MoneyAccountID:                    moneyAccountID,
+		PartyID:                           partyID,
+		NonPaymentCertificateAttachmentID: bounceOpts.certificateAttachmentID,
+		FollowUpNote:                      bounceOpts.followUpNote,
+		FollowUpOn:                        bounceOpts.followUpOn,
+		BankFeeMinorUnits:                 bounceOpts.bankFeeMinorUnits,
+		BankFeeCategoryID:                 bounceOpts.bankFeeCategoryID,
+		BankFeeMoneyAccountID:             bounceOpts.bankFeeMoneyAccountID,
+		ExpectedVersion:                   req.ExpectedVersion,
+		ActorSubject:                      identity.Subject(c),
 	})
 	if err != nil {
 		return chequeStoreError(err, "unable to transition cheque")
+	}
+	return c.JSON(updated)
+}
+
+func (h Handler) reverseBounceCheque(c fiber.Ctx) error {
+	id, err := uuid.Parse(strings.TrimSpace(c.Params("id")))
+	if err != nil || id == uuid.Nil {
+		return apierr.New(fiber.StatusBadRequest, apierr.InvalidID, "invalid cheque ID")
+	}
+	var req reverseBounceChequeRequest
+	if err := c.Bind().Body(&req); err != nil {
+		return apierr.New(fiber.StatusBadRequest, apierr.InvalidBody, "invalid cheque reverse-bounce body")
+	}
+	if err := checkExpectedVersion(req.ExpectedVersion); err != nil {
+		return err
+	}
+	occurredAt, err := parseChequeOccurredAt(req.OccurredAt)
+	if err != nil {
+		return err
+	}
+
+	ch, err := h.Store.GetCheque(c.Context(), id)
+	if err != nil {
+		return chequeStoreError(err, "unable to load cheque")
+	}
+	if err := requireSitePermission(c, ch.SiteID, identity.PermFinanceChequesSettle); err != nil {
+		return err
+	}
+	isOwner := identity.IsOrganizationOwner(c)
+	if !isOwner {
+		return chequeStoreError(ErrChequeOwnerRequired, "owner required")
+	}
+
+	bounceOpts, err := h.parseAndValidateBounceOptions(
+		c,
+		req.BounceDate, req.NonPaymentCertificateAttachmentID, req.FollowUpNote, req.FollowUpOn,
+		req.BankFeeMinorUnits, req.BankFeeCategoryID, req.BankFeeMoneyAccountID,
+	)
+	if err != nil {
+		return err
+	}
+
+	updated, err := h.Store.ReverseBounceCheque(c.Context(), ChequeReverseBounceInput{
+		ChequeID:                          id,
+		IsOwner:                           isOwner,
+		OccurredAt:                        occurredAt,
+		BounceDate:                        bounceOpts.bounceDate,
+		Reason:                            req.Reason,
+		NonPaymentCertificateAttachmentID: bounceOpts.certificateAttachmentID,
+		FollowUpNote:                      bounceOpts.followUpNote,
+		FollowUpOn:                        bounceOpts.followUpOn,
+		BankFeeMinorUnits:                 bounceOpts.bankFeeMinorUnits,
+		BankFeeCategoryID:                 bounceOpts.bankFeeCategoryID,
+		BankFeeMoneyAccountID:             bounceOpts.bankFeeMoneyAccountID,
+		ExpectedVersion:                   req.ExpectedVersion,
+		ActorSubject:                      identity.Subject(c),
+	})
+	if err != nil {
+		return chequeStoreError(err, "unable to reverse cleared cheque")
+	}
+	return c.JSON(updated)
+}
+
+func (h Handler) updateChequeFollowUp(c fiber.Ctx) error {
+	id, err := uuid.Parse(strings.TrimSpace(c.Params("id")))
+	if err != nil || id == uuid.Nil {
+		return apierr.New(fiber.StatusBadRequest, apierr.InvalidID, "invalid cheque ID")
+	}
+	var req updateChequeFollowUpRequest
+	if err := c.Bind().Body(&req); err != nil {
+		return apierr.New(fiber.StatusBadRequest, apierr.InvalidBody, "invalid cheque follow-up body")
+	}
+	if err := checkExpectedVersion(req.ExpectedVersion); err != nil {
+		return err
+	}
+
+	in := ChequeFollowUpInput{
+		ChequeID:        id,
+		ExpectedVersion: req.ExpectedVersion,
+		ActorSubject:    identity.Subject(c),
+	}
+	if len(req.FollowUpNote) > 0 {
+		in.SetFollowUpNote = true
+		val, err := optionalJSONString(req.FollowUpNote)
+		if err != nil {
+			return apierr.New(fiber.StatusBadRequest, apierr.InvalidBody, "follow_up_note must be a string or null")
+		}
+		trimmed, err := optionalText(&val, "follow_up_note", maxChequeNoteRunes, apierr.InvalidBody)
+		if err != nil {
+			return err
+		}
+		in.FollowUpNote = trimmed
+	}
+	if len(req.FollowUpOn) > 0 {
+		in.SetFollowUpOn = true
+		val, err := optionalJSONString(req.FollowUpOn)
+		if err != nil {
+			return apierr.New(fiber.StatusBadRequest, apierr.InvalidDate, "follow_up_on must be YYYY-MM-DD or null")
+		}
+		parsed, err := parseOptionalCalendarDate(&val, "follow_up_on")
+		if err != nil {
+			return err
+		}
+		in.FollowUpOn = parsed
+	}
+	if len(req.NonPaymentCertificateAttachmentID) > 0 {
+		in.SetCertificateAttachmentID = true
+		val, err := optionalJSONString(req.NonPaymentCertificateAttachmentID)
+		if err != nil {
+			return apierr.New(fiber.StatusBadRequest, apierr.InvalidID, "non_payment_certificate_attachment_id must be a UUID or null")
+		}
+		parsed, err := parseOptionalBodyUUID(&val, "non_payment_certificate_attachment_id")
+		if err != nil {
+			return err
+		}
+		in.CertificateAttachmentID = parsed
+	}
+
+	ch, err := h.Store.GetCheque(c.Context(), id)
+	if err != nil {
+		return chequeStoreError(err, "unable to load cheque")
+	}
+	if !hasSitePermission(c, ch.SiteID, identity.PermFinanceChequesSettle) &&
+		!hasSitePermission(c, ch.SiteID, identity.PermFinanceChequesWrite) {
+		return requireSitePermission(c, ch.SiteID, identity.PermFinanceChequesSettle)
+	}
+
+	updated, err := h.Store.UpdateChequeFollowUp(c.Context(), in)
+	if err != nil {
+		return chequeStoreError(err, "unable to update cheque follow-up")
 	}
 	return c.JSON(updated)
 }

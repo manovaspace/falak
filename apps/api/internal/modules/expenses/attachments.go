@@ -22,10 +22,12 @@ import (
 )
 
 const (
-	AttachmentOwnerEntry   = "entry"
-	AttachmentKindReceipt  = "receipt"
-	AttachmentKindOther    = "other"
-	MaxAttachmentsPerOwner = 20
+	AttachmentOwnerEntry                = "entry"
+	AttachmentOwnerCheque               = "cheque"
+	AttachmentKindReceipt               = "receipt"
+	AttachmentKindOther                 = "other"
+	AttachmentKindNonPaymentCertificate = "non_payment_certificate"
+	MaxAttachmentsPerOwner              = 20
 )
 
 // Attachment is one file attached to an entry or draft. Object keys stay
@@ -88,8 +90,11 @@ func sha256Hex(contents []byte) string {
 	return hex.EncodeToString(sum[:])
 }
 
-func validAttachmentKind(kind string) bool {
-	return kind == AttachmentKindReceipt || kind == AttachmentKindOther
+func validAttachmentKindForOwner(ownerType, kind string) bool {
+	if kind == AttachmentKindReceipt || kind == AttachmentKindOther {
+		return true
+	}
+	return ownerType == AttachmentOwnerCheque && kind == AttachmentKindNonPaymentCertificate
 }
 
 func (h Handler) checkAttachmentAllowedForCategory(ctx context.Context, categoryID *string) error {
@@ -107,7 +112,7 @@ func (h Handler) checkAttachmentAllowedForCategory(ctx context.Context, category
 	return ValidateCategoryCoreFieldsUpdate(cat.FieldToggles, CoreFieldPresence{Attachment: true}, CoreFieldPresence{Attachment: true})
 }
 
-func (h Handler) parseAttachmentUpload(c fiber.Ctx) (parsedAttachmentUpload, error) {
+func (h Handler) parseAttachmentUpload(c fiber.Ctx, ownerType string) (parsedAttachmentUpload, error) {
 	var out parsedAttachmentUpload
 	fileHeader, formErr := c.FormFile("file")
 	if formErr != nil || fileHeader == nil {
@@ -133,9 +138,16 @@ func (h Handler) parseAttachmentUpload(c fiber.Ctx) (parsedAttachmentUpload, err
 
 	kind := strings.ToLower(strings.TrimSpace(c.FormValue("kind")))
 	if kind == "" {
-		kind = AttachmentKindReceipt
+		if ownerType == AttachmentOwnerCheque {
+			kind = AttachmentKindNonPaymentCertificate
+		} else {
+			kind = AttachmentKindReceipt
+		}
 	}
-	if !validAttachmentKind(kind) {
+	if !validAttachmentKindForOwner(ownerType, kind) {
+		if ownerType == AttachmentOwnerCheque {
+			return out, apierr.New(fiber.StatusBadRequest, apierr.InvalidBody, "kind must be non_payment_certificate, receipt, or other")
+		}
 		return out, apierr.New(fiber.StatusBadRequest, apierr.InvalidBody, "kind must be receipt or other")
 	}
 	out.kind = kind
@@ -157,6 +169,7 @@ func (h Handler) parseAttachmentUpload(c fiber.Ctx) (parsedAttachmentUpload, err
 }
 
 type attachmentTarget struct {
+	ownerType    string
 	ownerID      uuid.UUID
 	draftOnly    bool
 	categoryID   *string
@@ -179,6 +192,7 @@ func (h Handler) authorizeEntryAttachment(c fiber.Ctx, write bool) (attachmentTa
 	}
 	id, _ := uuid.Parse(item.ID)
 	return attachmentTarget{
+		ownerType:    AttachmentOwnerEntry,
 		ownerID:      id,
 		draftOnly:    false,
 		categoryID:   item.CategoryID,
@@ -202,10 +216,36 @@ func (h Handler) authorizeDraftAttachment(c fiber.Ctx, write bool) (attachmentTa
 	}
 	id, _ := uuid.Parse(draft.ID)
 	return attachmentTarget{
+		ownerType:    AttachmentOwnerEntry,
 		ownerID:      id,
 		draftOnly:    true,
 		categoryID:   draft.CategoryID,
 		recordStatus: draft.RecordStatus,
+	}, nil
+}
+
+func (h Handler) authorizeChequeAttachment(c fiber.Ctx, write bool) (attachmentTarget, error) {
+	id, err := uuid.Parse(strings.TrimSpace(c.Params("id")))
+	if err != nil || id == uuid.Nil {
+		return attachmentTarget{}, apierr.New(fiber.StatusBadRequest, apierr.InvalidID, "invalid cheque ID")
+	}
+	ch, err := h.Store.GetCheque(c.Context(), id)
+	if err != nil {
+		return attachmentTarget{}, chequeStoreError(err, "unable to load cheque")
+	}
+	if write {
+		if !hasSitePermission(c, ch.SiteID, identity.PermFinanceChequesWrite) &&
+			!hasSitePermission(c, ch.SiteID, identity.PermFinanceChequesSettle) {
+			return attachmentTarget{}, requireSitePermission(c, ch.SiteID, identity.PermFinanceChequesWrite)
+		}
+	} else {
+		if err := requireSitePermission(c, ch.SiteID, identity.PermFinanceChequesRead); err != nil {
+			return attachmentTarget{}, err
+		}
+	}
+	return attachmentTarget{
+		ownerType: AttachmentOwnerCheque,
+		ownerID:   id,
 	}, nil
 }
 
@@ -280,21 +320,55 @@ func (h Handler) downloadDraftAttachment(c fiber.Ctx) error {
 	return h.handleDownloadAttachment(c, target)
 }
 
+func (h Handler) addChequeAttachment(c fiber.Ctx) error {
+	target, err := h.authorizeChequeAttachment(c, true)
+	if err != nil {
+		return err
+	}
+	return h.handleAddAttachment(c, target)
+}
+
+func (h Handler) updateChequeAttachment(c fiber.Ctx) error {
+	target, err := h.authorizeChequeAttachment(c, true)
+	if err != nil {
+		return err
+	}
+	return h.handleUpdateAttachment(c, target)
+}
+
+func (h Handler) deleteChequeAttachment(c fiber.Ctx) error {
+	target, err := h.authorizeChequeAttachment(c, true)
+	if err != nil {
+		return err
+	}
+	return h.handleDeleteAttachment(c, target)
+}
+
+func (h Handler) downloadChequeAttachment(c fiber.Ctx) error {
+	target, err := h.authorizeChequeAttachment(c, false)
+	if err != nil {
+		return err
+	}
+	return h.handleDownloadAttachment(c, target)
+}
+
 func (h Handler) handleAddAttachment(c fiber.Ctx, target attachmentTarget) error {
-	if !target.draftOnly && target.recordStatus == "void" {
-		return apierr.New(fiber.StatusConflict, apierr.ExpenseVoided, ErrExpenseVoided.Error())
+	if target.ownerType == AttachmentOwnerEntry {
+		if !target.draftOnly && target.recordStatus == "void" {
+			return apierr.New(fiber.StatusConflict, apierr.ExpenseVoided, ErrExpenseVoided.Error())
+		}
+		if err := h.checkAttachmentAllowedForCategory(c.Context(), target.categoryID); err != nil {
+			return coreFieldToggleError(err)
+		}
 	}
-	if err := h.checkAttachmentAllowedForCategory(c.Context(), target.categoryID); err != nil {
-		return coreFieldToggleError(err)
-	}
-	upload, err := h.parseAttachmentUpload(c)
+	upload, err := h.parseAttachmentUpload(c, target.ownerType)
 	if err != nil {
 		return err
 	}
 	if h.Storage == nil {
 		return apierr.New(fiber.StatusServiceUnavailable, apierr.ServiceUnavailable, errExpenseStorageUnavailable.Error())
 	}
-	count, err := h.Store.CountAttachments(c.Context(), target.ownerID)
+	count, err := h.Store.CountAttachments(c.Context(), target.ownerType, target.ownerID)
 	if err != nil {
 		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to check attachment count")
 	}
@@ -321,7 +395,7 @@ func (h Handler) handleAddAttachment(c fiber.Ctx, target attachmentTarget) error
 	sum := upload.sha256
 	created, err := h.Store.AddAttachment(c.Context(), AttachmentInsert{
 		ID:               uuid.New(),
-		OwnerType:        AttachmentOwnerEntry,
+		OwnerType:        target.ownerType,
 		OwnerID:          target.ownerID,
 		Kind:             upload.kind,
 		Caption:          upload.caption,
@@ -338,6 +412,9 @@ func (h Handler) handleAddAttachment(c fiber.Ctx, target attachmentTarget) error
 		if errors.As(err, &limit) {
 			return c.Status(fiber.StatusForbidden).JSON(limit.ResponseBody())
 		}
+		if target.ownerType == AttachmentOwnerCheque {
+			return chequeStoreError(err, "unable to save attachment")
+		}
 		return paymentError(err, "unable to save attachment")
 	}
 	persisted = true
@@ -345,7 +422,7 @@ func (h Handler) handleAddAttachment(c fiber.Ctx, target attachmentTarget) error
 }
 
 func (h Handler) handleUpdateAttachment(c fiber.Ctx, target attachmentTarget) error {
-	if !target.draftOnly && target.recordStatus == "void" {
+	if target.ownerType == AttachmentOwnerEntry && !target.draftOnly && target.recordStatus == "void" {
 		return apierr.New(fiber.StatusConflict, apierr.ExpenseVoided, ErrExpenseVoided.Error())
 	}
 	attID, err := uuid.Parse(c.Params("attachmentId"))
@@ -362,7 +439,7 @@ func (h Handler) handleUpdateAttachment(c fiber.Ctx, target attachmentTarget) er
 	}
 	update := AttachmentUpdate{
 		ID:        attID,
-		OwnerType: AttachmentOwnerEntry,
+		OwnerType: target.ownerType,
 		OwnerID:   target.ownerID,
 	}
 	if len(req.Caption) > 0 {
@@ -383,7 +460,10 @@ func (h Handler) handleUpdateAttachment(c fiber.Ctx, target attachmentTarget) er
 			return apierr.New(fiber.StatusBadRequest, apierr.InvalidBody, "kind must be receipt or other")
 		}
 		kind = strings.ToLower(strings.TrimSpace(kind))
-		if !validAttachmentKind(kind) {
+		if !validAttachmentKindForOwner(target.ownerType, kind) {
+			if target.ownerType == AttachmentOwnerCheque {
+				return apierr.New(fiber.StatusBadRequest, apierr.InvalidBody, "kind must be non_payment_certificate, receipt, or other")
+			}
 			return apierr.New(fiber.StatusBadRequest, apierr.InvalidBody, "kind must be receipt or other")
 		}
 		update.Kind = &kind
@@ -401,21 +481,27 @@ func (h Handler) handleUpdateAttachment(c fiber.Ctx, target attachmentTarget) er
 	}
 	updated, err := h.Store.UpdateAttachment(c.Context(), update, target.draftOnly)
 	if err != nil {
+		if target.ownerType == AttachmentOwnerCheque {
+			return chequeStoreError(err, "unable to update attachment")
+		}
 		return paymentError(err, "unable to update attachment")
 	}
 	return c.JSON(updated)
 }
 
 func (h Handler) handleDeleteAttachment(c fiber.Ctx, target attachmentTarget) error {
-	if !target.draftOnly && target.recordStatus == "void" {
+	if target.ownerType == AttachmentOwnerEntry && !target.draftOnly && target.recordStatus == "void" {
 		return apierr.New(fiber.StatusConflict, apierr.ExpenseVoided, ErrExpenseVoided.Error())
 	}
 	attID, err := uuid.Parse(c.Params("attachmentId"))
 	if err != nil {
 		return apierr.New(fiber.StatusBadRequest, apierr.InvalidID, "invalid attachment ID")
 	}
-	deletedKey, err := h.Store.RemoveAttachment(c.Context(), target.ownerID, attID, identity.Subject(c), target.draftOnly)
+	deletedKey, err := h.Store.RemoveAttachment(c.Context(), target.ownerType, target.ownerID, attID, identity.Subject(c), target.draftOnly)
 	if err != nil {
+		if target.ownerType == AttachmentOwnerCheque {
+			return chequeStoreError(err, "unable to remove attachment")
+		}
 		return paymentError(err, "unable to remove attachment")
 	}
 	if target.draftOnly {
@@ -429,8 +515,11 @@ func (h Handler) handleDownloadAttachment(c fiber.Ctx, target attachmentTarget) 
 	if err != nil {
 		return apierr.New(fiber.StatusBadRequest, apierr.InvalidID, "invalid attachment ID")
 	}
-	att, err := h.Store.GetAttachment(c.Context(), target.ownerID, attID)
+	att, err := h.Store.GetAttachment(c.Context(), target.ownerType, target.ownerID, attID)
 	if err != nil {
+		if target.ownerType == AttachmentOwnerCheque {
+			return chequeStoreError(err, "unable to load attachment")
+		}
 		return paymentError(err, "unable to load attachment")
 	}
 	if h.Storage == nil {

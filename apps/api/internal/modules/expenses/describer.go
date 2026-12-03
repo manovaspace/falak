@@ -45,10 +45,15 @@ func (s *PostgresStore) DescribeMany(ctx context.Context, targetRefs []refs.Ref)
 	if err != nil {
 		return nil, err
 	}
+	chqAll, chqSites, err := identity.AllowedSites(ctx, identity.PermFinanceChequesRead)
+	if err != nil {
+		return nil, err
+	}
 	fullSet := parseUUIDSet(fullSites)
 	ownSet := parseUUIDSet(ownSites)
 	accSet := parseUUIDSet(accSites)
-	if !fullAll && len(fullSet) == 0 && !ownAll && len(ownSet) == 0 && !accAll && len(accSet) == 0 {
+	chqSet := parseUUIDSet(chqSites)
+	if !fullAll && len(fullSet) == 0 && !ownAll && len(ownSet) == 0 && !accAll && len(accSet) == 0 && !chqAll && len(chqSet) == 0 {
 		for i, ref := range targetRefs {
 			out[i] = refs.RestrictedSummary(ref)
 		}
@@ -68,6 +73,7 @@ func (s *PostgresStore) DescribeMany(ctx context.Context, targetRefs []refs.Ref)
 	ids := make([]uuid.UUID, 0, len(targetRefs))
 	payIDs := make([]uuid.UUID, 0)
 	recIDs := make([]uuid.UUID, 0)
+	chqIDs := make([]uuid.UUID, 0)
 	for _, ref := range targetRefs {
 		switch ref.Type {
 		case "entry", "expense", "document":
@@ -76,9 +82,11 @@ func (s *PostgresStore) DescribeMany(ctx context.Context, targetRefs []refs.Ref)
 			payIDs = append(payIDs, ref.ID)
 		case "reconciliation":
 			recIDs = append(recIDs, ref.ID)
+		case "cheque":
+			chqIDs = append(chqIDs, ref.ID)
 		}
 	}
-	if len(ids) == 0 && len(payIDs) == 0 && len(recIDs) == 0 {
+	if len(ids) == 0 && len(payIDs) == 0 && len(recIDs) == 0 && len(chqIDs) == 0 {
 		for i, ref := range targetRefs {
 			out[i] = refs.RestrictedSummary(ref)
 		}
@@ -212,9 +220,59 @@ func (s *PostgresStore) DescribeMany(ctx context.Context, targetRefs []refs.Ref)
 		_ = rows.Close()
 	}
 
+	type chqRecord struct {
+		serial      string
+		status      string
+		currency    string
+		amountMinor int64
+		siteID      uuid.NullUUID
+	}
+	chqByID := make(map[uuid.UUID]chqRecord, len(chqIDs))
+	if len(chqIDs) > 0 {
+		rows, err := tx.QueryContext(ctx, `
+			SELECT ch.id, ch.serial, ch.status, ch.currency, ch.amount_minor_units, ma.site_id
+			FROM expenses.cheques ch
+			LEFT JOIN expenses.accounts ma ON ma.org_id=ch.org_id AND ma.id=ch.money_account_id
+			WHERE ch.org_id=$1 AND ch.id = ANY($2::uuid[])`, org, chqIDs)
+		if err != nil {
+			return nil, err
+		}
+		for rows.Next() {
+			var (
+				id  uuid.UUID
+				rec chqRecord
+			)
+			if err := rows.Scan(&id, &rec.serial, &rec.status, &rec.currency, &rec.amountMinor, &rec.siteID); err != nil {
+				_ = rows.Close()
+				return nil, err
+			}
+			chqByID[id] = rec
+		}
+		if err := rows.Err(); err != nil {
+			_ = rows.Close()
+			return nil, err
+		}
+		_ = rows.Close()
+	}
+
 	callerSubject := middleware.SubjectFromContext(ctx)
 	for i, ref := range targetRefs {
 		switch ref.Type {
+		case "cheque":
+			rec, ok := chqByID[ref.ID]
+			if !ok || !siteAllowedForDescriber(rec.siteID, chqAll, chqSet) {
+				out[i] = refs.RestrictedSummary(ref)
+				continue
+			}
+			out[i] = refs.SanitizeSummary(refs.Summary{
+				Ref:        ref,
+				Accessible: true,
+				Label:      "چک " + rec.serial,
+				Status:     rec.status,
+				Path:       "/cheques/" + ref.ID.String(),
+				Amount:     &refs.Money{AmountMinorUnits: fmt.Sprintf("%d", rec.amountMinor), Currency: rec.currency},
+			})
+			continue
 		case "payment":
 			rec, ok := payByID[ref.ID]
 			if !ok || !siteAllowedForDescriber(rec.siteID, fullAll, fullSet) {

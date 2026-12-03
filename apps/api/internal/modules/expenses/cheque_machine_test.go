@@ -326,6 +326,11 @@ func TestChequeTransitionMoneyEffect(t *testing.T) {
 			want:  ChequeMoneyEffect{ChequesPayableDeltaSign: -1, ObligationEffect: ChequeObligationReopens},
 		},
 		{
+			name:  "issued cleared -> bounced (reverse_bounce): bank account up, obligation reopens",
+			input: ChequeMoneyEffectInput{Direction: ChequeDirectionIssued, FromStatus: statusPtr(ChequeStatusCleared), ToStatus: ChequeStatusBounced},
+			want:  ChequeMoneyEffect{AccountDeltaSign: 1, ObligationEffect: ChequeObligationReopens},
+		},
+		{
 			name:  "issued drafted -> cancelled: none",
 			input: ChequeMoneyEffectInput{Direction: ChequeDirectionIssued, FromStatus: statusPtr(ChequeStatusDrafted), ToStatus: ChequeStatusCancelled},
 			want:  ChequeMoneyEffect{ObligationEffect: ChequeObligationNone},

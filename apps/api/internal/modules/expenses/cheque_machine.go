@@ -60,6 +60,7 @@ const (
 	ChequeEventCancel        ChequeEventKind = "cancel"
 	ChequeEventReturn        ChequeEventKind = "return"
 	ChequeEventReverseBounce ChequeEventKind = "reverse_bounce"
+	ChequeEventFollowUp      ChequeEventKind = "follow_up"
 )
 
 const (
@@ -71,20 +72,22 @@ const (
 )
 
 var (
-	ErrChequeNotFound              = errors.New("cheque not found")
-	ErrChequeDuplicateSayadID      = errors.New("sayad_id already exists in this organization")
-	ErrChequeInvalidSayadID        = errors.New("sayad_id must be exactly 16 digits")
-	ErrChequeSayadIDRequired       = errors.New("sayad_id is required to register a cheque in Sayad")
-	ErrChequeInvalidDirection      = errors.New("direction must be issued or received")
-	ErrChequeInvalidPurpose        = errors.New("purpose must be payment")
-	ErrChequeInvalidStatus         = errors.New("invalid cheque status")
-	ErrChequeInvalidTransition     = errors.New("cheque transition is not allowed from the current status")
-	ErrChequeInvalidTransitionKind = errors.New("invalid cheque transition kind")
-	ErrChequeInvalidDates          = errors.New("due_date cannot be before issue_date")
-	ErrChequeReasonRequired        = errors.New("reason is required for this cheque transition")
-	ErrChequeReasonTooLong         = errors.New("reason must be at most 1000 characters")
-	ErrChequeOwnerRequired         = errors.New("owner permission is required to reverse a cleared cheque")
-	ErrChequeVersionConflict       = errors.New("cheque was modified since it was loaded")
+	ErrChequeNotFound                     = errors.New("cheque not found")
+	ErrChequeDuplicateSayadID             = errors.New("sayad_id already exists in this organization")
+	ErrChequeInvalidSayadID               = errors.New("sayad_id must be exactly 16 digits")
+	ErrChequeSayadIDRequired              = errors.New("sayad_id is required to register a cheque in Sayad")
+	ErrChequeInvalidDirection             = errors.New("direction must be issued or received")
+	ErrChequeInvalidPurpose               = errors.New("purpose must be payment")
+	ErrChequeInvalidStatus                = errors.New("invalid cheque status")
+	ErrChequeInvalidTransition            = errors.New("cheque transition is not allowed from the current status")
+	ErrChequeInvalidTransitionKind        = errors.New("invalid cheque transition kind")
+	ErrChequeInvalidDates                 = errors.New("due_date cannot be before issue_date")
+	ErrChequeReasonRequired               = errors.New("reason is required for this cheque transition")
+	ErrChequeReasonTooLong                = errors.New("reason must be at most 1000 characters")
+	ErrChequeOwnerRequired                = errors.New("owner permission is required to reverse a cleared cheque")
+	ErrChequeVersionConflict              = errors.New("cheque was modified since it was loaded")
+	ErrChequeBankFeeCategoryNotFound      = errors.New("no active operating bank-fee category («کارمزد بانک») exists; create one or pass bank_fee_category_id")
+	ErrChequeCertificateAttachmentInvalid = errors.New("non-payment certificate attachment must belong to this cheque")
 )
 
 type chequeTransitionRule struct {
@@ -419,6 +422,11 @@ func issuedChequeMoneyEffect(from *ChequeStatus, to ChequeStatus, hasReplacement
 		return ChequeMoneyEffect{
 			ChequesPayableDeltaSign: -1,
 			ObligationEffect:        ChequeObligationReopens,
+		}, nil
+	case *from == ChequeStatusCleared && to == ChequeStatusBounced:
+		return ChequeMoneyEffect{
+			AccountDeltaSign: 1,
+			ObligationEffect: ChequeObligationReopens,
 		}, nil
 	case (*from == ChequeStatusDrafted || *from == ChequeStatusRegistered) && to == ChequeStatusCancelled:
 		return ChequeMoneyEffect{ObligationEffect: ChequeObligationNone}, nil

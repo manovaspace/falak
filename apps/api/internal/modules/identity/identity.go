@@ -2,6 +2,7 @@ package identity
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"sync"
 
@@ -621,6 +622,13 @@ func CheckerFromCtx(c fiber.Ctx) Checker {
 // HasPermission reports whether the caller holds permission organization-wide.
 func HasPermission(c fiber.Ctx, perm authorization.Permission) bool {
 	return HasPermissionOn(c, perm)
+}
+
+// IsOrganizationOwner reports whether the authenticated caller holds the
+// organization-wide owner role (Money §18.7 owner-only checks).
+func IsOrganizationOwner(c fiber.Ctx) bool {
+	principal := PrincipalFromCtx(c)
+	return slices.Contains(principal.Roles, RoleOwner) && HasPermission(c, PermUsersAdminsManage)
 }
 
 // HasPermissionOn reports whether the caller holds permission on every scope
