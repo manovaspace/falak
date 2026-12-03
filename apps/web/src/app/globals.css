@@ -848,6 +848,16 @@ html[dir="rtl"] .management-row--action > svg {
     min-height: 2.75rem;
   }
 
+  /* SegmentedControl option buttons ship at 28-32px; raise to 44px below lg. */
+  [role="radiogroup"]:has(> button[role="radio"]) {
+    height: auto;
+  }
+
+  [role="radiogroup"] > button[role="radio"] {
+    min-height: 2.75rem;
+    min-width: 2.75rem;
+  }
+
   /* Wizard form fields. @manovaspace/ui ships 36-40px inputs, select triggers
      and comboboxes, so every field inside a ProgressiveDialog takes the 44px
      touch target below lg. Compound fields keep their unit badge centred: it

@@ -1,4 +1,9 @@
-import type { ExpenseUpdateInput } from "@falak/core/api/generated";
+import type {
+  EntryUpdate,
+  ExpenseCategory,
+  ExpenseUpdateInput,
+} from "@falak/core/api/generated";
+import { entryCoreFieldErrors, entryFieldVisibility } from "./entry-rules";
 import type { MessageKey } from "./i18n";
 import { priceDigits } from "./price-format";
 import type { Expense } from "./store";
@@ -29,10 +34,17 @@ export type ExpenseEditForm = {
   providerId: string;
   siteId: string;
   notes: string;
+  personPartyId?: string;
+  periodFrom?: string;
+  periodTo?: string;
+  toMoneyAccountId?: string;
 };
 
 /** The body a expense edit sends: changed fields only, plus the version they started from. */
 export type ExpenseEditBody = ExpenseUpdateInput & { expected_version: number };
+
+/** The PUT /entries/:id body for an M1 entry edit. */
+export type EntryUpdateBody = EntryUpdate;
 
 export type ExpenseEditErrors = Partial<
   Record<keyof ExpenseEditForm, MessageKey>
@@ -168,6 +180,19 @@ export function expenseEditFormFrom(expense: Expense): ExpenseEditForm {
   };
 }
 
+/** Form values for an M1 entry (out / in / transfer), including M1 fields. */
+export function entryEditFormFrom(expense: Expense): ExpenseEditForm {
+  return {
+    ...expenseEditFormFrom(expense),
+    accountId: expense.moneyAccountId ?? expense.accountId ?? "",
+    providerId: expense.counterpartyPartyId ?? expense.providerId ?? "",
+    personPartyId: expense.personPartyId ?? "",
+    periodFrom: expense.periodFrom ?? "",
+    periodTo: expense.periodTo ?? "",
+    toMoneyAccountId: expense.toMoneyAccountId ?? "",
+  };
+}
+
 /**
  * The PUT body for an edit: only the fields that differ from the expense, and
  * `expected_version` so a stale edit is refused. A cleared optional field is
@@ -250,6 +275,154 @@ export function expenseEditErrors(
   }
   if (form.notes.trim().length > EXPENSE_NOTES_MAX) {
     errors.notes = "expenseEditNotesTooLong";
+  }
+  return errors;
+}
+
+/** Diff body for `PUT /api/v1/entries/:id` supporting out, in, and transfer entries. */
+export function entryUpdateBody(
+  original: Expense,
+  form: ExpenseEditForm,
+  category?: Pick<ExpenseCategory, "field_toggles"> | null,
+): EntryUpdateBody {
+  const body: EntryUpdateBody = { expected_version: original.version };
+  const entryType = original.type ?? "out";
+  const amount = expenseEditAmount(form);
+  if (amount !== Math.round(original.amount)) body.amount = String(amount);
+
+  const title = form.title.trim();
+  if (title !== (original.title ?? "").trim()) body.title = title || null;
+
+  const nextOccurredAt = normalizePurchaseInstant(form.purchaseAt);
+  const origOccurredAt = normalizePurchaseInstant(original.purchaseAt);
+  if (
+    nextOccurredAt &&
+    (!origOccurredAt || !sameMinute(nextOccurredAt, origOccurredAt))
+  ) {
+    body.occurred_at = nextOccurredAt;
+  }
+
+  const notes = form.notes.trim();
+  if (notes !== (original.notes ?? "").trim()) body.notes = notes || null;
+
+  const origAccountId = original.moneyAccountId ?? original.accountId ?? "";
+  if (form.accountId !== origAccountId) {
+    body.money_account_id = form.accountId || null;
+  }
+
+  if (entryType === "transfer") {
+    if ((form.toMoneyAccountId ?? "") !== (original.toMoneyAccountId ?? "")) {
+      body.to_money_account_id = form.toMoneyAccountId || null;
+    }
+    return body;
+  }
+
+  const vis = entryFieldVisibility(category, entryType);
+  if (form.categoryId !== original.categoryId) {
+    body.category_id = form.categoryId;
+  }
+  if (form.dueOn !== (original.dueOn ?? "")) {
+    body.due_on = form.dueOn || null;
+  }
+  if (vis.counterparty !== "hidden") {
+    const origCounterparty =
+      original.counterpartyPartyId ?? original.providerId ?? "";
+    if (form.providerId !== origCounterparty) {
+      body.counterparty_party_id = form.providerId || null;
+    }
+  }
+  if (vis.person !== "hidden") {
+    if ((form.personPartyId ?? "") !== (original.personPartyId ?? "")) {
+      body.person_party_id = form.personPartyId || null;
+    }
+  }
+  if (vis.site !== "hidden") {
+    if (form.siteId !== (original.siteId ?? "")) {
+      body.site_id = form.siteId || null;
+    }
+  }
+  if (vis.period !== "hidden") {
+    if ((form.periodFrom ?? "") !== (original.periodFrom ?? "")) {
+      body.period_from = form.periodFrom || null;
+    }
+    if ((form.periodTo ?? "") !== (original.periodTo ?? "")) {
+      body.period_to = form.periodTo || null;
+    }
+  }
+
+  return body;
+}
+
+export function entryEditHasChanges(
+  original: Expense,
+  form: ExpenseEditForm,
+  category?: Pick<ExpenseCategory, "field_toggles"> | null,
+): boolean {
+  const { expected_version: _version, ...changes } = entryUpdateBody(
+    original,
+    form,
+    category,
+  );
+  return Object.keys(changes).length > 0;
+}
+
+export function entryEditErrors(
+  original: Expense,
+  form: ExpenseEditForm,
+  category?: Pick<ExpenseCategory, "field_toggles" | "nature"> | null,
+  options?: { multiSite?: boolean },
+): ExpenseEditErrors {
+  const entryType = original.type ?? "out";
+  if (entryType === "transfer") {
+    const errors: ExpenseEditErrors = {};
+    if (form.title.trim().length > EXPENSE_TITLE_MAX) {
+      errors.title = "expenseEditTitleTooLong";
+    }
+    const amount = expenseEditAmount(form);
+    if (amount <= 0) {
+      errors.amount = "expenseEditAmountInvalid";
+    }
+    if (!isValidPurchaseInstant(form.purchaseAt)) {
+      errors.purchaseAt = "expenseEditDateRequired";
+    }
+    if (!form.accountId) errors.accountId = "expenseAccountRequired";
+    if (!form.toMoneyAccountId) {
+      errors.toMoneyAccountId = "expenseAccountRequired";
+    } else if (form.accountId && form.toMoneyAccountId === form.accountId) {
+      errors.toMoneyAccountId = "transferAccountsMustDiffer";
+    }
+    if (form.notes.trim().length > EXPENSE_NOTES_MAX) {
+      errors.notes = "expenseEditNotesTooLong";
+    }
+    return errors;
+  }
+
+  const errors = expenseEditErrors(original, form);
+  const vis = entryFieldVisibility(category, entryType);
+  const hasAttachments =
+    (original.attachments?.length ?? 0) > 0 ||
+    (original.attachmentCount ?? 0) > 0 ||
+    Boolean(original.originalFilename);
+  const coreErrors = entryCoreFieldErrors(category, {
+    hasCounterparty: Boolean(form.providerId),
+    hasPerson: Boolean(form.personPartyId),
+    hasSite: Boolean(form.siteId),
+    hasAttachment: hasAttachments || original.hasReceipt === true,
+    periodFrom: form.periodFrom ?? "",
+    periodTo: form.periodTo ?? "",
+    multiSite: Boolean(options?.multiSite),
+  });
+  if (vis.counterparty !== "hidden" && coreErrors.counterparty) {
+    errors.providerId = coreErrors.counterparty;
+  }
+  if (vis.person !== "hidden" && coreErrors.person) {
+    errors.personPartyId = coreErrors.person;
+  }
+  if (vis.site !== "hidden" && coreErrors.site) {
+    errors.siteId = coreErrors.site;
+  }
+  if (vis.period !== "hidden" && coreErrors.period) {
+    errors.periodFrom = coreErrors.period;
   }
   return errors;
 }

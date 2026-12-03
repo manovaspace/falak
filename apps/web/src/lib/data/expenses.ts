@@ -2,6 +2,12 @@
 
 import type {
   ExpenseDraft as ApiExpenseDraft,
+  AttachmentMultipartInput,
+  AttachmentUpdateInput,
+  EntryCreate,
+  EntryPage,
+  EntryType,
+  EntryUpdate,
   ExpenseCategory,
   ExpenseDraftInput,
   ExpenseDraftMultipartInput,
@@ -10,7 +16,9 @@ import type {
   ExpenseRevision,
   ExpenseRevisionPage,
   ExpenseUpdateInput,
-  ListExpensesData,
+  ListEntriesData,
+  ManualValuationOverrideRequest,
+  TransferCreate,
 } from "@falak/core/api/generated";
 import {
   keepPreviousData,
@@ -23,6 +31,7 @@ import {
 import { useEffect, useMemo, useState } from "react";
 import { opsApi } from "../api";
 import { usePermissions } from "../auth";
+import { canReadEntries } from "../entry-rules";
 import {
   asExpenseId,
   DEFAULT_PAGE_SIZE,
@@ -38,23 +47,33 @@ import type {
   PaymentMethod,
 } from "../store";
 import { useExpenseCategories } from "./expense-categories";
-import { expenseDraftToBody, expenseToUi, paymentToUi } from "./mappers";
+import {
+  entryToUi,
+  expenseDraftToBody,
+  expenseToUi,
+  paymentToUi,
+} from "./mappers";
 
 /** Wait for a pause in typing before asking the server for a new page. */
 export const EXPENSE_SEARCH_DEBOUNCE_MS = 250;
 
 /**
- * Server parameters for one expense page, taken from the generated client so
- * the web cannot drift from the OpenAPI contract.
+ * Server parameters for one entry/expense page, taken from the generated client
+ * so the web cannot drift from the OpenAPI contract.
  */
-export type ExpenseListRequest = NonNullable<ListExpensesData["query"]>;
+export type ExpenseListRequest = NonNullable<ListEntriesData["query"]>;
 
 /** Sort values the generated contract accepts. */
 export type ExpenseSortKey = NonNullable<ExpenseListRequest["sort"]>;
 
 /** Status values the generated contract accepts; "all" is a UI-only value. */
-export type ExpenseStatusParam = NonNullable<ExpenseListRequest["status"]>;
+export type ExpenseStatusParam = NonNullable<
+  ExpenseListRequest["payment_status"]
+>;
 export type ExpenseStatusFilter = ExpenseStatusParam | "all";
+export type EntryTypeFilterValue = "out" | "in" | "transfer";
+export type EntryTypeFilter = EntryTypeFilterValue | "all";
+export type EntryReceiptFilter = "all" | "true" | "false";
 
 /** Runtime mirror of the sort union for URL values. */
 export const EXPENSE_SORT_KEYS = [
@@ -74,8 +93,15 @@ export const EXPENSE_STATUS_KEYS = [
   "overdue",
 ] as const satisfies readonly ExpenseStatusParam[];
 
+export const ENTRY_TYPE_FILTER_KEYS = [
+  "out",
+  "in",
+  "transfer",
+] as const satisfies readonly EntryTypeFilterValue[];
+
 const sortKeys: readonly string[] = EXPENSE_SORT_KEYS;
 const statusKeys: readonly string[] = EXPENSE_STATUS_KEYS;
+const typeFilterKeys: readonly string[] = ENTRY_TYPE_FILTER_KEYS;
 
 /**
  * Read model handed to `ListResults`; filters are URL-safe strings. Page and
@@ -97,6 +123,8 @@ const STATUS_FILTER = "status";
 const CATEGORY_FILTER = "category";
 const ACCOUNT_FILTER = "account";
 const PROVIDER_FILTER = "provider";
+const TYPE_FILTER = "type";
+const HAS_RECEIPT_FILTER = "has_receipt";
 
 function filterValue(
   query: Pick<ExpenseListQuery, "filters">,
@@ -118,6 +146,16 @@ export function toExpenseStatusFilter(value: unknown): ExpenseStatusFilter {
     : "all";
 }
 
+export function toEntryTypeFilter(value: unknown): EntryTypeFilter {
+  return typeof value === "string" && typeFilterKeys.includes(value)
+    ? (value as EntryTypeFilter)
+    : "all";
+}
+
+export function toEntryReceiptFilter(value: unknown): EntryReceiptFilter {
+  return value === "true" || value === "false" ? value : "all";
+}
+
 /** Sort used when the URL has none or an unknown one; omitted from the URL. */
 const DEFAULT_EXPENSE_SORT: ExpenseSortKey = toExpenseSortKey(null);
 
@@ -126,6 +164,20 @@ export function expenseStatusOf(
   query: Pick<ExpenseListQuery, "filters">,
 ): ExpenseStatusFilter {
   return toExpenseStatusFilter(filterValue(query, STATUS_FILTER));
+}
+
+/** Optional entry type filter (`out`, `in`, `transfer`) from the shared query filters. */
+export function entryTypeOf(
+  query: Pick<ExpenseListQuery, "filters">,
+): EntryTypeFilter {
+  return toEntryTypeFilter(filterValue(query, TYPE_FILTER));
+}
+
+/** Optional receipt presence filter (`true` / `false`) from the shared query filters. */
+export function entryHasReceiptOf(
+  query: Pick<ExpenseListQuery, "filters">,
+): EntryReceiptFilter {
+  return toEntryReceiptFilter(filterValue(query, HAS_RECEIPT_FILTER));
 }
 
 /** Optional category filter (the category slug) from the shared query filters. */
@@ -173,6 +225,10 @@ export function expenseFilterParams(
   const params: ExpenseFilterParams = { sort: query.sort };
   const q = query.q.trim();
   if (q) params.q = q;
+  const typeFilter = entryTypeOf(query);
+  if (typeFilter !== "all") params.type = typeFilter as EntryType;
+  const hasReceipt = entryHasReceiptOf(query);
+  if (hasReceipt !== "all") params.has_receipt = hasReceipt === "true";
   const status = expenseStatusOf(query);
   if (status !== "all") params.status = status;
   const categoryId = expenseCategoryIdOf(expenseCategoryOf(query), categories);
@@ -203,6 +259,10 @@ export function expenseListParams(
 export function expenseListQueryFromSearch(search: string): ExpenseListQuery {
   const params = new URLSearchParams(search);
   const filters: Record<string, string> = {};
+  const type = toEntryTypeFilter(params.get(TYPE_FILTER));
+  if (type !== "all") filters[TYPE_FILTER] = type;
+  const hasReceipt = toEntryReceiptFilter(params.get(HAS_RECEIPT_FILTER));
+  if (hasReceipt !== "all") filters[HAS_RECEIPT_FILTER] = hasReceipt;
   const status = toExpenseStatusFilter(params.get(STATUS_FILTER));
   if (status !== "all") filters[STATUS_FILTER] = status;
   const category = params.get(CATEGORY_FILTER)?.trim();
@@ -229,6 +289,10 @@ export function expenseListSearch(query: ExpenseListQuery): URLSearchParams {
   const params = new URLSearchParams();
   const q = query.q.trim();
   if (q) params.set("q", q);
+  const type = entryTypeOf(query);
+  if (type !== "all") params.set(TYPE_FILTER, type);
+  const hasReceipt = entryHasReceiptOf(query);
+  if (hasReceipt !== "all") params.set(HAS_RECEIPT_FILTER, hasReceipt);
   const status = expenseStatusOf(query);
   if (status !== "all") params.set(STATUS_FILTER, status);
   const category = expenseCategoryOf(query);
@@ -252,6 +316,17 @@ export function expensesPageToResult(page: ExpensePage): {
   };
 }
 
+/** One server Entry page in the UI shape. */
+export function entriesPageToResult(page: EntryPage): {
+  items: Expense[];
+  total: number;
+} {
+  return {
+    items: page.items.map(entryToUi),
+    total: page.total,
+  };
+}
+
 /** Keep `list` as the prefix so `["expenses","list"]` invalidations refresh it. */
 export const expenseKeys = {
   all: ["expenses"] as const,
@@ -260,9 +335,13 @@ export const expenseKeys = {
     ["expenses", "list", "infinite", filters] as const,
   detail: (id: ExpenseId) => ["expenses", "detail", id] as const,
   file: (id: string) => ["expenses", "file", id] as const,
+  attachmentFile: (entryId: string, attachmentId: string) =>
+    ["expenses", "attachment-file", entryId, attachmentId] as const,
   drafts: ["expenses", "drafts"] as const,
   latestDraft: ["expenses", "drafts", "latest"] as const,
   draftFile: (id: string) => ["expenses", "drafts", "file", id] as const,
+  draftAttachmentFile: (draftId: string, attachmentId: string) =>
+    ["expenses", "drafts", "attachment-file", draftId, attachmentId] as const,
   /** Paged revision list of one expense. */
   revisions: (id: ExpenseId) => ["expenses", "revisions", id] as const,
   /** One revision with its snapshot. */
@@ -288,7 +367,9 @@ function invalidateExpenseRecord(client: QueryClient, expenseId: string) {
 export type ExpensesStatus = "disabled" | "loading" | "ready" | "error";
 
 /** Next server page while the loaded rows are fewer than the server total. */
-export function nextExpensePage(last: ExpensePage): number | undefined {
+export function nextExpensePage(
+  last: Pick<ExpensePage, "page" | "page_size" | "total">,
+): number | undefined {
   return last.page * last.page_size < last.total ? last.page + 1 : undefined;
 }
 
@@ -303,6 +384,22 @@ export function expenseRowsFromPages(
       if (seen.has(expense.id)) continue;
       seen.add(expense.id);
       rows.push(expense);
+    }
+  }
+  return rows;
+}
+
+/** Flatten loaded Entry pages into UI rows; a row shifted across a page edge is kept once. */
+export function entryRowsFromPages(
+  pages: readonly EntryPage[] | undefined,
+): Expense[] {
+  const seen = new Set<string>();
+  const rows: Expense[] = [];
+  for (const page of pages ?? []) {
+    for (const entry of entriesPageToResult(page).items) {
+      if (seen.has(entry.id)) continue;
+      seen.add(entry.id);
+      rows.push(entry);
     }
   }
   return rows;
@@ -361,7 +458,7 @@ export function useExpensesInfiniteList(
       ? expenseKeys.listInfinite(filters)
       : ([...expenseKeys.list, "awaiting-category", categorySlug] as const),
     queryFn: ({ pageParam }) =>
-      opsApi.listExpenses({
+      opsApi.listEntries({
         ...filters,
         page: pageParam,
         page_size: EXPENSE_LIST_PAGE_SIZE,
@@ -372,7 +469,7 @@ export function useExpensesInfiniteList(
     enabled: enabled && categoryReady,
   });
   const pages = result.data?.pages;
-  const items = useMemo(() => expenseRowsFromPages(pages), [pages]);
+  const items = useMemo(() => entryRowsFromPages(pages), [pages]);
   const total = pages?.at(-1)?.total ?? 0;
   // Placeholder pages belong to the previous filter: never page past them.
   const settled = !result.isPlaceholderData;
@@ -406,31 +503,26 @@ export function useUnpaidExpenseCount(enabled = true): number {
   const result = useQuery({
     queryKey: [...expenseKeys.list, "unpaid-count"] as const,
     queryFn: () =>
-      opsApi.listExpenses({ status: "unpaid", page: 1, page_size: 1 }),
+      opsApi.listEntries({ status: "unpaid", page: 1, page_size: 1 }),
     enabled,
   });
   return result.data?.total ?? 0;
 }
 
 /**
- * One expense with its payment ledger. List rows omit the ledger, so the
- * timeline reads from here; roles without `finance.entries.read` never fire it.
- */
-/**
- * Query options of one expense detail. The detail view and the row prefetch
+ * Query options of one entry detail. The detail view and the row prefetch
  * both use these, so the cache key and the fetcher cannot drift apart.
  */
 export function expenseDetailQueryOptions(id: ExpenseId) {
   return {
     queryKey: expenseKeys.detail(id),
-    queryFn: async () => expenseToUi(await opsApi.getExpense(id)),
+    queryFn: async () => entryToUi(await opsApi.getEntry(id)),
   };
 }
 
 export function useExpenseDetail(id: ExpenseId | undefined, enabled = true) {
   const permissions = usePermissions();
-  const allowed =
-    Boolean(id) && enabled && permissions.has("finance.entries.read");
+  const allowed = Boolean(id) && enabled && canReadEntries(permissions);
   const query = useQuery({
     // The fetcher only runs when `allowed`, which requires an id.
     ...expenseDetailQueryOptions(id ?? asExpenseId("")),
@@ -532,6 +624,213 @@ export function useUpdateExpense() {
       opsApi.updateExpense(id, body),
     onSuccess: (_expense, { id }) => invalidateExpenseRecord(client, id),
     onError: (_error, { id }) => invalidateExpenseRecord(client, id),
+  });
+}
+
+/** Creates a posted M1 entry (`in` or `out`). */
+export function useCreateEntry() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (body: EntryCreate) => opsApi.createEntry(body).then(entryToUi),
+    onSuccess: () => client.invalidateQueries({ queryKey: expenseKeys.all }),
+  });
+}
+
+/** Records a transfer between two distinct active money accounts. */
+export function useCreateTransfer() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (body: TransferCreate) =>
+      opsApi.createTransfer(body).then(entryToUi),
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: expenseKeys.all });
+      void client.invalidateQueries({ queryKey: ["money-accounts"] });
+    },
+  });
+}
+
+/** Edits an M1 entry (`in`, `out`, or `transfer`) under optimistic concurrency. */
+export function useUpdateEntry() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, body }: { id: string; body: EntryUpdate }) =>
+      opsApi.updateEntry(id, body).then(entryToUi),
+    onSuccess: (_entry, { id }) => invalidateExpenseRecord(client, id),
+    onError: (_error, { id }) => invalidateExpenseRecord(client, id),
+  });
+}
+
+/** Voids a posted M1 entry (`in`, `out`, or `transfer`). */
+export function useVoidEntry() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      id,
+      expectedVersion,
+      reason,
+    }: {
+      id: string;
+      expectedVersion: number;
+      reason: string;
+    }) =>
+      opsApi
+        .voidEntry(id, { expected_version: expectedVersion, reason })
+        .then(entryToUi),
+    onSuccess: (_entry, { id }) => {
+      invalidateExpenseRecord(client, id);
+      void client.invalidateQueries({ queryKey: ["money-accounts"] });
+    },
+    onError: (_error, { id }) => invalidateExpenseRecord(client, id),
+  });
+}
+
+/** Multi-file captioned attachment mutations on a posted entry. */
+export function useEntryAttachmentActions() {
+  const client = useQueryClient();
+  const add = useMutation({
+    mutationFn: ({
+      entryId,
+      body,
+    }: {
+      entryId: string;
+      body: AttachmentMultipartInput;
+    }) => opsApi.addEntryAttachment(entryId, body),
+    onSuccess: (_att, { entryId }) => invalidateExpenseRecord(client, entryId),
+  });
+  const update = useMutation({
+    mutationFn: ({
+      entryId,
+      attachmentId,
+      body,
+    }: {
+      entryId: string;
+      attachmentId: string;
+      body: AttachmentUpdateInput;
+    }) => opsApi.updateEntryAttachment(entryId, attachmentId, body),
+    onSuccess: (_att, { entryId }) => invalidateExpenseRecord(client, entryId),
+  });
+  const remove = useMutation({
+    mutationFn: ({
+      entryId,
+      attachmentId,
+    }: {
+      entryId: string;
+      attachmentId: string;
+    }) => opsApi.deleteEntryAttachment(entryId, attachmentId),
+    onSuccess: (_res, { entryId }) => invalidateExpenseRecord(client, entryId),
+  });
+  return {
+    addAttachment: (entryId: string, body: AttachmentMultipartInput) =>
+      add.mutateAsync({ entryId, body }),
+    updateAttachment: (
+      entryId: string,
+      attachmentId: string,
+      body: AttachmentUpdateInput,
+    ) => update.mutateAsync({ entryId, attachmentId, body }),
+    deleteAttachment: (entryId: string, attachmentId: string) =>
+      remove.mutateAsync({ entryId, attachmentId }),
+    pending: add.isPending || update.isPending || remove.isPending,
+  };
+}
+
+/** Multi-file captioned attachment mutations on an open expense draft. */
+export function useDraftAttachmentActions() {
+  const client = useQueryClient();
+  const add = useMutation({
+    mutationFn: ({
+      draftId,
+      body,
+    }: {
+      draftId: string;
+      body: AttachmentMultipartInput;
+    }) => opsApi.addExpenseDraftAttachment(draftId, body),
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: expenseKeys.drafts });
+    },
+  });
+  const update = useMutation({
+    mutationFn: ({
+      draftId,
+      attachmentId,
+      body,
+    }: {
+      draftId: string;
+      attachmentId: string;
+      body: AttachmentUpdateInput;
+    }) => opsApi.updateExpenseDraftAttachment(draftId, attachmentId, body),
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: expenseKeys.drafts });
+    },
+  });
+  const remove = useMutation({
+    mutationFn: ({
+      draftId,
+      attachmentId,
+    }: {
+      draftId: string;
+      attachmentId: string;
+    }) => opsApi.deleteExpenseDraftAttachment(draftId, attachmentId),
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: expenseKeys.drafts });
+    },
+  });
+  return {
+    addAttachment: (draftId: string, body: AttachmentMultipartInput) =>
+      add.mutateAsync({ draftId, body }),
+    updateAttachment: (
+      draftId: string,
+      attachmentId: string,
+      body: AttachmentUpdateInput,
+    ) => update.mutateAsync({ draftId, attachmentId, body }),
+    deleteAttachment: (draftId: string, attachmentId: string) =>
+      remove.mutateAsync({ draftId, attachmentId }),
+  };
+}
+
+/** Authenticated object URL for one entry attachment. */
+export function useEntryAttachmentFile(
+  entryId: string,
+  attachmentId: string,
+  enabled = true,
+) {
+  const query = useQuery({
+    queryKey: expenseKeys.attachmentFile(entryId, attachmentId),
+    queryFn: () => opsApi.downloadEntryAttachmentFile(entryId, attachmentId),
+    staleTime: Number.POSITIVE_INFINITY,
+    enabled: Boolean(entryId && attachmentId) && enabled,
+  });
+  const [url, setUrl] = useState<string>();
+  useEffect(() => {
+    if (!query.data) {
+      setUrl(undefined);
+      return;
+    }
+    const objectUrl = URL.createObjectURL(query.data);
+    setUrl(objectUrl);
+    return () => URL.revokeObjectURL(objectUrl);
+  }, [query.data]);
+  return {
+    url,
+    loading: query.isLoading,
+    failed: query.isError,
+    retry: () => void query.refetch(),
+  };
+}
+
+/** Overrides an entry's valuation rate for one reference unit (`USD` / `GOLD_18K_GRAM`). */
+export function useOverrideEntryValuation() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      entryId,
+      unit,
+      body,
+    }: {
+      entryId: string;
+      unit: string;
+      body: ManualValuationOverrideRequest;
+    }) => opsApi.overrideEntryValuation(entryId, unit, body),
+    onSuccess: (_val, { entryId }) => invalidateExpenseRecord(client, entryId),
   });
 }
 

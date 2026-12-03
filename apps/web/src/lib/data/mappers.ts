@@ -1,5 +1,7 @@
 import { balanceKey } from "@falak/core";
 import type {
+  Entry as ApiEntry,
+  EntryPayment as ApiEntryPayment,
   Expense as ApiExpense,
   ExpensePayment as ApiExpensePayment,
   Item as ApiItem,
@@ -15,6 +17,7 @@ import type {
   StockMovement,
 } from "@falak/core/api/generated";
 import { displayName } from "../display-name";
+import { tehranCalendarDay } from "../expense-edit";
 import type {
   ActionType,
   Expense,
@@ -334,6 +337,43 @@ export function paymentToUi(payment: ApiExpensePayment): ExpensePayment {
   };
 }
 
+function mapClosedPaymentMethod(method: string): ExpensePayment["method"] {
+  switch (method) {
+    case "cash":
+    case "cheque":
+    case "other":
+      return method;
+    case "card_on_pos":
+    case "card_to_card":
+      return "card";
+    case "bank_transfer":
+      return "transfer";
+    default:
+      return "other";
+  }
+}
+
+/** Maps an M1 EntryPayment row into the UI payment shape. */
+export function entryPaymentToUi(payment: ApiEntryPayment): ExpensePayment {
+  const allocatedMinor = optionalNumber(payment.allocated_minor_units);
+  const amount =
+    allocatedMinor !== undefined
+      ? allocatedMinor / 10
+      : (optionalNumber(payment.entered_amount) ?? 0);
+  return {
+    id: payment.id,
+    amount,
+    paidAt: payment.paid_at,
+    recordedAt: payment.recorded_at,
+    method: mapClosedPaymentMethod(payment.method),
+    reference: payment.reference ?? undefined,
+    note: payment.note ?? undefined,
+    recordedByName: payment.recorded_by_name,
+    voidedAt: payment.voided_at ?? undefined,
+    voidReason: payment.void_reason ?? undefined,
+  };
+}
+
 /** Totals of the expenses that name one finance account or provider, in Toman. */
 export type PartySummary = {
   expenseCount: number;
@@ -387,6 +427,89 @@ export function expenseToUi(expense: ApiExpense): Expense {
     mediaType: expense.media_type ?? undefined,
     fileSize: expense.file_size ?? undefined,
     createdAt: expense.created_at,
+  };
+}
+
+function minorUnitsToToman(
+  minor: string | null | undefined,
+  fallback = 0,
+): number {
+  const parsed = optionalNumber(minor);
+  return parsed !== undefined ? parsed / 10 : fallback;
+}
+
+/** Maps a unified M1 Entry (`in`, `out`, `transfer`, or system entry) to the UI shape. */
+export function entryToUi(entry: ApiEntry): Expense {
+  const amount = optionalNumber(entry.entered_amount) ?? 0;
+  const paid = minorUnitsToToman(entry.amount_paid_units, 0);
+  const remaining = minorUnitsToToman(
+    entry.amount_remaining_units,
+    Math.max(0, amount - paid),
+  );
+  const todayTehran = tehranCalendarDay();
+  const isOverdue = Boolean(
+    entry.type !== "transfer" &&
+      entry.record_status !== "void" &&
+      entry.due_on &&
+      remaining > 0 &&
+      entry.due_on < todayTehran,
+  );
+  const firstAttachment = entry.attachments?.[0];
+  return {
+    id: entry.id,
+    type: entry.type,
+    nature: entry.nature ?? undefined,
+    version: entry.version,
+    recordStatus: entry.record_status,
+    title: entry.title ?? undefined,
+    categoryId: entry.category_id ?? "",
+    categoryNameFA: entry.category_name_fa ?? undefined,
+    categoryNameEN: entry.category_name_en ?? undefined,
+    amount,
+    dueOn: entry.due_on ?? undefined,
+    periodFrom: entry.period_from ?? undefined,
+    periodTo: entry.period_to ?? undefined,
+    paid,
+    remaining,
+    status: entry.payment_status ?? "unpaid",
+    isOverdue,
+    payments: (entry.payments ?? []).map(entryPaymentToUi),
+    quantity: optionalNumber(entry.quantity),
+    quantityUnit: entry.quantity_unit ?? undefined,
+    notes: entry.notes ?? undefined,
+    purchaseAt: entry.occurred_at || entry.purchase_at,
+    uploaderSubject: entry.uploader_subject || entry.recorded_by_subject,
+    uploaderName: entry.uploader_name || entry.recorded_by_name,
+    accountId: entry.money_account_id ?? entry.account_id ?? undefined,
+    accountName: entry.money_account_name ?? entry.account_name ?? undefined,
+    moneyAccountId: entry.money_account_id ?? entry.account_id ?? undefined,
+    moneyAccountName:
+      entry.money_account_name ?? entry.account_name ?? undefined,
+    toMoneyAccountId: entry.to_money_account_id ?? undefined,
+    toMoneyAccountName: entry.to_money_account_name ?? undefined,
+    providerId: entry.provider_id ?? entry.counterparty_party_id ?? undefined,
+    providerName: entry.provider_name ?? entry.counterparty_name ?? undefined,
+    counterpartyPartyId:
+      entry.counterparty_party_id ?? entry.provider_id ?? undefined,
+    counterpartyName:
+      entry.counterparty_name ?? entry.provider_name ?? undefined,
+    personPartyId: entry.person_party_id ?? undefined,
+    personName: entry.person_name ?? undefined,
+    siteId: entry.site_id ?? undefined,
+    originalFilename:
+      entry.original_filename ??
+      firstAttachment?.original_filename ??
+      undefined,
+    mediaType: entry.media_type ?? firstAttachment?.media_type ?? undefined,
+    fileSize: entry.file_size ?? firstAttachment?.size_bytes ?? undefined,
+    attachments: entry.attachments ?? [],
+    attachmentCount: entry.attachment_count ?? entry.attachments?.length ?? 0,
+    hasReceipt: entry.has_receipt ?? false,
+    valuations: entry.valuations ?? [],
+    allowedActions: entry.allowed_actions,
+    voidedAt: entry.voided_at ?? undefined,
+    voidReason: entry.void_reason ?? undefined,
+    createdAt: entry.created_at,
   };
 }
 

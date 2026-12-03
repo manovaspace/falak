@@ -25,21 +25,31 @@ import {
   useExpenseCategories,
 } from "../../lib/data/expense-categories";
 import {
+  useCreateEntry,
+  useCreateTransfer,
+  useEntryAttachmentActions,
   useExpenseDraftActions,
   useExpenseDraftFile,
   useLatestExpenseDraft,
 } from "../../lib/data/expenses";
+import { useSiteOptions } from "../../lib/data/iam";
 import {
-  accountRefEnding,
-  type FinanceAccount,
-  useCreateFinanceAccount,
-  useFinanceAccounts,
-} from "../../lib/data/finance-accounts";
+  useCreateMoneyAccount,
+  useMoneyAccounts,
+} from "../../lib/data/money-accounts";
+import { usePartyOptions } from "../../lib/data/parties";
 import {
   type Provider,
   useCreateProvider,
   useProviders,
 } from "../../lib/data/providers";
+import {
+  allowedCreateEntryTypes,
+  type CreateEntryKind,
+  entryCoreFieldErrors,
+  entryFieldVisibility,
+  validateTransferInput,
+} from "../../lib/entry-rules";
 import {
   draftFromApi,
   draftToJsonInput,
@@ -59,10 +69,20 @@ import { useI18n } from "../../lib/i18n";
 import type { ExpenseDraft } from "../../lib/store";
 import { useDebouncedValue } from "../../lib/use-debounced-value";
 import { useDialog } from "../Dialog";
-import { ExpenseSiteField } from "../expenses/ExpenseSiteField";
+import {
+  ExpenseSiteField,
+  visibleExpenseSites,
+} from "../expenses/ExpenseSiteField";
 import Icon, { type IconName } from "../Icon";
 import { OptionalWheelDatePicker } from "../OptionalWheelDatePicker";
 import { type EntityPickerOption, EntityPickerSheet } from "./EntityPicker";
+import {
+  EntryExtraAttachmentsPanel,
+  EntryTypeSelector,
+  EntryWizardCoreFields,
+  EntryWizardExtraPickers,
+  type PendingEntryAttachment,
+} from "./EntryWizardSections";
 import {
   FinanceAccountForm,
   PartyFormFooter,
@@ -110,20 +130,30 @@ export function ExpenseWizard({
   const { locale, t, localizeDigits } = useI18n();
   const dialog = useDialog();
   const permissions = usePermissions();
+  const allowedEntryTypes = allowedCreateEntryTypes(permissions);
+  const defaultEntryType: CreateEntryKind = allowedEntryTypes[0] ?? "out";
   const fileInputRef = useRef<HTMLInputElement>(null);
   const cameraInputRef = useRef<HTMLInputElement>(null);
   const canWriteDrafts =
-    Boolean(orgId) && permissions.has("finance.entries.write");
+    Boolean(orgId) &&
+    (permissions.has("finance.entries.write") ||
+      permissions.has("finance.entries.write.own"));
   const latestDraftQuery = useLatestExpenseDraft(canWriteDrafts);
   const draftActions = useExpenseDraftActions();
+  const createEntry = useCreateEntry();
+  const createTransfer = useCreateTransfer();
+  const attachmentActions = useEntryAttachmentActions();
 
+  const [entryType, setEntryType] = useState<CreateEntryKind>(defaultEntryType);
   const [draftId, setDraftId] = useState<string | null>(null);
   const draftIdRef = useRef<string | null>(null);
   const dirtyRef = useRef(false);
   const hydratedRef = useRef(false);
 
-  // Step 0: Expense Image, Step 1: Fields
-  const [step, setStep] = useState<0 | 1>(0);
+  // Step 0: Expense Image, Step 1: Fields (transfers start directly at Step 1)
+  const [step, setStep] = useState<0 | 1>(
+    defaultEntryType === "transfer" ? 1 : 0,
+  );
   const [complete, setComplete] = useState(false);
 
   // Image data
@@ -131,6 +161,14 @@ export function ExpenseWizard({
   const [_originalFilename, setOriginalFilename] = useState<string>("");
   const [fileSize, setFileSize] = useState<number>(0);
   const [hasServerFile, setHasServerFile] = useState<boolean>(false);
+  const [primaryAttachmentKind, setPrimaryAttachmentKind] = useState<
+    "receipt" | "other"
+  >("receipt");
+  const [primaryAttachmentCaption, setPrimaryAttachmentCaption] =
+    useState<string>("");
+  const [extraAttachments, setExtraAttachments] = useState<
+    PendingEntryAttachment[]
+  >([]);
 
   // Field data
   const categoriesQuery = useExpenseCategories();
@@ -149,7 +187,11 @@ export function ExpenseWizard({
     new Date().toISOString(),
   );
   const [accountId, setAccountId] = useState<string>("");
+  const [toMoneyAccountId, setToMoneyAccountId] = useState<string>("");
   const [providerId, setProviderId] = useState<string>("");
+  const [personPartyId, setPersonPartyId] = useState<string>("");
+  const [periodFrom, setPeriodFrom] = useState<string>("");
+  const [periodTo, setPeriodTo] = useState<string>("");
   const [siteId, setSiteId] = useState<string>("");
   const [paidAmount, setPaidAmount] = useState<string>("");
   const [paidAll, setPaidAll] = useState<boolean>(false);
@@ -173,10 +215,14 @@ export function ExpenseWizard({
   const [categoryQuery, setCategoryQuery] = useState("");
   const [isAccountPageOpen, setIsAccountPageOpen] = useState(false);
   const [accountQuery, setAccountQuery] = useState("");
+  const [isToAccountPageOpen, setIsToAccountPageOpen] = useState(false);
+  const [toAccountQuery, setToAccountQuery] = useState("");
   const [isAddingAccount, setIsAddingAccount] = useState(false);
   const [accountCanSave, setAccountCanSave] = useState(false);
   const [isProviderPageOpen, setIsProviderPageOpen] = useState(false);
   const [providerQuery, setProviderQuery] = useState("");
+  const [isPersonPageOpen, setIsPersonPageOpen] = useState(false);
+  const [personQuery, setPersonQuery] = useState("");
   const [isAddingProvider, setIsAddingProvider] = useState(false);
   const [providerCanSave, setProviderCanSave] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -328,19 +374,15 @@ export function ExpenseWizard({
     fileSize,
   ]);
 
-  // Account and provider lists: the full list drives the field labels and the
-  // unfiltered page; a typed search asks the server for matching rows only.
-  const accountAll = useFinanceAccounts();
-  const accountSearch = useDebouncedValue(
-    accountQuery,
-    PICKER_SEARCH_DELAY_MS,
-  ).trim();
-  const accountSearched = useFinanceAccounts({
-    q: accountSearch,
-    enabled: accountSearch !== "",
-  });
-  const accountList = accountSearch ? accountSearched : accountAll;
+  // Active M1 money accounts, counterparties (providers + parties), and people.
+  const canReadParties = permissions.has("parties.read");
+  const accountAll = useMoneyAccounts({ includeInactive: false });
   const providerAll = useProviders();
+  const partiesQuery = usePartyOptions({
+    includeInactive: false,
+    enabled: canReadParties,
+  });
+  const sitesQuery = useSiteOptions();
   const providerSearch = useDebouncedValue(
     providerQuery,
     PICKER_SEARCH_DELAY_MS,
@@ -350,20 +392,55 @@ export function ExpenseWizard({
     enabled: providerSearch !== "",
   });
   const providerList = providerSearch ? providerSearched : providerAll;
-  const createAccount = useCreateFinanceAccount();
+  const createMoneyAccount = useCreateMoneyAccount();
   const createProvider = useCreateProvider();
 
   const selectedCategory =
     categories.find((cat) => cat.id === categoryId) || categories[0];
-  const selectedAccount: FinanceAccount | undefined = accountAll.data?.find(
+  const selectedAccount = (accountAll.data ?? []).find(
     (account) => account.id === accountId,
   );
-  const selectedProvider: Provider | undefined = providerAll.data?.find(
-    (provider) => provider.id === providerId,
+  const selectedToAccount = (accountAll.data ?? []).find(
+    (account) => account.id === toMoneyAccountId,
   );
+  const selectedProvider =
+    providerAll.data?.find((provider) => provider.id === providerId) ??
+    (() => {
+      const party = partiesQuery.parties.find((p) => p.id === providerId);
+      return party ? { id: party.id, name: party.displayName } : undefined;
+    })();
+  const selectedPerson = partiesQuery.parties.find(
+    (party) => party.id === personPartyId,
+  );
+
+  const vis = entryFieldVisibility(selectedCategory, entryType);
+  const multiSite = visibleExpenseSites(sitesQuery.sites, siteId).length > 1;
+  const hasAnyAttachment = hasImage || extraAttachments.length > 0;
+  const coreErrors =
+    entryType === "transfer"
+      ? {}
+      : entryCoreFieldErrors(selectedCategory, {
+          hasCounterparty: Boolean(providerId),
+          hasPerson: Boolean(personPartyId),
+          hasSite: Boolean(siteId),
+          hasAttachment: hasAnyAttachment,
+          periodFrom,
+          periodTo,
+          multiSite,
+        });
+  const transferErrors =
+    entryType === "transfer"
+      ? validateTransferInput({
+          fromAccountId: accountId,
+          toAccountId: toMoneyAccountId,
+          amount: parsedAmount,
+          occurredAt: purchaseAt,
+        })
+      : {};
 
   const normalizedCategoryQuery = categoryQuery.trim().toLowerCase();
   const filteredCategories = categories.filter((cat) => {
+    if (!cat.is_active && cat.id !== categoryId) return false;
     if (!normalizedCategoryQuery) return true;
     const name = locale === "fa" ? cat.name_fa : cat.name_en;
     const otherName = locale === "fa" ? cat.name_en : cat.name_fa;
@@ -373,41 +450,77 @@ export function ExpenseWizard({
     );
   });
 
-  const accountOptions: EntityPickerOption[] = (accountList.data ?? []).map(
+  const normalizedAccountQuery = accountQuery.trim().toLowerCase();
+  const normalizedToAccountQuery = toAccountQuery.trim().toLowerCase();
+  const allAccountOptions: EntityPickerOption[] = (accountAll.data ?? []).map(
     (account) => ({
       id: account.id,
-      label: account.holderName,
-      description: [
-        account.bankName,
-        account.accountRef
-          ? `${t("accountEndingIn")} ${localizeDigits(accountRefEnding(account.accountRef))}`
-          : "",
-      ]
+      label: account.label,
+      description: [account.bankName, account.currency]
         .filter(Boolean)
         .join(" · "),
       icon: "user",
     }),
   );
-  const providerOptions: EntityPickerOption[] = (providerList.data ?? []).map(
-    (provider) => ({
-      id: provider.id,
-      label: provider.name,
-      description: [
-        provider.description,
-        provider.phone ? localizeDigits(provider.phone) : "",
-      ]
-        .filter(Boolean)
-        .join(" · "),
-      icon: "users",
-    }),
-  );
+  const accountOptions = normalizedAccountQuery
+    ? allAccountOptions.filter((opt) =>
+        `${opt.label} ${opt.description ?? ""}`
+          .toLowerCase()
+          .includes(normalizedAccountQuery),
+      )
+    : allAccountOptions;
+  const toAccountOptions = normalizedToAccountQuery
+    ? allAccountOptions.filter((opt) =>
+        `${opt.label} ${opt.description ?? ""}`
+          .toLowerCase()
+          .includes(normalizedToAccountQuery),
+      )
+    : allAccountOptions;
+
+  const providerOptions: EntityPickerOption[] = (() => {
+    const rows: EntityPickerOption[] = (providerList.data ?? []).map(
+      (provider: Provider) => ({
+        id: provider.id,
+        label: provider.name,
+        description: [
+          provider.description,
+          provider.phone ? localizeDigits(provider.phone) : "",
+        ]
+          .filter(Boolean)
+          .join(" · "),
+        icon: "users",
+      }),
+    );
+    const q = providerSearch.toLowerCase();
+    for (const party of partiesQuery.parties) {
+      if (rows.some((r) => r.id === party.id)) continue;
+      if (q && !party.displayName.toLowerCase().includes(q)) continue;
+      rows.push({ id: party.id, label: party.displayName, icon: "users" });
+    }
+    return rows;
+  })();
+
+  const normalizedPersonQuery = personQuery.trim().toLowerCase();
+  const personOptions: EntityPickerOption[] = partiesQuery.parties
+    .filter((party) =>
+      normalizedPersonQuery
+        ? party.displayName.toLowerCase().includes(normalizedPersonQuery)
+        : true,
+    )
+    .map((party) => ({
+      id: party.id,
+      label: party.displayName,
+      icon: "user",
+    }));
 
   // Each picker is a bottom sheet over the form; closing one resets its add form.
   function closePickers() {
     setIsCategoryPageOpen(false);
     setIsAccountPageOpen(false);
+    setIsToAccountPageOpen(false);
     setIsAddingAccount(false);
     setIsProviderPageOpen(false);
+    setIsPersonPageOpen(false);
     setIsAddingProvider(false);
   }
 
@@ -467,12 +580,16 @@ export function ExpenseWizard({
     }
   };
 
-  const canSubmitStep2 = Boolean(
-    parsedAmount > 0 &&
-      categoryId &&
-      !paidExceedsTotal &&
-      (parsedPaid === 0 || accountId),
-  );
+  const canSubmitStep2 =
+    entryType === "transfer"
+      ? Object.keys(transferErrors).length === 0
+      : Boolean(
+          parsedAmount > 0 &&
+            categoryId &&
+            !paidExceedsTotal &&
+            (parsedPaid === 0 || accountId) &&
+            Object.keys(coreErrors).length === 0,
+        );
 
   const handleSubmit = async (e?: FormEvent) => {
     e?.preventDefault();
@@ -482,7 +599,29 @@ export function ExpenseWizard({
       normalizePurchaseInstant(purchaseAt) || new Date().toISOString();
     const done = await submitState.run(async () => {
       await saveChainRef.current;
-      if (draftIdRef.current && canWriteDrafts) {
+      if (entryType === "transfer") {
+        await createTransfer.mutateAsync({
+          money_account_id: accountId,
+          to_money_account_id: toMoneyAccountId,
+          amount: String(parsedAmount),
+          occurred_at: purchaseIso,
+          ...(title.trim() ? { title: title.trim() } : {}),
+          ...(notes.trim() ? { notes: notes.trim() } : {}),
+        });
+        return;
+      }
+
+      const useLegacyDraftPost =
+        entryType === "out" &&
+        Boolean(
+          draftIdRef.current && canWriteDrafts && hasServerFile && !file,
+        ) &&
+        !personPartyId &&
+        !periodFrom &&
+        !periodTo &&
+        extraAttachments.length === 0;
+
+      if (useLegacyDraftPost && draftIdRef.current) {
         const fileToUpload = pendingFileRef.current;
         const removeFile = pendingRemoveFileRef.current;
         pendingFileRef.current = null;
@@ -495,10 +634,6 @@ export function ExpenseWizard({
                 ? draftToMultipartInput(draftRef.current, fileToUpload)
                 : draftToJsonInput(draftRef.current, { removeFile: true }),
             );
-            if (fileToUpload) {
-              setHasServerFile(true);
-              setFile(null);
-            }
           } catch (err) {
             if (fileToUpload) pendingFileRef.current = fileToUpload;
             if (removeFile) pendingRemoveFileRef.current = true;
@@ -511,11 +646,85 @@ export function ExpenseWizard({
         );
         return;
       }
+
+      if (orgId) {
+        const created = await createEntry.mutateAsync({
+          type: entryType,
+          category_id: categoryId,
+          amount: String(parsedAmount),
+          ...(title.trim() ? { title: title.trim() } : {}),
+          occurred_at: purchaseIso,
+          ...(vis.period !== "hidden" && periodFrom
+            ? { period_from: periodFrom }
+            : {}),
+          ...(vis.period !== "hidden" && periodTo
+            ? { period_to: periodTo }
+            : {}),
+          ...(showDueDate && dueOn ? { due_on: dueOn } : {}),
+          ...(accountId ? { money_account_id: accountId } : {}),
+          ...(vis.counterparty !== "hidden" && providerId
+            ? { counterparty_party_id: providerId }
+            : {}),
+          ...(vis.person !== "hidden" && personPartyId
+            ? { person_party_id: personPartyId }
+            : {}),
+          ...(vis.site !== "hidden" && siteId ? { site_id: siteId } : {}),
+          ...(notes.trim() ? { notes: notes.trim() } : {}),
+          ...(parsedPaid > 0 && accountId
+            ? {
+                payment: {
+                  money_account_id: accountId,
+                  method: "cash",
+                  amount: String(parsedPaid),
+                  paid_at: purchaseIso,
+                },
+              }
+            : {}),
+        });
+
+        const filesToUpload: Array<{
+          file: File;
+          kind: "receipt" | "other";
+          caption: string;
+        }> = [];
+        if (file) {
+          filesToUpload.push({
+            file,
+            kind: primaryAttachmentKind,
+            caption: primaryAttachmentCaption.trim(),
+          });
+        }
+        for (const extra of extraAttachments) {
+          filesToUpload.push({
+            file: extra.file,
+            kind: extra.kind,
+            caption: extra.caption.trim(),
+          });
+        }
+        for (let idx = 0; idx < filesToUpload.length; idx += 1) {
+          const item = filesToUpload[idx];
+          if (!item) continue;
+          await attachmentActions.addAttachment(created.id, {
+            file: item.file,
+            kind: item.kind,
+            ...(item.caption ? { caption: item.caption } : {}),
+            position: idx,
+          });
+        }
+
+        if (draftIdRef.current && canWriteDrafts) {
+          const id = draftIdRef.current;
+          draftIdRef.current = null;
+          setDraftId(null);
+          await draftActions.deleteDraft(id).catch(() => undefined);
+        }
+        return;
+      }
+
       await onSubmit({
         title: title.trim() || undefined,
         categoryId,
         amount: parsedAmount,
-        // Only money actually paid becomes a ledger entry; zero stays unpaid.
         ...(parsedPaid > 0 ? { paidAmount: parsedPaid } : {}),
         ...(accountId ? { accountId } : {}),
         ...(providerId ? { providerId } : {}),
@@ -591,7 +800,7 @@ export function ExpenseWizard({
         stepIndex={step}
         progress="segments"
         onBack={
-          step === 1
+          step === 1 && entryType !== "transfer"
             ? () => {
                 markDirty();
                 setStep(0);
@@ -613,6 +822,14 @@ export function ExpenseWizard({
             title={t("expenseImage")}
             subtitle={hasImage ? undefined : t("expensePhotoOptional")}
           >
+            <EntryTypeSelector
+              value={entryType}
+              allowedTypes={allowedEntryTypes}
+              onChange={(next) => {
+                setEntryType(next);
+                if (next === "transfer") setStep(1);
+              }}
+            />
             {errorMessage && (
               <div className="p-3 mb-4 rounded-xl bg-destructive/10 border border-destructive/20 text-destructive text-xs font-medium flex items-center gap-2">
                 <Icon name="warning" />
@@ -805,12 +1022,50 @@ export function ExpenseWizard({
                 </div>
               </div>
             )}
+            {vis.attachment === "hidden" ? (
+              <p className="mt-3 text-xs text-muted-foreground">
+                {t("attachmentsHiddenHint")}
+              </p>
+            ) : (
+              <EntryExtraAttachmentsPanel
+                primaryAttachedCount={hasImage ? 1 : 0}
+                primaryKind={primaryAttachmentKind}
+                primaryCaption={primaryAttachmentCaption}
+                onPrimaryKindChange={setPrimaryAttachmentKind}
+                onPrimaryCaptionChange={setPrimaryAttachmentCaption}
+                items={extraAttachments}
+                onAdd={(item) => setExtraAttachments((prev) => [...prev, item])}
+                onUpdate={(id, patch) =>
+                  setExtraAttachments((prev) =>
+                    prev.map((it) => (it.id === id ? { ...it, ...patch } : it)),
+                  )
+                }
+                onRemove={(id) =>
+                  setExtraAttachments((prev) =>
+                    prev.filter((it) => it.id !== id),
+                  )
+                }
+                requiredHint={
+                  vis.attachment === "required"
+                    ? t("attachmentRequiredHint")
+                    : undefined
+                }
+              />
+            )}
           </StepSection>
         )}
 
         {/* PAGE 2: FIELDS. Pickers open as sheets over this form. */}
         {step === 1 && (
           <StepSection>
+            <EntryTypeSelector
+              value={entryType}
+              allowedTypes={allowedEntryTypes}
+              onChange={(next) => {
+                setEntryType(next);
+                if (next === "transfer") setStep(1);
+              }}
+            />
             {/* Top attached expense mini banner - Minimal modern */}
             {hasImage && (
               <div className="p-2.5 px-3 rounded-xl border border-border bg-card/80 flex items-center justify-between gap-3 mb-4 shadow-2xs">
@@ -935,39 +1190,41 @@ export function ExpenseWizard({
                   />
                 </div>
 
-                <Field
-                  label={t("expenseCategory")}
-                  htmlFor="wizard-expense-category"
-                  required
-                >
-                  <PickerTrigger
-                    id="wizard-expense-category"
-                    size="touch"
-                    icon={
-                      <Icon
-                        name={
-                          categoryIcons[selectedCategory?.slug || ""] ||
-                          "receipt"
-                        }
-                        className="size-3"
-                      />
-                    }
-                    label={
-                      selectedCategory
-                        ? locale === "fa"
-                          ? selectedCategory.name_fa
-                          : selectedCategory.name_en
-                        : undefined
-                    }
-                    placeholder={t("expenseCategory")}
-                    changeLabel={t("change")}
-                    aria-required="true"
-                    onClick={() => {
-                      setCategoryQuery("");
-                      setIsCategoryPageOpen(true);
-                    }}
-                  />
-                </Field>
+                {entryType !== "transfer" && (
+                  <Field
+                    label={t("expenseCategory")}
+                    htmlFor="wizard-expense-category"
+                    required
+                  >
+                    <PickerTrigger
+                      id="wizard-expense-category"
+                      size="touch"
+                      icon={
+                        <Icon
+                          name={
+                            categoryIcons[selectedCategory?.slug || ""] ||
+                            "receipt"
+                          }
+                          className="size-3"
+                        />
+                      }
+                      label={
+                        selectedCategory
+                          ? locale === "fa"
+                            ? selectedCategory.name_fa
+                            : selectedCategory.name_en
+                          : undefined
+                      }
+                      placeholder={t("expenseCategory")}
+                      changeLabel={t("change")}
+                      aria-required="true"
+                      onClick={() => {
+                        setCategoryQuery("");
+                        setIsCategoryPageOpen(true);
+                      }}
+                    />
+                  </Field>
+                )}
               </div>
 
               {/* Title */}
@@ -985,7 +1242,7 @@ export function ExpenseWizard({
                 />
               </Field>
 
-              {/* Total and account */}
+              {/* Total and account (or Transfer from/to accounts) */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                 <Field
                   label={t("amount")}
@@ -1010,23 +1267,33 @@ export function ExpenseWizard({
                 </Field>
 
                 <Field
-                  label={t("expenseAccount")}
+                  label={
+                    entryType === "transfer"
+                      ? t("entryFromAccount")
+                      : t("expenseAccount")
+                  }
                   htmlFor="wizard-expense-account"
-                  required={parsedPaid > 0}
+                  required={entryType === "transfer" || parsedPaid > 0}
                   error={
-                    parsedPaid > 0 && !accountId
-                      ? t("expenseAccountRequired")
-                      : undefined
+                    entryType === "transfer"
+                      ? transferErrors.fromAccountId
+                        ? t(transferErrors.fromAccountId)
+                        : undefined
+                      : parsedPaid > 0 && !accountId
+                        ? t("expenseAccountRequired")
+                        : undefined
                   }
                 >
                   <PickerTrigger
                     id="wizard-expense-account"
                     size="touch"
                     icon={<Icon name="user" className="size-3" />}
-                    label={selectedAccount?.holderName}
+                    label={selectedAccount?.label}
                     placeholder={t("selectAccount")}
                     changeLabel={t("change")}
-                    aria-required={parsedPaid > 0 || undefined}
+                    aria-required={
+                      entryType === "transfer" || parsedPaid > 0 || undefined
+                    }
                     onClick={() => {
                       setAccountQuery("");
                       setIsAccountPageOpen(true);
@@ -1035,95 +1302,166 @@ export function ExpenseWizard({
                 </Field>
               </div>
 
-              {/* Provider and paid amount */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                <Field label={t("provider")} htmlFor="wizard-expense-provider">
+              {entryType === "transfer" ? (
+                <Field
+                  label={t("entryToAccount")}
+                  htmlFor="wizard-entry-to-account"
+                  required
+                  error={
+                    transferErrors.toAccountId
+                      ? t(transferErrors.toAccountId)
+                      : undefined
+                  }
+                >
                   <PickerTrigger
-                    id="wizard-expense-provider"
+                    id="wizard-entry-to-account"
                     size="touch"
-                    icon={<Icon name="users" className="size-3" />}
-                    label={selectedProvider?.name}
-                    placeholder={t("selectProvider")}
+                    icon={<Icon name="user" className="size-3" />}
+                    label={selectedToAccount?.label}
+                    placeholder={t("selectAccount")}
                     changeLabel={t("change")}
+                    aria-required="true"
                     onClick={() => {
-                      setProviderQuery("");
-                      setIsProviderPageOpen(true);
+                      setToAccountQuery("");
+                      setIsToAccountPageOpen(true);
                     }}
                   />
                 </Field>
+              ) : (
+                <>
+                  {/* Counterparty and paid amount */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                    {vis.counterparty !== "hidden" && (
+                      <Field
+                        label={t("provider")}
+                        htmlFor="wizard-expense-provider"
+                        required={vis.counterparty === "required"}
+                        error={
+                          coreErrors.counterparty
+                            ? t(coreErrors.counterparty)
+                            : undefined
+                        }
+                      >
+                        <PickerTrigger
+                          id="wizard-expense-provider"
+                          size="touch"
+                          icon={<Icon name="users" className="size-3" />}
+                          label={selectedProvider?.name}
+                          placeholder={t("selectProvider")}
+                          changeLabel={t("change")}
+                          aria-required={
+                            vis.counterparty === "required" || undefined
+                          }
+                          onClick={() => {
+                            setProviderQuery("");
+                            setIsProviderPageOpen(true);
+                          }}
+                        />
+                      </Field>
+                    )}
 
-                <div className="flex flex-col gap-1.5">
-                  <Field
-                    label={t("expensePaid")}
-                    htmlFor="wizard-expense-paid"
-                    error={
-                      paidExceedsTotal
-                        ? t("expensePaidExceedsTotal")
-                        : undefined
-                    }
-                  >
-                    <AmountInput
-                      id="wizard-expense-paid"
-                      mode="digits"
-                      value={paidDigits}
-                      onValueChange={(digits) => {
-                        markDirty();
-                        setPaidAll(false);
-                        setPaidAmount(digits);
-                      }}
-                      unit={t("toman")}
-                      locale={locale === "fa" ? "fa-IR" : "en-US"}
-                      words={false}
-                      size="touch"
-                      placeholder={localizeDigits("0")}
-                      disabled={paidAll}
-                    />
-                  </Field>
-                  <div className="flex min-h-11 items-center gap-2">
-                    <Checkbox
-                      id="wizard-expense-paid-all"
-                      checked={paidAll}
-                      onCheckedChange={(checked) => {
-                        markDirty();
-                        const next = checked === true;
-                        // Unchecking keeps the figure on screen as the typed value.
-                        setPaidAmount(next ? amount : paidDigits);
-                        setPaidAll(next);
-                      }}
-                    />
-                    <label
-                      htmlFor="wizard-expense-paid-all"
-                      className="text-xs font-medium text-foreground cursor-pointer"
-                    >
-                      {t("paidInFull")}
-                    </label>
+                    <div className="flex flex-col gap-1.5">
+                      <Field
+                        label={t("expensePaid")}
+                        htmlFor="wizard-expense-paid"
+                        error={
+                          paidExceedsTotal
+                            ? t("expensePaidExceedsTotal")
+                            : undefined
+                        }
+                      >
+                        <AmountInput
+                          id="wizard-expense-paid"
+                          mode="digits"
+                          value={paidDigits}
+                          onValueChange={(digits) => {
+                            markDirty();
+                            setPaidAll(false);
+                            setPaidAmount(digits);
+                          }}
+                          unit={t("toman")}
+                          locale={locale === "fa" ? "fa-IR" : "en-US"}
+                          words={false}
+                          size="touch"
+                          placeholder={localizeDigits("0")}
+                          disabled={paidAll}
+                        />
+                      </Field>
+                      <div className="flex min-h-11 items-center gap-2">
+                        <Checkbox
+                          id="wizard-expense-paid-all"
+                          checked={paidAll}
+                          onCheckedChange={(checked) => {
+                            markDirty();
+                            const next = checked === true;
+                            // Unchecking keeps the figure on screen as the typed value.
+                            setPaidAmount(next ? amount : paidDigits);
+                            setPaidAll(next);
+                          }}
+                        />
+                        <label
+                          htmlFor="wizard-expense-paid-all"
+                          className="text-xs font-medium text-foreground cursor-pointer"
+                        >
+                          {t("paidInFull")}
+                        </label>
+                      </div>
+                    </div>
                   </div>
-                </div>
-              </div>
 
-              {/* Due date only while money is still owed */}
-              {showDueDate && (
-                <Field label={t("expenseDueDate")}>
-                  <OptionalWheelDatePicker
-                    placeholder={t("expenseDueDate")}
-                    value={dueOn}
-                    onChange={(v) => {
-                      markDirty();
-                      setDueOn(v);
+                  {/* Due date only while money is still owed */}
+                  {showDueDate && (
+                    <Field label={t("expenseDueDate")}>
+                      <OptionalWheelDatePicker
+                        placeholder={t("expenseDueDate")}
+                        value={dueOn}
+                        onChange={(v) => {
+                          markDirty();
+                          setDueOn(v);
+                        }}
+                      />
+                    </Field>
+                  )}
+
+                  <EntryWizardCoreFields
+                    vis={vis}
+                    personLabel={selectedPerson?.displayName}
+                    personRequired={
+                      vis.person === "required" ||
+                      selectedCategory?.nature === "owner"
+                    }
+                    onOpenPersonPicker={() => {
+                      setPersonQuery("");
+                      setIsPersonPageOpen(true);
                     }}
+                    periodFrom={periodFrom}
+                    periodTo={periodTo}
+                    onPeriodFromChange={(day) => {
+                      markDirty();
+                      setPeriodFrom(day);
+                    }}
+                    onPeriodToChange={(day) => {
+                      markDirty();
+                      setPeriodTo(day);
+                    }}
+                    periodError={
+                      coreErrors.period ? t(coreErrors.period) : undefined
+                    }
                   />
-                </Field>
-              )}
 
-              {/* Site (shown only for multi-site organizations) */}
-              <ExpenseSiteField
-                id="wizard-expense-site"
-                value={siteId}
-                onChange={(next) => {
-                  markDirty();
-                  setSiteId(next);
-                }}
-              />
+                  {/* Site (shown only for multi-site organizations) */}
+                  {vis.site !== "hidden" && (
+                    <ExpenseSiteField
+                      id="wizard-expense-site"
+                      value={siteId}
+                      onChange={(next) => {
+                        markDirty();
+                        setSiteId(next);
+                      }}
+                    />
+                  )}
+                </>
+              )}
 
               {/* Notes */}
               <Field label={t("expenseNotes")} htmlFor="wizard-expense-notes">
@@ -1176,16 +1514,20 @@ export function ExpenseWizard({
         query={accountQuery}
         onQueryChange={setAccountQuery}
         options={accountOptions}
-        isLoading={accountList.isPending}
-        isError={accountList.isError}
-        onRetry={() => void accountList.refetch()}
+        isLoading={accountAll.isPending}
+        isError={accountAll.isError}
+        onRetry={() => void accountAll.refetch()}
         selectedId={accountId || null}
         onSelect={(id) => {
           markDirty();
           setAccountId(id ?? "");
           closePickers();
         }}
-        noneOption={parsedPaid > 0 ? undefined : { label: t("noAccount") }}
+        noneOption={
+          entryType === "transfer" || parsedPaid > 0
+            ? undefined
+            : { label: t("noAccount") }
+        }
         addLabel={t("addFinanceAccount")}
         onAdd={() => setIsAddingAccount(true)}
         isAdding={isAddingAccount}
@@ -1194,10 +1536,15 @@ export function ExpenseWizard({
             <FinanceAccountForm
               formId="wizard-account-form"
               idPrefix="wizard-account"
-              pending={createAccount.isPending}
+              pending={createMoneyAccount.isPending}
               onCanSaveChange={setAccountCanSave}
               onSubmit={async (input) => {
-                const created = await createAccount.mutateAsync(input);
+                const created = await createMoneyAccount.mutateAsync({
+                  kind: "bank_card",
+                  label: input.holderName,
+                  bankName: input.bankName || undefined,
+                  cardNumber: input.accountRef || undefined,
+                });
                 markDirty();
                 setAccountId(created.id);
                 closePickers();
@@ -1207,7 +1554,7 @@ export function ExpenseWizard({
               <PartyFormFooter
                 formId="wizard-account-form"
                 submitLabel={t("save")}
-                disabled={!accountCanSave || createAccount.isPending}
+                disabled={!accountCanSave || createMoneyAccount.isPending}
                 onCancel={() => setIsAddingAccount(false)}
               />
             </div>
@@ -1259,6 +1606,34 @@ export function ExpenseWizard({
             </div>
           </>
         }
+      />
+      <EntryWizardExtraPickers
+        isToAccountOpen={isToAccountPageOpen}
+        onCloseToAccount={closePickers}
+        toAccountQuery={toAccountQuery}
+        onToAccountQueryChange={setToAccountQuery}
+        toAccountOptions={toAccountOptions}
+        toAccountLoading={accountAll.isPending}
+        toAccountError={accountAll.isError}
+        onRetryToAccount={() => void accountAll.refetch()}
+        toMoneyAccountId={toMoneyAccountId}
+        onSelectToAccount={(id) => {
+          markDirty();
+          setToMoneyAccountId(id);
+        }}
+        isPersonOpen={isPersonPageOpen}
+        onClosePerson={closePickers}
+        personQuery={personQuery}
+        onPersonQueryChange={setPersonQuery}
+        personOptions={personOptions}
+        personLoading={canReadParties ? partiesQuery.isPending : false}
+        personError={canReadParties ? partiesQuery.isError : false}
+        onRetryPerson={() => void partiesQuery.refetch()}
+        personPartyId={personPartyId}
+        onSelectPerson={(id) => {
+          markDirty();
+          setPersonPartyId(id);
+        }}
       />
 
       {/* Full Image Preview Modal Lightbox */}

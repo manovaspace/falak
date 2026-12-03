@@ -1,15 +1,22 @@
 import type {
   Account,
+  Attachment,
   Branding,
+  Entry,
+  EntryCreate,
+  EntryUpdate,
+  EntryVoidRequest,
   Expense,
   ExpenseCategory,
   ExpenseCategoryInput,
   ExpenseCategoryPatch,
   ExpensePayment,
+  ManualValuationOverrideRequest,
   MoneyAccount,
   MoneyAccountCreate,
   MoneyAccountPatch,
   Provider,
+  TransferCreate,
 } from "@falak/core/api/generated";
 import {
   ALL_MODULES,
@@ -19,10 +26,12 @@ import {
   MOCK_ACCOUNTS,
   MOCK_API_BALANCES,
   MOCK_API_CATEGORIES,
+  MOCK_API_ENTRIES,
   MOCK_API_EXPENSES,
   MOCK_API_ITEMS,
   MOCK_API_LOCATIONS,
   MOCK_API_MOVEMENTS,
+  MOCK_API_REFERENCE_UNITS,
   MOCK_EXPENSE_CATEGORIES,
   MOCK_FRYTO_SVG,
   MOCK_IAM_ASSIGNMENTS,
@@ -61,6 +70,7 @@ let activeConfig: FalakMockOptions = {
 };
 
 let expensesDb: Expense[] = structuredClone(MOCK_API_EXPENSES);
+let entriesDb: Entry[] = structuredClone(MOCK_API_ENTRIES);
 let expenseCategoriesDb: ExpenseCategory[] = structuredClone(
   MOCK_EXPENSE_CATEGORIES,
 );
@@ -120,6 +130,56 @@ function resolveRequestUrl(input: Parameters<typeof fetch>[0]): URL | null {
   } catch {
     return null;
   }
+}
+
+function filterEntries(url: URL): Entry[] {
+  if (activeConfig.mode === "empty") return [];
+  const q = (url.searchParams.get("q") ?? "").trim().toLowerCase();
+  const status = url.searchParams.get("status") ?? "";
+  const type = url.searchParams.get("type") ?? "";
+  const hasReceipt = url.searchParams.get("has_receipt");
+  const categoryId = url.searchParams.get("category_id") ?? "";
+  const providerId = url.searchParams.get("provider_id") ?? "";
+  const accountId =
+    url.searchParams.get("money_account_id") ??
+    url.searchParams.get("account_id") ??
+    "";
+
+  return entriesDb.filter((entry) => {
+    if (type && type !== "all" && entry.type !== type) return false;
+    if (hasReceipt === "true" && !entry.has_receipt) return false;
+    if (
+      hasReceipt === "false" &&
+      (entry.has_receipt || entry.type === "transfer")
+    ) {
+      return false;
+    }
+    if (status && status !== "all" && entry.payment_status !== status) {
+      return false;
+    }
+    if (categoryId && entry.category_id !== categoryId) return false;
+    if (
+      providerId &&
+      entry.counterparty_party_id !== providerId &&
+      entry.provider_id !== providerId
+    ) {
+      return false;
+    }
+    if (
+      accountId &&
+      entry.money_account_id !== accountId &&
+      entry.to_money_account_id !== accountId &&
+      entry.account_id !== accountId
+    ) {
+      return false;
+    }
+    if (q) {
+      const hay =
+        `${entry.title ?? ""} ${entry.category_name_fa ?? ""} ${entry.category_name_en ?? ""} ${entry.counterparty_name ?? ""} ${entry.money_account_name ?? ""}`.toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
 }
 
 function filterExpenses(url: URL): Expense[] {
@@ -521,6 +581,236 @@ async function handleApiRequest(
     }
     return jsonResponse(isEmpty ? [] : providersDb);
   }
+  if (path === "/api/v1/reference-units") {
+    return jsonResponse(MOCK_API_REFERENCE_UNITS);
+  }
+  if (path === "/api/v1/transfers" && method === "POST") {
+    const body = parseBody<TransferCreate>(init);
+    const fromAcc = moneyAccountsDb.find((a) => a.id === body.money_account_id);
+    const toAcc = moneyAccountsDb.find(
+      (a) => a.id === body.to_money_account_id,
+    );
+    const created: Entry = {
+      id: `99999999-9999-4999-8999-9999999900${String(idCounter++).padStart(2, "0")}`,
+      type: "transfer",
+      version: 1,
+      status: "posted",
+      payment_status: "paid",
+      record_status: "posted",
+      title: body.title ?? null,
+      currency_code: "IRR",
+      currency_label: "تومان",
+      denomination_code: "TOMAN",
+      entered_amount: body.amount,
+      amount_minor_units: String(Number(body.amount) * 10),
+      amount_paid_units: String(Number(body.amount) * 10),
+      amount_remaining_units: "0",
+      notes: body.notes ?? null,
+      occurred_at: body.occurred_at ?? new Date().toISOString(),
+      purchase_at: body.occurred_at ?? new Date().toISOString(),
+      money_account_id: body.money_account_id,
+      money_account_name: fromAcc?.label ?? null,
+      to_money_account_id: body.to_money_account_id,
+      to_money_account_name: toAcc?.label ?? null,
+      recorded_by_subject: MOCK_USER_SUBJECT,
+      recorded_by_name: "علیرضای جعفرتاش",
+      uploader_subject: MOCK_USER_SUBJECT,
+      uploader_name: "علیرضای جعفرتاش",
+      attachment_count: 0,
+      has_receipt: false,
+      recorded_at: new Date().toISOString(),
+      created_at: new Date().toISOString(),
+      allowed_actions: ["edit", "void"],
+    };
+    entriesDb = [created, ...entriesDb];
+    return jsonResponse(created, 201);
+  }
+  if (path === "/api/v1/entries") {
+    if (method === "POST") {
+      const body = parseBody<EntryCreate>(init);
+      const cat = expenseCategoriesDb.find((c) => c.id === body.category_id);
+      const acc = moneyAccountsDb.find((a) => a.id === body.money_account_id);
+      const counterparty =
+        providersDb.find((p) => p.id === body.counterparty_party_id) ??
+        MOCK_PARTIES.find((p) => p.id === body.counterparty_party_id);
+      const person = MOCK_PARTIES.find((p) => p.id === body.person_party_id);
+      const amount = Number(body.amount ?? 0);
+      const paid = Number(body.payment?.amount ?? 0);
+      const remaining = Math.max(amount - paid, 0);
+      const created: Entry = {
+        id: `99999999-9999-4999-8999-9999999900${String(idCounter++).padStart(2, "0")}`,
+        type: body.type,
+        version: 1,
+        status: "posted",
+        payment_status:
+          remaining === 0 ? "paid" : paid > 0 ? "partial" : "unpaid",
+        record_status: "posted",
+        title: body.title ?? null,
+        category_id: body.category_id,
+        category_name_fa: cat?.name_fa ?? null,
+        category_name_en: cat?.name_en ?? null,
+        nature: cat?.nature ?? null,
+        currency_code: "IRR",
+        currency_label: "تومان",
+        denomination_code: "TOMAN",
+        entered_amount: String(amount),
+        amount_minor_units: String(amount * 10),
+        amount_paid_units: String(paid * 10),
+        amount_remaining_units: String(remaining * 10),
+        notes: body.notes ?? null,
+        occurred_at: body.occurred_at ?? new Date().toISOString(),
+        purchase_at: body.occurred_at ?? new Date().toISOString(),
+        period_from: body.period_from ?? null,
+        period_to: body.period_to ?? null,
+        due_on: body.due_on ?? null,
+        money_account_id: body.money_account_id ?? null,
+        money_account_name: acc?.label ?? null,
+        counterparty_party_id: body.counterparty_party_id ?? null,
+        counterparty_name:
+          counterparty && "name" in counterparty
+            ? counterparty.name
+            : (counterparty?.display_name ?? null),
+        person_party_id: body.person_party_id ?? null,
+        person_name: person?.display_name ?? null,
+        site_id: body.site_id ?? null,
+        recorded_by_subject: MOCK_USER_SUBJECT,
+        recorded_by_name: "علیرضای جعفرتاش",
+        uploader_subject: MOCK_USER_SUBJECT,
+        uploader_name: "علیرضای جعفرتاش",
+        attachments: [],
+        attachment_count: 0,
+        has_receipt: false,
+        recorded_at: new Date().toISOString(),
+        created_at: new Date().toISOString(),
+        allowed_actions: ["edit", "void", "pay", "attach", "override_rate"],
+      };
+      entriesDb = [created, ...entriesDb];
+      return jsonResponse(created, 201);
+    }
+    const items = filterEntries(url);
+    return jsonResponse({
+      items,
+      page: 1,
+      page_size: 20,
+      total: items.length,
+    });
+  }
+  const entryDetailMatch = /^\/api\/v1\/entries\/([^/]+)$/.exec(path);
+  if (entryDetailMatch) {
+    const id = entryDetailMatch[1];
+    const idx = entriesDb.findIndex((e) => e.id === id);
+    const current = idx >= 0 ? entriesDb[idx] : entriesDb[0];
+    if (!current) return errorResponse(404, "entry_not_found");
+    if (method === "PUT") {
+      const patch = parseBody<EntryUpdate>(init);
+      const updated: Entry = {
+        ...current,
+        version: current.version + 1,
+        ...(patch.title !== undefined ? { title: patch.title } : {}),
+        ...(patch.amount !== undefined
+          ? {
+              entered_amount: patch.amount,
+              amount_minor_units: String(Number(patch.amount) * 10),
+            }
+          : {}),
+        ...(patch.notes !== undefined ? { notes: patch.notes } : {}),
+        ...(patch.occurred_at !== undefined && patch.occurred_at
+          ? { occurred_at: patch.occurred_at, purchase_at: patch.occurred_at }
+          : {}),
+        ...(patch.due_on !== undefined ? { due_on: patch.due_on } : {}),
+      };
+      if (idx >= 0) entriesDb[idx] = updated;
+      return jsonResponse(updated);
+    }
+    return jsonResponse(current);
+  }
+  const entryVoidMatch = /^\/api\/v1\/entries\/([^/]+)\/void$/.exec(path);
+  if (entryVoidMatch && method === "POST") {
+    const id = entryVoidMatch[1];
+    const body = parseBody<EntryVoidRequest>(init);
+    const idx = entriesDb.findIndex((e) => e.id === id);
+    if (idx === -1) return errorResponse(404, "entry_not_found");
+    const updated: Entry = {
+      ...entriesDb[idx]!,
+      record_status: "void",
+      status: "void",
+      voided_at: new Date().toISOString(),
+      void_reason: body.reason ?? null,
+      allowed_actions: [],
+    };
+    entriesDb[idx] = updated;
+    return jsonResponse(updated);
+  }
+  const entryValuationsMatch = /^\/api\/v1\/entries\/([^/]+)\/valuations$/.exec(
+    path,
+  );
+  if (entryValuationsMatch) {
+    const found = entriesDb.find((e) => e.id === entryValuationsMatch[1]);
+    return jsonResponse(found?.valuations ?? []);
+  }
+  const entryValuationOverrideMatch =
+    /^\/api\/v1\/entries\/([^/]+)\/valuations\/([^/]+)$/.exec(path);
+  if (entryValuationOverrideMatch && method === "PUT") {
+    const [, entryId, unit] = entryValuationOverrideMatch;
+    const body = parseBody<ManualValuationOverrideRequest>(init);
+    const idx = entriesDb.findIndex((e) => e.id === entryId);
+    if (idx === -1) return errorResponse(404, "entry_not_found");
+    const entry = entriesDb[idx]!;
+    const vals = [...(entry.valuations ?? [])];
+    const vIdx = vals.findIndex((v) => v.unit === unit);
+    const updatedVal = {
+      unit: unit!,
+      rate_in_irr: body.rate_in_irr,
+      quoted_at: new Date().toISOString(),
+      source: "manual",
+      equivalent_amount: (
+        Number(entry.amount_minor_units) / Number(body.rate_in_irr || 1)
+      ).toFixed(2),
+      is_stale: false,
+      missing: false,
+      is_manual_override: true,
+    };
+    if (vIdx >= 0) vals[vIdx] = updatedVal;
+    else vals.push(updatedVal);
+    entriesDb[idx] = { ...entry, valuations: vals };
+    return jsonResponse(updatedVal);
+  }
+  const entryAttachCollectionMatch =
+    /^\/api\/v1\/entries\/([^/]+)\/attachments$/.exec(path);
+  if (entryAttachCollectionMatch && method === "POST") {
+    const entryId = entryAttachCollectionMatch[1];
+    const idx = entriesDb.findIndex((e) => e.id === entryId);
+    if (idx === -1) return errorResponse(404, "entry_not_found");
+    const entry = entriesDb[idx]!;
+    const created: Attachment = {
+      id: `att-${idCounter++}`,
+      owner_type: "entry",
+      owner_id: entry.id,
+      kind: "receipt",
+      caption: null,
+      media_type: "image/png",
+      original_filename: "receipt.png",
+      size_bytes: 12_400,
+      sha256: null,
+      position: entry.attachments?.length ?? 0,
+      created_at: new Date().toISOString(),
+      created_by_subject: MOCK_USER_SUBJECT,
+    };
+    const nextAttachments = [...(entry.attachments ?? []), created];
+    entriesDb[idx] = {
+      ...entry,
+      attachments: nextAttachments,
+      attachment_count: nextAttachments.length,
+      has_receipt: nextAttachments.some((a) => a.kind === "receipt"),
+    };
+    return jsonResponse(created, 201);
+  }
+  if (/^\/api\/v1\/entries\/[^/]+\/attachments\/[^/]+\/file$/.test(path)) {
+    return new Response(MOCK_FRYTO_SVG, {
+      status: 200,
+      headers: { "Content-Type": "image/svg+xml" },
+    });
+  }
   if (path === "/api/v1/expenses") {
     if (method === "POST") {
       const body = parseBody<{
@@ -759,6 +1049,7 @@ export function installFalakApiMock(options: FalakMockOptions = {}): void {
   const brand = options.brand ?? "default";
   activeConfig = { ...options, brand };
   expensesDb = structuredClone(MOCK_API_EXPENSES);
+  entriesDb = structuredClone(MOCK_API_ENTRIES);
   expenseCategoriesDb = structuredClone(MOCK_EXPENSE_CATEGORIES);
   accountsDb = structuredClone(MOCK_ACCOUNTS);
   moneyAccountsDb = structuredClone(MOCK_MONEY_ACCOUNTS);

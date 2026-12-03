@@ -132,7 +132,14 @@ export type ApiErrorMessageKey =
   | "moduleNotInPlanError"
   | "expenseVersionConflict"
   | "expenseRevisionNotFound"
-  | "expenseAccountRequired";
+  | "expenseAccountRequired"
+  | "entryCoreFieldRequired"
+  | "entryCoreFieldHidden"
+  | "entryHasActivePaymentsError"
+  | "entryVoidedError"
+  | "entryPeriodClosedError"
+  | "entryOwnerPartyRequiredError"
+  | "valuationRateInvalid";
 
 const API_ERROR_MESSAGE_KEYS: Record<ApiErrorKind, ApiErrorMessageKey> = {
   conflict: "actionConflict",
@@ -152,6 +159,13 @@ const API_ERROR_CODE_KEYS = new Map<string, ApiErrorMessageKey>([
   ["expense_version_conflict", "expenseVersionConflict"],
   ["expense_revision_not_found", "expenseRevisionNotFound"],
   ["payment_account_required", "expenseAccountRequired"],
+  ["expense_core_field_required", "entryCoreFieldRequired"],
+  ["expense_core_field_hidden", "entryCoreFieldHidden"],
+  ["expense_has_active_payments", "entryHasActivePaymentsError"],
+  ["expense_voided", "entryVoidedError"],
+  ["period_closed", "entryPeriodClosedError"],
+  ["entry_owner_party_required", "entryOwnerPartyRequiredError"],
+  ["valuation_rate_invalid", "valuationRateInvalid"],
 ]);
 
 /**

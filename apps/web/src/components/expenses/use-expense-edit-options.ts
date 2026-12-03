@@ -1,11 +1,16 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { useExpenseCategories } from "../../lib/data/expense-categories";
+import { usePermissions } from "../../lib/auth";
 import {
-  type FinanceAccount,
-  useFinanceAccounts,
-} from "../../lib/data/finance-accounts";
+  type ExpenseCategory,
+  useExpenseCategories,
+} from "../../lib/data/expense-categories";
+import {
+  type MoneyAccount,
+  useMoneyAccounts,
+} from "../../lib/data/money-accounts";
+import { usePartyOptions } from "../../lib/data/parties";
 import { type Provider, useProviders } from "../../lib/data/providers";
 import { useI18n } from "../../lib/i18n";
 import type { Expense } from "../../lib/store";
@@ -30,13 +35,16 @@ export type EditPickerState = {
 export type ExpenseEditOptions = {
   category: EditPickerState;
   account: EditPickerState;
+  toAccount: EditPickerState;
   provider: EditPickerState;
+  person: EditPickerState;
+  selectedCategory: ExpenseCategory | undefined;
 };
 
-function accountOption(account: FinanceAccount): EntityPickerOption {
+function moneyAccountOption(account: MoneyAccount): EntityPickerOption {
   return {
     id: account.id,
-    label: account.holderName,
+    label: account.label,
     description: account.bankName,
     icon: "user",
   };
@@ -47,36 +55,41 @@ function providerOption(provider: Provider): EntityPickerOption {
 }
 
 /**
- * Picker options for the edit form. Categories are the active ones plus the
- * expense's current one; accounts and providers are the active ones, and the
- * current one is added when it is no longer active. A typed search asks the
- * server for matching rows only, like the upload wizard does.
+ * Picker options for the edit form. Categories are active ones matching the
+ * entry direction (or current category); money accounts, counterparties and
+ * people are active ones plus the entry's current selection if inactive.
  */
 export function useExpenseEditOptions(expense: Expense): ExpenseEditOptions {
   const { locale } = useI18n();
+  const permissions = usePermissions();
+  const canReadParties = permissions.has("parties.read");
   const categories = useExpenseCategories();
-  const accountAll = useFinanceAccounts();
+  const accountAll = useMoneyAccounts({ includeInactive: false });
   const providerAll = useProviders();
+  const partiesQuery = usePartyOptions({
+    includeInactive: false,
+    enabled: canReadParties,
+  });
 
   const [categoryQuery, setCategoryQuery] = useState("");
   const [accountQuery, setAccountQuery] = useState("");
+  const [toAccountQuery, setToAccountQuery] = useState("");
   const [providerQuery, setProviderQuery] = useState("");
-  const accountSearch = useDebouncedValue(
-    accountQuery,
-    PICKER_SEARCH_DELAY_MS,
-  ).trim();
+  const [personQuery, setPersonQuery] = useState("");
+
   const providerSearch = useDebouncedValue(
     providerQuery,
     PICKER_SEARCH_DELAY_MS,
   ).trim();
-  const accountSearched = useFinanceAccounts({
-    q: accountSearch,
-    enabled: accountSearch !== "",
-  });
   const providerSearched = useProviders({
     q: providerSearch,
     enabled: providerSearch !== "",
   });
+
+  const selectedCategory = useMemo(
+    () => (categories.data ?? []).find((cat) => cat.id === expense.categoryId),
+    [categories.data, expense.categoryId],
+  );
 
   const categoryRows = useMemo<EntityPickerOption[]>(() => {
     const rows: EntityPickerOption[] = (categories.data ?? [])
@@ -102,15 +115,20 @@ export function useExpenseEditOptions(expense: Expense): ExpenseEditOptions {
   }, [categories.data, locale, expense]);
 
   const accountRows = useMemo<EntityPickerOption[]>(() => {
-    const rows = (accountAll.data ?? []).map(accountOption);
+    const rows = (accountAll.data ?? []).map(moneyAccountOption);
+    const currentId = expense.moneyAccountId ?? expense.accountId;
+    const currentLabel = expense.moneyAccountName ?? expense.accountName;
+    if (currentId && currentLabel && !rows.some((r) => r.id === currentId)) {
+      rows.unshift({ id: currentId, label: currentLabel, icon: "user" });
+    }
     if (
-      expense.accountId &&
-      expense.accountName &&
-      !rows.some((row) => row.id === expense.accountId)
+      expense.toMoneyAccountId &&
+      expense.toMoneyAccountName &&
+      !rows.some((r) => r.id === expense.toMoneyAccountId)
     ) {
       rows.unshift({
-        id: expense.accountId,
-        label: expense.accountName,
+        id: expense.toMoneyAccountId,
+        label: expense.toMoneyAccountName,
         icon: "user",
       });
     }
@@ -118,44 +136,81 @@ export function useExpenseEditOptions(expense: Expense): ExpenseEditOptions {
   }, [accountAll.data, expense]);
 
   const providerRows = useMemo<EntityPickerOption[]>(() => {
-    const rows = (providerAll.data ?? []).map(providerOption);
+    const map = new Map<string, EntityPickerOption>();
+    for (const provider of providerAll.data ?? []) {
+      map.set(provider.id, providerOption(provider));
+    }
+    for (const party of partiesQuery.parties) {
+      if (!map.has(party.id)) {
+        map.set(party.id, {
+          id: party.id,
+          label: party.displayName,
+          icon: "users",
+        });
+      }
+    }
+    const rows = Array.from(map.values());
+    const currentId = expense.counterpartyPartyId ?? expense.providerId;
+    const currentLabel = expense.counterpartyName ?? expense.providerName;
     if (
-      expense.providerId &&
-      expense.providerName &&
-      !rows.some((row) => row.id === expense.providerId)
+      currentId &&
+      currentLabel &&
+      !rows.some((row) => row.id === currentId)
+    ) {
+      rows.unshift({ id: currentId, label: currentLabel, icon: "users" });
+    }
+    return rows;
+  }, [providerAll.data, partiesQuery.parties, expense]);
+
+  const personRows = useMemo<EntityPickerOption[]>(() => {
+    const rows: EntityPickerOption[] = partiesQuery.parties.map((party) => ({
+      id: party.id,
+      label: party.displayName,
+      icon: "user",
+    }));
+    if (
+      expense.personPartyId &&
+      expense.personName &&
+      !rows.some((row) => row.id === expense.personPartyId)
     ) {
       rows.unshift({
-        id: expense.providerId,
-        label: expense.providerName,
-        icon: "users",
+        id: expense.personPartyId,
+        label: expense.personName,
+        icon: "user",
       });
     }
     return rows;
-  }, [providerAll.data, expense]);
+  }, [partiesQuery.parties, expense]);
 
-  const accountList = accountSearch ? accountSearched : accountAll;
   const providerList = providerSearch ? providerSearched : providerAll;
-  const accountSearchRows = useMemo(
-    () => (accountSearched.data ?? []).map(accountOption),
-    [accountSearched.data],
-  );
-  const providerSearchRows = useMemo(
-    () => (providerSearched.data ?? []).map(providerOption),
-    [providerSearched.data],
-  );
-
-  const normalizedCategory = categoryQuery.trim().toLowerCase();
-  const categoryOptions = normalizedCategory
-    ? categoryRows.filter((row) =>
-        `${row.label} ${row.description ?? ""}`
-          .toLowerCase()
-          .includes(normalizedCategory),
+  const providerSearchRows = useMemo(() => {
+    const base = (providerSearched.data ?? []).map(providerOption);
+    if (!providerSearch) return base;
+    const q = providerSearch.toLowerCase();
+    const extra = partiesQuery.parties
+      .filter(
+        (p) =>
+          p.displayName.toLowerCase().includes(q) &&
+          !base.some((b) => b.id === p.id),
       )
-    : categoryRows;
+      .map((p) => ({ id: p.id, label: p.displayName, icon: "users" as const }));
+    return [...base, ...extra];
+  }, [providerSearched.data, providerSearch, partiesQuery.parties]);
+
+  const filterByQuery = (rows: EntityPickerOption[], q: string) => {
+    const normalized = q.trim().toLowerCase();
+    if (!normalized) return rows;
+    return rows.filter((row) =>
+      `${row.label} ${row.description ?? ""}`
+        .toLowerCase()
+        .includes(normalized),
+    );
+  };
 
   return {
+    selectedCategory,
     category: {
-      options: categoryOptions,
+      options: filterByQuery(categoryRows, categoryQuery),
       labelOf: (id) => categoryRows.find((row) => row.id === id)?.label,
       query: categoryQuery,
       setQuery: setCategoryQuery,
@@ -164,13 +219,22 @@ export function useExpenseEditOptions(expense: Expense): ExpenseEditOptions {
       retry: () => void categories.refetch(),
     },
     account: {
-      options: accountSearch ? accountSearchRows : accountRows,
+      options: filterByQuery(accountRows, accountQuery),
       labelOf: (id) => accountRows.find((row) => row.id === id)?.label,
       query: accountQuery,
       setQuery: setAccountQuery,
-      isLoading: accountList.isPending,
-      isError: accountList.isError,
-      retry: () => void accountList.refetch(),
+      isLoading: accountAll.isPending,
+      isError: accountAll.isError,
+      retry: () => void accountAll.refetch(),
+    },
+    toAccount: {
+      options: filterByQuery(accountRows, toAccountQuery),
+      labelOf: (id) => accountRows.find((row) => row.id === id)?.label,
+      query: toAccountQuery,
+      setQuery: setToAccountQuery,
+      isLoading: accountAll.isPending,
+      isError: accountAll.isError,
+      retry: () => void accountAll.refetch(),
     },
     provider: {
       options: providerSearch ? providerSearchRows : providerRows,
@@ -180,6 +244,15 @@ export function useExpenseEditOptions(expense: Expense): ExpenseEditOptions {
       isLoading: providerList.isPending,
       isError: providerList.isError,
       retry: () => void providerList.refetch(),
+    },
+    person: {
+      options: filterByQuery(personRows, personQuery),
+      labelOf: (id) => personRows.find((row) => row.id === id)?.label,
+      query: personQuery,
+      setQuery: setPersonQuery,
+      isLoading: canReadParties ? partiesQuery.isPending : false,
+      isError: canReadParties ? partiesQuery.isError : false,
+      retry: () => void partiesQuery.refetch(),
     },
   };
 }

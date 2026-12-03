@@ -406,3 +406,26 @@ describe("expenseListStatus", () => {
     assert.equal(expenseListStatus({ ...settled, isError: true }), "error");
   });
 });
+
+describe("M1 entries filters and URL state", () => {
+  it("parses type and has_receipt from URL search and serializes them cleanly", () => {
+    const query = expenseListQueryFromSearch(
+      "?type=transfer&has_receipt=false&status=unpaid",
+    );
+    assert.equal(query.filters.type, "transfer");
+    assert.equal(query.filters.has_receipt, "false");
+    const params = expenseListParams(query);
+    assert.equal((params as Record<string, unknown>).type, "transfer");
+    assert.equal((params as Record<string, unknown>).has_receipt, false);
+
+    const serialized = expenseListSearch(query).toString();
+    assert.ok(serialized.includes("type=transfer"));
+    assert.ok(serialized.includes("has_receipt=false"));
+  });
+
+  it("drops invalid type and has_receipt values from URL search", () => {
+    const query = expenseListQueryFromSearch("?type=bogus&has_receipt=maybe");
+    assert.equal(query.filters.type, undefined);
+    assert.equal(query.filters.has_receipt, undefined);
+  });
+});

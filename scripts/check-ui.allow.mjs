@@ -384,7 +384,7 @@ export const KIT_LOOK_OVERRIDE = {
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
   "components/expenses/ExpenseDetailView.tsx": {
-    count: 13,
+    count: 10,
     reason:
       "pre-ADR-078 look classes on kit components (text-xs, font-semibold, h-7, px-2, …)",
     issue: "https://github.com/manovaspace/falak/issues/438",

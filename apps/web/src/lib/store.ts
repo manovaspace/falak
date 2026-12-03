@@ -94,6 +94,11 @@ export type Transaction = {
   flagged?: boolean;
 };
 
+export type {
+  Attachment,
+  EntryType,
+  Valuation,
+} from "@falak/core/api/generated";
 export type { ExpenseCategory } from "./data/expense-categories";
 
 export type ExpenseStatus = "unpaid" | "partial" | "paid";
@@ -119,6 +124,10 @@ export type ExpensePayment = {
 
 export type Expense = {
   id: string;
+  /** M1 unified entry type; legacy expenses default to `"out"`. */
+  type?: "in" | "out" | "transfer" | "opening" | "adjustment" | "reversal";
+  /** Financial nature derived from the entry's category when present. */
+  nature?: string;
   /** Revision of the latest change; sent back as expected_version when editing. */
   version: number;
   /** Lifecycle status: draft, posted, or terminal void. */
@@ -130,6 +139,9 @@ export type Expense = {
   amount: number;
   /** Calendar due date (YYYY-MM-DD); absent when the expense has none. */
   dueOn?: string;
+  /** Period range (YYYY-MM-DD); used by rent, utilities, payroll, and similar categories. */
+  periodFrom?: string;
+  periodTo?: string;
   /** Toman amount paid, derived from the unvoided payment ledger. */
   paid: number;
   /** Toman amount still owed; never negative. */
@@ -149,15 +161,37 @@ export type Expense = {
   /** Finance account the expense was paid from; absent when none was recorded. */
   accountId?: string;
   accountName?: string;
+  /** Source money account for M1 entries and transfers. */
+  moneyAccountId?: string;
+  moneyAccountName?: string;
+  /** Destination money account for `transfer` entries. */
+  toMoneyAccountId?: string;
+  toMoneyAccountName?: string;
   /** Provider the expense was paid to; absent when none was recorded. */
   providerId?: string;
   providerName?: string;
+  /** Counterparty party id and display name for M1 entries. */
+  counterpartyPartyId?: string;
+  counterpartyName?: string;
+  /** Person party id and display name for staff/owner/courier categories. */
+  personPartyId?: string;
+  personName?: string;
   /** Owning site; absent when the expense is organization-wide. */
   siteId?: string;
   /** Absent when the expense was recorded without a photo. */
   originalFilename?: string;
   mediaType?: string;
   fileSize?: number;
+  /** Multi-file captioned attachments on M1 entries. */
+  attachments?: import("@falak/core/api/generated").Attachment[];
+  attachmentCount?: number;
+  hasReceipt?: boolean;
+  /** Reference-unit valuation snapshots (USD, GOLD_18K_GRAM). */
+  valuations?: import("@falak/core/api/generated").Valuation[];
+  /** Server-evaluated allowed actions for this entry. */
+  allowedActions?: string[];
+  voidedAt?: string;
+  voidReason?: string;
   createdAt: string;
 };
 

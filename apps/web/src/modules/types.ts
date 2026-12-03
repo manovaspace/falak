@@ -16,6 +16,8 @@ export type ModuleSection = {
   labelKey: MessageKey;
   /** Permission to see and open the section; null means every signed-in account. */
   permission: Permission | null;
+  /** Additional permissions where holding any grants access alongside `permission`. */
+  extraPermissions?: readonly Permission[];
   /** Icon the rail shows for the section; sections without one are text only. */
   icon?: IconName;
   /** Hidden from navigation menus; accessible via sub-views or direct URL. */

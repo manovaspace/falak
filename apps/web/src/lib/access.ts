@@ -18,8 +18,10 @@ export const ACCESS_PERMISSIONS = [
   "people.manage",
   "reports.read",
   "finance.entries.read",
+  "finance.entries.read.own",
   "finance.accounts.read",
   "finance.categories.manage",
+  "parties.read",
   "iam.roles.read",
   "iam.audit.read",
   "settings.branding.manage",
@@ -32,6 +34,8 @@ export type RouteRule = {
   path: string;
   /** Permission required to open the route; `null` means every signed-in account. */
   permission: Permission | null;
+  /** Optional alternative permissions; holding any one satisfies the route. */
+  extraPermissions?: readonly Permission[];
 };
 
 /** Route rules come from the module manifests; the shell's own pages stay open. */
@@ -40,6 +44,9 @@ export const ROUTE_RULES: readonly RouteRule[] = [
     manifest.sections.map((section) => ({
       path: section.scope ?? section.path,
       permission: section.permission,
+      ...(section.extraPermissions
+        ? { extraPermissions: section.extraPermissions }
+        : {}),
     })),
   ),
   { path: "/", permission: null },
@@ -75,8 +82,10 @@ export function canAccess(
   pathname: string,
   permissions: ReadonlySet<string>,
 ): boolean {
-  const { permission } = routeRuleFor(pathname);
-  return permission === null || permissions.has(permission);
+  const { permission, extraPermissions } = routeRuleFor(pathname);
+  if (permission === null) return true;
+  if (permissions.has(permission)) return true;
+  return Boolean(extraPermissions?.some((alt) => permissions.has(alt)));
 }
 
 export type RouteModuleRule = {
@@ -130,7 +139,9 @@ export function visibleSections(
   return manifest.sections.filter(
     (section) =>
       !section.hidden &&
-      (section.permission === null || permissions.has(section.permission)),
+      (section.permission === null ||
+        permissions.has(section.permission) ||
+        Boolean(section.extraPermissions?.some((alt) => permissions.has(alt)))),
   );
 }
 
