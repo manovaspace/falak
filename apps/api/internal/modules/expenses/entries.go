@@ -1577,7 +1577,10 @@ func entryFilters(c fiber.Ctx) (string, []any, string, error) {
 		}
 		args = append(args, accID)
 		pos := len(args)
-		conditions = append(conditions, fmt.Sprintf("(r.account_id=$%d OR r.to_money_account_id=$%d)", pos, pos))
+		conditions = append(conditions, fmt.Sprintf(
+			"(r.account_id=$%d OR r.to_money_account_id=$%d OR EXISTS (SELECT 1 FROM expenses.payment_allocations pa JOIN expenses.payments p ON p.org_id=pa.org_id AND p.id=pa.payment_id WHERE pa.org_id=r.org_id AND pa.entry_id=r.id AND p.voided_at IS NULL AND p.money_account_id=$%d))",
+			pos, pos, pos,
+		))
 	}
 	if cpStr := strings.TrimSpace(c.Query("counterparty_party_id")); cpStr != "" {
 		cpID, err := uuid.Parse(cpStr)

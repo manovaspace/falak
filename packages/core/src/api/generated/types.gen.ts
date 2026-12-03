@@ -351,13 +351,36 @@ export type AccountDetail = Account & {
 
 export type MoneyAccountKind = 'cash_box' | 'petty_cash' | 'bank_account' | 'bank_card' | 'pos_terminal' | 'marketplace' | 'personal';
 
+export type MoneyAccountExpenseSummary = {
+    /**
+     * Sum of posted out entries paid through or assigned to this money account in minor units
+     */
+    total_minor_units: number;
+    /**
+     * Unpaid remainder of those entries in minor units
+     */
+    unpaid_minor_units: number;
+    /**
+     * Number of those entries still unpaid
+     */
+    open_count: number;
+};
+
 export type MoneyAccount = {
     id: string;
     kind: MoneyAccountKind;
     label: string;
     notes: string | null;
     site_id: string | null;
+    /**
+     * Display name of the owning site
+     */
+    site_name?: string | null;
     holder_party_id: string | null;
+    /**
+     * Display name of the holder party
+     */
+    holder_party_name?: string | null;
     currency: string;
     bank_code: string | null;
     bank_name: string | null;
@@ -368,6 +391,7 @@ export type MoneyAccount = {
     last_reconciled_at: string | null;
     last_reconciled_diff_minor: number | null;
     balance_minor_units: number;
+    expense_summary?: MoneyAccountExpenseSummary;
     is_active: boolean;
     created_at: string;
     updated_at: string;

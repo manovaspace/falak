@@ -7628,8 +7628,18 @@
             "minLength": 3,
             "type": "string"
           },
+          "expense_summary": {
+            "$ref": "#/components/schemas/MoneyAccountExpenseSummary"
+          },
           "holder_party_id": {
             "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "holder_party_name": {
+            "description": "Display name of the holder party",
             "type": [
               "string",
               "null"
@@ -7682,6 +7692,13 @@
           },
           "site_id": {
             "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "site_name": {
+            "description": "Display name of the owning site",
             "type": [
               "string",
               "null"
@@ -7799,6 +7816,31 @@
         "required": [
           "kind",
           "label"
+        ],
+        "type": "object"
+      },
+      "MoneyAccountExpenseSummary": {
+        "properties": {
+          "open_count": {
+            "description": "Number of those entries still unpaid",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "total_minor_units": {
+            "description": "Sum of posted out entries paid through or assigned to this money account in minor units",
+            "format": "int64",
+            "type": "integer"
+          },
+          "unpaid_minor_units": {
+            "description": "Unpaid remainder of those entries in minor units",
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total_minor_units",
+          "unpaid_minor_units",
+          "open_count"
         ],
         "type": "object"
       },

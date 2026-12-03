@@ -5633,6 +5633,16 @@ components:
     MoneyAccountKind:
       type: string
       enum: [cash_box, petty_cash, bank_account, bank_card, pos_terminal, marketplace, personal]
+    MoneyAccountExpenseSummary:
+      type: object
+      required:
+        - total_minor_units
+        - unpaid_minor_units
+        - open_count
+      properties:
+        total_minor_units: { type: integer, format: int64, description: Sum of posted out entries paid through or assigned to this money account in minor units }
+        unpaid_minor_units: { type: integer, format: int64, description: Unpaid remainder of those entries in minor units }
+        open_count: { type: integer, minimum: 0, description: Number of those entries still unpaid }
     MoneyAccount:
       type: object
       required:
@@ -5661,7 +5671,9 @@ components:
         label: { type: string, maxLength: 200 }
         notes: { type: [string, "null"], maxLength: 1000 }
         site_id: { type: [string, "null"], format: uuid }
+        site_name: { type: [string, "null"], description: Display name of the owning site }
         holder_party_id: { type: [string, "null"], format: uuid }
+        holder_party_name: { type: [string, "null"], description: Display name of the holder party }
         currency: { type: string, minLength: 3, maxLength: 3 }
         bank_code: { type: [string, "null"], maxLength: 32 }
         bank_name: { type: [string, "null"], maxLength: 80 }
@@ -5672,6 +5684,7 @@ components:
         last_reconciled_at: { type: [string, "null"], format: date-time }
         last_reconciled_diff_minor: { type: [integer, "null"], format: int64 }
         balance_minor_units: { type: integer, format: int64 }
+        expense_summary: { $ref: "#/components/schemas/MoneyAccountExpenseSummary" }
         is_active: { type: boolean }
         created_at: { type: string, format: date-time }
         updated_at: { type: string, format: date-time }

@@ -66,6 +66,7 @@ func (f fakeSiteScopeChecker) AllowedScopes(ctx context.Context, principal autho
 
 type fakeSiteReader struct {
 	exists map[uuid.UUID]bool
+	names  map[uuid.UUID]string
 	err    error
 }
 
@@ -74,6 +75,19 @@ func (r fakeSiteReader) StructureSiteExists(_ context.Context, id uuid.UUID) (bo
 		return false, r.err
 	}
 	return r.exists[id], nil
+}
+
+func (r fakeSiteReader) SiteNames(_ context.Context, ids []uuid.UUID) (map[uuid.UUID]string, error) {
+	if r.err != nil {
+		return nil, r.err
+	}
+	out := make(map[uuid.UUID]string, len(ids))
+	for _, id := range ids {
+		if name, ok := r.names[id]; ok {
+			out[id] = name
+		}
+	}
+	return out, nil
 }
 
 type siteScopeUnitStore struct {

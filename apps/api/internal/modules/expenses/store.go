@@ -412,6 +412,7 @@ type Store interface {
 	MoneyAccounts(ctx context.Context, filter MoneyAccountListFilter) ([]MoneyAccount, error)
 	CountMoneyAccounts(ctx context.Context, filter MoneyAccountListFilter) (int, error)
 	MoneyAccount(ctx context.Context, id uuid.UUID) (MoneyAccount, error)
+	MoneyAccountExpenseSummary(ctx context.Context, id uuid.UUID, sites SiteScopeFilter) (MoneyAccountExpenseSummary, error)
 	InsertMoneyAccount(ctx context.Context, input MoneyAccountInput) (MoneyAccount, error)
 	UpdateMoneyAccount(ctx context.Context, id uuid.UUID, patch MoneyAccountPatch) (MoneyAccount, error)
 	ReconcileMoneyAccount(ctx context.Context, input ReconcileMoneyAccountInput) (Reconciliation, error)
@@ -575,29 +576,40 @@ const (
 	KindPersonal    MoneyAccountKind = "personal"
 )
 
+// MoneyAccountExpenseSummary summarizes posted out entries and their unpaid
+// remainder for a typed money account within the caller's site scope.
+type MoneyAccountExpenseSummary struct {
+	TotalMinorUnits  int64 `json:"total_minor_units"`
+	UnpaidMinorUnits int64 `json:"unpaid_minor_units"`
+	OpenCount        int   `json:"open_count"`
+}
+
 // MoneyAccount is a typed finance money account with site scoping, holder party
 // ownership, reconciliation metadata, and derived-balance readiness.
 type MoneyAccount struct {
-	ID                      string           `json:"id"`
-	Kind                    MoneyAccountKind `json:"kind"`
-	Label                   string           `json:"label"`
-	Notes                   *string          `json:"notes"`
-	SiteID                  *string          `json:"site_id"`
-	HolderPartyID           *string          `json:"holder_party_id"`
-	Currency                string           `json:"currency"`
-	BankCode                *string          `json:"bank_code"`
-	BankName                *string          `json:"bank_name"`
-	AccountNumber           *string          `json:"account_number"`
-	IBAN                    *string          `json:"iban"`
-	CardNumber              *string          `json:"card_number"`
-	IsTipBox                bool             `json:"is_tip_box"`
-	LastReconciledAt        *time.Time       `json:"last_reconciled_at"`
-	LastReconciledDiffMinor *int64           `json:"last_reconciled_diff_minor"`
-	BalanceMinorUnits       int64            `json:"balance_minor_units"`
-	IsActive                bool             `json:"is_active"`
-	CreatedAt               time.Time        `json:"created_at"`
-	UpdatedAt               time.Time        `json:"updated_at"`
-	AllowedActions          []string         `json:"allowed_actions"`
+	ID                      string                      `json:"id"`
+	Kind                    MoneyAccountKind            `json:"kind"`
+	Label                   string                      `json:"label"`
+	Notes                   *string                     `json:"notes"`
+	SiteID                  *string                     `json:"site_id"`
+	SiteName                *string                     `json:"site_name"`
+	HolderPartyID           *string                     `json:"holder_party_id"`
+	HolderPartyName         *string                     `json:"holder_party_name"`
+	Currency                string                      `json:"currency"`
+	BankCode                *string                     `json:"bank_code"`
+	BankName                *string                     `json:"bank_name"`
+	AccountNumber           *string                     `json:"account_number"`
+	IBAN                    *string                     `json:"iban"`
+	CardNumber              *string                     `json:"card_number"`
+	IsTipBox                bool                        `json:"is_tip_box"`
+	LastReconciledAt        *time.Time                  `json:"last_reconciled_at"`
+	LastReconciledDiffMinor *int64                      `json:"last_reconciled_diff_minor"`
+	BalanceMinorUnits       int64                       `json:"balance_minor_units"`
+	ExpenseSummary          *MoneyAccountExpenseSummary `json:"expense_summary,omitempty"`
+	IsActive                bool                        `json:"is_active"`
+	CreatedAt               time.Time                   `json:"created_at"`
+	UpdatedAt               time.Time                   `json:"updated_at"`
+	AllowedActions          []string                    `json:"allowed_actions"`
 }
 
 // DefaultStaleReconciledDays is the default threshold (decisions item 17) for
