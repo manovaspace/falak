@@ -225,6 +225,33 @@ func (s *PostgresStore) CreateCheque(ctx context.Context, input ChequeCreateInpu
 	}
 	defer func() { _ = tx.Rollback() }()
 
+	if input.ChequeBookID != nil {
+		if input.Direction != ChequeDirectionIssued {
+			return Cheque{}, ErrChequeBookDirectionMustBeIssued
+		}
+		var (
+			bookStatus    string
+			bookAccountID uuid.UUID
+		)
+		err := tx.QueryRowContext(ctx, `SELECT status, money_account_id FROM expenses.cheque_books WHERE org_id=$1 AND id=$2 FOR UPDATE`, orgID, *input.ChequeBookID).
+			Scan(&bookStatus, &bookAccountID)
+		if errors.Is(err, sql.ErrNoRows) {
+			return Cheque{}, ErrChequeBookNotFound
+		}
+		if err != nil {
+			return Cheque{}, err
+		}
+		if err := ValidateChequeBookAcceptsLeaf(ChequeBookStatus(bookStatus)); err != nil {
+			return Cheque{}, err
+		}
+		if input.MoneyAccountID != nil && *input.MoneyAccountID != bookAccountID {
+			return Cheque{}, ErrChequeBookAccountMismatch
+		}
+		if input.MoneyAccountID == nil {
+			accID := bookAccountID
+			input.MoneyAccountID = &accID
+		}
+	}
 	if input.MoneyAccountID != nil {
 		var isActive bool
 		err := tx.QueryRowContext(ctx, `SELECT is_active FROM expenses.accounts WHERE org_id=$1 AND id=$2`, orgID, *input.MoneyAccountID).Scan(&isActive)
@@ -326,6 +353,9 @@ func chequeListWhere(filter ChequeListFilter, orgID uuid.UUID) (string, []any) {
 	}
 	if filter.Status != nil {
 		add("ch.status = $%d", string(*filter.Status))
+	}
+	if filter.ChequeBookID != nil {
+		add("ch.cheque_book_id = $%d", *filter.ChequeBookID)
 	}
 	if filter.MoneyAccountID != nil {
 		add("ch.money_account_id = $%d", *filter.MoneyAccountID)
@@ -494,13 +524,14 @@ func (s *PostgresStore) TransitionCheque(ctx context.Context, input ChequeTransi
 		eventAccountArg = effectiveAccountID
 	}
 
+	eventAmountArg := sql.NullInt64{Int64: amountMinorUnits, Valid: amountMinorUnits > 0}
 	fromStr := string(res.FromStatus)
 	if _, err := tx.ExecContext(ctx, `INSERT INTO expenses.cheque_events (
 		org_id, cheque_id, kind, occurred_at, actor_subject, from_status, to_status,
 		party_id, money_account_id, amount_minor_units, note
 	) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
 		orgID, input.ChequeID, string(res.Kind), occurredAt, normalizeAuditActor(input.ActorSubject), fromStr, string(res.ToStatus),
-		optionalUUIDArg(input.PartyID), eventAccountArg, amountMinorUnits, nullableText(res.Reason),
+		optionalUUIDArg(input.PartyID), eventAccountArg, eventAmountArg, nullableText(res.Reason),
 	); err != nil {
 		return Cheque{}, err
 	}

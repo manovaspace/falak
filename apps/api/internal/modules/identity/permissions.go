@@ -188,6 +188,7 @@ const (
 	PermFinanceChequesWrite      = authorization.Permission("finance.cheques.write")
 	PermFinanceChequesSettle     = authorization.Permission("finance.cheques.settle")
 	PermFinanceChequesCancel     = authorization.Permission("finance.cheques.cancel")
+	PermFinanceChequeBooksManage = authorization.Permission("finance.cheque_books.manage")
 	PermUsersStaffManage         = authorization.Permission("users.staff.manage")
 	PermUsersAdminsManage        = authorization.Permission("users.admins.manage")
 	PermSystemManage             = authorization.Permission("system.manage")
@@ -446,6 +447,7 @@ var adminRolePermissions = []authorization.Permission{
 	PermFinanceChequesWrite,
 	PermFinanceChequesSettle,
 	PermFinanceChequesCancel,
+	PermFinanceChequeBooksManage,
 	PermUsersStaffManage,
 	PermReportsRead,
 	PermPeopleManage,
@@ -510,6 +512,7 @@ var systemRoleDefs = []authorization.RoleDef{
 			PermFinanceChequesWrite,
 			PermFinanceChequesSettle,
 			PermFinanceChequesCancel,
+			PermFinanceChequeBooksManage,
 			PermUsersStaffManage,
 			PermUsersAdminsManage,
 			PermSystemManage,
@@ -574,6 +577,7 @@ var systemRoleDefs = []authorization.RoleDef{
 			PermFinanceChequesWrite,
 			PermFinanceChequesSettle,
 			PermFinanceChequesCancel,
+			PermFinanceChequeBooksManage,
 			PermInventoryCatalogRead,
 			PermInventoryCostRead,
 			PermInventoryBalanceRead,
@@ -618,6 +622,7 @@ var systemRoleDefs = []authorization.RoleDef{
 			PermFinanceChequesWrite,
 			PermFinanceChequesSettle,
 			PermFinanceChequesCancel,
+			PermFinanceChequeBooksManage,
 			PermReportsRead,
 			PermStructureSitesRead,
 			PermSalesDayCloseRead,

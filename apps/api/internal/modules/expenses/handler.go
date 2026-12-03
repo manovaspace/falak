@@ -226,6 +226,14 @@ func (h Handler) RegisterRoutes(api fiber.Router) {
 	api.Get("/cheques/:id", chequesRead, h.getCheque)
 	api.Post("/cheques/:id/transitions", chequesTransition, h.transitionCheque)
 	api.Get("/cheques/:id/events", chequesRead, h.listChequeEvents)
+
+	// Cheque books and drafted leaves (M4 slice 2, #603).
+	chequeBooksManage := h.Auth.MiddlewareAnyScopedAcrossSites(nil, identity.PermFinanceChequeBooksManage)
+	api.Post("/cheque-books", chequeBooksManage, h.createChequeBook)
+	api.Get("/cheque-books", chequesRead, h.listChequeBooks)
+	api.Get("/cheque-books/:id", chequesRead, h.getChequeBook)
+	api.Post("/cheque-books/:id/finish", chequeBooksManage, h.finishChequeBook)
+	api.Post("/cheque-books/:id/cancel", chequeBooksManage, h.cancelChequeBook)
 	api.Get("/providers", read, h.listProviders)
 	api.Post("/providers", h.Auth.Middleware(identity.PermFinanceEntriesWrite), h.createProvider)
 	api.Get("/providers/:id", read, h.getProvider)

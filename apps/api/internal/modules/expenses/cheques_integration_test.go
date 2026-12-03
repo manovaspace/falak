@@ -44,6 +44,7 @@ type chequesHarness struct {
 	orgBPartyID    uuid.UUID
 	tokens         map[string]string
 	orgBAdminToken string
+	signingKey     *rsa.PrivateKey
 }
 
 func setupChequesHarness(t *testing.T) *chequesHarness {
@@ -230,6 +231,7 @@ func setupChequesHarness(t *testing.T) *chequesHarness {
 		orgBPartyID:    orgBParty.ID,
 		tokens:         tokens,
 		orgBAdminToken: orgBTok,
+		signingKey:     key,
 	}
 }
 

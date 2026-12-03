@@ -108,6 +108,13 @@ func chequeStoreError(err error, fallback string) error {
 		return apierr.New(fiber.StatusBadRequest, apierr.InvalidReason, err.Error())
 	case errors.Is(err, ErrChequeOwnerRequired):
 		return apierr.New(fiber.StatusForbidden, apierr.ChequeOwnerRequired, err.Error())
+	case errors.Is(err, ErrChequeBookNotFound):
+		return apierr.New(fiber.StatusNotFound, apierr.ChequeBookNotFound, err.Error())
+	case errors.Is(err, ErrChequeBookClosed):
+		return apierr.New(fiber.StatusConflict, apierr.ChequeBookClosed, err.Error())
+	case errors.Is(err, ErrChequeBookDirectionMustBeIssued),
+		errors.Is(err, ErrChequeBookAccountMismatch):
+		return apierr.New(fiber.StatusBadRequest, apierr.InvalidBody, err.Error())
 	case errors.Is(err, ErrMoneyAccountNotFound):
 		return apierr.New(fiber.StatusNotFound, apierr.MoneyAccountNotFound, err.Error())
 	case errors.Is(err, ErrMoneyAccountInactive):
@@ -207,6 +214,26 @@ func (h Handler) createCheque(c fiber.Ctx) error {
 	}
 
 	var accountSiteID *string
+	if chequeBookID != nil {
+		if direction != ChequeDirectionIssued {
+			return apierr.New(fiber.StatusBadRequest, apierr.InvalidBody, ErrChequeBookDirectionMustBeIssued.Error())
+		}
+		book, bookErr := h.Store.GetChequeBook(c.Context(), *chequeBookID)
+		if bookErr != nil {
+			return chequeStoreError(bookErr, "unable to verify cheque book")
+		}
+		bookAccID, parseErr := uuid.Parse(book.MoneyAccountID)
+		if parseErr != nil {
+			return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "invalid cheque book money account")
+		}
+		if moneyAccountID != nil && *moneyAccountID != bookAccID {
+			return apierr.New(fiber.StatusBadRequest, apierr.InvalidBody, ErrChequeBookAccountMismatch.Error())
+		}
+		if moneyAccountID == nil {
+			moneyAccountID = &bookAccID
+		}
+		accountSiteID = book.SiteID
+	}
 	if moneyAccountID != nil {
 		acc, accErr := h.Store.MoneyAccount(c.Context(), *moneyAccountID)
 		if accErr != nil {
@@ -271,6 +298,13 @@ func (h Handler) listCheques(c fiber.Ctx) error {
 			return apierr.New(fiber.StatusBadRequest, apierr.ChequeInvalidStatus, ErrChequeInvalidStatus.Error())
 		}
 		filter.Status = &st
+	}
+	if rawBook := strings.TrimSpace(c.Query("cheque_book_id")); rawBook != "" {
+		id, err := uuid.Parse(rawBook)
+		if err != nil || id == uuid.Nil {
+			return apierr.New(fiber.StatusBadRequest, apierr.InvalidFilter, "cheque_book_id must be a UUID")
+		}
+		filter.ChequeBookID = &id
 	}
 	if rawAcc := strings.TrimSpace(c.Query("money_account_id")); rawAcc != "" {
 		id, err := uuid.Parse(rawAcc)

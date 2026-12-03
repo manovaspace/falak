@@ -1728,6 +1728,9 @@ paths:
         - name: status
           in: query
           schema: { $ref: "#/components/schemas/ChequeStatus" }
+        - name: cheque_book_id
+          in: query
+          schema: { type: string, format: uuid }
         - name: money_account_id
           in: query
           schema: { type: string, format: uuid }
@@ -1819,6 +1822,107 @@ paths:
         "400": { $ref: "#/components/responses/ApiError", description: Invalid cheque ID }
         "403": { $ref: "#/components/responses/ApiError", description: Forbidden by site scope }
         "404": { $ref: "#/components/responses/ApiError", description: Cheque not found }
+  /api/v1/cheque-books:
+    get:
+      operationId: listChequeBooks
+      summary: List cheque books within site scope (requires finance.cheques.read)
+      parameters:
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PageSize"
+        - name: money_account_id
+          in: query
+          schema: { type: string, format: uuid }
+        - name: status
+          in: query
+          schema: { $ref: "#/components/schemas/ChequeBookStatus" }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: Paged cheque books
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ChequeBookPage" }
+        "400": { $ref: "#/components/responses/ApiError", description: Invalid filter or pagination }
+        "403": { $ref: "#/components/responses/ApiError", description: Missing finance.cheques.read permission }
+    post:
+      operationId: createChequeBook
+      summary: Register a cheque book and create its drafted issued leaves (requires finance.cheque_books.manage)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ChequeBookCreate" }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "201":
+          description: Created cheque book with drafted leaves
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ChequeBook" }
+        "400": { $ref: "#/components/responses/ApiError", description: Invalid book fields, serial range, or inactive account }
+        "403": { $ref: "#/components/responses/ApiError", description: Missing finance.cheque_books.manage permission on account site }
+        "404": { $ref: "#/components/responses/ApiError", description: Money account not found }
+        "409": { $ref: "#/components/responses/ApiError", description: Overlapping serial range for bank and series }
+  /api/v1/cheque-books/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: getChequeBook
+      summary: Get one cheque book and its leaves (requires finance.cheques.read)
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: Cheque book detail with leaves
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ChequeBook" }
+        "400": { $ref: "#/components/responses/ApiError", description: Invalid cheque book ID }
+        "403": { $ref: "#/components/responses/ApiError", description: Forbidden by site scope }
+        "404": { $ref: "#/components/responses/ApiError", description: Cheque book not found }
+  /api/v1/cheque-books/{id}/finish:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: finishChequeBook
+      summary: Mark an active cheque book as finished; existing leaves stay unchanged (requires finance.cheque_books.manage)
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ChequeBookCloseInput" }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: Finished cheque book
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ChequeBook" }
+        "400": { $ref: "#/components/responses/ApiError", description: Invalid cheque book ID or body }
+        "403": { $ref: "#/components/responses/ApiError", description: Missing finance.cheque_books.manage permission on account site }
+        "404": { $ref: "#/components/responses/ApiError", description: Cheque book not found }
+        "409": { $ref: "#/components/responses/ApiError", description: Cheque book is already finished or cancelled, or version conflict }
+  /api/v1/cheque-books/{id}/cancel:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: cancelChequeBook
+      summary: Cancel an active cheque book; existing leaves stay unchanged (requires finance.cheque_books.manage)
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ChequeBookCloseInput" }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: Cancelled cheque book
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ChequeBook" }
+        "400": { $ref: "#/components/responses/ApiError", description: Invalid cheque book ID or body }
+        "403": { $ref: "#/components/responses/ApiError", description: Missing finance.cheque_books.manage permission on account site }
+        "404": { $ref: "#/components/responses/ApiError", description: Cheque book not found }
+        "409": { $ref: "#/components/responses/ApiError", description: Cheque book is already finished or cancelled, or version conflict }
   /api/v1/expenses:
     get:
       operationId: listExpenses
@@ -5493,7 +5597,8 @@ components:
             admin_assignment_forbidden, admin_role_forbidden, amount_limit_exceeded, asset_required, asset_too_large,
             assignment_not_found, attachment_checksum_mismatch, attachment_limit_reached,
             attachment_not_found, authentication_required, branding_asset_not_found, category_inactive,
-            category_not_found, cheque_duplicate_sayad_id, cheque_invalid_dates, cheque_invalid_direction,
+            category_not_found, cheque_book_closed, cheque_book_invalid_status, cheque_book_invalid_transition,
+            cheque_book_not_found, cheque_book_serial_overlap, cheque_duplicate_sayad_id, cheque_invalid_dates, cheque_invalid_direction,
             cheque_invalid_purpose, cheque_invalid_sayad_id, cheque_invalid_status, cheque_invalid_transition,
             cheque_invalid_transition_kind, cheque_not_found, cheque_owner_required, cheque_sayad_id_required,
             color_low_contrast, conflict, current_password_invalid, date_range_required,
@@ -8742,3 +8847,68 @@ components:
       required: [items]
       properties:
         items: { type: array, items: { $ref: "#/components/schemas/ChequeEvent" } }
+    ChequeBookStatus:
+      type: string
+      enum: [active, finished, cancelled]
+    ChequeBook:
+      type: object
+      required:
+        - id
+        - money_account_id
+        - bank_code
+        - series
+        - first_serial
+        - last_serial
+        - leaf_count
+        - received_on
+        - status
+        - status_at
+        - version
+        - created_by_subject
+        - created_at
+        - updated_at
+      properties:
+        id: { type: string, format: uuid }
+        money_account_id: { type: string, format: uuid }
+        money_account_label: { type: [string, "null"] }
+        site_id: { type: [string, "null"], format: uuid }
+        bank_code: { type: string }
+        series: { type: string }
+        first_serial: { type: integer, format: int64 }
+        last_serial: { type: integer, format: int64 }
+        leaf_count: { type: integer }
+        received_on: { type: string, format: date }
+        status: { $ref: "#/components/schemas/ChequeBookStatus" }
+        status_at: { type: string, format: date-time }
+        note: { type: [string, "null"] }
+        version: { type: integer }
+        created_by_subject: { type: string }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+        leaves: { type: array, items: { $ref: "#/components/schemas/Cheque" } }
+    ChequeBookPage:
+      type: object
+      required: [items, page, page_size, total]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/ChequeBook" } }
+        page: { type: integer, minimum: 1 }
+        page_size: { type: integer, minimum: 1, maximum: 100 }
+        total: { type: integer, minimum: 0 }
+    ChequeBookCreate:
+      type: object
+      required: [money_account_id, series, first_serial, leaf_count]
+      properties:
+        money_account_id: { type: string, format: uuid }
+        bank_code: { type: [string, "null"], maxLength: 32 }
+        series: { type: string, maxLength: 64 }
+        first_serial: { type: integer, format: int64, minimum: 1 }
+        leaf_count: { type: integer, minimum: 1, maximum: 1000 }
+        received_on: { type: [string, "null"], format: date }
+        branch: { type: [string, "null"], maxLength: 120 }
+        note: { type: [string, "null"], maxLength: 2000 }
+    ChequeBookCloseInput:
+      type: object
+      properties:
+        expected_version: { type: [integer, "null"], minimum: 1 }
+        reason: { type: [string, "null"], maxLength: 2000 }
+        note: { type: [string, "null"], maxLength: 2000 }

@@ -99,6 +99,7 @@ type ChequeTransitionInput struct {
 type ChequeListFilter struct {
 	Direction      *ChequeDirection
 	Status         *ChequeStatus
+	ChequeBookID   *uuid.UUID
 	MoneyAccountID *uuid.UUID
 	DueFrom        *time.Time
 	DueTo          *time.Time
