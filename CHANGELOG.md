@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.44.0](https://github.com/manovaspace/falak/compare/v0.43.0...v0.44.0) (2026-12-03)
+
+
+### Features
+
+* **finance:** cheque books and drafted leaves ([#610](https://github.com/manovaspace/falak/issues/610)) ([e4304c1](https://github.com/manovaspace/falak/commit/e4304c1cb5e93a9ff7e02c349d04e492b09716e4))
+* **finance:** cheque register for issued and received payment cheques ([#609](https://github.com/manovaspace/falak/issues/609)) ([326e5f9](https://github.com/manovaspace/falak/commit/326e5f957c180d04bec6e9ed6d12af621041049c))
+* **money-accounts:** expense summary, holder and site names ([#600](https://github.com/manovaspace/falak/issues/600)) ([e063758](https://github.com/manovaspace/falak/commit/e06375894086c35a07fb4d3e1e2c957450bd7d05))
+
 ## [0.43.0](https://github.com/manovaspace/falak/compare/v0.42.0...v0.43.0) (2026-12-03)
 
 
