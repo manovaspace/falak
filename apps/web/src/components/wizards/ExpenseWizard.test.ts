@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { describe, it } from "node:test";
+import { entryCoreFieldErrors } from "../../lib/entry-rules";
 import { visibleExpenseSites } from "../expenses/ExpenseSiteField";
 
 // Behaviour lives in the wizard itself; these checks pin how it is composed.
@@ -132,5 +133,60 @@ describe("ExpenseWizard composition", () => {
       ]).map((s) => s.id),
       ["s1", "s2"],
     );
+  });
+
+  it("sends the first attachment inside createEntry and only extra ones afterwards", () => {
+    assert.ok(
+      wizard.includes("buildCreateEntryBody("),
+      "ExpenseWizard must build JSON or multipart create payloads via buildCreateEntryBody",
+    );
+    assert.ok(
+      wizard.includes(
+        "const [firstAttachment, ...remainingAttachments] = filesToUpload;",
+      ),
+      "first attachment must be sent with POST /api/v1/entries",
+    );
+    assert.ok(
+      wizard.includes("for (let idx = 0; idx < remainingAttachments.length") &&
+        wizard.includes("position: idx + 1"),
+      "only subsequent attachments are posted via addEntryAttachment starting at position 1",
+    );
+    assert.ok(
+      wizard.includes("pickedFileRef.current") &&
+        wizard.includes("draftActions.downloadFile("),
+      "primary attachment must survive debounced draft auto-save before createEntry submits",
+    );
+  });
+
+  it("blocks submit and flags attachment when category requires one and none is picked", () => {
+    assert.ok(
+      wizard.includes("Object.keys(coreErrors).length === 0") &&
+        wizard.includes("if (!canSubmitStep2) return;") &&
+        wizard.includes('t("attachmentRequiredHint")'),
+      "ExpenseWizard must keep required-attachment gating and hint",
+    );
+    const errors = entryCoreFieldErrors(
+      {
+        nature: "sales",
+        field_toggles: {
+          counterparty: "optional",
+          person: "optional",
+          site: "optional",
+          item_lines: "optional",
+          attachment: "required",
+          period: "optional",
+        },
+      },
+      {
+        hasCounterparty: false,
+        hasPerson: false,
+        hasSite: false,
+        hasAttachment: false,
+        periodFrom: "",
+        periodTo: "",
+        multiSite: false,
+      },
+    );
+    assert.equal(errors.attachment, "entryCoreFieldRequired");
   });
 });

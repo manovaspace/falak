@@ -6,6 +6,7 @@ import type {
   AttachmentUpdateInput,
   ClosedPaymentMethod,
   EntryCreate,
+  EntryCreateMultipartInput,
   EntryPage,
   EntryType,
   EntryUpdate,
@@ -680,11 +681,93 @@ export function useUpdateExpense() {
   });
 }
 
-/** Creates a posted M1 entry (`in` or `out`). */
+export type EntryCreateAttachment = {
+  file: File;
+  kind: "receipt" | "other";
+  caption?: string;
+  sha256?: string;
+};
+
+export type EntryCreateFormInput = {
+  type: "in" | "out";
+  categoryId: string;
+  amount: string;
+  title?: string;
+  occurredAt: string;
+  periodFrom?: string;
+  periodTo?: string;
+  dueOn?: string;
+  moneyAccountId?: string;
+  counterpartyPartyId?: string;
+  personPartyId?: string;
+  siteId?: string;
+  notes?: string;
+  payment?: {
+    moneyAccountId: string;
+    method: ClosedPaymentMethod;
+    amount: string;
+    paidAt: string;
+  };
+  attachment?: EntryCreateAttachment;
+};
+
+/**
+ * Builds the entry create payload: multipart form input when a file is
+ * attached, or the JSON `EntryCreate` body otherwise.
+ */
+export function buildCreateEntryBody(
+  input: EntryCreateFormInput,
+): EntryCreate | EntryCreateMultipartInput {
+  const trimmedTitle = input.title?.trim();
+  const trimmedNotes = input.notes?.trim();
+  const payment = input.payment
+    ? {
+        money_account_id: input.payment.moneyAccountId,
+        method: input.payment.method,
+        amount: input.payment.amount,
+        paid_at: input.payment.paidAt,
+      }
+    : undefined;
+  const base = {
+    type: input.type,
+    category_id: input.categoryId,
+    amount: input.amount,
+    ...(trimmedTitle ? { title: trimmedTitle } : {}),
+    occurred_at: input.occurredAt,
+    ...(input.periodFrom ? { period_from: input.periodFrom } : {}),
+    ...(input.periodTo ? { period_to: input.periodTo } : {}),
+    ...(input.dueOn ? { due_on: input.dueOn } : {}),
+    ...(input.moneyAccountId ? { money_account_id: input.moneyAccountId } : {}),
+    ...(input.counterpartyPartyId
+      ? { counterparty_party_id: input.counterpartyPartyId }
+      : {}),
+    ...(input.personPartyId ? { person_party_id: input.personPartyId } : {}),
+    ...(input.siteId ? { site_id: input.siteId } : {}),
+    ...(trimmedNotes ? { notes: trimmedNotes } : {}),
+  };
+  if (input.attachment?.file) {
+    const caption = input.attachment.caption?.trim();
+    return {
+      ...base,
+      ...(payment ? { payment: JSON.stringify(payment) } : {}),
+      file: input.attachment.file,
+      kind: input.attachment.kind,
+      ...(caption ? { caption } : {}),
+      ...(input.attachment.sha256 ? { sha256: input.attachment.sha256 } : {}),
+    };
+  }
+  return {
+    ...base,
+    ...(payment ? { payment } : {}),
+  };
+}
+
+/** Creates a posted M1 entry (`in` or `out`), with optional multipart file upload. */
 export function useCreateEntry() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (body: EntryCreate) => opsApi.createEntry(body).then(entryToUi),
+    mutationFn: (body: EntryCreate | EntryCreateMultipartInput) =>
+      opsApi.createEntry(body).then(entryToUi),
     onSuccess: () => client.invalidateQueries({ queryKey: expenseKeys.all }),
   });
 }
@@ -1057,5 +1140,6 @@ export function useExpenseDraftActions() {
     postDraft: (id: string, body?: ExpenseDraftPostInput) =>
       postDraft.mutateAsync({ id, body }).then(expenseToUi),
     deleteDraft: (id: string) => deleteDraft.mutateAsync(id),
+    downloadFile: (id: string) => opsApi.downloadExpenseDraftFile(id),
   };
 }

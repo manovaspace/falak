@@ -19,6 +19,7 @@ import type {
   CurrentAccountList,
   Entry,
   EntryCreate,
+  EntryCreateMultipartInput,
   EntryPage,
   EntryUpdate,
   EntryVoidRequest,
@@ -630,9 +631,22 @@ export class OpsApiClient {
     return this.read(getEntry({ client: this.sdkClient, path: { id } }));
   }
 
-  /** Create an `in` or `out` money entry. */
-  createEntry(body: EntryCreate): Promise<Entry> {
-    return this.read(createEntry({ client: this.sdkClient, body }));
+  /** Create an `in` or `out` money entry (JSON, or multipart when uploading a file). */
+  createEntry(body: EntryCreate | EntryCreateMultipartInput): Promise<Entry> {
+    if ("file" in body && body.file) {
+      return this.read(
+        this.sdkClient.post({
+          ...formDataBodySerializer,
+          security: [{ scheme: "bearer", type: "http" }],
+          url: "/api/v1/entries",
+          body,
+          headers: { "Content-Type": null },
+        }) as OperationResult<Entry>,
+      );
+    }
+    return this.read(
+      createEntry({ client: this.sdkClient, body: body as EntryCreate }),
+    );
   }
 
   /** Create a transfer between two distinct active organization money accounts. */

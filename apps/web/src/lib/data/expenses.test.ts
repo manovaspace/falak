@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { ExpenseCategory, ExpensePage } from "@falak/core/api/generated";
 import {
+  buildCreateEntryBody,
   EXPENSE_SORT_KEYS,
   EXPENSE_STATUS_KEYS,
   type ExpenseListQuery,
@@ -444,5 +445,85 @@ describe("entry revisions data hooks", () => {
     assert.ok(!source.includes("opsApi.listExpenseRevisions"));
     assert.ok(!source.includes("opsApi.getExpenseRevision"));
     assert.ok(!source.includes("opsApi.restoreExpenseRevision"));
+  });
+});
+
+describe("buildCreateEntryBody", () => {
+  it("builds a JSON EntryCreate payload when no attachment is present", () => {
+    const body = buildCreateEntryBody({
+      type: "out",
+      categoryId: "cat-out",
+      amount: "450000",
+      title: "  Lunch  ",
+      occurredAt: "2026-12-03T10:00:00.000Z",
+      moneyAccountId: "acc-1",
+      notes: "   ",
+      payment: {
+        moneyAccountId: "acc-1",
+        method: "cash",
+        amount: "450000",
+        paidAt: "2026-12-03T10:00:00.000Z",
+      },
+    });
+    assert.equal("file" in body, false);
+    assert.equal("kind" in body, false);
+    assert.equal("caption" in body, false);
+    assert.deepEqual(body, {
+      type: "out",
+      category_id: "cat-out",
+      amount: "450000",
+      title: "Lunch",
+      occurred_at: "2026-12-03T10:00:00.000Z",
+      money_account_id: "acc-1",
+      payment: {
+        money_account_id: "acc-1",
+        method: "cash",
+        amount: "450000",
+        paid_at: "2026-12-03T10:00:00.000Z",
+      },
+    });
+  });
+
+  it("builds a multipart EntryCreateMultipartInput payload when a file is attached", () => {
+    const file = new File(["%PDF-1.7\ninvoice"], "deposit.pdf", {
+      type: "application/pdf",
+    });
+    const body = buildCreateEntryBody({
+      type: "in",
+      categoryId: "cat-in",
+      amount: "25000",
+      title: "Deposit slip",
+      occurredAt: "2026-12-03T10:00:00.000Z",
+      siteId: "site-1",
+      payment: {
+        moneyAccountId: "acc-1",
+        method: "cash",
+        amount: "25000",
+        paidAt: "2026-12-03T10:00:00.000Z",
+      },
+      attachment: {
+        file,
+        kind: "receipt",
+        caption: "  Bank slip  ",
+      },
+    });
+    assert.ok("file" in body);
+    assert.equal(body.type, "in");
+    assert.equal(body.category_id, "cat-in");
+    assert.equal(body.amount, "25000");
+    assert.equal(body.title, "Deposit slip");
+    assert.equal(body.site_id, "site-1");
+    assert.equal(body.file, file);
+    assert.equal(body.kind, "receipt");
+    assert.equal(body.caption, "Bank slip");
+    assert.equal(
+      body.payment,
+      JSON.stringify({
+        money_account_id: "acc-1",
+        method: "cash",
+        amount: "25000",
+        paid_at: "2026-12-03T10:00:00.000Z",
+      }),
+    );
   });
 });
