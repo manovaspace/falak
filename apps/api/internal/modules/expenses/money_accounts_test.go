@@ -135,3 +135,46 @@ func TestDeriveAccountBalanceFromReader(t *testing.T) {
 		t.Fatalf("reader error = %v, want %v", err, wantErr)
 	}
 }
+
+func TestMaskMoneyAccount(t *testing.T) {
+	acct := "102030405678"
+	card := "6037991122334455"
+	iban := "IR060560000000000123456789"
+	in := MoneyAccount{
+		ID:            uuid.NewString(),
+		Kind:          KindBankAccount,
+		AccountNumber: &acct,
+		CardNumber:    &card,
+		IBAN:          &iban,
+	}
+
+	masked := maskMoneyAccounts([]MoneyAccount{in}, false)
+	if len(masked) != 1 {
+		t.Fatalf("masked len = %d, want 1", len(masked))
+	}
+	if masked[0].AccountNumber == nil || *masked[0].AccountNumber != "****5678" {
+		t.Fatalf("masked account_number = %v, want ****5678", masked[0].AccountNumber)
+	}
+	if masked[0].CardNumber == nil || *masked[0].CardNumber != "****4455" {
+		t.Fatalf("masked card_number = %v, want ****4455", masked[0].CardNumber)
+	}
+	if masked[0].IBAN == nil || *masked[0].IBAN != "****6789" {
+		t.Fatalf("masked iban = %v, want ****6789", masked[0].IBAN)
+	}
+
+	unmasked := maskMoneyAccounts([]MoneyAccount{in}, true)
+	if unmasked[0].AccountNumber == nil || *unmasked[0].AccountNumber != acct {
+		t.Fatalf("unmasked account_number = %v, want %q", unmasked[0].AccountNumber, acct)
+	}
+	if unmasked[0].CardNumber == nil || *unmasked[0].CardNumber != card {
+		t.Fatalf("unmasked card_number = %v, want %q", unmasked[0].CardNumber, card)
+	}
+	if unmasked[0].IBAN == nil || *unmasked[0].IBAN != iban {
+		t.Fatalf("unmasked iban = %v, want %q", unmasked[0].IBAN, iban)
+	}
+
+	nilMasked := maskMoneyAccount(MoneyAccount{}, false)
+	if nilMasked.AccountNumber != nil || nilMasked.CardNumber != nil || nilMasked.IBAN != nil {
+		t.Fatalf("nil identifiers unexpectedly non-nil: %+v", nilMasked)
+	}
+}
