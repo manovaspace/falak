@@ -88,3 +88,17 @@ export const Categories: StoryObj = {
     </OpsLayout>
   ),
 };
+
+export const CategoryDetail: StoryObj = {
+  parameters: {
+    falakRouter: {
+      pathname: "/finance/categories",
+      search: "?open=55555555-5555-4555-8555-555555555501",
+    },
+  },
+  render: () => (
+    <OpsLayout>
+      <FinanceCategoriesRoute />
+    </OpsLayout>
+  ),
+};

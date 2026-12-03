@@ -383,17 +383,6 @@ export const KIT_LOOK_OVERRIDE = {
       "pre-ADR-078 look classes on kit components (min-h-11, size-4, font-mono, size-11, …)",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
-  "components/expenses/ExpenseCategoriesPage.tsx": {
-    count: 16,
-    reason:
-      "pre-ADR-078 look classes on kit components (min-h-11, cursor-pointer, border-status-success/20, bg-status-success/15, …)",
-    issue: "https://github.com/manovaspace/falak/issues/438",
-  },
-  "components/expenses/ExpenseCategoryDetailPage.tsx": {
-    count: 1,
-    reason: "pre-ADR-078 look classes on kit components ([--page-gutter:0px])",
-    issue: "https://github.com/manovaspace/falak/issues/438",
-  },
   "components/expenses/ExpenseDetailView.tsx": {
     count: 13,
     reason:

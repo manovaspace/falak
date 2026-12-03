@@ -1,91 +1,213 @@
 "use client";
 
-import type { ExpenseCategory } from "@falak/core/api/generated";
-import {
-  Badge,
-  Button,
-  EmptyState,
-  Row,
-  RowList,
-  Skeleton,
-} from "@manovaspace/ui";
+import { Badge, Button, EmptyState, Row, RowList } from "@manovaspace/ui";
 import { useMinimumVisible } from "@manovaspace/ui/loading";
-import Link from "next/link";
-import { useState } from "react";
-import { useExpenseCategoriesAdmin } from "../../lib/data/expense-categories";
+import { useSearchParams } from "next/navigation";
+import {
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
+import { usePermissions } from "../../lib/auth";
+import {
+  CATEGORY_NATURES,
+  type CategoryNatureFilter,
+  type CategoryStatusFilter,
+  createCan,
+  type ExpenseCategory,
+  filterCategories,
+  orderCategoriesTree,
+  useExpenseCategories,
+  useExpenseCategoriesAdmin,
+} from "../../lib/data/expense-categories";
 import { useI18n } from "../../lib/i18n";
+import { replaceListSearch } from "../../lib/list";
 import { singleField } from "../../lib/list/filter-fields";
-import { normalizeSearchText } from "../../lib/search-text";
+import { PartyRowsSkeleton } from "../finance/PartyRows";
 import Icon from "../Icon";
+import { InlineLoadError } from "../InlineLoadError";
 import type { SortOption } from "../ListToolbar";
-import { useLoadingLabel } from "../loading/LoadingSpinner";
 import { MIN_SKELETON_MS } from "../loading/min-skeleton";
 import { AppListPage, type AppListPageFilters } from "../page/AppListPage";
+import { CATEGORY_NATURE_LABEL_KEYS } from "./category-helpers";
+import { ExpenseCategoryDetailSheet } from "./ExpenseCategoryDetailSheet";
 import { ExpenseCategoryDialog } from "./ExpenseCategoryDialog";
 
-type CategoryStatusFilter = "all" | "active" | "inactive";
+function openParamFromSearch(searchParams: URLSearchParams): string | null {
+  return searchParams.get("open")?.trim() || null;
+}
 
 export default function ExpenseCategoriesPage() {
-  const { t, localizeDigits } = useI18n();
-  const { data: categories = [], isLoading } = useExpenseCategoriesAdmin();
-  // Held skeleton for the initial load only; a refetch never holds content.
-  const showSkeleton = useMinimumVisible(isLoading, MIN_SKELETON_MS);
-  const [dialogOpen, setDialogOpen] = useState(false);
+  const { t, locale, localizeDigits } = useI18n();
+  const permissions = usePermissions();
+  const can = createCan(permissions);
+  const canManage = can("finance.categories.manage");
+  const searchParams = useSearchParams();
+
+  const adminQuery = useExpenseCategoriesAdmin(canManage);
+  const activeQuery = useExpenseCategories();
+  const listQuery = canManage ? adminQuery : activeQuery;
+
+  const loading = listQuery.isPending;
+  const showSkeleton = useMinimumVisible(loading, MIN_SKELETON_MS) || loading;
+
+  const [createOpen, setCreateOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState<CategoryStatusFilter>("all");
+  const [nature, setNature] = useState<CategoryNatureFilter>("all");
+  const [openId, setOpenId] = useState<string | null>(() =>
+    openParamFromSearch(searchParams),
+  );
 
-  const needle = normalizeSearchText(query);
-  const visible = categories.filter((cat) => {
-    if (status === "active" && !cat.is_active) return false;
-    if (status === "inactive" && cat.is_active) return false;
-    if (!needle) return true;
-    return [cat.name_fa, cat.name_en].some((name) =>
-      normalizeSearchText(name).includes(needle),
-    );
-  });
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (openId) params.set("open", openId);
+    else params.delete("open");
+    replaceListSearch(params);
+  }, [openId]);
+
+  const categories = useMemo(() => listQuery.data ?? [], [listQuery.data]);
+  const ordered = useMemo(() => orderCategoriesTree(categories), [categories]);
+  const visibleIds = useMemo(
+    () =>
+      new Set(
+        filterCategories(categories, status, nature, query).map((c) => c.id),
+      ),
+    [categories, status, nature, query],
+  );
+  const visibleNodes = useMemo(
+    () => ordered.filter((node) => visibleIds.has(node.category.id)),
+    [ordered, visibleIds],
+  );
+
+  const openCategory = categories.find((c) => c.id === openId);
 
   const statusOptions: SortOption<CategoryStatusFilter>[] = [
     { value: "all", label: t("allStatuses") },
     { value: "active", label: t("active") },
     { value: "inactive", label: t("inactive") },
   ];
+  const natureOptions: SortOption<CategoryNatureFilter>[] = [
+    { value: "all", label: t("allNatures") },
+    ...CATEGORY_NATURES.map((item) => ({
+      value: item,
+      label: t(CATEGORY_NATURE_LABEL_KEYS[item]),
+    })),
+  ];
 
-  const activeCount = status === "all" ? 0 : 1;
+  const activeCount = (status === "all" ? 0 : 1) + (nature === "all" ? 0 : 1);
 
-  const resetFilters = () => setStatus("all");
+  const resetFilters = () => {
+    setStatus("all");
+    setNature("all");
+  };
 
-  // One chip for the status filter; removing it resets only that filter.
+  const clearAll = () => {
+    setQuery("");
+    resetFilters();
+  };
+
   const chips: AppListPageFilters["chips"] = [];
   if (status !== "all") {
-    const statusLabel =
-      statusOptions.find((option) => option.value === status)?.label ?? status;
     chips.push({
       id: "status",
-      label: statusLabel,
+      label: status === "active" ? t("active") : t("inactive"),
       onRemove: () => setStatus("all"),
     });
   }
+  if (nature !== "all") {
+    chips.push({
+      id: "nature",
+      label: t(CATEGORY_NATURE_LABEL_KEYS[nature]),
+      onRemove: () => setNature("all"),
+    });
+  }
 
-  const placeholder = isLoading
+  const placeholder = loading
     ? t("searchCategories")
     : t("searchCategoriesCount").replace(
         "{n}",
-        localizeDigits(String(visible.length)),
+        localizeDigits(String(visibleNodes.length)),
       );
 
-  function openCreate() {
-    setDialogOpen(true);
+  const closeOpen = useCallback(() => setOpenId(null), []);
+  const onMissing = useCallback(() => setOpenId(null), []);
+
+  let body: ReactNode;
+  if (showSkeleton) {
+    body = <PartyRowsSkeleton />;
+  } else if (listQuery.isError) {
+    body = (
+      <InlineLoadError
+        message={t("catalogLoadFailed")}
+        onRetry={() => void listQuery.refetch()}
+      />
+    );
+  } else if (categories.length === 0) {
+    body = (
+      <EmptyState
+        title={t("noEntriesYet")}
+        action={
+          canManage ? (
+            <Button
+              type="button"
+              variant="outline"
+              size="touch"
+              onClick={() => setCreateOpen(true)}
+            >
+              {t("addExpenseCategory")}
+            </Button>
+          ) : undefined
+        }
+      />
+    );
+  } else if (visibleNodes.length === 0) {
+    body = (
+      <EmptyState
+        title={t("noResults")}
+        action={
+          <Button
+            type="button"
+            variant="outline"
+            size="touch"
+            onClick={clearAll}
+          >
+            {t("clearAllFilters")}
+          </Button>
+        }
+      />
+    );
+  } else {
+    body = (
+      <RowList variant="flush">
+        {visibleNodes.map(({ category, parentChain }) => (
+          <CategoryRow
+            key={category.id}
+            category={category}
+            parentChain={parentChain}
+            locale={locale}
+            onPress={() => setOpenId(category.id)}
+          />
+        ))}
+      </RowList>
+    );
   }
 
   return (
     <>
       <AppListPage
         aria-label={t("expenseCategories")}
-        addAction={{
-          label: t("addExpenseCategory"),
-          icon: <Icon name="plus" className="size-5 shrink-0" />,
-          onClick: openCreate,
-        }}
+        addAction={
+          canManage
+            ? {
+                label: t("addExpenseCategory"),
+                icon: <Icon name="plus" className="size-5 shrink-0" />,
+                onClick: () => setCreateOpen(true),
+              }
+            : undefined
+        }
         search={{
           id: "expense-categories",
           placeholder,
@@ -95,7 +217,7 @@ export default function ExpenseCategoriesPage() {
         filters={{
           chips,
           activeCount,
-          resultCount: isLoading ? undefined : visible.length,
+          resultCount: loading ? undefined : visibleNodes.length,
           onClearChips: resetFilters,
           sheet: {
             fields: [
@@ -107,111 +229,85 @@ export default function ExpenseCategoriesPage() {
                 allValue: "all",
                 onChange: setStatus,
               }),
+              singleField<CategoryNatureFilter>({
+                id: "nature",
+                label: t("categoryNature"),
+                options: natureOptions,
+                value: nature,
+                allValue: "all",
+                onChange: setNature,
+              }),
             ],
             onReset: resetFilters,
             resetDisabled: activeCount === 0,
           },
         }}
       >
-        {showSkeleton ? (
-          <CategoryRowsSkeleton />
-        ) : categories.length === 0 ? (
-          <EmptyState title={t("noEntriesYet")} />
-        ) : visible.length === 0 ? (
-          <EmptyState
-            title={t("noResults")}
-            action={
-              <Button
-                type="button"
-                variant="outline"
-                className="min-h-11"
-                onClick={() => {
-                  setQuery("");
-                  setStatus("all");
-                }}
-              >
-                {t("clearAllFilters")}
-              </Button>
-            }
-          />
-        ) : (
-          <RowList variant="flush">
-            {visible.map((cat) => (
-              <CategoryRow key={cat.id} cat={cat} />
-            ))}
-          </RowList>
-        )}
+        {body}
       </AppListPage>
 
-      <ExpenseCategoryDialog
-        category={undefined}
-        open={dialogOpen}
-        onClose={() => setDialogOpen(false)}
+      <ExpenseCategoryDetailSheet
+        categoryId={openId}
+        category={openCategory}
+        categories={categories}
+        listPending={loading}
+        listError={listQuery.isError}
+        onRetryList={() => void listQuery.refetch()}
+        onClose={closeOpen}
+        onMissing={onMissing}
       />
+
+      {canManage && (
+        <ExpenseCategoryDialog
+          open={createOpen}
+          categories={categories}
+          onClose={() => setCreateOpen(false)}
+          onCreated={(created) => setOpenId(created.id)}
+        />
+      )}
     </>
   );
 }
 
-/** One category as a link row; the whole row opens its detail page. */
-function CategoryRow({ cat }: { cat: ExpenseCategory }) {
-  const { locale, t } = useI18n();
-  const isActive = cat.is_active;
-  const primaryName = locale === "fa" ? cat.name_fa : cat.name_en;
-  const secondaryName = locale === "fa" ? cat.name_en : cat.name_fa;
+function CategoryRow({
+  category,
+  parentChain,
+  locale,
+  onPress,
+}: {
+  category: ExpenseCategory;
+  parentChain: ExpenseCategory[];
+  locale: "fa" | "en";
+  onPress: () => void;
+}) {
+  const { t } = useI18n();
+  const primaryName = locale === "fa" ? category.name_fa : category.name_en;
+  const secondaryName = locale === "fa" ? category.name_en : category.name_fa;
+  const parentPath = parentChain
+    .map((p) => (locale === "fa" ? p.name_fa : p.name_en))
+    .join(" › ");
+  const subline = parentPath
+    ? `${parentPath} · ${secondaryName}`
+    : secondaryName;
+
   return (
-    <Row
-      asChild
-      chevron
-      className="cursor-pointer"
-      trailing={
-        <Badge
-          variant={isActive ? "default" : "secondary"}
-          className={
-            isActive
-              ? "border-status-success/20 bg-status-success/15 text-xs text-success-ink"
-              : "text-xs"
-          }
-        >
-          {isActive ? t("active") : t("inactive")}
-        </Badge>
-      }
-    >
-      <Link href={`/finance/categories/${cat.id}`}>
-        <span className="min-w-0 flex-1">
-          <span className="block truncate text-sm font-semibold text-foreground">
+    <Row data-row-id={category.id} chevron onPress={onPress}>
+      <div className="flex w-full min-w-0 flex-col gap-1 py-3 text-start">
+        <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+          <span className="min-w-0 break-words text-sm font-semibold text-foreground">
             {primaryName}
           </span>
-          <span className="mt-0.5 block truncate text-xs text-muted-foreground">
-            {secondaryName}
-          </span>
+          <Badge variant="outline">
+            {t(CATEGORY_NATURE_LABEL_KEYS[category.nature])}
+          </Badge>
+          <Badge variant={category.is_active ? "default" : "secondary"}>
+            {category.is_active ? t("active") : t("inactive")}
+          </Badge>
+        </div>
+        <span className="truncate text-xs text-muted-foreground">
+          {subline}
         </span>
-      </Link>
+      </div>
     </Row>
-  );
-}
-
-/** Placeholder rows shaped like the catalog Row, inside the same flush list. */
-function CategoryRowsSkeleton({ rows = 4 }: { rows?: number }) {
-  const label = useLoadingLabel();
-  return (
-    <RowList variant="flush">
-      <span className="sr-only" role="status">
-        {label}
-      </span>
-      {Array.from({ length: rows }, (_, row) => (
-        <Row
-          key={row}
-          aria-hidden="true"
-          trailing={
-            <Skeleton className="falak-skeleton h-5 w-12 rounded-full" />
-          }
-        >
-          <div className="flex-1 space-y-2">
-            <Skeleton className="falak-skeleton h-3.5 w-3/5 rounded" />
-            <Skeleton className="falak-skeleton h-3 w-2/5 rounded" />
-          </div>
-        </Row>
-      ))}
-    </RowList>
   );
 }
