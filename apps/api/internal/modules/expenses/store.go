@@ -15,6 +15,7 @@ type ExpenseCategory struct {
 	ParentID             *string          `json:"parent_id"`
 	Depth                int              `json:"depth"`
 	Nature               CategoryNature   `json:"nature"`
+	NatureLocked         bool             `json:"nature_locked"`
 	Slug                 string           `json:"slug"`
 	NameFA               string           `json:"name_fa"`
 	NameEN               string           `json:"name_en"`

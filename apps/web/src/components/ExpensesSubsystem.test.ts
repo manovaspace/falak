@@ -31,6 +31,7 @@ describe("Expenses Subsystem", () => {
         parent_id: null,
         depth: 1,
         nature: "cost_of_sales",
+        nature_locked: false,
         slug: "ingredients",
         name_fa: "مواد اولیه",
         name_en: "Ingredients",

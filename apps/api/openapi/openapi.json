@@ -4359,6 +4359,9 @@
           "nature": {
             "$ref": "#/components/schemas/CategoryNature"
           },
+          "nature_locked": {
+            "type": "boolean"
+          },
           "parent_id": {
             "format": "uuid",
             "type": [
@@ -4384,6 +4387,7 @@
           "parent_id",
           "depth",
           "nature",
+          "nature_locked",
           "slug",
           "name_fa",
           "name_en",
@@ -15659,7 +15663,7 @@
         "operationId": "listExpenseCategories",
         "parameters": [
           {
-            "description": "When true, return all categories including inactive ones (requires expenses.categories.manage).",
+            "description": "When true, return all categories including inactive ones (requires finance.categories.manage).",
             "in": "query",
             "name": "include_inactive",
             "schema": {
@@ -15683,13 +15687,13 @@
           },
           "403": {
             "$ref": "#/components/responses/ApiError",
-            "description": "Missing expenses.categories.manage permission when include_inactive is true"
+            "description": "Missing finance.categories.read or finance.categories.manage permission (or finance.categories.manage when include_inactive is true)"
           },
           "default": {
             "$ref": "#/components/responses/ApiError"
           }
         },
-        "summary": "List active predefined expense categories"
+        "summary": "List active predefined expense categories (requires finance.categories.read or finance.categories.manage)"
       },
       "post": {
         "operationId": "createExpenseCategory",
@@ -15722,10 +15726,52 @@
             "$ref": "#/components/responses/ApiError"
           }
         },
-        "summary": "Create a new expense category (requires expenses.categories.manage)"
+        "summary": "Create a new expense category (requires finance.categories.manage)"
       }
     },
     "/api/v1/expense-categories/{id}": {
+      "get": {
+        "operationId": "getExpenseCategory",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExpenseCategory"
+                }
+              }
+            },
+            "description": "Expense category detail."
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Invalid category id"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Missing finance.categories.read or finance.categories.manage permission"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Category not found"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Get one expense category (requires finance.categories.read or finance.categories.manage)"
+      },
       "patch": {
         "operationId": "updateExpenseCategory",
         "parameters": [
@@ -15768,7 +15814,7 @@
             "$ref": "#/components/responses/ApiError"
           }
         },
-        "summary": "Rename or deactivate a expense category (requires expenses.categories.manage)"
+        "summary": "Rename or deactivate a expense category (requires finance.categories.manage)"
       }
     },
     "/api/v1/expenses": {

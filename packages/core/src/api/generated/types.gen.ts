@@ -276,6 +276,7 @@ export type ExpenseCategory = {
     parent_id: string | null;
     depth: number;
     nature: CategoryNature;
+    nature_locked: boolean;
     slug: string;
     name_fa: string;
     name_en: string;
@@ -5043,7 +5044,7 @@ export type ListExpenseCategoriesData = {
     path?: never;
     query?: {
         /**
-         * When true, return all categories including inactive ones (requires expenses.categories.manage).
+         * When true, return all categories including inactive ones (requires finance.categories.manage).
          */
         include_inactive?: boolean;
     };
@@ -5100,6 +5101,45 @@ export type CreateExpenseCategoryResponses = {
 };
 
 export type CreateExpenseCategoryResponse = CreateExpenseCategoryResponses[keyof CreateExpenseCategoryResponses];
+
+export type GetExpenseCategoryData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/expense-categories/{id}';
+};
+
+export type GetExpenseCategoryErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type GetExpenseCategoryError = GetExpenseCategoryErrors[keyof GetExpenseCategoryErrors];
+
+export type GetExpenseCategoryResponses = {
+    /**
+     * Expense category detail.
+     */
+    200: ExpenseCategory;
+};
+
+export type GetExpenseCategoryResponse = GetExpenseCategoryResponses[keyof GetExpenseCategoryResponses];
 
 export type UpdateExpenseCategoryData = {
     body: ExpenseCategoryPatch;

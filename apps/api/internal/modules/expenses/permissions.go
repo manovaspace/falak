@@ -116,6 +116,16 @@ var permissionSpecs = []identity.PermissionSpec{
 		Scopes:        []identity.ScopeType{identity.ScopeOrg, identity.ScopeSite},
 	},
 	{
+		Key:           identity.PermFinanceCategoriesRead,
+		Module:        "finance",
+		TitleFA:       "مشاهده دسته‌بندی خرید",
+		TitleEN:       "View finance categories",
+		DescriptionFA: "مشاهدهٔ فهرست و جزئیات دسته‌بندی‌های خرید",
+		DescriptionEN: "Read finance categories",
+		Risk:          identity.RiskLow,
+		Scopes:        []identity.ScopeType{identity.ScopeOrg, identity.ScopeSite},
+	},
+	{
 		Key:           identity.PermFinanceCategoriesManage,
 		Module:        "finance",
 		TitleFA:       "مدیریت دسته‌بندی خرید",
@@ -124,6 +134,7 @@ var permissionSpecs = []identity.PermissionSpec{
 		DescriptionEN: "Create and manage finance categories",
 		Risk:          identity.RiskMedium,
 		Scopes:        []identity.ScopeType{identity.ScopeOrg},
+		Implies:       []authorization.Permission{identity.PermFinanceCategoriesRead},
 	},
 	{
 		Key:           identity.PermFinanceHistoryRead,

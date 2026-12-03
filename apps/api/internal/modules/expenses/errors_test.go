@@ -109,6 +109,16 @@ func TestRefusalsRenderStatusAndCode(t *testing.T) {
 			wantCode:   apierr.ExpenseCategoryExists,
 		},
 		{
+			name:       "category get not found",
+			method:     http.MethodGet,
+			route:      "/expense-categories/:id",
+			path:       categoryPath,
+			handler:    Handler{Store: fakeExpenseStore{categoryErr: ErrExpenseCategoryNotFound}}.getCategory,
+			body:       func(*testing.T) (string, []byte) { return "", nil },
+			wantStatus: http.StatusNotFound,
+			wantCode:   apierr.ExpenseCategoryNotFound,
+		},
+		{
 			name:       "category not found",
 			method:     http.MethodPatch,
 			route:      "/expense-categories/:id",
@@ -156,6 +166,8 @@ func TestRefusalsRenderStatusAndCode(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			app := newTestApp()
 			switch tt.method {
+			case http.MethodGet:
+				app.Get(tt.route, tt.handler)
 			case http.MethodPost:
 				app.Post(tt.route, tt.handler)
 			case http.MethodPatch:

@@ -32,6 +32,7 @@ function makeCategory(
     parent_id: null,
     depth: 1,
     nature: "operating",
+    nature_locked: false,
     slug: "utilities",
     name_fa: "قبوض",
     name_en: "Utilities",

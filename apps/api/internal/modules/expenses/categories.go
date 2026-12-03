@@ -437,6 +437,18 @@ func (h Handler) categories(c fiber.Ctx) error {
 	return c.JSON(list)
 }
 
+func (h Handler) getCategory(c fiber.Ctx) error {
+	id, err := uuid.Parse(c.Params("id"))
+	if err != nil {
+		return apierr.New(fiber.StatusBadRequest, apierr.InvalidID, "invalid category id")
+	}
+	cat, err := h.Store.Category(c.Context(), id)
+	if err != nil {
+		return mapCategoryStoreError(err, "unable to load expense category")
+	}
+	return c.JSON(cat)
+}
+
 type createCategoryRequest struct {
 	NameFA               string                 `json:"name_fa"`
 	NameEN               string                 `json:"name_en"`

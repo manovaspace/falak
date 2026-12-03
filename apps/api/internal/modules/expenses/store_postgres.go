@@ -129,9 +129,11 @@ func (s *PostgresStore) WithPartySync(parties PartySyncPort) *PostgresStore {
 	return s
 }
 
+const categoryInUseQuery = `SELECT EXISTS(SELECT 1 FROM expenses.expenses WHERE org_id=$1 AND category_id=$2) OR EXISTS(SELECT 1 FROM expenses.expense_lines WHERE org_id=$1 AND category_id=$2)`
+
 func (s *PostgresStore) isCategoryInUseTx(ctx context.Context, tx *sql.Tx, orgID, categoryID uuid.UUID) (bool, error) {
 	var inExpenses bool
-	if err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM expenses.expenses WHERE org_id=$1 AND category_id=$2) OR EXISTS(SELECT 1 FROM expenses.expense_lines WHERE org_id=$1 AND category_id=$2)`, orgID, categoryID).Scan(&inExpenses); err != nil {
+	if err := tx.QueryRowContext(ctx, categoryInUseQuery, orgID, categoryID).Scan(&inExpenses); err != nil {
 		return false, err
 	}
 	if inExpenses {
@@ -141,6 +143,78 @@ func (s *PostgresStore) isCategoryInUseTx(ctx context.Context, tx *sql.Tx, orgID
 		return s.categoryUsage.CategoryInUseTx(ctx, tx, orgID, categoryID)
 	}
 	return false, nil
+}
+
+func (s *PostgresStore) categoryNatureLocked(ctx context.Context, orgID, categoryID uuid.UUID) (bool, error) {
+	if s.categoryUsage == nil {
+		var inExpenses bool
+		if err := s.db.QueryRowContext(ctx, categoryInUseQuery, orgID, categoryID).Scan(&inExpenses); err != nil {
+			return false, err
+		}
+		return inExpenses, nil
+	}
+	tx, err := database.BeginTx(ctx, s.db, nil)
+	if err != nil {
+		return false, err
+	}
+	defer func() { _ = tx.Rollback() }()
+	return s.isCategoryInUseTx(ctx, tx, orgID, categoryID)
+}
+
+func (s *PostgresStore) lockedCategoryIDs(ctx context.Context, orgID uuid.UUID, ids []uuid.UUID) (map[uuid.UUID]bool, error) {
+	locked := make(map[uuid.UUID]bool, len(ids))
+	if len(ids) == 0 {
+		return locked, nil
+	}
+	rows, err := s.db.QueryContext(ctx, `
+		SELECT c.id
+		FROM expenses.expense_categories c
+		WHERE c.org_id = $1
+		  AND (
+			EXISTS(SELECT 1 FROM expenses.expenses e WHERE e.org_id = $1 AND e.category_id = c.id)
+			OR EXISTS(SELECT 1 FROM expenses.expense_lines l WHERE l.org_id = $1 AND l.category_id = c.id)
+		  )`, orgID)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		locked[id] = true
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	if s.categoryUsage != nil {
+		var tx *sql.Tx
+		defer func() {
+			if tx != nil {
+				_ = tx.Rollback()
+			}
+		}()
+		for _, id := range ids {
+			if locked[id] {
+				continue
+			}
+			if tx == nil {
+				tx, err = database.BeginTx(ctx, s.db, nil)
+				if err != nil {
+					return nil, err
+				}
+			}
+			inUse, err := s.categoryUsage.CategoryInUseTx(ctx, tx, orgID, id)
+			if err != nil {
+				return nil, err
+			}
+			if inUse {
+				locked[id] = true
+			}
+		}
+	}
+	return locked, nil
 }
 
 func (s *PostgresStore) isAccountInUseTx(ctx context.Context, tx *sql.Tx, orgID, accountID uuid.UUID) (bool, error) {
@@ -320,41 +394,55 @@ func mapCategoryFields(
 }
 
 func (s *PostgresStore) Categories(ctx context.Context, includeInactive bool) ([]ExpenseCategory, error) {
-	org := nullableOrg(tenancy.MustOrg(ctx))
+	orgID := tenancy.MustOrg(ctx)
+	org := nullableOrg(orgID)
+	var list []ExpenseCategory
+	var ids []uuid.UUID
 	if includeInactive {
 		rows, err := s.queries.ListAllExpenseCategories(ctx, org)
 		if err != nil {
 			return nil, err
 		}
-		list := make([]ExpenseCategory, 0, len(rows))
+		list = make([]ExpenseCategory, 0, len(rows))
+		ids = make([]uuid.UUID, 0, len(rows))
 		for _, row := range rows {
 			cat, err := mapCategoryFields(row.ID, row.ParentID, row.Depth, row.Nature, row.Slug, row.NameFa, row.NameEn, row.StandardCategoryCode, row.FieldToggles, row.SortOrder, row.IsActive)
 			if err != nil {
 				return nil, err
 			}
 			list = append(list, cat)
+			ids = append(ids, row.ID)
 		}
-		return list, nil
-	}
-
-	rows, err := s.queries.ListExpenseCategories(ctx, org)
-	if err != nil {
-		return nil, err
-	}
-	list := make([]ExpenseCategory, 0, len(rows))
-	for _, row := range rows {
-		cat, err := mapCategoryFields(row.ID, row.ParentID, row.Depth, row.Nature, row.Slug, row.NameFa, row.NameEn, row.StandardCategoryCode, row.FieldToggles, row.SortOrder, row.IsActive)
+	} else {
+		rows, err := s.queries.ListExpenseCategories(ctx, org)
 		if err != nil {
 			return nil, err
 		}
-		list = append(list, cat)
+		list = make([]ExpenseCategory, 0, len(rows))
+		ids = make([]uuid.UUID, 0, len(rows))
+		for _, row := range rows {
+			cat, err := mapCategoryFields(row.ID, row.ParentID, row.Depth, row.Nature, row.Slug, row.NameFa, row.NameEn, row.StandardCategoryCode, row.FieldToggles, row.SortOrder, row.IsActive)
+			if err != nil {
+				return nil, err
+			}
+			list = append(list, cat)
+			ids = append(ids, row.ID)
+		}
+	}
+	locked, err := s.lockedCategoryIDs(ctx, orgID, ids)
+	if err != nil {
+		return nil, err
+	}
+	for i, id := range ids {
+		list[i].NatureLocked = locked[id]
 	}
 	return list, nil
 }
 
 func (s *PostgresStore) Category(ctx context.Context, id uuid.UUID) (ExpenseCategory, error) {
+	orgID := tenancy.MustOrg(ctx)
 	row, err := s.queries.GetExpenseCategory(ctx, sqlcgen.GetExpenseCategoryParams{
-		OrgID: nullableOrg(tenancy.MustOrg(ctx)),
+		OrgID: nullableOrg(orgID),
 		ID:    id,
 	})
 	if errors.Is(err, sql.ErrNoRows) {
@@ -363,7 +451,16 @@ func (s *PostgresStore) Category(ctx context.Context, id uuid.UUID) (ExpenseCate
 	if err != nil {
 		return ExpenseCategory{}, err
 	}
-	return mapCategoryFields(row.ID, row.ParentID, row.Depth, row.Nature, row.Slug, row.NameFa, row.NameEn, row.StandardCategoryCode, row.FieldToggles, row.SortOrder, row.IsActive)
+	cat, err := mapCategoryFields(row.ID, row.ParentID, row.Depth, row.Nature, row.Slug, row.NameFa, row.NameEn, row.StandardCategoryCode, row.FieldToggles, row.SortOrder, row.IsActive)
+	if err != nil {
+		return ExpenseCategory{}, err
+	}
+	locked, err := s.categoryNatureLocked(ctx, orgID, id)
+	if err != nil {
+		return ExpenseCategory{}, err
+	}
+	cat.NatureLocked = locked
+	return cat, nil
 }
 
 func (s *PostgresStore) CategoryActive(ctx context.Context, id uuid.UUID) (bool, error) {
@@ -527,10 +624,15 @@ func (s *PostgresStore) UpdateExpenseCategory(ctx context.Context, update Expens
 	if err != nil {
 		return ExpenseCategory{}, err
 	}
+	natureLocked, err := s.isCategoryInUseTx(ctx, tx, org, update.ID)
+	if err != nil {
+		return ExpenseCategory{}, err
+	}
 	beforeCat, err := mapCategoryFields(currentRow.ID, currentRow.ParentID, currentRow.Depth, currentRow.Nature, currentRow.Slug, currentRow.NameFa, currentRow.NameEn, currentRow.StandardCategoryCode, currentRow.FieldToggles, currentRow.SortOrder, currentRow.IsActive)
 	if err != nil {
 		return ExpenseCategory{}, err
 	}
+	beforeCat.NatureLocked = natureLocked
 
 	parentID := currentRow.ParentID
 	depth := currentRow.Depth
@@ -594,11 +696,7 @@ func (s *PostgresStore) UpdateExpenseCategory(ctx context.Context, update Expens
 			return ExpenseCategory{}, ErrExpenseCategoryInvalidNature
 		}
 		if string(*update.Nature) != currentRow.Nature {
-			inUse, err := s.isCategoryInUseTx(ctx, tx, org, update.ID)
-			if err != nil {
-				return ExpenseCategory{}, err
-			}
-			if inUse {
+			if natureLocked {
 				return ExpenseCategory{}, ErrExpenseCategoryNatureLocked
 			}
 			nature = string(*update.Nature)
@@ -695,6 +793,7 @@ func (s *PostgresStore) UpdateExpenseCategory(ctx context.Context, update Expens
 	if err != nil {
 		return ExpenseCategory{}, err
 	}
+	afterCat.NatureLocked = natureLocked
 	beforeJSON, err := json.Marshal(beforeCat)
 	if err != nil {
 		return ExpenseCategory{}, err
