@@ -128,21 +128,54 @@ describe("entry permission gates", () => {
     };
     assert.equal(canVoidEntry(full, partlyPaid), false);
 
-    // History and restore only apply to `out` entries (API excludes `in` and `transfer`).
+    // History is readable for out, in, and transfer entries; restore applies to posted out, in, and transfer.
     assert.equal(
       canReadEntryHistory(full, { type: "out", recordStatus: "posted" }),
       true,
     );
     assert.equal(
       canReadEntryHistory(full, { type: "in", recordStatus: "posted" }),
-      false,
+      true,
     );
     assert.equal(
       canReadEntryHistory(full, { type: "transfer", recordStatus: "posted" }),
+      true,
+    );
+    assert.equal(
+      canReadEntryHistory(new Set(["finance.entries.read"]), {
+        type: "in",
+        recordStatus: "posted",
+      }),
       false,
     );
     assert.equal(
+      canRestoreEntryHistory(full, { type: "out", recordStatus: "posted" }),
+      true,
+    );
+    assert.equal(
       canRestoreEntryHistory(full, { type: "in", recordStatus: "posted" }),
+      true,
+    );
+    assert.equal(
+      canRestoreEntryHistory(full, {
+        type: "transfer",
+        recordStatus: "posted",
+      }),
+      true,
+    );
+    assert.equal(
+      canRestoreEntryHistory(full, {
+        type: "in",
+        recordStatus: "posted",
+        allowedActions: [],
+      }),
+      false,
+    );
+    assert.equal(
+      canRestoreEntryHistory(full, {
+        type: "opening",
+        recordStatus: "posted",
+      }),
       false,
     );
   });

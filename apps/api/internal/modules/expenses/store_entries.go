@@ -278,15 +278,21 @@ func (s *PostgresStore) InsertEntry(ctx context.Context, in EntryInsert) error {
 	}
 	queries := sqlcgen.New(tx)
 	if in.ObjectKey != nil && in.OriginalFilename != nil && in.MediaType != nil && in.FileSize != nil {
+		attKind := in.AttachmentKind
+		if attKind == "" {
+			attKind = AttachmentKindReceipt
+		}
 		if _, err := insertAttachmentTx(ctx, queries, orgID, AttachmentInsert{
 			ID:               uuid.New(),
 			OwnerType:        AttachmentOwnerEntry,
 			OwnerID:          in.ID,
-			Kind:             AttachmentKindReceipt,
+			Kind:             attKind,
+			Caption:          in.AttachmentCaption,
 			ObjectKey:        *in.ObjectKey,
 			OriginalFilename: *in.OriginalFilename,
 			MediaType:        *in.MediaType,
 			SizeBytes:        *in.FileSize,
+			SHA256:           in.SHA256,
 			Position:         0,
 			CreatedBySubject: in.UploaderSubject,
 		}); err != nil {

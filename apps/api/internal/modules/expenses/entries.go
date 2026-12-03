@@ -134,6 +134,9 @@ type EntryInsert struct {
 	MediaType           *string
 	FileSize            *int64
 	ObjectKey           *string
+	SHA256              *string
+	AttachmentKind      string
+	AttachmentCaption   *string
 	Extras              map[string]any
 	Lines               []ExpenseLine
 	Allocations         []EntryAllocation
@@ -282,32 +285,118 @@ func (h Handler) getEntry(c fiber.Ctx) error {
 	return c.JSON(maskEntryForCaller(c, h.populateEntryAllowedActions(c, item)))
 }
 
-func (h Handler) createEntry(c fiber.Ctx) error {
-	var request struct {
-		Type                string                   `json:"type"`
-		Title               *string                  `json:"title"`
-		CategoryID          string                   `json:"category_id"`
-		Amount              string                   `json:"amount"`
-		Quantity            *string                  `json:"quantity"`
-		QuantityUnit        *string                  `json:"quantity_unit"`
-		Notes               *string                  `json:"notes"`
-		OccurredAt          *string                  `json:"occurred_at"`
-		PeriodFrom          *string                  `json:"period_from"`
-		PeriodTo            *string                  `json:"period_to"`
-		DueOn               *string                  `json:"due_on"`
-		AccountID           *string                  `json:"account_id"`
-		MoneyAccountID      *string                  `json:"money_account_id"`
-		ProviderID          *string                  `json:"provider_id"`
-		CounterpartyPartyID *string                  `json:"counterparty_party_id"`
-		PersonPartyID       *string                  `json:"person_party_id"`
-		SiteID              *string                  `json:"site_id"`
-		Extras              json.RawMessage          `json:"extras"`
-		Lines               json.RawMessage          `json:"lines"`
-		Allocations         json.RawMessage          `json:"allocations"`
-		Payment             *immediatePaymentRequest `json:"payment"`
+type createEntryRequest struct {
+	Type                string                   `json:"type"`
+	Title               *string                  `json:"title"`
+	CategoryID          string                   `json:"category_id"`
+	Amount              string                   `json:"amount"`
+	Quantity            *string                  `json:"quantity"`
+	QuantityUnit        *string                  `json:"quantity_unit"`
+	Notes               *string                  `json:"notes"`
+	OccurredAt          *string                  `json:"occurred_at"`
+	PeriodFrom          *string                  `json:"period_from"`
+	PeriodTo            *string                  `json:"period_to"`
+	DueOn               *string                  `json:"due_on"`
+	AccountID           *string                  `json:"account_id"`
+	MoneyAccountID      *string                  `json:"money_account_id"`
+	ProviderID          *string                  `json:"provider_id"`
+	CounterpartyPartyID *string                  `json:"counterparty_party_id"`
+	PersonPartyID       *string                  `json:"person_party_id"`
+	SiteID              *string                  `json:"site_id"`
+	Extras              json.RawMessage          `json:"extras"`
+	Lines               json.RawMessage          `json:"lines"`
+	Allocations         json.RawMessage          `json:"allocations"`
+	Payment             *immediatePaymentRequest `json:"payment"`
+}
+
+func (h Handler) parseCreateEntryPayload(c fiber.Ctx) (createEntryRequest, *parsedAttachmentUpload, error) {
+	var request createEntryRequest
+	if !isMultipartRequest(c) {
+		if err := c.Bind().Body(&request); err != nil {
+			return request, nil, apierr.New(fiber.StatusBadRequest, apierr.InvalidBody, "invalid entry body")
+		}
+		return request, nil, nil
 	}
-	if err := c.Bind().Body(&request); err != nil {
-		return apierr.New(fiber.StatusBadRequest, apierr.InvalidBody, "invalid entry body")
+
+	var attachment *parsedAttachmentUpload
+	if fileHeader, formErr := c.FormFile("file"); formErr == nil && fileHeader != nil {
+		upload, err := h.parseAttachmentUpload(c)
+		if err != nil {
+			return request, nil, err
+		}
+		attachment = &upload
+	}
+
+	form, err := c.MultipartForm()
+	if err != nil {
+		return request, nil, apierr.New(fiber.StatusBadRequest, apierr.InvalidBody, "invalid multipart form")
+	}
+	field := func(name string) (string, bool) {
+		if form == nil {
+			return "", false
+		}
+		vals, ok := form.Value[name]
+		if !ok || len(vals) == 0 {
+			return "", false
+		}
+		return vals[0], true
+	}
+	optStr := func(name string) *string {
+		v, ok := field(name)
+		if !ok {
+			return nil
+		}
+		return &v
+	}
+	if v, ok := field("type"); ok {
+		request.Type = v
+	}
+	if v, ok := field("category_id"); ok {
+		request.CategoryID = v
+	}
+	if v, ok := field("amount"); ok {
+		request.Amount = v
+	}
+	request.Title = optStr("title")
+	request.Quantity = optStr("quantity")
+	request.QuantityUnit = optStr("quantity_unit")
+	request.Notes = optStr("notes")
+	request.OccurredAt = optStr("occurred_at")
+	request.PeriodFrom = optStr("period_from")
+	request.PeriodTo = optStr("period_to")
+	request.DueOn = optStr("due_on")
+	request.AccountID = optStr("account_id")
+	request.MoneyAccountID = optStr("money_account_id")
+	request.ProviderID = optStr("provider_id")
+	request.CounterpartyPartyID = optStr("counterparty_party_id")
+	request.PersonPartyID = optStr("person_party_id")
+	request.SiteID = optStr("site_id")
+	if v, ok := field("extras"); ok && strings.TrimSpace(v) != "" {
+		request.Extras = json.RawMessage(v)
+	}
+	if v, ok := field("lines"); ok && strings.TrimSpace(v) != "" {
+		request.Lines = json.RawMessage(v)
+	}
+	if v, ok := field("allocations"); ok && strings.TrimSpace(v) != "" {
+		request.Allocations = json.RawMessage(v)
+	}
+	if v, ok := field("payment"); ok {
+		trimmed := strings.TrimSpace(v)
+		if trimmed != "" && trimmed != "null" {
+			var pay immediatePaymentRequest
+			if err := json.Unmarshal([]byte(trimmed), &pay); err != nil {
+				return request, nil, apierr.New(fiber.StatusBadRequest, apierr.InvalidBody, "invalid payment body")
+			}
+			request.Payment = &pay
+		}
+	}
+	return request, attachment, nil
+}
+
+func (h Handler) createEntry(c fiber.Ctx) error {
+	request, attachment, err := h.parseCreateEntryPayload(c)
+	if err != nil {
+		return err
 	}
 	entryType := strings.TrimSpace(request.Type)
 	if entryType == EntryTypeTransfer {
@@ -423,7 +512,7 @@ func (h Handler) createEntry(c fiber.Ctx) error {
 		Person:       personID != nil,
 		Site:         siteID != nil,
 		ItemLines:    len(lines) > 0,
-		Attachment:   false,
+		Attachment:   attachment != nil,
 		Period:       periodFrom != nil || periodTo != nil,
 	}); err != nil {
 		return coreFieldToggleError(err)
@@ -440,6 +529,28 @@ func (h Handler) createEntry(c fiber.Ctx) error {
 			return respondAmountLimit(c, err)
 		}
 	}
+
+	var (
+		storedKey, origFilename, attMediaType, sha256Sum, attCaption *string
+		fileSize                                                     *int64
+		attKind                                                      string
+	)
+	if attachment != nil {
+		key, cleanName, mType, size, uploadErr := h.uploadDraftFile(c.Context(), attachment.filename, attachment.mediaType, attachment.contents)
+		if uploadErr != nil {
+			return draftStoreError(c, uploadErr, "unable to check storage limit")
+		}
+		sum := attachment.sha256
+		storedKey, origFilename, attMediaType, fileSize, sha256Sum = &key, &cleanName, &mType, &size, &sum
+		attKind = attachment.kind
+		attCaption = attachment.caption
+	}
+	persisted := false
+	defer func() {
+		if !persisted {
+			h.deleteObjectBestEffort(c.Context(), storedKey)
+		}
+	}()
 
 	entryID := uuid.New()
 	if err := h.Store.InsertEntry(c.Context(), EntryInsert{
@@ -462,6 +573,13 @@ func (h Handler) createEntry(c fiber.Ctx) error {
 		PersonPartyID:       personID,
 		SiteID:              siteID,
 		UploaderSubject:     identity.Subject(c),
+		OriginalFilename:    origFilename,
+		MediaType:           attMediaType,
+		FileSize:            fileSize,
+		ObjectKey:           storedKey,
+		SHA256:              sha256Sum,
+		AttachmentKind:      attKind,
+		AttachmentCaption:   attCaption,
 		Extras:              extras,
 		Lines:               lines,
 		Allocations:         allocs,
@@ -473,6 +591,7 @@ func (h Handler) createEntry(c fiber.Ctx) error {
 		}
 		return paymentError(err, "unable to save entry")
 	}
+	persisted = true
 	created, err := h.Store.Entry(c.Context(), entryID.String())
 	if err != nil {
 		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to load created entry")
@@ -802,15 +921,23 @@ func (h Handler) updateEntry(c fiber.Ctx) error {
 	setAccount := len(request.MoneyAccountID) > 0 || len(request.AccountID) > 0
 	var accountID *uuid.UUID
 	if setAccount {
+		isMoneyAcc := len(request.MoneyAccountID) > 0
 		rawMsg := request.MoneyAccountID
-		if len(rawMsg) == 0 {
+		if !isMoneyAcc {
 			rawMsg = request.AccountID
 		}
 		raw, err := optionalJSONString(rawMsg)
 		if err != nil {
 			return apierr.New(fiber.StatusBadRequest, apierr.ExpenseInvalidAccountID, "account_id must be a UUID or null")
 		}
-		if accountID, err = h.activeAccount(c, raw); err != nil {
+		if isMoneyAcc && strings.TrimSpace(raw) != "" {
+			acc, accErr := h.requireActiveMoneyAccountForEntry(c, raw)
+			if accErr != nil {
+				return accErr
+			}
+			parsedAcc, _ := uuid.Parse(acc.ID)
+			accountID = &parsedAcc
+		} else if accountID, err = h.activeAccount(c, raw); err != nil {
 			return err
 		}
 	}

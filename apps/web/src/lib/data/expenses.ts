@@ -887,7 +887,7 @@ export function useOverrideEntryValuation() {
   });
 }
 
-/** Restores a expense to an earlier revision; the restore appends a new revision. */
+/** Restores an entry to an earlier revision; the restore appends a new revision. */
 export function useRestoreExpenseRevision() {
   const client = useQueryClient();
   return useMutation({
@@ -900,10 +900,13 @@ export function useRestoreExpenseRevision() {
       revision: number;
       expectedVersion: number;
     }) =>
-      opsApi.restoreExpenseRevision(id, revision, {
+      opsApi.restoreEntryRevision(id, revision, {
         expected_version: expectedVersion,
       }),
-    onSuccess: (_expense, { id }) => invalidateExpenseRecord(client, id),
+    onSuccess: (_entry, { id }) => {
+      invalidateExpenseRecord(client, id);
+      void client.invalidateQueries({ queryKey: ["money-accounts"] });
+    },
     onError: (_error, { id }) => invalidateExpenseRecord(client, id),
   });
 }
@@ -917,7 +920,7 @@ export function useExpenseRevisions(id: ExpenseId | undefined, enabled = true) {
     queryKey: expenseKeys.revisions(id ?? asExpenseId("")),
     queryFn: ({ pageParam }) => {
       if (!id) throw new Error("useExpenseRevisions requires a expense id");
-      return opsApi.listExpenseRevisions(id, {
+      return opsApi.listEntryRevisions(id, {
         page: pageParam,
         page_size: EXPENSE_REVISION_PAGE_SIZE,
       });
@@ -939,7 +942,7 @@ export function useExpenseRevision(
     queryKey: expenseKeys.revision(id ?? asExpenseId(""), revision),
     queryFn: () => {
       if (!id) throw new Error("useExpenseRevision requires a expense id");
-      return opsApi.getExpenseRevision(id, revision);
+      return opsApi.getEntryRevision(id, revision);
     },
     enabled: Boolean(id) && enabled,
   });

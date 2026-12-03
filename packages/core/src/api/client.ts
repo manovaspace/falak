@@ -170,6 +170,7 @@ import {
   getCurrentAccount,
   getDashboardSummary,
   getEntry,
+  getEntryRevision,
   getExpense,
   getExpenseDraft,
   getExpenseRevision,
@@ -188,6 +189,7 @@ import {
   listCategories,
   listCurrentAccounts,
   listEntries,
+  listEntryRevisions,
   listEntryValuations,
   listExpenseCategories,
   listExpenseDrafts,
@@ -223,6 +225,7 @@ import {
   removePartyRole,
   replacePartyPaymentDetail,
   requestModule,
+  restoreEntryRevision,
   restoreExpenseRevision,
   revokeMemberInvite,
   revokeSessions,
@@ -647,6 +650,38 @@ export class OpsApiClient {
   /** Void a posted money entry (transfers also require `finance.transfers.record`). */
   voidEntry(id: string, body: EntryVoidRequest): Promise<Entry> {
     return this.read(voidEntry({ client: this.sdkClient, path: { id }, body }));
+  }
+
+  /** One newest-first page of an entry's revisions, without details or snapshots (needs finance.history.read). */
+  listEntryRevisions(
+    id: string,
+    query?: { page?: number; page_size?: number },
+  ): Promise<ExpenseRevisionPage> {
+    return this.read(
+      listEntryRevisions({ client: this.sdkClient, path: { id }, query }),
+    );
+  }
+
+  /** One entry revision with its details and editable snapshot (needs finance.history.read). */
+  getEntryRevision(id: string, revision: number): Promise<ExpenseRevision> {
+    return this.read(
+      getEntryRevision({ client: this.sdkClient, path: { id, revision } }),
+    );
+  }
+
+  /** Restores an entry (`out`, `in`, or `transfer`) to an earlier revision; appends a restored revision (needs finance.history.restore). */
+  restoreEntryRevision(
+    id: string,
+    revision: number,
+    body: RestoreExpenseRevisionInput,
+  ): Promise<Entry> {
+    return this.read(
+      restoreEntryRevision({
+        client: this.sdkClient,
+        path: { id, revision },
+        body,
+      }),
+    );
   }
 
   /** Upload one captioned attachment to a posted entry. */

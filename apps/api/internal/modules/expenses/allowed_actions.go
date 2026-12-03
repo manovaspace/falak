@@ -342,7 +342,14 @@ func entryCanAttach(e *actionEvaluator, item Entry) bool {
 }
 
 func entryCanRestore(e *actionEvaluator, item Entry) bool {
-	if item.RecordStatus == "void" || item.Type != EntryTypeOut || e.isPeriodClosed(item.OccurredAt) {
+	if item.RecordStatus == "void" || e.isPeriodClosed(item.OccurredAt) {
+		return false
+	}
+	if item.Type == EntryTypeTransfer {
+		return e.hasSitePerm(identity.PermFinanceHistoryRestore, item.fromAccountSiteID) &&
+			e.hasSitePerm(identity.PermFinanceHistoryRestore, item.toAccountSiteID)
+	}
+	if item.Type != EntryTypeOut && item.Type != EntryTypeIn {
 		return false
 	}
 	return e.hasSitePerm(identity.PermFinanceHistoryRestore, item.SiteID)

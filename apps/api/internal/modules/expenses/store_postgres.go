@@ -1103,6 +1103,16 @@ func (s *PostgresStore) applyExpenseUpdate(ctx context.Context, tx *sql.Tx, orgI
 	}); err != nil {
 		return false, err
 	}
+	if err := s.trySelfCloseReconciliationsForEntryTx(ctx, tx, orgID, beforeState, int64(result.Version), update.Actor); err != nil {
+		return false, err
+	}
+	if afterState, loadErr := loadEntryStateTx(ctx, tx, orgID, update.ID); loadErr == nil {
+		if err := s.trySelfCloseReconciliationsForEntryTx(ctx, tx, orgID, afterState, int64(result.Version), update.Actor); err != nil {
+			return false, err
+		}
+	} else {
+		return false, loadErr
+	}
 	return true, nil
 }
 
@@ -1204,19 +1214,27 @@ func (s *PostgresStore) writeExpenseUpdate(ctx context.Context, tx *sql.Tx, orgI
 	if update.QuantityUnit != nil {
 		unit = *update.QuantityUnit
 	}
-	args := []any{update.ID, update.Title, update.CategoryID, update.EnteredAmount, update.AmountMinorUnits, quantity, unit, update.Notes, update.PurchaseAt}
+	args := []any{update.ID, update.Title, update.EnteredAmount, update.AmountMinorUnits, quantity, unit, update.Notes, update.PurchaseAt}
 	optionalSetClause := ""
+	if !update.IsTransfer && update.CategoryID != "" {
+		args = append(args, update.CategoryID)
+		optionalSetClause += fmt.Sprintf(",category_id=$%d", len(args))
+	}
 	if update.SetDueOn {
 		var dueOn any
 		if update.DueOn != nil {
 			dueOn = *update.DueOn
 		}
 		args = append(args, dueOn)
-		optionalSetClause = fmt.Sprintf(",due_on=$%d", len(args))
+		optionalSetClause += fmt.Sprintf(",due_on=$%d", len(args))
 	}
 	if update.SetAccount {
 		args = append(args, optionalUUIDArg(update.AccountID))
 		optionalSetClause += fmt.Sprintf(",account_id=$%d", len(args))
+	}
+	if update.SetToAccount {
+		args = append(args, optionalUUIDArg(update.ToMoneyAccountID))
+		optionalSetClause += fmt.Sprintf(",to_money_account_id=$%d", len(args))
 	}
 	if update.SetProviderID {
 		args = append(args, optionalUUIDArg(update.ProviderID))
@@ -1247,7 +1265,7 @@ func (s *PostgresStore) writeExpenseUpdate(ctx context.Context, tx *sql.Tx, orgI
 		optionalSetClause += fmt.Sprintf(",site_id=$%d", len(args))
 	}
 	args = append(args, orgID)
-	updateSQL := `UPDATE expenses.expenses SET title=$2,category_id=$3,entered_amount=$4,amount_minor_units=$5,quantity=$6,quantity_unit=$7,notes=$8,purchase_at=$9` + optionalSetClause + `,updated_at=now() WHERE id=$1 AND org_id=` + fmt.Sprintf("$%d", len(args))
+	updateSQL := `UPDATE expenses.expenses SET title=$2,entered_amount=$3,amount_minor_units=$4,quantity=$5,quantity_unit=$6,notes=$7,purchase_at=$8` + optionalSetClause + `,updated_at=now() WHERE id=$1 AND org_id=` + fmt.Sprintf("$%d", len(args))
 	if _, err := tx.ExecContext(ctx, updateSQL, args...); err != nil {
 		return err
 	}
