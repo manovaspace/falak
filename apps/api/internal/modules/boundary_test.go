@@ -40,6 +40,8 @@ var expensesTables = []string{
 	"expenses.org_valuation_units",
 	"expenses.valuations",
 	"expenses.reconciliations",
+	"expenses.cheques",
+	"expenses.cheque_events",
 	"expenses.links",
 	"expenses.processed_events",
 }

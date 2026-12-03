@@ -212,6 +212,20 @@ func (h Handler) RegisterRoutes(api fiber.Router) {
 	currentAccountsRead := h.Auth.MiddlewareAnyScopedAcrossSites(nil, identity.PermFinanceEntriesRead)
 	api.Get("/current-accounts", currentAccountsRead, h.listCurrentAccounts)
 	api.Get("/current-accounts/:partyId", currentAccountsRead, h.getCurrentAccount)
+
+	// Payment cheque register and lifecycle events (M4 slice 1, #602).
+	chequesRead := h.Auth.MiddlewareAnyScopedAcrossSites(nil, identity.PermFinanceChequesRead)
+	chequesWrite := h.Auth.MiddlewareAnyScopedAcrossSites(nil, identity.PermFinanceChequesWrite)
+	chequesTransition := h.Auth.MiddlewareAnyScopedAcrossSites(nil,
+		identity.PermFinanceChequesWrite,
+		identity.PermFinanceChequesSettle,
+		identity.PermFinanceChequesCancel,
+	)
+	api.Post("/cheques", chequesWrite, h.createCheque)
+	api.Get("/cheques", chequesRead, h.listCheques)
+	api.Get("/cheques/:id", chequesRead, h.getCheque)
+	api.Post("/cheques/:id/transitions", chequesTransition, h.transitionCheque)
+	api.Get("/cheques/:id/events", chequesRead, h.listChequeEvents)
 	api.Get("/providers", read, h.listProviders)
 	api.Post("/providers", h.Auth.Middleware(identity.PermFinanceEntriesWrite), h.createProvider)
 	api.Get("/providers/:id", read, h.getProvider)

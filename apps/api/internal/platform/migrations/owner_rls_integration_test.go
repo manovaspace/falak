@@ -542,6 +542,8 @@ func TestMigrationsAfter57RunAsNonSuperuserOwnerWithoutBypassRLS(t *testing.T) {
 		"expenses.org_valuation_units",
 		"expenses.valuations",
 		"expenses.reconciliations",
+		"expenses.cheques",
+		"expenses.cheque_events",
 		"parties.parties",
 		"parties.party_roles",
 		"parties.party_payment_details",
