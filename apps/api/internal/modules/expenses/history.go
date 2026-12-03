@@ -251,15 +251,44 @@ func snapshotFromMap(values map[string]any) (expenseSnapshot, error) {
 // Every editable field is set, including the nullable ones, so applying it does
 // not depend on the expense's current state.
 func updateFromSnapshot(snapshot expenseSnapshot) (ExpenseUpdate, error) {
-	categoryID, err := uuid.Parse(snapshot.CategoryID)
-	if err != nil {
-		return ExpenseUpdate{}, err
-	}
 	minor, err := toMinorUnits(snapshot.Amount)
 	if err != nil {
 		return ExpenseUpdate{}, err
 	}
 	purchaseAt, err := time.Parse(time.RFC3339Nano, snapshot.PurchaseAt)
+	if err != nil {
+		return ExpenseUpdate{}, err
+	}
+	if snapshot.Type == EntryTypeTransfer {
+		update := ExpenseUpdate{
+			IsTransfer:       true,
+			Title:            snapshot.Title,
+			EnteredAmount:    snapshot.Amount,
+			AmountMinorUnits: minor,
+			Notes:            snapshot.Notes,
+			PurchaseAt:       purchaseAt.UTC(),
+			SetAccount:       true,
+			SetToAccount:     true,
+			SetExtras:        true,
+			Extras:           snapshot.Extras,
+		}
+		if snapshot.AccountID != nil {
+			account, err := uuid.Parse(*snapshot.AccountID)
+			if err != nil {
+				return ExpenseUpdate{}, err
+			}
+			update.AccountID = &account
+		}
+		if snapshot.ToMoneyAccountID != nil {
+			toAccount, err := uuid.Parse(*snapshot.ToMoneyAccountID)
+			if err != nil {
+				return ExpenseUpdate{}, err
+			}
+			update.ToMoneyAccountID = &toAccount
+		}
+		return update, nil
+	}
+	categoryID, err := uuid.Parse(snapshot.CategoryID)
 	if err != nil {
 		return ExpenseUpdate{}, err
 	}
@@ -493,11 +522,11 @@ func (s *PostgresStore) Revision(ctx context.Context, expenseID string, revision
 	if total != 0 || revision != 1 {
 		return Revision{}, ErrRevisionNotFound
 	}
-	current, _, err := loadExpense(ctx, s.db, id.String())
+	current, err := s.Entry(ctx, id.String())
 	if err != nil {
 		return Revision{}, err
 	}
-	snapshot, err := snapshotOf(current).asMap()
+	snapshot, err := snapshotOfEntry(current).asMap()
 	if err != nil {
 		return Revision{}, err
 	}
@@ -532,13 +561,13 @@ func (s *PostgresStore) RestoreRevision(ctx context.Context, input RestoreInput)
 	return tx.Commit()
 }
 
-// expenseBaseline returns who created the expense and when, the source of the
-// synthesized revision. A expense that does not exist in the organization is
+// expenseBaseline returns who created the entry and when, the source of the
+// synthesized revision. An entry that does not exist in the organization is
 // ErrExpenseNotFound.
 func (s *PostgresStore) expenseBaseline(ctx context.Context, orgID, expenseID uuid.UUID) (string, time.Time, error) {
 	var uploader string
 	var createdAt time.Time
-	err := s.db.QueryRowContext(ctx, `SELECT uploader_subject,created_at FROM expenses.expenses WHERE org_id=$1 AND id=$2 AND record_status IN ('posted','void') AND type='out'`, orgID, expenseID).Scan(&uploader, &createdAt)
+	err := s.db.QueryRowContext(ctx, `SELECT uploader_subject,created_at FROM expenses.expenses WHERE org_id=$1 AND id=$2 AND record_status IN ('posted','void')`, orgID, expenseID).Scan(&uploader, &createdAt)
 	if errors.Is(err, sql.ErrNoRows) {
 		return "", time.Time{}, ErrExpenseNotFound
 	}
@@ -707,6 +736,10 @@ func mapSignalsPayroll(m map[string]any) bool {
 
 func isPayrollExpense(item Expense) bool {
 	return isPayrollSourceAndExtras(item.sourceModule, item.Extras)
+}
+
+func isPayrollEntry(item Entry) bool {
+	return isPayrollSourceAndExtras(derefString(item.SourceModule), item.Extras)
 }
 
 func isPayrollRevision(item Revision, expenseIsPayroll bool) bool {

@@ -8,6 +8,7 @@ import {
   useFinanceAccounts,
 } from "../../lib/data/finance-accounts";
 import { useSiteOptions } from "../../lib/data/iam";
+import { useMoneyAccounts } from "../../lib/data/money-accounts";
 import { useProviders } from "../../lib/data/providers";
 import { useI18n } from "../../lib/i18n";
 import type { Expense } from "../../lib/store";
@@ -26,6 +27,7 @@ export function useExpenseHistoryContext(expense: Expense): HistoryCopyContext {
   const permissions = usePermissions();
   const categories = useExpenseCategories();
   const accounts = useFinanceAccounts({ includeInactive: true });
+  const moneyAccounts = useMoneyAccounts({ includeInactive: true });
   const providers = useProviders({ includeInactive: true });
   const { sites } = useSiteOptions(permissions.has("structure.sites.read"));
 
@@ -40,12 +42,30 @@ export function useExpenseHistoryContext(expense: Expense): HistoryCopyContext {
           label: locale === "fa" ? cat.name_fa : cat.name_en,
         })),
         accounts: [
+          ...(moneyAccounts.data ?? []).map((row) => ({
+            id: row.id,
+            label: row.label,
+          })),
           ...(accounts.data ?? []).map((row) => ({
             id: row.id,
             label: financeAccountLabel(row),
           })),
-          ...(expense.accountId && expense.accountName
-            ? [{ id: expense.accountId, label: expense.accountName }]
+          ...(expense.accountId &&
+          (expense.moneyAccountName ?? expense.accountName)
+            ? [
+                {
+                  id: expense.accountId,
+                  label: expense.moneyAccountName ?? expense.accountName ?? "",
+                },
+              ]
+            : []),
+          ...(expense.toMoneyAccountId && expense.toMoneyAccountName
+            ? [
+                {
+                  id: expense.toMoneyAccountId,
+                  label: expense.toMoneyAccountName,
+                },
+              ]
             : []),
         ],
         providers: [
@@ -66,6 +86,7 @@ export function useExpenseHistoryContext(expense: Expense): HistoryCopyContext {
       localizeDigits,
       categories.data,
       accounts.data,
+      moneyAccounts.data,
       providers.data,
       sites,
       expense,

@@ -12,6 +12,8 @@ import (
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
+	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -1543,4 +1545,339 @@ func TestEntryPatchRoute(t *testing.T) {
 	if patched.Title == nil || *patched.Title != "After patch" || patched.Version != 2 {
 		t.Fatalf("patched = %+v, want title='After patch' version=2", patched)
 	}
+}
+
+func (e *entryTestEnv) reqMultipart(t *testing.T, who, method, path string, fields map[string]string, fileField, filename string, payload []byte) *http.Response {
+	t.Helper()
+	var buf bytes.Buffer
+	mw := multipart.NewWriter(&buf)
+	for k, v := range fields {
+		if err := mw.WriteField(k, v); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if fileField != "" && filename != "" {
+		fw, err := mw.CreateFormFile(fileField, filename)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := fw.Write(payload); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := mw.Close(); err != nil {
+		t.Fatal(err)
+	}
+	return e.req(t, who, method, path, buf.String(), mw.FormDataContentType())
+}
+
+func TestEntryRevisionsAndRestoreForOutInAndTransfer(t *testing.T) {
+	env := newEntryTestEnv(t)
+
+	cashSiteA := createTestMoneyAccount(t, env, KindCashBox, "صندوق تاریخچه الف", &env.siteA, nil)
+	posSiteA := createTestMoneyAccount(t, env, KindPOSTerminal, "کارتخوان تاریخچه الف", &env.siteA, nil)
+	cashSiteB := createTestMoneyAccount(t, env, KindCashBox, "صندوق تاریخچه ب", &env.siteB, nil)
+
+	salesCat := createTestCategory(t, env, "History Sales", NatureSales, DefaultCoreFieldToggles())
+	cogsCat := createTestCategory(t, env, "History COGS", NatureCostOfSales, DefaultCoreFieldToggles())
+
+	readRevPage := func(who, entryID string) pagination.Result[Revision] {
+		t.Helper()
+		res := env.req(t, who, http.MethodGet, "/api/v1/entries/"+entryID+"/revisions", "", "")
+		if res.StatusCode != http.StatusOK {
+			raw, _ := io.ReadAll(res.Body)
+			_ = res.Body.Close()
+			t.Fatalf("GET /entries/%s/revisions = %d, body = %s", entryID, res.StatusCode, raw)
+		}
+		var page pagination.Result[Revision]
+		if err := json.NewDecoder(res.Body).Decode(&page); err != nil {
+			t.Fatal(err)
+		}
+		_ = res.Body.Close()
+		return page
+	}
+
+	readRevDetail := func(who, entryID string, rev int) Revision {
+		t.Helper()
+		path := "/api/v1/entries/" + entryID + "/revisions/" + strconv.Itoa(rev)
+		res := env.req(t, who, http.MethodGet, path, "", "")
+		if res.StatusCode != http.StatusOK {
+			raw, _ := io.ReadAll(res.Body)
+			_ = res.Body.Close()
+			t.Fatalf("GET %s = %d, body = %s", path, res.StatusCode, raw)
+		}
+		var out Revision
+		if err := json.NewDecoder(res.Body).Decode(&out); err != nil {
+			t.Fatal(err)
+		}
+		_ = res.Body.Close()
+		return out
+	}
+
+	restoreRev := func(who, entryID string, rev, expectedVersion int) Entry {
+		t.Helper()
+		path := "/api/v1/entries/" + entryID + "/revisions/" + strconv.Itoa(rev) + "/restore"
+		res := env.reqJSON(t, who, http.MethodPost, path, map[string]any{
+			"expected_version": expectedVersion,
+		})
+		if res.StatusCode != http.StatusOK {
+			raw, _ := io.ReadAll(res.Body)
+			_ = res.Body.Close()
+			t.Fatalf("POST %s = %d, body = %s", path, res.StatusCode, raw)
+		}
+		var out Entry
+		if err := json.NewDecoder(res.Body).Decode(&out); err != nil {
+			t.Fatal(err)
+		}
+		_ = res.Body.Close()
+		return out
+	}
+
+	// 1. Out entry via /api/v1/entries/:id/revisions (and /expenses/:id/revisions alias).
+	outCreate := env.reqJSON(t, "admin", http.MethodPost, "/api/v1/entries", map[string]any{
+		"type":             "out",
+		"category_id":      cogsCat.ID,
+		"amount":           "50000",
+		"title":            "out v1",
+		"money_account_id": cashSiteA.ID,
+		"site_id":          env.siteA.String(),
+	})
+	if outCreate.StatusCode != http.StatusCreated {
+		raw, _ := io.ReadAll(outCreate.Body)
+		_ = outCreate.Body.Close()
+		t.Fatalf("create out entry = %d, body = %s", outCreate.StatusCode, raw)
+	}
+	var outEntry Entry
+	_ = json.NewDecoder(outCreate.Body).Decode(&outEntry)
+	_ = outCreate.Body.Close()
+
+	outEdit := env.reqJSON(t, "admin", http.MethodPut, "/api/v1/entries/"+outEntry.ID, map[string]any{
+		"expected_version": 1,
+		"title":            "out v2",
+		"amount":           "75000",
+	})
+	if outEdit.StatusCode != http.StatusOK {
+		t.Fatalf("edit out entry = %d", outEdit.StatusCode)
+	}
+	_ = outEdit.Body.Close()
+
+	outPage := readRevPage("admin", outEntry.ID)
+	if outPage.Total != 2 || len(outPage.Items) != 2 || outPage.Items[0].Revision != 2 {
+		t.Fatalf("out revisions = %+v", outPage)
+	}
+	outRestored := restoreRev("accountant", outEntry.ID, 1, 2)
+	if outRestored.Version != 3 || outRestored.Title == nil || *outRestored.Title != "out v1" || trimToman(outRestored.EnteredAmount) != "50000" {
+		t.Fatalf("restored out entry = %+v", outRestored)
+	}
+	outRev3 := readRevDetail("admin", outEntry.ID, 3)
+	if outRev3.Action != "restored" || outRev3.RestoredFrom == nil || *outRev3.RestoredFrom != 1 {
+		t.Fatalf("out rev 3 = %+v", outRev3)
+	}
+	// Legacy /expenses/:id/revisions alias works for out entries.
+	legacyOut := env.req(t, "admin", http.MethodGet, "/api/v1/expenses/"+outEntry.ID+"/revisions", "", "")
+	_ = legacyOut.Body.Close()
+	if legacyOut.StatusCode != http.StatusOK {
+		t.Fatalf("legacy GET /expenses/%s/revisions = %d, want 200", outEntry.ID, legacyOut.StatusCode)
+	}
+
+	// 2. In entry revisions and restore.
+	inCreate := env.reqJSON(t, "admin", http.MethodPost, "/api/v1/entries", map[string]any{
+		"type":             "in",
+		"category_id":      salesCat.ID,
+		"amount":           "120000",
+		"title":            "daily sales v1",
+		"notes":            "shift 1",
+		"money_account_id": posSiteA.ID,
+		"site_id":          env.siteA.String(),
+	})
+	if inCreate.StatusCode != http.StatusCreated {
+		raw, _ := io.ReadAll(inCreate.Body)
+		_ = inCreate.Body.Close()
+		t.Fatalf("create in entry = %d, body = %s", inCreate.StatusCode, raw)
+	}
+	var inEntry Entry
+	_ = json.NewDecoder(inCreate.Body).Decode(&inEntry)
+	_ = inCreate.Body.Close()
+	if !slices.Contains(inEntry.AllowedActions, ActionRestore) {
+		t.Fatalf("in entry allowed_actions = %v, want %q included", inEntry.AllowedActions, ActionRestore)
+	}
+
+	inEdit := env.reqJSON(t, "admin", http.MethodPut, "/api/v1/entries/"+inEntry.ID, map[string]any{
+		"expected_version": 1,
+		"title":            "daily sales v2",
+		"amount":           "150000",
+		"money_account_id": cashSiteA.ID,
+	})
+	if inEdit.StatusCode != http.StatusOK {
+		raw, _ := io.ReadAll(inEdit.Body)
+		_ = inEdit.Body.Close()
+		t.Fatalf("edit in entry = %d, body = %s", inEdit.StatusCode, raw)
+	}
+	_ = inEdit.Body.Close()
+
+	inPage := readRevPage("mgrA", inEntry.ID)
+	if inPage.Total != 2 || len(inPage.Items) != 2 || inPage.Items[0].Action != "updated" {
+		t.Fatalf("in revisions = %+v", inPage)
+	}
+	// Site manager has finance.history.read but NOT finance.history.restore.
+	mgrRestore := env.reqJSON(t, "mgrA", http.MethodPost, "/api/v1/entries/"+inEntry.ID+"/revisions/1/restore", map[string]any{
+		"expected_version": 2,
+	})
+	_ = mgrRestore.Body.Close()
+	if mgrRestore.StatusCode != http.StatusForbidden {
+		t.Fatalf("site_manager restore in entry = %d, want 403", mgrRestore.StatusCode)
+	}
+	// Cashier lacks finance.history.read.
+	cashierHist := env.req(t, "cashierA1", http.MethodGet, "/api/v1/entries/"+inEntry.ID+"/revisions", "", "")
+	_ = cashierHist.Body.Close()
+	if cashierHist.StatusCode != http.StatusForbidden {
+		t.Fatalf("cashier history read = %d, want 403", cashierHist.StatusCode)
+	}
+	// Stale expected_version returns 409 expense_version_conflict.
+	inConflict := env.reqJSON(t, "admin", http.MethodPost, "/api/v1/entries/"+inEntry.ID+"/revisions/1/restore", map[string]any{
+		"expected_version": 1,
+	})
+	requireEntryError(t, inConflict, http.StatusConflict, apierr.ExpenseVersionConflict)
+
+	inRestored := restoreRev("admin", inEntry.ID, 1, 2)
+	if inRestored.Version != 3 || inRestored.Title == nil || *inRestored.Title != "daily sales v1" ||
+		trimToman(inRestored.EnteredAmount) != "120000" || inRestored.MoneyAccountID == nil || *inRestored.MoneyAccountID != posSiteA.ID {
+		t.Fatalf("restored in entry = %+v", inRestored)
+	}
+	inRev3 := readRevDetail("admin", inEntry.ID, 3)
+	if inRev3.Action != "restored" || inRev3.RestoredFrom == nil || *inRev3.RestoredFrom != 1 {
+		t.Fatalf("in rev 3 = %+v", inRev3)
+	}
+	// Legacy /expenses/:id/revisions still refuses in entries with 404.
+	legacyIn := env.req(t, "admin", http.MethodGet, "/api/v1/expenses/"+inEntry.ID+"/revisions", "", "")
+	requireEntryError(t, legacyIn, http.StatusNotFound, apierr.ExpenseNotFound)
+
+	// 3. Transfer entry revisions and restore.
+	trCreate := env.reqJSON(t, "admin", http.MethodPost, "/api/v1/transfers", map[string]any{
+		"money_account_id":    cashSiteA.ID,
+		"to_money_account_id": posSiteA.ID,
+		"amount":              "30000",
+		"title":               "transfer v1",
+		"notes":               "till drop",
+	})
+	if trCreate.StatusCode != http.StatusCreated {
+		raw, _ := io.ReadAll(trCreate.Body)
+		_ = trCreate.Body.Close()
+		t.Fatalf("create transfer = %d, body = %s", trCreate.StatusCode, raw)
+	}
+	var trEntry Entry
+	_ = json.NewDecoder(trCreate.Body).Decode(&trEntry)
+	_ = trCreate.Body.Close()
+	if !slices.Contains(trEntry.AllowedActions, ActionRestore) {
+		t.Fatalf("transfer allowed_actions = %v, want %q included", trEntry.AllowedActions, ActionRestore)
+	}
+
+	trEdit := env.reqJSON(t, "admin", http.MethodPut, "/api/v1/entries/"+trEntry.ID, map[string]any{
+		"expected_version":    1,
+		"title":               "transfer v2",
+		"amount":              "45000",
+		"to_money_account_id": cashSiteB.ID,
+	})
+	if trEdit.StatusCode != http.StatusOK {
+		raw, _ := io.ReadAll(trEdit.Body)
+		_ = trEdit.Body.Close()
+		t.Fatalf("edit transfer = %d, body = %s", trEdit.StatusCode, raw)
+	}
+	_ = trEdit.Body.Close()
+
+	// Cross-site transfer (cashSiteA -> cashSiteB) is forbidden for single-site mgrA, allowed for mgrAB & admin.
+	trMgrA := env.req(t, "mgrA", http.MethodGet, "/api/v1/entries/"+trEntry.ID+"/revisions", "", "")
+	_ = trMgrA.Body.Close()
+	if trMgrA.StatusCode != http.StatusForbidden {
+		t.Fatalf("mgrA GET cross-site transfer revisions = %d, want 403", trMgrA.StatusCode)
+	}
+	trPage := readRevPage("mgrAB", trEntry.ID)
+	if trPage.Total != 2 || len(trPage.Items) != 2 || trPage.Items[0].Action != "updated" {
+		t.Fatalf("transfer revisions = %+v", trPage)
+	}
+	trRev1 := readRevDetail("admin", trEntry.ID, 1)
+	if trRev1.Snapshot == nil || trRev1.Snapshot["to_money_account_id"] != posSiteA.ID {
+		t.Fatalf("transfer rev 1 snapshot = %+v, want to_money_account_id=%s", trRev1.Snapshot, posSiteA.ID)
+	}
+
+	trRestored := restoreRev("admin", trEntry.ID, 1, 2)
+	if trRestored.Version != 3 || trRestored.Type != EntryTypeTransfer || trRestored.CategoryID != nil ||
+		trRestored.Title == nil || *trRestored.Title != "transfer v1" ||
+		trimToman(trRestored.EnteredAmount) != "30000" ||
+		trRestored.ToMoneyAccountID == nil || *trRestored.ToMoneyAccountID != posSiteA.ID {
+		t.Fatalf("restored transfer = %+v", trRestored)
+	}
+	trRev3 := readRevDetail("admin", trEntry.ID, 3)
+	if trRev3.Action != "restored" || trRev3.RestoredFrom == nil || *trRev3.RestoredFrom != 1 {
+		t.Fatalf("transfer rev 3 = %+v", trRev3)
+	}
+	legacyTr := env.req(t, "admin", http.MethodGet, "/api/v1/expenses/"+trEntry.ID+"/revisions", "", "")
+	requireEntryError(t, legacyTr, http.StatusNotFound, apierr.ExpenseNotFound)
+}
+
+func TestCreateInEntryWithRequiredAttachment(t *testing.T) {
+	env := newEntryTestEnv(t)
+
+	attRequiredToggles := DefaultCoreFieldToggles()
+	attRequiredToggles.Attachment = FieldRequired
+	reqInCat := createTestCategory(t, env, "Sales Receipt Required", NatureSales, attRequiredToggles)
+
+	attHiddenToggles := DefaultCoreFieldToggles()
+	attHiddenToggles.Attachment = FieldHidden
+	hidInCat := createTestCategory(t, env, "Sales Receipt Hidden", NatureSales, attHiddenToggles)
+
+	// 1. JSON create on attachment=required 'in' category -> 400 expense_core_field_required.
+	jsonMissing := env.reqJSON(t, "admin", http.MethodPost, "/api/v1/entries", map[string]any{
+		"type":        "in",
+		"category_id": reqInCat.ID,
+		"amount":      "25000",
+		"site_id":     env.siteA.String(),
+	})
+	requireEntryError(t, jsonMissing, http.StatusBadRequest, apierr.ExpenseCoreFieldRequired)
+
+	// 2. Multipart create without file on attachment=required 'in' category -> 400 expense_core_field_required.
+	mpMissing := env.reqMultipart(t, "admin", http.MethodPost, "/api/v1/entries", map[string]string{
+		"type":        "in",
+		"category_id": reqInCat.ID,
+		"amount":      "25000",
+		"site_id":     env.siteA.String(),
+	}, "", "", nil)
+	requireEntryError(t, mpMissing, http.StatusBadRequest, apierr.ExpenseCoreFieldRequired)
+
+	// 3. Multipart create WITH file on attachment=required 'in' category -> 201 Created with attachment.
+	pdfBytes := []byte("%PDF-1.7\nin-entry-required-receipt")
+	mpOK := env.reqMultipart(t, "admin", http.MethodPost, "/api/v1/entries", map[string]string{
+		"type":        "in",
+		"category_id": reqInCat.ID,
+		"amount":      "25000",
+		"title":       "Deposit slip",
+		"site_id":     env.siteA.String(),
+		"kind":        "receipt",
+		"caption":     "Bank slip",
+	}, "file", "deposit.pdf", pdfBytes)
+	if mpOK.StatusCode != http.StatusCreated {
+		raw, _ := io.ReadAll(mpOK.Body)
+		_ = mpOK.Body.Close()
+		t.Fatalf("multipart in create with attachment = %d, body = %s", mpOK.StatusCode, raw)
+	}
+	var created Entry
+	if err := json.NewDecoder(mpOK.Body).Decode(&created); err != nil {
+		t.Fatal(err)
+	}
+	_ = mpOK.Body.Close()
+	if created.Type != EntryTypeIn || created.AttachmentCount != 1 || !created.HasReceipt || len(created.Attachments) != 1 {
+		t.Fatalf("created in entry = %+v, want attachment_count=1 has_receipt=true", created)
+	}
+	if created.Attachments[0].OriginalFilename != "deposit.pdf" || created.Attachments[0].Caption == nil || *created.Attachments[0].Caption != "Bank slip" {
+		t.Fatalf("created attachment = %+v", created.Attachments[0])
+	}
+
+	// 4. Multipart create WITH file on attachment=hidden category -> 400 expense_core_field_hidden.
+	mpHidden := env.reqMultipart(t, "admin", http.MethodPost, "/api/v1/entries", map[string]string{
+		"type":        "in",
+		"category_id": hidInCat.ID,
+		"amount":      "10000",
+		"site_id":     env.siteA.String(),
+	}, "file", "forbidden.pdf", pdfBytes)
+	requireEntryError(t, mpHidden, http.StatusBadRequest, apierr.ExpenseCoreFieldHidden)
 }

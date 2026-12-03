@@ -1272,6 +1272,8 @@ paths:
         content:
           application/json:
             schema: { $ref: "#/components/schemas/EntryCreate" }
+          multipart/form-data:
+            schema: { $ref: "#/components/schemas/EntryCreateMultipartInput" }
       responses:
         default: { $ref: "#/components/responses/ApiError" }
         "201":
@@ -1280,8 +1282,10 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/Entry" }
         "400": { $ref: "#/components/responses/ApiError", description: Invalid entry or disallowed type }
-        "403": { $ref: "#/components/responses/ApiError", description: Forbidden or period closed }
+        "403": { $ref: "#/components/responses/ApiError", description: Forbidden, plan limit reached, or period closed }
         "404": { $ref: "#/components/responses/ApiError", description: Referenced site or party not found }
+        "413": { $ref: "#/components/responses/ApiError", description: File exceeds configured size limit }
+        "415": { $ref: "#/components/responses/ApiError", description: Unsupported file content }
   /api/v1/entries/{id}:
     parameters:
       - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
@@ -1358,6 +1362,71 @@ paths:
         "403": { $ref: "#/components/responses/ApiError", description: Missing void/transfer permission or period closed }
         "404": { $ref: "#/components/responses/ApiError", description: Entry not found }
         "409": { $ref: "#/components/responses/ApiError", description: Entry already voided, has active payments, or version conflict }
+  /api/v1/entries/{id}/revisions:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: listEntryRevisions
+      summary: List an entry version history, newest first (requires finance.history.read)
+      description: >-
+        Each edit or restore that changes an entry, and each payment recorded or voided, appends one
+        revision. An entry with no revision rows reads as one created revision built from its current state.
+      parameters:
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PageSize"
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: One page of revisions with their details, without snapshots.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ExpenseRevisionPage" }
+        "400": { $ref: "#/components/responses/ApiError", description: Invalid entry ID or pagination }
+        "403": { $ref: "#/components/responses/ApiError", description: Forbidden by site scope or missing permission }
+        "404": { $ref: "#/components/responses/ApiError", description: Entry not found }
+  /api/v1/entries/{id}/revisions/{revision}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: revision, in: path, required: true, schema: { type: integer, minimum: 1 } }
+    get:
+      operationId: getEntryRevision
+      summary: Read one entry revision with its details and snapshot (requires finance.history.read)
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: The revision with its details and full editable snapshot.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ExpenseRevision" }
+        "400": { $ref: "#/components/responses/ApiError", description: Invalid entry ID or revision number }
+        "403": { $ref: "#/components/responses/ApiError", description: Forbidden by site scope or missing permission }
+        "404": { $ref: "#/components/responses/ApiError", description: Entry or revision not found }
+  /api/v1/entries/{id}/revisions/{revision}/restore:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: revision, in: path, required: true, schema: { type: integer, minimum: 1 } }
+    post:
+      operationId: restoreEntryRevision
+      summary: Restore an entry (out, in, or transfer) to an earlier revision (requires finance.history.restore)
+      description: >-
+        The restored values pass the same checks as an edit. A restore that changes nothing appends
+        no revision. A restore that changes the entry appends a restored revision that names the revision it copied.
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RestoreExpenseRevisionInput" }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: The entry after the restore.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Entry" }
+        "400": { $ref: "#/components/responses/ApiError", description: "Invalid ID, body or expected_version, or a restored value refused by a current rule" }
+        "403": { $ref: "#/components/responses/ApiError", description: "Forbidden by site scope, missing permission, or period closed" }
+        "404": { $ref: "#/components/responses/ApiError", description: Entry or revision not found }
+        "409": { $ref: "#/components/responses/ApiError", description: "Stale expected_version (expense_version_conflict), voided entry, or restored total below paid" }
   /api/v1/entries/{id}/attachments:
     parameters:
       - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
@@ -5931,6 +6000,35 @@ components:
         lines: { type: array, items: { $ref: "#/components/schemas/EntryLineInput" } }
         allocations: { type: array, items: { $ref: "#/components/schemas/EntryAllocation" } }
         payment: { $ref: "#/components/schemas/ImmediateEntryPaymentInput" }
+    EntryCreateMultipartInput:
+      type: object
+      required: [type, category_id, amount]
+      properties:
+        type: { type: string, enum: [in, out] }
+        category_id: { type: string, format: uuid }
+        amount: { type: string }
+        title: { type: string, maxLength: 200 }
+        quantity: { type: string }
+        quantity_unit: { type: string, enum: [kg, g, l, ml, count, pack] }
+        notes: { type: string, maxLength: 10000 }
+        occurred_at: { type: string, format: date-time }
+        period_from: { type: string }
+        period_to: { type: string }
+        due_on: { type: string }
+        account_id: { type: string, format: uuid }
+        money_account_id: { type: string, format: uuid }
+        provider_id: { type: string, format: uuid }
+        counterparty_party_id: { type: string, format: uuid }
+        person_party_id: { type: string, format: uuid }
+        site_id: { type: string, format: uuid }
+        extras: { type: string }
+        lines: { type: string }
+        allocations: { type: string }
+        payment: { type: string }
+        file: { type: string, format: binary }
+        kind: { type: string, enum: [receipt, other], default: receipt }
+        caption: { type: string, maxLength: 500 }
+        sha256: { type: string, pattern: "^[0-9a-fA-F]{64}$" }
     EntryUpdate:
       type: object
       required: [expected_version]

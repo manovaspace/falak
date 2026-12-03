@@ -784,6 +784,34 @@ export type EntryCreate = {
     payment?: ImmediateEntryPaymentInput;
 };
 
+export type EntryCreateMultipartInput = {
+    type: 'in' | 'out';
+    category_id: string;
+    amount: string;
+    title?: string;
+    quantity?: string;
+    quantity_unit?: 'kg' | 'g' | 'l' | 'ml' | 'count' | 'pack';
+    notes?: string;
+    occurred_at?: string;
+    period_from?: string;
+    period_to?: string;
+    due_on?: string;
+    account_id?: string;
+    money_account_id?: string;
+    provider_id?: string;
+    counterparty_party_id?: string;
+    person_party_id?: string;
+    site_id?: string;
+    extras?: string;
+    lines?: string;
+    allocations?: string;
+    payment?: string;
+    file?: Blob | File;
+    kind?: 'receipt' | 'other';
+    caption?: string;
+    sha256?: string;
+};
+
 export type EntryUpdate = {
     expected_version: number;
     type?: string;
@@ -6080,6 +6108,14 @@ export type CreateEntryErrors = {
     /**
      * Standard API error envelope.
      */
+    413: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    415: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
     default: ErrorEnvelope;
 };
 
@@ -6261,6 +6297,138 @@ export type VoidEntryResponses = {
 };
 
 export type VoidEntryResponse = VoidEntryResponses[keyof VoidEntryResponses];
+
+export type ListEntryRevisionsData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: {
+        /**
+         * One-based page number; defaults to 1.
+         */
+        page?: number;
+        /**
+         * Page size; defaults to 50 and is capped at 100.
+         */
+        page_size?: number;
+    };
+    url: '/api/v1/entries/{id}/revisions';
+};
+
+export type ListEntryRevisionsErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type ListEntryRevisionsError = ListEntryRevisionsErrors[keyof ListEntryRevisionsErrors];
+
+export type ListEntryRevisionsResponses = {
+    /**
+     * One page of revisions with their details, without snapshots.
+     */
+    200: ExpenseRevisionPage;
+};
+
+export type ListEntryRevisionsResponse = ListEntryRevisionsResponses[keyof ListEntryRevisionsResponses];
+
+export type GetEntryRevisionData = {
+    body?: never;
+    path: {
+        id: string;
+        revision: number;
+    };
+    query?: never;
+    url: '/api/v1/entries/{id}/revisions/{revision}';
+};
+
+export type GetEntryRevisionErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type GetEntryRevisionError = GetEntryRevisionErrors[keyof GetEntryRevisionErrors];
+
+export type GetEntryRevisionResponses = {
+    /**
+     * The revision with its details and full editable snapshot.
+     */
+    200: ExpenseRevision;
+};
+
+export type GetEntryRevisionResponse = GetEntryRevisionResponses[keyof GetEntryRevisionResponses];
+
+export type RestoreEntryRevisionData = {
+    body?: RestoreExpenseRevisionInput;
+    path: {
+        id: string;
+        revision: number;
+    };
+    query?: never;
+    url: '/api/v1/entries/{id}/revisions/{revision}/restore';
+};
+
+export type RestoreEntryRevisionErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    409: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type RestoreEntryRevisionError = RestoreEntryRevisionErrors[keyof RestoreEntryRevisionErrors];
+
+export type RestoreEntryRevisionResponses = {
+    /**
+     * The entry after the restore.
+     */
+    200: Entry;
+};
+
+export type RestoreEntryRevisionResponse = RestoreEntryRevisionResponses[keyof RestoreEntryRevisionResponses];
 
 export type AddEntryAttachmentData = {
     body: AttachmentMultipartInput;

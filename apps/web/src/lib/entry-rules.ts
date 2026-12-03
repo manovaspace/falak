@@ -117,10 +117,9 @@ export function canOverrideEntryRate(
 
 export function canReadEntryHistory(
   permissions: ReadonlySet<string>,
-  entry: EntryPermissionSubject | null | undefined,
+  _entry?: EntryPermissionSubject | null | undefined,
 ): boolean {
-  if (!permissions.has("finance.history.read")) return false;
-  return !entry?.type || entry.type === "out";
+  return permissions.has("finance.history.read");
 }
 
 export function canRestoreEntryHistory(
@@ -129,7 +128,15 @@ export function canRestoreEntryHistory(
 ): boolean {
   if (!permissions.has("finance.history.restore")) return false;
   if (entry?.recordStatus === "void") return false;
-  return !entry?.type || entry.type === "out";
+  if (entry?.allowedActions !== undefined) {
+    return entry.allowedActions.includes("restore");
+  }
+  return (
+    !entry?.type ||
+    entry.type === "out" ||
+    entry.type === "in" ||
+    entry.type === "transfer"
+  );
 }
 
 export type EntryCoreFieldVisibility = {

@@ -248,6 +248,7 @@ type ExpenseUpdate struct {
 	ExpectedVersion *int
 	// Actor is the authenticated subject recorded on the revision the edit appends.
 	Actor            string
+	IsTransfer       bool
 	Title            *string
 	CategoryID       string
 	EnteredAmount    string
@@ -262,6 +263,8 @@ type ExpenseUpdate struct {
 	// "clear" (the field set with a nil value).
 	SetAccount             bool
 	AccountID              *uuid.UUID
+	SetToAccount           bool
+	ToMoneyAccountID       *uuid.UUID
 	SetProviderID          bool
 	ProviderID             *uuid.UUID
 	SetSiteID              bool

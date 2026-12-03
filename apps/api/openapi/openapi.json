@@ -3239,6 +3239,121 @@
         ],
         "type": "object"
       },
+      "EntryCreateMultipartInput": {
+        "properties": {
+          "account_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "allocations": {
+            "type": "string"
+          },
+          "amount": {
+            "type": "string"
+          },
+          "caption": {
+            "maxLength": 500,
+            "type": "string"
+          },
+          "category_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "counterparty_party_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "due_on": {
+            "type": "string"
+          },
+          "extras": {
+            "type": "string"
+          },
+          "file": {
+            "format": "binary",
+            "type": "string"
+          },
+          "kind": {
+            "default": "receipt",
+            "enum": [
+              "receipt",
+              "other"
+            ],
+            "type": "string"
+          },
+          "lines": {
+            "type": "string"
+          },
+          "money_account_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "notes": {
+            "maxLength": 10000,
+            "type": "string"
+          },
+          "occurred_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "payment": {
+            "type": "string"
+          },
+          "period_from": {
+            "type": "string"
+          },
+          "period_to": {
+            "type": "string"
+          },
+          "person_party_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "provider_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "quantity": {
+            "type": "string"
+          },
+          "quantity_unit": {
+            "enum": [
+              "kg",
+              "g",
+              "l",
+              "ml",
+              "count",
+              "pack"
+            ],
+            "type": "string"
+          },
+          "sha256": {
+            "pattern": "^[0-9a-fA-F]{64}$",
+            "type": "string"
+          },
+          "site_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "title": {
+            "maxLength": 200,
+            "type": "string"
+          },
+          "type": {
+            "enum": [
+              "in",
+              "out"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "category_id",
+          "amount"
+        ],
+        "type": "object"
+      },
       "EntryLineInput": {
         "properties": {
           "allocations": {
@@ -14787,6 +14902,11 @@
               "schema": {
                 "$ref": "#/components/schemas/EntryCreate"
               }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/EntryCreateMultipartInput"
+              }
             }
           },
           "required": true
@@ -14808,11 +14928,21 @@
           },
           "403": {
             "$ref": "#/components/responses/ApiError",
-            "description": "Forbidden or period closed"
+            "description": "Forbidden",
+            "or period closed": null,
+            "plan limit reached": null
           },
           "404": {
             "$ref": "#/components/responses/ApiError",
             "description": "Referenced site or party not found"
+          },
+          "413": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "File exceeds configured size limit"
+          },
+          "415": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Unsupported file content"
           },
           "default": {
             "$ref": "#/components/responses/ApiError"
@@ -15170,6 +15300,180 @@
           }
         }
       ]
+    },
+    "/api/v1/entries/{id}/revisions": {
+      "get": {
+        "description": "Each edit or restore that changes an entry, and each payment recorded or voided, appends one revision. An entry with no revision rows reads as one created revision built from its current state.",
+        "operationId": "listEntryRevisions",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Page"
+          },
+          {
+            "$ref": "#/components/parameters/PageSize"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExpenseRevisionPage"
+                }
+              }
+            },
+            "description": "One page of revisions with their details, without snapshots."
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Invalid entry ID or pagination"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Forbidden by site scope or missing permission"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Entry not found"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "List an entry version history, newest first (requires finance.history.read)"
+      },
+      "parameters": [
+        {
+          "in": "path",
+          "name": "id",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "type": "string"
+          }
+        }
+      ]
+    },
+    "/api/v1/entries/{id}/revisions/{revision}": {
+      "get": {
+        "operationId": "getEntryRevision",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExpenseRevision"
+                }
+              }
+            },
+            "description": "The revision with its details and full editable snapshot."
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Invalid entry ID or revision number"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Forbidden by site scope or missing permission"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Entry or revision not found"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Read one entry revision with its details and snapshot (requires finance.history.read)"
+      },
+      "parameters": [
+        {
+          "in": "path",
+          "name": "id",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        {
+          "in": "path",
+          "name": "revision",
+          "required": true,
+          "schema": {
+            "minimum": 1,
+            "type": "integer"
+          }
+        }
+      ]
+    },
+    "/api/v1/entries/{id}/revisions/{revision}/restore": {
+      "parameters": [
+        {
+          "in": "path",
+          "name": "id",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        {
+          "in": "path",
+          "name": "revision",
+          "required": true,
+          "schema": {
+            "minimum": 1,
+            "type": "integer"
+          }
+        }
+      ],
+      "post": {
+        "description": "The restored values pass the same checks as an edit. A restore that changes nothing appends no revision. A restore that changes the entry appends a restored revision that names the revision it copied.",
+        "operationId": "restoreEntryRevision",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RestoreExpenseRevisionInput"
+              }
+            }
+          },
+          "required": false
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Entry"
+                }
+              }
+            },
+            "description": "The entry after the restore."
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Invalid ID, body or expected_version, or a restored value refused by a current rule"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Forbidden by site scope, missing permission, or period closed"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Entry or revision not found"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Stale expected_version (expense_version_conflict), voided entry, or restored total below paid"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Restore an entry (out, in, or transfer) to an earlier revision (requires finance.history.restore)"
+      }
     },
     "/api/v1/entries/{id}/valuations": {
       "get": {

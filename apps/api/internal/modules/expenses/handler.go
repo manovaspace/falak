@@ -137,6 +137,9 @@ func (h Handler) RegisterRoutes(api fiber.Router) {
 	api.Get("/entries/:id/attachments/:attachmentId/file", read, h.downloadEntryAttachment)
 	api.Get("/entries/:id/valuations", read, h.listEntryValuations)
 	api.Put("/entries/:id/valuations/:unit", overrideRate, h.overrideEntryValuation)
+	api.Get("/entries/:id/revisions", historyRead, h.listEntryRevisions)
+	api.Get("/entries/:id/revisions/:revision", historyRead, h.getEntryRevision)
+	api.Post("/entries/:id/revisions/:revision/restore", historyRestore, h.restoreEntryRevision)
 	api.Get("/entries/:id", read, h.getEntry)
 	api.Put("/entries/:id", write, h.updateEntry)
 	api.Patch("/entries/:id", write, h.updateEntry)
@@ -1520,10 +1523,6 @@ func (h Handler) listRevisions(c fiber.Ctx) error {
 	if err != nil {
 		return apierr.New(fiber.StatusBadRequest, apierr.InvalidID, "invalid expense ID")
 	}
-	page, err := pagination.Parse(c.Query("page"), c.Query("page_size"))
-	if err != nil {
-		return apierr.New(fiber.StatusBadRequest, apierr.InvalidPagination, err.Error())
-	}
 	current, _, err := h.find(c)
 	if err != nil {
 		return err
@@ -1531,11 +1530,34 @@ func (h Handler) listRevisions(c fiber.Ctx) error {
 	if err := requireSitePermission(c, current.SiteID, identity.PermFinanceHistoryRead); err != nil {
 		return err
 	}
+	return h.respondRevisionList(c, id, isPayrollExpense(current))
+}
+
+// listEntryRevisions returns one page of an entry's version history, newest first.
+func (h Handler) listEntryRevisions(c fiber.Ctx) error {
+	id, err := uuid.Parse(c.Params("id"))
+	if err != nil {
+		return apierr.New(fiber.StatusBadRequest, apierr.InvalidID, "invalid entry ID")
+	}
+	current, err := h.findEntry(c)
+	if err != nil {
+		return err
+	}
+	if err := requireEntryHistoryPermission(c, current, identity.PermFinanceHistoryRead); err != nil {
+		return err
+	}
+	return h.respondRevisionList(c, id, isPayrollEntry(current))
+}
+
+func (h Handler) respondRevisionList(c fiber.Ctx, id uuid.UUID, payrollDoc bool) error {
+	page, err := pagination.Parse(c.Query("page"), c.Query("page_size"))
+	if err != nil {
+		return apierr.New(fiber.StatusBadRequest, apierr.InvalidPagination, err.Error())
+	}
 	items, total, err := h.Store.ListRevisions(c.Context(), id.String(), page.PageSize, page.Offset())
 	if err != nil {
 		return revisionError(err, "unable to load expense history")
 	}
-	payrollDoc := isPayrollExpense(current)
 	for i := range items {
 		items[i] = maskRevisionForCaller(c, items[i], payrollDoc)
 	}
@@ -1559,34 +1581,87 @@ func (h Handler) getRevision(c fiber.Ctx) error {
 	if err := requireSitePermission(c, current.SiteID, identity.PermFinanceHistoryRead); err != nil {
 		return err
 	}
-	item, err := h.Store.Revision(c.Context(), id.String(), revision)
-	if err != nil {
-		return revisionError(err, "unable to load expense revision")
-	}
-	return c.JSON(maskRevisionForCaller(c, item, isPayrollExpense(current)))
+	return h.respondRevisionDetail(c, id, revision, isPayrollExpense(current))
 }
 
-// restoreRevision makes the expense match an earlier revision. The restored
-// values pass the same checks an edit gets, then the store applies them under
-// the expense lock. The response is the expense after the restore.
-func (h Handler) restoreRevision(c fiber.Ctx) error {
+// getEntryRevision returns one entry revision with its details and snapshot.
+func (h Handler) getEntryRevision(c fiber.Ctx) error {
 	id, err := uuid.Parse(c.Params("id"))
 	if err != nil {
-		return apierr.New(fiber.StatusBadRequest, apierr.InvalidID, "invalid expense ID")
+		return apierr.New(fiber.StatusBadRequest, apierr.InvalidID, "invalid entry ID")
 	}
 	revision, err := revisionNumber(c)
 	if err != nil {
 		return err
+	}
+	current, err := h.findEntry(c)
+	if err != nil {
+		return err
+	}
+	if err := requireEntryHistoryPermission(c, current, identity.PermFinanceHistoryRead); err != nil {
+		return err
+	}
+	return h.respondRevisionDetail(c, id, revision, isPayrollEntry(current))
+}
+
+func (h Handler) respondRevisionDetail(c fiber.Ctx, id uuid.UUID, revision int, payrollDoc bool) error {
+	item, err := h.Store.Revision(c.Context(), id.String(), revision)
+	if err != nil {
+		return revisionError(err, "unable to load expense revision")
+	}
+	return c.JSON(maskRevisionForCaller(c, item, payrollDoc))
+}
+
+func parseRestoreInput(c fiber.Ctx, invalidIDMsg string) (uuid.UUID, int, *int, error) {
+	id, err := uuid.Parse(c.Params("id"))
+	if err != nil {
+		return uuid.Nil, 0, nil, apierr.New(fiber.StatusBadRequest, apierr.InvalidID, invalidIDMsg)
+	}
+	revision, err := revisionNumber(c)
+	if err != nil {
+		return uuid.Nil, 0, nil, err
 	}
 	var request struct {
 		ExpectedVersion *int `json:"expected_version"`
 	}
 	if len(c.Body()) > 0 {
 		if err := c.Bind().Body(&request); err != nil {
-			return apierr.New(fiber.StatusBadRequest, apierr.InvalidBody, "invalid restore body")
+			return uuid.Nil, 0, nil, apierr.New(fiber.StatusBadRequest, apierr.InvalidBody, "invalid restore body")
 		}
 	}
 	if err := checkExpectedVersion(request.ExpectedVersion); err != nil {
+		return uuid.Nil, 0, nil, err
+	}
+	return id, revision, request.ExpectedVersion, nil
+}
+
+func (h Handler) buildRestoreEdit(c fiber.Ctx, id uuid.UUID, revision int) (ExpenseUpdate, error) {
+	target, err := h.Store.Revision(c.Context(), id.String(), revision)
+	if err != nil {
+		return ExpenseUpdate{}, revisionError(err, "unable to load expense revision")
+	}
+	snapshot, err := snapshotFromMap(target.Snapshot)
+	if err != nil {
+		return ExpenseUpdate{}, apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to restore expense revision")
+	}
+	edit, err := updateFromSnapshot(snapshot)
+	if err != nil {
+		return ExpenseUpdate{}, apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to restore expense revision")
+	}
+	if !edit.IsTransfer {
+		if _, hasCounterparty := target.Snapshot["counterparty_party_id"]; !hasCounterparty && edit.ProviderID != nil {
+			edit.SetCounterpartyPartyID = false
+		}
+	}
+	return edit, nil
+}
+
+// restoreRevision makes the expense match an earlier revision. The restored
+// values pass the same checks an edit gets, then the store applies them under
+// the expense lock. The response is the expense after the restore.
+func (h Handler) restoreRevision(c fiber.Ctx) error {
+	id, revision, expectedVersion, err := parseRestoreInput(c, "invalid expense ID")
+	if err != nil {
 		return err
 	}
 	current, _, err := h.find(c)
@@ -1599,20 +1674,9 @@ func (h Handler) restoreRevision(c fiber.Ctx) error {
 	if current.RecordStatus == "void" {
 		return apierr.New(fiber.StatusConflict, apierr.ExpenseVoided, ErrExpenseVoided.Error())
 	}
-	target, err := h.Store.Revision(c.Context(), id.String(), revision)
+	edit, err := h.buildRestoreEdit(c, id, revision)
 	if err != nil {
-		return revisionError(err, "unable to load expense revision")
-	}
-	snapshot, err := snapshotFromMap(target.Snapshot)
-	if err != nil {
-		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to restore expense revision")
-	}
-	edit, err := updateFromSnapshot(snapshot)
-	if err != nil {
-		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to restore expense revision")
-	}
-	if _, hasCounterparty := target.Snapshot["counterparty_party_id"]; !hasCounterparty && edit.ProviderID != nil {
-		edit.SetCounterpartyPartyID = false
+		return err
 	}
 	if !sameOptionalUUID(current.SiteID, uuidText(edit.SiteID)) {
 		if err := requireSitePermission(c, uuidText(edit.SiteID), identity.PermFinanceHistoryRestore); err != nil {
@@ -1626,7 +1690,7 @@ func (h Handler) restoreRevision(c fiber.Ctx) error {
 		return err
 	}
 	err = h.Store.RestoreRevision(c.Context(), RestoreInput{
-		ExpenseID: id, Revision: revision, ExpectedVersion: request.ExpectedVersion,
+		ExpenseID: id, Revision: revision, ExpectedVersion: expectedVersion,
 		Actor: identity.Subject(c), Edit: edit,
 	})
 	if err != nil {
@@ -1637,6 +1701,156 @@ func (h Handler) restoreRevision(c fiber.Ctx) error {
 		return err
 	}
 	return c.JSON(maskExpenseForCaller(c, h.populateExpenseAllowedActions(c, updated)))
+}
+
+// restoreEntryRevision makes an entry (out, in, or transfer) match an earlier
+// revision and returns the updated Entry read model.
+func (h Handler) restoreEntryRevision(c fiber.Ctx) error {
+	id, revision, expectedVersion, err := parseRestoreInput(c, "invalid entry ID")
+	if err != nil {
+		return err
+	}
+	current, err := h.findEntry(c)
+	if err != nil {
+		return err
+	}
+	if err := requireEntryHistoryPermission(c, current, identity.PermFinanceHistoryRestore); err != nil {
+		return err
+	}
+	if current.RecordStatus == "void" {
+		return apierr.New(fiber.StatusConflict, apierr.ExpenseVoided, ErrExpenseVoided.Error())
+	}
+	if current.Type != EntryTypeOut && current.Type != EntryTypeIn && current.Type != EntryTypeTransfer {
+		return apierr.New(fiber.StatusBadRequest, apierr.EntryTypeNotAllowed, "entry type cannot be restored")
+	}
+	edit, err := h.buildRestoreEdit(c, id, revision)
+	if err != nil {
+		return err
+	}
+	if !edit.IsTransfer {
+		if edit.SiteID != nil && len(edit.Allocations) > 0 {
+			return apierr.New(fiber.StatusBadRequest, apierr.EntryAllocationInvalid, "cannot combine site_id with entry-level allocations")
+		}
+		if !sameOptionalUUID(current.SiteID, uuidText(edit.SiteID)) {
+			if err := requireSitePermission(c, uuidText(edit.SiteID), identity.PermFinanceHistoryRestore); err != nil {
+				return err
+			}
+			if err := h.validateSiteExists(c.Context(), edit.SiteID); err != nil {
+				return err
+			}
+		}
+		for _, alloc := range edit.Allocations {
+			siteUUID, parseErr := uuid.Parse(strings.TrimSpace(alloc.SiteID))
+			if parseErr != nil || siteUUID == uuid.Nil {
+				return apierr.New(fiber.StatusBadRequest, apierr.EntryAllocationInvalid, "allocation site_id must be a UUID")
+			}
+			siteStr := siteUUID.String()
+			if err := requireSitePermission(c, &siteStr, identity.PermFinanceHistoryRestore); err != nil {
+				return err
+			}
+			if err := h.validateSiteExists(c.Context(), &siteUUID); err != nil {
+				return err
+			}
+		}
+	}
+	if err := h.checkRestoredEntryEdit(c, edit, current); err != nil {
+		return err
+	}
+	err = h.Store.RestoreRevision(c.Context(), RestoreInput{
+		ExpenseID: id, Revision: revision, ExpectedVersion: expectedVersion,
+		Actor: identity.Subject(c), Edit: edit,
+	})
+	if err != nil {
+		return revisionError(err, "unable to restore entry revision")
+	}
+	updated, err := h.findEntry(c)
+	if err != nil {
+		return err
+	}
+	return c.JSON(maskEntryForCaller(c, h.populateEntryAllowedActions(c, updated)))
+}
+
+// checkRestoredEntryEdit applies the restored-edit checks for entries of any
+// restorable type (out, in, or transfer).
+func (h Handler) checkRestoredEntryEdit(c fiber.Ctx, edit ExpenseUpdate, current Entry) error {
+	if edit.IsTransfer {
+		if edit.AccountID == nil || edit.ToMoneyAccountID == nil || *edit.AccountID == *edit.ToMoneyAccountID {
+			return apierr.New(fiber.StatusBadRequest, apierr.EntryTransferInvalid, "money_account_id and to_money_account_id must be distinct active accounts")
+		}
+		curFrom := canonicalOptionalUUID(current.AccountID)
+		if curFrom == nil || *curFrom != edit.AccountID.String() {
+			acc, err := h.requireTransferAccount(c, *edit.AccountID)
+			if err != nil {
+				return err
+			}
+			if err := requireSitePermission(c, acc.SiteID, identity.PermFinanceHistoryRestore); err != nil {
+				return err
+			}
+		}
+		curTo := canonicalOptionalUUID(current.ToMoneyAccountID)
+		if curTo == nil || *curTo != edit.ToMoneyAccountID.String() {
+			acc, err := h.requireTransferAccount(c, *edit.ToMoneyAccountID)
+			if err != nil {
+				return err
+			}
+			if err := requireSitePermission(c, acc.SiteID, identity.PermFinanceHistoryRestore); err != nil {
+				return err
+			}
+		}
+		if err := validateExpenseFields(c.Context(), h.Store, h.Items, edit.Extras, nil); err != nil {
+			return expenseFieldError(err)
+		}
+		return nil
+	}
+
+	categoryID, err := uuid.Parse(edit.CategoryID)
+	if err != nil {
+		return apierr.New(fiber.StatusBadRequest, apierr.ExpenseInvalidCategoryID, "invalid category_id")
+	}
+	currentCat := canonicalOptionalUUID(current.CategoryID)
+	if currentCat == nil || categoryID.String() != *currentCat {
+		if active, err := h.Store.CategoryActive(c.Context(), categoryID); err != nil || !active {
+			return apierr.New(fiber.StatusBadRequest, apierr.ExpenseCategoryUnavailable, "expense category is unavailable")
+		}
+	}
+	currentAccount := canonicalOptionalUUID(current.AccountID)
+	if edit.AccountID != nil && (currentAccount == nil || *currentAccount != edit.AccountID.String()) {
+		if _, err := h.requireActiveMoneyAccountForEntry(c, edit.AccountID.String()); err != nil {
+			return err
+		}
+	}
+	currentProvider := canonicalOptionalUUID(current.ProviderID)
+	if edit.ProviderID != nil && (currentProvider == nil || *currentProvider != edit.ProviderID.String()) {
+		if _, err := h.activeProvider(c, edit.ProviderID.String()); err != nil {
+			return err
+		}
+	}
+	currentCP := canonicalOptionalUUID(current.CounterpartyPartyID)
+	if edit.CounterpartyPartyID != nil && (currentCP == nil || *currentCP != edit.CounterpartyPartyID.String()) {
+		if err := h.validatePartyExists(c.Context(), edit.CounterpartyPartyID); err != nil {
+			return err
+		}
+	}
+	currentPerson := canonicalOptionalUUID(current.PersonPartyID)
+	if edit.PersonPartyID != nil && (currentPerson == nil || *currentPerson != edit.PersonPartyID.String()) {
+		if err := h.validatePartyExists(c.Context(), edit.PersonPartyID); err != nil {
+			return err
+		}
+	}
+	if err := validateExpenseFields(c.Context(), h.Store, h.Items, edit.Extras, edit.Lines); err != nil {
+		return expenseFieldError(err)
+	}
+	if cat, catErr := h.Store.Category(c.Context(), categoryID); catErr == nil && cat.Nature == NatureOwner {
+		effPerson := edit.PersonPartyID
+		effCounterparty := edit.CounterpartyPartyID
+		if effCounterparty == nil {
+			effCounterparty = edit.ProviderID
+		}
+		if err := h.validateOwnerEntryParty(c.Context(), cat.Nature, effPerson, effCounterparty); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // checkRestoredEdit applies to a restored snapshot the checks an ordinary edit

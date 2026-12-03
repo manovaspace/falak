@@ -200,6 +200,16 @@ func requireSiteEntryAccess(c fiber.Ctx, siteID *string, ownerSubject string, fu
 	return identity.ForbiddenAnyError(c, siteScopesForID(siteID), fullPerm, ownPerm)
 }
 
+func requireEntryHistoryPermission(c fiber.Ctx, item Entry, perm authorization.Permission) error {
+	if item.Type == EntryTypeTransfer {
+		if err := requireSitePermission(c, item.fromAccountSiteID, perm); err != nil {
+			return err
+		}
+		return requireSitePermission(c, item.toAccountSiteID, perm)
+	}
+	return requireSitePermission(c, item.SiteID, perm)
+}
+
 func canAccessDraft(c fiber.Ctx, uploaderSubject string, siteID *string, fullPerm, ownPerm authorization.Permission) error {
 	if identity.CheckerFromCtx(c) != nil {
 		return requireSiteEntryAccess(c, siteID, uploaderSubject, fullPerm, ownPerm)
