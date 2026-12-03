@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.42.0](https://github.com/manovaspace/falak/compare/v0.41.0...v0.42.0) (2026-12-03)
+
+
+### Features
+
+* **web:** M1 party directory, invitations, payment details and current accounts ([#562](https://github.com/manovaspace/falak/issues/562)) ([#592](https://github.com/manovaspace/falak/issues/592)) ([12cac3b](https://github.com/manovaspace/falak/commit/12cac3b2d077529822a1bacac20ee544ab8e9b72))
+* **web:** M1 standalone payments and supplier spreading ([#559](https://github.com/manovaspace/falak/issues/559)) ([#591](https://github.com/manovaspace/falak/issues/591)) ([7fa0b0d](https://github.com/manovaspace/falak/commit/7fa0b0da5a390f6a242dbb0be21a6038778ace65))
+
 ## [0.41.0](https://github.com/manovaspace/falak/compare/v0.40.0...v0.41.0) (2026-12-03)
 
 
