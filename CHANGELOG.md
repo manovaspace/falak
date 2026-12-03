@@ -1,5 +1,24 @@
 # Changelog
 
+## [0.41.0](https://github.com/manovaspace/falak/compare/v0.40.0...v0.41.0) (2026-12-03)
+
+
+### Features
+
+* **iam:** M3 capabilities, structured refusals, access review, reports and offboarding ([#556](https://github.com/manovaspace/falak/issues/556)) ([3e03176](https://github.com/manovaspace/falak/commit/3e031760cf52cb648f1ec2c03b37419fc5395cd7))
+* **ui:** M1 categories with natures, hierarchy, and field toggles ([#561](https://github.com/manovaspace/falak/issues/561)) ([#588](https://github.com/manovaspace/falak/issues/588)) ([01e73b4](https://github.com/manovaspace/falak/commit/01e73b423983d4f939f84c328348cc4d44aaff48))
+* **ui:** M1 typed money accounts list and detail ([#584](https://github.com/manovaspace/falak/issues/584)) ([b6e1354](https://github.com/manovaspace/falak/commit/b6e135476038fa8b7b61a4a6c7cd3a49a745708d))
+
+
+### Bug Fixes
+
+* **discrepancies:** close M2 inbox, history, due-date, resolution and allowed_actions gaps ([#583](https://github.com/manovaspace/falak/issues/583)) ([35560d5](https://github.com/manovaspace/falak/commit/35560d5139ae487c96b8102c97e5e868e0edc8f2)), closes [#570](https://github.com/manovaspace/falak/issues/570)
+* **expenses:** mask account_number for callers without parties.sensitive.read ([#587](https://github.com/manovaspace/falak/issues/587)) ([a333fb5](https://github.com/manovaspace/falak/commit/a333fb578fabc839ddf019a192fd449282862792))
+* **finance:** enforce tip-box guard, server time, Tehran staleness and discrepancy status ([#579](https://github.com/manovaspace/falak/issues/579)) ([f51ec22](https://github.com/manovaspace/falak/commit/f51ec22481846c5d5cfb2b0af47c53ca99b799b7))
+* **iam:** rename sales.day_close.finalize and align M2 role templates ([df6a0bd](https://github.com/manovaspace/falak/commit/df6a0bd4a9a27a6228f2ba1c145f1a06ba9c7878))
+* **iam:** rename sales.day_close.finalize and align M2 role templates ([4041e60](https://github.com/manovaspace/falak/commit/4041e60ad913f66321b2678bfdca5a98b08d6336))
+* **sales:** close M2 day-close API gaps ([#569](https://github.com/manovaspace/falak/issues/569)) ([#581](https://github.com/manovaspace/falak/issues/581)) ([ee275e9](https://github.com/manovaspace/falak/commit/ee275e9fe53c21f11012e8747baa8c4f89595f2c))
+
 ## [0.40.0](https://github.com/manovaspace/falak/compare/v0.39.0...v0.40.0) (2026-12-01)
 
 
