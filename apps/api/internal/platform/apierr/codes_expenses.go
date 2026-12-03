@@ -92,6 +92,11 @@ const (
 	ChequeInvalidTransitionKind           Code = "cheque_invalid_transition_kind"
 	ChequeInvalidDates                    Code = "cheque_invalid_dates"
 	ChequeOwnerRequired                   Code = "cheque_owner_required"
+	ChequeBookNotFound                    Code = "cheque_book_not_found"
+	ChequeBookSerialOverlap               Code = "cheque_book_serial_overlap"
+	ChequeBookClosed                      Code = "cheque_book_closed"
+	ChequeBookInvalidStatus               Code = "cheque_book_invalid_status"
+	ChequeBookInvalidTransition           Code = "cheque_book_invalid_transition"
 )
 
 // expensesCodes holds codes owned by the expenses module.
@@ -185,4 +190,9 @@ var expensesCodes = []Code{
 	ChequeInvalidTransitionKind,
 	ChequeInvalidDates,
 	ChequeOwnerRequired,
+	ChequeBookNotFound,
+	ChequeBookSerialOverlap,
+	ChequeBookClosed,
+	ChequeBookInvalidStatus,
+	ChequeBookInvalidTransition,
 }

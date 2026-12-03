@@ -544,6 +544,7 @@ func TestMigrationsAfter57RunAsNonSuperuserOwnerWithoutBypassRLS(t *testing.T) {
 		"expenses.reconciliations",
 		"expenses.cheques",
 		"expenses.cheque_events",
+		"expenses.cheque_books",
 		"parties.parties",
 		"parties.party_roles",
 		"parties.party_payment_details",

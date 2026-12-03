@@ -232,6 +232,17 @@ var permissionSpecs = []identity.PermissionSpec{
 		Scopes:        []identity.ScopeType{identity.ScopeOrg, identity.ScopeSite},
 		Implies:       []authorization.Permission{identity.PermFinanceChequesRead},
 	},
+	{
+		Key:           identity.PermFinanceChequeBooksManage,
+		Module:        "finance",
+		TitleFA:       "مدیریت دسته‌چک‌ها",
+		TitleEN:       "Manage cheque books",
+		DescriptionFA: "ثبت، مشاهده و بستن یا ابطال دسته‌چک‌ها",
+		DescriptionEN: "Create, read, finish, and cancel cheque books",
+		Risk:          identity.RiskMedium,
+		Scopes:        []identity.ScopeType{identity.ScopeOrg, identity.ScopeSite},
+		Implies:       []authorization.Permission{identity.PermFinanceChequesRead},
+	},
 }
 
 func init() {

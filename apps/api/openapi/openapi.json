@@ -1286,6 +1286,223 @@
         ],
         "type": "object"
       },
+      "ChequeBook": {
+        "properties": {
+          "bank_code": {
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "created_by_subject": {
+            "type": "string"
+          },
+          "first_serial": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "last_serial": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "leaf_count": {
+            "type": "integer"
+          },
+          "leaves": {
+            "items": {
+              "$ref": "#/components/schemas/Cheque"
+            },
+            "type": "array"
+          },
+          "money_account_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "money_account_label": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "received_on": {
+            "format": "date",
+            "type": "string"
+          },
+          "series": {
+            "type": "string"
+          },
+          "site_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "$ref": "#/components/schemas/ChequeBookStatus"
+          },
+          "status_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "version": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "money_account_id",
+          "bank_code",
+          "series",
+          "first_serial",
+          "last_serial",
+          "leaf_count",
+          "received_on",
+          "status",
+          "status_at",
+          "version",
+          "created_by_subject",
+          "created_at",
+          "updated_at"
+        ],
+        "type": "object"
+      },
+      "ChequeBookCloseInput": {
+        "properties": {
+          "expected_version": {
+            "minimum": 1,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "note": {
+            "maxLength": 2000,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reason": {
+            "maxLength": 2000,
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "ChequeBookCreate": {
+        "properties": {
+          "bank_code": {
+            "maxLength": 32,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "branch": {
+            "maxLength": 120,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "first_serial": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "leaf_count": {
+            "maximum": 1000,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "money_account_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "note": {
+            "maxLength": 2000,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "received_on": {
+            "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "series": {
+            "maxLength": 64,
+            "type": "string"
+          }
+        },
+        "required": [
+          "money_account_id",
+          "series",
+          "first_serial",
+          "leaf_count"
+        ],
+        "type": "object"
+      },
+      "ChequeBookPage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ChequeBook"
+            },
+            "type": "array"
+          },
+          "page": {
+            "minimum": 1,
+            "type": "integer"
+          },
+          "page_size": {
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "total": {
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "page",
+          "page_size",
+          "total"
+        ],
+        "type": "object"
+      },
+      "ChequeBookStatus": {
+        "enum": [
+          "active",
+          "finished",
+          "cancelled"
+        ],
+        "type": "string"
+      },
       "ChequeCreate": {
         "properties": {
           "amount_minor_units": {
@@ -4268,6 +4485,11 @@
               "branding_asset_not_found",
               "category_inactive",
               "category_not_found",
+              "cheque_book_closed",
+              "cheque_book_invalid_status",
+              "cheque_book_invalid_transition",
+              "cheque_book_not_found",
+              "cheque_book_serial_overlap",
               "cheque_duplicate_sayad_id",
               "cheque_invalid_dates",
               "cheque_invalid_direction",
@@ -14712,6 +14934,267 @@
         "summary": "Activate or deactivate a category (requires inventory.catalog.manage)"
       }
     },
+    "/api/v1/cheque-books": {
+      "get": {
+        "operationId": "listChequeBooks",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Page"
+          },
+          {
+            "$ref": "#/components/parameters/PageSize"
+          },
+          {
+            "in": "query",
+            "name": "money_account_id",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "schema": {
+              "$ref": "#/components/schemas/ChequeBookStatus"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChequeBookPage"
+                }
+              }
+            },
+            "description": "Paged cheque books"
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Invalid filter or pagination"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Missing finance.cheques.read permission"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "List cheque books within site scope (requires finance.cheques.read)"
+      },
+      "post": {
+        "operationId": "createChequeBook",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChequeBookCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChequeBook"
+                }
+              }
+            },
+            "description": "Created cheque book with drafted leaves"
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Invalid book fields",
+            "or inactive account": null,
+            "serial range": null
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Missing finance.cheque_books.manage permission on account site"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Money account not found"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Overlapping serial range for bank and series"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Register a cheque book and create its drafted issued leaves (requires finance.cheque_books.manage)"
+      }
+    },
+    "/api/v1/cheque-books/{id}": {
+      "get": {
+        "operationId": "getChequeBook",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChequeBook"
+                }
+              }
+            },
+            "description": "Cheque book detail with leaves"
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Invalid cheque book ID"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Forbidden by site scope"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Cheque book not found"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Get one cheque book and its leaves (requires finance.cheques.read)"
+      },
+      "parameters": [
+        {
+          "in": "path",
+          "name": "id",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "type": "string"
+          }
+        }
+      ]
+    },
+    "/api/v1/cheque-books/{id}/cancel": {
+      "parameters": [
+        {
+          "in": "path",
+          "name": "id",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "type": "string"
+          }
+        }
+      ],
+      "post": {
+        "operationId": "cancelChequeBook",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChequeBookCloseInput"
+              }
+            }
+          },
+          "required": false
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChequeBook"
+                }
+              }
+            },
+            "description": "Cancelled cheque book"
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Invalid cheque book ID or body"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Missing finance.cheque_books.manage permission on account site"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Cheque book not found"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Cheque book is already finished or cancelled",
+            "or version conflict": null
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Cancel an active cheque book; existing leaves stay unchanged (requires finance.cheque_books.manage)"
+      }
+    },
+    "/api/v1/cheque-books/{id}/finish": {
+      "parameters": [
+        {
+          "in": "path",
+          "name": "id",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "type": "string"
+          }
+        }
+      ],
+      "post": {
+        "operationId": "finishChequeBook",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChequeBookCloseInput"
+              }
+            }
+          },
+          "required": false
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChequeBook"
+                }
+              }
+            },
+            "description": "Finished cheque book"
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Invalid cheque book ID or body"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Missing finance.cheque_books.manage permission on account site"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Cheque book not found"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Cheque book is already finished or cancelled",
+            "or version conflict": null
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Mark an active cheque book as finished; existing leaves stay unchanged (requires finance.cheque_books.manage)"
+      }
+    },
     "/api/v1/cheques": {
       "get": {
         "operationId": "listCheques",
@@ -14734,6 +15217,14 @@
             "name": "status",
             "schema": {
               "$ref": "#/components/schemas/ChequeStatus"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cheque_book_id",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
             }
           },
           {

@@ -42,6 +42,7 @@ var expensesTables = []string{
 	"expenses.reconciliations",
 	"expenses.cheques",
 	"expenses.cheque_events",
+	"expenses.cheque_books",
 	"expenses.links",
 	"expenses.processed_events",
 }

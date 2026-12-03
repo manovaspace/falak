@@ -437,6 +437,13 @@ type Store interface {
 	ListCheques(ctx context.Context, filter ChequeListFilter) ([]Cheque, error)
 	TransitionCheque(ctx context.Context, input ChequeTransitionInput) (Cheque, error)
 	ListChequeEvents(ctx context.Context, chequeID uuid.UUID) ([]ChequeEvent, error)
+
+	// Cheque books and drafted leaves (M4 slice 2, #603).
+	CreateChequeBook(ctx context.Context, input ChequeBookCreateInput) (ChequeBook, error)
+	GetChequeBook(ctx context.Context, id uuid.UUID) (ChequeBook, error)
+	CountChequeBooks(ctx context.Context, filter ChequeBookListFilter) (int, error)
+	ListChequeBooks(ctx context.Context, filter ChequeBookListFilter) ([]ChequeBook, error)
+	TransitionChequeBookStatus(ctx context.Context, input ChequeBookTransitionInput) (ChequeBook, error)
 }
 
 // ErrExpenseCategoryNotFound reports a category that does not exist in the org.
