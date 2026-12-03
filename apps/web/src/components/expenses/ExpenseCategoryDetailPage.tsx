@@ -1,57 +1,51 @@
 "use client";
 
-import type { ExpenseCategory } from "@falak/core/api/generated";
-import { Button, EmptyState, EntityPagination, RowList } from "@manovaspace/ui";
-import {
-  type QueryClient,
-  useQuery,
-  useQueryClient,
-} from "@tanstack/react-query";
+import { Badge, Button, EmptyState } from "@manovaspace/ui";
 import { useRouter } from "next/navigation";
-import { type FormEvent, type ReactNode, useState } from "react";
-import { opsApi } from "../../lib/api";
+import { type ReactNode, useState } from "react";
 import { usePermissions } from "../../lib/auth";
 import {
-  EXPENSE_CATEGORIES_QUERY_KEY,
-  isCategoryConflict,
-  saveExpenseCategory,
-  setExpenseCategoryActive,
+  type CategoryFormValues,
+  categoryPatch,
+  createCan,
+  type ExpenseCategory,
+  normalizeFieldToggles,
+  useExpenseCategories,
   useExpenseCategoriesAdmin,
+  useUpdateExpenseCategory,
 } from "../../lib/data/expense-categories";
-import {
-  expenseKeys,
-  expensesPageToResult,
-  toExpenseSortKey,
-} from "../../lib/data/expenses";
-import { type MessageKey, useI18n } from "../../lib/i18n";
+import { useI18n } from "../../lib/i18n";
 import { useShellTitle } from "../../lib/shell-title";
-import { useDialog } from "../Dialog";
 import Icon from "../Icon";
 import { InlineLoadError } from "../InlineLoadError";
-import { LoadingSpinner } from "../loading/LoadingSpinner";
-import { IconButton, TextField, ToneBadge } from "../ui";
-import { ExpenseRow } from "./ExpenseRow";
+import { useSavedNotice } from "../people/saved-notice";
+import { IconButton } from "../ui";
+import { PartyFormFooter } from "../wizards/ExpensePartyForms";
+import {
+  CategoryArchiveSection,
+  CategoryExpenses,
+  CategoryFacts,
+} from "./CategoryDetailContent";
+import { CategoryForm } from "./CategoryForm";
+import { CATEGORY_NATURE_LABEL_KEYS } from "./category-helpers";
 
-/** Expenses per page in the expenses-in-category section. */
-const CATEGORY_EXPENSE_PAGE_SIZE = 20;
-
-type NameDraft = { fa: string; en: string };
-
-function invalidateCategories(client: QueryClient) {
-  return Promise.all([
-    client.invalidateQueries({ queryKey: EXPENSE_CATEGORIES_QUERY_KEY }),
-    client.invalidateQueries({
-      queryKey: [...EXPENSE_CATEGORIES_QUERY_KEY, "all"],
-    }),
-  ]);
-}
+const DETAIL_EDIT_FORM_ID = "category-detail-edit-form";
 
 export default function ExpenseCategoryDetailPage({ id }: { id: string }) {
   const { t, locale } = useI18n();
   const router = useRouter();
   const permissions = usePermissions();
-  const categories = useExpenseCategoriesAdmin();
-  const category = categories.data?.find((cat) => cat.id === id);
+  const can = createCan(permissions);
+  const canManage = can("finance.categories.manage");
+  const canReadEntries = can("finance.entries.read");
+
+  const adminQuery = useExpenseCategoriesAdmin(canManage);
+  const activeQuery = useExpenseCategories();
+  const categoriesQuery = canManage ? adminQuery : activeQuery;
+
+  const categories = categoriesQuery.data ?? [];
+  const category = categories.find((cat) => cat.id === id);
+
   const primaryName = category
     ? locale === "fa"
       ? category.name_fa
@@ -67,20 +61,22 @@ export default function ExpenseCategoryDetailPage({ id }: { id: string }) {
   let body: ReactNode;
   if (category) {
     body = (
-      <CategoryDetail
+      <CategoryDetailBody
         key={category.id}
         category={category}
-        canReadExpenses={permissions.has("finance.entries.read")}
+        categories={categories}
+        canManage={canManage}
+        canReadEntries={canReadEntries}
       />
     );
-  } else if (!categories.data) {
-    body = categories.isError ? (
+  } else if (!categoriesQuery.data) {
+    body = categoriesQuery.isError ? (
       <InlineLoadError
         message={t("catalogLoadFailed")}
-        onRetry={() => void categories.refetch()}
+        onRetry={() => void categoriesQuery.refetch()}
       />
     ) : (
-      <p role="status" className="field-hint">
+      <p role="status" className="text-xs text-muted-foreground">
         {t("loading")}
       </p>
     );
@@ -101,9 +97,12 @@ export default function ExpenseCategoryDetailPage({ id }: { id: string }) {
           <div className="catalog-detail__title-wrap">
             <h2>{primaryName}</h2>
             <div className="catalog-detail__tags">
-              <ToneBadge tone={category.is_active ? "success" : "neutral"}>
+              <Badge variant={category.is_active ? "default" : "secondary"}>
                 {category.is_active ? t("active") : t("inactive")}
-              </ToneBadge>
+              </Badge>
+              <Badge variant="outline">
+                {t(CATEGORY_NATURE_LABEL_KEYS[category.nature])}
+              </Badge>
               <span className="catalog-detail__subtext">{secondaryName}</span>
             </div>
           </div>
@@ -115,230 +114,122 @@ export default function ExpenseCategoryDetailPage({ id }: { id: string }) {
   );
 }
 
-function CategoryDetail({
+function CategoryDetailBody({
   category,
-  canReadExpenses,
+  categories,
+  canManage,
+  canReadEntries,
 }: {
   category: ExpenseCategory;
-  canReadExpenses: boolean;
+  categories: readonly ExpenseCategory[];
+  canManage: boolean;
+  canReadEntries: boolean;
 }) {
+  const { t } = useI18n();
+  const update = useUpdateExpenseCategory();
+  const saved = useSavedNotice();
+  const [editing, setEditing] = useState(false);
+  const [canSave, setCanSave] = useState(false);
+  const [toggleFailed, setToggleFailed] = useState(false);
+
+  const handleSave = async (values: CategoryFormValues) => {
+    const patch = categoryPatch(category, values);
+    if (Object.keys(patch).length === 0) {
+      setEditing(false);
+      return;
+    }
+    await update.mutateAsync({ id: category.id, patch });
+    setEditing(false);
+    saved.show(t("saved"));
+  };
+
+  const handleToggle = (isActive: boolean) => {
+    setToggleFailed(false);
+    update
+      .mutateAsync({ id: category.id, patch: { is_active: isActive } })
+      .then(() => saved.show(t("saved")))
+      .catch(() => setToggleFailed(true));
+  };
+
   return (
     <div className="detail-cards">
-      <CategoryEditSection category={category} />
-      {canReadExpenses && <CategoryExpenses categoryId={category.id} />}
-    </div>
-  );
-}
+      <section className="section-block space-y-4">
+        <div className="flex items-center justify-between gap-2">
+          <h3 className="m-0 text-sm font-semibold text-foreground">
+            {editing ? t("editExpenseCategory") : t("specifications")}
+          </h3>
+          {canManage && !editing && (
+            <Button
+              type="button"
+              variant="outline"
+              size="touch"
+              onClick={() => setEditing(true)}
+            >
+              {t("edit")}
+            </Button>
+          )}
+        </div>
 
-function CategoryEditSection({ category }: { category: ExpenseCategory }) {
-  const { t } = useI18n();
-  const client = useQueryClient();
-  const { confirm } = useDialog();
-  // `synced` is the last server state the form was built from; `draft` is what
-  // the user sees. Server changes overwrite the draft only when it is not dirty.
-  const [synced, setSynced] = useState<NameDraft>({
-    fa: category.name_fa,
-    en: category.name_en,
-  });
-  const [draft, setDraft] = useState<NameDraft>(synced);
-  const [saving, setSaving] = useState(false);
-  const [toggling, setToggling] = useState(false);
-  const [error, setError] = useState<MessageKey | null>(null);
-  const [saved, setSaved] = useState(false);
-
-  const dirty = draft.fa !== synced.fa || draft.en !== synced.en;
-  if (synced.fa !== category.name_fa || synced.en !== category.name_en) {
-    const next = { fa: category.name_fa, en: category.name_en };
-    setSynced(next);
-    if (!dirty) setDraft(next);
-  }
-
-  const trimmedFa = draft.fa.trim();
-  const trimmedEn = draft.en.trim();
-  const busy = saving || toggling;
-
-  function editField(field: keyof NameDraft, value: string) {
-    setSaved(false);
-    setDraft((current) => ({ ...current, [field]: value }));
-  }
-
-  async function handleSave(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!trimmedFa || !trimmedEn || !dirty || busy) return;
-    setSaving(true);
-    setError(null);
-    setSaved(false);
-    try {
-      const updated = await saveExpenseCategory({
-        id: category.id,
-        name_fa: trimmedFa,
-        name_en: trimmedEn,
-      });
-      setDraft({ fa: updated.name_fa, en: updated.name_en });
-      await invalidateCategories(client);
-      setSaved(true);
-    } catch (err) {
-      setError(
-        isCategoryConflict(err) ? "categoryConflictError" : "errorGeneric",
-      );
-    } finally {
-      setSaving(false);
-    }
-  }
-
-  async function handleToggleActive() {
-    if (category.is_active) {
-      const ok = await confirm({
-        title: t("deactivateConfirmTitle"),
-        body: t("deactivateConfirmBody"),
-        confirmLabel: t("deactivate"),
-        tone: "warning",
-      });
-      if (!ok) return;
-    }
-    setToggling(true);
-    setError(null);
-    setSaved(false);
-    try {
-      await setExpenseCategoryActive(category.id, !category.is_active);
-      await invalidateCategories(client);
-      setSaved(true);
-    } catch {
-      setError("errorGeneric");
-    } finally {
-      setToggling(false);
-    }
-  }
-
-  return (
-    <section className="section-block">
-      <div className="section-heading">
-        <h3>{t("editExpenseCategory")}</h3>
-      </div>
-      <form onSubmit={handleSave} className="flex flex-col gap-4">
-        <TextField
-          label={t("expenseCategoryNameFA")}
-          value={draft.fa}
-          onChange={(e) => editField("fa", e.target.value)}
-          dir="rtl"
-          required
-        />
-        <TextField
-          label={t("expenseCategoryNameEN")}
-          value={draft.en}
-          onChange={(e) => editField("en", e.target.value)}
-          required
-        />
-        {error && (
-          <p role="alert" className="text-sm text-destructive">
-            {t(error)}
-          </p>
-        )}
-        {saved && (
+        {saved.notice && (
           <p
             role="status"
             aria-live="polite"
-            className="flex items-center gap-1 text-xs font-medium text-success-ink"
+            className="m-0 text-xs font-medium text-success-ink"
           >
-            <Icon name="check" className="size-4" />
-            {t("saved")}
+            <span className="inline-flex items-center gap-1.5">
+              <Icon name="check" className="size-4" />
+              {saved.notice.message}
+            </span>
           </p>
         )}
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <Button
-            type="button"
-            variant="secondary"
-            onClick={handleToggleActive}
-            disabled={busy}
-          >
-            {category.is_active ? t("deactivate") : t("activate")}
-          </Button>
-          <Button
-            type="submit"
-            disabled={busy || !dirty || !trimmedFa || !trimmedEn}
-          >
-            {saving ? <LoadingSpinner size="sm" tone="inverse" /> : t("save")}
-          </Button>
-        </div>
-      </form>
-    </section>
-  );
-}
 
-/**
- * One server page of expenses in the category. Fetched only when the viewer
- * can read expenses; the parent decides that.
- */
-function CategoryExpenses({ categoryId }: { categoryId: string }) {
-  const { locale, t, localizeDigits } = useI18n();
-  const router = useRouter();
-  const [page, setPage] = useState(1);
-  const result = useQuery({
-    queryKey: [...expenseKeys.list, "category", categoryId, page],
-    queryFn: () =>
-      opsApi.listExpenses({
-        category_id: categoryId,
-        page,
-        page_size: CATEGORY_EXPENSE_PAGE_SIZE,
-        sort: toExpenseSortKey(null),
-      }),
-    placeholderData: (previous) => previous,
-  });
-  const { items: expenses, total } = result.data
-    ? expensesPageToResult(result.data)
-    : { items: [], total: 0 };
-  const totalPages = Math.max(1, Math.ceil(total / CATEGORY_EXPENSE_PAGE_SIZE));
-  const count = result.data ? ` (${localizeDigits(String(total))})` : "";
-
-  return (
-    <section className="section-block">
-      <div className="section-heading">
-        <h3>
-          {t("expensesInCategory")}
-          {count}
-        </h3>
-      </div>
-      {result.isError && (
-        <InlineLoadError
-          message={t("catalogLoadFailed")}
-          onRetry={() => void result.refetch()}
-        />
-      )}
-      {!result.data && !result.isError && (
-        <p role="status" className="field-hint">
-          {t("loading")}
-        </p>
-      )}
-      {result.data && total === 0 && <p className="field-hint">{t("empty")}</p>}
-      {expenses.length > 0 && (
-        <RowList variant="flush" className="[--page-gutter:0px]">
-          {expenses.map((expense) => (
-            <ExpenseRow
-              key={expense.id}
-              expense={expense}
-              selected={false}
-              onOpen={(opened) =>
-                router.push(`/finance/expenses?expense=${opened.id}`)
-              }
+        {editing && canManage ? (
+          <div className="space-y-4">
+            <CategoryForm
+              key={category.id}
+              formId={DETAIL_EDIT_FORM_ID}
+              idPrefix="category-detail-edit"
+              current={{
+                ...category,
+                field_toggles: normalizeFieldToggles(category.field_toggles),
+              }}
+              categories={categories}
+              pending={update.isPending}
+              onCanSaveChange={setCanSave}
+              onSubmit={handleSave}
             />
-          ))}
-        </RowList>
+            <div className="flex flex-wrap items-center justify-end gap-2">
+              <PartyFormFooter
+                formId={DETAIL_EDIT_FORM_ID}
+                submitLabel={t("save")}
+                disabled={!canSave || update.isPending}
+                onCancel={() => setEditing(false)}
+              />
+            </div>
+          </div>
+        ) : (
+          <>
+            <CategoryFacts category={category} categories={categories} />
+            {canManage && (
+              <CategoryArchiveSection
+                category={category}
+                pending={update.isPending}
+                failed={toggleFailed}
+                onToggle={handleToggle}
+              />
+            )}
+          </>
+        )}
+      </section>
+
+      {canReadEntries && (
+        <section className="section-block">
+          <CategoryExpenses
+            categoryId={category.id}
+            rowListClassName="[--page-gutter:0px]"
+          />
+        </section>
       )}
-      {totalPages > 1 && (
-        <EntityPagination
-          page={page}
-          totalPages={totalPages}
-          prevLabel={t("paginationPrevious")}
-          nextLabel={t("paginationNext")}
-          pageOf={({ page: p, total: tot }) =>
-            t("expensesPageOf")
-              .replace("{page}", String(p))
-              .replace("{of}", String(tot))
-          }
-          onPageChange={setPage}
-          locale={locale === "fa" ? "fa-IR" : "en-US"}
-        />
-      )}
-    </section>
+    </div>
   );
 }

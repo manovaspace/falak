@@ -2,6 +2,9 @@ import type {
   Account,
   Branding,
   Expense,
+  ExpenseCategory,
+  ExpenseCategoryInput,
+  ExpenseCategoryPatch,
   ExpensePayment,
   MoneyAccount,
   MoneyAccountCreate,
@@ -58,6 +61,9 @@ let activeConfig: FalakMockOptions = {
 };
 
 let expensesDb: Expense[] = structuredClone(MOCK_API_EXPENSES);
+let expenseCategoriesDb: ExpenseCategory[] = structuredClone(
+  MOCK_EXPENSE_CATEGORIES,
+);
 let accountsDb: Account[] = structuredClone(MOCK_ACCOUNTS);
 let moneyAccountsDb: MoneyAccount[] = structuredClone(MOCK_MONEY_ACCOUNTS);
 let providersDb: Provider[] = structuredClone(MOCK_PROVIDERS);
@@ -273,7 +279,73 @@ async function handleApiRequest(
 
   // Finance / Expenses
   if (path === "/api/v1/expense-categories") {
-    return jsonResponse(isEmpty ? [] : MOCK_EXPENSE_CATEGORIES);
+    if (method === "POST") {
+      const body = parseBody<ExpenseCategoryInput>(init);
+      const parent = body.parent_id
+        ? expenseCategoriesDb.find((c) => c.id === body.parent_id)
+        : undefined;
+      const created: ExpenseCategory = {
+        id: `55555555-5555-4555-8555-5555555500${String(idCounter++).padStart(2, "0")}`,
+        parent_id: body.parent_id ?? null,
+        depth: parent ? parent.depth + 1 : 1,
+        nature: body.nature ?? parent?.nature ?? "operating",
+        slug: body.name_en
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, "-")
+          .replace(/^-|-$/g, ""),
+        name_fa: body.name_fa,
+        name_en: body.name_en,
+        standard_category_code: body.standard_category_code ?? null,
+        field_toggles: {
+          counterparty: body.field_toggles?.counterparty ?? "optional",
+          person: body.field_toggles?.person ?? "optional",
+          site: body.field_toggles?.site ?? "optional",
+          item_lines: body.field_toggles?.item_lines ?? "optional",
+          attachment: body.field_toggles?.attachment ?? "optional",
+          period: body.field_toggles?.period ?? "optional",
+        },
+        sort_order: body.sort_order ?? expenseCategoriesDb.length + 1,
+        is_active: true,
+      };
+      expenseCategoriesDb = [...expenseCategoriesDb, created];
+      return jsonResponse(created, 201);
+    }
+    if (isEmpty) return jsonResponse([]);
+    const includeInactive = url.searchParams.get("include_inactive") === "true";
+    return jsonResponse(
+      expenseCategoriesDb.filter((cat) => includeInactive || cat.is_active),
+    );
+  }
+  const expenseCategoryMatch = /^\/api\/v1\/expense-categories\/([^/]+)$/.exec(
+    path,
+  );
+  if (expenseCategoryMatch && method === "PATCH") {
+    const id = expenseCategoryMatch[1];
+    const idx = expenseCategoriesDb.findIndex((c) => c.id === id);
+    if (idx === -1) return errorResponse(404, "expense_category_not_found");
+    const patch = parseBody<ExpenseCategoryPatch>(init);
+    const current = expenseCategoriesDb[idx]!;
+    const updated: ExpenseCategory = {
+      ...current,
+      ...(patch.name_fa !== undefined ? { name_fa: patch.name_fa } : {}),
+      ...(patch.name_en !== undefined ? { name_en: patch.name_en } : {}),
+      ...(patch.nature !== undefined ? { nature: patch.nature } : {}),
+      ...(patch.parent_id !== undefined ? { parent_id: patch.parent_id } : {}),
+      ...(patch.standard_category_code !== undefined
+        ? { standard_category_code: patch.standard_category_code }
+        : {}),
+      ...(patch.field_toggles !== undefined
+        ? {
+            field_toggles: {
+              ...current.field_toggles,
+              ...patch.field_toggles,
+            },
+          }
+        : {}),
+      ...(patch.is_active !== undefined ? { is_active: patch.is_active } : {}),
+    };
+    expenseCategoriesDb[idx] = updated;
+    return jsonResponse(updated);
   }
   if (path === "/api/v1/money-accounts") {
     const perms = new Set(activeConfig.permissions ?? ALL_PERMISSIONS);
@@ -687,6 +759,7 @@ export function installFalakApiMock(options: FalakMockOptions = {}): void {
   const brand = options.brand ?? "default";
   activeConfig = { ...options, brand };
   expensesDb = structuredClone(MOCK_API_EXPENSES);
+  expenseCategoriesDb = structuredClone(MOCK_EXPENSE_CATEGORIES);
   accountsDb = structuredClone(MOCK_ACCOUNTS);
   moneyAccountsDb = structuredClone(MOCK_MONEY_ACCOUNTS);
   providersDb = structuredClone(MOCK_PROVIDERS);
