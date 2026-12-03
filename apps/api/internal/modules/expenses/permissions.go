@@ -243,6 +243,16 @@ var permissionSpecs = []identity.PermissionSpec{
 		Scopes:        []identity.ScopeType{identity.ScopeOrg, identity.ScopeSite},
 		Implies:       []authorization.Permission{identity.PermFinanceChequesRead},
 	},
+	{
+		Key:           identity.PermFinanceGuaranteesManage,
+		Module:        "finance",
+		TitleFA:       "مدیریت چک‌های ضمانت",
+		TitleEN:       "Manage guarantee cheques",
+		DescriptionFA: "ثبت، مشاهده و تعیین وضعیت چک‌های ضمانت",
+		DescriptionEN: "Create, read, and transition guarantee cheques",
+		Risk:          identity.RiskMedium,
+		Scopes:        []identity.ScopeType{identity.ScopeOrg, identity.ScopeSite},
+	},
 }
 
 func init() {

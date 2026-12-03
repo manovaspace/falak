@@ -447,6 +447,13 @@ type Store interface {
 	CountChequeBooks(ctx context.Context, filter ChequeBookListFilter) (int, error)
 	ListChequeBooks(ctx context.Context, filter ChequeBookListFilter) ([]ChequeBook, error)
 	TransitionChequeBookStatus(ctx context.Context, input ChequeBookTransitionInput) (ChequeBook, error)
+
+	// Guarantee cheque register and append-only event lifecycle (M4 slice 5, #606).
+	CreateGuarantee(ctx context.Context, input GuaranteeCreateInput) (Guarantee, error)
+	GetGuarantee(ctx context.Context, id uuid.UUID) (Guarantee, error)
+	CountGuarantees(ctx context.Context, filter GuaranteeListFilter) (int, error)
+	ListGuarantees(ctx context.Context, filter GuaranteeListFilter) ([]Guarantee, error)
+	TransitionGuarantee(ctx context.Context, input GuaranteeTransitionInput) (Guarantee, error)
 }
 
 // ErrExpenseCategoryNotFound reports a category that does not exist in the org.

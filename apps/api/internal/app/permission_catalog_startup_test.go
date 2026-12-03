@@ -81,6 +81,7 @@ func TestAllModuleHandlerPermissionReferencesAreInCatalog(t *testing.T) {
 		"PermFinanceChequesSettle":         identity.PermFinanceChequesSettle,
 		"PermFinanceChequesCancel":         identity.PermFinanceChequesCancel,
 		"PermFinanceChequeBooksManage":     identity.PermFinanceChequeBooksManage,
+		"PermFinanceGuaranteesManage":      identity.PermFinanceGuaranteesManage,
 		"PermUsersStaffManage":             identity.PermUsersStaffManage,
 		"PermissionRolesManage":            identity.PermissionRolesManage,
 		"PermUsersAdminsManage":            identity.PermUsersAdminsManage,

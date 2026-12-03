@@ -43,6 +43,8 @@ const (
 	ChequeStatusTransferred ChequeStatus = "transferred"
 	ChequeStatusCancelled   ChequeStatus = "cancelled"
 	ChequeStatusReturned    ChequeStatus = "returned"
+	ChequeStatusHeld        ChequeStatus = "held"
+	ChequeStatusEnforced    ChequeStatus = "enforced"
 )
 
 // ChequeEventKind is one append-only lifecycle event on a cheque (Money §18.2, §18.4, §18.7).
@@ -61,6 +63,7 @@ const (
 	ChequeEventReturn        ChequeEventKind = "return"
 	ChequeEventReverseBounce ChequeEventKind = "reverse_bounce"
 	ChequeEventFollowUp      ChequeEventKind = "follow_up"
+	ChequeEventEnforce       ChequeEventKind = "enforce"
 )
 
 const (

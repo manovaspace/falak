@@ -25,7 +25,7 @@ const chequeSelect = `SELECT
 	ch.id::text, ch.direction, ch.purpose, ch.sayad_id, ch.serial, ch.bank_code, ch.branch,
 	ch.cheque_book_id::text, ch.money_account_id::text,
 	COALESCE(NULLIF(btrim(ma.label),''), CASE WHEN NULLIF(btrim(ma.holder_name),'') IS NOT NULL AND NULLIF(btrim(ma.bank_name),'') IS NOT NULL THEN ma.holder_name||' — '||ma.bank_name END),
-	ma.site_id::text,
+	COALESCE(ch.site_id, ma.site_id)::text,
 	ch.drawer_party_id::text, ch.payee_party_id::text,
 	ch.amount_minor_units, ch.currency, ch.issue_date::text, ch.due_date::text,
 	ch.sayad_registered_at, ch.sayad_confirmed_at,
@@ -308,17 +308,18 @@ func (s *PostgresStore) CreateCheque(ctx context.Context, input ChequeCreateInpu
 	var oldCheque *replacedChequeState
 	if input.ReplacesChequeID != nil {
 		var (
-			oldDir    string
-			oldStatus string
-			oldAccID  uuid.NullUUID
-			oldAmount int64
-			oldVer    int
+			oldPurpose string
+			oldDir     string
+			oldStatus  string
+			oldAccID   uuid.NullUUID
+			oldAmount  int64
+			oldVer     int
 		)
-		err := tx.QueryRowContext(ctx, `SELECT direction, status, money_account_id, amount_minor_units, version
+		err := tx.QueryRowContext(ctx, `SELECT purpose, direction, status, money_account_id, amount_minor_units, version
 			FROM expenses.cheques
 			WHERE org_id=$1 AND id=$2
-			FOR UPDATE`, orgID, *input.ReplacesChequeID).Scan(&oldDir, &oldStatus, &oldAccID, &oldAmount, &oldVer)
-		if errors.Is(err, sql.ErrNoRows) {
+			FOR UPDATE`, orgID, *input.ReplacesChequeID).Scan(&oldPurpose, &oldDir, &oldStatus, &oldAccID, &oldAmount, &oldVer)
+		if errors.Is(err, sql.ErrNoRows) || oldPurpose != string(ChequePurposePayment) {
 			return Cheque{}, ErrChequeNotFound
 		}
 		if err != nil {
@@ -499,7 +500,7 @@ func (s *PostgresStore) GetCheque(ctx context.Context, id uuid.UUID) (Cheque, er
 
 func chequeListWhere(filter ChequeListFilter, orgID uuid.UUID) (string, []any) {
 	args := []any{orgID}
-	conditions := []string{"ch.org_id = $1"}
+	conditions := []string{"ch.org_id = $1", "ch.purpose = 'payment'"}
 	add := func(format string, value any) {
 		args = append(args, value)
 		conditions = append(conditions, fmt.Sprintf(format, len(args)))
@@ -528,7 +529,7 @@ func chequeListWhere(filter ChequeListFilter, orgID uuid.UUID) (string, []any) {
 			siteIDs = []uuid.UUID{}
 		}
 		args = append(args, siteIDs)
-		conditions = append(conditions, "ma.site_id = ANY($"+strconv.Itoa(len(args))+"::uuid[])")
+		conditions = append(conditions, "COALESCE(ch.site_id, ma.site_id) = ANY($"+strconv.Itoa(len(args))+"::uuid[])")
 	}
 	return " WHERE " + strings.Join(conditions, " AND "), args
 }
@@ -584,6 +585,7 @@ func (s *PostgresStore) TransitionCheque(ctx context.Context, input ChequeTransi
 	defer func() { _ = tx.Rollback() }()
 
 	var (
+		purpose           string
 		direction         string
 		serial            string
 		currency          string
@@ -597,18 +599,18 @@ func (s *PostgresStore) TransitionCheque(ctx context.Context, input ChequeTransi
 		version           int
 	)
 	err = tx.QueryRowContext(ctx, `SELECT
-		ch.direction, ch.serial, ch.currency, ch.sayad_id, ch.money_account_id, ma.site_id,
+		ch.purpose, ch.direction, ch.serial, ch.currency, ch.sayad_id, ch.money_account_id, COALESCE(ch.site_id, ma.site_id),
 		ch.amount_minor_units, ch.status,
 		ch.sayad_registered_at, ch.sayad_confirmed_at, ch.version
 		FROM expenses.cheques ch
 		LEFT JOIN expenses.accounts ma ON ma.org_id = ch.org_id AND ma.id = ch.money_account_id
 		WHERE ch.org_id=$1 AND ch.id=$2
 		FOR UPDATE OF ch`, orgID, input.ChequeID).Scan(
-		&direction, &serial, &currency, &currentSayad, &currentAccountID, &currentSiteID,
+		&purpose, &direction, &serial, &currency, &currentSayad, &currentAccountID, &currentSiteID,
 		&amountMinorUnits, &currentStatus,
 		&existingSayadReg, &existingSayadConf, &version,
 	)
-	if errors.Is(err, sql.ErrNoRows) {
+	if errors.Is(err, sql.ErrNoRows) || purpose != string(ChequePurposePayment) {
 		return Cheque{}, ErrChequeNotFound
 	}
 	if err != nil {
@@ -777,6 +779,7 @@ func (s *PostgresStore) ReverseBounceCheque(ctx context.Context, input ChequeRev
 	defer func() { _ = tx.Rollback() }()
 
 	var (
+		purpose          string
 		direction        string
 		serial           string
 		currency         string
@@ -787,16 +790,16 @@ func (s *PostgresStore) ReverseBounceCheque(ctx context.Context, input ChequeRev
 		version          int
 	)
 	err = tx.QueryRowContext(ctx, `SELECT
-		ch.direction, ch.serial, ch.currency, ch.money_account_id, ma.site_id,
+		ch.purpose, ch.direction, ch.serial, ch.currency, ch.money_account_id, COALESCE(ch.site_id, ma.site_id),
 		ch.amount_minor_units, ch.status, ch.version
 		FROM expenses.cheques ch
 		LEFT JOIN expenses.accounts ma ON ma.org_id = ch.org_id AND ma.id = ch.money_account_id
 		WHERE ch.org_id=$1 AND ch.id=$2
 		FOR UPDATE OF ch`, orgID, input.ChequeID).Scan(
-		&direction, &serial, &currency, &currentAccountID, &currentSiteID,
+		&purpose, &direction, &serial, &currency, &currentAccountID, &currentSiteID,
 		&amountMinorUnits, &currentStatus, &version,
 	)
-	if errors.Is(err, sql.ErrNoRows) {
+	if errors.Is(err, sql.ErrNoRows) || purpose != string(ChequePurposePayment) {
 		return Cheque{}, ErrChequeNotFound
 	}
 	if err != nil {
@@ -899,6 +902,7 @@ func (s *PostgresStore) UpdateChequeFollowUp(ctx context.Context, input ChequeFo
 	defer func() { _ = tx.Rollback() }()
 
 	var (
+		purpose          string
 		currentStatus    string
 		bouncedOn        sql.NullTime
 		currentAccountID uuid.NullUUID
@@ -909,15 +913,15 @@ func (s *PostgresStore) UpdateChequeFollowUp(ctx context.Context, input ChequeFo
 		version          int
 	)
 	err = tx.QueryRowContext(ctx, `SELECT
-		status, bounced_on, money_account_id, amount_minor_units,
+		purpose, status, bounced_on, money_account_id, amount_minor_units,
 		follow_up_note, follow_up_on, non_payment_certificate_attachment_id, version
 		FROM expenses.cheques
 		WHERE org_id=$1 AND id=$2
 		FOR UPDATE`, orgID, input.ChequeID).Scan(
-		&currentStatus, &bouncedOn, &currentAccountID, &amountMinor,
+		&purpose, &currentStatus, &bouncedOn, &currentAccountID, &amountMinor,
 		&followUpNote, &followUpOn, &certAttID, &version,
 	)
-	if errors.Is(err, sql.ErrNoRows) {
+	if errors.Is(err, sql.ErrNoRows) || purpose != string(ChequePurposePayment) {
 		return Cheque{}, ErrChequeNotFound
 	}
 	if err != nil {

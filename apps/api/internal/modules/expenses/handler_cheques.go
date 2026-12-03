@@ -301,6 +301,9 @@ func (h Handler) createCheque(c fiber.Ctx) error {
 		if oldErr != nil {
 			return chequeStoreError(oldErr, "unable to verify replaced cheque")
 		}
+		if oldCh.Purpose != ChequePurposePayment {
+			return chequeStoreError(ErrChequeNotFound, "cheque not found")
+		}
 		if err := requireSitePermission(c, oldCh.SiteID, identity.PermFinanceChequesSettle); err != nil {
 			return err
 		}
@@ -429,6 +432,9 @@ func (h Handler) getCheque(c fiber.Ctx) error {
 	ch, err := h.Store.GetCheque(c.Context(), id)
 	if err != nil {
 		return chequeStoreError(err, "unable to load cheque")
+	}
+	if ch.Purpose != ChequePurposePayment {
+		return chequeStoreError(ErrChequeNotFound, "cheque not found")
 	}
 	if err := requireSitePermission(c, ch.SiteID, identity.PermFinanceChequesRead); err != nil {
 		return err
@@ -579,6 +585,9 @@ func (h Handler) transitionCheque(c fiber.Ctx) error {
 	if err != nil {
 		return chequeStoreError(err, "unable to load cheque")
 	}
+	if ch.Purpose != ChequePurposePayment {
+		return chequeStoreError(ErrChequeNotFound, "cheque not found")
+	}
 	if err := requireSitePermission(c, ch.SiteID, perm); err != nil {
 		return err
 	}
@@ -655,6 +664,9 @@ func (h Handler) reverseBounceCheque(c fiber.Ctx) error {
 	ch, err := h.Store.GetCheque(c.Context(), id)
 	if err != nil {
 		return chequeStoreError(err, "unable to load cheque")
+	}
+	if ch.Purpose != ChequePurposePayment {
+		return chequeStoreError(ErrChequeNotFound, "cheque not found")
 	}
 	if err := requireSitePermission(c, ch.SiteID, identity.PermFinanceChequesSettle); err != nil {
 		return err
@@ -753,6 +765,9 @@ func (h Handler) updateChequeFollowUp(c fiber.Ctx) error {
 	if err != nil {
 		return chequeStoreError(err, "unable to load cheque")
 	}
+	if ch.Purpose != ChequePurposePayment {
+		return chequeStoreError(ErrChequeNotFound, "cheque not found")
+	}
 	if !hasSitePermission(c, ch.SiteID, identity.PermFinanceChequesSettle) &&
 		!hasSitePermission(c, ch.SiteID, identity.PermFinanceChequesWrite) {
 		return requireSitePermission(c, ch.SiteID, identity.PermFinanceChequesSettle)
@@ -773,6 +788,9 @@ func (h Handler) listChequeEvents(c fiber.Ctx) error {
 	ch, err := h.Store.GetCheque(c.Context(), id)
 	if err != nil {
 		return chequeStoreError(err, "unable to load cheque")
+	}
+	if ch.Purpose != ChequePurposePayment {
+		return chequeStoreError(ErrChequeNotFound, "cheque not found")
 	}
 	if err := requireSitePermission(c, ch.SiteID, identity.PermFinanceChequesRead); err != nil {
 		return err

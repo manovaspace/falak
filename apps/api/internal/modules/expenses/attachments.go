@@ -233,6 +233,9 @@ func (h Handler) authorizeChequeAttachment(c fiber.Ctx, write bool) (attachmentT
 	if err != nil {
 		return attachmentTarget{}, chequeStoreError(err, "unable to load cheque")
 	}
+	if ch.Purpose != ChequePurposePayment {
+		return attachmentTarget{}, chequeStoreError(ErrChequeNotFound, "cheque not found")
+	}
 	if write {
 		if !hasSitePermission(c, ch.SiteID, identity.PermFinanceChequesWrite) &&
 			!hasSitePermission(c, ch.SiteID, identity.PermFinanceChequesSettle) {

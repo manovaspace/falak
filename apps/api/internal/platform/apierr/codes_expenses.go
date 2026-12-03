@@ -99,6 +99,9 @@ const (
 	ChequeBookClosed                      Code = "cheque_book_closed"
 	ChequeBookInvalidStatus               Code = "cheque_book_invalid_status"
 	ChequeBookInvalidTransition           Code = "cheque_book_invalid_transition"
+	GuaranteeNotFound                     Code = "guarantee_not_found"
+	GuaranteeInvalidReason                Code = "guarantee_invalid_reason"
+	GuaranteeInvalidStatus                Code = "guarantee_invalid_status"
 )
 
 // expensesCodes holds codes owned by the expenses module.
@@ -199,4 +202,7 @@ var expensesCodes = []Code{
 	ChequeBookClosed,
 	ChequeBookInvalidStatus,
 	ChequeBookInvalidTransition,
+	GuaranteeNotFound,
+	GuaranteeInvalidReason,
+	GuaranteeInvalidStatus,
 }
