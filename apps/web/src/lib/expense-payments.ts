@@ -52,11 +52,17 @@ export function formatExpenseDueDate(
   }
 }
 
-/** i18n key for each payment method label. */
+/** i18n key for each payment method label (both legacy and closed M1 methods). */
 export const paymentMethodLabelKeys = {
   cash: "paymentMethodCash",
   card: "paymentMethodCard",
   transfer: "paymentMethodTransfer",
+  card_on_pos: "paymentMethodCardOnPos",
+  card_to_card: "paymentMethodCardToCard",
+  bank_transfer: "paymentMethodBankTransfer",
+  online_gateway: "paymentMethodOnlineGateway",
+  marketplace: "paymentMethodMarketplace",
+  wallet: "paymentMethodWallet",
   cheque: "paymentMethodCheque",
   other: "paymentMethodOther",
 } as const;

@@ -53,6 +53,13 @@ const finance: ModuleManifest = {
       permission: "finance.categories.manage",
       icon: "list",
     },
+    {
+      key: "payments",
+      path: "/finance/payments",
+      labelKey: "payments",
+      permission: "finance.entries.read",
+      icon: "wallet",
+    },
   ],
 };
 

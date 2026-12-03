@@ -1,6 +1,7 @@
 "use client";
 
 import { apiErrorCode } from "@falak/core";
+import type { ClosedPaymentMethod } from "@falak/core/api/generated";
 import {
   AmountInput,
   Button,
@@ -8,13 +9,26 @@ import {
   FieldMessage,
   Input,
 } from "@manovaspace/ui";
-import { Textarea, WheelDateTimePicker } from "@manovaspace/ui/experimental";
-import { useCallback, useEffect, useReducer, useRef, useState } from "react";
+import {
+  PickerTrigger,
+  Textarea,
+  WheelDateTimePicker,
+} from "@manovaspace/ui/experimental";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useReducer,
+  useRef,
+  useState,
+} from "react";
 import type { PaymentInput } from "../lib/data/expenses";
+import { useMoneyAccounts } from "../lib/data/money-accounts";
 import { apiErrorKind } from "../lib/errors";
 import { paymentMethodLabelKeys } from "../lib/expense-payments";
 import { useI18n } from "../lib/i18n";
-import type { Expense, PaymentMethod } from "../lib/store";
+import { CLOSED_PAYMENT_METHODS } from "../lib/payment-rules";
+import type { Expense } from "../lib/store";
 import {
   canClose,
   canSubmit as canSubmitPhase,
@@ -22,17 +36,11 @@ import {
   type SubmitEvent,
   type SubmitPhase,
 } from "../lib/submit-phase";
+import Icon from "./Icon";
 import { LoadingSpinner } from "./loading/LoadingSpinner";
 import { PriceValue } from "./PriceValue";
 import ResponsiveSheet from "./Sheet";
-
-const METHODS: PaymentMethod[] = [
-  "cash",
-  "card",
-  "transfer",
-  "cheque",
-  "other",
-];
+import { EntityPickerSheet } from "./wizards/EntityPicker";
 
 const IDLE_PHASE: SubmitPhase = { kind: "idle" };
 
@@ -60,9 +68,20 @@ export function PaymentSheet({
   onSubmit,
 }: PaymentSheetProps) {
   const { locale, t, localizeDigits } = useI18n();
+  const moneyAccountsQuery = useMoneyAccounts({
+    includeInactive: false,
+    enabled: open,
+  });
+  const activeAccounts = useMemo(
+    () => moneyAccountsQuery.data ?? [],
+    [moneyAccountsQuery.data],
+  );
   const [amount, setAmount] = useState("");
   const [paidAt, setPaidAt] = useState(() => new Date().toISOString());
-  const [method, setMethod] = useState<PaymentMethod>("cash");
+  const [moneyAccountId, setMoneyAccountId] = useState("");
+  const [accountPickerOpen, setAccountPickerOpen] = useState(false);
+  const [accountQuery, setAccountQuery] = useState("");
+  const [method, setMethod] = useState<ClosedPaymentMethod>("cash");
   const [reference, setReference] = useState("");
   const [note, setNote] = useState("");
   const [touched, setTouched] = useState(false);
@@ -95,22 +114,42 @@ export function PaymentSheet({
       expense.remaining > 0 ? String(Math.round(expense.remaining)) : "",
     );
     setPaidAt(new Date().toISOString());
+    setMoneyAccountId(expense.accountId ?? "");
     setMethod("cash");
     setReference("");
     setNote("");
     setTouched(false);
     idempotencyKey.current = crypto.randomUUID();
-  }, [open, expense.remaining, send]);
+  }, [open, expense.remaining, expense.accountId, send]);
+
+  useEffect(() => {
+    if (!open || activeAccounts.length === 0) return;
+    if (moneyAccountId && activeAccounts.some((a) => a.id === moneyAccountId)) {
+      return;
+    }
+    const matching = expense.accountId
+      ? activeAccounts.find((a) => a.id === expense.accountId)
+      : undefined;
+    if (matching) {
+      setMoneyAccountId(matching.id);
+    } else if (activeAccounts.length === 1 && activeAccounts[0]) {
+      setMoneyAccountId(activeAccounts[0].id);
+    } else {
+      setMoneyAccountId("");
+    }
+  }, [open, activeAccounts, moneyAccountId, expense.accountId]);
 
   const error = phase.kind === "failed" ? phase.error : null;
   const value = Number(amount || "0");
   const exceeds = value > expense.remaining;
   const empty = value <= 0;
+  const requiresMoneyAccount = activeAccounts.length > 0;
   const canSubmit =
     canSubmitPhase(phase) &&
     !empty &&
     !exceeds &&
     Boolean(paidAt) &&
+    (!requiresMoneyAccount || Boolean(moneyAccountId)) &&
     expense.remaining > 0;
   // The messages below the amount describe the field while they are shown.
   const amountErrorId = "payment-amount-error";
@@ -146,6 +185,10 @@ export function PaymentSheet({
         amount: value,
         paidAt,
         method,
+        ...(moneyAccountId ? { moneyAccountId } : {}),
+        ...(expense.providerId
+          ? { counterpartyPartyId: expense.providerId }
+          : {}),
         ...(trimmedReference ? { reference: trimmedReference } : {}),
         ...(trimmedNote ? { note: trimmedNote } : {}),
         idempotencyKey: idempotencyKey.current,
@@ -275,6 +318,26 @@ export function PaymentSheet({
           {error && <FieldMessage variant="error">{error}</FieldMessage>}
         </div>
 
+        <Field
+          label={t("expenseAccount")}
+          htmlFor="payment-money-account"
+          required={requiresMoneyAccount}
+        >
+          <PickerTrigger
+            id="payment-money-account"
+            size="touch"
+            icon={<Icon name="wallet" className="size-3" />}
+            label={activeAccounts.find((a) => a.id === moneyAccountId)?.label}
+            placeholder={t("selectAccount")}
+            changeLabel={t("change")}
+            aria-required={requiresMoneyAccount || undefined}
+            onClick={() => {
+              setAccountQuery("");
+              setAccountPickerOpen(true);
+            }}
+          />
+        </Field>
+
         <Field label={t("paymentDate")}>
           <WheelDateTimePicker
             placeholder={t("paymentDate")}
@@ -294,7 +357,7 @@ export function PaymentSheet({
             {t("paymentMethod")}
           </legend>
           <div className="flex flex-wrap items-center gap-1.5">
-            {METHODS.map((option) => (
+            {CLOSED_PAYMENT_METHODS.map((option) => (
               <Button
                 key={option}
                 type="button"
@@ -330,6 +393,36 @@ export function PaymentSheet({
           />
         </Field>
       </div>
+      <EntityPickerSheet
+        open={accountPickerOpen}
+        onClose={() => setAccountPickerOpen(false)}
+        title={t("expenseAccount")}
+        searchPlaceholder={t("searchFinanceAccounts")}
+        query={accountQuery}
+        onQueryChange={setAccountQuery}
+        options={activeAccounts
+          .filter((acc) => {
+            const q = accountQuery.trim().toLowerCase();
+            if (!q) return true;
+            return `${acc.label} ${acc.bankName ?? ""}`
+              .toLowerCase()
+              .includes(q);
+          })
+          .map((acc) => ({
+            id: acc.id,
+            label: acc.label,
+            description: acc.bankName,
+            icon: "wallet",
+          }))}
+        selectedId={moneyAccountId || null}
+        onSelect={(id) => {
+          setMoneyAccountId(id ?? "");
+          setAccountPickerOpen(false);
+        }}
+        isLoading={moneyAccountsQuery.isPending}
+        isError={moneyAccountsQuery.isError}
+        onRetry={() => void moneyAccountsQuery.refetch()}
+      />
     </ResponsiveSheet>
   );
 }
