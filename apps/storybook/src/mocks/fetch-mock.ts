@@ -369,6 +369,7 @@ async function handleApiRequest(
         parent_id: body.parent_id ?? null,
         depth: parent ? parent.depth + 1 : 1,
         nature: body.nature ?? parent?.nature ?? "operating",
+        nature_locked: false,
         slug: body.name_en
           .toLowerCase()
           .replace(/[^a-z0-9]+/g, "-")

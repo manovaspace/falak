@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/gofiber/fiber/v3"
+	"github.com/google/uuid"
 	"github.com/manovaspace/falak/apps/api/internal/modules/identity"
 	"github.com/manovaspace/orbit-auth/authorization"
 )
@@ -24,6 +25,9 @@ type fakeExpenseStore struct {
 	categories    []ExpenseCategory
 	categoriesErr error
 
+	categoryResult ExpenseCategory
+	categoryErr    error
+
 	insertCategoryResult ExpenseCategory
 	insertCategoryErr    error
 	updateCategoryResult ExpenseCategory
@@ -36,6 +40,10 @@ type fakeExpenseStore struct {
 
 func (s fakeExpenseStore) Categories(context.Context, bool) ([]ExpenseCategory, error) {
 	return s.categories, s.categoriesErr
+}
+
+func (s fakeExpenseStore) Category(context.Context, uuid.UUID) (ExpenseCategory, error) {
+	return s.categoryResult, s.categoryErr
 }
 
 func (s fakeExpenseStore) InsertExpenseCategory(context.Context, ExpenseCategoryInsert) (ExpenseCategory, error) {
@@ -370,5 +378,72 @@ func TestUpdateCategoryInvalidIDOrEmptyNameIs400(t *testing.T) {
 	_ = res2.Body.Close()
 	if res2.StatusCode != http.StatusBadRequest {
 		t.Fatalf("status = %d, want 400", res2.StatusCode)
+	}
+}
+
+func TestGetCategorySuccess(t *testing.T) {
+	handler := Handler{Store: fakeExpenseStore{
+		categoryResult: ExpenseCategory{
+			ID:           "6f2f0f0e-0000-4000-8000-000000000001",
+			Slug:         "ingredients",
+			NameFA:       "مواد اولیه",
+			NameEN:       "Ingredients",
+			Nature:       NatureCostOfSales,
+			NatureLocked: true,
+			SortOrder:    1,
+			IsActive:     true,
+		},
+	}}
+	app := newTestApp()
+	app.Get("/expense-categories/:id", handler.getCategory)
+
+	response, err := app.Test(httptest.NewRequest(http.MethodGet, "/expense-categories/6f2f0f0e-0000-4000-8000-000000000001", nil), fiber.TestConfig{Timeout: 0})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = response.Body.Close() }()
+	if response.StatusCode != http.StatusOK {
+		t.Fatalf("status = %d, want 200", response.StatusCode)
+	}
+	var cat ExpenseCategory
+	if err := json.NewDecoder(response.Body).Decode(&cat); err != nil {
+		t.Fatal(err)
+	}
+	if cat.ID != "6f2f0f0e-0000-4000-8000-000000000001" || !cat.NatureLocked || cat.Nature != NatureCostOfSales {
+		t.Fatalf("category = %+v, want nature_locked=true", cat)
+	}
+}
+
+func TestGetCategoryErrors(t *testing.T) {
+	app := newTestApp()
+	app.Get("/expense-categories/:id", Handler{Store: fakeExpenseStore{categoryErr: ErrExpenseCategoryNotFound}}.getCategory)
+
+	badIDRes, err := app.Test(httptest.NewRequest(http.MethodGet, "/expense-categories/not-a-uuid", nil), fiber.TestConfig{Timeout: 0})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = badIDRes.Body.Close()
+	if badIDRes.StatusCode != http.StatusBadRequest {
+		t.Fatalf("invalid id status = %d, want 400", badIDRes.StatusCode)
+	}
+
+	notFoundRes, err := app.Test(httptest.NewRequest(http.MethodGet, "/expense-categories/6f2f0f0e-0000-4000-8000-000000000001", nil), fiber.TestConfig{Timeout: 0})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = notFoundRes.Body.Close()
+	if notFoundRes.StatusCode != http.StatusNotFound {
+		t.Fatalf("not found status = %d, want 404", notFoundRes.StatusCode)
+	}
+
+	errApp := newTestApp()
+	errApp.Get("/expense-categories/:id", Handler{Store: fakeExpenseStore{categoryErr: errors.New("connection reset")}}.getCategory)
+	errRes, err := errApp.Test(httptest.NewRequest(http.MethodGet, "/expense-categories/6f2f0f0e-0000-4000-8000-000000000001", nil), fiber.TestConfig{Timeout: 0})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = errRes.Body.Close()
+	if errRes.StatusCode != http.StatusInternalServerError {
+		t.Fatalf("store error status = %d, want 500", errRes.StatusCode)
 	}
 }

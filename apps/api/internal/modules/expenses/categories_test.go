@@ -713,6 +713,290 @@ func TestCategoryNatureAndCoreFieldToggles(t *testing.T) {
 	})
 }
 
+func TestExpenseCategoryReadPermissionNatureLockedAndSingleGet(t *testing.T) {
+	db := testutil.OpenPostgres(t)
+	if err := migrations.Up(db); err != nil {
+		t.Fatalf("apply migrations: %v", err)
+	}
+	ctx := tenancy.WithOrg(context.Background(), testutil.OrgID)
+	if err := identity.SyncSystemRoles(context.Background(), db, testutil.OrgID); err != nil {
+		t.Fatalf("sync system roles: %v", err)
+	}
+
+	// Custom roles isolating each single permission.
+	customRoles := map[string]string{
+		"cat-manage-only":   string(identity.PermFinanceCategoriesManage),
+		"cat-read-only":     string(identity.PermFinanceCategoriesRead),
+		"entries-read-only": string(identity.PermFinanceEntriesRead),
+	}
+	for roleKey, perm := range customRoles {
+		if _, err := db.Exec(`INSERT INTO identity.roles (org_id, key, name, system) VALUES ($1, $2, $2, FALSE) ON CONFLICT (org_id, key) DO NOTHING`, testutil.OrgID, roleKey); err != nil {
+			t.Fatalf("insert custom role %s: %v", roleKey, err)
+		}
+		if _, err := db.Exec(`DELETE FROM identity.role_permissions WHERE org_id = $1 AND role_key = $2`, testutil.OrgID, roleKey); err != nil {
+			t.Fatalf("clear role perms %s: %v", roleKey, err)
+		}
+		if _, err := db.Exec(`INSERT INTO identity.role_permissions (org_id, role_key, permission) VALUES ($1, $2, $3)`, testutil.OrgID, roleKey, perm); err != nil {
+			t.Fatalf("insert role perm %s: %v", roleKey, err)
+		}
+	}
+
+	for _, assign := range []struct{ subject, role string }{
+		{"u-admin", string(identity.RoleAdmin)},
+		{"u-site-mgr", string(identity.RoleSiteManager)},
+		{"u-cashier", string(identity.RoleCashier)},
+		{"u-cat-manage", "cat-manage-only"},
+		{"u-cat-read", "cat-read-only"},
+		{"u-entries-read", "entries-read-only"},
+	} {
+		if _, err := db.Exec(`INSERT INTO identity.role_assignments(org_id,subject,role_key) VALUES($1,$2,$3) ON CONFLICT DO NOTHING`, testutil.OrgID, assign.subject, assign.role); err != nil {
+			t.Fatalf("assign %s: %v", assign.subject, err)
+		}
+	}
+
+	key, err := rsa.GenerateKey(rand.Reader, 2048)
+	if err != nil {
+		t.Fatal(err)
+	}
+	keySet := orbittoken.KeySet{"test-key": &key.PublicKey}
+	jwksServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(keySet.Document())
+	}))
+	defer jwksServer.Close()
+
+	verifier, err := orbittoken.NewRemoteVerifier(jwksServer.URL, time.Minute)
+	if err != nil {
+		t.Fatal(err)
+	}
+	authorizer, err := identity.NewAuthorizer(identity.NewPostgresAuthorizationStore(db))
+	if err != nil {
+		t.Fatal(err)
+	}
+	authenticator := identity.Authenticator{
+		FallbackOrg: testutil.OrgID,
+		Verifier:    verifier,
+		Repository:  identity.Repository{Store: identity.NewPostgresAccessStore(db)},
+		Authorizer:  authorizer,
+	}
+
+	sign := func(subject string) string {
+		t.Helper()
+		tok, err := orbittoken.SignAccessToken(key, "test-key", subject, time.Now().Add(time.Minute))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return tok
+	}
+
+	store := newTestExpenseStore(db)
+	app := newTestApp()
+	Handler{
+		Store:     store,
+		Storage:   &memoryObjectStore{objects: make(map[string][]byte)},
+		MaxUpload: 10 << 20,
+		Auth:      authenticator,
+	}.RegisterRoutes(app.Group("/api/v1"))
+
+	reqAs := func(subject, method, path, body string) *http.Response {
+		t.Helper()
+		req := httptest.NewRequest(method, path, strings.NewReader(body))
+		req.Header.Set("Authorization", "Bearer "+sign(subject))
+		if body != "" {
+			req.Header.Set("Content-Type", "application/json")
+		}
+		res, err := app.Test(req, fiber.TestConfig{Timeout: 0})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return res
+	}
+
+	// Create an unused category with u-cat-manage.
+	createRes := reqAs("u-cat-manage", http.MethodPost, "/api/v1/expense-categories", `{"name_fa":"برق و گاز","name_en":"Utilities Lock Test","nature":"operating"}`)
+	if createRes.StatusCode != http.StatusCreated {
+		raw, _ := io.ReadAll(createRes.Body)
+		_ = createRes.Body.Close()
+		t.Fatalf("create category status = %d, want 201; body = %s", createRes.StatusCode, raw)
+	}
+	cat := decodeCategory(t, createRes)
+	if cat.NatureLocked {
+		t.Fatalf("new unused category must have nature_locked=false, got true")
+	}
+
+	// 1. User with ONLY finance.categories.manage gets 200 on list and single GET.
+	for _, path := range []string{"/api/v1/expense-categories", "/api/v1/expense-categories?include_inactive=true", "/api/v1/expense-categories/" + cat.ID} {
+		res := reqAs("u-cat-manage", http.MethodGet, path, "")
+		if res.StatusCode != http.StatusOK {
+			raw, _ := io.ReadAll(res.Body)
+			_ = res.Body.Close()
+			t.Fatalf("u-cat-manage GET %s = %d, want 200; body = %s", path, res.StatusCode, raw)
+		}
+		_ = res.Body.Close()
+	}
+
+	// 2. User with ONLY finance.categories.read gets 200 on list and single GET, 403 on create/update.
+	listRes := reqAs("u-cat-read", http.MethodGet, "/api/v1/expense-categories", "")
+	if listRes.StatusCode != http.StatusOK {
+		raw, _ := io.ReadAll(listRes.Body)
+		_ = listRes.Body.Close()
+		t.Fatalf("u-cat-read list = %d, want 200; body = %s", listRes.StatusCode, raw)
+	}
+	list := decodeCategories(t, listRes)
+	var foundInList *ExpenseCategory
+	for i := range list {
+		if list[i].ID == cat.ID {
+			foundInList = &list[i]
+			break
+		}
+	}
+	if foundInList == nil || foundInList.NatureLocked {
+		t.Fatalf("expected category %s in list with nature_locked=false, got %+v", cat.ID, foundInList)
+	}
+
+	getRes := reqAs("u-cat-read", http.MethodGet, "/api/v1/expense-categories/"+cat.ID, "")
+	if getRes.StatusCode != http.StatusOK {
+		raw, _ := io.ReadAll(getRes.Body)
+		_ = getRes.Body.Close()
+		t.Fatalf("u-cat-read single GET = %d, want 200; body = %s", getRes.StatusCode, raw)
+	}
+	gotSingle := decodeCategory(t, getRes)
+	if gotSingle.ID != cat.ID || gotSingle.NatureLocked {
+		t.Fatalf("u-cat-read single GET = %+v, want id=%s nature_locked=false", gotSingle, cat.ID)
+	}
+
+	for _, writeReq := range []struct{ method, path, body string }{
+		{http.MethodPost, "/api/v1/expense-categories", `{"name_fa":"رد","name_en":"Denied Create","nature":"operating"}`},
+		{http.MethodPatch, "/api/v1/expense-categories/" + cat.ID, `{"name_en":"Denied Update"}`},
+		{http.MethodGet, "/api/v1/expense-categories?include_inactive=true", ""},
+	} {
+		res := reqAs("u-cat-read", writeReq.method, writeReq.path, writeReq.body)
+		if res.StatusCode != http.StatusForbidden {
+			raw, _ := io.ReadAll(res.Body)
+			_ = res.Body.Close()
+			t.Fatalf("u-cat-read %s %s = %d, want 403; body = %s", writeReq.method, writeReq.path, res.StatusCode, raw)
+		}
+		_ = res.Body.Close()
+	}
+
+	// 3. User with ONLY finance.entries.read gets 403 on categories list and single GET.
+	for _, path := range []string{"/api/v1/expense-categories", "/api/v1/expense-categories/" + cat.ID} {
+		res := reqAs("u-entries-read", http.MethodGet, path, "")
+		if res.StatusCode != http.StatusForbidden {
+			raw, _ := io.ReadAll(res.Body)
+			_ = res.Body.Close()
+			t.Fatalf("u-entries-read GET %s = %d, want 403; body = %s", path, res.StatusCode, raw)
+		}
+		_ = res.Body.Close()
+	}
+
+	// System roles: site_manager has finance.entries.read -> granted finance.categories.read; cashier has neither -> 403.
+	siteMgrRes := reqAs("u-site-mgr", http.MethodGet, "/api/v1/expense-categories/"+cat.ID, "")
+	if siteMgrRes.StatusCode != http.StatusOK {
+		raw, _ := io.ReadAll(siteMgrRes.Body)
+		_ = siteMgrRes.Body.Close()
+		t.Fatalf("u-site-mgr single GET = %d, want 200; body = %s", siteMgrRes.StatusCode, raw)
+	}
+	_ = siteMgrRes.Body.Close()
+
+	cashierRes := reqAs("u-cashier", http.MethodGet, "/api/v1/expense-categories", "")
+	if cashierRes.StatusCode != http.StatusForbidden {
+		raw, _ := io.ReadAll(cashierRes.Body)
+		_ = cashierRes.Body.Close()
+		t.Fatalf("u-cashier GET list = %d, want 403; body = %s", cashierRes.StatusCode, raw)
+	}
+	_ = cashierRes.Body.Close()
+
+	// 4. Unknown id returns 404 expense_category_not_found; invalid id returns 400 invalid_id.
+	unknownID := uuid.New().String()
+	notFoundRes := reqAs("u-cat-read", http.MethodGet, "/api/v1/expense-categories/"+unknownID, "")
+	if notFoundRes.StatusCode != http.StatusNotFound {
+		raw, _ := io.ReadAll(notFoundRes.Body)
+		_ = notFoundRes.Body.Close()
+		t.Fatalf("unknown id GET = %d, want 404; body = %s", notFoundRes.StatusCode, raw)
+	}
+	_ = notFoundRes.Body.Close()
+
+	badIDRes := reqAs("u-cat-read", http.MethodGet, "/api/v1/expense-categories/not-a-uuid", "")
+	if badIDRes.StatusCode != http.StatusBadRequest {
+		raw, _ := io.ReadAll(badIDRes.Body)
+		_ = badIDRes.Body.Close()
+		t.Fatalf("invalid id GET = %d, want 400; body = %s", badIDRes.StatusCode, raw)
+	}
+	_ = badIDRes.Body.Close()
+
+	// 5. After one entry references the category, nature_locked becomes true in list, single GET, and PATCH.
+	entryRes := reqAs("u-admin", http.MethodPost, "/api/v1/entries", fmt.Sprintf(`{"type":"out","category_id":%q,"amount":"50000","title":"Electricity bill"}`, cat.ID))
+	if entryRes.StatusCode != http.StatusCreated {
+		raw, _ := io.ReadAll(entryRes.Body)
+		_ = entryRes.Body.Close()
+		t.Fatalf("create entry status = %d, want 201; body = %s", entryRes.StatusCode, raw)
+	}
+	_ = entryRes.Body.Close()
+
+	lockedSingleRes := reqAs("u-cat-read", http.MethodGet, "/api/v1/expense-categories/"+cat.ID, "")
+	if lockedSingleRes.StatusCode != http.StatusOK {
+		t.Fatalf("locked single GET status = %d, want 200", lockedSingleRes.StatusCode)
+	}
+	lockedSingle := decodeCategory(t, lockedSingleRes)
+	if !lockedSingle.NatureLocked {
+		t.Fatalf("expected nature_locked=true after entry uses category, got false")
+	}
+
+	lockedListRes := reqAs("u-cat-read", http.MethodGet, "/api/v1/expense-categories", "")
+	if lockedListRes.StatusCode != http.StatusOK {
+		t.Fatalf("locked list GET status = %d, want 200", lockedListRes.StatusCode)
+	}
+	lockedList := decodeCategories(t, lockedListRes)
+	var foundLocked *ExpenseCategory
+	for i := range lockedList {
+		if lockedList[i].ID == cat.ID {
+			foundLocked = &lockedList[i]
+			break
+		}
+	}
+	if foundLocked == nil || !foundLocked.NatureLocked {
+		t.Fatalf("expected nature_locked=true in list response, got %+v", foundLocked)
+	}
+
+	patchSameNature := reqAs("u-cat-manage", http.MethodPatch, "/api/v1/expense-categories/"+cat.ID, `{"name_en":"Utilities Locked"}`)
+	if patchSameNature.StatusCode != http.StatusOK {
+		raw, _ := io.ReadAll(patchSameNature.Body)
+		_ = patchSameNature.Body.Close()
+		t.Fatalf("patch name on locked category status = %d, want 200; body = %s", patchSameNature.StatusCode, raw)
+	}
+	patchedCat := decodeCategory(t, patchSameNature)
+	if !patchedCat.NatureLocked {
+		t.Fatalf("expected patched category to return nature_locked=true, got false")
+	}
+
+	// CategoryUsageChecker hook also makes Categories and Category report nature_locked=true.
+	hookUnusedRes := reqAs("u-cat-manage", http.MethodPost, "/api/v1/expense-categories", `{"name_fa":"دسته قلاب","name_en":"Hooked Cat","nature":"operating"}`)
+	if hookUnusedRes.StatusCode != http.StatusCreated {
+		t.Fatalf("create hook category status = %d", hookUnusedRes.StatusCode)
+	}
+	hookUnused := decodeCategory(t, hookUnusedRes)
+	hookedStore := newTestExpenseStore(db).WithCategoryUsageChecker(fakeCategoryUsageChecker{inUseID: uuid.MustParse(hookUnused.ID)})
+	hookedSingle, err := hookedStore.Category(ctx, uuid.MustParse(hookUnused.ID))
+	if err != nil || !hookedSingle.NatureLocked {
+		t.Fatalf("hookedStore.Category() = (%+v, %v), want nature_locked=true", hookedSingle, err)
+	}
+	hookedList, err := hookedStore.Categories(ctx, false)
+	if err != nil {
+		t.Fatalf("hookedStore.Categories() err = %v", err)
+	}
+	foundHooked := false
+	for _, item := range hookedList {
+		if item.ID == hookUnused.ID {
+			foundHooked = item.NatureLocked
+			break
+		}
+	}
+	if !foundHooked {
+		t.Fatalf("expected hookedStore.Categories() to report nature_locked=true for %s", hookUnused.ID)
+	}
+}
+
 type fakeCategoryUsageChecker struct {
 	inUseID uuid.UUID
 }

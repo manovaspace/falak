@@ -44,6 +44,7 @@ function makeCategory(
     parent_id: null,
     depth: 1,
     nature: "operating",
+    nature_locked: false,
     slug: overrides.name_en.toLowerCase().replace(/[^a-z0-9]+/g, "-"),
     standard_category_code: null,
     field_toggles: { ...DEFAULT_TOGGLES },

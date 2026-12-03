@@ -153,7 +153,9 @@ func (h Handler) RegisterRoutes(api fiber.Router) {
 	api.Post("/payments/:id/allocations", pay, h.allocateFinancePayment)
 	api.Post("/payments/:id/void", voidPay, h.voidFinancePayment)
 
-	api.Get("/expense-categories", read, h.categories)
+	categoriesRead := h.Auth.MiddlewareAnyScopedAcrossSites(nil, identity.PermFinanceCategoriesRead, identity.PermFinanceCategoriesManage)
+	api.Get("/expense-categories", categoriesRead, h.categories)
+	api.Get("/expense-categories/:id", categoriesRead, h.getCategory)
 	api.Post("/expense-categories", h.Auth.Middleware(identity.PermFinanceCategoriesManage), h.createCategory)
 	api.Patch("/expense-categories/:id", h.Auth.Middleware(identity.PermFinanceCategoriesManage), h.updateCategory)
 	api.Post("/expenses", write, h.create)

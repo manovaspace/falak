@@ -20,6 +20,7 @@ export const ACCESS_PERMISSIONS = [
   "finance.entries.read",
   "finance.entries.read.own",
   "finance.accounts.read",
+  "finance.categories.read",
   "finance.categories.manage",
   "parties.read",
   "iam.roles.read",
