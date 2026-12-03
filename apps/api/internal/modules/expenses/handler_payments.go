@@ -17,6 +17,7 @@ import (
 
 type immediatePaymentRequest struct {
 	MoneyAccountID string  `json:"money_account_id"`
+	ChequeID       *string `json:"cheque_id"`
 	Method         string  `json:"method"`
 	PaidAt         *string `json:"paid_at"`
 	Amount         *string `json:"amount"`
@@ -101,6 +102,13 @@ func (h Handler) parseImmediateEntryPayment(
 	if !ValidClosedPaymentMethod(method) {
 		return nil, apierr.New(fiber.StatusBadRequest, apierr.PaymentInvalidMethod, "invalid payment.method")
 	}
+	chequeID, err := parseOptionalBodyUUID(req.ChequeID, "payment.cheque_id")
+	if err != nil {
+		return nil, err
+	}
+	if chequeID != nil && method != PaymentMethodCheque {
+		return nil, apierr.New(fiber.StatusBadRequest, apierr.PaymentInvalidMethod, ErrChequePaymentRequiresChequeMethod.Error())
+	}
 
 	paidAt := defaultPaidAt.UTC()
 	if req.PaidAt != nil && strings.TrimSpace(*req.PaidAt) != "" {
@@ -157,6 +165,7 @@ func (h Handler) parseImmediateEntryPayment(
 	return &ImmediateEntryPaymentInput{
 		ID:               uuid.New(),
 		MoneyAccountID:   maID,
+		ChequeID:         chequeID,
 		SiteID:           siteUUID,
 		EnteredAmount:    entered,
 		AmountMinorUnits: minorStr,
@@ -172,7 +181,8 @@ func (h Handler) parseImmediateEntryPayment(
 func (h Handler) recordFinancePayment(c fiber.Ctx) error {
 	var request struct {
 		Direction           string                         `json:"direction"`
-		MoneyAccountID      string                         `json:"money_account_id"`
+		MoneyAccountID      *string                        `json:"money_account_id"`
+		ChequeID            *string                        `json:"cheque_id"`
 		Amount              string                         `json:"amount"`
 		PaidAt              *string                        `json:"paid_at"`
 		Method              string                         `json:"method"`
@@ -192,23 +202,17 @@ func (h Handler) recordFinancePayment(c fiber.Ctx) error {
 		return apierr.New(fiber.StatusBadRequest, apierr.PaymentInvalidDirection, ErrPaymentDirectionInvalid.Error())
 	}
 
-	rawAcc := strings.TrimSpace(request.MoneyAccountID)
-	if rawAcc == "" {
-		return apierr.New(fiber.StatusBadRequest, apierr.PaymentAccountRequired, "money_account_id is required")
+	method := strings.TrimSpace(request.Method)
+	if !ValidClosedPaymentMethod(method) {
+		return apierr.New(fiber.StatusBadRequest, apierr.PaymentInvalidMethod, ErrPaymentClosedMethodInvalid.Error())
 	}
-	maID, err := uuid.Parse(rawAcc)
+
+	chequeID, err := parseOptionalBodyUUID(request.ChequeID, "cheque_id")
 	if err != nil {
-		return apierr.New(fiber.StatusBadRequest, apierr.ExpenseInvalidAccountID, "invalid money_account_id")
-	}
-	acc, err := h.Store.MoneyAccount(c.Context(), maID)
-	if err != nil {
-		return paymentError(err, "unable to verify money account")
-	}
-	if !acc.IsActive {
-		return apierr.New(fiber.StatusBadRequest, apierr.AccountUnavailable, "money account is inactive")
-	}
-	if err := requireSitePermission(c, acc.SiteID, identity.PermFinancePaymentsRecord); err != nil {
 		return err
+	}
+	if chequeID != nil && method != PaymentMethodCheque {
+		return apierr.New(fiber.StatusBadRequest, apierr.PaymentInvalidMethod, ErrChequePaymentRequiresChequeMethod.Error())
 	}
 
 	entered := strings.TrimSpace(request.Amount)
@@ -216,8 +220,63 @@ func (h Handler) recordFinancePayment(c fiber.Ctx) error {
 	if err != nil {
 		return apierr.New(fiber.StatusBadRequest, apierr.InvalidAmount, errPaymentAmount.Error())
 	}
-	if err := requireAmountLimit(c, acc.SiteID, identity.PermFinancePaymentsRecord, minorStr); err != nil {
+
+	rawAcc := ""
+	if request.MoneyAccountID != nil {
+		rawAcc = strings.TrimSpace(*request.MoneyAccountID)
+	}
+	var (
+		maID     *uuid.UUID
+		siteUUID *uuid.UUID
+		siteStr  *string
+	)
+	if rawAcc != "" {
+		parsedAcc, parseErr := uuid.Parse(rawAcc)
+		if parseErr != nil {
+			return apierr.New(fiber.StatusBadRequest, apierr.ExpenseInvalidAccountID, "invalid money_account_id")
+		}
+		acc, accErr := h.Store.MoneyAccount(c.Context(), parsedAcc)
+		if accErr != nil {
+			return paymentError(accErr, "unable to verify money account")
+		}
+		if !acc.IsActive {
+			return apierr.New(fiber.StatusBadRequest, apierr.AccountUnavailable, "money account is inactive")
+		}
+		maID = &parsedAcc
+		siteStr = acc.SiteID
+	} else if chequeID != nil {
+		ch, chErr := h.Store.GetCheque(c.Context(), *chequeID)
+		if chErr != nil {
+			return chequeStoreError(chErr, "unable to verify cheque")
+		}
+		if ch.MoneyAccountID != nil && (ch.Direction != ChequeDirectionReceived || ch.Status != ChequeStatusTransferred) {
+			parsedAcc, parseErr := uuid.Parse(*ch.MoneyAccountID)
+			if parseErr == nil {
+				acc, accErr := h.Store.MoneyAccount(c.Context(), parsedAcc)
+				if accErr != nil {
+					return paymentError(accErr, "unable to verify money account")
+				}
+				if !acc.IsActive {
+					return apierr.New(fiber.StatusBadRequest, apierr.AccountUnavailable, "money account is inactive")
+				}
+				maID = &parsedAcc
+				siteStr = acc.SiteID
+			}
+		}
+	} else {
+		return apierr.New(fiber.StatusBadRequest, apierr.PaymentAccountRequired, "money_account_id is required")
+	}
+
+	if err := requireSitePermission(c, siteStr, identity.PermFinancePaymentsRecord); err != nil {
+		return err
+	}
+	if err := requireAmountLimit(c, siteStr, identity.PermFinancePaymentsRecord, minorStr); err != nil {
 		return respondAmountLimit(c, err)
+	}
+	if siteStr != nil {
+		if parsed, parseErr := uuid.Parse(*siteStr); parseErr == nil {
+			siteUUID = &parsed
+		}
 	}
 
 	paidAt := time.Now().UTC()
@@ -226,11 +285,6 @@ func (h Handler) recordFinancePayment(c fiber.Ctx) error {
 		if err != nil {
 			return err
 		}
-	}
-
-	method := strings.TrimSpace(request.Method)
-	if !ValidClosedPaymentMethod(method) {
-		return apierr.New(fiber.StatusBadRequest, apierr.PaymentInvalidMethod, ErrPaymentClosedMethodInvalid.Error())
 	}
 
 	cpID, err := h.parseAndValidateParty(c.Context(), request.CounterpartyPartyID, "invalid counterparty_party_id")
@@ -286,22 +340,16 @@ func (h Handler) recordFinancePayment(c fiber.Ctx) error {
 	if err != nil {
 		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to encode allocations")
 	}
-	reqHash := financePaymentRequestHash(
-		direction, maID.String(), minorStr, method,
-		derefUUIDString(cpID), derefUUIDString(detailID), allocJSON,
+	reqHash := financePaymentRequestHashWithCheque(
+		direction, derefUUIDString(maID), minorStr, method,
+		derefUUIDString(cpID), derefUUIDString(detailID), allocJSON, derefUUIDString(chequeID),
 	)
-
-	var siteUUID *uuid.UUID
-	if acc.SiteID != nil {
-		if parsed, err := uuid.Parse(*acc.SiteID); err == nil {
-			siteUUID = &parsed
-		}
-	}
 
 	created, err := h.Store.CreateFinancePayment(c.Context(), FinancePaymentCreateInput{
 		ID:                  uuid.New(),
 		Direction:           direction,
 		MoneyAccountID:      maID,
+		ChequeID:            chequeID,
 		SiteID:              siteUUID,
 		CounterpartyPartyID: cpID,
 		PaymentDetailID:     detailID,

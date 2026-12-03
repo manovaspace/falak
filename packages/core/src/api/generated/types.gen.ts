@@ -391,6 +391,10 @@ export type MoneyAccount = {
     last_reconciled_at: string | null;
     last_reconciled_diff_minor: number | null;
     balance_minor_units: number;
+    /**
+     * Balance minus issued payment cheques in status delivered whose due_date is on or before today in Asia/Tehran
+     */
+    balance_after_due_cheques_minor_units?: number;
     expense_summary?: MoneyAccountExpenseSummary;
     is_active: boolean;
     created_at: string;
@@ -959,6 +963,7 @@ export type ClosedPaymentMethod = 'cash' | 'card_on_pos' | 'card_to_card' | 'ban
 
 export type ImmediateEntryPaymentInput = {
     money_account_id: string;
+    cheque_id?: string | null;
     method: ClosedPaymentMethod;
     paid_at?: string | null;
     amount?: string | null;
@@ -971,6 +976,7 @@ export type EntryPayment = {
     id: string;
     money_account_id?: string | null;
     money_account_label?: string | null;
+    cheque_id?: string | null;
     direction: 'in' | 'out';
     allocated_minor_units: string;
     payment_total_minor_units: string;
@@ -1015,6 +1021,7 @@ export type FinancePayment = {
     direction: 'in' | 'out';
     money_account_id?: string | null;
     money_account_label?: string | null;
+    cheque_id?: string | null;
     site_id?: string | null;
     counterparty_party_id?: string | null;
     counterparty_name?: string | null;
@@ -1050,7 +1057,8 @@ export type FinancePaymentPage = {
 
 export type FinancePaymentCreate = {
     direction: 'in' | 'out';
-    money_account_id: string;
+    money_account_id: string | null;
+    cheque_id?: string | null;
     amount: string;
     paid_at?: string | null;
     method: ClosedPaymentMethod;
@@ -3345,6 +3353,7 @@ export type Cheque = {
     cheque_book_id?: string | null;
     money_account_id?: string | null;
     money_account_label?: string | null;
+    cheque_id?: string | null;
     site_id?: string | null;
     drawer_party_id?: string | null;
     drawer_party_name?: string | null;

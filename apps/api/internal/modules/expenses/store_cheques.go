@@ -9,10 +9,14 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/manovaspace/falak/apps/api/internal/platform/database"
+	"github.com/manovaspace/falak/apps/api/internal/platform/outbox"
+	"github.com/manovaspace/falak/apps/api/internal/platform/refs"
+	"github.com/manovaspace/falak/apps/api/internal/sqlcgen"
 	"github.com/manovaspace/orbit-auth/tenancy"
 )
 
@@ -482,6 +486,27 @@ func (s *PostgresStore) TransitionCheque(ctx context.Context, input ChequeTransi
 		return Cheque{}, err
 	}
 
+	var hasReplacement bool
+	if res.ToStatus == ChequeStatusReturned {
+		if err := tx.QueryRowContext(ctx, `SELECT EXISTS(
+			SELECT 1 FROM expenses.cheques
+			WHERE org_id = $1 AND replaces_cheque_id = $2
+			  AND status NOT IN ('cancelled', 'returned', 'bounced')
+		)`, orgID, input.ChequeID).Scan(&hasReplacement); err != nil {
+			return Cheque{}, err
+		}
+	}
+	fromStatusCopy := res.FromStatus
+	effect, err := ChequeTransitionMoneyEffect(ChequeMoneyEffectInput{
+		Direction:      ChequeDirection(direction),
+		FromStatus:     &fromStatusCopy,
+		ToStatus:       res.ToStatus,
+		HasReplacement: hasReplacement,
+	})
+	if err != nil {
+		return Cheque{}, err
+	}
+
 	effectiveAccountID := currentAccountID
 	if input.MoneyAccountID != nil {
 		var isActive bool
@@ -524,22 +549,162 @@ func (s *PostgresStore) TransitionCheque(ctx context.Context, input ChequeTransi
 		eventAccountArg = effectiveAccountID
 	}
 
+	actor := normalizeAuditActor(input.ActorSubject)
 	eventAmountArg := sql.NullInt64{Int64: amountMinorUnits, Valid: amountMinorUnits > 0}
 	fromStr := string(res.FromStatus)
 	if _, err := tx.ExecContext(ctx, `INSERT INTO expenses.cheque_events (
 		org_id, cheque_id, kind, occurred_at, actor_subject, from_status, to_status,
 		party_id, money_account_id, amount_minor_units, note
 	) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
-		orgID, input.ChequeID, string(res.Kind), occurredAt, normalizeAuditActor(input.ActorSubject), fromStr, string(res.ToStatus),
+		orgID, input.ChequeID, string(res.Kind), occurredAt, actor, fromStr, string(res.ToStatus),
 		optionalUUIDArg(input.PartyID), eventAccountArg, eventAmountArg, nullableText(res.Reason),
 	); err != nil {
 		return Cheque{}, err
+	}
+
+	if err := s.applyChequeTransitionMoneyEffectTx(ctx, tx, orgID, input.ChequeID, effectiveAccountID, occurredAt, actor, res, effect, version+1); err != nil {
+		return Cheque{}, err
+	}
+	if s.testBeforeChequeTransitionCommit != nil {
+		if err := s.testBeforeChequeTransitionCommit(); err != nil {
+			return Cheque{}, err
+		}
 	}
 
 	if err := tx.Commit(); err != nil {
 		return Cheque{}, err
 	}
 	return s.GetCheque(ctx, input.ChequeID)
+}
+
+func normalizeChequeVoidReason(reason *string) string {
+	const defaultReason = "عودت چک"
+	if reason == nil {
+		return defaultReason
+	}
+	trimmed := strings.TrimSpace(*reason)
+	if trimmed == "" {
+		return defaultReason
+	}
+	if utf8.RuneCountInString(trimmed) < 3 {
+		trimmed = defaultReason + ": " + trimmed
+	}
+	runes := []rune(trimmed)
+	if len(runes) > 200 {
+		trimmed = string(runes[:200])
+	}
+	return trimmed
+}
+
+func (s *PostgresStore) applyChequeTransitionMoneyEffectTx(
+	ctx context.Context,
+	tx *sql.Tx,
+	orgID uuid.UUID,
+	chequeID uuid.UUID,
+	effectiveAccountID uuid.NullUUID,
+	occurredAt time.Time,
+	actor string,
+	res ChequeTransitionSpecResult,
+	effect ChequeMoneyEffect,
+	newVersion int,
+) error {
+	if effect.VoidLinkedPayment || res.ToStatus == ChequeStatusCancelled {
+		voidReason := normalizeChequeVoidReason(res.Reason)
+		rows, err := tx.QueryContext(ctx, `SELECT id, amount_minor_units::text, money_account_id, paid_at
+			FROM expenses.payments
+			WHERE org_id = $1 AND cheque_id = $2 AND voided_at IS NULL
+			FOR UPDATE`, orgID, chequeID)
+		if err != nil {
+			return err
+		}
+		type linkedPayment struct {
+			id          uuid.UUID
+			amountMinor string
+			accountID   uuid.NullUUID
+			paidAt      time.Time
+		}
+		var linked []linkedPayment
+		for rows.Next() {
+			var lp linkedPayment
+			if scanErr := rows.Scan(&lp.id, &lp.amountMinor, &lp.accountID, &lp.paidAt); scanErr != nil {
+				_ = rows.Close()
+				return scanErr
+			}
+			linked = append(linked, lp)
+		}
+		if err := rows.Err(); err != nil {
+			_ = rows.Close()
+			return err
+		}
+		if err := rows.Close(); err != nil {
+			return err
+		}
+
+		for _, lp := range linked {
+			if _, err := tx.ExecContext(ctx, `UPDATE expenses.payments
+				SET voided_at = now(), voided_by_subject = $3, void_reason = $4
+				WHERE org_id = $1 AND id = $2 AND voided_at IS NULL`,
+				orgID, lp.id, actor, voidReason); err != nil {
+				return err
+			}
+			refunded, err := paymentRefundedEvent(orgID, lp.id.String(), lp.id.String(), lp.amountMinor)
+			if err != nil {
+				return err
+			}
+			if err := outbox.Insert(ctx, tx, PaymentRefundedSubject, refunded); err != nil {
+				return err
+			}
+			if lp.accountID.Valid {
+				if err := s.trySelfCloseReconciliationsTx(ctx, tx, orgID, lp.accountID.UUID, lp.paidAt.UTC(), refs.Ref{
+					Module: "finance", Type: "payment", ID: lp.id, Version: 1,
+				}, actor); err != nil {
+					return err
+				}
+			}
+		}
+	}
+
+	if effect.AccountDeltaSign != 0 && effectiveAccountID.Valid {
+		if err := s.trySelfCloseReconciliationsTx(ctx, tx, orgID, effectiveAccountID.UUID, occurredAt.UTC(), refs.Ref{
+			Module: "finance", Type: "cheque", ID: chequeID, Version: int64(newVersion),
+		}, actor); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// ListIssuedDeliveredChequesForAccounts batch-loads issued payment cheques in
+// status delivered for accountIDs so callers can compute balance_after_due_cheques_minor_units.
+func (s *PostgresStore) ListIssuedDeliveredChequesForAccounts(ctx context.Context, accountIDs []uuid.UUID) (map[uuid.UUID][]DueChequeExposure, error) {
+	result := make(map[uuid.UUID][]DueChequeExposure, len(accountIDs))
+	if len(accountIDs) == 0 {
+		return result, nil
+	}
+	csvIDs := make([]string, 0, len(accountIDs))
+	for _, id := range accountIDs {
+		csvIDs = append(csvIDs, id.String())
+	}
+	rows, err := s.queries.ListIssuedDeliveredChequesForAccounts(ctx, sqlcgen.ListIssuedDeliveredChequesForAccountsParams{
+		OrgID:         tenancy.MustOrg(ctx),
+		AccountIdsCsv: strings.Join(csvIDs, ","),
+	})
+	if err != nil {
+		return nil, err
+	}
+	for _, r := range rows {
+		if !r.MoneyAccountID.Valid {
+			continue
+		}
+		result[r.MoneyAccountID.UUID] = append(result[r.MoneyAccountID.UUID], DueChequeExposure{
+			Direction:        ChequeDirection(r.Direction),
+			Purpose:          ChequePurpose(r.Purpose),
+			Status:           ChequeStatus(r.Status),
+			DueDate:          normalizePostgresDate(r.DueDate),
+			AmountMinorUnits: r.AmountMinorUnits,
+		})
+	}
+	return result, nil
 }
 
 func (s *PostgresStore) ListChequeEvents(ctx context.Context, chequeID uuid.UUID) ([]ChequeEvent, error) {

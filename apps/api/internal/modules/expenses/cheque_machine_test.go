@@ -290,3 +290,157 @@ func TestValidateSayadIDAndDates(t *testing.T) {
 		t.Fatalf("earlier due_date err = %v, want ErrChequeInvalidDates", err)
 	}
 }
+
+func TestChequeTransitionMoneyEffect(t *testing.T) {
+	statusPtr := func(s ChequeStatus) *ChequeStatus { return &s }
+
+	cases := []struct {
+		name  string
+		input ChequeMoneyEffectInput
+		want  ChequeMoneyEffect
+	}{
+		// Issued cheques (Money §18.4 table — all 7 statuses / transitions)
+		{
+			name:  "issued created -> drafted: none",
+			input: ChequeMoneyEffectInput{Direction: ChequeDirectionIssued, FromStatus: nil, ToStatus: ChequeStatusDrafted},
+			want:  ChequeMoneyEffect{ObligationEffect: ChequeObligationNone},
+		},
+		{
+			name:  "issued drafted -> registered: none",
+			input: ChequeMoneyEffectInput{Direction: ChequeDirectionIssued, FromStatus: statusPtr(ChequeStatusDrafted), ToStatus: ChequeStatusRegistered},
+			want:  ChequeMoneyEffect{ObligationEffect: ChequeObligationNone},
+		},
+		{
+			name:  "issued registered -> delivered: obligation settled, cheques payable up",
+			input: ChequeMoneyEffectInput{Direction: ChequeDirectionIssued, FromStatus: statusPtr(ChequeStatusRegistered), ToStatus: ChequeStatusDelivered},
+			want:  ChequeMoneyEffect{ChequesPayableDeltaSign: 1, ObligationEffect: ChequeObligationSettled},
+		},
+		{
+			name:  "issued delivered -> cleared: bank account down, cheques payable down",
+			input: ChequeMoneyEffectInput{Direction: ChequeDirectionIssued, FromStatus: statusPtr(ChequeStatusDelivered), ToStatus: ChequeStatusCleared},
+			want:  ChequeMoneyEffect{AccountDeltaSign: -1, ChequesPayableDeltaSign: -1, ObligationEffect: ChequeObligationNone},
+		},
+		{
+			name:  "issued delivered -> bounced: obligation reopens, cheques payable down",
+			input: ChequeMoneyEffectInput{Direction: ChequeDirectionIssued, FromStatus: statusPtr(ChequeStatusDelivered), ToStatus: ChequeStatusBounced},
+			want:  ChequeMoneyEffect{ChequesPayableDeltaSign: -1, ObligationEffect: ChequeObligationReopens},
+		},
+		{
+			name:  "issued drafted -> cancelled: none",
+			input: ChequeMoneyEffectInput{Direction: ChequeDirectionIssued, FromStatus: statusPtr(ChequeStatusDrafted), ToStatus: ChequeStatusCancelled},
+			want:  ChequeMoneyEffect{ObligationEffect: ChequeObligationNone},
+		},
+		{
+			name:  "issued registered -> cancelled: none",
+			input: ChequeMoneyEffectInput{Direction: ChequeDirectionIssued, FromStatus: statusPtr(ChequeStatusRegistered), ToStatus: ChequeStatusCancelled},
+			want:  ChequeMoneyEffect{ObligationEffect: ChequeObligationNone},
+		},
+		{
+			name:  "issued delivered -> returned (not replaced): payment voided, obligation reopens, cheques payable down",
+			input: ChequeMoneyEffectInput{Direction: ChequeDirectionIssued, FromStatus: statusPtr(ChequeStatusDelivered), ToStatus: ChequeStatusReturned},
+			want:  ChequeMoneyEffect{ChequesPayableDeltaSign: -1, ObligationEffect: ChequeObligationReopens, VoidLinkedPayment: true},
+		},
+		{
+			name:  "issued delivered -> returned (replaced): payment voided, obligation unchanged, cheques payable down",
+			input: ChequeMoneyEffectInput{Direction: ChequeDirectionIssued, FromStatus: statusPtr(ChequeStatusDelivered), ToStatus: ChequeStatusReturned, HasReplacement: true},
+			want:  ChequeMoneyEffect{ChequesPayableDeltaSign: -1, ObligationEffect: ChequeObligationNone, VoidLinkedPayment: true},
+		},
+		{
+			name:  "issued bounced -> returned (not replaced): payment voided, obligation reopens",
+			input: ChequeMoneyEffectInput{Direction: ChequeDirectionIssued, FromStatus: statusPtr(ChequeStatusBounced), ToStatus: ChequeStatusReturned},
+			want:  ChequeMoneyEffect{ObligationEffect: ChequeObligationReopens, VoidLinkedPayment: true},
+		},
+		{
+			name:  "issued bounced -> returned (replaced): payment voided, obligation unchanged",
+			input: ChequeMoneyEffectInput{Direction: ChequeDirectionIssued, FromStatus: statusPtr(ChequeStatusBounced), ToStatus: ChequeStatusReturned, HasReplacement: true},
+			want:  ChequeMoneyEffect{ObligationEffect: ChequeObligationNone, VoidLinkedPayment: true},
+		},
+
+		// Received cheques (Money §18.4 table — all 7 statuses / transitions)
+		{
+			name:  "received created -> received: receivable settled, cheques in hand up",
+			input: ChequeMoneyEffectInput{Direction: ChequeDirectionReceived, FromStatus: nil, ToStatus: ChequeStatusReceived},
+			want:  ChequeMoneyEffect{ChequesInHandDeltaSign: 1, ObligationEffect: ChequeObligationSettled},
+		},
+		{
+			name:  "received received -> confirmed: none",
+			input: ChequeMoneyEffectInput{Direction: ChequeDirectionReceived, FromStatus: statusPtr(ChequeStatusReceived), ToStatus: ChequeStatusConfirmed},
+			want:  ChequeMoneyEffect{ObligationEffect: ChequeObligationNone},
+		},
+		{
+			name:  "received confirmed -> deposited: none",
+			input: ChequeMoneyEffectInput{Direction: ChequeDirectionReceived, FromStatus: statusPtr(ChequeStatusConfirmed), ToStatus: ChequeStatusDeposited},
+			want:  ChequeMoneyEffect{ObligationEffect: ChequeObligationNone},
+		},
+		{
+			name:  "received deposited -> cleared: deposit account up, cheques in hand down",
+			input: ChequeMoneyEffectInput{Direction: ChequeDirectionReceived, FromStatus: statusPtr(ChequeStatusDeposited), ToStatus: ChequeStatusCleared},
+			want:  ChequeMoneyEffect{AccountDeltaSign: 1, ChequesInHandDeltaSign: -1, ObligationEffect: ChequeObligationNone},
+		},
+		{
+			name:  "received deposited -> bounced: receivable reopens, cheques in hand down",
+			input: ChequeMoneyEffectInput{Direction: ChequeDirectionReceived, FromStatus: statusPtr(ChequeStatusDeposited), ToStatus: ChequeStatusBounced},
+			want:  ChequeMoneyEffect{ChequesInHandDeltaSign: -1, ObligationEffect: ChequeObligationReopens},
+		},
+		{
+			name:  "received confirmed -> transferred: supplier obligation settled, cheques in hand down",
+			input: ChequeMoneyEffectInput{Direction: ChequeDirectionReceived, FromStatus: statusPtr(ChequeStatusConfirmed), ToStatus: ChequeStatusTransferred},
+			want:  ChequeMoneyEffect{ChequesInHandDeltaSign: -1, ObligationEffect: ChequeObligationNone, SupplierTransferSettled: true},
+		},
+		{
+			name:  "received received -> returned (not replaced): payment voided, receivable reopens, cheques in hand down",
+			input: ChequeMoneyEffectInput{Direction: ChequeDirectionReceived, FromStatus: statusPtr(ChequeStatusReceived), ToStatus: ChequeStatusReturned},
+			want:  ChequeMoneyEffect{ChequesInHandDeltaSign: -1, ObligationEffect: ChequeObligationReopens, VoidLinkedPayment: true},
+		},
+		{
+			name:  "received confirmed -> returned (not replaced): payment voided, receivable reopens, cheques in hand down",
+			input: ChequeMoneyEffectInput{Direction: ChequeDirectionReceived, FromStatus: statusPtr(ChequeStatusConfirmed), ToStatus: ChequeStatusReturned},
+			want:  ChequeMoneyEffect{ChequesInHandDeltaSign: -1, ObligationEffect: ChequeObligationReopens, VoidLinkedPayment: true},
+		},
+		{
+			name:  "received confirmed -> returned (replaced): payment voided, receivable unchanged, cheques in hand down",
+			input: ChequeMoneyEffectInput{Direction: ChequeDirectionReceived, FromStatus: statusPtr(ChequeStatusConfirmed), ToStatus: ChequeStatusReturned, HasReplacement: true},
+			want:  ChequeMoneyEffect{ChequesInHandDeltaSign: -1, ObligationEffect: ChequeObligationNone, VoidLinkedPayment: true},
+		},
+		{
+			name:  "received bounced -> returned (not replaced): payment voided, receivable reopens",
+			input: ChequeMoneyEffectInput{Direction: ChequeDirectionReceived, FromStatus: statusPtr(ChequeStatusBounced), ToStatus: ChequeStatusReturned},
+			want:  ChequeMoneyEffect{ObligationEffect: ChequeObligationReopens, VoidLinkedPayment: true},
+		},
+		{
+			name:  "received bounced -> returned (replaced): payment voided, receivable unchanged",
+			input: ChequeMoneyEffectInput{Direction: ChequeDirectionReceived, FromStatus: statusPtr(ChequeStatusBounced), ToStatus: ChequeStatusReturned, HasReplacement: true},
+			want:  ChequeMoneyEffect{ObligationEffect: ChequeObligationNone, VoidLinkedPayment: true},
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got, err := ChequeTransitionMoneyEffect(tc.input)
+			if err != nil {
+				t.Fatalf("unexpected error: %v", err)
+			}
+			if got != tc.want {
+				t.Fatalf("got %+v, want %+v", got, tc.want)
+			}
+		})
+	}
+
+	t.Run("rejects invalid direction, status, and transition", func(t *testing.T) {
+		if _, err := ChequeTransitionMoneyEffect(ChequeMoneyEffectInput{
+			Direction: "other", ToStatus: ChequeStatusDrafted,
+		}); !errors.Is(err, ErrChequeInvalidDirection) {
+			t.Fatalf("err = %v, want ErrChequeInvalidDirection", err)
+		}
+		if _, err := ChequeTransitionMoneyEffect(ChequeMoneyEffectInput{
+			Direction: ChequeDirectionIssued, ToStatus: "unknown",
+		}); !errors.Is(err, ErrChequeInvalidStatus) {
+			t.Fatalf("err = %v, want ErrChequeInvalidStatus", err)
+		}
+		if _, err := ChequeTransitionMoneyEffect(ChequeMoneyEffectInput{
+			Direction: ChequeDirectionIssued, FromStatus: statusPtr(ChequeStatusDrafted), ToStatus: ChequeStatusCleared,
+		}); !errors.Is(err, ErrChequeInvalidTransition) {
+			t.Fatalf("err = %v, want ErrChequeInvalidTransition", err)
+		}
+	})
+}

@@ -447,7 +447,7 @@ func seedFrytoPayments(
 		created, err := store.CreateFinancePayment(ctx, FinancePaymentCreateInput{
 			ID:                  spec.ID,
 			Direction:           spec.Direction,
-			MoneyAccountID:      accID,
+			MoneyAccountID:      &accID,
 			SiteID:              spec.SiteID,
 			CounterpartyPartyID: spec.CounterpartyPartyID,
 			PaymentDetailID:     spec.PaymentDetailID,

@@ -71,6 +71,9 @@ type PostgresStore struct {
 	rates ValuationRateReader
 	// discrepancies opens and self-closes cross-module discrepancies through a port (ADR-052, ADR-084).
 	discrepancies DiscrepancyWriter
+	// testBeforeChequeTransitionCommit is an unexported test hook that runs
+	// inside TransitionCheque after applying money effects and before Commit.
+	testBeforeChequeTransitionCommit func() error
 }
 
 func NewPostgresStore(db *sql.DB, identityClient Identity) *PostgresStore {
@@ -293,7 +296,7 @@ func (s *PostgresStore) repostTx(ctx context.Context, tx *sql.Tx, event LedgerRe
 // counting, and status filtering share one definition. The allocations and
 // payment rows are correlated to the expense's organization, so a ledger row
 // cannot contribute to another organization's expense.
-const expensePaidLateral = ` LEFT JOIN LATERAL (SELECT COALESCE(SUM(pa.amount_minor_units),0) AS paid FROM expenses.payment_allocations pa JOIN expenses.payments p ON p.org_id=pa.org_id AND p.id=pa.payment_id WHERE pa.org_id=r.org_id AND pa.entry_id=r.id AND p.voided_at IS NULL) pay ON TRUE`
+const expensePaidLateral = ` LEFT JOIN LATERAL (SELECT COALESCE(SUM(pa.amount_minor_units),0) AS paid FROM expenses.payment_allocations pa JOIN expenses.payments p ON p.org_id=pa.org_id AND p.id=pa.payment_id WHERE pa.org_id=r.org_id AND pa.entry_id=r.id AND p.voided_at IS NULL AND ` + settledPaymentChequeCondition + `) pay ON TRUE`
 
 const expenseCountFrom = ` FROM expenses.expenses r JOIN expenses.expense_categories c ON c.org_id=r.org_id AND c.id=r.category_id` + expensePaidLateral
 
@@ -2788,6 +2791,11 @@ func (s *PostgresStore) MoneyAccounts(ctx context.Context, filter MoneyAccountLi
 	if err != nil {
 		return nil, err
 	}
+	dueChequesByAccount, err := s.ListIssuedDeliveredChequesForAccounts(ctx, accountIDs)
+	if err != nil {
+		return nil, err
+	}
+	tehranToday := todayTehran(time.Now())
 	list := make([]MoneyAccount, 0, len(rows))
 	for _, r := range rows {
 		acc := moneyAccountFromColumns(
@@ -2796,6 +2804,7 @@ func (s *PostgresStore) MoneyAccounts(ctx context.Context, filter MoneyAccountLi
 			r.LastReconciledAt, r.LastReconciledDiffMinor, r.IsActive, r.CreatedAt, r.UpdatedAt,
 		)
 		acc.BalanceMinorUnits = DeriveBalance(0, movementsByAccount[r.ID])
+		acc.BalanceAfterDueChequesMinorUnits = DeriveBalanceAfterDueCheques(acc.BalanceMinorUnits, dueChequesByAccount[r.ID], tehranToday)
 		list = append(list, acc)
 	}
 	return list, nil
