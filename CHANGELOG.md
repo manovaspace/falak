@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.43.0](https://github.com/manovaspace/falak/compare/v0.42.0...v0.43.0) (2026-12-03)
+
+
+### Features
+
+* **expenses:** categories read permission, nature-locked flag and single-category GET ([#599](https://github.com/manovaspace/falak/issues/599)) ([4a9898f](https://github.com/manovaspace/falak/commit/4a9898f0f348cc2d8585983fbf68b3fecd62afdc))
+* **web:** entry wizard sends the attachment on create ([#598](https://github.com/manovaspace/falak/issues/598)) ([ade2ae8](https://github.com/manovaspace/falak/commit/ade2ae8fa94249ddf5e8715cb72a8b98d625d507))
+
+
+### Bug Fixes
+
+* **expenses:** revisions for in and transfer entries; attachment-required on entry create ([#595](https://github.com/manovaspace/falak/issues/595)) ([f3981d0](https://github.com/manovaspace/falak/commit/f3981d0131c8d1a27e2a2555e8ff73d45893cd2d))
+
 ## [0.42.0](https://github.com/manovaspace/falak/compare/v0.41.0...v0.42.0) (2026-12-03)
 
 
