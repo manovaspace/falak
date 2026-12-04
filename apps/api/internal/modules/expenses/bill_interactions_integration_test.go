@@ -145,7 +145,7 @@ func TestBillReplacementStoresLineIDsAndTotal(t *testing.T) {
 
 	status, raw := f.do(acctScopeOrgWriter, http.MethodPut, "/api/v1/entries/"+bill.expense, map[string]any{
 		"expected_version": 1,
-		"lines": []map[string]any{{"item_id": item.String(), "description": "chicken", "quantity": 2, "unit_price": 500}},
+		"lines":            []map[string]any{{"item_id": item.String(), "description": "chicken", "quantity": 2, "unit_price": 500}},
 	})
 	if status != http.StatusOK {
 		t.Fatalf("replacement = %d %s, want 200", status, raw)
