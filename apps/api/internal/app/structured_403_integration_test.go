@@ -283,6 +283,47 @@ func TestStructured403AllReasonsAndAccessRequestsE2E(t *testing.T) {
 		t.Fatalf("4. period_closed body = %+v (raw=%s)", b4, raw)
 	}
 
+	// 4b. period_closed on payment void through the route.
+	st, raw = doReq(adminToken, http.MethodPost, "/api/v1/entries", map[string]any{
+		"type": "out", "category_id": cat.ID, "amount": "2000", "site_id": siteA.ID.String(),
+	})
+	if st != http.StatusCreated {
+		t.Fatalf("create entry for void test status = %d (%s)", st, raw)
+	}
+	var createdEntry struct {
+		ID string `json:"id"`
+	}
+	_ = json.Unmarshal(raw, &createdEntry)
+	if createdEntry.ID == "" {
+		t.Fatalf("create entry for void test missing id (%s)", raw)
+	}
+	st, raw = doReq(adminToken, http.MethodPost, "/api/v1/expenses/"+createdEntry.ID+"/payments", map[string]any{
+		"amount": "500", "method": "cash", "idempotency_key": "closed-period-void",
+	})
+	if st != http.StatusCreated {
+		t.Fatalf("create payment for void test status = %d (%s)", st, raw)
+	}
+	var createdPayment struct {
+		ID string `json:"id"`
+	}
+	_ = json.Unmarshal(raw, &createdPayment)
+	if createdPayment.ID == "" {
+		t.Fatalf("create payment for void test missing id (%s)", raw)
+	}
+	periods.closed = true
+	st, raw = doReq(adminToken, http.MethodPost, "/api/v1/expenses/"+createdEntry.ID+"/payments/"+createdPayment.ID+"/void", map[string]any{
+		"reason": "closed period test",
+	})
+	periods.closed = false
+	if st != http.StatusForbidden {
+		t.Fatalf("period_closed payment void status = %d (%s)", st, raw)
+	}
+	var b4b structured403Body
+	_ = json.Unmarshal(raw, &b4b)
+	if b4b.Error != "period_closed" || b4b.Reason != "period_closed" {
+		t.Fatalf("4b. period_closed payment void body = %+v (raw=%s)", b4b, raw)
+	}
+
 	// 5. scope
 	st, raw = doReq(supToken, http.MethodGet, fmt.Sprintf("/api/v1/balances?location_id=%s", locB.ID), nil)
 	if st != http.StatusForbidden {
