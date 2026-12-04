@@ -1073,9 +1073,9 @@ EXISTS`, which deletes every row they hold and has no guard. It then drops the
 `invoice_later` check and the `invoice_later` and `supplier_party_id` columns. Run Down only
 before any receive-first record or link exists.
 
-## 00095 asset bill lines
+## 00097 asset bill lines
 
-`00095_asset_bill_lines.sql` adds the tables that turn bill lines into draft assets (falak#624):
+`00097_asset_bill_lines.sql` (renumbered from 00095 so it sorts after 00096) adds the tables that turn bill lines into draft assets (falak#624):
 `assets.asset_drafts` (one row per unit or group, deterministic ids from `refs.AssetDraftID`),
 `assets.links` (acquisition, repair and improvement references to bill lines, with unlink
 tombstones), `assets.voided_bill_lines`, `assets.processed_events` (the inbox for the assets
