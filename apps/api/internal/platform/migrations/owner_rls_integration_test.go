@@ -645,6 +645,12 @@ func TestMigrationsAfter57RunAsNonSuperuserOwnerWithoutBypassRLS(t *testing.T) {
 		"discrepancies.discrepancies",
 		"discrepancies.discrepancy_refs",
 		"discrepancies.tolerances",
+		"assets.asset_classes",
+		"assets.assets",
+		"assets.asset_events",
+		"assets.asset_revisions",
+		"assets.asset_counts",
+		"assets.asset_count_lines",
 		"notifications.notifications",
 	} {
 		var rlsEnabled, rlsForced bool

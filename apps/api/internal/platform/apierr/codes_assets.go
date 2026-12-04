@@ -12,6 +12,10 @@ const (
 	AssetVersionConflict      Code = "asset_version_conflict"
 	AssetSiteNotFound         Code = "asset_site_not_found"
 	AssetCustodianNotFound    Code = "asset_custodian_not_found"
+	AssetCountNotFound        Code = "asset_count_not_found"
+	AssetCountNotOpen         Code = "asset_count_not_open"
+	AssetCountAlreadyOpen     Code = "asset_count_already_open"
+	AssetCountLineInvalid     Code = "asset_count_line_invalid"
 )
 
 var assetsCodes = []Code{
@@ -25,4 +29,8 @@ var assetsCodes = []Code{
 	AssetVersionConflict,
 	AssetSiteNotFound,
 	AssetCustodianNotFound,
+	AssetCountNotFound,
+	AssetCountNotOpen,
+	AssetCountAlreadyOpen,
+	AssetCountLineInvalid,
 }

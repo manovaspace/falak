@@ -8,6 +8,7 @@ const (
 	DiscrepancyInvalidResolutionKind  Code = "discrepancy_invalid_resolution_kind"
 	DiscrepancyResolutionNoteRequired Code = "discrepancy_resolution_note_required"
 	DiscrepancyInvalidKind            Code = "discrepancy_invalid_kind"
+	DiscrepancyResolutionRefused      Code = "discrepancy_resolution_refused"
 )
 
 var discrepanciesCodes = []Code{
@@ -17,4 +18,5 @@ var discrepanciesCodes = []Code{
 	DiscrepancyInvalidResolutionKind,
 	DiscrepancyResolutionNoteRequired,
 	DiscrepancyInvalidKind,
+	DiscrepancyResolutionRefused,
 }

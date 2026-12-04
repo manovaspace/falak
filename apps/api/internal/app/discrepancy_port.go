@@ -3,10 +3,13 @@ package app
 import (
 	"context"
 	"database/sql"
+	"errors"
+	"fmt"
 	"strconv"
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/manovaspace/falak/apps/api/internal/modules/assets"
 	"github.com/manovaspace/falak/apps/api/internal/modules/discrepancies"
 	"github.com/manovaspace/falak/apps/api/internal/modules/expenses"
 	"github.com/manovaspace/falak/apps/api/internal/modules/sales"
@@ -147,4 +150,93 @@ func (p salesDiscrepancyPort) DiscrepanciesByDayClose(ctx context.Context, dayCl
 		}
 	}
 	return out, nil
+}
+
+type assetCountDiscrepancyPort struct{ port discrepancies.Port }
+
+// newAssetCountDiscrepancyPort adapts discrepancies.Port to assets.CountDiscrepancies
+// at the composition root (ADR-052). The source ref is the count line.
+func newAssetCountDiscrepancyPort(port discrepancies.Port) assets.CountDiscrepancies {
+	if port == nil {
+		return nil
+	}
+	return assetCountDiscrepancyPort{port: port}
+}
+
+func (p assetCountDiscrepancyPort) OpenCountDiscrepancyTx(ctx context.Context, tx *sql.Tx, in assets.CountDiscrepancy) (uuid.UUID, error) {
+	detectedAt := in.DetectedAt.UTC()
+	siteID := in.SiteID
+	created, err := p.port.OpenTx(ctx, tx, discrepancies.OpenInput{
+		SiteID:       &siteID,
+		Kind:         discrepancies.KindAssetCountDifference,
+		SourceRefs:   []refs.Ref{{Module: "assets", Type: "asset_count_line", ID: in.LineID, Version: 1}},
+		Expected:     strconv.FormatInt(in.Expected, 10),
+		Actual:       strconv.FormatInt(in.Actual, 10),
+		Difference:   strconv.FormatInt(in.Actual-in.Expected, 10),
+		Unit:         "unit",
+		DetectedAt:   &detectedAt,
+		AssignedRole: discrepancies.DefaultOwnerRole(discrepancies.KindAssetCountDifference),
+	})
+	if err != nil {
+		return uuid.Nil, err
+	}
+	return created.ID, nil
+}
+
+func (p assetCountDiscrepancyPort) LineDiscrepancies(ctx context.Context, lineIDs []uuid.UUID) (map[uuid.UUID]uuid.UUID, error) {
+	raw, err := p.port.DiscrepanciesBySourceRecords(ctx, "assets", "asset_count_line", lineIDs)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[uuid.UUID]uuid.UUID, len(raw))
+	for _, r := range raw {
+		out[r.SourceRecordID] = r.DiscrepancyID
+	}
+	return out, nil
+}
+
+type assetCountResolutionApplier struct{ store assets.Store }
+
+// newAssetCountResolutionApplier lets the assets module apply a corrected
+// asset-count resolution inside the discrepancies transaction (ADR-052). Other
+// discrepancy kinds pass through untouched.
+func newAssetCountResolutionApplier(store assets.Store) discrepancies.ResolutionApplier {
+	if store == nil {
+		return nil
+	}
+	return assetCountResolutionApplier{store: store}
+}
+
+func (a assetCountResolutionApplier) ApplyResolutionTx(ctx context.Context, tx *sql.Tx, effect discrepancies.ResolutionEffect) error {
+	d := effect.Discrepancy
+	if d.Kind != discrepancies.KindAssetCountDifference {
+		return nil
+	}
+	var lineID uuid.UUID
+	found := false
+	for _, ref := range d.SourceRefs {
+		if ref.Module == "assets" && ref.Type == "asset_count_line" {
+			lineID = ref.ID
+			found = true
+		}
+	}
+	if !found {
+		return nil
+	}
+	err := a.store.ApplyCountResolutionTx(ctx, tx, assets.CountResolution{
+		LineID:         lineID,
+		ResolutionKind: effect.ResolutionKind,
+		Note:           effect.Note,
+		Actor:          effect.Actor,
+	})
+	switch {
+	case err == nil:
+		return nil
+	case errors.Is(err, assets.ErrCountResolutionForbidden):
+		return fmt.Errorf("%w: assets.counts.manage on the count's site is required", discrepancies.ErrResolutionForbidden)
+	case errors.Is(err, assets.ErrCountResolutionRefused), errors.Is(err, assets.ErrCountLineNotFound), errors.Is(err, assets.ErrNotFound):
+		return fmt.Errorf("%w: %v", discrepancies.ErrResolutionRefused, err)
+	default:
+		return err
+	}
 }

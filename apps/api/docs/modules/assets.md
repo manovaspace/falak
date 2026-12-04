@@ -11,8 +11,10 @@ acquisition, optional cost, quantity), the status lifecycle, moves with custodia
 assignment, append-only `asset_events`, revisions through the shared Recorder,
 cost masking and site-scoped reads.
 
+Counts («اموال‌گردانی») are in this slice too; see the Counts section.
+
 Out (later slices): bill-line drafts, repairs, disposal proposals to finance,
-counts, depreciation, attachments.
+depreciation, attachments.
 
 ## Entitlement and permissions
 
@@ -24,8 +26,8 @@ counts, depreciation, attachments.
   until someone enables it for them.
 - Permissions (`identity.PermAssets*`): `assets.read`, `assets.write`,
   `assets.move`, `assets.dispose`, `assets.counts.manage`, `assets.cost.read`,
-  `assets.classes.manage`, `assets.history.read`. `assets.counts.manage` is
-  declared now for the counts slice; no route uses it yet.
+  `assets.classes.manage`, `assets.history.read`. `assets.counts.manage` opens,
+  records into and closes counts, and resolves their discrepancies.
 - System roles: Owner and Admin and Developer hold all eight; Site manager holds
   all except `assets.classes.manage`; Accountant holds read, cost and history;
   Supervisor holds read, move and history; Cashier and Staff hold none.
@@ -79,3 +81,47 @@ Disposing needs a `disposal_kind`.
 - Concurrency: `expected_version` is optional on every write and conflicts with 409.
 - Site and custodian existence are checked through the `SiteReader` and
   `PartyReader` ports wired in `httpapi`.
+
+## Counts
+
+Schema tables `asset_counts` and `asset_count_lines` (migration `00092`). Design
+section 7 in the design doc.
+
+- `POST /assets/counts {site_id}` opens a count. One open count per site; a second one
+  answers 409 `asset_count_already_open`. Needs `assets.counts.manage` on the site.
+- `POST /assets/counts/{id}/lines {asset_id, result, note?, found_location_label?}`
+  records or replaces the line for one asset while the count is open. An asset at the
+  count's site takes `found`, `missing`, `damaged` or `wrong_location` (the last one
+  needs `found_location_label`). An asset at another site takes `unexpected` only.
+  Recording needs `assets.counts.manage` on the count's site. Staff hold no assets
+  permission, so staff cannot record yet (see Choices).
+- `POST /assets/counts/{id}/close` closes the count. Inside one transaction it takes the
+  count row lock, adds a `missing` line for every asset at the site in service, idle or in
+  repair with no line, and opens one discrepancy (kind `asset_count_difference`, source
+  ref `assets/asset_count_line`) per line that is not `found`. A second close, sequential
+  or concurrent, answers 200 with `opened_discrepancies: 0` and creates nothing.
+- `GET /assets/counts`, `GET /assets/counts/{id}` read counts. Each line carries
+  `proposed_resolution` (`lost`, `in_repair`, `moved`, `none`) and the `discrepancy_id`
+  the close opened.
+- Resolution happens in the discrepancies inbox (`POST /discrepancies/{id}/resolve`
+  or `/dismiss`). The discrepancies store calls the assets applier inside the same
+  transaction (`discrepancies.ResolutionApplier`). The applier needs
+  `assets.counts.manage` on the count's site, else 403. Only `corrected` changes an
+  asset: `missing` becomes `lost`, `damaged` becomes `in_repair`, `wrong_location` moves
+  the asset to the found label. Each change goes through the same code as `/status` and
+  `/move`, so it writes the same revision and event rows, and the status rule applies.
+  An invalid transition (an idle asset cannot go lost) or an `unexpected` line answers
+  409 `discrepancy_resolution_refused`, and nothing commits. Other resolutions change
+  nothing.
+
+## Choices (counts)
+
+- Missing lines are computed at close, not at open, so an asset added to the site
+  during the count is expected only if it is in service, idle or in repair at close.
+- Lost assets are not expected in a count. Finding one shows no discrepancy.
+- Line recording uses `assets.counts.manage`, not a staff permission, because no
+  existing permission fits. Replace the check in `counts_handler.go` `recordLine` when
+  a count-recording permission is added.
+- `unexpected` lines are not corrected automatically; a move across sites needs
+  `assets.move` on both sites, which the resolve call does not check.
+- Counts list is capped at 200 rows, newest first, with no paging yet.

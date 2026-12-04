@@ -467,6 +467,10 @@ func mapWriteError(err error) error {
 		return err
 	}
 	switch {
+	case pgErr.Code == "23505" && pgErr.ConstraintName == "asset_counts_one_open_per_site":
+		return ErrCountAlreadyOpen
+	case pgErr.Code == "23505" && pgErr.ConstraintName == "asset_count_lines_org_count_asset_key":
+		return ErrCountLineInvalid
 	case pgErr.Code == "23505" && pgErr.ConstraintName == "assets_org_code_key":
 		return ErrCodeTaken
 	case pgErr.Code == "23514" && pgErr.ConstraintName == "assets_unit_check":
@@ -481,12 +485,25 @@ func mapWriteError(err error) error {
 // writes the row and appends one event per kind of change (moved, assigned,
 // status_changed or disposed, edited). Nothing is written when Apply refuses.
 func (s *PostgresStore) UpdateAsset(ctx context.Context, id uuid.UUID, m Mutation) (Asset, error) {
-	org := orgID(ctx)
 	tx, err := database.BeginTx(ctx, s.db, nil)
 	if err != nil {
 		return Asset{}, err
 	}
 	defer func() { _ = tx.Rollback() }()
+	if _, err := updateAssetTx(ctx, tx, id, m); err != nil {
+		return Asset{}, err
+	}
+	if err := tx.Commit(); err != nil {
+		return Asset{}, err
+	}
+	return s.GetAsset(ctx, id)
+}
+
+// updateAssetTx applies one mutation inside the caller's transaction: it locks
+// the row, runs the status rule, writes the revision and the events, and
+// returns the stored state. Commit belongs to the caller.
+func updateAssetTx(ctx context.Context, tx *sql.Tx, id uuid.UUID, m Mutation) (Asset, error) {
+	org := orgID(ctx)
 	q := sqlcgen.New(tx)
 
 	row, err := q.GetAsset(ctx, sqlcgen.GetAssetParams{ID: id, OrgID: org})
@@ -572,10 +589,7 @@ func (s *PostgresStore) UpdateAsset(ctx context.Context, id uuid.UUID, m Mutatio
 			return Asset{}, err
 		}
 	}
-	if err := tx.Commit(); err != nil {
-		return Asset{}, err
-	}
-	return s.GetAsset(ctx, id)
+	return after, nil
 }
 
 func checkStatusChange(from, to Status) error {

@@ -72,6 +72,8 @@ func (c siteChecker) AllowedScopes(_ context.Context, _ authorization.Principal,
 type memStore struct {
 	mu     sync.Mutex
 	assets map[uuid.UUID]assets.Asset
+	counts map[uuid.UUID]assets.AssetCount
+	lines  map[uuid.UUID]assets.AssetCountLine
 }
 
 func (m *memStore) ListClasses(context.Context, bool) ([]assets.Class, error) { return nil, nil }

@@ -955,6 +955,53 @@ over employees in two organizations, and checks that a second run changes nothin
 Nothing to undo: `Down` is a no-op. The parties it created stay in the directory. The previous
 build does not read `people.employee_parties`, so a deployment rollback needs no data step.
 
+## 00091 bill-first receive
+
+`00091_bill_first_receive.sql` adds the tables that the bill-first purchase
+flow writes (manovaspace/falak#620, ADR-082). It creates no data and backfills
+no rows. Every table is tenant-owned and forced under row-level security on
+`app.org_id`.
+
+| Table | Purpose |
+| --- | --- |
+| `inventory.processed_events` | Consumer inbox: the envelope id is written in the same transaction as its effect |
+| `expenses.processed_events` | Consumer inbox for finance |
+| `inventory.voided_purchase_lines` | Void tombstones, one row per voided bill line; rows are never deleted |
+| `inventory.links` | Inventory's side of the purchase link; one receive batch matches one bill line (`relation = 'matches'`) |
+| `expenses.receive_allocations` | Finance's side of the purchase: one row per receive allocation on a bill line, with `status` `pending`, `recorded` or `failed` |
+
+The inboxes have primary key `envelope_id`. `inventory.links` and
+`expenses.receive_allocations` have unique keys on `(org_id, id)`, and the
+allocations also on `(org_id, line_id, allocation_index)` and `(org_id, request_id)`.
+`inventory.links` has a partial unique index on the active link
+(`unlinked_at IS NULL`). Its batch reference is a composite foreign key to
+`inventory.inventory_movement_batches`. `expenses.receive_allocations` has
+composite foreign keys to `expenses.expenses` and `expenses.expense_lines`, and
+a check that `recorded` rows carry a batch id and received quantity while
+`failed` rows carry an error code. The remote id in `inventory.links` is a
+plain uuid: no foreign key crosses the module boundary.
+
+The runtime role (`falak.app_role`, default `falak`) gets insert-only access to
+the inboxes and the void tombstones, select, insert and update on
+`inventory.links`, and select, insert, update and delete on
+`expenses.receive_allocations`. The migration skips the grants when the role
+does not exist.
+
+Down drops the five tables with `DROP TABLE IF EXISTS`, including all rows they
+hold. The `expenses` and `inventory` schemas stay. Run it only before any
+purchase has posted receive allocations or links.
+
+## 00092 asset counts
+
+`00092_asset_counts.sql` adds `assets.asset_counts` (one open count per site, enforced by a
+partial unique index) and `assets.asset_count_lines` (one line per asset per count, unique on
+`org_id, count_id, asset_id`). Both carry composite tenant keys, forced RLS and the runtime
+grants of 00089. It creates no discrepancies and changes no asset; closing a count and resolving
+its discrepancies is application code.
+
+Down refuses to run while any count row exists. It lifts FORCE RLS on both tables for the owner's
+read and restores it afterwards, the same shape as 00089. It works as the non-superuser owner.
+
 ## Earlier migrations
 
 New schema changes add a file; they never change what an applied migration
