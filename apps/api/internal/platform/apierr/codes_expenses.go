@@ -8,6 +8,8 @@ const (
 	ExpenseVersionConflict                Code = "expense_version_conflict"
 	ExpenseVoided                         Code = "expense_voided"
 	ExpenseHasActivePayments              Code = "expense_has_active_payments"
+	ExpenseReceiveLinked                  Code = "expense_receive_linked"
+	ExpenseReceiveNotCorrectable          Code = "expense_receive_not_correctable"
 	ExpenseFileNotFound                   Code = "expense_file_not_found"
 	AttachmentNotFound                    Code = "attachment_not_found"
 	AttachmentLimitReached                Code = "attachment_limit_reached"
@@ -111,6 +113,8 @@ var expensesCodes = []Code{
 	ExpenseVersionConflict,
 	ExpenseVoided,
 	ExpenseHasActivePayments,
+	ExpenseReceiveLinked,
+	ExpenseReceiveNotCorrectable,
 	ExpenseFileNotFound,
 	AttachmentNotFound,
 	AttachmentLimitReached,

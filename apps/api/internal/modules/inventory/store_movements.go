@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/manovaspace/falak/apps/api/internal/models"
@@ -231,22 +232,35 @@ func (s *PostgresStore) recordMovementBatch(ctx context.Context, request models.
 		return models.MovementBatch{}, err
 	}
 
-	result := models.MovementBatch{ID: batchID, RequestID: request.RequestID, Action: request.Action, CreatedAt: createdAt, Movements: make([]models.StockMovement, 0, len(rows))}
-	ref := batchID.String()
-	for _, row := range rows {
-		movement := models.StockMovement{ID: newID(), ItemID: row.itemID, LocationID: row.locationID, MovementType: row.typeName, Quantity: row.quantity.Float64(), ReferenceID: &ref, BatchID: &batchID, OperatorID: subject, OperatorName: operatorName, Notes: row.notes, ReasonCode: row.reasonCode, CreatedAt: createdAt}
-		// The exact Milli value is stored as NUMERIC text; Float64 is JSON only.
-		_, err := tx.ExecContext(ctx, `INSERT INTO inventory.stock_movements(id,item_id,location_id,movement_type,quantity,reference_id,batch_id,operator_id,operator_name,notes,reason_code,created_at,org_id)
-			VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)`, movement.ID, movement.ItemID, movement.LocationID, movement.MovementType, row.quantity, movement.ReferenceID, movement.BatchID, movement.OperatorID, movement.OperatorName, movement.Notes, movement.ReasonCode, movement.CreatedAt, org)
-		if err != nil {
-			return models.MovementBatch{}, err
-		}
-		result.Movements = append(result.Movements, movement)
+	movements, err := appendLedgerTx(ctx, tx, org, batchID, createdAt, subject, operatorName, rows)
+	if err != nil {
+		return models.MovementBatch{}, err
 	}
+	result := models.MovementBatch{ID: batchID, RequestID: request.RequestID, Action: request.Action, CreatedAt: createdAt, Movements: movements}
 	if err := tx.Commit(); err != nil {
 		return models.MovementBatch{}, err
 	}
 	return result, nil
+}
+
+// appendLedgerTx appends the stock movements of one batch inside tx. It is the
+// only writer of inventory.stock_movements for a batch, so the manual movement
+// path and the purchase receive consumer write the same rows: the operator's
+// display name, the batch reference and the stored exact quantity. The
+// stock_movements trigger maintains inventory.stock_balances.
+func appendLedgerTx(ctx context.Context, tx *sql.Tx, org, batchID uuid.UUID, createdAt time.Time, subject, operatorName string, rows []movementRow) ([]models.StockMovement, error) {
+	movements := make([]models.StockMovement, 0, len(rows))
+	ref := batchID.String()
+	for _, row := range rows {
+		movement := models.StockMovement{ID: newID(), ItemID: row.itemID, LocationID: row.locationID, MovementType: row.typeName, Quantity: row.quantity.Float64(), ReferenceID: &ref, BatchID: &batchID, OperatorID: subject, OperatorName: operatorName, Notes: row.notes, ReasonCode: row.reasonCode, CreatedAt: createdAt}
+		// The exact Milli value is stored as NUMERIC text; Float64 is JSON only.
+		if _, err := tx.ExecContext(ctx, `INSERT INTO inventory.stock_movements(id,item_id,location_id,movement_type,quantity,reference_id,batch_id,operator_id,operator_name,notes,reason_code,created_at,org_id)
+			VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)`, movement.ID, movement.ItemID, movement.LocationID, movement.MovementType, row.quantity, movement.ReferenceID, movement.BatchID, movement.OperatorID, movement.OperatorName, movement.Notes, movement.ReasonCode, movement.CreatedAt, org); err != nil {
+			return nil, err
+		}
+		movements = append(movements, movement)
+	}
+	return movements, nil
 }
 
 func (s *PostgresStore) existingBatch(ctx context.Context, requestID uuid.UUID, requestHash, subject string) (models.MovementBatch, error) {

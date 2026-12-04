@@ -5753,6 +5753,8 @@
               "expense_line_item_unavailable",
               "expense_lines_disabled",
               "expense_not_found",
+              "expense_receive_linked",
+              "expense_receive_not_correctable",
               "expense_revision_not_found",
               "expense_total_below_paid",
               "expense_version_conflict",
@@ -7088,6 +7090,13 @@
           "quantity": {
             "minimum": 0,
             "type": "number"
+          },
+          "receive_allocations": {
+            "description": "Bill-first receive allocations of this line (ADR-082). Needs item_id and an out entry; the status fields are read-only.",
+            "items": {
+              "$ref": "#/components/schemas/ReceiveAllocation"
+            },
+            "type": "array"
           },
           "site_id": {
             "description": "Optional line-level site override",
@@ -12393,6 +12402,68 @@
             "type": "object"
           }
         ]
+      },
+      "ReceiveAllocation": {
+        "properties": {
+          "error_code": {
+            "description": "Inventory error code of a refused allocation",
+            "readOnly": true,
+            "type": "string"
+          },
+          "index": {
+            "description": "Position of the allocation on its line",
+            "minimum": 0,
+            "readOnly": true,
+            "type": "integer"
+          },
+          "inventory_batch_id": {
+            "description": "Receive batch recorded by inventory",
+            "format": "uuid",
+            "readOnly": true,
+            "type": "string"
+          },
+          "location_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "quantity": {
+            "exclusiveMinimum": 0,
+            "type": "number"
+          },
+          "received_quantity": {
+            "readOnly": true,
+            "type": "number"
+          },
+          "status": {
+            "enum": [
+              "pending",
+              "recorded",
+              "failed"
+            ],
+            "readOnly": true,
+            "type": "string"
+          }
+        },
+        "required": [
+          "location_id",
+          "quantity"
+        ],
+        "type": "object"
+      },
+      "ReceiveAllocationsCorrection": {
+        "properties": {
+          "allocations": {
+            "items": {
+              "$ref": "#/components/schemas/ReceiveAllocation"
+            },
+            "minItems": 1,
+            "type": "array"
+          }
+        },
+        "required": [
+          "allocations"
+        ],
+        "type": "object"
       },
       "ReconcileMoneyAccountInput": {
         "properties": {
@@ -19377,6 +19448,76 @@
           }
         }
       ]
+    },
+    "/api/v1/entries/{id}/lines/{lineId}/receive-allocations": {
+      "parameters": [
+        {
+          "in": "path",
+          "name": "id",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        {
+          "in": "path",
+          "name": "lineId",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "type": "string"
+          }
+        }
+      ],
+      "put": {
+        "operationId": "correctReceiveAllocations",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReceiveAllocationsCorrection"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Entry"
+                }
+              }
+            },
+            "description": "Updated entry"
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Invalid allocation or a different number of allocations"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Missing permission for the location site",
+            "or module_not_enabled": null
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Entry or line not found"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Allocation refused by inventory",
+            "not correctable": null,
+            "or entry voided": null
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Correct the refused receive allocations of one bill line (requires finance.entries.write); re-sends the purchase to inventory for that line only"
+      }
     },
     "/api/v1/entries/{id}/revisions": {
       "get": {

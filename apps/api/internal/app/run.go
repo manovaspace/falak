@@ -37,6 +37,7 @@ import (
 	"github.com/manovaspace/falak/apps/api/internal/platform/storage"
 	"github.com/manovaspace/falak/apps/api/internal/versioning"
 	authorization "github.com/manovaspace/orbit-auth/authorization"
+	messagebus "github.com/manovaspace/orbit-kit/messagebus"
 	orbit "github.com/manovaspace/orbit-kit/observability"
 )
 
@@ -228,6 +229,9 @@ func Run(mode Mode) error {
 		relay     *outbox.Relay
 		stopRelay context.CancelFunc
 		relayDone chan struct{}
+		// eventBus is the open bus, or nil when no bus is configured. The purchase
+		// consumers subscribe on it once their stores exist.
+		eventBus messagebus.Bus
 	)
 	if cfg.BusTransport == "inproc" {
 		orbit.Logger().Info("event bus disabled: BUS_TRANSPORT=inproc")
@@ -249,9 +253,10 @@ func Run(mode Mode) error {
 			}
 			orbit.Logger().Info("provisioning consumer subscribed", "transport", cfg.BusTransport)
 		}
-		// The process that writes expenses publishes their events. Any shape may
-		// relay because the lock is SKIP LOCKED, but only the writer has rows.
-		if mode == ModeAll || mode == ModeExpenses {
+		eventBus = bus
+		// The process that writes expenses or inventory publishes their events. Any
+		// shape may relay because the lock is SKIP LOCKED, but only the writer has rows.
+		if mode == ModeAll || mode == ModeExpenses || mode == ModeInventory {
 			var relayCtx context.Context
 			relay = &outbox.Relay{DB: db, Bus: bus, Logger: orbit.Logger()}
 			relayCtx, stopRelay = context.WithCancel(context.Background())
@@ -364,11 +369,21 @@ func Run(mode Mode) error {
 	describerRegistry.Register("finance", expenseStore)
 	internalDescribers.Register("finance", expenseStore)
 
+	// Purchase consumers: inventory applies finance.purchase.* and finance applies
+	// the inventory receive outcomes. Each runs where its module runs, on the bus
+	// the process opened, and the inbox makes a redelivery a no-op.
+	if eventBus != nil {
+		if err := subscribePurchaseConsumers(ctx, eventBus, mode, inventoryStore, expenseStore, orbit.Logger()); err != nil {
+			return err
+		}
+	}
+
 	dependencies := httpapi.RouteDependencies{
 		Database:              db,
 		ExpenseStore:          expenseStore,
 		AccessStore:           accessStore,
 		InventoryStore:        inventoryStore,
+		ReceivePort:           httpapi.NewReceivePort(inventoryStore, entitlementsStore),
 		Branding:              branding.NewStore(db, objectStore),
 		TenantResolver:        tenantentry.NewGatewayResolver(cfg.AuthGatewayURL, nil),
 		People:                people.NewStore(db).WithParties(peoplePartyPort{store: partiesStore}),

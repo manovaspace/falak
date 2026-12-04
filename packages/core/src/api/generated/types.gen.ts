@@ -111,7 +111,7 @@ export type ErrorEnvelope = {
     /**
      * Stable machine code. Clients branch on this value. The message field is English text for logs, not for display.
      */
-    error: 'access_not_assigned' | 'account_fields_required' | 'account_invalid_account_ref' | 'account_invalid_holder_subject' | 'account_not_found' | 'account_rename_forbidden' | 'account_unavailable' | 'admin_assignment_forbidden' | 'admin_role_forbidden' | 'amount_limit_exceeded' | 'asset_class_not_found' | 'asset_code_taken' | 'asset_custodian_not_found' | 'asset_disposal_kind_required' | 'asset_invalid_status' | 'asset_invalid_transition' | 'asset_invalid_unit' | 'asset_not_found' | 'asset_required' | 'asset_site_not_found' | 'asset_too_large' | 'asset_version_conflict' | 'assignment_not_found' | 'attachment_checksum_mismatch' | 'attachment_limit_reached' | 'attachment_not_found' | 'authentication_required' | 'branding_asset_not_found' | 'category_inactive' | 'category_not_found' | 'cheque_bank_fee_category_not_found' | 'cheque_book_closed' | 'cheque_book_invalid_status' | 'cheque_book_invalid_transition' | 'cheque_book_not_found' | 'cheque_book_serial_overlap' | 'cheque_certificate_attachment_invalid' | 'cheque_duplicate_sayad_id' | 'cheque_invalid_dates' | 'cheque_invalid_direction' | 'cheque_invalid_purpose' | 'cheque_invalid_sayad_id' | 'cheque_invalid_status' | 'cheque_invalid_transition' | 'cheque_invalid_transition_kind' | 'cheque_not_found' | 'cheque_owner_required' | 'cheque_sayad_id_required' | 'color_low_contrast' | 'conflict' | 'current_password_invalid' | 'date_range_required' | 'discrepancy_already_closed' | 'discrepancy_invalid_kind' | 'discrepancy_invalid_resolution_kind' | 'discrepancy_not_found' | 'discrepancy_resolution_kind_required' | 'discrepancy_resolution_note_required' | 'display_name_required' | 'duplicate_code' | 'entry_allocation_invalid' | 'entry_owner_party_required' | 'entry_transfer_invalid' | 'entry_type_immutable' | 'entry_type_not_allowed' | 'entry_use_transfers' | 'expense_category_exists' | 'expense_category_id_required' | 'expense_category_invalid_field_toggles' | 'expense_category_invalid_nature' | 'expense_category_invalid_parent' | 'expense_category_invalid_standard_code' | 'expense_category_max_depth' | 'expense_category_nature_locked' | 'expense_category_not_found' | 'expense_category_unavailable' | 'expense_core_field_hidden' | 'expense_core_field_required' | 'expense_field_config_invalid' | 'expense_file_not_found' | 'expense_has_active_payments' | 'expense_invalid_account_id' | 'expense_invalid_category_id' | 'expense_invalid_extras' | 'expense_invalid_lines' | 'expense_invalid_notes' | 'expense_invalid_provider_id' | 'expense_invalid_title' | 'expense_line_invalid' | 'expense_line_item_unavailable' | 'expense_lines_disabled' | 'expense_not_found' | 'expense_revision_not_found' | 'expense_total_below_paid' | 'expense_version_conflict' | 'expense_voided' | 'file_required' | 'file_too_large' | 'forbidden' | 'gone' | 'google_already_linked' | 'google_cancelled' | 'google_email_mismatch' | 'google_failed' | 'google_identity_taken' | 'google_not_allowed' | 'guarantee_invalid_reason' | 'guarantee_invalid_status' | 'guarantee_not_found' | 'icon_not_square' | 'insufficient_stock' | 'internal_authentication_required' | 'internal_error' | 'invalid_access_state' | 'invalid_action' | 'invalid_amount' | 'invalid_asset_kind' | 'invalid_assignment' | 'invalid_body' | 'invalid_branding' | 'invalid_business_day_cutoff' | 'invalid_color' | 'invalid_contact' | 'invalid_cursor' | 'invalid_date' | 'invalid_date_range' | 'invalid_display_name' | 'invalid_file' | 'invalid_filter' | 'invalid_has_movements' | 'invalid_id' | 'invalid_idempotency_key' | 'invalid_image' | 'invalid_invite' | 'invalid_is_active' | 'invalid_limits' | 'invalid_module' | 'invalid_module_request' | 'invalid_name' | 'invalid_optional_field' | 'invalid_org' | 'invalid_org_id' | 'invalid_pagination' | 'invalid_people_record' | 'invalid_quantity' | 'invalid_query' | 'invalid_reason' | 'invalid_reason_type' | 'invalid_recent_limit' | 'invalid_request' | 'invalid_role' | 'invalid_scope' | 'invalid_site_type' | 'invalid_sort' | 'invalid_status' | 'invalid_subject' | 'invalid_summary_interval' | 'invalid_svg' | 'invalid_tier' | 'invalid_timezone' | 'invalid_token' | 'invite_expired' | 'invite_invalid' | 'invite_needs_password' | 'item_logo_not_found' | 'item_not_found' | 'last_admin' | 'last_owner' | 'last_sign_in_method' | 'location_not_found' | 'membership_removed' | 'membership_suspended' | 'method_not_allowed' | 'module_in_plan' | 'module_not_enabled' | 'module_not_found' | 'module_not_in_plan' | 'money_account_currency_locked' | 'money_account_holder_party_required' | 'money_account_invalid_currency' | 'money_account_invalid_field' | 'money_account_invalid_kind' | 'money_account_kind_locked' | 'money_account_not_found' | 'money_account_site_required' | 'money_account_tip_box_exists' | 'money_account_tip_box_invalid' | 'money_account_tip_box_reconcile_forbidden' | 'name_required' | 'no_password_identifier' | 'no_subscription' | 'not_found' | 'not_owner' | 'note_too_long' | 'optional_field_required' | 'org_id_required' | 'org_not_provisioned' | 'org_required' | 'org_suspended' | 'owner_contact_invalid' | 'party_already_linked' | 'party_engagement_not_found' | 'party_invalid_engagement_type' | 'party_invalid_kind' | 'party_invalid_payment_kind' | 'party_invalid_role' | 'party_merge_conflict' | 'party_not_found' | 'party_payment_detail_inactive' | 'party_payment_detail_not_found' | 'party_revision_not_found' | 'party_subject_already_linked' | 'password_too_short' | 'pattern_required' | 'payload_too_large' | 'payment_account_required' | 'payment_actor_required' | 'payment_allocation_invalid' | 'payment_already_voided' | 'payment_exceeds_expense_total' | 'payment_exceeds_remaining' | 'payment_has_other_allocations' | 'payment_idempotency_key_conflict' | 'payment_invalid_detail' | 'payment_invalid_direction' | 'payment_invalid_idempotency_key' | 'payment_invalid_method' | 'payment_invalid_note' | 'payment_invalid_reference' | 'payment_not_found' | 'payment_prepayment_requires_counterparty' | 'period_closed' | 'permission_required' | 'plan_limit_reached' | 'plan_not_found' | 'primary_required' | 'provider_fields_required' | 'provider_invalid_description' | 'provider_invalid_phone' | 'provider_not_found' | 'provider_unavailable' | 'rate_limited' | 'reason_required' | 'reference_conflict' | 'request_already_resolved' | 'request_exists' | 'request_failed' | 'request_id_reused' | 'request_not_found' | 'role_escalation' | 'role_exists' | 'role_in_use' | 'role_not_found' | 'role_required' | 'sales_cash_box_not_found' | 'sales_channel_invalid_commission' | 'sales_channel_invalid_delay' | 'sales_channel_invalid_kind' | 'sales_channel_not_found' | 'sales_channel_party_required' | 'sales_day_close_already_closed' | 'sales_day_close_already_exists' | 'sales_day_close_already_open' | 'sales_day_close_difference_note_required' | 'sales_day_close_invalid_payment_method' | 'sales_day_close_not_found' | 'sales_day_close_version_conflict' | 'sales_money_account_invalid' | 'sales_money_account_not_found' | 'sales_payment_method_account_missing' | 'sales_tip_box_not_found' | 'scope_id_required' | 'scope_type_required' | 'service_unavailable' | 'session_expired' | 'sign_up_disabled' | 'site_has_active_locations' | 'site_not_found' | 'slug_taken' | 'state_expired' | 'storage_mismatch' | 'subject_required' | 'subjects_required' | 'subscription_expired' | 'subscription_suspended' | 'summary_range_too_large' | 'system_role' | 'tenant_not_found' | 'tenant_provision_incomplete' | 'too_many_scopes' | 'too_many_subjects' | 'unknown_optional_field' | 'unknown_permission' | 'unreadable_asset' | 'unsupported_asset_type' | 'unsupported_file_type' | 'unsupported_media_type' | 'upstream_unavailable' | 'user_not_found' | 'user_state_conflict' | 'valuation_rate_invalid' | 'valuation_unit_not_found' | 'version_conflict' | 'workspace_full';
+    error: 'access_not_assigned' | 'account_fields_required' | 'account_invalid_account_ref' | 'account_invalid_holder_subject' | 'account_not_found' | 'account_rename_forbidden' | 'account_unavailable' | 'admin_assignment_forbidden' | 'admin_role_forbidden' | 'amount_limit_exceeded' | 'asset_class_not_found' | 'asset_code_taken' | 'asset_custodian_not_found' | 'asset_disposal_kind_required' | 'asset_invalid_status' | 'asset_invalid_transition' | 'asset_invalid_unit' | 'asset_not_found' | 'asset_required' | 'asset_site_not_found' | 'asset_too_large' | 'asset_version_conflict' | 'assignment_not_found' | 'attachment_checksum_mismatch' | 'attachment_limit_reached' | 'attachment_not_found' | 'authentication_required' | 'branding_asset_not_found' | 'category_inactive' | 'category_not_found' | 'cheque_bank_fee_category_not_found' | 'cheque_book_closed' | 'cheque_book_invalid_status' | 'cheque_book_invalid_transition' | 'cheque_book_not_found' | 'cheque_book_serial_overlap' | 'cheque_certificate_attachment_invalid' | 'cheque_duplicate_sayad_id' | 'cheque_invalid_dates' | 'cheque_invalid_direction' | 'cheque_invalid_purpose' | 'cheque_invalid_sayad_id' | 'cheque_invalid_status' | 'cheque_invalid_transition' | 'cheque_invalid_transition_kind' | 'cheque_not_found' | 'cheque_owner_required' | 'cheque_sayad_id_required' | 'color_low_contrast' | 'conflict' | 'current_password_invalid' | 'date_range_required' | 'discrepancy_already_closed' | 'discrepancy_invalid_kind' | 'discrepancy_invalid_resolution_kind' | 'discrepancy_not_found' | 'discrepancy_resolution_kind_required' | 'discrepancy_resolution_note_required' | 'display_name_required' | 'duplicate_code' | 'entry_allocation_invalid' | 'entry_owner_party_required' | 'entry_transfer_invalid' | 'entry_type_immutable' | 'entry_type_not_allowed' | 'entry_use_transfers' | 'expense_category_exists' | 'expense_category_id_required' | 'expense_category_invalid_field_toggles' | 'expense_category_invalid_nature' | 'expense_category_invalid_parent' | 'expense_category_invalid_standard_code' | 'expense_category_max_depth' | 'expense_category_nature_locked' | 'expense_category_not_found' | 'expense_category_unavailable' | 'expense_core_field_hidden' | 'expense_core_field_required' | 'expense_field_config_invalid' | 'expense_file_not_found' | 'expense_has_active_payments' | 'expense_invalid_account_id' | 'expense_invalid_category_id' | 'expense_invalid_extras' | 'expense_invalid_lines' | 'expense_invalid_notes' | 'expense_invalid_provider_id' | 'expense_invalid_title' | 'expense_line_invalid' | 'expense_line_item_unavailable' | 'expense_lines_disabled' | 'expense_not_found' | 'expense_receive_linked' | 'expense_receive_not_correctable' | 'expense_revision_not_found' | 'expense_total_below_paid' | 'expense_version_conflict' | 'expense_voided' | 'file_required' | 'file_too_large' | 'forbidden' | 'gone' | 'google_already_linked' | 'google_cancelled' | 'google_email_mismatch' | 'google_failed' | 'google_identity_taken' | 'google_not_allowed' | 'guarantee_invalid_reason' | 'guarantee_invalid_status' | 'guarantee_not_found' | 'icon_not_square' | 'insufficient_stock' | 'internal_authentication_required' | 'internal_error' | 'invalid_access_state' | 'invalid_action' | 'invalid_amount' | 'invalid_asset_kind' | 'invalid_assignment' | 'invalid_body' | 'invalid_branding' | 'invalid_business_day_cutoff' | 'invalid_color' | 'invalid_contact' | 'invalid_cursor' | 'invalid_date' | 'invalid_date_range' | 'invalid_display_name' | 'invalid_file' | 'invalid_filter' | 'invalid_has_movements' | 'invalid_id' | 'invalid_idempotency_key' | 'invalid_image' | 'invalid_invite' | 'invalid_is_active' | 'invalid_limits' | 'invalid_module' | 'invalid_module_request' | 'invalid_name' | 'invalid_optional_field' | 'invalid_org' | 'invalid_org_id' | 'invalid_pagination' | 'invalid_people_record' | 'invalid_quantity' | 'invalid_query' | 'invalid_reason' | 'invalid_reason_type' | 'invalid_recent_limit' | 'invalid_request' | 'invalid_role' | 'invalid_scope' | 'invalid_site_type' | 'invalid_sort' | 'invalid_status' | 'invalid_subject' | 'invalid_summary_interval' | 'invalid_svg' | 'invalid_tier' | 'invalid_timezone' | 'invalid_token' | 'invite_expired' | 'invite_invalid' | 'invite_needs_password' | 'item_logo_not_found' | 'item_not_found' | 'last_admin' | 'last_owner' | 'last_sign_in_method' | 'location_not_found' | 'membership_removed' | 'membership_suspended' | 'method_not_allowed' | 'module_in_plan' | 'module_not_enabled' | 'module_not_found' | 'module_not_in_plan' | 'money_account_currency_locked' | 'money_account_holder_party_required' | 'money_account_invalid_currency' | 'money_account_invalid_field' | 'money_account_invalid_kind' | 'money_account_kind_locked' | 'money_account_not_found' | 'money_account_site_required' | 'money_account_tip_box_exists' | 'money_account_tip_box_invalid' | 'money_account_tip_box_reconcile_forbidden' | 'name_required' | 'no_password_identifier' | 'no_subscription' | 'not_found' | 'not_owner' | 'note_too_long' | 'optional_field_required' | 'org_id_required' | 'org_not_provisioned' | 'org_required' | 'org_suspended' | 'owner_contact_invalid' | 'party_already_linked' | 'party_engagement_not_found' | 'party_invalid_engagement_type' | 'party_invalid_kind' | 'party_invalid_payment_kind' | 'party_invalid_role' | 'party_merge_conflict' | 'party_not_found' | 'party_payment_detail_inactive' | 'party_payment_detail_not_found' | 'party_revision_not_found' | 'party_subject_already_linked' | 'password_too_short' | 'pattern_required' | 'payload_too_large' | 'payment_account_required' | 'payment_actor_required' | 'payment_allocation_invalid' | 'payment_already_voided' | 'payment_exceeds_expense_total' | 'payment_exceeds_remaining' | 'payment_has_other_allocations' | 'payment_idempotency_key_conflict' | 'payment_invalid_detail' | 'payment_invalid_direction' | 'payment_invalid_idempotency_key' | 'payment_invalid_method' | 'payment_invalid_note' | 'payment_invalid_reference' | 'payment_not_found' | 'payment_prepayment_requires_counterparty' | 'period_closed' | 'permission_required' | 'plan_limit_reached' | 'plan_not_found' | 'primary_required' | 'provider_fields_required' | 'provider_invalid_description' | 'provider_invalid_phone' | 'provider_not_found' | 'provider_unavailable' | 'rate_limited' | 'reason_required' | 'reference_conflict' | 'request_already_resolved' | 'request_exists' | 'request_failed' | 'request_id_reused' | 'request_not_found' | 'role_escalation' | 'role_exists' | 'role_in_use' | 'role_not_found' | 'role_required' | 'sales_cash_box_not_found' | 'sales_channel_invalid_commission' | 'sales_channel_invalid_delay' | 'sales_channel_invalid_kind' | 'sales_channel_not_found' | 'sales_channel_party_required' | 'sales_day_close_already_closed' | 'sales_day_close_already_exists' | 'sales_day_close_already_open' | 'sales_day_close_difference_note_required' | 'sales_day_close_invalid_payment_method' | 'sales_day_close_not_found' | 'sales_day_close_version_conflict' | 'sales_money_account_invalid' | 'sales_money_account_not_found' | 'sales_payment_method_account_missing' | 'sales_tip_box_not_found' | 'scope_id_required' | 'scope_type_required' | 'service_unavailable' | 'session_expired' | 'sign_up_disabled' | 'site_has_active_locations' | 'site_not_found' | 'slug_taken' | 'state_expired' | 'storage_mismatch' | 'subject_required' | 'subjects_required' | 'subscription_expired' | 'subscription_suspended' | 'summary_range_too_large' | 'system_role' | 'tenant_not_found' | 'tenant_provision_incomplete' | 'too_many_scopes' | 'too_many_subjects' | 'unknown_optional_field' | 'unknown_permission' | 'unreadable_asset' | 'unsupported_asset_type' | 'unsupported_file_type' | 'unsupported_media_type' | 'upstream_unavailable' | 'user_not_found' | 'user_state_conflict' | 'valuation_rate_invalid' | 'valuation_unit_not_found' | 'version_conflict' | 'workspace_full';
     message: string;
     requestId: string;
     timestamp: string;
@@ -678,6 +678,33 @@ export type ExpenseLine = {
         [key: string]: unknown;
     };
     allocations?: Array<EntryAllocation>;
+    /**
+     * Bill-first receive allocations of this line (ADR-082). Needs item_id and an out entry; the status fields are read-only.
+     */
+    receive_allocations?: Array<ReceiveAllocation>;
+};
+
+export type ReceiveAllocation = {
+    /**
+     * Position of the allocation on its line
+     */
+    readonly index?: number;
+    location_id: string;
+    quantity: number;
+    readonly status?: 'pending' | 'recorded' | 'failed';
+    /**
+     * Inventory error code of a refused allocation
+     */
+    readonly error_code?: string;
+    /**
+     * Receive batch recorded by inventory
+     */
+    readonly inventory_batch_id?: string;
+    readonly received_quantity?: number;
+};
+
+export type ReceiveAllocationsCorrection = {
+    allocations: Array<ReceiveAllocation>;
 };
 
 export type EntryType = 'in' | 'out' | 'transfer' | 'opening' | 'adjustment' | 'reversal';
@@ -3862,6 +3889,305 @@ export type ChequeReminders = {
     guarantees_included: boolean;
     guarantees_omitted_reason?: string;
     overdue_guarantees?: Array<Guarantee>;
+};
+
+export type EntryPageWritable = {
+    items: Array<EntryWritable>;
+    page: number;
+    page_size: number;
+    total: number;
+};
+
+export type ExpensePageWritable = {
+    items: Array<ExpenseWritable>;
+    page: number;
+    page_size: number;
+    total: number;
+};
+
+export type ExpenseWritable = {
+    id: string;
+    /**
+     * Revision number of the latest revision; send it back as expected_version to refuse a stale edit
+     */
+    version: number;
+    record_status?: 'draft' | 'posted' | 'void';
+    title?: string | null;
+    category_id: string;
+    category_name_fa: string;
+    category_name_en: string;
+    currency_code: string;
+    currency_label: string;
+    denomination: string;
+    entered_amount: string;
+    amount_minor_units: string;
+    /**
+     * Calendar due date as YYYY-MM-DD, or null when the expense has none
+     */
+    due_on: string | null;
+    /**
+     * Account the expense was paid from; null when none is named
+     */
+    account_id: string | null;
+    /**
+     * Holder name and bank name of the account, joined by an em dash; null when none is named
+     */
+    account_name: string | null;
+    /**
+     * Provider the expense was paid to; null when none is named
+     */
+    provider_id: string | null;
+    /**
+     * Name of the provider; null when none is named
+     */
+    provider_name: string | null;
+    /**
+     * Owning site UUID; null when organization-wide
+     */
+    site_id?: string | null;
+    /**
+     * Paid Toman decimal derived from the unvoided ledger
+     */
+    paid_entered_amount: string;
+    /**
+     * Paid Rial value derived from the unvoided ledger
+     */
+    paid_minor_units: string;
+    /**
+     * Remaining Toman decimal; never negative
+     */
+    remaining_entered_amount: string;
+    /**
+     * Remaining Rial value; never negative
+     */
+    remaining_minor_units: string;
+    status: 'unpaid' | 'partial' | 'paid';
+    /**
+     * True when a due date is before today in Asia/Tehran and money is still owed
+     */
+    is_overdue: boolean;
+    /**
+     * Payment ledger, oldest first; omitted from list rows and omitted when the ledger is empty
+     */
+    payments?: Array<ExpensePayment>;
+    quantity?: string | null;
+    quantity_unit?: 'kg' | 'g' | 'l' | 'ml' | 'count' | 'pack' | null;
+    notes?: string | null;
+    purchase_at: string;
+    uploader_subject: string;
+    /**
+     * Current display name of the uploader; empty when unset
+     */
+    uploader_name: string;
+    /**
+     * Null when the expense has no attachment
+     */
+    original_filename: string | null;
+    media_type: string | null;
+    file_size: number | null;
+    /**
+     * Ordered non-removed attachments; omitted from list rows
+     */
+    attachments?: Array<Attachment>;
+    attachment_count: number;
+    has_receipt: boolean;
+    created_at: string;
+    /**
+     * Optional fields configured for the organization
+     */
+    extras?: {
+        [key: string]: unknown;
+    };
+    /**
+     * Relational line items; empty unless the organization enables expense_lines_enabled
+     */
+    lines?: Array<ExpenseLineWritable>;
+    /**
+     * Set when the posted expense was voided
+     */
+    voided_at?: string | null;
+    voided_by_subject?: string | null;
+    void_reason?: string | null;
+    /**
+     * Current reference-unit valuation snapshots (USD, GOLD_18K_GRAM, etc.)
+     */
+    valuations?: Array<Valuation>;
+    allowed_actions?: Array<string>;
+};
+
+export type ExpenseLineWritable = {
+    id: string;
+    expense_id: string;
+    /**
+     * Inventory item resolved through the inventory port
+     */
+    item_id?: string | null;
+    /**
+     * Optional line-level category overriding the entry category
+     */
+    category_id?: string | null;
+    /**
+     * Optional line-level site override
+     */
+    site_id?: string | null;
+    description: string;
+    quantity: number;
+    unit_price: number;
+    total_price: number;
+    extras?: {
+        [key: string]: unknown;
+    };
+    allocations?: Array<EntryAllocation>;
+    /**
+     * Bill-first receive allocations of this line (ADR-082). Needs item_id and an out entry; the status fields are read-only.
+     */
+    receive_allocations?: Array<ReceiveAllocationWritable>;
+};
+
+export type ReceiveAllocationWritable = {
+    location_id: string;
+    quantity: number;
+};
+
+export type ReceiveAllocationsCorrectionWritable = {
+    allocations: Array<ReceiveAllocationWritable>;
+};
+
+export type EntryWritable = {
+    id: string;
+    type: EntryType;
+    version: number;
+    status: 'draft' | 'posted' | 'void';
+    payment_status: 'unpaid' | 'partial' | 'paid';
+    record_status: 'draft' | 'posted' | 'void';
+    title?: string | null;
+    category_id?: string | null;
+    category_name_fa?: string | null;
+    category_name_en?: string | null;
+    nature?: string | null;
+    currency_code: string;
+    currency_label: string;
+    denomination_code: string;
+    entered_amount: string;
+    amount_minor_units: string;
+    amount_paid_units: string;
+    amount_remaining_units: string;
+    quantity?: string | null;
+    quantity_unit?: 'kg' | 'g' | 'l' | 'ml' | 'count' | 'pack' | null;
+    notes?: string | null;
+    occurred_at: string;
+    purchase_at: string;
+    /**
+     * YYYY-MM-DD
+     */
+    period_from?: string | null;
+    /**
+     * YYYY-MM-DD
+     */
+    period_to?: string | null;
+    /**
+     * YYYY-MM-DD
+     */
+    due_on?: string | null;
+    account_id?: string | null;
+    account_name?: string | null;
+    money_account_id?: string | null;
+    money_account_name?: string | null;
+    to_money_account_id?: string | null;
+    to_money_account_name?: string | null;
+    provider_id?: string | null;
+    provider_name?: string | null;
+    counterparty_party_id?: string | null;
+    counterparty_name?: string | null;
+    person_party_id?: string | null;
+    person_name?: string | null;
+    site_id?: string | null;
+    source_module?: string | null;
+    source_type?: string | null;
+    source_id?: string | null;
+    source_version?: string | null;
+    extras?: {
+        [key: string]: unknown;
+    };
+    lines?: Array<ExpenseLineWritable>;
+    allocations?: Array<EntryAllocation>;
+    payments?: Array<EntryPayment>;
+    recorded_by_subject: string;
+    recorded_by_name: string;
+    uploader_subject: string;
+    uploader_name: string;
+    original_filename?: string | null;
+    media_type?: string | null;
+    file_size?: number | null;
+    /**
+     * Ordered non-removed attachments; omitted from list rows
+     */
+    attachments?: Array<Attachment>;
+    attachment_count: number;
+    has_receipt: boolean;
+    recorded_at: string;
+    created_at: string;
+    voided_at?: string | null;
+    voided_by_subject?: string | null;
+    void_reason?: string | null;
+    /**
+     * Current reference-unit valuation snapshots (USD, GOLD_18K_GRAM, etc.)
+     */
+    valuations?: Array<Valuation>;
+    allowed_actions?: Array<string>;
+};
+
+export type ExpenseDraftWritable = {
+    id: string;
+    record_status: 'draft';
+    title?: string | null;
+    category_id: string | null;
+    category_name_fa: string | null;
+    category_name_en: string | null;
+    currency_code: string;
+    currency_label: string;
+    denomination: string;
+    entered_amount: string | null;
+    amount_minor_units: string | null;
+    due_on: string | null;
+    account_id: string | null;
+    account_name: string | null;
+    provider_id: string | null;
+    provider_name: string | null;
+    site_id?: string | null;
+    paid_amount?: string | null;
+    payment_method?: 'cash' | 'card' | 'transfer' | 'cheque' | 'other' | null;
+    paid_at?: string | null;
+    paid_all: boolean;
+    step: 0 | 1;
+    quantity?: string | null;
+    quantity_unit?: 'kg' | 'g' | 'l' | 'ml' | 'count' | 'pack' | null;
+    notes?: string | null;
+    extras?: {
+        [key: string]: unknown;
+    };
+    lines?: Array<ExpenseLineWritable>;
+    purchase_at: string | null;
+    uploader_subject: string;
+    uploader_name: string;
+    original_filename: string | null;
+    media_type: string | null;
+    file_size: number | null;
+    attachments: Array<Attachment>;
+    attachment_count: number;
+    has_receipt: boolean;
+    stale: boolean;
+    is_older_than_30_days: boolean;
+    created_at: string;
+    updated_at: string;
+    allowed_actions?: Array<string>;
+};
+
+export type ExpenseDraftPageWritable = {
+    items: Array<ExpenseDraftWritable>;
+    page: number;
+    page_size: number;
+    total: number;
 };
 
 /**
@@ -7202,6 +7528,50 @@ export type DownloadEntryAttachmentResponses = {
 };
 
 export type DownloadEntryAttachmentResponse = DownloadEntryAttachmentResponses[keyof DownloadEntryAttachmentResponses];
+
+export type CorrectReceiveAllocationsData = {
+    body: ReceiveAllocationsCorrectionWritable;
+    path: {
+        id: string;
+        lineId: string;
+    };
+    query?: never;
+    url: '/api/v1/entries/{id}/lines/{lineId}/receive-allocations';
+};
+
+export type CorrectReceiveAllocationsErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    409: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type CorrectReceiveAllocationsError = CorrectReceiveAllocationsErrors[keyof CorrectReceiveAllocationsErrors];
+
+export type CorrectReceiveAllocationsResponses = {
+    /**
+     * Updated entry
+     */
+    200: Entry;
+};
+
+export type CorrectReceiveAllocationsResponse = CorrectReceiveAllocationsResponses[keyof CorrectReceiveAllocationsResponses];
 
 export type ListEntryValuationsData = {
     body?: never;

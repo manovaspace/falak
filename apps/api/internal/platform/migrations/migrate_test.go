@@ -18,10 +18,11 @@ func TestLatestVersionIncludesCurrentModuleMigrations(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// 00089 is assets and 00090 is the People employee parties backfill; the
-	// latest version must be the later of the two.
-	if version != 90 {
-		t.Fatalf("latestVersion() = %d, want 90", version)
+	// 00089 is assets, 00090 is the People employee parties backfill and 00091 is
+	// the bill-first receive inboxes and allocations; the latest version must be
+	// the latest of them.
+	if version != 91 {
+		t.Fatalf("latestVersion() = %d, want 91", version)
 	}
 }
 

@@ -50,7 +50,10 @@ type RouteDependencies struct {
 	ExpenseStore   expenses.Store
 	AccessStore    identity.AccessStore
 	InventoryStore inventory.Store
-	ObjectStore    storage.ObjectStore
+	// ReceivePort answers the read-only inventory check of bill-first receive
+	// allocations (ADR-082). nil answers module_not_enabled.
+	ReceivePort expenses.ReceivePort
+	ObjectStore storage.ObjectStore
 	// Branding is tenant display name, palette and images. nil is kept for the
 	// route-table check; its handlers answer 503 if a request reaches them.
 	Branding *branding.Store
@@ -389,6 +392,7 @@ func RegisterExpenses(app *fiber.App, dependencies RouteDependencies) {
 	expenses.Handler{
 		Store: dependencies.ExpenseStore, Storage: dependencies.ObjectStore,
 		Items:     itemPort{store: dependencies.InventoryStore},
+		Receive:   dependencies.ReceivePort,
 		Sites:     sites,
 		Parties:   partyReader,
 		MaxUpload: dependencies.ExpenseMax, Auth: auth,

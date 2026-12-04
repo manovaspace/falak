@@ -1313,6 +1313,9 @@ func (s *PostgresStore) voidRecord(ctx context.Context, input VoidExpenseInput, 
 	if err := s.trySelfCloseReconciliationsForEntryTx(ctx, tx, orgID, beforeState, int64(result.Version), input.Actor); err != nil {
 		return err
 	}
+	if err := unlinkReceiveAllocationsTx(ctx, tx, orgID, input.ID, input.Actor); err != nil {
+		return err
+	}
 	return tx.Commit()
 }
 
@@ -1392,6 +1395,13 @@ func (s *PostgresStore) writeExpenseUpdate(ctx context.Context, tx *sql.Tx, orgI
 	}
 	queries := sqlcgen.New(tx)
 	if update.SetLines {
+		linked, err := hasReceiveAllocationsTx(ctx, tx, orgID, update.ID)
+		if err != nil {
+			return err
+		}
+		if linked {
+			return ErrExpenseReceiveLinked
+		}
 		if err := replaceExpenseLines(ctx, queries, orgID, update.ID, update.Lines); err != nil {
 			return err
 		}
