@@ -148,31 +148,9 @@ func TestAssetBillConsumersOverNATS(t *testing.T) {
 		t.Skip("FALAK_TEST_NATS_URL is unset; point it at a JetStream server to run this test")
 	}
 	f := newAssetBillNATSFixture(t)
-	logger := slog.Default()
-
-	// start subscribes the assets consumers (the default mode runs both sides) on a
-	// fresh bus and returns a relay over the same bus and a stop function.
 	start := func() (*outbox.Relay, func()) {
 		t.Helper()
-		ctx, cancel := context.WithCancel(context.Background())
-		bus, err := messagebus.New(messagebus.Config{URL: natsURL, Source: "falak", Version: "1"})
-		if err != nil {
-			t.Fatalf("open bus: %v", err)
-		}
-		if err := subscribeAssetConsumers(ctx, bus, ModeAll, f.store, f.fin, logger); err != nil {
-			t.Fatalf("asset subscriptions: %v", err)
-		}
-		// Meter events from other writes in the shared test database have no
-		// consumer here; a no-op subscriber gives them a stream, as the purchase test does.
-		for _, subject := range []string{"meter.items.active", "meter.expenses.created", "meter.seats.changed", "meter.storage.bytes"} {
-			if err := bus.Subscribe(ctx, subject, func(context.Context, messagebus.Envelope) error { return nil }); err != nil {
-				t.Fatalf("meter stand-in subscription %s: %v", subject, err)
-			}
-		}
-		return &outbox.Relay{DB: f.db, Bus: bus, Logger: logger}, func() {
-			cancel()
-			_ = bus.Close()
-		}
+		return startAssetBillBus(t, natsURL, f, ModeAll)
 	}
 
 	expense, line := uuid.New(), uuid.New()
@@ -232,5 +210,67 @@ func TestAssetBillConsumersOverNATS(t *testing.T) {
 	}
 	if got := f.openDrafts(expense); got != 1 {
 		t.Fatalf("open drafts after completing one = %d, want 1", got)
+	}
+}
+
+// startAssetBillBus opens a fresh bus on natsURL, subscribes the asset consumers
+// for mode and returns a relay over the same bus and a stop function. The stop
+// function cancels the subscriptions and closes the bus before the next start, so
+// two buses never bind the same durables at once.
+func startAssetBillBus(t *testing.T, natsURL string, f assetBillNATSFixture, mode Mode) (*outbox.Relay, func()) {
+	t.Helper()
+	logger := slog.Default()
+	ctx, cancel := context.WithCancel(context.Background())
+	bus, err := messagebus.New(messagebus.Config{URL: natsURL, Source: "falak", Version: "1"})
+	if err != nil {
+		t.Fatalf("open bus: %v", err)
+	}
+	if err := subscribeAssetConsumers(ctx, bus, mode, f.store, f.fin, logger); err != nil {
+		t.Fatalf("asset subscriptions: %v", err)
+	}
+	// Meter events from other writes in the shared test database have no
+	// consumer here; a no-op subscriber gives them a stream, as the purchase test does.
+	// The finance stream is created by any finance.* subscription, so a no-op on the
+	// purchase subject gives the posted bill a stream in expenses mode. Only the
+	// missing asset-line consumer can then fail the test.
+	standIns := []string{"meter.items.active", "meter.expenses.created", "meter.seats.changed", "meter.storage.bytes"}
+	if mode == ModeExpenses {
+		standIns = append(standIns, "finance.purchase.posted")
+	}
+	for _, subject := range standIns {
+		if err := bus.Subscribe(ctx, subject, func(context.Context, messagebus.Envelope) error { return nil }); err != nil {
+			t.Fatalf("meter stand-in subscription %s: %v", subject, err)
+		}
+	}
+	return &outbox.Relay{DB: f.db, Bus: bus, Logger: logger}, func() {
+		cancel()
+		_ = bus.Close()
+	}
+}
+
+// TestAssetBillConsumersOverNATSInExpensesMode runs the same bill path with only
+// the expenses process's subscriptions. The demo's cmd/all runs inproc and opens
+// no bus, so the NATS-connected expenses process must consume the posted bill
+// itself. It is skipped without FALAK_TEST_NATS_URL.
+func TestAssetBillConsumersOverNATSInExpensesMode(t *testing.T) {
+	natsURL := os.Getenv("FALAK_TEST_NATS_URL")
+	if natsURL == "" {
+		t.Skip("FALAK_TEST_NATS_URL is unset; point it at a JetStream server to run this test")
+	}
+	f := newAssetBillNATSFixture(t)
+
+	expense, line := uuid.New(), uuid.New()
+	relay, stop := startAssetBillBus(t, natsURL, f, ModeExpenses)
+	f.postedBill(expense, line)
+	waitUntil(t, relay, "two open drafts in expenses mode", func() bool { return f.openDrafts(expense) == 2 })
+	stop()
+
+	// Re-emission on the same durables in expenses mode adds no draft.
+	relay, stop = startAssetBillBus(t, natsURL, f, ModeExpenses)
+	defer stop()
+	f.postedBill(expense, line)
+	waitUntil(t, relay, "re-emitted bill claimed in expenses mode", func() bool { return f.processed() >= 2 })
+	if got := f.openDrafts(expense); got != 2 {
+		t.Fatalf("open drafts after re-emission in expenses mode = %d, want 2", got)
 	}
 }

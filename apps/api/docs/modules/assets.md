@@ -145,7 +145,11 @@ dismissed at `POST /assets/drafts/:id/dismiss`.
 - Warranty and service reminders are at `GET /assets/reminders?within_days=N`.
 - Routes check `assets.*` permissions and the site scope of each asset or draft. Cross-module
   access goes through the expenses `AssetPort` and the event bus only.
-- Consumers: assets subscribes to `finance.asset_line.posted` and `finance.asset_line.voided`
-  on the existing `finance` stream. Finance subscribes to `assets.asset.disposed` on the
-  `assets` stream. The `assets` stream is new; `Subscribe` creates it. A subscribe failure stops
+- Consumers: the asset-line consumers for `finance.asset_line.posted` and
+  `finance.asset_line.voided` run in `cmd/all` and `cmd/expenses` (not `cmd/identity` or
+  `cmd/inventory`). They write only assets tables, on the existing `finance` stream, and share
+  one durable per subject in both modes, as the finance receive consumers do. The demo's
+  `cmd/all` runs inproc, so on the demo `cmd/expenses` is the consumer. Finance (the
+  `cmd/all` and `cmd/expenses` modes) subscribes to `assets.asset.disposed` on the `assets`
+  stream. The `assets` stream is new; `Subscribe` creates it. A subscribe failure stops
   start-up, and the inproc transport starts without these consumers.

@@ -150,10 +150,14 @@ services:
       PORT: "10101"
       # Caddy is the only peer and overwrites X-Forwarded-For (sign-in rate limits).
       TRUST_PRIVATE_PROXIES: "true"
-      # Split mode runs the event owner separately: identity consumes and
-      # expenses relays. This fallback process serves branding and the version
-      # routes only. An inproc bus keeps it from subscribing to the same durable
-      # JetStream consumers as identity, which the broker refuses.
+      # Split mode runs the event owner separately: identity consumes the Orbit
+      # lifecycle events; expenses relays the outbox and consumes the finance
+      # purchase and asset-line events and the assets disposal. This fallback
+      # process serves every /api/v1 route no split matcher claims (Caddy's
+      # default handle): branding, the version routes and the bill routes such as
+      # /api/v1/entries. Its outbox rows are published by the expenses relay. An
+      # inproc bus keeps it from starting a relay or subscribing to the durable
+      # JetStream consumers that expenses and identity own, which the broker refuses.
       BUS_TRANSPORT: "inproc"
       # W01 sends the selected organization and every token carries the org
       # claim, so the single-tenant fallback is off. Non-secret; see
