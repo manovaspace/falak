@@ -802,6 +802,16 @@ Received cheques (چک دریافتنی):
 | `transferred` | انتقال‌یافته | confirmed | used as our payment to a supplier: Sayad transfer registered; the supplier's obligation is settled; cheques in hand down |
 | `returned` | عودت به صادرکننده | received, confirmed, bounced | payment voided; receivable reopens unless replaced |
 
+Guarantee cheques (`purpose: guarantee`) have their own statuses and never enter the payment tables
+above. Transitions run from `held` only, through `POST /api/v1/guarantees/:id/transitions` with kind
+`return` or `enforce`:
+
+| Status | From | Money effect |
+| --- | --- | --- |
+| `held` | (new) | none |
+| `returned` | held | none |
+| `enforced` | held | none in the API today: the status changes only, and whether enforcing posts an entry is open (`docs/flows/finance/guarantees.md`) |
+
 Every transition is an event; no status is edited directly. A wrong transition is undone by a
 reverse event with a reason, never by editing history.
 

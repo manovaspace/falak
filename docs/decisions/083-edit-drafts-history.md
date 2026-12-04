@@ -8,7 +8,7 @@ supersedes: []
 superseded_by: []
 amends: []
 related: [052, 053, 079, 082, 084]
-enforced_by: "planned: apps/api/internal/modules/expenses/drafts_integration_test.go:TestDraftsNeverCountAndPostingValidates (manovaspace/falak#470, existing slice issue); planned: apps/api/internal/modules/expenses/history_integration_test.go:TestPostedEditAndRestoreRepostWithoutTouchingPayments (manovaspace/falak#453 planned slice 2; slice issue pending); planned: apps/api/internal/platform/revisions/recorder_test.go:TestRecorderExpectedVersionConflict (manovaspace/falak#453 planned slice 2; slice issue pending); planned: apps/api/internal/modules/imports/pipeline_integration_test.go:TestImportedLinesLandAsDraftsOrMatches (manovaspace/falak#461 planned slice 1; slice issue pending); planned: apps/api/internal/modules/imports/pipeline_integration_test.go:TestImportExternalIDIdempotency (manovaspace/falak#461 planned slice 2; slice issue pending)"
+enforced_by: "apps/api/internal/modules/expenses/drafts_integration_test.go:TestDraftsNeverCountAndPostingValidates (manovaspace/falak#470); apps/api/internal/modules/expenses/history_integration_test.go:TestPostedEditAndRestoreRepostWithoutTouchingPayments (manovaspace/falak#453); apps/api/internal/platform/revisions/recorder_test.go:TestRecorderExpectedVersionConflict (manovaspace/falak#453); planned: apps/api/internal/modules/imports/pipeline_integration_test.go:TestImportedLinesLandAsDraftsOrMatches (manovaspace/falak#461 planned slice 1; slice issue pending); planned: apps/api/internal/modules/imports/pipeline_integration_test.go:TestImportExternalIDIdempotency (manovaspace/falak#461 planned slice 2; slice issue pending)"
 scope: clients
 tags: [architecture, finance, revisions, drafts, imports, concurrency, audit]
 ---
