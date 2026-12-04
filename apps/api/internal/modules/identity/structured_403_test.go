@@ -252,7 +252,7 @@ func TestAuthorizationStructured403ForbiddenScopeAndSuspended(t *testing.T) {
 		t.Fatalf("fixable_by = %v must not expose developer", env.FixableBy)
 	}
 
-	// B. Scope mismatch: staff-a holds inventory.write at locA, requests batch at locB -> reason=scope
+	// B. Scope mismatch: staff-a holds inventory.receive at locA, requests a receive at locB -> reason=scope
 	st, raw = doTestRequest(t, app, http.MethodPost, "/api/v1/movements/batches", staffToken, map[string]any{
 		"request_id": uuid.NewString(),
 		"action":     "receive",
@@ -272,8 +272,8 @@ func TestAuthorizationStructured403ForbiddenScopeAndSuspended(t *testing.T) {
 	if scopeEnv.Error != "forbidden" || scopeEnv.Reason != "scope" {
 		t.Fatalf("scope envelope = %+v, want error=forbidden reason=scope", scopeEnv)
 	}
-	if scopeEnv.MissingPermission != string(identity.PermInventoryWrite) {
-		t.Fatalf("missing_permission = %q, want %q", scopeEnv.MissingPermission, identity.PermInventoryWrite)
+	if scopeEnv.MissingPermission != string(identity.PermInventoryReceive) {
+		t.Fatalf("missing_permission = %q, want %q", scopeEnv.MissingPermission, identity.PermInventoryReceive)
 	}
 	for _, wantRole := range []string{"owner", "admin", "site_manager"} {
 		if !slices.Contains(scopeEnv.FixableBy, wantRole) {

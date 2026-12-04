@@ -41,8 +41,13 @@ func (h *Handler) RegisterRoutes(app *fiber.App, auth identity.Authenticator) {
 	locationCatalog := auth.MiddlewareScoped(identity.LocationScopes, identity.PermInventoryCatalogManage)
 	// A transfer names a source and a destination; the permission is required
 	// on both, not merely on one matching scope.
-	writeBatch := auth.MiddlewareAllScoped(movementBatchScopes, identity.PermInventoryWrite)
-	receiveRead := auth.MiddlewareAnyScopedAcrossLocations(identity.LocationScopes, identity.PermInventoryWrite)
+	// A receive names a supplier and needs inventory.receive on every location it
+	// names; the other batch actions need inventory.write there.
+	writeBatch := movementBatchAuthorization(
+		auth.MiddlewareAllScoped(movementBatchScopes, identity.PermInventoryReceive),
+		auth.MiddlewareAllScoped(movementBatchScopes, identity.PermInventoryWrite),
+	)
+	receiveRead := auth.MiddlewareAnyScopedAcrossLocations(identity.LocationScopes, identity.PermInventoryReceive)
 
 	api.Get("/categories", read, h.GetCategories)
 	api.Get("/categories/:id", read, h.GetCategory)
@@ -418,6 +423,20 @@ func (h *Handler) GetMovements(c fiber.Ctx) error {
 		return inventoryError(err)
 	}
 	return c.JSON(items)
+}
+
+// movementBatchAuthorization picks the permission check of one batch request
+// from its action: a receive runs the receive check, every other action runs the
+// write check. An unreadable body takes the write check, and the handler then
+// returns the validation error.
+func movementBatchAuthorization(receive, write fiber.Handler) fiber.Handler {
+	return func(c fiber.Ctx) error {
+		var request models.MovementBatchRequest
+		if err := json.Unmarshal(c.Body(), &request); err == nil && request.Action == models.InventoryActionReceive {
+			return receive(c)
+		}
+		return write(c)
+	}
 }
 
 // movementBatchScopes reads the locations a movement batch acts on from the

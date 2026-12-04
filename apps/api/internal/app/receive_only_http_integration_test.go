@@ -30,7 +30,8 @@ func TestReceiveOnlyUserSeesNamesWithoutIdentifiersOrPrices(t *testing.T) {
 			const nationalCode = "0012345678"
 			const economicCode = "411122233344"
 			const iban = "IR820540102680020817909002"
-			const bankCode = "017"
+			// Uppercase, so the substring check cannot match a lowercase UUID in the body.
+			const bankCode = "BNKX"
 			const holder = "محمد امین"
 			supplier, err := parties.NewPostgresStore(mode.inventory.db).CreateParty(ctx, parties.CreatePartyInput{
 				Kind: parties.KindOrganization, DisplayName: supplierName, LegalName: ptrText("شرکت امین"),
@@ -49,7 +50,7 @@ func TestReceiveOnlyUserSeesNamesWithoutIdentifiersOrPrices(t *testing.T) {
 			location := createModeLocation(t, mode.inventory, "RCV-"+uuid.NewString()[:8])
 
 			raw := mode.identity.request(t, http.MethodPost, "/api/v1/iam/roles",
-				`{"key":"receive_only","name":"Receive Only","permissions":["inventory.write"],"reason":"receive-only test"}`,
+				`{"key":"receive_only","name":"Receive Only","permissions":["inventory.receive"],"reason":"receive-only test"}`,
 				"application/json")
 			expectReceiveOnly(t, raw, fiber.StatusCreated, "create receive_only role")
 			token := signModeToken(t, mode, "receive-only-staff")
@@ -83,6 +84,42 @@ func TestReceiveOnlyUserSeesNamesWithoutIdentifiersOrPrices(t *testing.T) {
 			}
 			check("receive response", receiveBody)
 		})
+	}
+}
+
+// TestWriteOnlyUserCannotReceive: inventory.write alone no longer receives. The
+// supplier picker and a receive batch both need inventory.receive, and the
+// refusal names it.
+func TestWriteOnlyUserCannotReceive(t *testing.T) {
+	for _, wiring := range apiModeWirings() {
+		t.Run(wiring.name, func(t *testing.T) {
+			mode := wiring.open(t)
+			itemID := createScopedItem(t, mode.inventory)
+			location := createModeLocation(t, mode.inventory, "RCW-"+uuid.NewString()[:8])
+
+			raw := mode.identity.request(t, http.MethodPost, "/api/v1/iam/roles",
+				`{"key":"write_only","name":"Write Only","permissions":["inventory.write"],"reason":"write-only test"}`,
+				"application/json")
+			expectReceiveOnly(t, raw, fiber.StatusCreated, "create write_only role")
+			token := signModeToken(t, mode, "write-only-staff")
+			assignScopedRole(t, mode, "write-only-staff", "write_only", location.ID)
+
+			picker := mode.inventory.requestAs(t, token, http.MethodGet, "/api/v1/inventory/suppliers", "", "")
+			expectMissingReceive(t, picker, "supplier picker")
+
+			batch := fmt.Sprintf(`{"request_id":%q,"action":"receive","entries":[{"item_id":%q,"location_id":%q,"quantity":4}]}`,
+				uuid.NewString(), itemID.String(), location.ID.String())
+			received := mode.inventory.requestAs(t, token, http.MethodPost, "/api/v1/movements/batches", batch, "application/json")
+			expectMissingReceive(t, received, "receive batch")
+		})
+	}
+}
+
+func expectMissingReceive(t *testing.T, response *http.Response, label string) {
+	t.Helper()
+	body := readBody(t, response, fiber.StatusForbidden, label)
+	if !strings.Contains(string(body), "inventory.receive") {
+		t.Fatalf("%s forbidden body = %s, want missing permission inventory.receive", label, body)
 	}
 }
 

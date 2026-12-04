@@ -70,7 +70,7 @@ func TestLocationScopedRolesRestrictInventory(t *testing.T) {
 			// Location-scoped supervisor-equivalent custom role reads only A's ledger and thresholds
 			// (the built-in supervisor template also holds site/org-scoped discrepancies.read).
 			createRoleResp := mode.identity.request(t, http.MethodPost, "/api/v1/iam/roles",
-				`{"key":"location_supervisor","name":"Location Supervisor","permissions":["inventory.catalog.read","inventory.balance.read","inventory.adjust","inventory.write","movements.read.all"],"reason":"location test"}`,
+				`{"key":"location_supervisor","name":"Location Supervisor","permissions":["inventory.catalog.read","inventory.balance.read","inventory.adjust","inventory.write","inventory.receive","movements.read.all"],"reason":"location test"}`,
 				"application/json")
 			expectStatus(createRoleResp, fiber.StatusCreated, "create location_supervisor role")
 			supervisorToken := signModeToken(t, mode, "scoped-supervisor")

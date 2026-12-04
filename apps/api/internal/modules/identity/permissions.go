@@ -158,6 +158,9 @@ const (
 	PermInventoryCatalogRead   = authorization.Permission("inventory.catalog.read")
 	PermInventoryCostRead      = authorization.Permission("inventory.cost.read")
 	PermInventoryWrite         = authorization.Permission("inventory.write")
+	// Receive is its own permission: a receive names a supplier, so the supplier
+	// picker and the receive batch require it, and inventory.write does not imply it.
+	PermInventoryReceive       = authorization.Permission("inventory.receive")
 	PermInventoryBalanceRead   = authorization.Permission("inventory.balance.read")
 	PermInventoryAdjust        = authorization.Permission("inventory.adjust")
 	PermMovementsReadOwn       = authorization.Permission("movements.read.own")
@@ -439,6 +442,7 @@ var adminRolePermissions = []authorization.Permission{
 	PermInventoryBalanceRead,
 	PermInventoryAdjust,
 	PermInventoryWrite,
+	PermInventoryReceive,
 	PermMovementsReadAll,
 	PermFinanceEntriesRead,
 	PermFinanceEntriesWrite,
@@ -512,6 +516,7 @@ var systemRoleDefs = []authorization.RoleDef{
 			PermInventoryBalanceRead,
 			PermInventoryAdjust,
 			PermInventoryWrite,
+			PermInventoryReceive,
 			PermMovementsReadAll,
 			PermMovementsReadOwn,
 			PermFinanceEntriesRead,
@@ -614,6 +619,7 @@ var systemRoleDefs = []authorization.RoleDef{
 			PermInventoryBalanceRead,
 			PermInventoryAdjust,
 			PermInventoryWrite,
+			PermInventoryReceive,
 			PermMovementsReadAll,
 			PermIAMAssignmentsManage,
 			PermIAMRolesRead,
@@ -691,6 +697,7 @@ var systemRoleDefs = []authorization.RoleDef{
 			PermInventoryBalanceRead,
 			PermInventoryAdjust,
 			PermInventoryWrite,
+			PermInventoryReceive,
 			PermMovementsReadAll,
 			PermDiscrepanciesRead,
 			PermAssetsRead,
@@ -704,6 +711,7 @@ var systemRoleDefs = []authorization.RoleDef{
 		Permissions: []authorization.Permission{
 			PermInventoryCatalogRead,
 			PermInventoryWrite,
+			PermInventoryReceive,
 			PermMovementsReadOwn,
 		},
 	},

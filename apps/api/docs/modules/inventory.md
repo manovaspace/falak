@@ -192,10 +192,10 @@ versioned document per organization in `people.org_state`.
 ## Receive first: supplier and invoice later (`00094_receive_first.sql`, `#621`, ADR-082)
 
 - **Request.** `POST /api/v1/movements/batches` with `action: receive` accepts `supplier_party_id` (optional) and `invoice_later` (optional). Both are refused on every other action. The supplier must be an active party with the `supplier` role; the check goes through the `SupplierDirectory` port (`internal/modules/inventory/supplier.go`, adapted in `internal/httpapi/supplier_port.go`). Inventory never reads the parties tables.
-- **Picker.** `GET /api/v1/inventory/suppliers?q=&limit=` lists active suppliers by name, for a holder of `inventory.write` (the receive permission). It returns `id` and `name` only.
+- **Picker.** `GET /api/v1/inventory/suppliers?q=&limit=` lists active suppliers by name, for a holder of `inventory.receive`. It returns `id` and `name` only.
 - **Answer.** A receive answer carries `supplier: { name }` and `invoice_later`. No party identifier, payment detail or price is in the answer.
 - **Replay.** A request whose `request_id` is already recorded answers the original batch (same body, else 409) before the supplier is checked, so a supplier deactivated after the first call does not refuse the replay.
 - **Event.** An invoice-later receive writes `inventory.receive.recorded` in the same transaction as its stock, with the batch as correlation id and no `expense_id`. Its payload is `batch_id`, `site_id`, `supplier_party_id`, `received_at` and the stock rows. Finance tells it from a bill-first outcome by the missing `expense_id`.
 - **One site.** Every row of an invoice-later receive must sit on one site; a split receive is refused with `invalid_request` (400) before stock moves.
 - **Columns.** `inventory.inventory_movement_batches` gains `supplier_party_id` (plain uuid, no foreign key) and `invoice_later` (`CHECK` that it implies `action = 'receive'`).
-- **Describer.** `DescribeMany` answers `inventory` / `receive_batch` refs with a label, `received` or `awaiting_invoice`, and the movements path. Callers without `inventory.write` or `movements.read.all` get the restricted summary.
+- **Describer.** `DescribeMany` answers `inventory` / `receive_batch` refs with a label, `received` or `awaiting_invoice`, and the movements path. Callers without `inventory.receive` or `movements.read.all` get the restricted summary.

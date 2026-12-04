@@ -16,7 +16,7 @@ import (
 const receiveBatchType = "receive_batch"
 
 // DescribeMany implements refs.Describer for inventory receive batches. It runs
-// with the caller's principal: a caller without inventory.write or
+// with the caller's principal: a caller without inventory.receive or
 // movements.read.all gets a restricted summary and no detail.
 func (s *PostgresStore) DescribeMany(ctx context.Context, targetRefs []refs.Ref) ([]refs.Summary, error) {
 	if err := refs.ValidateMany(targetRefs); err != nil {
@@ -26,7 +26,7 @@ func (s *PostgresStore) DescribeMany(ctx context.Context, targetRefs []refs.Ref)
 	if len(targetRefs) == 0 {
 		return out, nil
 	}
-	canRead, err := identity.ContextHasPermission(ctx, identity.PermInventoryWrite)
+	canRead, err := identity.ContextHasPermission(ctx, identity.PermInventoryReceive)
 	if err != nil {
 		return nil, err
 	}
