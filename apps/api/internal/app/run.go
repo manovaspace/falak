@@ -28,6 +28,7 @@ import (
 	"github.com/manovaspace/falak/apps/api/internal/modules/staff"
 	"github.com/manovaspace/falak/apps/api/internal/modules/structure"
 	"github.com/manovaspace/falak/apps/api/internal/modules/tenantentry"
+	"github.com/manovaspace/falak/apps/api/internal/platform/businessday"
 	"github.com/manovaspace/falak/apps/api/internal/platform/config"
 	"github.com/manovaspace/falak/apps/api/internal/platform/database"
 	"github.com/manovaspace/falak/apps/api/internal/platform/migrations"
@@ -321,7 +322,8 @@ func Run(mode Mode) error {
 		WithPartySync(partiesStore).
 		WithPartyReader(httpapi.NewPartyReaderPort(partiesStore)).
 		WithRates(httpapi.NewRatePort(ratesStore)).
-		WithDiscrepancies(newExpenseDiscrepancyPort(discrepancies.NewPort(discrepancyStore)))
+		WithDiscrepancies(newExpenseDiscrepancyPort(discrepancies.NewPort(discrepancyStore))).
+		WithPeriodChecker(dayClosePeriodChecker{store: sales.NewPostgresStore(db)})
 	expenseStore = expenseStore.WithReceiveDiscrepancies(newDiscrepancyReceiveAdapter(discrepancyStore))
 	var (
 		rateRunner *rates.Runner
@@ -506,6 +508,29 @@ func Run(mode Mode) error {
 	orbit.Logger().Info("HTTP server stopped", "mode", string(mode))
 	return serveErr
 }
+
+// dayClosePeriodChecker treats a business date as closed when its sales day close
+// exists and is finalized. It shares the sales store used by the day-close routes.
+type dayClosePeriodChecker struct {
+	store sales.DayCloseStore
+}
+
+func (c dayClosePeriodChecker) IsPeriodClosed(ctx context.Context, orgID uuid.UUID, at time.Time) (bool, error) {
+	date, err := businessday.ParseDate(at.Format("2006-01-02"))
+	if err != nil {
+		return false, err
+	}
+	_, count, err := c.store.ListDayCloses(ctx, sales.DayCloseListFilter{
+		FromDate: &date,
+		ToDate:   &date,
+		Status:   stringPointer(sales.DayCloseStatusClosed),
+		Page:     1,
+		PageSize: 1,
+	})
+	return count > 0, err
+}
+
+func stringPointer(value string) *string { return &value }
 
 func newObjectStore(ctx context.Context, mode Mode, cfg config.Config) (storage.ObjectStore, error) {
 	if mode == ModeIdentity {
