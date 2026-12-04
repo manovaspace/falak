@@ -322,6 +322,7 @@ func Run(mode Mode) error {
 		WithPartyReader(httpapi.NewPartyReaderPort(partiesStore)).
 		WithRates(httpapi.NewRatePort(ratesStore)).
 		WithDiscrepancies(newExpenseDiscrepancyPort(discrepancies.NewPort(discrepancyStore)))
+	expenseStore = expenseStore.WithReceiveDiscrepancies(newDiscrepancyReceiveAdapter(discrepancyStore))
 	var (
 		rateRunner *rates.Runner
 		stopRates  context.CancelFunc
@@ -364,6 +365,7 @@ func Run(mode Mode) error {
 			24*time.Hour,
 			orbit.Logger(),
 		)
+		ageingRunner.WithUnbilledSweeper(expenseStore)
 		ageingCtx, stopAgeing := context.WithCancel(context.Background())
 		ageingDone := make(chan struct{})
 		defer func() {

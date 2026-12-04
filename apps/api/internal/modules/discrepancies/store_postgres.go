@@ -343,6 +343,10 @@ func (s *PostgresStore) Resolve(ctx context.Context, id uuid.UUID, input Resolve
 	if current.Status != string(StatusOpen) {
 		return Discrepancy{}, ErrAlreadyClosed
 	}
+	if kind == ResolutionExplained && IsVarianceKind(Kind(current.Kind)) && !noteNull.Valid {
+		// Accepting a quantity or price variance is a decision, so it needs a note (issue 622).
+		return Discrepancy{}, ErrResolutionNoteRequired
+	}
 
 	actorNull := nullStringFromTrimmed(input.ActorSubject)
 	var out Discrepancy

@@ -241,7 +241,11 @@ func (s *PostgresStore) InsertEntry(ctx context.Context, in EntryInsert) error {
 	if err := s.insertEntryTx(ctx, tx, orgID, in, counterpartyArg); err != nil {
 		return err
 	}
-	return tx.Commit()
+	if err := tx.Commit(); err != nil {
+		return err
+	}
+	s.ReconcileBillLinesAfterCommit(ctx, orgID, in.ID, nil, nil, in.UploaderSubject)
+	return nil
 }
 
 // insertEntryTx writes one posted entry with its lines, attachments, payment

@@ -307,11 +307,19 @@ func (s *PostgresStore) ApplyReceiveVoided(ctx context.Context, env messagebus.E
 		ON CONFLICT (org_id, batch_id) DO NOTHING`, org, batchID); err != nil {
 		return fmt.Errorf("expenses: void tombstone: %w", err)
 	}
+	linked, err := activeLinkedLinesTx(ctx, tx, org, batchID)
+	if err != nil {
+		return err
+	}
 	if _, err := tx.ExecContext(ctx, `UPDATE expenses.receipt_links SET unlinked_at=now(), unlinked_reason='receive_voided'
 		WHERE org_id=$1 AND batch_id=$2 AND unlinked_at IS NULL`, org, batchID); err != nil {
 		return fmt.Errorf("expenses: release receipt links: %w", err)
 	}
-	return tx.Commit()
+	if err := tx.Commit(); err != nil {
+		return err
+	}
+	s.reconcileVoidedReceiveAfterCommit(ctx, org, batchID, linked, "system")
+	return nil
 }
 
 // UnbilledReceipts lists the receipts that no active link and no void holds, newest
@@ -546,6 +554,7 @@ func (s *PostgresStore) LinkReceipts(ctx context.Context, expenseID, lineID, ite
 	if err := tx.Commit(); err != nil {
 		return nil, err
 	}
+	s.closeUnbilledAfterCommit(ctx, org, expenseID, lineID, batchIDs, actor)
 	return out, nil
 }
 
@@ -578,7 +587,11 @@ func (s *PostgresStore) UnlinkReceipt(ctx context.Context, expenseID, lineID, ba
 	} else if n == 0 {
 		return ErrReceiptLinkNotFound
 	}
-	return tx.Commit()
+	if err := tx.Commit(); err != nil {
+		return err
+	}
+	s.ReconcileBillLinesAfterCommit(ctx, org, expenseID, []uuid.UUID{lineID}, nil, actor)
+	return nil
 }
 
 // ActiveReceiptLinks lists the active links of one bill line, oldest first.
