@@ -861,6 +861,7 @@ func TestDiscrepancyInboxFilters(t *testing.T) {
 	}
 	if _, err := h.store.Resolve(ctx, d2.ID, discrepancies.ResolveInput{
 		ResolutionKind: "explained",
+		ResolutionNote: strPtr("accepted price difference"),
 		ActorSubject:   "inbox-mgr",
 	}); err != nil {
 		t.Fatal(err)
