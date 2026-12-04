@@ -592,7 +592,7 @@ Inventory's side (receive batches, `inventory.links`, the inbox and the outcome 
 - **Line replacement.** Replacing a bill's lines answers 409 `expense_receive_linked` while any receive allocation or active receipt link exists. Released links keep their rows; `receipt_links.line_id` has no foreign key to `expense_lines`, so the replacement can delete and re-insert lines.
 - **Tables.** `unbilled_receipts`, `unbilled_receipt_lines`, `voided_receipts` and `receipt_links`, all forced under RLS. The active-link partial unique index is `receipt_links_active_key`.
 
-## Asset lines and disposal drafts (`00095_asset_bill_lines.sql`, falak#624)
+## Asset lines and disposal drafts (`00097_asset_bill_lines.sql`, falak#624)
 
 Expense lines accept `register_as_asset`, `asset_split` (`per_unit` or `group`) and `asset_id`.
 A line that omits `register_as_asset` takes the default: it registers only for an out bill, an
@@ -632,7 +632,7 @@ Routes for an asset-sale draft (`type` is `in` in the draft body):
   `finance.asset_line.*` event is emitted. A paid amount is recorded as an incoming payment (`direction
   in`) on the chosen account. The response is the entry view, as `POST /entries` answers.
 - `DELETE /expenses/drafts/:id` removes the draft and writes a tombstone in
-  `expenses.asset_disposal_tombstones` (migration `00095`). A replayed disposal event, or a new event for
+  `expenses.asset_disposal_tombstones` (migration `00097`). A replayed disposal event, or a new event for
   the same asset, then creates nothing; the same envelope is also refused by the inbox.
 
 Posting never happens by itself: the disposal event only creates the draft.

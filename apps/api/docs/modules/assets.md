@@ -126,7 +126,7 @@ section 7 in the design doc.
   `assets.move` on both sites, which the resolve call does not check.
 - Counts list is capped at 200 rows, newest first, with no paging yet.
 
-## Draft assets from bill lines (`00095_asset_bill_lines.sql`, falak#624)
+## Draft assets from bill lines (`00097_asset_bill_lines.sql`, falak#624)
 
 A bill line with `register_as_asset` set produces draft assets when it is posted: one per unit
 (`per_unit`) or one for the whole line (`group`). Replay and redelivery are idempotent because
