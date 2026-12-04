@@ -304,6 +304,65 @@ func (h Handler) payPayslip(c fiber.Ctx) error {
 	return c.JSON(payslipDetailResponse(item))
 }
 
+type voidPaymentRequest struct {
+	Version int64  `json:"version"`
+	Reason  string `json:"reason"`
+}
+
+// payslipStateJSON is what a caller without people.payroll.read gets back from a
+// money action on a payslip: its identity and status, with no amounts and no person.
+type payslipStateJSON struct {
+	ID      string `json:"id"`
+	Period  string `json:"period"`
+	Status  string `json:"status"`
+	Version int64  `json:"version"`
+}
+
+// voidPayslipPayment reverses a paid payslip's payment. The route needs people.manage;
+// the gate checks finance.payments.void on the payment's site, the rule a finance
+// payment void uses. A caller without people.payroll.read gets the payslip's state only.
+func (h Handler) voidPayslipPayment(c fiber.Ctx) error {
+	if h.Payslips == nil {
+		return h.payslipsUnavailable(c)
+	}
+	id, err := payslipTarget(c)
+	if err != nil {
+		return err
+	}
+	var request voidPaymentRequest
+	if err := json.Unmarshal(c.Body(), &request); err != nil || request.Version < 1 {
+		return apierr.New(fiber.StatusBadRequest, apierr.InvalidBody, "request body must be {version, reason}")
+	}
+	reason := strings.TrimSpace(request.Reason)
+	if reason == "" {
+		return apierr.New(fiber.StatusBadRequest, apierr.ReasonRequired, "reason is required to void a payment")
+	}
+	if utf8.RuneCountInString(reason) > maxPayslipTextLength {
+		return apierr.New(fiber.StatusBadRequest, apierr.InvalidReason, "reason is at most 500 characters")
+	}
+	if h.PaymentGate == nil {
+		return h.payslipsUnavailable(c)
+	}
+	current, err := h.Payslips.GetPayslip(c.Context(), id)
+	if err != nil {
+		return payslipError(c, err)
+	}
+	if current.Status != PayslipPaid || current.FinancePaymentID == nil {
+		return payslipError(c, ErrPayslipNotPaid)
+	}
+	if err := h.PaymentGate.CheckPayslipPaymentVoid(c, *current.FinancePaymentID); err != nil {
+		return err
+	}
+	item, err := h.Payslips.VoidPayslipPayment(c.Context(), id, request.Version, reason, identity.Subject(c))
+	if err != nil {
+		return payslipError(c, err)
+	}
+	if !identity.HasPermission(c, identity.PermPeoplePayrollRead) {
+		return c.JSON(payslipStateJSON{ID: item.ID.String(), Period: item.Period, Status: item.Status, Version: item.Version})
+	}
+	return c.JSON(payslipDetailResponse(item))
+}
+
 // payslipTarget reads the :id path parameter.
 func payslipTarget(c fiber.Ctx) (uuid.UUID, error) {
 	id, err := uuid.Parse(c.Params("id"))
@@ -340,6 +399,12 @@ func payslipError(c fiber.Ctx, err error) error {
 		return apierr.New(fiber.StatusConflict, apierr.PayslipNetNotPayable, "the net pay is zero or negative, so it cannot be paid")
 	case errors.Is(err, ErrPayslipNotApproved):
 		return apierr.New(fiber.StatusConflict, apierr.PayslipNotApproved, "only an approved payslip can be paid")
+	case errors.Is(err, ErrPayslipNotPaid):
+		return apierr.New(fiber.StatusConflict, apierr.PayslipNotPaid, "only a paid payslip can have its payment reversed")
+	case errors.Is(err, ErrPayslipPaymentAlreadyVoided):
+		return apierr.New(fiber.StatusConflict, apierr.PaymentAlreadyVoided, "the payslip's payment is already voided")
+	case errors.Is(err, ErrPayslipPeriodClosed):
+		return apierr.New(fiber.StatusForbidden, apierr.PeriodClosed, "the fiscal period of the payment is closed")
 	case errors.Is(err, ErrPayrollCategoryMissing):
 		return apierr.New(fiber.StatusConflict, apierr.PayrollCategoryMissing, "the organization has no active salary category with nature staff")
 	case errors.Is(err, ErrPayslipEntryHasPayments):

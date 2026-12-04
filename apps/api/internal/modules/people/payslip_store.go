@@ -26,6 +26,7 @@ type PayslipPersister interface {
 	ApprovePayslip(ctx context.Context, id uuid.UUID, expected int64, actor string) (Payslip, error)
 	PayPayslip(ctx context.Context, id uuid.UUID, expected int64, accountID uuid.UUID, method, actor string) (Payslip, error)
 	VoidPayslip(ctx context.Context, id uuid.UUID, expected int64, reason, actor string) (Payslip, error)
+	VoidPayslipPayment(ctx context.Context, id uuid.UUID, expected int64, reason, actor string) (Payslip, error)
 }
 
 // GenerateResult says what one generation did for a period. Only Created and
@@ -483,6 +484,47 @@ func (s *Store) VoidPayslip(ctx context.Context, id uuid.UUID, expected int64, r
 					}
 					// Refused while the entry has active payments; the whole void rolls back.
 					return ledger.VoidEntry(ctx, tx, *current.FinanceEntryID, actor, reason)
+				}
+				return nil
+			},
+		}, nil
+	})
+}
+
+// VoidPayslipPayment reverses a paid payslip's payment: the payment is voided through
+// the finance port, and the payslip goes back to approved with its pay fields cleared.
+// The entry stays posted, so the payslip can be paid again or voided. The revision
+// records the reversal with its reason and the voided payment's id, no amounts. The
+// caller checks the permissions before calling.
+func (s *Store) VoidPayslipPayment(ctx context.Context, id uuid.UUID, expected int64, reason, actor string) (Payslip, error) {
+	ledger, err := s.financeLedger()
+	if err != nil {
+		return Payslip{}, err
+	}
+	return s.changePayslip(ctx, id, expected, actor, func(queries *sqlcgen.Queries, org uuid.UUID, current Payslip) (payslipChange, error) {
+		if current.Status != PayslipPaid || current.FinancePaymentID == nil {
+			return payslipChange{}, ErrPayslipNotPaid
+		}
+		paymentID := *current.FinancePaymentID
+		next := current
+		next.Status = PayslipApproved
+		next.FinancePaymentID = nil
+		next.MoneyAccountID = nil
+		next.PaidAt = nil
+		return payslipChange{
+			action:  "payment_voided",
+			next:    next,
+			details: map[string]any{"reason": reason, "payment_id": paymentID.String()},
+			write: func(tx *sql.Tx) error {
+				if err := ledger.VoidPayment(ctx, tx, paymentID, actor, reason); err != nil {
+					return err
+				}
+				affected, err := queries.ClearPayslipPayment(ctx, sqlcgen.ClearPayslipPaymentParams{OrgID: org, ID: current.ID})
+				if err != nil {
+					return err
+				}
+				if affected != 1 {
+					return ErrPayslipNotPaid
 				}
 				return nil
 			},

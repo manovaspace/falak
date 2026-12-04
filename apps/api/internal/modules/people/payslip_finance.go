@@ -24,6 +24,8 @@ type FinanceLedger interface {
 	PostEntry(ctx context.Context, tx *sql.Tx, in PayslipEntryPost) (uuid.UUID, error)
 	PayEntry(ctx context.Context, tx *sql.Tx, in PayslipPaymentPost) (uuid.UUID, error)
 	VoidEntry(ctx context.Context, tx *sql.Tx, entryID uuid.UUID, actor, reason string) error
+	// VoidPayment reverses a payslip's payment with the same steps as a finance payment void.
+	VoidPayment(ctx context.Context, tx *sql.Tx, paymentID uuid.UUID, actor, reason string) error
 }
 
 // PayslipEntryPost is what an approval posts. EarningsMinor is the labor cost:
@@ -61,6 +63,9 @@ type PaymentGate interface {
 	// CheckPayslipPayment requires finance.payments.record on the account's site
 	// for amountMinor, and a valid closed payment method.
 	CheckPayslipPayment(c fiber.Ctx, accountID uuid.UUID, amountMinor int64, method string) error
+	// CheckPayslipPaymentVoid requires finance.payments.void on the payment's site, the
+	// same check a finance payment void makes.
+	CheckPayslipPaymentVoid(c fiber.Ctx, paymentID uuid.UUID) error
 }
 
 // Finance permissions a payslip action needs.
@@ -82,6 +87,15 @@ var ErrPayrollCategoryMissing = errors.New("no active salary category with natur
 
 // ErrPayslipNetNotPayable means the net pay is not a positive amount the entry can settle.
 var ErrPayslipNetNotPayable = errors.New("payslip net pay is not payable")
+
+// ErrPayslipNotPaid means a payment reversal was asked for a payslip that is not paid.
+var ErrPayslipNotPaid = errors.New("payslip is not paid")
+
+// ErrPayslipPaymentAlreadyVoided means the payslip's payment was already voided.
+var ErrPayslipPaymentAlreadyVoided = errors.New("payslip payment is already voided")
+
+// ErrPayslipPeriodClosed means the fiscal period of the payment is closed.
+var ErrPayslipPeriodClosed = errors.New("fiscal period is closed")
 
 // ErrPayslipEntryHasPayments means the payslip's entry still has active payments.
 var ErrPayslipEntryHasPayments = errors.New("payslip entry has active payments")

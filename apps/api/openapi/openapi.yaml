@@ -2896,6 +2896,39 @@ paths:
         "403": { $ref: "#/components/responses/ApiError", description: The caller lacks people.manage }
         "404": { $ref: "#/components/responses/ApiError", description: Payslip not found (payslip_not_found) }
         "409": { $ref: "#/components/responses/ApiError", description: "The payslip is paid or already void (payslip_not_voidable), or the version changed (version_conflict, current_version)" }
+  /api/v1/people/payslips/{id}/payment/void:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: voidPeoplePayslipPayment
+      summary: Reverse a paid payslip's payment (requires people.manage and finance.payments.void on the account's site)
+      description: |
+        Voids the payslip's payment through the finance void rules and returns the payslip to approved with its pay fields
+        cleared. The salary entry stays posted, so the payslip can be paid again from a money account, or voided. The
+        reversal is recorded in the payslip revisions with its reason. A caller without people.payroll.read gets the payslip's
+        id, period, status and version only, with no amounts. The same finance steps as a payment void run: the refund
+        event, and the reconciliation and discrepancy self-close.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [version, reason]
+              properties:
+                version: { type: integer, format: int64, minimum: 1, description: The version last read }
+                reason: { type: string, minLength: 1, maxLength: 500 }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: The payslip, approved again, with its pay fields cleared.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PayslipDetail" }
+        "400": { $ref: "#/components/responses/ApiError", description: "A reason is required (reason_required) or the body is invalid" }
+        "403": { $ref: "#/components/responses/ApiError", description: "The caller lacks people.manage or finance.payments.void on the account's site, or the fiscal period of the payment is closed (period_closed)" }
+        "404": { $ref: "#/components/responses/ApiError", description: Payslip not found (payslip_not_found) }
+        "409": { $ref: "#/components/responses/ApiError", description: "The payslip is not paid (payslip_not_paid), its payment is already voided (payment_already_voided), a payroll payment is refused by the finance route (payroll_entry_managed), or the version changed (version_conflict, current_version)" }
   /api/v1/people/payslips/{id}/pay:
     parameters:
       - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
@@ -6403,7 +6436,7 @@ components:
             payment_exceeds_remaining, payment_has_other_allocations, payment_idempotency_key_conflict, payment_invalid_detail,
             payment_invalid_direction, payment_invalid_idempotency_key, payment_invalid_method, payment_invalid_note,
             payment_invalid_reference, payment_not_found, payment_prepayment_requires_counterparty, payroll_category_missing, payroll_entry_managed,
-            payslip_net_not_payable, payslip_not_approved, payslip_not_draft, payslip_not_found,
+            payslip_net_not_payable, payslip_not_approved, payslip_not_draft, payslip_not_found, payslip_not_paid,
             payslip_not_voidable, period_closed, permission_required, plan_limit_reached, plan_not_found, primary_required,
             provider_fields_required, provider_invalid_description, provider_invalid_phone, provider_not_found, provider_unavailable,
             rate_limited, reason_required, reference_conflict, request_already_resolved, request_exists, request_failed, request_id_reused,

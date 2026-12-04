@@ -119,6 +119,15 @@ SET status = 'paid',
     updated_at = now()
 WHERE org_id = @org_id AND id = @id AND status = 'approved';
 
+-- name: ClearPayslipPayment :execrows
+UPDATE people.payslips
+SET status = 'approved',
+    finance_payment_id = NULL,
+    money_account_id = NULL,
+    paid_at = NULL,
+    updated_at = now()
+WHERE org_id = @org_id AND id = @id AND status = 'paid';
+
 -- name: SetPayslipDocumentDraftHash :execrows
 UPDATE people.payslips
 SET document_draft_hash = @document_draft_hash,

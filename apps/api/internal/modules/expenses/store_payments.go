@@ -138,7 +138,7 @@ func (s *PostgresStore) ListOpenEntriesForCounterparty(
 	sites SiteScopeFilter,
 ) ([]OpenEntry, error) {
 	orgID := tenancy.MustOrg(ctx)
-	where := " WHERE r.org_id=$1 AND r.record_status='posted' AND r.type=$2 AND r.counterparty_party_id=$3 AND r.source_module IS DISTINCT FROM 'people' AND (r.amount_minor_units - COALESCE(pay.paid,0)) > 0"
+	where := " WHERE r.org_id=$1 AND r.record_status='posted' AND r.type=$2 AND r.counterparty_party_id=$3 AND " + sqlNonPayrollRowPredicate("r") + " AND (r.amount_minor_units - COALESCE(pay.paid,0)) > 0"
 	args := []any{orgID, direction, counterpartyPartyID}
 	where, args = applyExpenseSiteScope(where, args, sites)
 
@@ -477,62 +477,75 @@ func (s *PostgresStore) VoidFinancePayment(ctx context.Context, paymentID uuid.U
 		return FinancePayment{}, err
 	}
 	defer func() { _ = tx.Rollback() }()
+	// A payroll payment is refused here: only the payslip reverses it.
+	if err := s.voidFinancePaymentTx(ctx, tx, orgID, paymentID, actor, reason, false); err != nil {
+		return FinancePayment{}, err
+	}
+	if err := tx.Commit(); err != nil {
+		return FinancePayment{}, err
+	}
+	return s.GetFinancePayment(ctx, paymentID)
+}
 
+// voidFinancePaymentTx voids one payment inside the caller's transaction: the
+// payment row, the refund event and the reconciliation self-close, the same steps
+// for every void. A payroll payment is refused unless allowPayroll is set, which only
+// the payslip reversal does.
+func (s *PostgresStore) voidFinancePaymentTx(ctx context.Context, tx *sql.Tx, orgID, paymentID uuid.UUID, actor, reason string, allowPayroll bool) error {
 	var (
 		paidAt         time.Time
 		amountMinor    string
 		voidedAt       sql.NullTime
 		moneyAccountID uuid.NullUUID
 	)
-	err = tx.QueryRowContext(ctx, `SELECT paid_at, amount_minor_units::text, voided_at, money_account_id
+	err := tx.QueryRowContext(ctx, `SELECT paid_at, amount_minor_units::text, voided_at, money_account_id
 		FROM expenses.payments WHERE org_id=$1 AND id=$2 FOR UPDATE`, orgID, paymentID).Scan(
 		&paidAt, &amountMinor, &voidedAt, &moneyAccountID,
 	)
 	if errors.Is(err, sql.ErrNoRows) {
-		return FinancePayment{}, ErrPaymentNotFound
+		return ErrPaymentNotFound
 	}
 	if err != nil {
-		return FinancePayment{}, err
+		return err
 	}
 	if voidedAt.Valid {
-		return FinancePayment{}, ErrPaymentAlreadyVoided
+		return ErrPaymentAlreadyVoided
 	}
-	var payrollAllocations int
-	if err := tx.QueryRowContext(ctx, `SELECT count(*) FROM expenses.payment_allocations pa
-		JOIN expenses.expenses e ON e.org_id=pa.org_id AND e.id=pa.entry_id
-		WHERE pa.org_id=$1 AND pa.payment_id=$2 AND e.source_module='people'`, orgID, paymentID).Scan(&payrollAllocations); err != nil {
-		return FinancePayment{}, err
-	}
-	if payrollAllocations > 0 {
-		return FinancePayment{}, ErrPayrollEntryManaged
+	if !allowPayroll {
+		var payrollAllocations int
+		if err := tx.QueryRowContext(ctx, `SELECT count(*) FROM expenses.payment_allocations pa
+			JOIN expenses.expenses e ON e.org_id=pa.org_id AND e.id=pa.entry_id
+			WHERE pa.org_id=$1 AND pa.payment_id=$2 AND e.source_module='people'`, orgID, paymentID).Scan(&payrollAllocations); err != nil {
+			return err
+		}
+		if payrollAllocations > 0 {
+			return ErrPayrollEntryManaged
+		}
 	}
 	if err := s.isPeriodClosed(ctx, orgID, paidAt); err != nil {
-		return FinancePayment{}, err
+		return err
 	}
 	if _, err := tx.ExecContext(ctx, `UPDATE expenses.payments
 		SET voided_at=now(), voided_by_subject=$3, void_reason=$4
 		WHERE org_id=$1 AND id=$2 AND voided_at IS NULL`,
 		orgID, paymentID, actor, reason); err != nil {
-		return FinancePayment{}, err
+		return err
 	}
 	refunded, err := paymentRefundedEvent(orgID, paymentID.String(), paymentID.String(), amountMinor)
 	if err != nil {
-		return FinancePayment{}, err
+		return err
 	}
 	if err := outbox.Insert(ctx, tx, PaymentRefundedSubject, refunded); err != nil {
-		return FinancePayment{}, err
+		return err
 	}
 	if moneyAccountID.Valid {
 		if err := s.trySelfCloseReconciliationsTx(ctx, tx, orgID, moneyAccountID.UUID, paidAt.UTC(), refs.Ref{
 			Module: "finance", Type: "payment", ID: paymentID, Version: 1,
 		}, actor); err != nil {
-			return FinancePayment{}, err
+			return err
 		}
 	}
-	if err := tx.Commit(); err != nil {
-		return FinancePayment{}, err
-	}
-	return s.GetFinancePayment(ctx, paymentID)
+	return nil
 }
 
 // markPayrollPayments flags the payments that settle a payslip's entry, so a
@@ -554,7 +567,7 @@ func (s *PostgresStore) markPayrollPayments(ctx context.Context, orgID uuid.UUID
 	rows, err := s.db.QueryContext(ctx, `SELECT DISTINCT pa.payment_id
 		FROM expenses.payment_allocations pa
 		JOIN expenses.expenses e ON e.org_id=pa.org_id AND e.id=pa.entry_id
-		WHERE pa.org_id=$1 AND pa.payment_id = ANY($2::uuid[]) AND e.source_module='people'`, orgID, ids)
+		WHERE pa.org_id=$1 AND pa.payment_id = ANY($2::uuid[]) AND `+sqlPayrollRowPredicate("e"), orgID, ids)
 	if err != nil {
 		return err
 	}
@@ -796,7 +809,7 @@ func financePaymentWhere(orgID uuid.UUID, filter FinancePaymentListFilter) (stri
 	if filter.ExcludePayroll {
 		clauses = append(clauses, `NOT EXISTS (SELECT 1 FROM expenses.payment_allocations pa
 			JOIN expenses.expenses e ON e.org_id=pa.org_id AND e.id=pa.entry_id
-			WHERE pa.org_id=p.org_id AND pa.payment_id=p.id AND e.source_module='people')`)
+			WHERE pa.org_id=p.org_id AND pa.payment_id=p.id AND `+sqlPayrollRowPredicate("e")+`)`)
 	}
 	args := []any{orgID}
 	add := func(cond func(pos int) string, val any) {

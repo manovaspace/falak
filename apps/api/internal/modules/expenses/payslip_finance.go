@@ -138,7 +138,15 @@ func (l *PayslipLedger) PayTx(ctx context.Context, tx *sql.Tx, in PayslipPayment
 		return uuid.Nil, errPaymentAmount
 	}
 	party := in.PartyID
-	key := fmt.Sprintf("people:payslip:%s:pay", in.PayslipID)
+	// Each pay attempt has its own key: a payment reversed by void leaves its key
+	// behind, and the next pay must create a new payment rather than return it. The
+	// count runs under the payslip row lock, so concurrent pays see the same attempt.
+	var attempts int
+	if err := tx.QueryRowContext(ctx, `SELECT count(*) FROM expenses.payments
+		WHERE org_id=$1 AND idempotency_key LIKE $2`, orgID, "people:payslip:"+in.PayslipID.String()+":pay%").Scan(&attempts); err != nil {
+		return uuid.Nil, err
+	}
+	key := fmt.Sprintf("people:payslip:%s:pay:%d", in.PayslipID, attempts+1)
 	hash := fmt.Sprintf("payslip=%s;entry=%s;account=%s;amount=%d", in.PayslipID, in.EntryID, in.MoneyAccountID, in.AmountMinor)
 	reference := "payslip " + in.PayslipID.String()
 	accountID := in.MoneyAccountID
@@ -168,6 +176,14 @@ func (l *PayslipLedger) VoidEntryTx(ctx context.Context, tx *sql.Tx, entryID uui
 	return l.store.voidRecordTx(ctx, tx, orgID, VoidExpenseInput{
 		ID: entryID, Actor: actor, Reason: &reasonCopy, FromPayslip: true,
 	}, false)
+}
+
+// VoidPaymentTx reverses a payslip's payment inside the caller's transaction. The
+// caller holds the payslip row lock and has checked that the payment is the payslip's.
+// It runs the same steps as a finance payment void: the payment row, the refund
+// event and the reconciliation self-close. The payroll guard is skipped only here.
+func (l *PayslipLedger) VoidPaymentTx(ctx context.Context, tx *sql.Tx, paymentID uuid.UUID, actor, reason string) error {
+	return l.store.voidFinancePaymentTx(ctx, tx, tenancy.MustOrg(ctx), paymentID, actor, reason, true)
 }
 
 // refusePayrollAllocationsTx refuses a finance payment that allocates to an

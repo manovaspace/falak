@@ -52,3 +52,14 @@ func (g PayslipGate) CheckPayslipPayment(c fiber.Ctx, accountID uuid.UUID, amoun
 	}
 	return nil
 }
+
+// CheckPayslipPaymentVoid applies the finance payment void rules to the payslip's
+// payment: finance.payments.void on the payment's site and on the sites of the
+// entries it settles, the same check a finance payment void makes.
+func (g PayslipGate) CheckPayslipPaymentVoid(c fiber.Ctx, paymentID uuid.UUID) error {
+	payment, err := g.store.GetFinancePayment(c.Context(), paymentID)
+	if err != nil {
+		return paymentError(err, "unable to load payment")
+	}
+	return requireVoidFinancePaymentPermissions(c, Handler{Store: g.store}, payment)
+}

@@ -39,17 +39,17 @@ CREATE UNIQUE INDEX IF NOT EXISTS expenses_people_payslip_posted_key
   ON expenses.expenses (org_id, source_id)
   WHERE source_module = 'people' AND source_type = 'payslip' AND record_status = 'posted';
 
--- Revisions record the pay step too.
+-- Revisions record the pay step and its reversal too.
 ALTER TABLE people.payslip_revisions DROP CONSTRAINT IF EXISTS payslip_revisions_action_check;
 ALTER TABLE people.payslip_revisions
-  ADD CONSTRAINT payslip_revisions_action_check CHECK (action IN ('created', 'updated', 'approved', 'paid', 'voided'));
+  ADD CONSTRAINT payslip_revisions_action_check CHECK (action IN ('created', 'updated', 'approved', 'paid', 'payment_voided', 'voided'));
 
 -- +goose Down
 SET lock_timeout = '5s';
 SET statement_timeout = '60s';
 
--- Refuses while paid payslips or paid revisions exist: their payments and revisions
--- must not be lost by a rollback. Take a dump first (docs/migrations.md).
+-- Refuses while paid payslips, paid revisions or reversed payments exist: their
+-- payments and revisions must not be lost by a rollback. Take a dump first (docs/migrations.md).
 -- +goose StatementBegin
 DO $$
 DECLARE
@@ -59,8 +59,8 @@ BEGIN
   FOR org_row IN SELECT org_id FROM provisioning.orgs ORDER BY org_id LOOP
     PERFORM set_config('app.org_id', org_row.org_id::text, true);
     IF EXISTS (SELECT 1 FROM people.payslips WHERE status = 'paid')
-       OR EXISTS (SELECT 1 FROM people.payslip_revisions WHERE action = 'paid') THEN
-      RAISE EXCEPTION 'cannot roll back payslip payments: paid payslips or paid revisions exist';
+       OR EXISTS (SELECT 1 FROM people.payslip_revisions WHERE action IN ('paid', 'payment_voided')) THEN
+      RAISE EXCEPTION 'cannot roll back payslip payments: paid payslips, paid or reversed revisions exist';
     END IF;
   END LOOP;
   PERFORM set_config('app.org_id', '', true);

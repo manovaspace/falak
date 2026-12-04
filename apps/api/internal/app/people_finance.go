@@ -42,6 +42,10 @@ func (p peopleFinanceLedger) VoidEntry(ctx context.Context, tx *sql.Tx, entryID 
 	return mapPayrollFinanceError(p.ledger.VoidEntryTx(ctx, tx, entryID, actor, reason))
 }
 
+func (p peopleFinanceLedger) VoidPayment(ctx context.Context, tx *sql.Tx, paymentID uuid.UUID, actor, reason string) error {
+	return mapPayrollFinanceError(p.ledger.VoidPaymentTx(ctx, tx, paymentID, actor, reason))
+}
+
 // mapPayrollFinanceError turns the finance refusals a payslip can meet into the
 // People errors the handler maps to HTTP.
 func mapPayrollFinanceError(err error) error {
@@ -54,6 +58,10 @@ func mapPayrollFinanceError(err error) error {
 		return people.ErrPayslipEntryHasPayments
 	case errors.Is(err, expenses.ErrAllocationExceedsEntryRemaining):
 		return people.ErrPayslipNetNotPayable
+	case errors.Is(err, expenses.ErrPaymentAlreadyVoided):
+		return people.ErrPayslipPaymentAlreadyVoided
+	case errors.Is(err, expenses.ErrPeriodClosed):
+		return people.ErrPayslipPeriodClosed
 	default:
 		return err
 	}

@@ -32,6 +32,29 @@ func (q *Queries) ApprovePayslip(ctx context.Context, arg ApprovePayslipParams) 
 	return result.RowsAffected()
 }
 
+const clearPayslipPayment = `-- name: ClearPayslipPayment :execrows
+UPDATE people.payslips
+SET status = 'approved',
+    finance_payment_id = NULL,
+    money_account_id = NULL,
+    paid_at = NULL,
+    updated_at = now()
+WHERE org_id = $1 AND id = $2 AND status = 'paid'
+`
+
+type ClearPayslipPaymentParams struct {
+	OrgID uuid.UUID
+	ID    uuid.UUID
+}
+
+func (q *Queries) ClearPayslipPayment(ctx context.Context, arg ClearPayslipPaymentParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, clearPayslipPayment, arg.OrgID, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
 const deletePayslipLines = `-- name: DeletePayslipLines :exec
 DELETE FROM people.payslip_lines
 WHERE org_id = $1 AND payslip_id = $2

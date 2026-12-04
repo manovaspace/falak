@@ -283,9 +283,9 @@ func (p testPartyPort) DeactivateEmployee(ctx context.Context, tx *sql.Tx, link 
 // hands out entry and payment ids and records the calls. The real ledger is
 // exercised with a real finance store in the app package tests.
 type fakeFinanceLedger struct {
-	posted, paid, voided int
-	lastPost             PayslipEntryPost
-	lastPay              PayslipPaymentPost
+	posted, paid, voided, paymentsVoided int
+	lastPost                             PayslipEntryPost
+	lastPay                              PayslipPaymentPost
 }
 
 func (f *fakeFinanceLedger) PostEntry(_ context.Context, _ *sql.Tx, in PayslipEntryPost) (uuid.UUID, error) {
@@ -302,5 +302,10 @@ func (f *fakeFinanceLedger) PayEntry(_ context.Context, _ *sql.Tx, in PayslipPay
 
 func (f *fakeFinanceLedger) VoidEntry(context.Context, *sql.Tx, uuid.UUID, string, string) error {
 	f.voided++
+	return nil
+}
+
+func (f *fakeFinanceLedger) VoidPayment(context.Context, *sql.Tx, uuid.UUID, string, string) error {
+	f.paymentsVoided++
 	return nil
 }

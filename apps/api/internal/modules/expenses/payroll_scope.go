@@ -2,6 +2,7 @@ package expenses
 
 import (
 	"context"
+	"fmt"
 	"strings"
 
 	"github.com/gofiber/fiber/v3"
@@ -48,8 +49,8 @@ func (p payrollSourceIDs) hides(entryID, paymentID *uuid.UUID) bool {
 func (s *PostgresStore) loadPayrollSourceIDs(ctx context.Context, orgID uuid.UUID, entryIDs, paymentIDs []uuid.UUID) (payrollSourceIDs, error) {
 	out := payrollSourceIDs{entries: map[uuid.UUID]struct{}{}, payments: map[uuid.UUID]struct{}{}}
 	if len(entryIDs) > 0 {
-		rows, err := s.db.QueryContext(ctx, `SELECT id FROM expenses.expenses
-			WHERE org_id = $1 AND source_module = 'people' AND id = ANY($2::uuid[])`, orgID, entryIDs)
+		rows, err := s.db.QueryContext(ctx, `SELECT e.id FROM expenses.expenses e
+			WHERE e.org_id = $1 AND `+sqlPayrollRowPredicate("e")+` AND e.id = ANY($2::uuid[])`, orgID, entryIDs)
 		if err != nil {
 			return out, err
 		}
@@ -61,7 +62,7 @@ func (s *PostgresStore) loadPayrollSourceIDs(ctx context.Context, orgID uuid.UUI
 		rows, err := s.db.QueryContext(ctx, `SELECT DISTINCT pa.payment_id
 			FROM expenses.payment_allocations pa
 			JOIN expenses.expenses e ON e.org_id = pa.org_id AND e.id = pa.entry_id
-			WHERE pa.org_id = $1 AND e.source_module = 'people' AND pa.payment_id = ANY($2::uuid[])`, orgID, paymentIDs)
+			WHERE pa.org_id = $1 AND `+sqlPayrollRowPredicate("e")+` AND pa.payment_id = ANY($2::uuid[])`, orgID, paymentIDs)
 		if err != nil {
 			return out, err
 		}
@@ -121,9 +122,24 @@ func (s *PostgresStore) hideCurrentAccountPayroll(ctx context.Context, orgID uui
 	return out, nil
 }
 
+// sqlPayrollRowPredicate matches the same payroll rule as isPayrollSourceAndExtras /
+// mapSignalsPayroll so SQL filters and Go masking treat the exact same rows as payroll.
+func sqlPayrollRowPredicate(alias string) string {
+	return fmt.Sprintf(`(
+		lower(btrim(COALESCE(%s.source_module, ''))) = 'people'
+		OR (COALESCE(jsonb_typeof(COALESCE(%s.extras, '{}'::jsonb)->'source_module'), '') = 'string' AND lower(btrim(COALESCE(%s.extras->>'source_module', ''))) = 'people')
+		OR COALESCE(COALESCE(%s.extras, '{}'::jsonb)->'is_payroll' = 'true'::jsonb, false)
+		OR (COALESCE(%s.extras, '{}'::jsonb) ? 'payroll_run_id' AND %s.extras->'payroll_run_id' IS DISTINCT FROM 'null'::jsonb)
+	)`, alias, alias, alias, alias, alias, alias)
+}
+
+func sqlNonPayrollRowPredicate(alias string) string {
+	return "NOT " + sqlPayrollRowPredicate(alias)
+}
+
 // payrollExcludedCondition keeps payroll rows out of a listing for a reader without
 // payroll read.
-const payrollExcludedCondition = "r.source_module IS DISTINCT FROM 'people'"
+var payrollExcludedCondition = sqlNonPayrollRowPredicate("r")
 
 // listingIsNarrowed reports whether a listing request selects rows by a party,
 // a provider or a search term, or orders them by amount. Only those can reveal one

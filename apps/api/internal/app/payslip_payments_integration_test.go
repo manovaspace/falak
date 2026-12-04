@@ -255,13 +255,13 @@ func TestPayslipApproveAndPayAreIdempotentUnderConcurrency(t *testing.T) {
 	if statuses[0]+statuses[1] != http.StatusOK+http.StatusConflict || (statuses[0] == statuses[1]) {
 		t.Fatalf("concurrent pay statuses = %v, want one 200 and one 409", statuses)
 	}
-	if got := countQuery(t, s, `SELECT count(*) FROM expenses.payments WHERE org_id=$1 AND idempotency_key=$2`, testutil.OrgID, "people:payslip:"+target.ID+":pay"); got != 1 {
+	if got := countQuery(t, s, `SELECT count(*) FROM expenses.payments WHERE org_id=$1 AND idempotency_key LIKE $2`, testutil.OrgID, "people:payslip:"+target.ID+":pay%"); got != 1 {
 		t.Fatalf("payments for one payslip = %d, want 1", got)
 	}
 	// A third, sequential payment is refused and adds nothing.
 	mustCall(t, s, s.token, http.MethodPost, "/api/v1/people/payslips/"+target.ID+"/pay",
 		fmt.Sprintf(`{"version":%d,"money_account_id":%q,"method":"cash"}`, current.Version+1, account), http.StatusConflict)
-	if got := countQuery(t, s, `SELECT count(*) FROM expenses.payments WHERE org_id=$1 AND idempotency_key=$2`, testutil.OrgID, "people:payslip:"+target.ID+":pay"); got != 1 {
+	if got := countQuery(t, s, `SELECT count(*) FROM expenses.payments WHERE org_id=$1 AND idempotency_key LIKE $2`, testutil.OrgID, "people:payslip:"+target.ID+":pay%"); got != 1 {
 		t.Fatalf("payments after a refused repeat = %d, want 1", got)
 	}
 }
