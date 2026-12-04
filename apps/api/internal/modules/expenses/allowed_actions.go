@@ -586,17 +586,57 @@ func (h Handler) ComputeFinancePaymentAllowedActions(c fiber.Ctx, item FinancePa
 	return computeFinancePaymentAllowedActionsWithEval(newActionEvaluator(c, h), item)
 }
 
-func (h Handler) populateFinancePaymentAllowedActions(c fiber.Ctx, item FinancePayment) FinancePayment {
-	item.AllowedActions = computeFinancePaymentAllowedActionsWithEval(newActionEvaluator(c, h), item)
+// entryReadableByEval reports whether the caller may read one entry: full read
+// on the entry's site, or read.own on that site when the caller uploaded it.
+// It mirrors requireSiteEntryAccess as a boolean.
+func entryReadableByEval(e *actionEvaluator, siteID *string, ownerSubject string) bool {
+	if e.hasSitePerm(identity.PermFinanceEntriesRead, siteID) {
+		return true
+	}
+	return identity.CheckerFromCtx(e.c) != nil && e.hasSitePerm(identity.PermFinanceEntriesReadOwn, siteID) && ownerSubject == identity.Subject(e.c)
+}
+
+// restrictFinancePaymentAllocations hides the entry details of every allocation
+// whose entry the caller cannot read. The row, its id, entry_id and amount stay,
+// so the payment's totals still add up. An allocation that was not hydrated
+// with its entry's site is treated as unreadable.
+func restrictFinancePaymentAllocations(e *actionEvaluator, item FinancePayment) FinancePayment {
+	for i := range item.Allocations {
+		alloc := &item.Allocations[i]
+		if alloc.entrySiteLoaded && entryReadableByEval(e, alloc.entrySiteID, alloc.entryOwnerSubject) {
+			alloc.Restricted = false
+			continue
+		}
+		alloc.Restricted = true
+		alloc.EntryType = ""
+		alloc.EntryTitle = nil
+		alloc.CategoryID = nil
+		alloc.CategoryNameFA = nil
+		alloc.CategoryNameEN = nil
+		alloc.EntryTotalMinorUnits = ""
+	}
 	return item
 }
 
+// populateFinancePaymentAllowedActions is the single response path for one
+// finance payment: it restricts allocations the caller cannot read, then
+// computes the allowed actions.
+func (h Handler) populateFinancePaymentAllowedActions(c fiber.Ctx, item FinancePayment) FinancePayment {
+	eval := newActionEvaluator(c, h)
+	item = restrictFinancePaymentAllocations(eval, item)
+	item.AllowedActions = computeFinancePaymentAllowedActionsWithEval(eval, item)
+	return item
+}
+
+// populateFinancePaymentsAllowedActions is the list counterpart of
+// populateFinancePaymentAllowedActions.
 func (h Handler) populateFinancePaymentsAllowedActions(c fiber.Ctx, items []FinancePayment) []FinancePayment {
 	if len(items) == 0 {
 		return items
 	}
 	eval := newActionEvaluator(c, h)
 	for i := range items {
+		items[i] = restrictFinancePaymentAllocations(eval, items[i])
 		items[i].AllowedActions = computeFinancePaymentAllowedActionsWithEval(eval, items[i])
 	}
 	return items
