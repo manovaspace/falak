@@ -761,6 +761,7 @@ export const MOCK_CURRENT_ACCOUNTS: CurrentAccountDetail[] = [
         money_account_id: "66666666-6666-4666-8666-666666666601",
         site_id: MOCK_SITE_ID,
         title: "مانده افتتاحیه تنخواه کارت ملت",
+        restricted: false,
       },
       {
         occurred_at: "2026-11-24",
@@ -772,6 +773,7 @@ export const MOCK_CURRENT_ACCOUNTS: CurrentAccountDetail[] = [
         money_account_id: "66666666-6666-4666-8666-666666666601",
         site_id: MOCK_SITE_ID,
         title: "خرید مرغ تازه ۳۰ کیلو",
+        restricted: false,
       },
       {
         occurred_at: "2026-11-29",
@@ -783,6 +785,7 @@ export const MOCK_CURRENT_ACCOUNTS: CurrentAccountDetail[] = [
         money_account_id: "66666666-6666-4666-8666-666666666601",
         site_id: MOCK_SITE_ID,
         title: "تسویه جزئی از حساب بانک سامان",
+        restricted: false,
       },
     ],
     total: 3,
@@ -805,6 +808,7 @@ export const MOCK_CURRENT_ACCOUNTS: CurrentAccountDetail[] = [
         money_account_id: null,
         site_id: MOCK_SITE_ID,
         title: "دریافت وجه فروش پیک به کارت شخصی",
+        restricted: false,
       },
     ],
     total: 1,
@@ -1389,6 +1393,7 @@ export const MOCK_FINANCE_PAYMENTS: FinancePayment[] = [
         entry_total_minor_units: "125000000",
         amount_minor_units: "50000000",
         created_at: "2026-11-26T10:16:00Z",
+        restricted: false,
       },
       {
         id: "alloc-2",
@@ -1401,6 +1406,7 @@ export const MOCK_FINANCE_PAYMENTS: FinancePayment[] = [
         entry_total_minor_units: "100000000",
         amount_minor_units: "35000000",
         created_at: "2026-11-26T10:16:00Z",
+        restricted: false,
       },
     ],
     allowed_actions: ["void"],

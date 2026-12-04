@@ -25,6 +25,18 @@ describe("finance payments page and sheets", () => {
     );
   });
 
+  it("shows the existing unavailable text and no category for a restricted allocation row", () => {
+    assert.ok(
+      detail.includes("alloc.restricted") &&
+        detail.includes('? t("accountBindingUnavailable")'),
+      "restricted rows must show accountBindingUnavailable instead of the entry title",
+    );
+    assert.ok(
+      detail.includes("{!alloc.restricted && ("),
+      "restricted rows must not render the category line",
+    );
+  });
+
   it("gates prepayment allocation on finance.payments.record and void on finance.payments.void via VoidPaymentSheet", () => {
     assert.ok(detail.includes("canAllocatePrepayment(permissions, payment)"));
     assert.ok(detail.includes("canVoidPayment(permissions, payment)"));

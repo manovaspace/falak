@@ -53,6 +53,7 @@ type financePaymentsHarness struct {
 	tokenSiteAMgr string
 	tokenCashierA string
 	tokenViewer   string
+	tokenMixed    string
 }
 
 func newPaymentsTestHarness(t *testing.T) *financePaymentsHarness {
@@ -104,6 +105,8 @@ func newPaymentsTestHarness(t *testing.T) *financePaymentsHarness {
 		{"fp-site-a-mgr", "site_manager", "site", siteA.ID.String()},
 		{"fp-cashier-a", "cashier", "site", siteA.ID.String()},
 		{"fp-accountant", "accountant", "", ""},
+		{"fp-mixed", "site_manager", "site", siteA.ID.String()},
+		{"fp-mixed", "cashier", "site", siteB.ID.String()},
 	} {
 		if _, err := db.Exec(`INSERT INTO identity.role_assignments(org_id,subject,role_key,scope_type,scope_id) VALUES($1,$2,$3,$4,$5) ON CONFLICT DO NOTHING`,
 			testutil.OrgID, assign.subject, assign.role, assign.scopeType, assign.scopeID); err != nil {
@@ -216,6 +219,7 @@ func newPaymentsTestHarness(t *testing.T) *financePaymentsHarness {
 		tokenSiteAMgr:        mint("fp-site-a-mgr"),
 		tokenCashierA:        mint("fp-cashier-a"),
 		tokenViewer:          mint("fp-accountant"),
+		tokenMixed:           mint("fp-mixed"),
 	}
 }
 

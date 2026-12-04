@@ -637,7 +637,7 @@ func (s *PostgresStore) hydrateFinancePayments(ctx context.Context, items []Fina
 	rows, err := s.db.QueryContext(ctx, `SELECT
 		pa.payment_id::text, pa.id::text, pa.entry_id::text, e.type, e.title, e.site_id::text,
 		COALESCE(e.category_id::text,''), COALESCE(c.name_fa,''), COALESCE(c.name_en,''),
-		e.amount_minor_units::text, pa.amount_minor_units::text, pa.created_at
+		e.amount_minor_units::text, pa.amount_minor_units::text, pa.created_at, e.uploader_subject
 		FROM expenses.payment_allocations pa
 		JOIN expenses.expenses e ON e.org_id=pa.org_id AND e.id=pa.entry_id
 		LEFT JOIN expenses.expense_categories c ON c.org_id=e.org_id AND c.id=e.category_id
@@ -651,20 +651,26 @@ func (s *PostgresStore) hydrateFinancePayments(ctx context.Context, items []Fina
 	allocsByPayment := make(map[string][]PaymentAllocationDetail, len(items))
 	for rows.Next() {
 		var (
-			pid       string
-			det       PaymentAllocationDetail
-			title     sql.NullString
-			entrySite sql.NullString
+			pid        string
+			det        PaymentAllocationDetail
+			title      sql.NullString
+			entrySite  sql.NullString
+			categoryID string
+			categoryFA string
+			categoryEN string
 		)
 		if err := rows.Scan(
 			&pid, &det.ID, &det.EntryID, &det.EntryType, &title, &entrySite,
-			&det.CategoryID, &det.CategoryNameFA, &det.CategoryNameEN,
-			&det.EntryTotalMinorUnits, &det.AmountMinorUnits, &det.CreatedAt,
+			&categoryID, &categoryFA, &categoryEN,
+			&det.EntryTotalMinorUnits, &det.AmountMinorUnits, &det.CreatedAt, &det.entryOwnerSubject,
 		); err != nil {
 			return err
 		}
 		det.CreatedAt = det.CreatedAt.UTC()
 		det.EntryTitle = nullStrPtr(title)
+		det.CategoryID = &categoryID
+		det.CategoryNameFA = &categoryFA
+		det.CategoryNameEN = &categoryEN
 		det.entrySiteLoaded = true
 		det.entrySiteID = nullStrPtr(entrySite)
 		allocsByPayment[pid] = append(allocsByPayment[pid], det)
