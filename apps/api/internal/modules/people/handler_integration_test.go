@@ -3,7 +3,9 @@ package people
 import (
 	"bytes"
 	"context"
+	"database/sql"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -14,6 +16,7 @@ import (
 	"github.com/gofiber/fiber/v3"
 	"github.com/google/uuid"
 	"github.com/manovaspace/falak/apps/api/internal/middleware"
+	"github.com/manovaspace/falak/apps/api/internal/modules/parties"
 	"github.com/manovaspace/falak/apps/api/internal/platform/migrations"
 	"github.com/manovaspace/falak/apps/api/internal/testutil"
 	"github.com/manovaspace/orbit-auth/tenancy"
@@ -25,7 +28,7 @@ func openStore(t *testing.T) *Store {
 	if err := migrations.Up(db); err != nil {
 		t.Fatalf("apply migrations: %v", err)
 	}
-	return NewStore(db)
+	return NewStore(db).WithParties(testPartyPort{store: parties.NewPostgresStore(db)})
 }
 
 func orgCtx(org uuid.UUID) context.Context { return tenancy.WithOrg(context.Background(), org) }
@@ -243,4 +246,35 @@ func TestHandlerRefusesBadRequestsAndMapsConflicts(t *testing.T) {
 	if response, _ := do(t, handlerApp(nil), http.MethodGet, ""); response.StatusCode != http.StatusServiceUnavailable {
 		t.Fatalf("unwired GET status = %d, want 503", response.StatusCode)
 	}
+}
+
+// testPartyPort is the same adaptation the composition root uses, against a
+// real parties store.
+type testPartyPort struct{ store *parties.PostgresStore }
+
+func (p testPartyPort) SyncEmployee(ctx context.Context, tx *sql.Tx, in EmployeeParty) (EmployeeLink, error) {
+	input := parties.EmployeePartySync{
+		DisplayName:  in.Profile.DisplayName(),
+		Position:     in.Profile.PositionLabel(),
+		Subject:      in.Profile.Subject,
+		IsActive:     in.Profile.Active,
+		ActorSubject: in.ActorSubject,
+	}
+	if in.Link != nil {
+		partyID, engagementID := in.Link.PartyID, in.Link.EngagementID
+		input.PartyID = &partyID
+		input.EngagementID = &engagementID
+	}
+	link, err := p.store.SyncEmployeePartyTx(ctx, tx, input)
+	if errors.Is(err, parties.ErrEmployeeSubjectLinked) {
+		return EmployeeLink{}, ErrEmployeeSubjectLinked
+	}
+	if err != nil {
+		return EmployeeLink{}, err
+	}
+	return EmployeeLink{EmployeeID: in.Profile.ID, PartyID: link.PartyID, EngagementID: link.EngagementID}, nil
+}
+
+func (p testPartyPort) DeactivateEmployee(ctx context.Context, tx *sql.Tx, link EmployeeLink, actor string) error {
+	return p.store.DeactivateEmployeePartyTx(ctx, tx, parties.EmployeePartyLink{PartyID: link.PartyID, EngagementID: link.EngagementID}, actor)
 }

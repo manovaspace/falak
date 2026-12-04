@@ -149,7 +149,7 @@ func newEntitlementModeServer(t *testing.T) (*modeServer, *entitlements.Postgres
 		AccessStore:    accessStore,
 		InventoryStore: inventory.NewPostgresStore(fixture.db, identityClient),
 		Entitlements:   store,
-		People:         people.NewStore(fixture.db),
+		People:         people.NewStore(fixture.db).WithParties(app.NewPeoplePartyPort(parties.NewPostgresStore(fixture.db))),
 		PartyStore:     parties.NewPostgresStore(fixture.db),
 		SalesStore:     sales.NewPostgresStore(fixture.db),
 		AssetStore:     assets.NewPostgresStore(fixture.db),

@@ -13,6 +13,21 @@ import (
 	"github.com/google/uuid"
 )
 
+const deleteEmployeeParty = `-- name: DeleteEmployeeParty :exec
+DELETE FROM people.employee_parties
+WHERE org_id = $1 AND employee_id = $2
+`
+
+type DeleteEmployeePartyParams struct {
+	OrgID      uuid.UUID
+	EmployeeID string
+}
+
+func (q *Queries) DeleteEmployeeParty(ctx context.Context, arg DeleteEmployeePartyParams) error {
+	_, err := q.db.ExecContext(ctx, deleteEmployeeParty, arg.OrgID, arg.EmployeeID)
+	return err
+}
+
 const getPeopleState = `-- name: GetPeopleState :one
 SELECT version, state, updated_by, updated_at
 FROM people.org_state
@@ -63,6 +78,41 @@ func (q *Queries) InsertPeopleState(ctx context.Context, arg InsertPeopleStatePa
 	return i, err
 }
 
+const listEmployeePartyLinks = `-- name: ListEmployeePartyLinks :many
+SELECT employee_id, party_id, engagement_id
+FROM people.employee_parties
+WHERE org_id = $1
+`
+
+type ListEmployeePartyLinksRow struct {
+	EmployeeID   string
+	PartyID      uuid.UUID
+	EngagementID uuid.UUID
+}
+
+func (q *Queries) ListEmployeePartyLinks(ctx context.Context, orgID uuid.UUID) ([]ListEmployeePartyLinksRow, error) {
+	rows, err := q.db.QueryContext(ctx, listEmployeePartyLinks, orgID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListEmployeePartyLinksRow
+	for rows.Next() {
+		var i ListEmployeePartyLinksRow
+		if err := rows.Scan(&i.EmployeeID, &i.PartyID, &i.EngagementID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const updatePeopleState = `-- name: UpdatePeopleState :one
 UPDATE people.org_state
 SET state = $2,
@@ -96,4 +146,29 @@ func (q *Queries) UpdatePeopleState(ctx context.Context, arg UpdatePeopleStatePa
 	var i UpdatePeopleStateRow
 	err := row.Scan(&i.Version, &i.UpdatedAt)
 	return i, err
+}
+
+const upsertEmployeeParty = `-- name: UpsertEmployeeParty :exec
+INSERT INTO people.employee_parties (org_id, employee_id, party_id, engagement_id)
+VALUES ($1, $2, $3, $4)
+ON CONFLICT (org_id, employee_id) DO UPDATE
+SET party_id = EXCLUDED.party_id,
+    engagement_id = EXCLUDED.engagement_id
+`
+
+type UpsertEmployeePartyParams struct {
+	OrgID        uuid.UUID
+	EmployeeID   string
+	PartyID      uuid.UUID
+	EngagementID uuid.UUID
+}
+
+func (q *Queries) UpsertEmployeeParty(ctx context.Context, arg UpsertEmployeePartyParams) error {
+	_, err := q.db.ExecContext(ctx, upsertEmployeeParty,
+		arg.OrgID,
+		arg.EmployeeID,
+		arg.PartyID,
+		arg.EngagementID,
+	)
+	return err
 }

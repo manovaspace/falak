@@ -371,7 +371,7 @@ func Run(mode Mode) error {
 		InventoryStore:        inventoryStore,
 		Branding:              branding.NewStore(db, objectStore),
 		TenantResolver:        tenantentry.NewGatewayResolver(cfg.AuthGatewayURL, nil),
-		People:                people.NewStore(db),
+		People:                people.NewStore(db).WithParties(peoplePartyPort{store: partiesStore}),
 		StructureStore:        structureStore,
 		PartyStore:            partiesStore,
 		SalesStore:            sales.NewPostgresStore(db),

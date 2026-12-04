@@ -84,6 +84,8 @@ func (h Handler) put(c fiber.Ctx) error {
 	switch {
 	case errors.As(err, &conflict):
 		return middleware.RespondError(c, fiber.StatusConflict, apierr.VersionConflict, "the record changed since it was read; reload and try again", fiber.Map{"current_version": conflict.Current})
+	case errors.Is(err, ErrEmployeeSubjectLinked):
+		return apierr.New(fiber.StatusBadRequest, apierr.InvalidPeopleRecord, "an employee's account is already linked to another party")
 	case err != nil:
 		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to save people records")
 	}

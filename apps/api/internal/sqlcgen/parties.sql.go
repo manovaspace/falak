@@ -13,6 +13,32 @@ import (
 	"github.com/google/uuid"
 )
 
+const countActiveOtherPartyRoles = `-- name: CountActiveOtherPartyRoles :one
+WITH tehran AS (
+    SELECT (now() AT TIME ZONE 'Asia/Tehran')::date AS today
+)
+SELECT COUNT(*)::bigint
+FROM parties.party_roles
+CROSS JOIN tehran
+WHERE org_id = $1
+  AND party_id = $2
+  AND role <> 'staff'
+  AND (since IS NULL OR since <= tehran.today)
+  AND (until IS NULL OR until >= tehran.today)
+`
+
+type CountActiveOtherPartyRolesParams struct {
+	OrgID   uuid.UUID
+	PartyID uuid.UUID
+}
+
+func (q *Queries) CountActiveOtherPartyRoles(ctx context.Context, arg CountActiveOtherPartyRolesParams) (int64, error) {
+	row := q.db.QueryRowContext(ctx, countActiveOtherPartyRoles, arg.OrgID, arg.PartyID)
+	var column_1 int64
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const deactivatePartyPaymentDetail = `-- name: DeactivatePartyPaymentDetail :execrows
 UPDATE parties.party_payment_details
 SET is_active = FALSE,

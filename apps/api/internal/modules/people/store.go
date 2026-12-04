@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"sort"
 	"time"
 
 	"github.com/manovaspace/falak/apps/api/internal/platform/database"
@@ -34,11 +35,23 @@ type State struct {
 type Store struct {
 	db      *sql.DB
 	queries *sqlcgen.Queries
+	parties PartyPort
 }
 
-// NewStore builds the store over an open database.
+// ErrPartiesNotWired means the store was built without the party directory
+// port. A save would leave employees without parties, so it is refused.
+var ErrPartiesNotWired = errors.New("people store has no party directory port")
+
+// NewStore builds the store over an open database. Call WithParties before
+// saving: every save keeps each employee's party in step with the document.
 func NewStore(db *sql.DB) *Store {
 	return &Store{db: db, queries: sqlcgen.New(db)}
+}
+
+// WithParties sets the party directory port that saves write through.
+func (s *Store) WithParties(port PartyPort) *Store {
+	s.parties = port
+	return s
 }
 
 // Get returns the stored document, or ok=false when nothing was saved yet.
@@ -92,10 +105,77 @@ func (s *Store) Put(ctx context.Context, expected int64, data []byte, actor stri
 		}
 		version, updatedAt = row.Version, row.UpdatedAt
 	}
+	if err := s.syncParties(ctx, tx, queries, data, actor); err != nil {
+		return State{}, err
+	}
 	if err := tx.Commit(); err != nil {
 		return State{}, err
 	}
 	return State{Version: version, Data: data, UpdatedBy: actor, UpdatedAt: updatedAt}, nil
+}
+
+// syncParties brings every employee's party and engagement in line with the
+// saved document, inside the save transaction. Employees removed from the
+// document are retired and their links deleted first, so an account subject
+// they held can move to an employee who now holds it. Employees are then
+// created or updated, and their links stored.
+func (s *Store) syncParties(ctx context.Context, tx *sql.Tx, queries *sqlcgen.Queries, data []byte, actor string) error {
+	if s.parties == nil {
+		return ErrPartiesNotWired
+	}
+	profiles, err := EmployeeProfiles(data)
+	if err != nil {
+		return err
+	}
+	org := tenancy.MustOrg(ctx)
+	rows, err := queries.ListEmployeePartyLinks(ctx, org)
+	if err != nil {
+		return err
+	}
+	links := make(map[string]EmployeeLink, len(rows))
+	for _, row := range rows {
+		links[row.EmployeeID] = EmployeeLink{EmployeeID: row.EmployeeID, PartyID: row.PartyID, EngagementID: row.EngagementID}
+	}
+	present := make(map[string]struct{}, len(profiles))
+	for _, profile := range profiles {
+		present[profile.ID] = struct{}{}
+	}
+	removed := make([]string, 0)
+	for id := range links {
+		if _, ok := present[id]; !ok {
+			removed = append(removed, id)
+		}
+	}
+	sort.Strings(removed)
+	for _, id := range removed {
+		if err := s.parties.DeactivateEmployee(ctx, tx, links[id], actor); err != nil {
+			return err
+		}
+		// The id left the document, so its link goes. The party stays in the
+		// directory and keeps its subject; a new id can take that party.
+		if err := queries.DeleteEmployeeParty(ctx, sqlcgen.DeleteEmployeePartyParams{OrgID: org, EmployeeID: id}); err != nil {
+			return err
+		}
+	}
+	for _, profile := range profiles {
+		var stored *EmployeeLink
+		if link, ok := links[profile.ID]; ok {
+			stored = &link
+		}
+		link, err := s.parties.SyncEmployee(ctx, tx, EmployeeParty{Link: stored, Profile: profile, ActorSubject: actor})
+		if err != nil {
+			return err
+		}
+		if stored != nil && *stored == link {
+			continue
+		}
+		if err := queries.UpsertEmployeeParty(ctx, sqlcgen.UpsertEmployeePartyParams{
+			OrgID: org, EmployeeID: link.EmployeeID, PartyID: link.PartyID, EngagementID: link.EngagementID,
+		}); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // conflict reads the stored version after a refused write, in the same

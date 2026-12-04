@@ -181,3 +181,16 @@ SET site_id = $4,
 WHERE org_id = $1 AND party_id = $2 AND id = $3
 RETURNING id, org_id, party_id, site_id, type, label, position,
           starts_on, ends_on, insured, insurance_number, is_active, created_at, updated_at;
+
+-- name: CountActiveOtherPartyRoles :one
+WITH tehran AS (
+    SELECT (now() AT TIME ZONE 'Asia/Tehran')::date AS today
+)
+SELECT COUNT(*)::bigint
+FROM parties.party_roles
+CROSS JOIN tehran
+WHERE org_id = $1
+  AND party_id = $2
+  AND role <> 'staff'
+  AND (since IS NULL OR since <= tehran.today)
+  AND (until IS NULL OR until >= tehran.today);
