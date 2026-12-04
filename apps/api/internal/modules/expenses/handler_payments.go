@@ -52,7 +52,8 @@ func parsePaymentInstantStrict(raw string) (time.Time, error) {
 	return parsed.UTC(), nil
 }
 
-func (h Handler) requireActiveMoneyAccountForEntry(c fiber.Ctx, rawID string) (MoneyAccount, error) {
+// lookupActiveMoneyAccount loads an active money account without a site check.
+func (h Handler) lookupActiveMoneyAccount(c fiber.Ctx, rawID string) (MoneyAccount, error) {
 	id, err := uuid.Parse(strings.TrimSpace(rawID))
 	if err != nil {
 		return MoneyAccount{}, apierr.New(fiber.StatusBadRequest, apierr.ExpenseInvalidAccountID, "invalid money_account_id")
@@ -63,6 +64,19 @@ func (h Handler) requireActiveMoneyAccountForEntry(c fiber.Ctx, rawID string) (M
 	}
 	if !acc.IsActive {
 		return MoneyAccount{}, apierr.New(fiber.StatusBadRequest, apierr.AccountUnavailable, "money account is inactive")
+	}
+	return acc, nil
+}
+
+// requireActiveMoneyAccountForEntry loads an active money account and applies
+// the site rule with the permissions the calling path requires for it.
+func (h Handler) requireActiveMoneyAccountForEntry(c fiber.Ctx, rawID string, perms ...authorization.Permission) (MoneyAccount, error) {
+	acc, err := h.lookupActiveMoneyAccount(c, rawID)
+	if err != nil {
+		return MoneyAccount{}, err
+	}
+	if err := requireAccountSiteAccess(c, acc.SiteID, perms...); err != nil {
+		return MoneyAccount{}, err
 	}
 	return acc, nil
 }
@@ -92,10 +106,8 @@ func (h Handler) parseImmediateEntryPayment(
 	if !acc.IsActive {
 		return nil, apierr.New(fiber.StatusBadRequest, apierr.AccountUnavailable, "money account is inactive")
 	}
-	if acc.SiteID != nil {
-		if err := requireSiteAnyPermission(c, acc.SiteID, identity.PermFinanceEntriesWrite, identity.PermFinanceEntriesWriteOwn); err != nil {
-			return nil, err
-		}
+	if err := requireAccountSiteAccess(c, acc.SiteID, identity.PermFinanceEntriesWrite, identity.PermFinanceEntriesWriteOwn); err != nil {
+		return nil, err
 	}
 
 	method := strings.TrimSpace(req.Method)

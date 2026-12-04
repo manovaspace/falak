@@ -638,6 +638,9 @@ func (h Handler) createDraft(c fiber.Ctx) error {
 	if err := h.validateSiteExists(c.Context(), patch.siteID); err != nil {
 		return err
 	}
+	if err := h.requireAccountIDSiteAccess(c, patch.accountID, identity.PermFinanceEntriesWrite, identity.PermFinanceEntriesWriteOwn); err != nil {
+		return err
+	}
 	if err := validateDraftQuantityPair(patch.quantity, patch.quantityUnit); err != nil {
 		return err
 	}
@@ -810,6 +813,11 @@ func (h Handler) updateDraft(c fiber.Ctx) error {
 			}
 		}
 		if err := h.validateSiteExists(c.Context(), patch.siteID); err != nil {
+			return err
+		}
+	}
+	if patch.hasAccountID {
+		if err := h.requireAccountChange(c, existing.AccountID, patch.accountID, identity.PermFinanceEntriesWrite, identity.PermFinanceEntriesWriteOwn); err != nil {
 			return err
 		}
 	}
@@ -1063,6 +1071,11 @@ func (h Handler) postDraft(c fiber.Ctx) error {
 		if err != nil {
 			return err
 		}
+	}
+	// Posting a draft uses its account, so the account's site applies whether
+	// or not this request changes it.
+	if err := h.requireAccountIDSiteAccess(c, accountID, identity.PermFinanceEntriesWrite, identity.PermFinanceEntriesWriteOwn); err != nil {
+		return err
 	}
 
 	var providerID *uuid.UUID
