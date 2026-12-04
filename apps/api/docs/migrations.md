@@ -1002,6 +1002,30 @@ its discrepancies is application code.
 Down refuses to run while any count row exists. It lifts FORCE RLS on both tables for the owner's
 read and restores it afterwards, the same shape as 00089. It works as the non-superuser owner.
 
+## 00093 people payslips
+
+`00093_people_payslips.sql` creates `people.payslips`, `people.payslip_lines` and the
+append-only `people.payslip_revisions` (written by the shared Recorder), all under forced
+tenant RLS and runtime role grants. It adds `engagements_org_id_id_key` on
+`parties.engagements` so a payslip can reference its engagement with a composite key.
+There is no backfill: the People document holds no pay records, so nothing is copied.
+
+Guards in the database: a partial unique index allows one live (non-void) payslip per
+employee and period; `payslips_guard` freezes the amounts, party, engagement, period and note
+once a payslip leaves draft, refuses a return to draft and a void that comes back, and refuses
+deleting a non-draft; `payslip_lines_guard` writes lines only while the payslip is a draft;
+revisions refuse update and delete.
+
+### Named rollback: `people-payslips-rollback`
+
+1. Take a dump first: `pg_dump --format=custom --file people-payslips-before-00093.dump "$DATABASE_URL"`.
+2. Roll back exactly one migration: `go -C apps/api run ./cmd/migrate down`. It refuses while
+   `people.payslips` has rows, so clear or keep them first; it then drops the three tables, their
+   functions, and `engagements_org_id_id_key`.
+3. Deploy the previous image. Its handlers do not read `people.payslip*`.
+4. If the down step or the previous image fails, restore the dump:
+   `pg_restore --clean --if-exists --dbname "$DATABASE_URL" people-payslips-before-00093.dump`.
+
 ## Earlier migrations
 
 New schema changes add a file; they never change what an applied migration

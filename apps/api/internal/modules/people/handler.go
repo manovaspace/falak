@@ -24,7 +24,9 @@ type Persister interface {
 // Handler serves GET and PUT /api/v1/people/state.
 type Handler struct {
 	Store Persister
-	Auth  identity.Authenticator
+	// Payslips serves /people/payslips. nil answers 503, like Store.
+	Payslips PayslipPersister
+	Auth     identity.Authenticator
 }
 
 // Response is the document with its version. State is null until the first
@@ -48,6 +50,14 @@ type saveRequest struct {
 func (h Handler) RegisterRoutes(api fiber.Router) {
 	api.Get("/people/state", h.Auth.Middleware(identity.PermPeopleManage), h.get)
 	api.Put("/people/state", h.Auth.Middleware(identity.PermPeopleManage), h.put)
+	// Payslips show amounts, so every read needs people.payroll.read: a member
+	// without it is refused, and gets no amounts or persons.
+	api.Get("/people/payslips", h.Auth.Middleware(identity.PermPeoplePayrollRead), h.listPayslips)
+	api.Post("/people/payslips/generate", h.Auth.Middleware(identity.PermPeopleManage), h.generatePayslips)
+	api.Get("/people/payslips/:id", h.Auth.Middleware(identity.PermPeoplePayrollRead), h.getPayslip)
+	api.Patch("/people/payslips/:id", h.Auth.Middleware(identity.PermPeopleManage), h.updatePayslip)
+	api.Post("/people/payslips/:id/approve", h.Auth.Middleware(identity.PermPeopleManage), h.approvePayslip)
+	api.Post("/people/payslips/:id/void", h.Auth.Middleware(identity.PermPeopleManage), h.voidPayslip)
 }
 
 func (h Handler) get(c fiber.Ctx) error {

@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/manovaspace/falak/apps/api/internal/platform/database"
+	"github.com/manovaspace/falak/apps/api/internal/platform/revisions"
 	"github.com/manovaspace/falak/apps/api/internal/sqlcgen"
 	"github.com/manovaspace/orbit-auth/tenancy"
 )
@@ -33,9 +34,10 @@ type State struct {
 // Store persists the per-organization document. The organization comes from
 // the context; row-level security enforces it a second time.
 type Store struct {
-	db      *sql.DB
-	queries *sqlcgen.Queries
-	parties PartyPort
+	db              *sql.DB
+	queries         *sqlcgen.Queries
+	parties         PartyPort
+	payslipRecorder *revisions.Recorder
 }
 
 // ErrPartiesNotWired means the store was built without the party directory
@@ -45,7 +47,7 @@ var ErrPartiesNotWired = errors.New("people store has no party directory port")
 // NewStore builds the store over an open database. Call WithParties before
 // saving: every save keeps each employee's party in step with the document.
 func NewStore(db *sql.DB) *Store {
-	return &Store{db: db, queries: sqlcgen.New(db)}
+	return &Store{db: db, queries: sqlcgen.New(db), payslipRecorder: newPayslipRecorder()}
 }
 
 // WithParties sets the party directory port that saves write through.
