@@ -498,6 +498,22 @@ func (s *PostgresStore) GetCheque(ctx context.Context, id uuid.UUID) (Cheque, er
 	return items[0], nil
 }
 
+func appendChequeSiteScope(conditions []string, args []any, siteID *uuid.UUID, scope SiteScopeFilter) ([]string, []any) {
+	if siteID != nil {
+		args = append(args, *siteID)
+		conditions = append(conditions, "COALESCE(ch.site_id, ma.site_id) = $"+strconv.Itoa(len(args)))
+	}
+	if scope.Restrict {
+		siteIDs := scope.SiteIDs
+		if siteIDs == nil {
+			siteIDs = []uuid.UUID{}
+		}
+		args = append(args, siteIDs)
+		conditions = append(conditions, "COALESCE(ch.site_id, ma.site_id) = ANY($"+strconv.Itoa(len(args))+"::uuid[])")
+	}
+	return conditions, args
+}
+
 func chequeListWhere(filter ChequeListFilter, orgID uuid.UUID) (string, []any) {
 	args := []any{orgID}
 	conditions := []string{"ch.org_id = $1", "ch.purpose = 'payment'"}
@@ -523,14 +539,7 @@ func chequeListWhere(filter ChequeListFilter, orgID uuid.UUID) (string, []any) {
 	if filter.DueTo != nil {
 		add("ch.due_date <= $%d::date", filter.DueTo.UTC().Format("2006-01-02"))
 	}
-	if filter.SiteScope.Restrict {
-		siteIDs := filter.SiteScope.SiteIDs
-		if siteIDs == nil {
-			siteIDs = []uuid.UUID{}
-		}
-		args = append(args, siteIDs)
-		conditions = append(conditions, "COALESCE(ch.site_id, ma.site_id) = ANY($"+strconv.Itoa(len(args))+"::uuid[])")
-	}
+	conditions, args = appendChequeSiteScope(conditions, args, nil, filter.SiteScope)
 	return " WHERE " + strings.Join(conditions, " AND "), args
 }
 
@@ -1475,4 +1484,243 @@ func (s *PostgresStore) ListChequeEvents(ctx context.Context, chequeID uuid.UUID
 	}
 
 	return items, nil
+}
+
+func (s *PostgresStore) queryChequesWithEnrich(ctx context.Context, where string, args []any) ([]Cheque, error) {
+	rows, err := s.db.QueryContext(ctx, chequeSelect+where+` ORDER BY ch.due_date ASC, ch.created_at ASC, ch.id ASC`, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+
+	items := make([]Cheque, 0)
+	for rows.Next() {
+		ch, err := scanCheque(rows)
+		if err != nil {
+			return nil, err
+		}
+		items = append(items, ch)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := s.enrichChequeParties(ctx, items); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+// ListChequesForCalendar loads the starting account balance, prior delivered
+// issued cheques, and payment cheques within [From, To] for GET /cheques/calendar.
+func (s *PostgresStore) ListChequesForCalendar(ctx context.Context, filter ChequeCalendarFilter) (ChequeCalendarData, error) {
+	orgID := tenancy.MustOrg(ctx)
+	currency := "IRR"
+	var currentBalance int64
+
+	if filter.MoneyAccountID != nil {
+		acc, err := s.MoneyAccount(ctx, *filter.MoneyAccountID)
+		if err != nil {
+			return ChequeCalendarData{}, err
+		}
+		bal, err := DeriveAccountBalance(ctx, s, *filter.MoneyAccountID)
+		if err != nil {
+			return ChequeCalendarData{}, err
+		}
+		currency = strings.ToUpper(strings.TrimSpace(acc.Currency))
+		if currency == "" {
+			currency = "IRR"
+		}
+		currentBalance = bal
+	} else {
+		accounts, err := s.MoneyAccounts(ctx, MoneyAccountListFilter{
+			IncludeInactive: true,
+			SiteID:          filter.SiteID,
+			SiteScope:       filter.SiteScope,
+		})
+		if err != nil {
+			return ChequeCalendarData{}, err
+		}
+		for _, acc := range accounts {
+			if strings.EqualFold(acc.Currency, currency) {
+				currentBalance += acc.BalanceMinorUnits
+			}
+		}
+	}
+
+	fromStr := calendarDayUTC(filter.From).Format("2006-01-02")
+	toStr := calendarDayUTC(filter.To).Format("2006-01-02")
+
+	rangeArgs := []any{orgID, fromStr, toStr}
+	rangeConds := []string{
+		"ch.org_id = $1",
+		"ch.purpose = 'payment'",
+		"ch.status NOT IN ('cancelled', 'returned', 'transferred')",
+		"ch.due_date >= $2::date",
+		"ch.due_date <= $3::date",
+	}
+	if filter.MoneyAccountID != nil {
+		rangeArgs = append(rangeArgs, *filter.MoneyAccountID)
+		rangeConds = append(rangeConds, "ch.money_account_id = $"+strconv.Itoa(len(rangeArgs)))
+	}
+	rangeConds, rangeArgs = appendChequeSiteScope(rangeConds, rangeArgs, filter.SiteID, filter.SiteScope)
+	cheques, err := s.queryChequesWithEnrich(ctx, " WHERE "+strings.Join(rangeConds, " AND "), rangeArgs)
+	if err != nil {
+		return ChequeCalendarData{}, err
+	}
+
+	priorArgs := []any{orgID, fromStr, currency}
+	priorConds := []string{
+		"ch.org_id = $1",
+		"ch.purpose = 'payment'",
+		"ch.direction = 'issued'",
+		"ch.status = 'delivered'",
+		"ch.due_date < $2::date",
+		"UPPER(ch.currency) = $3",
+	}
+	if filter.MoneyAccountID != nil {
+		priorArgs = append(priorArgs, *filter.MoneyAccountID)
+		priorConds = append(priorConds, "ch.money_account_id = $"+strconv.Itoa(len(priorArgs)))
+	}
+	priorConds, priorArgs = appendChequeSiteScope(priorConds, priorArgs, filter.SiteID, filter.SiteScope)
+
+	priorRows, err := s.db.QueryContext(ctx, `SELECT
+		ch.direction, ch.purpose, ch.status, ch.due_date::text, ch.amount_minor_units
+		FROM expenses.cheques ch
+		LEFT JOIN expenses.accounts ma ON ma.org_id = ch.org_id AND ma.id = ch.money_account_id
+		WHERE `+strings.Join(priorConds, " AND "), priorArgs...)
+	if err != nil {
+		return ChequeCalendarData{}, err
+	}
+	defer func() { _ = priorRows.Close() }()
+
+	prior := make([]DueChequeExposure, 0)
+	for priorRows.Next() {
+		var (
+			dir     string
+			purpose string
+			status  string
+			dueDate string
+			amount  int64
+		)
+		if err := priorRows.Scan(&dir, &purpose, &status, &dueDate, &amount); err != nil {
+			return ChequeCalendarData{}, err
+		}
+		prior = append(prior, DueChequeExposure{
+			Direction:        ChequeDirection(dir),
+			Purpose:          ChequePurpose(purpose),
+			Status:           ChequeStatus(status),
+			DueDate:          normalizePostgresDate(dueDate),
+			AmountMinorUnits: amount,
+		})
+	}
+	if err := priorRows.Err(); err != nil {
+		return ChequeCalendarData{}, err
+	}
+
+	return ChequeCalendarData{
+		Currency:                 currency,
+		CurrentBalanceMinorUnits: currentBalance,
+		PriorDeliveredIssued:     prior,
+		Cheques:                  cheques,
+	}, nil
+}
+
+// ListChequeReminderCandidates loads payment-cheque reminder inputs within site scope.
+func (s *PostgresStore) ListChequeReminderCandidates(ctx context.Context, filter ChequeRemindersFilter) (ChequeRemindersData, error) {
+	orgID := tenancy.MustOrg(ctx)
+
+	shortConds, shortArgs := appendChequeSiteScope([]string{
+		"ch.org_id = $1",
+		"ch.purpose = 'payment'",
+		"ch.direction = 'issued'",
+		"ch.status = 'delivered'",
+		"ch.money_account_id IS NOT NULL",
+		"ch.due_date <= $2::date",
+	}, []any{orgID, filter.DueWindowEndTehran}, filter.SiteID, filter.SiteScope)
+	shortCandidates, err := s.queryChequesWithEnrich(ctx, " WHERE "+strings.Join(shortConds, " AND "), shortArgs)
+	if err != nil {
+		return ChequeRemindersData{}, err
+	}
+
+	accountIDs := make([]uuid.UUID, 0)
+	seenAcc := make(map[uuid.UUID]struct{})
+	for _, ch := range shortCandidates {
+		if ch.MoneyAccountID == nil {
+			continue
+		}
+		accID, parseErr := uuid.Parse(*ch.MoneyAccountID)
+		if parseErr != nil {
+			continue
+		}
+		if _, ok := seenAcc[accID]; ok {
+			continue
+		}
+		seenAcc[accID] = struct{}{}
+		accountIDs = append(accountIDs, accID)
+	}
+
+	balances := make(map[uuid.UUID]int64, len(accountIDs))
+	currencies := make(map[uuid.UUID]string, len(accountIDs))
+	if len(accountIDs) > 0 {
+		movementsByAcc, err := s.ListAccountsMovements(ctx, accountIDs)
+		if err != nil {
+			return ChequeRemindersData{}, err
+		}
+		for _, id := range accountIDs {
+			balances[id] = DeriveBalance(0, movementsByAcc[id])
+		}
+		accRows, err := s.db.QueryContext(ctx, `SELECT id, currency FROM expenses.accounts WHERE org_id=$1 AND id = ANY($2::uuid[])`, orgID, accountIDs)
+		if err != nil {
+			return ChequeRemindersData{}, err
+		}
+		defer func() { _ = accRows.Close() }()
+		for accRows.Next() {
+			var (
+				id       uuid.UUID
+				currency string
+			)
+			if err := accRows.Scan(&id, &currency); err != nil {
+				return ChequeRemindersData{}, err
+			}
+			currencies[id] = strings.ToUpper(strings.TrimSpace(currency))
+		}
+		if err := accRows.Err(); err != nil {
+			return ChequeRemindersData{}, err
+		}
+	}
+
+	dueTodayConds, dueTodayArgs := appendChequeSiteScope([]string{
+		"ch.org_id = $1",
+		"ch.purpose = 'payment'",
+		"ch.direction = 'received'",
+		"ch.status IN ('received', 'confirmed')",
+		"ch.due_date = $2::date",
+	}, []any{orgID, filter.TodayTehran}, filter.SiteID, filter.SiteScope)
+	receivedDueToday, err := s.queryChequesWithEnrich(ctx, " WHERE "+strings.Join(dueTodayConds, " AND "), dueTodayArgs)
+	if err != nil {
+		return ChequeRemindersData{}, err
+	}
+
+	sayadConds, sayadArgs := appendChequeSiteScope([]string{
+		"ch.org_id = $1",
+		"ch.purpose = 'payment'",
+		"ch.direction = 'issued'",
+		"ch.status = 'delivered'",
+		"(ch.sayad_id IS NULL OR ch.sayad_registered_at IS NULL)",
+	}, []any{orgID}, filter.SiteID, filter.SiteScope)
+	unregisteredSayad, err := s.queryChequesWithEnrich(ctx, " WHERE "+strings.Join(sayadConds, " AND "), sayadArgs)
+	if err != nil {
+		return ChequeRemindersData{}, err
+	}
+
+	return ChequeRemindersData{
+		ShortBalanceCandidates:      shortCandidates,
+		AccountBalances:             balances,
+		AccountCurrencies:           currencies,
+		ReceivedDueTodayUndeposited: receivedDueToday,
+		DeliveredUnregisteredSayad:  unregisteredSayad,
+	}, nil
 }

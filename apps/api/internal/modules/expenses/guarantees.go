@@ -105,6 +105,7 @@ type GuaranteeListFilter struct {
 	Overdue   *bool
 	Status    *ChequeStatus
 	Direction *ChequeDirection
+	SiteID    *uuid.UUID
 	SiteScope SiteScopeFilter
 	PageSize  int
 	Offset    int
