@@ -20,6 +20,7 @@ import {
 import { opsApi } from "../../lib/api";
 import { usePermissions } from "../../lib/auth";
 import type { Locale } from "../../lib/i18n";
+import { canManagePeoplePermissions } from "../../lib/people-access";
 import {
   type PeopleStoreState,
   PeopleSync,
@@ -310,9 +311,9 @@ export function usePeopleStore<T>(
   return selector ? selector(context.store) : context.store;
 }
 
-/** Only holders of people.manage (Owner, Admin and Developer) read or change People data. */
+/** Only holders of people.manage and people.payroll.read read or change People data. */
 export function useCanManagePeople(): boolean {
-  return usePermissions().has("people.manage");
+  return canManagePeoplePermissions(usePermissions());
 }
 
 /** BCP 47 tag for number and date formatting in the current locale. */

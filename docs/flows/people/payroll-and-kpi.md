@@ -4,7 +4,7 @@ module: people
 personas: [owner, admin]
 devices: [desktop, tablet, phone]
 routes: [/people, /people/payroll, /people/kpi]
-permissions: [people.manage]
+permissions: [people.manage, people.payroll.read]
 entitlement: people
 status: current
 ---
