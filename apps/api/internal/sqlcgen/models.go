@@ -12,35 +12,6 @@ import (
 	"github.com/google/uuid"
 )
 
-type AssetsAsset struct {
-	ID               uuid.UUID
-	OrgID            uuid.UUID
-	ClassID          uuid.UUID
-	Code             string
-	Name             string
-	Brand            sql.NullString
-	Model            sql.NullString
-	Serial           sql.NullString
-	SiteID           uuid.UUID
-	LocationLabel    sql.NullString
-	CustodianPartyID uuid.NullUUID
-	Ownership        string
-	AcquiredOn       time.Time
-	Acquisition      string
-	CostMinorUnits   sql.NullInt64
-	Quantity         int32
-	WarrantyUntil    sql.NullTime
-	InsuredUntil     sql.NullTime
-	InsuranceRef     sql.NullString
-	Status           string
-	StatusAt         time.Time
-	DisposalKind     sql.NullString
-	Notes            sql.NullString
-	Version          int32
-	CreatedAt        time.Time
-	UpdatedAt        time.Time
-}
-
 type AssetsAssetCount struct {
 	ID        uuid.UUID
 	OrgID     uuid.UUID

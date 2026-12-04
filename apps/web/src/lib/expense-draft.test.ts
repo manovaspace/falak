@@ -35,6 +35,7 @@ const serverDraft = (
   overrides: Partial<ApiExpenseDraft> = {},
 ): ApiExpenseDraft => ({
   id: "d1111111-1111-1111-1111-111111111111",
+  type: "out",
   record_status: "draft",
   title: "بازار",
   category_id: "c1111111-1111-1111-1111-111111111111",

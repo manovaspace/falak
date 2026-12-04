@@ -25,7 +25,9 @@ import (
 // fields like category_id, entered_amount, and purchase_at may be null while
 // the draft is incomplete, and it never affects balances, reports, or exports.
 type ExpenseDraft struct {
-	ID                string         `json:"id"`
+	ID string `json:"id"`
+	// Type is out for a bill draft and in for an asset-sale draft (manovaspace/falak#624).
+	Type              string         `json:"type"`
 	RecordStatus      string         `json:"record_status"`
 	Title             *string        `json:"title,omitempty"`
 	CategoryID        *string        `json:"category_id"`
@@ -635,6 +637,11 @@ func (h Handler) createDraft(c fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
+	if patch.hasLines {
+		if err := clearDraftAssetFlags(patch.lines); err != nil {
+			return err
+		}
+	}
 	if err := requireSiteAnyPermission(c, uuidText(patch.siteID), identity.PermFinanceEntriesWrite, identity.PermFinanceEntriesWriteOwn); err != nil {
 		return err
 	}
@@ -717,6 +724,15 @@ func (h Handler) listDrafts(c fiber.Ctx) error {
 	if err != nil {
 		return apierr.New(fiber.StatusBadRequest, apierr.InvalidPagination, err.Error())
 	}
+	// type selects the drafts: out (bill drafts, the default) or in (asset-sale drafts).
+	entryType := EntryTypeOut
+	switch strings.TrimSpace(c.Query("type")) {
+	case "", EntryTypeOut:
+	case EntryTypeIn:
+		entryType = EntryTypeIn
+	default:
+		return apierr.New(fiber.StatusBadRequest, apierr.InvalidRequest, "type must be out or in")
+	}
 	scope, err := entryReadScopeFor(c, identity.PermFinanceEntriesRead, identity.PermFinanceEntriesReadOwn)
 	if err != nil {
 		return err
@@ -730,6 +746,7 @@ func (h Handler) listDrafts(c fiber.Ctx) error {
 		authorOnly = true
 	}
 	items, total, err := h.Store.ListDrafts(c.Context(), DraftListFilter{
+		EntryType:  entryType,
 		AuthorOnly: authorOnly,
 		Author:     identity.Subject(c),
 		StaleOnly:  staleOnly,
@@ -744,8 +761,20 @@ func (h Handler) listDrafts(c fiber.Ctx) error {
 	return c.JSON(pagination.Result[ExpenseDraft]{Items: items, Page: page.Page, PageSize: page.PageSize, Total: total})
 }
 
+// findDraft loads a bill draft. PUT and the attachment routes use it, so an
+// asset-sale draft answers 404 there.
 func (h Handler) findDraft(c fiber.Ctx) (ExpenseDraft, *string, error) {
-	item, key, err := h.Store.Draft(c.Context(), c.Params("id"))
+	return h.findDraftWith(c, h.Store.Draft)
+}
+
+// findDecisionDraft loads a bill draft or an asset-sale draft: the routes that read,
+// confirm or delete a draft accept both (manovaspace/falak#624).
+func (h Handler) findDecisionDraft(c fiber.Ctx) (ExpenseDraft, *string, error) {
+	return h.findDraftWith(c, h.Store.DraftOrAssetSale)
+}
+
+func (h Handler) findDraftWith(c fiber.Ctx, load func(context.Context, string) (ExpenseDraft, *string, error)) (ExpenseDraft, *string, error) {
+	item, key, err := load(c.Context(), c.Params("id"))
 	switch {
 	case err == nil:
 		return item, key, nil
@@ -759,7 +788,7 @@ func (h Handler) findDraft(c fiber.Ctx) (ExpenseDraft, *string, error) {
 }
 
 func (h Handler) getDraft(c fiber.Ctx) error {
-	draft, _, err := h.findDraft(c)
+	draft, _, err := h.findDecisionDraft(c)
 	if err != nil {
 		return err
 	}
@@ -808,6 +837,11 @@ func (h Handler) updateDraft(c fiber.Ctx) error {
 	patch, err := h.parseDraftPatch(c)
 	if err != nil {
 		return err
+	}
+	if patch.hasLines {
+		if err := clearDraftAssetFlags(patch.lines); err != nil {
+			return err
+		}
 	}
 	if patch.hasSiteID {
 		if !sameOptionalUUID(existing.SiteID, uuidText(patch.siteID)) {
@@ -952,7 +986,7 @@ func (h Handler) postDraft(c fiber.Ctx) error {
 		return apierr.New(fiber.StatusBadRequest, apierr.PaymentInvalidIdempotencyKey, errPaymentIdempotencyKey.Error())
 	}
 
-	existing, _, err := h.Store.Draft(c.Context(), id.String())
+	existing, _, err := h.Store.DraftOrAssetSale(c.Context(), id.String())
 	if errors.Is(err, ErrExpenseNotFound) {
 		if patch.idempotencyKey != "" {
 			if storedID, _, found, lookupErr := h.Store.ExpenseByCreationKey(c.Context(), patch.idempotencyKey); lookupErr == nil && found {
@@ -976,7 +1010,6 @@ func (h Handler) postDraft(c fiber.Ctx) error {
 	if err := canAccessDraft(c, existing.UploaderSubject, existing.SiteID, identity.PermFinanceEntriesWrite, identity.PermFinanceEntriesWriteOwn); err != nil {
 		return err
 	}
-
 	// Merge optional post overrides with stored draft fields, then run the exact
 	// posted expense validation rules.
 	title := existing.Title
@@ -1019,6 +1052,13 @@ func (h Handler) postDraft(c fiber.Ctx) error {
 		categoryID = parsedCat
 	} else {
 		return apierr.New(fiber.StatusBadRequest, apierr.ExpenseCategoryIDRequired, "valid category_id is required")
+	}
+
+	// An asset-sale draft posts as an in entry: its category must be one an incoming
+	// entry may carry, and no asset line is checked or registered.
+	assetSale := existing.Type == EntryTypeIn
+	if assetSale && !assetSaleCategoryNatures[category.Nature] {
+		return apierr.New(fiber.StatusBadRequest, apierr.ExpenseCategoryUnavailable, "category is not valid for an asset sale")
 	}
 
 	var enteredAmount string
@@ -1116,6 +1156,19 @@ func (h Handler) postDraft(c fiber.Ctx) error {
 	lines := existing.Lines
 	if patch.hasLines {
 		lines = patch.lines
+	} else {
+		// A stored draft line carries no asset decision (the flag is cleared on save),
+		// so posting decides it from the default.
+		for i := range lines {
+			lines[i].RegisterAsAsset = nil
+		}
+	}
+	if assetSale {
+		if err := refuseAssetSaleLines(lines); err != nil {
+			return err
+		}
+	} else if err := h.checkAssetLines(c, EntryTypeOut, &categoryID, siteID, lines); err != nil {
+		return err
 	}
 	if err := validateExpenseFields(c.Context(), h.Store, h.Items, extras, lines); err != nil {
 		return expenseFieldError(err)
@@ -1262,6 +1315,14 @@ func (h Handler) postDraft(c fiber.Ctx) error {
 	persisted = true
 	h.deleteObjectBestEffort(c.Context(), oldKey)
 
+	if assetSale {
+		// An in entry is read through the entries view, as POST /entries answers it.
+		entry, err := h.Store.Entry(c.Context(), id.String())
+		if err != nil {
+			return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to load posted entry")
+		}
+		return c.JSON(maskEntryForCaller(c, h.populateEntryAllowedActions(c, entry)))
+	}
 	posted, _, err := h.Store.Expense(c.Context(), id.String())
 	if err != nil {
 		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to load posted expense")
@@ -1274,7 +1335,7 @@ func (h Handler) deleteDraft(c fiber.Ctx) error {
 	if err != nil {
 		return apierr.New(fiber.StatusBadRequest, apierr.InvalidID, "invalid draft ID")
 	}
-	existing, _, err := h.findDraft(c)
+	existing, _, err := h.findDecisionDraft(c)
 	if err != nil {
 		return err
 	}

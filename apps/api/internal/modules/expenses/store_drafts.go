@@ -20,7 +20,7 @@ import (
 
 const draftStaleAge = 30 * 24 * time.Hour
 
-const draftSelect = `SELECT r.id,r.record_status,r.title,r.category_id::text,c.name_fa,c.name_en,r.currency_code,r.denomination_code,r.entered_amount::text,r.amount_minor_units::text,r.quantity::text,r.quantity_unit,r.notes,r.purchase_at,r.due_on::text,r.account_id::text,CASE WHEN NULLIF(btrim(pa.holder_name),'') IS NOT NULL AND NULLIF(btrim(pa.bank_name),'') IS NOT NULL THEN pa.holder_name||' — '||pa.bank_name ELSE NULLIF(btrim(pa.label),'') END,r.provider_id::text,rc.name,r.site_id::text,r.draft_paid_amount::text,r.draft_payment_method,r.draft_paid_at,r.draft_paid_all,r.draft_step,r.uploader_subject,''::text,att.first_filename,att.first_media_type,att.first_size_bytes,att.first_object_key,r.extras,r.created_at,r.updated_at,att.attachment_count,att.has_receipt,COALESCE(r.source_module,'') FROM expenses.expenses r LEFT JOIN expenses.expense_categories c ON c.org_id=r.org_id AND c.id=r.category_id` + expenseReferenceJoins + attachmentSummaryLateral
+const draftSelect = `SELECT r.id,r.record_status,r.title,r.category_id::text,c.name_fa,c.name_en,r.currency_code,r.denomination_code,r.entered_amount::text,r.amount_minor_units::text,r.quantity::text,r.quantity_unit,r.notes,r.purchase_at,r.due_on::text,r.account_id::text,CASE WHEN NULLIF(btrim(pa.holder_name),'') IS NOT NULL AND NULLIF(btrim(pa.bank_name),'') IS NOT NULL THEN pa.holder_name||' — '||pa.bank_name ELSE NULLIF(btrim(pa.label),'') END,r.provider_id::text,rc.name,r.site_id::text,r.draft_paid_amount::text,r.draft_payment_method,r.draft_paid_at,r.draft_paid_all,r.draft_step,r.uploader_subject,''::text,att.first_filename,att.first_media_type,att.first_size_bytes,att.first_object_key,r.extras,r.created_at,r.updated_at,att.attachment_count,att.has_receipt,COALESCE(r.source_module,''),r.type FROM expenses.expenses r LEFT JOIN expenses.expense_categories c ON c.org_id=r.org_id AND c.id=r.category_id` + expenseReferenceJoins + attachmentSummaryLateral
 
 func isDraftStale(createdAt, now time.Time) bool {
 	return now.Sub(createdAt) > draftStaleAge
@@ -52,7 +52,7 @@ func scanDraft(scanner interface{ Scan(...any) error }, now time.Time) (ExpenseD
 		&paidAmount, &paymentMethod, &paidAt, &item.PaidAll, &item.Step,
 		&item.UploaderSubject, &item.UploaderName,
 		&originalFilename, &mediaType, &fileSize, &objectKey,
-		&extras, &item.CreatedAt, &item.UpdatedAt, &item.AttachmentCount, &item.HasReceipt, &item.sourceModule,
+		&extras, &item.CreatedAt, &item.UpdatedAt, &item.AttachmentCount, &item.HasReceipt, &item.sourceModule, &item.Type,
 	)
 	if err != nil {
 		return item, nil, err
@@ -126,7 +126,13 @@ func (s *PostgresStore) applyDraftNames(ctx context.Context, items []ExpenseDraf
 
 func (s *PostgresStore) ListDrafts(ctx context.Context, filter DraftListFilter) ([]ExpenseDraft, int, error) {
 	orgID := tenancy.MustOrg(ctx)
-	conditions := []string{"r.org_id=$1", "r.record_status='draft'", "r.type='out'"}
+	// Bill drafts are the default list. An asset-sale draft is listed only on request,
+	// so the bill draft list never offers one to be resumed as a bill.
+	entryCond := "r.type='out'"
+	if filter.EntryType == EntryTypeIn {
+		entryCond = "(r.type='in' AND r.source_type='asset_disposal')"
+	}
+	conditions := []string{"r.org_id=$1", "r.record_status='draft'", entryCond}
 	args := []any{orgID}
 	if filter.AuthorOnly {
 		args = append(args, filter.Author)
@@ -220,11 +226,20 @@ func (s *PostgresStore) ListDrafts(ctx context.Context, filter DraftListFilter) 
 }
 
 func (s *PostgresStore) Draft(ctx context.Context, id string) (ExpenseDraft, *string, error) {
+	return s.loadDraft(ctx, id, "r.type='out'")
+}
+
+// DraftOrAssetSale loads a bill draft or an asset-sale draft (type in, source asset_disposal).
+func (s *PostgresStore) DraftOrAssetSale(ctx context.Context, id string) (ExpenseDraft, *string, error) {
+	return s.loadDraft(ctx, id, "(r.type='out' OR (r.type='in' AND r.source_type='asset_disposal'))")
+}
+
+func (s *PostgresStore) loadDraft(ctx context.Context, id string, entryCond string) (ExpenseDraft, *string, error) {
 	if _, err := uuid.Parse(id); err != nil {
 		return ExpenseDraft{}, nil, errInvalidExpenseID
 	}
 	orgID := tenancy.MustOrg(ctx)
-	item, key, err := scanDraft(s.db.QueryRowContext(ctx, draftSelect+` WHERE r.org_id=$1 AND r.id=$2 AND r.record_status='draft' AND r.type='out'`, orgID, id), time.Now().UTC())
+	item, key, err := scanDraft(s.db.QueryRowContext(ctx, draftSelect+` WHERE r.org_id=$1 AND r.id=$2 AND r.record_status='draft' AND `+entryCond, orgID, id), time.Now().UTC())
 	if err == sql.ErrNoRows {
 		return ExpenseDraft{}, nil, ErrExpenseNotFound
 	}
@@ -250,6 +265,37 @@ func (s *PostgresStore) Draft(ctx context.Context, id string) (ExpenseDraft, *st
 
 func (s *PostgresStore) InsertDraft(ctx context.Context, insert DraftInsert) error {
 	orgID := tenancy.MustOrg(ctx)
+	providerID, err := nullableUUID(insert.ProviderID)
+	if err != nil {
+		return err
+	}
+	counterpartyID, err := s.counterpartyForProvider(ctx, providerID)
+	if err != nil {
+		return err
+	}
+	tx, err := database.BeginTx(ctx, s.db, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	if insert.FileSize != nil && s.limits != nil {
+		if err := s.limits.AdmitTx(ctx, tx, orgID, planlimits.MeterStorageBytes, *insert.FileSize, StorageBytesUsage); err != nil {
+			return err
+		}
+	}
+	if err := insertDraftTx(ctx, tx, orgID, insert, EntryTypeOut, counterpartyID, nil); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+// insertDraftTx writes one draft entry of type typ (out for a bill draft, in for an
+// asset-sale draft) with its attachment and lines, inside the caller's transaction.
+// A source makes the draft unique per asset (manovaspace/falak#624): a second insert
+// for the same source writes nothing and reports no error.
+func insertDraftTx(ctx context.Context, tx *sql.Tx, orgID uuid.UUID, insert DraftInsert, typ string,
+	counterpartyID uuid.NullUUID, source *assetDisposalSource) error {
 	draftID, err := uuid.Parse(insert.ID)
 	if err != nil {
 		return err
@@ -274,33 +320,24 @@ func (s *PostgresStore) InsertDraft(ctx context.Context, insert DraftInsert) err
 	if err != nil {
 		return err
 	}
-	counterpartyID, err := s.counterpartyForProvider(ctx, providerID)
-	if err != nil {
-		return err
+	var sourceModule, sourceType, sourceID, sourceVersion any
+	conflict := ""
+	if source != nil {
+		sourceModule, sourceType, sourceID, sourceVersion = "assets", "asset_disposal", source.AssetID, 1
+		conflict = ` ON CONFLICT (org_id, source_id) WHERE source_type = 'asset_disposal' DO NOTHING`
 	}
-	tx, err := database.BeginTx(ctx, s.db, nil)
-	if err != nil {
-		return err
-	}
-	defer func() { _ = tx.Rollback() }()
-
-	if insert.FileSize != nil && s.limits != nil {
-		if err := s.limits.AdmitTx(ctx, tx, orgID, planlimits.MeterStorageBytes, *insert.FileSize, StorageBytesUsage); err != nil {
-			return err
-		}
-	}
-	_, err = tx.ExecContext(ctx, `INSERT INTO expenses.expenses(
+	res, err := tx.ExecContext(ctx, `INSERT INTO expenses.expenses(
 		id, org_id, type, record_status, posted_at, title, category_id, currency_code, denomination_code,
 		entered_amount, amount_minor_units, quantity, quantity_unit, notes, purchase_at, due_on,
 		account_id, provider_id, counterparty_party_id, site_id, draft_paid_amount, draft_payment_method, draft_paid_at, draft_paid_all, draft_step,
-		uploader_subject, extras
+		uploader_subject, extras, source_module, source_type, source_id, source_version
 	) VALUES (
-		$1, $2, 'out', 'draft', NULL, $3, $4, 'IRR', 'toman',
-		$5, $6, $7, $8, $9, $10, $11,
-		$12, $13, $14, $15, $16, $17, $18, $19, $20,
-		$21, $22
-	)`,
-		draftID, orgID, nullString(insert.Title), categoryID,
+		$1, $2, $3, 'draft', NULL, $4, $5, 'IRR', 'toman',
+		$6, $7, $8, $9, $10, $11, $12,
+		$13, $14, $15, $16, $17, $18, $19, $20, $21,
+		$22, $23, $24, $25, $26, $27
+	)`+conflict,
+		draftID, orgID, typ, nullString(insert.Title), categoryID,
 		nullString(insert.EnteredAmount), nullString(insert.AmountMinorUnits),
 		nullString(insert.Quantity), nullString(insert.QuantityUnit),
 		nullString(insert.Notes), nullTime(insert.PurchaseAt), nullTime(insert.DueOn),
@@ -308,9 +345,15 @@ func (s *PostgresStore) InsertDraft(ctx context.Context, insert DraftInsert) err
 		nullString(insert.PaidAmount), nullString(insert.PaymentMethod), nullTime(insert.PaidAt),
 		insert.PaidAll, insert.Step,
 		insert.UploaderSubject, extras,
+		sourceModule, sourceType, sourceID, sourceVersion,
 	)
 	if err != nil {
 		return err
+	}
+	if n, err := res.RowsAffected(); err != nil {
+		return err
+	} else if n == 0 {
+		return nil
 	}
 	queries := sqlcgen.New(tx)
 	if insert.ObjectKey != nil && insert.OriginalFilename != nil && insert.MediaType != nil && insert.FileSize != nil {
@@ -335,7 +378,7 @@ func (s *PostgresStore) InsertDraft(ctx context.Context, insert DraftInsert) err
 			return err
 		}
 	}
-	return tx.Commit()
+	return nil
 }
 
 func (s *PostgresStore) UpdateDraft(ctx context.Context, update DraftUpdate) (*string, error) {
@@ -526,14 +569,17 @@ func (s *PostgresStore) PostDraft(ctx context.Context, post DraftPost) (*string,
 	}
 	defer func() { _ = tx.Rollback() }()
 
-	var recordStatus, entryType, uploaderSubject string
-	if err := tx.QueryRowContext(ctx, `SELECT record_status, type, uploader_subject FROM expenses.expenses WHERE org_id=$1 AND id=$2 FOR UPDATE`, orgID, post.ID).Scan(&recordStatus, &entryType, &uploaderSubject); err != nil {
+	var recordStatus, entryType, uploaderSubject, sourceType string
+	if err := tx.QueryRowContext(ctx, `SELECT record_status, type, uploader_subject, COALESCE(source_type, '') FROM expenses.expenses WHERE org_id=$1 AND id=$2 FOR UPDATE`, orgID, post.ID).Scan(&recordStatus, &entryType, &uploaderSubject, &sourceType); err != nil {
 		if err == sql.ErrNoRows {
 			return nil, ErrExpenseNotFound
 		}
 		return nil, err
 	}
-	if recordStatus != "draft" || entryType != "out" {
+	// An asset-sale draft is the one in entry a person may confirm (manovaspace/falak#624);
+	// every other draft is an out bill.
+	assetSale := entryType == EntryTypeIn && sourceType == "asset_disposal"
+	if recordStatus != "draft" || (entryType != EntryTypeOut && !assetSale) {
 		return nil, ErrExpenseNotFound
 	}
 	if err := s.isPeriodClosed(ctx, orgID, post.PurchaseAt); err != nil {
@@ -576,7 +622,7 @@ func (s *PostgresStore) PostDraft(ctx context.Context, post DraftPost) (*string,
 		draft_paid_all=false,
 		draft_step=0,
 		updated_at=now()
-	WHERE org_id=$1 AND id=$2 AND record_status='draft' AND type='out'`,
+	WHERE org_id=$1 AND id=$2 AND record_status='draft' AND (type='out' OR source_type='asset_disposal')`,
 		orgID, post.ID, nullString(post.Title), post.CategoryID,
 		post.EnteredAmount, post.AmountMinorUnits,
 		nullString(post.Quantity), nullString(post.QuantityUnit),
@@ -596,14 +642,39 @@ func (s *PostgresStore) PostDraft(ctx context.Context, post DraftPost) (*string,
 			return nil, err
 		}
 	}
-	if err := replaceExpenseLines(ctx, queries, orgID, post.ID, post.Lines); err != nil {
+	postLines := post.Lines
+	if assetSale {
+		// An asset sale never registers or links assets: its lines carry no flags.
+		postLines = make([]ExpenseLine, len(post.Lines))
+		copy(postLines, post.Lines)
+		for i := range postLines {
+			postLines[i].RegisterAsAsset = nil
+			postLines[i].AssetID = nil
+		}
+	}
+	if err := replaceExpenseLines(ctx, queries, orgID, post.ID, postLines); err != nil {
 		return nil, err
 	}
+	if !assetSale {
+		var seller *uuid.UUID
+		if counterparty.Valid {
+			seller = &counterparty.UUID
+		}
+		if err := insertAssetLineEventsTx(ctx, tx, orgID, post.ID, post.Actor, post.PurchaseAt, "IRR",
+			seller, &post.CategoryID, post.SiteID, post.AmountMinorUnits, post.Lines); err != nil {
+			return nil, err
+		}
+	}
 	if post.InitialPayment != nil {
+		// An asset sale is money in; every other draft is an out bill (money out).
+		direction := EntryTypeOut
+		if assetSale {
+			direction = EntryTypeIn
+		}
 		if err := s.insertLegacyInitialPaymentTx(
 			ctx, tx, orgID, post.ID, nullUUIDFromPtr(post.SiteID), nullUUIDFromPtr(post.AccountID), counterparty,
 			post.Actor, post.InitialPayment.EnteredAmount, post.InitialPayment.AmountMinorUnits,
-			post.InitialPayment.PaidAt.UTC(), post.InitialPayment.Method,
+			post.InitialPayment.PaidAt.UTC(), post.InitialPayment.Method, direction,
 		); err != nil {
 			return nil, err
 		}
@@ -658,9 +729,11 @@ func (s *PostgresStore) DeleteDraft(ctx context.Context, id uuid.UUID, actor str
 		title, categoryID, enteredAmount sql.NullString
 		uploaderSubject                  string
 		createdAt, updatedAt             time.Time
+		entryType, sourceType            string
+		sourceID                         uuid.NullUUID
 	)
-	err = tx.QueryRowContext(ctx, `SELECT title, category_id::text, entered_amount::text, uploader_subject, created_at, updated_at FROM expenses.expenses WHERE org_id=$1 AND id=$2 AND record_status='draft' AND type='out' FOR UPDATE`, orgID, id).Scan(
-		&title, &categoryID, &enteredAmount, &uploaderSubject, &createdAt, &updatedAt,
+	err = tx.QueryRowContext(ctx, `SELECT title, category_id::text, entered_amount::text, uploader_subject, created_at, updated_at, type, COALESCE(source_type,''), source_id FROM expenses.expenses WHERE org_id=$1 AND id=$2 AND record_status='draft' AND (type='out' OR (type='in' AND source_type='asset_disposal')) FOR UPDATE`, orgID, id).Scan(
+		&title, &categoryID, &enteredAmount, &uploaderSubject, &createdAt, &updatedAt, &entryType, &sourceType, &sourceID,
 	)
 	if err == sql.ErrNoRows {
 		return nil, ErrExpenseNotFound
@@ -698,7 +771,14 @@ func (s *PostgresStore) DeleteDraft(ctx context.Context, id uuid.UUID, actor str
 	); err != nil {
 		return nil, err
 	}
-	if _, err := tx.ExecContext(ctx, `DELETE FROM expenses.expenses WHERE org_id=$1 AND id=$2 AND record_status='draft' AND type='out'`, orgID, id); err != nil {
+	// A deleted asset-sale draft leaves a tombstone, so a replayed disposal event for the
+	// same asset cannot create the draft again (the unique disposal key no longer guards it).
+	if sourceType == "asset_disposal" && sourceID.Valid {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO expenses.asset_disposal_tombstones(org_id, source_id, deleted_by) VALUES($1, $2, $3) ON CONFLICT (org_id, source_id) DO NOTHING`, orgID, sourceID.UUID, actor); err != nil {
+			return nil, err
+		}
+	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM expenses.expenses WHERE org_id=$1 AND id=$2 AND record_status='draft' AND (type='out' OR (type='in' AND source_type='asset_disposal'))`, orgID, id); err != nil {
 		return nil, err
 	}
 	if err := tx.Commit(); err != nil {

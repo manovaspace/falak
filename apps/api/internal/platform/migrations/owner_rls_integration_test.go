@@ -651,6 +651,11 @@ func TestMigrationsAfter57RunAsNonSuperuserOwnerWithoutBypassRLS(t *testing.T) {
 		"assets.asset_revisions",
 		"assets.asset_counts",
 		"assets.asset_count_lines",
+		"assets.processed_events",
+		"assets.voided_bill_lines",
+		"assets.asset_drafts",
+		"assets.links",
+		"assets.code_counters",
 		"notifications.notifications",
 		"expenses.receive_allocations",
 		"expenses.processed_events",
@@ -661,6 +666,10 @@ func TestMigrationsAfter57RunAsNonSuperuserOwnerWithoutBypassRLS(t *testing.T) {
 		"expenses.unbilled_receipt_lines",
 		"expenses.voided_receipts",
 		"expenses.receipt_links",
+		"expenses.asset_disposal_tombstones",
+		"people.payslips",
+		"people.payslip_lines",
+		"people.payslip_revisions",
 	} {
 		var rlsEnabled, rlsForced bool
 		if err := verifyTx.QueryRowContext(ctx, `

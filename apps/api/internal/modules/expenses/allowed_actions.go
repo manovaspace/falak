@@ -508,9 +508,13 @@ func computeDraftAllowedActionsWithEval(e *actionEvaluator, draft ExpenseDraft) 
 	if !canWrite {
 		return actions
 	}
-	actions = append(actions, ActionEdit)
-	if draft.AttachmentCount < MaxAttachmentsPerOwner && e.categoryAllowsAttachment(draft.CategoryID) {
-		actions = append(actions, ActionAttach)
+	// An asset-sale draft is edited and attached to by no route (PUT and the
+	// attachment routes answer 404); it can only be posted or deleted.
+	if draft.Type != EntryTypeIn {
+		actions = append(actions, ActionEdit)
+		if draft.AttachmentCount < MaxAttachmentsPerOwner && e.categoryAllowsAttachment(draft.CategoryID) {
+			actions = append(actions, ActionAttach)
+		}
 	}
 	if draftCanPost(e, draft) {
 		actions = append(actions, ActionPost)

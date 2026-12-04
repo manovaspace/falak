@@ -1073,6 +1073,25 @@ EXISTS`, which deletes every row they hold and has no guard. It then drops the
 `invoice_later` check and the `invoice_later` and `supplier_party_id` columns. Run Down only
 before any receive-first record or link exists.
 
+## 00095 asset bill lines
+
+`00095_asset_bill_lines.sql` adds the tables that turn bill lines into draft assets (falak#624):
+`assets.asset_drafts` (one row per unit or group, deterministic ids from `refs.AssetDraftID`),
+`assets.links` (acquisition, repair and improvement references to bill lines, with unlink
+tombstones), `assets.voided_bill_lines`, `assets.processed_events` (the inbox for the assets
+schema) and `assets.code_counters` (server-assigned `AST-NNNN` codes). Each table carries a
+composite tenant key, forced RLS and the runtime grants. It adds the asset and bill-line columns
+to expenses (`register_as_asset`, `asset_split`, `asset_id`), the `asset_disposal` source type
+on drafts, and a unique index that allows one disposal draft per asset. It changes no existing
+row.
+
+It applies after `00094_receive_first.sql` and touches none of its tables, so `down` by one step
+rolls back only this migration while 00094 stays applied.
+
+Down refuses to run while any draft, link, improvement, asset-line or asset-disposal draft row
+exists, or while an event kind added here is in use. It lifts FORCE RLS on the new tables for the
+owner's read and restores it afterwards. It works as the non-superuser owner.
+
 ## Earlier migrations
 
 New schema changes add a file; they never change what an applied migration

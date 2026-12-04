@@ -82,6 +82,8 @@ type SiteScopeFilter struct {
 
 // DraftListFilter narrows the open expense drafts returned to a caller.
 type DraftListFilter struct {
+	// EntryType is out (bill drafts, the default) or in (asset-sale drafts).
+	EntryType  string
 	AuthorOnly bool
 	Author     string
 	StaleOnly  bool
@@ -372,6 +374,8 @@ type Store interface {
 
 	ListDrafts(ctx context.Context, filter DraftListFilter) ([]ExpenseDraft, int, error)
 	Draft(ctx context.Context, id string) (ExpenseDraft, *string, error)
+	// DraftOrAssetSale loads a bill draft or an asset-sale draft; Draft loads bill drafts only.
+	DraftOrAssetSale(ctx context.Context, id string) (ExpenseDraft, *string, error)
 	InsertDraft(ctx context.Context, insert DraftInsert) error
 	UpdateDraft(ctx context.Context, update DraftUpdate) (*string, error)
 	PostDraft(ctx context.Context, post DraftPost) (*string, error)

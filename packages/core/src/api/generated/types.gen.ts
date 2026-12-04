@@ -774,6 +774,18 @@ export type ExpenseLine = {
      * Bill-first receive allocations of this line (ADR-082). Needs item_id and an out entry; the status fields are read-only.
      */
     receive_allocations?: Array<ReceiveAllocation>;
+    /**
+     * Draft assets from this line (manovaspace/falak#624)
+     */
+    register_as_asset?: boolean;
+    /**
+     * per_unit drafts one asset per unit; group drafts one asset for the whole line
+     */
+    asset_split?: 'per_unit' | 'group';
+    /**
+     * Asset this line improves
+     */
+    asset_id?: string | null;
 };
 
 export type ReceiveAllocation = {
@@ -1054,6 +1066,18 @@ export type ExpenseLineInput = {
     extras?: {
         [key: string]: unknown;
     };
+    /**
+     * Draft assets from this line (manovaspace/falak#624)
+     */
+    register_as_asset?: boolean;
+    /**
+     * per_unit drafts one asset per unit; group drafts one asset for the whole line
+     */
+    asset_split?: 'per_unit' | 'group';
+    /**
+     * Asset this line improves or repairs
+     */
+    asset_id?: string | null;
 };
 
 export type RecordExpensePaymentInput = {
@@ -1352,6 +1376,10 @@ export type ExpenseRevisionPage = {
 
 export type ExpenseDraft = {
     id: string;
+    /**
+     * out is a bill draft; in is an asset-sale draft.
+     */
+    type: 'out' | 'in';
     record_status: 'draft';
     title?: string | null;
     category_id: string | null;
@@ -3191,6 +3219,84 @@ export type AssetStatusInput = {
     disposal_kind?: AssetDisposalKind;
     expected_version?: number;
     note?: string;
+    /**
+     * Sale price in rials as a decimal string; only with disposal_kind sale. Nothing is posted; finance gets a draft in entry.
+     */
+    sale_amount_minor_units?: string | null;
+    /**
+     * Buyer for a priced sale
+     */
+    buyer_party_id?: string | null;
+};
+
+export type AssetDraft = {
+    id: string;
+    source_expense_id: string;
+    source_line_id: string;
+    unit_index: number;
+    site_id: string;
+    description: string;
+    quantity: number;
+    split: 'per_unit' | 'group';
+    /**
+     * Absent when the caller may not see cost
+     */
+    cost_minor_units?: number | null;
+    cost_masked: boolean;
+    currency_code: string;
+    acquired_on: string;
+    seller_party_id?: string | null;
+    status: 'open' | 'completed' | 'dismissed' | 'unlinked';
+    asset_id?: string | null;
+    version: number;
+    created_at: string;
+};
+
+export type AssetLink = {
+    id: string;
+    asset_id: string;
+    relation: 'acquired_from' | 'repairs' | 'improves';
+    remote_expense_id: string;
+    remote_line_id: string;
+    /**
+     * Absent when the caller may not see cost
+     */
+    amount_minor_units?: number | null;
+    cost_masked: boolean;
+    currency_code?: string | null;
+    occurred_on: string;
+    party_id?: string | null;
+    /**
+     * Set on repairs made while the warranty ran
+     */
+    warranty_covered: boolean;
+    created_at: string;
+    unlinked_at?: string | null;
+    unlinked_reason?: string | null;
+};
+
+export type AssetReminder = {
+    asset_id: string;
+    code: string;
+    name: string;
+    site_id: string;
+    kind: 'warranty' | 'service';
+    due_on: string;
+    days_left: number;
+};
+
+/**
+ * The server assigns the asset code. Cost, site and acquisition date come from the draft.
+ */
+export type CompleteAssetDraftInput = {
+    class_id: string;
+    name?: string | null;
+    brand?: string | null;
+    model?: string | null;
+    serial?: string | null;
+    location_label?: string | null;
+    custodian_party_id?: string | null;
+    warranty_until?: string | null;
 };
 
 export type AssetEvent = {
@@ -4259,6 +4365,18 @@ export type ExpenseLineWritable = {
      * Bill-first receive allocations of this line (ADR-082). Needs item_id and an out entry; the status fields are read-only.
      */
     receive_allocations?: Array<ReceiveAllocationWritable>;
+    /**
+     * Draft assets from this line (manovaspace/falak#624)
+     */
+    register_as_asset?: boolean;
+    /**
+     * per_unit drafts one asset per unit; group drafts one asset for the whole line
+     */
+    asset_split?: 'per_unit' | 'group';
+    /**
+     * Asset this line improves
+     */
+    asset_id?: string | null;
 };
 
 export type ReceiveAllocationWritable = {
@@ -4356,6 +4474,10 @@ export type EntryWritable = {
 
 export type ExpenseDraftWritable = {
     id: string;
+    /**
+     * out is a bill draft; in is an asset-sale draft.
+     */
+    type: 'out' | 'in';
     record_status: 'draft';
     title?: string | null;
     category_id: string | null;
@@ -9466,6 +9588,10 @@ export type ListExpenseDraftsData = {
          * When true, return only drafts older than 30 days.
          */
         stale?: boolean;
+        /**
+         * `out` (the default) lists bill drafts only. `in` lists asset-sale drafts only (drafts of a disposal that a person may confirm). Any other value is refused.
+         */
+        type?: 'out' | 'in';
     };
     url: '/api/v1/expenses/drafts';
 };
@@ -9880,9 +10006,9 @@ export type PostExpenseDraftError = PostExpenseDraftErrors[keyof PostExpenseDraf
 
 export type PostExpenseDraftResponses = {
     /**
-     * Expense posted from draft.
+     * Expense posted from draft. An asset-sale draft answers the posted in entry.
      */
-    200: Expense;
+    200: Expense | Entry;
 };
 
 export type PostExpenseDraftResponse = PostExpenseDraftResponses[keyof PostExpenseDraftResponses];
@@ -15656,6 +15782,43 @@ export type ChangeAssetStatusResponses = {
 
 export type ChangeAssetStatusResponse = ChangeAssetStatusResponses[keyof ChangeAssetStatusResponses];
 
+export type ListAssetLinksData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/assets/{id}/links';
+};
+
+export type ListAssetLinksErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type ListAssetLinksError = ListAssetLinksErrors[keyof ListAssetLinksErrors];
+
+export type ListAssetLinksResponses = {
+    /**
+     * Links, oldest first.
+     */
+    200: {
+        items: Array<AssetLink>;
+    };
+};
+
+export type ListAssetLinksResponse = ListAssetLinksResponses[keyof ListAssetLinksResponses];
+
 export type ListAssetEventsData = {
     body?: never;
     path: {
@@ -15725,6 +15888,156 @@ export type ListAssetRevisionsResponses = {
 };
 
 export type ListAssetRevisionsResponse = ListAssetRevisionsResponses[keyof ListAssetRevisionsResponses];
+
+export type ListAssetDraftsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/assets/drafts';
+};
+
+export type ListAssetDraftsErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type ListAssetDraftsError = ListAssetDraftsErrors[keyof ListAssetDraftsErrors];
+
+export type ListAssetDraftsResponses = {
+    /**
+     * Open drafts, one per unit or per group.
+     */
+    200: {
+        items: Array<AssetDraft>;
+    };
+};
+
+export type ListAssetDraftsResponse = ListAssetDraftsResponses[keyof ListAssetDraftsResponses];
+
+export type CompleteAssetDraftData = {
+    body: CompleteAssetDraftInput;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/assets/drafts/{id}/complete';
+};
+
+export type CompleteAssetDraftErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    409: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type CompleteAssetDraftError = CompleteAssetDraftErrors[keyof CompleteAssetDraftErrors];
+
+export type CompleteAssetDraftResponses = {
+    /**
+     * The new asset.
+     */
+    200: Asset;
+};
+
+export type CompleteAssetDraftResponse = CompleteAssetDraftResponses[keyof CompleteAssetDraftResponses];
+
+export type DismissAssetDraftData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/assets/drafts/{id}/dismiss';
+};
+
+export type DismissAssetDraftErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    409: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type DismissAssetDraftError = DismissAssetDraftErrors[keyof DismissAssetDraftErrors];
+
+export type DismissAssetDraftResponses = {
+    /**
+     * The dismissed draft.
+     */
+    200: AssetDraft;
+};
+
+export type DismissAssetDraftResponse = DismissAssetDraftResponses[keyof DismissAssetDraftResponses];
+
+export type ListAssetRemindersData = {
+    body?: never;
+    path?: never;
+    query?: {
+        within_days?: number;
+    };
+    url: '/api/v1/assets/reminders';
+};
+
+export type ListAssetRemindersErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type ListAssetRemindersError = ListAssetRemindersErrors[keyof ListAssetRemindersErrors];
+
+export type ListAssetRemindersResponses = {
+    /**
+     * Reminders, soonest first.
+     */
+    200: {
+        items: Array<AssetReminder>;
+    };
+};
+
+export type ListAssetRemindersResponse = ListAssetRemindersResponses[keyof ListAssetRemindersResponses];
 
 export type ListAssetCountsData = {
     body?: never;

@@ -1257,6 +1257,106 @@
         ],
         "type": "string"
       },
+      "AssetDraft": {
+        "properties": {
+          "acquired_on": {
+            "format": "date",
+            "type": "string"
+          },
+          "asset_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "cost_masked": {
+            "type": "boolean"
+          },
+          "cost_minor_units": {
+            "description": "Absent when the caller may not see cost",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "currency_code": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "quantity": {
+            "type": "integer"
+          },
+          "seller_party_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "site_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "source_expense_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "source_line_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "split": {
+            "enum": [
+              "per_unit",
+              "group"
+            ],
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "open",
+              "completed",
+              "dismissed",
+              "unlinked"
+            ],
+            "type": "string"
+          },
+          "unit_index": {
+            "type": "integer"
+          },
+          "version": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "source_expense_id",
+          "source_line_id",
+          "unit_index",
+          "site_id",
+          "description",
+          "quantity",
+          "split",
+          "cost_masked",
+          "currency_code",
+          "acquired_on",
+          "status",
+          "version",
+          "created_at"
+        ],
+        "type": "object"
+      },
       "AssetEvent": {
         "properties": {
           "actor_subject": {
@@ -1336,6 +1436,94 @@
           "kind",
           "occurred_at",
           "actor_subject"
+        ],
+        "type": "object"
+      },
+      "AssetLink": {
+        "properties": {
+          "amount_minor_units": {
+            "description": "Absent when the caller may not see cost",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "asset_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "cost_masked": {
+            "type": "boolean"
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "currency_code": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "occurred_on": {
+            "format": "date",
+            "type": "string"
+          },
+          "party_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "relation": {
+            "enum": [
+              "acquired_from",
+              "repairs",
+              "improves"
+            ],
+            "type": "string"
+          },
+          "remote_expense_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "remote_line_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "unlinked_at": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "unlinked_reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "warranty_covered": {
+            "description": "Set on repairs made while the warranty ran",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "asset_id",
+          "relation",
+          "remote_expense_id",
+          "remote_line_id",
+          "cost_masked",
+          "occurred_on",
+          "warranty_covered",
+          "created_at"
         ],
         "type": "object"
       },
@@ -1480,6 +1668,48 @@
         },
         "type": "object"
       },
+      "AssetReminder": {
+        "properties": {
+          "asset_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "code": {
+            "type": "string"
+          },
+          "days_left": {
+            "type": "integer"
+          },
+          "due_on": {
+            "format": "date",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "warranty",
+              "service"
+            ],
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "site_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "asset_id",
+          "code",
+          "name",
+          "site_id",
+          "kind",
+          "due_on",
+          "days_left"
+        ],
+        "type": "object"
+      },
       "AssetRevision": {
         "properties": {
           "action": {
@@ -1561,6 +1791,14 @@
       },
       "AssetStatusInput": {
         "properties": {
+          "buyer_party_id": {
+            "description": "Buyer for a priced sale",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "disposal_kind": {
             "$ref": "#/components/schemas/AssetDisposalKind"
           },
@@ -1571,6 +1809,13 @@
           "note": {
             "maxLength": 1000,
             "type": "string"
+          },
+          "sale_amount_minor_units": {
+            "description": "Sale price in rials as a decimal string; only with disposal_kind sale. Nothing is posted; finance gets a draft in entry.",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "to_status": {
             "$ref": "#/components/schemas/AssetStatus"
@@ -3318,6 +3563,68 @@
           "other"
         ],
         "type": "string"
+      },
+      "CompleteAssetDraftInput": {
+        "description": "The server assigns the asset code. Cost, site and acquisition date come from the draft.",
+        "properties": {
+          "brand": {
+            "maxLength": 120,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "class_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "custodian_party_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "location_label": {
+            "maxLength": 200,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "model": {
+            "maxLength": 120,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "maxLength": 200,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "serial": {
+            "maxLength": 120,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "warranty_until": {
+            "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "class_id"
+        ],
+        "type": "object"
       },
       "CoreFieldMode": {
         "enum": [
@@ -6906,6 +7213,14 @@
               "null"
             ]
           },
+          "type": {
+            "description": "out is a bill draft; in is an asset-sale draft.",
+            "enum": [
+              "out",
+              "in"
+            ],
+            "type": "string"
+          },
           "updated_at": {
             "format": "date-time",
             "type": "string"
@@ -6919,6 +7234,7 @@
         },
         "required": [
           "id",
+          "type",
           "record_status",
           "category_id",
           "category_name_fa",
@@ -7281,6 +7597,24 @@
             },
             "type": "array"
           },
+          "asset_id": {
+            "description": "Asset this line improves",
+            "format": "uuid",
+            "once linked": null,
+            "repairs or acquires against": null,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "asset_split": {
+            "description": "per_unit drafts one asset per unit; group drafts one asset for the whole line",
+            "enum": [
+              "per_unit",
+              "group"
+            ],
+            "type": "string"
+          },
           "category_id": {
             "description": "Optional line-level category overriding the entry category",
             "format": "uuid",
@@ -7324,6 +7658,10 @@
             },
             "type": "array"
           },
+          "register_as_asset": {
+            "description": "Draft assets from this line (manovaspace/falak#624)",
+            "type": "boolean"
+          },
           "site_id": {
             "description": "Optional line-level site override",
             "format": "uuid",
@@ -7353,6 +7691,22 @@
       },
       "ExpenseLineInput": {
         "properties": {
+          "asset_id": {
+            "description": "Asset this line improves or repairs",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "asset_split": {
+            "description": "per_unit drafts one asset per unit; group drafts one asset for the whole line",
+            "enum": [
+              "per_unit",
+              "group"
+            ],
+            "type": "string"
+          },
           "description": {
             "maxLength": 500,
             "type": "string"
@@ -7372,6 +7726,10 @@
           "quantity": {
             "minimum": 0,
             "type": "number"
+          },
+          "register_as_asset": {
+            "description": "Draft assets from this line (manovaspace/falak#624)",
+            "type": "boolean"
           },
           "total_price": {
             "minimum": 0,
@@ -16503,6 +16861,198 @@
         "summary": "Record or replace the result for one asset in an open count (requires assets.counts.manage on the count's site)"
       }
     },
+    "/api/v1/assets/drafts": {
+      "get": {
+        "operationId": "listAssetDrafts",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "items": {
+                      "items": {
+                        "$ref": "#/components/schemas/AssetDraft"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "items"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Open drafts, one per unit or per group."
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Insufficient permission"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "List open asset drafts from bill lines, scoped to the sites the caller may see (requires assets.read)"
+      }
+    },
+    "/api/v1/assets/drafts/{id}/complete": {
+      "parameters": [
+        {
+          "in": "path",
+          "name": "id",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "type": "string"
+          }
+        }
+      ],
+      "post": {
+        "operationId": "completeAssetDraft",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CompleteAssetDraftInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Asset"
+                }
+              }
+            },
+            "description": "The new asset."
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "class_id missing or invalid",
+            "or a date or custodian is malformed": null
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Insufficient permission for the draft site"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Draft or class not found"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Draft is no longer open"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Turn an open draft into an asset; the server assigns the code (requires assets.write on the draft site)"
+      }
+    },
+    "/api/v1/assets/drafts/{id}/dismiss": {
+      "parameters": [
+        {
+          "in": "path",
+          "name": "id",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "type": "string"
+          }
+        }
+      ],
+      "post": {
+        "operationId": "dismissAssetDraft",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssetDraft"
+                }
+              }
+            },
+            "description": "The dismissed draft."
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Insufficient permission for the draft site"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Draft not found"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Draft is no longer open"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Dismiss an open draft so it is not turned into an asset (requires assets.write on the draft site)"
+      }
+    },
+    "/api/v1/assets/reminders": {
+      "get": {
+        "operationId": "listAssetReminders",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "within_days",
+            "required": false,
+            "schema": {
+              "default": 30,
+              "maximum": 365,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "items": {
+                      "items": {
+                        "$ref": "#/components/schemas/AssetReminder"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "items"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Reminders, soonest first."
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "within_days outside 1 to 365"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Insufficient permission"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Warranty ends and service dates inside the horizon, scoped to the caller's sites (requires assets.read)"
+      }
+    },
     "/api/v1/assets/{id}": {
       "get": {
         "operationId": "getAsset",
@@ -16618,6 +17168,57 @@
           }
         },
         "summary": "Read the append-only history of an asset, newest first (requires assets.history.read)"
+      },
+      "parameters": [
+        {
+          "in": "path",
+          "name": "id",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "type": "string"
+          }
+        }
+      ]
+    },
+    "/api/v1/assets/{id}/links": {
+      "get": {
+        "operationId": "listAssetLinks",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "items": {
+                      "items": {
+                        "$ref": "#/components/schemas/AssetLink"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "items"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Links, oldest first."
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Insufficient permission for the asset site"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Asset not found"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Bill lines linked to an asset (acquisition, repairs, improvements), including unlinked tombstones (requires assets.read on the asset site)"
       },
       "parameters": [
         {
@@ -21324,6 +21925,19 @@
             "schema": {
               "type": "boolean"
             }
+          },
+          {
+            "description": "`out` (the default) lists bill drafts only. `in` lists asset-sale drafts only (drafts of a disposal that a person may confirm). Any other value is refused.",
+            "in": "query",
+            "name": "type",
+            "schema": {
+              "default": "out",
+              "enum": [
+                "out",
+                "in"
+              ],
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -21339,7 +21953,7 @@
           },
           "400": {
             "$ref": "#/components/responses/ApiError",
-            "description": "Invalid pagination"
+            "description": "Invalid pagination or type is not out or in"
           },
           "default": {
             "$ref": "#/components/responses/ApiError"
@@ -21421,7 +22035,7 @@
             "$ref": "#/components/responses/ApiError"
           }
         },
-        "summary": "Delete an expense draft (author or manager); deletion is audited"
+        "summary": "Delete an expense draft or asset-sale draft (author or manager); deletion is audited and a deleted asset-sale draft is not recreated by a replayed disposal"
       },
       "get": {
         "operationId": "getExpenseDraft",
@@ -21448,7 +22062,7 @@
             "$ref": "#/components/responses/ApiError"
           }
         },
-        "summary": "Fetch one expense draft (author or holder of finance.entries.read)"
+        "summary": "Fetch one expense draft or asset-sale draft (author or holder of finance.entries.read)"
       },
       "parameters": [
         {
@@ -21505,7 +22119,7 @@
             "$ref": "#/components/responses/ApiError"
           }
         },
-        "summary": "Update an expense draft with partial data or attachment replacement (author or manager)"
+        "summary": "Update an expense draft with partial data or attachment replacement (author or manager; an asset-sale draft answers 404)"
       }
     },
     "/api/v1/expenses/drafts/{id}/attachments": {
@@ -21779,11 +22393,18 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Expense"
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/Expense"
+                    },
+                    {
+                      "$ref": "#/components/schemas/Entry"
+                    }
+                  ]
                 }
               }
             },
-            "description": "Expense posted from draft."
+            "description": "Expense posted from draft. An asset-sale draft answers the posted in entry."
           },
           "400": {
             "$ref": "#/components/responses/ApiError",
@@ -21805,7 +22426,7 @@
             "$ref": "#/components/responses/ApiError"
           }
         },
-        "summary": "Validate full posted expense rules and post an open draft"
+        "summary": "Validate full posted expense rules and post an open draft; an asset-sale draft posts as an in entry with the category rules of an asset sale and never registers an asset"
       }
     },
     "/api/v1/expenses/export.csv": {

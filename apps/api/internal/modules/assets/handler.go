@@ -23,7 +23,10 @@ type Handler struct {
 	// Counts opens discrepancies when a count closes and reads them back. nil
 	// leaves the discrepancy link empty.
 	Counts CountDiscrepancies
-	Auth   identity.Authenticator
+	// Bill is the bill-driven store: drafts, links, reminders and disposal with a
+	// sale. nil answers 503 on those routes.
+	Bill BillStore
+	Auth identity.Authenticator
 }
 
 // RegisterRoutes mounts /assets routes on api (/api/v1).
@@ -40,12 +43,18 @@ func (h Handler) RegisterRoutes(api fiber.Router) {
 	g.Post("/counts/:id/lines", h.Auth.MiddlewareAnyScopedAcrossSites(nil, identity.PermAssetsCountsManage), h.recordLine)
 	g.Post("/counts/:id/close", h.Auth.MiddlewareAnyScopedAcrossSites(nil, identity.PermAssetsCountsManage), h.closeCount)
 
+	g.Get("/drafts", h.Auth.MiddlewareAnyScopedAcrossSites(assetQueryScopes, identity.PermAssetsRead), h.listDrafts)
+	g.Post("/drafts/:id/complete", h.Auth.MiddlewareAnyScopedAcrossSites(nil, identity.PermAssetsWrite), h.completeDraft)
+	g.Post("/drafts/:id/dismiss", h.Auth.MiddlewareAnyScopedAcrossSites(nil, identity.PermAssetsWrite), h.dismissDraft)
+	g.Get("/reminders", h.Auth.MiddlewareAnyScopedAcrossSites(assetQueryScopes, identity.PermAssetsRead), h.listReminders)
+
 	g.Get("", h.Auth.MiddlewareAnyScopedAcrossSites(assetQueryScopes, identity.PermAssetsRead), h.listAssets)
 	g.Post("", h.Auth.MiddlewareAnyScopedAcrossSites(nil, identity.PermAssetsWrite), h.createAsset)
 	g.Get("/:id", h.Auth.MiddlewareAnyScopedAcrossSites(nil, identity.PermAssetsRead), h.getAsset)
 	g.Patch("/:id", h.Auth.MiddlewareAnyScopedAcrossSites(nil, identity.PermAssetsWrite), h.updateAsset)
 	g.Post("/:id/move", h.Auth.MiddlewareAnyScopedAcrossSites(nil, identity.PermAssetsMove), h.moveAsset)
 	g.Post("/:id/status", h.Auth.MiddlewareAnyScopedAcrossSites(nil, identity.PermAssetsWrite, identity.PermAssetsDispose), h.changeStatus)
+	g.Get("/:id/links", h.Auth.MiddlewareAnyScopedAcrossSites(nil, identity.PermAssetsRead), h.listLinks)
 	g.Get("/:id/events", h.Auth.MiddlewareAnyScopedAcrossSites(nil, identity.PermAssetsHistoryRead), h.listEvents)
 	g.Get("/:id/revisions", h.Auth.MiddlewareAnyScopedAcrossSites(nil, identity.PermAssetsHistoryRead), h.listRevisions)
 }
@@ -749,6 +758,10 @@ type statusRequest struct {
 	DisposalKind    *string `json:"disposal_kind"`
 	Note            *string `json:"note"`
 	ExpectedVersion *int    `json:"expected_version"`
+	// SaleAmountMinorUnits and BuyerPartyID describe a sale (disposal kind sale).
+	// A priced sale asks finance for a draft in entry; nothing is posted here.
+	SaleAmountMinorUnits *string `json:"sale_amount_minor_units"`
+	BuyerPartyID         *string `json:"buyer_party_id"`
 }
 
 func (h Handler) changeStatus(c fiber.Ctx) error {
@@ -786,7 +799,7 @@ func (h Handler) changeStatus(c fiber.Ctx) error {
 	if err := requireSitePermission(c, current.SiteID, perm); err != nil {
 		return err
 	}
-	updated, err := h.Store.UpdateAsset(c.Context(), id, Mutation{
+	mutation := Mutation{
 		Actor:           identity.Subject(c),
 		Note:            req.Note,
 		ExpectedVersion: req.ExpectedVersion,
@@ -805,9 +818,22 @@ func (h Handler) changeStatus(c fiber.Ctx) error {
 			}
 			return nil
 		},
-	})
-	if err != nil {
-		return assetError(err)
+	}
+	var updated Asset
+	if to == StatusDisposed && h.Bill != nil {
+		sale, err := h.disposalSale(c, req, disposal)
+		if err != nil {
+			return err
+		}
+		updated, err = h.Bill.DisposeAsset(c.Context(), id, mutation, sale)
+		if err != nil {
+			return assetError(err)
+		}
+	} else {
+		updated, err = h.Store.UpdateAsset(c.Context(), id, mutation)
+		if err != nil {
+			return assetError(err)
+		}
 	}
 	maskAsset(c, &updated)
 	return c.JSON(updated)

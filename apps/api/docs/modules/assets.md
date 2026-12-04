@@ -125,3 +125,31 @@ section 7 in the design doc.
 - `unexpected` lines are not corrected automatically; a move across sites needs
   `assets.move` on both sites, which the resolve call does not check.
 - Counts list is capped at 200 rows, newest first, with no paging yet.
+
+## Draft assets from bill lines (`00095_asset_bill_lines.sql`, falak#624)
+
+A bill line with `register_as_asset` set produces draft assets when it is posted: one per unit
+(`per_unit`) or one for the whole line (`group`). Replay and redelivery are idempotent because
+draft ids are deterministic. Drafts are listed at `GET /assets/drafts`, completed at
+`POST /assets/drafts/:id/complete` (the server assigns the code and the class is required) and
+dismissed at `POST /assets/drafts/:id/dismiss`.
+
+- Voiding the bill before it is posted leaves the drafts `unlinked`. Voiding it after posting
+  unlinks the drafts and their links, and keeps any completed asset in place.
+- Repairs and improvements are links to bill lines. The asset cost is recomputed from its
+  acquisition and improvement links, never incremented, so a correction does not double count.
+  Repairs under warranty are flagged with `warranty_covered` on the link.
+- Assets never post money. Disposal with a sale price (`sale_amount_minor_units`,
+  `buyer_party_id`) publishes `assets.asset.disposed`; finance then creates one draft `in`
+  entry that a person must confirm. Scrap or any other kind refuses a price.
+- Warranty and service reminders are at `GET /assets/reminders?within_days=N`.
+- Routes check `assets.*` permissions and the site scope of each asset or draft. Cross-module
+  access goes through the expenses `AssetPort` and the event bus only.
+- Consumers: the asset-line consumers for `finance.asset_line.posted` and
+  `finance.asset_line.voided` run in `cmd/all` and `cmd/expenses` (not `cmd/identity` or
+  `cmd/inventory`). They write only assets tables, on the existing `finance` stream, and share
+  one durable per subject in both modes, as the finance receive consumers do. The demo's
+  `cmd/all` runs inproc, so on the demo `cmd/expenses` is the consumer. Finance (the
+  `cmd/all` and `cmd/expenses` modes) subscribes to `assets.asset.disposed` on the `assets`
+  stream. The `assets` stream is new; `Subscribe` creates it. A subscribe failure stops
+  start-up, and the inproc transport starts without these consumers.

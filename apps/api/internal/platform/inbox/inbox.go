@@ -23,6 +23,7 @@ import (
 const (
 	SchemaInventory = "inventory"
 	SchemaExpenses  = "expenses"
+	SchemaAssets    = "assets"
 )
 
 // ErrOrgRequired is returned when the envelope carries no valid metadata.org_id.
@@ -37,7 +38,7 @@ var ErrUnknownSchema = errors.New("inbox: unknown schema")
 // roll back. The organization is set on the transaction so the row-level policy
 // admits the insert.
 func Claim(ctx context.Context, tx *sql.Tx, schema string, env messagebus.Envelope) (bool, error) {
-	if schema != SchemaInventory && schema != SchemaExpenses {
+	if schema != SchemaInventory && schema != SchemaExpenses && schema != SchemaAssets {
 		return false, fmt.Errorf("%w: %q", ErrUnknownSchema, schema)
 	}
 	orgID, err := uuid.Parse(env.Metadata["org_id"])

@@ -53,6 +53,9 @@ type RouteDependencies struct {
 	// ReceivePort answers the read-only inventory check of bill-first receive
 	// allocations (ADR-082). nil answers module_not_enabled.
 	ReceivePort expenses.ReceivePort
+	// AssetPort answers the read-only assets lookup of bill asset lines
+	// (manovaspace/falak#624). nil answers module_not_enabled.
+	AssetPort   expenses.AssetPort
 	ObjectStore storage.ObjectStore
 	// Branding is tenant display name, palette and images. nil is kept for the
 	// route-table check; its handlers answer 503 if a request reaches them.
@@ -399,6 +402,7 @@ func RegisterExpenses(app *fiber.App, dependencies RouteDependencies) {
 		Store: dependencies.ExpenseStore, Storage: dependencies.ObjectStore,
 		Items:     itemPort{store: dependencies.InventoryStore},
 		Receive:   dependencies.ReceivePort,
+		Assets:    dependencies.AssetPort,
 		Sites:     sites,
 		Parties:   partyReader,
 		Describer: dependencies.Describer,
@@ -796,7 +800,11 @@ func RegisterAssets(app *fiber.App, dependencies RouteDependencies) {
 		parties = assetsPartyPort{store: dependencies.PartyStore}
 	}
 	v1 := app.Group("/api/v1")
-	assets.Handler{Store: dependencies.AssetStore, Sites: sites, Parties: parties, Counts: dependencies.AssetCounts, Auth: dependencies.Authenticator}.RegisterRoutes(v1)
+	var bill assets.BillStore
+	if b, ok := dependencies.AssetStore.(assets.BillStore); ok {
+		bill = b
+	}
+	assets.Handler{Store: dependencies.AssetStore, Sites: sites, Parties: parties, Counts: dependencies.AssetCounts, Bill: bill, Auth: dependencies.Authenticator}.RegisterRoutes(v1)
 }
 
 type assetsSitePort struct{ port structure.Port }

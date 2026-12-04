@@ -591,3 +591,48 @@ Inventory's side (receive batches, `inventory.links`, the inbox and the outcome 
 - **Bill void.** Voiding a bill (`VoidEntry`, `VoidExpense`) releases its active links with `unlinked_reason = bill_voided` in the same transaction; the receipts return to the unbilled list.
 - **Line replacement.** Replacing a bill's lines answers 409 `expense_receive_linked` while any receive allocation or active receipt link exists. Released links keep their rows; `receipt_links.line_id` has no foreign key to `expense_lines`, so the replacement can delete and re-insert lines.
 - **Tables.** `unbilled_receipts`, `unbilled_receipt_lines`, `voided_receipts` and `receipt_links`, all forced under RLS. The active-link partial unique index is `receipt_links_active_key`.
+
+## Asset lines and disposal drafts (`00095_asset_bill_lines.sql`, falak#624)
+
+Expense lines accept `register_as_asset`, `asset_split` (`per_unit` or `group`) and `asset_id`.
+A line that omits `register_as_asset` takes the default: it registers only for an out bill, an
+assets-nature category, a site, a whole quantity from 1 to 200 and an enabled assets module.
+Otherwise it is saved with `register_as_asset=false`, so the default never refuses a bill. An
+explicit `register_as_asset=true` or an `asset_id` is checked strictly and refused with 400 or 403.
+Drafts refuse explicit asset flags on save (400) and decide the default when they are posted.
+Creating a bill through `POST /expenses` runs the same checks and events as `POST /entries`.
+Asset flags are immutable after the bill is posted, so an edit that replaces lines of such a bill
+returns 409 (`invalid_request`, "the lines of a bill with asset lines cannot be replaced"), and an edit
+that sets asset flags returns 400. A line may also link receipts (receive-first) or carry receive
+allocations; a void releases all of them in its transaction: the receipt links with reason
+`bill_voided`, the allocations as unlinked, and one `finance.asset_line.voided`. A replacement is
+refused while any receive allocation or active receipt link exists (`expense_receive_linked`), and
+while any line registers an asset. Posting emits `finance.asset_line.posted`, voiding emits `finance.asset_line.voided`, both
+through the outbox.
+
+A disposal event from assets (`assets.asset.disposed`) creates one draft `in` entry with
+`source_type = asset_disposal`, only for a sale with a positive price. The draft category is the
+first active expense category with nature `assets`, or none. The unique index
+`expenses_asset_disposal_draft_key` allows one such draft per asset.
+
+Routes for an asset-sale draft (`type` is `in` in the draft body):
+
+- `GET /expenses/drafts` lists bill drafts only (`type=out`, the default). `GET /expenses/drafts?type=in`
+  lists asset-sale drafts only. Any other `type` is 400. A bill draft list therefore never offers an
+  asset sale to be resumed as a bill.
+- `GET /expenses/drafts/:id`, `POST /expenses/drafts/:id/post` and `DELETE /expenses/drafts/:id` accept
+  both kinds, with the bill draft checks: author or site permission (403 for another site), money
+  account site scope, amount limit, period lock and masking. Its `allowed_actions` are `post` and
+  `delete` only.
+- `PUT /expenses/drafts/:id` and the attachment routes answer 404 for an asset-sale draft. Post carries
+  the changed fields instead.
+- `POST /expenses/drafts/:id/post` makes an `in` entry. The category must be active and of nature
+  `assets`, `sales` or `other_income`; any other category is 400 (`expense_category_unavailable`).
+  Lines may not register or link an asset (400); no asset line is checked and no
+  `finance.asset_line.*` event is emitted. A paid amount is recorded as an incoming payment (`direction
+  in`) on the chosen account. The response is the entry view, as `POST /entries` answers.
+- `DELETE /expenses/drafts/:id` removes the draft and writes a tombstone in
+  `expenses.asset_disposal_tombstones` (migration `00095`). A replayed disposal event, or a new event for
+  the same asset, then creates nothing; the same envelope is also refused by the inbox.
+
+Posting never happens by itself: the disposal event only creates the draft.

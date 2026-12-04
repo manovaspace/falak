@@ -34,6 +34,8 @@ type Handler struct {
 	Storage storage.ObjectStore
 	Items   ItemPort
 	Receive ReceivePort
+	// Assets is the read-only assets port for asset lines (manovaspace/falak#624).
+	Assets  AssetPort
 	Sites   SiteReader
 	Parties PartyReader
 	// Describer resolves cross-module receipt summaries for the link routes (ADR-082).
@@ -117,6 +119,13 @@ type ExpenseLine struct {
 	// ReceiveAllocations put quantities of this line into locations when the goods
 	// arrive (bill-first purchase, ADR-082). Status fields are read-only.
 	ReceiveAllocations []ReceiveAllocation `json:"receive_allocations,omitempty"`
+	// RegisterAsAsset asks for draft assets from this line (manovaspace/falak#624).
+	// nil means the server decides from the category nature; the stored value is
+	// always set on responses. AssetSplit is per_unit or group, and AssetID names an
+	// existing asset that this line repairs or improves.
+	RegisterAsAsset *bool   `json:"register_as_asset,omitempty"`
+	AssetSplit      string  `json:"asset_split,omitempty"`
+	AssetID         *string `json:"asset_id,omitempty"`
 }
 
 func (h Handler) RegisterRoutes(api fiber.Router) {
@@ -420,6 +429,9 @@ func (h Handler) create(c fiber.Ctx) error {
 	lines, err := decodeLinesForm(c.FormValue("lines"))
 	if err != nil {
 		return apierr.New(fiber.StatusBadRequest, apierr.ExpenseInvalidLines, "lines must be a JSON array")
+	}
+	if err := h.checkAssetLines(c, EntryTypeOut, &categoryID, siteID, lines); err != nil {
+		return err
 	}
 	if err := validateExpenseFields(c.Context(), h.Store, h.Items, extras, lines); err != nil {
 		return expenseFieldError(err)
@@ -1126,6 +1138,12 @@ func (h Handler) update(c fiber.Ctx) error {
 			return apierr.New(fiber.StatusBadRequest, apierr.ExpenseInvalidLines, "lines must be a JSON array")
 		}
 		if err := rejectReceiveAllocationsOutsideCreate(lines); err != nil {
+			return err
+		}
+		if err := rejectAssetLinesOutsideCreate(lines); err != nil {
+			return err
+		}
+		if err := rejectAssetLineReplacement(current.Lines); err != nil {
 			return err
 		}
 	}
