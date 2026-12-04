@@ -39,8 +39,24 @@ func TestMigrationSeedsPilotPlanAndSubscribesExistingOrganizations(t *testing.T)
 	if err != nil {
 		t.Fatalf("get pilot: %v", err)
 	}
-	if len(plan.Modules) != 4 || !plan.Active {
-		t.Fatalf("pilot = %+v, want all four modules and active", plan)
+	wantModules := map[entitlements.Module]bool{
+		entitlements.ModuleInventory: true,
+		entitlements.ModuleFinance:   true,
+		entitlements.ModulePeople:    true,
+		entitlements.ModuleSales:     true,
+		entitlements.ModuleAssets:    true,
+	}
+	gotModules := make(map[entitlements.Module]bool, len(plan.Modules))
+	for _, module := range plan.Modules {
+		gotModules[module] = true
+	}
+	if len(gotModules) != len(wantModules) || !plan.Active {
+		t.Fatalf("pilot = %+v, want modules inventory, finance, people, sales, assets and active", plan)
+	}
+	for module := range wantModules {
+		if !gotModules[module] {
+			t.Fatalf("pilot modules = %v, missing %q", plan.Modules, module)
+		}
 	}
 	if plan.Limits.Seats != nil || plan.Limits.ActiveItems != nil || plan.Limits.ExpensesPerMonth != nil || plan.Limits.StorageBytes != nil {
 		t.Fatalf("pilot limits = %+v, want all unlimited", plan.Limits)

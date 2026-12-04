@@ -15,6 +15,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/manovaspace/falak/apps/api/internal/app"
 	"github.com/manovaspace/falak/apps/api/internal/httpapi"
+	"github.com/manovaspace/falak/apps/api/internal/modules/assets"
 	"github.com/manovaspace/falak/apps/api/internal/modules/entitlements"
 	"github.com/manovaspace/falak/apps/api/internal/modules/expenses"
 	"github.com/manovaspace/falak/apps/api/internal/modules/identity"
@@ -151,6 +152,7 @@ func newEntitlementModeServer(t *testing.T) (*modeServer, *entitlements.Postgres
 		People:         people.NewStore(fixture.db),
 		PartyStore:     parties.NewPostgresStore(fixture.db),
 		SalesStore:     sales.NewPostgresStore(fixture.db),
+		AssetStore:     assets.NewPostgresStore(fixture.db),
 		ObjectStore:    &modeObjectStore{objects: map[string][]byte{}},
 		ExpenseMax:     1 << 20,
 		Authenticator: identity.Authenticator{
@@ -416,5 +418,67 @@ func TestCapabilityManifestTracksPostgresEntitlementChangesAndExposesCORSHeader(
 	}
 	if _, ok := afterEnablePerms[string(identity.PermFinanceEntriesRead)]; !ok {
 		t.Fatalf("re-enabled finance permission missing from manifest")
+	}
+}
+
+func assetsRoutes() []gatedRoute {
+	id := uuid.NewString()
+	return []gatedRoute{
+		{http.MethodGet, "/api/v1/assets/classes"},
+		{http.MethodPost, "/api/v1/assets/classes"},
+		{http.MethodGet, "/api/v1/assets"},
+		{http.MethodGet, "/api/v1/assets/" + id},
+		{http.MethodPost, "/api/v1/assets/" + id + "/move"},
+		{http.MethodPost, "/api/v1/assets/" + id + "/status"},
+	}
+}
+
+// TestAssetsIsASubscriptionOfItsOwn: with the assets entitlement off every
+// /api/v1/assets route answers module_not_enabled; once enabled the class list
+// answers 200 for an admin.
+func TestAssetsIsASubscriptionOfItsOwn(t *testing.T) {
+	server, store := newEntitlementModeServer(t)
+	ctx := context.Background()
+	for _, route := range assetsRoutes() {
+		var body, contentType string
+		if route.method == http.MethodPost {
+			body = `{}`
+			contentType = "application/json"
+		}
+		response := server.requestAs(t, server.token, route.method, route.path, body, contentType)
+		requireModuleNotEnabled(t, response, entitlements.ModuleAssets)
+	}
+
+	if err := store.Enable(ctx, testutil.OrgID, entitlements.ModuleAssets, "test"); err != nil {
+		t.Fatal(err)
+	}
+	list := server.requestAs(t, server.token, http.MethodGet, "/api/v1/assets/classes", "", "")
+	defer func() { _ = list.Body.Close() }()
+	if list.StatusCode != fiber.StatusOK {
+		body, _ := io.ReadAll(list.Body)
+		t.Fatalf("classes status = %d, want 200; body = %s", list.StatusCode, body)
+	}
+}
+
+// TestDisablingAssetsLeavesInventoryAndFinanceWorking: the assets guard sits on
+// the /api/v1/assets prefix only, so inventory and finance keep answering.
+func TestDisablingAssetsLeavesInventoryAndFinanceWorking(t *testing.T) {
+	server, store := newEntitlementModeServer(t)
+	ctx := context.Background()
+	if err := store.Enable(ctx, testutil.OrgID, entitlements.ModuleAssets, "test"); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Disable(ctx, testutil.OrgID, entitlements.ModuleAssets, "test"); err != nil {
+		t.Fatal(err)
+	}
+	requireModuleNotEnabled(t, server.requestAs(t, server.token, http.MethodGet, "/api/v1/assets", "", ""), entitlements.ModuleAssets)
+	for _, path := range []string{"/api/v1/items", "/api/v1/expenses"} {
+		response := server.requestAs(t, server.token, http.MethodGet, path, "", "")
+		if response.StatusCode != fiber.StatusOK {
+			body, _ := io.ReadAll(response.Body)
+			_ = response.Body.Close()
+			t.Fatalf("%s status = %d with assets off, want 200; body = %s", path, response.StatusCode, body)
+		}
+		_ = response.Body.Close()
 	}
 }

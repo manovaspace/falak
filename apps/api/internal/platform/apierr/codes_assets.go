@@ -1,0 +1,28 @@
+package apierr
+
+// Codes owned by the assets module.
+const (
+	AssetClassNotFound        Code = "asset_class_not_found"
+	AssetNotFound             Code = "asset_not_found"
+	AssetCodeTaken            Code = "asset_code_taken"
+	AssetInvalidStatus        Code = "asset_invalid_status"
+	AssetInvalidTransition    Code = "asset_invalid_transition"
+	AssetDisposalKindRequired Code = "asset_disposal_kind_required"
+	AssetInvalidUnit          Code = "asset_invalid_unit"
+	AssetVersionConflict      Code = "asset_version_conflict"
+	AssetSiteNotFound         Code = "asset_site_not_found"
+	AssetCustodianNotFound    Code = "asset_custodian_not_found"
+)
+
+var assetsCodes = []Code{
+	AssetClassNotFound,
+	AssetNotFound,
+	AssetCodeTaken,
+	AssetInvalidStatus,
+	AssetInvalidTransition,
+	AssetDisposalKindRequired,
+	AssetInvalidUnit,
+	AssetVersionConflict,
+	AssetSiteNotFound,
+	AssetCustodianNotFound,
+}

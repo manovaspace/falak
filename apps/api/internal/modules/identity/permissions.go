@@ -231,6 +231,16 @@ const (
 	PermSalesDayCloseWrite    = authorization.Permission("sales.day_close.write")
 	PermSalesDayCloseFinalize = authorization.Permission("sales.day_close.finalize")
 	PermSalesDayCloseReopen   = authorization.Permission("sales.day_close.reopen")
+	// Assets (اموال و تجهیزات): classes, tagged assets, moves, disposal, counts
+	// and cost. Cost is masked without assets.cost.read.
+	PermAssetsRead          = authorization.Permission("assets.read")
+	PermAssetsWrite         = authorization.Permission("assets.write")
+	PermAssetsMove          = authorization.Permission("assets.move")
+	PermAssetsDispose       = authorization.Permission("assets.dispose")
+	PermAssetsCountsManage  = authorization.Permission("assets.counts.manage")
+	PermAssetsCostRead      = authorization.Permission("assets.cost.read")
+	PermAssetsClassesManage = authorization.Permission("assets.classes.manage")
+	PermAssetsHistoryRead   = authorization.Permission("assets.history.read")
 	// Core cross-module discrepancies inbox.
 	PermDiscrepanciesRead    = authorization.Permission("discrepancies.read")
 	PermDiscrepanciesResolve = authorization.Permission("discrepancies.resolve")
@@ -477,6 +487,14 @@ var adminRolePermissions = []authorization.Permission{
 	PermSalesDayCloseReopen,
 	PermDiscrepanciesRead,
 	PermDiscrepanciesResolve,
+	PermAssetsRead,
+	PermAssetsWrite,
+	PermAssetsMove,
+	PermAssetsDispose,
+	PermAssetsCountsManage,
+	PermAssetsCostRead,
+	PermAssetsClassesManage,
+	PermAssetsHistoryRead,
 }
 
 // systemRoleDefs are the eight system roles seeded from code (developer is
@@ -546,6 +564,14 @@ var systemRoleDefs = []authorization.RoleDef{
 			PermSalesDayCloseReopen,
 			PermDiscrepanciesRead,
 			PermDiscrepanciesResolve,
+			PermAssetsRead,
+			PermAssetsWrite,
+			PermAssetsMove,
+			PermAssetsDispose,
+			PermAssetsCountsManage,
+			PermAssetsCostRead,
+			PermAssetsClassesManage,
+			PermAssetsHistoryRead,
 		},
 	},
 	{
@@ -602,6 +628,13 @@ var systemRoleDefs = []authorization.RoleDef{
 			PermSalesDayCloseReopen,
 			PermDiscrepanciesRead,
 			PermDiscrepanciesResolve,
+			PermAssetsRead,
+			PermAssetsWrite,
+			PermAssetsMove,
+			PermAssetsDispose,
+			PermAssetsCountsManage,
+			PermAssetsCostRead,
+			PermAssetsHistoryRead,
 		},
 	},
 	{
@@ -632,6 +665,9 @@ var systemRoleDefs = []authorization.RoleDef{
 			PermStructureSitesRead,
 			PermSalesDayCloseRead,
 			PermDiscrepanciesRead,
+			PermAssetsRead,
+			PermAssetsCostRead,
+			PermAssetsHistoryRead,
 		},
 	},
 	{
@@ -656,6 +692,9 @@ var systemRoleDefs = []authorization.RoleDef{
 			PermInventoryWrite,
 			PermMovementsReadAll,
 			PermDiscrepanciesRead,
+			PermAssetsRead,
+			PermAssetsMove,
+			PermAssetsHistoryRead,
 		},
 	},
 	{

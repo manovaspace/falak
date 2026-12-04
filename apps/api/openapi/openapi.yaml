@@ -5141,6 +5141,222 @@ paths:
                 type: array
                 items: { $ref: "#/components/schemas/SalesPaymentMethod" }
         "403": { $ref: "#/components/responses/ApiError", description: Insufficient permission }
+  /api/v1/assets/classes:
+    get:
+      operationId: listAssetClasses
+      summary: List asset classes (requires assets.read)
+      parameters:
+        - $ref: "#/components/parameters/IncludeInactive"
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: Asset classes ordered by name.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/AssetClass" }
+        "403": { $ref: "#/components/responses/ApiError", description: Insufficient permission }
+    post:
+      operationId: createAssetClass
+      summary: Create an asset class (requires assets.classes.manage)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AssetClassInput" }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "201":
+          description: Created asset class.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AssetClass" }
+        "400": { $ref: "#/components/responses/ApiError", description: Invalid class input }
+        "403": { $ref: "#/components/responses/ApiError", description: Insufficient permission }
+  /api/v1/assets/classes/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: getAssetClass
+      summary: Read one asset class (requires assets.read)
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: Asset class.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AssetClass" }
+        "403": { $ref: "#/components/responses/ApiError", description: Insufficient permission }
+        "404": { $ref: "#/components/responses/ApiError", description: Asset class not found }
+    patch:
+      operationId: updateAssetClass
+      summary: Partially update an asset class (requires assets.classes.manage)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AssetClassPatch" }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: Updated asset class.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AssetClass" }
+        "400": { $ref: "#/components/responses/ApiError", description: Invalid class input }
+        "403": { $ref: "#/components/responses/ApiError", description: Insufficient permission }
+        "404": { $ref: "#/components/responses/ApiError", description: Asset class not found }
+  /api/v1/assets:
+    get:
+      operationId: listAssets
+      summary: List assets in the sites the caller may read (requires assets.read)
+      parameters:
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PageSize"
+        - { name: site_id, in: query, required: false, schema: { type: string, format: uuid } }
+        - { name: class_id, in: query, required: false, schema: { type: string, format: uuid } }
+        - { name: status, in: query, required: false, schema: { $ref: "#/components/schemas/AssetStatus" } }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: One page of assets. Cost is null and cost_masked true without assets.cost.read on the asset's site.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AssetPage" }
+        "400": { $ref: "#/components/responses/ApiError", description: Invalid query }
+        "403": { $ref: "#/components/responses/ApiError", description: Insufficient permission }
+    post:
+      operationId: createAsset
+      summary: Register an asset at a site (requires assets.write on that site; cost also needs assets.cost.read)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AssetCreateInput" }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "201":
+          description: Created asset.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Asset" }
+        "400": { $ref: "#/components/responses/ApiError", description: Invalid asset input }
+        "403": { $ref: "#/components/responses/ApiError", description: Insufficient permission for the site or for cost }
+        "404": { $ref: "#/components/responses/ApiError", description: Class, site or custodian not found }
+        "409": { $ref: "#/components/responses/ApiError", description: Code already used in the organization }
+  /api/v1/assets/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: getAsset
+      summary: Read one asset (requires assets.read on its site)
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: Asset record.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Asset" }
+        "403": { $ref: "#/components/responses/ApiError", description: Insufficient permission on the asset's site }
+        "404": { $ref: "#/components/responses/ApiError", description: Asset not found }
+    patch:
+      operationId: updateAsset
+      summary: Edit asset details (requires assets.write on its site; cost also needs assets.cost.read). Site, location, custodian and status change through move and status.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AssetPatch" }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: Updated asset.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Asset" }
+        "400": { $ref: "#/components/responses/ApiError", description: Invalid asset input }
+        "403": { $ref: "#/components/responses/ApiError", description: Insufficient permission }
+        "404": { $ref: "#/components/responses/ApiError", description: Asset not found }
+        "409": { $ref: "#/components/responses/ApiError", description: Version conflict or asset disposed }
+  /api/v1/assets/{id}/move:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: moveAsset
+      summary: Move an asset, change its location or assign a custodian (requires assets.move on both sites for a site move)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AssetMoveInput" }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: Moved asset.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Asset" }
+        "400": { $ref: "#/components/responses/ApiError", description: Invalid move input }
+        "403": { $ref: "#/components/responses/ApiError", description: Insufficient permission on one of the sites }
+        "404": { $ref: "#/components/responses/ApiError", description: Asset, site or custodian not found }
+        "409": { $ref: "#/components/responses/ApiError", description: Version conflict or asset disposed }
+  /api/v1/assets/{id}/status:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: changeAssetStatus
+      summary: Change asset status along the lifecycle (requires assets.write; disposed requires assets.dispose)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AssetStatusInput" }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: Asset with its new status.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Asset" }
+        "400": { $ref: "#/components/responses/ApiError", description: Unknown status or missing disposal_kind }
+        "403": { $ref: "#/components/responses/ApiError", description: Insufficient permission }
+        "404": { $ref: "#/components/responses/ApiError", description: Asset not found }
+        "409": { $ref: "#/components/responses/ApiError", description: Transition not allowed, or version conflict }
+  /api/v1/assets/{id}/events:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: listAssetEvents
+      summary: Read the append-only history of an asset, newest first (requires assets.history.read)
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: History events.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/AssetEvent" }
+        "403": { $ref: "#/components/responses/ApiError", description: Insufficient permission }
+        "404": { $ref: "#/components/responses/ApiError", description: Asset not found }
+  /api/v1/assets/{id}/revisions:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: listAssetRevisions
+      summary: Read the revisions of an asset, newest first (requires assets.history.read; cost hidden without assets.cost.read)
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: Revisions.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/AssetRevision" }
+        "403": { $ref: "#/components/responses/ApiError", description: Insufficient permission }
+        "404": { $ref: "#/components/responses/ApiError", description: Asset not found }
   /api/v1/sales/channels:
     get:
       operationId: listSalesChannels
@@ -5842,75 +6058,61 @@ components:
           description: >-
             Stable machine code. Clients branch on this value. The message field is English text for logs, not for display.
           enum: [
-            access_not_assigned, account_fields_required, account_invalid_account_ref,
-            account_invalid_holder_subject, account_not_found, account_rename_forbidden, account_unavailable,
-            admin_assignment_forbidden, admin_role_forbidden, amount_limit_exceeded, asset_required, asset_too_large,
-            assignment_not_found, attachment_checksum_mismatch, attachment_limit_reached,
-            attachment_not_found, authentication_required, branding_asset_not_found, category_inactive,
-            category_not_found, cheque_bank_fee_category_not_found, cheque_book_closed, cheque_book_invalid_status, cheque_book_invalid_transition,
-            cheque_book_not_found, cheque_book_serial_overlap, cheque_certificate_attachment_invalid, cheque_duplicate_sayad_id, cheque_invalid_dates, cheque_invalid_direction,
-            cheque_invalid_purpose, cheque_invalid_sayad_id, cheque_invalid_status, cheque_invalid_transition,
-            cheque_invalid_transition_kind, cheque_not_found, cheque_owner_required, cheque_sayad_id_required,
-            color_low_contrast, conflict, current_password_invalid, date_range_required,
+            access_not_assigned, account_fields_required, account_invalid_account_ref, account_invalid_holder_subject, account_not_found,
+            account_rename_forbidden, account_unavailable, admin_assignment_forbidden, admin_role_forbidden, amount_limit_exceeded,
+            asset_class_not_found, asset_code_taken, asset_custodian_not_found, asset_disposal_kind_required, asset_invalid_status,
+            asset_invalid_transition, asset_invalid_unit, asset_not_found, asset_required, asset_site_not_found, asset_too_large,
+            asset_version_conflict, assignment_not_found, attachment_checksum_mismatch, attachment_limit_reached, attachment_not_found,
+            authentication_required, branding_asset_not_found, category_inactive, category_not_found, cheque_bank_fee_category_not_found,
+            cheque_book_closed, cheque_book_invalid_status, cheque_book_invalid_transition, cheque_book_not_found, cheque_book_serial_overlap,
+            cheque_certificate_attachment_invalid, cheque_duplicate_sayad_id, cheque_invalid_dates, cheque_invalid_direction, cheque_invalid_purpose,
+            cheque_invalid_sayad_id, cheque_invalid_status, cheque_invalid_transition, cheque_invalid_transition_kind, cheque_not_found,
+            cheque_owner_required, cheque_sayad_id_required, color_low_contrast, conflict, current_password_invalid, date_range_required,
             discrepancy_already_closed, discrepancy_invalid_kind, discrepancy_invalid_resolution_kind, discrepancy_not_found,
-            discrepancy_resolution_kind_required, discrepancy_resolution_note_required,
-            display_name_required, duplicate_code, entry_allocation_invalid, entry_owner_party_required, entry_transfer_invalid,
-            entry_type_immutable, entry_type_not_allowed, entry_use_transfers, expense_category_exists, expense_category_id_required,
-            expense_category_invalid_field_toggles, expense_category_invalid_nature,
-            expense_category_invalid_parent, expense_category_invalid_standard_code,
-            expense_category_max_depth, expense_category_nature_locked,
-            expense_category_not_found, expense_category_unavailable,
-            expense_core_field_hidden, expense_core_field_required, expense_field_config_invalid,
-            expense_file_not_found, expense_has_active_payments, expense_invalid_account_id, expense_invalid_category_id,
-            expense_invalid_extras, expense_invalid_lines, expense_invalid_notes, expense_invalid_provider_id,
-            expense_invalid_title, expense_line_invalid, expense_line_item_unavailable,
-            expense_lines_disabled, expense_not_found, expense_revision_not_found, expense_total_below_paid,
-            expense_version_conflict, expense_voided, file_required, file_too_large, forbidden, gone, google_already_linked,
-            google_cancelled, google_email_mismatch, google_failed, google_identity_taken, google_not_allowed,
-            guarantee_invalid_reason, guarantee_invalid_status, guarantee_not_found,
-            icon_not_square, insufficient_stock, internal_authentication_required, internal_error,
-            invalid_access_state, invalid_action, invalid_amount, invalid_asset_kind, invalid_assignment,
-            invalid_body, invalid_branding, invalid_business_day_cutoff, invalid_color, invalid_contact, invalid_cursor, invalid_date,
-            invalid_date_range, invalid_display_name, invalid_file, invalid_filter, invalid_has_movements,
-            invalid_id, invalid_idempotency_key, invalid_image, invalid_invite, invalid_is_active,
-            invalid_limits, invalid_module, invalid_module_request, invalid_name, invalid_optional_field,
-            invalid_org, invalid_org_id, invalid_pagination, invalid_people_record, invalid_quantity,
-            invalid_query, invalid_reason, invalid_reason_type, invalid_recent_limit, invalid_request,
-            invalid_role, invalid_scope, invalid_site_type, invalid_sort, invalid_status, invalid_subject,
-            invalid_summary_interval, invalid_svg, invalid_tier, invalid_timezone, invalid_token,
-            invite_expired, invite_invalid, invite_needs_password, item_logo_not_found, item_not_found,
-            last_admin, last_owner, last_sign_in_method, location_not_found, membership_removed,
-            membership_suspended, method_not_allowed, module_in_plan, module_not_enabled, module_not_found,
-            module_not_in_plan, money_account_currency_locked, money_account_holder_party_required,
-            money_account_invalid_currency, money_account_invalid_field, money_account_invalid_kind,
-            money_account_kind_locked, money_account_not_found, money_account_site_required,
-            money_account_tip_box_exists, money_account_tip_box_invalid, money_account_tip_box_reconcile_forbidden, name_required, no_password_identifier, no_subscription, not_found, not_owner,
-            note_too_long, optional_field_required, org_id_required, org_not_provisioned, org_required,
-            org_suspended, owner_contact_invalid, party_already_linked, party_engagement_not_found,
-            party_invalid_engagement_type, party_invalid_kind, party_invalid_payment_kind, party_invalid_role,
-            party_merge_conflict, party_not_found, party_payment_detail_inactive,
-            party_payment_detail_not_found, party_revision_not_found, party_subject_already_linked,
-            password_too_short, pattern_required, payload_too_large,
-            payment_account_required, payment_actor_required, payment_allocation_invalid, payment_already_voided,
+            discrepancy_resolution_kind_required, discrepancy_resolution_note_required, display_name_required, duplicate_code,
+            entry_allocation_invalid, entry_owner_party_required, entry_transfer_invalid, entry_type_immutable, entry_type_not_allowed,
+            entry_use_transfers, expense_category_exists, expense_category_id_required, expense_category_invalid_field_toggles,
+            expense_category_invalid_nature, expense_category_invalid_parent, expense_category_invalid_standard_code, expense_category_max_depth,
+            expense_category_nature_locked, expense_category_not_found, expense_category_unavailable, expense_core_field_hidden,
+            expense_core_field_required, expense_field_config_invalid, expense_file_not_found, expense_has_active_payments,
+            expense_invalid_account_id, expense_invalid_category_id, expense_invalid_extras, expense_invalid_lines, expense_invalid_notes,
+            expense_invalid_provider_id, expense_invalid_title, expense_line_invalid, expense_line_item_unavailable, expense_lines_disabled,
+            expense_not_found, expense_revision_not_found, expense_total_below_paid, expense_version_conflict, expense_voided, file_required,
+            file_too_large, forbidden, gone, google_already_linked, google_cancelled, google_email_mismatch, google_failed, google_identity_taken,
+            google_not_allowed, guarantee_invalid_reason, guarantee_invalid_status, guarantee_not_found, icon_not_square, insufficient_stock,
+            internal_authentication_required, internal_error, invalid_access_state, invalid_action, invalid_amount, invalid_asset_kind,
+            invalid_assignment, invalid_body, invalid_branding, invalid_business_day_cutoff, invalid_color, invalid_contact, invalid_cursor,
+            invalid_date, invalid_date_range, invalid_display_name, invalid_file, invalid_filter, invalid_has_movements, invalid_id,
+            invalid_idempotency_key, invalid_image, invalid_invite, invalid_is_active, invalid_limits, invalid_module, invalid_module_request,
+            invalid_name, invalid_optional_field, invalid_org, invalid_org_id, invalid_pagination, invalid_people_record, invalid_quantity,
+            invalid_query, invalid_reason, invalid_reason_type, invalid_recent_limit, invalid_request, invalid_role, invalid_scope, invalid_site_type,
+            invalid_sort, invalid_status, invalid_subject, invalid_summary_interval, invalid_svg, invalid_tier, invalid_timezone, invalid_token,
+            invite_expired, invite_invalid, invite_needs_password, item_logo_not_found, item_not_found, last_admin, last_owner, last_sign_in_method,
+            location_not_found, membership_removed, membership_suspended, method_not_allowed, module_in_plan, module_not_enabled, module_not_found,
+            module_not_in_plan, money_account_currency_locked, money_account_holder_party_required, money_account_invalid_currency,
+            money_account_invalid_field, money_account_invalid_kind, money_account_kind_locked, money_account_not_found, money_account_site_required,
+            money_account_tip_box_exists, money_account_tip_box_invalid, money_account_tip_box_reconcile_forbidden, name_required,
+            no_password_identifier, no_subscription, not_found, not_owner, note_too_long, optional_field_required, org_id_required,
+            org_not_provisioned, org_required, org_suspended, owner_contact_invalid, party_already_linked, party_engagement_not_found,
+            party_invalid_engagement_type, party_invalid_kind, party_invalid_payment_kind, party_invalid_role, party_merge_conflict, party_not_found,
+            party_payment_detail_inactive, party_payment_detail_not_found, party_revision_not_found, party_subject_already_linked, password_too_short,
+            pattern_required, payload_too_large, payment_account_required, payment_actor_required, payment_allocation_invalid, payment_already_voided,
             payment_exceeds_expense_total, payment_exceeds_remaining, payment_has_other_allocations, payment_idempotency_key_conflict,
             payment_invalid_detail, payment_invalid_direction, payment_invalid_idempotency_key, payment_invalid_method, payment_invalid_note,
-            payment_invalid_reference, payment_not_found, payment_prepayment_requires_counterparty, period_closed, permission_required, plan_limit_reached,
-            plan_not_found, primary_required, provider_fields_required, provider_invalid_description,
-            provider_invalid_phone, provider_not_found, provider_unavailable, rate_limited, reason_required,
-            reference_conflict, request_already_resolved, request_exists, request_failed, request_id_reused,
-            request_not_found, role_escalation, role_exists, role_in_use, role_not_found, role_required,
-            sales_cash_box_not_found, sales_channel_invalid_commission, sales_channel_invalid_delay,
-            sales_channel_invalid_kind, sales_channel_not_found, sales_channel_party_required,
-            sales_day_close_already_closed, sales_day_close_already_exists, sales_day_close_already_open,
-            sales_day_close_difference_note_required, sales_day_close_invalid_payment_method, sales_day_close_not_found, sales_day_close_version_conflict,
-            sales_money_account_invalid, sales_money_account_not_found, sales_payment_method_account_missing, sales_tip_box_not_found,
-            scope_id_required, scope_type_required, service_unavailable, session_expired, sign_up_disabled,
+            payment_invalid_reference, payment_not_found, payment_prepayment_requires_counterparty, period_closed, permission_required,
+            plan_limit_reached, plan_not_found, primary_required, provider_fields_required, provider_invalid_description, provider_invalid_phone,
+            provider_not_found, provider_unavailable, rate_limited, reason_required, reference_conflict, request_already_resolved, request_exists,
+            request_failed, request_id_reused, request_not_found, role_escalation, role_exists, role_in_use, role_not_found, role_required,
+            sales_cash_box_not_found, sales_channel_invalid_commission, sales_channel_invalid_delay, sales_channel_invalid_kind,
+            sales_channel_not_found, sales_channel_party_required, sales_day_close_already_closed, sales_day_close_already_exists,
+            sales_day_close_already_open, sales_day_close_difference_note_required, sales_day_close_invalid_payment_method, sales_day_close_not_found,
+            sales_day_close_version_conflict, sales_money_account_invalid, sales_money_account_not_found, sales_payment_method_account_missing,
+            sales_tip_box_not_found, scope_id_required, scope_type_required, service_unavailable, session_expired, sign_up_disabled,
             site_has_active_locations, site_not_found, slug_taken, state_expired, storage_mismatch, subject_required, subjects_required,
-            subscription_expired, subscription_suspended, summary_range_too_large, system_role,
-            tenant_not_found, tenant_provision_incomplete, too_many_scopes, too_many_subjects,
-            unknown_optional_field, unknown_permission, unreadable_asset, unsupported_asset_type,
-            unsupported_file_type, unsupported_media_type, upstream_unavailable, user_not_found,
-            user_state_conflict, valuation_rate_invalid, valuation_unit_not_found, version_conflict, workspace_full]
+            subscription_expired, subscription_suspended, summary_range_too_large, system_role, tenant_not_found, tenant_provision_incomplete,
+            too_many_scopes, too_many_subjects, unknown_optional_field, unknown_permission, unreadable_asset, unsupported_asset_type,
+            unsupported_file_type, unsupported_media_type, upstream_unavailable, user_not_found, user_state_conflict, valuation_rate_invalid,
+            valuation_unit_not_found, version_conflict, workspace_full]
         message: { type: string }
         requestId: { type: string, format: uuid }
         timestamp: { type: string, format: date-time }
@@ -8430,6 +8632,189 @@ components:
         key: { type: string }
         name_fa: { type: string }
         name_en: { type: string }
+    AssetStatus:
+      type: string
+      enum: [in_service, in_repair, idle, disposed, lost]
+    AssetOwnership:
+      type: string
+      enum: [owned, leased, landlord, owner_lent]
+    AssetAcquisition:
+      type: string
+      enum: [purchase, opening, owner_contribution, donation, found]
+    AssetDisposalKind:
+      type: string
+      enum: [sale, scrap, donation, return_to_supplier, write_off]
+    AssetClass:
+      type: object
+      required: [id, name, depreciation_method, is_active, created_at, updated_at]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        useful_life_months: { type: integer, nullable: true }
+        depreciation_method: { type: string, enum: [none, straight_line] }
+        residual_percent: { type: integer, nullable: true, minimum: 0, maximum: 100 }
+        service_interval_days: { type: integer, nullable: true, minimum: 1 }
+        is_active: { type: boolean }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    AssetClassInput:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 120 }
+        useful_life_months: { type: integer, nullable: true, minimum: 1 }
+        depreciation_method: { type: string, enum: [none, straight_line] }
+        residual_percent: { type: integer, nullable: true, minimum: 0, maximum: 100 }
+        service_interval_days: { type: integer, nullable: true, minimum: 1 }
+        is_active: { type: boolean }
+    AssetClassPatch:
+      type: object
+      properties:
+        name: { type: string, minLength: 1, maxLength: 120 }
+        useful_life_months: { type: integer, nullable: true, minimum: 1 }
+        depreciation_method: { type: string, enum: [none, straight_line] }
+        residual_percent: { type: integer, nullable: true, minimum: 0, maximum: 100 }
+        service_interval_days: { type: integer, nullable: true, minimum: 1 }
+        is_active: { type: boolean }
+    Asset:
+      type: object
+      required: [id, class_id, code, name, site_id, ownership, acquired_on, acquisition, quantity, status, status_at, version, cost_masked]
+      properties:
+        id: { type: string, format: uuid }
+        class_id: { type: string, format: uuid }
+        code: { type: string }
+        name: { type: string }
+        brand: { type: string, nullable: true }
+        model: { type: string, nullable: true }
+        serial: { type: string, nullable: true }
+        site_id: { type: string, format: uuid }
+        location_label: { type: string, nullable: true }
+        custodian_party_id: { type: string, format: uuid, nullable: true }
+        ownership: { $ref: "#/components/schemas/AssetOwnership" }
+        acquired_on: { type: string, format: date }
+        acquisition: { $ref: "#/components/schemas/AssetAcquisition" }
+        cost_minor_units: { type: integer, nullable: true, description: "Null when hidden; see cost_masked." }
+        cost_masked: { type: boolean, description: "True when a cost exists but the caller may not see it." }
+        quantity: { type: integer, minimum: 1 }
+        warranty_until: { type: string, format: date, nullable: true }
+        insured_until: { type: string, format: date, nullable: true }
+        insurance_ref: { type: string, nullable: true }
+        status: { $ref: "#/components/schemas/AssetStatus" }
+        status_at: { type: string, format: date-time }
+        disposal_kind: { $ref: "#/components/schemas/AssetDisposalKind", nullable: true }
+        notes: { type: string, nullable: true }
+        version: { type: integer, minimum: 1 }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    AssetPage:
+      type: object
+      required: [items, page, page_size, total]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/Asset" }
+        page: { type: integer, minimum: 1 }
+        page_size: { type: integer, minimum: 1, maximum: 100 }
+        total: { type: integer, minimum: 0 }
+    AssetCreateInput:
+      type: object
+      required: [class_id, code, name, site_id, ownership, acquired_on, acquisition]
+      properties:
+        class_id: { type: string, format: uuid }
+        code: { type: string, minLength: 1, maxLength: 40 }
+        name: { type: string, minLength: 1, maxLength: 160 }
+        brand: { type: string, nullable: true }
+        model: { type: string, nullable: true }
+        serial: { type: string, nullable: true }
+        site_id: { type: string, format: uuid }
+        location_label: { type: string, nullable: true }
+        custodian_party_id: { type: string, format: uuid, nullable: true }
+        ownership: { $ref: "#/components/schemas/AssetOwnership" }
+        acquired_on: { type: string, format: date }
+        acquisition: { $ref: "#/components/schemas/AssetAcquisition" }
+        cost_minor_units: { type: integer, nullable: true, minimum: 0 }
+        quantity: { type: integer, minimum: 1, description: "Above one only without serial, custodian or warranty." }
+        warranty_until: { type: string, format: date, nullable: true }
+        insured_until: { type: string, format: date, nullable: true }
+        insurance_ref: { type: string, nullable: true }
+        notes: { type: string, nullable: true }
+    AssetPatch:
+      type: object
+      properties:
+        class_id: { type: string, format: uuid }
+        code: { type: string, minLength: 1, maxLength: 40 }
+        name: { type: string, minLength: 1, maxLength: 160 }
+        brand: { type: string, nullable: true }
+        model: { type: string, nullable: true }
+        serial: { type: string, nullable: true }
+        ownership: { $ref: "#/components/schemas/AssetOwnership" }
+        acquired_on: { type: string, format: date }
+        acquisition: { $ref: "#/components/schemas/AssetAcquisition" }
+        cost_minor_units: { type: integer, nullable: true, minimum: 0 }
+        quantity: { type: integer, minimum: 1 }
+        warranty_until: { type: string, format: date, nullable: true }
+        insured_until: { type: string, format: date, nullable: true }
+        insurance_ref: { type: string, nullable: true }
+        notes: { type: string, nullable: true }
+        expected_version: { type: integer, minimum: 1 }
+        note: { type: string, maxLength: 1000 }
+    AssetMoveInput:
+      type: object
+      properties:
+        to_site_id: { type: string, format: uuid }
+        location_label: { type: string, nullable: true }
+        custodian_party_id: { type: string, format: uuid, nullable: true }
+        expected_version: { type: integer, minimum: 1 }
+        note: { type: string, maxLength: 1000 }
+    AssetStatusInput:
+      type: object
+      required: [to_status]
+      properties:
+        to_status: { $ref: "#/components/schemas/AssetStatus" }
+        disposal_kind: { $ref: "#/components/schemas/AssetDisposalKind" }
+        expected_version: { type: integer, minimum: 1 }
+        note: { type: string, maxLength: 1000 }
+    AssetEvent:
+      type: object
+      required: [id, asset_id, kind, occurred_at, actor_subject]
+      properties:
+        id: { type: string, format: uuid }
+        asset_id: { type: string, format: uuid }
+        kind: { type: string, enum: [acquired, edited, moved, assigned, status_changed, disposed] }
+        occurred_at: { type: string, format: date-time }
+        actor_subject: { type: string }
+        from_site_id: { type: string, format: uuid, nullable: true }
+        to_site_id: { type: string, format: uuid, nullable: true }
+        from_location_label: { type: string, nullable: true }
+        to_location_label: { type: string, nullable: true }
+        from_custodian_party_id: { type: string, format: uuid, nullable: true }
+        to_custodian_party_id: { type: string, format: uuid, nullable: true }
+        from_status: { type: string, nullable: true }
+        to_status: { type: string, nullable: true }
+        disposal_kind: { type: string, nullable: true }
+        note: { type: string, nullable: true }
+    AssetRevision:
+      type: object
+      required: [id, asset_id, revision, action, actor_subject, created_at, snapshot, changes]
+      properties:
+        id: { type: string, format: uuid }
+        asset_id: { type: string, format: uuid }
+        revision: { type: integer, minimum: 1 }
+        parent_revision: { type: integer, nullable: true }
+        restored_from: { type: integer, nullable: true }
+        action: { type: string, enum: [created, updated] }
+        actor_subject: { type: string }
+        created_at: { type: string, format: date-time }
+        snapshot: { type: object, additionalProperties: true }
+        changes:
+          type: array
+          items:
+            type: object
+            required: [field]
+            properties:
+              field: { type: string }
+              before: {}
+              after: {}
     SalesChannelKind:
       type: string
       enum: [dine_in, takeaway, own_delivery, marketplace, online]
