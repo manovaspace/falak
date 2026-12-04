@@ -257,8 +257,19 @@ func Run(mode Mode) error {
 		// The process that writes expenses or inventory publishes their events. Any
 		// shape may relay because the lock is SKIP LOCKED, but only the writer has rows.
 		if mode == ModeAll || mode == ModeExpenses || mode == ModeInventory {
+			// The relay declares each domain's stream before its first publish, on NATS
+			// only. The bus creates a stream only on Subscribe, and meter, payments and
+			// falak events have no subscriber. The declarer closes after the relay stops.
+			declarer, err := openRelayStreamDeclarer(os.Getenv("BUS_TRANSPORT"), os.Getenv("BUS_NATS_URL"))
+			if err != nil {
+				return errors.New("stream declarer initialization failed")
+			}
 			var relayCtx context.Context
 			relay = &outbox.Relay{DB: db, Bus: bus, Logger: orbit.Logger()}
+			if declarer != nil {
+				defer declarer.Close()
+				relay.EnsureStream = declarer.Ensure
+			}
 			relayCtx, stopRelay = context.WithCancel(context.Background())
 			relayDone = make(chan struct{})
 			// An early return (the listener failing) skips the shutdown tail. Stop
