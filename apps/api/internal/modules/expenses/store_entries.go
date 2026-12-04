@@ -834,14 +834,6 @@ func (s *PostgresStore) ListCurrentAccountMovements(ctx context.Context, partyID
 	if err != nil {
 		return nil, err
 	}
-	entryIDs := make([]uuid.UUID, 0, len(entryMovements))
-	for _, row := range entryMovements {
-		entryIDs = append(entryIDs, row.EntryID)
-	}
-	entryAccess, err := s.allocatedEntryAccess(ctx, orgID, entryIDs)
-	if err != nil {
-		return nil, err
-	}
 	for _, row := range entryMovements {
 		siteID := nullUUIDPtr(row.SiteID)
 		if !siteAllowed(siteID) {
@@ -853,7 +845,6 @@ func (s *PostgresStore) ListCurrentAccountMovements(ctx context.Context, partyID
 		}
 		eID := row.EntryID
 		pID := row.PaymentID
-		entry := entryAccess[row.EntryID]
 		out[row.PartyID] = append(out[row.PartyID], CurrentAccountRawMovement{
 			SortID:         row.AllocationID,
 			OccurredAt:     row.OccurredAt.UTC(),
@@ -864,14 +855,45 @@ func (s *PostgresStore) ListCurrentAccountMovements(ctx context.Context, partyID
 			MoneyAccountID: nullUUIDPtr(row.MoneyAccountID),
 			SiteID:         siteID,
 			Title:          optionalTrim(row.Title),
-			Entry:          &entry,
 		})
+	}
+
+	// Entry access is loaded once for every row that names an entry, so Term A
+	// rows (entry, opening and adjustment) follow the entry's own site, not the
+	// account's site, when their titles are restricted.
+	if err := s.attachCurrentAccountEntryAccess(ctx, orgID, out); err != nil {
+		return nil, err
 	}
 
 	if payrollRowsHidden(ctx) {
 		return s.hideCurrentAccountPayroll(ctx, orgID, out)
 	}
 	return out, nil
+}
+
+// attachCurrentAccountEntryAccess loads the site and uploader of every entry named
+// by a current-account movement and sets Entry on those movements.
+func (s *PostgresStore) attachCurrentAccountEntryAccess(ctx context.Context, orgID uuid.UUID, byParty map[uuid.UUID][]CurrentAccountRawMovement) error {
+	seen := make(map[uuid.UUID]struct{})
+	entryIDs := make([]uuid.UUID, 0)
+	for _, movements := range byParty {
+		for _, m := range movements {
+			if m.EntryID == nil {
+				continue
+			}
+			if _, ok := seen[*m.EntryID]; ok {
+				continue
+			}
+			seen[*m.EntryID] = struct{}{}
+			entryIDs = append(entryIDs, *m.EntryID)
+		}
+	}
+	refs, err := s.allocatedEntryAccess(ctx, orgID, entryIDs)
+	if err != nil {
+		return err
+	}
+	attachEntryRefs(byParty, refs)
+	return nil
 }
 
 // allocatedEntryAccess loads the site and uploader of each entry that a payment
