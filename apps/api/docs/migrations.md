@@ -759,9 +759,19 @@ rewritten. The relay sets it on a row it can never publish: an envelope that
 fails `UnmarshalEnvelope`, or a row whose publish failure reaches `MaxAttempts`
 (default 20). A parked row keeps its `attempts` and `last_error`, is logged at
 error level by id and subject, and is never selected again, so the events behind
-it publish. Transient bus failures still stop the batch and keep their order. The
-runtime role needs no new grant, because 00037 grants the table, not single
-columns. The Down drops the column, which discards the parked markers; run it only
+it publish. A transient bus failure holds only its own domain (the subject's first
+segment) for the rest of the pass: its later rows wait, rows of other domains
+publish. The relay declares each domain's JetStream stream before its first
+publish, so a domain with no consumer, such as `meter`, accepts its events.
+
+Requeueing a parked row is an operator action; nothing does it automatically. After
+the cause is fixed, clear the marker for one subject with
+`UPDATE public.outbox_events SET failed_at = NULL WHERE failed_at IS NOT NULL AND subject LIKE 'meter.%';`.
+`attempts` stays at the cap, so one more failure parks the row again at once; reset it
+with `attempts = 0` in the same statement if a fresh budget is wanted. Requeued rows
+publish after newer rows of their domain, which is safe while the consumer is
+idempotent on the envelope id. The runtime role needs no new grant, because 00037
+grants the table, not single columns. The Down drops the column, which discards the parked markers; run it only
 after the parked rows have been inspected or removed. Someone must watch for
 parked rows, so a count of `failed_at IS NOT NULL` belongs in the health or
 metrics output as a follow-up. Squawk lints this file in CI; it was not run
