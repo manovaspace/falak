@@ -1316,6 +1316,9 @@ func (s *PostgresStore) voidRecord(ctx context.Context, input VoidExpenseInput, 
 	if err := unlinkReceiveAllocationsTx(ctx, tx, orgID, input.ID, input.Actor); err != nil {
 		return err
 	}
+	if err := releaseBillReceiptLinksTx(ctx, tx, orgID, input.ID); err != nil {
+		return err
+	}
 	return tx.Commit()
 }
 
@@ -1395,7 +1398,7 @@ func (s *PostgresStore) writeExpenseUpdate(ctx context.Context, tx *sql.Tx, orgI
 	}
 	queries := sqlcgen.New(tx)
 	if update.SetLines {
-		linked, err := hasReceiveAllocationsTx(ctx, tx, orgID, update.ID)
+		linked, err := receiveLinkedTx(ctx, tx, orgID, update.ID)
 		if err != nil {
 			return err
 		}

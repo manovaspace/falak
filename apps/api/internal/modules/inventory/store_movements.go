@@ -209,6 +209,22 @@ func (s *PostgresStore) recordMovementBatch(ctx context.Context, request models.
 		}
 		operatorName = name
 	}
+	// A replay answers the batch already recorded under this request id, before the
+	// supplier is checked: a supplier deactivated since the first call must not turn
+	// the replay into a refusal (finding 6). existingBatch still compares the hash.
+	replayed, found, err := s.replayedBatch(ctx, request.RequestID, requestHash, subject)
+	if err != nil {
+		return models.MovementBatch{}, err
+	}
+	if found {
+		return replayed, nil
+	}
+	// The supplier is checked before the transaction opens, for the same reason:
+	// the directory may use the same connection pool.
+	supplier, err := s.receiveSupplier(ctx, request)
+	if err != nil {
+		return models.MovementBatch{}, err
+	}
 
 	tx, err := database.BeginTx(ctx, s.db, nil)
 	if err != nil {
@@ -217,8 +233,9 @@ func (s *PostgresStore) recordMovementBatch(ctx context.Context, request models.
 	defer func() { _ = tx.Rollback() }()
 	insertedID := uuid.Nil
 	err = tx.QueryRowContext(ctx, `
-		INSERT INTO inventory.inventory_movement_batches(id,request_id,request_hash,action,operator_id,created_at,org_id)
-		VALUES($1,$2,$3,$4,$5,$6,$7) ON CONFLICT(org_id,request_id) DO NOTHING RETURNING id`, batchID, request.RequestID, requestHash, request.Action, subject, createdAt, org).Scan(&insertedID)
+		INSERT INTO inventory.inventory_movement_batches(id,request_id,request_hash,action,operator_id,created_at,org_id,supplier_party_id,invoice_later)
+		VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) ON CONFLICT(org_id,request_id) DO NOTHING RETURNING id`,
+		batchID, request.RequestID, requestHash, request.Action, subject, createdAt, org, uuidOrNil(request.SupplierPartyID), request.InvoiceLater).Scan(&insertedID)
 	if errors.Is(err, sql.ErrNoRows) {
 		_ = tx.Rollback()
 		return s.existingBatch(ctx, request.RequestID, requestHash, subject)
@@ -236,11 +253,52 @@ func (s *PostgresStore) recordMovementBatch(ctx context.Context, request models.
 	if err != nil {
 		return models.MovementBatch{}, err
 	}
-	result := models.MovementBatch{ID: batchID, RequestID: request.RequestID, Action: request.Action, CreatedAt: createdAt, Movements: movements}
+	if request.InvoiceLater {
+		// Receive first: the fact that goods arrived without a bill is announced to
+		// finance in the same transaction as the stock (ADR-082).
+		if err := emitReceiveRecordedTx(ctx, tx, org, subject, batchID, createdAt, request.SupplierPartyID, rows); err != nil {
+			return models.MovementBatch{}, err
+		}
+	}
+	result := models.MovementBatch{ID: batchID, RequestID: request.RequestID, Action: request.Action, CreatedAt: createdAt, Movements: movements, InvoiceLater: request.InvoiceLater}
+	if supplier != nil {
+		result.Supplier = supplier
+	}
 	if err := tx.Commit(); err != nil {
 		return models.MovementBatch{}, err
 	}
 	return result, nil
+}
+
+// receiveSupplier checks the supplier of a receive against the parties directory
+// and returns its name. A request without a supplier returns nil. A supplier that
+// is not an active supplier party is refused as invalid input.
+func (s *PostgresStore) receiveSupplier(ctx context.Context, request models.MovementBatchRequest) (*models.MovementBatchSupplier, error) {
+	if request.SupplierPartyID == nil {
+		return nil, nil
+	}
+	if s.suppliers == nil {
+		return nil, fmt.Errorf("%w: supplier directory is not configured", ErrInvalid)
+	}
+	exists, err := s.suppliers.SupplierExists(ctx, *request.SupplierPartyID)
+	if err != nil {
+		return nil, err
+	}
+	if !exists {
+		return nil, fmt.Errorf("%w: supplier must be an active supplier party", ErrInvalid)
+	}
+	names, err := s.suppliers.SupplierNames(ctx, []uuid.UUID{*request.SupplierPartyID})
+	if err != nil {
+		return nil, err
+	}
+	return &models.MovementBatchSupplier{Name: names[*request.SupplierPartyID]}, nil
+}
+
+func uuidOrNil(id *uuid.UUID) any {
+	if id == nil {
+		return nil
+	}
+	return *id
 }
 
 // appendLedgerTx appends the stock movements of one batch inside tx. It is the
@@ -263,15 +321,36 @@ func appendLedgerTx(ctx context.Context, tx *sql.Tx, org, batchID uuid.UUID, cre
 	return movements, nil
 }
 
+// replayedBatch returns the batch already recorded under requestID, when there is one.
+func (s *PostgresStore) replayedBatch(ctx context.Context, requestID uuid.UUID, requestHash, subject string) (models.MovementBatch, bool, error) {
+	var exists bool
+	if err := s.db.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM inventory.inventory_movement_batches WHERE request_id=$1 AND org_id=$2)`, requestID, orgID(ctx)).Scan(&exists); err != nil {
+		return models.MovementBatch{}, false, err
+	}
+	if !exists {
+		return models.MovementBatch{}, false, nil
+	}
+	batch, err := s.existingBatch(ctx, requestID, requestHash, subject)
+	return batch, true, err
+}
+
 func (s *PostgresStore) existingBatch(ctx context.Context, requestID uuid.UUID, requestHash, subject string) (models.MovementBatch, error) {
 	var result models.MovementBatch
 	var oldHash, oldSubject string
-	err := s.db.QueryRowContext(ctx, `SELECT id,request_id,request_hash,action,operator_id,created_at FROM inventory.inventory_movement_batches WHERE request_id=$1 AND org_id=$2`, requestID, orgID(ctx)).Scan(&result.ID, &result.RequestID, &oldHash, &result.Action, &oldSubject, &result.CreatedAt)
+	var supplierID uuid.NullUUID
+	err := s.db.QueryRowContext(ctx, `SELECT id,request_id,request_hash,action,operator_id,created_at,supplier_party_id,invoice_later FROM inventory.inventory_movement_batches WHERE request_id=$1 AND org_id=$2`, requestID, orgID(ctx)).Scan(&result.ID, &result.RequestID, &oldHash, &result.Action, &oldSubject, &result.CreatedAt, &supplierID, &result.InvoiceLater)
 	if err != nil {
 		return models.MovementBatch{}, err
 	}
 	if oldHash != requestHash || oldSubject != subject {
 		return models.MovementBatch{}, conflictError(apierr.RequestIDReused, "request_id was already used for a different operation")
+	}
+	if supplierID.Valid && s.suppliers != nil {
+		names, err := s.suppliers.SupplierNames(ctx, []uuid.UUID{supplierID.UUID})
+		if err != nil {
+			return models.MovementBatch{}, err
+		}
+		result.Supplier = &models.MovementBatchSupplier{Name: names[supplierID.UUID]}
 	}
 	rows, err := s.db.QueryContext(ctx, `SELECT sm.id,sm.item_id,sm.location_id,sm.movement_type,sm.quantity,sm.reference_id,sm.batch_id,sm.operator_id,COALESCE(CASE WHEN sm.operator_name <> sm.operator_id THEN sm.operator_name END,''),sm.notes,sm.reason_code,sm.created_at FROM inventory.stock_movements sm WHERE sm.batch_id=$1 AND sm.org_id=$2 ORDER BY sm.created_at,sm.id`, result.ID, orgID(ctx))
 	if err != nil {

@@ -6116,6 +6116,11 @@
               "provider_unavailable",
               "rate_limited",
               "reason_required",
+              "receipt_already_linked",
+              "receipt_item_mismatch",
+              "receipt_link_not_found",
+              "receipt_not_found",
+              "receipt_voided",
               "reference_conflict",
               "request_already_resolved",
               "request_exists",
@@ -10647,6 +10652,9 @@
             "format": "uuid",
             "type": "string"
           },
+          "invoice_later": {
+            "type": "boolean"
+          },
           "movements": {
             "items": {
               "$ref": "#/components/schemas/StockMovement"
@@ -10656,6 +10664,18 @@
           "request_id": {
             "format": "uuid",
             "type": "string"
+          },
+          "supplier": {
+            "description": "Receive only. The supplier's name; no identifier, payment detail or contact field.",
+            "properties": {
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "name"
+            ],
+            "type": "object"
           }
         },
         "required": [
@@ -10743,6 +10763,10 @@
             "minItems": 1,
             "type": "array"
           },
+          "invoice_later": {
+            "description": "Receive only. The bill comes later; finance lists the receipt as unbilled until a bill links it.",
+            "type": "boolean"
+          },
           "notes": {
             "maxLength": 10000,
             "type": [
@@ -10761,6 +10785,14 @@
             "description": "Stable UUID reused for safe retries",
             "format": "uuid",
             "type": "string"
+          },
+          "supplier_party_id": {
+            "description": "Receive only. An active supplier party, picked by name (GET /api/v1/inventory/suppliers).",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
@@ -12811,6 +12843,80 @@
             "type": "object"
           }
         ]
+      },
+      "ReceiptLink": {
+        "properties": {
+          "batch_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "summary": {
+            "description": "Drill-down summary of the receive, from the inventory describer; masked when the caller may not see it.",
+            "properties": {
+              "accessible": {
+                "type": "boolean"
+              },
+              "label": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              },
+              "ref": {
+                "type": "object"
+              },
+              "status": {
+                "type": "string"
+              }
+            },
+            "type": "object"
+          }
+        },
+        "required": [
+          "id",
+          "batch_id",
+          "created_at"
+        ],
+        "type": "object"
+      },
+      "ReceiptLinkList": {
+        "properties": {
+          "links": {
+            "items": {
+              "$ref": "#/components/schemas/ReceiptLink"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "links"
+        ],
+        "type": "object"
+      },
+      "ReceiptLinkRequest": {
+        "properties": {
+          "batch_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 50,
+            "minItems": 1,
+            "type": "array"
+          }
+        },
+        "required": [
+          "batch_ids"
+        ],
+        "type": "object"
       },
       "ReceiveAllocation": {
         "properties": {
@@ -15044,6 +15150,23 @@
         ],
         "type": "object"
       },
+      "SupplierOption": {
+        "description": "One entry of the supplier picker. Names only.",
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "type": "object"
+      },
       "ThresholdInput": {
         "properties": {
           "min_threshold": {
@@ -15223,6 +15346,72 @@
           "money_account_id",
           "to_money_account_id",
           "amount"
+        ],
+        "type": "object"
+      },
+      "UnbilledReceipt": {
+        "description": "A receive first that no bill has linked. Quantities only; no price or cost.",
+        "properties": {
+          "id": {
+            "description": "The receive batch id",
+            "format": "uuid",
+            "type": "string"
+          },
+          "lines": {
+            "items": {
+              "properties": {
+                "item_id": {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                "location_id": {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                "quantity": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "item_id",
+                "location_id",
+                "quantity"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "received_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "site_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "supplier_name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "site_id",
+          "received_at",
+          "lines"
+        ],
+        "type": "object"
+      },
+      "UnbilledReceiptList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/UnbilledReceipt"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
         ],
         "type": "object"
       },
@@ -20084,6 +20273,155 @@
         }
       ]
     },
+    "/api/v1/entries/{id}/lines/{lineId}/receipt-links": {
+      "get": {
+        "operationId": "listReceiptLinks",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReceiptLinkList"
+                }
+              }
+            },
+            "description": "Active links with their summaries"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Entry or line not found"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Active receipt links of one bill line (requires finance.entries.read)"
+      },
+      "parameters": [
+        {
+          "in": "path",
+          "name": "id",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        {
+          "in": "path",
+          "name": "lineId",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "type": "string"
+          }
+        }
+      ],
+      "post": {
+        "operationId": "linkReceipts",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReceiptLinkRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReceiptLinkList"
+                }
+              }
+            },
+            "description": "Links created"
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Invalid receipt id or not an out entry"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Missing permission for the bill or a receipt site"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Entry",
+            "line or receipt not found": null
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiError",
+            "already linked": null,
+            "description": "Entry voided",
+            "or item mismatch": null,
+            "receipt voided": null
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Link receipts to one bill line of an out entry (requires finance.entries.write on the bill and each receipt site). Writes only in finance."
+      }
+    },
+    "/api/v1/entries/{id}/lines/{lineId}/receipt-links/{batchId}": {
+      "delete": {
+        "operationId": "unlinkReceipt",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReceiptLinkList"
+                }
+              }
+            },
+            "description": "Remaining active links"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Entry",
+            "line or receipt link not found": null
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Release the active link of one bill line to one receipt (requires finance.entries.write on the bill and the receipt site)"
+      },
+      "parameters": [
+        {
+          "in": "path",
+          "name": "id",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        {
+          "in": "path",
+          "name": "lineId",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        {
+          "in": "path",
+          "name": "batchId",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "type": "string"
+          }
+        }
+      ]
+    },
     "/api/v1/entries/{id}/lines/{lineId}/receive-allocations": {
       "parameters": [
         {
@@ -23230,6 +23568,56 @@
           }
         },
         "summary": "Replace the organization's optional inventory field allowlist (requires inventory.catalog.manage)"
+      }
+    },
+    "/api/v1/inventory/suppliers": {
+      "get": {
+        "operationId": "listInventorySuppliers",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "maximum": 50,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SupplierOption"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Active supplier parties whose name matches, by name"
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Invalid limit"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Supplier picker for a receive, names only (requires inventory.write on a location)"
       }
     },
     "/api/v1/invites/accept": {
@@ -30564,6 +30952,57 @@
           }
         },
         "summary": "Record a transfer between two distinct active organization money accounts (requires finance.transfers.record)"
+      }
+    },
+    "/api/v1/unbilled-receipts": {
+      "get": {
+        "operationId": "listUnbilledReceipts",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "site_id",
+            "required": false,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnbilledReceiptList"
+                }
+              }
+            },
+            "description": "Unbilled receipts"
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Invalid site_id or limit"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Missing permission for the site"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Receives first that no bill has linked, newest first (requires finance.entries.read on the site)"
       }
     },
     "/healthz": {

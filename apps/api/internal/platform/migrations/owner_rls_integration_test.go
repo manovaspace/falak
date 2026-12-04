@@ -652,6 +652,15 @@ func TestMigrationsAfter57RunAsNonSuperuserOwnerWithoutBypassRLS(t *testing.T) {
 		"assets.asset_counts",
 		"assets.asset_count_lines",
 		"notifications.notifications",
+		"expenses.receive_allocations",
+		"expenses.processed_events",
+		"inventory.processed_events",
+		"inventory.voided_purchase_lines",
+		"inventory.links",
+		"expenses.unbilled_receipts",
+		"expenses.unbilled_receipt_lines",
+		"expenses.voided_receipts",
+		"expenses.receipt_links",
 	} {
 		var rlsEnabled, rlsForced bool
 		if err := verifyTx.QueryRowContext(ctx, `

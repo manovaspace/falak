@@ -358,6 +358,13 @@ type Store interface {
 	VoidEntry(ctx context.Context, input VoidExpenseInput) error
 	// CorrectReceiveAllocations replaces the refused receive allocations of one line.
 	CorrectReceiveAllocations(ctx context.Context, expenseID, lineID, itemID uuid.UUID, allocs []ReceiveAllocation, actor string) error
+	// Receive first (#621): the unbilled receipts list, the receipts named for a
+	// link, and the links of one bill line.
+	UnbilledReceipts(ctx context.Context, filter UnbilledReceiptFilter) ([]UnbilledReceipt, error)
+	ReceiptsByBatch(ctx context.Context, batchIDs []uuid.UUID) (map[uuid.UUID]UnbilledReceipt, error)
+	LinkReceipts(ctx context.Context, expenseID, lineID, itemID uuid.UUID, batchIDs []uuid.UUID, actor string) ([]ReceiptLink, error)
+	UnlinkReceipt(ctx context.Context, expenseID, lineID, batchID uuid.UUID, actor string) error
+	ActiveReceiptLinks(ctx context.Context, expenseID, lineID uuid.UUID) ([]ReceiptLink, error)
 	ListAccountMovements(ctx context.Context, accountID uuid.UUID) (openingMinor int64, movements []AccountMovement, err error)
 	ListCurrentAccountMovements(ctx context.Context, partyID *uuid.UUID, sites SiteScopeFilter) (map[uuid.UUID][]CurrentAccountRawMovement, error)
 
