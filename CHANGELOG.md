@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.45.0](https://github.com/manovaspace/falak/compare/v0.44.0...v0.45.0) (2026-12-04)
+
+
+### Features
+
+* **finance:** cheque bounce, reversal and replacement (M4 slice 4) ([#613](https://github.com/manovaspace/falak/issues/613)) ([52909a0](https://github.com/manovaspace/falak/commit/52909a0fbba7d230b4ee5311ede4299352409c73))
+* **finance:** cheque payments, money effects and balances after due cheques ([#611](https://github.com/manovaspace/falak/issues/611)) ([9142b8c](https://github.com/manovaspace/falak/commit/9142b8c15be0fb3a59abea6a22abb72e66e3f981))
+* **finance:** guarantee cheque register (M4 slice 5) ([#614](https://github.com/manovaspace/falak/issues/614)) ([c681786](https://github.com/manovaspace/falak/commit/c681786081cf253e4a15ecd1e5ea0c144d43939c))
+
 ## [0.44.0](https://github.com/manovaspace/falak/compare/v0.43.0...v0.44.0) (2026-12-03)
 
 
