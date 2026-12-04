@@ -175,7 +175,8 @@ func (s *PostgresStore) HandoverPettyCashAccount(ctx context.Context, accountID,
 	return tx.Commit()
 }
 
-// ListMemberOpenDrafts returns all unposted expense drafts owned by subject.
+// ListMemberOpenDrafts returns all unposted bill drafts owned by subject. Asset
+// disposal drafts (type 'in') are not bill drafts and are not listed.
 func (s *PostgresStore) ListMemberOpenDrafts(ctx context.Context, subject string) ([]OffboardingDraft, error) {
 	if s == nil || s.db == nil {
 		return nil, errors.New("postgres expenses store not initialized")
@@ -190,6 +191,7 @@ func (s *PostgresStore) ListMemberOpenDrafts(ctx context.Context, subject string
 		FROM expenses.expenses
 		WHERE org_id = $1
 		  AND record_status = 'draft'
+		  AND type = 'out'
 		  AND uploader_subject = $2
 		ORDER BY updated_at DESC, id
 	`, orgID, subject)
@@ -229,7 +231,9 @@ func (s *PostgresStore) ListMemberOpenDrafts(ctx context.Context, subject string
 	return items, nil
 }
 
-// HandoverDraft transfers ownership (uploader_subject) of an open draft to toSubject.
+// HandoverDraft transfers ownership (uploader_subject) of an open bill draft to
+// toSubject. Asset disposal drafts (type 'in') are refused with
+// ErrOffboardingItemNotFound, the same as any item that is not an open offboarding item.
 func (s *PostgresStore) HandoverDraft(ctx context.Context, draftID uuid.UUID, fromSubject, toSubject, _ string) error {
 	if s == nil || s.db == nil {
 		return errors.New("postgres expenses store not initialized")
@@ -248,21 +252,22 @@ func (s *PostgresStore) HandoverDraft(ctx context.Context, draftID uuid.UUID, fr
 
 	var (
 		recordStatus string
+		draftType    string
 		uploader     sql.NullString
 	)
 	err = tx.QueryRowContext(ctx, `
-		SELECT record_status, uploader_subject
+		SELECT record_status, type, uploader_subject
 		FROM expenses.expenses
 		WHERE org_id = $1 AND id = $2
 		FOR UPDATE
-	`, orgID, draftID).Scan(&recordStatus, &uploader)
+	`, orgID, draftID).Scan(&recordStatus, &draftType, &uploader)
 	if errors.Is(err, sql.ErrNoRows) {
 		return ErrOffboardingItemNotFound
 	}
 	if err != nil {
 		return fmt.Errorf("lock draft: %w", err)
 	}
-	if recordStatus != "draft" || !uploader.Valid || uploader.String != fromSubject {
+	if recordStatus != "draft" || draftType != "out" || !uploader.Valid || uploader.String != fromSubject {
 		return ErrOffboardingItemNotFound
 	}
 
