@@ -33,6 +33,12 @@ func (s fakeDraftStore) ListDrafts(ctx context.Context, f DraftListFilter) ([]Ex
 func (s fakeDraftStore) Draft(ctx context.Context, id string) (ExpenseDraft, *string, error) {
 	return s.draftFn(ctx, id)
 }
+
+// DraftOrAssetSale answers the decision-route lookup with the same draft, so
+// get, post and delete reach the same authorization checks as before.
+func (s fakeDraftStore) DraftOrAssetSale(ctx context.Context, id string) (ExpenseDraft, *string, error) {
+	return s.draftFn(ctx, id)
+}
 func (s fakeDraftStore) UpdateDraft(ctx context.Context, u DraftUpdate) (*string, error) {
 	return s.updateFn(ctx, u)
 }

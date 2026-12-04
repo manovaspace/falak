@@ -100,22 +100,25 @@ func (q *Queries) InsertEntryAllocation(ctx context.Context, arg InsertEntryAllo
 }
 
 const insertExpenseLine = `-- name: InsertExpenseLine :exec
-INSERT INTO expenses.expense_lines(id,org_id,expense_id,item_id,category_id,site_id,description,quantity,unit_price,total_price,extras)
-VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
+INSERT INTO expenses.expense_lines(id,org_id,expense_id,item_id,category_id,site_id,description,quantity,unit_price,total_price,extras,register_as_asset,asset_split,asset_id)
+VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)
 `
 
 type InsertExpenseLineParams struct {
-	ID          uuid.UUID
-	OrgID       uuid.UUID
-	ExpenseID   uuid.UUID
-	ItemID      uuid.NullUUID
-	CategoryID  uuid.NullUUID
-	SiteID      uuid.NullUUID
-	Description string
-	Quantity    string
-	UnitPrice   string
-	TotalPrice  string
-	Extras      json.RawMessage
+	ID              uuid.UUID
+	OrgID           uuid.UUID
+	ExpenseID       uuid.UUID
+	ItemID          uuid.NullUUID
+	CategoryID      uuid.NullUUID
+	SiteID          uuid.NullUUID
+	Description     string
+	Quantity        string
+	UnitPrice       string
+	TotalPrice      string
+	Extras          json.RawMessage
+	RegisterAsAsset bool
+	AssetSplit      string
+	AssetID         uuid.NullUUID
 }
 
 func (q *Queries) InsertExpenseLine(ctx context.Context, arg InsertExpenseLineParams) error {
@@ -131,6 +134,9 @@ func (q *Queries) InsertExpenseLine(ctx context.Context, arg InsertExpenseLinePa
 		arg.UnitPrice,
 		arg.TotalPrice,
 		arg.Extras,
+		arg.RegisterAsAsset,
+		arg.AssetSplit,
+		arg.AssetID,
 	)
 	return err
 }
@@ -183,7 +189,7 @@ func (q *Queries) ListEntryAllocations(ctx context.Context, arg ListEntryAllocat
 }
 
 const listExpenseLines = `-- name: ListExpenseLines :many
-SELECT id,expense_id,item_id,category_id,site_id,description,quantity::text,unit_price::text,total_price::text,extras
+SELECT id,expense_id,item_id,category_id,site_id,description,quantity::text,unit_price::text,total_price::text,extras,register_as_asset,asset_split,asset_id
 FROM expenses.expense_lines WHERE org_id=$1 AND expense_id=$2 ORDER BY created_at,id
 `
 
@@ -193,16 +199,19 @@ type ListExpenseLinesParams struct {
 }
 
 type ListExpenseLinesRow struct {
-	ID          uuid.UUID
-	ExpenseID   uuid.UUID
-	ItemID      uuid.NullUUID
-	CategoryID  uuid.NullUUID
-	SiteID      uuid.NullUUID
-	Description string
-	Quantity    string
-	UnitPrice   string
-	TotalPrice  string
-	Extras      json.RawMessage
+	ID              uuid.UUID
+	ExpenseID       uuid.UUID
+	ItemID          uuid.NullUUID
+	CategoryID      uuid.NullUUID
+	SiteID          uuid.NullUUID
+	Description     string
+	Quantity        string
+	UnitPrice       string
+	TotalPrice      string
+	Extras          json.RawMessage
+	RegisterAsAsset bool
+	AssetSplit      string
+	AssetID         uuid.NullUUID
 }
 
 func (q *Queries) ListExpenseLines(ctx context.Context, arg ListExpenseLinesParams) ([]ListExpenseLinesRow, error) {
@@ -225,6 +234,9 @@ func (q *Queries) ListExpenseLines(ctx context.Context, arg ListExpenseLinesPara
 			&i.UnitPrice,
 			&i.TotalPrice,
 			&i.Extras,
+			&i.RegisterAsAsset,
+			&i.AssetSplit,
+			&i.AssetID,
 		); err != nil {
 			return nil, err
 		}

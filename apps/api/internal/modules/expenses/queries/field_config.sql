@@ -10,11 +10,11 @@ ON CONFLICT(org_id) DO UPDATE SET expense_lines_enabled=EXCLUDED.expense_lines_e
 DELETE FROM expenses.expense_lines WHERE org_id=$1 AND expense_id=$2;
 
 -- name: InsertExpenseLine :exec
-INSERT INTO expenses.expense_lines(id,org_id,expense_id,item_id,category_id,site_id,description,quantity,unit_price,total_price,extras)
-VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11);
+INSERT INTO expenses.expense_lines(id,org_id,expense_id,item_id,category_id,site_id,description,quantity,unit_price,total_price,extras,register_as_asset,asset_split,asset_id)
+VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14);
 
 -- name: ListExpenseLines :many
-SELECT id,expense_id,item_id,category_id,site_id,description,quantity::text,unit_price::text,total_price::text,extras
+SELECT id,expense_id,item_id,category_id,site_id,description,quantity::text,unit_price::text,total_price::text,extras,register_as_asset,asset_split,asset_id
 FROM expenses.expense_lines WHERE org_id=$1 AND expense_id=$2 ORDER BY created_at,id;
 
 -- name: DeleteEntryLevelAllocations :exec

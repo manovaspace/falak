@@ -312,6 +312,16 @@ func (s *PostgresStore) InsertEntry(ctx context.Context, in EntryInsert) error {
 	if err := insertReceiveAllocationsTx(ctx, tx, orgID, in.ID, in.UploaderSubject, in.Lines); err != nil {
 		return err
 	}
+	var seller *uuid.UUID
+	if id, ok := counterpartyArg.(uuid.UUID); ok {
+		seller = &id
+	}
+	entryCategory := in.CategoryID
+	entrySite := in.SiteID
+	if err := insertAssetLineEventsTx(ctx, tx, orgID, in.ID, in.UploaderSubject, in.OccurredAt, "IRR",
+		seller, &entryCategory, entrySite, in.AmountMinorUnits, in.Lines); err != nil {
+		return err
+	}
 	if err := replaceEntryLevelAllocations(ctx, queries, orgID, in.ID, in.Allocations); err != nil {
 		return err
 	}

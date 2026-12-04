@@ -1362,7 +1362,10 @@ export class OpsApiClient {
   }
 
   /** Validates full posted expense rules and promotes an open draft to posted. */
-  postExpenseDraft(id: string, body?: ExpenseDraftPostInput): Promise<Expense> {
+  postExpenseDraft(
+    id: string,
+    body?: ExpenseDraftPostInput,
+  ): Promise<Expense | Entry> {
     return this.read(
       postExpenseDraft({ client: this.sdkClient, path: { id }, body }),
     );

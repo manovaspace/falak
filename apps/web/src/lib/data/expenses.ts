@@ -1138,7 +1138,13 @@ export function useExpenseDraftActions() {
       body: ExpenseDraftInput | ExpenseDraftMultipartInput,
     ) => updateDraft.mutateAsync({ id, body }),
     postDraft: (id: string, body?: ExpenseDraftPostInput) =>
-      postDraft.mutateAsync({ id, body }).then(expenseToUi),
+      postDraft.mutateAsync({ id, body }).then((posted) => {
+        // The bill wizard only posts bill drafts; an asset sale answers an Entry.
+        if ("type" in posted) {
+          throw new Error("an asset-sale draft cannot be posted as a bill");
+        }
+        return expenseToUi(posted);
+      }),
     deleteDraft: (id: string) => deleteDraft.mutateAsync(id),
     downloadFile: (id: string) => opsApi.downloadExpenseDraftFile(id),
   };

@@ -144,7 +144,7 @@ func mapClass(id, org uuid.UUID, name string, ulm sql.NullInt32, method string, 
 	}
 }
 
-func mapAssetRow(row sqlcgen.AssetsAsset) Asset {
+func mapAssetRow(row sqlcgen.GetAssetRow) Asset {
 	var cost *int64
 	if row.CostMinorUnits.Valid {
 		v := row.CostMinorUnits.Int64
@@ -344,7 +344,7 @@ func (s *PostgresStore) ListAssets(ctx context.Context, f ListFilter) ([]Asset, 
 	}
 	out := make([]Asset, 0, len(rows))
 	for _, r := range rows {
-		out = append(out, mapAssetRow(r))
+		out = append(out, mapAssetRow(sqlcgen.GetAssetRow(r)))
 	}
 	return out, int(total), nil
 }
@@ -358,7 +358,7 @@ func (s *PostgresStore) GetAsset(ctx context.Context, id uuid.UUID) (Asset, erro
 	if err != nil {
 		return Asset{}, err
 	}
-	return mapAssetRow(r), nil
+	return mapAssetRow(sqlcgen.GetAssetRow(r)), nil
 }
 
 func assetInsertParams(org uuid.UUID, a Asset) (sqlcgen.InsertAssetParams, error) {
@@ -424,12 +424,26 @@ func (s *PostgresStore) CreateAsset(ctx context.Context, a Asset, actor string, 
 		return Asset{}, err
 	}
 	defer func() { _ = tx.Rollback() }()
+	created, err := createAssetTx(ctx, tx, org, params, actor, note)
+	if err != nil {
+		return Asset{}, err
+	}
+	if err := tx.Commit(); err != nil {
+		return Asset{}, err
+	}
+	// The recorder bumped nothing on create (version 1), so the row is current.
+	return created, nil
+}
+
+// createAssetTx inserts an asset, its revision and its acquired event inside the
+// caller's transaction. Commit belongs to the caller.
+func createAssetTx(ctx context.Context, tx *sql.Tx, org uuid.UUID, params sqlcgen.InsertAssetParams, actor string, note *string) (Asset, error) {
 	q := sqlcgen.New(tx)
 	row, err := q.InsertAsset(ctx, params)
 	if err != nil {
 		return Asset{}, mapWriteError(err)
 	}
-	created := mapAssetRow(row)
+	created := mapAssetRow(sqlcgen.GetAssetRow(row))
 	if _, err := assetRecorder.Record(ctx, tx, revisions.RecordInput{
 		OrgID:           org,
 		EntityID:        created.ID,
@@ -453,10 +467,6 @@ func (s *PostgresStore) CreateAsset(ctx context.Context, a Asset, actor string, 
 	}); err != nil {
 		return Asset{}, err
 	}
-	if err := tx.Commit(); err != nil {
-		return Asset{}, err
-	}
-	// The recorder bumped nothing on create (version 1), so the row is current.
 	return created, nil
 }
 
@@ -513,7 +523,7 @@ func updateAssetTx(ctx context.Context, tx *sql.Tx, id uuid.UUID, m Mutation) (A
 	if err != nil {
 		return Asset{}, err
 	}
-	before := mapAssetRow(row)
+	before := mapAssetRow(sqlcgen.GetAssetRow(row))
 	after := before
 	if err := m.Apply(&after); err != nil {
 		return Asset{}, err

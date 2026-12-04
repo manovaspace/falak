@@ -510,6 +510,9 @@ func (h Handler) createEntry(c fiber.Ctx) error {
 	if err := h.checkReceiveAllocations(c, entryType, lines); err != nil {
 		return err
 	}
+	if err := h.checkAssetLines(c, entryType, &categoryID, siteID, lines); err != nil {
+		return err
+	}
 	if err := validateExpenseFields(c.Context(), h.Store, h.Items, extras, lines); err != nil {
 		return expenseFieldError(err)
 	}
@@ -996,6 +999,12 @@ func (h Handler) updateEntry(c fiber.Ctx) error {
 			return err
 		}
 		if err := rejectReceiveAllocationsOutsideCreate(lines); err != nil {
+			return err
+		}
+		if err := rejectAssetLinesOutsideCreate(lines); err != nil {
+			return err
+		}
+		if err := rejectAssetLineReplacement(current.Lines); err != nil {
 			return err
 		}
 	} else {

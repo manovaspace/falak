@@ -60,8 +60,10 @@ const uncoveredReceiptLineSQL = `EXISTS (SELECT 1 FROM expenses.unbilled_receipt
 		      AND el.item_id=rl.item_id))`
 
 // receiptBatchLockKey names the advisory lock of one receipt in one organization.
-// Link, receive void, receive projection and bill-void release take it, so a link
-// cannot commit on a receipt whose void committed meanwhile (finding 4).
+// Link, receive void and receive projection take it, so a link cannot commit on a
+// receipt whose void committed meanwhile (finding 4). A bill void does not take it:
+// it locks only the bill row, and a link takes the bill row before this lock, so
+// the two never wait on each other in a cycle.
 func receiptBatchLockKey(org, batchID uuid.UUID) string {
 	return "expenses.receipt:" + org.String() + ":" + batchID.String()
 }
@@ -82,7 +84,8 @@ func lockReceiptBatchesTx(ctx context.Context, tx *sql.Tx, org uuid.UUID, batchI
 }
 
 // releaseBillReceiptLinksTx releases the active receipt links of a voided bill with
-// the reason bill_voided. The receipts go back to the unbilled list (finding 1).
+// the reason bill_voided. The receipts go back to the unbilled list (finding 1). The
+// caller holds the bill row lock, which serializes it with a concurrent link.
 func releaseBillReceiptLinksTx(ctx context.Context, tx *sql.Tx, org, expenseID uuid.UUID) error {
 	if _, err := tx.ExecContext(ctx, `UPDATE expenses.receipt_links SET unlinked_at=now(), unlinked_reason='bill_voided'
 		WHERE org_id=$1 AND expense_id=$2 AND unlinked_at IS NULL`, org, expenseID); err != nil {

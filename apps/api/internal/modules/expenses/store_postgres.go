@@ -1054,7 +1054,7 @@ func (s *PostgresStore) InsertExpense(ctx context.Context, input ExpenseInsert) 
 		if err := s.insertLegacyInitialPaymentTx(
 			ctx, tx, orgID, expenseID, siteID, accountID, counterpartyID,
 			input.UploaderSubject, input.InitialPayment.EnteredAmount, input.InitialPayment.AmountMinorUnits,
-			input.InitialPayment.PaidAt.UTC(), input.InitialPayment.Method,
+			input.InitialPayment.PaidAt.UTC(), input.InitialPayment.Method, EntryTypeOut,
 		); err != nil {
 			return err
 		}
@@ -1070,6 +1070,21 @@ func (s *PostgresStore) InsertExpense(ctx context.Context, input ExpenseInsert) 
 		return err
 	}
 	if err := replaceExpenseLines(ctx, queries, orgID, expenseID, input.Lines); err != nil {
+		return err
+	}
+	// The asset lines of the bill are announced in the same transaction as the bill
+	// (manovaspace/falak#624), as createEntry does.
+	var sellerID *uuid.UUID
+	if counterpartyID.Valid {
+		sellerID = &counterpartyID.UUID
+	}
+	var entrySite *uuid.UUID
+	if siteID.Valid {
+		entrySite = &siteID.UUID
+	}
+	entryCategory := categoryID
+	if err := insertAssetLineEventsTx(ctx, tx, orgID, expenseID, input.UploaderSubject, input.PurchaseAt, "IRR",
+		sellerID, &entryCategory, entrySite, input.AmountMinorUnits, input.Lines); err != nil {
 		return err
 	}
 	// Revision 1 is the expense as created; the version column defaults to 1.
@@ -1317,6 +1332,9 @@ func (s *PostgresStore) voidRecord(ctx context.Context, input VoidExpenseInput, 
 		return err
 	}
 	if err := releaseBillReceiptLinksTx(ctx, tx, orgID, input.ID); err != nil {
+		return err
+	}
+	if err := voidAssetLineEventsTx(ctx, tx, orgID, input.ID, input.Actor); err != nil {
 		return err
 	}
 	return tx.Commit()
@@ -1941,6 +1959,7 @@ func (s *PostgresStore) insertLegacyInitialPaymentTx(
 	amountMinorUnits string,
 	paidAt time.Time,
 	rawMethod string,
+	direction string,
 ) error {
 	closedMethod, ok := LegacyPaymentMethodIn(rawMethod)
 	if !ok {
@@ -1952,13 +1971,13 @@ func (s *PostgresStore) insertLegacyInitialPaymentTx(
 		entered_amount, amount_minor_units, paid_at, method,
 		recorded_by_subject, site_id
 	) VALUES (
-		$1, $2, 'out', $3, $4,
+		$1, $2, $11, $3, $4,
 		$5, $6, $7, $8,
 		$9, $10
 	)`,
 		paymentID, orgID, accountID, counterpartyID,
 		enteredAmount, amountMinorUnits, paidAt.UTC(), closedMethod,
-		actor, siteID,
+		actor, siteID, direction,
 	); err != nil {
 		return err
 	}
@@ -2132,6 +2151,13 @@ func loadExpenseLinesAndEntryAllocFlag(ctx context.Context, db sqlcgen.DBTX, exp
 			siteID := row.SiteID.UUID.String()
 			line.SiteID = &siteID
 		}
+		registerAsAsset := row.RegisterAsAsset
+		line.RegisterAsAsset = &registerAsAsset
+		line.AssetSplit = row.AssetSplit
+		if row.AssetID.Valid {
+			assetID := row.AssetID.UUID.String()
+			line.AssetID = &assetID
+		}
 		lines = append(lines, line)
 	}
 	return lines, hasEntryLevelAllocations, nil
@@ -2143,7 +2169,8 @@ func replaceExpenseLines(ctx context.Context, queries *sqlcgen.Queries, orgID, e
 	if err := queries.DeleteExpenseLines(ctx, sqlcgen.DeleteExpenseLinesParams{OrgID: orgID, ExpenseID: expenseID}); err != nil {
 		return err
 	}
-	for _, line := range lines {
+	for i := range lines {
+		line := lines[i]
 		itemID, err := parseNullUUID(line.ItemID, "expense line item_id must be a UUID")
 		if err != nil {
 			return err
@@ -2168,18 +2195,20 @@ func replaceExpenseLines(ctx context.Context, queries *sqlcgen.Queries, orgID, e
 		if err != nil {
 			return fmt.Errorf("expense line id must be a UUID: %w", err)
 		}
-		total := line.TotalPrice
-		if total == 0 && line.Quantity != 0 && line.UnitPrice != 0 {
-			total = line.Quantity * line.UnitPrice
-		}
+		// The stored id is written back so the caller can name the line (asset events).
+		lines[i].ID = id.String()
+		total := lineTotal(line)
 		if err := queries.InsertExpenseLine(ctx, sqlcgen.InsertExpenseLineParams{
 			ID: id, OrgID: orgID, ExpenseID: expenseID,
 			ItemID: itemID, CategoryID: categoryID, SiteID: siteID,
-			Description: line.Description,
-			Quantity:    formatNumeric(line.Quantity),
-			UnitPrice:   formatNumeric(line.UnitPrice),
-			TotalPrice:  formatNumeric(total),
-			Extras:      extras,
+			Description:     line.Description,
+			Quantity:        formatNumeric(line.Quantity),
+			UnitPrice:       formatNumeric(line.UnitPrice),
+			TotalPrice:      formatNumeric(total),
+			Extras:          extras,
+			RegisterAsAsset: line.RegisterAsAsset != nil && *line.RegisterAsAsset,
+			AssetSplit:      assetSplitOrDefault(line.AssetSplit),
+			AssetID:         assetIDNullUUID(line.AssetID),
 		}); err != nil {
 			return err
 		}
@@ -3260,4 +3289,26 @@ func (s *PostgresStore) UpdateProvider(ctx context.Context, id uuid.UUID, patch 
 		return Provider{}, err
 	}
 	return provider, nil
+}
+
+// assetSplitOrDefault returns the stored split of an asset line, per unit when the
+// line names none.
+func assetSplitOrDefault(split string) string {
+	if split == "" {
+		return AssetSplitPerUnit
+	}
+	return split
+}
+
+// assetIDNullUUID parses the asset a line repairs or improves; an empty value is
+// null.
+func assetIDNullUUID(raw *string) uuid.NullUUID {
+	if raw == nil {
+		return uuid.NullUUID{}
+	}
+	id, err := uuid.Parse(strings.TrimSpace(*raw))
+	if err != nil {
+		return uuid.NullUUID{}
+	}
+	return uuid.NullUUID{UUID: id, Valid: true}
 }

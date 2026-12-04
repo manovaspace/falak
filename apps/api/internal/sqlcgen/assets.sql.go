@@ -61,9 +61,38 @@ type GetAssetParams struct {
 	OrgID uuid.UUID
 }
 
-func (q *Queries) GetAsset(ctx context.Context, arg GetAssetParams) (AssetsAsset, error) {
+type GetAssetRow struct {
+	ID               uuid.UUID
+	OrgID            uuid.UUID
+	ClassID          uuid.UUID
+	Code             string
+	Name             string
+	Brand            sql.NullString
+	Model            sql.NullString
+	Serial           sql.NullString
+	SiteID           uuid.UUID
+	LocationLabel    sql.NullString
+	CustodianPartyID uuid.NullUUID
+	Ownership        string
+	AcquiredOn       time.Time
+	Acquisition      string
+	CostMinorUnits   sql.NullInt64
+	Quantity         int32
+	WarrantyUntil    sql.NullTime
+	InsuredUntil     sql.NullTime
+	InsuranceRef     sql.NullString
+	Status           string
+	StatusAt         time.Time
+	DisposalKind     sql.NullString
+	Notes            sql.NullString
+	Version          int32
+	CreatedAt        time.Time
+	UpdatedAt        time.Time
+}
+
+func (q *Queries) GetAsset(ctx context.Context, arg GetAssetParams) (GetAssetRow, error) {
 	row := q.db.QueryRowContext(ctx, getAsset, arg.ID, arg.OrgID)
-	var i AssetsAsset
+	var i GetAssetRow
 	err := row.Scan(
 		&i.ID,
 		&i.OrgID,
@@ -180,7 +209,36 @@ type InsertAssetParams struct {
 	Notes            sql.NullString
 }
 
-func (q *Queries) InsertAsset(ctx context.Context, arg InsertAssetParams) (AssetsAsset, error) {
+type InsertAssetRow struct {
+	ID               uuid.UUID
+	OrgID            uuid.UUID
+	ClassID          uuid.UUID
+	Code             string
+	Name             string
+	Brand            sql.NullString
+	Model            sql.NullString
+	Serial           sql.NullString
+	SiteID           uuid.UUID
+	LocationLabel    sql.NullString
+	CustodianPartyID uuid.NullUUID
+	Ownership        string
+	AcquiredOn       time.Time
+	Acquisition      string
+	CostMinorUnits   sql.NullInt64
+	Quantity         int32
+	WarrantyUntil    sql.NullTime
+	InsuredUntil     sql.NullTime
+	InsuranceRef     sql.NullString
+	Status           string
+	StatusAt         time.Time
+	DisposalKind     sql.NullString
+	Notes            sql.NullString
+	Version          int32
+	CreatedAt        time.Time
+	UpdatedAt        time.Time
+}
+
+func (q *Queries) InsertAsset(ctx context.Context, arg InsertAssetParams) (InsertAssetRow, error) {
 	row := q.db.QueryRowContext(ctx, insertAsset,
 		arg.ID,
 		arg.OrgID,
@@ -206,7 +264,7 @@ func (q *Queries) InsertAsset(ctx context.Context, arg InsertAssetParams) (Asset
 		arg.DisposalKind,
 		arg.Notes,
 	)
-	var i AssetsAsset
+	var i InsertAssetRow
 	err := row.Scan(
 		&i.ID,
 		&i.OrgID,
@@ -564,7 +622,36 @@ type ListAssetsParams struct {
 	PageLimit     int32
 }
 
-func (q *Queries) ListAssets(ctx context.Context, arg ListAssetsParams) ([]AssetsAsset, error) {
+type ListAssetsRow struct {
+	ID               uuid.UUID
+	OrgID            uuid.UUID
+	ClassID          uuid.UUID
+	Code             string
+	Name             string
+	Brand            sql.NullString
+	Model            sql.NullString
+	Serial           sql.NullString
+	SiteID           uuid.UUID
+	LocationLabel    sql.NullString
+	CustodianPartyID uuid.NullUUID
+	Ownership        string
+	AcquiredOn       time.Time
+	Acquisition      string
+	CostMinorUnits   sql.NullInt64
+	Quantity         int32
+	WarrantyUntil    sql.NullTime
+	InsuredUntil     sql.NullTime
+	InsuranceRef     sql.NullString
+	Status           string
+	StatusAt         time.Time
+	DisposalKind     sql.NullString
+	Notes            sql.NullString
+	Version          int32
+	CreatedAt        time.Time
+	UpdatedAt        time.Time
+}
+
+func (q *Queries) ListAssets(ctx context.Context, arg ListAssetsParams) ([]ListAssetsRow, error) {
 	rows, err := q.db.QueryContext(ctx, listAssets,
 		arg.OrgID,
 		arg.RestrictSites,
@@ -579,9 +666,9 @@ func (q *Queries) ListAssets(ctx context.Context, arg ListAssetsParams) ([]Asset
 		return nil, err
 	}
 	defer rows.Close()
-	var items []AssetsAsset
+	var items []ListAssetsRow
 	for rows.Next() {
-		var i AssetsAsset
+		var i ListAssetsRow
 		if err := rows.Scan(
 			&i.ID,
 			&i.OrgID,

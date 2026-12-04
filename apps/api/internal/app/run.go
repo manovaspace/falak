@@ -381,6 +381,9 @@ func Run(mode Mode) error {
 		if err := subscribePurchaseConsumers(ctx, eventBus, mode, inventoryStore, expenseStore, orbit.Logger()); err != nil {
 			return err
 		}
+		if err := subscribeAssetConsumers(ctx, eventBus, mode, assetStore, expenseStore, orbit.Logger()); err != nil {
+			return err
+		}
 	}
 
 	peopleStore := people.NewStore(db).WithParties(peoplePartyPort{store: partiesStore})
@@ -390,6 +393,7 @@ func Run(mode Mode) error {
 		AccessStore:           accessStore,
 		InventoryStore:        inventoryStore,
 		ReceivePort:           httpapi.NewReceivePort(inventoryStore, entitlementsStore),
+		AssetPort:             httpapi.NewAssetPort(assetStore, entitlementsStore),
 		Branding:              branding.NewStore(db, objectStore),
 		TenantResolver:        tenantentry.NewGatewayResolver(cfg.AuthGatewayURL, nil),
 		People:                peopleStore,

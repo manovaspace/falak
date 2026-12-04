@@ -52,6 +52,8 @@ type acctScopeFixture struct {
 	accOther string
 	// receive answers the receive checks of bills saved through the fixture.
 	receive *acctScopeReceivePort
+	// assets answers the assets port of bills saved through the fixture (disabled by default).
+	assets *fakeAssetPort
 }
 
 func newAcctScopeFixture(t *testing.T) acctScopeFixture {
@@ -82,7 +84,7 @@ func newAcctScopeFixture(t *testing.T) acctScopeFixture {
 		t.Fatal(err)
 	}
 	f := acctScopeFixture{t: t, db: db, tokens: map[string]string{}, siteA: siteA.ID, siteB: siteB.ID, category: cat.ID,
-		receive: &acctScopeReceivePort{site: siteB.ID}}
+		receive: &acctScopeReceivePort{site: siteB.ID}, assets: &fakeAssetPort{}}
 	f.accSiteA = insertAcctScopeAccount(t, store, ctx, &f.siteA, "Site A account")
 	f.accSiteB = insertAcctScopeAccount(t, store, ctx, &f.siteB, "Site B account")
 	f.accOrg = insertAcctScopeAccount(t, store, ctx, nil, "Organization account")
@@ -163,6 +165,7 @@ func newAcctScopeFixture(t *testing.T) acctScopeFixture {
 		Sites:     testStructureSiteReader{store: siteStore},
 		Receive:   f.receive,
 		Describer: acctScopeDescriber{},
+		Assets:    f.assets,
 		Items:     acctScopeItemPort{},
 		MaxUpload: 10 << 20,
 		Auth: identity.Authenticator{
