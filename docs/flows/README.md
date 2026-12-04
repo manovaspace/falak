@@ -54,6 +54,11 @@ Copy `docs/flows/_template.md` to `docs/flows/<module>/<flow>.md`. Set `id` to `
 | Expense categories (دسته‌بندی‌های مالی) | [finance/categories](finance/categories.md) | `/finance/categories`, `/finance/categories/[id]` |
 | Accounts and providers (حساب‌ها و تامین‌کننده‌ها) | [finance/accounts-and-providers](finance/accounts-and-providers.md) | `/finance/accounts`, `/finance/providers` |
 | Reconcile a money account (draft) | [finance/account-reconcile](finance/account-reconcile.md) | `/finance/accounts` |
+| Cheque register and create received cheque (چک‌ها, draft) | [finance/cheques-register](finance/cheques-register.md) | `/finance/cheques` |
+| Cheque books (دسته چک, draft) | [finance/cheque-books](finance/cheque-books.md) | `/finance/cheques/books` |
+| Pay by cheque and cheque transitions (پرداخت با چک, draft) | [finance/cheque-payments-and-transitions](finance/cheque-payments-and-transitions.md) | `/finance/cheques`, `/finance/expenses` |
+| Guarantee cheques (چک‌های ضمانت, draft) | [finance/guarantees](finance/guarantees.md) | `/finance/cheques/guarantees` |
+| Cheque calendar and reminders (سررسید چک, draft) | [finance/cheque-calendar-and-reminders](finance/cheque-calendar-and-reminders.md) | `/finance/cheques/calendar`, `/finance` |
 
 ### Sales
 
