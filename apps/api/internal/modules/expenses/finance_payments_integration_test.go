@@ -9,7 +9,9 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -559,4 +561,48 @@ func TestMoneyAccountDerivedBalancesEndToEnd(t *testing.T) {
 	if found[h.siteACashID.String()] != 9500 || found[h.orgBankID.String()] != -11000 || found[h.siteBCashID.String()] != 0 {
 		t.Fatalf("list balances = %+v", found)
 	}
+}
+
+func TestLegacyAndInitialPaymentPeriodChecks(t *testing.T) {
+	h := newPaymentsTestHarness(t)
+	h.periods.closedBefore = time.Date(2026, 11, 15, 0, 0, 0, 0, time.UTC)
+
+	openAt := "2026-11-20T10:00:00Z"
+	closedAt := "2026-11-10T10:00:00Z"
+
+	// 1. Entry created in open period cannot receive a legacy payment dated in a closed period.
+	entry := decodeJSONBody[Entry](t, h.doReq(t, h.tokenAdmin, http.MethodPost, "/api/v1/entries", fmt.Sprintf(
+		`{"type":"out","category_id":%q,"amount":"500","occurred_at":%q,"site_id":%q}`,
+		h.outCatID, openAt, h.siteA,
+	)), http.StatusCreated)
+	expectErrorStatus(t, h.doReq(t, h.tokenAdmin, http.MethodPost, "/api/v1/expenses/"+entry.ID+"/payments", fmt.Sprintf(
+		`{"amount":"200","method":"cash","paid_at":%q}`, closedAt,
+	)), http.StatusForbidden, apierr.PeriodClosed)
+
+	// 2. Legacy expense create in open period with initial payment dated in a closed period is refused.
+	form := url.Values{
+		"category_id":    {h.outCatID.String()},
+		"amount":         {"300"},
+		"purchase_at":    {openAt},
+		"site_id":        {h.siteA.String()},
+		"account_id":     {h.orgBankID.String()},
+		"paid_amount":    {"300"},
+		"payment_method": {"cash"},
+		"paid_at":        {closedAt},
+	}
+	legacyReq := httptest.NewRequest(http.MethodPost, "/api/v1/expenses", strings.NewReader(form.Encode()))
+	legacyReq.Header.Set("Authorization", "Bearer "+h.tokenAdmin)
+	legacyReq.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	legacyRes, err := h.app.Test(legacyReq)
+	if err != nil {
+		t.Fatal(err)
+	}
+	expectErrorStatus(t, legacyRes, http.StatusForbidden, apierr.PeriodClosed)
+
+	// 3. Draft posted in open period with initial payment dated in a closed period is refused.
+	draft := decodeJSONBody[ExpenseDraft](t, h.doReq(t, h.tokenAdmin, http.MethodPost, "/api/v1/expenses/drafts", fmt.Sprintf(
+		`{"title":"closed-pay draft","category_id":%q,"amount":"400","purchase_at":%q,"site_id":%q,"account_id":%q,"paid_amount":"400","payment_method":"cash","paid_at":%q}`,
+		h.outCatID, openAt, h.siteA, h.orgBankID, closedAt,
+	)), http.StatusCreated)
+	expectErrorStatus(t, h.doReq(t, h.tokenAdmin, http.MethodPost, "/api/v1/expenses/drafts/"+draft.ID+"/post", `{}`), http.StatusForbidden, apierr.PeriodClosed)
 }

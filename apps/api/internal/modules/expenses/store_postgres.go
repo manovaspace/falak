@@ -1478,6 +1478,9 @@ func (s *PostgresStore) RecordPayment(ctx context.Context, in PaymentRecord) (Pa
 	if recordStatus == "void" {
 		return Payment{}, ErrExpenseVoided
 	}
+	if err := s.isPeriodClosed(ctx, orgID, in.PaidAt); err != nil {
+		return Payment{}, err
+	}
 	paymentSiteID, err := nullableUUID(in.SiteID)
 	if err != nil {
 		return Payment{}, err
@@ -1942,6 +1945,9 @@ func (s *PostgresStore) insertLegacyInitialPaymentTx(
 	paidAt time.Time,
 	rawMethod string,
 ) error {
+	if err := s.isPeriodClosed(ctx, orgID, paidAt); err != nil {
+		return err
+	}
 	closedMethod, ok := LegacyPaymentMethodIn(rawMethod)
 	if !ok {
 		closedMethod = rawMethod
