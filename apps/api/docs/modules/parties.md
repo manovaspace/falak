@@ -48,6 +48,25 @@
   expense lists keep showing the provider name stored on `expenses.providers` until `#493`
   moves entries to `parties`.
 
+## People employees
+
+`SyncEmployeePartyTx` and `DeactivateEmployeePartyTx` are the write path the People module
+uses (through its port, inside the People transaction). They keep one employee's staff party and
+full-time engagement in step with the People document, and find the party first by the stored
+link, then by the account subject.
+
+- A party is changed only as far as its employee owns it. The name and active flag follow the
+  employee only when the party has no active role other than staff (Tehran date, as the role
+  list uses) and no account subject. A party with a subject or another active role keeps its
+  name, and its active flag is never set false by People.
+- An employee without a subject never clears the party's subject. Deactivation and removal never
+  clear it either.
+- A non-empty subject sets or changes the party's subject. It returns `ErrEmployeeSubjectLinked`
+  when another party holds it.
+- The engagement always follows the employee's position and active flag.
+
+Callers outside People do not use these functions.
+
 ## API Routes
 
 | Method | Path | Permission | Purpose |

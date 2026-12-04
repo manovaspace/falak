@@ -3,6 +3,7 @@ package migrations
 import (
 	"context"
 	"database/sql"
+	"fmt"
 	"testing"
 
 	"github.com/google/uuid"
@@ -195,6 +196,13 @@ func TestMigrationsAfter57RunAsNonSuperuserOwnerWithoutBypassRLS(t *testing.T) {
 		_ = seedTx.Rollback()
 		t.Fatalf("seed org B expense payment: %v", err)
 	}
+	if _, err := seedTx.ExecContext(ctx, `
+		INSERT INTO people.org_state (org_id, version, state, updated_by)
+		VALUES ($1, 1, '{"schemaVersion":1,"employees":[{"id":"emp-b-1","name":"Org B Emp","nameFa":"کارمند ب","position":"Driver","positionFa":"راننده","subject":"emp-sub-b1","active":true}],"categories":[],"evaluations":[]}'::jsonb, 'seed-actor')`,
+		orgBID); err != nil {
+		_ = seedTx.Rollback()
+		t.Fatalf("seed org B people org_state: %v", err)
+	}
 	if err := seedTx.Commit(); err != nil {
 		t.Fatal(err)
 	}
@@ -209,8 +217,38 @@ func TestMigrationsAfter57RunAsNonSuperuserOwnerWithoutBypassRLS(t *testing.T) {
 		t.Fatalf("app.org_id = %+v after commit, want empty string", currentOrg)
 	}
 
+	// 00063 has backfilled the employees seeded above. Stop before 00090, then
+	// save one more employee per organization the way a People save does after
+	// 00063: the document changes but no party exists yet. 00090 must create
+	// those parties under each organization's own RLS context.
+	if err := goose.UpTo(db, ".", 89); err != nil {
+		t.Fatalf("migrate 58..89 as non-superuser owner: %v", err)
+	}
+	for _, org := range []struct {
+		id    uuid.UUID
+		state string
+	}{
+		{orgID, `{"schemaVersion":1,"employees":[{"id":"emp-57","name":"Ali Emp","nameFa":"علی کارمند","position":"Cook","positionFa":"آشپز","subject":"emp-sub-57","active":true},{"id":"emp-58","name":"Cash Staff","active":false},{"id":"late-a","name":"Late A","nameFa":"دیرهنگام الف","positionFa":"سرآشپز","subject":"late-sub-a","active":true}],"categories":[],"evaluations":[]}`},
+		{orgBID, `{"schemaVersion":1,"employees":[{"id":"emp-b-1","name":"Org B Emp","nameFa":"کارمند ب","position":"Driver","positionFa":"راننده","subject":"emp-sub-b1","active":true},{"id":"late-b","name":"Late B","active":true},{"id":"late-b2","name":"Late B Two","subject":"late-sub-b2","active":false}],"categories":[],"evaluations":[]}`},
+	} {
+		saveTx, err := db.BeginTx(ctx, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := saveTx.ExecContext(ctx, `SELECT set_config('app.org_id', $1, true)`, org.id.String()); err != nil {
+			_ = saveTx.Rollback()
+			t.Fatal(err)
+		}
+		if _, err := saveTx.ExecContext(ctx, `UPDATE people.org_state SET state = $2::jsonb, version = version + 1 WHERE org_id = $1`, org.id, org.state); err != nil {
+			_ = saveTx.Rollback()
+			t.Fatalf("save people document after 00063: %v", err)
+		}
+		if err := saveTx.Commit(); err != nil {
+			t.Fatal(err)
+		}
+	}
 	if err := goose.Up(db, "."); err != nil {
-		t.Fatalf("migrate 58..latest as non-superuser owner: %v", err)
+		t.Fatalf("migrate 90..latest as non-superuser owner: %v", err)
 	}
 
 	// Verify every seeded location received its org's initial site, and that
@@ -388,8 +426,27 @@ func TestMigrationsAfter57RunAsNonSuperuserOwnerWithoutBypassRLS(t *testing.T) {
 	if err := verifyTx.QueryRowContext(ctx, `SELECT COUNT(*) FROM parties.parties`).Scan(&totalOrgAParties); err != nil {
 		t.Fatalf("count org A visible parties: %v", err)
 	}
-	if totalOrgAParties != 5 {
-		t.Fatalf("org A visible parties = %d, want 5 (1 provider + 2 holders + 2 employees)", totalOrgAParties)
+	if totalOrgAParties != 6 {
+		t.Fatalf("org A visible parties = %d, want 6 (1 provider + 2 holders + 2 employees from 00063 + 1 employee from 00090)", totalOrgAParties)
+	}
+	var lateAParty uuid.UUID
+	var lateAEngagements int
+	if err := verifyTx.QueryRowContext(ctx, `
+		SELECT m.party_id FROM people.employee_parties m
+		WHERE m.org_id = $1 AND m.employee_id = 'late-a'`, orgID).Scan(&lateAParty); err != nil {
+		t.Fatalf("org A employee late-a has no party link after 00090: %v", err)
+	}
+	if err := verifyTx.QueryRowContext(ctx, `
+		SELECT COUNT(*) FROM parties.engagements eg
+		JOIN people.employee_parties m ON m.org_id = eg.org_id AND m.engagement_id = eg.id
+		JOIN parties.party_roles pr ON pr.org_id = m.org_id AND pr.party_id = m.party_id AND pr.role = 'staff'
+		JOIN parties.parties p ON p.org_id = m.org_id AND p.id = m.party_id AND p.user_subject = 'late-sub-a'
+		WHERE m.org_id = $1 AND m.employee_id = 'late-a' AND eg.party_id = $2 AND eg.type = 'full_time'`,
+		orgID, lateAParty).Scan(&lateAEngagements); err != nil {
+		t.Fatalf("verify late-a party and engagement: %v", err)
+	}
+	if lateAEngagements != 1 {
+		t.Fatalf("late-a full_time engagements with staff role and subject = %d, want 1", lateAEngagements)
 	}
 
 	var orgAPayments, orgAAllocations int
@@ -438,6 +495,33 @@ func TestMigrationsAfter57RunAsNonSuperuserOwnerWithoutBypassRLS(t *testing.T) {
 
 	if _, err := verifyTx.ExecContext(ctx, `SELECT set_config('app.org_id', $1, true)`, orgBID.String()); err != nil {
 		t.Fatal(err)
+	}
+	var orgBParties, orgBLinks int
+	if err := verifyTx.QueryRowContext(ctx, `SELECT COUNT(*) FROM parties.parties WHERE display_name IN ('کارمند ب', 'Late B', 'Late B Two', 'Org B Provider')`).Scan(&orgBParties); err != nil {
+		t.Fatalf("count org B visible parties: %v", err)
+	}
+	if orgBParties != 4 {
+		t.Fatalf("org B visible parties = %d, want 4 (provider + 3 employees)", orgBParties)
+	}
+	// An inactive employee with a subject gets an active party (00090 rule):
+	// only the staff engagement follows the employee's active flag.
+	var lateBTwoActive bool
+	var lateBTwoEngagementActive bool
+	if err := verifyTx.QueryRowContext(ctx, `
+		SELECT p.is_active, eg.is_active FROM people.employee_parties m
+		JOIN parties.parties p ON p.org_id = m.org_id AND p.id = m.party_id
+		JOIN parties.engagements eg ON eg.org_id = m.org_id AND eg.id = m.engagement_id
+		WHERE m.org_id = $1 AND m.employee_id = 'late-b2'`, orgBID).Scan(&lateBTwoActive, &lateBTwoEngagementActive); err != nil {
+		t.Fatalf("read late-b2 party: %v", err)
+	}
+	if !lateBTwoActive || lateBTwoEngagementActive {
+		t.Fatalf("late-b2 party active=%t engagement active=%t, want party active and engagement inactive", lateBTwoActive, lateBTwoEngagementActive)
+	}
+	if err := verifyTx.QueryRowContext(ctx, `SELECT COUNT(*) FROM people.employee_parties`).Scan(&orgBLinks); err != nil {
+		t.Fatalf("count org B visible employee links: %v", err)
+	}
+	if orgBLinks != 3 {
+		t.Fatalf("org B visible employee links = %d, want 3", orgBLinks)
 	}
 	var orgBAttachments int
 	if err := verifyTx.QueryRowContext(ctx, `SELECT COUNT(*) FROM expenses.attachments`).Scan(&orgBAttachments); err != nil {
@@ -575,6 +659,43 @@ func TestMigrationsAfter57RunAsNonSuperuserOwnerWithoutBypassRLS(t *testing.T) {
 		}
 	}
 	_ = verifyTx.Rollback()
+
+	// 00090 is idempotent: rolling it back is a no-op, and applying it again
+	// over the same data creates no parties, engagements or links.
+	countPeopleParties := func() map[string][3]int {
+		counts := map[string][3]int{}
+		for name, id := range map[string]uuid.UUID{"A": orgID, "B": orgBID} {
+			tx, err := db.BeginTx(ctx, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := tx.ExecContext(ctx, `SELECT set_config('app.org_id', $1, true)`, id.String()); err != nil {
+				_ = tx.Rollback()
+				t.Fatal(err)
+			}
+			var c [3]int
+			if err := tx.QueryRowContext(ctx, `
+				SELECT (SELECT COUNT(*) FROM parties.parties),
+				       (SELECT COUNT(*) FROM parties.engagements),
+				       (SELECT COUNT(*) FROM people.employee_parties)`).Scan(&c[0], &c[1], &c[2]); err != nil {
+				_ = tx.Rollback()
+				t.Fatalf("count people parties for org %s: %v", name, err)
+			}
+			_ = tx.Rollback()
+			counts[name] = c
+		}
+		return counts
+	}
+	beforeRerun := countPeopleParties()
+	if err := goose.DownTo(db, ".", 89); err != nil {
+		t.Fatalf("roll back 00090 as owner role: %v", err)
+	}
+	if err := goose.Up(db, "."); err != nil {
+		t.Fatalf("re-apply 00090 as owner role: %v", err)
+	}
+	if afterRerun := countPeopleParties(); fmt.Sprint(afterRerun) != fmt.Sprint(beforeRerun) {
+		t.Fatalf("re-running 00090 changed people parties: before %v, after %v", beforeRerun, afterRerun)
+	}
 
 	// Verify DownTo 57 and re-Up to latest also succeed as the owner role with
 	// app.org_id left as ''.

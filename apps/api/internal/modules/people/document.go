@@ -63,6 +63,7 @@ func Validate(data []byte) error {
 		return fmt.Errorf("%w: at most %d employees", ErrInvalidDocument, maxEmployees)
 	}
 	seen := make(map[string]struct{}, len(doc.Employees))
+	subjects := make(map[string]string, len(doc.Employees))
 	for index, raw := range doc.Employees {
 		var employee employeeHeader
 		if err := json.Unmarshal(raw, &employee); err != nil {
@@ -84,7 +85,89 @@ func Validate(data []byte) error {
 			if subject == "" || len(subject) > maxSubjectLength {
 				return fmt.Errorf("%w: employee %q has an invalid subject", ErrInvalidDocument, id)
 			}
+			// One account is one person: two employees cannot share a subject,
+			// because each employee is one party and a subject names one party.
+			if other, taken := subjects[subject]; taken {
+				return fmt.Errorf("%w: employees %q and %q share one account subject", ErrInvalidDocument, other, id)
+			}
+			subjects[subject] = id
 		}
 	}
 	return nil
+}
+
+// EmployeeProfile is the part of one employee the party directory mirrors.
+// The pay profile stays in the document and never leaves People.
+type EmployeeProfile struct {
+	ID         string
+	Name       string
+	NameFa     string
+	Position   string
+	PositionFa string
+	// Subject is the Orbit account of the same person, nil when there is none.
+	Subject *string
+	Active  bool
+}
+
+// DisplayName is the name the party carries: the Persian name when there is
+// one, then the English name, then the id.
+func (e EmployeeProfile) DisplayName() string {
+	for _, candidate := range []string{e.NameFa, e.Name, e.ID} {
+		if trimmed := strings.TrimSpace(candidate); trimmed != "" {
+			return trimmed
+		}
+	}
+	return e.ID
+}
+
+// PositionLabel is the position the engagement carries: the Persian title when
+// there is one, then the English title.
+func (e EmployeeProfile) PositionLabel() *string {
+	for _, candidate := range []string{e.PositionFa, e.Position} {
+		if trimmed := strings.TrimSpace(candidate); trimmed != "" {
+			return &trimmed
+		}
+	}
+	return nil
+}
+
+// EmployeeProfiles reads the employees of a validated document. An employee
+// without a stored active flag is active.
+func EmployeeProfiles(data []byte) ([]EmployeeProfile, error) {
+	var doc struct {
+		Employees []struct {
+			ID         string  `json:"id"`
+			Name       string  `json:"name"`
+			NameFa     string  `json:"nameFa"`
+			Position   string  `json:"position"`
+			PositionFa string  `json:"positionFa"`
+			Subject    *string `json:"subject"`
+			Active     *bool   `json:"active"`
+		} `json:"employees"`
+	}
+	if err := json.Unmarshal(data, &doc); err != nil {
+		return nil, fmt.Errorf("%w: %v", ErrInvalidDocument, err)
+	}
+	profiles := make([]EmployeeProfile, 0, len(doc.Employees))
+	for _, e := range doc.Employees {
+		id := strings.TrimSpace(e.ID)
+		if id == "" {
+			continue
+		}
+		var subject *string
+		if e.Subject != nil {
+			if trimmed := strings.TrimSpace(*e.Subject); trimmed != "" {
+				subject = &trimmed
+			}
+		}
+		active := true
+		if e.Active != nil {
+			active = *e.Active
+		}
+		profiles = append(profiles, EmployeeProfile{
+			ID: id, Name: e.Name, NameFa: e.NameFa, Position: e.Position, PositionFa: e.PositionFa,
+			Subject: subject, Active: active,
+		})
+	}
+	return profiles, nil
 }

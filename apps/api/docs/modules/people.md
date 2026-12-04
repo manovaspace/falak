@@ -31,6 +31,40 @@ permission check (ADR-045 D8).
 unique id of at most 64 characters, a name, and an optional account `subject` of at most 128
 characters. Pay amounts and scores belong to the web's domain model.
 
+## Employees as parties
+
+Every employee is a party with one staff role and one full-time engagement in the party
+directory (`parties`, ADR-081). `people.employee_parties` maps each employee id to its
+`party_id` and `engagement_id`; the link is by stored id, never by name or phone.
+
+A party can be more than an employee: an owner, a member, a customer or a supplier can share it.
+People changes such a party only as far as the employee owns it:
+
+- **Engagement.** The staff engagement always follows the employee's position and active flag.
+- **Name and active flag.** People writes the party's name and active flag only when the party
+  has no active role other than staff and no account subject. Otherwise the directory name stays
+  and the party's active flag is left as it is.
+- **Account subject.** An employee with a subject sets or changes the party's subject, and is
+  refused (`400 invalid_people_record`) when another party holds it. An employee without a
+  subject never clears a subject already on the party: it may come from an invitation or a
+  member link.
+- **Deactivated or removed.** The staff engagement becomes inactive. The party becomes inactive
+  only under the rule above. The account subject is never cleared, so the party keeps its member.
+- **Removed from the document.** The employee's link is deleted. The party stays in the directory.
+  A different employee id can then take the same subject: the same party is reused and linked to
+  the new id.
+
+A save creates a party for a new employee (inactive only when the employee is inactive and has no
+subject), and writes the document and its parties in one transaction. Two employees in one
+document cannot share an account subject.
+
+- Pay, allowances, deductions and KPI stay in the document and never leave People.
+- The engagement's collaboration type, site, dates and insurance are not in the People document.
+  A new engagement is `full_time` with no site, and a save never writes those fields again.
+
+Migration `00063` created the links for the employees that existed then; `00090` links the
+employees saved after it (see `migrations.md`).
+
 ## Linking to accounts
 
 An employee may carry `subject`, the Orbit account of the same person. Payroll facts and

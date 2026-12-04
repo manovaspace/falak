@@ -114,7 +114,7 @@ func TestStructured403AllReasonsAndAccessRequestsE2E(t *testing.T) {
 		AccessStore:       accessStore,
 		InventoryStore:    inventoryStore,
 		ObjectStore:       &modeObjectStore{objects: map[string][]byte{}},
-		People:            people.NewStore(db),
+		People:            people.NewStore(db).WithParties(app.NewPeoplePartyPort(parties.NewPostgresStore(db))),
 		StructureStore:    structureStore,
 		PartyStore:        partiesStore,
 		NotificationStore: notifStore,

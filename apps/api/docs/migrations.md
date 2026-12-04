@@ -934,6 +934,27 @@ is inferred by matching phone or email.
 4. If the down step or the previous image fails, restore the dump:
    `pg_restore --clean --if-exists --dbname "$DATABASE_URL" parties-before-00063.dump`.
 
+## 00090 people employees as parties
+
+`00090_people_employee_parties.sql` is a data-only backfill. For every employee in
+`people.org_state` without a `people.employee_parties` row it creates one staff party, one
+`full_time` engagement and the link. An account subject joins the party that already holds it;
+a subject held by a party linked to another employee is left off the new party and reported as
+a NOTICE.
+A new party with a subject stays active even when the employee is inactive; only the staff
+engagement follows the employee's active flag. Re-running it creates nothing, because linked employees are skipped.
+
+It lifts FORCE RLS on `people.org_state` for the cross-tenant read and sets `app.org_id` for each
+organization's writes. It restores FORCE before commit.
+
+`internal/platform/migrations/owner_rls_integration_test.go` runs it as the non-superuser owner
+over employees in two organizations, and checks that a second run changes nothing.
+
+### Named rollback: `people-employee-parties-rollback`
+
+Nothing to undo: `Down` is a no-op. The parties it created stay in the directory. The previous
+build does not read `people.employee_parties`, so a deployment rollback needs no data step.
+
 ## Earlier migrations
 
 New schema changes add a file; they never change what an applied migration
