@@ -790,6 +790,14 @@ func (s *PostgresStore) ListCurrentAccountMovements(ctx context.Context, partyID
 	if err != nil {
 		return nil, err
 	}
+	entryIDs := make([]uuid.UUID, 0, len(entryMovements))
+	for _, row := range entryMovements {
+		entryIDs = append(entryIDs, row.EntryID)
+	}
+	entryAccess, err := s.allocatedEntryAccess(ctx, orgID, entryIDs)
+	if err != nil {
+		return nil, err
+	}
 	for _, row := range entryMovements {
 		siteID := nullUUIDPtr(row.SiteID)
 		if !siteAllowed(siteID) {
@@ -801,6 +809,7 @@ func (s *PostgresStore) ListCurrentAccountMovements(ctx context.Context, partyID
 		}
 		eID := row.EntryID
 		pID := row.PaymentID
+		entry := entryAccess[row.EntryID]
 		out[row.PartyID] = append(out[row.PartyID], CurrentAccountRawMovement{
 			SortID:         row.AllocationID,
 			OccurredAt:     row.OccurredAt.UTC(),
@@ -811,10 +820,37 @@ func (s *PostgresStore) ListCurrentAccountMovements(ctx context.Context, partyID
 			MoneyAccountID: nullUUIDPtr(row.MoneyAccountID),
 			SiteID:         siteID,
 			Title:          optionalTrim(row.Title),
+			Entry:          &entry,
 		})
 	}
 
 	return out, nil
+}
+
+// allocatedEntryAccess loads the site and uploader of each entry that a payment
+// allocation names, so the handler can apply the entry read rule to its title.
+func (s *PostgresStore) allocatedEntryAccess(ctx context.Context, orgID uuid.UUID, entryIDs []uuid.UUID) (map[uuid.UUID]allocatedEntryRef, error) {
+	out := make(map[uuid.UUID]allocatedEntryRef, len(entryIDs))
+	if len(entryIDs) == 0 {
+		return out, nil
+	}
+	rows, err := s.db.QueryContext(ctx, `SELECT id, site_id, uploader_subject FROM expenses.expenses WHERE org_id=$1 AND id = ANY($2::uuid[])`, orgID, entryIDs)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	for rows.Next() {
+		var (
+			id     uuid.UUID
+			siteID uuid.NullUUID
+			owner  string
+		)
+		if err := rows.Scan(&id, &siteID, &owner); err != nil {
+			return nil, err
+		}
+		out[id] = allocatedEntryRef{SiteID: nullUUIDPtr(siteID), OwnerSubject: owner}
+	}
+	return out, rows.Err()
 }
 
 func nullUUIDPtr(v uuid.NullUUID) *uuid.UUID {

@@ -6212,6 +6212,7 @@ components:
         - money_account_id
         - site_id
         - title
+        - restricted
       properties:
         occurred_at: { type: string, format: date-time }
         kind: { $ref: "#/components/schemas/CurrentAccountMovementKind" }
@@ -6221,7 +6222,8 @@ components:
         payment_id: { type: [string, "null"], format: uuid }
         money_account_id: { type: [string, "null"], format: uuid }
         site_id: { type: [string, "null"], format: uuid }
-        title: { type: [string, "null"] }
+        title: { type: [string, "null"], description: "Null when restricted is true: the caller cannot read the payment's allocated entry" }
+        restricted: { type: boolean, description: "True on a payment-allocation row whose entry the caller cannot read; the title is null. The row keeps its amount and running balance." }
     CurrentAccountDetail:
       type: object
       required:
@@ -6656,7 +6658,8 @@ components:
         amount: { type: string }
     PaymentAllocationDetail:
       type: object
-      required: [id, entry_id, entry_type, category_id, category_name_fa, category_name_en, entry_total_minor_units, amount_minor_units, created_at]
+      description: "One allocation of a payment. When restricted is true the caller cannot read the entry: entry_type, entry_title, category_id, category_name_fa, category_name_en and entry_total_minor_units are absent. The row keeps id, entry_id, amount_minor_units and created_at."
+      required: [id, entry_id, amount_minor_units, created_at, restricted]
       properties:
         id: { type: string, format: uuid }
         entry_id: { type: string, format: uuid }
@@ -6668,6 +6671,7 @@ components:
         entry_total_minor_units: { type: string }
         amount_minor_units: { type: string }
         created_at: { type: string, format: date-time }
+        restricted: { type: boolean, description: "True when the caller may not read the entry; entry details are omitted" }
     FinancePayment:
       type: object
       required: [id, direction, entered_amount, amount_minor_units, allocated_minor_units, unallocated_minor_units, paid_at, recorded_at, method, recorded_by_subject, recorded_by_name, allocations]
