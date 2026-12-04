@@ -393,6 +393,9 @@ func (h Handler) create(c fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
+	if err := h.requireAccountIDSiteAccess(c, accountID, identity.PermFinanceEntriesWrite, identity.PermFinanceEntriesWriteOwn); err != nil {
+		return err
+	}
 	providerID, err := h.activeProvider(c, c.FormValue("provider_id"))
 	if err != nil {
 		return err
@@ -1102,6 +1105,9 @@ func (h Handler) update(c fiber.Ctx) error {
 		if accountID, err = h.activeAccount(c, raw); err != nil {
 			return err
 		}
+		if err := h.requireAccountChange(c, current.AccountID, accountID, identity.PermFinanceEntriesWrite, identity.PermFinanceEntriesWriteOwn); err != nil {
+			return err
+		}
 		// Clearing the account is refused while the expense has recorded payments.
 		if accountID == nil && isPositiveMinor(current.PaidMinorUnits) {
 			return apierr.New(fiber.StatusBadRequest, apierr.PaymentAccountRequired, errExpenseAccountRequired.Error())
@@ -1443,9 +1449,11 @@ func uuidText(id *uuid.UUID) *string {
 	return &value
 }
 
-// activeAccount parses an optional account_id and checks that the
-// account exists, is active, and belongs to the caller's organization. A
-// blank value means no account and returns nil without a store call.
+// activeAccount parses an optional account_id and checks that the account
+// exists, is an active bank account, and belongs to the caller's organization.
+// Its site is checked by the caller with requireAccountIDSiteAccess or
+// requireAccountChange. A blank value means no account and returns nil
+// without a store call.
 func (h Handler) activeAccount(c fiber.Ctx, raw string) (*uuid.UUID, error) {
 	raw = strings.TrimSpace(raw)
 	if raw == "" {
@@ -1455,8 +1463,8 @@ func (h Handler) activeAccount(c fiber.Ctx, raw string) (*uuid.UUID, error) {
 	if err != nil {
 		return nil, apierr.New(fiber.StatusBadRequest, apierr.ExpenseInvalidAccountID, "invalid account_id")
 	}
-	account, err := h.Store.Account(c.Context(), id)
-	if err != nil || !account.IsActive {
+	account, err := h.Store.MoneyAccount(c.Context(), id)
+	if err != nil || !account.IsActive || (account.Kind != KindBankAccount && account.Kind != KindBankCard) {
 		return nil, apierr.New(fiber.StatusBadRequest, apierr.AccountUnavailable, "account account is unavailable")
 	}
 	return &id, nil
@@ -1876,7 +1884,7 @@ func (h Handler) checkRestoredEntryEdit(c fiber.Ctx, edit ExpenseUpdate, current
 	}
 	currentAccount := canonicalOptionalUUID(current.AccountID)
 	if edit.AccountID != nil && (currentAccount == nil || *currentAccount != edit.AccountID.String()) {
-		if _, err := h.requireActiveMoneyAccountForEntry(c, edit.AccountID.String()); err != nil {
+		if _, err := h.requireActiveMoneyAccountForEntry(c, edit.AccountID.String(), identity.PermFinanceHistoryRestore); err != nil {
 			return err
 		}
 	}
@@ -1934,6 +1942,9 @@ func (h Handler) checkRestoredEdit(c fiber.Ctx, edit ExpenseUpdate, current Expe
 	if edit.AccountID != nil {
 		if currentAccount == nil || *currentAccount != edit.AccountID.String() {
 			if _, err := h.activeAccount(c, edit.AccountID.String()); err != nil {
+				return err
+			}
+			if err := h.requireAccountIDSiteAccess(c, edit.AccountID, identity.PermFinanceHistoryRestore); err != nil {
 				return err
 			}
 		}

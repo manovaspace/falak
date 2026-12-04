@@ -51,6 +51,12 @@ func (s fakeDraftStore) CategoryActive(context.Context, uuid.UUID) (bool, error)
 func (s fakeDraftStore) Account(context.Context, uuid.UUID) (Account, error) {
 	return s.account, nil
 }
+
+// MoneyAccount answers the account_id lookup with the same organization-wide
+// bank account that Account reports.
+func (s fakeDraftStore) MoneyAccount(context.Context, uuid.UUID) (MoneyAccount, error) {
+	return MoneyAccount{ID: s.account.ID, Kind: KindBankAccount, IsActive: s.account.IsActive}, nil
+}
 func (s fakeDraftStore) GetFieldConfig(context.Context) (OrgFieldConfig, error) {
 	return OrgFieldConfig{}, nil
 }

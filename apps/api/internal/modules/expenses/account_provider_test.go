@@ -57,6 +57,16 @@ func (s *accountProviderStore) Account(_ context.Context, _ uuid.UUID) (Account,
 	return s.bank, s.bankErr
 }
 
+// MoneyAccount answers the account_id lookup, which reads the money account
+// row so the site rule can see the account's site. It reports the same bank
+// account as Account, as an organization-wide bank account.
+func (s *accountProviderStore) MoneyAccount(_ context.Context, _ uuid.UUID) (MoneyAccount, error) {
+	if s.bankErr != nil {
+		return MoneyAccount{}, s.bankErr
+	}
+	return MoneyAccount{ID: s.bank.ID, Kind: KindBankAccount, IsActive: s.bank.IsActive}, nil
+}
+
 func (s *accountProviderStore) Provider(_ context.Context, _ uuid.UUID) (Provider, error) {
 	return s.provider, s.providerErr
 }

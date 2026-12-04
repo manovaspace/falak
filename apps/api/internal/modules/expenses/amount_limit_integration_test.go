@@ -56,9 +56,8 @@ func TestCashierDefaultAndCustomAmountLimits(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	accRef := "1234"
-	legacyAcc, err := store.InsertAccount(ctx, AccountInput{
-		HolderName: "حساب تست", BankName: "ملت", AccountRef: &accRef, ActorSubject: "setup",
+	legacyAcc, err := store.InsertMoneyAccount(ctx, MoneyAccountInput{
+		Kind: KindBankAccount, Label: "حساب تست", SiteID: &siteA.ID, Currency: "IRR", ActorSubject: "setup",
 	})
 	if err != nil {
 		t.Fatal(err)
