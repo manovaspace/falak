@@ -1,0 +1,186 @@
+package people
+
+import (
+	"context"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+
+	"github.com/gofiber/fiber/v3"
+	"github.com/google/uuid"
+	"github.com/manovaspace/falak/apps/api/internal/middleware"
+	"github.com/manovaspace/falak/apps/api/internal/modules/identity"
+	"github.com/manovaspace/orbit-auth/authorization"
+	orbittoken "github.com/manovaspace/orbit-auth/token"
+)
+
+// permTokenVerifier accepts any bearer token for one subject and organization.
+type permTokenVerifier struct{ subject, org string }
+
+func (v permTokenVerifier) ParseAccessToken(string) (*orbittoken.AccessClaims, error) {
+	return &orbittoken.AccessClaims{Subject: v.subject, OrgID: v.org}, nil
+}
+
+type permRoles struct{}
+
+func (permRoles) Roles(context.Context, string) ([]authorization.Role, error) {
+	return []authorization.Role{identity.RoleAdmin}, nil
+}
+
+// permChecker grants exactly the permissions in granted, org-wide.
+type permChecker struct {
+	granted map[authorization.Permission]bool
+}
+
+func (c permChecker) Check(_ context.Context, _ authorization.Principal, perm authorization.Permission, _ authorization.Resource) (authorization.Decision, error) {
+	return authorization.Decision{Allowed: c.granted[perm]}, nil
+}
+
+func (c permChecker) AllowedScopes(_ context.Context, _ authorization.Principal, perm authorization.Permission, _ string) (bool, []string, error) {
+	return c.granted[perm], nil, nil
+}
+
+// fakePayslips answers every payslip call with fixed results, so the handler's
+// permission and mapping behaviour is what the test sees.
+type fakePayslips struct {
+	generated int
+	voidErr   error
+	lastVoid  string
+}
+
+func (f *fakePayslips) GeneratePayslips(_ context.Context, period, _ string) (GenerateResult, error) {
+	f.generated++
+	return GenerateResult{Period: period, Created: 1, StaleDrafts: []string{}}, nil
+}
+
+func (f *fakePayslips) ListPayslips(context.Context, string) ([]Payslip, error) {
+	return []Payslip{{ID: uuid.New(), Period: "2026-11", EmployeeID: "emp-1", Status: PayslipDraft, NetMinor: 10}}, nil
+}
+
+func (f *fakePayslips) GetPayslip(context.Context, uuid.UUID) (Payslip, error) {
+	return Payslip{ID: uuid.New(), Period: "2026-11", EmployeeID: "emp-1", Status: PayslipDraft, NetMinor: 10, Lines: []PayslipLine{{Position: 1, Kind: LineBase, Code: "base", AmountMinor: 10}}}, nil
+}
+
+func (f *fakePayslips) UpdatePayslipNote(context.Context, uuid.UUID, int64, *string, string) (Payslip, error) {
+	return Payslip{}, ErrPayslipNotDraft
+}
+
+func (f *fakePayslips) ApprovePayslip(context.Context, uuid.UUID, int64, string) (Payslip, error) {
+	return Payslip{Status: PayslipApproved}, nil
+}
+
+func (f *fakePayslips) VoidPayslip(_ context.Context, _ uuid.UUID, _ int64, reason, _ string) (Payslip, error) {
+	f.lastVoid = reason
+	return Payslip{}, f.voidErr
+}
+
+func payslipApp(granted ...authorization.Permission) (*fiber.App, *fakePayslips) {
+	org := uuid.New()
+	perms := map[authorization.Permission]bool{}
+	for _, perm := range granted {
+		perms[perm] = true
+	}
+	auth := identity.Authenticator{
+		Verifier:    permTokenVerifier{subject: "manager", org: org.String()},
+		Repository:  identity.Repository{Roles: permRoles{}},
+		Authorizer:  permChecker{granted: perms},
+		FallbackOrg: org,
+	}
+	fake := &fakePayslips{}
+	app := fiber.New(fiber.Config{ErrorHandler: middleware.ErrorHandler})
+	Handler{Store: &fakeStore{}, Payslips: fake, Auth: auth}.RegisterRoutes(app.Group("/api/v1"))
+	return app, fake
+}
+
+func payslipRequest(t *testing.T, app *fiber.App, method, path, body string) (int, string) {
+	t.Helper()
+	req := httptest.NewRequest(method, path, strings.NewReader(body))
+	req.Header.Set("Authorization", "Bearer tok")
+	req.Header.Set("Content-Type", "application/json")
+	res, err := app.Test(req, fiber.TestConfig{Timeout: 0})
+	if err != nil {
+		t.Fatalf("%s %s: %v", method, path, err)
+	}
+	defer func() { _ = res.Body.Close() }()
+	raw, _ := io.ReadAll(res.Body)
+	return res.StatusCode, string(raw)
+}
+
+// A member without people.payroll.read gets no amounts: every payslip read is
+// refused. The checker here does not expand implications, so manage alone is
+// the same as no read permission.
+func TestPayslipReadsNeedPayrollRead(t *testing.T) {
+	for _, granted := range [][]authorization.Permission{nil, {identity.PermPeopleManage}} {
+		app, _ := payslipApp(granted...)
+		status, body := payslipRequest(t, app, http.MethodGet, "/api/v1/people/payslips?period=2026-11", "")
+		if status != http.StatusForbidden || strings.Contains(body, "net_minor_units") {
+			t.Fatalf("list with %v = %d %s", granted, status, body)
+		}
+		status, body = payslipRequest(t, app, http.MethodGet, "/api/v1/people/payslips/"+uuid.NewString(), "")
+		if status != http.StatusForbidden || strings.Contains(body, "net_minor_units") {
+			t.Fatalf("detail with %v = %d %s", granted, status, body)
+		}
+	}
+}
+
+func TestPayslipReadsWithPayrollRead(t *testing.T) {
+	app, _ := payslipApp(identity.PermPeoplePayrollRead)
+	status, body := payslipRequest(t, app, http.MethodGet, "/api/v1/people/payslips?period=2026-11", "")
+	if status != http.StatusOK || !strings.Contains(body, `"net_minor_units":"10"`) || !strings.Contains(body, `"currency":"IRR"`) {
+		t.Fatalf("list = %d %s", status, body)
+	}
+	status, body = payslipRequest(t, app, http.MethodGet, "/api/v1/people/payslips?period=2026-13", "")
+	if status != http.StatusBadRequest {
+		t.Fatalf("bad period = %d %s", status, body)
+	}
+}
+
+func TestPayslipWritesNeedPeopleManage(t *testing.T) {
+	app, fake := payslipApp(identity.PermPeoplePayrollRead)
+	status, _ := payslipRequest(t, app, http.MethodPost, "/api/v1/people/payslips/generate", `{"period":"2026-11"}`)
+	if status != http.StatusForbidden || fake.generated != 0 {
+		t.Fatalf("generate with payroll.read only = %d, generated %d", status, fake.generated)
+	}
+
+	app, fake = payslipApp(identity.PermPeopleManage, identity.PermPeoplePayrollRead)
+	status, body := payslipRequest(t, app, http.MethodPost, "/api/v1/people/payslips/generate", `{"period":"2026-11"}`)
+	if status != http.StatusOK || fake.generated != 1 || !strings.Contains(body, `"created":1`) {
+		t.Fatalf("generate = %d %s", status, body)
+	}
+	status, body = payslipRequest(t, app, http.MethodPost, "/api/v1/people/payslips/generate", `{"period":"11"}`)
+	if status != http.StatusBadRequest {
+		t.Fatalf("generate with a bad period = %d %s", status, body)
+	}
+}
+
+func TestPayslipVoidNeedsAReason(t *testing.T) {
+	app, fake := payslipApp(identity.PermPeopleManage, identity.PermPeoplePayrollRead)
+	id := uuid.NewString()
+	status, body := payslipRequest(t, app, http.MethodPost, "/api/v1/people/payslips/"+id+"/void", `{"version":1,"reason":"   "}`)
+	if status != http.StatusBadRequest || !strings.Contains(body, "reason_required") {
+		t.Fatalf("void without a reason = %d %s", status, body)
+	}
+	status, _ = payslipRequest(t, app, http.MethodPost, "/api/v1/people/payslips/"+id+"/void", `{"version":1,"reason":"entered twice"}`)
+	if status != http.StatusOK || fake.lastVoid != "entered twice" {
+		t.Fatalf("void = %d, reason %q", status, fake.lastVoid)
+	}
+}
+
+func TestPayslipStoreErrorsMapToStatuses(t *testing.T) {
+	app, fake := payslipApp(identity.PermPeopleManage, identity.PermPeoplePayrollRead)
+	fake.voidErr = ErrPayslipNotVoidable
+	status, body := payslipRequest(t, app, http.MethodPost, "/api/v1/people/payslips/"+uuid.NewString()+"/void", `{"version":1,"reason":"x"}`)
+	if status != http.StatusConflict || !strings.Contains(body, "payslip_not_voidable") {
+		t.Fatalf("void of a paid payslip = %d %s", status, body)
+	}
+	status, body = payslipRequest(t, app, http.MethodPatch, "/api/v1/people/payslips/"+uuid.NewString(), `{"version":1,"note":"hi"}`)
+	if status != http.StatusConflict || !strings.Contains(body, "payslip_not_draft") {
+		t.Fatalf("note on an approved payslip = %d %s", status, body)
+	}
+	status, body = payslipRequest(t, app, http.MethodGet, "/api/v1/people/payslips/not-a-uuid", "")
+	if status != http.StatusBadRequest {
+		t.Fatalf("bad id = %d %s", status, body)
+	}
+}

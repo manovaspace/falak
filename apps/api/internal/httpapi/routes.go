@@ -62,6 +62,8 @@ type RouteDependencies struct {
 	TenantResolver tenantentry.Resolver
 	// People is the payroll and KPI document store. nil answers 503.
 	People people.Persister
+	// PeoplePayslips serves the payslip routes. nil answers 503. The People store implements it.
+	PeoplePayslips people.PayslipPersister
 	// StructureStore manages organization sites («مرکز»). nil answers 503.
 	StructureStore structure.Store
 	// PartyStore manages the core party directory. nil answers 503.
@@ -531,7 +533,7 @@ func RegisterPeople(app *fiber.App, dependencies RouteDependencies) {
 		entitlements.RequireWritableSubscription(dependencies.Subscriptions),
 	)
 	v1 := app.Group("/api/v1")
-	people.Handler{Store: dependencies.People, Auth: dependencies.Authenticator}.RegisterRoutes(v1)
+	people.Handler{Store: dependencies.People, Payslips: dependencies.PeoplePayslips, Auth: dependencies.Authenticator}.RegisterRoutes(v1)
 }
 
 // RegisterStructure mounts core organization site endpoints under /api/v1/structure.

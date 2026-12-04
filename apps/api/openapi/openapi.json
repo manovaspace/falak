@@ -6101,6 +6101,9 @@
               "payment_invalid_reference",
               "payment_not_found",
               "payment_prepayment_requires_counterparty",
+              "payslip_not_draft",
+              "payslip_not_found",
+              "payslip_not_voidable",
               "period_closed",
               "permission_required",
               "plan_limit_reached",
@@ -12065,6 +12068,205 @@
         "required": [
           "payment_method",
           "money_account_id"
+        ],
+        "type": "object"
+      },
+      "Payslip": {
+        "properties": {
+          "allowance_minor_units": {
+            "description": "Rial minor units as an integer string (ten per Toman)",
+            "type": "string"
+          },
+          "currency": {
+            "enum": [
+              "IRR"
+            ],
+            "type": "string"
+          },
+          "deduction_minor_units": {
+            "type": "string"
+          },
+          "employee_id": {
+            "type": "string"
+          },
+          "engagement_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "gross_minor_units": {
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "kpi_bonus_minor_units": {
+            "type": "string"
+          },
+          "net_minor_units": {
+            "description": "May be negative",
+            "type": "string"
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "party_id": {
+            "description": "The party of the employee (people.employee_parties)",
+            "format": "uuid",
+            "type": "string"
+          },
+          "period": {
+            "description": "YYYY-MM",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "draft",
+              "approved",
+              "paid",
+              "void"
+            ],
+            "type": "string"
+          },
+          "version": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "void_reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "period",
+          "employee_id",
+          "party_id",
+          "engagement_id",
+          "status",
+          "version",
+          "currency",
+          "allowance_minor_units",
+          "gross_minor_units",
+          "kpi_bonus_minor_units",
+          "deduction_minor_units",
+          "net_minor_units"
+        ],
+        "type": "object"
+      },
+      "PayslipDetail": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Payslip"
+          },
+          {
+            "properties": {
+              "lines": {
+                "items": {
+                  "$ref": "#/components/schemas/PayslipLine"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "lines"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "PayslipGeneration": {
+        "properties": {
+          "created": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "inactive": {
+            "description": "Employees not paid (inactive)",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "invalid": {
+            "description": "Employees with an amount that is not whole Toman",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "locked": {
+            "description": "Approved",
+            "minimum": 0,
+            "paid or void payslips that were left alone": null,
+            "type": "integer"
+          },
+          "period": {
+            "type": "string"
+          },
+          "refreshed": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "stale_drafts": {
+            "description": "Employee ids with a draft this run no longer drafts; a manager voids them",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "unchanged": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "unlinked": {
+            "description": "Active employees with no party link",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "period",
+          "created",
+          "refreshed",
+          "unchanged",
+          "locked",
+          "inactive",
+          "unlinked",
+          "invalid",
+          "stale_drafts"
+        ],
+        "type": "object"
+      },
+      "PayslipLine": {
+        "properties": {
+          "amount_minor_units": {
+            "type": "string"
+          },
+          "code": {
+            "description": "base, an allowance key, a KPI category id, or a deduction key",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "base",
+              "allowance",
+              "kpi_bonus",
+              "deduction"
+            ],
+            "type": "string"
+          },
+          "position": {
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "position",
+          "kind",
+          "code",
+          "amount_minor_units"
         ],
         "type": "object"
       },
@@ -26383,6 +26585,370 @@
           }
         },
         "summary": "Void a finance payment once (requires finance.payments.void)"
+      }
+    },
+    "/api/v1/people/payslips": {
+      "get": {
+        "description": "Payslips for `period` (YYYY-MM, the Gregorian month the People page stores), one per employee, without voided ones. Amounts are Rial minor units as text (currency IRR; one Toman is ten Rials). A caller without `people.payroll.read` is refused: amounts and persons are never sent to it. Responses are never cached.\n",
+        "operationId": "listPeoplePayslips",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "period",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "payslips": {
+                      "items": {
+                        "$ref": "#/components/schemas/Payslip"
+                      },
+                      "type": "array"
+                    },
+                    "period": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "period",
+                    "payslips"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The live payslips of the period.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "example": "no-store",
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "The period is not YYYY-MM"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "The caller lacks people.payroll.read or the people module is not enabled (module_not_enabled)"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "List the live payslips of one pay period (requires people.payroll.read)"
+      }
+    },
+    "/api/v1/people/payslips/generate": {
+      "post": {
+        "description": "Computes each active employee's pay from the stored People document with the same rules as the web (calculatePay) and writes a draft payslip per employee. A draft is refreshed only when the document changed; approved, paid and void payslips are never overwritten. Running it again on an unchanged document changes nothing. The document row is locked for the run, so a concurrent save waits for it.\n",
+        "operationId": "generatePeoplePayslips",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "period": {
+                    "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "period"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PayslipGeneration"
+                }
+              }
+            },
+            "description": "What the run did. Counts are per employee."
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "The period is not YYYY-MM",
+            "or the stored document is invalid": null
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "The caller lacks people.manage or the people module is not enabled (module_not_enabled)"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Create or refresh draft payslips for one period (requires people.manage)"
+      }
+    },
+    "/api/v1/people/payslips/{id}": {
+      "get": {
+        "operationId": "getPeoplePayslip",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PayslipDetail"
+                }
+              }
+            },
+            "description": "The payslip and its lines."
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "The caller lacks people.payroll.read"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Payslip not found in the organization (payslip_not_found)"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Read one payslip with its lines (requires people.payroll.read)"
+      },
+      "parameters": [
+        {
+          "in": "path",
+          "name": "id",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "type": "string"
+          }
+        }
+      ],
+      "patch": {
+        "description": "Only a draft changes. An approved, paid or void payslip answers 409 payslip_not_draft. An absent or empty note clears it. The change is recorded in the revisions.\n",
+        "operationId": "updatePeoplePayslipNote",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "note": {
+                    "maxLength": 500,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "version": {
+                    "description": "The version last read",
+                    "format": "int64",
+                    "minimum": 1,
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "version"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PayslipDetail"
+                }
+              }
+            },
+            "description": "The updated payslip."
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Invalid body or a note over 500 characters"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "The caller lacks people.manage"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Payslip not found (payslip_not_found)"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "The payslip is not a draft (payslip_not_draft), or the version changed (version_conflict, current_version)"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Change the note of a draft payslip (requires people.manage)"
+      }
+    },
+    "/api/v1/people/payslips/{id}/approve": {
+      "parameters": [
+        {
+          "in": "path",
+          "name": "id",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "type": "string"
+          }
+        }
+      ],
+      "post": {
+        "description": "An approved payslip refuses every edit. Approving is recorded in the revisions.",
+        "operationId": "approvePeoplePayslip",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "version": {
+                    "description": "The version last read",
+                    "format": "int64",
+                    "minimum": 1,
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "version"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PayslipDetail"
+                }
+              }
+            },
+            "description": "The approved payslip."
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Invalid body"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "The caller lacks people.manage"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Payslip not found (payslip_not_found)"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "The payslip is not a draft (payslip_not_draft), or the version changed (version_conflict, current_version)"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Approve a draft payslip (requires people.manage)"
+      }
+    },
+    "/api/v1/people/payslips/{id}/void": {
+      "parameters": [
+        {
+          "in": "path",
+          "name": "id",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "type": "string"
+          }
+        }
+      ],
+      "post": {
+        "description": "A paid or void payslip cannot be voided. The reason is kept in the void record and the revisions.",
+        "operationId": "voidPeoplePayslip",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "reason": {
+                    "maxLength": 500,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "version": {
+                    "description": "The version last read",
+                    "format": "int64",
+                    "minimum": 1,
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "version",
+                  "reason"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PayslipDetail"
+                }
+              }
+            },
+            "description": "The void payslip."
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "A reason is required (reason_required) or the body is invalid"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "The caller lacks people.manage"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Payslip not found (payslip_not_found)"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "The payslip is paid or already void (payslip_not_voidable), or the version changed (version_conflict, current_version)"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Void a draft or approved payslip with a reason (requires people.manage)"
       }
     },
     "/api/v1/people/state": {

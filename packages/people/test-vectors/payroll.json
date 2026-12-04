@@ -1,0 +1,951 @@
+{
+  "schema": "falak.people.payroll-vectors/v1",
+  "description": "Shared calculatePay vectors. packages/people (TypeScript) and apps/api/internal/modules/people (Go) must both produce every expected value. Amounts are whole Toman, as the People document stores them.",
+  "cases": [
+    {
+      "name": "KPI bonus of exactly .5 rounds up",
+      "employee": {
+        "id": "emp-1",
+        "name": "A",
+        "nameFa": "الف",
+        "position": "Cook",
+        "positionFa": "آشپز",
+        "level": 1,
+        "baseWageToman": 10000000,
+        "allowances": {
+          "food": 0,
+          "housing": 0,
+          "seniority": 0,
+          "overtime": 0,
+          "night": 0,
+          "holiday": 0,
+          "child": 0,
+          "marriage": 0
+        },
+        "deductions": {
+          "insurance": 0,
+          "other": 0
+        },
+        "active": true
+      },
+      "categories": [
+        {
+          "id": "quality",
+          "labelEn": "Quality",
+          "labelFa": "کیفیت",
+          "maxBonusToman": 1001,
+          "metrics": [
+            {
+              "id": "m1",
+              "labelEn": "M1",
+              "labelFa": "م۱"
+            }
+          ]
+        }
+      ],
+      "evaluation": {
+        "employeeId": "emp-1",
+        "period": "2026-11",
+        "scores": {
+          "m1": 0.5
+        }
+      },
+      "period": "2026-11",
+      "expected": {
+        "status": "payable",
+        "allowanceTotal": 0,
+        "grossTotal": 10000000,
+        "kpiBonusTotal": 501,
+        "deductionTotal": 0,
+        "netPay": 10000501,
+        "categories": [
+          {
+            "categoryId": "quality",
+            "earnedRatio": 0.5,
+            "bonusToman": 501
+          }
+        ],
+        "warnings": []
+      }
+    },
+    {
+      "name": "negative bonus of exactly .5 rounds toward plus infinity (Math.round)",
+      "employee": {
+        "id": "emp-1",
+        "name": "A",
+        "nameFa": "الف",
+        "position": "Cook",
+        "positionFa": "آشپز",
+        "level": 1,
+        "baseWageToman": 10000000,
+        "allowances": {
+          "food": 0,
+          "housing": 0,
+          "seniority": 0,
+          "overtime": 0,
+          "night": 0,
+          "holiday": 0,
+          "child": 0,
+          "marriage": 0
+        },
+        "deductions": {
+          "insurance": 0,
+          "other": 0
+        },
+        "active": true
+      },
+      "categories": [
+        {
+          "id": "penalty",
+          "labelEn": "Penalty",
+          "labelFa": "جریمه",
+          "maxBonusToman": -1001,
+          "metrics": [
+            {
+              "id": "m1",
+              "labelEn": "M1",
+              "labelFa": "م۱"
+            }
+          ]
+        }
+      ],
+      "evaluation": {
+        "employeeId": "emp-1",
+        "period": "2026-11",
+        "scores": {
+          "m1": 0.5
+        }
+      },
+      "period": "2026-11",
+      "expected": {
+        "status": "payable",
+        "allowanceTotal": 0,
+        "grossTotal": 10000000,
+        "kpiBonusTotal": -500,
+        "deductionTotal": 0,
+        "netPay": 9999500,
+        "categories": [
+          {
+            "categoryId": "penalty",
+            "earnedRatio": 0.5,
+            "bonusToman": -500
+          }
+        ],
+        "warnings": []
+      }
+    },
+    {
+      "name": "a third of the maximum rounds down",
+      "employee": {
+        "id": "emp-1",
+        "name": "A",
+        "nameFa": "الف",
+        "position": "Cook",
+        "positionFa": "آشپز",
+        "level": 1,
+        "baseWageToman": 5000000,
+        "allowances": {
+          "food": 0,
+          "housing": 0,
+          "seniority": 0,
+          "overtime": 0,
+          "night": 0,
+          "holiday": 0,
+          "child": 0,
+          "marriage": 0
+        },
+        "deductions": {
+          "insurance": 0,
+          "other": 0
+        },
+        "active": true
+      },
+      "categories": [
+        {
+          "id": "attendance",
+          "labelEn": "Attendance",
+          "labelFa": "حضور",
+          "maxBonusToman": 100,
+          "metrics": [
+            {
+              "id": "a",
+              "labelEn": "A",
+              "labelFa": "الف"
+            },
+            {
+              "id": "b",
+              "labelEn": "B",
+              "labelFa": "ب"
+            },
+            {
+              "id": "c",
+              "labelEn": "C",
+              "labelFa": "ج"
+            }
+          ]
+        }
+      ],
+      "evaluation": {
+        "employeeId": "emp-1",
+        "period": "2026-11",
+        "scores": {
+          "a": 1,
+          "b": 0,
+          "c": 0
+        }
+      },
+      "period": "2026-11",
+      "expected": {
+        "status": "payable",
+        "allowanceTotal": 0,
+        "grossTotal": 5000000,
+        "kpiBonusTotal": 33,
+        "deductionTotal": 0,
+        "netPay": 5000033,
+        "categories": [
+          {
+            "categoryId": "attendance",
+            "earnedRatio": 0.3333333333333333,
+            "bonusToman": 33
+          }
+        ],
+        "warnings": []
+      }
+    },
+    {
+      "name": "a missing score counts as zero",
+      "employee": {
+        "id": "emp-1",
+        "name": "A",
+        "nameFa": "الف",
+        "position": "Cook",
+        "positionFa": "آشپز",
+        "level": 1,
+        "baseWageToman": 1000000,
+        "allowances": {
+          "food": 0,
+          "housing": 0,
+          "seniority": 0,
+          "overtime": 0,
+          "night": 0,
+          "holiday": 0,
+          "child": 0,
+          "marriage": 0
+        },
+        "deductions": {
+          "insurance": 0,
+          "other": 0
+        },
+        "active": true
+      },
+      "categories": [
+        {
+          "id": "quality",
+          "labelEn": "Quality",
+          "labelFa": "کیفیت",
+          "maxBonusToman": 1000,
+          "metrics": [
+            {
+              "id": "m1",
+              "labelEn": "M1",
+              "labelFa": "م۱"
+            },
+            {
+              "id": "m2",
+              "labelEn": "M2",
+              "labelFa": "م۲"
+            }
+          ]
+        }
+      ],
+      "evaluation": {
+        "employeeId": "emp-1",
+        "period": "2026-11",
+        "scores": {
+          "m1": 1
+        }
+      },
+      "period": "2026-11",
+      "expected": {
+        "status": "payable",
+        "allowanceTotal": 0,
+        "grossTotal": 1000000,
+        "kpiBonusTotal": 500,
+        "deductionTotal": 0,
+        "netPay": 1000500,
+        "categories": [
+          {
+            "categoryId": "quality",
+            "earnedRatio": 0.5,
+            "bonusToman": 500
+          }
+        ],
+        "warnings": []
+      }
+    },
+    {
+      "name": "a null score counts as zero",
+      "employee": {
+        "id": "emp-1",
+        "name": "A",
+        "nameFa": "الف",
+        "position": "Cook",
+        "positionFa": "آشپز",
+        "level": 1,
+        "baseWageToman": 1000000,
+        "allowances": {
+          "food": 0,
+          "housing": 0,
+          "seniority": 0,
+          "overtime": 0,
+          "night": 0,
+          "holiday": 0,
+          "child": 0,
+          "marriage": 0
+        },
+        "deductions": {
+          "insurance": 0,
+          "other": 0
+        },
+        "active": true
+      },
+      "categories": [
+        {
+          "id": "quality",
+          "labelEn": "Quality",
+          "labelFa": "کیفیت",
+          "maxBonusToman": 1000,
+          "metrics": [
+            {
+              "id": "m1",
+              "labelEn": "M1",
+              "labelFa": "م۱"
+            },
+            {
+              "id": "m2",
+              "labelEn": "M2",
+              "labelFa": "م۲"
+            }
+          ]
+        }
+      ],
+      "evaluation": {
+        "employeeId": "emp-1",
+        "period": "2026-11",
+        "scores": {
+          "m1": null,
+          "m2": 1
+        }
+      },
+      "period": "2026-11",
+      "expected": {
+        "status": "payable",
+        "allowanceTotal": 0,
+        "grossTotal": 1000000,
+        "kpiBonusTotal": 500,
+        "deductionTotal": 0,
+        "netPay": 1000500,
+        "categories": [
+          {
+            "categoryId": "quality",
+            "earnedRatio": 0.5,
+            "bonusToman": 500
+          }
+        ],
+        "warnings": []
+      }
+    },
+    {
+      "name": "an inactive employee is paid nothing",
+      "employee": {
+        "id": "emp-1",
+        "name": "A",
+        "nameFa": "الف",
+        "position": "Cook",
+        "positionFa": "آشپز",
+        "level": 1,
+        "baseWageToman": 10000000,
+        "allowances": {
+          "food": 1000,
+          "housing": 0,
+          "seniority": 0,
+          "overtime": 0,
+          "night": 0,
+          "holiday": 0,
+          "child": 0,
+          "marriage": 0
+        },
+        "deductions": {
+          "insurance": 500,
+          "other": 0
+        },
+        "active": false
+      },
+      "categories": [
+        {
+          "id": "quality",
+          "labelEn": "Quality",
+          "labelFa": "کیفیت",
+          "maxBonusToman": 1000,
+          "metrics": [
+            {
+              "id": "m1",
+              "labelEn": "M1",
+              "labelFa": "م۱"
+            }
+          ]
+        }
+      ],
+      "evaluation": {
+        "employeeId": "emp-1",
+        "period": "2026-11",
+        "scores": {
+          "m1": 1
+        }
+      },
+      "period": "2026-11",
+      "expected": {
+        "status": "inactive",
+        "allowanceTotal": 0,
+        "grossTotal": 0,
+        "kpiBonusTotal": 0,
+        "deductionTotal": 0,
+        "netPay": 0,
+        "categories": [
+          {
+            "categoryId": "quality",
+            "earnedRatio": 0,
+            "bonusToman": 0
+          }
+        ],
+        "warnings": []
+      }
+    },
+    {
+      "name": "an employee without an active flag is inactive",
+      "employee": {
+        "id": "emp-1",
+        "name": "A",
+        "nameFa": "الف",
+        "position": "Cook",
+        "positionFa": "آشپز",
+        "level": 1,
+        "baseWageToman": 10000000,
+        "allowances": {
+          "food": 1000,
+          "housing": 0,
+          "seniority": 0,
+          "overtime": 0,
+          "night": 0,
+          "holiday": 0,
+          "child": 0,
+          "marriage": 0
+        },
+        "deductions": {
+          "insurance": 0,
+          "other": 0
+        }
+      },
+      "categories": [],
+      "period": "2026-11",
+      "expected": {
+        "status": "inactive",
+        "allowanceTotal": 0,
+        "grossTotal": 0,
+        "kpiBonusTotal": 0,
+        "deductionTotal": 0,
+        "netPay": 0,
+        "categories": [],
+        "warnings": []
+      }
+    },
+    {
+      "name": "a negative net pay is returned and flagged",
+      "employee": {
+        "id": "emp-1",
+        "name": "A",
+        "nameFa": "الف",
+        "position": "Cook",
+        "positionFa": "آشپز",
+        "level": 1,
+        "baseWageToman": 1000000,
+        "allowances": {
+          "food": 0,
+          "housing": 0,
+          "seniority": 0,
+          "overtime": 0,
+          "night": 0,
+          "holiday": 0,
+          "child": 0,
+          "marriage": 0
+        },
+        "deductions": {
+          "insurance": 2000000,
+          "other": 500000
+        },
+        "active": true
+      },
+      "categories": [],
+      "period": "2026-11",
+      "expected": {
+        "status": "payable",
+        "allowanceTotal": 0,
+        "grossTotal": 1000000,
+        "kpiBonusTotal": 0,
+        "deductionTotal": 2500000,
+        "netPay": -1500000,
+        "categories": [],
+        "warnings": ["negative_net_pay"]
+      }
+    },
+    {
+      "name": "every allowance and deduction key is summed, not only the typed ones",
+      "employee": {
+        "id": "emp-1",
+        "name": "A",
+        "nameFa": "الف",
+        "position": "Cook",
+        "positionFa": "آشپز",
+        "level": 1,
+        "baseWageToman": 10000000,
+        "allowances": {
+          "food": 1000,
+          "housing": 2000,
+          "seniority": 0,
+          "overtime": 0,
+          "night": 0,
+          "holiday": 0,
+          "child": 0,
+          "marriage": 0,
+          "extra": 5000
+        },
+        "deductions": {
+          "insurance": 700,
+          "other": 300
+        },
+        "active": true
+      },
+      "categories": [],
+      "period": "2026-11",
+      "expected": {
+        "status": "payable",
+        "allowanceTotal": 8000,
+        "grossTotal": 10008000,
+        "kpiBonusTotal": 0,
+        "deductionTotal": 1000,
+        "netPay": 10007000,
+        "categories": [],
+        "warnings": []
+      }
+    },
+    {
+      "name": "no evaluation pays the base and allowances only",
+      "employee": {
+        "id": "emp-1",
+        "name": "A",
+        "nameFa": "الف",
+        "position": "Cook",
+        "positionFa": "آشپز",
+        "level": 1,
+        "baseWageToman": 10000000,
+        "allowances": {
+          "food": 0,
+          "housing": 0,
+          "seniority": 0,
+          "overtime": 0,
+          "night": 0,
+          "holiday": 0,
+          "child": 0,
+          "marriage": 0
+        },
+        "deductions": {
+          "insurance": 0,
+          "other": 0
+        },
+        "active": true
+      },
+      "categories": [
+        {
+          "id": "quality",
+          "labelEn": "Quality",
+          "labelFa": "کیفیت",
+          "maxBonusToman": 1000,
+          "metrics": [
+            {
+              "id": "m1",
+              "labelEn": "M1",
+              "labelFa": "م۱"
+            }
+          ]
+        }
+      ],
+      "period": "2026-11",
+      "expected": {
+        "status": "payable",
+        "allowanceTotal": 0,
+        "grossTotal": 10000000,
+        "kpiBonusTotal": 0,
+        "deductionTotal": 0,
+        "netPay": 10000000,
+        "categories": [
+          {
+            "categoryId": "quality",
+            "earnedRatio": 0,
+            "bonusToman": 0
+          }
+        ],
+        "warnings": []
+      }
+    },
+    {
+      "name": "an evaluation of another employee is refused",
+      "employee": {
+        "id": "emp-1",
+        "name": "A",
+        "nameFa": "الف",
+        "position": "Cook",
+        "positionFa": "آشپز",
+        "level": 1,
+        "baseWageToman": 10000000,
+        "allowances": {
+          "food": 0,
+          "housing": 0,
+          "seniority": 0,
+          "overtime": 0,
+          "night": 0,
+          "holiday": 0,
+          "child": 0,
+          "marriage": 0
+        },
+        "deductions": {
+          "insurance": 0,
+          "other": 0
+        },
+        "active": false
+      },
+      "categories": [],
+      "evaluation": {
+        "employeeId": "emp-2",
+        "period": "2026-11",
+        "scores": {}
+      },
+      "period": "2026-11",
+      "expectedError": "evaluation_employee_mismatch"
+    },
+    {
+      "name": "an evaluation of another period is refused",
+      "employee": {
+        "id": "emp-1",
+        "name": "A",
+        "nameFa": "الف",
+        "position": "Cook",
+        "positionFa": "آشپز",
+        "level": 1,
+        "baseWageToman": 10000000,
+        "allowances": {
+          "food": 0,
+          "housing": 0,
+          "seniority": 0,
+          "overtime": 0,
+          "night": 0,
+          "holiday": 0,
+          "child": 0,
+          "marriage": 0
+        },
+        "deductions": {
+          "insurance": 0,
+          "other": 0
+        },
+        "active": true
+      },
+      "categories": [],
+      "evaluation": {
+        "employeeId": "emp-1",
+        "period": "2026-10",
+        "scores": {}
+      },
+      "period": "2026-11",
+      "expectedError": "evaluation_period_mismatch"
+    }
+  ],
+  "demo": {
+    "description": "A whole People document for period 2026-11. The Go port must generate payslips whose totals equal expectedByEmployee (inactive emp-mina is not paid).",
+    "period": "2026-11",
+    "document": {
+      "schemaVersion": 1,
+      "employees": [
+        {
+          "id": "emp-ali",
+          "name": "Ali",
+          "nameFa": "علی",
+          "position": "Cook",
+          "positionFa": "آشپز",
+          "level": 2,
+          "baseWageToman": 12000000,
+          "allowances": {
+            "food": 1500000,
+            "housing": 2000000,
+            "seniority": 0,
+            "overtime": 0,
+            "night": 0,
+            "holiday": 0,
+            "child": 500000,
+            "marriage": 0
+          },
+          "deductions": {
+            "insurance": 900000,
+            "other": 0
+          },
+          "active": true
+        },
+        {
+          "id": "emp-sara",
+          "name": "Sara",
+          "nameFa": "سارا",
+          "position": "Cashier",
+          "positionFa": "صندوق‌دار",
+          "level": 1,
+          "baseWageToman": 9000000,
+          "allowances": {
+            "food": 1500000,
+            "housing": 0,
+            "seniority": 0,
+            "overtime": 0,
+            "night": 0,
+            "holiday": 0,
+            "child": 0,
+            "marriage": 0
+          },
+          "deductions": {
+            "insurance": 0,
+            "other": 0
+          },
+          "active": true
+        },
+        {
+          "id": "emp-reza",
+          "name": "Reza",
+          "nameFa": "رضا",
+          "position": "Driver",
+          "positionFa": "راننده",
+          "level": 1,
+          "baseWageToman": 8000000,
+          "allowances": {
+            "food": 0,
+            "housing": 0,
+            "seniority": 0,
+            "overtime": 0,
+            "night": 0,
+            "holiday": 0,
+            "child": 0,
+            "marriage": 0
+          },
+          "deductions": {
+            "insurance": 0,
+            "other": 9000000
+          },
+          "active": true
+        },
+        {
+          "id": "emp-mina",
+          "name": "Mina",
+          "nameFa": "مینا",
+          "position": "Cleaner",
+          "positionFa": "نظافت",
+          "level": 1,
+          "baseWageToman": 7000000,
+          "allowances": {
+            "food": 0,
+            "housing": 0,
+            "seniority": 0,
+            "overtime": 0,
+            "night": 0,
+            "holiday": 0,
+            "child": 0,
+            "marriage": 0
+          },
+          "deductions": {
+            "insurance": 0,
+            "other": 0
+          },
+          "active": false
+        }
+      ],
+      "categories": [
+        {
+          "id": "quality",
+          "labelEn": "Quality",
+          "labelFa": "کیفیت",
+          "maxBonusToman": 1000001,
+          "metrics": [
+            {
+              "id": "speed",
+              "labelEn": "Speed",
+              "labelFa": "سرعت"
+            },
+            {
+              "id": "care",
+              "labelEn": "Care",
+              "labelFa": "دقت"
+            },
+            {
+              "id": "safety",
+              "labelEn": "Safety",
+              "labelFa": "ایمنی"
+            }
+          ]
+        },
+        {
+          "id": "attendance",
+          "labelEn": "Attendance",
+          "labelFa": "حضور",
+          "maxBonusToman": 500000,
+          "metrics": [
+            {
+              "id": "presence",
+              "labelEn": "Presence",
+              "labelFa": "حضور"
+            },
+            {
+              "id": "punctuality",
+              "labelEn": "Punctuality",
+              "labelFa": "وقت‌شناسی"
+            }
+          ]
+        }
+      ],
+      "evaluations": [
+        {
+          "employeeId": "emp-ali",
+          "period": "2026-11",
+          "scores": {
+            "speed": 1,
+            "care": 0.5,
+            "safety": 1,
+            "presence": 1,
+            "punctuality": 0.5
+          }
+        },
+        {
+          "employeeId": "emp-sara",
+          "period": "2026-11",
+          "scores": {
+            "speed": 0.5,
+            "care": 0.5,
+            "safety": 0,
+            "presence": 1,
+            "punctuality": 1
+          }
+        },
+        {
+          "employeeId": "emp-reza",
+          "period": "2026-11",
+          "scores": {
+            "speed": 0.5,
+            "care": 0,
+            "safety": 0.5,
+            "presence": 0.5,
+            "punctuality": 0
+          }
+        },
+        {
+          "employeeId": "emp-mina",
+          "period": "2026-11",
+          "scores": {
+            "speed": 1,
+            "care": 1,
+            "safety": 1,
+            "presence": 1,
+            "punctuality": 1
+          }
+        }
+      ]
+    },
+    "expectedByEmployee": {
+      "emp-ali": {
+        "status": "payable",
+        "allowanceTotal": 4000000,
+        "grossTotal": 16000000,
+        "kpiBonusTotal": 1208334,
+        "deductionTotal": 900000,
+        "netPay": 16308334,
+        "categories": [
+          {
+            "categoryId": "quality",
+            "earnedRatio": 0.8333333333333334,
+            "bonusToman": 833334
+          },
+          {
+            "categoryId": "attendance",
+            "earnedRatio": 0.75,
+            "bonusToman": 375000
+          }
+        ],
+        "warnings": []
+      },
+      "emp-sara": {
+        "status": "payable",
+        "allowanceTotal": 1500000,
+        "grossTotal": 10500000,
+        "kpiBonusTotal": 833334,
+        "deductionTotal": 0,
+        "netPay": 11333334,
+        "categories": [
+          {
+            "categoryId": "quality",
+            "earnedRatio": 0.3333333333333333,
+            "bonusToman": 333334
+          },
+          {
+            "categoryId": "attendance",
+            "earnedRatio": 1,
+            "bonusToman": 500000
+          }
+        ],
+        "warnings": []
+      },
+      "emp-reza": {
+        "status": "payable",
+        "allowanceTotal": 0,
+        "grossTotal": 8000000,
+        "kpiBonusTotal": 458334,
+        "deductionTotal": 9000000,
+        "netPay": -541666,
+        "categories": [
+          {
+            "categoryId": "quality",
+            "earnedRatio": 0.3333333333333333,
+            "bonusToman": 333334
+          },
+          {
+            "categoryId": "attendance",
+            "earnedRatio": 0.25,
+            "bonusToman": 125000
+          }
+        ],
+        "warnings": ["negative_net_pay"]
+      },
+      "emp-mina": {
+        "status": "inactive",
+        "allowanceTotal": 0,
+        "grossTotal": 0,
+        "kpiBonusTotal": 0,
+        "deductionTotal": 0,
+        "netPay": 0,
+        "categories": [
+          {
+            "categoryId": "quality",
+            "earnedRatio": 0,
+            "bonusToman": 0
+          },
+          {
+            "categoryId": "attendance",
+            "earnedRatio": 0,
+            "bonusToman": 0
+          }
+        ],
+        "warnings": []
+      }
+    }
+  }
+}

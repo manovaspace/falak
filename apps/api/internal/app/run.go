@@ -380,6 +380,7 @@ func Run(mode Mode) error {
 		}
 	}
 
+	peopleStore := people.NewStore(db).WithParties(peoplePartyPort{store: partiesStore})
 	dependencies := httpapi.RouteDependencies{
 		Database:              db,
 		ExpenseStore:          expenseStore,
@@ -388,7 +389,8 @@ func Run(mode Mode) error {
 		ReceivePort:           httpapi.NewReceivePort(inventoryStore, entitlementsStore),
 		Branding:              branding.NewStore(db, objectStore),
 		TenantResolver:        tenantentry.NewGatewayResolver(cfg.AuthGatewayURL, nil),
-		People:                people.NewStore(db).WithParties(peoplePartyPort{store: partiesStore}),
+		People:                peopleStore,
+		PeoplePayslips:        peopleStore,
 		StructureStore:        structureStore,
 		PartyStore:            partiesStore,
 		SalesStore:            sales.NewPostgresStore(db),

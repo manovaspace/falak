@@ -65,6 +65,45 @@ document cannot share an account subject.
 Migration `00063` created the links for the employees that existed then; `00090` links the
 employees saved after it (see `migrations.md`).
 
+## Payslips
+
+A payslip is one employee's pay for one period, kept in `people.payslips` with its amounts
+as lines in `people.payslip_lines`. The pay is still computed from the People document: the
+Go port of `calculatePay` (`payroll.go`) and the TypeScript one agree on the shared vectors in
+`packages/people/test-vectors/payroll.json`, which both test suites read.
+
+Money is stored in Rial minor units (currency `IRR`, ten Rials per Toman), as text in JSON,
+the same convention as expenses. The document holds whole Toman; a whole-Toman amount converts
+to minor units by multiplying by ten (12,345,678 Toman is `"123456780"`). An amount that is not
+whole Toman makes that employee invalid for the run and is not drafted.
+
+| Route | Permission | Answer |
+| --- | --- | --- |
+| `GET /api/v1/people/payslips?period=YYYY-MM` | `people.payroll.read` | The live payslips of the period, without lines. |
+| `GET /api/v1/people/payslips/{id}` | `people.payroll.read` | One payslip with its lines. |
+| `POST /api/v1/people/payslips/generate` `{period}` | `people.manage` | Creates or refreshes drafts; returns the counts. |
+| `PATCH /api/v1/people/payslips/{id}` `{version, note}` | `people.manage` | Changes the note of a draft only (`409 payslip_not_draft` otherwise). |
+| `POST /api/v1/people/payslips/{id}/approve` `{version}` | `people.manage` | Draft to approved. |
+| `POST /api/v1/people/payslips/{id}/void` `{version, reason}` | `people.manage` | Draft or approved to void; a reason is required. Paid and void payslips refuse (`payslip_not_voidable`). |
+
+A caller without `people.payroll.read` is refused (403) on every payslip read, so it never
+receives an amount or a person. No new permission key was added.
+
+Generation (one transaction, the document row locked first):
+
+- an active employee with a party link gets a draft; `party_id` and `engagement_id` come from
+  `people.employee_parties`;
+- a draft whose document values did not change is left alone, with no revision and no version bump;
+- a changed draft is refreshed in place and recorded as `updated`;
+- an approved, paid or void payslip is never overwritten (counted as `locked`); a void one does not
+  block a new draft for the period;
+- an inactive employee is not paid; an active employee without a link is counted as `unlinked`;
+- a draft for an employee the run no longer drafts is kept and listed as `stale_drafts`; a manager
+  voids it.
+
+Revisions use the shared Recorder: `created`, `updated`, `approved`, `voided` (the void carries its
+reason in `details`). Hourly pay (#545), advances (#546) and paying a payslip (#544) are later slices.
+
 ## Linking to accounts
 
 An employee may carry `subject`, the Orbit account of the same person. Payroll facts and
