@@ -1517,6 +1517,29 @@ paths:
               schema: { type: string, format: binary }
         "403": { $ref: "#/components/responses/ApiError", description: Missing read permission }
         "404": { $ref: "#/components/responses/ApiError", description: Entry or attachment not found }
+  /api/v1/entries/{id}/lines/{lineId}/receive-allocations:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: lineId, in: path, required: true, schema: { type: string, format: uuid } }
+    put:
+      operationId: correctReceiveAllocations
+      summary: Correct the refused receive allocations of one bill line (requires finance.entries.write); re-sends the purchase to inventory for that line only
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ReceiveAllocationsCorrection" }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: Updated entry
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Entry" }
+        "400": { $ref: "#/components/responses/ApiError", description: Invalid allocation or a different number of allocations }
+        "403": { $ref: "#/components/responses/ApiError", description: Missing permission for the location site, or module_not_enabled }
+        "404": { $ref: "#/components/responses/ApiError", description: Entry or line not found }
+        "409": { $ref: "#/components/responses/ApiError", description: Allocation refused by inventory, not correctable, or entry voided }
   /api/v1/entries/{id}/valuations:
     parameters:
       - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
@@ -6077,7 +6100,7 @@ components:
             expense_core_field_required, expense_field_config_invalid, expense_file_not_found, expense_has_active_payments,
             expense_invalid_account_id, expense_invalid_category_id, expense_invalid_extras, expense_invalid_lines, expense_invalid_notes,
             expense_invalid_provider_id, expense_invalid_title, expense_line_invalid, expense_line_item_unavailable, expense_lines_disabled,
-            expense_not_found, expense_revision_not_found, expense_total_below_paid, expense_version_conflict, expense_voided, file_required,
+            expense_not_found, expense_receive_linked, expense_receive_not_correctable, expense_revision_not_found, expense_total_below_paid, expense_version_conflict, expense_voided, file_required,
             file_too_large, forbidden, gone, google_already_linked, google_cancelled, google_email_mismatch, google_failed, google_identity_taken,
             google_not_allowed, guarantee_invalid_reason, guarantee_invalid_status, guarantee_not_found, icon_not_square, insufficient_stock,
             internal_authentication_required, internal_error, invalid_access_state, invalid_action, invalid_amount, invalid_asset_kind,
@@ -6583,6 +6606,26 @@ components:
         total_price: { type: number, minimum: 0 }
         extras: { type: object, additionalProperties: true }
         allocations: { type: array, items: { $ref: "#/components/schemas/EntryAllocation" } }
+        receive_allocations: { type: array, items: { $ref: "#/components/schemas/ReceiveAllocation" }, description: "Bill-first receive allocations of this line (ADR-082). Needs item_id and an out entry; the status fields are read-only." }
+    ReceiveAllocation:
+      type: object
+      required: [location_id, quantity]
+      properties:
+        index: { type: integer, minimum: 0, readOnly: true, description: "Position of the allocation on its line" }
+        location_id: { type: string, format: uuid }
+        quantity: { type: number, exclusiveMinimum: 0 }
+        status: { type: string, enum: [pending, recorded, failed], readOnly: true }
+        error_code: { type: string, readOnly: true, description: "Inventory error code of a refused allocation" }
+        inventory_batch_id: { type: string, format: uuid, readOnly: true, description: "Receive batch recorded by inventory" }
+        received_quantity: { type: number, readOnly: true }
+    ReceiveAllocationsCorrection:
+      type: object
+      required: [allocations]
+      properties:
+        allocations:
+          type: array
+          minItems: 1
+          items: { $ref: "#/components/schemas/ReceiveAllocation" }
     EntryType:
       type: string
       enum: [in, out, transfer, opening, adjustment, reversal]

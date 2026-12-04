@@ -32,6 +32,7 @@ type Handler struct {
 	Store     Store
 	Storage   storage.ObjectStore
 	Items     ItemPort
+	Receive   ReceivePort
 	Sites     SiteReader
 	Parties   PartyReader
 	MaxUpload int64
@@ -110,6 +111,9 @@ type ExpenseLine struct {
 	TotalPrice  float64           `json:"total_price"`
 	Extras      map[string]any    `json:"extras,omitempty"`
 	Allocations []EntryAllocation `json:"allocations,omitempty"`
+	// ReceiveAllocations put quantities of this line into locations when the goods
+	// arrive (bill-first purchase, ADR-082). Status fields are read-only.
+	ReceiveAllocations []ReceiveAllocation `json:"receive_allocations,omitempty"`
 }
 
 func (h Handler) RegisterRoutes(api fiber.Router) {
@@ -136,6 +140,7 @@ func (h Handler) RegisterRoutes(api fiber.Router) {
 	api.Delete("/entries/:id/attachments/:attachmentId", write, h.deleteEntryAttachment)
 	api.Get("/entries/:id/attachments/:attachmentId/file", read, h.downloadEntryAttachment)
 	api.Get("/entries/:id/valuations", read, h.listEntryValuations)
+	api.Put("/entries/:id/lines/:lineId/receive-allocations", write, h.correctReceiveAllocations)
 	api.Put("/entries/:id/valuations/:unit", overrideRate, h.overrideEntryValuation)
 	api.Get("/entries/:id/revisions", historyRead, h.listEntryRevisions)
 	api.Get("/entries/:id/revisions/:revision", historyRead, h.getEntryRevision)
@@ -816,6 +821,10 @@ func paymentError(err error, fallback string) error {
 		return apierr.New(fiber.StatusConflict, apierr.ExpenseVoided, err.Error())
 	case errors.Is(err, ErrExpenseHasActivePayments):
 		return apierr.New(fiber.StatusConflict, apierr.ExpenseHasActivePayments, err.Error())
+	case errors.Is(err, ErrExpenseReceiveLinked):
+		return apierr.New(fiber.StatusConflict, apierr.ExpenseReceiveLinked, err.Error())
+	case errors.Is(err, ErrReceiveNotCorrectable):
+		return apierr.New(fiber.StatusConflict, apierr.ExpenseReceiveNotCorrectable, err.Error())
 	case errors.Is(err, ErrPeriodClosed):
 		return apierr.New(fiber.StatusForbidden, apierr.PeriodClosed, err.Error())
 	case errors.Is(err, ErrRevisionNotFound):
@@ -1088,6 +1097,9 @@ func (h Handler) update(c fiber.Ctx) error {
 	if setLines {
 		if lines, err = decodeLinesJSON(request.Lines); err != nil {
 			return apierr.New(fiber.StatusBadRequest, apierr.ExpenseInvalidLines, "lines must be a JSON array")
+		}
+		if err := rejectReceiveAllocationsOutsideCreate(lines); err != nil {
+			return err
 		}
 	}
 	if setExtras || setLines {

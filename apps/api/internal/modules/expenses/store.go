@@ -356,6 +356,8 @@ type Store interface {
 	InsertTransfer(ctx context.Context, insert TransferInsert) error
 	UpdateEntry(ctx context.Context, update EntryUpdate) error
 	VoidEntry(ctx context.Context, input VoidExpenseInput) error
+	// CorrectReceiveAllocations replaces the refused receive allocations of one line.
+	CorrectReceiveAllocations(ctx context.Context, expenseID, lineID, itemID uuid.UUID, allocs []ReceiveAllocation, actor string) error
 	ListAccountMovements(ctx context.Context, accountID uuid.UUID) (openingMinor int64, movements []AccountMovement, err error)
 	ListCurrentAccountMovements(ctx context.Context, partyID *uuid.UUID, sites SiteScopeFilter) (map[uuid.UUID][]CurrentAccountRawMovement, error)
 
@@ -495,6 +497,13 @@ var (
 	// ErrExpenseHasActivePayments reports an attempt to void an expense that
 	// still has non-voided payments. The HTTP layer maps it to 409.
 	ErrExpenseHasActivePayments = errors.New("expense has active payments; void them first")
+	// ErrExpenseReceiveLinked reports a line replacement on a bill whose lines carry
+	// receive allocations. The allocations are inventory facts; they change through
+	// the receive allocation route. The HTTP layer maps it to 409.
+	ErrExpenseReceiveLinked = errors.New("bill lines carry receive allocations; correct them through the receive allocation route")
+	// ErrReceiveNotCorrectable reports a correction of a line whose allocations are
+	// pending or recorded. Only refused allocations can be corrected.
+	ErrReceiveNotCorrectable = errors.New("only refused receive allocations can be corrected")
 	// ErrPeriodClosed reports a write against a closed fiscal period. The HTTP
 	// layer maps it to 403 period_closed.
 	ErrPeriodClosed = errors.New("fiscal period is closed")

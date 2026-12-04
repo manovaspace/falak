@@ -520,6 +520,9 @@ func (h Handler) parseDraftJSON(c fiber.Ctx) (parsedDraftPatch, error) {
 		if err != nil {
 			return out, apierr.New(fiber.StatusBadRequest, apierr.ExpenseInvalidLines, "lines must be a JSON array")
 		}
+		if err := rejectReceiveAllocationsOutsideCreate(lines); err != nil {
+			return out, err
+		}
 		out.lines = lines
 	}
 	if req.RemoveFile != nil && *req.RemoveFile {

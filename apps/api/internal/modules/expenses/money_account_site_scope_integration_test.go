@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/rand"
 	"crypto/rsa"
+	"database/sql"
 	"encoding/json"
 	"io"
 	"mime/multipart"
@@ -28,6 +29,10 @@ const (
 	acctScopeOrgWriter  = "acct-scope-org-writer"
 	acctScopeSiteWriter = "acct-scope-site-a-writer"
 	acctScopeRoleKey    = "acct_scope_writer"
+	// acctScopeOwnWriter holds write.own only, scoped to site A: it may change its
+	// own entries and nobody else's.
+	acctScopeOwnWriter = "acct-scope-own-writer"
+	acctScopeOwnKey    = "acct_scope_own_writer"
 )
 
 // acctScopeFixture is one API with an organization-level writer and a writer
@@ -35,6 +40,7 @@ const (
 // site-A account that a test moves an expense onto before it restores.
 type acctScopeFixture struct {
 	t        *testing.T
+	db       *sql.DB
 	app      *fiber.App
 	tokens   map[string]string
 	siteA    uuid.UUID
@@ -44,6 +50,8 @@ type acctScopeFixture struct {
 	accSiteB string
 	accOrg   string
 	accOther string
+	// receive answers the receive checks of bills saved through the fixture.
+	receive *acctScopeReceivePort
 }
 
 func newAcctScopeFixture(t *testing.T) acctScopeFixture {
@@ -73,14 +81,15 @@ func newAcctScopeFixture(t *testing.T) acctScopeFixture {
 	if err != nil {
 		t.Fatal(err)
 	}
-	f := acctScopeFixture{t: t, tokens: map[string]string{}, siteA: siteA.ID, siteB: siteB.ID, category: cat.ID}
+	f := acctScopeFixture{t: t, db: db, tokens: map[string]string{}, siteA: siteA.ID, siteB: siteB.ID, category: cat.ID,
+		receive: &acctScopeReceivePort{site: siteB.ID}}
 	f.accSiteA = insertAcctScopeAccount(t, store, ctx, &f.siteA, "Site A account")
 	f.accSiteB = insertAcctScopeAccount(t, store, ctx, &f.siteB, "Site B account")
 	f.accOrg = insertAcctScopeAccount(t, store, ctx, nil, "Organization account")
 	f.accOther = insertAcctScopeAccount(t, store, ctx, &f.siteA, "Second site A account")
 
 	accessStore := identity.NewPostgresAccessStore(db)
-	subjects := []string{acctScopeOrgWriter, acctScopeSiteWriter}
+	subjects := []string{acctScopeOrgWriter, acctScopeSiteWriter, acctScopeOwnWriter}
 	for _, sub := range subjects {
 		if err := accessStore.TouchSubject(ctx, sub); err != nil {
 			t.Fatal(err)
@@ -99,6 +108,15 @@ func newAcctScopeFixture(t *testing.T) acctScopeFixture {
 	}, "setup"); err != nil {
 		t.Fatal(err)
 	}
+	if err := accessStore.CreateRoleDefinition(ctx, identity.RoleDefinition{
+		Key: acctScopeOwnKey, Name: "Own Entry Writer",
+		Permissions: []authorization.Permission{
+			identity.PermFinanceEntriesRead,
+			identity.PermFinanceEntriesWriteOwn,
+		},
+	}, "setup"); err != nil {
+		t.Fatal(err)
+	}
 	for _, grant := range []struct{ subject, scopeType, scopeID string }{
 		{acctScopeOrgWriter, "", ""},
 		{acctScopeSiteWriter, "site", f.siteA.String()},
@@ -107,6 +125,10 @@ func newAcctScopeFixture(t *testing.T) acctScopeFixture {
 			testutil.OrgID, grant.subject, acctScopeRoleKey, grant.scopeType, grant.scopeID); err != nil {
 			t.Fatal(err)
 		}
+	}
+	if _, err := db.Exec(`INSERT INTO identity.role_assignments(org_id,subject,role_key,scope_type,scope_id) VALUES($1,$2,$3,$4,$5)`,
+		testutil.OrgID, acctScopeOwnWriter, acctScopeOwnKey, "site", f.siteA.String()); err != nil {
+		t.Fatal(err)
 	}
 
 	key, err := rsa.GenerateKey(rand.Reader, 2048)
@@ -139,6 +161,8 @@ func newAcctScopeFixture(t *testing.T) acctScopeFixture {
 		Store:     store,
 		Storage:   &memoryObjectStore{objects: make(map[string][]byte)},
 		Sites:     testStructureSiteReader{store: siteStore},
+		Receive:   f.receive,
+		Items:     acctScopeItemPort{},
 		MaxUpload: 10 << 20,
 		Auth: identity.Authenticator{
 			FallbackOrg: testutil.OrgID,

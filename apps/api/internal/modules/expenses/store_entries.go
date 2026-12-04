@@ -277,6 +277,13 @@ func (s *PostgresStore) InsertEntry(ctx context.Context, in EntryInsert) error {
 		return err
 	}
 	queries := sqlcgen.New(tx)
+	// Line ids are assigned here, before the rows exist, so the receive
+	// allocations and the posted event name the same lines the store writes.
+	for i := range in.Lines {
+		if in.Lines[i].ID == "" {
+			in.Lines[i].ID = uuid.NewString()
+		}
+	}
 	if in.ObjectKey != nil && in.OriginalFilename != nil && in.MediaType != nil && in.FileSize != nil {
 		attKind := in.AttachmentKind
 		if attKind == "" {
@@ -300,6 +307,9 @@ func (s *PostgresStore) InsertEntry(ctx context.Context, in EntryInsert) error {
 		}
 	}
 	if err := replaceExpenseLines(ctx, queries, orgID, in.ID, in.Lines); err != nil {
+		return err
+	}
+	if err := insertReceiveAllocationsTx(ctx, tx, orgID, in.ID, in.UploaderSubject, in.Lines); err != nil {
 		return err
 	}
 	if err := replaceEntryLevelAllocations(ctx, queries, orgID, in.ID, in.Allocations); err != nil {
@@ -509,6 +519,13 @@ func (s *PostgresStore) UpdateEntry(ctx context.Context, update EntryUpdate) err
 	}
 	queries := sqlcgen.New(tx)
 	if update.SetLines {
+		linked, err := hasReceiveAllocationsTx(ctx, tx, orgID, update.ID)
+		if err != nil {
+			return err
+		}
+		if linked {
+			return ErrExpenseReceiveLinked
+		}
 		if err := replaceExpenseLines(ctx, queries, orgID, update.ID, update.Lines); err != nil {
 			return err
 		}
@@ -881,6 +898,15 @@ func populateEntryDetails(ctx context.Context, db sqlcgen.DBTX, orgID uuid.UUID,
 		return err
 	}
 	item.Lines = lines
+	if entryUUID, err := uuid.Parse(item.ID); err == nil {
+		byLine, err := loadReceiveAllocations(ctx, db, orgID, entryUUID)
+		if err != nil {
+			return err
+		}
+		for i := range item.Lines {
+			item.Lines[i].ReceiveAllocations = byLine[item.Lines[i].ID]
+		}
+	}
 	entryUUID, err := uuid.Parse(item.ID)
 	if err != nil {
 		return err

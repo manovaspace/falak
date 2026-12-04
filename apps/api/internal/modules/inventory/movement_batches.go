@@ -261,10 +261,18 @@ func validateActiveLocation(ctx context.Context, tx movementBatchTx, locationID 
 	if !location.active {
 		return ErrConflict
 	}
-	if location.capability != "" && location.capability != storageRequirement {
+	if !storageFits(location.capability, storageRequirement) {
 		return conflictError(apierr.StorageMismatch, "item cannot be stored at this location")
 	}
 	return nil
+}
+
+// storageFits is the one storage compatibility rule (CLAUDE.md, storage
+// compatibility): a location with no capability takes any item; otherwise the
+// item's storage requirement must equal the location's capability. The movement
+// path and the receive ValidateReceive port both use it.
+func storageFits(capability, storageRequirement string) bool {
+	return capability == "" || capability == storageRequirement
 }
 
 func uniqueItemIDs(entries []models.MovementBatchEntry) []uuid.UUID {

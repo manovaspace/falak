@@ -564,3 +564,18 @@ RFC3339 timestamps, exact decimal strings, RFC-compliant quoting, and an
 apostrophe prefix for formula-leading text. Import the CSV into Google Sheets
 for analysis. Direct Sheets API sync would require a separate OAuth and
 credential-storage design.
+
+## Bill-first receive allocations (`00091_bill_first_receive.sql`, `#620`, ADR-082)
+
+A bill line (`out` entry) may carry `receive_allocations`: `{location_id, quantity}` entries that say how much of the line's item arrived at which location. Each allocation is a pending row in `expenses.receive_allocations`, keyed by a deterministic `request_id` (UUIDv5 of org, bill, line and allocation index, `internal/platform/refs`).
+
+- **Submit.** `POST /api/v1/entries` calls the read-only `ReceivePort.ValidateReceive` (in process, `internal/httpapi/receive_port.go`, over the inventory store). Without the inventory entitlement the answer is `403 module_not_enabled` and nothing is saved. An inventory refusal (`item_not_found`, `location_not_found`, `storage_mismatch`) is `409` with that code. Each allocation's location site must be in the writer's scope (the account use rule, applied to this path).
+- **Post.** The bill and `finance.purchase.posted` commit in one transaction (`InsertEntry`, `insertReceiveAllocationsTx`). The envelope carries every line with allocations.
+- **Outcome.** `inventory.receive.recorded` sets the allocation `recorded` with its batch and received quantity. `inventory.receive.refused` sets it `failed` with the inventory error code. The consumer matches by `request_id` and claims the envelope in `expenses.processed_events` in the same transaction.
+- **Correct.** `PUT /api/v1/entries/{id}/lines/{lineId}/receive-allocations` replaces the allocations of one line, only while every allocation of that line is `failed`. It needs the entry-level write rule of the entry update route (a masked 404 for `write.own` on another uploader's entry, 403 for a site the caller may not write). It appends an `updated` revision with a `receive_correction` detail and bumps the version, then re-emits `finance.purchase.posted` for that line alone with that version. A line with a pending or recorded allocation answers `409 expense_receive_not_correctable`; a voided bill answers `409 expense_voided`.
+- **Index.** `allocation_index` is the position in the request list; a client `index` is ignored.
+- **Lines are locked while referenced.** Replacing the lines of a bill that has any allocation row, linked or unlinked, answers `409 expense_receive_linked`: the row keeps a foreign key to its line.
+- **Void.** Voiding a bill marks its allocations unlinked and emits `finance.purchase.voided`. Stock is never reversed.
+- Entry reads show each allocation's status, error code, batch and received quantity.
+
+Inventory's side (receive batches, `inventory.links`, the inbox and the outcome events) is in [inventory.md](inventory.md#bill-first-purchase-consumer-620-adr-082).

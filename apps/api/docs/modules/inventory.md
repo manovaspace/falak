@@ -177,3 +177,14 @@ qualified names, so `search_path` is not a dependency.
 a reset command and it never imports browser localStorage. The Inventory UI
 uses the API as its only persistence adapter. People is API-backed too: one
 versioned document per organization in `people.org_state`.
+
+## Bill-first purchase consumer (`#620`, ADR-082)
+
+- **Port.** `Store.ValidateReceive` (`internal/modules/inventory/receive.go`) is read-only: item and category active, location active, item storage requirement compatible with the location's capability. It returns the refusal code and the location's site.
+- **Consume.** `ApplyPurchaseEvent` handles `finance.purchase.posted` and `finance.purchase.voided`. One envelope is one transaction: `inbox.Claim` on `inventory.processed_events` first, then for each allocation a receive batch with `request_id` = the deterministic UUIDv5 from `internal/platform/refs`, one inbound movement, one `inventory.links` row (`receive_batch` matches `expense_line`) and the outcome event. A refused allocation writes no batch and emits `inventory.receive.refused` with the code. A replayed envelope, or an allocation whose `request_id` already has a batch, writes nothing.
+- **Void.** `finance.purchase.voided` writes a tombstone per line to `inventory.voided_purchase_lines` and sets `unlinked_at` on the line's links (`unlinked_reason = bill_voided`). It never changes a batch or a movement. A posted event that arrives after the void records nothing for a tombstoned line.
+- **Ordering.** Both consumers take the advisory lock `inventory.purchase:<org>:<bill>` (`pg_advisory_xact_lock`) before they claim the envelope, so a posted and a void event for one bill serialize.
+- **Allocation index.** The index is the position in the event's allocation list; client values are not read.
+- **Ledger.** Receive batches write their movement through `appendLedgerTx`, the same writer the manual receive path uses (operator display name, batch reference, exact quantity). Plan item limits do not apply to a receive: it adds no item.
+- **Wiring.** `internal/app/purchase_consumers.go` subscribes the consumer in `all` and `inventory` modes. The outbox relay runs in `inventory` mode too, so outcome events leave that process.
+- **Inbox.** `internal/platform/inbox` owns the claim; `internal/platform/outbox/envelope.go` builds the cross-module envelope (`metadata.org_id`, `metadata.actor_subject`, `metadata.schema = v1`).
