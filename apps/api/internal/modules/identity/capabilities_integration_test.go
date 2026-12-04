@@ -711,11 +711,6 @@ func expectedFieldsForRole(roleKey string, modules []string) map[string]string {
 	hasPerm := func(p authorization.Permission) bool {
 		return slices.Contains(rolePerms, p)
 	}
-	// Resolve implied permissions via catalog (e.g. people.manage -> people.payroll.read).
-	if hasPerm(PermPeopleManage) {
-		rolePerms = append(rolePerms, PermPeoplePayrollRead)
-	}
-
 	out := make(map[string]string)
 	if hasMod("inventory") {
 		state := "hidden"
