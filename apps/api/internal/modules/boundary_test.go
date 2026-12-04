@@ -112,6 +112,7 @@ func TestCrossModuleSQLBoundary(t *testing.T) {
 		{dir: "notifications", forbidden: append(append(append(append(append(append([]string(nil), allModuleTables...), structureTables...), partiesTables...), salesTables...), discrepanciesTables...), sharedForbiddenTables...)},
 		{dir: "people", forbidden: append(append(append(append(append([]string(nil), partiesTables...), salesTables...), discrepanciesTables...), notificationsTables...), sharedForbiddenTables...)},
 		{dir: "metering", forbidden: append(append(append(append(append([]string(nil), partiesTables...), salesTables...), discrepanciesTables...), notificationsTables...), sharedForbiddenTables...)},
+		{dir: "assets", forbidden: append(append(append(append(append(append(append(append([]string(nil), inventoryTables...), expensesTables...), ratesTables...), salesTables...), discrepanciesTables...), notificationsTables...), sharedForbiddenTables...), append(structureTables, partiesTables...)...)},
 		{dir: "reports", forbidden: append(append(append(append(append(append(append(append([]string(nil), allModuleTables...), structureTables...), partiesTables...), ratesTables...), salesTables...), discrepanciesTables...), notificationsTables...), sharedForbiddenTables...)},
 		{dir: "../platform/migrations", forbidden: sharedForbiddenTables},
 	} {

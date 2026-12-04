@@ -21,6 +21,8 @@ func TestCatalogListsEveryKnownModuleWithItsLauncherFields(t *testing.T) {
 			"حقوق، ارزیابی و پرونده کارکنان", "Payroll, KPIs and staff records"},
 		{entitlements.ModuleSales, "فروش", "Sales", "store",
 			"بستن روز، کانال‌های فروش و روش‌های پرداخت", "Day close, sales channels and payment methods"},
+		{entitlements.ModuleAssets, "اموال و تجهیزات", "Assets", "box",
+			"گروه‌ها، اموال، جابه‌جایی، وضعیت و تاریخچه", "Asset classes, tagged assets, moves, status and history"},
 	}
 	entries := entitlements.Catalog()
 	if len(entries) != len(want) {

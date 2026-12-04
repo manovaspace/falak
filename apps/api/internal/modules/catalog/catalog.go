@@ -5,6 +5,7 @@
 package catalog
 
 import (
+	_ "github.com/manovaspace/falak/apps/api/internal/modules/assets"
 	_ "github.com/manovaspace/falak/apps/api/internal/modules/branding"
 	_ "github.com/manovaspace/falak/apps/api/internal/modules/discrepancies"
 	_ "github.com/manovaspace/falak/apps/api/internal/modules/expenses"

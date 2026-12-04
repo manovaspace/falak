@@ -9,6 +9,7 @@ import (
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/google/uuid"
+	"github.com/manovaspace/falak/apps/api/internal/modules/assets"
 	"github.com/manovaspace/falak/apps/api/internal/modules/branding"
 	"github.com/manovaspace/falak/apps/api/internal/modules/discrepancies"
 	"github.com/manovaspace/falak/apps/api/internal/modules/entitlements"
@@ -64,6 +65,8 @@ type RouteDependencies struct {
 	PartyStore parties.Store
 	// SalesStore manages sales channels. nil answers 503.
 	SalesStore sales.Store
+	// AssetStore manages asset classes and assets. nil answers 503.
+	AssetStore assets.Store
 	// SalesDiscrepancies opens and resolves cash_over_short discrepancies for day closes.
 	SalesDiscrepancies sales.DiscrepancyWriter
 	// DiscrepancyStore manages cross-module discrepancy records and tolerances. nil answers 503.
@@ -149,6 +152,7 @@ func Register(app *fiber.App, dependencies RouteDependencies) {
 	RegisterStructure(app, dependencies)
 	RegisterParties(app, dependencies)
 	RegisterSales(app, dependencies)
+	RegisterAssets(app, dependencies)
 	RegisterDiscrepancies(app, dependencies)
 	RegisterNotifications(app, dependencies)
 	RegisterReports(app, dependencies)
@@ -756,6 +760,41 @@ func RegisterSales(app *fiber.App, dependencies RouteDependencies) {
 		Discrepancies:  dependencies.SalesDiscrepancies,
 		Auth:           dependencies.Authenticator,
 	}.RegisterRoutes(v1)
+}
+
+// assetsRoutePrefixes are the paths the assets module serves.
+var assetsRoutePrefixes = []string{"/api/v1/assets"}
+
+// RegisterAssets mounts the assets module under /api/v1/assets. Turning the
+// assets entitlement off answers 403 here only; inventory and finance keep working.
+func RegisterAssets(app *fiber.App, dependencies RouteDependencies) {
+	app.Use(assetsRoutePrefixes,
+		dependencies.Authenticator.Middleware(""),
+		entitlements.RequireModule(dependencies.Entitlements, entitlements.ModuleAssets),
+		entitlements.RequireWritableSubscription(dependencies.Subscriptions),
+	)
+	var sites assets.SiteReader
+	if dependencies.StructureStore != nil {
+		sites = assetsSitePort{port: structure.NewPort(dependencies.StructureStore, dependencies.InventoryStore)}
+	}
+	var parties assets.PartyReader
+	if dependencies.PartyStore != nil {
+		parties = assetsPartyPort{store: dependencies.PartyStore}
+	}
+	v1 := app.Group("/api/v1")
+	assets.Handler{Store: dependencies.AssetStore, Sites: sites, Parties: parties, Auth: dependencies.Authenticator}.RegisterRoutes(v1)
+}
+
+type assetsSitePort struct{ port structure.Port }
+
+func (p assetsSitePort) SiteExists(ctx context.Context, id uuid.UUID) (bool, error) {
+	return p.port.SiteExists(ctx, id)
+}
+
+type assetsPartyPort struct{ store parties.Store }
+
+func (p assetsPartyPort) PartyExists(ctx context.Context, id uuid.UUID) (bool, error) {
+	return p.store.PartyExists(ctx, id)
 }
 
 type salesSitePort struct{ port structure.Port }

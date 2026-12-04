@@ -693,6 +693,692 @@
         ],
         "type": "object"
       },
+      "Asset": {
+        "properties": {
+          "acquired_on": {
+            "format": "date",
+            "type": "string"
+          },
+          "acquisition": {
+            "$ref": "#/components/schemas/AssetAcquisition"
+          },
+          "brand": {
+            "nullable": true,
+            "type": "string"
+          },
+          "class_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "code": {
+            "type": "string"
+          },
+          "cost_masked": {
+            "description": "True when a cost exists but the caller may not see it.",
+            "type": "boolean"
+          },
+          "cost_minor_units": {
+            "description": "Null when hidden; see cost_masked.",
+            "nullable": true,
+            "type": "integer"
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "custodian_party_id": {
+            "format": "uuid",
+            "nullable": true,
+            "type": "string"
+          },
+          "disposal_kind": {
+            "$ref": "#/components/schemas/AssetDisposalKind",
+            "nullable": true
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "insurance_ref": {
+            "nullable": true,
+            "type": "string"
+          },
+          "insured_until": {
+            "format": "date",
+            "nullable": true,
+            "type": "string"
+          },
+          "location_label": {
+            "nullable": true,
+            "type": "string"
+          },
+          "model": {
+            "nullable": true,
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "notes": {
+            "nullable": true,
+            "type": "string"
+          },
+          "ownership": {
+            "$ref": "#/components/schemas/AssetOwnership"
+          },
+          "quantity": {
+            "minimum": 1,
+            "type": "integer"
+          },
+          "serial": {
+            "nullable": true,
+            "type": "string"
+          },
+          "site_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/AssetStatus"
+          },
+          "status_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "version": {
+            "minimum": 1,
+            "type": "integer"
+          },
+          "warranty_until": {
+            "format": "date",
+            "nullable": true,
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "class_id",
+          "code",
+          "name",
+          "site_id",
+          "ownership",
+          "acquired_on",
+          "acquisition",
+          "quantity",
+          "status",
+          "status_at",
+          "version",
+          "cost_masked"
+        ],
+        "type": "object"
+      },
+      "AssetAcquisition": {
+        "enum": [
+          "purchase",
+          "opening",
+          "owner_contribution",
+          "donation",
+          "found"
+        ],
+        "type": "string"
+      },
+      "AssetClass": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "depreciation_method": {
+            "enum": [
+              "none",
+              "straight_line"
+            ],
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "is_active": {
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string"
+          },
+          "residual_percent": {
+            "maximum": 100,
+            "minimum": 0,
+            "nullable": true,
+            "type": "integer"
+          },
+          "service_interval_days": {
+            "minimum": 1,
+            "nullable": true,
+            "type": "integer"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "useful_life_months": {
+            "nullable": true,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "depreciation_method",
+          "is_active",
+          "created_at",
+          "updated_at"
+        ],
+        "type": "object"
+      },
+      "AssetClassInput": {
+        "properties": {
+          "depreciation_method": {
+            "enum": [
+              "none",
+              "straight_line"
+            ],
+            "type": "string"
+          },
+          "is_active": {
+            "type": "boolean"
+          },
+          "name": {
+            "maxLength": 120,
+            "minLength": 1,
+            "type": "string"
+          },
+          "residual_percent": {
+            "maximum": 100,
+            "minimum": 0,
+            "nullable": true,
+            "type": "integer"
+          },
+          "service_interval_days": {
+            "minimum": 1,
+            "nullable": true,
+            "type": "integer"
+          },
+          "useful_life_months": {
+            "minimum": 1,
+            "nullable": true,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
+      "AssetClassPatch": {
+        "properties": {
+          "depreciation_method": {
+            "enum": [
+              "none",
+              "straight_line"
+            ],
+            "type": "string"
+          },
+          "is_active": {
+            "type": "boolean"
+          },
+          "name": {
+            "maxLength": 120,
+            "minLength": 1,
+            "type": "string"
+          },
+          "residual_percent": {
+            "maximum": 100,
+            "minimum": 0,
+            "nullable": true,
+            "type": "integer"
+          },
+          "service_interval_days": {
+            "minimum": 1,
+            "nullable": true,
+            "type": "integer"
+          },
+          "useful_life_months": {
+            "minimum": 1,
+            "nullable": true,
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "AssetCreateInput": {
+        "properties": {
+          "acquired_on": {
+            "format": "date",
+            "type": "string"
+          },
+          "acquisition": {
+            "$ref": "#/components/schemas/AssetAcquisition"
+          },
+          "brand": {
+            "nullable": true,
+            "type": "string"
+          },
+          "class_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "code": {
+            "maxLength": 40,
+            "minLength": 1,
+            "type": "string"
+          },
+          "cost_minor_units": {
+            "minimum": 0,
+            "nullable": true,
+            "type": "integer"
+          },
+          "custodian_party_id": {
+            "format": "uuid",
+            "nullable": true,
+            "type": "string"
+          },
+          "insurance_ref": {
+            "nullable": true,
+            "type": "string"
+          },
+          "insured_until": {
+            "format": "date",
+            "nullable": true,
+            "type": "string"
+          },
+          "location_label": {
+            "nullable": true,
+            "type": "string"
+          },
+          "model": {
+            "nullable": true,
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 160,
+            "minLength": 1,
+            "type": "string"
+          },
+          "notes": {
+            "nullable": true,
+            "type": "string"
+          },
+          "ownership": {
+            "$ref": "#/components/schemas/AssetOwnership"
+          },
+          "quantity": {
+            "description": "Above one only without serial, custodian or warranty.",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "serial": {
+            "nullable": true,
+            "type": "string"
+          },
+          "site_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "warranty_until": {
+            "format": "date",
+            "nullable": true,
+            "type": "string"
+          }
+        },
+        "required": [
+          "class_id",
+          "code",
+          "name",
+          "site_id",
+          "ownership",
+          "acquired_on",
+          "acquisition"
+        ],
+        "type": "object"
+      },
+      "AssetDisposalKind": {
+        "enum": [
+          "sale",
+          "scrap",
+          "donation",
+          "return_to_supplier",
+          "write_off"
+        ],
+        "type": "string"
+      },
+      "AssetEvent": {
+        "properties": {
+          "actor_subject": {
+            "type": "string"
+          },
+          "asset_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "disposal_kind": {
+            "nullable": true,
+            "type": "string"
+          },
+          "from_custodian_party_id": {
+            "format": "uuid",
+            "nullable": true,
+            "type": "string"
+          },
+          "from_location_label": {
+            "nullable": true,
+            "type": "string"
+          },
+          "from_site_id": {
+            "format": "uuid",
+            "nullable": true,
+            "type": "string"
+          },
+          "from_status": {
+            "nullable": true,
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "acquired",
+              "edited",
+              "moved",
+              "assigned",
+              "status_changed",
+              "disposed"
+            ],
+            "type": "string"
+          },
+          "note": {
+            "nullable": true,
+            "type": "string"
+          },
+          "occurred_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "to_custodian_party_id": {
+            "format": "uuid",
+            "nullable": true,
+            "type": "string"
+          },
+          "to_location_label": {
+            "nullable": true,
+            "type": "string"
+          },
+          "to_site_id": {
+            "format": "uuid",
+            "nullable": true,
+            "type": "string"
+          },
+          "to_status": {
+            "nullable": true,
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "asset_id",
+          "kind",
+          "occurred_at",
+          "actor_subject"
+        ],
+        "type": "object"
+      },
+      "AssetMoveInput": {
+        "properties": {
+          "custodian_party_id": {
+            "format": "uuid",
+            "nullable": true,
+            "type": "string"
+          },
+          "expected_version": {
+            "minimum": 1,
+            "type": "integer"
+          },
+          "location_label": {
+            "nullable": true,
+            "type": "string"
+          },
+          "note": {
+            "maxLength": 1000,
+            "type": "string"
+          },
+          "to_site_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "AssetOwnership": {
+        "enum": [
+          "owned",
+          "leased",
+          "landlord",
+          "owner_lent"
+        ],
+        "type": "string"
+      },
+      "AssetPage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Asset"
+            },
+            "type": "array"
+          },
+          "page": {
+            "minimum": 1,
+            "type": "integer"
+          },
+          "page_size": {
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "total": {
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "page",
+          "page_size",
+          "total"
+        ],
+        "type": "object"
+      },
+      "AssetPatch": {
+        "properties": {
+          "acquired_on": {
+            "format": "date",
+            "type": "string"
+          },
+          "acquisition": {
+            "$ref": "#/components/schemas/AssetAcquisition"
+          },
+          "brand": {
+            "nullable": true,
+            "type": "string"
+          },
+          "class_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "code": {
+            "maxLength": 40,
+            "minLength": 1,
+            "type": "string"
+          },
+          "cost_minor_units": {
+            "minimum": 0,
+            "nullable": true,
+            "type": "integer"
+          },
+          "expected_version": {
+            "minimum": 1,
+            "type": "integer"
+          },
+          "insurance_ref": {
+            "nullable": true,
+            "type": "string"
+          },
+          "insured_until": {
+            "format": "date",
+            "nullable": true,
+            "type": "string"
+          },
+          "model": {
+            "nullable": true,
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 160,
+            "minLength": 1,
+            "type": "string"
+          },
+          "note": {
+            "maxLength": 1000,
+            "type": "string"
+          },
+          "notes": {
+            "nullable": true,
+            "type": "string"
+          },
+          "ownership": {
+            "$ref": "#/components/schemas/AssetOwnership"
+          },
+          "quantity": {
+            "minimum": 1,
+            "type": "integer"
+          },
+          "serial": {
+            "nullable": true,
+            "type": "string"
+          },
+          "warranty_until": {
+            "format": "date",
+            "nullable": true,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "AssetRevision": {
+        "properties": {
+          "action": {
+            "enum": [
+              "created",
+              "updated"
+            ],
+            "type": "string"
+          },
+          "actor_subject": {
+            "type": "string"
+          },
+          "asset_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "changes": {
+            "items": {
+              "properties": {
+                "after": {},
+                "before": {},
+                "field": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "field"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "parent_revision": {
+            "nullable": true,
+            "type": "integer"
+          },
+          "restored_from": {
+            "nullable": true,
+            "type": "integer"
+          },
+          "revision": {
+            "minimum": 1,
+            "type": "integer"
+          },
+          "snapshot": {
+            "additionalProperties": true,
+            "type": "object"
+          }
+        },
+        "required": [
+          "id",
+          "asset_id",
+          "revision",
+          "action",
+          "actor_subject",
+          "created_at",
+          "snapshot",
+          "changes"
+        ],
+        "type": "object"
+      },
+      "AssetStatus": {
+        "enum": [
+          "in_service",
+          "in_repair",
+          "idle",
+          "disposed",
+          "lost"
+        ],
+        "type": "string"
+      },
+      "AssetStatusInput": {
+        "properties": {
+          "disposal_kind": {
+            "$ref": "#/components/schemas/AssetDisposalKind"
+          },
+          "expected_version": {
+            "minimum": 1,
+            "type": "integer"
+          },
+          "note": {
+            "maxLength": 1000,
+            "type": "string"
+          },
+          "to_status": {
+            "$ref": "#/components/schemas/AssetStatus"
+          }
+        },
+        "required": [
+          "to_status"
+        ],
+        "type": "object"
+      },
       "Attachment": {
         "properties": {
           "caption": {
@@ -4985,8 +5671,18 @@
               "admin_assignment_forbidden",
               "admin_role_forbidden",
               "amount_limit_exceeded",
+              "asset_class_not_found",
+              "asset_code_taken",
+              "asset_custodian_not_found",
+              "asset_disposal_kind_required",
+              "asset_invalid_status",
+              "asset_invalid_transition",
+              "asset_invalid_unit",
+              "asset_not_found",
               "asset_required",
+              "asset_site_not_found",
               "asset_too_large",
+              "asset_version_conflict",
               "assignment_not_found",
               "attachment_checksum_mismatch",
               "attachment_limit_reached",
@@ -14594,6 +15290,555 @@
           }
         },
         "summary": "Update an account; only the fields sent change (requires expenses.write)"
+      }
+    },
+    "/api/v1/assets": {
+      "get": {
+        "operationId": "listAssets",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Page"
+          },
+          {
+            "$ref": "#/components/parameters/PageSize"
+          },
+          {
+            "in": "query",
+            "name": "site_id",
+            "required": false,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "class_id",
+            "required": false,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/AssetStatus"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssetPage"
+                }
+              }
+            },
+            "description": "One page of assets. Cost is null and cost_masked true without assets.cost.read on the asset's site."
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Invalid query"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Insufficient permission"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "List assets in the sites the caller may read (requires assets.read)"
+      },
+      "post": {
+        "operationId": "createAsset",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssetCreateInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Asset"
+                }
+              }
+            },
+            "description": "Created asset."
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Invalid asset input"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Insufficient permission for the site or for cost"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Class",
+            "site or custodian not found": null
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Code already used in the organization"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Register an asset at a site (requires assets.write on that site; cost also needs assets.cost.read)"
+      }
+    },
+    "/api/v1/assets/classes": {
+      "get": {
+        "operationId": "listAssetClasses",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IncludeInactive"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AssetClass"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Asset classes ordered by name."
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Insufficient permission"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "List asset classes (requires assets.read)"
+      },
+      "post": {
+        "operationId": "createAssetClass",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssetClassInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssetClass"
+                }
+              }
+            },
+            "description": "Created asset class."
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Invalid class input"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Insufficient permission"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Create an asset class (requires assets.classes.manage)"
+      }
+    },
+    "/api/v1/assets/classes/{id}": {
+      "get": {
+        "operationId": "getAssetClass",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssetClass"
+                }
+              }
+            },
+            "description": "Asset class."
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Insufficient permission"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Asset class not found"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Read one asset class (requires assets.read)"
+      },
+      "parameters": [
+        {
+          "in": "path",
+          "name": "id",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "type": "string"
+          }
+        }
+      ],
+      "patch": {
+        "operationId": "updateAssetClass",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssetClassPatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssetClass"
+                }
+              }
+            },
+            "description": "Updated asset class."
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Invalid class input"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Insufficient permission"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Asset class not found"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Partially update an asset class (requires assets.classes.manage)"
+      }
+    },
+    "/api/v1/assets/{id}": {
+      "get": {
+        "operationId": "getAsset",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Asset"
+                }
+              }
+            },
+            "description": "Asset record."
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Insufficient permission on the asset's site"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Asset not found"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Read one asset (requires assets.read on its site)"
+      },
+      "parameters": [
+        {
+          "in": "path",
+          "name": "id",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "type": "string"
+          }
+        }
+      ],
+      "patch": {
+        "operationId": "updateAsset",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssetPatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Asset"
+                }
+              }
+            },
+            "description": "Updated asset."
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Invalid asset input"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Insufficient permission"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Asset not found"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Version conflict or asset disposed"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Edit asset details (requires assets.write on its site; cost also needs assets.cost.read). Site, location, custodian and status change through move and status."
+      }
+    },
+    "/api/v1/assets/{id}/events": {
+      "get": {
+        "operationId": "listAssetEvents",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AssetEvent"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "History events."
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Insufficient permission"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Asset not found"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Read the append-only history of an asset, newest first (requires assets.history.read)"
+      },
+      "parameters": [
+        {
+          "in": "path",
+          "name": "id",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "type": "string"
+          }
+        }
+      ]
+    },
+    "/api/v1/assets/{id}/move": {
+      "parameters": [
+        {
+          "in": "path",
+          "name": "id",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "type": "string"
+          }
+        }
+      ],
+      "post": {
+        "operationId": "moveAsset",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssetMoveInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Asset"
+                }
+              }
+            },
+            "description": "Moved asset."
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Invalid move input"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Insufficient permission on one of the sites"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Asset",
+            "site or custodian not found": null
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Version conflict or asset disposed"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Move an asset, change its location or assign a custodian (requires assets.move on both sites for a site move)"
+      }
+    },
+    "/api/v1/assets/{id}/revisions": {
+      "get": {
+        "operationId": "listAssetRevisions",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AssetRevision"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Revisions."
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Insufficient permission"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Asset not found"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Read the revisions of an asset, newest first (requires assets.history.read; cost hidden without assets.cost.read)"
+      },
+      "parameters": [
+        {
+          "in": "path",
+          "name": "id",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "type": "string"
+          }
+        }
+      ]
+    },
+    "/api/v1/assets/{id}/status": {
+      "parameters": [
+        {
+          "in": "path",
+          "name": "id",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "type": "string"
+          }
+        }
+      ],
+      "post": {
+        "operationId": "changeAssetStatus",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssetStatusInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Asset"
+                }
+              }
+            },
+            "description": "Asset with its new status."
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Unknown status or missing disposal_kind"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Insufficient permission"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Asset not found"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Transition not allowed",
+            "or version conflict": null
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Change asset status along the lifecycle (requires assets.write; disposed requires assets.dispose)"
       }
     },
     "/api/v1/auth/google": {

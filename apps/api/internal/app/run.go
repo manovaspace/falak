@@ -13,6 +13,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/manovaspace/falak/apps/api/internal/httpapi"
+	"github.com/manovaspace/falak/apps/api/internal/modules/assets"
 	"github.com/manovaspace/falak/apps/api/internal/modules/branding"
 	"github.com/manovaspace/falak/apps/api/internal/modules/discrepancies"
 	"github.com/manovaspace/falak/apps/api/internal/modules/entitlements"
@@ -374,6 +375,7 @@ func Run(mode Mode) error {
 		StructureStore:        structureStore,
 		PartyStore:            partiesStore,
 		SalesStore:            sales.NewPostgresStore(db),
+		AssetStore:            assets.NewPostgresStore(db),
 		SalesDiscrepancies:    newSalesDiscrepancyPort(discrepancies.NewPort(discrepancyStore)),
 		DiscrepancyStore:      discrepancyStore,
 		NotificationStore:     notificationStore,
