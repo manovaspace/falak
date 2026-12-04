@@ -254,8 +254,12 @@ re-enable them.
   - `STAFF_OIDC_ALLOWED_GROUPS=admins`
   - The API forwards the staff token to the gateway for tenant creation and owner invitations.
 - The demo deploy installs the console with the API. It comes from the same release tarball.
-- `/srv/demo/falak/docker-compose.yml` is still copied by hand when
-  `deploy/demo/docker-compose.yml` changes.
+- `/srv/demo/falak/docker-compose.yml` is not copied by the deploy gate. Each release carries
+  its compose file as `deploy/docker-compose.yml`, and `deploy/health.sh` fails the deploy while
+  the host file differs from it. When `deploy/demo/docker-compose.yml` changes, the deploy fails
+  until the host copy is updated. Copy `deploy/demo/docker-compose.yml` from the commit being
+  deployed to `/srv/demo/falak/docker-compose.yml` (mode `644`), then redeploy that commit. A failed
+  release is removed by the gate, so take the file from the commit, not from `releases/`.
 
 ### What runs for a change
 
