@@ -413,16 +413,20 @@ export function FinancePaymentDetailSheet({
                     >
                       <div className="min-w-0 space-y-0.5 py-2.5">
                         <p className="m-0 text-sm font-semibold text-foreground truncate">
-                          {alloc.entry_title ||
-                            (locale === "fa"
+                          {alloc.restricted
+                            ? t("accountBindingUnavailable")
+                            : alloc.entry_title ||
+                              (locale === "fa"
+                                ? alloc.category_name_fa
+                                : alloc.category_name_en)}
+                        </p>
+                        {!alloc.restricted && (
+                          <p className="m-0 text-xs text-muted-foreground">
+                            {locale === "fa"
                               ? alloc.category_name_fa
-                              : alloc.category_name_en)}
-                        </p>
-                        <p className="m-0 text-xs text-muted-foreground">
-                          {locale === "fa"
-                            ? alloc.category_name_fa
-                            : alloc.category_name_en}
-                        </p>
+                              : alloc.category_name_en}
+                          </p>
+                        )}
                       </div>
                     </Row>
                   ))}

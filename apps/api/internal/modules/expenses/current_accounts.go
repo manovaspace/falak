@@ -34,7 +34,16 @@ const (
 	MovementOwnerOrFinancingIn          CurrentAccountMovementKind = "owner_or_financing_in"
 )
 
+// allocatedEntryRef is the site and uploader of the entry a payment allocation names.
+type allocatedEntryRef struct {
+	SiteID       *uuid.UUID
+	OwnerSubject string
+}
+
 // CurrentAccountRawMovement is one unsorted movement before running-balance derivation.
+//
+// Entry is set on a payment-allocation row (Term B) and nil otherwise. Restricted
+// is set by the handler when the caller cannot read Entry; Title is then omitted.
 type CurrentAccountRawMovement struct {
 	SortID         uuid.UUID
 	OccurredAt     time.Time
@@ -45,6 +54,8 @@ type CurrentAccountRawMovement struct {
 	MoneyAccountID *uuid.UUID
 	SiteID         *uuid.UUID
 	Title          *string
+	Entry          *allocatedEntryRef
+	Restricted     bool
 }
 
 // CurrentAccountMovement is one movement row returned on GET /api/v1/current-accounts/:partyId.
@@ -58,6 +69,7 @@ type CurrentAccountMovement struct {
 	MoneyAccountID           *string                    `json:"money_account_id"`
 	SiteID                   *string                    `json:"site_id"`
 	Title                    *string                    `json:"title"`
+	Restricted               bool                       `json:"restricted"`
 }
 
 // CurrentAccountDetailResponse is the response of GET /api/v1/current-accounts/:partyId.
@@ -193,6 +205,25 @@ func uuidPtrString(id *uuid.UUID) *string {
 	return &s
 }
 
+// restrictCurrentAccountMovements hides the title of each payment-allocation row
+// whose entry the caller cannot read. The row keeps its entry_id, payment, amount
+// and running balance, so the statement still adds up. Rows that are not
+// payment allocations are left unchanged.
+func restrictCurrentAccountMovements(c fiber.Ctx, h Handler, rows []CurrentAccountRawMovement) {
+	eval := newActionEvaluator(c, h)
+	for i := range rows {
+		m := &rows[i]
+		if m.Entry == nil {
+			continue
+		}
+		if entryReadableByEval(eval, uuidPtrString(m.Entry.SiteID), m.Entry.OwnerSubject) {
+			continue
+		}
+		m.Restricted = true
+		m.Title = nil
+	}
+}
+
 // BuildCurrentAccountStatement builds a sorted, windowed, paginated statement from movements.
 func BuildCurrentAccountStatement(
 	partyID uuid.UUID,
@@ -244,6 +275,7 @@ func BuildCurrentAccountStatement(
 			MoneyAccountID:           uuidPtrString(m.MoneyAccountID),
 			SiteID:                   uuidPtrString(m.SiteID),
 			Title:                    m.Title,
+			Restricted:               m.Restricted,
 		})
 	}
 
@@ -349,6 +381,7 @@ func (h Handler) getCurrentAccount(c fiber.Ctx) error {
 	if err != nil {
 		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to load current account movements")
 	}
+	restrictCurrentAccountMovements(c, h, byParty[partyID])
 
 	return c.JSON(BuildCurrentAccountStatement(partyID, nature, scopeName, byParty[partyID], fromPtr, toPtr, limit, offset))
 }

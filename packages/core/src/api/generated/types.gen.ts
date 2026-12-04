@@ -517,7 +517,14 @@ export type CurrentAccountMovement = {
     payment_id: string | null;
     money_account_id: string | null;
     site_id: string | null;
+    /**
+     * Null when restricted is true: the caller cannot read the payment's allocated entry
+     */
     title: string | null;
+    /**
+     * True on a payment-allocation row whose entry the caller cannot read; the title is null. The row keeps its amount and running balance.
+     */
+    restricted: boolean;
 };
 
 export type CurrentAccountDetail = {
@@ -1101,17 +1108,24 @@ export type PaymentAllocationInput = {
     amount: string;
 };
 
+/**
+ * One allocation of a payment. When restricted is true the caller cannot read the entry: entry_type, entry_title, category_id, category_name_fa, category_name_en and entry_total_minor_units are absent. The row keeps id, entry_id, amount_minor_units and created_at.
+ */
 export type PaymentAllocationDetail = {
     id: string;
     entry_id: string;
-    entry_type: 'in' | 'out';
+    entry_type?: 'in' | 'out';
     entry_title?: string | null;
-    category_id: string;
-    category_name_fa: string;
-    category_name_en: string;
-    entry_total_minor_units: string;
+    category_id?: string;
+    category_name_fa?: string;
+    category_name_en?: string;
+    entry_total_minor_units?: string;
     amount_minor_units: string;
     created_at: string;
+    /**
+     * True when the caller may not read the entry; entry details are omitted
+     */
+    restricted: boolean;
 };
 
 export type FinancePayment = {

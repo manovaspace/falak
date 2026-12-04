@@ -667,6 +667,7 @@ async function handleApiRequest(
           entry_total_minor_units: exp?.amount_minor_units ?? "0",
           amount_minor_units: String(Number(a.amount || 0) * 10),
           created_at: new Date().toISOString(),
+          restricted: false,
         };
       });
       const allocatedMinor = allocs.reduce(
@@ -738,6 +739,7 @@ async function handleApiRequest(
         entry_total_minor_units: exp?.amount_minor_units ?? "0",
         amount_minor_units: String(Number(a.amount || 0) * 10),
         created_at: new Date().toISOString(),
+        restricted: false,
       };
     });
     const nextAllocs = [...current.allocations, ...addedAllocs];
