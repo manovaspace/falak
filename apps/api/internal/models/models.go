@@ -149,6 +149,10 @@ type MovementBatchRequest struct {
 	Entries    []MovementBatchEntry `json:"entries"`
 	Notes      *string              `json:"notes,omitempty"`
 	ReasonCode *string              `json:"reason_code,omitempty"`
+	// SupplierPartyID and InvoiceLater apply to a receive only (ADR-082, receive
+	// first). An invoice-later receive is projected by finance as unbilled.
+	SupplierPartyID *uuid.UUID `json:"supplier_party_id,omitempty"`
+	InvoiceLater    bool       `json:"invoice_later,omitempty"`
 }
 
 type MovementBatchEntry struct {
@@ -168,6 +172,15 @@ type MovementBatch struct {
 	Action    string          `json:"action"`
 	CreatedAt time.Time       `json:"created_at"`
 	Movements []StockMovement `json:"movements"`
+	// Supplier carries the supplier's display name only. Party identifiers and
+	// payment details are never part of a movement answer.
+	Supplier     *MovementBatchSupplier `json:"supplier,omitempty"`
+	InvoiceLater bool                   `json:"invoice_later,omitempty"`
+}
+
+// MovementBatchSupplier is the supplier of a receive, by name (receive first).
+type MovementBatchSupplier struct {
+	Name string `json:"name"`
 }
 
 type CategoryInput struct {

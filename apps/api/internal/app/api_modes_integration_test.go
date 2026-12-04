@@ -141,6 +141,8 @@ func newSplitAPIMode(t *testing.T) *apiMode {
 	inventoryStore := inventory.NewPostgresStore(fixture.db, httpIdentity)
 	sitePort := structure.NewPort(structure.NewPostgresStore(fixture.db), inventoryStore)
 	inventoryStore = inventoryStore.WithSites(modeStructureSites{port: sitePort})
+	// The inventory process wires the supplier directory as app.Run does.
+	inventoryStore = inventoryStore.WithSuppliers(httpapi.NewSupplierDirectoryPort(parties.NewPostgresStore(fixture.db)))
 	inventoryApp := app.NewRouter(app.ModeInventory, app.RouterConfig{
 		Context:   context.Background(),
 		BodyLimit: 2 << 20,

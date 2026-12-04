@@ -61,6 +61,8 @@ type Store interface {
 	SetReasonActive(ctx context.Context, id uuid.UUID, active bool) error
 	ActiveReasonExists(ctx context.Context, code string, reasonType string) (bool, error)
 
+	// SupplierOptions lists the suppliers a receive may name, by name (receive first).
+	SupplierOptions(ctx context.Context, query string, limit int) ([]SupplierOption, error)
 	recordMovementBatch(ctx context.Context, request models.MovementBatchRequest, requestHash, subject string, prepare func(movementBatchTx) ([]movementRow, error)) (models.MovementBatch, error)
 }
 

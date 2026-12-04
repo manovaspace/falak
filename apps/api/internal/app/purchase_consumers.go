@@ -32,9 +32,14 @@ func subscribePurchaseConsumers(ctx context.Context, bus messagebus.Bus, mode Mo
 		logger.Info("inventory purchase consumer subscribed")
 	}
 	if mode == ModeAll || mode == ModeExpenses {
-		for _, subject := range []string{expenses.SubjectReceiveRecorded, expenses.SubjectReceiveRefused} {
+		for _, subject := range []string{expenses.SubjectReceiveRecorded, expenses.SubjectReceiveRefused, expenses.SubjectReceiveVoided} {
 			handler := func(ctx context.Context, env messagebus.Envelope) error {
-				err := fin.ApplyReceiveOutcome(ctx, env)
+				var err error
+				if env.Type == expenses.SubjectReceiveVoided {
+					err = fin.ApplyReceiveVoided(ctx, env)
+				} else {
+					err = fin.ApplyReceiveOutcome(ctx, env)
+				}
 				if errors.Is(err, expenses.ErrReceiveMalformedEvent) {
 					expenses.LogReceiveMalformed(logger, env, err)
 					return nil

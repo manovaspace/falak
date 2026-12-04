@@ -301,6 +301,7 @@ func Run(mode Mode) error {
 	}
 	staffAudit := staff.NewPostgresAuditReader(db)
 	partiesStore := parties.NewPostgresStore(db).WithSites(structureSiteReader{port: sitePort})
+	inventoryStore = inventoryStore.WithSuppliers(httpapi.NewSupplierDirectoryPort(partiesStore))
 	notificationStore := notifications.NewPostgresStore(db)
 	discrepancyStore := discrepancies.NewPostgresStore(db)
 	if pgAccess != nil {
@@ -376,6 +377,8 @@ func Run(mode Mode) error {
 	internalDescribers := NewDescriberRegistry()
 	describerRegistry.Register("parties", partiesStore)
 	internalDescribers.Register("parties", partiesStore)
+	describerRegistry.Register("inventory", inventoryStore)
+	internalDescribers.Register("inventory", inventoryStore)
 	describerRegistry.Register("finance", expenseStore)
 	internalDescribers.Register("finance", expenseStore)
 

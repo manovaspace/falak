@@ -1036,6 +1036,43 @@ revisions refuse update and delete.
 4. If the down step or the previous image fails, restore the dump:
    `pg_restore --clean --if-exists --dbname "$DATABASE_URL" people-payslips-before-00093.dump`.
 
+## 00094 receive first
+
+`00094_receive_first.sql` lets a receive name a supplier and be left unbilled until a bill
+arrives (manovaspace/falak#621, ADR-082). Inventory keeps the supplier and an "invoice later"
+flag on each receive batch. Finance projects each receive into an unbilled receipt and links
+receipt lines to bill lines. No row is backfilled.
+
+Inventory gets two columns on `inventory.inventory_movement_batches`: `supplier_party_id uuid`
+(nullable, no foreign key across the module boundary) and `invoice_later boolean NOT NULL
+DEFAULT false`. The check `inventory_movement_batches_invoice_later_check` allows
+`invoice_later` only on `action = 'receive'`.
+
+| Table | Purpose |
+| --- | --- |
+| `expenses.unbilled_receipts` | One receipt per receive batch, keyed on `(org_id, batch_id)`; holds the site, supplier, `received_at` |
+| `expenses.unbilled_receipt_lines` | Receipt lines in event order, keyed on `(org_id, batch_id, line_index)`; `quantity > 0`; composite foreign key to the receipt, `ON DELETE RESTRICT` |
+| `expenses.voided_receipts` | Void tombstones, keyed on `(org_id, batch_id)`, for a void that arrives before its receive |
+| `expenses.receipt_links` | A bill line linked to a receipt: `id` with unique `(org_id, id)`, composite foreign keys to `expenses.expenses` and to the receipt, `created_by` and `unlinked_reason` length checks, and a check that `unlinked_at` and `unlinked_reason` are both set or both null |
+
+`expenses.receipt_links` has a partial unique index on `(org_id, line_id, batch_id)` where
+`unlinked_at IS NULL`, so one bill line links to one receipt at most once while active. Two
+more indexes cover `(org_id, batch_id)` and `(org_id, expense_id)` for active links. The
+`line_id` has no foreign key to `expense_lines`, so a released link keeps its history when a
+bill's lines are replaced.
+
+All four finance tables have row-level security enabled and forced, with the
+`tenant_isolation` policy on `app.org_id`. The runtime role (`falak.app_role`, default
+`falak`) gets select and insert on the receipts, the receipt lines and the tombstones, and
+select, insert and update on `expenses.receipt_links`. The migration skips the grants when
+the role does not exist.
+
+Down drops `expenses.receipt_links`, `expenses.voided_receipts`,
+`expenses.unbilled_receipt_lines` and `expenses.unbilled_receipts` with `DROP TABLE IF
+EXISTS`, which deletes every row they hold and has no guard. It then drops the
+`invoice_later` check and the `invoice_later` and `supplier_party_id` columns. Run Down only
+before any receive-first record or link exists.
+
 ## Earlier migrations
 
 New schema changes add a file; they never change what an applied migration

@@ -519,7 +519,7 @@ func (s *PostgresStore) UpdateEntry(ctx context.Context, update EntryUpdate) err
 	}
 	queries := sqlcgen.New(tx)
 	if update.SetLines {
-		linked, err := hasReceiveAllocationsTx(ctx, tx, orgID, update.ID)
+		linked, err := receiveLinkedTx(ctx, tx, orgID, update.ID)
 		if err != nil {
 			return err
 		}
