@@ -492,16 +492,30 @@ func TestDiscrepancyResolutionKindValidationAndNotes(t *testing.T) {
 		}
 	}
 
-	// corrected and explained succeed without a note.
-	for _, kind := range []string{"corrected", "explained"} {
+	// explained on a quantity or price variance is accepting it, so it needs a note (issue 622).
+	{
 		d := openOne()
 		resp := h.do(t, http.MethodPost, fmt.Sprintf("/api/v1/discrepancies/%s/resolve", d.ID), tok, map[string]any{
-			"resolution_kind": kind,
+			"resolution_kind": "explained",
 		})
+		_ = resp.Body.Close()
+		if resp.StatusCode != http.StatusBadRequest {
+			t.Fatalf("resolve(explained variance, no note) status = %d, want 400", resp.StatusCode)
+		}
+	}
+
+	// corrected succeeds without a note; explained succeeds with one.
+	for _, kind := range []string{"corrected", "explained"} {
+		d := openOne()
+		body := map[string]any{"resolution_kind": kind}
+		if kind == "explained" {
+			body["resolution_note"] = "accepted shortage"
+		}
+		resp := h.do(t, http.MethodPost, fmt.Sprintf("/api/v1/discrepancies/%s/resolve", d.ID), tok, body)
 		if resp.StatusCode != http.StatusOK {
 			raw, _ := io.ReadAll(resp.Body)
 			_ = resp.Body.Close()
-			t.Fatalf("resolve(%q) without note status = %d, want 200; body = %s", kind, resp.StatusCode, raw)
+			t.Fatalf("resolve(%q) status = %d, want 200; body = %s", kind, resp.StatusCode, raw)
 		}
 		got := decodeJSON[discInboxItemJSON](t, resp)
 		if got.Status != "resolved" || got.ResolutionKind == nil || *got.ResolutionKind != kind {
