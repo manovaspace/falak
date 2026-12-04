@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/csv"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"strings"
 	"testing"
@@ -202,4 +203,142 @@ func TestPayrollAndSensitiveFieldsMaskedAcrossReadsAndCSV(t *testing.T) {
 		t.Fatalf("admin did not see unmasked payroll expense: %+v", adminExp)
 	}
 	_ = time.Now()
+}
+
+func TestExtrasOnlyPayrollRowsExcludedFromNarrowedFilters(t *testing.T) {
+	h := newPaymentsTestHarness(t)
+	ctx := tenancy.WithOrg(context.Background(), testutil.OrgID)
+
+	insertExtrasRow := func(title, extrasJSON string) uuid.UUID {
+		t.Helper()
+		id := uuid.New()
+		if _, err := h.db.ExecContext(ctx, `
+			INSERT INTO expenses.expenses (
+				id, org_id, type, title, category_id, currency_code, denomination_code,
+				entered_amount, amount_minor_units, purchase_at, extras,
+				counterparty_party_id, person_party_id, site_id,
+				uploader_subject, version, record_status, posted_at
+			) VALUES (
+				$1, $2, 'out', $3, $4, 'IRR', 'toman',
+				5000000, 50000000, NOW(), $5::jsonb,
+				$6, $6, $7,
+				'payroll-bot', 1, 'posted', NOW()
+			)`, id, testutil.OrgID, title, h.outCatID, extrasJSON, h.partyA, h.siteA); err != nil {
+			t.Fatal(err)
+		}
+		return id
+	}
+
+	isPayrollID := insertExtrasRow("ExtrasPayroll flag", `{"is_payroll":true,"salary":"5000000"}`)
+	runIDRow := insertExtrasRow("ExtrasPayroll run", `{"payroll_run_id":"run-2026-12"}`)
+	srcExtrasID := insertExtrasRow("ExtrasPayroll source", `{"source_module":"people"}`)
+	controlID := insertExtrasRow("Regular Supplier Bill", `{}`)
+
+	// Payment allocated to the extras-only payroll row.
+	pay := decodeJSONBody[FinancePayment](t, h.doReq(t, h.tokenAdmin, http.MethodPost, "/api/v1/payments", fmt.Sprintf(
+		`{"direction":"out","money_account_id":%q,"amount":"1000","method":"cash","counterparty_party_id":%q,"allocations":[{"entry_id":%q,"amount":"1000"}]}`,
+		h.siteACashID, h.partyA, isPayrollID,
+	)), http.StatusCreated)
+
+	hiddenIDs := map[string]bool{
+		isPayrollID.String(): true,
+		runIDRow.String():    true,
+		srcExtrasID.String(): true,
+	}
+
+	// 1. Accountant (no people.payroll.read) filtering by person_party_id or counterparty_party_id
+	// or q must not see any extras-only payroll row, and must still see the control row.
+	for _, path := range []string{
+		"/api/v1/entries?person_party_id=" + h.partyA.String(),
+		"/api/v1/entries?counterparty_party_id=" + h.partyA.String(),
+	} {
+		page := decodeJSONBody[pagination.Result[Entry]](t, h.doReq(t, h.tokenViewer, http.MethodGet, path, ""), http.StatusOK)
+		var sawControl bool
+		for _, item := range page.Items {
+			if hiddenIDs[item.ID] {
+				t.Fatalf("GET %s leaked extras-only payroll row %s to finance reader without payroll read", path, item.ID)
+			}
+			if item.ID == controlID.String() {
+				sawControl = true
+			}
+		}
+		if !sawControl {
+			t.Fatalf("GET %s dropped regular control row %s", path, controlID)
+		}
+	}
+
+	expPage := decodeJSONBody[pagination.Result[Expense]](t, h.doReq(t, h.tokenViewer, http.MethodGet, "/api/v1/expenses?q=ExtrasPayroll", ""), http.StatusOK)
+	if len(expPage.Items) != 0 {
+		t.Fatalf("GET /api/v1/expenses?q=ExtrasPayroll leaked %d rows", len(expPage.Items))
+	}
+
+	// 2. Payment list narrowed by counterparty excludes the payment settling an extras-only payroll row.
+	payPage := decodeJSONBody[pagination.Result[FinancePayment]](t, h.doReq(t, h.tokenViewer, http.MethodGet, "/api/v1/payments?counterparty_party_id="+h.partyA.String(), ""), http.StatusOK)
+	for _, item := range payPage.Items {
+		if item.ID == pay.ID {
+			t.Fatalf("GET /api/v1/payments narrowed by counterparty leaked payroll payment %s", pay.ID)
+		}
+	}
+
+	// 3. Unfiltered payment list keeps the payment but masks it (PayrollSourced / masked amount).
+	unfilteredPay := decodeJSONBody[pagination.Result[FinancePayment]](t, h.doReq(t, h.tokenViewer, http.MethodGet, "/api/v1/payments", ""), http.StatusOK)
+	var foundPay bool
+	for _, item := range unfilteredPay.Items {
+		if item.ID == pay.ID {
+			foundPay = true
+			if item.AmountMinorUnits != revisions.RedactedPlaceholder {
+				t.Fatalf("unfiltered GET /api/v1/payments did not mask extras-only payroll payment: %+v", item)
+			}
+		}
+	}
+	if !foundPay {
+		t.Fatalf("unfiltered GET /api/v1/payments dropped payment %s", pay.ID)
+	}
+
+	// 4. Spread excludes extras-only payroll entries.
+	spreadRes := h.doReq(t, h.tokenViewer, http.MethodPost, "/api/v1/payments/spread", fmt.Sprintf(
+		`{"direction":"out","counterparty_party_id":%q,"amount":"1000"}`, h.partyA,
+	))
+	if spreadRes.StatusCode != http.StatusOK {
+		t.Fatalf("spread status = %d", spreadRes.StatusCode)
+	}
+	var spreadBody struct {
+		Allocations []struct {
+			EntryID string `json:"entry_id"`
+		} `json:"allocations"`
+	}
+	if err := json.NewDecoder(spreadRes.Body).Decode(&spreadBody); err != nil {
+		_ = spreadRes.Body.Close()
+		t.Fatal(err)
+	}
+	_ = spreadRes.Body.Close()
+	for _, alloc := range spreadBody.Allocations {
+		if hiddenIDs[alloc.EntryID] {
+			t.Fatalf("spread proposed extras-only payroll entry %s", alloc.EntryID)
+		}
+	}
+
+	// 5. loadPayrollSourceIDs flags extras-only entries and their payment for current-account hiding.
+	payUUID := uuid.MustParse(pay.ID)
+	srcIDs, err := h.store.loadPayrollSourceIDs(ctx, testutil.OrgID, []uuid.UUID{isPayrollID, runIDRow, srcExtrasID, controlID}, []uuid.UUID{payUUID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, pid := range []uuid.UUID{isPayrollID, runIDRow, srcExtrasID} {
+		if !srcIDs.hides(&pid, nil) {
+			t.Fatalf("loadPayrollSourceIDs missed extras-only entry %s", pid)
+		}
+	}
+	if srcIDs.hides(&controlID, nil) {
+		t.Fatalf("loadPayrollSourceIDs hid regular control entry %s", controlID)
+	}
+	if !srcIDs.hides(nil, &payUUID) {
+		t.Fatalf("loadPayrollSourceIDs missed payment %s on extras-only payroll entry", payUUID)
+	}
+
+	// 6. Admin (has people.payroll.read) sees all 4 rows when filtering by person_party_id.
+	adminPage := decodeJSONBody[pagination.Result[Entry]](t, h.doReq(t, h.tokenAdmin, http.MethodGet, "/api/v1/entries?person_party_id="+h.partyA.String(), ""), http.StatusOK)
+	if len(adminPage.Items) != 4 {
+		t.Fatalf("admin GET /api/v1/entries?person_party_id=... returned %d items, want 4", len(adminPage.Items))
+	}
 }

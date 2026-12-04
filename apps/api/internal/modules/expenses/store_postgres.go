@@ -1256,16 +1256,27 @@ func (s *PostgresStore) voidRecord(ctx context.Context, input VoidExpenseInput, 
 		return err
 	}
 	defer func() { _ = tx.Rollback() }()
+	if err := s.voidRecordTx(ctx, tx, orgID, input, outOnly); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
 
+// voidRecordTx voids one entry inside the caller's transaction. A payroll entry
+// posted by People is voided only through the payslip (input.FromPayslip).
+func (s *PostgresStore) voidRecordTx(ctx context.Context, tx *sql.Tx, orgID uuid.UUID, input VoidExpenseInput, outOnly bool) error {
 	if _, err := expenseRecorder.Lock(ctx, tx, orgID, input.ID, input.ExpectedVersion); err != nil {
 		return mapRecorderError(err)
 	}
-	var entryType string
-	if err := tx.QueryRowContext(ctx, `SELECT type FROM expenses.expenses WHERE org_id=$1 AND id=$2`, orgID, input.ID).Scan(&entryType); err != nil {
+	var entryType, sourceModule string
+	if err := tx.QueryRowContext(ctx, `SELECT type, COALESCE(source_module, '') FROM expenses.expenses WHERE org_id=$1 AND id=$2`, orgID, input.ID).Scan(&entryType, &sourceModule); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return ErrExpenseNotFound
 		}
 		return err
+	}
+	if !input.FromPayslip && isPayrollSourceModule(sourceModule) {
+		return ErrPayrollEntryManaged
 	}
 	if outOnly && entryType != "out" {
 		return ErrExpenseNotFound
@@ -1337,7 +1348,7 @@ func (s *PostgresStore) voidRecord(ctx context.Context, input VoidExpenseInput, 
 	if err := voidAssetLineEventsTx(ctx, tx, orgID, input.ID, input.Actor); err != nil {
 		return err
 	}
-	return tx.Commit()
+	return nil
 }
 
 // writeExpenseUpdate writes the expense's edited columns, extras and lines
@@ -1495,6 +1506,9 @@ func (s *PostgresStore) RecordPayment(ctx context.Context, in PaymentRecord) (Pa
 	}
 	if recordStatus == "void" {
 		return Payment{}, ErrExpenseVoided
+	}
+	if err := s.isPeriodClosed(ctx, orgID, in.PaidAt); err != nil {
+		return Payment{}, err
 	}
 	paymentSiteID, err := nullableUUID(in.SiteID)
 	if err != nil {
@@ -1961,6 +1975,9 @@ func (s *PostgresStore) insertLegacyInitialPaymentTx(
 	rawMethod string,
 	direction string,
 ) error {
+	if err := s.isPeriodClosed(ctx, orgID, paidAt); err != nil {
+		return err
+	}
 	closedMethod, ok := LegacyPaymentMethodIn(rawMethod)
 	if !ok {
 		closedMethod = rawMethod

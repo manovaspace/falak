@@ -8,6 +8,8 @@ const (
 	ExpenseVersionConflict                Code = "expense_version_conflict"
 	ExpenseVoided                         Code = "expense_voided"
 	ExpenseHasActivePayments              Code = "expense_has_active_payments"
+	PayrollEntryManaged                   Code = "payroll_entry_managed"
+	PayrollCategoryMissing                Code = "payroll_category_missing"
 	ExpenseReceiveLinked                  Code = "expense_receive_linked"
 	ExpenseReceiveNotCorrectable          Code = "expense_receive_not_correctable"
 	ReceiptNotFound                       Code = "receipt_not_found"
@@ -118,6 +120,8 @@ var expensesCodes = []Code{
 	ExpenseVersionConflict,
 	ExpenseVoided,
 	ExpenseHasActivePayments,
+	PayrollEntryManaged,
+	PayrollCategoryMissing,
 	ExpenseReceiveLinked,
 	ExpenseReceiveNotCorrectable,
 	ReceiptNotFound,

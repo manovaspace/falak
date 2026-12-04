@@ -48,6 +48,9 @@ type fakePayslips struct {
 	generated int
 	voidErr   error
 	lastVoid  string
+	// paid makes GetPayslip return a paid payslip; reversed is what a payment reversal returns.
+	paid     bool
+	reversed Payslip
 }
 
 func (f *fakePayslips) GeneratePayslips(_ context.Context, period, _ string) (GenerateResult, error) {
@@ -60,6 +63,10 @@ func (f *fakePayslips) ListPayslips(context.Context, string) ([]Payslip, error) 
 }
 
 func (f *fakePayslips) GetPayslip(context.Context, uuid.UUID) (Payslip, error) {
+	if f.paid {
+		paymentID := uuid.New()
+		return Payslip{ID: uuid.New(), Period: "2026-11", EmployeeID: "emp-1", Status: PayslipPaid, FinancePaymentID: &paymentID, NetMinor: 10}, nil
+	}
 	return Payslip{ID: uuid.New(), Period: "2026-11", EmployeeID: "emp-1", Status: PayslipDraft, NetMinor: 10, Lines: []PayslipLine{{Position: 1, Kind: LineBase, Code: "base", AmountMinor: 10}}}, nil
 }
 
@@ -69,6 +76,25 @@ func (f *fakePayslips) UpdatePayslipNote(context.Context, uuid.UUID, int64, *str
 
 func (f *fakePayslips) ApprovePayslip(context.Context, uuid.UUID, int64, string) (Payslip, error) {
 	return Payslip{Status: PayslipApproved}, nil
+}
+
+func (f *fakePayslips) PayPayslip(context.Context, uuid.UUID, int64, uuid.UUID, string, string) (Payslip, error) {
+	return Payslip{Status: PayslipPaid}, nil
+}
+
+// allowAllGate lets every finance permission pass, so the route tests see the
+// handler's own permission and mapping behaviour.
+type allowAllGate struct{}
+
+func (allowAllGate) CheckEntryPermission(fiber.Ctx, authorization.Permission) error { return nil }
+
+func (allowAllGate) CheckPayslipPayment(fiber.Ctx, uuid.UUID, int64, string) error { return nil }
+
+func (allowAllGate) CheckPayslipPaymentVoid(fiber.Ctx, uuid.UUID) error { return nil }
+
+func (f *fakePayslips) VoidPayslipPayment(_ context.Context, _ uuid.UUID, _ int64, reason, _ string) (Payslip, error) {
+	f.lastVoid = reason
+	return f.reversed, f.voidErr
 }
 
 func (f *fakePayslips) VoidPayslip(_ context.Context, _ uuid.UUID, _ int64, reason, _ string) (Payslip, error) {
@@ -90,7 +116,7 @@ func payslipApp(granted ...authorization.Permission) (*fiber.App, *fakePayslips)
 	}
 	fake := &fakePayslips{}
 	app := fiber.New(fiber.Config{ErrorHandler: middleware.ErrorHandler})
-	Handler{Store: &fakeStore{}, Payslips: fake, Auth: auth}.RegisterRoutes(app.Group("/api/v1"))
+	Handler{Store: &fakeStore{}, Payslips: fake, PaymentGate: allowAllGate{}, Auth: auth}.RegisterRoutes(app.Group("/api/v1"))
 	return app, fake
 }
 
@@ -182,5 +208,54 @@ func TestPayslipStoreErrorsMapToStatuses(t *testing.T) {
 	status, body = payslipRequest(t, app, http.MethodGet, "/api/v1/people/payslips/not-a-uuid", "")
 	if status != http.StatusBadRequest {
 		t.Fatalf("bad id = %d %s", status, body)
+	}
+}
+
+// reversedPayslip is an approved payslip with its amounts, as a reversal returns it.
+func reversedPayslip() Payslip {
+	return Payslip{ID: uuid.New(), Period: "2026-11", EmployeeID: "emp-1", Status: PayslipApproved, Version: 4,
+		GrossMinor: 160000000, KPIBonusMinor: 12083340, NetMinor: 163083340}
+}
+
+// A reversal answers the caller's payroll read: without people.payroll.read the
+// response carries the payslip's state only, with no amount and no person.
+func TestPayslipPaymentVoidMasksAmountsWithoutPayrollRead(t *testing.T) {
+	app, fake := payslipApp(identity.PermPeopleManage)
+	fake.paid = true
+	fake.reversed = reversedPayslip()
+	status, body := payslipRequest(t, app, http.MethodPost, "/api/v1/people/payslips/"+uuid.NewString()+"/payment/void",
+		`{"version":3,"reason":"paid from the wrong account"}`)
+	if status != http.StatusOK {
+		t.Fatalf("reversal = %d %s", status, body)
+	}
+	for _, leak := range []string{"net_minor_units", "gross_minor_units", "163083340", "160000000", "emp-1", "lines"} {
+		if strings.Contains(body, leak) {
+			t.Fatalf("reversal for a caller without payroll read carries %q: %s", leak, body)
+		}
+	}
+	if !strings.Contains(body, `"status":"approved"`) {
+		t.Fatalf("reversal does not report the payslip status: %s", body)
+	}
+}
+
+// With people.payroll.read the reversal answers the full payslip, as every other payslip action does.
+func TestPayslipPaymentVoidShowsAmountsWithPayrollRead(t *testing.T) {
+	app, fake := payslipApp(identity.PermPeopleManage, identity.PermPeoplePayrollRead)
+	fake.paid = true
+	fake.reversed = reversedPayslip()
+	status, body := payslipRequest(t, app, http.MethodPost, "/api/v1/people/payslips/"+uuid.NewString()+"/payment/void",
+		`{"version":3,"reason":"paid from the wrong account"}`)
+	if status != http.StatusOK || !strings.Contains(body, "net_minor_units") {
+		t.Fatalf("reversal with payroll read = %d %s", status, body)
+	}
+}
+
+// A payment reversal needs a paid payslip; anything else is refused before the money moves.
+func TestPayslipPaymentVoidRefusesAPayslipThatIsNotPaid(t *testing.T) {
+	app, fake := payslipApp(identity.PermPeopleManage, identity.PermPeoplePayrollRead)
+	status, body := payslipRequest(t, app, http.MethodPost, "/api/v1/people/payslips/"+uuid.NewString()+"/payment/void",
+		`{"version":3,"reason":"not paid"}`)
+	if status != http.StatusConflict || !strings.Contains(body, "payslip_not_paid") || fake.lastVoid != "" {
+		t.Fatalf("reversal of a draft = %d %s", status, body)
 	}
 }

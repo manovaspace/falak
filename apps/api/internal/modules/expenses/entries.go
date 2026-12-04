@@ -141,6 +141,8 @@ type EntryInsert struct {
 	Lines               []ExpenseLine
 	Allocations         []EntryAllocation
 	ImmediatePayment    *ImmediateEntryPaymentInput
+	// Source is set when People posts the entry (payslip approval).
+	Source *EntrySource
 }
 
 // TransferInsert holds validated inputs to create a transfer between two org money accounts.
@@ -701,6 +703,9 @@ func (h Handler) createTransfer(c fiber.Ctx) error {
 }
 
 func (h Handler) updateEntry(c fiber.Ctx) error {
+	if err := h.refusePayrollEntry(c, c.Params("id")); err != nil {
+		return err
+	}
 	id, err := uuid.Parse(c.Params("id"))
 	if err != nil {
 		return apierr.New(fiber.StatusBadRequest, apierr.InvalidID, "invalid entry ID")
@@ -1142,6 +1147,9 @@ func (h Handler) updateEntry(c fiber.Ctx) error {
 }
 
 func (h Handler) voidEntry(c fiber.Ctx) error {
+	if err := h.refusePayrollEntry(c, c.Params("id")); err != nil {
+		return err
+	}
 	id, err := uuid.Parse(c.Params("id"))
 	if err != nil {
 		return apierr.New(fiber.StatusBadRequest, apierr.InvalidID, "invalid entry ID")
@@ -1523,6 +1531,9 @@ func entryFilters(c fiber.Ctx) (string, []any, string, error) {
 	add := func(condition string, value any) {
 		args = append(args, value)
 		conditions = append(conditions, fmt.Sprintf(condition, len(args)))
+	}
+	if payrollRowsHidden(c.Context()) && listingIsNarrowed(c) {
+		conditions = append(conditions, payrollExcludedCondition)
 	}
 	if value := strings.TrimSpace(c.Query("q")); value != "" {
 		cond, nextArgs, searchRank, err := buildExpenseSearchFilter(value, args)

@@ -1483,7 +1483,7 @@ paths:
         "400": { $ref: "#/components/responses/ApiError", description: Invalid file, hidden attachment toggle, or sha256 mismatch }
         "403": { $ref: "#/components/responses/ApiError", description: Missing permission, site scope, closed period, or storage limit reached }
         "404": { $ref: "#/components/responses/ApiError", description: Entry not found }
-        "409": { $ref: "#/components/responses/ApiError", description: Entry is voided or attachment limit reached }
+        "409": { $ref: "#/components/responses/ApiError", description: Entry is voided, is a payroll entry (payroll_entry_managed), or attachment limit reached }
         "413": { $ref: "#/components/responses/ApiError", description: File too large }
         "415": { $ref: "#/components/responses/ApiError", description: Unsupported file type }
   /api/v1/entries/{id}/attachments/{attachmentId}:
@@ -1508,7 +1508,7 @@ paths:
         "400": { $ref: "#/components/responses/ApiError", description: Invalid ID or body }
         "403": { $ref: "#/components/responses/ApiError", description: Missing permission or closed period }
         "404": { $ref: "#/components/responses/ApiError", description: Entry or attachment not found }
-        "409": { $ref: "#/components/responses/ApiError", description: Entry is voided }
+        "409": { $ref: "#/components/responses/ApiError", description: Entry is voided or is a payroll entry (payroll_entry_managed) }
     delete:
       operationId: deleteEntryAttachment
       summary: Soft-remove an attachment from a posted entry (retains stored file for audit/storage metering)
@@ -1517,7 +1517,7 @@ paths:
         "204": { description: Attachment soft-removed }
         "403": { $ref: "#/components/responses/ApiError", description: Missing permission or closed period }
         "404": { $ref: "#/components/responses/ApiError", description: Entry or attachment not found }
-        "409": { $ref: "#/components/responses/ApiError", description: Entry is voided }
+        "409": { $ref: "#/components/responses/ApiError", description: Entry is voided or is a payroll entry (payroll_entry_managed) }
   /api/v1/entries/{id}/attachments/{attachmentId}/file:
     parameters:
       - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
@@ -1532,7 +1532,7 @@ paths:
           content:
             application/octet-stream:
               schema: { type: string, format: binary }
-        "403": { $ref: "#/components/responses/ApiError", description: Missing read permission }
+        "403": { $ref: "#/components/responses/ApiError", description: Missing read permission, or a payroll entry without people.payroll.read }
         "404": { $ref: "#/components/responses/ApiError", description: Entry or attachment not found }
   /api/v1/entries/{id}/lines/{lineId}/receive-allocations:
     parameters:
@@ -1742,7 +1742,7 @@ paths:
         "400": { $ref: "#/components/responses/ApiError", description: Invalid payment or allocation input }
         "403": { $ref: "#/components/responses/ApiError", description: Forbidden or period closed }
         "404": { $ref: "#/components/responses/ApiError", description: Account, party, or entry not found }
-        "409": { $ref: "#/components/responses/ApiError", description: Idempotency conflict, voided entry, or over-allocation }
+        "409": { $ref: "#/components/responses/ApiError", description: Idempotency conflict, voided entry, over-allocation, or an allocation to a payroll entry (payroll_entry_managed) }
   /api/v1/payments/spread:
     post:
       operationId: spreadFinancePayment
@@ -1798,7 +1798,7 @@ paths:
         "400": { $ref: "#/components/responses/ApiError", description: Invalid allocations }
         "403": { $ref: "#/components/responses/ApiError", description: Forbidden by site scope }
         "404": { $ref: "#/components/responses/ApiError", description: Payment or entry not found }
-        "409": { $ref: "#/components/responses/ApiError", description: Payment voided or allocation exceeds remaining }
+        "409": { $ref: "#/components/responses/ApiError", description: Payment voided, allocation exceeds remaining, or the payment or allocation is payroll (payroll_entry_managed) }
   /api/v1/payments/{id}/void:
     parameters:
       - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
@@ -1820,7 +1820,7 @@ paths:
         "400": { $ref: "#/components/responses/ApiError", description: Invalid reason or payment ID }
         "403": { $ref: "#/components/responses/ApiError", description: Forbidden or period closed }
         "404": { $ref: "#/components/responses/ApiError", description: Payment not found }
-        "409": { $ref: "#/components/responses/ApiError", description: Payment already voided }
+        "409": { $ref: "#/components/responses/ApiError", description: Payment already voided, or a payroll payment (payroll_entry_managed) }
   /api/v1/cheques:
     get:
       operationId: listCheques
@@ -2771,6 +2771,7 @@ paths:
           content:
             application/octet-stream:
               schema: { type: string, format: binary }
+        "403": { $ref: "#/components/responses/ApiError", description: A payroll expense without people.payroll.read }
   /api/v1/item-logos/{slug}:
     parameters:
       - { name: slug, in: path, required: true, schema: { type: string, maxLength: 60, pattern: "^[a-z0-9]+(-[a-z0-9]+)*$" } }
@@ -2987,6 +2988,72 @@ paths:
         "403": { $ref: "#/components/responses/ApiError", description: The caller lacks people.manage }
         "404": { $ref: "#/components/responses/ApiError", description: Payslip not found (payslip_not_found) }
         "409": { $ref: "#/components/responses/ApiError", description: "The payslip is paid or already void (payslip_not_voidable), or the version changed (version_conflict, current_version)" }
+  /api/v1/people/payslips/{id}/payment/void:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: voidPeoplePayslipPayment
+      summary: Reverse a paid payslip's payment (requires people.manage and finance.payments.void on the account's site)
+      description: |
+        Voids the payslip's payment through the finance void rules and returns the payslip to approved with its pay fields
+        cleared. The salary entry stays posted, so the payslip can be paid again from a money account, or voided. The
+        reversal is recorded in the payslip revisions with its reason. A caller without people.payroll.read gets the payslip's
+        id, period, status and version only, with no amounts. The same finance steps as a payment void run: the refund
+        event, and the reconciliation and discrepancy self-close.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [version, reason]
+              properties:
+                version: { type: integer, format: int64, minimum: 1, description: The version last read }
+                reason: { type: string, minLength: 1, maxLength: 500 }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: The payslip, approved again, with its pay fields cleared.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PayslipDetail" }
+        "400": { $ref: "#/components/responses/ApiError", description: "A reason is required (reason_required) or the body is invalid" }
+        "403": { $ref: "#/components/responses/ApiError", description: "The caller lacks people.manage or finance.payments.void on the account's site, or the fiscal period of the payment is closed (period_closed)" }
+        "404": { $ref: "#/components/responses/ApiError", description: Payslip not found (payslip_not_found) }
+        "409": { $ref: "#/components/responses/ApiError", description: "The payslip is not paid (payslip_not_paid), its payment is already voided (payment_already_voided), a payroll payment is refused by the finance route (payroll_entry_managed), or the version changed (version_conflict, current_version)" }
+  /api/v1/people/payslips/{id}/pay:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: payPeoplePayslip
+      summary: Pay an approved payslip's net from a money account (requires people.manage)
+      description: |
+        Records one payment of the payslip's net pay from a money account, allocated to the payslip's
+        staff entry. The caller also needs finance.payments.record on the account's site and within the
+        amount limit. A payslip whose net is not positive, or that is not approved, is refused. Paying
+        twice is refused; a concurrent retry settles once.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [version, money_account_id, method]
+              properties:
+                version: { type: integer, format: int64, minimum: 1, description: The version last read }
+                money_account_id: { type: string, format: uuid }
+                method: { type: string, description: A closed payment method such as cash or bank_transfer }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: The paid payslip.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PayslipDetail" }
+        "400": { $ref: "#/components/responses/ApiError", description: "The body is invalid or the money account is unavailable (account_unavailable)" }
+        "403": { $ref: "#/components/responses/ApiError", description: "The caller lacks people.manage or finance.payments.record on the account's site" }
+        "404": { $ref: "#/components/responses/ApiError", description: Payslip or money account not found (payslip_not_found) }
+        "409": { $ref: "#/components/responses/ApiError", description: "The payslip is not approved (payslip_not_approved), its net is not payable (payslip_net_not_payable), or the version changed (version_conflict, current_version)" }
   /api/v1/branding:
     get:
       operationId: getBranding
@@ -6556,24 +6623,25 @@ components:
             payment_already_voided, payment_exceeds_expense_total, payment_exceeds_remaining, payment_has_other_allocations,
             payment_idempotency_key_conflict, payment_invalid_detail, payment_invalid_direction, payment_invalid_idempotency_key,
             payment_invalid_method, payment_invalid_note, payment_invalid_reference, payment_not_found,
-            payment_prepayment_requires_counterparty, payslip_not_draft, payslip_not_found, payslip_not_voidable, period_closed,
-            permission_required, plan_limit_reached, plan_not_found, primary_required, provider_fields_required,
-            provider_invalid_description, provider_invalid_phone, provider_not_found, provider_unavailable, rate_limited,
-            reason_required, receipt_already_linked, receipt_item_mismatch, receipt_link_not_found, receipt_not_found,
-            receipt_voided, reference_conflict, request_already_resolved, request_exists, request_failed, request_id_reused,
-            request_not_found, role_escalation, role_exists, role_in_use, role_not_found, role_required,
-            sales_cash_box_not_found, sales_channel_invalid_commission, sales_channel_invalid_delay, sales_channel_invalid_kind,
-            sales_channel_not_found, sales_channel_party_required, sales_day_close_already_closed,
-            sales_day_close_already_exists, sales_day_close_already_open, sales_day_close_difference_note_required,
-            sales_day_close_invalid_payment_method, sales_day_close_not_found, sales_day_close_version_conflict,
-            sales_money_account_invalid, sales_money_account_not_found, sales_payment_method_account_missing,
-            sales_tip_box_not_found, scope_id_required, scope_type_required, service_unavailable, session_expired,
-            sign_up_disabled, site_has_active_locations, site_not_found, slug_taken, state_expired, storage_mismatch,
-            subject_required, subjects_required, subscription_expired, subscription_suspended, summary_range_too_large,
-            system_role, tenant_not_found, tenant_provision_incomplete, too_many_scopes, too_many_subjects,
-            unknown_optional_field, unknown_permission, unreadable_asset, unsupported_asset_type, unsupported_file_type,
-            unsupported_media_type, upstream_unavailable, user_not_found, user_state_conflict, valuation_rate_invalid,
-            valuation_unit_not_found, version_conflict, workspace_full]
+            payment_prepayment_requires_counterparty, payroll_category_missing, payroll_entry_managed,
+            payslip_net_not_payable, payslip_not_approved, payslip_not_draft, payslip_not_found, payslip_not_paid,
+            payslip_not_voidable, period_closed, permission_required, plan_limit_reached, plan_not_found, primary_required,
+            provider_fields_required, provider_invalid_description, provider_invalid_phone, provider_not_found,
+            provider_unavailable, rate_limited, reason_required, receipt_already_linked, receipt_item_mismatch,
+            receipt_link_not_found, receipt_not_found, receipt_voided, reference_conflict, request_already_resolved,
+            request_exists, request_failed, request_id_reused, request_not_found, role_escalation, role_exists, role_in_use,
+            role_not_found, role_required, sales_cash_box_not_found, sales_channel_invalid_commission,
+            sales_channel_invalid_delay, sales_channel_invalid_kind, sales_channel_not_found, sales_channel_party_required,
+            sales_day_close_already_closed, sales_day_close_already_exists, sales_day_close_already_open,
+            sales_day_close_difference_note_required, sales_day_close_invalid_payment_method, sales_day_close_not_found,
+            sales_day_close_version_conflict, sales_money_account_invalid, sales_money_account_not_found,
+            sales_payment_method_account_missing, sales_tip_box_not_found, scope_id_required, scope_type_required,
+            service_unavailable, session_expired, sign_up_disabled, site_has_active_locations, site_not_found, slug_taken,
+            state_expired, storage_mismatch, subject_required, subjects_required, subscription_expired,
+            subscription_suspended, summary_range_too_large, system_role, tenant_not_found, tenant_provision_incomplete,
+            too_many_scopes, too_many_subjects, unknown_optional_field, unknown_permission, unreadable_asset,
+            unsupported_asset_type, unsupported_file_type, unsupported_media_type, upstream_unavailable, user_not_found,
+            user_state_conflict, valuation_rate_invalid, valuation_unit_not_found, version_conflict, workspace_full]
         message: { type: string }
         requestId: { type: string, format: uuid }
         timestamp: { type: string, format: date-time }
@@ -6680,6 +6748,16 @@ components:
           required: [lines]
           properties:
             lines: { type: array, items: { $ref: "#/components/schemas/PayslipLine" } }
+            finance:
+              type: object
+              description: The staff entry and payment this payslip posted (requires people.payroll.read)
+              properties:
+                entry_id: { type: [string, "null"], format: uuid }
+                source_version: { type: [integer, "null"] }
+                payment_id: { type: [string, "null"], format: uuid }
+                money_account_id: { type: [string, "null"], format: uuid }
+                paid_at: { type: [string, "null"], format: date-time }
+                behind: { type: boolean, description: The payslip changed after its entry was posted }
     PayslipGeneration:
       type: object
       required: [period, created, refreshed, unchanged, locked, inactive, unlinked, invalid, stale_drafts]

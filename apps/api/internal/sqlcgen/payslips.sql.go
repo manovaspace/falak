@@ -32,6 +32,29 @@ func (q *Queries) ApprovePayslip(ctx context.Context, arg ApprovePayslipParams) 
 	return result.RowsAffected()
 }
 
+const clearPayslipPayment = `-- name: ClearPayslipPayment :execrows
+UPDATE people.payslips
+SET status = 'approved',
+    finance_payment_id = NULL,
+    money_account_id = NULL,
+    paid_at = NULL,
+    updated_at = now()
+WHERE org_id = $1 AND id = $2 AND status = 'paid'
+`
+
+type ClearPayslipPaymentParams struct {
+	OrgID uuid.UUID
+	ID    uuid.UUID
+}
+
+func (q *Queries) ClearPayslipPayment(ctx context.Context, arg ClearPayslipPaymentParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, clearPayslipPayment, arg.OrgID, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
 const deletePayslipLines = `-- name: DeletePayslipLines :exec
 DELETE FROM people.payslip_lines
 WHERE org_id = $1 AND payslip_id = $2
@@ -103,6 +126,40 @@ func (q *Queries) GetPayslip(ctx context.Context, arg GetPayslipParams) (GetPays
 		&i.Version,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const getPayslipFinanceState = `-- name: GetPayslipFinanceState :one
+SELECT finance_entry_id, finance_source_version, finance_payment_id, money_account_id, paid_at, document_draft_hash
+FROM people.payslips
+WHERE org_id = $1 AND id = $2
+`
+
+type GetPayslipFinanceStateParams struct {
+	OrgID uuid.UUID
+	ID    uuid.UUID
+}
+
+type GetPayslipFinanceStateRow struct {
+	FinanceEntryID       uuid.NullUUID
+	FinanceSourceVersion sql.NullInt32
+	FinancePaymentID     uuid.NullUUID
+	MoneyAccountID       uuid.NullUUID
+	PaidAt               sql.NullTime
+	DocumentDraftHash    sql.NullString
+}
+
+func (q *Queries) GetPayslipFinanceState(ctx context.Context, arg GetPayslipFinanceStateParams) (GetPayslipFinanceStateRow, error) {
+	row := q.db.QueryRowContext(ctx, getPayslipFinanceState, arg.OrgID, arg.ID)
+	var i GetPayslipFinanceStateRow
+	err := row.Scan(
+		&i.FinanceEntryID,
+		&i.FinanceSourceVersion,
+		&i.FinancePaymentID,
+		&i.MoneyAccountID,
+		&i.PaidAt,
+		&i.DocumentDraftHash,
 	)
 	return i, err
 }
@@ -496,6 +553,87 @@ type SetDraftPayslipNoteParams struct {
 
 func (q *Queries) SetDraftPayslipNote(ctx context.Context, arg SetDraftPayslipNoteParams) (int64, error) {
 	result, err := q.db.ExecContext(ctx, setDraftPayslipNote, arg.OrgID, arg.ID, arg.Note)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
+const setPayslipDocumentDraftHash = `-- name: SetPayslipDocumentDraftHash :execrows
+UPDATE people.payslips
+SET document_draft_hash = $1,
+    updated_at = now()
+WHERE org_id = $2 AND id = $3 AND status IN ('approved', 'paid')
+`
+
+type SetPayslipDocumentDraftHashParams struct {
+	DocumentDraftHash sql.NullString
+	OrgID             uuid.UUID
+	ID                uuid.UUID
+}
+
+func (q *Queries) SetPayslipDocumentDraftHash(ctx context.Context, arg SetPayslipDocumentDraftHashParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, setPayslipDocumentDraftHash, arg.DocumentDraftHash, arg.OrgID, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
+const setPayslipFinanceEntry = `-- name: SetPayslipFinanceEntry :execrows
+UPDATE people.payslips
+SET finance_entry_id = $1,
+    finance_source_version = $2,
+    updated_at = now()
+WHERE org_id = $3 AND id = $4 AND status = 'approved'
+`
+
+type SetPayslipFinanceEntryParams struct {
+	FinanceEntryID       uuid.NullUUID
+	FinanceSourceVersion sql.NullInt32
+	OrgID                uuid.UUID
+	ID                   uuid.UUID
+}
+
+func (q *Queries) SetPayslipFinanceEntry(ctx context.Context, arg SetPayslipFinanceEntryParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, setPayslipFinanceEntry,
+		arg.FinanceEntryID,
+		arg.FinanceSourceVersion,
+		arg.OrgID,
+		arg.ID,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
+const setPayslipPaid = `-- name: SetPayslipPaid :execrows
+UPDATE people.payslips
+SET status = 'paid',
+    finance_payment_id = $1,
+    money_account_id = $2,
+    paid_at = $3,
+    updated_at = now()
+WHERE org_id = $4 AND id = $5 AND status = 'approved'
+`
+
+type SetPayslipPaidParams struct {
+	FinancePaymentID uuid.NullUUID
+	MoneyAccountID   uuid.NullUUID
+	PaidAt           sql.NullTime
+	OrgID            uuid.UUID
+	ID               uuid.UUID
+}
+
+func (q *Queries) SetPayslipPaid(ctx context.Context, arg SetPayslipPaidParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, setPayslipPaid,
+		arg.FinancePaymentID,
+		arg.MoneyAccountID,
+		arg.PaidAt,
+		arg.OrgID,
+		arg.ID,
+	)
 	if err != nil {
 		return 0, err
 	}

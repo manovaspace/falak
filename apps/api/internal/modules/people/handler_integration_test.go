@@ -28,7 +28,7 @@ func openStore(t *testing.T) *Store {
 	if err := migrations.Up(db); err != nil {
 		t.Fatalf("apply migrations: %v", err)
 	}
-	return NewStore(db).WithParties(testPartyPort{store: parties.NewPostgresStore(db)})
+	return NewStore(db).WithParties(testPartyPort{store: parties.NewPostgresStore(db)}).WithFinance(&fakeFinanceLedger{})
 }
 
 func orgCtx(org uuid.UUID) context.Context { return tenancy.WithOrg(context.Background(), org) }
@@ -277,4 +277,35 @@ func (p testPartyPort) SyncEmployee(ctx context.Context, tx *sql.Tx, in Employee
 
 func (p testPartyPort) DeactivateEmployee(ctx context.Context, tx *sql.Tx, link EmployeeLink, actor string) error {
 	return p.store.DeactivateEmployeePartyTx(ctx, tx, parties.EmployeePartyLink{PartyID: link.PartyID, EngagementID: link.EngagementID}, actor)
+}
+
+// fakeFinanceLedger stands in for the finance module in People's own tests: it
+// hands out entry and payment ids and records the calls. The real ledger is
+// exercised with a real finance store in the app package tests.
+type fakeFinanceLedger struct {
+	posted, paid, voided, paymentsVoided int
+	lastPost                             PayslipEntryPost
+	lastPay                              PayslipPaymentPost
+}
+
+func (f *fakeFinanceLedger) PostEntry(_ context.Context, _ *sql.Tx, in PayslipEntryPost) (uuid.UUID, error) {
+	f.posted++
+	f.lastPost = in
+	return uuid.New(), nil
+}
+
+func (f *fakeFinanceLedger) PayEntry(_ context.Context, _ *sql.Tx, in PayslipPaymentPost) (uuid.UUID, error) {
+	f.paid++
+	f.lastPay = in
+	return uuid.New(), nil
+}
+
+func (f *fakeFinanceLedger) VoidEntry(context.Context, *sql.Tx, uuid.UUID, string, string) error {
+	f.voided++
+	return nil
+}
+
+func (f *fakeFinanceLedger) VoidPayment(context.Context, *sql.Tx, uuid.UUID, string, string) error {
+	f.paymentsVoided++
+	return nil
 }

@@ -238,6 +238,16 @@ func (s *PostgresStore) InsertEntry(ctx context.Context, in EntryInsert) error {
 		return err
 	}
 	defer func() { _ = tx.Rollback() }()
+	if err := s.insertEntryTx(ctx, tx, orgID, in, counterpartyArg); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+// insertEntryTx writes one posted entry with its lines, attachments, payment
+// and revision inside the caller's transaction. The People payslip port uses it
+// to post a salary entry in the same transaction as the payslip change.
+func (s *PostgresStore) insertEntryTx(ctx context.Context, tx *sql.Tx, orgID uuid.UUID, in EntryInsert, counterpartyArg any) error {
 
 	if err := s.isPeriodClosed(ctx, orgID, in.OccurredAt); err != nil {
 		return err
@@ -253,18 +263,19 @@ func (s *PostgresStore) InsertEntry(ctx context.Context, in EntryInsert) error {
 	if in.ProviderID != nil {
 		providerArg = *in.ProviderID
 	}
+	sourceModule, sourceType, sourceID, sourceVersion := entrySourceArgs(in.Source)
 	if _, err := tx.ExecContext(ctx, `INSERT INTO expenses.expenses(
 		id, org_id, type, record_status, posted_at, title, category_id,
 		currency_code, denomination_code, entered_amount, amount_minor_units,
 		quantity, quantity_unit, notes, purchase_at, period_from, period_to, due_on,
 		extras, account_id, provider_id, counterparty_party_id, person_party_id, site_id,
-		uploader_subject
+		uploader_subject, source_module, source_type, source_id, source_version
 	) VALUES (
 		$1, $2, $3, 'posted', now(), $4, $5,
 		'IRR', 'toman', $6, $7,
 		$8, $9, $10, $11, $12, $13, $14,
 		$15, $16, $17, $18, $19, $20,
-		$21
+		$21, $22, $23, $24, $25
 	)`,
 		in.ID, orgID, in.Type, nullString(in.Title), in.CategoryID,
 		in.EnteredAmount, in.AmountMinorUnits,
@@ -272,7 +283,7 @@ func (s *PostgresStore) InsertEntry(ctx context.Context, in EntryInsert) error {
 		in.OccurredAt.UTC(), nullTime(in.PeriodFrom), nullTime(in.PeriodTo), nullTime(in.DueOn),
 		extras, optionalUUIDArg(in.AccountID), providerArg, counterpartyArg,
 		optionalUUIDArg(in.PersonPartyID), optionalUUIDArg(in.SiteID),
-		in.UploaderSubject,
+		in.UploaderSubject, sourceModule, sourceType, sourceID, sourceVersion,
 	); err != nil {
 		return err
 	}
@@ -364,7 +375,7 @@ func (s *PostgresStore) InsertEntry(ctx context.Context, in EntryInsert) error {
 	}); err != nil {
 		return err
 	}
-	return tx.Commit()
+	return nil
 }
 
 func (s *PostgresStore) InsertTransfer(ctx context.Context, in TransferInsert) error {
@@ -624,6 +635,8 @@ func (s *PostgresStore) ListAccountMovements(ctx context.Context, accountID uuid
 
 // ListAccountsMovements batch-loads non-voided posted entry and payment movements
 // affecting any of accountIDs within the organization.
+// ListAccountsMovements returns every movement. Balances, reconciliations, cheque
+// reminders and offboarding need the true totals; rows are masked at the serializer.
 func (s *PostgresStore) ListAccountsMovements(ctx context.Context, accountIDs []uuid.UUID) (map[uuid.UUID][]AccountMovement, error) {
 	return listAccountsMovementsTx(ctx, s.db, tenancy.MustOrg(ctx), accountIDs)
 }
@@ -851,6 +864,9 @@ func (s *PostgresStore) ListCurrentAccountMovements(ctx context.Context, partyID
 		})
 	}
 
+	if payrollRowsHidden(ctx) {
+		return s.hideCurrentAccountPayroll(ctx, orgID, out)
+	}
 	return out, nil
 }
 

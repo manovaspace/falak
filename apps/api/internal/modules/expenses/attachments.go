@@ -182,10 +182,16 @@ func (h Handler) authorizeEntryAttachment(c fiber.Ctx, write bool) (attachmentTa
 		return attachmentTarget{}, err
 	}
 	if write {
+		if err := refusePayrollEntryWrite(item); err != nil {
+			return attachmentTarget{}, err
+		}
 		if err := requireEntryWriteAccess(c, item); err != nil {
 			return attachmentTarget{}, err
 		}
 	} else {
+		if err := refusePayrollEntryRead(c, item); err != nil {
+			return attachmentTarget{}, err
+		}
 		if err := requireEntryReadAccess(c, item); err != nil {
 			return attachmentTarget{}, err
 		}
