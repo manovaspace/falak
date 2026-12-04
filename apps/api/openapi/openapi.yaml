@@ -1768,6 +1768,53 @@ paths:
         "403": { $ref: "#/components/responses/ApiError", description: Missing finance.cheques.write permission on account site }
         "404": { $ref: "#/components/responses/ApiError", description: Money account, party, or replaced cheque not found }
         "409": { $ref: "#/components/responses/ApiError", description: Duplicate sayad_id in organization }
+  /api/v1/cheques/calendar:
+    get:
+      operationId: getChequeCalendar
+      summary: Cheque due-date calendar with running balance after issued cheques (requires finance.cheques.read)
+      parameters:
+        - name: money_account_id
+          in: query
+          schema: { type: string, format: uuid }
+        - name: site_id
+          in: query
+          schema: { type: string, format: uuid }
+        - name: from
+          in: query
+          description: Inclusive start calendar date (YYYY-MM-DD, Asia/Tehran); defaults to today in Asia/Tehran
+          schema: { type: string, format: date }
+        - name: to
+          in: query
+          description: Inclusive end calendar date (YYYY-MM-DD, Asia/Tehran); defaults to from + 30 days
+          schema: { type: string, format: date }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: Cheque calendar grouped by ISO calendar date with running balance after issued cheques
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ChequeCalendar" }
+        "400": { $ref: "#/components/responses/ApiError", description: Invalid filter or date range }
+        "403": { $ref: "#/components/responses/ApiError", description: Missing finance.cheques.read permission or site access }
+        "404": { $ref: "#/components/responses/ApiError", description: Money account or site not found }
+  /api/v1/cheques/reminders:
+    get:
+      operationId: getChequeReminders
+      summary: Cheque and guarantee attention reminders (requires finance.cheques.read; guarantee list requires finance.guarantees.manage)
+      parameters:
+        - name: site_id
+          in: query
+          schema: { type: string, format: uuid }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: Categorized cheque reminders (and overdue guarantees when permitted)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ChequeReminders" }
+        "400": { $ref: "#/components/responses/ApiError", description: Invalid site_id filter }
+        "403": { $ref: "#/components/responses/ApiError", description: Missing finance.cheques.read permission or site access }
+        "404": { $ref: "#/components/responses/ApiError", description: Site not found }
   /api/v1/cheques/{id}:
     parameters:
       - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
@@ -9317,3 +9364,69 @@ components:
         occurred_at: { type: [string, "null"], format: date-time }
         reason: { type: [string, "null"], maxLength: 1000 }
         expected_version: { type: [integer, "null"], minimum: 1 }
+    ChequeCalendarDay:
+      type: object
+      required:
+        - date
+        - issued
+        - received
+        - issued_due_minor_units
+        - received_total_minor_units
+        - balance_after_issued_cheques_minor_units
+      properties:
+        date: { type: string, format: date }
+        issued: { type: array, items: { $ref: "#/components/schemas/Cheque" } }
+        received: { type: array, items: { $ref: "#/components/schemas/Cheque" } }
+        issued_due_minor_units: { type: integer, format: int64 }
+        received_total_minor_units: { type: integer, format: int64 }
+        balance_after_issued_cheques_minor_units: { type: integer, format: int64 }
+    ChequeCalendar:
+      type: object
+      required:
+        - from
+        - to
+        - currency
+        - current_balance_minor_units
+        - prior_due_issued_minor_units
+        - opening_balance_minor_units
+        - days
+      properties:
+        from: { type: string, format: date }
+        to: { type: string, format: date }
+        currency: { type: string }
+        money_account_id: { type: string, format: uuid }
+        site_id: { type: string, format: uuid }
+        current_balance_minor_units: { type: integer, format: int64 }
+        prior_due_issued_minor_units: { type: integer, format: int64 }
+        opening_balance_minor_units: { type: integer, format: int64 }
+        days: { type: array, items: { $ref: "#/components/schemas/ChequeCalendarDay" } }
+    ShortBalanceChequeReminder:
+      type: object
+      required:
+        - cheque
+        - account_balance_minor_units
+        - account_total_due_minor_units
+        - shortfall_minor_units
+      properties:
+        cheque: { $ref: "#/components/schemas/Cheque" }
+        account_balance_minor_units: { type: integer, format: int64 }
+        account_total_due_minor_units: { type: integer, format: int64 }
+        shortfall_minor_units: { type: integer, format: int64 }
+    ChequeReminders:
+      type: object
+      required:
+        - as_of_tehran
+        - due_window_end_tehran
+        - issued_due_short_balance
+        - received_due_today_undeposited
+        - delivered_unregistered_sayad
+        - guarantees_included
+      properties:
+        as_of_tehran: { type: string, format: date }
+        due_window_end_tehran: { type: string, format: date }
+        issued_due_short_balance: { type: array, items: { $ref: "#/components/schemas/ShortBalanceChequeReminder" } }
+        received_due_today_undeposited: { type: array, items: { $ref: "#/components/schemas/Cheque" } }
+        delivered_unregistered_sayad: { type: array, items: { $ref: "#/components/schemas/Cheque" } }
+        guarantees_included: { type: boolean }
+        guarantees_omitted_reason: { type: string }
+        overdue_guarantees: { type: array, items: { $ref: "#/components/schemas/Guarantee" } }

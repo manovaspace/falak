@@ -440,6 +440,8 @@ type Store interface {
 	UpdateChequeFollowUp(ctx context.Context, input ChequeFollowUpInput) (Cheque, error)
 	ListChequeEvents(ctx context.Context, chequeID uuid.UUID) ([]ChequeEvent, error)
 	ListIssuedDeliveredChequesForAccounts(ctx context.Context, accountIDs []uuid.UUID) (map[uuid.UUID][]DueChequeExposure, error)
+	ListChequesForCalendar(ctx context.Context, filter ChequeCalendarFilter) (ChequeCalendarData, error)
+	ListChequeReminderCandidates(ctx context.Context, filter ChequeRemindersFilter) (ChequeRemindersData, error)
 
 	// Cheque books and drafted leaves (M4 slice 2, #603).
 	CreateChequeBook(ctx context.Context, input ChequeBookCreateInput) (ChequeBook, error)

@@ -3,6 +3,7 @@ package expenses
 import (
 	"encoding/json"
 	"errors"
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -800,4 +801,208 @@ func (h Handler) listChequeEvents(c fiber.Ctx) error {
 		return chequeStoreError(err, "unable to load cheque events")
 	}
 	return c.JSON(fiber.Map{"items": items})
+}
+
+func (h Handler) getChequeCalendar(c fiber.Ctx) error {
+	var (
+		moneyAccountID    *uuid.UUID
+		moneyAccountIDStr *string
+	)
+	if rawAcc := strings.TrimSpace(c.Query("money_account_id")); rawAcc != "" {
+		parsed, err := uuid.Parse(rawAcc)
+		if err != nil || parsed == uuid.Nil {
+			return apierr.New(fiber.StatusBadRequest, apierr.InvalidFilter, "money_account_id must be a UUID")
+		}
+		s := parsed.String()
+		moneyAccountID = &parsed
+		moneyAccountIDStr = &s
+	}
+
+	var (
+		siteID    *uuid.UUID
+		siteIDStr *string
+	)
+	if rawSite := strings.TrimSpace(c.Query("site_id")); rawSite != "" {
+		parsed, err := uuid.Parse(rawSite)
+		if err != nil || parsed == uuid.Nil {
+			return apierr.New(fiber.StatusBadRequest, apierr.InvalidFilter, "site_id must be a UUID")
+		}
+		s := parsed.String()
+		siteID = &parsed
+		siteIDStr = &s
+	}
+
+	todayStr := todayTehran(time.Now())
+	fromDay, err := parseCalendarDateString(todayStr)
+	if err != nil {
+		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to compute Tehran calendar date")
+	}
+	if rawFrom := strings.TrimSpace(c.Query("from")); rawFrom != "" {
+		parsed, err := parseChequeCalendarDate(rawFrom, "from")
+		if err != nil {
+			return err
+		}
+		fromDay = parsed
+	}
+
+	toDay := fromDay.AddDate(0, 0, defaultChequeCalendarDays)
+	if rawTo := strings.TrimSpace(c.Query("to")); rawTo != "" {
+		parsed, err := parseChequeCalendarDate(rawTo, "to")
+		if err != nil {
+			return err
+		}
+		toDay = parsed
+	}
+	if toDay.Before(fromDay) {
+		return apierr.New(fiber.StatusBadRequest, apierr.InvalidDateRange, "to cannot be before from")
+	}
+	if int(toDay.Sub(fromDay).Hours()/24)+1 > maxChequeCalendarDays {
+		return apierr.New(fiber.StatusBadRequest, apierr.InvalidDateRange, "calendar range cannot exceed 366 days")
+	}
+
+	if moneyAccountID != nil {
+		acc, accErr := h.Store.MoneyAccount(c.Context(), *moneyAccountID)
+		if accErr != nil {
+			return chequeStoreError(accErr, "unable to load money account")
+		}
+		if err := requireSitePermission(c, acc.SiteID, identity.PermFinanceChequesRead); err != nil {
+			return err
+		}
+		if siteIDStr != nil && (acc.SiteID == nil || *acc.SiteID != *siteIDStr) {
+			return apierr.New(fiber.StatusBadRequest, apierr.InvalidFilter, "site_id does not match money_account_id")
+		}
+	} else if siteID != nil {
+		if err := requireSitePermission(c, siteIDStr, identity.PermFinanceChequesRead); err != nil {
+			return err
+		}
+		if err := h.validateSiteExists(c.Context(), siteID); err != nil {
+			return err
+		}
+	}
+
+	scope, err := siteScopeFor(c, identity.PermFinanceChequesRead)
+	if err != nil {
+		return err
+	}
+
+	data, err := h.Store.ListChequesForCalendar(c.Context(), ChequeCalendarFilter{
+		MoneyAccountID: moneyAccountID,
+		SiteID:         siteID,
+		From:           fromDay,
+		To:             toDay,
+		SiteScope:      scope,
+	})
+	if err != nil {
+		return chequeStoreError(err, "unable to load cheque calendar")
+	}
+
+	return c.JSON(BuildChequeCalendar(ChequeCalendarBuildInput{
+		From:                     fromDay,
+		To:                       toDay,
+		Currency:                 data.Currency,
+		MoneyAccountID:           moneyAccountIDStr,
+		SiteID:                   siteIDStr,
+		CurrentBalanceMinorUnits: data.CurrentBalanceMinorUnits,
+		PriorDeliveredIssued:     data.PriorDeliveredIssued,
+		Cheques:                  data.Cheques,
+	}))
+}
+
+func (h Handler) getChequeReminders(c fiber.Ctx) error {
+	var (
+		siteID    *uuid.UUID
+		siteIDStr *string
+	)
+	if rawSite := strings.TrimSpace(c.Query("site_id")); rawSite != "" {
+		parsed, err := uuid.Parse(rawSite)
+		if err != nil || parsed == uuid.Nil {
+			return apierr.New(fiber.StatusBadRequest, apierr.InvalidFilter, "site_id must be a UUID")
+		}
+		s := parsed.String()
+		siteID = &parsed
+		siteIDStr = &s
+		if err := requireSitePermission(c, siteIDStr, identity.PermFinanceChequesRead); err != nil {
+			return err
+		}
+		if err := h.validateSiteExists(c.Context(), siteID); err != nil {
+			return err
+		}
+	}
+
+	chequeScope, err := siteScopeFor(c, identity.PermFinanceChequesRead)
+	if err != nil {
+		return err
+	}
+
+	today := todayTehran(time.Now())
+	windowEnd, err := addCalendarDaysString(today, chequeReminderWindowDays)
+	if err != nil {
+		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to compute Tehran reminder window")
+	}
+
+	data, err := h.Store.ListChequeReminderCandidates(c.Context(), ChequeRemindersFilter{
+		SiteID:             siteID,
+		SiteScope:          chequeScope,
+		TodayTehran:        today,
+		DueWindowEndTehran: windowEnd,
+	})
+	if err != nil {
+		return chequeStoreError(err, "unable to load cheque reminders")
+	}
+
+	shortBalance := BuildShortBalanceReminders(data.ShortBalanceCandidates, data.AccountBalances, data.AccountCurrencies, windowEnd)
+	receivedToday := data.ReceivedDueTodayUndeposited
+	if receivedToday == nil {
+		receivedToday = []Cheque{}
+	}
+	unregistered := data.DeliveredUnregisteredSayad
+	if unregistered == nil {
+		unregistered = []Cheque{}
+	}
+
+	guarIncluded := true
+	var (
+		guarOmittedReason *string
+		overdueGuarantees *[]Guarantee
+	)
+	guarScope, err := siteScopeFor(c, identity.PermFinanceGuaranteesManage)
+	if err != nil {
+		return err
+	}
+	if identity.CheckerFromCtx(c) != nil && guarScope.Restrict {
+		if siteID != nil {
+			guarIncluded = slices.Contains(guarScope.SiteIDs, *siteID)
+		} else {
+			guarIncluded = len(guarScope.SiteIDs) > 0
+		}
+	}
+	if !guarIncluded {
+		reason := guaranteesPermissionNotice
+		guarOmittedReason = &reason
+	} else {
+		overdueTrue := true
+		guarList, err := h.Store.ListGuarantees(c.Context(), GuaranteeListFilter{
+			Overdue:   &overdueTrue,
+			SiteID:    siteID,
+			SiteScope: guarScope,
+		})
+		if err != nil {
+			return guaranteeStoreError(err, "unable to load guarantee reminders")
+		}
+		if guarList == nil {
+			guarList = []Guarantee{}
+		}
+		overdueGuarantees = &guarList
+	}
+
+	return c.JSON(ChequeReminders{
+		AsOfTehran:                  today,
+		DueWindowEndTehran:          windowEnd,
+		IssuedDueShortBalance:       shortBalance,
+		ReceivedDueTodayUndeposited: receivedToday,
+		DeliveredUnregisteredSayad:  unregistered,
+		GuaranteesIncluded:          guarIncluded,
+		GuaranteesOmittedReason:     guarOmittedReason,
+		OverdueGuarantees:           overdueGuarantees,
+	})
 }

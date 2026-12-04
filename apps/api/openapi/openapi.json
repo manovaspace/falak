@@ -1695,6 +1695,98 @@
         ],
         "type": "string"
       },
+      "ChequeCalendar": {
+        "properties": {
+          "currency": {
+            "type": "string"
+          },
+          "current_balance_minor_units": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "days": {
+            "items": {
+              "$ref": "#/components/schemas/ChequeCalendarDay"
+            },
+            "type": "array"
+          },
+          "from": {
+            "format": "date",
+            "type": "string"
+          },
+          "money_account_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "opening_balance_minor_units": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "prior_due_issued_minor_units": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "site_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "to": {
+            "format": "date",
+            "type": "string"
+          }
+        },
+        "required": [
+          "from",
+          "to",
+          "currency",
+          "current_balance_minor_units",
+          "prior_due_issued_minor_units",
+          "opening_balance_minor_units",
+          "days"
+        ],
+        "type": "object"
+      },
+      "ChequeCalendarDay": {
+        "properties": {
+          "balance_after_issued_cheques_minor_units": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "date": {
+            "format": "date",
+            "type": "string"
+          },
+          "issued": {
+            "items": {
+              "$ref": "#/components/schemas/Cheque"
+            },
+            "type": "array"
+          },
+          "issued_due_minor_units": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "received": {
+            "items": {
+              "$ref": "#/components/schemas/Cheque"
+            },
+            "type": "array"
+          },
+          "received_total_minor_units": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "date",
+          "issued",
+          "received",
+          "issued_due_minor_units",
+          "received_total_minor_units",
+          "balance_after_issued_cheques_minor_units"
+        ],
+        "type": "object"
+      },
       "ChequeCreate": {
         "properties": {
           "amount_minor_units": {
@@ -2014,6 +2106,57 @@
           "guarantee"
         ],
         "type": "string"
+      },
+      "ChequeReminders": {
+        "properties": {
+          "as_of_tehran": {
+            "format": "date",
+            "type": "string"
+          },
+          "delivered_unregistered_sayad": {
+            "items": {
+              "$ref": "#/components/schemas/Cheque"
+            },
+            "type": "array"
+          },
+          "due_window_end_tehran": {
+            "format": "date",
+            "type": "string"
+          },
+          "guarantees_included": {
+            "type": "boolean"
+          },
+          "guarantees_omitted_reason": {
+            "type": "string"
+          },
+          "issued_due_short_balance": {
+            "items": {
+              "$ref": "#/components/schemas/ShortBalanceChequeReminder"
+            },
+            "type": "array"
+          },
+          "overdue_guarantees": {
+            "items": {
+              "$ref": "#/components/schemas/Guarantee"
+            },
+            "type": "array"
+          },
+          "received_due_today_undeposited": {
+            "items": {
+              "$ref": "#/components/schemas/Cheque"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "as_of_tehran",
+          "due_window_end_tehran",
+          "issued_due_short_balance",
+          "received_due_today_undeposited",
+          "delivered_unregistered_sayad",
+          "guarantees_included"
+        ],
+        "type": "object"
       },
       "ChequeReverseBounceInput": {
         "properties": {
@@ -12170,6 +12313,32 @@
         ],
         "type": "object"
       },
+      "ShortBalanceChequeReminder": {
+        "properties": {
+          "account_balance_minor_units": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "account_total_due_minor_units": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "cheque": {
+            "$ref": "#/components/schemas/Cheque"
+          },
+          "shortfall_minor_units": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "cheque",
+          "account_balance_minor_units",
+          "account_total_due_minor_units",
+          "shortfall_minor_units"
+        ],
+        "type": "object"
+      },
       "SignInMethods": {
         "properties": {
           "email": {
@@ -16195,6 +16364,118 @@
           }
         },
         "summary": "Record an issued or received payment cheque (requires finance.cheques.write)"
+      }
+    },
+    "/api/v1/cheques/calendar": {
+      "get": {
+        "operationId": "getChequeCalendar",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "money_account_id",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "site_id",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Inclusive start calendar date (YYYY-MM-DD, Asia/Tehran); defaults to today in Asia/Tehran",
+            "in": "query",
+            "name": "from",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Inclusive end calendar date (YYYY-MM-DD, Asia/Tehran); defaults to from + 30 days",
+            "in": "query",
+            "name": "to",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChequeCalendar"
+                }
+              }
+            },
+            "description": "Cheque calendar grouped by ISO calendar date with running balance after issued cheques"
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Invalid filter or date range"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Missing finance.cheques.read permission or site access"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Money account or site not found"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Cheque due-date calendar with running balance after issued cheques (requires finance.cheques.read)"
+      }
+    },
+    "/api/v1/cheques/reminders": {
+      "get": {
+        "operationId": "getChequeReminders",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "site_id",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChequeReminders"
+                }
+              }
+            },
+            "description": "Categorized cheque reminders (and overdue guarantees when permitted)"
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Invalid site_id filter"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Missing finance.cheques.read permission or site access"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Site not found"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Cheque and guarantee attention reminders (requires finance.cheques.read; guarantee list requires finance.guarantees.manage)"
       }
     },
     "/api/v1/cheques/{id}": {

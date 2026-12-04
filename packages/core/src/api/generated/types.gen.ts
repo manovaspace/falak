@@ -3649,6 +3649,45 @@ export type GuaranteeTransitionInput = {
     expected_version?: number | null;
 };
 
+export type ChequeCalendarDay = {
+    date: string;
+    issued: Array<Cheque>;
+    received: Array<Cheque>;
+    issued_due_minor_units: number;
+    received_total_minor_units: number;
+    balance_after_issued_cheques_minor_units: number;
+};
+
+export type ChequeCalendar = {
+    from: string;
+    to: string;
+    currency: string;
+    money_account_id?: string;
+    site_id?: string;
+    current_balance_minor_units: number;
+    prior_due_issued_minor_units: number;
+    opening_balance_minor_units: number;
+    days: Array<ChequeCalendarDay>;
+};
+
+export type ShortBalanceChequeReminder = {
+    cheque: Cheque;
+    account_balance_minor_units: number;
+    account_total_due_minor_units: number;
+    shortfall_minor_units: number;
+};
+
+export type ChequeReminders = {
+    as_of_tehran: string;
+    due_window_end_tehran: string;
+    issued_due_short_balance: Array<ShortBalanceChequeReminder>;
+    received_due_today_undeposited: Array<Cheque>;
+    delivered_unregistered_sayad: Array<Cheque>;
+    guarantees_included: boolean;
+    guarantees_omitted_reason?: string;
+    overdue_guarantees?: Array<Guarantee>;
+};
+
 /**
  * One-based page number; defaults to 1.
  */
@@ -7446,6 +7485,93 @@ export type CreateChequeResponses = {
 };
 
 export type CreateChequeResponse = CreateChequeResponses[keyof CreateChequeResponses];
+
+export type GetChequeCalendarData = {
+    body?: never;
+    path?: never;
+    query?: {
+        money_account_id?: string;
+        site_id?: string;
+        /**
+         * Inclusive start calendar date (YYYY-MM-DD, Asia/Tehran); defaults to today in Asia/Tehran
+         */
+        from?: string;
+        /**
+         * Inclusive end calendar date (YYYY-MM-DD, Asia/Tehran); defaults to from + 30 days
+         */
+        to?: string;
+    };
+    url: '/api/v1/cheques/calendar';
+};
+
+export type GetChequeCalendarErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type GetChequeCalendarError = GetChequeCalendarErrors[keyof GetChequeCalendarErrors];
+
+export type GetChequeCalendarResponses = {
+    /**
+     * Cheque calendar grouped by ISO calendar date with running balance after issued cheques
+     */
+    200: ChequeCalendar;
+};
+
+export type GetChequeCalendarResponse = GetChequeCalendarResponses[keyof GetChequeCalendarResponses];
+
+export type GetChequeRemindersData = {
+    body?: never;
+    path?: never;
+    query?: {
+        site_id?: string;
+    };
+    url: '/api/v1/cheques/reminders';
+};
+
+export type GetChequeRemindersErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type GetChequeRemindersError = GetChequeRemindersErrors[keyof GetChequeRemindersErrors];
+
+export type GetChequeRemindersResponses = {
+    /**
+     * Categorized cheque reminders (and overdue guarantees when permitted)
+     */
+    200: ChequeReminders;
+};
+
+export type GetChequeRemindersResponse = GetChequeRemindersResponses[keyof GetChequeRemindersResponses];
 
 export type GetChequeData = {
     body?: never;

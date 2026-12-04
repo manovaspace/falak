@@ -373,14 +373,7 @@ func guaranteeListWhere(filter GuaranteeListFilter, orgID uuid.UUID) (string, []
 			conditions = append(conditions, "NOT (ch.status = 'held' AND ch.expected_return_on < (now() AT TIME ZONE 'Asia/Tehran')::date)")
 		}
 	}
-	if filter.SiteScope.Restrict {
-		siteIDs := filter.SiteScope.SiteIDs
-		if siteIDs == nil {
-			siteIDs = []uuid.UUID{}
-		}
-		args = append(args, siteIDs)
-		conditions = append(conditions, "COALESCE(ch.site_id, ma.site_id) = ANY($"+strconv.Itoa(len(args))+"::uuid[])")
-	}
+	conditions, args = appendChequeSiteScope(conditions, args, filter.SiteID, filter.SiteScope)
 	return " WHERE " + strings.Join(conditions, " AND "), args
 }
 
@@ -396,8 +389,13 @@ func (s *PostgresStore) CountGuarantees(ctx context.Context, filter GuaranteeLis
 
 func (s *PostgresStore) ListGuarantees(ctx context.Context, filter GuaranteeListFilter) ([]Guarantee, error) {
 	where, args := guaranteeListWhere(filter, tenancy.MustOrg(ctx))
-	queryArgs := append(append([]any{}, args...), filter.PageSize, filter.Offset)
-	rows, err := s.db.QueryContext(ctx, guaranteeSelect+where+` ORDER BY ch.expected_return_on ASC, ch.created_at ASC, ch.id ASC`+fmt.Sprintf(` LIMIT $%d OFFSET $%d`, len(args)+1, len(args)+2), queryArgs...)
+	query := guaranteeSelect + where + ` ORDER BY ch.expected_return_on ASC, ch.created_at ASC, ch.id ASC`
+	queryArgs := append([]any{}, args...)
+	if filter.PageSize > 0 {
+		query += fmt.Sprintf(` LIMIT $%d OFFSET $%d`, len(args)+1, len(args)+2)
+		queryArgs = append(queryArgs, filter.PageSize, filter.Offset)
+	}
+	rows, err := s.db.QueryContext(ctx, query, queryArgs...)
 	if err != nil {
 		return nil, err
 	}
