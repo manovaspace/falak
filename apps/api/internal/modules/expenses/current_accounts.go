@@ -42,7 +42,8 @@ type allocatedEntryRef struct {
 
 // CurrentAccountRawMovement is one unsorted movement before running-balance derivation.
 //
-// Entry is set on a payment-allocation row (Term B) and nil otherwise. Restricted
+// Entry is set on every row that names an entry (Term A entry, opening and
+// adjustment rows, and Term B payment allocations) and nil otherwise. Restricted
 // is set by the handler when the caller cannot read Entry; Title is then omitted.
 type CurrentAccountRawMovement struct {
 	SortID         uuid.UUID
@@ -205,23 +206,48 @@ func uuidPtrString(id *uuid.UUID) *string {
 	return &s
 }
 
-// restrictCurrentAccountMovements hides the title of each payment-allocation row
-// whose entry the caller cannot read. The row keeps its entry_id, payment, amount
-// and running balance, so the statement still adds up. Rows that are not
-// payment allocations are left unchanged.
-func restrictCurrentAccountMovements(c fiber.Ctx, h Handler, rows []CurrentAccountRawMovement) {
-	eval := newActionEvaluator(c, h)
+// attachEntryRefs sets Entry on every movement that names an entry, using the
+// entry's site and uploader from refs. An entry missing from refs gets the zero
+// reference, which the read rule treats as unreadable unless the caller holds an
+// organization-wide read.
+func attachEntryRefs(byParty map[uuid.UUID][]CurrentAccountRawMovement, refs map[uuid.UUID]allocatedEntryRef) {
+	for partyID := range byParty {
+		rows := byParty[partyID]
+		for i := range rows {
+			if rows[i].EntryID == nil {
+				continue
+			}
+			ref := refs[*rows[i].EntryID]
+			rows[i].Entry = &ref
+		}
+	}
+}
+
+// restrictCurrentAccountTitles hides the title of each row whose entry the caller
+// cannot read, as decided by canRead(entry site, entry uploader). The row keeps its
+// entry_id, payment, amount and running balance, so the statement still adds up.
+// Rows that name no entry are left unchanged.
+func restrictCurrentAccountTitles(rows []CurrentAccountRawMovement, canRead func(siteID *uuid.UUID, ownerSubject string) bool) {
 	for i := range rows {
 		m := &rows[i]
 		if m.Entry == nil {
 			continue
 		}
-		if entryReadableByEval(eval, uuidPtrString(m.Entry.SiteID), m.Entry.OwnerSubject) {
+		if canRead(m.Entry.SiteID, m.Entry.OwnerSubject) {
 			continue
 		}
 		m.Restricted = true
 		m.Title = nil
 	}
+}
+
+// restrictCurrentAccountMovements applies restrictCurrentAccountTitles with the
+// caller's entry read rule.
+func restrictCurrentAccountMovements(c fiber.Ctx, h Handler, rows []CurrentAccountRawMovement) {
+	eval := newActionEvaluator(c, h)
+	restrictCurrentAccountTitles(rows, func(siteID *uuid.UUID, ownerSubject string) bool {
+		return entryReadableByEval(eval, uuidPtrString(siteID), ownerSubject)
+	})
 }
 
 // BuildCurrentAccountStatement builds a sorted, windowed, paginated statement from movements.

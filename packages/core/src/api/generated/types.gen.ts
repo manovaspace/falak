@@ -532,11 +532,11 @@ export type CurrentAccountMovement = {
     money_account_id: string | null;
     site_id: string | null;
     /**
-     * Null when restricted is true: the caller cannot read the payment's allocated entry
+     * Null when restricted is true: the caller cannot read the entry the row names
      */
     title: string | null;
     /**
-     * True on a payment-allocation row whose entry the caller cannot read; the title is null. The row keeps its amount and running balance.
+     * True on a row that names an entry the caller cannot read (a personal-account entry, opening or adjustment row, or a payment allocation); the title is null. The row keeps its amount and running balance.
      */
     restricted: boolean;
 };

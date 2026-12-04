@@ -130,13 +130,17 @@ site and uploaded the entry. When the caller cannot read it, `restricted` is
 `id`, `entry_id`, `amount_minor_units` and `created_at`, so the payment's
 allocated and unallocated totals still add up. Implemented in
 `restrictFinancePaymentAllocations` (`allowed_actions.go`). The party ledger
-(`GET /api/v1/current-accounts/:partyId`) applies the same rule to its
-payment-allocation rows: an unreadable entry gives `restricted: true` and a null
-`title`, and the row keeps its `entry_id`, amount and running balance. The spread
+(`GET /api/v1/current-accounts/:partyId`) applies the same rule to every row that
+names an entry: payment allocations (Term B), and personal-account rows (Term A)
+that name an entry, such as a transfer, opening, adjustment or single-allocation
+payment. Row visibility follows the account site, but the title follows the
+entry's own site and uploader. An unreadable entry gives `restricted: true` and a
+null `title`, and the row keeps its `entry_id`, amount and running balance. A
+personal-account payment that allocates to several entries names no entry, so its
+title (the payment note or reference) is not restricted. The spread
 preview (`POST /api/v1/payments/spread`) lists only entries the caller can read,
 and the legacy expense payment routes return only the allocation row of that
-expense. The party ledger's personal-account rows (not payment allocations) are
-not restricted by this rule.
+expense.
 
 CSV export keeps its original 13 columns and appends `due_on`, `paid_toman`,
 `remaining_toman`, and `status`, in that order, so existing spreadsheet imports
