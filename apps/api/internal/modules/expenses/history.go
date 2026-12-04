@@ -704,8 +704,11 @@ var payrollDocumentFieldRules = map[string]revisions.MaskMode{
 	"title":              revisions.MaskRedact,
 	"notes":              revisions.MaskRedact,
 	"description":        revisions.MaskRedact,
-	"person_party_id":    revisions.MaskRedact,
-	"person_name":        revisions.MaskRedact,
+	// A payroll entry's counterparty is the employee.
+	"counterparty_party_id": revisions.MaskRedact,
+	"counterparty_name":     revisions.MaskRedact,
+	"person_party_id":       revisions.MaskRedact,
+	"person_name":           revisions.MaskRedact,
 }
 
 var partySensitiveFieldRules = revisions.PartySensitiveFieldRules()

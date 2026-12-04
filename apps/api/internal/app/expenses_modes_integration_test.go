@@ -25,6 +25,7 @@ import (
 	"github.com/manovaspace/falak/apps/api/internal/modules/identity"
 	"github.com/manovaspace/falak/apps/api/internal/modules/inventory"
 	"github.com/manovaspace/falak/apps/api/internal/modules/parties"
+	"github.com/manovaspace/falak/apps/api/internal/modules/people"
 	"github.com/manovaspace/falak/apps/api/internal/modules/structure"
 	"github.com/manovaspace/falak/apps/api/internal/platform/migrations"
 	"github.com/manovaspace/falak/apps/api/internal/platform/rates"
@@ -66,11 +67,12 @@ func (s *modeObjectStore) Delete(_ context.Context, key string) error {
 func (s *modeObjectStore) Ping(context.Context) error { return nil }
 
 type modeServer struct {
-	app         *fiber.App
-	db          *sql.DB
-	token       string
-	noRoleToken string
-	key         *rsa.PrivateKey
+	app             *fiber.App
+	db              *sql.DB
+	token           string
+	noRoleToken     string
+	accountantToken string
+	key             *rsa.PrivateKey
 }
 
 // modeFixture is the shared database, key set and role grants every wiring
@@ -92,6 +94,7 @@ func newModeFixture(t *testing.T) *modeFixture {
 	for _, grant := range []struct{ subject, role, name string }{
 		{"mode-admin", "admin", "Mode Admin"},
 		{"mode-supervisor", "supervisor", "Mode Supervisor"},
+		{"mode-accountant", "accountant", "Mode Accountant"},
 	} {
 		if _, err := db.Exec(`INSERT INTO identity.role_assignments(org_id,subject,role_key) VALUES($1,$2,$3) ON CONFLICT DO NOTHING`, testutil.OrgID, grant.subject, grant.role); err != nil {
 			t.Fatal(err)
@@ -121,8 +124,8 @@ func newModeFixture(t *testing.T) *modeFixture {
 	if err != nil {
 		t.Fatal(err)
 	}
-	tokens := make(map[string]string, 3)
-	for _, subject := range []string{"mode-admin", "mode-supervisor", "mode-none"} {
+	tokens := make(map[string]string, 4)
+	for _, subject := range []string{"mode-admin", "mode-supervisor", "mode-accountant", "mode-none"} {
 		rawToken, err := orbittoken.SignAccessToken(key, "test-key", subject, time.Now().Add(time.Minute))
 		if err != nil {
 			t.Fatal(err)
@@ -154,16 +157,23 @@ func newModeServer(t *testing.T, mode app.Mode) *modeServer {
 	identityClient.Authorizer = authorizer
 	partyStore := parties.NewPostgresStore(fixture.db).WithSites(modeStructureSites{port: sitePort})
 	ratesStore := rates.NewPostgresStore(fixture.db)
+	expenseStore := expenses.NewPostgresStore(fixture.db, identityClient).WithPartySync(partyStore).WithRates(httpapi.NewRatePort(ratesStore))
+	peopleStore := people.NewStore(fixture.db).
+		WithParties(app.NewPeoplePartyPort(partyStore)).
+		WithFinance(app.NewPeopleFinanceLedger(expenseStore))
 	dependencies := httpapi.RouteDependencies{
-		Database:       fixture.db,
-		ExpenseStore:   expenses.NewPostgresStore(fixture.db, identityClient).WithPartySync(partyStore).WithRates(httpapi.NewRatePort(ratesStore)),
-		AccessStore:    accessStore,
-		InventoryStore: inventoryStore,
-		StructureStore: structureStore,
-		PartyStore:     partyStore,
-		RatesStore:     ratesStore,
-		ObjectStore:    &modeObjectStore{objects: map[string][]byte{}},
-		ExpenseMax:     1 << 20,
+		Database:          fixture.db,
+		ExpenseStore:      expenseStore,
+		People:            peopleStore,
+		PeoplePayslips:    peopleStore,
+		PeoplePaymentGate: expenses.NewPayslipGate(expenseStore),
+		AccessStore:       accessStore,
+		InventoryStore:    inventoryStore,
+		StructureStore:    structureStore,
+		PartyStore:        partyStore,
+		RatesStore:        ratesStore,
+		ObjectStore:       &modeObjectStore{objects: map[string][]byte{}},
+		ExpenseMax:        1 << 20,
 		Authenticator: identity.Authenticator{
 			FallbackOrg: testutil.OrgID,
 			Verifier:    fixture.verifier,
@@ -180,7 +190,7 @@ func newModeServer(t *testing.T, mode app.Mode) *modeServer {
 		Context:   context.Background(),
 		BodyLimit: 2 << 20,
 	}, dependencies)
-	return &modeServer{app: router, db: fixture.db, token: fixture.tokens["mode-admin"], noRoleToken: fixture.tokens["mode-none"], key: fixture.key}
+	return &modeServer{app: router, db: fixture.db, token: fixture.tokens["mode-admin"], noRoleToken: fixture.tokens["mode-none"], accountantToken: fixture.tokens["mode-accountant"], key: fixture.key}
 }
 
 // splitInternalToken is a test-only shared secret. It is deliberately not

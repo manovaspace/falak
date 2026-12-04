@@ -304,6 +304,8 @@ type VoidExpenseInput struct {
 	ExpectedVersion *int
 	Actor           string
 	Reason          *string
+	// FromPayslip is true only when the payslip void path voids a payroll entry.
+	FromPayslip bool
 }
 
 // PaymentRecord is a validated payment the store records against one expense.
@@ -873,6 +875,8 @@ type FinancePayment struct {
 	Valuations            []Valuation               `json:"valuations"`
 	AllowedActions        []string                  `json:"allowed_actions"`
 	RequestHash           string                    `json:"-"`
+	// PayrollSourced is true when an allocation settles an entry People posted.
+	PayrollSourced bool `json:"-"`
 }
 
 // FinancePaymentCreateInput captures validated input for recording a finance payment.
@@ -907,7 +911,9 @@ type FinancePaymentListFilter struct {
 	To                  *time.Time
 	UnallocatedOnly     bool
 	IncludeVoided       bool
-	SiteScope           SiteScopeFilter
-	PageSize            int
-	Offset              int
+	// ExcludePayroll keeps payments that settle a payroll entry out of the result.
+	ExcludePayroll bool
+	SiteScope      SiteScopeFilter
+	PageSize       int
+	Offset         int
 }

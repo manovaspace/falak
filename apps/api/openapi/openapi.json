@@ -6101,6 +6101,10 @@
               "payment_invalid_reference",
               "payment_not_found",
               "payment_prepayment_requires_counterparty",
+              "payroll_category_missing",
+              "payroll_entry_managed",
+              "payslip_net_not_payable",
+              "payslip_not_approved",
               "payslip_not_draft",
               "payslip_not_found",
               "payslip_not_voidable",
@@ -12166,6 +12170,50 @@
           },
           {
             "properties": {
+              "finance": {
+                "description": "The staff entry and payment this payslip posted (requires people.payroll.read)",
+                "properties": {
+                  "behind": {
+                    "description": "The payslip changed after its entry was posted",
+                    "type": "boolean"
+                  },
+                  "entry_id": {
+                    "format": "uuid",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "money_account_id": {
+                    "format": "uuid",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "paid_at": {
+                    "format": "date-time",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "payment_id": {
+                    "format": "uuid",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "source_version": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ]
+                  }
+                },
+                "type": "object"
+              },
               "lines": {
                 "items": {
                   "$ref": "#/components/schemas/PayslipLine"
@@ -19926,7 +19974,9 @@
           },
           "409": {
             "$ref": "#/components/responses/ApiError",
-            "description": "Entry is voided or attachment limit reached"
+            "description": "Entry is voided",
+            "is a payroll entry (payroll_entry_managed)": null,
+            "or attachment limit reached": null
           },
           "413": {
             "$ref": "#/components/responses/ApiError",
@@ -19960,7 +20010,7 @@
           },
           "409": {
             "$ref": "#/components/responses/ApiError",
-            "description": "Entry is voided"
+            "description": "Entry is voided or is a payroll entry (payroll_entry_managed)"
           },
           "default": {
             "$ref": "#/components/responses/ApiError"
@@ -20025,7 +20075,7 @@
           },
           "409": {
             "$ref": "#/components/responses/ApiError",
-            "description": "Entry is voided"
+            "description": "Entry is voided or is a payroll entry (payroll_entry_managed)"
           },
           "default": {
             "$ref": "#/components/responses/ApiError"
@@ -20051,7 +20101,8 @@
           },
           "403": {
             "$ref": "#/components/responses/ApiError",
-            "description": "Missing read permission"
+            "description": "Missing read permission",
+            "or a payroll entry without people.payroll.read": null
           },
           "404": {
             "$ref": "#/components/responses/ApiError",
@@ -21597,6 +21648,10 @@
               }
             },
             "description": "Expense file bytes."
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "A payroll expense without people.payroll.read"
           },
           "default": {
             "$ref": "#/components/responses/ApiError"
@@ -26378,7 +26433,8 @@
           "409": {
             "$ref": "#/components/responses/ApiError",
             "description": "Idempotency conflict",
-            "or over-allocation": null,
+            "or an allocation to a payroll entry (payroll_entry_managed)": null,
+            "over-allocation": null,
             "voided entry": null
           },
           "default": {
@@ -26520,7 +26576,9 @@
           },
           "409": {
             "$ref": "#/components/responses/ApiError",
-            "description": "Payment voided or allocation exceeds remaining"
+            "allocation exceeds remaining": null,
+            "description": "Payment voided",
+            "or the payment or allocation is payroll (payroll_entry_managed)": null
           },
           "default": {
             "$ref": "#/components/responses/ApiError"
@@ -26578,7 +26636,8 @@
           },
           "409": {
             "$ref": "#/components/responses/ApiError",
-            "description": "Payment already voided"
+            "description": "Payment already voided",
+            "or a payroll payment (payroll_entry_managed)": null
           },
           "default": {
             "$ref": "#/components/responses/ApiError"
@@ -26873,6 +26932,86 @@
           }
         },
         "summary": "Approve a draft payslip (requires people.manage)"
+      }
+    },
+    "/api/v1/people/payslips/{id}/pay": {
+      "parameters": [
+        {
+          "in": "path",
+          "name": "id",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "type": "string"
+          }
+        }
+      ],
+      "post": {
+        "description": "Records one payment of the payslip's net pay from a money account, allocated to the payslip's\nstaff entry. The caller also needs finance.payments.record on the account's site and within the\namount limit. A payslip whose net is not positive, or that is not approved, is refused. Paying\ntwice is refused; a concurrent retry settles once.\n",
+        "operationId": "payPeoplePayslip",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "method": {
+                    "description": "A closed payment method such as cash or bank_transfer",
+                    "type": "string"
+                  },
+                  "money_account_id": {
+                    "format": "uuid",
+                    "type": "string"
+                  },
+                  "version": {
+                    "description": "The version last read",
+                    "format": "int64",
+                    "minimum": 1,
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "version",
+                  "money_account_id",
+                  "method"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PayslipDetail"
+                }
+              }
+            },
+            "description": "The paid payslip."
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "The body is invalid or the money account is unavailable (account_unavailable)"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "The caller lacks people.manage or finance.payments.record on the account's site"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Payslip or money account not found (payslip_not_found)"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "The payslip is not approved (payslip_not_approved), its net is not payable (payslip_net_not_payable), or the version changed (version_conflict, current_version)"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Pay an approved payslip's net from a money account (requires people.manage)"
       }
     },
     "/api/v1/people/payslips/{id}/void": {

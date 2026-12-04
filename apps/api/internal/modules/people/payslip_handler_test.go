@@ -71,6 +71,18 @@ func (f *fakePayslips) ApprovePayslip(context.Context, uuid.UUID, int64, string)
 	return Payslip{Status: PayslipApproved}, nil
 }
 
+func (f *fakePayslips) PayPayslip(context.Context, uuid.UUID, int64, uuid.UUID, string, string) (Payslip, error) {
+	return Payslip{Status: PayslipPaid}, nil
+}
+
+// allowAllGate lets every finance permission pass, so the route tests see the
+// handler's own permission and mapping behaviour.
+type allowAllGate struct{}
+
+func (allowAllGate) CheckEntryPermission(fiber.Ctx, authorization.Permission) error { return nil }
+
+func (allowAllGate) CheckPayslipPayment(fiber.Ctx, uuid.UUID, int64, string) error { return nil }
+
 func (f *fakePayslips) VoidPayslip(_ context.Context, _ uuid.UUID, _ int64, reason, _ string) (Payslip, error) {
 	f.lastVoid = reason
 	return Payslip{}, f.voidErr
@@ -90,7 +102,7 @@ func payslipApp(granted ...authorization.Permission) (*fiber.App, *fakePayslips)
 	}
 	fake := &fakePayslips{}
 	app := fiber.New(fiber.Config{ErrorHandler: middleware.ErrorHandler})
-	Handler{Store: &fakeStore{}, Payslips: fake, Auth: auth}.RegisterRoutes(app.Group("/api/v1"))
+	Handler{Store: &fakeStore{}, Payslips: fake, PaymentGate: allowAllGate{}, Auth: auth}.RegisterRoutes(app.Group("/api/v1"))
 	return app, fake
 }
 

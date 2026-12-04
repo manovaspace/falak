@@ -529,6 +529,9 @@ type correctReceiveAllocationsRequest struct {
 // It runs the same request-time checks as a new bill and then re-emits the posted
 // event for that line only.
 func (h Handler) correctReceiveAllocations(c fiber.Ctx) error {
+	if err := h.refusePayrollEntry(c, c.Params("id")); err != nil {
+		return err
+	}
 	entry, err := h.findEntry(c)
 	if err != nil {
 		return err

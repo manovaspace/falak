@@ -83,22 +83,6 @@ func execInTx(t *testing.T, ctx context.Context, store *Store, query string, arg
 	return err
 }
 
-// execCommit runs one statement as the organization in ctx and commits it.
-func execCommit(t *testing.T, ctx context.Context, store *Store, query string, args ...any) {
-	t.Helper()
-	tx, err := database.BeginTx(ctx, store.db, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := tx.ExecContext(ctx, query, args...); err != nil {
-		_ = tx.Rollback()
-		t.Fatal(err)
-	}
-	if err := tx.Commit(); err != nil {
-		t.Fatal(err)
-	}
-}
-
 func countRows(t *testing.T, store *Store, query string, args ...any) int {
 	t.Helper()
 	var n int
@@ -276,7 +260,8 @@ func TestApprovedPayslipIsNeverOverwrittenAndVoidIsRecorded(t *testing.T) {
 		t.Fatalf("second approve = %v, want ErrPayslipNotDraft", err)
 	}
 
-	voided, err := store.VoidPayslip(ctx, ali.ID, approved.Version, "entered twice", "manager-1")
+	// The changed document was recorded as a revision, which moved the version on.
+	voided, err := store.VoidPayslip(ctx, ali.ID, still.Version, "entered twice", "manager-1")
 	if err != nil {
 		t.Fatalf("void approved: %v", err)
 	}
@@ -324,8 +309,10 @@ func TestPaidPayslipRefusesVoidAndEdits(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// Paying is slice #544; here only the schema status is set, by SQL.
-	execCommit(t, ctx, store, `UPDATE people.payslips SET status = 'paid' WHERE id = $1`, sara.ID)
+	// Pay through the store, so the payment and the paid state exist together.
+	if _, err := store.PayPayslip(ctx, sara.ID, approved.Version, uuid.New(), "bank_transfer", "manager-1"); err != nil {
+		t.Fatalf("pay: %v", err)
+	}
 	if _, err := store.VoidPayslip(ctx, sara.ID, approved.Version, "late", "manager-1"); !errors.Is(err, ErrPayslipNotVoidable) {
 		t.Fatalf("void of paid = %v, want ErrPayslipNotVoidable", err)
 	}

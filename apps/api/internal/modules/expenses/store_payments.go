@@ -138,7 +138,7 @@ func (s *PostgresStore) ListOpenEntriesForCounterparty(
 	sites SiteScopeFilter,
 ) ([]OpenEntry, error) {
 	orgID := tenancy.MustOrg(ctx)
-	where := " WHERE r.org_id=$1 AND r.record_status='posted' AND r.type=$2 AND r.counterparty_party_id=$3 AND (r.amount_minor_units - COALESCE(pay.paid,0)) > 0"
+	where := " WHERE r.org_id=$1 AND r.record_status='posted' AND r.type=$2 AND r.counterparty_party_id=$3 AND r.source_module IS DISTINCT FROM 'people' AND (r.amount_minor_units - COALESCE(pay.paid,0)) > 0"
 	args := []any{orgID, direction, counterpartyPartyID}
 	where, args = applyExpenseSiteScope(where, args, sites)
 
@@ -259,12 +259,30 @@ func (s *PostgresStore) CreateFinancePayment(ctx context.Context, input FinanceP
 		return FinancePayment{}, err
 	}
 	defer func() { _ = tx.Rollback() }()
-
-	if err := s.isPeriodClosed(ctx, orgID, input.PaidAt); err != nil {
+	paymentID, err := s.createFinancePaymentTx(ctx, tx, orgID, input, false)
+	if err != nil {
 		return FinancePayment{}, err
 	}
+	if err := tx.Commit(); err != nil {
+		return FinancePayment{}, err
+	}
+	return s.GetFinancePayment(ctx, paymentID)
+}
+
+// createFinancePaymentTx records a payment and its allocations inside the
+// caller's transaction, so the People payslip port can write a payment and the
+// payslip state together. allowPayroll is true only for that port: a finance
+// route may not allocate a payment to an entry that People posted.
+func (s *PostgresStore) createFinancePaymentTx(ctx context.Context, tx *sql.Tx, orgID uuid.UUID, input FinancePaymentCreateInput, allowPayroll bool) (uuid.UUID, error) {
+	amountMinor, err := strconv.ParseInt(strings.TrimSpace(input.AmountMinorUnits), 10, 64)
+	if err != nil || amountMinor <= 0 {
+		return uuid.Nil, errPaymentAmount
+	}
+	if err := s.isPeriodClosed(ctx, orgID, input.PaidAt); err != nil {
+		return uuid.Nil, err
+	}
 	if input.ChequeID != nil && input.Method != PaymentMethodCheque {
-		return FinancePayment{}, ErrChequePaymentRequiresChequeMethod
+		return uuid.Nil, ErrChequePaymentRequiresChequeMethod
 	}
 
 	effectiveAccountID := input.MoneyAccountID
@@ -276,7 +294,7 @@ func (s *PostgresStore) CreateFinancePayment(ctx context.Context, input FinanceP
 			ctx, tx, orgID, *input.ChequeID, input.Direction, input.MoneyAccountID, amountMinor,
 		)
 		if err != nil {
-			return FinancePayment{}, err
+			return uuid.Nil, err
 		}
 		if effectiveSiteID == nil && chequeSiteID != nil {
 			effectiveSiteID = chequeSiteID
@@ -286,26 +304,31 @@ func (s *PostgresStore) CreateFinancePayment(ctx context.Context, input FinanceP
 		var isActive bool
 		err = tx.QueryRowContext(ctx, `SELECT is_active FROM expenses.accounts WHERE org_id=$1 AND id=$2`, orgID, *effectiveAccountID).Scan(&isActive)
 		if errors.Is(err, sql.ErrNoRows) {
-			return FinancePayment{}, ErrMoneyAccountNotFound
+			return uuid.Nil, ErrMoneyAccountNotFound
 		}
 		if err != nil {
-			return FinancePayment{}, err
+			return uuid.Nil, err
 		}
 		if !isActive {
-			return FinancePayment{}, ErrMoneyAccountInactive
+			return uuid.Nil, ErrMoneyAccountInactive
 		}
 	}
 
 	entries, err := loadAndLockAllocationEntriesTx(ctx, tx, orgID, allocationEntryIDs(input.Allocations))
 	if err != nil {
-		return FinancePayment{}, err
+		return uuid.Nil, err
+	}
+	if !allowPayroll {
+		if err := refusePayrollAllocationsTx(ctx, tx, orgID, allocationEntryIDs(input.Allocations)); err != nil {
+			return uuid.Nil, err
+		}
 	}
 	if err := ValidateAllocations(PaymentRuleTarget{
 		Direction:           input.Direction,
 		CounterpartyPartyID: input.CounterpartyPartyID,
 		UnallocatedMinor:    amountMinor,
 	}, input.Allocations, entries); err != nil {
-		return FinancePayment{}, err
+		return uuid.Nil, err
 	}
 
 	paymentID := input.ID
@@ -331,28 +354,25 @@ func (s *PostgresStore) CreateFinancePayment(ctx context.Context, input FinanceP
 		var winnerHash sql.NullString
 		findErr := tx.QueryRowContext(ctx, `SELECT id, request_hash FROM expenses.payments WHERE org_id=$1 AND idempotency_key=$2`, orgID, strings.TrimSpace(input.IdempotencyKey)).Scan(&winnerID, &winnerHash)
 		if findErr != nil {
-			return FinancePayment{}, findErr
+			return uuid.Nil, findErr
 		}
 		if winnerHash.Valid && winnerHash.String != "" && winnerHash.String != input.RequestHash {
-			return FinancePayment{}, ErrIdempotencyKeyConflict
+			return uuid.Nil, ErrIdempotencyKeyConflict
 		}
-		if err := tx.Commit(); err != nil {
-			return FinancePayment{}, err
-		}
-		return s.GetFinancePayment(ctx, winnerID)
+		return winnerID, nil
 	}
 	if err != nil {
 		if isChequePaymentUniqueViolation(err) {
-			return FinancePayment{}, ErrChequeAlreadyLinkedToPayment
+			return uuid.Nil, ErrChequeAlreadyLinkedToPayment
 		}
-		return FinancePayment{}, err
+		return uuid.Nil, err
 	}
 
 	if err := insertPaymentAllocationsTx(ctx, tx, orgID, insertedID, input.ActorSubject, input.Allocations); err != nil {
-		return FinancePayment{}, err
+		return uuid.Nil, err
 	}
 	if _, err := s.snapshotRecordValuationsTx(ctx, tx, orgID, "payment", insertedID, input.AmountMinorUnits, input.PaidAt.UTC(), 1); err != nil {
-		return FinancePayment{}, err
+		return uuid.Nil, err
 	}
 	if err := emitPaymentCreatedOutboxTx(ctx, tx, orgID, Payment{
 		ID:                insertedID.String(),
@@ -363,19 +383,16 @@ func (s *PostgresStore) CreateFinancePayment(ctx context.Context, input FinanceP
 		Reference:         input.Reference,
 		RecordedBySubject: input.ActorSubject,
 	}); err != nil {
-		return FinancePayment{}, err
+		return uuid.Nil, err
 	}
 	if effectiveAccountID != nil && (input.ChequeID == nil || chequeCleared) {
 		if err := s.trySelfCloseReconciliationsTx(ctx, tx, orgID, *effectiveAccountID, input.PaidAt.UTC(), refs.Ref{
 			Module: "finance", Type: "payment", ID: insertedID, Version: 1,
 		}, input.ActorSubject); err != nil {
-			return FinancePayment{}, err
+			return uuid.Nil, err
 		}
 	}
-	if err := tx.Commit(); err != nil {
-		return FinancePayment{}, err
-	}
-	return s.GetFinancePayment(ctx, insertedID)
+	return insertedID, nil
 }
 
 func (s *PostgresStore) AllocateFinancePayment(ctx context.Context, paymentID uuid.UUID, actor string, allocations []Allocation) (FinancePayment, error) {
@@ -428,6 +445,9 @@ func (s *PostgresStore) AllocateFinancePayment(ctx context.Context, paymentID uu
 	}
 	unallocated := amountMinor - allocatedMinor
 
+	if err := refusePayrollAllocationsTx(ctx, tx, orgID, allocationEntryIDs(allocations)); err != nil {
+		return FinancePayment{}, err
+	}
 	entries, err := loadAndLockAllocationEntriesTx(ctx, tx, orgID, allocationEntryIDs(allocations))
 	if err != nil {
 		return FinancePayment{}, err
@@ -477,6 +497,15 @@ func (s *PostgresStore) VoidFinancePayment(ctx context.Context, paymentID uuid.U
 	if voidedAt.Valid {
 		return FinancePayment{}, ErrPaymentAlreadyVoided
 	}
+	var payrollAllocations int
+	if err := tx.QueryRowContext(ctx, `SELECT count(*) FROM expenses.payment_allocations pa
+		JOIN expenses.expenses e ON e.org_id=pa.org_id AND e.id=pa.entry_id
+		WHERE pa.org_id=$1 AND pa.payment_id=$2 AND e.source_module='people'`, orgID, paymentID).Scan(&payrollAllocations); err != nil {
+		return FinancePayment{}, err
+	}
+	if payrollAllocations > 0 {
+		return FinancePayment{}, ErrPayrollEntryManaged
+	}
 	if err := s.isPeriodClosed(ctx, orgID, paidAt); err != nil {
 		return FinancePayment{}, err
 	}
@@ -504,6 +533,42 @@ func (s *PostgresStore) VoidFinancePayment(ctx context.Context, paymentID uuid.U
 		return FinancePayment{}, err
 	}
 	return s.GetFinancePayment(ctx, paymentID)
+}
+
+// markPayrollPayments flags the payments that settle a payslip's entry, so a
+// reader without payroll read gets them masked.
+func (s *PostgresStore) markPayrollPayments(ctx context.Context, orgID uuid.UUID, items []FinancePayment) error {
+	ids := make([]uuid.UUID, 0, len(items))
+	index := make(map[uuid.UUID]int, len(items))
+	for i, item := range items {
+		id, err := uuid.Parse(item.ID)
+		if err != nil {
+			continue
+		}
+		ids = append(ids, id)
+		index[id] = i
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+	rows, err := s.db.QueryContext(ctx, `SELECT DISTINCT pa.payment_id
+		FROM expenses.payment_allocations pa
+		JOIN expenses.expenses e ON e.org_id=pa.org_id AND e.id=pa.entry_id
+		WHERE pa.org_id=$1 AND pa.payment_id = ANY($2::uuid[]) AND e.source_module='people'`, orgID, ids)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = rows.Close() }()
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return err
+		}
+		if i, ok := index[id]; ok {
+			items[i].PayrollSourced = true
+		}
+	}
+	return rows.Err()
 }
 
 func (s *PostgresStore) CountFinancePayments(ctx context.Context, filter FinancePaymentListFilter) (int, error) {
@@ -619,6 +684,9 @@ func (s *PostgresStore) hydrateFinancePayments(ctx context.Context, items []Fina
 		return nil
 	}
 	orgID := tenancy.MustOrg(ctx)
+	if err := s.markPayrollPayments(ctx, orgID, items); err != nil {
+		return err
+	}
 	paymentIDs := make([]uuid.UUID, 0, len(items))
 	subjects := make([]string, 0, len(items))
 	partyIDs := make([]uuid.UUID, 0, len(items))
@@ -725,6 +793,11 @@ func (s *PostgresStore) hydrateFinancePayments(ctx context.Context, items []Fina
 
 func financePaymentWhere(orgID uuid.UUID, filter FinancePaymentListFilter) (string, []any) {
 	clauses := []string{"p.org_id=$1"}
+	if filter.ExcludePayroll {
+		clauses = append(clauses, `NOT EXISTS (SELECT 1 FROM expenses.payment_allocations pa
+			JOIN expenses.expenses e ON e.org_id=pa.org_id AND e.id=pa.entry_id
+			WHERE pa.org_id=p.org_id AND pa.payment_id=p.id AND e.source_module='people')`)
+	}
 	args := []any{orgID}
 	add := func(cond func(pos int) string, val any) {
 		args = append(args, val)

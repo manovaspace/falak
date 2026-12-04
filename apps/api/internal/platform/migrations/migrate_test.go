@@ -20,9 +20,10 @@ func TestLatestVersionIncludesCurrentModuleMigrations(t *testing.T) {
 	}
 	// 00089 is assets, 00090 is the People employee parties backfill, 00091 is
 	// the bill-first receive inboxes and allocations, 00092 is asset counts and
-	// 00093 is People payslips; the latest version must be the latest of them.
-	if version != 93 {
-		t.Fatalf("latestVersion() = %d, want 93", version)
+	// 00093 is People payslips and 00096 is payslip finance payments; the latest
+	// version must be the latest of them.
+	if version != 96 {
+		t.Fatalf("latestVersion() = %d, want 96", version)
 	}
 }
 

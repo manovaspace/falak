@@ -30,6 +30,9 @@ func withTestPrincipal(handler fiber.Handler) fiber.Handler {
 	}
 }
 
+// Entry reports no payroll entry, so the payroll guard lets the request through.
+func (paymentStore) Entry(context.Context, string) (Entry, error) { return Entry{}, nil }
+
 // paymentStore answers RecordPayment with a fixed refusal and nothing else.
 type paymentStore struct {
 	Store

@@ -111,7 +111,7 @@ export type ErrorEnvelope = {
     /**
      * Stable machine code. Clients branch on this value. The message field is English text for logs, not for display.
      */
-    error: 'access_not_assigned' | 'account_fields_required' | 'account_invalid_account_ref' | 'account_invalid_holder_subject' | 'account_not_found' | 'account_rename_forbidden' | 'account_unavailable' | 'admin_assignment_forbidden' | 'admin_role_forbidden' | 'amount_limit_exceeded' | 'asset_class_not_found' | 'asset_code_taken' | 'asset_count_already_open' | 'asset_count_line_invalid' | 'asset_count_not_found' | 'asset_count_not_open' | 'asset_custodian_not_found' | 'asset_disposal_kind_required' | 'asset_invalid_status' | 'asset_invalid_transition' | 'asset_invalid_unit' | 'asset_not_found' | 'asset_required' | 'asset_site_not_found' | 'asset_too_large' | 'asset_version_conflict' | 'assignment_not_found' | 'attachment_checksum_mismatch' | 'attachment_limit_reached' | 'attachment_not_found' | 'authentication_required' | 'branding_asset_not_found' | 'category_inactive' | 'category_not_found' | 'cheque_bank_fee_category_not_found' | 'cheque_book_closed' | 'cheque_book_invalid_status' | 'cheque_book_invalid_transition' | 'cheque_book_not_found' | 'cheque_book_serial_overlap' | 'cheque_certificate_attachment_invalid' | 'cheque_duplicate_sayad_id' | 'cheque_invalid_dates' | 'cheque_invalid_direction' | 'cheque_invalid_purpose' | 'cheque_invalid_sayad_id' | 'cheque_invalid_status' | 'cheque_invalid_transition' | 'cheque_invalid_transition_kind' | 'cheque_not_found' | 'cheque_owner_required' | 'cheque_sayad_id_required' | 'color_low_contrast' | 'conflict' | 'current_password_invalid' | 'date_range_required' | 'discrepancy_already_closed' | 'discrepancy_invalid_kind' | 'discrepancy_invalid_resolution_kind' | 'discrepancy_not_found' | 'discrepancy_resolution_kind_required' | 'discrepancy_resolution_note_required' | 'discrepancy_resolution_refused' | 'display_name_required' | 'duplicate_code' | 'entry_allocation_invalid' | 'entry_owner_party_required' | 'entry_transfer_invalid' | 'entry_type_immutable' | 'entry_type_not_allowed' | 'entry_use_transfers' | 'expense_category_exists' | 'expense_category_id_required' | 'expense_category_invalid_field_toggles' | 'expense_category_invalid_nature' | 'expense_category_invalid_parent' | 'expense_category_invalid_standard_code' | 'expense_category_max_depth' | 'expense_category_nature_locked' | 'expense_category_not_found' | 'expense_category_unavailable' | 'expense_core_field_hidden' | 'expense_core_field_required' | 'expense_field_config_invalid' | 'expense_file_not_found' | 'expense_has_active_payments' | 'expense_invalid_account_id' | 'expense_invalid_category_id' | 'expense_invalid_extras' | 'expense_invalid_lines' | 'expense_invalid_notes' | 'expense_invalid_provider_id' | 'expense_invalid_title' | 'expense_line_invalid' | 'expense_line_item_unavailable' | 'expense_lines_disabled' | 'expense_not_found' | 'expense_receive_linked' | 'expense_receive_not_correctable' | 'expense_revision_not_found' | 'expense_total_below_paid' | 'expense_version_conflict' | 'expense_voided' | 'file_required' | 'file_too_large' | 'forbidden' | 'gone' | 'google_already_linked' | 'google_cancelled' | 'google_email_mismatch' | 'google_failed' | 'google_identity_taken' | 'google_not_allowed' | 'guarantee_invalid_reason' | 'guarantee_invalid_status' | 'guarantee_not_found' | 'icon_not_square' | 'insufficient_stock' | 'internal_authentication_required' | 'internal_error' | 'invalid_access_state' | 'invalid_action' | 'invalid_amount' | 'invalid_asset_kind' | 'invalid_assignment' | 'invalid_body' | 'invalid_branding' | 'invalid_business_day_cutoff' | 'invalid_color' | 'invalid_contact' | 'invalid_cursor' | 'invalid_date' | 'invalid_date_range' | 'invalid_display_name' | 'invalid_file' | 'invalid_filter' | 'invalid_has_movements' | 'invalid_id' | 'invalid_idempotency_key' | 'invalid_image' | 'invalid_invite' | 'invalid_is_active' | 'invalid_limits' | 'invalid_module' | 'invalid_module_request' | 'invalid_name' | 'invalid_optional_field' | 'invalid_org' | 'invalid_org_id' | 'invalid_pagination' | 'invalid_people_record' | 'invalid_quantity' | 'invalid_query' | 'invalid_reason' | 'invalid_reason_type' | 'invalid_recent_limit' | 'invalid_request' | 'invalid_role' | 'invalid_scope' | 'invalid_site_type' | 'invalid_sort' | 'invalid_status' | 'invalid_subject' | 'invalid_summary_interval' | 'invalid_svg' | 'invalid_tier' | 'invalid_timezone' | 'invalid_token' | 'invite_expired' | 'invite_invalid' | 'invite_needs_password' | 'item_logo_not_found' | 'item_not_found' | 'last_admin' | 'last_owner' | 'last_sign_in_method' | 'location_not_found' | 'membership_removed' | 'membership_suspended' | 'method_not_allowed' | 'module_in_plan' | 'module_not_enabled' | 'module_not_found' | 'module_not_in_plan' | 'money_account_currency_locked' | 'money_account_holder_party_required' | 'money_account_invalid_currency' | 'money_account_invalid_field' | 'money_account_invalid_kind' | 'money_account_kind_locked' | 'money_account_not_found' | 'money_account_site_required' | 'money_account_tip_box_exists' | 'money_account_tip_box_invalid' | 'money_account_tip_box_reconcile_forbidden' | 'name_required' | 'no_password_identifier' | 'no_subscription' | 'not_found' | 'not_owner' | 'note_too_long' | 'optional_field_required' | 'org_id_required' | 'org_not_provisioned' | 'org_required' | 'org_suspended' | 'owner_contact_invalid' | 'party_already_linked' | 'party_engagement_not_found' | 'party_invalid_engagement_type' | 'party_invalid_kind' | 'party_invalid_payment_kind' | 'party_invalid_role' | 'party_merge_conflict' | 'party_not_found' | 'party_payment_detail_inactive' | 'party_payment_detail_not_found' | 'party_revision_not_found' | 'party_subject_already_linked' | 'password_too_short' | 'pattern_required' | 'payload_too_large' | 'payment_account_required' | 'payment_actor_required' | 'payment_allocation_invalid' | 'payment_already_voided' | 'payment_exceeds_expense_total' | 'payment_exceeds_remaining' | 'payment_has_other_allocations' | 'payment_idempotency_key_conflict' | 'payment_invalid_detail' | 'payment_invalid_direction' | 'payment_invalid_idempotency_key' | 'payment_invalid_method' | 'payment_invalid_note' | 'payment_invalid_reference' | 'payment_not_found' | 'payment_prepayment_requires_counterparty' | 'payslip_not_draft' | 'payslip_not_found' | 'payslip_not_voidable' | 'period_closed' | 'permission_required' | 'plan_limit_reached' | 'plan_not_found' | 'primary_required' | 'provider_fields_required' | 'provider_invalid_description' | 'provider_invalid_phone' | 'provider_not_found' | 'provider_unavailable' | 'rate_limited' | 'reason_required' | 'reference_conflict' | 'request_already_resolved' | 'request_exists' | 'request_failed' | 'request_id_reused' | 'request_not_found' | 'role_escalation' | 'role_exists' | 'role_in_use' | 'role_not_found' | 'role_required' | 'sales_cash_box_not_found' | 'sales_channel_invalid_commission' | 'sales_channel_invalid_delay' | 'sales_channel_invalid_kind' | 'sales_channel_not_found' | 'sales_channel_party_required' | 'sales_day_close_already_closed' | 'sales_day_close_already_exists' | 'sales_day_close_already_open' | 'sales_day_close_difference_note_required' | 'sales_day_close_invalid_payment_method' | 'sales_day_close_not_found' | 'sales_day_close_version_conflict' | 'sales_money_account_invalid' | 'sales_money_account_not_found' | 'sales_payment_method_account_missing' | 'sales_tip_box_not_found' | 'scope_id_required' | 'scope_type_required' | 'service_unavailable' | 'session_expired' | 'sign_up_disabled' | 'site_has_active_locations' | 'site_not_found' | 'slug_taken' | 'state_expired' | 'storage_mismatch' | 'subject_required' | 'subjects_required' | 'subscription_expired' | 'subscription_suspended' | 'summary_range_too_large' | 'system_role' | 'tenant_not_found' | 'tenant_provision_incomplete' | 'too_many_scopes' | 'too_many_subjects' | 'unknown_optional_field' | 'unknown_permission' | 'unreadable_asset' | 'unsupported_asset_type' | 'unsupported_file_type' | 'unsupported_media_type' | 'upstream_unavailable' | 'user_not_found' | 'user_state_conflict' | 'valuation_rate_invalid' | 'valuation_unit_not_found' | 'version_conflict' | 'workspace_full';
+    error: 'access_not_assigned' | 'account_fields_required' | 'account_invalid_account_ref' | 'account_invalid_holder_subject' | 'account_not_found' | 'account_rename_forbidden' | 'account_unavailable' | 'admin_assignment_forbidden' | 'admin_role_forbidden' | 'amount_limit_exceeded' | 'asset_class_not_found' | 'asset_code_taken' | 'asset_count_already_open' | 'asset_count_line_invalid' | 'asset_count_not_found' | 'asset_count_not_open' | 'asset_custodian_not_found' | 'asset_disposal_kind_required' | 'asset_invalid_status' | 'asset_invalid_transition' | 'asset_invalid_unit' | 'asset_not_found' | 'asset_required' | 'asset_site_not_found' | 'asset_too_large' | 'asset_version_conflict' | 'assignment_not_found' | 'attachment_checksum_mismatch' | 'attachment_limit_reached' | 'attachment_not_found' | 'authentication_required' | 'branding_asset_not_found' | 'category_inactive' | 'category_not_found' | 'cheque_bank_fee_category_not_found' | 'cheque_book_closed' | 'cheque_book_invalid_status' | 'cheque_book_invalid_transition' | 'cheque_book_not_found' | 'cheque_book_serial_overlap' | 'cheque_certificate_attachment_invalid' | 'cheque_duplicate_sayad_id' | 'cheque_invalid_dates' | 'cheque_invalid_direction' | 'cheque_invalid_purpose' | 'cheque_invalid_sayad_id' | 'cheque_invalid_status' | 'cheque_invalid_transition' | 'cheque_invalid_transition_kind' | 'cheque_not_found' | 'cheque_owner_required' | 'cheque_sayad_id_required' | 'color_low_contrast' | 'conflict' | 'current_password_invalid' | 'date_range_required' | 'discrepancy_already_closed' | 'discrepancy_invalid_kind' | 'discrepancy_invalid_resolution_kind' | 'discrepancy_not_found' | 'discrepancy_resolution_kind_required' | 'discrepancy_resolution_note_required' | 'discrepancy_resolution_refused' | 'display_name_required' | 'duplicate_code' | 'entry_allocation_invalid' | 'entry_owner_party_required' | 'entry_transfer_invalid' | 'entry_type_immutable' | 'entry_type_not_allowed' | 'entry_use_transfers' | 'expense_category_exists' | 'expense_category_id_required' | 'expense_category_invalid_field_toggles' | 'expense_category_invalid_nature' | 'expense_category_invalid_parent' | 'expense_category_invalid_standard_code' | 'expense_category_max_depth' | 'expense_category_nature_locked' | 'expense_category_not_found' | 'expense_category_unavailable' | 'expense_core_field_hidden' | 'expense_core_field_required' | 'expense_field_config_invalid' | 'expense_file_not_found' | 'expense_has_active_payments' | 'expense_invalid_account_id' | 'expense_invalid_category_id' | 'expense_invalid_extras' | 'expense_invalid_lines' | 'expense_invalid_notes' | 'expense_invalid_provider_id' | 'expense_invalid_title' | 'expense_line_invalid' | 'expense_line_item_unavailable' | 'expense_lines_disabled' | 'expense_not_found' | 'expense_receive_linked' | 'expense_receive_not_correctable' | 'expense_revision_not_found' | 'expense_total_below_paid' | 'expense_version_conflict' | 'expense_voided' | 'file_required' | 'file_too_large' | 'forbidden' | 'gone' | 'google_already_linked' | 'google_cancelled' | 'google_email_mismatch' | 'google_failed' | 'google_identity_taken' | 'google_not_allowed' | 'guarantee_invalid_reason' | 'guarantee_invalid_status' | 'guarantee_not_found' | 'icon_not_square' | 'insufficient_stock' | 'internal_authentication_required' | 'internal_error' | 'invalid_access_state' | 'invalid_action' | 'invalid_amount' | 'invalid_asset_kind' | 'invalid_assignment' | 'invalid_body' | 'invalid_branding' | 'invalid_business_day_cutoff' | 'invalid_color' | 'invalid_contact' | 'invalid_cursor' | 'invalid_date' | 'invalid_date_range' | 'invalid_display_name' | 'invalid_file' | 'invalid_filter' | 'invalid_has_movements' | 'invalid_id' | 'invalid_idempotency_key' | 'invalid_image' | 'invalid_invite' | 'invalid_is_active' | 'invalid_limits' | 'invalid_module' | 'invalid_module_request' | 'invalid_name' | 'invalid_optional_field' | 'invalid_org' | 'invalid_org_id' | 'invalid_pagination' | 'invalid_people_record' | 'invalid_quantity' | 'invalid_query' | 'invalid_reason' | 'invalid_reason_type' | 'invalid_recent_limit' | 'invalid_request' | 'invalid_role' | 'invalid_scope' | 'invalid_site_type' | 'invalid_sort' | 'invalid_status' | 'invalid_subject' | 'invalid_summary_interval' | 'invalid_svg' | 'invalid_tier' | 'invalid_timezone' | 'invalid_token' | 'invite_expired' | 'invite_invalid' | 'invite_needs_password' | 'item_logo_not_found' | 'item_not_found' | 'last_admin' | 'last_owner' | 'last_sign_in_method' | 'location_not_found' | 'membership_removed' | 'membership_suspended' | 'method_not_allowed' | 'module_in_plan' | 'module_not_enabled' | 'module_not_found' | 'module_not_in_plan' | 'money_account_currency_locked' | 'money_account_holder_party_required' | 'money_account_invalid_currency' | 'money_account_invalid_field' | 'money_account_invalid_kind' | 'money_account_kind_locked' | 'money_account_not_found' | 'money_account_site_required' | 'money_account_tip_box_exists' | 'money_account_tip_box_invalid' | 'money_account_tip_box_reconcile_forbidden' | 'name_required' | 'no_password_identifier' | 'no_subscription' | 'not_found' | 'not_owner' | 'note_too_long' | 'optional_field_required' | 'org_id_required' | 'org_not_provisioned' | 'org_required' | 'org_suspended' | 'owner_contact_invalid' | 'party_already_linked' | 'party_engagement_not_found' | 'party_invalid_engagement_type' | 'party_invalid_kind' | 'party_invalid_payment_kind' | 'party_invalid_role' | 'party_merge_conflict' | 'party_not_found' | 'party_payment_detail_inactive' | 'party_payment_detail_not_found' | 'party_revision_not_found' | 'party_subject_already_linked' | 'password_too_short' | 'pattern_required' | 'payload_too_large' | 'payment_account_required' | 'payment_actor_required' | 'payment_allocation_invalid' | 'payment_already_voided' | 'payment_exceeds_expense_total' | 'payment_exceeds_remaining' | 'payment_has_other_allocations' | 'payment_idempotency_key_conflict' | 'payment_invalid_detail' | 'payment_invalid_direction' | 'payment_invalid_idempotency_key' | 'payment_invalid_method' | 'payment_invalid_note' | 'payment_invalid_reference' | 'payment_not_found' | 'payment_prepayment_requires_counterparty' | 'payroll_category_missing' | 'payroll_entry_managed' | 'payslip_net_not_payable' | 'payslip_not_approved' | 'payslip_not_draft' | 'payslip_not_found' | 'payslip_not_voidable' | 'period_closed' | 'permission_required' | 'plan_limit_reached' | 'plan_not_found' | 'primary_required' | 'provider_fields_required' | 'provider_invalid_description' | 'provider_invalid_phone' | 'provider_not_found' | 'provider_unavailable' | 'rate_limited' | 'reason_required' | 'reference_conflict' | 'request_already_resolved' | 'request_exists' | 'request_failed' | 'request_id_reused' | 'request_not_found' | 'role_escalation' | 'role_exists' | 'role_in_use' | 'role_not_found' | 'role_required' | 'sales_cash_box_not_found' | 'sales_channel_invalid_commission' | 'sales_channel_invalid_delay' | 'sales_channel_invalid_kind' | 'sales_channel_not_found' | 'sales_channel_party_required' | 'sales_day_close_already_closed' | 'sales_day_close_already_exists' | 'sales_day_close_already_open' | 'sales_day_close_difference_note_required' | 'sales_day_close_invalid_payment_method' | 'sales_day_close_not_found' | 'sales_day_close_version_conflict' | 'sales_money_account_invalid' | 'sales_money_account_not_found' | 'sales_payment_method_account_missing' | 'sales_tip_box_not_found' | 'scope_id_required' | 'scope_type_required' | 'service_unavailable' | 'session_expired' | 'sign_up_disabled' | 'site_has_active_locations' | 'site_not_found' | 'slug_taken' | 'state_expired' | 'storage_mismatch' | 'subject_required' | 'subjects_required' | 'subscription_expired' | 'subscription_suspended' | 'summary_range_too_large' | 'system_role' | 'tenant_not_found' | 'tenant_provision_incomplete' | 'too_many_scopes' | 'too_many_subjects' | 'unknown_optional_field' | 'unknown_permission' | 'unreadable_asset' | 'unsupported_asset_type' | 'unsupported_file_type' | 'unsupported_media_type' | 'upstream_unavailable' | 'user_not_found' | 'user_state_conflict' | 'valuation_rate_invalid' | 'valuation_unit_not_found' | 'version_conflict' | 'workspace_full';
     message: string;
     requestId: string;
     timestamp: string;
@@ -277,6 +277,20 @@ export type PayslipLine = {
 
 export type PayslipDetail = Payslip & {
     lines: Array<PayslipLine>;
+    /**
+     * The staff entry and payment this payslip posted (requires people.payroll.read)
+     */
+    finance?: {
+        entry_id?: string | null;
+        source_version?: number | null;
+        payment_id?: string | null;
+        money_account_id?: string | null;
+        paid_at?: string | null;
+        /**
+         * The payslip changed after its entry was posted
+         */
+        behind?: boolean;
+    };
 };
 
 export type PayslipGeneration = {
@@ -9986,6 +10000,10 @@ export type DownloadExpenseFileErrors = {
     /**
      * Standard API error envelope.
      */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
     default: ErrorEnvelope;
 };
 
@@ -10351,6 +10369,59 @@ export type VoidPeoplePayslipResponses = {
 };
 
 export type VoidPeoplePayslipResponse = VoidPeoplePayslipResponses[keyof VoidPeoplePayslipResponses];
+
+export type PayPeoplePayslipData = {
+    body: {
+        /**
+         * The version last read
+         */
+        version: number;
+        money_account_id: string;
+        /**
+         * A closed payment method such as cash or bank_transfer
+         */
+        method: string;
+    };
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/people/payslips/{id}/pay';
+};
+
+export type PayPeoplePayslipErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    409: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type PayPeoplePayslipError = PayPeoplePayslipErrors[keyof PayPeoplePayslipErrors];
+
+export type PayPeoplePayslipResponses = {
+    /**
+     * The paid payslip.
+     */
+    200: PayslipDetail;
+};
+
+export type PayPeoplePayslipResponse = PayPeoplePayslipResponses[keyof PayPeoplePayslipResponses];
 
 export type GetBrandingData = {
     body?: never;

@@ -102,3 +102,30 @@ SELECT position, kind, code, amount_minor_units::text AS amount_minor_units
 FROM people.payslip_lines
 WHERE org_id = $1 AND payslip_id = $2
 ORDER BY position;
+
+-- name: SetPayslipFinanceEntry :execrows
+UPDATE people.payslips
+SET finance_entry_id = @finance_entry_id,
+    finance_source_version = @finance_source_version,
+    updated_at = now()
+WHERE org_id = @org_id AND id = @id AND status = 'approved';
+
+-- name: SetPayslipPaid :execrows
+UPDATE people.payslips
+SET status = 'paid',
+    finance_payment_id = @finance_payment_id,
+    money_account_id = @money_account_id,
+    paid_at = @paid_at,
+    updated_at = now()
+WHERE org_id = @org_id AND id = @id AND status = 'approved';
+
+-- name: SetPayslipDocumentDraftHash :execrows
+UPDATE people.payslips
+SET document_draft_hash = @document_draft_hash,
+    updated_at = now()
+WHERE org_id = @org_id AND id = @id AND status IN ('approved', 'paid');
+
+-- name: GetPayslipFinanceState :one
+SELECT finance_entry_id, finance_source_version, finance_payment_id, money_account_id, paid_at, document_draft_hash
+FROM people.payslips
+WHERE org_id = $1 AND id = $2;

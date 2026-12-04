@@ -619,6 +619,9 @@ func expenseFilters(c fiber.Ctx) (string, []any, string, error) {
 		args = append(args, value)
 		conditions = append(conditions, fmt.Sprintf(condition, len(args)))
 	}
+	if payrollRowsHidden(c.Context()) && listingIsNarrowed(c) {
+		conditions = append(conditions, payrollExcludedCondition)
+	}
 	if value := strings.TrimSpace(c.Query("q")); value != "" {
 		cond, nextArgs, searchRank, err := buildExpenseSearchFilter(value, args)
 		if err != nil {
@@ -707,6 +710,9 @@ func parseFilterTime(value string, endOfDay bool) (time.Time, error) {
 }
 
 func (h Handler) recordPayment(c fiber.Ctx) error {
+	if err := h.refusePayrollEntry(c, c.Params("id")); err != nil {
+		return err
+	}
 	var request struct {
 		Amount         string          `json:"amount"`
 		Method         string          `json:"method"`
@@ -773,6 +779,9 @@ func (h Handler) recordPayment(c fiber.Ctx) error {
 }
 
 func (h Handler) voidPayment(c fiber.Ctx) error {
+	if err := h.refusePayrollEntry(c, c.Params("id")); err != nil {
+		return err
+	}
 	var request struct {
 		Reason string `json:"reason"`
 	}
@@ -809,6 +818,8 @@ func paymentError(err error, fallback string) error {
 	var overpayment *OverpaymentError
 	var belowPaid *TotalBelowPaidError
 	switch {
+	case errors.Is(err, ErrPayrollEntryManaged):
+		return apierr.New(fiber.StatusConflict, apierr.PayrollEntryManaged, err.Error())
 	case errors.As(err, &overpayment):
 		return apierr.New(fiber.StatusConflict, apierr.PaymentExceedsRemaining, err.Error())
 	case errors.As(err, &belowPaid):
@@ -817,6 +828,8 @@ func paymentError(err error, fallback string) error {
 		return apierr.New(fiber.StatusNotFound, apierr.ExpenseNotFound, err.Error())
 	case errors.Is(err, ErrExpenseVersionConflict):
 		return apierr.New(fiber.StatusConflict, apierr.ExpenseVersionConflict, err.Error())
+	case errors.Is(err, ErrPayrollEntryManaged):
+		return apierr.New(fiber.StatusConflict, apierr.PayrollEntryManaged, err.Error())
 	case errors.Is(err, ErrExpenseVoided):
 		return apierr.New(fiber.StatusConflict, apierr.ExpenseVoided, err.Error())
 	case errors.Is(err, ErrExpenseHasActivePayments):
@@ -940,6 +953,9 @@ func (h Handler) download(c fiber.Ctx) error {
 	if err := requireSiteEntryAccess(c, item.SiteID, item.UploaderSubject, identity.PermFinanceEntriesRead, identity.PermFinanceEntriesReadOwn); err != nil {
 		return err
 	}
+	if isPayrollExpense(item) && !canUnmaskPayroll(c) {
+		return identity.ForbiddenError(c, identity.PermPeoplePayrollRead)
+	}
 	if key == nil {
 		return apierr.New(fiber.StatusNotFound, apierr.ExpenseFileNotFound, "expense has no file")
 	}
@@ -958,6 +974,9 @@ func (h Handler) download(c fiber.Ctx) error {
 }
 
 func (h Handler) update(c fiber.Ctx) error {
+	if err := h.refusePayrollEntry(c, c.Params("id")); err != nil {
+		return err
+	}
 	id, err := uuid.Parse(c.Params("id"))
 	if err != nil {
 		return apierr.New(fiber.StatusBadRequest, apierr.InvalidID, "invalid expense ID")
@@ -1233,6 +1252,9 @@ func (h Handler) update(c fiber.Ctx) error {
 }
 
 func (h Handler) voidExpense(c fiber.Ctx) error {
+	if err := h.refusePayrollEntry(c, c.Params("id")); err != nil {
+		return err
+	}
 	id, err := uuid.Parse(c.Params("id"))
 	if err != nil {
 		return apierr.New(fiber.StatusBadRequest, apierr.InvalidID, "invalid expense ID")
@@ -1741,6 +1763,9 @@ func (h Handler) buildRestoreEdit(c fiber.Ctx, id uuid.UUID, revision int) (Expe
 // values pass the same checks an edit gets, then the store applies them under
 // the expense lock. The response is the expense after the restore.
 func (h Handler) restoreRevision(c fiber.Ctx) error {
+	if err := h.refusePayrollEntry(c, c.Params("id")); err != nil {
+		return err
+	}
 	id, revision, expectedVersion, err := parseRestoreInput(c, "invalid expense ID")
 	if err != nil {
 		return err
@@ -1787,6 +1812,9 @@ func (h Handler) restoreRevision(c fiber.Ctx) error {
 // restoreEntryRevision makes an entry (out, in, or transfer) match an earlier
 // revision and returns the updated Entry read model.
 func (h Handler) restoreEntryRevision(c fiber.Ctx) error {
+	if err := h.refusePayrollEntry(c, c.Params("id")); err != nil {
+		return err
+	}
 	id, revision, expectedVersion, err := parseRestoreInput(c, "invalid entry ID")
 	if err != nil {
 		return err

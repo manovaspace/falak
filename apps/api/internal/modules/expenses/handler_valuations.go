@@ -88,6 +88,9 @@ func (h Handler) listEntryValuations(c fiber.Ctx) error {
 	if err != nil {
 		return paymentError(err, "unable to load entry valuations")
 	}
+	if isPayrollEntry(item) && !canUnmaskPayroll(c) {
+		items = maskValuationHistoryForPayroll(items)
+	}
 	if !canViewOverrideActor(c, item) {
 		for i := range items {
 			items[i].OverrideActor = nil
@@ -113,6 +116,9 @@ func canViewOverrideActor(c fiber.Ctx, item Entry) bool {
 }
 
 func (h Handler) overrideEntryValuation(c fiber.Ctx) error {
+	if err := h.refusePayrollEntry(c, c.Params("id")); err != nil {
+		return err
+	}
 	id, err := uuid.Parse(c.Params("id"))
 	if err != nil {
 		return apierr.New(fiber.StatusBadRequest, apierr.InvalidID, "invalid entry ID")

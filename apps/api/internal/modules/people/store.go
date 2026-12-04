@@ -37,6 +37,7 @@ type Store struct {
 	db              *sql.DB
 	queries         *sqlcgen.Queries
 	parties         PartyPort
+	finance         FinanceLedger
 	payslipRecorder *revisions.Recorder
 }
 

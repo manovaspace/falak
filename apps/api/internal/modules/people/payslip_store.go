@@ -8,6 +8,7 @@ import (
 	"reflect"
 	"sort"
 	"strconv"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/manovaspace/falak/apps/api/internal/platform/database"
@@ -23,6 +24,7 @@ type PayslipPersister interface {
 	GetPayslip(ctx context.Context, id uuid.UUID) (Payslip, error)
 	UpdatePayslipNote(ctx context.Context, id uuid.UUID, expected int64, note *string, actor string) (Payslip, error)
 	ApprovePayslip(ctx context.Context, id uuid.UUID, expected int64, actor string) (Payslip, error)
+	PayPayslip(ctx context.Context, id uuid.UUID, expected int64, accountID uuid.UUID, method, actor string) (Payslip, error)
 	VoidPayslip(ctx context.Context, id uuid.UUID, expected int64, reason, actor string) (Payslip, error)
 }
 
@@ -35,9 +37,12 @@ type GenerateResult struct {
 	Refreshed int    `json:"refreshed"`
 	Unchanged int    `json:"unchanged"`
 	Locked    int    `json:"locked"`
-	Inactive  int    `json:"inactive"`
-	Unlinked  int    `json:"unlinked"`
-	Invalid   int    `json:"invalid"`
+	// Revised counts approved or paid payslips whose employee's document changed
+	// since it was last seen. The payslip keeps its amounts; it shows as behind.
+	Revised  int `json:"revised"`
+	Inactive int `json:"inactive"`
+	Unlinked int `json:"unlinked"`
+	Invalid  int `json:"invalid"`
 	// StaleDrafts lists employees with a draft for the period that generation
 	// no longer drafts (inactive, removed or unlinked). Their drafts are kept;
 	// a manager voids them.
@@ -154,6 +159,11 @@ func (s *Store) upsertDraft(ctx context.Context, tx *sql.Tx, org uuid.UUID, draf
 		return err
 	}
 	if current.Status != PayslipDraft {
+		if current.Status == PayslipApproved || current.Status == PayslipPaid {
+			if err := s.reviseLockedPayslip(ctx, tx, org, current, draft, actor, result); err != nil {
+				return err
+			}
+		}
 		result.Locked++
 		return nil
 	}
@@ -193,6 +203,41 @@ func (s *Store) upsertDraft(ctx context.Context, tx *sql.Tx, org uuid.UUID, draf
 		return err
 	}
 	result.Refreshed++
+	return nil
+}
+
+// reviseLockedPayslip notices that the People document now says something other
+// than an approved or paid payslip. The payslip keeps its amounts; generation
+// records the new draft fingerprint and a revision, and the payslip shows as
+// behind its finance entry. A repeat run with the same document records nothing.
+func (s *Store) reviseLockedPayslip(ctx context.Context, tx *sql.Tx, org uuid.UUID, current Payslip, draft Draft, actor string, result *GenerateResult) error {
+	queries := s.queries.WithTx(tx)
+	state, err := queries.GetPayslipFinanceState(ctx, sqlcgen.GetPayslipFinanceStateParams{OrgID: org, ID: current.ID})
+	if err != nil {
+		return err
+	}
+	desired := payslipContentHash(draft.payslip(nil))
+	known := payslipContentHash(current)
+	if state.DocumentDraftHash.Valid {
+		known = state.DocumentDraftHash.String
+	}
+	if desired == known {
+		return nil
+	}
+	if _, err := queries.SetPayslipDocumentDraftHash(ctx, sqlcgen.SetPayslipDocumentDraftHashParams{
+		OrgID: org, ID: current.ID, DocumentDraftHash: sql.NullString{String: desired, Valid: true},
+	}); err != nil {
+		return err
+	}
+	if _, err := s.payslipRecorder.Record(ctx, tx, revisions.RecordInput{
+		OrgID: org, EntityID: current.ID, Action: "updated", Actor: actor, RecordUnchanged: true,
+		Before:  snapshot(current),
+		After:   snapshot(current),
+		Details: map[string]any{"document_changed": true, "document_draft_hash": desired},
+	}); err != nil {
+		return err
+	}
+	result.Revised++
 	return nil
 }
 
@@ -282,7 +327,7 @@ func (s *Store) UpdatePayslipNote(ctx context.Context, id uuid.UUID, expected in
 		return payslipChange{
 			action: "updated",
 			next:   next,
-			write: func() error {
+			write: func(*sql.Tx) error {
 				affected, err := queries.SetDraftPayslipNote(ctx, sqlcgen.SetDraftPayslipNoteParams{OrgID: org, ID: current.ID, Note: sqlNullString(note)})
 				if err != nil {
 					return err
@@ -296,24 +341,110 @@ func (s *Store) UpdatePayslipNote(ctx context.Context, id uuid.UUID, expected in
 	})
 }
 
-// ApprovePayslip moves a draft to approved. Approved payslips refuse edits.
+// ApprovePayslip moves a draft to approved and posts its salary entry in the same
+// transaction: the entry (gross labor cost, source people/payslip) and the payslip
+// status either both commit or neither does. A repeated approval is refused by the
+// status check, and the entry is unique per payslip in the database.
 func (s *Store) ApprovePayslip(ctx context.Context, id uuid.UUID, expected int64, actor string) (Payslip, error) {
+	ledger, err := s.financeLedger()
+	if err != nil {
+		return Payslip{}, err
+	}
 	return s.changePayslip(ctx, id, expected, actor, func(queries *sqlcgen.Queries, org uuid.UUID, current Payslip) (payslipChange, error) {
 		if current.Status != PayslipDraft {
 			return payslipChange{}, ErrPayslipNotDraft
 		}
 		next := current
 		next.Status = PayslipApproved
+		next.Version = current.Version + 1
 		return payslipChange{
 			action: "approved",
 			next:   next,
-			write: func() error {
+			write: func(tx *sql.Tx) error {
 				affected, err := queries.ApprovePayslip(ctx, sqlcgen.ApprovePayslipParams{OrgID: org, ID: current.ID})
 				if err != nil {
 					return err
 				}
 				if affected != 1 {
 					return ErrPayslipNotDraft
+				}
+				// The entry is the labor cost: earnings, base and allowances plus the KPI
+				// bonus. Deductions are withheld from pay, so they stay owed on the entry
+				// until a payment or another settlement covers them.
+				entryID, err := ledger.PostEntry(ctx, tx, PayslipEntryPost{
+					PayslipID: current.ID, PartyID: current.PartyID, Period: current.Period,
+					OccurredAt: time.Now().UTC(), EarningsMinor: current.GrossMinor + current.KPIBonusMinor,
+					Version: next.Version, Actor: actor,
+				})
+				if err != nil {
+					return err
+				}
+				affected, err = queries.SetPayslipFinanceEntry(ctx, sqlcgen.SetPayslipFinanceEntryParams{
+					OrgID: org, ID: current.ID,
+					FinanceEntryID:       uuid.NullUUID{UUID: entryID, Valid: true},
+					FinanceSourceVersion: sql.NullInt32{Int32: int32(next.Version), Valid: true},
+				})
+				if err != nil {
+					return err
+				}
+				if affected != 1 {
+					return ErrPayslipNotDraft
+				}
+				return nil
+			},
+		}, nil
+	})
+}
+
+// PayPayslip settles an approved payslip's net pay: a payment from the money
+// account against the payslip's entry, and the status change to paid, in one
+// transaction. The payment's idempotency key is derived from the payslip, so the
+// database holds one payment per payslip. The caller checks the account and
+// amount permissions before calling.
+func (s *Store) PayPayslip(ctx context.Context, id uuid.UUID, expected int64, accountID uuid.UUID, method, actor string) (Payslip, error) {
+	ledger, err := s.financeLedger()
+	if err != nil {
+		return Payslip{}, err
+	}
+	return s.changePayslip(ctx, id, expected, actor, func(queries *sqlcgen.Queries, org uuid.UUID, current Payslip) (payslipChange, error) {
+		if current.Status != PayslipApproved || current.FinanceEntryID == nil {
+			return payslipChange{}, ErrPayslipNotApproved
+		}
+		if current.NetMinor <= 0 {
+			return payslipChange{}, ErrPayslipNetNotPayable
+		}
+		paidAt := time.Now().UTC()
+		next := current
+		next.Status = PayslipPaid
+		next.MoneyAccountID = &accountID
+		next.PaidAt = &paidAt
+		entryID := *current.FinanceEntryID
+		return payslipChange{
+			action: "paid",
+			next:   next,
+			details: map[string]any{
+				"money_account_id":   accountID.String(),
+				"amount_minor_units": formatMinor(current.NetMinor),
+			},
+			write: func(tx *sql.Tx) error {
+				paymentID, err := ledger.PayEntry(ctx, tx, PayslipPaymentPost{
+					PayslipID: current.ID, EntryID: entryID, PartyID: current.PartyID, MoneyAccountID: accountID,
+					AmountMinor: current.NetMinor, Method: method, PaidAt: paidAt, Actor: actor,
+				})
+				if err != nil {
+					return err
+				}
+				affected, err := queries.SetPayslipPaid(ctx, sqlcgen.SetPayslipPaidParams{
+					OrgID: org, ID: current.ID,
+					FinancePaymentID: uuid.NullUUID{UUID: paymentID, Valid: true},
+					MoneyAccountID:   uuid.NullUUID{UUID: accountID, Valid: true},
+					PaidAt:           sql.NullTime{Time: paidAt, Valid: true},
+				})
+				if err != nil {
+					return err
+				}
+				if affected != 1 {
+					return ErrPayslipNotApproved
 				}
 				return nil
 			},
@@ -335,7 +466,7 @@ func (s *Store) VoidPayslip(ctx context.Context, id uuid.UUID, expected int64, r
 			action:  "voided",
 			next:    next,
 			details: map[string]any{"reason": reason},
-			write: func() error {
+			write: func(tx *sql.Tx) error {
 				affected, err := queries.VoidPayslip(ctx, sqlcgen.VoidPayslipParams{
 					OrgID: org, ID: current.ID, VoidReason: sql.NullString{String: reason, Valid: true},
 				})
@@ -344,6 +475,14 @@ func (s *Store) VoidPayslip(ctx context.Context, id uuid.UUID, expected int64, r
 				}
 				if affected != 1 {
 					return ErrPayslipNotVoidable
+				}
+				if current.Status == PayslipApproved && current.FinanceEntryID != nil {
+					ledger, err := s.financeLedger()
+					if err != nil {
+						return err
+					}
+					// Refused while the entry has active payments; the whole void rolls back.
+					return ledger.VoidEntry(ctx, tx, *current.FinanceEntryID, actor, reason)
 				}
 				return nil
 			},
@@ -359,7 +498,7 @@ type payslipChange struct {
 	action  string
 	next    Payslip
 	details map[string]any
-	write   func() error
+	write   func(tx *sql.Tx) error
 }
 
 // changePayslip locks one payslip, checks the expected version, records the
@@ -391,7 +530,7 @@ func (s *Store) changePayslip(ctx context.Context, id uuid.UUID, expected int64,
 	}); err != nil {
 		return Payslip{}, err
 	}
-	if err := change.write(); err != nil {
+	if err := change.write(tx); err != nil {
 		return Payslip{}, err
 	}
 	updated, err := s.loadPayslipByID(ctx, queries, org, id)
@@ -430,6 +569,19 @@ func (s *Store) loadPayslipByID(ctx context.Context, queries *sqlcgen.Queries, o
 
 // loadPayslip fills the lines of a payslip already read.
 func (s *Store) loadPayslip(ctx context.Context, queries *sqlcgen.Queries, org uuid.UUID, payslip Payslip) (Payslip, error) {
+	state, err := queries.GetPayslipFinanceState(ctx, sqlcgen.GetPayslipFinanceStateParams{OrgID: org, ID: payslip.ID})
+	if err != nil {
+		return Payslip{}, err
+	}
+	payslip.FinanceEntryID = nullUUIDPtrFrom(state.FinanceEntryID)
+	if state.FinanceSourceVersion.Valid {
+		version := int64(state.FinanceSourceVersion.Int32)
+		payslip.FinanceSourceVersion = &version
+	}
+	payslip.FinancePaymentID = nullUUIDPtrFrom(state.FinancePaymentID)
+	payslip.MoneyAccountID = nullUUIDPtrFrom(state.MoneyAccountID)
+	payslip.PaidAt = nullTimePtr(state.PaidAt)
+	payslip.DocumentDraftHash = nullStringPtr(state.DocumentDraftHash)
 	rows, err := queries.ListPayslipLines(ctx, sqlcgen.ListPayslipLinesParams{OrgID: org, PayslipID: payslip.ID})
 	if err != nil {
 		return Payslip{}, err
