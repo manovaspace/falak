@@ -387,7 +387,7 @@ func siteScopeFor(c fiber.Ctx, perm authorization.Permission) (SiteScopeFilter, 
 }
 
 func canUnmaskPayroll(c fiber.Ctx) bool {
-	return identity.HasPermission(c, identity.PermPeoplePayrollRead) || identity.HasPermission(c, identity.PermPeopleManage)
+	return identity.HasPermission(c, identity.PermPeoplePayrollRead)
 }
 
 func mapComputeError(err error) error {

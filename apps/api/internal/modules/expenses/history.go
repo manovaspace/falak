@@ -714,7 +714,7 @@ var payrollDocumentFieldRules = map[string]revisions.MaskMode{
 var partySensitiveFieldRules = revisions.PartySensitiveFieldRules()
 
 func canUnmaskPayroll(c fiber.Ctx) bool {
-	return identity.HasPermission(c, identity.PermPeoplePayrollRead) || identity.HasPermission(c, identity.PermPeopleManage)
+	return identity.HasPermission(c, identity.PermPeoplePayrollRead)
 }
 
 func canUnmaskPartySensitive(c fiber.Ctx) bool {

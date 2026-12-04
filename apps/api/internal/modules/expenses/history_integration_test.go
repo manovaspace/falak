@@ -591,42 +591,48 @@ func TestRevisionHistoryMasksSensitiveFields(t *testing.T) {
 		t.Fatalf("after restore = %+v, want amount 25000000 version 3", restoredExp)
 	}
 
-	// 4. Verify people.manage without parties.sensitive.read masks identifiers to
-	// last-4 while leaving payroll amounts visible, and adding parties.sensitive.read
-	// unmasks full iban and national_code.
-	payrollOnlyApp := newTestApp()
-	payrollOnlyChecker := &fakePermChecker{allowed: []authorization.Permission{
-		identity.PermFinanceHistoryRead,
-		identity.PermPeopleManage,
-	}}
-	payrollOnlyApp.Use(func(c fiber.Ctx) error {
-		c.Locals("checker", payrollOnlyChecker)
-		c.Locals("principal", identity.Principal{OrgID: testutil.OrgID, Subject: "payroll-only"})
-		return c.Next()
-	})
-	payrollOnlyApp.Get("/revisions/:revision", func(c fiber.Ctx) error {
-		return c.JSON(maskRevisionForCaller(c, Revision{
-			Snapshot: map[string]any{
-				"amount": "25000000",
-				"extras": map[string]any{
-					"source_module": "people",
-					"salary":        "25000000",
-					"iban":          "IR123456789012345678901234",
-					"national_code": "0012345678",
+	// 4. people.manage alone does not unmask payroll: the salary stays masked, and
+	// identifiers are last-4. Holding people.payroll.read unmasks the salary; the
+	// identifiers stay last-4 until parties.sensitive.read is held too.
+	for _, tc := range []struct {
+		name       string
+		perms      []authorization.Permission
+		wantSalary string
+	}{
+		{"people.manage only", []authorization.Permission{identity.PermFinanceHistoryRead, identity.PermPeopleManage}, revisions.RedactedPlaceholder},
+		{"people.payroll.read", []authorization.Permission{identity.PermFinanceHistoryRead, identity.PermPeoplePayrollRead}, "25000000"},
+	} {
+		payrollOnlyApp := newTestApp()
+		payrollOnlyChecker := &fakePermChecker{allowed: tc.perms}
+		payrollOnlyApp.Use(func(c fiber.Ctx) error {
+			c.Locals("checker", payrollOnlyChecker)
+			c.Locals("principal", identity.Principal{OrgID: testutil.OrgID, Subject: "payroll-only"})
+			return c.Next()
+		})
+		payrollOnlyApp.Get("/revisions/:revision", func(c fiber.Ctx) error {
+			return c.JSON(maskRevisionForCaller(c, Revision{
+				Snapshot: map[string]any{
+					"amount": "25000000",
+					"extras": map[string]any{
+						"source_module": "people",
+						"salary":        "25000000",
+						"iban":          "IR123456789012345678901234",
+						"national_code": "0012345678",
+					},
 				},
-			},
-		}, true))
-	})
-	payrollOnlyRes, err := payrollOnlyApp.Test(httptest.NewRequest(http.MethodGet, "/revisions/1", nil), fiber.TestConfig{Timeout: 0})
-	if err != nil {
-		t.Fatal(err)
-	}
-	var payrollOnly Revision
-	_ = json.NewDecoder(payrollOnlyRes.Body).Decode(&payrollOnly)
-	_ = payrollOnlyRes.Body.Close()
-	payrollOnlyExtras := payrollOnly.Snapshot["extras"].(map[string]any)
-	if payrollOnlyExtras["salary"] != "25000000" || payrollOnlyExtras["iban"] != "****1234" || payrollOnlyExtras["national_code"] != "****5678" {
-		t.Fatalf("people.manage without parties.sensitive.read = %+v, want unmasked salary + ****1234 / ****5678", payrollOnlyExtras)
+			}, true))
+		})
+		payrollOnlyRes, err := payrollOnlyApp.Test(httptest.NewRequest(http.MethodGet, "/revisions/1", nil), fiber.TestConfig{Timeout: 0})
+		if err != nil {
+			t.Fatal(err)
+		}
+		var payrollOnly Revision
+		_ = json.NewDecoder(payrollOnlyRes.Body).Decode(&payrollOnly)
+		_ = payrollOnlyRes.Body.Close()
+		payrollOnlyExtras := payrollOnly.Snapshot["extras"].(map[string]any)
+		if payrollOnlyExtras["salary"] != tc.wantSalary || payrollOnlyExtras["iban"] != "****1234" || payrollOnlyExtras["national_code"] != "****5678" {
+			t.Fatalf("%s without parties.sensitive.read = %+v, want salary %q + ****1234 / ****5678", tc.name, payrollOnlyExtras, tc.wantSalary)
+		}
 	}
 
 	checker := &fakePermChecker{allowed: []authorization.Permission{

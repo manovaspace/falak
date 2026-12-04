@@ -252,15 +252,14 @@ func TestPayslipVoidWorksAfterPaymentReversal(t *testing.T) {
 	}
 }
 
-// TestPayslipPaymentVoidReachesAmountsThroughPeopleManage checks the authorizer
-// rule the route depends on: people.manage implies people.payroll.read, so a caller
-// who can reverse a payment can also read the payslip it belongs to. The response
-// carries the amounts for that caller. The masked shape for a caller without payroll
-// read is covered by the handler tests in modules/people.
-func TestPayslipPaymentVoidReachesAmountsThroughPeopleManage(t *testing.T) {
+// TestPayslipPaymentVoidReturnsAmountsToPayrollReader checks the reversal response
+// for a caller who holds people.manage and people.payroll.read: the payslip carries
+// its amounts. people.manage alone does not imply payroll read, so the masked shape
+// for that caller is covered by the handler tests in modules/people.
+func TestPayslipPaymentVoidReturnsAmountsToPayrollReader(t *testing.T) {
 	s := newModeServer(t, app.ModeAll)
 	p := payAliForVoid(t, s)
-	token := tokenWithPermissions(t, s, "mode-payslip-desk", "people.manage", "finance.payments.void")
+	token := tokenWithPermissions(t, s, "mode-payslip-desk", "people.manage", "people.payroll.read", "finance.payments.void")
 	mustCall(t, s, token, http.MethodGet, "/api/v1/people/payslips/"+p.id, "", http.StatusOK)
 	raw := mustCall(t, s, token, http.MethodPost, "/api/v1/people/payslips/"+p.id+"/payment/void",
 		voidPaymentBody(p.version, "paid from the wrong account"), http.StatusOK)

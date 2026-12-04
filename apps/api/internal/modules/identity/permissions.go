@@ -196,7 +196,8 @@ const (
 	PermReportsRead              = authorization.Permission("reports.read")
 	// People holds payroll and KPI records, so reading and changing them are
 	// separated: people.payroll.read reveals salary/payslip/payroll amounts and
-	// persons, while people.manage covers editing and implies people.payroll.read.
+	// persons, while people.manage covers editing only. Neither implies the other;
+	// a role that edits payroll must also hold people.payroll.read to see it.
 	PermPeopleManage      = authorization.Permission("people.manage")
 	PermPeoplePayrollRead = authorization.Permission("people.payroll.read")
 	// Branding is tenant configuration: any member reads it, while changing

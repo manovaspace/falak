@@ -11,11 +11,7 @@ import (
 
 func canUnmaskPayrollContext(ctx context.Context) bool {
 	hasPayroll, err := identity.ContextHasPermission(ctx, identity.PermPeoplePayrollRead)
-	if err == nil && hasPayroll {
-		return true
-	}
-	hasManage, err := identity.ContextHasPermission(ctx, identity.PermPeopleManage)
-	return err == nil && hasManage
+	return err == nil && hasPayroll
 }
 
 func isPayrollSourceAndExtras(sourceModule string, extras map[string]any) bool {
