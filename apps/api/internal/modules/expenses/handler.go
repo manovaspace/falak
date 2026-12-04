@@ -23,18 +23,21 @@ import (
 	"github.com/manovaspace/falak/apps/api/internal/platform/observability"
 	"github.com/manovaspace/falak/apps/api/internal/platform/pagination"
 	"github.com/manovaspace/falak/apps/api/internal/platform/planlimits"
+	"github.com/manovaspace/falak/apps/api/internal/platform/refs"
 	"github.com/manovaspace/falak/apps/api/internal/platform/storage"
 )
 
 const defaultMaxUpload = 10 << 20
 
 type Handler struct {
-	Store     Store
-	Storage   storage.ObjectStore
-	Items     ItemPort
-	Receive   ReceivePort
-	Sites     SiteReader
-	Parties   PartyReader
+	Store   Store
+	Storage storage.ObjectStore
+	Items   ItemPort
+	Receive ReceivePort
+	Sites   SiteReader
+	Parties PartyReader
+	// Describer resolves cross-module receipt summaries for the link routes (ADR-082).
+	Describer refs.Describer
 	MaxUpload int64
 	Auth      identity.Authenticator
 }
@@ -120,6 +123,7 @@ func (h Handler) RegisterRoutes(api fiber.Router) {
 	read := h.Auth.MiddlewareAnyScopedAcrossSites(nil, identity.PermFinanceEntriesRead, identity.PermFinanceEntriesReadOwn)
 	listRead := h.Auth.MiddlewareAnyScopedAcrossSites(expenseQuerySiteScopes, identity.PermFinanceEntriesRead, identity.PermFinanceEntriesReadOwn)
 	write := h.Auth.MiddlewareAnyScopedAcrossSites(nil, identity.PermFinanceEntriesWrite, identity.PermFinanceEntriesWriteOwn)
+	unbilledRead := h.Auth.MiddlewareAnyScopedAcrossSites(expenseQuerySiteScopes, identity.PermFinanceEntriesRead)
 	voidEntry := h.Auth.MiddlewareAnyScopedAcrossSites(nil, identity.PermFinanceEntriesVoid)
 	transferWrite := h.Auth.MiddlewareAnyScopedAcrossSites(nil, identity.PermFinanceTransfersRecord)
 	exportCSV := h.Auth.MiddlewareAnyScopedAcrossSites(expenseQuerySiteScopes, identity.PermFinanceEntriesExport)
@@ -141,6 +145,10 @@ func (h Handler) RegisterRoutes(api fiber.Router) {
 	api.Get("/entries/:id/attachments/:attachmentId/file", read, h.downloadEntryAttachment)
 	api.Get("/entries/:id/valuations", read, h.listEntryValuations)
 	api.Put("/entries/:id/lines/:lineId/receive-allocations", write, h.correctReceiveAllocations)
+	api.Get("/entries/:id/lines/:lineId/receipt-links", read, h.listReceiptLinks)
+	api.Post("/entries/:id/lines/:lineId/receipt-links", write, h.linkReceipts)
+	api.Delete("/entries/:id/lines/:lineId/receipt-links/:batchId", write, h.unlinkReceipt)
+	api.Get("/unbilled-receipts", unbilledRead, h.listUnbilledReceipts)
 	api.Put("/entries/:id/valuations/:unit", overrideRate, h.overrideEntryValuation)
 	api.Get("/entries/:id/revisions", historyRead, h.listEntryRevisions)
 	api.Get("/entries/:id/revisions/:revision", historyRead, h.getEntryRevision)

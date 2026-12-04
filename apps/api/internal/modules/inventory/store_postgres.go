@@ -28,6 +28,8 @@ type PostgresStore struct {
 	// sites reads and validates organization sites through the structure port
 	// without querying structure tables directly (ADR-052).
 	sites SiteReader
+	// suppliers reads the parties directory for a receive's supplier (ADR-052).
+	suppliers SupplierDirectory
 	// limits refuses a write the organization's plan has no room for. nil
 	// admits every write; the production wiring always sets it (WithLimits).
 	limits planlimits.Limits

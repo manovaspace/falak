@@ -139,6 +139,12 @@ func validateBatch(request models.MovementBatchRequest, canAdjust bool, validato
 	default:
 		return fmt.Errorf("%w: unsupported inventory action", ErrInvalid)
 	}
+	if request.Action != models.InventoryActionReceive && (request.SupplierPartyID != nil || request.InvoiceLater) {
+		return fmt.Errorf("%w: supplier and invoice_later are only valid for receive", ErrInvalid)
+	}
+	if request.SupplierPartyID != nil && *request.SupplierPartyID == uuid.Nil {
+		return fmt.Errorf("%w: supplier_party_id must not be empty", ErrInvalid)
+	}
 	if (request.Action == models.InventoryActionAdjust || request.Action == "adjust") && !canAdjust {
 		return forbiddenError(apierr.PermissionRequired, "adjustment requires inventory.adjust permission", "inventory.adjust")
 	}

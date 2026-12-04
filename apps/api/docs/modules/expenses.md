@@ -117,6 +117,27 @@ Otherwise voiding transitions `record_status` to `'void'`, sets `voided_at`,
 revision. Subsequent edits, restores, payments, payment voids, and re-voids
 against a voided expense fail with `409 expense_voided`.
 
+### Payment allocations and entry visibility
+
+Every finance payment response (`GET /api/v1/payments`, `GET /api/v1/payments/:id`,
+`POST /api/v1/payments`, `POST /api/v1/payments/:id/allocations`,
+`POST /api/v1/payments/:id/void`) returns each allocation with a `restricted`
+boolean. The caller can read the allocated entry when they hold
+`finance.entries.read` on the entry's site, or `finance.entries.read.own` on that
+site and uploaded the entry. When the caller cannot read it, `restricted` is
+`true` and the response omits `entry_type`, `entry_title`, `category_id`,
+`category_name_fa`, `category_name_en` and `entry_total_minor_units`. The row keeps
+`id`, `entry_id`, `amount_minor_units` and `created_at`, so the payment's
+allocated and unallocated totals still add up. Implemented in
+`restrictFinancePaymentAllocations` (`allowed_actions.go`). The party ledger
+(`GET /api/v1/current-accounts/:partyId`) applies the same rule to its
+payment-allocation rows: an unreadable entry gives `restricted: true` and a null
+`title`, and the row keeps its `entry_id`, amount and running balance. The spread
+preview (`POST /api/v1/payments/spread`) lists only entries the caller can read,
+and the legacy expense payment routes return only the allocation row of that
+expense. The party ledger's personal-account rows (not payment allocations) are
+not restricted by this rule.
+
 CSV export keeps its original 13 columns and appends `due_on`, `paid_toman`,
 `remaining_toman`, and `status`, in that order, so existing spreadsheet imports
 keep working.
@@ -558,3 +579,15 @@ A bill line (`out` entry) may carry `receive_allocations`: `{location_id, quanti
 - Entry reads show each allocation's status, error code, batch and received quantity.
 
 Inventory's side (receive batches, `inventory.links`, the inbox and the outcome events) is in [inventory.md](inventory.md#bill-first-purchase-consumer-620-adr-082).
+
+## Receive first: unbilled receipts and bill links (`00094_receive_first.sql`, `#621`, ADR-082)
+
+- **Projection.** `ApplyReceiveOutcome` routes an `inventory.receive.recorded` envelope without `expense_id` to `applyReceiveFirstRecorded`. One transaction: `inbox.Claim` on `expenses.processed_events`, a void tombstone check, then `expenses.unbilled_receipts` (keyed by `(org_id, batch_id)`) and `expenses.unbilled_receipt_lines` (`line_index` from the event order). A replay under a new envelope id hits the key and writes nothing.
+- **Void.** `ApplyReceiveVoided` consumes `inventory.receive.voided`: it writes `expenses.voided_receipts` and releases active links with `unlinked_reason = receive_voided`. A void that arrives first leaves a tombstone, so the late record writes no receipt. No producer emits the void in this release.
+- **Unbilled list.** `GET /api/v1/unbilled-receipts` lists receipts that are not voided and have at least one stock line with no active link from a bill line of the same item, newest first, with supplier name, site and lines (quantities only). One SQL statement decides it (`uncoveredReceiptLineSQL`). `ReceiptsByBatch` reports `Linked` when every stock line is covered. Site scope applies through `finance.entries.read`.
+- **Links.** `POST /entries/:id/lines/:lineId/receipt-links` links one out-bill line to one or more receipts (`batch_ids`, at most 50). `DELETE .../receipt-links/:batchId` unlinks. `GET` lists active links with the inventory describer's summary. Entry access uses `requireSiteEntryAccess` (write or write.own on the bill's site; a foreign own bill is 404). Each receipt's site needs write or write.own (403 otherwise). The receipt must hold stock of the line's item, and a second active link of the same receipt to the same line is 409.
+- **Rules.** A receipt may link several bills; a bill line may link several receipts. A receipt whose every stock line is linked leaves the unbilled list; a partly linked receipt stays listed. Links are written only here (`expenses.receipt_links`); inventory is not called.
+- **Locks.** Link, receive void and receive projection take a per (org, batch) transaction advisory lock (`expenses.receipt:<org>:<batch>`), in sorted batch order for a link. Links take no row lock on the receipt: the runtime role holds no UPDATE on `unbilled_receipts`.
+- **Bill void.** Voiding a bill (`VoidEntry`, `VoidExpense`) releases its active links with `unlinked_reason = bill_voided` in the same transaction; the receipts return to the unbilled list.
+- **Line replacement.** Replacing a bill's lines answers 409 `expense_receive_linked` while any receive allocation or active receipt link exists. Released links keep their rows; `receipt_links.line_id` has no foreign key to `expense_lines`, so the replacement can delete and re-insert lines.
+- **Tables.** `unbilled_receipts`, `unbilled_receipt_lines`, `voided_receipts` and `receipt_links`, all forced under RLS. The active-link partial unique index is `receipt_links_active_key`.

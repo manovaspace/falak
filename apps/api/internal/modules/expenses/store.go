@@ -360,6 +360,13 @@ type Store interface {
 	VoidEntry(ctx context.Context, input VoidExpenseInput) error
 	// CorrectReceiveAllocations replaces the refused receive allocations of one line.
 	CorrectReceiveAllocations(ctx context.Context, expenseID, lineID, itemID uuid.UUID, allocs []ReceiveAllocation, actor string) error
+	// Receive first (#621): the unbilled receipts list, the receipts named for a
+	// link, and the links of one bill line.
+	UnbilledReceipts(ctx context.Context, filter UnbilledReceiptFilter) ([]UnbilledReceipt, error)
+	ReceiptsByBatch(ctx context.Context, batchIDs []uuid.UUID) (map[uuid.UUID]UnbilledReceipt, error)
+	LinkReceipts(ctx context.Context, expenseID, lineID, itemID uuid.UUID, batchIDs []uuid.UUID, actor string) ([]ReceiptLink, error)
+	UnlinkReceipt(ctx context.Context, expenseID, lineID, batchID uuid.UUID, actor string) error
+	ActiveReceiptLinks(ctx context.Context, expenseID, lineID uuid.UUID) ([]ReceiptLink, error)
 	ListAccountMovements(ctx context.Context, accountID uuid.UUID) (openingMinor int64, movements []AccountMovement, err error)
 	ListCurrentAccountMovements(ctx context.Context, partyID *uuid.UUID, sites SiteScopeFilter) (map[uuid.UUID][]CurrentAccountRawMovement, error)
 
@@ -830,20 +837,26 @@ type ImmediateEntryPaymentInput struct {
 }
 
 // PaymentAllocationDetail is one entry allocation shown on a finance payment resource.
+//
+// A row the caller cannot read (Restricted) omits every entry detail: entry_type,
+// entry_title, category_id, category_name_fa, category_name_en and
+// entry_total_minor_units. The row keeps its id, entry_id, amount and created_at.
 type PaymentAllocationDetail struct {
 	ID                   string    `json:"id"`
 	EntryID              string    `json:"entry_id"`
-	EntryType            string    `json:"entry_type"`
+	EntryType            string    `json:"entry_type,omitempty"`
 	EntryTitle           *string   `json:"entry_title,omitempty"`
-	CategoryID           string    `json:"category_id"`
-	CategoryNameFA       string    `json:"category_name_fa"`
-	CategoryNameEN       string    `json:"category_name_en"`
-	EntryTotalMinorUnits string    `json:"entry_total_minor_units"`
+	CategoryID           *string   `json:"category_id,omitempty"`
+	CategoryNameFA       *string   `json:"category_name_fa,omitempty"`
+	CategoryNameEN       *string   `json:"category_name_en,omitempty"`
+	EntryTotalMinorUnits string    `json:"entry_total_minor_units,omitempty"`
 	AmountMinorUnits     string    `json:"amount_minor_units"`
 	CreatedAt            time.Time `json:"created_at"`
+	Restricted           bool      `json:"restricted"`
 
-	entrySiteLoaded bool
-	entrySiteID     *string
+	entrySiteLoaded   bool
+	entrySiteID       *string
+	entryOwnerSubject string
 }
 
 // FinancePayment is a first-class payment ledger record with allocations and derived totals.

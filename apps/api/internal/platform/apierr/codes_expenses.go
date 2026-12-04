@@ -12,6 +12,11 @@ const (
 	PayrollCategoryMissing                Code = "payroll_category_missing"
 	ExpenseReceiveLinked                  Code = "expense_receive_linked"
 	ExpenseReceiveNotCorrectable          Code = "expense_receive_not_correctable"
+	ReceiptNotFound                       Code = "receipt_not_found"
+	ReceiptAlreadyLinked                  Code = "receipt_already_linked"
+	ReceiptVoided                         Code = "receipt_voided"
+	ReceiptItemMismatch                   Code = "receipt_item_mismatch"
+	ReceiptLinkNotFound                   Code = "receipt_link_not_found"
 	ExpenseFileNotFound                   Code = "expense_file_not_found"
 	AttachmentNotFound                    Code = "attachment_not_found"
 	AttachmentLimitReached                Code = "attachment_limit_reached"
@@ -119,6 +124,11 @@ var expensesCodes = []Code{
 	PayrollCategoryMissing,
 	ExpenseReceiveLinked,
 	ExpenseReceiveNotCorrectable,
+	ReceiptNotFound,
+	ReceiptAlreadyLinked,
+	ReceiptVoided,
+	ReceiptItemMismatch,
+	ReceiptLinkNotFound,
 	ExpenseFileNotFound,
 	AttachmentNotFound,
 	AttachmentLimitReached,

@@ -1327,6 +1327,9 @@ func (s *PostgresStore) voidRecordTx(ctx context.Context, tx *sql.Tx, orgID uuid
 	if err := unlinkReceiveAllocationsTx(ctx, tx, orgID, input.ID, input.Actor); err != nil {
 		return err
 	}
+	if err := releaseBillReceiptLinksTx(ctx, tx, orgID, input.ID); err != nil {
+		return err
+	}
 	return nil
 }
 
@@ -1406,7 +1409,7 @@ func (s *PostgresStore) writeExpenseUpdate(ctx context.Context, tx *sql.Tx, orgI
 	}
 	queries := sqlcgen.New(tx)
 	if update.SetLines {
-		linked, err := hasReceiveAllocationsTx(ctx, tx, orgID, update.ID)
+		linked, err := receiveLinkedTx(ctx, tx, orgID, update.ID)
 		if err != nil {
 			return err
 		}
@@ -1485,6 +1488,9 @@ func (s *PostgresStore) RecordPayment(ctx context.Context, in PaymentRecord) (Pa
 	}
 	if recordStatus == "void" {
 		return Payment{}, ErrExpenseVoided
+	}
+	if err := s.isPeriodClosed(ctx, orgID, in.PaidAt); err != nil {
+		return Payment{}, err
 	}
 	paymentSiteID, err := nullableUUID(in.SiteID)
 	if err != nil {
@@ -1950,6 +1956,9 @@ func (s *PostgresStore) insertLegacyInitialPaymentTx(
 	paidAt time.Time,
 	rawMethod string,
 ) error {
+	if err := s.isPeriodClosed(ctx, orgID, paidAt); err != nil {
+		return err
+	}
 	closedMethod, ok := LegacyPaymentMethodIn(rawMethod)
 	if !ok {
 		closedMethod = rawMethod

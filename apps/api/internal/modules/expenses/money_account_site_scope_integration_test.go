@@ -162,6 +162,7 @@ func newAcctScopeFixture(t *testing.T) acctScopeFixture {
 		Storage:   &memoryObjectStore{objects: make(map[string][]byte)},
 		Sites:     testStructureSiteReader{store: siteStore},
 		Receive:   f.receive,
+		Describer: acctScopeDescriber{},
 		Items:     acctScopeItemPort{},
 		MaxUpload: 10 << 20,
 		Auth: identity.Authenticator{
