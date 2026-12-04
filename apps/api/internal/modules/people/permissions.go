@@ -2,7 +2,6 @@ package people
 
 import (
 	"github.com/manovaspace/falak/apps/api/internal/modules/identity"
-	authorization "github.com/manovaspace/orbit-auth/authorization"
 )
 
 var permissionSpecs = []identity.PermissionSpec{
@@ -15,7 +14,6 @@ var permissionSpecs = []identity.PermissionSpec{
 		DescriptionEN: "Read and change payroll and KPI records",
 		Risk:          identity.RiskHigh,
 		Scopes:        []identity.ScopeType{identity.ScopeOrg},
-		Implies:       []authorization.Permission{identity.PermPeoplePayrollRead},
 	},
 	{
 		Key:           identity.PermPeoplePayrollRead,

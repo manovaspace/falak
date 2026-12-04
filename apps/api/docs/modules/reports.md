@@ -37,4 +37,4 @@ All routes live under `/api/v1/reports/*`, require the `finance` module entitlem
 ## Access & masking (IAM doc §6, §7)
 
 - **Site scope:** Callers with site-scoped `reports.read` receive only entries, accounts, and day closes within their granted sites (org-wide records with `site_id = NULL` are excluded). Querying another site explicitly with `?site=` returns `403 forbidden`.
-- **Payroll masking:** Callers lacking `people.payroll.read` or `people.manage` still receive section and category aggregates (`staff.total`, `staff.rows`), while per-person breakdowns (`staff.by_person`) are omitted (`staff.payroll_masked = true`) and `totals?group_by=recorder` folds payroll entries into a single `masked:payroll` bucket without exposing individual recorders.
+- **Payroll masking:** Callers lacking `people.payroll.read` still receive section and category aggregates (`staff.total`, `staff.rows`), while per-person breakdowns (`staff.by_person`) are omitted (`staff.payroll_masked = true`) and `totals?group_by=recorder` folds payroll entries into a single `masked:payroll` bucket without exposing individual recorders.

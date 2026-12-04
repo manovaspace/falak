@@ -231,7 +231,7 @@ type PLCategoryRow struct {
 	MissingCount   int    `json:"missing_count"`
 }
 
-// PLPersonRow is one per-person breakdown row inside Staff (only when caller holds people.payroll.read / people.manage).
+// PLPersonRow is one per-person breakdown row inside Staff (only when caller holds people.payroll.read).
 type PLPersonRow struct {
 	PersonPartyID string `json:"person_party_id"`
 	PersonName    string `json:"person_name"`

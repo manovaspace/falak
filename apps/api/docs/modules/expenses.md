@@ -203,7 +203,7 @@ Routes:
 
 On revision read endpoints (`GET /api/v1/expenses/:id/revisions` and
 `GET /api/v1/expenses/:id/revisions/:revision`), callers missing unmask
-permissions (`people.payroll.read` / `people.manage`, `parties.sensitive.read`)
+permissions (`people.payroll.read`, `parties.sensitive.read`)
 receive masked sensitive fields (`[masked]` / last-4 via `revisions.MaskMap` and
 `revisions.MaskChanges`). Plain expense record reads (`GET /api/v1/expenses`,
 `GET /api/v1/expenses/:id`, `PUT`, `void`, `restore`) stay unmasked until
@@ -429,8 +429,7 @@ when a matching party exists:
   draft in their permitted site. `PostgresStore` implements `refs.Describer`
   (registered as `"finance"` for `entry`, `expense`, and `document`), failing
   closed without authorization, enforcing site scope + `.own`, and masking
-  payroll entries unless the caller holds `people.payroll.read` or
-  `people.manage`.
+  payroll entries unless the caller holds `people.payroll.read`.
 
 Error codes added in `00065`: `entry_use_transfers`, `entry_type_not_allowed`,
 `entry_transfer_invalid`, `entry_allocation_invalid`, and `entry_type_immutable`.
