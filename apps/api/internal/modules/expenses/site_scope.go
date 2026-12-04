@@ -183,6 +183,37 @@ func requireSiteAnyPermission(c fiber.Ctx, siteID *string, perms ...authorizatio
 	return nil
 }
 
+// requireAccountSiteAccess is the one site rule for a request that sets or
+// changes a money account, whichever path it is. accountSiteID is the
+// account's site. A nil site is an organization-wide account and needs each
+// permission at organization level, so a site-scoped writer cannot use it.
+func requireAccountSiteAccess(c fiber.Ctx, accountSiteID *string, perms ...authorization.Permission) error {
+	return requireSiteAnyPermission(c, accountSiteID, perms...)
+}
+
+// requireAccountIDSiteAccess loads the account and applies requireAccountSiteAccess.
+// A nil account id means no account and needs no check.
+func (h Handler) requireAccountIDSiteAccess(c fiber.Ctx, accountID *uuid.UUID, perms ...authorization.Permission) error {
+	if accountID == nil {
+		return nil
+	}
+	acc, err := h.Store.MoneyAccount(c.Context(), *accountID)
+	if err != nil {
+		return paymentError(err, "unable to verify money account")
+	}
+	return requireAccountSiteAccess(c, acc.SiteID, perms...)
+}
+
+// requireAccountChange applies the account site rule to an edit that sets an
+// account. An edit that leaves the stored account unchanged is not refused
+// because of the account, and clearing the account (nil) needs no check.
+func (h Handler) requireAccountChange(c fiber.Ctx, stored *string, accountID *uuid.UUID, perms ...authorization.Permission) error {
+	if accountID == nil || sameOptionalUUID(stored, uuidText(accountID)) {
+		return nil
+	}
+	return h.requireAccountIDSiteAccess(c, accountID, perms...)
+}
+
 // requireSiteEntryAccess enforces site scope plus .own ownership on a single
 // entry/expense/draft. Holding only ownPerm and targeting another subject's row
 // returns 404 (scope isolation), while lacking both permissions on siteID

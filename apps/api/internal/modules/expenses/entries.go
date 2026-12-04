@@ -472,7 +472,7 @@ func (h Handler) createEntry(c fiber.Ctx) error {
 	}
 	var accountID *uuid.UUID
 	if request.MoneyAccountID != nil && strings.TrimSpace(*request.MoneyAccountID) != "" {
-		acc, accErr := h.requireActiveMoneyAccountForEntry(c, *request.MoneyAccountID)
+		acc, accErr := h.requireActiveMoneyAccountForEntry(c, *request.MoneyAccountID, identity.PermFinanceEntriesWrite, identity.PermFinanceEntriesWriteOwn)
 		if accErr != nil {
 			return accErr
 		}
@@ -481,6 +481,9 @@ func (h Handler) createEntry(c fiber.Ctx) error {
 	} else {
 		accountID, err = h.activeAccount(c, rawAccount)
 		if err != nil {
+			return err
+		}
+		if err := h.requireAccountIDSiteAccess(c, accountID, identity.PermFinanceEntriesWrite, identity.PermFinanceEntriesWriteOwn); err != nil {
 			return err
 		}
 	}
@@ -931,13 +934,16 @@ func (h Handler) updateEntry(c fiber.Ctx) error {
 			return apierr.New(fiber.StatusBadRequest, apierr.ExpenseInvalidAccountID, "account_id must be a UUID or null")
 		}
 		if isMoneyAcc && strings.TrimSpace(raw) != "" {
-			acc, accErr := h.requireActiveMoneyAccountForEntry(c, raw)
+			acc, accErr := h.lookupActiveMoneyAccount(c, raw)
 			if accErr != nil {
 				return accErr
 			}
 			parsedAcc, _ := uuid.Parse(acc.ID)
 			accountID = &parsedAcc
 		} else if accountID, err = h.activeAccount(c, raw); err != nil {
+			return err
+		}
+		if err := h.requireAccountChange(c, current.AccountID, accountID, identity.PermFinanceEntriesWrite, identity.PermFinanceEntriesWriteOwn); err != nil {
 			return err
 		}
 	}

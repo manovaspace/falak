@@ -332,6 +332,8 @@ linked to their deduplicated holder parties (`holder_party_id`):
   bank accounts only (`kind IN ('bank_card', 'bank_account') AND site_id IS
   NULL`; `POST /api/v1/accounts` resolves and sets `holder_party_id` via
   `EnsureAccountHolderPartyTx` in the same transaction).
+- **Account use rule:** any request that sets or changes a money account (entries and transfers, immediate payments, drafts create/update/post, legacy expense create/update, revision restore, payments, cheques, cheque books) needs the path's write permission on the account's `site_id`. An organization-wide account (`site_id IS NULL`) needs that permission at organization level, so a site-scoped writer cannot use it. Edits that leave the stored account unchanged are not refused for the account. Posting a draft always applies the rule to its account. Legacy `account_id` on entries, drafts and expenses accepts any active `bank_card` or `bank_account`, site-bound or not, under this rule. Implemented in `site_scope.go` (`requireAccountSiteAccess`, `requireAccountIDSiteAccess`, `requireAccountChange`).
+  `POST /guarantees` is not covered: it checks the effective guarantee site and may link an organization-wide account to a site guarantee. That is a record link only and moves no money.
 - **Immutability & audit:** `kind` and `currency` cannot change once the account
   is referenced by `expenses.expenses` or by the `AccountUsageChecker` port seam
   (`#493` entries / `#494` payments), returning `409 money_account_kind_locked`
