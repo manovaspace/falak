@@ -57,7 +57,7 @@
   },
   "overrides": {
     "js-yaml": "^5.0.0",
-    "glob": "^14.0.2"
+    "glob": "^15.0.0"
   },
   "trustedDependencies": [
     "@parcel/watcher",
