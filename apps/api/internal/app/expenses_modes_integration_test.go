@@ -153,6 +153,8 @@ func newModeServer(t *testing.T, mode app.Mode) *modeServer {
 	}
 	identityClient.Authorizer = authorizer
 	partyStore := parties.NewPostgresStore(fixture.db).WithSites(modeStructureSites{port: sitePort})
+	// The receive reads suppliers through the parties adapter, as app.Run wires it.
+	inventoryStore = inventoryStore.WithSuppliers(httpapi.NewSupplierDirectoryPort(partyStore))
 	ratesStore := rates.NewPostgresStore(fixture.db)
 	dependencies := httpapi.RouteDependencies{
 		Database:       fixture.db,

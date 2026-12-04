@@ -42,6 +42,7 @@ func (h *Handler) RegisterRoutes(app *fiber.App, auth identity.Authenticator) {
 	// A transfer names a source and a destination; the permission is required
 	// on both, not merely on one matching scope.
 	writeBatch := auth.MiddlewareAllScoped(movementBatchScopes, identity.PermInventoryWrite)
+	receiveRead := auth.MiddlewareAnyScopedAcrossLocations(identity.LocationScopes, identity.PermInventoryWrite)
 
 	api.Get("/categories", read, h.GetCategories)
 	api.Get("/categories/:id", read, h.GetCategory)
@@ -71,6 +72,8 @@ func (h *Handler) RegisterRoutes(app *fiber.App, auth identity.Authenticator) {
 	api.Get("/movements/summary", movementsRead, h.GetMovementSummary)
 	api.Get("/dashboard-summary", read, h.GetDashboardSummary)
 	api.Post("/movements/batches", writeBatch, h.CreateMovementBatch)
+	// The supplier picker is open to anyone who can receive; it lists names only.
+	api.Get("/inventory/suppliers", receiveRead, h.GetSupplierOptions)
 
 	api.Get("/reasons", read, h.GetReasons)
 	api.Post("/reasons", catalog, h.SaveReason)

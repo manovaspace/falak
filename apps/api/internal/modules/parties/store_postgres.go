@@ -1931,3 +1931,45 @@ func encodeExtras(extras map[string]any) ([]byte, error) {
 func likeEscaped(term string) string {
 	return strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(term)
 }
+
+// SupplierOption is one active supplier party as a picker sees it: the id and
+// the display name only. No identifier, payment detail or contact field leaves
+// this method, so a caller without parties.sensitive.read can pick by name.
+type SupplierOption struct {
+	ID   uuid.UUID `json:"id"`
+	Name string    `json:"name"`
+}
+
+// SupplierOptions lists the organization's active suppliers whose display name
+// contains query (case-insensitive; empty matches all), ordered by name. limit
+// bounds the answer; the caller clamps it.
+func (s *PostgresStore) SupplierOptions(ctx context.Context, query string, limit int) ([]SupplierOption, error) {
+	pattern := "%"
+	if q := strings.TrimSpace(query); q != "" {
+		replacer := strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`)
+		pattern = "%" + replacer.Replace(q) + "%"
+	}
+	rows, err := s.db.QueryContext(ctx, `
+		SELECT DISTINCT p.id, p.display_name
+		FROM parties.parties p
+		JOIN parties.party_roles r ON r.org_id = p.org_id AND r.party_id = p.id AND r.role = 'supplier'
+		CROSS JOIN LATERAL (SELECT (now() AT TIME ZONE 'Asia/Tehran')::date AS today) t
+		WHERE p.org_id = $1 AND p.is_active
+		  AND (r.until IS NULL OR r.until >= t.today)
+		  AND p.display_name ILIKE $2
+		ORDER BY p.display_name, p.id
+		LIMIT $3`, orgID(ctx), pattern, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	out := make([]SupplierOption, 0)
+	for rows.Next() {
+		var option SupplierOption
+		if err := rows.Scan(&option.ID, &option.Name); err != nil {
+			return nil, err
+		}
+		out = append(out, option)
+	}
+	return out, rows.Err()
+}

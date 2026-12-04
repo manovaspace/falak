@@ -333,6 +333,10 @@ func (s *PostgresStore) ApplyReceiveOutcome(ctx context.Context, env messagebus.
 	if err != nil {
 		return fmt.Errorf("%w: %v", ErrReceiveMalformedEvent, err)
 	}
+	if env.Type == SubjectReceiveRecorded && isReceiveFirstOutcome(env.Payload) {
+		// Receive first (#621): the record has no bill and is projected as unbilled.
+		return s.applyReceiveFirstRecorded(tenancy.WithOrg(ctx, org), env, org)
+	}
 	var payload receiveOutcomePayload
 	if err := json.Unmarshal(env.Payload, &payload); err != nil {
 		return fmt.Errorf("%w: %v", ErrReceiveMalformedEvent, err)

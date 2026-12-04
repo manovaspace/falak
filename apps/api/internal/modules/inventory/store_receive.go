@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/manovaspace/falak/apps/api/internal/models"
@@ -388,4 +389,82 @@ func emitOutcome(ctx context.Context, tx *sql.Tx, subject string, org uuid.UUID,
 		return err
 	}
 	return outbox.Insert(ctx, tx, subject, env)
+}
+
+// ReceiveRecordedPayload is the body of inventory.receive.recorded for a receive
+// first (invoice later). It carries no expense id: finance tells it apart from the
+// bill-first outcome by that absence. Quantities are exact decimal strings.
+type ReceiveRecordedPayload struct {
+	BatchID         string                `json:"batch_id"`
+	SiteID          string                `json:"site_id"`
+	SupplierPartyID *string               `json:"supplier_party_id,omitempty"`
+	ReceivedAt      time.Time             `json:"received_at"`
+	Lines           []ReceiveRecordedLine `json:"lines"`
+}
+
+// ReceiveRecordedLine is one stock row of a receive first, in request order.
+type ReceiveRecordedLine struct {
+	ItemID     string `json:"item_id"`
+	LocationID string `json:"location_id"`
+	Quantity   string `json:"quantity"`
+}
+
+// emitReceiveRecordedTx writes the receive-first event in the transaction that
+// records the batch. Every stock row of an invoice-later receive must sit on one
+// site: finance lists the receipt per site, so a split receive is refused.
+func emitReceiveRecordedTx(ctx context.Context, tx *sql.Tx, org uuid.UUID, actor string, batchID uuid.UUID, receivedAt time.Time, supplierID *uuid.UUID, rows []movementRow) error {
+	siteID, err := receiptSiteTx(ctx, tx, org, rows)
+	if err != nil {
+		return err
+	}
+	payload := ReceiveRecordedPayload{BatchID: batchID.String(), SiteID: siteID.String(), ReceivedAt: receivedAt.UTC()}
+	if supplierID != nil {
+		id := supplierID.String()
+		payload.SupplierPartyID = &id
+	}
+	payload.Lines = make([]ReceiveRecordedLine, 0, len(rows))
+	for _, row := range rows {
+		payload.Lines = append(payload.Lines, ReceiveRecordedLine{
+			ItemID: row.itemID.String(), LocationID: row.locationID.String(), Quantity: row.quantity.String(),
+		})
+	}
+	env, err := outbox.NewCrossModuleEnvelope(SubjectReceiveRecorded, batchID, org, actor, payload)
+	if err != nil {
+		return err
+	}
+	return outbox.Insert(ctx, tx, SubjectReceiveRecorded, env)
+}
+
+// receiptSiteTx returns the one site all rows of a receive sit on. Zero or
+// several sites are refused as invalid input.
+func receiptSiteTx(ctx context.Context, tx *sql.Tx, org uuid.UUID, rows []movementRow) (uuid.UUID, error) {
+	ids := make([]uuid.UUID, 0, len(rows))
+	seen := make(map[uuid.UUID]struct{}, len(rows))
+	for _, row := range rows {
+		if _, ok := seen[row.locationID]; ok {
+			continue
+		}
+		seen[row.locationID] = struct{}{}
+		ids = append(ids, row.locationID)
+	}
+	siteRows, err := tx.QueryContext(ctx, `SELECT DISTINCT site_id FROM inventory.locations WHERE org_id=$1 AND id = ANY($2)`, org, ids)
+	if err != nil {
+		return uuid.Nil, err
+	}
+	defer func() { _ = siteRows.Close() }()
+	var sites []uuid.UUID
+	for siteRows.Next() {
+		var site uuid.UUID
+		if err := siteRows.Scan(&site); err != nil {
+			return uuid.Nil, err
+		}
+		sites = append(sites, site)
+	}
+	if err := siteRows.Err(); err != nil {
+		return uuid.Nil, err
+	}
+	if len(sites) != 1 {
+		return uuid.Nil, fmt.Errorf("%w: a receive with an invoice to come must use one site", ErrInvalid)
+	}
+	return sites[0], nil
 }

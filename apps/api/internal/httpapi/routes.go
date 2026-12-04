@@ -399,6 +399,7 @@ func RegisterExpenses(app *fiber.App, dependencies RouteDependencies) {
 		Receive:   dependencies.ReceivePort,
 		Sites:     sites,
 		Parties:   partyReader,
+		Describer: dependencies.Describer,
 		MaxUpload: dependencies.ExpenseMax, Auth: auth,
 	}.RegisterRoutes(v1)
 }
