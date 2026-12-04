@@ -8,7 +8,7 @@ supersedes: []
 superseded_by: []
 amends: []
 related: [52, 79, 83, 85, 88, 89]
-enforced_by: "planned: apps/api/internal/modules/finance/cheques_test.go:TestChequeTransitions (M4 #456 planned slices 1-4; slice issue pending)."
+enforced_by: "apps/api/internal/modules/expenses/cheque_machine_test.go:TestChequeTransitionMatrix (M4 #456); apps/api/internal/modules/expenses/cheque_machine_test.go:TestChequeTransitionMoneyEffect (M4 #456); apps/api/internal/modules/expenses/guarantees_test.go:TestGuaranteeTransitionMatrix (M4 #456); apps/api/internal/modules/expenses/guarantees_integration_test.go:TestGuaranteeCreateNoMoneyEffectAndPaymentRefusal (M4 #456)."
 scope: clients
 tags: [architecture, finance, money, cheques, jalali]
 ---

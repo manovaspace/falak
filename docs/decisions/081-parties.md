@@ -8,7 +8,7 @@ supersedes: []
 superseded_by: []
 amends: []
 related: [059, 079, 080, 083]
-enforced_by: "planned: apps/api/internal/modules/parties/parties_integration_test.go:TestPartyDirectoryTenantIsolation (manovaspace/falak#453 planned slice 3; slice issue pending); planned: apps/api/internal/modules/identity/party_invites_integration_test.go:TestAcceptedInvitationLinksNamedParty (manovaspace/falak#453 planned slice 3; slice issue pending); planned: apps/api/internal/modules/identity/party_invites_integration_test.go:TestPartyLinkRequiresInvitationOrManagerAction (manovaspace/falak#453 planned slice 3; slice issue pending); planned: apps/api/internal/modules/identity/party_invites_integration_test.go:TestAcceptanceLeavesOnePartyPerMember (manovaspace/falak#453 planned slice 3; slice issue pending)"
+enforced_by: "apps/api/internal/modules/parties/parties_integration_test.go:TestPartyDirectoryTenantIsolation (manovaspace/falak#453); apps/api/internal/modules/identity/party_invites_integration_test.go:TestAcceptedInvitationLinksNamedParty (manovaspace/falak#453); apps/api/internal/modules/identity/party_invites_integration_test.go:TestPartyLinkRequiresInvitationOrManagerAction (manovaspace/falak#453); apps/api/internal/modules/identity/party_invites_integration_test.go:TestAcceptanceLeavesOnePartyPerMember (manovaspace/falak#453)"
 scope: clients
 tags: [architecture, parties, identity, tenancy, people, engagements]
 ---

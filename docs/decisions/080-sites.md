@@ -8,7 +8,7 @@ supersedes: []
 superseded_by: []
 amends: []
 related: [052, 079, 081, 083, 084]
-enforced_by: "planned: apps/api/internal/modules/structure/sites_integration_test.go:TestProvisioningCreatesDefaultSite (manovaspace/falak#465); planned: apps/api/internal/modules/inventory/locations_integration_test.go:TestLocationRequiresExactlyOneSite (manovaspace/falak#465); planned: apps/api/internal/modules/identity/scope_test.go:TestSiteScopeContainment (manovaspace/falak#466); planned: apps/api/internal/modules/expenses/site_scope_integration_test.go:TestFinanceSiteScopeContract (manovaspace/falak#467)"
+enforced_by: "apps/api/internal/modules/structure/sites_integration_test.go:TestProvisioningCreatesDefaultSite (manovaspace/falak#465); apps/api/internal/modules/inventory/locations_integration_test.go:TestLocationRequiresExactlyOneSite (manovaspace/falak#465); apps/api/internal/modules/identity/scope_containment_test.go:TestScopeContainment (manovaspace/falak#466); apps/api/internal/modules/expenses/site_scope_integration_test.go:TestFinanceSiteScopeContract (manovaspace/falak#467)"
 scope: clients
 tags: [architecture, structure, sites, tenancy, authorization, finance]
 ---
@@ -86,5 +86,4 @@ rules, not only Inventory, and a site-scoped caller must not read or write anoth
   invisible to site-only callers.
 - Finance and People can use sites without acquiring an Inventory dependency.
 - Structure provisioning, location integrity, scope containment and finance scope require separate
-  integration and contract coverage, as listed in `enforced_by`; all of those tests are planned,
-  not claims of current implementation.
+  integration and contract coverage, as listed in `enforced_by`; each listed test exists in the code.
