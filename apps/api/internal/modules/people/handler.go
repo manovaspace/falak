@@ -26,7 +26,10 @@ type Handler struct {
 	Store Persister
 	// Payslips serves /people/payslips. nil answers 503, like Store.
 	Payslips PayslipPersister
-	Auth     identity.Authenticator
+	// PaymentGate checks the finance permissions a payslip approval, void or
+	// payment needs. nil refuses those actions.
+	PaymentGate PaymentGate
+	Auth        identity.Authenticator
 }
 
 // Response is the document with its version. State is null until the first
@@ -57,7 +60,9 @@ func (h Handler) RegisterRoutes(api fiber.Router) {
 	api.Get("/people/payslips/:id", h.Auth.Middleware(identity.PermPeoplePayrollRead), h.getPayslip)
 	api.Patch("/people/payslips/:id", h.Auth.Middleware(identity.PermPeopleManage), h.updatePayslip)
 	api.Post("/people/payslips/:id/approve", h.Auth.Middleware(identity.PermPeopleManage), h.approvePayslip)
+	api.Post("/people/payslips/:id/pay", h.Auth.Middleware(identity.PermPeopleManage), h.payPayslip)
 	api.Post("/people/payslips/:id/void", h.Auth.Middleware(identity.PermPeopleManage), h.voidPayslip)
+	api.Post("/people/payslips/:id/payment/void", h.Auth.Middleware(identity.PermPeopleManage), h.voidPayslipPayment)
 }
 
 func (h Handler) get(c fiber.Ctx) error {

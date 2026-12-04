@@ -33,6 +33,11 @@ type accountProviderStore struct {
 	bankLookups int
 }
 
+// Entry reports no payroll entry: the workflow's own entries are never People's.
+func (s *accountProviderStore) Entry(context.Context, string) (Entry, error) {
+	return Entry{}, nil
+}
+
 func (s *accountProviderStore) GetFieldConfig(context.Context) (OrgFieldConfig, error) {
 	return OrgFieldConfig{}, nil
 }

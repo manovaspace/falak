@@ -8,6 +8,7 @@ import (
 	"regexp"
 	"sort"
 	"strconv"
+	"time"
 
 	"github.com/google/uuid"
 )
@@ -82,6 +83,13 @@ type Payslip struct {
 	VoidReason     *string
 	Version        int64
 	Lines          []PayslipLine
+	// Finance state (manovaspace/falak#544). Set once the payslip is approved.
+	FinanceEntryID       *uuid.UUID
+	FinanceSourceVersion *int64
+	FinancePaymentID     *uuid.UUID
+	MoneyAccountID       *uuid.UUID
+	PaidAt               *time.Time
+	DocumentDraftHash    *string
 }
 
 // Draft is the payslip generation computes from the document for one employee.

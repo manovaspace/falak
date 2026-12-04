@@ -1072,3 +1072,16 @@ application role from `falak.app_role` (default `falak`) instead of the literal
 `fryto_ops`. Databases that already ran them are unaffected; a fresh database
 runs them through `cmd/migrate`, which sets both settings. Squawk lints only changed migrations in CI, so
 a rule added later does not fail an unrelated pull request.
+
+## 00096 people payslip payments
+
+`00096_people_payslip_payments.sql` links a payslip to its salary entry and payment
+(`finance_entry_id`, `finance_payment_id`, `money_account_id`, `paid_at`, `finance_source_version`,
+`document_draft_hash`). A paid payslip must name its payment, account and instant
+(`payslips_paid_state_check`). One entry and one payment per payslip, per organization, are unique
+partial indexes; the database also refuses a second posted salary entry for one payslip.
+The revision action check allows `paid` and `payment_voided` (a payment reversal returns the
+payslip to approved and records the reason).
+
+Rollback: `Down` refuses while paid payslips, or `paid` or `payment_voided` revisions, exist. Take a
+dump first, then clear or keep those rows before rolling back.

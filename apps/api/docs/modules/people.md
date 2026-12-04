@@ -85,6 +85,8 @@ whole Toman makes that employee invalid for the run and is not drafted.
 | `PATCH /api/v1/people/payslips/{id}` `{version, note}` | `people.manage` | Changes the note of a draft only (`409 payslip_not_draft` otherwise). |
 | `POST /api/v1/people/payslips/{id}/approve` `{version}` | `people.manage` | Draft to approved. |
 | `POST /api/v1/people/payslips/{id}/void` `{version, reason}` | `people.manage` | Draft or approved to void; a reason is required. Paid and void payslips refuse (`payslip_not_voidable`). |
+| `POST /api/v1/people/payslips/{id}/pay` `{version, money_account_id, method}` | `people.manage` + `finance.payments.record` on the account's site | Approved to paid: records the net from the money account against the payslip's entry. |
+| `POST /api/v1/people/payslips/{id}/payment/void` `{version, reason}` | `people.manage` + `finance.payments.void` on the account's site | Paid to approved: voids the payment through the finance void rules (refund event, reconciliation self-close) and clears the pay fields. The salary entry stays posted, so the payslip can be paid again or voided. Without a paid payslip: `payslip_not_paid`; a voided payment: `payment_already_voided`; a closed period: `period_closed`. A caller without `people.payroll.read` gets the payslip's id, period, status and version only. |
 
 A caller without `people.payroll.read` is refused (403) on every payslip read, so it never
 receives an amount or a person. No new permission key was added.
@@ -101,8 +103,8 @@ Generation (one transaction, the document row locked first):
 - a draft for an employee the run no longer drafts is kept and listed as `stale_drafts`; a manager
   voids it.
 
-Revisions use the shared Recorder: `created`, `updated`, `approved`, `voided` (the void carries its
-reason in `details`). Hourly pay (#545), advances (#546) and paying a payslip (#544) are later slices.
+Revisions use the shared Recorder: `created`, `updated`, `approved`, `paid`, `payment_voided`, `voided` (the void and
+the payment reversal carry their reason in `details`; the reversal also carries the voided payment's id). Hourly pay (#545), advances (#546) and paying a payslip (#544) are later slices.
 
 ## Linking to accounts
 

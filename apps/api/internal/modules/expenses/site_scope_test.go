@@ -96,6 +96,9 @@ type siteScopeUnitStore struct {
 	updated *ExpenseUpdate
 }
 
+// Entry reports no payroll entry, so the payroll guard lets the request through.
+func (s *siteScopeUnitStore) Entry(context.Context, string) (Entry, error) { return Entry{}, nil }
+
 func (s *siteScopeUnitStore) Category(_ context.Context, id uuid.UUID) (ExpenseCategory, error) {
 	return ExpenseCategory{
 		ID: id.String(), NameFA: "تست", NameEN: "Test",

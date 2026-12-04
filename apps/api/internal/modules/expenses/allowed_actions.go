@@ -404,6 +404,9 @@ func (h Handler) populateEntryAllowedActions(c fiber.Ctx, item Entry) Entry {
 	for i := range item.Payments {
 		item.Payments[i].AllowedActions = computeEntryPaymentAllowedActionsWithEval(eval, item.SiteID, item.RecordStatus, item.Payments[i])
 	}
+	if isPayrollEntry(item) {
+		applyPayrollEntryActions(&item)
+	}
 	return item
 }
 
@@ -417,6 +420,11 @@ func (h Handler) populateEntriesAllowedActions(c fiber.Ctx, items []Entry) []Ent
 		items[i].AllowedActions = computeEntryAllowedActionsWithEval(eval, items[i])
 		for j := range items[i].Payments {
 			items[i].Payments[j].AllowedActions = computeEntryPaymentAllowedActionsWithEval(eval, items[i].SiteID, items[i].RecordStatus, items[i].Payments[j])
+		}
+	}
+	for i := range items {
+		if isPayrollEntry(items[i]) {
+			applyPayrollEntryActions(&items[i])
 		}
 	}
 	return items
@@ -468,6 +476,9 @@ func (h Handler) populateExpenseAllowedActions(c fiber.Ctx, item Expense) Expens
 	for i := range item.Payments {
 		item.Payments[i].AllowedActions = computePaymentAllowedActionsWithEval(eval, item.SiteID, item.RecordStatus, item.Payments[i])
 	}
+	if isPayrollExpense(item) {
+		applyPayrollExpenseActions(&item)
+	}
 	return item
 }
 
@@ -481,6 +492,11 @@ func (h Handler) populateExpensesAllowedActions(c fiber.Ctx, items []Expense) []
 		items[i].AllowedActions = computeExpenseAllowedActionsWithEval(eval, items[i])
 		for j := range items[i].Payments {
 			items[i].Payments[j].AllowedActions = computePaymentAllowedActionsWithEval(eval, items[i].SiteID, items[i].RecordStatus, items[i].Payments[j])
+		}
+	}
+	for i := range items {
+		if isPayrollExpense(items[i]) {
+			applyPayrollExpenseActions(&items[i])
 		}
 	}
 	return items
@@ -565,6 +581,10 @@ func financePaymentCanVoid(e *actionEvaluator, item FinancePayment) bool {
 
 func computeFinancePaymentAllowedActionsWithEval(e *actionEvaluator, item FinancePayment) []string {
 	actions := []string{}
+	if item.PayrollSourced {
+		// The payslip owns a payroll payment: void and allocate are refused.
+		return actions
+	}
 	if item.VoidedAt != nil {
 		return actions
 	}

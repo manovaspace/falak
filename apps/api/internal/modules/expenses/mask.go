@@ -57,6 +57,24 @@ func maskValuationsForPayroll(vals []Valuation) []Valuation {
 	return out
 }
 
+// maskValuationHistoryForPayroll hides the equivalent amounts of a payroll entry's
+// valuation history for a caller without payroll read.
+func maskValuationHistoryForPayroll(items []ValuationHistoryItem) []ValuationHistoryItem {
+	if len(items) == 0 {
+		return items
+	}
+	out := make([]ValuationHistoryItem, len(items))
+	copy(out, items)
+	redacted := revisions.RedactedPlaceholder
+	for i := range out {
+		if out[i].EquivalentAmount != nil {
+			out[i].EquivalentAmount = &redacted
+		}
+		out[i].OverrideReason = nil
+	}
+	return out
+}
+
 func maskExpenseForCaller(c fiber.Ctx, item Expense) Expense {
 	payroll := isPayrollExpense(item)
 	rules := maskRulesForCaller(c, payroll)
@@ -148,6 +166,13 @@ func maskEntryForCaller(c fiber.Ctx, item Entry) Entry {
 	if item.PersonName != nil {
 		item.PersonName = &redacted
 	}
+	// The counterparty of a payroll entry is the employee: hide it with the person.
+	if item.CounterpartyPartyID != nil {
+		item.CounterpartyPartyID = &redacted
+	}
+	if item.CounterpartyName != nil {
+		item.CounterpartyName = &redacted
+	}
 	item.EnteredAmount = redacted
 	item.AmountMinorUnits = redacted
 	item.AmountRemainingUnits = redacted
@@ -166,6 +191,46 @@ func maskEntryForCaller(c fiber.Ctx, item Entry) Entry {
 		}
 		item.Payments = payments
 	}
+	return item
+}
+
+// maskFinancePaymentForCaller hides the amounts, the counterparty and the notes of
+// a payment that settles a payroll entry, for a reader without payroll read.
+// Allocation amounts and the entry titles of that payment are hidden too.
+func maskFinancePaymentForCaller(c fiber.Ctx, item FinancePayment) FinancePayment {
+	if !item.PayrollSourced || canUnmaskPayroll(c) {
+		return item
+	}
+	redacted := revisions.RedactedPlaceholder
+	item.EnteredAmount = redacted
+	item.AmountMinorUnits = redacted
+	item.AllocatedMinorUnits = redacted
+	item.UnallocatedMinorUnits = redacted
+	if item.CounterpartyPartyID != nil {
+		item.CounterpartyPartyID = &redacted
+	}
+	if item.CounterpartyName != nil {
+		item.CounterpartyName = &redacted
+	}
+	if item.Reference != nil {
+		item.Reference = &redacted
+	}
+	if item.Note != nil {
+		item.Note = &redacted
+	}
+	if len(item.Allocations) > 0 {
+		allocations := make([]PaymentAllocationDetail, len(item.Allocations))
+		copy(allocations, item.Allocations)
+		for i := range allocations {
+			allocations[i].AmountMinorUnits = redacted
+			allocations[i].EntryTotalMinorUnits = redacted
+			if allocations[i].EntryTitle != nil {
+				allocations[i].EntryTitle = &redacted
+			}
+		}
+		item.Allocations = allocations
+	}
+	item.Valuations = maskValuationsForPayroll(item.Valuations)
 	return item
 }
 

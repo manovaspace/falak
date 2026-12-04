@@ -138,6 +138,9 @@ func (h Handler) listReceiptLinks(c fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
+	if err := refusePayrollEntryRead(c, entry); err != nil {
+		return err
+	}
 	if err := requireEntryReadAccess(c, entry); err != nil {
 		return err
 	}
@@ -158,6 +161,9 @@ func (h Handler) listReceiptLinks(c fiber.Ctx) error {
 func (h Handler) linkReceipts(c fiber.Ctx) error {
 	entry, lineID, err := h.receiptLineTarget(c)
 	if err != nil {
+		return err
+	}
+	if err := refusePayrollEntryWrite(entry); err != nil {
 		return err
 	}
 	if err := requireSiteEntryAccess(c, entry.SiteID, entry.UploaderSubject, identity.PermFinanceEntriesWrite, identity.PermFinanceEntriesWriteOwn); err != nil {
@@ -207,6 +213,9 @@ func (h Handler) linkReceipts(c fiber.Ctx) error {
 func (h Handler) unlinkReceipt(c fiber.Ctx) error {
 	entry, lineID, err := h.receiptLineTarget(c)
 	if err != nil {
+		return err
+	}
+	if err := refusePayrollEntryWrite(entry); err != nil {
 		return err
 	}
 	if err := requireSiteEntryAccess(c, entry.SiteID, entry.UploaderSubject, identity.PermFinanceEntriesWrite, identity.PermFinanceEntriesWriteOwn); err != nil {

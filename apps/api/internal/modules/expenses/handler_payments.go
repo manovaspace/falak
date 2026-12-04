@@ -530,6 +530,7 @@ func (h Handler) voidFinancePayment(c fiber.Ctx) error {
 
 func (h Handler) listFinancePayments(c fiber.Ctx) error {
 	filter := FinancePaymentListFilter{}
+	filter.ExcludePayroll = payrollRowsHidden(c.Context()) && listingIsNarrowed(c)
 	if rawDir := strings.TrimSpace(c.Query("direction")); rawDir != "" {
 		if rawDir != EntryTypeIn && rawDir != EntryTypeOut {
 			return apierr.New(fiber.StatusBadRequest, apierr.PaymentInvalidDirection, ErrPaymentDirectionInvalid.Error())
@@ -614,6 +615,9 @@ func (h Handler) listFinancePayments(c fiber.Ctx) error {
 		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to list payments")
 	}
 	items = h.populateFinancePaymentsAllowedActions(c, items)
+	for i := range items {
+		items[i] = maskFinancePaymentForCaller(c, items[i])
+	}
 	return c.JSON(pagination.Result[FinancePayment]{
 		Items:    items,
 		Total:    total,
@@ -634,7 +638,7 @@ func (h Handler) getFinancePayment(c fiber.Ctx) error {
 	if err := requireSitePermission(c, item.SiteID, identity.PermFinanceEntriesRead); err != nil {
 		return err
 	}
-	return c.JSON(h.populateFinancePaymentAllowedActions(c, item))
+	return c.JSON(h.populateFinancePaymentAllowedActions(c, maskFinancePaymentForCaller(c, item)))
 }
 
 func parseAllocationItems(raw []paymentAllocationRequestItem) ([]Allocation, error) {
