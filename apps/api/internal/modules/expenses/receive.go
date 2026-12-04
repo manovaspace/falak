@@ -388,7 +388,11 @@ func (s *PostgresStore) ApplyReceiveOutcome(ctx context.Context, env messagebus.
 	default:
 		return fmt.Errorf("%w: unexpected subject %s", ErrReceiveMalformedEvent, env.Type)
 	}
-	return tx.Commit()
+	if err := tx.Commit(); err != nil {
+		return err
+	}
+	s.reconcileAllocationAfterOutcome(ctx, org, requestID, "system")
+	return nil
 }
 
 // LogReceiveMalformed records a malformed outcome event before it is acknowledged.
@@ -520,7 +524,11 @@ func (s *PostgresStore) CorrectReceiveAllocations(ctx context.Context, expenseID
 	if err := outbox.Insert(ctx, tx, SubjectPurchasePosted, env); err != nil {
 		return err
 	}
-	return tx.Commit()
+	if err := tx.Commit(); err != nil {
+		return err
+	}
+	s.ReconcileBillLinesAfterCommit(ctx, orgID, expenseID, []uuid.UUID{lineID}, nil, actor)
+	return nil
 }
 
 // correctReceiveAllocationsRequest is the body of PUT .../receive-allocations. The

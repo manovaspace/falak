@@ -71,6 +71,8 @@ type PostgresStore struct {
 	rates ValuationRateReader
 	// discrepancies opens and self-closes cross-module discrepancies through a port (ADR-052, ADR-084).
 	discrepancies DiscrepancyWriter
+	// receiveDiscrepancies reconciles purchase discrepancies after bill and receive changes (issue 622).
+	receiveDiscrepancies ReceiveDiscrepancies
 	// testBeforeChequeTransitionCommit is an unexported test hook that runs
 	// inside TransitionCheque after applying money effects and before Commit.
 	testBeforeChequeTransitionCommit func() error
@@ -1140,7 +1142,11 @@ func (s *PostgresStore) UpdateExpense(ctx context.Context, update ExpenseUpdate)
 	if _, err := s.applyExpenseUpdate(ctx, tx, orgID, update, revisions.ActionUpdated, nil, counterparty); err != nil {
 		return err
 	}
-	return tx.Commit()
+	if err := tx.Commit(); err != nil {
+		return err
+	}
+	s.ReconcileBillLinesAfterCommit(ctx, orgID, update.ID, nil, nil, update.Actor)
+	return nil
 }
 
 // applyExpenseUpdate writes one edit or restore inside tx. It locks the expense
@@ -1259,7 +1265,11 @@ func (s *PostgresStore) voidRecord(ctx context.Context, input VoidExpenseInput, 
 	if err := s.voidRecordTx(ctx, tx, orgID, input, outOnly); err != nil {
 		return err
 	}
-	return tx.Commit()
+	if err := tx.Commit(); err != nil {
+		return err
+	}
+	s.ReconcileBillLinesAfterCommit(ctx, orgID, input.ID, nil, nil, input.Actor)
+	return nil
 }
 
 // voidRecordTx voids one entry inside the caller's transaction. A payroll entry

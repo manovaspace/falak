@@ -358,3 +358,14 @@ type Summary struct {
 	ByModule     []ModuleSummaryCount `json:"by_module"`
 	BySite       []SiteSummaryCount   `json:"by_site"`
 }
+
+// IsVarianceKind reports whether kind is a purchase variance that the owner may accept
+// with a note ("explained"): quantity_short, quantity_over or price_variance (ADR-084).
+func IsVarianceKind(kind Kind) bool {
+	switch kind {
+	case KindQuantityShort, KindQuantityOver, KindPriceVariance:
+		return true
+	default:
+		return false
+	}
+}
