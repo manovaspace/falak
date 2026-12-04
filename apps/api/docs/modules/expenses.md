@@ -117,6 +117,27 @@ Otherwise voiding transitions `record_status` to `'void'`, sets `voided_at`,
 revision. Subsequent edits, restores, payments, payment voids, and re-voids
 against a voided expense fail with `409 expense_voided`.
 
+### Payment allocations and entry visibility
+
+Every finance payment response (`GET /api/v1/payments`, `GET /api/v1/payments/:id`,
+`POST /api/v1/payments`, `POST /api/v1/payments/:id/allocations`,
+`POST /api/v1/payments/:id/void`) returns each allocation with a `restricted`
+boolean. The caller can read the allocated entry when they hold
+`finance.entries.read` on the entry's site, or `finance.entries.read.own` on that
+site and uploaded the entry. When the caller cannot read it, `restricted` is
+`true` and the response omits `entry_type`, `entry_title`, `category_id`,
+`category_name_fa`, `category_name_en` and `entry_total_minor_units`. The row keeps
+`id`, `entry_id`, `amount_minor_units` and `created_at`, so the payment's
+allocated and unallocated totals still add up. Implemented in
+`restrictFinancePaymentAllocations` (`allowed_actions.go`). The party ledger
+(`GET /api/v1/current-accounts/:partyId`) applies the same rule to its
+payment-allocation rows: an unreadable entry gives `restricted: true` and a null
+`title`, and the row keeps its `entry_id`, amount and running balance. The spread
+preview (`POST /api/v1/payments/spread`) lists only entries the caller can read,
+and the legacy expense payment routes return only the allocation row of that
+expense. The party ledger's personal-account rows (not payment allocations) are
+not restricted by this rule.
+
 CSV export keeps its original 13 columns and appends `due_on`, `paid_toman`,
 `remaining_toman`, and `status`, in that order, so existing spreadsheet imports
 keep working.
