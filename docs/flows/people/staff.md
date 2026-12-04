@@ -33,12 +33,12 @@ I keep the list of employees, their pay settings and their job level, so payroll
 - **Load error:** alert with the people load failure copy from `PeopleSyncNotice` (`apps/web/src/components/people/PeopleSyncNotice.tsx`).
 - **Save error:** alert with the people save failure copy. The change stays on screen (inferred: retry path not checked).
 - **Save conflict:** a 409 from the server reloads the document and shows the conflict alert. Re-enter the change after reload.
-- **No permission:** user without `people.manage` sees «فقط مدیر.» (Managers only.) on `/people` and «به این بخش دسترسی ندارید» (You do not have access to this section) on the staff routes.
+- **No permission:** user without both `people.manage` and `people.payroll.read` sees «فقط مدیر.» (Managers only.) on `/people` and «به این بخش دسترسی ندارید» (You do not have access to this section) on the staff routes.
 - **Module off:** «این بخش برای سازمان شما فعال نیست» (This section is not enabled for your organisation).
 - **Read-only subscription:** writes are refused. The subscription banner shows and the save fails with the subscription copy from `apps/web/src/lib/errors.ts`.
 
 ## Rules
-- The staff document is one versioned JSON object at `GET /api/v1/people/state` and `PUT /api/v1/people/state`, guarded by `people.manage` (`apps/api/internal/modules/people/handler.go`).
+- The staff document is one versioned JSON object at `GET /api/v1/people/state` and `PUT /api/v1/people/state`, guarded by `people.manage` and `people.payroll.read`, because the document holds every employee's pay (`apps/api/internal/modules/people/handler.go`).
 - Nothing is written to browser storage. The client holds the document in memory (`apps/web/src/lib/people-sync.ts`).
 - Job level is descriptive. It does not change pay (`packages/people/src/domain/payroll.ts` ignores level).
 - An inactive employee gets zero pay in payroll. Active flag is on the employee record (see the payroll spec).

@@ -51,8 +51,14 @@ type saveRequest struct {
 // table (httpapi), so a disabled module answers module_not_enabled before the
 // permission check here.
 func (h Handler) RegisterRoutes(api fiber.Router) {
-	api.Get("/people/state", h.Auth.Middleware(identity.PermPeopleManage), h.get)
-	api.Put("/people/state", h.Auth.Middleware(identity.PermPeopleManage), h.put)
+	// The state document holds every employee's pay (base wage, allowances and
+	// deductions), so a read or a save needs people.payroll.read as well as
+	// people.manage. The two permissions do not imply each other (#639), so both
+	// middlewares run in turn; each one checks its own permission.
+	manage := h.Auth.Middleware(identity.PermPeopleManage)
+	payrollRead := h.Auth.Middleware(identity.PermPeoplePayrollRead)
+	api.Get("/people/state", manage, payrollRead, h.get)
+	api.Put("/people/state", manage, payrollRead, h.put)
 	// Payslips show amounts, so every read needs people.payroll.read: a member
 	// without it is refused, and gets no amounts or persons.
 	api.Get("/people/payslips", h.Auth.Middleware(identity.PermPeoplePayrollRead), h.listPayslips)

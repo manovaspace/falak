@@ -2,8 +2,8 @@
 
 `internal/modules/people` stores an organization's payroll and KPI records: employees, KPI
 categories and monthly evaluations. People is a **separately subscribed module**: the
-entitlement `people` (not part of `DEFAULT_MODULES`) and the permission `people.manage`
-(Owner, Admin and Developer system roles) are both required.
+entitlement `people` (not part of `DEFAULT_MODULES`) and the permissions `people.manage` and
+`people.payroll.read` (Owner, Admin and Developer system roles) are both required.
 
 ## Storage
 
@@ -23,6 +23,10 @@ document later without changing the route.
 
 A disabled module answers `403 {error: "module_not_enabled", module: "people"}` before the
 permission check (ADR-045 D8).
+
+Both routes need `people.manage` and `people.payroll.read`. The document holds every employee's
+base wage, allowances and deductions, so a caller with only `people.manage` gets `403` on the read
+and on the save, and the refused save reaches no store. Neither permission implies the other.
 
 ## Validation
 
