@@ -761,7 +761,7 @@ fails `UnmarshalEnvelope`, or a row whose publish failure reaches `MaxAttempts`
 error level by id and subject, and is never selected again, so the events behind
 it publish. A transient bus failure holds only its own domain (the subject's first
 segment) for the rest of the pass: its later rows wait, rows of other domains
-publish. The relay declares each domain's JetStream stream before its first
+publish. On NATS, the relay declares each domain's JetStream stream before its first
 publish, so a domain with no consumer, such as `meter`, accepts its events.
 
 Requeueing a parked row is an operator action; nothing does it automatically. After
