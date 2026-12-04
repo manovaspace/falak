@@ -41,6 +41,33 @@ type AssetsAsset struct {
 	UpdatedAt        time.Time
 }
 
+type AssetsAssetCount struct {
+	ID        uuid.UUID
+	OrgID     uuid.UUID
+	SiteID    uuid.UUID
+	Status    string
+	OpenedBy  string
+	OpenedAt  time.Time
+	ClosedBy  sql.NullString
+	ClosedAt  sql.NullTime
+	CreatedAt time.Time
+	UpdatedAt time.Time
+}
+
+type AssetsAssetCountLine struct {
+	ID                 uuid.UUID
+	OrgID              uuid.UUID
+	CountID            uuid.UUID
+	AssetID            uuid.UUID
+	Result             string
+	Note               sql.NullString
+	FoundLocationLabel sql.NullString
+	RecordedBy         string
+	RecordedAt         time.Time
+	CreatedAt          time.Time
+	UpdatedAt          time.Time
+}
+
 type BrandingOrgBranding struct {
 	OrgID             uuid.UUID
 	DisplayName       sql.NullString

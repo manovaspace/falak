@@ -23,6 +23,7 @@ type PostgresStore struct {
 	db       *sql.DB
 	notifier Notifier
 	resolver RecipientResolver
+	applier  ResolutionApplier
 }
 
 // NewPostgresStore constructs a PostgresStore backed by db.
@@ -35,6 +36,21 @@ func (s *PostgresStore) WithNotifications(notifier Notifier, resolver RecipientR
 	s.notifier = notifier
 	s.resolver = resolver
 	return s
+}
+
+// WithResolutionApplier wires the source-module hook that runs inside Resolve
+// and Dismiss, before commit.
+func (s *PostgresStore) WithResolutionApplier(applier ResolutionApplier) *PostgresStore {
+	s.applier = applier
+	return s
+}
+
+// applyResolution runs the source-module hook inside the caller's transaction.
+func (s *PostgresStore) applyResolution(ctx context.Context, tx *sql.Tx, d Discrepancy, kind string, note *string, actor string) error {
+	if s.applier == nil {
+		return nil
+	}
+	return s.applier.ApplyResolutionTx(ctx, tx, ResolutionEffect{Discrepancy: d, ResolutionKind: kind, Note: note, Actor: actor})
 }
 
 // Open creates a new open discrepancy inside its own transaction and emits
@@ -406,6 +422,9 @@ func (s *PostgresStore) Resolve(ctx context.Context, id uuid.UUID, input Resolve
 	if err := hydrateRefsTx(ctx, q, orgID, items); err != nil {
 		return Discrepancy{}, err
 	}
+	if err := s.applyResolution(ctx, tx, items[0], string(kind), input.ResolutionNote, input.ActorSubject); err != nil {
+		return Discrepancy{}, err
+	}
 	if err := tx.Commit(); err != nil {
 		return Discrepancy{}, err
 	}
@@ -486,6 +505,9 @@ func (s *PostgresStore) Dismiss(ctx context.Context, id uuid.UUID, input Dismiss
 	)
 	items := []Discrepancy{out}
 	if err := hydrateRefsTx(ctx, q, orgID, items); err != nil {
+		return Discrepancy{}, err
+	}
+	if err := s.applyResolution(ctx, tx, items[0], string(ResolutionDismissed), &reason, input.ActorSubject); err != nil {
 		return Discrepancy{}, err
 	}
 	if err := tx.Commit(); err != nil {

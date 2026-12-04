@@ -512,6 +512,10 @@ func discrepancyError(err error) error {
 		return apierr.New(fiber.StatusBadRequest, apierr.InvalidSort, err.Error())
 	case errors.Is(err, ErrInvalid):
 		return apierr.New(fiber.StatusBadRequest, apierr.InvalidRequest, err.Error())
+	case errors.Is(err, ErrResolutionForbidden):
+		return apierr.New(fiber.StatusForbidden, apierr.Forbidden, "insufficient permission for this discrepancy")
+	case errors.Is(err, ErrResolutionRefused):
+		return apierr.New(fiber.StatusConflict, apierr.DiscrepancyResolutionRefused, err.Error())
 	default:
 		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "discrepancy operation failed")
 	}

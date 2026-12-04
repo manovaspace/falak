@@ -5380,6 +5380,94 @@ paths:
                 items: { $ref: "#/components/schemas/AssetRevision" }
         "403": { $ref: "#/components/responses/ApiError", description: Insufficient permission }
         "404": { $ref: "#/components/responses/ApiError", description: Asset not found }
+  /api/v1/assets/counts:
+    get:
+      operationId: listAssetCounts
+      summary: List asset counts in the sites the caller may read, newest first (requires assets.read on each site; capped at 200)
+      parameters:
+        - { name: site_id, in: query, required: false, schema: { type: string, format: uuid } }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: Asset counts.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/AssetCount" }
+        "400": { $ref: "#/components/responses/ApiError", description: Invalid site_id }
+        "403": { $ref: "#/components/responses/ApiError", description: Insufficient permission }
+    post:
+      operationId: openAssetCount
+      summary: Open an asset count for a site (requires assets.counts.manage on that site)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AssetCountOpenInput" }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "201":
+          description: Opened count with no lines yet.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AssetCountView" }
+        "400": { $ref: "#/components/responses/ApiError", description: Invalid body }
+        "403": { $ref: "#/components/responses/ApiError", description: Insufficient permission on the site }
+        "404": { $ref: "#/components/responses/ApiError", description: Site not found }
+        "409": { $ref: "#/components/responses/ApiError", description: An open count already exists for the site }
+  /api/v1/assets/counts/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: getAssetCount
+      summary: Read one count with its lines (requires assets.read on its site)
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: Count with lines, proposed resolutions and discrepancy ids.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AssetCountView" }
+        "403": { $ref: "#/components/responses/ApiError", description: Insufficient permission on the site }
+        "404": { $ref: "#/components/responses/ApiError", description: Count not found }
+  /api/v1/assets/counts/{id}/lines:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: recordAssetCountLine
+      summary: Record or replace the result for one asset in an open count (requires assets.counts.manage on the count's site)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AssetCountLineInput" }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "201":
+          description: Count with its lines after the write.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AssetCountView" }
+        "400": { $ref: "#/components/responses/ApiError", description: Invalid body or result does not fit the asset's site }
+        "403": { $ref: "#/components/responses/ApiError", description: Insufficient permission on the site }
+        "404": { $ref: "#/components/responses/ApiError", description: Count or asset not found }
+        "409": { $ref: "#/components/responses/ApiError", description: Count is closed }
+  /api/v1/assets/counts/{id}/close:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: closeAssetCount
+      summary: Close an open count once; missing lines are added and one discrepancy opens per non-found line. Closing again creates nothing (requires assets.counts.manage on the count's site)
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: Closed count. opened_discrepancies is zero when the count was already closed.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AssetCountCloseView" }
+        "403": { $ref: "#/components/responses/ApiError", description: Insufficient permission on the site }
+        "404": { $ref: "#/components/responses/ApiError", description: Count not found }
   /api/v1/sales/channels:
     get:
       operationId: listSalesChannels
@@ -6083,7 +6171,8 @@ components:
           enum: [
             access_not_assigned, account_fields_required, account_invalid_account_ref, account_invalid_holder_subject, account_not_found,
             account_rename_forbidden, account_unavailable, admin_assignment_forbidden, admin_role_forbidden, amount_limit_exceeded,
-            asset_class_not_found, asset_code_taken, asset_custodian_not_found, asset_disposal_kind_required, asset_invalid_status,
+            asset_class_not_found, asset_code_taken, asset_count_already_open, asset_count_line_invalid, asset_count_not_found, asset_count_not_open,
+            asset_custodian_not_found, asset_disposal_kind_required, asset_invalid_status,
             asset_invalid_transition, asset_invalid_unit, asset_not_found, asset_required, asset_site_not_found, asset_too_large,
             asset_version_conflict, assignment_not_found, attachment_checksum_mismatch, attachment_limit_reached, attachment_not_found,
             authentication_required, branding_asset_not_found, category_inactive, category_not_found, cheque_bank_fee_category_not_found,
@@ -6092,7 +6181,7 @@ components:
             cheque_invalid_sayad_id, cheque_invalid_status, cheque_invalid_transition, cheque_invalid_transition_kind, cheque_not_found,
             cheque_owner_required, cheque_sayad_id_required, color_low_contrast, conflict, current_password_invalid, date_range_required,
             discrepancy_already_closed, discrepancy_invalid_kind, discrepancy_invalid_resolution_kind, discrepancy_not_found,
-            discrepancy_resolution_kind_required, discrepancy_resolution_note_required, display_name_required, duplicate_code,
+            discrepancy_resolution_kind_required, discrepancy_resolution_note_required, discrepancy_resolution_refused, display_name_required, duplicate_code,
             entry_allocation_invalid, entry_owner_party_required, entry_transfer_invalid, entry_type_immutable, entry_type_not_allowed,
             entry_use_transfers, expense_category_exists, expense_category_id_required, expense_category_invalid_field_toggles,
             expense_category_invalid_nature, expense_category_invalid_parent, expense_category_invalid_standard_code, expense_category_max_depth,
@@ -8858,6 +8947,62 @@ components:
               field: { type: string }
               before: {}
               after: {}
+    AssetCountOpenInput:
+      type: object
+      required: [site_id]
+      properties:
+        site_id: { type: string, format: uuid }
+    AssetCountLineInput:
+      type: object
+      required: [asset_id, result]
+      properties:
+        asset_id: { type: string, format: uuid }
+        result: { type: string, enum: [found, missing, damaged, wrong_location, unexpected] }
+        note: { type: string, maxLength: 1000 }
+        found_location_label: { type: string, maxLength: 120, description: "Required for wrong_location." }
+    AssetCount:
+      type: object
+      required: [id, site_id, status, opened_by, opened_at, created_at, updated_at]
+      properties:
+        id: { type: string, format: uuid }
+        site_id: { type: string, format: uuid }
+        status: { type: string, enum: [open, closed] }
+        opened_by: { type: string }
+        opened_at: { type: string, format: date-time }
+        closed_by: { type: string, nullable: true }
+        closed_at: { type: string, format: date-time, nullable: true }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    AssetCountLine:
+      type: object
+      required: [id, count_id, asset_id, result, recorded_by, recorded_at, proposed_resolution]
+      properties:
+        id: { type: string, format: uuid }
+        count_id: { type: string, format: uuid }
+        asset_id: { type: string, format: uuid }
+        result: { type: string, enum: [found, missing, damaged, wrong_location, unexpected] }
+        note: { type: string, nullable: true }
+        found_location_label: { type: string, nullable: true }
+        recorded_by: { type: string }
+        recorded_at: { type: string, format: date-time }
+        proposed_resolution: { type: string, enum: [lost, in_repair, moved, none] }
+        discrepancy_id: { type: string, format: uuid, nullable: true }
+    AssetCountView:
+      allOf:
+        - $ref: "#/components/schemas/AssetCount"
+        - type: object
+          required: [lines]
+          properties:
+            lines:
+              type: array
+              items: { $ref: "#/components/schemas/AssetCountLine" }
+    AssetCountCloseView:
+      allOf:
+        - $ref: "#/components/schemas/AssetCountView"
+        - type: object
+          required: [opened_discrepancies]
+          properties:
+            opened_discrepancies: { type: integer, minimum: 0 }
     SalesChannelKind:
       type: string
       enum: [dine_in, takeaway, own_delivery, marketplace, online]

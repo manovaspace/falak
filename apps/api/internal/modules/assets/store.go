@@ -2,6 +2,7 @@ package assets
 
 import (
 	"context"
+	"database/sql"
 	"time"
 
 	"github.com/google/uuid"
@@ -47,4 +48,12 @@ type Store interface {
 
 	ListEvents(ctx context.Context, assetID uuid.UUID) ([]Event, error)
 	ListRevisions(ctx context.Context, assetID uuid.UUID) ([]Revision, error)
+
+	ListCounts(ctx context.Context, scope SiteScopeFilter, siteID *uuid.UUID) ([]AssetCount, error)
+	GetCount(ctx context.Context, id uuid.UUID) (AssetCount, error)
+	OpenCount(ctx context.Context, siteID uuid.UUID, actor string) (AssetCount, error)
+	ListCountLines(ctx context.Context, countID uuid.UUID) ([]AssetCountLine, error)
+	RecordCountLine(ctx context.Context, countID uuid.UUID, actor string, in LineInput) (AssetCountLine, error)
+	CloseCount(ctx context.Context, countID uuid.UUID, actor string, disc CountDiscrepancies) (AssetCount, int, error)
+	ApplyCountResolutionTx(ctx context.Context, tx *sql.Tx, r CountResolution) error
 }

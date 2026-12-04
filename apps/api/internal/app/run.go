@@ -301,6 +301,8 @@ func Run(mode Mode) error {
 			httpapi.NewDiscrepancyRecipientPort(pgAccess),
 		)
 	}
+	assetStore := assets.NewPostgresStore(db)
+	discrepancyStore = discrepancyStore.WithResolutionApplier(newAssetCountResolutionApplier(assetStore))
 	ratesStore := rates.NewPostgresStore(db)
 	expenseStore := expenses.NewPostgresStore(db, identityModule).
 		WithLimits(entitlementsStore).
@@ -390,7 +392,8 @@ func Run(mode Mode) error {
 		StructureStore:        structureStore,
 		PartyStore:            partiesStore,
 		SalesStore:            sales.NewPostgresStore(db),
-		AssetStore:            assets.NewPostgresStore(db),
+		AssetStore:            assetStore,
+		AssetCounts:           newAssetCountDiscrepancyPort(discrepancies.NewPort(discrepancyStore)),
 		SalesDiscrepancies:    newSalesDiscrepancyPort(discrepancies.NewPort(discrepancyStore)),
 		DiscrepancyStore:      discrepancyStore,
 		NotificationStore:     notificationStore,

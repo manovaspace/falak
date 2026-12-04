@@ -3,6 +3,7 @@ package discrepancies
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"time"
 
 	"github.com/google/uuid"
@@ -61,4 +62,30 @@ type Store interface {
 	Summary(ctx context.Context, siteID *uuid.UUID, scope SiteScopeFilter) (Summary, error)
 	UpsertTolerance(ctx context.Context, tol Tolerance) (Tolerance, error)
 	GetTolerance(ctx context.Context, targetType string, targetID uuid.UUID) (Tolerance, error)
+}
+
+// ErrResolutionRefused is wrapped by an applier that refuses the source
+// module's change (for example an invalid asset transition). The whole
+// resolve or dismiss rolls back.
+var ErrResolutionRefused = errors.New("discrepancy resolution refused")
+
+// ErrResolutionForbidden is wrapped by an applier when the caller may not
+// change the source module's records for this discrepancy.
+var ErrResolutionForbidden = errors.New("discrepancy resolution forbidden")
+
+// ResolutionEffect is handed to a ResolutionApplier inside the resolve or
+// dismiss transaction. Discrepancy carries the source refs.
+type ResolutionEffect struct {
+	Discrepancy    Discrepancy
+	ResolutionKind string
+	Note           *string
+	Actor          string
+}
+
+// ResolutionApplier lets the module that owns a discrepancy's source record
+// apply its change in the same transaction as the resolution (ADR-052). The
+// discrepancies module never writes the source module's tables itself. A nil
+// applier means resolution changes nothing else.
+type ResolutionApplier interface {
+	ApplyResolutionTx(ctx context.Context, tx *sql.Tx, effect ResolutionEffect) error
 }

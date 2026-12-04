@@ -954,6 +954,208 @@
         },
         "type": "object"
       },
+      "AssetCount": {
+        "properties": {
+          "closed_at": {
+            "format": "date-time",
+            "nullable": true,
+            "type": "string"
+          },
+          "closed_by": {
+            "nullable": true,
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "opened_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "opened_by": {
+            "type": "string"
+          },
+          "site_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "open",
+              "closed"
+            ],
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "site_id",
+          "status",
+          "opened_by",
+          "opened_at",
+          "created_at",
+          "updated_at"
+        ],
+        "type": "object"
+      },
+      "AssetCountCloseView": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/AssetCountView"
+          },
+          {
+            "properties": {
+              "opened_discrepancies": {
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "opened_discrepancies"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "AssetCountLine": {
+        "properties": {
+          "asset_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "count_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "discrepancy_id": {
+            "format": "uuid",
+            "nullable": true,
+            "type": "string"
+          },
+          "found_location_label": {
+            "nullable": true,
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "note": {
+            "nullable": true,
+            "type": "string"
+          },
+          "proposed_resolution": {
+            "enum": [
+              "lost",
+              "in_repair",
+              "moved",
+              "none"
+            ],
+            "type": "string"
+          },
+          "recorded_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "recorded_by": {
+            "type": "string"
+          },
+          "result": {
+            "enum": [
+              "found",
+              "missing",
+              "damaged",
+              "wrong_location",
+              "unexpected"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "count_id",
+          "asset_id",
+          "result",
+          "recorded_by",
+          "recorded_at",
+          "proposed_resolution"
+        ],
+        "type": "object"
+      },
+      "AssetCountLineInput": {
+        "properties": {
+          "asset_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "found_location_label": {
+            "description": "Required for wrong_location.",
+            "maxLength": 120,
+            "type": "string"
+          },
+          "note": {
+            "maxLength": 1000,
+            "type": "string"
+          },
+          "result": {
+            "enum": [
+              "found",
+              "missing",
+              "damaged",
+              "wrong_location",
+              "unexpected"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "asset_id",
+          "result"
+        ],
+        "type": "object"
+      },
+      "AssetCountOpenInput": {
+        "properties": {
+          "site_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "site_id"
+        ],
+        "type": "object"
+      },
+      "AssetCountView": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/AssetCount"
+          },
+          {
+            "properties": {
+              "lines": {
+                "items": {
+                  "$ref": "#/components/schemas/AssetCountLine"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "lines"
+            ],
+            "type": "object"
+          }
+        ]
+      },
       "AssetCreateInput": {
         "properties": {
           "acquired_on": {
@@ -5679,6 +5881,10 @@
               "amount_limit_exceeded",
               "asset_class_not_found",
               "asset_code_taken",
+              "asset_count_already_open",
+              "asset_count_line_invalid",
+              "asset_count_not_found",
+              "asset_count_not_open",
               "asset_custodian_not_found",
               "asset_disposal_kind_required",
               "asset_invalid_status",
@@ -5725,6 +5931,7 @@
               "discrepancy_not_found",
               "discrepancy_resolution_kind_required",
               "discrepancy_resolution_note_required",
+              "discrepancy_resolution_refused",
               "display_name_required",
               "duplicate_code",
               "entry_allocation_invalid",
@@ -15628,6 +15835,232 @@
           }
         },
         "summary": "Partially update an asset class (requires assets.classes.manage)"
+      }
+    },
+    "/api/v1/assets/counts": {
+      "get": {
+        "operationId": "listAssetCounts",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "site_id",
+            "required": false,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AssetCount"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Asset counts."
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Invalid site_id"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Insufficient permission"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "List asset counts in the sites the caller may read, newest first (requires assets.read on each site; capped at 200)"
+      },
+      "post": {
+        "operationId": "openAssetCount",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssetCountOpenInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssetCountView"
+                }
+              }
+            },
+            "description": "Opened count with no lines yet."
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Invalid body"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Insufficient permission on the site"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Site not found"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "An open count already exists for the site"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Open an asset count for a site (requires assets.counts.manage on that site)"
+      }
+    },
+    "/api/v1/assets/counts/{id}": {
+      "get": {
+        "operationId": "getAssetCount",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssetCountView"
+                }
+              }
+            },
+            "description": "Count with lines, proposed resolutions and discrepancy ids."
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Insufficient permission on the site"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Count not found"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Read one count with its lines (requires assets.read on its site)"
+      },
+      "parameters": [
+        {
+          "in": "path",
+          "name": "id",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "type": "string"
+          }
+        }
+      ]
+    },
+    "/api/v1/assets/counts/{id}/close": {
+      "parameters": [
+        {
+          "in": "path",
+          "name": "id",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "type": "string"
+          }
+        }
+      ],
+      "post": {
+        "operationId": "closeAssetCount",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssetCountCloseView"
+                }
+              }
+            },
+            "description": "Closed count. opened_discrepancies is zero when the count was already closed."
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Insufficient permission on the site"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Count not found"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Close an open count once; missing lines are added and one discrepancy opens per non-found line. Closing again creates nothing (requires assets.counts.manage on the count's site)"
+      }
+    },
+    "/api/v1/assets/counts/{id}/lines": {
+      "parameters": [
+        {
+          "in": "path",
+          "name": "id",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "type": "string"
+          }
+        }
+      ],
+      "post": {
+        "operationId": "recordAssetCountLine",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssetCountLineInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssetCountView"
+                }
+              }
+            },
+            "description": "Count with its lines after the write."
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Invalid body or result does not fit the asset's site"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Insufficient permission on the site"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Count or asset not found"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Count is closed"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Record or replace the result for one asset in an open count (requires assets.counts.manage on the count's site)"
       }
     },
     "/api/v1/assets/{id}": {

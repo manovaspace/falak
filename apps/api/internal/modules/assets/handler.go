@@ -20,7 +20,10 @@ type Handler struct {
 	Store   Store
 	Sites   SiteReader
 	Parties PartyReader
-	Auth    identity.Authenticator
+	// Counts opens discrepancies when a count closes and reads them back. nil
+	// leaves the discrepancy link empty.
+	Counts CountDiscrepancies
+	Auth   identity.Authenticator
 }
 
 // RegisterRoutes mounts /assets routes on api (/api/v1).
@@ -30,6 +33,12 @@ func (h Handler) RegisterRoutes(api fiber.Router) {
 	g.Post("/classes", h.Auth.Middleware(identity.PermAssetsClassesManage), h.createClass)
 	g.Get("/classes/:id", h.Auth.MiddlewareAnyScopedAcrossSites(nil, identity.PermAssetsRead), h.getClass)
 	g.Patch("/classes/:id", h.Auth.Middleware(identity.PermAssetsClassesManage), h.updateClass)
+
+	g.Get("/counts", h.Auth.MiddlewareAnyScopedAcrossSites(assetQueryScopes, identity.PermAssetsRead), h.listCounts)
+	g.Post("/counts", h.Auth.MiddlewareAnyScopedAcrossSites(nil, identity.PermAssetsCountsManage), h.openCount)
+	g.Get("/counts/:id", h.Auth.MiddlewareAnyScopedAcrossSites(nil, identity.PermAssetsRead), h.getCount)
+	g.Post("/counts/:id/lines", h.Auth.MiddlewareAnyScopedAcrossSites(nil, identity.PermAssetsCountsManage), h.recordLine)
+	g.Post("/counts/:id/close", h.Auth.MiddlewareAnyScopedAcrossSites(nil, identity.PermAssetsCountsManage), h.closeCount)
 
 	g.Get("", h.Auth.MiddlewareAnyScopedAcrossSites(assetQueryScopes, identity.PermAssetsRead), h.listAssets)
 	g.Post("", h.Auth.MiddlewareAnyScopedAcrossSites(nil, identity.PermAssetsWrite), h.createAsset)

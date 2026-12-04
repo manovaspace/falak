@@ -70,6 +70,8 @@ type RouteDependencies struct {
 	SalesStore sales.Store
 	// AssetStore manages asset classes and assets. nil answers 503.
 	AssetStore assets.Store
+	// AssetCounts opens and reads the discrepancies of closed asset counts. nil leaves them unlinked.
+	AssetCounts assets.CountDiscrepancies
 	// SalesDiscrepancies opens and resolves cash_over_short discrepancies for day closes.
 	SalesDiscrepancies sales.DiscrepancyWriter
 	// DiscrepancyStore manages cross-module discrepancy records and tolerances. nil answers 503.
@@ -786,7 +788,7 @@ func RegisterAssets(app *fiber.App, dependencies RouteDependencies) {
 		parties = assetsPartyPort{store: dependencies.PartyStore}
 	}
 	v1 := app.Group("/api/v1")
-	assets.Handler{Store: dependencies.AssetStore, Sites: sites, Parties: parties, Auth: dependencies.Authenticator}.RegisterRoutes(v1)
+	assets.Handler{Store: dependencies.AssetStore, Sites: sites, Parties: parties, Counts: dependencies.AssetCounts, Auth: dependencies.Authenticator}.RegisterRoutes(v1)
 }
 
 type assetsSitePort struct{ port structure.Port }
