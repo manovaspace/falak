@@ -635,3 +635,13 @@ Routes for an asset-sale draft (`type` is `in` in the draft body):
   the same asset, then creates nothing; the same envelope is also refused by the inbox.
 
 Posting never happens by itself: the disposal event only creates the draft.
+
+## Purchase discrepancy hooks (#622, ADR-084)
+
+Expenses reads its own bill lines and receives, then asks the discrepancies module to judge them through the `ReceiveDiscrepancies` port (`internal/modules/expenses/discrepancy_reconcile.go`). The port has three hooks:
+
+- `ReconcileBillLine`: the quantity and price records of one bill line. Called by `ReconcileBillLinesAfterCommit` after a bill, receive, link, unlink or void change.
+- `OpenUnbilledReceive`: opens the unbilled record of one receive. Called by `SweepUnbilledReceives` in the daily sweep.
+- `CloseUnbilledReceive`: closes the unbilled record of one receive. Called when a bill line links the receive, and when the receive is voided.
+
+The calls run after commit and are best effort. A failure is logged and never returned, so a discrepancy problem cannot block a bill or a receive. The app adapter is `internal/app/discrepancy_adapter.go`. The rules, the open choices and the known gaps are in [discrepancies.md](discrepancies.md#purchase-discrepancies-622-adr-084).

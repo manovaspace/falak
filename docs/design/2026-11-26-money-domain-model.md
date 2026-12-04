@@ -470,6 +470,8 @@ cost of goods. Before that exists, finance can report cost of goods the periodic
 
 **Owner decisions (round 2).** Receive («ورود کالا») is an inventory action, `inventory.receive`. A holder of `inventory.receive` sees a supplier picker with names only; identifiers and prices need `parties.sensitive.read` and `inventory.cost.read`. When billed and received quantities differ, the receive is trusted and a discrepancy opens (section 15).
 
+**Purchase discrepancies, as built (#622).** A bill line and an unbilled receive are judged again after each change commits: a bill is created or updated (not through the entry update path, see the module doc), a receive is recorded, refused or voided, a receive is linked to or unlinked from a bill line, and once a day for unbilled receives. The expenses module only reads its own facts and asks the discrepancies module to judge them. The kinds and their rules are in section 15 (15.1 is the as-built summary); the code map is in `apps/api/docs/modules/discrepancies.md`. A discrepancy never changes the bill, the receive or the stock.
+
 ## 12. Source references across modules
 
 **The reference.** One shared Go type in `internal/platform/refs`:
@@ -562,6 +564,8 @@ record that changed) and `source` (its own source, if any).
 | `finance.links` | `(document_line l-1) matches (inventory, receive_batch, b-77)` |
 | `finance.journal_entries` | `source = (finance, document, d-123, 1)`: inventory asset 12,000,000 / payable to p-amin |
 | `inventory.processed_events` / `finance.processed_events` | the two envelope ids |
+
+**Refs used by purchase discrepancies, as built (#622).** A quantity record has the bill line as its source (`finance/document_line`), and a price record has the same line as a separate source (`finance/document_line_price`), so a price record never closes with a quantity record. The code names the bill's module `finance`, the design's name for expenses. An unbilled record has the receive as its source (`inventory/receive_batch`). Closing refs are stored as `resulting` rows: a quantity record closed by a receive names that receive batch. Discrepancy refs are stored in the discrepancies module's own `discrepancy_refs` table, not in a shared `links` table.
 
 ## 13. Version history and edit rules
 
@@ -673,6 +677,20 @@ Rules:
 - **Ownership.** Each kind has a default role (inventory manager for quantity, finance for price and settlement, site manager for cash). Assignment follows site scope (IAM).
 - **Visibility.** Open discrepancies appear in the module's "needs attention" strip and in one cross-module inbox. Notifications (in-app first; Telegram or SMS later) fire on open and on aging past the due date.
 - **Never a hard block.** Work continues while a discrepancy is open; only closing a period warns about open discrepancies in that period.
+
+### 15.1 As built for purchases (#622)
+
+Four of the nine kinds come from bill lines and receives. Code: `apps/api/internal/modules/discrepancies/` (`quantity.go`, `reconcile.go`, `unbilled.go`), with the hooks in `apps/api/internal/modules/expenses/discrepancy_reconcile.go`.
+
+- **`quantity_short` and `quantity_over`.** Raised on a bill line that has at least one receive, while no receive allocation of the line is pending or failed. Expected is the billed quantity times the conversion factor, which is 1 today. Actual is the received quantity. Short when actual is below expected, over otherwise. Difference is actual minus expected.
+- **`price_variance`.** Raised on a posted bill line whose unit price differs from its baseline, the latest posted price of the same item on another posted bill. Difference is price minus baseline. The bill price stands.
+- **`unbilled_receive`.** Raised by the daily sweep for a receive that is older than 7 days, is not voided, and has at least one stock line that no active bill link covers. Expected is 0. Actual and difference are the received quantity.
+
+**Order of checks.** The billed quantity is converted to stock units first, then compared with the received quantity under the item's tolerance. A tolerance allows a percentage of the expected quantity, an absolute amount, or either one. With no tolerance, the match must be exact. Tolerance is read per item only. The price is compared with its baseline under the same item tolerance. A result inside tolerance opens nothing and stores nothing.
+
+**Self-close.** Each judgement makes the open records of its source match the current facts. An open record of another kind or another difference closes, with the closing receive or bill line as its resulting reference and resolution `auto_closed`. An open record with the same kind and difference stays. A voided receive, or a receive linked to a bill line, closes its unbilled record.
+
+**Accepting a variance needs a note.** Resolving a `quantity_short`, `quantity_over` or `price_variance` with `explained` needs a non-empty resolution note. A record accepted this way is not reopened for the same difference. An `auto_closed` record may reopen.
 
 ## 16. Valuation snapshot (USD, gold and other units)
 

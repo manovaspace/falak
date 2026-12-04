@@ -65,3 +65,75 @@ rules, source-based self-closing, and the discrepancy inbox API
 | `POST` | `/api/v1/discrepancies/:id/resolve` | `discrepancies.resolve` | Resolve an open discrepancy with `resolution_kind` (site-checked) |
 | `POST` | `/api/v1/discrepancies/:id/dismiss` | `discrepancies.resolve` | Dismiss an open discrepancy with required `reason` (site-checked) |
 | `POST` | `/api/v1/discrepancies/:id/reassign` | `discrepancies.resolve` | Reassign an open discrepancy to a role or subject (site-checked) |
+
+## Purchase discrepancies (#622, ADR-084)
+
+Bill lines and receives raise four of the nine kinds. The rules are in
+[money design section 15.1](../../../../docs/design/2026-11-26-money-domain-model.md)
+(with sections 11 and 12). Expenses calls this module through the
+`ReceiveDiscrepancies` port described in [expenses.md](expenses.md#purchase-discrepancy-hooks-622-adr-084).
+
+### Kinds and where they are computed
+
+| Kind | Computed in | Opened from |
+| --- | --- | --- |
+| `quantity_short`, `quantity_over` | `CompareQuantity` (`quantity.go`), called by `ReconcileBillLine` (`reconcile.go`) | `reconcileBillLine` (`expenses/discrepancy_reconcile.go`) |
+| `price_variance` | `ComparePrice` (`quantity.go`), called by `ReconcileBillLine` | `reconcileBillLine` |
+| `unbilled_receive` | `OpenUnbilledReceive` (`unbilled.go`) | `SweepUnbilledReceives` (`expenses/discrepancy_reconcile.go`) |
+
+Closing is in `ReconcileSource` and `reconcileSourceTx` (`reconcile.go`), and in `CloseUnbilledReceive` (`unbilled.go`). `WithinTolerance` is in `tolerance.go`. `itemTolerance` (`reconcile.go`) reads the item tolerance only.
+
+### Tolerance and unit order
+
+1. The billed quantity is multiplied by the factor (stock units per supplier unit) before any comparison. The adapter passes no factor, so the factor is `1` (`DefaultConversionFactor`) and the unit is the literal `unit`.
+2. The converted quantity is compared with the received quantity. A percentage of the expected quantity or an absolute amount is allowed; either one passes. Without a tolerance the match must be exact.
+3. The price is compared with its baseline under the same item tolerance.
+
+### Self-close and accepted variances
+
+- A judgement closes open records of the same source that have another kind or difference. The closing receive or bill line becomes a `resulting` ref, with `resolution_kind = 'auto_closed'`.
+- An open record with the same kind and difference is kept.
+- An accepted record (resolved by hand, not `auto_closed`) with the same difference is not reopened (`acceptedWithDifference`).
+- Accepting a `quantity_short`, `quantity_over` or `price_variance` with `explained` needs a non-empty note (`Resolve`, `store_postgres.go`).
+
+### Daily unbilled sweep
+
+- `AgeingRunner.RunOnce` (`ageing.go`) runs `sweepUnbilled` before the overdue notifications.
+- `internal/app/run.go` starts the runner every 24 hours, only in `ModeAll` with Postgres access, and calls `WithUnbilledSweeper(expenseStore)`.
+- For each organization, `SweepUnbilledReceives` (expenses) opens records for receives with `received_at` at or before `asOf` minus 7 days (`UnbilledReceiveGraceDays`), that are not voided and have an uncovered stock line. The actor is `system`. Opening is idempotent.
+- The discrepancies package also defines `UnbilledGraceDays` (`unbilled.go`). The sweep does not read it.
+
+### Adapter
+
+`internal/app/discrepancy_adapter.go` (`discrepancyReceiveAdapter`) implements `expenses.ReceiveDiscrepancies` over `PostgresStore`. It maps expense facts to discrepancy inputs and builds the closing refs. `run.go` wires it with `WithReceiveDiscrepancies`.
+
+### Open choices
+
+| Choice | Current behaviour | Where |
+| --- | --- | --- |
+| Source types | Quantity and price use separate source types, `document_line` and `document_line_price` | `reconcile.go` constants |
+| Units and conversion | No bill-line unit or supplier conversion table. Factor is 1, unit is literal | `discrepancy_adapter.go`, `discrepancyUnit` in `discrepancy_reconcile.go` |
+| Accepting a variance | Resolution `explained` with a required note | `Resolve`, `IsVarianceKind` (`types.go`) |
+| Accepted variance reopen | Same difference is not reopened. An auto-closed one may reopen | `acceptedWithDifference` (`reconcile.go`) |
+| Unbilled grace | Constant of 7 days, no per-organization override | `UnbilledReceiveGraceDays` |
+| Pending receive | Quantity is skipped while a bill-first allocation is pending or failed | `ReceivedKnown` in `reconcileBillLine` |
+| Tolerance scope | Per item only; category tolerance is not consulted | `itemTolerance` (`reconcile.go`) |
+
+### Known gaps
+
+Not done in #622. Tracked in manovaspace/falak issue #658, except where noted.
+
+- Integration tests for self-close on a second receive and on replay are not written. Only `quantity_test.go` exists.
+- Reconciliation SQL is raw SQL (`openBySourceSQL`, `acceptedSQL` in `reconcile.go`). `AGENTS.md` asks for sqlc.
+- No describer for `document_line` or `document_line_price`. The expenses describer has no case for them. `receive_batch` is described by inventory (`internal/modules/inventory/store_describer.go`).
+- `UpdateEntry` (`expenses/store_entries.go`) does not re-judge price. `UpdateExpense` does.
+- `UnlinkReceipt` does not reopen `unbilled_receive`. The next daily sweep does, and only if the receive is past the 7-day grace.
+- A missing conversion does not open a discrepancy, because there is no conversion table.
+- Nothing has been compiled or tested yet (manovaspace/falak issue #656).
+
+Found while writing, not in the list above:
+
+- `LinkReceipts` closes the unbilled record of each linked receive (`closeUnbilledAfterCommit`), even when other stock lines of that receive stay uncovered. `SweepUnbilledReceives` sums all lines of the receive, so a later sweep reopens it with the full quantity.
+- The unbilled close uses the closing ref `expenses/expense_line`, while bill-line refs use `finance/document_line`.
+- The daily sweep runs only in `ModeAll`.
+- `ErrResolutionNoteRequired` says the note is required for `written_off` and `dismissed` only. An `explained` variance also needs one.
