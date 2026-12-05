@@ -68,6 +68,7 @@ I move items from the place I am at to another location, with a quantity for eac
 ## Screens
 - `/inventory?action=transfer` at 390, 768, 1440
 - `/inventory` (quick operation row) at 390, 768, 1440
+- Storybook: `none yet`
 
 ## Open questions
 - Handbook `modules/inventory.md` (Transfer) requires the source balance per item. Code shows it only when `inventory.balance.read` is held. Staff do not hold it (`apps/api/internal/modules/identity/permissions.go:188-194`), so staff see no stock and only the server limit applies. Yet the balance read route also accepts `inventory.write` (`apps/api/internal/modules/inventory/handler.go:38`). Which rule stands for staff?

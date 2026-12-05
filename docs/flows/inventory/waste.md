@@ -75,6 +75,7 @@ Reasons offered (fixed in client, `apps/web/src/lib/data/mappers.ts:31-45`):
 ## Screens
 - `/inventory?action=waste` at 390, 768, 1440
 - `/inventory` (quick operation row) at 390, 768, 1440
+- Storybook: `none yet`
 
 ## Open questions
 - Reason list is hard-coded in `apps/web/src/lib/data/mappers.ts:31-45`, while the server validates against its reasons table. The wizard never reads `GET /reasons`. Keep the fixed list, or read it from the server?

@@ -67,6 +67,7 @@ When the kitchen or floor uses items from a location, I record how much was used
 ## Screens
 - `/inventory?action=consume` at 390, 768, 1440
 - `/inventory` (quick operation row) at 390, 768, 1440
+- Storybook: `none yet`
 
 ## Open questions
 - Details heading reads «مقدار و مقصد» (Details) for consume, though consume has no destination. The details title uses `setDetails` for every movement without a reason (`apps/web/src/components/wizards/movement/DetailsStep.tsx:102`). Use a quantity-only heading?

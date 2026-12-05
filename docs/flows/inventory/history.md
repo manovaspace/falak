@@ -69,6 +69,7 @@ I look back at what was received, moved, used, wasted or adjusted, and open one 
 - `/inventory/history` with the filter sheet open at 390
 - `/inventory/history/[id]` at 390, 1440
 - The item picker sheet opened from the filter sheet at 390, 768
+- Storybook: `none yet`
 
 ## Open questions
 - The handbook says lists cap at 50 values per filter. No such cap found in code. Owner must confirm or drop the rule.

@@ -64,6 +64,7 @@ Keep my name, sign-in methods and devices in order, switch or leave an organizat
 - Name edit sheet at 390, 1440
 - Password sheet at 390, 1440
 - Leave confirm at 390, 1440
+- Storybook: `none yet`
 
 ## Open questions
 - `/me` logout does not clear the query cache; the shell logout does. Decide whether `/me` should clear it too, so no data from the previous account stays in memory.
