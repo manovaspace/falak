@@ -66,28 +66,8 @@ func (s *PostgresStore) unitDecimalsMap(ctx context.Context) (map[string]int, er
 }
 
 func (s *PostgresStore) orgValuationUnitsTx(ctx context.Context, tx *sql.Tx, orgID uuid.UUID) ([]ValuationUnit, error) {
-	rows, err := tx.QueryContext(ctx, `
-		SELECT unit_code
-		FROM expenses.org_valuation_units
-		WHERE org_id = $1
-		ORDER BY position ASC, unit_code ASC`, orgID)
+	codes, err := sqlcgen.New(tx).ListOrgValuationUnitCodes(ctx, orgID)
 	if err != nil {
-		return nil, err
-	}
-	var codes []string
-	for rows.Next() {
-		var code string
-		if err := rows.Scan(&code); err != nil {
-			_ = rows.Close()
-			return nil, err
-		}
-		codes = append(codes, code)
-	}
-	if err := rows.Err(); err != nil {
-		_ = rows.Close()
-		return nil, err
-	}
-	if err := rows.Close(); err != nil {
 		return nil, err
 	}
 
@@ -146,6 +126,7 @@ func (s *PostgresStore) snapshotRecordValuationsTx(
 		}
 	}
 
+	queries := sqlcgen.New(tx)
 	out := make([]Valuation, 0, len(units))
 	for _, unit := range units {
 		var unitQuotes []RateQuote
@@ -157,35 +138,34 @@ func (s *PostgresStore) snapshotRecordValuationsTx(
 			return nil, err
 		}
 		var (
-			quoteIDArg any
-			rateArg    any
-			quotedArg  any
-			equivArg   any
+			quoteIDArg uuid.NullUUID
+			rateArg    sql.NullString
+			quotedArg  sql.NullTime
+			equivArg   sql.NullString
 		)
 		if !val.Missing {
 			qid, parseErr := uuid.Parse(*val.RateQuoteID)
 			if parseErr != nil {
 				return nil, parseErr
 			}
-			quoteIDArg = qid
-			rateArg = *val.RateInIRR
-			quotedArg = *val.QuotedAt
-			equivArg = *val.EquivalentAmount
+			quoteIDArg = uuid.NullUUID{UUID: qid, Valid: true}
+			rateArg = sql.NullString{String: *val.RateInIRR, Valid: true}
+			quotedArg = sql.NullTime{Time: *val.QuotedAt, Valid: true}
+			equivArg = sql.NullString{String: *val.EquivalentAmount, Valid: true}
 		}
-		if _, err := tx.ExecContext(ctx, `
-			INSERT INTO expenses.valuations (
-				id, org_id, record_type, record_id, unit_code,
-				rate_quote_id, rate_in_irr, quoted_at, equivalent_amount,
-				is_stale, is_manual_override, record_version
-			) VALUES (
-				$1, $2, $3, $4, $5,
-				$6, $7, $8, $9,
-				$10, false, $11
-			)`,
-			uuid.New(), orgID, recordType, recordID, unit.Code,
-			quoteIDArg, rateArg, quotedArg, equivArg,
-			val.IsStale, recordVersion,
-		); err != nil {
+		if err := queries.InsertValuationSnapshot(ctx, sqlcgen.InsertValuationSnapshotParams{
+			ID:               uuid.New(),
+			OrgID:            orgID,
+			RecordType:       recordType,
+			RecordID:         recordID,
+			UnitCode:         unit.Code,
+			RateQuoteID:      quoteIDArg,
+			RateInIrr:        rateArg,
+			QuotedAt:         quotedArg,
+			EquivalentAmount: equivArg,
+			IsStale:          val.IsStale,
+			RecordVersion:    int32(recordVersion),
+		}); err != nil {
 			return nil, err
 		}
 		out = append(out, val)
@@ -223,12 +203,9 @@ func (s *PostgresStore) supersedeAndSnapshotEntryValuationsTx(
 		beforeVals = append(beforeVals, buildValuationFromRow(r, nil, decimalsByUnit))
 	}
 
-	if _, err := tx.ExecContext(ctx, `
-		UPDATE expenses.valuations
-		SET superseded_at = now(), superseded_reason = 'edited'
-		WHERE org_id = $1 AND record_type = 'entry' AND record_id = $2 AND superseded_at IS NULL`,
-		orgID, entryID,
-	); err != nil {
+	if err := sqlcgen.New(tx).SupersedeCurrentEntryValuations(ctx, sqlcgen.SupersedeCurrentEntryValuationsParams{
+		OrgID: orgID, RecordID: entryID,
+	}); err != nil {
 		return nil, nil, err
 	}
 	afterVals, err := s.snapshotRecordValuationsTx(ctx, tx, orgID, "entry", entryID, amountMinorUnits, occurredAt.UTC(), nextVersion)
@@ -256,6 +233,59 @@ type rawValuationRow struct {
 	supersededReason sql.NullString
 }
 
+// emptyAsNull turns the empty-string sentinel that the valuation queries return
+// for a NULL text-cast column back into a sql.NullString.
+func emptyAsNull(s string) sql.NullString {
+	return sql.NullString{String: s, Valid: s != ""}
+}
+
+func rawValuationRowFromCurrent(row sqlcgen.ListCurrentValuationRowsRow) rawValuationRow {
+	return rawValuationRow{
+		recordID:         row.RecordID,
+		id:               row.ID,
+		unitCode:         row.UnitCode,
+		rateQuoteID:      emptyAsNull(row.RateQuoteID),
+		rateInIRR:        emptyAsNull(row.RateInIrr),
+		quotedAt:         row.QuotedAt,
+		equivalentAmount: emptyAsNull(row.EquivalentAmount),
+		isStale:          row.IsStale,
+		isManualOverride: row.IsManualOverride,
+	}
+}
+
+func rawValuationRowFromHistory(row sqlcgen.ListEntryValuationHistoryRow) rawValuationRow {
+	return rawValuationRow{
+		recordID:         row.RecordID,
+		id:               row.ID,
+		unitCode:         row.UnitCode,
+		rateQuoteID:      emptyAsNull(row.RateQuoteID),
+		rateInIRR:        emptyAsNull(row.RateInIrr),
+		quotedAt:         row.QuotedAt,
+		equivalentAmount: emptyAsNull(row.EquivalentAmount),
+		isStale:          row.IsStale,
+		isManualOverride: row.IsManualOverride,
+		overrideActor:    row.OverrideActor,
+		overrideReason:   row.OverrideReason,
+		computedAt:       row.ComputedAt,
+		recordVersion:    int(row.RecordVersion),
+		supersededAt:     row.SupersededAt,
+		supersededReason: row.SupersededReason,
+	}
+}
+
+// collectQuoteIDs gathers the parsable rate quote ids referenced by rows.
+func collectQuoteIDs(rawRows []rawValuationRow) map[uuid.UUID]struct{} {
+	quoteIDSet := make(map[uuid.UUID]struct{})
+	for _, r := range rawRows {
+		if r.rateQuoteID.Valid {
+			if qid, parseErr := uuid.Parse(r.rateQuoteID.String); parseErr == nil {
+				quoteIDSet[qid] = struct{}{}
+			}
+		}
+	}
+	return quoteIDSet
+}
+
 func queryCurrentValuationRows(
 	ctx context.Context,
 	db sqlcgen.DBTX,
@@ -263,47 +293,19 @@ func queryCurrentValuationRows(
 	recordType string,
 	recordIDs []uuid.UUID,
 ) ([]rawValuationRow, map[uuid.UUID]struct{}, error) {
-	rows, err := db.QueryContext(ctx, `
-		SELECT v.record_id::text, v.id::text, v.unit_code, v.rate_quote_id::text,
-		       v.rate_in_irr::text, v.quoted_at, v.equivalent_amount::text,
-		       v.is_stale, v.is_manual_override
-		FROM expenses.valuations v
-		LEFT JOIN expenses.org_valuation_units ovu
-		  ON ovu.org_id = v.org_id AND ovu.unit_code = v.unit_code
-		WHERE v.org_id = $1 AND v.record_type = $2 AND v.record_id = ANY($3::uuid[]) AND v.superseded_at IS NULL
-		ORDER BY COALESCE(ovu.position, 999) ASC, v.unit_code ASC`,
-		orgID, recordType, recordIDs,
-	)
+	rows, err := sqlcgen.New(db).ListCurrentValuationRows(ctx, sqlcgen.ListCurrentValuationRowsParams{
+		OrgID:        orgID,
+		RecordType:   recordType,
+		RecordIdsCsv: uuidListCSV(recordIDs),
+	})
 	if err != nil {
 		return nil, nil, err
 	}
 	var rawRows []rawValuationRow
-	quoteIDSet := make(map[uuid.UUID]struct{})
-	for rows.Next() {
-		var r rawValuationRow
-		if err := rows.Scan(
-			&r.recordID, &r.id, &r.unitCode, &r.rateQuoteID,
-			&r.rateInIRR, &r.quotedAt, &r.equivalentAmount,
-			&r.isStale, &r.isManualOverride,
-		); err != nil {
-			_ = rows.Close()
-			return nil, nil, err
-		}
-		if r.rateQuoteID.Valid {
-			if qid, parseErr := uuid.Parse(r.rateQuoteID.String); parseErr == nil {
-				quoteIDSet[qid] = struct{}{}
-			}
-		}
-		rawRows = append(rawRows, r)
+	for _, row := range rows {
+		rawRows = append(rawRows, rawValuationRowFromCurrent(row))
 	}
-	if err := rows.Err(); err != nil {
-		_ = rows.Close()
-		return nil, nil, err
-	}
-	if err := rows.Close(); err != nil {
-		return nil, nil, err
-	}
-	return rawRows, quoteIDSet, nil
+	return rawRows, collectQuoteIDs(rawRows), nil
 }
 
 func (s *PostgresStore) loadCurrentValuationsMap(
@@ -393,60 +395,27 @@ func buildValuationFromRow(r rawValuationRow, quoteSources map[uuid.UUID]string,
 
 func (s *PostgresStore) ListEntryValuations(ctx context.Context, entryID uuid.UUID) ([]ValuationHistoryItem, error) {
 	orgID := tenancy.MustOrg(ctx)
-	var exists bool
-	if err := s.db.QueryRowContext(ctx, `
-		SELECT EXISTS(
-			SELECT 1 FROM expenses.expenses
-			WHERE org_id = $1 AND id = $2 AND record_status IN ('posted', 'void')
-		)`, orgID, entryID).Scan(&exists); err != nil {
+	exists, err := s.queries.EntryValuationRecordExists(ctx, sqlcgen.EntryValuationRecordExistsParams{
+		OrgID: orgID, ID: entryID,
+	})
+	if err != nil {
 		return nil, err
 	}
 	if !exists {
 		return nil, ErrExpenseNotFound
 	}
 
-	rows, err := s.db.QueryContext(ctx, `
-		SELECT v.record_id::text, v.id::text, v.unit_code, v.rate_quote_id::text,
-		       v.rate_in_irr::text, v.quoted_at, v.equivalent_amount::text,
-		       v.is_stale, v.is_manual_override, v.override_actor, v.override_reason,
-		       v.computed_at, v.record_version, v.superseded_at, v.superseded_reason
-		FROM expenses.valuations v
-		LEFT JOIN expenses.org_valuation_units ovu
-		  ON ovu.org_id = v.org_id AND ovu.unit_code = v.unit_code
-		WHERE v.org_id = $1 AND v.record_type = 'entry' AND v.record_id = $2
-		ORDER BY (v.superseded_at IS NOT NULL) ASC, COALESCE(ovu.position, 999) ASC, v.unit_code ASC, v.computed_at DESC, v.id DESC`,
-		orgID, entryID,
-	)
+	historyRows, err := s.queries.ListEntryValuationHistory(ctx, sqlcgen.ListEntryValuationHistoryParams{
+		OrgID: orgID, RecordID: entryID,
+	})
 	if err != nil {
 		return nil, err
 	}
-	var rawRows []rawValuationRow
-	quoteIDSet := make(map[uuid.UUID]struct{})
-	for rows.Next() {
-		var r rawValuationRow
-		if err := rows.Scan(
-			&r.recordID, &r.id, &r.unitCode, &r.rateQuoteID,
-			&r.rateInIRR, &r.quotedAt, &r.equivalentAmount,
-			&r.isStale, &r.isManualOverride, &r.overrideActor, &r.overrideReason,
-			&r.computedAt, &r.recordVersion, &r.supersededAt, &r.supersededReason,
-		); err != nil {
-			_ = rows.Close()
-			return nil, err
-		}
-		if r.rateQuoteID.Valid {
-			if qid, parseErr := uuid.Parse(r.rateQuoteID.String); parseErr == nil {
-				quoteIDSet[qid] = struct{}{}
-			}
-		}
-		rawRows = append(rawRows, r)
+	rawRows := make([]rawValuationRow, 0, len(historyRows))
+	for _, row := range historyRows {
+		rawRows = append(rawRows, rawValuationRowFromHistory(row))
 	}
-	if err := rows.Err(); err != nil {
-		_ = rows.Close()
-		return nil, err
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
+	quoteIDSet := collectQuoteIDs(rawRows)
 
 	quoteSources, err := s.resolveQuoteSources(ctx, quoteIDSet)
 	if err != nil {
@@ -532,11 +501,11 @@ func (s *PostgresStore) OverrideEntryValuation(ctx context.Context, input Overri
 		return Valuation{}, ErrValuationUnitNotFound
 	}
 
-	var amountMinor string
-	if err := tx.QueryRowContext(ctx, `
-		SELECT amount_minor_units::text
-		FROM expenses.expenses
-		WHERE org_id = $1 AND id = $2`, orgID, input.EntryID).Scan(&amountMinor); err != nil {
+	queries := sqlcgen.New(tx)
+	amountMinor, err := queries.GetExpenseAmountMinorUnits(ctx, sqlcgen.GetExpenseAmountMinorUnitsParams{
+		OrgID: orgID, ID: input.EntryID,
+	})
+	if err != nil {
 		return Valuation{}, err
 	}
 	equiv, err := ComputeEquivalent(amountMinor, rate, targetUnit.Decimals)
@@ -544,46 +513,35 @@ func (s *PostgresStore) OverrideEntryValuation(ctx context.Context, input Overri
 		return Valuation{}, err
 	}
 
-	var oldRateNull sql.NullString
-	err = tx.QueryRowContext(ctx, `
-		SELECT rate_in_irr::text
-		FROM expenses.valuations
-		WHERE org_id = $1 AND record_type = 'entry' AND record_id = $2 AND unit_code = $3 AND superseded_at IS NULL`,
-		orgID, input.EntryID, unitCode,
-	).Scan(&oldRateNull)
+	oldRate, err := queries.GetCurrentEntryValuationRate(ctx, sqlcgen.GetCurrentEntryValuationRateParams{
+		OrgID: orgID, RecordID: input.EntryID, UnitCode: unitCode,
+	})
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return Valuation{}, err
 	}
 	var oldRateAny any
-	if oldRateNull.Valid {
-		oldRateAny = TrimRateDecimal(oldRateNull.String)
+	if oldRate != "" {
+		oldRateAny = TrimRateDecimal(oldRate)
 	}
 
-	if _, err := tx.ExecContext(ctx, `
-		UPDATE expenses.valuations
-		SET superseded_at = now(), superseded_reason = 'overridden'
-		WHERE org_id = $1 AND record_type = 'entry' AND record_id = $2 AND unit_code = $3 AND superseded_at IS NULL`,
-		orgID, input.EntryID, unitCode,
-	); err != nil {
+	if err := queries.SupersedeCurrentEntryUnitValuation(ctx, sqlcgen.SupersedeCurrentEntryUnitValuationParams{
+		OrgID: orgID, RecordID: input.EntryID, UnitCode: unitCode,
+	}); err != nil {
 		return Valuation{}, err
 	}
 
 	nextVersion := locked.Version + 1
-	if _, err := tx.ExecContext(ctx, `
-		INSERT INTO expenses.valuations (
-			id, org_id, record_type, record_id, unit_code,
-			rate_quote_id, rate_in_irr, quoted_at, equivalent_amount,
-			is_stale, is_manual_override, override_actor, override_reason,
-			record_version
-		) VALUES (
-			$1, $2, 'entry', $3, $4,
-			NULL, $5, NULL, $6,
-			false, true, $7, $8,
-			$9
-		)`,
-		uuid.New(), orgID, input.EntryID, unitCode,
-		rate, equiv, actor, reason, nextVersion,
-	); err != nil {
+	if err := queries.InsertManualValuationOverride(ctx, sqlcgen.InsertManualValuationOverrideParams{
+		ID:               uuid.New(),
+		OrgID:            orgID,
+		RecordID:         input.EntryID,
+		UnitCode:         unitCode,
+		RateInIrr:        rate,
+		EquivalentAmount: equiv,
+		OverrideActor:    sql.NullString{String: actor, Valid: true},
+		OverrideReason:   sql.NullString{String: reason, Valid: true},
+		RecordVersion:    int32(nextVersion),
+	}); err != nil {
 		return Valuation{}, err
 	}
 
