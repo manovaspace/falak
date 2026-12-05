@@ -30,7 +30,6 @@ import {
 } from "../../lib/auth";
 import { retry, signOut, switchOrg } from "../../lib/auth-client";
 import { clearBrandingImages } from "../../lib/branding/images";
-import { clearCachedBranding } from "../../lib/branding/theme";
 import { useTenantBrandingTheme } from "../../lib/branding/use-tenant-document";
 import { queryClient } from "../../lib/data/query-client";
 import { I18nProvider, messages, useI18n } from "../../lib/i18n";
@@ -44,6 +43,7 @@ import { OperationsContext } from "../../lib/operations-context";
 import { completeOrgSwitch, useOrgSwitch } from "../../lib/org-switch";
 import { type Org, orgPickerRequired } from "../../lib/orgs";
 import { shellGate } from "../../lib/route-gate";
+import { clearSessionCache } from "../../lib/session-cache";
 import { ShellTitleProvider } from "../../lib/shell-title";
 import {
   type InventoryFilter,
@@ -126,9 +126,7 @@ function OpsLayoutContent({ children }: { children: ReactNode }) {
 
   const handleLogout = useCallback(() => {
     void signOut();
-    queryClient.clear();
-    clearBrandingImages();
-    clearCachedBranding();
+    clearSessionCache();
     router.replace("/login");
   }, [router]);
 
