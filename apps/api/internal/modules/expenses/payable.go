@@ -2,6 +2,7 @@ package expenses
 
 import (
 	"context"
+	"database/sql"
 	"fmt"
 	"math/big"
 
@@ -95,12 +96,51 @@ func (s *PostgresStore) refreshPayableReduction(ctx context.Context, orgID, expe
 		return err
 	}
 	defer func() { _ = tx.Rollback() }()
-	if err := sqlcgen.New(tx).SetPayableReduction(ctx, sqlcgen.SetPayableReductionParams{
-		OrgID:                      orgID,
-		ID:                         expenseID,
-		PayableReductionMinorUnits: reduction,
-	}); err != nil {
+	if err := s.applyPayableReductionTx(ctx, tx, orgID, expenseID, reduction); err != nil {
 		return err
 	}
 	return tx.Commit()
+}
+
+// ledgerActionPayableReduction is the LedgerRepostEvent action of a change to the received
+// shortfall of a bill (manovaspace/falak#693). Only this action re-posts through the seam;
+// every other action is journaled by its write path.
+const ledgerActionPayableReduction = "payable_reduction"
+
+// applyPayableReductionTx stores a new received shortfall of one bill in the caller's
+// transaction and, when it moved, re-posts the bill's journal entry through the ledger
+// reposter. The bill row is locked first, so the journal state read before the change is
+// the state the change starts from. The generation moves only when a reposter will re-post,
+// so the journal key never follows a posting that was not re-posted.
+func (s *PostgresStore) applyPayableReductionTx(ctx context.Context, tx *sql.Tx, orgID, expenseID uuid.UUID, reduction int64) error {
+	q := sqlcgen.New(tx)
+	if _, err := q.LockExpenseForPayable(ctx, sqlcgen.LockExpenseForPayableParams{OrgID: orgID, ID: expenseID}); err != nil {
+		return fmt.Errorf("expenses: lock bill for payable: %w", err)
+	}
+	before, err := loadLedgerBefore(ctx, tx, orgID, expenseID)
+	if err != nil {
+		return err
+	}
+	var generationStep int32
+	if s.reposter != nil {
+		generationStep = 1
+	}
+	changed, err := q.SetPayableReduction(ctx, sqlcgen.SetPayableReductionParams{
+		OrgID:                      orgID,
+		ID:                         expenseID,
+		PayableReductionMinorUnits: reduction,
+		GenerationStep:             generationStep,
+	})
+	if err != nil {
+		return err
+	}
+	if changed == 0 {
+		return nil
+	}
+	return s.repostTx(ctx, tx, LedgerRepostEvent{
+		OrgID:         orgID,
+		ExpenseID:     expenseID,
+		Action:        ledgerActionPayableReduction,
+		journalBefore: &before,
+	})
 }

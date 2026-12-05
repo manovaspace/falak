@@ -114,6 +114,10 @@ var validCases = []postCase{
 		[]Line{line(SideDebit, "2101", thousand, supplier, nil, nil), line(SideCredit, "2210", thousand, holder, nil, personal)}},
 
 	// Transfers: debit the receiving account, credit the sending account.
+	{"transfer from a personal account to cash box: the holder is the party", Record{EntryType: EntryTransfer, AmountMinor: thousand, MoneyKind: MoneyPersonal, MoneyHolderID: holder, MoneyAccountID: personal, ToMoneyKind: MoneyCashBox, ToMoneyAccountID: cash, SiteID: site},
+		[]Line{line(SideDebit, "1101", thousand, nil, nil, cash), line(SideCredit, "2210", thousand, holder, nil, personal)}},
+	{"transfer from cash box into a personal account: the holder is the party", Record{EntryType: EntryTransfer, AmountMinor: thousand, MoneyKind: MoneyCashBox, MoneyAccountID: cash, ToMoneyKind: MoneyPersonal, ToMoneyHolderID: holder, ToMoneyAccountID: personal, SiteID: site},
+		[]Line{line(SideDebit, "2210", thousand, holder, nil, personal), line(SideCredit, "1101", thousand, nil, nil, cash)}},
 	{"transfer cash box to bank", Record{EntryType: EntryTransfer, AmountMinor: thousand, MoneyKind: MoneyCashBox, MoneyAccountID: cash, ToMoneyKind: MoneyBankAccount, ToMoneyAccountID: bank, SiteID: site},
 		[]Line{line(SideDebit, "1104", thousand, nil, nil, bank), line(SideCredit, "1101", thousand, nil, nil, cash)}},
 	{"transfer tip box to cash box", Record{EntryType: EntryTransfer, AmountMinor: thousand, MoneyKind: MoneyCashBox, TipBox: true, MoneyAccountID: tipBox, ToMoneyKind: MoneyCashBox, ToMoneyAccountID: cash, SiteID: site},

@@ -10,6 +10,7 @@ import (
 	_ "github.com/manovaspace/falak/apps/api/internal/modules/discrepancies"
 	_ "github.com/manovaspace/falak/apps/api/internal/modules/expenses"
 	_ "github.com/manovaspace/falak/apps/api/internal/modules/identity"
+	_ "github.com/manovaspace/falak/apps/api/internal/modules/imports"
 	_ "github.com/manovaspace/falak/apps/api/internal/modules/inventory"
 	_ "github.com/manovaspace/falak/apps/api/internal/modules/launcher"
 	_ "github.com/manovaspace/falak/apps/api/internal/modules/parties"

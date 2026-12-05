@@ -23,6 +23,8 @@ func TestCatalogListsEveryKnownModuleWithItsLauncherFields(t *testing.T) {
 			"بستن روز، کانال‌های فروش و روش‌های پرداخت", "Day close, sales channels and payment methods"},
 		{entitlements.ModuleAssets, "اموال و تجهیزات", "Assets", "box",
 			"گروه‌ها، اموال، جابه‌جایی، وضعیت و تاریخچه", "Asset classes, tagged assets, moves, status and history"},
+		{entitlements.ModuleImports, "درون‌ریزی", "Imports", "box",
+			"دسته‌های درون‌ریزی، بازبینی ردیف‌ها و ثبت نهایی", "Import batches, line review and posting"},
 	}
 	entries := entitlements.Catalog()
 	if len(entries) != len(want) {

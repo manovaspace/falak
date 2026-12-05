@@ -51,6 +51,10 @@ type LedgerRepostEvent struct {
 	Actor     string
 	Before    map[string]any
 	After     map[string]any
+
+	// journalBefore is the bill's journal row read before the change (payable reduction
+	// action only, #693). Unexported: only the expenses module builds it.
+	journalBefore *ledgerRow
 }
 
 // LedgerReposter is the M8 (#460) seam invoked inside the write transaction

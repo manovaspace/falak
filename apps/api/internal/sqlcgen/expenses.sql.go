@@ -2145,6 +2145,26 @@ func (q *Queries) ListReconciliationsByAccount(ctx context.Context, arg ListReco
 	return items, nil
 }
 
+const lockExpenseForPayable = `-- name: LockExpenseForPayable :one
+SELECT id FROM expenses.expenses
+WHERE org_id = $1::uuid AND id = $2::uuid
+FOR UPDATE
+`
+
+type LockExpenseForPayableParams struct {
+	OrgID uuid.UUID
+	ID    uuid.UUID
+}
+
+// Locks the bill row for the rest of the transaction, so a reduction change and its
+// journal re-post see the state before and after one change, never a concurrent one.
+func (q *Queries) LockExpenseForPayable(ctx context.Context, arg LockExpenseForPayableParams) (uuid.UUID, error) {
+	row := q.db.QueryRowContext(ctx, lockExpenseForPayable, arg.OrgID, arg.ID)
+	var id uuid.UUID
+	err := row.Scan(&id)
+	return id, err
+}
+
 const lockProviderName = `-- name: LockProviderName :exec
 SELECT pg_advisory_xact_lock(hashtextextended($1::uuid::text || ':provider-name:' || search_norm($2::text), 0))
 `
@@ -2346,25 +2366,38 @@ func (q *Queries) SetExpenseCreationKey(ctx context.Context, arg SetExpenseCreat
 	return err
 }
 
-const setPayableReduction = `-- name: SetPayableReduction :exec
+const setPayableReduction = `-- name: SetPayableReduction :execrows
 
 UPDATE expenses.expenses
-SET payable_reduction_minor_units = LEAST($1::bigint, amount_minor_units)
-WHERE org_id = $2::uuid AND id = $3::uuid
+SET payable_reduction_minor_units = LEAST($1::bigint, amount_minor_units),
+    payable_ledger_generation = payable_ledger_generation + $2::integer
+WHERE org_id = $3::uuid AND id = $4::uuid
   AND payable_reduction_minor_units <> LEAST($1::bigint, amount_minor_units)
 `
 
 type SetPayableReductionParams struct {
 	PayableReductionMinorUnits int64
+	GenerationStep             int32
 	OrgID                      uuid.UUID
 	ID                         uuid.UUID
 }
 
 // Stores the received shortfall of one expense (#674). Written by the purchase
 // discrepancy reconcile after each receive, link or bill change, and only when the value moves.
-func (q *Queries) SetPayableReduction(ctx context.Context, arg SetPayableReductionParams) error {
-	_, err := q.db.ExecContext(ctx, setPayableReduction, arg.PayableReductionMinorUnits, arg.OrgID, arg.ID)
-	return err
+// Returns the rows changed. A change moves the bill's ledger generation by
+// generation_step (#693: 1 when a journal reposter re-posts the bill, else 0), so the
+// journal key follows the posting that is live.
+func (q *Queries) SetPayableReduction(ctx context.Context, arg SetPayableReductionParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, setPayableReduction,
+		arg.PayableReductionMinorUnits,
+		arg.GenerationStep,
+		arg.OrgID,
+		arg.ID,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
 }
 
 const softRemoveAttachment = `-- name: SoftRemoveAttachment :execrows

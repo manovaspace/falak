@@ -26,7 +26,6 @@ var (
 	ErrTipBoxKind             = errors.New("ledger: tip box applies only to cash_box")
 	ErrHolderRequired         = errors.New("ledger: personal money account needs its holder party")
 	ErrHolderNotAllowed       = errors.New("ledger: holder party applies only to personal money accounts")
-	ErrPersonalTransfer       = errors.New("ledger: personal money accounts cannot take part in a transfer")
 	ErrTransferSameAccount    = errors.New("ledger: transfer needs two distinct money accounts")
 	ErrPaymentEntryType       = errors.New("ledger: a payment has no entry type")
 	ErrPartyRequired          = errors.New("ledger: counterparty party is required")
@@ -219,22 +218,25 @@ func postTransfer(r Record) ([]Line, error) {
 	if err := checkAmount(r); err != nil {
 		return nil, err
 	}
-	if r.MoneyKind == MoneyPersonal || r.ToMoneyKind == MoneyPersonal {
-		return nil, ErrPersonalTransfer
-	}
-	from, err := moneyCode(r.MoneyKind, r.TipBox, nil, r.MoneyAccountID)
+	from, err := moneyCode(r.MoneyKind, r.TipBox, r.MoneyHolderID, r.MoneyAccountID)
 	if err != nil {
 		return nil, err
 	}
-	to, err := moneyCode(r.ToMoneyKind, r.ToTipBox, nil, r.ToMoneyAccountID)
+	to, err := moneyCode(r.ToMoneyKind, r.ToTipBox, r.ToMoneyHolderID, r.ToMoneyAccountID)
 	if err != nil {
 		return nil, err
 	}
 	if *r.MoneyAccountID == *r.ToMoneyAccountID {
 		return nil, ErrTransferSameAccount
 	}
+	// A personal account is a liability to its holder (D5): its line carries the holder
+	// as party on each side of the transfer (#836, D11 amended).
+	toLine := newLine(SideDebit, to, r.AmountMinor, r, r.ToMoneyAccountID)
+	if to == AccountPersonalCurrent {
+		toLine.PartyID = r.ToMoneyHolderID
+	}
 	return []Line{
-		newLine(SideDebit, to, r.AmountMinor, r, r.ToMoneyAccountID),
+		toLine,
 		newLine(SideCredit, from, r.AmountMinor, r, r.MoneyAccountID),
 	}, nil
 }

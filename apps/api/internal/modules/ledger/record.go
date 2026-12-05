@@ -41,6 +41,8 @@ type Record struct {
 	ToMoneyKind      MoneyKind
 	ToTipBox         bool
 	ToMoneyAccountID *uuid.UUID
+	// ToMoneyHolderID is the holder party of a receiving personal account (#836).
+	ToMoneyHolderID *uuid.UUID
 
 	// AmountMinor is the amount in minor units. It must be positive except on a
 	// reversal, which takes the amount of its original.

@@ -63,11 +63,18 @@ SET statement_timeout = '60s';
 
 -- +goose StatementBegin
 DO $$
+DECLARE
+  org_row record;
 BEGIN
-  IF EXISTS (SELECT 1 FROM people.payslip_advance_settlements)
-     OR EXISTS (SELECT 1 FROM people.payslip_revisions WHERE action = 'advance_set') THEN
-    RAISE EXCEPTION 'cannot roll back staff advances: settlements or advance revisions exist';
-  END IF;
+  -- Forced RLS hides rows unless app.org_id is set, so check each org in turn.
+  FOR org_row IN SELECT org_id FROM provisioning.orgs ORDER BY org_id LOOP
+    PERFORM set_config('app.org_id', org_row.org_id::text, true);
+    IF EXISTS (SELECT 1 FROM people.payslip_advance_settlements)
+       OR EXISTS (SELECT 1 FROM people.payslip_revisions WHERE action = 'advance_set') THEN
+      RAISE EXCEPTION 'cannot roll back staff advances: settlements or advance revisions exist';
+    END IF;
+  END LOOP;
+  PERFORM set_config('app.org_id', '', true);
 END
 $$;
 -- +goose StatementEnd

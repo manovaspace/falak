@@ -12,6 +12,7 @@ import (
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/google/uuid"
+	"github.com/manovaspace/falak/apps/api/internal/middleware"
 	"github.com/manovaspace/falak/apps/api/internal/modules/identity"
 	authorization "github.com/manovaspace/orbit-auth/authorization"
 	orbittoken "github.com/manovaspace/orbit-auth/token"
@@ -131,7 +132,7 @@ func newScopeApp(t *testing.T, store Store, sites ...string) *fiber.App {
 		Authorizer:  siteChecker{sites: sites},
 		FallbackOrg: orgID,
 	}
-	app := fiber.New()
+	app := fiber.New(fiber.Config{ErrorHandler: middleware.ErrorHandler})
 	Handler{Store: store, Auth: auth}.RegisterRoutes(app.Group("/api/v1"))
 	return app
 }

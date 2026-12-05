@@ -185,10 +185,17 @@ $$;
 -- Restore the 00093 kind set; refuse while a work line exists, so no line is lost.
 -- +goose StatementBegin
 DO $$
+DECLARE
+  org_row record;
 BEGIN
-  IF EXISTS (SELECT 1 FROM people.payslip_lines WHERE kind = 'work') THEN
-    RAISE EXCEPTION 'cannot roll back work logs: people.payslip_lines has work lines; regenerate or void those payslips first';
-  END IF;
+  -- Forced RLS hides rows unless app.org_id is set, so check each org in turn.
+  FOR org_row IN SELECT org_id FROM provisioning.orgs ORDER BY org_id LOOP
+    PERFORM set_config('app.org_id', org_row.org_id::text, true);
+    IF EXISTS (SELECT 1 FROM people.payslip_lines WHERE kind = 'work') THEN
+      RAISE EXCEPTION 'cannot roll back work logs: people.payslip_lines has work lines; regenerate or void those payslips first';
+    END IF;
+  END LOOP;
+  PERFORM set_config('app.org_id', '', true);
 END
 $$;
 -- +goose StatementEnd

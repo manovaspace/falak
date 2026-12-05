@@ -212,6 +212,15 @@ func (s *PostgresStore) applyPurchasePosted(ctx context.Context, env messagebus.
 		}
 		if verdict.Refusal != "" {
 			outcome.ErrorCode = string(verdict.Refusal)
+			// A refusal is a pure function of the allocation, so a replay under a
+			// new envelope id must not emit the same refusal twice.
+			already, err := refusalEmitted(ctx, tx, outcome)
+			if err != nil {
+				return err
+			}
+			if already {
+				continue
+			}
 			if err := emitOutcome(ctx, tx, SubjectReceiveRefused, org, actor, expenseID, outcome); err != nil {
 				return err
 			}
@@ -380,6 +389,19 @@ func lineVoidedTx(ctx context.Context, tx *sql.Tx, org, lineID uuid.UUID) (bool,
 		return false, err
 	}
 	return voided, nil
+}
+
+// refusalEmitted reports whether an outbox row already carries this refusal for
+// the same allocation request and error code.
+func refusalEmitted(ctx context.Context, tx *sql.Tx, outcome ReceiveOutcomePayload) (bool, error) {
+	var exists bool
+	err := tx.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM public.outbox_events
+		WHERE subject = $1 AND envelope->'payload'->>'request_id' = $2 AND envelope->'payload'->>'error_code' = $3)`,
+		SubjectReceiveRefused, outcome.RequestID, outcome.ErrorCode).Scan(&exists)
+	if err != nil {
+		return false, fmt.Errorf("check emitted refusal: %w", err)
+	}
+	return exists, nil
 }
 
 // emitOutcome writes an inventory outcome event in the consumer's transaction.

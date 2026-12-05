@@ -172,11 +172,19 @@ func entryFromJournal(e JournalEntry, meta map[uuid.UUID]EntryRecord) (EntryReco
 			return EntryRecord{}, false, fmt.Errorf("entry %s: %w", e.ID, err)
 		}
 		natureValue := nature
+		amount := natureLine.AmountMinor
+		// A bill journals its payable: the billed total less the received shortfall
+		// (manovaspace/falak#693, D14). The reports keep the billed total the entries path
+		// reads (#674: the bill total stays as billed), so a bill takes its amount from the
+		// entry read model when that carries it. A bill has no money line.
+		if m, ok := meta[e.SourceID]; ok && len(moneyLines) == 0 {
+			amount = m.AmountMinorUnits
+		}
 		rec = EntryRecord{
 			ID:               e.SourceID,
 			Type:             typ,
 			Nature:           &natureValue,
-			AmountMinorUnits: natureLine.AmountMinor,
+			AmountMinorUnits: amount,
 			OccurredAt:       e.PostedAt,
 			SiteID:           natureLine.SiteID,
 			PersonPartyID:    natureLine.PersonID,
@@ -207,6 +215,9 @@ func entryFromJournal(e JournalEntry, meta map[uuid.UUID]EntryRecord) (EntryReco
 		rec.CategoryNameFA = m.CategoryNameFA
 		rec.CategoryNameEN = m.CategoryNameEN
 		rec.StandardCode = m.StandardCode
+		if rec.PersonPartyID == nil {
+			rec.PersonPartyID = m.PersonPartyID
+		}
 		rec.Allocations = m.Allocations
 		rec.Valuations = m.Valuations
 		rec.PersonName = m.PersonName

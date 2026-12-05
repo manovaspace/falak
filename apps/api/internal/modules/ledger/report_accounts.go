@@ -9,3 +9,14 @@ func NatureAccount(nature Nature) (string, bool) {
 	}
 	return rule.Account, true
 }
+
+// NatureTakesPerson reports whether the account of a nature carries person detail
+// (section 4, D6). A person given for any other nature is not posted (#836).
+func NatureTakesPerson(nature Nature) bool {
+	code, ok := NatureAccount(nature)
+	if !ok {
+		return false
+	}
+	acc, ok := lookupAccount(code)
+	return ok && acc.PersonDetail
+}
