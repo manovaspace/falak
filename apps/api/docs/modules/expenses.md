@@ -592,7 +592,7 @@ Inventory's side (receive batches, `inventory.links`, the inbox and the outcome 
 - **Rules.** A receipt may link several bills; a bill line may link several receipts. A receipt whose every stock line is linked leaves the unbilled list; a partly linked receipt stays listed. Links are written only here (`expenses.receipt_links`); inventory is not called.
 - **Locks.** Link, receive void and receive projection take a per (org, batch) transaction advisory lock (`expenses.receipt:<org>:<batch>`), in sorted batch order for a link. Links take no row lock on the receipt: the runtime role holds no UPDATE on `unbilled_receipts`.
 - **Bill void.** Voiding a bill (`VoidEntry`, `VoidExpense`) releases its active links with `unlinked_reason = bill_voided` in the same transaction; the receipts return to the unbilled list.
-- **Line replacement.** Replacing a bill's lines answers 409 `expense_receive_linked` while any receive allocation or active receipt link exists. Released links keep their rows; `receipt_links.line_id` has no foreign key to `expense_lines`, so the replacement can delete and re-insert lines.
+- **Line replacement.** Replacing a bill's lines answers 409 `expense_receive_linked` while any receive allocation or active receipt link exists. Released links keep their rows; `receipt_links.line_id` has no foreign key to `expense_lines`, so the replacement can delete and re-insert lines. A line sent with a new id leaves its open price record behind; tracked in [#676](https://github.com/manovaspace/falak/issues/676).
 - **Tables.** `unbilled_receipts`, `unbilled_receipt_lines`, `voided_receipts` and `receipt_links`, all forced under RLS. The active-link partial unique index is `receipt_links_active_key`.
 
 ## Asset lines and disposal drafts (`00097_asset_bill_lines.sql`, falak#624)
@@ -640,12 +640,13 @@ Routes for an asset-sale draft (`type` is `in` in the draft body):
 
 Posting never happens by itself: the disposal event only creates the draft.
 
-## Purchase discrepancy hooks (#622, ADR-084)
+## Purchase discrepancy hooks (#622, #658, ADR-084)
 
-Expenses reads its own bill lines and receives, then asks the discrepancies module to judge them through the `ReceiveDiscrepancies` port (`internal/modules/expenses/discrepancy_reconcile.go`). The port has three hooks:
+Expenses reads its own bill lines and receives, then asks the discrepancies module to judge them through the `ReceiveDiscrepancies` port (`internal/modules/expenses/discrepancy_reconcile.go`). The port has two hooks:
 
-- `ReconcileBillLine`: the quantity and price records of one bill line. Called by `ReconcileBillLinesAfterCommit` after a bill, receive, link, unlink or void change.
-- `OpenUnbilledReceive`: opens the unbilled record of one receive. Called by `SweepUnbilledReceives` in the daily sweep.
-- `CloseUnbilledReceive`: closes the unbilled record of one receive. Called when a bill line links the receive, and when the receive is voided.
+- `ReconcileBillLine`: the quantity and price records of one bill line. Called by `ReconcileBillLinesAfterCommit` after a bill is created, updated (`UpdateEntry`, including a line replacement), voided, a receive is recorded or voided, and a receive is linked or unlinked.
+- `JudgeUnbilledReceive`: the unbilled record of one receive. Called by `judgeUnbilledAfterLink` and `judgeUnbilledAfterUnlink` (after a link or unlink), `judgeReleasedReceiptsAfterCommit` (after a bill void), `reconcileVoidedReceiveAfterCommit` (after a receive void), and by `SweepUnbilledReceives` in the daily sweep.
 
-The calls run after commit and are best effort. A failure is logged and never returned, so a discrepancy problem cannot block a bill or a receive. The app adapter is `internal/app/discrepancy_adapter.go`. The rules, the open choices and the known gaps are in [discrepancies.md](discrepancies.md#purchase-discrepancies-622-adr-084).
+The calls run after commit and are best effort. A failure is logged and never returned, so a discrepancy problem cannot block a bill or a receive. The app adapter is `internal/app/discrepancy_adapter.go`. The rules, the open choices and the known gaps are in [discrepancies.md](discrepancies.md#purchase-discrepancies-622-658-adr-084).
+
+The bill-line refs `finance/document_line` and `finance/document_line_price` are described by `describer.go`, with the bill's path and the line's label for a finance reader.

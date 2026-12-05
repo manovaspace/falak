@@ -12,11 +12,19 @@ import (
 	"github.com/manovaspace/falak/apps/api/internal/platform/database"
 	"github.com/manovaspace/falak/apps/api/internal/platform/refs"
 	"github.com/manovaspace/falak/apps/api/internal/platform/revisions"
+	"github.com/manovaspace/falak/apps/api/internal/sqlcgen"
 	"github.com/manovaspace/orbit-auth/tenancy"
 )
 
+// Bill-line ref types (ADR-084). A purchase discrepancy names its bill line as the
+// source of a quantity or price record; the line is described by its bill.
+const (
+	refTypeBillLine      = "document_line"
+	refTypeBillLinePrice = "document_line_price"
+)
+
 // DescribeMany implements refs.Describer for cross-module drill-down into
-// finance entries, expenses, documents, payments, and reconciliations ("finance" module).
+// finance entries, expenses, documents, bill lines, payments, and reconciliations ("finance" module).
 func (s *PostgresStore) DescribeMany(ctx context.Context, targetRefs []refs.Ref) ([]refs.Summary, error) {
 	if err := refs.ValidateMany(targetRefs); err != nil {
 		return nil, err
@@ -69,6 +77,7 @@ func (s *PostgresStore) DescribeMany(ctx context.Context, targetRefs []refs.Ref)
 	payIDs := make([]uuid.UUID, 0)
 	recIDs := make([]uuid.UUID, 0)
 	chqIDs := make([]uuid.UUID, 0)
+	lineIDs := make([]uuid.UUID, 0)
 	for _, ref := range targetRefs {
 		switch ref.Type {
 		case "entry", "expense", "document":
@@ -79,9 +88,11 @@ func (s *PostgresStore) DescribeMany(ctx context.Context, targetRefs []refs.Ref)
 			recIDs = append(recIDs, ref.ID)
 		case "cheque":
 			chqIDs = append(chqIDs, ref.ID)
+		case refTypeBillLine, refTypeBillLinePrice:
+			lineIDs = append(lineIDs, ref.ID)
 		}
 	}
-	if len(ids) == 0 && len(payIDs) == 0 && len(recIDs) == 0 && len(chqIDs) == 0 {
+	if len(ids) == 0 && len(payIDs) == 0 && len(recIDs) == 0 && len(chqIDs) == 0 && len(lineIDs) == 0 {
 		for i, ref := range targetRefs {
 			out[i] = refs.RestrictedSummary(ref)
 		}
@@ -250,9 +261,78 @@ func (s *PostgresStore) DescribeMany(ctx context.Context, targetRefs []refs.Ref)
 		_ = rows.Close()
 	}
 
+	type lineRecord struct {
+		expenseID       uuid.UUID
+		entryType       string
+		description     string
+		title           sql.NullString
+		recordStatus    string
+		siteID          uuid.NullUUID
+		uploaderSubject string
+		sourceModule    sql.NullString
+		extrasRaw       []byte
+	}
+	lineByID := make(map[uuid.UUID]lineRecord, len(lineIDs))
+	if len(lineIDs) > 0 {
+		lineIDsCSV := make([]string, 0, len(lineIDs))
+		for _, id := range lineIDs {
+			lineIDsCSV = append(lineIDsCSV, id.String())
+		}
+		rows, err := sqlcgen.New(tx).ListBillLinesForDescriber(ctx, sqlcgen.ListBillLinesForDescriberParams{
+			OrgID:      org,
+			LineIdsCsv: strings.Join(lineIDsCSV, ","),
+		})
+		if err != nil {
+			return nil, err
+		}
+		for _, row := range rows {
+			lineByID[row.LineID] = lineRecord{
+				expenseID:       row.ExpenseID,
+				entryType:       row.EntryType,
+				description:     row.Description,
+				title:           row.Title,
+				recordStatus:    row.RecordStatus,
+				siteID:          row.SiteID,
+				uploaderSubject: row.UploaderSubject,
+				sourceModule:    row.SourceModule,
+				extrasRaw:       row.Extras,
+			}
+		}
+	}
+
 	callerSubject := middleware.SubjectFromContext(ctx)
 	for i, ref := range targetRefs {
 		switch ref.Type {
+		case refTypeBillLine, refTypeBillLinePrice:
+			rec, ok := lineByID[ref.ID]
+			if !ok || rec.entryType != EntryTypeOut || !entryDescriberAccessible(rec.entryType, rec.siteID, uuid.NullUUID{}, uuid.NullUUID{}, rec.uploaderSubject, callerSubject, fullAll, fullSet, ownAll, ownSet) {
+				out[i] = refs.RestrictedSummary(ref)
+				continue
+			}
+			extras, err := decodeExpenseExtras(rec.extrasRaw)
+			if err != nil {
+				return nil, err
+			}
+			payrollDoc := (rec.sourceModule.Valid && strings.EqualFold(strings.TrimSpace(rec.sourceModule.String), "people")) || mapSignalsPayroll(extras)
+			label := strings.TrimSpace(rec.description)
+			if label == "" {
+				label = strings.TrimSpace(rec.title.String)
+			}
+			if label == "" {
+				label = rec.entryType
+			}
+			if payrollDoc && !canPayroll {
+				label = revisions.RedactedPlaceholder
+			}
+			// A bill line's amount is the bill's; the summary carries no amount of its own.
+			out[i] = refs.SanitizeSummary(refs.Summary{
+				Ref:        ref,
+				Accessible: true,
+				Label:      label,
+				Status:     rec.recordStatus,
+				Path:       "/expenses/" + rec.expenseID.String(),
+			})
+			continue
 		case "cheque":
 			rec, ok := chqByID[ref.ID]
 			if !ok || !siteAllowedForDescriber(rec.siteID, chqAll, chqSet) {

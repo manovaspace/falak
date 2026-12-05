@@ -3,7 +3,6 @@ package app
 import (
 	"context"
 
-	"github.com/google/uuid"
 	"github.com/manovaspace/falak/apps/api/internal/modules/discrepancies"
 	"github.com/manovaspace/falak/apps/api/internal/modules/expenses"
 	"github.com/manovaspace/falak/apps/api/internal/platform/refs"
@@ -26,7 +25,7 @@ func newDiscrepancyReceiveAdapter(store *discrepancies.PostgresStore) *discrepan
 func (a *discrepancyReceiveAdapter) ReconcileBillLine(ctx context.Context, facts expenses.BillLineDiscrepancyFacts) error {
 	var closing *refs.Ref
 	if facts.ClosingBatchID != nil {
-		closing = &refs.Ref{Module: "inventory", Type: "receive_batch", ID: *facts.ClosingBatchID, Version: 0}
+		closing = &refs.Ref{Module: discrepancies.SourceModuleInventory, Type: discrepancies.SourceTypeReceiveBatch, ID: *facts.ClosingBatchID, Version: 0}
 	}
 	_, err := a.store.ReconcileBillLine(ctx, discrepancies.BillLineFacts{
 		ExpenseID:     facts.ExpenseID,
@@ -47,14 +46,22 @@ func (a *discrepancyReceiveAdapter) ReconcileBillLine(ctx context.Context, facts
 	return err
 }
 
-func (a *discrepancyReceiveAdapter) OpenUnbilledReceive(ctx context.Context, facts expenses.UnbilledReceiveDiscrepancyFacts) error {
-	return a.store.OpenUnbilledReceive(ctx, facts.BatchID, facts.SiteID, facts.ReceivedAt, facts.Quantity, facts.Unit, facts.Actor)
-}
-
-func (a *discrepancyReceiveAdapter) CloseUnbilledReceive(ctx context.Context, batchID uuid.UUID, closingLineID *uuid.UUID, actor string) error {
+// JudgeUnbilledReceive hands the unbilled state of one receive to the discrepancies
+// module. The bill line that covered the receive is the closing reference, named with
+// the same module and type as every other bill line reference.
+func (a *discrepancyReceiveAdapter) JudgeUnbilledReceive(ctx context.Context, facts expenses.UnbilledReceiveDiscrepancyFacts) error {
 	var closing *refs.Ref
-	if closingLineID != nil {
-		closing = &refs.Ref{Module: "expenses", Type: "expense_line", ID: *closingLineID, Version: 0}
+	if facts.ClosingLineID != nil {
+		closing = &refs.Ref{Module: discrepancies.SourceModuleFinance, Type: discrepancies.SourceTypeBillLine, ID: *facts.ClosingLineID, Version: 0}
 	}
-	return a.store.CloseUnbilledReceive(ctx, batchID, closing, actor)
+	return a.store.JudgeUnbilledReceive(ctx, discrepancies.UnbilledReceiveInput{
+		BatchID:    facts.BatchID,
+		SiteID:     facts.SiteID,
+		ReceivedAt: facts.ReceivedAt,
+		Open:       facts.Open,
+		Quantity:   facts.Quantity,
+		Unit:       facts.Unit,
+		Closing:    closing,
+		Actor:      facts.Actor,
+	})
 }

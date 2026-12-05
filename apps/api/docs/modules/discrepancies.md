@@ -66,22 +66,22 @@ rules, source-based self-closing, and the discrepancy inbox API
 | `POST` | `/api/v1/discrepancies/:id/dismiss` | `discrepancies.resolve` | Dismiss an open discrepancy with required `reason` (site-checked) |
 | `POST` | `/api/v1/discrepancies/:id/reassign` | `discrepancies.resolve` | Reassign an open discrepancy to a role or subject (site-checked) |
 
-## Purchase discrepancies (#622, ADR-084)
+## Purchase discrepancies (#622, #658, ADR-084)
 
 Bill lines and receives raise four of the nine kinds. The rules are in
 [money design section 15.1](../../../../docs/design/2026-11-26-money-domain-model.md)
 (with sections 11 and 12). Expenses calls this module through the
-`ReceiveDiscrepancies` port described in [expenses.md](expenses.md#purchase-discrepancy-hooks-622-adr-084).
+`ReceiveDiscrepancies` port described in [expenses.md](expenses.md#purchase-discrepancy-hooks-622-658-adr-084).
 
 ### Kinds and where they are computed
 
-| Kind | Computed in | Opened from |
+| Kind | Computed in | Judged from |
 | --- | --- | --- |
 | `quantity_short`, `quantity_over` | `CompareQuantity` (`quantity.go`), called by `ReconcileBillLine` (`reconcile.go`) | `reconcileBillLine` (`expenses/discrepancy_reconcile.go`) |
 | `price_variance` | `ComparePrice` (`quantity.go`), called by `ReconcileBillLine` | `reconcileBillLine` |
-| `unbilled_receive` | `OpenUnbilledReceive` (`unbilled.go`) | `SweepUnbilledReceives` (`expenses/discrepancy_reconcile.go`) |
+| `unbilled_receive` | `JudgeUnbilledReceive` (`unbilled.go`) | `judgeUnbilledReceipt`, `SweepUnbilledReceives` (`expenses/discrepancy_reconcile.go`) |
 
-Closing is in `ReconcileSource` and `reconcileSourceTx` (`reconcile.go`), and in `CloseUnbilledReceive` (`unbilled.go`). `WithinTolerance` is in `tolerance.go`. `itemTolerance` (`reconcile.go`) reads the item tolerance only.
+Opening and closing use one judgement per source: `ReconcileSource` and `reconcileSourceTx` (`reconcile.go`) make the open records of a source match the desired state. `WithinTolerance` is in `tolerance.go`. `itemTolerance` (`reconcile.go`) reads the item tolerance only. Reconciliation queries are sqlc (`queries/discrepancies.sql`).
 
 ### Tolerance and unit order
 
@@ -94,46 +94,50 @@ Closing is in `ReconcileSource` and `reconcileSourceTx` (`reconcile.go`), and in
 - A judgement closes open records of the same source that have another kind or difference. The closing receive or bill line becomes a `resulting` ref, with `resolution_kind = 'auto_closed'`.
 - An open record with the same kind and difference is kept.
 - An accepted record (resolved by hand, not `auto_closed`) with the same difference is not reopened (`acceptedWithDifference`).
-- Accepting a `quantity_short`, `quantity_over` or `price_variance` with `explained` needs a non-empty note (`Resolve`, `store_postgres.go`).
+- Accepting a `quantity_short`, `quantity_over` or `price_variance` with `explained` needs a non-empty note. `Resolve` (`store_postgres.go`) refuses it otherwise with `ErrResolutionNoteRequired`.
 
-### Daily unbilled sweep
+### Unbilled receives
 
-- `AgeingRunner.RunOnce` (`ageing.go`) runs `sweepUnbilled` before the overdue notifications.
-- `internal/app/run.go` starts the runner every 24 hours, only in `ModeAll` with Postgres access, and calls `WithUnbilledSweeper(expenseStore)`.
-- For each organization, `SweepUnbilledReceives` (expenses) opens records for receives with `received_at` at or before `asOf` minus 7 days (`UnbilledReceiveGraceDays`), that are not voided and have an uncovered stock line. The actor is `system`. Opening is idempotent.
-- The discrepancies package also defines `UnbilledGraceDays` (`unbilled.go`). The sweep does not read it.
+- An unbilled record is judged for a receive that is past the grace period (`UnbilledReceiveGraceDays`, 7 days), not voided, and has at least one stock line with no active link. The difference is the uncovered quantity only, summed over the uncovered lines.
+- The judgement runs at once after a link (`judgeUnbilledAfterLink`), after an unlink (`judgeUnbilledAfterUnlink`), after a bill void (`judgeReleasedReceiptsAfterCommit`) and after a receive is voided (`reconcileVoidedReceiveAfterCommit`). Each runs after the commit and is best effort.
+- A receive whose stock lines are all covered closes its record, with the bill line as the resulting ref (`finance/document_line`).
+- `AgeingRunner.RunOnce` (`ageing.go`) runs `sweepUnbilled` before the overdue notifications. `internal/app/run.go` starts the runner every 24 hours, only in `ModeAll` with Postgres access, and calls `WithUnbilledSweeper(expenseStore)`. `SweepUnbilledReceives` opens records for receives past grace, with the actor `system`. It is the backstop for receives that age past grace without any change.
 
 ### Adapter
 
-`internal/app/discrepancy_adapter.go` (`discrepancyReceiveAdapter`) implements `expenses.ReceiveDiscrepancies` over `PostgresStore`. It maps expense facts to discrepancy inputs and builds the closing refs. `run.go` wires it with `WithReceiveDiscrepancies`.
+`internal/app/discrepancy_adapter.go` (`discrepancyReceiveAdapter`) implements `expenses.ReceiveDiscrepancies` over `PostgresStore`. It maps expense facts to discrepancy inputs and builds the closing refs: `finance/document_line` for a bill line, `inventory/receive_batch` for a receive. `run.go` wires it with `WithReceiveDiscrepancies`.
+
+### Describer
+
+`expenses/describer.go` answers `finance/document_line` and `finance/document_line_price`. A caller with finance entry access gets the bill's path (`/expenses/<id>`) and the line's label. Other callers, unknown lines and non-out bills get a restricted summary. `inventory/receive_batch` is described by inventory (`internal/modules/inventory/store_describer.go`).
 
 ### Open choices
 
 | Choice | Current behaviour | Where |
 | --- | --- | --- |
 | Source types | Quantity and price use separate source types, `document_line` and `document_line_price` | `reconcile.go` constants |
-| Units and conversion | No bill-line unit or supplier conversion table. Factor is 1, unit is literal | `discrepancy_adapter.go`, `discrepancyUnit` in `discrepancy_reconcile.go` |
+| Units and conversion | No bill-line unit or supplier conversion table. Factor is 1, unit is literal. A missing conversion does not open a record, which ADR-084 requires. Tracked in [#675](https://github.com/manovaspace/falak/issues/675) | `discrepancy_adapter.go`, `discrepancyUnit` in `discrepancy_reconcile.go` |
+| No `missing_conversion` kind | Not added. ADR-084 fixes the closed set at nine kinds | money design section 15.1 |
+| Unbilled reopen | Immediate on unlink, bill void and partial link. Daily sweep backs it up | `judgeUnbilledAfterUnlink`, `SweepUnbilledReceives` |
 | Accepting a variance | Resolution `explained` with a required note | `Resolve`, `IsVarianceKind` (`types.go`) |
 | Accepted variance reopen | Same difference is not reopened. An auto-closed one may reopen | `acceptedWithDifference` (`reconcile.go`) |
 | Unbilled grace | Constant of 7 days, no per-organization override | `UnbilledReceiveGraceDays` |
 | Pending receive | Quantity is skipped while a bill-first allocation is pending or failed | `ReceivedKnown` in `reconcileBillLine` |
+| Payable | Still uses the billed quantity, not the received one. Tracked in [#674](https://github.com/manovaspace/falak/issues/674) | expenses payable math |
 | Tolerance scope | Per item only; category tolerance is not consulted | `itemTolerance` (`reconcile.go`) |
+| Line replacement | A line replaced with a new id orphans its open price record. Tracked in [#676](https://github.com/manovaspace/falak/issues/676) | `replaceExpenseLines` (`expenses/store_postgres.go`) |
+| Payslip void | Releases receipts without an immediate judgement; the daily sweep judges them. Tracked in [#677](https://github.com/manovaspace/falak/issues/677) | `VoidEntryTx` (`expenses/payslip_finance.go`) |
+| Receive visibility | `receive_batch` is restricted without `inventory.write` or `movements.read.all`. Tracked in [#679](https://github.com/manovaspace/falak/issues/679) | `inventory/store_describer.go` |
+| Legacy refs | Unbilled records closed before #658 may name `expenses/expense_line`, which the inbox shows as restricted. Tracked in [#678](https://github.com/manovaspace/falak/issues/678) | `describer.go` |
 
 ### Known gaps
 
-Not done in #622. Tracked in manovaspace/falak issue #658, except where noted.
+Deferred from #658 to the triage issues linked above:
 
-- Integration tests for self-close on a second receive and on replay are not written. Only `quantity_test.go` exists.
-- Reconciliation SQL is raw SQL (`openBySourceSQL`, `acceptedSQL` in `reconcile.go`). `AGENTS.md` asks for sqlc.
-- No describer for `document_line` or `document_line_price`. The expenses describer has no case for them. `receive_batch` is described by inventory (`internal/modules/inventory/store_describer.go`).
-- `UpdateEntry` (`expenses/store_entries.go`) does not re-judge price. `UpdateExpense` does.
-- `UnlinkReceipt` does not reopen `unbilled_receive`. The next daily sweep does, and only if the receive is past the 7-day grace.
-- A missing conversion does not open a discrepancy, because there is no conversion table.
-- Nothing has been compiled or tested yet (manovaspace/falak issue #656).
+- Raw SQL remains in other expenses store files (`store_postgres.go`, parts of `store_receipts.go` and `store_entries.go`). Tracked in [#673](https://github.com/manovaspace/falak/issues/673).
 
-Found while writing, not in the list above:
+### Tests
 
-- `LinkReceipts` closes the unbilled record of each linked receive (`closeUnbilledAfterCommit`), even when other stock lines of that receive stay uncovered. `SweepUnbilledReceives` sums all lines of the receive, so a later sweep reopens it with the full quantity.
-- The unbilled close uses the closing ref `expenses/expense_line`, while bill-line refs use `finance/document_line`.
-- The daily sweep runs only in `ModeAll`.
-- `ErrResolutionNoteRequired` says the note is required for `written_off` and `dismissed` only. An `explained` variance also needs one.
+- `apps/api/internal/app/purchase_discrepancies_integration_test.go` runs the real adapter with the expenses and discrepancies stores: self-close on a second receive, replay idempotency, accepted variance with and without a note, unlink reopen (past and inside grace), a partial link, a bill void and a price re-judge on `UpdateEntry`.
+- `apps/api/internal/modules/expenses/describer_bill_line_integration_test.go` covers the bill-line describer.
+- `apps/api/internal/modules/discrepancies/quantity_test.go` covers tolerance and comparison.

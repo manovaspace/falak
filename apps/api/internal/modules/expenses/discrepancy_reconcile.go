@@ -10,6 +10,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/manovaspace/falak/apps/api/internal/platform/database"
+	"github.com/manovaspace/falak/apps/api/internal/sqlcgen"
 	"github.com/manovaspace/orbit-auth/tenancy"
 )
 
@@ -28,11 +29,9 @@ type ReceiveDiscrepancies interface {
 	// ReconcileBillLine makes the quantity and price records of one bill line match
 	// its facts.
 	ReconcileBillLine(ctx context.Context, facts BillLineDiscrepancyFacts) error
-	// OpenUnbilledReceive opens or keeps the unbilled_receive record of a receive.
-	OpenUnbilledReceive(ctx context.Context, facts UnbilledReceiveDiscrepancyFacts) error
-	// CloseUnbilledReceive closes the unbilled_receive record of a receive. A nil
-	// closing line means the receive was voided and no bill line closes it.
-	CloseUnbilledReceive(ctx context.Context, batchID uuid.UUID, closingLineID *uuid.UUID, actor string) error
+	// JudgeUnbilledReceive makes the unbilled_receive record of one receive match
+	// its state: open with the uncovered quantity, or closed.
+	JudgeUnbilledReceive(ctx context.Context, facts UnbilledReceiveDiscrepancyFacts) error
 }
 
 // BillLineDiscrepancyFacts is the state of one bill line and its receives. Quantities
@@ -55,14 +54,19 @@ type BillLineDiscrepancyFacts struct {
 	DetectedAt     time.Time
 }
 
-// UnbilledReceiveDiscrepancyFacts describes one receive with no bill.
+// UnbilledReceiveDiscrepancyFacts is the state of one receive with respect to bills.
+// Open is false when the receive is covered by a bill line, voided, or still inside the
+// grace period; the record then closes. Quantity is the uncovered stock quantity.
+// ClosingLineID names the bill line that covered the receive, when a link caused the check.
 type UnbilledReceiveDiscrepancyFacts struct {
-	BatchID    uuid.UUID
-	SiteID     *uuid.UUID
-	ReceivedAt time.Time
-	Quantity   string
-	Unit       string
-	Actor      string
+	BatchID       uuid.UUID
+	SiteID        *uuid.UUID
+	ReceivedAt    time.Time
+	Open          bool
+	Quantity      string
+	Unit          string
+	ClosingLineID *uuid.UUID
+	Actor         string
 }
 
 // WithReceiveDiscrepancies sets the purchase discrepancy port. A nil port leaves
@@ -73,7 +77,8 @@ func (s *PostgresStore) WithReceiveDiscrepancies(port ReceiveDiscrepancies) *Pos
 }
 
 // billLineSnapshot is the read side of one bill line: the bill, the item, the
-// received total and the price baseline.
+// received total and the price baseline. priceBaseline is empty when the item has no
+// earlier posted purchase.
 type billLineSnapshot struct {
 	itemID        uuid.UUID
 	siteID        *uuid.UUID
@@ -84,29 +89,8 @@ type billLineSnapshot struct {
 	allocOpen     int
 	linkCount     int
 	received      string
-	priceBaseline sql.NullString
+	priceBaseline string
 }
-
-const billLineSnapshotSQL = `SELECT el.item_id::text, e.site_id::text, el.quantity::text, el.unit_price::text, e.record_status,
-  (SELECT COUNT(*) FROM expenses.receive_allocations a
-     WHERE a.org_id = el.org_id AND a.line_id = el.id AND a.unlinked_at IS NULL),
-  (SELECT COUNT(*) FROM expenses.receive_allocations a
-     WHERE a.org_id = el.org_id AND a.line_id = el.id AND a.unlinked_at IS NULL AND a.status <> 'recorded'),
-  (SELECT COUNT(DISTINCT l.id) FROM expenses.receipt_links l
-     WHERE l.org_id = el.org_id AND l.line_id = el.id AND l.unlinked_at IS NULL),
-  ((SELECT COALESCE(SUM(a.received_quantity), 0) FROM expenses.receive_allocations a
-      WHERE a.org_id = el.org_id AND a.line_id = el.id AND a.unlinked_at IS NULL AND a.status = 'recorded')
-   + (SELECT COALESCE(SUM(rl.quantity), 0) FROM expenses.receipt_links l
-      JOIN expenses.unbilled_receipt_lines rl ON rl.org_id = l.org_id AND rl.batch_id = l.batch_id AND rl.item_id = el.item_id
-      WHERE l.org_id = el.org_id AND l.line_id = el.id AND l.unlinked_at IS NULL))::text,
-  (SELECT p.unit_price::text FROM expenses.expense_lines p
-     JOIN expenses.expenses pe ON pe.org_id = p.org_id AND pe.id = p.expense_id
-     WHERE p.org_id = el.org_id AND p.item_id = el.item_id AND p.expense_id <> el.expense_id
-       AND pe.record_status = 'posted' AND pe.type = 'out'
-     ORDER BY pe.purchase_at DESC, pe.created_at DESC LIMIT 1)
-FROM expenses.expense_lines el
-JOIN expenses.expenses e ON e.org_id = el.org_id AND e.id = el.expense_id
-WHERE el.org_id = $1 AND el.id = $2 AND el.expense_id = $3`
 
 // loadBillLineSnapshot reads one bill line. It returns false when the line has no
 // item, because only a line with an item has stock to compare.
@@ -116,37 +100,47 @@ func (s *PostgresStore) loadBillLineSnapshot(ctx context.Context, orgID, expense
 		return billLineSnapshot{}, false, err
 	}
 	defer func() { _ = tx.Rollback() }()
-	var (
-		item, site, billed, price sql.NullString
-		snap                      billLineSnapshot
-	)
-	err = tx.QueryRowContext(ctx, billLineSnapshotSQL, orgID, lineID, expenseID).Scan(
-		&item, &site, &billed, &price, &snap.recordStatus,
-		&snap.allocCount, &snap.allocOpen, &snap.linkCount, &snap.received, &snap.priceBaseline,
-	)
+	q := sqlcgen.New(tx)
+	row, err := q.GetBillLineForDiscrepancies(ctx, sqlcgen.GetBillLineForDiscrepanciesParams{
+		OrgID:     orgID,
+		LineID:    lineID,
+		ExpenseID: expenseID,
+	})
 	if errors.Is(err, sql.ErrNoRows) {
 		return billLineSnapshot{}, false, nil
 	}
 	if err != nil {
 		return billLineSnapshot{}, false, fmt.Errorf("expenses: read bill line for discrepancies: %w", err)
 	}
-	if !item.Valid {
+	if !row.ItemID.Valid {
 		return billLineSnapshot{}, false, nil
 	}
-	itemID, err := uuid.Parse(item.String)
-	if err != nil {
-		return billLineSnapshot{}, false, fmt.Errorf("expenses: bill line item id: %w", err)
+	snap := billLineSnapshot{
+		itemID:       row.ItemID.UUID,
+		billed:       row.Quantity,
+		billPrice:    row.UnitPrice,
+		recordStatus: row.RecordStatus,
+		allocCount:   int(row.AllocCount),
+		allocOpen:    int(row.AllocOpen),
+		linkCount:    int(row.LinkCount),
+		received:     row.Received,
 	}
-	snap.itemID = itemID
-	if site.Valid {
-		siteID, err := uuid.Parse(site.String)
-		if err != nil {
-			return billLineSnapshot{}, false, fmt.Errorf("expenses: bill site id: %w", err)
-		}
-		snap.siteID = &siteID
+	if row.SiteID.Valid {
+		site := row.SiteID.UUID
+		snap.siteID = &site
 	}
-	snap.billed = billed.String
-	snap.billPrice = price.String
+	baseline, err := q.GetPriceBaselineForItem(ctx, sqlcgen.GetPriceBaselineForItemParams{
+		OrgID:     orgID,
+		ItemID:    uuid.NullUUID{UUID: snap.itemID, Valid: true},
+		ExpenseID: expenseID,
+	})
+	switch {
+	case err == nil:
+		snap.priceBaseline = baseline
+	case errors.Is(err, sql.ErrNoRows):
+	default:
+		return billLineSnapshot{}, false, fmt.Errorf("expenses: read price baseline: %w", err)
+	}
 	return snap, true, nil
 }
 
@@ -179,20 +173,10 @@ func (s *PostgresStore) billLineIDs(ctx context.Context, orgID, expenseID uuid.U
 		return nil, err
 	}
 	defer func() { _ = tx.Rollback() }()
-	rows, err := tx.QueryContext(ctx, `SELECT id FROM expenses.expense_lines WHERE org_id=$1 AND expense_id=$2 ORDER BY id`, orgID, expenseID)
-	if err != nil {
-		return nil, err
-	}
-	defer func() { _ = rows.Close() }()
-	var out []uuid.UUID
-	for rows.Next() {
-		var id uuid.UUID
-		if err := rows.Scan(&id); err != nil {
-			return nil, err
-		}
-		out = append(out, id)
-	}
-	return out, rows.Err()
+	return sqlcgen.New(tx).ListBillLineIDsForExpense(ctx, sqlcgen.ListBillLineIDsForExpenseParams{
+		OrgID:     orgID,
+		ExpenseID: expenseID,
+	})
 }
 
 // reconcileBillLine builds the facts of one line and hands them to the port.
@@ -218,9 +202,7 @@ func (s *PostgresStore) reconcileBillLine(ctx context.Context, orgID, expenseID,
 	}
 	if posted {
 		facts.BillPrice = snap.billPrice
-		if snap.priceBaseline.Valid {
-			facts.PriceBaseline = snap.priceBaseline.String
-		}
+		facts.PriceBaseline = snap.priceBaseline
 	}
 	return s.receiveDiscrepancies.ReconcileBillLine(ctx, facts)
 }
@@ -229,17 +211,83 @@ func (s *PostgresStore) reconcileBillLine(ctx context.Context, orgID, expenseID,
 // yet, so quantities are read in the item's stock unit (see the report on issue 622).
 const discrepancyUnit = "unit"
 
-// closeUnbilledAfterCommit closes the unbilled record of each linked receive, then
-// re-judges the line. It is best effort.
-func (s *PostgresStore) closeUnbilledAfterCommit(ctx context.Context, orgID, expenseID, lineID uuid.UUID, batchIDs []uuid.UUID, actor string) {
+// unbilledCandidate is one receive that is past the grace period, not voided and has
+// at least one stock line that no active bill link covers.
+type unbilledCandidate struct {
+	batchID    uuid.UUID
+	siteID     uuid.UUID
+	receivedAt time.Time
+	quantity   string
+}
+
+// unbilledCandidates lists the receives that should carry an open unbilled_receive
+// record as of asOf: received at or before asOf minus the grace period. batchID
+// narrows the list to one receive.
+func (s *PostgresStore) unbilledCandidates(ctx context.Context, orgID uuid.UUID, asOf time.Time, batchID *uuid.UUID) ([]unbilledCandidate, error) {
+	cutoff := asOf.Add(-time.Duration(UnbilledReceiveGraceDays) * 24 * time.Hour)
+	tx, err := database.BeginTx(ctx, s.db, &sql.TxOptions{ReadOnly: true})
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = tx.Rollback() }()
+	rows, err := sqlcgen.New(tx).ListUnbilledReceiptCandidates(ctx, sqlcgen.ListUnbilledReceiptCandidatesParams{
+		OrgID:          orgID,
+		ReceivedBefore: cutoff,
+		BatchID:        nullUUIDFromPtr(batchID),
+	})
+	if err != nil {
+		return nil, fmt.Errorf("expenses: list unbilled receipts: %w", err)
+	}
+	out := make([]unbilledCandidate, 0, len(rows))
+	for _, row := range rows {
+		out = append(out, unbilledCandidate{
+			batchID:    row.BatchID,
+			siteID:     row.SiteID,
+			receivedAt: row.ReceivedAt,
+			quantity:   row.UncoveredQuantity,
+		})
+	}
+	return out, nil
+}
+
+// judgeUnbilledReceipt makes the unbilled_receive record of one receive match its
+// state as of asOf. closingLine is the bill line that covered the receive, when a link
+// caused the judgement; nil for an unlink, a void or the sweep.
+func (s *PostgresStore) judgeUnbilledReceipt(ctx context.Context, orgID, batchID uuid.UUID, closingLine *uuid.UUID, actor string, asOf time.Time) error {
+	candidates, err := s.unbilledCandidates(ctx, orgID, asOf, &batchID)
+	if err != nil {
+		return err
+	}
+	facts := UnbilledReceiveDiscrepancyFacts{
+		BatchID:       batchID,
+		Unit:          discrepancyUnit,
+		ClosingLineID: closingLine,
+		Actor:         actor,
+	}
+	if len(candidates) == 1 {
+		c := candidates[0]
+		site := c.siteID
+		facts.Open = true
+		facts.SiteID = &site
+		facts.ReceivedAt = c.receivedAt
+		facts.Quantity = c.quantity
+	}
+	return s.receiveDiscrepancies.JudgeUnbilledReceive(ctx, facts)
+}
+
+// judgeUnbilledAfterLink re-judges the unbilled record of each receive that a link
+// touched, then re-judges the bill line. A receive the line fully covers closes; one
+// with an uncovered remainder past the grace period reopens with that remainder. It is
+// best effort.
+func (s *PostgresStore) judgeUnbilledAfterLink(ctx context.Context, orgID, expenseID, lineID uuid.UUID, batchIDs []uuid.UUID, actor string) {
 	if s.receiveDiscrepancies == nil {
 		return
 	}
 	ctx = tenancy.WithOrg(ctx, orgID)
 	line := lineID
 	for _, batchID := range batchIDs {
-		if err := s.receiveDiscrepancies.CloseUnbilledReceive(ctx, batchID, &line, actor); err != nil {
-			slog.Default().Warn("purchase discrepancies: close unbilled receive failed", "batch_id", batchID.String(), "error", err.Error())
+		if err := s.judgeUnbilledReceipt(ctx, orgID, batchID, &line, actor, time.Now().UTC()); err != nil {
+			slog.Default().Warn("purchase discrepancies: judge unbilled receive failed", "batch_id", batchID.String(), "error", err.Error())
 		}
 	}
 	var closing *uuid.UUID
@@ -250,68 +298,43 @@ func (s *PostgresStore) closeUnbilledAfterCommit(ctx context.Context, orgID, exp
 	s.ReconcileBillLinesAfterCommit(ctx, orgID, expenseID, []uuid.UUID{lineID}, closing, actor)
 }
 
-// SweepUnbilledReceives opens unbilled_receive records for receipts older than the
-// grace period that no bill line covers and that no void holds. It implements the
-// daily sweep of the discrepancies ageing runner. Opening is idempotent: a receipt
-// that already has its record is left alone.
+// judgeUnbilledAfterUnlink re-judges the unbilled record of a receive whose link to a
+// bill line was released, then re-judges the line. A receive still past the grace period
+// with no other bill line covering it reopens at once, instead of waiting for the daily
+// sweep. It is best effort.
+func (s *PostgresStore) judgeUnbilledAfterUnlink(ctx context.Context, orgID, expenseID, lineID, batchID uuid.UUID, actor string) {
+	if s.receiveDiscrepancies == nil {
+		return
+	}
+	ctx = tenancy.WithOrg(ctx, orgID)
+	if err := s.judgeUnbilledReceipt(ctx, orgID, batchID, nil, actor, time.Now().UTC()); err != nil {
+		slog.Default().Warn("purchase discrepancies: judge unlinked receive failed", "batch_id", batchID.String(), "error", err.Error())
+	}
+	s.ReconcileBillLinesAfterCommit(ctx, orgID, expenseID, []uuid.UUID{lineID}, nil, actor)
+}
+
+// SweepUnbilledReceives judges the unbilled receives older than the grace period as
+// of asOf and opens the records they need. It implements the daily sweep of the
+// discrepancies ageing runner. Opening is idempotent: a receive that already has its
+// record is left alone.
 func (s *PostgresStore) SweepUnbilledReceives(ctx context.Context, orgID uuid.UUID, asOf time.Time) (int, error) {
 	if s.receiveDiscrepancies == nil {
 		return 0, nil
 	}
 	ctx = tenancy.WithOrg(ctx, orgID)
-	type candidate struct {
-		batchID    uuid.UUID
-		siteID     uuid.UUID
-		receivedAt time.Time
-		quantity   string
-	}
-	cutoff := asOf.Add(-time.Duration(UnbilledReceiveGraceDays) * 24 * time.Hour)
-	tx, err := database.BeginTx(ctx, s.db, &sql.TxOptions{ReadOnly: true})
+	candidates, err := s.unbilledCandidates(ctx, orgID, asOf, nil)
 	if err != nil {
 		return 0, err
 	}
-	rows, err := tx.QueryContext(ctx, `SELECT r.batch_id, r.site_id, r.received_at,
-		COALESCE((SELECT SUM(rl.quantity) FROM expenses.unbilled_receipt_lines rl
-		  WHERE rl.org_id = r.org_id AND rl.batch_id = r.batch_id), 0)::text
-		FROM expenses.unbilled_receipts r
-		WHERE r.org_id = $1 AND r.received_at <= $2
-		  AND NOT EXISTS (SELECT 1 FROM expenses.voided_receipts v WHERE v.org_id = r.org_id AND v.batch_id = r.batch_id)
-		  AND `+uncoveredReceiptLineSQL+`
-		ORDER BY r.received_at, r.batch_id`, orgID, cutoff)
-	if err != nil {
-		_ = tx.Rollback()
-		return 0, fmt.Errorf("expenses: list unbilled receipts: %w", err)
-	}
-	var found []candidate
-	for rows.Next() {
-		var c candidate
-		var site uuid.UUID
-		if err := rows.Scan(&c.batchID, &site, &c.receivedAt, &c.quantity); err != nil {
-			_ = rows.Close()
-			_ = tx.Rollback()
-			return 0, fmt.Errorf("expenses: scan unbilled receipt: %w", err)
-		}
-		c.siteID = site
-		found = append(found, c)
-	}
-	if err := rows.Err(); err != nil {
-		_ = rows.Close()
-		_ = tx.Rollback()
-		return 0, err
-	}
-	_ = rows.Close()
-	if err := tx.Commit(); err != nil {
-		return 0, err
-	}
-
 	opened := 0
 	var lastErr error
-	for _, c := range found {
+	for _, c := range candidates {
 		site := c.siteID
-		err := s.receiveDiscrepancies.OpenUnbilledReceive(ctx, UnbilledReceiveDiscrepancyFacts{
+		err := s.receiveDiscrepancies.JudgeUnbilledReceive(ctx, UnbilledReceiveDiscrepancyFacts{
 			BatchID:    c.batchID,
 			SiteID:     &site,
 			ReceivedAt: c.receivedAt,
+			Open:       true,
 			Quantity:   c.quantity,
 			Unit:       discrepancyUnit,
 			Actor:      "system",
@@ -335,21 +358,18 @@ type activeLinkedLine struct {
 // activeLinkedLinesTx lists the bill lines that an active link ties to a receive,
 // read before the receive is voided so that they can be re-judged afterwards.
 func activeLinkedLinesTx(ctx context.Context, tx *sql.Tx, org, batchID uuid.UUID) ([]activeLinkedLine, error) {
-	rows, err := tx.QueryContext(ctx, `SELECT DISTINCT expense_id, line_id FROM expenses.receipt_links
-		WHERE org_id=$1 AND batch_id=$2 AND unlinked_at IS NULL`, org, batchID)
+	rows, err := sqlcgen.New(tx).ListActiveLinkedLinesForReceipt(ctx, sqlcgen.ListActiveLinkedLinesForReceiptParams{
+		OrgID:   org,
+		BatchID: batchID,
+	})
 	if err != nil {
 		return nil, fmt.Errorf("expenses: list linked lines: %w", err)
 	}
-	defer func() { _ = rows.Close() }()
-	var out []activeLinkedLine
-	for rows.Next() {
-		var l activeLinkedLine
-		if err := rows.Scan(&l.expenseID, &l.lineID); err != nil {
-			return nil, err
-		}
-		out = append(out, l)
+	out := make([]activeLinkedLine, 0, len(rows))
+	for _, row := range rows {
+		out = append(out, activeLinkedLine{expenseID: row.ExpenseID, lineID: row.LineID})
 	}
-	return out, rows.Err()
+	return out, nil
 }
 
 // reconcileVoidedReceiveAfterCommit closes the unbilled record of a voided receive and
@@ -359,7 +379,7 @@ func (s *PostgresStore) reconcileVoidedReceiveAfterCommit(ctx context.Context, o
 		return
 	}
 	ctx = tenancy.WithOrg(ctx, org)
-	if err := s.receiveDiscrepancies.CloseUnbilledReceive(ctx, batchID, nil, actor); err != nil {
+	if err := s.judgeUnbilledReceipt(ctx, org, batchID, nil, actor, time.Now().UTC()); err != nil {
 		slog.Default().Warn("purchase discrepancies: close voided receive failed", "batch_id", batchID.String(), "error", err.Error())
 	}
 	for _, l := range lines {
@@ -380,10 +400,10 @@ func (s *PostgresStore) reconcileAllocationAfterOutcome(ctx context.Context, org
 		slog.Default().Warn("purchase discrepancies: read allocation failed", "error", err.Error())
 		return
 	}
-	var expenseID, lineID uuid.UUID
-	var batch sql.NullString
-	err = tx.QueryRowContext(ctx, `SELECT a.expense_id, a.line_id, a.inventory_batch_id::text
-		FROM expenses.receive_allocations a WHERE a.org_id=$1 AND a.request_id=$2`, org, requestID).Scan(&expenseID, &lineID, &batch)
+	alloc, err := sqlcgen.New(tx).GetReceiveAllocationForOutcome(ctx, sqlcgen.GetReceiveAllocationForOutcomeParams{
+		OrgID:     org,
+		RequestID: requestID,
+	})
 	_ = tx.Rollback()
 	if errors.Is(err, sql.ErrNoRows) {
 		return
@@ -393,10 +413,36 @@ func (s *PostgresStore) reconcileAllocationAfterOutcome(ctx context.Context, org
 		return
 	}
 	var closing *uuid.UUID
-	if batch.Valid {
-		if id, err := uuid.Parse(batch.String); err == nil {
-			closing = &id
+	if alloc.InventoryBatchID.Valid {
+		id := alloc.InventoryBatchID.UUID
+		closing = &id
+	}
+	s.ReconcileBillLinesAfterCommit(ctx, org, alloc.ExpenseID, []uuid.UUID{alloc.LineID}, closing, actor)
+}
+
+// activeReceiptBatchesTx lists the receives a bill is linked to, read before the bill
+// is voided, because the void releases those links.
+func activeReceiptBatchesTx(ctx context.Context, tx *sql.Tx, org, expenseID uuid.UUID) ([]uuid.UUID, error) {
+	batches, err := sqlcgen.New(tx).ListActiveReceiptBatchesForExpense(ctx, sqlcgen.ListActiveReceiptBatchesForExpenseParams{
+		OrgID:     org,
+		ExpenseID: expenseID,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("expenses: list receipts of bill: %w", err)
+	}
+	return batches, nil
+}
+
+// judgeReleasedReceiptsAfterCommit re-judges the unbilled record of each receive whose
+// link a bill void released. Those receives return to the unbilled list at once. Best effort.
+func (s *PostgresStore) judgeReleasedReceiptsAfterCommit(ctx context.Context, org, expenseID uuid.UUID, batchIDs []uuid.UUID, actor string) {
+	if s.receiveDiscrepancies == nil {
+		return
+	}
+	ctx = tenancy.WithOrg(ctx, org)
+	for _, batchID := range batchIDs {
+		if err := s.judgeUnbilledReceipt(ctx, org, batchID, nil, actor, time.Now().UTC()); err != nil {
+			slog.Default().Warn("purchase discrepancies: judge released receive failed", "expense_id", expenseID.String(), "batch_id", batchID.String(), "error", err.Error())
 		}
 	}
-	s.ReconcileBillLinesAfterCommit(ctx, org, expenseID, []uuid.UUID{lineID}, closing, actor)
 }

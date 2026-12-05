@@ -1262,12 +1262,17 @@ func (s *PostgresStore) voidRecord(ctx context.Context, input VoidExpenseInput, 
 		return err
 	}
 	defer func() { _ = tx.Rollback() }()
+	released, err := activeReceiptBatchesTx(ctx, tx, orgID, input.ID)
+	if err != nil {
+		return err
+	}
 	if err := s.voidRecordTx(ctx, tx, orgID, input, outOnly); err != nil {
 		return err
 	}
 	if err := tx.Commit(); err != nil {
 		return err
 	}
+	s.judgeReleasedReceiptsAfterCommit(ctx, orgID, input.ID, released, input.Actor)
 	s.ReconcileBillLinesAfterCommit(ctx, orgID, input.ID, nil, nil, input.Actor)
 	return nil
 }
