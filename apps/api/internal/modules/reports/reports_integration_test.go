@@ -26,6 +26,7 @@ import (
 	"github.com/manovaspace/falak/apps/api/internal/modules/entitlements"
 	"github.com/manovaspace/falak/apps/api/internal/modules/expenses"
 	"github.com/manovaspace/falak/apps/api/internal/modules/identity"
+	ledgerstore "github.com/manovaspace/falak/apps/api/internal/modules/ledger/store"
 	"github.com/manovaspace/falak/apps/api/internal/modules/notifications"
 	"github.com/manovaspace/falak/apps/api/internal/modules/parties"
 	"github.com/manovaspace/falak/apps/api/internal/modules/provisioning"
@@ -457,6 +458,7 @@ func newReportsHarness(t *testing.T, seedFryto bool) reportsTestHarness {
 	httpapi.Register(app, httpapi.RouteDependencies{
 		Database:           db,
 		ExpenseStore:       expStore,
+		LedgerReports:      ledgerstore.NewReportReader(db),
 		AccessStore:        access,
 		StructureStore:     structStore,
 		PartyStore:         partyStore,

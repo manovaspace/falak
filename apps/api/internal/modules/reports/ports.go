@@ -41,3 +41,19 @@ type SalesReader interface {
 type StructureReader interface {
 	ListSites(ctx context.Context) ([]SiteInfo, error)
 }
+
+// LedgerReader reads the posted journal (ledger.journal_entries and
+// ledger.journal_lines) and the report source flag through the ledger module
+// (ADR-052). The reports never name the ledger tables.
+type LedgerReader interface {
+	// ReportSource returns the stored flag value (ReportSource normalizes it).
+	ReportSource(ctx context.Context) (string, error)
+	// JournalEntries returns every posted entry of the organization in posting order.
+	JournalEntries(ctx context.Context) ([]JournalEntry, error)
+	// BalancesByAccount, BalancesBySite, BalancesByParty and BalancesByMoneyAccount
+	// sum the lines posted at or before at (all lines when at is nil).
+	BalancesByAccount(ctx context.Context, at *time.Time) ([]LedgerBalance, error)
+	BalancesBySite(ctx context.Context, at *time.Time) ([]LedgerBalance, error)
+	BalancesByParty(ctx context.Context, at *time.Time) ([]LedgerBalance, error)
+	BalancesByMoneyAccount(ctx context.Context, at *time.Time) ([]LedgerBalance, error)
+}

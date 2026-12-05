@@ -431,6 +431,7 @@ func Run(mode Mode) error {
 		SalesDiscrepancies:    newSalesDiscrepancyPort(discrepancies.NewPort(discrepancyStore)),
 		DiscrepancyStore:      discrepancyStore,
 		LedgerPeriods:         ledgerstore.NewPeriodStore(db),
+		LedgerReports:         ledgerstore.NewReportReader(db),
 		NotificationStore:     notificationStore,
 		Entitlements:          entitlementsStore,
 		Subscriptions:         entitlementsStore,
