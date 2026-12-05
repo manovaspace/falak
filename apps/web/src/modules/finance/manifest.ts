@@ -67,6 +67,22 @@ const finance: ModuleManifest = {
       permission: "finance.entries.read",
       icon: "chart",
     },
+    {
+      key: "periods",
+      path: "/finance/periods",
+      labelKey: "financePeriods",
+      permission: "finance.periods.close",
+      extraPermissions: ["finance.periods.reopen"],
+      icon: "chart",
+    },
+    {
+      key: "tips",
+      path: "/finance/tips",
+      labelKey: "financeTips",
+      permission: "sales.tips.payout",
+      extraPermissions: ["sales.day_close.read"],
+      icon: "wallet",
+    },
   ],
 };
 
