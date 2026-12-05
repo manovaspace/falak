@@ -102,3 +102,44 @@ SELECT id, cheque_id, kind, occurred_at, actor_subject,
 FROM expenses.cheque_events
 WHERE org_id = sqlc.arg(org_id) AND cheque_id = sqlc.arg(cheque_id)
 ORDER BY occurred_at ASC, seq ASC;
+
+-- name: GetChequeByID :one
+SELECT
+  ch.id,
+  ch.direction,
+  ch.purpose,
+  ch.sayad_id,
+  ch.serial,
+  ch.bank_code,
+  ch.branch,
+  ch.cheque_book_id,
+  ch.money_account_id,
+  COALESCE(NULLIF(btrim(ma.label),''), CASE WHEN NULLIF(btrim(ma.holder_name),'') IS NOT NULL AND NULLIF(btrim(ma.bank_name),'') IS NOT NULL THEN ma.holder_name||' — '||ma.bank_name END) AS money_account_label,
+  COALESCE(ch.site_id, ma.site_id) AS site_id,
+  ch.drawer_party_id,
+  ch.payee_party_id,
+  ch.amount_minor_units,
+  ch.currency,
+  ch.issue_date,
+  ch.due_date,
+  ch.sayad_registered_at,
+  ch.sayad_confirmed_at,
+  ch.status,
+  ch.status_at,
+  ch.replaces_cheque_id,
+  ch.bounce_reason,
+  ch.bounced_on,
+  ch.non_payment_certificate_attachment_id,
+  ch.follow_up_note,
+  ch.follow_up_on,
+  ch.bank_fee_entry_id,
+  ch.discrepancy_id,
+  ch.note,
+  ch.extras,
+  ch.version,
+  ch.created_by_subject,
+  ch.created_at,
+  ch.updated_at
+FROM expenses.cheques ch
+LEFT JOIN expenses.accounts ma ON ma.org_id = ch.org_id AND ma.id = ch.money_account_id
+WHERE ch.org_id = sqlc.arg(org_id) AND ch.id = sqlc.arg(id);

@@ -491,13 +491,86 @@ func (s *PostgresStore) enrichChequeAttachments(ctx context.Context, items []Che
 	return nil
 }
 
+// chequeFromByIDRow maps the sqlc GetChequeByID row onto Cheque. It mirrors
+// scanCheque, which still serves the dynamic list query.
+func chequeFromByIDRow(r sqlcgen.GetChequeByIDRow) (Cheque, error) {
+	c := Cheque{
+		ID:                                r.ID.String(),
+		Direction:                         ChequeDirection(r.Direction),
+		Purpose:                           ChequePurpose(r.Purpose),
+		SayadID:                           nullStrPtr(r.SayadID),
+		Serial:                            r.Serial,
+		BankCode:                          r.BankCode,
+		Branch:                            nullStrPtr(r.Branch),
+		ChequeBookID:                      nullableUUIDPtr(r.ChequeBookID),
+		MoneyAccountID:                    nullableUUIDPtr(r.MoneyAccountID),
+		MoneyAccountLabel:                 anyStrPtr(r.MoneyAccountLabel),
+		SiteID:                            nullableUUIDPtr(r.SiteID),
+		DrawerPartyID:                     nullableUUIDPtr(r.DrawerPartyID),
+		PayeePartyID:                      nullableUUIDPtr(r.PayeePartyID),
+		AmountMinorUnits:                  r.AmountMinorUnits,
+		Currency:                          r.Currency,
+		IssueDate:                         r.IssueDate.Format(time.DateOnly),
+		DueDate:                           r.DueDate.Format(time.DateOnly),
+		Status:                            ChequeStatus(r.Status),
+		StatusAt:                          r.StatusAt.UTC(),
+		ReplacesChequeID:                  nullableUUIDPtr(r.ReplacesChequeID),
+		BounceReason:                      nullStrPtr(r.BounceReason),
+		BouncedOn:                         dateStringPtr(r.BouncedOn),
+		NonPaymentCertificateAttachmentID: nullableUUIDPtr(r.NonPaymentCertificateAttachmentID),
+		FollowUpNote:                      nullStrPtr(r.FollowUpNote),
+		FollowUpOn:                        dateStringPtr(r.FollowUpOn),
+		BankFeeEntryID:                    nullableUUIDPtr(r.BankFeeEntryID),
+		DiscrepancyID:                     nullableUUIDPtr(r.DiscrepancyID),
+		Note:                              nullStrPtr(r.Note),
+		Extras:                            map[string]any{},
+		Version:                           int(r.Version),
+		CreatedBySubject:                  r.CreatedBySubject,
+		CreatedAt:                         r.CreatedAt.UTC(),
+		UpdatedAt:                         r.UpdatedAt.UTC(),
+	}
+	if r.SayadRegisteredAt.Valid {
+		t := r.SayadRegisteredAt.Time.UTC()
+		c.SayadRegisteredAt = &t
+	}
+	if r.SayadConfirmedAt.Valid {
+		t := r.SayadConfirmedAt.Time.UTC()
+		c.SayadConfirmedAt = &t
+	}
+	if len(r.Extras) > 0 {
+		if err := json.Unmarshal(r.Extras, &c.Extras); err != nil {
+			return Cheque{}, err
+		}
+		if c.Extras == nil {
+			c.Extras = map[string]any{}
+		}
+	}
+	return c, nil
+}
+
+// anyStrPtr maps a nullable text value returned by sqlc as interface{}.
+func anyStrPtr(v any) *string {
+	switch value := v.(type) {
+	case string:
+		return &value
+	case []byte:
+		str := string(value)
+		return &str
+	default:
+		return nil
+	}
+}
+
 func (s *PostgresStore) GetCheque(ctx context.Context, id uuid.UUID) (Cheque, error) {
 	orgID := tenancy.MustOrg(ctx)
-	row := s.db.QueryRowContext(ctx, chequeSelect+` WHERE ch.org_id=$1 AND ch.id=$2`, orgID, id)
-	ch, err := scanCheque(row)
+	row, err := sqlcgen.New(s.db).GetChequeByID(ctx, sqlcgen.GetChequeByIDParams{OrgID: orgID, ID: id})
 	if errors.Is(err, sql.ErrNoRows) {
 		return Cheque{}, ErrChequeNotFound
 	}
+	if err != nil {
+		return Cheque{}, err
+	}
+	ch, err := chequeFromByIDRow(row)
 	if err != nil {
 		return Cheque{}, err
 	}
