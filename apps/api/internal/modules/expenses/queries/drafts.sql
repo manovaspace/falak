@@ -1,7 +1,6 @@
 -- Static draft queries used by store_drafts.go. Every query is scoped by org_id.
--- Optional filters are flag- or NULL-gated, so the list and count stay static too.
--- The dynamic UPDATE builder stays in Go; these cover the reads, list and count,
--- row locks, writes, audit and tombstone statements.
+-- List/count filters and the UPDATE are flag- or NULL-gated. These cover reads,
+-- list/count, row locks, writes, audit and tombstones.
 
 -- name: GetDraftRow :one
 -- Nullable columns are read raw so sqlc keeps them nullable; the account display name
@@ -175,6 +174,33 @@ UPDATE expenses.expenses SET
   draft_step = 0,
   updated_at = now()
 WHERE org_id = sqlc.arg(org_id) AND id = sqlc.arg(id) AND record_status = 'draft' AND (type = 'out' OR source_type = 'asset_disposal');
+
+-- name: UpdateDraftExpense :exec
+-- Each column changes only when its set_ flag is true. A set flag with a NULL value
+-- clears the column, and an unset flag keeps the current value; COALESCE would keep
+-- the old value on a clear, so the flag-gated CASE is used instead.
+UPDATE expenses.expenses SET
+  title = CASE WHEN sqlc.arg(set_title)::boolean THEN sqlc.narg(title)::text ELSE title END,
+  category_id = CASE WHEN sqlc.arg(set_category_id)::boolean THEN sqlc.narg(category_id)::uuid ELSE category_id END,
+  entered_amount = CASE WHEN sqlc.arg(set_amount)::boolean THEN sqlc.narg(entered_amount)::numeric ELSE entered_amount END,
+  amount_minor_units = CASE WHEN sqlc.arg(set_amount)::boolean THEN sqlc.narg(amount_minor_units)::numeric ELSE amount_minor_units END,
+  quantity = CASE WHEN sqlc.arg(set_quantity)::boolean THEN sqlc.narg(quantity)::numeric ELSE quantity END,
+  quantity_unit = CASE WHEN sqlc.arg(set_quantity)::boolean THEN sqlc.narg(quantity_unit)::text ELSE quantity_unit END,
+  notes = CASE WHEN sqlc.arg(set_notes)::boolean THEN sqlc.narg(notes)::text ELSE notes END,
+  purchase_at = CASE WHEN sqlc.arg(set_purchase_at)::boolean THEN sqlc.narg(purchase_at)::timestamptz ELSE purchase_at END,
+  due_on = CASE WHEN sqlc.arg(set_due_on)::boolean THEN sqlc.narg(due_on)::date ELSE due_on END,
+  account_id = CASE WHEN sqlc.arg(set_account)::boolean THEN sqlc.narg(account_id)::uuid ELSE account_id END,
+  provider_id = CASE WHEN sqlc.arg(set_provider_id)::boolean THEN sqlc.narg(provider_id)::uuid ELSE provider_id END,
+  counterparty_party_id = CASE WHEN sqlc.arg(set_provider_id)::boolean THEN sqlc.narg(counterparty_party_id)::uuid ELSE counterparty_party_id END,
+  site_id = CASE WHEN sqlc.arg(set_site_id)::boolean THEN sqlc.narg(site_id)::uuid ELSE site_id END,
+  draft_paid_amount = CASE WHEN sqlc.arg(set_paid_amount)::boolean THEN sqlc.narg(paid_amount)::numeric ELSE draft_paid_amount END,
+  draft_payment_method = CASE WHEN sqlc.arg(set_payment_method)::boolean THEN sqlc.narg(payment_method)::text ELSE draft_payment_method END,
+  draft_paid_at = CASE WHEN sqlc.arg(set_paid_at)::boolean THEN sqlc.narg(paid_at)::timestamptz ELSE draft_paid_at END,
+  draft_paid_all = CASE WHEN sqlc.arg(set_paid_all)::boolean THEN sqlc.arg(paid_all)::boolean ELSE draft_paid_all END,
+  draft_step = CASE WHEN sqlc.arg(set_step)::boolean THEN sqlc.arg(step)::bigint ELSE draft_step END,
+  extras = CASE WHEN sqlc.arg(set_extras)::boolean THEN sqlc.arg(extras)::jsonb ELSE extras END,
+  updated_at = now()
+WHERE org_id = sqlc.arg(org_id) AND id = sqlc.arg(id) AND record_status = 'draft' AND type = 'out';
 
 -- name: InsertDraftDeletedAudit :exec
 INSERT INTO expenses.expense_audit(org_id, actor_subject, action, target_type, target_id, before)

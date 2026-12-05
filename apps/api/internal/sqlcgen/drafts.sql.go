@@ -190,8 +190,8 @@ type GetDraftRowRow struct {
 }
 
 // Static draft queries used by store_drafts.go. Every query is scoped by org_id.
-// The dynamic list and update builders stay in Go; these cover the fixed-shape reads,
-// row locks, writes, audit and tombstone statements.
+// List/count filters and the UPDATE are flag- or NULL-gated. These cover reads,
+// list/count, row locks, writes, audit and tombstones.
 // Nullable columns are read raw so sqlc keeps them nullable; the account display name
 // and the first-attachment fields are built in Go (see draftFromRow).
 func (q *Queries) GetDraftRow(ctx context.Context, arg GetDraftRowParams) (GetDraftRowRow, error) {
@@ -709,6 +709,117 @@ func (q *Queries) PostDraftExpense(ctx context.Context, arg PostDraftExpensePara
 		arg.Extras,
 		arg.CreationKey,
 		arg.CreationHash,
+		arg.OrgID,
+		arg.ID,
+	)
+	return err
+}
+
+const updateDraftExpense = `-- name: UpdateDraftExpense :exec
+UPDATE expenses.expenses SET
+  title = CASE WHEN $1::boolean THEN $2::text ELSE title END,
+  category_id = CASE WHEN $3::boolean THEN $4::uuid ELSE category_id END,
+  entered_amount = CASE WHEN $5::boolean THEN $6::numeric ELSE entered_amount END,
+  amount_minor_units = CASE WHEN $5::boolean THEN $7::numeric ELSE amount_minor_units END,
+  quantity = CASE WHEN $8::boolean THEN $9::numeric ELSE quantity END,
+  quantity_unit = CASE WHEN $8::boolean THEN $10::text ELSE quantity_unit END,
+  notes = CASE WHEN $11::boolean THEN $12::text ELSE notes END,
+  purchase_at = CASE WHEN $13::boolean THEN $14::timestamptz ELSE purchase_at END,
+  due_on = CASE WHEN $15::boolean THEN $16::date ELSE due_on END,
+  account_id = CASE WHEN $17::boolean THEN $18::uuid ELSE account_id END,
+  provider_id = CASE WHEN $19::boolean THEN $20::uuid ELSE provider_id END,
+  counterparty_party_id = CASE WHEN $19::boolean THEN $21::uuid ELSE counterparty_party_id END,
+  site_id = CASE WHEN $22::boolean THEN $23::uuid ELSE site_id END,
+  draft_paid_amount = CASE WHEN $24::boolean THEN $25::numeric ELSE draft_paid_amount END,
+  draft_payment_method = CASE WHEN $26::boolean THEN $27::text ELSE draft_payment_method END,
+  draft_paid_at = CASE WHEN $28::boolean THEN $29::timestamptz ELSE draft_paid_at END,
+  draft_paid_all = CASE WHEN $30::boolean THEN $31::boolean ELSE draft_paid_all END,
+  draft_step = CASE WHEN $32::boolean THEN $33::bigint ELSE draft_step END,
+  extras = CASE WHEN $34::boolean THEN $35::jsonb ELSE extras END,
+  updated_at = now()
+WHERE org_id = $36 AND id = $37 AND record_status = 'draft' AND type = 'out'
+`
+
+type UpdateDraftExpenseParams struct {
+	SetTitle            bool
+	Title               sql.NullString
+	SetCategoryID       bool
+	CategoryID          uuid.NullUUID
+	SetAmount           bool
+	EnteredAmount       sql.NullString
+	AmountMinorUnits    sql.NullString
+	SetQuantity         bool
+	Quantity            sql.NullString
+	QuantityUnit        sql.NullString
+	SetNotes            bool
+	Notes               sql.NullString
+	SetPurchaseAt       bool
+	PurchaseAt          sql.NullTime
+	SetDueOn            bool
+	DueOn               sql.NullTime
+	SetAccount          bool
+	AccountID           uuid.NullUUID
+	SetProviderID       bool
+	ProviderID          uuid.NullUUID
+	CounterpartyPartyID uuid.NullUUID
+	SetSiteID           bool
+	SiteID              uuid.NullUUID
+	SetPaidAmount       bool
+	PaidAmount          sql.NullString
+	SetPaymentMethod    bool
+	PaymentMethod       sql.NullString
+	SetPaidAt           bool
+	PaidAt              sql.NullTime
+	SetPaidAll          bool
+	PaidAll             bool
+	SetStep             bool
+	Step                int64
+	SetExtras           bool
+	Extras              json.RawMessage
+	OrgID               uuid.UUID
+	ID                  uuid.UUID
+}
+
+// Each column changes only when its set_ flag is true. A set flag with a NULL value
+// clears the column, and an unset flag keeps the current value; COALESCE would keep
+// the old value on a clear, so the flag-gated CASE is used instead.
+func (q *Queries) UpdateDraftExpense(ctx context.Context, arg UpdateDraftExpenseParams) error {
+	_, err := q.db.ExecContext(ctx, updateDraftExpense,
+		arg.SetTitle,
+		arg.Title,
+		arg.SetCategoryID,
+		arg.CategoryID,
+		arg.SetAmount,
+		arg.EnteredAmount,
+		arg.AmountMinorUnits,
+		arg.SetQuantity,
+		arg.Quantity,
+		arg.QuantityUnit,
+		arg.SetNotes,
+		arg.Notes,
+		arg.SetPurchaseAt,
+		arg.PurchaseAt,
+		arg.SetDueOn,
+		arg.DueOn,
+		arg.SetAccount,
+		arg.AccountID,
+		arg.SetProviderID,
+		arg.ProviderID,
+		arg.CounterpartyPartyID,
+		arg.SetSiteID,
+		arg.SiteID,
+		arg.SetPaidAmount,
+		arg.PaidAmount,
+		arg.SetPaymentMethod,
+		arg.PaymentMethod,
+		arg.SetPaidAt,
+		arg.PaidAt,
+		arg.SetPaidAll,
+		arg.PaidAll,
+		arg.SetStep,
+		arg.Step,
+		arg.SetExtras,
+		arg.Extras,
 		arg.OrgID,
 		arg.ID,
 	)

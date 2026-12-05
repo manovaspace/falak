@@ -452,70 +452,53 @@ func (s *PostgresStore) UpdateDraft(ctx context.Context, update DraftUpdate) (*s
 		}
 	}
 
-	sets := make([]string, 0, 16)
-	args := []any{orgID, update.ID}
-	addSet := func(col string, val any) {
-		args = append(args, val)
-		sets = append(sets, fmt.Sprintf("%s=$%d", col, len(args)))
-	}
-	if update.SetTitle {
-		addSet("title", nullString(update.Title))
-	}
-	if update.SetCategoryID {
-		addSet("category_id", optionalUUIDArg(update.CategoryID))
-	}
-	if update.SetAmount {
-		addSet("entered_amount", nullString(update.EnteredAmount))
-		addSet("amount_minor_units", nullString(update.AmountMinorUnits))
-	}
-	if update.SetQuantity {
-		addSet("quantity", nullString(update.Quantity))
-		addSet("quantity_unit", nullString(update.QuantityUnit))
-	}
-	if update.SetNotes {
-		addSet("notes", nullString(update.Notes))
-	}
-	if update.SetPurchaseAt {
-		addSet("purchase_at", nullTime(update.PurchaseAt))
-	}
-	if update.SetDueOn {
-		addSet("due_on", nullTime(update.DueOn))
-	}
-	if update.SetAccount {
-		addSet("account_id", optionalUUIDArg(update.AccountID))
-	}
-	if update.SetProviderID {
-		addSet("provider_id", optionalUUIDArg(update.ProviderID))
-		addSet("counterparty_party_id", draftCounterparty)
-	}
-	if update.SetSiteID {
-		addSet("site_id", optionalUUIDArg(update.SiteID))
-	}
-	if update.SetPaidAmount {
-		addSet("draft_paid_amount", nullString(update.PaidAmount))
-	}
-	if update.SetPaymentMethod {
-		addSet("draft_payment_method", nullString(update.PaymentMethod))
-	}
-	if update.SetPaidAt {
-		addSet("draft_paid_at", nullTime(update.PaidAt))
-	}
-	if update.SetPaidAll {
-		addSet("draft_paid_all", update.PaidAll)
-	}
-	if update.SetStep {
-		addSet("draft_step", update.Step)
-	}
+	var extras json.RawMessage
 	if update.SetExtras {
-		extras, err := encodeExpenseExtras(update.Extras)
-		if err != nil {
-			return nil, err
+		var encodeErr error
+		extras, encodeErr = encodeExpenseExtras(update.Extras)
+		if encodeErr != nil {
+			return nil, encodeErr
 		}
-		addSet("extras", extras)
 	}
-	sets = append(sets, "updated_at=now()")
-	sqlStmt := `UPDATE expenses.expenses SET ` + strings.Join(sets, ",") + ` WHERE org_id=$1 AND id=$2 AND record_status='draft' AND type='out'`
-	if _, err := tx.ExecContext(ctx, sqlStmt, args...); err != nil {
+	if err := queries.UpdateDraftExpense(ctx, sqlcgen.UpdateDraftExpenseParams{
+		OrgID:               orgID,
+		ID:                  update.ID,
+		SetTitle:            update.SetTitle,
+		Title:               nullString(update.Title),
+		SetCategoryID:       update.SetCategoryID,
+		CategoryID:          nullUUIDFromPtr(update.CategoryID),
+		SetAmount:           update.SetAmount,
+		EnteredAmount:       nullString(update.EnteredAmount),
+		AmountMinorUnits:    nullString(update.AmountMinorUnits),
+		SetQuantity:         update.SetQuantity,
+		Quantity:            nullString(update.Quantity),
+		QuantityUnit:        nullString(update.QuantityUnit),
+		SetNotes:            update.SetNotes,
+		Notes:               nullString(update.Notes),
+		SetPurchaseAt:       update.SetPurchaseAt,
+		PurchaseAt:          nullTime(update.PurchaseAt),
+		SetDueOn:            update.SetDueOn,
+		DueOn:               nullTime(update.DueOn),
+		SetAccount:          update.SetAccount,
+		AccountID:           nullUUIDFromPtr(update.AccountID),
+		SetProviderID:       update.SetProviderID,
+		ProviderID:          nullUUIDFromPtr(update.ProviderID),
+		CounterpartyPartyID: draftCounterparty,
+		SetSiteID:           update.SetSiteID,
+		SiteID:              nullUUIDFromPtr(update.SiteID),
+		SetPaidAmount:       update.SetPaidAmount,
+		PaidAmount:          nullString(update.PaidAmount),
+		SetPaymentMethod:    update.SetPaymentMethod,
+		PaymentMethod:       nullString(update.PaymentMethod),
+		SetPaidAt:           update.SetPaidAt,
+		PaidAt:              nullTime(update.PaidAt),
+		SetPaidAll:          update.SetPaidAll,
+		PaidAll:             update.PaidAll,
+		SetStep:             update.SetStep,
+		Step:                int64(update.Step),
+		SetExtras:           update.SetExtras,
+		Extras:              extras,
+	}); err != nil {
 		return nil, err
 	}
 	if update.SetFile {
