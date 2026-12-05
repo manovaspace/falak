@@ -1,0 +1,445 @@
+package expenses
+
+// The journal side of the money write paths (ADR-088, manovaspace/falak#834).
+//
+// Every helper here reads one posted row inside the caller's transaction and
+// hands the record to the ledger package through the ledger store. The same
+// loader serves the write paths and the backfill (BackfillLedger), so a record
+// gets the same lines whichever path writes it first.
+//
+// Three outcomes, kept apart:
+//   - a skip: the record has no journal entry by design (a payment with no
+//     counterparty, a cheque payment, a payment that settles a non-bill entry, an
+//     entry whose money is not yet paid, a draft). Nothing is written.
+//   - a refusal (ledgerstore.RefusedError): the pure posting or the loader refused
+//     the record. A user-facing write logs it with the record type, id and error,
+//     writes no journal entry for that record, and goes on. The backfill collects
+//     it as a gap and exits non-zero.
+//   - a database failure: returned, and the caller's transaction rolls back.
+//
+// Edits are journaled by version. An entry's journal key carries its version
+// (expenses.expenses.version, bumped by the revisions recorder on every change).
+// A change posts the new version and a reversal of the previous version's entry,
+// in the same transaction (resyncLedgerEntryTx).
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"fmt"
+	"log/slog"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/manovaspace/falak/apps/api/internal/modules/ledger"
+	ledgerstore "github.com/manovaspace/falak/apps/api/internal/modules/ledger/store"
+	"github.com/manovaspace/falak/apps/api/internal/sqlcgen"
+)
+
+// Source types of the journal keys. The version of an entry is its expenses
+// version; a reversal is keyed by the version it reverses. A payment is never
+// edited, so its version is always 1.
+const (
+	ledgerSourceEntry         = "expense_entry"
+	ledgerSourceEntryReversal = "expense_entry_reversal"
+	ledgerSourcePayment       = "expense_payment"
+	ledgerSourcePaymentVoid   = "expense_payment_void"
+	ledgerPaymentVersion      = 1
+
+	ledgerRecordEntry   = "entry"
+	ledgerRecordPayment = "payment"
+)
+
+// ledgerRow is one loaded record: the pure record, its business date, and its
+// state. Skip is non-empty when the record has no journal entry by design.
+type ledgerRow struct {
+	Record   ledger.Record
+	At       time.Time
+	Status   string
+	VoidedAt *time.Time
+	Skip     string
+}
+
+func refused(format string, args ...any) error {
+	return &ledgerstore.RefusedError{Err: fmt.Errorf(format, args...)}
+}
+
+// loadLedgerEntry reads an entry as the ledger sees it. A draft is skipped. A
+// shape the loader cannot post is a refusal.
+func loadLedgerEntry(ctx context.Context, q *sqlcgen.Queries, orgID, entryID uuid.UUID) (ledgerRow, error) {
+	row, err := q.LedgerEntryForJournal(ctx, sqlcgen.LedgerEntryForJournalParams{OrgID: orgID, ID: entryID})
+	if err != nil {
+		return ledgerRow{}, fmt.Errorf("ledger: load entry %s: %w", entryID, err)
+	}
+	if row.RecordStatus != "posted" && row.RecordStatus != "void" {
+		return ledgerRow{Status: row.RecordStatus, Skip: "draft entry"}, nil
+	}
+	if !row.BusinessAt.Valid {
+		return ledgerRow{}, refused("entry %s has no business date", entryID)
+	}
+	if row.Version < 1 {
+		return ledgerRow{}, refused("entry %s has no version", entryID)
+	}
+	out := ledgerRow{At: row.BusinessAt.Time, Status: row.RecordStatus, VoidedAt: nullTimePtr(row.VoidedAt)}
+	r := ledger.Record{
+		SourceType:    ledgerSourceEntry,
+		SourceID:      entryID,
+		SourceVersion: int(row.Version),
+		AmountMinor:   row.AmountMinor,
+		SiteID:        optionalUUID(row.SiteID),
+		PersonID:      optionalUUID(row.PersonPartyID),
+	}
+	switch row.Type {
+	case "in", "out":
+		if !row.CategoryID.Valid {
+			return ledgerRow{}, refused("entry %s has no category", entryID)
+		}
+		nature, err := q.GetExpenseCategoryNature(ctx, sqlcgen.GetExpenseCategoryNatureParams{OrgID: orgID, ID: row.CategoryID.UUID})
+		if err != nil {
+			return ledgerRow{}, err
+		}
+		dir := ledgerDirection(row.Type)
+		r.EntryType = ledger.EntryType(row.Type)
+		r.Nature = ledger.Nature(nature)
+		r.PartyID = optionalUUID(row.CounterpartyPartyID)
+		if r.PartyID != nil && ledger.IsBill(r.Nature, dir) {
+			// A bill posts to payable or receivable. Its money is the payment
+			// record that settles it.
+			out.Record = r
+			return out, nil
+		}
+		payments, err := q.LedgerEntryPayments(ctx, sqlcgen.LedgerEntryPaymentsParams{OrgID: orgID, EntryID: entryID})
+		if err != nil {
+			return ledgerRow{}, err
+		}
+		switch len(payments) {
+		case 0:
+			out.Skip = "entry has no money side (no party and no payment)"
+			return out, nil
+		case 1:
+		default:
+			out.Skip = "entry is paid by more than one payment (split payments are not journaled)"
+			return out, nil
+		}
+		if !payments[0].MoneyAccountID.Valid {
+			out.Skip = "payment of the entry has no money account"
+			return out, nil
+		}
+		if err := setLedgerMoney(ctx, q, orgID, payments[0].MoneyAccountID.UUID, &r); err != nil {
+			return ledgerRow{}, err
+		}
+	case "transfer":
+		if !row.AccountID.Valid || !row.ToMoneyAccountID.Valid {
+			return ledgerRow{}, refused("transfer %s has no money account on one side", entryID)
+		}
+		r.EntryType = ledger.EntryTransfer
+		if err := setLedgerMoney(ctx, q, orgID, row.AccountID.UUID, &r); err != nil {
+			return ledgerRow{}, err
+		}
+		if err := setLedgerToMoney(ctx, q, orgID, row.ToMoneyAccountID.UUID, &r); err != nil {
+			return ledgerRow{}, err
+		}
+	case "opening", "adjustment":
+		var dir ledger.Direction
+		switch {
+		case row.AdjustmentDirection.Valid && row.AdjustmentDirection.String == "in":
+			dir = ledger.DirectionIn
+		case row.AdjustmentDirection.Valid && row.AdjustmentDirection.String == "out":
+			dir = ledger.DirectionOut
+		default:
+			out.Skip = row.Type + " entry without a stored direction"
+			return out, nil
+		}
+		if !row.AccountID.Valid {
+			return ledgerRow{}, refused("%s entry %s has no money account", row.Type, entryID)
+		}
+		r.EntryType = ledger.EntryType(row.Type)
+		r.Direction = dir
+		if err := setLedgerMoney(ctx, q, orgID, row.AccountID.UUID, &r); err != nil {
+			return ledgerRow{}, err
+		}
+	default:
+		out.Skip = fmt.Sprintf("entry type %q is not journaled yet", row.Type)
+		return out, nil
+	}
+	out.Record = r
+	return out, nil
+}
+
+// loadLedgerPayment reads a payment as the ledger sees it. Only a payment to a
+// bill is a journal record of its own; the rest is skipped with the reason.
+func loadLedgerPayment(ctx context.Context, q *sqlcgen.Queries, orgID, paymentID uuid.UUID) (ledgerRow, error) {
+	row, err := q.LedgerPaymentForJournal(ctx, sqlcgen.LedgerPaymentForJournalParams{OrgID: orgID, ID: paymentID})
+	if err != nil {
+		return ledgerRow{}, fmt.Errorf("ledger: load payment %s: %w", paymentID, err)
+	}
+	out := ledgerRow{At: row.PaidAt, VoidedAt: nullTimePtr(row.VoidedAt)}
+	switch {
+	case row.ChequeID.Valid:
+		out.Skip = "cheque-linked payment (clearing treatment is open, ledger Q4)"
+		return out, nil
+	case !row.CounterpartyPartyID.Valid:
+		out.Skip = "payment without a counterparty: its entry carries the money"
+		return out, nil
+	case !row.MoneyAccountID.Valid:
+		out.Skip = "payment without a money account (non-cash settlement, ledger Q2)"
+		return out, nil
+	}
+	allocated, err := q.LedgerPaymentAllocatedEntries(ctx, sqlcgen.LedgerPaymentAllocatedEntriesParams{OrgID: orgID, PaymentID: paymentID})
+	if err != nil {
+		return ledgerRow{}, err
+	}
+	for _, entry := range allocated {
+		if (entry.Type != "in" && entry.Type != "out") || !entry.Nature.Valid ||
+			!ledger.IsBill(ledger.Nature(entry.Nature.String), ledgerDirection(entry.Type)) {
+			out.Skip = "payment settles a non-bill entry: its money is on the entry"
+			return out, nil
+		}
+	}
+	r := ledger.Record{
+		Payment:       true,
+		Direction:     ledger.Direction(row.Direction),
+		PartyID:       optionalUUID(row.CounterpartyPartyID),
+		SiteID:        optionalUUID(row.SiteID),
+		AmountMinor:   row.AmountMinor,
+		SourceType:    ledgerSourcePayment,
+		SourceID:      paymentID,
+		SourceVersion: ledgerPaymentVersion,
+	}
+	if err := setLedgerMoney(ctx, q, orgID, row.MoneyAccountID.UUID, &r); err != nil {
+		return ledgerRow{}, err
+	}
+	out.Record = r
+	return out, nil
+}
+
+func ledgerDirection(entryType string) ledger.Direction {
+	if entryType == "out" {
+		return ledger.DirectionOut
+	}
+	return ledger.DirectionIn
+}
+
+// setLedgerMoney fills the money side of a record from its money account row. The
+// holder is set only for a personal account, the only kind that takes one.
+func setLedgerMoney(ctx context.Context, q *sqlcgen.Queries, orgID, accountID uuid.UUID, r *ledger.Record) error {
+	account, err := q.LedgerMoneyAccount(ctx, sqlcgen.LedgerMoneyAccountParams{OrgID: orgID, ID: accountID})
+	if err != nil {
+		return fmt.Errorf("ledger: money account %s: %w", accountID, err)
+	}
+	id := accountID
+	r.MoneyKind = ledger.MoneyKind(account.Kind)
+	r.TipBox = account.IsTipBox
+	r.MoneyAccountID = &id
+	if r.MoneyKind == ledger.MoneyPersonal {
+		r.MoneyHolderID = optionalUUID(account.HolderPartyID)
+	}
+	return nil
+}
+
+func setLedgerToMoney(ctx context.Context, q *sqlcgen.Queries, orgID, accountID uuid.UUID, r *ledger.Record) error {
+	account, err := q.LedgerMoneyAccount(ctx, sqlcgen.LedgerMoneyAccountParams{OrgID: orgID, ID: accountID})
+	if err != nil {
+		return fmt.Errorf("ledger: receiving money account %s: %w", accountID, err)
+	}
+	id := accountID
+	r.ToMoneyKind = ledger.MoneyKind(account.Kind)
+	r.ToTipBox = account.IsTipBox
+	r.ToMoneyAccountID = &id
+	return nil
+}
+
+// journalRefusal decides what a user-facing write does with an error from the
+// journal. A refusal is logged with the record and dropped; any other error (a
+// database failure) is returned, which rolls the write back.
+func journalRefusal(err error, recordType string, recordID uuid.UUID) error {
+	if err == nil {
+		return nil
+	}
+	var refusal *ledgerstore.RefusedError
+	if errors.As(err, &refusal) {
+		slog.Default().Warn("ledger refused record; no journal entry written",
+			"record_type", recordType, "record_id", recordID.String(), "error", err.Error())
+		return nil
+	}
+	return err
+}
+
+// loadLedgerBefore reads an entry's journal row before a change. A refusal is
+// logged and the entry is read as not journaled, so no reversal is written for it.
+func loadLedgerBefore(ctx context.Context, tx *sql.Tx, orgID, entryID uuid.UUID) (ledgerRow, error) {
+	row, err := loadLedgerEntry(ctx, sqlcgen.New(tx), orgID, entryID)
+	if err == nil {
+		return row, nil
+	}
+	if rerr := journalRefusal(err, ledgerRecordEntry, entryID); rerr != nil {
+		return ledgerRow{}, rerr
+	}
+	return ledgerRow{Skip: err.Error()}, nil
+}
+
+// postLedgerEntryTx journals an entry as it is now. A skip writes nothing.
+func postLedgerEntryTx(ctx context.Context, tx *sql.Tx, orgID, entryID uuid.UUID) error {
+	row, err := loadLedgerEntry(ctx, sqlcgen.New(tx), orgID, entryID)
+	if err != nil {
+		return journalRefusal(err, ledgerRecordEntry, entryID)
+	}
+	if row.Skip != "" {
+		return nil
+	}
+	_, err = ledgerstore.PostTx(ctx, tx, row.Record, row.At)
+	return journalRefusal(err, ledgerRecordEntry, entryID)
+}
+
+// postLedgerEntryWithPaymentsTx journals an entry and every payment allocated to it.
+// The write paths that create an entry with its payments call it last.
+func postLedgerEntryWithPaymentsTx(ctx context.Context, tx *sql.Tx, orgID, entryID uuid.UUID) error {
+	if err := postLedgerEntryTx(ctx, tx, orgID, entryID); err != nil {
+		return err
+	}
+	payments, err := sqlcgen.New(tx).LedgerEntryPayments(ctx, sqlcgen.LedgerEntryPaymentsParams{OrgID: orgID, EntryID: entryID})
+	if err != nil {
+		return err
+	}
+	for _, payment := range payments {
+		if err := postLedgerPaymentTx(ctx, tx, orgID, payment.ID); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// postLedgerPaymentTx journals a payment as it is now. A skip writes nothing.
+func postLedgerPaymentTx(ctx context.Context, tx *sql.Tx, orgID, paymentID uuid.UUID) error {
+	row, err := loadLedgerPayment(ctx, sqlcgen.New(tx), orgID, paymentID)
+	if err != nil {
+		return journalRefusal(err, ledgerRecordPayment, paymentID)
+	}
+	if row.Skip != "" {
+		return nil
+	}
+	_, err = postPaymentJournal(ctx, tx, row)
+	return journalRefusal(err, ledgerRecordPayment, paymentID)
+}
+
+// postLedgerPaymentReversalTx journals the void of a payment: the original (if it
+// is not posted yet) and the reversal dated at the void. Call it after the void is
+// written.
+func postLedgerPaymentReversalTx(ctx context.Context, tx *sql.Tx, orgID, paymentID uuid.UUID) error {
+	return postLedgerPaymentTx(ctx, tx, orgID, paymentID)
+}
+
+// postPaymentJournal posts the original of a payment and, when it is voided, its
+// reversal dated at the void. Both are idempotent under their keys. It reports
+// whether either inserted a journal entry.
+func postPaymentJournal(ctx context.Context, tx *sql.Tx, row ledgerRow) (bool, error) {
+	original, err := ledgerstore.PostTx(ctx, tx, row.Record, row.At)
+	if err != nil {
+		return false, err
+	}
+	if row.VoidedAt == nil {
+		return original.Inserted, nil
+	}
+	voided := row.Record
+	reversal, err := ledgerstore.PostTx(ctx, tx, ledger.Record{
+		EntryType:     ledger.EntryReversal,
+		Reverses:      &voided,
+		SourceType:    ledgerSourcePaymentVoid,
+		SourceID:      voided.SourceID,
+		SourceVersion: ledgerPaymentVersion,
+	}, *row.VoidedAt)
+	if err != nil {
+		return false, err
+	}
+	return original.Inserted || reversal.Inserted, nil
+}
+
+// resyncLedgerEntryTx brings the journal of an entry in line with its stored state
+// after a change in the same transaction. prev is the entry's journal row read
+// before the change; the entry's stored state after the change is read here.
+//
+//  1. The new state is posted under its version, when it is posted (not voided).
+//     A refusal here is logged and leaves the previous journal as it was.
+//  2. The previous version is reversed, when it was posted and not reversed yet,
+//     by a reversal keyed by its version. The original is posted first when it is
+//     not in the journal, so the reversal always has its original.
+//
+// An edit posts both steps; a void posts only the reversal (the stored state is
+// void); a restore of a voided entry posts only the new version.
+func resyncLedgerEntryTx(ctx context.Context, tx *sql.Tx, orgID, entryID uuid.UUID, prev ledgerRow, changedAt time.Time) error {
+	current, err := loadLedgerEntry(ctx, sqlcgen.New(tx), orgID, entryID)
+	if err != nil {
+		return journalRefusal(err, ledgerRecordEntry, entryID)
+	}
+	if current.Skip == "" && current.Status == "posted" {
+		if _, err := ledgerstore.PostTx(ctx, tx, current.Record, current.At); err != nil {
+			return journalRefusal(err, ledgerRecordEntry, entryID)
+		}
+	}
+	if prev.Skip != "" || prev.Status != "posted" {
+		return nil
+	}
+	original := prev.Record
+	if _, err := ledgerstore.PostTx(ctx, tx, original, prev.At); err != nil {
+		return journalRefusal(err, ledgerRecordEntry, entryID)
+	}
+	at := changedAt
+	if current.VoidedAt != nil {
+		at = *current.VoidedAt
+	}
+	_, err = ledgerstore.PostTx(ctx, tx, ledger.Record{
+		EntryType:     ledger.EntryReversal,
+		Reverses:      &original,
+		SourceType:    ledgerSourceEntryReversal,
+		SourceID:      entryID,
+		SourceVersion: original.SourceVersion,
+	}, at)
+	return journalRefusal(err, ledgerRecordEntry, entryID)
+}
+
+// ledgerBackfillEntry journals one posted entry of the backfill, at its current
+// version. It reports whether a journal entry was inserted.
+func ledgerBackfillEntry(ctx context.Context, tx *sql.Tx, orgID, entryID uuid.UUID) (bool, string, error) {
+	row, err := loadLedgerEntry(ctx, sqlcgen.New(tx), orgID, entryID)
+	if err != nil {
+		return false, "", err
+	}
+	if row.Skip != "" {
+		return false, row.Skip, nil
+	}
+	posted, err := ledgerstore.PostTx(ctx, tx, row.Record, row.At)
+	if err != nil {
+		return false, "", err
+	}
+	return posted.Inserted, "", nil
+}
+
+// ledgerBackfillPayment journals one payment of the backfill, with its reversal
+// when it is voided. It reports whether a journal entry was inserted.
+func ledgerBackfillPayment(ctx context.Context, tx *sql.Tx, orgID, paymentID uuid.UUID) (bool, string, error) {
+	row, err := loadLedgerPayment(ctx, sqlcgen.New(tx), orgID, paymentID)
+	if err != nil {
+		return false, "", err
+	}
+	if row.Skip != "" {
+		return false, row.Skip, nil
+	}
+	wrote, err := postPaymentJournal(ctx, tx, row)
+	return wrote, "", err
+}
+
+func optionalUUID(id uuid.NullUUID) *uuid.UUID {
+	if !id.Valid {
+		return nil
+	}
+	value := id.UUID
+	return &value
+}
+
+func nullTimePtr(t sql.NullTime) *time.Time {
+	if !t.Valid {
+		return nil
+	}
+	value := t.Time
+	return &value
+}

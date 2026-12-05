@@ -692,6 +692,9 @@ func (s *PostgresStore) PostDraft(ctx context.Context, post DraftPost) (*string,
 			}
 		}
 	}
+	if err := postLedgerEntryWithPaymentsTx(ctx, tx, orgID, post.ID); err != nil {
+		return nil, err
+	}
 	if _, err := s.snapshotRecordValuationsTx(ctx, tx, orgID, "entry", post.ID, post.AmountMinorUnits, post.PurchaseAt, 1); err != nil {
 		return nil, err
 	}

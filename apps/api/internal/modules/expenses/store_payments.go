@@ -343,6 +343,9 @@ func (s *PostgresStore) createFinancePaymentTx(ctx context.Context, tx *sql.Tx, 
 	if _, err := s.snapshotRecordValuationsTx(ctx, tx, orgID, "payment", insertedID, input.AmountMinorUnits, input.PaidAt.UTC(), 1); err != nil {
 		return uuid.Nil, err
 	}
+	if err := postLedgerPaymentTx(ctx, tx, orgID, insertedID); err != nil {
+		return uuid.Nil, err
+	}
 	if err := emitPaymentCreatedOutboxTx(ctx, tx, orgID, Payment{
 		ID:                insertedID.String(),
 		EnteredAmount:     input.EnteredAmount,
@@ -483,6 +486,9 @@ func (s *PostgresStore) voidFinancePaymentTx(ctx context.Context, tx *sql.Tx, or
 		VoidedBySubject: sql.NullString{String: actor, Valid: true},
 		VoidReason:      sql.NullString{String: reason, Valid: true},
 	}); err != nil {
+		return err
+	}
+	if err := postLedgerPaymentReversalTx(ctx, tx, orgID, paymentID); err != nil {
 		return err
 	}
 	refunded, err := paymentRefundedEvent(orgID, paymentID.String(), paymentID.String(), amountMinor)
