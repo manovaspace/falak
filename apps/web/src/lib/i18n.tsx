@@ -1985,8 +1985,6 @@ export const messages = {
     expenseFileType: "Only JPEG, PNG or PDF files are accepted.",
     expenseAttached:
       "Expense photo attached successfully. Tap photo to inspect details.",
-    expenseOcrNotice:
-      "In an upcoming release, intelligent OCR will automatically extract totals, items, and metadata directly from this expense image.",
     expenseCategoryHint: "Select the category that best matches this expense:",
     setDetails: "Details",
     setUsage: "Quantity & reason",
