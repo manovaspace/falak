@@ -53,7 +53,7 @@ Users by role (from `AGENTS.md`, `gh issue view 527`, and owner answers 2026-12-
 4. **Resolve or dismiss (`POST /api/v1/discrepancies/:id/resolve` / `dismiss`):**
    - When `status === "open"` and `can('discrepancies.resolve')` (`"resolve"` / `"dismiss"` in `allowed_actions`), user opens the resolve/dismiss flow inside the same `full` `Sheet`.
    - Select resolution from the fixed list: `corrected`, `explained`, `written off` (`written_off`), `dismissed`.
-   - Enter note (`resolution_note` / `dismiss_reason`): **required** for `written off` and `dismissed`; optional for `corrected` and `explained`.
+   - Enter note (`resolution_note` / `dismiss_reason`): **required** for `written off` and `dismissed`, and for `explained` on a `quantity_short`, `quantity_over` or `price_variance` (accepting a variance is a decision); optional for `corrected` and for `explained` on the other kinds.
    - Confirm submission (footer: `common.cancel` first, primary/destructive confirm action last).
    - After saving, the detail sheet **stays on the item** showing the saved final state, an inline `"Resolved"` (or dismissed) confirmation notice, and a `"Next"` button (`discrepancies.nextAction`) to advance directly to the next open discrepancy in the filtered list.
 
@@ -89,7 +89,7 @@ Field visibility uses the IAM design states: `hidden`, `half-hidden`, `read-only
 | History | `discrepancies.history` | System-set | `discrepancies.read` within site scope | `read-only` (logs open, assignee changes, due-date changes, resolution/dismissal) |
 | Source refs (`DescribeMany`) | `discrepancies.sourceRefs` | System-set | Evaluated per ref by `Describer` (`Accessible`, `Label`, `Amount`) | `read-only` clickable link when `Summary.Accessible === true`; `half-hidden` (generic label, amount omitted, non-navigable) when `Accessible === false` |
 | Resolution kind | `discrepancies.resolutionKind` | Required on resolve/dismiss | `discrepancies.resolve` within site scope | Fixed list (`corrected`, `explained`, `written off`, `dismissed`); `hidden` without `discrepancies.resolve` while `open`; `editable` inside resolve/dismiss form when `open`; `read-only` once final |
-| Resolution note / Dismiss reason | `discrepancies.resolutionNote` / `.dismissReason` | Required for `written off` and `dismissed`; optional for `corrected` and `explained` | `discrepancies.resolve` within site scope | `hidden` without `discrepancies.resolve` while `open`; `editable` inside resolve/dismiss form; `read-only` once `resolved` or `dismissed` |
+| Resolution note / Dismiss reason | `discrepancies.resolutionNote` / `.dismissReason` | Required for `written off` and `dismissed`, and for `explained` on `quantity_short`, `quantity_over` and `price_variance`; optional for `corrected` and for `explained` on other kinds | `discrepancies.resolve` within site scope | `hidden` without `discrepancies.resolve` while `open`; `editable` inside resolve/dismiss form; `read-only` once `resolved` or `dismissed` |
 | Resulting refs (`DescribeMany`) | `discrepancies.resultingRefs` | System-set | `discrepancies.read` + `Describer` access check | `hidden` while `open`; `read-only` clickable link when `Accessible === true` or `half-hidden` when `Accessible === false` |
 | Resolved by / Resolved at | `discrepancies.resolvedMeta` | System-set | `discrepancies.read` | `hidden` while `open`; `read-only` once `resolved` or `dismissed` |
 
@@ -166,7 +166,7 @@ AppShell
 
 - **Workspace route & default query (Decisions 9, 10):** Inbox lives at `/discrepancies` and opens on `status=open` sorted oldest first (`detected_at` ascending).
 - **Discrepancy record & 9 kinds (Money §15; #527):** Every detected mismatch creates one discrepancy (`quantity_short`, `quantity_over`, `price_variance`, `unbilled_receive`, `cash_over_short`, `settlement_mismatch`, `reconciliation_difference`, `cheque_bounced`, `asset_count_difference`) with `open -> resolved | dismissed` terminal states; records are never deleted.
-- **Fixed resolution list & required notes (Decision 14):** Resolutions come from the fixed list (`corrected`, `explained`, `written off`, `dismissed`). A note is required for `written off` and `dismissed`.
+- **Fixed resolution list & required notes (Decision 14):** Resolutions come from the fixed list (`corrected`, `explained`, `written off`, `dismissed`). A note is required for `written off` and `dismissed`, and for `explained` on `quantity_short`, `quantity_over` and `price_variance` (`IsVarianceKind`). The API refuses a missing note with `400 discrepancy_resolution_note_required`.
 - **Reassignment & due-date audit trail (Decision 11):** Updating `assignee_subject` or `due_on` from the detail sheet requires `discrepancies.resolve` and writes an entry to the discrepancy's history.
 - **Tolerance & never a hard block (Money §15; #527):** Mismatches inside item/category tolerance (`WithinTolerance`) do not open a discrepancy. Open discrepancies never hard-block day closes, payments, or stock movements.
 - **Self-closing via port (Money §15; #527, #530, #531):** `CloseBySource(ref, closingRef)` automatically resolves open discrepancies when the originating module corrects the source (e.g., corrected day close or backdated missing entries explaining a reconciliation difference).
