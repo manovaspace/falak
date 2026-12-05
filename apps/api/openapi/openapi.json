@@ -9509,6 +9509,318 @@
         ],
         "type": "object"
       },
+      "ImportBatch": {
+        "properties": {
+          "account_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "created_by": {
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "idempotency_key": {
+            "type": "string"
+          },
+          "line_count": {
+            "type": "integer"
+          },
+          "lines": {
+            "description": "Present on the single-batch read only.",
+            "items": {
+              "$ref": "#/components/schemas/ImportLine"
+            },
+            "type": "array"
+          },
+          "period_end": {
+            "format": "date",
+            "type": "string"
+          },
+          "period_start": {
+            "format": "date",
+            "type": "string"
+          },
+          "scope_kind": {
+            "enum": [
+              "site",
+              "account"
+            ],
+            "type": "string"
+          },
+          "site_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "source_key": {
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "staged",
+              "reviewed"
+            ],
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "scope_kind",
+          "source_key",
+          "period_start",
+          "period_end",
+          "idempotency_key",
+          "status",
+          "line_count",
+          "created_by",
+          "created_at",
+          "updated_at"
+        ],
+        "type": "object"
+      },
+      "ImportBatchInput": {
+        "properties": {
+          "account_id": {
+            "description": "Required when scope_kind is account; absent otherwise.",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "idempotency_key": {
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/ImportLineInput"
+            },
+            "maxItems": 1000,
+            "minItems": 1,
+            "type": "array"
+          },
+          "period_end": {
+            "format": "date",
+            "type": "string"
+          },
+          "period_start": {
+            "format": "date",
+            "type": "string"
+          },
+          "scope_kind": {
+            "enum": [
+              "site",
+              "account"
+            ],
+            "type": "string"
+          },
+          "site_id": {
+            "description": "Required when scope_kind is site; absent otherwise.",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "source_key": {
+            "pattern": "^[a-z][a-z0-9_]{0,63}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "idempotency_key",
+          "scope_kind",
+          "source_key",
+          "period_start",
+          "period_end",
+          "lines"
+        ],
+        "type": "object"
+      },
+      "ImportBatchResult": {
+        "properties": {
+          "already_seen_external_ids": {
+            "description": "External ids an earlier batch already stored; not inserted again.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "batch": {
+            "$ref": "#/components/schemas/ImportBatch"
+          },
+          "created_count": {
+            "description": "Lines of this request stored as new.",
+            "type": "integer"
+          },
+          "replayed": {
+            "description": "True when the idempotency key named an existing batch.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "batch",
+          "created_count",
+          "already_seen_external_ids",
+          "replayed"
+        ],
+        "type": "object"
+      },
+      "ImportLine": {
+        "properties": {
+          "batch_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "external_id": {
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "line_no": {
+            "type": "integer"
+          },
+          "mapping_result": {
+            "additionalProperties": true,
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "matched_record_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "raw_values": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "review_state": {
+            "enum": [
+              "pending",
+              "accepted_as_draft",
+              "matched",
+              "skipped"
+            ],
+            "type": "string"
+          },
+          "reviewed_at": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reviewed_by": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "source_key": {
+            "type": "string"
+          },
+          "suggested_match": {
+            "additionalProperties": true,
+            "type": [
+              "object",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "batch_id",
+          "source_key",
+          "external_id",
+          "line_no",
+          "raw_values",
+          "mapping_result",
+          "suggested_match",
+          "review_state",
+          "created_at"
+        ],
+        "type": "object"
+      },
+      "ImportLineInput": {
+        "properties": {
+          "external_id": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          },
+          "mapping_result": {
+            "additionalProperties": true,
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "raw_values": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "suggested_match": {
+            "additionalProperties": true,
+            "type": [
+              "object",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "external_id"
+        ],
+        "type": "object"
+      },
+      "ImportLineReview": {
+        "properties": {
+          "action": {
+            "enum": [
+              "accept_as_draft",
+              "match",
+              "skip"
+            ],
+            "type": "string"
+          },
+          "matched_record_id": {
+            "description": "Required for match; not allowed otherwise.",
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "action"
+        ],
+        "type": "object"
+      },
       "InventoryBalance": {
         "properties": {
           "current_stock": {
@@ -24199,6 +24511,229 @@
           }
         },
         "summary": "Clone a system or custom role into a new custom role"
+      }
+    },
+    "/api/v1/imports/batches": {
+      "get": {
+        "operationId": "listImportBatches",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Page"
+          },
+          {
+            "$ref": "#/components/parameters/PageSize"
+          },
+          {
+            "in": "query",
+            "name": "site_id",
+            "required": false,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "items": {
+                      "items": {
+                        "$ref": "#/components/schemas/ImportBatch"
+                      },
+                      "type": "array"
+                    },
+                    "page": {
+                      "type": "integer"
+                    },
+                    "page_size": {
+                      "type": "integer"
+                    },
+                    "total": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "page",
+                    "page_size",
+                    "total"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "One page of batches without their lines."
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Codes: invalid_pagination, invalid_query"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Insufficient permission"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "List import batches in the sites the caller may read (requires imports.read)"
+      },
+      "post": {
+        "operationId": "createImportBatch",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ImportBatchInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportBatchResult"
+                }
+              }
+            },
+            "description": "The idempotency key named an existing batch (replayed true); nothing was written."
+          },
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportBatchResult"
+                }
+              }
+            },
+            "description": "New batch created."
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Codes: invalid_body, invalid_id, invalid_date, invalid_date_range"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "imports.review is required on the batch scope, or the module is disabled"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Stage an import batch with its lines (requires imports.review). Repeated external ids are reported as already seen; a repeated idempotency key returns the existing batch and writes nothing. Never posts money."
+      }
+    },
+    "/api/v1/imports/batches/{id}": {
+      "get": {
+        "operationId": "getImportBatch",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportBatch"
+                }
+              }
+            },
+            "description": "The batch and its lines in line order."
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Insufficient permission"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Batch not found"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Read one import batch with its staged lines (requires imports.read)"
+      },
+      "parameters": [
+        {
+          "in": "path",
+          "name": "id",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "type": "string"
+          }
+        }
+      ]
+    },
+    "/api/v1/imports/batches/{id}/lines/{line_id}/review": {
+      "parameters": [
+        {
+          "in": "path",
+          "name": "id",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        {
+          "in": "path",
+          "name": "line_id",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "type": "string"
+          }
+        }
+      ],
+      "post": {
+        "operationId": "reviewImportLine",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ImportLineReview"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportLine"
+                }
+              }
+            },
+            "description": "The reviewed line."
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Codes: invalid_body (unknown action, or matched_record_id given for the wrong action), invalid_id"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Insufficient permission"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Batch or line not found"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Line already reviewed"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Review one pending line - accept as draft, match to an existing record, or skip (requires imports.review). A reviewed line cannot change again. Never posts money."
       }
     },
     "/api/v1/inventory/field-config": {

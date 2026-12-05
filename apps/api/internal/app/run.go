@@ -19,6 +19,7 @@ import (
 	"github.com/manovaspace/falak/apps/api/internal/modules/entitlements"
 	"github.com/manovaspace/falak/apps/api/internal/modules/expenses"
 	"github.com/manovaspace/falak/apps/api/internal/modules/identity"
+	"github.com/manovaspace/falak/apps/api/internal/modules/imports"
 	"github.com/manovaspace/falak/apps/api/internal/modules/inventory"
 	"github.com/manovaspace/falak/apps/api/internal/modules/notifications"
 	"github.com/manovaspace/falak/apps/api/internal/modules/parties"
@@ -423,6 +424,7 @@ func Run(mode Mode) error {
 		PartyStore:            partiesStore,
 		SalesStore:            sales.NewPostgresStore(db),
 		AssetStore:            assetStore,
+		ImportStore:           imports.NewPostgresStore(db),
 		AssetCounts:           newAssetCountDiscrepancyPort(discrepancies.NewPort(discrepancyStore)),
 		SalesDiscrepancies:    newSalesDiscrepancyPort(discrepancies.NewPort(discrepancyStore)),
 		DiscrepancyStore:      discrepancyStore,

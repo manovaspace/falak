@@ -15,6 +15,7 @@ import (
 	"github.com/manovaspace/falak/apps/api/internal/modules/entitlements"
 	"github.com/manovaspace/falak/apps/api/internal/modules/expenses"
 	"github.com/manovaspace/falak/apps/api/internal/modules/identity"
+	"github.com/manovaspace/falak/apps/api/internal/modules/imports"
 	"github.com/manovaspace/falak/apps/api/internal/modules/inventory"
 	"github.com/manovaspace/falak/apps/api/internal/modules/itemlogos"
 	"github.com/manovaspace/falak/apps/api/internal/modules/launcher"
@@ -79,6 +80,8 @@ type RouteDependencies struct {
 	AssetStore assets.Store
 	// AssetCounts opens and reads the discrepancies of closed asset counts. nil leaves them unlinked.
 	AssetCounts assets.CountDiscrepancies
+	// ImportStore manages import batches and staged lines (manovaspace/falak#832). nil answers 503.
+	ImportStore imports.Store
 	// SalesDiscrepancies opens and resolves cash_over_short discrepancies for day closes.
 	SalesDiscrepancies sales.DiscrepancyWriter
 	// DiscrepancyStore manages cross-module discrepancy records and tolerances. nil answers 503.
@@ -168,6 +171,7 @@ func Register(app *fiber.App, dependencies RouteDependencies) {
 	RegisterParties(app, dependencies)
 	RegisterSales(app, dependencies)
 	RegisterAssets(app, dependencies)
+	RegisterImports(app, dependencies)
 	RegisterDiscrepancies(app, dependencies)
 	RegisterNotifications(app, dependencies)
 	RegisterReports(app, dependencies)
@@ -813,6 +817,31 @@ func RegisterAssets(app *fiber.App, dependencies RouteDependencies) {
 		bill = b
 	}
 	assets.Handler{Store: dependencies.AssetStore, Sites: sites, Parties: parties, Counts: dependencies.AssetCounts, Bill: bill, Auth: dependencies.Authenticator}.RegisterRoutes(v1)
+}
+
+// importsRoutePrefixes are the paths the imports module serves.
+var importsRoutePrefixes = []string{"/api/v1/imports"}
+
+// RegisterImports mounts the imports module under /api/v1/imports. Turning the
+// imports entitlement off answers 403 here only.
+func RegisterImports(app *fiber.App, dependencies RouteDependencies) {
+	app.Use(importsRoutePrefixes,
+		dependencies.Authenticator.Middleware(""),
+		entitlements.RequireModule(dependencies.Entitlements, entitlements.ModuleImports),
+		entitlements.RequireWritableSubscription(dependencies.Subscriptions),
+	)
+	var sites imports.SiteReader
+	if dependencies.StructureStore != nil {
+		sites = importsSitePort{port: structure.NewPort(dependencies.StructureStore, dependencies.InventoryStore)}
+	}
+	v1 := app.Group("/api/v1")
+	imports.Handler{Store: dependencies.ImportStore, Sites: sites, Auth: dependencies.Authenticator}.RegisterRoutes(v1)
+}
+
+type importsSitePort struct{ port structure.Port }
+
+func (p importsSitePort) SiteExists(ctx context.Context, id uuid.UUID) (bool, error) {
+	return p.port.SiteExists(ctx, id)
 }
 
 type assetsSitePort struct{ port structure.Port }

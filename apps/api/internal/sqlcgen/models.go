@@ -109,6 +109,39 @@ type ExpensesReconciliation struct {
 	CreatedAt           time.Time
 }
 
+type ImportsBatch struct {
+	ID             uuid.UUID
+	OrgID          uuid.UUID
+	ScopeKind      string
+	SiteID         uuid.NullUUID
+	AccountID      uuid.NullUUID
+	SourceKey      string
+	PeriodStart    time.Time
+	PeriodEnd      time.Time
+	IdempotencyKey string
+	Status         string
+	CreatedBy      string
+	CreatedAt      time.Time
+	UpdatedAt      time.Time
+}
+
+type ImportsStagedLine struct {
+	ID              uuid.UUID
+	OrgID           uuid.UUID
+	BatchID         uuid.UUID
+	SourceKey       string
+	ExternalID      string
+	LineNo          int32
+	RawValues       json.RawMessage
+	MappingResult   json.RawMessage
+	SuggestedMatch  json.RawMessage
+	ReviewState     string
+	MatchedRecordID uuid.NullUUID
+	ReviewedBy      sql.NullString
+	ReviewedAt      sql.NullTime
+	CreatedAt       time.Time
+}
+
 type InventoryOrgFieldConfig struct {
 	OrgID     uuid.UUID
 	Fields    json.RawMessage

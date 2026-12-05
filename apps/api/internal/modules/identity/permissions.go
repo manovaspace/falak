@@ -245,6 +245,10 @@ const (
 	PermAssetsCostRead      = authorization.Permission("assets.cost.read")
 	PermAssetsClassesManage = authorization.Permission("assets.classes.manage")
 	PermAssetsHistoryRead   = authorization.Permission("assets.history.read")
+	// Imports (import batches, staged lines and review). Batches stage data; accepting
+	// a line as a draft or matching it never posts money.
+	PermImportsRead   = authorization.Permission("imports.read")
+	PermImportsReview = authorization.Permission("imports.review")
 	// Core cross-module discrepancies inbox.
 	PermDiscrepanciesRead    = authorization.Permission("discrepancies.read")
 	PermDiscrepanciesResolve = authorization.Permission("discrepancies.resolve")
@@ -500,6 +504,8 @@ var adminRolePermissions = []authorization.Permission{
 	PermAssetsCostRead,
 	PermAssetsClassesManage,
 	PermAssetsHistoryRead,
+	PermImportsRead,
+	PermImportsReview,
 }
 
 // systemRoleDefs are the eight system roles seeded from code (developer is
