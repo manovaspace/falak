@@ -211,28 +211,24 @@ func (h Handler) listEntries(c fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
-	where, args, rank, err := entryFilters(c)
+	filter, err := entryListFilterFromQuery(c)
 	if err != nil {
 		return err
 	}
-	where, args = applyEntryVisibilityScope(where, args, scope)
-	sort, err := expenseSort(c.Query("sort"))
+	filter.Scope = scope
+	sortKey, err := expenseSortKey(c.Query("sort"))
 	if err != nil {
 		return err
 	}
-	order := " ORDER BY "
-	if rank != "" && sort.ranked {
-		order += rank + ","
-	}
-	order += sort.orderBy
-	total, err := h.Store.CountEntries(c.Context(), where, args)
+	filter.SortKey = sortKey
+	filter.Ranked = filter.Search != nil && expenseSorts[sortKey].ranked
+	filter.PageSize = page.PageSize
+	filter.Offset = page.Offset()
+	total, err := h.Store.CountEntries(c.Context(), filter)
 	if err != nil {
 		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to count entries")
 	}
-	items, err := h.Store.ListEntries(c.Context(), ExpenseListQuery{
-		Where: where, Args: args, Order: order,
-		PageSize: page.PageSize, Offset: page.Offset(),
-	})
+	items, err := h.Store.ListEntries(c.Context(), filter)
 	if err != nil {
 		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to list entries")
 	}
@@ -1527,145 +1523,126 @@ func decodeOptionalJSONObject(raw json.RawMessage) (map[string]any, error) {
 	return out, nil
 }
 
-func entryFilters(c fiber.Ctx) (string, []any, string, error) {
-	conditions := make([]string, 0, 10)
-	args := make([]any, 0, 10)
-	rank := ""
-	add := func(condition string, value any) {
-		args = append(args, value)
-		conditions = append(conditions, fmt.Sprintf(condition, len(args)))
-	}
-	if payrollRowsHidden(c.Context()) && listingIsNarrowed(c) {
-		conditions = append(conditions, payrollExcludedCondition)
+// entryListFilterFromQuery builds the typed entry list filter from the query
+// string. Validation runs in the order the list has always reported errors; the
+// site scope and the sort key are set by the caller.
+func entryListFilterFromQuery(c fiber.Ctx) (EntryListFilter, error) {
+	filter := EntryListFilter{
+		HidePayroll: payrollRowsHidden(c.Context()) && listingIsNarrowed(c),
 	}
 	if value := strings.TrimSpace(c.Query("q")); value != "" {
-		cond, nextArgs, searchRank, err := buildExpenseSearchFilter(value, args)
+		term, err := expenseSearchTerm(value)
 		if err != nil {
-			return "", nil, "", err
+			return EntryListFilter{}, err
 		}
-		args = nextArgs
-		conditions = append(conditions, cond)
-		rank = searchRank
+		filter.Search = &term
 	}
 	if value := strings.TrimSpace(c.Query("has_receipt")); value != "" {
 		switch strings.ToLower(value) {
 		case "true":
-			conditions = append(conditions, `EXISTS (SELECT 1 FROM expenses.attachments a WHERE a.org_id=r.org_id AND a.owner_type='entry' AND a.owner_id=r.id AND a.removed_at IS NULL AND a.kind='receipt')`)
+			hasReceipt := true
+			filter.HasReceipt = &hasReceipt
 		case "false":
-			conditions = append(conditions, `NOT EXISTS (SELECT 1 FROM expenses.attachments a WHERE a.org_id=r.org_id AND a.owner_type='entry' AND a.owner_id=r.id AND a.removed_at IS NULL AND a.kind='receipt')`)
+			hasReceipt := false
+			filter.HasReceipt = &hasReceipt
 		default:
-			return "", nil, "", apierr.New(fiber.StatusBadRequest, apierr.InvalidFilter, "has_receipt must be true or false")
+			return EntryListFilter{}, apierr.New(fiber.StatusBadRequest, apierr.InvalidFilter, "has_receipt must be true or false")
 		}
 	}
 	if value := strings.TrimSpace(c.Query("type")); value != "" {
 		switch value {
 		case EntryTypeIn, EntryTypeOut, EntryTypeTransfer, EntryTypeOpening, EntryTypeAdjustment, EntryTypeReversal:
-			add(`r.type=$%d`, value)
+			filter.EntryType = &value
 		default:
-			return "", nil, "", apierr.New(fiber.StatusBadRequest, apierr.EntryTypeNotAllowed, "invalid entry type filter")
+			return EntryListFilter{}, apierr.New(fiber.StatusBadRequest, apierr.EntryTypeNotAllowed, "invalid entry type filter")
 		}
 	}
 	if value := strings.TrimSpace(c.Query("nature")); value != "" {
 		nature := CategoryNature(value)
 		if !ValidNature(nature) {
-			return "", nil, "", apierr.New(fiber.StatusBadRequest, apierr.ExpenseCategoryInvalidNature, "invalid nature filter")
+			return EntryListFilter{}, apierr.New(fiber.StatusBadRequest, apierr.ExpenseCategoryInvalidNature, "invalid nature filter")
 		}
-		add(`c.nature=$%d`, string(nature))
+		natureValue := string(nature)
+		filter.Nature = &natureValue
 	}
 	if value := strings.TrimSpace(c.Query("payment_status")); value != "" {
-		condition, binds, err := expenseStatusCondition(value, len(args)+1)
-		if err != nil {
-			return "", nil, "", err
+		if err := validateExpenseStatus(value); err != nil {
+			return EntryListFilter{}, err
 		}
-		if binds {
-			args = append(args, value)
-		}
-		conditions = append(conditions, condition)
+		filter.PaymentStatus = &value
 	}
 	if value := strings.TrimSpace(c.Query("status")); value != "" {
 		if value == "posted" || value == "void" {
-			add(`r.record_status=$%d`, value)
+			filter.RecordStatus = &value
 		} else {
-			condition, binds, err := expenseStatusCondition(value, len(args)+1)
-			if err != nil {
-				return "", nil, "", err
+			if err := validateExpenseStatus(value); err != nil {
+				return EntryListFilter{}, err
 			}
-			if binds {
-				args = append(args, value)
-			}
-			conditions = append(conditions, condition)
+			filter.DerivedStatus = &value
 		}
 	} else {
-		conditions = append(conditions, "r.record_status='posted'")
+		filter.DefaultPosted = true
 	}
 	if value := strings.TrimSpace(c.Query("category_id")); value != "" {
 		categoryID, err := uuid.Parse(value)
 		if err != nil {
-			return "", nil, "", apierr.New(fiber.StatusBadRequest, apierr.InvalidID, "category_id must be a UUID")
+			return EntryListFilter{}, apierr.New(fiber.StatusBadRequest, apierr.InvalidID, "category_id must be a UUID")
 		}
-		add(`r.category_id=$%d`, categoryID)
+		filter.CategoryID = &categoryID
 	}
 	if accStr := firstNonEmptyQuery(c.Query("money_account_id"), c.Query("account_id")); accStr != "" {
 		accID, err := uuid.Parse(accStr)
 		if err != nil {
-			return "", nil, "", apierr.New(fiber.StatusBadRequest, apierr.InvalidFilter, "money_account_id must be a UUID")
+			return EntryListFilter{}, apierr.New(fiber.StatusBadRequest, apierr.InvalidFilter, "money_account_id must be a UUID")
 		}
-		args = append(args, accID)
-		pos := len(args)
-		conditions = append(conditions, fmt.Sprintf(
-			"(r.account_id=$%d OR r.to_money_account_id=$%d OR EXISTS (SELECT 1 FROM expenses.payment_allocations pa JOIN expenses.payments p ON p.org_id=pa.org_id AND p.id=pa.payment_id WHERE pa.org_id=r.org_id AND pa.entry_id=r.id AND p.voided_at IS NULL AND p.money_account_id=$%d))",
-			pos, pos, pos,
-		))
+		filter.MoneyAccountID = &accID
 	}
 	if cpStr := strings.TrimSpace(c.Query("counterparty_party_id")); cpStr != "" {
 		cpID, err := uuid.Parse(cpStr)
 		if err != nil {
-			return "", nil, "", apierr.New(fiber.StatusBadRequest, apierr.InvalidFilter, "counterparty_party_id must be a UUID")
+			return EntryListFilter{}, apierr.New(fiber.StatusBadRequest, apierr.InvalidFilter, "counterparty_party_id must be a UUID")
 		}
-		add(`r.counterparty_party_id=$%d`, cpID)
+		filter.CounterpartyID = &cpID
 	}
 	if provStr := strings.TrimSpace(c.Query("provider_id")); provStr != "" {
 		provID, err := uuid.Parse(provStr)
 		if err != nil {
-			return "", nil, "", apierr.New(fiber.StatusBadRequest, apierr.InvalidFilter, "provider_id must be a UUID")
+			return EntryListFilter{}, apierr.New(fiber.StatusBadRequest, apierr.InvalidFilter, "provider_id must be a UUID")
 		}
-		add(`r.provider_id=$%d`, provID)
+		filter.ProviderID = &provID
 	}
 	if personStr := strings.TrimSpace(c.Query("person_party_id")); personStr != "" {
 		personID, err := uuid.Parse(personStr)
 		if err != nil {
-			return "", nil, "", apierr.New(fiber.StatusBadRequest, apierr.InvalidFilter, "person_party_id must be a UUID")
+			return EntryListFilter{}, apierr.New(fiber.StatusBadRequest, apierr.InvalidFilter, "person_party_id must be a UUID")
 		}
-		add(`r.person_party_id=$%d`, personID)
+		filter.PersonPartyID = &personID
 	}
 	if value := strings.TrimSpace(c.Query("site_id")); value != "" {
 		siteID, err := uuid.Parse(value)
 		if err != nil {
-			return "", nil, "", apierr.New(fiber.StatusBadRequest, apierr.InvalidFilter, "site_id must be a UUID")
+			return EntryListFilter{}, apierr.New(fiber.StatusBadRequest, apierr.InvalidFilter, "site_id must be a UUID")
 		}
-		add(`r.site_id=$%d`, siteID)
+		filter.SiteID = &siteID
 	}
 	if value := strings.TrimSpace(c.Query("source_module")); value != "" {
-		add(`r.source_module=$%d`, value)
+		filter.SourceModule = &value
 	}
 	if value := strings.TrimSpace(c.Query("from")); value != "" {
 		from, err := parseFilterTime(value, false)
 		if err != nil {
-			return "", nil, "", apierr.New(fiber.StatusBadRequest, apierr.InvalidDate, "from must be YYYY-MM-DD or an ISO-8601 instant")
+			return EntryListFilter{}, apierr.New(fiber.StatusBadRequest, apierr.InvalidDate, "from must be YYYY-MM-DD or an ISO-8601 instant")
 		}
-		add(`r.purchase_at >= $%d`, from)
+		filter.From = &from
 	}
 	if value := strings.TrimSpace(c.Query("to")); value != "" {
 		to, err := parseFilterTime(value, true)
 		if err != nil {
-			return "", nil, "", apierr.New(fiber.StatusBadRequest, apierr.InvalidDate, "to must be YYYY-MM-DD or an ISO-8601 instant")
+			return EntryListFilter{}, apierr.New(fiber.StatusBadRequest, apierr.InvalidDate, "to must be YYYY-MM-DD or an ISO-8601 instant")
 		}
-		add(`r.purchase_at < $%d`, to)
+		filter.To = &to
 	}
-	if len(conditions) == 0 {
-		return "", args, rank, nil
-	}
-	return " WHERE " + strings.Join(conditions, " AND "), args, rank, nil
+	return filter, nil
 }
 
 func firstNonEmptyQuery(values ...string) string {
@@ -1691,4 +1668,14 @@ func hasNonEmptyString(p *string) bool {
 func hasJSONElements(raw json.RawMessage) bool {
 	trimmed := bytes.TrimSpace(raw)
 	return len(trimmed) > 0 && !bytes.Equal(trimmed, []byte("null")) && !bytes.Equal(trimmed, []byte("[]"))
+}
+
+// validateExpenseStatus rejects a derived status filter that is not one of the
+// four the list knows.
+func validateExpenseStatus(status string) error {
+	switch status {
+	case statusUnpaid, statusPartial, statusPaid, statusFilterOverdue:
+		return nil
+	}
+	return apierr.New(fiber.StatusBadRequest, apierr.InvalidStatus, "status must be unpaid, partial, paid, or overdue")
 }

@@ -13,17 +13,6 @@ import (
 	"github.com/manovaspace/orbit-auth/tenancy"
 )
 
-const attachmentSummaryLateral = ` LEFT JOIN LATERAL (` +
-	`SELECT COUNT(*)::int AS attachment_count,` +
-	` COALESCE(BOOL_OR(a.kind = 'receipt'), false) AS has_receipt,` +
-	` (ARRAY_AGG(a.original_filename ORDER BY a.position ASC, a.created_at ASC, a.id ASC))[1] AS first_filename,` +
-	` (ARRAY_AGG(a.media_type ORDER BY a.position ASC, a.created_at ASC, a.id ASC))[1] AS first_media_type,` +
-	` (ARRAY_AGG(a.size_bytes ORDER BY a.position ASC, a.created_at ASC, a.id ASC))[1] AS first_size_bytes,` +
-	` (ARRAY_AGG(a.object_key ORDER BY a.position ASC, a.created_at ASC, a.id ASC))[1] AS first_object_key` +
-	` FROM expenses.attachments a` +
-	` WHERE a.org_id=r.org_id AND a.owner_type='entry' AND a.owner_id=r.id AND a.removed_at IS NULL` +
-	`) att ON TRUE`
-
 func attachmentFromSQLCRow(
 	id uuid.UUID,
 	ownerType string,
