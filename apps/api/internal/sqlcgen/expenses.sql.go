@@ -2172,6 +2172,84 @@ func (q *Queries) MaxExpenseCategorySortOrder(ctx context.Context, orgID uuid.UU
 	return column_1, err
 }
 
+const moneyAccountExpenseSummary = `-- name: MoneyAccountExpenseSummary :one
+SELECT COALESCE(SUM(r.amount_minor_units), 0)::bigint AS total_minor_units,
+  COALESCE(SUM(GREATEST(r.amount_minor_units - r.payable_reduction_minor_units - pay.paid, 0)), 0)::bigint AS unpaid_minor_units,
+  (COUNT(*) FILTER (WHERE r.amount_minor_units - r.payable_reduction_minor_units - pay.paid > 0))::int AS open_count
+FROM expenses.expenses r
+LEFT JOIN LATERAL (
+  SELECT COALESCE(SUM(pa.amount_minor_units), 0) AS paid
+  FROM expenses.payment_allocations pa
+  JOIN expenses.payments p ON p.org_id=pa.org_id AND p.id=pa.payment_id
+  WHERE pa.org_id=r.org_id AND pa.entry_id=r.id AND p.voided_at IS NULL
+    AND (
+      p.cheque_id IS NULL
+      OR EXISTS (
+        SELECT 1 FROM expenses.cheques ch
+        WHERE ch.org_id = p.org_id AND ch.id = p.cheque_id
+          AND (
+            (p.direction = 'out' AND ((ch.direction = 'issued' AND ch.status IN ('delivered', 'cleared')) OR (ch.direction = 'received' AND ch.status = 'transferred')))
+            OR (p.direction = 'in' AND ch.direction = 'received' AND ch.status IN ('received', 'confirmed', 'deposited', 'cleared', 'transferred'))
+          )
+      )
+    )
+) pay ON TRUE
+WHERE r.org_id=$1 AND r.type='out' AND r.record_status='posted'
+  AND (
+    r.account_id = $2::uuid
+    OR EXISTS (
+      SELECT 1 FROM expenses.payment_allocations pa
+      JOIN expenses.payments p ON p.org_id=pa.org_id AND p.id=pa.payment_id
+      WHERE pa.org_id=r.org_id AND pa.entry_id=r.id AND p.voided_at IS NULL AND p.money_account_id=$2::uuid
+    )
+  )
+  AND (
+    NOT $3::boolean
+    OR r.site_id = ANY(string_to_array(NULLIF($4::text, ''), ',')::uuid[])
+    OR (
+      $5::boolean
+      AND r.uploader_subject = $6::text
+      AND (
+        $7::boolean
+        OR r.site_id = ANY(string_to_array(NULLIF($8::text, ''), ',')::uuid[])
+      )
+    )
+  )
+`
+
+type MoneyAccountExpenseSummaryParams struct {
+	OrgID           uuid.UUID
+	AccountID       uuid.UUID
+	RestrictSites   bool
+	AllowedSitesCsv string
+	OwnerScope      bool
+	OwnerSubject    string
+	OwnAllSites     bool
+	OwnSitesCsv     string
+}
+
+type MoneyAccountExpenseSummaryRow struct {
+	TotalMinorUnits  int64
+	UnpaidMinorUnits int64
+	OpenCount        int32
+}
+
+func (q *Queries) MoneyAccountExpenseSummary(ctx context.Context, arg MoneyAccountExpenseSummaryParams) (MoneyAccountExpenseSummaryRow, error) {
+	row := q.db.QueryRowContext(ctx, moneyAccountExpenseSummary,
+		arg.OrgID,
+		arg.AccountID,
+		arg.RestrictSites,
+		arg.AllowedSitesCsv,
+		arg.OwnerScope,
+		arg.OwnerSubject,
+		arg.OwnAllSites,
+		arg.OwnSitesCsv,
+	)
+	var i MoneyAccountExpenseSummaryRow
+	err := row.Scan(&i.TotalMinorUnits, &i.UnpaidMinorUnits, &i.OpenCount)
+	return i, err
+}
+
 const orgHasExpenseCategories = `-- name: OrgHasExpenseCategories :one
 SELECT EXISTS(SELECT 1 FROM expenses.expense_categories WHERE org_id = $1)
 `

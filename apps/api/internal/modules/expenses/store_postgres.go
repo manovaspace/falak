@@ -3051,26 +3051,27 @@ func (s *PostgresStore) MoneyAccount(ctx context.Context, id uuid.UUID) (MoneyAc
 // MoneyAccountExpenseSummary computes total posted out entries paid through or
 // assigned to id and their unpaid remainder within the caller's site scope.
 func (s *PostgresStore) MoneyAccountExpenseSummary(ctx context.Context, id uuid.UUID, sites SiteScopeFilter) (MoneyAccountExpenseSummary, error) {
-	orgID := tenancy.MustOrg(ctx)
-	where := ` WHERE r.org_id=$1 AND r.type='out' AND r.record_status='posted' AND (` +
-		`r.account_id=$2 OR EXISTS (` +
-		`SELECT 1 FROM expenses.payment_allocations pa ` +
-		`JOIN expenses.payments p ON p.org_id=pa.org_id AND p.id=pa.payment_id ` +
-		`WHERE pa.org_id=r.org_id AND pa.entry_id=r.id AND p.voided_at IS NULL AND p.money_account_id=$2))`
-	args := []any{orgID, id}
-	where, args = applyExpenseSiteScope(where, args, sites)
-
-	var summary MoneyAccountExpenseSummary
-	err := s.db.QueryRowContext(ctx, `SELECT
-		COALESCE(SUM(r.amount_minor_units), 0)::bigint,
-		COALESCE(SUM(GREATEST(r.amount_minor_units - r.payable_reduction_minor_units - COALESCE(pay.paid, 0), 0)), 0)::bigint,
-		(COUNT(*) FILTER (WHERE r.amount_minor_units - r.payable_reduction_minor_units - COALESCE(pay.paid, 0) > 0))::int
-		FROM expenses.expenses r`+expensePaidLateral+where, args...).
-		Scan(&summary.TotalMinorUnits, &summary.UnpaidMinorUnits, &summary.OpenCount)
+	restrict, allowedCSV := siteScopeQueryArgs(sites)
+	_, ownCSV := siteScopeQueryArgs(SiteScopeFilter{Restrict: true, SiteIDs: sites.OwnSiteIDs})
+	ownerScope := sites.Restrict && sites.OwnerSubject != "" && (sites.OwnAllSites || len(sites.OwnSiteIDs) > 0)
+	row, err := s.queries.MoneyAccountExpenseSummary(ctx, sqlcgen.MoneyAccountExpenseSummaryParams{
+		OrgID:           tenancy.MustOrg(ctx),
+		AccountID:       id,
+		RestrictSites:   restrict,
+		AllowedSitesCsv: allowedCSV,
+		OwnerScope:      ownerScope,
+		OwnerSubject:    sites.OwnerSubject,
+		OwnAllSites:     sites.OwnAllSites,
+		OwnSitesCsv:     ownCSV,
+	})
 	if err != nil {
 		return MoneyAccountExpenseSummary{}, err
 	}
-	return summary, nil
+	return MoneyAccountExpenseSummary{
+		TotalMinorUnits:  row.TotalMinorUnits,
+		UnpaidMinorUnits: row.UnpaidMinorUnits,
+		OpenCount:        int(row.OpenCount),
+	}, nil
 }
 
 func (s *PostgresStore) InsertMoneyAccount(ctx context.Context, input MoneyAccountInput) (MoneyAccount, error) {
