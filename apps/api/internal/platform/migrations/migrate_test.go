@@ -24,10 +24,10 @@ func TestLatestVersionIncludesCurrentModuleMigrations(t *testing.T) {
 	// links), 00095 was renumbered to 00097 (draft assets from bill lines,
 	// manovaspace/falak#624) so it sorts after 00096, which is payslip finance
 	// payments, 00098 is the payable reduction on bill lines received short (#674),
-	// 00099 is imports (#832), 00100 is people work logs and engagement rates (#545);
-	// the latest version must be the latest migration file.
-	if version != 100 {
-		t.Fatalf("latestVersion() = %d, want 100", version)
+	// 00099 is imports (#832), 00100 is people work logs and engagement rates (#545),
+	// 00101 is sales tip payouts (#547); the latest version must be the latest migration file.
+	if version != 101 {
+		t.Fatalf("latestVersion() = %d, want 101", version)
 	}
 }
 

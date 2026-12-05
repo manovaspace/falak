@@ -25,6 +25,9 @@ type Handler struct {
 	Boxes          SiteCashBoxReader
 	Finance        FinancePoster
 	Discrepancies  DiscrepancyWriter
+	TipPayouts     TipPayoutStore
+	TipFinance     TipPayoutFinance
+	TipHours       TipHoursReader
 	Auth           identity.Authenticator
 }
 
@@ -50,6 +53,15 @@ func (h Handler) RegisterRoutes(api fiber.Router) {
 	g.Put("/sites/:siteId/payment-method-accounts",
 		h.Auth.MiddlewareAnyScopedAcrossSites(siteParamScopes, identity.PermSalesChannelsManage, identity.PermSalesDayCloseFinalize),
 		h.replacePaymentMethodAccounts,
+	)
+
+	g.Get("/tips/balances",
+		h.Auth.MiddlewareAnyScopedAcrossSites(siteQueryScopes, identity.PermSalesDayCloseRead),
+		h.getTipBalances,
+	)
+	g.Post("/tips/payouts",
+		h.Auth.MiddlewareAnyScopedAcrossSites(nil, identity.PermSalesTipsPayout),
+		h.createTipPayout,
 	)
 
 	g.Get("/day-closes",

@@ -15918,6 +15918,217 @@
         ],
         "type": "object"
       },
+      "TipBalances": {
+        "properties": {
+          "persons": {
+            "items": {
+              "$ref": "#/components/schemas/TipPersonBalance"
+            },
+            "type": "array"
+          },
+          "shared_minor": {
+            "description": "Shared tips held at the site",
+            "format": "int64",
+            "minus shared payouts.": null,
+            "type": "integer"
+          },
+          "site_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "site_id",
+          "shared_minor",
+          "persons"
+        ],
+        "type": "object"
+      },
+      "TipPayout": {
+        "properties": {
+          "actor_subject": {
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "idempotency_key": {
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "cash",
+              "food"
+            ],
+            "type": "string"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/TipPayoutLine"
+            },
+            "type": "array"
+          },
+          "period": {
+            "type": "string"
+          },
+          "person_party_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "pool": {
+            "enum": [
+              "shared",
+              "person"
+            ],
+            "type": "string"
+          },
+          "site_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "split_mode": {
+            "enum": [
+              "direct",
+              "equal",
+              "hours"
+            ],
+            "type": "string"
+          },
+          "total_minor": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "site_id",
+          "pool",
+          "kind",
+          "split_mode",
+          "total_minor",
+          "idempotency_key",
+          "actor_subject",
+          "created_at",
+          "lines"
+        ],
+        "type": "object"
+      },
+      "TipPayoutInput": {
+        "properties": {
+          "idempotency_key": {
+            "maxLength": 64,
+            "minLength": 1,
+            "type": "string"
+          },
+          "kind": {
+            "default": "cash",
+            "description": "food is allowed for pool person only, at menu_value_minor.",
+            "enum": [
+              "cash",
+              "food"
+            ],
+            "type": "string"
+          },
+          "menu_value_minor": {
+            "description": "Menu value of the food",
+            "format": "int64",
+            "required for kind food.": null,
+            "type": "integer"
+          },
+          "period": {
+            "description": "YYYY-MM for an hours split; minutes come from work logs at the site.",
+            "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$",
+            "type": "string"
+          },
+          "person_party_id": {
+            "description": "Required for pool person.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "pool": {
+            "description": "person pays that person's whole balance (cash) or part of it as food; shared splits the whole shared pool among recipient_party_ids.",
+            "enum": [
+              "shared",
+              "person"
+            ],
+            "type": "string"
+          },
+          "recipient_party_ids": {
+            "description": "Required for pool shared.",
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "site_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "split_mode": {
+            "description": "Required for pool shared. Hours needs period.",
+            "enum": [
+              "equal",
+              "hours"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "site_id",
+          "pool",
+          "idempotency_key"
+        ],
+        "type": "object"
+      },
+      "TipPayoutLine": {
+        "properties": {
+          "amount_minor": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "minutes": {
+            "description": "Minutes worked in the period",
+            "for an hours split only.": null,
+            "format": "int64",
+            "type": "integer"
+          },
+          "recipient_party_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "recipient_party_id",
+          "amount_minor"
+        ],
+        "type": "object"
+      },
+      "TipPersonBalance": {
+        "properties": {
+          "amount_minor": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "party_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "party_name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "party_id",
+          "amount_minor"
+        ],
+        "type": "object"
+      },
       "TotalsGroupRow": {
         "properties": {
           "amount": {
@@ -31210,6 +31421,107 @@
           }
         },
         "summary": "Replace payment method to money account mappings for a site"
+      }
+    },
+    "/api/v1/sales/tips/balances": {
+      "get": {
+        "operationId": "getTipBalances",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "site_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TipBalances"
+                }
+              }
+            },
+            "description": "Tip balances of the site, in minor units."
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "site_id missing or invalid"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Insufficient permission or site scope"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Tip balances at a site, the shared pool and each person's held tips (requires sales.day_close.read in the site)"
+      }
+    },
+    "/api/v1/sales/tips/payouts": {
+      "post": {
+        "operationId": "createTipPayout",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TipPayoutInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TipPayout"
+                }
+              }
+            },
+            "description": "The same idempotency key was already paid; the earlier payout is returned and nothing is written again."
+          },
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TipPayout"
+                }
+              }
+            },
+            "description": "Tip payout recorded. Amounts are server-computed from the balance and are in minor units."
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Invalid pool",
+            "kind": null,
+            "period": null,
+            "recipient or amount": null,
+            "split": null
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Insufficient permission or site scope"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Idempotency key reused for a different payout"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Tip payout posting into Finance is not configured; nothing is written"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Pay held tips out of the tip box, to one person (cash, or food at menu value) or from the shared pool split equally or by hours (requires sales.tips.payout in the site)"
       }
     },
     "/api/v1/session/org": {

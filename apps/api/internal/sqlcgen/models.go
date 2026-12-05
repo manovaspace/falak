@@ -277,3 +277,29 @@ type SalesPaymentMethodAccount struct {
 	CreatedAt      time.Time
 	UpdatedAt      time.Time
 }
+
+type SalesTipPayout struct {
+	ID             uuid.UUID
+	OrgID          uuid.UUID
+	SiteID         uuid.UUID
+	Pool           string
+	PersonPartyID  uuid.NullUUID
+	Kind           string
+	SplitMode      string
+	Period         sql.NullString
+	TotalMinor     int64
+	IdempotencyKey string
+	ActorSubject   string
+	CreatedAt      time.Time
+}
+
+type SalesTipPayoutLine struct {
+	ID               uuid.UUID
+	OrgID            uuid.UUID
+	PayoutID         uuid.UUID
+	RecipientPartyID uuid.UUID
+	Minutes          sql.NullInt64
+	AmountMinor      int64
+	Position         int32
+	CreatedAt        time.Time
+}
