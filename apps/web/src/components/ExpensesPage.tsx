@@ -13,10 +13,10 @@ import {
 import { displayName } from "../lib/display-name";
 import {
   canEditEntry,
-  canOpenEntryCreate,
   canReadEntries,
   canReadEntryHistory,
   canRestoreEntryHistory,
+  canWriteEntries,
 } from "../lib/entry-rules";
 import { expenseListLabels } from "../lib/expense-list-copy";
 import { useI18n } from "../lib/i18n";
@@ -75,7 +75,8 @@ export default function ExpensesPage({
   );
   const detail = useExpenseDetail(selectedExpenseId ?? undefined);
   const selectedExpense = detail.expense ?? selectedRow;
-  const canCreate = canOpenEntryCreate(permissions);
+  // "New purchase" is an expense write; a transfer-only grant opens no purchase.
+  const canCreate = canWriteEntries(permissions);
   const canRecord = permissions.has("finance.payments.record");
   // Editing reads the fresh detail first, so it needs read as well as write.
   const canEdit =
