@@ -60,6 +60,21 @@ INSERT INTO expenses.attachments(id,org_id,owner_type,owner_id,kind,caption,obje
 VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)
 RETURNING id,owner_type,owner_id,kind,caption,object_key,original_filename,media_type,size_bytes,sha256,position,created_at,created_by_subject;
 
+-- name: UpdateAttachmentFields :one
+-- Only the fields the caller sets change. set_caption distinguishes "leave the
+-- caption" from "clear the caption" (caption NULL); kind and position keep their
+-- value when the narg is NULL. The store reads the row instead when nothing is set.
+UPDATE expenses.attachments
+SET caption = CASE WHEN sqlc.arg(set_caption)::boolean THEN sqlc.narg(caption)::text ELSE caption END,
+  kind = COALESCE(sqlc.narg(kind)::text, kind),
+  position = COALESCE(sqlc.narg(position)::integer, position)
+WHERE org_id = sqlc.arg(org_id)
+  AND owner_type = sqlc.arg(owner_type)
+  AND owner_id = sqlc.arg(owner_id)
+  AND id = sqlc.arg(id)
+  AND removed_at IS NULL
+RETURNING id,owner_type,owner_id,kind,caption,object_key,original_filename,media_type,size_bytes,sha256,position,created_at,created_by_subject;
+
 -- name: SoftRemoveAttachment :execrows
 UPDATE expenses.attachments
 SET removed_at=now(), removed_by_subject=$5

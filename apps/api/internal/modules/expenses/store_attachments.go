@@ -4,7 +4,6 @@ import (
 	"context"
 	"database/sql"
 	"errors"
-	"fmt"
 	"strings"
 
 	"github.com/google/uuid"
@@ -146,61 +145,64 @@ func (s *PostgresStore) UpdateAttachment(ctx context.Context, update AttachmentU
 	if err := lockAttachmentOwnerTx(ctx, tx, orgID, ownerType, update.OwnerID, draftOnly); err != nil {
 		return Attachment{}, err
 	}
+	att, err := updateAttachmentTx(ctx, s.queries.WithTx(tx), orgID, update)
+	if err != nil {
+		return Attachment{}, err
+	}
+	if err := tx.Commit(); err != nil {
+		return Attachment{}, err
+	}
+	return att, nil
+}
 
-	sets := make([]string, 0, 3)
-	args := []any{orgID, update.OwnerType, update.OwnerID, update.ID}
-	addSet := func(col string, val any) {
-		args = append(args, val)
-		sets = append(sets, fmt.Sprintf("%s=$%d", col, len(args)))
+// updateAttachmentTx applies the fields the update sets. When it sets none it
+// only reads the attachment, so an empty update never writes the row.
+func updateAttachmentTx(ctx context.Context, queries *sqlcgen.Queries, orgID uuid.UUID, update AttachmentUpdate) (Attachment, error) {
+	if !update.SetCaption && update.Kind == nil && update.Position == nil {
+		row, err := queries.GetAttachment(ctx, sqlcgen.GetAttachmentParams{
+			OrgID:     orgID,
+			OwnerType: update.OwnerType,
+			OwnerID:   update.OwnerID,
+			ID:        update.ID,
+		})
+		if errors.Is(err, sql.ErrNoRows) {
+			return Attachment{}, ErrAttachmentNotFound
+		}
+		if err != nil {
+			return Attachment{}, err
+		}
+		return attachmentFromSQLCRow(
+			row.ID, row.OwnerType, row.OwnerID, row.Kind, row.Caption,
+			row.ObjectKey, row.OriginalFilename, row.MediaType, row.SizeBytes,
+			row.Sha256, row.Position, sql.NullTime{Time: row.CreatedAt, Valid: true}, row.CreatedBySubject,
+		), nil
 	}
-	if update.SetCaption {
-		addSet("caption", nullString(update.Caption))
-	}
-	if update.Kind != nil {
-		addSet("kind", *update.Kind)
-	}
+
+	var position sql.NullInt32
 	if update.Position != nil {
-		addSet("position", *update.Position)
+		position = sql.NullInt32{Int32: int32(*update.Position), Valid: true}
 	}
-
-	var query string
-	if len(sets) == 0 {
-		query = `SELECT id,owner_type,owner_id,kind,caption,object_key,original_filename,media_type,size_bytes,sha256,position,created_at,created_by_subject FROM expenses.attachments WHERE org_id=$1 AND owner_type=$2 AND owner_id=$3 AND id=$4 AND removed_at IS NULL`
-	} else {
-		query = `UPDATE expenses.attachments SET ` + strings.Join(sets, ",") +
-			` WHERE org_id=$1 AND owner_type=$2 AND owner_id=$3 AND id=$4 AND removed_at IS NULL` +
-			` RETURNING id,owner_type,owner_id,kind,caption,object_key,original_filename,media_type,size_bytes,sha256,position,created_at,created_by_subject`
-	}
-
-	var (
-		att       Attachment
-		id, ownID uuid.UUID
-		caption   sql.NullString
-		sha256Val sql.NullString
-		pos       int32
-	)
-	err = tx.QueryRowContext(ctx, query, args...).Scan(
-		&id, &att.OwnerType, &ownID, &att.Kind, &caption,
-		&att.ObjectKey, &att.OriginalFilename, &att.MediaType, &att.SizeBytes,
-		&sha256Val, &pos, &att.CreatedAt, &att.CreatedBySubject,
-	)
+	row, err := queries.UpdateAttachmentFields(ctx, sqlcgen.UpdateAttachmentFieldsParams{
+		SetCaption: update.SetCaption,
+		Caption:    nullString(update.Caption),
+		Kind:       nullString(update.Kind),
+		Position:   position,
+		OrgID:      orgID,
+		OwnerType:  update.OwnerType,
+		OwnerID:    update.OwnerID,
+		ID:         update.ID,
+	})
 	if errors.Is(err, sql.ErrNoRows) {
 		return Attachment{}, ErrAttachmentNotFound
 	}
 	if err != nil {
 		return Attachment{}, err
 	}
-	att.ID = id.String()
-	att.OwnerID = ownID.String()
-	att.Caption = optionalStringPointer(caption)
-	att.SHA256 = optionalStringPointer(sha256Val)
-	att.Position = int(pos)
-	att.CreatedAt = att.CreatedAt.UTC()
-
-	if err := tx.Commit(); err != nil {
-		return Attachment{}, err
-	}
-	return att, nil
+	return attachmentFromSQLCRow(
+		row.ID, row.OwnerType, row.OwnerID, row.Kind, row.Caption,
+		row.ObjectKey, row.OriginalFilename, row.MediaType, row.SizeBytes,
+		row.Sha256, row.Position, sql.NullTime{Time: row.CreatedAt, Valid: true}, row.CreatedBySubject,
+	), nil
 }
 
 func (s *PostgresStore) RemoveAttachment(ctx context.Context, ownerType string, ownerID, attachmentID uuid.UUID, actor string, draftOnly bool) (*string, error) {
