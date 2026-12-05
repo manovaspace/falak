@@ -8,6 +8,7 @@ import type { ListEmptyState } from "../../lib/list";
 export function useExpenseEmptyStates(
   clearFilters: () => void,
   retry: () => void,
+  canWrite = false,
 ): ListEmptyState {
   const { t } = useI18n();
 
@@ -17,9 +18,15 @@ export function useExpenseEmptyStates(
         <p className="m-0 text-sm font-semibold text-foreground">
           {t("expensesNoneYet")}
         </p>
-        <p className="m-0 text-sm text-muted-foreground">
-          {t("noExpensesHint")}
-        </p>
+        {canWrite ? (
+          <p className="m-0 text-sm text-muted-foreground">
+            {t("noExpensesHint")}
+          </p>
+        ) : (
+          <p className="m-0 text-sm text-muted-foreground">
+            {t("noExpensesHintReadOnly")}
+          </p>
+        )}
       </div>
     ),
     noMatch: (
