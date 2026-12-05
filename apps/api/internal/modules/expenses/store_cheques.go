@@ -20,22 +20,6 @@ import (
 	"github.com/manovaspace/orbit-auth/tenancy"
 )
 
-const chequeSelect = `SELECT
-	ch.id::text, ch.direction, ch.purpose, ch.sayad_id, ch.serial, ch.bank_code, ch.branch,
-	ch.cheque_book_id::text, ch.money_account_id::text,
-	COALESCE(NULLIF(btrim(ma.label),''), CASE WHEN NULLIF(btrim(ma.holder_name),'') IS NOT NULL AND NULLIF(btrim(ma.bank_name),'') IS NOT NULL THEN ma.holder_name||' — '||ma.bank_name END),
-	COALESCE(ch.site_id, ma.site_id)::text,
-	ch.drawer_party_id::text, ch.payee_party_id::text,
-	ch.amount_minor_units, ch.currency, ch.issue_date::text, ch.due_date::text,
-	ch.sayad_registered_at, ch.sayad_confirmed_at,
-	ch.status, ch.status_at, ch.replaces_cheque_id::text,
-	ch.bounce_reason, ch.bounced_on::text, ch.non_payment_certificate_attachment_id::text,
-	ch.follow_up_note, ch.follow_up_on::text, ch.bank_fee_entry_id::text, ch.discrepancy_id::text,
-	ch.note, ch.extras, ch.version,
-	ch.created_by_subject, ch.created_at, ch.updated_at
-	FROM expenses.cheques ch
-	LEFT JOIN expenses.accounts ma ON ma.org_id = ch.org_id AND ma.id = ch.money_account_id`
-
 func nullTimeFromPtr(value *time.Time) sql.NullTime {
 	if value == nil || value.IsZero() {
 		return sql.NullTime{}
@@ -54,100 +38,6 @@ func chequeNullUUID(value *uuid.UUID) uuid.NullUUID {
 func isChequeSayadUniqueViolation(err error) bool {
 	var pgErr *pgconn.PgError
 	return errors.As(err, &pgErr) && pgErr.Code == "23505" && pgErr.ConstraintName == "cheques_org_sayad_id_uq"
-}
-
-func scanCheque(scanner interface{ Scan(...any) error }) (Cheque, error) {
-	var (
-		c            Cheque
-		direction    string
-		purpose      string
-		sayadID      sql.NullString
-		branch       sql.NullString
-		bookID       sql.NullString
-		accountID    sql.NullString
-		accountLabel sql.NullString
-		siteID       sql.NullString
-		drawerID     sql.NullString
-		payeeID      sql.NullString
-		issueDate    string
-		dueDate      string
-		sayadRegAt   sql.NullTime
-		sayadConfAt  sql.NullTime
-		status       string
-		replacesID   sql.NullString
-		bounceReason sql.NullString
-		bouncedOn    sql.NullString
-		certAttID    sql.NullString
-		followNote   sql.NullString
-		followOn     sql.NullString
-		bankFeeID    sql.NullString
-		discID       sql.NullString
-		note         sql.NullString
-		extrasRaw    []byte
-	)
-	if err := scanner.Scan(
-		&c.ID, &direction, &purpose, &sayadID, &c.Serial, &c.BankCode, &branch,
-		&bookID, &accountID, &accountLabel, &siteID,
-		&drawerID, &payeeID,
-		&c.AmountMinorUnits, &c.Currency, &issueDate, &dueDate,
-		&sayadRegAt, &sayadConfAt,
-		&status, &c.StatusAt, &replacesID,
-		&bounceReason, &bouncedOn, &certAttID,
-		&followNote, &followOn, &bankFeeID, &discID,
-		&note, &extrasRaw, &c.Version,
-		&c.CreatedBySubject, &c.CreatedAt, &c.UpdatedAt,
-	); err != nil {
-		return Cheque{}, err
-	}
-	c.Direction = ChequeDirection(direction)
-	c.Purpose = ChequePurpose(purpose)
-	c.Status = ChequeStatus(status)
-	c.SayadID = nullStrPtr(sayadID)
-	c.Branch = nullStrPtr(branch)
-	c.ChequeBookID = nullStrPtr(bookID)
-	c.MoneyAccountID = nullStrPtr(accountID)
-	c.MoneyAccountLabel = nullStrPtr(accountLabel)
-	c.SiteID = nullStrPtr(siteID)
-	c.DrawerPartyID = nullStrPtr(drawerID)
-	c.PayeePartyID = nullStrPtr(payeeID)
-	c.IssueDate = normalizePostgresDate(issueDate)
-	c.DueDate = normalizePostgresDate(dueDate)
-	if sayadRegAt.Valid {
-		t := sayadRegAt.Time.UTC()
-		c.SayadRegisteredAt = &t
-	}
-	if sayadConfAt.Valid {
-		t := sayadConfAt.Time.UTC()
-		c.SayadConfirmedAt = &t
-	}
-	c.StatusAt = c.StatusAt.UTC()
-	c.CreatedAt = c.CreatedAt.UTC()
-	c.UpdatedAt = c.UpdatedAt.UTC()
-	c.ReplacesChequeID = nullStrPtr(replacesID)
-	c.BounceReason = nullStrPtr(bounceReason)
-	if bouncedOn.Valid && strings.TrimSpace(bouncedOn.String) != "" {
-		d := normalizePostgresDate(bouncedOn.String)
-		c.BouncedOn = &d
-	}
-	c.NonPaymentCertificateAttachmentID = nullStrPtr(certAttID)
-	c.FollowUpNote = nullStrPtr(followNote)
-	if followOn.Valid && strings.TrimSpace(followOn.String) != "" {
-		d := normalizePostgresDate(followOn.String)
-		c.FollowUpOn = &d
-	}
-	c.BankFeeEntryID = nullStrPtr(bankFeeID)
-	c.DiscrepancyID = nullStrPtr(discID)
-	c.Note = nullStrPtr(note)
-	c.Extras = map[string]any{}
-	if len(extrasRaw) > 0 {
-		if err := json.Unmarshal(extrasRaw, &c.Extras); err != nil {
-			return Cheque{}, err
-		}
-		if c.Extras == nil {
-			c.Extras = map[string]any{}
-		}
-	}
-	return c, nil
 }
 
 func normalizePostgresDate(raw string) string {
@@ -491,8 +381,8 @@ func (s *PostgresStore) enrichChequeAttachments(ctx context.Context, items []Che
 }
 
 // chequeFromByIDRow maps the sqlc GetChequeByID row onto Cheque. ListPaymentCheques
-// selects the same columns, so its rows convert to this row type. It mirrors
-// scanCheque, which still serves the calendar and reminder queries.
+// selects the same columns, so its rows convert to this row type. The calendar and
+// reminder queries share this row type too.
 func chequeFromByIDRow(r sqlcgen.GetChequeByIDRow) (Cheque, error) {
 	c := Cheque{
 		ID:                                r.ID.String(),
@@ -582,22 +472,6 @@ func (s *PostgresStore) GetCheque(ctx context.Context, id uuid.UUID) (Cheque, er
 		return Cheque{}, err
 	}
 	return items[0], nil
-}
-
-func appendChequeSiteScope(conditions []string, args []any, siteID *uuid.UUID, scope SiteScopeFilter) ([]string, []any) {
-	if siteID != nil {
-		args = append(args, *siteID)
-		conditions = append(conditions, "COALESCE(ch.site_id, ma.site_id) = $"+strconv.Itoa(len(args)))
-	}
-	if scope.Restrict {
-		siteIDs := scope.SiteIDs
-		if siteIDs == nil {
-			siteIDs = []uuid.UUID{}
-		}
-		args = append(args, siteIDs)
-		conditions = append(conditions, "COALESCE(ch.site_id, ma.site_id) = ANY($"+strconv.Itoa(len(args))+"::uuid[])")
-	}
-	return conditions, args
 }
 
 // optionalTextArg maps an optional text-like filter to a nullable argument; nil
@@ -1501,33 +1375,6 @@ func (s *PostgresStore) ListChequeEvents(ctx context.Context, chequeID uuid.UUID
 	return items, nil
 }
 
-func (s *PostgresStore) queryChequesWithEnrich(ctx context.Context, where string, args []any) ([]Cheque, error) {
-	rows, err := s.db.QueryContext(ctx, chequeSelect+where+` ORDER BY ch.due_date ASC, ch.created_at ASC, ch.id ASC`, args...)
-	if err != nil {
-		return nil, err
-	}
-	defer func() { _ = rows.Close() }()
-
-	items := make([]Cheque, 0)
-	for rows.Next() {
-		ch, err := scanCheque(rows)
-		if err != nil {
-			return nil, err
-		}
-		items = append(items, ch)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := s.enrichChequeParties(ctx, items); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 // ListChequesForCalendar loads the starting account balance, prior delivered
 // issued cheques, and payment cheques within [From, To] for GET /cheques/calendar.
 func (s *PostgresStore) ListChequesForCalendar(ctx context.Context, filter ChequeCalendarFilter) (ChequeCalendarData, error) {
@@ -1644,20 +1491,50 @@ func (s *PostgresStore) ListChequesForCalendar(ctx context.Context, filter Chequ
 	}, nil
 }
 
+// reminderSiteArgs maps the optional site filter onto the arguments the reminder
+// queries read: a flag and id for the single-site filter, and a flag and CSV for
+// the site restriction.
+type reminderSiteArgs struct {
+	filterSite bool
+	siteID     uuid.UUID
+	restrict   bool
+	siteIDsCSV string
+}
+
+func reminderSiteArgsFrom(siteID *uuid.UUID, scope SiteScopeFilter) reminderSiteArgs {
+	args := reminderSiteArgs{restrict: scope.Restrict, siteIDsCSV: uuidsCSV(scope.SiteIDs)}
+	if siteID != nil {
+		args.filterSite = true
+		args.siteID = *siteID
+	}
+	return args
+}
+
 // ListChequeReminderCandidates loads payment-cheque reminder inputs within site scope.
 func (s *PostgresStore) ListChequeReminderCandidates(ctx context.Context, filter ChequeRemindersFilter) (ChequeRemindersData, error) {
 	orgID := tenancy.MustOrg(ctx)
+	sites := reminderSiteArgsFrom(filter.SiteID, filter.SiteScope)
 
-	shortConds, shortArgs := appendChequeSiteScope([]string{
-		"ch.org_id = $1",
-		"ch.purpose = 'payment'",
-		"ch.direction = 'issued'",
-		"ch.status = 'delivered'",
-		"ch.money_account_id IS NOT NULL",
-		"ch.due_date <= $2::date",
-	}, []any{orgID, filter.DueWindowEndTehran}, filter.SiteID, filter.SiteScope)
-	shortCandidates, err := s.queryChequesWithEnrich(ctx, " WHERE "+strings.Join(shortConds, " AND "), shortArgs)
+	shortRows, err := s.queries.ListShortBalanceChequeCandidates(ctx, sqlcgen.ListShortBalanceChequeCandidatesParams{
+		OrgID:         orgID,
+		DueTo:         filter.DueWindowEndTehran,
+		FilterSite:    sites.filterSite,
+		SiteID:        sites.siteID,
+		RestrictSites: sites.restrict,
+		SiteIdsCsv:    sites.siteIDsCSV,
+	})
 	if err != nil {
+		return ChequeRemindersData{}, err
+	}
+	shortCandidates := make([]Cheque, 0, len(shortRows))
+	for _, row := range shortRows {
+		ch, err := chequeFromByIDRow(sqlcgen.GetChequeByIDRow(row))
+		if err != nil {
+			return ChequeRemindersData{}, err
+		}
+		shortCandidates = append(shortCandidates, ch)
+	}
+	if err := s.enrichChequeParties(ctx, shortCandidates); err != nil {
 		return ChequeRemindersData{}, err
 	}
 
@@ -1704,27 +1581,48 @@ func (s *PostgresStore) ListChequeReminderCandidates(ctx context.Context, filter
 		}
 	}
 
-	dueTodayConds, dueTodayArgs := appendChequeSiteScope([]string{
-		"ch.org_id = $1",
-		"ch.purpose = 'payment'",
-		"ch.direction = 'received'",
-		"ch.status IN ('received', 'confirmed')",
-		"ch.due_date = $2::date",
-	}, []any{orgID, filter.TodayTehran}, filter.SiteID, filter.SiteScope)
-	receivedDueToday, err := s.queryChequesWithEnrich(ctx, " WHERE "+strings.Join(dueTodayConds, " AND "), dueTodayArgs)
+	dueTodayRows, err := s.queries.ListReceivedDueTodayCheques(ctx, sqlcgen.ListReceivedDueTodayChequesParams{
+		OrgID:         orgID,
+		DueOn:         filter.TodayTehran,
+		FilterSite:    sites.filterSite,
+		SiteID:        sites.siteID,
+		RestrictSites: sites.restrict,
+		SiteIdsCsv:    sites.siteIDsCSV,
+	})
 	if err != nil {
 		return ChequeRemindersData{}, err
 	}
+	receivedDueToday := make([]Cheque, 0, len(dueTodayRows))
+	for _, row := range dueTodayRows {
+		ch, err := chequeFromByIDRow(sqlcgen.GetChequeByIDRow(row))
+		if err != nil {
+			return ChequeRemindersData{}, err
+		}
+		receivedDueToday = append(receivedDueToday, ch)
+	}
+	if err := s.enrichChequeParties(ctx, receivedDueToday); err != nil {
+		return ChequeRemindersData{}, err
+	}
 
-	sayadConds, sayadArgs := appendChequeSiteScope([]string{
-		"ch.org_id = $1",
-		"ch.purpose = 'payment'",
-		"ch.direction = 'issued'",
-		"ch.status = 'delivered'",
-		"(ch.sayad_id IS NULL OR ch.sayad_registered_at IS NULL)",
-	}, []any{orgID}, filter.SiteID, filter.SiteScope)
-	unregisteredSayad, err := s.queryChequesWithEnrich(ctx, " WHERE "+strings.Join(sayadConds, " AND "), sayadArgs)
+	sayadRows, err := s.queries.ListUnregisteredSayadCheques(ctx, sqlcgen.ListUnregisteredSayadChequesParams{
+		OrgID:         orgID,
+		FilterSite:    sites.filterSite,
+		SiteID:        sites.siteID,
+		RestrictSites: sites.restrict,
+		SiteIdsCsv:    sites.siteIDsCSV,
+	})
 	if err != nil {
+		return ChequeRemindersData{}, err
+	}
+	unregisteredSayad := make([]Cheque, 0, len(sayadRows))
+	for _, row := range sayadRows {
+		ch, err := chequeFromByIDRow(sqlcgen.GetChequeByIDRow(row))
+		if err != nil {
+			return ChequeRemindersData{}, err
+		}
+		unregisteredSayad = append(unregisteredSayad, ch)
+	}
+	if err := s.enrichChequeParties(ctx, unregisteredSayad); err != nil {
 		return ChequeRemindersData{}, err
 	}
 

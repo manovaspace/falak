@@ -368,6 +368,31 @@ func TestChequeCalendarAndRemindersSiteScopeAndCrossOrgIsolation(t *testing.T) {
 	requireAPIError(t, h.reqWithToken(t, h.orgBAdminToken, http.MethodGet, "/api/v1/cheques/calendar?site_id="+h.siteA.String(), ""), http.StatusNotFound, apierr.SiteNotFound)
 	requireAPIError(t, h.reqWithToken(t, h.orgBAdminToken, http.MethodGet, "/api/v1/cheques/reminders?site_id="+h.siteA.String(), ""), http.StatusNotFound, apierr.SiteNotFound)
 
+	// Store contract for the reminder lists: an unrestricted org scope sees the
+	// seeded candidates, and a restricted scope with no sites reads nothing.
+	storeCtx := tenancy.WithOrg(context.Background(), testutil.OrgID)
+	orgReminders, err := h.store.ListChequeReminderCandidates(storeCtx, ChequeRemindersFilter{
+		TodayTehran:        today,
+		DueWindowEndTehran: today,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(orgReminders.ShortBalanceCandidates) < 3 {
+		t.Fatalf("org-scope short balance candidates = %d, want at least the 3 seeded cheques", len(orgReminders.ShortBalanceCandidates))
+	}
+	noSiteReminders, err := h.store.ListChequeReminderCandidates(storeCtx, ChequeRemindersFilter{
+		TodayTehran:        today,
+		DueWindowEndTehran: today,
+		SiteScope:          SiteScopeFilter{Restrict: true},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(noSiteReminders.ShortBalanceCandidates) != 0 || len(noSiteReminders.ReceivedDueTodayUndeposited) != 0 || len(noSiteReminders.DeliveredUnregisteredSayad) != 0 {
+		t.Fatalf("restricted scope with no sites must read nothing, got %+v", noSiteReminders)
+	}
+
 	_ = chSiteB
 	_ = identity.PermFinanceChequesRead
 }
