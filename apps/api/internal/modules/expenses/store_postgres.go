@@ -1131,11 +1131,8 @@ func (s *PostgresStore) applyExpenseUpdate(ctx context.Context, tx *sql.Tx, orgI
 	if err != nil {
 		return false, mapRecorderError(err)
 	}
-	var paidMinor string
-	if err := tx.QueryRowContext(ctx, `SELECT COALESCE(SUM(pa.amount_minor_units),0)::text
-		FROM expenses.payment_allocations pa
-		JOIN expenses.payments p ON p.org_id=pa.org_id AND p.id=pa.payment_id
-		WHERE pa.org_id=$1 AND pa.entry_id=$2 AND p.voided_at IS NULL`, orgID, update.ID).Scan(&paidMinor); err != nil {
+	paidMinor, err := sqlcgen.New(tx).SumActiveAllocationsForEntry(ctx, sqlcgen.SumActiveAllocationsForEntryParams{OrgID: orgID, EntryID: update.ID})
+	if err != nil {
 		return false, err
 	}
 	if err := checkTotalCoversPaid(update.AmountMinorUnits, paidMinor); err != nil {
@@ -1252,13 +1249,14 @@ func (s *PostgresStore) voidRecordTx(ctx context.Context, tx *sql.Tx, orgID uuid
 	if _, err := expenseRecorder.Lock(ctx, tx, orgID, input.ID, input.ExpectedVersion); err != nil {
 		return mapRecorderError(err)
 	}
-	var entryType, sourceModule string
-	if err := tx.QueryRowContext(ctx, `SELECT type, COALESCE(source_module, '') FROM expenses.expenses WHERE org_id=$1 AND id=$2`, orgID, input.ID).Scan(&entryType, &sourceModule); err != nil {
+	loaded, err := sqlcgen.New(tx).LoadExpenseTypeAndSource(ctx, sqlcgen.LoadExpenseTypeAndSourceParams{OrgID: orgID, ID: input.ID})
+	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return ErrExpenseNotFound
 		}
 		return err
 	}
+	entryType, sourceModule := loaded.Type, loaded.SourceModule
 	if !input.FromPayslip && isPayrollSourceModule(sourceModule) {
 		return ErrPayrollEntryManaged
 	}
@@ -1272,12 +1270,8 @@ func (s *PostgresStore) voidRecordTx(ctx context.Context, tx *sql.Tx, orgID uuid
 	if err := s.isPeriodClosed(ctx, orgID, beforeState.OccurredAt); err != nil {
 		return err
 	}
-	var activePayments int
-	if err := tx.QueryRowContext(ctx, `SELECT count(*)
-		FROM expenses.payment_allocations pa
-		JOIN expenses.payments p ON p.org_id=pa.org_id AND p.id=pa.payment_id
-		WHERE pa.org_id=$1 AND pa.entry_id=$2 AND p.voided_at IS NULL`,
-		orgID, input.ID).Scan(&activePayments); err != nil {
+	activePayments, err := sqlcgen.New(tx).CountActiveAllocationsForEntry(ctx, sqlcgen.CountActiveAllocationsForEntryParams{OrgID: orgID, EntryID: input.ID})
+	if err != nil {
 		return err
 	}
 	if activePayments > 0 {
@@ -1305,8 +1299,12 @@ func (s *PostgresStore) voidRecordTx(ctx context.Context, tx *sql.Tx, orgID uuid
 	if err != nil {
 		return mapRecorderError(err)
 	}
-	if _, err := tx.ExecContext(ctx, `UPDATE expenses.expenses SET record_status='void',voided_at=now(),voided_by_subject=$3,void_reason=$4,updated_at=now() WHERE org_id=$1 AND id=$2 AND record_status='posted'`,
-		orgID, input.ID, input.Actor, nullableText(input.Reason)); err != nil {
+	if err := sqlcgen.New(tx).VoidPostedExpense(ctx, sqlcgen.VoidPostedExpenseParams{
+		OrgID:           orgID,
+		ID:              input.ID,
+		VoidedBySubject: sql.NullString{String: input.Actor, Valid: true},
+		VoidReason:      nullableText(input.Reason),
+	}); err != nil {
 		return err
 	}
 	if err := s.repostTx(ctx, tx, LedgerRepostEvent{
@@ -1477,17 +1475,18 @@ func (s *PostgresStore) RecordPayment(ctx context.Context, in PaymentRecord) (Pa
 	}
 	defer func() { _ = tx.Rollback() }()
 
-	var totalMinor string
-	var expenseSiteID uuid.NullUUID
-	var expenseAccountID uuid.NullUUID
-	var expenseCounterpartyID uuid.NullUUID
-	var recordStatus string
-	if err := tx.QueryRowContext(ctx, `SELECT amount_minor_units::text, site_id, account_id, counterparty_party_id, record_status FROM expenses.expenses WHERE org_id=$1 AND id=$2 AND type='out' FOR UPDATE`, orgID, in.ExpenseID).Scan(&totalMinor, &expenseSiteID, &expenseAccountID, &expenseCounterpartyID, &recordStatus); err != nil {
+	expenseUUID, err := uuid.Parse(in.ExpenseID)
+	if err != nil {
+		return Payment{}, errInvalidExpenseID
+	}
+	locked, err := sqlcgen.New(tx).LockOutExpenseForPayment(ctx, sqlcgen.LockOutExpenseForPaymentParams{OrgID: orgID, ID: expenseUUID})
+	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return Payment{}, ErrExpenseNotFound
 		}
 		return Payment{}, err
 	}
+	totalMinor, expenseSiteID, expenseAccountID, expenseCounterpartyID, recordStatus := locked.AmountMinorUnits, locked.SiteID, locked.AccountID, locked.CounterpartyPartyID, locked.RecordStatus
 	if recordStatus == "draft" {
 		return Payment{}, ErrExpenseNotFound
 	}
@@ -1504,11 +1503,8 @@ func (s *PostgresStore) RecordPayment(ctx context.Context, in PaymentRecord) (Pa
 	if in.SiteID == nil && expenseSiteID.Valid {
 		paymentSiteID = expenseSiteID
 	}
-	var paidMinor string
-	if err := tx.QueryRowContext(ctx, `SELECT COALESCE(SUM(pa.amount_minor_units),0)::text
-		FROM expenses.payment_allocations pa
-		JOIN expenses.payments p ON p.org_id=pa.org_id AND p.id=pa.payment_id
-		WHERE pa.org_id=$1 AND pa.entry_id=$2 AND p.voided_at IS NULL`, orgID, in.ExpenseID).Scan(&paidMinor); err != nil {
+	paidMinor, err := sqlcgen.New(tx).SumActiveAllocationsForEntry(ctx, sqlcgen.SumActiveAllocationsForEntryParams{OrgID: orgID, EntryID: expenseUUID})
+	if err != nil {
 		return Payment{}, err
 	}
 	var overpayment *OverpaymentError
@@ -1579,10 +1575,6 @@ VALUES($1,$2,'out',$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) ON CONFLICT (org_id
 	}
 	// The payment is not part of the editable snapshot, so the snapshot is
 	// unchanged; the revision records the payment in its details and bumps the version.
-	expenseUUID, err := uuid.Parse(in.ExpenseID)
-	if err != nil {
-		return Payment{}, errInvalidExpenseID
-	}
 	snapshot, err := expenseSnapshotTx(ctx, tx, orgID, expenseUUID)
 	if err != nil {
 		return Payment{}, err
@@ -1759,15 +1751,15 @@ func (s *PostgresStore) VoidPayment(ctx context.Context, expenseID, paymentID, a
 		return Payment{}, err
 	}
 	defer func() { _ = tx.Rollback() }()
-	var lockedVersion int
-	var recordStatus string
-	if err := tx.QueryRowContext(ctx, `SELECT version, record_status FROM expenses.expenses WHERE org_id=$1 AND id=$2 AND type='out' FOR UPDATE`, orgID, expenseUUID).Scan(&lockedVersion, &recordStatus); err != nil {
+	locked, err := sqlcgen.New(tx).LockOutExpenseRecordStatusForUpdate(ctx, sqlcgen.LockOutExpenseRecordStatusForUpdateParams{OrgID: orgID, ID: expenseUUID})
+	if err != nil {
 		// A payment on a missing expense reads as a missing payment, as it always has.
 		if errors.Is(err, sql.ErrNoRows) {
 			return Payment{}, ErrPaymentNotFound
 		}
 		return Payment{}, err
 	}
+	recordStatus := locked
 	if recordStatus == "draft" {
 		return Payment{}, ErrPaymentNotFound
 	}
