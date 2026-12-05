@@ -127,7 +127,7 @@ func (q *Queries) ListActivePettyCashByHolder(ctx context.Context, arg ListActiv
 }
 
 const listOpenOutDraftsByUploader = `-- name: ListOpenOutDraftsByUploader :many
-SELECT id, title, site_id, entered_amount::text AS entered_amount, updated_at
+SELECT id, title, site_id, COALESCE(entered_amount::text, '')::text AS entered_amount, updated_at
 FROM expenses.expenses
 WHERE org_id = $1
   AND record_status = 'draft'
