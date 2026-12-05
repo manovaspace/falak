@@ -3090,6 +3090,102 @@ export type AssetAcquisition = 'purchase' | 'opening' | 'owner_contribution' | '
 
 export type AssetDisposalKind = 'sale' | 'scrap' | 'donation' | 'return_to_supplier' | 'write_off';
 
+export type ImportBatchInput = {
+    idempotency_key: string;
+    scope_kind: 'site' | 'account';
+    /**
+     * Required when scope_kind is site; absent otherwise.
+     */
+    site_id?: string | null;
+    /**
+     * Required when scope_kind is account; absent otherwise.
+     */
+    account_id?: string | null;
+    source_key: string;
+    period_start: string;
+    period_end: string;
+    lines: Array<ImportLineInput>;
+};
+
+export type ImportLineInput = {
+    external_id: string;
+    raw_values?: {
+        [key: string]: unknown;
+    };
+    mapping_result?: {
+        [key: string]: unknown;
+    } | null;
+    suggested_match?: {
+        [key: string]: unknown;
+    } | null;
+};
+
+export type ImportBatchResult = {
+    batch: ImportBatch;
+    /**
+     * Lines of this request stored as new.
+     */
+    created_count: number;
+    /**
+     * External ids an earlier batch already stored; not inserted again.
+     */
+    already_seen_external_ids: Array<string>;
+    /**
+     * True when the idempotency key named an existing batch.
+     */
+    replayed: boolean;
+};
+
+export type ImportBatch = {
+    id: string;
+    scope_kind: 'site' | 'account';
+    site_id?: string | null;
+    account_id?: string | null;
+    source_key: string;
+    period_start: string;
+    period_end: string;
+    idempotency_key: string;
+    status: 'staged' | 'reviewed';
+    line_count: number;
+    created_by: string;
+    created_at: string;
+    updated_at: string;
+    /**
+     * Present on the single-batch read only.
+     */
+    lines?: Array<ImportLine>;
+};
+
+export type ImportLine = {
+    id: string;
+    batch_id: string;
+    source_key: string;
+    external_id: string;
+    line_no: number;
+    raw_values: {
+        [key: string]: unknown;
+    };
+    mapping_result: {
+        [key: string]: unknown;
+    } | null;
+    suggested_match: {
+        [key: string]: unknown;
+    } | null;
+    review_state: 'pending' | 'accepted_as_draft' | 'matched' | 'skipped';
+    matched_record_id?: string | null;
+    reviewed_by?: string | null;
+    reviewed_at?: string | null;
+    created_at: string;
+};
+
+export type ImportLineReview = {
+    action: 'accept_as_draft' | 'match' | 'skip';
+    /**
+     * Required for match; not allowed otherwise.
+     */
+    matched_record_id?: string;
+};
+
 export type AssetClass = {
     id: string;
     name: string;
@@ -15390,6 +15486,170 @@ export type ListSalesPaymentMethodsResponses = {
 };
 
 export type ListSalesPaymentMethodsResponse = ListSalesPaymentMethodsResponses[keyof ListSalesPaymentMethodsResponses];
+
+export type ListImportBatchesData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * One-based page number; defaults to 1.
+         */
+        page?: number;
+        /**
+         * Page size; defaults to 50 and is capped at 100.
+         */
+        page_size?: number;
+        site_id?: string;
+    };
+    url: '/api/v1/imports/batches';
+};
+
+export type ListImportBatchesErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type ListImportBatchesError = ListImportBatchesErrors[keyof ListImportBatchesErrors];
+
+export type ListImportBatchesResponses = {
+    /**
+     * One page of batches without their lines.
+     */
+    200: {
+        items: Array<ImportBatch>;
+        page: number;
+        page_size: number;
+        total: number;
+    };
+};
+
+export type ListImportBatchesResponse = ListImportBatchesResponses[keyof ListImportBatchesResponses];
+
+export type CreateImportBatchData = {
+    body: ImportBatchInput;
+    path?: never;
+    query?: never;
+    url: '/api/v1/imports/batches';
+};
+
+export type CreateImportBatchErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type CreateImportBatchError = CreateImportBatchErrors[keyof CreateImportBatchErrors];
+
+export type CreateImportBatchResponses = {
+    /**
+     * The idempotency key named an existing batch (replayed true); nothing was written.
+     */
+    200: ImportBatchResult;
+    /**
+     * New batch created.
+     */
+    201: ImportBatchResult;
+};
+
+export type CreateImportBatchResponse = CreateImportBatchResponses[keyof CreateImportBatchResponses];
+
+export type GetImportBatchData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/imports/batches/{id}';
+};
+
+export type GetImportBatchErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type GetImportBatchError = GetImportBatchErrors[keyof GetImportBatchErrors];
+
+export type GetImportBatchResponses = {
+    /**
+     * The batch and its lines in line order.
+     */
+    200: ImportBatch;
+};
+
+export type GetImportBatchResponse = GetImportBatchResponses[keyof GetImportBatchResponses];
+
+export type ReviewImportLineData = {
+    body: ImportLineReview;
+    path: {
+        id: string;
+        line_id: string;
+    };
+    query?: never;
+    url: '/api/v1/imports/batches/{id}/lines/{line_id}/review';
+};
+
+export type ReviewImportLineErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    409: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type ReviewImportLineError = ReviewImportLineErrors[keyof ReviewImportLineErrors];
+
+export type ReviewImportLineResponses = {
+    /**
+     * The reviewed line.
+     */
+    200: ImportLine;
+};
+
+export type ReviewImportLineResponse = ReviewImportLineResponses[keyof ReviewImportLineResponses];
 
 export type ListAssetClassesData = {
     body?: never;

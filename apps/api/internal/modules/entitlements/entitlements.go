@@ -26,13 +26,16 @@ const (
 	// status and history. It is sold separately or bundled, and turning it off
 	// leaves inventory and finance untouched.
 	ModuleAssets Module = "assets"
+	// ModuleImports is the import pipeline: batches of staged lines that a person
+	// reviews (manovaspace/falak#832). It has no launcher entry until its screens exist.
+	ModuleImports Module = "imports"
 )
 
 // ErrUnknownModule is returned when an operator names a module this build does
 // not know.
 var ErrUnknownModule = errors.New("unknown module")
 
-var knownModules = []Module{ModuleInventory, ModuleFinance, ModulePeople, ModuleSales, ModuleAssets}
+var knownModules = []Module{ModuleInventory, ModuleFinance, ModulePeople, ModuleSales, ModuleAssets, ModuleImports}
 
 // Entitlements answers whether one organization has one module enabled. The
 // first strategy is in-process; an HTTP strategy waits until a split service
