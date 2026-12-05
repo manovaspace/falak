@@ -94,22 +94,21 @@ func (s *PostgresStore) ReconcileMoneyAccount(ctx context.Context, input Reconci
 
 		entryID := uuid.New()
 		title := reconciliationAdjustmentTitle
-		if _, err := tx.ExecContext(ctx, `INSERT INTO expenses.expenses (
-			id, org_id, type, adjustment_direction, record_status, posted_at,
-			title, notes, currency_code, denomination_code, entered_amount, amount_minor_units,
-			purchase_at, account_id, site_id, source_module, source_type, source_id, source_version,
-			uploader_subject
-		) VALUES (
-			$1, $2, 'adjustment', $3, 'posted', now(),
-			$4, $5, $6, 'toman', $7, $8,
-			$9, $10, $11, 'finance', 'reconciliation', $12, 1,
-			$13
-		)`,
-			entryID, orgID, adjDir,
-			title, *reason, current.Currency, enteredAmount, minorStr,
-			reconciledAt, input.MoneyAccountID, current.SiteID, recID,
-			normalizeAuditActor(input.ActorSubject),
-		); err != nil {
+		if err := sqlcgen.New(tx).InsertReconciliationAdjustmentExpense(ctx, sqlcgen.InsertReconciliationAdjustmentExpenseParams{
+			ID:                  entryID,
+			OrgID:               orgID,
+			AdjustmentDirection: sql.NullString{String: string(adjDir), Valid: true},
+			Title:               sql.NullString{String: title, Valid: true},
+			Notes:               sql.NullString{String: *reason, Valid: true},
+			CurrencyCode:        current.Currency,
+			EnteredAmount:       sql.NullString{String: enteredAmount, Valid: true},
+			AmountMinorUnits:    sql.NullString{String: minorStr, Valid: true},
+			PurchaseAt:          sql.NullTime{Time: reconciledAt, Valid: true},
+			AccountID:           uuid.NullUUID{UUID: input.MoneyAccountID, Valid: true},
+			SiteID:              current.SiteID,
+			SourceID:            uuid.NullUUID{UUID: recID, Valid: true},
+			UploaderSubject:     normalizeAuditActor(input.ActorSubject),
+		}); err != nil {
 			return Reconciliation{}, err
 		}
 		if _, err := s.snapshotRecordValuationsTx(ctx, tx, orgID, "entry", entryID, minorStr, reconciledAt, 1); err != nil {
