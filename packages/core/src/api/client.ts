@@ -40,6 +40,8 @@ import type {
   FinancePayment,
   FinancePaymentCreate,
   FinancePaymentPage,
+  FiscalPeriodCloseResult,
+  FiscalPeriodReopenResult,
   GetCurrentAccountData,
   GetMovementSummaryData,
   GoogleAuthorization,
@@ -123,6 +125,9 @@ import type {
   StartGoogleSignInData,
   StockMovement,
   ThresholdInput,
+  TipBalances,
+  TipPayout,
+  TipPayoutInput,
   TransferCreate,
   UpdatePartyInput,
   Valuation,
@@ -137,6 +142,7 @@ import {
   allocateFinancePayment,
   changePassword,
   cloneIamRole,
+  closeFiscalPeriod,
   completeGoogleLink,
   createAccount,
   createCategory,
@@ -153,6 +159,7 @@ import {
   createMovementBatch,
   createParty,
   createProvider,
+  createTipPayout,
   createTransfer,
   deactivatePartyPaymentDetail,
   deleteBrandingIcon,
@@ -185,6 +192,7 @@ import {
   getPlan,
   getProvider,
   getSignInMethods,
+  getTipBalances,
   linkPartyMember,
   listAccounts,
   listCategories,
@@ -224,6 +232,7 @@ import {
   recordFinancePayment,
   removeMember,
   removePartyRole,
+  reopenFiscalPeriod,
   replacePartyPaymentDetail,
   requestModule,
   restoreEntryRevision,
@@ -1516,6 +1525,38 @@ export class OpsApiClient {
     );
     if (!response.ok) throw await this.error(response, undefined);
     return response.blob();
+  }
+
+  /** Close a Jalali fiscal month (ADR-088): postings into it are refused afterwards. */
+  closeFiscalPeriod(
+    year: number,
+    month: number,
+  ): Promise<FiscalPeriodCloseResult> {
+    return this.read(
+      closeFiscalPeriod({ client: this.sdkClient, path: { year, month } }),
+    );
+  }
+
+  /** Reopen a closed Jalali fiscal month for postings. */
+  reopenFiscalPeriod(
+    year: number,
+    month: number,
+  ): Promise<FiscalPeriodReopenResult> {
+    return this.read(
+      reopenFiscalPeriod({ client: this.sdkClient, path: { year, month } }),
+    );
+  }
+
+  /** Tip balances at one site: the shared pool and each person's held tips, in minor units. */
+  getTipBalances(siteId: string): Promise<TipBalances> {
+    return this.read(
+      getTipBalances({ client: this.sdkClient, query: { site_id: siteId } }),
+    );
+  }
+
+  /** Pay held tips out of the tip box (sales.tips.payout). */
+  createTipPayout(body: TipPayoutInput): Promise<TipPayout> {
+    return this.read(createTipPayout({ client: this.sdkClient, body }));
   }
 
   private async read<T>(operation: OperationResult<T>): Promise<T> {

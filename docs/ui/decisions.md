@@ -289,6 +289,12 @@ Agents add an entry the same day the owner decides something; the open questions
 - **Where applied:** `docs/flows/discrepancies/inbox-and-detail.md`; `docs/ui/m2-layouts/discrepancies-inbox-and-detail.md`; `apps/api/internal/modules/discrepancies/types.go` (`IsVarianceKind`) and `store_postgres.go` (`Resolve`).
 - **Source:** maintainer decision on 2026-12-05 for `manovaspace/falak#666`, `#667` and `#668` (keep the code rule, align docs and tests).
 
+### 2026-12-05 · Minimal finance pages: periods and tip payouts (agent build, owner review pending)
+- **Decision:** Two minimal pages ship before their flow specs exist: `/finance/periods` (close and reopen a Jalali fiscal month by year and month, no list endpoint yet) and `/finance/tips` (per-staff tip balance and a cash payout for the whole balance; the server computes the amount). Refusals show localized copy from `apiErrorMessageKey`, never raw server text, as `docs/ui/rules.md` requires.
+- **Why:** The owner asked for a minimal working finance UI to react to. Layouts are not approved; they are draft.
+- **Where applied:** `apps/web/src/app/(ops)/finance/periods`, `.../tips`, `apps/web/src/components/finance/FinancePeriodsPage.tsx`, `FinanceTipsPage.tsx`.
+- **Source:** owner request, 2026-12-05. Open for the owner: a periods list page, an amount input for person payouts, and the staff-level owed and paid columns.
+
 ## Open questions for the owner
 
 Maintained, not append-only. When a question is answered, add a dated entry above and delete the question here.

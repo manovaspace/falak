@@ -235,6 +235,19 @@ export type PeopleDocument = {
     updated_at?: string;
 };
 
+export type WorkLog = {
+    id: string;
+    engagement_id: string;
+    party_id: string;
+    site_id: string;
+    log_date: string;
+    minutes?: number | null;
+    shifts?: number | null;
+    note?: string | null;
+    recorded_by: string;
+    created_at: string;
+};
+
 export type Payslip = {
     id: string;
     /**
@@ -267,9 +280,9 @@ export type Payslip = {
 
 export type PayslipLine = {
     position: number;
-    kind: 'base' | 'allowance' | 'kpi_bonus' | 'deduction';
+    kind: 'base' | 'allowance' | 'kpi_bonus' | 'deduction' | 'work';
     /**
-     * base, an allowance key, a KPI category id, or a deduction key
+     * base, an allowance key, a KPI category id, a deduction key, or for work the engagement type and id (hourly:<id> or daily:<id>)
      */
     code: string;
     amount_minor_units: string;
@@ -291,6 +304,25 @@ export type PayslipDetail = Payslip & {
          */
         behind?: boolean;
     };
+};
+
+export type PayslipAdvanceSettlement = PayslipDetail & {
+    /**
+     * The advance the payslip settles on pay
+     */
+    advance_settlement_minor_units: string;
+};
+
+export type PeopleAdvance = {
+    /**
+     * The financing out entry (category staff_advance)
+     */
+    entry_id: string;
+    payment_id: string;
+    party_id: string;
+    amount_minor_units: string;
+    money_account_id: string;
+    paid_at: string;
 };
 
 export type PayslipGeneration = {
@@ -3238,6 +3270,10 @@ export type Asset = {
      * True when a cost exists but the caller may not see it.
      */
     cost_masked: boolean;
+    /**
+     * JSON text printed in the tag QR label: the tag code and the org-relative asset page path. Set on reads (get, list, scan); absent on write responses.
+     */
+    qr_payload?: string;
     quantity: number;
     warranty_until?: string;
     insured_until?: string;
@@ -3655,6 +3691,78 @@ export type CloseDayCloseInput = {
     tip_box_opening_minor?: number | null;
     tip_box_counted_minor?: number | null;
     tips?: Array<DayCloseTipInput>;
+};
+
+export type TipBalances = {
+    site_id: string;
+    /**
+     * Shared tips held at the site
+     */
+    shared_minor: number;
+    persons: Array<TipPersonBalance>;
+};
+
+export type TipPersonBalance = {
+    party_id: string;
+    party_name?: string;
+    amount_minor: number;
+};
+
+export type TipPayoutInput = {
+    site_id: string;
+    /**
+     * person pays that person's whole balance (cash) or part of it as food; shared splits the whole shared pool among recipient_party_ids.
+     */
+    pool: 'shared' | 'person';
+    /**
+     * Required for pool person.
+     */
+    person_party_id?: string;
+    /**
+     * food is allowed for pool person only, at menu_value_minor.
+     */
+    kind?: 'cash' | 'food';
+    /**
+     * Menu value of the food
+     */
+    menu_value_minor?: number;
+    /**
+     * Required for pool shared. Hours needs period.
+     */
+    split_mode?: 'equal' | 'hours';
+    /**
+     * YYYY-MM for an hours split; minutes come from work logs at the site.
+     */
+    period?: string;
+    /**
+     * Required for pool shared.
+     */
+    recipient_party_ids?: Array<string>;
+    idempotency_key: string;
+};
+
+export type TipPayout = {
+    id: string;
+    site_id: string;
+    pool: 'shared' | 'person';
+    person_party_id?: string;
+    kind: 'cash' | 'food';
+    split_mode: 'direct' | 'equal' | 'hours';
+    period?: string;
+    total_minor: number;
+    idempotency_key: string;
+    actor_subject: string;
+    created_at: string;
+    lines: Array<TipPayoutLine>;
+};
+
+export type TipPayoutLine = {
+    recipient_party_id: string;
+    /**
+     * Minutes worked in the period
+     */
+    minutes?: number;
+    amount_minor: number;
 };
 
 export type ReopenDayCloseInput = {
@@ -4165,6 +4273,37 @@ export type ChequeBookCreate = {
     received_on?: string | null;
     branch?: string | null;
     note?: string | null;
+};
+
+export type FiscalPeriod = {
+    jalali_year: number;
+    jalali_month: number;
+    status: 'open' | 'closed';
+    closed_at: string;
+    closed_by: string;
+    reopened_at: string;
+    reopened_by: string;
+};
+
+export type FiscalPeriodWarning = {
+    /**
+     * Discrepancies of the organization still open when the month was closed
+     */
+    code: 'open_discrepancies';
+    count: number;
+};
+
+export type FiscalPeriodCloseResult = {
+    period: FiscalPeriod;
+    /**
+     * False when the month was already closed; the stored period is returned
+     */
+    changed: boolean;
+    warnings: Array<FiscalPeriodWarning>;
+};
+
+export type FiscalPeriodReopenResult = {
+    period: FiscalPeriod;
 };
 
 export type ChequeBookCloseInput = {
@@ -9101,6 +9240,90 @@ export type ListChequeEventsResponses = {
 
 export type ListChequeEventsResponse = ListChequeEventsResponses[keyof ListChequeEventsResponses];
 
+export type CloseFiscalPeriodData = {
+    body?: never;
+    path: {
+        year: number;
+        month: number;
+    };
+    query?: never;
+    url: '/api/v1/finance/periods/{year}/{month}/close';
+};
+
+export type CloseFiscalPeriodErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    503: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type CloseFiscalPeriodError = CloseFiscalPeriodErrors[keyof CloseFiscalPeriodErrors];
+
+export type CloseFiscalPeriodResponses = {
+    /**
+     * Closed fiscal period, with warnings
+     */
+    200: FiscalPeriodCloseResult;
+};
+
+export type CloseFiscalPeriodResponse = CloseFiscalPeriodResponses[keyof CloseFiscalPeriodResponses];
+
+export type ReopenFiscalPeriodData = {
+    body?: never;
+    path: {
+        year: number;
+        month: number;
+    };
+    query?: never;
+    url: '/api/v1/finance/periods/{year}/{month}/reopen';
+};
+
+export type ReopenFiscalPeriodErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    409: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    503: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type ReopenFiscalPeriodError = ReopenFiscalPeriodErrors[keyof ReopenFiscalPeriodErrors];
+
+export type ReopenFiscalPeriodResponses = {
+    /**
+     * Reopened fiscal period
+     */
+    200: FiscalPeriodReopenResult;
+};
+
+export type ReopenFiscalPeriodResponse = ReopenFiscalPeriodResponses[keyof ReopenFiscalPeriodResponses];
+
 export type ListChequeBooksData = {
     body?: never;
     path?: never;
@@ -10600,6 +10823,138 @@ export type PutPeopleDocumentResponses = {
 
 export type PutPeopleDocumentResponse = PutPeopleDocumentResponses[keyof PutPeopleDocumentResponses];
 
+export type ListPeopleWorkLogsData = {
+    body?: never;
+    path?: never;
+    query: {
+        period: string;
+    };
+    url: '/api/v1/people/work-logs';
+};
+
+export type ListPeopleWorkLogsErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type ListPeopleWorkLogsError = ListPeopleWorkLogsErrors[keyof ListPeopleWorkLogsErrors];
+
+export type ListPeopleWorkLogsResponses = {
+    /**
+     * The work logs of the period the caller may see, in date order.
+     */
+    200: {
+        period: string;
+        items: Array<WorkLog>;
+    };
+};
+
+export type ListPeopleWorkLogsResponse = ListPeopleWorkLogsResponses[keyof ListPeopleWorkLogsResponses];
+
+export type RecordPeopleWorkLogData = {
+    body: {
+        engagement_id: string;
+        party_id: string;
+        site_id: string;
+        log_date: string;
+        minutes?: number;
+        shifts?: number;
+        note?: string | null;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/people/work-logs';
+};
+
+export type RecordPeopleWorkLogErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    409: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    503: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type RecordPeopleWorkLogError = RecordPeopleWorkLogErrors[keyof RecordPeopleWorkLogErrors];
+
+export type RecordPeopleWorkLogResponses = {
+    /**
+     * The recorded log.
+     */
+    201: WorkLog;
+};
+
+export type RecordPeopleWorkLogResponse = RecordPeopleWorkLogResponses[keyof RecordPeopleWorkLogResponses];
+
+export type RecordPeopleEngagementRateData = {
+    body: {
+        engagement_id: string;
+        effective_from: string;
+        rate_minor_units: string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/people/engagement-rates';
+};
+
+export type RecordPeopleEngagementRateErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    409: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type RecordPeopleEngagementRateError = RecordPeopleEngagementRateErrors[keyof RecordPeopleEngagementRateErrors];
+
+export type RecordPeopleEngagementRateResponses = {
+    /**
+     * The recorded rate.
+     */
+    201: {
+        engagement_id: string;
+        effective_from: string;
+        rate_minor_units: string;
+    };
+};
+
+export type RecordPeopleEngagementRateResponse = RecordPeopleEngagementRateResponses[keyof RecordPeopleEngagementRateResponses];
+
 export type ListPeoplePayslipsData = {
     body?: never;
     path?: never;
@@ -10955,6 +11310,118 @@ export type PayPeoplePayslipResponses = {
 };
 
 export type PayPeoplePayslipResponse = PayPeoplePayslipResponses[keyof PayPeoplePayslipResponses];
+
+export type RecordPeopleAdvanceData = {
+    body: {
+        /**
+         * A party linked to a People employee
+         */
+        party_id: string;
+        /**
+         * Rial minor units
+         */
+        amount_minor_units: string;
+        money_account_id: string;
+        /**
+         * A closed payment method such as cash or bank_transfer
+         */
+        method: string;
+        /**
+         * When the cash was handed over; now when omitted
+         */
+        paid_at?: string | null;
+        note?: string | null;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/people/advances';
+};
+
+export type RecordPeopleAdvanceErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    409: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type RecordPeopleAdvanceError = RecordPeopleAdvanceErrors[keyof RecordPeopleAdvanceErrors];
+
+export type RecordPeopleAdvanceResponses = {
+    /**
+     * The recorded advance.
+     */
+    201: PeopleAdvance;
+};
+
+export type RecordPeopleAdvanceResponse = RecordPeopleAdvanceResponses[keyof RecordPeopleAdvanceResponses];
+
+export type SetPeoplePayslipAdvanceSettlementData = {
+    body: {
+        /**
+         * The version last read
+         */
+        version: number;
+        /**
+         * Rial minor units; zero removes the settlement
+         */
+        amount_minor_units: string;
+    };
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/people/payslips/{id}/advance-settlement';
+};
+
+export type SetPeoplePayslipAdvanceSettlementErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    409: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type SetPeoplePayslipAdvanceSettlementError = SetPeoplePayslipAdvanceSettlementErrors[keyof SetPeoplePayslipAdvanceSettlementErrors];
+
+export type SetPeoplePayslipAdvanceSettlementResponses = {
+    /**
+     * The draft payslip with its advance settlement.
+     */
+    200: PayslipAdvanceSettlement;
+};
+
+export type SetPeoplePayslipAdvanceSettlementResponse = SetPeoplePayslipAdvanceSettlementResponses[keyof SetPeoplePayslipAdvanceSettlementResponses];
 
 export type GetBrandingData = {
     body?: never;
@@ -15878,6 +16345,45 @@ export type CreateAssetResponses = {
 
 export type CreateAssetResponse = CreateAssetResponses[keyof CreateAssetResponses];
 
+export type ScanAssetData = {
+    body?: never;
+    path?: never;
+    query: {
+        code: string;
+    };
+    url: '/api/v1/assets/scan';
+};
+
+export type ScanAssetErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type ScanAssetError = ScanAssetErrors[keyof ScanAssetErrors];
+
+export type ScanAssetResponses = {
+    /**
+     * Asset record with qr_payload. Cost is null and cost_masked true without assets.cost.read on the asset's site.
+     */
+    200: Asset;
+};
+
+export type ScanAssetResponse = ScanAssetResponses[keyof ScanAssetResponses];
+
 export type GetAssetData = {
     body?: never;
     path: {
@@ -17038,6 +17544,86 @@ export type ListDayCloseRevisionsResponses = {
 };
 
 export type ListDayCloseRevisionsResponse = ListDayCloseRevisionsResponses[keyof ListDayCloseRevisionsResponses];
+
+export type GetTipBalancesData = {
+    body?: never;
+    path?: never;
+    query: {
+        site_id: string;
+    };
+    url: '/api/v1/sales/tips/balances';
+};
+
+export type GetTipBalancesErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type GetTipBalancesError = GetTipBalancesErrors[keyof GetTipBalancesErrors];
+
+export type GetTipBalancesResponses = {
+    /**
+     * Tip balances of the site, in minor units.
+     */
+    200: TipBalances;
+};
+
+export type GetTipBalancesResponse = GetTipBalancesResponses[keyof GetTipBalancesResponses];
+
+export type CreateTipPayoutData = {
+    body: TipPayoutInput;
+    path?: never;
+    query?: never;
+    url: '/api/v1/sales/tips/payouts';
+};
+
+export type CreateTipPayoutErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    409: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    503: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type CreateTipPayoutError = CreateTipPayoutErrors[keyof CreateTipPayoutErrors];
+
+export type CreateTipPayoutResponses = {
+    /**
+     * The same idempotency key was already paid; the earlier payout is returned and nothing is written again.
+     */
+    200: TipPayout;
+    /**
+     * Tip payout recorded. Amounts are server-computed from the balance and are in minor units.
+     */
+    201: TipPayout;
+};
+
+export type CreateTipPayoutResponse = CreateTipPayoutResponses[keyof CreateTipPayoutResponses];
 
 export type GetProfitAndLossReportData = {
     body?: never;
