@@ -463,6 +463,8 @@ func (s *Store) VoidPayslip(ctx context.Context, id uuid.UUID, expected int64, r
 		next := current
 		next.Status = PayslipVoid
 		next.VoidReason = &reason
+		// judged is the finance step that runs after commit; write sets it.
+		var judged func()
 		return payslipChange{
 			action:  "voided",
 			next:    next,
@@ -483,9 +485,15 @@ func (s *Store) VoidPayslip(ctx context.Context, id uuid.UUID, expected int64, r
 						return err
 					}
 					// Refused while the entry has active payments; the whole void rolls back.
-					return ledger.VoidEntry(ctx, tx, *current.FinanceEntryID, actor, reason)
+					judged, err = ledger.VoidEntry(ctx, tx, *current.FinanceEntryID, actor, reason)
+					return err
 				}
 				return nil
+			},
+			afterCommit: func() {
+				if judged != nil {
+					judged()
+				}
 			},
 		}, nil
 	})
@@ -541,6 +549,8 @@ type payslipChange struct {
 	next    Payslip
 	details map[string]any
 	write   func(tx *sql.Tx) error
+	// afterCommit runs once the transaction has committed; nil when none is needed.
+	afterCommit func()
 }
 
 // changePayslip locks one payslip, checks the expected version, records the
@@ -581,6 +591,9 @@ func (s *Store) changePayslip(ctx context.Context, id uuid.UUID, expected int64,
 	}
 	if err := tx.Commit(); err != nil {
 		return Payslip{}, err
+	}
+	if change.afterCommit != nil {
+		change.afterCommit()
 	}
 	return updated, nil
 }

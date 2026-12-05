@@ -213,7 +213,7 @@ func TestGenerateRefreshesDraftWhenDocumentChanges(t *testing.T) {
 }
 
 func TestApprovedPayslipIsNeverOverwrittenAndVoidIsRecorded(t *testing.T) {
-	store := openStore(t)
+	store, ledger := openStoreWithLedger(t)
 	ctx := orgCtx(uuid.New())
 	vectors := loadPayrollVectors(t)
 	period := vectors.Demo.Period
@@ -267,6 +267,10 @@ func TestApprovedPayslipIsNeverOverwrittenAndVoidIsRecorded(t *testing.T) {
 	}
 	if voided.Status != PayslipVoid || voided.VoidReason == nil || *voided.VoidReason != "entered twice" {
 		t.Fatalf("voided = %+v", voided)
+	}
+	// The finance void's after-commit step (released receipts are judged) ran once, after commit.
+	if ledger.voided != 1 || ledger.voidJudged != 1 {
+		t.Fatalf("finance void calls = %d, after-commit steps = %d; want 1 and 1", ledger.voided, ledger.voidJudged)
 	}
 	if got := countRows(t, store, `SELECT count(*) FROM people.payslip_revisions WHERE payslip_id = $1 AND action = 'voided' AND details->>'reason' = 'entered twice'`, ali.ID); got != 1 {
 		t.Fatalf("void revision without the reason in details: %d", got)

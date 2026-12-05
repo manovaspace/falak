@@ -38,8 +38,9 @@ func (p peopleFinanceLedger) PayEntry(ctx context.Context, tx *sql.Tx, in people
 	return id, mapPayrollFinanceError(err)
 }
 
-func (p peopleFinanceLedger) VoidEntry(ctx context.Context, tx *sql.Tx, entryID uuid.UUID, actor, reason string) error {
-	return mapPayrollFinanceError(p.ledger.VoidEntryTx(ctx, tx, entryID, actor, reason))
+func (p peopleFinanceLedger) VoidEntry(ctx context.Context, tx *sql.Tx, entryID uuid.UUID, actor, reason string) (func(), error) {
+	afterCommit, err := p.ledger.VoidEntryTx(ctx, tx, entryID, actor, reason)
+	return afterCommit, mapPayrollFinanceError(err)
 }
 
 func (p peopleFinanceLedger) VoidPayment(ctx context.Context, tx *sql.Tx, paymentID uuid.UUID, actor, reason string) error {

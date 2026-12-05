@@ -24,11 +24,19 @@ import (
 
 func openStore(t *testing.T) *Store {
 	t.Helper()
+	store, _ := openStoreWithLedger(t)
+	return store
+}
+
+// openStoreWithLedger returns a store whose finance port is a fake the test can inspect.
+func openStoreWithLedger(t *testing.T) (*Store, *fakeFinanceLedger) {
+	t.Helper()
 	db := testutil.OpenPostgres(t)
 	if err := migrations.Up(db); err != nil {
 		t.Fatalf("apply migrations: %v", err)
 	}
-	return NewStore(db).WithParties(testPartyPort{store: parties.NewPostgresStore(db)}).WithFinance(&fakeFinanceLedger{})
+	ledger := &fakeFinanceLedger{}
+	return NewStore(db).WithParties(testPartyPort{store: parties.NewPostgresStore(db)}).WithFinance(ledger), ledger
 }
 
 func orgCtx(org uuid.UUID) context.Context { return tenancy.WithOrg(context.Background(), org) }
@@ -284,8 +292,10 @@ func (p testPartyPort) DeactivateEmployee(ctx context.Context, tx *sql.Tx, link 
 // exercised with a real finance store in the app package tests.
 type fakeFinanceLedger struct {
 	posted, paid, voided, paymentsVoided int
-	lastPost                             PayslipEntryPost
-	lastPay                              PayslipPaymentPost
+	// voidJudged counts the after-commit steps of entry voids that have run.
+	voidJudged int
+	lastPost   PayslipEntryPost
+	lastPay    PayslipPaymentPost
 }
 
 func (f *fakeFinanceLedger) PostEntry(_ context.Context, _ *sql.Tx, in PayslipEntryPost) (uuid.UUID, error) {
@@ -300,9 +310,9 @@ func (f *fakeFinanceLedger) PayEntry(_ context.Context, _ *sql.Tx, in PayslipPay
 	return uuid.New(), nil
 }
 
-func (f *fakeFinanceLedger) VoidEntry(context.Context, *sql.Tx, uuid.UUID, string, string) error {
+func (f *fakeFinanceLedger) VoidEntry(context.Context, *sql.Tx, uuid.UUID, string, string) (func(), error) {
 	f.voided++
-	return nil
+	return func() { f.voidJudged++ }, nil
 }
 
 func (f *fakeFinanceLedger) VoidPayment(context.Context, *sql.Tx, uuid.UUID, string, string) error {

@@ -13,6 +13,7 @@ import (
 	"github.com/manovaspace/falak/apps/api/internal/modules/expenses"
 	"github.com/manovaspace/falak/apps/api/internal/modules/identity"
 	"github.com/manovaspace/falak/apps/api/internal/modules/structure"
+	"github.com/manovaspace/falak/apps/api/internal/platform/database"
 	"github.com/manovaspace/falak/apps/api/internal/platform/migrations"
 	"github.com/manovaspace/falak/apps/api/internal/platform/outbox"
 	"github.com/manovaspace/falak/apps/api/internal/platform/refs"
@@ -412,6 +413,46 @@ func TestVoidingBillReopensReleasedReceiveAtOnce(t *testing.T) {
 	if err := f.store.VoidExpense(f.ctx, expenses.VoidExpenseInput{ID: expense, Actor: purchaseUploader}); err != nil {
 		t.Fatalf("void bill: %v", err)
 	}
+	got := f.matching("unbilled_receive")
+	if len(got) != 1 || got[0].status != "open" || got[0].difference != "5" {
+		t.Fatalf("after void: unbilled_receive = %+v, want one open record of 5", got)
+	}
+}
+
+// TestPayslipVoidReopensReleasedReceiveAtOnce: a payroll entry voided through its payslip
+// releases its receive links, and the released receive is unbilled at once, as a bill void
+// is. The judgement runs only after the void commits (#677).
+func TestPayslipVoidReopensReleasedReceiveAtOnce(t *testing.T) {
+	f := newPurchaseFixture(t)
+	expense, line, item := uuid.New(), uuid.New(), uuid.New()
+	f.bill(expense, line, item, 5, 240)
+	// People posts payroll entries as out entries with a source; mark this one so the payslip path owns it.
+	if _, err := f.db.ExecContext(f.ctx, `UPDATE expenses.expenses SET source_module='people', source_type='payslip', source_id=$2, source_version=1 WHERE id=$1`, expense, uuid.New()); err != nil {
+		t.Fatalf("mark payroll source: %v", err)
+	}
+
+	batch := uuid.New()
+	f.apply(f.receiveFirst(batch, time.Now().UTC().Add(-10*24*time.Hour), purchaseReceiveLine{item: item, quantity: "5"}))
+	if _, err := f.store.LinkReceipts(f.ctx, expense, line, item, []uuid.UUID{batch}, purchaseUploader); err != nil {
+		t.Fatalf("link: %v", err)
+	}
+
+	tx, err := database.BeginTx(f.ctx, f.db, nil)
+	if err != nil {
+		t.Fatalf("begin: %v", err)
+	}
+	afterCommit, err := expenses.NewPayslipLedger(f.store).VoidEntryTx(f.ctx, tx, expense, purchaseUploader, "entered twice")
+	if err != nil {
+		_ = tx.Rollback()
+		t.Fatalf("void payroll entry: %v", err)
+	}
+	if err := tx.Commit(); err != nil {
+		t.Fatalf("commit: %v", err)
+	}
+	if got := f.matching("unbilled_receive"); len(got) != 0 {
+		t.Fatalf("after commit, before the judgement step: unbilled_receive = %+v, want none", got)
+	}
+	afterCommit()
 	got := f.matching("unbilled_receive")
 	if len(got) != 1 || got[0].status != "open" || got[0].difference != "5" {
 		t.Fatalf("after void: unbilled_receive = %+v, want one open record of 5", got)
