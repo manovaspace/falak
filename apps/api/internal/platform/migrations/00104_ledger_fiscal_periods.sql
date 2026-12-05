@@ -39,6 +39,11 @@ CREATE POLICY tenant_isolation ON ledger.fiscal_periods
 ALTER TABLE ledger.journal_entries ADD COLUMN IF NOT EXISTS corrects_source_id uuid;
 ALTER TABLE ledger.journal_entries ADD CONSTRAINT journal_entries_not_self_corrects
   CHECK (corrects_source_id IS NULL OR corrects_source_id <> id);
+-- The foreign key validation reads journal_entries under FORCE ROW LEVEL SECURITY.
+-- A non-superuser owner has an empty app.org_id, which the tenant policy cannot cast
+-- to uuid, so set a transaction-local nil org first. The new column is null on every
+-- existing row, so nothing needs to be visible for the validation.
+SELECT set_config('app.org_id', '00000000-0000-0000-0000-000000000000', true);
 ALTER TABLE ledger.journal_entries ADD CONSTRAINT journal_entries_org_corrects_fkey
   FOREIGN KEY (org_id, corrects_source_id) REFERENCES ledger.journal_entries (org_id, id) ON DELETE RESTRICT;
 

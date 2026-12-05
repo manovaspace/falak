@@ -27,7 +27,7 @@ const (
 	// leaves inventory and finance untouched.
 	ModuleAssets Module = "assets"
 	// ModuleImports is the import pipeline: batches of staged lines that a person
-	// reviews (manovaspace/falak#832). It has no launcher entry until its screens exist.
+	// reviews (manovaspace/falak#832). It is off by default (not in DEFAULT_MODULES); a plan or operator turns it on.
 	ModuleImports Module = "imports"
 )
 
