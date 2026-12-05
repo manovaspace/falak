@@ -23,7 +23,8 @@ import (
 type FinanceLedger interface {
 	PostEntry(ctx context.Context, tx *sql.Tx, in PayslipEntryPost) (uuid.UUID, error)
 	PayEntry(ctx context.Context, tx *sql.Tx, in PayslipPaymentPost) (uuid.UUID, error)
-	VoidEntry(ctx context.Context, tx *sql.Tx, entryID uuid.UUID, actor, reason string) error
+	// VoidEntry reverses the entry inside tx. The returned step runs after tx commits.
+	VoidEntry(ctx context.Context, tx *sql.Tx, entryID uuid.UUID, actor, reason string) (afterCommit func(), err error)
 	// VoidPayment reverses a payslip's payment with the same steps as a finance payment void.
 	VoidPayment(ctx context.Context, tx *sql.Tx, paymentID uuid.UUID, actor, reason string) error
 }

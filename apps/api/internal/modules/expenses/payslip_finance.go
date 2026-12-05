@@ -169,13 +169,24 @@ func (l *PayslipLedger) PayTx(ctx context.Context, tx *sql.Tx, in PayslipPayment
 
 // VoidEntryTx voids a payroll entry through its payslip. A payment still
 // allocated to the entry refuses the void (ErrExpenseHasActivePayments), so the
-// payslip keeps its state.
-func (l *PayslipLedger) VoidEntryTx(ctx context.Context, tx *sql.Tx, entryID uuid.UUID, actor, reason string) error {
+// payslip keeps its state. It returns the step the caller runs after its
+// transaction commits: the receives the void released are judged then, as
+// VoidExpense judges them (#677).
+func (l *PayslipLedger) VoidEntryTx(ctx context.Context, tx *sql.Tx, entryID uuid.UUID, actor, reason string) (func(), error) {
 	orgID := tenancy.MustOrg(ctx)
+	released, err := activeReceiptBatchesTx(ctx, tx, orgID, entryID)
+	if err != nil {
+		return nil, err
+	}
 	reasonCopy := reason
-	return l.store.voidRecordTx(ctx, tx, orgID, VoidExpenseInput{
+	if err := l.store.voidRecordTx(ctx, tx, orgID, VoidExpenseInput{
 		ID: entryID, Actor: actor, Reason: &reasonCopy, FromPayslip: true,
-	}, false)
+	}, false); err != nil {
+		return nil, err
+	}
+	return func() {
+		l.store.judgeReleasedReceiptsAfterCommit(ctx, orgID, entryID, released, actor)
+	}, nil
 }
 
 // VoidPaymentTx reverses a payslip's payment inside the caller's transaction. The
