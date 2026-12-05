@@ -129,6 +129,7 @@ export default function ExpensesPage({
   const emptyState = useExpenseEmptyStates(
     expensesQuery.clearFilters,
     list.refetch,
+    canCreate,
   );
   const listControls = useExpensesListControls({
     query,
