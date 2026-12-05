@@ -135,50 +135,35 @@ func (s *PostgresStore) SiteCashBoxesSummary(ctx context.Context, query SiteCash
 		dbtx = tx
 	}
 
+	queries := sqlcgen.New(dbtx)
 	var out SiteCashBoxesSummary
 	var boxIDs []uuid.UUID
 
 	resolveCashBox := func() (*SiteBoxSummary, error) {
-		var id uuid.UUID
-		var currency string
 		if query.PreferredCashBoxID != nil && *query.PreferredCashBoxID != uuid.Nil {
-			err := dbtx.QueryRowContext(ctx, `
-				SELECT id, currency
-				FROM expenses.accounts
-				WHERE org_id = $1
-				  AND id = $2
-				  AND is_active = TRUE
-				  AND kind = 'cash_box'
-				  AND is_tip_box = FALSE
-				  AND (site_id IS NULL OR site_id = $3)`,
-				orgID, *query.PreferredCashBoxID, query.SiteID,
-			).Scan(&id, &currency)
+			preferred, err := queries.ExpenseDayCloseCashBoxByID(ctx, sqlcgen.ExpenseDayCloseCashBoxByIDParams{
+				OrgID:     orgID,
+				AccountID: *query.PreferredCashBoxID,
+				SiteID:    query.SiteID,
+			})
 			if err == nil {
-				return &SiteBoxSummary{AccountID: id, Currency: currency}, nil
+				return &SiteBoxSummary{AccountID: preferred.ID, Currency: preferred.Currency}, nil
 			}
 			if !errors.Is(err, sql.ErrNoRows) {
 				return nil, err
 			}
 		}
-		err := dbtx.QueryRowContext(ctx, `
-			SELECT id, currency
-			FROM expenses.accounts
-			WHERE org_id = $1
-			  AND site_id = $2
-			  AND kind = 'cash_box'
-			  AND is_tip_box = FALSE
-			  AND is_active = TRUE
-			ORDER BY created_at ASC, id ASC
-			LIMIT 1`,
-			orgID, query.SiteID,
-		).Scan(&id, &currency)
+		first, err := queries.ExpenseDayCloseFirstCashBox(ctx, sqlcgen.ExpenseDayCloseFirstCashBoxParams{
+			OrgID:  orgID,
+			SiteID: query.SiteID,
+		})
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, nil
 		}
 		if err != nil {
 			return nil, err
 		}
-		return &SiteBoxSummary{AccountID: id, Currency: currency}, nil
+		return &SiteBoxSummary{AccountID: first.ID, Currency: first.Currency}, nil
 	}
 
 	cashBox, err := resolveCashBox()
@@ -190,22 +175,13 @@ func (s *PostgresStore) SiteCashBoxesSummary(ctx context.Context, query SiteCash
 		boxIDs = append(boxIDs, cashBox.AccountID)
 	}
 
-	var tipID uuid.UUID
-	var tipCurrency string
-	err = dbtx.QueryRowContext(ctx, `
-		SELECT id, currency
-		FROM expenses.accounts
-		WHERE org_id = $1
-		  AND site_id = $2
-		  AND kind = 'cash_box'
-		  AND is_tip_box = TRUE
-		  AND is_active = TRUE
-		LIMIT 1`,
-		orgID, query.SiteID,
-	).Scan(&tipID, &tipCurrency)
+	tipBox, err := queries.ExpenseDayCloseTipBox(ctx, sqlcgen.ExpenseDayCloseTipBoxParams{
+		OrgID:  orgID,
+		SiteID: query.SiteID,
+	})
 	if err == nil {
-		out.TipBox = &SiteBoxSummary{AccountID: tipID, Currency: tipCurrency}
-		boxIDs = append(boxIDs, tipID)
+		out.TipBox = &SiteBoxSummary{AccountID: tipBox.ID, Currency: tipBox.Currency}
+		boxIDs = append(boxIDs, tipBox.ID)
 	} else if !errors.Is(err, sql.ErrNoRows) {
 		return SiteCashBoxesSummary{}, err
 	}
@@ -217,38 +193,18 @@ func (s *PostgresStore) SiteCashBoxesSummary(ctx context.Context, query SiteCash
 	excludedEntries := make(map[uuid.UUID]struct{})
 	excludedPayments := make(map[uuid.UUID]struct{})
 	if query.ExcludeDayCloseID != nil && *query.ExcludeDayCloseID != uuid.Nil {
-		rows, err := dbtx.QueryContext(ctx, `
-			SELECT e.id, pa.payment_id
-			FROM expenses.expenses e
-			LEFT JOIN expenses.payment_allocations pa
-			  ON pa.org_id = e.org_id AND pa.entry_id = e.id
-			WHERE e.org_id = $1
-			  AND e.source_module = 'sales'
-			  AND e.source_type = 'day_close'
-			  AND e.source_id = $2`,
-			orgID, *query.ExcludeDayCloseID,
-		)
+		excluded, err := queries.ExpenseDayCloseExcludedEntries(ctx, sqlcgen.ExpenseDayCloseExcludedEntriesParams{
+			OrgID:      orgID,
+			DayCloseID: *query.ExcludeDayCloseID,
+		})
 		if err != nil {
 			return SiteCashBoxesSummary{}, err
 		}
-		for rows.Next() {
-			var eID uuid.UUID
-			var pID uuid.NullUUID
-			if scanErr := rows.Scan(&eID, &pID); scanErr != nil {
-				_ = rows.Close()
-				return SiteCashBoxesSummary{}, scanErr
+		for _, row := range excluded {
+			excludedEntries[row.ID] = struct{}{}
+			if row.PaymentID.Valid {
+				excludedPayments[row.PaymentID.UUID] = struct{}{}
 			}
-			excludedEntries[eID] = struct{}{}
-			if pID.Valid {
-				excludedPayments[pID.UUID] = struct{}{}
-			}
-		}
-		if err := rows.Err(); err != nil {
-			_ = rows.Close()
-			return SiteCashBoxesSummary{}, err
-		}
-		if err := rows.Close(); err != nil {
-			return SiteCashBoxesSummary{}, err
 		}
 	}
 
@@ -361,6 +317,7 @@ func (s *PostgresStore) PostDayCloseEntriesTx(ctx context.Context, tx *sql.Tx, i
 	if err := s.isPeriodClosed(ctx, orgID, occurredAt); err != nil {
 		return nil, err
 	}
+	queries := sqlcgen.New(tx)
 
 	var activeTotals []DayCloseAccountTotal
 	for _, total := range input.AccountTotals {
@@ -457,26 +414,20 @@ func (s *PostgresStore) PostDayCloseEntriesTx(ctx context.Context, tx *sql.Tx, i
 		}
 		adjEntryID := uuid.New()
 		adjTitle := "تعدیل شمارش صندوق " + strings.TrimSpace(input.BusinessDate)
-		if _, err := tx.ExecContext(ctx, `
-			INSERT INTO expenses.expenses (
-				id, org_id, type, adjustment_direction, record_status, posted_at, title,
-				currency_code, denomination_code, entered_amount, amount_minor_units,
-				purchase_at, account_id, site_id,
-				source_module, source_type, source_id, source_version,
-				uploader_subject
-			) VALUES (
-				$1, $2, 'adjustment', $3, 'posted', now(), $4,
-				'IRR', 'toman', $5, $6,
-				$7, $8, $9,
-				'sales', 'day_close', $10, $11,
-				$12
-			)`,
-			adjEntryID, orgID, adjDir, adjTitle,
-			enteredAmount, amountMinorStr,
-			occurredAt, input.CashAdjustment.MoneyAccountID, input.SiteID,
-			input.DayCloseID, input.Version,
-			actor,
-		); err != nil {
+		if err := queries.InsertExpenseDayCloseAdjustment(ctx, sqlcgen.InsertExpenseDayCloseAdjustmentParams{
+			ID:                  adjEntryID,
+			OrgID:               orgID,
+			AdjustmentDirection: validText(adjDir),
+			Title:               validText(adjTitle),
+			EnteredAmount:       validText(enteredAmount),
+			AmountMinorUnits:    validText(amountMinorStr),
+			PurchaseAt:          validTime(occurredAt),
+			AccountID:           validUUID(input.CashAdjustment.MoneyAccountID),
+			SiteID:              validUUID(input.SiteID),
+			SourceID:            validUUID(input.DayCloseID),
+			SourceVersion:       validInt32(input.Version),
+			UploaderSubject:     actor,
+		}); err != nil {
 			return nil, err
 		}
 		if _, err := s.snapshotRecordValuationsTx(ctx, tx, orgID, "entry", adjEntryID, amountMinorStr, occurredAt, 1); err != nil {
@@ -529,13 +480,10 @@ type dayCloseInEntryParams struct {
 }
 
 func ensureActiveAccountTx(ctx context.Context, tx *sql.Tx, orgID, accountID uuid.UUID) error {
-	var isActive bool
-	err := tx.QueryRowContext(ctx, `
-		SELECT is_active
-		FROM expenses.accounts
-		WHERE org_id = $1 AND id = $2`,
-		orgID, accountID,
-	).Scan(&isActive)
+	isActive, err := sqlcgen.New(tx).ExpenseDayCloseActiveAccount(ctx, sqlcgen.ExpenseDayCloseActiveAccountParams{
+		OrgID:     orgID,
+		AccountID: accountID,
+	})
 	if errors.Is(err, sql.ErrNoRows) {
 		return ErrMoneyAccountNotFound
 	}
@@ -563,32 +511,28 @@ func (s *PostgresStore) postDayCloseInEntryAndPaymentTx(ctx context.Context, tx 
 		method = PaymentMethodOther
 	}
 
-	var personArg any
+	var person uuid.NullUUID
 	if p.PersonPartyID != nil && *p.PersonPartyID != uuid.Nil {
-		personArg = *p.PersonPartyID
+		person = validUUID(*p.PersonPartyID)
 	}
 
+	queries := sqlcgen.New(tx)
 	entryID := uuid.New()
-	if _, err := tx.ExecContext(ctx, `
-		INSERT INTO expenses.expenses (
-			id, org_id, type, record_status, posted_at, title, category_id,
-			currency_code, denomination_code, entered_amount, amount_minor_units,
-			purchase_at, account_id, person_party_id, site_id,
-			source_module, source_type, source_id, source_version,
-			uploader_subject
-		) VALUES (
-			$1, $2, 'in', 'posted', now(), $3, $4,
-			'IRR', 'toman', $5, $6,
-			$7, $8, $9, $10,
-			'sales', 'day_close', $11, $12,
-			$13
-		)`,
-		entryID, orgID, p.Title, p.CategoryID,
-		enteredAmount, amountMinorStr,
-		p.OccurredAt, p.MoneyAccountID, personArg, p.SiteID,
-		p.DayCloseID, p.Version,
-		p.Actor,
-	); err != nil {
+	if err := queries.InsertExpenseDayCloseEntry(ctx, sqlcgen.InsertExpenseDayCloseEntryParams{
+		ID:               entryID,
+		OrgID:            orgID,
+		Title:            validText(p.Title),
+		CategoryID:       validUUID(p.CategoryID),
+		EnteredAmount:    validText(enteredAmount),
+		AmountMinorUnits: validText(amountMinorStr),
+		PurchaseAt:       validTime(p.OccurredAt),
+		AccountID:        validUUID(p.MoneyAccountID),
+		PersonPartyID:    person,
+		SiteID:           validUUID(p.SiteID),
+		SourceID:         validUUID(p.DayCloseID),
+		SourceVersion:    validInt32(p.Version),
+		UploaderSubject:  p.Actor,
+	}); err != nil {
 		return uuid.Nil, err
 	}
 
@@ -630,33 +574,36 @@ func (s *PostgresStore) postDayCloseInEntryAndPaymentTx(ctx context.Context, tx 
 		"",
 		entryID.String()+":"+amountMinorStr,
 	)
-	var refArg any
+	var reference sql.NullString
 	if trimmedDate := strings.TrimSpace(p.BusinessDate); trimmedDate != "" {
-		refArg = trimmedDate
+		reference = validText(trimmedDate)
 	}
-	if _, err := tx.ExecContext(ctx, `
-		INSERT INTO expenses.payments (
-			id, org_id, direction, money_account_id, site_id,
-			entered_amount, amount_minor_units, paid_at, method,
-			reference, note, recorded_by_subject, idempotency_key, request_hash
-		) VALUES (
-			$1, $2, 'in', $3, $4,
-			$5, $6, $7, $8,
-			$9, $10, $11, $12, $13
-		)`,
-		paymentID, orgID, p.MoneyAccountID, p.SiteID,
-		enteredAmount, amountMinorStr, p.OccurredAt, method,
-		refArg, p.Title, p.Actor, p.IdempotencyKey, reqHash,
-	); err != nil {
+	if err := queries.InsertExpenseDayClosePayment(ctx, sqlcgen.InsertExpenseDayClosePaymentParams{
+		ID:                paymentID,
+		OrgID:             orgID,
+		MoneyAccountID:    validUUID(p.MoneyAccountID),
+		SiteID:            validUUID(p.SiteID),
+		EnteredAmount:     enteredAmount,
+		AmountMinorUnits:  amountMinorStr,
+		PaidAt:            p.OccurredAt,
+		Method:            method,
+		Reference:         reference,
+		Note:              validText(p.Title),
+		RecordedBySubject: p.Actor,
+		IdempotencyKey:    validText(p.IdempotencyKey),
+		RequestHash:       validText(reqHash),
+	}); err != nil {
 		return uuid.Nil, err
 	}
 
-	if _, err := tx.ExecContext(ctx, `
-		INSERT INTO expenses.payment_allocations (
-			id, org_id, payment_id, entry_id, amount_minor_units, recorded_by_subject
-		) VALUES ($1, $2, $3, $4, $5, $6)`,
-		uuid.New(), orgID, paymentID, entryID, amountMinorStr, p.Actor,
-	); err != nil {
+	if err := queries.InsertExpenseDayClosePaymentAllocation(ctx, sqlcgen.InsertExpenseDayClosePaymentAllocationParams{
+		ID:                uuid.New(),
+		OrgID:             orgID,
+		PaymentID:         paymentID,
+		EntryID:           entryID,
+		AmountMinorUnits:  amountMinorStr,
+		RecordedBySubject: p.Actor,
+	}); err != nil {
 		return uuid.Nil, err
 	}
 
@@ -696,53 +643,13 @@ func (s *PostgresStore) ReverseDayCloseEntriesTx(ctx context.Context, tx *sql.Tx
 	}
 
 	orgID := tenancy.MustOrg(ctx)
-	rows, err := tx.QueryContext(ctx, `
-		SELECT id, type, COALESCE(title, ''), category_id, entered_amount::text, amount_minor_units::text,
-		       purchase_at, account_id, site_id
-		FROM expenses.expenses
-		WHERE org_id = $1
-		  AND source_module = 'sales'
-		  AND source_type = 'day_close'
-		  AND source_id = $2
-		  AND source_version = $3
-		  AND type IN ('in', 'adjustment')
-		  AND record_status = 'posted'
-		ORDER BY account_id ASC, id ASC
-		FOR UPDATE`,
-		orgID, input.DayCloseID, input.ClosedVersion,
-	)
+	queries := sqlcgen.New(tx)
+	originals, err := queries.ListExpenseDayCloseOriginals(ctx, sqlcgen.ListExpenseDayCloseOriginalsParams{
+		OrgID:         orgID,
+		DayCloseID:    input.DayCloseID,
+		SourceVersion: validInt32(input.ClosedVersion),
+	})
 	if err != nil {
-		return err
-	}
-
-	type origEntry struct {
-		id               uuid.UUID
-		entryType        string
-		title            string
-		categoryID       uuid.NullUUID
-		enteredAmount    string
-		amountMinorUnits string
-		occurredAt       time.Time
-		accountID        uuid.NullUUID
-		siteID           uuid.NullUUID
-	}
-	var originals []origEntry
-	for rows.Next() {
-		var o origEntry
-		if scanErr := rows.Scan(
-			&o.id, &o.entryType, &o.title, &o.categoryID, &o.enteredAmount, &o.amountMinorUnits,
-			&o.occurredAt, &o.accountID, &o.siteID,
-		); scanErr != nil {
-			_ = rows.Close()
-			return scanErr
-		}
-		originals = append(originals, o)
-	}
-	if err := rows.Err(); err != nil {
-		_ = rows.Close()
-		return err
-	}
-	if err := rows.Close(); err != nil {
 		return err
 	}
 	if len(originals) == 0 {
@@ -753,19 +660,19 @@ func (s *PostgresStore) ReverseDayCloseEntriesTx(ctx context.Context, tx *sql.Tx
 	reopenReason := strings.TrimSpace(input.Reason)
 
 	for _, orig := range originals {
-		occurredAt := orig.occurredAt.UTC()
+		occurredAt := orig.PurchaseAt.Time.UTC()
 		if err := s.isPeriodClosed(ctx, orgID, occurredAt); err != nil {
 			return err
 		}
 
-		if orig.entryType == EntryTypeAdjustment {
-			before, err := expenseSnapshotTx(ctx, tx, orgID, orig.id)
+		if orig.Type == EntryTypeAdjustment {
+			before, err := expenseSnapshotTx(ctx, tx, orgID, orig.ID)
 			if err != nil {
 				return err
 			}
 			revRes, err := expenseRecorder.Record(ctx, tx, revisions.RecordInput{
 				OrgID:           orgID,
-				EntityID:        orig.id,
+				EntityID:        orig.ID,
 				Action:          revisions.ActionVoided,
 				Actor:           actor,
 				Details:         map[string]any{"reason": voidReason},
@@ -776,21 +683,17 @@ func (s *PostgresStore) ReverseDayCloseEntriesTx(ctx context.Context, tx *sql.Tx
 			if err != nil {
 				return mapRecorderError(err)
 			}
-			if _, err := tx.ExecContext(ctx, `
-				UPDATE expenses.expenses
-				SET record_status = 'void',
-				    voided_at = now(),
-				    voided_by_subject = $3,
-				    void_reason = $4,
-				    updated_at = now()
-				WHERE org_id = $1 AND id = $2 AND record_status = 'posted'`,
-				orgID, orig.id, actor, voidReason,
-			); err != nil {
+			if err := queries.VoidExpenseDayCloseAdjustment(ctx, sqlcgen.VoidExpenseDayCloseAdjustmentParams{
+				OrgID:           orgID,
+				ID:              orig.ID,
+				VoidedBySubject: validText(actor),
+				VoidReason:      validText(voidReason),
+			}); err != nil {
 				return err
 			}
 			if err := s.repostTx(ctx, tx, LedgerRepostEvent{
 				OrgID:     orgID,
-				ExpenseID: orig.id,
+				ExpenseID: orig.ID,
 				Action:    revisions.ActionVoided,
 				Revision:  revRes.Version,
 				Actor:     actor,
@@ -803,67 +706,42 @@ func (s *PostgresStore) ReverseDayCloseEntriesTx(ctx context.Context, tx *sql.Tx
 		}
 
 		// Void active payments linked to this day close entry.
-		payRows, err := tx.QueryContext(ctx, `
-			SELECT p.id, p.amount_minor_units::text
-			FROM expenses.payment_allocations pa
-			JOIN expenses.payments p ON p.org_id = pa.org_id AND p.id = pa.payment_id
-			WHERE pa.org_id = $1 AND pa.entry_id = $2 AND p.voided_at IS NULL
-			ORDER BY p.id ASC`,
-			orgID, orig.id,
-		)
+		payments, err := queries.ListActivePaymentsForExpenseDayClose(ctx, sqlcgen.ListActivePaymentsForExpenseDayCloseParams{
+			OrgID:   orgID,
+			EntryID: orig.ID,
+		})
 		if err != nil {
-			return err
-		}
-		type activePay struct {
-			id          uuid.UUID
-			amountMinor string
-		}
-		var payments []activePay
-		for payRows.Next() {
-			var p activePay
-			if scanErr := payRows.Scan(&p.id, &p.amountMinor); scanErr != nil {
-				_ = payRows.Close()
-				return scanErr
-			}
-			payments = append(payments, p)
-		}
-		if err := payRows.Err(); err != nil {
-			_ = payRows.Close()
-			return err
-		}
-		if err := payRows.Close(); err != nil {
 			return err
 		}
 
 		for _, pay := range payments {
-			var voidedID string
-			if err := tx.QueryRowContext(ctx, `
-				UPDATE expenses.payments
-				SET voided_at = now(), voided_by_subject = $3, void_reason = $4
-				WHERE org_id = $1 AND id = $2 AND voided_at IS NULL
-				RETURNING id::text`,
-				orgID, pay.id, actor, voidReason,
-			).Scan(&voidedID); err != nil {
+			voidedID, err := queries.VoidExpenseDayClosePayment(ctx, sqlcgen.VoidExpenseDayClosePaymentParams{
+				OrgID:           orgID,
+				ID:              pay.ID,
+				VoidedBySubject: validText(actor),
+				VoidReason:      validText(voidReason),
+			})
+			if err != nil {
 				return err
 			}
 
-			snapshot, err := expenseSnapshotTx(ctx, tx, orgID, orig.id)
+			snapshot, err := expenseSnapshotTx(ctx, tx, orgID, orig.ID)
 			if err != nil {
 				return err
 			}
 			if _, err := expenseRecorder.Record(ctx, tx, revisions.RecordInput{
 				OrgID:           orgID,
-				EntityID:        orig.id,
+				EntityID:        orig.ID,
 				Action:          revisions.ActionPaymentVoided,
 				Actor:           actor,
 				Before:          snapshot,
 				After:           snapshot,
-				Details:         map[string]any{"payment_id": voidedID, "amount_minor_units": pay.amountMinor, "reason": voidReason},
+				Details:         map[string]any{"payment_id": voidedID, "amount_minor_units": pay.AmountMinorUnits, "reason": voidReason},
 				RecordUnchanged: true,
 			}); err != nil {
 				return mapRecorderError(err)
 			}
-			refunded, err := paymentRefundedEvent(orgID, voidedID, voidedID, pay.amountMinor)
+			refunded, err := paymentRefundedEvent(orgID, voidedID, voidedID, pay.AmountMinorUnits)
 			if err != nil {
 				return err
 			}
@@ -874,12 +752,12 @@ func (s *PostgresStore) ReverseDayCloseEntriesTx(ctx context.Context, tx *sql.Tx
 
 		// Insert system reversal entry referencing the original entry.
 		revEntryID := uuid.New()
-		revTitle := "برگشت " + orig.title
-		if strings.TrimSpace(orig.title) == "" {
+		revTitle := "برگشت " + orig.Title
+		if strings.TrimSpace(orig.Title) == "" {
 			revTitle = "برگشت بستن روز"
 		}
 		extrasMap := map[string]any{
-			"reversed_entry_id":       orig.id.String(),
+			"reversed_entry_id":       orig.ID.String(),
 			"reversed_source_version": input.ClosedVersion,
 			"reopen_reason":           reopenReason,
 		}
@@ -888,30 +766,25 @@ func (s *PostgresStore) ReverseDayCloseEntriesTx(ctx context.Context, tx *sql.Tx
 			return err
 		}
 
-		if _, err := tx.ExecContext(ctx, `
-			INSERT INTO expenses.expenses (
-				id, org_id, type, record_status, posted_at, title, category_id,
-				currency_code, denomination_code, entered_amount, amount_minor_units,
-				purchase_at, extras, account_id, site_id,
-				source_module, source_type, source_id, source_version,
-				uploader_subject
-			) VALUES (
-				$1, $2, 'reversal', 'posted', now(), $3, $4,
-				'IRR', 'toman', $5, $6,
-				$7, $8, $9, $10,
-				'sales', 'day_close', $11, $12,
-				$13
-			)`,
-			revEntryID, orgID, revTitle, orig.categoryID,
-			orig.enteredAmount, orig.amountMinorUnits,
-			occurredAt, extrasJSON, orig.accountID, orig.siteID,
-			input.DayCloseID, input.ReopenVersion,
-			actor,
-		); err != nil {
+		if err := queries.InsertExpenseDayCloseReversal(ctx, sqlcgen.InsertExpenseDayCloseReversalParams{
+			ID:               revEntryID,
+			OrgID:            orgID,
+			Title:            validText(revTitle),
+			CategoryID:       orig.CategoryID,
+			EnteredAmount:    validText(orig.EnteredAmount),
+			AmountMinorUnits: validText(orig.AmountMinorUnits),
+			PurchaseAt:       validTime(occurredAt),
+			Extras:           extrasJSON,
+			AccountID:        orig.AccountID,
+			SiteID:           orig.SiteID,
+			SourceID:         validUUID(input.DayCloseID),
+			SourceVersion:    validInt32(input.ReopenVersion),
+			UploaderSubject:  actor,
+		}); err != nil {
 			return err
 		}
 
-		if _, err := s.snapshotRecordValuationsTx(ctx, tx, orgID, "entry", revEntryID, orig.amountMinorUnits, occurredAt, 1); err != nil {
+		if _, err := s.snapshotRecordValuationsTx(ctx, tx, orgID, "entry", revEntryID, orig.AmountMinorUnits, occurredAt, 1); err != nil {
 			return err
 		}
 		revCreated, err := expenseSnapshotTx(ctx, tx, orgID, revEntryID)
@@ -944,18 +817,8 @@ func (s *PostgresStore) ReverseDayCloseEntriesTx(ctx context.Context, tx *sql.Tx
 }
 
 func ensureSalesCategoryTx(ctx context.Context, tx *sql.Tx, orgID uuid.UUID) (uuid.UUID, error) {
-	var catID uuid.UUID
-	err := tx.QueryRowContext(ctx, `
-		SELECT id
-		FROM expenses.expense_categories
-		WHERE org_id = $1 AND nature = 'sales'
-		ORDER BY is_active DESC,
-		         CASE WHEN slug = 'sales' THEN 0 WHEN standard_category_code = 'sales_correction' THEN 1 ELSE 2 END,
-		         sort_order ASC,
-		         id ASC
-		LIMIT 1`,
-		orgID,
-	).Scan(&catID)
+	queries := sqlcgen.New(tx)
+	catID, err := queries.ExpenseDaySalesCategoryID(ctx, orgID)
 	if err == nil {
 		return catID, nil
 	}
@@ -966,17 +829,10 @@ func ensureSalesCategoryTx(ctx context.Context, tx *sql.Tx, orgID uuid.UUID) (uu
 	// Minimal test fixtures may not have seeded restaurant template categories yet;
 	// insert a default sales category so posted 'in' entries always satisfy the
 	// non-null category constraint and carry nature='sales'.
-	err = tx.QueryRowContext(ctx, `
-		INSERT INTO expenses.expense_categories (
-			id, org_id, depth, nature, slug, name_fa, name_en, sort_order
-		) VALUES (
-			$1, $2, 1, 'sales', 'sales', 'فروش', 'Sales', 1
-		)
-		ON CONFLICT (org_id, slug) DO UPDATE
-		SET nature = expenses.expense_categories.nature
-		RETURNING id`,
-		uuid.New(), orgID,
-	).Scan(&catID)
+	catID, err = queries.InsertExpenseDaySalesCategory(ctx, sqlcgen.InsertExpenseDaySalesCategoryParams{
+		ID:    uuid.New(),
+		OrgID: orgID,
+	})
 	if err != nil {
 		return uuid.Nil, fmt.Errorf("ensure sales category: %w", err)
 	}
@@ -984,18 +840,8 @@ func ensureSalesCategoryTx(ctx context.Context, tx *sql.Tx, orgID uuid.UUID) (uu
 }
 
 func ensureTipsCategoryTx(ctx context.Context, tx *sql.Tx, orgID uuid.UUID) (uuid.UUID, error) {
-	var catID uuid.UUID
-	err := tx.QueryRowContext(ctx, `
-		SELECT id
-		FROM expenses.expense_categories
-		WHERE org_id = $1 AND nature = 'held_for_others'
-		ORDER BY is_active DESC,
-		         CASE WHEN slug = 'tips' THEN 0 WHEN standard_category_code = 'tips' THEN 1 ELSE 2 END,
-		         sort_order ASC,
-		         id ASC
-		LIMIT 1`,
-		orgID,
-	).Scan(&catID)
+	queries := sqlcgen.New(tx)
+	catID, err := queries.ExpenseDayTipsCategoryID(ctx, orgID)
 	if err == nil {
 		return catID, nil
 	}
@@ -1003,17 +849,10 @@ func ensureTipsCategoryTx(ctx context.Context, tx *sql.Tx, orgID uuid.UUID) (uui
 		return uuid.Nil, err
 	}
 
-	err = tx.QueryRowContext(ctx, `
-		INSERT INTO expenses.expense_categories (
-			id, org_id, depth, nature, slug, name_fa, name_en, standard_category_code, sort_order
-		) VALUES (
-			$1, $2, 1, 'held_for_others', 'tips', 'انعام', 'Tips', 'tips', 110
-		)
-		ON CONFLICT (org_id, slug) DO UPDATE
-		SET nature = expenses.expense_categories.nature
-		RETURNING id`,
-		uuid.New(), orgID,
-	).Scan(&catID)
+	catID, err = queries.InsertExpenseDayTipsCategory(ctx, sqlcgen.InsertExpenseDayTipsCategoryParams{
+		ID:    uuid.New(),
+		OrgID: orgID,
+	})
 	if err != nil {
 		return uuid.Nil, fmt.Errorf("ensure tips category: %w", err)
 	}
@@ -1033,6 +872,24 @@ func dayCloseTipPaymentIdempotencyKey(dayCloseID uuid.UUID, version, idx int, ti
 	sum := sha256.Sum256([]byte(fmt.Sprintf("day_close_tip:%s:v%d:%d:%s:%s:%s",
 		dayCloseID.String(), version, idx, tip.MoneyAccountID.String(), tip.PaymentMethod, person)))
 	return "dct:" + hex.EncodeToString(sum[:24])
+}
+
+// validText, validUUID, validTime and validInt32 wrap values that sqlc types as
+// nullable columns. Every value bound by day close is set, so each is valid.
+func validText(value string) sql.NullString {
+	return sql.NullString{String: value, Valid: true}
+}
+
+func validUUID(id uuid.UUID) uuid.NullUUID {
+	return uuid.NullUUID{UUID: id, Valid: true}
+}
+
+func validTime(value time.Time) sql.NullTime {
+	return sql.NullTime{Time: value, Valid: true}
+}
+
+func validInt32(value int) sql.NullInt32 {
+	return sql.NullInt32{Int32: int32(value), Valid: true}
 }
 
 func formatDayCloseVoidReason(reason string) string {
@@ -1109,52 +966,26 @@ func (s *PostgresStore) DayCloseArtifacts(ctx context.Context, keys []DayCloseAr
 			dbtx = tx
 		}
 
-		rows, qErr := dbtx.QueryContext(ctx, `
-			SELECT e.id, e.source_id, e.source_version, e.type, COALESCE(c.nature, ''), e.amount_minor_units::text
-			FROM expenses.expenses e
-			LEFT JOIN expenses.expense_categories c
-			  ON c.org_id = e.org_id AND c.id = e.category_id
-			WHERE e.org_id = $1
-			  AND e.source_module = 'sales'
-			  AND e.source_type = 'day_close'
-			  AND e.source_id = ANY(string_to_array(NULLIF($2::text, ''), ',')::uuid[])
-			  AND e.record_status = 'posted'
-			  AND e.type IN ('in', 'adjustment')
-			ORDER BY e.created_at ASC, e.id ASC`,
-			orgID, strings.Join(idStrs, ","),
-		)
+		artifactRows, qErr := sqlcgen.New(dbtx).ListExpenseDayCloseArtifactEntries(ctx, sqlcgen.ListExpenseDayCloseArtifactEntriesParams{
+			OrgID:        orgID,
+			SourceIdsCsv: strings.Join(idStrs, ","),
+		})
 		if qErr != nil {
 			return qErr
 		}
-		for rows.Next() {
-			var (
-				id, dcID          uuid.UUID
-				ver               int
-				entryType, nature string
-				amountMinor       string
-			)
-			if scanErr := rows.Scan(&id, &dcID, &ver, &entryType, &nature, &amountMinor); scanErr != nil {
-				_ = rows.Close()
-				return scanErr
-			}
-			if targetVersions[dcID] != ver {
+		for _, row := range artifactRows {
+			dcID := row.SourceID.UUID
+			if targetVersions[dcID] != int(row.SourceVersion.Int32) {
 				continue
 			}
 			matched = append(matched, matchedEntry{
-				id:          id,
+				id:          row.ID,
 				dayCloseID:  dcID,
-				entryType:   entryType,
-				nature:      nature,
-				amountMinor: amountMinor,
+				entryType:   row.Type,
+				nature:      row.Nature,
+				amountMinor: row.AmountMinorUnits,
 			})
-			entryIDs = append(entryIDs, id)
-		}
-		if rErr := rows.Err(); rErr != nil {
-			_ = rows.Close()
-			return rErr
-		}
-		if cErr := rows.Close(); cErr != nil {
-			return cErr
+			entryIDs = append(entryIDs, row.ID)
 		}
 		if len(entryIDs) == 0 {
 			return nil
