@@ -14,7 +14,7 @@ import (
 )
 
 // Payslip statuses. Only draft payslips change through generation or the draft
-// edit; paid is set by a later slice (manovaspace/falak#544).
+// edit; paid is set by PayPayslip (POST .../pay) and cleared by VoidPayslipPayment.
 const (
 	PayslipDraft    = "draft"
 	PayslipApproved = "approved"
@@ -83,7 +83,8 @@ type Payslip struct {
 	VoidReason     *string
 	Version        int64
 	Lines          []PayslipLine
-	// Finance state (manovaspace/falak#544). Set once the payslip is approved.
+	// Finance state after approve/pay. Approve sets FinanceEntryID;
+	// PayPayslip sets FinancePaymentID, MoneyAccountID and PaidAt.
 	FinanceEntryID       *uuid.UUID
 	FinanceSourceVersion *int64
 	FinancePaymentID     *uuid.UUID
