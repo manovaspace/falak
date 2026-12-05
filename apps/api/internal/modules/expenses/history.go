@@ -555,10 +555,15 @@ func (s *PostgresStore) RestoreRevision(ctx context.Context, input RestoreInput)
 		return err
 	}
 	defer func() { _ = tx.Rollback() }()
-	if _, err := s.applyExpenseUpdate(ctx, tx, orgID, edit, revisions.ActionRestored, &restoredFrom, counterparty); err != nil {
+	var dropped []uuid.UUID
+	if _, err := s.applyExpenseUpdate(ctx, tx, orgID, edit, revisions.ActionRestored, &restoredFrom, counterparty, &dropped); err != nil {
 		return err
 	}
-	return tx.Commit()
+	if err := tx.Commit(); err != nil {
+		return err
+	}
+	s.dismissRemovedBillLinesAfterCommit(ctx, orgID, dropped, edit.Actor)
+	return nil
 }
 
 // expenseBaseline returns who created the entry and when, the source of the

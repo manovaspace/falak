@@ -1139,13 +1139,15 @@ func (s *PostgresStore) UpdateExpense(ctx context.Context, update ExpenseUpdate)
 		return err
 	}
 	defer func() { _ = tx.Rollback() }()
-	if _, err := s.applyExpenseUpdate(ctx, tx, orgID, update, revisions.ActionUpdated, nil, counterparty); err != nil {
+	var dropped []uuid.UUID
+	if _, err := s.applyExpenseUpdate(ctx, tx, orgID, update, revisions.ActionUpdated, nil, counterparty, &dropped); err != nil {
 		return err
 	}
 	if err := tx.Commit(); err != nil {
 		return err
 	}
 	s.ReconcileBillLinesAfterCommit(ctx, orgID, update.ID, nil, nil, update.Actor)
+	s.dismissRemovedBillLinesAfterCommit(ctx, orgID, dropped, update.Actor)
 	return nil
 }
 
@@ -1153,8 +1155,9 @@ func (s *PostgresStore) UpdateExpense(ctx context.Context, update ExpenseUpdate)
 // via expenseRecorder, refuses terminal void state, stale expected_version,
 // closed fiscal periods, and totals below the paid sum, writes the edit without
 // touching payments/attachments/links, appends a revision when the stored state
-// changed, and invokes the M8 ledger re-post seam inside the same transaction.
-func (s *PostgresStore) applyExpenseUpdate(ctx context.Context, tx *sql.Tx, orgID uuid.UUID, update ExpenseUpdate, action string, restoredFrom *int, counterparty uuid.NullUUID) (bool, error) {
+// changed, and invokes the M8 ledger re-post seam inside the same transaction. The
+// ids of the bill lines the write dropped are stored in droppedLines (#676).
+func (s *PostgresStore) applyExpenseUpdate(ctx context.Context, tx *sql.Tx, orgID uuid.UUID, update ExpenseUpdate, action string, restoredFrom *int, counterparty uuid.NullUUID, droppedLines *[]uuid.UUID) (bool, error) {
 	// The lock serializes edits, voids and payments on this expense: a payment
 	// cannot land between the paid sum and the update, and two edits cannot both
 	// pass the version check.
@@ -1188,7 +1191,7 @@ func (s *PostgresStore) applyExpenseUpdate(ctx context.Context, tx *sql.Tx, orgI
 	if err != nil {
 		return false, err
 	}
-	if err := s.writeExpenseUpdate(ctx, tx, orgID, update, counterparty); err != nil {
+	if err := s.writeExpenseUpdate(ctx, tx, orgID, update, counterparty, droppedLines); err != nil {
 		return false, err
 	}
 	after, err := expenseSnapshotTx(ctx, tx, orgID, update.ID)
@@ -1367,8 +1370,9 @@ func (s *PostgresStore) voidRecordTx(ctx context.Context, tx *sql.Tx, orgID uuid
 }
 
 // writeExpenseUpdate writes the expense's edited columns, extras and lines
-// inside the caller's transaction, which already holds the expense lock.
-func (s *PostgresStore) writeExpenseUpdate(ctx context.Context, tx *sql.Tx, orgID uuid.UUID, update ExpenseUpdate, counterparty uuid.NullUUID) error {
+// inside the caller's transaction, which already holds the expense lock. The ids of
+// the lines the edit dropped are stored in droppedLines.
+func (s *PostgresStore) writeExpenseUpdate(ctx context.Context, tx *sql.Tx, orgID uuid.UUID, update ExpenseUpdate, counterparty uuid.NullUUID, droppedLines *[]uuid.UUID) error {
 	var quantity, unit any
 	if update.Quantity != nil {
 		quantity = *update.Quantity
@@ -1449,9 +1453,11 @@ func (s *PostgresStore) writeExpenseUpdate(ctx context.Context, tx *sql.Tx, orgI
 		if linked {
 			return ErrExpenseReceiveLinked
 		}
-		if err := replaceExpenseLines(ctx, queries, orgID, update.ID, update.Lines); err != nil {
+		dropped, err := replaceExpenseLinesTracked(ctx, queries, orgID, update.ID, update.Lines)
+		if err != nil {
 			return err
 		}
+		*droppedLines = dropped
 	}
 	if update.SetAllocations {
 		if err := replaceEntryLevelAllocations(ctx, queries, orgID, update.ID, update.Allocations); err != nil {
@@ -2193,6 +2199,43 @@ func loadExpenseLinesAndEntryAllocFlag(ctx context.Context, db sqlcgen.DBTX, exp
 		lines = append(lines, line)
 	}
 	return lines, hasEntryLevelAllocations, nil
+}
+
+// replaceExpenseLinesTracked replaces the lines like replaceExpenseLines and returns the
+// ids of the stored lines that the new set drops (#676). Their discrepancy records are
+// closed after the commit.
+func replaceExpenseLinesTracked(ctx context.Context, queries *sqlcgen.Queries, orgID, expenseID uuid.UUID, lines []ExpenseLine) ([]uuid.UUID, error) {
+	stored, err := queries.ListExpenseLines(ctx, sqlcgen.ListExpenseLinesParams{OrgID: orgID, ExpenseID: expenseID})
+	if err != nil {
+		return nil, err
+	}
+	storedIDs := make([]uuid.UUID, 0, len(stored))
+	for _, row := range stored {
+		storedIDs = append(storedIDs, row.ID)
+	}
+	if err := replaceExpenseLines(ctx, queries, orgID, expenseID, lines); err != nil {
+		return nil, err
+	}
+	return droppedLineIDs(storedIDs, lines), nil
+}
+
+// droppedLineIDs returns the stored line ids that lines does not keep. A line keeps its
+// id when the client sends it; a line sent without one gets a new id, so the stored one
+// it replaces is dropped.
+func droppedLineIDs(stored []uuid.UUID, lines []ExpenseLine) []uuid.UUID {
+	kept := make(map[uuid.UUID]struct{}, len(lines))
+	for _, line := range lines {
+		if id, err := uuid.Parse(strings.TrimSpace(line.ID)); err == nil {
+			kept[id] = struct{}{}
+		}
+	}
+	var dropped []uuid.UUID
+	for _, id := range stored {
+		if _, ok := kept[id]; !ok {
+			dropped = append(dropped, id)
+		}
+	}
+	return dropped
 }
 
 // replaceExpenseLines writes the complete line set (and each line's

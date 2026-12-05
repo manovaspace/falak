@@ -453,6 +453,109 @@ func TestUpdateEntryRejudgesUnitPrice(t *testing.T) {
 	}
 }
 
+// TestLineReplacementKeepsSentLineAndDismissesRemovedLine (#676): an edit that sends a bill
+// line's id keeps its open price record on that line. An edit that replaces the line with a new
+// one dismisses the record of the removed line, so no open record names a line that is gone.
+func TestLineReplacementKeepsSentLineAndDismissesRemovedLine(t *testing.T) {
+	f := newPurchaseFixture(t)
+	item := uuid.New()
+	baseline, baselineLine := uuid.New(), uuid.New()
+	f.bill(baseline, baselineLine, item, 1, 200)
+
+	expense, line := uuid.New(), uuid.New()
+	f.bill(expense, line, item, 2, 240)
+	before := f.matching("price_variance")
+	if len(before) != 1 || before[0].status != "open" {
+		t.Fatalf("price_variance before edit = %+v, want one open record", before)
+	}
+
+	itemText := item.String()
+	version := f.expenseVersion(expense)
+	if err := f.store.UpdateEntry(f.ctx, expenses.EntryUpdate{
+		ID: expense, ExpectedVersion: version, Actor: purchaseUploader,
+		EnteredAmount: "720", AmountMinorUnits: "720", OccurredAt: time.Now().UTC(),
+		SetLines: true,
+		Lines: []expenses.ExpenseLine{{
+			ID: line.String(), ItemID: &itemText, Description: "chicken",
+			Quantity: 3, UnitPrice: 240, TotalPrice: 720,
+		}},
+	}); err != nil {
+		t.Fatalf("keep line: %v", err)
+	}
+	if got := f.matching("price_variance"); len(got) != 1 || got[0].id != before[0].id || got[0].status != "open" {
+		t.Fatalf("after an edit that keeps the line id = %+v, want the same record still open", got)
+	}
+
+	version = f.expenseVersion(expense)
+	if err := f.store.UpdateEntry(f.ctx, expenses.EntryUpdate{
+		ID: expense, ExpectedVersion: version, Actor: purchaseUploader,
+		EnteredAmount: "480", AmountMinorUnits: "480", OccurredAt: time.Now().UTC(),
+		SetLines: true,
+		Lines: []expenses.ExpenseLine{{
+			ItemID: &itemText, Description: "chicken", Quantity: 2, UnitPrice: 240, TotalPrice: 480,
+		}},
+	}); err != nil {
+		t.Fatalf("replace line: %v", err)
+	}
+	f.requireRemovedLineDismissed(before[0].id)
+}
+
+// TestExpenseEditDismissesRemovedLineThroughUpdateExpense (#676): the edit path that writes
+// lines without re-judging the entry dismisses the records of a line it drops too.
+func TestExpenseEditDismissesRemovedLineThroughUpdateExpense(t *testing.T) {
+	f := newPurchaseFixture(t)
+	item := uuid.New()
+	baseline, baselineLine := uuid.New(), uuid.New()
+	f.bill(baseline, baselineLine, item, 1, 200)
+
+	expense, line := uuid.New(), uuid.New()
+	f.bill(expense, line, item, 2, 240)
+	before := f.matching("price_variance")
+	if len(before) != 1 || before[0].status != "open" {
+		t.Fatalf("price_variance before edit = %+v, want one open record", before)
+	}
+
+	itemText := item.String()
+	if err := f.store.UpdateExpense(f.ctx, expenses.ExpenseUpdate{
+		ID: expense, CategoryID: f.category.String(), Actor: purchaseUploader,
+		EnteredAmount: "480", AmountMinorUnits: "480", PurchaseAt: time.Now().UTC(),
+		SetLines: true,
+		Lines: []expenses.ExpenseLine{{
+			ItemID: &itemText, Description: "chicken", Quantity: 2, UnitPrice: 240, TotalPrice: 480,
+		}},
+	}); err != nil {
+		t.Fatalf("update expense: %v", err)
+	}
+	f.requireRemovedLineDismissed(before[0].id)
+}
+
+// expenseVersion reads the stored version of one expense for an edit's expected_version.
+func (f purchaseFixture) expenseVersion(expense uuid.UUID) int {
+	f.t.Helper()
+	var version int
+	if err := f.db.QueryRowContext(f.ctx, `SELECT version FROM expenses.expenses WHERE id=$1`, expense).Scan(&version); err != nil {
+		f.t.Fatal(err)
+	}
+	return version
+}
+
+// requireRemovedLineDismissed checks that the record of a removed line is dismissed with
+// the removal reason, and that the replacement line's own record is the only open one.
+func (f purchaseFixture) requireRemovedLineDismissed(removed uuid.UUID) {
+	f.t.Helper()
+	var status, resolution, note string
+	if err := f.db.QueryRowContext(f.ctx, `SELECT status, COALESCE(resolution_kind,''), COALESCE(resolution_note,'')
+		FROM discrepancies.discrepancies WHERE org_id=$1 AND id=$2`, testutil.OrgID, removed).Scan(&status, &resolution, &note); err != nil {
+		f.t.Fatal(err)
+	}
+	if status != "dismissed" || resolution != "dismissed" || note != removedBillLineNote {
+		f.t.Fatalf("removed line's record = %s / %s / %q, want dismissed with the removal reason", status, resolution, note)
+	}
+}
+
+// removedBillLineNote is the resolution note the expenses module writes for a removed line.
+const removedBillLineNote = "bill line removed from the bill"
+
 // openCount counts the open discrepancy records of the organization.
 func (f purchaseFixture) openCount() int {
 	f.t.Helper()

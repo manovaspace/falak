@@ -32,7 +32,13 @@ type ReceiveDiscrepancies interface {
 	// JudgeUnbilledReceive makes the unbilled_receive record of one receive match
 	// its state: open with the uncovered quantity, or closed.
 	JudgeUnbilledReceive(ctx context.Context, facts UnbilledReceiveDiscrepancyFacts) error
+	// DismissBillLines closes the open quantity and price records of bill lines that
+	// no longer exist, because an edit removed them (#676).
+	DismissBillLines(ctx context.Context, lineIDs []uuid.UUID, actor, reason string) error
 }
+
+// removedBillLineReason is the resolution note of a record whose bill line an edit removed.
+const removedBillLineReason = "bill line removed from the bill"
 
 // BillLineDiscrepancyFacts is the state of one bill line and its receives. Quantities
 // are decimal strings. ReceivedKnown is false while a receive of the line is pending
@@ -431,6 +437,19 @@ func activeReceiptBatchesTx(ctx context.Context, tx *sql.Tx, org, expenseID uuid
 		return nil, fmt.Errorf("expenses: list receipts of bill: %w", err)
 	}
 	return batches, nil
+}
+
+// dismissRemovedBillLinesAfterCommit closes the discrepancy records of bill lines that an
+// edit removed from the bill, so no open record points at a line that is gone (#676).
+// Best effort: a failure is logged and never undoes the committed edit.
+func (s *PostgresStore) dismissRemovedBillLinesAfterCommit(ctx context.Context, org uuid.UUID, lineIDs []uuid.UUID, actor string) {
+	if s.receiveDiscrepancies == nil || len(lineIDs) == 0 {
+		return
+	}
+	ctx = tenancy.WithOrg(ctx, org)
+	if err := s.receiveDiscrepancies.DismissBillLines(ctx, lineIDs, actor, removedBillLineReason); err != nil {
+		slog.Default().Warn("purchase discrepancies: dismiss removed bill lines failed", "line_count", len(lineIDs), "error", err.Error())
+	}
 }
 
 // judgeReleasedReceiptsAfterCommit re-judges the unbilled record of each receive whose
