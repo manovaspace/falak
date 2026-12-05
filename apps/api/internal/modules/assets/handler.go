@@ -48,6 +48,7 @@ func (h Handler) RegisterRoutes(api fiber.Router) {
 	g.Post("/drafts/:id/dismiss", h.Auth.MiddlewareAnyScopedAcrossSites(nil, identity.PermAssetsWrite), h.dismissDraft)
 	g.Get("/reminders", h.Auth.MiddlewareAnyScopedAcrossSites(assetQueryScopes, identity.PermAssetsRead), h.listReminders)
 
+	g.Get("/scan", h.Auth.MiddlewareAnyScopedAcrossSites(nil, identity.PermAssetsRead), h.scanAsset)
 	g.Get("", h.Auth.MiddlewareAnyScopedAcrossSites(assetQueryScopes, identity.PermAssetsRead), h.listAssets)
 	g.Post("", h.Auth.MiddlewareAnyScopedAcrossSites(nil, identity.PermAssetsWrite), h.createAsset)
 	g.Get("/:id", h.Auth.MiddlewareAnyScopedAcrossSites(nil, identity.PermAssetsRead), h.getAsset)
@@ -271,6 +272,7 @@ func (h Handler) listAssets(c fiber.Ctx) error {
 		return assetError(err)
 	}
 	for i := range items {
+		items[i].QRPayload = qrPayloadFor(items[i])
 		maskAsset(c, &items[i])
 	}
 	return c.JSON(pagination.Result[Asset]{Items: items, Page: filter.Page, PageSize: filter.PageSize, Total: total})
@@ -550,6 +552,34 @@ func (h Handler) getAsset(c fiber.Ctx) error {
 	if err := requireSitePermission(c, item.SiteID, identity.PermAssetsRead); err != nil {
 		return err
 	}
+	item.QRPayload = qrPayloadFor(item)
+	maskAsset(c, &item)
+	return c.JSON(item)
+}
+
+// scanAsset is GET /assets/scan?code=AST-0042: it resolves a scanned tag code
+// to the asset. An unknown code and a code whose asset is outside the caller's
+// sites get the same 404 response, so the endpoint cannot be used to probe for
+// assets the caller may not read. Cost is masked as on the asset read.
+func (h Handler) scanAsset(c fiber.Ctx) error {
+	if err := h.ready(c); err != nil {
+		return err
+	}
+	code := strings.TrimSpace(c.Query("code"))
+	if code == "" {
+		return apierr.New(fiber.StatusBadRequest, apierr.InvalidQuery, "code is required")
+	}
+	item, err := h.Store.GetAssetByCode(c.Context(), code)
+	if errors.Is(err, ErrNotFound) {
+		return assetError(ErrNotFound)
+	}
+	if err != nil {
+		return assetError(err)
+	}
+	if !hasSitePermission(c, item.SiteID, identity.PermAssetsRead) {
+		return assetError(ErrNotFound)
+	}
+	item.QRPayload = qrPayloadFor(item)
 	maskAsset(c, &item)
 	return c.JSON(item)
 }

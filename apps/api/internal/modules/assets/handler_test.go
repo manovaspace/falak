@@ -118,6 +118,17 @@ func (m *memStore) GetAsset(_ context.Context, id uuid.UUID) (assets.Asset, erro
 	return a, nil
 }
 
+func (m *memStore) GetAssetByCode(_ context.Context, code string) (assets.Asset, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for _, a := range m.assets {
+		if a.Code == code {
+			return a, nil
+		}
+	}
+	return assets.Asset{}, assets.ErrNotFound
+}
+
 func (m *memStore) CreateAsset(_ context.Context, a assets.Asset, _ string, _ *string) (assets.Asset, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -284,6 +295,42 @@ func TestAssetsCostMasking(t *testing.T) {
 	}
 	if status, _ := f.do(t, http.MethodPatch, "/api/v1/assets/"+f.assetA.String(), `{"name":"Renamed"}`); status != http.StatusOK {
 		t.Fatalf("patch name status = %d, want 200", status)
+	}
+}
+
+// TestAssetScanResolvesWithinScopeOnly: a scanned in-scope tag resolves to its
+// asset with cost masked and qr_payload set. A tag on a site the caller cannot
+// read and an unknown tag get the same 404 response.
+func TestAssetScanResolvesWithinScopeOnly(t *testing.T) {
+	f := newFixture(t, "scanner", func(a, _ uuid.UUID) grants {
+		return grants{identity.PermAssetsRead: {a}}
+	})
+
+	status, raw := f.do(t, http.MethodGet, "/api/v1/assets/scan?code=A-1", "")
+	if status != http.StatusOK {
+		t.Fatalf("scan in-scope status = %d body=%s", status, raw)
+	}
+	var got assets.Asset
+	if err := json.Unmarshal(raw, &got); err != nil {
+		t.Fatal(err)
+	}
+	if got.ID != f.assetA || got.CostMinorUnits != nil || !got.CostMasked {
+		t.Fatalf("scan = %+v, want site A asset with cost masked", got)
+	}
+	if !strings.Contains(got.QRPayload, `"path":"/assets/`+f.assetA.String()+`"`) {
+		t.Fatalf("qr_payload = %q, want asset path", got.QRPayload)
+	}
+
+	outStatus, outBody := f.do(t, http.MethodGet, "/api/v1/assets/scan?code=B-1", "")
+	unknownStatus, unknownBody := f.do(t, http.MethodGet, "/api/v1/assets/scan?code=NOPE-9", "")
+	if outStatus != http.StatusNotFound || unknownStatus != http.StatusNotFound {
+		t.Fatalf("out-of-scope status = %d, unknown status = %d, want both 404", outStatus, unknownStatus)
+	}
+	if string(outBody) != string(unknownBody) {
+		t.Fatalf("out-of-scope body %s differs from unknown body %s", outBody, unknownBody)
+	}
+	if status, _ := f.do(t, http.MethodGet, "/api/v1/assets/scan", ""); status != http.StatusBadRequest {
+		t.Fatalf("scan without code status = %d, want 400", status)
 	}
 }
 

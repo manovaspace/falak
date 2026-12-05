@@ -58,6 +58,13 @@ FROM assets.assets
 WHERE id = sqlc.arg(id) AND org_id = sqlc.arg(org_id)
 FOR UPDATE;
 
+-- name: GetAssetByCode :one
+SELECT id, org_id, class_id, code, name, brand, model, serial, site_id, location_label, custodian_party_id,
+       ownership, acquired_on, acquisition, cost_minor_units, quantity, warranty_until, insured_until, insurance_ref,
+       status, status_at, disposal_kind, notes, version, created_at, updated_at
+FROM assets.assets
+WHERE org_id = sqlc.arg(org_id) AND code = sqlc.arg(code);
+
 -- name: InsertAsset :one
 INSERT INTO assets.assets (
   id, org_id, class_id, code, name, brand, model, serial, site_id, location_label, custodian_party_id,

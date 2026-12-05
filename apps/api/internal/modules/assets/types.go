@@ -72,9 +72,12 @@ type Asset struct {
 	StatusAt         time.Time     `json:"status_at"`
 	DisposalKind     *DisposalKind `json:"disposal_kind"`
 	Notes            *string       `json:"notes"`
-	Version          int           `json:"version"`
-	CreatedAt        time.Time     `json:"created_at"`
-	UpdatedAt        time.Time     `json:"updated_at"`
+	// QRPayload is the text printed in the tag QR label. Set by the read
+	// handlers (see qrPayloadFor); empty and omitted on write responses.
+	QRPayload string    `json:"qr_payload,omitempty"`
+	Version   int       `json:"version"`
+	CreatedAt time.Time `json:"created_at"`
+	UpdatedAt time.Time `json:"updated_at"`
 }
 
 // Event is one append-only history row for an asset.

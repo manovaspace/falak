@@ -43,6 +43,9 @@ type Store interface {
 
 	ListAssets(ctx context.Context, filter ListFilter) ([]Asset, int, error)
 	GetAsset(ctx context.Context, id uuid.UUID) (Asset, error)
+	// GetAssetByCode returns the asset with this tag code in the caller's
+	// organization, or ErrNotFound. Site scope is applied by the handler.
+	GetAssetByCode(ctx context.Context, code string) (Asset, error)
 	CreateAsset(ctx context.Context, a Asset, actor string, note *string) (Asset, error)
 	UpdateAsset(ctx context.Context, id uuid.UUID, m Mutation) (Asset, error)
 

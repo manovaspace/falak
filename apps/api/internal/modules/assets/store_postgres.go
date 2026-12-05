@@ -361,6 +361,20 @@ func (s *PostgresStore) GetAsset(ctx context.Context, id uuid.UUID) (Asset, erro
 	return mapAssetRow(sqlcgen.GetAssetRow(r)), nil
 }
 
+// GetAssetByCode returns the asset with this tag code in the caller's
+// organization. (org_id, code) is unique (assets_org_code_key), so the lookup
+// is exact and returns at most one row.
+func (s *PostgresStore) GetAssetByCode(ctx context.Context, code string) (Asset, error) {
+	r, err := s.queries.GetAssetByCode(ctx, sqlcgen.GetAssetByCodeParams{OrgID: orgID(ctx), Code: code})
+	if errors.Is(err, sql.ErrNoRows) {
+		return Asset{}, ErrNotFound
+	}
+	if err != nil {
+		return Asset{}, err
+	}
+	return mapAssetRow(sqlcgen.GetAssetRow(r)), nil
+}
+
 func assetInsertParams(org uuid.UUID, a Asset) (sqlcgen.InsertAssetParams, error) {
 	acquired, err := parseDate(a.AcquiredOn)
 	if err != nil {

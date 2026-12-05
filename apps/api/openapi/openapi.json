@@ -766,6 +766,10 @@
           "ownership": {
             "$ref": "#/components/schemas/AssetOwnership"
           },
+          "qr_payload": {
+            "description": "JSON text printed in the tag QR label: the tag code and the org-relative asset page path. Set on reads (get, list, scan); absent on write responses.",
+            "type": "string"
+          },
           "quantity": {
             "minimum": 1,
             "type": "integer"
@@ -17424,6 +17428,50 @@
           }
         },
         "summary": "Warranty ends and service dates inside the horizon, scoped to the caller's sites (requires assets.read)"
+      }
+    },
+    "/api/v1/assets/scan": {
+      "get": {
+        "operationId": "scanAsset",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "code",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Asset"
+                }
+              }
+            },
+            "description": "Asset record with qr_payload. Cost is null and cost_masked true without assets.cost.read on the asset's site."
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Missing code"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Insufficient permission on every site"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "No asset with this code in the caller's sites. An unknown code and a code on another site get the same response."
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Resolve a scanned tag code (for example AST-0042) to its asset (requires assets.read on the asset's site)"
       }
     },
     "/api/v1/assets/{id}": {
