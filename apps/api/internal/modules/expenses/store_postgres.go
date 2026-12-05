@@ -1011,7 +1011,7 @@ func (s *PostgresStore) InsertExpense(ctx context.Context, input ExpenseInsert) 
 	// unique index on (org_id, creation_key) rejects a concurrent create with the
 	// same key, which then rolls back with its own expense and usage row.
 	if input.CreationKey != nil && input.CreationHash != nil {
-		if _, err := tx.ExecContext(ctx, `UPDATE expenses.expenses SET creation_key=$3,creation_hash=$4 WHERE org_id=$1 AND id=$2`, orgID, expenseID, *input.CreationKey, *input.CreationHash); err != nil {
+		if err := queries.SetExpenseCreationKey(ctx, sqlcgen.SetExpenseCreationKeyParams{OrgID: orgID, ID: expenseID, CreationKey: sql.NullString{String: *input.CreationKey, Valid: true}, CreationHash: sql.NullString{String: *input.CreationHash, Valid: true}}); err != nil {
 			if isUniqueViolation(err) {
 				return errExpenseCreationKeyTaken
 			}

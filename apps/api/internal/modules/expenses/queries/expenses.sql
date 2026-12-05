@@ -30,6 +30,9 @@ SELECT name_fa,name_en FROM expenses.expense_categories WHERE org_id=$1 AND id=$
 INSERT INTO expenses.expenses(id,org_id,type,title,category_id,currency_code,denomination_code,entered_amount,amount_minor_units,quantity,quantity_unit,notes,purchase_at,uploader_subject,due_on,extras,account_id,provider_id,counterparty_party_id,site_id,record_status,posted_at)
 VALUES($1,$2,'out',$3,$4,'IRR','toman',$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,'posted',now());
 
+-- name: SetExpenseCreationKey :exec
+UPDATE expenses.expenses SET creation_key=$3, creation_hash=$4 WHERE org_id=$1 AND id=$2;
+
 -- name: ListAttachmentsByOwner :many
 SELECT id,owner_type,owner_id,kind,caption,object_key,original_filename,media_type,size_bytes,sha256,position,created_at,created_by_subject
 FROM expenses.attachments
