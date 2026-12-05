@@ -8,7 +8,6 @@ import (
 	"sort"
 	"strconv"
 	"strings"
-	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -108,61 +107,55 @@ func validateAndLockChequeForPaymentTx(
 	return effectiveAccountID, siteID, chStatus == string(ChequeStatusCleared), nil
 }
 
+// openEntrySiteArgs maps a SiteScopeFilter onto the flat parameters of
+// ListOpenEntriesForCounterparty. Own-visibility fields apply only when the
+// caller has an owner subject, mirroring applyExpenseSiteScope.
+func openEntrySiteArgs(sites SiteScopeFilter) (ownerSubject string, ownAllSites bool, ownSitesCSV string) {
+	if !sites.Restrict || sites.OwnerSubject == "" {
+		return "", false, ""
+	}
+	return sites.OwnerSubject, sites.OwnAllSites, uuidListCSV(sites.OwnSiteIDs)
+}
+
 func (s *PostgresStore) ListOpenEntriesForCounterparty(
 	ctx context.Context,
 	direction string,
 	counterpartyPartyID uuid.UUID,
 	sites SiteScopeFilter,
 ) ([]OpenEntry, error) {
-	orgID := tenancy.MustOrg(ctx)
-	where := " WHERE r.org_id=$1 AND r.record_status='posted' AND r.type=$2 AND r.counterparty_party_id=$3 AND " + sqlNonPayrollRowPredicate("r") + " AND (r.amount_minor_units - r.payable_reduction_minor_units - COALESCE(pay.paid,0)) > 0"
-	args := []any{orgID, direction, counterpartyPartyID}
-	where, args = applyExpenseSiteScope(where, args, sites)
-
-	rows, err := s.db.QueryContext(ctx, `SELECT
-		r.id, r.title, c.name_fa, c.name_en, r.due_on, r.purchase_at,
-		r.amount_minor_units::bigint, (r.amount_minor_units - r.payable_reduction_minor_units - COALESCE(pay.paid,0))::bigint
-		FROM expenses.expenses r
-		LEFT JOIN expenses.expense_categories c ON c.org_id=r.org_id AND c.id=r.category_id
-		LEFT JOIN LATERAL (
-			SELECT COALESCE(SUM(pa.amount_minor_units),0) AS paid
-			FROM expenses.payment_allocations pa
-			JOIN expenses.payments p ON p.org_id=pa.org_id AND p.id=pa.payment_id
-			WHERE pa.org_id=r.org_id AND pa.entry_id=r.id AND p.voided_at IS NULL AND `+settledPaymentChequeCondition+`
-		) pay ON TRUE`+where+`
-		ORDER BY COALESCE(r.due_on, (r.purchase_at AT TIME ZONE 'Asia/Tehran')::date) ASC, r.purchase_at ASC, r.id ASC`, args...)
+	ownerSubject, ownAllSites, ownSitesCSV := openEntrySiteArgs(sites)
+	rows, err := s.queries.ListOpenEntriesForCounterparty(ctx, sqlcgen.ListOpenEntriesForCounterpartyParams{
+		OrgID:               tenancy.MustOrg(ctx),
+		Direction:           direction,
+		CounterpartyPartyID: counterpartyPartyID,
+		RestrictSites:       sites.Restrict,
+		AllowedSitesCsv:     uuidListCSV(sites.SiteIDs),
+		OwnAllSites:         ownAllSites,
+		OwnSitesCsv:         ownSitesCSV,
+		OwnerSubject:        ownerSubject,
+	})
 	if err != nil {
 		return nil, err
 	}
-	defer func() { _ = rows.Close() }()
 
-	items := make([]OpenEntry, 0)
-	for rows.Next() {
-		var (
-			item     OpenEntry
-			title    sql.NullString
-			catFA    sql.NullString
-			catEN    sql.NullString
-			dueOn    sql.NullTime
-			occurred time.Time
-		)
-		if err := rows.Scan(
-			&item.ID, &title, &catFA, &catEN, &dueOn, &occurred,
-			&item.TotalMinor, &item.RemainingMinor,
-		); err != nil {
-			return nil, err
+	items := make([]OpenEntry, 0, len(rows))
+	for _, row := range rows {
+		item := OpenEntry{
+			ID:             row.ID,
+			Title:          nullStrPtr(row.Title),
+			CategoryNameFA: nullStrPtr(row.CategoryNameFa),
+			CategoryNameEN: nullStrPtr(row.CategoryNameEn),
+			OccurredAt:     row.OccurredAt.Time.UTC(),
+			TotalMinor:     row.TotalMinor,
+			RemainingMinor: row.RemainingMinor,
 		}
-		item.Title = nullStrPtr(title)
-		item.CategoryNameFA = nullStrPtr(catFA)
-		item.CategoryNameEN = nullStrPtr(catEN)
-		if dueOn.Valid {
-			d := dueOn.Time.UTC()
+		if row.DueOn.Valid {
+			d := row.DueOn.Time.UTC()
 			item.DueOn = &d
 		}
-		item.OccurredAt = occurred.UTC()
 		items = append(items, item)
 	}
-	return items, rows.Err()
+	return items, nil
 }
 
 func (s *PostgresStore) EntrySiteIDs(ctx context.Context, entryIDs []uuid.UUID) (map[uuid.UUID]*uuid.UUID, error) {

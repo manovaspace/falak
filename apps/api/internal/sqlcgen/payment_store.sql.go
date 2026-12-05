@@ -298,6 +298,123 @@ func (q *Queries) InsertFinancePaymentIfNew(ctx context.Context, arg InsertFinan
 	return id, err
 }
 
+const listOpenEntriesForCounterparty = `-- name: ListOpenEntriesForCounterparty :many
+SELECT r.id, r.title,
+  c.name_fa AS category_name_fa, c.name_en AS category_name_en,
+  r.due_on, r.purchase_at AS occurred_at,
+  r.amount_minor_units::bigint AS total_minor,
+  (r.amount_minor_units - r.payable_reduction_minor_units - COALESCE(pay.paid, 0))::bigint AS remaining_minor
+FROM expenses.expenses r
+LEFT JOIN expenses.expense_categories c ON c.org_id = r.org_id AND c.id = r.category_id
+LEFT JOIN LATERAL (
+  SELECT COALESCE(SUM(pa.amount_minor_units), 0) AS paid
+  FROM expenses.payment_allocations pa
+  JOIN expenses.payments p ON p.org_id = pa.org_id AND p.id = pa.payment_id
+  WHERE pa.org_id = r.org_id AND pa.entry_id = r.id AND p.voided_at IS NULL
+    AND (
+      p.cheque_id IS NULL
+      OR EXISTS (
+        SELECT 1 FROM expenses.cheques ch
+        WHERE ch.org_id = p.org_id AND ch.id = p.cheque_id
+          AND (
+            (p.direction = 'out' AND ((ch.direction = 'issued' AND ch.status IN ('delivered', 'cleared')) OR (ch.direction = 'received' AND ch.status = 'transferred')))
+            OR (p.direction = 'in' AND ch.direction = 'received' AND ch.status IN ('received', 'confirmed', 'deposited', 'cleared', 'transferred'))
+          )
+      )
+    )
+) pay ON TRUE
+WHERE r.org_id = $1
+  AND r.record_status = 'posted'
+  AND r.type = $2::text
+  AND r.counterparty_party_id = $3::uuid
+  AND NOT (
+    lower(btrim(COALESCE(r.source_module, ''))) = 'people'
+    OR (COALESCE(jsonb_typeof(COALESCE(r.extras, '{}'::jsonb)->'source_module'), '') = 'string'
+        AND lower(btrim(COALESCE(r.extras->>'source_module', ''))) = 'people')
+    OR COALESCE(COALESCE(r.extras, '{}'::jsonb)->'is_payroll' = 'true'::jsonb, false)
+    OR (COALESCE(r.extras, '{}'::jsonb) ? 'payroll_run_id'
+        AND r.extras->'payroll_run_id' IS DISTINCT FROM 'null'::jsonb)
+  )
+  AND (r.amount_minor_units - r.payable_reduction_minor_units - COALESCE(pay.paid, 0)) > 0
+  AND (
+    NOT $4::boolean
+    OR r.site_id = ANY(string_to_array(NULLIF($5::text, ''), ',')::uuid[])
+    OR ($6::boolean AND r.uploader_subject = $7::text)
+    OR (
+      r.site_id = ANY(string_to_array(NULLIF($8::text, ''), ',')::uuid[])
+      AND r.uploader_subject = $7::text
+    )
+  )
+ORDER BY COALESCE(r.due_on, (r.purchase_at AT TIME ZONE 'Asia/Tehran')::date) ASC, r.purchase_at ASC, r.id ASC
+`
+
+type ListOpenEntriesForCounterpartyParams struct {
+	OrgID               uuid.UUID
+	Direction           string
+	CounterpartyPartyID uuid.UUID
+	RestrictSites       bool
+	AllowedSitesCsv     string
+	OwnAllSites         bool
+	OwnerSubject        string
+	OwnSitesCsv         string
+}
+
+type ListOpenEntriesForCounterpartyRow struct {
+	ID             uuid.UUID
+	Title          sql.NullString
+	CategoryNameFa sql.NullString
+	CategoryNameEn sql.NullString
+	DueOn          sql.NullTime
+	OccurredAt     sql.NullTime
+	TotalMinor     int64
+	RemainingMinor int64
+}
+
+// Open (unsettled) entries of one direction owed to or by one counterparty.
+// The payroll exclusion matches sqlNonPayrollRowPredicate("r") in payroll_scope.go.
+// The site clause matches applyExpenseSiteScope in site_scope.go: a restricted
+// caller sees its sites, plus its own rows on the own-visibility sites.
+func (q *Queries) ListOpenEntriesForCounterparty(ctx context.Context, arg ListOpenEntriesForCounterpartyParams) ([]ListOpenEntriesForCounterpartyRow, error) {
+	rows, err := q.db.QueryContext(ctx, listOpenEntriesForCounterparty,
+		arg.OrgID,
+		arg.Direction,
+		arg.CounterpartyPartyID,
+		arg.RestrictSites,
+		arg.AllowedSitesCsv,
+		arg.OwnAllSites,
+		arg.OwnerSubject,
+		arg.OwnSitesCsv,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListOpenEntriesForCounterpartyRow
+	for rows.Next() {
+		var i ListOpenEntriesForCounterpartyRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Title,
+			&i.CategoryNameFa,
+			&i.CategoryNameEn,
+			&i.DueOn,
+			&i.OccurredAt,
+			&i.TotalMinor,
+			&i.RemainingMinor,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listPaymentAllocationAmounts = `-- name: ListPaymentAllocationAmounts :many
 SELECT entry_id, amount_minor_units::bigint AS amount_minor_units
 FROM expenses.payment_allocations
