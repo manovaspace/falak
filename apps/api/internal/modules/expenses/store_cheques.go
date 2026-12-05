@@ -1229,6 +1229,11 @@ func (s *PostgresStore) applyChequeBounceSideEffectsTx(ctx context.Context, tx *
 		}); err != nil {
 			return err
 		}
+		// The bank fee is paid from its account on the entry (no payment row): E2 with
+		// its money account. The loader reads that account for a cheque-sourced entry.
+		if err := postLedgerEntryTx(ctx, tx, p.orgID, feeEntryID); err != nil {
+			return err
+		}
 		if feeAccountID.Valid {
 			var feeSitePtr *uuid.UUID
 			if feeSiteID.Valid {
@@ -1330,6 +1335,16 @@ func (s *PostgresStore) applyChequeTransitionMoneyEffectTx(
 		}
 
 		q := sqlcgen.New(tx)
+		// The non-bill entries of the linked payments are read before the voids, so their
+		// money is reversed in the journal after them (ledger payment void rule).
+		var paymentEntries []ledgerPaymentEntry
+		for _, lp := range linked {
+			entries, err := loadLedgerPaymentEntriesBeforeTx(ctx, tx, orgID, lp.ID)
+			if err != nil {
+				return err
+			}
+			paymentEntries = append(paymentEntries, entries...)
+		}
 		for _, lp := range linked {
 			if err := q.VoidChequeLinkedPayment(ctx, sqlcgen.VoidChequeLinkedPaymentParams{
 				VoidedBySubject: sql.NullString{String: actor, Valid: true},
@@ -1353,6 +1368,9 @@ func (s *PostgresStore) applyChequeTransitionMoneyEffectTx(
 					return err
 				}
 			}
+		}
+		if err := resyncLedgerPaymentEntriesTx(ctx, tx, orgID, paymentEntries); err != nil {
+			return err
 		}
 	}
 

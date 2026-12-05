@@ -288,5 +288,10 @@ func (s *PostgresStore) postTipPayoutEntryTx(ctx context.Context, tx *sql.Tx, or
 	}); err != nil {
 		return uuid.Nil, err
 	}
+	// The payout entry is journaled with its cash payment (the money side) in this
+	// transaction: a recipient line is held_for_others (E6), a food variant is sales (E9).
+	if err := postLedgerEntryTx(ctx, tx, orgID, entryID); err != nil {
+		return uuid.Nil, err
+	}
 	return entryID, nil
 }

@@ -480,6 +480,11 @@ func (s *PostgresStore) voidFinancePaymentTx(ctx context.Context, tx *sql.Tx, or
 	if err := s.isPeriodClosed(ctx, orgID, paidAt); err != nil {
 		return err
 	}
+	// Non-bill entries of the payment are read before the void (ledger payment void rule).
+	paymentEntries, err := loadLedgerPaymentEntriesBeforeTx(ctx, tx, orgID, paymentID)
+	if err != nil {
+		return err
+	}
 	if err := q.SetFinancePaymentVoided(ctx, sqlcgen.SetFinancePaymentVoidedParams{
 		OrgID:           orgID,
 		ID:              paymentID,
@@ -489,6 +494,9 @@ func (s *PostgresStore) voidFinancePaymentTx(ctx context.Context, tx *sql.Tx, or
 		return err
 	}
 	if err := postLedgerPaymentReversalTx(ctx, tx, orgID, paymentID); err != nil {
+		return err
+	}
+	if err := resyncLedgerPaymentEntriesTx(ctx, tx, orgID, paymentEntries); err != nil {
 		return err
 	}
 	refunded, err := paymentRefundedEvent(orgID, paymentID.String(), paymentID.String(), amountMinor)

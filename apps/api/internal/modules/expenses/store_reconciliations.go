@@ -138,6 +138,10 @@ func (s *PostgresStore) ReconcileMoneyAccount(ctx context.Context, input Reconci
 		}); err != nil {
 			return Reconciliation{}, err
 		}
+		// A count or statement difference is an A1/A2 posting against 3301.
+		if err := postLedgerEntryTx(ctx, tx, orgID, entryID); err != nil {
+			return Reconciliation{}, err
+		}
 		resultingEntryID = uuid.NullUUID{UUID: entryID, Valid: true}
 
 		if s.discrepancies != nil {

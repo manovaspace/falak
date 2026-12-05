@@ -457,6 +457,10 @@ func (s *PostgresStore) PostDayCloseEntriesTx(ctx context.Context, tx *sql.Tx, i
 		}); err != nil {
 			return nil, err
 		}
+		// The cash adjustment is an A1/A2 posting (the money side is the entry's own account).
+		if err := postLedgerEntryTx(ctx, tx, orgID, adjEntryID); err != nil {
+			return nil, err
+		}
 		createdIDs = append(createdIDs, adjEntryID)
 	}
 
@@ -622,6 +626,11 @@ func (s *PostgresStore) postDayCloseInEntryAndPaymentTx(ctx context.Context, tx 
 	}); err != nil {
 		return uuid.Nil, err
 	}
+	// The sales or tips entry is journaled with its payment (the money side) in this
+	// transaction. The payment has no counterparty, so it is not a journal record of its own.
+	if err := postLedgerEntryTx(ctx, tx, orgID, entryID); err != nil {
+		return uuid.Nil, err
+	}
 	return entryID, nil
 }
 
@@ -665,6 +674,12 @@ func (s *PostgresStore) ReverseDayCloseEntriesTx(ctx context.Context, tx *sql.Tx
 			return err
 		}
 
+		// The journal row is read before the change: after the void the stored state no
+		// longer carries the money, and the reversal needs the original as it was.
+		prevJournal, err := loadLedgerBefore(ctx, tx, orgID, orig.ID)
+		if err != nil {
+			return err
+		}
 		if orig.Type == EntryTypeAdjustment {
 			before, err := expenseSnapshotTx(ctx, tx, orgID, orig.ID)
 			if err != nil {
@@ -700,6 +715,10 @@ func (s *PostgresStore) ReverseDayCloseEntriesTx(ctx context.Context, tx *sql.Tx
 				Before:    before,
 				After:     before,
 			}); err != nil {
+				return err
+			}
+			// The voided adjustment is reversed in the journal at its void.
+			if err := resyncLedgerEntryTx(ctx, tx, orgID, orig.ID, prevJournal, time.Now().UTC()); err != nil {
 				return err
 			}
 			continue
@@ -748,6 +767,13 @@ func (s *PostgresStore) ReverseDayCloseEntriesTx(ctx context.Context, tx *sql.Tx
 			if err := outbox.Insert(ctx, tx, PaymentRefundedSubject, refunded); err != nil {
 				return err
 			}
+		}
+
+		// The day-close payments are voided: the sales or tips entry is reversed in the
+		// journal. The system reversal row below is a 'reversal' entry, which the ledger
+		// does not journal on its own (its reversal is this one).
+		if err := resyncLedgerEntryTx(ctx, tx, orgID, orig.ID, prevJournal, time.Now().UTC()); err != nil {
+			return err
 		}
 
 		// Insert system reversal entry referencing the original entry.
