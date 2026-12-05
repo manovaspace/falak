@@ -177,3 +177,89 @@ WHERE r.org_id = sqlc.arg(org_id)
     )
   )
 ORDER BY COALESCE(r.due_on, (r.purchase_at AT TIME ZONE 'Asia/Tehran')::date) ASC, r.purchase_at ASC, r.id ASC;
+
+-- Finance payment list and count. The WHERE clause is the same in both queries:
+-- each optional filter is open when its narg is NULL or its flag is false, so
+-- a missing filter matches every row. Payroll exclusion matches
+-- sqlPayrollRowPredicate("e") in payroll_scope.go; the site scope is a restricted
+-- caller's allowed sites as CSV, with no owner-visibility clause.
+
+-- name: CountFinancePayments :one
+SELECT count(*)
+FROM expenses.payments p
+WHERE p.org_id = sqlc.arg(org_id)
+  AND (NOT sqlc.arg(exclude_payroll)::boolean OR NOT EXISTS (
+    SELECT 1 FROM expenses.payment_allocations pa
+    JOIN expenses.expenses e ON e.org_id = pa.org_id AND e.id = pa.entry_id
+    WHERE pa.org_id = p.org_id AND pa.payment_id = p.id
+      AND (
+        lower(btrim(COALESCE(e.source_module, ''))) = 'people'
+        OR (COALESCE(jsonb_typeof(COALESCE(e.extras, '{}'::jsonb)->'source_module'), '') = 'string' AND lower(btrim(COALESCE(e.extras->>'source_module', ''))) = 'people')
+        OR COALESCE(COALESCE(e.extras, '{}'::jsonb)->'is_payroll' = 'true'::jsonb, false)
+        OR (COALESCE(e.extras, '{}'::jsonb) ? 'payroll_run_id' AND e.extras->'payroll_run_id' IS DISTINCT FROM 'null'::jsonb)
+      )
+  ))
+  AND (sqlc.arg(include_voided)::boolean OR p.voided_at IS NULL)
+  AND (sqlc.narg(direction)::text IS NULL OR p.direction = sqlc.narg(direction)::text)
+  AND (sqlc.narg(counterparty_party_id)::uuid IS NULL OR p.counterparty_party_id = sqlc.narg(counterparty_party_id)::uuid)
+  AND (sqlc.narg(money_account_id)::uuid IS NULL OR p.money_account_id = sqlc.narg(money_account_id)::uuid)
+  AND (sqlc.narg(entry_id)::uuid IS NULL OR EXISTS (
+    SELECT 1 FROM expenses.payment_allocations pa2
+    WHERE pa2.org_id = p.org_id AND pa2.payment_id = p.id AND pa2.entry_id = sqlc.narg(entry_id)::uuid
+  ))
+  AND (sqlc.narg(method)::text IS NULL OR p.method = sqlc.narg(method)::text)
+  AND (sqlc.narg(paid_from)::timestamptz IS NULL OR p.paid_at >= sqlc.narg(paid_from)::timestamptz)
+  AND (sqlc.narg(paid_to)::timestamptz IS NULL OR p.paid_at < sqlc.narg(paid_to)::timestamptz)
+  AND (NOT sqlc.arg(unallocated_only)::boolean OR (
+    p.amount_minor_units - COALESCE((
+      SELECT SUM(pa2.amount_minor_units) FROM expenses.payment_allocations pa2
+      WHERE pa2.org_id = p.org_id AND pa2.payment_id = p.id
+    ), 0)
+  ) > 0)
+  AND (NOT sqlc.arg(restrict_sites)::boolean
+    OR p.site_id = ANY(string_to_array(NULLIF(sqlc.arg(allowed_sites_csv)::text, ''), ',')::uuid[]));
+
+-- name: ListFinancePayments :many
+SELECT
+  p.id::text AS id, p.direction, p.money_account_id,
+  ma.label AS money_account_label, ma.holder_name AS money_account_holder_name, ma.bank_name AS money_account_bank_name,
+  p.cheque_id, p.site_id, p.counterparty_party_id, p.payment_detail_id,
+  p.entered_amount::text AS entered_amount, p.amount_minor_units::text AS amount_minor_units,
+  p.paid_at, p.recorded_at, p.method, p.reference, p.note,
+  p.recorded_by_subject, p.voided_at, p.voided_by_subject, p.void_reason,
+  COALESCE(p.request_hash,'')::text AS request_hash
+FROM expenses.payments p
+LEFT JOIN expenses.accounts ma ON ma.org_id = p.org_id AND ma.id = p.money_account_id
+WHERE p.org_id = sqlc.arg(org_id)
+  AND (NOT sqlc.arg(exclude_payroll)::boolean OR NOT EXISTS (
+    SELECT 1 FROM expenses.payment_allocations pa
+    JOIN expenses.expenses e ON e.org_id = pa.org_id AND e.id = pa.entry_id
+    WHERE pa.org_id = p.org_id AND pa.payment_id = p.id
+      AND (
+        lower(btrim(COALESCE(e.source_module, ''))) = 'people'
+        OR (COALESCE(jsonb_typeof(COALESCE(e.extras, '{}'::jsonb)->'source_module'), '') = 'string' AND lower(btrim(COALESCE(e.extras->>'source_module', ''))) = 'people')
+        OR COALESCE(COALESCE(e.extras, '{}'::jsonb)->'is_payroll' = 'true'::jsonb, false)
+        OR (COALESCE(e.extras, '{}'::jsonb) ? 'payroll_run_id' AND e.extras->'payroll_run_id' IS DISTINCT FROM 'null'::jsonb)
+      )
+  ))
+  AND (sqlc.arg(include_voided)::boolean OR p.voided_at IS NULL)
+  AND (sqlc.narg(direction)::text IS NULL OR p.direction = sqlc.narg(direction)::text)
+  AND (sqlc.narg(counterparty_party_id)::uuid IS NULL OR p.counterparty_party_id = sqlc.narg(counterparty_party_id)::uuid)
+  AND (sqlc.narg(money_account_id)::uuid IS NULL OR p.money_account_id = sqlc.narg(money_account_id)::uuid)
+  AND (sqlc.narg(entry_id)::uuid IS NULL OR EXISTS (
+    SELECT 1 FROM expenses.payment_allocations pa2
+    WHERE pa2.org_id = p.org_id AND pa2.payment_id = p.id AND pa2.entry_id = sqlc.narg(entry_id)::uuid
+  ))
+  AND (sqlc.narg(method)::text IS NULL OR p.method = sqlc.narg(method)::text)
+  AND (sqlc.narg(paid_from)::timestamptz IS NULL OR p.paid_at >= sqlc.narg(paid_from)::timestamptz)
+  AND (sqlc.narg(paid_to)::timestamptz IS NULL OR p.paid_at < sqlc.narg(paid_to)::timestamptz)
+  AND (NOT sqlc.arg(unallocated_only)::boolean OR (
+    p.amount_minor_units - COALESCE((
+      SELECT SUM(pa2.amount_minor_units) FROM expenses.payment_allocations pa2
+      WHERE pa2.org_id = p.org_id AND pa2.payment_id = p.id
+    ), 0)
+  ) > 0)
+  AND (NOT sqlc.arg(restrict_sites)::boolean
+    OR p.site_id = ANY(string_to_array(NULLIF(sqlc.arg(allowed_sites_csv)::text, ''), ',')::uuid[]))
+ORDER BY p.paid_at DESC, p.recorded_at DESC, p.id DESC
+LIMIT sqlc.arg(page_limit) OFFSET sqlc.arg(page_offset);

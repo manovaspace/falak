@@ -87,6 +87,85 @@ func (q *Queries) CommittedPaidMinorForEntries(ctx context.Context, arg Committe
 	return items, nil
 }
 
+const countFinancePayments = `-- name: CountFinancePayments :one
+
+SELECT count(*)
+FROM expenses.payments p
+WHERE p.org_id = $1
+  AND (NOT $2::boolean OR NOT EXISTS (
+    SELECT 1 FROM expenses.payment_allocations pa
+    JOIN expenses.expenses e ON e.org_id = pa.org_id AND e.id = pa.entry_id
+    WHERE pa.org_id = p.org_id AND pa.payment_id = p.id
+      AND (
+        lower(btrim(COALESCE(e.source_module, ''))) = 'people'
+        OR (COALESCE(jsonb_typeof(COALESCE(e.extras, '{}'::jsonb)->'source_module'), '') = 'string' AND lower(btrim(COALESCE(e.extras->>'source_module', ''))) = 'people')
+        OR COALESCE(COALESCE(e.extras, '{}'::jsonb)->'is_payroll' = 'true'::jsonb, false)
+        OR (COALESCE(e.extras, '{}'::jsonb) ? 'payroll_run_id' AND e.extras->'payroll_run_id' IS DISTINCT FROM 'null'::jsonb)
+      )
+  ))
+  AND ($3::boolean OR p.voided_at IS NULL)
+  AND ($4::text IS NULL OR p.direction = $4::text)
+  AND ($5::uuid IS NULL OR p.counterparty_party_id = $5::uuid)
+  AND ($6::uuid IS NULL OR p.money_account_id = $6::uuid)
+  AND ($7::uuid IS NULL OR EXISTS (
+    SELECT 1 FROM expenses.payment_allocations pa2
+    WHERE pa2.org_id = p.org_id AND pa2.payment_id = p.id AND pa2.entry_id = $7::uuid
+  ))
+  AND ($8::text IS NULL OR p.method = $8::text)
+  AND ($9::timestamptz IS NULL OR p.paid_at >= $9::timestamptz)
+  AND ($10::timestamptz IS NULL OR p.paid_at < $10::timestamptz)
+  AND (NOT $11::boolean OR (
+    p.amount_minor_units - COALESCE((
+      SELECT SUM(pa2.amount_minor_units) FROM expenses.payment_allocations pa2
+      WHERE pa2.org_id = p.org_id AND pa2.payment_id = p.id
+    ), 0)
+  ) > 0)
+  AND (NOT $12::boolean
+    OR p.site_id = ANY(string_to_array(NULLIF($13::text, ''), ',')::uuid[]))
+`
+
+type CountFinancePaymentsParams struct {
+	OrgID               uuid.UUID
+	ExcludePayroll      bool
+	IncludeVoided       bool
+	Direction           sql.NullString
+	CounterpartyPartyID uuid.NullUUID
+	MoneyAccountID      uuid.NullUUID
+	EntryID             uuid.NullUUID
+	Method              sql.NullString
+	PaidFrom            sql.NullTime
+	PaidTo              sql.NullTime
+	UnallocatedOnly     bool
+	RestrictSites       bool
+	AllowedSitesCsv     string
+}
+
+// Finance payment list and count. The WHERE clause is the same in both queries:
+// each optional filter is open when its narg is NULL or its flag is false, so
+// a missing filter matches every row. Payroll exclusion matches
+// sqlPayrollRowPredicate("e") in payroll_scope.go; the site scope is a restricted
+// caller's allowed sites as CSV, with no owner-visibility clause.
+func (q *Queries) CountFinancePayments(ctx context.Context, arg CountFinancePaymentsParams) (int64, error) {
+	row := q.db.QueryRowContext(ctx, countFinancePayments,
+		arg.OrgID,
+		arg.ExcludePayroll,
+		arg.IncludeVoided,
+		arg.Direction,
+		arg.CounterpartyPartyID,
+		arg.MoneyAccountID,
+		arg.EntryID,
+		arg.Method,
+		arg.PaidFrom,
+		arg.PaidTo,
+		arg.UnallocatedOnly,
+		arg.RestrictSites,
+		arg.AllowedSitesCsv,
+	)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const countPayrollAllocationsForPayment = `-- name: CountPayrollAllocationsForPayment :one
 SELECT count(*)
 FROM expenses.payment_allocations pa
@@ -296,6 +375,157 @@ func (q *Queries) InsertFinancePaymentIfNew(ctx context.Context, arg InsertFinan
 	var id uuid.UUID
 	err := row.Scan(&id)
 	return id, err
+}
+
+const listFinancePayments = `-- name: ListFinancePayments :many
+SELECT
+  p.id::text AS id, p.direction, p.money_account_id,
+  ma.label AS money_account_label, ma.holder_name AS money_account_holder_name, ma.bank_name AS money_account_bank_name,
+  p.cheque_id, p.site_id, p.counterparty_party_id, p.payment_detail_id,
+  p.entered_amount::text AS entered_amount, p.amount_minor_units::text AS amount_minor_units,
+  p.paid_at, p.recorded_at, p.method, p.reference, p.note,
+  p.recorded_by_subject, p.voided_at, p.voided_by_subject, p.void_reason,
+  COALESCE(p.request_hash,'')::text AS request_hash
+FROM expenses.payments p
+LEFT JOIN expenses.accounts ma ON ma.org_id = p.org_id AND ma.id = p.money_account_id
+WHERE p.org_id = $1
+  AND (NOT $2::boolean OR NOT EXISTS (
+    SELECT 1 FROM expenses.payment_allocations pa
+    JOIN expenses.expenses e ON e.org_id = pa.org_id AND e.id = pa.entry_id
+    WHERE pa.org_id = p.org_id AND pa.payment_id = p.id
+      AND (
+        lower(btrim(COALESCE(e.source_module, ''))) = 'people'
+        OR (COALESCE(jsonb_typeof(COALESCE(e.extras, '{}'::jsonb)->'source_module'), '') = 'string' AND lower(btrim(COALESCE(e.extras->>'source_module', ''))) = 'people')
+        OR COALESCE(COALESCE(e.extras, '{}'::jsonb)->'is_payroll' = 'true'::jsonb, false)
+        OR (COALESCE(e.extras, '{}'::jsonb) ? 'payroll_run_id' AND e.extras->'payroll_run_id' IS DISTINCT FROM 'null'::jsonb)
+      )
+  ))
+  AND ($3::boolean OR p.voided_at IS NULL)
+  AND ($4::text IS NULL OR p.direction = $4::text)
+  AND ($5::uuid IS NULL OR p.counterparty_party_id = $5::uuid)
+  AND ($6::uuid IS NULL OR p.money_account_id = $6::uuid)
+  AND ($7::uuid IS NULL OR EXISTS (
+    SELECT 1 FROM expenses.payment_allocations pa2
+    WHERE pa2.org_id = p.org_id AND pa2.payment_id = p.id AND pa2.entry_id = $7::uuid
+  ))
+  AND ($8::text IS NULL OR p.method = $8::text)
+  AND ($9::timestamptz IS NULL OR p.paid_at >= $9::timestamptz)
+  AND ($10::timestamptz IS NULL OR p.paid_at < $10::timestamptz)
+  AND (NOT $11::boolean OR (
+    p.amount_minor_units - COALESCE((
+      SELECT SUM(pa2.amount_minor_units) FROM expenses.payment_allocations pa2
+      WHERE pa2.org_id = p.org_id AND pa2.payment_id = p.id
+    ), 0)
+  ) > 0)
+  AND (NOT $12::boolean
+    OR p.site_id = ANY(string_to_array(NULLIF($13::text, ''), ',')::uuid[]))
+ORDER BY p.paid_at DESC, p.recorded_at DESC, p.id DESC
+LIMIT $15 OFFSET $14
+`
+
+type ListFinancePaymentsParams struct {
+	OrgID               uuid.UUID
+	ExcludePayroll      bool
+	IncludeVoided       bool
+	Direction           sql.NullString
+	CounterpartyPartyID uuid.NullUUID
+	MoneyAccountID      uuid.NullUUID
+	EntryID             uuid.NullUUID
+	Method              sql.NullString
+	PaidFrom            sql.NullTime
+	PaidTo              sql.NullTime
+	UnallocatedOnly     bool
+	RestrictSites       bool
+	AllowedSitesCsv     string
+	PageOffset          int32
+	PageLimit           int32
+}
+
+type ListFinancePaymentsRow struct {
+	ID                     string
+	Direction              string
+	MoneyAccountID         uuid.NullUUID
+	MoneyAccountLabel      sql.NullString
+	MoneyAccountHolderName sql.NullString
+	MoneyAccountBankName   sql.NullString
+	ChequeID               uuid.NullUUID
+	SiteID                 uuid.NullUUID
+	CounterpartyPartyID    uuid.NullUUID
+	PaymentDetailID        uuid.NullUUID
+	EnteredAmount          string
+	AmountMinorUnits       string
+	PaidAt                 time.Time
+	RecordedAt             time.Time
+	Method                 string
+	Reference              sql.NullString
+	Note                   sql.NullString
+	RecordedBySubject      string
+	VoidedAt               sql.NullTime
+	VoidedBySubject        sql.NullString
+	VoidReason             sql.NullString
+	RequestHash            string
+}
+
+func (q *Queries) ListFinancePayments(ctx context.Context, arg ListFinancePaymentsParams) ([]ListFinancePaymentsRow, error) {
+	rows, err := q.db.QueryContext(ctx, listFinancePayments,
+		arg.OrgID,
+		arg.ExcludePayroll,
+		arg.IncludeVoided,
+		arg.Direction,
+		arg.CounterpartyPartyID,
+		arg.MoneyAccountID,
+		arg.EntryID,
+		arg.Method,
+		arg.PaidFrom,
+		arg.PaidTo,
+		arg.UnallocatedOnly,
+		arg.RestrictSites,
+		arg.AllowedSitesCsv,
+		arg.PageOffset,
+		arg.PageLimit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListFinancePaymentsRow
+	for rows.Next() {
+		var i ListFinancePaymentsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Direction,
+			&i.MoneyAccountID,
+			&i.MoneyAccountLabel,
+			&i.MoneyAccountHolderName,
+			&i.MoneyAccountBankName,
+			&i.ChequeID,
+			&i.SiteID,
+			&i.CounterpartyPartyID,
+			&i.PaymentDetailID,
+			&i.EnteredAmount,
+			&i.AmountMinorUnits,
+			&i.PaidAt,
+			&i.RecordedAt,
+			&i.Method,
+			&i.Reference,
+			&i.Note,
+			&i.RecordedBySubject,
+			&i.VoidedAt,
+			&i.VoidedBySubject,
+			&i.VoidReason,
+			&i.RequestHash,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listOpenEntriesForCounterparty = `-- name: ListOpenEntriesForCounterparty :many

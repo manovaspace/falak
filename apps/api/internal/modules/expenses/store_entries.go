@@ -1040,7 +1040,7 @@ func entryFromGetRow(row sqlcgen.GetEntryRow) (Entry, error) {
 	return item, nil
 }
 
-// moneyAccountLabel mirrors moneyAccountDisplayExpr: the trimmed label, or the
+// moneyAccountLabel is the display label of a money account: the trimmed label, or the
 // holder and bank joined when both are set and the label is empty.
 func moneyAccountLabel(label, holder, bank sql.NullString) *string {
 	if label.Valid {
@@ -1328,8 +1328,6 @@ func scanEntry(scanner interface{ Scan(...any) error }) (Entry, error) {
 	item.toAccountSiteID = nullStrPtr(toAccSiteID)
 	return item, nil
 }
-
-const moneyAccountDisplayExpr = `COALESCE(NULLIF(btrim(ma.label),''), CASE WHEN NULLIF(btrim(ma.holder_name),'') IS NOT NULL AND NULLIF(btrim(ma.bank_name),'') IS NOT NULL THEN ma.holder_name||' — '||ma.bank_name END)`
 
 func (s *PostgresStore) insertImmediateEntryPaymentTx(
 	ctx context.Context,
