@@ -1534,10 +1534,22 @@ func (s *PostgresStore) RecordPayment(ctx context.Context, in PaymentRecord) (Pa
 	if !ok {
 		closedMethod = in.Method
 	}
-	var insertedID string
-	err = tx.QueryRowContext(ctx, `INSERT INTO expenses.payments(id,org_id,direction,money_account_id,counterparty_party_id,entered_amount,amount_minor_units,paid_at,method,reference,note,recorded_by_subject,idempotency_key,request_hash,site_id)
-VALUES($1,$2,'out',$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) ON CONFLICT (org_id, idempotency_key) DO NOTHING RETURNING id`,
-		uuid.NewString(), orgID, expenseAccountID, expenseCounterpartyID, in.EnteredAmount, in.AmountMinorUnits, in.PaidAt, closedMethod, in.Reference, in.Note, in.ActorSubject, nullableKey(in.IdempotencyKey), requestHash, paymentSiteID).Scan(&insertedID)
+	insertedUUID, err := sqlcgen.New(tx).InsertOutgoingPaymentIfNew(ctx, sqlcgen.InsertOutgoingPaymentIfNewParams{
+		ID:                  uuid.New(),
+		OrgID:               orgID,
+		MoneyAccountID:      expenseAccountID,
+		CounterpartyPartyID: expenseCounterpartyID,
+		EnteredAmount:       in.EnteredAmount,
+		AmountMinorUnits:    in.AmountMinorUnits,
+		PaidAt:              in.PaidAt,
+		Method:              closedMethod,
+		Reference:           nullString(in.Reference),
+		Note:                nullString(in.Note),
+		RecordedBySubject:   in.ActorSubject,
+		IdempotencyKey:      sql.NullString{String: in.IdempotencyKey, Valid: in.IdempotencyKey != ""},
+		RequestHash:         sql.NullString{String: requestHash, Valid: true},
+		SiteID:              paymentSiteID,
+	})
 	if errors.Is(err, sql.ErrNoRows) && in.IdempotencyKey != "" {
 		// A concurrent request with the same key won the insert. Return its row
 		// when it belongs to this expense; a key owned by another expense is a
@@ -1562,14 +1574,18 @@ VALUES($1,$2,'out',$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) ON CONFLICT (org_id
 	if err != nil {
 		return Payment{}, err
 	}
-	if _, err := tx.ExecContext(ctx, `INSERT INTO expenses.payment_allocations(id,org_id,payment_id,entry_id,amount_minor_units,recorded_by_subject) VALUES($1,$2,$3,$4,$5,$6)`,
-		uuid.New(), orgID, insertedID, in.ExpenseID, in.AmountMinorUnits, in.ActorSubject); err != nil {
+	insertedID := insertedUUID.String()
+	if err := sqlcgen.New(tx).InsertEntryPaymentAllocation(ctx, sqlcgen.InsertEntryPaymentAllocationParams{
+		ID:                uuid.New(),
+		OrgID:             orgID,
+		PaymentID:         insertedUUID,
+		EntryID:           expenseUUID,
+		AmountMinorUnits:  in.AmountMinorUnits,
+		RecordedBySubject: in.ActorSubject,
+	}); err != nil {
 		return Payment{}, err
 	}
-	payUUID, err := uuid.Parse(insertedID)
-	if err != nil {
-		return Payment{}, err
-	}
+	payUUID := insertedUUID
 	if _, err := s.snapshotRecordValuationsTx(ctx, tx, orgID, "payment", payUUID, in.AmountMinorUnits, in.PaidAt, 1); err != nil {
 		return Payment{}, err
 	}
@@ -1770,26 +1786,25 @@ func (s *PostgresStore) VoidPayment(ctx context.Context, expenseID, paymentID, a
 	// The update returns the fields the event needs, so the transaction never
 	// reads through s.db while it holds a connection. Reading outside the
 	// transaction here would deadlock a single-connection pool.
-	var (
-		paidAt         time.Time
-		voidedAt       *time.Time
-		moneyAccountID uuid.NullUUID
-	)
-	if err := tx.QueryRowContext(ctx, `SELECT p.paid_at, p.voided_at, p.money_account_id
-		FROM expenses.payment_allocations pa
-		JOIN expenses.payments p ON p.org_id=pa.org_id AND p.id=pa.payment_id
-		WHERE p.org_id=$1 AND p.id=$2 AND pa.entry_id=$3`, orgID, paymentID, expenseID).Scan(&paidAt, &voidedAt, &moneyAccountID); err != nil {
+	paymentUUID, err := uuid.Parse(paymentID)
+	if err != nil {
+		return Payment{}, errInvalidPaymentID
+	}
+	q := sqlcgen.New(tx)
+	loaded, err := q.LoadPaymentAllocationForVoid(ctx, sqlcgen.LoadPaymentAllocationForVoidParams{OrgID: orgID, ID: paymentUUID, EntryID: expenseUUID})
+	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return Payment{}, ErrPaymentNotFound
 		}
 		return Payment{}, err
 	}
-	if voidedAt != nil {
+	paidAt := loaded.PaidAt
+	moneyAccountID := loaded.MoneyAccountID
+	if loaded.VoidedAt.Valid {
 		return Payment{}, ErrPaymentAlreadyVoided
 	}
-	var hasOther bool
-	if err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM expenses.payment_allocations WHERE org_id=$1 AND payment_id=$2 AND entry_id <> $3)`,
-		orgID, paymentID, expenseID).Scan(&hasOther); err != nil {
+	hasOther, err := q.PaymentHasOtherAllocations(ctx, sqlcgen.PaymentHasOtherAllocationsParams{OrgID: orgID, PaymentID: paymentUUID, EntryID: expenseUUID})
+	if err != nil {
 		return Payment{}, err
 	}
 	if hasOther {
@@ -1798,18 +1813,19 @@ func (s *PostgresStore) VoidPayment(ctx context.Context, expenseID, paymentID, a
 	if err := s.isPeriodClosed(ctx, orgID, paidAt); err != nil {
 		return Payment{}, err
 	}
-	var (
-		voidedID    string
-		amountMinor string
-	)
-	err = tx.QueryRowContext(ctx, `UPDATE expenses.payments SET voided_at=now(),voided_by_subject=$3,void_reason=$4 WHERE org_id=$1 AND id=$2 AND voided_at IS NULL RETURNING id,amount_minor_units::text`,
-		orgID, paymentID, actor, reason).Scan(&voidedID, &amountMinor)
+	voided, err := q.VoidExpensePayment(ctx, sqlcgen.VoidExpensePaymentParams{
+		OrgID:           orgID,
+		ID:              paymentUUID,
+		VoidedBySubject: nullString(&actor),
+		VoidReason:      nullString(&reason),
+	})
 	if errors.Is(err, sql.ErrNoRows) {
 		return Payment{}, ErrPaymentAlreadyVoided
 	}
 	if err != nil {
 		return Payment{}, err
 	}
+	voidedID, amountMinor := voided.ID.String(), voided.AmountMinorUnits
 	snapshot, err := expenseSnapshotTx(ctx, tx, orgID, expenseUUID)
 	if err != nil {
 		return Payment{}, err
@@ -1962,26 +1978,30 @@ func (s *PostgresStore) insertLegacyInitialPaymentTx(
 		closedMethod = rawMethod
 	}
 	paymentID := uuid.New()
-	if _, err := tx.ExecContext(ctx, `INSERT INTO expenses.payments(
-		id, org_id, direction, money_account_id, counterparty_party_id,
-		entered_amount, amount_minor_units, paid_at, method,
-		recorded_by_subject, site_id
-	) VALUES (
-		$1, $2, $11, $3, $4,
-		$5, $6, $7, $8,
-		$9, $10
-	)`,
-		paymentID, orgID, accountID, counterpartyID,
-		enteredAmount, amountMinorUnits, paidAt.UTC(), closedMethod,
-		actor, siteID, direction,
-	); err != nil {
+	q := sqlcgen.New(tx)
+	if err := q.InsertInitialExpensePayment(ctx, sqlcgen.InsertInitialExpensePaymentParams{
+		ID:                  paymentID,
+		OrgID:               orgID,
+		Direction:           direction,
+		MoneyAccountID:      accountID,
+		CounterpartyPartyID: counterpartyID,
+		EnteredAmount:       enteredAmount,
+		AmountMinorUnits:    amountMinorUnits,
+		PaidAt:              paidAt.UTC(),
+		Method:              closedMethod,
+		RecordedBySubject:   actor,
+		SiteID:              siteID,
+	}); err != nil {
 		return err
 	}
-	if _, err := tx.ExecContext(ctx, `INSERT INTO expenses.payment_allocations(
-		id, org_id, payment_id, entry_id, amount_minor_units, recorded_by_subject
-	) VALUES ($1, $2, $3, $4, $5, $6)`,
-		uuid.New(), orgID, paymentID, expenseID, amountMinorUnits, actor,
-	); err != nil {
+	if err := q.InsertEntryPaymentAllocation(ctx, sqlcgen.InsertEntryPaymentAllocationParams{
+		ID:                uuid.New(),
+		OrgID:             orgID,
+		PaymentID:         paymentID,
+		EntryID:           expenseID,
+		AmountMinorUnits:  amountMinorUnits,
+		RecordedBySubject: actor,
+	}); err != nil {
 		return err
 	}
 	_, err := s.snapshotRecordValuationsTx(ctx, tx, orgID, "payment", paymentID, amountMinorUnits, paidAt.UTC(), 1)
