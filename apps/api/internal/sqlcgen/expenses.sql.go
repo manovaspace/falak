@@ -2247,6 +2247,27 @@ func (q *Queries) ProviderExpenseSummary(ctx context.Context, arg ProviderExpens
 	return i, err
 }
 
+const setExpenseCreationKey = `-- name: SetExpenseCreationKey :exec
+UPDATE expenses.expenses SET creation_key=$3, creation_hash=$4 WHERE org_id=$1 AND id=$2
+`
+
+type SetExpenseCreationKeyParams struct {
+	OrgID        uuid.UUID
+	ID           uuid.UUID
+	CreationKey  sql.NullString
+	CreationHash sql.NullString
+}
+
+func (q *Queries) SetExpenseCreationKey(ctx context.Context, arg SetExpenseCreationKeyParams) error {
+	_, err := q.db.ExecContext(ctx, setExpenseCreationKey,
+		arg.OrgID,
+		arg.ID,
+		arg.CreationKey,
+		arg.CreationHash,
+	)
+	return err
+}
+
 const setPayableReduction = `-- name: SetPayableReduction :exec
 
 UPDATE expenses.expenses
