@@ -124,6 +124,82 @@ func (q *Queries) GetAsset(ctx context.Context, arg GetAssetParams) (GetAssetRow
 	return i, err
 }
 
+const getAssetByCode = `-- name: GetAssetByCode :one
+SELECT id, org_id, class_id, code, name, brand, model, serial, site_id, location_label, custodian_party_id,
+       ownership, acquired_on, acquisition, cost_minor_units, quantity, warranty_until, insured_until, insurance_ref,
+       status, status_at, disposal_kind, notes, version, created_at, updated_at
+FROM assets.assets
+WHERE org_id = $1 AND code = $2
+`
+
+type GetAssetByCodeParams struct {
+	OrgID uuid.UUID
+	Code  string
+}
+
+type GetAssetByCodeRow struct {
+	ID               uuid.UUID
+	OrgID            uuid.UUID
+	ClassID          uuid.UUID
+	Code             string
+	Name             string
+	Brand            sql.NullString
+	Model            sql.NullString
+	Serial           sql.NullString
+	SiteID           uuid.UUID
+	LocationLabel    sql.NullString
+	CustodianPartyID uuid.NullUUID
+	Ownership        string
+	AcquiredOn       time.Time
+	Acquisition      string
+	CostMinorUnits   sql.NullInt64
+	Quantity         int32
+	WarrantyUntil    sql.NullTime
+	InsuredUntil     sql.NullTime
+	InsuranceRef     sql.NullString
+	Status           string
+	StatusAt         time.Time
+	DisposalKind     sql.NullString
+	Notes            sql.NullString
+	Version          int32
+	CreatedAt        time.Time
+	UpdatedAt        time.Time
+}
+
+func (q *Queries) GetAssetByCode(ctx context.Context, arg GetAssetByCodeParams) (GetAssetByCodeRow, error) {
+	row := q.db.QueryRowContext(ctx, getAssetByCode, arg.OrgID, arg.Code)
+	var i GetAssetByCodeRow
+	err := row.Scan(
+		&i.ID,
+		&i.OrgID,
+		&i.ClassID,
+		&i.Code,
+		&i.Name,
+		&i.Brand,
+		&i.Model,
+		&i.Serial,
+		&i.SiteID,
+		&i.LocationLabel,
+		&i.CustodianPartyID,
+		&i.Ownership,
+		&i.AcquiredOn,
+		&i.Acquisition,
+		&i.CostMinorUnits,
+		&i.Quantity,
+		&i.WarrantyUntil,
+		&i.InsuredUntil,
+		&i.InsuranceRef,
+		&i.Status,
+		&i.StatusAt,
+		&i.DisposalKind,
+		&i.Notes,
+		&i.Version,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
 const getAssetClass = `-- name: GetAssetClass :one
 SELECT id, org_id, name, useful_life_months, depreciation_method, residual_percent, service_interval_days, is_active, created_at, updated_at
 FROM assets.asset_classes

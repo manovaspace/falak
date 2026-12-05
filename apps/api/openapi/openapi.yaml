@@ -5663,6 +5663,22 @@ paths:
         "403": { $ref: "#/components/responses/ApiError", description: Insufficient permission for the site or for cost }
         "404": { $ref: "#/components/responses/ApiError", description: Class, site or custodian not found }
         "409": { $ref: "#/components/responses/ApiError", description: Code already used in the organization }
+  /api/v1/assets/scan:
+    get:
+      operationId: scanAsset
+      summary: Resolve a scanned tag code (for example AST-0042) to its asset (requires assets.read on the asset's site)
+      parameters:
+        - { name: code, in: query, required: true, schema: { type: string, minLength: 1 } }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: Asset record with qr_payload. Cost is null and cost_masked true without assets.cost.read on the asset's site.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Asset" }
+        "400": { $ref: "#/components/responses/ApiError", description: Missing code }
+        "403": { $ref: "#/components/responses/ApiError", description: Insufficient permission on every site }
+        "404": { $ref: "#/components/responses/ApiError", description: No asset with this code in the caller's sites. An unknown code and a code on another site get the same response. }
   /api/v1/assets/{id}:
     parameters:
       - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
@@ -9544,6 +9560,7 @@ components:
         acquisition: { $ref: "#/components/schemas/AssetAcquisition" }
         cost_minor_units: { type: integer, nullable: true, description: "Null when hidden; see cost_masked." }
         cost_masked: { type: boolean, description: "True when a cost exists but the caller may not see it." }
+        qr_payload: { type: string, description: "JSON text printed in the tag QR label: the tag code and the org-relative asset page path. Set on reads (get, list, scan); absent on write responses." }
         quantity: { type: integer, minimum: 1 }
         warranty_until: { type: string, format: date, nullable: true }
         insured_until: { type: string, format: date, nullable: true }
