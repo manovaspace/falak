@@ -68,6 +68,31 @@ type ExpenseListQuery struct {
 	Offset   int
 }
 
+// ExpenseListFilter is the typed expense list filter. A nil pointer or a false
+// flag leaves that filter out, so the zero value matches every posted expense.
+type ExpenseListFilter struct {
+	// Search is the LIKE-escaped search term; nil when the caller asked for no search.
+	Search      *string
+	Status      *string
+	CategoryID  *uuid.UUID
+	AccountID   *uuid.UUID
+	ProviderID  *uuid.UUID
+	SiteID      *uuid.UUID
+	From        *time.Time
+	To          *time.Time
+	HidePayroll bool
+	Scope       SiteScopeFilter
+}
+
+// ExpenseListPage is one page of the expense list: the filter, the sort key
+// (empty means newest) and the page window.
+type ExpenseListPage struct {
+	Filter   ExpenseListFilter
+	Sort     string
+	PageSize int
+	Offset   int
+}
+
 // SiteScopeFilter narrows list, draft, export, and summary queries to the
 // caller's permitted sites. Restrict=false means organization-wide access.
 // Restrict=true with an empty SiteIDs slice (and no Own sites) matches zero rows
@@ -338,8 +363,8 @@ type Store interface {
 	InsertExpenseCategory(ctx context.Context, insert ExpenseCategoryInsert) (ExpenseCategory, error)
 	UpdateExpenseCategory(ctx context.Context, update ExpenseCategoryUpdate) (ExpenseCategory, error)
 
-	CountExpenses(ctx context.Context, where string, args []any) (int, error)
-	ListExpenses(ctx context.Context, query ExpenseListQuery) ([]Expense, error)
+	CountExpenses(ctx context.Context, filter ExpenseListFilter) (int, error)
+	ListExpenses(ctx context.Context, page ExpenseListPage) ([]Expense, error)
 	Expense(ctx context.Context, id string) (Expense, *string, error)
 	// ExpenseByCreationKey returns the expense created under an idempotency key in
 	// the caller's organization and the creation hash stored with it. found is
