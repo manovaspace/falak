@@ -85,10 +85,9 @@ create competing process lifecycle owners. Orbit Auth remains the owner of
 authentication and identity; Falak remains the owner of product role
 assignments.
 
-Orbit Observability has no SemVer tag yet; Falak pins the immutable Go proxy
-pseudo-version `v0.0.0-20260918121116-350cbc7e6806`. Orbit Auth is pinned at
-the released module version `v0.1.1`, whose `go.mod` resolves Notifications
-and Observability to immutable module versions. `apps/api/go.mod` has no local
+Falak pins `github.com/manovaspace/orbit-kit` at the released module version
+`v0.1.3` (messagebus, observability) and `github.com/manovaspace/orbit-auth`
+at the pseudo-version in `apps/api/go.mod`. `apps/api/go.mod` has no local
 replacements, so `GOWORK=off` builds and the API Docker image do not require
 sibling Orbit source checkouts.
 
