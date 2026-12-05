@@ -154,14 +154,12 @@ func (s *PostgresStore) ListEntries(ctx context.Context, query ExpenseListQuery)
 }
 
 func (s *PostgresStore) Entry(ctx context.Context, id string) (Entry, error) {
-	if _, err := uuid.Parse(id); err != nil {
+	entryID, err := uuid.Parse(id)
+	if err != nil {
 		return Entry{}, errInvalidExpenseID
 	}
 	orgID := tenancy.MustOrg(ctx)
-	item, err := scanEntry(s.db.QueryRowContext(ctx, entrySelect+` WHERE r.org_id=$1 AND r.id=$2 AND r.record_status IN ('posted','void')`, orgID, id))
-	if errors.Is(err, sql.ErrNoRows) {
-		return Entry{}, ErrExpenseNotFound
-	}
+	item, err := loadEntryRow(ctx, s.db, orgID, entryID)
 	if err != nil {
 		return Entry{}, err
 	}
@@ -169,7 +167,7 @@ func (s *PostgresStore) Entry(ctx context.Context, id string) (Entry, error) {
 	if err := populateEntryDetails(ctx, s.db, orgID, &item); err != nil {
 		return Entry{}, err
 	}
-	payments, err := loadEntryPayments(ctx, s.db, orgID, item.ID)
+	payments, err := loadEntryPayments(ctx, s.db, orgID, entryID)
 	if err != nil {
 		return Entry{}, err
 	}
@@ -263,35 +261,37 @@ func (s *PostgresStore) insertEntryTx(ctx context.Context, tx *sql.Tx, orgID uui
 	if err != nil {
 		return err
 	}
-	var providerArg any
-	if in.ProviderID != nil {
-		providerArg = *in.ProviderID
-	}
-	sourceModule, sourceType, sourceID, sourceVersion := entrySourceArgs(in.Source)
-	if _, err := tx.ExecContext(ctx, `INSERT INTO expenses.expenses(
-		id, org_id, type, record_status, posted_at, title, category_id,
-		currency_code, denomination_code, entered_amount, amount_minor_units,
-		quantity, quantity_unit, notes, purchase_at, period_from, period_to, due_on,
-		extras, account_id, provider_id, counterparty_party_id, person_party_id, site_id,
-		uploader_subject, source_module, source_type, source_id, source_version
-	) VALUES (
-		$1, $2, $3, 'posted', now(), $4, $5,
-		'IRR', 'toman', $6, $7,
-		$8, $9, $10, $11, $12, $13, $14,
-		$15, $16, $17, $18, $19, $20,
-		$21, $22, $23, $24, $25
-	)`,
-		in.ID, orgID, in.Type, nullString(in.Title), in.CategoryID,
-		in.EnteredAmount, in.AmountMinorUnits,
-		nullString(in.Quantity), nullString(in.QuantityUnit), nullString(in.Notes),
-		in.OccurredAt.UTC(), nullTime(in.PeriodFrom), nullTime(in.PeriodTo), nullTime(in.DueOn),
-		extras, optionalUUIDArg(in.AccountID), providerArg, counterpartyArg,
-		optionalUUIDArg(in.PersonPartyID), optionalUUIDArg(in.SiteID),
-		in.UploaderSubject, sourceModule, sourceType, sourceID, sourceVersion,
-	); err != nil {
+	queries := sqlcgen.New(tx)
+	sourceModule, sourceType, sourceID, sourceVersion := entrySourceParams(in.Source)
+	if err := queries.InsertEntryRecord(ctx, sqlcgen.InsertEntryRecordParams{
+		ID:                  in.ID,
+		OrgID:               orgID,
+		Type:                in.Type,
+		Title:               nullString(in.Title),
+		CategoryID:          uuid.NullUUID{UUID: in.CategoryID, Valid: true},
+		EnteredAmount:       sql.NullString{String: in.EnteredAmount, Valid: true},
+		AmountMinorUnits:    sql.NullString{String: in.AmountMinorUnits, Valid: true},
+		Quantity:            nullString(in.Quantity),
+		QuantityUnit:        nullString(in.QuantityUnit),
+		Notes:               nullString(in.Notes),
+		PurchaseAt:          sql.NullTime{Time: in.OccurredAt.UTC(), Valid: true},
+		PeriodFrom:          nullTime(in.PeriodFrom),
+		PeriodTo:            nullTime(in.PeriodTo),
+		DueOn:               nullTime(in.DueOn),
+		Extras:              extras,
+		AccountID:           nullUUIDFromPtr(in.AccountID),
+		ProviderID:          nullUUIDFromPtr(in.ProviderID),
+		CounterpartyPartyID: counterpartyNullUUID(counterpartyArg),
+		PersonPartyID:       nullUUIDFromPtr(in.PersonPartyID),
+		SiteID:              nullUUIDFromPtr(in.SiteID),
+		UploaderSubject:     in.UploaderSubject,
+		SourceModule:        sourceModule,
+		SourceType:          sourceType,
+		SourceID:            sourceID,
+		SourceVersion:       sourceVersion,
+	}); err != nil {
 		return err
 	}
-	queries := sqlcgen.New(tx)
 	// Line ids are assigned here, before the rows exist, so the receive
 	// allocations and the posted event name the same lines the store writes.
 	for i := range in.Lines {
@@ -400,19 +400,19 @@ func (s *PostgresStore) InsertTransfer(ctx context.Context, in TransferInsert) e
 	if err != nil {
 		return err
 	}
-	if _, err := tx.ExecContext(ctx, `INSERT INTO expenses.expenses(
-		id, org_id, type, record_status, posted_at, title, notes,
-		currency_code, denomination_code, entered_amount, amount_minor_units,
-		purchase_at, extras, account_id, to_money_account_id, uploader_subject
-	) VALUES (
-		$1, $2, 'transfer', 'posted', now(), $3, $4,
-		'IRR', 'toman', $5, $6,
-		$7, $8, $9, $10, $11
-	)`,
-		in.ID, orgID, nullString(in.Title), nullString(in.Notes),
-		in.EnteredAmount, in.AmountMinorUnits,
-		in.OccurredAt.UTC(), extras, in.MoneyAccountID, in.ToMoneyAccountID, in.UploaderSubject,
-	); err != nil {
+	if err := sqlcgen.New(tx).InsertTransferRecord(ctx, sqlcgen.InsertTransferRecordParams{
+		ID:               in.ID,
+		OrgID:            orgID,
+		Title:            nullString(in.Title),
+		Notes:            nullString(in.Notes),
+		EnteredAmount:    sql.NullString{String: in.EnteredAmount, Valid: true},
+		AmountMinorUnits: sql.NullString{String: in.AmountMinorUnits, Valid: true},
+		PurchaseAt:       sql.NullTime{Time: in.OccurredAt.UTC(), Valid: true},
+		Extras:           extras,
+		AccountID:        uuid.NullUUID{UUID: in.MoneyAccountID, Valid: true},
+		ToMoneyAccountID: uuid.NullUUID{UUID: in.ToMoneyAccountID, Valid: true},
+		UploaderSubject:  in.UploaderSubject,
+	}); err != nil {
 		return err
 	}
 	if _, err := s.snapshotRecordValuationsTx(ctx, tx, orgID, "entry", in.ID, in.AmountMinorUnits, in.OccurredAt, 1); err != nil {
@@ -944,10 +944,7 @@ func counterpartyNullUUID(arg any) uuid.NullUUID {
 }
 
 func loadEntryStateTx(ctx context.Context, tx *sql.Tx, orgID, entryID uuid.UUID) (Entry, error) {
-	item, err := scanEntry(tx.QueryRowContext(ctx, entrySelect+` WHERE r.org_id=$1 AND r.id=$2 AND r.record_status IN ('posted','void')`, orgID, entryID))
-	if errors.Is(err, sql.ErrNoRows) {
-		return Entry{}, ErrExpenseNotFound
-	}
+	item, err := loadEntryRow(ctx, tx, orgID, entryID)
 	if err != nil {
 		return Entry{}, err
 	}
@@ -955,6 +952,125 @@ func loadEntryStateTx(ctx context.Context, tx *sql.Tx, orgID, entryID uuid.UUID)
 		return Entry{}, err
 	}
 	return item, nil
+}
+
+// loadEntryRow reads one posted or voided entry row without its lines,
+// payments, attachments or valuations.
+func loadEntryRow(ctx context.Context, db sqlcgen.DBTX, orgID, entryID uuid.UUID) (Entry, error) {
+	row, err := sqlcgen.New(db).GetEntry(ctx, sqlcgen.GetEntryParams{OrgID: orgID, EntryID: entryID})
+	if errors.Is(err, sql.ErrNoRows) {
+		return Entry{}, ErrExpenseNotFound
+	}
+	if err != nil {
+		return Entry{}, err
+	}
+	return entryFromGetRow(row)
+}
+
+// entryFromGetRow maps the static GetEntry row to an Entry. Column nullability
+// follows the sqlc types; the derived fields match scanEntry for the same row.
+func entryFromGetRow(row sqlcgen.GetEntryRow) (Entry, error) {
+	extras, err := decodeExpenseExtras(row.Extras)
+	if err != nil {
+		return Entry{}, err
+	}
+	item := Entry{
+		ID:                         row.ID.String(),
+		Type:                       row.Type,
+		AdjustmentDirection:        nullStrPtr(row.AdjustmentDirection),
+		Title:                      nullStrPtr(row.Title),
+		CategoryID:                 uuidStringPtr(row.CategoryID),
+		CategoryNameFA:             nullStrPtr(row.NameFa),
+		CategoryNameEN:             nullStrPtr(row.NameEn),
+		CurrencyCode:               row.CurrencyCode,
+		DenominationCode:           row.DenominationCode,
+		EnteredAmount:              row.EnteredAmount.String,
+		AmountMinorUnits:           row.AmountMinorUnits.String,
+		Quantity:                   nullStrPtr(row.Quantity),
+		QuantityUnit:               nullStrPtr(row.QuantityUnit),
+		Notes:                      nullStrPtr(row.Notes),
+		OccurredAt:                 row.PurchaseAt.Time,
+		PeriodFrom:                 dateStringPtr(row.PeriodFrom),
+		PeriodTo:                   dateStringPtr(row.PeriodTo),
+		DueOn:                      dateStringPtr(row.DueOn),
+		AmountPaidUnits:            row.AmountPaidMinorUnits,
+		Extras:                     extras,
+		AccountID:                  uuidStringPtr(row.AccountID),
+		AccountName:                moneyAccountLabel(row.AccountLabel, row.AccountHolderName, row.AccountBankName),
+		ToMoneyAccountID:           uuidStringPtr(row.ToMoneyAccountID),
+		ToMoneyAccountName:         moneyAccountLabel(row.ToAccountLabel, row.ToAccountHolderName, row.ToAccountBankName),
+		ProviderID:                 uuidStringPtr(row.ProviderID),
+		ProviderName:               nullStrPtr(row.ProviderName),
+		CounterpartyPartyID:        uuidStringPtr(row.CounterpartyPartyID),
+		PersonPartyID:              uuidStringPtr(row.PersonPartyID),
+		Version:                    int(row.Version),
+		RecordStatus:               row.RecordStatus,
+		SiteID:                     uuidStringPtr(row.SiteID),
+		SourceModule:               nullStrPtr(row.SourceModule),
+		SourceType:                 nullStrPtr(row.SourceType),
+		SourceID:                   uuidStringPtr(row.SourceID),
+		UploaderSubject:            row.UploaderSubject,
+		OriginalFilename:           nullStrPtr(row.FirstFilename),
+		MediaType:                  nullStrPtr(row.FirstMediaType),
+		CreatedAt:                  row.CreatedAt,
+		VoidedBySubject:            nullStrPtr(row.VoidedBySubject),
+		VoidReason:                 nullStrPtr(row.VoidReason),
+		AttachmentCount:            int(row.AttachmentCount),
+		HasReceipt:                 row.HasReceipt,
+		PayableReductionMinorUnits: strconv.FormatInt(row.PayableReductionMinorUnits, 10),
+		fromAccountSiteID:          uuidStringPtr(row.FromAccountSiteID),
+		toAccountSiteID:            uuidStringPtr(row.ToAccountSiteID),
+	}
+	if row.SourceVersion.Valid {
+		v := strconv.Itoa(int(row.SourceVersion.Int32))
+		item.SourceVersion = &v
+	}
+	if row.FirstSizeBytes.Valid {
+		size := row.FirstSizeBytes.Int64
+		item.FileSize = &size
+	}
+	if row.VoidedAt.Valid {
+		voidedAt := row.VoidedAt.Time.UTC()
+		item.VoidedAt = &voidedAt
+	}
+	if row.Nature.Valid {
+		nature := CategoryNature(row.Nature.String)
+		item.Nature = &nature
+	}
+	return item, nil
+}
+
+// moneyAccountLabel mirrors moneyAccountDisplayExpr: the trimmed label, or the
+// holder and bank joined when both are set and the label is empty.
+func moneyAccountLabel(label, holder, bank sql.NullString) *string {
+	if label.Valid {
+		if trimmed := strings.Trim(label.String, " "); trimmed != "" {
+			return &trimmed
+		}
+	}
+	if holder.Valid && bank.Valid && strings.Trim(holder.String, " ") != "" && strings.Trim(bank.String, " ") != "" {
+		name := holder.String + " — " + bank.String
+		return &name
+	}
+	return nil
+}
+
+func uuidStringPtr(v uuid.NullUUID) *string {
+	if !v.Valid {
+		return nil
+	}
+	s := v.UUID.String()
+	return &s
+}
+
+// dateStringPtr renders a date column as YYYY-MM-DD, the form the entry
+// JSON has always used.
+func dateStringPtr(v sql.NullTime) *string {
+	if !v.Valid {
+		return nil
+	}
+	s := v.Time.Format(time.DateOnly)
+	return &s
 }
 
 func populateEntryDetails(ctx context.Context, db sqlcgen.DBTX, orgID uuid.UUID, item *Entry) error {
@@ -1331,60 +1447,43 @@ func emitPaymentCreatedOutboxTx(ctx context.Context, tx *sql.Tx, orgID uuid.UUID
 	return outbox.Insert(ctx, tx, PaymentSucceededSubject, succeeded)
 }
 
-func loadEntryPayments(ctx context.Context, db sqlcgen.DBTX, orgID uuid.UUID, entryID string) ([]EntryPayment, error) {
-	rows, err := db.QueryContext(ctx, `SELECT
-		p.id::text, p.money_account_id::text, `+moneyAccountDisplayExpr+`, p.cheque_id::text, p.site_id::text, p.direction,
-		pa.amount_minor_units::text, p.amount_minor_units::text, p.entered_amount::text,
-		p.paid_at, p.recorded_at, p.method, p.reference, p.note,
-		p.recorded_by_subject, p.voided_at, p.voided_by_subject, p.void_reason
-		FROM expenses.payment_allocations pa
-		JOIN expenses.payments p ON p.org_id=pa.org_id AND p.id=pa.payment_id
-		LEFT JOIN expenses.accounts ma ON ma.org_id=p.org_id AND ma.id=p.money_account_id
-		WHERE pa.org_id=$1 AND pa.entry_id=$2
-		ORDER BY p.paid_at ASC, p.recorded_at ASC, p.id ASC`, orgID, entryID)
+func loadEntryPayments(ctx context.Context, db sqlcgen.DBTX, orgID, entryID uuid.UUID) ([]EntryPayment, error) {
+	rows, err := sqlcgen.New(db).ListEntryPayments(ctx, sqlcgen.ListEntryPaymentsParams{OrgID: orgID, EntryID: entryID})
 	if err != nil {
 		return nil, err
 	}
-	defer func() { _ = rows.Close() }()
 	var items []EntryPayment
-	for rows.Next() {
-		var (
-			p        EntryPayment
-			accID    sql.NullString
-			accLabel sql.NullString
-			chequeID sql.NullString
-			siteID   sql.NullString
-			ref      sql.NullString
-			note     sql.NullString
-			voidedAt sql.NullTime
-			voidBy   sql.NullString
-			voidWhy  sql.NullString
-		)
-		if err := rows.Scan(
-			&p.ID, &accID, &accLabel, &chequeID, &siteID, &p.Direction,
-			&p.AllocatedMinorUnits, &p.PaymentTotalMinorUnits, &p.EnteredAmount,
-			&p.PaidAt, &p.RecordedAt, &p.Method, &ref, &note,
-			&p.RecordedBySubject, &voidedAt, &voidBy, &voidWhy,
-		); err != nil {
-			return nil, err
-		}
-		p.PaidAt = p.PaidAt.UTC()
-		p.RecordedAt = p.RecordedAt.UTC()
-		p.MoneyAccountID = nullStrPtr(accID)
-		p.MoneyAccountLabel = nullStrPtr(accLabel)
-		p.ChequeID = nullStrPtr(chequeID)
-		p.siteID = nullStrPtr(siteID)
-		p.Reference = nullStrPtr(ref)
-		p.Note = nullStrPtr(note)
-		if voidedAt.Valid {
-			t := voidedAt.Time.UTC()
-			p.VoidedAt = &t
-		}
-		p.VoidedBySubject = nullStrPtr(voidBy)
-		p.VoidReason = nullStrPtr(voidWhy)
-		items = append(items, p)
+	for _, row := range rows {
+		items = append(items, entryPaymentFromRow(row))
 	}
-	return items, rows.Err()
+	return items, nil
+}
+
+func entryPaymentFromRow(row sqlcgen.ListEntryPaymentsRow) EntryPayment {
+	p := EntryPayment{
+		ID:                     row.ID.String(),
+		MoneyAccountID:         uuidStringPtr(row.MoneyAccountID),
+		MoneyAccountLabel:      moneyAccountLabel(row.MoneyAccountLabel, row.MoneyAccountHolderName, row.MoneyAccountBankName),
+		ChequeID:               uuidStringPtr(row.ChequeID),
+		Direction:              row.Direction,
+		AllocatedMinorUnits:    row.AllocatedMinorUnits,
+		PaymentTotalMinorUnits: row.PaymentTotalMinorUnits,
+		EnteredAmount:          row.EnteredAmount,
+		PaidAt:                 row.PaidAt.UTC(),
+		RecordedAt:             row.RecordedAt.UTC(),
+		Method:                 row.Method,
+		Reference:              nullStrPtr(row.Reference),
+		Note:                   nullStrPtr(row.Note),
+		RecordedBySubject:      row.RecordedBySubject,
+		VoidedBySubject:        nullStrPtr(row.VoidedBySubject),
+		VoidReason:             nullStrPtr(row.VoidReason),
+		siteID:                 uuidStringPtr(row.SiteID),
+	}
+	if row.VoidedAt.Valid {
+		voidedAt := row.VoidedAt.Time.UTC()
+		p.VoidedAt = &voidedAt
+	}
+	return p
 }
 
 func (s *PostgresStore) applyEntryPaymentNames(ctx context.Context, items []EntryPayment) error {
