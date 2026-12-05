@@ -9,12 +9,12 @@ site, moves them, changes their status and reads their history. Design:
 In: classes, assets (tag code, serial, site, location label, custodian, ownership,
 acquisition, optional cost, quantity), the status lifecycle, moves with custodian
 assignment, append-only `asset_events`, revisions through the shared Recorder,
-cost masking and site-scoped reads.
+cost masking and site-scoped reads, counts («اموال‌گردانی»), draft assets from
+bill lines, repair and improvement links, disposal proposals to finance (sale
+draft `in` entry), and warranty/service reminders. See the Counts and Draft
+assets sections below.
 
-Counts («اموال‌گردانی») are in this slice too; see the Counts section.
-
-Out (later slices): bill-line drafts, repairs, disposal proposals to finance,
-depreciation, attachments.
+Out (later slices): depreciation posting, attachments.
 
 ## Entitlement and permissions
 
