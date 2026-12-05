@@ -82,7 +82,6 @@ export const messages = {
     moduleManageNote: "فقط مالک سازمان می‌تواند ماژول‌ها را روشن یا خاموش کند.",
     moduleNotInPlanError:
       "این ماژول در طرح سازمان نیست. برای افزودنش درخواست ارتقا بدهید.",
-    planPlaceholder: "مدیریت طرح و سهمیه‌ها به‌زودی در این صفحه می‌آید.",
     subscriptionReadOnlyTitle: "حساب شما فقط‌خواندنی است",
     subscriptionSuspendedBody:
       "اشتراک این سازمان معلق شده است. می‌توانید اطلاعات را ببینید، اما ثبت و ویرایش تا فعال‌شدن دوباره ممکن نیست. برای فعال‌سازی با پشتیبانی تماس بگیرید.",
@@ -1725,7 +1724,6 @@ export const messages = {
     moduleManageNote: "Only the organization owner can turn modules on or off.",
     moduleNotInPlanError:
       "This module is not in the organization's plan. Request an upgrade to add it.",
-    planPlaceholder: "Plan limits and changes will appear on this page soon.",
     subscriptionReadOnlyTitle: "Your account is read-only",
     subscriptionSuspendedBody:
       "This organization's subscription is suspended. You can view your data, but adding and editing are paused until it is reactivated. Contact support to reactivate.",
