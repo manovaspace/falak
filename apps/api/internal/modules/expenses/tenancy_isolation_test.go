@@ -75,14 +75,14 @@ func TestExpensesAreScopedToOrganization(t *testing.T) {
 		}
 	}
 
-	total, err := store.CountExpenses(ctxA, "", nil)
+	total, err := store.CountExpenses(ctxA, ExpenseListFilter{})
 	if err != nil {
 		t.Fatalf("count organization A expenses: %v", err)
 	}
 	if total != 1 {
 		t.Fatalf("organization A expense total = %d, want 1", total)
 	}
-	items, err := store.ListExpenses(ctxA, ExpenseListQuery{Order: " ORDER BY r.id", PageSize: 10})
+	items, err := store.ListExpenses(ctxA, ExpenseListPage{Sort: "newest", PageSize: 10})
 	if err != nil {
 		t.Fatalf("list organization A expenses: %v", err)
 	}

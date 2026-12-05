@@ -517,28 +517,21 @@ func (h Handler) list(c fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
-	where, args, rank, err := expenseFilters(c)
+	filter, err := expenseListFilterFromQuery(c)
 	if err != nil {
 		return err
 	}
-	where, args = applyExpenseSiteScope(where, args, scope)
-	// A search still ranks prefix, contains, and fuzzy hits ahead of the time
-	// sorts; the value sorts order by the key the caller asked for.
-	sort, err := expenseSort(c.Query("sort"))
+	filter.Scope = scope
+	sortKey, err := expenseSortKey(c.Query("sort"))
 	if err != nil {
 		return err
 	}
-	order := " ORDER BY "
-	if rank != "" && sort.ranked {
-		order += rank + ","
-	}
-	order += sort.orderBy
-	total, err := h.Store.CountExpenses(c.Context(), where, args)
+	total, err := h.Store.CountExpenses(c.Context(), filter)
 	if err != nil {
 		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to count expenses")
 	}
-	items, err := h.Store.ListExpenses(c.Context(), ExpenseListQuery{
-		Where: where, Args: args, Order: order,
+	items, err := h.Store.ListExpenses(c.Context(), ExpenseListPage{
+		Filter: filter, Sort: sortKey,
 		PageSize: page.PageSize, Offset: page.Offset(),
 	})
 	if err != nil {
@@ -568,16 +561,25 @@ var expenseSorts = map[string]expenseSortSpec{
 	"due_asc":        {orderBy: "r.due_on ASC NULLS LAST,r.id ASC"},
 }
 
-func expenseSort(value string) (expenseSortSpec, error) {
+// expenseSortKey returns the accepted sort key for a raw sort value; an empty
+// value takes the default order.
+func expenseSortKey(value string) (string, error) {
 	value = strings.TrimSpace(value)
 	if value == "" {
-		value = "newest"
+		return expenseDefaultSort, nil
 	}
-	spec, ok := expenseSorts[value]
-	if !ok {
-		return expenseSortSpec{}, apierr.New(fiber.StatusBadRequest, apierr.InvalidSort, "sort must be newest, oldest, amount_desc, amount_asc, remaining_desc, or due_asc")
+	if _, ok := expenseSorts[value]; !ok {
+		return "", apierr.New(fiber.StatusBadRequest, apierr.InvalidSort, "sort must be newest, oldest, amount_desc, amount_asc, remaining_desc, or due_asc")
 	}
-	return spec, nil
+	return value, nil
+}
+
+func expenseSort(value string) (expenseSortSpec, error) {
+	key, err := expenseSortKey(value)
+	if err != nil {
+		return expenseSortSpec{}, err
+	}
+	return expenseSorts[key], nil
 }
 
 // statusFilterOverdue is a list filter, never a stored expense status: it is
@@ -603,13 +605,22 @@ func likeEscaped(value string) string {
 	return strings.NewReplacer(`\`, `\\`, "%", `\%`, "_", `\_`).Replace(value)
 }
 
-func buildExpenseSearchFilter(value string, args []any) (string, []any, string, error) {
+// expenseSearchTerm bounds a trimmed search term and escapes its LIKE
+// metacharacters before the database normalises it, so a literal % or _ stays
+// literal.
+func expenseSearchTerm(value string) (string, error) {
 	if len(value) > 200 {
-		return "", nil, "", apierr.New(fiber.StatusBadRequest, apierr.InvalidQuery, "q must be at most 200 characters")
+		return "", apierr.New(fiber.StatusBadRequest, apierr.InvalidQuery, "q must be at most 200 characters")
 	}
-	// Escape LIKE metacharacters before the database normalises the term, so
-	// a literal % or _ in the search stays literal.
-	nextArgs := append(append([]any{}, args...), likeEscaped(value))
+	return likeEscaped(value), nil
+}
+
+func buildExpenseSearchFilter(value string, args []any) (string, []any, string, error) {
+	term, err := expenseSearchTerm(value)
+	if err != nil {
+		return "", nil, "", err
+	}
+	nextArgs := append(append([]any{}, args...), term)
 	normalized := fmt.Sprintf("search_norm($%d)", len(nextArgs))
 	starts := func(column string) string {
 		return "search_norm(" + column + ") LIKE " + normalized + " || '%'"
@@ -633,6 +644,68 @@ func buildExpenseSearchFilter(value string, args []any) (string, []any, string, 
 		" THEN 0 WHEN " + contains("r.title") + " OR " + contains("r.notes") + " OR " + attMatch(contains) +
 		" THEN 1 ELSE 2 END"
 	return condition, nextArgs, rank, nil
+}
+
+// expenseListFilterFromQuery builds the typed list filter from query params.
+// Site scope is applied by the caller after this returns.
+func expenseListFilterFromQuery(c fiber.Ctx) (ExpenseListFilter, error) {
+	filter := ExpenseListFilter{
+		HidePayroll: payrollRowsHidden(c.Context()) && listingIsNarrowed(c),
+	}
+	if value := strings.TrimSpace(c.Query("q")); value != "" {
+		term, err := expenseSearchTerm(value)
+		if err != nil {
+			return ExpenseListFilter{}, err
+		}
+		filter.Search = &term
+	}
+	if value := strings.TrimSpace(c.Query("status")); value != "" {
+		switch value {
+		case statusUnpaid, statusPartial, statusPaid, statusFilterOverdue:
+			filter.Status = &value
+		default:
+			return ExpenseListFilter{}, apierr.New(fiber.StatusBadRequest, apierr.InvalidStatus, "status must be unpaid, partial, paid, or overdue")
+		}
+	}
+	parseID := func(name string, code apierr.Code) (*uuid.UUID, error) {
+		value := strings.TrimSpace(c.Query(name))
+		if value == "" {
+			return nil, nil
+		}
+		id, err := uuid.Parse(value)
+		if err != nil {
+			return nil, apierr.New(fiber.StatusBadRequest, code, name+" must be a UUID")
+		}
+		return &id, nil
+	}
+	var err error
+	if filter.CategoryID, err = parseID("category_id", apierr.InvalidID); err != nil {
+		return ExpenseListFilter{}, err
+	}
+	if filter.AccountID, err = parseID("account_id", apierr.InvalidFilter); err != nil {
+		return ExpenseListFilter{}, err
+	}
+	if filter.ProviderID, err = parseID("provider_id", apierr.InvalidFilter); err != nil {
+		return ExpenseListFilter{}, err
+	}
+	if filter.SiteID, err = parseID("site_id", apierr.InvalidFilter); err != nil {
+		return ExpenseListFilter{}, err
+	}
+	if value := strings.TrimSpace(c.Query("from")); value != "" {
+		from, err := parseFilterTime(value, false)
+		if err != nil {
+			return ExpenseListFilter{}, apierr.New(fiber.StatusBadRequest, apierr.InvalidDate, "from must be YYYY-MM-DD or an ISO-8601 instant")
+		}
+		filter.From = &from
+	}
+	if value := strings.TrimSpace(c.Query("to")); value != "" {
+		to, err := parseFilterTime(value, true)
+		if err != nil {
+			return ExpenseListFilter{}, apierr.New(fiber.StatusBadRequest, apierr.InvalidDate, "to must be YYYY-MM-DD or an ISO-8601 instant")
+		}
+		filter.To = &to
+	}
+	return filter, nil
 }
 
 func expenseFilters(c fiber.Ctx) (string, []any, string, error) {

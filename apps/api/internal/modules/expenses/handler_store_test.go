@@ -54,11 +54,11 @@ func (s fakeExpenseStore) UpdateExpenseCategory(context.Context, ExpenseCategory
 	return s.updateCategoryResult, s.updateCategoryErr
 }
 
-func (s fakeExpenseStore) CountExpenses(context.Context, string, []any) (int, error) {
+func (s fakeExpenseStore) CountExpenses(context.Context, ExpenseListFilter) (int, error) {
 	return s.countTotal, s.countErr
 }
 
-func (s fakeExpenseStore) ListExpenses(context.Context, ExpenseListQuery) ([]Expense, error) {
+func (s fakeExpenseStore) ListExpenses(context.Context, ExpenseListPage) ([]Expense, error) {
 	return nil, s.listErr
 }
 

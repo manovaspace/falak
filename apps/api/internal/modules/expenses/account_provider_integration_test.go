@@ -81,7 +81,7 @@ func TestExpenseAccountAndProviderAreOrganizationScoped(t *testing.T) {
 		t.Fatalf("provider = %v / %v, want %s / Warehouse A", got.ProviderID, got.ProviderName, providerA.ID)
 	}
 
-	list, err := store.ListExpenses(ctxA, ExpenseListQuery{Order: ` ORDER BY r.purchase_at DESC, r.id DESC`, PageSize: 10})
+	list, err := store.ListExpenses(ctxA, ExpenseListPage{Sort: "newest", PageSize: 10})
 	if err != nil {
 		t.Fatal(err)
 	}

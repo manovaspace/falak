@@ -289,16 +289,12 @@ func (s *PostgresStore) repostTx(ctx context.Context, tx *sql.Tx, event LedgerRe
 // cannot contribute to another organization's expense.
 const expensePaidLateral = ` LEFT JOIN LATERAL (SELECT COALESCE(SUM(pa.amount_minor_units),0) AS paid FROM expenses.payment_allocations pa JOIN expenses.payments p ON p.org_id=pa.org_id AND p.id=pa.payment_id WHERE pa.org_id=r.org_id AND pa.entry_id=r.id AND p.voided_at IS NULL AND ` + settledPaymentChequeCondition + `) pay ON TRUE`
 
-const expenseCountFrom = ` FROM expenses.expenses r JOIN expenses.expense_categories c ON c.org_id=r.org_id AND c.id=r.category_id` + expensePaidLateral
-
 // Display names are resolved through the identity port, never by joining
 // identity tables. The empty string keeps the column positions stable.
 // expenseReferenceJoins resolves the account account and provider names. Both
 // joins match on (org_id, id), so a row from another organization never names
 // a expense. A expense with no account or provider gets NULL names.
 const expenseReferenceJoins = ` LEFT JOIN expenses.accounts pa ON pa.org_id=r.org_id AND pa.id=r.account_id LEFT JOIN expenses.providers rc ON rc.org_id=r.org_id AND rc.id=r.provider_id`
-
-const expenseSelect = `SELECT r.id,r.title,r.category_id,c.name_fa,c.name_en,r.currency_code,r.denomination_code,r.entered_amount::text,r.amount_minor_units::text,r.quantity::text,r.quantity_unit,r.notes,r.purchase_at,r.uploader_subject,''::text,att.first_filename,att.first_media_type,att.first_size_bytes,r.created_at,att.first_object_key,r.due_on::text,COALESCE(pay.paid,0)::text,r.extras,r.account_id::text,CASE WHEN NULLIF(btrim(pa.holder_name),'') IS NOT NULL AND NULLIF(btrim(pa.bank_name),'') IS NOT NULL THEN pa.holder_name||' — '||pa.bank_name ELSE NULLIF(btrim(pa.label),'') END,r.provider_id::text,rc.name,r.version,r.record_status,r.site_id::text,r.voided_at,r.voided_by_subject,r.void_reason,att.attachment_count,att.has_receipt,COALESCE(r.source_module,''),r.payable_reduction_minor_units::text FROM expenses.expenses r JOIN expenses.expense_categories c ON c.org_id=r.org_id AND c.id=r.category_id` + expenseReferenceJoins + expensePaidLateral + attachmentSummaryLateral
 
 // scopeExpenseWhere appends the organization from the request context and
 // excludes drafts to a filter fragment built by the HTTP layer. The caller's
@@ -802,40 +798,32 @@ func isUniqueViolation(err error) bool {
 	return errors.As(err, &pgErr) && pgErr.Code == "23505"
 }
 
-func (s *PostgresStore) CountExpenses(ctx context.Context, where string, args []any) (int, error) {
-	where, args = scopeExpenseWhere(where, args, tenancy.MustOrg(ctx))
-	var total int
-	if err := s.db.QueryRowContext(ctx, `SELECT count(*)`+expenseCountFrom+where, args...).Scan(&total); err != nil {
+func (s *PostgresStore) CountExpenses(ctx context.Context, filter ExpenseListFilter) (int, error) {
+	total, err := s.queries.CountExpenseList(ctx, filter.countParams(tenancy.MustOrg(ctx)))
+	if err != nil {
 		return 0, err
 	}
-	return total, nil
+	return int(total), nil
 }
 
-func (s *PostgresStore) ListExpenses(ctx context.Context, query ExpenseListQuery) ([]Expense, error) {
-	where, args := scopeExpenseWhere(query.Where, query.Args, tenancy.MustOrg(ctx))
-	queryArgs := append(append([]any{}, args...), query.PageSize, query.Offset)
-	rows, err := s.db.QueryContext(ctx, expenseSelect+where+query.Order+fmt.Sprintf(` LIMIT $%d OFFSET $%d`, len(args)+1, len(args)+2), queryArgs...)
+func (s *PostgresStore) ListExpenses(ctx context.Context, page ExpenseListPage) ([]Expense, error) {
+	sortKey := page.Sort
+	if sortKey == "" {
+		sortKey = expenseDefaultSort
+	}
+	rows, err := s.queries.ListExpenseList(ctx, page.Filter.listParams(tenancy.MustOrg(ctx), sortKey, page.PageSize, page.Offset))
 	if err != nil {
 		return nil, err
 	}
-	defer func() { _ = rows.Close() }()
-	items := make([]Expense, 0)
+	items := make([]Expense, 0, len(rows))
 	today := todayTehran(time.Now())
-	for rows.Next() {
-		item, _, err := scanExpense(rows)
+	for _, row := range rows {
+		item, err := expenseFromListRow(row)
 		if err != nil {
 			return nil, err
 		}
 		deriveExpenseForDay(&item, today)
 		items = append(items, item)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	// Release the connection before resolving names: the identity port may use
-	// the same pool, including a one-connection test pool.
-	if err := rows.Close(); err != nil {
-		return nil, err
 	}
 	if err := s.applyExpenseNames(ctx, items); err != nil {
 		return nil, err
@@ -1995,32 +1983,6 @@ func optionalNonEmptyString(value string) *string {
 		return nil
 	}
 	return &value
-}
-
-func scanExpense(scanner interface{ Scan(...any) error }) (Expense, *string, error) {
-	var item Expense
-	var objectKey *string
-	var extras json.RawMessage
-	var accountID, accountName, providerID, providerName, siteID, voidedBy, voidReason sql.NullString
-	var voidedAt sql.NullTime
-	err := scanner.Scan(&item.ID, &item.Title, &item.CategoryID, &item.CategoryNameFA, &item.CategoryNameEN, &item.CurrencyCode, &item.Denomination, &item.EnteredAmount, &item.AmountMinorUnits, &item.Quantity, &item.QuantityUnit, &item.Notes, &item.PurchaseAt, &item.UploaderSubject, &item.UploaderName, &item.OriginalFilename, &item.MediaType, &item.FileSize, &item.CreatedAt, &objectKey, &item.DueOn, &item.PaidMinorUnits, &extras, &accountID, &accountName, &providerID, &providerName, &item.Version, &item.RecordStatus, &siteID, &voidedAt, &voidedBy, &voidReason, &item.AttachmentCount, &item.HasReceipt, &item.sourceModule, &item.PayableReductionMinorUnits)
-	if err != nil {
-		return item, objectKey, err
-	}
-	item.AccountID = optionalStringPointer(accountID)
-	item.AccountName = optionalStringPointer(accountName)
-	item.ProviderID = optionalStringPointer(providerID)
-	item.ProviderName = optionalStringPointer(providerName)
-	item.SiteID = optionalStringPointer(siteID)
-	if voidedAt.Valid {
-		t := voidedAt.Time.UTC()
-		item.VoidedAt = &t
-	}
-	item.VoidedBySubject = optionalStringPointer(voidedBy)
-	item.VoidReason = optionalStringPointer(voidReason)
-	item.Extras, err = decodeExpenseExtras(extras)
-	item.CurrencyLabel = "Rial"
-	return item, objectKey, err
 }
 
 // loadExpense is the full read model: derived amounts plus the payment ledger,
