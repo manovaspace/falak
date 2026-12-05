@@ -25,6 +25,16 @@ var permissionSpecs = []identity.PermissionSpec{
 		Risk:          identity.RiskHigh,
 		Scopes:        []identity.ScopeType{identity.ScopeOrg},
 	},
+	{
+		Key:           identity.PermPeopleWorkLogsRecord,
+		Module:        "people",
+		TitleFA:       "ثبت ساعت و شیفت کارکنان",
+		TitleEN:       "Record work logs",
+		DescriptionFA: "ثبت و مشاهدهٔ ساعت کار و شیفت کارکنان ساعتی و روزمزد در مرکزهای مجاز",
+		DescriptionEN: "Record and read hours and shifts of hourly and daily staff at the sites granted",
+		Risk:          identity.RiskMedium,
+		Scopes:        []identity.ScopeType{identity.ScopeOrg, identity.ScopeSite},
+	},
 }
 
 func init() {

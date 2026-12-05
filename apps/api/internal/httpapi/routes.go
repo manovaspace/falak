@@ -68,6 +68,8 @@ type RouteDependencies struct {
 	People people.Persister
 	// PeoplePayslips serves the payslip routes. nil answers 503. The People store implements it.
 	PeoplePayslips people.PayslipPersister
+	// PeopleWorkLogs serves work logs and engagement rates. nil answers 503. The People store implements it.
+	PeopleWorkLogs people.WorkLogPersister
 	// PeoplePaymentGate checks the finance permissions of payslip actions.
 	PeoplePaymentGate people.PaymentGate
 	// StructureStore manages organization sites («مرکز»). nil answers 503.
@@ -553,7 +555,7 @@ func RegisterPeople(app *fiber.App, dependencies RouteDependencies) {
 	)
 	v1 := app.Group("/api/v1")
 	people.Handler{
-		Store: dependencies.People, Payslips: dependencies.PeoplePayslips,
+		Store: dependencies.People, Payslips: dependencies.PeoplePayslips, WorkLogs: dependencies.PeopleWorkLogs,
 		PaymentGate: dependencies.PeoplePaymentGate, Auth: dependencies.Authenticator,
 	}.RegisterRoutes(v1)
 }

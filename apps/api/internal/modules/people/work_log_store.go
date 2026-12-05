@@ -1,0 +1,248 @@
+package people
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"fmt"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/manovaspace/falak/apps/api/internal/platform/database"
+	"github.com/manovaspace/falak/apps/api/internal/sqlcgen"
+	"github.com/manovaspace/orbit-auth/tenancy"
+)
+
+var (
+	// ErrWorkLogRefused means the database refused a log or rate because it does not fit
+	// its engagement (type, dates, rate in effect, or party and site). The error text
+	// after the prefix is the database's reason.
+	ErrWorkLogRefused = errors.New("work log refused")
+	// ErrWorkLogDayTaken means the engagement already has a log on that day.
+	ErrWorkLogDayTaken = errors.New("engagement already has a work log on that day")
+	// ErrEngagementRateDateTaken means the engagement already has a rate from that date.
+	ErrEngagementRateDateTaken = errors.New("engagement already has a rate from that date")
+)
+
+// WorkLog is one recorded day of work under an engagement. Exactly one of Minutes
+// (hourly) and Shifts (daily) is set. Logs carry hours and shifts only, never money.
+type WorkLog struct {
+	ID           uuid.UUID
+	EngagementID uuid.UUID
+	PartyID      uuid.UUID
+	SiteID       uuid.UUID
+	LogDate      time.Time
+	Minutes      *int64
+	Shifts       *int64
+	Note         *string
+	RecordedBy   string
+	CreatedAt    time.Time
+}
+
+// NewWorkLog is what a caller records.
+type NewWorkLog struct {
+	EngagementID uuid.UUID
+	PartyID      uuid.UUID
+	SiteID       uuid.UUID
+	LogDate      time.Time
+	Minutes      *int64
+	Shifts       *int64
+	Note         *string
+}
+
+// WorkLogSites is the site filter of a list: All for organization-wide access,
+// otherwise only SiteIDs.
+type WorkLogSites struct {
+	All     bool
+	SiteIDs []uuid.UUID
+}
+
+// NewEngagementRate sets the rate of an hourly or daily engagement from a date:
+// Rial minor units per hour for hourly, per shift for daily.
+type NewEngagementRate struct {
+	EngagementID  uuid.UUID
+	EffectiveFrom time.Time
+	RateMinor     int64
+}
+
+// WorkLogPersister is the storage the work-log routes need. *Store implements it; a nil
+// persister answers 503 so the route table stays complete without a database.
+type WorkLogPersister interface {
+	RecordWorkLog(ctx context.Context, in NewWorkLog, actor string) (WorkLog, error)
+	ListWorkLogs(ctx context.Context, period string, sites WorkLogSites) ([]WorkLog, error)
+	RecordEngagementRate(ctx context.Context, in NewEngagementRate, actor string) error
+}
+
+var _ WorkLogPersister = (*Store)(nil)
+
+// RecordWorkLog stores one log. The database checks it against its engagement.
+func (s *Store) RecordWorkLog(ctx context.Context, in NewWorkLog, actor string) (WorkLog, error) {
+	org := tenancy.MustOrg(ctx)
+	id := uuid.New()
+	var createdAt time.Time
+	err := s.withOrgTx(ctx, false, func(queries *sqlcgen.Queries) error {
+		var insertErr error
+		createdAt, insertErr = queries.InsertWorkLog(ctx, sqlcgen.InsertWorkLogParams{
+			ID:                id,
+			OrgID:             org,
+			EngagementID:      in.EngagementID,
+			PartyID:           in.PartyID,
+			SiteID:            in.SiteID,
+			LogDate:           in.LogDate,
+			Minutes:           nullInt32(in.Minutes),
+			Shifts:            nullInt32(in.Shifts),
+			Note:              nullString(in.Note),
+			RecordedBySubject: actor,
+		})
+		return workLogWriteError(insertErr, ErrWorkLogDayTaken)
+	})
+	if err != nil {
+		return WorkLog{}, err
+	}
+	return WorkLog{
+		ID:           id,
+		EngagementID: in.EngagementID,
+		PartyID:      in.PartyID,
+		SiteID:       in.SiteID,
+		LogDate:      in.LogDate,
+		Minutes:      in.Minutes,
+		Shifts:       in.Shifts,
+		Note:         in.Note,
+		RecordedBy:   actor,
+		CreatedAt:    createdAt,
+	}, nil
+}
+
+// ListWorkLogs returns the logs of one YYYY-MM period that the site filter allows.
+func (s *Store) ListWorkLogs(ctx context.Context, period string, sites WorkLogSites) ([]WorkLog, error) {
+	org := tenancy.MustOrg(ctx)
+	from, err := time.Parse("2006-01", period)
+	if err != nil {
+		return nil, ErrPayslipPeriod
+	}
+	ids := make([]string, 0, len(sites.SiteIDs))
+	for _, id := range sites.SiteIDs {
+		ids = append(ids, id.String())
+	}
+	var out []WorkLog
+	err = s.withOrgTx(ctx, true, func(queries *sqlcgen.Queries) error {
+		rows, listErr := queries.ListWorkLogsForPeriod(ctx, sqlcgen.ListWorkLogsForPeriodParams{
+			OrgID:      org,
+			FromDate:   from,
+			ToDate:     from.AddDate(0, 1, 0),
+			AllSites:   sites.All,
+			SiteIdsCsv: strings.Join(ids, ","),
+		})
+		if listErr != nil {
+			return listErr
+		}
+		out = make([]WorkLog, 0, len(rows))
+		for _, row := range rows {
+			out = append(out, WorkLog{
+				ID:           row.ID,
+				EngagementID: row.EngagementID,
+				PartyID:      row.PartyID,
+				SiteID:       row.SiteID,
+				LogDate:      row.LogDate,
+				Minutes:      int64Ptr(row.Minutes),
+				Shifts:       int64Ptr(row.Shifts),
+				Note:         stringPtr(row.Note),
+				RecordedBy:   row.RecordedBySubject,
+				CreatedAt:    row.CreatedAt,
+			})
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// RecordEngagementRate stores one rate row. The database checks the engagement is
+// hourly or daily.
+func (s *Store) RecordEngagementRate(ctx context.Context, in NewEngagementRate, actor string) error {
+	org := tenancy.MustOrg(ctx)
+	return s.withOrgTx(ctx, false, func(queries *sqlcgen.Queries) error {
+		err := queries.InsertEngagementRate(ctx, sqlcgen.InsertEngagementRateParams{
+			ID:               uuid.New(),
+			OrgID:            org,
+			EngagementID:     in.EngagementID,
+			EffectiveFrom:    in.EffectiveFrom,
+			RateMinorUnits:   strconv.FormatInt(in.RateMinor, 10),
+			CreatedBySubject: actor,
+		})
+		return workLogWriteError(err, ErrEngagementRateDateTaken)
+	})
+}
+
+// withOrgTx runs fn in a transaction scoped to the caller's organization.
+func (s *Store) withOrgTx(ctx context.Context, readOnly bool, fn func(*sqlcgen.Queries) error) error {
+	opts := &sql.TxOptions{ReadOnly: readOnly}
+	tx, err := database.BeginTx(ctx, s.db, opts)
+	if err != nil {
+		return err
+	}
+	if err := fn(sqlcgen.New(tx)); err != nil {
+		_ = tx.Rollback()
+		return err
+	}
+	return tx.Commit()
+}
+
+// workLogWriteError maps a write refusal to the errors the handler answers. A unique
+// violation means taken (the caller's sentinel); a trigger refusal means the row does not
+// fit its engagement; a foreign-key refusal means no matching record exists.
+func workLogWriteError(err error, taken error) error {
+	if err == nil {
+		return nil
+	}
+	var pgErr *pgconn.PgError
+	if !errors.As(err, &pgErr) {
+		return err
+	}
+	switch pgErr.Code {
+	case "23505":
+		return taken
+	case "P0001":
+		// The trigger's message is this package's own text and names the rule refused.
+		return fmt.Errorf("%w: %s", ErrWorkLogRefused, pgErr.Message)
+	case "23503":
+		// The constraint and table names stay in the database; the client gets a fixed text.
+		return fmt.Errorf("%w: engagement, party and site must match a record in this organization", ErrWorkLogRefused)
+	}
+	return err
+}
+
+func nullInt32(value *int64) sql.NullInt32 {
+	if value == nil {
+		return sql.NullInt32{}
+	}
+	return sql.NullInt32{Int32: int32(*value), Valid: true}
+}
+
+func nullString(value *string) sql.NullString {
+	if value == nil {
+		return sql.NullString{}
+	}
+	return sql.NullString{String: *value, Valid: true}
+}
+
+func int64Ptr(value sql.NullInt32) *int64 {
+	if !value.Valid {
+		return nil
+	}
+	converted := int64(value.Int32)
+	return &converted
+}
+
+func stringPtr(value sql.NullString) *string {
+	if !value.Valid {
+		return nil
+	}
+	converted := value.String
+	return &converted
+}

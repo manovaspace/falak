@@ -110,6 +110,38 @@ Generation (one transaction, the document row locked first):
 Revisions use the shared Recorder: `created`, `updated`, `approved`, `paid`, `payment_voided`, `voided` (the void and
 the payment reversal carry their reason in `details`; the reversal also carries the voided payment's id). Hourly pay (#545) and advances (#546) are later slices.
 
+## Work logs (hourly and daily pay)
+
+Hourly and daily engagements are paid from logged hours or shifts (manovaspace/falak#545,
+money design section 10.3). Three tables hold it:
+
+- `people.engagement_rates` is the rate history of an engagement: a row per date the rate takes
+  effect, in Rial minor units, per hour for hourly and per shift for daily. A rate change is a new
+  row, never an edit. A row is refused for an engagement that is neither hourly nor daily.
+- `people.work_logs` records one day of one engagement: `minutes` (hourly, 1 to 1440) or `shifts`
+  (daily, 1 to 10), with party, site and an optional note. One log per engagement per day. Logs
+  are append-only. The database refuses a log whose engagement has no rate in effect on that date
+  or whose date is outside the engagement's dates.
+- `parties.engagements` is read, not changed: it holds the type, the dates and the site.
+
+| Route | Answer |
+| --- | --- |
+| `POST /api/v1/people/work-logs` | Records one log. `201` with the log, `400` for an invalid body or a log the database refuses, `403` when the caller lacks `people.work_logs.record` at the log's site, `409` for a second log on the same day. |
+| `GET /api/v1/people/work-logs?period=YYYY-MM` | The logs of the month the caller may see, in date order. Hours and shifts only, no money. |
+| `POST /api/v1/people/engagement-rates` | Sets a rate from a date. Needs `people.manage` and `people.payroll.read`. |
+
+`people.work_logs.record` is site-scoped: a site manager records and reads logs for the sites its
+grant names. The route checks the permission at any site; the handler checks the log's site.
+
+Pay for a period is a pure function, `CalculateWorkPay` (`work_log_pay.go`). Each log is priced at
+the rate in effect on its date, `rate * minutes / 60` for hourly and `rate * shifts` for daily,
+rounded half up to a whole Rial per log. Logs outside the period are skipped.
+
+Payslip generation (`GeneratePayslips`) prices the period's logs with `CalculateWorkPay` and adds
+one `work` line per engagement (code `hourly:<engagement id>` or `daily:<engagement id>`). The work
+total adds to gross and net pay. A log that cannot be priced (no rate in effect, out of the
+engagement dates) stops generation with `409 conflict`, so no party is paid short.
+
 ## Linking to accounts
 
 An employee may carry `subject`, the Orbit account of the same person. Payroll facts and

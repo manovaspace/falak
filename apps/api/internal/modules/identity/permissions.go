@@ -203,6 +203,9 @@ const (
 	// a role that edits payroll must also hold people.payroll.read to see it.
 	PermPeopleManage      = authorization.Permission("people.manage")
 	PermPeoplePayrollRead = authorization.Permission("people.payroll.read")
+	// Work logs record the hours or shifts of hourly and daily staff at a site. The
+	// holder records and reads logs only for the sites the grant names. Logs carry no money.
+	PermPeopleWorkLogsRecord = authorization.Permission("people.work_logs.record")
 	// Branding is tenant configuration: any member reads it, while changing
 	// the display name, palette or images is an administrative setting.
 	PermSettingsBrandingManage = authorization.Permission("settings.branding.manage")
@@ -473,6 +476,7 @@ var adminRolePermissions = []authorization.Permission{
 	PermReportsRead,
 	PermPeopleManage,
 	PermPeoplePayrollRead,
+	PermPeopleWorkLogsRecord,
 	PermSettingsBrandingManage,
 	PermIAMRolesRead,
 	PermIAMRolesManage,
@@ -648,6 +652,7 @@ var systemRoleDefs = []authorization.RoleDef{
 			PermAssetsCountsManage,
 			PermAssetsCostRead,
 			PermAssetsHistoryRead,
+			PermPeopleWorkLogsRecord,
 		},
 	},
 	{

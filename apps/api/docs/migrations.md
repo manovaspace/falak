@@ -1114,3 +1114,34 @@ payslip to approved and records the reason).
 
 Rollback: `Down` refuses while paid payslips, or `paid` or `payment_voided` revisions, exist. Take a
 dump first, then clear or keep those rows before rolling back.
+
+## 00100 people work logs
+
+`00100_people_work_logs.sql` adds hourly and daily pay (manovaspace/falak#545, money design
+section 10.3). It creates `people.engagement_rates`, the rate history of an hourly or daily
+engagement (Rial minor units, per hour or per shift, from a date), and `people.work_logs`, one
+row per engagement per day (`minutes` or `shifts`, site, party, note). Both are append-only,
+under forced tenant RLS and runtime role grants. It adds `engagements_org_id_party_site_key` on
+`parties.engagements` so a log can reference its engagement with party and site, and it widens
+the `people.payslip_lines` kind check to allow `work`. No row is backfilled: no engagement has a
+rate yet, so no existing payslip changes until a rate is set and logs are recorded.
+
+Guards in the database: `engagement_rates_guard` refuses an engagement that is neither hourly nor
+daily; `work_logs_guard` refuses a log when no rate is in effect on its date, when its quantity
+does not match the engagement type (minutes for hourly, shifts for daily), or when its date falls
+outside the engagement dates. Both tables refuse update and delete.
+
+Generation reads these logs: a payslip gets one `work` line per hourly or daily engagement with
+logs in the period, and the work total adds to gross and net. Generation stops with 409 when a
+log cannot be priced (no rate in effect or out of dates), so no party is paid short.
+
+### Named rollback: `people-work-logs-rollback`
+
+1. Take a dump first: `pg_dump --format=custom --file people-work-logs-before-00100.dump "$DATABASE_URL"`.
+2. Roll back exactly one migration: `go -C apps/api run ./cmd/migrate down`. It refuses while
+   `people.work_logs` or `people.engagement_rates` has rows, and while `people.payslip_lines`
+   has `work` lines. Clear or void those first. It then drops the two tables, their functions,
+   `engagements_org_id_party_site_key`, and restores the 00093 kind check.
+3. Deploy the previous image. Its generation does not read `people.work_logs`.
+4. If the down step or the previous image fails, restore the dump:
+   `pg_restore --clean --if-exists --dbname "$DATABASE_URL" people-work-logs-before-00100.dump`.

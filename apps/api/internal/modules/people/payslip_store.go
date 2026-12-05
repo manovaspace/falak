@@ -97,7 +97,11 @@ func (s *Store) GeneratePayslips(ctx context.Context, period, actor string) (Gen
 	for _, row := range linkRows {
 		links[row.EmployeeID] = EmployeeLink{EmployeeID: row.EmployeeID, PartyID: row.PartyID, EngagementID: row.EngagementID}
 	}
-	plan, err := BuildPayslipPlan(state.State, period, links)
+	work, err := loadWorkPay(ctx, queries, org, period)
+	if err != nil {
+		return result, err
+	}
+	plan, err := BuildPayslipPlanWithWork(state.State, period, links, work)
 	if err != nil {
 		return result, err
 	}
