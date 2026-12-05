@@ -55,6 +55,14 @@ var catalog = []Descriptor{
 		DescriptionEN: "Asset classes, tagged assets, moves, status and history",
 		Icon:          "box",
 	},
+	{
+		Key:           ModuleImports,
+		NameFA:        "درون‌ریزی",
+		NameEN:        "Imports",
+		DescriptionFA: "دسته‌های درون‌ریزی، بازبینی ردیف‌ها و ثبت نهایی",
+		DescriptionEN: "Import batches, line review and posting",
+		Icon:          "box",
+	},
 }
 
 // Catalog returns the launcher entries in display order. The slice is a copy.

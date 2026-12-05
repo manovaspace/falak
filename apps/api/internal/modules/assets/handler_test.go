@@ -326,8 +326,24 @@ func TestAssetScanResolvesWithinScopeOnly(t *testing.T) {
 	if outStatus != http.StatusNotFound || unknownStatus != http.StatusNotFound {
 		t.Fatalf("out-of-scope status = %d, unknown status = %d, want both 404", outStatus, unknownStatus)
 	}
-	if string(outBody) != string(unknownBody) {
-		t.Fatalf("out-of-scope body %s differs from unknown body %s", outBody, unknownBody)
+	// requestId and timestamp differ per response, so compare the stable fields.
+	type errFields struct {
+		StatusCode int    `json:"statusCode"`
+		Error      string `json:"error"`
+		Message    string `json:"message"`
+	}
+	var outErr, unknownErr errFields
+	if err := json.Unmarshal(outBody, &outErr); err != nil {
+		t.Fatalf("out-of-scope body %s: %v", outBody, err)
+	}
+	if err := json.Unmarshal(unknownBody, &unknownErr); err != nil {
+		t.Fatalf("unknown body %s: %v", unknownBody, err)
+	}
+	if outErr.StatusCode == 0 || outErr.Error == "" || outErr.Message == "" {
+		t.Fatalf("out-of-scope body %s lacks statusCode, error or message", outBody)
+	}
+	if outErr != unknownErr {
+		t.Fatalf("out-of-scope error %+v differs from unknown error %+v", outErr, unknownErr)
 	}
 	if status, _ := f.do(t, http.MethodGet, "/api/v1/assets/scan", ""); status != http.StatusBadRequest {
 		t.Fatalf("scan without code status = %d, want 400", status)
