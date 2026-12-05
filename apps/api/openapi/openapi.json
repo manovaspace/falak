@@ -13004,7 +13004,7 @@
             "type": "string"
           },
           "code": {
-            "description": "base, an allowance key, a KPI category id, or a deduction key",
+            "description": "base, an allowance key, a KPI category id, a deduction key, or for work the engagement type and id (hourly:<id> or daily:<id>)",
             "type": "string"
           },
           "kind": {
@@ -13012,7 +13012,8 @@
               "base",
               "allowance",
               "kpi_bonus",
-              "deduction"
+              "deduction",
+              "work"
             ],
             "type": "string"
           },
@@ -16523,6 +16524,65 @@
         },
         "required": [
           "reason"
+        ],
+        "type": "object"
+      },
+      "WorkLog": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "engagement_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "log_date": {
+            "format": "date",
+            "type": "string"
+          },
+          "minutes": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "party_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "recorded_by": {
+            "type": "string"
+          },
+          "shifts": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "site_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "engagement_id",
+          "party_id",
+          "site_id",
+          "log_date",
+          "recorded_by",
+          "created_at"
         ],
         "type": "object"
       }
@@ -28199,6 +28259,88 @@
         "summary": "Void a finance payment once (requires finance.payments.void)"
       }
     },
+    "/api/v1/people/engagement-rates": {
+      "post": {
+        "description": "Appends one rate row. The rate applies to the days from `effective_from` until the next rate row. A change mid-period is a new row, never an edit. The rate is Rial minor units as text: per hour for an hourly engagement, per shift for a daily one. A second row with the same date is refused (conflict).\n",
+        "operationId": "recordPeopleEngagementRate",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "effective_from": {
+                    "format": "date",
+                    "type": "string"
+                  },
+                  "engagement_id": {
+                    "format": "uuid",
+                    "type": "string"
+                  },
+                  "rate_minor_units": {
+                    "pattern": "^[0-9]+$",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "engagement_id",
+                  "effective_from",
+                  "rate_minor_units"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "effective_from": {
+                      "format": "date",
+                      "type": "string"
+                    },
+                    "engagement_id": {
+                      "format": "uuid",
+                      "type": "string"
+                    },
+                    "rate_minor_units": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "engagement_id",
+                    "effective_from",
+                    "rate_minor_units"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The recorded rate."
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Invalid body",
+            "or the engagement is not hourly or daily (invalid_body)": null
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "The caller lacks people.manage or people.payroll.read"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "The engagement already has a rate from that date (conflict)"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Set the rate of an hourly or daily engagement from a date (requires people.manage and people.payroll.read)"
+      }
+    },
     "/api/v1/people/payslips": {
       "get": {
         "description": "Payslips for `period` (YYYY-MM, the Gregorian month the People page stores), one per employee, without voided ones. Amounts are Rial minor units as text (currency IRR; one Toman is ten Rials). A caller without `people.payroll.read` is refused: amounts and persons are never sent to it. Responses are never cached.\n",
@@ -28808,6 +28950,158 @@
           }
         },
         "summary": "Replace the organization's payroll and KPI records"
+      }
+    },
+    "/api/v1/people/work-logs": {
+      "get": {
+        "description": "Work logs for `period` (YYYY-MM). A caller sees the logs of the sites its grant names, or of every site when the grant is organization-wide. Logs carry hours (`minutes`) or shifts, never money. Responses are never cached.\n",
+        "operationId": "listPeopleWorkLogs",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "period",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "items": {
+                      "items": {
+                        "$ref": "#/components/schemas/WorkLog"
+                      },
+                      "type": "array"
+                    },
+                    "period": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "period",
+                    "items"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The work logs of the period the caller may see, in date order.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "example": "no-store",
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "The period is not YYYY-MM (invalid_date)"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "The caller holds people.work_logs.record at no site"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "List the work logs of one month, limited to the sites the caller holds (requires people.work_logs.record)"
+      },
+      "post": {
+        "description": "Appends one log. Exactly one of `minutes` (hourly engagement, 1 to 1440) and `shifts` (daily engagement, 1 to 10) is required. The caller must hold the permission at the log's site. The database refuses a log whose engagement is not hourly or daily, has no rate in effect on the date, or whose date is outside the engagement (invalid_body). A second log for the same engagement on the same day is refused (conflict). Logs are never edited or deleted.\n",
+        "operationId": "recordPeopleWorkLog",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "engagement_id": {
+                    "format": "uuid",
+                    "type": "string"
+                  },
+                  "log_date": {
+                    "format": "date",
+                    "type": "string"
+                  },
+                  "minutes": {
+                    "maximum": 1440,
+                    "minimum": 1,
+                    "type": "integer"
+                  },
+                  "note": {
+                    "maxLength": 500,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "party_id": {
+                    "format": "uuid",
+                    "type": "string"
+                  },
+                  "shifts": {
+                    "maximum": 10,
+                    "minimum": 1,
+                    "type": "integer"
+                  },
+                  "site_id": {
+                    "format": "uuid",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "engagement_id",
+                  "party_id",
+                  "site_id",
+                  "log_date"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkLog"
+                }
+              }
+            },
+            "description": "The recorded log."
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Invalid body",
+            "or the database refused the log for its engagement (invalid_body)": null
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "The caller lacks people.work_logs.record at the log's site"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "The engagement already has a log on that day (conflict)"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Work logs are unavailable (service_unavailable)"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Record the hours or shifts one engagement worked on one day (requires people.work_logs.record at the site)"
       }
     },
     "/api/v1/plan": {

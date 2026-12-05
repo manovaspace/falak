@@ -2836,6 +2836,104 @@ paths:
         "400": { $ref: "#/components/responses/ApiError", description: Not a valid People document }
         "403": { $ref: "#/components/responses/ApiError", description: "The caller lacks people.manage or the people module is not enabled (module_not_enabled). A suspended or expired subscription also refuses writes (subscription_suspended or subscription_expired)." }
         "409": { $ref: "#/components/responses/ApiError", description: The document changed since the version the caller read (version_conflict, current_version) }
+  /api/v1/people/work-logs:
+    get:
+      operationId: listPeopleWorkLogs
+      summary: List the work logs of one month, limited to the sites the caller holds (requires people.work_logs.record)
+      description: >
+        Work logs for `period` (YYYY-MM). A caller sees the logs of the sites its grant names,
+        or of every site when the grant is organization-wide. Logs carry hours (`minutes`) or
+        shifts, never money. Responses are never cached.
+      parameters:
+        - { name: period, in: query, required: true, schema: { type: string, pattern: "^[0-9]{4}-(0[1-9]|1[0-2])$" } }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: The work logs of the period the caller may see, in date order.
+          headers:
+            Cache-Control: { schema: { type: string, example: no-store } }
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [period, items]
+                properties:
+                  period: { type: string }
+                  items: { type: array, items: { $ref: "#/components/schemas/WorkLog" } }
+        "400": { $ref: "#/components/responses/ApiError", description: The period is not YYYY-MM (invalid_date) }
+        "403": { $ref: "#/components/responses/ApiError", description: The caller holds people.work_logs.record at no site }
+    post:
+      operationId: recordPeopleWorkLog
+      summary: Record the hours or shifts one engagement worked on one day (requires people.work_logs.record at the site)
+      description: >
+        Appends one log. Exactly one of `minutes` (hourly engagement, 1 to 1440) and `shifts`
+        (daily engagement, 1 to 10) is required. The caller must hold the permission at the
+        log's site. The database refuses a log whose engagement is not hourly or daily, has no
+        rate in effect on the date, or whose date is outside the engagement (invalid_body). A
+        second log for the same engagement on the same day is refused (conflict). Logs are never
+        edited or deleted.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [engagement_id, party_id, site_id, log_date]
+              properties:
+                engagement_id: { type: string, format: uuid }
+                party_id: { type: string, format: uuid }
+                site_id: { type: string, format: uuid }
+                log_date: { type: string, format: date }
+                minutes: { type: integer, minimum: 1, maximum: 1440 }
+                shifts: { type: integer, minimum: 1, maximum: 10 }
+                note: { type: [string, "null"], maxLength: 500 }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "201":
+          description: The recorded log.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WorkLog" }
+        "400": { $ref: "#/components/responses/ApiError", description: Invalid body, or the database refused the log for its engagement (invalid_body) }
+        "403": { $ref: "#/components/responses/ApiError", description: The caller lacks people.work_logs.record at the log's site }
+        "409": { $ref: "#/components/responses/ApiError", description: The engagement already has a log on that day (conflict) }
+        "503": { $ref: "#/components/responses/ApiError", description: Work logs are unavailable (service_unavailable) }
+  /api/v1/people/engagement-rates:
+    post:
+      operationId: recordPeopleEngagementRate
+      summary: Set the rate of an hourly or daily engagement from a date (requires people.manage and people.payroll.read)
+      description: >
+        Appends one rate row. The rate applies to the days from `effective_from` until the next
+        rate row. A change mid-period is a new row, never an edit. The rate is Rial minor units
+        as text: per hour for an hourly engagement, per shift for a daily one. A second row with
+        the same date is refused (conflict).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [engagement_id, effective_from, rate_minor_units]
+              properties:
+                engagement_id: { type: string, format: uuid }
+                effective_from: { type: string, format: date }
+                rate_minor_units: { type: string, pattern: "^[0-9]+$" }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "201":
+          description: The recorded rate.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [engagement_id, effective_from, rate_minor_units]
+                properties:
+                  engagement_id: { type: string, format: uuid }
+                  effective_from: { type: string, format: date }
+                  rate_minor_units: { type: string }
+        "400": { $ref: "#/components/responses/ApiError", description: Invalid body, or the engagement is not hourly or daily (invalid_body) }
+        "403": { $ref: "#/components/responses/ApiError", description: The caller lacks people.manage or people.payroll.read }
+        "409": { $ref: "#/components/responses/ApiError", description: The engagement already has a rate from that date (conflict) }
   /api/v1/people/payslips:
     get:
       operationId: listPeoplePayslips
@@ -6798,6 +6896,20 @@ components:
         state: { type: [object, "null"], description: The document; null until the first save }
         updated_by: { type: string }
         updated_at: { type: string, format: date-time }
+    WorkLog:
+      type: object
+      required: [id, engagement_id, party_id, site_id, log_date, recorded_by, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        engagement_id: { type: string, format: uuid }
+        party_id: { type: string, format: uuid }
+        site_id: { type: string, format: uuid }
+        log_date: { type: string, format: date }
+        minutes: { type: [integer, "null"] }
+        shifts: { type: [integer, "null"] }
+        note: { type: [string, "null"] }
+        recorded_by: { type: string }
+        created_at: { type: string, format: date-time }
     Payslip:
       type: object
       required: [id, period, employee_id, party_id, engagement_id, status, version, currency, allowance_minor_units, gross_minor_units, kpi_bonus_minor_units, deduction_minor_units, net_minor_units]
@@ -6822,8 +6934,8 @@ components:
       required: [position, kind, code, amount_minor_units]
       properties:
         position: { type: integer, minimum: 1 }
-        kind: { type: string, enum: [base, allowance, kpi_bonus, deduction] }
-        code: { type: string, description: "base, an allowance key, a KPI category id, or a deduction key" }
+        kind: { type: string, enum: [base, allowance, kpi_bonus, deduction, work] }
+        code: { type: string, description: "base, an allowance key, a KPI category id, a deduction key, or for work the engagement type and id (hourly:<id> or daily:<id>)" }
         amount_minor_units: { type: string }
     PayslipDetail:
       allOf:

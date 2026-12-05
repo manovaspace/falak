@@ -38,6 +38,9 @@ const (
 	LineAllowance = "allowance"
 	LineKPIBonus  = "kpi_bonus"
 	LineDeduction = "deduction"
+	// LineWork is the pay of one engagement's work logs for the period. Its code is the
+	// engagement type and engagement id, so each engagement is one line.
+	LineWork = "work"
 )
 
 var (
@@ -129,6 +132,14 @@ type payrollDocument struct {
 // not paid (calculatePay returns inactive), so they get no payslip. An employee
 // whose amounts are not whole Toman is counted as invalid.
 func BuildPayslipPlan(data []byte, period string, links map[string]EmployeeLink) (PayslipPlan, error) {
+	return BuildPayslipPlanWithWork(data, period, links, nil)
+}
+
+// BuildPayslipPlanWithWork is BuildPayslipPlan with the work-log pay of the period. work maps a
+// party to what each of its hourly or daily engagements earned (CalculateWorkPay). Each
+// engagement becomes one 'work' line, and the work total adds to gross and net pay. Amounts
+// from the work logs are already Rial minor units, so they are not converted from Toman.
+func BuildPayslipPlanWithWork(data []byte, period string, links map[string]EmployeeLink, work WorkPayByParty) (PayslipPlan, error) {
 	var doc payrollDocument
 	if err := json.Unmarshal(data, &doc); err != nil {
 		return PayslipPlan{}, fmt.Errorf("%w: %v", ErrInvalidDocument, err)
@@ -154,7 +165,7 @@ func BuildPayslipPlan(data []byte, period string, links map[string]EmployeeLink)
 			plan.Inactive++
 			continue
 		}
-		draft, ok := draftFor(employee, doc.Categories, calc, period, link)
+		draft, ok := draftFor(employee, doc.Categories, calc, period, link, work[link.PartyID])
 		if !ok {
 			plan.Invalid++
 			continue
@@ -175,7 +186,7 @@ func evaluationFor(evaluations []Evaluation, employeeID, period string) *Evaluat
 
 // draftFor converts one calculation to Rial minor units and builds the lines.
 // It reports false when an amount is not whole Toman or is out of range.
-func draftFor(employee Employee, categories []KpiCategory, calc PayCalculation, period string, link EmployeeLink) (Draft, bool) {
+func draftFor(employee Employee, categories []KpiCategory, calc PayCalculation, period string, link EmployeeLink, work []EngagementPay) (Draft, bool) {
 	allowance, ok1 := tomanToMinor(calc.AllowanceTotal)
 	gross, ok2 := tomanToMinor(calc.GrossTotal)
 	bonus, ok3 := tomanToMinor(calc.KpiBonusTotal)
@@ -194,6 +205,12 @@ func draftFor(employee Employee, categories []KpiCategory, calc PayCalculation, 
 		}
 		lines = append(lines, PayslipLine{Position: position, Kind: LineAllowance, Code: key, AmountMinor: amount})
 		position++
+	}
+	var workTotal int64
+	for _, pay := range work {
+		lines = append(lines, PayslipLine{Position: position, Kind: LineWork, Code: workLineCode(pay), AmountMinor: pay.AmountMinor})
+		position++
+		workTotal += pay.AmountMinor
 	}
 	for index, category := range categories {
 		if index >= len(calc.Categories) {
@@ -220,12 +237,17 @@ func draftFor(employee Employee, categories []KpiCategory, calc PayCalculation, 
 		PartyID:        link.PartyID,
 		EngagementID:   link.EngagementID,
 		AllowanceMinor: allowance,
-		GrossMinor:     gross,
+		GrossMinor:     gross + workTotal,
 		KPIBonusMinor:  bonus,
 		DeductionMinor: deduction,
-		NetMinor:       net,
+		NetMinor:       net + workTotal,
 		Lines:          lines,
 	}, true
+}
+
+// workLineCode names a work line: the engagement type and id, within the 64-character code.
+func workLineCode(pay EngagementPay) string {
+	return pay.Type + ":" + pay.EngagementID.String()
 }
 
 // tomanToMinor converts whole Toman to Rial minor units (ten per Toman). It

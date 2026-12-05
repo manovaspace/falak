@@ -419,6 +419,7 @@ func Run(mode Mode) error {
 		TenantResolver:        tenantentry.NewGatewayResolver(cfg.AuthGatewayURL, nil),
 		People:                peopleStore,
 		PeoplePayslips:        peopleStore,
+		PeopleWorkLogs:        peopleStore,
 		PeoplePaymentGate:     expenses.NewPayslipGate(expenseStore),
 		StructureStore:        structureStore,
 		PartyStore:            partiesStore,

@@ -413,6 +413,8 @@ func payslipError(c fiber.Ctx, err error) error {
 		return apierr.New(fiber.StatusServiceUnavailable, apierr.ServiceUnavailable, "finance is unavailable for payslips")
 	case errors.Is(err, ErrPayslipPeriod):
 		return apierr.New(fiber.StatusBadRequest, apierr.InvalidQuery, "period must be YYYY-MM")
+	case errors.Is(err, ErrWorkPayBlocked):
+		return apierr.New(fiber.StatusConflict, apierr.Conflict, "the work logs of this period cannot be priced: check each hourly or daily engagement's rate and dates")
 	case errors.Is(err, ErrInvalidDocument):
 		return apierr.New(fiber.StatusBadRequest, apierr.InvalidPeopleRecord, "the stored People document is invalid")
 	}

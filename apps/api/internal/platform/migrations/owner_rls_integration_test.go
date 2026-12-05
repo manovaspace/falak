@@ -670,6 +670,8 @@ func TestMigrationsAfter57RunAsNonSuperuserOwnerWithoutBypassRLS(t *testing.T) {
 		"people.payslips",
 		"people.payslip_lines",
 		"people.payslip_revisions",
+		"people.work_logs",
+		"people.engagement_rates",
 	} {
 		var rlsEnabled, rlsForced bool
 		if err := verifyTx.QueryRowContext(ctx, `

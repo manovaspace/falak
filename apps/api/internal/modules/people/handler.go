@@ -29,7 +29,9 @@ type Handler struct {
 	// PaymentGate checks the finance permissions a payslip approval, void or
 	// payment needs. nil refuses those actions.
 	PaymentGate PaymentGate
-	Auth        identity.Authenticator
+	// WorkLogs serves /people/work-logs and /people/engagement-rates. nil answers 503.
+	WorkLogs WorkLogPersister
+	Auth     identity.Authenticator
 }
 
 // Response is the document with its version. State is null until the first
@@ -69,6 +71,7 @@ func (h Handler) RegisterRoutes(api fiber.Router) {
 	api.Post("/people/payslips/:id/pay", h.Auth.Middleware(identity.PermPeopleManage), h.payPayslip)
 	api.Post("/people/payslips/:id/void", h.Auth.Middleware(identity.PermPeopleManage), h.voidPayslip)
 	api.Post("/people/payslips/:id/payment/void", h.Auth.Middleware(identity.PermPeopleManage), h.voidPayslipPayment)
+	h.registerWorkLogRoutes(api)
 }
 
 func (h Handler) get(c fiber.Ctx) error {
