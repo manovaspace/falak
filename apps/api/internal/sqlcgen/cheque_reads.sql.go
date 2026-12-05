@@ -466,8 +466,9 @@ type LockChequeBookForUpdateRow struct {
 }
 
 // Static cheque reads, FOR UPDATE locks, existence checks and lookups used by
-// store_cheques.go. Every query is scoped by org_id. Dynamic list queries and
-// writes stay in store_cheques.go.
+// store_cheques.go. Every query is scoped by org_id. The filtered list and count
+// live in cheque_lists.sql; the calendar and reminder queries and writes stay in
+// store_cheques.go.
 func (q *Queries) LockChequeBookForUpdate(ctx context.Context, arg LockChequeBookForUpdateParams) (LockChequeBookForUpdateRow, error) {
 	row := q.db.QueryRowContext(ctx, lockChequeBookForUpdate, arg.OrgID, arg.ID)
 	var i LockChequeBookForUpdateRow

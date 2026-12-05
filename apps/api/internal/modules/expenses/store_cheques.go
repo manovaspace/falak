@@ -5,7 +5,6 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"strconv"
 	"strings"
 	"time"
@@ -491,8 +490,9 @@ func (s *PostgresStore) enrichChequeAttachments(ctx context.Context, items []Che
 	return nil
 }
 
-// chequeFromByIDRow maps the sqlc GetChequeByID row onto Cheque. It mirrors
-// scanCheque, which still serves the dynamic list query.
+// chequeFromByIDRow maps the sqlc GetChequeByID row onto Cheque. ListPaymentCheques
+// selects the same columns, so its rows convert to this row type. It mirrors
+// scanCheque, which still serves the calendar and reminder queries.
 func chequeFromByIDRow(r sqlcgen.GetChequeByIDRow) (Cheque, error) {
 	c := Cheque{
 		ID:                                r.ID.String(),
@@ -600,67 +600,67 @@ func appendChequeSiteScope(conditions []string, args []any, siteID *uuid.UUID, s
 	return conditions, args
 }
 
-func chequeListWhere(filter ChequeListFilter, orgID uuid.UUID) (string, []any) {
-	args := []any{orgID}
-	conditions := []string{"ch.org_id = $1", "ch.purpose = 'payment'"}
-	add := func(format string, value any) {
-		args = append(args, value)
-		conditions = append(conditions, fmt.Sprintf(format, len(args)))
+// optionalTextArg maps an optional text-like filter to a nullable argument; nil
+// binds NULL, which the list and count queries read as no restriction.
+func optionalTextArg[T ~string](value *T) sql.NullString {
+	if value == nil {
+		return sql.NullString{}
 	}
-	if filter.Direction != nil {
-		add("ch.direction = $%d", string(*filter.Direction))
+	return sql.NullString{String: string(*value), Valid: true}
+}
+
+// optionalDueDateArg formats an optional due-date bound as the UTC calendar day
+// the list and count queries cast to date.
+func optionalDueDateArg(value *time.Time) sql.NullString {
+	if value == nil {
+		return sql.NullString{}
 	}
-	if filter.Status != nil {
-		add("ch.status = $%d", string(*filter.Status))
-	}
-	if filter.ChequeBookID != nil {
-		add("ch.cheque_book_id = $%d", *filter.ChequeBookID)
-	}
-	if filter.MoneyAccountID != nil {
-		add("ch.money_account_id = $%d", *filter.MoneyAccountID)
-	}
-	if filter.DueFrom != nil {
-		add("ch.due_date >= $%d::date", filter.DueFrom.UTC().Format("2006-01-02"))
-	}
-	if filter.DueTo != nil {
-		add("ch.due_date <= $%d::date", filter.DueTo.UTC().Format("2006-01-02"))
-	}
-	conditions, args = appendChequeSiteScope(conditions, args, nil, filter.SiteScope)
-	return " WHERE " + strings.Join(conditions, " AND "), args
+	return sql.NullString{String: value.UTC().Format(time.DateOnly), Valid: true}
 }
 
 func (s *PostgresStore) CountCheques(ctx context.Context, filter ChequeListFilter) (int, error) {
-	where, args := chequeListWhere(filter, tenancy.MustOrg(ctx))
-	var total int
-	err := s.db.QueryRowContext(ctx, `SELECT count(*) FROM expenses.cheques ch LEFT JOIN expenses.accounts ma ON ma.org_id = ch.org_id AND ma.id = ch.money_account_id`+where, args...).Scan(&total)
+	total, err := sqlcgen.New(s.db).CountPaymentCheques(ctx, sqlcgen.CountPaymentChequesParams{
+		OrgID:          tenancy.MustOrg(ctx),
+		Direction:      optionalTextArg(filter.Direction),
+		Status:         optionalTextArg(filter.Status),
+		ChequeBookID:   nullUUIDFromPtr(filter.ChequeBookID),
+		MoneyAccountID: nullUUIDFromPtr(filter.MoneyAccountID),
+		DueFrom:        optionalDueDateArg(filter.DueFrom),
+		DueTo:          optionalDueDateArg(filter.DueTo),
+		RestrictSites:  filter.SiteScope.Restrict,
+		SiteIdsCsv:     uuidsCSV(filter.SiteScope.SiteIDs),
+	})
 	if err != nil {
 		return 0, err
 	}
-	return total, nil
+	return int(total), nil
 }
 
 func (s *PostgresStore) ListCheques(ctx context.Context, filter ChequeListFilter) ([]Cheque, error) {
-	where, args := chequeListWhere(filter, tenancy.MustOrg(ctx))
-	queryArgs := append(append([]any{}, args...), filter.PageSize, filter.Offset)
-	rows, err := s.db.QueryContext(ctx, chequeSelect+where+` ORDER BY ch.due_date ASC, ch.created_at ASC, ch.id ASC`+fmt.Sprintf(` LIMIT $%d OFFSET $%d`, len(args)+1, len(args)+2), queryArgs...)
+	rows, err := sqlcgen.New(s.db).ListPaymentCheques(ctx, sqlcgen.ListPaymentChequesParams{
+		OrgID:          tenancy.MustOrg(ctx),
+		Direction:      optionalTextArg(filter.Direction),
+		Status:         optionalTextArg(filter.Status),
+		ChequeBookID:   nullUUIDFromPtr(filter.ChequeBookID),
+		MoneyAccountID: nullUUIDFromPtr(filter.MoneyAccountID),
+		DueFrom:        optionalDueDateArg(filter.DueFrom),
+		DueTo:          optionalDueDateArg(filter.DueTo),
+		RestrictSites:  filter.SiteScope.Restrict,
+		SiteIdsCsv:     uuidsCSV(filter.SiteScope.SiteIDs),
+		PageOffset:     int64(filter.Offset),
+		PageSize:       int64(filter.PageSize),
+	})
 	if err != nil {
 		return nil, err
 	}
-	defer func() { _ = rows.Close() }()
 
-	items := make([]Cheque, 0)
-	for rows.Next() {
-		ch, err := scanCheque(rows)
+	items := make([]Cheque, 0, len(rows))
+	for _, row := range rows {
+		ch, err := chequeFromByIDRow(sqlcgen.GetChequeByIDRow(row))
 		if err != nil {
 			return nil, err
 		}
 		items = append(items, ch)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
 	}
 	if err := s.enrichChequeParties(ctx, items); err != nil {
 		return nil, err
