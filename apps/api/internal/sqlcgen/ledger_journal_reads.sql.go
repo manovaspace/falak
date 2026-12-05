@@ -28,7 +28,9 @@ SELECT
   e.site_id,
   e.adjustment_direction,
   e.voided_at,
-  e.version
+  e.version,
+  e.payable_reduction_minor_units::bigint AS payable_reduction_minor,
+  e.payable_ledger_generation
 FROM expenses.expenses e
 WHERE e.org_id = $1 AND e.id = $2
 `
@@ -39,20 +41,22 @@ type LedgerEntryForJournalParams struct {
 }
 
 type LedgerEntryForJournalRow struct {
-	ID                  uuid.UUID
-	Type                string
-	RecordStatus        string
-	CategoryID          uuid.NullUUID
-	AmountMinor         int64
-	BusinessAt          sql.NullTime
-	AccountID           uuid.NullUUID
-	ToMoneyAccountID    uuid.NullUUID
-	CounterpartyPartyID uuid.NullUUID
-	PersonPartyID       uuid.NullUUID
-	SiteID              uuid.NullUUID
-	AdjustmentDirection sql.NullString
-	VoidedAt            sql.NullTime
-	Version             int64
+	ID                      uuid.UUID
+	Type                    string
+	RecordStatus            string
+	CategoryID              uuid.NullUUID
+	AmountMinor             int64
+	BusinessAt              sql.NullTime
+	AccountID               uuid.NullUUID
+	ToMoneyAccountID        uuid.NullUUID
+	CounterpartyPartyID     uuid.NullUUID
+	PersonPartyID           uuid.NullUUID
+	SiteID                  uuid.NullUUID
+	AdjustmentDirection     sql.NullString
+	VoidedAt                sql.NullTime
+	Version                 int64
+	PayableReductionMinor   int64
+	PayableLedgerGeneration int32
 }
 
 // The row a journal entry is built from. Reads only; the posting rules are in the
@@ -75,6 +79,8 @@ func (q *Queries) LedgerEntryForJournal(ctx context.Context, arg LedgerEntryForJ
 		&i.AdjustmentDirection,
 		&i.VoidedAt,
 		&i.Version,
+		&i.PayableReductionMinor,
+		&i.PayableLedgerGeneration,
 	)
 	return i, err
 }

@@ -15,7 +15,9 @@ SELECT
   e.site_id,
   e.adjustment_direction,
   e.voided_at,
-  e.version
+  e.version,
+  e.payable_reduction_minor_units::bigint AS payable_reduction_minor,
+  e.payable_ledger_generation
 FROM expenses.expenses e
 WHERE e.org_id = $1 AND e.id = $2;
 

@@ -347,11 +347,22 @@ VALUES ($1, $2, $3, 'expense_category', $4, NULLIF(sqlc.narg('before')::text, ''
 -- Stores the received shortfall of one expense (#674). Written by the purchase
 -- discrepancy reconcile after each receive, link or bill change, and only when the value moves.
 
--- name: SetPayableReduction :exec
+-- name: SetPayableReduction :execrows
+-- Returns the rows changed. A change moves the bill's ledger generation by
+-- generation_step (#693: 1 when a journal reposter re-posts the bill, else 0), so the
+-- journal key follows the posting that is live.
 UPDATE expenses.expenses
-SET payable_reduction_minor_units = LEAST(sqlc.arg(payable_reduction_minor_units)::bigint, amount_minor_units)
+SET payable_reduction_minor_units = LEAST(sqlc.arg(payable_reduction_minor_units)::bigint, amount_minor_units),
+    payable_ledger_generation = payable_ledger_generation + sqlc.arg(generation_step)::integer
 WHERE org_id = sqlc.arg(org_id)::uuid AND id = sqlc.arg(id)::uuid
   AND payable_reduction_minor_units <> LEAST(sqlc.arg(payable_reduction_minor_units)::bigint, amount_minor_units);
+
+-- name: LockExpenseForPayable :one
+-- Locks the bill row for the rest of the transaction, so a reduction change and its
+-- journal re-post see the state before and after one change, never a concurrent one.
+SELECT id FROM expenses.expenses
+WHERE org_id = sqlc.arg(org_id)::uuid AND id = sqlc.arg(id)::uuid
+FOR UPDATE;
 
 -- Summaries of one account or provider over every expense of the organization
 -- that names it, in every status. paid is the sum of the non-voided payments of

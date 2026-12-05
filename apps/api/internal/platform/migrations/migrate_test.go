@@ -25,9 +25,9 @@ func TestLatestVersionIncludesCurrentModuleMigrations(t *testing.T) {
 	// manovaspace/falak#624) so it sorts after 00096, which is payslip finance
 	// payments, 00098 is the payable reduction on bill lines received short (#674),
 	// 00099 is imports (#832), 00100 is people work logs and engagement rates (#545),
-	// 00101 is sales tip payouts (#547), 00102 is people advances (#546), 00103 is the ledger journal (#834), 00104 is ledger fiscal periods and late corrections (#835), 00105 is the ledger report source flag (#836); the latest version must be the latest migration file.
-	if version != 105 {
-		t.Fatalf("latestVersion() = %d, want 105", version)
+	// 00101 is sales tip payouts (#547), 00102 is people advances (#546), 00103 is the ledger journal (#834), 00104 is ledger fiscal periods and late corrections (#835), 00105 is the ledger report source flag (#836), 00106 is the bill payable generation of the ledger (#693); the latest version must be the latest migration file.
+	if version != 106 {
+		t.Fatalf("latestVersion() = %d, want 106", version)
 	}
 }
 

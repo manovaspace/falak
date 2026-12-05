@@ -325,7 +325,8 @@ func Run(mode Mode) error {
 		WithPartyReader(httpapi.NewPartyReaderPort(partiesStore)).
 		WithRates(httpapi.NewRatePort(ratesStore)).
 		WithDiscrepancies(newExpenseDiscrepancyPort(discrepancies.NewPort(discrepancyStore))).
-		WithPeriodChecker(dayClosePeriodChecker{store: sales.NewPostgresStore(db)})
+		WithPeriodChecker(dayClosePeriodChecker{store: sales.NewPostgresStore(db)}).
+		WithLedgerReposter(expenses.NewLedgerJournalReposter())
 	expenseStore = expenseStore.WithReceiveDiscrepancies(newDiscrepancyReceiveAdapter(discrepancyStore))
 	var (
 		rateRunner *rates.Runner

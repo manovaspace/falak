@@ -165,12 +165,49 @@ Each of these is a choice beyond the brief or the design. The owner should confi
   A reversal of a reversal gives the original's lines.
 - **D10 Discrepancy adjustment.** The adjustment suspense account is 3301, named "discrepancy
   adjustment" in English (the brief's name), "تعدیل مغایرت" in Persian.
-- **D11 Transfer.** Between two money accounts of any kind except personal. The two accounts must
-  differ by id, not by kind.
+- **D11 Transfer.** Between two money accounts of any kind. The two accounts must differ by id, not
+  by kind. **Amended (#836, default applied).** A transfer with a personal account is posted. The
+  personal side is a liability to its holder (D5), so its line carries the holder as party on the
+  2210 account: a transfer out of a personal account credits 2210, a transfer into one debits 2210.
+  A personal account in a transfer needs its holder (ErrHolderRequired). This reverses the earlier
+  refusal (ErrPersonalTransfer is removed). The fixture has two such transfers, and the parity test
+  (#836) needs them in the journal. The owner should confirm the direction (Q5).
 - **D12 Errors, not skips.** Unknown kinds, natures, directions and accounts are errors. A
   money-moving record without a money account is an error. A bill with a money account is an error.
 - **D13 Pure package.** `apps/api/internal/modules/ledger/` imports only the standard library and
   `github.com/google/uuid`. It holds no table names and no database, HTTP or clock code.
+
+- **D14 Bill payable (#693, default applied).** A bill posts its payable: the billed total less the
+  received shortfall (`expenses.expenses.payable_reduction_minor_units`, money design section 15,
+  #674). The credit expected from the supplier is not a journal line: it stays a `quantity_short`
+  discrepancy record until the owner decides its resolution. The payable line (2101 or 1201) and the
+  nature line carry the payable. Reports keep the billed total for a bill (#674: the bill total stays as
+  billed, and the entries path reads it), so the ledger read takes a bill's amount from the entry read
+  model. The journal and the report total therefore differ by the shortfall of a short bill, by design.
+- **D15 Bill journal key (#693, default applied).** A bill's journal key is its expense version plus its
+  payable generation times 1,000,000 (`expenses.expenses.payable_ledger_generation`, migration 00106).
+  Generation 0 keeps the plain version, so existing keys do not change. Every change of the shortfall
+  moves the generation by one, and the journal reverses the live posting under its key and posts the
+  new one (`resyncLedgerEntryTx`). A key never repeats, so a shortfall that returns to an earlier value
+  posts a new entry. The generation moves only when a journal reposter re-posts (`WithLedgerReposter`,
+  wired in `internal/app/run.go` by `expenses.NewLedgerJournalReposter`); without one the journal and the
+  key stay as they were.
+- **D16 Person detail (#836, default applied).** A person is posted only on the natures whose account takes
+  person detail (5201 staff, 3101 owner, 2201 held for others; D6). The person of any other nature
+  (operating, cost of sales, tax, assets, financing, sales, other income) is not journaled. The person
+  stays on the entry record for the reports.
+- **D17 Advance party (#836, default applied).** An advance (nature financing, account 1210) with no
+  counterparty takes its employee as the party. The 1210 account is party detail only, so the employee is
+  the party line and not the person.
+- **D18 Residual skipped shapes (#836).** The journal still skips these shapes, with their reasons in the
+  backfill stats. None is in the Fryto fixture, so the parity test does not cover them: an unpaid entry
+  with no party and no payment (no money side, D12); a split payment of a non-bill entry (its money is
+  not one line, only a single payment is journaled); a cheque-linked payment (Q4); a draft (the entries
+  path excludes drafts too). The parity claim holds for the fixture only.
+- **D19 Deployment caveat (#693).** A bill journaled before this change with a non-zero shortfall keeps
+  the total it was posted at (generation 0). Its next change reverses the payable, not the total, so
+  the pair is not mirrored. Before this runs in production, bills with a shortfall and a journal entry
+  need a one-off repair (re-journal at the current payable under generation 0 after reversing the total).
 
 ## 7. Open questions for the owner
 

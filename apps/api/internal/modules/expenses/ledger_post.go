@@ -35,6 +35,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"math"
 	"time"
 
 	"github.com/google/uuid"
@@ -109,21 +110,41 @@ func loadLedgerEntry(ctx context.Context, q *sqlcgen.Queries, orgID, entryID uui
 		r.EntryType = ledger.EntryType(row.Type)
 		r.Nature = ledger.Nature(nature)
 		r.PartyID = optionalUUID(row.CounterpartyPartyID)
+		// DEFAULT (ledger hooks, #836, D6): a person is posted only where the account of the
+		// nature takes person detail. The person of any other nature is not journaled.
+		person := r.PersonID
+		r.PersonID = nil
+		if ledger.NatureTakesPerson(r.Nature) {
+			r.PersonID = person
+		}
+		// DEFAULT (ledger hooks, #836): an advance's employee is its party. Account 1210 is
+		// party detail only, so the employee is the party when no counterparty is set.
+		if r.Nature == ledger.NatureFinancing && r.PartyID == nil {
+			r.PartyID = person
+		}
 		if r.PartyID != nil && ledger.IsBill(r.Nature, dir) {
-			// A bill posts to payable or receivable. Its money is the payment
-			// record that settles it.
+			// A bill posts its payable (manovaspace/falak#693, D14): the total less the
+			// received shortfall. The journal key carries the bill's payable generation, so
+			// a moved shortfall re-posts under the next key (resyncLedgerEntryTx).
+			payable := row.AmountMinor - min(row.PayableReductionMinor, row.AmountMinor)
+			if payable == 0 {
+				out.Skip = "payable is zero: the received quantity covers the bill"
+				return out, nil
+			}
+			key, err := ledgerEntryKeyVersion(row.Version, row.PayableLedgerGeneration)
+			if err != nil {
+				return ledgerRow{}, refused("entry %s: %v", entryID, err)
+			}
+			r.AmountMinor = payable
+			r.SourceVersion = key
+			// A bill posts to payable or receivable. Its money is the payment record that
+			// settles it.
 			out.Record = r
 			return out, nil
 		}
 		payments, err := q.LedgerEntryPayments(ctx, sqlcgen.LedgerEntryPaymentsParams{OrgID: orgID, EntryID: entryID})
 		if err != nil {
 			return ledgerRow{}, err
-		}
-		// DEFAULT (ledger hooks): an advance's person is the employee, who is already the
-		// party on the 1210 line. Account 1210 takes no person detail, so the person is
-		// not passed (checkDetailUsed would refuse the posting).
-		if r.Nature == ledger.NatureFinancing {
-			r.PersonID = nil
 		}
 		// DEFAULT (ledger hooks): a paid asset sale to a named buyer is money only (E13).
 		// Account 1301 takes no party detail, so the buyer is not passed. A sale on
@@ -285,7 +306,35 @@ func setLedgerToMoney(ctx context.Context, q *sqlcgen.Queries, orgID, accountID 
 	r.ToMoneyKind = ledger.MoneyKind(account.Kind)
 	r.ToTipBox = account.IsTipBox
 	r.ToMoneyAccountID = &id
+	// The holder of a receiving personal account is its party on the 2210 line (#836).
+	r.ToMoneyHolderID = nil
+	if r.ToMoneyKind == ledger.MoneyPersonal {
+		r.ToMoneyHolderID = optionalUUID(account.HolderPartyID)
+	}
 	return nil
+}
+
+// ledgerPayableGenerationStride spaces the journal key of a bill by its payable
+// generation (manovaspace/falak#693, D14). Generation 0 keeps the expense version as
+// the key, so a bill journaled before its shortfall moved keeps its key.
+const ledgerPayableGenerationStride = 1000000
+
+// ledgerEntryKeyVersion returns the journal source version of an entry: its expense
+// version at generation 0, and version plus generation times the stride after that.
+// Every (version, generation) pair gives a distinct key, so a re-post never collides
+// with an earlier posting, including when a shortfall returns to an earlier value.
+func ledgerEntryKeyVersion(version int64, generation int32) (int, error) {
+	if version < 1 || version >= ledgerPayableGenerationStride {
+		return 0, fmt.Errorf("version %d is outside the journal key range", version)
+	}
+	if generation < 0 {
+		return 0, fmt.Errorf("payable generation %d is negative", generation)
+	}
+	key := int64(version) + int64(generation)*ledgerPayableGenerationStride
+	if key > math.MaxInt32 {
+		return 0, fmt.Errorf("payable generation %d exceeds the journal key range", generation)
+	}
+	return int(key), nil
 }
 
 // journalRefusal decides what a user-facing write does with an error from the
@@ -503,6 +552,38 @@ func correctLedgerEntryTx(ctx context.Context, tx *sql.Tx, entryID uuid.UUID, pr
 		SourceVersion:  original.SourceVersion,
 	}, at)
 	return journalRefusal(err, ledgerRecordEntry, entryID)
+}
+
+// LedgerJournalReposter is the ledger's LedgerReposter (M8, manovaspace/falak#693). It
+// re-posts a bill's journal entry when the bill's received shortfall moves: the live
+// posting is reversed under its key and the bill is posted under its next generation key,
+// in the same transaction. The other actions are journaled by their write paths, so the
+// reposter does nothing for them. Wired in the app; a nil reposter keeps the journal as it
+// was.
+type LedgerJournalReposter struct{}
+
+// NewLedgerJournalReposter returns the journal reposter the app wires into the expenses
+// store.
+func NewLedgerJournalReposter() LedgerJournalReposter {
+	return LedgerJournalReposter{}
+}
+
+// RepostExpenseTx implements LedgerReposter. It is idempotent: when the live posting already
+// has the same key and amount as the bill now posts, it writes nothing.
+func (LedgerJournalReposter) RepostExpenseTx(ctx context.Context, tx *sql.Tx, event LedgerRepostEvent) error {
+	if event.Action != ledgerActionPayableReduction || event.journalBefore == nil {
+		return nil
+	}
+	prev := *event.journalBefore
+	current, err := loadLedgerEntry(ctx, sqlcgen.New(tx), event.OrgID, event.ExpenseID)
+	if err != nil {
+		return journalRefusal(err, ledgerRecordEntry, event.ExpenseID)
+	}
+	if prev.Skip == "" && current.Skip == "" && prev.Status == "posted" && current.Status == "posted" &&
+		prev.Record.SourceVersion == current.Record.SourceVersion && prev.Record.AmountMinor == current.Record.AmountMinor {
+		return nil
+	}
+	return resyncLedgerEntryTx(ctx, tx, event.OrgID, event.ExpenseID, prev, time.Now().UTC())
 }
 
 // ledgerBackfillEntry journals one posted entry of the backfill, at its current
