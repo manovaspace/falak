@@ -14,6 +14,54 @@ import (
 	"github.com/google/uuid"
 )
 
+const countGuarantees = `-- name: CountGuarantees :one
+SELECT count(*)
+FROM expenses.cheques ch
+LEFT JOIN expenses.accounts ma ON ma.org_id = ch.org_id AND ma.id = ch.money_account_id
+WHERE ch.org_id = $1::uuid
+  AND ch.purpose = 'guarantee'
+  AND ($2::uuid IS NULL
+       OR (ch.direction = 'issued' AND ch.payee_party_id = $2::uuid)
+       OR (ch.direction = 'received' AND ch.drawer_party_id = $2::uuid))
+  AND ($3::text IS NULL OR ch.guarantee_reason = $3::text)
+  AND ($4::text IS NULL OR ch.status = $4::text)
+  AND ($5::text IS NULL OR ch.direction = $5::text)
+  AND ($6::boolean IS NULL
+       OR $6::boolean = (ch.status = 'held' AND ch.expected_return_on < (now() AT TIME ZONE 'Asia/Tehran')::date))
+  AND ($7::uuid IS NULL OR COALESCE(ch.site_id, ma.site_id) = $7::uuid)
+  AND (NOT $8::boolean
+       OR COALESCE(ch.site_id, ma.site_id) = ANY(string_to_array(NULLIF($9::text, ''), ',')::uuid[]))
+`
+
+type CountGuaranteesParams struct {
+	OrgID           uuid.UUID
+	PartyID         uuid.NullUUID
+	Reason          sql.NullString
+	Status          sql.NullString
+	Direction       sql.NullString
+	Overdue         sql.NullBool
+	SiteID          uuid.NullUUID
+	RestrictSites   bool
+	AllowedSitesCsv string
+}
+
+func (q *Queries) CountGuarantees(ctx context.Context, arg CountGuaranteesParams) (int64, error) {
+	row := q.db.QueryRowContext(ctx, countGuarantees,
+		arg.OrgID,
+		arg.PartyID,
+		arg.Reason,
+		arg.Status,
+		arg.Direction,
+		arg.Overdue,
+		arg.SiteID,
+		arg.RestrictSites,
+		arg.AllowedSitesCsv,
+	)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const getGuarantee = `-- name: GetGuarantee :one
 
 SELECT
@@ -84,8 +132,9 @@ type GetGuaranteeRow struct {
 	UpdatedAt         time.Time
 }
 
-// Static guarantee create, read and transition helpers used by store_guarantees.go.
-// Every query is scoped by org_id. The list and count queries stay dynamic in Go.
+// Guarantee create, read, list, count and transition queries used by
+// store_guarantees.go. Every query is scoped by org_id. List and count take
+// optional filters as nullable parameters; a NULL filter matches every row.
 func (q *Queries) GetGuarantee(ctx context.Context, arg GetGuaranteeParams) (GetGuaranteeRow, error) {
 	row := q.db.QueryRowContext(ctx, getGuarantee, arg.OrgID, arg.ID)
 	var i GetGuaranteeRow
@@ -346,6 +395,162 @@ func (q *Queries) InsertGuaranteeTransitionEvent(ctx context.Context, arg Insert
 		arg.Note,
 	)
 	return err
+}
+
+const listGuarantees = `-- name: ListGuarantees :many
+SELECT
+  ch.id::text AS id,
+  ch.direction,
+  ch.purpose,
+  ch.guarantee_reason,
+  COALESCE(ch.expected_return_on::text, '')::text AS expected_return_on,
+  ch.sayad_id,
+  ch.serial,
+  ch.bank_code,
+  ch.branch,
+  ch.cheque_book_id,
+  ch.money_account_id,
+  COALESCE(COALESCE(NULLIF(btrim(ma.label), ''), CASE WHEN NULLIF(btrim(ma.holder_name), '') IS NOT NULL AND NULLIF(btrim(ma.bank_name), '') IS NOT NULL THEN ma.holder_name || ' — ' || ma.bank_name END), '')::text AS money_account_label,
+  COALESCE(ch.site_id, ma.site_id) AS site_id,
+  ch.drawer_party_id,
+  ch.payee_party_id,
+  ch.amount_minor_units,
+  ch.currency,
+  ch.issue_date::text AS issue_date,
+  ch.due_date::text AS due_date,
+  ch.status,
+  ch.status_at,
+  ch.note,
+  ch.extras,
+  ch.version,
+  ch.created_by_subject,
+  ch.created_at,
+  ch.updated_at
+FROM expenses.cheques ch
+LEFT JOIN expenses.accounts ma ON ma.org_id = ch.org_id AND ma.id = ch.money_account_id
+WHERE ch.org_id = $1::uuid
+  AND ch.purpose = 'guarantee'
+  AND ($2::uuid IS NULL
+       OR (ch.direction = 'issued' AND ch.payee_party_id = $2::uuid)
+       OR (ch.direction = 'received' AND ch.drawer_party_id = $2::uuid))
+  AND ($3::text IS NULL OR ch.guarantee_reason = $3::text)
+  AND ($4::text IS NULL OR ch.status = $4::text)
+  AND ($5::text IS NULL OR ch.direction = $5::text)
+  AND ($6::boolean IS NULL
+       OR $6::boolean = (ch.status = 'held' AND ch.expected_return_on < (now() AT TIME ZONE 'Asia/Tehran')::date))
+  AND ($7::uuid IS NULL OR COALESCE(ch.site_id, ma.site_id) = $7::uuid)
+  AND (NOT $8::boolean
+       OR COALESCE(ch.site_id, ma.site_id) = ANY(string_to_array(NULLIF($9::text, ''), ',')::uuid[]))
+ORDER BY ch.expected_return_on ASC, ch.created_at ASC, ch.id ASC
+LIMIT $11::int OFFSET $10::int
+`
+
+type ListGuaranteesParams struct {
+	OrgID           uuid.UUID
+	PartyID         uuid.NullUUID
+	Reason          sql.NullString
+	Status          sql.NullString
+	Direction       sql.NullString
+	Overdue         sql.NullBool
+	SiteID          uuid.NullUUID
+	RestrictSites   bool
+	AllowedSitesCsv string
+	PageOffset      int32
+	PageSize        sql.NullInt32
+}
+
+type ListGuaranteesRow struct {
+	ID                string
+	Direction         string
+	Purpose           string
+	GuaranteeReason   sql.NullString
+	ExpectedReturnOn  string
+	SayadID           sql.NullString
+	Serial            string
+	BankCode          string
+	Branch            sql.NullString
+	ChequeBookID      uuid.NullUUID
+	MoneyAccountID    uuid.NullUUID
+	MoneyAccountLabel string
+	SiteID            uuid.NullUUID
+	DrawerPartyID     uuid.NullUUID
+	PayeePartyID      uuid.NullUUID
+	AmountMinorUnits  int64
+	Currency          string
+	IssueDate         string
+	DueDate           string
+	Status            string
+	StatusAt          time.Time
+	Note              sql.NullString
+	Extras            json.RawMessage
+	Version           int32
+	CreatedBySubject  string
+	CreatedAt         time.Time
+	UpdatedAt         time.Time
+}
+
+// A NULL page_size (no pagination) makes LIMIT return every row.
+func (q *Queries) ListGuarantees(ctx context.Context, arg ListGuaranteesParams) ([]ListGuaranteesRow, error) {
+	rows, err := q.db.QueryContext(ctx, listGuarantees,
+		arg.OrgID,
+		arg.PartyID,
+		arg.Reason,
+		arg.Status,
+		arg.Direction,
+		arg.Overdue,
+		arg.SiteID,
+		arg.RestrictSites,
+		arg.AllowedSitesCsv,
+		arg.PageOffset,
+		arg.PageSize,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListGuaranteesRow
+	for rows.Next() {
+		var i ListGuaranteesRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Direction,
+			&i.Purpose,
+			&i.GuaranteeReason,
+			&i.ExpectedReturnOn,
+			&i.SayadID,
+			&i.Serial,
+			&i.BankCode,
+			&i.Branch,
+			&i.ChequeBookID,
+			&i.MoneyAccountID,
+			&i.MoneyAccountLabel,
+			&i.SiteID,
+			&i.DrawerPartyID,
+			&i.PayeePartyID,
+			&i.AmountMinorUnits,
+			&i.Currency,
+			&i.IssueDate,
+			&i.DueDate,
+			&i.Status,
+			&i.StatusAt,
+			&i.Note,
+			&i.Extras,
+			&i.Version,
+			&i.CreatedBySubject,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const updateGuaranteeStatus = `-- name: UpdateGuaranteeStatus :exec
