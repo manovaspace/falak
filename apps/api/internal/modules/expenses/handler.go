@@ -1332,6 +1332,70 @@ func (h Handler) voidExpense(c fiber.Ctx) error {
 	return c.JSON(maskExpenseForCaller(c, h.populateExpenseAllowedActions(c, updated)))
 }
 
+// expenseExportQuery reads the export filters from the same query parameters
+// the expense list accepts, with the same validation and error responses.
+func expenseExportQuery(c fiber.Ctx, scope SiteScopeFilter) (ExpenseExportQuery, error) {
+	query := ExpenseExportQuery{Scope: scope, HidePayroll: payrollRowsHidden(c.Context()) && listingIsNarrowed(c)}
+	if value := strings.TrimSpace(c.Query("q")); value != "" {
+		if len(value) > 200 {
+			return ExpenseExportQuery{}, apierr.New(fiber.StatusBadRequest, apierr.InvalidQuery, "q must be at most 200 characters")
+		}
+		search := likeEscaped(value)
+		query.Search = &search
+	}
+	if value := strings.TrimSpace(c.Query("status")); value != "" {
+		switch value {
+		case statusUnpaid, statusPartial, statusPaid:
+			query.LedgerStatus = &value
+		case statusFilterOverdue:
+			query.Overdue = true
+		default:
+			return ExpenseExportQuery{}, apierr.New(fiber.StatusBadRequest, apierr.InvalidStatus, "status must be unpaid, partial, paid, or overdue")
+		}
+	}
+	var err error
+	if query.CategoryID, err = exportUUIDParam(c, "category_id", apierr.InvalidID); err != nil {
+		return ExpenseExportQuery{}, err
+	}
+	if query.AccountID, err = exportUUIDParam(c, "account_id", apierr.InvalidFilter); err != nil {
+		return ExpenseExportQuery{}, err
+	}
+	if query.ProviderID, err = exportUUIDParam(c, "provider_id", apierr.InvalidFilter); err != nil {
+		return ExpenseExportQuery{}, err
+	}
+	if query.SiteID, err = exportUUIDParam(c, "site_id", apierr.InvalidFilter); err != nil {
+		return ExpenseExportQuery{}, err
+	}
+	if value := strings.TrimSpace(c.Query("from")); value != "" {
+		from, err := parseFilterTime(value, false)
+		if err != nil {
+			return ExpenseExportQuery{}, apierr.New(fiber.StatusBadRequest, apierr.InvalidDate, "from must be YYYY-MM-DD or an ISO-8601 instant")
+		}
+		query.PurchaseFrom = &from
+	}
+	if value := strings.TrimSpace(c.Query("to")); value != "" {
+		to, err := parseFilterTime(value, true)
+		if err != nil {
+			return ExpenseExportQuery{}, apierr.New(fiber.StatusBadRequest, apierr.InvalidDate, "to must be YYYY-MM-DD or an ISO-8601 instant")
+		}
+		query.PurchaseTo = &to
+	}
+	return query, nil
+}
+
+// exportUUIDParam reads an optional UUID query parameter; nil when it is absent.
+func exportUUIDParam(c fiber.Ctx, key string, code apierr.Code) (*uuid.UUID, error) {
+	value := strings.TrimSpace(c.Query(key))
+	if value == "" {
+		return nil, nil
+	}
+	id, err := uuid.Parse(value)
+	if err != nil {
+		return nil, apierr.New(fiber.StatusBadRequest, code, key+" must be a UUID")
+	}
+	return &id, nil
+}
+
 func (h Handler) exportCSV(c fiber.Ctx) error {
 	exportScope, err := siteScopeFor(c, identity.PermFinanceEntriesExport)
 	if err != nil {
@@ -1341,13 +1405,11 @@ func (h Handler) exportCSV(c fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
-	scope := intersectExportAndReadScope(exportScope, readScope)
-	where, args, _, err := expenseFilters(c)
+	query, err := expenseExportQuery(c, intersectExportAndReadScope(exportScope, readScope))
 	if err != nil {
 		return err
 	}
-	where, args = applyExpenseSiteScope(where, args, scope)
-	stream, err := h.Store.ExportExpenses(c.Context(), where, args)
+	stream, err := h.Store.ExportExpenses(c.Context(), query)
 	if err != nil {
 		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to export expenses")
 	}

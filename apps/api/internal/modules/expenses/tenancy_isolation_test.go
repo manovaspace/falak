@@ -128,7 +128,7 @@ func TestExpensesAreScopedToOrganization(t *testing.T) {
 		t.Fatalf("record payment against organization B expense with organization A context error = %v, want ErrExpenseNotFound", err)
 	}
 
-	stream, err := store.ExportExpenses(ctxA, "", nil)
+	stream, err := store.ExportExpenses(ctxA, ExpenseExportQuery{Scope: SiteScopeFilter{}})
 	if err != nil {
 		t.Fatalf("export organization A expenses: %v", err)
 	}

@@ -351,7 +351,7 @@ type Store interface {
 	AdmitStorage(ctx context.Context, size int64) error
 	UpdateExpense(ctx context.Context, update ExpenseUpdate) error
 	VoidExpense(ctx context.Context, input VoidExpenseInput) error
-	ExportExpenses(ctx context.Context, where string, args []any) (io.ReadCloser, error)
+	ExportExpenses(ctx context.Context, query ExpenseExportQuery) (io.ReadCloser, error)
 
 	CountEntries(ctx context.Context, where string, args []any) (int, error)
 	ListEntries(ctx context.Context, query ExpenseListQuery) ([]Entry, error)

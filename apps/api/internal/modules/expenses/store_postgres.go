@@ -1431,16 +1431,30 @@ func (s *PostgresStore) writeExpenseUpdate(ctx context.Context, tx *sql.Tx, orgI
 	return nil
 }
 
-// ExportExpenses opens the filtered export cursor. The returned stream reads
-// one row at a time under socket backpressure and aborts chunked transmission
-// on a read error, so a partial CSV cannot end successfully.
-func (s *PostgresStore) ExportExpenses(ctx context.Context, where string, args []any) (io.ReadCloser, error) {
-	where, args = scopeExpenseWhere(where, args, tenancy.MustOrg(ctx))
-	rows, err := s.db.QueryContext(ctx, `SELECT r.id,COALESCE(r.title,''),c.name_en,r.currency_code,r.denomination_code,r.entered_amount::text,r.amount_minor_units::text,COALESCE(r.quantity::text,''),COALESCE(r.quantity_unit,''),COALESCE(r.notes,''),r.purchase_at,r.uploader_subject,COALESCE((SELECT a.original_filename FROM expenses.attachments a WHERE a.org_id=r.org_id AND a.owner_type='entry' AND a.owner_id=r.id AND a.removed_at IS NULL ORDER BY a.position ASC, a.created_at ASC, a.id ASC LIMIT 1),''),COALESCE(r.due_on::text,''),COALESCE(pay.paid,0)::text,COALESCE(r.source_module,''),r.extras,r.payable_reduction_minor_units::text FROM expenses.expenses r JOIN expenses.expense_categories c ON c.org_id=r.org_id AND c.id=r.category_id`+expensePaidLateral+where+` ORDER BY r.purchase_at DESC,r.id DESC`, args...)
+// ExportExpenses opens the filtered export stream. The rows are read in keyset
+// batches inside one read-only REPEATABLE READ transaction, so every batch sees
+// the same snapshot. The first batch is read here, so a query error fails the
+// request before any byte is sent. The stream then reads one row at a time
+// under socket backpressure and aborts chunked transmission on a read error, so
+// a partial CSV cannot end successfully.
+func (s *PostgresStore) ExportExpenses(ctx context.Context, query ExpenseExportQuery) (io.ReadCloser, error) {
+	tx, err := database.BeginTx(ctx, s.db, &sql.TxOptions{Isolation: sql.LevelRepeatableRead, ReadOnly: true})
 	if err != nil {
 		return nil, err
 	}
-	return &expenseCSVStream{rows: rows, ctx: ctx, today: todayTehran(time.Now()), unmaskPayroll: canUnmaskPayrollContext(ctx)}, nil
+	stream := &expenseCSVStream{
+		tx:            tx,
+		queries:       sqlcgen.New(tx),
+		params:        query.params(tenancy.MustOrg(ctx)),
+		ctx:           ctx,
+		today:         todayTehran(time.Now()),
+		unmaskPayroll: canUnmaskPayrollContext(ctx),
+	}
+	if err := stream.loadBatch(); err != nil {
+		_ = tx.Rollback()
+		return nil, err
+	}
+	return stream, nil
 }
 
 // RecordPayment adds a payment to the expense ledger.
@@ -2462,8 +2476,17 @@ func nullTime(value *time.Time) sql.NullTime {
 	return sql.NullTime{Time: *value, Valid: true}
 }
 
+// expenseExportBatchSize bounds how many export rows are held in memory at once.
+// It is a variable so a test can force small pages.
+var expenseExportBatchSize = 500
+
 type expenseCSVStream struct {
-	rows          *sql.Rows
+	tx            *sql.Tx
+	queries       *sqlcgen.Queries
+	params        sqlcgen.ListExpensesForExportParams
+	batch         []sqlcgen.ListExpensesForExportRow
+	next          int
+	exhausted     bool
 	ctx           context.Context
 	today         string
 	unmaskPayroll bool
@@ -2473,15 +2496,53 @@ type expenseCSVStream struct {
 	failed        bool
 }
 
+// loadBatch reads the next keyset page and moves the cursor past its last row.
+func (s *expenseCSVStream) loadBatch() error {
+	rows, err := s.queries.ListExpensesForExport(s.ctx, s.params)
+	if err != nil {
+		return err
+	}
+	s.batch, s.next = rows, 0
+	if len(rows) < int(s.params.BatchSize) {
+		s.exhausted = true
+	}
+	if len(rows) > 0 {
+		last := rows[len(rows)-1]
+		s.params.AfterPurchaseAt = sql.NullTime{Time: last.PurchaseAt.Time, Valid: last.PurchaseAt.Valid}
+		s.params.AfterID = uuid.NullUUID{UUID: last.ID, Valid: true}
+	}
+	return nil
+}
+
+// nextRow returns the next export row, loading the following batch when the
+// current one is spent. ok is false once the snapshot has no rows left.
+func (s *expenseCSVStream) nextRow() (row sqlcgen.ListExpensesForExportRow, ok bool, err error) {
+	if s.next >= len(s.batch) {
+		if s.exhausted {
+			return row, false, nil
+		}
+		if err := s.loadBatch(); err != nil {
+			return row, false, err
+		}
+		if len(s.batch) == 0 {
+			return row, false, nil
+		}
+	}
+	row = s.batch[s.next]
+	s.next++
+	return row, true, nil
+}
+
 func (s *expenseCSVStream) Close() error {
 	if !s.complete && !s.failed {
 		_, _ = s.fail(io.ErrUnexpectedEOF)
 	}
-	err := s.rows.Close()
-	if err != nil && !s.failed {
+	err := s.tx.Rollback()
+	if err != nil && !errors.Is(err, sql.ErrTxDone) && !s.failed {
 		_, _ = s.fail(err)
+		return err
 	}
-	return err
+	return nil
 }
 
 func (s *expenseCSVStream) fail(err error) (int, error) {
@@ -2503,19 +2564,20 @@ func (s *expenseCSVStream) Read(p []byte) (int, error) {
 		s.headerSent = true
 		record = []string{"id", "title", "category", "currency", "denomination", "entered_amount", "amount_minor_units", "quantity", "quantity_unit", "notes", "purchase_at_utc", "uploader_subject", "filename", "due_on", "paid_toman", "remaining_toman", "status"}
 	} else {
-		if !s.rows.Next() {
-			if err := s.rows.Err(); err != nil {
-				return s.fail(err)
-			}
+		row, ok, err := s.nextRow()
+		if err != nil {
+			return s.fail(err)
+		}
+		if !ok {
 			s.complete = true
 			return 0, io.EOF
 		}
-		var id, title, category, currency, denomination, amount, minor, quantity, unit, notes, subject, filename, dueOn, paidMinor, sourceModule, reduction string
-		var extrasRaw json.RawMessage
-		var at time.Time
-		if err := s.rows.Scan(&id, &title, &category, &currency, &denomination, &amount, &minor, &quantity, &unit, &notes, &at, &subject, &filename, &dueOn, &paidMinor, &sourceModule, &extrasRaw, &reduction); err != nil {
-			return s.fail(err)
-		}
+		id := row.ID.String()
+		title, category, currency, denomination := row.Title, row.NameEn, row.CurrencyCode, row.DenominationCode
+		amount, minor, quantity, unit, notes := row.EnteredAmount, row.AmountMinorUnits, row.Quantity, row.QuantityUnit, row.Notes
+		at, subject, filename, dueOn := row.PurchaseAt.Time, row.UploaderSubject, row.Filename, row.DueOn
+		paidMinor, sourceModule, reduction := row.PaidMinorUnits, row.SourceModule, row.PayableReductionMinorUnits
+		extrasRaw := row.Extras
 		// One derivation path for list, get, and CSV: the expense's totals come
 		// from the same rules, not a second SQL expression.
 		item := Expense{AmountMinorUnits: minor, PaidMinorUnits: paidMinor, PayableReductionMinorUnits: reduction}
