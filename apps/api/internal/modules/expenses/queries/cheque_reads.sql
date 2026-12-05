@@ -94,3 +94,11 @@ ORDER BY CASE WHEN btrim(name_fa) = 'کارمزد بانک' THEN 0 ELSE 1 END,
          sort_order ASC,
          id ASC
 LIMIT 1;
+
+-- name: ListChequeEventRows :many
+SELECT id, cheque_id, kind, occurred_at, actor_subject,
+       from_status, to_status, party_id, money_account_id,
+       amount_minor_units, note, created_at
+FROM expenses.cheque_events
+WHERE org_id = sqlc.arg(org_id) AND cheque_id = sqlc.arg(cheque_id)
+ORDER BY occurred_at ASC, seq ASC;

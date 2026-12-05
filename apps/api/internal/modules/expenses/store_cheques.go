@@ -1336,72 +1336,49 @@ func (s *PostgresStore) ListChequeEvents(ctx context.Context, chequeID uuid.UUID
 		return nil, ErrChequeNotFound
 	}
 
-	rows, err := s.db.QueryContext(ctx, `SELECT
-		id::text, cheque_id::text, kind, occurred_at, actor_subject,
-		from_status, to_status, party_id::text, money_account_id::text,
-		amount_minor_units, note, created_at
-		FROM expenses.cheque_events
-		WHERE org_id=$1 AND cheque_id=$2
-		ORDER BY occurred_at ASC, seq ASC`, orgID, chequeID)
+	rows, err := s.queries.ListChequeEventRows(ctx, sqlcgen.ListChequeEventRowsParams{OrgID: orgID, ChequeID: chequeID})
 	if err != nil {
 		return nil, err
 	}
-	defer func() { _ = rows.Close() }()
 
-	items := make([]ChequeEvent, 0)
-	subjects := make([]string, 0)
+	items := make([]ChequeEvent, 0, len(rows))
+	subjects := make([]string, 0, len(rows))
 	partyIDs := make([]uuid.UUID, 0)
 	partySeen := make(map[uuid.UUID]struct{})
 
-	for rows.Next() {
-		var (
-			ev         ChequeEvent
-			kind       string
-			fromStatus sql.NullString
-			toStatus   string
-			partyID    sql.NullString
-			accountID  sql.NullString
-			amt        sql.NullInt64
-			note       sql.NullString
-		)
-		if err := rows.Scan(
-			&ev.ID, &ev.ChequeID, &kind, &ev.OccurredAt, &ev.ActorSubject,
-			&fromStatus, &toStatus, &partyID, &accountID,
-			&amt, &note, &ev.CreatedAt,
-		); err != nil {
-			return nil, err
+	for _, r := range rows {
+		ev := ChequeEvent{
+			ID:           r.ID.String(),
+			ChequeID:     r.ChequeID.String(),
+			Kind:         ChequeEventKind(r.Kind),
+			OccurredAt:   r.OccurredAt.UTC(),
+			ActorSubject: r.ActorSubject,
+			ToStatus:     ChequeStatus(r.ToStatus),
+			CreatedAt:    r.CreatedAt.UTC(),
 		}
-		ev.Kind = ChequeEventKind(kind)
-		ev.OccurredAt = ev.OccurredAt.UTC()
-		ev.CreatedAt = ev.CreatedAt.UTC()
-		if fromStatus.Valid {
-			fs := ChequeStatus(fromStatus.String)
+		if r.FromStatus.Valid {
+			fs := ChequeStatus(r.FromStatus.String)
 			ev.FromStatus = &fs
 		}
-		ev.ToStatus = ChequeStatus(toStatus)
-		ev.PartyID = nullStrPtr(partyID)
-		ev.MoneyAccountID = nullStrPtr(accountID)
-		if amt.Valid {
-			v := amt.Int64
-			ev.AmountMinorUnits = &v
-		}
-		ev.Note = nullStrPtr(note)
-		subjects = append(subjects, ev.ActorSubject)
-		if ev.PartyID != nil {
-			if pid, err := uuid.Parse(*ev.PartyID); err == nil {
-				if _, ok := partySeen[pid]; !ok {
-					partySeen[pid] = struct{}{}
-					partyIDs = append(partyIDs, pid)
-				}
+		if r.PartyID.Valid {
+			pid := r.PartyID.UUID.String()
+			ev.PartyID = &pid
+			if _, ok := partySeen[r.PartyID.UUID]; !ok {
+				partySeen[r.PartyID.UUID] = struct{}{}
+				partyIDs = append(partyIDs, r.PartyID.UUID)
 			}
 		}
+		if r.MoneyAccountID.Valid {
+			aid := r.MoneyAccountID.UUID.String()
+			ev.MoneyAccountID = &aid
+		}
+		if r.AmountMinorUnits.Valid {
+			v := r.AmountMinorUnits.Int64
+			ev.AmountMinorUnits = &v
+		}
+		ev.Note = nullStrPtr(r.Note)
+		subjects = append(subjects, ev.ActorSubject)
 		items = append(items, ev)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
 	}
 
 	if len(subjects) > 0 {
