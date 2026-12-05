@@ -250,21 +250,30 @@ func (s *PostgresStore) applyReceiveFirstRecorded(ctx context.Context, env messa
 	if voided {
 		return tx.Commit()
 	}
-	res, err := tx.ExecContext(ctx, `INSERT INTO expenses.unbilled_receipts (org_id, batch_id, site_id, supplier_party_id, received_at)
-		VALUES ($1,$2,$3,$4,$5) ON CONFLICT (org_id, batch_id) DO NOTHING`,
-		org, batchID, siteID, receiptUUIDArg(supplierID), payload.ReceivedAt.UTC())
+	q := sqlcgen.New(tx)
+	inserted, err := q.InsertUnbilledReceipt(ctx, sqlcgen.InsertUnbilledReceiptParams{
+		OrgID:           org,
+		BatchID:         batchID,
+		SiteID:          siteID,
+		SupplierPartyID: receiptSupplierParam(supplierID),
+		ReceivedAt:      payload.ReceivedAt.UTC(),
+	})
 	if err != nil {
 		return fmt.Errorf("expenses: project receipt: %w", err)
 	}
-	if n, err := res.RowsAffected(); err != nil {
-		return err
-	} else if n == 0 {
+	if inserted == 0 {
 		// The receipt already exists: a replay under a new envelope id.
 		return tx.Commit()
 	}
 	for index, line := range lines {
-		if _, err := tx.ExecContext(ctx, `INSERT INTO expenses.unbilled_receipt_lines (org_id, batch_id, line_index, item_id, location_id, quantity)
-			VALUES ($1,$2,$3,$4,$5,$6)`, org, batchID, index, line.ItemID, line.LocationID, line.Quantity); err != nil {
+		if err := q.InsertUnbilledReceiptLine(ctx, sqlcgen.InsertUnbilledReceiptLineParams{
+			OrgID:      org,
+			BatchID:    batchID,
+			LineIndex:  int32(index),
+			ItemID:     line.ItemID,
+			LocationID: line.LocationID,
+			Quantity:   line.Quantity.String(),
+		}); err != nil {
 			return fmt.Errorf("expenses: project receipt line: %w", err)
 		}
 	}
@@ -303,8 +312,7 @@ func (s *PostgresStore) ApplyReceiveVoided(ctx context.Context, env messagebus.E
 	if !claimed {
 		return tx.Commit()
 	}
-	if _, err := tx.ExecContext(ctx, `INSERT INTO expenses.voided_receipts (org_id, batch_id) VALUES ($1,$2)
-		ON CONFLICT (org_id, batch_id) DO NOTHING`, org, batchID); err != nil {
+	if err := sqlcgen.New(tx).InsertVoidedReceipt(ctx, sqlcgen.InsertVoidedReceiptParams{OrgID: org, BatchID: batchID}); err != nil {
 		return fmt.Errorf("expenses: void tombstone: %w", err)
 	}
 	linked, err := activeLinkedLinesTx(ctx, tx, org, batchID)
@@ -626,9 +634,10 @@ func (s *PostgresStore) ActiveReceiptLinks(ctx context.Context, expenseID, lineI
 	return out, rows.Err()
 }
 
-func receiptUUIDArg(id *uuid.UUID) any {
+// receiptSupplierParam maps an optional supplier party to its nullable column value.
+func receiptSupplierParam(id *uuid.UUID) uuid.NullUUID {
 	if id == nil {
-		return nil
+		return uuid.NullUUID{}
 	}
-	return *id
+	return uuid.NullUUID{UUID: *id, Valid: true}
 }
