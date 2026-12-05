@@ -6,10 +6,18 @@ import type { ListEmptyState } from "../../lib/list";
 
 type Translate = (key: MessageKey) => string;
 
-export function inventoryItemsEmptyState(t: Translate): ListEmptyState {
+export function inventoryItemsEmptyState(
+  t: Translate,
+  canManageCatalog = false,
+): ListEmptyState {
   return {
     none: (
-      <EmptyState title={t("noItemsYet")} description={t("noItemsYetHint")} />
+      <EmptyState
+        title={t("noItemsYet")}
+        description={
+          canManageCatalog ? t("noItemsYetHint") : t("noItemsYetHintReadOnly")
+        }
+      />
     ),
     noMatch: (
       <EmptyState
