@@ -314,6 +314,92 @@ func (q *Queries) ListChequeEventRows(ctx context.Context, arg ListChequeEventRo
 	return items, nil
 }
 
+const listPriorDeliveredIssuedChequesForCalendar = `-- name: ListPriorDeliveredIssuedChequesForCalendar :many
+SELECT
+  ch.direction,
+  ch.purpose,
+  ch.status,
+  ch.due_date::text AS due_date,
+  ch.amount_minor_units
+FROM expenses.cheques ch
+LEFT JOIN expenses.accounts ma ON ma.org_id = ch.org_id AND ma.id = ch.money_account_id
+WHERE ch.org_id = $1
+  AND ch.purpose = 'payment'
+  AND ch.direction = 'issued'
+  AND ch.status = 'delivered'
+  AND ch.due_date < $2::text::date
+  AND UPPER(ch.currency) = $3::text
+  AND (NOT $4::boolean OR ch.money_account_id = $5::uuid)
+  AND (NOT $6::boolean OR COALESCE(ch.site_id, ma.site_id) = $7::uuid)
+  AND (
+    NOT $8::boolean
+    OR COALESCE(ch.site_id, ma.site_id) = ANY(string_to_array(NULLIF($9::text, ''), ',')::uuid[])
+  )
+`
+
+type ListPriorDeliveredIssuedChequesForCalendarParams struct {
+	OrgID              uuid.UUID
+	DueBefore          string
+	Currency           string
+	FilterMoneyAccount bool
+	MoneyAccountID     uuid.UUID
+	FilterSite         bool
+	SiteID             uuid.UUID
+	RestrictSites      bool
+	AllowedSitesCsv    string
+}
+
+type ListPriorDeliveredIssuedChequesForCalendarRow struct {
+	Direction        string
+	Purpose          string
+	Status           string
+	DueDate          string
+	AmountMinorUnits int64
+}
+
+// Calendar prior exposure: issued payment cheques delivered before the range,
+// in the requested currency. Optional account and site filters are applied only
+// when their flag is true; site restriction uses the same COALESCE site rule as
+// the cheque list (cheque site, falling back to the account site).
+func (q *Queries) ListPriorDeliveredIssuedChequesForCalendar(ctx context.Context, arg ListPriorDeliveredIssuedChequesForCalendarParams) ([]ListPriorDeliveredIssuedChequesForCalendarRow, error) {
+	rows, err := q.db.QueryContext(ctx, listPriorDeliveredIssuedChequesForCalendar,
+		arg.OrgID,
+		arg.DueBefore,
+		arg.Currency,
+		arg.FilterMoneyAccount,
+		arg.MoneyAccountID,
+		arg.FilterSite,
+		arg.SiteID,
+		arg.RestrictSites,
+		arg.AllowedSitesCsv,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListPriorDeliveredIssuedChequesForCalendarRow
+	for rows.Next() {
+		var i ListPriorDeliveredIssuedChequesForCalendarRow
+		if err := rows.Scan(
+			&i.Direction,
+			&i.Purpose,
+			&i.Status,
+			&i.DueDate,
+			&i.AmountMinorUnits,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const lockActivePaymentsForCheque = `-- name: LockActivePaymentsForCheque :many
 SELECT id, amount_minor_units::text AS amount_minor_units, money_account_id, paid_at
 FROM expenses.payments

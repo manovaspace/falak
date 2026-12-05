@@ -1568,53 +1568,41 @@ func (s *PostgresStore) ListChequesForCalendar(ctx context.Context, filter Chequ
 		return ChequeCalendarData{}, err
 	}
 
-	priorArgs := []any{orgID, fromStr, currency}
-	priorConds := []string{
-		"ch.org_id = $1",
-		"ch.purpose = 'payment'",
-		"ch.direction = 'issued'",
-		"ch.status = 'delivered'",
-		"ch.due_date < $2::date",
-		"UPPER(ch.currency) = $3",
+	priorParams := sqlcgen.ListPriorDeliveredIssuedChequesForCalendarParams{
+		OrgID:         orgID,
+		DueBefore:     fromStr,
+		Currency:      currency,
+		RestrictSites: filter.SiteScope.Restrict,
 	}
 	if filter.MoneyAccountID != nil {
-		priorArgs = append(priorArgs, *filter.MoneyAccountID)
-		priorConds = append(priorConds, "ch.money_account_id = $"+strconv.Itoa(len(priorArgs)))
+		priorParams.FilterMoneyAccount = true
+		priorParams.MoneyAccountID = *filter.MoneyAccountID
 	}
-	priorConds, priorArgs = appendChequeSiteScope(priorConds, priorArgs, filter.SiteID, filter.SiteScope)
-
-	priorRows, err := s.db.QueryContext(ctx, `SELECT
-		ch.direction, ch.purpose, ch.status, ch.due_date::text, ch.amount_minor_units
-		FROM expenses.cheques ch
-		LEFT JOIN expenses.accounts ma ON ma.org_id = ch.org_id AND ma.id = ch.money_account_id
-		WHERE `+strings.Join(priorConds, " AND "), priorArgs...)
+	if filter.SiteID != nil {
+		priorParams.FilterSite = true
+		priorParams.SiteID = *filter.SiteID
+	}
+	if filter.SiteScope.Restrict {
+		siteIDs := make([]string, 0, len(filter.SiteScope.SiteIDs))
+		for _, id := range filter.SiteScope.SiteIDs {
+			siteIDs = append(siteIDs, id.String())
+		}
+		priorParams.AllowedSitesCsv = strings.Join(siteIDs, ",")
+	}
+	priorRows, err := s.queries.ListPriorDeliveredIssuedChequesForCalendar(ctx, priorParams)
 	if err != nil {
 		return ChequeCalendarData{}, err
 	}
-	defer func() { _ = priorRows.Close() }()
 
-	prior := make([]DueChequeExposure, 0)
-	for priorRows.Next() {
-		var (
-			dir     string
-			purpose string
-			status  string
-			dueDate string
-			amount  int64
-		)
-		if err := priorRows.Scan(&dir, &purpose, &status, &dueDate, &amount); err != nil {
-			return ChequeCalendarData{}, err
-		}
+	prior := make([]DueChequeExposure, 0, len(priorRows))
+	for _, r := range priorRows {
 		prior = append(prior, DueChequeExposure{
-			Direction:        ChequeDirection(dir),
-			Purpose:          ChequePurpose(purpose),
-			Status:           ChequeStatus(status),
-			DueDate:          normalizePostgresDate(dueDate),
-			AmountMinorUnits: amount,
+			Direction:        ChequeDirection(r.Direction),
+			Purpose:          ChequePurpose(r.Purpose),
+			Status:           ChequeStatus(r.Status),
+			DueDate:          normalizePostgresDate(r.DueDate),
+			AmountMinorUnits: r.AmountMinorUnits,
 		})
-	}
-	if err := priorRows.Err(); err != nil {
-		return ChequeCalendarData{}, err
 	}
 
 	return ChequeCalendarData{

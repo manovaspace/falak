@@ -143,3 +143,29 @@ SELECT
 FROM expenses.cheques ch
 LEFT JOIN expenses.accounts ma ON ma.org_id = ch.org_id AND ma.id = ch.money_account_id
 WHERE ch.org_id = sqlc.arg(org_id) AND ch.id = sqlc.arg(id);
+
+-- name: ListPriorDeliveredIssuedChequesForCalendar :many
+-- Calendar prior exposure: issued payment cheques delivered before the range,
+-- in the requested currency. Optional account and site filters are applied only
+-- when their flag is true; site restriction uses the same COALESCE site rule as
+-- the cheque list (cheque site, falling back to the account site).
+SELECT
+  ch.direction,
+  ch.purpose,
+  ch.status,
+  ch.due_date::text AS due_date,
+  ch.amount_minor_units
+FROM expenses.cheques ch
+LEFT JOIN expenses.accounts ma ON ma.org_id = ch.org_id AND ma.id = ch.money_account_id
+WHERE ch.org_id = sqlc.arg(org_id)
+  AND ch.purpose = 'payment'
+  AND ch.direction = 'issued'
+  AND ch.status = 'delivered'
+  AND ch.due_date < sqlc.arg(due_before)::text::date
+  AND UPPER(ch.currency) = sqlc.arg(currency)::text
+  AND (NOT sqlc.arg(filter_money_account)::boolean OR ch.money_account_id = sqlc.arg(money_account_id)::uuid)
+  AND (NOT sqlc.arg(filter_site)::boolean OR COALESCE(ch.site_id, ma.site_id) = sqlc.arg(site_id)::uuid)
+  AND (
+    NOT sqlc.arg(restrict_sites)::boolean
+    OR COALESCE(ch.site_id, ma.site_id) = ANY(string_to_array(NULLIF(sqlc.arg(allowed_sites_csv)::text, ''), ',')::uuid[])
+  );
