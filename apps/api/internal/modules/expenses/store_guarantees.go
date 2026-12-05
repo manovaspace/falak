@@ -5,8 +5,6 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
-	"fmt"
-	"strconv"
 	"strings"
 	"time"
 
@@ -16,22 +14,9 @@ import (
 	"github.com/manovaspace/orbit-auth/tenancy"
 )
 
-const guaranteeSelect = `SELECT
-	ch.id::text, ch.direction, ch.purpose, ch.guarantee_reason, ch.expected_return_on::text,
-	ch.sayad_id, ch.serial, ch.bank_code, ch.branch,
-	ch.cheque_book_id::text, ch.money_account_id::text,
-	COALESCE(NULLIF(btrim(ma.label),''), CASE WHEN NULLIF(btrim(ma.holder_name),'') IS NOT NULL AND NULLIF(btrim(ma.bank_name),'') IS NOT NULL THEN ma.holder_name||' — '||ma.bank_name END),
-	COALESCE(ch.site_id, ma.site_id)::text,
-	ch.drawer_party_id::text, ch.payee_party_id::text,
-	ch.amount_minor_units, ch.currency, ch.issue_date::text, ch.due_date::text,
-	ch.status, ch.status_at, ch.note, ch.extras, ch.version,
-	ch.created_by_subject, ch.created_at, ch.updated_at
-	FROM expenses.cheques ch
-	LEFT JOIN expenses.accounts ma ON ma.org_id = ch.org_id AND ma.id = ch.money_account_id`
-
-// guaranteeRow is the raw guarantee read shape. The dynamic list scans into it
-// and the static single-row read converts its sqlc row into it, so both paths
-// build the same Guarantee.
+// guaranteeRow is the raw guarantee read shape. The single-row read and the
+// list both convert their sqlc rows into it, so both paths build the same
+// Guarantee.
 type guaranteeRow struct {
 	ID               string
 	Direction        string
@@ -62,25 +47,10 @@ type guaranteeRow struct {
 	UpdatedAt        time.Time
 }
 
-func scanGuarantee(scanner interface{ Scan(...any) error }, now time.Time) (Guarantee, error) {
-	var r guaranteeRow
-	if err := scanner.Scan(
-		&r.ID, &r.Direction, &r.Purpose, &r.Reason, &r.ExpectedReturnOn,
-		&r.SayadID, &r.Serial, &r.BankCode, &r.Branch,
-		&r.ChequeBookID, &r.MoneyAccountID, &r.AccountLabel, &r.SiteID,
-		&r.DrawerPartyID, &r.PayeePartyID,
-		&r.AmountMinorUnits, &r.Currency, &r.IssueDate, &r.DueDate,
-		&r.Status, &r.StatusAt, &r.Note, &r.Extras, &r.Version,
-		&r.CreatedBySubject, &r.CreatedAt, &r.UpdatedAt,
-	); err != nil {
-		return Guarantee{}, err
-	}
-	return r.guarantee(now)
-}
-
-// guaranteeRowFromGet maps the sqlc single-row read onto guaranteeRow. Nullable
-// uuid columns become NULL-aware strings, and the empty-string COALESCE on the
-// date and label columns maps back to NULL.
+// guaranteeRowFromGet maps a sqlc guarantee row onto guaranteeRow. The get and
+// list queries select the same columns, so the list converts its rows here too.
+// Nullable uuid columns become NULL-aware strings, and the empty-string COALESCE
+// on the date and label columns maps back to NULL.
 func guaranteeRowFromGet(row sqlcgen.GetGuaranteeRow) guaranteeRow {
 	return guaranteeRow{
 		ID:               row.ID,
@@ -422,76 +392,77 @@ func (s *PostgresStore) GetGuarantee(ctx context.Context, id uuid.UUID) (Guarant
 	return items[0], nil
 }
 
-func guaranteeListWhere(filter GuaranteeListFilter, orgID uuid.UUID) (string, []any) {
-	args := []any{orgID}
-	conditions := []string{"ch.org_id = $1", "ch.purpose = 'guarantee'"}
-	add := func(format string, value any) {
-		args = append(args, value)
-		conditions = append(conditions, fmt.Sprintf(format, len(args)))
+// guaranteeFilterText maps an optional enum filter to its nullable SQL value.
+func guaranteeFilterText[T ~string](value *T) sql.NullString {
+	if value == nil {
+		return sql.NullString{}
 	}
-	if filter.PartyID != nil {
-		args = append(args, *filter.PartyID)
-		p := strconv.Itoa(len(args))
-		conditions = append(conditions, "((ch.direction = 'issued' AND ch.payee_party_id = $"+p+") OR (ch.direction = 'received' AND ch.drawer_party_id = $"+p+"))")
+	return sql.NullString{String: string(*value), Valid: true}
+}
+
+// guaranteeOverdueParam maps the tri-state overdue filter: nil matches every
+// guarantee, true only overdue ones and false only the rest.
+func guaranteeOverdueParam(overdue *bool) sql.NullBool {
+	if overdue == nil {
+		return sql.NullBool{}
 	}
-	if filter.Reason != nil {
-		add("ch.guarantee_reason = $%d", string(*filter.Reason))
-	}
-	if filter.Status != nil {
-		add("ch.status = $%d", string(*filter.Status))
-	}
-	if filter.Direction != nil {
-		add("ch.direction = $%d", string(*filter.Direction))
-	}
-	if filter.Overdue != nil {
-		if *filter.Overdue {
-			conditions = append(conditions, "ch.status = 'held' AND ch.expected_return_on < (now() AT TIME ZONE 'Asia/Tehran')::date")
-		} else {
-			conditions = append(conditions, "NOT (ch.status = 'held' AND ch.expected_return_on < (now() AT TIME ZONE 'Asia/Tehran')::date)")
-		}
-	}
-	conditions, args = appendChequeSiteScope(conditions, args, filter.SiteID, filter.SiteScope)
-	return " WHERE " + strings.Join(conditions, " AND "), args
+	return sql.NullBool{Bool: *overdue, Valid: true}
 }
 
 func (s *PostgresStore) CountGuarantees(ctx context.Context, filter GuaranteeListFilter) (int, error) {
-	where, args := guaranteeListWhere(filter, tenancy.MustOrg(ctx))
-	var total int
-	err := s.db.QueryRowContext(ctx, `SELECT count(*) FROM expenses.cheques ch LEFT JOIN expenses.accounts ma ON ma.org_id = ch.org_id AND ma.id = ch.money_account_id`+where, args...).Scan(&total)
+	restrictSites, allowedSitesCSV := siteScopeQueryArgs(filter.SiteScope)
+	total, err := s.queries.CountGuarantees(ctx, sqlcgen.CountGuaranteesParams{
+		OrgID:           tenancy.MustOrg(ctx),
+		PartyID:         nullUUIDFromPtr(filter.PartyID),
+		Reason:          guaranteeFilterText(filter.Reason),
+		Status:          guaranteeFilterText(filter.Status),
+		Direction:       guaranteeFilterText(filter.Direction),
+		Overdue:         guaranteeOverdueParam(filter.Overdue),
+		SiteID:          nullUUIDFromPtr(filter.SiteID),
+		RestrictSites:   restrictSites,
+		AllowedSitesCsv: allowedSitesCSV,
+	})
 	if err != nil {
 		return 0, err
 	}
-	return total, nil
+	return int(total), nil
 }
 
 func (s *PostgresStore) ListGuarantees(ctx context.Context, filter GuaranteeListFilter) ([]Guarantee, error) {
-	where, args := guaranteeListWhere(filter, tenancy.MustOrg(ctx))
-	query := guaranteeSelect + where + ` ORDER BY ch.expected_return_on ASC, ch.created_at ASC, ch.id ASC`
-	queryArgs := append([]any{}, args...)
+	// Without a page size the reminder path reads every matching guarantee, so
+	// the limit is NULL and the offset stays zero.
+	var pageSize sql.NullInt32
+	var pageOffset int32
 	if filter.PageSize > 0 {
-		query += fmt.Sprintf(` LIMIT $%d OFFSET $%d`, len(args)+1, len(args)+2)
-		queryArgs = append(queryArgs, filter.PageSize, filter.Offset)
+		pageSize = sql.NullInt32{Int32: int32(filter.PageSize), Valid: true}
+		pageOffset = int32(filter.Offset)
 	}
-	rows, err := s.db.QueryContext(ctx, query, queryArgs...)
+	restrictSites, allowedSitesCSV := siteScopeQueryArgs(filter.SiteScope)
+	rows, err := s.queries.ListGuarantees(ctx, sqlcgen.ListGuaranteesParams{
+		OrgID:           tenancy.MustOrg(ctx),
+		PartyID:         nullUUIDFromPtr(filter.PartyID),
+		Reason:          guaranteeFilterText(filter.Reason),
+		Status:          guaranteeFilterText(filter.Status),
+		Direction:       guaranteeFilterText(filter.Direction),
+		Overdue:         guaranteeOverdueParam(filter.Overdue),
+		SiteID:          nullUUIDFromPtr(filter.SiteID),
+		RestrictSites:   restrictSites,
+		AllowedSitesCsv: allowedSitesCSV,
+		PageSize:        pageSize,
+		PageOffset:      pageOffset,
+	})
 	if err != nil {
 		return nil, err
 	}
-	defer func() { _ = rows.Close() }()
 
 	now := time.Now()
-	items := make([]Guarantee, 0)
-	for rows.Next() {
-		g, err := scanGuarantee(rows, now)
+	items := make([]Guarantee, 0, len(rows))
+	for _, row := range rows {
+		g, err := guaranteeRowFromGet(sqlcgen.GetGuaranteeRow(row)).guarantee(now)
 		if err != nil {
 			return nil, err
 		}
 		items = append(items, g)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
 	}
 	if err := s.enrichGuaranteeParties(ctx, items); err != nil {
 		return nil, err

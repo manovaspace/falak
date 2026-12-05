@@ -1,5 +1,6 @@
--- Static guarantee create, read and transition helpers used by store_guarantees.go.
--- Every query is scoped by org_id. The list and count queries stay dynamic in Go.
+-- Guarantee create, read, list, count and transition queries used by
+-- store_guarantees.go. Every query is scoped by org_id. List and count take
+-- optional filters as nullable parameters; a NULL filter matches every row.
 
 -- name: GetGuarantee :one
 SELECT
@@ -85,3 +86,69 @@ INSERT INTO expenses.cheque_events (
   org_id, cheque_id, kind, occurred_at, actor_subject, from_status, to_status,
   party_id, money_account_id, amount_minor_units, note
 ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11);
+
+-- name: CountGuarantees :one
+SELECT count(*)
+FROM expenses.cheques ch
+LEFT JOIN expenses.accounts ma ON ma.org_id = ch.org_id AND ma.id = ch.money_account_id
+WHERE ch.org_id = sqlc.arg(org_id)::uuid
+  AND ch.purpose = 'guarantee'
+  AND (sqlc.narg(party_id)::uuid IS NULL
+       OR (ch.direction = 'issued' AND ch.payee_party_id = sqlc.narg(party_id)::uuid)
+       OR (ch.direction = 'received' AND ch.drawer_party_id = sqlc.narg(party_id)::uuid))
+  AND (sqlc.narg(reason)::text IS NULL OR ch.guarantee_reason = sqlc.narg(reason)::text)
+  AND (sqlc.narg(status)::text IS NULL OR ch.status = sqlc.narg(status)::text)
+  AND (sqlc.narg(direction)::text IS NULL OR ch.direction = sqlc.narg(direction)::text)
+  AND (sqlc.narg(overdue)::boolean IS NULL
+       OR sqlc.narg(overdue)::boolean = (ch.status = 'held' AND ch.expected_return_on < (now() AT TIME ZONE 'Asia/Tehran')::date))
+  AND (sqlc.narg(site_id)::uuid IS NULL OR COALESCE(ch.site_id, ma.site_id) = sqlc.narg(site_id)::uuid)
+  AND (NOT sqlc.arg(restrict_sites)::boolean
+       OR COALESCE(ch.site_id, ma.site_id) = ANY(string_to_array(NULLIF(sqlc.arg(allowed_sites_csv)::text, ''), ',')::uuid[]));
+
+-- name: ListGuarantees :many
+SELECT
+  ch.id::text AS id,
+  ch.direction,
+  ch.purpose,
+  ch.guarantee_reason,
+  COALESCE(ch.expected_return_on::text, '')::text AS expected_return_on,
+  ch.sayad_id,
+  ch.serial,
+  ch.bank_code,
+  ch.branch,
+  ch.cheque_book_id,
+  ch.money_account_id,
+  COALESCE(COALESCE(NULLIF(btrim(ma.label), ''), CASE WHEN NULLIF(btrim(ma.holder_name), '') IS NOT NULL AND NULLIF(btrim(ma.bank_name), '') IS NOT NULL THEN ma.holder_name || ' — ' || ma.bank_name END), '')::text AS money_account_label,
+  COALESCE(ch.site_id, ma.site_id) AS site_id,
+  ch.drawer_party_id,
+  ch.payee_party_id,
+  ch.amount_minor_units,
+  ch.currency,
+  ch.issue_date::text AS issue_date,
+  ch.due_date::text AS due_date,
+  ch.status,
+  ch.status_at,
+  ch.note,
+  ch.extras,
+  ch.version,
+  ch.created_by_subject,
+  ch.created_at,
+  ch.updated_at
+FROM expenses.cheques ch
+LEFT JOIN expenses.accounts ma ON ma.org_id = ch.org_id AND ma.id = ch.money_account_id
+WHERE ch.org_id = sqlc.arg(org_id)::uuid
+  AND ch.purpose = 'guarantee'
+  AND (sqlc.narg(party_id)::uuid IS NULL
+       OR (ch.direction = 'issued' AND ch.payee_party_id = sqlc.narg(party_id)::uuid)
+       OR (ch.direction = 'received' AND ch.drawer_party_id = sqlc.narg(party_id)::uuid))
+  AND (sqlc.narg(reason)::text IS NULL OR ch.guarantee_reason = sqlc.narg(reason)::text)
+  AND (sqlc.narg(status)::text IS NULL OR ch.status = sqlc.narg(status)::text)
+  AND (sqlc.narg(direction)::text IS NULL OR ch.direction = sqlc.narg(direction)::text)
+  AND (sqlc.narg(overdue)::boolean IS NULL
+       OR sqlc.narg(overdue)::boolean = (ch.status = 'held' AND ch.expected_return_on < (now() AT TIME ZONE 'Asia/Tehran')::date))
+  AND (sqlc.narg(site_id)::uuid IS NULL OR COALESCE(ch.site_id, ma.site_id) = sqlc.narg(site_id)::uuid)
+  AND (NOT sqlc.arg(restrict_sites)::boolean
+       OR COALESCE(ch.site_id, ma.site_id) = ANY(string_to_array(NULLIF(sqlc.arg(allowed_sites_csv)::text, ''), ',')::uuid[]))
+ORDER BY ch.expected_return_on ASC, ch.created_at ASC, ch.id ASC
+-- A NULL page_size (no pagination) makes LIMIT return every row.
+LIMIT sqlc.narg(page_size)::int OFFSET sqlc.arg(page_offset)::int;
