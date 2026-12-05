@@ -38,9 +38,9 @@ Rule. Finance rows that People creates are hidden from users without `people.pay
 
 - People amounts in the state document are in Toman. Payslip amounts are in Rials, the minor unit of the currency `IRR`. One Toman is 10 Rials (`payslips.go`, `minorUnitsPerToman = 10`; `tomanToMinor`, lines 255-270).
 - One Toman amount is capped at 1e15 (`maxTomanAmount`, `payslips.go`).
-- A payslip period is a Gregorian month, written `YYYY-MM` (`periodPattern`, `payslips.go:59`).
+- A payslip period is a Jalali (Solar Hijri) month, written `YYYY-MM`, for example `1405-09` (`periodPattern`, `payslips.go:59`). A work day belongs to the Jalali month of its Tehran civil date (`apps/api/internal/platform/jalali`).
 
-The owner answered question Q8 on 2026-11-24 (issue #416): payroll periods move to Jalali months. `docs/ui/decisions.md` (line 60) records the Jalali periods as an owner answer that is not built. The code still uses Gregorian months. See [open-decisions.md](open-decisions.md).
+The owner answered question Q8 on 2026-11-24 (issue #416): payroll periods are Jalali months. PR #855 builds it. Existing payroll rows are dev data; the dev database is reset rather than migrated.
 
 ## Payslips
 
@@ -130,4 +130,4 @@ The amount paid in cash is checked against the amount limit and the money accoun
 
 ## Open questions
 
-Listed in [open-decisions.md](open-decisions.md): the Jalali payroll calendar (#416). Listed in [known-gaps.md](known-gaps.md): the two People stores, and the absence of a web page for payslips.
+Listed in [known-gaps.md](known-gaps.md): the two People stores, and the absence of a web page for payslips.

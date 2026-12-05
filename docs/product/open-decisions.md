@@ -14,9 +14,9 @@ Owner answers that are already made are in `docs/ui/decisions.md`. Those are not
 | # | Decision | Status | Code now |
 | --- | --- | --- | --- |
 | 1 | Balances that reveal a salary (#642) | Open, owner to choose A or B | A |
-| 2 | Payroll periods on Jalali months (#416) | Owner answered, not built | Gregorian |
-| 3 | Posting a bill's payable after a short receive (#693) | Open | Payable reduced; bill total unchanged |
-| 4 | Report source and parity (#836) | Open | Reports read entries; no writer for the flag |
+| 2 | Payroll periods on Jalali months (#416) | Built in PR #855 | Jalali `YYYY-MM`; dev data reset |
+| 3 | Posting a bill's payable after a short receive (#693) | Built in PR #854; owner sign-off open | Journal posts the payable and re-posts on change |
+| 4 | Report source and parity (#836) | Parity test passes; flag has no writer | Reports read entries |
 | 5 | Posting table Q1: supplier bill paid at once | Open in design | Bill and payment are separate records |
 | 6 | Posting table Q2: advance settlement with no money side | Open in design | No journal line for a payment with no money account |
 | 7 | Posting table Q3: other income in the other direction | Open in design | Refused |
@@ -40,14 +40,14 @@ Owner answers that are already made are in `docs/ui/decisions.md`. Those are not
 ## 2. Payroll periods on Jalali months (#416)
 
 - **Question.** Payroll periods move to Jalali months (owner answer Q8, 2026-11-24).
-- **Code now.** Gregorian `YYYY-MM` (`apps/api/internal/modules/people/payslips.go:59`). `docs/ui/decisions.md` records the Jalali change as not built.
-- **Recommended default.** Build the Jalali period as the owner answered. The period model design is still to be written under #416.
+- **Code now.** Built in PR #855: `YYYY-MM` is a Jalali month (`apps/api/internal/modules/people/payslips.go:59`; `apps/api/internal/platform/jalali`). No data migration; the owner resets the dev database.
+- **Recommended default.** Owner to confirm the dev reset. Nothing else is open.
 
 ## 3. Posting a bill's payable after a short receive (#693)
 
 - **Question.** When goods arrive short, should the bill's journal entries post on the received payable, so the ledger shows the amount actually owed?
-- **Code now.** The payable is reduced by the value of the shortfall. The bill total does not change (`apps/api/internal/modules/expenses/payable.go:1-30`, ticket #674). Whether the journal posts that reduction is not decided in the code reviewed.
-- **Recommended default.** Post the reduced payable, so the ledger matches the amount owed. Owner to confirm.
+- **Code now.** The bill journal posts the payable (total minus the shortfall) and re-posts when the shortfall moves (PR #854; `apps/api/internal/modules/expenses/payable.go`, `ledger_post.go`). The bill total does not change (ticket #674).
+- **Recommended default.** Keep it. Owner to confirm, and to decide the supplier credit entry (D14 in `docs/design/ledger-posting-table.md`).
 
 ## 4. Report source and parity (#836)
 

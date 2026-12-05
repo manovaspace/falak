@@ -47,7 +47,7 @@ This folder describes what Falak does today, for whom, and why. It is product do
 ## Conventions
 
 - **Units.** Stored money is in minor units. For payroll, minor units are Rials and 1 Toman = 10 Rials (`apps/api/internal/modules/people/payslips.go`, `tomanToMinor`). The cashier default limit is 100,000,000 minor units, which is 10,000,000 Toman (`apps/api/internal/modules/identity/store.go:14`).
-- **Calendar.** Fiscal periods are Jalali months, in the Tehran zone (+03:30, no daylight saving) (`apps/api/internal/modules/ledger/jalali.go`). Payslip and tip periods are Gregorian `YYYY-MM` (see [open-decisions.md](open-decisions.md), item on #416).
+- **Calendar.** Fiscal periods are Jalali months, in the Tehran zone (+03:30, no daylight saving) (`apps/api/internal/modules/ledger/jalali.go`). Payroll periods are Jalali `YYYY-MM` too (PR #855, #416); see [people-payroll.md](people-payroll.md). Tip periods are not period-keyed.
 - **Language.** This set is written in English. The web app's default locale is Persian (`apps/web/src/lib/i18n.tsx`, `useState<Locale>("fa")`). English is a full translation with the same keys (Falak `AGENTS.md`, Stack section).
 - **Permission names** are the exact strings in code, for example `finance.entries.write`. Legacy aliases such as `expenses.read` are listed in `permissionAliases` (`apps/api/internal/modules/identity/permissions.go:286`).
 - **Persian names** appear only where the code uses them, such as «مرکز اصلی» (the default site name, `apps/api/internal/modules/structure/store.go:15`).
