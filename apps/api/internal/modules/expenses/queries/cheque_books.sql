@@ -1,6 +1,6 @@
--- Static cheque-book create, detail and status-transition helpers used by
--- store_cheque_books.go. Every query is scoped by org_id. The dynamic list and
--- count queries stay in store_cheque_books.go because their WHERE clause varies.
+-- Cheque-book create, list, detail and status-transition queries used by
+-- store_cheque_books.go. Every query is scoped by org_id. List and count take
+-- optional filters as nullable parameters; a NULL filter matches every row.
 
 -- name: GetChequeBookMoneyAccountForCreate :one
 SELECT is_active, currency, bank_code
@@ -134,3 +134,45 @@ FROM expenses.cheques ch
 LEFT JOIN expenses.accounts ma ON ma.org_id = ch.org_id AND ma.id = ch.money_account_id
 WHERE ch.org_id = sqlc.arg(org_id)::uuid AND ch.cheque_book_id = sqlc.arg(cheque_book_id)::uuid
 ORDER BY length(ch.serial) ASC, ch.serial ASC, ch.created_at ASC, ch.id ASC;
+
+-- name: CountChequeBooks :one
+SELECT count(*)
+FROM expenses.cheque_books cb
+JOIN expenses.accounts ma ON ma.org_id = cb.org_id AND ma.id = cb.money_account_id
+WHERE cb.org_id = sqlc.arg(org_id)::uuid
+  AND (sqlc.narg(money_account_id)::uuid IS NULL OR cb.money_account_id = sqlc.narg(money_account_id)::uuid)
+  AND (sqlc.narg(status)::text IS NULL OR cb.status = sqlc.narg(status)::text)
+  AND (NOT sqlc.arg(restrict_sites)::boolean
+       OR ma.site_id = ANY(string_to_array(NULLIF(sqlc.arg(allowed_sites_csv)::text, ''), ',')::uuid[]));
+
+-- name: ListChequeBooks :many
+SELECT
+  cb.id::text AS id,
+  cb.money_account_id::text AS money_account_id,
+  CASE
+    WHEN NULLIF(btrim(ma.label), '') IS NOT NULL THEN btrim(ma.label)
+    WHEN NULLIF(btrim(ma.holder_name), '') IS NOT NULL AND NULLIF(btrim(ma.bank_name), '') IS NOT NULL THEN concat(ma.holder_name, ' — ', ma.bank_name)
+  END AS money_account_label,
+  ma.site_id,
+  cb.bank_code,
+  cb.series,
+  cb.first_serial,
+  (cb.first_serial + cb.leaf_count - 1)::bigint AS last_serial,
+  cb.leaf_count,
+  cb.received_on::text AS received_on,
+  cb.status,
+  cb.status_at,
+  cb.note,
+  cb.version,
+  cb.created_by_subject,
+  cb.created_at,
+  cb.updated_at
+FROM expenses.cheque_books cb
+JOIN expenses.accounts ma ON ma.org_id = cb.org_id AND ma.id = cb.money_account_id
+WHERE cb.org_id = sqlc.arg(org_id)::uuid
+  AND (sqlc.narg(money_account_id)::uuid IS NULL OR cb.money_account_id = sqlc.narg(money_account_id)::uuid)
+  AND (sqlc.narg(status)::text IS NULL OR cb.status = sqlc.narg(status)::text)
+  AND (NOT sqlc.arg(restrict_sites)::boolean
+       OR ma.site_id = ANY(string_to_array(NULLIF(sqlc.arg(allowed_sites_csv)::text, ''), ',')::uuid[]))
+ORDER BY cb.received_on DESC, cb.created_at DESC, cb.id DESC
+LIMIT sqlc.arg(page_size)::int OFFSET sqlc.arg(page_offset)::int;

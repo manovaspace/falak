@@ -46,6 +46,38 @@ func (q *Queries) ChequeBookSerialOverlaps(ctx context.Context, arg ChequeBookSe
 	return exists, err
 }
 
+const countChequeBooks = `-- name: CountChequeBooks :one
+SELECT count(*)
+FROM expenses.cheque_books cb
+JOIN expenses.accounts ma ON ma.org_id = cb.org_id AND ma.id = cb.money_account_id
+WHERE cb.org_id = $1::uuid
+  AND ($2::uuid IS NULL OR cb.money_account_id = $2::uuid)
+  AND ($3::text IS NULL OR cb.status = $3::text)
+  AND (NOT $4::boolean
+       OR ma.site_id = ANY(string_to_array(NULLIF($5::text, ''), ',')::uuid[]))
+`
+
+type CountChequeBooksParams struct {
+	OrgID           uuid.UUID
+	MoneyAccountID  uuid.NullUUID
+	Status          sql.NullString
+	RestrictSites   bool
+	AllowedSitesCsv string
+}
+
+func (q *Queries) CountChequeBooks(ctx context.Context, arg CountChequeBooksParams) (int64, error) {
+	row := q.db.QueryRowContext(ctx, countChequeBooks,
+		arg.OrgID,
+		arg.MoneyAccountID,
+		arg.Status,
+		arg.RestrictSites,
+		arg.AllowedSitesCsv,
+	)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const getChequeBookDetail = `-- name: GetChequeBookDetail :one
 SELECT
   cb.id::text AS id,
@@ -141,9 +173,9 @@ type GetChequeBookMoneyAccountForCreateRow struct {
 	BankCode sql.NullString
 }
 
-// Static cheque-book create, detail and status-transition helpers used by
-// store_cheque_books.go. Every query is scoped by org_id. The dynamic list and
-// count queries stay in store_cheque_books.go because their WHERE clause varies.
+// Cheque-book create, list, detail and status-transition queries used by
+// store_cheque_books.go. Every query is scoped by org_id. List and count take
+// optional filters as nullable parameters; a NULL filter matches every row.
 func (q *Queries) GetChequeBookMoneyAccountForCreate(ctx context.Context, arg GetChequeBookMoneyAccountForCreateParams) (GetChequeBookMoneyAccountForCreateRow, error) {
 	row := q.db.QueryRowContext(ctx, getChequeBookMoneyAccountForCreate, arg.OrgID, arg.ID)
 	var i GetChequeBookMoneyAccountForCreateRow
@@ -396,6 +428,118 @@ func (q *Queries) ListChequeBookLeaves(ctx context.Context, arg ListChequeBookLe
 			&i.DiscrepancyID,
 			&i.Note,
 			&i.Extras,
+			&i.Version,
+			&i.CreatedBySubject,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listChequeBooks = `-- name: ListChequeBooks :many
+SELECT
+  cb.id::text AS id,
+  cb.money_account_id::text AS money_account_id,
+  CASE
+    WHEN NULLIF(btrim(ma.label), '') IS NOT NULL THEN btrim(ma.label)
+    WHEN NULLIF(btrim(ma.holder_name), '') IS NOT NULL AND NULLIF(btrim(ma.bank_name), '') IS NOT NULL THEN concat(ma.holder_name, ' — ', ma.bank_name)
+  END AS money_account_label,
+  ma.site_id,
+  cb.bank_code,
+  cb.series,
+  cb.first_serial,
+  (cb.first_serial + cb.leaf_count - 1)::bigint AS last_serial,
+  cb.leaf_count,
+  cb.received_on::text AS received_on,
+  cb.status,
+  cb.status_at,
+  cb.note,
+  cb.version,
+  cb.created_by_subject,
+  cb.created_at,
+  cb.updated_at
+FROM expenses.cheque_books cb
+JOIN expenses.accounts ma ON ma.org_id = cb.org_id AND ma.id = cb.money_account_id
+WHERE cb.org_id = $1::uuid
+  AND ($2::uuid IS NULL OR cb.money_account_id = $2::uuid)
+  AND ($3::text IS NULL OR cb.status = $3::text)
+  AND (NOT $4::boolean
+       OR ma.site_id = ANY(string_to_array(NULLIF($5::text, ''), ',')::uuid[]))
+ORDER BY cb.received_on DESC, cb.created_at DESC, cb.id DESC
+LIMIT $7::int OFFSET $6::int
+`
+
+type ListChequeBooksParams struct {
+	OrgID           uuid.UUID
+	MoneyAccountID  uuid.NullUUID
+	Status          sql.NullString
+	RestrictSites   bool
+	AllowedSitesCsv string
+	PageOffset      int32
+	PageSize        int32
+}
+
+type ListChequeBooksRow struct {
+	ID                string
+	MoneyAccountID    string
+	MoneyAccountLabel interface{}
+	SiteID            uuid.NullUUID
+	BankCode          string
+	Series            string
+	FirstSerial       int64
+	LastSerial        int64
+	LeafCount         int32
+	ReceivedOn        string
+	Status            string
+	StatusAt          time.Time
+	Note              sql.NullString
+	Version           int32
+	CreatedBySubject  string
+	CreatedAt         time.Time
+	UpdatedAt         time.Time
+}
+
+func (q *Queries) ListChequeBooks(ctx context.Context, arg ListChequeBooksParams) ([]ListChequeBooksRow, error) {
+	rows, err := q.db.QueryContext(ctx, listChequeBooks,
+		arg.OrgID,
+		arg.MoneyAccountID,
+		arg.Status,
+		arg.RestrictSites,
+		arg.AllowedSitesCsv,
+		arg.PageOffset,
+		arg.PageSize,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListChequeBooksRow
+	for rows.Next() {
+		var i ListChequeBooksRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.MoneyAccountID,
+			&i.MoneyAccountLabel,
+			&i.SiteID,
+			&i.BankCode,
+			&i.Series,
+			&i.FirstSerial,
+			&i.LastSerial,
+			&i.LeafCount,
+			&i.ReceivedOn,
+			&i.Status,
+			&i.StatusAt,
+			&i.Note,
 			&i.Version,
 			&i.CreatedBySubject,
 			&i.CreatedAt,
