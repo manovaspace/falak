@@ -17,7 +17,7 @@ func TestPayslipPlanAddsWorkPay(t *testing.T) {
 		EngagementID: engagement, PartyID: party, Type: WorkEngagementHourly, AmountMinor: 5000,
 	}}}
 
-	plan, err := BuildPayslipPlanWithWork(doc, "2026-06", links, work)
+	plan, err := BuildPayslipPlanWithWork(doc, "1405-03", links, work)
 	if err != nil {
 		t.Fatalf("BuildPayslipPlanWithWork() error = %v", err)
 	}
@@ -41,7 +41,7 @@ func TestPayslipPlanAddsWorkPay(t *testing.T) {
 		t.Fatalf("no work line in %+v", draft.Lines)
 	}
 
-	none, err := BuildPayslipPlanWithWork(doc, "2026-06", links, nil)
+	none, err := BuildPayslipPlanWithWork(doc, "1405-03", links, nil)
 	if err != nil {
 		t.Fatalf("BuildPayslipPlanWithWork(nil) error = %v", err)
 	}

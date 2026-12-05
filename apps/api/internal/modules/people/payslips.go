@@ -51,7 +51,7 @@ var (
 	ErrPayslipNotDraft = errors.New("payslip is not a draft")
 	// ErrPayslipNotVoidable means a paid or already void payslip cannot be voided.
 	ErrPayslipNotVoidable = errors.New("payslip cannot be voided in its status")
-	// ErrPayslipPeriod means the period is not a Gregorian YYYY-MM key, the form
+	// ErrPayslipPeriod means the period is not a YYYY-MM key of a Jalali month, the form
 	// the People page stores for an evaluation period.
 	ErrPayslipPeriod = errors.New("period must be YYYY-MM")
 )

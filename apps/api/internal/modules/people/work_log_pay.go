@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/manovaspace/falak/apps/api/internal/platform/jalali"
 )
 
 // This file computes work-log pay for hourly and daily engagements (design 10.3,
@@ -113,7 +114,7 @@ func CalculateWorkPay(period string, engagements []WorkLogEngagement, logs []Wor
 	results := make(map[uuid.UUID]*EngagementPay)
 	for _, log := range logs {
 		date := civilDay(log.Date)
-		if date[:7] != period {
+		if jalali.MonthOf(log.Date).Key() != period {
 			continue
 		}
 		engagement, ok := byID[log.EngagementID]
@@ -180,8 +181,9 @@ func rateOn(rates []WorkRate, day string) (int64, bool) {
 	return best.RateMinor, true
 }
 
-// civilDay is the calendar day of t in UTC, as YYYY-MM-DD. Dates compare as strings.
-func civilDay(t time.Time) string { return t.UTC().Format("2006-01-02") }
+// civilDay is the Tehran civil day of t, as YYYY-MM-DD: the work day the Jalali period is
+// read from. Dates compare as strings.
+func civilDay(t time.Time) string { return t.In(jalali.Tehran).Format("2006-01-02") }
 
 // workLogAmount prices one log in Rial minor units, rounded half up.
 func workLogAmount(engagement WorkLogEngagement, log WorkDay) (int64, error) {

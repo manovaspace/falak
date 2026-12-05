@@ -59,7 +59,7 @@ func TestCalculateWorkPay(t *testing.T) {
 			t.Run(tc.name, func(t *testing.T) {
 				engagements := []WorkLogEngagement{hourlyEngagement(workEngHour, workSiteA, tc.rate)}
 				logs := []WorkDay{hourLog(workEngHour, "2026-06-03", tc.minutes)}
-				got, err := CalculateWorkPay("2026-06", engagements, logs)
+				got, err := CalculateWorkPay("1405-03", engagements, logs)
 				if err != nil {
 					t.Fatalf("CalculateWorkPay() error = %v", err)
 				}
@@ -76,7 +76,7 @@ func TestCalculateWorkPay(t *testing.T) {
 			{EngagementID: workEngDay, Date: civil("2026-06-01"), Shifts: 1},
 			{EngagementID: workEngDay, Date: civil("2026-06-02"), Shifts: 3},
 		}
-		got, err := CalculateWorkPay("2026-06", engagements, logs)
+		got, err := CalculateWorkPay("1405-03", engagements, logs)
 		if err != nil {
 			t.Fatalf("CalculateWorkPay() error = %v", err)
 		}
@@ -97,7 +97,7 @@ func TestCalculateWorkPay(t *testing.T) {
 			hourLog(workEngHour, "2026-06-04", 60),
 			{EngagementID: workEngDay, Date: civil("2026-06-04"), Shifts: 1},
 		}
-		got, err := CalculateWorkPay("2026-06", engagements, logs)
+		got, err := CalculateWorkPay("1405-03", engagements, logs)
 		if err != nil {
 			t.Fatalf("CalculateWorkPay() error = %v", err)
 		}
@@ -128,7 +128,7 @@ func TestCalculateWorkPay(t *testing.T) {
 			hourLog(workEngHour, "2026-06-14", 60),
 			hourLog(workEngHour, "2026-06-15", 60),
 		}
-		got, err := CalculateWorkPay("2026-06", engagements, logs)
+		got, err := CalculateWorkPay("1405-03", engagements, logs)
 		if err != nil {
 			t.Fatalf("CalculateWorkPay() error = %v", err)
 		}
@@ -140,21 +140,21 @@ func TestCalculateWorkPay(t *testing.T) {
 	t.Run("logs outside the period are skipped", func(t *testing.T) {
 		engagements := []WorkLogEngagement{hourlyEngagement(workEngHour, workSiteA, 1000)}
 		logs := []WorkDay{
-			hourLog(workEngHour, "2026-05-31", 60),
+			hourLog(workEngHour, "2026-05-21", 60),
 			hourLog(workEngHour, "2026-07-01", 60),
-			hourLog(workEngHour, "2026-06-30", 60),
+			hourLog(workEngHour, "2026-06-21", 60),
 		}
-		got, err := CalculateWorkPay("2026-06", engagements, logs)
+		got, err := CalculateWorkPay("1405-03", engagements, logs)
 		if err != nil {
 			t.Fatalf("CalculateWorkPay() error = %v", err)
 		}
 		if len(got) != 1 || got[0].AmountMinor != 1000 || len(got[0].Lines) != 1 {
-			t.Fatalf("got %+v, want only the 2026-06-30 log", got)
+			t.Fatalf("got %+v, want only the 2026-06-21 log", got)
 		}
 	})
 
 	t.Run("no logs gives no engagements", func(t *testing.T) {
-		got, err := CalculateWorkPay("2026-06", []WorkLogEngagement{hourlyEngagement(workEngHour, workSiteA, 1000)}, nil)
+		got, err := CalculateWorkPay("1405-03", []WorkLogEngagement{hourlyEngagement(workEngHour, workSiteA, 1000)}, nil)
 		if err != nil || len(got) != 0 {
 			t.Fatalf("got %+v, %v; want none", got, err)
 		}
@@ -244,7 +244,7 @@ func TestCalculateWorkPay(t *testing.T) {
 	}
 	for _, tc := range errorCases {
 		t.Run(tc.name, func(t *testing.T) {
-			_, err := CalculateWorkPay("2026-06", tc.engagements, tc.logs)
+			_, err := CalculateWorkPay("1405-03", tc.engagements, tc.logs)
 			if !errors.Is(err, tc.want) {
 				t.Fatalf("error = %v, want %v", err, tc.want)
 			}
@@ -255,4 +255,43 @@ func TestCalculateWorkPay(t *testing.T) {
 func ptrDay(value string) *time.Time {
 	parsed := civil(value)
 	return &parsed
+}
+
+// A work day belongs to the Jalali month of its Tehran date. 1 Farvardin 1405 is
+// 2026-03-21 and the last day of Esfand 1404 (a non-leap year: 29 days) is 2026-03-20.
+func TestWorkDayBelongsToJalaliMonth(t *testing.T) {
+	cases := []struct {
+		name   string
+		date   string
+		period string
+		inside bool
+	}{
+		{"1 Farvardin 1405 is in 1405-01", "2026-03-21", "1405-01", true},
+		{"1 Farvardin 1405 is not in 1404-12", "2026-03-21", "1404-12", false},
+		{"29 Esfand 1404 is in 1404-12", "2026-03-20", "1404-12", true},
+		{"29 Esfand 1404 is not in 1405-01", "2026-03-20", "1405-01", false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			engagements := []WorkLogEngagement{hourlyEngagement(workEngHour, workSiteA, 1000)}
+			got, err := CalculateWorkPay(tc.period, engagements, []WorkDay{hourLog(workEngHour, tc.date, 60)})
+			if err != nil {
+				t.Fatalf("CalculateWorkPay() error = %v", err)
+			}
+			if inside := len(got) == 1; inside != tc.inside {
+				t.Fatalf("log %s in %s: got %+v, want inside = %v", tc.date, tc.period, got, tc.inside)
+			}
+		})
+	}
+
+	// 00:00 Tehran on 1 Farvardin 1405 is 20:30 UTC on Mar 20: the day is still Farvardin.
+	tehranMidnight := time.Date(2026, time.March, 20, 20, 30, 0, 0, time.UTC)
+	engagements := []WorkLogEngagement{hourlyEngagement(workEngHour, workSiteA, 1000)}
+	got, err := CalculateWorkPay("1405-01", engagements, []WorkDay{{EngagementID: workEngHour, Date: tehranMidnight, Minutes: 60}})
+	if err != nil {
+		t.Fatalf("CalculateWorkPay() error = %v", err)
+	}
+	if len(got) != 1 || len(got[0].Lines) != 1 || got[0].Lines[0].Date != "2026-03-21" {
+		t.Fatalf("Tehran midnight log = %+v, want one line dated 2026-03-21 in 1405-01", got)
+	}
 }

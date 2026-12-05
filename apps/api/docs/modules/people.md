@@ -69,6 +69,22 @@ document cannot share an account subject.
 Migration `00063` created the links for the employees that existed then; `00090` links the
 employees saved after it (see `migrations.md`).
 
+## Pay periods
+
+A pay period is a Jalali (Solar Hijri) month, keyed `YYYY-MM`: `1405-09` is Azar 1405. The key
+is the same string as before, but its meaning is Jalali, not Gregorian. Every route and function
+that takes a period (payslips, generation, work logs, the work-log list, the evaluation period,
+`CalculatePay`, `CalculateWorkPay`) reads it this way.
+
+A work day belongs to the Jalali month of its date in Tehran time (UTC+03:30, no DST). The month
+is derived from the work date and is not stored. The date range of a period is the Gregorian civil
+dates of its first day (inclusive) to the first day of the next month (exclusive), from
+`internal/platform/jalali`, the one conversion the ledger's fiscal periods also use.
+
+Dev data: rows keyed under the old Gregorian meaning are dev data. No migration converts or deletes
+them. Payslips are referenced by RESTRICT foreign keys and by ledger journal entries, so the dev
+database is reset by its owner instead.
+
 ## Payslips
 
 A payslip is one employee's pay for one period, kept in `people.payslips` with its amounts

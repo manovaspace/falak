@@ -23,13 +23,13 @@ func TestTomanToRialMinorUnits(t *testing.T) {
 	}
 }
 
-func TestValidPeriodIsGregorianYearMonth(t *testing.T) {
-	for _, ok := range []string{"2026-11", "2026-01", "2027-12"} {
+func TestValidPeriodIsJalaliYearMonth(t *testing.T) {
+	for _, ok := range []string{"1405-08", "1405-01", "1406-12"} {
 		if !ValidPeriod(ok) {
 			t.Fatalf("%q refused", ok)
 		}
 	}
-	for _, bad := range []string{"2026-13", "2026-00", "202611", "2026-1", "2026-11-01", " 2026-11", ""} {
+	for _, bad := range []string{"1405-13", "1405-00", "140508", "1405-1", "1405-08-01", " 1405-08", ""} {
 		if ValidPeriod(bad) {
 			t.Fatalf("%q accepted", bad)
 		}
@@ -55,7 +55,7 @@ func TestBuildPayslipPlanCountsWhatIsNotDrafted(t *testing.T) {
 		"inactive": {EmployeeID: "inactive", PartyID: uuid.New(), EngagementID: uuid.New()},
 		"fraction": {EmployeeID: "fraction", PartyID: uuid.New(), EngagementID: uuid.New()},
 	}
-	plan, err := BuildPayslipPlan(doc, "2026-11", links)
+	plan, err := BuildPayslipPlan(doc, "1405-08", links)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -77,10 +77,10 @@ func TestPayslipLinesTrackEveryAllowanceAndDeduction(t *testing.T) {
 			{"id": "e", "name": "E", "baseWageToman": 100, "allowances": {"food": 5, "housing": 7}, "deductions": {"tax": 3}, "active": true}
 		],
 		"categories": [{"id": "q", "maxBonusToman": 10, "metrics": [{"id": "m"}]}],
-		"evaluations": [{"employeeId": "e", "period": "2026-11", "scores": {"m": 1}}]
+		"evaluations": [{"employeeId": "e", "period": "1405-08", "scores": {"m": 1}}]
 	}`)
 	links := map[string]EmployeeLink{"e": {EmployeeID: "e", PartyID: uuid.New(), EngagementID: uuid.New()}}
-	plan, err := BuildPayslipPlan(doc, "2026-11", links)
+	plan, err := BuildPayslipPlan(doc, "1405-08", links)
 	if err != nil || len(plan.Drafts) != 1 {
 		t.Fatalf("plan = %+v, %v", plan, err)
 	}

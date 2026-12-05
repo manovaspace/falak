@@ -12,6 +12,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/manovaspace/falak/apps/api/internal/platform/database"
+	"github.com/manovaspace/falak/apps/api/internal/platform/jalali"
 	"github.com/manovaspace/falak/apps/api/internal/sqlcgen"
 	"github.com/manovaspace/orbit-auth/tenancy"
 )
@@ -119,8 +120,8 @@ func (s *Store) RecordWorkLog(ctx context.Context, in NewWorkLog, actor string) 
 // ListWorkLogs returns the logs of one YYYY-MM period that the site filter allows.
 func (s *Store) ListWorkLogs(ctx context.Context, period string, sites WorkLogSites) ([]WorkLog, error) {
 	org := tenancy.MustOrg(ctx)
-	from, err := time.Parse("2006-01", period)
-	if err != nil {
+	month, ok := jalali.ParseKey(period)
+	if !ok {
 		return nil, ErrPayslipPeriod
 	}
 	ids := make([]string, 0, len(sites.SiteIDs))
@@ -128,11 +129,11 @@ func (s *Store) ListWorkLogs(ctx context.Context, period string, sites WorkLogSi
 		ids = append(ids, id.String())
 	}
 	var out []WorkLog
-	err = s.withOrgTx(ctx, true, func(queries *sqlcgen.Queries) error {
+	err := s.withOrgTx(ctx, true, func(queries *sqlcgen.Queries) error {
 		rows, listErr := queries.ListWorkLogsForPeriod(ctx, sqlcgen.ListWorkLogsForPeriodParams{
 			OrgID:      org,
-			FromDate:   from,
-			ToDate:     from.AddDate(0, 1, 0),
+			FromDate:   month.Start(),
+			ToDate:     month.EndExclusive(),
 			AllSites:   sites.All,
 			SiteIdsCsv: strings.Join(ids, ","),
 		})
