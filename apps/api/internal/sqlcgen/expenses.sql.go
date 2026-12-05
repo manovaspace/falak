@@ -2372,6 +2372,79 @@ func (q *Queries) UpdateAccount(ctx context.Context, arg UpdateAccountParams) (U
 	return i, err
 }
 
+const updateAttachmentFields = `-- name: UpdateAttachmentFields :one
+UPDATE expenses.attachments
+SET caption = CASE WHEN $1::boolean THEN $2::text ELSE caption END,
+  kind = COALESCE($3::text, kind),
+  position = COALESCE($4::integer, position)
+WHERE org_id = $5
+  AND owner_type = $6
+  AND owner_id = $7
+  AND id = $8
+  AND removed_at IS NULL
+RETURNING id,owner_type,owner_id,kind,caption,object_key,original_filename,media_type,size_bytes,sha256,position,created_at,created_by_subject
+`
+
+type UpdateAttachmentFieldsParams struct {
+	SetCaption bool
+	Caption    sql.NullString
+	Kind       sql.NullString
+	Position   sql.NullInt32
+	OrgID      uuid.UUID
+	OwnerType  string
+	OwnerID    uuid.UUID
+	ID         uuid.UUID
+}
+
+type UpdateAttachmentFieldsRow struct {
+	ID               uuid.UUID
+	OwnerType        string
+	OwnerID          uuid.UUID
+	Kind             string
+	Caption          sql.NullString
+	ObjectKey        string
+	OriginalFilename string
+	MediaType        string
+	SizeBytes        int64
+	Sha256           sql.NullString
+	Position         int32
+	CreatedAt        time.Time
+	CreatedBySubject string
+}
+
+// Only the fields the caller sets change. set_caption distinguishes "leave the
+// caption" from "clear the caption" (caption NULL); kind and position keep their
+// value when the narg is NULL. The store reads the row instead when nothing is set.
+func (q *Queries) UpdateAttachmentFields(ctx context.Context, arg UpdateAttachmentFieldsParams) (UpdateAttachmentFieldsRow, error) {
+	row := q.db.QueryRowContext(ctx, updateAttachmentFields,
+		arg.SetCaption,
+		arg.Caption,
+		arg.Kind,
+		arg.Position,
+		arg.OrgID,
+		arg.OwnerType,
+		arg.OwnerID,
+		arg.ID,
+	)
+	var i UpdateAttachmentFieldsRow
+	err := row.Scan(
+		&i.ID,
+		&i.OwnerType,
+		&i.OwnerID,
+		&i.Kind,
+		&i.Caption,
+		&i.ObjectKey,
+		&i.OriginalFilename,
+		&i.MediaType,
+		&i.SizeBytes,
+		&i.Sha256,
+		&i.Position,
+		&i.CreatedAt,
+		&i.CreatedBySubject,
+	)
+	return i, err
+}
+
 const updateExpenseCategory = `-- name: UpdateExpenseCategory :one
 UPDATE expenses.expense_categories
 SET parent_id=$3, depth=$4, nature=$5, name_fa=$6, name_en=$7, standard_category_code=$8, field_toggles=$9, sort_order=$10, is_active=$11
