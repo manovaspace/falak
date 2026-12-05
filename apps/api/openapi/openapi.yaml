@@ -3128,8 +3128,10 @@ paths:
       description: |
         Records one payment of the payslip's net pay from a money account, allocated to the payslip's
         staff entry. The caller also needs finance.payments.record on the account's site and within the
-        amount limit. A payslip whose net is not positive, or that is not approved, is refused. Paying
-        twice is refused; a concurrent retry settles once.
+        amount limit. A payslip carrying an advance settlement pays its net less that settlement in cash,
+        and the settlement posts its repayment in the same transaction (no cash moves for it). A payslip
+        whose cash amount is not positive, or that is not approved, is refused. Paying twice is refused; a
+        concurrent retry settles once.
       requestBody:
         required: true
         content:
@@ -3152,6 +3154,73 @@ paths:
         "403": { $ref: "#/components/responses/ApiError", description: "The caller lacks people.manage or finance.payments.record on the account's site" }
         "404": { $ref: "#/components/responses/ApiError", description: Payslip or money account not found (payslip_not_found) }
         "409": { $ref: "#/components/responses/ApiError", description: "The payslip is not approved (payslip_not_approved), its net is not payable (payslip_net_not_payable), or the version changed (version_conflict, current_version)" }
+  /api/v1/people/advances:
+    post:
+      operationId: recordPeopleAdvance
+      summary: Record an advance to a staff member (requires people.manage and people.payroll.read)
+      description: |
+        Records an advance paid from a money account to a party linked to a People employee. It posts a
+        financing out entry (category staff_advance) and the payment that hands the cash over, so the
+        person's current account owes the business the amount. An advance is never staff cost. The caller
+        also needs finance.entries.write, and finance.payments.record on the account's site within the
+        amount limit (the same limit a payment has). Advance limits are not checked here.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [party_id, amount_minor_units, money_account_id, method]
+              properties:
+                party_id: { type: string, format: uuid, description: A party linked to a People employee }
+                amount_minor_units: { type: string, description: Rial minor units, a positive whole Toman (a multiple of ten) }
+                money_account_id: { type: string, format: uuid }
+                method: { type: string, description: A closed payment method such as cash or bank_transfer }
+                paid_at: { type: [string, "null"], format: date-time, description: When the cash was handed over; now when omitted }
+                note: { type: [string, "null"], maxLength: 500 }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "201":
+          description: The recorded advance.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PeopleAdvance" }
+        "400": { $ref: "#/components/responses/ApiError", description: "Codes: invalid_amount (not a positive whole Toman), invalid_people_record (the party is not a staff member), invalid_body, invalid_id, invalid_date, account_unavailable" }
+        "403": { $ref: "#/components/responses/ApiError", description: "The caller lacks people.manage, people.payroll.read, finance.entries.write, or finance.payments.record on the account's site" }
+        "404": { $ref: "#/components/responses/ApiError", description: The money account was not found }
+        "409": { $ref: "#/components/responses/ApiError", description: "No active staff advance category with nature financing (conflict), or a period that is closed (period_closed)" }
+  /api/v1/people/payslips/{id}/advance-settlement:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    put:
+      operationId: setPeoplePayslipAdvanceSettlement
+      summary: Set how much of an advance a draft payslip settles on pay (requires people.manage and people.payroll.read)
+      description: |
+        Sets the part of a party's advance that this draft payslip settles when it is paid. The amount is
+        a whole Toman below the net pay, and no more than the party owes on its current account now (it is
+        checked again when the payslip is paid). Zero removes the settlement. Only a draft changes; the
+        payslip's document amounts stay as generated. The caller also needs finance.entries.write.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [version, amount_minor_units]
+              properties:
+                version: { type: integer, format: int64, minimum: 1, description: The version last read }
+                amount_minor_units: { type: string, description: Rial minor units; zero removes the settlement }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: The draft payslip with its advance settlement.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PayslipAdvanceSettlement" }
+        "400": { $ref: "#/components/responses/ApiError", description: "Codes: invalid_amount (negative, not whole Toman, or not below the net pay), invalid_body" }
+        "403": { $ref: "#/components/responses/ApiError", description: "The caller lacks people.manage, people.payroll.read or finance.entries.write" }
+        "404": { $ref: "#/components/responses/ApiError", description: Payslip not found (payslip_not_found) }
+        "409": { $ref: "#/components/responses/ApiError", description: "The payslip is not a draft (payslip_not_draft), the amount is more than the party owes (conflict), or the version changed (version_conflict, current_version)" }
   /api/v1/branding:
     get:
       operationId: getBranding
@@ -7010,6 +7079,23 @@ components:
                 money_account_id: { type: [string, "null"], format: uuid }
                 paid_at: { type: [string, "null"], format: date-time }
                 behind: { type: boolean, description: The payslip changed after its entry was posted }
+    PayslipAdvanceSettlement:
+      allOf:
+        - { $ref: "#/components/schemas/PayslipDetail" }
+        - type: object
+          required: [advance_settlement_minor_units]
+          properties:
+            advance_settlement_minor_units: { type: string, description: The advance the payslip settles on pay, in Rial minor units ("0" when none) }
+    PeopleAdvance:
+      type: object
+      required: [entry_id, payment_id, party_id, amount_minor_units, money_account_id, paid_at]
+      properties:
+        entry_id: { type: string, format: uuid, description: The financing out entry (category staff_advance) }
+        payment_id: { type: string, format: uuid }
+        party_id: { type: string, format: uuid }
+        amount_minor_units: { type: string }
+        money_account_id: { type: string, format: uuid }
+        paid_at: { type: string, format: date-time }
     PayslipGeneration:
       type: object
       required: [period, created, refreshed, unchanged, locked, inactive, unlinked, invalid, stale_drafts]

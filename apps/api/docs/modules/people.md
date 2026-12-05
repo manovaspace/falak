@@ -89,7 +89,7 @@ whole Toman makes that employee invalid for the run and is not drafted.
 | `PATCH /api/v1/people/payslips/{id}` `{version, note}` | `people.manage` | Changes the note of a draft only (`409 payslip_not_draft` otherwise). |
 | `POST /api/v1/people/payslips/{id}/approve` `{version}` | `people.manage` | Draft to approved. |
 | `POST /api/v1/people/payslips/{id}/void` `{version, reason}` | `people.manage` | Draft or approved to void; a reason is required. Paid and void payslips refuse (`payslip_not_voidable`). |
-| `POST /api/v1/people/payslips/{id}/pay` `{version, money_account_id, method}` | `people.manage` + `finance.payments.record` on the account's site | Approved to paid: records the net from the money account against the payslip's entry. |
+| `POST /api/v1/people/payslips/{id}/pay` `{version, money_account_id, method}` | `people.manage` + `finance.payments.record` on the account's site | Approved to paid: records the net (less any advance settlement, which is not paid in cash) from the money account against the payslip's entry. |
 | `POST /api/v1/people/payslips/{id}/payment/void` `{version, reason}` | `people.manage` + `finance.payments.void` on the account's site | Paid to approved: voids the payment through the finance void rules (refund event, reconciliation self-close) and clears the pay fields. The salary entry stays posted, so the payslip can be paid again or voided. Without a paid payslip: `payslip_not_paid`; a voided payment: `payment_already_voided`; a closed period: `period_closed`. A caller without `people.payroll.read` gets the payslip's id, period, status and version only. |
 
 A caller without `people.payroll.read` is refused (403) on every payslip read, so it never
@@ -108,7 +108,7 @@ Generation (one transaction, the document row locked first):
   voids it.
 
 Revisions use the shared Recorder: `created`, `updated`, `approved`, `paid`, `payment_voided`, `voided` (the void and
-the payment reversal carry their reason in `details`; the reversal also carries the voided payment's id). Hourly pay (#545) and advances (#546) are later slices.
+the payment reversal carry their reason in `details`; the reversal also carries the voided payment's id). Hourly pay (#545) is in the work-logs section below; advances (#546) are in the section after it.
 
 ## Work logs (hourly and daily pay)
 
@@ -141,6 +141,39 @@ Payslip generation (`GeneratePayslips`) prices the period's logs with `Calculate
 one `work` line per engagement (code `hourly:<engagement id>` or `daily:<engagement id>`). The work
 total adds to gross and net pay. A log that cannot be priced (no rate in effect, out of the
 engagement dates) stops generation with `409 conflict`, so no party is paid short.
+
+## Staff advances
+
+An advance is money the business gives a staff member before pay (money design sections 3 and 7).
+It is posted through the finance ledger, never written by People:
+
+- **Recording** (`POST /api/v1/people/advances`) posts a financing `out` entry (category
+  `staff_advance`, nature `financing`) and the payment that hands the cash over, from a money
+  account, allocated to it. The party's current account then owes the business the amount. The
+  party must be linked to a People employee. The caller needs `people.manage`,
+  `people.payroll.read`, `finance.entries.write` and `finance.payments.record` on the account's
+  site, and the amount limit of the account applies (the same check a payment makes). An advance
+  is never staff cost, because its nature is `financing`.
+- **Settlement on a payslip** (`PUT /api/v1/people/payslips/{id}/advance-settlement`). A draft
+  payslip carries the part of the party's advance it repays, in whole Toman, below its net pay and
+  no more than the current account owes now. Zero removes it. Regenerating the draft keeps it,
+  because the settlement is stored apart from the document lines, and the payslip's amounts and
+  `behind` flag do not change.
+- **Pay.** Paying the payslip pays the net less the settlement in cash. In the same transaction the
+  settlement posts a financing `in` entry (the repayment) with a non-cash payment (no money account),
+  and a non-cash payment against the salary entry for the same amount. The current account falls by
+  the settled amount; the salary entry does not keep owing it. The open balance is read under a
+  per-party lock, so two payslips cannot settle the same advance.
+- **Payment reversal** (`POST /api/v1/people/payslips/{id}/payment/void`) also voids the repayment
+  and the offset payments and the repayment entry. The settlement stays on the approved payslip, so a
+  new pay settles it again.
+
+Storage: `people.payslip_advance_settlements` (migration `00102`), one row per payslip with the
+amount and, once paid, the ids of the repayment entry and its two payments. A settlement change is
+recorded in the payslip revisions as `advance_set`.
+
+Not built: advance limits, loans with schedules or interest, and voiding an advance from People (the
+finance routes void it like any financing entry, and refuse while a repayment is allocated).
 
 ## Linking to accounts
 
