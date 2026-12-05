@@ -340,8 +340,6 @@ export const messages = {
     expenseFileType: "فقط عکس JPEG یا PNG و فایل PDF قبوله؛ بقیه ونه.",
     expenseAttached:
       "تصویر فاکتور با موفقیت دریافت شد. برای بزرگ‌نمایی روی عکس کلیک کنید.",
-    expenseOcrNotice:
-      "در نسخه آینده، موتور هوشمند به‌صورت خودکار اطلاعات، اقلام و مبالغ فاکتور را از این تصویر بازخوانی و پر خواهد کرد.",
     expenseCategoryHint: "دسته‌بندی متناسب با هزینه این خرید را انتخاب نمایید:",
     setDetails: "مقدار و مقصد",
     setUsage: "مقدار و دلیل",
@@ -1987,8 +1985,6 @@ export const messages = {
     expenseFileType: "Only JPEG, PNG or PDF files are accepted.",
     expenseAttached:
       "Expense photo attached successfully. Tap photo to inspect details.",
-    expenseOcrNotice:
-      "In an upcoming release, intelligent OCR will automatically extract totals, items, and metadata directly from this expense image.",
     expenseCategoryHint: "Select the category that best matches this expense:",
     setDetails: "Details",
     setUsage: "Quantity & reason",
