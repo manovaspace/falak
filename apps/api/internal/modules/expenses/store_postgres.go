@@ -210,22 +210,24 @@ func (s *PostgresStore) lockedCategoryIDs(ctx context.Context, orgID uuid.UUID, 
 }
 
 func (s *PostgresStore) isAccountInUseTx(ctx context.Context, tx *sql.Tx, orgID, accountID uuid.UUID) (bool, error) {
-	var inExpenses bool
-	if err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM expenses.expenses WHERE org_id=$1 AND (account_id=$2 OR to_money_account_id=$2))`, orgID, accountID).Scan(&inExpenses); err != nil {
+	queries := sqlcgen.New(tx)
+	account := uuid.NullUUID{UUID: accountID, Valid: true}
+	inExpenses, err := queries.MoneyAccountUsedByExpenses(ctx, sqlcgen.MoneyAccountUsedByExpensesParams{OrgID: orgID, AccountID: account})
+	if err != nil {
 		return false, err
 	}
 	if inExpenses {
 		return true, nil
 	}
-	var inPayments bool
-	if err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM expenses.payments WHERE org_id=$1 AND money_account_id=$2)`, orgID, accountID).Scan(&inPayments); err != nil {
+	inPayments, err := queries.MoneyAccountUsedByPayments(ctx, sqlcgen.MoneyAccountUsedByPaymentsParams{OrgID: orgID, MoneyAccountID: account})
+	if err != nil {
 		return false, err
 	}
 	if inPayments {
 		return true, nil
 	}
-	var inCheques bool
-	if err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM expenses.cheques WHERE org_id=$1 AND money_account_id=$2)`, orgID, accountID).Scan(&inCheques); err != nil {
+	inCheques, err := queries.MoneyAccountUsedByCheques(ctx, sqlcgen.MoneyAccountUsedByChequesParams{OrgID: orgID, MoneyAccountID: account})
+	if err != nil {
 		return false, err
 	}
 	if inCheques {
