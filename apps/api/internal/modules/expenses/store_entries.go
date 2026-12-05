@@ -409,56 +409,11 @@ func (s *PostgresStore) UpdateEntry(ctx context.Context, update EntryUpdate) err
 	if err != nil {
 		return err
 	}
-	args := []any{update.ID, update.Title, update.EnteredAmount, update.AmountMinorUnits, nullString(update.Quantity), nullString(update.QuantityUnit), nullString(update.Notes), update.OccurredAt.UTC()}
-	sets := []string{
-		"title=$2", "entered_amount=$3", "amount_minor_units=$4",
-		"quantity=$5", "quantity_unit=$6", "notes=$7", "purchase_at=$8",
+	params, err := entryUpdateFields(orgID, update)
+	if err != nil {
+		return err
 	}
-	addSet := func(col string, val any) {
-		args = append(args, val)
-		sets = append(sets, fmt.Sprintf("%s=$%d", col, len(args)))
-	}
-	if !update.IsTransfer && update.CategoryID != nil {
-		addSet("category_id", *update.CategoryID)
-	}
-	if update.SetPeriodFrom {
-		addSet("period_from", nullTime(update.PeriodFrom))
-	}
-	if update.SetPeriodTo {
-		addSet("period_to", nullTime(update.PeriodTo))
-	}
-	if update.SetDueOn {
-		addSet("due_on", nullTime(update.DueOn))
-	}
-	if update.SetAccount {
-		addSet("account_id", optionalUUIDArg(update.AccountID))
-	}
-	if update.SetToAccount {
-		addSet("to_money_account_id", optionalUUIDArg(update.ToMoneyAccountID))
-	}
-	if update.SetProviderID {
-		addSet("provider_id", optionalUUIDArg(update.ProviderID))
-	}
-	if update.SetCounterparty {
-		addSet("counterparty_party_id", optionalUUIDArg(update.CounterpartyPartyID))
-	}
-	if update.SetPerson {
-		addSet("person_party_id", optionalUUIDArg(update.PersonPartyID))
-	}
-	if update.SetSiteID {
-		addSet("site_id", optionalUUIDArg(update.SiteID))
-	}
-	if update.SetExtras {
-		extras, err := encodeExpenseExtras(update.Extras)
-		if err != nil {
-			return err
-		}
-		addSet("extras", extras)
-	}
-	args = append(args, orgID)
-	orgPos := len(args)
-	updateSQL := fmt.Sprintf("UPDATE expenses.expenses SET %s,updated_at=now() WHERE id=$1 AND org_id=$%d", strings.Join(sets, ","), orgPos)
-	if _, err := tx.ExecContext(ctx, updateSQL, args...); err != nil {
+	if err := sqlcgen.New(tx).UpdateEntryFields(ctx, params); err != nil {
 		return err
 	}
 	queries := sqlcgen.New(tx)
@@ -541,6 +496,54 @@ func (s *PostgresStore) UpdateEntry(ctx context.Context, update EntryUpdate) err
 	s.ReconcileBillLinesAfterCommit(ctx, orgID, update.ID, nil, nil, update.Actor)
 	s.dismissRemovedBillLinesAfterCommit(ctx, orgID, droppedLines, update.Actor)
 	return nil
+}
+
+// entryUpdateFields maps an entry edit onto the UpdateEntryFields parameters. A
+// set flag false keeps the stored value; a set flag with a nil value clears it.
+// A category is written only for a non-transfer edit that sends one.
+func entryUpdateFields(orgID uuid.UUID, update EntryUpdate) (sqlcgen.UpdateEntryFieldsParams, error) {
+	params := sqlcgen.UpdateEntryFieldsParams{
+		OrgID:               orgID,
+		ID:                  update.ID,
+		Title:               nullString(update.Title),
+		EnteredAmount:       update.EnteredAmount,
+		AmountMinorUnits:    update.AmountMinorUnits,
+		Quantity:            nullString(update.Quantity),
+		QuantityUnit:        nullString(update.QuantityUnit),
+		Notes:               nullString(update.Notes),
+		PurchaseAt:          update.OccurredAt.UTC(),
+		SetPeriodFrom:       update.SetPeriodFrom,
+		PeriodFrom:          nullTime(update.PeriodFrom),
+		SetPeriodTo:         update.SetPeriodTo,
+		PeriodTo:            nullTime(update.PeriodTo),
+		SetDueOn:            update.SetDueOn,
+		DueOn:               nullTime(update.DueOn),
+		SetAccount:          update.SetAccount,
+		AccountID:           nullUUIDFromPtr(update.AccountID),
+		SetToAccount:        update.SetToAccount,
+		ToMoneyAccountID:    nullUUIDFromPtr(update.ToMoneyAccountID),
+		SetProviderID:       update.SetProviderID,
+		ProviderID:          nullUUIDFromPtr(update.ProviderID),
+		SetCounterparty:     update.SetCounterparty,
+		CounterpartyPartyID: nullUUIDFromPtr(update.CounterpartyPartyID),
+		SetPerson:           update.SetPerson,
+		PersonPartyID:       nullUUIDFromPtr(update.PersonPartyID),
+		SetSiteID:           update.SetSiteID,
+		SiteID:              nullUUIDFromPtr(update.SiteID),
+		SetExtras:           update.SetExtras,
+	}
+	if !update.IsTransfer && update.CategoryID != nil {
+		params.SetCategory = true
+		params.CategoryID = uuid.NullUUID{UUID: *update.CategoryID, Valid: true}
+	}
+	if update.SetExtras {
+		extras, err := encodeExpenseExtras(update.Extras)
+		if err != nil {
+			return params, err
+		}
+		params.Extras = extras
+	}
+	return params, nil
 }
 
 func (s *PostgresStore) VoidEntry(ctx context.Context, input VoidExpenseInput) error {

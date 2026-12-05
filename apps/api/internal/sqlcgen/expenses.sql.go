@@ -2544,6 +2544,103 @@ func (q *Queries) UpdateAttachmentFields(ctx context.Context, arg UpdateAttachme
 	return i, err
 }
 
+const updateEntryFields = `-- name: UpdateEntryFields :exec
+UPDATE expenses.expenses
+SET title = $1::text,
+  entered_amount = $2::numeric,
+  amount_minor_units = $3::numeric,
+  quantity = $4::numeric,
+  quantity_unit = $5::text,
+  notes = $6::text,
+  purchase_at = $7::timestamptz,
+  category_id = CASE WHEN $8::boolean THEN $9::uuid ELSE category_id END,
+  period_from = CASE WHEN $10::boolean THEN $11::date ELSE period_from END,
+  period_to = CASE WHEN $12::boolean THEN $13::date ELSE period_to END,
+  due_on = CASE WHEN $14::boolean THEN $15::date ELSE due_on END,
+  account_id = CASE WHEN $16::boolean THEN $17::uuid ELSE account_id END,
+  to_money_account_id = CASE WHEN $18::boolean THEN $19::uuid ELSE to_money_account_id END,
+  provider_id = CASE WHEN $20::boolean THEN $21::uuid ELSE provider_id END,
+  counterparty_party_id = CASE WHEN $22::boolean THEN $23::uuid ELSE counterparty_party_id END,
+  person_party_id = CASE WHEN $24::boolean THEN $25::uuid ELSE person_party_id END,
+  site_id = CASE WHEN $26::boolean THEN $27::uuid ELSE site_id END,
+  extras = CASE WHEN $28::boolean THEN $29::jsonb ELSE extras END,
+  updated_at = now()
+WHERE org_id = $30::uuid AND id = $31::uuid
+`
+
+type UpdateEntryFieldsParams struct {
+	Title               sql.NullString
+	EnteredAmount       string
+	AmountMinorUnits    string
+	Quantity            sql.NullString
+	QuantityUnit        sql.NullString
+	Notes               sql.NullString
+	PurchaseAt          time.Time
+	SetCategory         bool
+	CategoryID          uuid.NullUUID
+	SetPeriodFrom       bool
+	PeriodFrom          sql.NullTime
+	SetPeriodTo         bool
+	PeriodTo            sql.NullTime
+	SetDueOn            bool
+	DueOn               sql.NullTime
+	SetAccount          bool
+	AccountID           uuid.NullUUID
+	SetToAccount        bool
+	ToMoneyAccountID    uuid.NullUUID
+	SetProviderID       bool
+	ProviderID          uuid.NullUUID
+	SetCounterparty     bool
+	CounterpartyPartyID uuid.NullUUID
+	SetPerson           bool
+	PersonPartyID       uuid.NullUUID
+	SetSiteID           bool
+	SiteID              uuid.NullUUID
+	SetExtras           bool
+	Extras              json.RawMessage
+	OrgID               uuid.UUID
+	ID                  uuid.UUID
+}
+
+// The entry edit columns. Each set_* flag says whether the caller sent the field:
+// a false flag keeps the stored value, a true flag with a NULL narg clears it.
+func (q *Queries) UpdateEntryFields(ctx context.Context, arg UpdateEntryFieldsParams) error {
+	_, err := q.db.ExecContext(ctx, updateEntryFields,
+		arg.Title,
+		arg.EnteredAmount,
+		arg.AmountMinorUnits,
+		arg.Quantity,
+		arg.QuantityUnit,
+		arg.Notes,
+		arg.PurchaseAt,
+		arg.SetCategory,
+		arg.CategoryID,
+		arg.SetPeriodFrom,
+		arg.PeriodFrom,
+		arg.SetPeriodTo,
+		arg.PeriodTo,
+		arg.SetDueOn,
+		arg.DueOn,
+		arg.SetAccount,
+		arg.AccountID,
+		arg.SetToAccount,
+		arg.ToMoneyAccountID,
+		arg.SetProviderID,
+		arg.ProviderID,
+		arg.SetCounterparty,
+		arg.CounterpartyPartyID,
+		arg.SetPerson,
+		arg.PersonPartyID,
+		arg.SetSiteID,
+		arg.SiteID,
+		arg.SetExtras,
+		arg.Extras,
+		arg.OrgID,
+		arg.ID,
+	)
+	return err
+}
+
 const updateExpenseCategory = `-- name: UpdateExpenseCategory :one
 UPDATE expenses.expense_categories
 SET parent_id=$3, depth=$4, nature=$5, name_fa=$6, name_en=$7, standard_category_code=$8, field_toggles=$9, sort_order=$10, is_active=$11
