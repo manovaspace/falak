@@ -108,7 +108,7 @@ Generation (one transaction, the document row locked first):
   voids it.
 
 Revisions use the shared Recorder: `created`, `updated`, `approved`, `paid`, `payment_voided`, `voided` (the void and
-the payment reversal carry their reason in `details`; the reversal also carries the voided payment's id). Hourly pay (#545), advances (#546) and paying a payslip (#544) are later slices.
+the payment reversal carry their reason in `details`; the reversal also carries the voided payment's id). Hourly pay (#545) and advances (#546) are later slices.
 
 ## Linking to accounts
 
