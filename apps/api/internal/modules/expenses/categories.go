@@ -13,6 +13,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/manovaspace/falak/apps/api/internal/modules/identity"
 	"github.com/manovaspace/falak/apps/api/internal/platform/apierr"
+	"github.com/manovaspace/falak/apps/api/internal/sqlcgen"
 )
 
 // CategoryNature is the closed set of 10 financial natures (ADR-079, Money §3).
@@ -384,8 +385,9 @@ func EnsureRestaurantTemplateTx(ctx context.Context, tx *sql.Tx, orgID uuid.UUID
 	if orgID == uuid.Nil {
 		return errors.New("organization id is required")
 	}
-	var hasCategories bool
-	if err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM expenses.expense_categories WHERE org_id = $1)`, orgID).Scan(&hasCategories); err != nil {
+	queries := sqlcgen.New(tx)
+	hasCategories, err := queries.OrgHasExpenseCategories(ctx, orgID)
+	if err != nil {
 		return fmt.Errorf("check existing finance categories: %w", err)
 	}
 	if hasCategories {
@@ -411,12 +413,19 @@ func EnsureRestaurantTemplateTx(ctx context.Context, tx *sql.Tx, orgID uuid.UUID
 		if err != nil {
 			return fmt.Errorf("marshal toggles for %q: %w", item.Slug, err)
 		}
-		if _, err := tx.ExecContext(ctx, `
-			INSERT INTO expenses.expense_categories
-				(id, org_id, parent_id, depth, nature, slug, name_fa, name_en, standard_category_code, field_toggles, sort_order)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10::jsonb, $11)`,
-			id, orgID, parentID, item.Depth, string(item.Nature), item.Slug, item.NameFA, item.NameEN, stdCode, string(togglesJSON), item.SortOrder,
-		); err != nil {
+		if _, err := queries.InsertExpenseCategory(ctx, sqlcgen.InsertExpenseCategoryParams{
+			ID:                   id,
+			OrgID:                orgID,
+			ParentID:             parentID,
+			Depth:                int16(item.Depth),
+			Nature:               string(item.Nature),
+			Slug:                 item.Slug,
+			NameFa:               item.NameFA,
+			NameEn:               item.NameEN,
+			StandardCategoryCode: stdCode,
+			FieldToggles:         togglesJSON,
+			SortOrder:            int32(item.SortOrder),
+		}); err != nil {
 			return fmt.Errorf("insert template category %q: %w", item.Slug, err)
 		}
 	}

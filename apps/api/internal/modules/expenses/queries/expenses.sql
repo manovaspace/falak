@@ -253,6 +253,9 @@ SET name=$3,description=$4,phone=$5,is_active=$6,updated_at=now()
 WHERE org_id=$1 AND id=$2
 RETURNING id,name,description,phone,is_active,created_at,updated_at;
 
+-- name: OrgHasExpenseCategories :one
+SELECT EXISTS(SELECT 1 FROM expenses.expense_categories WHERE org_id = $1);
+
 -- name: InsertExpenseCategory :one
 INSERT INTO expenses.expense_categories (id, org_id, parent_id, depth, nature, slug, name_fa, name_en, standard_category_code, field_toggles, sort_order)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)

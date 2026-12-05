@@ -2172,6 +2172,17 @@ func (q *Queries) MaxExpenseCategorySortOrder(ctx context.Context, orgID uuid.UU
 	return column_1, err
 }
 
+const orgHasExpenseCategories = `-- name: OrgHasExpenseCategories :one
+SELECT EXISTS(SELECT 1 FROM expenses.expense_categories WHERE org_id = $1)
+`
+
+func (q *Queries) OrgHasExpenseCategories(ctx context.Context, orgID uuid.UUID) (bool, error) {
+	row := q.db.QueryRowContext(ctx, orgHasExpenseCategories, orgID)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
 const providerExpenseSummary = `-- name: ProviderExpenseSummary :one
 SELECT count(*)::bigint AS expense_count,
   COALESCE(SUM(r.entered_amount), 0)::text AS total_entered_amount,
