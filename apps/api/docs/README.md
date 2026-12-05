@@ -13,9 +13,22 @@ each other's tables.
 | `platform/storage` | Private S3-compatible object storage port/adapter | Expense rules or public object URLs |
 | `platform/migrations` | One ordered Goose stream and startup schema check | Demo data or server startup migration execution |
 | `modules/identity` | Verified Orbit subject, Falak role assignments, permission map and checks; the in-process client port other modules call | User authentication or Orbit user records |
-| `modules/inventory` | Existing inventory query and movement behavior; operator names through the identity client port | Expense tables or roles |
-| `modules/expenses` | Expense metadata, categories, files, and CSV export in schema `expenses`; display names through the identity client port | Inventory records, identity tables, or authentication tokens |
-| `modules/branding` | Tenant display name, palette, logo and icon in schema `branding`; images in private object storage | Module entitlements, inventory records, or authentication tokens |
+| `modules/entitlements` | Organization module subscriptions and plan limits (ADR-045) | Billing charges or Orbit org creation |
+| `modules/provisioning` | Product-side org admission after Orbit Auth creates the org (ADR-045 D11) | Auth accounts or role grants |
+| `modules/tenantentry` | Pre-sign-in tenant host → organization lookup and sign-in branding | Authenticated product APIs |
+| `modules/structure` | Sites and business-day cut-off settings (ADR-080) | Money movements or inventory stock |
+| `modules/parties` | Party directory and payment details (ADR-081) | Expense entries or payroll documents |
+| `modules/inventory` | Catalog, locations, stock thresholds, movement ledger, derived balances; item logos via `itemlogos` | Expense tables or roles |
+| `modules/expenses` | Finance schema `expenses`: categories, entries, payments, money accounts, cheques, guarantees, reconciliations, drafts, valuation, attachments, purchase hooks | Inventory tables, identity tables, or auth tokens |
+| `modules/discrepancies` | Cross-module mismatch records, tolerance, self-close and inbox API (ADR-084) | Source bill/receive/stock rows |
+| `modules/sales` | Sales entitlement: channels, payment-method mappings, per-site day closes | Finance ledger posts or inventory stock |
+| `modules/people` | Subscribed People module: payroll/KPI document and payslips | Finance tables (payslip money goes through expenses ports) |
+| `modules/assets` | Subscribed assets module: classes, tagged assets, counts, bill-line drafts, disposal proposals | Finance or inventory tables |
+| `modules/reports` | Profit/loss, cash and grouped totals from posted finance (and optional day closes) | Mutating finance or sales writes |
+| `modules/notifications` | Per-subject in-app notifications and member inbox API | Push/email delivery providers |
+| `modules/branding` | Tenant display name, palette, logo and icon in schema `branding` | Module entitlements or inventory records |
+
+Module details: [`docs/modules/`](modules/).
 
 ## Local lifecycle
 
