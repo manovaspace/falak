@@ -170,3 +170,60 @@ WHERE ch.org_id = sqlc.arg(org_id)
     NOT sqlc.arg(restrict_sites)::boolean
     OR COALESCE(ch.site_id, ma.site_id) = ANY(string_to_array(NULLIF(sqlc.arg(allowed_sites_csv)::text, ''), ',')::uuid[])
   );
+
+-- name: ListChequesForCalendarRange :many
+-- Calendar range: payment cheques due inside the requested window, excluding
+-- cancelled, returned and transferred cheques. Optional account and site filters
+-- are applied only when their flag is true; site restriction uses the cheque list
+-- rule (cheque site, falling back to the account site). The columns and order
+-- match ListPaymentCheques, so rows convert with chequeFromByIDRow.
+SELECT
+  ch.id,
+  ch.direction,
+  ch.purpose,
+  ch.sayad_id,
+  ch.serial,
+  ch.bank_code,
+  ch.branch,
+  ch.cheque_book_id,
+  ch.money_account_id,
+  COALESCE(NULLIF(btrim(ma.label),''), CASE WHEN NULLIF(btrim(ma.holder_name),'') IS NOT NULL AND NULLIF(btrim(ma.bank_name),'') IS NOT NULL THEN ma.holder_name||' — '||ma.bank_name END) AS money_account_label,
+  COALESCE(ch.site_id, ma.site_id) AS site_id,
+  ch.drawer_party_id,
+  ch.payee_party_id,
+  ch.amount_minor_units,
+  ch.currency,
+  ch.issue_date,
+  ch.due_date,
+  ch.sayad_registered_at,
+  ch.sayad_confirmed_at,
+  ch.status,
+  ch.status_at,
+  ch.replaces_cheque_id,
+  ch.bounce_reason,
+  ch.bounced_on,
+  ch.non_payment_certificate_attachment_id,
+  ch.follow_up_note,
+  ch.follow_up_on,
+  ch.bank_fee_entry_id,
+  ch.discrepancy_id,
+  ch.note,
+  ch.extras,
+  ch.version,
+  ch.created_by_subject,
+  ch.created_at,
+  ch.updated_at
+FROM expenses.cheques ch
+LEFT JOIN expenses.accounts ma ON ma.org_id = ch.org_id AND ma.id = ch.money_account_id
+WHERE ch.org_id = sqlc.arg(org_id)
+  AND ch.purpose = 'payment'
+  AND ch.status NOT IN ('cancelled', 'returned', 'transferred')
+  AND ch.due_date >= sqlc.arg(due_from)::text::date
+  AND ch.due_date <= sqlc.arg(due_to)::text::date
+  AND (NOT sqlc.arg(filter_money_account)::boolean OR ch.money_account_id = sqlc.arg(money_account_id)::uuid)
+  AND (NOT sqlc.arg(filter_site)::boolean OR COALESCE(ch.site_id, ma.site_id) = sqlc.arg(site_id)::uuid)
+  AND (
+    NOT sqlc.arg(restrict_sites)::boolean
+    OR COALESCE(ch.site_id, ma.site_id) = ANY(string_to_array(NULLIF(sqlc.arg(site_ids_csv)::text, ''), ',')::uuid[])
+  )
+ORDER BY ch.due_date ASC, ch.created_at ASC, ch.id ASC;

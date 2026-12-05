@@ -314,6 +314,183 @@ func (q *Queries) ListChequeEventRows(ctx context.Context, arg ListChequeEventRo
 	return items, nil
 }
 
+const listChequesForCalendarRange = `-- name: ListChequesForCalendarRange :many
+SELECT
+  ch.id,
+  ch.direction,
+  ch.purpose,
+  ch.sayad_id,
+  ch.serial,
+  ch.bank_code,
+  ch.branch,
+  ch.cheque_book_id,
+  ch.money_account_id,
+  COALESCE(NULLIF(btrim(ma.label),''), CASE WHEN NULLIF(btrim(ma.holder_name),'') IS NOT NULL AND NULLIF(btrim(ma.bank_name),'') IS NOT NULL THEN ma.holder_name||' — '||ma.bank_name END) AS money_account_label,
+  COALESCE(ch.site_id, ma.site_id) AS site_id,
+  ch.drawer_party_id,
+  ch.payee_party_id,
+  ch.amount_minor_units,
+  ch.currency,
+  ch.issue_date,
+  ch.due_date,
+  ch.sayad_registered_at,
+  ch.sayad_confirmed_at,
+  ch.status,
+  ch.status_at,
+  ch.replaces_cheque_id,
+  ch.bounce_reason,
+  ch.bounced_on,
+  ch.non_payment_certificate_attachment_id,
+  ch.follow_up_note,
+  ch.follow_up_on,
+  ch.bank_fee_entry_id,
+  ch.discrepancy_id,
+  ch.note,
+  ch.extras,
+  ch.version,
+  ch.created_by_subject,
+  ch.created_at,
+  ch.updated_at
+FROM expenses.cheques ch
+LEFT JOIN expenses.accounts ma ON ma.org_id = ch.org_id AND ma.id = ch.money_account_id
+WHERE ch.org_id = $1
+  AND ch.purpose = 'payment'
+  AND ch.status NOT IN ('cancelled', 'returned', 'transferred')
+  AND ch.due_date >= $2::text::date
+  AND ch.due_date <= $3::text::date
+  AND (NOT $4::boolean OR ch.money_account_id = $5::uuid)
+  AND (NOT $6::boolean OR COALESCE(ch.site_id, ma.site_id) = $7::uuid)
+  AND (
+    NOT $8::boolean
+    OR COALESCE(ch.site_id, ma.site_id) = ANY(string_to_array(NULLIF($9::text, ''), ',')::uuid[])
+  )
+ORDER BY ch.due_date ASC, ch.created_at ASC, ch.id ASC
+`
+
+type ListChequesForCalendarRangeParams struct {
+	OrgID              uuid.UUID
+	DueFrom            string
+	DueTo              string
+	FilterMoneyAccount bool
+	MoneyAccountID     uuid.UUID
+	FilterSite         bool
+	SiteID             uuid.UUID
+	RestrictSites      bool
+	SiteIdsCsv         string
+}
+
+type ListChequesForCalendarRangeRow struct {
+	ID                                uuid.UUID
+	Direction                         string
+	Purpose                           string
+	SayadID                           sql.NullString
+	Serial                            string
+	BankCode                          string
+	Branch                            sql.NullString
+	ChequeBookID                      uuid.NullUUID
+	MoneyAccountID                    uuid.NullUUID
+	MoneyAccountLabel                 interface{}
+	SiteID                            uuid.NullUUID
+	DrawerPartyID                     uuid.NullUUID
+	PayeePartyID                      uuid.NullUUID
+	AmountMinorUnits                  int64
+	Currency                          string
+	IssueDate                         time.Time
+	DueDate                           time.Time
+	SayadRegisteredAt                 sql.NullTime
+	SayadConfirmedAt                  sql.NullTime
+	Status                            string
+	StatusAt                          time.Time
+	ReplacesChequeID                  uuid.NullUUID
+	BounceReason                      sql.NullString
+	BouncedOn                         sql.NullTime
+	NonPaymentCertificateAttachmentID uuid.NullUUID
+	FollowUpNote                      sql.NullString
+	FollowUpOn                        sql.NullTime
+	BankFeeEntryID                    uuid.NullUUID
+	DiscrepancyID                     uuid.NullUUID
+	Note                              sql.NullString
+	Extras                            json.RawMessage
+	Version                           int32
+	CreatedBySubject                  string
+	CreatedAt                         time.Time
+	UpdatedAt                         time.Time
+}
+
+// Calendar range: payment cheques due inside the requested window, excluding
+// cancelled, returned and transferred cheques. Optional account and site filters
+// are applied only when their flag is true; site restriction uses the cheque list
+// rule (cheque site, falling back to the account site). The columns and order
+// match ListPaymentCheques, so rows convert with chequeFromByIDRow.
+func (q *Queries) ListChequesForCalendarRange(ctx context.Context, arg ListChequesForCalendarRangeParams) ([]ListChequesForCalendarRangeRow, error) {
+	rows, err := q.db.QueryContext(ctx, listChequesForCalendarRange,
+		arg.OrgID,
+		arg.DueFrom,
+		arg.DueTo,
+		arg.FilterMoneyAccount,
+		arg.MoneyAccountID,
+		arg.FilterSite,
+		arg.SiteID,
+		arg.RestrictSites,
+		arg.SiteIdsCsv,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListChequesForCalendarRangeRow
+	for rows.Next() {
+		var i ListChequesForCalendarRangeRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Direction,
+			&i.Purpose,
+			&i.SayadID,
+			&i.Serial,
+			&i.BankCode,
+			&i.Branch,
+			&i.ChequeBookID,
+			&i.MoneyAccountID,
+			&i.MoneyAccountLabel,
+			&i.SiteID,
+			&i.DrawerPartyID,
+			&i.PayeePartyID,
+			&i.AmountMinorUnits,
+			&i.Currency,
+			&i.IssueDate,
+			&i.DueDate,
+			&i.SayadRegisteredAt,
+			&i.SayadConfirmedAt,
+			&i.Status,
+			&i.StatusAt,
+			&i.ReplacesChequeID,
+			&i.BounceReason,
+			&i.BouncedOn,
+			&i.NonPaymentCertificateAttachmentID,
+			&i.FollowUpNote,
+			&i.FollowUpOn,
+			&i.BankFeeEntryID,
+			&i.DiscrepancyID,
+			&i.Note,
+			&i.Extras,
+			&i.Version,
+			&i.CreatedBySubject,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listPriorDeliveredIssuedChequesForCalendar = `-- name: ListPriorDeliveredIssuedChequesForCalendar :many
 SELECT
   ch.direction,
