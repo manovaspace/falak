@@ -9,6 +9,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/manovaspace/falak/apps/api/internal/modules/identity"
 	"github.com/manovaspace/falak/apps/api/internal/platform/apierr"
+	"github.com/manovaspace/falak/apps/api/internal/sqlcgen"
 )
 
 // This file is the one place that decides which finance rows People owns. A
@@ -49,47 +50,39 @@ func (p payrollSourceIDs) hides(entryID, paymentID *uuid.UUID) bool {
 func (s *PostgresStore) loadPayrollSourceIDs(ctx context.Context, orgID uuid.UUID, entryIDs, paymentIDs []uuid.UUID) (payrollSourceIDs, error) {
 	out := payrollSourceIDs{entries: map[uuid.UUID]struct{}{}, payments: map[uuid.UUID]struct{}{}}
 	if len(entryIDs) > 0 {
-		rows, err := s.db.QueryContext(ctx, `SELECT e.id FROM expenses.expenses e
-			WHERE e.org_id = $1 AND `+sqlPayrollRowPredicate("e")+` AND e.id = ANY($2::uuid[])`, orgID, entryIDs)
+		ids, err := s.queries.ListPayrollEntryIDs(ctx, sqlcgen.ListPayrollEntryIDsParams{
+			OrgID: orgID, EntryIdsCsv: uuidListCSV(entryIDs),
+		})
 		if err != nil {
 			return out, err
 		}
-		if err := collectUUIDs(rows, out.entries); err != nil {
-			return out, err
+		for _, id := range ids {
+			out.entries[id] = struct{}{}
 		}
 	}
 	if len(paymentIDs) > 0 {
-		rows, err := s.db.QueryContext(ctx, `SELECT DISTINCT pa.payment_id
-			FROM expenses.payment_allocations pa
-			JOIN expenses.expenses e ON e.org_id = pa.org_id AND e.id = pa.entry_id
-			WHERE pa.org_id = $1 AND `+sqlPayrollRowPredicate("e")+` AND pa.payment_id = ANY($2::uuid[])`, orgID, paymentIDs)
+		ids, err := s.queries.ListPayrollPaymentIDs(ctx, sqlcgen.ListPayrollPaymentIDsParams{
+			OrgID: orgID, PaymentIdsCsv: uuidListCSV(paymentIDs),
+		})
 		if err != nil {
 			return out, err
 		}
-		if err := collectUUIDs(rows, out.payments); err != nil {
-			return out, err
+		for _, id := range ids {
+			out.payments[id] = struct{}{}
 		}
 	}
 	return out, nil
 }
 
-type uuidRows interface {
-	Next() bool
-	Scan(dest ...any) error
-	Err() error
-	Close() error
-}
-
-func collectUUIDs(rows uuidRows, into map[uuid.UUID]struct{}) error {
-	defer func() { _ = rows.Close() }()
-	for rows.Next() {
-		var id uuid.UUID
-		if err := rows.Scan(&id); err != nil {
-			return err
-		}
-		into[id] = struct{}{}
+func uuidListCSV(ids []uuid.UUID) string {
+	if len(ids) == 0 {
+		return ""
 	}
-	return rows.Err()
+	parts := make([]string, len(ids))
+	for i, id := range ids {
+		parts[i] = id.String()
+	}
+	return strings.Join(parts, ",")
 }
 
 // hideCurrentAccountPayroll removes payroll movements from a party's current account.
