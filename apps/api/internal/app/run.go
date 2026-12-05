@@ -388,6 +388,9 @@ func Run(mode Mode) error {
 	internalDescribers.Register("inventory", inventoryStore)
 	describerRegistry.Register("finance", expenseStore)
 	internalDescribers.Register("finance", expenseStore)
+	// Closed records from before #658 name bill lines as expenses/expense_line (#678).
+	describerRegistry.Register("expenses", expenses.NewLegacyLineDescriber(expenseStore))
+	internalDescribers.Register("expenses", expenses.NewLegacyLineDescriber(expenseStore))
 
 	// Purchase consumers: inventory applies finance.purchase.* and finance applies
 	// the inventory receive outcomes. Each runs where its module runs, on the bus

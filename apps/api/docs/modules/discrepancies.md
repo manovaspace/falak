@@ -109,7 +109,7 @@ Opening and closing use one judgement per source: `ReconcileSource` and `reconci
 
 ### Describer
 
-`expenses/describer.go` answers `finance/document_line` and `finance/document_line_price`. A caller with finance entry access gets the bill's path (`/expenses/<id>`) and the line's label. Other callers, unknown lines and non-out bills get a restricted summary. `inventory/receive_batch` is described by inventory (`internal/modules/inventory/store_describer.go`).
+`expenses/describer.go` answers `finance/document_line` and `finance/document_line_price`. A caller with finance entry access gets the bill's path (`/expenses/<id>`) and the line's label. Other callers, unknown lines and non-out bills get a restricted summary. `inventory/receive_batch` is described by inventory (`internal/modules/inventory/store_describer.go`). `expenses/expense_line`, the legacy closing ref of records closed before #658, is answered by `LegacyLineDescriber` (`expenses/describer_legacy.go`) as the bill line with the same id.
 
 ### Open choices
 
@@ -128,7 +128,7 @@ Opening and closing use one judgement per source: `ReconcileSource` and `reconci
 | Line replacement | A line keeps its id when the edit sends it, so its records stay on it. A stored line the edit drops has its open quantity and price records dismissed after the commit, with the reason `bill line removed from the bill`. | `replaceExpenseLinesTracked` and `dismissRemovedBillLinesAfterCommit` (`expenses/store_postgres.go`, `expenses/discrepancy_reconcile.go`) |
 | Payslip void | Releases receipts without an immediate judgement; the daily sweep judges them. Tracked in [#677](https://github.com/manovaspace/falak/issues/677) | `VoidEntryTx` (`expenses/payslip_finance.go`) |
 | Receive visibility | A caller with `discrepancies.read` or `finance.entries.read` but no inventory receive access gets the label, status and path of a `receive_batch`, only when one of those grants covers every site the receive touched. Other callers get the restricted summary. [#679](https://github.com/manovaspace/falak/issues/679) | `inventory/store_describer.go` |
-| Legacy refs | Unbilled records closed before #658 may name `expenses/expense_line`, which the inbox shows as restricted. Tracked in [#678](https://github.com/manovaspace/falak/issues/678) | `describer.go` |
+| Legacy refs | Unbilled records closed before #658 name `expenses/expense_line` with the bill line id. The describer maps it to `finance/document_line` with the same id, so the same grant decides it and the ref is not backfilled. Other `expenses` refs stay restricted. [#678](https://github.com/manovaspace/falak/issues/678) | `LegacyLineDescriber` (`expenses/describer_legacy.go`), registered in `run.go` |
 
 ### Known gaps
 
