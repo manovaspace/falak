@@ -3,30 +3,32 @@ package expenses
 import (
 	"context"
 	"database/sql"
+	"fmt"
 
 	"github.com/google/uuid"
 	"github.com/manovaspace/falak/apps/api/internal/platform/planlimits"
+	"github.com/manovaspace/falak/apps/api/internal/sqlcgen"
 	"github.com/manovaspace/orbit-auth/tenancy"
 )
 
 // ExpensesThisMonthUsage counts the posted expenses the organization posted in the
 // current calendar month, in UTC. Drafts are excluded until posted.
 func ExpensesThisMonthUsage(ctx context.Context, q planlimits.Querier, org uuid.UUID) (int64, error) {
-	var count int64
-	if err := q.QueryRowContext(ctx, `SELECT COUNT(*) FROM expenses.expenses WHERE org_id=$1 AND record_status='posted' AND COALESCE(posted_at, created_at) >= date_trunc('month', now() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC'`, org).Scan(&count); err != nil {
-		return 0, err
+	dbtx, ok := q.(sqlcgen.DBTX)
+	if !ok {
+		return 0, fmt.Errorf("planlimits querier does not support sqlc")
 	}
-	return count, nil
+	return sqlcgen.New(dbtx).CountPostedExpensesThisMonthUTC(ctx, org)
 }
 
 // StorageBytesUsage sums the bytes of the organization's stored attachments
 // (including soft-removed rows on posted entries whose objects are kept).
 func StorageBytesUsage(ctx context.Context, q planlimits.Querier, org uuid.UUID) (int64, error) {
-	var bytes int64
-	if err := q.QueryRowContext(ctx, `SELECT COALESCE(SUM(size_bytes), 0)::bigint FROM expenses.attachments WHERE org_id=$1`, org).Scan(&bytes); err != nil {
-		return 0, err
+	dbtx, ok := q.(sqlcgen.DBTX)
+	if !ok {
+		return 0, fmt.Errorf("planlimits querier does not support sqlc")
 	}
-	return bytes, nil
+	return sqlcgen.New(dbtx).SumAttachmentBytes(ctx, org)
 }
 
 // admitExpenseTx refuses an expense the plan has no room for: one more expense
