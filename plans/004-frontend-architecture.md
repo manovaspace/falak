@@ -1,0 +1,245 @@
+# Plan 004: A clean, solid frontend (web and console)
+
+## Status
+
+- **Priority**: P1
+- **Effort**: XL (eight waves, about 30 slices)
+- **Risk**: MED. Most waves are refactors that must not change what users see. Every slice is gated by `ui:gallery`.
+- **Depends on**: kit work in `manovaspace/design-system` (wave 5) and an owner visual audit (wave 0).
+- **Category**: architecture
+- **Tracking**: epic [#876](https://github.com/manovaspace/falak/issues/876); wave issues #877–#883; kit work #884
+- **Planned at**: commit `abb20c75`, 2026-12-05
+
+## Why this matters
+
+The UI rules (`docs/ui/rules.md`, `docs/ui/decisions.md`) are good, and the gates pass. They pass because the debt is allowlisted, not because the code is clean. The owner sees visual defects in the live UI. They come from the same root causes: three styling systems fight each other, product code restyles kit components 909 times, and large files mix data, state, copy and layout. New features copy the patterns they find, so the debt grows with every module (money M2–M9 is next).
+
+## Current state (measured at `abb20c75`)
+
+All numbers are from `apps/web/src` unless stated. Tests: 1,744 pass across 203 files. `bun run check:ui` passes.
+
+### Styling
+
+| Finding | Evidence |
+|---|---|
+| Three styling systems overlap: kit components and tokens, Tailwind utilities, and hand-written BEM classes | `app/globals.css` is 2,380 lines with 172 global classes (`.app-shell`, `.topbar`, `.action-card--*`, `.period-picker__*`, …) |
+| About a third of the global classes are dead | 57 of 172 classes have no reference in any source file (`period-picker*`, `topbar*`, `dialog__*`, `sheet__*`, `user-detail*`, `transaction-line*`, …) |
+| Product code restyles kit components | 909 `kit-look-override` violations allowlisted in `scripts/check-ui.allow.mjs` (falak#438). Top files: `loading/Skeletons.tsx` 71, `ActivityPage.tsx` 68, `app/privacy/page.tsx` 55, `settings/RolesPage.tsx` 49, `settings/AuditPage.tsx` 42, `inventory/ItemList.tsx` 39 |
+| Raw HTML elements where a kit component should be | 19 `raw-element` allowances, most waiting on design-system#136 (interactive table row) |
+| Global resets fight the kit | `@layer base` sets `svg { width: 1.35rem; height: 1.35rem }`, `button { border: 0 }` and a custom focus ring on every `button`, `input`, `select` (`globals.css` ~140–195) |
+| Specificity hacks | `:root:root { --input }` and `.dark.dark { … }` exist only to win against the token stylesheet's load order |
+| Product aliases duplicate the kit's semantic tokens | `--ink`, `--paper`, `--surface`, `--line`, `--brand` re-name `--foreground`, `--background`, `--card`, `--border`, `--primary` |
+| Duplicate and raw values | `@theme inline` declares `--color-status-success`, `--color-success-ink`, `--color-status-warning` twice; `.dark` hard-codes `--faint: #8a9096`, `--line-strong: #3a3a3a`, `--danger-ink: #fca5a5`; 35 hex values in `globals.css` |
+| Arbitrary values in class names | `[--page-gutter:0px]`, `[--ui-row-gutter:0.5rem]`, `[&>button:not(:only-child):last-child]`, `[75vh]`, … |
+
+### Separation of concerns
+
+| Finding | Evidence |
+|---|---|
+| No feature boundaries | `components/` has 109 top-level files (pages, sheets, primitives, wizards mixed); `lib/` has 142 files flat, from `format.ts` to `expense-lightbox.ts`; `modules/` holds only navigation manifests |
+| Dependencies point the wrong way | `lib/operations.ts` imports `IconName` from `components/Icon`; `lib/data/money-accounts.ts` imports from `components/finance/party-list-url` |
+| The data layer mixes transport, cache and React | 7 `lib/data/*.ts` files import React or `@manovaspace/ui`; 10 components call `useQuery` directly (`CatalogDetailPanel`, `CategoryDetailContent`, `SignInMethods`, …) |
+| Query keys are ad hoc | Some modules have factories (`inventoryKeys`, `EXPENSE_CATEGORIES_QUERY_KEY`), others use string literals (`["finance-accounts"]`, `["expenses"]`), so invalidation is guesswork |
+| The API client is hand-written beside a generated one | `packages/core/src/api/client.ts` is 1,588 lines over `generated/types.gen.ts`; the generated `sdk.gen.ts` is unused because its global client once sent requests without a token (plans/README.md, 2026-11-14) |
+| Forms are hand-rolled | `react-hook-form`, `@hookform/resolvers` and `zod` are dependencies with **zero** `useForm` calls. Forms are `useState` piles: `ExpenseWizard.tsx` 17, `RecordFinancePaymentSheet.tsx` 14, `InvitePage.tsx` 14, `PartyDetailSheet.tsx` 12 |
+| Monolith files | `lib/i18n.tsx` 3,402 lines; `wizards/ExpenseWizard.tsx` 1,668; `lib/data/expenses.ts` 1,151; `auth/InvitePage.tsx` 1,076; `parties/PartyDetailSheet.tsx` 1,038; `lib/data/expense-categories.ts` 957 |
+| Wrappers re-implement kit behaviour | `components/Sheet.tsx` keeps its own focus trap (`FOCUSABLE_SELECTOR`); `components/ui.tsx` re-exports `TextField`, `IconButton`, `PageTitle`, `ToneBadge` with product looks |
+| Fat route files | `app/(ops)/people/staff/[id]/page.tsx` 476 lines, `people/staff/page.tsx` 400, `people/kpi/page.tsx` 182; most other routes are 5–30 lines |
+| Everything is a client component | 28 of 37 `page.tsx` files and `app/(ops)/layout.tsx` start with `"use client"` |
+| Copy leaks | `components/OpenWorkspaceForm.tsx:28,54` hard-codes Persian, exempted in `lib/no-hardcoded-persian.test.ts:38` |
+
+### Tests and docs
+
+| Finding | Evidence |
+|---|---|
+| Tests read source text instead of running code | 92 of 203 test files call `readFileSync` and assert on strings (for example `components/row-labels.test.ts` checks that a file does not contain ``aria-label={` ``). 9 files render a component. Renaming a variable breaks them; a real regression with different spelling passes them |
+| Architecture doc is stale | `docs/FRONTEND_ARCHITECTURE.md` says the web app "is being redesigned", names `lib/data/receipts.ts` (deleted), and prescribes `text-[11px]`, `min-h-[64px]`, `h-[52px]`, which `check:ui` now forbids |
+
+### Console (`apps/console`)
+
+Smaller (8,564 lines) and cleaner, but it repeats the web app's patterns: its own `lib/i18n.tsx` (573 lines), its own `tokens.generated.ts`, and 500+ line detail views (`UserDetail.tsx` 576, `TenantDetailView.tsx` 530).
+
+## Target
+
+1. **One styling path.** Tokens (`@manovaspace/tokens`) → kit components (`@manovaspace/ui`) → Tailwind **layout** utilities in product code. No product BEM classes, no look overrides, no specificity hacks. `globals.css` under 150 lines: imports, `@source`, product-only tokens, and nothing else.
+2. **Feature folders with one-way dependencies.**
+
+   ```text
+   apps/web/src/
+   ├── app/                     # routes only: params, metadata, render one feature screen (≤ 40 lines)
+   ├── features/
+   │   ├── inventory/
+   │   │   ├── api/             # query keys, fetchers (no React), hooks (useQuery/useMutation)
+   │   │   ├── model/           # pure types, mappers, rules, URL state; unit-tested
+   │   │   ├── components/      # screens, sheets, rows; one exported component per file
+   │   │   ├── copy/            # fa.ts, en.ts for this feature
+   │   │   └── index.ts         # the only import surface for other features and app/
+   │   ├── finance/ people/ org/ auth/ me/
+   ├── shell/                   # AppShell, navigation, module registry
+   └── shared/
+       ├── ui/                  # thin product compositions of kit components (no looks)
+       ├── api/                 # client instance, error mapping, query client
+       ├── i18n/ format/ dates/ hooks/
+   ```
+
+   Allowed imports: `app → features, shell, shared`; `features/X → shared, features/Y/index.ts`; `shell → shared, features/*/index.ts`; `shared → nothing product`. `model/` never imports React.
+3. **Data access in one place.** Components never import `@tanstack/react-query` or the API client. Each feature exports hooks from `api/`, built on one key factory per feature, and returns view models from `model/` mappers.
+4. **Forms on `react-hook-form` + `zod`.** One schema per form, shared field components from the kit, server errors mapped to fields through one helper.
+5. **Small units.** Components ≤ 300 lines, hooks ≤ 150, one exported component per file. Wizards are a reducer or state machine plus one component per step.
+6. **Behaviour tests.** Structural rules live in lint (`check:ui`, Biome rules); behaviour is tested by rendering. Source-text tests are gone.
+7. **Docs match code.** `FRONTEND_ARCHITECTURE.md` describes the target and is updated in the same PR as any structural change.
+
+### Metrics (tracked in this file after each wave)
+
+| Metric | Now | Target |
+|---|---|---|
+| `kit-look-override` allowances | 909 | 0 (only kit-gap entries with an open design-system issue) |
+| `raw-element` allowances | 19 | ≤ 5, each with a kit issue |
+| `globals.css` lines / global classes | 2,380 / 172 | < 150 / 0 |
+| Files over 400 lines (non-test, non-generated) | 20+ | 0 (i18n catalogs exempt) |
+| Components calling `useQuery` directly | 10 | 0 |
+| `useForm` forms | 0 | every form with more than two fields |
+| Source-reading test files | 92 | 0 |
+| `lib → components` imports | 2 | 0, enforced by lint |
+
+## Waves
+
+Every slice is one issue, one branch, one PR (ADR-049, ADR-065), under about 400 changed lines where possible. Refactor slices must produce **zero** `ui:gallery` differences at 390, 768 and 1440; visual-fix slices attach before/after gallery shots.
+
+### Wave 0: Baseline and guardrails (blocks everything else)
+
+0.1 **Visual audit with the owner.** Run `bun run ui:gallery -- --storybook` on `main`, review every screen at 390/768/1440 with the owner, and record each defect (screen, width, what is wrong) in `docs/ui/visual-audit-2026-12.md`. Each defect gets an issue that names the wave that will fix it. This turns "some bad things" into a list we can close.
+
+0.2 **Boundary lint.** Add a `check:arch` step (a small script in `scripts/`, or Biome `noRestrictedImports` per folder) that fails on: `lib`/`shared` importing `components`/`features`; `model/` or fetchers importing React; components importing `@tanstack/react-query` or `@falak/core` API client; one feature importing another's internals. Start with an allowlist of today's violations (shrink-only, same mechanism as `check-ui.allow.mjs`). Wire it into `bun run check:ui` and the pre-push hook.
+
+0.3 **Size budget.** Add a `max-lines` check (400 for `.tsx`/`.ts`, catalogs and generated files exempt) with a shrink-only allowlist.
+
+0.4 **Fix the two inverted imports now**: move `IconName` to `shared/ui/icon-names.ts` and `PartyStatusFilter` to the finance model.
+
+0.5 **Rewrite `docs/FRONTEND_ARCHITECTURE.md`** to describe the target layout, the import rules and the styling path, and mark what is not migrated yet. Remove the arbitrary-value examples. Every later slice that moves a path named in `AGENTS.md` (non-negotiables 3, 6, 7 name `components/Icon.tsx`, `lib/i18n.tsx`, `components/page/ListPage.tsx`; the finance boundary names `lib/data/expenses.ts`) or in `docs/ui/rules.md` updates those files in the same PR.
+
+### Wave 1: Styling foundation (low risk, high visual payoff)
+
+1.1 **Delete dead CSS.** Remove the 57 unreferenced classes. Verify each with a source search for both the literal and template forms (`action-card--${tone}` is used dynamically, so check prefixes too) before deleting.
+
+1.2 **Remove the fighting resets.** Delete the global `svg` size, `button` border/cursor and custom focus ring from `@layer base`; the kit sets these per component. Fix any icon that relied on the 1.35rem default by passing the kit `Icon` size. Gallery diff must show only intended changes.
+
+1.3 **Retire specificity hacks.** Move the 3:1 `--input` contrast (WCAG 1.4.11) into `public/brand.tokens.json` / the token generator so `tokens.css` emits it, or, if every product needs it, into `@manovaspace/tokens` (see wave 5). Then delete `:root:root` and `.dark.dark`. Put product CSS in an explicit `@layer` order instead of relying on import order.
+
+1.4 **One name per token.** Replace `--ink`, `--paper`, `--surface`, `--surface-soft`, `--line`, `--brand` with the kit names across code (codemod), delete the aliases, delete the duplicate `@theme inline` lines, and move `--faint`, `--line-strong`, `--danger-ink` into the token source with light and dark values. Target: zero hex in `globals.css`.
+
+1.5 **Migrate the live BEM classes** (`activity-row`, `action-card--*` tones, `sheet-option`, `item-avatar--*`, `page`, `page-title`, `app-content`, …) to kit components or Tailwind layout utilities, one component family per slice. The tone palettes (`action-card--blue|coral|gold|green|slate`) become one `tone` prop on a shared `ToneIcon` built from kit status/category tokens.
+
+### Wave 2: Kit look overrides (falak#438 burn-down)
+
+2.1 **Classify the 909 overrides.** A script groups them by class (`min-h-11`, `size-11`, `text-destructive`, `font-semibold`, `cursor-pointer`, padding, radius, …). Expect most to collapse into fewer than 15 patterns.
+
+2.2 **Per pattern, choose one fix**: delete it (the kit default is right), use an existing kit prop or variant, or open a design-system issue for the missing capability (wave 5) and keep a single allowance per file until it ships.
+
+2.3 **Burn down by file, worst first**: `loading/Skeletons.tsx` (replace with kit `Skeleton` primitives), `ActivityPage.tsx`, `app/privacy/page.tsx` (use the kit prose/typography component), `RolesPage.tsx`, `AuditPage.tsx`, `ItemList.tsx`, `CatalogEntryDialog.tsx`, `LocationList.tsx`, `AppShell.tsx`, `InvitePage.tsx`, `ListToolbar.tsx`. Each PR lowers the allowlist counts; the shrink-only rule keeps them from coming back.
+
+2.4 **Kill arbitrary-value hacks** (`[--page-gutter:0px]`, `[--ui-row-gutter:…]`, `[&>button…]`) by adding the matching kit props (`RowList inset={false}`, `ButtonGroup`, …).
+
+2.5 **Thin the wrappers.** `components/ui.tsx` and `components/Sheet.tsx` keep only product composition (copy, analytics, defaults). Focus trapping, sizes and looks come from the kit; delete `FOCUSABLE_SELECTOR` once the kit `Sheet` traps focus (wave 5).
+
+### Wave 3: Feature folders and data layer
+
+3.1 **Create the skeleton** (`features/`, `shell/`, `shared/`) and path aliases (`@/features/*`, `@/shared/*`) in `tsconfig.json`. Move `shared` candidates first (`format`, `format-date`, `numerals`, `errors`, `query-client`, `api`, `kit-locale`), with re-export shims at the old paths that the boundary lint flags as deprecated.
+
+3.2 **One feature per slice**, smallest first: `org` → `me` → `people` → `inventory` → `finance` (expenses, categories, accounts, providers, payments, parties). For each:
+- Move its `lib/data/*`, `lib/<feature>-*.ts`, and `components/<feature>/*` into `features/<feature>/{api,model,components}`.
+- Split each `lib/data` file into `api/keys.ts` (key factory), `api/fetchers.ts` (no React), `api/hooks.ts` (`useXxx`, `useXxxMutation` with invalidation through the key factory) and `model/mappers.ts`.
+- Move the direct `useQuery` calls out of components into the feature's hooks.
+- Make routes thin: `people/staff/[id]/page.tsx` (476 lines), `people/staff/page.tsx` (400), `people/kpi/page.tsx` (182), `people/payroll/page.tsx` (155) become ≤ 40-line routes that render a feature screen.
+- Delete the shims for that feature at the end of the slice.
+
+3.3 **Errors in one place.** One `shared/api/errors.ts` maps `OpsApiError` codes (`module_not_enabled`, `plan_limit_reached`, `forbidden`, …) to `InlineLoadError`/`SubscriptionNotice` props and to form field errors, replacing per-screen switches.
+
+3.4 **API client decision (owner/tech lead).** Option A, recommended: configure the generated hey-api client as an instance with the auth interceptor (`createClient({ fetch: authenticatedRequest })`), generate the SDK bound to that instance, and shrink `packages/core/src/api/client.ts` to the few calls that need custom handling. This removes about 1,500 hand-written lines and keeps the API and web in lockstep with `openapi.yaml`. Option B: keep the hand-written client and add a contract test that every `OpsApiClient` method matches an operation in `openapi.yaml`. The 2026-11-14 401 bug came from the global client, not from generation itself, so option A is safe if the global client is never imported (add it to the boundary lint).
+
+### Wave 4: Components, forms and copy
+
+4.1 **Adopt `react-hook-form` + `zod`.** Add `shared/forms/` with a `useZodForm` helper and kit-bound field components (`FormTextField`, `FormAmountField`, `FormDateField`, `FormPicker`) and one `applyServerErrors(form, error)` helper. Migrate forms smallest first to prove the pattern (`MoneyAccountForm`, `PartyForm`), then `RecordFinancePaymentSheet`, `InvitePage`, and finally the wizards. Where schemas mirror API input, derive them from `@falak/core` generated types so drift fails the type check.
+
+4.2 **Break up the monoliths** (one slice each, no behaviour change):
+- `ExpenseWizard.tsx` (1,668): a `useReducer` state machine in `model/expense-wizard.ts` (unit-tested without React), one component per step, the shared wizard frame from `wizards/WizardComponents`.
+- `InvitePage.tsx` (1,076), `PartyDetailSheet.tsx` (1,038), `ActivityPage.tsx` (734), `RolesPage.tsx` (728), `RecordFinancePaymentSheet.tsx` (682), `CatalogPage.tsx` (666), `ExpenseDetailView.tsx` (634), `CatalogEntryDialog.tsx` (542): split into container (data hooks), presentational pieces, and pure helpers in `model/`.
+- `lib/data/expenses.ts` (1,151) and `expense-categories.ts` (957) split along keys/fetchers/hooks/mappers in wave 3.
+
+4.3 **Split the copy catalog.** `lib/i18n.tsx` becomes `shared/i18n/` (provider, `useI18n`, interpolation, numerals) plus per-feature `copy/fa.ts` and `copy/en.ts`. Keep the single typed `MessageKey` by merging catalogs at build time, and keep the fa/en parity test. Move the two hard-coded strings in `OpenWorkspaceForm.tsx` into the catalog and remove its exemption from `no-hardcoded-persian.test.ts`.
+
+4.4 **Server/client boundary.** Keep the authenticated screens client-rendered (auth is a browser token), but make every `page.tsx` a server component that exports `metadata` and renders one client feature screen. Only `(ops)/layout.tsx`'s session guard and the screens stay `"use client"`. This gives per-route titles and smaller route chunks without changing data flow.
+
+### Wave 5: Shared Manova work (`manovaspace/design-system`, handbook)
+
+Each item is a design-system issue and PR, released through Changesets (`manovaspace-release` skill), then consumed by Falak.
+
+5.1 Interactive table row (design-system#136), which removes most `raw-element` allowances.
+5.2 Touch-target size on `Button`/`IconButton` (`size="touch"`, 44 px), which replaces the `min-h-11` / `size-11` overrides.
+5.3 `Skeleton` primitives (`Skeleton.Text`, `.Avatar`, `.Row`) used by `Skeletons.tsx`.
+5.4 Focus trap and return-focus inside kit `Sheet`, so `components/Sheet.tsx` drops its own.
+5.5 `RowList inset` / gutter prop and `ButtonGroup`, replacing the arbitrary CSS-variable classes.
+5.6 Form field adapters for `react-hook-form` (`Controller`-based) in the kit, so every Manova product shares them.
+5.7 3:1 form-control border contrast (`--input`) in `@manovaspace/tokens`, if the design-system owner agrees it is a kit default.
+5.8 Handbook: add the import-direction rules and the "tokens → kit → layout utilities" styling path to `handbook/docs/orbit/guides/ui-rules.md`, so other products start clean.
+
+Waves 1–4 do not wait for wave 5: each gap keeps a single allowance with the issue link until the kit release lands.
+
+### Wave 6: Tests that test behaviour
+
+6.1 Add `@testing-library/react` with `happy-dom` to `bun test` (preload in `bunfig.toml`), plus a `renderWithProviders` helper (i18n, query client, kit locale).
+6.2 For each of the 92 source-reading test files, move the rule to where it belongs: a structural rule (no `aria-label` template, no table on the expense list, no toasts, no raw palette) becomes a `check:ui`/Biome/GritQL rule; a behaviour rule becomes a render test (rows expose their visible text as the accessible name, the sheet resets to detail on close, …). Delete the source test in the same PR that adds the replacement.
+6.3 Storybook: a story per shared component and per screen state (loading, empty, error, blocked); `ui:gallery` stays the visual regression gate.
+6.4 Keep the pure unit tests in `model/` as they are; they are the healthy part of the suite.
+
+### Wave 7: Console
+
+Apply waves 1, 3 and 4 to `apps/console` at its smaller scale. Move the i18n mechanism and the token generation into a shared workspace package (`packages/web-shared` or `@manovaspace/ts` if it is product-agnostic), so web and console stop carrying copies of `i18n.tsx` provider code and `tokens.generated.ts`. Split `UserDetail.tsx` and `TenantDetailView.tsx`.
+
+## Order and parallelism
+
+```text
+Wave 0 ──► Wave 1 ──► Wave 2 ─────────────┐
+   │                                       ├─► Wave 6 ─► Wave 7
+   └──────► Wave 3 ──► Wave 4 ─────────────┘
+Wave 5 runs alongside from the start (design-system repo).
+```
+
+- Waves 1–2 (styling) and 3–4 (structure) touch different concerns but the same files. Run them in parallel only per feature: never two open PRs on the same feature folder.
+- Up to three slices in flight (ADR-049 `in-progress` limit).
+- New money milestones (M2 UI onward) are built in the target structure from the first PR, even before their module is migrated.
+
+## Verification for every slice
+
+```bash
+bun run test
+```
+
+```bash
+bun run typecheck
+```
+
+```bash
+bun run check:ui
+```
+
+```bash
+bun run ui:gallery -- --storybook
+```
+
+- Allowlist counts and the metrics table only go down.
+- Refactor slices: zero gallery differences at 390, 768 and 1440 px.
+- Visual-fix slices: before/after shots in the PR, and the matching `visual-audit` issue closed.
+
+## Out of scope
+
+- Backend changes, except the OpenAPI client generation in 3.4.
+- New product behaviour or layout. Anything that changes what users see goes through `docs/ui/decisions.md` and owner approval first.
+- Replacing Next.js, TanStack Query, Tailwind or the kit.
+
+## Open decisions for the owner
+
+1. Approve the target folder layout and import rules (wave 0.2 and 3).
+2. API client: generated SDK instance (A, recommended) or hand-written client with a contract test (B).
+3. The screens and widths that look wrong to you today, for the wave 0.1 audit.
+4. Whether `--input` contrast and touch-target sizing become kit defaults for every Manova product (wave 5.2, 5.7).
