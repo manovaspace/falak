@@ -28,48 +28,9 @@ import {
 } from "@manovaspace/ui";
 import type { ComponentType, ReactNode, SVGProps } from "react";
 
-export type IconName =
-  | "home"
-  | "box"
-  | "history"
-  | "settings"
-  | "arrowIn"
-  | "transfer"
-  | "waste"
-  | "consume"
-  | "adjust"
-  | "search"
-  | "back"
-  | "chevron"
-  | "plus"
-  | "check"
-  | "warning"
-  | "info"
-  | "close"
-  | "user"
-  | "language"
-  | "location"
-  | "more"
-  | "bell"
-  | "menu"
-  | "users"
-  | "list"
-  | "chart"
-  | "receipt"
-  | "camera"
-  | "sort"
-  | "filter"
-  | "logout"
-  | "swatch"
-  | "lock"
-  | "tag"
-  | "apps"
-  | "edit"
-  | "eye"
-  | "eye-off"
-  | "switch"
-  | "wallet"
-  | "truck";
+export type { IconName } from "../lib/icon-name";
+
+import type { IconName } from "../lib/icon-name";
 
 // Names with an @manovaspace/ui icon render the shared Lucide glyph.
 const shared: Partial<

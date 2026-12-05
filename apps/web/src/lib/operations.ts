@@ -1,5 +1,5 @@
-import type { IconName } from "../components/Icon";
 import { canOpenEntryCreate } from "./entry-rules";
+import type { IconName } from "./icon-name";
 import type { OperationAction, Role } from "./store";
 
 export const actionMeta: Record<
