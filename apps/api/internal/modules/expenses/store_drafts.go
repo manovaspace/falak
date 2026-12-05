@@ -20,93 +20,11 @@ import (
 
 const draftStaleAge = 30 * 24 * time.Hour
 
-const draftSelect = `SELECT r.id,r.record_status,r.title,r.category_id::text,c.name_fa,c.name_en,r.currency_code,r.denomination_code,r.entered_amount::text,r.amount_minor_units::text,r.quantity::text,r.quantity_unit,r.notes,r.purchase_at,r.due_on::text,r.account_id::text,CASE WHEN NULLIF(btrim(pa.holder_name),'') IS NOT NULL AND NULLIF(btrim(pa.bank_name),'') IS NOT NULL THEN pa.holder_name||' — '||pa.bank_name ELSE NULLIF(btrim(pa.label),'') END,r.provider_id::text,rc.name,r.site_id::text,r.draft_paid_amount::text,r.draft_payment_method,r.draft_paid_at,r.draft_paid_all,r.draft_step,r.uploader_subject,''::text,att.first_filename,att.first_media_type,att.first_size_bytes,att.first_object_key,r.extras,r.created_at,r.updated_at,att.attachment_count,att.has_receipt,COALESCE(r.source_module,''),r.type FROM expenses.expenses r LEFT JOIN expenses.expense_categories c ON c.org_id=r.org_id AND c.id=r.category_id` + expenseReferenceJoins + attachmentSummaryLateral
-
 func isDraftStale(createdAt, now time.Time) bool {
 	return now.Sub(createdAt) > draftStaleAge
 }
 
-func scanDraft(scanner interface{ Scan(...any) error }, now time.Time) (ExpenseDraft, *string, error) {
-	var item ExpenseDraft
-	var (
-		categoryID, categoryFA, categoryEN     sql.NullString
-		enteredAmount, amountMinor             sql.NullString
-		quantity, quantityUnit                 sql.NullString
-		purchaseAt, paidAt                     sql.NullTime
-		dueOn                                  sql.NullString
-		accountID, accountName                 sql.NullString
-		providerID, providerName               sql.NullString
-		siteID                                 sql.NullString
-		paidAmount, paymentMethod              sql.NullString
-		originalFilename, mediaType, objectKey sql.NullString
-		fileSize                               sql.NullInt64
-		extras                                 json.RawMessage
-	)
-	err := scanner.Scan(
-		&item.ID, &item.RecordStatus, &item.Title,
-		&categoryID, &categoryFA, &categoryEN,
-		&item.CurrencyCode, &item.Denomination,
-		&enteredAmount, &amountMinor,
-		&quantity, &quantityUnit, &item.Notes, &purchaseAt, &dueOn,
-		&accountID, &accountName, &providerID, &providerName, &siteID,
-		&paidAmount, &paymentMethod, &paidAt, &item.PaidAll, &item.Step,
-		&item.UploaderSubject, &item.UploaderName,
-		&originalFilename, &mediaType, &fileSize, &objectKey,
-		&extras, &item.CreatedAt, &item.UpdatedAt, &item.AttachmentCount, &item.HasReceipt, &item.sourceModule, &item.Type,
-	)
-	if err != nil {
-		return item, nil, err
-	}
-	item.CategoryID = optionalStringPointer(categoryID)
-	item.CategoryNameFA = optionalStringPointer(categoryFA)
-	item.CategoryNameEN = optionalStringPointer(categoryEN)
-	if enteredAmount.Valid {
-		trimmed := trimToman(enteredAmount.String)
-		item.EnteredAmount = &trimmed
-	}
-	item.AmountMinorUnits = optionalStringPointer(amountMinor)
-	if quantity.Valid {
-		trimmed := trimToman(quantity.String)
-		item.Quantity = &trimmed
-	}
-	item.QuantityUnit = optionalStringPointer(quantityUnit)
-	if purchaseAt.Valid {
-		t := purchaseAt.Time.UTC()
-		item.PurchaseAt = &t
-	}
-	item.DueOn = optionalStringPointer(dueOn)
-	item.AccountID = optionalStringPointer(accountID)
-	item.AccountName = optionalStringPointer(accountName)
-	item.ProviderID = optionalStringPointer(providerID)
-	item.ProviderName = optionalStringPointer(providerName)
-	item.SiteID = optionalStringPointer(siteID)
-	if paidAmount.Valid {
-		trimmed := trimToman(paidAmount.String)
-		item.PaidAmount = &trimmed
-	}
-	item.PaymentMethod = optionalStringPointer(paymentMethod)
-	if paidAt.Valid {
-		t := paidAt.Time.UTC()
-		item.PaidAt = &t
-	}
-	item.OriginalFilename = optionalStringPointer(originalFilename)
-	item.MediaType = optionalStringPointer(mediaType)
-	if fileSize.Valid {
-		size := fileSize.Int64
-		item.FileSize = &size
-	}
-	item.Extras, err = decodeExpenseExtras(extras)
-	if err != nil {
-		return item, nil, err
-	}
-	item.CurrencyLabel = "Rial"
-	stale := isDraftStale(item.CreatedAt, now)
-	item.Stale = stale
-	item.IsOlderThan30Days = stale
-	return item, optionalStringPointer(objectKey), nil
-}
-
-// draftFromRow maps one GetDraftRow result to a draft, with the same normalisation as scanDraft.
+// draftFromRow maps one GetDraftRow or ListDrafts row to a draft.
 func draftFromRow(row sqlcgen.GetDraftRowRow, now time.Time) (ExpenseDraft, *string, error) {
 	item := ExpenseDraft{
 		ID:               row.ID.String(),
@@ -215,78 +133,90 @@ func (s *PostgresStore) applyDraftNames(ctx context.Context, items []ExpenseDraf
 	return nil
 }
 
+// draftSiteScope is the draft list's site predicate reduced to the flags and CSV
+// values the sqlc list and count queries take.
+type draftSiteScope struct {
+	restrict     bool
+	siteIDsCSV   string
+	ownerScope   bool
+	ownerSubject string
+	ownAllSites  bool
+	ownSitesCSV  string
+}
+
+// draftListSiteScope maps the caller's site scope onto the draft list predicate.
+// With an author filter the owner clause is not used: every own site drops the site
+// condition, otherwise the merged site list applies. Without one, the site list
+// applies and the owner clause admits the caller's own drafts.
+func draftListSiteScope(filter DraftListFilter) draftSiteScope {
+	sites := filter.SiteScope
+	if !sites.Restrict {
+		return draftSiteScope{}
+	}
+	if filter.AuthorOnly {
+		if sites.OwnAllSites {
+			return draftSiteScope{}
+		}
+		return draftSiteScope{restrict: true, siteIDsCSV: uuidListCSV(mergeUUIDSlices(sites.SiteIDs, sites.OwnSiteIDs))}
+	}
+	scope := draftSiteScope{restrict: true, siteIDsCSV: uuidListCSV(sites.SiteIDs)}
+	if sites.OwnerSubject != "" && (sites.OwnAllSites || len(sites.OwnSiteIDs) > 0) {
+		scope.ownerScope = true
+		scope.ownerSubject = sites.OwnerSubject
+		scope.ownAllSites = sites.OwnAllSites
+		scope.ownSitesCSV = uuidListCSV(sites.OwnSiteIDs)
+	}
+	return scope
+}
+
 func (s *PostgresStore) ListDrafts(ctx context.Context, filter DraftListFilter) ([]ExpenseDraft, int, error) {
 	orgID := tenancy.MustOrg(ctx)
+	scope := draftListSiteScope(filter)
 	// Bill drafts are the default list. An asset-sale draft is listed only on request,
 	// so the bill draft list never offers one to be resumed as a bill.
-	entryCond := "r.type='out'"
-	if filter.EntryType == EntryTypeIn {
-		entryCond = "(r.type='in' AND r.source_type='asset_disposal')"
-	}
-	conditions := []string{"r.org_id=$1", "r.record_status='draft'", entryCond}
-	args := []any{orgID}
-	if filter.AuthorOnly {
-		args = append(args, filter.Author)
-		conditions = append(conditions, fmt.Sprintf("r.uploader_subject=$%d", len(args)))
-	}
-	if filter.StaleOnly {
-		conditions = append(conditions, "r.created_at < now() - interval '30 days'")
-	}
-	if filter.SiteScope.Restrict {
-		if filter.AuthorOnly {
-			if !filter.SiteScope.OwnAllSites {
-				merged := mergeUUIDSlices(filter.SiteScope.SiteIDs, filter.SiteScope.OwnSiteIDs)
-				args = append(args, merged)
-				conditions = append(conditions, fmt.Sprintf("r.site_id = ANY($%d::uuid[])", len(args)))
-			}
-		} else {
-			fullIDs := filter.SiteScope.SiteIDs
-			if fullIDs == nil {
-				fullIDs = []uuid.UUID{}
-			}
-			args = append(args, fullIDs)
-			cond := fmt.Sprintf("r.site_id = ANY($%d::uuid[])", len(args))
-			if filter.SiteScope.OwnerSubject != "" && (filter.SiteScope.OwnAllSites || len(filter.SiteScope.OwnSiteIDs) > 0) {
-				args = append(args, filter.SiteScope.OwnerSubject)
-				subjPos := len(args)
-				if filter.SiteScope.OwnAllSites {
-					cond = fmt.Sprintf("(%s OR r.uploader_subject=$%d)", cond, subjPos)
-				} else {
-					args = append(args, filter.SiteScope.OwnSiteIDs)
-					cond = fmt.Sprintf("(%s OR (r.site_id = ANY($%d::uuid[]) AND r.uploader_subject=$%d))", cond, len(args), subjPos)
-				}
-			}
-			conditions = append(conditions, cond)
-		}
-	}
-	where := " WHERE " + strings.Join(conditions, " AND ")
-
-	var total int
-	if err := s.db.QueryRowContext(ctx, `SELECT count(*) FROM expenses.expenses r`+where, args...).Scan(&total); err != nil {
-		return nil, 0, err
-	}
-	queryArgs := append(append([]any{}, args...), filter.PageSize, filter.Offset)
-	querySQL := draftSelect + where + fmt.Sprintf(" ORDER BY r.updated_at DESC, r.created_at DESC, r.id DESC LIMIT $%d OFFSET $%d", len(args)+1, len(args)+2)
-	rows, err := s.db.QueryContext(ctx, querySQL, queryArgs...)
+	total, err := s.queries.CountDrafts(ctx, sqlcgen.CountDraftsParams{
+		OrgID:         orgID,
+		AssetSale:     filter.EntryType == EntryTypeIn,
+		AuthorOnly:    filter.AuthorOnly,
+		Author:        filter.Author,
+		StaleOnly:     filter.StaleOnly,
+		RestrictSites: scope.restrict,
+		SiteIdsCsv:    scope.siteIDsCSV,
+		OwnerScope:    scope.ownerScope,
+		OwnerSubject:  scope.ownerSubject,
+		OwnAllSites:   scope.ownAllSites,
+		OwnSitesCsv:   scope.ownSitesCSV,
+	})
 	if err != nil {
 		return nil, 0, err
 	}
-	defer func() { _ = rows.Close() }()
+	rows, err := s.queries.ListDrafts(ctx, sqlcgen.ListDraftsParams{
+		OrgID:         orgID,
+		AssetSale:     filter.EntryType == EntryTypeIn,
+		AuthorOnly:    filter.AuthorOnly,
+		Author:        filter.Author,
+		StaleOnly:     filter.StaleOnly,
+		RestrictSites: scope.restrict,
+		SiteIdsCsv:    scope.siteIDsCSV,
+		OwnerScope:    scope.ownerScope,
+		OwnerSubject:  scope.ownerSubject,
+		OwnAllSites:   scope.ownAllSites,
+		OwnSitesCsv:   scope.ownSitesCSV,
+		PageSize:      int64(filter.PageSize),
+		PageOffset:    int64(filter.Offset),
+	})
+	if err != nil {
+		return nil, 0, err
+	}
 
-	items := make([]ExpenseDraft, 0)
+	items := make([]ExpenseDraft, 0, len(rows))
 	now := time.Now().UTC()
-	for rows.Next() {
-		item, _, err := scanDraft(rows, now)
+	for _, row := range rows {
+		item, _, err := draftFromRow(sqlcgen.GetDraftRowRow(row), now)
 		if err != nil {
 			return nil, 0, err
 		}
 		items = append(items, item)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, 0, err
-	}
-	if err := rows.Close(); err != nil {
-		return nil, 0, err
 	}
 	draftIDs := make([]uuid.UUID, 0, len(items))
 	for i := range items {
@@ -313,7 +243,7 @@ func (s *PostgresStore) ListDrafts(ctx context.Context, filter DraftListFilter) 
 	if err := s.applyDraftNames(ctx, items); err != nil {
 		return nil, 0, err
 	}
-	return items, total, nil
+	return items, int(total), nil
 }
 
 func (s *PostgresStore) Draft(ctx context.Context, id string) (ExpenseDraft, *string, error) {

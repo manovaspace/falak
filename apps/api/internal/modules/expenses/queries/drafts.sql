@@ -1,5 +1,6 @@
 -- Static draft queries used by store_drafts.go. Every query is scoped by org_id.
--- The dynamic list and update builders stay in Go; these cover the fixed-shape reads,
+-- Optional filters are flag- or NULL-gated, so the list and count stay static too.
+-- The dynamic UPDATE builder stays in Go; these cover the reads, list and count,
 -- row locks, writes, audit and tombstone statements.
 
 -- name: GetDraftRow :one
@@ -39,6 +40,73 @@ WHERE r.org_id = sqlc.arg(org_id)
   AND r.id = sqlc.arg(id)
   AND r.record_status = 'draft'
   AND (r.type = 'out' OR (sqlc.arg(include_asset_sale)::boolean AND r.type = 'in' AND r.source_type = 'asset_disposal'));
+
+-- name: CountDrafts :one
+-- Filters are flag-gated, so one static query covers every list combination. The
+-- site scope is restrictive only when restrict_sites is true; an empty CSV then
+-- matches no draft unless the owner clause admits it.
+SELECT count(*)
+FROM expenses.expenses r
+WHERE r.org_id = sqlc.arg(org_id)
+  AND r.record_status = 'draft'
+  AND ((NOT sqlc.arg(asset_sale)::boolean AND r.type = 'out')
+       OR (sqlc.arg(asset_sale)::boolean AND r.type = 'in' AND r.source_type = 'asset_disposal'))
+  AND (NOT sqlc.arg(author_only)::boolean OR r.uploader_subject = sqlc.arg(author)::text)
+  AND (NOT sqlc.arg(stale_only)::boolean OR r.created_at < now() - interval '30 days')
+  AND (NOT sqlc.arg(restrict_sites)::boolean
+       OR r.site_id = ANY(string_to_array(NULLIF(sqlc.arg(site_ids_csv)::text, ''), ',')::uuid[])
+       OR (sqlc.arg(owner_scope)::boolean
+           AND r.uploader_subject = sqlc.arg(owner_subject)::text
+           AND (sqlc.arg(own_all_sites)::boolean
+                OR r.site_id = ANY(string_to_array(NULLIF(sqlc.arg(own_sites_csv)::text, ''), ',')::uuid[]))));
+
+-- name: ListDrafts :many
+-- Same row shape and filters as CountDrafts. The first-attachment fields and the
+-- account display name are built in Go (see draftFromRow), as for GetDraftRow.
+SELECT r.id, r.record_status, r.title, r.category_id, c.name_fa, c.name_en,
+  r.currency_code, r.denomination_code, r.entered_amount, r.amount_minor_units,
+  r.quantity, r.quantity_unit, r.notes, r.purchase_at, r.due_on, r.account_id,
+  pa.holder_name, pa.bank_name, pa.label,
+  r.provider_id, rc.name AS provider_name, r.site_id,
+  r.draft_paid_amount, r.draft_payment_method, r.draft_paid_at, r.draft_paid_all,
+  r.draft_step, r.uploader_subject, ''::text AS uploader_name,
+  COALESCE(first_att.original_filename, '')::text AS first_filename,
+  COALESCE(first_att.media_type, '')::text AS first_media_type,
+  COALESCE(first_att.size_bytes, 0)::bigint AS first_size_bytes,
+  COALESCE(first_att.object_key, '')::text AS first_object_key,
+  r.extras, r.created_at, r.updated_at, att.attachment_count, att.has_receipt,
+  COALESCE(r.source_module, '')::text AS source_module, r.type
+FROM expenses.expenses r
+LEFT JOIN expenses.expense_categories c ON c.org_id=r.org_id AND c.id=r.category_id
+LEFT JOIN expenses.accounts pa ON pa.org_id=r.org_id AND pa.id=r.account_id
+LEFT JOIN expenses.providers rc ON rc.org_id=r.org_id AND rc.id=r.provider_id
+LEFT JOIN LATERAL (
+  SELECT COUNT(*)::int AS attachment_count,
+    COUNT(*) FILTER (WHERE a.kind = 'receipt') > 0 AS has_receipt
+  FROM expenses.attachments a
+  WHERE a.org_id=r.org_id AND a.owner_type='entry' AND a.owner_id=r.id AND a.removed_at IS NULL
+) att ON TRUE
+LEFT JOIN LATERAL (
+  SELECT a.original_filename, a.media_type, a.size_bytes, a.object_key
+  FROM expenses.attachments a
+  WHERE a.org_id=r.org_id AND a.owner_type='entry' AND a.owner_id=r.id AND a.removed_at IS NULL
+  ORDER BY a.position ASC, a.created_at ASC, a.id ASC
+  LIMIT 1
+) first_att ON TRUE
+WHERE r.org_id = sqlc.arg(org_id)
+  AND r.record_status = 'draft'
+  AND ((NOT sqlc.arg(asset_sale)::boolean AND r.type = 'out')
+       OR (sqlc.arg(asset_sale)::boolean AND r.type = 'in' AND r.source_type = 'asset_disposal'))
+  AND (NOT sqlc.arg(author_only)::boolean OR r.uploader_subject = sqlc.arg(author)::text)
+  AND (NOT sqlc.arg(stale_only)::boolean OR r.created_at < now() - interval '30 days')
+  AND (NOT sqlc.arg(restrict_sites)::boolean
+       OR r.site_id = ANY(string_to_array(NULLIF(sqlc.arg(site_ids_csv)::text, ''), ',')::uuid[])
+       OR (sqlc.arg(owner_scope)::boolean
+           AND r.uploader_subject = sqlc.arg(owner_subject)::text
+           AND (sqlc.arg(own_all_sites)::boolean
+                OR r.site_id = ANY(string_to_array(NULLIF(sqlc.arg(own_sites_csv)::text, ''), ',')::uuid[]))))
+ORDER BY r.updated_at DESC, r.created_at DESC, r.id DESC
+LIMIT sqlc.arg(page_size)::bigint OFFSET sqlc.arg(page_offset)::bigint;
 
 -- name: LockDraftUploader :one
 SELECT uploader_subject FROM expenses.expenses
