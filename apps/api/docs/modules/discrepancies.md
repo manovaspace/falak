@@ -127,7 +127,7 @@ Opening and closing use one judgement per source: `ReconcileSource` and `reconci
 | Tolerance scope | Per item only; category tolerance is not consulted | `itemTolerance` (`reconcile.go`) |
 | Line replacement | A line replaced with a new id orphans its open price record. Tracked in [#676](https://github.com/manovaspace/falak/issues/676) | `replaceExpenseLines` (`expenses/store_postgres.go`) |
 | Payslip void | Releases receipts without an immediate judgement; the daily sweep judges them. Tracked in [#677](https://github.com/manovaspace/falak/issues/677) | `VoidEntryTx` (`expenses/payslip_finance.go`) |
-| Receive visibility | `receive_batch` is restricted without `inventory.write` or `movements.read.all`. Tracked in [#679](https://github.com/manovaspace/falak/issues/679) | `inventory/store_describer.go` |
+| Receive visibility | A caller with `discrepancies.read` or `finance.entries.read` but no inventory receive access gets the label, status and path of a `receive_batch`, only when one of those grants covers every site the receive touched. Other callers get the restricted summary. [#679](https://github.com/manovaspace/falak/issues/679) | `inventory/store_describer.go` |
 | Legacy refs | Unbilled records closed before #658 may name `expenses/expense_line`, which the inbox shows as restricted. Tracked in [#678](https://github.com/manovaspace/falak/issues/678) | `describer.go` |
 
 ### Known gaps
