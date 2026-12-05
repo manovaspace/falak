@@ -356,6 +356,50 @@ WHERE r.org_id=$1 AND r.provider_id=$2 AND r.type='out' AND r.record_status='pos
   AND (NOT sqlc.arg(restrict_sites)::boolean OR r.site_id = ANY(string_to_array(NULLIF(sqlc.arg(allowed_sites_csv)::text, ''), ',')::uuid[]))
   AND (NOT sqlc.arg(owner_only)::boolean OR r.uploader_subject = sqlc.arg(owner_subject)::text);
 
+-- name: MoneyAccountExpenseSummary :one
+SELECT COALESCE(SUM(r.amount_minor_units), 0)::bigint AS total_minor_units,
+  COALESCE(SUM(GREATEST(r.amount_minor_units - r.payable_reduction_minor_units - pay.paid, 0)), 0)::bigint AS unpaid_minor_units,
+  (COUNT(*) FILTER (WHERE r.amount_minor_units - r.payable_reduction_minor_units - pay.paid > 0))::int AS open_count
+FROM expenses.expenses r
+LEFT JOIN LATERAL (
+  SELECT COALESCE(SUM(pa.amount_minor_units), 0) AS paid
+  FROM expenses.payment_allocations pa
+  JOIN expenses.payments p ON p.org_id=pa.org_id AND p.id=pa.payment_id
+  WHERE pa.org_id=r.org_id AND pa.entry_id=r.id AND p.voided_at IS NULL
+    AND (
+      p.cheque_id IS NULL
+      OR EXISTS (
+        SELECT 1 FROM expenses.cheques ch
+        WHERE ch.org_id = p.org_id AND ch.id = p.cheque_id
+          AND (
+            (p.direction = 'out' AND ((ch.direction = 'issued' AND ch.status IN ('delivered', 'cleared')) OR (ch.direction = 'received' AND ch.status = 'transferred')))
+            OR (p.direction = 'in' AND ch.direction = 'received' AND ch.status IN ('received', 'confirmed', 'deposited', 'cleared', 'transferred'))
+          )
+      )
+    )
+) pay ON TRUE
+WHERE r.org_id=$1 AND r.type='out' AND r.record_status='posted'
+  AND (
+    r.account_id = sqlc.arg(account_id)::uuid
+    OR EXISTS (
+      SELECT 1 FROM expenses.payment_allocations pa
+      JOIN expenses.payments p ON p.org_id=pa.org_id AND p.id=pa.payment_id
+      WHERE pa.org_id=r.org_id AND pa.entry_id=r.id AND p.voided_at IS NULL AND p.money_account_id=sqlc.arg(account_id)::uuid
+    )
+  )
+  AND (
+    NOT sqlc.arg(restrict_sites)::boolean
+    OR r.site_id = ANY(string_to_array(NULLIF(sqlc.arg(allowed_sites_csv)::text, ''), ',')::uuid[])
+    OR (
+      sqlc.arg(owner_scope)::boolean
+      AND r.uploader_subject = sqlc.arg(owner_subject)::text
+      AND (
+        sqlc.arg(own_all_sites)::boolean
+        OR r.site_id = ANY(string_to_array(NULLIF(sqlc.arg(own_sites_csv)::text, ''), ',')::uuid[])
+      )
+    )
+  );
+
 -- name: ListAccountsMovements :many
 SELECT 'entry'::text AS source,
        e.id,
