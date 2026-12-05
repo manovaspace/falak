@@ -268,32 +268,26 @@ func (s *PostgresStore) CreateCheque(ctx context.Context, input ChequeCreateInpu
 		if input.Direction != ChequeDirectionIssued {
 			return Cheque{}, ErrChequeBookDirectionMustBeIssued
 		}
-		var (
-			bookStatus    string
-			bookAccountID uuid.UUID
-		)
-		err := tx.QueryRowContext(ctx, `SELECT status, money_account_id FROM expenses.cheque_books WHERE org_id=$1 AND id=$2 FOR UPDATE`, orgID, *input.ChequeBookID).
-			Scan(&bookStatus, &bookAccountID)
+		book, err := sqlcgen.New(tx).LockChequeBookForUpdate(ctx, sqlcgen.LockChequeBookForUpdateParams{OrgID: orgID, ID: *input.ChequeBookID})
 		if errors.Is(err, sql.ErrNoRows) {
 			return Cheque{}, ErrChequeBookNotFound
 		}
 		if err != nil {
 			return Cheque{}, err
 		}
-		if err := ValidateChequeBookAcceptsLeaf(ChequeBookStatus(bookStatus)); err != nil {
+		if err := ValidateChequeBookAcceptsLeaf(ChequeBookStatus(book.Status)); err != nil {
 			return Cheque{}, err
 		}
-		if input.MoneyAccountID != nil && *input.MoneyAccountID != bookAccountID {
+		if input.MoneyAccountID != nil && *input.MoneyAccountID != book.MoneyAccountID {
 			return Cheque{}, ErrChequeBookAccountMismatch
 		}
 		if input.MoneyAccountID == nil {
-			accID := bookAccountID
+			accID := book.MoneyAccountID
 			input.MoneyAccountID = &accID
 		}
 	}
 	if input.MoneyAccountID != nil {
-		var isActive bool
-		err := tx.QueryRowContext(ctx, `SELECT is_active FROM expenses.accounts WHERE org_id=$1 AND id=$2`, orgID, *input.MoneyAccountID).Scan(&isActive)
+		isActive, err := sqlcgen.New(tx).MoneyAccountIsActive(ctx, sqlcgen.MoneyAccountIsActiveParams{OrgID: orgID, ID: *input.MoneyAccountID})
 		if errors.Is(err, sql.ErrNoRows) {
 			return Cheque{}, ErrMoneyAccountNotFound
 		}
@@ -315,24 +309,15 @@ func (s *PostgresStore) CreateCheque(ctx context.Context, input ChequeCreateInpu
 	}
 	var oldCheque *replacedChequeState
 	if input.ReplacesChequeID != nil {
-		var (
-			oldPurpose string
-			oldDir     string
-			oldStatus  string
-			oldAccID   uuid.NullUUID
-			oldAmount  int64
-			oldVer     int
-		)
-		err := tx.QueryRowContext(ctx, `SELECT purpose, direction, status, money_account_id, amount_minor_units, version
-			FROM expenses.cheques
-			WHERE org_id=$1 AND id=$2
-			FOR UPDATE`, orgID, *input.ReplacesChequeID).Scan(&oldPurpose, &oldDir, &oldStatus, &oldAccID, &oldAmount, &oldVer)
-		if errors.Is(err, sql.ErrNoRows) || oldPurpose != string(ChequePurposePayment) {
+		locked, err := sqlcgen.New(tx).LockReplacedChequeForUpdate(ctx, sqlcgen.LockReplacedChequeForUpdateParams{OrgID: orgID, ID: *input.ReplacesChequeID})
+		if errors.Is(err, sql.ErrNoRows) || locked.Purpose != string(ChequePurposePayment) {
 			return Cheque{}, ErrChequeNotFound
 		}
 		if err != nil {
 			return Cheque{}, err
 		}
+		oldDir := locked.Direction
+		oldStatus := locked.Status
 		if ChequeDirection(oldDir) != input.Direction {
 			return Cheque{}, ErrChequeInvalidTransition
 		}
@@ -363,9 +348,9 @@ func (s *PostgresStore) CreateCheque(ctx context.Context, input ChequeCreateInpu
 		oldCheque = &replacedChequeState{
 			direction:  ChequeDirection(oldDir),
 			fromStatus: ChequeStatus(oldStatus),
-			accountID:  oldAccID,
-			amount:     oldAmount,
-			version:    oldVer,
+			accountID:  locked.MoneyAccountID,
+			amount:     locked.AmountMinorUnits,
+			version:    int(locked.Version),
 			res:        retRes,
 			effect:     retEffect,
 		}
@@ -621,38 +606,24 @@ func (s *PostgresStore) TransitionCheque(ctx context.Context, input ChequeTransi
 	}
 	defer func() { _ = tx.Rollback() }()
 
-	var (
-		purpose           string
-		direction         string
-		serial            string
-		currency          string
-		currentSayad      sql.NullString
-		currentAccountID  uuid.NullUUID
-		currentSiteID     uuid.NullUUID
-		amountMinorUnits  int64
-		currentStatus     string
-		existingSayadReg  sql.NullTime
-		existingSayadConf sql.NullTime
-		version           int
-	)
-	err = tx.QueryRowContext(ctx, `SELECT
-		ch.purpose, ch.direction, ch.serial, ch.currency, ch.sayad_id, ch.money_account_id, COALESCE(ch.site_id, ma.site_id),
-		ch.amount_minor_units, ch.status,
-		ch.sayad_registered_at, ch.sayad_confirmed_at, ch.version
-		FROM expenses.cheques ch
-		LEFT JOIN expenses.accounts ma ON ma.org_id = ch.org_id AND ma.id = ch.money_account_id
-		WHERE ch.org_id=$1 AND ch.id=$2
-		FOR UPDATE OF ch`, orgID, input.ChequeID).Scan(
-		&purpose, &direction, &serial, &currency, &currentSayad, &currentAccountID, &currentSiteID,
-		&amountMinorUnits, &currentStatus,
-		&existingSayadReg, &existingSayadConf, &version,
-	)
-	if errors.Is(err, sql.ErrNoRows) || purpose != string(ChequePurposePayment) {
+	locked, err := sqlcgen.New(tx).LockChequeForTransition(ctx, sqlcgen.LockChequeForTransitionParams{OrgID: orgID, ID: input.ChequeID})
+	if errors.Is(err, sql.ErrNoRows) || locked.Purpose != string(ChequePurposePayment) {
 		return Cheque{}, ErrChequeNotFound
 	}
 	if err != nil {
 		return Cheque{}, err
 	}
+	direction := locked.Direction
+	serial := locked.Serial
+	currency := locked.Currency
+	currentSayad := locked.SayadID
+	currentAccountID := locked.MoneyAccountID
+	currentSiteID := locked.SiteID
+	amountMinorUnits := locked.AmountMinorUnits
+	currentStatus := locked.Status
+	existingSayadReg := locked.SayadRegisteredAt
+	existingSayadConf := locked.SayadConfirmedAt
+	version := int(locked.Version)
 	if input.ExpectedVersion != nil && *input.ExpectedVersion != version {
 		return Cheque{}, ErrChequeVersionConflict
 	}
@@ -688,11 +659,11 @@ func (s *PostgresStore) TransitionCheque(ctx context.Context, input ChequeTransi
 
 	var hasReplacement bool
 	if res.ToStatus == ChequeStatusReturned {
-		if err := tx.QueryRowContext(ctx, `SELECT EXISTS(
-			SELECT 1 FROM expenses.cheques
-			WHERE org_id = $1 AND replaces_cheque_id = $2
-			  AND status NOT IN ('cancelled', 'returned', 'bounced')
-		)`, orgID, input.ChequeID).Scan(&hasReplacement); err != nil {
+		hasReplacement, err = sqlcgen.New(tx).ChequeHasActiveReplacement(ctx, sqlcgen.ChequeHasActiveReplacementParams{
+			OrgID:            orgID,
+			ReplacesChequeID: uuid.NullUUID{UUID: input.ChequeID, Valid: true},
+		})
+		if err != nil {
 			return Cheque{}, err
 		}
 	}
@@ -710,22 +681,18 @@ func (s *PostgresStore) TransitionCheque(ctx context.Context, input ChequeTransi
 	effectiveAccountID := currentAccountID
 	effectiveSiteID := currentSiteID
 	if input.MoneyAccountID != nil {
-		var (
-			isActive  bool
-			accSiteID uuid.NullUUID
-		)
-		err := tx.QueryRowContext(ctx, `SELECT is_active, site_id FROM expenses.accounts WHERE org_id=$1 AND id=$2`, orgID, *input.MoneyAccountID).Scan(&isActive, &accSiteID)
+		acc, err := sqlcgen.New(tx).MoneyAccountActiveSite(ctx, sqlcgen.MoneyAccountActiveSiteParams{OrgID: orgID, ID: *input.MoneyAccountID})
 		if errors.Is(err, sql.ErrNoRows) {
 			return Cheque{}, ErrMoneyAccountNotFound
 		}
 		if err != nil {
 			return Cheque{}, err
 		}
-		if !isActive {
+		if !acc.IsActive {
 			return Cheque{}, ErrMoneyAccountInactive
 		}
 		effectiveAccountID = uuid.NullUUID{UUID: *input.MoneyAccountID, Valid: true}
-		effectiveSiteID = accSiteID
+		effectiveSiteID = acc.SiteID
 	}
 
 	q := sqlcgen.New(tx)
@@ -819,33 +786,21 @@ func (s *PostgresStore) ReverseBounceCheque(ctx context.Context, input ChequeRev
 	}
 	defer func() { _ = tx.Rollback() }()
 
-	var (
-		purpose          string
-		direction        string
-		serial           string
-		currency         string
-		currentAccountID uuid.NullUUID
-		currentSiteID    uuid.NullUUID
-		amountMinorUnits int64
-		currentStatus    string
-		version          int
-	)
-	err = tx.QueryRowContext(ctx, `SELECT
-		ch.purpose, ch.direction, ch.serial, ch.currency, ch.money_account_id, COALESCE(ch.site_id, ma.site_id),
-		ch.amount_minor_units, ch.status, ch.version
-		FROM expenses.cheques ch
-		LEFT JOIN expenses.accounts ma ON ma.org_id = ch.org_id AND ma.id = ch.money_account_id
-		WHERE ch.org_id=$1 AND ch.id=$2
-		FOR UPDATE OF ch`, orgID, input.ChequeID).Scan(
-		&purpose, &direction, &serial, &currency, &currentAccountID, &currentSiteID,
-		&amountMinorUnits, &currentStatus, &version,
-	)
-	if errors.Is(err, sql.ErrNoRows) || purpose != string(ChequePurposePayment) {
+	locked, err := sqlcgen.New(tx).LockChequeForReverseBounce(ctx, sqlcgen.LockChequeForReverseBounceParams{OrgID: orgID, ID: input.ChequeID})
+	if errors.Is(err, sql.ErrNoRows) || locked.Purpose != string(ChequePurposePayment) {
 		return Cheque{}, ErrChequeNotFound
 	}
 	if err != nil {
 		return Cheque{}, err
 	}
+	direction := locked.Direction
+	serial := locked.Serial
+	currency := locked.Currency
+	currentAccountID := locked.MoneyAccountID
+	currentSiteID := locked.SiteID
+	amountMinorUnits := locked.AmountMinorUnits
+	currentStatus := locked.Status
+	version := int(locked.Version)
 	if input.ExpectedVersion != nil && *input.ExpectedVersion != version {
 		return Cheque{}, ErrChequeVersionConflict
 	}
@@ -949,32 +904,21 @@ func (s *PostgresStore) UpdateChequeFollowUp(ctx context.Context, input ChequeFo
 	}
 	defer func() { _ = tx.Rollback() }()
 
-	var (
-		purpose          string
-		currentStatus    string
-		bouncedOn        sql.NullTime
-		currentAccountID uuid.NullUUID
-		amountMinor      int64
-		followUpNote     sql.NullString
-		followUpOn       sql.NullTime
-		certAttID        uuid.NullUUID
-		version          int
-	)
-	err = tx.QueryRowContext(ctx, `SELECT
-		purpose, status, bounced_on, money_account_id, amount_minor_units,
-		follow_up_note, follow_up_on, non_payment_certificate_attachment_id, version
-		FROM expenses.cheques
-		WHERE org_id=$1 AND id=$2
-		FOR UPDATE`, orgID, input.ChequeID).Scan(
-		&purpose, &currentStatus, &bouncedOn, &currentAccountID, &amountMinor,
-		&followUpNote, &followUpOn, &certAttID, &version,
-	)
-	if errors.Is(err, sql.ErrNoRows) || purpose != string(ChequePurposePayment) {
+	locked, err := sqlcgen.New(tx).LockChequeForFollowUp(ctx, sqlcgen.LockChequeForFollowUpParams{OrgID: orgID, ID: input.ChequeID})
+	if errors.Is(err, sql.ErrNoRows) || locked.Purpose != string(ChequePurposePayment) {
 		return Cheque{}, ErrChequeNotFound
 	}
 	if err != nil {
 		return Cheque{}, err
 	}
+	currentStatus := locked.Status
+	bouncedOn := locked.BouncedOn
+	currentAccountID := locked.MoneyAccountID
+	amountMinor := locked.AmountMinorUnits
+	followUpNote := locked.FollowUpNote
+	followUpOn := locked.FollowUpOn
+	certAttID := locked.NonPaymentCertificateAttachmentID
+	version := int(locked.Version)
 	if input.ExpectedVersion != nil && *input.ExpectedVersion != version {
 		return Cheque{}, ErrChequeVersionConflict
 	}
@@ -1070,11 +1014,12 @@ func nullDateStringFromPtr(t *time.Time) sql.NullString {
 }
 
 func ensureChequeAttachmentExistsTx(ctx context.Context, tx *sql.Tx, orgID, chequeID, attID uuid.UUID) error {
-	var exists bool
-	err := tx.QueryRowContext(ctx, `SELECT EXISTS(
-		SELECT 1 FROM expenses.attachments
-		WHERE org_id=$1 AND owner_type=$2 AND owner_id=$3 AND id=$4 AND removed_at IS NULL
-	)`, orgID, AttachmentOwnerCheque, chequeID, attID).Scan(&exists)
+	exists, err := sqlcgen.New(tx).ChequeAttachmentExists(ctx, sqlcgen.ChequeAttachmentExistsParams{
+		OrgID:     orgID,
+		OwnerType: AttachmentOwnerCheque,
+		OwnerID:   chequeID,
+		ID:        attID,
+	})
 	if err != nil {
 		return err
 	}
@@ -1085,43 +1030,25 @@ func ensureChequeAttachmentExistsTx(ctx context.Context, tx *sql.Tx, orgID, cheq
 }
 
 func resolveBankFeeCategoryTx(ctx context.Context, tx *sql.Tx, orgID uuid.UUID, explicitID *uuid.UUID) (uuid.UUID, error) {
+	queries := sqlcgen.New(tx)
 	if explicitID != nil {
-		var (
-			id       uuid.UUID
-			nature   string
-			isActive bool
-		)
-		err := tx.QueryRowContext(ctx, `SELECT id, nature, is_active FROM expenses.expense_categories WHERE org_id=$1 AND id=$2`, orgID, *explicitID).
-			Scan(&id, &nature, &isActive)
+		category, err := queries.ChequeFeeCategoryByID(ctx, sqlcgen.ChequeFeeCategoryByIDParams{OrgID: orgID, ID: *explicitID})
 		if errors.Is(err, sql.ErrNoRows) {
 			return uuid.Nil, ErrExpenseCategoryNotFound
 		}
 		if err != nil {
 			return uuid.Nil, err
 		}
-		if !isActive {
+		if !category.IsActive {
 			return uuid.Nil, ErrExpenseCategoryUnavailable
 		}
-		if nature != string(NatureOperating) {
+		if category.Nature != string(NatureOperating) {
 			return uuid.Nil, ErrExpenseCategoryInvalidNature
 		}
-		return id, nil
+		return category.ID, nil
 	}
 
-	var id uuid.UUID
-	err := tx.QueryRowContext(ctx, `
-		SELECT id
-		FROM expenses.expense_categories
-		WHERE org_id = $1
-		  AND nature = 'operating'
-		  AND is_active = true
-		  AND (btrim(name_fa) = 'کارمزد بانک' OR standard_category_code = 'bank_platform_fees')
-		ORDER BY CASE WHEN btrim(name_fa) = 'کارمزد بانک' THEN 0 ELSE 1 END,
-		         sort_order ASC,
-		         id ASC
-		LIMIT 1`,
-		orgID,
-	).Scan(&id)
+	id, err := queries.DefaultChequeFeeCategoryID(ctx, orgID)
 	if errors.Is(err, sql.ErrNoRows) {
 		return uuid.Nil, ErrChequeBankFeeCategoryNotFound
 	}
@@ -1158,18 +1085,17 @@ func (s *PostgresStore) applyChequeBounceSideEffectsTx(ctx context.Context, tx *
 			feeSiteID    uuid.NullUUID
 		)
 		if p.bankFeeMoneyAccountID != nil {
-			var isActive bool
-			err := tx.QueryRowContext(ctx, `SELECT is_active, site_id FROM expenses.accounts WHERE org_id=$1 AND id=$2`, p.orgID, *p.bankFeeMoneyAccountID).
-				Scan(&isActive, &feeSiteID)
+			feeAccount, err := sqlcgen.New(tx).MoneyAccountActiveSite(ctx, sqlcgen.MoneyAccountActiveSiteParams{OrgID: p.orgID, ID: *p.bankFeeMoneyAccountID})
 			if errors.Is(err, sql.ErrNoRows) {
 				return ErrMoneyAccountNotFound
 			}
 			if err != nil {
 				return err
 			}
-			if !isActive {
+			if !feeAccount.IsActive {
 				return ErrMoneyAccountInactive
 			}
+			feeSiteID = feeAccount.SiteID
 			feeAccountID = uuid.NullUUID{UUID: *p.bankFeeMoneyAccountID, Valid: true}
 		} else {
 			feeAccountID = p.effectiveAccountID
@@ -1322,33 +1248,11 @@ func (s *PostgresStore) applyChequeTransitionMoneyEffectTx(
 ) error {
 	if effect.VoidLinkedPayment || res.ToStatus == ChequeStatusCancelled {
 		voidReason := normalizeChequeVoidReason(res.Reason)
-		rows, err := tx.QueryContext(ctx, `SELECT id, amount_minor_units::text, money_account_id, paid_at
-			FROM expenses.payments
-			WHERE org_id = $1 AND cheque_id = $2 AND voided_at IS NULL
-			FOR UPDATE`, orgID, chequeID)
+		linked, err := sqlcgen.New(tx).LockActivePaymentsForCheque(ctx, sqlcgen.LockActivePaymentsForChequeParams{
+			OrgID:    orgID,
+			ChequeID: uuid.NullUUID{UUID: chequeID, Valid: true},
+		})
 		if err != nil {
-			return err
-		}
-		type linkedPayment struct {
-			id          uuid.UUID
-			amountMinor string
-			accountID   uuid.NullUUID
-			paidAt      time.Time
-		}
-		var linked []linkedPayment
-		for rows.Next() {
-			var lp linkedPayment
-			if scanErr := rows.Scan(&lp.id, &lp.amountMinor, &lp.accountID, &lp.paidAt); scanErr != nil {
-				_ = rows.Close()
-				return scanErr
-			}
-			linked = append(linked, lp)
-		}
-		if err := rows.Err(); err != nil {
-			_ = rows.Close()
-			return err
-		}
-		if err := rows.Close(); err != nil {
 			return err
 		}
 
@@ -1358,20 +1262,20 @@ func (s *PostgresStore) applyChequeTransitionMoneyEffectTx(
 				VoidedBySubject: sql.NullString{String: actor, Valid: true},
 				VoidReason:      sql.NullString{String: voidReason, Valid: true},
 				OrgID:           orgID,
-				ID:              lp.id,
+				ID:              lp.ID,
 			}); err != nil {
 				return err
 			}
-			refunded, err := paymentRefundedEvent(orgID, lp.id.String(), lp.id.String(), lp.amountMinor)
+			refunded, err := paymentRefundedEvent(orgID, lp.ID.String(), lp.ID.String(), lp.AmountMinorUnits)
 			if err != nil {
 				return err
 			}
 			if err := outbox.Insert(ctx, tx, PaymentRefundedSubject, refunded); err != nil {
 				return err
 			}
-			if lp.accountID.Valid {
-				if err := s.trySelfCloseReconciliationsTx(ctx, tx, orgID, lp.accountID.UUID, lp.paidAt.UTC(), refs.Ref{
-					Module: "finance", Type: "payment", ID: lp.id, Version: 1,
+			if lp.MoneyAccountID.Valid {
+				if err := s.trySelfCloseReconciliationsTx(ctx, tx, orgID, lp.MoneyAccountID.UUID, lp.PaidAt.UTC(), refs.Ref{
+					Module: "finance", Type: "payment", ID: lp.ID, Version: 1,
 				}, actor); err != nil {
 					return err
 				}
@@ -1424,8 +1328,8 @@ func (s *PostgresStore) ListIssuedDeliveredChequesForAccounts(ctx context.Contex
 
 func (s *PostgresStore) ListChequeEvents(ctx context.Context, chequeID uuid.UUID) ([]ChequeEvent, error) {
 	orgID := tenancy.MustOrg(ctx)
-	var exists bool
-	if err := s.db.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM expenses.cheques WHERE org_id=$1 AND id=$2)`, orgID, chequeID).Scan(&exists); err != nil {
+	exists, err := s.queries.ChequeExists(ctx, sqlcgen.ChequeExistsParams{OrgID: orgID, ID: chequeID})
+	if err != nil {
 		return nil, err
 	}
 	if !exists {
@@ -1715,23 +1619,19 @@ func (s *PostgresStore) ListChequeReminderCandidates(ctx context.Context, filter
 		for _, id := range accountIDs {
 			balances[id] = DeriveBalance(0, movementsByAcc[id])
 		}
-		accRows, err := s.db.QueryContext(ctx, `SELECT id, currency FROM expenses.accounts WHERE org_id=$1 AND id = ANY($2::uuid[])`, orgID, accountIDs)
+		csvIDs := make([]string, 0, len(accountIDs))
+		for _, id := range accountIDs {
+			csvIDs = append(csvIDs, id.String())
+		}
+		accRows, err := s.queries.MoneyAccountCurrencies(ctx, sqlcgen.MoneyAccountCurrenciesParams{
+			OrgID:         orgID,
+			AccountIdsCsv: strings.Join(csvIDs, ","),
+		})
 		if err != nil {
 			return ChequeRemindersData{}, err
 		}
-		defer func() { _ = accRows.Close() }()
-		for accRows.Next() {
-			var (
-				id       uuid.UUID
-				currency string
-			)
-			if err := accRows.Scan(&id, &currency); err != nil {
-				return ChequeRemindersData{}, err
-			}
-			currencies[id] = strings.ToUpper(strings.TrimSpace(currency))
-		}
-		if err := accRows.Err(); err != nil {
-			return ChequeRemindersData{}, err
+		for _, acc := range accRows {
+			currencies[acc.ID] = strings.ToUpper(strings.TrimSpace(acc.Currency))
 		}
 	}
 
