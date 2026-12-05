@@ -72,7 +72,7 @@ func TestAuthorizationRoleMatrixAndPendingSession(t *testing.T) {
 		t.Fatal(err)
 	}
 	AuthHandler{Authenticator: authenticator}.Register(app.Group("/api/v1"))
-	RegisterIAM(app.Group("/api/v1"), authenticator, Repository{Store: NewPostgresAccessStore(db), Evaluator: evaluator})
+	RegisterIAM(app.Group("/api/v1"), authenticator, Repository{Store: NewPostgresAccessStore(db), Evaluator: evaluator, Members: testutil.ActiveMembers{}})
 
 	for _, role := range []string{"staff", "supervisor", "admin", "developer"} {
 		subject := role + "-subject"
@@ -297,7 +297,7 @@ func TestSessionListsClonedAndCustomRolesAndKeepsPendingAccess(t *testing.T) {
 	app := fiber.New(fiber.Config{ErrorHandler: middleware.ErrorHandler})
 	v1 := app.Group("/api/v1")
 	AuthHandler{Authenticator: authenticator}.Register(v1)
-	RegisterIAM(v1, authenticator, Repository{Store: store, Sites: iamSites{}})
+	RegisterIAM(v1, authenticator, Repository{Store: store, Sites: iamSites{}, Members: testutil.ActiveMembers{}})
 	app.Get("/api/v1/test/finance-read", authenticator.Middleware(PermFinanceEntriesRead), func(c fiber.Ctx) error {
 		return c.SendStatus(fiber.StatusNoContent)
 	})

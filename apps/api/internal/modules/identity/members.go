@@ -860,6 +860,12 @@ func (h MembersHandler) remove(c fiber.Ctx) error {
 // any other failure is a 502 that carries no gateway detail. Bodies are never
 // logged, because an invitation response carries a token.
 func (h MembersHandler) gatewayCall(c fiber.Ctx, method, path string, payload, out any) error {
+	return gatewayJSON(c, h.Client, h.GatewayURL, method, path, payload, out)
+}
+
+// gatewayJSON is gatewayCall for any holder of the gateway URL and client. It
+// forwards the caller's access token, so Orbit Auth decides what the caller may read.
+func gatewayJSON(c fiber.Ctx, client *http.Client, gatewayURL, method, path string, payload, out any) error {
 	var body []byte
 	if payload != nil {
 		encoded, err := json.Marshal(payload)
@@ -868,7 +874,7 @@ func (h MembersHandler) gatewayCall(c fiber.Ctx, method, path string, payload, o
 		}
 		body = encoded
 	}
-	response, err := gatewayRequest(c, h.Client, h.GatewayURL, method, path, body, true)
+	response, err := gatewayRequest(c, client, gatewayURL, method, path, body, true)
 	if err != nil {
 		return apierr.New(fiber.StatusBadGateway, apierr.UpstreamUnavailable, "Orbit Auth is unavailable")
 	}

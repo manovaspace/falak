@@ -482,7 +482,8 @@ func (r Repository) ListRoleAssignments(c fiber.Ctx) error {
 
 // CreateRoleAssignment grants one role to one subject. The caller must be able
 // to grant every permission of that role on the same scope and must hold
-// users.admins.manage for a privileged role.
+// users.admins.manage for a privileged role. The subject must be an active
+// member of the organization in Orbit Auth.
 func (r Repository) CreateRoleAssignment(c fiber.Ctx) error {
 	var request assignmentInput
 	if err := c.Bind().Body(&request); err != nil {
@@ -537,6 +538,9 @@ func (r Repository) CreateRoleAssignment(c fiber.Ctx) error {
 	}
 	reason, err := normalizeAuditReason(request.Reason, roleRequiresAuditReason(roles, roleKey))
 	if err != nil {
+		return middleware.RespondFailure(c, err)
+	}
+	if err := r.requireActiveMember(c, subject); err != nil {
 		return middleware.RespondFailure(c, err)
 	}
 	entry, err := r.Store.CreateRoleAssignmentEntry(c.Context(), CreateRoleAssignmentInput{

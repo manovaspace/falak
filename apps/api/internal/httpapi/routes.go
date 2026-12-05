@@ -133,6 +133,9 @@ type RouteDependencies struct {
 	InternalDescriber refs.Describer
 	// RatesStore serves staff manual rate quotes and tenant valuation rate reads.
 	RatesStore *rates.PostgresStore
+	// Membership answers whether a role grant's subject is an active member.
+	// nil uses the Orbit Auth gateway (AuthGateway, HTTPClient); tests inject a fake.
+	Membership identity.MembershipPort
 }
 
 func withCapabilityAuthenticator(dependencies RouteDependencies) identity.Authenticator {
@@ -230,6 +233,10 @@ func RegisterIdentity(app *fiber.App, dependencies RouteDependencies) {
 		partyLinker = partyLinkerAdapter{store: dependencies.PartyStore}
 	}
 	offboardingPorts := newOffboardingPorts(dependencies)
+	membership := dependencies.Membership
+	if membership == nil {
+		membership = identity.GatewayMembership{GatewayURL: dependencies.AuthGateway, Client: dependencies.HTTPClient}
+	}
 	repository := identity.Repository{
 		Store:             dependencies.AccessStore,
 		Modules:           moduleLister(dependencies.Entitlements),
@@ -238,6 +245,7 @@ func RegisterIdentity(app *fiber.App, dependencies RouteDependencies) {
 		Sites:             siteValidator{store: dependencies.StructureStore},
 		ScopeContainment:  NewScopeContainmentPort(structure.NewPort(dependencies.StructureStore, dependencies.InventoryStore)),
 		Notifier:          NewAccessRequestNotifierPort(dependencies.NotificationStore),
+		Members:           membership,
 		Parties:           partyLinker,
 		Offboarding:       offboardingPorts,
 		Authorizer:        auth.Authorizer,

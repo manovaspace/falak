@@ -104,7 +104,7 @@ func newIAMHarness(t *testing.T) iamHarness {
 		Evaluator:  evaluator,
 	}
 	app := fiber.New(fiber.Config{ErrorHandler: middleware.ErrorHandler})
-	repository := Repository{Store: store, Locations: iamLocations{}, Sites: iamSites{}, ScopeContainment: iamContainment{}}
+	repository := Repository{Store: store, Locations: iamLocations{}, Sites: iamSites{}, ScopeContainment: iamContainment{}, Members: testutil.ActiveMembers{}}
 	RegisterIAM(app.Group("/api/v1"), authenticator, repository)
 
 	tokens := make(map[string]string)

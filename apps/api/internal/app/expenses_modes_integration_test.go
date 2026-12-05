@@ -176,6 +176,7 @@ func newModeServer(t *testing.T, mode app.Mode) *modeServer {
 		RatesStore:        ratesStore,
 		ObjectStore:       &modeObjectStore{objects: map[string][]byte{}},
 		ExpenseMax:        1 << 20,
+		Membership:        testutil.ActiveMembers{},
 		Authenticator: identity.Authenticator{
 			FallbackOrg: testutil.OrgID,
 			Verifier:    fixture.verifier,
