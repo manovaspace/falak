@@ -123,7 +123,7 @@ Opening and closing use one judgement per source: `ReconcileSource` and `reconci
 | Accepted variance reopen | Same difference is not reopened. An auto-closed one may reopen | `acceptedWithDifference` (`reconcile.go`) |
 | Unbilled grace | Constant of 7 days, no per-organization override | `UnbilledReceiveGraceDays` |
 | Pending receive | Quantity is skipped while a bill-first allocation is pending or failed | `ReceivedKnown` in `reconcileBillLine` |
-| Payable | Still uses the billed quantity, not the received one. Tracked in [#674](https://github.com/manovaspace/falak/issues/674) | expenses payable math |
+| Payable | A short line owes the received quantity times the bill unit price. The bill total stays as billed; the shortfall is stored as `payable_reduction_minor_units` and refreshed by the reconcile ([#674](https://github.com/manovaspace/falak/issues/674)) | `payable.go`, `ReconcileBillLinesAfterCommit` |
 | Tolerance scope | Per item only; category tolerance is not consulted | `itemTolerance` (`reconcile.go`) |
 | Line replacement | A line keeps its id when the edit sends it, so its records stay on it. A stored line the edit drops has its open quantity and price records dismissed after the commit, with the reason `bill line removed from the bill`. | `replaceExpenseLinesTracked` and `dismissRemovedBillLinesAfterCommit` (`expenses/store_postgres.go`, `expenses/discrepancy_reconcile.go`) |
 | Payslip void | Releases receipts without an immediate judgement; the daily sweep judges them. Tracked in [#677](https://github.com/manovaspace/falak/issues/677) | `VoidEntryTx` (`expenses/payslip_finance.go`) |

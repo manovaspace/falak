@@ -312,7 +312,7 @@ const expenseCountFrom = ` FROM expenses.expenses r JOIN expenses.expense_catego
 // a expense. A expense with no account or provider gets NULL names.
 const expenseReferenceJoins = ` LEFT JOIN expenses.accounts pa ON pa.org_id=r.org_id AND pa.id=r.account_id LEFT JOIN expenses.providers rc ON rc.org_id=r.org_id AND rc.id=r.provider_id`
 
-const expenseSelect = `SELECT r.id,r.title,r.category_id,c.name_fa,c.name_en,r.currency_code,r.denomination_code,r.entered_amount::text,r.amount_minor_units::text,r.quantity::text,r.quantity_unit,r.notes,r.purchase_at,r.uploader_subject,''::text,att.first_filename,att.first_media_type,att.first_size_bytes,r.created_at,att.first_object_key,r.due_on::text,COALESCE(pay.paid,0)::text,r.extras,r.account_id::text,CASE WHEN NULLIF(btrim(pa.holder_name),'') IS NOT NULL AND NULLIF(btrim(pa.bank_name),'') IS NOT NULL THEN pa.holder_name||' — '||pa.bank_name ELSE NULLIF(btrim(pa.label),'') END,r.provider_id::text,rc.name,r.version,r.record_status,r.site_id::text,r.voided_at,r.voided_by_subject,r.void_reason,att.attachment_count,att.has_receipt,COALESCE(r.source_module,'') FROM expenses.expenses r JOIN expenses.expense_categories c ON c.org_id=r.org_id AND c.id=r.category_id` + expenseReferenceJoins + expensePaidLateral + attachmentSummaryLateral
+const expenseSelect = `SELECT r.id,r.title,r.category_id,c.name_fa,c.name_en,r.currency_code,r.denomination_code,r.entered_amount::text,r.amount_minor_units::text,r.quantity::text,r.quantity_unit,r.notes,r.purchase_at,r.uploader_subject,''::text,att.first_filename,att.first_media_type,att.first_size_bytes,r.created_at,att.first_object_key,r.due_on::text,COALESCE(pay.paid,0)::text,r.extras,r.account_id::text,CASE WHEN NULLIF(btrim(pa.holder_name),'') IS NOT NULL AND NULLIF(btrim(pa.bank_name),'') IS NOT NULL THEN pa.holder_name||' — '||pa.bank_name ELSE NULLIF(btrim(pa.label),'') END,r.provider_id::text,rc.name,r.version,r.record_status,r.site_id::text,r.voided_at,r.voided_by_subject,r.void_reason,att.attachment_count,att.has_receipt,COALESCE(r.source_module,''),r.payable_reduction_minor_units::text FROM expenses.expenses r JOIN expenses.expense_categories c ON c.org_id=r.org_id AND c.id=r.category_id` + expenseReferenceJoins + expensePaidLateral + attachmentSummaryLateral
 
 const paymentSelect = `SELECT p.id,pa.entry_id::text,CASE WHEN pa.amount_minor_units = p.amount_minor_units THEN p.entered_amount::text ELSE (pa.amount_minor_units / 10.0)::numeric(24,8)::text END,pa.amount_minor_units::text,p.paid_at,p.recorded_at,CASE p.method WHEN 'card_to_card' THEN 'card' WHEN 'card_on_pos' THEN 'card' WHEN 'bank_transfer' THEN 'transfer' WHEN 'online_gateway' THEN 'other' WHEN 'marketplace' THEN 'other' WHEN 'wallet' THEN 'other' ELSE p.method END,p.reference,p.note,p.recorded_by_subject,''::text,p.voided_at,p.voided_by_subject,p.void_reason,COALESCE(p.request_hash,'')::text,p.site_id::text FROM expenses.payment_allocations pa JOIN expenses.payments p ON p.org_id=pa.org_id AND p.id=pa.payment_id`
 
@@ -1472,7 +1472,7 @@ func (s *PostgresStore) writeExpenseUpdate(ctx context.Context, tx *sql.Tx, orgI
 // on a read error, so a partial CSV cannot end successfully.
 func (s *PostgresStore) ExportExpenses(ctx context.Context, where string, args []any) (io.ReadCloser, error) {
 	where, args = scopeExpenseWhere(where, args, tenancy.MustOrg(ctx))
-	rows, err := s.db.QueryContext(ctx, `SELECT r.id,COALESCE(r.title,''),c.name_en,r.currency_code,r.denomination_code,r.entered_amount::text,r.amount_minor_units::text,COALESCE(r.quantity::text,''),COALESCE(r.quantity_unit,''),COALESCE(r.notes,''),r.purchase_at,r.uploader_subject,COALESCE((SELECT a.original_filename FROM expenses.attachments a WHERE a.org_id=r.org_id AND a.owner_type='entry' AND a.owner_id=r.id AND a.removed_at IS NULL ORDER BY a.position ASC, a.created_at ASC, a.id ASC LIMIT 1),''),COALESCE(r.due_on::text,''),COALESCE(pay.paid,0)::text,COALESCE(r.source_module,''),r.extras FROM expenses.expenses r JOIN expenses.expense_categories c ON c.org_id=r.org_id AND c.id=r.category_id`+expensePaidLateral+where+` ORDER BY r.purchase_at DESC,r.id DESC`, args...)
+	rows, err := s.db.QueryContext(ctx, `SELECT r.id,COALESCE(r.title,''),c.name_en,r.currency_code,r.denomination_code,r.entered_amount::text,r.amount_minor_units::text,COALESCE(r.quantity::text,''),COALESCE(r.quantity_unit,''),COALESCE(r.notes,''),r.purchase_at,r.uploader_subject,COALESCE((SELECT a.original_filename FROM expenses.attachments a WHERE a.org_id=r.org_id AND a.owner_type='entry' AND a.owner_id=r.id AND a.removed_at IS NULL ORDER BY a.position ASC, a.created_at ASC, a.id ASC LIMIT 1),''),COALESCE(r.due_on::text,''),COALESCE(pay.paid,0)::text,COALESCE(r.source_module,''),r.extras,r.payable_reduction_minor_units::text FROM expenses.expenses r JOIN expenses.expense_categories c ON c.org_id=r.org_id AND c.id=r.category_id`+expensePaidLateral+where+` ORDER BY r.purchase_at DESC,r.id DESC`, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -1928,7 +1928,7 @@ func scanExpense(scanner interface{ Scan(...any) error }) (Expense, *string, err
 	var extras json.RawMessage
 	var accountID, accountName, providerID, providerName, siteID, voidedBy, voidReason sql.NullString
 	var voidedAt sql.NullTime
-	err := scanner.Scan(&item.ID, &item.Title, &item.CategoryID, &item.CategoryNameFA, &item.CategoryNameEN, &item.CurrencyCode, &item.Denomination, &item.EnteredAmount, &item.AmountMinorUnits, &item.Quantity, &item.QuantityUnit, &item.Notes, &item.PurchaseAt, &item.UploaderSubject, &item.UploaderName, &item.OriginalFilename, &item.MediaType, &item.FileSize, &item.CreatedAt, &objectKey, &item.DueOn, &item.PaidMinorUnits, &extras, &accountID, &accountName, &providerID, &providerName, &item.Version, &item.RecordStatus, &siteID, &voidedAt, &voidedBy, &voidReason, &item.AttachmentCount, &item.HasReceipt, &item.sourceModule)
+	err := scanner.Scan(&item.ID, &item.Title, &item.CategoryID, &item.CategoryNameFA, &item.CategoryNameEN, &item.CurrencyCode, &item.Denomination, &item.EnteredAmount, &item.AmountMinorUnits, &item.Quantity, &item.QuantityUnit, &item.Notes, &item.PurchaseAt, &item.UploaderSubject, &item.UploaderName, &item.OriginalFilename, &item.MediaType, &item.FileSize, &item.CreatedAt, &objectKey, &item.DueOn, &item.PaidMinorUnits, &extras, &accountID, &accountName, &providerID, &providerName, &item.Version, &item.RecordStatus, &siteID, &voidedAt, &voidedBy, &voidReason, &item.AttachmentCount, &item.HasReceipt, &item.sourceModule, &item.PayableReductionMinorUnits)
 	if err != nil {
 		return item, objectKey, err
 	}
@@ -2441,15 +2441,15 @@ func (s *expenseCSVStream) Read(p []byte) (int, error) {
 			s.complete = true
 			return 0, io.EOF
 		}
-		var id, title, category, currency, denomination, amount, minor, quantity, unit, notes, subject, filename, dueOn, paidMinor, sourceModule string
+		var id, title, category, currency, denomination, amount, minor, quantity, unit, notes, subject, filename, dueOn, paidMinor, sourceModule, reduction string
 		var extrasRaw json.RawMessage
 		var at time.Time
-		if err := s.rows.Scan(&id, &title, &category, &currency, &denomination, &amount, &minor, &quantity, &unit, &notes, &at, &subject, &filename, &dueOn, &paidMinor, &sourceModule, &extrasRaw); err != nil {
+		if err := s.rows.Scan(&id, &title, &category, &currency, &denomination, &amount, &minor, &quantity, &unit, &notes, &at, &subject, &filename, &dueOn, &paidMinor, &sourceModule, &extrasRaw, &reduction); err != nil {
 			return s.fail(err)
 		}
 		// One derivation path for list, get, and CSV: the expense's totals come
 		// from the same rules, not a second SQL expression.
-		item := Expense{AmountMinorUnits: minor, PaidMinorUnits: paidMinor}
+		item := Expense{AmountMinorUnits: minor, PaidMinorUnits: paidMinor, PayableReductionMinorUnits: reduction}
 		if dueOn != "" {
 			item.DueOn = &dueOn
 		}
@@ -2994,8 +2994,8 @@ func (s *PostgresStore) MoneyAccountExpenseSummary(ctx context.Context, id uuid.
 	var summary MoneyAccountExpenseSummary
 	err := s.db.QueryRowContext(ctx, `SELECT
 		COALESCE(SUM(r.amount_minor_units), 0)::bigint,
-		COALESCE(SUM(GREATEST(r.amount_minor_units - COALESCE(pay.paid, 0), 0)), 0)::bigint,
-		(COUNT(*) FILTER (WHERE r.amount_minor_units - COALESCE(pay.paid, 0) > 0))::int
+		COALESCE(SUM(GREATEST(r.amount_minor_units - r.payable_reduction_minor_units - COALESCE(pay.paid, 0), 0)), 0)::bigint,
+		(COUNT(*) FILTER (WHERE r.amount_minor_units - r.payable_reduction_minor_units - COALESCE(pay.paid, 0) > 0))::int
 		FROM expenses.expenses r`+expensePaidLateral+where, args...).
 		Scan(&summary.TotalMinorUnits, &summary.UnpaidMinorUnits, &summary.OpenCount)
 	if err != nil {

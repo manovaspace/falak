@@ -34,7 +34,7 @@ const entrySelect = `SELECT r.id,r.type,r.adjustment_direction,r.title,r.categor
 	`r.provider_id::text,rc.name,r.counterparty_party_id::text,r.person_party_id::text,` +
 	`r.version,r.record_status,r.site_id::text,r.source_module,r.source_type,r.source_id,r.source_version,` +
 	`r.uploader_subject,att.first_filename,att.first_media_type,att.first_size_bytes,r.created_at,` +
-	`r.voided_at,r.voided_by_subject,r.void_reason,pa.site_id::text,pta.site_id::text,att.attachment_count,att.has_receipt` +
+	`r.voided_at,r.voided_by_subject,r.void_reason,pa.site_id::text,pta.site_id::text,att.attachment_count,att.has_receipt,r.payable_reduction_minor_units::text` +
 	` FROM expenses.expenses r` + entryReferenceJoins + expensePaidLateral + attachmentSummaryLateral
 
 func scopeEntryWhere(where string, args []any, orgID uuid.UUID) (string, []any) {
@@ -1088,9 +1088,10 @@ func deriveEntry(item *Entry, today string) {
 	item.RecordedBySubject = item.UploaderSubject
 
 	tmp := Expense{
-		AmountMinorUnits: item.AmountMinorUnits,
-		PaidMinorUnits:   item.AmountPaidUnits,
-		DueOn:            item.DueOn,
+		AmountMinorUnits:           item.AmountMinorUnits,
+		PaidMinorUnits:             item.AmountPaidUnits,
+		DueOn:                      item.DueOn,
+		PayableReductionMinorUnits: item.PayableReductionMinorUnits,
 	}
 	deriveExpenseForDay(&tmp, today)
 	item.AmountPaidUnits = tmp.PaidMinorUnits
@@ -1153,6 +1154,7 @@ func scanEntry(scanner interface{ Scan(...any) error }) (Entry, error) {
 		&item.Version, &item.RecordStatus, &siteID, &sourceModule, &sourceType, &sourceID, &sourceVersion,
 		&item.UploaderSubject, &origFilename, &mediaType, &fileSize, &item.CreatedAt,
 		&voidedAt, &voidedBySubject, &voidReason, &fromAccSiteID, &toAccSiteID, &item.AttachmentCount, &item.HasReceipt,
+		&item.PayableReductionMinorUnits,
 	); err != nil {
 		return Entry{}, err
 	}

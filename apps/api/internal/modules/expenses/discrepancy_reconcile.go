@@ -154,10 +154,15 @@ func (s *PostgresStore) loadBillLineSnapshot(ctx context.Context, orgID, expense
 // lineIDs is empty) after a change has committed. It is best effort: every failure
 // is logged and the caller's result stands.
 func (s *PostgresStore) ReconcileBillLinesAfterCommit(ctx context.Context, orgID, expenseID uuid.UUID, lineIDs []uuid.UUID, closingBatch *uuid.UUID, actor string) {
+	ctx = tenancy.WithOrg(ctx, orgID)
+	// The payable follows the received quantity whether or not the purchase discrepancy
+	// port is wired, so it refreshes first (#674).
+	if err := s.refreshPayableReduction(ctx, orgID, expenseID); err != nil {
+		slog.Default().Warn("purchase payable: refresh received shortfall failed", "expense_id", expenseID.String(), "error", err.Error())
+	}
 	if s.receiveDiscrepancies == nil {
 		return
 	}
-	ctx = tenancy.WithOrg(ctx, orgID)
 	if len(lineIDs) == 0 {
 		all, err := s.billLineIDs(ctx, orgID, expenseID)
 		if err != nil {

@@ -20,8 +20,8 @@ SELECT count(*)::bigint AS expense_count,
   COALESCE(SUM(r.entered_amount), 0)::text AS total_entered_amount,
   COALESCE(SUM(r.amount_minor_units), 0)::text AS total_minor_units,
   COALESCE(SUM(s.paid), 0)::text AS paid_minor_units,
-  COALESCE(SUM(GREATEST(r.amount_minor_units - s.paid, 0)), 0)::text AS remaining_minor_units,
-  (COUNT(*) FILTER (WHERE r.amount_minor_units - s.paid > 0))::bigint AS unpaid_count
+  COALESCE(SUM(GREATEST(r.amount_minor_units - r.payable_reduction_minor_units - s.paid, 0)), 0)::text AS remaining_minor_units,
+  (COUNT(*) FILTER (WHERE r.amount_minor_units - r.payable_reduction_minor_units - s.paid > 0))::bigint AS unpaid_count
 FROM expenses.expenses r
 LEFT JOIN LATERAL (
   SELECT COALESCE(SUM(pa.amount_minor_units), 0) AS paid
@@ -60,8 +60,9 @@ type AccountExpenseSummaryRow struct {
 
 // Summaries of one account or provider over every expense of the organization
 // that names it, in every status. paid is the sum of the non-voided payments of
-// each expense, as the expense read model derives it; remaining is the total
-// minus paid, never below zero per expense. The store formats the amounts.
+// each expense, as the expense read model derives it; remaining is the payable
+// (the total minus the received shortfall, #674) minus paid, never below zero per
+// expense. The store formats the amounts.
 func (q *Queries) AccountExpenseSummary(ctx context.Context, arg AccountExpenseSummaryParams) (AccountExpenseSummaryRow, error) {
 	row := q.db.QueryRowContext(ctx, accountExpenseSummary,
 		arg.OrgID,
@@ -2139,8 +2140,8 @@ SELECT count(*)::bigint AS expense_count,
   COALESCE(SUM(r.entered_amount), 0)::text AS total_entered_amount,
   COALESCE(SUM(r.amount_minor_units), 0)::text AS total_minor_units,
   COALESCE(SUM(s.paid), 0)::text AS paid_minor_units,
-  COALESCE(SUM(GREATEST(r.amount_minor_units - s.paid, 0)), 0)::text AS remaining_minor_units,
-  (COUNT(*) FILTER (WHERE r.amount_minor_units - s.paid > 0))::bigint AS unpaid_count
+  COALESCE(SUM(GREATEST(r.amount_minor_units - r.payable_reduction_minor_units - s.paid, 0)), 0)::text AS remaining_minor_units,
+  (COUNT(*) FILTER (WHERE r.amount_minor_units - r.payable_reduction_minor_units - s.paid > 0))::bigint AS unpaid_count
 FROM expenses.expenses r
 LEFT JOIN LATERAL (
   SELECT COALESCE(SUM(pa.amount_minor_units), 0) AS paid
@@ -2196,6 +2197,27 @@ func (q *Queries) ProviderExpenseSummary(ctx context.Context, arg ProviderExpens
 		&i.UnpaidCount,
 	)
 	return i, err
+}
+
+const setPayableReduction = `-- name: SetPayableReduction :exec
+
+UPDATE expenses.expenses
+SET payable_reduction_minor_units = LEAST($1::bigint, amount_minor_units)
+WHERE org_id = $2::uuid AND id = $3::uuid
+  AND payable_reduction_minor_units <> LEAST($1::bigint, amount_minor_units)
+`
+
+type SetPayableReductionParams struct {
+	PayableReductionMinorUnits int64
+	OrgID                      uuid.UUID
+	ID                         uuid.UUID
+}
+
+// Stores the received shortfall of one expense (#674). Written by the purchase
+// discrepancy reconcile after each receive, link or bill change, and only when the value moves.
+func (q *Queries) SetPayableReduction(ctx context.Context, arg SetPayableReductionParams) error {
+	_, err := q.db.ExecContext(ctx, setPayableReduction, arg.PayableReductionMinorUnits, arg.OrgID, arg.ID)
+	return err
 }
 
 const softRemoveAttachment = `-- name: SoftRemoveAttachment :execrows

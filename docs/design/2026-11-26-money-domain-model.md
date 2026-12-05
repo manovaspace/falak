@@ -696,7 +696,7 @@ Four of the nine kinds come from bill lines and receives. Code: `apps/api/intern
 
 - **Unlink reopens at once.** Unlinking a receive, voiding its bill or covering only part of it reopens the uncovered quantity immediately, not at the next daily sweep. Within the 7-day grace nothing opens. The daily sweep stays as the backstop for receives that age past grace.
 - **No `missing_conversion` kind.** The closed set stays at nine kinds (ADR-084). Quantities use factor 1 and the literal unit `unit`, because no supplier conversion table exists yet. Until one does, the rule above that a missing conversion opens its own discrepancy is not met; the gap is tracked in [manovaspace/falak#675](https://github.com/manovaspace/falak/issues/675), and a conversion table is the next step.
-- **Payable on received quantity** (the first `quantity_short` default above) is out of scope for #658 and tracked in [manovaspace/falak#674](https://github.com/manovaspace/falak/issues/674).
+- **Payable on received quantity** (the first `quantity_short` default above) is built for #674. A short bill line owes the received quantity times the bill unit price; the difference stays a `quantity_short` record, the credit expected from the supplier. The bill total stays as billed and the reduction is stored on the expense (`payable_reduction_minor_units`), so balances, payments and aging read the payable. The ledger re-post seam is still a no-op, so no journal entry changes until it is wired.
 
 ## 16. Valuation snapshot (USD, gold and other units)
 

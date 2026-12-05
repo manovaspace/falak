@@ -80,10 +80,16 @@ money against an expense: the entered Toman amount, its exact Rial minor units,
 reads derive `paid`, `remaining`, `status`, and `is_overdue` from the sum of
 non-voided ledger rows, so the three outputs cannot disagree.
 
-Status is `unpaid` at zero paid, `paid` when the paid total reaches the expense
-total, and `partial` in between. `is_overdue` is true only while money remains
-outstanding and `due_on` is before the current Tehran calendar day, so an expense
-due today is not overdue yet.
+The payable is the expense total minus the received shortfall: for a bill line
+with known receives and a received quantity below the billed one, the shortfall
+times the bill unit price (#674, money design section 15.1). The stored
+`payable_reduction_minor_units` holds that amount. The reconcile refreshes it after
+each receive, link or bill change, and the bill total never changes.
+
+Status is `unpaid` at zero paid and a payable above zero, `paid` when the paid total
+reaches the payable, and `partial` in between. `is_overdue` is true only while money
+remains outstanding and `due_on` is before the current Tehran calendar day, so an
+expense due today is not overdue yet.
 
 `POST /api/v1/expenses/:id/payments` records a payment. The write locks the
 expense row, sums the non-voided ledger, and inserts only when the new amount
@@ -298,7 +304,7 @@ provider, in every status:
 | `expense_count` | Number of expenses. |
 | `total_entered_amount`, `total_minor_units` | Sum of the expense totals, in the same text form as an expense's `entered_amount` and `amount_minor_units`. |
 | `paid_entered_amount`, `paid_minor_units` | Sum of the non-voided payments of those expenses. |
-| `remaining_entered_amount`, `remaining_minor_units` | Sum of each expense's remaining amount, where an expense's remaining is its total minus its paid amount, never below zero. |
+| `remaining_entered_amount`, `remaining_minor_units` | Sum of each expense's remaining amount, where an expense's remaining is its payable (total minus the received shortfall, #674) minus its paid amount, never below zero. |
 | `unpaid_count` | Expenses whose remaining amount is above zero. |
 
 The summary is one aggregate query per endpoint (`AccountExpenseSummary`,

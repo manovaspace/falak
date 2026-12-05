@@ -20,24 +20,24 @@ func TestExpenseStatusFiltersAcceptEveryValue(t *testing.T) {
 		{
 			status:      statusUnpaid,
 			wantArgs:    []any{statusUnpaid},
-			wantInWhere: []string{"(CASE WHEN pay.paid = 0 THEN 'unpaid'", "END) = $1"},
+			wantInWhere: []string{"(CASE WHEN pay.paid = 0 AND (r.amount_minor_units - r.payable_reduction_minor_units) > 0 THEN 'unpaid'", "END) = $1"},
 		},
 		{
 			status:      statusPartial,
 			wantArgs:    []any{statusPartial},
-			wantInWhere: []string{"(CASE WHEN pay.paid = 0 THEN 'unpaid'", "END) = $1"},
+			wantInWhere: []string{"(CASE WHEN pay.paid = 0 AND (r.amount_minor_units - r.payable_reduction_minor_units) > 0 THEN 'unpaid'", "END) = $1"},
 		},
 		{
 			status:      statusPaid,
 			wantArgs:    []any{statusPaid},
-			wantInWhere: []string{"pay.paid >= r.amount_minor_units", "END) = $1"},
+			wantInWhere: []string{"pay.paid >= (r.amount_minor_units - r.payable_reduction_minor_units)", "END) = $1"},
 		},
 		{
 			// Overdue is a predicate over the row and the ledger, not a bind
 			// value, so it adds no argument slot.
 			status:      statusFilterOverdue,
 			wantArgs:    nil,
-			wantInWhere: []string{"r.due_on IS NOT NULL", "now() AT TIME ZONE 'Asia/Tehran'", "pay.paid < r.amount_minor_units"},
+			wantInWhere: []string{"r.due_on IS NOT NULL", "now() AT TIME ZONE 'Asia/Tehran'", "pay.paid < (r.amount_minor_units - r.payable_reduction_minor_units)"},
 		},
 	}
 	for _, tc := range cases {
@@ -94,7 +94,7 @@ func TestExpenseSortAcceptsEveryValue(t *testing.T) {
 		{"oldest", true, "r.purchase_at ASC,r.created_at ASC,r.id ASC"},
 		{"amount_desc", false, "r.amount_minor_units DESC,r.id DESC"},
 		{"amount_asc", false, "r.amount_minor_units ASC,r.id ASC"},
-		{"remaining_desc", false, "(r.amount_minor_units - pay.paid) DESC,r.id DESC"},
+		{"remaining_desc", false, "(r.amount_minor_units - r.payable_reduction_minor_units - pay.paid) DESC,r.id DESC"},
 		{"due_asc", false, "r.due_on ASC NULLS LAST,r.id ASC"},
 	}
 	for _, tc := range cases {

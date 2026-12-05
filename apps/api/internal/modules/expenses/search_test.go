@@ -51,7 +51,7 @@ func TestExpenseFiltersBuildsNormalisedSearchAndStatus(t *testing.T) {
 	if args[1] != "paid" {
 		t.Fatalf("status arg = %#v, want paid", args[1])
 	}
-	for _, fragment := range []string{"search_norm($1)", "similarity(search_norm(r.title), search_norm($1))", "pay.paid >= r.amount_minor_units"} {
+	for _, fragment := range []string{"search_norm($1)", "similarity(search_norm(r.title), search_norm($1))", "pay.paid >= (r.amount_minor_units - r.payable_reduction_minor_units)"} {
 		if !strings.Contains(where, fragment) {
 			t.Fatalf("where clause missing %q: %s", fragment, where)
 		}
