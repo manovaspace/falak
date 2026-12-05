@@ -554,7 +554,7 @@ func (s *PostgresStore) LinkReceipts(ctx context.Context, expenseID, lineID, ite
 	if err := tx.Commit(); err != nil {
 		return nil, err
 	}
-	s.closeUnbilledAfterCommit(ctx, org, expenseID, lineID, batchIDs, actor)
+	s.judgeUnbilledAfterLink(ctx, org, expenseID, lineID, batchIDs, actor)
 	return out, nil
 }
 
@@ -590,7 +590,7 @@ func (s *PostgresStore) UnlinkReceipt(ctx context.Context, expenseID, lineID, ba
 	if err := tx.Commit(); err != nil {
 		return err
 	}
-	s.ReconcileBillLinesAfterCommit(ctx, org, expenseID, []uuid.UUID{lineID}, nil, actor)
+	s.judgeUnbilledAfterUnlink(ctx, org, expenseID, lineID, batchID, actor)
 	return nil
 }
 

@@ -8,7 +8,7 @@ supersedes: []
 superseded_by: []
 amends: [052]
 related: [079, 080, 083, 084]
-enforced_by: "planned: apps/api/internal/platform/outbox/envelope_contract_test.go:TestCrossModuleEventEnvelopeContract (manovaspace/falak#459 planned slice 1; slice issue pending); planned: apps/api/internal/modules/inventory/purchase_events_integration_test.go:TestPurchaseConsumerReplayIsIdempotent (manovaspace/falak#459 planned slice 6; slice issue pending); planned: apps/api/internal/modules/finance/receive_projection_integration_test.go:TestReceiveProjectionReplayIsIdempotent (manovaspace/falak#459 planned slice 6; slice issue pending); existing: apps/api/internal/modules/boundary_test.go:TestCrossModuleSQLBoundary"
+enforced_by: "planned: apps/api/internal/platform/outbox/envelope_contract_test.go:TestCrossModuleEventEnvelopeContract (manovaspace/falak#459 planned slice 1; slice issue pending); planned: apps/api/internal/modules/inventory/purchase_events_integration_test.go:TestPurchaseConsumerReplayIsIdempotent (manovaspace/falak#459 planned slice 6; slice issue pending); apps/api/internal/app/purchase_discrepancies_integration_test.go:TestPurchaseDiscrepancyReplayIsIdempotent (manovaspace/falak#658; replays the expenses receive projection and bill-first outcomes); existing: apps/api/internal/modules/boundary_test.go:TestCrossModuleSQLBoundary"
 scope: clients
 tags: [architecture, modules, events, outbox, idempotency, inventory, finance]
 ---

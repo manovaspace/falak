@@ -613,7 +613,12 @@ func (s *PostgresStore) UpdateEntry(ctx context.Context, update EntryUpdate) err
 			return loadErr
 		}
 	}
-	return tx.Commit()
+	if err := tx.Commit(); err != nil {
+		return err
+	}
+	// A changed unit price moves the price variance of a bill line (Money doc §15.1).
+	s.ReconcileBillLinesAfterCommit(ctx, orgID, update.ID, nil, nil, update.Actor)
+	return nil
 }
 
 func (s *PostgresStore) VoidEntry(ctx context.Context, input VoidExpenseInput) error {

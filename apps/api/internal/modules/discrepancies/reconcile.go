@@ -256,40 +256,20 @@ type openSourceRow struct {
 	difference string
 }
 
-const openBySourceSQL = `SELECT d.id, d.kind, d.difference::text
-FROM discrepancies.discrepancies d
-WHERE d.org_id = $1
-  AND d.status = 'open'
-  AND EXISTS (
-      SELECT 1
-      FROM discrepancies.discrepancy_refs dr
-      WHERE dr.org_id = d.org_id
-        AND dr.discrepancy_id = d.id
-        AND dr.ref_role = 'source'
-        AND dr.module = $2
-        AND dr.type = $3
-        AND dr.record_id = $4
-  )
-ORDER BY d.detected_at, d.id`
-
+// openDiscrepanciesBySource lists the open records of one source, oldest first.
 func openDiscrepanciesBySource(ctx context.Context, tx *sql.Tx, orgID uuid.UUID, source refs.Ref) ([]openSourceRow, error) {
-	rows, err := tx.QueryContext(ctx, openBySourceSQL, orgID, source.Module, source.Type, source.ID)
+	rows, err := sqlcgen.New(tx).ListOpenDiscrepanciesBySource(ctx, sqlcgen.ListOpenDiscrepanciesBySourceParams{
+		OrgID:        orgID,
+		SourceModule: source.Module,
+		SourceType:   source.Type,
+		SourceID:     source.ID,
+	})
 	if err != nil {
 		return nil, fmt.Errorf("discrepancies: list open by source: %w", err)
 	}
-	defer func() { _ = rows.Close() }()
-	var out []openSourceRow
-	for rows.Next() {
-		var row openSourceRow
-		var kind string
-		if err := rows.Scan(&row.id, &kind, &row.difference); err != nil {
-			return nil, fmt.Errorf("discrepancies: scan open by source: %w", err)
-		}
-		row.kind = Kind(kind)
-		out = append(out, row)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
+	out := make([]openSourceRow, 0, len(rows))
+	for _, row := range rows {
+		out = append(out, openSourceRow{id: row.ID, kind: Kind(row.Kind), difference: row.Difference})
 	}
 	return out, nil
 }
@@ -297,30 +277,15 @@ func openDiscrepanciesBySource(ctx context.Context, tx *sql.Tx, orgID uuid.UUID,
 // acceptedWithDifference reports whether the owner resolved a record of desired's
 // kind and difference by hand (explained, written off, corrected or dismissed).
 // Auto-closed records do not count: a self-closed variance may reopen.
-const acceptedSQL = `SELECT EXISTS (
-  SELECT 1
-  FROM discrepancies.discrepancies d
-  WHERE d.org_id = $1
-    AND d.status <> 'open'
-    AND d.resolution_kind IS NOT NULL
-    AND d.resolution_kind <> 'auto_closed'
-    AND d.kind = $2
-    AND d.difference = $5::numeric
-    AND EXISTS (
-        SELECT 1
-        FROM discrepancies.discrepancy_refs dr
-        WHERE dr.org_id = d.org_id
-          AND dr.discrepancy_id = d.id
-          AND dr.ref_role = 'source'
-          AND dr.module = $3
-          AND dr.type = $4
-          AND dr.record_id = $6
-    )
-)`
-
 func acceptedWithDifference(ctx context.Context, tx *sql.Tx, orgID uuid.UUID, source refs.Ref, desired *OpenInput) (bool, error) {
-	var accepted bool
-	err := tx.QueryRowContext(ctx, acceptedSQL, orgID, string(desired.Kind), source.Module, source.Type, desiredDifference(desired), source.ID).Scan(&accepted)
+	accepted, err := sqlcgen.New(tx).AcceptedDiscrepancyExistsForSource(ctx, sqlcgen.AcceptedDiscrepancyExistsForSourceParams{
+		OrgID:        orgID,
+		Kind:         string(desired.Kind),
+		Difference:   desiredDifference(desired),
+		SourceModule: source.Module,
+		SourceType:   source.Type,
+		SourceID:     source.ID,
+	})
 	if err != nil {
 		return false, fmt.Errorf("discrepancies: check accepted variance: %w", err)
 	}

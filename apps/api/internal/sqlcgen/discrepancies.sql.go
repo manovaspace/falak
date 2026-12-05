@@ -13,6 +13,54 @@ import (
 	"github.com/google/uuid"
 )
 
+const acceptedDiscrepancyExistsForSource = `-- name: AcceptedDiscrepancyExistsForSource :one
+SELECT EXISTS (
+  SELECT 1
+  FROM discrepancies.discrepancies d
+  WHERE d.org_id = $1
+    AND d.status <> 'open'
+    AND d.resolution_kind IS NOT NULL
+    AND d.resolution_kind <> 'auto_closed'
+    AND d.kind = $2
+    AND d.difference = $3::numeric
+    AND EXISTS (
+        SELECT 1
+        FROM discrepancies.discrepancy_refs dr
+        WHERE dr.org_id = d.org_id
+          AND dr.discrepancy_id = d.id
+          AND dr.ref_role = 'source'
+          AND dr.module = $4
+          AND dr.type = $5
+          AND dr.record_id = $6
+    )
+) AS accepted
+`
+
+type AcceptedDiscrepancyExistsForSourceParams struct {
+	OrgID        uuid.UUID
+	Kind         string
+	Difference   string
+	SourceModule string
+	SourceType   string
+	SourceID     uuid.UUID
+}
+
+// True when the owner resolved a record of this source, kind and difference by hand
+// (any resolution except auto_closed). A self-closed variance may reopen, so it does not count.
+func (q *Queries) AcceptedDiscrepancyExistsForSource(ctx context.Context, arg AcceptedDiscrepancyExistsForSourceParams) (bool, error) {
+	row := q.db.QueryRowContext(ctx, acceptedDiscrepancyExistsForSource,
+		arg.OrgID,
+		arg.Kind,
+		arg.Difference,
+		arg.SourceModule,
+		arg.SourceType,
+		arg.SourceID,
+	)
+	var accepted bool
+	err := row.Scan(&accepted)
+	return accepted, err
+}
+
 const closeDiscrepancyByID = `-- name: CloseDiscrepancyByID :execrows
 UPDATE discrepancies.discrepancies
 SET status = 'resolved',
@@ -718,6 +766,67 @@ func (q *Queries) ListDiscrepancyStatusesByIDs(ctx context.Context, arg ListDisc
 	for rows.Next() {
 		var i ListDiscrepancyStatusesByIDsRow
 		if err := rows.Scan(&i.ID, &i.Status, &i.ResolutionKind); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listOpenDiscrepanciesBySource = `-- name: ListOpenDiscrepanciesBySource :many
+SELECT d.id, d.kind, d.difference::text AS difference
+FROM discrepancies.discrepancies d
+WHERE d.org_id = $1
+  AND d.status = 'open'
+  AND EXISTS (
+      SELECT 1
+      FROM discrepancies.discrepancy_refs dr
+      WHERE dr.org_id = d.org_id
+        AND dr.discrepancy_id = d.id
+        AND dr.ref_role = 'source'
+        AND dr.module = $2
+        AND dr.type = $3
+        AND dr.record_id = $4
+  )
+ORDER BY d.detected_at, d.id
+`
+
+type ListOpenDiscrepanciesBySourceParams struct {
+	OrgID        uuid.UUID
+	SourceModule string
+	SourceType   string
+	SourceID     uuid.UUID
+}
+
+type ListOpenDiscrepanciesBySourceRow struct {
+	ID         uuid.UUID
+	Kind       string
+	Difference string
+}
+
+// Open records of one source, oldest first. Reconciliation compares each one's kind
+// and difference with the desired state of the source (ADR-084).
+func (q *Queries) ListOpenDiscrepanciesBySource(ctx context.Context, arg ListOpenDiscrepanciesBySourceParams) ([]ListOpenDiscrepanciesBySourceRow, error) {
+	rows, err := q.db.QueryContext(ctx, listOpenDiscrepanciesBySource,
+		arg.OrgID,
+		arg.SourceModule,
+		arg.SourceType,
+		arg.SourceID,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListOpenDiscrepanciesBySourceRow
+	for rows.Next() {
+		var i ListOpenDiscrepanciesBySourceRow
+		if err := rows.Scan(&i.ID, &i.Kind, &i.Difference); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

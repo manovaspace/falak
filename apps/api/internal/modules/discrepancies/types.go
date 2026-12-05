@@ -20,8 +20,9 @@ var (
 	ErrResolutionKindRequired = errors.New("resolution_kind is required")
 	// ErrInvalidResolutionKind is returned when resolution_kind is not in the fixed resolution list.
 	ErrInvalidResolutionKind = errors.New("resolution_kind must be corrected, explained, written_off, or dismissed")
-	// ErrResolutionNoteRequired is returned when written_off or dismissed lacks a note.
-	ErrResolutionNoteRequired = errors.New("resolution_note is required for written_off and dismissed")
+	// ErrResolutionNoteRequired is returned when written_off or dismissed lacks a note, or when
+	// explained accepts a quantity or price variance without one.
+	ErrResolutionNoteRequired = errors.New("resolution_note is required for written_off, dismissed, and explained variances")
 	// ErrDismissReasonRequired is returned when dismissing without a reason.
 	ErrDismissReasonRequired = errors.New("reason is required")
 	// ErrInvalidKind is returned when kind is not in the closed set.

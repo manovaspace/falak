@@ -246,3 +246,46 @@ WHERE d.org_id = $1
   AND dr.type = $3
   AND dr.record_id = ANY(string_to_array(NULLIF(sqlc.arg(record_ids_csv)::text, ''), ',')::uuid[])
 ORDER BY d.id ASC;
+
+-- name: ListOpenDiscrepanciesBySource :many
+-- Open records of one source, oldest first. Reconciliation compares each one's kind
+-- and difference with the desired state of the source (ADR-084).
+SELECT d.id, d.kind, d.difference::text AS difference
+FROM discrepancies.discrepancies d
+WHERE d.org_id = sqlc.arg(org_id)
+  AND d.status = 'open'
+  AND EXISTS (
+      SELECT 1
+      FROM discrepancies.discrepancy_refs dr
+      WHERE dr.org_id = d.org_id
+        AND dr.discrepancy_id = d.id
+        AND dr.ref_role = 'source'
+        AND dr.module = sqlc.arg(source_module)
+        AND dr.type = sqlc.arg(source_type)
+        AND dr.record_id = sqlc.arg(source_id)
+  )
+ORDER BY d.detected_at, d.id;
+
+-- name: AcceptedDiscrepancyExistsForSource :one
+-- True when the owner resolved a record of this source, kind and difference by hand
+-- (any resolution except auto_closed). A self-closed variance may reopen, so it does not count.
+SELECT EXISTS (
+  SELECT 1
+  FROM discrepancies.discrepancies d
+  WHERE d.org_id = sqlc.arg(org_id)
+    AND d.status <> 'open'
+    AND d.resolution_kind IS NOT NULL
+    AND d.resolution_kind <> 'auto_closed'
+    AND d.kind = sqlc.arg(kind)
+    AND d.difference = sqlc.arg(difference)::numeric
+    AND EXISTS (
+        SELECT 1
+        FROM discrepancies.discrepancy_refs dr
+        WHERE dr.org_id = d.org_id
+          AND dr.discrepancy_id = d.id
+          AND dr.ref_role = 'source'
+          AND dr.module = sqlc.arg(source_module)
+          AND dr.type = sqlc.arg(source_type)
+          AND dr.record_id = sqlc.arg(source_id)
+    )
+) AS accepted;
