@@ -205,7 +205,7 @@ export default function InventoryPage({
   }
 
   const labels = inventoryListLabels(t, localizeDigits);
-  const itemsEmptyState = inventoryItemsEmptyState(t);
+  const itemsEmptyState = inventoryItemsEmptyState(t, store.canManageCatalog);
   const locationsEmptyState = inventoryLocationsEmptyState(t);
 
   const handlePageChange = (page: number) => {
