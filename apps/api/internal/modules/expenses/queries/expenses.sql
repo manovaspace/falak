@@ -33,6 +33,32 @@ VALUES($1,$2,'out',$3,$4,'IRR','toman',$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$1
 -- name: SetExpenseCreationKey :exec
 UPDATE expenses.expenses SET creation_key=$3, creation_hash=$4 WHERE org_id=$1 AND id=$2;
 
+-- name: UpdateExpenseFields :exec
+-- The always-written edit columns, then the optional ones. Each set_* flag says
+-- whether the caller sent the field: a false flag keeps the stored value, a true
+-- flag with a NULL narg clears it. COALESCE cannot express that, so every
+-- optional column uses CASE.
+UPDATE expenses.expenses
+SET title = sqlc.narg(title)::text,
+  entered_amount = sqlc.arg(entered_amount)::numeric,
+  amount_minor_units = sqlc.arg(amount_minor_units)::numeric,
+  quantity = sqlc.narg(quantity)::numeric,
+  quantity_unit = sqlc.narg(quantity_unit)::text,
+  notes = sqlc.narg(notes)::text,
+  purchase_at = sqlc.arg(purchase_at)::timestamptz,
+  category_id = CASE WHEN sqlc.arg(set_category)::boolean THEN sqlc.narg(category_id)::uuid ELSE category_id END,
+  due_on = CASE WHEN sqlc.arg(set_due_on)::boolean THEN sqlc.narg(due_on)::date ELSE due_on END,
+  account_id = CASE WHEN sqlc.arg(set_account)::boolean THEN sqlc.narg(account_id)::uuid ELSE account_id END,
+  to_money_account_id = CASE WHEN sqlc.arg(set_to_account)::boolean THEN sqlc.narg(to_money_account_id)::uuid ELSE to_money_account_id END,
+  provider_id = CASE WHEN sqlc.arg(set_provider_id)::boolean THEN sqlc.narg(provider_id)::uuid ELSE provider_id END,
+  counterparty_party_id = CASE WHEN sqlc.arg(set_counterparty)::boolean THEN sqlc.narg(counterparty_party_id)::uuid ELSE counterparty_party_id END,
+  person_party_id = CASE WHEN sqlc.arg(set_person_party_id)::boolean THEN sqlc.narg(person_party_id)::uuid ELSE person_party_id END,
+  period_from = CASE WHEN sqlc.arg(set_period_from)::boolean THEN sqlc.narg(period_from)::date ELSE period_from END,
+  period_to = CASE WHEN sqlc.arg(set_period_to)::boolean THEN sqlc.narg(period_to)::date ELSE period_to END,
+  site_id = CASE WHEN sqlc.arg(set_site_id)::boolean THEN sqlc.narg(site_id)::uuid ELSE site_id END,
+  updated_at = now()
+WHERE org_id = sqlc.arg(org_id)::uuid AND id = sqlc.arg(id)::uuid;
+
 -- name: ListAttachmentsByOwner :many
 SELECT id,owner_type,owner_id,kind,caption,object_key,original_filename,media_type,size_bytes,sha256,position,created_at,created_by_subject
 FROM expenses.attachments
