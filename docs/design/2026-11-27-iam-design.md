@@ -66,6 +66,19 @@ Key: `<module>.<resource>.<action>`, lower case, three segments; a fourth segmen
 filter (`.own`). The owner's brainstorm `module.feature.sub-feature.action` maps to this with the
 sub-feature folded into the resource (`finance.payments.void`).
 
+**Module-level exception.** A whole-module action has no resource to name, so its key has two
+segments: `<module>.<action>`. The list is closed and is the only exception to the three-segment
+rule:
+
+- `assets.read`, `assets.write`
+- `inventory.receive`
+- `people.read`
+- `parties.read`
+
+A new two-segment key needs an IAM decision and an update to this list in the same pull request.
+`system.manage` is a developer-only platform key outside every module and is not covered by this
+exception.
+
 Each permission is declared once in its module with:
 
 | Field | Purpose |
