@@ -5,9 +5,10 @@ WHERE org_id = $1 AND source_type = $2 AND source_id = $3 AND source_version = $
 
 -- name: InsertJournalEntry :one
 INSERT INTO ledger.journal_entries (
-  id, org_id, source_type, source_id, source_version, reverses_entry_id, posted_at
+  id, org_id, source_type, source_id, source_version, reverses_entry_id, posted_at,
+  corrects_source_id
 ) VALUES (
-  $1, $2, $3, $4, $5, $6, $7
+  $1, $2, $3, $4, $5, $6, $7, $8
 )
 ON CONFLICT (org_id, source_type, source_id, source_version) DO NOTHING
 RETURNING id;

@@ -39,22 +39,24 @@ func (q *Queries) FindJournalEntryBySource(ctx context.Context, arg FindJournalE
 
 const insertJournalEntry = `-- name: InsertJournalEntry :one
 INSERT INTO ledger.journal_entries (
-  id, org_id, source_type, source_id, source_version, reverses_entry_id, posted_at
+  id, org_id, source_type, source_id, source_version, reverses_entry_id, posted_at,
+  corrects_source_id
 ) VALUES (
-  $1, $2, $3, $4, $5, $6, $7
+  $1, $2, $3, $4, $5, $6, $7, $8
 )
 ON CONFLICT (org_id, source_type, source_id, source_version) DO NOTHING
 RETURNING id
 `
 
 type InsertJournalEntryParams struct {
-	ID              uuid.UUID
-	OrgID           uuid.UUID
-	SourceType      string
-	SourceID        uuid.UUID
-	SourceVersion   int32
-	ReversesEntryID uuid.NullUUID
-	PostedAt        time.Time
+	ID               uuid.UUID
+	OrgID            uuid.UUID
+	SourceType       string
+	SourceID         uuid.UUID
+	SourceVersion    int32
+	ReversesEntryID  uuid.NullUUID
+	PostedAt         time.Time
+	CorrectsSourceID uuid.NullUUID
 }
 
 func (q *Queries) InsertJournalEntry(ctx context.Context, arg InsertJournalEntryParams) (uuid.UUID, error) {
@@ -66,6 +68,7 @@ func (q *Queries) InsertJournalEntry(ctx context.Context, arg InsertJournalEntry
 		arg.SourceVersion,
 		arg.ReversesEntryID,
 		arg.PostedAt,
+		arg.CorrectsSourceID,
 	)
 	var id uuid.UUID
 	err := row.Scan(&id)

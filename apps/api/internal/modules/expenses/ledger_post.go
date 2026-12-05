@@ -17,10 +17,17 @@ package expenses
 //     it as a gap and exits non-zero.
 //   - a database failure: returned, and the caller's transaction rolls back.
 //
+// A posting into a closed fiscal period is a fourth outcome: the ledger store
+// returns ErrPeriodClosed, journalRefusal turns it into ErrPeriodClosed, and the
+// write rolls back, so the user gets the period_closed error. It is not logged and
+// skipped (ADR-088).
+//
 // Edits are journaled by version. An entry's journal key carries its version
 // (expenses.expenses.version, bumped by the revisions recorder on every change).
 // A change posts the new version and a reversal of the previous version's entry,
-// in the same transaction (resyncLedgerEntryTx).
+// in the same transaction (resyncLedgerEntryTx). When the previous version's month
+// is closed, the change is a late correction instead: both posts go to the open
+// period at the change time and point at the previous version (correctLedgerEntryTx).
 
 import (
 	"context"
@@ -282,8 +289,9 @@ func setLedgerToMoney(ctx context.Context, q *sqlcgen.Queries, orgID, accountID 
 }
 
 // journalRefusal decides what a user-facing write does with an error from the
-// journal. A refusal is logged with the record and dropped; any other error (a
-// database failure) is returned, which rolls the write back.
+// journal. A refusal is logged with the record and dropped; a posting into a
+// closed fiscal period is returned as ErrPeriodClosed; any other error (a database
+// failure) is returned as it is. A returned error rolls the write back.
 func journalRefusal(err error, recordType string, recordID uuid.UUID) error {
 	if err == nil {
 		return nil
@@ -293,6 +301,19 @@ func journalRefusal(err error, recordType string, recordID uuid.UUID) error {
 		slog.Default().Warn("ledger refused record; no journal entry written",
 			"record_type", recordType, "record_id", recordID.String(), "error", err.Error())
 		return nil
+	}
+	if errors.Is(err, ledgerstore.ErrPeriodClosed) {
+		return ErrPeriodClosed
+	}
+	return err
+}
+
+// backfillPeriodRefusal turns a posting into a closed period into a refusal for the
+// backfill: the record is listed as a gap, the run goes on, and the record is not
+// written into a locked month.
+func backfillPeriodRefusal(err error) error {
+	if errors.Is(err, ledgerstore.ErrPeriodClosed) {
+		return &ledgerstore.RefusedError{Err: err}
 	}
 	return err
 }
@@ -373,13 +394,23 @@ func postPaymentJournal(ctx context.Context, tx *sql.Tx, row ledgerRow) (bool, e
 		return original.Inserted, nil
 	}
 	voided := row.Record
-	reversal, err := ledgerstore.PostTx(ctx, tx, ledger.Record{
+	reversalRecord := ledger.Record{
 		EntryType:     ledger.EntryReversal,
 		Reverses:      &voided,
 		SourceType:    ledgerSourcePaymentVoid,
 		SourceID:      voided.SourceID,
 		SourceVersion: ledgerPaymentVersion,
-	}, *row.VoidedAt)
+	}
+	// A void of a payment in a closed month is a late correction: the reversal
+	// posts at the void time, in the open period, and points at the original.
+	closed, err := ledgerstore.IsPeriodClosedTx(ctx, tx, row.At)
+	if err != nil {
+		return false, err
+	}
+	if closed {
+		reversalRecord.CorrectsSource = &voided
+	}
+	reversal, err := ledgerstore.PostTx(ctx, tx, reversalRecord, *row.VoidedAt)
 	if err != nil {
 		return false, err
 	}
@@ -397,11 +428,22 @@ func postPaymentJournal(ctx context.Context, tx *sql.Tx, row ledgerRow) (bool, e
 //     not in the journal, so the reversal always has its original.
 //
 // An edit posts both steps; a void posts only the reversal (the stored state is
-// void); a restore of a voided entry posts only the new version.
+// void); a restore of a voided entry posts only the new version. A change to an
+// entry whose previous version sits in a closed fiscal period is a late correction
+// (correctLedgerEntryTx) and posts in the open period.
 func resyncLedgerEntryTx(ctx context.Context, tx *sql.Tx, orgID, entryID uuid.UUID, prev ledgerRow, changedAt time.Time) error {
 	current, err := loadLedgerEntry(ctx, sqlcgen.New(tx), orgID, entryID)
 	if err != nil {
 		return journalRefusal(err, ledgerRecordEntry, entryID)
+	}
+	if prev.Skip == "" && prev.Status == "posted" {
+		closed, err := ledgerstore.IsPeriodClosedTx(ctx, tx, prev.At)
+		if err != nil {
+			return err
+		}
+		if closed {
+			return correctLedgerEntryTx(ctx, tx, entryID, prev, current, changedAt)
+		}
 	}
 	if current.Skip == "" && current.Status == "posted" {
 		if _, err := ledgerstore.PostTx(ctx, tx, current.Record, current.At); err != nil {
@@ -429,6 +471,40 @@ func resyncLedgerEntryTx(ctx context.Context, tx *sql.Tx, orgID, entryID uuid.UU
 	return journalRefusal(err, ledgerRecordEntry, entryID)
 }
 
+// correctLedgerEntryTx journals a change to an entry whose previous version is in a
+// closed fiscal period (ADR-088, late correction). The original is never edited. The
+// new version and the reversal of the previous version post at changedAt (the
+// reversal at the void time when the entry is voided), in the open period, and both
+// carry corrects_source_id pointing at the previous version's journal entry. The
+// original is posted first when it is missing; in a closed period that refuses the
+// change with ErrPeriodClosed, because a correction needs its original.
+func correctLedgerEntryTx(ctx context.Context, tx *sql.Tx, entryID uuid.UUID, prev, current ledgerRow, changedAt time.Time) error {
+	original := prev.Record
+	if _, err := ledgerstore.PostTx(ctx, tx, original, prev.At); err != nil {
+		return journalRefusal(err, ledgerRecordEntry, entryID)
+	}
+	if current.Skip == "" && current.Status == "posted" {
+		next := current.Record
+		next.CorrectsSource = &original
+		if _, err := ledgerstore.PostTx(ctx, tx, next, changedAt); err != nil {
+			return journalRefusal(err, ledgerRecordEntry, entryID)
+		}
+	}
+	at := changedAt
+	if current.VoidedAt != nil {
+		at = *current.VoidedAt
+	}
+	_, err := ledgerstore.PostTx(ctx, tx, ledger.Record{
+		EntryType:      ledger.EntryReversal,
+		Reverses:       &original,
+		CorrectsSource: &original,
+		SourceType:     ledgerSourceEntryReversal,
+		SourceID:       entryID,
+		SourceVersion:  original.SourceVersion,
+	}, at)
+	return journalRefusal(err, ledgerRecordEntry, entryID)
+}
+
 // ledgerBackfillEntry journals one posted entry of the backfill, at its current
 // version. It reports whether a journal entry was inserted.
 func ledgerBackfillEntry(ctx context.Context, tx *sql.Tx, orgID, entryID uuid.UUID) (bool, string, error) {
@@ -441,7 +517,7 @@ func ledgerBackfillEntry(ctx context.Context, tx *sql.Tx, orgID, entryID uuid.UU
 	}
 	posted, err := ledgerstore.PostTx(ctx, tx, row.Record, row.At)
 	if err != nil {
-		return false, "", err
+		return false, "", backfillPeriodRefusal(err)
 	}
 	return posted.Inserted, "", nil
 }
@@ -457,7 +533,7 @@ func ledgerBackfillPayment(ctx context.Context, tx *sql.Tx, orgID, paymentID uui
 		return false, row.Skip, nil
 	}
 	wrote, err := postPaymentJournal(ctx, tx, row)
-	return wrote, "", err
+	return wrote, "", backfillPeriodRefusal(err)
 }
 
 // Payment void rule (ledger). A non-bill entry's money is its payment: the loader

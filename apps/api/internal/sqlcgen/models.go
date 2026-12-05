@@ -149,6 +149,19 @@ type InventoryOrgFieldConfig struct {
 	UpdatedAt time.Time
 }
 
+type LedgerFiscalPeriod struct {
+	ID          uuid.UUID
+	OrgID       uuid.UUID
+	JalaliYear  int32
+	JalaliMonth int32
+	Status      string
+	ClosedAt    sql.NullTime
+	ClosedBy    sql.NullString
+	ReopenedAt  sql.NullTime
+	ReopenedBy  sql.NullString
+	CreatedAt   time.Time
+}
+
 type NotificationsNotification struct {
 	ID               uuid.UUID
 	OrgID            uuid.UUID

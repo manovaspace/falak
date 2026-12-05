@@ -8493,6 +8493,109 @@
         ],
         "type": "object"
       },
+      "FiscalPeriod": {
+        "properties": {
+          "closed_at": {
+            "format": "date-time",
+            "nullable": true,
+            "type": "string"
+          },
+          "closed_by": {
+            "nullable": true,
+            "type": "string"
+          },
+          "jalali_month": {
+            "maximum": 12,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "jalali_year": {
+            "maximum": 1700,
+            "minimum": 1300,
+            "type": "integer"
+          },
+          "reopened_at": {
+            "format": "date-time",
+            "nullable": true,
+            "type": "string"
+          },
+          "reopened_by": {
+            "nullable": true,
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "open",
+              "closed"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "jalali_year",
+          "jalali_month",
+          "status",
+          "closed_at",
+          "closed_by",
+          "reopened_at",
+          "reopened_by"
+        ],
+        "type": "object"
+      },
+      "FiscalPeriodCloseResult": {
+        "properties": {
+          "changed": {
+            "description": "False when the month was already closed; the stored period is returned",
+            "type": "boolean"
+          },
+          "period": {
+            "$ref": "#/components/schemas/FiscalPeriod"
+          },
+          "warnings": {
+            "items": {
+              "$ref": "#/components/schemas/FiscalPeriodWarning"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "period",
+          "changed",
+          "warnings"
+        ],
+        "type": "object"
+      },
+      "FiscalPeriodReopenResult": {
+        "properties": {
+          "period": {
+            "$ref": "#/components/schemas/FiscalPeriod"
+          }
+        },
+        "required": [
+          "period"
+        ],
+        "type": "object"
+      },
+      "FiscalPeriodWarning": {
+        "properties": {
+          "code": {
+            "description": "Discrepancies of the organization still open when the month was closed",
+            "enum": [
+              "open_discrepancies"
+            ],
+            "type": "string"
+          },
+          "count": {
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "code",
+          "count"
+        ],
+        "type": "object"
+      },
       "GoogleAuthorization": {
         "properties": {
           "authorization_url": {
@@ -23766,6 +23869,120 @@
           }
         },
         "summary": "Reconcile a money account under /finance alias (requires finance.accounts.reconcile)"
+      }
+    },
+    "/api/v1/finance/periods/{year}/{month}/close": {
+      "parameters": [
+        {
+          "in": "path",
+          "name": "year",
+          "required": true,
+          "schema": {
+            "maximum": 1700,
+            "minimum": 1300,
+            "type": "integer"
+          }
+        },
+        {
+          "in": "path",
+          "name": "month",
+          "required": true,
+          "schema": {
+            "maximum": 12,
+            "minimum": 1,
+            "type": "integer"
+          }
+        }
+      ],
+      "post": {
+        "operationId": "closeFiscalPeriod",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FiscalPeriodCloseResult"
+                }
+              }
+            },
+            "description": "Closed fiscal period, with warnings"
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Invalid Jalali year or month"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Missing finance.periods.close permission"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Fiscal periods are not configured"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Close a Jalali fiscal month so postings into it are refused; open discrepancies are returned as a warning and do not block (requires finance.periods.close)"
+      }
+    },
+    "/api/v1/finance/periods/{year}/{month}/reopen": {
+      "parameters": [
+        {
+          "in": "path",
+          "name": "year",
+          "required": true,
+          "schema": {
+            "maximum": 1700,
+            "minimum": 1300,
+            "type": "integer"
+          }
+        },
+        {
+          "in": "path",
+          "name": "month",
+          "required": true,
+          "schema": {
+            "maximum": 12,
+            "minimum": 1,
+            "type": "integer"
+          }
+        }
+      ],
+      "post": {
+        "operationId": "reopenFiscalPeriod",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FiscalPeriodReopenResult"
+                }
+              }
+            },
+            "description": "Reopened fiscal period"
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Invalid Jalali year or month"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Missing finance.periods.reopen permission"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Fiscal period is not closed"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Fiscal periods are not configured"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Reopen a closed Jalali fiscal month for postings (requires finance.periods.reopen)"
       }
     },
     "/api/v1/guarantees": {
