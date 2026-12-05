@@ -111,3 +111,16 @@ LEFT JOIN expenses.expense_categories c ON c.org_id = e.org_id AND c.id = e.cate
 WHERE pa.org_id = sqlc.arg(org_id)
   AND pa.payment_id = ANY(string_to_array(NULLIF(sqlc.arg(payment_ids_csv)::text, ''), ',')::uuid[])
 ORDER BY pa.created_at ASC, pa.id ASC;
+
+-- name: GetFinancePaymentByID :one
+SELECT
+  p.id::text AS id, p.direction, p.money_account_id,
+  ma.label AS money_account_label, ma.holder_name AS money_account_holder_name, ma.bank_name AS money_account_bank_name,
+  p.cheque_id, p.site_id, p.counterparty_party_id, p.payment_detail_id,
+  p.entered_amount::text AS entered_amount, p.amount_minor_units::text AS amount_minor_units,
+  p.paid_at, p.recorded_at, p.method, p.reference, p.note,
+  p.recorded_by_subject, p.voided_at, p.voided_by_subject, p.void_reason,
+  COALESCE(p.request_hash,'')::text AS request_hash
+FROM expenses.payments p
+LEFT JOIN expenses.accounts ma ON ma.org_id = p.org_id AND ma.id = p.money_account_id
+WHERE p.org_id = $1 AND p.id = $2;

@@ -150,6 +150,80 @@ func (q *Queries) GetChequeStatus(ctx context.Context, arg GetChequeStatusParams
 	return status, err
 }
 
+const getFinancePaymentByID = `-- name: GetFinancePaymentByID :one
+SELECT
+  p.id::text AS id, p.direction, p.money_account_id,
+  ma.label AS money_account_label, ma.holder_name AS money_account_holder_name, ma.bank_name AS money_account_bank_name,
+  p.cheque_id, p.site_id, p.counterparty_party_id, p.payment_detail_id,
+  p.entered_amount::text AS entered_amount, p.amount_minor_units::text AS amount_minor_units,
+  p.paid_at, p.recorded_at, p.method, p.reference, p.note,
+  p.recorded_by_subject, p.voided_at, p.voided_by_subject, p.void_reason,
+  COALESCE(p.request_hash,'')::text AS request_hash
+FROM expenses.payments p
+LEFT JOIN expenses.accounts ma ON ma.org_id = p.org_id AND ma.id = p.money_account_id
+WHERE p.org_id = $1 AND p.id = $2
+`
+
+type GetFinancePaymentByIDParams struct {
+	OrgID uuid.UUID
+	ID    uuid.UUID
+}
+
+type GetFinancePaymentByIDRow struct {
+	ID                     string
+	Direction              string
+	MoneyAccountID         uuid.NullUUID
+	MoneyAccountLabel      sql.NullString
+	MoneyAccountHolderName sql.NullString
+	MoneyAccountBankName   sql.NullString
+	ChequeID               uuid.NullUUID
+	SiteID                 uuid.NullUUID
+	CounterpartyPartyID    uuid.NullUUID
+	PaymentDetailID        uuid.NullUUID
+	EnteredAmount          string
+	AmountMinorUnits       string
+	PaidAt                 time.Time
+	RecordedAt             time.Time
+	Method                 string
+	Reference              sql.NullString
+	Note                   sql.NullString
+	RecordedBySubject      string
+	VoidedAt               sql.NullTime
+	VoidedBySubject        sql.NullString
+	VoidReason             sql.NullString
+	RequestHash            string
+}
+
+func (q *Queries) GetFinancePaymentByID(ctx context.Context, arg GetFinancePaymentByIDParams) (GetFinancePaymentByIDRow, error) {
+	row := q.db.QueryRowContext(ctx, getFinancePaymentByID, arg.OrgID, arg.ID)
+	var i GetFinancePaymentByIDRow
+	err := row.Scan(
+		&i.ID,
+		&i.Direction,
+		&i.MoneyAccountID,
+		&i.MoneyAccountLabel,
+		&i.MoneyAccountHolderName,
+		&i.MoneyAccountBankName,
+		&i.ChequeID,
+		&i.SiteID,
+		&i.CounterpartyPartyID,
+		&i.PaymentDetailID,
+		&i.EnteredAmount,
+		&i.AmountMinorUnits,
+		&i.PaidAt,
+		&i.RecordedAt,
+		&i.Method,
+		&i.Reference,
+		&i.Note,
+		&i.RecordedBySubject,
+		&i.VoidedAt,
+		&i.VoidedBySubject,
+		&i.VoidReason,
+		&i.RequestHash,
+	)
+	return i, err
+}
+
 const getMoneyAccountIsActive = `-- name: GetMoneyAccountIsActive :one
 SELECT is_active FROM expenses.accounts WHERE org_id = $1 AND id = $2
 `
