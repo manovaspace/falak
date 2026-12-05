@@ -300,8 +300,6 @@ const expenseReferenceJoins = ` LEFT JOIN expenses.accounts pa ON pa.org_id=r.or
 
 const expenseSelect = `SELECT r.id,r.title,r.category_id,c.name_fa,c.name_en,r.currency_code,r.denomination_code,r.entered_amount::text,r.amount_minor_units::text,r.quantity::text,r.quantity_unit,r.notes,r.purchase_at,r.uploader_subject,''::text,att.first_filename,att.first_media_type,att.first_size_bytes,r.created_at,att.first_object_key,r.due_on::text,COALESCE(pay.paid,0)::text,r.extras,r.account_id::text,CASE WHEN NULLIF(btrim(pa.holder_name),'') IS NOT NULL AND NULLIF(btrim(pa.bank_name),'') IS NOT NULL THEN pa.holder_name||' — '||pa.bank_name ELSE NULLIF(btrim(pa.label),'') END,r.provider_id::text,rc.name,r.version,r.record_status,r.site_id::text,r.voided_at,r.voided_by_subject,r.void_reason,att.attachment_count,att.has_receipt,COALESCE(r.source_module,''),r.payable_reduction_minor_units::text FROM expenses.expenses r JOIN expenses.expense_categories c ON c.org_id=r.org_id AND c.id=r.category_id` + expenseReferenceJoins + expensePaidLateral + attachmentSummaryLateral
 
-const paymentSelect = `SELECT p.id,pa.entry_id::text,CASE WHEN pa.amount_minor_units = p.amount_minor_units THEN p.entered_amount::text ELSE (pa.amount_minor_units / 10.0)::numeric(24,8)::text END,pa.amount_minor_units::text,p.paid_at,p.recorded_at,CASE p.method WHEN 'card_to_card' THEN 'card' WHEN 'card_on_pos' THEN 'card' WHEN 'bank_transfer' THEN 'transfer' WHEN 'online_gateway' THEN 'other' WHEN 'marketplace' THEN 'other' WHEN 'wallet' THEN 'other' ELSE p.method END,p.reference,p.note,p.recorded_by_subject,''::text,p.voided_at,p.voided_by_subject,p.void_reason,COALESCE(p.request_hash,'')::text,p.site_id::text FROM expenses.payment_allocations pa JOIN expenses.payments p ON p.org_id=pa.org_id AND p.id=pa.payment_id`
-
 // scopeExpenseWhere appends the organization from the request context and
 // excludes drafts to a filter fragment built by the HTTP layer. The caller's
 // argument slice is not reused, so its placeholder numbering stays intact.
@@ -920,15 +918,17 @@ func (s *PostgresStore) Expense(ctx context.Context, id string) (Expense, *strin
 // organization. The lookup is scoped by org_id, so another organization's key
 // is never visible here.
 func (s *PostgresStore) ExpenseByCreationKey(ctx context.Context, key string) (string, string, bool, error) {
-	var expenseID, creationHash string
-	err := s.db.QueryRowContext(ctx, `SELECT id::text,COALESCE(creation_hash,'') FROM expenses.expenses WHERE org_id=$1 AND creation_key=$2 AND record_status='posted' AND type='out'`, tenancy.MustOrg(ctx), key).Scan(&expenseID, &creationHash)
+	row, err := sqlcgen.New(s.db).GetExpenseIDByCreationKey(ctx, sqlcgen.GetExpenseIDByCreationKeyParams{
+		OrgID:       tenancy.MustOrg(ctx),
+		CreationKey: sql.NullString{String: key, Valid: true},
+	})
 	if errors.Is(err, sql.ErrNoRows) {
 		return "", "", false, nil
 	}
 	if err != nil {
 		return "", "", false, err
 	}
-	return expenseID, creationHash, true, nil
+	return row.ID.String(), row.CreationHash, true, nil
 }
 
 func (s *PostgresStore) InsertExpense(ctx context.Context, input ExpenseInsert) error {
@@ -1404,7 +1404,7 @@ func (s *PostgresStore) writeExpenseUpdate(ctx context.Context, tx *sql.Tx, orgI
 		if err != nil {
 			return err
 		}
-		if _, err := tx.ExecContext(ctx, `UPDATE expenses.expenses SET extras=$3,updated_at=now() WHERE id=$1 AND org_id=$2`, update.ID, orgID, extras); err != nil {
+		if err := sqlcgen.New(tx).UpdateExpenseExtras(ctx, sqlcgen.UpdateExpenseExtrasParams{ID: update.ID, OrgID: orgID, Extras: extras}); err != nil {
 			return err
 		}
 	}
@@ -1865,14 +1865,26 @@ func (s *PostgresStore) VoidPayment(ctx context.Context, expenseID, paymentID, a
 }
 
 func (s *PostgresStore) paymentForEntry(ctx context.Context, id, expenseID string) (Payment, error) {
-	payment, err := scanPayment(s.db.QueryRowContext(ctx, paymentSelect+` WHERE p.org_id=$1 AND p.id=$2 AND pa.entry_id=$3`, tenancy.MustOrg(ctx), id, expenseID))
+	paymentID, err := uuid.Parse(id)
+	if err != nil {
+		return Payment{}, ErrPaymentNotFound
+	}
+	expenseUUID, err := uuid.Parse(expenseID)
+	if err != nil {
+		return Payment{}, errInvalidExpenseID
+	}
+	row, err := sqlcgen.New(s.db).GetEntryPaymentByID(ctx, sqlcgen.GetEntryPaymentByIDParams{
+		OrgID:   tenancy.MustOrg(ctx),
+		ID:      paymentID,
+		EntryID: expenseUUID,
+	})
 	if errors.Is(err, sql.ErrNoRows) {
 		return Payment{}, ErrPaymentNotFound
 	}
 	if err != nil {
 		return Payment{}, err
 	}
-	return s.paymentWithName(ctx, payment)
+	return s.paymentWithName(ctx, paymentFromColumns(row.ID, row.EntryID, row.EnteredAmount, row.AmountMinorUnits, row.PaidAt, row.RecordedAt, row.Method, row.Reference, row.Note, row.RecordedBySubject, row.RecordedByName, row.VoidedAt, row.VoidedBySubject, row.VoidReason, row.RequestHash, row.SiteID))
 }
 
 // paymentWithName resolves the recorder's display name through the identity
@@ -1894,6 +1906,81 @@ func (s *PostgresStore) paymentWithName(ctx context.Context, payment Payment) (P
 		payment.Valuations = []Valuation{}
 	}
 	return payment, nil
+}
+
+// expenseFromByIDRow maps the row of GetExpenseByID to the expense read model
+// and returns the storage object key of its first attachment.
+func expenseFromByIDRow(row sqlcgen.GetExpenseByIDRow) (Expense, *string, error) {
+	extras, err := decodeExpenseExtras(row.Extras)
+	if err != nil {
+		return Expense{}, nil, err
+	}
+	item := Expense{
+		ID:                         row.ID.String(),
+		Version:                    int(row.Version),
+		RecordStatus:               row.RecordStatus,
+		Title:                      optionalStringPointer(row.Title),
+		CategoryID:                 row.CategoryID.UUID.String(),
+		CategoryNameFA:             row.NameFa,
+		CategoryNameEN:             row.NameEn,
+		CurrencyCode:               row.CurrencyCode,
+		CurrencyLabel:              "Rial",
+		Denomination:               row.DenominationCode,
+		EnteredAmount:              row.EnteredAmount,
+		AmountMinorUnits:           row.AmountMinorUnits,
+		DueOn:                      optionalNonEmptyString(row.DueOn),
+		AccountID:                  optionalUUIDPointer(row.AccountID),
+		AccountName:                accountDisplayName(row.HolderName, row.BankName, row.Label),
+		ProviderID:                 optionalUUIDPointer(row.ProviderID),
+		ProviderName:               optionalStringPointer(row.ProviderName),
+		SiteID:                     optionalUUIDPointer(row.SiteID),
+		PaidMinorUnits:             row.PaidMinorUnits,
+		PayableReductionMinorUnits: row.PayableReductionMinorUnits,
+		Quantity:                   optionalNonEmptyString(row.Quantity),
+		QuantityUnit:               optionalStringPointer(row.QuantityUnit),
+		Notes:                      optionalStringPointer(row.Notes),
+		Extras:                     extras,
+		PurchaseAt:                 row.PurchaseAt.Time,
+		UploaderSubject:            row.UploaderSubject,
+		OriginalFilename:           optionalStringPointer(row.FirstFilename),
+		MediaType:                  optionalStringPointer(row.FirstMediaType),
+		FileSize:                   optionalInt64Pointer(row.FirstSizeBytes),
+		AttachmentCount:            int(row.AttachmentCount),
+		HasReceipt:                 row.HasReceipt,
+		CreatedAt:                  row.CreatedAt,
+		VoidedAt:                   optionalTimePointer(row.VoidedAt),
+		VoidedBySubject:            optionalStringPointer(row.VoidedBySubject),
+		VoidReason:                 optionalStringPointer(row.VoidReason),
+		sourceModule:               row.SourceModule,
+	}
+	return item, optionalStringPointer(row.FirstObjectKey), nil
+}
+
+// accountDisplayName is the account label of an expense read: holder and bank
+// when both are set, otherwise the trimmed account label.
+func accountDisplayName(holder, bank, label sql.NullString) *string {
+	if hasNonBlank(holder) && hasNonBlank(bank) {
+		name := holder.String + " — " + bank.String
+		return &name
+	}
+	if !hasNonBlank(label) {
+		return nil
+	}
+	name := strings.Trim(label.String, " ")
+	return &name
+}
+
+func hasNonBlank(value sql.NullString) bool {
+	return value.Valid && strings.Trim(value.String, " ") != ""
+}
+
+// optionalNonEmptyString maps the empty string a COALESCE default yields for a
+// NULL column back to an absent value.
+func optionalNonEmptyString(value string) *string {
+	if value == "" {
+		return nil
+	}
+	return &value
 }
 
 func scanExpense(scanner interface{ Scan(...any) error }) (Expense, *string, error) {
@@ -1927,11 +2014,16 @@ func scanExpense(scanner interface{ Scan(...any) error }) (Expense, *string, err
 // expense, and sql.ErrNoRows when the expense does not exist in the caller's
 // organization.
 func loadExpense(ctx context.Context, db *sql.DB, id string) (Expense, *string, error) {
-	if _, err := uuid.Parse(id); err != nil {
+	expenseID, err := uuid.Parse(id)
+	if err != nil {
 		return Expense{}, nil, errInvalidExpenseID
 	}
 	orgID := tenancy.MustOrg(ctx)
-	item, key, err := scanExpense(db.QueryRowContext(ctx, expenseSelect+` WHERE r.org_id=$1 AND r.id=$2 AND r.record_status IN ('posted','void') AND r.type='out'`, orgID, id))
+	row, err := sqlcgen.New(db).GetExpenseByID(ctx, sqlcgen.GetExpenseByIDParams{OrgID: orgID, ID: expenseID})
+	if err != nil {
+		return Expense{}, nil, err
+	}
+	item, key, err := expenseFromByIDRow(row)
 	if err != nil {
 		return Expense{}, nil, err
 	}
@@ -2009,21 +2101,17 @@ func (s *PostgresStore) insertLegacyInitialPaymentTx(
 }
 
 func loadPayments(ctx context.Context, db *sql.DB, expenseID string) ([]Payment, error) {
-	rows, err := db.QueryContext(ctx, paymentSelect+` WHERE pa.org_id=$1 AND pa.entry_id=$2 ORDER BY p.paid_at,p.recorded_at,p.id`, tenancy.MustOrg(ctx), expenseID)
+	expenseUUID, err := uuid.Parse(expenseID)
+	if err != nil {
+		return nil, errInvalidExpenseID
+	}
+	rows, err := sqlcgen.New(db).ListPaymentsForExpense(ctx, sqlcgen.ListPaymentsForExpenseParams{OrgID: tenancy.MustOrg(ctx), EntryID: expenseUUID})
 	if err != nil {
 		return nil, err
 	}
-	defer func() { _ = rows.Close() }()
-	payments := make([]Payment, 0)
-	for rows.Next() {
-		payment, err := scanPayment(rows)
-		if err != nil {
-			return nil, err
-		}
-		payments = append(payments, payment)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
+	payments := make([]Payment, 0, len(rows))
+	for _, row := range rows {
+		payments = append(payments, paymentFromColumns(row.ID, row.EntryID, row.EnteredAmount, row.AmountMinorUnits, row.PaidAt, row.RecordedAt, row.Method, row.Reference, row.Note, row.RecordedBySubject, row.RecordedByName, row.VoidedAt, row.VoidedBySubject, row.VoidReason, row.RequestHash, row.SiteID))
 	}
 	return payments, nil
 }
@@ -2031,22 +2119,18 @@ func loadPayments(ctx context.Context, db *sql.DB, expenseID string) ([]Payment,
 // paymentForExpense resolves an idempotency key for this expense. A key owned by
 // another expense (or by a multi-allocation/unallocated payment) is a conflict:
 // returning that row under this expense's path would leak a payment across expenses.
-func paymentForExpense(ctx context.Context, queryer paymentQueryer, orgID uuid.UUID, key, expenseID string) (Payment, error) {
-	rows, err := queryer.QueryContext(ctx, `SELECT p.id,COALESCE(pa.entry_id::text,''),CASE WHEN pa.amount_minor_units IS NULL OR pa.amount_minor_units = p.amount_minor_units THEN p.entered_amount::text ELSE (pa.amount_minor_units / 10.0)::numeric(24,8)::text END,COALESCE(pa.amount_minor_units,p.amount_minor_units)::text,p.paid_at,p.recorded_at,CASE p.method WHEN 'card_to_card' THEN 'card' WHEN 'card_on_pos' THEN 'card' WHEN 'bank_transfer' THEN 'transfer' WHEN 'online_gateway' THEN 'other' WHEN 'marketplace' THEN 'other' WHEN 'wallet' THEN 'other' ELSE p.method END,p.reference,p.note,p.recorded_by_subject,''::text,p.voided_at,p.voided_by_subject,p.void_reason,COALESCE(p.request_hash,'')::text,p.site_id::text FROM expenses.payments p LEFT JOIN expenses.payment_allocations pa ON pa.org_id=p.org_id AND pa.payment_id=p.id WHERE p.org_id=$1 AND p.idempotency_key=$2`, orgID, key)
+// The same read serves the pre-check on *sql.DB and the in-transaction lookups on *sql.Tx.
+func paymentForExpense(ctx context.Context, db sqlcgen.DBTX, orgID uuid.UUID, key, expenseID string) (Payment, error) {
+	rows, err := sqlcgen.New(db).ListPaymentsByIdempotencyKey(ctx, sqlcgen.ListPaymentsByIdempotencyKeyParams{
+		OrgID:          orgID,
+		IdempotencyKey: sql.NullString{String: key, Valid: true},
+	})
 	if err != nil {
 		return Payment{}, err
 	}
-	defer func() { _ = rows.Close() }()
-	var found []Payment
-	for rows.Next() {
-		payment, err := scanPayment(rows)
-		if err != nil {
-			return Payment{}, err
-		}
-		found = append(found, payment)
-	}
-	if err := rows.Err(); err != nil {
-		return Payment{}, err
+	found := make([]Payment, 0, len(rows))
+	for _, row := range rows {
+		found = append(found, paymentFromColumns(row.ID, row.EntryID, row.EnteredAmount, row.AmountMinorUnits, row.PaidAt, row.RecordedAt, row.Method, row.Reference, row.Note, row.RecordedBySubject, row.RecordedByName, row.VoidedAt, row.VoidedBySubject, row.VoidReason, row.RequestHash, row.SiteID))
 	}
 	if len(found) == 0 {
 		return Payment{}, sql.ErrNoRows
@@ -2055,13 +2139,6 @@ func paymentForExpense(ctx context.Context, queryer paymentQueryer, orgID uuid.U
 		return Payment{}, ErrIdempotencyKeyConflict
 	}
 	return found[0], nil
-}
-
-// paymentQueryer is the subset of *sql.DB and *sql.Tx the idempotency lookups
-// need, so the same read works before and inside the recording transaction.
-type paymentQueryer interface {
-	QueryRowContext(context.Context, string, ...any) *sql.Row
-	QueryContext(context.Context, string, ...any) (*sql.Rows, error)
 }
 
 // checkReplayHash refuses a replay whose key was used for a different payment.
@@ -2074,16 +2151,37 @@ func checkReplayHash(existing Payment, requestHash string) error {
 	return nil
 }
 
-// scanPayment reads exactly the columns selected by paymentSelect.
-func scanPayment(scanner interface{ Scan(...any) error }) (Payment, error) {
-	var payment Payment
-	var siteID sql.NullString
-	err := scanner.Scan(&payment.ID, &payment.ExpenseID, &payment.EnteredAmount, &payment.AmountMinorUnits, &payment.PaidAt, &payment.RecordedAt, &payment.Method, &payment.Reference, &payment.Note, &payment.RecordedBySubject, &payment.RecordedByName, &payment.VoidedAt, &payment.VoidedBySubject, &payment.VoidReason, &payment.RequestHash, &siteID)
-	if err != nil {
-		return payment, err
+// paymentFromColumns maps the columns of the payment reads in expense_reads.sql.
+func paymentFromColumns(
+	id uuid.UUID,
+	entryID, enteredAmount, amountMinorUnits string,
+	paidAt, recordedAt time.Time,
+	method string,
+	reference, note sql.NullString,
+	recordedBySubject, recordedByName string,
+	voidedAt sql.NullTime,
+	voidedBySubject, voidReason sql.NullString,
+	requestHash string,
+	siteID uuid.NullUUID,
+) Payment {
+	return Payment{
+		ID:                id.String(),
+		ExpenseID:         entryID,
+		SiteID:            optionalUUIDPointer(siteID),
+		EnteredAmount:     enteredAmount,
+		AmountMinorUnits:  amountMinorUnits,
+		PaidAt:            paidAt,
+		RecordedAt:        recordedAt,
+		Method:            method,
+		Reference:         optionalStringPointer(reference),
+		Note:              optionalStringPointer(note),
+		RecordedBySubject: recordedBySubject,
+		RecordedByName:    recordedByName,
+		VoidedAt:          optionalTimePointer(voidedAt),
+		VoidedBySubject:   optionalStringPointer(voidedBySubject),
+		VoidReason:        optionalStringPointer(voidReason),
+		RequestHash:       requestHash,
 	}
-	payment.SiteID = optionalStringPointer(siteID)
-	return payment, nil
 }
 
 // nullableOrg adapts the resolved organization to the now NOT NULL org_id
