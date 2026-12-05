@@ -2089,6 +2089,41 @@ paths:
         "400": { $ref: "#/components/responses/ApiError", description: Invalid cheque ID }
         "403": { $ref: "#/components/responses/ApiError", description: Forbidden by site scope }
         "404": { $ref: "#/components/responses/ApiError", description: Cheque not found }
+  /api/v1/finance/periods/{year}/{month}/close:
+    parameters:
+      - { name: year, in: path, required: true, schema: { type: integer, minimum: 1300, maximum: 1700 } }
+      - { name: month, in: path, required: true, schema: { type: integer, minimum: 1, maximum: 12 } }
+    post:
+      operationId: closeFiscalPeriod
+      summary: Close a Jalali fiscal month so postings into it are refused; open discrepancies are returned as a warning and do not block (requires finance.periods.close)
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: Closed fiscal period, with warnings
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/FiscalPeriodCloseResult" }
+        "400": { $ref: "#/components/responses/ApiError", description: Invalid Jalali year or month }
+        "403": { $ref: "#/components/responses/ApiError", description: Missing finance.periods.close permission }
+        "503": { $ref: "#/components/responses/ApiError", description: Fiscal periods are not configured }
+  /api/v1/finance/periods/{year}/{month}/reopen:
+    parameters:
+      - { name: year, in: path, required: true, schema: { type: integer, minimum: 1300, maximum: 1700 } }
+      - { name: month, in: path, required: true, schema: { type: integer, minimum: 1, maximum: 12 } }
+    post:
+      operationId: reopenFiscalPeriod
+      summary: Reopen a closed Jalali fiscal month for postings (requires finance.periods.reopen)
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: Reopened fiscal period
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/FiscalPeriodReopenResult" }
+        "400": { $ref: "#/components/responses/ApiError", description: Invalid Jalali year or month }
+        "403": { $ref: "#/components/responses/ApiError", description: Missing finance.periods.reopen permission }
+        "409": { $ref: "#/components/responses/ApiError", description: Fiscal period is not closed }
+        "503": { $ref: "#/components/responses/ApiError", description: Fiscal periods are not configured }
   /api/v1/cheque-books:
     get:
       operationId: listChequeBooks
@@ -10902,6 +10937,37 @@ components:
         received_on: { type: [string, "null"], format: date }
         branch: { type: [string, "null"], maxLength: 120 }
         note: { type: [string, "null"], maxLength: 2000 }
+    FiscalPeriod:
+      type: object
+      required: [jalali_year, jalali_month, status, closed_at, closed_by, reopened_at, reopened_by]
+      properties:
+        jalali_year: { type: integer, minimum: 1300, maximum: 1700 }
+        jalali_month: { type: integer, minimum: 1, maximum: 12 }
+        status: { type: string, enum: [open, closed] }
+        closed_at: { type: string, format: date-time, nullable: true }
+        closed_by: { type: string, nullable: true }
+        reopened_at: { type: string, format: date-time, nullable: true }
+        reopened_by: { type: string, nullable: true }
+    FiscalPeriodWarning:
+      type: object
+      required: [code, count]
+      properties:
+        code: { type: string, enum: [open_discrepancies], description: Discrepancies of the organization still open when the month was closed }
+        count: { type: integer, minimum: 1 }
+    FiscalPeriodCloseResult:
+      type: object
+      required: [period, changed, warnings]
+      properties:
+        period: { $ref: "#/components/schemas/FiscalPeriod" }
+        changed: { type: boolean, description: False when the month was already closed; the stored period is returned }
+        warnings:
+          type: array
+          items: { $ref: "#/components/schemas/FiscalPeriodWarning" }
+    FiscalPeriodReopenResult:
+      type: object
+      required: [period]
+      properties:
+        period: { $ref: "#/components/schemas/FiscalPeriod" }
     ChequeBookCloseInput:
       type: object
       properties:

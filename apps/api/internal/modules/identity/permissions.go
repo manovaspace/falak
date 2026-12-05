@@ -193,10 +193,16 @@ const (
 	PermFinanceChequesCancel     = authorization.Permission("finance.cheques.cancel")
 	PermFinanceChequeBooksManage = authorization.Permission("finance.cheque_books.manage")
 	PermFinanceGuaranteesManage  = authorization.Permission("finance.guarantees.manage")
-	PermUsersStaffManage         = authorization.Permission("users.staff.manage")
-	PermUsersAdminsManage        = authorization.Permission("users.admins.manage")
-	PermSystemManage             = authorization.Permission("system.manage")
-	PermReportsRead              = authorization.Permission("reports.read")
+
+	// Fiscal periods (ADR-088): closing a Jalali month refuses postings into it;
+	// reopening it is a separate permission.
+	PermFinancePeriodsClose  = authorization.Permission("finance.periods.close")
+	PermFinancePeriodsReopen = authorization.Permission("finance.periods.reopen")
+
+	PermUsersStaffManage  = authorization.Permission("users.staff.manage")
+	PermUsersAdminsManage = authorization.Permission("users.admins.manage")
+	PermSystemManage      = authorization.Permission("system.manage")
+	PermReportsRead       = authorization.Permission("reports.read")
 	// People holds payroll and KPI records, so reading and changing them are
 	// separated: people.payroll.read reveals salary/payslip/payroll amounts and
 	// persons, while people.manage covers editing only. Neither implies the other;
@@ -473,6 +479,8 @@ var adminRolePermissions = []authorization.Permission{
 	PermFinanceChequesCancel,
 	PermFinanceChequeBooksManage,
 	PermFinanceGuaranteesManage,
+	PermFinancePeriodsClose,
+	PermFinancePeriodsReopen,
 	PermUsersStaffManage,
 	PermReportsRead,
 	PermPeopleManage,
@@ -552,6 +560,8 @@ var systemRoleDefs = []authorization.RoleDef{
 			PermFinanceChequesCancel,
 			PermFinanceChequeBooksManage,
 			PermFinanceGuaranteesManage,
+			PermFinancePeriodsClose,
+			PermFinancePeriodsReopen,
 			PermUsersStaffManage,
 			PermUsersAdminsManage,
 			PermSystemManage,
@@ -590,6 +600,10 @@ var systemRoleDefs = []authorization.RoleDef{
 			PermAssetsCostRead,
 			PermAssetsClassesManage,
 			PermAssetsHistoryRead,
+			PermImportsRead,
+			PermImportsReview,
+			PermPeopleWorkLogsRecord,
+			PermSalesTipsPayout,
 		},
 	},
 	{

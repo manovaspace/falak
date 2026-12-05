@@ -21,6 +21,7 @@ import (
 	"github.com/manovaspace/falak/apps/api/internal/modules/identity"
 	"github.com/manovaspace/falak/apps/api/internal/modules/imports"
 	"github.com/manovaspace/falak/apps/api/internal/modules/inventory"
+	ledgerstore "github.com/manovaspace/falak/apps/api/internal/modules/ledger/store"
 	"github.com/manovaspace/falak/apps/api/internal/modules/notifications"
 	"github.com/manovaspace/falak/apps/api/internal/modules/parties"
 	"github.com/manovaspace/falak/apps/api/internal/modules/people"
@@ -429,6 +430,7 @@ func Run(mode Mode) error {
 		AssetCounts:           newAssetCountDiscrepancyPort(discrepancies.NewPort(discrepancyStore)),
 		SalesDiscrepancies:    newSalesDiscrepancyPort(discrepancies.NewPort(discrepancyStore)),
 		DiscrepancyStore:      discrepancyStore,
+		LedgerPeriods:         ledgerstore.NewPeriodStore(db),
 		NotificationStore:     notificationStore,
 		Entitlements:          entitlementsStore,
 		Subscriptions:         entitlementsStore,

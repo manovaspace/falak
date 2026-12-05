@@ -19,6 +19,7 @@ import (
 	"github.com/manovaspace/falak/apps/api/internal/modules/inventory"
 	"github.com/manovaspace/falak/apps/api/internal/modules/itemlogos"
 	"github.com/manovaspace/falak/apps/api/internal/modules/launcher"
+	ledgerperiods "github.com/manovaspace/falak/apps/api/internal/modules/ledger/periods"
 	"github.com/manovaspace/falak/apps/api/internal/modules/notifications"
 	"github.com/manovaspace/falak/apps/api/internal/modules/parties"
 	"github.com/manovaspace/falak/apps/api/internal/modules/people"
@@ -88,6 +89,8 @@ type RouteDependencies struct {
 	SalesDiscrepancies sales.DiscrepancyWriter
 	// DiscrepancyStore manages cross-module discrepancy records and tolerances. nil answers 503.
 	DiscrepancyStore discrepancies.Store
+	// LedgerPeriods closes and reopens fiscal periods (ADR-088). nil answers 503.
+	LedgerPeriods ledgerperiods.Store
 	// NotificationStore manages per-subject in-app notifications. nil answers 503.
 	NotificationStore notifications.Store
 	// Entitlements answers the module check that runs before every inventory
@@ -412,6 +415,10 @@ func RegisterExpenses(app *fiber.App, dependencies RouteDependencies) {
 		partyReader = partyPort{store: dependencies.PartyStore}
 	}
 	v1 := app.Group("/api/v1")
+	var openDiscrepancies ledgerperiods.OpenDiscrepancies
+	if dependencies.DiscrepancyStore != nil {
+		openDiscrepancies = discrepancyOpenCounter{store: dependencies.DiscrepancyStore}
+	}
 	expenses.Handler{
 		Store: dependencies.ExpenseStore, Storage: dependencies.ObjectStore,
 		Items:     itemPort{store: dependencies.InventoryStore},
@@ -422,6 +429,25 @@ func RegisterExpenses(app *fiber.App, dependencies RouteDependencies) {
 		Describer: dependencies.Describer,
 		MaxUpload: dependencies.ExpenseMax, Auth: auth,
 	}.RegisterRoutes(v1)
+	// Fiscal periods share the finance prefix, so they inherit its authentication
+	// and module middleware (ADR-088).
+	ledgerperiods.Handler{
+		Store: dependencies.LedgerPeriods, Discrepancies: openDiscrepancies, Auth: auth,
+	}.RegisterRoutes(v1)
+}
+
+// discrepancyOpenCounter answers the open discrepancy count of the organization
+// for the fiscal period close warning (ADR-088).
+type discrepancyOpenCounter struct {
+	store discrepancies.Store
+}
+
+func (c discrepancyOpenCounter) OpenDiscrepancyCount(ctx context.Context) (int, error) {
+	summary, err := c.store.Summary(ctx, nil, discrepancies.SiteScopeFilter{})
+	if err != nil {
+		return 0, err
+	}
+	return summary.TotalOpen, nil
 }
 
 type sitePort struct {

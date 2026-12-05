@@ -253,6 +253,26 @@ var permissionSpecs = []identity.PermissionSpec{
 		Risk:          identity.RiskMedium,
 		Scopes:        []identity.ScopeType{identity.ScopeOrg, identity.ScopeSite},
 	},
+	{
+		Key:           identity.PermFinancePeriodsClose,
+		Module:        "finance",
+		TitleFA:       "بستن دوره مالی",
+		TitleEN:       "Close fiscal periods",
+		DescriptionFA: "بستن ماه شمسی مالی تا ثبت‌های آن ماه پذیرفته نشوند",
+		DescriptionEN: "Close a Jalali fiscal month so postings into it are refused",
+		Risk:          identity.RiskHigh,
+		Scopes:        []identity.ScopeType{identity.ScopeOrg},
+	},
+	{
+		Key:           identity.PermFinancePeriodsReopen,
+		Module:        "finance",
+		TitleFA:       "بازگشایی دوره مالی",
+		TitleEN:       "Reopen fiscal periods",
+		DescriptionFA: "بازگشایی ماه شمسی مالی بسته‌شده برای ثبت‌های تازه",
+		DescriptionEN: "Reopen a closed Jalali fiscal month for postings",
+		Risk:          identity.RiskHigh,
+		Scopes:        []identity.ScopeType{identity.ScopeOrg},
+	},
 }
 
 func init() {

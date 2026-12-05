@@ -27,6 +27,11 @@ var (
 	// journal entry does not exist yet. The caller posts the original first, with
 	// the business date it has.
 	ErrOriginalNotPosted = errors.New("ledger store: reversal original is not posted")
+	// ErrPeriodClosed is returned when a posting falls in a closed fiscal period
+	// (ADR-088). Nothing is written. It is not a RefusedError: a user-facing write
+	// fails with it rather than logging and going on, and a late correction posts
+	// in the open period instead (see Record.CorrectsSource).
+	ErrPeriodClosed = errors.New("ledger store: fiscal period is closed")
 )
 
 // RefusedError reports that the pure posting refused a record (an unknown account,
@@ -58,6 +63,14 @@ type Posted struct {
 // its reverses_entry_id points at that entry. The reversal's own source key is
 // used for the journal entry and is stripped before the pure posting runs, because
 // the pure posting does not accept a source key on a reversal.
+//
+// A posting whose postedAt falls in a closed fiscal period of the organization is
+// refused with ErrPeriodClosed before anything is written. The check runs after
+// the idempotent lookup, so a record already posted is still returned, and after
+// the pure posting, so a shape refusal stays a RefusedError.
+//
+// A record with CorrectsSource set is a late correction: its journal entry points
+// at the original's entry through corrects_source_id.
 func PostTx(ctx context.Context, tx *sql.Tx, r ledger.Record, postedAt time.Time) (Posted, error) {
 	orgID, ok := tenancy.OrgFrom(ctx)
 	if !ok {
@@ -103,25 +116,56 @@ func PostTx(ctx context.Context, tx *sql.Tx, r ledger.Record, postedAt time.Time
 		reverses = uuid.NullUUID{UUID: originalID, Valid: true}
 	}
 
-	// The pure posting sees the record without its source key (see the doc).
+	var corrects uuid.NullUUID
+	if r.CorrectsSource != nil {
+		if err := checkSourceKey(*r.CorrectsSource); err != nil {
+			return Posted{}, fmt.Errorf("correction original: %w", err)
+		}
+		originalID, err := q.FindJournalEntryBySource(ctx, sqlcgen.FindJournalEntryBySourceParams{
+			OrgID:         orgID,
+			SourceType:    r.CorrectsSource.SourceType,
+			SourceID:      r.CorrectsSource.SourceID,
+			SourceVersion: int32(r.CorrectsSource.SourceVersion),
+		})
+		if errors.Is(err, sql.ErrNoRows) {
+			return Posted{}, fmt.Errorf("%w: %s %s version %d", ErrOriginalNotPosted,
+				r.CorrectsSource.SourceType, r.CorrectsSource.SourceID, r.CorrectsSource.SourceVersion)
+		}
+		if err != nil {
+			return Posted{}, err
+		}
+		corrects = uuid.NullUUID{UUID: originalID, Valid: true}
+	}
+
+	// The pure posting sees the record without its source keys (see the doc).
 	pure := r
 	pure.SourceType = ""
 	pure.SourceID = uuid.Nil
 	pure.SourceVersion = 0
+	pure.CorrectsSource = nil
 	lines, err := ledger.Post(pure)
 	if err != nil {
 		return Posted{}, &RefusedError{Err: err}
 	}
 
+	closed, err := periodClosed(ctx, q, orgID, postedAt)
+	if err != nil {
+		return Posted{}, err
+	}
+	if closed {
+		return Posted{}, ErrPeriodClosed
+	}
+
 	entryID := uuid.New()
 	inserted, err := q.InsertJournalEntry(ctx, sqlcgen.InsertJournalEntryParams{
-		ID:              entryID,
-		OrgID:           orgID,
-		SourceType:      r.SourceType,
-		SourceID:        r.SourceID,
-		SourceVersion:   int32(r.SourceVersion),
-		ReversesEntryID: reverses,
-		PostedAt:        postedAt.UTC(),
+		ID:               entryID,
+		OrgID:            orgID,
+		SourceType:       r.SourceType,
+		SourceID:         r.SourceID,
+		SourceVersion:    int32(r.SourceVersion),
+		ReversesEntryID:  reverses,
+		PostedAt:         postedAt.UTC(),
+		CorrectsSourceID: corrects,
 	})
 	if errors.Is(err, sql.ErrNoRows) {
 		// Another writer posted the same key between the lookup and the insert.

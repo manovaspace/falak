@@ -62,6 +62,12 @@ type Record struct {
 
 	// Reverses is the original record of a reversal.
 	Reverses *Record
+
+	// CorrectsSource is the original record a late correction points at (ADR-088):
+	// a change to an entry whose fiscal period is closed posts its new version and
+	// its reversal in the open period, with this reference. The pure posting does
+	// not read it; the ledger store resolves it to the original's journal entry.
+	CorrectsSource *Record
 }
 
 // Line is one journal line. Exactly one of the debit and credit sides is set by
