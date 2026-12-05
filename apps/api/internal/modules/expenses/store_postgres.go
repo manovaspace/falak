@@ -1829,6 +1829,12 @@ func (s *PostgresStore) VoidPayment(ctx context.Context, expenseID, paymentID, a
 	if err := s.isPeriodClosed(ctx, orgID, paidAt); err != nil {
 		return Payment{}, err
 	}
+	// The non-bill entries the payment is allocated to are read before the void, so
+	// their money is reversed in the journal below (ledger payment void rule).
+	paymentEntries, err := loadLedgerPaymentEntriesBeforeTx(ctx, tx, orgID, paymentUUID)
+	if err != nil {
+		return Payment{}, err
+	}
 	voided, err := q.VoidExpensePayment(ctx, sqlcgen.VoidExpensePaymentParams{
 		OrgID:           orgID,
 		ID:              paymentUUID,
@@ -1843,6 +1849,9 @@ func (s *PostgresStore) VoidPayment(ctx context.Context, expenseID, paymentID, a
 	}
 	voidedID, amountMinor := voided.ID.String(), voided.AmountMinorUnits
 	if err := postLedgerPaymentReversalTx(ctx, tx, orgID, voided.ID); err != nil {
+		return Payment{}, err
+	}
+	if err := resyncLedgerPaymentEntriesTx(ctx, tx, orgID, paymentEntries); err != nil {
 		return Payment{}, err
 	}
 	snapshot, err := expenseSnapshotTx(ctx, tx, orgID, expenseUUID)

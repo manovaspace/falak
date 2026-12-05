@@ -112,21 +112,53 @@ func loadLedgerEntry(ctx context.Context, q *sqlcgen.Queries, orgID, entryID uui
 		if err != nil {
 			return ledgerRow{}, err
 		}
-		switch len(payments) {
+		// DEFAULT (ledger hooks): an advance's person is the employee, who is already the
+		// party on the 1210 line. Account 1210 takes no person detail, so the person is
+		// not passed (checkDetailUsed would refuse the posting).
+		if r.Nature == ledger.NatureFinancing {
+			r.PersonID = nil
+		}
+		// DEFAULT (ledger hooks): a paid asset sale to a named buyer is money only (E13).
+		// Account 1301 takes no party detail, so the buyer is not passed. A sale on
+		// credit has no rule; it has no money side and is skipped below.
+		if r.Nature == ledger.NatureAssets && dir == ledger.DirectionIn {
+			r.PartyID = nil
+		}
+		// A voided payment moved no money: only live payments are the money side, so a
+		// reopened day close (its payment voided) reads as an unpaid entry.
+		var live []sqlcgen.LedgerEntryPaymentsRow
+		for _, p := range payments {
+			if !p.VoidedAt.Valid {
+				live = append(live, p)
+			}
+		}
+		switch len(live) {
 		case 0:
-			out.Skip = "entry has no money side (no party and no payment)"
-			return out, nil
+			// A cheque bank fee is paid on the entry itself: it has no payment row, and
+			// its money account is the entry's account. The source type tells it apart
+			// from an unpaid entry that carries an account.
+			source, err := q.LedgerEntrySource(ctx, sqlcgen.LedgerEntrySourceParams{OrgID: orgID, ID: entryID})
+			if err != nil {
+				return ledgerRow{}, err
+			}
+			if !source.SourceType.Valid || source.SourceType.String != "cheque" || !source.AccountID.Valid {
+				out.Skip = "entry has no money side (no party and no payment)"
+				return out, nil
+			}
+			if err := setLedgerMoney(ctx, q, orgID, source.AccountID.UUID, &r); err != nil {
+				return ledgerRow{}, err
+			}
 		case 1:
+			if !live[0].MoneyAccountID.Valid {
+				out.Skip = "payment of the entry has no money account"
+				return out, nil
+			}
+			if err := setLedgerMoney(ctx, q, orgID, live[0].MoneyAccountID.UUID, &r); err != nil {
+				return ledgerRow{}, err
+			}
 		default:
 			out.Skip = "entry is paid by more than one payment (split payments are not journaled)"
 			return out, nil
-		}
-		if !payments[0].MoneyAccountID.Valid {
-			out.Skip = "payment of the entry has no money account"
-			return out, nil
-		}
-		if err := setLedgerMoney(ctx, q, orgID, payments[0].MoneyAccountID.UUID, &r); err != nil {
-			return ledgerRow{}, err
 		}
 	case "transfer":
 		if !row.AccountID.Valid || !row.ToMoneyAccountID.Valid {
@@ -426,6 +458,52 @@ func ledgerBackfillPayment(ctx context.Context, tx *sql.Tx, orgID, paymentID uui
 	}
 	wrote, err := postPaymentJournal(ctx, tx, row)
 	return wrote, "", err
+}
+
+// Payment void rule (ledger). A non-bill entry's money is its payment: the loader
+// reads live payments only. So when a payment is voided, every non-bill entry it is
+// allocated to is resynced in the same transaction (resyncLedgerEntryTx): its journal
+// is reversed at the void and re-posted from its stored state. A bill is never
+// resynced here: a voided bill payment reverses the payment record (P1/P2), not the
+// bill. The rule is the same for the write path and the backfill.
+type ledgerPaymentEntry struct {
+	EntryID uuid.UUID
+	Before  ledgerRow
+}
+
+// loadLedgerPaymentEntriesBeforeTx reads the journal row of each non-bill entry a
+// payment is allocated to, before the payment is voided. Call it before the void.
+func loadLedgerPaymentEntriesBeforeTx(ctx context.Context, tx *sql.Tx, orgID, paymentID uuid.UUID) ([]ledgerPaymentEntry, error) {
+	allocated, err := sqlcgen.New(tx).LedgerPaymentAllocatedEntries(ctx, sqlcgen.LedgerPaymentAllocatedEntriesParams{OrgID: orgID, PaymentID: paymentID})
+	if err != nil {
+		return nil, err
+	}
+	var out []ledgerPaymentEntry
+	for _, entry := range allocated {
+		// The same bill test the payment loader uses: a bill entry is not resynced.
+		if (entry.Type == "in" || entry.Type == "out") && entry.Nature.Valid &&
+			ledger.IsBill(ledger.Nature(entry.Nature.String), ledgerDirection(entry.Type)) {
+			continue
+		}
+		before, err := loadLedgerBefore(ctx, tx, orgID, entry.ID)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, ledgerPaymentEntry{EntryID: entry.ID, Before: before})
+	}
+	return out, nil
+}
+
+// resyncLedgerPaymentEntriesTx resyncs the entries read by loadLedgerPaymentEntriesBeforeTx
+// after the payment void, in the same transaction.
+func resyncLedgerPaymentEntriesTx(ctx context.Context, tx *sql.Tx, orgID uuid.UUID, entries []ledgerPaymentEntry) error {
+	changedAt := time.Now().UTC()
+	for _, entry := range entries {
+		if err := resyncLedgerEntryTx(ctx, tx, orgID, entry.EntryID, entry.Before, changedAt); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func optionalUUID(id uuid.NullUUID) *uuid.UUID {
