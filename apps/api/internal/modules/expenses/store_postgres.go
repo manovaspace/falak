@@ -1022,6 +1022,9 @@ func (s *PostgresStore) InsertExpense(ctx context.Context, input ExpenseInsert) 
 			}
 		}
 	}
+	if err := postLedgerEntryWithPaymentsTx(ctx, tx, orgID, expenseID); err != nil {
+		return err
+	}
 	if _, err := s.snapshotRecordValuationsTx(ctx, tx, orgID, "entry", expenseID, input.AmountMinorUnits, input.PurchaseAt, 1); err != nil {
 		return err
 	}
@@ -1130,6 +1133,10 @@ func (s *PostgresStore) applyExpenseUpdate(ctx context.Context, tx *sql.Tx, orgI
 	if err != nil {
 		return false, err
 	}
+	journalPrev, err := loadLedgerBefore(ctx, tx, orgID, update.ID)
+	if err != nil {
+		return false, err
+	}
 	if err := s.isPeriodClosed(ctx, orgID, beforeState.OccurredAt); err != nil {
 		return false, err
 	}
@@ -1178,6 +1185,9 @@ func (s *PostgresStore) applyExpenseUpdate(ctx context.Context, tx *sql.Tx, orgI
 	}
 	if !result.Changed {
 		return false, nil
+	}
+	if err := resyncLedgerEntryTx(ctx, tx, orgID, update.ID, journalPrev, time.Now().UTC()); err != nil {
+		return false, err
 	}
 	if err := s.repostTx(ctx, tx, LedgerRepostEvent{
 		OrgID:     orgID,
@@ -1255,6 +1265,10 @@ func (s *PostgresStore) voidRecordTx(ctx context.Context, tx *sql.Tx, orgID uuid
 	if err != nil {
 		return err
 	}
+	journalPrev, err := loadLedgerBefore(ctx, tx, orgID, input.ID)
+	if err != nil {
+		return err
+	}
 	if err := s.isPeriodClosed(ctx, orgID, beforeState.OccurredAt); err != nil {
 		return err
 	}
@@ -1293,6 +1307,9 @@ func (s *PostgresStore) voidRecordTx(ctx context.Context, tx *sql.Tx, orgID uuid
 		VoidedBySubject: sql.NullString{String: input.Actor, Valid: true},
 		VoidReason:      nullableText(input.Reason),
 	}); err != nil {
+		return err
+	}
+	if err := resyncLedgerEntryTx(ctx, tx, orgID, input.ID, journalPrev, time.Now().UTC()); err != nil {
 		return err
 	}
 	if err := s.repostTx(ctx, tx, LedgerRepostEvent{
@@ -1582,6 +1599,9 @@ func (s *PostgresStore) RecordPayment(ctx context.Context, in PaymentRecord) (Pa
 		return Payment{}, err
 	}
 	payUUID := insertedUUID
+	if err := postLedgerPaymentTx(ctx, tx, orgID, payUUID); err != nil {
+		return Payment{}, err
+	}
 	if _, err := s.snapshotRecordValuationsTx(ctx, tx, orgID, "payment", payUUID, in.AmountMinorUnits, in.PaidAt, 1); err != nil {
 		return Payment{}, err
 	}
@@ -1822,6 +1842,9 @@ func (s *PostgresStore) VoidPayment(ctx context.Context, expenseID, paymentID, a
 		return Payment{}, err
 	}
 	voidedID, amountMinor := voided.ID.String(), voided.AmountMinorUnits
+	if err := postLedgerPaymentReversalTx(ctx, tx, orgID, voided.ID); err != nil {
+		return Payment{}, err
+	}
 	snapshot, err := expenseSnapshotTx(ctx, tx, orgID, expenseUUID)
 	if err != nil {
 		return Payment{}, err

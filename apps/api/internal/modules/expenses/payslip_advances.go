@@ -128,6 +128,11 @@ func (l *PayslipLedger) PostAdvanceTx(ctx context.Context, tx *sql.Tx, in Advanc
 	if err != nil {
 		return AdvanceRecord{}, err
 	}
+	// The advance entry's money is the payment just allocated to it. The entry was
+	// written before the payment, so it is journaled now, with that payment.
+	if err := postLedgerEntryWithPaymentsTx(ctx, tx, orgID, entryID); err != nil {
+		return AdvanceRecord{}, err
+	}
 	return AdvanceRecord{EntryID: entryID, PaymentID: paymentID}, nil
 }
 

@@ -17,6 +17,7 @@ sql:
       - "internal/modules/notifications/queries"
       - "internal/modules/assets/queries"
       - "internal/modules/imports/queries"
+      - "internal/modules/ledger/queries"
     gen:
       go:
         package: "sqlcgen"

@@ -298,7 +298,7 @@ func (s *PostgresStore) insertEntryTx(ctx context.Context, tx *sql.Tx, orgID uui
 	}); err != nil {
 		return err
 	}
-	return nil
+	return postLedgerEntryWithPaymentsTx(ctx, tx, orgID, in.ID)
 }
 
 func (s *PostgresStore) InsertTransfer(ctx context.Context, in TransferInsert) error {
@@ -368,6 +368,9 @@ func (s *PostgresStore) InsertTransfer(ctx context.Context, in TransferInsert) e
 	if err := s.trySelfCloseReconciliationsTx(ctx, tx, orgID, in.ToMoneyAccountID, in.OccurredAt.UTC(), transferRef, in.UploaderSubject); err != nil {
 		return err
 	}
+	if err := postLedgerEntryTx(ctx, tx, orgID, in.ID); err != nil {
+		return err
+	}
 	return tx.Commit()
 }
 
@@ -394,6 +397,10 @@ func (s *PostgresStore) UpdateEntry(ctx context.Context, update EntryUpdate) err
 		return err
 	}
 	beforeState, err := loadEntryStateTx(ctx, tx, orgID, update.ID)
+	if err != nil {
+		return err
+	}
+	journalPrev, err := loadLedgerBefore(ctx, tx, orgID, update.ID)
 	if err != nil {
 		return err
 	}
@@ -467,6 +474,9 @@ func (s *PostgresStore) UpdateEntry(ctx context.Context, update EntryUpdate) err
 		return mapRecorderError(err)
 	}
 	if result.Changed {
+		if err := resyncLedgerEntryTx(ctx, tx, orgID, update.ID, journalPrev, time.Now().UTC()); err != nil {
+			return err
+		}
 		if err := s.repostTx(ctx, tx, LedgerRepostEvent{
 			OrgID:     orgID,
 			ExpenseID: update.ID,
