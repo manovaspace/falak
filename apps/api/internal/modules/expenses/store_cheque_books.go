@@ -3,6 +3,7 @@ package expenses
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strconv"
@@ -175,30 +176,86 @@ func (s *PostgresStore) CreateChequeBook(ctx context.Context, input ChequeBookCr
 }
 
 func (s *PostgresStore) listChequeBookLeaves(ctx context.Context, orgID, bookID uuid.UUID) ([]Cheque, error) {
-	rows, err := s.db.QueryContext(ctx, chequeSelect+` WHERE ch.org_id=$1 AND ch.cheque_book_id=$2 ORDER BY length(ch.serial) ASC, ch.serial ASC, ch.created_at ASC, ch.id ASC`, orgID, bookID)
+	rows, err := s.queries.ListChequeBookLeaves(ctx, sqlcgen.ListChequeBookLeavesParams{OrgID: orgID, ChequeBookID: bookID})
 	if err != nil {
 		return nil, err
 	}
-	defer func() { _ = rows.Close() }()
 
-	leaves := make([]Cheque, 0)
-	for rows.Next() {
-		ch, err := scanCheque(rows)
+	leaves := make([]Cheque, 0, len(rows))
+	for _, row := range rows {
+		ch, err := chequeFromBookLeafRow(row)
 		if err != nil {
 			return nil, err
 		}
 		leaves = append(leaves, ch)
 	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
 	if err := s.enrichChequeParties(ctx, leaves); err != nil {
 		return nil, err
 	}
 	return leaves, nil
+}
+
+// chequeFromBookLeafRow maps the sqlc leaf row to Cheque with the same field
+// semantics as scanCheque: nullable columns become nil pointers, dates are
+// calendar days and extras decode from JSON.
+func chequeFromBookLeafRow(row sqlcgen.ListChequeBookLeavesRow) (Cheque, error) {
+	// sqlc types the CASE expression as interface{}; scan it through sql.NullString.
+	var accountLabel sql.NullString
+	if err := accountLabel.Scan(row.MoneyAccountLabel); err != nil {
+		return Cheque{}, err
+	}
+	c := Cheque{
+		ID:                                row.ID.String(),
+		Direction:                         ChequeDirection(row.Direction),
+		Purpose:                           ChequePurpose(row.Purpose),
+		SayadID:                           nullStrPtr(row.SayadID),
+		Serial:                            row.Serial,
+		BankCode:                          row.BankCode,
+		Branch:                            nullStrPtr(row.Branch),
+		ChequeBookID:                      uuidStringPtr(row.ChequeBookID),
+		MoneyAccountID:                    uuidStringPtr(row.MoneyAccountID),
+		MoneyAccountLabel:                 nullStrPtr(accountLabel),
+		SiteID:                            uuidStringPtr(row.SiteID),
+		DrawerPartyID:                     uuidStringPtr(row.DrawerPartyID),
+		PayeePartyID:                      uuidStringPtr(row.PayeePartyID),
+		AmountMinorUnits:                  row.AmountMinorUnits,
+		Currency:                          row.Currency,
+		IssueDate:                         row.IssueDate.Format(time.DateOnly),
+		DueDate:                           row.DueDate.Format(time.DateOnly),
+		Status:                            ChequeStatus(row.Status),
+		StatusAt:                          row.StatusAt.UTC(),
+		ReplacesChequeID:                  uuidStringPtr(row.ReplacesChequeID),
+		BounceReason:                      nullStrPtr(row.BounceReason),
+		BouncedOn:                         dateStringPtr(row.BouncedOn),
+		NonPaymentCertificateAttachmentID: uuidStringPtr(row.NonPaymentCertificateAttachmentID),
+		FollowUpNote:                      nullStrPtr(row.FollowUpNote),
+		FollowUpOn:                        dateStringPtr(row.FollowUpOn),
+		BankFeeEntryID:                    uuidStringPtr(row.BankFeeEntryID),
+		DiscrepancyID:                     uuidStringPtr(row.DiscrepancyID),
+		Note:                              nullStrPtr(row.Note),
+		Extras:                            map[string]any{},
+		Version:                           int(row.Version),
+		CreatedBySubject:                  row.CreatedBySubject,
+		CreatedAt:                         row.CreatedAt.UTC(),
+		UpdatedAt:                         row.UpdatedAt.UTC(),
+	}
+	if row.SayadRegisteredAt.Valid {
+		t := row.SayadRegisteredAt.Time.UTC()
+		c.SayadRegisteredAt = &t
+	}
+	if row.SayadConfirmedAt.Valid {
+		t := row.SayadConfirmedAt.Time.UTC()
+		c.SayadConfirmedAt = &t
+	}
+	if len(row.Extras) > 0 {
+		if err := json.Unmarshal(row.Extras, &c.Extras); err != nil {
+			return Cheque{}, err
+		}
+		if c.Extras == nil {
+			c.Extras = map[string]any{}
+		}
+	}
+	return c, nil
 }
 
 func (s *PostgresStore) GetChequeBook(ctx context.Context, id uuid.UUID) (ChequeBook, error) {
