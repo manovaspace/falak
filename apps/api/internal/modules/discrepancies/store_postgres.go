@@ -227,6 +227,76 @@ func (s *PostgresStore) CloseBySource(ctx context.Context, source refs.Ref, clos
 	return closed, nil
 }
 
+// DismissBySource dismisses every open discrepancy whose source is source, with reason. It is the
+// close for a source that no longer exists (a bill line an edit removed, #676), so no resulting
+// reference is named. Purchase kinds change no source fact, so no resolution applier runs. It is
+// idempotent: a record already closed is left alone.
+func (s *PostgresStore) DismissBySource(ctx context.Context, source refs.Ref, actor, reason string) (int, error) {
+	orgID, ok := tenancy.OrgFrom(ctx)
+	if !ok {
+		return 0, tenancy.ErrOrgRequired
+	}
+	reason = strings.TrimSpace(reason)
+	if reason == "" {
+		return 0, ErrDismissReasonRequired
+	}
+	if len(reason) > 2000 {
+		return 0, fmt.Errorf("%w: reason must be at most 2000 characters", ErrInvalid)
+	}
+	if err := source.Validate(); err != nil {
+		return 0, fmt.Errorf("%w: source: %v", ErrInvalid, err)
+	}
+
+	tx, err := database.BeginTx(ctx, s.db, nil)
+	if err != nil {
+		return 0, err
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	q := sqlcgen.New(tx)
+	ids, err := q.OpenDiscrepancyIDsBySourceForUpdate(ctx, sqlcgen.OpenDiscrepancyIDsBySourceForUpdateParams{
+		OrgID:    orgID,
+		Module:   source.Module,
+		Type:     source.Type,
+		RecordID: source.ID,
+	})
+	if err != nil {
+		return 0, err
+	}
+	actorNull := nullStringFromTrimmed(actor)
+	reasonNull := sql.NullString{String: reason, Valid: true}
+	dismissed := 0
+	for _, id := range ids {
+		if _, err := q.DismissDiscrepancy(ctx, sqlcgen.DismissDiscrepancyParams{
+			OrgID:             orgID,
+			ID:                id,
+			ResolutionNote:    reasonNull,
+			ResolvedBySubject: actorNull,
+		}); err != nil {
+			if errors.Is(err, sql.ErrNoRows) {
+				continue
+			}
+			return 0, err
+		}
+		if _, err := q.InsertDiscrepancyHistory(ctx, sqlcgen.InsertDiscrepancyHistoryParams{
+			ID:             uuid.New(),
+			OrgID:          orgID,
+			DiscrepancyID:  id,
+			EventKind:      string(HistoryEventDismissed),
+			ActorSubject:   actorNull,
+			ResolutionKind: sql.NullString{String: string(ResolutionDismissed), Valid: true},
+			Note:           reasonNull,
+		}); err != nil {
+			return 0, err
+		}
+		dismissed++
+	}
+	if err := tx.Commit(); err != nil {
+		return 0, err
+	}
+	return dismissed, nil
+}
+
 // CloseBySourceTx resolves all currently open discrepancies matching source inside tx and is idempotent.
 func (s *PostgresStore) CloseBySourceTx(ctx context.Context, tx *sql.Tx, source refs.Ref, closingRef refs.Ref, actor, note string) (int, error) {
 	orgID, ok := tenancy.OrgFrom(ctx)

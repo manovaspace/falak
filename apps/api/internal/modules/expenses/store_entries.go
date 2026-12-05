@@ -543,6 +543,7 @@ func (s *PostgresStore) UpdateEntry(ctx context.Context, update EntryUpdate) err
 		return err
 	}
 	queries := sqlcgen.New(tx)
+	var droppedLines []uuid.UUID
 	if update.SetLines {
 		linked, err := receiveLinkedTx(ctx, tx, orgID, update.ID)
 		if err != nil {
@@ -551,7 +552,8 @@ func (s *PostgresStore) UpdateEntry(ctx context.Context, update EntryUpdate) err
 		if linked {
 			return ErrExpenseReceiveLinked
 		}
-		if err := replaceExpenseLines(ctx, queries, orgID, update.ID, update.Lines); err != nil {
+		droppedLines, err = replaceExpenseLinesTracked(ctx, queries, orgID, update.ID, update.Lines)
+		if err != nil {
 			return err
 		}
 	}
@@ -618,6 +620,7 @@ func (s *PostgresStore) UpdateEntry(ctx context.Context, update EntryUpdate) err
 	}
 	// A changed unit price moves the price variance of a bill line (Money doc §15.1).
 	s.ReconcileBillLinesAfterCommit(ctx, orgID, update.ID, nil, nil, update.Actor)
+	s.dismissRemovedBillLinesAfterCommit(ctx, orgID, droppedLines, update.Actor)
 	return nil
 }
 

@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 
+	"github.com/google/uuid"
 	"github.com/manovaspace/falak/apps/api/internal/modules/discrepancies"
 	"github.com/manovaspace/falak/apps/api/internal/modules/expenses"
 	"github.com/manovaspace/falak/apps/api/internal/platform/refs"
@@ -44,6 +45,21 @@ func (a *discrepancyReceiveAdapter) ReconcileBillLine(ctx context.Context, facts
 		DetectedAt:    facts.DetectedAt,
 	})
 	return err
+}
+
+// DismissBillLines closes the quantity and price records of bill lines an edit removed.
+// Their source no longer exists, so the records are dismissed with the reason, not
+// resolved against a resulting reference (#676).
+func (a *discrepancyReceiveAdapter) DismissBillLines(ctx context.Context, lineIDs []uuid.UUID, actor, reason string) error {
+	for _, lineID := range lineIDs {
+		for _, sourceType := range []string{discrepancies.SourceTypeBillLine, discrepancies.SourceTypeBillLinePrice} {
+			source := refs.Ref{Module: discrepancies.SourceModuleFinance, Type: sourceType, ID: lineID, Version: 0}
+			if _, err := a.store.DismissBySource(ctx, source, actor, reason); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
 }
 
 // JudgeUnbilledReceive hands the unbilled state of one receive to the discrepancies
