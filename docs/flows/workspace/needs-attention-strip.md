@@ -15,7 +15,7 @@ status: "draft, owner answers recorded"
 
 ## Purpose and users
 
-Surface urgent, actionable counts — open discrepancies (`GET /api/v1/discrepancies/summary`, shown as one combined row on `/`, with site split in the `/discrepancies` list), money accounts not reconciled after 7 days (configurable later, #531), unclosed previous-day day closes (`sales.day_close.read`), plus existing unpaid expenses, low/out-of-stock items, and pending invitations — as one compact strip **above the module tiles** on the home page (`/`) and module homes, with **one row per kind**. Any row whose count is zero or whose permission/module is missing stays hidden; when no rows qualify, the entire strip is hidden (`AttentionStrip`).
+Surface urgent, actionable counts — open discrepancies (`GET /api/v1/discrepancies/summary`, shown as one combined row on `/`, with site split in the `/discrepancies` list), money accounts not reconciled after 7 days (threshold is the `not_reconciled_days` query param, default 7), unclosed previous-day day closes (`sales.day_close.read`), plus existing unpaid expenses, low/out-of-stock items, and pending invitations — as one compact strip **above the module tiles** on the home page (`/`) and module homes, with **one row per kind**. Any row whose count is zero or whose permission/module is missing stays hidden; when no rows qualify, the entire strip is hidden (`AttentionStrip`).
 
 Strip row visibility and navigation use one `can(permission)` check over declarative config (no builder pattern).
 
@@ -39,7 +39,7 @@ Users by role (from `AGENTS.md`, `apps/web/src/lib/attention.ts`, #527 / #531, a
 
 1. **Load home page:** On mount of `/` (or a module home), the client requests only the summary endpoints permitted by `can(permission)` and enabled modules:
    - `GET /api/v1/discrepancies/summary` when `can('discrepancies.read')` (open count across permitted sites, rendered as one combined row on `/`).
-   - Money account reconciliation summary / list filter when `finance` is enabled and `can('finance.accounts.read')` (accounts not reconciled after `7` days; configurable later).
+   - Money account reconciliation summary / list filter when `finance` is enabled and `can('finance.accounts.read')` (accounts not reconciled after `7` days; threshold is the `not_reconciled_days` query param, default 7).
    - Sales unclosed previous-day day closes summary when `sales` is enabled and `can('sales.day_close.read')`.
    - Existing module summaries when permitted (`useUnpaidExpenseCount`, `useStockAlerts`, `usePendingInvites`).
 2. **Filter and render rows above tiles:**
@@ -130,7 +130,7 @@ AppShell
 
 - **Strip placement & composition (Decisions 15, 16):** Placed above the module tiles on `/` and module homes with one row per kind, hidden when count is zero. Open discrepancies render as one combined row; site-level filtering happens inside `/discrepancies`.
 - **Discrepancies visibility & non-blocking rule (Money §15; #527):** Open discrepancies appear in the needs-attention strip via `GET /api/v1/discrepancies/summary` (open counts per module and site) and link to `/discrepancies?status=open`; they never block module tiles or operations.
-- **Account reconciliation visibility (Money §7; #531; Decision 17):** Accounts not reconciled after **7 days** (configurable later) are surfaced in the strip and link to `/finance/accounts?staleDays=7` without locking accounts.
+- **Account reconciliation visibility (Money §7; #531; Decision 17):** Accounts not reconciled after **7 days** (threshold is the `not_reconciled_days` query param, default 7) are surfaced in the strip and link to `/finance/accounts?staleDays=7` without locking accounts.
 - **Unclosed previous-day day closes (Decision 18):** Previous business days (evaluated against `Asia/Tehran` and the site's `business_day_cutoff`) whose day close remains `open` or unfinalized are surfaced for `can('sales.day_close.read')` holders.
 - **Site scope & declarative `can(permission)` gating (Money §23; #527, #531; Decision 23):** Counts come from server-scoped queries (`AllowedScopes`); rows are gated via one `can(permission)` check over declarative config (no builder pattern) and hidden when entitlement or permission is missing.
 - **Business-day age calculation (Money §21; #525, #531):** "Not reconciled after 7 days", unclosed previous-day day closes, and overdue discrepancy calculations evaluate elapsed days against `Asia/Tehran` time.
