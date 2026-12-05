@@ -8,6 +8,7 @@ package sqlcgen
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"time"
 
 	"github.com/google/uuid"
@@ -118,6 +119,134 @@ func (q *Queries) DefaultChequeFeeCategoryID(ctx context.Context, orgID uuid.UUI
 	var id uuid.UUID
 	err := row.Scan(&id)
 	return id, err
+}
+
+const getChequeByID = `-- name: GetChequeByID :one
+SELECT
+  ch.id,
+  ch.direction,
+  ch.purpose,
+  ch.sayad_id,
+  ch.serial,
+  ch.bank_code,
+  ch.branch,
+  ch.cheque_book_id,
+  ch.money_account_id,
+  COALESCE(NULLIF(btrim(ma.label),''), CASE WHEN NULLIF(btrim(ma.holder_name),'') IS NOT NULL AND NULLIF(btrim(ma.bank_name),'') IS NOT NULL THEN ma.holder_name||' — '||ma.bank_name END) AS money_account_label,
+  COALESCE(ch.site_id, ma.site_id) AS site_id,
+  ch.drawer_party_id,
+  ch.payee_party_id,
+  ch.amount_minor_units,
+  ch.currency,
+  ch.issue_date,
+  ch.due_date,
+  ch.sayad_registered_at,
+  ch.sayad_confirmed_at,
+  ch.status,
+  ch.status_at,
+  ch.replaces_cheque_id,
+  ch.bounce_reason,
+  ch.bounced_on,
+  ch.non_payment_certificate_attachment_id,
+  ch.follow_up_note,
+  ch.follow_up_on,
+  ch.bank_fee_entry_id,
+  ch.discrepancy_id,
+  ch.note,
+  ch.extras,
+  ch.version,
+  ch.created_by_subject,
+  ch.created_at,
+  ch.updated_at
+FROM expenses.cheques ch
+LEFT JOIN expenses.accounts ma ON ma.org_id = ch.org_id AND ma.id = ch.money_account_id
+WHERE ch.org_id = $1 AND ch.id = $2
+`
+
+type GetChequeByIDParams struct {
+	OrgID uuid.UUID
+	ID    uuid.UUID
+}
+
+type GetChequeByIDRow struct {
+	ID                                uuid.UUID
+	Direction                         string
+	Purpose                           string
+	SayadID                           sql.NullString
+	Serial                            string
+	BankCode                          string
+	Branch                            sql.NullString
+	ChequeBookID                      uuid.NullUUID
+	MoneyAccountID                    uuid.NullUUID
+	MoneyAccountLabel                 interface{}
+	SiteID                            uuid.NullUUID
+	DrawerPartyID                     uuid.NullUUID
+	PayeePartyID                      uuid.NullUUID
+	AmountMinorUnits                  int64
+	Currency                          string
+	IssueDate                         time.Time
+	DueDate                           time.Time
+	SayadRegisteredAt                 sql.NullTime
+	SayadConfirmedAt                  sql.NullTime
+	Status                            string
+	StatusAt                          time.Time
+	ReplacesChequeID                  uuid.NullUUID
+	BounceReason                      sql.NullString
+	BouncedOn                         sql.NullTime
+	NonPaymentCertificateAttachmentID uuid.NullUUID
+	FollowUpNote                      sql.NullString
+	FollowUpOn                        sql.NullTime
+	BankFeeEntryID                    uuid.NullUUID
+	DiscrepancyID                     uuid.NullUUID
+	Note                              sql.NullString
+	Extras                            json.RawMessage
+	Version                           int32
+	CreatedBySubject                  string
+	CreatedAt                         time.Time
+	UpdatedAt                         time.Time
+}
+
+func (q *Queries) GetChequeByID(ctx context.Context, arg GetChequeByIDParams) (GetChequeByIDRow, error) {
+	row := q.db.QueryRowContext(ctx, getChequeByID, arg.OrgID, arg.ID)
+	var i GetChequeByIDRow
+	err := row.Scan(
+		&i.ID,
+		&i.Direction,
+		&i.Purpose,
+		&i.SayadID,
+		&i.Serial,
+		&i.BankCode,
+		&i.Branch,
+		&i.ChequeBookID,
+		&i.MoneyAccountID,
+		&i.MoneyAccountLabel,
+		&i.SiteID,
+		&i.DrawerPartyID,
+		&i.PayeePartyID,
+		&i.AmountMinorUnits,
+		&i.Currency,
+		&i.IssueDate,
+		&i.DueDate,
+		&i.SayadRegisteredAt,
+		&i.SayadConfirmedAt,
+		&i.Status,
+		&i.StatusAt,
+		&i.ReplacesChequeID,
+		&i.BounceReason,
+		&i.BouncedOn,
+		&i.NonPaymentCertificateAttachmentID,
+		&i.FollowUpNote,
+		&i.FollowUpOn,
+		&i.BankFeeEntryID,
+		&i.DiscrepancyID,
+		&i.Note,
+		&i.Extras,
+		&i.Version,
+		&i.CreatedBySubject,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
 }
 
 const listChequeEventRows = `-- name: ListChequeEventRows :many
