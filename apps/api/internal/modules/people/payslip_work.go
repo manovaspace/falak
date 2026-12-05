@@ -5,9 +5,9 @@ import (
 	"errors"
 	"fmt"
 	"strconv"
-	"time"
 
 	"github.com/google/uuid"
+	"github.com/manovaspace/falak/apps/api/internal/platform/jalali"
 	"github.com/manovaspace/falak/apps/api/internal/sqlcgen"
 )
 
@@ -23,12 +23,12 @@ var ErrWorkPayBlocked = errors.New("work logs of the period cannot be priced")
 // loadWorkPay reads the period's work logs and the rate history of their engagements, and
 // prices them with CalculateWorkPay. Logs are read for every site: pay is per party.
 func loadWorkPay(ctx context.Context, queries *sqlcgen.Queries, org uuid.UUID, period string) (WorkPayByParty, error) {
-	from, err := time.Parse("2006-01", period)
-	if err != nil {
+	month, ok := jalali.ParseKey(period)
+	if !ok {
 		return nil, ErrPayslipPeriod
 	}
 	logRows, err := queries.ListWorkLogsForPeriod(ctx, sqlcgen.ListWorkLogsForPeriodParams{
-		OrgID: org, FromDate: from, ToDate: from.AddDate(0, 1, 0), AllSites: true, SiteIdsCsv: "",
+		OrgID: org, FromDate: month.Start(), ToDate: month.EndExclusive(), AllSites: true, SiteIdsCsv: "",
 	})
 	if err != nil {
 		return nil, err

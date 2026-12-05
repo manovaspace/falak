@@ -20,6 +20,7 @@ import {
 import { opsApi } from "../../lib/api";
 import { usePermissions } from "../../lib/auth";
 import type { Locale } from "../../lib/i18n";
+import { currentJalaliPeriodKey } from "../../lib/people/jalali-period";
 import { canManagePeoplePermissions } from "../../lib/people-access";
 import {
   type PeopleStoreState,
@@ -89,9 +90,7 @@ export function PeopleProvider({ children }: { children: ReactNode }) {
     canManagePeople ? { status: "loading" } : { status: "unauthorized" },
   );
   const syncRef = useRef<PeopleSync | null>(null);
-  const [period, setPeriod] = useState(() =>
-    new Date().toISOString().slice(0, 7),
-  );
+  const [period, setPeriod] = useState(() => currentJalaliPeriodKey());
 
   useEffect(() => {
     if (!canManagePeople) {

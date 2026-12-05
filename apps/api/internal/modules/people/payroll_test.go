@@ -123,12 +123,12 @@ func TestJSRoundIsMathRound(t *testing.T) {
 
 func TestCalculatePayRefusesMismatchedEvaluations(t *testing.T) {
 	employee := Employee{ID: "emp-1", Active: false}
-	other := &Evaluation{EmployeeID: "emp-2", Period: "2026-11"}
+	other := &Evaluation{EmployeeID: "emp-2", Period: "1405-08"}
 	if _, err := CalculatePay(employee, nil, other, nil); !errors.Is(err, ErrEvaluationEmployeeMismatch) {
 		t.Fatalf("other employee err = %v, want mismatch before the inactive short-circuit", err)
 	}
-	period := "2026-11"
-	wrongPeriod := &Evaluation{EmployeeID: "emp-1", Period: "2026-10"}
+	period := "1405-08"
+	wrongPeriod := &Evaluation{EmployeeID: "emp-1", Period: "1405-07"}
 	if _, err := CalculatePay(Employee{ID: "emp-1", Active: true}, nil, wrongPeriod, &period); !errors.Is(err, ErrEvaluationPeriodMismatch) {
 		t.Fatalf("other period err = %v, want period mismatch", err)
 	}

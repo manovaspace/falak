@@ -161,7 +161,7 @@ func TestWorkLogListIsFilteredToGrantedSites(t *testing.T) {
 	ownSite := uuid.New()
 	store := &fakeWorkLogs{}
 	app := siteGateApp(t, store, siteChecker{sites: map[string]bool{ownSite.String(): true}})
-	status, body := siteRequest(t, app, http.MethodGet, "/api/v1/people/work-logs?period=2026-06", "")
+	status, body := siteRequest(t, app, http.MethodGet, "/api/v1/people/work-logs?period=1405-03", "")
 	if status != http.StatusOK {
 		t.Fatalf("GET = %d %s, want 200", status, body)
 	}

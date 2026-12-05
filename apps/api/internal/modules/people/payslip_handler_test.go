@@ -59,15 +59,15 @@ func (f *fakePayslips) GeneratePayslips(_ context.Context, period, _ string) (Ge
 }
 
 func (f *fakePayslips) ListPayslips(context.Context, string) ([]Payslip, error) {
-	return []Payslip{{ID: uuid.New(), Period: "2026-11", EmployeeID: "emp-1", Status: PayslipDraft, NetMinor: 10}}, nil
+	return []Payslip{{ID: uuid.New(), Period: "1405-08", EmployeeID: "emp-1", Status: PayslipDraft, NetMinor: 10}}, nil
 }
 
 func (f *fakePayslips) GetPayslip(context.Context, uuid.UUID) (Payslip, error) {
 	if f.paid {
 		paymentID := uuid.New()
-		return Payslip{ID: uuid.New(), Period: "2026-11", EmployeeID: "emp-1", Status: PayslipPaid, FinancePaymentID: &paymentID, NetMinor: 10}, nil
+		return Payslip{ID: uuid.New(), Period: "1405-08", EmployeeID: "emp-1", Status: PayslipPaid, FinancePaymentID: &paymentID, NetMinor: 10}, nil
 	}
-	return Payslip{ID: uuid.New(), Period: "2026-11", EmployeeID: "emp-1", Status: PayslipDraft, NetMinor: 10, Lines: []PayslipLine{{Position: 1, Kind: LineBase, Code: "base", AmountMinor: 10}}}, nil
+	return Payslip{ID: uuid.New(), Period: "1405-08", EmployeeID: "emp-1", Status: PayslipDraft, NetMinor: 10, Lines: []PayslipLine{{Position: 1, Kind: LineBase, Code: "base", AmountMinor: 10}}}, nil
 }
 
 func (f *fakePayslips) UpdatePayslipNote(context.Context, uuid.UUID, int64, *string, string) (Payslip, error) {
@@ -140,7 +140,7 @@ func payslipRequest(t *testing.T, app *fiber.App, method, path, body string) (in
 func TestPayslipReadsNeedPayrollRead(t *testing.T) {
 	for _, granted := range [][]authorization.Permission{nil, {identity.PermPeopleManage}} {
 		app, _ := payslipApp(granted...)
-		status, body := payslipRequest(t, app, http.MethodGet, "/api/v1/people/payslips?period=2026-11", "")
+		status, body := payslipRequest(t, app, http.MethodGet, "/api/v1/people/payslips?period=1405-08", "")
 		if status != http.StatusForbidden || strings.Contains(body, "net_minor_units") {
 			t.Fatalf("list with %v = %d %s", granted, status, body)
 		}
@@ -153,11 +153,11 @@ func TestPayslipReadsNeedPayrollRead(t *testing.T) {
 
 func TestPayslipReadsWithPayrollRead(t *testing.T) {
 	app, _ := payslipApp(identity.PermPeoplePayrollRead)
-	status, body := payslipRequest(t, app, http.MethodGet, "/api/v1/people/payslips?period=2026-11", "")
+	status, body := payslipRequest(t, app, http.MethodGet, "/api/v1/people/payslips?period=1405-08", "")
 	if status != http.StatusOK || !strings.Contains(body, `"net_minor_units":"10"`) || !strings.Contains(body, `"currency":"IRR"`) {
 		t.Fatalf("list = %d %s", status, body)
 	}
-	status, body = payslipRequest(t, app, http.MethodGet, "/api/v1/people/payslips?period=2026-13", "")
+	status, body = payslipRequest(t, app, http.MethodGet, "/api/v1/people/payslips?period=1405-13", "")
 	if status != http.StatusBadRequest {
 		t.Fatalf("bad period = %d %s", status, body)
 	}
@@ -165,13 +165,13 @@ func TestPayslipReadsWithPayrollRead(t *testing.T) {
 
 func TestPayslipWritesNeedPeopleManage(t *testing.T) {
 	app, fake := payslipApp(identity.PermPeoplePayrollRead)
-	status, _ := payslipRequest(t, app, http.MethodPost, "/api/v1/people/payslips/generate", `{"period":"2026-11"}`)
+	status, _ := payslipRequest(t, app, http.MethodPost, "/api/v1/people/payslips/generate", `{"period":"1405-08"}`)
 	if status != http.StatusForbidden || fake.generated != 0 {
 		t.Fatalf("generate with payroll.read only = %d, generated %d", status, fake.generated)
 	}
 
 	app, fake = payslipApp(identity.PermPeopleManage, identity.PermPeoplePayrollRead)
-	status, body := payslipRequest(t, app, http.MethodPost, "/api/v1/people/payslips/generate", `{"period":"2026-11"}`)
+	status, body := payslipRequest(t, app, http.MethodPost, "/api/v1/people/payslips/generate", `{"period":"1405-08"}`)
 	if status != http.StatusOK || fake.generated != 1 || !strings.Contains(body, `"created":1`) {
 		t.Fatalf("generate = %d %s", status, body)
 	}
@@ -213,7 +213,7 @@ func TestPayslipStoreErrorsMapToStatuses(t *testing.T) {
 
 // reversedPayslip is an approved payslip with its amounts, as a reversal returns it.
 func reversedPayslip() Payslip {
-	return Payslip{ID: uuid.New(), Period: "2026-11", EmployeeID: "emp-1", Status: PayslipApproved, Version: 4,
+	return Payslip{ID: uuid.New(), Period: "1405-08", EmployeeID: "emp-1", Status: PayslipApproved, Version: 4,
 		GrossMinor: 160000000, KPIBonusMinor: 12083340, NetMinor: 163083340}
 }
 
