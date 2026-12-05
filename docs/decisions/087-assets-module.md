@@ -8,7 +8,7 @@ supersedes: []
 superseded_by: []
 amends: []
 related: [52, 53, 79, 82, 83, 84, 85, 89]
-enforced_by: "planned: apps/api/internal/modules/assets/assets_test.go:TestAssetLifecycle and apps/api/internal/modules/assets/assets_integration_test.go:TestDisabledAssetsModuleLeavesFinanceAndInventoryValid (M5 #457 planned slices 1-7 and exit criterion; slice issue pending)."
+enforced_by: "apps/api/internal/modules/assets/store_integration_test.go:TestAssetsStoreLifecycleHistoryAndRevisions (manovaspace/falak#457); apps/api/internal/app/entitlements_integration_test.go:TestDisablingAssetsLeavesInventoryAndFinanceWorking (manovaspace/falak#457)."
 scope: clients
 tags: [architecture, assets, finance, inventory, modules]
 ---
