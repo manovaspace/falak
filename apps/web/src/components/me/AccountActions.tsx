@@ -20,6 +20,7 @@ import { useEffect, useRef, useState } from "react";
 import { opsApi } from "../../lib/api";
 import { signOut } from "../../lib/auth-client";
 import { useI18n } from "../../lib/i18n";
+import { clearSessionCache } from "../../lib/session-cache";
 import { leaveErrorKey } from "../../lib/sign-in-methods";
 import { useShellOrg } from "../shell-org";
 
@@ -53,6 +54,7 @@ export function AccountActions({ subject }: { subject: string | null }) {
         return;
       }
       await signOut();
+      clearSessionCache();
       router.push("/login");
     } catch {
       setStatus({ kind: "error", text: t("sessionsRevokeFailed") });
@@ -83,6 +85,7 @@ export function AccountActions({ subject }: { subject: string | null }) {
       }
     }
     await signOut();
+    clearSessionCache();
     router.push("/login");
   };
 
