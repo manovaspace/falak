@@ -91,6 +91,7 @@ func newSplitIdentityProcess(t *testing.T, fixture *modeFixture) (*fiber.App, *i
 		AccessStore:    accessStore,
 		InventoryStore: inventoryStore,
 		StructureStore: structureStore,
+		Membership:     testutil.ActiveMembers{},
 		Authenticator: identity.Authenticator{
 			FallbackOrg: testutil.OrgID,
 			Verifier:    fixture.verifier,

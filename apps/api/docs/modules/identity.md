@@ -223,7 +223,12 @@ unknown_permission`; a role key from another organization is `404
 role_not_found`. `POST` and `PATCH` call `authorization.CanGrant` for the final
 role permissions, and `POST /iam/assignments` calls it for the target role and
 scope. Failure is `403 escalation`, so an Admin cannot create or hand out a role
-with `users.admins.manage`. Revoking the last org-wide `admin` or `developer`
+with `users.admins.manage`. `POST /iam/assignments` also needs the subject to be
+an active member of the organization in Orbit Auth: the API reads the gateway
+member list with the caller's token, and a subject that is absent, suspended or
+invited is `400 invalid_subject`. A gateway failure is `502`, so the grant is
+refused rather than assumed. Falak keeps no membership rows of its own, so a
+member who has never opened Falak can still receive a role. Revoking the last org-wide `admin` or `developer`
 assignment is `409 last_admin`; demoting the last acting organization-wide
 `owner` is `409 last_owner`. The admin count ignores people who cannot act: a
 suspended or removed membership, or a disabled account, does not count.

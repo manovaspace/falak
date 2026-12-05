@@ -125,6 +125,7 @@ func newCapHarness(t *testing.T, withModules bool) capHarness {
 		Sites:             iamSites{},
 		ScopeContainment:  iamContainment{},
 		Evaluator:         evaluator,
+		Members:           testutil.ActiveMembers{},
 	}
 	authenticator := Authenticator{
 		FallbackOrg: testutil.OrgID,

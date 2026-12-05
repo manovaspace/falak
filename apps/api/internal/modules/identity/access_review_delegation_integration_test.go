@@ -118,7 +118,7 @@ func newM3ReviewHarness(t *testing.T) m3ReviewHarness {
 	}
 	app := fiber.New(fiber.Config{ErrorHandler: middleware.ErrorHandler})
 	v1 := app.Group("/api/v1")
-	repo := Repository{Store: store, Locations: locs, Sites: locs, ScopeContainment: locs}
+	repo := Repository{Store: store, Locations: locs, Sites: locs, ScopeContainment: locs, Members: testutil.ActiveMembers{}}
 	RegisterIAM(v1, auth, repo)
 	MembersHandler{
 		GatewayURL: gwServer.URL,

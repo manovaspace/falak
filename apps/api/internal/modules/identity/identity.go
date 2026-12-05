@@ -192,6 +192,9 @@ type Repository struct {
 	// Notifier delivers access-request notifications through the notifications
 	// module port without coupling identity to notifications SQL (ADR-052).
 	Notifier AccessRequestNotifier
+	// Members answers whether a grant's subject is an active member of the
+	// organization in Orbit Auth. A nil port refuses every grant.
+	Members MembershipPort
 	// Parties resolves member subjects to party IDs for offboarding petty-cash custody checks.
 	Parties PartyLinker
 	// Offboarding collects and hands over open member responsibilities across modules (ADR-052).

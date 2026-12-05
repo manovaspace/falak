@@ -10,6 +10,7 @@ import (
 	"github.com/gofiber/fiber/v3"
 	"github.com/google/uuid"
 	"github.com/manovaspace/falak/apps/api/internal/middleware"
+	"github.com/manovaspace/falak/apps/api/internal/testutil"
 	authorization "github.com/manovaspace/orbit-auth/authorization"
 )
 
@@ -25,7 +26,7 @@ func TestIAMRefusalsCarryCodes(t *testing.T) {
 	app.Put("/iam/members/:subject/display-name", repository.UpdateAccountDisplayName)
 
 	store, _ := iamEscalationFixture()
-	scopedRepo := Repository{Store: store}
+	scopedRepo := Repository{Store: store, Members: testutil.ActiveMembers{}}
 	scopedApp := fiber.New(fiber.Config{ErrorHandler: middleware.ErrorHandler})
 	scopedApp.Post("/iam/assignments", scopedRepo.CreateRoleAssignment)
 
@@ -133,12 +134,17 @@ func iamEscalationFixture() (*iamEscalationStore, map[string]uuid.UUID) {
 // iamEscalationApp mounts the two assignment routes with the caller as the
 // principal, the way the authenticator sets it.
 func iamEscalationApp(store *iamEscalationStore, caller string, role authorization.Role) *fiber.App {
+	return iamGrantApp(store, caller, role, testutil.ActiveMembers{})
+}
+
+// iamGrantApp is iamEscalationApp with the membership port the grant checks.
+func iamGrantApp(store *iamEscalationStore, caller string, role authorization.Role, members MembershipPort) *fiber.App {
 	app := fiber.New(fiber.Config{ErrorHandler: middleware.ErrorHandler})
 	app.Use(func(c fiber.Ctx) error {
 		c.Locals("principal", Principal{Subject: caller, OrgID: uuid.New(), Roles: []authorization.Role{role}})
 		return c.Next()
 	})
-	repository := Repository{Store: store}
+	repository := Repository{Store: store, Members: members}
 	app.Post("/iam/assignments", repository.CreateRoleAssignment)
 	app.Delete("/iam/assignments/:id", repository.DeleteRoleAssignment)
 	return app
@@ -238,7 +244,7 @@ func iamRoleWriteApp(store *iamEscalationStore, caller string, role authorizatio
 		c.Locals("principal", Principal{Subject: caller, OrgID: uuid.New(), Roles: []authorization.Role{role}})
 		return c.Next()
 	})
-	repository := Repository{Store: store}
+	repository := Repository{Store: store, Members: testutil.ActiveMembers{}}
 	app.Post("/iam/roles", repository.CreateRole)
 	app.Patch("/iam/roles/:key", repository.UpdateRole)
 	app.Post("/iam/assignments", repository.CreateRoleAssignment)
