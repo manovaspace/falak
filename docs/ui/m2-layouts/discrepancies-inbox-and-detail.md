@@ -30,7 +30,7 @@ Layout draft for [docs/flows/discrepancies/inbox-and-detail.md](../../flows/disc
   - Source & resulting refs `RowList` (`variant="inset"`): `Row` items resolved via `Describer.DescribeMany` (`Link` to `Summary.Path` when `Summary.Accessible === true`; plain generic `Row` omitting amount when `Accessible === false`)
   - History `RowList` (`variant="inset"`, `discrepancies.historySection`): creation, assignee changes, due-date changes, and resolution/dismissal events with `Asia/Tehran` timestamps and actors
   - Resolution `Card`:
-    - When `open` and `can("discrepancies.resolve")`: `Select` for fixed list (`corrected`, `explained`, `written off`, `dismissed`) + `Textarea` (`resolution_note` / `dismiss_reason`, required for `written off` and `dismissed`)
+    - When `open` and `can("discrepancies.resolve")`: `Select` for fixed list (`corrected`, `explained`, `written off`, `dismissed`) + `Textarea` (`resolution_note` / `dismiss_reason`, required for `written off` and `dismissed`, and for `explained` on quantity and price variances)
     - When `resolved` or `dismissed`: read-only summary (`resolution_kind`, note, actor, `resolved_at`)
   - Footer (`SheetFooter` sticky 1:2):
     - When `open` and `can("discrepancies.resolve")`: secondary `Button` (`common.cancel` / dismiss) first, primary/destructive submit `Button` last

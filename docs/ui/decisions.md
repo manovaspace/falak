@@ -283,6 +283,12 @@ Agents add an entry the same day the owner decides something; the open questions
 - **Where applied:** `docs/flows/sales/day-close.md`, `docs/flows/discrepancies/inbox-and-detail.md`, `docs/flows/workspace/needs-attention-strip.md`, `docs/flows/workspace/notification-bell.md`, `docs/flows/finance/account-reconcile.md`, `docs/ui/m2-owner-review.md`.
 - **Source:** owner, 2026-12-02.
 
+### 2026-12-05 · Accepting a variance as explained needs a note (supersedes item 14 of 2026-12-02)
+- **Decision:** Resolving a `quantity_short`, `quantity_over` or `price_variance` discrepancy as `explained` needs a non-empty `resolution_note`. Without it the API refuses the request with `400 discrepancy_resolution_note_required`. `corrected` and `explained` on the other kinds keep the note optional. `written off` and `dismissed` still need a note. Item 14 of 2026-12-02 said a note was required only for `written off` and `dismissed`; that wording is superseded by this entry.
+- **Why:** Accepting a purchase variance is a decision the owner records, so the reason must be written down. The code (`Resolve` and `IsVarianceKind`) and the API docs already enforced this; the flow spec, this log and the M2 layout drafted the older rule. Tracked in `manovaspace/falak#666`, `#667` and `#668`.
+- **Where applied:** `docs/flows/discrepancies/inbox-and-detail.md`; `docs/ui/m2-layouts/discrepancies-inbox-and-detail.md`; `apps/api/internal/modules/discrepancies/types.go` (`IsVarianceKind`) and `store_postgres.go` (`Resolve`).
+- **Source:** maintainer decision on 2026-12-05 for `manovaspace/falak#666`, `#667` and `#668` (keep the code rule, align docs and tests).
+
 ## Open questions for the owner
 
 Maintained, not append-only. When a question is answered, add a dated entry above and delete the question here.
