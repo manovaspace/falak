@@ -4,7 +4,7 @@ module: inventory
 personas: [shift staff, manager, owner, admin]
 devices: [phone, tablet, desktop]
 routes: [/inventory]
-permissions: [inventory.write, inventory.catalog.read]
+permissions: [inventory.receive, inventory.catalog.read]
 entitlement: inventory
 status: current
 ---
@@ -45,7 +45,7 @@ When goods arrive, I record each item and how much goes to which location, in on
 - A row is valid when its quantity is above zero and it has a destination different from every other row of the same item (`apps/web/src/lib/movements/rules.ts:76-101`).
 - Each row is one entry. Split rows of one item share the item id and differ by location. The whole batch commits in one database transaction (`apps/api/internal/modules/inventory/store_movements.go:195-249`), so a failed row writes nothing.
 - Quantities are stored with 3 decimal places (`apps/api/internal/platform/quantity/quantity.go:13`).
-- Server permission: `inventory.write` on every destination location (`apps/api/internal/modules/inventory/handler.go:44`, `:419-446`).
+- Server permission: `inventory.receive` on every destination location; the supplier picker needs it too. `inventory.write` alone does not receive (`apps/api/internal/modules/inventory/handler.go:38-46`, `movementBatchAuthorization`).
 - Close: with no item selected the wizard closes at once. With items selected it asks «از این عملیات خارج می‌شوید؟» (Exit this operation?) with «اطلاعات واردشده ذخیره نمی‌شود.» and «خروج از عملیات» (`apps/web/src/components/wizards/MovementWizard.tsx:134-143`).
 - Success: no toast. The dialog shows the success view: «کالاها رسیدن و سر جاشون نشستن!» (Items received successfully), «انجام شد» (Done), and «بازگشت به خانه» (Return home). Return home only closes the wizard; the user stays on the page.
 - Double submit: `useSubmitState` blocks a second call while one is in flight (`apps/web/src/components/wizards/WizardComponents.tsx:357`). The primary button gets the pending flag; kit rendering not read (inferred).

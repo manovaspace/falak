@@ -401,7 +401,7 @@ export const getDashboardSummary = <ThrowOnError extends boolean = false>(option
 });
 
 /**
- * Record one atomic inventory workflow (requires inventory.write)
+ * Record one atomic inventory workflow (requires inventory.write; a receive requires inventory.receive)
  */
 export const createMovementBatch = <ThrowOnError extends boolean = false>(options: Options<CreateMovementBatchData, ThrowOnError>): RequestResult<CreateMovementBatchResponses, CreateMovementBatchErrors, ThrowOnError> => (options.client ?? client).post<CreateMovementBatchResponses, CreateMovementBatchErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -414,7 +414,7 @@ export const createMovementBatch = <ThrowOnError extends boolean = false>(option
 });
 
 /**
- * Supplier picker for a receive, names only (requires inventory.write on a location)
+ * Supplier picker for a receive, names only (requires inventory.receive on a location)
  */
 export const listInventorySuppliers = <ThrowOnError extends boolean = false>(options?: Options<ListInventorySuppliersData, ThrowOnError>): RequestResult<ListInventorySuppliersResponses, ListInventorySuppliersErrors, ThrowOnError> => (options?.client ?? client).get<ListInventorySuppliersResponses, ListInventorySuppliersErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],

@@ -19,7 +19,11 @@ const PERMISSION_LABELS: Record<
   },
   "inventory.write": {
     label: "ثبت گردش کالا",
-    description: "ثبت ورود، مصرف، ضایعات و انتقال کالا",
+    description: "ثبت مصرف، ضایعات و انتقال کالا",
+  },
+  "inventory.receive": {
+    label: "ثبت ورود کالا",
+    description: "ثبت ورود کالا و انتخاب تامین‌کننده از فهرست نام‌ها",
   },
   "inventory.balance.read": {
     label: "مشاهده موجودی",

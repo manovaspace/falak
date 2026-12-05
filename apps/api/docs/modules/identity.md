@@ -144,9 +144,9 @@ existing organization; system roles cannot be edited.
 | --- | --- |
 | `developer` | Every defined permission, including `system.manage`, `users.admins.manage`, `iam.roles.read`, `iam.roles.manage`, `iam.assignments.manage` and `iam.audit.read` (may assign `admin` and `developer`) |
 | `owner` | Every permission `admin` holds, plus `users.admins.manage` (may grant and revoke `admin`). No other privilege difference from `admin` |
-| `admin` | Catalog manage/read, balance read, adjust, inventory write, all movements, expenses read/write/export, `users.staff.manage`, reports read, `iam.roles.read`, `iam.roles.manage`, `iam.assignments.manage`, `iam.audit.read` |
-| `supervisor` | Catalog read, balance read, adjust, inventory write, all movements. No expenses, no user management |
-| `staff` | Catalog read, inventory write, own movements only. No expenses, no user management |
+| `admin` | Catalog manage/read, balance read, adjust, inventory write, inventory receive, all movements, expenses read/write/export, `users.staff.manage`, reports read, `iam.roles.read`, `iam.roles.manage`, `iam.assignments.manage`, `iam.audit.read` |
+| `supervisor` | Catalog read, balance read, adjust, inventory write, inventory receive, all movements. No expenses, no user management |
+| `staff` | Catalog read, inventory write, inventory receive, own movements only. No expenses, no user management |
 
 Ownership is organization-scoped and lives in Falak, not Orbit Auth. `owner` is
 derived from the admin permission set, so it always holds every admin

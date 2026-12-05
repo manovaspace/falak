@@ -24301,7 +24301,7 @@
             "$ref": "#/components/responses/ApiError"
           }
         },
-        "summary": "Supplier picker for a receive, names only (requires inventory.write on a location)"
+        "summary": "Supplier picker for a receive, names only (requires inventory.receive on a location)"
       }
     },
     "/api/v1/invites/accept": {
@@ -26262,7 +26262,7 @@
             "$ref": "#/components/responses/ApiError"
           }
         },
-        "summary": "Record one atomic inventory workflow (requires inventory.write)"
+        "summary": "Record one atomic inventory workflow (requires inventory.write; a receive requires inventory.receive)"
       }
     },
     "/api/v1/movements/operators": {
