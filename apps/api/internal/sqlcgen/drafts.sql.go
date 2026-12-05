@@ -14,6 +14,59 @@ import (
 	"github.com/google/uuid"
 )
 
+const countDrafts = `-- name: CountDrafts :one
+SELECT count(*)
+FROM expenses.expenses r
+WHERE r.org_id = $1
+  AND r.record_status = 'draft'
+  AND ((NOT $2::boolean AND r.type = 'out')
+       OR ($2::boolean AND r.type = 'in' AND r.source_type = 'asset_disposal'))
+  AND (NOT $3::boolean OR r.uploader_subject = $4::text)
+  AND (NOT $5::boolean OR r.created_at < now() - interval '30 days')
+  AND (NOT $6::boolean
+       OR r.site_id = ANY(string_to_array(NULLIF($7::text, ''), ',')::uuid[])
+       OR ($8::boolean
+           AND r.uploader_subject = $9::text
+           AND ($10::boolean
+                OR r.site_id = ANY(string_to_array(NULLIF($11::text, ''), ',')::uuid[]))))
+`
+
+type CountDraftsParams struct {
+	OrgID         uuid.UUID
+	AssetSale     bool
+	AuthorOnly    bool
+	Author        string
+	StaleOnly     bool
+	RestrictSites bool
+	SiteIdsCsv    string
+	OwnerScope    bool
+	OwnerSubject  string
+	OwnAllSites   bool
+	OwnSitesCsv   string
+}
+
+// Filters are flag-gated, so one static query covers every list combination. The
+// site scope is restrictive only when restrict_sites is true; an empty CSV then
+// matches no draft unless the owner clause admits it.
+func (q *Queries) CountDrafts(ctx context.Context, arg CountDraftsParams) (int64, error) {
+	row := q.db.QueryRowContext(ctx, countDrafts,
+		arg.OrgID,
+		arg.AssetSale,
+		arg.AuthorOnly,
+		arg.Author,
+		arg.StaleOnly,
+		arg.RestrictSites,
+		arg.SiteIdsCsv,
+		arg.OwnerScope,
+		arg.OwnerSubject,
+		arg.OwnAllSites,
+		arg.OwnSitesCsv,
+	)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const deleteDraftExpense = `-- name: DeleteDraftExpense :exec
 DELETE FROM expenses.expenses
 WHERE org_id = $1 AND id = $2 AND record_status = 'draft'
@@ -307,6 +360,192 @@ func (q *Queries) InsertDraftExpense(ctx context.Context, arg InsertDraftExpense
 		return 0, err
 	}
 	return result.RowsAffected()
+}
+
+const listDrafts = `-- name: ListDrafts :many
+SELECT r.id, r.record_status, r.title, r.category_id, c.name_fa, c.name_en,
+  r.currency_code, r.denomination_code, r.entered_amount, r.amount_minor_units,
+  r.quantity, r.quantity_unit, r.notes, r.purchase_at, r.due_on, r.account_id,
+  pa.holder_name, pa.bank_name, pa.label,
+  r.provider_id, rc.name AS provider_name, r.site_id,
+  r.draft_paid_amount, r.draft_payment_method, r.draft_paid_at, r.draft_paid_all,
+  r.draft_step, r.uploader_subject, ''::text AS uploader_name,
+  COALESCE(first_att.original_filename, '')::text AS first_filename,
+  COALESCE(first_att.media_type, '')::text AS first_media_type,
+  COALESCE(first_att.size_bytes, 0)::bigint AS first_size_bytes,
+  COALESCE(first_att.object_key, '')::text AS first_object_key,
+  r.extras, r.created_at, r.updated_at, att.attachment_count, att.has_receipt,
+  COALESCE(r.source_module, '')::text AS source_module, r.type
+FROM expenses.expenses r
+LEFT JOIN expenses.expense_categories c ON c.org_id=r.org_id AND c.id=r.category_id
+LEFT JOIN expenses.accounts pa ON pa.org_id=r.org_id AND pa.id=r.account_id
+LEFT JOIN expenses.providers rc ON rc.org_id=r.org_id AND rc.id=r.provider_id
+LEFT JOIN LATERAL (
+  SELECT COUNT(*)::int AS attachment_count,
+    COUNT(*) FILTER (WHERE a.kind = 'receipt') > 0 AS has_receipt
+  FROM expenses.attachments a
+  WHERE a.org_id=r.org_id AND a.owner_type='entry' AND a.owner_id=r.id AND a.removed_at IS NULL
+) att ON TRUE
+LEFT JOIN LATERAL (
+  SELECT a.original_filename, a.media_type, a.size_bytes, a.object_key
+  FROM expenses.attachments a
+  WHERE a.org_id=r.org_id AND a.owner_type='entry' AND a.owner_id=r.id AND a.removed_at IS NULL
+  ORDER BY a.position ASC, a.created_at ASC, a.id ASC
+  LIMIT 1
+) first_att ON TRUE
+WHERE r.org_id = $1
+  AND r.record_status = 'draft'
+  AND ((NOT $2::boolean AND r.type = 'out')
+       OR ($2::boolean AND r.type = 'in' AND r.source_type = 'asset_disposal'))
+  AND (NOT $3::boolean OR r.uploader_subject = $4::text)
+  AND (NOT $5::boolean OR r.created_at < now() - interval '30 days')
+  AND (NOT $6::boolean
+       OR r.site_id = ANY(string_to_array(NULLIF($7::text, ''), ',')::uuid[])
+       OR ($8::boolean
+           AND r.uploader_subject = $9::text
+           AND ($10::boolean
+                OR r.site_id = ANY(string_to_array(NULLIF($11::text, ''), ',')::uuid[]))))
+ORDER BY r.updated_at DESC, r.created_at DESC, r.id DESC
+LIMIT $13::bigint OFFSET $12::bigint
+`
+
+type ListDraftsParams struct {
+	OrgID         uuid.UUID
+	AssetSale     bool
+	AuthorOnly    bool
+	Author        string
+	StaleOnly     bool
+	RestrictSites bool
+	SiteIdsCsv    string
+	OwnerScope    bool
+	OwnerSubject  string
+	OwnAllSites   bool
+	OwnSitesCsv   string
+	PageOffset    int64
+	PageSize      int64
+}
+
+type ListDraftsRow struct {
+	ID                 uuid.UUID
+	RecordStatus       string
+	Title              sql.NullString
+	CategoryID         uuid.NullUUID
+	NameFa             sql.NullString
+	NameEn             sql.NullString
+	CurrencyCode       string
+	DenominationCode   string
+	EnteredAmount      sql.NullString
+	AmountMinorUnits   sql.NullString
+	Quantity           sql.NullString
+	QuantityUnit       sql.NullString
+	Notes              sql.NullString
+	PurchaseAt         sql.NullTime
+	DueOn              sql.NullTime
+	AccountID          uuid.NullUUID
+	HolderName         sql.NullString
+	BankName           sql.NullString
+	Label              sql.NullString
+	ProviderID         uuid.NullUUID
+	ProviderName       sql.NullString
+	SiteID             uuid.NullUUID
+	DraftPaidAmount    sql.NullString
+	DraftPaymentMethod sql.NullString
+	DraftPaidAt        sql.NullTime
+	DraftPaidAll       bool
+	DraftStep          int16
+	UploaderSubject    string
+	UploaderName       string
+	FirstFilename      string
+	FirstMediaType     string
+	FirstSizeBytes     int64
+	FirstObjectKey     string
+	Extras             json.RawMessage
+	CreatedAt          time.Time
+	UpdatedAt          time.Time
+	AttachmentCount    int32
+	HasReceipt         bool
+	SourceModule       string
+	Type               string
+}
+
+// Same row shape and filters as CountDrafts. The first-attachment fields and the
+// account display name are built in Go (see draftFromRow), as for GetDraftRow.
+func (q *Queries) ListDrafts(ctx context.Context, arg ListDraftsParams) ([]ListDraftsRow, error) {
+	rows, err := q.db.QueryContext(ctx, listDrafts,
+		arg.OrgID,
+		arg.AssetSale,
+		arg.AuthorOnly,
+		arg.Author,
+		arg.StaleOnly,
+		arg.RestrictSites,
+		arg.SiteIdsCsv,
+		arg.OwnerScope,
+		arg.OwnerSubject,
+		arg.OwnAllSites,
+		arg.OwnSitesCsv,
+		arg.PageOffset,
+		arg.PageSize,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListDraftsRow
+	for rows.Next() {
+		var i ListDraftsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.RecordStatus,
+			&i.Title,
+			&i.CategoryID,
+			&i.NameFa,
+			&i.NameEn,
+			&i.CurrencyCode,
+			&i.DenominationCode,
+			&i.EnteredAmount,
+			&i.AmountMinorUnits,
+			&i.Quantity,
+			&i.QuantityUnit,
+			&i.Notes,
+			&i.PurchaseAt,
+			&i.DueOn,
+			&i.AccountID,
+			&i.HolderName,
+			&i.BankName,
+			&i.Label,
+			&i.ProviderID,
+			&i.ProviderName,
+			&i.SiteID,
+			&i.DraftPaidAmount,
+			&i.DraftPaymentMethod,
+			&i.DraftPaidAt,
+			&i.DraftPaidAll,
+			&i.DraftStep,
+			&i.UploaderSubject,
+			&i.UploaderName,
+			&i.FirstFilename,
+			&i.FirstMediaType,
+			&i.FirstSizeBytes,
+			&i.FirstObjectKey,
+			&i.Extras,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.AttachmentCount,
+			&i.HasReceipt,
+			&i.SourceModule,
+			&i.Type,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const lockDeletableDraft = `-- name: LockDeletableDraft :one
