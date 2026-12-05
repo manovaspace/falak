@@ -5,6 +5,8 @@ package app_test
 // TestFinanceRoutesAreClassifiedForPayrollReads: a route added to the finance
 // families without an entry here fails that test.
 var payrollRouteClassification = map[string]string{
+	"POST /api/v1/finance/periods/:year/:month/close":                 "no payroll rows: fiscal period lock only; no payroll entries, payments or movements are read or written",
+	"POST /api/v1/finance/periods/:year/:month/reopen":                "no payroll rows: fiscal period lock only; no payroll entries, payments or movements are read or written",
 	"DELETE /api/v1/cheques/:id/attachments/:attachmentId":            "no payroll rows: this route family holds no payroll entries, payments or movements",
 	"DELETE /api/v1/entries/:id/attachments/:attachmentId":            "refused: 409 payroll_entry_managed for a payroll entry, whatever the caller",
 	"DELETE /api/v1/entries/:id/lines/:lineId/receipt-links/:batchId": "refused: 409 payroll_entry_managed for a payroll entry, whatever the caller",
