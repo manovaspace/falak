@@ -44,6 +44,14 @@ func nullTimeFromPtr(value *time.Time) sql.NullTime {
 	return sql.NullTime{Time: value.UTC(), Valid: true}
 }
 
+// chequeNullUUID maps an optional id to a nullable uuid argument; nil binds NULL.
+func chequeNullUUID(value *uuid.UUID) uuid.NullUUID {
+	if value == nil {
+		return uuid.NullUUID{}
+	}
+	return uuid.NullUUID{UUID: *value, Valid: true}
+}
+
 func isChequeSayadUniqueViolation(err error) bool {
 	var pgErr *pgconn.PgError
 	return errors.As(err, &pgErr) && pgErr.Code == "23505" && pgErr.ConstraintName == "cheques_org_sayad_id_uq"
@@ -366,22 +374,31 @@ func (s *PostgresStore) CreateCheque(ctx context.Context, input ChequeCreateInpu
 	issueDateStr := input.IssueDate.UTC().Format("2006-01-02")
 	dueDateStr := input.DueDate.UTC().Format("2006-01-02")
 
-	if _, err := tx.ExecContext(ctx, `INSERT INTO expenses.cheques (
-		id, org_id, direction, purpose, sayad_id, serial, bank_code, branch,
-		cheque_book_id, money_account_id, drawer_party_id, payee_party_id,
-		amount_minor_units, currency, issue_date, due_date,
-		status, status_at, replaces_cheque_id, note, extras, created_by_subject
-	) VALUES (
-		$1, $2, $3, $4, $5, $6, $7, $8,
-		$9, $10, $11, $12,
-		$13, $14, $15::date, $16::date,
-		$17, $18, $19, $20, $21::jsonb, $22
-	)`,
-		chequeID, orgID, string(input.Direction), string(input.Purpose), nullableText(sayad), strings.TrimSpace(input.Serial), strings.TrimSpace(input.BankCode), nullableText(input.Branch),
-		optionalUUIDArg(input.ChequeBookID), optionalUUIDArg(input.MoneyAccountID), optionalUUIDArg(input.DrawerPartyID), optionalUUIDArg(input.PayeePartyID),
-		input.AmountMinorUnits, currency, issueDateStr, dueDateStr,
-		string(initialStatus), occurredAt, optionalUUIDArg(input.ReplacesChequeID), nullableText(input.Note), string(extrasJSON), normalizeAuditActor(input.ActorSubject),
-	); err != nil {
+	q := sqlcgen.New(tx)
+	if err := q.InsertChequeRecord(ctx, sqlcgen.InsertChequeRecordParams{
+		ID:               chequeID,
+		OrgID:            orgID,
+		Direction:        string(input.Direction),
+		Purpose:          string(input.Purpose),
+		SayadID:          nullableText(sayad),
+		Serial:           strings.TrimSpace(input.Serial),
+		BankCode:         strings.TrimSpace(input.BankCode),
+		Branch:           nullableText(input.Branch),
+		ChequeBookID:     chequeNullUUID(input.ChequeBookID),
+		MoneyAccountID:   chequeNullUUID(input.MoneyAccountID),
+		DrawerPartyID:    chequeNullUUID(input.DrawerPartyID),
+		PayeePartyID:     chequeNullUUID(input.PayeePartyID),
+		AmountMinorUnits: input.AmountMinorUnits,
+		Currency:         currency,
+		IssueDate:        issueDateStr,
+		DueDate:          dueDateStr,
+		Status:           string(initialStatus),
+		StatusAt:         occurredAt,
+		ReplacesChequeID: chequeNullUUID(input.ReplacesChequeID),
+		Note:             nullableText(input.Note),
+		Extras:           string(extrasJSON),
+		CreatedBySubject: normalizeAuditActor(input.ActorSubject),
+	}); err != nil {
 		if isChequeSayadUniqueViolation(err) {
 			return Cheque{}, ErrChequeDuplicateSayadID
 		}
@@ -396,33 +413,44 @@ func (s *PostgresStore) CreateCheque(ctx context.Context, input ChequeCreateInpu
 	}
 
 	actor := normalizeAuditActor(input.ActorSubject)
-	if _, err := tx.ExecContext(ctx, `INSERT INTO expenses.cheque_events (
-		org_id, cheque_id, kind, occurred_at, actor_subject, from_status, to_status,
-		party_id, money_account_id, amount_minor_units, note
-	) VALUES ($1, $2, $3, $4, $5, NULL, $6, $7, $8, $9, $10)`,
-		orgID, chequeID, string(ChequeEventCreated), occurredAt, actor, string(initialStatus),
-		optionalUUIDArg(eventPartyID), optionalUUIDArg(input.MoneyAccountID), input.AmountMinorUnits, nullableText(input.Note),
-	); err != nil {
+	if err := q.InsertChequeEvent(ctx, sqlcgen.InsertChequeEventParams{
+		OrgID:            orgID,
+		ChequeID:         chequeID,
+		Kind:             string(ChequeEventCreated),
+		OccurredAt:       occurredAt,
+		ActorSubject:     actor,
+		ToStatus:         string(initialStatus),
+		PartyID:          chequeNullUUID(eventPartyID),
+		MoneyAccountID:   chequeNullUUID(input.MoneyAccountID),
+		AmountMinorUnits: sql.NullInt64{Int64: input.AmountMinorUnits, Valid: true},
+		Note:             nullableText(input.Note),
+	}); err != nil {
 		return Cheque{}, err
 	}
 
 	if oldCheque != nil {
-		if _, err := tx.ExecContext(ctx, `UPDATE expenses.cheques
-			SET status=$3, status_at=$4, version=version+1, updated_at=now()
-			WHERE org_id=$1 AND id=$2`,
-			orgID, *input.ReplacesChequeID, string(ChequeStatusReturned), occurredAt,
-		); err != nil {
+		if err := q.UpdateChequeStatus(ctx, sqlcgen.UpdateChequeStatusParams{
+			Status:   string(ChequeStatusReturned),
+			StatusAt: occurredAt,
+			OrgID:    orgID,
+			ID:       *input.ReplacesChequeID,
+		}); err != nil {
 			return Cheque{}, err
 		}
 		oldAmt := sql.NullInt64{Int64: oldCheque.amount, Valid: oldCheque.amount > 0}
 		fromStr := string(oldCheque.fromStatus)
-		if _, err := tx.ExecContext(ctx, `INSERT INTO expenses.cheque_events (
-			org_id, cheque_id, kind, occurred_at, actor_subject, from_status, to_status,
-			party_id, money_account_id, amount_minor_units, note
-		) VALUES ($1, $2, $3, $4, $5, $6, $7, NULL, $8, $9, $10)`,
-			orgID, *input.ReplacesChequeID, string(ChequeEventReturn), occurredAt, actor, fromStr, string(ChequeStatusReturned),
-			oldCheque.accountID, oldAmt, nullableText(oldCheque.res.Reason),
-		); err != nil {
+		if err := q.InsertChequeEvent(ctx, sqlcgen.InsertChequeEventParams{
+			OrgID:            orgID,
+			ChequeID:         *input.ReplacesChequeID,
+			Kind:             string(ChequeEventReturn),
+			OccurredAt:       occurredAt,
+			ActorSubject:     actor,
+			FromStatus:       sql.NullString{String: fromStr, Valid: true},
+			ToStatus:         string(ChequeStatusReturned),
+			MoneyAccountID:   oldCheque.accountID,
+			AmountMinorUnits: oldAmt,
+			Note:             nullableText(oldCheque.res.Reason),
+		}); err != nil {
 			return Cheque{}, err
 		}
 		if err := s.applyChequeTransitionMoneyEffectTx(ctx, tx, orgID, *input.ReplacesChequeID, oldCheque.accountID, occurredAt, actor, oldCheque.res, oldCheque.effect, oldCheque.version+1); err != nil {
@@ -700,19 +728,17 @@ func (s *PostgresStore) TransitionCheque(ctx context.Context, input ChequeTransi
 		effectiveSiteID = accSiteID
 	}
 
-	if _, err := tx.ExecContext(ctx, `UPDATE expenses.cheques
-		SET status=$3,
-			status_at=$4,
-			sayad_id=$5,
-			sayad_registered_at=$6,
-			sayad_confirmed_at=$7,
-			money_account_id=$8,
-			version=version+1,
-			updated_at=now()
-		WHERE org_id=$1 AND id=$2`,
-		orgID, input.ChequeID, string(res.ToStatus), occurredAt, nullableText(res.SayadID),
-		nullTimeFromPtr(res.SayadRegisteredAt), nullTimeFromPtr(res.SayadConfirmedAt), effectiveAccountID,
-	); err != nil {
+	q := sqlcgen.New(tx)
+	if err := q.UpdateChequeTransitionFields(ctx, sqlcgen.UpdateChequeTransitionFieldsParams{
+		Status:            string(res.ToStatus),
+		StatusAt:          occurredAt,
+		SayadID:           nullableText(res.SayadID),
+		SayadRegisteredAt: nullTimeFromPtr(res.SayadRegisteredAt),
+		SayadConfirmedAt:  nullTimeFromPtr(res.SayadConfirmedAt),
+		MoneyAccountID:    effectiveAccountID,
+		OrgID:             orgID,
+		ID:                input.ChequeID,
+	}); err != nil {
 		if isChequeSayadUniqueViolation(err) {
 			return Cheque{}, ErrChequeDuplicateSayadID
 		}
@@ -729,13 +755,19 @@ func (s *PostgresStore) TransitionCheque(ctx context.Context, input ChequeTransi
 	actor := normalizeAuditActor(input.ActorSubject)
 	eventAmountArg := sql.NullInt64{Int64: amountMinorUnits, Valid: amountMinorUnits > 0}
 	fromStr := string(res.FromStatus)
-	if _, err := tx.ExecContext(ctx, `INSERT INTO expenses.cheque_events (
-		org_id, cheque_id, kind, occurred_at, actor_subject, from_status, to_status,
-		party_id, money_account_id, amount_minor_units, note
-	) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
-		orgID, input.ChequeID, string(res.Kind), occurredAt, actor, fromStr, string(res.ToStatus),
-		optionalUUIDArg(input.PartyID), eventAccountArg, eventAmountArg, nullableText(res.Reason),
-	); err != nil {
+	if err := q.InsertChequeEvent(ctx, sqlcgen.InsertChequeEventParams{
+		OrgID:            orgID,
+		ChequeID:         input.ChequeID,
+		Kind:             string(res.Kind),
+		OccurredAt:       occurredAt,
+		ActorSubject:     actor,
+		FromStatus:       sql.NullString{String: fromStr, Valid: true},
+		ToStatus:         string(res.ToStatus),
+		PartyID:          chequeNullUUID(input.PartyID),
+		MoneyAccountID:   eventAccountArg,
+		AmountMinorUnits: eventAmountArg,
+		Note:             nullableText(res.Reason),
+	}); err != nil {
 		return Cheque{}, err
 	}
 
@@ -842,24 +874,31 @@ func (s *PostgresStore) ReverseBounceCheque(ctx context.Context, input ChequeRev
 		return Cheque{}, err
 	}
 
-	if _, err := tx.ExecContext(ctx, `UPDATE expenses.cheques
-		SET status=$3, status_at=$4, version=version+1, updated_at=now()
-		WHERE org_id=$1 AND id=$2`,
-		orgID, input.ChequeID, string(res.ToStatus), occurredAt,
-	); err != nil {
+	q := sqlcgen.New(tx)
+	if err := q.UpdateChequeStatus(ctx, sqlcgen.UpdateChequeStatusParams{
+		Status:   string(res.ToStatus),
+		StatusAt: occurredAt,
+		OrgID:    orgID,
+		ID:       input.ChequeID,
+	}); err != nil {
 		return Cheque{}, err
 	}
 
 	actor := normalizeAuditActor(input.ActorSubject)
 	eventAmountArg := sql.NullInt64{Int64: amountMinorUnits, Valid: amountMinorUnits > 0}
 	fromStr := string(res.FromStatus)
-	if _, err := tx.ExecContext(ctx, `INSERT INTO expenses.cheque_events (
-		org_id, cheque_id, kind, occurred_at, actor_subject, from_status, to_status,
-		party_id, money_account_id, amount_minor_units, note
-	) VALUES ($1, $2, $3, $4, $5, $6, $7, NULL, $8, $9, $10)`,
-		orgID, input.ChequeID, string(res.Kind), occurredAt, actor, fromStr, string(res.ToStatus),
-		currentAccountID, eventAmountArg, nullableText(res.Reason),
-	); err != nil {
+	if err := q.InsertChequeEvent(ctx, sqlcgen.InsertChequeEventParams{
+		OrgID:            orgID,
+		ChequeID:         input.ChequeID,
+		Kind:             string(res.Kind),
+		OccurredAt:       occurredAt,
+		ActorSubject:     actor,
+		FromStatus:       sql.NullString{String: fromStr, Valid: true},
+		ToStatus:         string(res.ToStatus),
+		MoneyAccountID:   currentAccountID,
+		AmountMinorUnits: eventAmountArg,
+		Note:             nullableText(res.Reason),
+	}); err != nil {
 		return Cheque{}, err
 	}
 
@@ -960,28 +999,32 @@ func (s *PostgresStore) UpdateChequeFollowUp(ctx context.Context, input ChequeFo
 		}
 	}
 
-	if _, err := tx.ExecContext(ctx, `UPDATE expenses.cheques
-		SET follow_up_note = $3,
-			follow_up_on = $4::date,
-			non_payment_certificate_attachment_id = $5,
-			version = version + 1,
-			updated_at = now()
-		WHERE org_id = $1 AND id = $2`,
-		orgID, input.ChequeID, followUpNote, nullDateStringFromNullTime(followUpOn), certAttID,
-	); err != nil {
+	q := sqlcgen.New(tx)
+	if err := q.SetChequeFollowUp(ctx, sqlcgen.SetChequeFollowUpParams{
+		FollowUpNote:            followUpNote,
+		FollowUpOn:              nullDateStringFromNullTime(followUpOn),
+		CertificateAttachmentID: certAttID,
+		OrgID:                   orgID,
+		ID:                      input.ChequeID,
+	}); err != nil {
 		return Cheque{}, err
 	}
 
 	now := time.Now().UTC()
 	actor := normalizeAuditActor(input.ActorSubject)
 	eventAmountArg := sql.NullInt64{Int64: amountMinor, Valid: amountMinor > 0}
-	if _, err := tx.ExecContext(ctx, `INSERT INTO expenses.cheque_events (
-		org_id, cheque_id, kind, occurred_at, actor_subject, from_status, to_status,
-		party_id, money_account_id, amount_minor_units, note
-	) VALUES ($1, $2, $3, $4, $5, $6, $7, NULL, $8, $9, $10)`,
-		orgID, input.ChequeID, string(ChequeEventFollowUp), now, actor, currentStatus, currentStatus,
-		currentAccountID, eventAmountArg, followUpNote,
-	); err != nil {
+	if err := q.InsertChequeEvent(ctx, sqlcgen.InsertChequeEventParams{
+		OrgID:            orgID,
+		ChequeID:         input.ChequeID,
+		Kind:             string(ChequeEventFollowUp),
+		OccurredAt:       now,
+		ActorSubject:     actor,
+		FromStatus:       sql.NullString{String: currentStatus, Valid: true},
+		ToStatus:         currentStatus,
+		MoneyAccountID:   currentAccountID,
+		AmountMinorUnits: eventAmountArg,
+		Note:             followUpNote,
+	}); err != nil {
 		return Cheque{}, err
 	}
 
@@ -1089,6 +1132,7 @@ func resolveBankFeeCategoryTx(ctx context.Context, tx *sql.Tx, orgID uuid.UUID, 
 }
 
 func (s *PostgresStore) applyChequeBounceSideEffectsTx(ctx context.Context, tx *sql.Tx, p chequeBounceSideEffectParams) error {
+	q := sqlcgen.New(tx)
 	if p.certificateAttachmentID != nil {
 		if err := ensureChequeAttachmentExistsTx(ctx, tx, p.orgID, p.chequeID, *p.certificateAttachmentID); err != nil {
 			return err
@@ -1142,22 +1186,21 @@ func (s *PostgresStore) applyChequeBounceSideEffectsTx(ctx context.Context, tx *
 		if trimmedSerial := strings.TrimSpace(p.serial); trimmedSerial != "" {
 			title = "کارمزد برگشت چک " + trimmedSerial
 		}
-		if _, err := tx.ExecContext(ctx, `INSERT INTO expenses.expenses (
-			id, org_id, type, record_status, posted_at,
-			title, notes, category_id, currency_code, denomination_code, entered_amount, amount_minor_units,
-			purchase_at, account_id, site_id, source_module, source_type, source_id, source_version,
-			uploader_subject
-		) VALUES (
-			$1, $2, 'out', 'posted', now(),
-			$3, $4, $5, 'IRR', 'toman', $6, $7,
-			$8, $9, $10, 'finance', 'cheque', $11, $12,
-			$13
-		)`,
-			feeEntryID, p.orgID,
-			title, nullableText(p.reason), catID, enteredAmount, minorStr,
-			p.occurredAt, feeAccountID, feeSiteID, p.chequeID, int64(p.newVersion),
-			p.actor,
-		); err != nil {
+		if err := q.InsertChequeBankFeeEntry(ctx, sqlcgen.InsertChequeBankFeeEntryParams{
+			ID:               feeEntryID,
+			OrgID:            p.orgID,
+			Title:            sql.NullString{String: title, Valid: true},
+			Notes:            nullableText(p.reason),
+			CategoryID:       uuid.NullUUID{UUID: catID, Valid: true},
+			EnteredAmount:    sql.NullString{String: enteredAmount, Valid: true},
+			AmountMinorUnits: sql.NullString{String: minorStr, Valid: true},
+			PurchaseAt:       sql.NullTime{Time: p.occurredAt, Valid: true},
+			AccountID:        feeAccountID,
+			SiteID:           feeSiteID,
+			SourceID:         uuid.NullUUID{UUID: p.chequeID, Valid: true},
+			SourceVersion:    sql.NullInt32{Int32: int32(p.newVersion), Valid: true},
+			UploaderSubject:  p.actor,
+		}); err != nil {
 			return err
 		}
 		if _, err := s.snapshotRecordValuationsTx(ctx, tx, p.orgID, "entry", feeEntryID, minorStr, p.occurredAt, 1); err != nil {
@@ -1233,20 +1276,17 @@ func (s *PostgresStore) applyChequeBounceSideEffectsTx(ctx context.Context, tx *
 		}
 	}
 
-	_, err := tx.ExecContext(ctx, `UPDATE expenses.cheques
-		SET bounce_reason = $3,
-			bounced_on = $4::date,
-			non_payment_certificate_attachment_id = COALESCE($5, non_payment_certificate_attachment_id),
-			follow_up_note = COALESCE($6, follow_up_note),
-			follow_up_on = COALESCE($7::date, follow_up_on),
-			bank_fee_entry_id = COALESCE($8, bank_fee_entry_id),
-			discrepancy_id = COALESCE($9, discrepancy_id)
-		WHERE org_id = $1 AND id = $2`,
-		p.orgID, p.chequeID, nullableText(p.reason), bouncedOnStr,
-		optionalUUIDArg(p.certificateAttachmentID), nullableText(p.followUpNote),
-		nullDateStringFromPtr(p.followUpOn), bankFeeEntryID, discrepancyID,
-	)
-	return err
+	return q.SetChequeBounceFields(ctx, sqlcgen.SetChequeBounceFieldsParams{
+		BounceReason:            nullableText(p.reason),
+		BouncedOn:               bouncedOnStr,
+		CertificateAttachmentID: chequeNullUUID(p.certificateAttachmentID),
+		FollowUpNote:            nullableText(p.followUpNote),
+		FollowUpOn:              nullDateStringFromPtr(p.followUpOn),
+		BankFeeEntryID:          bankFeeEntryID,
+		DiscrepancyID:           discrepancyID,
+		OrgID:                   p.orgID,
+		ID:                      p.chequeID,
+	})
 }
 
 func normalizeChequeVoidReason(reason *string) string {
@@ -1312,11 +1352,14 @@ func (s *PostgresStore) applyChequeTransitionMoneyEffectTx(
 			return err
 		}
 
+		q := sqlcgen.New(tx)
 		for _, lp := range linked {
-			if _, err := tx.ExecContext(ctx, `UPDATE expenses.payments
-				SET voided_at = now(), voided_by_subject = $3, void_reason = $4
-				WHERE org_id = $1 AND id = $2 AND voided_at IS NULL`,
-				orgID, lp.id, actor, voidReason); err != nil {
+			if err := q.VoidChequeLinkedPayment(ctx, sqlcgen.VoidChequeLinkedPaymentParams{
+				VoidedBySubject: sql.NullString{String: actor, Valid: true},
+				VoidReason:      sql.NullString{String: voidReason, Valid: true},
+				OrgID:           orgID,
+				ID:              lp.id,
+			}); err != nil {
 				return err
 			}
 			refunded, err := paymentRefundedEvent(orgID, lp.id.String(), lp.id.String(), lp.amountMinor)
