@@ -47,39 +47,27 @@ func (s *PostgresStore) ListMemberPettyCashAccounts(ctx context.Context, partyID
 		return []OffboardingPettyCashAccount{}, nil
 	}
 	orgID := tenancy.MustOrg(ctx)
-	rows, err := s.db.QueryContext(ctx, `
-		SELECT id, label, currency, site_id
-		FROM expenses.accounts
-		WHERE org_id = $1
-		  AND kind = $2
-		  AND is_active = true
-		  AND holder_party_id = $3
-		ORDER BY label, id
-	`, orgID, string(KindPettyCash), partyID)
+	rows, err := s.queries.ListActivePettyCashByHolder(ctx, sqlcgen.ListActivePettyCashByHolderParams{
+		OrgID: orgID, Kind: string(KindPettyCash), HolderPartyID: uuid.NullUUID{UUID: partyID, Valid: true},
+	})
 	if err != nil {
 		return nil, fmt.Errorf("list member petty cash accounts: %w", err)
 	}
-	defer func() { _ = rows.Close() }()
 
-	items := make([]OffboardingPettyCashAccount, 0)
-	ids := make([]uuid.UUID, 0)
-	for rows.Next() {
-		var (
-			item   OffboardingPettyCashAccount
-			siteID uuid.NullUUID
-		)
-		if err := rows.Scan(&item.ID, &item.Label, &item.Currency, &siteID); err != nil {
-			return nil, fmt.Errorf("scan member petty cash account: %w", err)
+	items := make([]OffboardingPettyCashAccount, 0, len(rows))
+	ids := make([]uuid.UUID, 0, len(rows))
+	for _, row := range rows {
+		item := OffboardingPettyCashAccount{
+			ID:       row.ID,
+			Label:    row.Label,
+			Currency: row.Currency,
 		}
-		if siteID.Valid {
-			id := siteID.UUID
+		if row.SiteID.Valid {
+			id := row.SiteID.UUID
 			item.SiteID = &id
 		}
 		items = append(items, item)
 		ids = append(ids, item.ID)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("iterate member petty cash accounts: %w", err)
 	}
 	if len(ids) == 0 {
 		return items, nil
@@ -110,59 +98,47 @@ func (s *PostgresStore) HandoverPettyCashAccount(ctx context.Context, accountID,
 	}
 	defer func() { _ = tx.Rollback() }()
 
-	var (
-		label         string
-		kind          string
-		currency      string
-		isActive      bool
-		holderPartyID uuid.NullUUID
-		siteID        uuid.NullUUID
-	)
-	err = tx.QueryRowContext(ctx, `
-		SELECT label, kind, currency, is_active, holder_party_id, site_id
-		FROM expenses.accounts
-		WHERE org_id = $1 AND id = $2
-		FOR UPDATE
-	`, orgID, accountID).Scan(&label, &kind, &currency, &isActive, &holderPartyID, &siteID)
+	queries := sqlcgen.New(tx)
+	row, err := queries.GetAccountForOffboardingHandover(ctx, sqlcgen.GetAccountForOffboardingHandoverParams{
+		OrgID: orgID, ID: accountID,
+	})
 	if errors.Is(err, sql.ErrNoRows) {
 		return ErrOffboardingItemNotFound
 	}
 	if err != nil {
 		return fmt.Errorf("lock petty cash account: %w", err)
 	}
-	if !isActive || kind != string(KindPettyCash) || !holderPartyID.Valid || holderPartyID.UUID != fromPartyID {
+	if !row.IsActive || row.Kind != string(KindPettyCash) || !row.HolderPartyID.Valid || row.HolderPartyID.UUID != fromPartyID {
 		return ErrOffboardingItemNotFound
 	}
 
-	if _, err := tx.ExecContext(ctx, `
-		UPDATE expenses.accounts
-		SET holder_party_id = $3, updated_at = now()
-		WHERE org_id = $1 AND id = $2
-	`, orgID, accountID, toPartyID); err != nil {
+	if err := queries.UpdateAccountHolderParty(ctx, sqlcgen.UpdateAccountHolderPartyParams{
+		OrgID: orgID, ID: accountID, HolderPartyID: uuid.NullUUID{UUID: toPartyID, Valid: true},
+	}); err != nil {
 		return fmt.Errorf("update petty cash holder: %w", err)
 	}
 
 	beforeJSON, err := json.Marshal(map[string]any{
-		"label":           label,
-		"kind":            kind,
-		"currency":        currency,
-		"site_id":         nullableUUIDPtr(siteID),
+		"label":           row.Label,
+		"kind":            row.Kind,
+		"currency":        row.Currency,
+		"site_id":         nullableUUIDPtr(row.SiteID),
 		"holder_party_id": fromPartyID.String(),
 	})
 	if err != nil {
 		return err
 	}
 	afterJSON, err := json.Marshal(map[string]any{
-		"label":           label,
-		"kind":            kind,
-		"currency":        currency,
-		"site_id":         nullableUUIDPtr(siteID),
+		"label":           row.Label,
+		"kind":            row.Kind,
+		"currency":        row.Currency,
+		"site_id":         nullableUUIDPtr(row.SiteID),
 		"holder_party_id": toPartyID.String(),
 	})
 	if err != nil {
 		return err
 	}
-	if err := s.queries.WithTx(tx).InsertMoneyAccountAudit(ctx, sqlcgen.InsertMoneyAccountAuditParams{
+	if err := queries.InsertMoneyAccountAudit(ctx, sqlcgen.InsertMoneyAccountAuditParams{
 		OrgID:        orgID,
 		ActorSubject: normalizeAuditActor(actor),
 		Action:       "account.updated",
@@ -186,47 +162,29 @@ func (s *PostgresStore) ListMemberOpenDrafts(ctx context.Context, subject string
 		return []OffboardingDraft{}, nil
 	}
 	orgID := tenancy.MustOrg(ctx)
-	rows, err := s.db.QueryContext(ctx, `
-		SELECT id, title, site_id, entered_amount::text, updated_at
-		FROM expenses.expenses
-		WHERE org_id = $1
-		  AND record_status = 'draft'
-		  AND type = 'out'
-		  AND uploader_subject = $2
-		ORDER BY updated_at DESC, id
-	`, orgID, subject)
+	rows, err := s.queries.ListOpenOutDraftsByUploader(ctx, sqlcgen.ListOpenOutDraftsByUploaderParams{
+		OrgID: orgID, UploaderSubject: subject,
+	})
 	if err != nil {
 		return nil, fmt.Errorf("list member open drafts: %w", err)
 	}
-	defer func() { _ = rows.Close() }()
 
-	items := make([]OffboardingDraft, 0)
-	for rows.Next() {
-		var (
-			item          OffboardingDraft
-			title         sql.NullString
-			siteID        uuid.NullUUID
-			enteredAmount sql.NullString
-		)
-		if err := rows.Scan(&item.ID, &title, &siteID, &enteredAmount, &item.UpdatedAt); err != nil {
-			return nil, fmt.Errorf("scan member open draft: %w", err)
-		}
-		if title.Valid {
-			v := title.String
+	items := make([]OffboardingDraft, 0, len(rows))
+	for _, row := range rows {
+		item := OffboardingDraft{ID: row.ID, UpdatedAt: row.UpdatedAt}
+		if row.Title.Valid {
+			v := row.Title.String
 			item.Title = &v
 		}
-		if siteID.Valid {
-			v := siteID.UUID
+		if row.SiteID.Valid {
+			v := row.SiteID.UUID
 			item.SiteID = &v
 		}
-		if enteredAmount.Valid {
-			v := enteredAmount.String
+		if row.EnteredAmount != "" {
+			v := row.EnteredAmount
 			item.EnteredAmount = &v
 		}
 		items = append(items, item)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("iterate member open drafts: %w", err)
 	}
 	return items, nil
 }
@@ -250,32 +208,23 @@ func (s *PostgresStore) HandoverDraft(ctx context.Context, draftID uuid.UUID, fr
 	}
 	defer func() { _ = tx.Rollback() }()
 
-	var (
-		recordStatus string
-		draftType    string
-		uploader     sql.NullString
-	)
-	err = tx.QueryRowContext(ctx, `
-		SELECT record_status, type, uploader_subject
-		FROM expenses.expenses
-		WHERE org_id = $1 AND id = $2
-		FOR UPDATE
-	`, orgID, draftID).Scan(&recordStatus, &draftType, &uploader)
+	queries := sqlcgen.New(tx)
+	row, err := queries.GetDraftForOffboardingHandover(ctx, sqlcgen.GetDraftForOffboardingHandoverParams{
+		OrgID: orgID, ID: draftID,
+	})
 	if errors.Is(err, sql.ErrNoRows) {
 		return ErrOffboardingItemNotFound
 	}
 	if err != nil {
 		return fmt.Errorf("lock draft: %w", err)
 	}
-	if recordStatus != "draft" || draftType != "out" || !uploader.Valid || uploader.String != fromSubject {
+	if row.RecordStatus != "draft" || row.Type != "out" || row.UploaderSubject != fromSubject {
 		return ErrOffboardingItemNotFound
 	}
 
-	if _, err := tx.ExecContext(ctx, `
-		UPDATE expenses.expenses
-		SET uploader_subject = $3, updated_at = now()
-		WHERE org_id = $1 AND id = $2
-	`, orgID, draftID, toSubject); err != nil {
+	if err := queries.UpdateDraftUploaderSubject(ctx, sqlcgen.UpdateDraftUploaderSubjectParams{
+		OrgID: orgID, ID: draftID, UploaderSubject: toSubject,
+	}); err != nil {
 		return fmt.Errorf("update draft owner: %w", err)
 	}
 	return tx.Commit()
