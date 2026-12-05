@@ -23,6 +23,9 @@ type Handler struct {
 	Structure    StructureReader
 	Entitlements entitlements.Entitlements
 	Auth         identity.Authenticator
+	// Ledger reads the posted journal for reports whose source flag is "ledger".
+	// Nil means the entry-based path is the only source.
+	Ledger LedgerReader
 }
 
 // RegisterRoutes mounts the reports routes on api (/api/v1).
@@ -140,12 +143,12 @@ func (h Handler) buildProfitAndLoss(c fiber.Ctx) (ProfitAndLossReport, error) {
 	if err != nil {
 		return ProfitAndLossReport{}, err
 	}
-	entries, err := h.Finance.ListReportEntries(c.Context(), FinanceEntryFilter{
+	entries, err := h.loadReportEntries(c, FinanceEntryFilter{
 		From: filter.From,
 		To:   filter.To,
 	})
 	if err != nil {
-		return ProfitAndLossReport{}, apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to load finance entries")
+		return ProfitAndLossReport{}, err
 	}
 	report, err := ComputeProfitAndLoss(entries, filter, unitDecimals)
 	if err != nil {
@@ -201,6 +204,17 @@ func (h Handler) buildCash(c fiber.Ctx) (CashReport, error) {
 	if err != nil {
 		return CashReport{}, apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to load money account balances")
 	}
+	source, err := h.reportSource(c)
+	if err != nil {
+		return CashReport{}, err
+	}
+	if source == ReportSourceLedger {
+		balances, balErr := h.Ledger.BalancesByMoneyAccount(c.Context(), atPtr)
+		if balErr != nil {
+			return CashReport{}, apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to load ledger money account balances")
+		}
+		accounts = WithJournalBalances(accounts, balances)
+	}
 	var sites []SiteInfo
 	if h.Structure != nil {
 		sites, err = h.Structure.ListSites(c.Context())
@@ -233,12 +247,12 @@ func (h Handler) buildTotals(c fiber.Ctx) (TotalsReport, error) {
 	if err != nil {
 		return TotalsReport{}, err
 	}
-	entries, err := h.Finance.ListReportEntries(c.Context(), FinanceEntryFilter{
+	entries, err := h.loadReportEntries(c, FinanceEntryFilter{
 		From: filter.From,
 		To:   filter.To,
 	})
 	if err != nil {
-		return TotalsReport{}, apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to load finance entries")
+		return TotalsReport{}, err
 	}
 	var sites []SiteInfo
 	if h.Structure != nil {
@@ -252,6 +266,50 @@ func (h Handler) buildTotals(c fiber.Ctx) (TotalsReport, error) {
 		return TotalsReport{}, mapComputeError(err)
 	}
 	return report, nil
+}
+
+// reportSource returns the tenant's report source (flag reports.source). Without
+// a ledger reader, or on a read failure, the request fails rather than falling
+// back silently: a flag that cannot be read must not change the numbers.
+func (h Handler) reportSource(c fiber.Ctx) (string, error) {
+	if h.Ledger == nil {
+		return ReportSourceEntries, nil
+	}
+	raw, err := h.Ledger.ReportSource(c.Context())
+	if err != nil {
+		return "", apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to read report source")
+	}
+	return ReportSource(raw), nil
+}
+
+// loadReportEntries returns the entry read model for the tenant's report source.
+// The entries port always runs: on the ledger path it supplies the category,
+// recorder, allocation and valuation fields that the journal does not carry.
+func (h Handler) loadReportEntries(c fiber.Ctx, filter FinanceEntryFilter) ([]EntryRecord, error) {
+	entries, err := h.Finance.ListReportEntries(c.Context(), filter)
+	if err != nil {
+		return nil, apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to load finance entries")
+	}
+	source, err := h.reportSource(c)
+	if err != nil {
+		return nil, err
+	}
+	if source == ReportSourceEntries {
+		return entries, nil
+	}
+	journal, err := h.Ledger.JournalEntries(c.Context())
+	if err != nil {
+		return nil, apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to load ledger journal")
+	}
+	meta := make(map[uuid.UUID]EntryRecord, len(entries))
+	for _, e := range entries {
+		meta[e.ID] = e
+	}
+	out, err := EntriesFromJournal(journal, meta)
+	if err != nil {
+		return nil, apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "ledger journal is inconsistent")
+	}
+	return out, nil
 }
 
 func (h Handler) parsePeriodReportFilter(c fiber.Ctx, withUnit bool) (ReportFilter, int, error) {

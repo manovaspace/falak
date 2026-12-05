@@ -91,6 +91,9 @@ type RouteDependencies struct {
 	DiscrepancyStore discrepancies.Store
 	// LedgerPeriods closes and reopens fiscal periods (ADR-088). nil answers 503.
 	LedgerPeriods ledgerperiods.Store
+	// LedgerReports reads the journal and the report source flag for the reports
+	// module (ADR-088 slice 4). nil keeps every report on the entry-based path.
+	LedgerReports reports.LedgerReader
 	// NotificationStore manages per-subject in-app notifications. nil answers 503.
 	NotificationStore notifications.Store
 	// Entitlements answers the module check that runs before every inventory
@@ -1186,6 +1189,7 @@ func RegisterReports(app *fiber.App, dependencies RouteDependencies) {
 		Structure:    structureReader,
 		Entitlements: dependencies.Entitlements,
 		Auth:         auth,
+		Ledger:       dependencies.LedgerReports,
 	}.RegisterRoutes(v1)
 }
 

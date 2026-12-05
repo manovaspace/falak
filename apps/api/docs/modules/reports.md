@@ -38,3 +38,13 @@ All routes live under `/api/v1/reports/*`, require the `finance` module entitlem
 
 - **Site scope:** Callers with site-scoped `reports.read` receive only entries, accounts, and day closes within their granted sites (org-wide records with `site_id = NULL` are excluded). Querying another site explicitly with `?site=` returns `403 forbidden`.
 - **Payroll masking:** Callers lacking `people.payroll.read` still receive section and category aggregates (`staff.total`, `staff.rows`), while per-person breakdowns (`staff.by_person`) are omitted (`staff.payroll_masked = true`) and `totals?group_by=recorder` folds payroll entries into a single `masked:payroll` bucket without exposing individual recorders.
+
+## Report source flag (ledger, ADR-088 slice 4)
+
+- The tenant flag `reports.source` is the row `ledger.report_settings.report_source` (migration `00105`). Values: `entries` (default; a missing row also reads `entries`) and `ledger`. Any other stored value reads as `entries`.
+- `entries` is the entry-based path described above. `ledger` computes the same report shapes from the posted journal (`ledger.journal_entries` and `ledger.journal_lines`), read through the `LedgerReader` port (`ledger/store/report_reads.go`). Routes, parameters and JSON are unchanged.
+- On the `ledger` path, amounts, natures (through the chart in `ledger/report_accounts.go`), entry type (`in` when the nature line is a credit, `out` when a debit), sites, transfers, reversal pairing (a reversal and the entry it reverses are both dropped, as are superseded versions and voided entries) and money-account balances come from journal lines.
+- The journal does not carry category, recorder, person name, site allocations or valuation snapshots. Those stay on the entries port and are joined by entry id (`EntriesFromJournal`). Category and recorder totals therefore still depend on the entries port.
+- Balance views (`reports.AccountBalances`, `SiteBalances`, `PartyBalances`) are read-only functions over the journal. Debit minus credit is the net: positive is a debit balance. Money accounts read as in minus out, the same sign as the entry-based cash report.
+- Parity: `TestLedgerReportParityOnFrytoFixture` (integration, needs `FALAK_TEST_DATABASE_URL`) compares every report body from both paths on the Fryto fixture. `TestEntriesFromJournalMapsNaturesAndSigns` and related tests cover the mapping without a database.
+- No API writes the flag yet. Switching it is an operator database change until an owner-facing setting is designed.
