@@ -6430,6 +6430,7 @@
               "provider_fields_required",
               "provider_invalid_description",
               "provider_invalid_phone",
+              "provider_name_taken",
               "provider_not_found",
               "provider_unavailable",
               "rate_limited",

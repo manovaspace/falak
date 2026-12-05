@@ -3245,18 +3245,44 @@ func (s *PostgresStore) ProviderSummary(ctx context.Context, id uuid.UUID, sites
 	return ProviderDetail{Provider: provider, Summary: summary}, nil
 }
 
+// requireUniqueActiveProviderName refuses a provider row that would share its
+// normalised name with another active provider of the organization. It locks
+// the name inside the caller's transaction first, so two writes that name the
+// same provider run one after the other. id is the row being written (uuid.Nil
+// for a create).
+func requireUniqueActiveProviderName(ctx context.Context, queries *sqlcgen.Queries, orgID, id uuid.UUID, name string) error {
+	if err := queries.LockProviderName(ctx, sqlcgen.LockProviderNameParams{OrgID: orgID, Name: name}); err != nil {
+		return err
+	}
+	taken, err := queries.ActiveProviderNameTaken(ctx, sqlcgen.ActiveProviderNameTakenParams{OrgID: orgID, ExcludeID: id, Name: name})
+	if err != nil {
+		return err
+	}
+	if taken {
+		return ErrProviderNameTaken
+	}
+	return nil
+}
+
 func (s *PostgresStore) InsertProvider(ctx context.Context, input ProviderInput) (Provider, error) {
 	isActive := true
 	if input.IsActive != nil {
 		isActive = *input.IsActive
 	}
+	orgID := tenancy.MustOrg(ctx)
 	tx, err := database.BeginTx(ctx, s.db, nil)
 	if err != nil {
 		return Provider{}, err
 	}
 	defer func() { _ = tx.Rollback() }()
-	row, err := s.queries.WithTx(tx).InsertProvider(ctx, sqlcgen.InsertProviderParams{
-		ID: uuid.New(), OrgID: tenancy.MustOrg(ctx), Name: input.Name,
+	queries := s.queries.WithTx(tx)
+	if isActive {
+		if err := requireUniqueActiveProviderName(ctx, queries, orgID, uuid.Nil, input.Name); err != nil {
+			return Provider{}, err
+		}
+	}
+	row, err := queries.InsertProvider(ctx, sqlcgen.InsertProviderParams{
+		ID: uuid.New(), OrgID: orgID, Name: input.Name,
 		Description: nullableText(input.Description), Phone: nullableText(input.Phone), IsActive: isActive,
 	})
 	if err != nil {
@@ -3306,6 +3332,14 @@ func (s *PostgresStore) UpdateProvider(ctx context.Context, id uuid.UUID, patch 
 	}
 	if patch.IsActive != nil {
 		params.IsActive = *patch.IsActive
+	}
+	// Only a row that becomes active under a new name is checked. A provider that
+	// was already active under its name keeps its edits, even when a legacy
+	// duplicate exists.
+	if params.IsActive && (!current.IsActive || params.Name != current.Name) {
+		if err := requireUniqueActiveProviderName(ctx, queries, orgID, id, params.Name); err != nil {
+			return Provider{}, err
+		}
 	}
 	row, err := queries.UpdateProvider(ctx, params)
 	if err != nil {
