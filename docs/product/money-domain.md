@@ -86,7 +86,7 @@ Rule. A bill cannot be voided while it has active payments. The request is refus
 
 ### Short receives reduce the payable
 
-When goods arrive short, the amount owed to the supplier falls by the value of the shortfall. The bill total does not change (`apps/api/internal/modules/expenses/payable.go:1-30`, ticket #674). A line with a receive still pending or failed contributes nothing. Whether the owner has signed this rule off is open (see [open-decisions.md](open-decisions.md), item on #693).
+When goods arrive short, the amount owed to the supplier falls by the value of the shortfall. The bill total does not change (`apps/api/internal/modules/expenses/payable.go:1-30`, ticket #674). A line with a receive still pending or failed contributes nothing. The journal posts the reduced payable and re-posts when it moves (PR #854). Whether the owner has signed this rule off is open (see [open-decisions.md](open-decisions.md), item 3).
 
 ### Advances and cash settlement
 
