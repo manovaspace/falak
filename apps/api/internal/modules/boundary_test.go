@@ -72,6 +72,8 @@ var salesTables = []string{
 	"sales.day_close_lines",
 	"sales.day_close_tips",
 	"sales.day_close_revisions",
+	"sales.tip_payouts",
+	"sales.tip_payout_lines",
 }
 
 var discrepanciesTables = []string{

@@ -60,6 +60,17 @@ var permissionSpecs = []identity.PermissionSpec{
 		Implies:       []authorization.Permission{identity.PermSalesDayCloseRead},
 	},
 	{
+		Key:           identity.PermSalesTipsPayout,
+		Module:        "sales",
+		TitleFA:       "پرداخت انعام",
+		TitleEN:       "Pay out tips",
+		DescriptionFA: "پرداخت انعام‌های نگه‌داشته‌شده از صندوق انعام به کارکنان یا پرداخت آن به صورت غذا",
+		DescriptionEN: "Pay held tips from the tip box to staff, shared or per person, including tips paid as food",
+		Risk:          identity.RiskHigh,
+		Scopes:        []identity.ScopeType{identity.ScopeOrg, identity.ScopeSite},
+		Implies:       []authorization.Permission{identity.PermSalesDayCloseRead},
+	},
+	{
 		Key:           identity.PermSalesDayCloseReopen,
 		Module:        "sales",
 		TitleFA:       "بازگشایی روز بسته‌شده",

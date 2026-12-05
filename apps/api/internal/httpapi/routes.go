@@ -779,6 +779,15 @@ func RegisterSales(app *fiber.App, dependencies RouteDependencies) {
 	if poster, ok := dependencies.ExpenseStore.(expenses.DayClosePoster); ok {
 		financePoster = salesFinancePort{poster: poster}
 	}
+	tipPayouts, _ := dependencies.SalesStore.(sales.TipPayoutStore)
+	var tipFinance sales.TipPayoutFinance
+	if poster, ok := dependencies.ExpenseStore.(expenses.TipPayoutPoster); ok {
+		tipFinance = salesTipFinancePort{poster: poster}
+	}
+	var tipHours sales.TipHoursReader
+	if dependencies.PeopleWorkLogs != nil {
+		tipHours = salesTipHoursPort{logs: dependencies.PeopleWorkLogs}
+	}
 	v1 := app.Group("/api/v1")
 	sales.Handler{
 		Store:          dependencies.SalesStore,
@@ -790,6 +799,9 @@ func RegisterSales(app *fiber.App, dependencies RouteDependencies) {
 		Boxes:          boxReader,
 		Finance:        financePoster,
 		Discrepancies:  dependencies.SalesDiscrepancies,
+		TipPayouts:     tipPayouts,
+		TipFinance:     tipFinance,
+		TipHours:       tipHours,
 		Auth:           dependencies.Authenticator,
 	}.RegisterRoutes(v1)
 }
@@ -962,6 +974,45 @@ func (p salesSiteBoxesPort) SiteCashBoxesSummary(ctx context.Context, query sale
 			InMinor:      res.TipBox.InMinor,
 			OutMinor:     res.TipBox.OutMinor,
 		}
+	}
+	return out, nil
+}
+
+// salesTipFinancePort maps a sales tip payout to the expenses tip-payout posting (manovaspace/falak#547).
+type salesTipFinancePort struct{ poster expenses.TipPayoutPoster }
+
+func (p salesTipFinancePort) PostTipPayout(ctx context.Context, input sales.TipPayoutPostInput) ([]uuid.UUID, error) {
+	lines := make([]expenses.TipPayoutPostLine, 0, len(input.Lines))
+	for _, line := range input.Lines {
+		lines = append(lines, expenses.TipPayoutPostLine{PersonPartyID: line.PartyID, AmountMinor: line.AmountMinor})
+	}
+	return p.poster.PostTipPayout(ctx, expenses.TipPayoutPost{
+		PayoutID:       input.PayoutID,
+		SiteID:         input.SiteID,
+		Kind:           input.Kind,
+		TotalMinor:     input.TotalMinor,
+		MenuValueMinor: input.MenuValueMinor,
+		Lines:          lines,
+		OccurredAt:     input.OccurredAt,
+		ActorSubject:   input.ActorSubject,
+	})
+}
+
+// salesTipHoursPort reads the minutes a party worked at a site in one period from the
+// people work logs (manovaspace/falak#545). Logs without minutes (daily shifts) are not counted.
+type salesTipHoursPort struct{ logs people.WorkLogPersister }
+
+func (p salesTipHoursPort) WorkMinutesByParty(ctx context.Context, siteID uuid.UUID, period string) (map[uuid.UUID]int64, error) {
+	rows, err := p.logs.ListWorkLogs(ctx, period, people.WorkLogSites{SiteIDs: []uuid.UUID{siteID}})
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[uuid.UUID]int64)
+	for _, row := range rows {
+		if row.SiteID != siteID || row.Minutes == nil {
+			continue
+		}
+		out[row.PartyID] += *row.Minutes
 	}
 	return out, nil
 }

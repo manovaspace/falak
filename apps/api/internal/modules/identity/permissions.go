@@ -238,6 +238,7 @@ const (
 	PermSalesDayCloseWrite    = authorization.Permission("sales.day_close.write")
 	PermSalesDayCloseFinalize = authorization.Permission("sales.day_close.finalize")
 	PermSalesDayCloseReopen   = authorization.Permission("sales.day_close.reopen")
+	PermSalesTipsPayout       = authorization.Permission("sales.tips.payout")
 	// Assets (اموال و تجهیزات): classes, tagged assets, moves, disposal, counts
 	// and cost. Cost is masked without assets.cost.read.
 	PermAssetsRead          = authorization.Permission("assets.read")
@@ -498,6 +499,7 @@ var adminRolePermissions = []authorization.Permission{
 	PermSalesDayCloseWrite,
 	PermSalesDayCloseFinalize,
 	PermSalesDayCloseReopen,
+	PermSalesTipsPayout,
 	PermDiscrepanciesRead,
 	PermDiscrepanciesResolve,
 	PermAssetsRead,

@@ -6316,6 +6316,46 @@ paths:
                 items: { $ref: "#/components/schemas/DayCloseRevision" }
         "403": { $ref: "#/components/responses/ApiError", description: Insufficient permission or site scope }
         "404": { $ref: "#/components/responses/ApiError", description: Day close not found }
+  /api/v1/sales/tips/balances:
+    get:
+      operationId: getTipBalances
+      summary: Tip balances at a site, the shared pool and each person's held tips (requires sales.day_close.read in the site)
+      parameters:
+        - { name: site_id, in: query, required: true, schema: { type: string, format: uuid } }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: Tip balances of the site, in minor units.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TipBalances" }
+        "400": { $ref: "#/components/responses/ApiError", description: site_id missing or invalid }
+        "403": { $ref: "#/components/responses/ApiError", description: Insufficient permission or site scope }
+  /api/v1/sales/tips/payouts:
+    post:
+      operationId: createTipPayout
+      summary: Pay held tips out of the tip box, to one person (cash, or food at menu value) or from the shared pool split equally or by hours (requires sales.tips.payout in the site)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/TipPayoutInput" }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "201":
+          description: Tip payout recorded. Amounts are server-computed from the balance and are in minor units.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TipPayout" }
+        "200":
+          description: The same idempotency key was already paid; the earlier payout is returned and nothing is written again.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TipPayout" }
+        "400": { $ref: "#/components/responses/ApiError", description: Invalid pool, kind, split, period, recipient or amount }
+        "403": { $ref: "#/components/responses/ApiError", description: Insufficient permission or site scope }
+        "409": { $ref: "#/components/responses/ApiError", description: Idempotency key reused for a different payout }
+        "503": { $ref: "#/components/responses/ApiError", description: Tip payout posting into Finance is not configured; nothing is written }
   /api/v1/reports/profit-and-loss:
     get:
       operationId: getProfitAndLossReport
@@ -10092,6 +10132,60 @@ components:
         tip_box_opening_minor: { type: [integer, "null"], format: int64 }
         tip_box_counted_minor: { type: [integer, "null"], format: int64 }
         tips: { type: array, items: { $ref: "#/components/schemas/DayCloseTipInput" } }
+    TipBalances:
+      type: object
+      required: [site_id, shared_minor, persons]
+      properties:
+        site_id: { type: string, format: uuid }
+        shared_minor: { type: integer, format: int64, description: Shared tips held at the site, minus shared payouts. }
+        persons:
+          type: array
+          items: { $ref: "#/components/schemas/TipPersonBalance" }
+    TipPersonBalance:
+      type: object
+      required: [party_id, amount_minor]
+      properties:
+        party_id: { type: string, format: uuid }
+        party_name: { type: string }
+        amount_minor: { type: integer, format: int64 }
+    TipPayoutInput:
+      type: object
+      required: [site_id, pool, idempotency_key]
+      properties:
+        site_id: { type: string, format: uuid }
+        pool: { type: string, enum: [shared, person], description: "person pays that person's whole balance (cash) or part of it as food; shared splits the whole shared pool among recipient_party_ids." }
+        person_party_id: { type: string, format: uuid, description: Required for pool person. }
+        kind: { type: string, enum: [cash, food], default: cash, description: "food is allowed for pool person only, at menu_value_minor." }
+        menu_value_minor: { type: integer, format: int64, description: Menu value of the food, required for kind food. }
+        split_mode: { type: string, enum: [equal, hours], description: Required for pool shared. Hours needs period. }
+        period: { type: string, pattern: "^[0-9]{4}-(0[1-9]|1[0-2])$", description: "YYYY-MM for an hours split; minutes come from work logs at the site." }
+        recipient_party_ids: { type: array, items: { type: string, format: uuid }, description: Required for pool shared. }
+        idempotency_key: { type: string, minLength: 1, maxLength: 64 }
+    TipPayout:
+      type: object
+      required: [id, site_id, pool, kind, split_mode, total_minor, idempotency_key, actor_subject, created_at, lines]
+      properties:
+        id: { type: string, format: uuid }
+        site_id: { type: string, format: uuid }
+        pool: { type: string, enum: [shared, person] }
+        person_party_id: { type: string, format: uuid }
+        kind: { type: string, enum: [cash, food] }
+        split_mode: { type: string, enum: [direct, equal, hours] }
+        period: { type: string }
+        total_minor: { type: integer, format: int64 }
+        idempotency_key: { type: string }
+        actor_subject: { type: string }
+        created_at: { type: string, format: date-time }
+        lines:
+          type: array
+          items: { $ref: "#/components/schemas/TipPayoutLine" }
+    TipPayoutLine:
+      type: object
+      required: [recipient_party_id, amount_minor]
+      properties:
+        recipient_party_id: { type: string, format: uuid }
+        minutes: { type: integer, format: int64, description: Minutes worked in the period, for an hours split only. }
+        amount_minor: { type: integer, format: int64 }
     ReopenDayCloseInput:
       type: object
       required: [reason]
