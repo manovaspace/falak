@@ -36,7 +36,7 @@ See the Falak roles and permissions, make custom roles, and give or take roles f
 
 ## Rules
 - System roles are read-only templates: `developer` (Manova-only), `owner`, `admin`, `site_manager`, `accountant`, `cashier`, `supervisor`, `staff`.
-- Custom role keys follow `^[a-z][a-z0-9_.-]*$`. Permission keys are `<module>.<resource>.<action>`.
+- Custom role keys follow `^[a-z][a-z0-9_.-]*$`. Permission keys are `<module>.<resource>.<action>`, except the closed list of whole-module keys in [IAM design §3.1](../../design/2026-11-27-iam-design.md#31-naming-and-metadata) (`<module>.<action>`).
 - Role API: `GET /api/v1/iam/roles`, `POST /api/v1/iam/roles`, `POST /api/v1/iam/roles/{key}/clone`, `PATCH|DELETE /api/v1/iam/roles/{key}` (with optional `?move_to=` on `DELETE`). Permission list: `GET /api/v1/iam/permissions`.
 - Grant API: `GET /api/v1/iam/assignments`, `POST /api/v1/iam/assignments`, `DELETE /api/v1/iam/assignments/{id}`. Grants need `iam.assignments.manage`.
 - Permission keys checked by the API, per route: read roles `iam.roles.read`; write roles `iam.roles.manage`; grants `iam.assignments.manage`; audit `iam.audit.read`.
