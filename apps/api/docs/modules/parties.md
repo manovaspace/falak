@@ -42,11 +42,11 @@
 - `parties` validates `engagements.site_id` through `SiteReader` (`structure.Port`)
   without querying `structure.sites` SQL.
 - `identity` links/creates member parties through `identity.PartyLinker` (wired by `app`).
-- During the alias release, writes through `/api/v1/providers` (and `/api/v1/accounts`
-  for distinct holders) mirror into `parties` inside the same database transaction.
-  Edits made through `/api/v1/parties` are **not** copied back to `expenses.providers`:
-  expense lists keep showing the provider name stored on `expenses.providers` until `#493`
-  moves entries to `parties`.
+- This is a one-release mirror. Provider and account writes (`/api/v1/providers`, and
+  `/api/v1/accounts` for distinct holders) mirror into `parties` inside the same database
+  transaction. Edits made through `/api/v1/parties` are **not** copied back to
+  `expenses.providers`. During this alias window, expense lists still read the provider
+  names stored on `expenses.providers`.
 
 ## People employees
 
