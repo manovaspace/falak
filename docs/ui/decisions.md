@@ -265,7 +265,7 @@ Agents add an entry the same day the owner decides something; the open questions
   14. Resolution uses a fixed list (`corrected`, `explained`, `written off`, `dismissed`); a note is required for `written off` and `dismissed`.
   15. The needs-attention strip appears on `/` and module homes, above the module tiles, with one row per kind, hidden when zero.
   16. Open discrepancies render as one combined row in the needs-attention strip; the per-site split lives in the `/discrepancies` list.
-  17. Accounts not reconciled after 7 days appear in the needs-attention strip (configurable later).
+  17. Accounts not reconciled after 7 days appear in the needs-attention strip; the threshold is already configurable via the `not_reconciled_days` query param (API and strip, default 7) and related presets.
   18. Include unclosed previous-day day closes in the needs-attention strip.
   19. On summary request failure, the needs-attention strip shows an inline `"couldn't load, retry"` notice while the rest of the page renders.
   20. The shell notification bell opens a unified feed combining stock alerts and assigned discrepancies, with assigned discrepancies (`/api/v1/me/notifications`) first.
