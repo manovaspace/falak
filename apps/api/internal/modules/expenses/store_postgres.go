@@ -2462,13 +2462,6 @@ func nullTime(value *time.Time) sql.NullTime {
 	return sql.NullTime{Time: *value, Valid: true}
 }
 
-func nullableKey(key string) any {
-	if key == "" {
-		return nil
-	}
-	return key
-}
-
 type expenseCSVStream struct {
 	rows          *sql.Rows
 	ctx           context.Context
