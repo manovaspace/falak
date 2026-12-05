@@ -2610,6 +2610,100 @@ func (q *Queries) UpdateExpenseCategory(ctx context.Context, arg UpdateExpenseCa
 	return i, err
 }
 
+const updateExpenseFields = `-- name: UpdateExpenseFields :exec
+UPDATE expenses.expenses
+SET title = $1::text,
+  entered_amount = $2::numeric,
+  amount_minor_units = $3::numeric,
+  quantity = $4::numeric,
+  quantity_unit = $5::text,
+  notes = $6::text,
+  purchase_at = $7::timestamptz,
+  category_id = CASE WHEN $8::boolean THEN $9::uuid ELSE category_id END,
+  due_on = CASE WHEN $10::boolean THEN $11::date ELSE due_on END,
+  account_id = CASE WHEN $12::boolean THEN $13::uuid ELSE account_id END,
+  to_money_account_id = CASE WHEN $14::boolean THEN $15::uuid ELSE to_money_account_id END,
+  provider_id = CASE WHEN $16::boolean THEN $17::uuid ELSE provider_id END,
+  counterparty_party_id = CASE WHEN $18::boolean THEN $19::uuid ELSE counterparty_party_id END,
+  person_party_id = CASE WHEN $20::boolean THEN $21::uuid ELSE person_party_id END,
+  period_from = CASE WHEN $22::boolean THEN $23::date ELSE period_from END,
+  period_to = CASE WHEN $24::boolean THEN $25::date ELSE period_to END,
+  site_id = CASE WHEN $26::boolean THEN $27::uuid ELSE site_id END,
+  updated_at = now()
+WHERE org_id = $28::uuid AND id = $29::uuid
+`
+
+type UpdateExpenseFieldsParams struct {
+	Title               sql.NullString
+	EnteredAmount       string
+	AmountMinorUnits    string
+	Quantity            sql.NullString
+	QuantityUnit        sql.NullString
+	Notes               sql.NullString
+	PurchaseAt          time.Time
+	SetCategory         bool
+	CategoryID          uuid.NullUUID
+	SetDueOn            bool
+	DueOn               sql.NullTime
+	SetAccount          bool
+	AccountID           uuid.NullUUID
+	SetToAccount        bool
+	ToMoneyAccountID    uuid.NullUUID
+	SetProviderID       bool
+	ProviderID          uuid.NullUUID
+	SetCounterparty     bool
+	CounterpartyPartyID uuid.NullUUID
+	SetPersonPartyID    bool
+	PersonPartyID       uuid.NullUUID
+	SetPeriodFrom       bool
+	PeriodFrom          sql.NullTime
+	SetPeriodTo         bool
+	PeriodTo            sql.NullTime
+	SetSiteID           bool
+	SiteID              uuid.NullUUID
+	OrgID               uuid.UUID
+	ID                  uuid.UUID
+}
+
+// The always-written edit columns, then the optional ones. Each set_* flag says
+// whether the caller sent the field: a false flag keeps the stored value, a true
+// flag with a NULL narg clears it. COALESCE cannot express that, so every
+// optional column uses CASE.
+func (q *Queries) UpdateExpenseFields(ctx context.Context, arg UpdateExpenseFieldsParams) error {
+	_, err := q.db.ExecContext(ctx, updateExpenseFields,
+		arg.Title,
+		arg.EnteredAmount,
+		arg.AmountMinorUnits,
+		arg.Quantity,
+		arg.QuantityUnit,
+		arg.Notes,
+		arg.PurchaseAt,
+		arg.SetCategory,
+		arg.CategoryID,
+		arg.SetDueOn,
+		arg.DueOn,
+		arg.SetAccount,
+		arg.AccountID,
+		arg.SetToAccount,
+		arg.ToMoneyAccountID,
+		arg.SetProviderID,
+		arg.ProviderID,
+		arg.SetCounterparty,
+		arg.CounterpartyPartyID,
+		arg.SetPersonPartyID,
+		arg.PersonPartyID,
+		arg.SetPeriodFrom,
+		arg.PeriodFrom,
+		arg.SetPeriodTo,
+		arg.PeriodTo,
+		arg.SetSiteID,
+		arg.SiteID,
+		arg.OrgID,
+		arg.ID,
+	)
+	return err
+}
+
 const updateMoneyAccount = `-- name: UpdateMoneyAccount :one
 UPDATE expenses.accounts
 SET kind=$3,label=$4,notes=$5,site_id=$6,holder_party_id=$7,currency=$8,bank_code=$9,bank_name=$10,account_number=$11,iban=$12,card_number=$13,is_tip_box=$14,is_active=$15,updated_at=now()

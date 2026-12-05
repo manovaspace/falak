@@ -1325,66 +1325,11 @@ func (s *PostgresStore) voidRecordTx(ctx context.Context, tx *sql.Tx, orgID uuid
 // inside the caller's transaction, which already holds the expense lock. The ids of
 // the lines the edit dropped are stored in droppedLines.
 func (s *PostgresStore) writeExpenseUpdate(ctx context.Context, tx *sql.Tx, orgID uuid.UUID, update ExpenseUpdate, counterparty uuid.NullUUID, droppedLines *[]uuid.UUID) error {
-	var quantity, unit any
-	if update.Quantity != nil {
-		quantity = *update.Quantity
+	params, err := expenseUpdateFields(orgID, update, counterparty)
+	if err != nil {
+		return err
 	}
-	if update.QuantityUnit != nil {
-		unit = *update.QuantityUnit
-	}
-	args := []any{update.ID, update.Title, update.EnteredAmount, update.AmountMinorUnits, quantity, unit, update.Notes, update.PurchaseAt}
-	optionalSetClause := ""
-	if !update.IsTransfer && update.CategoryID != "" {
-		args = append(args, update.CategoryID)
-		optionalSetClause += fmt.Sprintf(",category_id=$%d", len(args))
-	}
-	if update.SetDueOn {
-		var dueOn any
-		if update.DueOn != nil {
-			dueOn = *update.DueOn
-		}
-		args = append(args, dueOn)
-		optionalSetClause += fmt.Sprintf(",due_on=$%d", len(args))
-	}
-	if update.SetAccount {
-		args = append(args, optionalUUIDArg(update.AccountID))
-		optionalSetClause += fmt.Sprintf(",account_id=$%d", len(args))
-	}
-	if update.SetToAccount {
-		args = append(args, optionalUUIDArg(update.ToMoneyAccountID))
-		optionalSetClause += fmt.Sprintf(",to_money_account_id=$%d", len(args))
-	}
-	if update.SetProviderID {
-		args = append(args, optionalUUIDArg(update.ProviderID))
-		optionalSetClause += fmt.Sprintf(",provider_id=$%d", len(args))
-		if !update.SetCounterpartyPartyID {
-			args = append(args, counterparty)
-			optionalSetClause += fmt.Sprintf(",counterparty_party_id=$%d", len(args))
-		}
-	}
-	if update.SetCounterpartyPartyID {
-		args = append(args, optionalUUIDArg(update.CounterpartyPartyID))
-		optionalSetClause += fmt.Sprintf(",counterparty_party_id=$%d", len(args))
-	}
-	if update.SetPersonPartyID {
-		args = append(args, optionalUUIDArg(update.PersonPartyID))
-		optionalSetClause += fmt.Sprintf(",person_party_id=$%d", len(args))
-	}
-	if update.SetPeriodFrom {
-		args = append(args, nullTime(update.PeriodFrom))
-		optionalSetClause += fmt.Sprintf(",period_from=$%d", len(args))
-	}
-	if update.SetPeriodTo {
-		args = append(args, nullTime(update.PeriodTo))
-		optionalSetClause += fmt.Sprintf(",period_to=$%d", len(args))
-	}
-	if update.SetSiteID {
-		args = append(args, optionalUUIDArg(update.SiteID))
-		optionalSetClause += fmt.Sprintf(",site_id=$%d", len(args))
-	}
-	args = append(args, orgID)
-	updateSQL := `UPDATE expenses.expenses SET title=$2,entered_amount=$3,amount_minor_units=$4,quantity=$5,quantity_unit=$6,notes=$7,purchase_at=$8` + optionalSetClause + `,updated_at=now() WHERE id=$1 AND org_id=` + fmt.Sprintf("$%d", len(args))
-	if _, err := tx.ExecContext(ctx, updateSQL, args...); err != nil {
+	if err := sqlcgen.New(tx).UpdateExpenseFields(ctx, params); err != nil {
 		return err
 	}
 	if update.SetExtras {
@@ -1417,6 +1362,55 @@ func (s *PostgresStore) writeExpenseUpdate(ctx context.Context, tx *sql.Tx, orgI
 		}
 	}
 	return nil
+}
+
+// expenseUpdateFields maps an edit onto the UpdateExpenseFields parameters. A
+// set flag false keeps the stored value; a set flag with a nil value clears it.
+// A provider change without its own counterparty write re-resolves the
+// counterparty the caller computed.
+func expenseUpdateFields(orgID uuid.UUID, update ExpenseUpdate, counterparty uuid.NullUUID) (sqlcgen.UpdateExpenseFieldsParams, error) {
+	params := sqlcgen.UpdateExpenseFieldsParams{
+		OrgID:            orgID,
+		ID:               update.ID,
+		Title:            nullString(update.Title),
+		EnteredAmount:    update.EnteredAmount,
+		AmountMinorUnits: update.AmountMinorUnits,
+		Quantity:         nullString(update.Quantity),
+		QuantityUnit:     nullString(update.QuantityUnit),
+		Notes:            nullString(update.Notes),
+		PurchaseAt:       update.PurchaseAt,
+		SetDueOn:         update.SetDueOn,
+		DueOn:            nullTime(update.DueOn),
+		SetAccount:       update.SetAccount,
+		AccountID:        nullUUIDFromPtr(update.AccountID),
+		SetToAccount:     update.SetToAccount,
+		ToMoneyAccountID: nullUUIDFromPtr(update.ToMoneyAccountID),
+		SetProviderID:    update.SetProviderID,
+		ProviderID:       nullUUIDFromPtr(update.ProviderID),
+		SetPersonPartyID: update.SetPersonPartyID,
+		PersonPartyID:    nullUUIDFromPtr(update.PersonPartyID),
+		SetPeriodFrom:    update.SetPeriodFrom,
+		PeriodFrom:       nullTime(update.PeriodFrom),
+		SetPeriodTo:      update.SetPeriodTo,
+		PeriodTo:         nullTime(update.PeriodTo),
+		SetSiteID:        update.SetSiteID,
+		SiteID:           nullUUIDFromPtr(update.SiteID),
+	}
+	params.SetCounterparty = update.SetCounterpartyPartyID || update.SetProviderID
+	if update.SetCounterpartyPartyID {
+		params.CounterpartyPartyID = nullUUIDFromPtr(update.CounterpartyPartyID)
+	} else {
+		params.CounterpartyPartyID = counterparty
+	}
+	if !update.IsTransfer && update.CategoryID != "" {
+		categoryID, err := uuid.Parse(update.CategoryID)
+		if err != nil {
+			return params, err
+		}
+		params.SetCategory = true
+		params.CategoryID = uuid.NullUUID{UUID: categoryID, Valid: true}
+	}
+	return params, nil
 }
 
 // ExportExpenses opens the filtered export stream. The rows are read in keyset
