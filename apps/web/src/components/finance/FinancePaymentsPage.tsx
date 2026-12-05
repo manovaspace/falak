@@ -227,7 +227,9 @@ export default function FinancePaymentsPage() {
             description={
               normalizedQ || chips.length > 0
                 ? undefined
-                : t("financePaymentsEmptyHint")
+                : canRecord
+                  ? t("financePaymentsEmptyHint")
+                  : t("financePaymentsEmptyHintReadOnly")
             }
             action={
               normalizedQ || chips.length > 0 ? (
