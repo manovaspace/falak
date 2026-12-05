@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -137,14 +138,12 @@ func (s *PostgresStore) WithPartySync(parties PartySyncPort) *PostgresStore {
 	return s
 }
 
-const categoryInUseQuery = `SELECT EXISTS(SELECT 1 FROM expenses.expenses WHERE org_id=$1 AND category_id=$2) OR EXISTS(SELECT 1 FROM expenses.expense_lines WHERE org_id=$1 AND category_id=$2)`
-
 func (s *PostgresStore) isCategoryInUseTx(ctx context.Context, tx *sql.Tx, orgID, categoryID uuid.UUID) (bool, error) {
-	var inExpenses bool
-	if err := tx.QueryRowContext(ctx, categoryInUseQuery, orgID, categoryID).Scan(&inExpenses); err != nil {
+	inExpenses, err := sqlcgen.New(tx).ExpenseCategoryInUse(ctx, sqlcgen.ExpenseCategoryInUseParams{OrgID: orgID, CategoryID: categoryID})
+	if err != nil {
 		return false, err
 	}
-	if inExpenses {
+	if inExpenses.Bool {
 		return true, nil
 	}
 	if s.categoryUsage != nil {
@@ -155,11 +154,11 @@ func (s *PostgresStore) isCategoryInUseTx(ctx context.Context, tx *sql.Tx, orgID
 
 func (s *PostgresStore) categoryNatureLocked(ctx context.Context, orgID, categoryID uuid.UUID) (bool, error) {
 	if s.categoryUsage == nil {
-		var inExpenses bool
-		if err := s.db.QueryRowContext(ctx, categoryInUseQuery, orgID, categoryID).Scan(&inExpenses); err != nil {
+		inExpenses, err := s.queries.ExpenseCategoryInUse(ctx, sqlcgen.ExpenseCategoryInUseParams{OrgID: orgID, CategoryID: categoryID})
+		if err != nil {
 			return false, err
 		}
-		return inExpenses, nil
+		return inExpenses.Bool, nil
 	}
 	tx, err := database.BeginTx(ctx, s.db, nil)
 	if err != nil {
@@ -174,27 +173,12 @@ func (s *PostgresStore) lockedCategoryIDs(ctx context.Context, orgID uuid.UUID, 
 	if len(ids) == 0 {
 		return locked, nil
 	}
-	rows, err := s.db.QueryContext(ctx, `
-		SELECT c.id
-		FROM expenses.expense_categories c
-		WHERE c.org_id = $1
-		  AND (
-			EXISTS(SELECT 1 FROM expenses.expenses e WHERE e.org_id = $1 AND e.category_id = c.id)
-			OR EXISTS(SELECT 1 FROM expenses.expense_lines l WHERE l.org_id = $1 AND l.category_id = c.id)
-		  )`, orgID)
+	inUseIDs, err := s.queries.ListExpenseCategoryIDsInUse(ctx, orgID)
 	if err != nil {
 		return nil, err
 	}
-	defer func() { _ = rows.Close() }()
-	for rows.Next() {
-		var id uuid.UUID
-		if err := rows.Scan(&id); err != nil {
-			return nil, err
-		}
+	for _, id := range inUseIDs {
 		locked[id] = true
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
 	}
 	if s.categoryUsage != nil {
 		var tx *sql.Tx
@@ -670,34 +654,22 @@ func (s *PostgresStore) UpdateExpenseCategory(ctx context.Context, update Expens
 				return ExpenseCategory{}, err
 			}
 			// Cycle check: ensure targetParent is not a descendant of update.ID.
-			var isDescendant bool
-			if err := tx.QueryRowContext(ctx, `
-				WITH RECURSIVE tree AS (
-					SELECT id FROM expenses.expense_categories WHERE org_id=$1 AND parent_id=$2
-					UNION ALL
-					SELECT c.id FROM expenses.expense_categories c JOIN tree t ON c.parent_id=t.id WHERE c.org_id=$1
-				)
-				SELECT EXISTS(SELECT 1 FROM tree WHERE id=$3)`,
-				org, update.ID, *update.ParentID,
-			).Scan(&isDescendant); err != nil {
+			descendantIDs, err := q.ExpenseCategoryDescendantIDs(ctx, sqlcgen.ExpenseCategoryDescendantIDsParams{
+				OrgID: org, CategoryID: update.ID,
+			})
+			if err != nil {
 				return ExpenseCategory{}, err
 			}
-			if isDescendant {
+			if slices.Contains(descendantIDs, *update.ParentID) {
 				return ExpenseCategory{}, ErrExpenseCategoryInvalidParent
 			}
 			depth = targetParent.Depth + 1
 			parentID = uuid.NullUUID{UUID: *update.ParentID, Valid: true}
 		}
-		var maxSubtreeRel int16
-		if err := tx.QueryRowContext(ctx, `
-			WITH RECURSIVE tree AS (
-				SELECT id, 0::smallint AS rel FROM expenses.expense_categories WHERE org_id=$1 AND id=$2
-				UNION ALL
-				SELECT c.id, (t.rel + 1)::smallint FROM expenses.expense_categories c JOIN tree t ON c.parent_id=t.id WHERE c.org_id=$1
-			)
-			SELECT COALESCE(MAX(rel), 0)::smallint FROM tree`,
-			org, update.ID,
-		).Scan(&maxSubtreeRel); err != nil {
+		maxSubtreeRel, err := q.ExpenseCategorySubtreeMaxRel(ctx, sqlcgen.ExpenseCategorySubtreeMaxRelParams{
+			OrgID: org, CategoryID: update.ID,
+		})
+		if err != nil {
 			return ExpenseCategory{}, err
 		}
 		if int(depth)+int(maxSubtreeRel) > MaxCategoryDepth {
@@ -789,17 +761,9 @@ func (s *PostgresStore) UpdateExpenseCategory(ctx context.Context, update Expens
 		return ExpenseCategory{}, err
 	}
 	if depthDelta := depth - currentRow.Depth; depthDelta != 0 {
-		if _, err := tx.ExecContext(ctx, `
-			WITH RECURSIVE descendants AS (
-				SELECT id FROM expenses.expense_categories WHERE org_id=$1 AND parent_id=$2
-				UNION ALL
-				SELECT c.id FROM expenses.expense_categories c JOIN descendants d ON c.parent_id=d.id WHERE c.org_id=$1
-			)
-			UPDATE expenses.expense_categories
-			SET depth = depth + $3
-			WHERE org_id=$1 AND id IN (SELECT id FROM descendants)`,
-			org, update.ID, depthDelta,
-		); err != nil {
+		if err := q.ShiftExpenseCategoryDescendantDepths(ctx, sqlcgen.ShiftExpenseCategoryDescendantDepthsParams{
+			DepthDelta: depthDelta, OrgID: org, CategoryID: update.ID,
+		}); err != nil {
 			return ExpenseCategory{}, err
 		}
 	}
