@@ -253,16 +253,19 @@ func (s *PostgresStore) RemoveAttachment(ctx context.Context, ownerType string, 
 }
 
 func lockAttachmentOwnerTx(ctx context.Context, tx *sql.Tx, orgID uuid.UUID, ownerType string, ownerID uuid.UUID, draftOnly bool) error {
+	queries := sqlcgen.New(tx)
 	if ownerType == AttachmentOwnerCheque {
-		var status string
-		err := tx.QueryRowContext(ctx, `SELECT status FROM expenses.cheques WHERE org_id=$1 AND id=$2 FOR UPDATE`, orgID, ownerID).Scan(&status)
+		_, err := queries.LockChequeStatusForUpdate(ctx, sqlcgen.LockChequeStatusForUpdateParams{
+			OrgID: orgID, ID: ownerID,
+		})
 		if errors.Is(err, sql.ErrNoRows) {
 			return ErrChequeNotFound
 		}
 		return err
 	}
-	var recordStatus string
-	err := tx.QueryRowContext(ctx, `SELECT record_status FROM expenses.expenses WHERE org_id=$1 AND id=$2 FOR UPDATE`, orgID, ownerID).Scan(&recordStatus)
+	recordStatus, err := queries.LockExpenseRecordStatusForUpdate(ctx, sqlcgen.LockExpenseRecordStatusForUpdateParams{
+		OrgID: orgID, ID: ownerID,
+	})
 	if errors.Is(err, sql.ErrNoRows) {
 		return ErrExpenseNotFound
 	}
@@ -376,20 +379,14 @@ func loadAttachmentsMapByOwnerType(ctx context.Context, db sqlcgen.DBTX, orgID u
 }
 
 func deleteFirstDraftAttachmentTx(ctx context.Context, tx *sql.Tx, orgID, draftID uuid.UUID) (oldKey sql.NullString, oldSize sql.NullInt64, err error) {
-	err = tx.QueryRowContext(ctx, `
-		WITH first_att AS (
-			SELECT id
-			FROM expenses.attachments
-			WHERE org_id=$1 AND owner_type='entry' AND owner_id=$2 AND removed_at IS NULL
-			ORDER BY position ASC, created_at ASC, id ASC
-			LIMIT 1
-		)
-		DELETE FROM expenses.attachments a
-		USING first_att f
-		WHERE a.id = f.id
-		RETURNING a.object_key, a.size_bytes`, orgID, draftID).Scan(&oldKey, &oldSize)
+	row, err := sqlcgen.New(tx).DeleteFirstDraftAttachment(ctx, sqlcgen.DeleteFirstDraftAttachmentParams{
+		OrgID: orgID, OwnerID: draftID,
+	})
 	if errors.Is(err, sql.ErrNoRows) {
 		return sql.NullString{}, sql.NullInt64{}, nil
 	}
-	return oldKey, oldSize, err
+	if err != nil {
+		return sql.NullString{}, sql.NullInt64{}, err
+	}
+	return sql.NullString{String: row.ObjectKey, Valid: true}, sql.NullInt64{Int64: row.SizeBytes, Valid: true}, nil
 }
