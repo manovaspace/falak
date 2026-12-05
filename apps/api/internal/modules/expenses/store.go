@@ -57,17 +57,6 @@ type ExpenseCategoryUpdate struct {
 	Active               bool
 }
 
-// ExpenseListQuery is one page of the expense list. The HTTP layer builds the
-// filter, rank, and order fragments from its query string; the store owns every
-// statement that runs.
-type ExpenseListQuery struct {
-	Where    string
-	Args     []any
-	Order    string
-	PageSize int
-	Offset   int
-}
-
 // ExpenseListFilter is the typed expense list filter. A nil pointer or a false
 // flag leaves that filter out, so the zero value matches every posted expense.
 type ExpenseListFilter struct {
@@ -378,8 +367,8 @@ type Store interface {
 	VoidExpense(ctx context.Context, input VoidExpenseInput) error
 	ExportExpenses(ctx context.Context, query ExpenseExportQuery) (io.ReadCloser, error)
 
-	CountEntries(ctx context.Context, where string, args []any) (int, error)
-	ListEntries(ctx context.Context, query ExpenseListQuery) ([]Entry, error)
+	CountEntries(ctx context.Context, filter EntryListFilter) (int, error)
+	ListEntries(ctx context.Context, filter EntryListFilter) ([]Entry, error)
 	Entry(ctx context.Context, id string) (Entry, error)
 	InsertEntry(ctx context.Context, insert EntryInsert) error
 	InsertTransfer(ctx context.Context, insert TransferInsert) error

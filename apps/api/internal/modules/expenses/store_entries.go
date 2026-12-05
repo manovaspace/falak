@@ -18,109 +18,28 @@ import (
 	"github.com/manovaspace/orbit-auth/tenancy"
 )
 
-const entryReferenceJoins = ` LEFT JOIN expenses.expense_categories c ON c.org_id=r.org_id AND c.id=r.category_id` +
-	` LEFT JOIN expenses.accounts pa ON pa.org_id=r.org_id AND pa.id=r.account_id` +
-	` LEFT JOIN expenses.accounts pta ON pta.org_id=r.org_id AND pta.id=r.to_money_account_id` +
-	` LEFT JOIN expenses.providers rc ON rc.org_id=r.org_id AND rc.id=r.provider_id`
-
-const entryCountFrom = ` FROM expenses.expenses r` + entryReferenceJoins + expensePaidLateral
-
-const entrySelect = `SELECT r.id,r.type,r.adjustment_direction,r.title,r.category_id::text,c.name_fa,c.name_en,c.nature,` +
-	`r.currency_code,r.denomination_code,r.entered_amount::text,r.amount_minor_units::text,` +
-	`r.quantity::text,r.quantity_unit,r.notes,r.purchase_at,r.period_from::text,r.period_to::text,` +
-	`r.due_on::text,COALESCE(pay.paid,0)::text,r.extras,` +
-	`r.account_id::text,COALESCE(NULLIF(btrim(pa.label),''), CASE WHEN NULLIF(btrim(pa.holder_name),'') IS NOT NULL AND NULLIF(btrim(pa.bank_name),'') IS NOT NULL THEN pa.holder_name||' — '||pa.bank_name END),` +
-	`r.to_money_account_id::text,COALESCE(NULLIF(btrim(pta.label),''), CASE WHEN NULLIF(btrim(pta.holder_name),'') IS NOT NULL AND NULLIF(btrim(pta.bank_name),'') IS NOT NULL THEN pta.holder_name||' — '||pta.bank_name END),` +
-	`r.provider_id::text,rc.name,r.counterparty_party_id::text,r.person_party_id::text,` +
-	`r.version,r.record_status,r.site_id::text,r.source_module,r.source_type,r.source_id,r.source_version,` +
-	`r.uploader_subject,att.first_filename,att.first_media_type,att.first_size_bytes,r.created_at,` +
-	`r.voided_at,r.voided_by_subject,r.void_reason,pa.site_id::text,pta.site_id::text,att.attachment_count,att.has_receipt,r.payable_reduction_minor_units::text` +
-	` FROM expenses.expenses r` + entryReferenceJoins + expensePaidLateral + attachmentSummaryLateral
-
-func scopeEntryWhere(where string, args []any, orgID uuid.UUID) (string, []any) {
-	args = append(append([]any{}, args...), orgID)
-	condition := fmt.Sprintf("r.org_id=$%d AND r.record_status IN ('posted','void')", len(args))
-	if where == "" {
-		return " WHERE " + condition, args
-	}
-	return where + " AND " + condition, args
-}
-
-// applyEntryVisibilityScope enforces site scope + .own across both regular
-// entries and inter-account transfers.
-// Non-transfers exclude r.site_id IS NULL (org overhead) for site-scoped callers.
-// Transfers require BOTH from-account and to-account sites to be permitted.
-func applyEntryVisibilityScope(where string, args []any, scope SiteScopeFilter) (string, []any) {
-	if !scope.Restrict {
-		return where, args
-	}
-	nextArgs := append([]any{}, args...)
-	fullIDs := scope.SiteIDs
-	if fullIDs == nil {
-		fullIDs = []uuid.UUID{}
-	}
-	nextArgs = append(nextArgs, fullIDs)
-	fullPos := strconv.Itoa(len(nextArgs))
-
-	nonTransfer := "(r.type <> 'transfer' AND r.site_id = ANY($" + fullPos + "::uuid[]))"
-	transferCond := "(r.type = 'transfer' AND pa.site_id = ANY($" + fullPos + "::uuid[]) AND pta.site_id = ANY($" + fullPos + "::uuid[]))"
-
-	var parts []string
-	parts = append(parts, nonTransfer, transferCond)
-	if scope.OwnerSubject != "" && (scope.OwnAllSites || len(scope.OwnSiteIDs) > 0) {
-		nextArgs = append(nextArgs, scope.OwnerSubject)
-		subjPos := strconv.Itoa(len(nextArgs))
-		if scope.OwnAllSites {
-			parts = append(parts, "r.uploader_subject = $"+subjPos)
-		} else {
-			merged := mergeUUIDSlices(scope.SiteIDs, scope.OwnSiteIDs)
-			nextArgs = append(nextArgs, merged)
-			ownPos := strconv.Itoa(len(nextArgs))
-			parts = append(parts,
-				"(r.type <> 'transfer' AND r.site_id = ANY($"+ownPos+"::uuid[]) AND r.uploader_subject = $"+subjPos+")",
-				"(r.type = 'transfer' AND pa.site_id = ANY($"+ownPos+"::uuid[]) AND pta.site_id = ANY($"+ownPos+"::uuid[]) AND r.uploader_subject = $"+subjPos+")",
-			)
-		}
-	}
-	condition := "(" + strings.Join(parts, " OR ") + ")"
-	if where == "" {
-		return " WHERE " + condition, nextArgs
-	}
-	return where + " AND " + condition, nextArgs
-}
-
-func (s *PostgresStore) CountEntries(ctx context.Context, where string, args []any) (int, error) {
-	where, args = scopeEntryWhere(where, args, tenancy.MustOrg(ctx))
-	var total int
-	if err := s.db.QueryRowContext(ctx, `SELECT count(*)`+entryCountFrom+where, args...).Scan(&total); err != nil {
+func (s *PostgresStore) CountEntries(ctx context.Context, filter EntryListFilter) (int, error) {
+	total, err := s.queries.CountEntryList(ctx, filter.countParams(tenancy.MustOrg(ctx)))
+	if err != nil {
 		return 0, err
 	}
-	return total, nil
+	return int(total), nil
 }
 
-func (s *PostgresStore) ListEntries(ctx context.Context, query ExpenseListQuery) ([]Entry, error) {
-	where, args := scopeEntryWhere(query.Where, query.Args, tenancy.MustOrg(ctx))
-	queryArgs := append(append([]any{}, args...), query.PageSize, query.Offset)
-	rows, err := s.db.QueryContext(ctx, entrySelect+where+query.Order+fmt.Sprintf(` LIMIT $%d OFFSET $%d`, len(args)+1, len(args)+2), queryArgs...)
+func (s *PostgresStore) ListEntries(ctx context.Context, filter EntryListFilter) ([]Entry, error) {
+	rows, err := s.queries.ListEntryList(ctx, filter.listParams(tenancy.MustOrg(ctx)))
 	if err != nil {
 		return nil, err
 	}
-	defer func() { _ = rows.Close() }()
-	items := make([]Entry, 0)
+	items := make([]Entry, 0, len(rows))
 	today := todayTehran(time.Now())
-	for rows.Next() {
-		item, err := scanEntry(rows)
+	for _, row := range rows {
+		item, err := entryFromListRow(row)
 		if err != nil {
 			return nil, err
 		}
 		deriveEntry(&item, today)
 		items = append(items, item)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
 	}
 	orgID := tenancy.MustOrg(ctx)
 	for i := range items {
@@ -968,7 +887,7 @@ func loadEntryRow(ctx context.Context, db sqlcgen.DBTX, orgID, entryID uuid.UUID
 }
 
 // entryFromGetRow maps the static GetEntry row to an Entry. Column nullability
-// follows the sqlc types; the derived fields match scanEntry for the same row.
+// follows the sqlc types; the derived fields match entryFromListRow for the same row.
 func entryFromGetRow(row sqlcgen.GetEntryRow) (Entry, error) {
 	extras, err := decodeExpenseExtras(row.Extras)
 	if err != nil {
@@ -1226,107 +1145,6 @@ func nullStrPtr(v sql.NullString) *string {
 	}
 	s := v.String
 	return &s
-}
-
-func scanEntry(scanner interface{ Scan(...any) error }) (Entry, error) {
-	var (
-		item            Entry
-		adjDirection    sql.NullString
-		title           sql.NullString
-		categoryID      sql.NullString
-		catFA, catEN    sql.NullString
-		catNature       sql.NullString
-		quantity        sql.NullString
-		unit            sql.NullString
-		notes           sql.NullString
-		periodFrom      sql.NullString
-		periodTo        sql.NullString
-		dueOn           sql.NullString
-		extras          []byte
-		accountID       sql.NullString
-		accountName     sql.NullString
-		toAccountID     sql.NullString
-		toAccountName   sql.NullString
-		providerID      sql.NullString
-		providerName    sql.NullString
-		counterpartyID  sql.NullString
-		personID        sql.NullString
-		siteID          sql.NullString
-		sourceModule    sql.NullString
-		sourceType      sql.NullString
-		sourceID        sql.NullString
-		sourceVersion   sql.NullString
-		origFilename    sql.NullString
-		mediaType       sql.NullString
-		fileSize        sql.NullInt64
-		voidedAt        sql.NullTime
-		voidedBySubject sql.NullString
-		voidReason      sql.NullString
-		fromAccSiteID   sql.NullString
-		toAccSiteID     sql.NullString
-	)
-	if err := scanner.Scan(
-		&item.ID, &item.Type, &adjDirection, &title, &categoryID, &catFA, &catEN, &catNature,
-		&item.CurrencyCode, &item.DenominationCode, &item.EnteredAmount, &item.AmountMinorUnits,
-		&quantity, &unit, &notes, &item.OccurredAt, &periodFrom, &periodTo,
-		&dueOn, &item.AmountPaidUnits, &extras,
-		&accountID, &accountName, &toAccountID, &toAccountName,
-		&providerID, &providerName, &counterpartyID, &personID,
-		&item.Version, &item.RecordStatus, &siteID, &sourceModule, &sourceType, &sourceID, &sourceVersion,
-		&item.UploaderSubject, &origFilename, &mediaType, &fileSize, &item.CreatedAt,
-		&voidedAt, &voidedBySubject, &voidReason, &fromAccSiteID, &toAccSiteID, &item.AttachmentCount, &item.HasReceipt,
-		&item.PayableReductionMinorUnits,
-	); err != nil {
-		return Entry{}, err
-	}
-	item.AdjustmentDirection = nullStrPtr(adjDirection)
-	item.Title = nullStrPtr(title)
-	item.CategoryID = nullStrPtr(categoryID)
-	item.CategoryNameFA = nullStrPtr(catFA)
-	item.CategoryNameEN = nullStrPtr(catEN)
-	if catNature.Valid {
-		n := CategoryNature(catNature.String)
-		item.Nature = &n
-	}
-	item.Quantity = nullStrPtr(quantity)
-	item.QuantityUnit = nullStrPtr(unit)
-	item.Notes = nullStrPtr(notes)
-	item.PeriodFrom = nullStrPtr(periodFrom)
-	item.PeriodTo = nullStrPtr(periodTo)
-	item.DueOn = nullStrPtr(dueOn)
-	decodedExtras, err := decodeExpenseExtras(extras)
-	if err != nil {
-		return Entry{}, err
-	}
-	item.Extras = decodedExtras
-	item.AccountID = nullStrPtr(accountID)
-	item.AccountName = nullStrPtr(accountName)
-	item.ToMoneyAccountID = nullStrPtr(toAccountID)
-	item.ToMoneyAccountName = nullStrPtr(toAccountName)
-	item.ProviderID = nullStrPtr(providerID)
-	item.ProviderName = nullStrPtr(providerName)
-	item.CounterpartyPartyID = nullStrPtr(counterpartyID)
-	item.PersonPartyID = nullStrPtr(personID)
-	item.SiteID = nullStrPtr(siteID)
-	item.SourceModule = nullStrPtr(sourceModule)
-	item.SourceType = nullStrPtr(sourceType)
-	item.SourceID = nullStrPtr(sourceID)
-	item.SourceVersion = nullStrPtr(sourceVersion)
-	item.OriginalFilename = nullStrPtr(origFilename)
-	item.MediaType = nullStrPtr(mediaType)
-	if fileSize.Valid {
-		sz := fileSize.Int64
-		item.FileSize = &sz
-	}
-	if voidedAt.Valid {
-		vt := voidedAt.Time.UTC()
-		item.VoidedAt = &vt
-	}
-	item.VoidedBySubject = nullStrPtr(voidedBySubject)
-	item.VoidReason = nullStrPtr(voidReason)
-	item.fromAccountSiteID = nullStrPtr(fromAccSiteID)
-	item.toAccountSiteID = nullStrPtr(toAccSiteID)
-	return item, nil
 }
 
 func (s *PostgresStore) insertImmediateEntryPaymentTx(
