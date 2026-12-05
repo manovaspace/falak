@@ -296,6 +296,17 @@ constraint and index names were renamed to match.
 | `GET /api/v1/providers`, `POST /api/v1/providers`, `PATCH /api/v1/providers/:id` | as above | Same contract for providers. |
 | `GET /api/v1/providers/:id` | `expenses.read` | One provider with its `summary`; `404 provider_not_found` when missing. |
 
+**Provider names are unique among active providers.** A create, or a PATCH that
+renames a provider or reactivates it, is refused with `409 provider_name_taken`
+when another active provider of the same organization has the same name. The
+comparison uses `search_norm`, so spacing, ZWNJ and Arabic or Persian yeh and
+kaf spellings count as the same name. Inactive providers do not hold a name, and
+an edit that keeps an active provider's name (for example a description change)
+is never refused, even when an older duplicate row exists. The check runs in the
+write transaction under a per-name advisory lock (`LockProviderName`). There is
+no unique index: the existing demo database may hold duplicate rows, and an index
+would fail to build until they are cleaned up.
+
 `summary` covers every expense of the organization that names the account or
 provider, in every status:
 

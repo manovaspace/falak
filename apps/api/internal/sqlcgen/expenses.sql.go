@@ -84,6 +84,27 @@ func (q *Queries) AccountExpenseSummary(ctx context.Context, arg AccountExpenseS
 	return i, err
 }
 
+const activeProviderNameTaken = `-- name: ActiveProviderNameTaken :one
+SELECT EXISTS (
+  SELECT 1 FROM expenses.providers
+  WHERE org_id=$1::uuid AND is_active AND id<>$2::uuid
+    AND search_norm(name)=search_norm($3::text)
+)
+`
+
+type ActiveProviderNameTakenParams struct {
+	OrgID     uuid.UUID
+	ExcludeID uuid.UUID
+	Name      string
+}
+
+func (q *Queries) ActiveProviderNameTaken(ctx context.Context, arg ActiveProviderNameTakenParams) (bool, error) {
+	row := q.db.QueryRowContext(ctx, activeProviderNameTaken, arg.OrgID, arg.ExcludeID, arg.Name)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
 const countActiveAttachmentsByOwner = `-- name: CountActiveAttachmentsByOwner :one
 SELECT COUNT(*)::int
 FROM expenses.attachments
@@ -2122,6 +2143,22 @@ func (q *Queries) ListReconciliationsByAccount(ctx context.Context, arg ListReco
 		return nil, err
 	}
 	return items, nil
+}
+
+const lockProviderName = `-- name: LockProviderName :exec
+SELECT pg_advisory_xact_lock(hashtextextended($1::uuid::text || ':provider-name:' || search_norm($2::text), 0))
+`
+
+type LockProviderNameParams struct {
+	OrgID uuid.UUID
+	Name  string
+}
+
+// Serialises writes that name the same active provider in one organization,
+// so two concurrent creates cannot both pass ActiveProviderNameTaken.
+func (q *Queries) LockProviderName(ctx context.Context, arg LockProviderNameParams) error {
+	_, err := q.db.ExecContext(ctx, lockProviderName, arg.OrgID, arg.Name)
+	return err
 }
 
 const maxExpenseCategorySortOrder = `-- name: MaxExpenseCategorySortOrder :one

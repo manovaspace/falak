@@ -19,15 +19,16 @@ import (
 type fakeReferenceStore struct {
 	Store
 
-	gotFilter     ReferenceListFilter
-	accounts      []Account
-	insertedBank  AccountInput
-	bankPatch     AccountPatch
-	bankErr       error
-	providers     []Provider
-	insertedRecv  ProviderInput
-	providerPatch ProviderPatch
-	providerErr   error
+	gotFilter         ReferenceListFilter
+	accounts          []Account
+	insertedBank      AccountInput
+	bankPatch         AccountPatch
+	bankErr           error
+	providers         []Provider
+	insertedRecv      ProviderInput
+	insertProviderErr error
+	providerPatch     ProviderPatch
+	providerErr       error
 }
 
 func (s *fakeReferenceStore) Accounts(_ context.Context, filter ReferenceListFilter) ([]Account, error) {
@@ -55,6 +56,9 @@ func (s *fakeReferenceStore) Providers(_ context.Context, filter ReferenceListFi
 
 func (s *fakeReferenceStore) InsertProvider(_ context.Context, input ProviderInput) (Provider, error) {
 	s.insertedRecv = input
+	if s.insertProviderErr != nil {
+		return Provider{}, s.insertProviderErr
+	}
 	return Provider{ID: uuid.NewString(), Name: input.Name, IsActive: true}, nil
 }
 
@@ -279,6 +283,22 @@ func TestProviderPatchValidationAndNotFound(t *testing.T) {
 	status, body = sendJSON(t, referenceApp(missing), http.MethodPatch, "/providers/"+uuid.NewString(), `{"name":"Sara"}`)
 	if status != http.StatusNotFound || !strings.Contains(body, "provider not found") {
 		t.Fatalf("missing provider: status = %d body = %s, want 404", status, body)
+	}
+}
+
+// A second active provider with the same normalised name is refused with 409
+// and a stable code, on create and on rename or reactivation.
+func TestProviderDuplicateActiveNameIs409(t *testing.T) {
+	created := &fakeReferenceStore{insertProviderErr: ErrProviderNameTaken}
+	status, body := sendJSON(t, referenceApp(created), http.MethodPost, "/providers", `{"name":"بسته‌بندی نوین"}`)
+	if status != http.StatusConflict || !strings.Contains(body, "provider_name_taken") {
+		t.Fatalf("duplicate create: status = %d body = %s, want 409 provider_name_taken", status, body)
+	}
+
+	renamed := &fakeReferenceStore{providerErr: ErrProviderNameTaken}
+	status, body = sendJSON(t, referenceApp(renamed), http.MethodPatch, "/providers/"+uuid.NewString(), `{"name":"Sara"}`)
+	if status != http.StatusConflict || !strings.Contains(body, "provider_name_taken") {
+		t.Fatalf("duplicate rename: status = %d body = %s, want 409 provider_name_taken", status, body)
 	}
 }
 

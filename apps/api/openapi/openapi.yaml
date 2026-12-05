@@ -6626,7 +6626,7 @@ components:
             payment_prepayment_requires_counterparty, payroll_category_missing, payroll_entry_managed,
             payslip_net_not_payable, payslip_not_approved, payslip_not_draft, payslip_not_found, payslip_not_paid,
             payslip_not_voidable, period_closed, permission_required, plan_limit_reached, plan_not_found, primary_required,
-            provider_fields_required, provider_invalid_description, provider_invalid_phone, provider_not_found,
+            provider_fields_required, provider_invalid_description, provider_invalid_phone, provider_name_taken, provider_not_found,
             provider_unavailable, rate_limited, reason_required, receipt_already_linked, receipt_item_mismatch,
             receipt_link_not_found, receipt_not_found, receipt_voided, reference_conflict, request_already_resolved,
             request_exists, request_failed, request_id_reused, request_not_found, role_escalation, role_exists, role_in_use,

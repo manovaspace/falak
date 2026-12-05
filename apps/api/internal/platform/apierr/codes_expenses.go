@@ -87,6 +87,7 @@ const (
 	ProviderFieldsRequired                Code = "provider_fields_required"
 	ProviderInvalidDescription            Code = "provider_invalid_description"
 	ProviderInvalidPhone                  Code = "provider_invalid_phone"
+	ProviderNameTaken                     Code = "provider_name_taken"
 	ProviderUnavailable                   Code = "provider_unavailable"
 	ValuationUnitNotFound                 Code = "valuation_unit_not_found"
 	ValuationRateInvalid                  Code = "valuation_rate_invalid"
@@ -199,6 +200,7 @@ var expensesCodes = []Code{
 	ProviderFieldsRequired,
 	ProviderInvalidDescription,
 	ProviderInvalidPhone,
+	ProviderNameTaken,
 	ProviderUnavailable,
 	ValuationUnitNotFound,
 	ValuationRateInvalid,

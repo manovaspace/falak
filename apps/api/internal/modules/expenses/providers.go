@@ -88,10 +88,18 @@ func (h Handler) createProvider(c fiber.Ctx) error {
 	provider, err := h.Store.InsertProvider(c.Context(), ProviderInput{
 		Name: name, Description: description, Phone: phone, IsActive: request.IsActive, ActorSubject: identity.Subject(c),
 	})
-	if err != nil {
+	switch {
+	case err == nil:
+		return c.Status(fiber.StatusCreated).JSON(provider)
+	case errors.Is(err, ErrProviderNameTaken):
+		return providerNameTakenError()
+	default:
 		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to create provider")
 	}
-	return c.Status(fiber.StatusCreated).JSON(provider)
+}
+
+func providerNameTakenError() error {
+	return apierr.New(fiber.StatusConflict, apierr.ProviderNameTaken, ErrProviderNameTaken.Error())
 }
 
 func (h Handler) updateProvider(c fiber.Ctx) error {
@@ -114,6 +122,8 @@ func (h Handler) updateProvider(c fiber.Ctx) error {
 		return c.JSON(provider)
 	case errors.Is(err, ErrProviderNotFound):
 		return apierr.New(fiber.StatusNotFound, apierr.ProviderNotFound, "provider not found")
+	case errors.Is(err, ErrProviderNameTaken):
+		return providerNameTakenError()
 	default:
 		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to update provider")
 	}

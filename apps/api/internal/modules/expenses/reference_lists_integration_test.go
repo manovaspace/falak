@@ -2,9 +2,11 @@ package expenses
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"fmt"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/google/uuid"
@@ -201,3 +203,121 @@ func TestReferenceListConstraintsRejectBadRows(t *testing.T) {
 func boolPointer(value bool) *bool { return &value }
 
 func stringPointer(value string) *string { return &value }
+
+// TestProviderNamesAreUniqueAmongActiveProviders proves the active-name rule at
+// the store boundary. A create, a rename or a reactivation is refused while
+// another active provider of the same organization has the same normalised
+// name. Inactive rows, other organizations, an edit that keeps the name and
+// parallel creates behave as documented.
+func TestProviderNamesAreUniqueAmongActiveProviders(t *testing.T) {
+	db := testutil.OpenPostgres(t)
+	if err := migrations.Up(db); err != nil {
+		t.Fatalf("apply migrations: %v", err)
+	}
+	store := NewPostgresStore(db, nil)
+	ctxA := tenancy.WithOrg(context.Background(), testutil.OrgID)
+	ctxB := tenancy.WithOrg(context.Background(), uuid.New())
+
+	pack, err := store.InsertProvider(ctxA, ProviderInput{Name: "بسته‌بندی نوین"})
+	if err != nil {
+		t.Fatalf("insert provider: %v", err)
+	}
+	// Spacing and Arabic yeh spellings normalise to the same name.
+	for _, name := range []string{"بسته‌بندی نوین", "  بسته‌بندي   نوين "} {
+		if _, err := store.InsertProvider(ctxA, ProviderInput{Name: name}); !errors.Is(err, ErrProviderNameTaken) {
+			t.Fatalf("duplicate create %q: err = %v, want ErrProviderNameTaken", name, err)
+		}
+	}
+	if _, err := store.InsertProvider(ctxB, ProviderInput{Name: "بسته‌بندی نوین"}); err != nil {
+		t.Fatalf("same name in another organization: %v", err)
+	}
+
+	// An inactive provider does not hold the name, but reactivating it does
+	// once another active provider holds the name.
+	inactive, err := store.InsertProvider(ctxA, ProviderInput{Name: "Old Vendor", IsActive: boolPointer(false)})
+	if err != nil {
+		t.Fatalf("insert inactive provider: %v", err)
+	}
+	if _, err := store.InsertProvider(ctxA, ProviderInput{Name: "Old Vendor"}); err != nil {
+		t.Fatalf("active provider over an inactive name: %v", err)
+	}
+	if _, err := store.UpdateProvider(ctxA, uuid.MustParse(inactive.ID), ProviderPatch{IsActive: boolPointer(true)}); !errors.Is(err, ErrProviderNameTaken) {
+		t.Fatalf("reactivate onto a taken name: err = %v, want ErrProviderNameTaken", err)
+	}
+
+	warehouse, err := store.InsertProvider(ctxA, ProviderInput{Name: "Warehouse"})
+	if err != nil {
+		t.Fatalf("insert warehouse: %v", err)
+	}
+	if _, err := store.UpdateProvider(ctxA, uuid.MustParse(warehouse.ID), ProviderPatch{Name: stringPointer("بسته‌بندی نوین")}); !errors.Is(err, ErrProviderNameTaken) {
+		t.Fatalf("rename onto a taken name: err = %v, want ErrProviderNameTaken", err)
+	}
+	// A row does not collide with itself when only its spelling changes.
+	if _, err := store.UpdateProvider(ctxA, uuid.MustParse(pack.ID), ProviderPatch{Name: stringPointer("بسته‌بندی  نوین")}); err != nil {
+		t.Fatalf("respell own name: %v", err)
+	}
+	// Deactivating frees the name for a new active provider.
+	if _, err := store.UpdateProvider(ctxA, uuid.MustParse(pack.ID), ProviderPatch{IsActive: boolPointer(false)}); err != nil {
+		t.Fatalf("deactivate: %v", err)
+	}
+	if _, err := store.InsertProvider(ctxA, ProviderInput{Name: "بسته‌بندی نوین"}); err != nil {
+		t.Fatalf("create after deactivation: %v", err)
+	}
+
+	// Rows that already share a name (written before this rule) can still be
+	// edited, as long as the edit does not make a name active under a new name.
+	legacy := uuid.New()
+	if _, err := db.ExecContext(ctxA, `INSERT INTO expenses.providers(id,org_id,name) VALUES($1,$2,'Warehouse')`, legacy, testutil.OrgID); err != nil {
+		t.Fatalf("insert legacy duplicate: %v", err)
+	}
+	if _, err := store.UpdateProvider(ctxA, legacy, ProviderPatch{Description: stringPointer("legacy copy")}); err != nil {
+		t.Fatalf("edit legacy duplicate: %v", err)
+	}
+
+	// Parallel creates of one new name: exactly one wins. The test handle holds
+	// a single connection, so open racers' connections up front; otherwise
+	// connection setup staggers the writes and the race never happens.
+	const racers = 16
+	db.SetMaxOpenConns(racers)
+	db.SetMaxIdleConns(racers)
+	conns := make([]*sql.Conn, 0, racers)
+	for range racers {
+		conn, err := db.Conn(ctxA)
+		if err != nil {
+			t.Fatalf("open racer connection: %v", err)
+		}
+		conns = append(conns, conn)
+	}
+	for _, conn := range conns {
+		_ = conn.Close()
+	}
+	results := make(chan error, racers)
+	start := make(chan struct{})
+	var wg sync.WaitGroup
+	for range racers {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			<-start
+			_, err := store.InsertProvider(ctxA, ProviderInput{Name: "Parallel Vendor"})
+			results <- err
+		}()
+	}
+	close(start)
+	wg.Wait()
+	close(results)
+	created, taken := 0, 0
+	for err := range results {
+		switch {
+		case err == nil:
+			created++
+		case errors.Is(err, ErrProviderNameTaken):
+			taken++
+		default:
+			t.Fatalf("parallel create: unexpected error %v", err)
+		}
+	}
+	if created != 1 || taken != racers-1 {
+		t.Fatalf("parallel creates: created = %d taken = %d, want 1 and %d", created, taken, racers-1)
+	}
+}

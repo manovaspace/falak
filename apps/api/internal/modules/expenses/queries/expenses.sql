@@ -230,6 +230,18 @@ FROM expenses.providers WHERE org_id=$1 AND id=$2;
 SELECT id,name,description,phone,is_active,created_at,updated_at
 FROM expenses.providers WHERE org_id=$1 AND id=$2 FOR UPDATE;
 
+-- name: LockProviderName :exec
+-- Serialises writes that name the same active provider in one organization,
+-- so two concurrent creates cannot both pass ActiveProviderNameTaken.
+SELECT pg_advisory_xact_lock(hashtextextended(sqlc.arg(org_id)::uuid::text || ':provider-name:' || search_norm(sqlc.arg(name)::text), 0));
+
+-- name: ActiveProviderNameTaken :one
+SELECT EXISTS (
+  SELECT 1 FROM expenses.providers
+  WHERE org_id=sqlc.arg(org_id)::uuid AND is_active AND id<>sqlc.arg(exclude_id)::uuid
+    AND search_norm(name)=search_norm(sqlc.arg(name)::text)
+);
+
 -- name: InsertProvider :one
 INSERT INTO expenses.providers(id,org_id,name,description,phone,is_active)
 VALUES($1,$2,$3,$4,$5,$6)

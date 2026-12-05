@@ -501,6 +501,10 @@ var (
 	ErrReconciliationReasonRequired       = errors.New("reason is required when counted balance differs from system balance")
 	ErrReconciliationReasonTooLong        = errors.New("reason must be at most 1000 characters")
 	ErrProviderNotFound                   = errors.New("provider not found")
+	// ErrProviderNameTaken reports a create, rename or reactivation that would
+	// leave two active providers with the same normalised name in one
+	// organization. The HTTP layer maps it to 409.
+	ErrProviderNameTaken = errors.New("an active provider with this name already exists")
 	// ErrExpenseVersionConflict reports an edit or restore that started from a
 	// version the expense no longer has. The HTTP layer maps it to 409.
 	ErrExpenseVersionConflict = errors.New("expense was changed since it was loaded")
