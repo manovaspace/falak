@@ -70,6 +70,7 @@ When I count what is on the shelf, I enter the counted quantity, so the system b
 ## Screens
 - `/inventory?action=adjust` at 390, 768, 1440
 - `/inventory` (strip below the quick row) at 390, 768, 1440
+- Storybook: `none yet`
 
 ## Open questions
 - Handbook `modules/inventory.md` (Adjust) says select an item before its location. Code asks for the location first (`apps/web/src/components/wizards/AdjustWizard.tsx:47`).

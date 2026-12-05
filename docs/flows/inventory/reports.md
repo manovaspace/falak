@@ -55,6 +55,7 @@ I see how many stock movements happened in each period, by type, and compare it 
 - `/inventory/reports` at 390, 768, 1440
 - `/inventory/reports` with an empty period at 390
 - `/inventory/reports` with the summary request failing at 390
+- Storybook: `none yet`
 
 ## Open questions
 - Which permission guards the report? The page needs `reports.read` (manifest). The data endpoint needs `movements.read.own` or `movements.read.all`. Staff hold `movements.read.own` (`apps/api/internal/modules/identity/permissions.go`), so they can call the API but cannot open the page.

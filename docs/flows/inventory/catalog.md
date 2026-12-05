@@ -77,6 +77,7 @@ I set up what the business stocks and where it is kept: items, locations, catego
 - `/inventory/catalog/categories` at 390
 - `/inventory/catalog/reasons` at 1440
 - Add item dialog at 390
+- Storybook: `none yet`
 
 ## Open questions
 - Refused deactivation shows generic conflict copy only. Owner must decide whether to show the stock reason (for example «این کالا هنوز در انبار موجود است»).

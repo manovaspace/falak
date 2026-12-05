@@ -58,6 +58,7 @@ Join an organization with the invitation I was sent, creating my account if I ha
 - `/invite` (entry form) at 390, 768, 1440
 - `/invite#<token>` (new account, phone) at 390, 768, 1440
 - `/invite#<token>` (signed in, accept) at 390, 1440
+- Storybook: `none yet`
 
 ## Open questions
 - Email invitations skip the code step (inferred). Confirm this is intended.
