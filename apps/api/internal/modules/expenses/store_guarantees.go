@@ -12,6 +12,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/manovaspace/falak/apps/api/internal/platform/database"
+	"github.com/manovaspace/falak/apps/api/internal/sqlcgen"
 	"github.com/manovaspace/orbit-auth/tenancy"
 )
 
@@ -28,73 +29,145 @@ const guaranteeSelect = `SELECT
 	FROM expenses.cheques ch
 	LEFT JOIN expenses.accounts ma ON ma.org_id = ch.org_id AND ma.id = ch.money_account_id`
 
+// guaranteeRow is the raw guarantee read shape. The dynamic list scans into it
+// and the static single-row read converts its sqlc row into it, so both paths
+// build the same Guarantee.
+type guaranteeRow struct {
+	ID               string
+	Direction        string
+	Purpose          string
+	Reason           sql.NullString
+	ExpectedReturnOn sql.NullString
+	SayadID          sql.NullString
+	Serial           string
+	BankCode         string
+	Branch           sql.NullString
+	ChequeBookID     sql.NullString
+	MoneyAccountID   sql.NullString
+	AccountLabel     sql.NullString
+	SiteID           sql.NullString
+	DrawerPartyID    sql.NullString
+	PayeePartyID     sql.NullString
+	AmountMinorUnits int64
+	Currency         string
+	IssueDate        string
+	DueDate          string
+	Status           string
+	StatusAt         time.Time
+	Note             sql.NullString
+	Extras           []byte
+	Version          int
+	CreatedBySubject string
+	CreatedAt        time.Time
+	UpdatedAt        time.Time
+}
+
 func scanGuarantee(scanner interface{ Scan(...any) error }, now time.Time) (Guarantee, error) {
-	var (
-		g                Guarantee
-		direction        string
-		purpose          string
-		reason           sql.NullString
-		expectedReturnOn sql.NullString
-		sayadID          sql.NullString
-		branch           sql.NullString
-		bookID           sql.NullString
-		accountID        sql.NullString
-		accountLabel     sql.NullString
-		siteID           sql.NullString
-		drawerID         sql.NullString
-		payeeID          sql.NullString
-		issueDate        string
-		dueDate          string
-		status           string
-		note             sql.NullString
-		extrasRaw        []byte
-	)
+	var r guaranteeRow
 	if err := scanner.Scan(
-		&g.ID, &direction, &purpose, &reason, &expectedReturnOn,
-		&sayadID, &g.Serial, &g.BankCode, &branch,
-		&bookID, &accountID, &accountLabel, &siteID,
-		&drawerID, &payeeID,
-		&g.AmountMinorUnits, &g.Currency, &issueDate, &dueDate,
-		&status, &g.StatusAt, &note, &extrasRaw, &g.Version,
-		&g.CreatedBySubject, &g.CreatedAt, &g.UpdatedAt,
+		&r.ID, &r.Direction, &r.Purpose, &r.Reason, &r.ExpectedReturnOn,
+		&r.SayadID, &r.Serial, &r.BankCode, &r.Branch,
+		&r.ChequeBookID, &r.MoneyAccountID, &r.AccountLabel, &r.SiteID,
+		&r.DrawerPartyID, &r.PayeePartyID,
+		&r.AmountMinorUnits, &r.Currency, &r.IssueDate, &r.DueDate,
+		&r.Status, &r.StatusAt, &r.Note, &r.Extras, &r.Version,
+		&r.CreatedBySubject, &r.CreatedAt, &r.UpdatedAt,
 	); err != nil {
 		return Guarantee{}, err
 	}
-	g.Direction = ChequeDirection(direction)
-	g.Purpose = ChequePurpose(purpose)
-	g.Reason = GuaranteeReason(reason.String)
-	g.ExpectedReturnOn = normalizePostgresDate(expectedReturnOn.String)
-	g.Status = ChequeStatus(status)
+	return r.guarantee(now)
+}
+
+// guaranteeRowFromGet maps the sqlc single-row read onto guaranteeRow. Nullable
+// uuid columns become NULL-aware strings, and the empty-string COALESCE on the
+// date and label columns maps back to NULL.
+func guaranteeRowFromGet(row sqlcgen.GetGuaranteeRow) guaranteeRow {
+	return guaranteeRow{
+		ID:               row.ID,
+		Direction:        row.Direction,
+		Purpose:          row.Purpose,
+		Reason:           row.GuaranteeReason,
+		ExpectedReturnOn: nonEmptyNullString(row.ExpectedReturnOn),
+		SayadID:          row.SayadID,
+		Serial:           row.Serial,
+		BankCode:         row.BankCode,
+		Branch:           row.Branch,
+		ChequeBookID:     uuidNullString(row.ChequeBookID),
+		MoneyAccountID:   uuidNullString(row.MoneyAccountID),
+		AccountLabel:     nonEmptyNullString(row.MoneyAccountLabel),
+		SiteID:           uuidNullString(row.SiteID),
+		DrawerPartyID:    uuidNullString(row.DrawerPartyID),
+		PayeePartyID:     uuidNullString(row.PayeePartyID),
+		AmountMinorUnits: row.AmountMinorUnits,
+		Currency:         row.Currency,
+		IssueDate:        row.IssueDate,
+		DueDate:          row.DueDate,
+		Status:           row.Status,
+		StatusAt:         row.StatusAt,
+		Note:             row.Note,
+		Extras:           row.Extras,
+		Version:          int(row.Version),
+		CreatedBySubject: row.CreatedBySubject,
+		CreatedAt:        row.CreatedAt,
+		UpdatedAt:        row.UpdatedAt,
+	}
+}
+
+func (r guaranteeRow) guarantee(now time.Time) (Guarantee, error) {
+	var g Guarantee
+	g.ID = r.ID
+	g.Direction = ChequeDirection(r.Direction)
+	g.Purpose = ChequePurpose(r.Purpose)
+	g.Reason = GuaranteeReason(r.Reason.String)
+	g.ExpectedReturnOn = normalizePostgresDate(r.ExpectedReturnOn.String)
+	g.Status = ChequeStatus(r.Status)
 	g.IsOverdue = IsGuaranteeOverdue(g.Status, g.ExpectedReturnOn, now)
-	g.SayadID = nullStrPtr(sayadID)
-	g.Branch = nullStrPtr(branch)
-	g.ChequeBookID = nullStrPtr(bookID)
-	g.MoneyAccountID = nullStrPtr(accountID)
-	g.MoneyAccountLabel = nullStrPtr(accountLabel)
-	g.SiteID = nullStrPtr(siteID)
-	g.DrawerPartyID = nullStrPtr(drawerID)
-	g.PayeePartyID = nullStrPtr(payeeID)
+	g.SayadID = nullStrPtr(r.SayadID)
+	g.Serial = r.Serial
+	g.BankCode = r.BankCode
+	g.Branch = nullStrPtr(r.Branch)
+	g.ChequeBookID = nullStrPtr(r.ChequeBookID)
+	g.MoneyAccountID = nullStrPtr(r.MoneyAccountID)
+	g.MoneyAccountLabel = nullStrPtr(r.AccountLabel)
+	g.SiteID = nullStrPtr(r.SiteID)
+	g.DrawerPartyID = nullStrPtr(r.DrawerPartyID)
+	g.PayeePartyID = nullStrPtr(r.PayeePartyID)
 	if g.Direction == ChequeDirectionIssued && g.PayeePartyID != nil {
 		g.PartyID = *g.PayeePartyID
 	} else if g.Direction == ChequeDirectionReceived && g.DrawerPartyID != nil {
 		g.PartyID = *g.DrawerPartyID
 	}
-	g.IssueDate = normalizePostgresDate(issueDate)
-	g.DueDate = normalizePostgresDate(dueDate)
-	g.StatusAt = g.StatusAt.UTC()
-	g.CreatedAt = g.CreatedAt.UTC()
-	g.UpdatedAt = g.UpdatedAt.UTC()
-	g.Note = nullStrPtr(note)
+	g.IssueDate = normalizePostgresDate(r.IssueDate)
+	g.DueDate = normalizePostgresDate(r.DueDate)
+	g.StatusAt = r.StatusAt.UTC()
+	g.CreatedAt = r.CreatedAt.UTC()
+	g.UpdatedAt = r.UpdatedAt.UTC()
+	g.Note = nullStrPtr(r.Note)
 	g.Extras = map[string]any{}
-	if len(extrasRaw) > 0 {
-		if err := json.Unmarshal(extrasRaw, &g.Extras); err != nil {
+	if len(r.Extras) > 0 {
+		if err := json.Unmarshal(r.Extras, &g.Extras); err != nil {
 			return Guarantee{}, err
 		}
 		if g.Extras == nil {
 			g.Extras = map[string]any{}
 		}
 	}
+	g.Currency = r.Currency
+	g.AmountMinorUnits = r.AmountMinorUnits
+	g.Version = r.Version
+	g.CreatedBySubject = r.CreatedBySubject
 	return g, nil
+}
+
+func uuidNullString(v uuid.NullUUID) sql.NullString {
+	if !v.Valid {
+		return sql.NullString{}
+	}
+	return sql.NullString{String: v.UUID.String(), Valid: true}
+}
+
+func nonEmptyNullString(v string) sql.NullString {
+	return sql.NullString{String: v, Valid: v != ""}
 }
 
 func (s *PostgresStore) enrichGuaranteeParties(ctx context.Context, items []Guarantee) error {
@@ -214,57 +287,49 @@ func (s *PostgresStore) CreateGuarantee(ctx context.Context, input GuaranteeCrea
 		return Guarantee{}, err
 	}
 	defer func() { _ = tx.Rollback() }()
+	q := sqlcgen.New(tx)
 
 	if input.ChequeBookID != nil {
 		if input.Direction != ChequeDirectionIssued {
 			return Guarantee{}, ErrChequeBookDirectionMustBeIssued
 		}
-		var (
-			bookStatus    string
-			bookAccountID uuid.UUID
-		)
-		err := tx.QueryRowContext(ctx, `SELECT status, money_account_id FROM expenses.cheque_books WHERE org_id=$1 AND id=$2 FOR UPDATE`, orgID, *input.ChequeBookID).
-			Scan(&bookStatus, &bookAccountID)
+		book, err := q.GetGuaranteeBookForIssue(ctx, sqlcgen.GetGuaranteeBookForIssueParams{OrgID: orgID, ID: *input.ChequeBookID})
 		if errors.Is(err, sql.ErrNoRows) {
 			return Guarantee{}, ErrChequeBookNotFound
 		}
 		if err != nil {
 			return Guarantee{}, err
 		}
-		if err := ValidateChequeBookAcceptsLeaf(ChequeBookStatus(bookStatus)); err != nil {
+		if err := ValidateChequeBookAcceptsLeaf(ChequeBookStatus(book.Status)); err != nil {
 			return Guarantee{}, err
 		}
-		if input.MoneyAccountID != nil && *input.MoneyAccountID != bookAccountID {
+		if input.MoneyAccountID != nil && *input.MoneyAccountID != book.MoneyAccountID {
 			return Guarantee{}, ErrChequeBookAccountMismatch
 		}
 		if input.MoneyAccountID == nil {
-			accID := bookAccountID
+			accID := book.MoneyAccountID
 			input.MoneyAccountID = &accID
 		}
 	}
 
 	effectiveSiteID := input.SiteID
 	if input.MoneyAccountID != nil {
-		var (
-			isActive  bool
-			accSiteID uuid.NullUUID
-		)
-		err := tx.QueryRowContext(ctx, `SELECT is_active, site_id FROM expenses.accounts WHERE org_id=$1 AND id=$2`, orgID, *input.MoneyAccountID).Scan(&isActive, &accSiteID)
+		account, err := q.GetGuaranteeMoneyAccount(ctx, sqlcgen.GetGuaranteeMoneyAccountParams{OrgID: orgID, ID: *input.MoneyAccountID})
 		if errors.Is(err, sql.ErrNoRows) {
 			return Guarantee{}, ErrMoneyAccountNotFound
 		}
 		if err != nil {
 			return Guarantee{}, err
 		}
-		if !isActive {
+		if !account.IsActive {
 			return Guarantee{}, ErrMoneyAccountInactive
 		}
-		if accSiteID.Valid {
-			if effectiveSiteID != nil && *effectiveSiteID != accSiteID.UUID {
+		if account.SiteID.Valid {
+			if effectiveSiteID != nil && *effectiveSiteID != account.SiteID.UUID {
 				return Guarantee{}, ErrGuaranteeSiteMismatch
 			}
 			if effectiveSiteID == nil {
-				id := accSiteID.UUID
+				id := account.SiteID.UUID
 				effectiveSiteID = &id
 			}
 		}
@@ -282,38 +347,48 @@ func (s *PostgresStore) CreateGuarantee(ctx context.Context, input GuaranteeCrea
 	dueDateStr := input.DueDate.UTC().Format("2006-01-02")
 	expectedReturnStr := input.ExpectedReturnOn.UTC().Format("2006-01-02")
 
-	if _, err := tx.ExecContext(ctx, `INSERT INTO expenses.cheques (
-		id, org_id, direction, purpose, guarantee_reason, expected_return_on, site_id,
-		sayad_id, serial, bank_code, branch,
-		cheque_book_id, money_account_id, drawer_party_id, payee_party_id,
-		amount_minor_units, currency, issue_date, due_date,
-		status, status_at, note, extras, created_by_subject
-	) VALUES (
-		$1, $2, $3, 'guarantee', $4, $5::date, $6,
-		$7, $8, $9, $10,
-		$11, $12, $13, $14,
-		$15, $16, $17::date, $18::date,
-		'held', $19, $20, $21::jsonb, $22
-	)`,
-		chequeID, orgID, string(input.Direction), string(input.Reason), expectedReturnStr, optionalUUIDArg(effectiveSiteID),
-		nullableText(sayad), strings.TrimSpace(input.Serial), strings.TrimSpace(input.BankCode), nullableText(input.Branch),
-		optionalUUIDArg(input.ChequeBookID), optionalUUIDArg(input.MoneyAccountID), optionalUUIDArg(drawerPartyID), optionalUUIDArg(payeePartyID),
-		input.AmountMinorUnits, currency, issueDateStr, dueDateStr,
-		occurredAt, nullableText(input.Note), string(extrasJSON), normalizeAuditActor(input.ActorSubject),
-	); err != nil {
+	if err := q.InsertGuaranteeCheque(ctx, sqlcgen.InsertGuaranteeChequeParams{
+		ID:               chequeID,
+		OrgID:            orgID,
+		Direction:        string(input.Direction),
+		GuaranteeReason:  sql.NullString{String: string(input.Reason), Valid: true},
+		ExpectedReturnOn: expectedReturnStr,
+		SiteID:           nullUUIDFromPtr(effectiveSiteID),
+		SayadID:          nullableText(sayad),
+		Serial:           strings.TrimSpace(input.Serial),
+		BankCode:         strings.TrimSpace(input.BankCode),
+		Branch:           nullableText(input.Branch),
+		ChequeBookID:     nullUUIDFromPtr(input.ChequeBookID),
+		MoneyAccountID:   nullUUIDFromPtr(input.MoneyAccountID),
+		DrawerPartyID:    nullUUIDFromPtr(drawerPartyID),
+		PayeePartyID:     nullUUIDFromPtr(payeePartyID),
+		AmountMinorUnits: input.AmountMinorUnits,
+		Currency:         currency,
+		IssueDate:        issueDateStr,
+		DueDate:          dueDateStr,
+		StatusAt:         occurredAt,
+		Note:             nullableText(input.Note),
+		Extras:           extrasJSON,
+		CreatedBySubject: normalizeAuditActor(input.ActorSubject),
+	}); err != nil {
 		if isChequeSayadUniqueViolation(err) {
 			return Guarantee{}, ErrChequeDuplicateSayadID
 		}
 		return Guarantee{}, err
 	}
 
-	if _, err := tx.ExecContext(ctx, `INSERT INTO expenses.cheque_events (
-		org_id, cheque_id, kind, occurred_at, actor_subject, from_status, to_status,
-		party_id, money_account_id, amount_minor_units, note
-	) VALUES ($1, $2, $3, $4, $5, NULL, $6, $7, $8, $9, $10)`,
-		orgID, chequeID, string(ChequeEventCreated), occurredAt, normalizeAuditActor(input.ActorSubject), string(ChequeStatusHeld),
-		input.PartyID, optionalUUIDArg(input.MoneyAccountID), input.AmountMinorUnits, nullableText(input.Note),
-	); err != nil {
+	if err := q.InsertGuaranteeCreatedEvent(ctx, sqlcgen.InsertGuaranteeCreatedEventParams{
+		OrgID:            orgID,
+		ChequeID:         chequeID,
+		Kind:             string(ChequeEventCreated),
+		OccurredAt:       occurredAt,
+		ActorSubject:     normalizeAuditActor(input.ActorSubject),
+		ToStatus:         string(ChequeStatusHeld),
+		PartyID:          uuid.NullUUID{UUID: input.PartyID, Valid: true},
+		MoneyAccountID:   nullUUIDFromPtr(input.MoneyAccountID),
+		AmountMinorUnits: sql.NullInt64{Int64: input.AmountMinorUnits, Valid: true},
+		Note:             nullableText(input.Note),
+	}); err != nil {
 		return Guarantee{}, err
 	}
 
@@ -324,12 +399,14 @@ func (s *PostgresStore) CreateGuarantee(ctx context.Context, input GuaranteeCrea
 }
 
 func (s *PostgresStore) GetGuarantee(ctx context.Context, id uuid.UUID) (Guarantee, error) {
-	orgID := tenancy.MustOrg(ctx)
-	row := s.db.QueryRowContext(ctx, guaranteeSelect+` WHERE ch.org_id=$1 AND ch.id=$2 AND ch.purpose='guarantee'`, orgID, id)
-	g, err := scanGuarantee(row, time.Now())
+	row, err := s.queries.GetGuarantee(ctx, sqlcgen.GetGuaranteeParams{OrgID: tenancy.MustOrg(ctx), ID: id})
 	if errors.Is(err, sql.ErrNoRows) {
 		return Guarantee{}, ErrGuaranteeNotFound
 	}
+	if err != nil {
+		return Guarantee{}, err
+	}
+	g, err := guaranteeRowFromGet(row).guarantee(time.Now())
 	if err != nil {
 		return Guarantee{}, err
 	}
@@ -429,35 +506,22 @@ func (s *PostgresStore) TransitionGuarantee(ctx context.Context, input Guarantee
 		return Guarantee{}, err
 	}
 	defer func() { _ = tx.Rollback() }()
+	q := sqlcgen.New(tx)
 
-	var (
-		direction        string
-		currentStatus    string
-		moneyAccountID   uuid.NullUUID
-		drawerPartyID    uuid.NullUUID
-		payeePartyID     uuid.NullUUID
-		amountMinorUnits int64
-		version          int
-	)
-	err = tx.QueryRowContext(ctx, `SELECT
-		direction, status, money_account_id, drawer_party_id, payee_party_id, amount_minor_units, version
-		FROM expenses.cheques
-		WHERE org_id=$1 AND id=$2 AND purpose='guarantee'
-		FOR UPDATE`, orgID, input.GuaranteeID).Scan(
-		&direction, &currentStatus, &moneyAccountID, &drawerPartyID, &payeePartyID, &amountMinorUnits, &version,
-	)
+	current, err := q.GetGuaranteeForTransition(ctx, sqlcgen.GetGuaranteeForTransitionParams{OrgID: orgID, ID: input.GuaranteeID})
 	if errors.Is(err, sql.ErrNoRows) {
 		return Guarantee{}, ErrGuaranteeNotFound
 	}
 	if err != nil {
 		return Guarantee{}, err
 	}
+	version := int(current.Version)
 	if input.ExpectedVersion != nil && *input.ExpectedVersion != version {
 		return Guarantee{}, ErrChequeVersionConflict
 	}
 
 	res, err := ApplyGuaranteeTransition(GuaranteeTransitionSpecInput{
-		FromStatus: ChequeStatus(currentStatus),
+		FromStatus: ChequeStatus(current.Status),
 		Kind:       input.Kind,
 		Reason:     input.Reason,
 	})
@@ -470,34 +534,36 @@ func (s *PostgresStore) TransitionGuarantee(ctx context.Context, input Guarantee
 		occurredAt = time.Now().UTC()
 	}
 
-	if _, err := tx.ExecContext(ctx, `UPDATE expenses.cheques
-		SET status=$3,
-			status_at=$4,
-			version=version+1,
-			updated_at=now()
-		WHERE org_id=$1 AND id=$2 AND purpose='guarantee'`,
-		orgID, input.GuaranteeID, string(res.ToStatus), occurredAt,
-	); err != nil {
+	if err := q.UpdateGuaranteeStatus(ctx, sqlcgen.UpdateGuaranteeStatusParams{
+		OrgID:    orgID,
+		ID:       input.GuaranteeID,
+		Status:   string(res.ToStatus),
+		StatusAt: occurredAt,
+	}); err != nil {
 		return Guarantee{}, err
 	}
 
 	var eventPartyID uuid.NullUUID
-	if ChequeDirection(direction) == ChequeDirectionIssued {
-		eventPartyID = payeePartyID
+	if ChequeDirection(current.Direction) == ChequeDirectionIssued {
+		eventPartyID = current.PayeePartyID
 	} else {
-		eventPartyID = drawerPartyID
+		eventPartyID = current.DrawerPartyID
 	}
 
-	actor := normalizeAuditActor(input.ActorSubject)
-	fromStr := string(res.FromStatus)
-	eventAmountArg := sql.NullInt64{Int64: amountMinorUnits, Valid: amountMinorUnits > 0}
-	if _, err := tx.ExecContext(ctx, `INSERT INTO expenses.cheque_events (
-		org_id, cheque_id, kind, occurred_at, actor_subject, from_status, to_status,
-		party_id, money_account_id, amount_minor_units, note
-	) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
-		orgID, input.GuaranteeID, string(res.Kind), occurredAt, actor, fromStr, string(res.ToStatus),
-		eventPartyID, moneyAccountID, eventAmountArg, nullableText(res.Reason),
-	); err != nil {
+	amountMinorUnits := current.AmountMinorUnits
+	if err := q.InsertGuaranteeTransitionEvent(ctx, sqlcgen.InsertGuaranteeTransitionEventParams{
+		OrgID:            orgID,
+		ChequeID:         input.GuaranteeID,
+		Kind:             string(res.Kind),
+		OccurredAt:       occurredAt,
+		ActorSubject:     normalizeAuditActor(input.ActorSubject),
+		FromStatus:       sql.NullString{String: string(res.FromStatus), Valid: true},
+		ToStatus:         string(res.ToStatus),
+		PartyID:          eventPartyID,
+		MoneyAccountID:   current.MoneyAccountID,
+		AmountMinorUnits: sql.NullInt64{Int64: amountMinorUnits, Valid: amountMinorUnits > 0},
+		Note:             nullableText(res.Reason),
+	}); err != nil {
 		return Guarantee{}, err
 	}
 
