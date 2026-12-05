@@ -933,14 +933,6 @@ export function ExpenseWizard({
                   </div>
                 </div>
 
-                {/* AI Auto-fill Future Preparation Notice */}
-                <div className="p-3.5 rounded-xl border border-border bg-card/60 flex items-center gap-3 text-xs text-muted-foreground">
-                  <div className="size-8 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0">
-                    <Icon name="info" />
-                  </div>
-                  <p className="m-0 leading-relaxed">{t("expenseOcrNotice")}</p>
-                </div>
-
                 <input
                   ref={fileInputRef}
                   type="file"
