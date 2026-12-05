@@ -12,6 +12,7 @@ import (
 	"github.com/gofiber/fiber/v3"
 	"github.com/google/uuid"
 	"github.com/manovaspace/falak/apps/api/internal/platform/apierr"
+	"github.com/manovaspace/falak/apps/api/internal/sqlcgen"
 	"github.com/manovaspace/orbit-auth/tenancy"
 )
 
@@ -82,19 +83,19 @@ func NewPayslipLedger(store *PostgresStore) *PayslipLedger {
 // a posted entry already linked to the payslip is returned unchanged.
 func (l *PayslipLedger) PostEntryTx(ctx context.Context, tx *sql.Tx, in PayslipEntry) (uuid.UUID, error) {
 	orgID := tenancy.MustOrg(ctx)
-	var existing uuid.UUID
-	err := tx.QueryRowContext(ctx, `SELECT id FROM expenses.expenses
-		WHERE org_id=$1 AND source_module='people' AND source_type='payslip' AND source_id=$2 AND record_status='posted'`,
-		orgID, in.PayslipID).Scan(&existing)
+	queries := sqlcgen.New(tx)
+	existing, err := queries.GetPostedPayslipEntryID(ctx, sqlcgen.GetPostedPayslipEntryIDParams{
+		OrgID: orgID, SourceID: uuid.NullUUID{UUID: in.PayslipID, Valid: true},
+	})
 	if err == nil {
 		return existing, nil
 	}
 	if !errors.Is(err, sql.ErrNoRows) {
 		return uuid.Nil, err
 	}
-	var categoryID uuid.UUID
-	err = tx.QueryRowContext(ctx, `SELECT id FROM expenses.expense_categories
-		WHERE org_id=$1 AND slug=$2 AND nature='staff' AND is_active=true`, orgID, SalaryCategorySlug).Scan(&categoryID)
+	categoryID, err := queries.GetActiveSalaryCategoryID(ctx, sqlcgen.GetActiveSalaryCategoryIDParams{
+		OrgID: orgID, Slug: SalaryCategorySlug,
+	})
 	if errors.Is(err, sql.ErrNoRows) {
 		return uuid.Nil, ErrPayrollCategoryMissing
 	}
@@ -141,9 +142,11 @@ func (l *PayslipLedger) PayTx(ctx context.Context, tx *sql.Tx, in PayslipPayment
 	// Each pay attempt has its own key: a payment reversed by void leaves its key
 	// behind, and the next pay must create a new payment rather than return it. The
 	// count runs under the payslip row lock, so concurrent pays see the same attempt.
-	var attempts int
-	if err := tx.QueryRowContext(ctx, `SELECT count(*) FROM expenses.payments
-		WHERE org_id=$1 AND idempotency_key LIKE $2`, orgID, "people:payslip:"+in.PayslipID.String()+":pay%").Scan(&attempts); err != nil {
+	attempts, err := sqlcgen.New(tx).CountPayslipPaymentAttempts(ctx, sqlcgen.CountPayslipPaymentAttemptsParams{
+		OrgID:          orgID,
+		IdempotencyKey: sql.NullString{String: "people:payslip:" + in.PayslipID.String() + ":pay%", Valid: true},
+	})
+	if err != nil {
 		return uuid.Nil, err
 	}
 	key := fmt.Sprintf("people:payslip:%s:pay:%d", in.PayslipID, attempts+1)
@@ -203,9 +206,10 @@ func refusePayrollAllocationsTx(ctx context.Context, tx *sql.Tx, orgID uuid.UUID
 	if len(entryIDs) == 0 {
 		return nil
 	}
-	var count int
-	if err := tx.QueryRowContext(ctx, `SELECT count(*) FROM expenses.expenses
-		WHERE org_id=$1 AND id = ANY($2::uuid[]) AND source_module='people'`, orgID, entryIDs).Scan(&count); err != nil {
+	count, err := sqlcgen.New(tx).CountPeopleSourceEntries(ctx, sqlcgen.CountPeopleSourceEntriesParams{
+		OrgID: orgID, EntryIdsCsv: uuidListCSV(entryIDs),
+	})
+	if err != nil {
 		return err
 	}
 	if count > 0 {
