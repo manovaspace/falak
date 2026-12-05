@@ -20,6 +20,7 @@ import (
 	"github.com/manovaspace/falak/apps/api/internal/platform/database"
 	"github.com/manovaspace/falak/apps/api/internal/platform/inbox"
 	"github.com/manovaspace/falak/apps/api/internal/platform/outbox"
+	"github.com/manovaspace/falak/apps/api/internal/sqlcgen"
 	"github.com/manovaspace/orbit-auth/tenancy"
 	messagebus "github.com/manovaspace/orbit-kit/messagebus"
 )
@@ -449,8 +450,10 @@ func categoryNatureTx(ctx context.Context, tx *sql.Tx, orgID uuid.UUID, line Exp
 	if catID == nil {
 		return "", nil
 	}
-	var nature string
-	if err := tx.QueryRowContext(ctx, `SELECT nature FROM expenses.expense_categories WHERE org_id=$1 AND id=$2`, orgID, *catID).Scan(&nature); err != nil {
+	nature, err := sqlcgen.New(tx).GetExpenseCategoryNature(ctx, sqlcgen.GetExpenseCategoryNatureParams{
+		OrgID: orgID, ID: *catID,
+	})
+	if err != nil {
 		return "", err
 	}
 	return CategoryNature(nature), nil
@@ -460,26 +463,16 @@ func categoryNatureTx(ctx context.Context, tx *sql.Tx, orgID uuid.UUID, line Exp
 // voided bill, in the void's transaction. The bill and its lines stay as they are;
 // the assets module unlinks what it made from them.
 func voidAssetLineEventsTx(ctx context.Context, tx *sql.Tx, orgID, expenseID uuid.UUID, actor string) error {
-	rows, err := tx.QueryContext(ctx, `SELECT id FROM expenses.expense_lines
-		WHERE org_id=$1 AND expense_id=$2 AND (register_as_asset OR asset_id IS NOT NULL)
-		ORDER BY created_at, id`, orgID, expenseID)
+	ids, err := sqlcgen.New(tx).ListAssetLinkedExpenseLineIDs(ctx, sqlcgen.ListAssetLinkedExpenseLineIDsParams{
+		OrgID: orgID, ExpenseID: expenseID,
+	})
 	if err != nil {
 		return err
 	}
-	var lineIDs []string
-	for rows.Next() {
-		var id uuid.UUID
-		if err := rows.Scan(&id); err != nil {
-			_ = rows.Close()
-			return err
-		}
+	lineIDs := make([]string, 0, len(ids))
+	for _, id := range ids {
 		lineIDs = append(lineIDs, id.String())
 	}
-	if err := rows.Err(); err != nil {
-		_ = rows.Close()
-		return err
-	}
-	_ = rows.Close()
 	if len(lineIDs) == 0 {
 		return nil
 	}
@@ -552,8 +545,10 @@ func (s *PostgresStore) ApplyAssetDisposed(ctx context.Context, env messagebus.E
 	if err != nil {
 		return err
 	}
-	var deleted bool
-	if err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM expenses.asset_disposal_tombstones WHERE org_id=$1 AND source_id=$2)`, org, assetID).Scan(&deleted); err != nil {
+	deleted, err := sqlcgen.New(tx).AssetDisposalTombstoneExists(ctx, sqlcgen.AssetDisposalTombstoneExistsParams{
+		OrgID: org, SourceID: assetID,
+	})
+	if err != nil {
 		return err
 	}
 	if deleted {
@@ -590,10 +585,9 @@ type assetDisposalSource struct {
 // assets, which the asset-sale draft uses. A tenant without one gets a draft with no
 // category, and the person who confirms it picks one.
 func activeAssetCategoryTx(ctx context.Context, tx *sql.Tx, org uuid.UUID) (*string, error) {
-	var id uuid.UUID
-	err := tx.QueryRowContext(ctx, `SELECT id FROM expenses.expense_categories
-		WHERE org_id=$1 AND nature=$2 AND is_active
-		ORDER BY sort_order, name_fa, id LIMIT 1`, org, string(NatureAssets)).Scan(&id)
+	id, err := sqlcgen.New(tx).FirstActiveAssetCategoryID(ctx, sqlcgen.FirstActiveAssetCategoryIDParams{
+		OrgID: org, Nature: string(NatureAssets),
+	})
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
 	}
