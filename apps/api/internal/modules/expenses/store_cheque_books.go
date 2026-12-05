@@ -5,8 +5,6 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
-	"fmt"
-	"strconv"
 	"strings"
 	"time"
 
@@ -15,44 +13,6 @@ import (
 	"github.com/manovaspace/falak/apps/api/internal/sqlcgen"
 	"github.com/manovaspace/orbit-auth/tenancy"
 )
-
-const chequeBookSelect = `SELECT
-	cb.id::text, cb.money_account_id::text,
-	COALESCE(NULLIF(btrim(ma.label),''), CASE WHEN NULLIF(btrim(ma.holder_name),'') IS NOT NULL AND NULLIF(btrim(ma.bank_name),'') IS NOT NULL THEN ma.holder_name||' — '||ma.bank_name END),
-	ma.site_id::text,
-	cb.bank_code, cb.series, cb.first_serial, (cb.first_serial + cb.leaf_count - 1)::bigint, cb.leaf_count,
-	cb.received_on::text, cb.status, cb.status_at, cb.note, cb.version,
-	cb.created_by_subject, cb.created_at, cb.updated_at
-	FROM expenses.cheque_books cb
-	JOIN expenses.accounts ma ON ma.org_id = cb.org_id AND ma.id = cb.money_account_id`
-
-func scanChequeBook(scanner interface{ Scan(...any) error }) (ChequeBook, error) {
-	var (
-		b            ChequeBook
-		accountLabel sql.NullString
-		siteID       sql.NullString
-		receivedOn   string
-		status       string
-		note         sql.NullString
-	)
-	if err := scanner.Scan(
-		&b.ID, &b.MoneyAccountID, &accountLabel, &siteID,
-		&b.BankCode, &b.Series, &b.FirstSerial, &b.LastSerial, &b.LeafCount,
-		&receivedOn, &status, &b.StatusAt, &note, &b.Version,
-		&b.CreatedBySubject, &b.CreatedAt, &b.UpdatedAt,
-	); err != nil {
-		return ChequeBook{}, err
-	}
-	b.MoneyAccountLabel = nullStrPtr(accountLabel)
-	b.SiteID = nullStrPtr(siteID)
-	b.ReceivedOn = normalizePostgresDate(receivedOn)
-	b.Status = ChequeBookStatus(status)
-	b.StatusAt = b.StatusAt.UTC()
-	b.Note = nullStrPtr(note)
-	b.CreatedAt = b.CreatedAt.UTC()
-	b.UpdatedAt = b.UpdatedAt.UTC()
-	return b, nil
-}
 
 func (s *PostgresStore) CreateChequeBook(ctx context.Context, input ChequeBookCreateInput) (ChequeBook, error) {
 	serials, lastSerial, err := ChequeBookSerials(input.FirstSerial, input.LeafCount)
@@ -313,59 +273,53 @@ func chequeBookFromDetail(row sqlcgen.GetChequeBookDetailRow) (ChequeBook, error
 	}, nil
 }
 
-func chequeBookListWhere(filter ChequeBookListFilter, orgID uuid.UUID) (string, []any) {
-	args := []any{orgID}
-	conditions := []string{"cb.org_id = $1"}
-	add := func(format string, value any) {
-		args = append(args, value)
-		conditions = append(conditions, fmt.Sprintf(format, len(args)))
+// chequeBookStatusParam maps the optional status filter to its nullable SQL value.
+func chequeBookStatusParam(status *ChequeBookStatus) sql.NullString {
+	if status == nil {
+		return sql.NullString{}
 	}
-	if filter.MoneyAccountID != nil {
-		add("cb.money_account_id = $%d", *filter.MoneyAccountID)
-	}
-	if filter.Status != nil {
-		add("cb.status = $%d", string(*filter.Status))
-	}
-	if filter.SiteScope.Restrict {
-		siteIDs := filter.SiteScope.SiteIDs
-		if siteIDs == nil {
-			siteIDs = []uuid.UUID{}
-		}
-		args = append(args, siteIDs)
-		conditions = append(conditions, "ma.site_id = ANY($"+strconv.Itoa(len(args))+"::uuid[])")
-	}
-	return " WHERE " + strings.Join(conditions, " AND "), args
+	return sql.NullString{String: string(*status), Valid: true}
 }
 
 func (s *PostgresStore) CountChequeBooks(ctx context.Context, filter ChequeBookListFilter) (int, error) {
-	where, args := chequeBookListWhere(filter, tenancy.MustOrg(ctx))
-	var total int
-	err := s.db.QueryRowContext(ctx, `SELECT count(*) FROM expenses.cheque_books cb JOIN expenses.accounts ma ON ma.org_id = cb.org_id AND ma.id = cb.money_account_id`+where, args...).Scan(&total)
+	restrictSites, allowedSitesCSV := siteScopeQueryArgs(filter.SiteScope)
+	total, err := s.queries.CountChequeBooks(ctx, sqlcgen.CountChequeBooksParams{
+		OrgID:           tenancy.MustOrg(ctx),
+		MoneyAccountID:  nullUUIDFromPtr(filter.MoneyAccountID),
+		Status:          chequeBookStatusParam(filter.Status),
+		RestrictSites:   restrictSites,
+		AllowedSitesCsv: allowedSitesCSV,
+	})
 	if err != nil {
 		return 0, err
 	}
-	return total, nil
+	return int(total), nil
 }
 
 func (s *PostgresStore) ListChequeBooks(ctx context.Context, filter ChequeBookListFilter) ([]ChequeBook, error) {
-	where, args := chequeBookListWhere(filter, tenancy.MustOrg(ctx))
-	queryArgs := append(append([]any{}, args...), filter.PageSize, filter.Offset)
-	rows, err := s.db.QueryContext(ctx, chequeBookSelect+where+` ORDER BY cb.received_on DESC, cb.created_at DESC, cb.id DESC`+fmt.Sprintf(` LIMIT $%d OFFSET $%d`, len(args)+1, len(args)+2), queryArgs...)
+	restrictSites, allowedSitesCSV := siteScopeQueryArgs(filter.SiteScope)
+	rows, err := s.queries.ListChequeBooks(ctx, sqlcgen.ListChequeBooksParams{
+		OrgID:           tenancy.MustOrg(ctx),
+		MoneyAccountID:  nullUUIDFromPtr(filter.MoneyAccountID),
+		Status:          chequeBookStatusParam(filter.Status),
+		RestrictSites:   restrictSites,
+		AllowedSitesCsv: allowedSitesCSV,
+		PageSize:        int32(filter.PageSize),
+		PageOffset:      int32(filter.Offset),
+	})
 	if err != nil {
 		return nil, err
 	}
-	defer func() { _ = rows.Close() }()
 
-	items := make([]ChequeBook, 0)
-	for rows.Next() {
-		book, err := scanChequeBook(rows)
+	items := make([]ChequeBook, 0, len(rows))
+	for _, row := range rows {
+		// The list row has the same columns as GetChequeBookDetailRow, so it
+		// maps through the same conversion as the single-book read.
+		book, err := chequeBookFromDetail(sqlcgen.GetChequeBookDetailRow(row))
 		if err != nil {
 			return nil, err
 		}
 		items = append(items, book)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
 	}
 	return items, nil
 }
