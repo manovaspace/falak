@@ -464,11 +464,11 @@ func (s *PostgresStore) UpdateEntry(ctx context.Context, update EntryUpdate) err
 	if err != nil {
 		return mapRecorderError(err)
 	}
-	var paidMinor string
-	if err := tx.QueryRowContext(ctx, `SELECT COALESCE(SUM(pa.amount_minor_units),0)::text
-		FROM expenses.payment_allocations pa
-		JOIN expenses.payments p ON p.org_id=pa.org_id AND p.id=pa.payment_id
-		WHERE pa.org_id=$1 AND pa.entry_id=$2 AND p.voided_at IS NULL`, orgID, update.ID).Scan(&paidMinor); err != nil {
+	paidMinor, err := sqlcgen.New(tx).SumEntryAllocatedMinor(ctx, sqlcgen.SumEntryAllocatedMinorParams{
+		OrgID:   orgID,
+		EntryID: update.ID,
+	})
+	if err != nil {
 		return err
 	}
 	if err := checkTotalCoversPaid(update.AmountMinorUnits, paidMinor); err != nil {
@@ -630,13 +630,12 @@ func (s *PostgresStore) VoidEntry(ctx context.Context, input VoidExpenseInput) e
 
 func (s *PostgresStore) ListAccountMovements(ctx context.Context, accountID uuid.UUID) (int64, []AccountMovement, error) {
 	orgID := tenancy.MustOrg(ctx)
-	var exists int
-	err := s.db.QueryRowContext(ctx, `SELECT 1 FROM expenses.accounts WHERE org_id=$1 AND id=$2`, orgID, accountID).Scan(&exists)
-	if errors.Is(err, sql.ErrNoRows) {
-		return 0, nil, ErrMoneyAccountNotFound
-	}
+	exists, err := s.queries.MoneyAccountExists(ctx, sqlcgen.MoneyAccountExistsParams{OrgID: orgID, ID: accountID})
 	if err != nil {
 		return 0, nil, err
+	}
+	if !exists {
+		return 0, nil, ErrMoneyAccountNotFound
 	}
 	byID, err := s.ListAccountsMovements(ctx, []uuid.UUID{accountID})
 	if err != nil {
@@ -911,23 +910,21 @@ func (s *PostgresStore) allocatedEntryAccess(ctx context.Context, orgID uuid.UUI
 	if len(entryIDs) == 0 {
 		return out, nil
 	}
-	rows, err := s.db.QueryContext(ctx, `SELECT id, site_id, uploader_subject FROM expenses.expenses WHERE org_id=$1 AND id = ANY($2::uuid[])`, orgID, entryIDs)
+	csvIDs := make([]string, 0, len(entryIDs))
+	for _, id := range entryIDs {
+		csvIDs = append(csvIDs, id.String())
+	}
+	rows, err := s.queries.ListEntryAccessByIDs(ctx, sqlcgen.ListEntryAccessByIDsParams{
+		OrgID:       orgID,
+		EntryIdsCsv: strings.Join(csvIDs, ","),
+	})
 	if err != nil {
 		return nil, err
 	}
-	defer func() { _ = rows.Close() }()
-	for rows.Next() {
-		var (
-			id     uuid.UUID
-			siteID uuid.NullUUID
-			owner  string
-		)
-		if err := rows.Scan(&id, &siteID, &owner); err != nil {
-			return nil, err
-		}
-		out[id] = allocatedEntryRef{SiteID: nullUUIDPtr(siteID), OwnerSubject: owner}
+	for _, row := range rows {
+		out[row.ID] = allocatedEntryRef{SiteID: nullUUIDPtr(row.SiteID), OwnerSubject: row.UploaderSubject}
 	}
-	return out, rows.Err()
+	return out, nil
 }
 
 func nullUUIDPtr(v uuid.NullUUID) *uuid.UUID {
@@ -936,6 +933,14 @@ func nullUUIDPtr(v uuid.NullUUID) *uuid.UUID {
 	}
 	u := v.UUID
 	return &u
+}
+
+// counterpartyNullUUID maps the counterparty argument (nil or uuid.UUID) to a nullable UUID.
+func counterpartyNullUUID(arg any) uuid.NullUUID {
+	if id, ok := arg.(uuid.UUID); ok {
+		return uuid.NullUUID{UUID: id, Valid: true}
+	}
+	return uuid.NullUUID{}
 }
 
 func loadEntryStateTx(ctx context.Context, tx *sql.Tx, orgID, entryID uuid.UUID) (Entry, error) {
@@ -1257,20 +1262,25 @@ func (s *PostgresStore) insertImmediateEntryPaymentTx(
 	if reqHash == "" {
 		reqHash = financePaymentRequestHashWithCheque(direction, effectiveAccountID.String(), in.AmountMinorUnits, in.Method, "", "", entryID.String()+":"+in.AmountMinorUnits, derefUUIDString(in.ChequeID))
 	}
-	_, err := tx.ExecContext(ctx, `INSERT INTO expenses.payments(
-		id, org_id, direction, money_account_id, cheque_id, counterparty_party_id, site_id,
-		entered_amount, amount_minor_units, paid_at, method, reference, note,
-		recorded_by_subject, idempotency_key, request_hash
-	) VALUES (
-		$1, $2, $3, $4, $5, $6, $7,
-		$8, $9, $10, $11, $12, $13,
-		$14, $15, $16
-	)`,
-		paymentID, orgID, direction, effectiveAccountID, optionalUUIDArg(in.ChequeID), counterpartyArg, optionalUUIDArg(effectiveSiteID),
-		in.EnteredAmount, in.AmountMinorUnits, in.PaidAt.UTC(), in.Method,
-		nullString(in.Reference), nullString(in.Note),
-		in.ActorSubject, idemKey, reqHash,
-	)
+	queries := sqlcgen.New(tx)
+	err := queries.InsertEntryPayment(ctx, sqlcgen.InsertEntryPaymentParams{
+		ID:                  paymentID,
+		OrgID:               orgID,
+		Direction:           direction,
+		MoneyAccountID:      uuid.NullUUID{UUID: effectiveAccountID, Valid: true},
+		ChequeID:            nullUUIDFromPtr(in.ChequeID),
+		CounterpartyPartyID: counterpartyNullUUID(counterpartyArg),
+		SiteID:              nullUUIDFromPtr(effectiveSiteID),
+		EnteredAmount:       in.EnteredAmount,
+		AmountMinorUnits:    in.AmountMinorUnits,
+		PaidAt:              in.PaidAt.UTC(),
+		Method:              in.Method,
+		Reference:           nullString(in.Reference),
+		Note:                nullString(in.Note),
+		RecordedBySubject:   in.ActorSubject,
+		IdempotencyKey:      nullString(&idemKey),
+		RequestHash:         nullString(&reqHash),
+	})
 	if err != nil {
 		if isChequePaymentUniqueViolation(err) {
 			return ErrChequeAlreadyLinkedToPayment
@@ -1280,11 +1290,14 @@ func (s *PostgresStore) insertImmediateEntryPaymentTx(
 		}
 		return err
 	}
-	if _, err := tx.ExecContext(ctx, `INSERT INTO expenses.payment_allocations(
-		id, org_id, payment_id, entry_id, amount_minor_units, recorded_by_subject
-	) VALUES ($1, $2, $3, $4, $5, $6)`,
-		uuid.New(), orgID, paymentID, entryID, in.AmountMinorUnits, in.ActorSubject,
-	); err != nil {
+	if err := queries.InsertEntryPaymentAllocation(ctx, sqlcgen.InsertEntryPaymentAllocationParams{
+		ID:                uuid.New(),
+		OrgID:             orgID,
+		PaymentID:         paymentID,
+		EntryID:           entryID,
+		AmountMinorUnits:  in.AmountMinorUnits,
+		RecordedBySubject: in.ActorSubject,
+	}); err != nil {
 		return err
 	}
 	if _, err := s.snapshotRecordValuationsTx(ctx, tx, orgID, "payment", paymentID, in.AmountMinorUnits, in.PaidAt.UTC(), 1); err != nil {
