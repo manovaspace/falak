@@ -259,3 +259,15 @@ func TestPayslipPaymentVoidRefusesAPayslipThatIsNotPaid(t *testing.T) {
 		t.Fatalf("reversal of a draft = %d %s", status, body)
 	}
 }
+
+func (f *fakePayslips) SetAdvanceSettlement(context.Context, uuid.UUID, int64, int64, string) (Payslip, error) {
+	return Payslip{}, nil
+}
+
+func (f *fakePayslips) AdvanceSettlementMinor(context.Context, uuid.UUID) (int64, error) {
+	return 0, nil
+}
+
+func (f *fakePayslips) RecordAdvance(context.Context, NewAdvance, string) (AdvanceResult, error) {
+	return AdvanceResult{}, nil
+}

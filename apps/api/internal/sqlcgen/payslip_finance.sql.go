@@ -51,6 +51,27 @@ func (q *Queries) CountPeopleSourceEntries(ctx context.Context, arg CountPeopleS
 	return count, err
 }
 
+const getActiveAdvanceCategoryID = `-- name: GetActiveAdvanceCategoryID :one
+SELECT id
+FROM expenses.expense_categories
+WHERE org_id = $1
+  AND slug = $2
+  AND nature = 'financing'
+  AND is_active = true
+`
+
+type GetActiveAdvanceCategoryIDParams struct {
+	OrgID uuid.UUID
+	Slug  string
+}
+
+func (q *Queries) GetActiveAdvanceCategoryID(ctx context.Context, arg GetActiveAdvanceCategoryIDParams) (uuid.UUID, error) {
+	row := q.db.QueryRowContext(ctx, getActiveAdvanceCategoryID, arg.OrgID, arg.Slug)
+	var id uuid.UUID
+	err := row.Scan(&id)
+	return id, err
+}
+
 const getActiveSalaryCategoryID = `-- name: GetActiveSalaryCategoryID :one
 SELECT id
 FROM expenses.expense_categories
@@ -94,4 +115,48 @@ func (q *Queries) GetPostedPayslipEntryID(ctx context.Context, arg GetPostedPays
 	var id uuid.UUID
 	err := row.Scan(&id)
 	return id, err
+}
+
+const lockPartyAdvanceBalance = `-- name: LockPartyAdvanceBalance :exec
+SELECT pg_advisory_xact_lock(hashtextextended($1::text, 0))
+`
+
+func (q *Queries) LockPartyAdvanceBalance(ctx context.Context, lockKey string) error {
+	_, err := q.db.ExecContext(ctx, lockPartyAdvanceBalance, lockKey)
+	return err
+}
+
+const sumPartyFinancingOwedMinor = `-- name: SumPartyFinancingOwedMinor :one
+SELECT COALESCE(SUM(CASE WHEN e.type = 'out' THEN pa.amount_minor_units ELSE -pa.amount_minor_units END), 0)::bigint AS owed_minor
+FROM expenses.payment_allocations pa
+JOIN expenses.expenses e ON e.org_id = pa.org_id AND e.id = pa.entry_id
+JOIN expenses.expense_categories c ON c.org_id = e.org_id AND c.id = e.category_id
+JOIN expenses.payments p ON p.org_id = pa.org_id AND p.id = pa.payment_id
+LEFT JOIN expenses.accounts pma ON pma.org_id = p.org_id AND pma.id = p.money_account_id
+WHERE e.org_id = $1
+  AND e.record_status = 'posted'
+  AND e.type IN ('in', 'out')
+  AND c.nature = 'financing'
+  AND COALESCE(e.person_party_id, e.counterparty_party_id) = $2
+  AND p.voided_at IS NULL
+  AND NOT (
+    pma.id IS NOT NULL
+    AND pma.kind = 'personal'
+    AND pma.holder_party_id = COALESCE(e.person_party_id, e.counterparty_party_id)
+  )
+`
+
+type SumPartyFinancingOwedMinorParams struct {
+	OrgID         uuid.UUID
+	PersonPartyID uuid.NullUUID
+}
+
+// What the party owes the business on its current account through financing entries:
+// payments out allocated to financing out entries, less payments in allocated to financing in
+// entries. Mirrors the financing rows of ListCurrentAccountEntryMovements.
+func (q *Queries) SumPartyFinancingOwedMinor(ctx context.Context, arg SumPartyFinancingOwedMinorParams) (int64, error) {
+	row := q.db.QueryRowContext(ctx, sumPartyFinancingOwedMinor, arg.OrgID, arg.PersonPartyID)
+	var owed_minor int64
+	err := row.Scan(&owed_minor)
+	return owed_minor, err
 }

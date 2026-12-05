@@ -294,7 +294,16 @@ func (h Handler) payPayslip(c fiber.Ctx) error {
 	if err != nil {
 		return payslipError(c, err)
 	}
-	if err := h.PaymentGate.CheckPayslipPayment(c, accountID, current.NetMinor, request.Method); err != nil {
+	settled, err := h.Payslips.AdvanceSettlementMinor(c.Context(), id)
+	if err != nil {
+		return payslipError(c, err)
+	}
+	// The cash paid is the net pay less the advance settlement the payslip carries.
+	cashMinor := current.NetMinor - settled
+	if settled > 0 && cashMinor <= 0 {
+		return payslipError(c, ErrPayslipNetNotPayable)
+	}
+	if err := h.PaymentGate.CheckPayslipPayment(c, accountID, cashMinor, request.Method); err != nil {
 		return err
 	}
 	item, err := h.Payslips.PayPayslip(c.Context(), id, request.Version, accountID, request.Method, identity.Subject(c))
@@ -413,6 +422,14 @@ func payslipError(c fiber.Ctx, err error) error {
 		return apierr.New(fiber.StatusServiceUnavailable, apierr.ServiceUnavailable, "finance is unavailable for payslips")
 	case errors.Is(err, ErrPayslipPeriod):
 		return apierr.New(fiber.StatusBadRequest, apierr.InvalidQuery, "period must be YYYY-MM")
+	case errors.Is(err, ErrAdvanceAmountInvalid), errors.Is(err, ErrAdvanceSettlementInvalid):
+		return apierr.New(fiber.StatusBadRequest, apierr.InvalidAmount, err.Error())
+	case errors.Is(err, ErrAdvanceNotStaff):
+		return apierr.New(fiber.StatusBadRequest, apierr.InvalidPeopleRecord, "the advance party is not a staff member")
+	case errors.Is(err, ErrAdvanceCategoryMissing):
+		return apierr.New(fiber.StatusConflict, apierr.Conflict, "the organization has no active staff advance category with nature financing")
+	case errors.Is(err, ErrAdvanceSettlementExceedsOpen):
+		return apierr.New(fiber.StatusConflict, apierr.Conflict, "the settlement is more than the party owes on its current account")
 	case errors.Is(err, ErrWorkPayBlocked):
 		return apierr.New(fiber.StatusConflict, apierr.Conflict, "the work logs of this period cannot be priced: check each hourly or daily engagement's rate and dates")
 	case errors.Is(err, ErrInvalidDocument):

@@ -27,6 +27,10 @@ type PayslipPersister interface {
 	PayPayslip(ctx context.Context, id uuid.UUID, expected int64, accountID uuid.UUID, method, actor string) (Payslip, error)
 	VoidPayslip(ctx context.Context, id uuid.UUID, expected int64, reason, actor string) (Payslip, error)
 	VoidPayslipPayment(ctx context.Context, id uuid.UUID, expected int64, reason, actor string) (Payslip, error)
+	// Staff advances (#546): the settlement a draft carries, its pay, and the advance itself.
+	SetAdvanceSettlement(ctx context.Context, id uuid.UUID, expected int64, amountMinor int64, actor string) (Payslip, error)
+	AdvanceSettlementMinor(ctx context.Context, id uuid.UUID) (int64, error)
+	RecordAdvance(ctx context.Context, in NewAdvance, actor string) (AdvanceResult, error)
 }
 
 // GenerateResult says what one generation did for a period. Only Created and
@@ -403,9 +407,11 @@ func (s *Store) ApprovePayslip(ctx context.Context, id uuid.UUID, expected int64
 
 // PayPayslip settles an approved payslip's net pay: a payment from the money
 // account against the payslip's entry, and the status change to paid, in one
-// transaction. The payment's idempotency key is derived from the payslip, so the
-// database holds one payment per payslip. The caller checks the account and
-// amount permissions before calling.
+// transaction. An advance settlement the payslip carries is not paid in cash: the
+// cash payment is the net pay less the settlement, and the settlement posts its
+// repayment in the same transaction. The payment's idempotency key is derived from
+// the payslip, so the database holds one payment per payslip. The caller checks the
+// account and amount permissions before calling (on the cash amount).
 func (s *Store) PayPayslip(ctx context.Context, id uuid.UUID, expected int64, accountID uuid.UUID, method, actor string) (Payslip, error) {
 	ledger, err := s.financeLedger()
 	if err != nil {
@@ -416,6 +422,14 @@ func (s *Store) PayPayslip(ctx context.Context, id uuid.UUID, expected int64, ac
 			return payslipChange{}, ErrPayslipNotApproved
 		}
 		if current.NetMinor <= 0 {
+			return payslipChange{}, ErrPayslipNetNotPayable
+		}
+		settled, _, err := advanceSettlementTx(ctx, queries, org, current.ID)
+		if err != nil {
+			return payslipChange{}, err
+		}
+		cashMinor := current.NetMinor - settled
+		if cashMinor <= 0 {
 			return payslipChange{}, ErrPayslipNetNotPayable
 		}
 		paidAt := time.Now().UTC()
@@ -429,12 +443,12 @@ func (s *Store) PayPayslip(ctx context.Context, id uuid.UUID, expected int64, ac
 			next:   next,
 			details: map[string]any{
 				"money_account_id":   accountID.String(),
-				"amount_minor_units": formatMinor(current.NetMinor),
+				"amount_minor_units": formatMinor(cashMinor),
 			},
 			write: func(tx *sql.Tx) error {
 				paymentID, err := ledger.PayEntry(ctx, tx, PayslipPaymentPost{
 					PayslipID: current.ID, EntryID: entryID, PartyID: current.PartyID, MoneyAccountID: accountID,
-					AmountMinor: current.NetMinor, Method: method, PaidAt: paidAt, Actor: actor,
+					AmountMinor: cashMinor, Method: method, PaidAt: paidAt, Actor: actor,
 				})
 				if err != nil {
 					return err
@@ -451,10 +465,54 @@ func (s *Store) PayPayslip(ctx context.Context, id uuid.UUID, expected int64, ac
 				if affected != 1 {
 					return ErrPayslipNotApproved
 				}
+				if settled > 0 {
+					if err := s.settleAdvanceTx(ctx, tx, queries, org, current, entryID, settled, paidAt, actor); err != nil {
+						return err
+					}
+				}
 				return nil
 			},
 		}, nil
 	})
+}
+
+// settleAdvanceTx posts a payslip's advance settlement and records its rows on the
+// settlement, inside the pay transaction. The open balance is read under lock again,
+// because another payslip may have settled the same advance since the draft was saved.
+func (s *Store) settleAdvanceTx(ctx context.Context, tx *sql.Tx, queries *sqlcgen.Queries, org uuid.UUID,
+	current Payslip, salaryEntryID uuid.UUID, settled int64, paidAt time.Time, actor string,
+) error {
+	advances, err := s.advanceLedger()
+	if err != nil {
+		return err
+	}
+	owed, err := advances.OpenAdvance(ctx, tx, current.PartyID)
+	if err != nil {
+		return err
+	}
+	if settled > owed {
+		return ErrAdvanceSettlementExceedsOpen
+	}
+	rec, err := advances.SettleAdvance(ctx, tx, AdvanceSettlementPost{
+		PartyID: current.PartyID, SalaryEntryID: salaryEntryID, Period: current.Period,
+		AmountMinor: settled, PaidAt: paidAt, Actor: actor,
+	})
+	if err != nil {
+		return err
+	}
+	affected, err := queries.SetAdvanceSettlementPosted(ctx, sqlcgen.SetAdvanceSettlementPostedParams{
+		OrgID: org, PayslipID: current.ID,
+		RepaymentEntryID:   uuid.NullUUID{UUID: rec.RepaymentEntryID, Valid: true},
+		RepaymentPaymentID: uuid.NullUUID{UUID: rec.RepaymentPaymentID, Valid: true},
+		OffsetPaymentID:    uuid.NullUUID{UUID: rec.OffsetPaymentID, Valid: true},
+	})
+	if err != nil {
+		return err
+	}
+	if affected != 1 {
+		return ErrAdvanceSettlementInvalid
+	}
+	return nil
 }
 
 // VoidPayslip voids a draft or approved payslip with a reason. Paid and void
@@ -530,6 +588,24 @@ func (s *Store) VoidPayslipPayment(ctx context.Context, id uuid.UUID, expected i
 			write: func(tx *sql.Tx) error {
 				if err := ledger.VoidPayment(ctx, tx, paymentID, actor, reason); err != nil {
 					return err
+				}
+				// The advance settlement the payment reversal takes back: its repayment and
+				// offset rows are voided with the payment, and the settlement waits for a new pay.
+				_, posted, err := advanceSettlementTx(ctx, queries, org, current.ID)
+				if err != nil {
+					return err
+				}
+				if posted != nil {
+					advances, err := s.advanceLedger()
+					if err != nil {
+						return err
+					}
+					if err := advances.VoidAdvanceSettlement(ctx, tx, *posted, actor, reason); err != nil {
+						return err
+					}
+					if _, err := queries.ClearAdvanceSettlementPosted(ctx, sqlcgen.ClearAdvanceSettlementPostedParams{OrgID: org, PayslipID: current.ID}); err != nil {
+						return err
+					}
 				}
 				affected, err := queries.ClearPayslipPayment(ctx, sqlcgen.ClearPayslipPaymentParams{OrgID: org, ID: current.ID})
 				if err != nil {

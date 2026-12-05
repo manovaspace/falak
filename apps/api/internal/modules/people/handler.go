@@ -72,6 +72,7 @@ func (h Handler) RegisterRoutes(api fiber.Router) {
 	api.Post("/people/payslips/:id/void", h.Auth.Middleware(identity.PermPeopleManage), h.voidPayslip)
 	api.Post("/people/payslips/:id/payment/void", h.Auth.Middleware(identity.PermPeopleManage), h.voidPayslipPayment)
 	h.registerWorkLogRoutes(api)
+	h.registerAdvanceRoutes(api)
 }
 
 func (h Handler) get(c fiber.Ctx) error {
