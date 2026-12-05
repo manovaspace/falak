@@ -223,13 +223,16 @@ func isPayrollSourceModule(module string) bool {
 	return strings.EqualFold(strings.TrimSpace(module), "people")
 }
 
-// entrySourceArgs returns the four source columns for an insert; nil columns
+// entrySourceParams returns the four source columns for an insert; NULL columns
 // when the entry is not derived from another module.
-func entrySourceArgs(src *EntrySource) (any, any, any, any) {
+func entrySourceParams(src *EntrySource) (sql.NullString, sql.NullString, uuid.NullUUID, sql.NullInt32) {
 	if src == nil {
-		return nil, nil, nil, nil
+		return sql.NullString{}, sql.NullString{}, uuid.NullUUID{}, sql.NullInt32{}
 	}
-	return src.Module, src.Type, src.ID, src.Version
+	return sql.NullString{String: src.Module, Valid: true},
+		sql.NullString{String: src.Type, Valid: true},
+		uuid.NullUUID{UUID: src.ID, Valid: true},
+		sql.NullInt32{Int32: int32(src.Version), Valid: true}
 }
 
 // payslipPeriodBounds returns the first and last day of a YYYY-MM period.
