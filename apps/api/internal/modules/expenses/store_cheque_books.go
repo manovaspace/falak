@@ -11,6 +11,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/manovaspace/falak/apps/api/internal/platform/database"
+	"github.com/manovaspace/falak/apps/api/internal/sqlcgen"
 	"github.com/manovaspace/orbit-auth/tenancy"
 )
 
@@ -71,7 +72,6 @@ func (s *PostgresStore) CreateChequeBook(ctx context.Context, input ChequeBookCr
 	if receivedOn.IsZero() {
 		receivedOn = time.Now().UTC()
 	}
-	receivedOnStr := receivedOn.Format("2006-01-02")
 	now := time.Now().UTC()
 	actor := normalizeAuditActor(input.ActorSubject)
 
@@ -81,104 +81,89 @@ func (s *PostgresStore) CreateChequeBook(ctx context.Context, input ChequeBookCr
 	}
 	defer func() { _ = tx.Rollback() }()
 
-	var (
-		isActive    bool
-		currency    string
-		accBankCode sql.NullString
-	)
-	err = tx.QueryRowContext(ctx,
-		`SELECT is_active, currency, bank_code FROM expenses.accounts WHERE org_id=$1 AND id=$2`,
-		orgID, input.MoneyAccountID,
-	).Scan(&isActive, &currency, &accBankCode)
+	q := sqlcgen.New(tx)
+	account, err := q.GetChequeBookMoneyAccountForCreate(ctx, sqlcgen.GetChequeBookMoneyAccountForCreateParams{
+		OrgID: orgID,
+		ID:    input.MoneyAccountID,
+	})
 	if errors.Is(err, sql.ErrNoRows) {
 		return ChequeBook{}, ErrMoneyAccountNotFound
 	}
 	if err != nil {
 		return ChequeBook{}, err
 	}
-	if !isActive {
+	if !account.IsActive {
 		return ChequeBook{}, ErrMoneyAccountInactive
 	}
 
 	bankCode := strings.TrimSpace(input.BankCode)
-	if bankCode == "" && accBankCode.Valid {
-		bankCode = strings.TrimSpace(accBankCode.String)
+	if bankCode == "" && account.BankCode.Valid {
+		bankCode = strings.TrimSpace(account.BankCode.String)
 	}
 	if bankCode == "" {
 		return ChequeBook{}, ErrChequeBookBankCodeRequired
 	}
 
 	lockKey := orgID.String() + "|" + strings.ToLower(bankCode) + "|" + strings.ToLower(series)
-	if _, err := tx.ExecContext(ctx, `SELECT pg_advisory_xact_lock(hashtextextended($1, 0))`, lockKey); err != nil {
+	if err := q.LockChequeBookSerialScope(ctx, lockKey); err != nil {
 		return ChequeBook{}, err
 	}
 
-	var overlaps bool
-	if err := tx.QueryRowContext(ctx, `SELECT EXISTS(
-		SELECT 1 FROM expenses.cheque_books
-		WHERE org_id = $1
-		  AND lower(btrim(bank_code)) = lower(btrim($2))
-		  AND lower(btrim(series)) = lower(btrim($3))
-		  AND first_serial <= $4
-		  AND (first_serial + leaf_count - 1) >= $5
-	)`, orgID, bankCode, series, lastSerial, input.FirstSerial).Scan(&overlaps); err != nil {
+	overlaps, err := q.ChequeBookSerialOverlaps(ctx, sqlcgen.ChequeBookSerialOverlapsParams{
+		OrgID:       orgID,
+		BankCode:    bankCode,
+		Series:      series,
+		LastSerial:  lastSerial,
+		FirstSerial: input.FirstSerial,
+	})
+	if err != nil {
 		return ChequeBook{}, err
 	}
 	if overlaps {
 		return ChequeBook{}, ErrChequeBookSerialOverlap
 	}
 
-	if _, err := tx.ExecContext(ctx, `INSERT INTO expenses.cheque_books (
-		id, org_id, money_account_id, bank_code, series, first_serial, leaf_count,
-		received_on, status, status_at, note, created_by_subject
-	) VALUES (
-		$1, $2, $3, $4, $5, $6, $7,
-		$8::date, $9, $10, $11, $12
-	)`,
-		bookID, orgID, input.MoneyAccountID, bankCode, series, input.FirstSerial, input.LeafCount,
-		receivedOnStr, string(ChequeBookStatusActive), now, nullableText(input.Note), actor,
-	); err != nil {
+	if err := q.InsertChequeBook(ctx, sqlcgen.InsertChequeBookParams{
+		ID:               bookID,
+		OrgID:            orgID,
+		MoneyAccountID:   input.MoneyAccountID,
+		BankCode:         bankCode,
+		Series:           series,
+		FirstSerial:      input.FirstSerial,
+		LeafCount:        int32(input.LeafCount),
+		ReceivedOn:       receivedOn,
+		Status:           string(ChequeBookStatusActive),
+		StatusAt:         now,
+		Note:             nullableText(input.Note),
+		CreatedBySubject: actor,
+	}); err != nil {
 		return ChequeBook{}, err
 	}
-
-	chequeStmt, err := tx.PrepareContext(ctx, `INSERT INTO expenses.cheques (
-		id, org_id, direction, purpose, sayad_id, serial, bank_code, branch,
-		cheque_book_id, money_account_id, drawer_party_id, payee_party_id,
-		amount_minor_units, currency, issue_date, due_date,
-		status, status_at, replaces_cheque_id, note, extras, created_by_subject
-	) VALUES (
-		$1, $2, 'issued', 'payment', NULL, $3, $4, $5,
-		$6, $7, NULL, NULL,
-		0, $8, $9::date, $9::date,
-		'drafted', $10, NULL, NULL, '{}'::jsonb, $11
-	)`)
-	if err != nil {
-		return ChequeBook{}, err
-	}
-	defer func() { _ = chequeStmt.Close() }()
-
-	eventStmt, err := tx.PrepareContext(ctx, `INSERT INTO expenses.cheque_events (
-		org_id, cheque_id, kind, occurred_at, actor_subject, from_status, to_status,
-		party_id, money_account_id, amount_minor_units, note
-	) VALUES ($1, $2, 'created', $3, $4, NULL, 'drafted', NULL, $5, NULL, NULL)`)
-	if err != nil {
-		return ChequeBook{}, err
-	}
-	defer func() { _ = eventStmt.Close() }()
 
 	for _, serial := range serials {
 		leafID := uuid.New()
-		if _, err := chequeStmt.ExecContext(ctx,
-			leafID, orgID, serial, bankCode, nullableText(input.Branch),
-			bookID, input.MoneyAccountID,
-			currency, receivedOnStr,
-			now, actor,
-		); err != nil {
+		if err := q.InsertChequeBookLeaf(ctx, sqlcgen.InsertChequeBookLeafParams{
+			ID:               leafID,
+			OrgID:            orgID,
+			Serial:           serial,
+			BankCode:         bankCode,
+			Branch:           nullableText(input.Branch),
+			ChequeBookID:     uuid.NullUUID{UUID: bookID, Valid: true},
+			MoneyAccountID:   uuid.NullUUID{UUID: input.MoneyAccountID, Valid: true},
+			Currency:         account.Currency,
+			IssueDate:        receivedOn,
+			StatusAt:         now,
+			CreatedBySubject: actor,
+		}); err != nil {
 			return ChequeBook{}, err
 		}
-		if _, err := eventStmt.ExecContext(ctx,
-			orgID, leafID, now, actor, input.MoneyAccountID,
-		); err != nil {
+		if err := q.InsertChequeBookLeafCreatedEvent(ctx, sqlcgen.InsertChequeBookLeafCreatedEventParams{
+			OrgID:          orgID,
+			ChequeID:       leafID,
+			OccurredAt:     now,
+			ActorSubject:   actor,
+			MoneyAccountID: uuid.NullUUID{UUID: input.MoneyAccountID, Valid: true},
+		}); err != nil {
 			return ChequeBook{}, err
 		}
 	}
@@ -218,11 +203,14 @@ func (s *PostgresStore) listChequeBookLeaves(ctx context.Context, orgID, bookID 
 
 func (s *PostgresStore) GetChequeBook(ctx context.Context, id uuid.UUID) (ChequeBook, error) {
 	orgID := tenancy.MustOrg(ctx)
-	row := s.db.QueryRowContext(ctx, chequeBookSelect+` WHERE cb.org_id=$1 AND cb.id=$2`, orgID, id)
-	book, err := scanChequeBook(row)
+	row, err := s.queries.GetChequeBookDetail(ctx, sqlcgen.GetChequeBookDetailParams{OrgID: orgID, ID: id})
 	if errors.Is(err, sql.ErrNoRows) {
 		return ChequeBook{}, ErrChequeBookNotFound
 	}
+	if err != nil {
+		return ChequeBook{}, err
+	}
+	book, err := chequeBookFromDetail(row)
 	if err != nil {
 		return ChequeBook{}, err
 	}
@@ -232,6 +220,40 @@ func (s *PostgresStore) GetChequeBook(ctx context.Context, id uuid.UUID) (Cheque
 	}
 	book.Leaves = leaves
 	return book, nil
+}
+
+// chequeBookFromDetail maps the sqlc detail row to ChequeBook. The account
+// label is decoded through sql.NullString because sqlc types the CASE
+// expression as interface{}.
+func chequeBookFromDetail(row sqlcgen.GetChequeBookDetailRow) (ChequeBook, error) {
+	var accountLabel sql.NullString
+	if err := accountLabel.Scan(row.MoneyAccountLabel); err != nil {
+		return ChequeBook{}, err
+	}
+	var siteID *string
+	if row.SiteID.Valid {
+		value := row.SiteID.UUID.String()
+		siteID = &value
+	}
+	return ChequeBook{
+		ID:                row.ID,
+		MoneyAccountID:    row.MoneyAccountID,
+		MoneyAccountLabel: nullStrPtr(accountLabel),
+		SiteID:            siteID,
+		BankCode:          row.BankCode,
+		Series:            row.Series,
+		FirstSerial:       row.FirstSerial,
+		LastSerial:        row.LastSerial,
+		LeafCount:         int(row.LeafCount),
+		ReceivedOn:        normalizePostgresDate(row.ReceivedOn),
+		Status:            ChequeBookStatus(row.Status),
+		StatusAt:          row.StatusAt.UTC(),
+		Note:              nullStrPtr(row.Note),
+		Version:           int(row.Version),
+		CreatedBySubject:  row.CreatedBySubject,
+		CreatedAt:         row.CreatedAt.UTC(),
+		UpdatedAt:         row.UpdatedAt.UTC(),
+	}, nil
 }
 
 func chequeBookListWhere(filter ChequeBookListFilter, orgID uuid.UUID) (string, []any) {
@@ -299,42 +321,34 @@ func (s *PostgresStore) TransitionChequeBookStatus(ctx context.Context, input Ch
 	}
 	defer func() { _ = tx.Rollback() }()
 
-	var (
-		currentStatus string
-		version       int
-		existingNote  sql.NullString
-	)
-	err = tx.QueryRowContext(ctx, `SELECT status, version, note FROM expenses.cheque_books WHERE org_id=$1 AND id=$2 FOR UPDATE`, orgID, input.BookID).
-		Scan(&currentStatus, &version, &existingNote)
+	q := sqlcgen.New(tx)
+	locked, err := q.LockChequeBookForTransition(ctx, sqlcgen.LockChequeBookForTransitionParams{OrgID: orgID, ID: input.BookID})
 	if errors.Is(err, sql.ErrNoRows) {
 		return ChequeBook{}, ErrChequeBookNotFound
 	}
 	if err != nil {
 		return ChequeBook{}, err
 	}
-	if input.ExpectedVersion != nil && *input.ExpectedVersion != version {
+	if input.ExpectedVersion != nil && *input.ExpectedVersion != int(locked.Version) {
 		return ChequeBook{}, ErrChequeBookVersionConflict
 	}
 
-	nextStatus, err := ApplyChequeBookTransition(ChequeBookStatus(currentStatus), input.ToStatus)
+	nextStatus, err := ApplyChequeBookTransition(ChequeBookStatus(locked.Status), input.ToStatus)
 	if err != nil {
 		return ChequeBook{}, err
 	}
 
-	effectiveNote := nullStrPtr(existingNote)
+	effectiveNote := nullStrPtr(locked.Note)
 	if input.Note != nil {
 		effectiveNote = input.Note
 	}
 
-	if _, err := tx.ExecContext(ctx, `UPDATE expenses.cheque_books
-		SET status = $3,
-			status_at = now(),
-			note = $4,
-			version = version + 1,
-			updated_at = now()
-		WHERE org_id = $1 AND id = $2`,
-		orgID, input.BookID, string(nextStatus), nullableText(effectiveNote),
-	); err != nil {
+	if err := q.UpdateChequeBookStatus(ctx, sqlcgen.UpdateChequeBookStatusParams{
+		OrgID:  orgID,
+		ID:     input.BookID,
+		Status: string(nextStatus),
+		Note:   nullableText(effectiveNote),
+	}); err != nil {
 		return ChequeBook{}, err
 	}
 
