@@ -12,6 +12,23 @@ import (
 	"github.com/google/uuid"
 )
 
+const countPostedExpensesThisMonthUTC = `-- name: CountPostedExpensesThisMonthUTC :one
+
+SELECT COUNT(*)
+FROM expenses.expenses
+WHERE org_id = $1
+  AND record_status = 'posted'
+  AND COALESCE(posted_at, created_at) >= date_trunc('month', now() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC'
+`
+
+// Plan-limit usage counters (meter: expenses_per_month, storage_bytes).
+func (q *Queries) CountPostedExpensesThisMonthUTC(ctx context.Context, orgID uuid.UUID) (int64, error) {
+	row := q.db.QueryRowContext(ctx, countPostedExpensesThisMonthUTC, orgID)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const deleteOrgLimitOverrides = `-- name: DeleteOrgLimitOverrides :exec
 DELETE FROM entitlements.org_limit_overrides
 WHERE org_id = $1
@@ -42,6 +59,19 @@ func (q *Queries) GetOrgLimitOverrides(ctx context.Context, orgID uuid.UUID) (En
 		&i.UpdatedAt,
 	)
 	return i, err
+}
+
+const sumAttachmentBytes = `-- name: SumAttachmentBytes :one
+SELECT COALESCE(SUM(size_bytes), 0)::bigint
+FROM expenses.attachments
+WHERE org_id = $1
+`
+
+func (q *Queries) SumAttachmentBytes(ctx context.Context, orgID uuid.UUID) (int64, error) {
+	row := q.db.QueryRowContext(ctx, sumAttachmentBytes, orgID)
+	var column_1 int64
+	err := row.Scan(&column_1)
+	return column_1, err
 }
 
 const upsertOrgLimitOverrides = `-- name: UpsertOrgLimitOverrides :one
