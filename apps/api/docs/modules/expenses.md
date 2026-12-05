@@ -1,17 +1,17 @@
 # Expenses module
 
-`internal/modules/expenses` owns predefined expense categories, accounts and
-providers (the reference lists an expense names), purchase metadata, object
-references, and CSV reporting. Its tables live in the
-`expenses` schema (`00016`), and every query qualifies `expenses.<table>` rather
-than relying on `search_path`. It depends on the platform database pool,
-object-store port, and identity middleware through route composition. It never
-queries or updates inventory tables and never reads identity tables: uploader
-and recorder display names come through the expenses `Identity` port, whose
-in-process strategy is `identity.NewClient` and whose HTTP strategy is
-`identity.HTTPClient`. It can run as `cmd/expenses` beside `cmd/all` without code
-changes; with `IDENTITY_MODE=http` it reads roles and display names from
-`cmd/identity`.
+`internal/modules/expenses` owns the finance schema `expenses`: categories and
+natures, entries and transfers, payments and allocations, money accounts and
+providers, cheques and guarantees, reconciliations, drafts, valuation,
+attachments, purchase hooks, and CSV export. Every query qualifies
+`expenses.<table>` rather than relying on `search_path`. It depends on the
+platform database pool, object-store port, and identity middleware through route
+composition. It never queries or updates inventory tables and never reads
+identity tables: uploader and recorder display names come through the expenses
+`Identity` port, whose in-process strategy is `identity.NewClient` and whose HTTP
+strategy is `identity.HTTPClient`. It can run as `cmd/expenses` beside `cmd/all`
+without code changes; with `IDENTITY_MODE=http` it reads roles and display names
+from `cmd/identity`.
 
 ## Tenancy
 
