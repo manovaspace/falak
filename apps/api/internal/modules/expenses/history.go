@@ -15,6 +15,7 @@ import (
 	"github.com/manovaspace/falak/apps/api/internal/modules/identity"
 	"github.com/manovaspace/falak/apps/api/internal/platform/database"
 	"github.com/manovaspace/falak/apps/api/internal/platform/revisions"
+	"github.com/manovaspace/falak/apps/api/internal/sqlcgen"
 	"github.com/manovaspace/orbit-auth/tenancy"
 )
 
@@ -451,10 +452,13 @@ func (s *PostgresStore) ListRevisions(ctx context.Context, expenseID string, lim
 	if err != nil {
 		return nil, 0, err
 	}
-	var total int
-	if err := s.db.QueryRowContext(ctx, `SELECT count(*) FROM expenses.expense_revisions WHERE org_id=$1 AND expense_id=$2`, orgID, id).Scan(&total); err != nil {
+	total64, err := s.queries.CountExpenseRevisions(ctx, sqlcgen.CountExpenseRevisionsParams{
+		OrgID: orgID, ExpenseID: id,
+	})
+	if err != nil {
 		return nil, 0, err
 	}
+	total := int(total64)
 	if total == 0 {
 		items := []Revision{}
 		if offset == 0 && limit >= 1 {
@@ -465,26 +469,19 @@ func (s *PostgresStore) ListRevisions(ctx context.Context, expenseID string, lim
 		}
 		return items, 1, nil
 	}
-	rows, err := s.db.QueryContext(ctx, revisionSelect+` WHERE org_id=$1 AND expense_id=$2 ORDER BY revision DESC LIMIT $3 OFFSET $4`, orgID, id, limit, offset)
+	rows, err := s.queries.ListExpenseRevisions(ctx, sqlcgen.ListExpenseRevisionsParams{
+		OrgID: orgID, ExpenseID: id, PageLimit: int32(limit), PageOffset: int32(offset),
+	})
 	if err != nil {
 		return nil, 0, err
 	}
-	items := make([]Revision, 0)
-	for rows.Next() {
-		item, err := scanRevision(rows)
+	items := make([]Revision, 0, len(rows))
+	for _, row := range rows {
+		item, err := revisionFromListRow(row)
 		if err != nil {
-			_ = rows.Close()
 			return nil, 0, err
 		}
 		items = append(items, item)
-	}
-	if err := rows.Err(); err != nil {
-		_ = rows.Close()
-		return nil, 0, err
-	}
-	// Release the connection before resolving names through the identity port.
-	if err := rows.Close(); err != nil {
-		return nil, 0, err
 	}
 	if err := s.applyRevisionNames(ctx, items); err != nil {
 		return nil, 0, err
@@ -508,18 +505,26 @@ func (s *PostgresStore) Revision(ctx context.Context, expenseID string, revision
 	if revision < 1 {
 		return Revision{}, ErrRevisionNotFound
 	}
-	item, err := scanRevisionDetail(s.db.QueryRowContext(ctx, `SELECT `+revisionColumns+`,snapshot FROM expenses.expense_revisions WHERE org_id=$1 AND expense_id=$2 AND revision=$3`, orgID, id, revision))
+	row, err := s.queries.GetExpenseRevision(ctx, sqlcgen.GetExpenseRevisionParams{
+		OrgID: orgID, ExpenseID: id, Revision: int64(revision),
+	})
 	if err == nil {
+		item, err := revisionFromDetailRow(row)
+		if err != nil {
+			return Revision{}, err
+		}
 		return s.revisionWithName(ctx, item)
 	}
 	if !errors.Is(err, sql.ErrNoRows) {
 		return Revision{}, err
 	}
-	var total int
-	if err := s.db.QueryRowContext(ctx, `SELECT count(*) FROM expenses.expense_revisions WHERE org_id=$1 AND expense_id=$2`, orgID, id).Scan(&total); err != nil {
+	total64, err := s.queries.CountExpenseRevisions(ctx, sqlcgen.CountExpenseRevisionsParams{
+		OrgID: orgID, ExpenseID: id,
+	})
+	if err != nil {
 		return Revision{}, err
 	}
-	if total != 0 || revision != 1 {
+	if int(total64) != 0 || revision != 1 {
 		return Revision{}, ErrRevisionNotFound
 	}
 	current, err := s.Entry(ctx, id.String())
@@ -530,7 +535,7 @@ func (s *PostgresStore) Revision(ctx context.Context, expenseID string, revision
 	if err != nil {
 		return Revision{}, err
 	}
-	item = synthesizedRevision(uploader, createdAt)
+	item := synthesizedRevision(uploader, createdAt)
 	item.Snapshot = snapshot
 	return s.revisionWithName(ctx, item)
 }
@@ -570,16 +575,16 @@ func (s *PostgresStore) RestoreRevision(ctx context.Context, input RestoreInput)
 // synthesized revision. An entry that does not exist in the organization is
 // ErrExpenseNotFound.
 func (s *PostgresStore) expenseBaseline(ctx context.Context, orgID, expenseID uuid.UUID) (string, time.Time, error) {
-	var uploader string
-	var createdAt time.Time
-	err := s.db.QueryRowContext(ctx, `SELECT uploader_subject,created_at FROM expenses.expenses WHERE org_id=$1 AND id=$2 AND record_status IN ('posted','void')`, orgID, expenseID).Scan(&uploader, &createdAt)
+	row, err := s.queries.GetExpenseBaseline(ctx, sqlcgen.GetExpenseBaselineParams{
+		OrgID: orgID, ID: expenseID,
+	})
 	if errors.Is(err, sql.ErrNoRows) {
 		return "", time.Time{}, ErrExpenseNotFound
 	}
 	if err != nil {
 		return "", time.Time{}, err
 	}
-	return uploader, createdAt, nil
+	return row.UploaderSubject, row.CreatedAt, nil
 }
 
 // synthesizedRevision is the created revision a expense without history reads as.
@@ -593,37 +598,28 @@ func synthesizedRevision(uploader string, createdAt time.Time) Revision {
 	}
 }
 
-// revisionColumns are the summary columns of a revision, which the list and the
-// single-revision read both return. The single read adds the snapshot.
-const revisionColumns = `revision,parent_revision,restored_from,action,actor_subject,created_at,changes,details`
-
-const revisionSelect = `SELECT ` + revisionColumns + ` FROM expenses.expense_revisions`
-
-// scanRevision reads one row selected by revisionSelect.
-func scanRevision(scanner interface{ Scan(...any) error }) (Revision, error) {
-	var item Revision
-	var parent, restored sql.NullInt64
-	var changes, details []byte
-	if err := scanner.Scan(&item.Revision, &parent, &restored, &item.Action, &item.Actor.Subject, &item.CreatedAt, &changes, &details); err != nil {
-		return Revision{}, err
+func revisionFromListRow(row sqlcgen.ListExpenseRevisionsRow) (Revision, error) {
+	item := Revision{
+		Revision:  int(row.Revision),
+		Action:    row.Action,
+		Actor:     RevisionActor{Subject: row.ActorSubject},
+		CreatedAt: row.CreatedAt,
 	}
-	return decodeRevisionColumns(item, parent, restored, changes, details)
+	return decodeRevisionColumns(item, row.ParentRevision, row.RestoredFrom, row.Changes, []byte(row.Details))
 }
 
-// scanRevisionDetail reads a row selected by revisionSelect with the snapshot
-// column appended.
-func scanRevisionDetail(scanner interface{ Scan(...any) error }) (Revision, error) {
-	var item Revision
-	var parent, restored sql.NullInt64
-	var changes, details, snapshotRaw []byte
-	if err := scanner.Scan(&item.Revision, &parent, &restored, &item.Action, &item.Actor.Subject, &item.CreatedAt, &changes, &details, &snapshotRaw); err != nil {
-		return Revision{}, err
+func revisionFromDetailRow(row sqlcgen.GetExpenseRevisionRow) (Revision, error) {
+	item := Revision{
+		Revision:  int(row.Revision),
+		Action:    row.Action,
+		Actor:     RevisionActor{Subject: row.ActorSubject},
+		CreatedAt: row.CreatedAt,
 	}
-	item, err := decodeRevisionColumns(item, parent, restored, changes, details)
+	item, err := decodeRevisionColumns(item, row.ParentRevision, row.RestoredFrom, row.Changes, []byte(row.Details))
 	if err != nil {
 		return Revision{}, err
 	}
-	item.Snapshot, err = decodeSnapshotMap(snapshotRaw)
+	item.Snapshot, err = decodeSnapshotMap(row.Snapshot)
 	if err != nil {
 		return Revision{}, err
 	}
