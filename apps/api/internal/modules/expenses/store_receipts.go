@@ -14,6 +14,7 @@ import (
 	"github.com/manovaspace/falak/apps/api/internal/platform/database"
 	"github.com/manovaspace/falak/apps/api/internal/platform/inbox"
 	"github.com/manovaspace/falak/apps/api/internal/platform/quantity"
+	"github.com/manovaspace/falak/apps/api/internal/sqlcgen"
 	"github.com/manovaspace/orbit-auth/tenancy"
 	messagebus "github.com/manovaspace/orbit-kit/messagebus"
 )
@@ -75,8 +76,9 @@ func lockReceiptBatchesTx(ctx context.Context, tx *sql.Tx, org uuid.UUID, batchI
 	ids := slices.Clone(batchIDs)
 	slices.SortFunc(ids, func(a, b uuid.UUID) int { return bytes.Compare(a[:], b[:]) })
 	ids = slices.Compact(ids)
+	queries := sqlcgen.New(tx)
 	for _, id := range ids {
-		if _, err := tx.ExecContext(ctx, `SELECT pg_advisory_xact_lock(hashtextextended($1, 0))`, receiptBatchLockKey(org, id)); err != nil {
+		if err := queries.AcquireReceiptBatchLock(ctx, receiptBatchLockKey(org, id)); err != nil {
 			return fmt.Errorf("expenses: lock receipt: %w", err)
 		}
 	}
@@ -87,8 +89,9 @@ func lockReceiptBatchesTx(ctx context.Context, tx *sql.Tx, org uuid.UUID, batchI
 // the reason bill_voided. The receipts go back to the unbilled list (finding 1). The
 // caller holds the bill row lock, which serializes it with a concurrent link.
 func releaseBillReceiptLinksTx(ctx context.Context, tx *sql.Tx, org, expenseID uuid.UUID) error {
-	if _, err := tx.ExecContext(ctx, `UPDATE expenses.receipt_links SET unlinked_at=now(), unlinked_reason='bill_voided'
-		WHERE org_id=$1 AND expense_id=$2 AND unlinked_at IS NULL`, org, expenseID); err != nil {
+	if err := sqlcgen.New(tx).ReleaseBillReceiptLinks(ctx, sqlcgen.ReleaseBillReceiptLinksParams{
+		OrgID: org, ExpenseID: expenseID,
+	}); err != nil {
 		return fmt.Errorf("expenses: release receipt links of voided bill: %w", err)
 	}
 	return nil
@@ -103,12 +106,9 @@ func receiveLinkedTx(ctx context.Context, tx *sql.Tx, org, expenseID uuid.UUID) 
 	if err != nil || allocations {
 		return allocations, err
 	}
-	var active bool
-	if err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM expenses.receipt_links
-		WHERE org_id=$1 AND expense_id=$2 AND unlinked_at IS NULL)`, org, expenseID).Scan(&active); err != nil {
-		return false, err
-	}
-	return active, nil
+	return sqlcgen.New(tx).HasActiveReceiptLinksForExpense(ctx, sqlcgen.HasActiveReceiptLinksForExpenseParams{
+		OrgID: org, ExpenseID: expenseID,
+	})
 }
 
 // receiveRecordedPayload is the receive-first body of inventory.receive.recorded.
@@ -243,8 +243,8 @@ func (s *PostgresStore) applyReceiveFirstRecorded(ctx context.Context, env messa
 	if !claimed {
 		return tx.Commit()
 	}
-	var voided bool
-	if err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM expenses.voided_receipts WHERE org_id=$1 AND batch_id=$2)`, org, batchID).Scan(&voided); err != nil {
+	voided, err := sqlcgen.New(tx).VoidedReceiptExists(ctx, sqlcgen.VoidedReceiptExistsParams{OrgID: org, BatchID: batchID})
+	if err != nil {
 		return err
 	}
 	if voided {
@@ -311,8 +311,9 @@ func (s *PostgresStore) ApplyReceiveVoided(ctx context.Context, env messagebus.E
 	if err != nil {
 		return err
 	}
-	if _, err := tx.ExecContext(ctx, `UPDATE expenses.receipt_links SET unlinked_at=now(), unlinked_reason='receive_voided'
-		WHERE org_id=$1 AND batch_id=$2 AND unlinked_at IS NULL`, org, batchID); err != nil {
+	if err := sqlcgen.New(tx).ReleaseReceiveVoidedReceiptLinks(ctx, sqlcgen.ReleaseReceiveVoidedReceiptLinksParams{
+		OrgID: org, BatchID: batchID,
+	}); err != nil {
 		return fmt.Errorf("expenses: release receipt links: %w", err)
 	}
 	if err := tx.Commit(); err != nil {
@@ -503,8 +504,11 @@ func (s *PostgresStore) LinkReceipts(ctx context.Context, expenseID, lineID, ite
 		return nil, err
 	}
 	defer func() { _ = tx.Rollback() }()
-	var recordStatus string
-	if err := tx.QueryRowContext(ctx, `SELECT record_status FROM expenses.expenses WHERE org_id=$1 AND id=$2 FOR UPDATE`, org, expenseID).Scan(&recordStatus); err != nil {
+	queries := sqlcgen.New(tx)
+	recordStatus, err := queries.LockExpenseRecordStatusForUpdate(ctx, sqlcgen.LockExpenseRecordStatusForUpdateParams{
+		OrgID: org, ID: expenseID,
+	})
+	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, ErrExpenseNotFound
 		}
@@ -513,9 +517,10 @@ func (s *PostgresStore) LinkReceipts(ctx context.Context, expenseID, lineID, ite
 	if recordStatus != "posted" {
 		return nil, ErrExpenseVoided
 	}
-	var lineExists bool
-	if err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM expenses.expense_lines WHERE org_id=$1 AND id=$2 AND expense_id=$3)`,
-		org, lineID, expenseID).Scan(&lineExists); err != nil {
+	lineExists, err := queries.ExpenseLineExistsForExpense(ctx, sqlcgen.ExpenseLineExistsForExpenseParams{
+		OrgID: org, ID: lineID, ExpenseID: expenseID,
+	})
+	if err != nil {
 		return nil, err
 	}
 	if !lineExists {
@@ -526,27 +531,27 @@ func (s *PostgresStore) LinkReceipts(ctx context.Context, expenseID, lineID, ite
 	}
 	out := make([]ReceiptLink, 0, len(batchIDs))
 	for _, batchID := range batchIDs {
-		var exists, voided, hasItem, linked bool
-		if err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM expenses.unbilled_receipts WHERE org_id=$1 AND batch_id=$2),
-			EXISTS(SELECT 1 FROM expenses.voided_receipts WHERE org_id=$1 AND batch_id=$2),
-			EXISTS(SELECT 1 FROM expenses.unbilled_receipt_lines WHERE org_id=$1 AND batch_id=$2 AND item_id=$3),
-			EXISTS(SELECT 1 FROM expenses.receipt_links WHERE org_id=$1 AND batch_id=$2 AND line_id=$4 AND unlinked_at IS NULL)`,
-			org, batchID, itemID, lineID).Scan(&exists, &voided, &hasItem, &linked); err != nil {
+		state, err := queries.ReceiptBatchLinkState(ctx, sqlcgen.ReceiptBatchLinkStateParams{
+			OrgID: org, BatchID: batchID, ItemID: itemID, LineID: lineID,
+		})
+		if err != nil {
 			return nil, err
 		}
 		switch {
-		case !exists:
+		case !state.UnbilledExists:
 			return nil, ErrReceiptNotFound
-		case voided:
+		case state.Voided:
 			return nil, ErrReceiptVoided
-		case linked:
+		case state.Linked:
 			return nil, ErrReceiptAlreadyLinked
-		case !hasItem:
+		case !state.HasItem:
 			return nil, ErrReceiptItemMismatch
 		}
 		link := ReceiptLink{ID: uuid.New(), BatchID: batchID, CreatedBy: actor, CreatedAt: time.Now().UTC()}
-		if _, err := tx.ExecContext(ctx, `INSERT INTO expenses.receipt_links (id, org_id, expense_id, line_id, batch_id, created_by, created_at)
-			VALUES ($1,$2,$3,$4,$5,$6,$7)`, link.ID, org, expenseID, lineID, batchID, actor, link.CreatedAt); err != nil {
+		if err := queries.InsertReceiptLink(ctx, sqlcgen.InsertReceiptLinkParams{
+			ID: link.ID, OrgID: org, ExpenseID: expenseID, LineID: lineID, BatchID: batchID,
+			CreatedBy: actor, CreatedAt: link.CreatedAt,
+		}); err != nil {
 			return nil, fmt.Errorf("expenses: insert receipt link: %w", err)
 		}
 		out = append(out, link)
@@ -567,8 +572,11 @@ func (s *PostgresStore) UnlinkReceipt(ctx context.Context, expenseID, lineID, ba
 		return err
 	}
 	defer func() { _ = tx.Rollback() }()
-	var recordStatus string
-	if err := tx.QueryRowContext(ctx, `SELECT record_status FROM expenses.expenses WHERE org_id=$1 AND id=$2 FOR UPDATE`, org, expenseID).Scan(&recordStatus); err != nil {
+	queries := sqlcgen.New(tx)
+	recordStatus, err := queries.LockExpenseRecordStatusForUpdate(ctx, sqlcgen.LockExpenseRecordStatusForUpdateParams{
+		OrgID: org, ID: expenseID,
+	})
+	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return ErrExpenseNotFound
 		}
@@ -577,14 +585,13 @@ func (s *PostgresStore) UnlinkReceipt(ctx context.Context, expenseID, lineID, ba
 	if recordStatus != "posted" {
 		return ErrExpenseVoided
 	}
-	res, err := tx.ExecContext(ctx, `UPDATE expenses.receipt_links SET unlinked_at=now(), unlinked_reason='unlinked_by_user'
-		WHERE org_id=$1 AND expense_id=$2 AND line_id=$3 AND batch_id=$4 AND unlinked_at IS NULL`, org, expenseID, lineID, batchID)
+	n, err := queries.UnlinkReceiptByUser(ctx, sqlcgen.UnlinkReceiptByUserParams{
+		OrgID: org, ExpenseID: expenseID, LineID: lineID, BatchID: batchID,
+	})
 	if err != nil {
 		return fmt.Errorf("expenses: unlink receipt: %w", err)
 	}
-	if n, err := res.RowsAffected(); err != nil {
-		return err
-	} else if n == 0 {
+	if n == 0 {
 		return ErrReceiptLinkNotFound
 	}
 	if err := tx.Commit(); err != nil {
