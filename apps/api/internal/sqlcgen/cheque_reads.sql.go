@@ -120,6 +120,71 @@ func (q *Queries) DefaultChequeFeeCategoryID(ctx context.Context, orgID uuid.UUI
 	return id, err
 }
 
+const listChequeEventRows = `-- name: ListChequeEventRows :many
+SELECT id, cheque_id, kind, occurred_at, actor_subject,
+       from_status, to_status, party_id, money_account_id,
+       amount_minor_units, note, created_at
+FROM expenses.cheque_events
+WHERE org_id = $1 AND cheque_id = $2
+ORDER BY occurred_at ASC, seq ASC
+`
+
+type ListChequeEventRowsParams struct {
+	OrgID    uuid.UUID
+	ChequeID uuid.UUID
+}
+
+type ListChequeEventRowsRow struct {
+	ID               uuid.UUID
+	ChequeID         uuid.UUID
+	Kind             string
+	OccurredAt       time.Time
+	ActorSubject     string
+	FromStatus       sql.NullString
+	ToStatus         string
+	PartyID          uuid.NullUUID
+	MoneyAccountID   uuid.NullUUID
+	AmountMinorUnits sql.NullInt64
+	Note             sql.NullString
+	CreatedAt        time.Time
+}
+
+func (q *Queries) ListChequeEventRows(ctx context.Context, arg ListChequeEventRowsParams) ([]ListChequeEventRowsRow, error) {
+	rows, err := q.db.QueryContext(ctx, listChequeEventRows, arg.OrgID, arg.ChequeID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListChequeEventRowsRow
+	for rows.Next() {
+		var i ListChequeEventRowsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.ChequeID,
+			&i.Kind,
+			&i.OccurredAt,
+			&i.ActorSubject,
+			&i.FromStatus,
+			&i.ToStatus,
+			&i.PartyID,
+			&i.MoneyAccountID,
+			&i.AmountMinorUnits,
+			&i.Note,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const lockActivePaymentsForCheque = `-- name: LockActivePaymentsForCheque :many
 SELECT id, amount_minor_units::text AS amount_minor_units, money_account_id, paid_at
 FROM expenses.payments
