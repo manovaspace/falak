@@ -156,7 +156,7 @@ func (s *PostgresStore) listChequeBookLeaves(ctx context.Context, orgID, bookID 
 }
 
 // chequeFromBookLeafRow maps the sqlc leaf row to Cheque with the same field
-// semantics as scanCheque: nullable columns become nil pointers, dates are
+// semantics as chequeFromByIDRow: nullable columns become nil pointers, dates are
 // calendar days and extras decode from JSON.
 func chequeFromBookLeafRow(row sqlcgen.ListChequeBookLeavesRow) (Cheque, error) {
 	// sqlc types the CASE expression as interface{}; scan it through sql.NullString.
