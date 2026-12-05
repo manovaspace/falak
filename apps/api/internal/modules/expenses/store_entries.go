@@ -1354,7 +1354,7 @@ func (s *PostgresStore) insertImmediateEntryPaymentTx(
 			return errPaymentAmount
 		}
 		accPtr, chequeSiteID, _, chErr := validateAndLockChequeForPaymentTx(
-			ctx, tx, orgID, *in.ChequeID, direction, &in.MoneyAccountID, amountMinor,
+			ctx, sqlcgen.New(tx), orgID, *in.ChequeID, direction, &in.MoneyAccountID, amountMinor,
 		)
 		if chErr != nil {
 			return chErr

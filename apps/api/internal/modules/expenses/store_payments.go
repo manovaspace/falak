@@ -15,6 +15,7 @@ import (
 	"github.com/manovaspace/falak/apps/api/internal/platform/database"
 	"github.com/manovaspace/falak/apps/api/internal/platform/outbox"
 	"github.com/manovaspace/falak/apps/api/internal/platform/refs"
+	"github.com/manovaspace/falak/apps/api/internal/sqlcgen"
 	"github.com/manovaspace/orbit-auth/tenancy"
 )
 
@@ -30,18 +31,6 @@ const settledPaymentChequeCondition = `(
 	)
 )`
 
-const committedPaymentChequeCondition = `(
-	p.cheque_id IS NULL
-	OR EXISTS (
-		SELECT 1 FROM expenses.cheques ch
-		WHERE ch.org_id = p.org_id AND ch.id = p.cheque_id
-		  AND (
-			(p.direction = 'out' AND ((ch.direction = 'issued' AND ch.status IN ('drafted', 'registered', 'delivered', 'cleared')) OR (ch.direction = 'received' AND ch.status = 'transferred')))
-			OR (p.direction = 'in' AND ch.direction = 'received' AND ch.status IN ('received', 'confirmed', 'deposited', 'cleared', 'transferred'))
-		  )
-	)
-)`
-
 func isChequePaymentUniqueViolation(err error) bool {
 	var pgErr *pgconn.PgError
 	return errors.As(err, &pgErr) && pgErr.Code == "23505" && pgErr.ConstraintName == "payments_org_cheque_direction_active_uq"
@@ -49,35 +38,22 @@ func isChequePaymentUniqueViolation(err error) bool {
 
 func validateAndLockChequeForPaymentTx(
 	ctx context.Context,
-	tx *sql.Tx,
+	q *sqlcgen.Queries,
 	orgID uuid.UUID,
 	chequeID uuid.UUID,
 	direction string,
 	moneyAccountID *uuid.UUID,
 	amountMinor int64,
 ) (effectiveAccountID *uuid.UUID, siteID *uuid.UUID, isCleared bool, err error) {
-	var (
-		chDirection string
-		chPurpose   string
-		chAccID     uuid.NullUUID
-		chSiteID    uuid.NullUUID
-		chAmount    int64
-		chStatus    string
-	)
-	err = tx.QueryRowContext(ctx, `SELECT
-		ch.direction, ch.purpose, ch.money_account_id, ma.site_id, ch.amount_minor_units, ch.status
-		FROM expenses.cheques ch
-		LEFT JOIN expenses.accounts ma ON ma.org_id = ch.org_id AND ma.id = ch.money_account_id
-		WHERE ch.org_id = $1 AND ch.id = $2
-		FOR UPDATE OF ch`, orgID, chequeID).Scan(
-		&chDirection, &chPurpose, &chAccID, &chSiteID, &chAmount, &chStatus,
-	)
+	cheque, err := q.LockChequeForPayment(ctx, sqlcgen.LockChequeForPaymentParams{OrgID: orgID, ID: chequeID})
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil, false, ErrChequeNotFound
 	}
 	if err != nil {
 		return nil, nil, false, err
 	}
+	chDirection, chPurpose, chAccID, chSiteID, chAmount, chStatus :=
+		cheque.Direction, cheque.Purpose, cheque.MoneyAccountID, cheque.SiteID, cheque.AmountMinorUnits, cheque.Status
 	if chPurpose != string(ChequePurposePayment) {
 		return nil, nil, false, ErrChequeInvalidPurpose
 	}
@@ -117,11 +93,12 @@ func validateAndLockChequeForPaymentTx(
 		}
 	}
 
-	var alreadyLinked bool
-	if err := tx.QueryRowContext(ctx, `SELECT EXISTS(
-		SELECT 1 FROM expenses.payments
-		WHERE org_id = $1 AND cheque_id = $2 AND direction = $3 AND voided_at IS NULL
-	)`, orgID, chequeID, direction).Scan(&alreadyLinked); err != nil {
+	alreadyLinked, err := q.ChequePaymentExistsForDirection(ctx, sqlcgen.ChequePaymentExistsForDirectionParams{
+		OrgID:     orgID,
+		ChequeID:  uuid.NullUUID{UUID: chequeID, Valid: true},
+		Direction: direction,
+	})
+	if err != nil {
 		return nil, nil, false, err
 	}
 	if alreadyLinked {
@@ -194,27 +171,19 @@ func (s *PostgresStore) EntrySiteIDs(ctx context.Context, entryIDs []uuid.UUID) 
 		return result, nil
 	}
 	orgID := tenancy.MustOrg(ctx)
-	rows, err := s.db.QueryContext(ctx, `SELECT id, site_id FROM expenses.expenses WHERE org_id=$1 AND id = ANY($2::uuid[])`, orgID, entryIDs)
+	rows, err := s.queries.ListEntryAccessByIDs(ctx, sqlcgen.ListEntryAccessByIDsParams{OrgID: orgID, EntryIdsCsv: uuidsCSV(entryIDs)})
 	if err != nil {
 		return nil, err
 	}
-	defer func() { _ = rows.Close() }()
-	for rows.Next() {
-		var (
-			id     uuid.UUID
-			siteID uuid.NullUUID
-		)
-		if err := rows.Scan(&id, &siteID); err != nil {
-			return nil, err
-		}
-		if siteID.Valid {
-			v := siteID.UUID
-			result[id] = &v
+	for _, row := range rows {
+		if row.SiteID.Valid {
+			v := row.SiteID.UUID
+			result[row.ID] = &v
 		} else {
-			result[id] = nil
+			result[row.ID] = nil
 		}
 	}
-	return result, rows.Err()
+	return result, nil
 }
 
 func (s *PostgresStore) FinancePaymentByIdempotencyKey(ctx context.Context, key string) (FinancePayment, bool, error) {
@@ -223,15 +192,17 @@ func (s *PostgresStore) FinancePaymentByIdempotencyKey(ctx context.Context, key 
 		return FinancePayment{}, false, nil
 	}
 	orgID := tenancy.MustOrg(ctx)
-	var id uuid.UUID
-	err := s.db.QueryRowContext(ctx, `SELECT id FROM expenses.payments WHERE org_id=$1 AND idempotency_key=$2`, orgID, key).Scan(&id)
+	row, err := s.queries.FindPaymentByIdempotencyKey(ctx, sqlcgen.FindPaymentByIdempotencyKeyParams{
+		OrgID:          orgID,
+		IdempotencyKey: sql.NullString{String: key, Valid: true},
+	})
 	if errors.Is(err, sql.ErrNoRows) {
 		return FinancePayment{}, false, nil
 	}
 	if err != nil {
 		return FinancePayment{}, false, err
 	}
-	payment, err := s.GetFinancePayment(ctx, id)
+	payment, err := s.GetFinancePayment(ctx, row.ID)
 	if err != nil {
 		return FinancePayment{}, false, err
 	}
@@ -285,13 +256,14 @@ func (s *PostgresStore) createFinancePaymentTx(ctx context.Context, tx *sql.Tx, 
 		return uuid.Nil, ErrChequePaymentRequiresChequeMethod
 	}
 
+	q := s.queries.WithTx(tx)
 	effectiveAccountID := input.MoneyAccountID
 	effectiveSiteID := input.SiteID
 	chequeCleared := false
 	if input.ChequeID != nil {
 		var chequeSiteID *uuid.UUID
 		effectiveAccountID, chequeSiteID, chequeCleared, err = validateAndLockChequeForPaymentTx(
-			ctx, tx, orgID, *input.ChequeID, input.Direction, input.MoneyAccountID, amountMinor,
+			ctx, q, orgID, *input.ChequeID, input.Direction, input.MoneyAccountID, amountMinor,
 		)
 		if err != nil {
 			return uuid.Nil, err
@@ -301,8 +273,7 @@ func (s *PostgresStore) createFinancePaymentTx(ctx context.Context, tx *sql.Tx, 
 		}
 	}
 	if effectiveAccountID != nil {
-		var isActive bool
-		err = tx.QueryRowContext(ctx, `SELECT is_active FROM expenses.accounts WHERE org_id=$1 AND id=$2`, orgID, *effectiveAccountID).Scan(&isActive)
+		isActive, err := q.GetMoneyAccountIsActive(ctx, sqlcgen.GetMoneyAccountIsActiveParams{OrgID: orgID, ID: *effectiveAccountID})
 		if errors.Is(err, sql.ErrNoRows) {
 			return uuid.Nil, ErrMoneyAccountNotFound
 		}
@@ -314,7 +285,7 @@ func (s *PostgresStore) createFinancePaymentTx(ctx context.Context, tx *sql.Tx, 
 		}
 	}
 
-	entries, err := loadAndLockAllocationEntriesTx(ctx, tx, orgID, allocationEntryIDs(input.Allocations))
+	entries, err := loadAndLockAllocationEntriesTx(ctx, q, orgID, allocationEntryIDs(input.Allocations))
 	if err != nil {
 		return uuid.Nil, err
 	}
@@ -335,31 +306,37 @@ func (s *PostgresStore) createFinancePaymentTx(ctx context.Context, tx *sql.Tx, 
 	if paymentID == uuid.Nil {
 		paymentID = uuid.New()
 	}
-	var insertedID uuid.UUID
-	err = tx.QueryRowContext(ctx, `INSERT INTO expenses.payments(
-		id, org_id, direction, money_account_id, cheque_id, entered_amount, amount_minor_units,
-		paid_at, method, counterparty_party_id, payment_detail_id, site_id,
-		reference, note, recorded_by_subject, idempotency_key, request_hash
-	) VALUES (
-		$1, $2, $3, $4, $5, $6, $7,
-		$8, $9, $10, $11, $12,
-		$13, $14, $15, $16, $17
-	) ON CONFLICT (org_id, idempotency_key) DO NOTHING RETURNING id`,
-		paymentID, orgID, input.Direction, optionalUUIDArg(effectiveAccountID), optionalUUIDArg(input.ChequeID), input.EnteredAmount, input.AmountMinorUnits,
-		input.PaidAt.UTC(), input.Method, optionalUUIDArg(input.CounterpartyPartyID), optionalUUIDArg(input.PaymentDetailID), optionalUUIDArg(effectiveSiteID),
-		nullString(input.Reference), nullString(input.Note), input.ActorSubject, nullableKey(input.IdempotencyKey), input.RequestHash,
-	).Scan(&insertedID)
+	insertedID, err := q.InsertFinancePaymentIfNew(ctx, sqlcgen.InsertFinancePaymentIfNewParams{
+		ID:                  paymentID,
+		OrgID:               orgID,
+		Direction:           input.Direction,
+		MoneyAccountID:      nullUUIDFromPtr(effectiveAccountID),
+		ChequeID:            nullUUIDFromPtr(input.ChequeID),
+		EnteredAmount:       input.EnteredAmount,
+		AmountMinorUnits:    input.AmountMinorUnits,
+		PaidAt:              input.PaidAt.UTC(),
+		Method:              input.Method,
+		CounterpartyPartyID: nullUUIDFromPtr(input.CounterpartyPartyID),
+		PaymentDetailID:     nullUUIDFromPtr(input.PaymentDetailID),
+		SiteID:              nullUUIDFromPtr(effectiveSiteID),
+		Reference:           nullString(input.Reference),
+		Note:                nullString(input.Note),
+		RecordedBySubject:   input.ActorSubject,
+		IdempotencyKey:      sql.NullString{String: input.IdempotencyKey, Valid: input.IdempotencyKey != ""},
+		RequestHash:         sql.NullString{String: input.RequestHash, Valid: true},
+	})
 	if errors.Is(err, sql.ErrNoRows) && strings.TrimSpace(input.IdempotencyKey) != "" {
-		var winnerID uuid.UUID
-		var winnerHash sql.NullString
-		findErr := tx.QueryRowContext(ctx, `SELECT id, request_hash FROM expenses.payments WHERE org_id=$1 AND idempotency_key=$2`, orgID, strings.TrimSpace(input.IdempotencyKey)).Scan(&winnerID, &winnerHash)
+		winner, findErr := q.FindPaymentByIdempotencyKey(ctx, sqlcgen.FindPaymentByIdempotencyKeyParams{
+			OrgID:          orgID,
+			IdempotencyKey: sql.NullString{String: strings.TrimSpace(input.IdempotencyKey), Valid: true},
+		})
 		if findErr != nil {
 			return uuid.Nil, findErr
 		}
-		if winnerHash.Valid && winnerHash.String != "" && winnerHash.String != input.RequestHash {
+		if winner.RequestHash.Valid && winner.RequestHash.String != "" && winner.RequestHash.String != input.RequestHash {
 			return uuid.Nil, ErrIdempotencyKeyConflict
 		}
-		return winnerID, nil
+		return winner.ID, nil
 	}
 	if err != nil {
 		if isChequePaymentUniqueViolation(err) {
@@ -368,7 +345,7 @@ func (s *PostgresStore) createFinancePaymentTx(ctx context.Context, tx *sql.Tx, 
 		return uuid.Nil, err
 	}
 
-	if err := insertPaymentAllocationsTx(ctx, tx, orgID, insertedID, input.ActorSubject, input.Allocations); err != nil {
+	if err := insertPaymentAllocationsTx(ctx, q, orgID, insertedID, input.ActorSubject, input.Allocations); err != nil {
 		return uuid.Nil, err
 	}
 	if _, err := s.snapshotRecordValuationsTx(ctx, tx, orgID, "payment", insertedID, input.AmountMinorUnits, input.PaidAt.UTC(), 1); err != nil {
@@ -403,29 +380,21 @@ func (s *PostgresStore) AllocateFinancePayment(ctx context.Context, paymentID uu
 	}
 	defer func() { _ = tx.Rollback() }()
 
-	var (
-		direction   string
-		cpID        uuid.NullUUID
-		chequeID    uuid.NullUUID
-		amountMinor int64
-		voidedAt    sql.NullTime
-	)
-	err = tx.QueryRowContext(ctx, `SELECT direction, counterparty_party_id, cheque_id, amount_minor_units::bigint, voided_at
-		FROM expenses.payments WHERE org_id=$1 AND id=$2 FOR UPDATE`, orgID, paymentID).Scan(
-		&direction, &cpID, &chequeID, &amountMinor, &voidedAt,
-	)
+	q := s.queries.WithTx(tx)
+	locked, err := q.LockPaymentForAllocation(ctx, sqlcgen.LockPaymentForAllocationParams{OrgID: orgID, ID: paymentID})
 	if errors.Is(err, sql.ErrNoRows) {
 		return FinancePayment{}, ErrPaymentNotFound
 	}
 	if err != nil {
 		return FinancePayment{}, err
 	}
+	direction, cpID, chequeID, amountMinor, voidedAt := locked.Direction, locked.CounterpartyPartyID, locked.ChequeID, locked.AmountMinorUnits, locked.VoidedAt
 	if voidedAt.Valid {
 		return FinancePayment{}, ErrPaymentAlreadyVoided
 	}
 	if chequeID.Valid {
-		var chStatus string
-		if err := tx.QueryRowContext(ctx, `SELECT status FROM expenses.cheques WHERE org_id=$1 AND id=$2`, orgID, chequeID.UUID).Scan(&chStatus); err != nil {
+		chStatus, err := q.GetChequeStatus(ctx, sqlcgen.GetChequeStatusParams{OrgID: orgID, ID: chequeID.UUID})
+		if err != nil {
 			return FinancePayment{}, err
 		}
 		switch ChequeStatus(chStatus) {
@@ -439,7 +408,7 @@ func (s *PostgresStore) AllocateFinancePayment(ctx context.Context, paymentID uu
 		counterpartyPtr = &v
 	}
 
-	existingEntryIDs, allocatedMinor, err := loadExistingPaymentAllocationsTx(ctx, tx, orgID, paymentID)
+	existingEntryIDs, allocatedMinor, err := loadExistingPaymentAllocationsTx(ctx, q, orgID, paymentID)
 	if err != nil {
 		return FinancePayment{}, err
 	}
@@ -448,7 +417,7 @@ func (s *PostgresStore) AllocateFinancePayment(ctx context.Context, paymentID uu
 	if err := refusePayrollAllocationsTx(ctx, tx, orgID, allocationEntryIDs(allocations)); err != nil {
 		return FinancePayment{}, err
 	}
-	entries, err := loadAndLockAllocationEntriesTx(ctx, tx, orgID, allocationEntryIDs(allocations))
+	entries, err := loadAndLockAllocationEntriesTx(ctx, q, orgID, allocationEntryIDs(allocations))
 	if err != nil {
 		return FinancePayment{}, err
 	}
@@ -461,7 +430,7 @@ func (s *PostgresStore) AllocateFinancePayment(ctx context.Context, paymentID uu
 		return FinancePayment{}, err
 	}
 
-	if err := insertPaymentAllocationsTx(ctx, tx, orgID, paymentID, actor, allocations); err != nil {
+	if err := insertPaymentAllocationsTx(ctx, q, orgID, paymentID, actor, allocations); err != nil {
 		return FinancePayment{}, err
 	}
 	if err := tx.Commit(); err != nil {
@@ -492,30 +461,21 @@ func (s *PostgresStore) VoidFinancePayment(ctx context.Context, paymentID uuid.U
 // for every void. A payroll payment is refused unless allowPayroll is set, which only
 // the payslip reversal does.
 func (s *PostgresStore) voidFinancePaymentTx(ctx context.Context, tx *sql.Tx, orgID, paymentID uuid.UUID, actor, reason string, allowPayroll bool) error {
-	var (
-		paidAt         time.Time
-		amountMinor    string
-		voidedAt       sql.NullTime
-		moneyAccountID uuid.NullUUID
-	)
-	err := tx.QueryRowContext(ctx, `SELECT paid_at, amount_minor_units::text, voided_at, money_account_id
-		FROM expenses.payments WHERE org_id=$1 AND id=$2 FOR UPDATE`, orgID, paymentID).Scan(
-		&paidAt, &amountMinor, &voidedAt, &moneyAccountID,
-	)
+	q := s.queries.WithTx(tx)
+	locked, err := q.LockPaymentForVoid(ctx, sqlcgen.LockPaymentForVoidParams{OrgID: orgID, ID: paymentID})
 	if errors.Is(err, sql.ErrNoRows) {
 		return ErrPaymentNotFound
 	}
 	if err != nil {
 		return err
 	}
+	paidAt, amountMinor, voidedAt, moneyAccountID := locked.PaidAt, locked.AmountMinorUnits, locked.VoidedAt, locked.MoneyAccountID
 	if voidedAt.Valid {
 		return ErrPaymentAlreadyVoided
 	}
 	if !allowPayroll {
-		var payrollAllocations int
-		if err := tx.QueryRowContext(ctx, `SELECT count(*) FROM expenses.payment_allocations pa
-			JOIN expenses.expenses e ON e.org_id=pa.org_id AND e.id=pa.entry_id
-			WHERE pa.org_id=$1 AND pa.payment_id=$2 AND e.source_module='people'`, orgID, paymentID).Scan(&payrollAllocations); err != nil {
+		payrollAllocations, err := q.CountPayrollAllocationsForPayment(ctx, sqlcgen.CountPayrollAllocationsForPaymentParams{OrgID: orgID, PaymentID: paymentID})
+		if err != nil {
 			return err
 		}
 		if payrollAllocations > 0 {
@@ -525,10 +485,12 @@ func (s *PostgresStore) voidFinancePaymentTx(ctx context.Context, tx *sql.Tx, or
 	if err := s.isPeriodClosed(ctx, orgID, paidAt); err != nil {
 		return err
 	}
-	if _, err := tx.ExecContext(ctx, `UPDATE expenses.payments
-		SET voided_at=now(), voided_by_subject=$3, void_reason=$4
-		WHERE org_id=$1 AND id=$2 AND voided_at IS NULL`,
-		orgID, paymentID, actor, reason); err != nil {
+	if err := q.SetFinancePaymentVoided(ctx, sqlcgen.SetFinancePaymentVoidedParams{
+		OrgID:           orgID,
+		ID:              paymentID,
+		VoidedBySubject: sql.NullString{String: actor, Valid: true},
+		VoidReason:      sql.NullString{String: reason, Valid: true},
+	}); err != nil {
 		return err
 	}
 	refunded, err := paymentRefundedEvent(orgID, paymentID.String(), paymentID.String(), amountMinor)
@@ -564,24 +526,16 @@ func (s *PostgresStore) markPayrollPayments(ctx context.Context, orgID uuid.UUID
 	if len(ids) == 0 {
 		return nil
 	}
-	rows, err := s.db.QueryContext(ctx, `SELECT DISTINCT pa.payment_id
-		FROM expenses.payment_allocations pa
-		JOIN expenses.expenses e ON e.org_id=pa.org_id AND e.id=pa.entry_id
-		WHERE pa.org_id=$1 AND pa.payment_id = ANY($2::uuid[]) AND `+sqlPayrollRowPredicate("e"), orgID, ids)
+	payrollIDs, err := s.queries.ListPayrollPaymentIDs(ctx, sqlcgen.ListPayrollPaymentIDsParams{OrgID: orgID, PaymentIdsCsv: uuidsCSV(ids)})
 	if err != nil {
 		return err
 	}
-	defer func() { _ = rows.Close() }()
-	for rows.Next() {
-		var id uuid.UUID
-		if err := rows.Scan(&id); err != nil {
-			return err
-		}
+	for _, id := range payrollIDs {
 		if i, ok := index[id]; ok {
 			items[i].PayrollSourced = true
 		}
 	}
-	return rows.Err()
+	return nil
 }
 
 func (s *PostgresStore) CountFinancePayments(ctx context.Context, filter FinancePaymentListFilter) (int, error) {
@@ -715,49 +669,33 @@ func (s *PostgresStore) hydrateFinancePayments(ctx context.Context, items []Fina
 		}
 	}
 
-	rows, err := s.db.QueryContext(ctx, `SELECT
-		pa.payment_id::text, pa.id::text, pa.entry_id::text, e.type, e.title, e.site_id::text,
-		COALESCE(e.category_id::text,''), COALESCE(c.name_fa,''), COALESCE(c.name_en,''),
-		e.amount_minor_units::text, pa.amount_minor_units::text, pa.created_at, e.uploader_subject
-		FROM expenses.payment_allocations pa
-		JOIN expenses.expenses e ON e.org_id=pa.org_id AND e.id=pa.entry_id
-		LEFT JOIN expenses.expense_categories c ON c.org_id=e.org_id AND c.id=e.category_id
-		WHERE pa.org_id=$1 AND pa.payment_id = ANY($2::uuid[])
-		ORDER BY pa.created_at ASC, pa.id ASC`, orgID, paymentIDs)
+	allocRows, err := s.queries.ListPaymentAllocationDetails(ctx, sqlcgen.ListPaymentAllocationDetailsParams{OrgID: orgID, PaymentIdsCsv: uuidsCSV(paymentIDs)})
 	if err != nil {
 		return err
 	}
-	defer func() { _ = rows.Close() }()
 
 	allocsByPayment := make(map[string][]PaymentAllocationDetail, len(items))
-	for rows.Next() {
-		var (
-			pid        string
-			det        PaymentAllocationDetail
-			title      sql.NullString
-			entrySite  sql.NullString
-			categoryID string
-			categoryFA string
-			categoryEN string
-		)
-		if err := rows.Scan(
-			&pid, &det.ID, &det.EntryID, &det.EntryType, &title, &entrySite,
-			&categoryID, &categoryFA, &categoryEN,
-			&det.EntryTotalMinorUnits, &det.AmountMinorUnits, &det.CreatedAt, &det.entryOwnerSubject,
-		); err != nil {
-			return err
+	for _, row := range allocRows {
+		det := PaymentAllocationDetail{
+			ID:                   row.ID,
+			EntryID:              row.EntryID,
+			EntryType:            row.EntryType,
+			EntryTotalMinorUnits: row.EntryTotalMinorUnits,
+			AmountMinorUnits:     row.AmountMinorUnits,
+			CreatedAt:            row.CreatedAt.UTC(),
+			EntryTitle:           nullStrPtr(row.EntryTitle),
+			entryOwnerSubject:    row.UploaderSubject,
+			entrySiteLoaded:      true,
 		}
-		det.CreatedAt = det.CreatedAt.UTC()
-		det.EntryTitle = nullStrPtr(title)
+		categoryID, categoryFA, categoryEN := row.CategoryID, row.CategoryNameFa, row.CategoryNameEn
 		det.CategoryID = &categoryID
 		det.CategoryNameFA = &categoryFA
 		det.CategoryNameEN = &categoryEN
-		det.entrySiteLoaded = true
-		det.entrySiteID = nullStrPtr(entrySite)
-		allocsByPayment[pid] = append(allocsByPayment[pid], det)
-	}
-	if err := rows.Err(); err != nil {
-		return err
+		if row.EntrySiteID.Valid {
+			siteID := row.EntrySiteID.UUID.String()
+			det.entrySiteID = &siteID
+		}
+		allocsByPayment[row.PaymentID] = append(allocsByPayment[row.PaymentID], det)
 	}
 
 	names, err := s.displayNames(ctx, subjects)
@@ -875,108 +813,74 @@ func allocationEntryIDs(allocs []Allocation) []uuid.UUID {
 	return ids
 }
 
-func loadAndLockAllocationEntriesTx(ctx context.Context, tx *sql.Tx, orgID uuid.UUID, entryIDs []uuid.UUID) (map[uuid.UUID]AllocationEntryTarget, error) {
+func loadAndLockAllocationEntriesTx(ctx context.Context, q *sqlcgen.Queries, orgID uuid.UUID, entryIDs []uuid.UUID) (map[uuid.UUID]AllocationEntryTarget, error) {
 	result := make(map[uuid.UUID]AllocationEntryTarget, len(entryIDs))
 	if len(entryIDs) == 0 {
 		return result, nil
 	}
-	rows, err := tx.QueryContext(ctx, `SELECT id, type, record_status, counterparty_party_id, (amount_minor_units - payable_reduction_minor_units)::bigint
-		FROM expenses.expenses WHERE org_id=$1 AND id = ANY($2::uuid[]) ORDER BY id ASC FOR UPDATE`, orgID, entryIDs)
+	entryCSV := uuidsCSV(entryIDs)
+	locked, err := q.LockAllocationEntries(ctx, sqlcgen.LockAllocationEntriesParams{OrgID: orgID, EntryIdsCsv: entryCSV})
 	if err != nil {
 		return nil, err
 	}
-	totals := make(map[uuid.UUID]int64, len(entryIDs))
-	for rows.Next() {
-		var (
-			id           uuid.UUID
-			entryType    string
-			recordStatus string
-			cpID         uuid.NullUUID
-			payableMinor int64
-		)
-		if err := rows.Scan(&id, &entryType, &recordStatus, &cpID, &payableMinor); err != nil {
-			_ = rows.Close()
-			return nil, err
-		}
+	totals := make(map[uuid.UUID]int64, len(locked))
+	for _, row := range locked {
 		var cpPtr *uuid.UUID
-		if cpID.Valid {
-			v := cpID.UUID
+		if row.CounterpartyPartyID.Valid {
+			v := row.CounterpartyPartyID.UUID
 			cpPtr = &v
 		}
-		totals[id] = payableMinor
-		result[id] = AllocationEntryTarget{
-			ID:                  id,
-			Type:                entryType,
-			RecordStatus:        recordStatus,
+		totals[row.ID] = row.PayableMinor
+		result[row.ID] = AllocationEntryTarget{
+			ID:                  row.ID,
+			Type:                row.Type,
+			RecordStatus:        row.RecordStatus,
 			CounterpartyPartyID: cpPtr,
-			RemainingMinor:      payableMinor,
+			RemainingMinor:      row.PayableMinor,
 		}
 	}
-	if err := rows.Err(); err != nil {
-		_ = rows.Close()
-		return nil, err
-	}
-	_ = rows.Close()
 
-	paidRows, err := tx.QueryContext(ctx, `SELECT pa.entry_id, COALESCE(SUM(pa.amount_minor_units),0)::bigint
-		FROM expenses.payment_allocations pa
-		JOIN expenses.payments p ON p.org_id=pa.org_id AND p.id=pa.payment_id
-		WHERE pa.org_id=$1 AND pa.entry_id = ANY($2::uuid[]) AND p.voided_at IS NULL AND `+committedPaymentChequeCondition+`
-		GROUP BY pa.entry_id`, orgID, entryIDs)
+	paidRows, err := q.CommittedPaidMinorForEntries(ctx, sqlcgen.CommittedPaidMinorForEntriesParams{OrgID: orgID, EntryIdsCsv: entryCSV})
 	if err != nil {
 		return nil, err
 	}
-	defer func() { _ = paidRows.Close() }()
-	for paidRows.Next() {
-		var (
-			entryID   uuid.UUID
-			paidMinor int64
-		)
-		if err := paidRows.Scan(&entryID, &paidMinor); err != nil {
-			return nil, err
-		}
-		if target, ok := result[entryID]; ok {
-			rem := totals[entryID] - paidMinor
+	for _, row := range paidRows {
+		if target, ok := result[row.EntryID]; ok {
+			rem := totals[row.EntryID] - row.PaidMinor
 			if rem < 0 {
 				rem = 0
 			}
 			target.RemainingMinor = rem
-			result[entryID] = target
+			result[row.EntryID] = target
 		}
 	}
-	return result, paidRows.Err()
+	return result, nil
 }
 
-func loadExistingPaymentAllocationsTx(ctx context.Context, tx *sql.Tx, orgID, paymentID uuid.UUID) (map[uuid.UUID]struct{}, int64, error) {
-	rows, err := tx.QueryContext(ctx, `SELECT entry_id, amount_minor_units::bigint
-		FROM expenses.payment_allocations WHERE org_id=$1 AND payment_id=$2`, orgID, paymentID)
+func loadExistingPaymentAllocationsTx(ctx context.Context, q *sqlcgen.Queries, orgID, paymentID uuid.UUID) (map[uuid.UUID]struct{}, int64, error) {
+	rows, err := q.ListPaymentAllocationAmounts(ctx, sqlcgen.ListPaymentAllocationAmountsParams{OrgID: orgID, PaymentID: paymentID})
 	if err != nil {
 		return nil, 0, err
 	}
-	defer func() { _ = rows.Close() }()
-	ids := make(map[uuid.UUID]struct{})
+	ids := make(map[uuid.UUID]struct{}, len(rows))
 	var total int64
-	for rows.Next() {
-		var (
-			entryID uuid.UUID
-			amount  int64
-		)
-		if err := rows.Scan(&entryID, &amount); err != nil {
-			return nil, 0, err
-		}
-		ids[entryID] = struct{}{}
-		total += amount
+	for _, row := range rows {
+		ids[row.EntryID] = struct{}{}
+		total += row.AmountMinorUnits
 	}
-	return ids, total, rows.Err()
+	return ids, total, nil
 }
 
-func insertPaymentAllocationsTx(ctx context.Context, tx *sql.Tx, orgID, paymentID uuid.UUID, actor string, allocations []Allocation) error {
+func insertPaymentAllocationsTx(ctx context.Context, q *sqlcgen.Queries, orgID, paymentID uuid.UUID, actor string, allocations []Allocation) error {
 	for _, a := range allocations {
-		if _, err := tx.ExecContext(ctx, `INSERT INTO expenses.payment_allocations(
-			id, org_id, payment_id, entry_id, amount_minor_units, recorded_by_subject
-		) VALUES ($1, $2, $3, $4, $5, $6)`,
-			uuid.New(), orgID, paymentID, a.EntryID, strconv.FormatInt(a.AmountMinor, 10), actor,
-		); err != nil {
+		if err := q.InsertEntryPaymentAllocation(ctx, sqlcgen.InsertEntryPaymentAllocationParams{
+			ID:                uuid.New(),
+			OrgID:             orgID,
+			PaymentID:         paymentID,
+			EntryID:           a.EntryID,
+			AmountMinorUnits:  strconv.FormatInt(a.AmountMinor, 10),
+			RecordedBySubject: actor,
+		}); err != nil {
 			return err
 		}
 	}
