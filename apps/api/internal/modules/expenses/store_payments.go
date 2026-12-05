@@ -138,13 +138,13 @@ func (s *PostgresStore) ListOpenEntriesForCounterparty(
 	sites SiteScopeFilter,
 ) ([]OpenEntry, error) {
 	orgID := tenancy.MustOrg(ctx)
-	where := " WHERE r.org_id=$1 AND r.record_status='posted' AND r.type=$2 AND r.counterparty_party_id=$3 AND " + sqlNonPayrollRowPredicate("r") + " AND (r.amount_minor_units - COALESCE(pay.paid,0)) > 0"
+	where := " WHERE r.org_id=$1 AND r.record_status='posted' AND r.type=$2 AND r.counterparty_party_id=$3 AND " + sqlNonPayrollRowPredicate("r") + " AND (r.amount_minor_units - r.payable_reduction_minor_units - COALESCE(pay.paid,0)) > 0"
 	args := []any{orgID, direction, counterpartyPartyID}
 	where, args = applyExpenseSiteScope(where, args, sites)
 
 	rows, err := s.db.QueryContext(ctx, `SELECT
 		r.id, r.title, c.name_fa, c.name_en, r.due_on, r.purchase_at,
-		r.amount_minor_units::bigint, (r.amount_minor_units - COALESCE(pay.paid,0))::bigint
+		r.amount_minor_units::bigint, (r.amount_minor_units - r.payable_reduction_minor_units - COALESCE(pay.paid,0))::bigint
 		FROM expenses.expenses r
 		LEFT JOIN expenses.expense_categories c ON c.org_id=r.org_id AND c.id=r.category_id
 		LEFT JOIN LATERAL (
@@ -880,7 +880,7 @@ func loadAndLockAllocationEntriesTx(ctx context.Context, tx *sql.Tx, orgID uuid.
 	if len(entryIDs) == 0 {
 		return result, nil
 	}
-	rows, err := tx.QueryContext(ctx, `SELECT id, type, record_status, counterparty_party_id, amount_minor_units::bigint
+	rows, err := tx.QueryContext(ctx, `SELECT id, type, record_status, counterparty_party_id, (amount_minor_units - payable_reduction_minor_units)::bigint
 		FROM expenses.expenses WHERE org_id=$1 AND id = ANY($2::uuid[]) ORDER BY id ASC FOR UPDATE`, orgID, entryIDs)
 	if err != nil {
 		return nil, err
@@ -892,9 +892,9 @@ func loadAndLockAllocationEntriesTx(ctx context.Context, tx *sql.Tx, orgID uuid.
 			entryType    string
 			recordStatus string
 			cpID         uuid.NullUUID
-			totalMinor   int64
+			payableMinor int64
 		)
-		if err := rows.Scan(&id, &entryType, &recordStatus, &cpID, &totalMinor); err != nil {
+		if err := rows.Scan(&id, &entryType, &recordStatus, &cpID, &payableMinor); err != nil {
 			_ = rows.Close()
 			return nil, err
 		}
@@ -903,13 +903,13 @@ func loadAndLockAllocationEntriesTx(ctx context.Context, tx *sql.Tx, orgID uuid.
 			v := cpID.UUID
 			cpPtr = &v
 		}
-		totals[id] = totalMinor
+		totals[id] = payableMinor
 		result[id] = AllocationEntryTarget{
 			ID:                  id,
 			Type:                entryType,
 			RecordStatus:        recordStatus,
 			CounterpartyPartyID: cpPtr,
-			RemainingMinor:      totalMinor,
+			RemainingMinor:      payableMinor,
 		}
 	}
 	if err := rows.Err(); err != nil {

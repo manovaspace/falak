@@ -77,6 +77,10 @@ type Expense struct {
 	IsOverdue              bool      `json:"is_overdue"`
 	Payments               []Payment `json:"payments,omitempty"`
 
+	// PayableReductionMinorUnits is the part of the total that the received shortfall
+	// removes from what is owed (#674). It is stored on the expense and never shown alone.
+	PayableReductionMinorUnits string `json:"-"`
+
 	Quantity                 *string        `json:"quantity,omitempty"`
 	QuantityUnit             *string        `json:"quantity_unit,omitempty"`
 	Notes                    *string        `json:"notes,omitempty"`
@@ -560,7 +564,7 @@ var expenseSorts = map[string]expenseSortSpec{
 	"oldest":         {ranked: true, orderBy: "r.purchase_at ASC,r.created_at ASC,r.id ASC"},
 	"amount_desc":    {orderBy: "r.amount_minor_units DESC,r.id DESC"},
 	"amount_asc":     {orderBy: "r.amount_minor_units ASC,r.id ASC"},
-	"remaining_desc": {orderBy: "(r.amount_minor_units - pay.paid) DESC,r.id DESC"},
+	"remaining_desc": {orderBy: "(r.amount_minor_units - r.payable_reduction_minor_units - pay.paid) DESC,r.id DESC"},
 	"due_asc":        {orderBy: "r.due_on ASC NULLS LAST,r.id ASC"},
 }
 
@@ -587,9 +591,9 @@ const statusFilterOverdue = "overdue"
 func expenseStatusCondition(status string, next int) (condition string, binds bool, err error) {
 	switch status {
 	case statusUnpaid, statusPartial, statusPaid:
-		return fmt.Sprintf(`(CASE WHEN pay.paid = 0 THEN 'unpaid' WHEN pay.paid >= r.amount_minor_units THEN 'paid' ELSE 'partial' END) = $%d`, next), true, nil
+		return fmt.Sprintf(`(CASE WHEN pay.paid = 0 AND (r.amount_minor_units - r.payable_reduction_minor_units) > 0 THEN 'unpaid' WHEN pay.paid >= (r.amount_minor_units - r.payable_reduction_minor_units) THEN 'paid' ELSE 'partial' END) = $%d`, next), true, nil
 	case statusFilterOverdue:
-		return `(r.due_on IS NOT NULL AND r.due_on < (now() AT TIME ZONE 'Asia/Tehran')::date AND pay.paid < r.amount_minor_units)`, false, nil
+		return `(r.due_on IS NOT NULL AND r.due_on < (now() AT TIME ZONE 'Asia/Tehran')::date AND pay.paid < (r.amount_minor_units - r.payable_reduction_minor_units))`, false, nil
 	default:
 		return "", false, apierr.New(fiber.StatusBadRequest, apierr.InvalidStatus, "status must be unpaid, partial, paid, or overdue")
 	}

@@ -260,18 +260,28 @@ INSERT INTO expenses.expense_audit (org_id, actor_subject, action, target_type, 
 VALUES ($1, $2, $3, 'expense_category', $4, NULLIF(sqlc.narg('before')::text, '')::jsonb, NULLIF(sqlc.narg('after')::text, '')::jsonb);
 
 
+-- Stores the received shortfall of one expense (#674). Written by the purchase
+-- discrepancy reconcile after each receive, link or bill change, and only when the value moves.
+
+-- name: SetPayableReduction :exec
+UPDATE expenses.expenses
+SET payable_reduction_minor_units = LEAST(sqlc.arg(payable_reduction_minor_units)::bigint, amount_minor_units)
+WHERE org_id = sqlc.arg(org_id)::uuid AND id = sqlc.arg(id)::uuid
+  AND payable_reduction_minor_units <> LEAST(sqlc.arg(payable_reduction_minor_units)::bigint, amount_minor_units);
+
 -- Summaries of one account or provider over every expense of the organization
 -- that names it, in every status. paid is the sum of the non-voided payments of
--- each expense, as the expense read model derives it; remaining is the total
--- minus paid, never below zero per expense. The store formats the amounts.
+-- each expense, as the expense read model derives it; remaining is the payable
+-- (the total minus the received shortfall, #674) minus paid, never below zero per
+-- expense. The store formats the amounts.
 
 -- name: AccountExpenseSummary :one
 SELECT count(*)::bigint AS expense_count,
   COALESCE(SUM(r.entered_amount), 0)::text AS total_entered_amount,
   COALESCE(SUM(r.amount_minor_units), 0)::text AS total_minor_units,
   COALESCE(SUM(s.paid), 0)::text AS paid_minor_units,
-  COALESCE(SUM(GREATEST(r.amount_minor_units - s.paid, 0)), 0)::text AS remaining_minor_units,
-  (COUNT(*) FILTER (WHERE r.amount_minor_units - s.paid > 0))::bigint AS unpaid_count
+  COALESCE(SUM(GREATEST(r.amount_minor_units - r.payable_reduction_minor_units - s.paid, 0)), 0)::text AS remaining_minor_units,
+  (COUNT(*) FILTER (WHERE r.amount_minor_units - r.payable_reduction_minor_units - s.paid > 0))::bigint AS unpaid_count
 FROM expenses.expenses r
 LEFT JOIN LATERAL (
   SELECT COALESCE(SUM(pa.amount_minor_units), 0) AS paid
@@ -294,8 +304,8 @@ SELECT count(*)::bigint AS expense_count,
   COALESCE(SUM(r.entered_amount), 0)::text AS total_entered_amount,
   COALESCE(SUM(r.amount_minor_units), 0)::text AS total_minor_units,
   COALESCE(SUM(s.paid), 0)::text AS paid_minor_units,
-  COALESCE(SUM(GREATEST(r.amount_minor_units - s.paid, 0)), 0)::text AS remaining_minor_units,
-  (COUNT(*) FILTER (WHERE r.amount_minor_units - s.paid > 0))::bigint AS unpaid_count
+  COALESCE(SUM(GREATEST(r.amount_minor_units - r.payable_reduction_minor_units - s.paid, 0)), 0)::text AS remaining_minor_units,
+  (COUNT(*) FILTER (WHERE r.amount_minor_units - r.payable_reduction_minor_units - s.paid > 0))::bigint AS unpaid_count
 FROM expenses.expenses r
 LEFT JOIN LATERAL (
   SELECT COALESCE(SUM(pa.amount_minor_units), 0) AS paid

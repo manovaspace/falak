@@ -80,7 +80,16 @@ func deriveExpenseForDay(item *Expense, today string) {
 	if !paidOK || paid.Sign() < 0 {
 		paid = new(big.Int)
 	}
-	remaining := new(big.Int).Sub(total, paid)
+	// The payable is the total minus the received shortfall (#674). The total stays as billed.
+	reduction, reductionOK := new(big.Int).SetString(strings.TrimSpace(item.PayableReductionMinorUnits), 10)
+	if !reductionOK || reduction.Sign() < 0 {
+		reduction = new(big.Int)
+	}
+	payable := new(big.Int).Sub(total, reduction)
+	if payable.Sign() < 0 {
+		payable.SetInt64(0)
+	}
+	remaining := new(big.Int).Sub(payable, paid)
 	if remaining.Sign() < 0 {
 		remaining.SetInt64(0)
 	}
@@ -89,7 +98,7 @@ func deriveExpenseForDay(item *Expense, today string) {
 	item.PaidEnteredAmount, _ = fromMinorUnits(item.PaidMinorUnits)
 	item.RemainingEnteredAmount, _ = fromMinorUnits(item.RemainingMinorUnits)
 	switch {
-	case paid.Sign() == 0:
+	case paid.Sign() == 0 && payable.Sign() > 0:
 		item.Status = statusUnpaid
 	case remaining.Sign() == 0:
 		item.Status = statusPaid

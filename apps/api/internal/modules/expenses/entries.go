@@ -105,6 +105,9 @@ type Entry struct {
 	VoidReason           *string           `json:"void_reason,omitempty"`
 	AllowedActions       []string          `json:"allowed_actions"`
 
+	// PayableReductionMinorUnits is the received shortfall the payable subtracts from the total (#674). Never exposed.
+	PayableReductionMinorUnits string `json:"-"`
+
 	fromAccountSiteID *string
 	toAccountSiteID   *string
 }
