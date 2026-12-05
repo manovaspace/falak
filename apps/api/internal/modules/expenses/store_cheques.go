@@ -1550,21 +1550,34 @@ func (s *PostgresStore) ListChequesForCalendar(ctx context.Context, filter Chequ
 	fromStr := calendarDayUTC(filter.From).Format("2006-01-02")
 	toStr := calendarDayUTC(filter.To).Format("2006-01-02")
 
-	rangeArgs := []any{orgID, fromStr, toStr}
-	rangeConds := []string{
-		"ch.org_id = $1",
-		"ch.purpose = 'payment'",
-		"ch.status NOT IN ('cancelled', 'returned', 'transferred')",
-		"ch.due_date >= $2::date",
-		"ch.due_date <= $3::date",
+	rangeParams := sqlcgen.ListChequesForCalendarRangeParams{
+		OrgID:         orgID,
+		DueFrom:       fromStr,
+		DueTo:         toStr,
+		RestrictSites: filter.SiteScope.Restrict,
+		SiteIdsCsv:    uuidsCSV(filter.SiteScope.SiteIDs),
 	}
 	if filter.MoneyAccountID != nil {
-		rangeArgs = append(rangeArgs, *filter.MoneyAccountID)
-		rangeConds = append(rangeConds, "ch.money_account_id = $"+strconv.Itoa(len(rangeArgs)))
+		rangeParams.FilterMoneyAccount = true
+		rangeParams.MoneyAccountID = *filter.MoneyAccountID
 	}
-	rangeConds, rangeArgs = appendChequeSiteScope(rangeConds, rangeArgs, filter.SiteID, filter.SiteScope)
-	cheques, err := s.queryChequesWithEnrich(ctx, " WHERE "+strings.Join(rangeConds, " AND "), rangeArgs)
+	if filter.SiteID != nil {
+		rangeParams.FilterSite = true
+		rangeParams.SiteID = *filter.SiteID
+	}
+	rangeRows, err := s.queries.ListChequesForCalendarRange(ctx, rangeParams)
 	if err != nil {
+		return ChequeCalendarData{}, err
+	}
+	cheques := make([]Cheque, 0, len(rangeRows))
+	for _, row := range rangeRows {
+		ch, err := chequeFromByIDRow(sqlcgen.GetChequeByIDRow(row))
+		if err != nil {
+			return ChequeCalendarData{}, err
+		}
+		cheques = append(cheques, ch)
+	}
+	if err := s.enrichChequeParties(ctx, cheques); err != nil {
 		return ChequeCalendarData{}, err
 	}
 
