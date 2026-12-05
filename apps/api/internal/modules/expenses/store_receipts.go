@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -48,17 +49,6 @@ var ErrReceiptLinkNotFound = errors.New("expenses: receipt link not found")
 // emits it in this release; the consumer keeps a void that arrives before its
 // record as a tombstone, so the late record writes nothing.
 const SubjectReceiveVoided = "inventory.receive.voided"
-
-// uncoveredReceiptLineSQL is true when a stock line of the receipt (alias r) has no
-// active link from a bill line with the same item. A receipt is unbilled while it
-// has such a line and no void. The bill line is joined so a link is judged by its
-// item, never by the receipt alone (finding 5).
-const uncoveredReceiptLineSQL = `EXISTS (SELECT 1 FROM expenses.unbilled_receipt_lines rl
-		WHERE rl.org_id=r.org_id AND rl.batch_id=r.batch_id
-		  AND NOT EXISTS (SELECT 1 FROM expenses.receipt_links l
-		    JOIN expenses.expense_lines el ON el.org_id=l.org_id AND el.id=l.line_id
-		    WHERE l.org_id=r.org_id AND l.batch_id=r.batch_id AND l.unlinked_at IS NULL
-		      AND el.item_id=rl.item_id))`
 
 // receiptBatchLockKey names the advisory lock of one receipt in one organization.
 // Link, receive void and receive projection take it, so a link cannot commit on a
@@ -338,15 +328,7 @@ func (s *PostgresStore) UnbilledReceipts(ctx context.Context, filter UnbilledRec
 	if limit <= 0 || limit > 200 {
 		limit = 50
 	}
-	siteIDs := filter.SiteIDs
-	if siteIDs == nil {
-		siteIDs = []uuid.UUID{}
-	}
-	var siteArg any
-	if filter.SiteID != nil {
-		siteArg = *filter.SiteID
-	}
-	out, supplierIDs, err := s.unbilledReceiptsTx(ctx, siteArg, filter, siteIDs, limit)
+	out, supplierIDs, err := s.unbilledReceiptsTx(ctx, filter, limit)
 	if err != nil {
 		return nil, err
 	}
@@ -366,46 +348,34 @@ func (s *PostgresStore) UnbilledReceipts(ctx context.Context, filter UnbilledRec
 
 // unbilledReceiptsTx reads the unbilled list inside one read transaction. It
 // returns the supplier ids to name after the transaction closes.
-func (s *PostgresStore) unbilledReceiptsTx(ctx context.Context, siteArg any, filter UnbilledReceiptFilter, siteIDs []uuid.UUID, limit int) ([]UnbilledReceipt, []uuid.UUID, error) {
+func (s *PostgresStore) unbilledReceiptsTx(ctx context.Context, filter UnbilledReceiptFilter, limit int) ([]UnbilledReceipt, []uuid.UUID, error) {
 	tx, err := database.BeginTx(ctx, s.db, &sql.TxOptions{ReadOnly: true})
 	if err != nil {
 		return nil, nil, err
 	}
 	defer func() { _ = tx.Rollback() }()
 	org := tenancy.MustOrg(ctx)
-	rows, err := tx.QueryContext(ctx, `SELECT r.batch_id, r.site_id, r.supplier_party_id, r.received_at
-		FROM expenses.unbilled_receipts r
-		WHERE r.org_id=$1
-		  AND ($2::uuid IS NULL OR r.site_id=$2)
-		  AND (NOT $3::bool OR r.site_id = ANY($4::uuid[]))
-		  AND NOT EXISTS (SELECT 1 FROM expenses.voided_receipts v WHERE v.org_id=r.org_id AND v.batch_id=r.batch_id)
-		  AND `+uncoveredReceiptLineSQL+`
-		ORDER BY r.received_at DESC, r.batch_id DESC
-		LIMIT $5`, org, siteArg, filter.RestrictSites, siteIDs, limit)
+	rows, err := sqlcgen.New(tx).ListUnbilledReceipts(ctx, sqlcgen.ListUnbilledReceiptsParams{
+		OrgID:         org,
+		SiteID:        nullUUIDFromPtr(filter.SiteID),
+		RestrictSites: filter.RestrictSites,
+		SiteIdsCsv:    uuidsCSV(filter.SiteIDs),
+		RowLimit:      int32(limit),
+	})
 	if err != nil {
 		return nil, nil, err
 	}
 	var out []UnbilledReceipt
 	var supplierIDs []uuid.UUID
-	for rows.Next() {
-		var receipt UnbilledReceipt
-		var supplier uuid.NullUUID
-		if err := rows.Scan(&receipt.BatchID, &receipt.SiteID, &supplier, &receipt.ReceivedAt); err != nil {
-			_ = rows.Close()
-			return nil, nil, err
-		}
-		if supplier.Valid {
-			id := supplier.UUID
+	for _, row := range rows {
+		receipt := UnbilledReceipt{BatchID: row.BatchID, SiteID: row.SiteID, ReceivedAt: row.ReceivedAt}
+		if row.SupplierPartyID.Valid {
+			id := row.SupplierPartyID.UUID
 			receipt.supplierID = &id
 			supplierIDs = append(supplierIDs, id)
 		}
 		out = append(out, receipt)
 	}
-	if err := rows.Err(); err != nil {
-		_ = rows.Close()
-		return nil, nil, err
-	}
-	_ = rows.Close()
 	if len(out) == 0 {
 		return out, nil, nil
 	}
@@ -436,26 +406,22 @@ func (s *PostgresStore) ReceiptsByBatch(ctx context.Context, batchIDs []uuid.UUI
 	}
 	defer func() { _ = tx.Rollback() }()
 	org := tenancy.MustOrg(ctx)
-	rows, err := tx.QueryContext(ctx, `SELECT r.batch_id, r.site_id, r.received_at,
-		EXISTS(SELECT 1 FROM expenses.voided_receipts v WHERE v.org_id=r.org_id AND v.batch_id=r.batch_id),
-		NOT `+uncoveredReceiptLineSQL+`
-		FROM expenses.unbilled_receipts r WHERE r.org_id=$1 AND r.batch_id = ANY($2)`, org, batchIDs)
+	rows, err := sqlcgen.New(tx).ListReceiptBatchStates(ctx, sqlcgen.ListReceiptBatchStatesParams{
+		OrgID:       org,
+		BatchIdsCsv: uuidsCSV(batchIDs),
+	})
 	if err != nil {
 		return nil, err
 	}
-	for rows.Next() {
-		var receipt UnbilledReceipt
-		if err := rows.Scan(&receipt.BatchID, &receipt.SiteID, &receipt.ReceivedAt, &receipt.Voided, &receipt.Linked); err != nil {
-			_ = rows.Close()
-			return nil, err
+	for _, row := range rows {
+		out[row.BatchID] = UnbilledReceipt{
+			BatchID:    row.BatchID,
+			SiteID:     row.SiteID,
+			ReceivedAt: row.ReceivedAt,
+			Voided:     row.Voided,
+			Linked:     row.Linked,
 		}
-		out[receipt.BatchID] = receipt
 	}
-	if err := rows.Err(); err != nil {
-		_ = rows.Close()
-		return nil, err
-	}
-	_ = rows.Close()
 	ids := make([]uuid.UUID, 0, len(out))
 	for id := range out {
 		ids = append(ids, id)
@@ -477,28 +443,21 @@ func receiptLinesTx(ctx context.Context, tx *sql.Tx, org uuid.UUID, batchIDs []u
 	if len(batchIDs) == 0 {
 		return out, nil
 	}
-	rows, err := tx.QueryContext(ctx, `SELECT batch_id, item_id, location_id, quantity::text
-		FROM expenses.unbilled_receipt_lines WHERE org_id=$1 AND batch_id = ANY($2)
-		ORDER BY batch_id, line_index`, org, batchIDs)
+	rows, err := sqlcgen.New(tx).ListReceiptLinesByBatches(ctx, sqlcgen.ListReceiptLinesByBatchesParams{
+		OrgID:       org,
+		BatchIdsCsv: uuidsCSV(batchIDs),
+	})
 	if err != nil {
 		return nil, err
 	}
-	defer func() { _ = rows.Close() }()
-	for rows.Next() {
-		var batchID uuid.UUID
-		var line UnbilledReceiptLine
-		var qty string
-		if err := rows.Scan(&batchID, &line.ItemID, &line.LocationID, &qty); err != nil {
-			return nil, err
-		}
-		parsed, err := quantity.Parse(qty)
+	for _, row := range rows {
+		parsed, err := quantity.Parse(row.Quantity)
 		if err != nil {
 			return nil, err
 		}
-		line.Quantity = parsed
-		out[batchID] = append(out[batchID], line)
+		out[row.BatchID] = append(out[row.BatchID], UnbilledReceiptLine{ItemID: row.ItemID, LocationID: row.LocationID, Quantity: parsed})
 	}
-	return out, rows.Err()
+	return out, nil
 }
 
 // LinkReceipts links one bill line to the given receipts in one transaction. It
@@ -616,22 +575,29 @@ func (s *PostgresStore) ActiveReceiptLinks(ctx context.Context, expenseID, lineI
 		return nil, err
 	}
 	defer func() { _ = tx.Rollback() }()
-	rows, err := tx.QueryContext(ctx, `SELECT id, batch_id, created_by, created_at FROM expenses.receipt_links
-		WHERE org_id=$1 AND expense_id=$2 AND line_id=$3 AND unlinked_at IS NULL
-		ORDER BY created_at, id`, tenancy.MustOrg(ctx), expenseID, lineID)
+	rows, err := sqlcgen.New(tx).ListActiveReceiptLinks(ctx, sqlcgen.ListActiveReceiptLinksParams{
+		OrgID:     tenancy.MustOrg(ctx),
+		ExpenseID: expenseID,
+		LineID:    lineID,
+	})
 	if err != nil {
 		return nil, err
 	}
-	defer func() { _ = rows.Close() }()
-	out := make([]ReceiptLink, 0)
-	for rows.Next() {
-		var link ReceiptLink
-		if err := rows.Scan(&link.ID, &link.BatchID, &link.CreatedBy, &link.CreatedAt); err != nil {
-			return nil, err
-		}
-		out = append(out, link)
+	out := make([]ReceiptLink, 0, len(rows))
+	for _, row := range rows {
+		out = append(out, ReceiptLink{ID: row.ID, BatchID: row.BatchID, CreatedBy: row.CreatedBy, CreatedAt: row.CreatedAt})
 	}
-	return out, rows.Err()
+	return out, nil
+}
+
+// uuidsCSV renders ids as the comma-separated list the array predicates in the
+// receipt list queries parse. An empty list renders as "", which matches nothing.
+func uuidsCSV(ids []uuid.UUID) string {
+	parts := make([]string, 0, len(ids))
+	for _, id := range ids {
+		parts = append(parts, id.String())
+	}
+	return strings.Join(parts, ",")
 }
 
 // receiptSupplierParam maps an optional supplier party to its nullable column value.
