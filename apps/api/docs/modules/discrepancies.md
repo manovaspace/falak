@@ -134,7 +134,7 @@ Opening and closing use one judgement per source: `ReconcileSource` and `reconci
 
 Deferred from #658 to the triage issues linked above:
 
-- Raw SQL remains in some expenses store files (`store_postgres.go`, `store_entries.go`, `store_drafts.go`, `store_cheques.go` and others). `store_receipts.go` has none. Most of what remains is dynamic list, count and update builders driven by filters. A few static statements are still raw. Tracked in [#673](https://github.com/manovaspace/falak/issues/673).
+- Raw SQL remains outside the expenses `store_*.go` files, in `expenses/describer.go`, `expenses/receive.go` and `expenses/reports_port.go`. The `store_*.go` files have none. Tracked in [#858](https://github.com/manovaspace/falak/issues/858). The `store_*.go` cleanup is tracked in [#673](https://github.com/manovaspace/falak/issues/673) and [#821](https://github.com/manovaspace/falak/issues/821).
 
 ### Tests
 
