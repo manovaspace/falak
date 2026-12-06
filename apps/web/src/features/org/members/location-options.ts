@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
-import { inventoryKeys } from "../../../lib/data/inventory";
 import { opsApi } from "../../../shared/api";
+import { inventoryKeys } from "../../inventory";
 
 export type LocationOption = { id: string; name: Record<"fa" | "en", string> };
 

@@ -83,12 +83,7 @@ export const RULES = [
       spec === "@manovaspace/ui" ||
       spec.startsWith("@manovaspace/ui/"),
     allow: {
-      "lib/data/inventory.ts": 1,
       "lib/data/expenses.ts": 1,
-      "lib/data/wizard-queries.ts": 1,
-      "lib/data/activity.ts": 1,
-      "lib/data/ledger.ts": 1,
-      "lib/data/alerts.ts": 1,
     },
   },
   {

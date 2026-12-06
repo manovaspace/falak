@@ -49,11 +49,11 @@ I move items from the place I am at to another location, with a quantity for eac
 - Server: both locations must be active and both must accept the item's storage condition (`apps/api/internal/modules/inventory/movement_batches.go:256-268`). The source is locked with the destination (`apps/api/internal/modules/inventory/movement_batches.go:96`).
 - Server: a transfer writes two ledger rows per item, `TRANSFER_OUT` (negative) and `TRANSFER_IN` (positive), in one transaction (`apps/api/internal/modules/inventory/movement_batches.go:220-226`).
 - Server: the source balance is read under lock; a shortfall returns `insufficient_stock` (`apps/api/internal/modules/inventory/movement_batches.go:103-117`).
-- History: the `TRANSFER_OUT` row carries both ends; `TRANSFER_IN` is folded into it (`apps/web/src/lib/data/mappers.ts:164-200`).
+- History: the `TRANSFER_OUT` row carries both ends; `TRANSFER_IN` is folded into it (`apps/web/src/features/inventory/model/mappers.ts`).
 - Success: no toast. Dialog swaps to «کالاها جابه‌جا شدن و ثبت شدن!» (Transfer recorded successfully), «انجام شد» (Done), «بازگشت به خانه» (Return home, closes the wizard only).
 - Double submit and retry: same as Receive. One in-flight guard; the same draft keeps its request id.
 - Close: with nothing selected and no source, the wizard closes at once. Otherwise it asks «از این عملیات خارج می‌شوید؟» (Exit this operation?).
-- Balances: stock falls at source and rises at destination; all inventory queries refetch on success (`apps/web/src/lib/data/inventory.ts:147-149`).
+- Balances: stock falls at source and rises at destination; all inventory queries refetch on success (`apps/web/src/features/inventory/api/inventory.ts`).
 - Changing the source keeps selected items and their rows. Rows above the new source stock block «ادامه» (`apps/web/src/lib/movements/flow.ts:178-179`).
 - Confirm dialogs and exit prompts: cancel first, action last, like sheet footers (D: 2026-11-24, manovaspace/falak#414).
 

@@ -11,7 +11,6 @@ import {
 import AdaptiveEntityTable from "../../components/AdaptiveEntityTable";
 import { InlineLoadError } from "../../components/InlineLoadError";
 import { ItemAvatar } from "../../components/ItemAvatar";
-import { stockBadgeStatus } from "../../lib/data/inventory-detail";
 import { useI18n } from "../../lib/i18n";
 import {
   DEFAULT_INVENTORY_STATUS,
@@ -27,6 +26,7 @@ import {
 } from "../../lib/list";
 import type { Item, NamedEntity } from "../../lib/store";
 import { formatNumber } from "../../shared/format";
+import { stockBadgeStatus } from "./model/detail";
 import { StockStatusBadge } from "./StockStatusBadge";
 
 export function ItemList({

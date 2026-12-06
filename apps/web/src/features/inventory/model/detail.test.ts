@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { stockBadgeStatus } from "./inventory-detail";
+import { stockBadgeStatus } from "./detail";
 
 describe("stockBadgeStatus", () => {
   it("maps the API stock status to the badge vocabulary", () => {

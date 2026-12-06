@@ -1,4 +1,4 @@
-import type { PartySummary } from "../../lib/data/mappers";
+import type { PartySummary } from "../../lib/data/expense-mappers";
 
 /**
  * What the summary cards show for one party. Money stays in whole Toman; the

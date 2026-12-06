@@ -22,7 +22,6 @@ import { InlineLoadError } from "../../components/InlineLoadError";
 import ResponsiveSheet from "../../components/Sheet";
 import { TextField } from "../../components/ui";
 import { countLabel } from "../../lib/count-label";
-import { useCategories } from "../../lib/data/inventory-lookups";
 import { useI18n } from "../../lib/i18n";
 import { filterItemLogos, itemLogoSrc } from "../../lib/item-logos";
 import type {
@@ -31,6 +30,7 @@ import type {
   Item,
   NamedEntity,
 } from "../../lib/store";
+import { useCategories } from "./api/lookups";
 
 export const catalogTitleKeys = {
   items: "addItem",

@@ -33,15 +33,14 @@ export const ALLOW = {
   "features/finance/parties/PartyDetailSheet.tsx": 1032,
   "lib/data/expense-categories.ts": 957,
   "lib/auth-client.ts": 849,
-  "features/inventory/ActivityPage.tsx": 738,
+  "features/inventory/ActivityPage.tsx": 730,
   "features/org/settings/RolesPage.tsx": 728,
   "features/finance/RecordFinancePaymentSheet.tsx": 682,
   "features/inventory/CatalogPage.tsx": 666,
   "features/finance/expenses/ExpenseDetailView.tsx": 634,
-  "lib/data/mappers.ts": 543,
   "features/inventory/CatalogEntryDialog.tsx": 542,
-  "features/inventory/CatalogDetailPanel.tsx": 522,
-  "features/org/members/MembersPage.tsx": 492,
+  "features/inventory/CatalogDetailPanel.tsx": 517,
+  "features/org/members/MembersPage.tsx": 489,
   "components/LoginPage.tsx": 484,
   "features/org/members/AccountAccessSheet.tsx": 461,
   "features/people/EmployeePage.tsx": 472,
@@ -57,7 +56,6 @@ export const ALLOW = {
   "features/finance/MoneyAccountForm.tsx": 420,
   "features/finance/expenses/EntryAttachmentsSection.tsx": 416,
   "lib/data/money-accounts.ts": 410,
-  "lib/data/inventory-lookups.ts": 405,
 };
 
 function walk(dir, out = []) {

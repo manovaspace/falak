@@ -5,7 +5,6 @@ import { Fragment, type ReactNode } from "react";
 import { InlineLoadError } from "../../../components/InlineLoadError";
 import ListToolbar, { type SortOption } from "../../../components/ListToolbar";
 import { PickerPagination } from "../../../components/PickerPagination";
-import type { WizardItemsPage } from "../../../lib/data/wizard-queries";
 import { useI18n } from "../../../lib/i18n";
 import {
   type ItemPickerState,
@@ -15,6 +14,7 @@ import {
 } from "../../../lib/item-picker";
 import { singleField } from "../../../lib/list/filter-fields";
 import type { Item } from "../../../lib/store";
+import type { WizardItemsPage } from "../api/wizard-queries";
 
 export interface ItemPickerProps {
   id: string;

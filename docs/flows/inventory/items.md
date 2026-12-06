@@ -48,7 +48,7 @@ I find an item, see how much stock it has and where, and check its recent moveme
 - **Read-only subscription:** list and detail stay readable. No write action is offered here.
 
 ## Rules
-- The list has no active/inactive filter. Inactive items appear with the rest (`apps/web/src/lib/data/inventory.ts`, `apps/api/internal/modules/inventory/store_postgres.go`).
+- The list has no active/inactive filter. Inactive items appear with the rest (`apps/web/src/features/inventory/api/inventory.ts`, `apps/api/internal/modules/inventory/store_postgres.go`).
 - Status comes from stock: «موجود» (In stock, ok), «کم‌موجود» (Low stock), «ناموجود» (Out of stock). Badge text from `apps/web/src/features/inventory/StockStatusBadge.tsx`.
 - Stock columns and stock sort need stock visibility (`inventory.balance.read`). The route already requires it (inferred: the hidden-stock branch is not reachable through this route).
 - Filters are in the filter sheet with active chips. There is no pill row (manovaspace/falak#411) (D: 2026-11-24).

@@ -17,9 +17,6 @@ import {
   LocationSearchSelect,
   localized,
 } from "../../../../components/wizards/WizardComponents";
-import { useInventoryLocationsPage } from "../../../../lib/data/inventory";
-import { useNames } from "../../../../lib/data/inventory-lookups";
-import type { SelectedItems } from "../../../../lib/data/wizard-queries";
 import { useI18n } from "../../../../lib/i18n";
 import { defaultInventoryListState } from "../../../../lib/inventory-list";
 import {
@@ -36,6 +33,9 @@ import {
 } from "../../../../lib/movements/rules";
 import type { Store } from "../../../../lib/store";
 import { formatNumber } from "../../../../shared/format";
+import { useInventoryLocationsPage } from "../../api/inventory";
+import { useNames } from "../../api/lookups";
+import type { SelectedItems } from "../../api/wizard-queries";
 
 /** How many locations are offered as the next open destination for receive. */
 const OPEN_DESTINATION_PAGE_SIZE = 20;

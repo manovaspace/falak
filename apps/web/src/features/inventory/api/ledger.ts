@@ -6,10 +6,10 @@ import type {
 } from "@falak/core/api/generated";
 import { useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
-import { opsApi } from "../../shared/api";
-import type { Transaction } from "../store";
-import { inventoryKeys } from "./inventory";
-import { movementsToTransactions } from "./mappers";
+import type { Transaction } from "../../../lib/store";
+import { opsApi } from "../../../shared/api";
+import { movementsToTransactions } from "../model/mappers";
+import { inventoryKeys } from "./keys";
 
 type LedgerFilter = Omit<
   NonNullable<ListMovementsData["query"]>,

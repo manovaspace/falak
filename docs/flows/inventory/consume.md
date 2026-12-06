@@ -48,11 +48,11 @@ When the kitchen or floor uses items from a location, I record how much was used
 - Server: one `CONSUME` ledger row per item with negative quantity (`apps/api/internal/modules/inventory/movement_batches.go:231-234`).
 - Server: the location is locked, the balance read in the same transaction, and a shortfall returns `insufficient_stock` (`apps/api/internal/modules/inventory/movement_batches.go:103-117`, `apps/api/internal/modules/inventory/store_movements.go:366` lock).
 - Server: the location must be active and accept the item's storage condition (`apps/api/internal/modules/inventory/movement_batches.go:256-268`).
-- History: one consume transaction per batch (`apps/web/src/lib/data/mappers.ts:149-161`, `MOVEMENT_ACTIONS` maps `CONSUME` to `consume`).
+- History: one consume transaction per batch (`apps/web/src/features/inventory/model/mappers.ts`, `MOVEMENT_ACTIONS` maps `CONSUME` to `consume`).
 - Success: no toast. Dialog shows «مصرف ثبت شد؛ دستت درد نکونه!» (Consumption recorded successfully), «انجام شد» (Done), «بازگشت به خانه» (Return home, closes the wizard only).
 - Double submit and retry: same as Receive. One in-flight guard and a stable request id for the same draft.
 - Close: with nothing selected and no source, closes at once. Otherwise asks «از این عملیات خارج می‌شوید؟» (Exit this operation?).
-- Balances: stock falls at the source. All inventory queries refetch on success (`apps/web/src/lib/data/inventory.ts:147-149`).
+- Balances: stock falls at the source. All inventory queries refetch on success (`apps/web/src/features/inventory/api/inventory.ts`).
 - Batch note: consume and transfer batches never send row notes. Only waste sends notes (`apps/web/src/lib/movements/batch.ts`).
 - Confirm dialogs and exit prompts: cancel first, action last, like sheet footers (D: 2026-11-24, manovaspace/falak#414).
 

@@ -21,22 +21,6 @@ import { MobileRowsSkeleton } from "../../components/loading/Skeletons";
 import { AppListPage } from "../../components/page/AppListPage";
 import { ToneBadge } from "../../components/ui";
 import { countLabel } from "../../lib/count-label";
-import {
-  type ActivitySort,
-  activityListQuery,
-  useActivityMovements,
-} from "../../lib/data/activity";
-import {
-  NAME_PLACEHOLDER_CLASS,
-  transactionNameRefs,
-} from "../../lib/data/activity-lookups";
-import {
-  type NameLookup,
-  useCategories,
-  useItem,
-  useLocation,
-  useNames,
-} from "../../lib/data/inventory-lookups";
 import type { DateRange } from "../../lib/date-filter";
 import {
   activePreset,
@@ -65,6 +49,14 @@ import { formatNumber } from "../../shared/format";
 import { formatDateTime } from "../../shared/format-date";
 import { dateRangeLabel, useActivityFilterFields } from "./ActivityFilters";
 import { ActivityItemPicker } from "./ActivityItemPicker";
+import { useActivityMovements } from "./api/activity";
+import { useCategories, useItem, useLocation, useNames } from "./api/lookups";
+import { type ActivitySort, activityListQuery } from "./model/activity";
+import {
+  NAME_PLACEHOLDER_CLASS,
+  transactionNameRefs,
+} from "./model/activity-lookups";
+import type { NameLookup } from "./model/lookups";
 
 export const actionToneMap: Record<
   ActionType,

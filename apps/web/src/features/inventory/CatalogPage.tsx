@@ -20,11 +20,6 @@ import Icon from "../../components/Icon";
 import { InlineLoadError } from "../../components/InlineLoadError";
 import { ItemAvatar } from "../../components/ItemAvatar";
 import { AppListPage } from "../../components/page/AppListPage";
-import {
-  useInventoryItemsPage,
-  useInventoryLocationsPage,
-} from "../../lib/data/inventory";
-import { useCategories } from "../../lib/data/inventory-lookups";
 import { type Locale, useI18n } from "../../lib/i18n";
 import type { InventoryListState } from "../../lib/inventory-list";
 import { singleField } from "../../lib/list/filter-fields";
@@ -41,6 +36,11 @@ import type {
 } from "../../lib/store";
 import { useDebouncedValue } from "../../lib/use-debounced-value";
 import { apiErrorMessageKey } from "../../shared/errors";
+import {
+  useInventoryItemsPage,
+  useInventoryLocationsPage,
+} from "./api/inventory";
+import { useCategories } from "./api/lookups";
 import CatalogDetailPanel from "./CatalogDetailPanel";
 import CatalogEntryDialog, { catalogTitleKeys } from "./CatalogEntryDialog";
 

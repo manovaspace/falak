@@ -5,9 +5,9 @@ import {
   useMutation,
   useQueryClient,
 } from "@tanstack/react-query";
-import { inventoryKeys } from "../../../lib/data/inventory";
 import { opsApi } from "../../../shared/api";
 import { queryRoots } from "../../../shared/query-keys";
+import { inventoryKeys } from "../../inventory";
 import { accountKeys, memberKeys } from "./keys";
 
 /** Mutation options shared by the hook and its test. */

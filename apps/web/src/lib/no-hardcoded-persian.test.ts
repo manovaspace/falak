@@ -16,7 +16,7 @@ const ALLOW: Record<string, string> = {
   "components/ui.tsx": "digit character class in a regex, not UI text",
   "lib/display-name.ts":
     "bilingual { fa, en } name data, selected by locale at render",
-  "lib/data/mappers.ts":
+  "features/inventory/model/mappers.ts":
     "bilingual { fa, en } waste-reason name data, selected by locale at render",
   "lib/item-logos.ts": "seed item names (nameFa) for logo matching",
   "lib/permission-labels.ts":

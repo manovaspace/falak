@@ -8,11 +8,6 @@ import {
   localized,
 } from "../../../../components/wizards/WizardComponents";
 import { countLabel } from "../../../../lib/count-label";
-import {
-  useCategories,
-  useLocation,
-} from "../../../../lib/data/inventory-lookups";
-import { useWizardItemsPage } from "../../../../lib/data/wizard-queries";
 import { useI18n } from "../../../../lib/i18n";
 import {
   categoryFilterOptions,
@@ -20,6 +15,8 @@ import {
   itemPickerRequest,
 } from "../../../../lib/item-picker";
 import type { MovementKind } from "../../../../lib/movements/rules";
+import { useCategories, useLocation } from "../../api/lookups";
+import { useWizardItemsPage } from "../../api/wizard-queries";
 import { ItemPicker } from "../ItemPicker";
 
 export function ItemsStep({

@@ -1,18 +1,11 @@
-"use client";
-
 import type { ItemStatus } from "@falak/core/api/generated";
-import { useInfiniteQuery } from "@tanstack/react-query";
-import { useMemo } from "react";
-import { opsApi } from "../../shared/api";
 import {
   defaultInventoryListState,
   type InventoryItemsQuery,
   inventoryItemsQuery,
-} from "../inventory-list";
-import type { PageSize } from "../list";
-import type { Item } from "../store";
-import { inventoryKeys } from "./inventory";
-import { itemToUi } from "./mappers";
+} from "../../../lib/inventory-list";
+import type { PageSize } from "../../../lib/list";
+import type { Item } from "../../../lib/store";
 
 /** Rows per request in the alerts sheet; the sheet loads the next page on scroll. */
 export const ALERT_PAGE_SIZE: PageSize = 20;
@@ -62,41 +55,4 @@ export interface StockAlertItems {
   loadFailed: boolean;
   loadMore(): void;
   retry(): void;
-}
-
-/**
- * Active items in one alert group, loaded page by page so the sheet never
- * holds the whole catalog. Keys start with "inventory", so every inventory
- * write refreshes them.
- */
-export function useStockAlertItems(
-  status: AlertStatus,
-  enabled = true,
-): StockAlertItems {
-  const result = useInfiniteQuery({
-    queryKey: [...inventoryKeys.all, "alert-items", status],
-    queryFn: ({ pageParam }) =>
-      opsApi.listItems(alertItemsQuery(status, pageParam)),
-    initialPageParam: 1,
-    getNextPageParam: (_last, pages) => nextAlertPage(pages),
-    enabled,
-  });
-
-  const pages = result.data?.pages;
-  const items = useMemo(
-    () => (pages ?? []).flatMap((page) => page.items).map(itemToUi),
-    [pages],
-  );
-  const hasData = pages !== undefined;
-
-  return {
-    items,
-    total: pages?.[0]?.total ?? 0,
-    status: hasData ? "ready" : result.isError ? "error" : "loading",
-    hasMore: result.hasNextPage,
-    isLoadingMore: result.isFetchingNextPage,
-    loadFailed: hasData && result.isError,
-    loadMore: () => void result.fetchNextPage(),
-    retry: () => void result.refetch(),
-  };
 }

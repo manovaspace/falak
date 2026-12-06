@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { Item as ApiItem } from "@falak/core/api/generated";
-import type { Transaction } from "../store";
+import type { Transaction } from "../../../lib/store";
 import {
   itemPickerQuery,
   NAME_PLACEHOLDER_CLASS,
