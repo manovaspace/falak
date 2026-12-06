@@ -71,7 +71,7 @@ Dev server runs on **port 10102**.
 4. **Tokens only.** Semantic Tailwind tokens; no hex, no raw palette classes, no inline `style` except computed widths.
 5. **Phone and tablet first.** Verify at 390 and 768 px before 1440 px, RTL at every width, 44 px touch targets.
 6. **Copy lives in the catalogs.** Every string is in `apps/web/src/lib/i18n.tsx` in `fa` and `en`; Persian digits on `fa` pages via `DataValue` / `localizeDigits`.
-7. **One pattern per page type.** Lists render through `components/page/ListPage.tsx`; flows open in sheets; no toasts.
+7. **One pattern per page type.** Lists render through `components/page/AppListPage.tsx`; flows open in sheets; no toasts.
 8. **Persistence boundaries** — Inventory, expenses, identity, and role assignments use the authenticated API and PostgreSQL. People is API-backed (`people` schema, one versioned document per organization) and never persisted in the browser; do not add in-memory Inventory fallback or treat client state as authorization.
 
 ## Engineering gotchas
