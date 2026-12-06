@@ -494,12 +494,6 @@ export const KIT_LOOK_OVERRIDE = {
       "pre-ADR-078 look classes on kit components (text-xs, font-semibold, h-7, px-2, …)",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
-  "features/finance/expenses/ExpenseHistoryView.tsx": {
-    count: 12,
-    reason:
-      "pre-ADR-078 look classes on kit components (min-h-11, text-xs, falak-skeleton, h-4, …)",
-    issue: "https://github.com/manovaspace/falak/issues/438",
-  },
   "features/finance/expenses/ExpenseRevisionView.tsx": {
     count: 11,
     reason:
