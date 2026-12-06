@@ -763,31 +763,6 @@ html[dir="rtl"] .adjust-strip__arrow {
   font-size: 1.05rem;
 }
 
-.report-card {
-  margin-bottom: 2rem;
-  padding: 1.25rem;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  background: var(--card);
-  box-shadow: var(--shadow-sm);
-}
-
-.report-card__header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 1rem;
-}
-
-.report-card__header h2 {
-  margin: 0;
-  font-size: 1.05rem;
-}
-
-.report-card .activity-list {
-  border-radius: var(--radius-md);
-}
-
 .chart-hint {
   margin: -0.4rem 0 1rem;
   color: var(--muted-foreground);
