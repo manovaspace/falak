@@ -93,13 +93,13 @@ Smaller (8,564 lines) and cleaner, but it repeats the web app's patterns: its ow
 
 | Metric | Now | Target |
 |---|---|---|
-| `kit-look-override` allowances | 909 | 0 (only kit-gap entries with an open design-system issue) |
+| `kit-look-override` allowances | 909 → 866 (811 after #958) | 0 (only kit-gap entries with an open design-system issue) |
 | `raw-element` allowances | 19 | ≤ 5, each with a kit issue |
-| `globals.css` lines / global classes | 2,380 / 172 → 1,944 / 156 | < 150 / 0 |
-| Files over 400 lines (non-test, non-generated) | 20+ | 0 (i18n catalogs exempt) |
-| Components calling `useQuery` directly | 10 | 0 |
-| `useForm` forms | 0 | every form with more than two fields |
-| Source-reading test files | 92 | 0 |
+| `globals.css` lines / global classes | 2,380 / 172 → 1,577 / 111 | < 150 / 0 |
+| Files over 400 lines (non-test, non-generated) | 20+ → 0 | 0 (i18n catalogs exempt) |
+| Components calling `useQuery` directly | 10 → 0 | 0 |
+| `useForm` forms | 0 → 4 | every form with more than two fields |
+| Source-reading test files | 92 → 93 | 0 |
 | `lib → components` imports | 2 → 0 | 0, enforced by `check:arch` |
 
 ## Waves
@@ -137,7 +137,16 @@ Progress (updated per merge):
 | 0.2b `check:ui` on push | DONE: `scripts/prepush.sh` runs `bun run check:ui` before typecheck and tests, so `check:arch` and `check:size` gate every push (0.2 asked for the pre-push wiring; its absence let #911 turn `check:size` red unnoticed) | #916 |
 | 3.3 errors in one place | DONE: `errorCopyKey(error, { codes, status, fallback })` in `shared/errors.ts` resolves area codes, then the shared refusals (`subscription_suspended`, `subscription_expired`, `plan_limit_reached`, `module_not_in_plan`), then status, then fallback; `apiErrorMessageKey` and eleven area mappers (iam, account roles, branding ×2, categories, money accounts, password, Google link and disconnect, leave) are tables over it, so every area now names the shared refusals instead of a generic failure; `isNotFound`/`isForbidden` replace the inline status checks in five detail sheets and `MembersPage`; a test keeps `OpsApiError` out of every screen. `memberErrorKey` keeps its own resolver because its copy depends on the action and the connection | #917 |
 | 3.4 API client | DONE, option A: `OpsApiClient` already called the generated hey-api SDK on its own client instance over `authenticatedRequest`, so the transport was generated and in lockstep with `openapi.yaml`. The four blob downloads that still built URLs by hand now call their generated operations with `parseAs: "blob"`; a source guard in `client.test.ts` fails when a generated call omits `client: this.sdkClient` (that would fall back to the unauthenticated global client, the cause of the 2026-11-14 401 bug), and `this.request` is called only by the fetch adapter. The class stays as the one place that turns error envelopes into `OpsApiError` and as the seam tests mock. New `check:arch` rules `no-generated-global-client` (tests included) and `api-client-from-shared`, both at 0 exceptions | #920, #921 |
-| 1.5 onward, 2.2–2.5 remaining, 4, 6, 7 | not started or in progress as the rows above say; 2.2 decisions are in `docs/ui/kit-look-overrides.md` | — |
+| 4.2 monolith splits | DONE: `RolesPage` (#926), `InvitePage` (#928), `ExpenseWizard` into hooks and step components (#930), the inventory screens (#932), the finance sheets (#935), the org, me and people screens (#940), the remaining expense views and `ActivityFilters` (#942), `auth-client`, `LoginPage`, members and expense edit (#944). After #957 the `check:size` allowlist is empty | #926–#944, #957 |
+| 1.5a dead classes | DONE: unreferenced `globals.css` classes deleted; `scripts/css-usage.mjs --check` runs in `check:ui` and fails on a new unreferenced class; `UNUSED_ALLOW` names the 8 classes that a test still pins; build output is not counted as a reference (#938) | #934, #938 |
+| 1.5b tone and icon tiles | DONE: `components/ToneIcon.tsx` on `@theme` tokens (`--color-tone-*`, `--size-tone-icon`, `--radius-tone-icon`) replaces the action-card tone and icon tile classes; the `operations.ts` tone is a literal union | #953 |
+| 4.1a form layer | DONE: `shared/forms` (`useZodForm`, `applyServerErrors`), `components/forms` fields, first form `PasswordSheet` | #946 |
+| 4.1b finance forms | DONE: party, category and money-account forms; new `FormControlField`, `FormSelect`, `FormPicker`, `FormSegmentedControl`, `FormCheckbox` in `components/forms/form-controls.tsx` | #957 |
+| 4.3 copy catalog | DONE: `lib/i18n.tsx` became `lib/i18n/{index.tsx,messages.ts,copy/<area>.ts}` (15 areas, one typed `MessageKey`, fa/en parity test); `OpenWorkspaceForm` copy moved into the catalog and its Persian exemption removed; catalogs are exempt from `check:size` | #952 |
+| 4.4 server/client boundary | DONE: every `page.tsx` and `layout.tsx` is a server component; `(ops)/layout.tsx` renders `shell/OpsFrame.tsx`; `check:arch` rule `route-use-client`. Per-route `metadata` titles are not added, because the shell sets localized titles at run time | #948 |
+| 6.1 render tests | DONE: `@testing-library/react` with happy-dom through the `bunfig.toml` preload; `test/render.tsx` exports `renderWithProviders` | #949 |
+| 2.3b privacy page | REVIEWED, NOT MERGED: PR #958 removes the 55 overrides on `/privacy` (866 → 811). Gates passed in the worktree | #958 |
+| Remaining | See "Handoff: remaining slices" below | — |
 
 Every slice is one issue, one branch, one PR (ADR-049, ADR-065), under about 400 changed lines where possible. Refactor slices must produce **zero** `ui:gallery` differences at 390, 768 and 1440; visual-fix slices attach before/after gallery shots.
 
@@ -230,6 +239,48 @@ Waves 1–4 do not wait for wave 5: each gap keeps a single allowance with the i
 ### Wave 7: Console
 
 Apply waves 1, 3 and 4 to `apps/console` at its smaller scale. Move the i18n mechanism and the token generation into a shared workspace package (`packages/web-shared` or `@manovaspace/ts` if it is product-agnostic), so web and console stop carrying copies of `i18n.tsx` provider code and `tokens.generated.ts`. Split `UserDetail.tsx` and `TenantDetailView.tsx`.
+
+## Handoff: remaining slices (2026-12-06)
+
+This section is the work queue for the next agent. Do the slices in this order. Each slice is one issue, one branch, one PR (ADR-049, ADR-065). The issue body is the full brief. Write the issue before you start a slice that has no issue. Keep at most three issues labelled `in-progress`.
+
+### Open now
+
+1. **PR #958** (issue #954): the privacy page look overrides. The review is done and the gates passed. Rebase it on `main`, run the gates again, then merge it.
+2. **Issue #955**: move `RoleEditor` and `BrandSettingsPage` onto `useZodForm`. The brief is complete. No code exists yet.
+3. **Issue #956**: replace five source-reading tests in `shell/` with render tests. The brief is complete. No code exists yet.
+
+### Next, in order
+
+4. **4.1c forms (one issue each):** `CatalogEntryDialog`, the `StaffPage` and employee sections, `ExpensePartyForms`, `FinanceTipsPage`, `ExpenseEditView`, the invite form, the login form, then the wizards (`ExpenseWizard`, `MovementWizard`, `AdjustWizard`). Use the #955 brief as the template. Reference forms: `features/finance/parties/PartyForm.tsx`, `features/finance/MoneyAccountForm.tsx`, `features/me/PasswordSheet.tsx`.
+5. **6.2 source-reading tests (one folder per issue):** 93 test files call `readFileSync`. Use the #956 brief as the template. Suggested order: `components/` (26 files, split into 3 issues), `features/inventory`, `features/finance`, `features/org`, `features/people`, `features/me`, `app/`. When a test that pins a class in `UNUSED_ALLOW` (`scripts/css-usage.mjs`) goes, delete that class from `globals.css` and its `UNUSED_ALLOW` entry in the same PR.
+6. **2.3 look-override burn-down (one file per issue, worst first):** `features/inventory/ActivityPage.tsx` (66), `components/loading/Skeletons.tsx` (49), `features/org/settings/RolesPage.tsx` (47), `features/org/settings/AuditPage.tsx` (42), `features/inventory/ItemList.tsx` (39), `features/inventory/LocationList.tsx` (30), `shell/AppShell.tsx` (30), `components/ListToolbar.tsx` (28). Run `node scripts/classify-look-overrides.mjs` for the current list. The fix for each category is in `docs/ui/kit-look-overrides.md`. A slice that changes the look attaches before and after gallery shots.
+7. **1.5 live CSS families (one family group per issue):** run `node scripts/css-usage.mjs` for the live classes. Follow the `ToneIcon` pattern (#953): a typed component on `@theme` tokens, or Tailwind layout utilities. Suggested groups: `section-block` and `section-heading`; `report-card`; `management-list` and `management-row`; `review-*` and `split-card`; `swatch` and `swatch-row`; `item-avatar--*`; `touch-target*`; `page`, `page-back` and `page-title` last, because `.page` has 234 references.
+8. **2.4 arbitrary values** (`[--page-gutter:0px]`, `[--ui-row-gutter:…]`, `[&>button…]`) and **2.5 thin wrappers** (`components/ui.tsx`, `components/Sheet.tsx`). Most of these need kit work from wave 5 first. Open a `manovaspace/design-system` issue for each kit gap.
+9. **6.3 stories:** a story per screen state (loading, empty, error, blocked). Many current screen stories render only the not-allowed state. Seed permissions and query data in the stories.
+10. **Wave 7 console:** a shared i18n and tokens package, then split `UserDetail.tsx` and `TenantDetailView.tsx`.
+11. When a wave is complete, comment on its wave issue (#877–#883) and close it. Update the progress table above and the plan 004 row in `plans/README.md` after each merge.
+
+### Blocked on the owner
+
+- **0.1 visual audit:** needs the owner to review the gallery.
+- **1.3 specificity hacks** and the token work in wave 5: need a design-system release. A design-system release needs the owner's npm 2FA. Do not publish.
+
+### How to deliver a slice
+
+1. Create a worktree from `origin/main` on a topic branch (`refactor/<name>`, `test/<name>`, `docs/<name>`). Run `bun install --frozen-lockfile` in it.
+2. Implement the slice. Keep every file at 400 lines or fewer.
+3. Run all gates from the repository root and check the exit codes: `bun run lint`, `bun run check:ui`, `bun run typecheck`, `bun run test`, `bun run build`. After `bun run build`, run `git checkout apps/console`, because the build rewrites `apps/console/src/app/tokens.css`.
+4. For a refactor slice, compare the Storybook gallery with `main`: run `bun run build-storybook`, then `bun run ui:gallery -- --storybook --no-fail`, then compare the sha256 of the shots in the newest `.ui-gallery/*/shots/` folder with a run on `main`. The `brand-settings` and `roles` fa 390 px shots are flaky: they take one of two values between builds of the same commit. Any other difference is a regression. Delete `apps/storybook/storybook-static` after the run.
+5. Commit with a Conventional Commit message. Never commit on `main` and never use `--no-verify`. The pre-push hook runs the secret scan, lint, typecheck, tests and selfcheck.
+6. Push the branch. Create the PR with `o pr create`. The PR body ends with `Closes #<issue>`.
+7. Run `gitleaks detect --source . --log-opts="origin/main..HEAD" --redact`. Then merge with `o pr merge <n> --method squash --override "local gates green; secret scan runs only on release branches (ADR-076), gitleaks clean on range"`.
+8. Comment on the issue with what changed and the gate results.
+
+### Conflicts that repeat
+
+- `scripts/check-ui.allow.mjs` and `scripts/check-size.mjs` change in many slices. When both sides only removed allowlist lines, keep only the lines that both sides kept.
+- Tests that read `lib/i18n.tsx` no longer work: the catalog is `lib/i18n/messages.ts` and `lib/i18n/copy/<area>.ts`. Check keys against the `messages` object, not against source text.
 
 ## Order and parallelism
 
