@@ -10,6 +10,17 @@ import { MIN_SKELETON_MS } from "../../components/loading/min-skeleton";
 import ResponsiveSheet from "../../components/Sheet";
 import { IconButton } from "../../components/ui";
 import { usePermissions } from "../../lib/auth";
+import { useI18n } from "../../lib/i18n";
+import { formatDateTime } from "../../shared/format-date";
+import { useSavedNotice } from "../../shared/saved-notice";
+import type { SiteOption } from "../org";
+import {
+  useMoneyAccountDetail,
+  useUpdateMoneyAccount,
+} from "./api/money-accounts";
+import type { PartyOption } from "./api/parties";
+import { PartyFormFooter } from "./expenses/ExpensePartyForms";
+import { MoneyAccountForm } from "./MoneyAccountForm";
 import {
   canEditMoneyAccount,
   canReadSensitiveAccountFields,
@@ -17,16 +28,7 @@ import {
   type MoneyAccountInput,
   maskAccountIdentifier,
   moneyAccountPatch,
-  useMoneyAccountDetail,
-  useUpdateMoneyAccount,
-} from "../../lib/data/money-accounts";
-import type { PartyOption } from "../../lib/data/parties";
-import { useI18n } from "../../lib/i18n";
-import { formatDateTime } from "../../shared/format-date";
-import { useSavedNotice } from "../../shared/saved-notice";
-import type { SiteOption } from "../org";
-import { PartyFormFooter } from "./expenses/ExpensePartyForms";
-import { MoneyAccountForm } from "./MoneyAccountForm";
+} from "./model/money-accounts";
 import {
   MONEY_ACCOUNT_KIND_LABEL_KEYS,
   MoneyAccountBalance,

@@ -3,8 +3,8 @@
 import { Skeleton } from "@manovaspace/ui";
 import Icon from "../../../components/Icon";
 import { LoadingSpinner } from "../../../components/loading/LoadingSpinner";
-import { useExpenseFile } from "../../../lib/data/expenses";
 import type { Expense } from "../../../lib/store";
+import { useExpenseFile } from "../api/attachments";
 
 /** Expense file preview; the bytes are fetched with the session token, then shown from an object URL. */
 export function ExpenseFile({

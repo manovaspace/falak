@@ -30,7 +30,7 @@ See who changed roles, grants and modules in my organization, and when.
 
 ## Rules
 - Permission: `iam.audit.read`. API: `GET /api/v1/iam/audit`.
-- Logged actions (`AUDIT_ACTIONS` in `lib/data/iam.ts`): `role.created`, `role.updated`, `role.deleted`, `assignment.granted`, `assignment.revoked`, `assignment.replaced`, `subject.first_seen`, `module.enabled`, `module.disabled`, `org.provisioned`, `assignments.removed`.
+- Logged actions (`AUDIT_ACTIONS` in `features/org/model/iam.ts`): `role.created`, `role.updated`, `role.deleted`, `assignment.granted`, `assignment.revoked`, `assignment.replaced`, `subject.first_seen`, `module.enabled`, `module.disabled`, `org.provisioned`, `assignments.removed`.
 - Member lifecycle events (invite, tier change, suspend, reactivate, remove) are not in the action list. They are not shown here.
 - Owner and admin hold `iam.audit.read` (`apps/api/internal/modules/identity/permissions.go`).
 - The page title is «رویدادهای دسترسی» (access events).

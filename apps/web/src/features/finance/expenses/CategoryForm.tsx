@@ -12,6 +12,7 @@ import {
   SelectValue,
 } from "@manovaspace/ui";
 import { type FormEvent, useEffect, useMemo, useState } from "react";
+import { type MessageKey, useI18n } from "../../../lib/i18n";
 import {
   CATEGORY_NATURES,
   type CategoryFormValues,
@@ -29,9 +30,8 @@ import {
   normalDirectionForNature,
   normalizeFieldToggles,
   orderCategoriesTree,
-  STANDARD_CATEGORY_CODES,
-} from "../../../lib/data/expense-categories";
-import { type MessageKey, useI18n } from "../../../lib/i18n";
+} from "../model/categories";
+import { STANDARD_CATEGORY_CODES } from "../model/standard-categories";
 import {
   CATEGORY_NATURE_LABEL_KEYS,
   CORE_FIELD_MODE_LABEL_KEYS,

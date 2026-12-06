@@ -6,12 +6,6 @@ import { useCallback, useMemo, useState } from "react";
 import Icon from "../../../components/Icon";
 import { AppListPage } from "../../../components/page/AppListPage";
 import { usePermissions } from "../../../lib/auth";
-import { useExpenseCategories } from "../../../lib/data/expense-categories";
-import {
-  expenseDetailQueryOptions,
-  type PaymentInput,
-  useExpenseDetail,
-} from "../../../lib/data/expenses";
 import { displayName } from "../../../lib/display-name";
 import {
   canEditEntry,
@@ -24,6 +18,9 @@ import { expenseListLabels } from "../../../lib/expense-list-copy";
 import { useI18n } from "../../../lib/i18n";
 import { asExpenseId, type ExpenseId } from "../../../lib/list";
 import type { Expense, ExpensePayment } from "../../../lib/store";
+import { useExpenseCategories } from "../api/categories";
+import { expenseDetailQueryOptions, useExpenseDetail } from "../api/expenses";
+import type { PaymentInput } from "../model/entry-input";
 import { ExpenseDetailDialog } from "./ExpenseDetailDialog";
 import { ExpenseDirectory } from "./ExpenseDirectory";
 import { useExpenseEmptyStates } from "./ExpenseListEmpty";

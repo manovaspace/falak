@@ -5,18 +5,15 @@ import { useQuery } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { InlineLoadError } from "../../../components/InlineLoadError";
+import { useI18n } from "../../../lib/i18n";
+import { opsApi } from "../../../shared/api";
+import { expenseKeys } from "../api/keys";
 import {
   CORE_FIELD_TOGGLE_KEYS,
   type ExpenseCategory,
   normalDirectionForNature,
-} from "../../../lib/data/expense-categories";
-import {
-  expenseKeys,
-  expensesPageToResult,
-  toExpenseSortKey,
-} from "../../../lib/data/expenses";
-import { useI18n } from "../../../lib/i18n";
-import { opsApi } from "../../../shared/api";
+} from "../model/categories";
+import { expensesPageToResult, toExpenseSortKey } from "../model/expense-list";
 import { PartyFact } from "../PartyFact";
 import { PartyStatusToggle } from "../PartyStatusToggle";
 import {

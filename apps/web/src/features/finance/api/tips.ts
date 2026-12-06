@@ -2,16 +2,13 @@
 
 import type { TipPayoutInput } from "@falak/core/api/generated";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { opsApi } from "../../shared/api";
-import { queryRoots } from "../../shared/query-keys";
-
-export const tipBalancesQueryKey = (siteId: string) =>
-  [...queryRoots.sales, "tips", "balances", siteId] as const;
+import { opsApi } from "../../../shared/api";
+import { tipKeys } from "./keys";
 
 /** Tip balances of one site (`sales.day_close.read` in that site). Amounts are minor units. */
 export function useTipBalances(siteId: string, enabled = true) {
   return useQuery({
-    queryKey: tipBalancesQueryKey(siteId),
+    queryKey: tipKeys.balances(siteId),
     queryFn: () => opsApi.getTipBalances(siteId),
     enabled: enabled && siteId !== "",
   });
@@ -24,7 +21,7 @@ export function useCreateTipPayout() {
     mutationFn: (input: TipPayoutInput) => opsApi.createTipPayout(input),
     onSuccess: (_payout, input) =>
       client.invalidateQueries({
-        queryKey: tipBalancesQueryKey(input.site_id),
+        queryKey: tipKeys.balances(input.site_id),
       }),
   });
 }

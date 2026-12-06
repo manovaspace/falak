@@ -3,7 +3,12 @@
 import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { usePermissions } from "../../../lib/auth";
-import { useExpenseCategories } from "../../../lib/data/expense-categories";
+import { canReadEntries } from "../../../lib/entry-rules";
+import { replaceListSearch } from "../../../lib/list";
+import { useExpenseCategories } from "../api/categories";
+import { useExpensesInfiniteList } from "../api/expenses";
+import { useMoneyAccounts } from "../api/money-accounts";
+import { useProviders } from "../api/providers";
 import {
   type EntryReceiptFilter,
   type EntryTypeFilter,
@@ -19,12 +24,7 @@ import {
   expenseListSearch,
   expenseProviderOf,
   expenseStatusOf,
-  useExpensesInfiniteList,
-} from "../../../lib/data/expenses";
-import { useMoneyAccounts } from "../../../lib/data/money-accounts";
-import { useProviders } from "../../../lib/data/providers";
-import { canReadEntries } from "../../../lib/entry-rules";
-import { replaceListSearch } from "../../../lib/list";
+} from "../model/expense-list";
 
 /**
  * URL-backed list state for the expenses directory: search, filters and sort

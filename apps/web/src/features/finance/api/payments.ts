@@ -8,22 +8,10 @@ import type {
   SpreadPaymentInput,
 } from "@falak/core/api/generated";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { opsApi } from "../../shared/api";
-import { queryRoots } from "../../shared/query-keys";
-import { usePermissions } from "../auth";
-import { canReadPayments } from "../payment-rules";
-import { expenseKeys } from "./expenses";
-import { moneyAccountKeys } from "./money-accounts";
-
-export const financePaymentKeys = {
-  all: queryRoots.financePayments,
-  list: (query: NonNullable<ListFinancePaymentsData["query"]>) =>
-    [...queryRoots.financePayments, "list", query] as const,
-  detail: (id: string) =>
-    [...queryRoots.financePayments, "detail", id] as const,
-  partyDetails: (partyId: string) =>
-    [...queryRoots.financePayments, "party-details", partyId] as const,
-};
+import { usePermissions } from "../../../lib/auth";
+import { canReadPayments } from "../../../lib/payment-rules";
+import { opsApi } from "../../../shared/api";
+import { expenseKeys, financePaymentKeys, moneyAccountKeys } from "./keys";
 
 export function useFinancePayments(
   query: NonNullable<ListFinancePaymentsData["query"]> = {},

@@ -17,10 +17,6 @@ import {
 import { useRef, useState } from "react";
 import Icon from "../../../components/Icon";
 import {
-  useEntryAttachmentActions,
-  useEntryAttachmentFile,
-} from "../../../lib/data/expenses";
-import {
   MAX_ENTRY_ATTACHMENTS,
   remainingAttachmentSlots,
   validateAttachmentCaption,
@@ -29,6 +25,10 @@ import { formatFileSize } from "../../../lib/file-size";
 import { useI18n } from "../../../lib/i18n";
 import { opsApi } from "../../../shared/api";
 import { apiErrorMessageKey } from "../../../shared/errors";
+import {
+  useEntryAttachmentActions,
+  useEntryAttachmentFile,
+} from "../api/attachments";
 
 const MAX_FILE_BYTES = 10 * 1024 * 1024;
 const ACCEPTED_TYPES = ["image/jpeg", "image/png", "application/pdf"];

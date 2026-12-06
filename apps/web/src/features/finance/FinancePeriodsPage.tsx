@@ -4,13 +4,13 @@ import { Alert, AlertDescription, Button, Field, Input } from "@manovaspace/ui";
 import { useState } from "react";
 import { PageTitle } from "../../components/ui";
 import { usePermissions } from "../../lib/auth";
+import { useI18n } from "../../lib/i18n";
+import { apiErrorMessageKey } from "../../shared/errors";
 import {
   type FiscalPeriodRef,
   useCloseFiscalPeriod,
   useReopenFiscalPeriod,
-} from "../../lib/data/finance-periods";
-import { useI18n } from "../../lib/i18n";
-import { apiErrorMessageKey } from "../../shared/errors";
+} from "./api/finance-periods";
 
 const JALALI_YEAR = { min: 1300, max: 1700 };
 const JALALI_MONTH = { min: 1, max: 12 };

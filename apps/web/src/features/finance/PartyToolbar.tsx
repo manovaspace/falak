@@ -5,12 +5,12 @@ import type {
   AppListPageFilters,
   AppListPageProps,
 } from "../../components/page/AppListPage";
+import { useI18n } from "../../lib/i18n";
+import { singleField } from "../../lib/list/filter-fields";
 import {
   MONEY_ACCOUNT_KINDS,
   type MoneyAccountKindFilter,
-} from "../../lib/data/money-accounts";
-import { useI18n } from "../../lib/i18n";
-import { singleField } from "../../lib/list/filter-fields";
+} from "./model/money-accounts";
 import { MONEY_ACCOUNT_KIND_LABEL_KEYS } from "./money-account-helpers";
 import type { PartyStatusFilter } from "./party-list-url";
 

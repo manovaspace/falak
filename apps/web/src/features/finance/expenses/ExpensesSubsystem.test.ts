@@ -3,11 +3,8 @@ import fs from "node:fs";
 import path from "node:path";
 import { describe, it } from "node:test";
 import { navigationFor } from "../../../lib/access";
-import {
-  categoryName,
-  type ExpenseCategory,
-} from "../../../lib/data/expense-categories";
 import { operationsForRole } from "../../../lib/operations";
+import { categoryName, type ExpenseCategory } from "../model/categories";
 
 const adminPermissions = new Set([
   "inventory.catalog.manage",

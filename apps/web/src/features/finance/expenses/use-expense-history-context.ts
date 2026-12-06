@@ -2,16 +2,14 @@
 
 import { useMemo } from "react";
 import { usePermissions } from "../../../lib/auth";
-import { useExpenseCategories } from "../../../lib/data/expense-categories";
-import {
-  financeAccountLabel,
-  useFinanceAccounts,
-} from "../../../lib/data/finance-accounts";
-import { useMoneyAccounts } from "../../../lib/data/money-accounts";
-import { useProviders } from "../../../lib/data/providers";
 import { useI18n } from "../../../lib/i18n";
 import type { Expense } from "../../../lib/store";
 import { useSiteOptions } from "../../org";
+import { useExpenseCategories } from "../api/categories";
+import { useFinanceAccounts } from "../api/finance-accounts";
+import { useMoneyAccounts } from "../api/money-accounts";
+import { useProviders } from "../api/providers";
+import { financeAccountLabel } from "../model/finance-accounts";
 import {
   expenseNameLookup,
   type HistoryCopyContext,

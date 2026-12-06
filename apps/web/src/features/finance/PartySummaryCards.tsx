@@ -5,8 +5,8 @@ import { useMinimumVisible } from "@manovaspace/ui/loading";
 import { InlineLoadError } from "../../components/InlineLoadError";
 import { MIN_SKELETON_MS } from "../../components/loading/min-skeleton";
 import { PriceValue } from "../../components/PriceValue";
-import type { PartySummary } from "../../lib/data/expense-mappers";
 import { useI18n } from "../../lib/i18n";
+import type { PartySummary } from "./model/mappers";
 import { partySummaryView } from "./party-summary";
 
 /**

@@ -19,10 +19,6 @@ import {
 } from "../../components/page/AppListPage";
 import { usePermissions } from "../../lib/auth";
 import {
-  financePaymentDetailQueryOptions,
-  useFinancePayments,
-} from "../../lib/data/payments";
-import {
   formatExpenseDate,
   paymentMethodLabelKeys,
 } from "../../lib/expense-payments";
@@ -33,6 +29,10 @@ import {
   canRecordPayments,
   minorUnitsToToman,
 } from "../../lib/payment-rules";
+import {
+  financePaymentDetailQueryOptions,
+  useFinancePayments,
+} from "./api/payments";
 import { FinancePaymentDetailSheet } from "./FinancePaymentDetailSheet";
 import { PartyRowsSkeleton } from "./PartyRows";
 import { RecordFinancePaymentSheet } from "./RecordFinancePaymentSheet";

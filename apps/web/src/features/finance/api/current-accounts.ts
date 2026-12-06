@@ -6,20 +6,12 @@ import type {
   ListCurrentAccountsData,
 } from "@falak/core/api/generated";
 import { useQuery } from "@tanstack/react-query";
-import { opsApi } from "../../shared/api";
-import { queryRoots } from "../../shared/query-keys";
-import { usePermissions } from "../auth";
-import { canReadCurrentAccounts } from "../party-rules";
+import { usePermissions } from "../../../lib/auth";
+import { canReadCurrentAccounts } from "../../../lib/party-rules";
+import { opsApi } from "../../../shared/api";
+import { currentAccountKeys } from "./keys";
 
 export type CurrentAccountDirectionFilter = "all" | CurrentAccountDirection;
-
-export const currentAccountKeys = {
-  all: queryRoots.currentAccounts,
-  list: (query: NonNullable<ListCurrentAccountsData["query"]>) =>
-    [...queryRoots.currentAccounts, "list", query] as const,
-  detail: (partyId: string, query?: GetCurrentAccountData["query"]) =>
-    [...queryRoots.currentAccounts, "detail", partyId, query ?? {}] as const,
-};
 
 export function useCurrentAccounts(
   query: NonNullable<ListCurrentAccountsData["query"]> = {},

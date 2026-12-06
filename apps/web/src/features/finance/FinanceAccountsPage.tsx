@@ -17,23 +17,25 @@ import { MIN_SKELETON_MS } from "../../components/loading/min-skeleton";
 import { AppListPage } from "../../components/page/AppListPage";
 import ResponsiveSheet from "../../components/Sheet";
 import { usePermissions } from "../../lib/auth";
+import { useI18n } from "../../lib/i18n";
+import { replaceListSearch } from "../../lib/list";
+import { useSiteOptions } from "../org";
+import {
+  moneyAccountDetailQueryOptions,
+  useCreateMoneyAccount,
+  useMoneyAccounts,
+} from "./api/money-accounts";
+import { usePartyOptions } from "./api/parties";
+import { PartyFormFooter } from "./expenses/ExpensePartyForms";
+import { FinanceAccountDetailSheet } from "./FinanceAccountDetailSheet";
+import { MoneyAccountForm } from "./MoneyAccountForm";
 import {
   accountEndingDigits,
   canManageMoneyAccounts,
   filterMoneyAccounts,
   type MoneyAccountInput,
   type MoneyAccountKindFilter,
-  moneyAccountDetailQueryOptions,
-  useCreateMoneyAccount,
-  useMoneyAccounts,
-} from "../../lib/data/money-accounts";
-import { usePartyOptions } from "../../lib/data/parties";
-import { useI18n } from "../../lib/i18n";
-import { replaceListSearch } from "../../lib/list";
-import { useSiteOptions } from "../org";
-import { PartyFormFooter } from "./expenses/ExpensePartyForms";
-import { FinanceAccountDetailSheet } from "./FinanceAccountDetailSheet";
-import { MoneyAccountForm } from "./MoneyAccountForm";
+} from "./model/money-accounts";
 import {
   MONEY_ACCOUNT_KIND_LABEL_KEYS,
   MoneyAccountBalance,

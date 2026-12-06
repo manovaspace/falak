@@ -27,8 +27,6 @@ import { LoadingSpinner } from "../../../components/loading/LoadingSpinner";
 import { PriceValue } from "../../../components/PriceValue";
 import ResponsiveSheet from "../../../components/Sheet";
 import { EntityPickerSheet } from "../../../components/wizards/EntityPicker";
-import type { PaymentInput } from "../../../lib/data/expenses";
-import { useMoneyAccounts } from "../../../lib/data/money-accounts";
 import { paymentMethodLabelKeys } from "../../../lib/expense-payments";
 import { useI18n } from "../../../lib/i18n";
 import { CLOSED_PAYMENT_METHODS } from "../../../lib/payment-rules";
@@ -41,6 +39,8 @@ import {
   type SubmitPhase,
 } from "../../../lib/submit-phase";
 import { apiErrorKind } from "../../../shared/errors";
+import { useMoneyAccounts } from "../api/money-accounts";
+import type { PaymentInput } from "../model/entry-input";
 
 const IDLE_PHASE: SubmitPhase = { kind: "idle" };
 

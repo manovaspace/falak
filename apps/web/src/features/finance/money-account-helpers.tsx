@@ -3,11 +3,11 @@
 import { apiErrorCode } from "@falak/core";
 import type { MoneyAccountKind } from "@falak/core/api/generated";
 import { PriceValue } from "../../components/PriceValue";
+import { type Locale, type MessageKey, useI18n } from "../../lib/i18n";
 import {
   type MoneyAccountKindFilter,
   minorUnitsToDisplayAmount,
-} from "../../lib/data/money-accounts";
-import { type Locale, type MessageKey, useI18n } from "../../lib/i18n";
+} from "./model/money-accounts";
 
 /** Translation key for each of the 7 closed money account kinds. */
 export const MONEY_ACCOUNT_KIND_LABEL_KEYS: Record<

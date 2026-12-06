@@ -7,19 +7,21 @@ import Icon from "../../../components/Icon";
 import { InlineLoadError } from "../../../components/InlineLoadError";
 import { IconButton } from "../../../components/ui";
 import { usePermissions } from "../../../lib/auth";
+import { useI18n } from "../../../lib/i18n";
+import { useShellTitle } from "../../../lib/shell-title";
+import { useSavedNotice } from "../../../shared/saved-notice";
+import {
+  useExpenseCategories,
+  useExpenseCategoriesAdmin,
+  useUpdateExpenseCategory,
+} from "../api/categories";
 import {
   type CategoryFormValues,
   categoryPatch,
   createCan,
   type ExpenseCategory,
   normalizeFieldToggles,
-  useExpenseCategories,
-  useExpenseCategoriesAdmin,
-  useUpdateExpenseCategory,
-} from "../../../lib/data/expense-categories";
-import { useI18n } from "../../../lib/i18n";
-import { useShellTitle } from "../../../lib/shell-title";
-import { useSavedNotice } from "../../../shared/saved-notice";
+} from "../model/categories";
 import {
   CategoryArchiveSection,
   CategoryExpenses,

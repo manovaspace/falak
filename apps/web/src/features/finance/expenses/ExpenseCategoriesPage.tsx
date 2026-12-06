@@ -19,6 +19,13 @@ import {
   type AppListPageFilters,
 } from "../../../components/page/AppListPage";
 import { usePermissions } from "../../../lib/auth";
+import { useI18n } from "../../../lib/i18n";
+import { replaceListSearch } from "../../../lib/list";
+import { singleField } from "../../../lib/list/filter-fields";
+import {
+  useExpenseCategories,
+  useExpenseCategoriesAdmin,
+} from "../api/categories";
 import {
   CATEGORY_NATURES,
   type CategoryNatureFilter,
@@ -27,12 +34,7 @@ import {
   type ExpenseCategory,
   filterCategories,
   orderCategoriesTree,
-  useExpenseCategories,
-  useExpenseCategoriesAdmin,
-} from "../../../lib/data/expense-categories";
-import { useI18n } from "../../../lib/i18n";
-import { replaceListSearch } from "../../../lib/list";
-import { singleField } from "../../../lib/list/filter-fields";
+} from "../model/categories";
 import { PartyRowsSkeleton } from "../PartyRows";
 import { CATEGORY_NATURE_LABEL_KEYS } from "./category-helpers";
 import { ExpenseCategoryDetailSheet } from "./ExpenseCategoryDetailSheet";

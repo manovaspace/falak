@@ -2,9 +2,9 @@
 
 import { Button, Field, Input } from "@manovaspace/ui";
 import { type FormEvent, useEffect, useState } from "react";
-import type { FinanceAccountInput } from "../../../lib/data/finance-accounts";
-import type { ProviderInput } from "../../../lib/data/providers";
 import { useI18n } from "../../../lib/i18n";
+import type { FinanceAccountInput } from "../model/finance-accounts";
+import type { ProviderInput } from "../model/providers";
 
 function PartyTextField({
   id,

@@ -2,9 +2,9 @@
 
 import AttentionStrip from "../../../components/AttentionStrip";
 import ModuleHomeGrid, { ModuleHome } from "../../../components/ModuleHomeGrid";
+import { useUnpaidExpenseCount } from "../../../features/finance/api/expenses";
 import { financeAttention } from "../../../lib/attention";
 import { usePermissions } from "../../../lib/auth";
-import { useUnpaidExpenseCount } from "../../../lib/data/expenses";
 import finance from "../../../modules/finance/manifest";
 
 export default function FinanceOverviewRoute() {

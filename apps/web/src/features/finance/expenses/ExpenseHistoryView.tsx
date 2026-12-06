@@ -5,10 +5,10 @@ import { useMinimumVisible } from "@manovaspace/ui/loading";
 import { useLoadingLabel } from "../../../components/loading/LoadingSpinner";
 import { MIN_SKELETON_MS } from "../../../components/loading/min-skeleton";
 import { PriceValue } from "../../../components/PriceValue";
-import { useExpenseRevisions } from "../../../lib/data/expenses";
 import { useI18n } from "../../../lib/i18n";
 import { asExpenseId } from "../../../lib/list/types";
 import type { Expense } from "../../../lib/store";
+import { useExpenseRevisions } from "../api/entries";
 import {
   type ChangeLine,
   type ChangeValue,

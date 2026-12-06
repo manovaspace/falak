@@ -4,7 +4,6 @@ import { RowList } from "@manovaspace/ui";
 import { useMinimumVisible } from "@manovaspace/ui/loading";
 import { InlineLoadError } from "../../../components/InlineLoadError";
 import { MIN_SKELETON_MS } from "../../../components/loading/min-skeleton";
-import type { ExpenseListQuery } from "../../../lib/data/expenses";
 import { useI18n } from "../../../lib/i18n";
 import {
   type ListEmptyState,
@@ -14,6 +13,7 @@ import {
 } from "../../../lib/list";
 import { queryViewState } from "../../../lib/query-state";
 import type { Expense } from "../../../lib/store";
+import type { ExpenseListQuery } from "../model/expense-list";
 import { ExpenseRow } from "./ExpenseRow";
 import { ExpenseRowsSkeleton } from "./ExpenseRowsSkeleton";
 

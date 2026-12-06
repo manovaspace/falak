@@ -3,12 +3,9 @@
 import { Button } from "@manovaspace/ui";
 import { useState } from "react";
 import ResponsiveSheet from "../../../components/Sheet";
-import {
-  type CategoryFormValues,
-  type ExpenseCategory,
-  useCreateExpenseCategory,
-} from "../../../lib/data/expense-categories";
 import { useI18n } from "../../../lib/i18n";
+import { useCreateExpenseCategory } from "../api/categories";
+import type { CategoryFormValues, ExpenseCategory } from "../model/categories";
 import { CategoryForm } from "./CategoryForm";
 
 const CREATE_FORM_ID = "expense-category-form";

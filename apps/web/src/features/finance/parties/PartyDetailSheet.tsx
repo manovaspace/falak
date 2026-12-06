@@ -33,17 +33,6 @@ import ResponsiveSheet from "../../../components/Sheet";
 import { IconButton } from "../../../components/ui";
 import { EntityPickerSheet } from "../../../components/wizards/EntityPicker";
 import { useAuthState, usePermissions } from "../../../lib/auth";
-import {
-  useAddPartyPaymentDetail,
-  useAddPartyRole,
-  useDeactivatePartyPaymentDetail,
-  useLinkPartyMember,
-  usePartyDetail,
-  usePartyPaymentDetails,
-  useRemovePartyRole,
-  useReplacePartyPaymentDetail,
-  useUpdateParty,
-} from "../../../lib/data/parties";
 import { type MessageKey, useI18n } from "../../../lib/i18n";
 import { invitableTiers, memberDisplayName } from "../../../lib/members";
 import {
@@ -69,6 +58,17 @@ import {
   useMemberScan,
   useSelfMember,
 } from "../../org";
+import {
+  useAddPartyPaymentDetail,
+  useAddPartyRole,
+  useDeactivatePartyPaymentDetail,
+  useLinkPartyMember,
+  usePartyDetail,
+  usePartyPaymentDetails,
+  useRemovePartyRole,
+  useReplacePartyPaymentDetail,
+  useUpdateParty,
+} from "../api/parties";
 import { PartyFormFooter } from "../expenses/ExpensePartyForms";
 import { PartyFact } from "../PartyFact";
 import { PartyFactsSkeleton } from "../PartyFactsSkeleton";

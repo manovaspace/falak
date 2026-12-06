@@ -42,7 +42,7 @@ Find one purchase by search, filter or sort, and open it.
 - **Module off:** no `finance` entitlement. The shell shows «این بخش برای سازمان شما فعال نیست».
 
 ## Rules
-- The server gets `q`, `status`, `category_id`, `account_id`, `provider_id`, `sort`, `page` and `page_size=20`. Blank search and «all» values are left out (`apps/web/src/lib/data/expenses.ts`).
+- The server gets `q`, `status`, `category_id`, `account_id`, `provider_id`, `sort`, `page` and `page_size=20`. Blank search and «all» values are left out (`expenseListParams` in `apps/web/src/features/finance/model/expense-list.ts`).
 - A category slug is sent only after the category list resolves. No unfiltered rows flash in between.
 - An unknown category slug, or an account or provider id that does not resolve, is reset to «all» once its list loads. Account and provider lists include inactive rows, so a deactivated party still works as a filter.
 - URL keys: `q`, `status` (`unpaid`, `partial`, `paid`, `overdue`), `category` (slug), `account` (id), `provider` (id), `sort` (left out when `newest`). Each change replaces the URL and never adds a history entry (`use-expenses-query.ts`).

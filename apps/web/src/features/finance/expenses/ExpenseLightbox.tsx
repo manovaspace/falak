@@ -5,10 +5,10 @@ import { useState } from "react";
 import { InlineLoadError } from "../../../components/InlineLoadError";
 import { LoadingSpinner } from "../../../components/loading/LoadingSpinner";
 import { IconButton } from "../../../components/ui";
-import { useExpenseFile } from "../../../lib/data/expenses";
 import { lightboxView } from "../../../lib/expense-lightbox";
 import { useI18n } from "../../../lib/i18n";
 import type { Expense } from "../../../lib/store";
+import { useExpenseFile } from "../api/attachments";
 
 /** Full-size expense image over the details dialog; shows the picture only. */
 export function ExpenseLightbox({

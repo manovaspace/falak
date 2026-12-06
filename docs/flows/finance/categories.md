@@ -45,7 +45,7 @@ Keep the expense categories that the expense wizard and the expense filters offe
 ## Rules
 - Both names are required on create and on edit. Values are trimmed. Save is enabled only when a field changed and both names are filled (`apps/web/src/features/finance/expenses/ExpenseCategoryDetailPage.tsx`).
 - Every category carries one closed `nature` (`sales`, `cost_of_sales`, `staff`, `operating`, `other_income`, `tax`, `assets`, `owner`, `financing`, `held_for_others`), an optional parent (up to 3 levels; child inherits parent's nature unless overridden at creation), and 6 core-field toggles (`counterparty`, `person`, `site`, `item_lines`, `attachment`, `period`, each `required | optional | hidden`). Once any entry uses a category, its `nature` is locked (`409 expense_category_nature_locked`). The `slug` is not shown. Expense filters use the slug in the URL.
-- Create is a POST; edit and activate are a PATCH of `is_active` or the names (`apps/web/src/lib/data/expense-categories.ts`).
+- Create is a POST; edit and activate are a PATCH of `is_active` or the names (`apps/web/src/features/finance/api/categories.ts`).
 - A name conflict comes back as `expense_category_exists`.
 - Inactive categories leave the wizard and filter pickers. A category already chosen in a filter stays in its picker.
 - Creating a category happens only on the list page. The detail page edits.

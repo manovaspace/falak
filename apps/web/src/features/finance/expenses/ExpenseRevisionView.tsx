@@ -13,14 +13,11 @@ import { useState } from "react";
 import { useLoadingLabel } from "../../../components/loading/LoadingSpinner";
 import { MIN_SKELETON_MS } from "../../../components/loading/min-skeleton";
 import { PriceValue } from "../../../components/PriceValue";
-import {
-  useExpenseRevision,
-  useRestoreExpenseRevision,
-} from "../../../lib/data/expenses";
 import { useI18n } from "../../../lib/i18n";
 import { asExpenseId } from "../../../lib/list/types";
 import type { Expense } from "../../../lib/store";
 import { apiErrorMessageKey } from "../../../shared/errors";
+import { useExpenseRevision, useRestoreExpenseRevision } from "../api/entries";
 import { ChangeValueText } from "./ExpenseHistoryView";
 import {
   paymentAmountToman,

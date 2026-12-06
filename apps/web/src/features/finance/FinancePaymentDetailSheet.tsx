@@ -22,13 +22,6 @@ import { PriceValue } from "../../components/PriceValue";
 import ResponsiveSheet from "../../components/Sheet";
 import { usePermissions } from "../../lib/auth";
 import {
-  financePaymentDetailQueryOptions,
-  useAllocateFinancePayment,
-  useFinancePaymentDetail,
-  useSpreadFinancePayment,
-  useVoidFinancePayment,
-} from "../../lib/data/payments";
-import {
   formatExpenseDate,
   paymentMethodLabelKeys,
 } from "../../lib/expense-payments";
@@ -44,6 +37,13 @@ import {
 } from "../../lib/payment-rules";
 import { apiErrorMessageKey } from "../../shared/errors";
 import { formatDateTime } from "../../shared/format-date";
+import {
+  financePaymentDetailQueryOptions,
+  useAllocateFinancePayment,
+  useFinancePaymentDetail,
+  useSpreadFinancePayment,
+  useVoidFinancePayment,
+} from "./api/payments";
 import { VoidPaymentSheet } from "./expenses/VoidPaymentSheet";
 import { PartyFact } from "./PartyFact";
 import { PartyFactsSkeleton } from "./PartyFactsSkeleton";

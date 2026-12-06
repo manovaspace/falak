@@ -1,10 +1,10 @@
+import type { MessageKey } from "../../../lib/i18n";
 import type {
   CategoryNature,
   CoreFieldMode,
   CoreFieldToggleKey,
-} from "../../../lib/data/expense-categories";
-import { STANDARD_CATEGORY_CODES } from "../../../lib/data/expense-categories";
-import type { MessageKey } from "../../../lib/i18n";
+} from "../model/categories";
+import { STANDARD_CATEGORY_CODES } from "../model/standard-categories";
 
 export const CATEGORY_NATURE_LABEL_KEYS: Record<CategoryNature, MessageKey> = {
   sales: "categoryNatureSales",

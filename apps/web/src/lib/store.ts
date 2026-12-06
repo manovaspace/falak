@@ -92,9 +92,9 @@ export type Transaction = {
 export type {
   Attachment,
   EntryType,
+  ExpenseCategory,
   Valuation,
 } from "@falak/core/api/generated";
-export type { ExpenseCategory } from "./data/expense-categories";
 
 export type ExpenseStatus = "unpaid" | "partial" | "paid";
 
