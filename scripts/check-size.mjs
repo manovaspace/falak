@@ -27,16 +27,13 @@ export const EXEMPT = new Set([
 
 // Allowances for files over MAX_LINES: the exact current line count.
 export const ALLOW = {
-  "features/finance/parties/PartyDetailSheet.tsx": 1036,
   "lib/auth-client.ts": 849,
-  "features/finance/RecordFinancePaymentSheet.tsx": 682,
   "features/finance/expenses/ExpenseDetailView.tsx": 634,
   "features/org/members/MembersPage.tsx": 489,
   "components/LoginPage.tsx": 484,
   "features/org/members/AccountAccessSheet.tsx": 464,
   "features/people/EmployeePage.tsx": 472,
   "features/org/branding/BrandSettingsPage.tsx": 469,
-  "features/finance/FinancePaymentDetailSheet.tsx": 462,
   "features/me/SignInMethods.tsx": 450,
   "features/org/members/InviteMemberDialog.tsx": 444,
   "lib/members.ts": 438,

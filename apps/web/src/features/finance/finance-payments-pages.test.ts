@@ -9,8 +9,25 @@ function read(relPath: string) {
 
 describe("finance payments page and sheets", () => {
   const page = read("./FinancePaymentsPage.tsx");
-  const detail = read("./FinancePaymentDetailSheet.tsx");
-  const record = read("./RecordFinancePaymentSheet.tsx");
+  // The detail sheet is split into the sheet, its sections and its hook.
+  // Checks read the whole set.
+  const detail = [
+    "./FinancePaymentDetailSheet.tsx",
+    "./FinancePaymentDetailSections.tsx",
+    "./use-finance-payment-detail-sheet.ts",
+  ]
+    .map((file) => read(file))
+    .join("\n");
+  // The record sheet is split into the sheet, its fields and spread, and its hook.
+  // Checks read the whole set.
+  const record = [
+    "./RecordFinancePaymentSheet.tsx",
+    "./RecordFinancePaymentFields.tsx",
+    "./RecordFinancePaymentSpread.tsx",
+    "./use-record-finance-payment-sheet.ts",
+  ]
+    .map((file) => read(file))
+    .join("\n");
 
   it("gates standalone payment creation on finance.payments.record and passes one addAction to AppListPage", () => {
     assert.ok(page.includes("<AppListPage"), "must use AppListPage");
