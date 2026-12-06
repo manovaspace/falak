@@ -21,7 +21,7 @@ describe("pickers and sheets row migration", () => {
   });
 
   it("uses RowList and Row in ItemPicker", () => {
-    const picker = read("wizards/ItemPicker.tsx");
+    const picker = read("../features/inventory/wizards/ItemPicker.tsx");
     assert.ok(
       picker.includes("<RowList"),
       "ItemPicker must wrap items in RowList",

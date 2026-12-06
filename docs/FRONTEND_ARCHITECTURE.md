@@ -63,7 +63,7 @@ Old paths (`/activity`, `/catalog`, `/reports`, `/team`, `/expenses`, `/settings
 ### Components
 
 Folders under `components/`: `auth`, `loading`, `page` (`AppListPage`), `wizards` (the shared wizard
-pieces and the inventory movement wizards). Every feature screen lives in `features/`.
+pieces: `WizardComponents`, `StepContent`, `EntityPicker`). Every feature screen lives in `features/`.
 
 Top-level files are the shell and screens that have not moved yet: `AppShell`, `ModuleNavbar`,
 `ModuleHomeGrid`, `Sheet`, `Dialog`, `Icon`, `ItemAvatar`, `PriceValue`, `LoginPage` and

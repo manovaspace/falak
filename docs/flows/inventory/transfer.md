@@ -29,7 +29,7 @@ I move items from the place I am at to another location, with a quantity for eac
 
 ## States
 - **Loading:** lists show «در حال بارگذاری…» (Loading…) until the first page lands. Details shows it while the selected items' names and source stock are read.
-- **Empty (no stock at source, balances readable):** «هیچی ونه دله دنیه» (Nothing's in here yet.) with «در این مکان کالایی برای این عملیات نیست.» and «انتخاب مکان دیگر» (Choose another location), which returns to the source step (`apps/web/src/components/wizards/movement/ItemsStep.tsx:129-137`).
+- **Empty (no stock at source, balances readable):** «هیچی ونه دله دنیه» (Nothing's in here yet.) with «در این مکان کالایی برای این عملیات نیست.» and «انتخاب مکان دیگر» (Choose another location), which returns to the source step (`apps/web/src/features/inventory/wizards/movement/ItemsStep.tsx:129-137`).
 - **Empty (no stock read, staff):** the list is not filtered, so the generic empty copy shows «هنوز کالایی تعریف نشده» (No items have been set up yet.) when the catalog is empty.
 - **Empty (search):** «کالایی با این جستجو پیدا نشد.» Clear the search to recover.
 - **Error:** list or name read fails: «بارگذاری فهرست ناموفق بود.» with «تلاش دوباره» (Try again).
@@ -74,6 +74,6 @@ I move items from the place I am at to another location, with a quantity for eac
 - Handbook `modules/inventory.md` (Transfer) requires the source balance per item. Code shows it only when `inventory.balance.read` is held. Staff do not hold it (`apps/api/internal/modules/identity/permissions.go:188-194`), so staff see no stock and only the server limit applies. Yet the balance read route also accepts `inventory.write` (`apps/api/internal/modules/inventory/handler.go:38`). Which rule stands for staff?
 - Source and destination pickers list inactive locations (no `is_active` filter, `apps/web/src/components/wizards/WizardComponents.tsx:89-97`). The server refuses them with a generic error.
 - Storage mismatch footer reads «تغییر مقصد» (Change destination) even when the source is the location at fault. Use a neutral label?
-- Staff with an empty catalog see the hint to add items from the catalog (`apps/web/src/components/wizards/movement/ItemsStep.tsx:139-142`), which they cannot do.
+- Staff with an empty catalog see the hint to add items from the catalog (`apps/web/src/features/inventory/wizards/movement/ItemsStep.tsx:139-142`), which they cannot do.
 - Changing the source keeps selections and entered quantities without a warning. Intended?
-- Errors stay visible after Back until the next submit (`apps/web/src/components/wizards/MovementWizard.tsx:127-132`).
+- Errors stay visible after Back until the next submit (`apps/web/src/features/inventory/wizards/MovementWizard.tsx:127-132`).

@@ -82,7 +82,7 @@ describe("wizard request ids", () => {
 
   it("resolve the id from the draft key instead of minting inside submit", () => {
     for (const file of ["MovementWizard.tsx", "AdjustWizard.tsx"]) {
-      const source = read("../../components/wizards", file);
+      const source = read("../../features/inventory/wizards", file);
       assert.ok(
         source.includes("requestKeyFor"),
         `${file} must resolve the id with requestKeyFor`,
@@ -96,7 +96,7 @@ describe("wizard request ids", () => {
   });
 
   it("drops the adjust key after a successful count so the next one is new", () => {
-    const source = read("../../components/wizards", "AdjustWizard.tsx");
+    const source = read("../../features/inventory/wizards", "AdjustWizard.tsx");
     assert.ok(
       source.includes("countKey.current = null"),
       "a count entered after a successful one must not replay the earlier request",

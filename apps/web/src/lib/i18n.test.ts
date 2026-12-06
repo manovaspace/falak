@@ -34,14 +34,14 @@ const SMOKE_FILES = [
   "features/inventory/InventoryPage.tsx",
   "features/inventory/ActivityPage.tsx",
   "features/inventory/ActivityFilters.tsx",
-  "components/wizards/MovementWizard.tsx",
-  "components/wizards/ItemPicker.tsx",
+  "features/inventory/wizards/MovementWizard.tsx",
+  "features/inventory/wizards/ItemPicker.tsx",
   "components/wizards/StepContent.tsx",
   "components/wizards/WizardComponents.tsx",
-  "components/wizards/movement/SourceStep.tsx",
-  "components/wizards/movement/ItemsStep.tsx",
-  "components/wizards/movement/DetailsStep.tsx",
-  "components/wizards/movement/ReviewStep.tsx",
+  "features/inventory/wizards/movement/SourceStep.tsx",
+  "features/inventory/wizards/movement/ItemsStep.tsx",
+  "features/inventory/wizards/movement/DetailsStep.tsx",
+  "features/inventory/wizards/movement/ReviewStep.tsx",
 ] as const;
 
 const sourceRoot = path.resolve(__dirname, "..");

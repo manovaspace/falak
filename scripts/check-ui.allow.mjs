@@ -561,7 +561,7 @@ export const KIT_LOOK_OVERRIDE = {
       "pre-ADR-078 look classes on kit components (touch-target, border-b, border-border, bg-muted/30, …)",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
-  "components/wizards/AdjustWizard.tsx": {
+  "features/inventory/wizards/AdjustWizard.tsx": {
     count: 7,
     reason:
       "pre-ADR-078 look classes on kit components (h-10, text-sm, rounded-lg, border-border, …)",
@@ -572,7 +572,7 @@ export const KIT_LOOK_OVERRIDE = {
     reason: "pre-ADR-078 look classes on kit components (search-field)",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
-  "components/wizards/ItemPicker.tsx": {
+  "features/inventory/wizards/ItemPicker.tsx": {
     count: 1,
     reason: "pre-ADR-078 look classes on kit components (selection-list)",
     issue: "https://github.com/manovaspace/falak/issues/438",
@@ -583,7 +583,7 @@ export const KIT_LOOK_OVERRIDE = {
       "pre-ADR-078 look classes on kit components (search-field, p-2, rounded-xl, border, …)",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
-  "components/wizards/movement/DetailsStep.tsx": {
+  "features/inventory/wizards/movement/DetailsStep.tsx": {
     count: 12,
     reason:
       "pre-ADR-078 look classes on kit components (allocation-label, h-10, text-sm, rounded-lg, …)",

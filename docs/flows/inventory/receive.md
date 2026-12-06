@@ -30,7 +30,7 @@ When goods arrive, I record each item and how much goes to which location, in on
 
 ## States
 - **Loading:** item list shows «در حال بارگذاری…» (Loading…) until the first page lands. Details shows the same while the selected item's read is pending.
-- **Empty (no items):** «هنوز کالایی تعریف نشده» (No items have been set up yet.) with hint «از بخش کاتالوگ، اولین کالا را اضافه کنید.» (`apps/web/src/components/wizards/movement/ItemsStep.tsx:139-142`). Staff cannot add items; see Open questions.
+- **Empty (no items):** «هنوز کالایی تعریف نشده» (No items have been set up yet.) with hint «از بخش کاتالوگ، اولین کالا را اضافه کنید.» (`apps/web/src/features/inventory/wizards/movement/ItemsStep.tsx:139-142`). Staff cannot add items; see Open questions.
 - **Empty (search):** «کالایی با این جستجو پیدا نشد.» with «عبارت دیگری را امتحان کنید، یا جستجو را پاک کنید.» Clear the search to recover.
 - **Error:** item list or item name read fails: «بارگذاری فهرست ناموفق بود.» with «تلاش دوباره» (Try again).
 - **Offline:** the app shell shows «اتصال اینترنت قطع است؛ تغییرات ذخیره نمی‌شوند». The wizard does not block submit. A failed send shows «دستگاه آفلاین است؛ تغییرات ذخیره نشدند. اتصال اینترنت را وصل کنید و دوباره تلاش کنید.» with «تلاش دوباره».
@@ -46,13 +46,13 @@ When goods arrive, I record each item and how much goes to which location, in on
 - Each row is one entry. Split rows of one item share the item id and differ by location. The whole batch commits in one database transaction (`apps/api/internal/modules/inventory/store_movements.go:195-249`), so a failed row writes nothing.
 - Quantities are stored with 3 decimal places (`apps/api/internal/platform/quantity/quantity.go:13`).
 - Server permission: `inventory.receive` on every destination location; the supplier picker needs it too. `inventory.write` alone does not receive (`apps/api/internal/modules/inventory/handler.go:38-46`, `movementBatchAuthorization`).
-- Close: with no item selected the wizard closes at once. With items selected it asks «از این عملیات خارج می‌شوید؟» (Exit this operation?) with «اطلاعات واردشده ذخیره نمی‌شود.» and «خروج از عملیات» (`apps/web/src/components/wizards/MovementWizard.tsx:134-143`).
+- Close: with no item selected the wizard closes at once. With items selected it asks «از این عملیات خارج می‌شوید؟» (Exit this operation?) with «اطلاعات واردشده ذخیره نمی‌شود.» and «خروج از عملیات» (`apps/web/src/features/inventory/wizards/MovementWizard.tsx:134-143`).
 - Success: no toast. The dialog shows the success view: «کالاها رسیدن و سر جاشون نشستن!» (Items received successfully), «انجام شد» (Done), and «بازگشت به خانه» (Return home). Return home only closes the wizard; the user stays on the page.
 - Double submit: `useSubmitState` blocks a second call while one is in flight (`apps/web/src/components/wizards/WizardComponents.tsx:357`). The primary button gets the pending flag; kit rendering not read (inferred).
 - Retry: the same draft keeps its request id (`apps/web/src/lib/movements/request-key.ts`). The server replays a known id only when hash and operator match; otherwise `request_id_reused` (`apps/api/internal/modules/inventory/store_movements.go:218-223`, `:259`). Changing any row mints a new id.
 - History: each row writes one `INBOUND` ledger row. A trigger raises `inventory.stock_balances` (`apps/api/internal/platform/migrations/00047_stock_balances.sql:54`). History groups the batch into one receive (`apps/web/src/lib/data/mappers.ts:164`). Shows on `/inventory/history` (inferred).
 - Balances: every inventory query is invalidated on success, so item stock and balances refetch (`apps/web/src/lib/data/inventory.ts:147-149`).
-- The draft lives in component state. A reload loses it (`apps/web/src/components/wizards/MovementWizard.tsx:74`).
+- The draft lives in component state. A reload loses it (`apps/web/src/features/inventory/wizards/MovementWizard.tsx:74`).
 - Cost fields are out of scope (handbook, `modules/inventory.md`).
 - No undo (D: 2026-11-24). A stock mistake is fixed by a new record that leaves a trace; the success step may link to the right correction flow.
 - Confirm dialogs and exit prompts: cancel first, action last, like sheet footers (D: 2026-11-24, manovaspace/falak#414).
@@ -76,5 +76,5 @@ When goods arrive, I record each item and how much goes to which location, in on
 - Handbook (Receive, step 5) asks for totals at review. Code shows none.
 - Location pickers list inactive locations: no `is_active` filter (`apps/web/src/components/wizards/WizardComponents.tsx:89-97`). The server refuses them with a generic error. Filter them out?
 - Empty-state hint «از بخش کاتالوگ، اولین کالا را اضافه کنید.» is shown to staff, who hold `inventory.catalog.read` only (`apps/api/internal/modules/identity/permissions.go:188-194`). Change the copy for staff?
-- Errors stay visible after Back and after edits until the next submit. Only a storage mismatch clears them (`apps/web/src/components/wizards/MovementWizard.tsx:127-132`). Intended?
+- Errors stay visible after Back and after edits until the next submit. Only a storage mismatch clears them (`apps/web/src/features/inventory/wizards/MovementWizard.tsx:127-132`). Intended?
 - Quick row order: handbook lists Receive, Transfer, Waste, Consume; code shows Receive, Transfer, Consume, Waste (`apps/web/src/features/inventory/HomePage.tsx:21-26`).

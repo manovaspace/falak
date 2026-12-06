@@ -1,8 +1,8 @@
 "use client";
 
-import { useI18n } from "../../../lib/i18n";
-import { StepSection } from "../StepContent";
-import { LocationSelector } from "../WizardComponents";
+import { StepSection } from "../../../../components/wizards/StepContent";
+import { LocationSelector } from "../../../../components/wizards/WizardComponents";
+import { useI18n } from "../../../../lib/i18n";
 
 export function SourceStep({
   value,
