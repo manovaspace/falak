@@ -1,6 +1,6 @@
 "use client";
 
-import { EmptyState } from "@manovaspace/ui";
+import { EmptyState, Row, RowList } from "@manovaspace/ui";
 import { useEffect, useRef, useState } from "react";
 import { InlineLoadError } from "../../components/InlineLoadError";
 import { ItemAvatar } from "../../components/ItemAvatar";
@@ -168,28 +168,44 @@ export function LocationDetailPage({
             onRetry={itemsPage.retry}
           />
         }
-        renderItem={(item) => {
-          const category = categories.find((c) => c.id === item.categoryId);
-          const badge = stockBadgeStatus(item.stockStatus);
-          return (
-            <article className="management-row" key={item.id}>
-              <ItemAvatar item={item} />
-              <span>
-                <strong>{localized(item, locale)}</strong>
-                {category && <small>{localized(category, locale)}</small>}
-              </span>
-              <span className="balance-value">
-                {item.stock !== undefined && (
-                  <>
-                    <strong>{formatNumber(item.stock, locale)}</strong>
-                    <small>{t(item.unit)}</small>
-                  </>
-                )}
-                {badge && <StockStatusBadge status={badge} />}
-              </span>
-            </article>
-          );
-        }}
+        renderItems={(rows) => (
+          <div className="overflow-hidden rounded-xl border border-border bg-card max-md:border-0 max-md:rounded-none">
+            <RowList>
+              {rows.map((item) => {
+                const category = categories.find(
+                  (c) => c.id === item.categoryId,
+                );
+                const badge = stockBadgeStatus(item.stockStatus);
+                return (
+                  <Row
+                    key={item.id}
+                    leading={<ItemAvatar item={item} />}
+                    trailing={
+                      <span className="balance-value">
+                        {item.stock !== undefined && (
+                          <>
+                            <strong>{formatNumber(item.stock, locale)}</strong>
+                            <small>{t(item.unit)}</small>
+                          </>
+                        )}
+                        {badge && <StockStatusBadge status={badge} />}
+                      </span>
+                    }
+                  >
+                    <span className="grid min-w-0 flex-1 text-start">
+                      <strong>{localized(item, locale)}</strong>
+                      {category && (
+                        <small className="mt-0.5 text-xs text-muted-foreground">
+                          {localized(category, locale)}
+                        </small>
+                      )}
+                    </span>
+                  </Row>
+                );
+              })}
+            </RowList>
+          </div>
+        )}
       />
     </div>
   );

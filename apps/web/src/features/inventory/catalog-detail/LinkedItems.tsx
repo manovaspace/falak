@@ -1,7 +1,7 @@
 "use client";
 
 import type { ListItemsData } from "@falak/core/api/generated";
-import { EntityPagination } from "@manovaspace/ui";
+import { EntityPagination, Row, RowList } from "@manovaspace/ui";
 import { useState } from "react";
 import { InlineLoadError } from "../../../components/InlineLoadError";
 import { ToneBadge } from "../../../components/ui";
@@ -60,29 +60,35 @@ export function LinkedItems({
           onRetry={() => void result.refetch()}
         />
       )}
-      <div className="management-list">
-        {result.data && total === 0 && (
-          <p className="field-hint">{t("empty")}</p>
-        )}
-        {items.map((item) => (
-          <div key={item.id} className="management-row">
-            <span>
-              <strong>{localizedName(item, locale)}</strong>
-            </span>
-            {rowEnd === "stock" ? (
-              item.stock === undefined ? null : (
-                <ToneBadge tone="default">
-                  {localizeDigits(String(item.stock))} {t(item.unit)}
-                </ToneBadge>
-              )
-            ) : (
-              <ToneBadge tone={item.active !== false ? "success" : "neutral"}>
-                {item.active !== false ? t("active") : t("inactive")}
-              </ToneBadge>
-            )}
-          </div>
-        ))}
-      </div>
+      {result.data && total === 0 && <p className="field-hint">{t("empty")}</p>}
+      {items.length > 0 && (
+        <RowList>
+          {items.map((item) => (
+            <Row
+              key={item.id}
+              trailing={
+                rowEnd === "stock" ? (
+                  item.stock === undefined ? undefined : (
+                    <ToneBadge tone="default">
+                      {localizeDigits(String(item.stock))} {t(item.unit)}
+                    </ToneBadge>
+                  )
+                ) : (
+                  <ToneBadge
+                    tone={item.active !== false ? "success" : "neutral"}
+                  >
+                    {item.active !== false ? t("active") : t("inactive")}
+                  </ToneBadge>
+                )
+              }
+            >
+              <span className="min-w-0 flex-1 text-start">
+                <strong>{localizedName(item, locale)}</strong>
+              </span>
+            </Row>
+          ))}
+        </RowList>
+      )}
       {totalPages > 1 && (
         <EntityPagination
           page={page}
