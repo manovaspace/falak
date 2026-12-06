@@ -225,10 +225,10 @@ export const KIT_LOOK_OVERRIDE = {
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
   "features/inventory/ActivityPage.tsx": {
-    count: 66,
+    count: 2,
     reason:
-      "pre-ADR-078 look classes on kit components (cursor-pointer, min-h-11, border-b, border-border, …)",
-    issue: "https://github.com/manovaspace/falak/issues/438",
+      "header TableRow bg-surface-sunken/40 (no kit header-row variant) and interactive body TableRow cursor-pointer (kit Table has no interactive row)",
+    issue: "https://github.com/manovaspace/design-system/issues/136",
   },
   "features/inventory/activity/ActivityRow.tsx": {
     count: 2,
