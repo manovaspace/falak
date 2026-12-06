@@ -58,8 +58,9 @@ import {
 import { reduceMembersOverlay } from "../../../lib/members-overlay";
 import { useDebouncedValue } from "../../../lib/use-debounced-value";
 import { OpsApiError } from "../../../shared/api";
-import { AccountAccessSheet, useLocationOptions } from "./AccountAccessSheet";
+import { AccountAccessSheet } from "./AccountAccessSheet";
 import { InviteMemberDialog } from "./InviteMemberDialog";
+import { useLocationOptions } from "./location-options";
 import { type MemberAction, MemberActionsSheet } from "./MemberActionsSheet";
 import { MemberCard, MemberTableRow } from "./MemberListItems";
 import { PendingInvites } from "./PendingInvites";

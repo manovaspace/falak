@@ -10,7 +10,7 @@ function read(relPath: string): string {
 }
 
 describe("ProfilePage name edit sheet integration", () => {
-  const profileSource = read("ProfilePage.tsx");
+  const profileSource = read("../features/me/ProfilePage.tsx");
 
   it("removes inline editing state (editingName, nameDraft, savingName)", () => {
     assert.ok(

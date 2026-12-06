@@ -63,9 +63,11 @@ export const RULES = [
   },
   {
     id: "components-no-query-client",
-    why: "Components read server state through a feature hook, not TanStack Query directly (plans/004 wave 3).",
+    why: "Components read server state through a feature hook (a .ts file in the feature), not TanStack Query directly (plans/004 wave 3).",
     applies: (file) =>
-      file.startsWith("components/") && !file.includes(".test."),
+      !file.includes(".test.") &&
+      (file.startsWith("components/") ||
+        (file.startsWith("features/") && file.endsWith(".tsx"))),
     forbids: (spec) => spec === "@tanstack/react-query",
     allow: {
       "components/CatalogDetailPanel.tsx": 1,
@@ -75,7 +77,6 @@ export const RULES = [
       "components/finance/FinanceAccountsPage.tsx": 1,
       "components/finance/FinancePaymentsPage.tsx": 1,
       "components/finance/ProvidersPage.tsx": 1,
-      "components/me/SignInMethods.tsx": 1,
       "components/parties/PartiesDirectoryPage.tsx": 1,
     },
   },

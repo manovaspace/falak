@@ -1,7 +1,6 @@
 "use client";
 
 import { Button, ConfirmDialog, FieldMessage, Skeleton } from "@manovaspace/ui";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   type FormEvent,
   type ReactNode,
@@ -9,6 +8,11 @@ import {
   useRef,
   useState,
 } from "react";
+import { PasswordField } from "../../components/auth/PasswordField";
+import { InlineLoadError } from "../../components/InlineLoadError";
+import { LoadingSpinner } from "../../components/loading/LoadingSpinner";
+import ResponsiveSheet from "../../components/Sheet";
+import { ToneBadge } from "../../components/ui";
 import { useAuthOptions } from "../../lib/auth-options";
 import {
   startGoogleLink,
@@ -25,26 +29,15 @@ import {
 } from "../../lib/sign-in-methods";
 import { opsApi } from "../../shared/api";
 import { formatPhone } from "../../shared/format";
-import { PasswordField } from "../auth/PasswordField";
-import { InlineLoadError } from "../InlineLoadError";
-import { LoadingSpinner } from "../loading/LoadingSpinner";
-import ResponsiveSheet from "../Sheet";
-import { ToneBadge } from "../ui";
-
-/** The query key of the signed-in account's sign-in methods. */
-export const SIGN_IN_METHODS_KEY = ["auth", "sign-in-methods"] as const;
+import { useSignInMethods } from "./sign-in-methods-query";
 
 type Feedback = { kind: "ok" | "error"; key: MessageKey };
 
 /** The sign-in methods section of the account page. */
 export function SignInMethods({ slug }: { slug: string | null }) {
   const { t, locale } = useI18n();
-  const queryClient = useQueryClient();
   const options = useAuthOptions();
-  const query = useQuery({
-    queryKey: SIGN_IN_METHODS_KEY,
-    queryFn: () => opsApi.getSignInMethods(),
-  });
+  const { query, refresh } = useSignInMethods();
   const methods = query.data;
   const [busy, setBusy] = useState(false);
   const [passwordOpen, setPasswordOpen] = useState(false);
@@ -76,16 +69,13 @@ export function SignInMethods({ slug }: { slug: string | null }) {
       .completeGoogleLink({ code: ret.code, state: ret.state })
       .then(() => {
         setFeedback({ kind: "ok", key: "googleConnected" });
-        return queryClient.invalidateQueries({ queryKey: SIGN_IN_METHODS_KEY });
+        return refresh();
       })
       .catch((error: unknown) => {
         setFeedback({ kind: "error", key: linkErrorKey(error) });
       })
       .finally(() => setBusy(false));
-  }, [queryClient]);
-
-  const refresh = () =>
-    queryClient.invalidateQueries({ queryKey: SIGN_IN_METHODS_KEY });
+  }, [refresh]);
 
   const connect = async () => {
     if (!slug || busy) return;

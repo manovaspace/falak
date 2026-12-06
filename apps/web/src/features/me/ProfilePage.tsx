@@ -2,12 +2,12 @@
 
 import { Button, EditFieldSheet } from "@manovaspace/ui";
 import { useState } from "react";
-import { useI18n } from "../lib/i18n";
-import { localizedName } from "../lib/localized-name";
-import { ROLE_LABEL_KEYS, type User } from "../lib/store";
-import { formatPhone } from "../shared/format";
-import Icon from "./Icon";
-import { ToneBadge } from "./ui";
+import Icon from "../../components/Icon";
+import { ToneBadge } from "../../components/ui";
+import { useI18n } from "../../lib/i18n";
+import { localizedName } from "../../lib/localized-name";
+import { ROLE_LABEL_KEYS, type User } from "../../lib/store";
+import { formatPhone } from "../../shared/format";
 
 export type ProfilePageProps = {
   user: User;
