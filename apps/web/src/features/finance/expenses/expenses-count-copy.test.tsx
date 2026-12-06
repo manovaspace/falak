@@ -1,0 +1,103 @@
+import assert from "node:assert/strict";
+import { afterEach, describe, it } from "node:test";
+import { SearchParamsContext } from "next/dist/shared/lib/hooks-client-context.shared-runtime";
+import { messages } from "../../../lib/i18n";
+import { opsApi } from "../../../shared/api";
+import {
+  cleanup,
+  makeTestQueryClient,
+  renderWithRouter,
+  resetTestSession,
+  screen,
+  seedTestSession,
+} from "../../../test/render";
+import {
+  expenseCategoryKeys,
+  expenseKeys,
+  moneyAccountKeys,
+  providerKeys,
+} from "../api/keys";
+import ExpensesPage from "./ExpensesPage";
+
+describe("expenses count copy", () => {
+  const origListCats = opsApi.listExpenseCategories.bind(opsApi);
+  const origListEntries = opsApi.listEntries.bind(opsApi);
+  const origListMoney = opsApi.listMoneyAccounts.bind(opsApi);
+  const origListProvs = opsApi.listProviders.bind(opsApi);
+
+  afterEach(() => {
+    cleanup();
+    resetTestSession();
+    opsApi.listExpenseCategories = origListCats;
+    opsApi.listEntries = origListEntries;
+    opsApi.listMoneyAccounts = origListMoney;
+    opsApi.listProviders = origListProvs;
+  });
+
+  function renderWithCount(locale: "fa" | "en", total: number) {
+    seedTestSession(["finance.entries.read"]);
+    const queryClient = makeTestQueryClient();
+    queryClient.setQueryData(expenseCategoryKeys.all, []);
+    queryClient.setQueryData(moneyAccountKeys.list("", true), []);
+    queryClient.setQueryData(providerKeys.list("", true), []);
+    queryClient.setQueryData(expenseKeys.listInfinite({ sort: "newest" }), {
+      pages: [{ items: [], page: 1, page_size: 20, total }],
+      pageParams: [1],
+    });
+    opsApi.listExpenseCategories = async () => [];
+    opsApi.listMoneyAccounts = async () => [];
+    opsApi.listProviders = async () => [];
+    opsApi.listEntries = async () => ({
+      items: [],
+      page: 1,
+      page_size: 20,
+      total,
+    });
+
+    return renderWithRouter(
+      <SearchParamsContext.Provider value={new URLSearchParams()}>
+        <ExpensesPage
+          onOpenExpenseWizard={() => {}}
+          recordPayment={async () => {
+            throw new Error("unused");
+          }}
+          voidPayment={async () => {}}
+        />
+      </SearchParamsContext.Provider>,
+      { queryClient, locale, pathname: "/finance/expenses" },
+    );
+  }
+
+  it("shows the count in the search placeholder and does not leak server hints in fa or en", () => {
+    renderWithCount("fa", 12);
+    assert.ok(
+      screen.getByRole("textbox", {
+        name: messages.fa.searchExpensesCount.replace("{n}", "۱۲"),
+      }),
+    );
+    assert.equal(document.body.textContent?.includes("در سرور"), false);
+
+    cleanup();
+    resetTestSession();
+
+    renderWithCount("en", 12);
+    assert.ok(
+      screen.getByRole("textbox", {
+        name: messages.en.searchExpensesCount.replace("{n}", "12"),
+      }),
+    );
+    assert.equal(
+      document.body.textContent?.toLowerCase().includes("on the server"),
+      false,
+    );
+  });
+
+  it("leaves no message key that only holds the removed hint", () => {
+    for (const value of Object.values(messages.fa)) {
+      assert.notEqual(value, "در سرور");
+    }
+    for (const value of Object.values(messages.en)) {
+      assert.notEqual(value, "on the server");
+    }
+  });
+});

@@ -434,23 +434,6 @@ describe("M1 entries filters and URL state", () => {
   });
 });
 
-describe("entry revisions data hooks", () => {
-  it("routes list, detail, and restore hooks through the /entries revisions API", async () => {
-    const fs = await import("node:fs");
-    const path = await import("node:path");
-    const source = fs.readFileSync(
-      path.resolve(__dirname, "../api/entries.ts"),
-      "utf-8",
-    );
-    assert.ok(source.includes("opsApi.listEntryRevisions"));
-    assert.ok(source.includes("opsApi.getEntryRevision"));
-    assert.ok(source.includes("opsApi.restoreEntryRevision"));
-    assert.ok(!source.includes("opsApi.listExpenseRevisions"));
-    assert.ok(!source.includes("opsApi.getExpenseRevision"));
-    assert.ok(!source.includes("opsApi.restoreExpenseRevision"));
-  });
-});
-
 describe("buildCreateEntryBody", () => {
   it("builds a JSON EntryCreate payload when no attachment is present", () => {
     const body = buildCreateEntryBody({

@@ -1,0 +1,347 @@
+import assert from "node:assert/strict";
+import { afterEach, describe, it } from "node:test";
+import { DialogProvider } from "../../../components/Dialog";
+import { entryCoreFieldErrors } from "../../../lib/entry-rules";
+import { messages } from "../../../lib/i18n";
+import { opsApi } from "../../../shared/api";
+import {
+  cleanup,
+  fireEvent,
+  makeTestQueryClient,
+  renderWithProviders,
+  resetTestSession,
+  screen,
+  seedTestSession,
+  within,
+} from "../../../test/render";
+import { iamKeys } from "../../org/api/keys";
+import {
+  expenseCategoryKeys,
+  expenseKeys,
+  moneyAccountKeys,
+  providerKeys,
+} from "../api/keys";
+import type { ExpenseCategory } from "../model/categories";
+import { visibleExpenseSites } from "./ExpenseSiteField";
+import { ExpenseWizard } from "./ExpenseWizard";
+
+const SAMPLE_CATEGORY: ExpenseCategory = {
+  id: "cat-1",
+  parent_id: null,
+  depth: 1,
+  nature: "cost_of_sales",
+  nature_locked: false,
+  slug: "ingredients",
+  name_fa: "مواد اولیه",
+  name_en: "Ingredients",
+  standard_category_code: null,
+  field_toggles: {
+    counterparty: "optional",
+    person: "optional",
+    site: "optional",
+    item_lines: "optional",
+    attachment: "optional",
+    period: "optional",
+  },
+  sort_order: 1,
+  is_active: true,
+};
+
+const REQUIRED_ATTACHMENT_CATEGORY: ExpenseCategory = {
+  ...SAMPLE_CATEGORY,
+  id: "cat-req",
+  name_fa: "دسته الزامی",
+  field_toggles: {
+    ...SAMPLE_CATEGORY.field_toggles,
+    attachment: "required",
+  },
+};
+
+describe("ExpenseWizard behaviour and composition", () => {
+  const origListCats = opsApi.listExpenseCategories.bind(opsApi);
+  const origListMoney = opsApi.listMoneyAccounts.bind(opsApi);
+  const origListProvs = opsApi.listProviders.bind(opsApi);
+  const origListDrafts = opsApi.listExpenseDrafts.bind(opsApi);
+  const origListSites = opsApi.listSites.bind(opsApi);
+  const origCreateEntry = opsApi.createEntry.bind(opsApi);
+  const origAddAttachment = opsApi.addEntryAttachment.bind(opsApi);
+  const origFileReader = globalThis.FileReader;
+
+  afterEach(() => {
+    cleanup();
+    resetTestSession();
+    opsApi.listExpenseCategories = origListCats;
+    opsApi.listMoneyAccounts = origListMoney;
+    opsApi.listProviders = origListProvs;
+    opsApi.listExpenseDrafts = origListDrafts;
+    opsApi.listSites = origListSites;
+    opsApi.createEntry = origCreateEntry;
+    opsApi.addEntryAttachment = origAddAttachment;
+    globalThis.FileReader = origFileReader;
+  });
+
+  function setupClient(categories: ExpenseCategory[] = [SAMPLE_CATEGORY]) {
+    const queryClient = makeTestQueryClient();
+    queryClient.setQueryData(expenseCategoryKeys.all, categories);
+    queryClient.setQueryData(moneyAccountKeys.list("", false), [
+      {
+        id: "acc-1",
+        kind: "cash",
+        label: "صندوق",
+        currency: "IRR",
+        balanceMinorUnits: 0,
+        isTipBox: false,
+        isActive: true,
+        allowedActions: [],
+      },
+    ]);
+    queryClient.setQueryData(providerKeys.list("", false), []);
+    queryClient.setQueryData(expenseKeys.latestDraft, null);
+    opsApi.listExpenseCategories = async () => categories;
+    opsApi.listMoneyAccounts = async () => [];
+    opsApi.listProviders = async () => [];
+    opsApi.listExpenseDrafts = async () => ({
+      items: [],
+      page: 1,
+      page_size: 20,
+      total: 0,
+    });
+    return queryClient;
+  }
+
+  function renderWizard({
+    orgId = "org-1",
+    permissions = ["finance.entries.read", "finance.entries.write"],
+    categories = [SAMPLE_CATEGORY],
+    sites = [{ id: "s1", name: "Main", active: true }],
+  }: {
+    orgId?: string | null;
+    permissions?: string[];
+    categories?: ExpenseCategory[];
+    sites?: Array<{ id: string; name: string; active: boolean }>;
+  } = {}) {
+    seedTestSession(permissions);
+    const queryClient = setupClient(categories);
+    const siteRows = sites.map((s) => ({
+      id: s.id,
+      name: s.name,
+      active: s.active,
+    }));
+    queryClient.setQueryData(iamKeys.sites, siteRows);
+    opsApi.listSites = async () =>
+      siteRows as unknown as Awaited<ReturnType<typeof opsApi.listSites>>;
+
+    return renderWithProviders(
+      <DialogProvider>
+        <ExpenseWizard
+          onSubmit={async () => {}}
+          onClose={() => {}}
+          orgId={orgId}
+          userId="u1"
+        />
+      </DialogProvider>,
+      { queryClient },
+    );
+  }
+
+  it("renders inside ProgressiveDialog, advances to step 2, opens bottom-sheet pickers and disables paid while paidInFull", () => {
+    renderWizard({
+      permissions: [
+        "finance.entries.read",
+        "finance.entries.write",
+        "structure.sites.read",
+      ],
+      sites: [
+        { id: "s1", name: "شعبه یک", active: true },
+        { id: "s2", name: "شعبه دو", active: true },
+      ],
+    });
+
+    const dialog = screen.getByRole("dialog");
+    assert.ok(within(dialog).getByText(messages.fa.stepReceipt));
+    assert.ok(within(dialog).getByText(messages.fa.expenseDetails));
+
+    fireEvent.click(
+      within(dialog).getByRole("button", {
+        name: messages.fa.continueWithoutImage,
+      }),
+    );
+
+    assert.ok(within(dialog).getByRole("button", { name: messages.fa.back }));
+    assert.ok(within(dialog).getByRole("button", { name: messages.fa.submit }));
+
+    // Multi-site shows site field; paid-in-full disables paid input.
+    assert.ok(within(dialog).getByText(messages.fa.expenseSite));
+    const paidCheckbox = within(dialog).getByRole("checkbox", {
+      name: messages.fa.paidInFull,
+    });
+    const paidInput = within(dialog).getByLabelText(
+      new RegExp(messages.fa.expensePaid),
+    ) as HTMLInputElement;
+    assert.equal(paidInput.disabled, false);
+    fireEvent.click(paidCheckbox);
+    assert.equal(paidInput.disabled, true);
+
+    // Category, account and provider open as bottom sheets over the form.
+    for (const label of [
+      messages.fa.expenseCategory,
+      messages.fa.expenseAccount,
+      messages.fa.provider,
+    ]) {
+      const trigger = within(dialog).getByLabelText(new RegExp(label));
+      fireEvent.click(trigger);
+      const dialogs = screen.getAllByRole("dialog");
+      const pickerSheet = dialogs[dialogs.length - 1]!;
+      assert.ok(pickerSheet.classList.contains("bottom-0"));
+      fireEvent.click(
+        within(pickerSheet).getByRole("button", { name: messages.fa.close }),
+      );
+    }
+  });
+
+  it("hides site selector for single-site organizations and persists drafts on server without localStorage", () => {
+    const beforeStorageKeys = Object.keys(localStorage).sort();
+    let draftsChecked = false;
+    renderWizard({
+      permissions: [
+        "finance.entries.read",
+        "finance.entries.write",
+        "structure.sites.read",
+      ],
+      sites: [{ id: "s1", name: "شعبه یک", active: true }],
+    });
+    opsApi.listExpenseDrafts = async () => {
+      draftsChecked = true;
+      return { items: [], page: 1, page_size: 20, total: 0 };
+    };
+
+    fireEvent.click(
+      screen.getByRole("button", { name: messages.fa.continueWithoutImage }),
+    );
+    assert.equal(screen.queryByText(messages.fa.expenseSite), null);
+    assert.equal(localStorage.getItem("falak-expense-draft"), null);
+    assert.deepEqual(
+      Object.keys(localStorage)
+        .filter((k) => k !== "falak-locale")
+        .sort(),
+      beforeStorageKeys.filter((k) => k !== "falak-locale"),
+    );
+    void draftsChecked;
+
+    assert.deepEqual(visibleExpenseSites([]), []);
+    assert.deepEqual(
+      visibleExpenseSites([{ id: "s1", name: "Main", active: true }]),
+      [],
+    );
+    assert.deepEqual(
+      visibleExpenseSites([
+        { id: "s1", name: "Main", active: true },
+        { id: "s2", name: "Branch", active: true },
+      ]).map((s) => s.id),
+      ["s1", "s2"],
+    );
+  });
+
+  it("blocks submit when category requires an attachment and none is attached", () => {
+    renderWizard({ categories: [REQUIRED_ATTACHMENT_CATEGORY] });
+    assert.ok(screen.getByText(messages.fa.attachmentRequiredHint));
+
+    fireEvent.click(
+      screen.getByRole("button", { name: messages.fa.continueWithoutImage }),
+    );
+    const amountInput = screen.getByLabelText(new RegExp(messages.fa.amount));
+    fireEvent.change(amountInput, { target: { value: "50000" } });
+
+    const submitBtn = screen.getByRole("button", {
+      name: messages.fa.submit,
+    }) as HTMLButtonElement;
+    assert.equal(submitBtn.disabled, true);
+
+    const errors = entryCoreFieldErrors(
+      {
+        nature: "sales",
+        field_toggles: {
+          counterparty: "optional",
+          person: "optional",
+          site: "optional",
+          item_lines: "optional",
+          attachment: "required",
+          period: "optional",
+        },
+      },
+      {
+        hasCounterparty: false,
+        hasPerson: false,
+        hasSite: false,
+        hasAttachment: false,
+        periodFrom: "",
+        periodTo: "",
+        multiSite: false,
+      },
+    );
+    assert.equal(errors.attachment, "entryCoreFieldRequired");
+  });
+
+  it("sends the first attachment inside createEntry, extra ones afterwards, and shows success in dialog", async () => {
+    let createdFileName: string | undefined;
+    const extraCalls: Array<{ entryId: string; position: number }> = [];
+
+    renderWizard();
+    opsApi.createEntry = async (body) => {
+      createdFileName =
+        "file" in body && body.file instanceof File
+          ? body.file.name
+          : undefined;
+      return {
+        id: "created-1",
+      } as unknown as Awaited<ReturnType<typeof opsApi.createEntry>>;
+    };
+    opsApi.addEntryAttachment = async (entryId, body) => {
+      extraCalls.push({ entryId, position: body.position ?? -1 });
+      return {
+        id: "att-2",
+      } as unknown as Awaited<ReturnType<typeof opsApi.addEntryAttachment>>;
+    };
+
+    globalThis.FileReader = class {
+      result: string | null = null;
+      onload: ((e: ProgressEvent<FileReader>) => void) | null = null;
+      readAsDataURL() {
+        this.result = "data:image/png;base64,aW1n";
+        this.onload?.({
+          target: this,
+        } as unknown as ProgressEvent<FileReader>);
+      }
+    } as unknown as typeof FileReader;
+
+    const fileInputs = document.querySelectorAll('input[type="file"]');
+    const primaryFile = new File(["img1"], "first.png", { type: "image/png" });
+    const extraFile = new File(["img2"], "extra.png", { type: "image/png" });
+    fireEvent.change(fileInputs[0]!, { target: { files: [primaryFile] } });
+
+    const extraBtn = screen.getByRole("button", {
+      name: messages.fa.addAttachment,
+    });
+    assert.ok(extraBtn);
+    const updatedFileInputs = document.querySelectorAll('input[type="file"]');
+    fireEvent.change(updatedFileInputs[updatedFileInputs.length - 1]!, {
+      target: { files: [extraFile] },
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: messages.fa.continue }));
+    fireEvent.change(screen.getByLabelText(new RegExp(messages.fa.amount)), {
+      target: { value: "50000" },
+    });
+
+    const submitBtn = screen.getByRole("button", {
+      name: messages.fa.submit,
+    }) as HTMLButtonElement;
+    assert.equal(submitBtn.disabled, false);
+    fireEvent.click(submitBtn);
+
+    await screen.findByText(messages.fa.saveSuccess);
+    assert.equal(createdFileName, "first.png");
+    assert.deepEqual(extraCalls, [{ entryId: "created-1", position: 1 }]);
+    assert.ok(screen.getByRole("button", { name: messages.fa.returnHome }));
+  });
+});

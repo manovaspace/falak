@@ -1,63 +1,134 @@
 import assert from "node:assert/strict";
-import fs from "node:fs";
-import path from "node:path";
-import { describe, it } from "node:test";
+import { afterEach, describe, it } from "node:test";
+import { messages } from "../../../lib/i18n";
+import { asExpenseId } from "../../../lib/list/types";
+import type { Expense } from "../../../lib/store";
+import { opsApi } from "../../../shared/api";
+import {
+  cleanup,
+  fireEvent,
+  makeTestQueryClient,
+  renderWithProviders,
+  resetTestSession,
+  screen,
+  seedTestSession,
+  within,
+} from "../../../test/render";
+import {
+  expenseCategoryKeys,
+  expenseKeys,
+  financeAccountKeys,
+  moneyAccountKeys,
+} from "../api/keys";
+import { ExpenseDetailDialog } from "./ExpenseDetailDialog";
 
-// Source-level checks: the sheet portal produces no server markup, so the
-// wiring of the header actions and the view state is asserted on the source.
-function read(relPath: string) {
-  return fs.readFileSync(path.resolve(__dirname, relPath), "utf-8");
-}
+const SAMPLE_EXPENSE = {
+  id: "exp-1",
+  version: 1,
+  title: "خرید نان",
+  categoryId: "cat-1",
+  amount: 50000,
+  paid: 0,
+  remaining: 50000,
+  status: "unpaid",
+  isOverdue: false,
+  payments: [],
+  purchaseAt: "2026-11-01T10:00:00Z",
+  uploaderSubject: "u1",
+} as unknown as Expense;
 
-describe("ExpenseDetailDialog markup wiring", () => {
-  const dialog = read("./ExpenseDetailDialog.tsx");
+describe("ExpenseDetailDialog header actions and view transitions", () => {
+  const origListCats = opsApi.listExpenseCategories.bind(opsApi);
+  const origListAccs = opsApi.listAccounts.bind(opsApi);
+  const origListMoney = opsApi.listMoneyAccounts.bind(opsApi);
+  const origListRevs = opsApi.listEntryRevisions.bind(opsApi);
 
-  it("ExpenseDialogBody takes view as a prop", () => {
-    assert.match(
-      dialog,
-      /export function ExpenseDialogBody\(\{[^}]*\bview\b[^}]*\}: ExpenseDialogBodyProps\)/s,
-      "ExpenseDialogBody must destructure view from its props",
-    );
-    assert.match(
-      dialog,
-      /export type ExpenseDialogBodyProps = \{[\s\S]*?\bview: ExpenseDialogView;/,
-      "ExpenseDialogBodyProps must declare view",
-    );
+  afterEach(() => {
+    cleanup();
+    resetTestSession();
+    opsApi.listExpenseCategories = origListCats;
+    opsApi.listAccounts = origListAccs;
+    opsApi.listMoneyAccounts = origListMoney;
+    opsApi.listEntryRevisions = origListRevs;
   });
 
-  it("ExpenseDetailDialog holds the view state", () => {
-    assert.match(
-      dialog,
-      /const \[view, setView\] = useState<ExpenseDialogView>\(\{ kind: "detail" \}\);/,
-      "view state must live in ExpenseDetailDialog",
-    );
-    assert.ok(
-      dialog.includes("view={view}"),
-      "ExpenseDialogBody must receive the view from ExpenseDetailDialog",
-    );
-  });
+  function makeClient() {
+    const queryClient = makeTestQueryClient();
+    queryClient.setQueryData(expenseCategoryKeys.all, []);
+    queryClient.setQueryData(financeAccountKeys.list("", true), []);
+    queryClient.setQueryData(moneyAccountKeys.list("", true), []);
+    queryClient.setQueryData(expenseKeys.revisions(asExpenseId("exp-1")), {
+      pages: [{ items: [], page: 1, page_size: 20, total: 0 }],
+      pageParams: [1],
+    });
+    opsApi.listExpenseCategories = async () => [];
+    opsApi.listAccounts = async () => [];
+    opsApi.listMoneyAccounts = async () => [];
+    opsApi.listEntryRevisions = async () => ({
+      items: [],
+      page: 1,
+      page_size: 20,
+      total: 0,
+    });
+    return queryClient;
+  }
 
-  it("edit and history actions use IconButton with translated labels", () => {
-    assert.match(
-      dialog,
-      /<IconButton[\s\S]*?icon="edit"[\s\S]*?label=\{t\("expenseEdit"\)\}/,
-      'edit action must be an IconButton labelled with t("expenseEdit")',
+  it("renders edit and history IconButtons with 44px touch targets and switches views", () => {
+    seedTestSession(["finance.entries.read", "finance.entries.write"]);
+    renderWithProviders(
+      <ExpenseDetailDialog
+        expense={SAMPLE_EXPENSE}
+        open={true}
+        categoryName="خواربار"
+        uploaderName="علی"
+        canRecord={true}
+        canEdit={true}
+        canReadHistory={true}
+        canRestore={false}
+        detailStatus="ready"
+        onClose={() => {}}
+        onRetryDetail={() => {}}
+        onRecordPayment={() => {}}
+        onVoid={() => {}}
+      />,
+      { queryClient: makeClient() },
     );
-    assert.match(
-      dialog,
-      /<IconButton[\s\S]*?icon="history"[\s\S]*?label=\{t\("expenseHistory"\)\}/,
-      'history action must be an IconButton labelled with t("expenseHistory")',
-    );
-  });
 
-  it('has no size="icon" Button in the header', () => {
+    const dialog = screen.getByRole("dialog");
     assert.ok(
-      !dialog.includes('size="icon"'),
-      'header controls must not use a size="icon" Button',
+      within(dialog).getByRole("heading", { name: messages.fa.expenseDetails }),
+    );
+
+    const editButton = within(dialog).getByRole("button", {
+      name: messages.fa.expenseEdit,
+    });
+    const historyButton = within(dialog).getByRole("button", {
+      name: messages.fa.expenseHistory,
+    });
+    assert.ok(editButton.classList.contains("size-11"));
+    assert.ok(historyButton.classList.contains("size-11"));
+
+    fireEvent.click(editButton);
+    assert.ok(
+      within(dialog).getByRole("heading", {
+        name: messages.fa.expenseEditTitle,
+      }),
+    );
+
+    fireEvent.click(
+      within(dialog).getByRole("button", { name: messages.fa.back }),
     );
     assert.ok(
-      !dialog.includes("<Button"),
-      "ExpenseDetailDialog must not render a raw Button in the header",
+      within(dialog).getByRole("heading", { name: messages.fa.expenseDetails }),
+    );
+
+    fireEvent.click(
+      within(dialog).getByRole("button", { name: messages.fa.expenseHistory }),
+    );
+    assert.ok(
+      within(dialog).getByRole("heading", {
+        name: messages.fa.expenseHistoryTitle,
+      }),
     );
   });
 });
