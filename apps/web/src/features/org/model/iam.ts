@@ -130,16 +130,22 @@ const IAM_CODE_KEYS = new Map<string, MessageKey>([
   ["last_owner", "lastOwner"],
 ]);
 
+export const IAM_ERROR_OPTIONS = {
+  codes: IAM_CODE_KEYS,
+  status: { 403: "iamErrorForbidden", 404: "iamErrorNotFound" },
+  fallback: "iamErrorSave",
+} as const satisfies {
+  codes: ReadonlyMap<string, MessageKey>;
+  status: Readonly<Record<number, MessageKey>>;
+  fallback: MessageKey;
+};
+
 /**
  * API refusals carry a stable machine message. The UI maps those to copy and
  * never shows the server's English text.
  */
 export function iamErrorKey(error: unknown): MessageKey {
-  return errorCopyKey<MessageKey>(error, {
-    codes: IAM_CODE_KEYS,
-    status: { 403: "iamErrorForbidden", 404: "iamErrorNotFound" },
-    fallback: "iamErrorSave",
-  });
+  return errorCopyKey<MessageKey>(error, IAM_ERROR_OPTIONS);
 }
 
 /** Whole-organization grant, or one role at one site or location. */

@@ -1,14 +1,9 @@
 "use client";
 
-import {
-  Button,
-  DataValue,
-  Field,
-  Input,
-  LockIcon,
-  Spinner,
-} from "@manovaspace/ui";
-import { type FormEvent, useEffect, useId, useState } from "react";
+import { Button, DataValue, Input, LockIcon, Spinner } from "@manovaspace/ui";
+import { useEffect, useId, useRef, useState } from "react";
+import { useWatch } from "react-hook-form";
+import { FormControlField, FormRootError } from "../../../components/forms";
 import { useAuthState, usePermissions } from "../../../lib/auth";
 import {
   brandingColorError,
@@ -19,6 +14,7 @@ import {
 } from "../../../lib/branding/palette";
 import { useI18n } from "../../../lib/i18n";
 import { useShellTitle } from "../../../lib/shell-title";
+import { applyServerErrors, useZodForm } from "../../../shared/forms";
 import {
   useBranding,
   useBrandingImages,
@@ -26,7 +22,12 @@ import {
   useSaveBranding,
   useUploadBrandingAsset,
 } from "../api/branding";
-import { brandingErrorKey } from "../model/branding";
+import {
+  brandFormDefaults,
+  brandFormSchema,
+  toBrandInput,
+} from "../model/brand-form";
+import { BRANDING_ERROR_OPTIONS } from "../model/branding";
 import { AssetField, ColorField } from "./BrandFields";
 import BrandPreview from "./BrandPreview";
 
@@ -43,24 +44,29 @@ function BrandSettings() {
   const removeLogo = useDeleteBrandingAsset("logo");
   const removeIcon = useDeleteBrandingAsset("icon");
 
-  const [name, setName] = useState("");
-  const [primary, setPrimary] = useState(DEFAULT_BRAND_PRIMARY);
-  const [hydrated, setHydrated] = useState(false);
+  const { form, submit } = useZodForm(brandFormSchema, {
+    defaultValues: brandFormDefaults(branding.data),
+    reValidateMode: "onSubmit",
+  });
+  const hydrated = useRef(false);
   const [saved, setSaved] = useState(false);
   const nameId = useId();
   const primaryId = useId();
+  const primary =
+    useWatch({ control: form.control, name: "primary" }) ??
+    DEFAULT_BRAND_PRIMARY;
 
   const touch = () => {
     setSaved(false);
+    form.clearErrors("root");
     if (save.isError) save.reset();
   };
 
   useEffect(() => {
-    if (hydrated || !branding.data) return;
-    setName(branding.data.display_name ?? "");
-    setPrimary(branding.data.primary ?? DEFAULT_BRAND_PRIMARY);
-    setHydrated(true);
-  }, [branding.data, hydrated]);
+    if (hydrated.current || !branding.data) return;
+    form.reset(brandFormDefaults(branding.data));
+    hydrated.current = true;
+  }, [branding.data, form]);
 
   const normalizedPrimary = normalizeBrandColor(primary);
   const primaryValidation = brandingColorError(primary);
@@ -76,19 +82,17 @@ function BrandSettings() {
         : undefined;
   const canSave = primaryValidation === null && !save.isPending;
 
-  const submit = async (event: FormEvent) => {
-    event.preventDefault();
-    if (!canSave || !normalizedPrimary) return;
+  const onSubmit = submit(async (fields) => {
+    const input = toBrandInput(fields);
+    if (!canSave || !input) return;
     setSaved(false);
     try {
-      await save.mutateAsync({
-        display_name: name.trim() || null,
-        primary: normalizedPrimary,
-        accent: null,
-      });
+      await save.mutateAsync(input);
       setSaved(true);
-    } catch {}
-  };
+    } catch (cause) {
+      applyServerErrors(form, cause, BRANDING_ERROR_OPTIONS);
+    }
+  });
 
   if (branding.isPending && !branding.data) {
     return (
@@ -125,57 +129,74 @@ function BrandSettings() {
         </p>
 
         <div className="grid gap-6 md:grid-cols-2">
-          <form className="grid content-start gap-5" onSubmit={submit}>
-            <Field
+          <form
+            className="grid content-start gap-5"
+            onSubmit={(event) => {
+              event.preventDefault();
+              void onSubmit(event);
+            }}
+            noValidate
+          >
+            <FormControlField
+              control={form.control}
+              name="name"
               label={t("brandDisplayName")}
               htmlFor={nameId}
               hint={t("brandDisplayNameHint")}
             >
-              <Input
-                id={nameId}
-                size="touch"
-                value={name}
-                maxLength={60}
-                placeholder={t("brandDisplayNamePlaceholder")}
-                onChange={(event) => {
-                  setName(event.target.value);
-                  touch();
-                }}
-              />
-            </Field>
+              {(field) => (
+                <Input
+                  id={nameId}
+                  size="touch"
+                  ref={field.ref}
+                  value={field.value}
+                  maxLength={60}
+                  placeholder={t("brandDisplayNamePlaceholder")}
+                  onChange={(event) => {
+                    field.onChange(event);
+                    touch();
+                  }}
+                  onBlur={field.onBlur}
+                />
+              )}
+            </FormControlField>
 
-            <ColorField
-              id={primaryId}
-              label={t("brandPrimary")}
-              value={primary}
-              onChange={(value) => {
-                setPrimary(value);
-                touch();
-              }}
-              error={primaryError}
-              hint={
-                <>
-                  {t("brandContrast")}:{" "}
-                  {normalizedPrimary ? (
+            <FormControlField control={form.control} name="primary">
+              {(field) => (
+                <ColorField
+                  id={primaryId}
+                  label={t("brandPrimary")}
+                  value={field.value}
+                  onChange={(value) => {
+                    field.onChange(value);
+                    touch();
+                  }}
+                  error={primaryError}
+                  hint={
                     <>
-                      <DataValue
-                        value={Number(
-                          brandTextContrast(normalizedPrimary).toFixed(2),
-                        )}
-                        locale={locale === "fa" ? "fa-IR" : "en-US"}
-                        format={{
-                          minimumFractionDigits: 2,
-                          maximumFractionDigits: 2,
-                        }}
-                      />
-                      :1
+                      {t("brandContrast")}:{" "}
+                      {normalizedPrimary ? (
+                        <>
+                          <DataValue
+                            value={Number(
+                              brandTextContrast(normalizedPrimary).toFixed(2),
+                            )}
+                            locale={locale === "fa" ? "fa-IR" : "en-US"}
+                            format={{
+                              minimumFractionDigits: 2,
+                              maximumFractionDigits: 2,
+                            }}
+                          />
+                          :1
+                        </>
+                      ) : (
+                        "—"
+                      )}
                     </>
-                  ) : (
-                    "—"
-                  )}
-                </>
-              }
-            />
+                  }
+                />
+              )}
+            </FormControlField>
 
             <div className="grid gap-2">
               <AssetField
@@ -199,11 +220,10 @@ function BrandSettings() {
             </div>
 
             <div aria-live="polite" className="min-h-5">
-              {save.isError && (
-                <p role="alert" className="m-0 text-sm text-destructive">
-                  {t(brandingErrorKey(save.error))}
-                </p>
-              )}
+              <FormRootError
+                control={form.control}
+                className="m-0 text-sm text-destructive"
+              />
               {saved && (
                 <p className="m-0 text-sm font-medium text-status-success">
                   {t("brandSaved")}

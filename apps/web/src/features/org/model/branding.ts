@@ -24,13 +24,19 @@ const BRANDING_CODE_KEYS = new Map<string, MessageKey>([
   ["invalid_asset_kind", "brandAssetType"],
 ]);
 
+export const BRANDING_ERROR_OPTIONS = {
+  codes: BRANDING_CODE_KEYS,
+  status: { 403: "brandErrorForbidden" },
+  fallback: "brandSaveFailed",
+} as const satisfies {
+  codes: ReadonlyMap<string, MessageKey>;
+  status: Readonly<Record<number, MessageKey>>;
+  fallback: MessageKey;
+};
+
 /** Error copy for a failed metadata save or upload. The raw server text stays out of the UI. */
 export function brandingErrorKey(error: unknown): MessageKey {
-  return errorCopyKey<MessageKey>(error, {
-    codes: BRANDING_CODE_KEYS,
-    status: { 403: "brandErrorForbidden" },
-    fallback: "brandSaveFailed",
-  });
+  return errorCopyKey<MessageKey>(error, BRANDING_ERROR_OPTIONS);
 }
 
 export function brandingAssetRemoveErrorKey(error: unknown): MessageKey {

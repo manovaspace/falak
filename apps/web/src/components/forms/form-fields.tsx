@@ -1,10 +1,17 @@
 "use client";
 
-import { FieldMessage, Input, Label } from "@manovaspace/ui";
+import { Field, FieldMessage, Input, Label } from "@manovaspace/ui";
 import { FormField, FormItem } from "@manovaspace/ui/experimental";
-import { type ComponentProps, type ReactNode, useEffect, useRef } from "react";
+import {
+  type ComponentProps,
+  type ReactElement,
+  type ReactNode,
+  useEffect,
+  useRef,
+} from "react";
 import {
   type Control,
+  type ControllerRenderProps,
   type FieldPath,
   type FieldValues,
   useFormState,
@@ -192,5 +199,58 @@ export function FormRootError<TValues extends FieldValues>({
     >
       {text(message)}
     </FieldMessage>
+  );
+}
+
+export type FormKitFieldProps<
+  TValues extends FieldValues,
+  TName extends FieldPath<TValues> = FieldPath<TValues>,
+> = {
+  control: Control<TValues>;
+  name: TName;
+  label?: ReactNode;
+  htmlFor?: string;
+  required?: boolean;
+  hint?: ReactNode;
+  children: (field: ControllerRenderProps<TValues, TName>) => ReactElement;
+};
+
+/**
+ * A kit `Field` bound to a react-hook-form field that surfaces its localized
+ * validation or server error through `Field.error`.
+ */
+export function FormKitField<
+  TValues extends FieldValues,
+  TName extends FieldPath<TValues> = FieldPath<TValues>,
+>({
+  control,
+  name,
+  label,
+  htmlFor,
+  required,
+  hint,
+  children,
+}: FormKitFieldProps<TValues, TName>) {
+  const text = useMessageText();
+  return (
+    <FormField
+      control={control}
+      name={name}
+      render={({ field, fieldState }) => (
+        <Field
+          label={label}
+          htmlFor={htmlFor}
+          required={required}
+          hint={hint}
+          error={
+            fieldState.error?.message
+              ? text(fieldState.error.message)
+              : undefined
+          }
+        >
+          {children(field)}
+        </Field>
+      )}
+    />
   );
 }
