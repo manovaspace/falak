@@ -70,7 +70,7 @@ When the kitchen or floor uses items from a location, I record how much was used
 - Storybook: `none yet`
 
 ## Open questions
-- Details heading reads «مقدار و مقصد» (Details) for consume, though consume has no destination. The details title uses `setDetails` for every movement without a reason (`apps/web/src/components/wizards/movement/DetailsStep.tsx:102`). Use a quantity-only heading?
+- Details heading reads «مقدار و مقصد» (Details) for consume, though consume has no destination. The details title uses `setDetails` for every movement without a reason (`apps/web/src/features/inventory/wizards/movement/DetailsStep.tsx:102`). Use a quantity-only heading?
 - Source pickers list inactive locations (`apps/web/src/components/wizards/WizardComponents.tsx:89-97`). The server refuses them with a generic error.
 - Staff without stock read see no stock and rely on the server refusal. Handbook (`modules/inventory.md`, Consume) requires available stock per item. See Transfer open questions.
 - Consume is the handbook's usage record (`modules/inventory.md`). Code matches: `CONSUME` ledger type.

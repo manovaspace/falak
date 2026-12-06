@@ -94,7 +94,7 @@ Agents add an entry the same day the owner decides something; the open questions
 ### 2026-11-15 · Adjust wizard colours: surplus is primary, shortage is destructive
 - **Decision:** In the adjust wizard, a surplus uses the tenant primary colour; a shortage uses destructive. Stock badges and confirm dialogs use tenant semantic colours, never palette colours.
 - **Why:** Owner decision; a tenant palette never reaches Tailwind palette colours.
-- **Where applied:** `apps/web/src/components/wizards/AdjustWizard.tsx`; `components/no-raw-palette.test.ts`.
+- **Where applied:** `apps/web/src/features/inventory/wizards/AdjustWizard.tsx`; `components/no-raw-palette.test.ts`.
 - **Source:** owner; manovaspace/falak#253.
 
 ### 2026-11-15 · A filter chip removes its whole filter

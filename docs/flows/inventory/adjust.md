@@ -41,11 +41,11 @@ When I count what is on the shelf, I enter the counted quantity, so the system b
 
 ## Rules
 - Wizard title equals the opening button label: strip and wizard both use the key `adjust`, «اصلاح موجودی» / "Adjust stock" (`apps/web/src/lib/operations.ts:19-25`).
-- Steps are location, item, count (`apps/web/src/components/wizards/AdjustWizard.tsx:47`, `:214-304`). Location comes before item; the handbook says the reverse (see Open questions).
-- The item list uses the location as stock-only: every item is listed, with its stock at that location (`apps/web/src/components/wizards/AdjustWizard.tsx:95-101`).
-- The item list does not filter inactive items (no `activeOnly`, `apps/web/src/components/wizards/AdjustWizard.tsx:95-108`). Handbook requires active items only.
+- Steps are location, item, count (`apps/web/src/features/inventory/wizards/AdjustWizard.tsx:47`, `:214-304`). Location comes before item; the handbook says the reverse (see Open questions).
+- The item list uses the location as stock-only: every item is listed, with its stock at that location (`apps/web/src/features/inventory/wizards/AdjustWizard.tsx:95-101`).
+- The item list does not filter inactive items (no `activeOnly`, `apps/web/src/features/inventory/wizards/AdjustWizard.tsx:95-108`). Handbook requires active items only.
 - The expected balance is read when the count step opens. A missing balance row counts as zero (`apps/web/src/lib/data/inventory-lookups.ts:186-197`).
-- Only non-negative numbers can be submitted; blank and negative counts keep «ثبت» disabled (`apps/web/src/components/wizards/AdjustWizard.tsx:75-78`, `:182-189`).
+- Only non-negative numbers can be submitted; blank and negative counts keep «ثبت» disabled (`apps/web/src/features/inventory/wizards/AdjustWizard.tsx:75-78`, `:182-189`).
 - No reason field and no note. The count is the only input.
 - Server: `inventory.adjust` on the location, plus `inventory.write` on the batch (`apps/api/internal/modules/inventory/handler.go:44`, `:1061`). Without it the server returns a forbidden error (`apps/api/internal/modules/inventory/movement_batches.go:142-144`).
 - Server: exactly one entry per adjust batch (`apps/api/internal/modules/inventory/movement_batches.go:135-137`).
@@ -55,7 +55,7 @@ When I count what is on the shelf, I enter the counted quantity, so the system b
 - Success: no toast. Dialog shows «موجودی درست شد؛ حساب‌ها جور شد!» (Inventory adjusted successfully) and «انجام شد» (Done). Two buttons: «شمارش کالای بعدی در این مکان» (Audit another item in this location) returns to the item step with the same location and a cleared count; «بازگشت به خانه» (Return home) closes the wizard.
 - Counted marks «شمارش‌شده» (Counted) and the progress total are kept in wizard state, per location. They are not stored on the server and are lost when the wizard closes.
 - Double submit: one in-flight guard (`apps/web/src/components/wizards/WizardComponents.tsx:357`). The count key is reused for a retry of the same number and cleared after success. Changing the count mints a new id (`apps/web/src/lib/movements/request-key.ts`).
-- Close: the wizard closes at once with no confirmation, even with a count typed (`apps/web/src/components/wizards/AdjustWizard.tsx:199`). Compare Receive, which asks.
+- Close: the wizard closes at once with no confirmation, even with a count typed (`apps/web/src/features/inventory/wizards/AdjustWizard.tsx:199`). Compare Receive, which asks.
 - Balances: the server sets the balance to the counted value at commit. All inventory queries refetch on success (`apps/web/src/lib/data/inventory.ts:147-149`).
 - Confirm dialogs and exit prompts: cancel first, action last, like sheet footers (D: 2026-11-24, manovaspace/falak#414).
 
@@ -73,12 +73,12 @@ When I count what is on the shelf, I enter the counted quantity, so the system b
 - Storybook: `none yet`
 
 ## Open questions
-- Handbook `modules/inventory.md` (Adjust) says select an item before its location. Code asks for the location first (`apps/web/src/components/wizards/AdjustWizard.tsx:47`).
+- Handbook `modules/inventory.md` (Adjust) says select an item before its location. Code asks for the location first (`apps/web/src/features/inventory/wizards/AdjustWizard.tsx:47`).
 - Handbook asks for valid active locations per item with each balance, zero included. Code lists all locations (`apps/web/src/components/wizards/WizardComponents.tsx:89-97`, inactive included) and shows the stock per item at one location.
-- Item list includes inactive items (no `activeOnly`, `apps/web/src/components/wizards/AdjustWizard.tsx:95-108`). Handbook says active only.
+- Item list includes inactive items (no `activeOnly`, `apps/web/src/features/inventory/wizards/AdjustWizard.tsx:95-108`). Handbook says active only.
 - Close during a count discards it with no confirmation. Add the same «از این عملیات خارج می‌شوید؟» prompt as movements?
 - Submit is allowed while «موجودی سیستم» shows «—» (balance unknown). The server still applies the count against its own balance. Allow or block?
 - A zero difference still writes an `ADJUSTMENT` row with quantity 0 (`apps/api/internal/modules/inventory/movement_batches.go:248`). Keep, or skip the write?
 - Counted marks are session-only. A reload or close forgets them, so the progress count restarts. Owner decides whether this needs server state.
-- Back from count to item keeps any storage error shown. Only a new submit clears it (`apps/web/src/components/wizards/AdjustWizard.tsx:204`).
+- Back from count to item keeps any storage error shown. Only a new submit clears it (`apps/web/src/features/inventory/wizards/AdjustWizard.tsx:204`).
 - Supervisor is mapped to the «manager» persona here (inferred). Confirm the persona name.

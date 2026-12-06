@@ -184,7 +184,7 @@ describe("touch targets below the lg breakpoint", () => {
   });
 
   it("keeps the wizard fields on the shared input and select slots", () => {
-    const details = read("components/wizards/movement/DetailsStep.tsx");
+    const details = read("features/inventory/wizards/movement/DetailsStep.tsx");
     assert.ok(details.includes("<DecimalInput"));
     assert.ok(
       details.includes("unitLabel={t(item.unit)}"),
@@ -202,7 +202,7 @@ describe("touch targets below the lg breakpoint", () => {
     );
     assert.ok(details.includes("<Combobox"));
 
-    const adjust = read("components/wizards/AdjustWizard.tsx");
+    const adjust = read("features/inventory/wizards/AdjustWizard.tsx");
     assert.ok(adjust.includes("<DecimalInput"));
     const expense = read("features/finance/expenses/ExpenseWizard.tsx");
     assert.ok(expense.includes("<AmountInput"));

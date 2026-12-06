@@ -3,34 +3,37 @@
 import { Button, DecimalInput, ProgressiveDialog } from "@manovaspace/ui";
 import { useMemo, useRef, useState } from "react";
 import {
-  useBalanceAt,
-  useCategories,
-  useItem,
-  useLocation,
-} from "../../lib/data/inventory-lookups";
-import { useWizardItemsPage } from "../../lib/data/wizard-queries";
-import { useI18n } from "../../lib/i18n";
-import {
-  categoryFilterOptions,
-  type ItemPickerState,
-  initialItemPickerState,
-  itemPickerRequest,
-} from "../../lib/item-picker";
-import {
-  type MovementRequestKey,
-  requestKeyFor,
-  stableSignature,
-} from "../../lib/movements/request-key";
-import type { Store, User } from "../../lib/store";
-import { formatNumber } from "../../shared/format";
-import { ItemPicker } from "./ItemPicker";
-import { StepSection, SuccessContent } from "./StepContent";
+  StepSection,
+  SuccessContent,
+} from "../../../components/wizards/StepContent";
 import {
   ItemSelectCard,
   LocationSelector,
   localized,
   useSubmitState,
-} from "./WizardComponents";
+} from "../../../components/wizards/WizardComponents";
+import {
+  useBalanceAt,
+  useCategories,
+  useItem,
+  useLocation,
+} from "../../../lib/data/inventory-lookups";
+import { useWizardItemsPage } from "../../../lib/data/wizard-queries";
+import { useI18n } from "../../../lib/i18n";
+import {
+  categoryFilterOptions,
+  type ItemPickerState,
+  initialItemPickerState,
+  itemPickerRequest,
+} from "../../../lib/item-picker";
+import {
+  type MovementRequestKey,
+  requestKeyFor,
+  stableSignature,
+} from "../../../lib/movements/request-key";
+import type { Store, User } from "../../../lib/store";
+import { formatNumber } from "../../../shared/format";
+import { ItemPicker } from "./ItemPicker";
 
 export interface AdjustWizardProps {
   store: Store;

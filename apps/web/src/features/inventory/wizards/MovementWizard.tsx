@@ -2,13 +2,16 @@
 
 import { ProgressiveDialog } from "@manovaspace/ui";
 import { useRef, useState } from "react";
-import { useSelectedItemsAt } from "../../lib/data/wizard-queries";
-import { useI18n } from "../../lib/i18n";
+import { useDialog } from "../../../components/Dialog";
+import { SuccessContent } from "../../../components/wizards/StepContent";
+import { useSubmitState } from "../../../components/wizards/WizardComponents";
+import { useSelectedItemsAt } from "../../../lib/data/wizard-queries";
+import { useI18n } from "../../../lib/i18n";
 import {
   type ItemPickerState,
   initialItemPickerState,
-} from "../../lib/item-picker";
-import { transactionToBatch } from "../../lib/movements/batch";
+} from "../../../lib/item-picker";
+import { transactionToBatch } from "../../../lib/movements/batch";
 import {
   allDetailsValid,
   canContinue,
@@ -22,22 +25,19 @@ import {
   reduceFlow,
   stepIndex,
   stepsFor,
-} from "../../lib/movements/flow";
+} from "../../../lib/movements/flow";
 import {
   type MovementRequestKey,
   requestKeyFor,
   stableSignature,
-} from "../../lib/movements/request-key";
-import { movementRules } from "../../lib/movements/rules";
-import { actionMeta, operationTitles } from "../../lib/operations";
-import type { ActionType, Store, Transaction, User } from "../../lib/store";
-import { useDialog } from "../Dialog";
+} from "../../../lib/movements/request-key";
+import { movementRules } from "../../../lib/movements/rules";
+import { actionMeta, operationTitles } from "../../../lib/operations";
+import type { ActionType, Store, Transaction, User } from "../../../lib/store";
 import { DetailsStep } from "./movement/DetailsStep";
 import { ItemsStep } from "./movement/ItemsStep";
 import { ReviewStep } from "./movement/ReviewStep";
 import { SourceStep } from "./movement/SourceStep";
-import { SuccessContent } from "./StepContent";
-import { useSubmitState } from "./WizardComponents";
 
 export interface MovementWizardProps {
   type: Exclude<ActionType, "adjust">;

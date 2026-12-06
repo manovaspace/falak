@@ -97,7 +97,7 @@ describe("AdjustWizard structure and submit button presence", () => {
 describe("LocationSelector server search and paging", () => {
   const wizardComponentsPath = path.resolve(
     __dirname,
-    "./WizardComponents.tsx",
+    "../../../components/wizards/WizardComponents.tsx",
   );
   const content = fs.readFileSync(wizardComponentsPath, "utf-8");
 

@@ -2,22 +2,25 @@
 
 import { Button, EmptyState } from "@manovaspace/ui";
 import { useMemo } from "react";
-import { countLabel } from "../../../lib/count-label";
+import { StepSection } from "../../../../components/wizards/StepContent";
+import {
+  ItemSelectCard,
+  localized,
+} from "../../../../components/wizards/WizardComponents";
+import { countLabel } from "../../../../lib/count-label";
 import {
   useCategories,
   useLocation,
-} from "../../../lib/data/inventory-lookups";
-import { useWizardItemsPage } from "../../../lib/data/wizard-queries";
-import { useI18n } from "../../../lib/i18n";
+} from "../../../../lib/data/inventory-lookups";
+import { useWizardItemsPage } from "../../../../lib/data/wizard-queries";
+import { useI18n } from "../../../../lib/i18n";
 import {
   categoryFilterOptions,
   type ItemPickerState,
   itemPickerRequest,
-} from "../../../lib/item-picker";
-import type { MovementKind } from "../../../lib/movements/rules";
+} from "../../../../lib/item-picker";
+import type { MovementKind } from "../../../../lib/movements/rules";
 import { ItemPicker } from "../ItemPicker";
-import { StepSection } from "../StepContent";
-import { ItemSelectCard, localized } from "../WizardComponents";
 
 export function ItemsStep({
   balancesVisible,

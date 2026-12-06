@@ -10,8 +10,8 @@ const read = (...segments: string[]) =>
   fs.readFileSync(path.resolve(__dirname, ...segments), "utf-8");
 
 const WIZARDS = [
-  "MovementWizard.tsx",
-  "AdjustWizard.tsx",
+  "../../features/inventory/wizards/MovementWizard.tsx",
+  "../../features/inventory/wizards/AdjustWizard.tsx",
   "../../features/finance/expenses/ExpenseWizard.tsx",
 ] as const;
 
@@ -57,7 +57,7 @@ describe("Dialog footer errors", () => {
   });
 
   it("offers the way back to the destination from the movement footer", () => {
-    const wizard = read("./MovementWizard.tsx");
+    const wizard = read("../../features/inventory/wizards/MovementWizard.tsx");
     assert.ok(
       wizard.includes('t("changeDestination")'),
       "A storage mismatch must offer another destination in the movement wizard",
@@ -74,7 +74,9 @@ describe("Dialog footer errors", () => {
 
   it("keeps the adjust wizard without a destination action", () => {
     assert.equal(
-      read("./AdjustWizard.tsx").includes("changeDestination"),
+      read("../../features/inventory/wizards/AdjustWizard.tsx").includes(
+        "changeDestination",
+      ),
       false,
       "The adjust wizard has no destination, so it offers only the retry",
     );

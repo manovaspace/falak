@@ -8,34 +8,34 @@ import {
   Label,
 } from "@manovaspace/ui";
 import type { Dispatch } from "react";
-import { useInventoryLocationsPage } from "../../../lib/data/inventory";
-import { useNames } from "../../../lib/data/inventory-lookups";
-import type { SelectedItems } from "../../../lib/data/wizard-queries";
-import { useI18n } from "../../../lib/i18n";
-import { defaultInventoryListState } from "../../../lib/inventory-list";
+import Icon from "../../../../components/Icon";
+import { InlineLoadError } from "../../../../components/InlineLoadError";
+import { IconButton, TextField } from "../../../../components/ui";
+import { StepSection } from "../../../../components/wizards/StepContent";
+import {
+  ItemAvatar,
+  LocationSearchSelect,
+  localized,
+} from "../../../../components/wizards/WizardComponents";
+import { useInventoryLocationsPage } from "../../../../lib/data/inventory";
+import { useNames } from "../../../../lib/data/inventory-lookups";
+import type { SelectedItems } from "../../../../lib/data/wizard-queries";
+import { useI18n } from "../../../../lib/i18n";
+import { defaultInventoryListState } from "../../../../lib/inventory-list";
 import {
   detailsItemId,
   type FlowAction,
   type FlowState,
   openLocationId,
   takenDestinations,
-} from "../../../lib/movements/flow";
+} from "../../../../lib/movements/flow";
 import {
   exceedsBalance,
   type MovementKind,
   movementRules,
-} from "../../../lib/movements/rules";
-import type { Store } from "../../../lib/store";
-import { formatNumber } from "../../../shared/format";
-import Icon from "../../Icon";
-import { InlineLoadError } from "../../InlineLoadError";
-import { IconButton, TextField } from "../../ui";
-import { StepSection } from "../StepContent";
-import {
-  ItemAvatar,
-  LocationSearchSelect,
-  localized,
-} from "../WizardComponents";
+} from "../../../../lib/movements/rules";
+import type { Store } from "../../../../lib/store";
+import { formatNumber } from "../../../../shared/format";
 
 /** How many locations are offered as the next open destination for receive. */
 const OPEN_DESTINATION_PAGE_SIZE = 20;
