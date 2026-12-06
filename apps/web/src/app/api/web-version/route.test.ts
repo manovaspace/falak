@@ -1,8 +1,7 @@
 import assert from "node:assert/strict";
-import fs from "node:fs";
-import path from "node:path";
 import { describe, it } from "node:test";
 import { resolveWebVersionIdentity } from "@manovaspace/versioning/server";
+import { config as proxyConfig } from "../../../proxy";
 import { GET } from "./route";
 
 describe("GET /api/web-version", () => {
@@ -28,13 +27,9 @@ describe("GET /api/web-version", () => {
   });
 
   it("stays outside the tenant proxy matcher", () => {
-    const proxySource = fs.readFileSync(
-      path.resolve(__dirname, "../../../proxy.ts"),
-      "utf8",
-    );
     assert.ok(
-      proxySource.includes("(?!api/"),
-      "src/proxy.ts matcher must still skip api/ paths",
+      proxyConfig.matcher.some((pattern) => pattern.includes("(?!api/")),
+      "src/proxy.ts matcher must skip api/ paths",
     );
   });
 });

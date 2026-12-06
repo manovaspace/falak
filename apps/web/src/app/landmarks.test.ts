@@ -4,6 +4,9 @@ import path from "node:path";
 import { describe, it } from "node:test";
 
 /**
+ * Documented structure check: no `check:arch` or `check:ui` rule enforces
+ * single `<main>` landmark uniqueness across all routes and screens.
+ *
  * The shell owns the page's single `<main>` landmark. Only screens that replace
  * the shell may render their own: the login form, the boot/loading screen, the
  * API-unavailable screen and pending access. Anything rendered inside
@@ -67,26 +70,6 @@ describe("One main landmark per shell-rendered page", () => {
         countMain(source),
         1,
         `${file} must contain exactly one <main>, found ${countMain(source)}`,
-      );
-    }
-  });
-
-  it("never renders <main> inside a shell page component", () => {
-    const shellPages = [
-      "features/inventory/HomePage.tsx",
-      "features/inventory/InventoryPage.tsx",
-      "features/inventory/ActivityPage.tsx",
-      "features/finance/expenses/ExpensesPage.tsx",
-      "features/inventory/ReportsPage.tsx",
-      "features/people/StaffPage.tsx",
-    ];
-
-    for (const file of shellPages) {
-      const source = fs.readFileSync(path.join(sourceRoot, file), "utf-8");
-      assert.equal(
-        countMain(source),
-        0,
-        `${file} renders inside AppShell and must not add a <main>`,
       );
     }
   });

@@ -4,6 +4,10 @@ import path from "node:path";
 import { describe, it } from "node:test";
 
 /**
+ * Documented structure check: `layout.tsx` imports `next/font/google` (which
+ * cannot be imported in Bun outside Next.js) and Happy DOM does not load
+ * `globals.css`.
+ *
  * WCAG 1.4.4: the page must stay zoomable. Next.js emits the viewport export
  * as a `<meta name="viewport">`, so a `maximumScale` or `userScalable: false`
  * here removes pinch-zoom for every screen at once.

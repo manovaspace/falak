@@ -39,6 +39,8 @@ describe("Typography tokens point at the loaded font", () => {
     });
   }
 
+  // Documented structure check: `next/font/google` cannot be imported in Bun
+  // outside Next.js, and Happy DOM does not load `globals.css`.
   it("loads Vazirmatn through next/font and wires OrbitTokensHead + TokenProvider", () => {
     const layoutPath = path.resolve(__dirname, "layout.tsx");
     const layout = fs.readFileSync(layoutPath, "utf-8");

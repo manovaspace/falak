@@ -3,6 +3,10 @@ import fs from "node:fs";
 import path from "node:path";
 import { describe, it } from "node:test";
 
+/**
+ * Documented CSS structure check: Happy DOM does not load `globals.css`, and
+ * no lint rule enforces `@media (prefers-reduced-motion: reduce)` coverage.
+ */
 const css = fs.readFileSync(path.resolve(__dirname, "globals.css"), "utf-8");
 
 /** Every block body for `query`, matched by brace depth, not a greedy regex. */
