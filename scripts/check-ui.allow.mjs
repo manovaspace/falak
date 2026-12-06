@@ -259,9 +259,9 @@ export const KIT_LOOK_OVERRIDE = {
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
   "features/inventory/CatalogItemFields.tsx": {
-    count: 26,
+    count: 2,
     reason:
-      "pre-ADR-078 look classes on kit components (h-10, text-sm, rounded-lg, border-border, max-h-60, search-field, …)",
+      "SelectContent max-h-60 (no maxHeight prop on kit SelectContent) and SearchInput search-field (4rem tall product search box, migrates in wave 1.5)",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
   "features/inventory/CatalogLocationFields.tsx": {
