@@ -44,7 +44,22 @@ export const UNUSED_ALLOW = {
     "Pinned selector .toolbar .search-field { in apps/web/src/components/ui.test.ts",
 };
 
-const SKIP_DIRS = new Set(["node_modules", ".git", ".next", "coverage"]);
+// Folder names that are never scanned: dependencies, VCS data, and build or cache output.
+// Build output repeats the source classes (storybook-static holds the compiled globals.css),
+// so reading it would count every class as referenced. The UI kit dist is the one build
+// output that is read on purpose; collectSources walks it directly, not through this set.
+const SKIP_DIRS = new Set([
+  "node_modules",
+  ".git",
+  ".next",
+  "storybook-static",
+  "dist",
+  "build",
+  "out",
+  "coverage",
+  ".ui-gallery",
+  ".turbo",
+]);
 const JS_EXT = new Set([".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs"]);
 const RAW_EXT = new Set([
   ".css",

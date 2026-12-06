@@ -304,4 +304,18 @@ describe("collectSources", () => {
       ["packages/core/README.md", "raw"],
     ]);
   });
+
+  it("does not count a class used only in storybook-static build output", () => {
+    const root = tree({
+      "apps/storybook/src/Story.tsx": "const a = 'live';",
+      "apps/storybook/storybook-static/globals.css": ".only-built {}",
+      "apps/storybook/storybook-static/main.js": "const a = 'only-built';",
+    });
+    const rows = computeUsage({
+      css: ".only-built {\n}\n.live {\n}\n",
+      sources: collectSources(root),
+    });
+    assert.equal(rows.find((r) => r.cls === "only-built").refs, 0);
+    assert.equal(rows.find((r) => r.cls === "live").refs, 1);
+  });
 });
