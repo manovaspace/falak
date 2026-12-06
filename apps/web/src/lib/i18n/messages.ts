@@ -1,0 +1,73 @@
+import { auth } from "./copy/auth";
+import { common } from "./copy/common";
+import { errors } from "./copy/errors";
+import { finance } from "./copy/finance";
+import { financeAccounts } from "./copy/finance-accounts";
+import { financeCategories } from "./copy/finance-categories";
+import { financeExpenses } from "./copy/finance-expenses";
+import { financeParties } from "./copy/finance-parties";
+import { financePayments } from "./copy/finance-payments";
+import { inventory } from "./copy/inventory";
+import { me } from "./copy/me";
+import { org } from "./copy/org";
+import { orgMembers } from "./copy/org-members";
+import { people } from "./copy/people";
+import { shell } from "./copy/shell";
+
+/** Every copy area, in the order its keys are merged. A new file in ./copy is added here and to messages.test.ts. */
+export const copyAreas = {
+  common,
+  shell,
+  auth,
+  me,
+  errors,
+  inventory,
+  finance,
+  financeExpenses,
+  financeCategories,
+  financePayments,
+  financeParties,
+  financeAccounts,
+  org,
+  orgMembers,
+  people,
+} as const;
+
+export const messages = {
+  fa: {
+    ...common.fa,
+    ...shell.fa,
+    ...auth.fa,
+    ...me.fa,
+    ...errors.fa,
+    ...inventory.fa,
+    ...finance.fa,
+    ...financeExpenses.fa,
+    ...financeCategories.fa,
+    ...financePayments.fa,
+    ...financeParties.fa,
+    ...financeAccounts.fa,
+    ...org.fa,
+    ...orgMembers.fa,
+    ...people.fa,
+  },
+  en: {
+    ...common.en,
+    ...shell.en,
+    ...auth.en,
+    ...me.en,
+    ...errors.en,
+    ...inventory.en,
+    ...finance.en,
+    ...financeExpenses.en,
+    ...financeCategories.en,
+    ...financePayments.en,
+    ...financeParties.en,
+    ...financeAccounts.en,
+    ...org.en,
+    ...orgMembers.en,
+    ...people.en,
+  },
+} as const;
+
+export type MessageKey = keyof typeof messages.en;

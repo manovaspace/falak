@@ -110,15 +110,33 @@ describe("runSize", () => {
   it("ignores tests and exempt files", () => {
     const srcDir = tree({
       "components/Foo.test.tsx": lines(50),
-      "lib/i18n.tsx": lines(50),
+      "lib/tokens.generated.ts": lines(50),
     });
     const r = runSize({
       srcDir,
       max: 10,
       allow: {},
-      exempt: new Set(["lib/i18n.tsx"]),
+      exempt: new Set(["lib/tokens.generated.ts"]),
     });
     assert.deepEqual(r.failing, []);
     assert.deepEqual(r.stale, []);
+  });
+
+  it("exempts the copy catalog files only, not the provider or merge file", () => {
+    const srcDir = tree({
+      "lib/i18n/copy/common.ts": lines(50),
+      "lib/i18n/index.tsx": lines(50),
+      "lib/i18n/messages.ts": lines(50),
+    });
+    const r = runSize({
+      srcDir,
+      max: 10,
+      allow: {},
+      exempt: new Set(),
+    });
+    assert.deepEqual(r.failing.map((f) => f.file).sort(), [
+      "lib/i18n/index.tsx",
+      "lib/i18n/messages.ts",
+    ]);
   });
 });
