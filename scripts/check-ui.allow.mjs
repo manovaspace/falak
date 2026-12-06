@@ -580,10 +580,10 @@ export const KIT_LOOK_OVERRIDE = {
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
   "components/loading/Skeletons.tsx": {
-    count: 49,
+    count: 2,
     reason:
-      "pre-ADR-078 look classes on kit components (hover:bg-transparent, py-3, px-4, falak-skeleton, …)",
-    issue: "https://github.com/manovaspace/falak/issues/438",
+      "TableRow hover:bg-transparent (no static/loading TableRow variant, design-system#136) and Row [--ui-row-gutter:0.5rem] (no Row gutter prop, design-system#147)",
+    issue: "https://github.com/manovaspace/design-system/issues/147",
   },
   "features/me/AccountActions.tsx": {
     count: 13,
