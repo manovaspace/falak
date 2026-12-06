@@ -495,9 +495,9 @@ export const KIT_LOOK_OVERRIDE = {
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
   "features/finance/expenses/ExpenseRevisionView.tsx": {
-    count: 11,
+    count: 1,
     reason:
-      "pre-ADR-078 look classes on kit components (min-h-11, text-xs, px-4, falak-skeleton, …)",
+      "min-h-11 touch target on restore Button asserted by expense-touch-targets.test.tsx",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
   "features/finance/expenses/ExpenseRow.tsx": {
