@@ -16,7 +16,7 @@ When goods arrive, I record each item and how much goes to which location, in on
 
 ## Entry points
 - Quick button «ورود کالا» (Stock in) on `/inventory`, first of four quick operations (`apps/web/src/features/inventory/HomePage.tsx:45-63`).
-- URL `/inventory?action=receive`. The ops layout reads `action` on every ops page and mounts the wizard (`apps/web/src/app/(ops)/layout.tsx:116-120`, `:335-341`).
+- URL `/inventory?action=receive`. The ops layout reads `action` on every ops page and mounts the wizard (`apps/web/src/shell/OpsFrame.tsx`).
 - Roles: every role that passes `operationsForRole`: staff, supervisor, admin, owner, developer (`apps/web/src/lib/operations.ts:35-45`).
 - Needs the inventory module enabled; otherwise `?action=` is ignored (`apps/web/src/lib/operations.ts:56-66`).
 
@@ -35,7 +35,7 @@ When goods arrive, I record each item and how much goes to which location, in on
 - **Error:** item list or item name read fails: «بارگذاری فهرست ناموفق بود.» with «تلاش دوباره» (Try again).
 - **Offline:** the app shell shows «اتصال اینترنت قطع است؛ تغییرات ذخیره نمی‌شوند». The wizard does not block submit. A failed send shows «دستگاه آفلاین است؛ تغییرات ذخیره نشدند. اتصال اینترنت را وصل کنید و دوباره تلاش کنید.» with «تلاش دوباره».
 - **No permission:** a refused write shows the generic «کارش جور ونشد. یه دفه دیگه امتحان کنین.» (The action failed. Try again.). No permission-specific copy exists.
-- **Module off:** the ops layout shows the module-unavailable screen instead of the page; the wizard never mounts (`apps/web/src/app/(ops)/layout.tsx:258-274`).
+- **Module off:** the ops layout shows the module-unavailable screen instead of the page; the wizard never mounts (`apps/web/src/shell/OpsFrame.tsx`).
 - **Subscription read-only:** a failed send shows «اشتراک معلق است؛ ثبت و ویرایش ممکن نیست.» or «اشتراک تمام شده است؛ ثبت و ویرایش ممکن نیست.» The API refuses writes for suspended or expired subscriptions (`apps/api/internal/httpapi/routes.go:238-242`).
 - **Storage mismatch:** a failed send shows «این کالا در این مکان قابل نگهداری نیست». The footer's back button becomes «تغییر مقصد» (Change destination) and returns to details.
 

@@ -241,7 +241,7 @@ describe("ExpenseCategoriesPage, CategoryForm and detail views", () => {
     const source = fs.readFileSync(routePath, "utf-8");
     assert.ok(source.includes("ExpenseCategoryDetailPage"));
     assert.ok(source.includes("Suspense"));
-    assert.ok(source.includes("useParams"));
+    assert.ok(source.includes("await params"));
   });
 
   it("Finance manifest contains categories admin section", () => {

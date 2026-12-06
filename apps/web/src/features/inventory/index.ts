@@ -6,3 +6,6 @@ export { useInventoryLocationsPage } from "./api/inventory";
 export { inventoryKeys } from "./api/keys";
 export { useStockAlerts } from "./api/lookups";
 export type { AlertStatus } from "./model/alerts";
+export { useInventoryStore } from "./use-inventory-store";
+export { AdjustWizard } from "./wizards/AdjustWizard";
+export { MovementWizard } from "./wizards/MovementWizard";

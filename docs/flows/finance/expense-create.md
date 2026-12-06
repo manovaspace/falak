@@ -16,7 +16,7 @@ Record a purchase with its receipt photo, its amount, and whatever I have alread
 
 ## Entry points
 - «ثبت خرید جدید» in the header of `/finance/expenses`, or the floating button below `lg`.
-- Both push `/finance/expenses?action=expense` (`apps/web/src/app/(ops)/layout.tsx`, `handleAction`).
+- Both push `/finance/expenses?action=expense` (`apps/web/src/shell/OpsFrame.tsx`, `handleAction`).
 - Staff never get the wizard. The gate is the role and the `finance` module, not `finance.entries.write` (`apps/web/src/lib/operations.ts`).
 
 ## Steps

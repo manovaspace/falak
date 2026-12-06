@@ -3,7 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { describe, it } from "node:test";
-import { importsOf, runAll } from "./check-arch.mjs";
+import { hasUseClientDirective, importsOf, runAll } from "./check-arch.mjs";
 
 function tree(files) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "check-arch-"));
@@ -225,6 +225,47 @@ describe("api-client-from-shared", () => {
         'import { OpsApiClient } from "@falak/core/api/client";\n',
       "features/org/model/iam.test.ts":
         'import { OpsApiClient, OpsApiError } from "@falak/core/api/client";\n',
+    });
+    assert.equal(runAll(dir).failing.length, 0);
+  });
+});
+
+describe("route files are server components", () => {
+  it("detects the use client directive after leading comments and whitespace", () => {
+    assert.equal(
+      hasUseClientDirective('"use client";\nexport default 1;'),
+      true,
+    );
+    assert.equal(
+      hasUseClientDirective("// note\n/* header */\n\n'use client'\n"),
+      true,
+    );
+    assert.equal(
+      hasUseClientDirective('import X from "./x";\n"use client";\n'),
+      false,
+    );
+    assert.equal(hasUseClientDirective("export default 1;\n"), false);
+  });
+
+  it("fails a page.tsx or layout.tsx under app/ that starts with the directive", () => {
+    const dir = tree({
+      "app/(ops)/page.tsx": '"use client";\nexport default 1;\n',
+      "app/(ops)/layout.tsx": "export default 1;\n",
+      "app/(ops)/error.tsx": '"use client";\nexport default 1;\n',
+      "app/global-error.tsx": '"use client";\nexport default 1;\n',
+      "features/x/Screen.tsx": '"use client";\nexport default 1;\n',
+    });
+    assert.deepEqual(
+      runAll(dir)
+        .failing.map((f) => `${f.rule}:${f.file}`)
+        .sort(),
+      ["route-use-client:app/(ops)/page.tsx"],
+    );
+  });
+
+  it("passes when no route file carries the directive", () => {
+    const dir = tree({
+      "app/(ops)/page.tsx": "export default function P() { return null; }\n",
     });
     assert.equal(runAll(dir).failing.length, 0);
   });

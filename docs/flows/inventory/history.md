@@ -17,7 +17,7 @@ I look back at what was received, moved, used, wasted or adjusted, and open one 
 ## Entry points
 - Module tile «تاریخچه» (History) on `/inventory` (no permission key on the tile; `apps/web/src/modules/inventory/manifest.ts`).
 - Route `/inventory/history` renders the activity ledger (`apps/web/src/features/inventory/ActivityPage.tsx`).
-- Row tap opens `/inventory/history/[id]` (`apps/web/src/app/(ops)/inventory/history/[id]/page.tsx`).
+- Row tap opens `/inventory/history/[id]` (`apps/web/src/features/inventory/TransactionRouteScreen.tsx`).
 - The «کالا» (Item) row in the filter sheet opens the item picker as a bottom sheet over the filter sheet (`apps/web/src/features/inventory/ActivityItemPicker.tsx`). The user stays on `/inventory/history`.
 
 ## Steps
@@ -50,7 +50,7 @@ I look back at what was received, moved, used, wasted or adjusted, and open one 
 ## Rules
 - Staff see only their own movements. Staff user filter is fixed to self; the operator field is hidden (`ActivityFilters.tsx`).
 - Supervisor default operator filter is self (`activity/use-activity-page.ts`).
-- Movement detail reads up to 100 ledger rows by `transaction_id` (`apps/web/src/app/(ops)/inventory/history/[id]/page.tsx`).
+- Movement detail reads up to 100 ledger rows by `transaction_id` (`apps/web/src/features/inventory/TransactionRouteScreen.tsx`).
 - Chip for the date range is removable. Removing the default today chip gives «نمایش همه زمان‌ها».
 - Business date boundaries use `Asia/Tehran` (`apps/web/src/lib/date-presets.ts`).
 - The item picker lists items without an active filter, so inactive items appear (`apps/web/src/features/inventory/ActivityItemPicker.tsx`).

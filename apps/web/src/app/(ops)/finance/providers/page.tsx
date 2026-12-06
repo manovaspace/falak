@@ -1,5 +1,3 @@
-"use client";
-
 import { Suspense } from "react";
 import { ListPageSkeleton } from "../../../../components/loading/Skeletons";
 import ProvidersPage from "../../../../features/finance/ProvidersPage";

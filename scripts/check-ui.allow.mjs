@@ -166,7 +166,7 @@ export const BIOME_ARBITRARY_ALLOWED = {
 };
 
 export const KIT_LOOK_OVERRIDE = {
-  "app/(ops)/me/page.tsx": {
+  "shell/MeScreen.tsx": {
     count: 2,
     reason:
       "pre-ADR-078 look classes on kit components (min-h-11, text-destructive)",
