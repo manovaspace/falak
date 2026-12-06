@@ -1,22 +1,12 @@
 "use client";
 
-import type { Member, RoleAssignment } from "@falak/core/api/generated";
-import {
-  Button,
-  EmptyState,
-  FieldMessage,
-  Pagination,
-  RowList,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@manovaspace/ui";
+import type { Member } from "@falak/core/api/generated";
+import { FieldMessage, Pagination } from "@manovaspace/ui";
 import type {
   ListPageFilterChip,
   ListPageSortOption,
 } from "@manovaspace/ui/experimental";
 import { useEffect, useReducer, useState } from "react";
-import AdaptiveEntityTable from "../../../components/AdaptiveEntityTable";
 import { useDialog } from "../../../components/Dialog";
 import Icon from "../../../components/Icon";
 import { InlineLoadError } from "../../../components/InlineLoadError";
@@ -37,7 +27,6 @@ import {
   memberErrorKey,
   memberFilterCount,
   memberListPlan,
-  memberRowActions,
   memberTierLabelKey,
   paginateMembers,
 } from "../../../lib/members";
@@ -54,29 +43,13 @@ import {
   useSetMemberTier,
   useSuspendMember,
 } from "../api/members";
-import { ACCOUNT_ROLE_OPTIONS, type AccountRole } from "../model/accounts";
-import { AccountAccessSheet } from "./AccountAccessSheet";
-import { InviteMemberDialog } from "./InviteMemberDialog";
 import { useLocationOptions } from "./location-options";
-import { type MemberAction, MemberActionsSheet } from "./MemberActionsSheet";
-import { MemberCard, MemberTableRow } from "./MemberListItems";
+import type { MemberAction } from "./MemberActionsSheet";
+import { MemberListTable } from "./MemberListTable";
+import { MembersOverlays } from "./MembersOverlays";
 import { PendingInvites } from "./PendingInvites";
 
 type Notice = { tone: "success" | "error"; text: string };
-
-/** The editor's account shape. Its legacy base roles are the member's role keys that name one. */
-function roleAssignmentFor(member: Member): RoleAssignment {
-  const accountRoles: readonly string[] = ACCOUNT_ROLE_OPTIONS;
-  return {
-    subject: member.subject,
-    display_name: member.display_name,
-    roles: member.roles
-      .map((role) => role.key)
-      .filter((key): key is AccountRole => accountRoles.includes(key)),
-    first_seen_at: member.joined_at,
-    last_seen_at: member.joined_at,
-  };
-}
 
 /**
  * Members of the organization: search, tier and status filters, paging, the
@@ -271,39 +244,6 @@ export function MembersPage() {
     });
   }
 
-  const listState = {
-    isLoading: active.isPending,
-    isError: false,
-    isEmpty: items.length === 0,
-    hasActiveFilters:
-      Boolean(debouncedSearch.trim()) || memberFilterCount(filter) > 0,
-    loadErrorMessage: t("memberErrorFailed"),
-    emptyMessage: t("membersEmpty"),
-    emptyFilteredMessage: t("membersEmptyFiltered"),
-    clearFiltersLabel: t("clearAllFilters"),
-    onClearFilters: clearAll,
-    emptyContent: (
-      <EmptyState
-        title={t("membersEmpty")}
-        description={t("membersEmptyHint")}
-        action={
-          canInvite ? (
-            <Button
-              type="button"
-              className="touch-target"
-              onClick={() => dispatch({ type: "openInvite" })}
-            >
-              {t("inviteMember")}
-            </Button>
-          ) : undefined
-        }
-      />
-    ),
-    loadingRows: 4,
-  };
-
-  const headCell = "px-4 py-2.5 text-xs font-semibold text-muted-foreground";
-
   const searchPlaceholder = active.isSuccess
     ? t("searchMembersCount").replace("{n}", localizeDigits(String(total)))
     : t("membersSearchPlaceholder");
@@ -403,85 +343,39 @@ export function MembersPage() {
             onRetry={() => void active.refetch()}
           />
         ) : (
-          <AdaptiveEntityTable
-            colSpan={5}
-            state={listState}
-            header={
-              <TableHeader>
-                <TableRow className="border-b border-border bg-muted/30">
-                  <TableHead className={headCell}>{t("iamUserName")}</TableHead>
-                  <TableHead className={headCell}>
-                    {t("memberFilterTier")}
-                  </TableHead>
-                  <TableHead className={headCell}>{t("memberRoles")}</TableHead>
-                  <TableHead className={headCell}>{t("status")}</TableHead>
-                  <TableHead className={`${headCell} text-end`}>
-                    <span className="sr-only">{t("memberActions")}</span>
-                  </TableHead>
-                </TableRow>
-              </TableHeader>
+          <MemberListTable
+            items={items}
+            isLoading={active.isPending}
+            hasActiveFilters={
+              Boolean(debouncedSearch.trim()) || memberFilterCount(filter) > 0
             }
-            mobile={
-              <RowList variant="flush">
-                {items.map((member) => (
-                  <MemberCard
-                    key={member.subject}
-                    member={member}
-                    onActions={(chosen) =>
-                      dispatch({ type: "openActions", member: chosen })
-                    }
-                  />
-                ))}
-              </RowList>
+            canInvite={canInvite}
+            onInvite={() => dispatch({ type: "openInvite" })}
+            onClearFilters={clearAll}
+            onActions={(chosen) =>
+              dispatch({ type: "openActions", member: chosen })
             }
-          >
-            {items.map((member) => (
-              <MemberTableRow
-                key={member.subject}
-                member={member}
-                onActions={(chosen) =>
-                  dispatch({ type: "openActions", member: chosen })
-                }
-              />
-            ))}
-          </AdaptiveEntityTable>
+            t={t}
+          />
         )}
       </AppListPage>
 
-      {inviteOpen && (
-        <InviteMemberDialog
-          tiers={tiers}
-          onClose={() => dispatch({ type: "close" })}
-        />
-      )}
-
-      {actionMember && (
-        <MemberActionsSheet
-          member={actionMember}
-          actions={memberRowActions({
-            caller: callerTier,
-            target: actionMember,
-            self,
-          })}
-          onAction={(action) => {
-            const chosen = actionMember;
-            dispatch({ type: "close" });
-            void runAction(chosen, action);
-          }}
-          onClose={() => dispatch({ type: "close" })}
-        />
-      )}
-
-      {roleMember && (
-        <AccountAccessSheet
-          key={roleMember.subject}
-          account={roleAssignmentFor(roleMember)}
-          roles={roles.data ?? []}
-          sites={sites.sites}
-          locations={locations.locations}
-          onClose={() => dispatch({ type: "close" })}
-        />
-      )}
+      <MembersOverlays
+        inviteOpen={inviteOpen}
+        tiers={tiers}
+        actionMember={actionMember}
+        callerTier={callerTier}
+        self={self}
+        roleMember={roleMember}
+        roles={roles.data ?? []}
+        sites={sites.sites}
+        locations={locations.locations}
+        onClose={() => dispatch({ type: "close" })}
+        onChooseAction={(member, action) => {
+          dispatch({ type: "close" });
+          void runAction(member, action);
+        }}
+      />
     </>
   );
 }
