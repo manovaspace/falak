@@ -21,3 +21,7 @@ minimumReleaseAgeExcludes = [
   "framer-motion@14.9.0",
   "motion-dom@14.9.0",
 ]
+
+[test]
+# DOM globals for render tests (see apps/web/src/test/setup-dom.ts).
+preload = ["./apps/web/src/test/setup-dom.ts"]

@@ -52,13 +52,26 @@ function install(target: "localStorage" | "window", value: unknown) {
   });
 }
 
+// The DOM preload defines window and localStorage for every test file, so
+// afterEach puts the originals back instead of deleting them.
+const ORIGINAL_GLOBALS = {
+  localStorage: Object.getOwnPropertyDescriptor(globalThis, "localStorage"),
+  window: Object.getOwnPropertyDescriptor(globalThis, "window"),
+} as const;
+
 function remove(target: "localStorage" | "window") {
   Reflect.deleteProperty(globalThis, target);
 }
 
+function restore(target: "localStorage" | "window") {
+  const original = ORIGINAL_GLOBALS[target];
+  if (original) Object.defineProperty(globalThis, target, original);
+  else remove(target);
+}
+
 afterEach(() => {
-  remove("localStorage");
-  remove("window");
+  restore("localStorage");
+  restore("window");
 });
 
 describe("parsePage", () => {
@@ -290,7 +303,12 @@ describe("replaceListSearch", () => {
   });
 
   it("is a no-op without a window", () => {
-    assert.doesNotThrow(() => replaceListSearch(new URLSearchParams()));
+    remove("window");
+    try {
+      assert.doesNotThrow(() => replaceListSearch(new URLSearchParams()));
+    } finally {
+      restore("window");
+    }
   });
 });
 
