@@ -43,7 +43,7 @@ export const ALLOW = {
   "features/org/members/AccountAccessSheet.tsx": 464,
   "features/people/EmployeePage.tsx": 472,
   "features/org/branding/BrandSettingsPage.tsx": 469,
-  "features/finance/FinancePaymentDetailSheet.tsx": 463,
+  "features/finance/FinancePaymentDetailSheet.tsx": 462,
   "features/me/SignInMethods.tsx": 450,
   "features/org/members/InviteMemberDialog.tsx": 444,
   "lib/members.ts": 438,

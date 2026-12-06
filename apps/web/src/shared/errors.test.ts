@@ -1,10 +1,16 @@
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
 import { describe, it } from "node:test";
 import { OpsApiError } from "@falak/core";
+import { passwordErrorKey } from "../lib/sign-in-methods";
 import {
   apiErrorKind,
   apiErrorMessageKey,
   describeSubmitError,
+  errorCopyKey,
+  isForbidden,
+  isNotFound,
   isStorageMismatch,
   networkErrorKey,
 } from "./errors";
@@ -368,5 +374,85 @@ describe("apiErrorKind", () => {
     assert.equal(apiErrorKind(new Error("network down")), "failed");
     assert.equal(apiErrorKind("boom"), "failed");
     assert.equal(apiErrorKind(undefined), "failed");
+  });
+});
+
+describe("errorCopyKey", () => {
+  const copy = {
+    codes: new Map([
+      ["name_taken", "nameTaken"],
+      ["plan_limit_reached", "areaLimit"],
+    ]),
+    status: { 403: "forbidden" },
+    fallback: "failed",
+  } as const;
+  const refused = (status: number, code?: string) =>
+    new OpsApiError("English server text", status, undefined, code);
+
+  it("matches the area's own code first, even over a shared refusal", () => {
+    assert.equal(errorCopyKey(refused(409, "name_taken"), copy), "nameTaken");
+    assert.equal(
+      errorCopyKey(refused(409, "plan_limit_reached"), copy),
+      "areaLimit",
+    );
+  });
+
+  it("names shared refusals the same way in every area", () => {
+    assert.equal(
+      errorCopyKey(refused(402, "subscription_suspended"), copy),
+      "subscriptionSuspendedError",
+    );
+    assert.equal(
+      errorCopyKey(refused(403, "module_not_in_plan"), copy),
+      "moduleNotInPlanError",
+    );
+  });
+
+  it("falls back to the status, then to the area's fallback", () => {
+    assert.equal(errorCopyKey(refused(403), copy), "forbidden");
+    assert.equal(errorCopyKey(refused(403, "unknown_code"), copy), "forbidden");
+    assert.equal(errorCopyKey(refused(500), copy), "failed");
+    assert.equal(errorCopyKey(refused(0), copy), "failed");
+    assert.equal(errorCopyKey(new Error("Failed to fetch"), copy), "failed");
+  });
+
+  it("gives area mappers the shared refusals they did not name", () => {
+    const suspended = refused(402, "subscription_suspended");
+    assert.equal(passwordErrorKey(suspended), "subscriptionSuspendedError");
+    assert.equal(
+      apiErrorMessageKey(refused(409, "plan_limit_reached")),
+      "planLimitReached",
+    );
+  });
+});
+
+describe("isNotFound and isForbidden", () => {
+  it("read the status of an API error only", () => {
+    assert.equal(isNotFound(new OpsApiError("gone", 404)), true);
+    assert.equal(isNotFound(new OpsApiError("refused", 403)), false);
+    assert.equal(isNotFound(new Error("404")), false);
+    assert.equal(isForbidden(new OpsApiError("refused", 403)), true);
+    assert.equal(isForbidden(new OpsApiError("gone", 404)), false);
+    assert.equal(isForbidden(undefined), false);
+  });
+});
+
+describe("screens read API errors through shared/errors", () => {
+  const srcDir = path.resolve(__dirname, "..");
+  const screens = (dir: string): string[] =>
+    fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) return screens(full);
+      return entry.name.endsWith(".tsx") && !entry.name.includes(".test.")
+        ? [full]
+        : [];
+    });
+
+  it("no screen checks OpsApiError or its status itself", () => {
+    const offenders = ["features", "shell", "components"]
+      .flatMap((dir) => screens(path.join(srcDir, dir)))
+      .filter((file) => fs.readFileSync(file, "utf8").includes("OpsApiError"))
+      .map((file) => path.relative(srcDir, file));
+    assert.deepEqual(offenders, []);
   });
 });

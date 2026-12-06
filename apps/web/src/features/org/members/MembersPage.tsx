@@ -43,7 +43,7 @@ import {
 } from "../../../lib/members";
 import { reduceMembersOverlay } from "../../../lib/members-overlay";
 import { useDebouncedValue } from "../../../lib/use-debounced-value";
-import { OpsApiError } from "../../../shared/api";
+import { isForbidden } from "../../../shared/errors";
 import { useIamRoles, useSiteOptions } from "../api/iam";
 import {
   useMemberPage,
@@ -144,7 +144,7 @@ export function MembersPage() {
   }, [active.isSuccess, page, pageCount]);
 
   if (!canRead) return <NotAllowed />;
-  if (active.error instanceof OpsApiError && active.error.status === 403) {
+  if (isForbidden(active.error)) {
     return <NotAllowed />;
   }
 

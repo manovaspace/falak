@@ -1,6 +1,5 @@
 "use client";
 
-import { OpsApiError } from "@falak/core";
 import type { FinancePayment } from "@falak/core/api/generated";
 import {
   Alert,
@@ -35,7 +34,7 @@ import {
   sumAllocatedToman,
   validateAllocatePrepaymentInput,
 } from "../../lib/payment-rules";
-import { apiErrorMessageKey } from "../../shared/errors";
+import { apiErrorMessageKey, isNotFound } from "../../shared/errors";
 import { formatDateTime } from "../../shared/format-date";
 import {
   financePaymentDetailQueryOptions,
@@ -95,7 +94,7 @@ export function FinancePaymentDetailSheet({
   }, [paymentId]);
 
   useEffect(() => {
-    if (detail.error instanceof OpsApiError && detail.error.status === 404) {
+    if (isNotFound(detail.error)) {
       onMissing();
     }
   }, [detail.error, onMissing]);

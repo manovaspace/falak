@@ -1,4 +1,3 @@
-import { apiErrorCode } from "@falak/core";
 import type {
   IamAssignment,
   IamAssignmentInput,
@@ -9,7 +8,7 @@ import type {
   RoleAssignmentScope,
 } from "@falak/core/api/generated";
 import type { MessageKey } from "../../../lib/i18n";
-import { OpsApiError } from "../../../shared/api";
+import { errorCopyKey } from "../../../shared/errors";
 
 export type PermissionGroup = IamPermissionGroup;
 
@@ -136,13 +135,11 @@ const IAM_CODE_KEYS = new Map<string, MessageKey>([
  * never shows the server's English text.
  */
 export function iamErrorKey(error: unknown): MessageKey {
-  const status = error instanceof OpsApiError ? error.status : 0;
-  const code = apiErrorCode(error);
-  const byCode = code ? IAM_CODE_KEYS.get(code) : undefined;
-  if (byCode) return byCode;
-  if (status === 403) return "iamErrorForbidden";
-  if (status === 404) return "iamErrorNotFound";
-  return "iamErrorSave";
+  return errorCopyKey<MessageKey>(error, {
+    codes: IAM_CODE_KEYS,
+    status: { 403: "iamErrorForbidden", 404: "iamErrorNotFound" },
+    fallback: "iamErrorSave",
+  });
 }
 
 /** Whole-organization grant, or one role at one site or location. */

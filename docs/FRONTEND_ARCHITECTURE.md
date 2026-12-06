@@ -87,6 +87,11 @@ route page ─▶ component ─▶ hook in features/<name>/api ─▶ opsApi (sh
   There is no optimistic local copy and no fallback in the browser. A submit is never queued offline.
 - A balance the user may not see is *unknown*, not zero. The UI hides the figure and the server's
   stock check decides.
+- Error copy is chosen in one place. Each area describes its failures as a table (its machine codes,
+  copy by HTTP status, a fallback) and calls `errorCopyKey` in `shared/errors.ts`. The area's codes win,
+  then the refusals every screen names the same way (subscription suspended or expired, plan limit,
+  module not in plan), then the status, then the fallback. The English server message is never shown.
+  Screens test a status only through `isNotFound` and `isForbidden`.
 - A failed read shows the `ListResults` error panel (`role="alert"`). A failed submit shows the
   wizard's error action with Retry.
 - People is one versioned API document per organization (`GET/PUT /api/v1/people/state`), read through `@falak/people`.
@@ -153,6 +158,7 @@ unless the change is a visual fix with before and after shots.
 | `shared/` does not import `components/` or `modules/` | `check:arch` (`shared-no-components`) | Enforced. 0 exceptions |
 | Every query key starts with a root from `shared/query-keys.ts`; no key is a string literal | `shared/query-keys.test.ts` | Enforced. 0 exceptions |
 | A feature's `model/` files, `api/*.fetchers.ts` and `api/keys.ts` do not import React, TanStack Query or the kit | `check:arch` (`feature-model-pure`) | Enforced. 0 exceptions |
+| Screens (`.tsx` in `features/`, `shell/`, `components/`) never read `OpsApiError`; error copy comes from `errorCopyKey` and the status helpers in `shared/errors.ts` | `shared/errors.test.ts` | Enforced. 0 exceptions |
 | Only `app/` routes and the shell import `shell/` | `check:arch` (`shell-only-from-app`) | Enforced. 0 exceptions |
 | `lib/`, `shared/` and `modules/` do not import `features/` | `check:arch` (`lower-layers-no-features`) | Enforced. 0 exceptions |
 | `components/`, `shell/` and other features import a feature only through `features/<name>/index.ts`; `app/` routes may render a feature screen directly | `check:arch` (`feature-public-api`) | Enforced. 0 exceptions |
@@ -194,7 +200,7 @@ Known exceptions that are still in the code:
 
 ## 6. Not migrated yet
 
-- API errors are still mapped per screen; wave 3.3 moves them into one module. Wave 3.4 decides the API client.
+- Wave 3.4 decides the API client (generated SDK bound to the authenticated instance, or the hand-written client with a contract test).
 - Forms still use local state. `react-hook-form`, `zod` and `@hookform/resolvers` are installed as
   peer dependencies of the kit, and wave 4 moves forms onto them.
 - The two largest product files are over budget and are split in wave 4: `ExpenseWizard.tsx`

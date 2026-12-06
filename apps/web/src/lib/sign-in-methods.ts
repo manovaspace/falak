@@ -1,5 +1,5 @@
-import { apiErrorCode } from "@falak/core";
 import type { SignInMethods } from "@falak/core/api/generated";
+import { errorCopyKey } from "../shared/errors";
 import type { MessageKey } from "./i18n";
 
 /**
@@ -16,38 +16,42 @@ export function canDisconnectGoogle(
 
 /** Copy for a refused password change. */
 export function passwordErrorKey(error: unknown): MessageKey {
-  switch (apiErrorCode(error)) {
-    case "current_password_invalid":
-      return "currentPasswordInvalid";
-    case "password_too_short":
-      return "invitePasswordShort";
-    case "no_password_identifier":
-      return "noPasswordIdentifier";
-  }
-  return "passwordSaveFailed";
+  return errorCopyKey<MessageKey>(error, {
+    codes: new Map<string, MessageKey>([
+      ["current_password_invalid", "currentPasswordInvalid"],
+      ["password_too_short", "invitePasswordShort"],
+      ["no_password_identifier", "noPasswordIdentifier"],
+    ]),
+    fallback: "passwordSaveFailed",
+  });
 }
 
 /** Copy for a refused Google link completion or start. */
 export function linkErrorKey(error: unknown): MessageKey {
-  switch (apiErrorCode(error)) {
-    case "google_identity_taken":
-      return "googleIdentityTaken";
-    case "google_already_linked":
-      return "googleAlreadyLinked";
-    case "state_expired":
-      return "googleStateExpired";
-  }
-  return "googleFailed";
+  return errorCopyKey<MessageKey>(error, {
+    codes: new Map<string, MessageKey>([
+      ["google_identity_taken", "googleIdentityTaken"],
+      ["google_already_linked", "googleAlreadyLinked"],
+      ["state_expired", "googleStateExpired"],
+    ]),
+    fallback: "googleFailed",
+  });
 }
 
 /** Copy for a refused Google disconnect. */
 export function disconnectErrorKey(error: unknown): MessageKey {
-  if (apiErrorCode(error) === "last_sign_in_method") return "googleLastMethod";
-  return "googleActionFailed";
+  return errorCopyKey<MessageKey>(error, {
+    codes: new Map<string, MessageKey>([
+      ["last_sign_in_method", "googleLastMethod"],
+    ]),
+    fallback: "googleActionFailed",
+  });
 }
 
 /** Copy for a refused workspace exit. */
 export function leaveErrorKey(error: unknown): MessageKey {
-  if (apiErrorCode(error) === "last_owner") return "leaveLastOwner";
-  return "leaveFailed";
+  return errorCopyKey<MessageKey>(error, {
+    codes: new Map<string, MessageKey>([["last_owner", "leaveLastOwner"]]),
+    fallback: "leaveFailed",
+  });
 }
