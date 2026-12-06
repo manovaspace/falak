@@ -24,8 +24,6 @@ export const UNUSED_ALLOW = {
     "Pinned selector .action-card:hover in apps/web/src/app/reduced-motion.test.ts",
   "dialog-backdrop":
     "Pinned selector .dialog-backdrop in the reduced-motion block of apps/web/src/app/reduced-motion.test.ts",
-  "entity-card":
-    'Pinned selector .entity-card > [data-icon="chevron"] { in apps/web/src/features/inventory/InventoryPage.test.ts',
 };
 
 // Folder names that are never scanned: dependencies, VCS data, and build or cache output.

@@ -8,7 +8,10 @@ import {
   AppRouterContext,
   type AppRouterInstance,
 } from "next/dist/shared/lib/app-router-context.shared-runtime";
-import { PathnameContext } from "next/dist/shared/lib/hooks-client-context.shared-runtime";
+import {
+  PathnameContext,
+  SearchParamsContext,
+} from "next/dist/shared/lib/hooks-client-context.shared-runtime";
 import type { ReactElement } from "react";
 import { I18nProvider, type Locale } from "../lib/i18n";
 import {
@@ -32,6 +35,10 @@ export type RenderOptions = {
 export type RouterRenderOptions = RenderOptions & {
   pathname?: string;
   router?: Partial<AppRouterInstance>;
+};
+
+export type NavigationRenderOptions = RouterRenderOptions & {
+  searchParams?: string | URLSearchParams;
 };
 
 const NOOP_ROUTER = {
@@ -59,6 +66,26 @@ export function renderWithRouter(
         {ui}
       </PathnameContext.Provider>
     </AppRouterContext.Provider>,
+    options,
+  );
+}
+
+/**
+ * Renders a screen inside `renderWithRouter` plus Next.js search-params
+ * context so screens using `useSearchParams` render without a Next server.
+ */
+export function renderWithNavigation(
+  ui: ReactElement,
+  options: NavigationRenderOptions = {},
+): RenderResult {
+  const params =
+    options.searchParams instanceof URLSearchParams
+      ? options.searchParams
+      : new URLSearchParams(options.searchParams ?? "");
+  return renderWithRouter(
+    <SearchParamsContext.Provider value={params}>
+      {ui}
+    </SearchParamsContext.Provider>,
     options,
   );
 }
