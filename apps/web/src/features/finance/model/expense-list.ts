@@ -8,6 +8,7 @@ import {
   DEFAULT_PAGE_SIZE,
   type ListQuery,
   type ListStatus,
+  MAX_SCROLL_LOADS,
   type PageSize,
 } from "../../../lib/list";
 import type { Expense } from "../../../lib/store";
@@ -306,10 +307,13 @@ export const EXPENSE_REVISION_PAGE_SIZE = 20;
 
 export type ExpensesStatus = "disabled" | "loading" | "ready" | "error";
 
-/** Next server page while the loaded rows are fewer than the server total. */
+/** Next server page while the loaded rows are fewer than the server total and under the scroll cap. */
 export function nextExpensePage(
   last: Pick<ExpensePage, "page" | "page_size" | "total">,
+  pages?: readonly unknown[],
 ): number | undefined {
+  const loadedPages = pages ? pages.length : last.page;
+  if (loadedPages >= MAX_SCROLL_LOADS) return undefined;
   return last.page * last.page_size < last.total ? last.page + 1 : undefined;
 }
 

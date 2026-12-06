@@ -23,6 +23,9 @@ export const PAGE_SIZES: readonly [PageSize, PageSize] = Object.freeze([
 
 export const DEFAULT_PAGE_SIZE: PageSize = 20;
 
+/** Maximum pages loaded in scroll-to-load lists to bound memory and DOM size. */
+export const MAX_SCROLL_LOADS = 10;
+
 export function isPageMode(value: unknown): value is PageMode {
   return value === "pages" || value === "load-more";
 }

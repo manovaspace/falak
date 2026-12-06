@@ -128,8 +128,21 @@ describe("ListResults load-more mode", () => {
     assert.match(markup, /Try again/);
   });
 
-  it("renders no trigger once every row is loaded", () => {
+  it("renders no trigger or footer once every row is loaded", () => {
     const markup = renderLoadMore("ready", { hasMore: false });
     assert.doesNotMatch(markup, /data-slot="infinite-scroll-trigger"/);
+    assert.doesNotMatch(markup, /<footer\b/);
+  });
+
+  it("never shows the number of loaded results in load-more mode", () => {
+    const markup = renderLoadMore("ready", {
+      total: 40,
+      items: ["first", "second"],
+    });
+    const withoutSrOnly = markup.replace(
+      /<p[^>]*class="sr-only"[^>]*>.*?<\/p>/g,
+      "",
+    );
+    assert.doesNotMatch(withoutSrOnly, /\bof\b|40/);
   });
 });

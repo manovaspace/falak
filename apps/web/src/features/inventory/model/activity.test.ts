@@ -306,6 +306,17 @@ describe("nextActivityPage", () => {
     // Two unique rows are loaded, so the repeated copy must not ask for page three.
     assert.equal(nextActivityPage(second, [first, second]), undefined);
   });
+
+  it("stops after 10 loaded pages", () => {
+    const pages = Array.from({ length: 10 }, (_, pageIndex) =>
+      page([movement({ id: `row-${pageIndex}` })], 1000, 1, pageIndex + 1),
+    );
+    const ninth = pages[8];
+    const tenth = pages[9];
+    assert.ok(ninth && tenth);
+    assert.equal(nextActivityPage(ninth, pages.slice(0, 9)), 10);
+    assert.equal(nextActivityPage(tenth, pages), undefined);
+  });
 });
 
 describe("activityOperatorNames", () => {
