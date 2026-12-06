@@ -507,10 +507,10 @@ export const KIT_LOOK_OVERRIDE = {
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
   "features/finance/expenses/ExpenseRowsSkeleton.tsx": {
-    count: 9,
+    count: 1,
     reason:
-      "pre-ADR-078 look classes on kit components ([--ui-row-gutter:0.5rem], falak-skeleton, h-3.5, rounded, …)",
-    issue: "https://github.com/manovaspace/falak/issues/438",
+      "Row [--ui-row-gutter:0.5rem] (no Row gutter prop, design-system#147)",
+    issue: "https://github.com/manovaspace/design-system/issues/147",
   },
   "features/finance/PartyFactsSkeleton.tsx": {
     count: 4,
