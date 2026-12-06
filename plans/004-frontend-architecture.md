@@ -93,13 +93,13 @@ Smaller (8,564 lines) and cleaner, but it repeats the web app's patterns: its ow
 
 | Metric | Now | Target |
 |---|---|---|
-| `kit-look-override` allowances | 909 → 866 (811 after #958) | 0 (only kit-gap entries with an open design-system issue) |
+| `kit-look-override` allowances | 909 → 811 | 0 (only kit-gap entries with an open design-system issue) |
 | `raw-element` allowances | 19 | ≤ 5, each with a kit issue |
 | `globals.css` lines / global classes | 2,380 / 172 → 1,577 / 111 | < 150 / 0 |
 | Files over 400 lines (non-test, non-generated) | 20+ → 0 | 0 (i18n catalogs exempt) |
 | Components calling `useQuery` directly | 10 → 0 | 0 |
-| `useForm` forms | 0 → 4 | every form with more than two fields |
-| Source-reading test files | 92 → 93 | 0 |
+| `useForm` forms | 0 → 6 | every form with more than two fields |
+| Source-reading test files | 92 → 88 | 0 |
 | `lib → components` imports | 2 → 0 | 0, enforced by `check:arch` |
 
 ## Waves
@@ -142,10 +142,12 @@ Progress (updated per merge):
 | 1.5b tone and icon tiles | DONE: `components/ToneIcon.tsx` on `@theme` tokens (`--color-tone-*`, `--size-tone-icon`, `--radius-tone-icon`) replaces the action-card tone and icon tile classes; the `operations.ts` tone is a literal union | #953 |
 | 4.1a form layer | DONE: `shared/forms` (`useZodForm`, `applyServerErrors`), `components/forms` fields, first form `PasswordSheet` | #946 |
 | 4.1b finance forms | DONE: party, category and money-account forms; new `FormControlField`, `FormSelect`, `FormPicker`, `FormSegmentedControl`, `FormCheckbox` in `components/forms/form-controls.tsx` | #957 |
+| 4.1c org forms | DONE: `RoleEditor` and `BrandSettingsPage` on `useZodForm`, `applyServerErrors`, `FormKitField` (`#955`) | #960 |
 | 4.3 copy catalog | DONE: `lib/i18n.tsx` became `lib/i18n/{index.tsx,messages.ts,copy/<area>.ts}` (15 areas, one typed `MessageKey`, fa/en parity test); `OpenWorkspaceForm` copy moved into the catalog and its Persian exemption removed; catalogs are exempt from `check:size` | #952 |
 | 4.4 server/client boundary | DONE: every `page.tsx` and `layout.tsx` is a server component; `(ops)/layout.tsx` renders `shell/OpsFrame.tsx`; `check:arch` rule `route-use-client`. Per-route `metadata` titles are not added, because the shell sets localized titles at run time | #948 |
 | 6.1 render tests | DONE: `@testing-library/react` with happy-dom through the `bunfig.toml` preload; `test/render.tsx` exports `renderWithProviders` | #949 |
-| 2.3b privacy page | REVIEWED, NOT MERGED: PR #958 removes the 55 overrides on `/privacy` (866 → 811). Gates passed in the worktree | #958 |
+| 6.2a shell render tests | DONE: five source-reading tests in `shell/` replaced with render tests (`renderWithProviders`, `renderWithRouter`); `#956` | #961 |
+| 2.3b privacy page | DONE: removes the 55 overrides on `/privacy` (866 → 811) | #958 |
 | Remaining | See "Handoff: remaining slices" below | — |
 
 Every slice is one issue, one branch, one PR (ADR-049, ADR-065), under about 400 changed lines where possible. Refactor slices must produce **zero** `ui:gallery` differences at 390, 768 and 1440; visual-fix slices attach before/after gallery shots.
@@ -246,9 +248,7 @@ This section is the work queue for the next agent. Do the slices in this order. 
 
 ### Open now
 
-1. **PR #958** (issue #954): the privacy page look overrides. The review is done and the gates passed. Rebase it on `main`, run the gates again, then merge it.
-2. **Issue #955**: move `RoleEditor` and `BrandSettingsPage` onto `useZodForm`. The brief is complete. No code exists yet.
-3. **Issue #956**: replace five source-reading tests in `shell/` with render tests. The brief is complete. No code exists yet.
+(none — #958, #955, and #956 are merged.)
 
 ### Next, in order
 
