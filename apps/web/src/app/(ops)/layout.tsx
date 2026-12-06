@@ -3,16 +3,10 @@
 import { AppVersionToast } from "@manovaspace/versioning";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { type ReactNode, Suspense, useCallback, useEffect } from "react";
-import AppShell from "../../components/AppShell";
-import AccessBlocked from "../../components/access-blocked";
 import { DialogProvider } from "../../components/Dialog";
 import { BootScreen } from "../../components/loading/BootScreen";
 import { ServerUnavailable } from "../../components/loading/ServerUnavailable";
-import ModuleUnavailable from "../../components/ModuleUnavailable";
 import NotAllowed from "../../components/NotAllowed";
-import NotTenantMember from "../../components/NotTenantMember";
-import { OrgPicker } from "../../components/org-picker";
-import PendingAccess from "../../components/PendingAccess";
 import { ShellOrgProvider } from "../../components/shell-org";
 import { useExpenseActions } from "../../features/finance/api/expenses";
 import { ExpenseWizard } from "../../features/finance/expenses/ExpenseWizard";
@@ -48,6 +42,12 @@ import { tenantHostForSlug } from "../../lib/tenant/host";
 import { useHostTenant } from "../../lib/tenant/use-host-tenant";
 import { KitLocaleBridge } from "../../shared/kit-locale";
 import { queryClient } from "../../shared/query-client";
+import AppShell from "../../shell/AppShell";
+import AccessBlocked from "../../shell/access-blocked";
+import ModuleUnavailable from "../../shell/ModuleUnavailable";
+import NotTenantMember from "../../shell/NotTenantMember";
+import { OrgPicker } from "../../shell/org-picker";
+import PendingAccess from "../../shell/PendingAccess";
 
 /**
  * The tenant host of the account's own organization, offered on the "not a

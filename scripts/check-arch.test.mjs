@@ -53,6 +53,23 @@ describe("runAll", () => {
     assert.equal(runAll(dir).failing.length, 0);
   });
 
+  it("lets only app routes and the shell import shell/", () => {
+    const dir = tree({
+      "shell/AppShell.tsx":
+        'import { X } from "./AppDrawer";\nimport { Y } from "../features/org";\n',
+      "shell/AppDrawer.tsx": 'import { Z } from "../features/org/api/keys";\n',
+      "app/layout.tsx": 'import { AppShell } from "../shell/AppShell";\n',
+      "features/org/index.ts": "export const Y = 1;\n",
+      "features/org/api/keys.ts": "export const Z = 1;\n",
+      "components/Bad.tsx": 'import { AppShell } from "../shell/AppShell";\n',
+    });
+    const r = runAll(dir);
+    assert.deepEqual(r.failing.map((f) => `${f.rule}:${f.file}`).sort(), [
+      "feature-public-api:shell/AppDrawer.tsx",
+      "shell-only-from-app:components/Bad.tsx",
+    ]);
+  });
+
   it("keeps feature model, fetchers and keys free of React and TanStack Query", () => {
     const dir = tree({
       "features/org/model/x.ts": 'import { useState } from "react";\n',

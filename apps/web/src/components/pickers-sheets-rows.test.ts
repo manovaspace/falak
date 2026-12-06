@@ -33,7 +33,7 @@ describe("pickers and sheets row migration", () => {
   });
 
   it("uses RowList and Row in AlertsSheet", () => {
-    const alerts = read("AlertsSheet.tsx");
+    const alerts = read("../shell/AlertsSheet.tsx");
     assert.ok(
       alerts.includes("<RowList"),
       "AlertsSheet must wrap alerts in RowList",
@@ -65,7 +65,7 @@ describe("pickers and sheets row migration", () => {
   });
 
   it("uses RowList and Row in OrgSwitchList", () => {
-    const orgs = read("org-switch-list.tsx");
+    const orgs = read("../shell/org-switch-list.tsx");
     assert.ok(
       orgs.includes("<RowList"),
       "OrgSwitchList must wrap orgs in RowList",

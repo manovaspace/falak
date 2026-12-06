@@ -9,12 +9,12 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
+import Icon, { type IconName } from "../components/Icon";
+import ResponsiveSheet from "../components/Sheet";
 import type { NavGroup } from "../lib/access";
 import type { MessageKey } from "../lib/i18n";
 import { useI18n } from "../lib/i18n";
 import type { ModuleManifest } from "../modules/types";
-import Icon, { type IconName } from "./Icon";
-import ResponsiveSheet from "./Sheet";
 
 export type ModuleLauncherProps = {
   open: boolean;

@@ -1,11 +1,11 @@
 "use client";
 
 import { Button } from "@manovaspace/ui";
+import TenantLogo from "../components/TenantLogo";
 import { useI18n } from "../lib/i18n";
 import { IDLE_ORG_SWITCH, type OrgSwitchState } from "../lib/org-switch";
 import type { Org } from "../lib/orgs";
 import { OrgSwitchList } from "./org-switch-list";
-import TenantLogo from "./TenantLogo";
 
 type OrgPickerProps = {
   orgs: readonly Org[];

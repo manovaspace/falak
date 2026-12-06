@@ -1,9 +1,9 @@
 "use client";
 
 import { Button } from "@manovaspace/ui";
+import { GateScreen } from "../components/GateScreen";
+import Icon from "../components/Icon";
 import { type MessageKey, useI18n } from "../lib/i18n";
-import { GateScreen } from "./GateScreen";
-import Icon from "./Icon";
 
 export function moduleLabelKey(
   module: string | null | undefined,

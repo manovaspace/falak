@@ -15,6 +15,8 @@ import { MobileTopBar } from "@manovaspace/ui/experimental";
 import { usePathname, useRouter } from "next/navigation";
 import type { ReactNode } from "react";
 import { useCallback, useState } from "react";
+import Icon from "../components/Icon";
+import TenantLogo from "../components/TenantLogo";
 import { useStockAlerts } from "../features/inventory";
 import { useBrandingImages } from "../features/org";
 import {
@@ -47,12 +49,10 @@ import { useOnline } from "../lib/use-online";
 import { formatNumber } from "../shared/format";
 import AlertsSheet from "./AlertsSheet";
 import AppDrawer from "./AppDrawer";
-import Icon from "./Icon";
 import ModuleLauncher from "./ModuleLauncher";
 import ModuleNavbar from "./ModuleNavbar";
 import OrgWorkspaceSwitcher from "./org-workspace-switcher";
 import { SubscriptionNotice } from "./SubscriptionNotice";
-import TenantLogo from "./TenantLogo";
 
 export type AppShellProps = {
   /** Overrides the route-derived page title, e.g. when access is denied. */

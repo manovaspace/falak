@@ -1,9 +1,9 @@
 "use client";
 
 import { BuildingOffice2Icon, Button } from "@manovaspace/ui";
+import { GateScreen } from "../components/GateScreen";
 import { useDocumentPageTitle } from "../lib/branding/use-tenant-document";
 import { useI18n } from "../lib/i18n";
-import { GateScreen } from "./GateScreen";
 
 export interface NotTenantMemberProps {
   /** Display name of the organization the address belongs to. */

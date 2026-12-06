@@ -17,12 +17,12 @@ const allowedMainFiles = new Set([
   "app/privacy/page.tsx", // public privacy policy on every host, outside the shell, no shell
   "app/tenant-not-found/page.tsx", // proxy 404 for an unknown tenant host, no shell
   "app/tenant-unavailable/page.tsx", // proxy 503 when the tenant lookup fails, no shell
-  "components/access-blocked.tsx", // full-page organization/module rejection
-  "components/AppShell.tsx", // the shell's own content landmark
+  "shell/access-blocked.tsx", // full-page organization/module rejection
+  "shell/AppShell.tsx", // the shell's own content landmark
   "components/auth/AuthShell.tsx", // the sign-in and invitation page column, replaces the shell
-  "components/NotTenantMember.tsx", // replaces the shell on a tenant the account is not a member of
-  "components/org-picker.tsx", // full-screen organization picker
-  "components/PendingAccess.tsx", // replaces the shell
+  "shell/NotTenantMember.tsx", // replaces the shell on a tenant the account is not a member of
+  "shell/org-picker.tsx", // full-screen organization picker
+  "shell/PendingAccess.tsx", // replaces the shell
   "components/loading/BootScreen.tsx", // replaces the shell
   "components/loading/ServerUnavailable.tsx", // replaces the shell
 ]);

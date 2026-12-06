@@ -30,11 +30,12 @@ the same pull request.
 apps/web/src/
 ├── app/                      Next.js App Router: routes, layouts, providers, globals.css,
 │                             tokens.css (generated), proxy.ts (tenant host lookup)
-├── components/               Screens and flows, grouped by area (see below)
-├── features/                 Feature folders: `org/` (members, settings, branding), `me/` (account page), `people/` (staff, payroll, KPI), `inventory/` (home, items, locations, catalog, history, reports), `finance/` (expenses, parties, accounts, providers, payments)
-├── shared/                   Cross-feature code (wave 3.1): format, format-date, numerals, errors, api client, query client, kit locale, saved notice
-├── lib/                      Logic: store, i18n, list state, tenant, branding
-│   ├── data/                 TanStack Query fetchers and mappers over the typed API client
+├── shell/                    The app frame: AppShell, navigation, module launcher, org switcher and picker,
+│                             alerts, and the access screens (pending, not a member, module unavailable)
+├── components/               Shared UI used by more than one feature (see below)
+├── features/                 Feature folders: `org/` (members, settings, branding), `me/` (account page), `people/` (staff, payroll, KPI), `inventory/` (home, items, locations, catalog, history, reports), `finance/` (expenses, parties, accounts, providers, payments); each keeps its server data in `api/` and `model/`
+├── shared/                   Cross-feature code: format, format-date, numerals, errors, api client, query client, query keys, prefetch, kit locale, saved notice
+├── lib/                      Logic: store types, i18n, list state, tenant, branding
 │   ├── list/                 List state and the ListResults error panel
 │   ├── branding/             Tenant palette, logo and document helpers
 │   └── tenant/               Host to tenant mapping (never authorizes)
@@ -65,9 +66,10 @@ Old paths (`/activity`, `/catalog`, `/reports`, `/team`, `/expenses`, `/settings
 Folders under `components/`: `auth`, `loading`, `page` (`AppListPage`), `wizards` (the shared wizard
 pieces: `WizardComponents`, `StepContent`, `EntityPicker`). Every feature screen lives in `features/`.
 
-Top-level files are the shell and screens that have not moved yet: `AppShell`, `ModuleNavbar`,
-`ModuleHomeGrid`, `Sheet`, `Dialog`, `Icon`, `ItemAvatar`, `PriceValue`, `LoginPage` and
-others. `ItemAvatar`, `PriceValue` and the wizard pieces serve both inventory and finance, so they stay shared. Wave 3 moves them into feature folders (section 3).
+Top-level files are UI that more than one feature or the shell uses: `Sheet`, `Dialog`, `Icon`,
+`ItemAvatar`, `PriceValue`, `ModuleHomeGrid`, `AttentionStrip`, `NotAllowed`, `GateScreen`,
+`TenantLogo`, `shell-org` (the active organization context), and the sign-in screens (`LoginPage`,
+`auth/`). The app frame lives in `shell/`; only `app/` routes import it.
 
 ### Data flow
 
@@ -96,7 +98,7 @@ the tenant. The API still scopes every request by the `org` claim of the access 
 
 ---
 
-## 3. Target layout (wave 3, in progress: every feature screen and its data moved; `shell/` remains)
+## 3. Target layout (wave 3.2 done: every feature screen and its data moved, `shell/` created)
 
 ```text
 apps/web/src/
@@ -151,8 +153,9 @@ unless the change is a visual fix with before and after shots.
 | `shared/` does not import `components/` or `modules/` | `check:arch` (`shared-no-components`) | Enforced. 0 exceptions |
 | Every query key starts with a root from `shared/query-keys.ts`; no key is a string literal | `shared/query-keys.test.ts` | Enforced. 0 exceptions |
 | A feature's `model/` files, `api/*.fetchers.ts` and `api/keys.ts` do not import React, TanStack Query or the kit | `check:arch` (`feature-model-pure`) | Enforced. 0 exceptions |
+| Only `app/` routes and the shell import `shell/` | `check:arch` (`shell-only-from-app`) | Enforced. 0 exceptions |
 | `lib/`, `shared/` and `modules/` do not import `features/` | `check:arch` (`lower-layers-no-features`) | Enforced. 0 exceptions |
-| `components/` and other features import a feature only through `features/<name>/index.ts`; `app/` routes may render a feature screen directly | `check:arch` (`feature-public-api`) | Enforced. 0 exceptions |
+| `components/`, `shell/` and other features import a feature only through `features/<name>/index.ts`; `app/` routes may render a feature screen directly | `check:arch` (`feature-public-api`) | Enforced. 0 exceptions |
 
 All allowlists are shrink-only. A file may keep its exact current count. More than that fails.
 Fewer than that fails as stale until the entry is lowered or removed, so each pull request that
@@ -191,7 +194,7 @@ Known exceptions that are still in the code:
 
 ## 6. Not migrated yet
 
-- `shell/`. Every feature's screens are moved (wave 3.2); Every feature keeps its data in `features/<name>/{api,model}`; `lib/data/` is gone. Query keys already start from `shared/query-keys.ts`. `shared/` holds ten modules.
+- API errors are still mapped per screen; wave 3.3 moves them into one module. Wave 3.4 decides the API client.
 - Forms still use local state. `react-hook-form`, `zod` and `@hookform/resolvers` are installed as
   peer dependencies of the kit, and wave 4 moves forms onto them.
 - The two largest product files are over budget and are split in wave 4: `ExpenseWizard.tsx`

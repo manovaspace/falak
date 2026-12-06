@@ -6,14 +6,14 @@ import {
   Row,
   RowList,
 } from "@manovaspace/ui";
+import Icon, { type IconName } from "../components/Icon";
+import { InlineLoadError } from "../components/InlineLoadError";
+import { LoadingSpinner } from "../components/loading/LoadingSpinner";
+import ResponsiveSheet from "../components/Sheet";
 import { type AlertStatus, useStockAlertItems } from "../features/inventory";
 import { useI18n } from "../lib/i18n";
 import type { InventoryFilter } from "../lib/store";
 import { formatNumber } from "../shared/format";
-import Icon, { type IconName } from "./Icon";
-import { InlineLoadError } from "./InlineLoadError";
-import { LoadingSpinner } from "./loading/LoadingSpinner";
-import ResponsiveSheet from "./Sheet";
 
 const alertGroups: {
   filter: AlertStatus;

@@ -59,9 +59,11 @@ export const RULES = [
   },
   {
     id: "feature-public-api",
-    why: "components/ and other features import a feature only through features/<name>/index.ts. Route files in app/ may render a feature screen directly; lib/, shared/ and modules/ may not import features at all (plans/004 wave 3).",
+    why: "components/, shell/ and other features import a feature only through features/<name>/index.ts. Route files in app/ may render a feature screen directly; lib/, shared/ and modules/ may not import features at all (plans/004 wave 3).",
     applies: (file) =>
-      file.startsWith("components/") || file.startsWith("features/"),
+      file.startsWith("components/") ||
+      file.startsWith("features/") ||
+      file.startsWith("shell/"),
     forbids: (_spec, target, file) => {
       const feature = featureOf(target);
       if (feature === null || feature === featureOf(file)) return false;
@@ -70,6 +72,14 @@ export const RULES = [
         target !== `features/${feature}/index`
       );
     },
+    allow: {},
+  },
+  {
+    id: "shell-only-from-app",
+    why: "shell/ is the app frame (navigation, launcher, access screens); only app/ routes and the shell itself import it, never components/, features/, lib/ or shared/ (plans/004 wave 3).",
+    applies: (file) => !file.startsWith("app/") && !file.startsWith("shell/"),
+    forbids: (_spec, target) =>
+      target !== null && (target === "shell" || target.startsWith("shell/")),
     allow: {},
   },
   {

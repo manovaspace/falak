@@ -4,10 +4,10 @@ import { cn } from "@manovaspace/ui";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
+import Icon from "../components/Icon";
 import { normalizePath, pathWithin } from "../lib/access";
 import { useI18n } from "../lib/i18n";
 import type { ModuleManifest, ModuleSection } from "../modules/types";
-import Icon from "./Icon";
 
 export type ModuleNavbarProps = {
   module: ModuleManifest;
