@@ -55,11 +55,11 @@ export function ExpensePaymentsTimeline({
             <Button
               type="button"
               variant="outline"
-              size="sm"
-              className="min-h-11 touch-target px-3 text-xs"
+              size="touch"
+              className="min-h-11 touch-target"
               onClick={onRetry}
             >
-              {t("retry")}
+              <span className="text-xs">{t("retry")}</span>
             </Button>
           )}
         </div>
@@ -101,18 +101,14 @@ export function ExpensePaymentsTimeline({
                     >
                       {formatDateTime(payment.paidAt, locale)}
                     </span>
-                    <Badge
-                      variant="secondary"
-                      className="py-0 px-1.5 text-xs font-normal"
-                    >
+                    <Badge variant="secondary">
                       {t(paymentMethodLabelKeys[payment.method])}
                     </Badge>
                     {voided && (
-                      <Badge
-                        variant="outline"
-                        className="py-0 px-1.5 text-xs font-normal text-muted-foreground"
-                      >
-                        {t("voidedPayment")}
+                      <Badge variant="outline">
+                        <span className="text-muted-foreground">
+                          {t("voidedPayment")}
+                        </span>
                       </Badge>
                     )}
                   </div>
@@ -146,11 +142,13 @@ export function ExpensePaymentsTimeline({
                     <Button
                       type="button"
                       variant="ghost"
-                      size="sm"
+                      size="touch"
                       onClick={() => onVoid(payment)}
-                      className="min-h-11 px-2 text-xs font-semibold text-destructive hover:text-destructive"
+                      className="min-h-11"
                     >
-                      {t("voidPayment")}
+                      <span className="text-xs font-semibold text-destructive">
+                        {t("voidPayment")}
+                      </span>
                     </Button>
                   )}
                 </div>

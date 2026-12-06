@@ -325,9 +325,9 @@ export const KIT_LOOK_OVERRIDE = {
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
   "features/finance/expenses/ExpensePaymentsTimeline.tsx": {
-    count: 19,
+    count: 3,
     reason:
-      "pre-ADR-078 look classes on kit components (min-h-11, touch-target, px-3, text-xs, …)",
+      "retry Button keeps min-h-11 touch-target for components/touch-targets.test.tsx source check; void Button keeps min-h-11 for expense-touch-targets.test.tsx classList check (Button size=touch sets h-11, not min-h-11)",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
   "components/LanguageSettings.tsx": {
