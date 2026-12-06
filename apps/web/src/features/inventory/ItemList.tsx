@@ -100,18 +100,24 @@ export function ItemList({
           }}
           header={
             <TableHeader>
-              <TableRow className="border-b border-border hover:bg-transparent">
-                <TableHead className="h-10 px-3 text-xs font-medium text-muted-foreground text-start">
-                  {t("item")}
+              <TableRow className="border-border hover:bg-transparent">
+                <TableHead>
+                  <span className="block px-1 text-xs text-muted-foreground">
+                    {t("item")}
+                  </span>
                 </TableHead>
                 {stockVisible && (
-                  <TableHead className="h-10 px-3 text-xs font-medium text-muted-foreground text-end">
-                    {t("totalStock")}
+                  <TableHead>
+                    <span className="block px-1 text-xs text-muted-foreground text-end">
+                      {t("totalStock")}
+                    </span>
                   </TableHead>
                 )}
                 {stockVisible && (
-                  <TableHead className="h-10 px-3 text-xs font-medium text-muted-foreground text-start">
-                    {t("status")}
+                  <TableHead>
+                    <span className="block px-1 text-xs text-muted-foreground">
+                      {t("status")}
+                    </span>
                   </TableHead>
                 )}
               </TableRow>
@@ -128,7 +134,6 @@ export function ItemList({
                   <Row
                     key={item.id}
                     data-row-id={item.id}
-                    className="cursor-pointer"
                     onPress={() => onOpenItem(item.id)}
                     leading={<ItemAvatar item={item} size={48} />}
                     trailing={
@@ -173,43 +178,49 @@ export function ItemList({
               <TableRow
                 key={item.id}
                 data-row-id={item.id}
-                className="h-13 cursor-pointer border-b border-border hover:bg-muted/50 transition-colors"
+                className="h-13 cursor-pointer border-border"
                 onClick={() => onOpenItem(item.id)}
               >
-                <TableCell className="py-2.5 px-3">
-                  {/* The row click above serves pointers; this button is the keyboard and AT action (Enter/Space click bubbles to the row). */}
-                  <button
-                    type="button"
-                    className="flex items-center gap-3 min-w-0 w-full text-start rounded-md focus-visible:outline-2 focus-visible:outline-primary focus-visible:outline-offset-2"
-                  >
-                    <ItemAvatar item={item} size={40} />
-                    <span className="flex flex-col min-w-0">
-                      <span className="font-semibold text-sm text-foreground truncate">
-                        {localized(item, locale)}
-                      </span>
-                      {category && (
-                        <span className="text-xs text-muted-foreground truncate">
-                          {localized(category, locale)}
+                <TableCell>
+                  <div className="py-0.5 px-1">
+                    {/* The row click above serves pointers; this button is the keyboard and AT action (Enter/Space click bubbles to the row). */}
+                    <button
+                      type="button"
+                      className="flex items-center gap-3 min-w-0 w-full text-start rounded-md focus-visible:outline-2 focus-visible:outline-primary focus-visible:outline-offset-2"
+                    >
+                      <ItemAvatar item={item} size={40} />
+                      <span className="flex flex-col min-w-0">
+                        <span className="font-semibold text-sm text-foreground truncate">
+                          {localized(item, locale)}
                         </span>
-                      )}
-                    </span>
-                  </button>
+                        {category && (
+                          <span className="text-xs text-muted-foreground truncate">
+                            {localized(category, locale)}
+                          </span>
+                        )}
+                      </span>
+                    </button>
+                  </div>
                 </TableCell>
                 {stockVisible && (
-                  <TableCell className="py-2.5 px-3 text-end text-xs font-semibold tabular-nums text-foreground">
-                    {item.stock !== undefined && (
-                      <>
-                        {formatNumber(item.stock, locale)}{" "}
-                        <span className="font-normal text-muted-foreground">
-                          {t(item.unit)}
-                        </span>
-                      </>
-                    )}
+                  <TableCell>
+                    <div className="py-0.5 px-1 text-end text-xs font-semibold tabular-nums text-foreground">
+                      {item.stock !== undefined && (
+                        <>
+                          {formatNumber(item.stock, locale)}{" "}
+                          <span className="font-normal text-muted-foreground">
+                            {t(item.unit)}
+                          </span>
+                        </>
+                      )}
+                    </div>
                   </TableCell>
                 )}
                 {stockVisible && (
-                  <TableCell className="py-2.5 px-3">
-                    {badge && <StockStatusBadge status={badge} />}
+                  <TableCell>
+                    <div className="py-0.5 px-1">
+                      {badge && <StockStatusBadge status={badge} />}
+                    </div>
                   </TableCell>
                 )}
               </TableRow>
