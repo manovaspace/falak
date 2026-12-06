@@ -8,7 +8,19 @@ function readWeb(relPath: string) {
 }
 
 const partiesPage = readWeb("./PartiesDirectoryPage.tsx");
-const partyDetail = readWeb("./PartyDetailSheet.tsx");
+// The party detail sheet is split into the sheet, its sections and dialogs, and
+// its hook. Checks read the whole set.
+const partyDetail = [
+  "./PartyDetailSheet.tsx",
+  "./use-party-detail-sheet.ts",
+  "./PartyDetailFacts.tsx",
+  "./PartyMemberLinkSection.tsx",
+  "./PartyRolesSection.tsx",
+  "./PartyPaymentDetailsSection.tsx",
+  "./PartyDetailDialogs.tsx",
+]
+  .map((file) => readWeb(file))
+  .join("\n");
 const inviteDialog = readWeb("../../org/members/InviteMemberDialog.tsx");
 const currentAccountsPage = readWeb("../CurrentAccountsPage.tsx");
 const currentAccountDetail = readWeb("../CurrentAccountDetailSheet.tsx");
