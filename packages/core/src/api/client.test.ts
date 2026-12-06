@@ -1,5 +1,8 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
+import { fileURLToPath } from "node:url";
+import * as ts from "typescript";
 import {
   apiErrorCode,
   OpsApiClient,
@@ -373,5 +376,163 @@ describe("createEntry JSON and multipart", () => {
     assert.ok(uploaded instanceof File);
     assert.equal(uploaded.name, "deposit.pdf");
     assert.equal(await uploaded.text(), "%PDF-1.7\nreceipt");
+  });
+});
+
+describe("file downloads through the generated SDK", () => {
+  it("fetches an expense file from /expenses/:id/file and returns its bytes as a Blob", async () => {
+    const calls: RecordedCall[] = [];
+    const client = new OpsApiClient(async (path, init) => {
+      calls.push({ path, init });
+      return new Response(new Uint8Array([1, 2, 3, 255]), {
+        status: 200,
+        headers: { "Content-Type": "application/pdf" },
+      });
+    });
+    const blob = await client.downloadExpenseFile("abc");
+    assert.ok(blob instanceof Blob);
+    assert.deepEqual(
+      new Uint8Array(await blob.arrayBuffer()),
+      new Uint8Array([1, 2, 3, 255]),
+    );
+    assert.equal(calls.length, 1);
+    const [call] = calls;
+    assert.ok(call);
+    assert.equal(call.path, "/expenses/abc/file");
+    assert.equal(call.init?.method, "GET");
+  });
+
+  it("turns a 404 JSON error envelope into OpsApiError with status, code and request id", async () => {
+    const client = new OpsApiClient(
+      async () =>
+        new Response(
+          JSON.stringify({
+            error: "expense_file_not_found",
+            message: "expense has no file",
+            requestId: "req-404",
+          }),
+          {
+            status: 404,
+            headers: { "Content-Type": "application/json" },
+          },
+        ),
+    );
+    await assert.rejects(client.downloadExpenseFile("missing"), (error) => {
+      assert.ok(error instanceof OpsApiError);
+      assert.equal(error.status, 404);
+      assert.equal(apiErrorCode(error), "expense_file_not_found");
+      assert.equal(error.requestId, "req-404");
+      assert.equal(error.message, "expense has no file");
+      return true;
+    });
+  });
+});
+
+const clientSourcePath = fileURLToPath(new URL("./client.ts", import.meta.url));
+
+function parseClientSource(): ts.SourceFile {
+  return ts.createSourceFile(
+    clientSourcePath,
+    readFileSync(clientSourcePath, "utf8"),
+    ts.ScriptTarget.Latest,
+    true,
+    ts.ScriptKind.TS,
+  );
+}
+
+function lineOf(sourceFile: ts.SourceFile, node: ts.Node): number {
+  return (
+    sourceFile.getLineAndCharacterOfPosition(node.getStart(sourceFile)).line + 1
+  );
+}
+
+/** Walks every node of the file, calling visit for each. */
+function walk(sourceFile: ts.SourceFile, visit: (node: ts.Node) => void) {
+  const step = (node: ts.Node): void => {
+    visit(node);
+    ts.forEachChild(node, step);
+  };
+  ts.forEachChild(sourceFile, step);
+}
+
+describe("client.ts source guards", () => {
+  it("passes a client property to every call of a named import from ./generated", () => {
+    const sourceFile = parseClientSource();
+    const generated = new Set<string>();
+    for (const statement of sourceFile.statements) {
+      if (!ts.isImportDeclaration(statement)) continue;
+      if (
+        !ts.isStringLiteral(statement.moduleSpecifier) ||
+        statement.moduleSpecifier.text !== "./generated"
+      )
+        continue;
+      const bindings = statement.importClause?.namedBindings;
+      if (statement.importClause?.isTypeOnly || !bindings) continue;
+      if (!ts.isNamedImports(bindings)) continue;
+      for (const element of bindings.elements) generated.add(element.name.text);
+    }
+    assert.ok(generated.size > 0, "no named imports from ./generated found");
+
+    let checked = 0;
+    const missing: string[] = [];
+    walk(sourceFile, (node) => {
+      if (
+        !ts.isCallExpression(node) ||
+        !ts.isIdentifier(node.expression) ||
+        !generated.has(node.expression.text)
+      )
+        return;
+      checked += 1;
+      const [first] = node.arguments;
+      const hasClient =
+        first !== undefined &&
+        ts.isObjectLiteralExpression(first) &&
+        first.properties.some(
+          (property) =>
+            (ts.isPropertyAssignment(property) ||
+              ts.isShorthandPropertyAssignment(property)) &&
+            ts.isIdentifier(property.name) &&
+            property.name.text === "client",
+        );
+      if (!hasClient)
+        missing.push(
+          `${node.expression.text} at client.ts:${lineOf(sourceFile, node)}`,
+        );
+    });
+
+    assert.ok(checked > 0, "no generated SDK calls found in client.ts");
+    assert.deepEqual(
+      missing,
+      [],
+      `generated SDK call without a client property: ${missing.join(", ")}`,
+    );
+  });
+
+  it("calls this.request only inside the constructor", () => {
+    const sourceFile = parseClientSource();
+    const sites: ts.CallExpression[] = [];
+    walk(sourceFile, (node) => {
+      if (
+        ts.isCallExpression(node) &&
+        ts.isPropertyAccessExpression(node.expression) &&
+        node.expression.expression.kind === ts.SyntaxKind.ThisKeyword &&
+        node.expression.name.text === "request"
+      )
+        sites.push(node);
+    });
+    assert.ok(sites.length > 0, "no this.request( call found in client.ts");
+
+    const outside = sites.filter((site) => {
+      let current: ts.Node | undefined = site.parent;
+      while (current && !ts.isConstructorDeclaration(current)) {
+        current = current.parent;
+      }
+      return current === undefined;
+    });
+    assert.deepEqual(
+      outside.map((site) => `client.ts:${lineOf(sourceFile, site)}`),
+      [],
+      "this.request( must appear only inside the constructor",
+    );
   });
 });
