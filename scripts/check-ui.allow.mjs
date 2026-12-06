@@ -580,10 +580,10 @@ export const KIT_LOOK_OVERRIDE = {
     issue: "https://github.com/manovaspace/design-system/issues/147",
   },
   "features/me/AccountActions.tsx": {
-    count: 13,
+    count: 4,
     reason:
-      "pre-ADR-078 look classes on kit components (min-h-11, text-destructive, rounded-2xl, border, …)",
-    issue: "https://github.com/manovaspace/falak/issues/438",
+      "Button variant='outline' text-destructive (no outline-destructive variant) and AlertDialogAction bg-destructive text-white hover:bg-destructive-hover (no destructive variant on AlertDialogAction)",
+    issue: "https://github.com/manovaspace/falak/issues/1035",
   },
   "features/me/SignInMethods.tsx": {
     count: 5,

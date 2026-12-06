@@ -101,7 +101,8 @@ export function AccountActions({ subject }: { subject: string | null }) {
         <Button
           type="button"
           variant="outline"
-          className="min-h-11 w-full"
+          size="touch"
+          className="w-full"
           disabled={busy}
           onClick={() => setRevokeOpen(true)}
         >
@@ -111,7 +112,8 @@ export function AccountActions({ subject }: { subject: string | null }) {
           <Button
             type="button"
             variant="outline"
-            className="min-h-11 w-full text-destructive"
+            size="touch"
+            className="w-full text-destructive"
             disabled={busy}
             onClick={() => setLeaveOpen(true)}
           >
@@ -141,8 +143,8 @@ export function AccountActions({ subject }: { subject: string | null }) {
       </div>
 
       <AlertDialog open={revokeOpen} onOpenChange={setRevokeOpen}>
-        <AlertDialogContent className="rounded-2xl border border-border bg-card p-6 shadow-xl max-w-md">
-          <AlertDialogHeader className="space-y-3">
+        <AlertDialogContent>
+          <AlertDialogHeader>
             <AlertDialogTitle>
               {t("signOutEverywhereQuestion")}
             </AlertDialogTitle>
@@ -150,7 +152,7 @@ export function AccountActions({ subject }: { subject: string | null }) {
               {t("signOutEverywhereBody")}
             </AlertDialogDescription>
           </AlertDialogHeader>
-          <div className="flex items-start gap-3 py-2">
+          <div className="flex items-start gap-3 px-4">
             <Checkbox
               id="me-keep-this-device"
               checked={keepThisDevice}
@@ -158,10 +160,10 @@ export function AccountActions({ subject }: { subject: string | null }) {
             />
             <Label htmlFor="me-keep-this-device">{t("keepThisDevice")}</Label>
           </div>
-          <AlertDialogFooter className="mt-4 flex-row gap-2 sm:gap-2 justify-center">
+          <AlertDialogFooter>
             <AlertDialogCancel>{t("cancel")}</AlertDialogCancel>
             <AlertDialogAction
-              className="bg-destructive text-white hover:bg-destructive-hover font-semibold"
+              className="bg-destructive text-white hover:bg-destructive-hover"
               onClick={(event) => {
                 event.preventDefault();
                 setRevokeOpen(false);
