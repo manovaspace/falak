@@ -33,7 +33,6 @@ import ResponsiveSheet from "../../../components/Sheet";
 import { IconButton } from "../../../components/ui";
 import { EntityPickerSheet } from "../../../components/wizards/EntityPicker";
 import { useAuthState, usePermissions } from "../../../lib/auth";
-import { useMemberScan, useSelfMember } from "../../../lib/data/members";
 import {
   useAddPartyPaymentDetail,
   useAddPartyRole,
@@ -64,7 +63,12 @@ import {
 } from "../../../lib/party-rules";
 import { formatDateTime } from "../../../shared/format-date";
 import { useSavedNotice } from "../../../shared/saved-notice";
-import { InviteMemberDialog, type InvitePrefill } from "../../org";
+import {
+  InviteMemberDialog,
+  type InvitePrefill,
+  useMemberScan,
+  useSelfMember,
+} from "../../org";
 import { PartyFormFooter } from "../expenses/ExpensePartyForms";
 import { PartyFact } from "../PartyFact";
 import { PartyFactsSkeleton } from "../PartyFactsSkeleton";

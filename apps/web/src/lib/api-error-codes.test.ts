@@ -10,9 +10,9 @@ import { describe, it } from "node:test";
  * browser transport errors ("Failed to fetch"), not server refusals.
  */
 const FILES = [
-  "data/iam.ts",
-  "data/branding.ts",
-  "data/accounts.ts",
+  "../features/org/model/iam.ts",
+  "../features/org/model/branding.ts",
+  "../features/org/model/accounts.ts",
   "members.ts",
   "../shared/errors.ts",
   "sign-in-methods.ts",

@@ -2,9 +2,9 @@
 
 import { Combobox, type ComboboxOption, Label } from "@manovaspace/ui";
 import { useMemo } from "react";
-import { useMemberPage } from "../../lib/data/members";
 import { useI18n } from "../../lib/i18n";
 import { memberDisplayName } from "../../lib/members";
+import { useMemberPage } from "../org";
 
 /** Value of the "no account" choice; account subjects are never empty. */
 const NO_ACCOUNT = "__none__";

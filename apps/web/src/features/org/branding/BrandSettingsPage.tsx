@@ -36,17 +36,19 @@ import {
   deriveBrandingTheme,
   normalizeBrandColor,
 } from "../../../lib/branding/palette";
+import { type MessageKey, useI18n } from "../../../lib/i18n";
+import { useShellTitle } from "../../../lib/shell-title";
 import {
-  brandingAssetRemoveErrorKey,
-  brandingErrorKey,
   useBranding,
   useBrandingImages,
   useDeleteBrandingAsset,
   useSaveBranding,
   useUploadBrandingAsset,
-} from "../../../lib/data/branding";
-import { type MessageKey, useI18n } from "../../../lib/i18n";
-import { useShellTitle } from "../../../lib/shell-title";
+} from "../api/branding";
+import {
+  brandingAssetRemoveErrorKey,
+  brandingErrorKey,
+} from "../model/branding";
 import BrandPreview from "./BrandPreview";
 
 type AssetKind = "logo" | "icon";

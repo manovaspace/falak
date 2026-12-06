@@ -83,7 +83,6 @@ export const RULES = [
       spec === "@manovaspace/ui" ||
       spec.startsWith("@manovaspace/ui/"),
     allow: {
-      "lib/data/branding.ts": 1,
       "lib/data/inventory.ts": 1,
       "lib/data/expenses.ts": 1,
       "lib/data/wizard-queries.ts": 1,
@@ -91,6 +90,23 @@ export const RULES = [
       "lib/data/ledger.ts": 1,
       "lib/data/alerts.ts": 1,
     },
+  },
+  {
+    id: "feature-model-pure",
+    why: "A feature's model/ files, *.fetchers.ts and api/keys.ts are plain TypeScript: no React, TanStack Query or UI kit, so they are unit-tested without rendering (plans/004 wave 3.2).",
+    applies: (file) =>
+      !file.includes(".test.") &&
+      featureOf(file) !== null &&
+      (/^features\/[^/]+\/model\//.test(file) ||
+        /^features\/[^/]+\/api\/(?:keys|[^/]+\.fetchers)\.ts$/.test(file)),
+    forbids: (spec) =>
+      spec === "react" ||
+      spec.startsWith("react/") ||
+      spec === "react-dom" ||
+      spec === "@tanstack/react-query" ||
+      spec === "@manovaspace/ui" ||
+      spec.startsWith("@manovaspace/ui/"),
+    allow: {},
   },
   {
     id: "components-no-query-client",

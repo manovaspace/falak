@@ -18,13 +18,6 @@ import { AppListPage } from "../../../components/page/AppListPage";
 import { ToneBadge } from "../../../components/ui";
 import { usePermissions } from "../../../lib/auth";
 import { countLabel } from "../../../lib/count-label";
-import {
-  AUDIT_ACTIONS,
-  auditActionLabelKey,
-  auditEntries,
-  useIamAudit,
-} from "../../../lib/data/iam";
-import { useMemberScan } from "../../../lib/data/members";
 import { type Locale, useI18n } from "../../../lib/i18n";
 import {
   type ListLabels,
@@ -35,6 +28,9 @@ import { singleField } from "../../../lib/list/filter-fields";
 import { memberDisplayName } from "../../../lib/members";
 import { useDebouncedValue } from "../../../lib/use-debounced-value";
 import { formatDateTime } from "../../../shared/format-date";
+import { useIamAudit } from "../api/iam";
+import { useMemberScan } from "../api/members";
+import { AUDIT_ACTIONS, auditActionLabelKey, auditEntries } from "../model/iam";
 
 type AuditSort = "newest";
 

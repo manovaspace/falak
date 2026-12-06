@@ -9,11 +9,6 @@ import { useMemo, useState } from "react";
 import { useDialog } from "../../../components/Dialog";
 import { InlineLoadError } from "../../../components/InlineLoadError";
 import { ToneBadge } from "../../../components/ui";
-import {
-  useCreateMemberInvite,
-  useMemberInvites,
-  useRevokeMemberInvite,
-} from "../../../lib/data/members";
 import { type MessageKey, useI18n } from "../../../lib/i18n";
 import {
   contactText,
@@ -29,6 +24,11 @@ import {
   sortPendingInvites,
   systemRoleLabelKey,
 } from "../../../lib/members";
+import {
+  useCreateMemberInvite,
+  useMemberInvites,
+  useRevokeMemberInvite,
+} from "../api/members";
 import {
   InviteLinkDialog,
   InviteMemberDialog,

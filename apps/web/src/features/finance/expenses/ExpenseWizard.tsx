@@ -45,7 +45,6 @@ import {
   useExpenseDraftFile,
   useLatestExpenseDraft,
 } from "../../../lib/data/expenses";
-import { useSiteOptions } from "../../../lib/data/iam";
 import {
   useCreateMoneyAccount,
   useMoneyAccounts,
@@ -81,6 +80,7 @@ import { formatFileSize } from "../../../lib/file-size";
 import { useI18n } from "../../../lib/i18n";
 import type { ExpenseDraft } from "../../../lib/store";
 import { useDebouncedValue } from "../../../lib/use-debounced-value";
+import { useSiteOptions } from "../../org";
 import {
   EntryExtraAttachmentsPanel,
   EntryTypeSelector,

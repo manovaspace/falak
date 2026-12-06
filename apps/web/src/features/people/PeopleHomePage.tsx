@@ -4,9 +4,9 @@ import AttentionStrip from "../../components/AttentionStrip";
 import ModuleHomeGrid, { ModuleHome } from "../../components/ModuleHomeGrid";
 import { peopleAttention } from "../../lib/attention";
 import { usePermissions } from "../../lib/auth";
-import { useMemberInvites } from "../../lib/data/members";
 import { useI18n } from "../../lib/i18n";
 import people from "../../modules/people/manifest";
+import { useMemberInvites } from "../org";
 import { useCanManagePeople } from "./people-provider";
 
 export function PeopleHomePage() {

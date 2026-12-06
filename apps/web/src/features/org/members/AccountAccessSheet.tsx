@@ -20,7 +20,16 @@ import { useDialog } from "../../../components/Dialog";
 import { InlineLoadError } from "../../../components/InlineLoadError";
 import ResponsiveSheet from "../../../components/Sheet";
 import { usePermissions } from "../../../lib/auth";
-import { isAdminRole, useUpdateAccountName } from "../../../lib/data/accounts";
+import { useI18n } from "../../../lib/i18n";
+import { memberDisplayName } from "../../../lib/members";
+import { useUpdateAccountName } from "../api/accounts";
+import {
+  useCreateIamAssignment,
+  useDeleteIamAssignment,
+  useIamAssignments,
+  useSiteOptions,
+} from "../api/iam";
+import { isAdminRole } from "../model/accounts";
 import {
   type AssignmentScopeChoice,
   assignmentInput,
@@ -29,13 +38,7 @@ import {
   roleName,
   type SiteOption,
   scopeValidationKey,
-  useCreateIamAssignment,
-  useDeleteIamAssignment,
-  useIamAssignments,
-  useSiteOptions,
-} from "../../../lib/data/iam";
-import { useI18n } from "../../../lib/i18n";
-import { memberDisplayName } from "../../../lib/members";
+} from "../model/iam";
 import type { LocationOption } from "./location-options";
 
 function ScopePicker({

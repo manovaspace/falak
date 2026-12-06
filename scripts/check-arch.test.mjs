@@ -65,6 +65,26 @@ describe("runAll", () => {
     );
   });
 
+  it("keeps feature model, fetchers and keys free of React and TanStack Query", () => {
+    const dir = tree({
+      "features/org/model/x.ts": 'import { useState } from "react";\n',
+      "features/org/model/x.test.ts":
+        'import { QueryClient } from "@tanstack/react-query";\n',
+      "features/org/api/keys.ts":
+        'import { useQuery } from "@tanstack/react-query";\n',
+      "features/org/api/x.fetchers.ts":
+        'import { Button } from "@manovaspace/ui";\n',
+      "features/org/api/x.ts":
+        'import { useQuery } from "@tanstack/react-query";\n',
+    });
+    const r = runAll(dir);
+    assert.deepEqual(r.failing.map((f) => f.file).sort(), [
+      "features/org/api/keys.ts",
+      "features/org/api/x.fetchers.ts",
+      "features/org/model/x.ts",
+    ]);
+  });
+
   it("fails a shared module that imports a component, and passes one that imports lib", () => {
     const srcDir = tree({
       "shared/bad.ts": 'import { Row } from "../components/Row";',

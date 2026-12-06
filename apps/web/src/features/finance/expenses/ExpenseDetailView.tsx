@@ -27,7 +27,6 @@ import {
   financeAccountLabel,
   useFinanceAccounts,
 } from "../../../lib/data/finance-accounts";
-import { useSiteOptions } from "../../../lib/data/iam";
 import { useMoneyAccounts } from "../../../lib/data/money-accounts";
 import {
   canAttachToEntry,
@@ -45,6 +44,7 @@ import { type MessageKey, useI18n } from "../../../lib/i18n";
 import type { Expense, ExpensePayment } from "../../../lib/store";
 import { apiErrorMessageKey } from "../../../shared/errors";
 import { formatDateTime } from "../../../shared/format-date";
+import { useSiteOptions } from "../../org";
 import { EntryAttachmentsSection } from "./EntryAttachmentsSection";
 import { EntryValuationsSection } from "./EntryValuationsSection";
 import { ExpenseDownload, ExpenseFile } from "./ExpenseFile";

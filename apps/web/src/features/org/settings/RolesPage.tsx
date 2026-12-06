@@ -31,17 +31,6 @@ import { AppListPage } from "../../../components/page/AppListPage";
 import ResponsiveSheet from "../../../components/Sheet";
 import { IconButton, ToneBadge } from "../../../components/ui";
 import { usePermissions } from "../../../lib/auth";
-import {
-  groupPermissions,
-  iamErrorKey,
-  permissionModuleLabelKey,
-  useCloneIamRole,
-  useCreateIamRole,
-  useDeleteIamRole,
-  useIamPermissions,
-  useIamRoles,
-  useUpdateIamRole,
-} from "../../../lib/data/iam";
 import { useI18n } from "../../../lib/i18n";
 import { systemRoleLabelKey } from "../../../lib/members";
 import {
@@ -50,6 +39,19 @@ import {
 } from "../../../lib/permission-labels";
 import { normalizeSearchText } from "../../../lib/search-text";
 import { formatNumber } from "../../../shared/format";
+import {
+  useCloneIamRole,
+  useCreateIamRole,
+  useDeleteIamRole,
+  useIamPermissions,
+  useIamRoles,
+  useUpdateIamRole,
+} from "../api/iam";
+import {
+  groupPermissions,
+  iamErrorKey,
+  permissionModuleLabelKey,
+} from "../model/iam";
 
 /** Role keys follow the API's identifier rule: a letter, then a-z, 0-9, dot, dash, underscore. */
 export const ROLE_KEY_PATTERN = /^[a-z][a-z0-9_.-]*$/;
