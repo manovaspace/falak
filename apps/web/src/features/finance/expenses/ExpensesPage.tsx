@@ -1,6 +1,5 @@
 "use client";
 
-import { useQueryClient } from "@tanstack/react-query";
 import { useSearchParams } from "next/navigation";
 import { useCallback, useMemo, useState } from "react";
 import Icon from "../../../components/Icon";
@@ -18,6 +17,7 @@ import { expenseListLabels } from "../../../lib/expense-list-copy";
 import { useI18n } from "../../../lib/i18n";
 import { asExpenseId, type ExpenseId } from "../../../lib/list";
 import type { Expense, ExpensePayment } from "../../../lib/store";
+import { usePrefetch } from "../../../shared/use-prefetch";
 import { useExpenseCategories } from "../api/categories";
 import { expenseDetailQueryOptions, useExpenseDetail } from "../api/expenses";
 import type { PaymentInput } from "../model/entry-input";
@@ -49,7 +49,7 @@ export default function ExpensesPage({
 }: ExpensesPageProps) {
   const { locale, t, localizeDigits } = useI18n();
   const permissions = usePermissions();
-  const queryClient = useQueryClient();
+  const prefetchQuery = usePrefetch();
   const { data: categories = [] } = useExpenseCategories();
   const expensesQuery = useExpensesQuery();
   const { query, list } = expensesQuery;
@@ -109,11 +109,9 @@ export default function ExpensesPage({
   const prefetchExpense = useCallback(
     (expense: Expense) => {
       if (!canReadDetail) return;
-      void queryClient.prefetchQuery(
-        expenseDetailQueryOptions(asExpenseId(expense.id)),
-      );
+      prefetchQuery(expenseDetailQueryOptions(asExpenseId(expense.id)));
     },
-    [canReadDetail, queryClient],
+    [canReadDetail, prefetchQuery],
   );
 
   const closeExpense = useCallback(() => {

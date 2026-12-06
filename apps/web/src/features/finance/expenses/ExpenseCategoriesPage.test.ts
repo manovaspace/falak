@@ -179,7 +179,8 @@ describe("ExpenseCategoriesPage, CategoryForm and detail views", () => {
     const detailContent = read("./CategoryDetailContent.tsx");
     assert.ok(
       source.includes("CategoryExpenses") &&
-        detailContent.includes("category_id"),
+        detailContent.includes("useCategoryExpensesPage(categoryId, page)") &&
+        read("../api/expenses.ts").includes("category_id: categoryId"),
       "expenses section must filter the list by category_id",
     );
     assert.ok(

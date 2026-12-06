@@ -2,7 +2,6 @@
 
 import { Badge, Button, EmptyState, Row, RowList } from "@manovaspace/ui";
 import { useMinimumVisible } from "@manovaspace/ui/loading";
-import { useQueryClient } from "@tanstack/react-query";
 import { useSearchParams } from "next/navigation";
 import {
   type ReactNode,
@@ -19,6 +18,7 @@ import ResponsiveSheet from "../../components/Sheet";
 import { usePermissions } from "../../lib/auth";
 import { useI18n } from "../../lib/i18n";
 import { replaceListSearch } from "../../lib/list";
+import { usePrefetch } from "../../shared/use-prefetch";
 import { useSiteOptions } from "../org";
 import {
   moneyAccountDetailQueryOptions,
@@ -55,7 +55,7 @@ export default function FinanceAccountsPage() {
   const canReadSites = permissions.has("structure.sites.read");
   const canReadParties = permissions.has("parties.read");
   const canReadSensitive = permissions.has("parties.sensitive.read");
-  const queryClient = useQueryClient();
+  const prefetchQuery = usePrefetch();
   const searchParams = useSearchParams();
   const state = usePartyListState();
   const { setOpenId } = state;
@@ -100,9 +100,9 @@ export default function FinanceAccountsPage() {
 
   const prefetch = useCallback(
     (id: string) => {
-      void queryClient.prefetchQuery(moneyAccountDetailQueryOptions(id));
+      prefetchQuery(moneyAccountDetailQueryOptions(id));
     },
-    [queryClient],
+    [prefetchQuery],
   );
 
   const onMissing = useCallback(() => setOpenId(null), [setOpenId]);

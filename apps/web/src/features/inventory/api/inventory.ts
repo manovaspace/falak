@@ -2,6 +2,7 @@
 
 import type {
   Item as ApiItem,
+  ListItemsData,
   MovementBatchInput,
 } from "@falak/core/api/generated";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -111,6 +112,20 @@ export function useInventoryLocationsPage(
  * An item update fetches the stored item by id first, so fields the form does
  * not edit (sku, warn_threshold) are never taken from a list that may be stale.
  */
+/**
+ * One page of the items linked to a category or location. The previous page
+ * stays on screen while the next one loads.
+ */
+export function useLinkedItemsPage(
+  params: NonNullable<ListItemsData["query"]>,
+) {
+  return useQuery({
+    queryKey: inventoryKeys.linkedItems(params),
+    queryFn: () => opsApi.listItems(params),
+    placeholderData: (previous) => previous,
+  });
+}
+
 export function useInventoryActions() {
   const client = useQueryClient();
   const refresh = () =>

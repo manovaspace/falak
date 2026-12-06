@@ -2,7 +2,6 @@
 
 import type { ListItemsData } from "@falak/core/api/generated";
 import { Button, EmptyState, EntityPagination } from "@manovaspace/ui";
-import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { useDialog } from "../../components/Dialog";
 import { InlineLoadError } from "../../components/InlineLoadError";
@@ -18,10 +17,9 @@ import type {
   NamedEntity,
   Store,
 } from "../../lib/store";
-import { opsApi } from "../../shared/api";
 import { apiErrorMessageKey } from "../../shared/errors";
 import { useItemBalancesPage } from "./api/detail";
-import { inventoryKeys } from "./api/keys";
+import { useLinkedItemsPage } from "./api/inventory";
 import { useLedgerPage } from "./api/ledger";
 import { useCategories, useItem, useLocation, useNames } from "./api/lookups";
 import { itemToUi } from "./model/mappers";
@@ -413,11 +411,7 @@ function LinkedItems({
   const { t, localizeDigits } = useI18n();
   const [page, setPage] = useState(1);
   const params = { ...query, page, page_size: LINKED_PAGE_SIZE };
-  const result = useQuery({
-    queryKey: [...inventoryKeys.items, "linked", params],
-    queryFn: () => opsApi.listItems(params),
-    placeholderData: (previous) => previous,
-  });
+  const result = useLinkedItemsPage(params);
   const items = (result.data?.items ?? []).map(itemToUi);
   const total = result.data?.total ?? 0;
   const totalPages = Math.max(1, Math.ceil(total / LINKED_PAGE_SIZE));

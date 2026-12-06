@@ -23,6 +23,7 @@ import { opsApi } from "../../../shared/api";
 import { queryRoots } from "../../../shared/query-keys";
 import { type PaymentInput, toLegacyMethod } from "../model/entry-input";
 import {
+  CATEGORY_EXPENSE_PAGE_SIZE,
   EXPENSE_LIST_PAGE_SIZE,
   type ExpenseListQuery,
   type ExpensesStatus,
@@ -32,6 +33,7 @@ import {
   expenseFilterParams,
   expenseListStatus,
   nextExpensePage,
+  toExpenseSortKey,
 } from "../model/expense-list";
 import {
   entryToUi,
@@ -128,6 +130,24 @@ export function useExpensesInfiniteList(
  * Unpaid expenses on the server, read as the total of a one-row page. It sits
  * under the list keys, so every expense write refreshes it. Zero until loaded.
  */
+/**
+ * One page of a category's expenses in the default sort. The previous page
+ * stays on screen while the next one loads.
+ */
+export function useCategoryExpensesPage(categoryId: string, page: number) {
+  return useQuery({
+    queryKey: expenseKeys.byCategory(categoryId, page),
+    queryFn: () =>
+      opsApi.listExpenses({
+        category_id: categoryId,
+        page,
+        page_size: CATEGORY_EXPENSE_PAGE_SIZE,
+        sort: toExpenseSortKey(null),
+      }),
+    placeholderData: (previous) => previous,
+  });
+}
+
 export function useUnpaidExpenseCount(enabled = true): number {
   const result = useQuery({
     queryKey: [...expenseKeys.list, "unpaid-count"] as const,

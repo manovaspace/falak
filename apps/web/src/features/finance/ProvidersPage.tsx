@@ -2,7 +2,6 @@
 
 import { Badge, Button, EmptyState, Row, RowList } from "@manovaspace/ui";
 import { useMinimumVisible } from "@manovaspace/ui/loading";
-import { useQueryClient } from "@tanstack/react-query";
 import { type ReactNode, useCallback, useMemo, useState } from "react";
 import Icon from "../../components/Icon";
 import { InlineLoadError } from "../../components/InlineLoadError";
@@ -11,6 +10,7 @@ import { AppListPage } from "../../components/page/AppListPage";
 import ResponsiveSheet from "../../components/Sheet";
 import { usePermissions } from "../../lib/auth";
 import { useI18n } from "../../lib/i18n";
+import { usePrefetch } from "../../shared/use-prefetch";
 import {
   providerDetailQueryOptions,
   useCreateProvider,
@@ -31,7 +31,7 @@ export default function ProvidersPage() {
   const { t, localizeDigits } = useI18n();
   const permissions = usePermissions();
   const canWrite = permissions.has("finance.entries.write");
-  const queryClient = useQueryClient();
+  const prefetchQuery = usePrefetch();
   const state = usePartyListState();
   const { setOpenId } = state;
   // Always requested with inactive rows; the status filter is applied here.
@@ -52,9 +52,9 @@ export default function ProvidersPage() {
   // Warms the detail the row is about to open, with the same key the sheet reads.
   const prefetch = useCallback(
     (id: string) => {
-      void queryClient.prefetchQuery(providerDetailQueryOptions(id));
+      prefetchQuery(providerDetailQueryOptions(id));
     },
-    [queryClient],
+    [prefetchQuery],
   );
 
   const onMissing = useCallback(() => setOpenId(null), [setOpenId]);

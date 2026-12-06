@@ -12,6 +12,9 @@ import type { ExpenseFilterParams } from "../model/expense-list";
 export const expenseKeys = {
   all: queryRoots.expenses,
   list: [...queryRoots.expenses, "list"] as const,
+  /** One page of a category's expenses, under `list` so list invalidation refreshes it. */
+  byCategory: (categoryId: string, page: number) =>
+    [...queryRoots.expenses, "list", "category", categoryId, page] as const,
   listInfinite: (filters: ExpenseFilterParams) =>
     [...queryRoots.expenses, "list", "infinite", filters] as const,
   detail: (id: ExpenseId) => [...queryRoots.expenses, "detail", id] as const,

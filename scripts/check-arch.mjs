@@ -97,16 +97,7 @@ export const RULES = [
       (file.startsWith("components/") ||
         (file.startsWith("features/") && file.endsWith(".tsx"))),
     forbids: (spec) => spec === "@tanstack/react-query",
-    allow: {
-      "features/inventory/CatalogDetailPanel.tsx": 1,
-      "features/finance/expenses/ExpensesPage.tsx": 1,
-      "features/finance/expenses/CategoryDetailContent.tsx": 1,
-      "features/finance/CurrentAccountsPage.tsx": 1,
-      "features/finance/FinanceAccountsPage.tsx": 1,
-      "features/finance/FinancePaymentsPage.tsx": 1,
-      "features/finance/ProvidersPage.tsx": 1,
-      "features/finance/parties/PartiesDirectoryPage.tsx": 1,
-    },
+    allow: {},
   },
 ];
 

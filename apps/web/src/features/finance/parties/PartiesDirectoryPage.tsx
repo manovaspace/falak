@@ -3,7 +3,6 @@
 import type { PartyRole } from "@falak/core/api/generated";
 import { Badge, Button, EmptyState, Row, RowList } from "@manovaspace/ui";
 import { useMinimumVisible } from "@manovaspace/ui/loading";
-import { useQueryClient } from "@tanstack/react-query";
 import { useSearchParams } from "next/navigation";
 import {
   type ReactNode,
@@ -31,6 +30,7 @@ import {
   PARTY_ROLE_LABEL_KEYS,
   PARTY_ROLES,
 } from "../../../lib/party-rules";
+import { usePrefetch } from "../../../shared/use-prefetch";
 import {
   partyDetailQueryOptions,
   useCreateParty,
@@ -65,7 +65,7 @@ export default function PartiesDirectoryPage() {
   const canRead = canReadParties(permissions);
   const canWrite = canWriteParties(permissions);
   const canReadSensitive = permissions.has("parties.sensitive.read");
-  const queryClient = useQueryClient();
+  const prefetchQuery = usePrefetch();
   const searchParams = useSearchParams();
   const state = usePartyListState();
   const { setOpenId } = state;
@@ -109,9 +109,9 @@ export default function PartiesDirectoryPage() {
 
   const prefetch = useCallback(
     (id: string) => {
-      void queryClient.prefetchQuery(partyDetailQueryOptions(id));
+      prefetchQuery(partyDetailQueryOptions(id));
     },
-    [queryClient],
+    [prefetchQuery],
   );
 
   if (!canRead) return <NotAllowed />;

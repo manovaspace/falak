@@ -29,7 +29,7 @@ import {
 } from "../../lib/sign-in-methods";
 import { opsApi } from "../../shared/api";
 import { formatPhone } from "../../shared/format";
-import { useSignInMethods } from "./sign-in-methods-query";
+import { useSignInMethods } from "./api/sign-in-methods";
 
 type Feedback = { kind: "ok" | "error"; key: MessageKey };
 
