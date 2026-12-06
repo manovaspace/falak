@@ -25,8 +25,8 @@ export function PartyFactsSkeleton({
             key={index}
             className={`min-w-0 rounded-lg bg-muted/40 p-2.5 ${cell === "full" ? "col-span-2" : ""}`}
           >
-            <Skeleton className="falak-skeleton h-3 w-14 rounded" />
-            <Skeleton className="falak-skeleton mt-1.5 h-4 w-3/4 rounded" />
+            <Skeleton className="h-3 w-14 rounded" />
+            <Skeleton className="mt-1.5 h-4 w-3/4 rounded" />
           </div>
         ))}
       </div>

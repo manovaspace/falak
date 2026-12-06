@@ -222,15 +222,15 @@ function ExpenseRevisionSkeleton({ cells = 4 }: { cells?: number }) {
         {label}
       </span>
       <div aria-hidden="true" className="space-y-3">
-        <Skeleton className="falak-skeleton h-3 w-1/2 rounded" />
+        <Skeleton className="h-3 w-1/2 rounded" />
         <dl className="m-0 grid grid-cols-1 gap-2 sm:grid-cols-2">
           {Array.from({ length: cells }, (_, cell) => (
             <div
               key={cell}
               className="space-y-1.5 rounded-lg bg-muted/40 p-2.5"
             >
-              <Skeleton className="falak-skeleton h-2.5 w-16 rounded" />
-              <Skeleton className="falak-skeleton h-3.5 w-3/4 rounded" />
+              <Skeleton className="h-2.5 w-16 rounded" />
+              <Skeleton className="h-3.5 w-3/4 rounded" />
             </div>
           ))}
         </dl>

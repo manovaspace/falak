@@ -22,7 +22,7 @@ export function TableRowsSkeleton({
           {widths.map((width, col) => (
             <TableCell key={col} className="py-3 px-4">
               {col === 0 && <span className="sr-only">{label}</span>}
-              <Skeleton className={`falak-skeleton h-4 rounded ${width}`} />
+              <Skeleton className={`h-4 rounded ${width}`} />
             </TableCell>
           ))}
         </TableRow>
@@ -41,14 +41,12 @@ export function MobileRowsSkeleton({ rows = 5 }: { rows?: number }) {
         <Row
           key={row}
           aria-hidden="true"
-          leading={
-            <Skeleton className="falak-skeleton size-10 shrink-0 rounded-lg" />
-          }
-          trailing={<Skeleton className="falak-skeleton h-3.5 w-14 rounded" />}
+          leading={<Skeleton className="size-10 shrink-0 rounded-lg" />}
+          trailing={<Skeleton className="h-3.5 w-14 rounded" />}
         >
           <div className="flex-1 space-y-2">
-            <Skeleton className="falak-skeleton h-3.5 w-3/5 rounded" />
-            <Skeleton className="falak-skeleton h-3 w-2/5 rounded" />
+            <Skeleton className="h-3.5 w-3/5 rounded" />
+            <Skeleton className="h-3 w-2/5 rounded" />
           </div>
         </Row>
       ))}
@@ -64,13 +62,13 @@ export function ActivityRowSkeleton() {
       chevron
       leading={
         <span className="activity-row__icon">
-          <Skeleton className="falak-skeleton size-full rounded-xl" />
+          <Skeleton className="size-full rounded-xl" />
         </span>
       }
     >
       <div className="min-w-0 space-y-1">
-        <Skeleton className="falak-skeleton h-4 w-2/5 rounded" />
-        <Skeleton className="falak-skeleton h-3 w-3/5 rounded" />
+        <Skeleton className="h-4 w-2/5 rounded" />
+        <Skeleton className="h-3 w-3/5 rounded" />
       </div>
     </Row>
   );
@@ -95,14 +93,14 @@ export function ListPageSkeleton({ rows = 6 }: { rows?: number }) {
         aria-hidden="true"
       >
         <div className="hidden justify-end lg:flex">
-          <Skeleton className="falak-skeleton h-11 w-28 rounded-md" />
+          <Skeleton className="h-11 w-28 rounded-md" />
         </div>
         {/* Same offset as the ListPage sticky bar: cancels the main padding above it. */}
         <div className="-mt-4 space-y-2 border-b border-border pb-3 pt-4 sm:-mt-6 lg:-mt-4">
           <div className="flex items-center gap-2">
-            <Skeleton className="falak-skeleton size-11 shrink-0 rounded-xl" />
-            <Skeleton className="falak-skeleton h-11 min-w-0 flex-1 rounded-xl" />
-            <Skeleton className="falak-skeleton size-11 shrink-0 rounded-xl" />
+            <Skeleton className="size-11 shrink-0 rounded-xl" />
+            <Skeleton className="h-11 min-w-0 flex-1 rounded-xl" />
+            <Skeleton className="size-11 shrink-0 rounded-xl" />
           </div>
         </div>
         <RowList
@@ -117,10 +115,10 @@ export function ListPageSkeleton({ rows = 6 }: { rows?: number }) {
               aria-hidden="true"
             >
               <div className="flex w-full min-w-0 flex-col gap-1 py-3">
-                <Skeleton className="falak-skeleton h-3.5 w-3/5 rounded" />
+                <Skeleton className="h-3.5 w-3/5 rounded" />
                 <div className="flex items-center justify-between gap-3">
-                  <Skeleton className="falak-skeleton h-3 w-2/5 rounded" />
-                  <Skeleton className="falak-skeleton h-4 w-20 rounded" />
+                  <Skeleton className="h-3 w-2/5 rounded" />
+                  <Skeleton className="h-4 w-20 rounded" />
                 </div>
               </div>
             </Row>
@@ -133,12 +131,7 @@ export function ListPageSkeleton({ rows = 6 }: { rows?: number }) {
 
 /** Metric card value placeholder, sized like a text-2xl figure. */
 export function MetricSkeleton() {
-  return (
-    <Skeleton
-      className="falak-skeleton mt-2 h-7 w-24 rounded-md"
-      aria-hidden="true"
-    />
-  );
+  return <Skeleton className="mt-2 h-7 w-24 rounded-md" aria-hidden="true" />;
 }
 
 /** Reports placeholder: title, segmented control, date navigator, metric cards, chart. */
@@ -153,22 +146,22 @@ export function ReportsSkeleton() {
         {label}
       </span>
       <div className="flex items-center justify-between text-xs text-muted-foreground font-medium">
-        <Skeleton className="falak-skeleton h-4 w-28 rounded" />
+        <Skeleton className="h-4 w-28 rounded" />
       </div>
-      <Skeleton className="falak-skeleton h-10 w-full rounded-xl" />
-      <Skeleton className="falak-skeleton h-12 w-full rounded-xl" />
+      <Skeleton className="h-10 w-full rounded-xl" />
+      <Skeleton className="h-12 w-full rounded-xl" />
       <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3">
         {Array.from({ length: 5 }, (_, i) => (
           <div
             key={i}
             className="bg-card p-3 rounded-xl border border-border flex flex-col gap-2 shadow-xs"
           >
-            <Skeleton className="falak-skeleton h-3 w-16 rounded" />
-            <Skeleton className="falak-skeleton h-6 w-12 rounded" />
+            <Skeleton className="h-3 w-16 rounded" />
+            <Skeleton className="h-6 w-12 rounded" />
           </div>
         ))}
       </div>
-      <Skeleton className="falak-skeleton h-64 w-full rounded-xl" />
+      <Skeleton className="h-64 w-full rounded-xl" />
     </div>
   );
 }

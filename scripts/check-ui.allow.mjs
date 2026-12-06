@@ -262,7 +262,7 @@ export const KIT_LOOK_OVERRIDE = {
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
   "components/ExpenseFile.tsx": {
-    count: 3,
+    count: 2,
     reason:
       "pre-ADR-078 look classes on kit components (falak-skeleton, size-full, rounded-none)",
     issue: "https://github.com/manovaspace/falak/issues/438",
@@ -390,19 +390,19 @@ export const KIT_LOOK_OVERRIDE = {
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
   "components/expenses/ExpenseEditView.tsx": {
-    count: 18,
+    count: 14,
     reason:
       "pre-ADR-078 look classes on kit components (min-h-11, text-xs, px-4, falak-skeleton, …)",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
   "components/expenses/ExpenseHistoryView.tsx": {
-    count: 16,
+    count: 12,
     reason:
       "pre-ADR-078 look classes on kit components (min-h-11, text-xs, falak-skeleton, h-4, …)",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
   "components/expenses/ExpenseRevisionView.tsx": {
-    count: 14,
+    count: 11,
     reason:
       "pre-ADR-078 look classes on kit components (min-h-11, text-xs, px-4, falak-skeleton, …)",
     issue: "https://github.com/manovaspace/falak/issues/438",
@@ -414,19 +414,19 @@ export const KIT_LOOK_OVERRIDE = {
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
   "components/expenses/ExpenseRowsSkeleton.tsx": {
-    count: 13,
+    count: 9,
     reason:
       "pre-ADR-078 look classes on kit components ([--ui-row-gutter:0.5rem], falak-skeleton, h-3.5, rounded, …)",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
   "components/finance/PartyFactsSkeleton.tsx": {
-    count: 6,
+    count: 4,
     reason:
       "pre-ADR-078 look classes on kit components (falak-skeleton, h-3, rounded, h-4)",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
   "components/finance/PartyRows.tsx": {
-    count: 7,
+    count: 5,
     reason:
       "pre-ADR-078 look classes on kit components ([--ui-row-gutter:0.5rem], falak-skeleton, h-3.5, rounded, …)",
     issue: "https://github.com/manovaspace/falak/issues/438",
@@ -437,7 +437,7 @@ export const KIT_LOOK_OVERRIDE = {
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
   "components/finance/PartySummaryCards.tsx": {
-    count: 5,
+    count: 4,
     reason:
       "pre-ADR-078 look classes on kit components (falak-skeleton, h-24, rounded-xl, min-h-24)",
     issue: "https://github.com/manovaspace/falak/issues/438",
@@ -475,7 +475,7 @@ export const KIT_LOOK_OVERRIDE = {
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
   "components/loading/Skeletons.tsx": {
-    count: 71,
+    count: 49,
     reason:
       "pre-ADR-078 look classes on kit components (hover:bg-transparent, py-3, px-4, falak-skeleton, …)",
     issue: "https://github.com/manovaspace/falak/issues/438",

@@ -144,8 +144,8 @@ export function ExpenseEditView({
 function FieldSkeleton({ className = "" }: { className?: string }) {
   return (
     <div className={`space-y-1.5 ${className}`.trim()}>
-      <Skeleton className="falak-skeleton h-3.5 w-20 rounded" />
-      <Skeleton className="falak-skeleton h-11 w-full rounded-md" />
+      <Skeleton className="h-3.5 w-20 rounded" />
+      <Skeleton className="h-11 w-full rounded-md" />
     </div>
   );
 }
@@ -187,8 +187,8 @@ export function ExpenseEditSkeleton() {
         aria-hidden="true"
         className="shrink-0 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] border-t border-border bg-card flex items-center justify-end gap-2"
       >
-        <Skeleton className="falak-skeleton h-11 w-20 rounded-md" />
-        <Skeleton className="falak-skeleton h-11 w-24 rounded-md" />
+        <Skeleton className="h-11 w-20 rounded-md" />
+        <Skeleton className="h-11 w-24 rounded-md" />
       </div>
     </>
   );

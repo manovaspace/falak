@@ -262,11 +262,11 @@ function ExpenseHistorySkeleton({ rows = 3 }: { rows?: number }) {
           <Row key={row} aria-hidden="true">
             <div className="w-full space-y-1.5">
               <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                <Skeleton className="falak-skeleton h-4 w-2/5 rounded" />
-                <Skeleton className="falak-skeleton h-3 w-12 rounded" />
+                <Skeleton className="h-4 w-2/5 rounded" />
+                <Skeleton className="h-3 w-12 rounded" />
               </div>
-              <Skeleton className="falak-skeleton h-3 w-1/2 rounded" />
-              <Skeleton className="falak-skeleton h-3 w-3/5 rounded" />
+              <Skeleton className="h-3 w-1/2 rounded" />
+              <Skeleton className="h-3 w-3/5 rounded" />
             </div>
           </Row>
         ))}
