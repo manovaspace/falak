@@ -10,6 +10,7 @@ import {
   accountRoleErrorKey,
   accountRolePolicy,
   assignableAccountRoles,
+  roleAssignmentFor,
 } from "./accounts";
 
 describe("OpsApiClient.updateAccountDisplayName", () => {
@@ -244,5 +245,29 @@ describe("accountRoleErrorKey", () => {
       "accountRoleSaveFailed",
     );
     assert.equal(accountRoleErrorKey(undefined), "accountRoleSaveFailed");
+  });
+});
+
+describe("roleAssignmentFor", () => {
+  it("keeps only the role keys that name an account role", () => {
+    const joined = "2026-01-02T00:00:00Z";
+    const assignment = roleAssignmentFor({
+      subject: "u-1",
+      display_name: "Sara",
+      tier: "member",
+      status: "active",
+      joined_at: joined,
+      roles: [
+        { key: "staff", name: "Staff" },
+        { key: "auditor", name: "Auditor" },
+      ],
+    });
+    assert.deepEqual(assignment, {
+      subject: "u-1",
+      display_name: "Sara",
+      roles: ["staff"],
+      first_seen_at: joined,
+      last_seen_at: joined,
+    });
   });
 });

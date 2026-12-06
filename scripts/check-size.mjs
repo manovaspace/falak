@@ -29,13 +29,7 @@ export const EXEMPT = new Set([
 export const ALLOW = {
   "lib/auth-client.ts": 849,
   "features/finance/expenses/ExpenseDetailView.tsx": 634,
-  "features/org/members/MembersPage.tsx": 489,
   "components/LoginPage.tsx": 484,
-  "features/org/members/AccountAccessSheet.tsx": 464,
-  "features/people/EmployeePage.tsx": 472,
-  "features/org/branding/BrandSettingsPage.tsx": 469,
-  "features/me/SignInMethods.tsx": 450,
-  "features/org/members/InviteMemberDialog.tsx": 444,
   "lib/members.ts": 438,
   "features/inventory/ActivityFilters.tsx": 433,
   "features/finance/expenses/EntryWizardSections.tsx": 436,

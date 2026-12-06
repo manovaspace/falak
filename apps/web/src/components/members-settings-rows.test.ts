@@ -9,17 +9,17 @@ function read(relPath: string): string {
 }
 
 describe("members and settings row migration", () => {
-  it("uses RowList and Row in MembersPage and MemberListItems", () => {
-    const page = read("../features/org/members/MembersPage.tsx");
+  it("uses RowList and Row in MemberListTable and MemberListItems", () => {
+    const page = read("../features/org/members/MemberListTable.tsx");
     assert.ok(
       page.includes("<RowList"),
-      "MembersPage must render mobile items in RowList",
+      "MemberListTable must render mobile items in RowList",
     );
     assert.ok(
       !page.includes(
         'className="m-0 grid list-none divide-y divide-border p-0"',
       ),
-      "MembersPage must not use legacy divide-y ul",
+      "MemberListTable must not use legacy divide-y ul",
     );
 
     const items = read("../features/org/members/MemberListItems.tsx");

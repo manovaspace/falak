@@ -1,4 +1,4 @@
-import type { RoleAssignment } from "@falak/core/api/generated";
+import type { Member, RoleAssignment } from "@falak/core/api/generated";
 import { errorCopyKey, type SharedRefusalKey } from "../../../shared/errors";
 
 export type AccountRole = RoleAssignment["roles"][number];
@@ -70,4 +70,18 @@ export function accountRoleErrorKey(
     status: { 403: "accountRoleForbidden" },
     fallback: "accountRoleSaveFailed",
   });
+}
+
+/** The editor's account shape. Its legacy base roles are the member's role keys that name one. */
+export function roleAssignmentFor(member: Member): RoleAssignment {
+  const accountRoles: readonly string[] = ACCOUNT_ROLE_OPTIONS;
+  return {
+    subject: member.subject,
+    display_name: member.display_name,
+    roles: member.roles
+      .map((role) => role.key)
+      .filter((key): key is AccountRole => accountRoles.includes(key)),
+    first_seen_at: member.joined_at,
+    last_seen_at: member.joined_at,
+  };
 }

@@ -33,14 +33,14 @@ function sourceFiles(directory: string, out: string[] = []): string[] {
  * - ActivityPage: its own EntityBrowser
  * - expenses/ExpenseDirectory: child of ExpensesPage's EntityBrowser
  * - inventory/ItemList, inventory/LocationList: children of InventoryPage's EntityBrowser
- * - members/MembersPage, settings/AuditPage, settings/RolesPage, people/staff page: own EntityBrowser
+ * - members/MemberListTable, settings/AuditPage, settings/RolesPage, people/staff page: own EntityBrowser
  */
 const ENTITY_BROWSER_LISTS = [
   "features/inventory/ActivityPage.tsx",
   "features/finance/expenses/ExpenseDirectory.tsx",
   "features/inventory/ItemList.tsx",
   "features/inventory/LocationList.tsx",
-  "features/org/members/MembersPage.tsx",
+  "features/org/members/MemberListTable.tsx",
   "features/org/settings/AuditPage.tsx",
   "features/org/settings/RolesPage.tsx",
   "features/people/StaffPage.tsx",

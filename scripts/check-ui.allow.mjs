@@ -50,12 +50,6 @@ export const RAW_ELEMENT = {
       "no-logo pressed pill, logo image tile and selectable colour swatch; kit has no selectable pill, image tile or swatch picker",
     issue: "https://github.com/manovaspace/design-system/issues/142",
   },
-  "features/org/branding/BrandSettingsPage.tsx": {
-    count: 1,
-    reason:
-      "hidden file input behind the logo upload button; kit has no file-picker trigger",
-    issue: "https://github.com/manovaspace/design-system/issues/142",
-  },
   "features/finance/expenses/ExpenseFile.tsx": {
     count: 1,
     reason: "receipt image tile that opens the lightbox; kit has no image tile",
@@ -85,6 +79,12 @@ export const RAW_ELEMENT = {
       "button trigger for a server-paged location search; ComboboxAsync has no button trigger",
     issue: "https://github.com/manovaspace/design-system/issues/144",
   },
+  "features/org/branding/BrandFields.tsx": {
+    count: 1,
+    reason:
+      "hidden file input behind the logo upload button; kit has no file-picker trigger",
+    issue: "https://github.com/manovaspace/design-system/issues/142",
+  },
 };
 export const KIT_CLASH = {
   "components/Sheet.tsx": {
@@ -101,7 +101,7 @@ export const KIT_CLASH = {
   },
 };
 export const FONT_MONO = {
-  "features/org/branding/BrandSettingsPage.tsx": {
+  "features/org/branding/BrandFields.tsx": {
     count: 1,
     reason:
       "the user types a hex colour code here; monospace keeps its six digits readable",
@@ -173,9 +173,19 @@ export const KIT_LOOK_OVERRIDE = {
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
   "features/people/EmployeePage.tsx": {
-    count: 7,
+    count: 2,
+    reason: "pre-ADR-078 look classes on kit components (page-back, size-11)",
+    issue: "https://github.com/manovaspace/falak/issues/438",
+  },
+  "features/people/EmployeeKpiSection.tsx": {
+    count: 1,
+    reason: "pre-ADR-078 look classes on kit components (min-h-11)",
+    issue: "https://github.com/manovaspace/falak/issues/438",
+  },
+  "features/people/EmployeePaySection.tsx": {
+    count: 4,
     reason:
-      "pre-ADR-078 look classes on kit components (page-back, size-11, min-h-11, border-status-warning, …)",
+      "pre-ADR-078 look classes on kit components (border-status-warning, bg-status-warning/10, font-semibold, …)",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
   "features/people/StaffPage.tsx": {
@@ -455,7 +465,13 @@ export const KIT_LOOK_OVERRIDE = {
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
   "features/org/branding/BrandSettingsPage.tsx": {
-    count: 13,
+    count: 5,
+    reason:
+      "pre-ADR-078 look classes on kit components (min-h-11, size-4, font-mono, size-11, …)",
+    issue: "https://github.com/manovaspace/falak/issues/438",
+  },
+  "features/org/branding/BrandFields.tsx": {
+    count: 8,
     reason:
       "pre-ADR-078 look classes on kit components (min-h-11, size-4, font-mono, size-11, …)",
     issue: "https://github.com/manovaspace/falak/issues/438",
@@ -564,13 +580,25 @@ export const KIT_LOOK_OVERRIDE = {
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
   "features/me/SignInMethods.tsx": {
-    count: 8,
+    count: 5,
     reason:
       "pre-ADR-078 look classes on kit components (h-11, min-h-11, font-bold)",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
+  "features/me/PasswordSheet.tsx": {
+    count: 3,
+    reason:
+      "pre-ADR-078 look classes on kit components (min-h-11, font-bold, …)",
+    issue: "https://github.com/manovaspace/falak/issues/438",
+  },
   "features/org/members/AccountAccessSheet.tsx": {
-    count: 21,
+    count: 14,
+    reason:
+      "pre-ADR-078 look classes on kit components (h-11, rounded-lg, border-border, bg-card, …)",
+    issue: "https://github.com/manovaspace/falak/issues/438",
+  },
+  "features/org/members/ScopePicker.tsx": {
+    count: 7,
     reason:
       "pre-ADR-078 look classes on kit components (h-11, rounded-lg, border-border, bg-card, …)",
     issue: "https://github.com/manovaspace/falak/issues/438",
@@ -586,16 +614,16 @@ export const KIT_LOOK_OVERRIDE = {
     reason: "pre-ADR-078 look classes on kit components (touch-target)",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
+  "features/org/members/MemberListTable.tsx": {
+    count: 5,
+    reason:
+      "pre-ADR-078 look classes on kit components (touch-target, border-b, border-border, bg-muted/30, …)",
+    issue: "https://github.com/manovaspace/falak/issues/438",
+  },
   "features/org/members/MemberListItems.tsx": {
     count: 15,
     reason:
       "pre-ADR-078 look classes on kit components (touch-target, border-b, border-border, last:border-b-0, …)",
-    issue: "https://github.com/manovaspace/falak/issues/438",
-  },
-  "features/org/members/MembersPage.tsx": {
-    count: 5,
-    reason:
-      "pre-ADR-078 look classes on kit components (touch-target, border-b, border-border, bg-muted/30, …)",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
   "features/org/members/PendingInvites.tsx": {
