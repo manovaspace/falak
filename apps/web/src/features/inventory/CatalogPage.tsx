@@ -14,17 +14,23 @@ import {
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
+import AdaptiveEntityTable from "../../components/AdaptiveEntityTable";
+import { useDialog } from "../../components/Dialog";
+import Icon from "../../components/Icon";
+import { InlineLoadError } from "../../components/InlineLoadError";
+import { ItemAvatar } from "../../components/ItemAvatar";
+import { AppListPage } from "../../components/page/AppListPage";
 import {
   useInventoryItemsPage,
   useInventoryLocationsPage,
-} from "../lib/data/inventory";
-import { useCategories } from "../lib/data/inventory-lookups";
-import { type Locale, useI18n } from "../lib/i18n";
-import type { InventoryListState } from "../lib/inventory-list";
-import { singleField } from "../lib/list/filter-fields";
-import { localizedName } from "../lib/localized-name";
-import { normalizeSearchText } from "../lib/search-text";
-import { useShellTitle } from "../lib/shell-title";
+} from "../../lib/data/inventory";
+import { useCategories } from "../../lib/data/inventory-lookups";
+import { type Locale, useI18n } from "../../lib/i18n";
+import type { InventoryListState } from "../../lib/inventory-list";
+import { singleField } from "../../lib/list/filter-fields";
+import { localizedName } from "../../lib/localized-name";
+import { normalizeSearchText } from "../../lib/search-text";
+import { useShellTitle } from "../../lib/shell-title";
 import type {
   CatalogActions,
   CatalogEntry,
@@ -32,17 +38,11 @@ import type {
   Item,
   NamedEntity,
   Store,
-} from "../lib/store";
-import { useDebouncedValue } from "../lib/use-debounced-value";
-import { apiErrorMessageKey } from "../shared/errors";
-import AdaptiveEntityTable from "./AdaptiveEntityTable";
+} from "../../lib/store";
+import { useDebouncedValue } from "../../lib/use-debounced-value";
+import { apiErrorMessageKey } from "../../shared/errors";
 import CatalogDetailPanel from "./CatalogDetailPanel";
 import CatalogEntryDialog, { catalogTitleKeys } from "./CatalogEntryDialog";
-import { useDialog } from "./Dialog";
-import Icon from "./Icon";
-import { InlineLoadError } from "./InlineLoadError";
-import { ItemAvatar } from "./ItemAvatar";
-import { AppListPage } from "./page/AppListPage";
 
 const KINDS: CatalogKind[] = ["items", "locations", "categories", "reasons"];
 /** Search placeholder copy per tab: the filtered total goes in the placeholder. */

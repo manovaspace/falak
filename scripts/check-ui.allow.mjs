@@ -13,32 +13,32 @@
 // Entries need a reason and, where required, an issue.
 
 export const INLINE_STYLE = {
-  "components/ActivityChart.tsx": {
+  "features/inventory/ActivityChart.tsx": {
     count: 2,
     reason:
       "chart bar height and stack share are computed per bucket at runtime",
   },
 };
 export const RAW_ELEMENT = {
-  "components/ActivityPage.tsx": {
+  "features/inventory/ActivityPage.tsx": {
     count: 1,
     reason:
       "transparent row-activation button in a table cell; kit Table has no interactive row",
     issue: "https://github.com/manovaspace/design-system/issues/136",
   },
-  "components/CatalogPage.tsx": {
+  "features/inventory/CatalogPage.tsx": {
     count: 2,
     reason:
       "transparent row-activation buttons in table cells; kit Table has no interactive row",
     issue: "https://github.com/manovaspace/design-system/issues/136",
   },
-  "components/inventory/ItemList.tsx": {
+  "features/inventory/ItemList.tsx": {
     count: 1,
     reason:
       "transparent row-activation button in a table cell; kit Table has no interactive row",
     issue: "https://github.com/manovaspace/design-system/issues/136",
   },
-  "components/inventory/LocationList.tsx": {
+  "features/inventory/LocationList.tsx": {
     count: 1,
     reason:
       "transparent row-activation button in a table cell; kit Table has no interactive row",
@@ -50,7 +50,7 @@ export const RAW_ELEMENT = {
       "hidden file input behind the logo upload button; kit has no file-picker trigger",
     issue: "https://github.com/manovaspace/design-system/issues/142",
   },
-  "components/CatalogEntryDialog.tsx": {
+  "features/inventory/CatalogEntryDialog.tsx": {
     count: 3,
     reason:
       "no-logo pressed pill, logo image tile and selectable colour swatch; kit has no selectable pill, image tile or swatch picker",
@@ -61,7 +61,7 @@ export const RAW_ELEMENT = {
     reason: "receipt image tile that opens the lightbox; kit has no image tile",
     issue: "https://github.com/manovaspace/design-system/issues/142",
   },
-  "components/HomePage.tsx": {
+  "features/inventory/HomePage.tsx": {
     count: 2,
     reason:
       "quick-operation tiles on the home dashboard; kit has no action tile",
@@ -209,12 +209,12 @@ export const KIT_LOOK_OVERRIDE = {
     reason: "pre-ADR-078 look classes on kit components (size-7)",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
-  "components/ActivityFilters.tsx": {
+  "features/inventory/ActivityFilters.tsx": {
     count: 2,
     reason: "pre-ADR-078 look classes on kit components (min-h-11)",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
-  "components/ActivityPage.tsx": {
+  "features/inventory/ActivityPage.tsx": {
     count: 68,
     reason:
       "pre-ADR-078 look classes on kit components (cursor-pointer, min-h-11, border-b, border-border, …)",
@@ -243,13 +243,13 @@ export const KIT_LOOK_OVERRIDE = {
       "pre-ADR-078 look classes on kit components (cursor-pointer, text-xs)",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
-  "components/CatalogEntryDialog.tsx": {
+  "features/inventory/CatalogEntryDialog.tsx": {
     count: 38,
     reason:
       "pre-ADR-078 look classes on kit components (h-10, text-sm, rounded-lg, border-border, …)",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
-  "components/CatalogPage.tsx": {
+  "features/inventory/CatalogPage.tsx": {
     count: 16,
     reason:
       "pre-ADR-078 look classes on kit components (border-status-success/20, bg-status-success/15, text-xs, text-success-ink, …)",
@@ -336,7 +336,7 @@ export const KIT_LOOK_OVERRIDE = {
       "pre-ADR-078 look classes on kit components (h-auto, min-h-11, touch-target, whitespace-normal, …)",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
-  "components/ReportsPage.tsx": {
+  "features/inventory/ReportsPage.tsx": {
     count: 2,
     reason:
       "pre-ADR-078 look classes on kit components (h-auto, [&_button]:min-h-11)",
@@ -354,7 +354,7 @@ export const KIT_LOOK_OVERRIDE = {
       "pre-ADR-078 look classes on kit components (border-status-warning, bg-status-warning/10, text-foreground)",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
-  "components/TransactionPage.tsx": {
+  "features/inventory/TransactionPage.tsx": {
     count: 1,
     reason: "pre-ADR-078 look classes on kit components (transaction-lines)",
     issue: "https://github.com/manovaspace/falak/issues/438",
@@ -447,29 +447,29 @@ export const KIT_LOOK_OVERRIDE = {
     reason: "pre-ADR-078 look classes on kit components (min-h-11, text-xs)",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
-  "components/inventory/ItemDetailPage.tsx": {
+  "features/inventory/ItemDetailPage.tsx": {
     count: 1,
     reason: "pre-ADR-078 look classes on kit components (activity-list)",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
-  "components/inventory/ItemList.tsx": {
+  "features/inventory/ItemList.tsx": {
     count: 39,
     reason:
       "pre-ADR-078 look classes on kit components (border-b, border-border, hover:bg-transparent, h-10, …)",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
-  "components/inventory/ItemMovementRow.tsx": {
+  "features/inventory/ItemMovementRow.tsx": {
     count: 1,
     reason: "pre-ADR-078 look classes on kit components (cursor-pointer)",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
-  "components/inventory/LocationList.tsx": {
+  "features/inventory/LocationList.tsx": {
     count: 30,
     reason:
       "pre-ADR-078 look classes on kit components (border-b, border-border, hover:bg-transparent, h-10, …)",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
-  "components/inventory/StockStatusBadge.tsx": {
+  "features/inventory/StockStatusBadge.tsx": {
     count: 2,
     reason: "pre-ADR-078 look classes on kit components (text-xs, font-medium)",
     issue: "https://github.com/manovaspace/falak/issues/438",

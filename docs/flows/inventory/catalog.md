@@ -19,15 +19,15 @@ I set up what the business stocks and where it is kept: items, locations, catego
 - `/inventory/catalog` redirects to `/inventory/catalog/items` (`apps/web/src/app/(ops)/inventory/catalog/page.tsx`).
 - `/inventory/catalog/[kind]` for `items`, `locations`, `categories`, `reasons`. Any other kind returns not found (`apps/web/src/app/(ops)/inventory/catalog/[kind]/page.tsx`).
 - Add buttons in the page header: «افزودن کالا» (Add item), «افزودن مکان» (Add location), «افزودن دسته‌بندی» (Add category). No add button for reasons.
-- Items empty-state hint «از بخش کاتالوگ، اولین کالا را اضافه کنید.» names this page as text only (`apps/web/src/components/inventory/EmptyStates.tsx`).
+- Items empty-state hint «از بخش کاتالوگ، اولین کالا را اضافه کنید.» names this page as text only (`apps/web/src/features/inventory/EmptyStates.tsx`).
 
 ## Steps
 1. Open a kind. Default status filter is active only.
-2. Status is a row of the filter sheet, opened from the filter button (`apps/web/src/components/CatalogPage.tsx`): «فقط فعال‌ها» (Active only, default), «فقط غیرفعال‌ها» (Inactive only), «همه وضعیت‌ها» (All statuses). The choice is in the URL `status` key. A status other than the default shows as one removable chip.
+2. Status is a row of the filter sheet, opened from the filter button (`apps/web/src/features/inventory/CatalogPage.tsx`): «فقط فعال‌ها» (Active only, default), «فقط غیرفعال‌ها» (Inactive only), «همه وضعیت‌ها» (All statuses). The choice is in the URL `status` key. A status other than the default shows as one removable chip.
 3. Search with placeholder by kind: «جستجو در {n} کالا», «جستجو در {n} مکان», «جستجو در {n} دسته‌بندی», «جستجو در {n} دلیل».
 4. Sort: «نام (الف تا ی)» (Name A to Z) or «نام (ی تا الف)» (Name Z to A).
-5. Tap a row or open `?id=<id>` to see the detail panel (`apps/web/src/components/CatalogDetailPanel.tsx`).
-6. Add or edit in a dialog (`apps/web/src/components/CatalogEntryDialog.tsx`):
+5. Tap a row or open `?id=<id>` to see the detail panel (`apps/web/src/features/inventory/CatalogDetailPanel.tsx`).
+6. Add or edit in a dialog (`apps/web/src/features/inventory/CatalogEntryDialog.tsx`):
    - «نام فارسی» (Persian name) is required. There is no English name field; the English value is set equal to the Persian name.
    - Item: needs a category. Fields «واحد» (Unit), «شرایط نگهداری» (Storage condition), «حداقل موجودی» (Minimum stock), logo, «رنگ» (Color).
    - Location: type «دمای محیط» (Ambient), «یخچال» (Fridge) or «فریزر» (Freezer).

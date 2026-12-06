@@ -6,7 +6,10 @@ import { describe, it } from "node:test";
 describe("ActivityPage responsive ledger", () => {
   const pagePath = path.resolve(__dirname, "./ActivityPage.tsx");
   const pageContent = fs.readFileSync(pagePath, "utf-8");
-  const tablePath = path.resolve(__dirname, "./AdaptiveEntityTable.tsx");
+  const tablePath = path.resolve(
+    __dirname,
+    "../../components/AdaptiveEntityTable.tsx",
+  );
   const tableContent = fs.readFileSync(tablePath, "utf-8");
 
   it("renders one card per operation below lg and the table above", () => {

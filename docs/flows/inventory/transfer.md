@@ -15,7 +15,7 @@ status: current
 I move items from the place I am at to another location, with a quantity for each item.
 
 ## Entry points
-- Quick button «انتقال» (Transfer) on `/inventory`, second of four quick operations (`apps/web/src/components/HomePage.tsx:45-63`).
+- Quick button «انتقال» (Transfer) on `/inventory`, second of four quick operations (`apps/web/src/features/inventory/HomePage.tsx:45-63`).
 - URL `/inventory?action=transfer` opens the same wizard (`apps/web/src/app/(ops)/layout.tsx:116-120`, `:335-341`).
 - Roles: staff, supervisor, admin, owner, developer (`apps/web/src/lib/operations.ts:35-45`).
 - Needs the inventory module enabled (`apps/web/src/lib/operations.ts:56-66`).

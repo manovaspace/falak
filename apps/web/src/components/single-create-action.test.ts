@@ -22,15 +22,15 @@ function kitListPage() {
 
 const addActionPages = [
   "./ExpensesPage.tsx",
-  "./InventoryPage.tsx",
+  "../features/inventory/InventoryPage.tsx",
   "../features/org/members/MembersPage.tsx",
   "../features/org/settings/RolesPage.tsx",
-  "./CatalogPage.tsx",
+  "../features/inventory/CatalogPage.tsx",
 ];
 
 describe("Single create action and ListToolbar order", () => {
   it("InventoryToolbar contains no Button import and no addItem", () => {
-    const source = read("./inventory/InventoryToolbar.tsx");
+    const source = read("../features/inventory/InventoryToolbar.tsx");
     assert.ok(
       !source.includes("import { Button"),
       "InventoryToolbar must not import Button",
@@ -143,7 +143,7 @@ describe("Single create action and ListToolbar order", () => {
   });
 
   it("each list page exposes exactly one add control in primaryAction", () => {
-    const inventory = read("./InventoryPage.tsx");
+    const inventory = read("../features/inventory/InventoryPage.tsx");
     const expenses = read("./ExpensesPage.tsx");
     const members = read("../features/org/members/MembersPage.tsx");
     const roles = read("../features/org/settings/RolesPage.tsx");

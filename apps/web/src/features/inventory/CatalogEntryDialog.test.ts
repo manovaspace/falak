@@ -9,7 +9,9 @@ describe("CatalogEntryDialog accessibility and modal wrapping", () => {
 
   it("wraps the dialog in a full ResponsiveSheet with a pinned form footer", () => {
     assert.ok(
-      fileContent.includes('import ResponsiveSheet from "./Sheet";'),
+      fileContent.includes(
+        'import ResponsiveSheet from "../../components/Sheet";',
+      ),
       "CatalogEntryDialog must import ResponsiveSheet",
     );
     assert.match(

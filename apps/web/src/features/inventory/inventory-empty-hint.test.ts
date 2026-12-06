@@ -4,7 +4,7 @@ import path from "node:path";
 import { describe, it } from "node:test";
 
 const page = fs.readFileSync(
-  path.resolve(__dirname, "../InventoryPage.tsx"),
+  path.resolve(__dirname, "./InventoryPage.tsx"),
   "utf-8",
 );
 const empty = fs.readFileSync(

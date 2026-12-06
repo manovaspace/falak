@@ -5,7 +5,7 @@
 export default {
   // Route -> how to fill its dynamic segment(s).
   dynamic: {
-    // Values of CATALOG_KINDS (apps/web/src/components/CatalogPage.tsx).
+    // Values of CATALOG_KINDS (apps/web/src/features/inventory/CatalogPage.tsx).
     "/inventory/catalog/[kind]": {
       values: ["items", "locations", "categories", "reasons"],
     },

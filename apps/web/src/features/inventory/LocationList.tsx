@@ -8,6 +8,9 @@ import {
   TableHeader,
   TableRow,
 } from "@manovaspace/ui";
+import AdaptiveEntityTable from "../../components/AdaptiveEntityTable";
+import Icon from "../../components/Icon";
+import { InlineLoadError } from "../../components/InlineLoadError";
 import { countLabel } from "../../lib/count-label";
 import { useI18n } from "../../lib/i18n";
 import type {
@@ -23,9 +26,6 @@ import {
 } from "../../lib/list";
 import type { NamedEntity } from "../../lib/store";
 import { formatNumber } from "../../shared/format";
-import AdaptiveEntityTable from "../AdaptiveEntityTable";
-import Icon from "../Icon";
-import { InlineLoadError } from "../InlineLoadError";
 
 export function LocationList({
   locations,

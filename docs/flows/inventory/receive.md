@@ -15,7 +15,7 @@ status: current
 When goods arrive, I record each item and how much goes to which location, in one go.
 
 ## Entry points
-- Quick button «ورود کالا» (Stock in) on `/inventory`, first of four quick operations (`apps/web/src/components/HomePage.tsx:45-63`).
+- Quick button «ورود کالا» (Stock in) on `/inventory`, first of four quick operations (`apps/web/src/features/inventory/HomePage.tsx:45-63`).
 - URL `/inventory?action=receive`. The ops layout reads `action` on every ops page and mounts the wizard (`apps/web/src/app/(ops)/layout.tsx:116-120`, `:335-341`).
 - Roles: every role that passes `operationsForRole`: staff, supervisor, admin, owner, developer (`apps/web/src/lib/operations.ts:35-45`).
 - Needs the inventory module enabled; otherwise `?action=` is ignored (`apps/web/src/lib/operations.ts:56-66`).
@@ -77,4 +77,4 @@ When goods arrive, I record each item and how much goes to which location, in on
 - Location pickers list inactive locations: no `is_active` filter (`apps/web/src/components/wizards/WizardComponents.tsx:89-97`). The server refuses them with a generic error. Filter them out?
 - Empty-state hint «از بخش کاتالوگ، اولین کالا را اضافه کنید.» is shown to staff, who hold `inventory.catalog.read` only (`apps/api/internal/modules/identity/permissions.go:188-194`). Change the copy for staff?
 - Errors stay visible after Back and after edits until the next submit. Only a storage mismatch clears them (`apps/web/src/components/wizards/MovementWizard.tsx:127-132`). Intended?
-- Quick row order: handbook lists Receive, Transfer, Waste, Consume; code shows Receive, Transfer, Consume, Waste (`apps/web/src/components/HomePage.tsx:21-26`).
+- Quick row order: handbook lists Receive, Transfer, Waste, Consume; code shows Receive, Transfer, Consume, Waste (`apps/web/src/features/inventory/HomePage.tsx:21-26`).

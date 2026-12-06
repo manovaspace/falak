@@ -16,15 +16,15 @@ I look back at what was received, moved, used, wasted or adjusted, and open one 
 
 ## Entry points
 - Module tile «تاریخچه» (History) on `/inventory` (no permission key on the tile; `apps/web/src/modules/inventory/manifest.ts`).
-- Route `/inventory/history` renders the activity ledger (`apps/web/src/components/ActivityPage.tsx`).
+- Route `/inventory/history` renders the activity ledger (`apps/web/src/features/inventory/ActivityPage.tsx`).
 - Row tap opens `/inventory/history/[id]` (`apps/web/src/app/(ops)/inventory/history/[id]/page.tsx`).
-- The «کالا» (Item) row in the filter sheet opens the item picker as a bottom sheet over the filter sheet (`apps/web/src/components/ActivityItemPicker.tsx`). The user stays on `/inventory/history`.
+- The «کالا» (Item) row in the filter sheet opens the item picker as a bottom sheet over the filter sheet (`apps/web/src/features/inventory/ActivityItemPicker.tsx`). The user stays on `/inventory/history`.
 
 ## Steps
 1. Land on `/inventory/history`. Default range is today in business time, `Asia/Tehran` (`apps/web/src/lib/date-presets.ts`).
 2. Search placeholder «جستجو در {n} گردش» (Search {n} movements) sends the query to the server.
 3. Sort: «جدیدترین» (Newest first) or «قدیمی‌ترین» (Oldest first).
-4. Filters open in a sheet from the toolbar. The sheet shows an active count and a result count (`apps/web/src/components/ActivityFilters.tsx`):
+4. Filters open in a sheet from the toolbar. The sheet shows an active count and a result count (`apps/web/src/features/inventory/ActivityFilters.tsx`):
    - Date: «همه زمان‌ها» (All time), «دیروز» (Yesterday), «۷ روز اخیر» (Last 7 days), «۳۰ روز اخیر» (Last 30 days), «بازه دلخواه» (Custom range) with «از تاریخ» (From) and «تا تاریخ» (To).
    - Type (multi): receive, transfer, consume, waste, adjust.
    - Reason: shown only when types are empty or include waste. Options «فاسد شده» (Spoiled), «آسیب دیده» (Damaged), «خطای آماده‌سازی» (Prep error), «سایر» (Other). Web constants, not API (`apps/web/src/lib/data/mappers.ts`).
@@ -53,7 +53,7 @@ I look back at what was received, moved, used, wasted or adjusted, and open one 
 - Movement detail reads up to 100 ledger rows by `transaction_id` (`apps/web/src/app/(ops)/inventory/history/[id]/page.tsx`).
 - Chip for the date range is removable. Removing the default today chip gives «نمایش همه زمان‌ها».
 - Business date boundaries use `Asia/Tehran` (`apps/web/src/lib/date-presets.ts`).
-- The item picker lists items without an active filter, so inactive items appear (`apps/web/src/components/ActivityItemPicker.tsx`).
+- The item picker lists items without an active filter, so inactive items appear (`apps/web/src/features/inventory/ActivityItemPicker.tsx`).
 - The item filter is the shared picker sheet, not a page. The retired `/inventory/history/items` address redirects to `/inventory/history` (`next.config.ts`) (manovaspace/falak#412) (D: 2026-11-24).
 
 ## Acceptance

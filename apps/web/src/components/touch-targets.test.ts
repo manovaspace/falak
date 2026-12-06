@@ -96,7 +96,7 @@ describe("touch targets below the lg breakpoint", () => {
   });
 
   it("raises the Catalog pagination", () => {
-    const source = read("components/CatalogPage.tsx");
+    const source = read("features/inventory/CatalogPage.tsx");
     assert.ok(source.includes('className="touch-target-group"'));
   });
 
@@ -106,17 +106,17 @@ describe("touch targets below the lg breakpoint", () => {
   });
 
   it("raises the Reports period picker", () => {
-    const source = read("components/ReportsPage.tsx");
+    const source = read("features/inventory/ReportsPage.tsx");
     assert.equal((source.match(/size="icon-touch"/g) ?? []).length, 2);
   });
 
   it("raises the Home quick actions to 44px min-height", () => {
-    const source = read("components/HomePage.tsx");
+    const source = read("features/inventory/HomePage.tsx");
     assert.ok(source.includes("min-h-11 touch-target"));
   });
 
   it("keeps Activity search on the shared AppListPage", () => {
-    const source = read("components/ActivityPage.tsx");
+    const source = read("features/inventory/ActivityPage.tsx");
     assert.ok(
       source.includes("<AppListPage") && source.includes("search={{"),
       "Activity search is the AppListPage search prop",

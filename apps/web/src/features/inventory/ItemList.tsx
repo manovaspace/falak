@@ -8,6 +8,9 @@ import {
   TableHeader,
   TableRow,
 } from "@manovaspace/ui";
+import AdaptiveEntityTable from "../../components/AdaptiveEntityTable";
+import { InlineLoadError } from "../../components/InlineLoadError";
+import { ItemAvatar } from "../../components/ItemAvatar";
 import { stockBadgeStatus } from "../../lib/data/inventory-detail";
 import { useI18n } from "../../lib/i18n";
 import {
@@ -24,9 +27,6 @@ import {
 } from "../../lib/list";
 import type { Item, NamedEntity } from "../../lib/store";
 import { formatNumber } from "../../shared/format";
-import AdaptiveEntityTable from "../AdaptiveEntityTable";
-import { InlineLoadError } from "../InlineLoadError";
-import { ItemAvatar } from "../ItemAvatar";
 import { StockStatusBadge } from "./StockStatusBadge";
 
 export function ItemList({

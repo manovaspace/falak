@@ -20,7 +20,7 @@ When I open inventory, I see the stock actions I can take now and the sections I
 - URL `/inventory?action=<op>` mounts a movement wizard on any ops page (see the five movement specs).
 
 ## Steps
-1. The page renders `HomePage` (`apps/web/src/components/HomePage.tsx`).
+1. The page renders `HomePage` (`apps/web/src/features/inventory/HomePage.tsx`).
 2. Quick operations row. Tiles come from `operationsForRole` (`apps/web/src/lib/operations.ts`):
    - Staff: «ورود کالا» (Stock in), «انتقال» (Transfer), «ثبت مصرف» (Record use), «ثبت ضایعات» (Record waste).
    - Other roles (supervisor, admin, owner, developer) get the same four, plus «اصلاح موجودی» (Adjust stock) in a separate strip.

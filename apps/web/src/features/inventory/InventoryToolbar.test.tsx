@@ -2,13 +2,13 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { AppListPage } from "../../components/page/AppListPage";
 import { I18nProvider, messages } from "../../lib/i18n";
 import {
   defaultInventoryListState,
   EMPTY_ITEM_STATUS_COUNTS,
   type InventoryListState,
 } from "../../lib/inventory-list";
-import { AppListPage } from "../page/AppListPage";
 import {
   useInventoryItemControls,
   useInventoryLocationControls,

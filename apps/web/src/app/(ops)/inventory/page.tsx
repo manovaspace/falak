@@ -1,6 +1,6 @@
 "use client";
 
-import HomePage from "../../../components/HomePage";
+import HomePage from "../../../features/inventory/HomePage";
 import { inventoryAttention } from "../../../lib/attention";
 import { useCurrentUser, usePermissions } from "../../../lib/auth";
 import { useStockAlerts } from "../../../lib/data/inventory-lookups";

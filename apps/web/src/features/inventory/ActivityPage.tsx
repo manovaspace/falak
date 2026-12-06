@@ -13,34 +13,45 @@ import {
 } from "@manovaspace/ui";
 import { useDelayedLoading } from "@manovaspace/ui/loading";
 import { useEffect, useMemo, useState } from "react";
-import { countLabel } from "../lib/count-label";
+import AdaptiveEntityTable from "../../components/AdaptiveEntityTable";
+import Icon from "../../components/Icon";
+import { InlineLoadError } from "../../components/InlineLoadError";
+import { LoadingSpinner } from "../../components/loading/LoadingSpinner";
+import { MobileRowsSkeleton } from "../../components/loading/Skeletons";
+import { AppListPage } from "../../components/page/AppListPage";
+import { ToneBadge } from "../../components/ui";
+import { countLabel } from "../../lib/count-label";
 import {
   type ActivitySort,
   activityListQuery,
   useActivityMovements,
-} from "../lib/data/activity";
+} from "../../lib/data/activity";
 import {
   NAME_PLACEHOLDER_CLASS,
   transactionNameRefs,
-} from "../lib/data/activity-lookups";
+} from "../../lib/data/activity-lookups";
 import {
   type NameLookup,
   useCategories,
   useItem,
   useLocation,
   useNames,
-} from "../lib/data/inventory-lookups";
-import type { DateRange } from "../lib/date-filter";
+} from "../../lib/data/inventory-lookups";
+import type { DateRange } from "../../lib/date-filter";
 import {
   activePreset,
   effectiveDateRange,
   getBusinessToday,
   presetRange,
-} from "../lib/date-presets";
-import { useI18n } from "../lib/i18n";
-import { type ListEmptyState, type ListLabels, ListResults } from "../lib/list";
-import { localizedName } from "../lib/localized-name";
-import { actionMeta } from "../lib/operations";
+} from "../../lib/date-presets";
+import { useI18n } from "../../lib/i18n";
+import {
+  type ListEmptyState,
+  type ListLabels,
+  ListResults,
+} from "../../lib/list";
+import { localizedName } from "../../lib/localized-name";
+import { actionMeta } from "../../lib/operations";
 import {
   type ActionType,
   type ActivityFilter,
@@ -49,18 +60,11 @@ import {
   type Store,
   type Transaction,
   type User,
-} from "../lib/store";
-import { formatNumber } from "../shared/format";
-import { formatDateTime } from "../shared/format-date";
+} from "../../lib/store";
+import { formatNumber } from "../../shared/format";
+import { formatDateTime } from "../../shared/format-date";
 import { dateRangeLabel, useActivityFilterFields } from "./ActivityFilters";
 import { ActivityItemPicker } from "./ActivityItemPicker";
-import AdaptiveEntityTable from "./AdaptiveEntityTable";
-import Icon from "./Icon";
-import { InlineLoadError } from "./InlineLoadError";
-import { LoadingSpinner } from "./loading/LoadingSpinner";
-import { MobileRowsSkeleton } from "./loading/Skeletons";
-import { AppListPage } from "./page/AppListPage";
-import { ToneBadge } from "./ui";
 
 export const actionToneMap: Record<
   ActionType,

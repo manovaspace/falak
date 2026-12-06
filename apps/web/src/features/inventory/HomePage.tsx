@@ -1,16 +1,16 @@
 "use client";
 
-import { visibleSections } from "../lib/access";
-import type { AttentionEntry } from "../lib/attention";
-import { usePermissions } from "../lib/auth";
-import { useI18n } from "../lib/i18n";
-import { actionMeta, operationTitles } from "../lib/operations";
-import type { ActionType, User } from "../lib/store";
-import inventory from "../modules/inventory/manifest";
-import type { ModuleSection } from "../modules/types";
-import AttentionStrip from "./AttentionStrip";
-import Icon from "./Icon";
-import ModuleHomeGrid, { ModuleHome } from "./ModuleHomeGrid";
+import AttentionStrip from "../../components/AttentionStrip";
+import Icon from "../../components/Icon";
+import ModuleHomeGrid, { ModuleHome } from "../../components/ModuleHomeGrid";
+import { visibleSections } from "../../lib/access";
+import type { AttentionEntry } from "../../lib/attention";
+import { usePermissions } from "../../lib/auth";
+import { useI18n } from "../../lib/i18n";
+import { actionMeta, operationTitles } from "../../lib/operations";
+import type { ActionType, User } from "../../lib/store";
+import inventory from "../../modules/inventory/manifest";
+import type { ModuleSection } from "../../modules/types";
 
 export type HomePageProps = {
   user: User;

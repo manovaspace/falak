@@ -2,16 +2,21 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { describe, it } from "node:test";
-import { pageSlice } from "../lib/list";
+import { pageSlice } from "../../lib/list";
 
-const inventoryDir = path.resolve(__dirname, "./inventory");
+// The inventory list page and the item and location pieces it renders.
 const inventoryFiles = [
   "InventoryPage.tsx",
-  ...fs
-    .readdirSync(inventoryDir)
-    .filter((file) => file.endsWith(".tsx") && !file.endsWith(".test.tsx"))
-    .sort()
-    .map((file) => `inventory/${file}`),
+  "AddItemDialog.tsx",
+  "EmptyStates.tsx",
+  "InventoryListRoute.tsx",
+  "InventoryToolbar.tsx",
+  "ItemDetailPage.tsx",
+  "ItemList.tsx",
+  "ItemMovementRow.tsx",
+  "LocationDetailPage.tsx",
+  "LocationList.tsx",
+  "StockStatusBadge.tsx",
 ];
 
 function readInventory(file: string): string {
@@ -21,7 +26,7 @@ function readInventory(file: string): string {
 describe("InventoryPage server list", () => {
   const content = inventoryFiles.map((file) => readInventory(file)).join("\n");
   const labels = fs.readFileSync(
-    path.resolve(__dirname, "../lib/inventory-labels.ts"),
+    path.resolve(__dirname, "../../lib/inventory-labels.ts"),
     "utf-8",
   );
 
@@ -115,7 +120,7 @@ describe("InventoryPage server list", () => {
 
   it("anchors the card chevron to the inline end", () => {
     const css = fs.readFileSync(
-      path.resolve(__dirname, "../app/globals.css"),
+      path.resolve(__dirname, "../../app/globals.css"),
       "utf-8",
     );
     const chevron = css.slice(
@@ -185,7 +190,7 @@ describe("InventoryPage server list", () => {
   });
 
   it("links each recent movement row to its operation", () => {
-    const movementRow = readInventory("inventory/ItemMovementRow.tsx");
+    const movementRow = readInventory("ItemMovementRow.tsx");
 
     assert.ok(
       movementRow.includes("transactionHref(transaction.id)") &&
@@ -248,7 +253,7 @@ describe("InventoryPage server list", () => {
   });
 
   it("renders status and location in the filter sheet, with chips for active filters only", () => {
-    const toolbarContent = readInventory("inventory/InventoryToolbar.tsx");
+    const toolbarContent = readInventory("InventoryToolbar.tsx");
     assert.ok(
       !toolbarContent.includes("pills"),
       "InventoryToolbar must not render the always-visible pill row",
@@ -283,8 +288,8 @@ describe("InventoryPage server list", () => {
   });
 
   it("enforces redesigned phone row container and anatomy without chevrons", () => {
-    const itemList = readInventory("inventory/ItemList.tsx");
-    const locationList = readInventory("inventory/LocationList.tsx");
+    const itemList = readInventory("ItemList.tsx");
+    const locationList = readInventory("LocationList.tsx");
 
     assert.ok(
       itemList.includes("RowList") &&
@@ -322,8 +327,8 @@ describe("InventoryPage server list", () => {
   });
 
   it("enforces 52px desktop table rows, 40px avatar, and adjusted column counts without chevron column", () => {
-    const itemList = readInventory("inventory/ItemList.tsx");
-    const locationList = readInventory("inventory/LocationList.tsx");
+    const itemList = readInventory("ItemList.tsx");
+    const locationList = readInventory("LocationList.tsx");
 
     assert.ok(
       itemList.includes("colSpan={stockVisible ? 3 : 1}"),
@@ -354,11 +359,11 @@ describe("InventoryPage server list", () => {
 
   it("supports avatar 40/48 sizes and status badge dot variant", () => {
     const itemAvatar = fs.readFileSync(
-      path.resolve(__dirname, "./ItemAvatar.tsx"),
+      path.resolve(__dirname, "../../components/ItemAvatar.tsx"),
       "utf-8",
     );
     const statusBadge = fs.readFileSync(
-      path.resolve(__dirname, "./inventory/StockStatusBadge.tsx"),
+      path.resolve(__dirname, "./StockStatusBadge.tsx"),
       "utf-8",
     );
 
@@ -390,7 +395,7 @@ describe("InventoryPage server list", () => {
 
   it("wires location filter to InventoryToolbar", () => {
     const pageContent = readInventory("InventoryPage.tsx");
-    const toolbarContent = readInventory("inventory/InventoryToolbar.tsx");
+    const toolbarContent = readInventory("InventoryToolbar.tsx");
 
     assert.ok(
       pageContent.includes("locations: locationOptions.items"),

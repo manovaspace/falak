@@ -2,6 +2,7 @@
 
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useMemo } from "react";
+import { ListPageSkeleton } from "../../components/loading/Skeletons";
 import {
   type InventoryListState,
   type InventoryTab,
@@ -9,8 +10,7 @@ import {
   serializeInventoryListState,
 } from "../../lib/inventory-list";
 import { useStore } from "../../lib/store";
-import InventoryPage from "../InventoryPage";
-import { ListPageSkeleton } from "../loading/Skeletons";
+import InventoryPage from "./InventoryPage";
 
 function InventoryRouteContent({ tab }: { tab: InventoryTab }) {
   const router = useRouter();
