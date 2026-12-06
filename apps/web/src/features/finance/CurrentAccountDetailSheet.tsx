@@ -20,8 +20,6 @@ import { OptionalWheelDatePicker } from "../../components/OptionalWheelDatePicke
 import { PriceValue } from "../../components/PriceValue";
 import ResponsiveSheet from "../../components/Sheet";
 import { usePermissions } from "../../lib/auth";
-import { useCurrentAccountDetail } from "../../lib/data/current-accounts";
-import { usePartyDetail } from "../../lib/data/parties";
 import { useI18n } from "../../lib/i18n";
 import {
   canReadParties,
@@ -30,6 +28,8 @@ import {
   currentAccountMovementKindLabelKey,
 } from "../../lib/party-rules";
 import { formatDateTime } from "../../shared/format-date";
+import { useCurrentAccountDetail } from "./api/current-accounts";
+import { usePartyDetail } from "./api/parties";
 import { PartyFactsSkeleton } from "./PartyFactsSkeleton";
 import { PartyRowsSkeleton } from "./PartyRows";
 

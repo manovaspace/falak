@@ -42,7 +42,7 @@ I keep the list of employees, their pay settings and their job level, so payroll
 - Nothing is written to browser storage. The client holds the document in memory (`apps/web/src/lib/people-sync.ts`).
 - Job level is descriptive. It does not change pay (`packages/people/src/domain/payroll.ts` ignores level).
 - An inactive employee gets zero pay in payroll. Active flag is on the employee record (see the payroll spec).
-- Linked accounts come from role assignments, first 100 (`apps/web/src/lib/data/accounts.ts`, `listRoleAssignments` page size 100).
+- Linked accounts come from the organization's members, first 100 (`useMemberPage` in `apps/web/src/features/org/api/members.ts`, page size 100).
 - Deleting an employee is not in code (inferred from the actions in the components).
 
 ## Acceptance

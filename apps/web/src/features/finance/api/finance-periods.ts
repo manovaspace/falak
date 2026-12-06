@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation } from "@tanstack/react-query";
-import { opsApi } from "../../shared/api";
+import { opsApi } from "../../../shared/api";
 
 export type FiscalPeriodRef = { year: number; month: number };
 

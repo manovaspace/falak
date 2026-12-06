@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { ExpenseCategory, ExpensePage } from "@falak/core/api/generated";
+import { buildCreateEntryBody } from "./entry-input";
 import {
-  buildCreateEntryBody,
   EXPENSE_SORT_KEYS,
   EXPENSE_STATUS_KEYS,
   type ExpenseListQuery,
@@ -18,7 +18,7 @@ import {
   nextExpensePage,
   toExpenseSortKey,
   toExpenseStatusFilter,
-} from "./expenses";
+} from "./expense-list";
 
 const emptyQuery: ExpenseListQuery = {
   page: 1,
@@ -437,7 +437,7 @@ describe("entry revisions data hooks", () => {
     const fs = await import("node:fs");
     const path = await import("node:path");
     const source = fs.readFileSync(
-      path.resolve(__dirname, "./expenses.ts"),
+      path.resolve(__dirname, "../api/entries.ts"),
       "utf-8",
     );
     assert.ok(source.includes("opsApi.listEntryRevisions"));

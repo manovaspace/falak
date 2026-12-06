@@ -22,11 +22,6 @@ import {
 } from "../../../components/page/AppListPage";
 import ResponsiveSheet from "../../../components/Sheet";
 import { usePermissions } from "../../../lib/auth";
-import {
-  partyDetailQueryOptions,
-  useCreateParty,
-  usePartiesDirectory,
-} from "../../../lib/data/parties";
 import { useI18n } from "../../../lib/i18n";
 import { replaceListSearch } from "../../../lib/list";
 import { singleField } from "../../../lib/list/filter-fields";
@@ -36,6 +31,11 @@ import {
   PARTY_ROLE_LABEL_KEYS,
   PARTY_ROLES,
 } from "../../../lib/party-rules";
+import {
+  partyDetailQueryOptions,
+  useCreateParty,
+  usePartiesDirectory,
+} from "../api/parties";
 import { PartyFormFooter } from "../expenses/ExpensePartyForms";
 import { PartyRowsSkeleton } from "../PartyRows";
 import {

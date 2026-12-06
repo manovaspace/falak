@@ -2,9 +2,9 @@
 
 import { Suspense } from "react";
 import { ListPageSkeleton } from "../../../../components/loading/Skeletons";
+import { useExpenseActions } from "../../../../features/finance/api/expenses";
 import ExpensesPage from "../../../../features/finance/expenses/ExpensesPage";
 import { useCurrentUser } from "../../../../lib/auth";
-import { useExpenseActions } from "../../../../lib/data/expenses";
 import { useOperations } from "../../../../lib/operations-context";
 
 function ExpensesRouteContent() {

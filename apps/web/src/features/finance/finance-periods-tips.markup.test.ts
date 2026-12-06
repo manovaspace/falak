@@ -36,7 +36,7 @@ describe("fiscal periods page", () => {
   });
 
   it("uses the generated client hooks and no new backend route", () => {
-    const hooks = read("../../lib/data/finance-periods.ts");
+    const hooks = read("./api/finance-periods.ts");
     assert.match(hooks, /opsApi\.closeFiscalPeriod\(year, month\)/);
     assert.match(hooks, /opsApi\.reopenFiscalPeriod\(year, month\)/);
   });
@@ -61,7 +61,7 @@ describe("tips page", () => {
   });
 
   it("reloads balances through the mutation hook and shows a localized message", () => {
-    const hooks = read("../../lib/data/tips.ts");
+    const hooks = read("./api/tips.ts");
     assert.match(hooks, /invalidateQueries/);
     assert.match(tips, /t\(apiErrorMessageKey\(error\)\)/);
   });

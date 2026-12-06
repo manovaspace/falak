@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { OpsApiClient, OpsApiError } from "@falak/core/api/client";
+import { expenseCategoryKeys } from "../api/keys";
 import {
   CATEGORY_NATURES,
   CATEGORY_PERMISSIONS,
@@ -13,7 +14,6 @@ import {
   categoryPatch,
   createCan,
   DEFAULT_CORE_FIELD_TOGGLES,
-  EXPENSE_CATEGORIES_QUERY_KEY,
   type ExpenseCategory,
   effectiveCreateNature,
   filterCategories,
@@ -23,9 +23,9 @@ import {
   normalDirectionForNature,
   normalizeFieldToggles,
   orderCategoriesTree,
-  RESTAURANT_CATEGORY_TEMPLATE,
-  STANDARD_CATEGORY_CODES,
-} from "./expense-categories";
+} from "./categories";
+import { RESTAURANT_CATEGORY_TEMPLATE } from "./restaurant-template";
+import { STANDARD_CATEGORY_CODES } from "./standard-categories";
 
 const DEFAULT_TOGGLES: ExpenseCategory["field_toggles"] = {
   counterparty: "optional",
@@ -423,14 +423,11 @@ describe("expense-categories validation, patch diffing, filtering, and error map
 
 describe("expense-categories data module", () => {
   it("defines standard query key", () => {
-    assert.deepEqual(EXPENSE_CATEGORIES_QUERY_KEY, ["expense-categories"]);
+    assert.deepEqual(expenseCategoryKeys.all, ["expense-categories"]);
   });
 
   it("defines admin query key", () => {
-    assert.deepEqual(
-      [...EXPENSE_CATEGORIES_QUERY_KEY, "all"],
-      ["expense-categories", "all"],
-    );
+    assert.deepEqual(expenseCategoryKeys.admin, ["expense-categories", "all"]);
   });
 
   it("resolves category names localized or falls back to id", () => {

@@ -21,11 +21,6 @@ import {
   type AppListPageFilters,
 } from "../../components/page/AppListPage";
 import { usePermissions } from "../../lib/auth";
-import {
-  type CurrentAccountDirectionFilter,
-  currentAccountDetailQueryOptions,
-  useCurrentAccounts,
-} from "../../lib/data/current-accounts";
 import { useI18n } from "../../lib/i18n";
 import { replaceListSearch } from "../../lib/list";
 import { singleField } from "../../lib/list/filter-fields";
@@ -35,6 +30,11 @@ import {
   currentAccountBalanceToman,
   currentAccountDirectionLabelKey,
 } from "../../lib/party-rules";
+import {
+  type CurrentAccountDirectionFilter,
+  currentAccountDetailQueryOptions,
+  useCurrentAccounts,
+} from "./api/current-accounts";
 import { CurrentAccountDetailSheet } from "./CurrentAccountDetailSheet";
 import { PartyRowsSkeleton } from "./PartyRows";
 import { usePartyListState } from "./use-party-list-state";

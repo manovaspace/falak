@@ -14,6 +14,7 @@ import NotTenantMember from "../../components/NotTenantMember";
 import { OrgPicker } from "../../components/org-picker";
 import PendingAccess from "../../components/PendingAccess";
 import { ShellOrgProvider } from "../../components/shell-org";
+import { useExpenseActions } from "../../features/finance/api/expenses";
 import { ExpenseWizard } from "../../features/finance/expenses/ExpenseWizard";
 import { useInventoryStore } from "../../features/inventory/use-inventory-store";
 import { AdjustWizard } from "../../features/inventory/wizards/AdjustWizard";
@@ -30,7 +31,6 @@ import {
 import { retry, signOut, switchOrg } from "../../lib/auth-client";
 import { clearBrandingImages } from "../../lib/branding/images";
 import { useTenantBrandingTheme } from "../../lib/branding/use-tenant-document";
-import { useExpenseActions } from "../../lib/data/expenses";
 import { I18nProvider, messages, useI18n } from "../../lib/i18n";
 import {
   OPERATION_PARAM,

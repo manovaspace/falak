@@ -2,7 +2,6 @@
 
 import { Badge, cn, Row } from "@manovaspace/ui";
 import { PriceValue } from "../../../components/PriceValue";
-import { useExpenseCategories } from "../../../lib/data/expense-categories";
 import { formatExpenseDate } from "../../../lib/expense-payments";
 import {
   EXPENSE_DETAIL_STATUS_CLASSES,
@@ -10,6 +9,7 @@ import {
 } from "../../../lib/expense-status";
 import { type MessageKey, useI18n } from "../../../lib/i18n";
 import type { Expense } from "../../../lib/store";
+import { useExpenseCategories } from "../api/categories";
 import { truncateExpenseTitle } from "./title-display";
 
 const ENTRY_TYPE_BADGE_KEYS: Record<

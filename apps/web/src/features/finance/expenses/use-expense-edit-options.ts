@@ -3,19 +3,16 @@
 import { useMemo, useState } from "react";
 import type { EntityPickerOption } from "../../../components/wizards/EntityPicker";
 import { usePermissions } from "../../../lib/auth";
-import {
-  type ExpenseCategory,
-  useExpenseCategories,
-} from "../../../lib/data/expense-categories";
-import {
-  type MoneyAccount,
-  useMoneyAccounts,
-} from "../../../lib/data/money-accounts";
-import { usePartyOptions } from "../../../lib/data/parties";
-import { type Provider, useProviders } from "../../../lib/data/providers";
 import { useI18n } from "../../../lib/i18n";
 import type { Expense } from "../../../lib/store";
 import { useDebouncedValue } from "../../../lib/use-debounced-value";
+import { useExpenseCategories } from "../api/categories";
+import { useMoneyAccounts } from "../api/money-accounts";
+import { usePartyOptions } from "../api/parties";
+import { useProviders } from "../api/providers";
+import type { ExpenseCategory } from "../model/categories";
+import type { MoneyAccount } from "../model/money-accounts";
+import type { Provider } from "../model/providers";
 
 /** Pause before a typed picker search is sent to the server. */
 const PICKER_SEARCH_DELAY_MS = 250;

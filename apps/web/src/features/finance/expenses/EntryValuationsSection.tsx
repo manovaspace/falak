@@ -11,11 +11,11 @@ import {
 } from "@manovaspace/ui";
 import { useState } from "react";
 import Icon from "../../../components/Icon";
-import { useOverrideEntryValuation } from "../../../lib/data/expenses";
 import { validateRateOverrideInput } from "../../../lib/entry-rules";
 import { useI18n } from "../../../lib/i18n";
 import { apiErrorMessageKey } from "../../../shared/errors";
 import { formatDateTime } from "../../../shared/format-date";
+import { useOverrideEntryValuation } from "../api/entries";
 
 function unitLabelKey(unit: string) {
   if (unit === "USD") return "valuationUsd" as const;

@@ -53,18 +53,6 @@ describe("runAll", () => {
     assert.equal(runAll(dir).failing.length, 0);
   });
 
-  it("fails a data file importing react, and ignores its tests", () => {
-    const dir = tree({
-      "lib/data/x.ts": 'import { useState } from "react";\n',
-      "lib/data/x.test.ts": 'import { useState } from "react";\n',
-    });
-    const r = runAll(dir);
-    assert.deepEqual(
-      r.failing.map((f) => f.file),
-      ["lib/data/x.ts"],
-    );
-  });
-
   it("keeps feature model, fetchers and keys free of React and TanStack Query", () => {
     const dir = tree({
       "features/org/model/x.ts": 'import { useState } from "react";\n',

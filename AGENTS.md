@@ -28,7 +28,7 @@ Finance and expenses are an active, bounded module — not a pending separation.
 
 - **Cross-module access goes through Go port interfaces.** An expense references inventory items but never writes inventory tables. Do not query or join another module's tables directly; a new cross-module read needs a port method and a contract test.
 - **The `inventory` and `finance` entitlement keys are the product boundary.** They gate screens and routes. Service extraction remains a later deploy decision, made possible by the ports, not a rewrite.
-- **Expense data access stays behind typed API clients** — `apps/web/src/lib/data/expenses.ts` in the web app. Inventory, expenses and identity remain API/PostgreSQL-backed.
+- **Expense data access stays behind typed API clients** — the hooks in `apps/web/src/features/finance/api/` (`expenses.ts`, `entries.ts`, `attachments.ts`) in the web app. Inventory, expenses and identity remain API/PostgreSQL-backed.
 - **`expense_lines` is a real relational table.** Expense lines alter totals, tax calculations, reports and inventory movements, so they are not stored in the optional `extras` JSON. The organization capability `expense_lines_enabled` toggles UI presentation and API line-item validation; the table stays intact for every tenant.
 - **Optional fields are configuration, not schema.** Required fields stay relational columns; optional fields live in a validated `extras` JSON column carrying a schema version, checked against a per-organization allowlist. No per-tenant DDL.
 - **Expense work is active.** Do not describe expenses as paused or pending separation.
@@ -57,7 +57,7 @@ Dev server runs on **port 10102**.
 
 - Next.js 16 App Router (`apps/web`) — `en`/`fa` via Settings (localStorage); no `next-intl`. Persian is the default; English is a full translation with the same keys (`apps/web/src/lib/i18n.test.ts`).
 - `@falak/core` — inventory domain + typed API client (workspace package)
-- Web data layer (`apps/web/src/lib/data`) — TanStack Query over the typed client; `useInventoryStore()` (`features/inventory/use-inventory-store.ts`) returns what the role may see and the inventory writes; expense writes come from `useExpenseActions()`. Inventory and expenses are never persisted in the browser; screens write through `CatalogActions` and the async movement wizards.
+- Web data layer (`apps/web/src/features/<name>/api` and `model`) — TanStack Query over the typed client, keys built on `shared/query-keys.ts`; `useInventoryStore()` (`features/inventory/use-inventory-store.ts`) returns what the role may see and the inventory writes; expense writes come from `useExpenseActions()`. Inventory and expenses are never persisted in the browser; screens write through `CatalogActions` and the async movement wizards.
 - `@falak/people` — payroll / KPI domain; the records live on the API (`GET/PUT /api/v1/people/state`, one versioned document per organization, optimistic concurrency, entitlement `people`, permissions `people.manage` and `people.payroll.read`). The package no longer reads records an older build saved in the browser; that one-time import was removed with no migration shim.
 - `@manovaspace/tokens` / `@manovaspace/ui` use published semver packages (`@manovaspace/tokens@^1.0.0`, `@manovaspace/ui@^1.0.0`)
 - `@manovaspace/versioning` is self-contained in `packages/versioning` (Open Commons package)

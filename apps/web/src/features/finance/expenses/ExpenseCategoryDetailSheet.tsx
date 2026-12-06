@@ -8,16 +8,16 @@ import { MIN_SKELETON_MS } from "../../../components/loading/min-skeleton";
 import ResponsiveSheet from "../../../components/Sheet";
 import { IconButton } from "../../../components/ui";
 import { usePermissions } from "../../../lib/auth";
+import { useI18n } from "../../../lib/i18n";
+import { useSavedNotice } from "../../../shared/saved-notice";
+import { useUpdateExpenseCategory } from "../api/categories";
 import {
   type CategoryFormValues,
   categoryPatch,
   createCan,
   type ExpenseCategory,
   normalizeFieldToggles,
-  useUpdateExpenseCategory,
-} from "../../../lib/data/expense-categories";
-import { useI18n } from "../../../lib/i18n";
-import { useSavedNotice } from "../../../shared/saved-notice";
+} from "../model/categories";
 import { PartyFactsSkeleton } from "../PartyFactsSkeleton";
 import { type PartyDetailView, showsPartyEditPen } from "../party-detail-view";
 import {

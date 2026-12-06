@@ -5,7 +5,7 @@ import {
   expenseToUi,
   partySummaryToUi,
   paymentToUi,
-} from "./expense-mappers";
+} from "./mappers";
 
 describe("expenses", () => {
   it("maps an API expense to the UI model", () => {

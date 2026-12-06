@@ -8,19 +8,19 @@ import type {
   AppListPageFilters,
   AppListPageProps,
 } from "../../../components/page/AppListPage";
-import { useExpenseCategories } from "../../../lib/data/expense-categories";
+import { useI18n } from "../../../lib/i18n";
+import type { ListStatus } from "../../../lib/list";
+import { singleField } from "../../../lib/list/filter-fields";
+import { useExpenseCategories } from "../api/categories";
+import { useMoneyAccounts } from "../api/money-accounts";
+import { useProviders } from "../api/providers";
 import type {
   EntryReceiptFilter,
   EntryTypeFilter,
   ExpenseListQuery,
   ExpenseSortKey,
   ExpenseStatusFilter,
-} from "../../../lib/data/expenses";
-import { useMoneyAccounts } from "../../../lib/data/money-accounts";
-import { useProviders } from "../../../lib/data/providers";
-import { useI18n } from "../../../lib/i18n";
-import type { ListStatus } from "../../../lib/list";
-import { singleField } from "../../../lib/list/filter-fields";
+} from "../model/expense-list";
 import {
   PROVIDER_FILTER_PAGE_SIZE,
   providerFilterPage,

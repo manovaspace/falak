@@ -33,29 +33,6 @@ import {
 import { useSubmitState } from "../../../components/wizards/WizardComponents";
 import { usePermissions } from "../../../lib/auth";
 import {
-  type ExpenseCategory,
-  useExpenseCategories,
-} from "../../../lib/data/expense-categories";
-import {
-  buildCreateEntryBody,
-  useCreateEntry,
-  useCreateTransfer,
-  useEntryAttachmentActions,
-  useExpenseDraftActions,
-  useExpenseDraftFile,
-  useLatestExpenseDraft,
-} from "../../../lib/data/expenses";
-import {
-  useCreateMoneyAccount,
-  useMoneyAccounts,
-} from "../../../lib/data/money-accounts";
-import { usePartyOptions } from "../../../lib/data/parties";
-import {
-  type Provider,
-  useCreateProvider,
-  useProviders,
-} from "../../../lib/data/providers";
-import {
   allowedCreateEntryTypes,
   type CreateEntryKind,
   entryCoreFieldErrors,
@@ -81,6 +58,20 @@ import { useI18n } from "../../../lib/i18n";
 import type { ExpenseDraft } from "../../../lib/store";
 import { useDebouncedValue } from "../../../lib/use-debounced-value";
 import { useSiteOptions } from "../../org";
+import {
+  useEntryAttachmentActions,
+  useExpenseDraftActions,
+  useExpenseDraftFile,
+  useLatestExpenseDraft,
+} from "../api/attachments";
+import { useExpenseCategories } from "../api/categories";
+import { useCreateEntry, useCreateTransfer } from "../api/entries";
+import { useCreateMoneyAccount, useMoneyAccounts } from "../api/money-accounts";
+import { usePartyOptions } from "../api/parties";
+import { useCreateProvider, useProviders } from "../api/providers";
+import type { ExpenseCategory } from "../model/categories";
+import { buildCreateEntryBody } from "../model/entry-input";
+import type { Provider } from "../model/providers";
 import {
   EntryExtraAttachmentsPanel,
   EntryTypeSelector,

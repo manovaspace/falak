@@ -35,14 +35,6 @@ import {
   EntityPickerSheet,
 } from "../../components/wizards/EntityPicker";
 import { usePermissions } from "../../lib/auth";
-import { useMoneyAccounts } from "../../lib/data/money-accounts";
-import { usePartyOptions } from "../../lib/data/parties";
-import {
-  usePartyPaymentDetails,
-  useRecordFinancePayment,
-  useSpreadFinancePayment,
-} from "../../lib/data/payments";
-import { useProviders } from "../../lib/data/providers";
 import {
   formatExpenseDate,
   paymentMethodLabelKeys,
@@ -64,6 +56,14 @@ import {
   type SubmitPhase,
 } from "../../lib/submit-phase";
 import { apiErrorMessageKey } from "../../shared/errors";
+import { useMoneyAccounts } from "./api/money-accounts";
+import { usePartyOptions } from "./api/parties";
+import {
+  usePartyPaymentDetails,
+  useRecordFinancePayment,
+  useSpreadFinancePayment,
+} from "./api/payments";
+import { useProviders } from "./api/providers";
 
 const IDLE_PHASE: SubmitPhase = { kind: "idle" };
 

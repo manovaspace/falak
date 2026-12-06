@@ -20,14 +20,6 @@ import { useState } from "react";
 import Icon from "../../../components/Icon";
 import { PriceValue } from "../../../components/PriceValue";
 import { usePermissions } from "../../../lib/auth";
-import { useExpenseCategories } from "../../../lib/data/expense-categories";
-import { useVoidEntry } from "../../../lib/data/expenses";
-import {
-  accountRefEnding,
-  financeAccountLabel,
-  useFinanceAccounts,
-} from "../../../lib/data/finance-accounts";
-import { useMoneyAccounts } from "../../../lib/data/money-accounts";
 import {
   canAttachToEntry,
   canOverrideEntryRate,
@@ -45,6 +37,14 @@ import type { Expense, ExpensePayment } from "../../../lib/store";
 import { apiErrorMessageKey } from "../../../shared/errors";
 import { formatDateTime } from "../../../shared/format-date";
 import { useSiteOptions } from "../../org";
+import { useExpenseCategories } from "../api/categories";
+import { useVoidEntry } from "../api/entries";
+import { useFinanceAccounts } from "../api/finance-accounts";
+import { useMoneyAccounts } from "../api/money-accounts";
+import {
+  accountRefEnding,
+  financeAccountLabel,
+} from "../model/finance-accounts";
 import { EntryAttachmentsSection } from "./EntryAttachmentsSection";
 import { EntryValuationsSection } from "./EntryValuationsSection";
 import { ExpenseDownload, ExpenseFile } from "./ExpenseFile";

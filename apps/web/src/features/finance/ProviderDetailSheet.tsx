@@ -10,15 +10,11 @@ import { InlineLoadError } from "../../components/InlineLoadError";
 import { MIN_SKELETON_MS } from "../../components/loading/min-skeleton";
 import ResponsiveSheet from "../../components/Sheet";
 import { IconButton } from "../../components/ui";
-import {
-  type Provider,
-  type ProviderInput,
-  useProviderDetail,
-  useUpdateProvider,
-} from "../../lib/data/providers";
 import { useI18n } from "../../lib/i18n";
 import { useSavedNotice } from "../../shared/saved-notice";
+import { useProviderDetail, useUpdateProvider } from "./api/providers";
 import { PartyFormFooter, ProviderForm } from "./expenses/ExpensePartyForms";
+import type { Provider, ProviderInput } from "./model/providers";
 import { PartyFact } from "./PartyFact";
 import { PartyFactsSkeleton } from "./PartyFactsSkeleton";
 import { PartyStatusToggle } from "./PartyStatusToggle";

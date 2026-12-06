@@ -10,14 +10,14 @@ import { MIN_SKELETON_MS } from "../../components/loading/min-skeleton";
 import { AppListPage } from "../../components/page/AppListPage";
 import ResponsiveSheet from "../../components/Sheet";
 import { usePermissions } from "../../lib/auth";
+import { useI18n } from "../../lib/i18n";
 import {
-  type ProviderInput,
   providerDetailQueryOptions,
   useCreateProvider,
   useProviders,
-} from "../../lib/data/providers";
-import { useI18n } from "../../lib/i18n";
+} from "./api/providers";
 import { PartyFormFooter, ProviderForm } from "./expenses/ExpensePartyForms";
+import type { ProviderInput } from "./model/providers";
 import { PartyRowsSkeleton } from "./PartyRows";
 import { usePartyListControls } from "./PartyToolbar";
 import { ProviderDetailSheet } from "./ProviderDetailSheet";

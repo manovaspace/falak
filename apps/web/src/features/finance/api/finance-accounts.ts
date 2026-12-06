@@ -1,87 +1,21 @@
 "use client";
 
-import type {
-  Account as ApiFinanceAccount,
-  AccountDetail as ApiFinanceAccountDetail,
-} from "@falak/core/api/generated";
 import {
   keepPreviousData,
   useMutation,
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
-import { opsApi } from "../../shared/api";
-import { queryRoots } from "../../shared/query-keys";
-import { type PartySummary, partySummaryToUi } from "./expense-mappers";
-
-/** Finance account (who the expense was paid from) in the UI shape. */
-export type FinanceAccount = {
-  id: string;
-  holderName: string;
-  bankName: string;
-  /** Account or card reference; absent when none was recorded. */
-  accountRef?: string;
-  isActive: boolean;
-};
-
-/** Finance account with the summary of the expenses that name it. */
-export type FinanceAccountDetail = FinanceAccount & {
-  summary: PartySummary;
-};
-
-export type FinanceAccountInput = {
-  holderName: string;
-  bankName: string;
-  accountRef?: string;
-};
-
-/** Partial edit; an empty optional string clears the stored value. */
-export type FinanceAccountPatch = {
-  holderName?: string;
-  bankName?: string;
-  accountRef?: string | null;
-  isActive?: boolean;
-};
-
-export function financeAccountToUi(account: ApiFinanceAccount): FinanceAccount {
-  return {
-    id: account.id,
-    holderName: account.holder_name,
-    bankName: account.bank_name,
-    accountRef: account.account_ref ?? undefined,
-    isActive: account.is_active,
-  };
-}
-
-/** Label of a finance account everywhere it is named: holder name · bank name. */
-export function financeAccountLabel(account: {
-  holderName: string;
-  bankName: string;
-}): string {
-  return `${account.holderName} · ${account.bankName}`;
-}
-
-/** Last four characters of an account or card reference, shown after the "ending in" label. */
-export function accountRefEnding(accountRef: string): string {
-  return accountRef.replace(/[\s-]/g, "").slice(-4);
-}
-
-export function financeAccountDetailToUi(
-  account: ApiFinanceAccountDetail,
-): FinanceAccountDetail {
-  return {
-    ...financeAccountToUi(account),
-    summary: partySummaryToUi(account.summary),
-  };
-}
-
-export const financeAccountKeys = {
-  all: queryRoots.financeAccounts,
-  list: (q: string, includeInactive: boolean) =>
-    [...queryRoots.financeAccounts, "list", q, includeInactive] as const,
-  detail: (id: string) =>
-    [...queryRoots.financeAccounts, "detail", id] as const,
-};
+import { opsApi } from "../../../shared/api";
+import { queryRoots } from "../../../shared/query-keys";
+import {
+  type FinanceAccount,
+  type FinanceAccountInput,
+  type FinanceAccountPatch,
+  financeAccountDetailToUi,
+  financeAccountToUi,
+} from "../model/finance-accounts";
+import { financeAccountKeys } from "./keys";
 
 /** Finance accounts, optionally filtered by `q` on the server; inactive ones only with `includeInactive`. */
 export function useFinanceAccounts(

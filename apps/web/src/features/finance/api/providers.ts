@@ -1,73 +1,22 @@
 "use client";
 
-import type {
-  Provider as ApiProvider,
-  ProviderDetail as ApiProviderDetail,
-} from "@falak/core/api/generated";
 import {
   keepPreviousData,
   useMutation,
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
-import { opsApi } from "../../shared/api";
-import { toLatinNumerals } from "../../shared/numerals";
-import { queryRoots } from "../../shared/query-keys";
-import { type PartySummary, partySummaryToUi } from "./expense-mappers";
-
-/** Provider (who the expense was paid to) in the UI shape. */
-export type Provider = {
-  id: string;
-  name: string;
-  description?: string;
-  phone?: string;
-  isActive: boolean;
-};
-
-/** Provider with the summary of the expenses that name it. */
-export type ProviderDetail = Provider & {
-  summary: PartySummary;
-};
-
-export type ProviderInput = {
-  name: string;
-  description?: string;
-  phone?: string;
-};
-
-/** Partial edit; an empty optional string clears the stored value. */
-export type ProviderPatch = {
-  name?: string;
-  description?: string;
-  phone?: string;
-  isActive?: boolean;
-};
-
-export function providerToUi(provider: ApiProvider): Provider {
-  return {
-    id: provider.id,
-    name: provider.name,
-    description: provider.description ?? undefined,
-    phone: provider.phone ?? undefined,
-    isActive: provider.is_active,
-  };
-}
-
-export function providerDetailToUi(
-  provider: ApiProviderDetail,
-): ProviderDetail {
-  return {
-    ...providerToUi(provider),
-    summary: partySummaryToUi(provider.summary),
-  };
-}
-
-export const providerKeys = {
-  all: queryRoots.providers,
-  list: (q: string, includeInactive: boolean) =>
-    [...queryRoots.providers, "list", q, includeInactive] as const,
-  detail: (id: string) => [...queryRoots.providers, "detail", id] as const,
-};
+import { opsApi } from "../../../shared/api";
+import { toLatinNumerals } from "../../../shared/numerals";
+import { queryRoots } from "../../../shared/query-keys";
+import {
+  type Provider,
+  type ProviderInput,
+  type ProviderPatch,
+  providerDetailToUi,
+  providerToUi,
+} from "../model/providers";
+import { providerKeys } from "./keys";
 
 /** Providers, optionally filtered by `q` on the server; inactive ones only with `includeInactive`. */
 export function useProviders(

@@ -33,11 +33,11 @@ See my organization's plan and how close each limit is.
 
 ## Rules
 - Plan read: `GET /api/v1/plan`, authenticated only. No Falak permission and no organization tier needed.
-- Meter levels come from `meterLevel` in `lib/data/plan.ts`.
+- Meter levels come from `meterLevel` in `features/org/model/plan.ts`.
 - Meters: seats (members), active items, expenses per month, storage bytes. The members page does not show the seats meter (see `org/members-and-invite.md`).
 - A full seat count blocks new invitations with `plan_limit_reached` (see `org/members-and-invite.md`).
 - A module not included in the plan returns `module_not_in_plan` (409) from the API. The web maps it to «این ماژول در طرح سازمان نیست. برای افزودنش درخواست ارتقا بدهید.» (`apiErrorMessageKey`, shown under the module list) (D: 2026-11-24).
-- Module list, switches and upgrade requests are on this page, through `lib/data/modules.ts`:
+- Module list, switches and upgrade requests are on this page, through `features/org/api/modules.ts`:
   - `GET /api/v1/modules`, returning each module's `state` (`enabled`, `available`, `not_in_plan`), the open `request` and `can_manage`.
   - `POST /api/v1/modules/{key}/enable|disable` and `POST /api/v1/modules/{key}/requests`.
   - Enable and disable need `settings.modules.manage`, which only the owner holds. The web reads the permission from the session.

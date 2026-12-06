@@ -73,20 +73,6 @@ export const RULES = [
     allow: {},
   },
   {
-    id: "data-no-react-or-kit",
-    why: "lib/data/ fetchers and mappers must not depend on React or the UI kit; hooks may use React, UI may not.",
-    applies: (file) => file.startsWith("lib/data/"),
-    forbids: (spec) =>
-      spec === "react" ||
-      spec.startsWith("react/") ||
-      spec === "react-dom" ||
-      spec === "@manovaspace/ui" ||
-      spec.startsWith("@manovaspace/ui/"),
-    allow: {
-      "lib/data/expenses.ts": 1,
-    },
-  },
-  {
     id: "feature-model-pure",
     why: "A feature's model/ files, *.fetchers.ts and api/keys.ts are plain TypeScript: no React, TanStack Query or UI kit, so they are unit-tested without rendering (plans/004 wave 3.2).",
     applies: (file) =>

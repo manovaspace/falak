@@ -2,12 +2,8 @@ import type {
   FinanceAccount,
   FinanceAccountInput,
   FinanceAccountPatch,
-} from "../../lib/data/finance-accounts";
-import type {
-  Provider,
-  ProviderInput,
-  ProviderPatch,
-} from "../../lib/data/providers";
+} from "./model/finance-accounts";
+import type { Provider, ProviderInput, ProviderPatch } from "./model/providers";
 
 /**
  * The fields of an account edit that differ from the saved account. Empty

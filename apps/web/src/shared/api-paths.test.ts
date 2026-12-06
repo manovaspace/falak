@@ -15,7 +15,7 @@ function listing(dir: string): string[] {
     .map((name) => path.join(dir, name));
 }
 
-/** Data modules: lib/data, shared, and every feature's api/ and model/. */
+/** Data modules: shared and every feature's api/ and model/. */
 function dataSourceFiles(): string[] {
   const featuresDir = path.join(srcDir, "features");
   const featureDirs = fs
@@ -25,11 +25,7 @@ function dataSourceFiles(): string[] {
       path.join(featuresDir, entry.name, "api"),
       path.join(featuresDir, entry.name, "model"),
     ]);
-  return [
-    path.join(srcDir, "lib", "data"),
-    path.join(srcDir, "shared"),
-    ...featureDirs,
-  ]
+  return [path.join(srcDir, "shared"), ...featureDirs]
     .flatMap(listing)
     .map((file) => path.relative(srcDir, file))
     .sort();

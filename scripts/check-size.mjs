@@ -27,11 +27,9 @@ export const EXEMPT = new Set([
 
 // Allowances for files over MAX_LINES: the exact current line count.
 export const ALLOW = {
-  "features/finance/expenses/ExpenseWizard.tsx": 1671,
-  "lib/data/expenses.ts": 1151,
+  "features/finance/expenses/ExpenseWizard.tsx": 1662,
   "components/auth/InvitePage.tsx": 1076,
   "features/finance/parties/PartyDetailSheet.tsx": 1032,
-  "lib/data/expense-categories.ts": 957,
   "lib/auth-client.ts": 849,
   "features/inventory/ActivityPage.tsx": 730,
   "features/org/settings/RolesPage.tsx": 728,
@@ -55,7 +53,6 @@ export const ALLOW = {
   "lib/expense-edit.ts": 428,
   "features/finance/MoneyAccountForm.tsx": 420,
   "features/finance/expenses/EntryAttachmentsSection.tsx": 416,
-  "lib/data/money-accounts.ts": 410,
 };
 
 function walk(dir, out = []) {
