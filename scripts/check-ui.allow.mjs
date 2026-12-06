@@ -598,9 +598,9 @@ export const KIT_LOOK_OVERRIDE = {
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
   "features/org/members/AccountAccessSheet.tsx": {
-    count: 14,
+    count: 7,
     reason:
-      "pre-ADR-078 look classes on kit components (h-11, rounded-lg, border-border, bg-card, …)",
+      "touch-target on 3 Buttons (kept until Wave 1.5 touch-target* retirement), revoke Button px-3 text-xs text-destructive (no compact touch size or outline-destructive variant), and SelectContent max-h-60 (no maxHeight prop on kit SelectContent)",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
   "features/org/members/ScopePicker.tsx": {
