@@ -160,7 +160,7 @@ Agents add an entry the same day the owner decides something; the open questions
 ### 2026-11-22 · Sign-in is a plain form; Google sign-in shown
 - **Decision:** Sign-in is a plain mobile-and-password form. The Google button is shown on the login and invitation pages; an email invitation is accepted with Google only when the address matches.
 - **Why:** Owner decision for the sign-in step until OAuth lands; Google is wired now.
-- **Where applied:** `apps/web/src/components/LoginPage.tsx`; `components/me/SignInMethods.tsx`; manovaspace/falak#352, manovaspace/falak#370.
+- **Where applied:** `apps/web/src/components/LoginPage.tsx`; `features/me/SignInMethods.tsx`; manovaspace/falak#352, manovaspace/falak#370.
 - **Source:** owner; manovaspace/falak#352, manovaspace/falak#370.
 
 ### 2026-11-22 · Invitations are the gate; an invited member needs a Falak role

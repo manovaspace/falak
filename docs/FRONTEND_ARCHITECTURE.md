@@ -31,7 +31,7 @@ apps/web/src/
 ├── app/                      Next.js App Router: routes, layouts, providers, globals.css,
 │                             tokens.css (generated), proxy.ts (tenant host lookup)
 ├── components/               Screens and flows, grouped by area (see below)
-├── features/                 Feature folders (wave 3.2): `org/` (members, settings, branding)
+├── features/                 Feature folders: `org/` (members, settings, branding), `me/` (account page)
 ├── shared/                   Cross-feature code (wave 3.1): format, format-date, numerals, errors, api client, query client, kit locale
 ├── lib/                      Logic: store, i18n, list state, tenant, branding
 │   ├── data/                 TanStack Query fetchers and mappers over the typed API client
@@ -63,7 +63,7 @@ Old paths (`/activity`, `/catalog`, `/reports`, `/team`, `/expenses`, `/settings
 ### Components
 
 Folders under `components/`: `auth`, `expenses`, `finance`, `inventory`, `loading`,
-`me`, `page` (`AppListPage`), `parties`, `people`, `wizards`. Org screens live in `features/org/` (wave 3.2).
+`page` (`AppListPage`), `parties`, `people`, `wizards`. Org and account screens live in `features/org/` and `features/me/`.
 
 Top-level files are the shell and screens that have not moved yet: `AppShell`, `ModuleNavbar`,
 `ModuleHomeGrid`, `Sheet`, `Dialog`, `Icon`, `ActivityPage`, `CatalogPage`, `ReportsPage`,
@@ -93,7 +93,7 @@ the tenant. The API still scopes every request by the `org` claim of the access 
 
 ---
 
-## 3. Target layout (wave 3, in progress: `features/org` moved in wave 3.2)
+## 3. Target layout (wave 3, in progress: `features/org` and `features/me` moved)
 
 ```text
 apps/web/src/
@@ -124,7 +124,7 @@ unless the change is a visual fix with before and after shots.
 | --- | --- | --- |
 | `lib/` does not import `components/` | `check:arch` (`lib-no-components`) | Enforced. 0 exceptions |
 | `lib/data/` does not import React or `@manovaspace/ui` | `check:arch` (`data-no-react-or-kit`) | Enforced. 7 files grandfathered |
-| Components do not import `@tanstack/react-query` | `check:arch` (`components-no-query-client`) | Enforced. 9 files grandfathered; they move to feature hooks in wave 3 |
+| Components (`components/**` and feature `.tsx` files) do not import `@tanstack/react-query`; a feature reads server state through a hook in a `.ts` file of that feature | `check:arch` (`components-no-query-client`) | Enforced. 8 files grandfathered; they move to feature hooks in wave 3 |
 | Files stay at or under 400 lines (tests, `lib/i18n.tsx` and `lib/tokens.generated.ts` exempt) | `check:size` | Enforced. 31 files grandfathered at their current length |
 | No hex colours, raw palette classes, arbitrary font sizes or arbitrary pixel values | `check:ui` | Enforced. Look overrides are allowlisted (wave 2) |
 | Inline `style` only for computed widths | `check:ui` (`inline-style`) | Enforced |
@@ -170,7 +170,7 @@ Known exceptions that are still in the code:
 
 ## 6. Not migrated yet
 
-- `shell/` and the feature folders other than `org` (wave 3.3 onward). `features/org/` holds the org screens since wave 3.2. `shared/` holds seven modules since wave 3.1.
+- `shell/` and the `people`, `inventory` and `finance` feature folders (wave 3.4). `features/org/` (wave 3.2) and `features/me/` (wave 3.3) are moved. `shared/` holds seven modules since wave 3.1.
 - Forms still use local state. `react-hook-form`, `zod` and `@hookform/resolvers` are installed as
   peer dependencies of the kit, and wave 4 moves forms onto them.
 - The three largest product files are over budget and are split in wave 4: `ExpenseWizard.tsx`

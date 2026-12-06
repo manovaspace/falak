@@ -15,7 +15,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@manovaspace/ui";
-import { useQuery } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
 import { useDialog } from "../../../components/Dialog";
 import { InlineLoadError } from "../../../components/InlineLoadError";
@@ -35,32 +34,9 @@ import {
   useIamAssignments,
   useSiteOptions,
 } from "../../../lib/data/iam";
-import { inventoryKeys } from "../../../lib/data/inventory";
 import { useI18n } from "../../../lib/i18n";
 import { memberDisplayName } from "../../../lib/members";
-import { opsApi } from "../../../shared/api";
-
-/**
- * The Falak role editor for one member: name, role grants and their scope.
- * Moved from the old Settings → Users screen; Members opens it from a row.
- */
-export type LocationOption = { id: string; name: Record<"fa" | "en", string> };
-
-/** Location names for the scope picker; the picker still works while it loads. */
-export function useLocationOptions(enabled: boolean) {
-  const query = useQuery({
-    queryKey: [...inventoryKeys.locations, "scope-options"],
-    queryFn: () => opsApi.listLocations({ page: 1, page_size: 100 }),
-    enabled,
-  });
-  const locations: LocationOption[] = (query.data?.items ?? []).map(
-    (location) => ({
-      id: location.id,
-      name: { fa: location.name_fa, en: location.name_en },
-    }),
-  );
-  return { locations, isPending: query.isPending, isError: query.isError };
-}
+import type { LocationOption } from "./location-options";
 
 function ScopePicker({
   value,
@@ -184,6 +160,10 @@ function ScopePicker({
   );
 }
 
+/**
+ * The Falak role editor for one member: name, role grants and their scope.
+ * Moved from the old Settings → Users screen; Members opens it from a row.
+ */
 export function AccountAccessSheet({
   account,
   roles,

@@ -223,7 +223,7 @@ describe("touch targets below the lg breakpoint", () => {
       timeline.includes("min-h-11 touch-target"),
       "ExpensePaymentsTimeline retry button must meet 44px touch target",
     );
-    const profile = read("components/ProfilePage.tsx");
+    const profile = read("features/me/ProfilePage.tsx");
     assert.ok(
       profile.includes("min-h-11 touch-target"),
       "Profile edit button must meet 44px touch target",

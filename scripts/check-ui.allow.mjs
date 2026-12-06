@@ -330,7 +330,7 @@ export const KIT_LOOK_OVERRIDE = {
       "pre-ADR-078 look classes on kit components (proportional-nums, tracking-tighter)",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
-  "components/ProfilePage.tsx": {
+  "features/me/ProfilePage.tsx": {
     count: 8,
     reason:
       "pre-ADR-078 look classes on kit components (h-auto, min-h-11, touch-target, whitespace-normal, …)",
@@ -480,13 +480,13 @@ export const KIT_LOOK_OVERRIDE = {
       "pre-ADR-078 look classes on kit components (hover:bg-transparent, py-3, px-4, falak-skeleton, …)",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
-  "components/me/AccountActions.tsx": {
+  "features/me/AccountActions.tsx": {
     count: 13,
     reason:
       "pre-ADR-078 look classes on kit components (min-h-11, text-destructive, rounded-2xl, border, …)",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
-  "components/me/SignInMethods.tsx": {
+  "features/me/SignInMethods.tsx": {
     count: 8,
     reason:
       "pre-ADR-078 look classes on kit components (h-11, min-h-11, font-bold)",

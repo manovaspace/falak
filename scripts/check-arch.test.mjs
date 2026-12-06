@@ -85,4 +85,16 @@ describe("runAll", () => {
       ["components-no-query-client"],
     );
   });
+
+  it("fails a feature component that imports TanStack Query, and passes a feature hook file", () => {
+    const q = 'import { useQuery } from "@tanstack/react-query";\n';
+    const dir = tree({
+      "features/me/Page.tsx": q,
+      "features/me/page-query.ts": q,
+    });
+    assert.deepEqual(
+      runAll(dir).failing.map((f) => `${f.rule}:${f.file}`),
+      ["components-no-query-client:features/me/Page.tsx"],
+    );
+  });
 });
