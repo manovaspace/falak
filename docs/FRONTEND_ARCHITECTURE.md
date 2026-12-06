@@ -34,7 +34,7 @@ apps/web/src/
 │                             alerts, and the access screens (pending, not a member, module unavailable)
 ├── components/               Shared UI used by more than one feature (see below)
 ├── features/                 Feature folders: `org/` (members, settings, branding), `me/` (account page), `people/` (staff, payroll, KPI), `inventory/` (home, items, locations, catalog, history, reports), `finance/` (expenses, parties, accounts, providers, payments); each keeps its server data in `api/` and `model/`
-├── shared/                   Cross-feature code: format, format-date, numerals, errors, api client, query client, query keys, prefetch, kit locale, saved notice
+├── shared/                   Cross-feature code: format, format-date, numerals, errors, api client, query client, query keys, prefetch, kit locale, saved notice, forms
 ├── lib/                      Logic: store types, i18n, list state, tenant, branding
 │   ├── list/                 List state and the ListResults error panel
 │   ├── branding/             Tenant palette, logo and document helpers
@@ -115,7 +115,7 @@ apps/web/src/
 │   ├── people/
 │   ├── inventory/
 │   └── finance/   expenses, categories, accounts, providers, payments, parties
-├── shared/        cross-feature code: format, numerals, errors, query client, api, locale
+├── shared/        cross-feature code: format, numerals, errors, query client, api, locale, forms
 └── lib/           pure logic with no React import (unchanged in role)
 ```
 
@@ -306,8 +306,8 @@ Live families. Reference counts include matches from dynamic class prefixes.
 ## 6. Not migrated yet
 
 - Wave 3.4 decides the API client (generated SDK bound to the authenticated instance, or the hand-written client with a contract test).
-- Forms still use local state. `react-hook-form`, `zod` and `@hookform/resolvers` are installed as
-  peer dependencies of the kit, and wave 4 moves forms onto them.
+- Forms: `features/me/PasswordSheet.tsx` uses the shared form layer (section 10). The other forms
+  still use local state. Move each one onto that layer.
 - Wave 4 split the two largest product files: `ExpenseWizard.tsx` (1,662 lines) is now a 360-line
   entry point with step components and `use-expense-wizard-*` hooks, and `InvitePage.tsx` (1,076)
   is a 251-line page over `components/auth/invite/`.
@@ -348,3 +348,36 @@ Pieces live in `components/loading/`: `LoadingSpinner`, `BootScreen`, `Skeletons
 - Verify every screen at 390 and 768 px before 1440 px, in RTL, with 44 px touch targets.
 
 Full UI rules and the definition of done for UI changes: [`docs/ui/rules.md`](ui/rules.md).
+
+---
+
+## 10. Form pattern
+
+Forms use `react-hook-form` with a `zod` schema. The code lives in two folders.
+
+- `shared/forms/` holds the logic: `useZodForm` and `applyServerErrors`. It has no UI. Import from
+  `shared/forms`.
+- `components/forms/` holds the kit-bound fields: `FormTextField`, `FormPasswordField`,
+  `FormRootError` and `useFormRootMessage`. Import from `components/forms`. The fields use the kit
+  `FormField` and `FormItem`. `FormPasswordField` renders `components/auth/PasswordField`.
+
+**Schemas** live in the feature `model/` folder, for example `features/me/model/password-form.ts`.
+A schema is a plain `.ts` file. It does not import React or the kit. Test it with unit tests.
+
+**Messages** are `MessageKey` values from `lib/i18n.tsx`. A schema never holds display text. The
+field components translate the key with `t()` when they render. Text that is not a key is shown as
+it is.
+
+**Submit** goes through `useZodForm(schema, options)`, which returns `{ form, submit }`. Validation
+runs on submit. After a failed submit, the first invalid field receives focus through
+`form.setFocus`. Then the optional `onInvalid` callback runs. Use it to set the form-level message.
+
+**Form-level messages** come from the `root` error. `FormRootError` renders it. Set
+`showError={false}` on the field components when the form shows one message for all fields.
+
+**Server errors** go through `applyServerErrors(form, error, options)`. It sets `root` from
+`errorCopyKey` in `shared/errors.ts`. It sets a field error only for a detail key that the caller
+maps. The English text from the API is never shown. The API does not send field-level details
+today, so no field maps yet.
+
+New forms use this layer. Do not keep form values or form errors in `useState`.
