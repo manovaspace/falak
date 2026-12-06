@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { InventoryBalance } from "@falak/core/api/generated";
-import { OpsApiError } from "../api";
+import { OpsApiError } from "../../shared/api";
 import {
   alertCounts,
   balanceQuantity,

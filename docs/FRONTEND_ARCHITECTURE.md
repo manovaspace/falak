@@ -31,7 +31,8 @@ apps/web/src/
 ├── app/                      Next.js App Router: routes, layouts, providers, globals.css,
 │                             tokens.css (generated), proxy.ts (tenant host lookup)
 ├── components/               Screens and flows, grouped by area (see below)
-├── lib/                      Logic: api, store, i18n, formats, list state, tenant, branding
+├── shared/                   Cross-feature code (wave 3.1): format, format-date, numerals, errors, api client, query client, kit locale
+├── lib/                      Logic: store, i18n, list state, tenant, branding
 │   ├── data/                 TanStack Query fetchers and mappers over the typed API client
 │   ├── list/                 List state and the ListResults error panel
 │   ├── branding/             Tenant palette, logo and document helpers
@@ -70,7 +71,7 @@ Top-level files are the shell and screens that have not moved yet: `AppShell`, `
 ### Data flow
 
 ```text
-route page ─▶ component ─▶ hook in lib/data ─▶ opsApi (lib/api.ts, OpsApiClient from @falak/core) ─▶ Go API
+route page ─▶ component ─▶ hook in lib/data ─▶ opsApi (shared/api.ts, OpsApiClient from @falak/core) ─▶ Go API
                                    │
                     store.ts builds the read model that useStore() returns
 ```
@@ -107,8 +108,8 @@ apps/web/src/
 └── lib/           pure logic with no React import (unchanged in role)
 ```
 
-Path aliases `@/features/*` and `@/shared/*` are added in `tsconfig.json`. Old paths keep re-export
-shims until the last importer moves; the check flags them as deprecated.
+Imports stay relative, the repo convention. The `@/*` alias in `tsconfig.json` already maps to `src/*`,
+so no alias is added. Modules move without re-export shims: every importer moves in the same pull request.
 
 Features move one at a time, smallest first: `org`, `me`, `people`, `inventory`, `finance`.
 Each move is its own pull request with zero `ui:gallery` differences at 390, 768 and 1440 px,
@@ -128,6 +129,7 @@ unless the change is a visual fix with before and after shots.
 | Inline `style` only for computed widths | `check:ui` (`inline-style`) | Enforced |
 | Raw `button`, `input`, `select`, `table`, `textarea` elements | `check:ui` (`raw-element`) | Enforced with issue links |
 | Components do not import the `@falak/core` API client directly | not yet | Target for wave 3. 28 component files import `@falak/core` today, mostly for domain helpers and types |
+| `shared/` does not import `components/` or `modules/` | `check:arch` (`shared-no-components`) | Enforced. 0 exceptions |
 | A feature does not import another feature's internals | not yet | Target for wave 3. `modules/boundary.test.ts` covers the module folders only |
 
 All allowlists are shrink-only. A file may keep its exact current count. More than that fails.
@@ -167,7 +169,7 @@ Known exceptions that are still in the code:
 
 ## 6. Not migrated yet
 
-- Feature folders, path aliases and the `shell/` and `shared/` folders (wave 3).
+- Feature folders and `shell/` (wave 3.2 onward). `shared/` holds seven modules since wave 3.1.
 - Forms still use local state. `react-hook-form`, `zod` and `@hookform/resolvers` are installed as
   peer dependencies of the kit, and wave 4 moves forms onto them.
 - The three largest product files are over budget and are split in wave 4: `ExpenseWizard.tsx`

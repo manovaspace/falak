@@ -4,7 +4,6 @@ import type { ListItemsData } from "@falak/core/api/generated";
 import { Button, EmptyState, EntityPagination } from "@manovaspace/ui";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { opsApi } from "../lib/api";
 import { inventoryKeys } from "../lib/data/inventory";
 import { useItemBalancesPage } from "../lib/data/inventory-detail";
 import {
@@ -15,7 +14,6 @@ import {
 } from "../lib/data/inventory-lookups";
 import { useLedgerPage } from "../lib/data/ledger";
 import { itemToUi } from "../lib/data/mappers";
-import { apiErrorMessageKey } from "../lib/errors";
 import { type Locale, useI18n } from "../lib/i18n";
 import type { PageSize } from "../lib/list";
 import { localizedName } from "../lib/localized-name";
@@ -26,6 +24,8 @@ import type {
   NamedEntity,
   Store,
 } from "../lib/store";
+import { opsApi } from "../shared/api";
+import { apiErrorMessageKey } from "../shared/errors";
 import { useDialog } from "./Dialog";
 import { InlineLoadError } from "./InlineLoadError";
 import { ItemAvatar } from "./ItemAvatar";

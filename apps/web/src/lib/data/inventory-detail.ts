@@ -2,7 +2,7 @@
 
 import type { InventoryBalance } from "@falak/core/api/generated";
 import { useQuery } from "@tanstack/react-query";
-import { opsApi } from "../api";
+import { opsApi } from "../../shared/api";
 import type { PageSize } from "../list";
 import type { Item, NamedEntity, StockStatus } from "../store";
 import { LOOKUP_PAGE_SIZE } from "./inventory-lookups";

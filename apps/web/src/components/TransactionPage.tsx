@@ -7,12 +7,12 @@ import {
   transactionNameRefs,
 } from "../lib/data/activity-lookups";
 import { type NameLookup, useNames } from "../lib/data/inventory-lookups";
-import { formatNumber } from "../lib/format";
-import { formatDateTime } from "../lib/format-date";
 import { type Locale, useI18n } from "../lib/i18n";
 import { localizedName } from "../lib/localized-name";
 import { actionMeta } from "../lib/operations";
 import type { Store, Transaction } from "../lib/store";
+import { formatNumber } from "../shared/format";
+import { formatDateTime } from "../shared/format-date";
 import Icon from "./Icon";
 import { IconButton, PageTitle, ToneBadge } from "./ui";
 import { ItemAvatar } from "./wizards";

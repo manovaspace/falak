@@ -1,5 +1,5 @@
 import { apiErrorCode } from "@falak/core";
-import { opsApi } from "./api";
+import { opsApi } from "../shared/api";
 import { cleanAddress } from "./clean-address";
 import type { MessageKey } from "./i18n";
 

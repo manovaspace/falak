@@ -31,7 +31,6 @@ import { useTenantDocumentIdentity } from "../lib/branding/use-tenant-document";
 import { useBrandingImages } from "../lib/data/branding";
 import { useStockAlerts } from "../lib/data/inventory-lookups";
 import { hasDisplayName } from "../lib/display-name";
-import { formatNumber } from "../lib/format";
 import { useI18n } from "../lib/i18n";
 import { allModulesSet } from "../lib/modules";
 import { breadcrumbsFor, locatePage, pageLabelKey } from "../lib/navigation";
@@ -45,6 +44,7 @@ import {
   type User,
 } from "../lib/store";
 import { useOnline } from "../lib/use-online";
+import { formatNumber } from "../shared/format";
 import AlertsSheet from "./AlertsSheet";
 import AppDrawer from "./AppDrawer";
 import Icon from "./Icon";

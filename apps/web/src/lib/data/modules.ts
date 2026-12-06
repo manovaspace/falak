@@ -7,7 +7,7 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
-import { opsApi } from "../api";
+import { opsApi } from "../../shared/api";
 import { refresh } from "../auth-client";
 
 export type { ModuleEntry, ModuleLauncher };

@@ -17,7 +17,6 @@ import { useEffect, useState } from "react";
 import { usePermissions } from "../../lib/auth";
 import { useCurrentAccountDetail } from "../../lib/data/current-accounts";
 import { usePartyDetail } from "../../lib/data/parties";
-import { formatDateTime } from "../../lib/format-date";
 import { useI18n } from "../../lib/i18n";
 import {
   canReadParties,
@@ -25,6 +24,7 @@ import {
   currentAccountDirectionLabelKey,
   currentAccountMovementKindLabelKey,
 } from "../../lib/party-rules";
+import { formatDateTime } from "../../shared/format-date";
 import { InlineLoadError } from "../InlineLoadError";
 import { MIN_SKELETON_MS } from "../loading/min-skeleton";
 import { OptionalWheelDatePicker } from "../OptionalWheelDatePicker";

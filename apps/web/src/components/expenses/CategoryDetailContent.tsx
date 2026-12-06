@@ -4,7 +4,6 @@ import { EntityPagination, RowList } from "@manovaspace/ui";
 import { useQuery } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { opsApi } from "../../lib/api";
 import {
   CORE_FIELD_TOGGLE_KEYS,
   type ExpenseCategory,
@@ -16,6 +15,7 @@ import {
   toExpenseSortKey,
 } from "../../lib/data/expenses";
 import { useI18n } from "../../lib/i18n";
+import { opsApi } from "../../shared/api";
 import { PartyFact } from "../finance/PartyFact";
 import { PartyStatusToggle } from "../finance/PartyStatusToggle";
 import { InlineLoadError } from "../InlineLoadError";

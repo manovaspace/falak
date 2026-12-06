@@ -1,4 +1,4 @@
-import type { Locale } from "./i18n";
+import type { Locale } from "../lib/i18n";
 
 /** The business time zone; every displayed date is cut in this zone. */
 export const BUSINESS_TIME_ZONE = "Asia/Tehran";

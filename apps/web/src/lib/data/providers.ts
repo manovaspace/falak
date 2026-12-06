@@ -10,8 +10,8 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
-import { opsApi } from "../api";
-import { toLatinNumerals } from "../numerals";
+import { opsApi } from "../../shared/api";
+import { toLatinNumerals } from "../../shared/numerals";
 import { type PartySummary, partySummaryToUi } from "./mappers";
 
 /** Provider (who the expense was paid to) in the UI shape. */

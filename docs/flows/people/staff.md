@@ -35,7 +35,7 @@ I keep the list of employees, their pay settings and their job level, so payroll
 - **Save conflict:** a 409 from the server reloads the document and shows the conflict alert. Re-enter the change after reload.
 - **No permission:** user without both `people.manage` and `people.payroll.read` sees «فقط مدیر.» (Managers only.) on `/people` and «به این بخش دسترسی ندارید» (You do not have access to this section) on the staff routes.
 - **Module off:** «این بخش برای سازمان شما فعال نیست» (This section is not enabled for your organisation).
-- **Read-only subscription:** writes are refused. The subscription banner shows and the save fails with the subscription copy from `apps/web/src/lib/errors.ts`.
+- **Read-only subscription:** writes are refused. The subscription banner shows and the save fails with the subscription copy from `apps/web/src/shared/errors.ts`.
 
 ## Rules
 - The staff document is one versioned JSON object at `GET /api/v1/people/state` and `PUT /api/v1/people/state`, guarded by `people.manage` and `people.payroll.read`, because the document holds every employee's pay (`apps/api/internal/modules/people/handler.go`).

@@ -3,9 +3,9 @@
 import { Badge, Button, cn, Row, RowList } from "@manovaspace/ui";
 import { displayName } from "../lib/display-name";
 import { paymentMethodLabelKeys } from "../lib/expense-payments";
-import { formatDateTime } from "../lib/format-date";
 import { useI18n } from "../lib/i18n";
 import type { Expense, ExpensePayment } from "../lib/store";
+import { formatDateTime } from "../shared/format-date";
 import { PriceValue } from "./PriceValue";
 
 export type ExpensePaymentsTimelineProps = {

@@ -3,7 +3,6 @@
 import { Button, Field, FieldMessage } from "@manovaspace/ui";
 import { Textarea } from "@manovaspace/ui/experimental";
 import { useCallback, useReducer, useRef, useState } from "react";
-import { apiErrorKind } from "../lib/errors";
 import { formatExpenseDate } from "../lib/expense-payments";
 import { useI18n } from "../lib/i18n";
 import type { ExpensePayment } from "../lib/store";
@@ -14,6 +13,7 @@ import {
   type SubmitEvent,
   type SubmitPhase,
 } from "../lib/submit-phase";
+import { apiErrorKind } from "../shared/errors";
 import { LoadingSpinner } from "./loading/LoadingSpinner";
 import { PriceValue } from "./PriceValue";
 import ResponsiveSheet from "./Sheet";

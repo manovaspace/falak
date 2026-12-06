@@ -24,12 +24,10 @@ import {
   useSpreadFinancePayment,
   useVoidFinancePayment,
 } from "../../lib/data/payments";
-import { apiErrorMessageKey } from "../../lib/errors";
 import {
   formatExpenseDate,
   paymentMethodLabelKeys,
 } from "../../lib/expense-payments";
-import { formatDateTime } from "../../lib/format-date";
 import { useI18n } from "../../lib/i18n";
 import {
   applySpreadProposal,
@@ -40,6 +38,8 @@ import {
   sumAllocatedToman,
   validateAllocatePrepaymentInput,
 } from "../../lib/payment-rules";
+import { apiErrorMessageKey } from "../../shared/errors";
+import { formatDateTime } from "../../shared/format-date";
 import Icon from "../Icon";
 import { InlineLoadError } from "../InlineLoadError";
 import { PriceValue } from "../PriceValue";

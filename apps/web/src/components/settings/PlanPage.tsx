@@ -11,9 +11,9 @@ import {
   type PlanMeter,
   usePlanStatus,
 } from "../../lib/data/plan";
-import { formatNumber } from "../../lib/format";
 import { type MessageKey, useI18n } from "../../lib/i18n";
 import { planName } from "../../lib/plan";
+import { formatNumber } from "../../shared/format";
 import { InlineLoadError } from "../InlineLoadError";
 import { ModulesSection } from "./ModulesSection";
 

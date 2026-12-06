@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { afterEach, describe, it } from "node:test";
-import { opsApi } from "./api";
+import { opsApi } from "../shared/api";
 import { loadAuthOptions, resetAuthOptionsForTests } from "./auth-options";
 
 const original = opsApi.getAuthOptions;

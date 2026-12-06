@@ -1,8 +1,8 @@
 "use client";
 
-import { apiErrorMessageKey } from "../../lib/errors";
 import { useI18n } from "../../lib/i18n";
 import type { CatalogActions, Store } from "../../lib/store";
+import { apiErrorMessageKey } from "../../shared/errors";
 import CatalogEntryDialog from "../CatalogEntryDialog";
 import { useDialog } from "../Dialog";
 

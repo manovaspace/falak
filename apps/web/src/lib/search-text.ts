@@ -1,4 +1,4 @@
-import { toLatinNumerals } from "./numerals";
+import { toLatinNumerals } from "../shared/numerals";
 
 // Mirrors the SQL search_norm() normalisation used by server-side search so a
 // query typed on the client finds the same rows it would on the API. It maps

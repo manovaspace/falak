@@ -11,7 +11,7 @@ function read(relativePath: string) {
 
 describe("KitLocaleBridge", () => {
   it("is exported from kit-locale.tsx", () => {
-    const source = read("lib/kit-locale.tsx");
+    const source = read("shared/kit-locale.tsx");
     assert.match(source, /export function KitLocaleBridge\b/);
   });
 

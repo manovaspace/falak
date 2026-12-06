@@ -31,6 +31,17 @@ export const RULES = [
     allow: {},
   },
   {
+    id: "shared-no-components",
+    why: "shared/ is cross-feature code below the screens; it must not depend on components/ or modules/ (plans/004 wave 3).",
+    applies: (file) => file.startsWith("shared/"),
+    forbids: (_spec, target) =>
+      target !== null &&
+      (target.startsWith("components/") ||
+        target === "components" ||
+        target.startsWith("modules/")),
+    allow: {},
+  },
+  {
     id: "data-no-react-or-kit",
     why: "lib/data/ fetchers and mappers must not depend on React or the UI kit; hooks may use React, UI may not.",
     applies: (file) => file.startsWith("lib/data/"),

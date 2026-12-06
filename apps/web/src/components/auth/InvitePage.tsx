@@ -56,10 +56,10 @@ import {
   tokenFromFragment,
   tokenFromInput,
 } from "../../lib/invite-acceptance";
-import { KitLocaleBridge } from "../../lib/kit-locale";
 import { normalizeAccountIdentifier } from "../../lib/login-method";
 import { toE164IranMobile } from "../../lib/phone";
 import { useHostTenant } from "../../lib/tenant/use-host-tenant";
+import { KitLocaleBridge } from "../../shared/kit-locale";
 import Icon from "../Icon";
 import { BootScreen } from "../loading/BootScreen";
 import { LoadingSpinner } from "../loading/LoadingSpinner";

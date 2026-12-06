@@ -3,7 +3,7 @@
 import type { ItemStatus } from "@falak/core/api/generated";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
-import { opsApi } from "../api";
+import { opsApi } from "../../shared/api";
 import {
   defaultInventoryListState,
   type InventoryItemsQuery,

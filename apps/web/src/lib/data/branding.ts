@@ -9,7 +9,7 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import { useEffect, useLayoutEffect, useState } from "react";
-import { OpsApiError, opsApi } from "../api";
+import { OpsApiError, opsApi } from "../../shared/api";
 import { useAuthState } from "../auth";
 import { authenticatedRequest, setSessionBranding } from "../auth-client";
 import {

@@ -8,7 +8,7 @@ import type {
   SpreadPaymentInput,
 } from "@falak/core/api/generated";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { opsApi } from "../api";
+import { opsApi } from "../../shared/api";
 import { usePermissions } from "../auth";
 import { canReadPayments } from "../payment-rules";
 import { expenseKeys } from "./expenses";

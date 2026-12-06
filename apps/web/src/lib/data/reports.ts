@@ -5,7 +5,7 @@ import type {
   MovementSummaryBucket,
 } from "@falak/core/api/generated";
 import { useQuery } from "@tanstack/react-query";
-import { opsApi } from "../api";
+import { opsApi } from "../../shared/api";
 import type { ActionCounts, Period } from "../period";
 import type { ActionType } from "../store";
 import { inventoryKeys } from "./inventory";

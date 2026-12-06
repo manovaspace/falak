@@ -18,13 +18,13 @@ import {
   takeGoogleReturnError,
 } from "../../../lib/google-sign-in";
 import { I18nProvider, type MessageKey, useI18n } from "../../../lib/i18n";
-import { KitLocaleBridge } from "../../../lib/kit-locale";
 import {
   type LoginMethod,
   normalizeAccountIdentifier,
 } from "../../../lib/login-method";
 import { toE164IranMobile } from "../../../lib/phone";
 import { useHostTenant } from "../../../lib/tenant/use-host-tenant";
+import { KitLocaleBridge } from "../../../shared/kit-locale";
 
 async function handleLogin(
   method: LoginMethod,

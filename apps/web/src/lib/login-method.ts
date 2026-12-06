@@ -1,4 +1,4 @@
-import { toLatinNumerals } from "./numerals";
+import { toLatinNumerals } from "../shared/numerals";
 import { toE164IranMobile } from "./phone";
 
 /** The two identifier methods on the sign-in page. */

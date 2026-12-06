@@ -2,11 +2,11 @@
 
 import { Row } from "@manovaspace/ui";
 import Link from "next/link";
-import { formatNumber } from "../../lib/format";
 import { useI18n } from "../../lib/i18n";
 import { formatInventoryDate, localized } from "../../lib/inventory-view";
 import { actionMeta, transactionHref } from "../../lib/operations";
 import type { Item, ItemMovement, NamedEntity } from "../../lib/store";
+import { formatNumber } from "../../shared/format";
 import Icon from "../Icon";
 
 export function ItemMovementRow({

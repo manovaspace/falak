@@ -38,7 +38,6 @@ import {
   useReplacePartyPaymentDetail,
   useUpdateParty,
 } from "../../lib/data/parties";
-import { formatDateTime } from "../../lib/format-date";
 import { type MessageKey, useI18n } from "../../lib/i18n";
 import { invitableTiers, memberDisplayName } from "../../lib/members";
 import {
@@ -56,6 +55,7 @@ import {
   validatePartyPaymentDetailInput,
   validatePartyRoleWindow,
 } from "../../lib/party-rules";
+import { formatDateTime } from "../../shared/format-date";
 import { PartyFact } from "../finance/PartyFact";
 import { PartyFactsSkeleton } from "../finance/PartyFactsSkeleton";
 import { PartyStatusToggle } from "../finance/PartyStatusToggle";

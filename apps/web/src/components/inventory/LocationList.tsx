@@ -9,7 +9,6 @@ import {
   TableRow,
 } from "@manovaspace/ui";
 import { countLabel } from "../../lib/count-label";
-import { formatNumber } from "../../lib/format";
 import { useI18n } from "../../lib/i18n";
 import type {
   InventoryListState,
@@ -23,6 +22,7 @@ import {
   type PageSize,
 } from "../../lib/list";
 import type { NamedEntity } from "../../lib/store";
+import { formatNumber } from "../../shared/format";
 import AdaptiveEntityTable from "../AdaptiveEntityTable";
 import Icon from "../Icon";
 import { InlineLoadError } from "../InlineLoadError";

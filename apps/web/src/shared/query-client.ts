@@ -1,5 +1,5 @@
 import { QueryClient } from "@tanstack/react-query";
-import { OpsApiError } from "../api";
+import { OpsApiError } from "./api";
 
 /** Shared client so sign-out can drop every cached inventory payload. */
 export const queryClient = new QueryClient({

@@ -2,7 +2,7 @@
 
 import type { PlanMeter, PlanStatus } from "@falak/core/api/generated";
 import { useQuery } from "@tanstack/react-query";
-import { opsApi } from "../api";
+import { opsApi } from "../../shared/api";
 import type { Locale } from "../i18n";
 
 export type { PlanMeter, PlanStatus };

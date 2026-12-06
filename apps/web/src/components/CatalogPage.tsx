@@ -19,7 +19,6 @@ import {
   useInventoryLocationsPage,
 } from "../lib/data/inventory";
 import { useCategories } from "../lib/data/inventory-lookups";
-import { apiErrorMessageKey } from "../lib/errors";
 import { type Locale, useI18n } from "../lib/i18n";
 import type { InventoryListState } from "../lib/inventory-list";
 import { singleField } from "../lib/list/filter-fields";
@@ -35,6 +34,7 @@ import type {
   Store,
 } from "../lib/store";
 import { useDebouncedValue } from "../lib/use-debounced-value";
+import { apiErrorMessageKey } from "../shared/errors";
 import AdaptiveEntityTable from "./AdaptiveEntityTable";
 import CatalogDetailPanel from "./CatalogDetailPanel";
 import CatalogEntryDialog, { catalogTitleKeys } from "./CatalogEntryDialog";

@@ -7,8 +7,8 @@ import {
   formatExpenseDueDate,
   paymentMethodLabelKeys,
 } from "../../lib/expense-payments";
-import { formatDateTime } from "../../lib/format-date";
 import type { Locale, MessageKey } from "../../lib/i18n";
+import { formatDateTime } from "../../shared/format-date";
 
 /** Translator for the message catalog; tests pass an identity function. */
 export type Translate = (key: MessageKey) => string;

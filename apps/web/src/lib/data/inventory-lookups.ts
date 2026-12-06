@@ -7,7 +7,7 @@ import type {
   MovementOperator,
 } from "@falak/core/api/generated";
 import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
-import { OpsApiError, opsApi } from "../api";
+import { OpsApiError, opsApi } from "../../shared/api";
 import type { Item, NamedEntity, User } from "../store";
 import { categoryToUi, itemToUi, locationToUi, operatorsToUi } from "./mappers";
 

@@ -31,7 +31,7 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
-import { opsApi } from "../api";
+import { opsApi } from "../../shared/api";
 import { usePermissions } from "../auth";
 import { canReadEntries } from "../entry-rules";
 import {
