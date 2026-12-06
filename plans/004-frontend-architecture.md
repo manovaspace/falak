@@ -93,13 +93,13 @@ Smaller (8,564 lines) and cleaner, but it repeats the web app's patterns: its ow
 
 | Metric | Now | Target |
 |---|---|---|
-| `kit-look-override` allowances | 909 → 747 | 0 (only kit-gap entries with an open design-system issue) |
+| `kit-look-override` allowances | 909 → 700 | 0 (only kit-gap entries with an open design-system issue) |
 | `raw-element` allowances | 19 | ≤ 5, each with a kit issue |
 | `globals.css` lines / global classes | 2,380 / 172 → 1,577 / 111 | < 150 / 0 |
 | Files over 400 lines (non-test, non-generated) | 20+ → 0 | 0 (i18n catalogs exempt) |
 | Components calling `useQuery` directly | 10 → 0 | 0 |
-| `useForm` forms | 0 → 15 | every form with more than two fields |
-| Source-reading test files | 92 → 83 | 0 |
+| `useForm` forms | 0 → 17 | every form with more than two fields |
+| Source-reading test files | 92 → 74 | 0 |
 | `lib → components` imports | 2 → 0 | 0, enforced by `check:arch` |
 
 ## Waves
@@ -253,9 +253,9 @@ This section is the work queue for the next agent. Do the slices in this order. 
 
 ### Next, in order
 
-4. **4.1c forms (one issue each):** `MovementWizard`, `AdjustWizard`. (`CatalogEntryDialog`, `StaffPage`/`EmployeeProfileSection`, `ExpensePartyForms`, `FinanceTipsPage`, `ExpenseEditView`, invite forms, login form, and `ExpenseWizard` are done in #964, #966, #968, #970, #972, #984, #985, #986.) Use the #955 brief as the template. Reference forms: `features/finance/parties/PartyForm.tsx`, `features/finance/MoneyAccountForm.tsx`, `features/me/PasswordSheet.tsx`.
-5. **6.2 source-reading tests (one folder per issue):** 83 test files call `readFileSync`. Use the #956 brief as the template. Suggested order: `components/` (batch 1 of 3 done in #983; 2 more batches), `features/inventory`, `features/finance`, `features/org`, `features/people`, `features/me`, `app/`. When a test that pins a class in `UNUSED_ALLOW` (`scripts/css-usage.mjs`) goes, delete that class from `globals.css` and its `UNUSED_ALLOW` entry in the same PR.
-6. **2.3 look-override burn-down (one file per issue, worst first):** `components/loading/Skeletons.tsx` (49), `features/org/settings/RolesPage.tsx` (47), `features/org/settings/AuditPage.tsx` (42), `features/inventory/ItemList.tsx` (39), `features/inventory/LocationList.tsx` (30), `shell/AppShell.tsx` (30), `components/ListToolbar.tsx` (28). (`features/inventory/ActivityPage.tsx` 66 → 2 done in #981.) Run `node scripts/classify-look-overrides.mjs` for the current list. The fix for each category is in `docs/ui/kit-look-overrides.md`. A slice that changes the look attaches before and after gallery shots.
+4. **4.1c forms (done):** `CatalogEntryDialog`, `StaffPage`/`EmployeeProfileSection`, `ExpensePartyForms`, `FinanceTipsPage`, `ExpenseEditView`, invite forms, login form, `ExpenseWizard`, `MovementWizard`, and `AdjustWizard` are done (#964, #966, #968, #970, #972, #984, #985, #986, #994, #995). Wave 4 (#881) is complete.
+5. **6.2 source-reading tests (one folder per issue):** 74 test files call `readFileSync`. Use the #956 brief as the template. Suggested order: `features/inventory`, `features/finance`, `features/org`, `features/people`, `features/me`, `app/` (`components/` batches 1–3 done in #983, #996, #997). When a test that pins a class in `UNUSED_ALLOW` (`scripts/css-usage.mjs`) goes, delete that class from `globals.css` and its `UNUSED_ALLOW` entry in the same PR.
+6. **2.3 look-override burn-down (one file per issue, worst first):** `features/org/settings/RolesPage.tsx` (47), `features/org/settings/AuditPage.tsx` (42), `features/inventory/ItemList.tsx` (39), `features/inventory/LocationList.tsx` (30), `shell/AppShell.tsx` (30), `components/ListToolbar.tsx` (28). (`features/inventory/ActivityPage.tsx` 66 → 2 done in #981; `components/loading/Skeletons.tsx` 49 → 2 done in #993.) Run `node scripts/classify-look-overrides.mjs` for the current list. The fix for each category is in `docs/ui/kit-look-overrides.md`. A slice that changes the look attaches before and after gallery shots.
 7. **1.5 live CSS families (one family group per issue):** run `node scripts/css-usage.mjs` for the live classes. Follow the `ToneIcon` pattern (#953): a typed component on `@theme` tokens, or Tailwind layout utilities. Suggested groups: `section-block` and `section-heading`; `report-card`; `management-list` and `management-row`; `review-*` and `split-card`; `swatch` and `swatch-row`; `item-avatar--*`; `touch-target*`; `page`, `page-back` and `page-title` last, because `.page` has 234 references.
 8. **2.4 arbitrary values** (`[--page-gutter:0px]`, `[--ui-row-gutter:…]`, `[&>button…]`) and **2.5 thin wrappers** (`components/ui.tsx`, `components/Sheet.tsx`). Most of these need kit work from wave 5 first. Open a `manovaspace/design-system` issue for each kit gap.
 9. **6.3 stories:** a story per screen state (loading, empty, error, blocked). Many current screen stories render only the not-allowed state. Seed permissions and query data in the stories.
