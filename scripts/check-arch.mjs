@@ -17,9 +17,15 @@ const SCANNED_EXT = new Set([".ts", ".tsx"]);
 const IMPORT_RE =
   /(?:^|[\s;])(?:import|export)\s[^"'`;]*?from\s*["']([^"']+)["']|(?:^|[\s;])import\s*["']([^"']+)["']|import\(\s*["']([^"']+)["']\s*\)/gm;
 
+// The feature folder a path belongs to ("features/org/x.ts" -> "org"), or null.
+export function featureOf(file) {
+  const m = /^features\/([^/]+)(?:\/|$)/.exec(file ?? "");
+  return m ? m[1] : null;
+}
+
 // Rule: id, the source area it applies to, what it forbids, and the reason.
-// `from` and `to` are functions of the import specifier and resolved target
-// (relative to apps/web/src, forward slashes).
+// `forbids` receives the import specifier, the resolved target (relative to
+// apps/web/src, forward slashes, or null for a package) and the importing file.
 export const RULES = [
   {
     id: "lib-no-components",
@@ -39,6 +45,31 @@ export const RULES = [
       (target.startsWith("components/") ||
         target === "components" ||
         target.startsWith("modules/")),
+    allow: {},
+  },
+  {
+    id: "lower-layers-no-features",
+    why: "lib/, shared/ and modules/ sit below the feature screens; they must not depend on features/ (plans/004 wave 3).",
+    applies: (file) =>
+      file.startsWith("lib/") ||
+      file.startsWith("shared/") ||
+      file.startsWith("modules/"),
+    forbids: (_spec, target) => featureOf(target) !== null,
+    allow: {},
+  },
+  {
+    id: "feature-public-api",
+    why: "components/ and other features import a feature only through features/<name>/index.ts. Route files in app/ may render a feature screen directly; lib/, shared/ and modules/ may not import features at all (plans/004 wave 3).",
+    applies: (file) =>
+      file.startsWith("components/") || file.startsWith("features/"),
+    forbids: (_spec, target, file) => {
+      const feature = featureOf(target);
+      if (feature === null || feature === featureOf(file)) return false;
+      return (
+        target !== `features/${feature}` &&
+        target !== `features/${feature}/index`
+      );
+    },
     allow: {},
   },
   {
@@ -114,7 +145,7 @@ export function countViolations(rule, file, text) {
   const hits = [];
   for (const spec of importsOf(text)) {
     const target = resolveTarget(file, spec);
-    if (rule.forbids(spec, target)) hits.push(spec);
+    if (rule.forbids(spec, target, file)) hits.push(spec);
   }
   return hits;
 }

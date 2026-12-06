@@ -32,7 +32,7 @@ apps/web/src/
 │                             tokens.css (generated), proxy.ts (tenant host lookup)
 ├── components/               Screens and flows, grouped by area (see below)
 ├── features/                 Feature folders: `org/` (members, settings, branding), `me/` (account page), `people/` (staff, payroll, KPI)
-├── shared/                   Cross-feature code (wave 3.1): format, format-date, numerals, errors, api client, query client, kit locale
+├── shared/                   Cross-feature code (wave 3.1): format, format-date, numerals, errors, api client, query client, kit locale, saved notice
 ├── lib/                      Logic: store, i18n, list state, tenant, branding
 │   ├── data/                 TanStack Query fetchers and mappers over the typed API client
 │   ├── list/                 List state and the ListResults error panel
@@ -131,7 +131,8 @@ unless the change is a visual fix with before and after shots.
 | Raw `button`, `input`, `select`, `table`, `textarea` elements | `check:ui` (`raw-element`) | Enforced with issue links |
 | Components do not import the `@falak/core` API client directly | not yet | Target for wave 3. 28 component files import `@falak/core` today, mostly for domain helpers and types |
 | `shared/` does not import `components/` or `modules/` | `check:arch` (`shared-no-components`) | Enforced. 0 exceptions |
-| A feature does not import another feature's internals | not yet | Target for wave 3. `modules/boundary.test.ts` covers the module folders only |
+| `lib/`, `shared/` and `modules/` do not import `features/` | `check:arch` (`lower-layers-no-features`) | Enforced. 0 exceptions |
+| `components/` and other features import a feature only through `features/<name>/index.ts`; `app/` routes may render a feature screen directly | `check:arch` (`feature-public-api`) | Enforced. 0 exceptions |
 
 All allowlists are shrink-only. A file may keep its exact current count. More than that fails.
 Fewer than that fails as stale until the entry is lowered or removed, so each pull request that
@@ -170,7 +171,7 @@ Known exceptions that are still in the code:
 
 ## 6. Not migrated yet
 
-- `shell/` and the `inventory` and `finance` feature folders (wave 3.4). `features/org/` (3.2), `features/me/` (3.3) and `features/people/` (3.4) are moved. `shared/` holds seven modules since wave 3.1.
+- `shell/` and the `inventory` and `finance` feature folders (wave 3.4). The `org`, `me` and `people` screens are moved (wave 3.2); their data hooks still live in `lib/data/`. `shared/` holds eight modules.
 - Forms still use local state. `react-hook-form`, `zod` and `@hookform/resolvers` are installed as
   peer dependencies of the kit, and wave 4 moves forms onto them.
 - The three largest product files are over budget and are split in wave 4: `ExpenseWizard.tsx`

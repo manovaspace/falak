@@ -15,13 +15,13 @@ status: current
 Each month I score every employee against the job categories, and see what each person is paid for that month.
 
 ## Entry points
-- `/people` home: module grid from the `people` manifest (`apps/web/src/app/(ops)/people/page.tsx`). Tiles «نمای کلی» (Overview, hidden), «کارکنان» (Staff), «حقوق» (Payroll), «ارزیابی» (KPI).
+- `/people` home: module grid from the `people` manifest (`apps/web/src/features/people/PeopleHomePage.tsx`). Tiles «نمای کلی» (Overview, hidden), «کارکنان» (Staff), «حقوق» (Payroll), «ارزیابی» (KPI).
 - Tile «حقوق» (Payroll) opens `/people/payroll`.
 - Tile «ارزیابی» (KPI) opens `/people/kpi`.
 - Linked account on an employee record shows pay and access together (see the staff spec).
 
 ## Steps
-1. Open `/people/kpi`. Pick the month (picker inferred; not read in code). The period is stored as `YYYY-MM` in UTC (`apps/web/src/components/people/people-provider.tsx`).
+1. Open `/people/kpi`. Pick the month (picker inferred; not read in code). The period is stored as `YYYY-MM` in UTC (`apps/web/src/features/people/people-provider.tsx`).
 2. For each employee, score each metric in each category. Allowed values: 0, 0.5 or 1 (`packages/people/src/domain/payroll.ts`, `normalizeScore`).
 3. The score saves to the people document through the provider (`setScore`, `evaluationFor`).
 4. Open `/people/payroll` for the same month. Each employee shows base wage, allowances, KPI bonus, deductions and net pay (`calculatePay`).
@@ -34,7 +34,7 @@ Each month I score every employee against the job categories, and see what each 
 - **Inactive employee:** pay is zero and status is inactive (`payroll.ts`). Row display inferred.
 - **Negative net pay:** the negative amount is kept and flagged `negative_net_pay` (`payroll.ts`). Save is not blocked (inferred).
 - **Input error:** an evaluation that does not match the category shape raises `PayrollInputError` (`packages/people/src/domain/payroll.ts`). Page copy for this error not verified (inferred).
-- **Load or save error:** `PeopleSyncNotice` alert (`apps/web/src/components/people/PeopleSyncNotice.tsx`).
+- **Load or save error:** `PeopleSyncNotice` alert (`apps/web/src/features/people/PeopleSyncNotice.tsx`).
 - **Save conflict:** 409 reloads the document and shows the conflict alert.
 - **No permission:** user without `people.manage` sees «فقط مدیر.» (Managers only.) on `/people`, and «به این بخش دسترسی ندارید» (You do not have access to this section) on the sub-routes.
 - **Module off:** «این بخش برای سازمان شما فعال نیست» (This section is not enabled for your organisation).

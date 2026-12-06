@@ -3,7 +3,6 @@
 import { Badge, Button, EmptyState } from "@manovaspace/ui";
 import { useRouter } from "next/navigation";
 import { type ReactNode, useState } from "react";
-import { useSavedNotice } from "../../features/people/saved-notice";
 import { usePermissions } from "../../lib/auth";
 import {
   type CategoryFormValues,
@@ -17,6 +16,7 @@ import {
 } from "../../lib/data/expense-categories";
 import { useI18n } from "../../lib/i18n";
 import { useShellTitle } from "../../lib/shell-title";
+import { useSavedNotice } from "../../shared/saved-notice";
 import Icon from "../Icon";
 import { InlineLoadError } from "../InlineLoadError";
 import { IconButton } from "../ui";

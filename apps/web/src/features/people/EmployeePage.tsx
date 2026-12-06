@@ -19,9 +19,9 @@ import Icon from "../../components/Icon";
 import { shouldAdoptEmployee } from "../../lib/employee-draft";
 import { useI18n } from "../../lib/i18n";
 import { useShellTitle } from "../../lib/shell-title";
+import { useSavedNotice } from "../../shared/saved-notice";
 import EmployeeAccountField from "./EmployeeAccountField";
 import { localeTag, useCanManagePeople, usePeople } from "./people-provider";
-import { useSavedNotice } from "./saved-notice";
 
 function numberValue(value: string) {
   const parsed = Number(value);

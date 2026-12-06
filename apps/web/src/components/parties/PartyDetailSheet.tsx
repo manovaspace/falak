@@ -25,11 +25,7 @@ import {
 import { useMinimumVisible } from "@manovaspace/ui/loading";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
-import {
-  InviteMemberDialog,
-  type InvitePrefill,
-} from "../../features/org/members/InviteMemberDialog";
-import { useSavedNotice } from "../../features/people/saved-notice";
+import { InviteMemberDialog, type InvitePrefill } from "../../features/org";
 import { useAuthState, usePermissions } from "../../lib/auth";
 import { useMemberScan, useSelfMember } from "../../lib/data/members";
 import {
@@ -61,6 +57,7 @@ import {
   validatePartyRoleWindow,
 } from "../../lib/party-rules";
 import { formatDateTime } from "../../shared/format-date";
+import { useSavedNotice } from "../../shared/saved-notice";
 import { PartyFact } from "../finance/PartyFact";
 import { PartyFactsSkeleton } from "../finance/PartyFactsSkeleton";
 import { PartyStatusToggle } from "../finance/PartyStatusToggle";

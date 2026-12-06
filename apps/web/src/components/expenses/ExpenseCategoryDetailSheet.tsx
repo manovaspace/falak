@@ -2,7 +2,6 @@
 
 import { useMinimumVisible } from "@manovaspace/ui/loading";
 import { useEffect, useState } from "react";
-import { useSavedNotice } from "../../features/people/saved-notice";
 import { usePermissions } from "../../lib/auth";
 import {
   type CategoryFormValues,
@@ -13,6 +12,7 @@ import {
   useUpdateExpenseCategory,
 } from "../../lib/data/expense-categories";
 import { useI18n } from "../../lib/i18n";
+import { useSavedNotice } from "../../shared/saved-notice";
 import { PartyFactsSkeleton } from "../finance/PartyFactsSkeleton";
 import {
   type PartyDetailView,
