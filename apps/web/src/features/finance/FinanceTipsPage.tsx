@@ -17,15 +17,23 @@ import {
   TableHeader,
   TableRow,
 } from "@manovaspace/ui";
-import { type FormEvent, useRef, useState } from "react";
+import { useRef, useState } from "react";
+import { useWatch } from "react-hook-form";
+import { FormSelect, useFormRootMessage } from "../../components/forms";
 import { PriceValue } from "../../components/PriceValue";
 import { PageTitle } from "../../components/ui";
 import { usePermissions } from "../../lib/auth";
-import { useI18n } from "../../lib/i18n";
+import { type MessageKey, useI18n } from "../../lib/i18n";
 import { apiErrorMessageKey } from "../../shared/errors";
+import { useZodForm } from "../../shared/forms";
 import { useSiteOptions } from "../org";
 import { useCreateTipPayout, useTipBalances } from "./api/tips";
 import { minorUnitsToDisplayAmount } from "./model/money-accounts";
+import {
+  tipPayoutFormDefaults,
+  tipPayoutFormSchema,
+  toTipPayoutInput,
+} from "./model/tip-payout-form";
 
 /**
  * Tip balances of one site and a payout form. A cash payout to a person pays
@@ -44,8 +52,12 @@ export default function FinanceTipsPage() {
   const siteId = siteChoice || sites[0]?.id || "";
   const balances = useTipBalances(siteId, canRead);
   const payout = useCreateTipPayout();
-  const [staffId, setStaffId] = useState("");
-  const [failure, setFailure] = useState<string | null>(null);
+  const { form, submit: handlePayoutSubmit } = useZodForm(tipPayoutFormSchema, {
+    defaultValues: tipPayoutFormDefaults(),
+    reValidateMode: "onSubmit",
+  });
+  const staffId = useWatch({ control: form.control, name: "staffId" }) ?? "";
+  const failure = useFormRootMessage(form.control);
   const idempotencyKey = useRef("");
 
   const persons = balances.data?.persons ?? [];
@@ -55,36 +67,38 @@ export default function FinanceTipsPage() {
   // A new site or person is a new payout, so the key from the last attempt is dropped.
   function chooseSite(id: string) {
     idempotencyKey.current = "";
-    setFailure(null);
-    setStaffId("");
+    form.clearErrors("root");
+    form.setValue("staffId", "");
     setSiteChoice(id);
   }
 
-  function chooseStaff(id: string) {
+  function chooseStaff() {
     idempotencyKey.current = "";
-    setFailure(null);
-    setStaffId(id);
+    form.clearErrors("root");
   }
 
-  async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!selected || !siteId || payout.isPending) return;
+  const submit = handlePayoutSubmit(async (fields) => {
+    const person = payable.find((entry) => entry.party_id === fields.staffId);
+    if (!person || !siteId || payout.isPending) return;
     if (!idempotencyKey.current) idempotencyKey.current = crypto.randomUUID();
-    setFailure(null);
+    form.clearErrors("root");
     try {
-      await payout.mutateAsync({
-        site_id: siteId,
-        pool: "person",
-        person_party_id: selected.party_id,
-        kind: "cash",
-        idempotency_key: idempotencyKey.current,
-      });
+      await payout.mutateAsync(
+        toTipPayoutInput({
+          siteId,
+          staffId: person.party_id,
+          idempotencyKey: idempotencyKey.current,
+        }),
+      );
       idempotencyKey.current = "";
-      setStaffId("");
+      form.reset(tipPayoutFormDefaults());
     } catch (error) {
-      setFailure(t(apiErrorMessageKey(error)));
+      form.setError("root", {
+        type: "server",
+        message: apiErrorMessageKey(error),
+      });
     }
-  }
+  });
 
   const toman = (minor: number) => minorUnitsToDisplayAmount(minor).amount;
 
@@ -158,25 +172,37 @@ export default function FinanceTipsPage() {
       ) : null}
 
       {canPay ? (
-        <form onSubmit={submit} className="max-w-md space-y-4">
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            void submit(event);
+          }}
+          noValidate
+          className="max-w-md space-y-4"
+        >
           <h2 className="text-lg font-semibold">{t("payTipsAction")}</h2>
           {payable.length === 0 ? (
             <p className="text-muted-foreground">{t("tipPayNoBalance")}</p>
           ) : (
-            <Field label={t("tipStaff")} htmlFor="tips-staff" required>
-              <Select value={staffId} onValueChange={chooseStaff}>
-                <SelectTrigger id="tips-staff" size="touch" className="w-full">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {payable.map((person) => (
-                    <SelectItem key={person.party_id} value={person.party_id}>
-                      {person.party_name || person.party_id}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </Field>
+            <FormSelect
+              control={form.control}
+              name="staffId"
+              label={t("tipStaff")}
+              htmlFor="tips-staff"
+              required
+              onValueChange={chooseStaff}
+            >
+              <SelectTrigger id="tips-staff" size="touch" className="w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {payable.map((person) => (
+                  <SelectItem key={person.party_id} value={person.party_id}>
+                    {person.party_name || person.party_id}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </FormSelect>
           )}
           {selected ? (
             <p>
@@ -199,7 +225,7 @@ export default function FinanceTipsPage() {
           </Button>
           {failure ? (
             <Alert variant="destructive" role="alert">
-              <AlertDescription>{failure}</AlertDescription>
+              <AlertDescription>{t(failure as MessageKey)}</AlertDescription>
             </Alert>
           ) : null}
         </form>
