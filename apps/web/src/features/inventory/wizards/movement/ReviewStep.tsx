@@ -54,13 +54,16 @@ export function ReviewStep({
       {picked.status === "error" && (
         <InlineLoadError message={t("listLoadFailed")} onRetry={picked.retry} />
       )}
-      <div className="review-list">
+      <div className="grid gap-3">
         {selected.map((itemId) => {
           const item = picked.item(itemId);
           if (!item) return null;
           return (
-            <article className="review-card" key={itemId}>
-              <div>
+            <article
+              className="p-4 border border-border rounded-md bg-card shadow-sm"
+              key={itemId}
+            >
+              <div className="flex items-center gap-3 mb-3">
                 <ItemAvatar item={item} />
                 <strong>{localized(item, locale)}</strong>
               </div>
@@ -72,12 +75,15 @@ export function ReviewStep({
                   ? store.reasons.find((entry) => entry.id === line.reason)
                   : undefined;
                 return (
-                  <div className="review-line" key={index}>
+                  <div
+                    className="flex items-center justify-between gap-4 py-3 border-t border-border"
+                    key={index}
+                  >
                     <strong>
                       {formatNumber(Number(line.quantity), locale)}{" "}
                       {t(item.unit)}
                     </strong>
-                    <span>
+                    <span className="text-muted-foreground text-sm rtl:text-right">
                       {destination
                         ? localized(destination, locale)
                         : reason
