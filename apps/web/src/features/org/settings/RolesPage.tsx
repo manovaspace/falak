@@ -82,6 +82,8 @@ export function RolesPage() {
     emptyContent: <EmptyState title={t("iamRolesEmpty")} />,
     loadingRows: 4,
   };
+  const headLabelClass =
+    "block px-2 text-xs font-semibold text-muted-foreground";
 
   return (
     <>
@@ -119,18 +121,22 @@ export function RolesPage() {
           state={tableState}
           header={
             <TableHeader>
-              <TableRow className="border-b border-border bg-muted/30">
-                <TableHead className="px-4 py-2.5 text-xs font-semibold text-muted-foreground">
-                  {t("iamRoleName")}
+              <TableRow className="bg-muted/30">
+                <TableHead>
+                  <span className={headLabelClass}>{t("iamRoleName")}</span>
                 </TableHead>
-                <TableHead className="px-4 py-2.5 text-xs font-semibold text-muted-foreground">
-                  {t("iamRoleKey")}
+                <TableHead>
+                  <span className={headLabelClass}>{t("iamRoleKey")}</span>
                 </TableHead>
-                <TableHead className="px-4 py-2.5 text-xs font-semibold text-muted-foreground">
-                  {t("iamRolePermissions")}
+                <TableHead>
+                  <span className={headLabelClass}>
+                    {t("iamRolePermissions")}
+                  </span>
                 </TableHead>
-                <TableHead className="px-4 py-2.5 text-end text-xs font-semibold text-muted-foreground">
-                  {t("status")}
+                <TableHead>
+                  <span className={`${headLabelClass} text-end`}>
+                    {t("status")}
+                  </span>
                 </TableHead>
               </TableRow>
             </TableHeader>
@@ -158,18 +164,20 @@ export function RolesPage() {
                             <Button
                               type="button"
                               variant="secondary"
-                              className="touch-target px-2.5 text-xs"
+                              size="touch"
+                              className="px-2.5"
                               onClick={() => setEditing({ mode: "edit", role })}
                             >
-                              {t("edit")}
+                              <span className="text-xs">{t("edit")}</span>
                             </Button>
                             <Button
                               type="button"
                               variant="outline"
-                              className="touch-target px-2.5 text-xs text-destructive"
+                              size="touch"
+                              className="px-2.5 text-destructive"
                               onClick={() => setDeleting(role)}
                             >
-                              {t("delete")}
+                              <span className="text-xs">{t("delete")}</span>
                             </Button>
                           </>
                         )}
@@ -199,24 +207,24 @@ export function RolesPage() {
           }
         >
           {items.map((role) => (
-            <TableRow
-              key={role.key}
-              className="border-b border-border last:border-b-0"
-            >
-              <TableCell className="px-4 py-3">
-                <RoleName role={role} className="block truncate text-sm" />
+            <TableRow key={role.key}>
+              <TableCell>
+                <div className="px-2 py-1">
+                  <RoleName role={role} className="block truncate text-sm" />
+                </div>
               </TableCell>
-              <TableCell
-                dir="ltr"
-                className="truncate px-4 py-3 text-xs text-muted-foreground"
-              >
-                {role.key}
+              <TableCell dir="ltr">
+                <div className="truncate px-2 py-1 text-xs text-muted-foreground">
+                  {role.key}
+                </div>
               </TableCell>
-              <TableCell className="px-4 py-3 text-xs tabular-nums text-muted-foreground">
-                {formatNumber(role.permissions.length, locale)}
+              <TableCell>
+                <div className="px-2 py-1 text-xs tabular-nums text-muted-foreground">
+                  {formatNumber(role.permissions.length, locale)}
+                </div>
               </TableCell>
-              <TableCell className="px-4 py-3">
-                <div className="flex items-center justify-end gap-2">
+              <TableCell>
+                <div className="flex items-center justify-end gap-2 px-2 py-1">
                   <ToneBadge tone={role.system ? "neutral" : "success"}>
                     {role.system ? t("iamRoleSystem") : t("iamRoleCustom")}
                   </ToneBadge>
