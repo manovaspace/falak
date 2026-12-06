@@ -1,7 +1,44 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import { describe, it } from "node:test";
+import { afterEach, describe, it } from "node:test";
+import { createElement } from "react";
+import {
+  cleanup,
+  fireEvent,
+  renderWithProviders,
+  screen,
+  within,
+} from "../test/render";
+import { DialogProvider, useDialog } from "./Dialog";
+
+// Opens the confirm dialog the way screens do: through useDialog().confirm().
+function ConfirmOpener() {
+  const { confirm } = useDialog();
+  return createElement(
+    "button",
+    {
+      type: "button",
+      onClick: () =>
+        void confirm({
+          title: "Remove the item?",
+          body: "This cannot be undone.",
+          cancelLabel: "Keep",
+          confirmLabel: "Remove",
+          tone: "danger",
+        }),
+    },
+    "Open",
+  );
+}
+
+function openConfirmDialog() {
+  renderWithProviders(
+    createElement(DialogProvider, null, createElement(ConfirmOpener)),
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Open" }));
+  return screen.getByRole("alertdialog");
+}
 
 describe("Dialog confirmation tone styling", () => {
   const dialogPath = path.resolve(__dirname, "./Dialog.tsx");
@@ -27,23 +64,17 @@ describe("Dialog confirmation tone styling", () => {
 });
 
 describe("Dialog confirm order", () => {
-  const content = fs.readFileSync(
-    path.resolve(__dirname, "./Dialog.tsx"),
-    "utf-8",
-  );
-  const footer = content.slice(
-    content.indexOf("<AlertDialogFooter"),
-    content.indexOf("</AlertDialogFooter>"),
-  );
+  afterEach(cleanup);
 
   it("renders cancel before the action in the footer, like sheet footers", () => {
-    const cancelAt = footer.indexOf("<AlertDialogCancel");
-    const actionAt = footer.indexOf("<AlertDialogAction");
-    assert.ok(cancelAt > -1, "footer must contain AlertDialogCancel");
-    assert.ok(actionAt > -1, "footer must contain AlertDialogAction");
-    assert.ok(
-      cancelAt < actionAt,
-      "AlertDialogCancel must come before AlertDialogAction (DOM order, so RTL puts cancel first)",
+    const dialog = openConfirmDialog();
+    const buttons = within(dialog)
+      .getAllByRole("button")
+      .map((button) => button.textContent);
+    assert.deepEqual(
+      buttons,
+      ["Keep", "Remove"],
+      "cancel must come before the action in DOM order, so RTL puts cancel first",
     );
   });
 });
@@ -52,9 +83,13 @@ describe("Dialog modal semantics and focus lifecycle", () => {
   const dialogPath = path.resolve(__dirname, "./Dialog.tsx");
   const content = fs.readFileSync(dialogPath, "utf-8");
 
+  afterEach(cleanup);
+
   it("marks the confirm dialog as modal", () => {
-    assert.ok(
-      content.includes('aria-modal="true"'),
+    const dialog = openConfirmDialog();
+    assert.equal(
+      dialog.getAttribute("aria-modal"),
+      "true",
       "Confirm dialog content must set aria-modal",
     );
   });
