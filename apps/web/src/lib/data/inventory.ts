@@ -8,6 +8,7 @@ import type {
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useMemo } from "react";
 import { opsApi } from "../../shared/api";
+import { queryRoots } from "../../shared/query-keys";
 import {
   type InventoryListState,
   inventoryItemsQuery,
@@ -31,13 +32,13 @@ import {
 } from "./mappers";
 
 export const inventoryKeys = {
-  all: ["inventory"] as const,
-  categories: ["inventory", "categories"] as const,
-  locations: ["inventory", "locations"] as const,
-  items: ["inventory", "items"] as const,
-  balances: ["inventory", "balances"] as const,
-  operators: ["inventory", "operators"] as const,
-  movements: ["inventory", "movements"] as const,
+  all: queryRoots.inventory,
+  categories: [...queryRoots.inventory, "categories"] as const,
+  locations: [...queryRoots.inventory, "locations"] as const,
+  items: [...queryRoots.inventory, "items"] as const,
+  balances: [...queryRoots.inventory, "balances"] as const,
+  operators: [...queryRoots.inventory, "operators"] as const,
+  movements: [...queryRoots.inventory, "movements"] as const,
 };
 
 export type InventoryPageStatus = "loading" | "ready" | "error";

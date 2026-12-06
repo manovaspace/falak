@@ -10,6 +10,7 @@ import {
 } from "@tanstack/react-query";
 import { useEffect, useLayoutEffect, useState } from "react";
 import { OpsApiError, opsApi } from "../../shared/api";
+import { queryRoots } from "../../shared/query-keys";
 import { useAuthState } from "../auth";
 import { authenticatedRequest, setSessionBranding } from "../auth-client";
 import {
@@ -26,8 +27,8 @@ import {
 import type { MessageKey } from "../i18n";
 
 export const brandingKeys = {
-  all: ["branding"] as const,
-  current: ["branding", "current"] as const,
+  all: queryRoots.branding,
+  current: [...queryRoots.branding, "current"] as const,
 };
 
 export type BrandingInput = {

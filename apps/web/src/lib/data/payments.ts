@@ -9,18 +9,20 @@ import type {
 } from "@falak/core/api/generated";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { opsApi } from "../../shared/api";
+import { queryRoots } from "../../shared/query-keys";
 import { usePermissions } from "../auth";
 import { canReadPayments } from "../payment-rules";
 import { expenseKeys } from "./expenses";
 import { moneyAccountKeys } from "./money-accounts";
 
 export const financePaymentKeys = {
-  all: ["finance-payments"] as const,
+  all: queryRoots.financePayments,
   list: (query: NonNullable<ListFinancePaymentsData["query"]>) =>
-    ["finance-payments", "list", query] as const,
-  detail: (id: string) => ["finance-payments", "detail", id] as const,
+    [...queryRoots.financePayments, "list", query] as const,
+  detail: (id: string) =>
+    [...queryRoots.financePayments, "detail", id] as const,
   partyDetails: (partyId: string) =>
-    ["finance-payments", "party-details", partyId] as const,
+    [...queryRoots.financePayments, "party-details", partyId] as const,
 };
 
 export function useFinancePayments(

@@ -17,6 +17,7 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import { opsApi } from "../../shared/api";
+import { queryRoots } from "../../shared/query-keys";
 
 export type PartyOption = {
   id: string;
@@ -26,14 +27,14 @@ export type PartyOption = {
 };
 
 export const partyDirectoryKeys = {
-  all: ["parties"] as const,
+  all: queryRoots.parties,
   options: (includeInactive: boolean) =>
-    ["parties", "options", includeInactive] as const,
+    [...queryRoots.parties, "options", includeInactive] as const,
   list: (query: NonNullable<ListPartiesData["query"]>) =>
-    ["parties", "list", query] as const,
-  detail: (id: string) => ["parties", "detail", id] as const,
+    [...queryRoots.parties, "list", query] as const,
+  detail: (id: string) => [...queryRoots.parties, "detail", id] as const,
   paymentDetails: (id: string, includeInactive: boolean) =>
-    ["parties", "payment-details", id, includeInactive] as const,
+    [...queryRoots.parties, "payment-details", id, includeInactive] as const,
 };
 
 function invalidatePartyQueries(client: QueryClient, partyId?: string) {

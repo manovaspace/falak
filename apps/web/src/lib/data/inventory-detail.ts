@@ -3,6 +3,7 @@
 import type { InventoryBalance } from "@falak/core/api/generated";
 import { useQuery } from "@tanstack/react-query";
 import { opsApi } from "../../shared/api";
+import { queryRoots } from "../../shared/query-keys";
 import type { PageSize } from "../list";
 import type { Item, NamedEntity, StockStatus } from "../store";
 import { LOOKUP_PAGE_SIZE } from "./inventory-lookups";
@@ -16,8 +17,19 @@ import { locationToUi } from "./mappers";
 
 export const detailKeys = {
   itemBalances: (itemId: string, page: number, size: PageSize) =>
-    ["inventory", "detail", "item-balances", itemId, page, size] as const,
-  locationOptions: ["inventory", "detail", "location-options"] as const,
+    [
+      ...queryRoots.inventory,
+      "detail",
+      "item-balances",
+      itemId,
+      page,
+      size,
+    ] as const,
+  locationOptions: [
+    ...queryRoots.inventory,
+    "detail",
+    "location-options",
+  ] as const,
 };
 
 /**

@@ -11,6 +11,7 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import { opsApi } from "../../shared/api";
+import { queryRoots } from "../../shared/query-keys";
 import { type PartySummary, partySummaryToUi } from "./mappers";
 
 /** Finance account (who the expense was paid from) in the UI shape. */
@@ -75,10 +76,11 @@ export function financeAccountDetailToUi(
 }
 
 export const financeAccountKeys = {
-  all: ["finance-accounts"] as const,
+  all: queryRoots.financeAccounts,
   list: (q: string, includeInactive: boolean) =>
-    ["finance-accounts", "list", q, includeInactive] as const,
-  detail: (id: string) => ["finance-accounts", "detail", id] as const,
+    [...queryRoots.financeAccounts, "list", q, includeInactive] as const,
+  detail: (id: string) =>
+    [...queryRoots.financeAccounts, "detail", id] as const,
 };
 
 /** Finance accounts, optionally filtered by `q` on the server; inactive ones only with `includeInactive`. */
@@ -163,7 +165,7 @@ export function useUpdateFinanceAccount() {
     },
     onSuccess: () => {
       void client.invalidateQueries({ queryKey: financeAccountKeys.all });
-      void client.invalidateQueries({ queryKey: ["expenses"] });
+      void client.invalidateQueries({ queryKey: queryRoots.expenses });
     },
   });
 }

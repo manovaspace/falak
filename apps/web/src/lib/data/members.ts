@@ -15,29 +15,30 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import { opsApi } from "../../shared/api";
+import { queryRoots } from "../../shared/query-keys";
 import { MEMBER_SCAN_PAGE_SIZE, type MemberPageQuery } from "../members";
 
 /** Upper bound on pages read by one scan, so a wrong total cannot loop forever. */
 const MEMBER_SCAN_MAX_PAGES = 50;
 
 export const memberKeys = {
-  all: ["members"] as const,
+  all: queryRoots.members,
   page: (query: MemberPageQuery | null) =>
     query
       ? ([
-          "members",
+          ...queryRoots.members,
           "page",
           query.q ?? "",
           query.page,
           query.page_size,
         ] as const)
-      : (["members", "page", "idle"] as const),
+      : ([...queryRoots.members, "page", "idle"] as const),
   scan: (q: string | null) =>
     q === null
-      ? (["members", "scan", "idle"] as const)
-      : (["members", "scan", q] as const),
-  self: (subject: string) => ["members", "self", subject] as const,
-  invites: ["members", "invites"] as const,
+      ? ([...queryRoots.members, "scan", "idle"] as const)
+      : ([...queryRoots.members, "scan", q] as const),
+  self: (subject: string) => [...queryRoots.members, "self", subject] as const,
+  invites: [...queryRoots.members, "invites"] as const,
 };
 
 /** Every member change can move counts, rows and the caller's own tier. */

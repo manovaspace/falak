@@ -8,6 +8,7 @@ import type {
 } from "@falak/core/api/generated";
 import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { OpsApiError, opsApi } from "../../shared/api";
+import { queryRoots } from "../../shared/query-keys";
 import type { Item, NamedEntity, User } from "../store";
 import { categoryToUi, itemToUi, locationToUi, operatorsToUi } from "./mappers";
 
@@ -29,19 +30,34 @@ export const NAME_CHUNK_SIZE = 100;
 export type OperatorsQuery = NonNullable<ListMovementOperatorsData["query"]>;
 
 export const lookupKeys = {
-  item: (id: string) => ["inventory", "lookup", "item", id] as const,
-  location: (id: string) => ["inventory", "lookup", "location", id] as const,
-  category: (id: string) => ["inventory", "lookup", "category", id] as const,
-  categories: ["inventory", "lookup", "categories"] as const,
-  alerts: ["inventory", "lookup", "alerts"] as const,
+  item: (id: string) =>
+    [...queryRoots.inventory, "lookup", "item", id] as const,
+  location: (id: string) =>
+    [...queryRoots.inventory, "lookup", "location", id] as const,
+  category: (id: string) =>
+    [...queryRoots.inventory, "lookup", "category", id] as const,
+  categories: [...queryRoots.inventory, "lookup", "categories"] as const,
+  alerts: [...queryRoots.inventory, "lookup", "alerts"] as const,
   balanceAt: (itemId: string, locationId: string) =>
-    ["inventory", "lookup", "balance", itemId, locationId] as const,
+    [...queryRoots.inventory, "lookup", "balance", itemId, locationId] as const,
   operatorsPage: (params: OperatorsQuery) =>
-    ["inventory", "lookup", "operators", params] as const,
+    [...queryRoots.inventory, "lookup", "operators", params] as const,
   itemNames: (ids: readonly string[]) =>
-    ["inventory", "lookup", "names", "items", ids.join(",")] as const,
+    [
+      ...queryRoots.inventory,
+      "lookup",
+      "names",
+      "items",
+      ids.join(","),
+    ] as const,
   locationNames: (ids: readonly string[]) =>
-    ["inventory", "lookup", "names", "locations", ids.join(",")] as const,
+    [
+      ...queryRoots.inventory,
+      "lookup",
+      "names",
+      "locations",
+      ids.join(","),
+    ] as const,
 };
 
 export type LookupStatus = "loading" | "ready" | "error";

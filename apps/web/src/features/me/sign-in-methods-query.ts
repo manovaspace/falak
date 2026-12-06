@@ -1,9 +1,13 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback } from "react";
 import { opsApi } from "../../shared/api";
+import { queryRoots } from "../../shared/query-keys";
 
 /** The query key of the signed-in account's sign-in methods. */
-export const SIGN_IN_METHODS_KEY = ["auth", "sign-in-methods"] as const;
+export const SIGN_IN_METHODS_KEY = [
+  ...queryRoots.auth,
+  "sign-in-methods",
+] as const;
 
 /** The signed-in account's sign-in methods, and a refresh after a change. */
 export function useSignInMethods() {

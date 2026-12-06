@@ -3,11 +3,12 @@
 import type { PlanMeter, PlanStatus } from "@falak/core/api/generated";
 import { useQuery } from "@tanstack/react-query";
 import { opsApi } from "../../shared/api";
+import { queryRoots } from "../../shared/query-keys";
 import type { Locale } from "../i18n";
 
 export type { PlanMeter, PlanStatus };
 
-export const PLAN_STATUS_QUERY_KEY = ["plan-status"] as const;
+export const PLAN_STATUS_QUERY_KEY = queryRoots.planStatus;
 
 export function usePlanStatus() {
   return useQuery({
