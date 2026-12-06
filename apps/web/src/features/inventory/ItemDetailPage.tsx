@@ -1,7 +1,7 @@
 "use client";
 
 import type { InventoryBalance } from "@falak/core/api/generated";
-import { EmptyState, RowList } from "@manovaspace/ui";
+import { EmptyState, Row, RowList } from "@manovaspace/ui";
 import { useEffect, useRef, useState } from "react";
 import { InlineLoadError } from "../../components/InlineLoadError";
 import { ItemAvatar } from "../../components/ItemAvatar";
@@ -184,26 +184,35 @@ export function ItemDetailPage({
                 onRetry={balances.retry}
               />
             }
-            renderItem={(row) => {
-              const location = names.location(row.location_id);
-              return (
-                <article
-                  className="management-row"
-                  key={`${row.item_id}-${row.location_id}`}
-                >
-                  <span className="list-dot" />
-                  <span>
-                    <strong>
-                      {location ? localized(location, locale) : null}
-                    </strong>
-                  </span>
-                  <span className="balance-value">
-                    <strong>{formatNumber(row.current_stock, locale)}</strong>
-                    <small>{t(item.unit)}</small>
-                  </span>
-                </article>
-              );
-            }}
+            renderItems={(rows) => (
+              <div className="overflow-hidden rounded-xl border border-border bg-card max-md:border-0 max-md:rounded-none">
+                <RowList>
+                  {rows.map((row) => {
+                    const location = names.location(row.location_id);
+                    return (
+                      <Row
+                        key={`${row.item_id}-${row.location_id}`}
+                        leading={<span className="list-dot" />}
+                        trailing={
+                          <span className="balance-value">
+                            <strong>
+                              {formatNumber(row.current_stock, locale)}
+                            </strong>
+                            <small>{t(item.unit)}</small>
+                          </span>
+                        }
+                      >
+                        <span className="min-w-0 flex-1 text-start">
+                          <strong>
+                            {location ? localized(location, locale) : null}
+                          </strong>
+                        </span>
+                      </Row>
+                    );
+                  })}
+                </RowList>
+              </div>
+            )}
           />
         </section>
       )}

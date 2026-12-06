@@ -14,11 +14,7 @@ describe("List components locale and direction consistency", () => {
   const css = fs.readFileSync(cssPath, "utf-8");
 
   it("does not force direction: ltr on live list containers or review rows", () => {
-    const liveClasses = [
-      ".management-row {",
-      ".review-context {",
-      ".review-line {",
-    ];
+    const liveClasses = [".review-context {", ".review-line {"];
 
     for (const cls of liveClasses) {
       const startIndex = css.indexOf(cls);

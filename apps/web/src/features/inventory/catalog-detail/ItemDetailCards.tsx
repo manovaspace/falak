@@ -1,6 +1,6 @@
 "use client";
 
-import { EntityPagination } from "@manovaspace/ui";
+import { EntityPagination, Row, RowList } from "@manovaspace/ui";
 import { useState } from "react";
 import { InlineLoadError } from "../../../components/InlineLoadError";
 import { ToneBadge } from "../../../components/ui";
@@ -95,23 +95,31 @@ export function ItemStockByLocation({ item }: { item: Item }) {
       {balances.status === "ready" && balances.total === 0 && (
         <p className="field-hint">{t("empty")}</p>
       )}
-      <div className="management-list">
-        {rows.map((row) => {
-          const location = names.location(row.location_id);
-          return (
-            <div key={row.location_id} className="management-row">
-              <span>
-                <strong>
-                  {location ? localizedName(location, locale) : "—"}
-                </strong>
-              </span>
-              <ToneBadge tone={row.current_stock > 0 ? "default" : "neutral"}>
-                {localizeDigits(String(row.current_stock))} {t(item.unit)}
-              </ToneBadge>
-            </div>
-          );
-        })}
-      </div>
+      {rows.length > 0 && (
+        <RowList>
+          {rows.map((row) => {
+            const location = names.location(row.location_id);
+            return (
+              <Row
+                key={row.location_id}
+                trailing={
+                  <ToneBadge
+                    tone={row.current_stock > 0 ? "default" : "neutral"}
+                  >
+                    {localizeDigits(String(row.current_stock))} {t(item.unit)}
+                  </ToneBadge>
+                }
+              >
+                <span className="min-w-0 flex-1 text-start">
+                  <strong>
+                    {location ? localizedName(location, locale) : "—"}
+                  </strong>
+                </span>
+              </Row>
+            );
+          })}
+        </RowList>
+      )}
       {totalPages > 1 && (
         <EntityPagination
           page={page}
