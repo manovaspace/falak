@@ -108,11 +108,10 @@ export function ExpenseRevisionView({
             <Button
               type="button"
               variant="outline"
-              size="sm"
-              className="min-h-11 text-xs"
+              size="touch"
               onClick={() => void detail.refetch()}
             >
-              {t("retry")}
+              <span className="text-xs">{t("retry")}</span>
             </Button>
           </div>
         )}
@@ -185,11 +184,12 @@ export function ExpenseRevisionView({
             <Button
               type="button"
               variant="default"
-              className="min-h-11 text-xs px-4"
+              size="default"
+              className="min-h-11"
               disabled={restore.isPending}
               onClick={() => setConfirming(true)}
             >
-              {t("expenseRevisionRestore")}
+              <span className="text-xs">{t("expenseRevisionRestore")}</span>
             </Button>
           </div>
           <ConfirmDialog
@@ -207,6 +207,14 @@ export function ExpenseRevisionView({
   );
 }
 
+function SkeletonBox({ className }: { className: string }) {
+  return (
+    <div className={`flex overflow-hidden rounded ${className}`}>
+      <Skeleton className="w-full" />
+    </div>
+  );
+}
+
 /**
  * Placeholder shaped like the revision view: the state line, then the field
  * cards in the same two-column grid as the snapshot.
@@ -219,15 +227,15 @@ function ExpenseRevisionSkeleton({ cells = 4 }: { cells?: number }) {
         {label}
       </span>
       <div aria-hidden="true" className="space-y-3">
-        <Skeleton className="h-3 w-1/2 rounded" />
+        <SkeletonBox className="h-3 w-1/2" />
         <dl className="m-0 grid grid-cols-1 gap-2 sm:grid-cols-2">
           {Array.from({ length: cells }, (_, cell) => (
             <div
               key={cell}
               className="space-y-1.5 rounded-lg bg-muted/40 p-2.5"
             >
-              <Skeleton className="h-2.5 w-16 rounded" />
-              <Skeleton className="h-3.5 w-3/4 rounded" />
+              <SkeletonBox className="h-2.5 w-16" />
+              <SkeletonBox className="h-3.5 w-3/4" />
             </div>
           ))}
         </dl>
