@@ -107,14 +107,16 @@ describe("pickers and sheets row migration", () => {
   });
 
   it("the wizard and the edit form pass onRetry to all three picker sheets", () => {
-    const wizard = read("../features/finance/expenses/ExpenseWizard.tsx");
+    const wizard = read(
+      "../features/finance/expenses/ExpenseWizardPickersSheets.tsx",
+    );
     const editFields = read(
       "../features/finance/expenses/ExpenseEditFields.tsx",
     );
     assert.equal(
       wizard.split("onRetry=").length - 1,
       3,
-      "ExpenseWizard must pass onRetry= to exactly three EntityPickerSheet usages",
+      "ExpenseWizard pickers must pass onRetry= to exactly three EntityPickerSheet usages",
     );
     assert.equal(
       editFields.split("onRetry=").length - 1,

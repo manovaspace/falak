@@ -165,7 +165,7 @@ describe("party save gating", () => {
     providersPage: read("./ProvidersPage.tsx"),
     accountSheet: read("./FinanceAccountDetailSheet.tsx"),
     providerSheet: read("./ProviderDetailSheet.tsx"),
-    wizard: read("expenses/ExpenseWizard.tsx"),
+    wizard: read("expenses/ExpenseWizardPickersSheets.tsx"),
   };
 
   it("every party footer is disabled until the form reports it can save", () => {

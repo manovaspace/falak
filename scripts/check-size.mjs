@@ -27,7 +27,6 @@ export const EXEMPT = new Set([
 
 // Allowances for files over MAX_LINES: the exact current line count.
 export const ALLOW = {
-  "features/finance/expenses/ExpenseWizard.tsx": 1662,
   "features/finance/parties/PartyDetailSheet.tsx": 1036,
   "lib/auth-client.ts": 849,
   "features/inventory/ActivityPage.tsx": 730,
