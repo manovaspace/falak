@@ -4,6 +4,11 @@ import {
   type RenderResult,
   render,
 } from "@testing-library/react";
+import {
+  AppRouterContext,
+  type AppRouterInstance,
+} from "next/dist/shared/lib/app-router-context.shared-runtime";
+import { PathnameContext } from "next/dist/shared/lib/hooks-client-context.shared-runtime";
 import type { ReactElement } from "react";
 import { I18nProvider, type Locale } from "../lib/i18n";
 import { KitLocaleBridge } from "../shared/kit-locale";
@@ -17,6 +22,40 @@ export type RenderOptions = {
   locale?: Locale;
   queryClient?: QueryClient;
 };
+
+export type RouterRenderOptions = RenderOptions & {
+  pathname?: string;
+  router?: Partial<AppRouterInstance>;
+};
+
+const NOOP_ROUTER = {
+  back: () => {},
+  forward: () => {},
+  refresh: () => {},
+  push: () => {},
+  replace: () => {},
+  prefetch: () => {},
+} as unknown as AppRouterInstance;
+
+/**
+ * Renders a screen inside `renderWithProviders` plus Next.js App Router
+ * pathname and router contexts so shell components using `usePathname` and
+ * `useRouter` render without a Next server.
+ */
+export function renderWithRouter(
+  ui: ReactElement,
+  options: RouterRenderOptions = {},
+): RenderResult {
+  const router: AppRouterInstance = { ...NOOP_ROUTER, ...options.router };
+  return renderWithProviders(
+    <AppRouterContext.Provider value={router}>
+      <PathnameContext.Provider value={options.pathname ?? "/"}>
+        {ui}
+      </PathnameContext.Provider>
+    </AppRouterContext.Provider>,
+    options,
+  );
+}
 
 /**
  * Renders a screen inside the providers the app layout mounts: the query
