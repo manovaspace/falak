@@ -1,6 +1,6 @@
-import { ExpenseRow } from "@falak/web/components/expenses/ExpenseRow";
 import Icon from "@falak/web/components/Icon";
 import { AppListPage } from "@falak/web/components/page/AppListPage";
+import { ExpenseRow } from "@falak/web/features/finance/expenses/ExpenseRow";
 import { singleField } from "@falak/web/lib/list/filter-fields";
 import { RowList } from "@manovaspace/ui";
 import type { Meta, StoryObj } from "@storybook/react-vite";

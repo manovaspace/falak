@@ -1,8 +1,8 @@
 "use client";
 
 import { Suspense } from "react";
-import ExpenseCategoriesPage from "../../../../components/expenses/ExpenseCategoriesPage";
 import { ListPageSkeleton } from "../../../../components/loading/Skeletons";
+import ExpenseCategoriesPage from "../../../../features/finance/expenses/ExpenseCategoriesPage";
 
 export default function FinanceCategoriesRoute() {
   return (

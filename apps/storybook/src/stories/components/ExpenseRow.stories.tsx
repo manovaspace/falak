@@ -1,4 +1,4 @@
-import { ExpenseRow } from "@falak/web/components/expenses/ExpenseRow";
+import { ExpenseRow } from "@falak/web/features/finance/expenses/ExpenseRow";
 import { RowList } from "@manovaspace/ui";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import {

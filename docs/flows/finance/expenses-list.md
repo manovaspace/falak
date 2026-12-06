@@ -52,7 +52,7 @@ Find one purchase by search, filter or sort, and open it.
 - A row shows «سررسید گذشته» (Overdue) when money is still owed and the due day is before today in the Tehran business day. Due today is not overdue (`apps/api/internal/modules/expenses/amounts.go`).
 - Accepted exception to the words-never-ids rule (D: 2026-11-24): `account` and `provider` stay ids, because parties are user-created. `status`, `sort` and `category` use words.
 - Expense rows have no nested interactive controls: the whole row is one button and nothing sits inside it (review U14, axe) (manovaspace/falak#418) (D: 2026-11-24).
-- The provider field lists active providers and the selected one, 20 per page. Its search matches the provider name with the same normalisation as the server (`lib/search-text.ts`). The search and paging run on the provider list the page already holds, so they make no request (`components/expenses/expense-provider-filter.ts`). A new search goes back to page 1. A failed provider list shows the list error with retry in the field (D: 2026-11-24).
+- The provider field lists active providers and the selected one, 20 per page. Its search matches the provider name with the same normalisation as the server (`lib/search-text.ts`). The search and paging run on the provider list the page already holds, so they make no request (`features/finance/expenses/expense-provider-filter.ts`). A new search goes back to page 1. A failed provider list shows the list error with retry in the field (D: 2026-11-24).
 
 ## Acceptance
 - Given 45 expenses, when the owner opens `/finance/expenses` at 390, then 20 rows show and the search placeholder reads «جستجو در ۴۵ خرید».
@@ -71,7 +71,7 @@ Find one purchase by search, filter or sort, and open it.
 - Storybook: `pages-finance--expenses`, `pages-finance--expenses-fryto`, `pages-finance--expenses-empty`, `components-applistpage--ready`, `components-expenserow--unpaid`
 
 ## Open questions
-- The header «ثبت خرید جدید» button and the floating button show without a `finance.entries.write` / `finance.entries.write.own` check (`apps/web/src/components/ExpensesPage.tsx`). The accounts and providers pages hide their add controls without it. Gate this one too?
+- The header «ثبت خرید جدید» button and the floating button show without a `finance.entries.write` / `finance.entries.write.own` check (`apps/web/src/features/finance/expenses/ExpensesPage.tsx`). The accounts and providers pages hide their add controls without it. Gate this one too?
 - No in-app link sets the category filter. Add one from the category page, or keep it URL-only?
 - The `expense` deep link is removed from the URL on mount. Keep, or write `expense=<id>` while the sheet is open?
 - The API has a CSV export (`finance.entries.export`). This page has no export control. Where should export live?

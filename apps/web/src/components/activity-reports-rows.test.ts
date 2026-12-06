@@ -31,7 +31,9 @@ describe("activity and reports row migration", () => {
   });
 
   it("uses Row and RowList in ExpensePaymentsTimeline", () => {
-    const timeline = read("ExpensePaymentsTimeline.tsx");
+    const timeline = read(
+      "../features/finance/expenses/ExpensePaymentsTimeline.tsx",
+    );
     assert.ok(
       timeline.includes("<RowList"),
       "ExpensePaymentsTimeline must render payments in RowList",

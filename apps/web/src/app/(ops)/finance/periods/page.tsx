@@ -1,4 +1,4 @@
-import FinancePeriodsPage from "../../../../components/finance/FinancePeriodsPage";
+import FinancePeriodsPage from "../../../../features/finance/FinancePeriodsPage";
 
 export default function FinancePeriodsRoute() {
   return <FinancePeriodsPage />;

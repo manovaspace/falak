@@ -37,7 +37,7 @@ function sourceFiles(directory: string, out: string[] = []): string[] {
  */
 const ENTITY_BROWSER_LISTS = [
   "features/inventory/ActivityPage.tsx",
-  "components/expenses/ExpenseDirectory.tsx",
+  "features/finance/expenses/ExpenseDirectory.tsx",
   "features/inventory/ItemList.tsx",
   "features/inventory/LocationList.tsx",
   "features/org/members/MembersPage.tsx",
@@ -56,7 +56,7 @@ const KEPT_GUTTER_SITES: Record<string, { count: number; reason: string }> = {
     reason:
       "not an EntityBrowser body: the list sits in an overflow-hidden bordered card",
   },
-  "components/expenses/ExpenseCategoryDetailPage.tsx": {
+  "features/finance/expenses/ExpenseCategoryDetailPage.tsx": {
     count: 1,
     reason:
       "not an EntityBrowser body: the category's expenses sit in a detail-page section",

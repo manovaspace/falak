@@ -14,11 +14,8 @@ import NotTenantMember from "../../components/NotTenantMember";
 import { OrgPicker } from "../../components/org-picker";
 import PendingAccess from "../../components/PendingAccess";
 import { ShellOrgProvider } from "../../components/shell-org";
-import {
-  AdjustWizard,
-  ExpenseWizard,
-  MovementWizard,
-} from "../../components/wizards";
+import { AdjustWizard, MovementWizard } from "../../components/wizards";
+import { ExpenseWizard } from "../../features/finance/expenses/ExpenseWizard";
 import { canAccess, canUseModule, routeModuleFor } from "../../lib/access";
 import {
   useAccessBlock,
