@@ -10,6 +10,9 @@ import { describe, it } from "node:test";
 const USER_FILES = [
   "components/users/UserDirectory.tsx",
   "components/users/UserDetail.tsx",
+  "components/users/UserEvents.tsx",
+  "components/users/UserMembershipsSection.tsx",
+  "components/users/UserProfileCards.tsx",
   "components/users/UserStateDialog.tsx",
 ];
 const FORBIDDEN = [
