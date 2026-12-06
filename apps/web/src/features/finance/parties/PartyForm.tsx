@@ -1,23 +1,23 @@
 "use client";
 
-import type {
-  CreatePartyInput,
-  Party,
-  PartyKind,
-} from "@falak/core/api/generated";
-import { Field, FieldMessage, Input, SegmentedControl } from "@manovaspace/ui";
+import type { Party } from "@falak/core/api/generated";
+import { Input, SegmentedControl } from "@manovaspace/ui";
 import { Textarea } from "@manovaspace/ui/experimental";
-import { type FormEvent, useEffect, useState } from "react";
-import { type MessageKey, useI18n } from "../../../lib/i18n";
+import { useEffect } from "react";
+import { useWatch } from "react-hook-form";
+import { FormControlField, FormRootError } from "../../../components/forms";
+import { useI18n } from "../../../lib/i18n";
+import { formatPartySensitiveValue } from "../../../lib/party-rules";
+import { useZodForm } from "../../../shared/forms";
 import {
-  formatPartySensitiveValue,
-  validatePartyInput,
-} from "../../../lib/party-rules";
+  type PartyFormFields,
+  type PartyFormValues,
+  partyFormDefaults,
+  partyFormSchema,
+  toPartyInput,
+} from "../model/party-form";
 
-export type PartyFormValues = Omit<
-  CreatePartyInput,
-  "is_active" | "roles" | "payment_details" | "engagements"
->;
+export type { PartyFormValues } from "../model/party-form";
 
 export type PartyFormProps = {
   formId: string;
@@ -28,11 +28,6 @@ export type PartyFormProps = {
   onSubmit: (input: PartyFormValues) => Promise<void>;
   onCanSaveChange?: (canSave: boolean) => void;
 };
-
-function optionalTrimmed(value: string): string | undefined {
-  const trimmed = value.trim();
-  return trimmed ? trimmed : undefined;
-}
 
 /**
  * Create/edit form for a party directory entry. Avoids pre-filling masked
@@ -48,71 +43,37 @@ export function PartyForm({
   onCanSaveChange,
 }: PartyFormProps) {
   const { t, localizeDigits } = useI18n();
-  const [kind, setKind] = useState<PartyKind>(initial?.kind ?? "person");
-  const [displayName, setDisplayName] = useState(initial?.display_name ?? "");
-  const [firstName, setFirstName] = useState(initial?.first_name ?? "");
-  const [lastName, setLastName] = useState(initial?.last_name ?? "");
-  const [nationalCode, setNationalCode] = useState(
-    canReadSensitive ? (initial?.national_code ?? "") : "",
-  );
-  const [legalName, setLegalName] = useState(initial?.legal_name ?? "");
-  const [nationalId, setNationalId] = useState(initial?.national_id ?? "");
-  const [economicCode, setEconomicCode] = useState(
-    initial?.economic_code ?? "",
-  );
-  const [mobile, setMobile] = useState(initial?.mobile ?? "");
-  const [email, setEmail] = useState(initial?.email ?? "");
-  const [description, setDescription] = useState(initial?.description ?? "");
-  const [errorKey, setErrorKey] = useState<MessageKey | null>(null);
-
-  const canSave = displayName.trim().length > 0;
+  const { form, submit } = useZodForm(partyFormSchema, {
+    defaultValues: partyFormDefaults(initial, canReadSensitive),
+    reValidateMode: "onSubmit",
+  });
+  const values = useWatch({ control: form.control }) as PartyFormFields;
+  const canSave = partyFormSchema.safeParse(values).success;
 
   useEffect(() => {
     onCanSaveChange?.(canSave);
   }, [canSave, onCanSaveChange]);
 
-  const handleSubmit = async (event: FormEvent) => {
-    event.preventDefault();
-    if (pending) return;
-    const errors = validatePartyInput({ kind, displayName });
-    if (errors.displayName) {
-      setErrorKey(errors.displayName);
-      return;
-    }
-    setErrorKey(null);
-    const maskedPlaceholder =
-      !canReadSensitive && initial?.national_code
-        ? formatPartySensitiveValue(initial.national_code, false)
-        : undefined;
-    const nextNationalCode = optionalTrimmed(nationalCode);
-    const keepUnchangedSensitive =
-      !canReadSensitive && maskedPlaceholder && !nextNationalCode;
-
-    try {
-      await onSubmit({
-        kind,
-        display_name: displayName.trim(),
-        ...(kind === "person"
-          ? {
-              first_name: optionalTrimmed(firstName),
-              last_name: optionalTrimmed(lastName),
-              ...(!keepUnchangedSensitive
-                ? { national_code: nextNationalCode }
-                : {}),
-            }
-          : {
-              legal_name: optionalTrimmed(legalName),
-              national_id: optionalTrimmed(nationalId),
-              economic_code: optionalTrimmed(economicCode),
-            }),
-        mobile: optionalTrimmed(mobile),
-        email: optionalTrimmed(email),
-        description: optionalTrimmed(description),
+  const save = submit(
+    async (fields) => {
+      try {
+        await onSubmit(
+          toPartyInput(fields, {
+            canReadSensitive,
+            initialNationalCode: initial?.national_code,
+          }),
+        );
+      } catch {
+        form.setError("root", { type: "server", message: "partySaveFailed" });
+      }
+    },
+    (errors) => {
+      form.setError("root", {
+        type: "validation",
+        message: errors.displayName?.message,
       });
-    } catch {
-      setErrorKey("partySaveFailed");
-    }
-  };
+    },
+  );
 
   const maskedHint =
     !canReadSensitive && initial?.national_code
@@ -122,160 +83,232 @@ export function PartyForm({
   return (
     <form
       id={formId}
-      onSubmit={(event) => void handleSubmit(event)}
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (pending) return;
+        void save(event);
+      }}
       className="flex flex-col gap-4"
       noValidate
     >
-      <Field label={t("partyKindLabel")}>
-        <SegmentedControl
-          aria-label={t("partyKindLabel")}
-          size="lg"
-          value={kind}
-          onChange={(value) => setKind(value as PartyKind)}
-          options={[
-            { value: "person", label: t("partyKindPerson") },
-            { value: "organization", label: t("partyKindOrganization") },
-          ]}
-        />
-      </Field>
+      <FormControlField
+        control={form.control}
+        name="kind"
+        label={t("partyKindLabel")}
+      >
+        {(field) => (
+          <SegmentedControl
+            aria-label={t("partyKindLabel")}
+            size="lg"
+            value={field.value}
+            onChange={field.onChange}
+            options={[
+              { value: "person", label: t("partyKindPerson") },
+              { value: "organization", label: t("partyKindOrganization") },
+            ]}
+          />
+        )}
+      </FormControlField>
 
-      <Field
+      <FormControlField
+        control={form.control}
+        name="displayName"
         label={t("partyDisplayName")}
         htmlFor={`${idPrefix}-display-name`}
         required
       >
-        <Input
-          id={`${idPrefix}-display-name`}
-          type="text"
-          size="touch"
-          value={displayName}
-          onChange={(event) => setDisplayName(event.target.value)}
-          required
-        />
-      </Field>
+        {(field) => (
+          <Input
+            id={`${idPrefix}-display-name`}
+            type="text"
+            size="touch"
+            ref={field.ref}
+            value={field.value}
+            onChange={field.onChange}
+            onBlur={field.onBlur}
+            required
+          />
+        )}
+      </FormControlField>
 
-      {kind === "person" ? (
+      {values.kind === "person" ? (
         <>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <Field
+            <FormControlField
+              control={form.control}
+              name="firstName"
               label={t("partyFirstName")}
               htmlFor={`${idPrefix}-first-name`}
             >
-              <Input
-                id={`${idPrefix}-first-name`}
-                type="text"
-                size="touch"
-                value={firstName}
-                onChange={(event) => setFirstName(event.target.value)}
-              />
-            </Field>
-            <Field label={t("partyLastName")} htmlFor={`${idPrefix}-last-name`}>
-              <Input
-                id={`${idPrefix}-last-name`}
-                type="text"
-                size="touch"
-                value={lastName}
-                onChange={(event) => setLastName(event.target.value)}
-              />
-            </Field>
+              {(field) => (
+                <Input
+                  id={`${idPrefix}-first-name`}
+                  type="text"
+                  size="touch"
+                  value={field.value}
+                  onChange={field.onChange}
+                  onBlur={field.onBlur}
+                />
+              )}
+            </FormControlField>
+            <FormControlField
+              control={form.control}
+              name="lastName"
+              label={t("partyLastName")}
+              htmlFor={`${idPrefix}-last-name`}
+            >
+              {(field) => (
+                <Input
+                  id={`${idPrefix}-last-name`}
+                  type="text"
+                  size="touch"
+                  value={field.value}
+                  onChange={field.onChange}
+                  onBlur={field.onBlur}
+                />
+              )}
+            </FormControlField>
           </div>
-          <Field
+          <FormControlField
+            control={form.control}
+            name="nationalCode"
             label={t("partyNationalCode")}
             htmlFor={`${idPrefix}-national-code`}
           >
-            <Input
-              id={`${idPrefix}-national-code`}
-              type="text"
-              size="touch"
-              dir="ltr"
-              inputMode="numeric"
-              placeholder={maskedHint}
-              value={nationalCode}
-              onChange={(event) => setNationalCode(event.target.value)}
-            />
-          </Field>
+            {(field) => (
+              <Input
+                id={`${idPrefix}-national-code`}
+                type="text"
+                size="touch"
+                dir="ltr"
+                inputMode="numeric"
+                placeholder={maskedHint}
+                value={field.value}
+                onChange={field.onChange}
+                onBlur={field.onBlur}
+              />
+            )}
+          </FormControlField>
         </>
       ) : (
         <>
-          <Field label={t("partyLegalName")} htmlFor={`${idPrefix}-legal-name`}>
-            <Input
-              id={`${idPrefix}-legal-name`}
-              type="text"
-              size="touch"
-              value={legalName}
-              onChange={(event) => setLegalName(event.target.value)}
-            />
-          </Field>
+          <FormControlField
+            control={form.control}
+            name="legalName"
+            label={t("partyLegalName")}
+            htmlFor={`${idPrefix}-legal-name`}
+          >
+            {(field) => (
+              <Input
+                id={`${idPrefix}-legal-name`}
+                type="text"
+                size="touch"
+                value={field.value}
+                onChange={field.onChange}
+                onBlur={field.onBlur}
+              />
+            )}
+          </FormControlField>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <Field
+            <FormControlField
+              control={form.control}
+              name="nationalId"
               label={t("partyNationalId")}
               htmlFor={`${idPrefix}-national-id`}
             >
-              <Input
-                id={`${idPrefix}-national-id`}
-                type="text"
-                size="touch"
-                dir="ltr"
-                inputMode="numeric"
-                value={nationalId}
-                onChange={(event) => setNationalId(event.target.value)}
-              />
-            </Field>
-            <Field
+              {(field) => (
+                <Input
+                  id={`${idPrefix}-national-id`}
+                  type="text"
+                  size="touch"
+                  dir="ltr"
+                  inputMode="numeric"
+                  value={field.value}
+                  onChange={field.onChange}
+                  onBlur={field.onBlur}
+                />
+              )}
+            </FormControlField>
+            <FormControlField
+              control={form.control}
+              name="economicCode"
               label={t("partyEconomicCode")}
               htmlFor={`${idPrefix}-economic-code`}
             >
-              <Input
-                id={`${idPrefix}-economic-code`}
-                type="text"
-                size="touch"
-                dir="ltr"
-                inputMode="numeric"
-                value={economicCode}
-                onChange={(event) => setEconomicCode(event.target.value)}
-              />
-            </Field>
+              {(field) => (
+                <Input
+                  id={`${idPrefix}-economic-code`}
+                  type="text"
+                  size="touch"
+                  dir="ltr"
+                  inputMode="numeric"
+                  value={field.value}
+                  onChange={field.onChange}
+                  onBlur={field.onBlur}
+                />
+              )}
+            </FormControlField>
           </div>
         </>
       )}
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <Field label={t("partyMobile")} htmlFor={`${idPrefix}-mobile`}>
-          <Input
-            id={`${idPrefix}-mobile`}
-            type="tel"
-            size="touch"
-            dir="ltr"
-            inputMode="tel"
-            value={mobile}
-            onChange={(event) => setMobile(event.target.value)}
-          />
-        </Field>
-        <Field label={t("partyEmail")} htmlFor={`${idPrefix}-email`}>
-          <Input
-            id={`${idPrefix}-email`}
-            type="email"
-            size="touch"
-            dir="ltr"
-            value={email}
-            onChange={(event) => setEmail(event.target.value)}
-          />
-        </Field>
+        <FormControlField
+          control={form.control}
+          name="mobile"
+          label={t("partyMobile")}
+          htmlFor={`${idPrefix}-mobile`}
+        >
+          {(field) => (
+            <Input
+              id={`${idPrefix}-mobile`}
+              type="tel"
+              size="touch"
+              dir="ltr"
+              inputMode="tel"
+              value={field.value}
+              onChange={field.onChange}
+              onBlur={field.onBlur}
+            />
+          )}
+        </FormControlField>
+        <FormControlField
+          control={form.control}
+          name="email"
+          label={t("partyEmail")}
+          htmlFor={`${idPrefix}-email`}
+        >
+          {(field) => (
+            <Input
+              id={`${idPrefix}-email`}
+              type="email"
+              size="touch"
+              dir="ltr"
+              value={field.value}
+              onChange={field.onChange}
+              onBlur={field.onBlur}
+            />
+          )}
+        </FormControlField>
       </div>
 
-      <Field label={t("partyDescription")} htmlFor={`${idPrefix}-description`}>
-        <Textarea
-          id={`${idPrefix}-description`}
-          value={description}
-          onChange={(event) => setDescription(event.target.value)}
-        />
-      </Field>
+      <FormControlField
+        control={form.control}
+        name="description"
+        label={t("partyDescription")}
+        htmlFor={`${idPrefix}-description`}
+      >
+        {(field) => (
+          <Textarea
+            id={`${idPrefix}-description`}
+            value={field.value}
+            onChange={field.onChange}
+            onBlur={field.onBlur}
+          />
+        )}
+      </FormControlField>
 
-      {errorKey && (
-        <FieldMessage variant="error" role="alert">
-          {t(errorKey)}
-        </FieldMessage>
-      )}
+      <FormRootError control={form.control} />
     </form>
   );
 }

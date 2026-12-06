@@ -287,8 +287,30 @@ export type CategoryFormValues = {
   field_toggles: CoreFieldToggles;
 };
 
-function hasSlugAlphanumeric(nameEn: string): boolean {
-  return /[a-z0-9]/i.test(nameEn);
+export const CATEGORY_NAME_MAX_LENGTH = 100;
+
+/** The first name rule the category form breaks, or null when both names are valid. */
+export function categoryNameProblem(
+  nameFaRaw: string,
+  nameEnRaw: string,
+): { field: "name_fa" | "name_en"; message: MessageKey } | null {
+  const nameFa = nameFaRaw.trim();
+  const nameEn = nameEnRaw.trim();
+  // Copy for a blank or over-long name is generic: the form keeps the submit
+  // button disabled until both names pass, so these are not shown in practice.
+  if (!nameFa) return { field: "name_fa", message: "errorGeneric" };
+  if (!nameEn) return { field: "name_en", message: "errorGeneric" };
+  if (Array.from(nameFa).length > CATEGORY_NAME_MAX_LENGTH) {
+    return { field: "name_fa", message: "errorGeneric" };
+  }
+  if (Array.from(nameEn).length > CATEGORY_NAME_MAX_LENGTH) {
+    return { field: "name_en", message: "errorGeneric" };
+  }
+  // The English name becomes the slug, so it needs a letter or digit.
+  if (!/[a-z0-9]/i.test(nameEn)) {
+    return { field: "name_en", message: "categoryInvalidNameError" };
+  }
+  return null;
 }
 
 /** Computes the minimal patch from `current` to `input`. */
@@ -329,18 +351,13 @@ export function canSaveCategory(
   input: CategoryFormValues,
   current?: ExpenseCategory,
 ): boolean {
-  const nameFa = input.name_fa.trim();
-  const nameEn = input.name_en.trim();
-  if (!nameFa || !nameEn) return false;
-  if (Array.from(nameFa).length > 100 || Array.from(nameEn).length > 100) {
-    return false;
-  }
-  if (!hasSlugAlphanumeric(nameEn)) return false;
+  if (categoryNameProblem(input.name_fa, input.name_en) !== null) return false;
   if (!current) return true;
   return Object.keys(categoryPatch(current, input)).length > 0;
 }
 
-const CATEGORY_ERROR_KEYS = new Map<string, MessageKey>([
+/** Machine codes of a failed category write, mapped to their copy. */
+export const CATEGORY_ERROR_KEYS = new Map<string, MessageKey>([
   ["expense_category_exists", "categoryConflictError"],
   ["expense_category_nature_locked", "categoryNatureLockedError"],
   ["expense_category_max_depth", "categoryMaxDepthError"],

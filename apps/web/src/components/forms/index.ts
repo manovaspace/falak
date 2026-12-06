@@ -1,4 +1,16 @@
 export {
+  FormCheckbox,
+  type FormCheckboxProps,
+  FormControlField,
+  type FormControlFieldProps,
+  FormPicker,
+  type FormPickerProps,
+  FormSegmentedControl,
+  type FormSegmentedControlProps,
+  FormSelect,
+  type FormSelectProps,
+} from "./form-controls";
+export {
   FormPasswordField,
   type FormPasswordFieldProps,
   FormRootError,
