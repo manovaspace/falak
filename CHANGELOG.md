@@ -1,5 +1,62 @@
 # Changelog
 
+## [0.47.0](https://github.com/manovaspace/falak/compare/v0.46.0...v0.47.0) (2026-12-06)
+
+
+### Features
+
+* **web:** enforce the API client boundary in check-arch ([#921](https://github.com/manovaspace/falak/issues/921)) ([999fd6a](https://github.com/manovaspace/falak/commit/999fd6a9fc4200051b0153c21eaf517bafc2c6d6)), closes [#919](https://github.com/manovaspace/falak/issues/919)
+* **web:** shared react-hook-form and zod layer, first form migrated ([#946](https://github.com/manovaspace/falak/issues/946)) ([5634d2f](https://github.com/manovaspace/falak/commit/5634d2f3a755c29bd8d9170ba3bd91931bfe44cf)), closes [#941](https://github.com/manovaspace/falak/issues/941)
+
+
+### Bug Fixes
+
+* **scripts:** css-usage must not count build output as references ([#938](https://github.com/manovaspace/falak/issues/938)) ([edcff6d](https://github.com/manovaspace/falak/commit/edcff6d597354660241e8a1c41539ac18cebf1ef)), closes [#936](https://github.com/manovaspace/falak/issues/936)
+* **web:** cap scroll-to-load at 10 pages, hide loaded count, and rename expenses to transactions ([#974](https://github.com/manovaspace/falak/issues/974)) ([0400678](https://github.com/manovaspace/falak/commit/04006781a2008f45938769b7d4501e5c1cb74c78))
+
+
+### Code Refactoring
+
+* **core:** route file downloads through the generated SDK ([#920](https://github.com/manovaspace/falak/issues/920)) ([387704f](https://github.com/manovaspace/falak/commit/387704fa1a69b7a81ac7edd5be2d7cc7433bdd2d)), closes [#918](https://github.com/manovaspace/falak/issues/918)
+* enforce feature boundaries in check:arch ([#905](https://github.com/manovaspace/falak/issues/905)) ([1b7aa4d](https://github.com/manovaspace/falak/commit/1b7aa4d6e2f8d87176318c69d84f9171b8c22c14))
+* move account screens into features/me ([#903](https://github.com/manovaspace/falak/issues/903)) ([147f48d](https://github.com/manovaspace/falak/commit/147f48d8276cc8c509088640948dc4c8634c19bb))
+* move finance screens into features/finance ([#907](https://github.com/manovaspace/falak/issues/907)) ([9dffcbd](https://github.com/manovaspace/falak/commit/9dffcbdb498015ec4c21d79697cce1b79dccfc51))
+* move inventory screens into features/inventory ([#906](https://github.com/manovaspace/falak/issues/906)) ([9b3d17b](https://github.com/manovaspace/falak/commit/9b3d17bd75ac7eddf94df8e6f93905e4ee089974))
+* move inventory wizards into features/inventory ([#908](https://github.com/manovaspace/falak/issues/908)) ([6591afb](https://github.com/manovaspace/falak/commit/6591afb28e71a7bb4b008cf8e9181db994496cf6))
+* move org screens into features/org ([#901](https://github.com/manovaspace/falak/issues/901)) ([3c959e6](https://github.com/manovaspace/falak/commit/3c959e62fdf4ad15798f35f1d6c4b97d85924418))
+* move People screens into features/people ([#904](https://github.com/manovaspace/falak/issues/904)) ([e67cfbb](https://github.com/manovaspace/falak/commit/e67cfbbcdd38af0df88d10da5f6457db69c7bb1e))
+* **web:** build every query key on one root per data area ([#910](https://github.com/manovaspace/falak/issues/910)) ([3b3243a](https://github.com/manovaspace/falak/commit/3b3243a9fb445b37b4fc176eebf76f346a736ea4))
+* **web:** choose API error copy in one place ([#917](https://github.com/manovaspace/falak/issues/917)) ([68b8773](https://github.com/manovaspace/falak/commit/68b8773d6f88b435971526e5752ce864ac04d032))
+* **web:** drop the falak-skeleton class from kit Skeleton usages (plan 004 wave 2.3) ([#897](https://github.com/manovaspace/falak/issues/897)) ([e4d2441](https://github.com/manovaspace/falak/commit/e4d244149df009eb6fbecaea870bf3f22cd8d75e))
+* **web:** lib no longer imports from components ([#886](https://github.com/manovaspace/falak/issues/886)) ([3afe05a](https://github.com/manovaspace/falak/commit/3afe05a7fa5c2b0462c05238161511f9a2469459))
+* **web:** make every route file a server component ([#948](https://github.com/manovaspace/falak/issues/948)) ([0f86e2b](https://github.com/manovaspace/falak/commit/0f86e2b7d94f98d3f5dbf98efbf8d87d60ad8301)), closes [#943](https://github.com/manovaspace/falak/issues/943)
+* **web:** move CatalogEntryDialog onto react-hook-form and zod ([#964](https://github.com/manovaspace/falak/issues/964)) ([2364189](https://github.com/manovaspace/falak/commit/23641893da525d5f9dc928bb0ab4e2382b336f13))
+* **web:** move cross-feature modules to src/shared (plan 004 wave 3.1) ([#899](https://github.com/manovaspace/falak/issues/899)) ([615af43](https://github.com/manovaspace/falak/commit/615af439c109872d77036260600eec5910e89453))
+* **web:** move ExpenseEditView onto react-hook-form and zod ([#972](https://github.com/manovaspace/falak/issues/972)) ([2fb0786](https://github.com/manovaspace/falak/commit/2fb07867630223ab8a016f12ec6c667f99f5cb48))
+* **web:** move ExpensePartyForms onto react-hook-form and zod ([#968](https://github.com/manovaspace/falak/issues/968)) ([389ce0d](https://github.com/manovaspace/falak/commit/389ce0dfc0793e8c9ca529a46debf9f972f3dd12))
+* **web:** move finance data into features/finance/api and model ([#913](https://github.com/manovaspace/falak/issues/913)) ([91cc5f5](https://github.com/manovaspace/falak/commit/91cc5f510b653ba9321076bbd9ed62f9aa84e52d))
+* **web:** move FinanceTipsPage payout form onto react-hook-form and zod ([#970](https://github.com/manovaspace/falak/issues/970)) ([8bea4f7](https://github.com/manovaspace/falak/commit/8bea4f75971b54825d5b9439b7e2e7c5007e087c))
+* **web:** move inventory data into features/inventory/api and model ([#912](https://github.com/manovaspace/falak/issues/912)) ([ca875a1](https://github.com/manovaspace/falak/commit/ca875a12df2c5262e128df36e648135e2c990cba))
+* **web:** move org data into features/org/api and model ([#911](https://github.com/manovaspace/falak/issues/911)) ([a51df62](https://github.com/manovaspace/falak/commit/a51df62e5a9457f187bfd53b76a8b2cef46b5afd))
+* **web:** move role and brand forms onto react-hook-form and zod ([#960](https://github.com/manovaspace/falak/issues/960)) ([42c078b](https://github.com/manovaspace/falak/commit/42c078b6f204c91d40904b95bc632fbc3e2fb784))
+* **web:** move StaffPage and EmployeeProfileSection onto react-hook-form and zod ([#966](https://github.com/manovaspace/falak/issues/966)) ([eeb701f](https://github.com/manovaspace/falak/commit/eeb701f59f703f3500c9c81a4696133f5fb2a61a))
+* **web:** move the app frame into shell/ ([#915](https://github.com/manovaspace/falak/issues/915)) ([d720be1](https://github.com/manovaspace/falak/commit/d720be15e7558551790fdec336938c1b7708c465))
+* **web:** move the finance forms onto react-hook-form and zod ([#957](https://github.com/manovaspace/falak/issues/957)) ([2d09e66](https://github.com/manovaspace/falak/commit/2d09e66582ebcd5d960098fc272ca4dbc6a7ca38)), closes [#947](https://github.com/manovaspace/falak/issues/947)
+* **web:** move the store hook into the inventory feature ([#909](https://github.com/manovaspace/falak/issues/909)) ([22ec592](https://github.com/manovaspace/falak/commit/22ec592ff083d58a6594c0423933f91cae215995))
+* **web:** read server state only through feature hooks ([#914](https://github.com/manovaspace/falak/issues/914)) ([977d7dd](https://github.com/manovaspace/falak/commit/977d7ddeb20b76f16f3322aec072f9269248381b))
+* **web:** remove the look overrides on the privacy page ([#958](https://github.com/manovaspace/falak/issues/958)) ([29832ae](https://github.com/manovaspace/falak/commit/29832ae45e2935d8b03b113a704ec3d6d57931f7)), closes [#954](https://github.com/manovaspace/falak/issues/954)
+* **web:** split auth-client, LoginPage, members and expense-edit ([#944](https://github.com/manovaspace/falak/issues/944)) ([8bae44c](https://github.com/manovaspace/falak/commit/8bae44c6a84b66081499b4f3e90558a5609fff17)), closes [#939](https://github.com/manovaspace/falak/issues/939)
+* **web:** split ExpenseWizard into hooks and step components ([#930](https://github.com/manovaspace/falak/issues/930)) ([0c58e23](https://github.com/manovaspace/falak/commit/0c58e23593807344e41d653acac1282ad144586c)), closes [#923](https://github.com/manovaspace/falak/issues/923)
+* **web:** split InvitePage into steps and pure helpers ([#928](https://github.com/manovaspace/falak/issues/928)) ([9c78819](https://github.com/manovaspace/falak/commit/9c78819ceded852ef66e878ff1454b1bfad64ed0)), closes [#924](https://github.com/manovaspace/falak/issues/924)
+* **web:** split RolesPage into editor, delete sheet and page ([#926](https://github.com/manovaspace/falak/issues/926)) ([d177895](https://github.com/manovaspace/falak/commit/d1778953a8a6d57d5c66f0dffb6e1345c58a2954)), closes [#925](https://github.com/manovaspace/falak/issues/925)
+* **web:** split the copy catalog by area ([#952](https://github.com/manovaspace/falak/issues/952)) ([54b68b6](https://github.com/manovaspace/falak/commit/54b68b65dd33899a842ea477d91ed5b7c883bdc3))
+* **web:** split the large finance sheets ([#935](https://github.com/manovaspace/falak/issues/935)) ([e8bd675](https://github.com/manovaspace/falak/commit/e8bd675aed7e2eb4bbc536ee6551cf30913b061d)), closes [#931](https://github.com/manovaspace/falak/issues/931)
+* **web:** split the large inventory screens ([#932](https://github.com/manovaspace/falak/issues/932)) ([ecf286f](https://github.com/manovaspace/falak/commit/ecf286fae7568b9337951eecc4a4afe64f95e373)), closes [#927](https://github.com/manovaspace/falak/issues/927)
+* **web:** split the large org, me and people screens ([#940](https://github.com/manovaspace/falak/issues/940)) ([343c972](https://github.com/manovaspace/falak/commit/343c97285bbc07b1315e62b6c54a6afe79dd3846)), closes [#933](https://github.com/manovaspace/falak/issues/933)
+* **web:** split the remaining expense views and ActivityFilters ([#942](https://github.com/manovaspace/falak/issues/942)) ([91d39e5](https://github.com/manovaspace/falak/commit/91d39e5fe0dbfe0b3483b5f9fab825bef4fbc6bf)), closes [#937](https://github.com/manovaspace/falak/issues/937)
+* **web:** ToneIcon replaces the tone and icon tile classes ([#953](https://github.com/manovaspace/falak/issues/953)) ([43e5e48](https://github.com/manovaspace/falak/commit/43e5e48642b7ca7145466237ad126efa108811d2)), closes [#951](https://github.com/manovaspace/falak/issues/951)
+* **web:** use kit token names instead of product aliases (plan 004 wave 1.4) ([#898](https://github.com/manovaspace/falak/issues/898)) ([7dbb392](https://github.com/manovaspace/falak/commit/7dbb39248e891461356889b1c357cd462103bab9))
+
 ## [0.46.0](https://github.com/manovaspace/falak/compare/v0.45.0...v0.46.0) (2026-12-05)
 
 
