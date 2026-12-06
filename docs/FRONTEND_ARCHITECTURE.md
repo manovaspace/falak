@@ -74,7 +74,8 @@ others. `ItemAvatar`, `PriceValue` and the wizard pieces serve both inventory an
 ```text
 route page ─▶ component ─▶ hook in lib/data ─▶ opsApi (shared/api.ts, OpsApiClient from @falak/core) ─▶ Go API
                                    │
-                    store.ts builds the read model that useStore() returns
+   features/inventory/use-inventory-store.ts builds the inventory read model
+   (useInventoryStore); lib/store.ts holds only the shared domain types
 ```
 
 - Reads are TanStack Query queries. Query keys live next to their fetchers in `lib/data`.

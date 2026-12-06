@@ -57,7 +57,7 @@ Dev server runs on **port 10102**.
 
 - Next.js 16 App Router (`apps/web`) — `en`/`fa` via Settings (localStorage); no `next-intl`. Persian is the default; English is a full translation with the same keys (`apps/web/src/lib/i18n.test.ts`).
 - `@falak/core` — inventory domain + typed API client (workspace package)
-- Web data layer (`apps/web/src/lib/data`) — TanStack Query over the typed client; `useStore()` merges API inventory (items, categories, locations, balances, operators) with the API-backed People document. Inventory and expenses are never persisted in the browser; screens write through `CatalogActions` and the async movement wizards.
+- Web data layer (`apps/web/src/lib/data`) — TanStack Query over the typed client; `useInventoryStore()` (`features/inventory/use-inventory-store.ts`) returns what the role may see and the inventory writes; expense writes come from `useExpenseActions()`. Inventory and expenses are never persisted in the browser; screens write through `CatalogActions` and the async movement wizards.
 - `@falak/people` — payroll / KPI domain; the records live on the API (`GET/PUT /api/v1/people/state`, one versioned document per organization, optimistic concurrency, entitlement `people`, permissions `people.manage` and `people.payroll.read`). The package no longer reads records an older build saved in the browser; that one-time import was removed with no migration shim.
 - `@manovaspace/tokens` / `@manovaspace/ui` use published semver packages (`@manovaspace/tokens@^1.0.0`, `@manovaspace/ui@^1.0.0`)
 - `@manovaspace/versioning` is self-contained in `packages/versioning` (Open Commons package)

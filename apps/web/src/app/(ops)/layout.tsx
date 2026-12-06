@@ -15,6 +15,7 @@ import { OrgPicker } from "../../components/org-picker";
 import PendingAccess from "../../components/PendingAccess";
 import { ShellOrgProvider } from "../../components/shell-org";
 import { ExpenseWizard } from "../../features/finance/expenses/ExpenseWizard";
+import { useInventoryStore } from "../../features/inventory/use-inventory-store";
 import { AdjustWizard } from "../../features/inventory/wizards/AdjustWizard";
 import { MovementWizard } from "../../features/inventory/wizards/MovementWizard";
 import { canAccess, canUseModule, routeModuleFor } from "../../lib/access";
@@ -29,6 +30,7 @@ import {
 import { retry, signOut, switchOrg } from "../../lib/auth-client";
 import { clearBrandingImages } from "../../lib/branding/images";
 import { useTenantBrandingTheme } from "../../lib/branding/use-tenant-document";
+import { useExpenseActions } from "../../lib/data/expenses";
 import { I18nProvider, messages, useI18n } from "../../lib/i18n";
 import {
   OPERATION_PARAM,
@@ -41,11 +43,7 @@ import { type Org, orgPickerRequired } from "../../lib/orgs";
 import { shellGate } from "../../lib/route-gate";
 import { clearSessionCache } from "../../lib/session-cache";
 import { ShellTitleProvider } from "../../lib/shell-title";
-import {
-  type InventoryFilter,
-  type OperationAction,
-  useStore,
-} from "../../lib/store";
+import type { InventoryFilter, OperationAction } from "../../lib/store";
 import { tenantHostForSlug } from "../../lib/tenant/host";
 import { useHostTenant } from "../../lib/tenant/use-host-tenant";
 import { KitLocaleBridge } from "../../shared/kit-locale";
@@ -109,7 +107,8 @@ function OpsLayoutContent({ children }: { children: ReactNode }) {
     permitted,
   });
 
-  const { store, addTransaction, setActualBalance, createExpense } = useStore();
+  const { store, addTransaction, setActualBalance } = useInventoryStore();
+  const { createExpense } = useExpenseActions();
 
   const activeAction = operationFromParam(
     searchParams.get(OPERATION_PARAM),
