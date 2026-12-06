@@ -45,7 +45,9 @@ apps/web/src/
 
 ### Routes
 
-Route groups separate the sign-in pages from the signed-in shell (`app/(ops)/layout.tsx`).
+Route groups separate the sign-in pages from the signed-in shell. `app/(ops)/layout.tsx` renders the client frame in `shell/OpsFrame.tsx`.
+
+Route files are server components. Only `app/error.tsx` and `app/global-error.tsx` are client components, because Next.js requires it. A route awaits its `params` and passes the ids to one client screen in `features/` or `shell/`. A route that renders a screen which reads search params keeps a `Suspense` boundary above that screen.
 
 | Path | Route file |
 | --- | --- |
@@ -159,6 +161,7 @@ unless the change is a visual fix with before and after shots.
 | A feature's `model/` files, `api/*.fetchers.ts` and `api/keys.ts` do not import React, TanStack Query or the kit | `check:arch` (`feature-model-pure`) | Enforced. 0 exceptions |
 | Screens (`.tsx` in `features/`, `shell/`, `components/`) never read `OpsApiError`; error copy comes from `errorCopyKey` and the status helpers in `shared/errors.ts` | `shared/errors.test.ts` | Enforced. 0 exceptions |
 | Only `app/` routes and the shell import `shell/` | `check:arch` (`shell-only-from-app`) | Enforced. 0 exceptions |
+| `app/**/page.tsx` and `app/**/layout.tsx` do not start with `"use client"` | `check:arch` (`route-use-client`) | Enforced. 0 exceptions |
 | `lib/`, `shared/` and `modules/` do not import `features/` | `check:arch` (`lower-layers-no-features`) | Enforced. 0 exceptions |
 | `components/`, `shell/` and other features import a feature only through `features/<name>/index.ts`; `app/` routes may render a feature screen directly | `check:arch` (`feature-public-api`) | Enforced. 0 exceptions |
 | No web file imports the generated global client (`@falak/core/api/generated/client`, including `client.gen` and `client/...`), tests included. Type-only imports from `@falak/core/api/generated` stay allowed | `check:arch` (`no-generated-global-client`) | Enforced. 0 exceptions |

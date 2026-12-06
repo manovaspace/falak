@@ -5,7 +5,7 @@ import { Vazirmatn } from "next/font/google";
 import { DEFAULT_BRAND_PRIMARY } from "../lib/branding/palette";
 import { brandTokens } from "../lib/tokens.generated";
 import "./globals.css";
-import { Providers } from "./providers";
+import { Providers } from "../shared/providers";
 
 const vazirmatn = Vazirmatn({
   subsets: ["arabic", "latin"],

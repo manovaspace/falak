@@ -11,12 +11,12 @@ declare const expect: (actual: unknown) => { toBeDefined: () => void };
  * Inventory list, the movement wizard, Activity with its filters, and Settings.
  */
 const SMOKE_FILES = [
-  "app/(auth)/login/page.tsx",
-  "app/(ops)/layout.tsx",
+  "components/auth/LoginRouteScreen.tsx",
+  "shell/OpsFrame.tsx",
   "app/(ops)/page.tsx",
-  "app/(ops)/inventory/page.tsx",
-  "app/(ops)/inventory/history/page.tsx",
-  "app/(ops)/me/page.tsx",
+  "features/inventory/InventoryHomeScreen.tsx",
+  "features/inventory/ActivityRouteScreen.tsx",
+  "shell/MeScreen.tsx",
   "components/LoginPage.tsx",
   "components/auth/login/LoginForm.tsx",
   "components/auth/login/LoginMethods.tsx",

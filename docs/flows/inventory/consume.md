@@ -16,7 +16,7 @@ When the kitchen or floor uses items from a location, I record how much was used
 
 ## Entry points
 - Quick button «ثبت مصرف» (Record usage) on `/inventory`, third of four quick operations (`apps/web/src/features/inventory/HomePage.tsx:45-63`). Label and wizard title share `consumeAction`.
-- URL `/inventory?action=consume` opens the same wizard (`apps/web/src/app/(ops)/layout.tsx:116-120`, `:335-341`).
+- URL `/inventory?action=consume` opens the same wizard (`apps/web/src/shell/OpsFrame.tsx`).
 - Roles: staff, supervisor, admin, owner, developer (`apps/web/src/lib/operations.ts:35-45`).
 - Needs the inventory module enabled (`apps/web/src/lib/operations.ts:56-66`).
 

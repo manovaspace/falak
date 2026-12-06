@@ -128,6 +128,24 @@ export const RULES = [
   },
 ];
 
+// Route files (app/**/page.tsx and app/**/layout.tsx) are server components.
+// The directive is text, not an import, so it has its own check. The allowlist
+// is empty: no route file may carry the directive (issue 943).
+export const ROUTE_CLIENT_RULE = {
+  id: "route-use-client",
+  why: "Route files must be server components: move the client code into a screen under features/ or shell/, and render that screen from the route file.",
+  allow: {},
+};
+
+const ROUTE_FILE_RE = /^app\/(?:.+\/)?(?:page|layout)\.tsx$/;
+
+// True when the first statement of the file is the "use client" directive,
+// after any leading whitespace or comments.
+export function hasUseClientDirective(text) {
+  const body = text.replace(/^(?:\s|\/\/[^\n]*|\/\*[\s\S]*?\*\/)*/, "");
+  return /^["']use client["']/.test(body);
+}
+
 function walk(dir, out = []) {
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
     const full = path.join(dir, entry.name);
@@ -189,12 +207,37 @@ export function runAll(srcDir = SRC) {
       if (n < max) stale.push({ rule: rule.id, file, found: n, allowed: max });
     }
   }
+  counts[ROUTE_CLIENT_RULE.id] = {};
+  for (const abs of walk(srcDir)) {
+    const file = path.relative(srcDir, abs).split(path.sep).join("/");
+    if (!ROUTE_FILE_RE.test(file)) continue;
+    if (hasUseClientDirective(fs.readFileSync(abs, "utf8"))) {
+      counts[ROUTE_CLIENT_RULE.id][file] = 1;
+    }
+  }
+  for (const [file, n] of Object.entries(counts[ROUTE_CLIENT_RULE.id])) {
+    const max = ROUTE_CLIENT_RULE.allow[file] ?? 0;
+    if (n > max) {
+      failing.push({
+        rule: ROUTE_CLIENT_RULE.id,
+        file,
+        found: n,
+        allowed: max,
+      });
+    }
+  }
   return { failing, stale, counts };
 }
 
 export function printReport(result) {
   const lines = [];
   for (const f of result.failing) {
+    if (f.rule === ROUTE_CLIENT_RULE.id) {
+      lines.push(
+        `${PREFIX}${f.file} starts with "use client". ${ROUTE_CLIENT_RULE.why}`,
+      );
+      continue;
+    }
     lines.push(
       `${PREFIX}${f.file}: ${f.found} import(s) break ${f.rule} (allowed ${f.allowed}). ${RULES.find((r) => r.id === f.rule).why}`,
     );
@@ -205,10 +248,12 @@ export function printReport(result) {
     );
   }
   if (lines.length === 0) {
-    const total = RULES.map(
-      (r) =>
-        `${r.id}: ${Object.values(result.counts[r.id]).reduce((a, b) => a + b, 0)} grandfathered`,
-    ).join(", ");
+    const total = [...RULES, ROUTE_CLIENT_RULE]
+      .map(
+        (r) =>
+          `${r.id}: ${Object.values(result.counts[r.id]).reduce((a, b) => a + b, 0)} grandfathered`,
+      )
+      .join(", ");
     lines.push(`check-arch: ok (${total})`);
   }
   return lines.join("\n");

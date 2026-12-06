@@ -16,7 +16,10 @@ describe("KitLocaleBridge", () => {
   });
 
   it("is mounted inside I18nProvider on every route that has one", () => {
-    for (const file of ["app/(ops)/layout.tsx", "app/(auth)/login/page.tsx"]) {
+    for (const file of [
+      "shell/OpsFrame.tsx",
+      "components/auth/LoginRouteScreen.tsx",
+    ]) {
       const source = read(file);
       assert.ok(
         source.includes("<KitLocaleBridge>"),

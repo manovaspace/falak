@@ -16,7 +16,7 @@ When I count what is on the shelf, I enter the counted quantity, so the system b
 
 ## Entry points
 - Action strip «اصلاح موجودی» (Adjust stock) with hint «هماهنگ با شمارش واقعی» (Match a physical count) on `/inventory`, below the quick operations (`apps/web/src/features/inventory/HomePage.tsx:65-80`). The strip label and the wizard title share the key `adjust`.
-- URL `/inventory?action=adjust` opens the wizard (`apps/web/src/app/(ops)/layout.tsx:116-120`, `:317-324`).
+- URL `/inventory?action=adjust` opens the wizard (`apps/web/src/shell/OpsFrame.tsx`).
 - Roles: not staff. Supervisor, admin, owner, developer (`apps/web/src/lib/operations.ts:35-45`). The strip is hidden for `staff` (`apps/web/src/features/inventory/HomePage.tsx:65`), and `?action=adjust` is ignored for staff (`operationFromParam`).
 - Needs the inventory module enabled (`apps/web/src/lib/operations.ts:56-66`).
 

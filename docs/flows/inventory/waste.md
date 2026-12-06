@@ -16,7 +16,7 @@ When food or goods are thrown away, I record how much and why, so the loss is co
 
 ## Entry points
 - Quick button «ثبت ضایعات» (Record waste) on `/inventory`, fourth of four quick operations (`apps/web/src/features/inventory/HomePage.tsx:45-63`). Label and wizard title share `wasteAction`.
-- URL `/inventory?action=waste` opens the same wizard (`apps/web/src/app/(ops)/layout.tsx:116-120`, `:335-341`).
+- URL `/inventory?action=waste` opens the same wizard (`apps/web/src/shell/OpsFrame.tsx`).
 - Roles: staff, supervisor, admin, owner, developer (`apps/web/src/lib/operations.ts:35-45`).
 - Needs the inventory module enabled (`apps/web/src/lib/operations.ts:56-66`).
 

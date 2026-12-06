@@ -4,21 +4,21 @@ import path from "node:path";
 import { describe, it } from "node:test";
 
 describe("Ops layout access guard", () => {
-  const filePath = path.resolve(__dirname, "./(ops)/layout.tsx");
+  const filePath = path.resolve(__dirname, "../shell/OpsFrame.tsx");
   const fileContent = fs.readFileSync(filePath, "utf-8");
 
   it("delegates route access to the shared manifest", () => {
     assert.ok(
       fileContent.includes("canAccess(pathname, permissions)"),
-      "layout.tsx must evaluate canAccess with the session permissions",
+      "OpsFrame.tsx must evaluate canAccess with the session permissions",
     );
     assert.ok(
       fileContent.includes("shellGate("),
-      "layout.tsx must order its shell states through the shared gate",
+      "OpsFrame.tsx must order its shell states through the shared gate",
     );
     assert.ok(
       fileContent.includes("<NotAllowed />"),
-      "layout.tsx must render the shared NotAllowed screen",
+      "OpsFrame.tsx must render the shared NotAllowed screen",
     );
   });
 
@@ -26,7 +26,7 @@ describe("Ops layout access guard", () => {
     assert.equal(
       /role\s*===\s*["']staff["']/.test(fileContent),
       false,
-      "layout.tsx must not branch on role === 'staff'",
+      "OpsFrame.tsx must not branch on role === 'staff'",
     );
   });
 

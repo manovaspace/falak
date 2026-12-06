@@ -35,7 +35,7 @@ When I open inventory, I see the stock actions I can take now and the sections I
 - **Empty:** no separate empty copy on this page. A user with only the history tile sees only that tile and the quick operations (inferred for staff, from manifest and route rules).
 - **Error:** no page-level error copy on this page. Route data errors show on the destination page.
 - **No permission:** a section the user cannot open is hidden from the grid. Direct URL to a restricted section shows «به این بخش دسترسی ندارید» (You do not have access to this section) with «بازگشت به خانه» (Back to home) (`apps/web/src/components/NotAllowed.tsx`).
-- **Module off:** `inventory` disabled for the organisation shows «این بخش برای سازمان شما فعال نیست» (This section is not enabled for your organisation) instead of the page (`apps/web/src/app/(ops)/layout.tsx`).
+- **Module off:** `inventory` disabled for the organisation shows «این بخش برای سازمان شما فعال نیست» (This section is not enabled for your organisation) instead of the page (`apps/web/src/shell/OpsFrame.tsx`).
 - **Read-only subscription:** banner from `SubscriptionNotice` (suspended or expired). Quick operations stay visible; a submit fails with the subscription copy (see the movement specs).
 
 ## Rules

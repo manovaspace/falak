@@ -35,7 +35,7 @@ describe("disabled module empty state", () => {
 
 describe("ops layout data gating", () => {
   const source = fs.readFileSync(
-    path.resolve(__dirname, "../app/(ops)/layout.tsx"),
+    path.resolve(__dirname, "./OpsFrame.tsx"),
     "utf-8",
   );
 

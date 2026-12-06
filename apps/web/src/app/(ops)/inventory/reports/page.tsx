@@ -1,16 +1,5 @@
-"use client";
-
-import { useRouter } from "next/navigation";
-import ReportsPage from "../../../../features/inventory/ReportsPage";
-import { transactionHref } from "../../../../lib/operations";
+import ReportsRouteScreen from "../../../../features/inventory/ReportsRouteScreen";
 
 export default function ReportsRoute() {
-  const router = useRouter();
-
-  return (
-    <ReportsPage
-      onBack={() => router.back()}
-      onOpenTransaction={(id) => router.push(transactionHref(id))}
-    />
-  );
+  return <ReportsRouteScreen />;
 }

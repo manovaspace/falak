@@ -10,7 +10,7 @@ import { describe, it } from "node:test";
  * `AppShell` must use `<section>` or `<div>` instead.
  */
 const allowedMainFiles = new Set([
-  "app/(ops)/layout.tsx", // StaticBootFallback, shown only while the shell loads
+  "shell/OpsFrame.tsx", // StaticBootFallback, shown only while the shell loads
   "app/global-error.tsx", // root error boundary, replaces the shell on uncaught errors
   "app/falak-home/page.tsx", // workspace opener at / on the bare product host, outside the shell, no shell
   "app/not-found.tsx", // root 404, replaces the shell for unmatched routes

@@ -4,7 +4,6 @@ import type { Employee } from "@falak/people";
 import { calculatePay } from "@falak/people";
 import { Button, Field, Input } from "@manovaspace/ui";
 import Link from "next/link";
-import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import Icon from "../../components/Icon";
 import { shouldAdoptEmployee } from "../../lib/employee-draft";
@@ -16,9 +15,8 @@ import { EmployeePaySection } from "./EmployeePaySection";
 import { EmployeeProfileSection } from "./EmployeeProfileSection";
 import { localeTag, useCanManagePeople, usePeople } from "./people-provider";
 
-export function EmployeePage() {
-  const params = useParams<{ id: string }>();
-  const employeeId = params.id;
+export function EmployeePage({ id }: { id: string }) {
+  const employeeId = id;
   const canManagePeople = useCanManagePeople();
   const {
     state,
