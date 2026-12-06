@@ -8,16 +8,6 @@ import { useDialog } from "../../components/Dialog";
 import { InlineLoadError } from "../../components/InlineLoadError";
 import { ItemAvatar } from "../../components/ItemAvatar";
 import { IconButton, ToneBadge } from "../../components/ui";
-import { inventoryKeys } from "../../lib/data/inventory";
-import { useItemBalancesPage } from "../../lib/data/inventory-detail";
-import {
-  useCategories,
-  useItem,
-  useLocation,
-  useNames,
-} from "../../lib/data/inventory-lookups";
-import { useLedgerPage } from "../../lib/data/ledger";
-import { itemToUi } from "../../lib/data/mappers";
 import { type Locale, useI18n } from "../../lib/i18n";
 import type { PageSize } from "../../lib/list";
 import { localizedName } from "../../lib/localized-name";
@@ -30,6 +20,11 @@ import type {
 } from "../../lib/store";
 import { opsApi } from "../../shared/api";
 import { apiErrorMessageKey } from "../../shared/errors";
+import { useItemBalancesPage } from "./api/detail";
+import { inventoryKeys } from "./api/keys";
+import { useLedgerPage } from "./api/ledger";
+import { useCategories, useItem, useLocation, useNames } from "./api/lookups";
+import { itemToUi } from "./model/mappers";
 
 /** Rows per page in the linked-items section of a category or location. */
 const LINKED_PAGE_SIZE = 20;

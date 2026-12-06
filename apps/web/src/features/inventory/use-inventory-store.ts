@@ -1,8 +1,8 @@
 import { useCallback, useMemo } from "react";
 import { useCurrentUser, useModules, usePermissions } from "../../lib/auth";
-import { useInventoryActions } from "../../lib/data/inventory";
-import { wasteReasons } from "../../lib/data/mappers";
 import type { Store } from "../../lib/store";
+import { useInventoryActions } from "./api/inventory";
+import { wasteReasons } from "./model/mappers";
 
 /**
  * The inventory read model and its writes. The store holds what the role may

@@ -6,12 +6,6 @@ import { useEffect, useRef, useState } from "react";
 import { InlineLoadError } from "../../components/InlineLoadError";
 import { ItemAvatar } from "../../components/ItemAvatar";
 import { IconButton, PageTitle } from "../../components/ui";
-import {
-  stockBadgeStatus,
-  useItemBalancesPage,
-} from "../../lib/data/inventory-detail";
-import { useItem, useNames } from "../../lib/data/inventory-lookups";
-import { useLedgerPage } from "../../lib/data/ledger";
 import { useI18n } from "../../lib/i18n";
 import { inventoryListLabels } from "../../lib/inventory-labels";
 import { localized } from "../../lib/inventory-view";
@@ -23,7 +17,11 @@ import {
 } from "../../lib/list";
 import { type Item, itemMovements, type NamedEntity } from "../../lib/store";
 import { formatNumber } from "../../shared/format";
+import { useItemBalancesPage } from "./api/detail";
+import { useLedgerPage } from "./api/ledger";
+import { useItem, useNames } from "./api/lookups";
 import { ItemMovementRow } from "./ItemMovementRow";
+import { stockBadgeStatus } from "./model/detail";
 import { StockStatusBadge } from "./StockStatusBadge";
 
 const RECENT_MOVEMENT_LIMIT = 10;

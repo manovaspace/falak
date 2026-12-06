@@ -15,6 +15,7 @@ import { MobileTopBar } from "@manovaspace/ui/experimental";
 import { usePathname, useRouter } from "next/navigation";
 import type { ReactNode } from "react";
 import { useCallback, useState } from "react";
+import { useStockAlerts } from "../features/inventory";
 import { useBrandingImages } from "../features/org";
 import {
   moduleEnabled,
@@ -29,7 +30,6 @@ import {
 } from "../lib/auth";
 import { tenantDisplayName } from "../lib/branding/document";
 import { useTenantDocumentIdentity } from "../lib/branding/use-tenant-document";
-import { useStockAlerts } from "../lib/data/inventory-lookups";
 import { hasDisplayName } from "../lib/display-name";
 import { useI18n } from "../lib/i18n";
 import { allModulesSet } from "../lib/modules";

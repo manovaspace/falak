@@ -2,69 +2,37 @@
 
 import type {
   Item as ApiItem,
-  ItemStatusCounts,
   MovementBatchInput,
 } from "@falak/core/api/generated";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useMemo } from "react";
-import { opsApi } from "../../shared/api";
-import { queryRoots } from "../../shared/query-keys";
 import {
   type InventoryListState,
   inventoryItemsQuery,
   inventoryLocationsQuery,
   inventoryStatusCounts,
-} from "../inventory-list";
-import { transactionToBatch } from "../movements/batch";
+} from "../../../lib/inventory-list";
+import { transactionToBatch } from "../../../lib/movements/batch";
 import type {
   CatalogEntry,
   CatalogKind,
-  Item,
   NamedEntity,
   Transaction,
-} from "../store";
+} from "../../../lib/store";
+import { opsApi } from "../../../shared/api";
+import {
+  type InventoryItemsPageResult,
+  type InventoryPageResult,
+  pageStatus,
+} from "../model/inventory";
 import {
   categoryInputFromUi,
   itemInputFromUi,
   itemToUi,
   locationInputFromUi,
   locationToUi,
-} from "./mappers";
-
-export const inventoryKeys = {
-  all: queryRoots.inventory,
-  categories: [...queryRoots.inventory, "categories"] as const,
-  locations: [...queryRoots.inventory, "locations"] as const,
-  items: [...queryRoots.inventory, "items"] as const,
-  balances: [...queryRoots.inventory, "balances"] as const,
-  operators: [...queryRoots.inventory, "operators"] as const,
-  movements: [...queryRoots.inventory, "movements"] as const,
-};
-
-export type InventoryPageStatus = "loading" | "ready" | "error";
-
-export interface InventoryPageResult<T> {
-  items: T[];
-  /** Matching rows on the server across every page, not the loaded slice. */
-  total: number;
-  status: InventoryPageStatus;
-  isFetching: boolean;
-  retry(): void;
-}
-
-export interface InventoryItemsPageResult extends InventoryPageResult<Item> {
-  /**
-   * Server chip totals for the current search and category filters. They
-   * ignore the status filter and page bounds, so they never collapse to the
-   * loaded rows.
-   */
-  statusCounts: ItemStatusCounts;
-}
-
-function pageStatus(isError: boolean, hasData: boolean): InventoryPageStatus {
-  if (isError) return "error";
-  return hasData ? "ready" : "loading";
-}
+} from "../model/mappers";
+import { inventoryKeys } from "./keys";
 
 /**
  * One server page of the item catalog. Search, status, sort and paging happen
@@ -261,5 +229,3 @@ export function useInventoryActions() {
       setActive.mutateAsync({ kind, id, active }).then(() => undefined),
   };
 }
-
-export type { Item, NamedEntity };

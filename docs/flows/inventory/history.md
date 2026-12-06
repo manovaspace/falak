@@ -27,7 +27,7 @@ I look back at what was received, moved, used, wasted or adjusted, and open one 
 4. Filters open in a sheet from the toolbar. The sheet shows an active count and a result count (`apps/web/src/features/inventory/ActivityFilters.tsx`):
    - Date: «همه زمان‌ها» (All time), «دیروز» (Yesterday), «۷ روز اخیر» (Last 7 days), «۳۰ روز اخیر» (Last 30 days), «بازه دلخواه» (Custom range) with «از تاریخ» (From) and «تا تاریخ» (To).
    - Type (multi): receive, transfer, consume, waste, adjust.
-   - Reason: shown only when types are empty or include waste. Options «فاسد شده» (Spoiled), «آسیب دیده» (Damaged), «خطای آماده‌سازی» (Prep error), «سایر» (Other). Web constants, not API (`apps/web/src/lib/data/mappers.ts`).
+   - Reason: shown only when types are empty or include waste. Options «فاسد شده» (Spoiled), «آسیب دیده» (Damaged), «خطای آماده‌سازی» (Prep error), «سایر» (Other). Web constants, not API (`apps/web/src/features/inventory/model/mappers.ts`).
    - Category «همه دسته‌ها» (All categories).
    - Items: a row that opens the item picker sheet; its summary shows the one item's name or the count.
    - Location (single, paged 20, searchable) «همه مکان‌ها» (All locations).

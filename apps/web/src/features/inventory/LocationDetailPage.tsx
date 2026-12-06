@@ -7,8 +7,6 @@ import { ItemAvatar } from "../../components/ItemAvatar";
 import ListToolbar from "../../components/ListToolbar";
 import { IconButton, PageTitle } from "../../components/ui";
 import { countLabel } from "../../lib/count-label";
-import { useInventoryItemsPage } from "../../lib/data/inventory";
-import { stockBadgeStatus } from "../../lib/data/inventory-detail";
 import { useI18n } from "../../lib/i18n";
 import { inventoryListLabels } from "../../lib/inventory-labels";
 import {
@@ -25,6 +23,8 @@ import {
 import type { Item, NamedEntity } from "../../lib/store";
 import { useDebouncedValue } from "../../lib/use-debounced-value";
 import { formatNumber } from "../../shared/format";
+import { useInventoryItemsPage } from "./api/inventory";
+import { stockBadgeStatus } from "./model/detail";
 import { StockStatusBadge } from "./StockStatusBadge";
 
 export function LocationDetailPage({

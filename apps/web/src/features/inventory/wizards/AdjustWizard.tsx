@@ -12,13 +12,6 @@ import {
   localized,
   useSubmitState,
 } from "../../../components/wizards/WizardComponents";
-import {
-  useBalanceAt,
-  useCategories,
-  useItem,
-  useLocation,
-} from "../../../lib/data/inventory-lookups";
-import { useWizardItemsPage } from "../../../lib/data/wizard-queries";
 import { useI18n } from "../../../lib/i18n";
 import {
   categoryFilterOptions,
@@ -33,6 +26,13 @@ import {
 } from "../../../lib/movements/request-key";
 import type { Store, User } from "../../../lib/store";
 import { formatNumber } from "../../../shared/format";
+import {
+  useBalanceAt,
+  useCategories,
+  useItem,
+  useLocation,
+} from "../api/lookups";
+import { useWizardItemsPage } from "../api/wizard-queries";
 import { ItemPicker } from "./ItemPicker";
 
 export interface AdjustWizardProps {

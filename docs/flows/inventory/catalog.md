@@ -57,7 +57,7 @@ I set up what the business stocks and where it is kept: items, locations, catego
 - Deactivating a location is refused when it has an active child or non-zero balance (`apps/api/internal/modules/inventory/store_catalog.go`, `DeactivateLocation`).
 - Deactivating a category is refused when it has active children or active items (`DeactivateCategory`).
 - Inactive items are hidden from new movements. They are still shown in the item list and in history (see the items and history specs).
-- Reasons come from web constants, not the API (`apps/web/src/lib/data/mappers.ts`): spoiled, damaged, prep error, other.
+- Reasons come from web constants, not the API (`apps/web/src/features/inventory/model/mappers.ts`): spoiled, damaged, prep error, other.
 - Pagination label reuses the shared expenses copy «صفحه {page} از {of}» (Page {page} of {of}).
 - Status is in the filter sheet, with a chip only when it is not the default «فقط فعال‌ها». There is no pill row (manovaspace/falak#411) (D: 2026-11-24).
 - Confirm dialogs and exit prompts: cancel first, action last, like sheet footers (D: 2026-11-24, manovaspace/falak#414).

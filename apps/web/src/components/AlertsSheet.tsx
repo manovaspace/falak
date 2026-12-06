@@ -6,7 +6,7 @@ import {
   Row,
   RowList,
 } from "@manovaspace/ui";
-import { type AlertStatus, useStockAlertItems } from "../lib/data/alerts";
+import { type AlertStatus, useStockAlertItems } from "../features/inventory";
 import { useI18n } from "../lib/i18n";
 import type { InventoryFilter } from "../lib/store";
 import { formatNumber } from "../shared/format";

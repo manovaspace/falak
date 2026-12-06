@@ -5,7 +5,6 @@ import { useRef, useState } from "react";
 import { useDialog } from "../../../components/Dialog";
 import { SuccessContent } from "../../../components/wizards/StepContent";
 import { useSubmitState } from "../../../components/wizards/WizardComponents";
-import { useSelectedItemsAt } from "../../../lib/data/wizard-queries";
 import { useI18n } from "../../../lib/i18n";
 import {
   type ItemPickerState,
@@ -34,6 +33,7 @@ import {
 import { movementRules } from "../../../lib/movements/rules";
 import { actionMeta, operationTitles } from "../../../lib/operations";
 import type { ActionType, Store, Transaction, User } from "../../../lib/store";
+import { useSelectedItemsAt } from "../api/wizard-queries";
 import { DetailsStep } from "./movement/DetailsStep";
 import { ItemsStep } from "./movement/ItemsStep";
 import { ReviewStep } from "./movement/ReviewStep";

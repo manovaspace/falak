@@ -1,15 +1,15 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { StockMovement } from "@falak/core/api/generated";
-import type { DateRange } from "../date-filter";
-import { type ActivityFilter, defaultActivityFilter } from "../store";
+import type { DateRange } from "../../../lib/date-filter";
+import { type ActivityFilter, defaultActivityFilter } from "../../../lib/store";
+import { activityQueryKey } from "../api/keys";
 import {
   ACTIVITY_PAGE_SIZE,
   type ActivityMovementPage,
   type ActivityQueryInput,
   activityListQuery,
   activityOperatorNames,
-  activityQueryKey,
   activityQueryParams,
   activityRowKey,
   activityRows,

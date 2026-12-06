@@ -5,17 +5,18 @@ import { useMemo } from "react";
 import Icon from "../../components/Icon";
 import { IconButton, PageTitle, ToneBadge } from "../../components/ui";
 import { ItemAvatar } from "../../components/wizards";
-import {
-  NAME_PLACEHOLDER_CLASS,
-  transactionNameRefs,
-} from "../../lib/data/activity-lookups";
-import { type NameLookup, useNames } from "../../lib/data/inventory-lookups";
 import { type Locale, useI18n } from "../../lib/i18n";
 import { localizedName } from "../../lib/localized-name";
 import { actionMeta } from "../../lib/operations";
 import type { Store, Transaction } from "../../lib/store";
 import { formatNumber } from "../../shared/format";
 import { formatDateTime } from "../../shared/format-date";
+import { useNames } from "./api/lookups";
+import {
+  NAME_PLACEHOLDER_CLASS,
+  transactionNameRefs,
+} from "./model/activity-lookups";
+import type { NameLookup } from "./model/lookups";
 
 export interface TransactionMovementSummaryProps {
   transaction: Transaction;

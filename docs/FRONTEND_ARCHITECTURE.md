@@ -142,7 +142,7 @@ unless the change is a visual fix with before and after shots.
 | Rule | Enforced by | Status |
 | --- | --- | --- |
 | `lib/` does not import `components/` | `check:arch` (`lib-no-components`) | Enforced. 0 exceptions |
-| `lib/data/` does not import React or `@manovaspace/ui` | `check:arch` (`data-no-react-or-kit`) | Enforced. 6 files grandfathered; each leaves as its feature's data moves |
+| `lib/data/` does not import React or `@manovaspace/ui` | `check:arch` (`data-no-react-or-kit`) | Enforced. 1 file grandfathered (`expenses.ts`); it leaves with the finance data |
 | Components (`components/**` and feature `.tsx` files) do not import `@tanstack/react-query`; a feature reads server state through a hook in a `.ts` file of that feature | `check:arch` (`components-no-query-client`) | Enforced. 8 files grandfathered; they move to feature hooks in wave 3 |
 | Files stay at or under 400 lines (tests, `lib/i18n.tsx` and `lib/tokens.generated.ts` exempt) | `check:size` | Enforced. 31 files grandfathered at their current length |
 | No hex colours, raw palette classes, arbitrary font sizes or arbitrary pixel values | `check:ui` | Enforced. Look overrides are allowlisted (wave 2) |
@@ -192,7 +192,7 @@ Known exceptions that are still in the code:
 
 ## 6. Not migrated yet
 
-- `shell/`. Every feature's screens are moved (wave 3.2); `org` keeps its data in `features/org/{api,model}`; the other features' data hooks still live in `lib/data/`. Query keys already start from `shared/query-keys.ts`. `shared/` holds nine modules.
+- `shell/`. Every feature's screens are moved (wave 3.2); `org` and `inventory` keep their data in `features/<name>/{api,model}`; finance's data hooks still live in `lib/data/`, with its mappers in `lib/data/expense-mappers.ts`. Query keys already start from `shared/query-keys.ts`. `shared/` holds nine modules.
 - Forms still use local state. `react-hook-form`, `zod` and `@hookform/resolvers` are installed as
   peer dependencies of the kit, and wave 4 moves forms onto them.
 - The three largest product files are over budget and are split in wave 4: `ExpenseWizard.tsx`

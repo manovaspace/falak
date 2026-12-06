@@ -13,7 +13,7 @@ import {
 import { opsApi } from "../../shared/api";
 import { toLatinNumerals } from "../../shared/numerals";
 import { queryRoots } from "../../shared/query-keys";
-import { type PartySummary, partySummaryToUi } from "./mappers";
+import { type PartySummary, partySummaryToUi } from "./expense-mappers";
 
 /** Provider (who the expense was paid to) in the UI shape. */
 export type Provider = {

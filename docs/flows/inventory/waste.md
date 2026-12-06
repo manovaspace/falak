@@ -28,7 +28,7 @@ When food or goods are thrown away, I record how much and why, so the loss is co
 5. «بررسی نهایی» (Review). «مبدأ» (Source) card, then per item: quantity with unit and the reason name.
 6. «ثبت» (Record) sends one request: `POST /api/v1/movements/batches`, action `waste`, one entry per item with `location_id` (the source), `quantity`, `reason_code` and `notes` (the description) (`apps/web/src/lib/movements/batch.ts:35-46`).
 
-Reasons offered (fixed in client, `apps/web/src/lib/data/mappers.ts:31-45`):
+Reasons offered (fixed in client, `apps/web/src/features/inventory/model/mappers.ts`):
 - «فاسد شده» (Spoiled) = `spoiled`
 - «آسیب دیده» (Damaged) = `damaged`
 - «خطای آماده‌سازی» (Prep error) = `prep_error`
@@ -57,11 +57,11 @@ Reasons offered (fixed in client, `apps/web/src/lib/data/mappers.ts:31-45`):
 - Server: one `WASTE` ledger row per item with negative quantity, reason code and notes (`apps/api/internal/modules/inventory/movement_batches.go:227-230`).
 - Server: shortfall returns `insufficient_stock`; the location is locked during the balance read (`apps/api/internal/modules/inventory/movement_batches.go:103-117`).
 - Reason and description are stored per row, so each item carries its own reason (`apps/web/src/lib/movements/batch.ts:35-46`).
-- History: one waste transaction per batch, with the reason on the line (`apps/web/src/lib/data/mappers.ts:149-161`, `apps/web/src/lib/data/mappers.ts:164-200`).
+- History: one waste transaction per batch, with the reason on the line (`apps/web/src/features/inventory/model/mappers.ts`, `apps/web/src/features/inventory/model/mappers.ts`).
 - Success: no toast. Dialog shows «ضایعات ثبت شد؛ حیف شد!» (Waste recorded successfully), «انجام شد» (Done), «بازگشت به خانه» (Return home, closes the wizard only).
 - Double submit and retry: same as Receive. One in-flight guard and a stable request id for the same draft.
 - Close: with nothing selected and no source, closes at once. Otherwise asks «از این عملیات خارج می‌شوید؟» (Exit this operation?).
-- Balances: stock falls at the source. All inventory queries refetch on success (`apps/web/src/lib/data/inventory.ts:147-149`).
+- Balances: stock falls at the source. All inventory queries refetch on success (`apps/web/src/features/inventory/api/inventory.ts`).
 - Reasons are shown only for the waste type (`apps/web/src/features/inventory/wizards/movement/DetailsStep.tsx`, filter on `reason.type === type`).
 - Confirm dialogs and exit prompts: cancel first, action last, like sheet footers (D: 2026-11-24, manovaspace/falak#414).
 
@@ -78,7 +78,7 @@ Reasons offered (fixed in client, `apps/web/src/lib/data/mappers.ts:31-45`):
 - Storybook: `none yet`
 
 ## Open questions
-- Reason list is hard-coded in `apps/web/src/lib/data/mappers.ts:31-45`, while the server validates against its reasons table. The wizard never reads `GET /reasons`. Keep the fixed list, or read it from the server?
+- Reason list is hard-coded in `apps/web/src/features/inventory/model/mappers.ts`, while the server validates against its reasons table. The wizard never reads `GET /reasons`. Keep the fixed list, or read it from the server?
 - Details heading «مقدار و دلیل» and the reason copy follow the code. Handbook (`modules/inventory.md`, Waste) matches: one reason per item.
 - Source pickers list inactive locations (`apps/web/src/components/wizards/WizardComponents.tsx:89-97`). The server refuses them with a generic error.
 - Staff without stock read rely on the server refusal for overdraw. See Transfer open questions.

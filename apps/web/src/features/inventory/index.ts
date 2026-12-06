@@ -1,0 +1,8 @@
+// The inventory feature's public surface. Code outside features/inventory
+// imports from here, never from a file inside the feature (check-arch
+// feature-public-api).
+export { useStockAlertItems } from "./api/alerts";
+export { useInventoryLocationsPage } from "./api/inventory";
+export { inventoryKeys } from "./api/keys";
+export { useStockAlerts } from "./api/lookups";
+export type { AlertStatus } from "./model/alerts";

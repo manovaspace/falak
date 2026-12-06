@@ -4,7 +4,6 @@ import { Button, SegmentedControl } from "@manovaspace/ui";
 import { useState } from "react";
 import Icon from "../../components/Icon";
 import { ReportsSkeleton } from "../../components/loading/Skeletons";
-import { countsByColumn, useMovementSummary } from "../../lib/data/reports";
 import { useI18n } from "../../lib/i18n";
 import { actionMeta } from "../../lib/operations";
 import {
@@ -23,6 +22,8 @@ import {
   totalOf,
 } from "../../lib/period";
 import ActivityChart, { type ChartBucket } from "./ActivityChart";
+import { useMovementSummary } from "./api/reports";
+import { countsByColumn } from "./model/reports";
 
 const periodModes: PeriodMode[] = ["day", "week", "month"];
 

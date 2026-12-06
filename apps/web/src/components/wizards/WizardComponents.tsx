@@ -11,7 +11,7 @@ import {
   SelectableOptionCard,
 } from "@manovaspace/ui";
 import { useCallback, useRef, useState } from "react";
-import { useInventoryLocationsPage } from "../../lib/data/inventory";
+import { useInventoryLocationsPage } from "../../features/inventory";
 import { useI18n } from "../../lib/i18n";
 import { defaultInventoryListState } from "../../lib/inventory-list";
 import { localizedName } from "../../lib/localized-name";

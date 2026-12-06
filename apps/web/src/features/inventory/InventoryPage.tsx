@@ -6,16 +6,6 @@ import Icon from "../../components/Icon";
 import { InlineLoadError } from "../../components/InlineLoadError";
 import { ListPageSkeleton } from "../../components/loading/Skeletons";
 import { AppListPage } from "../../components/page/AppListPage";
-import {
-  useInventoryItemsPage,
-  useInventoryLocationsPage,
-} from "../../lib/data/inventory";
-import { useLocationOptions } from "../../lib/data/inventory-detail";
-import {
-  useCategories,
-  useItem,
-  useLocation,
-} from "../../lib/data/inventory-lookups";
 import { focusRow } from "../../lib/focus-row";
 import { useI18n } from "../../lib/i18n";
 import { inventoryListLabels } from "../../lib/inventory-labels";
@@ -30,6 +20,12 @@ import { clampPage, type PageSize, pageForSizeChange } from "../../lib/list";
 import type { CatalogActions, Store } from "../../lib/store";
 import { useDebouncedValue } from "../../lib/use-debounced-value";
 import { AddItemDialog } from "./AddItemDialog";
+import { useLocationOptions } from "./api/detail";
+import {
+  useInventoryItemsPage,
+  useInventoryLocationsPage,
+} from "./api/inventory";
+import { useCategories, useItem, useLocation } from "./api/lookups";
 import {
   inventoryItemsEmptyState,
   inventoryLocationsEmptyState,

@@ -25,7 +25,7 @@ I see how many stock movements happened in each period, by type, and compare it 
 4. «دوره‌ی قبل» (Previous period) moves back one period. «دوره‌ی بعد» (Next period) moves forward. It is disabled when the selected period ends at or after now.
 5. Four cards, in this order: «ورود کالا» (Stock in), «انتقال» (Transfer), «ضایعات» (Waste), «مصرف» (Consume). Each shows the period total as a number.
 6. Chart «نمودار گردش‌ها» (Movement chart), hint «تعداد گردش‌ها به تفکیک نوع در این دوره» (Number of movements by type in this period). Day mode: 8 columns of 3 hours. Week mode: one column per day. Month mode: one column per day, with a label every 5th day.
-7. Data: `useMovementSummary` (`apps/web/src/lib/data/reports.ts`) calls `opsApi.getMovementSummary`, which sends `GET /api/v1/movements/summary` with `from`, `to`, `interval` (`3h` in day mode, `day` otherwise) and `timezone` (the viewer's zone; `Asia/Tehran` if unknown).
+7. Data: `useMovementSummary` (`apps/web/src/features/inventory/api/reports.ts`) calls `opsApi.getMovementSummary`, which sends `GET /api/v1/movements/summary` with `from`, `to`, `interval` (`3h` in day mode, `day` otherwise) and `timezone` (the viewer's zone; `Asia/Tehran` if unknown).
 
 ## States
 - **Loading:** `ReportsSkeleton` (`apps/web/src/components/loading/Skeletons.tsx`) until the first response. When the period changes, the previous numbers stay on screen until the new ones land (`placeholderData` in `reports.ts`).
@@ -36,7 +36,7 @@ I see how many stock movements happened in each period, by type, and compare it 
 
 ## Rules
 - Counts only. The page shows no quantities.
-- `adjust` is left out of the cards and the chart (`countActions` in `apps/web/src/lib/period.ts`, `countsByColumn` in `apps/web/src/lib/data/reports.ts`). The API still returns it.
+- `adjust` is left out of the cards and the chart (`countActions` in `apps/web/src/lib/period.ts`, `countsByColumn` in `apps/web/src/features/inventory/model/reports.ts`). The API still returns it.
 - A period includes its start and excludes its end (`apps/web/src/lib/period.ts`).
 - Weeks start on Saturday in `fa` and on Monday in `en` (`weekStartDay` in `period.ts`).
 - Columns are cut in the viewer's time zone (`viewerTimezone` in `reports.ts`).

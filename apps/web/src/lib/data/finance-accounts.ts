@@ -12,7 +12,7 @@ import {
 } from "@tanstack/react-query";
 import { opsApi } from "../../shared/api";
 import { queryRoots } from "../../shared/query-keys";
-import { type PartySummary, partySummaryToUi } from "./mappers";
+import { type PartySummary, partySummaryToUi } from "./expense-mappers";
 
 /** Finance account (who the expense was paid from) in the UI shape. */
 export type FinanceAccount = {

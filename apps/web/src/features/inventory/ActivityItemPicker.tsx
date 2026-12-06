@@ -5,11 +5,11 @@ import {
   type EntityPickerOption,
   EntityPickerSheet,
 } from "../../components/wizards/EntityPicker";
-import { useItemPickerPages } from "../../lib/data/activity-lookups";
-import { useCategories } from "../../lib/data/inventory-lookups";
 import { useI18n } from "../../lib/i18n";
 import { addAllMatching, toggleSelection } from "../../lib/item-picker";
 import { useDebouncedValue } from "../../lib/use-debounced-value";
+import { useItemPickerPages } from "./api/activity-lookups";
+import { useCategories } from "./api/lookups";
 
 /**
  * Item filter of the history: a bottom sheet over the filter sheet. The

@@ -50,8 +50,8 @@ When goods arrive, I record each item and how much goes to which location, in on
 - Success: no toast. The dialog shows the success view: «کالاها رسیدن و سر جاشون نشستن!» (Items received successfully), «انجام شد» (Done), and «بازگشت به خانه» (Return home). Return home only closes the wizard; the user stays on the page.
 - Double submit: `useSubmitState` blocks a second call while one is in flight (`apps/web/src/components/wizards/WizardComponents.tsx:357`). The primary button gets the pending flag; kit rendering not read (inferred).
 - Retry: the same draft keeps its request id (`apps/web/src/lib/movements/request-key.ts`). The server replays a known id only when hash and operator match; otherwise `request_id_reused` (`apps/api/internal/modules/inventory/store_movements.go:218-223`, `:259`). Changing any row mints a new id.
-- History: each row writes one `INBOUND` ledger row. A trigger raises `inventory.stock_balances` (`apps/api/internal/platform/migrations/00047_stock_balances.sql:54`). History groups the batch into one receive (`apps/web/src/lib/data/mappers.ts:164`). Shows on `/inventory/history` (inferred).
-- Balances: every inventory query is invalidated on success, so item stock and balances refetch (`apps/web/src/lib/data/inventory.ts:147-149`).
+- History: each row writes one `INBOUND` ledger row. A trigger raises `inventory.stock_balances` (`apps/api/internal/platform/migrations/00047_stock_balances.sql:54`). History groups the batch into one receive (`apps/web/src/features/inventory/model/mappers.ts`). Shows on `/inventory/history` (inferred).
+- Balances: every inventory query is invalidated on success, so item stock and balances refetch (`apps/web/src/features/inventory/api/inventory.ts`).
 - The draft lives in component state. A reload loses it (`apps/web/src/features/inventory/wizards/MovementWizard.tsx:74`).
 - Cost fields are out of scope (handbook, `modules/inventory.md`).
 - No undo (D: 2026-11-24). A stock mistake is fixed by a new record that leaves a trace; the success step may link to the right correction flow.

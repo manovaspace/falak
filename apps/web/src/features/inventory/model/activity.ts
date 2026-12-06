@@ -1,23 +1,17 @@
-"use client";
-
 import type {
   ListMovementsData,
   ListMovementsResponse,
   StockMovement,
 } from "@falak/core/api/generated";
-import { useInfiniteQuery } from "@tanstack/react-query";
-import { useMemo } from "react";
-import { opsApi } from "../../shared/api";
-import type { DateRange } from "../date-filter";
-import { effectiveDateRange } from "../date-presets";
-import type { ListFilters, ListQuery, PageSize } from "../list";
+import type { DateRange } from "../../../lib/date-filter";
+import { effectiveDateRange } from "../../../lib/date-presets";
+import type { ListFilters, ListQuery, PageSize } from "../../../lib/list";
 import {
   type ActionType,
   type ActivityFilter,
   ALL_FILTER_VALUE,
   type Transaction,
-} from "../store";
-import { inventoryKeys } from "./inventory";
+} from "../../../lib/store";
 import { movementsToTransactions } from "./mappers";
 
 /** One API batch of ledger rows; the counter reports loaded rows, not batches. */
@@ -162,13 +156,6 @@ export function activityQueryParams(
   return activityListParams(activityListQuery(input));
 }
 
-/** One infinite-query key per server parameter set; a filter change is a new key. */
-export function activityQueryKey(
-  params: ActivityServerParams,
-): readonly unknown[] {
-  return [...inventoryKeys.movements, "activity", params];
-}
-
 /**
  * Operator display names keyed by operator id, read from the loaded ledger
  * rows. The rows carry the name, so the list never needs the operator
@@ -280,57 +267,4 @@ export function nextActivityPage(
   return last.items.length > 0 && loaded < last.total
     ? pages.length + 1
     : undefined;
-}
-
-/**
- * The history list, filtered, sorted and paged by the API so it stays correct
- * beyond the first few hundred movements. Pages load on demand; operations
- * that span two pages merge once both are in. The shared query is part of the
- * key, so changing a filter starts a fresh accumulator instead of appending to
- * the old pages.
- */
-export function useActivityMovements(
-  listQuery: ActivityListQuery,
-  enabled: boolean,
-): ActivityResult {
-  const params = activityListParams(listQuery);
-  const query = useInfiniteQuery({
-    queryKey: activityQueryKey(params),
-    queryFn: ({ pageParam }) =>
-      opsApi.listMovements({
-        ...params,
-        page: pageParam,
-        page_size: ACTIVITY_PAGE_SIZE,
-      }),
-    initialPageParam: 1,
-    getNextPageParam: nextActivityPage,
-    enabled,
-  });
-
-  const pages = query.data?.pages;
-  const transactions = useMemo(
-    () => activityTransactions(pages, listQuery.sort),
-    [pages, listQuery.sort],
-  );
-  const totals = activityTotals(pages);
-  const operatorNames = useMemo(() => activityOperatorNames(pages), [pages]);
-
-  return {
-    transactions,
-    operatorNames,
-    total: totals.total,
-    operationTotal: totals.operationTotal,
-    loadedRows: totals.loadedRows,
-    status: query.isError ? "error" : query.data ? "ready" : "loading",
-    isFetching: query.isFetching,
-    hasMore: query.hasNextPage,
-    isFetchingMore: query.isFetchingNextPage,
-    loadMore: () => {
-      if (!query.isFetchingNextPage) void query.fetchNextPage();
-    },
-    retry: () => {
-      if (query.isFetchNextPageError) void query.fetchNextPage();
-      else void query.refetch();
-    },
-  };
 }

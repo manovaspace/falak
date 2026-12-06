@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { describe, it } from "node:test";
 
-const SRC_ROOT = path.resolve(__dirname, "../..");
+const SRC_ROOT = path.resolve(__dirname, "../../..");
 const SELF = "inventory-preload-removed.test.ts";
 
 // Symbols and reads that belonged to the removed whole-collection preload.

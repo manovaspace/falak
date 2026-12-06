@@ -3,8 +3,8 @@ import fs from "node:fs";
 import path from "node:path";
 import { describe, it } from "node:test";
 import type { Item as ApiItem } from "@falak/core/api/generated";
-import type { Item } from "../store";
-import { itemInputFromUi } from "./mappers";
+import type { Item } from "../../../lib/store";
+import { itemInputFromUi } from "../model/mappers";
 
 const source = fs.readFileSync(
   path.resolve(__dirname, "./inventory.ts"),
@@ -13,9 +13,8 @@ const source = fs.readFileSync(
 
 function actionsBody(): string {
   const start = source.indexOf("export function useInventoryActions(");
-  const end = source.indexOf("export type { Item, NamedEntity };");
-  assert.ok(start > 0 && end > start, "useInventoryActions must exist");
-  return source.slice(start, end);
+  assert.ok(start > 0, "useInventoryActions must exist");
+  return source.slice(start);
 }
 
 describe("useInventoryActions item save", () => {

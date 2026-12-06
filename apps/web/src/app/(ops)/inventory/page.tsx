@@ -1,9 +1,9 @@
 "use client";
 
+import { useStockAlerts } from "../../../features/inventory/api/lookups";
 import HomePage from "../../../features/inventory/HomePage";
 import { inventoryAttention } from "../../../lib/attention";
 import { useCurrentUser, usePermissions } from "../../../lib/auth";
-import { useStockAlerts } from "../../../lib/data/inventory-lookups";
 import { useOperations } from "../../../lib/operations-context";
 
 export default function InventoryOverviewRoute() {

@@ -1,19 +1,19 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { InventoryBalance } from "@falak/core/api/generated";
-import { OpsApiError } from "../../shared/api";
+import { OpsApiError } from "../../../shared/api";
+import { lookupKeys } from "../api/keys";
+import { fetchAll } from "../api/lookups.fetchers";
 import {
   alertCounts,
   balanceQuantity,
   balanceStatus,
   chunkIds,
-  fetchAll,
-  lookupKeys,
   lookupOutcome,
   operatorsQuery,
   queryStatus,
   uniqueIds,
-} from "./inventory-lookups";
+} from "./lookups";
 
 /** Serves `total` rows in pages of `pageSize`, like the list endpoints do. */
 function serve(total: number, pageSize: number) {

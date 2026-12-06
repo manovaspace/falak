@@ -4,11 +4,11 @@ import { Button } from "@manovaspace/ui";
 import { useRouter } from "next/navigation";
 import { use } from "react";
 import { InlineLoadError } from "../../../../../components/InlineLoadError";
+import { useTransactionOperatorName } from "../../../../../features/inventory/api/activity-lookups";
+import { useLedgerPage } from "../../../../../features/inventory/api/ledger";
 import { TransactionPage } from "../../../../../features/inventory/TransactionPage";
 import { useInventoryStore } from "../../../../../features/inventory/use-inventory-store";
 import { useCurrentUser } from "../../../../../lib/auth";
-import { useTransactionOperatorName } from "../../../../../lib/data/activity-lookups";
-import { useLedgerPage } from "../../../../../lib/data/ledger";
 import { useI18n } from "../../../../../lib/i18n";
 
 // A transaction is one batch of rows; the API returns at most 100 per page.

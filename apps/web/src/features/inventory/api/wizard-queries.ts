@@ -3,16 +3,16 @@
 import type { Item as ApiItem } from "@falak/core/api/generated";
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
-import { opsApi } from "../../shared/api";
 import {
   type InventoryItemsQuery,
   inventoryItemsQuery,
-} from "../inventory-list";
-import type { ItemPickerRequest } from "../item-picker";
-import type { Item } from "../store";
-import { inventoryKeys } from "./inventory";
-import { chunkIds, NAME_CHUNK_SIZE, uniqueIds } from "./inventory-lookups";
-import { itemToUi } from "./mappers";
+} from "../../../lib/inventory-list";
+import type { ItemPickerRequest } from "../../../lib/item-picker";
+import type { Item } from "../../../lib/store";
+import { opsApi } from "../../../shared/api";
+import { chunkIds, NAME_CHUNK_SIZE, uniqueIds } from "../model/lookups";
+import { itemToUi } from "../model/mappers";
+import { inventoryKeys } from "./keys";
 
 /**
  * Item reads for the movement and adjust wizards. The item picker's list is
