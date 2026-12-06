@@ -21,7 +21,7 @@ function kitListPage() {
 }
 
 const addActionPages = [
-  "./ExpensesPage.tsx",
+  "../features/finance/expenses/ExpensesPage.tsx",
   "../features/inventory/InventoryPage.tsx",
   "../features/org/members/MembersPage.tsx",
   "../features/org/settings/RolesPage.tsx",
@@ -144,7 +144,7 @@ describe("Single create action and ListToolbar order", () => {
 
   it("each list page exposes exactly one add control in primaryAction", () => {
     const inventory = read("../features/inventory/InventoryPage.tsx");
-    const expenses = read("./ExpensesPage.tsx");
+    const expenses = read("../features/finance/expenses/ExpensesPage.tsx");
     const members = read("../features/org/members/MembersPage.tsx");
     const roles = read("../features/org/settings/RolesPage.tsx");
     const staff = read("../features/people/StaffPage.tsx");

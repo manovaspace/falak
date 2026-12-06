@@ -56,7 +56,7 @@ export const RAW_ELEMENT = {
       "no-logo pressed pill, logo image tile and selectable colour swatch; kit has no selectable pill, image tile or swatch picker",
     issue: "https://github.com/manovaspace/design-system/issues/142",
   },
-  "components/ExpenseFile.tsx": {
+  "features/finance/expenses/ExpenseFile.tsx": {
     count: 1,
     reason: "receipt image tile that opens the lightbox; kit has no image tile",
     issue: "https://github.com/manovaspace/design-system/issues/142",
@@ -67,7 +67,7 @@ export const RAW_ELEMENT = {
       "quick-operation tiles on the home dashboard; kit has no action tile",
     issue: "https://github.com/manovaspace/design-system/issues/142",
   },
-  "components/wizards/ExpenseWizard.tsx": {
+  "features/finance/expenses/ExpenseWizard.tsx": {
     count: 6,
     reason:
       "two receipt image tiles and four hidden camera/file inputs; kit has no image tile or file-picker trigger",
@@ -261,25 +261,25 @@ export const KIT_LOOK_OVERRIDE = {
       "pre-ADR-078 look classes on kit components (rounded-2xl, border, border-border, bg-card, …)",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
-  "components/ExpenseFile.tsx": {
+  "features/finance/expenses/ExpenseFile.tsx": {
     count: 2,
     reason:
       "pre-ADR-078 look classes on kit components (falak-skeleton, size-full, rounded-none)",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
-  "components/ExpenseLightbox.tsx": {
+  "features/finance/expenses/ExpenseLightbox.tsx": {
     count: 8,
     reason:
       "pre-ADR-078 look classes on kit components (p-0, border-0, bg-transparent, shadow-none, …)",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
-  "components/ExpensePaymentProgress.tsx": {
+  "features/finance/expenses/ExpensePaymentProgress.tsx": {
     count: 8,
     reason:
       "pre-ADR-078 look classes on kit components (h-1.5, bg-muted, [&>[data-slot=progress-indicator]]:motion-reduce:transition-none, [&>[data-slot=progress-indicator]]:bg-status-success, …)",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
-  "components/ExpensePaymentsTimeline.tsx": {
+  "features/finance/expenses/ExpensePaymentsTimeline.tsx": {
     count: 19,
     reason:
       "pre-ADR-078 look classes on kit components (min-h-11, touch-target, px-3, text-xs, …)",
@@ -383,66 +383,66 @@ export const KIT_LOOK_OVERRIDE = {
       "pre-ADR-078 look classes on kit components (min-h-11, size-4, font-mono, size-11, …)",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
-  "components/expenses/ExpenseDetailView.tsx": {
+  "features/finance/expenses/ExpenseDetailView.tsx": {
     count: 10,
     reason:
       "pre-ADR-078 look classes on kit components (text-xs, font-semibold, h-7, px-2, …)",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
-  "components/expenses/ExpenseEditView.tsx": {
+  "features/finance/expenses/ExpenseEditView.tsx": {
     count: 14,
     reason:
       "pre-ADR-078 look classes on kit components (min-h-11, text-xs, px-4, falak-skeleton, …)",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
-  "components/expenses/ExpenseHistoryView.tsx": {
+  "features/finance/expenses/ExpenseHistoryView.tsx": {
     count: 12,
     reason:
       "pre-ADR-078 look classes on kit components (min-h-11, text-xs, falak-skeleton, h-4, …)",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
-  "components/expenses/ExpenseRevisionView.tsx": {
+  "features/finance/expenses/ExpenseRevisionView.tsx": {
     count: 11,
     reason:
       "pre-ADR-078 look classes on kit components (min-h-11, text-xs, px-4, falak-skeleton, …)",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
-  "components/expenses/ExpenseRow.tsx": {
+  "features/finance/expenses/ExpenseRow.tsx": {
     count: 3,
     reason:
       "pre-ADR-078 look classes on kit components ([--ui-row-gutter:0.5rem], text-xs, font-semibold)",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
-  "components/expenses/ExpenseRowsSkeleton.tsx": {
+  "features/finance/expenses/ExpenseRowsSkeleton.tsx": {
     count: 9,
     reason:
       "pre-ADR-078 look classes on kit components ([--ui-row-gutter:0.5rem], falak-skeleton, h-3.5, rounded, …)",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
-  "components/finance/PartyFactsSkeleton.tsx": {
+  "features/finance/PartyFactsSkeleton.tsx": {
     count: 4,
     reason:
       "pre-ADR-078 look classes on kit components (falak-skeleton, h-3, rounded, h-4)",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
-  "components/finance/PartyRows.tsx": {
+  "features/finance/PartyRows.tsx": {
     count: 5,
     reason:
       "pre-ADR-078 look classes on kit components ([--ui-row-gutter:0.5rem], falak-skeleton, h-3.5, rounded, …)",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
-  "components/finance/PartyStatusToggle.tsx": {
+  "features/finance/PartyStatusToggle.tsx": {
     count: 1,
     reason: "pre-ADR-078 look classes on kit components (min-h-11)",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
-  "components/finance/PartySummaryCards.tsx": {
+  "features/finance/PartySummaryCards.tsx": {
     count: 4,
     reason:
       "pre-ADR-078 look classes on kit components (falak-skeleton, h-24, rounded-xl, min-h-24)",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
-  "components/finance/ProvidersPage.tsx": {
+  "features/finance/ProvidersPage.tsx": {
     count: 3,
     reason: "pre-ADR-078 look classes on kit components (min-h-11, text-xs)",
     issue: "https://github.com/manovaspace/falak/issues/438",

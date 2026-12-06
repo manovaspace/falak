@@ -1,5 +1,5 @@
-import { ExpensePaymentProgress } from "@falak/web/components/ExpensePaymentProgress";
 import { PriceValue } from "@falak/web/components/PriceValue";
+import { ExpensePaymentProgress } from "@falak/web/features/finance/expenses/ExpensePaymentProgress";
 import { useI18n } from "@falak/web/lib/i18n";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 

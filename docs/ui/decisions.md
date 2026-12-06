@@ -18,7 +18,7 @@ Agents add an entry the same day the owner decides something; the open questions
 ### 2026-10-28 · Empty states and operation notices: playful Persian, Mazandarani on fa
 - **Decision:** Empty states are playful and warm; they say what this is and give the next step. The empty location line is Mazandarani «هیچی ونه دله دنیه». On `fa` pages, error and success notices of operation flows use playful Mazandarani lines, for example «کارش جور ونشد. یه دفه دیگه امتحان کنین.» (generic failure) and «کالاها رسیدن و سر جاشون نشستن!» (receive success). Other empty states use playful standard Persian. English stays plain.
 - **Why:** Owner voice for the product. Empty states must tell the user the next step.
-- **Where applied:** `apps/web/src/lib/i18n.tsx` (`noStockInLocation`, `actionFailedFallback`, `receiveSuccess`, `noItemsYet`); `features/inventory/EmptyStates.tsx`; `components/expenses/ExpenseListEmpty.tsx`.
+- **Where applied:** `apps/web/src/lib/i18n.tsx` (`noStockInLocation`, `actionFailedFallback`, `receiveSuccess`, `noItemsYet`); `features/inventory/EmptyStates.tsx`; `features/finance/expenses/ExpenseListEmpty.tsx`.
 - **Source:** owner, Fryto Ops era, carried into Falak.
 
 ### 2026-11-09 · Workspace of modules chosen from three options
@@ -82,7 +82,7 @@ Agents add an entry the same day the owner decides something; the open questions
   - D2: edits send the version they started from; a stale edit gets `409 expense_version_conflict`.
   - D3: append-only history with restore. Restore appends a revision; no redo or branch browser.
 - **Why:** Owner review of `/finance/expenses` and the expense detail.
-- **Where applied:** `apps/web/src/components/expenses/ExpenseDetailDialog.tsx`, `ExpenseHistoryView.tsx`, `ExpenseRevisionView.tsx`, `components/expenses/ExpenseRow.tsx`; `docs/archive/2026-11-15-expense-edit-and-history.md`.
+- **Where applied:** `apps/web/src/features/finance/expenses/ExpenseDetailDialog.tsx`, `ExpenseHistoryView.tsx`, `ExpenseRevisionView.tsx`, `features/finance/expenses/ExpenseRow.tsx`; `docs/archive/2026-11-15-expense-edit-and-history.md`.
 - **Source:** owner request; `docs/archive/2026-11-15-expense-edit-and-history.md` (Decisions table).
 
 ### 2026-11-15 · Timestamps print in Asia/Tehran
@@ -113,7 +113,7 @@ Agents add an entry the same day the owner decides something; the open questions
 ### 2026-11-20 · Expense detail, edit and history: one sheet; shared picker; footer order
 - **Decision:** Expense detail, edit, history and revision are one full sheet with in-sheet navigation; closing resets to detail. Payer, receiver and category pickers share one bottom-sheet picker, not a page. Cancel is secondary, one primary action (destructive for void). Expense and payment dates use the wheel picker.
 - **Why:** Stacked sheets lost scroll and focus.
-- **Where applied:** `apps/web/src/components/expenses/ExpenseDetailDialog.tsx`; `components/wizards/EntityPicker.tsx`; `components/PaymentSheet.tsx`, `VoidPaymentSheet.tsx`; manovaspace/falak#317.
+- **Where applied:** `apps/web/src/features/finance/expenses/ExpenseDetailDialog.tsx`; `components/wizards/EntityPicker.tsx`; `features/finance/expenses/PaymentSheet.tsx`, `VoidPaymentSheet.tsx`; manovaspace/falak#317.
 - **Source:** owner; manovaspace/falak#317.
 
 ### 2026-11-20 · Dates use the wheel picker
@@ -154,7 +154,7 @@ Agents add an entry the same day the owner decides something; the open questions
   - The version-history skeleton is neutral, not the red brand accent.
   - The edit pen shows from the first frame of the expense sheet.
 - **Why:** Owner feedback on #336 and the expense sheet.
-- **Where applied:** `apps/web/src/components/ListToolbar.tsx`; `components/loading/min-skeleton.ts`; `components/expenses/ExpenseDetailDialog.tsx`; manovaspace/falak#347.
+- **Where applied:** `apps/web/src/components/ListToolbar.tsx`; `components/loading/min-skeleton.ts`; `features/finance/expenses/ExpenseDetailDialog.tsx`; manovaspace/falak#347.
 - **Source:** owner; manovaspace/falak#347.
 
 ### 2026-11-22 · Sign-in is a plain form; Google sign-in shown
@@ -204,7 +204,7 @@ Agents add an entry the same day the owner decides something; the open questions
 ### 2026-11-24 · Long filter option lists are searchable and paged
 - **Decision:** A filter field whose options can run past one page has a search box and pages of 20 with previous and next. The expenses provider filter is the first. Its search and paging run on the provider list the page already holds, so the server contract stays an unpaged array.
 - **Why:** The provider list is longer than one screen, and the owner asked for search and pages in the filter.
-- **Where applied:** `apps/web/src/components/expenses/ExpensesToolbar.tsx`, `expense-provider-filter.ts`; `apps/web/src/components/PickerPagination.tsx`; `docs/flows/finance/expenses-list.md`.
+- **Where applied:** `apps/web/src/features/finance/expenses/ExpensesToolbar.tsx`, `expense-provider-filter.ts`; `apps/web/src/components/PickerPagination.tsx`; `docs/flows/finance/expenses-list.md`.
 - **Source:** owner request in chat, 2026-11-24.
 
 ### 2026-11-28 · Money, IAM and assets designs accepted
@@ -292,7 +292,7 @@ Agents add an entry the same day the owner decides something; the open questions
 ### 2026-12-05 · Minimal finance pages: periods and tip payouts (agent build, owner review pending)
 - **Decision:** Two minimal pages ship before their flow specs exist: `/finance/periods` (close and reopen a Jalali fiscal month by year and month, no list endpoint yet) and `/finance/tips` (per-staff tip balance and a cash payout for the whole balance; the server computes the amount). Refusals show localized copy from `apiErrorMessageKey`, never raw server text, as `docs/ui/rules.md` requires.
 - **Why:** The owner asked for a minimal working finance UI to react to. Layouts are not approved; they are draft.
-- **Where applied:** `apps/web/src/app/(ops)/finance/periods`, `.../tips`, `apps/web/src/components/finance/FinancePeriodsPage.tsx`, `FinanceTipsPage.tsx`.
+- **Where applied:** `apps/web/src/app/(ops)/finance/periods`, `.../tips`, `apps/web/src/features/finance/FinancePeriodsPage.tsx`, `FinanceTipsPage.tsx`.
 - **Source:** owner request, 2026-12-05. Open for the owner: a periods list page, an amount input for person payouts, and the staff-level owed and paid columns.
 
 ## Open questions for the owner

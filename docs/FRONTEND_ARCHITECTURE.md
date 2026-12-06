@@ -31,7 +31,7 @@ apps/web/src/
 ├── app/                      Next.js App Router: routes, layouts, providers, globals.css,
 │                             tokens.css (generated), proxy.ts (tenant host lookup)
 ├── components/               Screens and flows, grouped by area (see below)
-├── features/                 Feature folders: `org/` (members, settings, branding), `me/` (account page), `people/` (staff, payroll, KPI), `inventory/` (home, items, locations, catalog, history, reports)
+├── features/                 Feature folders: `org/` (members, settings, branding), `me/` (account page), `people/` (staff, payroll, KPI), `inventory/` (home, items, locations, catalog, history, reports), `finance/` (expenses, parties, accounts, providers, payments)
 ├── shared/                   Cross-feature code (wave 3.1): format, format-date, numerals, errors, api client, query client, kit locale, saved notice
 ├── lib/                      Logic: store, i18n, list state, tenant, branding
 │   ├── data/                 TanStack Query fetchers and mappers over the typed API client
@@ -62,12 +62,12 @@ Old paths (`/activity`, `/catalog`, `/reports`, `/team`, `/expenses`, `/settings
 
 ### Components
 
-Folders under `components/`: `auth`, `expenses`, `finance`, `loading`, `page` (`AppListPage`),
-`parties`, `wizards`. Org, account, People and inventory screens live in `features/`.
+Folders under `components/`: `auth`, `loading`, `page` (`AppListPage`), `wizards` (the shared wizard
+pieces and the inventory movement wizards). Every feature screen lives in `features/`.
 
 Top-level files are the shell and screens that have not moved yet: `AppShell`, `ModuleNavbar`,
-`ModuleHomeGrid`, `Sheet`, `Dialog`, `Icon`, `ItemAvatar`, `ExpensesPage`, `LoginPage` and
-others. `ItemAvatar` and `wizards/` serve both inventory and finance, so they stay shared. Wave 3 moves them into feature folders (section 3).
+`ModuleHomeGrid`, `Sheet`, `Dialog`, `Icon`, `ItemAvatar`, `PriceValue`, `LoginPage` and
+others. `ItemAvatar`, `PriceValue` and the wizard pieces serve both inventory and finance, so they stay shared. Wave 3 moves them into feature folders (section 3).
 
 ### Data flow
 
@@ -93,7 +93,7 @@ the tenant. The API still scopes every request by the `org` claim of the access 
 
 ---
 
-## 3. Target layout (wave 3, in progress: `org`, `me`, `people` and `inventory` moved)
+## 3. Target layout (wave 3, in progress: every feature screen moved; `shell/` and the `lib/data` split remain)
 
 ```text
 apps/web/src/
@@ -171,11 +171,11 @@ Known exceptions that are still in the code:
 
 ## 6. Not migrated yet
 
-- `shell/` and the `finance` feature folder. The `org`, `me`, `people` and `inventory` screens are moved (wave 3.2); their data hooks still live in `lib/data/`. `shared/` holds eight modules.
+- `shell/`. Every feature's screens are moved (wave 3.2); their data hooks still live in `lib/data/`. `shared/` holds eight modules.
 - Forms still use local state. `react-hook-form`, `zod` and `@hookform/resolvers` are installed as
   peer dependencies of the kit, and wave 4 moves forms onto them.
 - The three largest product files are over budget and are split in wave 4: `ExpenseWizard.tsx`
-  (1,668 lines), `data/expenses.ts` (1,151) and `InvitePage.tsx` (1,076).
+  (1,671 lines), `data/expenses.ts` (1,151) and `InvitePage.tsx` (1,076).
 - Copy: strings live in `lib/i18n.tsx` (`fa` and `en`). Wave 4 splits that catalog by area.
 - Behaviour tests replace the source-text tests in wave 6.
 - Console app (`apps/console`) is wave 7.

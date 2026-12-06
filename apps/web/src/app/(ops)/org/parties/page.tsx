@@ -2,7 +2,7 @@
 
 import { Suspense } from "react";
 import { ListPageSkeleton } from "../../../../components/loading/Skeletons";
-import PartiesDirectoryPage from "../../../../components/parties/PartiesDirectoryPage";
+import PartiesDirectoryPage from "../../../../features/finance/parties/PartiesDirectoryPage";
 
 export default function OrgPartiesRoute() {
   return (

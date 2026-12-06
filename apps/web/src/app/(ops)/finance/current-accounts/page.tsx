@@ -1,8 +1,8 @@
 "use client";
 
 import { Suspense } from "react";
-import CurrentAccountsPage from "../../../../components/finance/CurrentAccountsPage";
 import { ListPageSkeleton } from "../../../../components/loading/Skeletons";
+import CurrentAccountsPage from "../../../../features/finance/CurrentAccountsPage";
 
 export default function FinanceCurrentAccountsRoute() {
   return (

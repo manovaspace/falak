@@ -87,7 +87,7 @@ describe("pickers and sheets row migration", () => {
       !picker.includes('className="sheet-option"'),
       "EntityPickerSheet must not use legacy sheet-option buttons",
     );
-    const edit = read("expenses/ExpenseEditFields.tsx");
+    const edit = read("../features/finance/expenses/ExpenseEditFields.tsx");
     assert.ok(
       edit.includes("EntityPickerSheet") && !edit.includes("EntityPickerPage"),
       "the edit form must use the same picker sheet",
@@ -107,8 +107,10 @@ describe("pickers and sheets row migration", () => {
   });
 
   it("the wizard and the edit form pass onRetry to all three picker sheets", () => {
-    const wizard = read("wizards/ExpenseWizard.tsx");
-    const editFields = read("expenses/ExpenseEditFields.tsx");
+    const wizard = read("../features/finance/expenses/ExpenseWizard.tsx");
+    const editFields = read(
+      "../features/finance/expenses/ExpenseEditFields.tsx",
+    );
     assert.equal(
       wizard.split("onRetry=").length - 1,
       3,

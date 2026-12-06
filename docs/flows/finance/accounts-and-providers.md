@@ -50,7 +50,7 @@ Keep the bank accounts and the providers that expenses name, so I can pick them 
 - Money accounts carry a closed `kind` (`cash_box`, `petty_cash`, `bank_account`, `bank_card`, `pos_terminal`, `marketplace`, `personal`), `site_id` (required for `cash_box`, `is_tip_box`, `pos_terminal`), and `holder_party_id` (required for `petty_cash`, `personal`); balances are derived, never stored. Card numbers and IBANs are masked to the last 4 digits unless the caller holds `parties.sensitive.read`; accountants and cashiers picking a party never see contact or payment details (D: 2026-12-01).
 - Provider name is required. Description and phone are optional.
 - Summary cards sum the expenses that name the account or provider: count, total, unpaid remainder and the number of open expenses.
-- Edit sends the changed fields only (`apps/web/src/components/finance/party-patch.ts`).
+- Edit sends the changed fields only (`apps/web/src/features/finance/party-patch.ts`).
 - Accepted exception to the words-never-ids rule (D: 2026-11-24): `account` and `provider` stay ids, because parties are user-created. `status`, `sort` and `category` use words.
 
 ## Acceptance

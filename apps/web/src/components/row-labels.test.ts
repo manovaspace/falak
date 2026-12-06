@@ -21,14 +21,14 @@ describe("list rows name themselves from their visible text", () => {
   });
 
   it("does not label expense rows with a summary that differs from the row", () => {
-    const row = read("./expenses/ExpenseRow.tsx");
+    const row = read("../features/finance/expenses/ExpenseRow.tsx");
     assert.equal(row.includes("aria-label={label}"), false);
   });
 });
 
 describe("expense list markup", () => {
   it("loads the list as ExpenseRow placeholders, not a table", () => {
-    const directory = read("./expenses/ExpenseDirectory.tsx");
+    const directory = read("../features/finance/expenses/ExpenseDirectory.tsx");
     assert.ok(
       !directory.includes("<table") &&
         !directory.includes("<TableRowsSkeleton"),

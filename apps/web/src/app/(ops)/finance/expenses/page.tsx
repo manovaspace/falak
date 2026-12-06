@@ -1,8 +1,8 @@
 "use client";
 
 import { Suspense } from "react";
-import ExpensesPage from "../../../../components/ExpensesPage";
 import { ListPageSkeleton } from "../../../../components/loading/Skeletons";
+import ExpensesPage from "../../../../features/finance/expenses/ExpensesPage";
 import { useCurrentUser } from "../../../../lib/auth";
 import { useExpenseActions } from "../../../../lib/data/expenses";
 import { useOperations } from "../../../../lib/operations-context";

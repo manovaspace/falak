@@ -45,11 +45,11 @@ Record money I paid against a purchase, or void a payment I entered by mistake.
 
 ## Rules
 - A payment is a whole «تومان» amount, above zero and at most the remaining amount. The submit button stays disabled otherwise.
-- Each opening of the sheet gets one idempotency key. A retry after a failure reuses it. Reopening after success or dismissal makes a new one. A request in flight keeps its key (`apps/web/src/components/PaymentSheet.tsx`).
+- Each opening of the sheet gets one idempotency key. A retry after a failure reuses it. Reopening after success or dismissal makes a new one. A request in flight keeps its key (`apps/web/src/features/finance/expenses/PaymentSheet.tsx`).
 - The payment moment is picked in `Asia/Tehran` (Jalali date and 24-hour time via `WheelDateTimePicker`) and sent as a UTC ISO-8601 instant. Reference and note are trimmed; empty values are not sent.
 - The sheet cannot be closed while a request is in flight.
-- The ledger is append-only. A void marks a row voided and never deletes it. Voided rows stay in the timeline and stop counting toward paid and remaining (`apps/web/src/components/ExpensePaymentsTimeline.tsx`).
-- The void reason is trimmed and must be at least 3 characters (`apps/web/src/components/VoidPaymentSheet.tsx`).
+- The ledger is append-only. A void marks a row voided and never deletes it. Voided rows stay in the timeline and stop counting toward paid and remaining (`apps/web/src/features/finance/expenses/ExpensePaymentsTimeline.tsx`).
+- The void reason is trimmed and must be at least 3 characters (`apps/web/src/features/finance/expenses/VoidPaymentSheet.tsx`).
 - Each successful write refreshes the list, the expense detail and its history.
 
 ## Acceptance

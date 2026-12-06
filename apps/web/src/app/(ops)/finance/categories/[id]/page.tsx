@@ -2,8 +2,8 @@
 
 import { useParams } from "next/navigation";
 import { Suspense } from "react";
-import ExpenseCategoryDetailPage from "../../../../../components/expenses/ExpenseCategoryDetailPage";
 import { ListPageSkeleton } from "../../../../../components/loading/Skeletons";
+import ExpenseCategoryDetailPage from "../../../../../features/finance/expenses/ExpenseCategoryDetailPage";
 
 export default function FinanceCategoryDetailRoute() {
   const params = useParams<{ id: string }>();

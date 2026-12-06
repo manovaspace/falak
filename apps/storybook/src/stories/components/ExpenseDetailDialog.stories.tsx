@@ -1,4 +1,4 @@
-import { ExpenseDetailDialog } from "@falak/web/components/expenses/ExpenseDetailDialog";
+import { ExpenseDetailDialog } from "@falak/web/features/finance/expenses/ExpenseDetailDialog";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { EXPENSE_PAID, EXPENSE_PARTIAL } from "../../mocks/fixtures";
 

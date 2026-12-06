@@ -204,12 +204,12 @@ describe("touch targets below the lg breakpoint", () => {
 
     const adjust = read("components/wizards/AdjustWizard.tsx");
     assert.ok(adjust.includes("<DecimalInput"));
-    const expense = read("components/wizards/ExpenseWizard.tsx");
+    const expense = read("features/finance/expenses/ExpenseWizard.tsx");
     assert.ok(expense.includes("<AmountInput"));
   });
 
   it("raises Expenses, Timeline, Profile controls, and filter chips to 44px", () => {
-    const expenses = read("components/ExpensesPage.tsx");
+    const expenses = read("features/finance/expenses/ExpensesPage.tsx");
     assert.ok(
       expenses.includes("<AppListPage") && expenses.includes("addAction={"),
       "ExpensesPage add expense button is the AppListPage addAction",
@@ -218,7 +218,9 @@ describe("touch targets below the lg breakpoint", () => {
       kitListPage().includes("hidden min-h-11 lg:inline-flex"),
       "The kit header add button must meet 44px touch target from lg up",
     );
-    const timeline = read("components/ExpensePaymentsTimeline.tsx");
+    const timeline = read(
+      "features/finance/expenses/ExpensePaymentsTimeline.tsx",
+    );
     assert.ok(
       timeline.includes("min-h-11 touch-target"),
       "ExpensePaymentsTimeline retry button must meet 44px touch target",

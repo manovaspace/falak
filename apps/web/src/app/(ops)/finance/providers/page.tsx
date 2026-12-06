@@ -1,8 +1,8 @@
 "use client";
 
 import { Suspense } from "react";
-import ProvidersPage from "../../../../components/finance/ProvidersPage";
 import { ListPageSkeleton } from "../../../../components/loading/Skeletons";
+import ProvidersPage from "../../../../features/finance/ProvidersPage";
 
 export default function FinanceProvidersRoute() {
   return (
