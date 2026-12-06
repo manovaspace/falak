@@ -366,7 +366,43 @@ export const KIT_LOOK_OVERRIDE = {
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
   "components/auth/InvitePage.tsx": {
-    count: 29,
+    count: 9,
+    reason:
+      "pre-ADR-078 look classes on kit components (h-12, font-medium, min-h-11, px-3, …)",
+    issue: "https://github.com/manovaspace/falak/issues/438",
+  },
+  "components/auth/invite/InviteAcceptStep.tsx": {
+    count: 3,
+    reason:
+      "pre-ADR-078 look classes on kit components (h-12, font-medium, min-h-11, px-3, …)",
+    issue: "https://github.com/manovaspace/falak/issues/438",
+  },
+  "components/auth/invite/InviteCreateStep.tsx": {
+    count: 4,
+    reason:
+      "pre-ADR-078 look classes on kit components (h-12, font-medium, min-h-11, px-3, …)",
+    issue: "https://github.com/manovaspace/falak/issues/438",
+  },
+  "components/auth/invite/InviteEntryStep.tsx": {
+    count: 2,
+    reason:
+      "pre-ADR-078 look classes on kit components (h-12, font-medium, min-h-11, px-3, …)",
+    issue: "https://github.com/manovaspace/falak/issues/438",
+  },
+  "components/auth/invite/InviteGoogleAction.tsx": {
+    count: 2,
+    reason:
+      "pre-ADR-078 look classes on kit components (h-12, font-medium, min-h-11, px-3, …)",
+    issue: "https://github.com/manovaspace/falak/issues/438",
+  },
+  "components/auth/invite/InvitePreviewStates.tsx": {
+    count: 7,
+    reason:
+      "pre-ADR-078 look classes on kit components (h-12, font-medium, min-h-11, px-3, …)",
+    issue: "https://github.com/manovaspace/falak/issues/438",
+  },
+  "components/auth/invite/InviteSignInStep.tsx": {
+    count: 2,
     reason:
       "pre-ADR-078 look classes on kit components (h-12, font-medium, min-h-11, px-3, …)",
     issue: "https://github.com/manovaspace/falak/issues/438",
