@@ -15,7 +15,8 @@ describe("activity and reports row migration", () => {
       page.includes("<RowList"),
       "ActivityPage must render mobile items in RowList",
     );
-    assert.ok(page.includes("<Row"), "ActivityCard must render a Row");
+    const row = read("../features/inventory/activity/ActivityRow.tsx");
+    assert.ok(row.includes("<Row"), "ActivityCard must render a Row");
   });
 
   it("uses Row and RowList in TransactionPage", () => {

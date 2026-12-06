@@ -131,7 +131,19 @@ describe("History page operations, sorting, and pagination integration", () => {
         __dirname,
         "../features/inventory/ActivityPage.tsx",
       );
-      const content = fs.readFileSync(activityPagePath, "utf-8");
+      const content = [
+        activityPagePath,
+        path.resolve(
+          __dirname,
+          "../features/inventory/activity/ActivityRow.tsx",
+        ),
+        path.resolve(
+          __dirname,
+          "../features/inventory/activity/use-activity-page.ts",
+        ),
+      ]
+        .map((file) => fs.readFileSync(file, "utf-8"))
+        .join("\n");
 
       assert.equal(
         content.includes("onNavigateReports"),
@@ -152,7 +164,19 @@ describe("History page operations, sorting, and pagination integration", () => {
         __dirname,
         "../features/inventory/ActivityPage.tsx",
       );
-      const content = fs.readFileSync(activityPagePath, "utf-8");
+      const content = [
+        activityPagePath,
+        path.resolve(
+          __dirname,
+          "../features/inventory/activity/ActivityRow.tsx",
+        ),
+        path.resolve(
+          __dirname,
+          "../features/inventory/activity/use-activity-page.ts",
+        ),
+      ]
+        .map((file) => fs.readFileSync(file, "utf-8"))
+        .join("\n");
 
       assert.equal(
         content.includes("primaryAction="),
@@ -173,7 +197,19 @@ describe("History page operations, sorting, and pagination integration", () => {
         __dirname,
         "../features/inventory/ActivityPage.tsx",
       );
-      const content = fs.readFileSync(activityPagePath, "utf-8");
+      const content = [
+        activityPagePath,
+        path.resolve(
+          __dirname,
+          "../features/inventory/activity/ActivityRow.tsx",
+        ),
+        path.resolve(
+          __dirname,
+          "../features/inventory/activity/use-activity-page.ts",
+        ),
+      ]
+        .map((file) => fs.readFileSync(file, "utf-8"))
+        .join("\n");
 
       assert.equal(
         content.includes("resultMeta="),

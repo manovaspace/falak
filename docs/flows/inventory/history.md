@@ -49,7 +49,7 @@ I look back at what was received, moved, used, wasted or adjusted, and open one 
 
 ## Rules
 - Staff see only their own movements. Staff user filter is fixed to self; the operator field is hidden (`ActivityFilters.tsx`).
-- Supervisor default operator filter is self (`ActivityPage.tsx`).
+- Supervisor default operator filter is self (`activity/use-activity-page.ts`).
 - Movement detail reads up to 100 ledger rows by `transaction_id` (`apps/web/src/app/(ops)/inventory/history/[id]/page.tsx`).
 - Chip for the date range is removable. Removing the default today chip gives «نمایش همه زمان‌ها».
 - Business date boundaries use `Asia/Tehran` (`apps/web/src/lib/date-presets.ts`).

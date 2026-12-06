@@ -9,7 +9,7 @@ function read(relPath: string) {
 
 describe("B3c: Catalog and people row migration", () => {
   it("CatalogPage renders mobile rows within RowList and Row", () => {
-    const source = read("../features/inventory/CatalogPage.tsx");
+    const source = read("../features/inventory/CatalogMobileList.tsx");
     assert.ok(
       source.includes('<RowList variant="flush"'),
       "CatalogPage must render RowList with variant flush",

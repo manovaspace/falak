@@ -3,10 +3,17 @@ import fs from "node:fs";
 import path from "node:path";
 import { describe, it } from "node:test";
 
-const content = fs.readFileSync(
-  path.resolve(__dirname, "./CatalogDetailPanel.tsx"),
-  "utf-8",
-);
+// The panel and the detail cards it renders, read together.
+const content = [
+  "./CatalogDetailPanel.tsx",
+  "./catalog-detail/ItemDetailCards.tsx",
+  "./catalog-detail/LocationDetailCards.tsx",
+  "./catalog-detail/CategoryDetailCards.tsx",
+  "./catalog-detail/LinkedItems.tsx",
+  "./catalog-detail/ReasonDetailCards.tsx",
+]
+  .map((file) => fs.readFileSync(path.resolve(__dirname, file), "utf-8"))
+  .join("\n");
 
 describe("CatalogDetailPanel reads each entry by id", () => {
   it("takes the entry from useItem, useLocation and the category list", () => {
