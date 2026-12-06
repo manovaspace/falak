@@ -135,45 +135,45 @@ export default function PrivacyPage() {
           <div className="overflow-x-auto rounded-lg border border-border">
             <Table>
               <TableHeader>
-                <TableRow className="border-b border-border bg-muted">
-                  <TableHead className="whitespace-normal px-3 py-2 text-xs font-semibold text-muted-foreground">
-                    کوکی
-                  </TableHead>
-                  <TableHead className="whitespace-normal px-3 py-2 text-xs font-semibold text-muted-foreground">
-                    کاربرد
-                  </TableHead>
-                  <TableHead className="whitespace-normal px-3 py-2 text-xs font-semibold text-muted-foreground">
-                    مدت اعتبار
-                  </TableHead>
+                <TableRow>
+                  <TableHead>کوکی</TableHead>
+                  <TableHead>کاربرد</TableHead>
+                  <TableHead>مدت اعتبار</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
-                <TableRow className="border-b border-border">
-                  <TableCell className="px-3 py-2 align-top text-sm">
+                <TableRow>
+                  <TableCell>
                     <code dir="ltr" className="font-mono text-xs">
                       falak_refresh
                     </code>
                   </TableCell>
-                  <TableCell className="whitespace-normal px-3 py-2 align-top text-sm leading-6">
-                    نگه داشتن ورود شما به یک فضای کاری؛ فقط برای نشانی همان فضای
-                    کاری تنظیم می‌شود
+                  <TableCell>
+                    <span className="whitespace-normal">
+                      نگه داشتن ورود شما به یک فضای کاری؛ فقط برای نشانی همان
+                      فضای کاری تنظیم می‌شود
+                    </span>
                   </TableCell>
-                  <TableCell className="whitespace-normal px-3 py-2 align-top text-sm leading-6">
-                    تا زمان خروج شما یا انقضای آن
+                  <TableCell>
+                    <span className="whitespace-normal">
+                      تا زمان خروج شما یا انقضای آن
+                    </span>
                   </TableCell>
                 </TableRow>
                 <TableRow>
-                  <TableCell className="px-3 py-2 align-top text-sm">
+                  <TableCell>
                     <code dir="ltr" className="font-mono text-xs">
                       falak_sso
                     </code>
                   </TableCell>
-                  <TableCell className="whitespace-normal px-3 py-2 align-top text-sm leading-6">
-                    محافظت از ورود با Google در برابر جعل، وقتی در سرویس Google
-                    هستید
+                  <TableCell>
+                    <span className="whitespace-normal">
+                      محافظت از ورود با Google در برابر جعل، وقتی در سرویس
+                      Google هستید
+                    </span>
                   </TableCell>
-                  <TableCell className="whitespace-normal px-3 py-2 align-top text-sm leading-6">
-                    ۱۰ دقیقه
+                  <TableCell>
+                    <span className="whitespace-normal">۱۰ دقیقه</span>
                   </TableCell>
                 </TableRow>
               </TableBody>

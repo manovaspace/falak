@@ -209,12 +209,6 @@ export const KIT_LOOK_OVERRIDE = {
     reason: "pre-ADR-078 look classes on kit components (min-h-11)",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
-  "app/privacy/page.tsx": {
-    count: 55,
-    reason:
-      "pre-ADR-078 look classes on kit components (border-b, border-border, bg-muted, whitespace-normal, …)",
-    issue: "https://github.com/manovaspace/falak/issues/438",
-  },
   "app/tenant-not-found/page.tsx": {
     count: 1,
     reason: "pre-ADR-078 look classes on kit components (size-7)",
