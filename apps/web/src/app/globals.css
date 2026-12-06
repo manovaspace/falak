@@ -262,8 +262,6 @@ html[dir="rtl"] .page-back svg {
 }
 
 html[dir="rtl"] .entity-card > [data-icon="chevron"],
-html[dir="rtl"] .action-card__arrow,
-html[dir="rtl"] .activity-row__arrow,
 html[dir="rtl"] .adjust-strip__arrow {
   transform: scaleX(-1);
 }
@@ -325,20 +323,6 @@ html[dir="rtl"] .adjust-strip__arrow {
   color: var(--faint);
 }
 
-.action-grid {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 1rem;
-}
-
-.action-card__arrow {
-  position: absolute;
-  inset-block-end: 1.35rem;
-  inset-inline-end: 1.2rem;
-  width: 1.1rem;
-  color: var(--faint);
-}
-
 .section-block {
   margin-top: 3rem;
 }
@@ -367,21 +351,6 @@ html[dir="rtl"] .adjust-strip__arrow {
   border: none;
   border-radius: 0;
   background: transparent;
-}
-
-.activity-row {
-  display: flex;
-  width: 100%;
-  min-height: 3.5rem;
-  align-items: center;
-  gap: 0.9rem;
-  padding: 0.75rem 1rem;
-  border: none;
-  border-block-end: 1px solid
-    var(--row-divider, color-mix(in srgb, var(--foreground) 8%, transparent));
-  text-align: start;
-  background: transparent;
-  transition: background-color 160ms ease;
 }
 
 .activity-row__copy {
@@ -746,14 +715,6 @@ html[dir="rtl"] .adjust-strip__arrow {
   background: transparent;
   box-shadow: none;
   transition: background-color 160ms ease;
-}
-
-.toolbar .search-field {
-  flex: 1;
-  min-width: 0;
-  max-width: none;
-  height: 2.75rem;
-  border-radius: var(--radius-sm);
 }
 
 /* The item card carries a fifth child (the stock badge), so the chevron wraps
