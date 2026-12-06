@@ -240,53 +240,6 @@ html[dir="rtl"] .dialog {
   letter-spacing: -0.03em;
 }
 
-.brand__mark {
-  display: grid;
-  width: 2.45rem;
-  height: 2.45rem;
-  place-items: center;
-  border-radius: 0.8rem;
-  color: white;
-  background: var(--brand);
-  box-shadow: 0 7px 18px color-mix(in srgb, var(--brand) 22%, transparent);
-}
-
-.topbar__side {
-  display: flex;
-  min-width: 0;
-  align-items: center;
-  gap: 0.75rem;
-}
-
-.topbar__side--start {
-  justify-content: flex-start;
-}
-
-.topbar__side--end {
-  justify-content: flex-end;
-}
-
-.topbar-bell {
-  position: relative;
-}
-
-.topbar-bell__count {
-  position: absolute;
-  top: -0.15rem;
-  right: -0.15rem;
-  min-width: 1.2rem;
-  height: 1.2rem;
-  padding-inline: 0.3rem;
-  border-radius: 999px;
-  color: var(--danger-foreground);
-  background: var(--danger);
-  box-shadow: 0 0 0 2px var(--surface);
-  font-size: 0.66rem;
-  font-weight: 700;
-  line-height: 1.2rem;
-  text-align: center;
-}
-
 .avatar {
   display: grid;
   width: 2.2rem;
@@ -719,17 +672,6 @@ html[dir="rtl"] .management-row--action > svg {
   background: transparent;
 }
 
-.transaction-line__head {
-  display: flex;
-  align-items: center;
-  gap: 0.8rem;
-}
-
-.transaction-line__head > strong {
-  flex: 1;
-  font-size: 0.95rem;
-}
-
 .transaction-line__quantity {
   display: grid;
   text-align: end;
@@ -743,33 +685,6 @@ html[dir="rtl"] .management-row--action > svg {
   margin-top: 0.1rem;
   color: var(--muted-foreground);
   font-size: 0.72rem;
-}
-
-.transaction-line__details {
-  display: grid;
-  gap: 0.55rem;
-  margin: 0.9rem 0 0;
-  padding-top: 0.9rem;
-  border-top: 1px solid var(--line);
-}
-
-.transaction-line__details > div {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-}
-
-.transaction-line__details dt {
-  color: var(--muted-foreground);
-  font-size: 0.82rem;
-}
-
-.transaction-line__details dd {
-  margin: 0;
-  font-size: 0.88rem;
-  font-weight: 600;
-  text-align: end;
 }
 
 /* Touch targets. Below the rail breakpoint (lg = 64rem) every action reaches
@@ -884,17 +799,6 @@ html[dir="rtl"] .management-row--action > svg {
   }
 }
 
-.settings-group {
-  display: grid;
-  gap: 1rem;
-  max-width: 32rem;
-}
-
-.settings-group__title {
-  margin: 0;
-  font-size: 1.05rem;
-}
-
 /* ProgressiveDialog's header close is a plain kit icon button; flatten it to
    match the ResponsiveSheet header controls (no card shadow, no border). */
 [data-slot="dialog-header"]:has(~ * [data-slot="progressive-dialog-content"])
@@ -951,29 +855,6 @@ html[dir="rtl"] .management-row--action > svg {
   background: var(--slate-soft);
 }
 
-.sheet-option__copy {
-  display: grid;
-  flex: 1;
-  min-width: 0;
-}
-
-.sheet-option__copy strong {
-  font-size: 0.98rem;
-  font-weight: 700;
-}
-
-.sheet-option__copy small {
-  margin-top: 0.15rem;
-  color: var(--muted-foreground);
-  font-size: 0.76rem;
-}
-
-.sheet-separator {
-  height: 1px;
-  background: var(--line);
-  margin: 0.25rem 0;
-}
-
 .field {
   display: grid;
   gap: 0.45rem;
@@ -1019,10 +900,6 @@ html[dir="rtl"] .management-row--action > svg {
   height: 4rem;
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-sm);
-}
-
-.button--wide {
-  width: 100%;
 }
 
 .badge {
@@ -1104,32 +981,12 @@ html[dir="rtl"] .management-row--action > svg {
   gap: 0.75rem;
 }
 
-.inventory-toolbar {
-  margin-bottom: 0.85rem;
-}
-
 .toolbar .search-field {
   flex: 1;
   min-width: 0;
   max-width: none;
   height: 2.75rem;
   border-radius: var(--radius-sm);
-}
-
-.toolbar-add {
-  width: 2.75rem;
-  height: 2.75rem;
-  flex: 0 0 auto;
-  border-color: transparent;
-  border-radius: var(--radius-sm);
-  color: white;
-  background: var(--brand);
-  box-shadow: 0 7px 20px color-mix(in srgb, var(--brand) 18%, transparent);
-}
-
-.toolbar-add:hover {
-  border-color: transparent;
-  background: var(--brand-dark);
 }
 
 /* The item card carries a fifth child (the stock badge), so the chevron wraps
@@ -1150,14 +1007,6 @@ html[dir="rtl"] .management-row--action > svg {
 .location-row__icon svg {
   width: 1.15rem;
   height: 1.15rem;
-}
-
-.entity-card__copy {
-  display: grid;
-}
-
-.entity-card__copy strong {
-  font-size: 0.95rem;
 }
 
 .entity-card__copy small,
@@ -1214,52 +1063,14 @@ html[dir="rtl"] .management-row--action > svg {
   font-size: 1.05rem;
 }
 
-.selection-check {
-  display: grid;
-  width: 1.65rem;
-  height: 1.65rem;
-  place-items: center;
-  border: 1.5px solid var(--line-strong);
-  border-radius: 50%;
-  color: transparent;
-}
-
 .selectable .selection-check {
   grid-column: 4;
-}
-
-.selection-check svg {
-  width: 0.95rem;
 }
 
 .is-selected .selection-check {
   border-color: var(--brand);
   color: white;
   background: var(--brand);
-}
-
-.filter-row {
-  display: flex;
-  flex-wrap: nowrap;
-  gap: 0.5rem;
-  overflow-x: auto;
-  margin-bottom: 1.25rem;
-  padding-bottom: 0.45rem;
-  scrollbar-width: thin;
-  scrollbar-color: var(--line-strong) transparent;
-  -webkit-overflow-scrolling: touch;
-}
-
-.inventory-filters {
-  margin-bottom: 1rem;
-  padding-bottom: 0.25rem;
-}
-
-.activity-filters {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.75rem;
-  margin-bottom: 1.25rem;
 }
 
 .report-card {
@@ -1289,111 +1100,6 @@ html[dir="rtl"] .management-row--action > svg {
 
 .period-picker {
   margin-bottom: 1.25rem;
-}
-
-.period-picker__nav {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem;
-  margin-bottom: 1rem;
-}
-
-.period-picker__title {
-  min-width: 0;
-  flex: 1;
-  overflow: hidden;
-  text-align: center;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 1rem;
-  font-weight: 750;
-}
-
-.period-picker__button {
-  display: grid;
-  width: 2.5rem;
-  height: 2.5rem;
-  flex: 0 0 auto;
-  place-items: center;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  color: var(--ink);
-  background: var(--surface);
-}
-
-.period-picker__button:disabled {
-  color: var(--faint);
-  cursor: not-allowed;
-  opacity: 0.5;
-}
-
-.period-picker__button svg {
-  width: 1.1rem;
-  height: 1.1rem;
-}
-
-html[dir="rtl"] .period-picker__button svg {
-  transform: scaleX(-1);
-}
-
-.period-picker__strip {
-  display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: 0.35rem;
-}
-
-.period-picker__day {
-  display: flex;
-  min-width: 0;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.2rem;
-  padding: 0.65rem 0;
-  border: 0;
-  border-radius: var(--radius-md);
-  color: var(--muted-foreground);
-  background: transparent;
-  font-size: 0.72rem;
-  font-weight: 650;
-  transition: background-color 160ms ease;
-}
-
-.period-picker__day:hover {
-  background: var(--surface-soft);
-}
-
-.period-picker__day strong {
-  color: var(--ink);
-  font-size: 1.05rem;
-  font-weight: 800;
-  line-height: 1.2;
-}
-
-.period-picker__day.is-active {
-  color: rgb(255 255 255 / 85%);
-  background: var(--brand);
-}
-
-.period-picker__day.is-active strong {
-  color: white;
-}
-
-.period-picker__dot {
-  display: block;
-  width: 0.35rem;
-  height: 0.35rem;
-  margin-top: 0.1rem;
-  border-radius: 50%;
-  background: var(--brand);
-}
-
-.period-picker__day.is-active .period-picker__dot {
-  background: white;
-}
-
-.period-picker__dot.is-empty {
-  visibility: hidden;
 }
 
 .chart-hint {
@@ -1533,65 +1239,9 @@ html[dir="rtl"] .period-picker__button svg {
   font-size: 0.72rem;
 }
 
-.management-row--action {
-  width: 100%;
-  border: 0;
-  border-bottom: 1px solid var(--line);
-  color: inherit;
-  font: inherit;
-  text-align: start;
-  background: transparent;
-  cursor: pointer;
-  transition: background-color 160ms ease;
-}
-
-.management-row--action:hover {
-  background: var(--surface-soft);
-}
-
-.management-row--action > svg {
-  width: 1.1rem;
-  color: var(--faint);
-  flex: 0 0 auto;
-}
-
 .user-detail {
   display: grid;
   gap: 1rem;
-}
-
-.user-detail__header {
-  display: flex;
-  align-items: center;
-  gap: 0.8rem;
-}
-
-.user-detail__header > span {
-  display: grid;
-}
-
-.user-detail__header small {
-  margin-top: 0.15rem;
-  color: var(--muted-foreground);
-  font-size: 0.75rem;
-}
-
-.user-detail-card {
-  display: grid;
-  gap: 1rem;
-  max-width: 32rem;
-  padding: 1.2rem;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-lg);
-  background: var(--surface);
-  box-shadow: var(--shadow-sm);
-}
-
-.settings-note {
-  margin-bottom: 1rem;
-  color: var(--muted-foreground);
-  font-size: 0.8rem;
-  line-height: 1.8;
 }
 
 .field-hint {
@@ -1612,10 +1262,6 @@ html[dir="rtl"] .period-picker__button svg {
 .row-action {
   padding: 0.5rem;
   font-size: 0.75rem;
-}
-
-.catalog-toolbar {
-  margin-bottom: 1rem;
 }
 
 .catalog-detail__header {
@@ -1686,21 +1332,6 @@ html[dir="rtl"] .period-picker__button svg {
   display: grid;
   gap: 1rem;
   margin-top: 1.25rem;
-}
-
-.dialog--form {
-  max-height: 90vh;
-  overflow-y: auto;
-}
-
-.dialog--form h2 {
-  padding-inline-end: 2.75rem;
-}
-
-.form-row {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 0.75rem;
 }
 
 .swatch-row {
@@ -1996,33 +1627,6 @@ body.dialog-open {
   overscroll-behavior: contain;
 }
 
-.dialog__symbol {
-  display: grid;
-  width: 3.2rem;
-  height: 3.2rem;
-  place-items: center;
-  margin-bottom: 1rem;
-  border-radius: 1rem;
-  color: var(--brand);
-  background: var(--brand-soft);
-}
-
-.dialog__symbol--warning {
-  color: var(--warning-icon-ink);
-  background: var(--gold-soft);
-}
-
-.dialog__symbol--danger {
-  color: var(--danger);
-  background: var(--coral-soft);
-}
-
-.dialog__close {
-  position: absolute;
-  inset-inline-end: 1rem;
-  inset-block-start: 1rem;
-}
-
 .dialog h2 {
   margin: 0;
   font-size: 1.3rem;
@@ -2033,13 +1637,6 @@ body.dialog-open {
   color: var(--muted-foreground);
   font-size: 0.88rem;
   line-height: 1.8;
-}
-
-.dialog__actions {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 0.6rem;
-  direction: ltr;
 }
 
 @keyframes fade-in {
@@ -2146,10 +1743,6 @@ body.dialog-open {
       grid-template-columns: 1fr;
       gap: 0.75rem;
     }
-  }
-
-  .form-row {
-    grid-template-columns: 1fr;
   }
 
   .dialog-backdrop {
@@ -2273,29 +1866,6 @@ body.dialog-open {
     height: 100dvh;
     border-radius: 0;
   }
-}
-
-.sheet--full .sheet__header {
-  padding: max(1rem, env(safe-area-inset-top)) 1.25rem 0.75rem;
-  border-bottom: 1px solid var(--border);
-}
-
-.sheet__body {
-  flex: 1;
-  min-height: 0;
-  padding: 1.25rem;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  /* Vertical panning for the sheet, but never at the cost of pinch-zoom. */
-  touch-action: pan-y pinch-zoom;
-}
-
-.sheet__footer {
-  display: flex;
-  gap: 0.5rem;
-  padding: 0.75rem 1.25rem max(0.75rem, env(safe-area-inset-bottom));
-  border-top: 1px solid var(--border);
-  background: var(--surface);
 }
 
 @keyframes sheet-up {
