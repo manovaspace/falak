@@ -70,6 +70,16 @@ describe("MovementWizard composition", () => {
       "Progress must be split per step, with the details step split per item page",
     );
   });
+
+  it("backs draft fields and server errors with useZodForm and applyServerErrors", () => {
+    assert.ok(
+      wizard.includes("useZodForm") &&
+        wizard.includes("movementWizardFormSchema") &&
+        wizard.includes("applyServerErrors") &&
+        wizard.includes("MOVEMENT_WIZARD_SERVER_ERRORS"),
+      "MovementWizard must validate drafts through movementWizardFormSchema and map API errors through applyServerErrors",
+    );
+  });
 });
 
 describe("Movement step components", () => {
