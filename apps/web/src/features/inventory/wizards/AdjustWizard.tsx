@@ -1,7 +1,10 @@
 "use client";
 
 import { Button, DecimalInput, ProgressiveDialog } from "@manovaspace/ui";
+import { FormField } from "@manovaspace/ui/experimental";
 import { useMemo, useRef, useState } from "react";
+import { useWatch } from "react-hook-form";
+import { FormValidatedField } from "../../../components/forms";
 import {
   StepSection,
   SuccessContent,
@@ -26,6 +29,7 @@ import {
 } from "../../../lib/movements/request-key";
 import type { Store, User } from "../../../lib/store";
 import { formatNumber } from "../../../shared/format";
+import { applyServerErrors, useZodForm } from "../../../shared/forms";
 import {
   useBalanceAt,
   useCategories,
@@ -33,6 +37,12 @@ import {
   useLocation,
 } from "../api/lookups";
 import { useWizardItemsPage } from "../api/wizard-queries";
+import {
+  ADJUST_WIZARD_SERVER_ERRORS,
+  type AdjustWizardFormValues,
+  adjustWizardFormDefaults,
+  adjustWizardFormSchema,
+} from "../model/adjust-wizard-form";
 import { ItemPicker } from "./ItemPicker";
 
 export interface AdjustWizardProps {
@@ -52,9 +62,16 @@ const STEP_IDS = ["location", "item", "count"] as const;
 export function AdjustWizard({ store, onSubmit, onClose }: AdjustWizardProps) {
   const { locale, t, localizeDigits } = useI18n();
   const [step, setStep] = useState(0);
-  const [location, setLocation] = useState("");
-  const [item, setItem] = useState("");
-  const [actual, setActual] = useState("");
+  const { form, submit: handleFormSubmit } = useZodForm(
+    adjustWizardFormSchema,
+    {
+      defaultValues: adjustWizardFormDefaults(),
+      reValidateMode: "onSubmit",
+    },
+  );
+  const { location, item, actual } = useWatch({
+    control: form.control,
+  }) as AdjustWizardFormValues;
   const [complete, setComplete] = useState(false);
   // Kept across "audit next item" and back-navigation, so the count keeps its place.
   const [picker, setPicker] = useState<ItemPickerState>({
@@ -126,28 +143,38 @@ export function AdjustWizard({ store, onSubmit, onClose }: AdjustWizardProps) {
     [categories.data, locale],
   );
 
-  const submit = async () => {
-    const count = Number(actual);
+  const submit = handleFormSubmit(async (values) => {
+    const count = Number(values.actual);
     const key = requestKeyFor(
       countKey.current,
-      stableSignature({ itemId: item, locationId: location, actual: count }),
+      stableSignature({
+        itemId: values.item,
+        locationId: values.location,
+        actual: count,
+      }),
     );
     countKey.current = key;
-    const ok = await submitState.run(() =>
-      onSubmit(key.id, item, location, count),
-    );
+    form.clearErrors("root");
+    const ok = await submitState.run(async () => {
+      try {
+        await onSubmit(key.id, values.item, values.location, count);
+      } catch (error) {
+        applyServerErrors(form, error, ADJUST_WIZARD_SERVER_ERRORS);
+        throw error;
+      }
+    });
     if (!ok) return;
     // The count is recorded; a later count of the same item must be a new
     // request, not a replay of this one. Failures keep the key for retrying.
     countKey.current = null;
     setCountedAt((current) => {
-      const counted = current[location] ?? [];
-      return counted.includes(item)
+      const counted = current[values.location] ?? [];
+      return counted.includes(values.item)
         ? current
-        : { ...current, [location]: [...counted, item] };
+        : { ...current, [values.location]: [...counted, values.item] };
     });
     setComplete(true);
-  };
+  });
 
   if (complete)
     return (
@@ -169,8 +196,9 @@ export function AdjustWizard({ store, onSubmit, onClose }: AdjustWizardProps) {
             <Button
               variant="secondary"
               onClick={() => {
-                setItem("");
-                setActual("");
+                form.setValue("item", "");
+                form.setValue("actual", "");
+                form.clearErrors();
                 setStep(1);
                 setComplete(false);
               }}
@@ -216,7 +244,13 @@ export function AdjustWizard({ store, onSubmit, onClose }: AdjustWizardProps) {
     >
       {step === 0 && (
         <StepSection title={t("chooseLocation")}>
-          <LocationSelector value={location} onChange={setLocation} />
+          <FormField
+            control={form.control}
+            name="location"
+            render={({ field }) => (
+              <LocationSelector value={field.value} onChange={field.onChange} />
+            )}
+          />
         </StepSection>
       )}
       {step === 1 && (
@@ -241,24 +275,32 @@ export function AdjustWizard({ store, onSubmit, onClose }: AdjustWizardProps) {
               aria-label={t("countStatus")}
             />
           </div>
-          <ItemPicker
-            id="adjust-items"
-            page={items}
-            state={picker}
-            onChange={setPicker}
-            sorts={
-              store.balancesVisible ? ["stockFirst", "nameAsc"] : ["nameAsc"]
-            }
-            categories={categoryOptions}
-            showStock={store.balancesVisible}
-            renderItem={(entry) => (
-              <ItemSelectCard
-                item={entry}
-                categoryName={categoryNames.get(entry.categoryId) ?? ""}
-                selected={item === entry.id}
-                counted={countedIds.includes(entry.id)}
+          <FormField
+            control={form.control}
+            name="item"
+            render={({ field }) => (
+              <ItemPicker
+                id="adjust-items"
+                page={items}
+                state={picker}
+                onChange={setPicker}
+                sorts={
+                  store.balancesVisible
+                    ? ["stockFirst", "nameAsc"]
+                    : ["nameAsc"]
+                }
+                categories={categoryOptions}
                 showStock={store.balancesVisible}
-                onClick={() => setItem(entry.id)}
+                renderItem={(entry) => (
+                  <ItemSelectCard
+                    item={entry}
+                    categoryName={categoryNames.get(entry.categoryId) ?? ""}
+                    selected={field.value === entry.id}
+                    counted={countedIds.includes(entry.id)}
+                    showStock={store.balancesVisible}
+                    onClick={() => field.onChange(entry.id)}
+                  />
+                )}
               />
             )}
           />
@@ -266,43 +308,62 @@ export function AdjustWizard({ store, onSubmit, onClose }: AdjustWizardProps) {
       )}
       {step === 2 && (
         <StepSection title={t("actualCount")}>
-          <div className="count-panel">
-            <div>
-              <span>{t("expected")}</span>
-              <strong>
-                {expectedKnown ? formatNumber(expected, locale) : "—"}{" "}
-                {selectedItem.data && t(selectedItem.data.unit)}
-              </strong>
+          <form
+            noValidate
+            onSubmit={(event) => {
+              event.preventDefault();
+              void submit(event);
+            }}
+          >
+            <div className="count-panel">
+              <div>
+                <span>{t("expected")}</span>
+                <strong>
+                  {expectedKnown ? formatNumber(expected, locale) : "—"}{" "}
+                  {selectedItem.data && t(selectedItem.data.unit)}
+                </strong>
+              </div>
+              <FormValidatedField
+                control={form.control}
+                name="actual"
+                htmlFor="adjust-actual-count"
+              >
+                {(field) => (
+                  <DecimalInput
+                    ref={field.ref}
+                    id="adjust-actual-count"
+                    value={field.value}
+                    onValueChange={field.onChange}
+                    onBlur={field.onBlur}
+                    unitLabel={
+                      selectedItem.data ? t(selectedItem.data.unit) : undefined
+                    }
+                    locale={locale === "fa" ? "fa-IR" : "en-US"}
+                    placeholder={localizeDigits("0")}
+                    className="h-10 text-sm rounded-lg border-border bg-card text-foreground font-semibold"
+                  />
+                )}
+              </FormValidatedField>
+              <div className="difference-row">
+                <span>{t("difference")}</span>
+                {difference === null ? (
+                  <span className="text-muted-foreground">—</span>
+                ) : difference === 0 ? (
+                  <strong className="text-success-ink">
+                    0 ({t("balancedCount")})
+                  </strong>
+                ) : difference < 0 ? (
+                  <strong className="text-destructive">
+                    {formatNumber(difference, locale)} ({t("shortage")})
+                  </strong>
+                ) : (
+                  <strong className="text-primary">
+                    +{formatNumber(difference, locale)} ({t("surplus")})
+                  </strong>
+                )}
+              </div>
             </div>
-            <DecimalInput
-              value={actual}
-              onValueChange={setActual}
-              unitLabel={
-                selectedItem.data ? t(selectedItem.data.unit) : undefined
-              }
-              locale={locale === "fa" ? "fa-IR" : "en-US"}
-              placeholder={localizeDigits("0")}
-              className="h-10 text-sm rounded-lg border-border bg-card text-foreground font-semibold"
-            />
-            <div className="difference-row">
-              <span>{t("difference")}</span>
-              {difference === null ? (
-                <span className="text-muted-foreground">—</span>
-              ) : difference === 0 ? (
-                <strong className="text-success-ink">
-                  0 ({t("balancedCount")})
-                </strong>
-              ) : difference < 0 ? (
-                <strong className="text-destructive">
-                  {formatNumber(difference, locale)} ({t("shortage")})
-                </strong>
-              ) : (
-                <strong className="text-primary">
-                  +{formatNumber(difference, locale)} ({t("surplus")})
-                </strong>
-              )}
-            </div>
-          </div>
+          </form>
         </StepSection>
       )}
     </ProgressiveDialog>
