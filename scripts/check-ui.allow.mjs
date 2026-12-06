@@ -699,12 +699,6 @@ export const KIT_LOOK_OVERRIDE = {
       "pre-ADR-078 look classes on kit components (search-field, p-2, rounded-xl, border, …)",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
-  "features/inventory/wizards/movement/DetailsStep.tsx": {
-    count: 12,
-    reason:
-      "pre-ADR-078 look classes on kit components (allocation-label, h-10, text-sm, rounded-lg, …)",
-    issue: "https://github.com/manovaspace/falak/issues/438",
-  },
   "lib/list/list-results.tsx": {
     count: 9,
     reason:
