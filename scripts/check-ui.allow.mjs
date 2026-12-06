@@ -627,9 +627,9 @@ export const KIT_LOOK_OVERRIDE = {
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
   "features/org/members/PendingInvites.tsx": {
-    count: 11,
+    count: 7,
     reason:
-      "pre-ADR-078 look classes on kit components (h-4, h-3, touch-target, px-3, …)",
+      "kit gaps: Button lacks responsive below-lg touch-target, h-10+px-3+text-xs, and outline-destructive (touch-target asserted by touch-targets.test.tsx)",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
   "shell/org-picker.tsx": {
