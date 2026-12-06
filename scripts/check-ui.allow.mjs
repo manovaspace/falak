@@ -633,9 +633,9 @@ export const KIT_LOOK_OVERRIDE = {
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
   "features/org/members/MemberListItems.tsx": {
-    count: 15,
+    count: 2,
     reason:
-      "pre-ADR-078 look classes on kit components (touch-target, border-b, border-border, last:border-b-0, …)",
+      "kit gaps: Button lacks responsive below-lg touch-target variant (also asserted by touch-targets.test.tsx); TableRow sets border-b without border-border",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
   "features/org/members/PendingInvites.tsx": {

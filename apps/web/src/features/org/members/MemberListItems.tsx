@@ -161,21 +161,23 @@ export function MemberTableRow({
   onActions: (member: Member) => void;
 }) {
   return (
-    <TableRow className="border-b border-border last:border-b-0">
-      <TableCell className="px-4 py-3">
+    <TableRow className="border-border">
+      <TableCell>
         <MemberName member={member} />
       </TableCell>
-      <TableCell className="px-4 py-3">
+      <TableCell>
         <MemberTierValue tier={member.tier} />
       </TableCell>
-      <TableCell className="px-4 py-3">
+      <TableCell>
         <MemberRoles member={member} />
       </TableCell>
-      <TableCell className="px-4 py-3">
+      <TableCell>
         <MemberStatusBadge status={member.status} />
       </TableCell>
-      <TableCell className="px-4 py-3 text-end">
-        <MemberActionsButton member={member} onActions={onActions} />
+      <TableCell>
+        <div className="text-end">
+          <MemberActionsButton member={member} onActions={onActions} />
+        </div>
       </TableCell>
     </TableRow>
   );
