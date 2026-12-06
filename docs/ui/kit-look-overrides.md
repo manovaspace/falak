@@ -39,7 +39,7 @@ Snapshot taken 2026-12-06 (909 overrides in 76 files). A violation is counted on
 | 38 | `features/inventory/CatalogEntryDialog.tsx` |
 | 30 | `shell/AppShell.tsx` |
 | 30 | `features/inventory/LocationList.tsx` |
-| 29 | `components/auth/InvitePage.tsx` |
+| 29 | `components/auth/InvitePage.tsx` and `components/auth/invite/*` |
 | 28 | `components/ListToolbar.tsx` |
 | 21 | `components/Dialog.tsx` |
 
