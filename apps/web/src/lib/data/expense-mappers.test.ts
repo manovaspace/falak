@@ -1,19 +1,5 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import type { StockMovement } from "@falak/core/api/generated";
-import {
-  balancesToUi,
-  categoryInputFromUi,
-  conditionFromRequirement,
-  itemInputFromUi,
-  itemToUi,
-  locationInputFromUi,
-  locationToUi,
-  movementsToTransactions,
-  operatorsToUi,
-  requirementFromCondition,
-  wasteReasons,
-} from "../../features/inventory/model/mappers";
 import {
   expenseDraftToBody,
   expenseToUi,
