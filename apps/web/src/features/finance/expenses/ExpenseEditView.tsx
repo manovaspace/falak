@@ -137,7 +137,7 @@ export function ExpenseEditView({
         <Button
           type="button"
           variant="secondary"
-          className="min-h-11 text-xs px-4"
+          size="touch"
           onClick={onCancel}
         >
           {t("cancel")}
@@ -145,7 +145,7 @@ export function ExpenseEditView({
         <Button
           type="submit"
           form="expense-edit-form"
-          className="min-h-11 text-xs px-4"
+          size="touch"
           disabled={!changed || update.isPending}
         >
           {update.isPending ? t("expenseEditSaving") : t("save")}
@@ -159,8 +159,12 @@ export function ExpenseEditView({
 function FieldSkeleton({ className = "" }: { className?: string }) {
   return (
     <div className={`space-y-1.5 ${className}`.trim()}>
-      <Skeleton className="h-3.5 w-20 rounded" />
-      <Skeleton className="h-11 w-full rounded-md" />
+      <div className="flex h-3.5 w-20">
+        <Skeleton className="w-full" />
+      </div>
+      <div className="flex h-11 w-full">
+        <Skeleton className="w-full" />
+      </div>
     </div>
   );
 }
@@ -202,8 +206,12 @@ export function ExpenseEditSkeleton() {
         aria-hidden="true"
         className="shrink-0 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] border-t border-border bg-card flex items-center justify-end gap-2"
       >
-        <Skeleton className="h-11 w-20 rounded-md" />
-        <Skeleton className="h-11 w-24 rounded-md" />
+        <div className="flex h-11 w-20">
+          <Skeleton className="w-full" />
+        </div>
+        <div className="flex h-11 w-24">
+          <Skeleton className="w-full" />
+        </div>
       </div>
     </>
   );
