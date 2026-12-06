@@ -3,7 +3,6 @@
 import type { CurrentAccountDirection } from "@falak/core/api/generated";
 import { Badge, Button, EmptyState, Row, RowList } from "@manovaspace/ui";
 import { useMinimumVisible } from "@manovaspace/ui/loading";
-import { useQueryClient } from "@tanstack/react-query";
 import { useSearchParams } from "next/navigation";
 import {
   type ReactNode,
@@ -30,6 +29,7 @@ import {
   currentAccountBalanceToman,
   currentAccountDirectionLabelKey,
 } from "../../lib/party-rules";
+import { usePrefetch } from "../../shared/use-prefetch";
 import {
   type CurrentAccountDirectionFilter,
   currentAccountDetailQueryOptions,
@@ -65,7 +65,7 @@ export default function CurrentAccountsPage() {
   const { t, locale } = useI18n();
   const permissions = usePermissions();
   const canRead = canReadCurrentAccounts(permissions);
-  const queryClient = useQueryClient();
+  const prefetchQuery = usePrefetch();
   const searchParams = useSearchParams();
   const state = usePartyListState();
   const { setOpenId } = state;
@@ -93,9 +93,9 @@ export default function CurrentAccountsPage() {
 
   const prefetch = useCallback(
     (partyId: string) => {
-      void queryClient.prefetchQuery(currentAccountDetailQueryOptions(partyId));
+      prefetchQuery(currentAccountDetailQueryOptions(partyId));
     },
-    [queryClient],
+    [prefetchQuery],
   );
 
   if (!canRead) return <NotAllowed />;

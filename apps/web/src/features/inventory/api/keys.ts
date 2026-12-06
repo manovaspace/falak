@@ -1,3 +1,4 @@
+import type { ListItemsData } from "@falak/core/api/generated";
 import type { PageSize } from "../../../lib/list";
 import { queryRoots } from "../../../shared/query-keys";
 import type { ActivityServerParams } from "../model/activity";
@@ -11,6 +12,9 @@ export const inventoryKeys = {
   balances: [...queryRoots.inventory, "balances"] as const,
   operators: [...queryRoots.inventory, "operators"] as const,
   movements: [...queryRoots.inventory, "movements"] as const,
+  /** One page of the items linked to a category or location. */
+  linkedItems: (params: NonNullable<ListItemsData["query"]>) =>
+    [...queryRoots.inventory, "items", "linked", params] as const,
 };
 
 /**

@@ -14,6 +14,9 @@ import type { Expense } from "../../../lib/store";
 import type { ExpenseCategory } from "./categories";
 import { entryToUi, expenseToUi } from "./mappers";
 
+/** Expenses per page in the expenses-in-category section. */
+export const CATEGORY_EXPENSE_PAGE_SIZE = 20;
+
 /** Wait for a pause in typing before asking the server for a new page. */
 export const EXPENSE_SEARCH_DEBOUNCE_MS = 250;
 

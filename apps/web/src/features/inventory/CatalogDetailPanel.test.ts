@@ -47,7 +47,12 @@ describe("CatalogDetailPanel reads each entry by id", () => {
   });
 
   it("counts linked items from the server total rather than a loaded list", () => {
-    assert.ok(content.includes("opsApi.listItems(params)"));
+    assert.ok(content.includes("useLinkedItemsPage(params)"));
+    const hooks = fs.readFileSync(
+      path.resolve(__dirname, "api/inventory.ts"),
+      "utf-8",
+    );
+    assert.ok(hooks.includes("opsApi.listItems(params)"));
     assert.ok(content.includes("const total = result.data?.total ?? 0;"));
   });
 });

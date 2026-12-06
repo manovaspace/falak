@@ -6,7 +6,6 @@ import type {
 } from "@falak/core/api/generated";
 import { Badge, Button, EmptyState, Row, RowList } from "@manovaspace/ui";
 import { useMinimumVisible } from "@manovaspace/ui/loading";
-import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useMemo, useState } from "react";
 import Icon from "../../components/Icon";
 import { InlineLoadError } from "../../components/InlineLoadError";
@@ -29,6 +28,7 @@ import {
   canRecordPayments,
   minorUnitsToToman,
 } from "../../lib/payment-rules";
+import { usePrefetch } from "../../shared/use-prefetch";
 import {
   financePaymentDetailQueryOptions,
   useFinancePayments,
@@ -47,7 +47,7 @@ export default function FinancePaymentsPage() {
   const { locale, t } = useI18n();
   const permissions = usePermissions();
   const canRecord = canRecordPayments(permissions);
-  const queryClient = useQueryClient();
+  const prefetchQuery = usePrefetch();
   const state = usePartyListState();
 
   const [direction, setDirection] = useState<DirectionFilter>("all");
@@ -83,9 +83,9 @@ export default function FinancePaymentsPage() {
 
   const prefetch = useCallback(
     (id: string) => {
-      void queryClient.prefetchQuery(financePaymentDetailQueryOptions(id));
+      prefetchQuery(financePaymentDetailQueryOptions(id));
     },
-    [queryClient],
+    [prefetchQuery],
   );
 
   const directionOptions: SortOption<DirectionFilter>[] = [

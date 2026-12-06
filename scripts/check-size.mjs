@@ -37,7 +37,7 @@ export const ALLOW = {
   "features/inventory/CatalogPage.tsx": 666,
   "features/finance/expenses/ExpenseDetailView.tsx": 634,
   "features/inventory/CatalogEntryDialog.tsx": 542,
-  "features/inventory/CatalogDetailPanel.tsx": 517,
+  "features/inventory/CatalogDetailPanel.tsx": 511,
   "features/org/members/MembersPage.tsx": 489,
   "components/LoginPage.tsx": 484,
   "features/org/members/AccountAccessSheet.tsx": 461,

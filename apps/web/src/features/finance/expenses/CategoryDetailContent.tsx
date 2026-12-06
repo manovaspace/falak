@@ -1,19 +1,20 @@
 "use client";
 
 import { EntityPagination, RowList } from "@manovaspace/ui";
-import { useQuery } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { InlineLoadError } from "../../../components/InlineLoadError";
 import { useI18n } from "../../../lib/i18n";
-import { opsApi } from "../../../shared/api";
-import { expenseKeys } from "../api/keys";
+import { useCategoryExpensesPage } from "../api/expenses";
 import {
   CORE_FIELD_TOGGLE_KEYS,
   type ExpenseCategory,
   normalDirectionForNature,
 } from "../model/categories";
-import { expensesPageToResult, toExpenseSortKey } from "../model/expense-list";
+import {
+  CATEGORY_EXPENSE_PAGE_SIZE,
+  expensesPageToResult,
+} from "../model/expense-list";
 import { PartyFact } from "../PartyFact";
 import { PartyStatusToggle } from "../PartyStatusToggle";
 import {
@@ -23,9 +24,6 @@ import {
   standardCategoryLabelKey,
 } from "./category-helpers";
 import { ExpenseRow } from "./ExpenseRow";
-
-/** Expenses per page in the expenses-in-category section. */
-const CATEGORY_EXPENSE_PAGE_SIZE = 20;
 
 export function CategoryFacts({
   category,
@@ -137,17 +135,7 @@ export function CategoryExpenses({
   const { locale, t, localizeDigits } = useI18n();
   const router = useRouter();
   const [page, setPage] = useState(1);
-  const result = useQuery({
-    queryKey: [...expenseKeys.list, "category", categoryId, page],
-    queryFn: () =>
-      opsApi.listExpenses({
-        category_id: categoryId,
-        page,
-        page_size: CATEGORY_EXPENSE_PAGE_SIZE,
-        sort: toExpenseSortKey(null),
-      }),
-    placeholderData: (previous) => previous,
-  });
+  const result = useCategoryExpensesPage(categoryId, page);
   const { items: expenses, total } = result.data
     ? expensesPageToResult(result.data)
     : { items: [], total: 0 };
