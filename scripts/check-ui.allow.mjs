@@ -558,10 +558,10 @@ export const KIT_LOOK_OVERRIDE = {
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
   "features/inventory/ItemList.tsx": {
-    count: 39,
+    count: 5,
     reason:
-      "pre-ADR-078 look classes on kit components (border-b, border-border, hover:bg-transparent, h-10, …)",
-    issue: "https://github.com/manovaspace/falak/issues/438",
+      "header TableRow hover:bg-transparent + border-border (kit TableRow lacks border-border/static variant), interactive body TableRow cursor-pointer + border-border (kit Table has no interactive row) and h-13 (no row-density prop; asserted by InventoryPage.test.ts)",
+    issue: "https://github.com/manovaspace/design-system/issues/136",
   },
   "features/inventory/ItemMovementRow.tsx": {
     count: 1,
