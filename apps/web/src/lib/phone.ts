@@ -1,4 +1,4 @@
-import { toLatinNumerals } from "./numerals";
+import { toLatinNumerals } from "../shared/numerals";
 
 /**
  * Normalizes an Iranian mobile number to E.164 (`+989121234567`), the

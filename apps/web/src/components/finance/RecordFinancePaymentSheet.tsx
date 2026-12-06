@@ -35,7 +35,6 @@ import {
   useSpreadFinancePayment,
 } from "../../lib/data/payments";
 import { useProviders } from "../../lib/data/providers";
-import { apiErrorMessageKey } from "../../lib/errors";
 import {
   formatExpenseDate,
   paymentMethodLabelKeys,
@@ -56,6 +55,7 @@ import {
   type SubmitEvent,
   type SubmitPhase,
 } from "../../lib/submit-phase";
+import { apiErrorMessageKey } from "../../shared/errors";
 import Icon from "../Icon";
 import { LoadingSpinner } from "../loading/LoadingSpinner";
 import { PriceValue } from "../PriceValue";

@@ -7,7 +7,7 @@ import {
   useMutation,
   useQueryClient,
 } from "@tanstack/react-query";
-import { OpsApiError, opsApi } from "../api";
+import { OpsApiError, opsApi } from "../../shared/api";
 import { expenseKeys } from "./expenses";
 import { inventoryKeys } from "./inventory";
 import { memberKeys } from "./members";

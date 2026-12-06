@@ -7,7 +7,7 @@ import type {
 } from "@falak/core/api/generated";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
-import { opsApi } from "../api";
+import { opsApi } from "../../shared/api";
 import type { DateRange } from "../date-filter";
 import { effectiveDateRange } from "../date-presets";
 import type { ListFilters, ListQuery, PageSize } from "../list";

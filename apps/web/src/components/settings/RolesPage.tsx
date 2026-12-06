@@ -35,7 +35,6 @@ import {
   useIamRoles,
   useUpdateIamRole,
 } from "../../lib/data/iam";
-import { formatNumber } from "../../lib/format";
 import { useI18n } from "../../lib/i18n";
 import { systemRoleLabelKey } from "../../lib/members";
 import {
@@ -43,6 +42,7 @@ import {
   permissionLabel,
 } from "../../lib/permission-labels";
 import { normalizeSearchText } from "../../lib/search-text";
+import { formatNumber } from "../../shared/format";
 import AdaptiveEntityTable from "../AdaptiveEntityTable";
 import Icon from "../Icon";
 import { InlineLoadError } from "../InlineLoadError";

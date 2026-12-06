@@ -9,9 +9,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { opsApi } from "../../lib/api";
 import { useAuthOptions } from "../../lib/auth-options";
-import { formatPhone } from "../../lib/format";
 import {
   startGoogleLink,
   takeGoogleLinkReturn,
@@ -25,6 +23,8 @@ import {
   linkErrorKey,
   passwordErrorKey,
 } from "../../lib/sign-in-methods";
+import { opsApi } from "../../shared/api";
+import { formatPhone } from "../../shared/format";
 import { PasswordField } from "../auth/PasswordField";
 import { InlineLoadError } from "../InlineLoadError";
 import { LoadingSpinner } from "../loading/LoadingSpinner";

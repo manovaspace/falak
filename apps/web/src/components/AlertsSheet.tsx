@@ -7,9 +7,9 @@ import {
   RowList,
 } from "@manovaspace/ui";
 import { type AlertStatus, useStockAlertItems } from "../lib/data/alerts";
-import { formatNumber } from "../lib/format";
 import { useI18n } from "../lib/i18n";
 import type { InventoryFilter } from "../lib/store";
+import { formatNumber } from "../shared/format";
 import Icon, { type IconName } from "./Icon";
 import { InlineLoadError } from "./InlineLoadError";
 import { LoadingSpinner } from "./loading/LoadingSpinner";

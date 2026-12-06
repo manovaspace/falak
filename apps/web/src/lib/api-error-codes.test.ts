@@ -14,11 +14,13 @@ const FILES = [
   "data/branding.ts",
   "data/accounts.ts",
   "members.ts",
-  "errors.ts",
+  "../shared/errors.ts",
   "sign-in-methods.ts",
   "google-sign-in.ts",
 ];
-const MESSAGE_MATCHED_FILES = FILES.filter((file) => file !== "errors.ts");
+const MESSAGE_MATCHED_FILES = FILES.filter(
+  (file) => file !== "../shared/errors.ts",
+);
 
 describe("API error copy matches machine codes", () => {
   for (const file of FILES) {

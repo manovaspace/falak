@@ -8,8 +8,8 @@ import {
   useCloseFiscalPeriod,
   useReopenFiscalPeriod,
 } from "../../lib/data/finance-periods";
-import { apiErrorMessageKey } from "../../lib/errors";
 import { useI18n } from "../../lib/i18n";
+import { apiErrorMessageKey } from "../../shared/errors";
 import { PageTitle } from "../ui";
 
 const JALALI_YEAR = { min: 1300, max: 1700 };

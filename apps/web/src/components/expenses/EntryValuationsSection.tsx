@@ -12,9 +12,9 @@ import {
 import { useState } from "react";
 import { useOverrideEntryValuation } from "../../lib/data/expenses";
 import { validateRateOverrideInput } from "../../lib/entry-rules";
-import { apiErrorMessageKey } from "../../lib/errors";
-import { formatDateTime } from "../../lib/format-date";
 import { useI18n } from "../../lib/i18n";
+import { apiErrorMessageKey } from "../../shared/errors";
+import { formatDateTime } from "../../shared/format-date";
 import Icon from "../Icon";
 
 function unitLabelKey(unit: string) {

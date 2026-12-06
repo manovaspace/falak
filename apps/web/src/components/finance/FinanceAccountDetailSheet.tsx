@@ -17,8 +17,8 @@ import {
   useUpdateMoneyAccount,
 } from "../../lib/data/money-accounts";
 import type { PartyOption } from "../../lib/data/parties";
-import { formatDateTime } from "../../lib/format-date";
 import { useI18n } from "../../lib/i18n";
+import { formatDateTime } from "../../shared/format-date";
 import Icon from "../Icon";
 import { InlineLoadError } from "../InlineLoadError";
 import { MIN_SKELETON_MS } from "../loading/min-skeleton";

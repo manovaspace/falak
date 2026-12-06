@@ -17,7 +17,6 @@ import {
   useRef,
   useState,
 } from "react";
-import { opsApi } from "../../lib/api";
 import { usePermissions } from "../../lib/auth";
 import type { Locale } from "../../lib/i18n";
 import { currentJalaliPeriodKey } from "../../lib/people/jalali-period";
@@ -28,6 +27,7 @@ import {
   type PeopleSyncState,
   type PeopleSyncStatus,
 } from "../../lib/people-sync";
+import { opsApi } from "../../shared/api";
 
 export type { PeopleStoreState, PeopleSyncState, PeopleSyncStatus };
 

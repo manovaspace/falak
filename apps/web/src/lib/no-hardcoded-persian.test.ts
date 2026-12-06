@@ -9,7 +9,7 @@ const PERSIAN_SCRIPT = /[؀-ۿﭐ-﷿ﹰ-﻿]/;
 // Paths are relative to apps/web/src. Every entry states why Persian script is allowed there.
 const ALLOW: Record<string, string> = {
   "lib/i18n.tsx": "message catalog",
-  "lib/numerals.ts": "Persian and Arabic-Indic digit maps (locale data)",
+  "shared/numerals.ts": "Persian and Arabic-Indic digit maps (locale data)",
   "lib/price-format.ts": "digit and grouping-mark data (locale data)",
   "lib/search-text.ts":
     "Arabic to Persian letter normalisation map (locale data)",

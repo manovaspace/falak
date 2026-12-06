@@ -24,7 +24,6 @@ import {
 } from "react";
 import type { PaymentInput } from "../lib/data/expenses";
 import { useMoneyAccounts } from "../lib/data/money-accounts";
-import { apiErrorKind } from "../lib/errors";
 import { paymentMethodLabelKeys } from "../lib/expense-payments";
 import { useI18n } from "../lib/i18n";
 import { CLOSED_PAYMENT_METHODS } from "../lib/payment-rules";
@@ -36,6 +35,7 @@ import {
   type SubmitEvent,
   type SubmitPhase,
 } from "../lib/submit-phase";
+import { apiErrorKind } from "../shared/errors";
 import Icon from "./Icon";
 import { LoadingSpinner } from "./loading/LoadingSpinner";
 import { PriceValue } from "./PriceValue";

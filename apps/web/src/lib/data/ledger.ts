@@ -6,7 +6,7 @@ import type {
 } from "@falak/core/api/generated";
 import { useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
-import { opsApi } from "../api";
+import { opsApi } from "../../shared/api";
 import type { Transaction } from "../store";
 import { inventoryKeys } from "./inventory";
 import { movementsToTransactions } from "./mappers";

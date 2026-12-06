@@ -1,5 +1,5 @@
+import { formatNumber } from "../shared/format";
 import { countLabel } from "./count-label";
-import { formatNumber } from "./format";
 import type { Locale, MessageKey } from "./i18n";
 import type { InventoryTab } from "./inventory-list";
 import type { ListLabels } from "./list";

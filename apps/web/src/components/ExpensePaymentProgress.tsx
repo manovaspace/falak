@@ -5,7 +5,7 @@ import { Progress } from "@manovaspace/ui/experimental";
 import { progressPercent } from "../lib/expense-payments";
 import type { Locale } from "../lib/i18n";
 import { useI18n } from "../lib/i18n";
-import { toPersianNumerals } from "../lib/numerals";
+import { toPersianNumerals } from "../shared/numerals";
 import { PriceValue } from "./PriceValue";
 
 export type ExpensePaymentProgressProps = {

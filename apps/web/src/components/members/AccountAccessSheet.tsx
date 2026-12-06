@@ -17,7 +17,6 @@ import {
 } from "@manovaspace/ui";
 import { useQuery } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
-import { opsApi } from "../../lib/api";
 import { usePermissions } from "../../lib/auth";
 import { isAdminRole, useUpdateAccountName } from "../../lib/data/accounts";
 import {
@@ -36,6 +35,7 @@ import {
 import { inventoryKeys } from "../../lib/data/inventory";
 import { useI18n } from "../../lib/i18n";
 import { memberDisplayName } from "../../lib/members";
+import { opsApi } from "../../shared/api";
 import { useDialog } from "../Dialog";
 import { InlineLoadError } from "../InlineLoadError";
 import ResponsiveSheet from "../Sheet";

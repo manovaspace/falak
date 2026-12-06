@@ -14,10 +14,10 @@ import {
   useExpenseRevision,
   useRestoreExpenseRevision,
 } from "../../lib/data/expenses";
-import { apiErrorMessageKey } from "../../lib/errors";
 import { useI18n } from "../../lib/i18n";
 import { asExpenseId } from "../../lib/list/types";
 import type { Expense } from "../../lib/store";
+import { apiErrorMessageKey } from "../../shared/errors";
 import { useLoadingLabel } from "../loading/LoadingSpinner";
 import { MIN_SKELETON_MS } from "../loading/min-skeleton";
 import { PriceValue } from "../PriceValue";

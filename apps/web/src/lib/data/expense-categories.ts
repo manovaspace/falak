@@ -11,7 +11,7 @@ import type {
   ExpenseCategoryPatch,
 } from "@falak/core/api/generated";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { opsApi } from "../api";
+import { opsApi } from "../../shared/api";
 import type { MessageKey } from "../i18n";
 import { normalizeSearchText } from "../search-text";
 

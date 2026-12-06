@@ -9,7 +9,6 @@ import {
   TableRow,
 } from "@manovaspace/ui";
 import { stockBadgeStatus } from "../../lib/data/inventory-detail";
-import { formatNumber } from "../../lib/format";
 import { useI18n } from "../../lib/i18n";
 import {
   DEFAULT_INVENTORY_STATUS,
@@ -24,6 +23,7 @@ import {
   type PageSize,
 } from "../../lib/list";
 import type { Item, NamedEntity } from "../../lib/store";
+import { formatNumber } from "../../shared/format";
 import AdaptiveEntityTable from "../AdaptiveEntityTable";
 import { InlineLoadError } from "../InlineLoadError";
 import { ItemAvatar } from "../ItemAvatar";

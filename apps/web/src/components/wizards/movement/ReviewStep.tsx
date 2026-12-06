@@ -2,11 +2,11 @@
 
 import { useNames } from "../../../lib/data/inventory-lookups";
 import type { SelectedItems } from "../../../lib/data/wizard-queries";
-import { formatNumber } from "../../../lib/format";
 import { useI18n } from "../../../lib/i18n";
 import type { FlowState } from "../../../lib/movements/flow";
 import { type MovementKind, movementRules } from "../../../lib/movements/rules";
 import type { Store } from "../../../lib/store";
+import { formatNumber } from "../../../shared/format";
 import { InlineLoadError } from "../../InlineLoadError";
 import { StepSection } from "../StepContent";
 import { ItemAvatar, localized, ReviewContext } from "../WizardComponents";

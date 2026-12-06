@@ -6,7 +6,7 @@ import {
   useLocalePreference,
 } from "@manovaspace/ui/experimental";
 import { type ReactNode, useEffect, useRef } from "react";
-import { type Locale, useI18n } from "./i18n";
+import { type Locale, useI18n } from "../lib/i18n";
 
 // Module-level constants on purpose: the kit re-reads storage whenever the
 // identity of these arrays or the storage key changes.

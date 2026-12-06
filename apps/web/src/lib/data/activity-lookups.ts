@@ -2,7 +2,7 @@
 
 import type { Item as ApiItem, ListItemsData } from "@falak/core/api/generated";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
-import { opsApi } from "../api";
+import { opsApi } from "../../shared/api";
 import { ALL_FILTER_VALUE, type Item, type Transaction } from "../store";
 import { inventoryKeys } from "./inventory";
 import type { NameRefs } from "./inventory-lookups";

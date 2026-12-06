@@ -54,10 +54,10 @@ describe("shared formatter source guard", () => {
     });
   }
 
-  it("defines formatNumber only in lib/format.ts", () => {
+  it("defines formatNumber only in shared/format.ts", () => {
     const offenders = sourceFiles(sourceRoot).filter(
       (file) =>
-        path.relative(sourceRoot, file) !== path.join("lib", "format.ts") &&
+        path.relative(sourceRoot, file) !== path.join("shared", "format.ts") &&
         definition.test(fs.readFileSync(file, "utf-8")),
     );
 

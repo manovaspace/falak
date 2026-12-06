@@ -22,8 +22,8 @@ import { usePermissions } from "../../lib/auth";
 import { useSiteOptions } from "../../lib/data/iam";
 import { minorUnitsToDisplayAmount } from "../../lib/data/money-accounts";
 import { useCreateTipPayout, useTipBalances } from "../../lib/data/tips";
-import { apiErrorMessageKey } from "../../lib/errors";
 import { useI18n } from "../../lib/i18n";
+import { apiErrorMessageKey } from "../../shared/errors";
 import { PriceValue } from "../PriceValue";
 import { PageTitle } from "../ui";
 

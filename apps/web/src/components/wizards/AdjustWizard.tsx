@@ -9,7 +9,6 @@ import {
   useLocation,
 } from "../../lib/data/inventory-lookups";
 import { useWizardItemsPage } from "../../lib/data/wizard-queries";
-import { formatNumber } from "../../lib/format";
 import { useI18n } from "../../lib/i18n";
 import {
   categoryFilterOptions,
@@ -23,6 +22,7 @@ import {
   stableSignature,
 } from "../../lib/movements/request-key";
 import type { Store, User } from "../../lib/store";
+import { formatNumber } from "../../shared/format";
 import { ItemPicker } from "./ItemPicker";
 import { StepSection, SuccessContent } from "./StepContent";
 import {

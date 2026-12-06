@@ -10,7 +10,7 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
-import { opsApi } from "../api";
+import { opsApi } from "../../shared/api";
 import { type PartySummary, partySummaryToUi } from "./mappers";
 
 /** Finance account (who the expense was paid from) in the UI shape. */

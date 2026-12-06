@@ -6,7 +6,7 @@ import type {
   ListCurrentAccountsData,
 } from "@falak/core/api/generated";
 import { useQuery } from "@tanstack/react-query";
-import { opsApi } from "../api";
+import { opsApi } from "../../shared/api";
 import { usePermissions } from "../auth";
 import { canReadCurrentAccounts } from "../party-rules";
 

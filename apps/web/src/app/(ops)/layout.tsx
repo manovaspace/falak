@@ -31,9 +31,7 @@ import {
 import { retry, signOut, switchOrg } from "../../lib/auth-client";
 import { clearBrandingImages } from "../../lib/branding/images";
 import { useTenantBrandingTheme } from "../../lib/branding/use-tenant-document";
-import { queryClient } from "../../lib/data/query-client";
 import { I18nProvider, messages, useI18n } from "../../lib/i18n";
-import { KitLocaleBridge } from "../../lib/kit-locale";
 import {
   OPERATION_PARAM,
   operationFromParam,
@@ -52,6 +50,8 @@ import {
 } from "../../lib/store";
 import { tenantHostForSlug } from "../../lib/tenant/host";
 import { useHostTenant } from "../../lib/tenant/use-host-tenant";
+import { KitLocaleBridge } from "../../shared/kit-locale";
+import { queryClient } from "../../shared/query-client";
 
 /**
  * The tenant host of the account's own organization, offered on the "not a

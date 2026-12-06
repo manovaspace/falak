@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { opsApi } from "./api";
+import { opsApi } from "../shared/api";
 
 /** The sign-in methods the platform has on. */
 export type AuthOptions = { google: boolean };

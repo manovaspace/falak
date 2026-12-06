@@ -16,7 +16,6 @@ import type {
   ListPageSortOption,
 } from "@manovaspace/ui/experimental";
 import { useEffect, useReducer, useState } from "react";
-import { OpsApiError } from "../../lib/api";
 import { useAuthState, usePermissions } from "../../lib/auth";
 import {
   ACCOUNT_ROLE_OPTIONS,
@@ -52,6 +51,7 @@ import {
 } from "../../lib/members";
 import { reduceMembersOverlay } from "../../lib/members-overlay";
 import { useDebouncedValue } from "../../lib/use-debounced-value";
+import { OpsApiError } from "../../shared/api";
 import AdaptiveEntityTable from "../AdaptiveEntityTable";
 import { useDialog } from "../Dialog";
 import Icon from "../Icon";

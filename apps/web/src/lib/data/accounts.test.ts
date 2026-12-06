@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { afterEach, describe, it, mock } from "node:test";
 import { OpsApiClient, OpsApiError } from "@falak/core/api/client";
 import { QueryClient } from "@tanstack/react-query";
-import { opsApi } from "../api";
+import { opsApi } from "../../shared/api";
 import { messages } from "../i18n";
 import {
   accountKeys,

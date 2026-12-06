@@ -60,7 +60,7 @@ Agents add an entry the same day the owner decides something; the open questions
   - Payroll periods stored as Jalali: owner answer, NOT built. The payroll month is still Gregorian.
   - Member record shows phone and email: owner answer, NOT built. Needs a storage design.
 - **Why:** Audit wave answers from the owner.
-- **Where applied:** `apps/web/src/components/SubscriptionNotice.tsx`, `lib/errors.ts`; payroll in the API. Not built: Jalali payroll periods, member phone and email.
+- **Where applied:** `apps/web/src/components/SubscriptionNotice.tsx`, `shared/errors.ts`; payroll in the API. Not built: Jalali payroll periods, member phone and email.
 - **Source:** owner; `plans/README.md` "Decided on 2026-11-15".
 
 ### 2026-11-15 · Delegated choices: summary homes, full English, no beta, Persian in catalogs
@@ -88,7 +88,7 @@ Agents add an entry the same day the owner decides something; the open questions
 ### 2026-11-15 · Timestamps print in Asia/Tehran
 - **Decision:** Movement, inventory and audit timestamps print in `Asia/Tehran`, not in the viewer's time zone.
 - **Why:** Owner decision for the business zone. The PR author's call, accepted in the audit wave.
-- **Where applied:** `apps/web/src/lib/format-date.ts` (`BUSINESS_TIME_ZONE`); PRs #252, #253.
+- **Where applied:** `apps/web/src/shared/format-date.ts` (`BUSINESS_TIME_ZONE`); PRs #252, #253.
 - **Source:** owner; manovaspace/falak#252, manovaspace/falak#253.
 
 ### 2026-11-15 · Adjust wizard colours: surplus is primary, shortage is destructive

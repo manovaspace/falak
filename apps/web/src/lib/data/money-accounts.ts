@@ -10,7 +10,7 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
-import { opsApi } from "../api";
+import { opsApi } from "../../shared/api";
 import type { PartyStatusFilter } from "../party-status";
 
 export type { MoneyAccountKind };

@@ -3,7 +3,7 @@
 import type { Item as ApiItem } from "@falak/core/api/generated";
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
-import { opsApi } from "../api";
+import { opsApi } from "../../shared/api";
 import {
   type InventoryItemsQuery,
   inventoryItemsQuery,

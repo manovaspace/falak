@@ -1,4 +1,4 @@
-import { formatDateTime } from "./format-date";
+import { formatDateTime } from "../shared/format-date";
 import type { Locale } from "./i18n";
 import { localizedName } from "./localized-name";
 

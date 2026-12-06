@@ -19,7 +19,7 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
-import { OpsApiError, opsApi } from "../api";
+import { OpsApiError, opsApi } from "../../shared/api";
 import type { MessageKey } from "../i18n";
 import { accountKeys } from "./accounts";
 

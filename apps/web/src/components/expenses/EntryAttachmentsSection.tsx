@@ -15,7 +15,6 @@ import {
   SegmentedControl,
 } from "@manovaspace/ui";
 import { useRef, useState } from "react";
-import { opsApi } from "../../lib/api";
 import {
   useEntryAttachmentActions,
   useEntryAttachmentFile,
@@ -25,9 +24,10 @@ import {
   remainingAttachmentSlots,
   validateAttachmentCaption,
 } from "../../lib/entry-rules";
-import { apiErrorMessageKey } from "../../lib/errors";
 import { formatFileSize } from "../../lib/file-size";
 import { useI18n } from "../../lib/i18n";
+import { opsApi } from "../../shared/api";
+import { apiErrorMessageKey } from "../../shared/errors";
 import Icon from "../Icon";
 
 const MAX_FILE_BYTES = 10 * 1024 * 1024;

@@ -37,8 +37,6 @@ import {
   getBusinessToday,
   presetRange,
 } from "../lib/date-presets";
-import { formatNumber } from "../lib/format";
-import { formatDateTime } from "../lib/format-date";
 import { useI18n } from "../lib/i18n";
 import { type ListEmptyState, type ListLabels, ListResults } from "../lib/list";
 import { localizedName } from "../lib/localized-name";
@@ -52,6 +50,8 @@ import {
   type Transaction,
   type User,
 } from "../lib/store";
+import { formatNumber } from "../shared/format";
+import { formatDateTime } from "../shared/format-date";
 import { dateRangeLabel, useActivityFilterFields } from "./ActivityFilters";
 import { ActivityItemPicker } from "./ActivityItemPicker";
 import AdaptiveEntityTable from "./AdaptiveEntityTable";

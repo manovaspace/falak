@@ -4,7 +4,6 @@ import { apiErrorCode } from "@falak/core";
 import { Alert, AlertDescription, Button, Skeleton } from "@manovaspace/ui";
 import { type FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { useUpdateEntry } from "../../lib/data/expenses";
-import { apiErrorMessageKey } from "../../lib/errors";
 import {
   type ExpenseEditForm,
   entryEditErrors,
@@ -14,6 +13,7 @@ import {
 } from "../../lib/expense-edit";
 import { useI18n } from "../../lib/i18n";
 import type { Expense } from "../../lib/store";
+import { apiErrorMessageKey } from "../../shared/errors";
 import { useLoadingLabel } from "../loading/LoadingSpinner";
 import { type EditPicker, ExpenseEditFields } from "./ExpenseEditFields";
 import { useExpenseEditOptions } from "./use-expense-edit-options";

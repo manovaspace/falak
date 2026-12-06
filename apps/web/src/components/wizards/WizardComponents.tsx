@@ -12,13 +12,13 @@ import {
 } from "@manovaspace/ui";
 import { useCallback, useRef, useState } from "react";
 import { useInventoryLocationsPage } from "../../lib/data/inventory";
-import { describeSubmitError, isStorageMismatch } from "../../lib/errors";
-import { formatNumber } from "../../lib/format";
 import { useI18n } from "../../lib/i18n";
 import { defaultInventoryListState } from "../../lib/inventory-list";
 import { localizedName } from "../../lib/localized-name";
 import type { Item } from "../../lib/store";
 import { getOnlineSnapshot } from "../../lib/use-online";
+import { describeSubmitError, isStorageMismatch } from "../../shared/errors";
+import { formatNumber } from "../../shared/format";
 import Icon, { type IconName } from "../Icon";
 import { InlineLoadError } from "../InlineLoadError";
 import { ItemAvatar } from "../ItemAvatar";

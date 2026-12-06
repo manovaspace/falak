@@ -1,7 +1,7 @@
 import { apiErrorCode, OpsApiError } from "@falak/core";
 import type { Member, MemberInvite } from "@falak/core/api/generated";
+import { toLatinNumerals, toPersianNumerals } from "../shared/numerals";
 import { type Locale, type MessageKey, messages } from "./i18n";
-import { toLatinNumerals, toPersianNumerals } from "./numerals";
 
 /** Organization tiers, least to most privileged. */
 export type MemberTier = Member["tier"];

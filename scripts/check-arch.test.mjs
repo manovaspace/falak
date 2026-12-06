@@ -65,6 +65,16 @@ describe("runAll", () => {
     );
   });
 
+  it("fails a shared module that imports a component, and passes one that imports lib", () => {
+    const srcDir = tree({
+      "shared/bad.ts": 'import { Row } from "../components/Row";',
+      "shared/good.ts": 'import { x } from "../lib/x";',
+    });
+    const result = runAll(srcDir);
+    const rules = result.failing.map((f) => `${f.rule}:${f.file}`);
+    assert.deepEqual(rules, ["shared-no-components:shared/bad.ts"]);
+  });
+
   it("fails a component that imports TanStack Query directly", () => {
     const dir = tree({
       "components/Page.tsx":

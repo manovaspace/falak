@@ -1,5 +1,5 @@
+import { toLatinNumerals, toPersianNumerals } from "../shared/numerals";
 import type { Locale } from "./i18n";
-import { toLatinNumerals, toPersianNumerals } from "./numerals";
 
 const GROUPING_MARK: Record<Locale, string> = { fa: "٬", en: "," };
 const DIGIT = /[0-9۰-۹٠-٩]/;

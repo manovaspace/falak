@@ -6,7 +6,7 @@ import {
   useMemo,
   useState,
 } from "react";
-import { toPersianNumerals } from "./numerals";
+import { toPersianNumerals } from "../shared/numerals";
 
 export type Locale = "fa" | "en";
 

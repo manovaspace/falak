@@ -20,12 +20,12 @@ import {
   useIamAudit,
 } from "../../lib/data/iam";
 import { useMemberScan } from "../../lib/data/members";
-import { formatDateTime } from "../../lib/format-date";
 import { type Locale, useI18n } from "../../lib/i18n";
 import { type ListLabels, type ListQuery, ListResults } from "../../lib/list";
 import { singleField } from "../../lib/list/filter-fields";
 import { memberDisplayName } from "../../lib/members";
 import { useDebouncedValue } from "../../lib/use-debounced-value";
+import { formatDateTime } from "../../shared/format-date";
 import AdaptiveEntityTable from "../AdaptiveEntityTable";
 import { InlineLoadError } from "../InlineLoadError";
 import NotAllowed from "../NotAllowed";

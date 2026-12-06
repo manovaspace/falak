@@ -5,7 +5,6 @@ import { useEffect, useRef, useState } from "react";
 import { countLabel } from "../../lib/count-label";
 import { useInventoryItemsPage } from "../../lib/data/inventory";
 import { stockBadgeStatus } from "../../lib/data/inventory-detail";
-import { formatNumber } from "../../lib/format";
 import { useI18n } from "../../lib/i18n";
 import { inventoryListLabels } from "../../lib/inventory-labels";
 import {
@@ -21,6 +20,7 @@ import {
 } from "../../lib/list";
 import type { Item, NamedEntity } from "../../lib/store";
 import { useDebouncedValue } from "../../lib/use-debounced-value";
+import { formatNumber } from "../../shared/format";
 import { InlineLoadError } from "../InlineLoadError";
 import { ItemAvatar } from "../ItemAvatar";
 import ListToolbar from "../ListToolbar";

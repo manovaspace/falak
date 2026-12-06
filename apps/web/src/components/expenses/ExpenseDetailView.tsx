@@ -33,16 +33,16 @@ import {
   canVoidEntry,
   isValidVoidReason,
 } from "../../lib/entry-rules";
-import { apiErrorMessageKey } from "../../lib/errors";
 import { formatExpenseDueDate } from "../../lib/expense-payments";
 import {
   EXPENSE_DETAIL_STATUS_CLASSES,
   expenseDetailStatus,
 } from "../../lib/expense-status";
 import { formatFileSize } from "../../lib/file-size";
-import { formatDateTime } from "../../lib/format-date";
 import { type MessageKey, useI18n } from "../../lib/i18n";
 import type { Expense, ExpensePayment } from "../../lib/store";
+import { apiErrorMessageKey } from "../../shared/errors";
+import { formatDateTime } from "../../shared/format-date";
 import { ExpenseDownload, ExpenseFile } from "../ExpenseFile";
 import { ExpenseLightbox } from "../ExpenseLightbox";
 import { ExpensePaymentProgress } from "../ExpensePaymentProgress";

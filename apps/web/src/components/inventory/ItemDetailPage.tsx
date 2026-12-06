@@ -9,7 +9,6 @@ import {
 } from "../../lib/data/inventory-detail";
 import { useItem, useNames } from "../../lib/data/inventory-lookups";
 import { useLedgerPage } from "../../lib/data/ledger";
-import { formatNumber } from "../../lib/format";
 import { useI18n } from "../../lib/i18n";
 import { inventoryListLabels } from "../../lib/inventory-labels";
 import { localized } from "../../lib/inventory-view";
@@ -20,6 +19,7 @@ import {
   type PageSize,
 } from "../../lib/list";
 import { type Item, itemMovements, type NamedEntity } from "../../lib/store";
+import { formatNumber } from "../../shared/format";
 import { InlineLoadError } from "../InlineLoadError";
 import { ItemAvatar } from "../ItemAvatar";
 import { IconButton, PageTitle } from "../ui";

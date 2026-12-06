@@ -14,7 +14,7 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
-import { opsApi } from "../api";
+import { opsApi } from "../../shared/api";
 import { MEMBER_SCAN_PAGE_SIZE, type MemberPageQuery } from "../members";
 
 /** Upper bound on pages read by one scan, so a wrong total cannot loop forever. */

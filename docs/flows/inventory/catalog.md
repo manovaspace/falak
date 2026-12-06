@@ -49,7 +49,7 @@ I set up what the business stocks and where it is kept: items, locations, catego
 - **No permission:** user without `inventory.catalog.manage` sees «به این بخش دسترسی ندارید» (You do not have access to this section) at the route.
 - **Read-only (reasons):** reasons detail is read only for every user. Reasons have no add button.
 - **Read-only (no manage right):** detail panel is read only when the user cannot manage the catalog.
-- **Read-only subscription:** writes are refused; the subscription copy from `apps/web/src/lib/errors.ts` shows (suspended or expired).
+- **Read-only subscription:** writes are refused; the subscription copy from `apps/web/src/shared/errors.ts` shows (suspended or expired).
 - **Module off:** «این بخش برای سازمان شما فعال نیست» (This section is not enabled for your organisation).
 
 ## Rules

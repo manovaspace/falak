@@ -2,7 +2,7 @@
 
 import type { TipPayoutInput } from "@falak/core/api/generated";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { opsApi } from "../api";
+import { opsApi } from "../../shared/api";
 
 export const tipBalancesQueryKey = (siteId: string) =>
   ["sales", "tips", "balances", siteId] as const;
