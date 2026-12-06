@@ -10,7 +10,7 @@ function read(relPath: string): string {
 
 describe("members and settings row migration", () => {
   it("uses RowList and Row in MembersPage and MemberListItems", () => {
-    const page = read("members/MembersPage.tsx");
+    const page = read("../features/org/members/MembersPage.tsx");
     assert.ok(
       page.includes("<RowList"),
       "MembersPage must render mobile items in RowList",
@@ -22,7 +22,7 @@ describe("members and settings row migration", () => {
       "MembersPage must not use legacy divide-y ul",
     );
 
-    const items = read("members/MemberListItems.tsx");
+    const items = read("../features/org/members/MemberListItems.tsx");
     assert.ok(items.includes("<Row"), "MemberCard must render a Row");
     assert.ok(
       !items.includes('className="grid gap-3 p-4"'),
@@ -31,7 +31,7 @@ describe("members and settings row migration", () => {
   });
 
   it("uses RowList and Row in PendingInvites", () => {
-    const invites = read("members/PendingInvites.tsx");
+    const invites = read("../features/org/members/PendingInvites.tsx");
     assert.ok(
       invites.includes("<RowList"),
       "PendingInvites must render invites in RowList",
@@ -47,7 +47,7 @@ describe("members and settings row migration", () => {
   });
 
   it("uses RowList and Row in AuditPage", () => {
-    const audit = read("settings/AuditPage.tsx");
+    const audit = read("../features/org/settings/AuditPage.tsx");
     assert.ok(
       audit.includes("<RowList"),
       "AuditPage must render mobile entries in RowList",
@@ -65,7 +65,7 @@ describe("members and settings row migration", () => {
   });
 
   it("uses RowList and Row in RolesPage", () => {
-    const roles = read("settings/RolesPage.tsx");
+    const roles = read("../features/org/settings/RolesPage.tsx");
     assert.ok(
       roles.includes("<RowList"),
       "RolesPage must render mobile roles in RowList",

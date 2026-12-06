@@ -6,12 +6,15 @@ import type {
 } from "@falak/core/api/generated";
 import { Button, FieldMessage, Row, RowList, Skeleton } from "@manovaspace/ui";
 import { useMemo, useState } from "react";
+import { useDialog } from "../../../components/Dialog";
+import { InlineLoadError } from "../../../components/InlineLoadError";
+import { ToneBadge } from "../../../components/ui";
 import {
   useCreateMemberInvite,
   useMemberInvites,
   useRevokeMemberInvite,
-} from "../../lib/data/members";
-import { type MessageKey, useI18n } from "../../lib/i18n";
+} from "../../../lib/data/members";
+import { type MessageKey, useI18n } from "../../../lib/i18n";
 import {
   contactText,
   inviteContact,
@@ -25,10 +28,7 @@ import {
   resendNeedsRole,
   sortPendingInvites,
   systemRoleLabelKey,
-} from "../../lib/members";
-import { useDialog } from "../Dialog";
-import { InlineLoadError } from "../InlineLoadError";
-import { ToneBadge } from "../ui";
+} from "../../../lib/members";
 import {
   InviteLinkDialog,
   InviteMemberDialog,

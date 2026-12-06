@@ -17,8 +17,11 @@ import {
 } from "@manovaspace/ui";
 import { useQuery } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
-import { usePermissions } from "../../lib/auth";
-import { isAdminRole, useUpdateAccountName } from "../../lib/data/accounts";
+import { useDialog } from "../../../components/Dialog";
+import { InlineLoadError } from "../../../components/InlineLoadError";
+import ResponsiveSheet from "../../../components/Sheet";
+import { usePermissions } from "../../../lib/auth";
+import { isAdminRole, useUpdateAccountName } from "../../../lib/data/accounts";
 import {
   type AssignmentScopeChoice,
   assignmentInput,
@@ -31,14 +34,11 @@ import {
   useDeleteIamAssignment,
   useIamAssignments,
   useSiteOptions,
-} from "../../lib/data/iam";
-import { inventoryKeys } from "../../lib/data/inventory";
-import { useI18n } from "../../lib/i18n";
-import { memberDisplayName } from "../../lib/members";
-import { opsApi } from "../../shared/api";
-import { useDialog } from "../Dialog";
-import { InlineLoadError } from "../InlineLoadError";
-import ResponsiveSheet from "../Sheet";
+} from "../../../lib/data/iam";
+import { inventoryKeys } from "../../../lib/data/inventory";
+import { useI18n } from "../../../lib/i18n";
+import { memberDisplayName } from "../../../lib/members";
+import { opsApi } from "../../../shared/api";
 
 /**
  * The Falak role editor for one member: name, role grants and their scope.

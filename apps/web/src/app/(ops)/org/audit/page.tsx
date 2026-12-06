@@ -1,6 +1,6 @@
 "use client";
 
-import AuditPage from "../../../../components/settings/AuditPage";
+import AuditPage from "../../../../features/org/settings/AuditPage";
 
 export default function SettingsActivityRoute() {
   return <AuditPage />;

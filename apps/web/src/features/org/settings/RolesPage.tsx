@@ -23,7 +23,14 @@ import {
   TableRow,
 } from "@manovaspace/ui";
 import { type FormEvent, useMemo, useState } from "react";
-import { usePermissions } from "../../lib/auth";
+import AdaptiveEntityTable from "../../../components/AdaptiveEntityTable";
+import Icon from "../../../components/Icon";
+import { InlineLoadError } from "../../../components/InlineLoadError";
+import NotAllowed from "../../../components/NotAllowed";
+import { AppListPage } from "../../../components/page/AppListPage";
+import ResponsiveSheet from "../../../components/Sheet";
+import { IconButton, ToneBadge } from "../../../components/ui";
+import { usePermissions } from "../../../lib/auth";
 import {
   groupPermissions,
   iamErrorKey,
@@ -34,22 +41,15 @@ import {
   useIamPermissions,
   useIamRoles,
   useUpdateIamRole,
-} from "../../lib/data/iam";
-import { useI18n } from "../../lib/i18n";
-import { systemRoleLabelKey } from "../../lib/members";
+} from "../../../lib/data/iam";
+import { useI18n } from "../../../lib/i18n";
+import { systemRoleLabelKey } from "../../../lib/members";
 import {
   permissionDescription,
   permissionLabel,
-} from "../../lib/permission-labels";
-import { normalizeSearchText } from "../../lib/search-text";
-import { formatNumber } from "../../shared/format";
-import AdaptiveEntityTable from "../AdaptiveEntityTable";
-import Icon from "../Icon";
-import { InlineLoadError } from "../InlineLoadError";
-import NotAllowed from "../NotAllowed";
-import { AppListPage } from "../page/AppListPage";
-import ResponsiveSheet from "../Sheet";
-import { IconButton, ToneBadge } from "../ui";
+} from "../../../lib/permission-labels";
+import { normalizeSearchText } from "../../../lib/search-text";
+import { formatNumber } from "../../../shared/format";
 
 /** Role keys follow the API's identifier rule: a letter, then a-z, 0-9, dot, dash, underscore. */
 export const ROLE_KEY_PATTERN = /^[a-z][a-z0-9_.-]*$/;

@@ -44,7 +44,7 @@ export const RAW_ELEMENT = {
       "transparent row-activation button in a table cell; kit Table has no interactive row",
     issue: "https://github.com/manovaspace/design-system/issues/136",
   },
-  "components/branding/BrandSettingsPage.tsx": {
+  "features/org/branding/BrandSettingsPage.tsx": {
     count: 1,
     reason:
       "hidden file input behind the logo upload button; kit has no file-picker trigger",
@@ -95,7 +95,7 @@ export const KIT_CLASH = {
   },
 };
 export const FONT_MONO = {
-  "components/branding/BrandSettingsPage.tsx": {
+  "features/org/branding/BrandSettingsPage.tsx": {
     count: 1,
     reason:
       "the user types a hex colour code here; monospace keeps its six digits readable",
@@ -371,13 +371,13 @@ export const KIT_LOOK_OVERRIDE = {
       "pre-ADR-078 look classes on kit components (h-12, font-medium, min-h-11, px-3, …)",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
-  "components/branding/BrandPreview.tsx": {
+  "features/org/branding/BrandPreview.tsx": {
     count: 7,
     reason:
       "pre-ADR-078 look classes on kit components (min-h-11, px-3, font-semibold, ring-2, …)",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
-  "components/branding/BrandSettingsPage.tsx": {
+  "features/org/branding/BrandSettingsPage.tsx": {
     count: 13,
     reason:
       "pre-ADR-078 look classes on kit components (min-h-11, size-4, font-mono, size-11, …)",
@@ -492,36 +492,36 @@ export const KIT_LOOK_OVERRIDE = {
       "pre-ADR-078 look classes on kit components (h-11, min-h-11, font-bold)",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
-  "components/members/AccountAccessSheet.tsx": {
+  "features/org/members/AccountAccessSheet.tsx": {
     count: 21,
     reason:
       "pre-ADR-078 look classes on kit components (h-11, rounded-lg, border-border, bg-card, …)",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
-  "components/members/InviteMemberDialog.tsx": {
+  "features/org/members/InviteMemberDialog.tsx": {
     count: 6,
     reason:
       "pre-ADR-078 look classes on kit components (h-11, text-sm, rounded-lg, border-border, …)",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
-  "components/members/MemberActionsSheet.tsx": {
+  "features/org/members/MemberActionsSheet.tsx": {
     count: 5,
     reason: "pre-ADR-078 look classes on kit components (touch-target)",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
-  "components/members/MemberListItems.tsx": {
+  "features/org/members/MemberListItems.tsx": {
     count: 15,
     reason:
       "pre-ADR-078 look classes on kit components (touch-target, border-b, border-border, last:border-b-0, …)",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
-  "components/members/MembersPage.tsx": {
+  "features/org/members/MembersPage.tsx": {
     count: 5,
     reason:
       "pre-ADR-078 look classes on kit components (touch-target, border-b, border-border, bg-muted/30, …)",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
-  "components/members/PendingInvites.tsx": {
+  "features/org/members/PendingInvites.tsx": {
     count: 11,
     reason:
       "pre-ADR-078 look classes on kit components (h-4, h-3, touch-target, px-3, …)",
@@ -537,25 +537,25 @@ export const KIT_LOOK_OVERRIDE = {
     reason: "pre-ADR-078 look classes on kit components (size-5)",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
-  "components/settings/AuditPage.tsx": {
+  "features/org/settings/AuditPage.tsx": {
     count: 42,
     reason:
       "pre-ADR-078 look classes on kit components (border-b, border-border, bg-surface-sunken/40, px-4, …)",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
-  "components/settings/ModulesSection.tsx": {
+  "features/org/settings/ModulesSection.tsx": {
     count: 3,
     reason:
       "pre-ADR-078 look classes on kit components (font-normal, min-h-11, h-12)",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
-  "components/settings/PlanPage.tsx": {
+  "features/org/settings/PlanPage.tsx": {
     count: 4,
     reason:
       "pre-ADR-078 look classes on kit components (h-12, text-sm, font-semibold, text-foreground)",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
-  "components/settings/RolesPage.tsx": {
+  "features/org/settings/RolesPage.tsx": {
     count: 49,
     reason:
       "pre-ADR-078 look classes on kit components (touch-target, border-b, border-border, bg-muted/30, …)",

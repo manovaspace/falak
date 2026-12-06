@@ -2,15 +2,15 @@
 
 import type { Member } from "@falak/core/api/generated";
 import { Row, RowList } from "@manovaspace/ui";
-import { useI18n } from "../../lib/i18n";
+import Icon, { type IconName } from "../../../components/Icon";
+import ResponsiveSheet from "../../../components/Sheet";
+import { useI18n } from "../../../lib/i18n";
 import {
   type MemberRowActions,
   type MemberTier,
   memberDisplayName,
   memberTierLabelKey,
-} from "../../lib/members";
-import Icon, { type IconName } from "../Icon";
-import ResponsiveSheet from "../Sheet";
+} from "../../../lib/members";
 import { memberTierText } from "./MemberListItems";
 
 const rowLeading = "grid size-10 shrink-0 place-items-center rounded-xl";

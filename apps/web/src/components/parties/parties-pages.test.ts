@@ -9,7 +9,9 @@ function readWeb(relPath: string) {
 
 const partiesPage = readWeb("./PartiesDirectoryPage.tsx");
 const partyDetail = readWeb("./PartyDetailSheet.tsx");
-const inviteDialog = readWeb("../members/InviteMemberDialog.tsx");
+const inviteDialog = readWeb(
+  "../../features/org/members/InviteMemberDialog.tsx",
+);
 const currentAccountsPage = readWeb("../finance/CurrentAccountsPage.tsx");
 const currentAccountDetail = readWeb(
   "../finance/CurrentAccountDetailSheet.tsx",

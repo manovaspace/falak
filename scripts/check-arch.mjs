@@ -76,7 +76,6 @@ export const RULES = [
       "components/finance/FinancePaymentsPage.tsx": 1,
       "components/finance/ProvidersPage.tsx": 1,
       "components/me/SignInMethods.tsx": 1,
-      "components/members/AccountAccessSheet.tsx": 1,
       "components/parties/PartiesDirectoryPage.tsx": 1,
     },
   },

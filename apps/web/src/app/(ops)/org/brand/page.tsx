@@ -1,6 +1,6 @@
 "use client";
 
-import BrandSettingsPage from "../../../../components/branding/BrandSettingsPage";
+import BrandSettingsPage from "../../../../features/org/branding/BrandSettingsPage";
 
 export default function BrandRoute() {
   return <BrandSettingsPage />;

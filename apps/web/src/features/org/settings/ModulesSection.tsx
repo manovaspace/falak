@@ -10,16 +10,16 @@ import {
 } from "@manovaspace/ui";
 import { Switch } from "@manovaspace/ui/experimental";
 import { type ReactNode, useState } from "react";
-import { usePermissions } from "../../lib/auth";
+import { InlineLoadError } from "../../../components/InlineLoadError";
+import { usePermissions } from "../../../lib/auth";
 import {
   type ModuleEntry,
   useModuleLauncher,
   useRequestModule,
   useSetModuleEnabled,
-} from "../../lib/data/modules";
-import { type MessageKey, useI18n } from "../../lib/i18n";
-import { apiErrorMessageKey } from "../../shared/errors";
-import { InlineLoadError } from "../InlineLoadError";
+} from "../../../lib/data/modules";
+import { type MessageKey, useI18n } from "../../../lib/i18n";
+import { apiErrorMessageKey } from "../../../shared/errors";
 
 const STATE_LABEL_KEY = {
   enabled: "moduleStateEnabled",

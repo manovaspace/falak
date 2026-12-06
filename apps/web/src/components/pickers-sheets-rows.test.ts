@@ -49,7 +49,7 @@ describe("pickers and sheets row migration", () => {
   });
 
   it("uses RowList and Row in MemberActionsSheet", () => {
-    const actions = read("members/MemberActionsSheet.tsx");
+    const actions = read("../features/org/members/MemberActionsSheet.tsx");
     assert.ok(
       actions.includes("<RowList"),
       "MemberActionsSheet must wrap actions in RowList",

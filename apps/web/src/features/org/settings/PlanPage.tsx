@@ -2,7 +2,8 @@
 
 import { DataValue, Skeleton } from "@manovaspace/ui";
 import { Progress } from "@manovaspace/ui/experimental";
-import { useSessionPlan } from "../../lib/auth";
+import { InlineLoadError } from "../../../components/InlineLoadError";
+import { useSessionPlan } from "../../../lib/auth";
 import {
   formatStorage,
   type MeterLevel,
@@ -10,11 +11,10 @@ import {
   meterRatio,
   type PlanMeter,
   usePlanStatus,
-} from "../../lib/data/plan";
-import { type MessageKey, useI18n } from "../../lib/i18n";
-import { planName } from "../../lib/plan";
-import { formatNumber } from "../../shared/format";
-import { InlineLoadError } from "../InlineLoadError";
+} from "../../../lib/data/plan";
+import { type MessageKey, useI18n } from "../../../lib/i18n";
+import { planName } from "../../../lib/plan";
+import { formatNumber } from "../../../shared/format";
 import { ModulesSection } from "./ModulesSection";
 
 const METER_LABEL_KEY = {
