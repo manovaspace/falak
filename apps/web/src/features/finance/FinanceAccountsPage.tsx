@@ -17,7 +17,6 @@ import { MIN_SKELETON_MS } from "../../components/loading/min-skeleton";
 import { AppListPage } from "../../components/page/AppListPage";
 import ResponsiveSheet from "../../components/Sheet";
 import { usePermissions } from "../../lib/auth";
-import { useSiteOptions } from "../../lib/data/iam";
 import {
   accountEndingDigits,
   canManageMoneyAccounts,
@@ -31,6 +30,7 @@ import {
 import { usePartyOptions } from "../../lib/data/parties";
 import { useI18n } from "../../lib/i18n";
 import { replaceListSearch } from "../../lib/list";
+import { useSiteOptions } from "../org";
 import { PartyFormFooter } from "./expenses/ExpensePartyForms";
 import { FinanceAccountDetailSheet } from "./FinanceAccountDetailSheet";
 import { MoneyAccountForm } from "./MoneyAccountForm";

@@ -1,26 +1,20 @@
 "use client";
 
-import type { ModuleEntry, ModuleLauncher } from "@falak/core/api/generated";
 import {
   type QueryClient,
   useMutation,
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
-import { opsApi } from "../../shared/api";
-import { queryRoots } from "../../shared/query-keys";
-import { refresh } from "../auth-client";
-
-export type { ModuleEntry, ModuleLauncher };
-
-export type ModuleKey = ModuleEntry["key"];
-
-export const MODULES_QUERY_KEY = queryRoots.modules;
+import { refresh } from "../../../lib/auth-client";
+import { opsApi } from "../../../shared/api";
+import type { ModuleKey } from "../model/modules";
+import { moduleKeys } from "./keys";
 
 /** Every module with its state for the active organization, for the plan page. */
 export function useModuleLauncher() {
   return useQuery({
-    queryKey: MODULES_QUERY_KEY,
+    queryKey: moduleKeys.all,
     queryFn: () => opsApi.listModules(),
   });
 }
@@ -35,7 +29,7 @@ export async function afterModuleChange(
   reloadSession: () => Promise<boolean> = refresh,
 ): Promise<void> {
   await Promise.all([
-    client.invalidateQueries({ queryKey: MODULES_QUERY_KEY }),
+    client.invalidateQueries({ queryKey: moduleKeys.all }),
     reloadSession(),
   ]);
 }

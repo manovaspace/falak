@@ -23,20 +23,6 @@ import { InlineLoadError } from "../../../components/InlineLoadError";
 import NotAllowed from "../../../components/NotAllowed";
 import { AppListPage } from "../../../components/page/AppListPage";
 import { useAuthState, usePermissions } from "../../../lib/auth";
-import {
-  ACCOUNT_ROLE_OPTIONS,
-  type AccountRole,
-} from "../../../lib/data/accounts";
-import { useIamRoles, useSiteOptions } from "../../../lib/data/iam";
-import {
-  useMemberPage,
-  useMemberScan,
-  useReactivateMember,
-  useRemoveMember,
-  useSelfMember,
-  useSetMemberTier,
-  useSuspendMember,
-} from "../../../lib/data/members";
 import { useI18n } from "../../../lib/i18n";
 import { singleField } from "../../../lib/list/filter-fields";
 import {
@@ -58,6 +44,17 @@ import {
 import { reduceMembersOverlay } from "../../../lib/members-overlay";
 import { useDebouncedValue } from "../../../lib/use-debounced-value";
 import { OpsApiError } from "../../../shared/api";
+import { useIamRoles, useSiteOptions } from "../api/iam";
+import {
+  useMemberPage,
+  useMemberScan,
+  useReactivateMember,
+  useRemoveMember,
+  useSelfMember,
+  useSetMemberTier,
+  useSuspendMember,
+} from "../api/members";
+import { ACCOUNT_ROLE_OPTIONS, type AccountRole } from "../model/accounts";
 import { AccountAccessSheet } from "./AccountAccessSheet";
 import { InviteMemberDialog } from "./InviteMemberDialog";
 import { useLocationOptions } from "./location-options";

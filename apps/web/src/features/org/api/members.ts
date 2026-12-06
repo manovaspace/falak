@@ -14,51 +14,17 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
-import { opsApi } from "../../shared/api";
-import { queryRoots } from "../../shared/query-keys";
-import { MEMBER_SCAN_PAGE_SIZE, type MemberPageQuery } from "../members";
-
-/** Upper bound on pages read by one scan, so a wrong total cannot loop forever. */
-const MEMBER_SCAN_MAX_PAGES = 50;
-
-export const memberKeys = {
-  all: queryRoots.members,
-  page: (query: MemberPageQuery | null) =>
-    query
-      ? ([
-          ...queryRoots.members,
-          "page",
-          query.q ?? "",
-          query.page,
-          query.page_size,
-        ] as const)
-      : ([...queryRoots.members, "page", "idle"] as const),
-  scan: (q: string | null) =>
-    q === null
-      ? ([...queryRoots.members, "scan", "idle"] as const)
-      : ([...queryRoots.members, "scan", q] as const),
-  self: (subject: string) => [...queryRoots.members, "self", subject] as const,
-  invites: [...queryRoots.members, "invites"] as const,
-};
+import {
+  MEMBER_SCAN_PAGE_SIZE,
+  type MemberPageQuery,
+} from "../../../lib/members";
+import { opsApi } from "../../../shared/api";
+import { memberKeys } from "./keys";
+import { fetchAllMembers } from "./members.fetchers";
 
 /** Every member change can move counts, rows and the caller's own tier. */
 function invalidateMembers(client: QueryClient) {
   return client.invalidateQueries({ queryKey: memberKeys.all });
-}
-
-/** Every member of one search, read page by page in the API's order. */
-export async function fetchAllMembers(q: string): Promise<Member[]> {
-  const members: Member[] = [];
-  for (let page = 1; page <= MEMBER_SCAN_MAX_PAGES; page += 1) {
-    const result = await opsApi.listMembers({
-      ...(q ? { q } : {}),
-      page,
-      page_size: MEMBER_SCAN_PAGE_SIZE,
-    });
-    members.push(...result.items);
-    if (result.items.length === 0 || members.length >= result.total) break;
-  }
-  return members;
 }
 
 /** One server page of the search. Pass null to stay idle. */

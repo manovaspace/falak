@@ -21,11 +21,11 @@ import { type FormEvent, useRef, useState } from "react";
 import { PriceValue } from "../../components/PriceValue";
 import { PageTitle } from "../../components/ui";
 import { usePermissions } from "../../lib/auth";
-import { useSiteOptions } from "../../lib/data/iam";
 import { minorUnitsToDisplayAmount } from "../../lib/data/money-accounts";
 import { useCreateTipPayout, useTipBalances } from "../../lib/data/tips";
 import { useI18n } from "../../lib/i18n";
 import { apiErrorMessageKey } from "../../shared/errors";
+import { useSiteOptions } from "../org";
 
 /**
  * Tip balances of one site and a payout form. A cash payout to a person pays

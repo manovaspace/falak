@@ -9,8 +9,8 @@ import {
   SelectValue,
 } from "@manovaspace/ui";
 import { usePermissions } from "../../../lib/auth";
-import { type SiteOption, useSiteOptions } from "../../../lib/data/iam";
 import { useI18n } from "../../../lib/i18n";
+import { type SiteOption, useSiteOptions } from "../../org";
 
 const WHOLE_ORG_SITE_VALUE = "__whole_org__";
 

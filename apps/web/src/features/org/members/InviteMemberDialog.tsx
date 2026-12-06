@@ -19,8 +19,6 @@ import {
 import { useRef, useState } from "react";
 import { StepSection } from "../../../components/wizards/StepContent";
 import { usePermissions } from "../../../lib/auth";
-import { useIamRoles } from "../../../lib/data/iam";
-import { useCreateMemberInvite } from "../../../lib/data/members";
 import { type MessageKey, useI18n } from "../../../lib/i18n";
 import { inviteTierHelpKey } from "../../../lib/invite-acceptance";
 import {
@@ -34,6 +32,8 @@ import {
   systemRoleLabelKey,
 } from "../../../lib/members";
 import { toE164IranMobile } from "../../../lib/phone";
+import { useIamRoles } from "../api/iam";
+import { useCreateMemberInvite } from "../api/members";
 
 type IssuedInvite = { contact: string; link: string | null };
 

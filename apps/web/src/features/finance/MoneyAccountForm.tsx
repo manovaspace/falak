@@ -13,7 +13,6 @@ import {
 } from "@manovaspace/ui";
 import { Textarea } from "@manovaspace/ui/experimental";
 import { type FormEvent, useEffect, useMemo, useState } from "react";
-import type { SiteOption } from "../../lib/data/iam";
 import {
   canSaveMoneyAccount,
   MONEY_ACCOUNT_KINDS,
@@ -25,6 +24,7 @@ import {
 } from "../../lib/data/money-accounts";
 import type { PartyOption } from "../../lib/data/parties";
 import { type MessageKey, useI18n } from "../../lib/i18n";
+import type { SiteOption } from "../org";
 import {
   MONEY_ACCOUNT_KIND_LABEL_KEYS,
   moneyAccountErrorKey,

@@ -7,11 +7,11 @@ import {
   financeAccountLabel,
   useFinanceAccounts,
 } from "../../../lib/data/finance-accounts";
-import { useSiteOptions } from "../../../lib/data/iam";
 import { useMoneyAccounts } from "../../../lib/data/money-accounts";
 import { useProviders } from "../../../lib/data/providers";
 import { useI18n } from "../../../lib/i18n";
 import type { Expense } from "../../../lib/store";
+import { useSiteOptions } from "../../org";
 import {
   expenseNameLookup,
   type HistoryCopyContext,

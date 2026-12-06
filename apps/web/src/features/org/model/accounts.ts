@@ -1,22 +1,6 @@
-"use client";
-
 import { apiErrorCode } from "@falak/core";
 import type { RoleAssignment } from "@falak/core/api/generated";
-import {
-  type QueryClient,
-  useMutation,
-  useQueryClient,
-} from "@tanstack/react-query";
-import { OpsApiError, opsApi } from "../../shared/api";
-import { queryRoots } from "../../shared/query-keys";
-import { expenseKeys } from "./expenses";
-import { inventoryKeys } from "./inventory";
-import { memberKeys } from "./members";
-
-export const accountKeys = {
-  all: queryRoots.accounts,
-  list: [...queryRoots.accounts, "list"] as const,
-};
+import { OpsApiError } from "../../../shared/api";
 
 export type AccountRole = RoleAssignment["roles"][number];
 
@@ -87,25 +71,4 @@ export function accountRoleErrorKey(error: unknown): AccountRoleErrorKey {
     if (error.status === 403) return "accountRoleForbidden";
   }
   return "accountRoleSaveFailed";
-}
-
-/** Mutation options shared by the hook and its test. */
-export function accountNameMutationOptions(client: QueryClient) {
-  return {
-    mutationFn: ({ subject, name }: { subject: string; name: string }) =>
-      opsApi.updateAccountDisplayName(subject, name),
-    onSuccess: () => {
-      void client.invalidateQueries({ queryKey: accountKeys.all });
-      void client.invalidateQueries({ queryKey: memberKeys.all });
-      void client.invalidateQueries({ queryKey: expenseKeys.all });
-      void client.invalidateQueries({ queryKey: inventoryKeys.movements });
-      void client.invalidateQueries({ queryKey: inventoryKeys.operators });
-    },
-  };
-}
-
-/** Saves another account's name. Names are shown across expenses and history, so those caches are refreshed too. */
-export function useUpdateAccountName() {
-  const client = useQueryClient();
-  return useMutation(accountNameMutationOptions(client));
 }

@@ -142,7 +142,7 @@ unless the change is a visual fix with before and after shots.
 | Rule | Enforced by | Status |
 | --- | --- | --- |
 | `lib/` does not import `components/` | `check:arch` (`lib-no-components`) | Enforced. 0 exceptions |
-| `lib/data/` does not import React or `@manovaspace/ui` | `check:arch` (`data-no-react-or-kit`) | Enforced. 7 files grandfathered |
+| `lib/data/` does not import React or `@manovaspace/ui` | `check:arch` (`data-no-react-or-kit`) | Enforced. 6 files grandfathered; each leaves as its feature's data moves |
 | Components (`components/**` and feature `.tsx` files) do not import `@tanstack/react-query`; a feature reads server state through a hook in a `.ts` file of that feature | `check:arch` (`components-no-query-client`) | Enforced. 8 files grandfathered; they move to feature hooks in wave 3 |
 | Files stay at or under 400 lines (tests, `lib/i18n.tsx` and `lib/tokens.generated.ts` exempt) | `check:size` | Enforced. 31 files grandfathered at their current length |
 | No hex colours, raw palette classes, arbitrary font sizes or arbitrary pixel values | `check:ui` | Enforced. Look overrides are allowlisted (wave 2) |
@@ -151,6 +151,7 @@ unless the change is a visual fix with before and after shots.
 | Components do not import the `@falak/core` API client directly | not yet | Target for wave 3. 28 component files import `@falak/core` today, mostly for domain helpers and types |
 | `shared/` does not import `components/` or `modules/` | `check:arch` (`shared-no-components`) | Enforced. 0 exceptions |
 | Every query key starts with a root from `shared/query-keys.ts`; no key is a string literal | `shared/query-keys.test.ts` | Enforced. 0 exceptions |
+| A feature's `model/` files, `api/*.fetchers.ts` and `api/keys.ts` do not import React, TanStack Query or the kit | `check:arch` (`feature-model-pure`) | Enforced. 0 exceptions |
 | `lib/`, `shared/` and `modules/` do not import `features/` | `check:arch` (`lower-layers-no-features`) | Enforced. 0 exceptions |
 | `components/` and other features import a feature only through `features/<name>/index.ts`; `app/` routes may render a feature screen directly | `check:arch` (`feature-public-api`) | Enforced. 0 exceptions |
 
@@ -191,7 +192,7 @@ Known exceptions that are still in the code:
 
 ## 6. Not migrated yet
 
-- `shell/`. Every feature's screens are moved (wave 3.2); their data hooks still live in `lib/data/`. Query keys already start from `shared/query-keys.ts`. `shared/` holds nine modules.
+- `shell/`. Every feature's screens are moved (wave 3.2); `org` keeps its data in `features/org/{api,model}`; the other features' data hooks still live in `lib/data/`. Query keys already start from `shared/query-keys.ts`. `shared/` holds nine modules.
 - Forms still use local state. `react-hook-form`, `zod` and `@hookform/resolvers` are installed as
   peer dependencies of the kit, and wave 4 moves forms onto them.
 - The three largest product files are over budget and are split in wave 4: `ExpenseWizard.tsx`

@@ -1,5 +1,3 @@
-"use client";
-
 import { apiErrorCode } from "@falak/core";
 import type {
   IamAssignment,
@@ -8,47 +6,10 @@ import type {
   IamPermission,
   IamPermissionGroup,
   IamRole,
-  IamRoleCloneInput,
-  IamRoleInput,
   RoleAssignmentScope,
 } from "@falak/core/api/generated";
-import {
-  type QueryClient,
-  useInfiniteQuery,
-  useMutation,
-  useQuery,
-  useQueryClient,
-} from "@tanstack/react-query";
-import { OpsApiError, opsApi } from "../../shared/api";
-import { queryRoots } from "../../shared/query-keys";
-import type { MessageKey } from "../i18n";
-import { accountKeys } from "./accounts";
-
-/** Audit rows per request; the API caps any page at 100. */
-export const IAM_AUDIT_PAGE_SIZE = 20;
-
-export const iamKeys = {
-  all: queryRoots.iam,
-  permissions: [...queryRoots.iam, "permissions"] as const,
-  roles: [...queryRoots.iam, "roles"] as const,
-  assignmentsAll: [...queryRoots.iam, "assignments"] as const,
-  assignments: (subject: string) =>
-    [...queryRoots.iam, "assignments", subject] as const,
-  sites: [...queryRoots.iam, "sites"] as const,
-  auditAll: [...queryRoots.iam, "audit"] as const,
-  audit: (action: string, subject: string) =>
-    [...queryRoots.iam, "audit", action, subject] as const,
-};
-
-/** Every access write changes the audit log and may change the account list. */
-function invalidateAccess(client: QueryClient) {
-  return Promise.all([
-    client.invalidateQueries({ queryKey: iamKeys.roles }),
-    client.invalidateQueries({ queryKey: iamKeys.assignmentsAll }),
-    client.invalidateQueries({ queryKey: iamKeys.auditAll }),
-    client.invalidateQueries({ queryKey: accountKeys.list }),
-  ]);
-}
+import type { MessageKey } from "../../../lib/i18n";
+import { OpsApiError } from "../../../shared/api";
 
 export type PermissionGroup = IamPermissionGroup;
 
@@ -216,21 +177,6 @@ export function scopeValidationKey(
 
 export type SiteOption = { id: string; name: string; active: boolean };
 
-/** Organization sites for the scope picker and existing site-scoped grants. */
-export function useSiteOptions(enabled = true) {
-  const query = useQuery({
-    queryKey: iamKeys.sites,
-    queryFn: () => opsApi.listSites(true),
-    enabled,
-  });
-  const sites: SiteOption[] = (query.data ?? []).map((site) => ({
-    id: site.id,
-    name: site.name,
-    active: site.active,
-  }));
-  return { sites, isPending: query.isPending, isError: query.isError };
-}
-
 /** One grant body, validated before it leaves the form. */
 export function assignmentInput(
   subject: string,
@@ -256,121 +202,6 @@ export function auditEntries(
 /** Role name for a key, falling back to the key while roles load or after deletion. */
 export function roleName(roles: readonly IamRole[], key: string): string {
   return roles.find((role) => role.key === key)?.name ?? key;
-}
-
-export function useIamPermissions(enabled = true) {
-  return useQuery({
-    queryKey: iamKeys.permissions,
-    queryFn: () => opsApi.listIamPermissions(),
-    enabled,
-    staleTime: 5 * 60_000,
-  });
-}
-
-export function useIamRoles(enabled = true) {
-  return useQuery({
-    queryKey: iamKeys.roles,
-    queryFn: () => opsApi.listIamRoles(),
-    enabled,
-  });
-}
-
-export function useCreateIamRole() {
-  const client = useQueryClient();
-  return useMutation({
-    mutationFn: (input: IamRoleInput) => opsApi.createIamRole(input),
-    onSuccess: () => invalidateAccess(client),
-  });
-}
-
-export function useCloneIamRole() {
-  const client = useQueryClient();
-  return useMutation({
-    mutationFn: ({
-      sourceKey,
-      input,
-    }: {
-      sourceKey: string;
-      input: IamRoleCloneInput;
-    }) => opsApi.cloneIamRole(sourceKey, input),
-    onSuccess: () => invalidateAccess(client),
-  });
-}
-
-export function useUpdateIamRole() {
-  const client = useQueryClient();
-  return useMutation({
-    mutationFn: ({ key, input }: { key: string; input: IamRoleInput }) =>
-      opsApi.updateIamRole(key, {
-        name: input.name,
-        permissions: input.permissions,
-      }),
-    onSuccess: () => invalidateAccess(client),
-  });
-}
-
-export function useDeleteIamRole() {
-  const client = useQueryClient();
-  return useMutation({
-    mutationFn: ({ key, moveTo }: { key: string; moveTo?: string }) =>
-      opsApi.deleteIamRole(key, moveTo),
-    onSuccess: () => invalidateAccess(client),
-  });
-}
-
-/** Grants for one subject; disabled until a subject is chosen. */
-export function useIamAssignments(subject: string | null, enabled = true) {
-  return useQuery({
-    queryKey: iamKeys.assignments(subject ?? ""),
-    queryFn: () => opsApi.listIamAssignments(subject ?? ""),
-    enabled: enabled && Boolean(subject),
-  });
-}
-
-export function useCreateIamAssignment() {
-  const client = useQueryClient();
-  return useMutation({
-    mutationFn: (input: IamAssignmentInput) =>
-      opsApi.createIamAssignment(input),
-    onSuccess: () => invalidateAccess(client),
-  });
-}
-
-export function useDeleteIamAssignment() {
-  const client = useQueryClient();
-  return useMutation({
-    mutationFn: (id: string) => opsApi.deleteIamAssignment(id),
-    onSuccess: () => invalidateAccess(client),
-  });
-}
-
-/**
- * One audit page set, filtered by action and subject. The next page is fetched
- * with the cursor the API returned, so new rows never shift the list.
- */
-export function useIamAudit({
-  action,
-  subject,
-  enabled = true,
-}: {
-  action?: string;
-  subject?: string;
-  enabled?: boolean;
-}) {
-  const normalizedSubject = subject?.trim() ?? "";
-  return useInfiniteQuery({
-    queryKey: iamKeys.audit(action ?? "", normalizedSubject),
-    queryFn: ({ pageParam }) =>
-      opsApi.listIamAudit({
-        cursor: pageParam,
-        action: action || undefined,
-        subject: normalizedSubject || undefined,
-        page_size: IAM_AUDIT_PAGE_SIZE,
-      }),
-    initialPageParam: undefined as string | undefined,
-    getNextPageParam: (last) => last.next_cursor,
-    enabled,
-  });
 }
 
 export type {
