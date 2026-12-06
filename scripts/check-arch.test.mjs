@@ -163,3 +163,69 @@ describe("runAll", () => {
     );
   });
 });
+
+describe("no-generated-global-client", () => {
+  it("fails the generated global client in any file, tests included", () => {
+    const dir = tree({
+      "lib/a.ts":
+        'import { client } from "@falak/core/api/generated/client";\n',
+      "lib/a.test.ts":
+        'import { client } from "@falak/core/api/generated/client";\n',
+      "components/B.tsx":
+        'import { client } from "@falak/core/api/generated/client.gen";\n',
+      "features/org/api/c.ts":
+        'const d = await import("@falak/core/api/generated/client/sub");\n',
+    });
+    assert.deepEqual(
+      runAll(dir)
+        .failing.map((f) => `${f.rule}:${f.file}`)
+        .sort(),
+      [
+        "no-generated-global-client:components/B.tsx",
+        "no-generated-global-client:features/org/api/c.ts",
+        "no-generated-global-client:lib/a.test.ts",
+        "no-generated-global-client:lib/a.ts",
+      ],
+    );
+  });
+
+  it("allows type-only imports from api/generated and its index", () => {
+    const dir = tree({
+      "lib/a.ts": 'import type { Member } from "@falak/core/api/generated";\n',
+      "features/org/api/b.ts":
+        'import type { Branding } from "@falak/core/api/generated/index";\n',
+    });
+    assert.equal(runAll(dir).failing.length, 0);
+  });
+});
+
+describe("api-client-from-shared", () => {
+  it("fails non-test files outside shared/ that import the core API client", () => {
+    const dir = tree({
+      "components/Page.tsx":
+        'import { OpsApiClient } from "@falak/core/api/client";\n',
+      "lib/op.ts": 'import type { Client } from "@falak/core/api/client";\n',
+      "features/org/api/x.ts": 'export * from "@falak/core/api/client";\n',
+    });
+    assert.deepEqual(
+      runAll(dir)
+        .failing.map((f) => `${f.rule}:${f.file}`)
+        .sort(),
+      [
+        "api-client-from-shared:components/Page.tsx",
+        "api-client-from-shared:features/org/api/x.ts",
+        "api-client-from-shared:lib/op.ts",
+      ],
+    );
+  });
+
+  it("allows shared/ and test files to import the core API client", () => {
+    const dir = tree({
+      "shared/api.ts":
+        'import { OpsApiClient } from "@falak/core/api/client";\n',
+      "features/org/model/iam.test.ts":
+        'import { OpsApiClient, OpsApiError } from "@falak/core/api/client";\n',
+    });
+    assert.equal(runAll(dir).failing.length, 0);
+  });
+});

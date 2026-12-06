@@ -109,6 +109,23 @@ export const RULES = [
     forbids: (spec) => spec === "@tanstack/react-query",
     allow: {},
   },
+  {
+    id: "no-generated-global-client",
+    why: "The generated global client (api/generated/client) has no auth; web code reaches the API through opsApi in shared/api.ts (plans/004 wave 3.4). Type-only imports from api/generated stay allowed.",
+    applies: () => true,
+    tests: true,
+    forbids: (spec) =>
+      spec === "@falak/core/api/generated/client" ||
+      spec.startsWith("@falak/core/api/generated/client"),
+    allow: {},
+  },
+  {
+    id: "api-client-from-shared",
+    why: "Components and features reach the API client only through shared/api.ts (opsApi, OpsApiError) and feature hooks, never @falak/core/api/client directly. Tests may build a client over a fake request (plans/004 wave 3.4).",
+    applies: (file) => !file.includes(".test.") && !file.startsWith("shared/"),
+    forbids: (spec) => spec === "@falak/core/api/client",
+    allow: {},
+  },
 ];
 
 function walk(dir, out = []) {
@@ -156,7 +173,8 @@ export function runAll(srcDir = SRC) {
     counts[rule.id] = {};
     for (const abs of walk(srcDir)) {
       const file = path.relative(srcDir, abs).split(path.sep).join("/");
-      if (file.includes(".test.") || !rule.applies(file)) continue;
+      if (!rule.applies(file)) continue;
+      if (file.includes(".test.") && !rule.tests) continue;
       const hits = countViolations(rule, file, fs.readFileSync(abs, "utf8"));
       if (hits.length > 0) counts[rule.id][file] = hits.length;
     }
