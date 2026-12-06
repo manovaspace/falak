@@ -161,7 +161,7 @@ All allowlists are shrink-only. A file may keep its exact current count. More th
 Fewer than that fails as stale until the entry is lowered or removed, so each pull request that
 fixes a file also shrinks its allowlist entry.
 
-Run the checks with `bun run check:ui` (which runs `check:arch` and `check:size`). Script tests run with `bun run test:scripts`.
+Run the checks with `bun run check:ui` (which runs `check:arch` and `check:size`). The pre-push hook runs it on every push that changes TypeScript (`scripts/prepush.sh`). Script tests run with `bun run test:scripts`.
 
 ---
 
