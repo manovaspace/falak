@@ -154,9 +154,9 @@ export function DetailsStep({
                 return (
                   <div className="allocation-row" key={index}>
                     <div className="flex flex-col gap-1 w-full min-w-0">
-                      <Label className="allocation-label">
-                        {t("quantity")}
-                      </Label>
+                      <div className="allocation-label">
+                        <Label>{t("quantity")}</Label>
+                      </div>
                       <DecimalInput
                         value={line.quantity}
                         onValueChange={(val: string) =>
@@ -165,14 +165,13 @@ export function DetailsStep({
                         unitLabel={t(item.unit)}
                         locale={locale === "fa" ? "fa-IR" : "en-US"}
                         placeholder={localizeDigits("0")}
-                        className="h-10 text-sm rounded-lg border-border bg-card text-foreground"
                       />
                     </div>
                     {rules.needsDestination && (
                       <div className="flex flex-col gap-1 w-full min-w-0">
-                        <Label className="allocation-label">
-                          {t("destination")}
-                        </Label>
+                        <div className="allocation-label">
+                          <Label>{t("destination")}</Label>
+                        </div>
                         <LocationSearchSelect
                           value={line.destination}
                           valueLabel={labelOf(line.destination)}
@@ -192,9 +191,9 @@ export function DetailsStep({
                     )}
                     {rules.needsReason && (
                       <div className="flex flex-col gap-1 w-full min-w-0">
-                        <Label className="allocation-label">
-                          {t("reason")}
-                        </Label>
+                        <div className="allocation-label">
+                          <Label>{t("reason")}</Label>
+                        </div>
                         <Combobox
                           trigger="button"
                           size="lg"
@@ -210,7 +209,6 @@ export function DetailsStep({
                             }))}
                           placeholder={t("chooseReason")}
                           searchPlaceholder={t("searchReasons")}
-                          className="w-full text-sm"
                         />
                       </div>
                     )}
@@ -248,24 +246,25 @@ export function DetailsStep({
                 </p>
               )}
               {rules.splitsItem && openLocationId(openIds, flow, item.id) && (
-                <Button
-                  type="button"
-                  variant="link"
-                  size="sm"
-                  className="mt-4 px-1 text-xs"
-                  onClick={() => {
-                    const open = openLocationId(openIds, flow, item.id);
-                    if (open)
-                      dispatch({
-                        type: "addRow",
-                        itemId: item.id,
-                        destination: open,
-                      });
-                  }}
-                >
-                  <Icon name="plus" />
-                  {t("addAllocation")}
-                </Button>
+                <div className="mt-4">
+                  <Button
+                    type="button"
+                    variant="link"
+                    size="xs"
+                    onClick={() => {
+                      const open = openLocationId(openIds, flow, item.id);
+                      if (open)
+                        dispatch({
+                          type: "addRow",
+                          itemId: item.id,
+                          destination: open,
+                        });
+                    }}
+                  >
+                    <Icon name="plus" />
+                    {t("addAllocation")}
+                  </Button>
+                </div>
               )}
             </section>
           </div>
