@@ -8,16 +8,14 @@ import {
   DialogTitle,
   ProgressiveDialog,
 } from "@manovaspace/ui";
-import { useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { useDialog } from "../../../components/Dialog";
 import { SuccessContent } from "../../../components/wizards/StepContent";
 import { usePermissions } from "../../../lib/auth";
 import {
   allowedCreateEntryTypes,
   type CreateEntryKind,
-  entryCoreFieldErrors,
   entryFieldVisibility,
-  validateTransferInput,
 } from "../../../lib/entry-rules";
 import { shiftCalendarDay, tehranCalendarDay } from "../../../lib/expense-edit";
 import { useI18n } from "../../../lib/i18n";
@@ -29,7 +27,11 @@ import {
 } from "../api/attachments";
 import { useExpenseCategories } from "../api/categories";
 import { useCreateEntry, useCreateTransfer } from "../api/entries";
-import { canSubmitExpenseStep, digitsToNumber } from "../model/expense-wizard";
+import { digitsToNumber } from "../model/expense-wizard";
+import {
+  type ExpenseWizardValidationContext,
+  expenseWizardFieldErrors,
+} from "../model/expense-wizard-form";
 import { ExpenseWizardFieldsStep } from "./ExpenseWizardFieldsStep";
 import { ExpenseWizardImageStep } from "./ExpenseWizardImageStep";
 import { ExpenseWizardPickersSheets } from "./ExpenseWizardPickersSheets";
@@ -81,7 +83,14 @@ export function ExpenseWizard({
   // Field data
   const categoriesQuery = useExpenseCategories();
   const categories = categoriesQuery.data ?? [];
-  const fields = useExpenseWizardFields(categories);
+  const validationCtxRef = useRef<ExpenseWizardValidationContext>({
+    entryType: defaultEntryType,
+    selectedCategory: undefined,
+    hasAttachment: false,
+    multiSite: false,
+  });
+  const getValidationContext = useCallback(() => validationCtxRef.current, []);
+  const fields = useExpenseWizardFields(categories, getValidationContext);
   const receipt = useExpenseWizardReceipt({ markDirty });
   const draft = useExpenseWizardDraft({
     canWriteDrafts,
@@ -95,21 +104,8 @@ export function ExpenseWizard({
   });
   const { hasImage, previewUrl } = draft;
 
-  const {
-    amount,
-    categoryId,
-    title,
-    purchaseAt,
-    accountId,
-    toMoneyAccountId,
-    providerId,
-    personPartyId,
-    periodFrom,
-    periodTo,
-    siteId,
-    paidAmount,
-    paidAll,
-  } = fields;
+  const { amount, categoryId, title, purchaseAt, paidAmount, paidAll } =
+    fields.values;
   const { fileSize, extraAttachments } = receipt;
 
   // While "paid in full" is checked the paid amount is the total, so it
@@ -117,7 +113,6 @@ export function ExpenseWizard({
   const parsedAmount = digitsToNumber(amount);
   const paidDigits = paidAll ? amount : paidAmount;
   const parsedPaid = digitsToNumber(paidDigits);
-  const paidExceedsTotal = parsedPaid > parsedAmount;
   const showDueDate = parsedAmount > 0 && parsedPaid < parsedAmount;
   const todayTehranDay = tehranCalendarDay();
   const yesterdayTehranDay = shiftCalendarDay(todayTehranDay, -1);
@@ -130,46 +125,25 @@ export function ExpenseWizard({
 
   const vis = entryFieldVisibility(selectedCategory, entryType);
   const hasAnyAttachment = hasImage || extraAttachments.length > 0;
-  const coreErrors =
-    entryType === "transfer"
-      ? {}
-      : entryCoreFieldErrors(selectedCategory, {
-          hasCounterparty: Boolean(providerId),
-          hasPerson: Boolean(personPartyId),
-          hasSite: Boolean(siteId),
-          hasAttachment: hasAnyAttachment,
-          periodFrom,
-          periodTo,
-          multiSite,
-        });
-  const transferErrors =
-    entryType === "transfer"
-      ? validateTransferInput({
-          fromAccountId: accountId,
-          toAccountId: toMoneyAccountId,
-          amount: parsedAmount,
-          occurredAt: purchaseAt,
-        })
-      : {};
-
-  const canSubmitStep2 = canSubmitExpenseStep({
+  const validationContext: ExpenseWizardValidationContext = {
     entryType,
-    transferErrors,
-    coreErrors,
-    parsedAmount,
-    categoryId,
-    paidExceedsTotal,
-    parsedPaid,
-    accountId,
-  });
+    selectedCategory,
+    hasAttachment: hasAnyAttachment,
+    multiSite,
+  };
+  validationCtxRef.current = validationContext;
+
+  const fieldErrors = expenseWizardFieldErrors(
+    fields.values,
+    validationContext,
+  );
+  const canSubmitStep2 = Object.keys(fieldErrors).length === 0;
 
   const { handleSubmit, submitState, complete } = useExpenseWizardSubmit({
     orgId,
     canWriteDrafts,
     entryType,
     canSubmitStep2,
-    parsedAmount,
-    parsedPaid,
     vis,
     showDueDate,
     onSubmit,
@@ -202,6 +176,7 @@ export function ExpenseWizard({
 
   const handleEntryTypeChange = (next: CreateEntryKind) => {
     setEntryType(next);
+    fields.form.clearErrors();
     if (next === "transfer") setStep(1);
   };
 
@@ -311,11 +286,9 @@ export function ExpenseWizard({
             selectedCategory={selectedCategory}
             parsedPaid={parsedPaid}
             paidDigits={paidDigits}
-            paidExceedsTotal={paidExceedsTotal}
             showDueDate={showDueDate}
             vis={vis}
-            coreErrors={coreErrors}
-            transferErrors={transferErrors}
+            fieldErrors={fieldErrors}
             onSubmit={handleSubmit}
           />
         )}

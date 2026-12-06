@@ -1,13 +1,15 @@
-import { AmountInput, Checkbox, Field } from "@manovaspace/ui";
-import { PickerTrigger } from "@manovaspace/ui/experimental";
+import { AmountInput, Checkbox } from "@manovaspace/ui";
+import { FormField, PickerTrigger } from "@manovaspace/ui/experimental";
+import {
+  FormControlField,
+  FormValidatedField,
+} from "../../../components/forms";
 import Icon from "../../../components/Icon";
 import { OptionalWheelDatePicker } from "../../../components/OptionalWheelDatePicker";
-import type {
-  entryCoreFieldErrors,
-  entryFieldVisibility,
-} from "../../../lib/entry-rules";
+import type { entryFieldVisibility } from "../../../lib/entry-rules";
 import { useI18n } from "../../../lib/i18n";
 import type { ExpenseCategory } from "../model/categories";
+import type { ExpenseWizardFieldErrors } from "../model/expense-wizard-form";
 import { EntryWizardCoreFields } from "./EntryWizardSections";
 import { ExpenseSiteField } from "./ExpenseSiteField";
 import type { ExpenseWizardFields } from "./use-expense-wizard-fields";
@@ -19,37 +21,23 @@ export function ExpenseWizardDetailFields({
   pickers,
   markDirty,
   paidDigits,
-  paidExceedsTotal,
   showDueDate,
   vis,
-  coreErrors,
+  fieldErrors,
   selectedCategory,
 }: {
   fields: ExpenseWizardFields;
   pickers: ExpenseWizardPickers;
   markDirty: () => void;
   paidDigits: string;
-  paidExceedsTotal: boolean;
   showDueDate: boolean;
   vis: ReturnType<typeof entryFieldVisibility>;
-  coreErrors: ReturnType<typeof entryCoreFieldErrors>;
+  fieldErrors: ExpenseWizardFieldErrors;
   selectedCategory: ExpenseCategory | undefined;
 }) {
   const { t, locale, localizeDigits } = useI18n();
-  const {
-    amount,
-    periodFrom,
-    setPeriodFrom,
-    periodTo,
-    setPeriodTo,
-    siteId,
-    setSiteId,
-    setPaidAmount,
-    paidAll,
-    setPaidAll,
-    dueOn,
-    setDueOn,
-  } = fields;
+  const { form, values } = fields;
+  const { amount, periodFrom, periodTo, siteId, paidAll } = values;
   const {
     setIsProviderPageOpen,
     setProviderQuery,
@@ -64,64 +52,79 @@ export function ExpenseWizardDetailFields({
       {/* Counterparty and paid amount */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
         {vis.counterparty !== "hidden" && (
-          <Field
+          <FormValidatedField
+            control={form.control}
+            name="providerId"
             label={t("provider")}
             htmlFor="wizard-expense-provider"
             required={vis.counterparty === "required"}
-            error={
-              coreErrors.counterparty ? t(coreErrors.counterparty) : undefined
-            }
+            error={fieldErrors.providerId}
           >
-            <PickerTrigger
-              id="wizard-expense-provider"
-              size="touch"
-              icon={<Icon name="users" className="size-3" />}
-              label={selectedProvider?.name}
-              placeholder={t("selectProvider")}
-              changeLabel={t("change")}
-              aria-required={vis.counterparty === "required" || undefined}
-              onClick={() => {
-                setProviderQuery("");
-                setIsProviderPageOpen(true);
-              }}
-            />
-          </Field>
+            {(field) => (
+              <PickerTrigger
+                ref={field.ref}
+                id="wizard-expense-provider"
+                size="touch"
+                icon={<Icon name="users" className="size-3" />}
+                label={selectedProvider?.name}
+                placeholder={t("selectProvider")}
+                changeLabel={t("change")}
+                aria-required={vis.counterparty === "required" || undefined}
+                onClick={() => {
+                  setProviderQuery("");
+                  setIsProviderPageOpen(true);
+                }}
+              />
+            )}
+          </FormValidatedField>
         )}
 
         <div className="flex flex-col gap-1.5">
-          <Field
+          <FormValidatedField
+            control={form.control}
+            name="paidAmount"
             label={t("expensePaid")}
             htmlFor="wizard-expense-paid"
-            error={paidExceedsTotal ? t("expensePaidExceedsTotal") : undefined}
+            error={fieldErrors.paidAmount}
           >
-            <AmountInput
-              id="wizard-expense-paid"
-              mode="digits"
-              value={paidDigits}
-              onValueChange={(digits) => {
-                markDirty();
-                setPaidAll(false);
-                setPaidAmount(digits);
-              }}
-              unit={t("toman")}
-              locale={locale === "fa" ? "fa-IR" : "en-US"}
-              words={false}
-              size="touch"
-              placeholder={localizeDigits("0")}
-              disabled={paidAll}
-            />
-          </Field>
+            {(field) => (
+              <AmountInput
+                ref={field.ref}
+                id="wizard-expense-paid"
+                mode="digits"
+                value={paidDigits}
+                onValueChange={(digits) => {
+                  markDirty();
+                  form.setValue("paidAll", false);
+                  field.onChange(digits);
+                }}
+                onBlur={field.onBlur}
+                unit={t("toman")}
+                locale={locale === "fa" ? "fa-IR" : "en-US"}
+                words={false}
+                size="touch"
+                placeholder={localizeDigits("0")}
+                disabled={paidAll}
+              />
+            )}
+          </FormValidatedField>
           <div className="flex min-h-11 items-center gap-2">
-            <Checkbox
-              id="wizard-expense-paid-all"
-              checked={paidAll}
-              onCheckedChange={(checked) => {
-                markDirty();
-                const next = checked === true;
-                // Unchecking keeps the figure on screen as the typed value.
-                setPaidAmount(next ? amount : paidDigits);
-                setPaidAll(next);
-              }}
+            <FormField
+              control={form.control}
+              name="paidAll"
+              render={({ field }) => (
+                <Checkbox
+                  id="wizard-expense-paid-all"
+                  checked={field.value === true}
+                  onCheckedChange={(checked) => {
+                    markDirty();
+                    const next = checked === true;
+                    // Unchecking keeps the figure on screen as the typed value.
+                    form.setValue("paidAmount", next ? amount : paidDigits);
+                    field.onChange(next);
+                  }}
+                />
+              )}
             />
             <label
               htmlFor="wizard-expense-paid-all"
@@ -135,16 +138,22 @@ export function ExpenseWizardDetailFields({
 
       {/* Due date only while money is still owed */}
       {showDueDate && (
-        <Field label={t("expenseDueDate")}>
-          <OptionalWheelDatePicker
-            placeholder={t("expenseDueDate")}
-            value={dueOn}
-            onChange={(v) => {
-              markDirty();
-              setDueOn(v);
-            }}
-          />
-        </Field>
+        <FormControlField
+          control={form.control}
+          name="dueOn"
+          label={t("expenseDueDate")}
+        >
+          {(field) => (
+            <OptionalWheelDatePicker
+              placeholder={t("expenseDueDate")}
+              value={field.value}
+              onChange={(v) => {
+                markDirty();
+                field.onChange(v);
+              }}
+            />
+          )}
+        </FormControlField>
       )}
 
       <EntryWizardCoreFields
@@ -161,13 +170,15 @@ export function ExpenseWizardDetailFields({
         periodTo={periodTo}
         onPeriodFromChange={(day) => {
           markDirty();
-          setPeriodFrom(day);
+          form.setValue("periodFrom", day);
         }}
         onPeriodToChange={(day) => {
           markDirty();
-          setPeriodTo(day);
+          form.setValue("periodTo", day);
         }}
-        periodError={coreErrors.period ? t(coreErrors.period) : undefined}
+        periodError={
+          fieldErrors.periodFrom ? t(fieldErrors.periodFrom) : undefined
+        }
       />
 
       {/* Site (shown only for multi-site organizations) */}
@@ -177,7 +188,7 @@ export function ExpenseWizardDetailFields({
           value={siteId}
           onChange={(next) => {
             markDirty();
-            setSiteId(next);
+            form.setValue("siteId", next);
           }}
         />
       )}

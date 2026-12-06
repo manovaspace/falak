@@ -25,5 +25,7 @@ export {
   type FormRootErrorProps,
   FormTextField,
   type FormTextFieldProps,
+  FormValidatedField,
+  type FormValidatedFieldProps,
   useFormRootMessage,
 } from "./form-fields";

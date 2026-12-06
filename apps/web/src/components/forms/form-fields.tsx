@@ -244,3 +244,54 @@ export function FormKitField<
     />
   );
 }
+
+export type FormValidatedFieldProps<
+  TValues extends FieldValues,
+  TName extends FieldPath<TValues> = FieldPath<TValues>,
+> = FormKitFieldProps<TValues, TName> & {
+  /**
+   * Live validation message or `MessageKey` shown before submit; falls back to
+   * the field's react-hook-form submit or server error.
+   */
+  error?: string;
+};
+
+/**
+ * A kit `Field` bound to a react-hook-form field that surfaces a live
+ * validation error when provided, or the field's submit/server error.
+ */
+export function FormValidatedField<
+  TValues extends FieldValues,
+  TName extends FieldPath<TValues> = FieldPath<TValues>,
+>({
+  control,
+  name,
+  label,
+  htmlFor,
+  required,
+  hint,
+  error,
+  children,
+}: FormValidatedFieldProps<TValues, TName>) {
+  const text = useMessageText();
+  return (
+    <FormField
+      control={control}
+      name={name}
+      render={({ field, fieldState }) => {
+        const message = error ?? fieldState.error?.message;
+        return (
+          <Field
+            label={label}
+            htmlFor={htmlFor}
+            required={required}
+            hint={hint}
+            error={message ? text(message) : undefined}
+          >
+            {children(field)}
+          </Field>
+        );
+      }}
+    />
+  );
+}
