@@ -1,8 +1,14 @@
 "use client";
 
 import type { IamRole } from "@falak/core/api/generated";
-import { Button, Checkbox, Field, FieldMessage, Input } from "@manovaspace/ui";
-import { type FormEvent, useMemo, useState } from "react";
+import { Button, Checkbox, Input } from "@manovaspace/ui";
+import { useMemo } from "react";
+import { useWatch } from "react-hook-form";
+import {
+  FormControlField,
+  FormKitField,
+  FormRootError,
+} from "../../../components/forms";
 import { InlineLoadError } from "../../../components/InlineLoadError";
 import ResponsiveSheet from "../../../components/Sheet";
 import { useI18n } from "../../../lib/i18n";
@@ -11,6 +17,7 @@ import {
   permissionDescription,
   permissionLabel,
 } from "../../../lib/permission-labels";
+import { applyServerErrors, useZodForm } from "../../../shared/forms";
 import {
   useCloneIamRole,
   useCreateIamRole,
@@ -19,11 +26,16 @@ import {
 } from "../api/iam";
 import {
   groupPermissions,
-  iamErrorKey,
+  IAM_ERROR_OPTIONS,
   permissionModuleLabelKey,
-  ROLE_KEY_PATTERN,
   samePermissions,
 } from "../model/iam";
+import {
+  roleFormDefaults,
+  roleFormSchema,
+  toCloneRoleInput,
+  toRoleInput,
+} from "../model/role-form";
 
 export type EditorTarget =
   | { mode: "create" }
@@ -50,23 +62,15 @@ export function RoleEditor({
       ? t(cloningLabelKey)
       : cloning.name
     : "";
-  const [name, setName] = useState(
-    editing?.name ??
-      (cloning ? `${cloningLabel} (${t("iamRoleCopySuffix")})` : ""),
-  );
-  const [key, setKey] = useState(
-    editing?.key ?? (cloning ? `${cloning.key}_copy` : ""),
-  );
-  const [selected, setSelected] = useState<string[]>(
-    editing
-      ? [...editing.permissions]
-      : cloning
-        ? [...cloning.permissions]
-        : [],
-  );
-  const [nameError, setNameError] = useState<string | null>(null);
-  const [keyError, setKeyError] = useState<string | null>(null);
-  const [saveError, setSaveError] = useState<string | null>(null);
+  const clonedName = cloning
+    ? `${cloningLabel} (${t("iamRoleCopySuffix")})`
+    : "";
+  const schema = useMemo(() => roleFormSchema(Boolean(editing)), [editing]);
+  const { form, submit } = useZodForm(schema, {
+    defaultValues: roleFormDefaults({ editing, cloning, clonedName }),
+    reValidateMode: "onSubmit",
+  });
+  const selected = useWatch({ control: form.control, name: "permissions" });
   const groups = useMemo(
     () => groupPermissions(catalog.data ?? []),
     [catalog.data],
@@ -74,59 +78,35 @@ export function RoleEditor({
   const pending =
     createRole.isPending || cloneRole.isPending || updateRole.isPending;
 
-  const togglePermission = (permission: string) => {
-    setSelected((current) =>
-      current.includes(permission)
-        ? current.filter((entry) => entry !== permission)
-        : [...current, permission],
-    );
-    setSaveError(null);
-  };
-
-  const save = async (event: FormEvent) => {
-    event.preventDefault();
-    const trimmedName = name.trim();
-    const trimmedKey = key.trim();
-    const nextNameError = trimmedName ? null : t("iamRoleNameRequired");
-    const nextKeyError =
-      editing || ROLE_KEY_PATTERN.test(trimmedKey)
-        ? null
-        : t("iamRoleKeyInvalid");
-    setNameError(nextNameError);
-    setKeyError(nextKeyError);
-    setSaveError(null);
-    if (nextNameError || nextKeyError) return;
-
-    const permissions = [...new Set(selected)].sort();
+  const save = submit(async (fields) => {
+    form.clearErrors("root");
     try {
       if (editing) {
         await updateRole.mutateAsync({
           key: editing.key,
-          input: { key: editing.key, name: trimmedName, permissions },
+          input: toRoleInput(fields, editing.key),
         });
       } else if (cloning) {
+        const cloneInput = toCloneRoleInput(fields);
         await cloneRole.mutateAsync({
           sourceKey: cloning.key,
-          input: { key: trimmedKey, name: trimmedName },
+          input: cloneInput,
         });
-        if (!samePermissions(permissions, cloning.permissions)) {
+        const fullInput = toRoleInput(fields);
+        if (!samePermissions(fullInput.permissions, cloning.permissions)) {
           await updateRole.mutateAsync({
-            key: trimmedKey,
-            input: { key: trimmedKey, name: trimmedName, permissions },
+            key: cloneInput.key,
+            input: fullInput,
           });
         }
       } else {
-        await createRole.mutateAsync({
-          key: trimmedKey,
-          name: trimmedName,
-          permissions,
-        });
+        await createRole.mutateAsync(toRoleInput(fields));
       }
       onClose();
     } catch (cause) {
-      setSaveError(t(iamErrorKey(cause)));
+      applyServerErrors(form, cause, IAM_ERROR_OPTIONS);
     }
-  };
+  });
 
   const sheetTitle = editing
     ? t("iamRoleEdit")
@@ -171,25 +151,38 @@ export function RoleEditor({
         </>
       }
     >
-      <form id="iam-role-form" onSubmit={save} className="grid gap-5">
-        <Field
+      <form
+        id="iam-role-form"
+        onSubmit={(event) => {
+          event.preventDefault();
+          void save(event);
+        }}
+        noValidate
+        className="grid gap-5"
+      >
+        <FormKitField
+          control={form.control}
+          name="name"
           label={t("iamRoleName")}
           htmlFor="iam-role-name"
-          error={nameError ?? undefined}
         >
-          <Input
-            id="iam-role-name"
-            size="touch"
-            value={name}
-            maxLength={120}
-            autoFocus
-            placeholder={t("iamRoleNamePlaceholder")}
-            onChange={(event) => {
-              setName(event.target.value);
-              setNameError(null);
-            }}
-          />
-        </Field>
+          {(field) => (
+            <Input
+              id="iam-role-name"
+              size="touch"
+              ref={field.ref}
+              value={field.value}
+              maxLength={120}
+              autoFocus
+              placeholder={t("iamRoleNamePlaceholder")}
+              onChange={(event) => {
+                field.onChange(event);
+                form.clearErrors("name");
+              }}
+              onBlur={field.onBlur}
+            />
+          )}
+        </FormKitField>
 
         {editing ? (
           <div className="grid gap-1.5">
@@ -209,119 +202,139 @@ export function RoleEditor({
             >
               {t("iamRoleKeyHint")}
             </p>
-            {keyError && (
-              <FieldMessage id="iam-role-key-error">{keyError}</FieldMessage>
-            )}
           </div>
         ) : (
-          <Field
+          <FormKitField
+            control={form.control}
+            name="key"
             label={t("iamRoleKey")}
             htmlFor="iam-role-key"
             hint={t("iamRoleKeyHint")}
-            error={keyError ?? undefined}
           >
-            <Input
-              id="iam-role-key"
-              size="touch"
-              value={key}
-              dir="ltr"
-              maxLength={64}
-              placeholder="branch-accountant"
-              onChange={(event) => {
-                setKey(event.target.value.toLowerCase());
-                setKeyError(null);
-              }}
-            />
-          </Field>
+            {(field) => (
+              <Input
+                id="iam-role-key"
+                size="touch"
+                ref={field.ref}
+                value={field.value}
+                dir="ltr"
+                maxLength={64}
+                placeholder="branch-accountant"
+                onChange={(event) => {
+                  field.onChange(event.target.value.toLowerCase());
+                  form.clearErrors("key");
+                }}
+                onBlur={field.onBlur}
+              />
+            )}
+          </FormKitField>
         )}
 
-        <fieldset className="m-0 grid gap-4 border-0 p-0">
-          <legend className="mb-1 p-0 text-sm font-semibold text-foreground">
-            {t("iamRolePermissions")}
-          </legend>
-          <p className="m-0 text-xs text-muted-foreground">
-            {t("iamRolePermissionsHint")}
-          </p>
-          {catalog.isPending ? (
-            <p className="m-0 text-sm text-muted-foreground">{t("loading")}</p>
-          ) : catalog.isError ? (
-            <InlineLoadError
-              message={t("iamRolesLoadFailed")}
-              onRetry={() => void catalog.refetch()}
-            />
-          ) : groups.length === 0 ? (
-            <p className="m-0 text-sm text-muted-foreground">
-              {t("iamRoleNoPermissions")}
-            </p>
-          ) : (
-            groups.map((group) => {
-              const labelKey = permissionModuleLabelKey(group.module);
-              return (
-                <section
-                  key={group.module}
-                  aria-label={labelKey ? t(labelKey) : group.module}
-                  className="grid gap-1 rounded-xl border border-border p-3"
-                >
-                  <h3 className="m-0 text-xs font-bold uppercase tracking-wide text-muted-foreground">
-                    {labelKey ? t(labelKey) : group.module}
-                  </h3>
-                  {group.permissions.map((permission) => {
-                    const id = `iam-permission-${permission.key}`;
+        <FormControlField control={form.control} name="permissions">
+          {(field) => {
+            const togglePermission = (permission: string) => {
+              const next = field.value.includes(permission)
+                ? field.value.filter((entry) => entry !== permission)
+                : [...field.value, permission];
+              field.onChange(next);
+              form.clearErrors("root");
+            };
+            return (
+              <fieldset className="m-0 grid gap-4 border-0 p-0">
+                <legend className="mb-1 p-0 text-sm font-semibold text-foreground">
+                  {t("iamRolePermissions")}
+                </legend>
+                <p className="m-0 text-xs text-muted-foreground">
+                  {t("iamRolePermissionsHint")}
+                </p>
+                {catalog.isPending ? (
+                  <p className="m-0 text-sm text-muted-foreground">
+                    {t("loading")}
+                  </p>
+                ) : catalog.isError ? (
+                  <InlineLoadError
+                    message={t("iamRolesLoadFailed")}
+                    onRetry={() => void catalog.refetch()}
+                  />
+                ) : groups.length === 0 ? (
+                  <p className="m-0 text-sm text-muted-foreground">
+                    {t("iamRoleNoPermissions")}
+                  </p>
+                ) : (
+                  groups.map((group) => {
+                    const labelKey = permissionModuleLabelKey(group.module);
                     return (
-                      <div
-                        key={permission.key}
-                        className="flex min-h-11 items-start gap-3 rounded-lg px-1 py-2"
+                      <section
+                        key={group.module}
+                        aria-label={labelKey ? t(labelKey) : group.module}
+                        className="grid gap-1 rounded-xl border border-border p-3"
                       >
-                        <Checkbox
-                          id={id}
-                          checked={selected.includes(permission.key)}
-                          onCheckedChange={() =>
-                            togglePermission(permission.key)
-                          }
-                        />
-                        <label htmlFor={id} className="grid flex-1 gap-0.5">
-                          {locale === "fa" && (
-                            <span className="text-sm font-medium text-foreground">
-                              {permission.title_fa ||
-                                permissionLabel(permission.key, locale)}
-                            </span>
-                          )}
-                          <span
-                            dir="ltr"
-                            className={
-                              locale === "fa"
-                                ? "text-start text-xs text-muted-foreground"
-                                : "text-sm font-medium text-foreground"
-                            }
-                          >
-                            {locale === "en" && permission.title_en
-                              ? `${permission.title_en} (${permission.key})`
-                              : permission.key}
-                          </span>
-                          <span className="text-xs text-muted-foreground">
-                            {locale === "fa"
-                              ? permission.description_fa ||
-                                permissionDescription(
-                                  permission.key,
-                                  locale,
-                                  permission.description,
-                                )
-                              : permission.description_en ||
-                                permissionDescription(
-                                  permission.key,
-                                  locale,
-                                  permission.description,
+                        <h3 className="m-0 text-xs font-bold uppercase tracking-wide text-muted-foreground">
+                          {labelKey ? t(labelKey) : group.module}
+                        </h3>
+                        {group.permissions.map((permission) => {
+                          const id = `iam-permission-${permission.key}`;
+                          return (
+                            <div
+                              key={permission.key}
+                              className="flex min-h-11 items-start gap-3 rounded-lg px-1 py-2"
+                            >
+                              <Checkbox
+                                id={id}
+                                checked={field.value.includes(permission.key)}
+                                onCheckedChange={() =>
+                                  togglePermission(permission.key)
+                                }
+                              />
+                              <label
+                                htmlFor={id}
+                                className="grid flex-1 gap-0.5"
+                              >
+                                {locale === "fa" && (
+                                  <span className="text-sm font-medium text-foreground">
+                                    {permission.title_fa ||
+                                      permissionLabel(permission.key, locale)}
+                                  </span>
                                 )}
-                          </span>
-                        </label>
-                      </div>
+                                <span
+                                  dir="ltr"
+                                  className={
+                                    locale === "fa"
+                                      ? "text-start text-xs text-muted-foreground"
+                                      : "text-sm font-medium text-foreground"
+                                  }
+                                >
+                                  {locale === "en" && permission.title_en
+                                    ? `${permission.title_en} (${permission.key})`
+                                    : permission.key}
+                                </span>
+                                <span className="text-xs text-muted-foreground">
+                                  {locale === "fa"
+                                    ? permission.description_fa ||
+                                      permissionDescription(
+                                        permission.key,
+                                        locale,
+                                        permission.description,
+                                      )
+                                    : permission.description_en ||
+                                      permissionDescription(
+                                        permission.key,
+                                        locale,
+                                        permission.description,
+                                      )}
+                                </span>
+                              </label>
+                            </div>
+                          );
+                        })}
+                      </section>
                     );
-                  })}
-                </section>
-              );
-            })
-          )}
-        </fieldset>
+                  })
+                )}
+              </fieldset>
+            );
+          }}
+        </FormControlField>
 
         {selected.length === 0 && !catalog.isPending && (
           <p className="m-0 text-xs text-muted-foreground">
@@ -329,9 +342,7 @@ export function RoleEditor({
           </p>
         )}
 
-        {saveError && (
-          <FieldMessage appearance="callout">{saveError}</FieldMessage>
-        )}
+        <FormRootError control={form.control} appearance="callout" />
       </form>
     </ResponsiveSheet>
   );

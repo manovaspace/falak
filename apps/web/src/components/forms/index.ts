@@ -11,6 +11,8 @@ export {
   type FormSelectProps,
 } from "./form-controls";
 export {
+  FormKitField,
+  type FormKitFieldProps,
   FormPasswordField,
   type FormPasswordFieldProps,
   FormRootError,
