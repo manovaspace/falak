@@ -70,6 +70,6 @@ Get into my organization's workspace with my mobile number, username or email, o
 
 ## Open questions
 - No password reset path exists on the sign-in page. Does the owner want one, or should admins set passwords only through invitations? `docs/accounts-and-access.md` §4 says only the member sets a password.
-- The "no Falak role" gate counts only the five system roles in the session (`lib/session-user.ts`, `lib/auth-client.ts`). A member whose only role is custom may see «دسترسی شما در حال آماده‌سازی است». Check what the API sends in session `roles` for custom roles.
+- The "no Falak role" gate counts only the five system roles in the session (`lib/session-user.ts`, `lib/session/refresh.ts`). A member whose only role is custom may see «دسترسی شما در حال آماده‌سازی است». Check what the API sends in session `roles` for custom roles.
 - Demo quick sign-in depends on `GET /api/v1/auth/demo-accounts`. Confirm it is off outside the demo environment (inferred: not verified at runtime).
 - Opener validation text is not in `i18n.tsx` under a key I extracted. Confirm the wording.

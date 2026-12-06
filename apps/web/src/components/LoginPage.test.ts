@@ -8,7 +8,22 @@ function read(relativePath: string) {
   return fs.readFileSync(path.resolve(__dirname, relativePath), "utf-8");
 }
 
-const fileContent = read("./LoginPage.tsx");
+const pageContent = read("./LoginPage.tsx");
+const methodsContent = read("./auth/login/LoginMethods.tsx");
+const demoContent = read("./auth/login/DemoSignIn.tsx");
+const hookContent = read("./auth/login/useLoginPage.ts");
+// The page is split into the shell, the methods view, the demo block, the form,
+// the state hook, the constants and the failure copy. Assertions about the
+// whole sign-in screen read them all, in this order.
+const fileContent = [
+  pageContent,
+  read("../lib/login-failure.ts"),
+  hookContent,
+  read("./auth/login/constants.ts"),
+  methodsContent,
+  demoContent,
+  read("./auth/login/LoginForm.tsx"),
+].join("\n");
 const shellContent = read("./auth/AuthShell.tsx");
 const motifContent = read("./auth/OrbitMotif.tsx");
 const passwordFieldContent = read("./auth/PasswordField.tsx");
@@ -269,13 +284,13 @@ describe("LoginPage privacy link", () => {
 });
 
 describe("LoginPage quick sign-in for demo roles", () => {
-  const block = fileContent.slice(
-    fileContent.indexOf("{onDemoLogin && demoRoles.length > 0 && ("),
-    fileContent.indexOf("</section>"),
+  const block = demoContent.slice(
+    demoContent.indexOf("<section"),
+    demoContent.indexOf("</section>"),
   );
-  const demoCode = fileContent.slice(
-    fileContent.indexOf("const startDemo = async"),
-    fileContent.indexOf("const errorText ="),
+  const demoCode = hookContent.slice(
+    hookContent.indexOf("const startDemo = async"),
+    hookContent.indexOf("return {"),
   );
 
   it("renders the block only when demoRoles is non-empty and a handler is given", () => {
@@ -296,18 +311,35 @@ describe("LoginPage quick sign-in for demo roles", () => {
     assert.ok(fileContent.includes('t("demoFastLogin")'));
     assert.ok(fileContent.includes('t("demoBadge")'));
     assert.ok(fileContent.includes('<Badge variant="secondary">'));
-    assert.ok(fileContent.includes("  Badge,\n"));
+    assert.ok(
+      demoContent.includes(
+        'import { Badge, Button, FieldMessage } from "@manovaspace/ui";',
+      ),
+    );
   });
 
   it("places the block in the methods view, above the footer", () => {
-    const at = fileContent.indexOf("{onDemoLogin && demoRoles.length > 0 && (");
-    const formBranch = fileContent.indexOf(") : (\n        <form");
-    assert.ok(at !== -1 && at < formBranch, "block sits in the methods view");
-    // The shell draws its children above the footer prop, so the block is a
-    // child: after the footer prop opens, before the shell closes.
-    const footerProp = fileContent.indexOf("footer={footer}");
-    const shellEnd = fileContent.indexOf("</AuthShell>");
-    assert.ok(footerProp !== -1 && at > footerProp && at < shellEnd);
+    const gate = methodsContent.indexOf(
+      "{onDemoLogin && demoRoles.length > 0 && (",
+    );
+    assert.ok(gate !== -1, "the block is gated in LoginMethods");
+    assert.ok(
+      methodsContent.indexOf("<DemoSignIn", gate) > gate,
+      "the block renders inside that gate",
+    );
+    const methodsAt = pageContent.indexOf("<LoginMethods");
+    const formBranch = pageContent.indexOf(") : (");
+    assert.ok(
+      methodsAt !== -1 && methodsAt < formBranch,
+      "LoginMethods sits in the methods view, before the form branch",
+    );
+    // The shell draws its children above the footer prop, so the methods view is
+    // a child: after the footer prop opens, before the shell closes.
+    const footerProp = pageContent.indexOf("footer={footer}");
+    const shellEnd = pageContent.indexOf("</AuthShell>");
+    assert.ok(
+      footerProp !== -1 && methodsAt > footerProp && methodsAt < shellEnd,
+    );
   });
 
   it("uses one outline button per role, labelled by i18n or the raw role", () => {
