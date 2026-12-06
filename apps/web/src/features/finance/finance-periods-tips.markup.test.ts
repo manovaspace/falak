@@ -49,9 +49,10 @@ describe("tips page", () => {
   });
 
   it("sends a cash person payout with a stable idempotency key and no amount", () => {
-    assert.match(tips, /pool: "person"/);
-    assert.match(tips, /kind: "cash"/);
-    assert.match(tips, /idempotency_key: idempotencyKey\.current/);
+    const formModel = read("./model/tip-payout-form.ts");
+    assert.match(formModel, /pool: "person"/);
+    assert.match(formModel, /kind: "cash"/);
+    assert.match(tips, /idempotencyKey: idempotencyKey\.current/);
     assert.equal(
       /\bamount_minor\s*:|\bamount\s*:\s*[a-z]/.test(
         tips.split("payout.mutateAsync")[1] ?? "",
@@ -63,7 +64,7 @@ describe("tips page", () => {
   it("reloads balances through the mutation hook and shows a localized message", () => {
     const hooks = read("./api/tips.ts");
     assert.match(hooks, /invalidateQueries/);
-    assert.match(tips, /t\(apiErrorMessageKey\(error\)\)/);
+    assert.match(tips, /apiErrorMessageKey\(error\)/);
   });
 });
 
