@@ -165,8 +165,7 @@ export function ExpenseHistoryView({
           <Button
             type="button"
             variant="outline"
-            size="sm"
-            className="min-h-11 text-xs"
+            size="touch"
             onClick={() => void history.refetch()}
           >
             {t("retry")}
@@ -235,13 +234,23 @@ export function ExpenseHistoryView({
         <Button
           type="button"
           variant="outline"
-          className="min-h-11 w-full text-xs"
+          size="touch"
+          className="w-full"
           disabled={history.isFetchingNextPage}
           onClick={() => void history.fetchNextPage()}
         >
           {t("expenseHistoryLoadMore")}
         </Button>
       )}
+    </div>
+  );
+}
+
+/** Sizing wrapper around kit Skeleton so height and radius live on the wrapper. */
+function SkeletonBox({ className }: { className: string }) {
+  return (
+    <div className={`flex overflow-hidden rounded ${className}`}>
+      <Skeleton className="w-full" />
     </div>
   );
 }
@@ -262,11 +271,11 @@ function ExpenseHistorySkeleton({ rows = 3 }: { rows?: number }) {
           <Row key={row} aria-hidden="true">
             <div className="w-full space-y-1.5">
               <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                <Skeleton className="h-4 w-2/5 rounded" />
-                <Skeleton className="h-3 w-12 rounded" />
+                <SkeletonBox className="h-4 w-2/5" />
+                <SkeletonBox className="h-3 w-12" />
               </div>
-              <Skeleton className="h-3 w-1/2 rounded" />
-              <Skeleton className="h-3 w-3/5 rounded" />
+              <SkeletonBox className="h-3 w-1/2" />
+              <SkeletonBox className="h-3 w-3/5" />
             </div>
           </Row>
         ))}
