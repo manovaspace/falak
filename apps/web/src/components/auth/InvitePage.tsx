@@ -71,7 +71,11 @@ function InviteContent() {
   );
 
   const entry = useInviteEntry();
-  const forms = useInviteForms();
+  const inviteChannel =
+    entry.invite.kind === "ready"
+      ? signInIdentifierKind(entry.invite.preview.channel)
+      : "email";
+  const forms = useInviteForms(inviteChannel);
   const actions = createInviteActions({ router, entry, forms });
   const { token, invite } = entry;
 

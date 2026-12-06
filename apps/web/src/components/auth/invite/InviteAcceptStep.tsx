@@ -1,9 +1,10 @@
 "use client";
 
-import { Button, FieldMessage } from "@manovaspace/ui";
+import { Button } from "@manovaspace/ui";
 import type { ReactNode } from "react";
 import { useI18n } from "../../../lib/i18n";
 import { ERROR_ID } from "../../../lib/invite-page";
+import { FormRootError } from "../../forms";
 import { LoadingSpinner } from "../../loading/LoadingSpinner";
 import { AuthShell } from "../AuthShell";
 import type { InviteActions } from "./invite-actions";
@@ -27,8 +28,7 @@ export function InviteAcceptStep({
   actions: InviteActions;
 }) {
   const { t } = useI18n();
-  const { fieldError, submitting } = forms;
-  const errorText = fieldError ? t(fieldError.key) : null;
+  const { accept, submitting } = forms;
 
   return (
     <AuthShell
@@ -39,11 +39,7 @@ export function InviteAcceptStep({
       notice={shell.notice}
     >
       <div className="flex w-full flex-col gap-3">
-        {fieldError && (
-          <FieldMessage id={ERROR_ID} variant="error" role="alert">
-            {errorText}
-          </FieldMessage>
-        )}
+        <FormRootError control={accept.form.control} id={ERROR_ID} />
         <Button
           type="button"
           className="h-12 w-full font-bold"

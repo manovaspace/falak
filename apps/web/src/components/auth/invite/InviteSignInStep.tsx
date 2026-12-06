@@ -1,23 +1,17 @@
 "use client";
 
-import {
-  Button,
-  Field,
-  FieldMessage,
-  Input,
-  MsisdnInput,
-} from "@manovaspace/ui";
-import type React from "react";
-import type { ReactNode } from "react";
+import { Button } from "@manovaspace/ui";
+import type { FormEvent, ReactNode } from "react";
 import { useI18n } from "../../../lib/i18n";
+import { ERROR_ID } from "../../../lib/invite-page";
 import {
-  ERROR_ID,
-  type FieldName,
-  fieldErrorId,
-} from "../../../lib/invite-page";
+  FormMsisdnField,
+  FormPasswordField,
+  FormRootError,
+  FormTextField,
+} from "../../forms";
 import { LoadingSpinner } from "../../loading/LoadingSpinner";
 import { AuthShell } from "../AuthShell";
-import { PasswordField } from "../PasswordField";
 import type { InviteActions } from "./invite-actions";
 import type { InviteShell } from "./types";
 import type { InviteForms } from "./use-invite-forms";
@@ -43,20 +37,11 @@ export function InviteSignInStep({
   actions: InviteActions;
 }) {
   const { t, locale } = useI18n();
-  const {
-    identifier,
-    setIdentifier,
-    password,
-    setPassword,
-    fieldError,
-    setFieldError,
-    submitting,
-    identifierRef,
-    passwordRef,
-  } = forms;
+  const { signIn, submitting } = forms;
   const isPhone = channel === "phone";
-  const errorText = fieldError ? t(fieldError.key) : null;
-  const errorOn = (field: FieldName) => fieldErrorId(fieldError, field);
+  const handleSubmit = signIn.submit(async (values) => {
+    await actions.signInAsExisting(values, channel, token);
+  });
 
   return (
     <AuthShell
@@ -69,90 +54,53 @@ export function InviteSignInStep({
       <div className="flex w-full flex-col gap-4">
         {google}
         <form
-          onSubmit={(event) =>
-            void actions.signInAsExisting(event, channel, token)
-          }
+          onSubmit={(event: FormEvent<HTMLFormElement>) => {
+            event.preventDefault();
+            if (submitting) return;
+            void handleSubmit(event);
+          }}
           noValidate
           className="flex w-full flex-col gap-4"
         >
           <p className="m-0 text-sm text-muted-foreground">
             {t("inviteSignInHint")}
           </p>
-          <div className="space-y-1.5">
-            <Field
-              label={t(isPhone ? "phone" : "inviteEmailLabel")}
-              htmlFor="invite-identifier"
-            >
-              {isPhone ? (
-                <MsisdnInput
-                  id="invite-identifier"
-                  ref={identifierRef}
-                  name="username"
-                  autoComplete="username"
-                  enterKeyHint="next"
-                  value={identifier}
-                  onValueChange={(value: string) => {
-                    setIdentifier(value);
-                    setFieldError(null);
-                  }}
-                  locale={locale === "fa" ? "fa-IR" : "en-US"}
-                  aria-invalid={fieldError?.field === "identifier" || undefined}
-                  aria-describedby={errorOn("identifier")}
-                />
-              ) : (
-                <Input
-                  id="invite-identifier"
-                  ref={identifierRef}
-                  type="email"
-                  size="touch"
-                  name="username"
-                  autoComplete="username"
-                  autoCapitalize="none"
-                  autoCorrect="off"
-                  spellCheck={false}
-                  enterKeyHint="next"
-                  dir="ltr"
-                  value={identifier}
-                  onChange={(event: React.ChangeEvent<HTMLInputElement>) => {
-                    setIdentifier(event.target.value);
-                    setFieldError(null);
-                  }}
-                  aria-invalid={fieldError?.field === "identifier" || undefined}
-                  aria-describedby={errorOn("identifier")}
-                />
-              )}
-            </Field>
-            {fieldError?.field === "identifier" && (
-              <FieldMessage id={ERROR_ID} variant="error" role="alert">
-                {errorText}
-              </FieldMessage>
-            )}
-          </div>
-          <div className="space-y-1.5">
-            <PasswordField
-              id="invite-password"
-              label={t("password")}
-              inputRef={passwordRef}
-              value={password}
-              onValueChange={(value) => {
-                setPassword(value);
-                setFieldError(null);
-              }}
-              autoComplete="current-password"
-              aria-invalid={fieldError?.field === "password" || undefined}
-              aria-describedby={errorOn("password")}
+          {isPhone ? (
+            <FormMsisdnField
+              control={signIn.form.control}
+              name="identifier"
+              id="invite-identifier"
+              label={t("phone")}
+              autoComplete="username"
+              enterKeyHint="next"
+              locale={locale === "fa" ? "fa-IR" : "en-US"}
+              className="block gap-0 space-y-1.5"
             />
-            {fieldError?.field === "password" && (
-              <FieldMessage id={ERROR_ID} variant="error" role="alert">
-                {errorText}
-              </FieldMessage>
-            )}
-          </div>
-          {fieldError?.field === "form" && (
-            <FieldMessage id={ERROR_ID} variant="error" role="alert">
-              {errorText}
-            </FieldMessage>
+          ) : (
+            <FormTextField
+              control={signIn.form.control}
+              name="identifier"
+              id="invite-identifier"
+              label={t("inviteEmailLabel")}
+              type="email"
+              size="touch"
+              autoComplete="username"
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
+              enterKeyHint="next"
+              dir="ltr"
+            />
           )}
+          <FormPasswordField
+            control={signIn.form.control}
+            name="password"
+            id="invite-password"
+            label={t("password")}
+            autoComplete="current-password"
+            className="block gap-0 space-y-1.5"
+          />
+          <FormRootError control={signIn.form.control} id={ERROR_ID} />
           <Button
             type="submit"
             className="h-12 w-full font-bold"

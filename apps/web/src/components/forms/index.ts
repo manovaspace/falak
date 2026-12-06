@@ -1,4 +1,10 @@
 export {
+  FormMsisdnField,
+  type FormMsisdnFieldProps,
+  FormOtpField,
+  type FormOtpFieldProps,
+} from "./form-auth-fields";
+export {
   FormCheckbox,
   type FormCheckboxProps,
   FormControlField,

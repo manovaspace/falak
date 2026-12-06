@@ -11,13 +11,14 @@ import type { MessageKey } from "../../../lib/i18n";
 import {
   acceptInviteSignedIn,
   acceptInviteWithSignup,
-  checkDisplayName,
-  checkNewPassword,
   tokenFromInput,
 } from "../../../lib/invite-acceptance";
-import { PHONE_CODE_LENGTH } from "../../../lib/invite-page";
-import { normalizeAccountIdentifier } from "../../../lib/login-method";
-import { toE164IranMobile } from "../../../lib/phone";
+import {
+  type InviteCreateFields,
+  type InviteSignInChannel,
+  type InviteSignInFields,
+  toInviteSignInIdentifier,
+} from "../../../lib/invite-form";
 import type { InviteEntry } from "./use-invite-entry";
 import type { InviteForms } from "./use-invite-forms";
 
@@ -25,7 +26,7 @@ type Router = ReturnType<typeof useRouter>;
 
 /**
  * The handlers of the invitation page. They read the flow state and write it
- * through the setters of the two state hooks, in the same order as before.
+ * through the two state hooks and their react-hook-form instances.
  */
 export function createInviteActions({
   router,
@@ -47,21 +48,14 @@ export function createInviteActions({
     previewGeneration,
   } = entry;
   const {
-    identifier,
-    password,
-    name,
+    signIn: signInForm,
+    create: createForm,
+    accept: acceptForm,
     submitting,
     setSubmitting,
-    setFieldError,
     setLeaving,
-    setPassword,
     setReadyNotice,
     setForceSignIn,
-    setPhoneCode,
-    identifierRef,
-    passwordRef,
-    nameRef,
-    otpRef,
     resetForms,
   } = forms;
 
@@ -91,7 +85,7 @@ export function createInviteActions({
   const acceptAsSignedIn = async () => {
     if (submitting || invite.kind !== "ready") return;
     setSubmitting(true);
-    setFieldError(null);
+    acceptForm.form.clearErrors();
     const result = await acceptInviteSignedIn(
       invite.token,
       authenticatedRequest,
@@ -104,7 +98,7 @@ export function createInviteActions({
           : result.reason === "workspace-full"
             ? "inviteWorkspaceFull"
             : "inviteAcceptFailed";
-      setFieldError({ field: "form", key });
+      acceptForm.form.setError("root", { type: "server", message: key });
       return;
     }
     setLeaving(true);
@@ -121,33 +115,20 @@ export function createInviteActions({
   };
 
   const signInAsExisting = async (
-    event: FormEvent<HTMLFormElement>,
-    kind: "phone" | "email",
+    values: InviteSignInFields,
+    kind: InviteSignInChannel,
     inviteToken: string,
   ) => {
-    event.preventDefault();
     if (submitting) return;
-    const typed = identifier;
-    const normalized =
-      kind === "phone"
-        ? toE164IranMobile(typed)
-        : normalizeAccountIdentifier(typed);
-    if (!normalized) {
-      setFieldError({
-        field: "identifier",
-        key: kind === "phone" ? "invalidPhone" : "invalidIdentifier",
-      });
-      identifierRef.current?.focus();
-      return;
-    }
-    if (password.length === 0) {
-      setFieldError({ field: "password", key: "invitePasswordRequired" });
-      passwordRef.current?.focus();
-      return;
-    }
+    const normalized = toInviteSignInIdentifier(values.identifier, kind);
+    if (!normalized) return;
     setSubmitting(true);
-    setFieldError(null);
-    const result = await acceptInviteAs(normalized, password, inviteToken);
+    signInForm.form.clearErrors();
+    const result = await acceptInviteAs(
+      normalized,
+      values.password,
+      inviteToken,
+    );
     if (result === "ok") {
       setLeaving(true);
       router.replace("/");
@@ -155,91 +136,63 @@ export function createInviteActions({
     }
     setSubmitting(false);
     if (result === "invalid") {
-      setFieldError({ field: "password", key: "invalidLogin" });
-      passwordRef.current?.focus();
+      signInForm.form.setError("password", {
+        type: "server",
+        message: "invalidLogin" satisfies MessageKey,
+      });
+      signInForm.form.setFocus("password");
       return;
     }
     if (result === "joined") {
       // The membership exists; only the second sign-in failed.
-      setPassword("");
+      signInForm.form.setValue("password", "");
       setReadyNotice(true);
       return;
     }
-    if (result === "no-org") {
-      setFieldError({ field: "form", key: "loginNoOrganization" });
-    } else if (result === "not-for-account") {
-      setFieldError({ field: "form", key: "inviteWrongAccount" });
-    } else {
-      setFieldError({ field: "form", key: "loginUnavailable" });
-    }
+    const key: MessageKey =
+      result === "no-org"
+        ? "loginNoOrganization"
+        : result === "not-for-account"
+          ? "inviteWrongAccount"
+          : "loginUnavailable";
+    signInForm.form.setError("root", { type: "server", message: key });
   };
 
   const createAccount = async (
-    event: FormEvent<HTMLFormElement>,
+    values: InviteCreateFields,
     inviteToken: string,
-    // The one-time code of a phone invitation; undefined for an email one.
-    code: string | undefined,
+    isPhone: boolean,
   ) => {
-    event.preventDefault();
     if (submitting) return;
-    if (code !== undefined && code.length !== PHONE_CODE_LENGTH) {
-      setFieldError({ field: "code", key: "inviteCodeRequired" });
-      otpRef.current?.focus();
-      return;
-    }
-    const nameProblem = checkDisplayName(name);
-    if (nameProblem) {
-      setFieldError({
-        field: "name",
-        key:
-          nameProblem === "required"
-            ? "inviteNameRequired"
-            : "inviteNameTooLong",
-      });
-      nameRef.current?.focus();
-      return;
-    }
-    const passwordProblem = checkNewPassword(password);
-    if (passwordProblem) {
-      setFieldError({
-        field: "password",
-        key:
-          passwordProblem === "required"
-            ? "invitePasswordRequired"
-            : "invitePasswordShort",
-      });
-      passwordRef.current?.focus();
-      return;
-    }
     setSubmitting(true);
-    setFieldError(null);
+    createForm.form.clearErrors();
     const created = await acceptInviteWithSignup({
       token: inviteToken,
-      displayName: name,
-      password,
-      phoneCode: code,
+      displayName: values.name,
+      password: values.password,
+      phoneCode: isPhone ? values.phoneCode : undefined,
     });
     if (!created.ok) {
       setSubmitting(false);
       if (created.reason === "account-exists") {
         // An account already uses the invited contact: sign in instead.
         setForceSignIn(true);
-        setPassword("");
+        createForm.form.setValue("password", "");
+        signInForm.form.setValue("password", "");
         return;
       }
       if (
         created.reason === "code-required" ||
         created.reason === "code-invalid"
       ) {
-        setFieldError({
-          field: "code",
-          key:
-            created.reason === "code-required"
-              ? "inviteCodeRequired"
-              : "inviteCodeInvalid",
+        createForm.form.setValue("phoneCode", "");
+        createForm.form.setError("phoneCode", {
+          type: "server",
+          message: (created.reason === "code-required"
+            ? "inviteCodeRequired"
+            : "inviteCodeInvalid") satisfies MessageKey,
         });
-        setPhoneCode("");
-        otpRef.current?.focus();
+        createForm.form.setFocus("phoneCode");
         return;
       }
       const key: MessageKey =
@@ -252,7 +205,7 @@ export function createInviteActions({
               : created.reason === "invalid"
                 ? "inviteInvalid"
                 : "inviteAcceptFailed";
-      setFieldError({ field: "form", key });
+      createForm.form.setError("root", { type: "server", message: key });
       return;
     }
     if (!created.identifier) {
@@ -262,11 +215,11 @@ export function createInviteActions({
       return;
     }
     try {
-      await signIn(created.identifier, password, created.orgId);
+      await signIn(created.identifier, values.password, created.orgId);
     } catch {
       // The account and the membership exist; only the sign-in failed.
       setSubmitting(false);
-      setPassword("");
+      createForm.form.setValue("password", "");
       setReadyNotice(true);
       return;
     }

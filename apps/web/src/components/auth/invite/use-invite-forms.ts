@@ -1,45 +1,75 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { requestInvitePhoneCode } from "../../../lib/invite-acceptance";
 import {
-  type FieldError,
+  type InviteSignInChannel,
+  inviteAcceptSchema,
+  inviteCreateDefaults,
+  inviteCreateSchema,
+  inviteSignInDefaults,
+  inviteSignInSchema,
+} from "../../../lib/invite-form";
+import {
   PHONE_CODE_RESEND_SECONDS,
   phoneCodeFailureKey,
 } from "../../../lib/invite-page";
+import { useZodForm } from "../../../shared/forms";
 
-/** The sign-in, sign-up and phone code state of a signed-out person. */
-export function useInviteForms() {
-  // Sign-in or sign-up form state for a signed-out person.
-  const [identifier, setIdentifier] = useState("");
-  const [password, setPassword] = useState("");
-  const [name, setName] = useState("");
+/** The sign-in, sign-up, phone code, and accept state of the invite page. */
+export function useInviteForms(channel: InviteSignInChannel = "email") {
+  const isPhone = channel === "phone";
+  const signInSchema = useMemo(() => inviteSignInSchema(channel), [channel]);
+  const createSchema = useMemo(() => inviteCreateSchema(isPhone), [isPhone]);
+
+  const signIn = useZodForm(signInSchema, {
+    defaultValues: inviteSignInDefaults(),
+    reValidateMode: "onSubmit",
+  });
+  const create = useZodForm(createSchema, {
+    defaultValues: inviteCreateDefaults(),
+    reValidateMode: "onSubmit",
+  });
+  const accept = useZodForm(inviteAcceptSchema, {
+    defaultValues: {},
+  });
+
   const [forceSignIn, setForceSignIn] = useState(false);
-  const [fieldError, setFieldError] = useState<FieldError | null>(null);
   const [submitting, setSubmitting] = useState(false);
   // Set once an accepted invite hands off to the app, so the page does not
   // flash its own content while the router leaves.
   const [leaving, setLeaving] = useState(false);
   const [readyNotice, setReadyNotice] = useState(false);
-  // Phone invitations: the one-time code, whether it was sent, and the seconds
+  // Phone invitations: whether the one-time code was sent, and the seconds
   // left before another may be requested.
-  const [phoneCode, setPhoneCode] = useState("");
   const [codeSent, setCodeSent] = useState(false);
   const [sendingCode, setSendingCode] = useState(false);
   const [resendIn, setResendIn] = useState(0);
   const otpRef = useRef<HTMLInputElement>(null);
-  const identifierRef = useRef<HTMLInputElement>(null);
-  const nameRef = useRef<HTMLInputElement>(null);
-  const passwordRef = useRef<HTMLInputElement>(null);
+
+  // Typing clears validation and server errors without re-validating until submit.
+  const { watch: watchSignIn, clearErrors: clearSignInErrors } = signIn.form;
+  useEffect(() => {
+    const subscription = watchSignIn((_values, info) => {
+      if (info.type === "change") clearSignInErrors();
+    });
+    return () => subscription.unsubscribe();
+  }, [watchSignIn, clearSignInErrors]);
+
+  const { watch: watchCreate, clearErrors: clearCreateErrors } = create.form;
+  useEffect(() => {
+    const subscription = watchCreate((_values, info) => {
+      if (info.type === "change") clearCreateErrors();
+    });
+    return () => subscription.unsubscribe();
+  }, [watchCreate, clearCreateErrors]);
 
   // A session change (signed out) returns the person to the forms with the
   // token still held.
   const resetForms = () => {
-    setIdentifier("");
-    setPassword("");
-    setName("");
-    setFieldError(null);
+    signIn.form.reset(inviteSignInDefaults());
+    create.form.reset(inviteCreateDefaults());
+    accept.form.reset({});
     setReadyNotice(false);
     setForceSignIn(false);
-    setPhoneCode("");
     setCodeSent(false);
     setResendIn(0);
   };
@@ -54,18 +84,18 @@ export function useInviteForms() {
   const sendPhoneCode = async (inviteToken: string) => {
     if (sendingCode || resendIn > 0) return;
     setSendingCode(true);
-    setFieldError(null);
+    create.form.clearErrors();
     const result = await requestInvitePhoneCode(inviteToken);
     setSendingCode(false);
     if (!result.ok) {
-      setFieldError({
-        field: "code",
-        key: phoneCodeFailureKey(result.failure),
+      create.form.setError("phoneCode", {
+        type: "server",
+        message: phoneCodeFailureKey(result.failure),
       });
       return;
     }
     setCodeSent(true);
-    setPhoneCode("");
+    create.form.setValue("phoneCode", "");
     setResendIn(PHONE_CODE_RESEND_SECONDS);
   };
 
@@ -75,32 +105,22 @@ export function useInviteForms() {
   }, [codeSent]);
 
   return {
-    identifier,
-    setIdentifier,
-    password,
-    setPassword,
-    name,
-    setName,
+    signIn,
+    create,
+    accept,
     forceSignIn,
     setForceSignIn,
-    fieldError,
-    setFieldError,
     submitting,
     setSubmitting,
     leaving,
     setLeaving,
     readyNotice,
     setReadyNotice,
-    phoneCode,
-    setPhoneCode,
     codeSent,
     sendingCode,
     resendIn,
     sendPhoneCode,
     otpRef,
-    identifierRef,
-    nameRef,
-    passwordRef,
     resetForms,
   };
 }
