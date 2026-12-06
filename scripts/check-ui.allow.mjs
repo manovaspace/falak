@@ -556,9 +556,15 @@ export const KIT_LOOK_OVERRIDE = {
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
   "features/org/settings/RolesPage.tsx": {
-    count: 49,
+    count: 47,
     reason:
       "pre-ADR-078 look classes on kit components (touch-target, border-b, border-border, bg-muted/30, …)",
+    issue: "https://github.com/manovaspace/falak/issues/438",
+  },
+  "features/org/settings/RoleEditor.tsx": {
+    count: 2,
+    reason:
+      "pre-ADR-078 look classes on kit components (touch-target) in the editor footer, moved from RolesPage.tsx",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
   "features/inventory/wizards/AdjustWizard.tsx": {

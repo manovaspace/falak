@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { OpsApiClient, OpsApiError } from "@falak/core/api/client";
-import type { IamPermission } from "@falak/core/api/generated";
+import type { IamPermission, IamRole } from "@falak/core/api/generated";
 import {
   AUDIT_ACTIONS,
   assignmentInput,
@@ -11,7 +11,9 @@ import {
   iamErrorKey,
   permissionModule,
   permissionModuleLabelKey,
+  samePermissions,
   scopeValidationKey,
+  visibleTenantRoles,
 } from "./iam";
 
 function perm(
@@ -498,5 +500,48 @@ describe("iamErrorKey shared refusals", () => {
       ),
       "subscriptionSuspendedError",
     );
+  });
+});
+
+describe("samePermissions", () => {
+  it("ignores order and duplicates", () => {
+    assert.equal(
+      samePermissions(["b.read", "a.read", "a.read"], ["a.read", "b.read"]),
+      true,
+    );
+  });
+
+  it("detects a different permission set of the same size", () => {
+    assert.equal(
+      samePermissions(["a.read", "a.write"], ["a.read", "b.read"]),
+      false,
+    );
+  });
+
+  it("detects a length mismatch after dropping duplicates", () => {
+    assert.equal(samePermissions(["a.read", "b.read"], ["a.read"]), false);
+  });
+
+  it("treats two empty lists as the same", () => {
+    assert.equal(samePermissions([], []), true);
+    assert.equal(samePermissions([], ["a.read"]), false);
+  });
+});
+
+describe("visibleTenantRoles", () => {
+  it("drops only the developer role", () => {
+    const role = (key: string): IamRole => ({
+      key,
+      name: key,
+      system: true,
+      permissions: [],
+    });
+    assert.deepEqual(
+      visibleTenantRoles([role("developer"), role("owner"), role("staff")]).map(
+        (entry) => entry.key,
+      ),
+      ["owner", "staff"],
+    );
+    assert.deepEqual(visibleTenantRoles([]), []);
   });
 });

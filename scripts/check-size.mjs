@@ -32,7 +32,6 @@ export const ALLOW = {
   "features/finance/parties/PartyDetailSheet.tsx": 1036,
   "lib/auth-client.ts": 849,
   "features/inventory/ActivityPage.tsx": 730,
-  "features/org/settings/RolesPage.tsx": 730,
   "features/finance/RecordFinancePaymentSheet.tsx": 682,
   "features/inventory/CatalogPage.tsx": 666,
   "features/finance/expenses/ExpenseDetailView.tsx": 634,
