@@ -3,6 +3,7 @@
 import { Row, RowList } from "@manovaspace/ui";
 import { useMemo } from "react";
 import Icon from "../../components/Icon";
+import { ToneIcon } from "../../components/ToneIcon";
 import { IconButton, PageTitle, ToneBadge } from "../../components/ui";
 import { ItemAvatar } from "../../components/wizards";
 import { type Locale, useI18n } from "../../lib/i18n";
@@ -116,9 +117,9 @@ export function TransactionPage({
         }
       />
       <section className="detail-summary">
-        <span className={`activity-row__icon action-card--${meta.tone}`}>
+        <ToneIcon tone={meta.tone}>
           <Icon name={meta.icon} />
-        </span>
+        </ToneIcon>
         <dl className="detail-summary__facts">
           <div>
             <dt>{t("performedBy")}</dt>

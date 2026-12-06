@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import { useI18n } from "../../lib/i18n";
 import Icon, { type IconName } from "../Icon";
 import ResponsiveSheet from "../Sheet";
+import { ToneIcon } from "../ToneIcon";
 
 export type EntityPickerOption = {
   id: string;
@@ -211,9 +212,9 @@ export function EntityPickerSheet({
                       onPress={() => onSelect?.(option.id)}
                       leading={
                         option.icon ? (
-                          <span className="sheet-option__icon">
+                          <ToneIcon tone="neutral">
                             <Icon name={option.icon} />
-                          </span>
+                          </ToneIcon>
                         ) : undefined
                       }
                     >

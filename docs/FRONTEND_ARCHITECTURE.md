@@ -196,7 +196,7 @@ Known exceptions that are still in the code:
 | --- | --- |
 | `:root:root` and `.dark.dark` specificity hacks, and the 3:1 `--input` contrast set in `globals.css` | wave 1.3 |
 | Aliases `--ink`, `--paper`, `--surface`, `--surface-soft`, `--line`, `--brand`; hex values in `globals.css` | wave 1.4 |
-| Live BEM classes (`activity-row`, `action-card--*`, `sheet-option`, `item-avatar--*`, `page`, `page-title`, `app-content`) | wave 1.5 |
+| Live BEM classes (`activity-row`, `sheet-option`, `item-avatar--*`, `page`, `page-title`, `app-content`) | wave 1.5 |
 | 909 kit look overrides in 76 files (`check-ui.allow.mjs`) | wave 2 |
 | Arbitrary values allowed in `biome.json` (`--page-gutter:0px`, `--ui-row-gutter`, `max-h-[70vh]` and similar) | wave 2.4 |
 
@@ -210,7 +210,7 @@ template literals, with dynamic prefixes), `apps/storybook`, `packages` and the 
 Migrate one family per slice, from the table below, and remove its rules as the kit or Tailwind
 takes over.
 
-The 11 classes below have no reference in the source, but a test reads their text in
+The 8 classes below have no reference in the source, but a test reads their text in
 `globals.css`, so they stay. The allowance is in `UNUSED_ALLOW` in `scripts/css-usage.mjs`.
 Each one goes when its test assertion moves to the kit or to the family migration:
 
@@ -218,7 +218,6 @@ Each one goes when its test assertion moves to the kit or to the family migratio
 | --- | --- |
 | `action-card` | `reduced-motion.test.ts` (`.action-card:hover`) |
 | `action-card__arrow`, `activity-row__arrow` | `ListComponentsLocale.test.ts` (RTL mirror) |
-| `action-card__copy`, `action-card__count-label`, `action-card__count-value` | `action-card.test.ts` (brand card selectors) |
 | `action-grid`, `activity-row`, `entity-card` | `ListComponentsLocale.test.ts` (rule text); `entity-card` also `InventoryPage.test.ts` |
 | `dialog-backdrop` | `reduced-motion.test.ts` (motion block) |
 | `toolbar` | `ui.test.ts` (`.toolbar .search-field` rule) |
@@ -230,7 +229,6 @@ Live families. Reference counts include matches from dynamic class prefixes.
 | `page` | 1 | 234 | app/(ops)/inventory/catalog, app/(ops)/inventory/history/[id], app/(ops)/me +18 | kit, packages/core, packages/versioning, storybook |
 | `dark` | 1 | 148 | app, features/org/branding, lib +1 | kit, storybook |
 | `field` | 2 | 44 | features/finance/expenses, features/inventory, lib | kit, packages/core |
-| `action-card` | 6 | 30 | features/inventory, shell | - |
 | `brand` | 1 | 25 | app, components/auth, components/loading +4 | kit, packages/core, storybook |
 | `dialog` | 1 | 24 | components, shell | kit, packages/versioning, storybook |
 | `touch-target` | 1 | 24 | features/finance/expenses, features/inventory, features/me +3 | - |
@@ -242,7 +240,7 @@ Live families. Reference counts include matches from dynamic class prefixes.
 | `section-block` | 1 | 9 | features/finance/expenses, features/inventory | - |
 | `avatar` | 1 | 8 | features/me | kit |
 | `page-back` | 1 | 8 | features/finance/expenses, features/inventory, features/people | - |
-| `activity-row` | 2 | 7 | components/loading, features/inventory | - |
+| `activity-row` | 1 | 2 | features/inventory | - |
 | `section-heading` | 1 | 7 | features/inventory | - |
 | `field-hint` | 1 | 6 | features/inventory | kit |
 | `detail-cards` | 1 | 5 | features/finance/expenses, features/inventory | - |
@@ -258,7 +256,7 @@ Live families. Reference counts include matches from dynamic class prefixes.
 | `list-dot` | 1 | 3 | features/inventory | - |
 | `row-action` | 1 | 3 | lib | kit |
 | `search-field` | 1 | 3 | components/wizards, features/inventory | - |
-| `sheet-option` | 2 | 3 | components, components/wizards, shell | - |
+| `sheet-option` | 1 | 1 | components | - |
 | `swatch` | 1 | 3 | features/inventory, lib, modules/org | - |
 | `ui-row-list` | 1 | 3 | - | kit |
 | `activity-list` | 1 | 2 | features/inventory | - |

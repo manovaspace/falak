@@ -3,6 +3,7 @@
 import { Row } from "@manovaspace/ui";
 import Link from "next/link";
 import Icon from "../../components/Icon";
+import { ToneIcon } from "../../components/ToneIcon";
 import { useI18n } from "../../lib/i18n";
 import { formatInventoryDate, localized } from "../../lib/inventory-view";
 import { actionMeta, transactionHref } from "../../lib/operations";
@@ -42,9 +43,9 @@ export function ItemMovementRow({
       chevron={Boolean(href)}
       className="cursor-pointer"
       leading={
-        <span className={`activity-row__icon action-card--${meta.tone}`}>
+        <ToneIcon tone={meta.tone}>
           <Icon name={meta.icon} />
-        </span>
+        </ToneIcon>
       }
       trailing={
         <span className="balance-value">
