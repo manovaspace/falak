@@ -154,7 +154,6 @@ unless the change is a visual fix with before and after shots.
 | No hex colours, raw palette classes, arbitrary font sizes or arbitrary pixel values | `check:ui` | Enforced. Look overrides are allowlisted (wave 2) |
 | Inline `style` only for computed widths | `check:ui` (`inline-style`) | Enforced |
 | Raw `button`, `input`, `select`, `table`, `textarea` elements | `check:ui` (`raw-element`) | Enforced with issue links |
-| Components do not import the `@falak/core` API client directly | not yet | Target for wave 3. 28 component files import `@falak/core` today, mostly for domain helpers and types |
 | `shared/` does not import `components/` or `modules/` | `check:arch` (`shared-no-components`) | Enforced. 0 exceptions |
 | Every query key starts with a root from `shared/query-keys.ts`; no key is a string literal | `shared/query-keys.test.ts` | Enforced. 0 exceptions |
 | A feature's `model/` files, `api/*.fetchers.ts` and `api/keys.ts` do not import React, TanStack Query or the kit | `check:arch` (`feature-model-pure`) | Enforced. 0 exceptions |
@@ -162,6 +161,8 @@ unless the change is a visual fix with before and after shots.
 | Only `app/` routes and the shell import `shell/` | `check:arch` (`shell-only-from-app`) | Enforced. 0 exceptions |
 | `lib/`, `shared/` and `modules/` do not import `features/` | `check:arch` (`lower-layers-no-features`) | Enforced. 0 exceptions |
 | `components/`, `shell/` and other features import a feature only through `features/<name>/index.ts`; `app/` routes may render a feature screen directly | `check:arch` (`feature-public-api`) | Enforced. 0 exceptions |
+| No web file imports the generated global client (`@falak/core/api/generated/client`, including `client.gen` and `client/...`), tests included. Type-only imports from `@falak/core/api/generated` stay allowed | `check:arch` (`no-generated-global-client`) | Enforced. 0 exceptions |
+| Non-test files outside `shared/` do not import the core API client (`@falak/core/api/client`); they use `opsApi` from `shared/api.ts` and feature hooks. Error helpers (`apiErrorCode`, `OpsApiError`) and domain helpers from the `@falak/core` root stay allowed. Tests may build a client over a fake request | `check:arch` (`api-client-from-shared`) | Enforced. 0 exceptions |
 
 All allowlists are shrink-only. A file may keep its exact current count. More than that fails.
 Fewer than that fails as stale until the entry is lowered or removed, so each pull request that
