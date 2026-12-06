@@ -29,6 +29,7 @@ import {
   InviteMemberDialog,
   type InvitePrefill,
 } from "../../features/org/members/InviteMemberDialog";
+import { useSavedNotice } from "../../features/people/saved-notice";
 import { useAuthState, usePermissions } from "../../lib/auth";
 import { useMemberScan, useSelfMember } from "../../lib/data/members";
 import {
@@ -71,7 +72,6 @@ import Icon from "../Icon";
 import { InlineLoadError } from "../InlineLoadError";
 import { MIN_SKELETON_MS } from "../loading/min-skeleton";
 import { OptionalWheelDatePicker } from "../OptionalWheelDatePicker";
-import { useSavedNotice } from "../people/saved-notice";
 import ResponsiveSheet from "../Sheet";
 import { IconButton } from "../ui";
 import { EntityPickerSheet } from "../wizards/EntityPicker";

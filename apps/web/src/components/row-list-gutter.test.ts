@@ -43,7 +43,7 @@ const ENTITY_BROWSER_LISTS = [
   "features/org/members/MembersPage.tsx",
   "features/org/settings/AuditPage.tsx",
   "features/org/settings/RolesPage.tsx",
-  "app/(ops)/people/staff/page.tsx",
+  "features/people/StaffPage.tsx",
 ] as const;
 
 /**

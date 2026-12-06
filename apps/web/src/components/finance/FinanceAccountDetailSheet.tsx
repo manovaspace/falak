@@ -4,6 +4,7 @@ import { OpsApiError } from "@falak/core";
 import { Skeleton, Stat } from "@manovaspace/ui";
 import { useMinimumVisible } from "@manovaspace/ui/loading";
 import { useEffect, useState } from "react";
+import { useSavedNotice } from "../../features/people/saved-notice";
 import { usePermissions } from "../../lib/auth";
 import type { SiteOption } from "../../lib/data/iam";
 import {
@@ -22,7 +23,6 @@ import { formatDateTime } from "../../shared/format-date";
 import Icon from "../Icon";
 import { InlineLoadError } from "../InlineLoadError";
 import { MIN_SKELETON_MS } from "../loading/min-skeleton";
-import { useSavedNotice } from "../people/saved-notice";
 import ResponsiveSheet from "../Sheet";
 import { IconButton } from "../ui";
 import { PartyFormFooter } from "../wizards/ExpensePartyForms";

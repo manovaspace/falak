@@ -5,7 +5,7 @@ import OrgPartiesRoute from "@falak/web/app/(ops)/org/parties/page";
 import OrgPlanRoute from "@falak/web/app/(ops)/org/plan/page";
 import SettingsRolesRoute from "@falak/web/app/(ops)/org/roles/page";
 import PeopleLayout from "@falak/web/app/(ops)/people/layout";
-import PeoplePage from "@falak/web/app/(ops)/people/staff/page";
+import { StaffPage } from "@falak/web/features/people/StaffPage";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 
 const meta: Meta = {
@@ -23,7 +23,7 @@ export const PeopleStaff: StoryObj = {
   render: () => (
     <OpsLayout>
       <PeopleLayout>
-        <PeoplePage />
+        <StaffPage />
       </PeopleLayout>
     </OpsLayout>
   ),
