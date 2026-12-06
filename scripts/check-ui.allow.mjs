@@ -241,10 +241,10 @@ export const KIT_LOOK_OVERRIDE = {
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
   "shell/AppDrawer.tsx": {
-    count: 13,
+    count: 3,
     reason:
-      "pre-ADR-078 look classes on kit components (h-auto, min-h-11, rounded-lg, px-1.5, …)",
-    issue: "https://github.com/manovaspace/falak/issues/438",
+      "logout outline Button destructive tone (text-destructive hover:bg-destructive/10 hover:text-destructive; no outline-destructive variant)",
+    issue: "https://github.com/manovaspace/falak/issues/1035",
   },
   "shell/AppShell.tsx": {
     count: 8,
