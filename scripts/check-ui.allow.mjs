@@ -672,10 +672,10 @@ export const KIT_LOOK_OVERRIDE = {
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
   "features/org/settings/RolesPage.tsx": {
-    count: 47,
+    count: 4,
     reason:
-      "pre-ADR-078 look classes on kit components (touch-target, border-b, border-border, bg-muted/30, …)",
-    issue: "https://github.com/manovaspace/falak/issues/438",
+      "header TableRow bg-muted/30 (no kit header-row variant, design-system#136); mobile edit/delete Button px-2.5 and text-destructive (no compact touch size or outline-destructive variant)",
+    issue: "https://github.com/manovaspace/design-system/issues/136",
   },
   "features/org/settings/RoleEditor.tsx": {
     count: 2,
