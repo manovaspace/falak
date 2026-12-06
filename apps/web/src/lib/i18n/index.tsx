@@ -7,7 +7,7 @@ import {
   useState,
 } from "react";
 import { toPersianNumerals } from "../../shared/numerals";
-import { messages } from "./messages";
+import { type MessageKey, messages } from "./messages";
 
 export type Locale = "fa" | "en";
 
