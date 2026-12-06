@@ -14,3 +14,5 @@ export const DEMO_ROLE_KEYS = new Map<string, MessageKey>([
 ]);
 
 export const ERROR_ID = "login-error";
+export const IDENTIFIER_ID = "login-identifier";
+export const PASSWORD_ID = "login-password";
