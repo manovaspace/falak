@@ -2,7 +2,9 @@
 
 import { apiErrorCode } from "@falak/core";
 import { Alert, AlertDescription, Button, Skeleton } from "@manovaspace/ui";
-import { type FormEvent, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useWatch } from "react-hook-form";
+import { useFormRootMessage } from "../../../components/forms";
 import { useLoadingLabel } from "../../../components/loading/LoadingSpinner";
 import {
   type ExpenseEditForm,
@@ -11,10 +13,12 @@ import {
   entryEditHasChanges,
   entryUpdateBody,
 } from "../../../lib/expense-edit";
-import { useI18n } from "../../../lib/i18n";
+import { type MessageKey, useI18n } from "../../../lib/i18n";
 import type { Expense } from "../../../lib/store";
 import { apiErrorMessageKey } from "../../../shared/errors";
+import { useZodForm } from "../../../shared/forms";
 import { useUpdateEntry } from "../api/entries";
+import { expenseEditFormSchema } from "../model/expense-edit-form";
 import { type EditPicker, ExpenseEditFields } from "./ExpenseEditFields";
 import { useExpenseEditOptions } from "./use-expense-edit-options";
 
@@ -38,20 +42,26 @@ export function ExpenseEditView({
   const { t } = useI18n();
   const update = useUpdateEntry();
   const options = useExpenseEditOptions(expense);
-  const [form, setForm] = useState<ExpenseEditForm>(() =>
-    entryEditFormFrom(expense),
+  const schema = useMemo(
+    () => expenseEditFormSchema(expense, options.selectedCategory),
+    [expense, options.selectedCategory],
   );
+  const { form: rhf, submit } = useZodForm(schema, {
+    defaultValues: entryEditFormFrom(expense),
+    reValidateMode: "onSubmit",
+  });
+  const form = useWatch({ control: rhf.control }) as ExpenseEditForm;
   const [picker, setPicker] = useState<EditPicker | null>(null);
   const [conflict, setConflict] = useState(false);
-  const [failure, setFailure] = useState<string | null>(null);
+  const failure = useFormRootMessage(rhf.control);
   // Set by a 409; the next expense from the refetch replaces the form values.
   const reloadOnNextExpense = useRef(false);
 
   useEffect(() => {
     if (!reloadOnNextExpense.current) return;
     reloadOnNextExpense.current = false;
-    setForm(entryEditFormFrom(expense));
-  }, [expense]);
+    rhf.reset(entryEditFormFrom(expense));
+  }, [expense, rhf]);
 
   const errors = useMemo(
     () => entryEditErrors(expense, form, options.selectedCategory),
@@ -64,19 +74,18 @@ export function ExpenseEditView({
     key: K,
     value: ExpenseEditForm[K],
   ) {
-    setForm((current) => ({ ...current, [key]: value }));
-    setFailure(null);
+    rhf.setValue(key, value as never);
+    rhf.clearErrors("root");
   }
 
-  async function save(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  const save = submit(async (fields) => {
     if (!changed || hasErrors || update.isPending) return;
     setConflict(false);
-    setFailure(null);
+    rhf.clearErrors("root");
     try {
       await update.mutateAsync({
         id: expense.id,
-        body: entryUpdateBody(expense, form, options.selectedCategory),
+        body: entryUpdateBody(expense, fields, options.selectedCategory),
       });
       onSaved(t("expenseSavedNotice"));
     } catch (error) {
@@ -85,16 +94,22 @@ export function ExpenseEditView({
         setConflict(true);
         return;
       }
-      setFailure(t(apiErrorMessageKey(error)));
+      rhf.setError("root", {
+        type: "server",
+        message: apiErrorMessageKey(error),
+      });
     }
-  }
+  });
 
   return (
     <>
       <form
         id="expense-edit-form"
         noValidate
-        onSubmit={save}
+        onSubmit={(event) => {
+          event.preventDefault();
+          void save(event);
+        }}
         className="flex-1 overflow-y-auto overscroll-contain p-4 space-y-4"
       >
         {conflict && (
@@ -104,7 +119,7 @@ export function ExpenseEditView({
         )}
         {failure && (
           <Alert variant="destructive" role="alert">
-            <AlertDescription>{failure}</AlertDescription>
+            <AlertDescription>{t(failure as MessageKey)}</AlertDescription>
           </Alert>
         )}
         <ExpenseEditFields
