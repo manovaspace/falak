@@ -655,10 +655,9 @@ export const KIT_LOOK_OVERRIDE = {
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
   "features/org/settings/AuditPage.tsx": {
-    count: 42,
-    reason:
-      "pre-ADR-078 look classes on kit components (border-b, border-border, bg-surface-sunken/40, px-4, …)",
-    issue: "https://github.com/manovaspace/falak/issues/438",
+    count: 1,
+    reason: "header TableRow bg-surface-sunken/40 (no kit header-row variant)",
+    issue: "https://github.com/manovaspace/design-system/issues/136",
   },
   "features/org/settings/ModulesSection.tsx": {
     count: 3,

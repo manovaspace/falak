@@ -145,20 +145,22 @@ export function AuditPage() {
     loadMore: t("paginationLoadMore"),
   };
 
+  const headLabelClass =
+    "block px-2 text-xs font-semibold text-muted-foreground";
   const tableHeader = (
     <TableHeader>
-      <TableRow className="border-b border-border bg-surface-sunken/40">
-        <TableHead className="w-40 px-4 py-3 text-xs font-semibold text-muted-foreground">
-          {t("iamAuditWhen")}
+      <TableRow className="bg-surface-sunken/40">
+        <TableHead className="w-40">
+          <span className={headLabelClass}>{t("iamAuditWhen")}</span>
         </TableHead>
-        <TableHead className="w-36 px-4 py-3 text-xs font-semibold text-muted-foreground">
-          {t("iamAuditAction")}
+        <TableHead className="w-36">
+          <span className={headLabelClass}>{t("iamAuditAction")}</span>
         </TableHead>
-        <TableHead className="px-4 py-3 text-xs font-semibold text-muted-foreground">
-          {t("iamAuditActor")}
+        <TableHead>
+          <span className={headLabelClass}>{t("iamAuditActor")}</span>
         </TableHead>
-        <TableHead className="px-4 py-3 text-xs font-semibold text-muted-foreground">
-          {t("iamAuditTarget")}
+        <TableHead>
+          <span className={headLabelClass}>{t("iamAuditTarget")}</span>
         </TableHead>
       </TableRow>
     </TableHeader>
@@ -279,30 +281,35 @@ export function AuditPage() {
             }
           >
             {rows.map((entry) => (
-              <TableRow
-                key={entry.id}
-                className="border-b border-border last:border-b-0"
-              >
-                <TableCell className="whitespace-nowrap px-4 py-3 text-xs tabular-nums text-muted-foreground">
-                  {localizeDigits(formatMoment(entry.created_at, locale))}
+              <TableRow key={entry.id}>
+                <TableCell>
+                  <div className="px-2 py-1 text-xs tabular-nums text-muted-foreground">
+                    {localizeDigits(formatMoment(entry.created_at, locale))}
+                  </div>
                 </TableCell>
-                <TableCell className="px-4 py-3">
-                  <AuditSummary entry={entry} />
+                <TableCell>
+                  <div className="px-2 py-1">
+                    <AuditSummary entry={entry} />
+                  </div>
                 </TableCell>
-                <TableCell className="max-w-56 px-4 py-3 text-xs text-foreground">
-                  <span dir="auto" className="block truncate">
-                    {subjectName(entry.actor_subject)}
-                  </span>
+                <TableCell className="max-w-56">
+                  <div className="px-2 py-1 text-xs text-foreground">
+                    <span dir="auto" className="block truncate">
+                      {subjectName(entry.actor_subject)}
+                    </span>
+                  </div>
                 </TableCell>
-                <TableCell className="max-w-56 px-4 py-3 text-xs text-muted-foreground">
-                  <span dir="ltr" className="block truncate">
-                    {entry.target_type}:{" "}
-                    {entry.target_type === "subject" ? (
-                      <span dir="auto">{subjectName(entry.target_id)}</span>
-                    ) : (
-                      <span title={entry.target_id}>{entry.target_id}</span>
-                    )}
-                  </span>
+                <TableCell className="max-w-56">
+                  <div className="px-2 py-1 text-xs text-muted-foreground">
+                    <span dir="ltr" className="block truncate">
+                      {entry.target_type}:{" "}
+                      {entry.target_type === "subject" ? (
+                        <span dir="auto">{subjectName(entry.target_id)}</span>
+                      ) : (
+                        <span title={entry.target_id}>{entry.target_id}</span>
+                      )}
+                    </span>
+                  </div>
                 </TableCell>
               </TableRow>
             ))}
