@@ -16,18 +16,8 @@ import {
   type FieldValues,
   useFormState,
 } from "react-hook-form";
-import { type MessageKey, messages, useI18n } from "../../lib/i18n";
 import { PasswordField } from "../auth/PasswordField";
-
-function isMessageKey(value: string): value is MessageKey {
-  return Object.hasOwn(messages.en, value);
-}
-
-/** Localized text for a form message. A MessageKey goes through t; other text is shown as it is. */
-function useMessageText() {
-  const { t } = useI18n();
-  return (message: string) => (isMessageKey(message) ? t(message) : message);
-}
+import { useMessageText } from "./use-message-text";
 
 /** The form-level message (the `root` error), or undefined when there is none. */
 export function useFormRootMessage<TValues extends FieldValues>(
