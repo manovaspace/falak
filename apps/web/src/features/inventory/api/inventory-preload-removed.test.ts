@@ -6,6 +6,9 @@ import { describe, it } from "node:test";
 const SRC_ROOT = path.resolve(__dirname, "../../..");
 const SELF = "inventory-preload-removed.test.ts";
 
+// Structure guard kept as a single source check: no check:arch, check:ui, or
+// typecheck rule prevents re-introducing these deleted whole-collection preload
+// symbols and store reads across apps/web/src.
 // Symbols and reads that belonged to the removed whole-collection preload.
 const BANNED_TOKENS = [
   "collectPages",
