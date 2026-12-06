@@ -9,7 +9,16 @@ function read(relPath: string) {
 
 describe("ExpenseDetailDialog redesign", () => {
   const dialog = read("./ExpenseDetailDialog.tsx");
-  const view = read("./ExpenseDetailView.tsx");
+  // The detail view's markup lives in its own parts; read them as one source.
+  const view = [
+    "./ExpenseDetailView.tsx",
+    "./ExpenseDetailAttachment.tsx",
+    "./ExpenseDetailSummary.tsx",
+    "./ExpenseDetailMeta.tsx",
+    "./ExpenseVoidDialog.tsx",
+  ]
+    .map((file) => read(file))
+    .join("\n");
 
   it("renders one full-variant ResponsiveSheet instead of the old dialog shell", () => {
     assert.ok(

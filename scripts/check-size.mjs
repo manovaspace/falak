@@ -28,15 +28,10 @@ export const EXEMPT = new Set([
 // Allowances for files over MAX_LINES: the exact current line count.
 export const ALLOW = {
   "lib/auth-client.ts": 849,
-  "features/finance/expenses/ExpenseDetailView.tsx": 634,
   "components/LoginPage.tsx": 484,
   "lib/members.ts": 438,
-  "features/inventory/ActivityFilters.tsx": 433,
-  "features/finance/expenses/EntryWizardSections.tsx": 436,
-  "features/finance/expenses/PaymentSheet.tsx": 428,
   "lib/expense-edit.ts": 428,
   "features/finance/MoneyAccountForm.tsx": 420,
-  "features/finance/expenses/EntryAttachmentsSection.tsx": 416,
 };
 
 function walk(dir, out = []) {

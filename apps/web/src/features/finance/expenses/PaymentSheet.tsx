@@ -2,16 +2,9 @@
 
 import { apiErrorCode } from "@falak/core";
 import type { ClosedPaymentMethod } from "@falak/core/api/generated";
-import {
-  AmountInput,
-  Button,
-  Field,
-  FieldMessage,
-  Input,
-} from "@manovaspace/ui";
+import { Button, Field } from "@manovaspace/ui";
 import {
   PickerTrigger,
-  Textarea,
   WheelDateTimePicker,
 } from "@manovaspace/ui/experimental";
 import {
@@ -27,9 +20,7 @@ import { LoadingSpinner } from "../../../components/loading/LoadingSpinner";
 import { PriceValue } from "../../../components/PriceValue";
 import ResponsiveSheet from "../../../components/Sheet";
 import { EntityPickerSheet } from "../../../components/wizards/EntityPicker";
-import { paymentMethodLabelKeys } from "../../../lib/expense-payments";
 import { useI18n } from "../../../lib/i18n";
-import { CLOSED_PAYMENT_METHODS } from "../../../lib/payment-rules";
 import type { Expense } from "../../../lib/store";
 import {
   canClose,
@@ -41,10 +32,10 @@ import {
 import { apiErrorKind } from "../../../shared/errors";
 import { useMoneyAccounts } from "../api/money-accounts";
 import type { PaymentInput } from "../model/entry-input";
+import { PaymentAmountField } from "./PaymentAmountField";
+import { PaymentMethodFields } from "./PaymentMethodFields";
 
 const IDLE_PHASE: SubmitPhase = { kind: "idle" };
-
-const PLUS_ONE_MILLION = 1_000_000;
 
 const paymentErrorKeys = {
   conflict: "paymentConflict",
@@ -67,7 +58,7 @@ export function PaymentSheet({
   onOpenChange,
   onSubmit,
 }: PaymentSheetProps) {
-  const { locale, t, localizeDigits } = useI18n();
+  const { locale, t } = useI18n();
   const moneyAccountsQuery = useMoneyAccounts({
     includeInactive: false,
     enabled: open,
@@ -151,16 +142,6 @@ export function PaymentSheet({
     Boolean(paidAt) &&
     (!requiresMoneyAccount || Boolean(moneyAccountId)) &&
     expense.remaining > 0;
-  // The messages below the amount describe the field while they are shown.
-  const amountErrorId = "payment-amount-error";
-  const amountRequiredId = "payment-amount-required";
-  const amountDescribedBy =
-    [
-      exceeds ? amountErrorId : null,
-      touched && empty && !exceeds ? amountRequiredId : null,
-    ]
-      .filter(Boolean)
-      .join(" ") || undefined;
 
   function applyAmount(next: number) {
     const bounded = Math.min(expense.remaining, Math.max(0, Math.round(next)));
@@ -251,72 +232,19 @@ export function PaymentSheet({
       }
     >
       <div className="flex flex-col gap-4">
-        <div className="flex flex-col gap-1.5">
-          <Field label={t("paymentAmount")} htmlFor="payment-amount" required>
-            <AmountInput
-              id="payment-amount"
-              mode="digits"
-              value={amount}
-              onValueChange={(next) => {
-                setAmount(next);
-                setTouched(true);
-                send({ type: "edited" });
-              }}
-              unit={t("toman")}
-              locale={locale === "fa" ? "fa-IR" : "en-US"}
-              words={false}
-              size="touch"
-              placeholder={localizeDigits("0")}
-              aria-required="true"
-              aria-invalid={exceeds || undefined}
-              aria-describedby={amountDescribedBy}
-            />
-          </Field>
-          <div className="flex flex-wrap items-center gap-1.5">
-            <Button
-              type="button"
-              variant="secondary"
-              size="touch"
-              onClick={() => applyAmount(expense.remaining)}
-            >
-              {t("paymentChipFull")}
-            </Button>
-            <Button
-              type="button"
-              variant="secondary"
-              size="touch"
-              onClick={() => applyAmount(expense.remaining / 2)}
-            >
-              {t("paymentChipHalf")}
-            </Button>
-            <Button
-              type="button"
-              variant="secondary"
-              size="touch"
-              onClick={() => applyAmount(value + PLUS_ONE_MILLION)}
-            >
-              {t("paymentChipPlusMillion")}
-            </Button>
-          </div>
-          <p className="m-0 flex items-center justify-between gap-2 text-xs text-muted-foreground">
-            <span>{t("paymentRemainingHint")}</span>
-            <span className="font-semibold tabular-nums text-foreground">
-              <PriceValue amount={expense.remaining} locale={locale} />{" "}
-              {t("toman")}
-            </span>
-          </p>
-          {exceeds && (
-            <FieldMessage variant="error" id={amountErrorId}>
-              {t("paymentExceedsRemaining")}
-            </FieldMessage>
-          )}
-          {touched && empty && !exceeds && (
-            <FieldMessage variant="warning" id={amountRequiredId}>
-              {t("paymentAmountRequired")}
-            </FieldMessage>
-          )}
-          {error && <FieldMessage variant="error">{error}</FieldMessage>}
-        </div>
+        <PaymentAmountField
+          expense={expense}
+          amount={amount}
+          setAmount={setAmount}
+          value={value}
+          exceeds={exceeds}
+          empty={empty}
+          touched={touched}
+          setTouched={setTouched}
+          error={error}
+          send={send}
+          applyAmount={applyAmount}
+        />
 
         <Field
           label={t("expenseAccount")}
@@ -352,46 +280,14 @@ export function PaymentSheet({
           />
         </Field>
 
-        <fieldset className="flex flex-col gap-1.5 border-0 p-0 m-0">
-          <legend className="mb-1.5 p-0 text-xs font-semibold text-foreground">
-            {t("paymentMethod")}
-          </legend>
-          <div className="flex flex-wrap items-center gap-1.5">
-            {CLOSED_PAYMENT_METHODS.map((option) => (
-              <Button
-                key={option}
-                type="button"
-                variant={method === option ? "default" : "secondary"}
-                size="touch"
-                aria-pressed={method === option}
-                onClick={() => setMethod(option)}
-              >
-                {t(paymentMethodLabelKeys[option])}
-              </Button>
-            ))}
-          </div>
-        </fieldset>
-
-        <Field label={t("paymentReference")} htmlFor="payment-reference">
-          <Input
-            id="payment-reference"
-            type="text"
-            size="touch"
-            value={reference}
-            onChange={(event) => setReference(event.target.value)}
-            placeholder={t("paymentReferencePlaceholder")}
-          />
-        </Field>
-
-        <Field label={t("paymentNote")} htmlFor="payment-note">
-          <Textarea
-            id="payment-note"
-            rows={2}
-            value={note}
-            onChange={(event) => setNote(event.target.value)}
-            placeholder={t("paymentNotePlaceholder")}
-          />
-        </Field>
+        <PaymentMethodFields
+          method={method}
+          setMethod={setMethod}
+          reference={reference}
+          setReference={setReference}
+          note={note}
+          setNote={setNote}
+        />
       </div>
       <EntityPickerSheet
         open={accountPickerOpen}

@@ -1,0 +1,111 @@
+"use client";
+
+import { cn } from "@manovaspace/ui";
+import { PriceValue } from "../../../components/PriceValue";
+import { useI18n } from "../../../lib/i18n";
+import type { Expense } from "../../../lib/store";
+import { ExpensePaymentProgress } from "./ExpensePaymentProgress";
+
+export type ExpenseDetailSummaryProps = {
+  expense: Expense;
+  isTransfer: boolean;
+  accountText: string | undefined;
+  toAccountText: string | undefined;
+};
+
+/** Financial summary of the detail view: transfer accounts, or total, paid and remaining. */
+export function ExpenseDetailSummary({
+  expense,
+  isTransfer,
+  accountText,
+  toAccountText,
+}: ExpenseDetailSummaryProps) {
+  const { locale, t } = useI18n();
+  return (
+    <>
+      {isTransfer ? (
+        <div className="space-y-3 p-3.5 rounded-xl bg-muted/30 border border-border">
+          <div className="flex items-baseline justify-between gap-2">
+            <span className="text-xs font-medium text-muted-foreground">
+              {t("amount")}
+            </span>
+            <span className="text-base font-bold text-foreground tabular-nums">
+              <PriceValue amount={expense.amount} locale={locale} />{" "}
+              <span className="text-xs font-normal text-muted-foreground">
+                {t("toman")}
+              </span>
+            </span>
+          </div>
+          <div className="grid grid-cols-2 gap-2 pt-2 border-t border-border/50 text-xs">
+            <div>
+              <span className="text-xs text-muted-foreground block">
+                {t("entryFromAccount")}
+              </span>
+              <span className="text-sm font-semibold text-foreground block truncate">
+                {accountText || "—"}
+              </span>
+            </div>
+            <div>
+              <span className="text-xs text-muted-foreground block">
+                {t("entryToAccount")}
+              </span>
+              <span className="text-sm font-semibold text-foreground block truncate">
+                {toAccountText || "—"}
+              </span>
+            </div>
+          </div>
+        </div>
+      ) : (
+        <div className="space-y-3 p-3.5 rounded-xl bg-muted/30 border border-border">
+          <div className="flex items-baseline justify-between gap-2">
+            <span className="text-xs font-medium text-muted-foreground">
+              {t("expenseTotal")}
+            </span>
+            <span className="text-base font-bold text-foreground tabular-nums">
+              <PriceValue amount={expense.amount} locale={locale} />{" "}
+              <span className="text-xs font-normal text-muted-foreground">
+                {t("toman")}
+              </span>
+            </span>
+          </div>
+          <div className="grid grid-cols-2 gap-2 pt-2 border-t border-border/50 text-xs">
+            <div>
+              <span className="text-xs text-muted-foreground block">
+                {t("paidAmount")}
+              </span>
+              <span className="text-sm font-bold text-success-ink tabular-nums">
+                <PriceValue amount={expense.paid} locale={locale} />{" "}
+                <span className="text-xs font-normal text-muted-foreground">
+                  {t("toman")}
+                </span>
+              </span>
+            </div>
+            <div>
+              <span className="text-xs text-muted-foreground block">
+                {t("remainingAmount")}
+              </span>
+              <span
+                className={cn(
+                  "text-sm font-bold tabular-nums",
+                  expense.remaining > 0 ? "text-primary" : "text-success-ink",
+                )}
+              >
+                <PriceValue amount={expense.remaining} locale={locale} />{" "}
+                <span className="text-xs font-normal text-muted-foreground">
+                  {t("toman")}
+                </span>
+              </span>
+            </div>
+          </div>
+          <ExpensePaymentProgress
+            paid={expense.paid}
+            total={expense.amount}
+            locale={locale}
+            variant="compact"
+            hint={false}
+          />
+        </div>
+      )}
+    </>
+  );
+}

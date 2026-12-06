@@ -36,6 +36,8 @@ const SMOKE_FILES = [
   "features/inventory/activity/ActivityRow.tsx",
   "features/inventory/activity/use-activity-page.ts",
   "features/inventory/ActivityFilters.tsx",
+  "features/inventory/ActivityOptionPager.tsx",
+  "features/inventory/model/date-range-label.ts",
   "features/inventory/wizards/MovementWizard.tsx",
   "features/inventory/wizards/ItemPicker.tsx",
   "components/wizards/StepContent.tsx",

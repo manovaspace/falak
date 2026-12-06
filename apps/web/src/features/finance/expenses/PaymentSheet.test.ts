@@ -3,11 +3,18 @@ import fs from "node:fs";
 import path from "node:path";
 import { describe, it } from "node:test";
 
+// The sheet's markup is split across its parts; read them as one source.
+const readSheetSource = () =>
+  [
+    "./PaymentSheet.tsx",
+    "./PaymentAmountField.tsx",
+    "./PaymentMethodFields.tsx",
+  ]
+    .map((file) => fs.readFileSync(path.resolve(__dirname, file), "utf-8"))
+    .join("\n");
+
 describe("PaymentSheet refusal copy", () => {
-  const source = fs.readFileSync(
-    path.resolve(__dirname, "./PaymentSheet.tsx"),
-    "utf-8",
-  );
+  const source = readSheetSource();
 
   it("picks the exceeds-remaining copy by the payment_exceeds_remaining code", () => {
     assert.ok(
@@ -30,10 +37,7 @@ describe("PaymentSheet refusal copy", () => {
 });
 
 describe("PaymentSheet controls", () => {
-  const source = fs.readFileSync(
-    path.resolve(__dirname, "./PaymentSheet.tsx"),
-    "utf-8",
-  );
+  const source = readSheetSource();
 
   it("uses the kit WheelDateTimePicker instead of a native date input or noon UTC", () => {
     assert.equal(
