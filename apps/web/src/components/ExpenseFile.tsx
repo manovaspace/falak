@@ -21,7 +21,7 @@ export function ExpenseFile({
   const isImage = expense.mediaType?.startsWith("image/") ?? false;
   const { url, loading } = useExpenseFile(expense.id, isImage);
   if (isImage && loading) {
-    return <Skeleton className="falak-skeleton size-full rounded-none" />;
+    return <Skeleton className="size-full rounded-none" />;
   }
   if (isImage && url) {
     const image = (

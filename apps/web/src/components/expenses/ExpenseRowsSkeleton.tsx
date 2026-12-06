@@ -22,13 +22,13 @@ export function ExpenseRowsSkeleton({ rows = 6 }: { rows?: number }) {
             className="[--ui-row-gutter:0.5rem]"
           >
             <div className="flex w-full min-w-0 flex-col gap-1 py-3">
-              <Skeleton className="falak-skeleton h-3.5 w-3/5 rounded" />
+              <Skeleton className="h-3.5 w-3/5 rounded" />
               <div className="flex min-w-0 items-center gap-2">
-                <Skeleton className="falak-skeleton h-5 w-14 rounded-md" />
-                <Skeleton className="falak-skeleton h-3 w-20 rounded" />
+                <Skeleton className="h-5 w-14 rounded-md" />
+                <Skeleton className="h-3 w-20 rounded" />
               </div>
               <div className="flex items-center justify-end">
-                <Skeleton className="falak-skeleton h-4 w-24 rounded" />
+                <Skeleton className="h-4 w-24 rounded" />
               </div>
             </div>
           </Row>

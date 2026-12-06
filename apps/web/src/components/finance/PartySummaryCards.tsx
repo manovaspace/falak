@@ -39,7 +39,7 @@ export function PartySummaryCards({
         data-testid="party-summary-skeleton"
       >
         {[0, 1].map((card) => (
-          <Skeleton key={card} className="falak-skeleton h-24 rounded-xl" />
+          <Skeleton key={card} className="h-24 rounded-xl" />
         ))}
       </div>
     );

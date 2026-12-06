@@ -74,16 +74,21 @@ export function classify(violations) {
 }
 
 function main() {
-  const out = execFileSync(
-    process.execPath,
-    [
-      path.join(ROOT, "scripts/check-ui.mjs"),
-      "--json",
-      "--rule",
-      "kit-look-override",
-    ],
-    { cwd: ROOT, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 },
-  );
+  // check-ui exits 1 when an allowance is stale; its JSON is still on stdout.
+  const args = [
+    path.join(ROOT, "scripts/check-ui.mjs"),
+    "--json",
+    "--rule",
+    "kit-look-override",
+  ];
+  const options = { cwd: ROOT, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 };
+  let out;
+  try {
+    out = execFileSync(process.execPath, args, options);
+  } catch (error) {
+    if (typeof error.stdout !== "string" || error.stdout === "") throw error;
+    out = error.stdout;
+  }
   const result = classify(JSON.parse(out));
   if (process.argv.includes("--json")) {
     console.log(JSON.stringify(result, null, 2));
