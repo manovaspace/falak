@@ -11,6 +11,7 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import { opsApi } from "../../shared/api";
+import { queryRoots } from "../../shared/query-keys";
 import type { PartyStatusFilter } from "../party-status";
 
 export type { MoneyAccountKind };
@@ -286,10 +287,10 @@ export function moneyAccountPatch(
 }
 
 export const moneyAccountKeys = {
-  all: ["money-accounts"] as const,
+  all: queryRoots.moneyAccounts,
   list: (q: string, includeInactive: boolean) =>
-    ["money-accounts", "list", q, includeInactive] as const,
-  detail: (id: string) => ["money-accounts", "detail", id] as const,
+    [...queryRoots.moneyAccounts, "list", q, includeInactive] as const,
+  detail: (id: string) => [...queryRoots.moneyAccounts, "detail", id] as const,
 };
 
 /** Money accounts list; always passes `q` to the server and fetches inactive rows when requested. */
@@ -361,7 +362,7 @@ export function useCreateMoneyAccount() {
           old && [created, ...old.filter((row) => row.id !== created.id)],
       );
       void client.invalidateQueries({ queryKey: moneyAccountKeys.all });
-      void client.invalidateQueries({ queryKey: ["finance-accounts"] });
+      void client.invalidateQueries({ queryKey: queryRoots.financeAccounts });
     },
   });
 }
@@ -404,7 +405,7 @@ export function useUpdateMoneyAccount() {
     },
     onSuccess: () => {
       void client.invalidateQueries({ queryKey: moneyAccountKeys.all });
-      void client.invalidateQueries({ queryKey: ["finance-accounts"] });
+      void client.invalidateQueries({ queryKey: queryRoots.financeAccounts });
     },
   });
 }

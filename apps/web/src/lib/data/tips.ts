@@ -3,9 +3,10 @@
 import type { TipPayoutInput } from "@falak/core/api/generated";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { opsApi } from "../../shared/api";
+import { queryRoots } from "../../shared/query-keys";
 
 export const tipBalancesQueryKey = (siteId: string) =>
-  ["sales", "tips", "balances", siteId] as const;
+  [...queryRoots.sales, "tips", "balances", siteId] as const;
 
 /** Tip balances of one site (`sales.day_close.read` in that site). Amounts are minor units. */
 export function useTipBalances(siteId: string, enabled = true) {

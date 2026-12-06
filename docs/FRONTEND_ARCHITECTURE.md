@@ -78,7 +78,9 @@ route page ─▶ component ─▶ hook in lib/data ─▶ opsApi (shared/api.ts
    (useInventoryStore); lib/store.ts holds only the shared domain types
 ```
 
-- Reads are TanStack Query queries. Query keys live next to their fetchers in `lib/data`.
+- Reads are TanStack Query queries. Every key starts with a root from `shared/query-keys.ts`
+  (`queryRoots`); each data area builds its key factory on its root. A write that must refresh
+  another feature's data invalidates that feature's root, never a deeper key.
 - Writes post to the API and invalidate the matching query keys when they succeed.
   There is no optimistic local copy and no fallback in the browser. A submit is never queued offline.
 - A balance the user may not see is *unknown*, not zero. The UI hides the figure and the server's
@@ -110,6 +112,22 @@ apps/web/src/
 └── lib/           pure logic with no React import (unchanged in role)
 ```
 
+Each feature keeps its server data in two folders:
+
+```text
+features/<name>/
+├── api/
+│   ├── keys.ts        key factories for the feature, built on queryRoots
+│   ├── <area>.ts      hooks (useQuery, useMutation) for one data area, invalidating through keys.ts
+│   └── <area>.fetchers.ts   request and response shaping with no React, when an area needs it
+└── model/
+    └── <area>.ts      pure types, mappers and rules; unit-tested without React
+```
+
+The plan's single `fetchers.ts` and `hooks.ts` per feature become one file per data area,
+because finance alone has more than 2,000 lines of data code and every file stays under the
+400-line budget. Another feature uses these hooks only through `features/<name>/index.ts`.
+
 Imports stay relative, the repo convention. The `@/*` alias in `tsconfig.json` already maps to `src/*`,
 so no alias is added. Modules move without re-export shims: every importer moves in the same pull request.
 
@@ -132,6 +150,7 @@ unless the change is a visual fix with before and after shots.
 | Raw `button`, `input`, `select`, `table`, `textarea` elements | `check:ui` (`raw-element`) | Enforced with issue links |
 | Components do not import the `@falak/core` API client directly | not yet | Target for wave 3. 28 component files import `@falak/core` today, mostly for domain helpers and types |
 | `shared/` does not import `components/` or `modules/` | `check:arch` (`shared-no-components`) | Enforced. 0 exceptions |
+| Every query key starts with a root from `shared/query-keys.ts`; no key is a string literal | `shared/query-keys.test.ts` | Enforced. 0 exceptions |
 | `lib/`, `shared/` and `modules/` do not import `features/` | `check:arch` (`lower-layers-no-features`) | Enforced. 0 exceptions |
 | `components/` and other features import a feature only through `features/<name>/index.ts`; `app/` routes may render a feature screen directly | `check:arch` (`feature-public-api`) | Enforced. 0 exceptions |
 
@@ -172,7 +191,7 @@ Known exceptions that are still in the code:
 
 ## 6. Not migrated yet
 
-- `shell/`. Every feature's screens are moved (wave 3.2); their data hooks still live in `lib/data/`. `shared/` holds eight modules.
+- `shell/`. Every feature's screens are moved (wave 3.2); their data hooks still live in `lib/data/`. Query keys already start from `shared/query-keys.ts`. `shared/` holds nine modules.
 - Forms still use local state. `react-hook-form`, `zod` and `@hookform/resolvers` are installed as
   peer dependencies of the kit, and wave 4 moves forms onto them.
 - The three largest product files are over budget and are split in wave 4: `ExpenseWizard.tsx`

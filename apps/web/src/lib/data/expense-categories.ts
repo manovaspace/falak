@@ -12,6 +12,7 @@ import type {
 } from "@falak/core/api/generated";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { opsApi } from "../../shared/api";
+import { queryRoots } from "../../shared/query-keys";
 import type { MessageKey } from "../i18n";
 import { normalizeSearchText } from "../search-text";
 
@@ -25,7 +26,7 @@ export type {
   ExpenseCategoryPatch,
 };
 
-export const EXPENSE_CATEGORIES_QUERY_KEY = ["expense-categories"] as const;
+export const EXPENSE_CATEGORIES_QUERY_KEY = queryRoots.expenseCategories;
 
 export const MAX_CATEGORY_DEPTH = 3;
 
@@ -63,7 +64,7 @@ export function canCategoryAction(permissions: ReadonlySet<string>): {
 
 /** Ten closed financial natures (ADR-079, Money §3). */
 export const CATEGORY_NATURES = [
-  "sales",
+  ...queryRoots.sales,
   "cost_of_sales",
   "staff",
   "operating",

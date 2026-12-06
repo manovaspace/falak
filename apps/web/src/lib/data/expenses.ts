@@ -32,6 +32,7 @@ import {
 } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 import { opsApi } from "../../shared/api";
+import { queryRoots } from "../../shared/query-keys";
 import { usePermissions } from "../auth";
 import { canReadEntries } from "../entry-rules";
 import {
@@ -331,26 +332,37 @@ export function entriesPageToResult(page: EntryPage): {
   };
 }
 
-/** Keep `list` as the prefix so `["expenses","list"]` invalidations refresh it. */
+/** Keep `list` as the prefix so `expenseKeys.list` invalidations refresh it. */
 export const expenseKeys = {
-  all: ["expenses"] as const,
-  list: ["expenses", "list"] as const,
+  all: queryRoots.expenses,
+  list: [...queryRoots.expenses, "list"] as const,
   listInfinite: (filters: ExpenseFilterParams) =>
-    ["expenses", "list", "infinite", filters] as const,
-  detail: (id: ExpenseId) => ["expenses", "detail", id] as const,
-  file: (id: string) => ["expenses", "file", id] as const,
+    [...queryRoots.expenses, "list", "infinite", filters] as const,
+  detail: (id: ExpenseId) => [...queryRoots.expenses, "detail", id] as const,
+  file: (id: string) => [...queryRoots.expenses, "file", id] as const,
   attachmentFile: (entryId: string, attachmentId: string) =>
-    ["expenses", "attachment-file", entryId, attachmentId] as const,
-  drafts: ["expenses", "drafts"] as const,
-  latestDraft: ["expenses", "drafts", "latest"] as const,
-  draftFile: (id: string) => ["expenses", "drafts", "file", id] as const,
+    [...queryRoots.expenses, "attachment-file", entryId, attachmentId] as const,
+  drafts: [...queryRoots.expenses, "drafts"] as const,
+  latestDraft: [...queryRoots.expenses, "drafts", "latest"] as const,
+  draftFile: (id: string) =>
+    [...queryRoots.expenses, "drafts", "file", id] as const,
   draftAttachmentFile: (draftId: string, attachmentId: string) =>
-    ["expenses", "drafts", "attachment-file", draftId, attachmentId] as const,
+    [
+      ...queryRoots.expenses,
+      "drafts",
+      "attachment-file",
+      draftId,
+      attachmentId,
+    ] as const,
   /** Paged revision list of one expense. */
-  revisions: (id: ExpenseId) => ["expenses", "revisions", id] as const,
+  revisions: (id: ExpenseId) =>
+    [...queryRoots.expenses, "revisions", id] as const,
+  /** Every loaded revision snapshot of one expense. */
+  revisionsOf: (id: ExpenseId) =>
+    [...queryRoots.expenses, "revision", id] as const,
   /** One revision with its snapshot. */
   revision: (id: ExpenseId, revision: number) =>
-    ["expenses", "revision", id, revision] as const,
+    [...queryRoots.expenses, "revision", id, revision] as const,
 };
 
 /** Revisions per history page. */
@@ -365,7 +377,7 @@ function invalidateExpenseRecord(client: QueryClient, expenseId: string) {
   void client.invalidateQueries({ queryKey: expenseKeys.list });
   void client.invalidateQueries({ queryKey: expenseKeys.detail(id) });
   void client.invalidateQueries({ queryKey: expenseKeys.revisions(id) });
-  void client.invalidateQueries({ queryKey: ["expenses", "revision", id] });
+  void client.invalidateQueries({ queryKey: expenseKeys.revisionsOf(id) });
 }
 
 export type ExpensesStatus = "disabled" | "loading" | "ready" | "error";
@@ -576,7 +588,7 @@ export function useExpenseActions() {
   // Payment writes refresh the list, this expense and its history, not the image blob.
   const invalidateLedger = (expenseId: string) => {
     invalidateExpenseRecord(client, expenseId);
-    void client.invalidateQueries({ queryKey: ["finance-payments"] });
+    void client.invalidateQueries({ queryKey: queryRoots.financePayments });
     void client.invalidateQueries({ queryKey: moneyAccountKeys.all });
   };
   const create = useMutation({
@@ -780,7 +792,7 @@ export function useCreateTransfer() {
       opsApi.createTransfer(body).then(entryToUi),
     onSuccess: () => {
       void client.invalidateQueries({ queryKey: expenseKeys.all });
-      void client.invalidateQueries({ queryKey: ["money-accounts"] });
+      void client.invalidateQueries({ queryKey: queryRoots.moneyAccounts });
     },
   });
 }
@@ -814,7 +826,7 @@ export function useVoidEntry() {
         .then(entryToUi),
     onSuccess: (_entry, { id }) => {
       invalidateExpenseRecord(client, id);
-      void client.invalidateQueries({ queryKey: ["money-accounts"] });
+      void client.invalidateQueries({ queryKey: queryRoots.moneyAccounts });
     },
     onError: (_error, { id }) => invalidateExpenseRecord(client, id),
   });
@@ -988,7 +1000,7 @@ export function useRestoreExpenseRevision() {
       }),
     onSuccess: (_entry, { id }) => {
       invalidateExpenseRecord(client, id);
-      void client.invalidateQueries({ queryKey: ["money-accounts"] });
+      void client.invalidateQueries({ queryKey: queryRoots.moneyAccounts });
     },
     onError: (_error, { id }) => invalidateExpenseRecord(client, id),
   });

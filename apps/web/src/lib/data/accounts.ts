@@ -8,13 +8,14 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import { OpsApiError, opsApi } from "../../shared/api";
+import { queryRoots } from "../../shared/query-keys";
 import { expenseKeys } from "./expenses";
 import { inventoryKeys } from "./inventory";
 import { memberKeys } from "./members";
 
 export const accountKeys = {
-  all: ["accounts"] as const,
-  list: ["accounts", "list"] as const,
+  all: queryRoots.accounts,
+  list: [...queryRoots.accounts, "list"] as const,
 };
 
 export type AccountRole = RoleAssignment["roles"][number];

@@ -12,6 +12,7 @@ import {
 } from "@tanstack/react-query";
 import { opsApi } from "../../shared/api";
 import { toLatinNumerals } from "../../shared/numerals";
+import { queryRoots } from "../../shared/query-keys";
 import { type PartySummary, partySummaryToUi } from "./mappers";
 
 /** Provider (who the expense was paid to) in the UI shape. */
@@ -62,10 +63,10 @@ export function providerDetailToUi(
 }
 
 export const providerKeys = {
-  all: ["providers"] as const,
+  all: queryRoots.providers,
   list: (q: string, includeInactive: boolean) =>
-    ["providers", "list", q, includeInactive] as const,
-  detail: (id: string) => ["providers", "detail", id] as const,
+    [...queryRoots.providers, "list", q, includeInactive] as const,
+  detail: (id: string) => [...queryRoots.providers, "detail", id] as const,
 };
 
 /** Providers, optionally filtered by `q` on the server; inactive ones only with `includeInactive`. */
@@ -153,7 +154,7 @@ export function useUpdateProvider() {
     },
     onSuccess: () => {
       void client.invalidateQueries({ queryKey: providerKeys.all });
-      void client.invalidateQueries({ queryKey: ["expenses"] });
+      void client.invalidateQueries({ queryKey: queryRoots.expenses });
     },
   });
 }

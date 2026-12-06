@@ -8,13 +8,14 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import { opsApi } from "../../shared/api";
+import { queryRoots } from "../../shared/query-keys";
 import { refresh } from "../auth-client";
 
 export type { ModuleEntry, ModuleLauncher };
 
 export type ModuleKey = ModuleEntry["key"];
 
-export const MODULES_QUERY_KEY = ["modules"] as const;
+export const MODULES_QUERY_KEY = queryRoots.modules;
 
 /** Every module with its state for the active organization, for the plan page. */
 export function useModuleLauncher() {

@@ -20,6 +20,7 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import { OpsApiError, opsApi } from "../../shared/api";
+import { queryRoots } from "../../shared/query-keys";
 import type { MessageKey } from "../i18n";
 import { accountKeys } from "./accounts";
 
@@ -27,15 +28,16 @@ import { accountKeys } from "./accounts";
 export const IAM_AUDIT_PAGE_SIZE = 20;
 
 export const iamKeys = {
-  all: ["iam"] as const,
-  permissions: ["iam", "permissions"] as const,
-  roles: ["iam", "roles"] as const,
-  assignmentsAll: ["iam", "assignments"] as const,
-  assignments: (subject: string) => ["iam", "assignments", subject] as const,
-  sites: ["iam", "sites"] as const,
-  auditAll: ["iam", "audit"] as const,
+  all: queryRoots.iam,
+  permissions: [...queryRoots.iam, "permissions"] as const,
+  roles: [...queryRoots.iam, "roles"] as const,
+  assignmentsAll: [...queryRoots.iam, "assignments"] as const,
+  assignments: (subject: string) =>
+    [...queryRoots.iam, "assignments", subject] as const,
+  sites: [...queryRoots.iam, "sites"] as const,
+  auditAll: [...queryRoots.iam, "audit"] as const,
   audit: (action: string, subject: string) =>
-    ["iam", "audit", action, subject] as const,
+    [...queryRoots.iam, "audit", action, subject] as const,
 };
 
 /** Every access write changes the audit log and may change the account list. */
