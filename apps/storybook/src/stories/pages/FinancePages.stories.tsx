@@ -5,7 +5,103 @@ import ExpensesRoute from "@falak/web/app/(ops)/finance/expenses/page";
 import FinanceOverviewRoute from "@falak/web/app/(ops)/finance/page";
 import FinancePaymentsRoute from "@falak/web/app/(ops)/finance/payments/page";
 import OpsLayout from "@falak/web/app/(ops)/layout";
-import type { Meta, StoryObj } from "@storybook/react-vite";
+import type { Decorator, Meta, StoryObj } from "@storybook/react-vite";
+import { useEffect } from "react";
+
+type FinanceStoryOverride = {
+  pendingPath?: string;
+  disableFinanceModule?: boolean;
+};
+
+let baseFetch: typeof fetch | null = null;
+let activeStoryId: string | null = null;
+let activeOverride: FinanceStoryOverride = {};
+
+function ensureFetchOverride() {
+  if (baseFetch) return;
+  baseFetch = globalThis.fetch;
+  globalThis.fetch = async (input, init) => {
+    const rawUrl =
+      typeof input === "string"
+        ? input
+        : input instanceof URL
+          ? input.href
+          : input.url;
+    const url = new URL(rawUrl, "http://falak.storybook.local");
+    if (
+      activeOverride.pendingPath &&
+      url.pathname === activeOverride.pendingPath
+    ) {
+      return new Promise<Response>(() => {});
+    }
+    const res = await baseFetch!(input, init);
+    if (
+      activeOverride.disableFinanceModule &&
+      url.pathname === "/api/v1/auth/session"
+    ) {
+      const data = (await res.json()) as { modules?: string[] };
+      return new Response(
+        JSON.stringify({
+          ...data,
+          modules: (data.modules ?? []).filter((m) => m !== "finance"),
+        }),
+        { status: res.status, headers: res.headers },
+      );
+    }
+    return res;
+  };
+}
+
+function withFinanceStoryOverride(override: FinanceStoryOverride): Decorator {
+  return (Story, context) => {
+    ensureFetchOverride();
+    activeStoryId = context.id;
+    activeOverride = override;
+
+    useEffect(() => {
+      const storyId = context.id;
+      return () => {
+        if (activeStoryId === storyId) {
+          activeStoryId = null;
+          activeOverride = {};
+        }
+      };
+    }, [context.id]);
+
+    return <Story />;
+  };
+}
+
+const renderHome = () => (
+  <OpsLayout>
+    <FinanceOverviewRoute />
+  </OpsLayout>
+);
+const renderExpenses = () => (
+  <OpsLayout>
+    <ExpensesRoute />
+  </OpsLayout>
+);
+const renderAccounts = () => (
+  <OpsLayout>
+    <FinanceAccountsRoute />
+  </OpsLayout>
+);
+const renderCategories = () => (
+  <OpsLayout>
+    <FinanceCategoriesRoute />
+  </OpsLayout>
+);
+const renderPayments = () => (
+  <OpsLayout>
+    <FinancePaymentsRoute />
+  </OpsLayout>
+);
+const renderCurrentAccounts = () => (
+  <OpsLayout>
+    <FinanceCurrentAccountsRoute />
+  </OpsLayout>
+);
 
 const meta: Meta = {
   title: "Pages/Finance",
@@ -19,20 +115,26 @@ export default meta;
 
 export const Home: StoryObj = {
   parameters: { falakRouter: { pathname: "/finance" } },
-  render: () => (
-    <OpsLayout>
-      <FinanceOverviewRoute />
-    </OpsLayout>
-  ),
+  render: renderHome,
+};
+
+export const HomeEmpty: StoryObj = {
+  parameters: {
+    falakRouter: { pathname: "/finance" },
+    falakMock: { mode: "empty" },
+  },
+  render: renderHome,
+};
+
+export const HomeBlocked: StoryObj = {
+  decorators: [withFinanceStoryOverride({ disableFinanceModule: true })],
+  parameters: { falakRouter: { pathname: "/finance" } },
+  render: renderHome,
 };
 
 export const Expenses: StoryObj = {
   parameters: { falakRouter: { pathname: "/finance/expenses" } },
-  render: () => (
-    <OpsLayout>
-      <ExpensesRoute />
-    </OpsLayout>
-  ),
+  render: renderExpenses,
 };
 
 export const ExpensesFryto: StoryObj = {
@@ -40,11 +142,13 @@ export const ExpensesFryto: StoryObj = {
     falakRouter: { pathname: "/finance/expenses" },
     falakMock: { brand: "fryto" },
   },
-  render: () => (
-    <OpsLayout>
-      <ExpensesRoute />
-    </OpsLayout>
-  ),
+  render: renderExpenses,
+};
+
+export const ExpensesLoading: StoryObj = {
+  decorators: [withFinanceStoryOverride({ pendingPath: "/api/v1/expenses" })],
+  parameters: { falakRouter: { pathname: "/finance/expenses" } },
+  render: renderExpenses,
 };
 
 export const ExpensesEmpty: StoryObj = {
@@ -52,11 +156,23 @@ export const ExpensesEmpty: StoryObj = {
     falakRouter: { pathname: "/finance/expenses" },
     falakMock: { mode: "empty" },
   },
-  render: () => (
-    <OpsLayout>
-      <ExpensesRoute />
-    </OpsLayout>
-  ),
+  render: renderExpenses,
+};
+
+export const ExpensesError: StoryObj = {
+  parameters: {
+    falakRouter: { pathname: "/finance/expenses" },
+    falakMock: { mode: "error" },
+  },
+  render: renderExpenses,
+};
+
+export const ExpensesBlocked: StoryObj = {
+  parameters: {
+    falakRouter: { pathname: "/finance/expenses" },
+    falakMock: { permissions: [] },
+  },
+  render: renderExpenses,
 };
 
 export const EntryDetail: StoryObj = {
@@ -66,20 +182,44 @@ export const EntryDetail: StoryObj = {
       search: "?expense=99999999-9999-4999-8999-999999999901",
     },
   },
-  render: () => (
-    <OpsLayout>
-      <ExpensesRoute />
-    </OpsLayout>
-  ),
+  render: renderExpenses,
 };
 
 export const Accounts: StoryObj = {
   parameters: { falakRouter: { pathname: "/finance/accounts" } },
-  render: () => (
-    <OpsLayout>
-      <FinanceAccountsRoute />
-    </OpsLayout>
-  ),
+  render: renderAccounts,
+};
+
+export const AccountsLoading: StoryObj = {
+  decorators: [
+    withFinanceStoryOverride({ pendingPath: "/api/v1/money-accounts" }),
+  ],
+  parameters: { falakRouter: { pathname: "/finance/accounts" } },
+  render: renderAccounts,
+};
+
+export const AccountsEmpty: StoryObj = {
+  parameters: {
+    falakRouter: { pathname: "/finance/accounts" },
+    falakMock: { mode: "empty" },
+  },
+  render: renderAccounts,
+};
+
+export const AccountsError: StoryObj = {
+  parameters: {
+    falakRouter: { pathname: "/finance/accounts" },
+    falakMock: { mode: "error" },
+  },
+  render: renderAccounts,
+};
+
+export const AccountsBlocked: StoryObj = {
+  parameters: {
+    falakRouter: { pathname: "/finance/accounts" },
+    falakMock: { permissions: [] },
+  },
+  render: renderAccounts,
 };
 
 export const AccountDetail: StoryObj = {
@@ -89,20 +229,44 @@ export const AccountDetail: StoryObj = {
       search: "?open=66666666-6666-4666-8666-666666666601",
     },
   },
-  render: () => (
-    <OpsLayout>
-      <FinanceAccountsRoute />
-    </OpsLayout>
-  ),
+  render: renderAccounts,
 };
 
 export const Categories: StoryObj = {
   parameters: { falakRouter: { pathname: "/finance/categories" } },
-  render: () => (
-    <OpsLayout>
-      <FinanceCategoriesRoute />
-    </OpsLayout>
-  ),
+  render: renderCategories,
+};
+
+export const CategoriesLoading: StoryObj = {
+  decorators: [
+    withFinanceStoryOverride({ pendingPath: "/api/v1/expense-categories" }),
+  ],
+  parameters: { falakRouter: { pathname: "/finance/categories" } },
+  render: renderCategories,
+};
+
+export const CategoriesEmpty: StoryObj = {
+  parameters: {
+    falakRouter: { pathname: "/finance/categories" },
+    falakMock: { mode: "empty" },
+  },
+  render: renderCategories,
+};
+
+export const CategoriesError: StoryObj = {
+  parameters: {
+    falakRouter: { pathname: "/finance/categories" },
+    falakMock: { mode: "error" },
+  },
+  render: renderCategories,
+};
+
+export const CategoriesBlocked: StoryObj = {
+  parameters: {
+    falakRouter: { pathname: "/finance/categories" },
+    falakMock: { permissions: [] },
+  },
+  render: renderCategories,
 };
 
 export const CategoryDetail: StoryObj = {
@@ -112,20 +276,42 @@ export const CategoryDetail: StoryObj = {
       search: "?open=55555555-5555-4555-8555-555555555501",
     },
   },
-  render: () => (
-    <OpsLayout>
-      <FinanceCategoriesRoute />
-    </OpsLayout>
-  ),
+  render: renderCategories,
 };
 
 export const Payments: StoryObj = {
   parameters: { falakRouter: { pathname: "/finance/payments" } },
-  render: () => (
-    <OpsLayout>
-      <FinancePaymentsRoute />
-    </OpsLayout>
-  ),
+  render: renderPayments,
+};
+
+export const PaymentsLoading: StoryObj = {
+  decorators: [withFinanceStoryOverride({ pendingPath: "/api/v1/payments" })],
+  parameters: { falakRouter: { pathname: "/finance/payments" } },
+  render: renderPayments,
+};
+
+export const PaymentsEmpty: StoryObj = {
+  parameters: {
+    falakRouter: { pathname: "/finance/payments" },
+    falakMock: { mode: "empty" },
+  },
+  render: renderPayments,
+};
+
+export const PaymentsError: StoryObj = {
+  parameters: {
+    falakRouter: { pathname: "/finance/payments" },
+    falakMock: { mode: "error" },
+  },
+  render: renderPayments,
+};
+
+export const PaymentsBlocked: StoryObj = {
+  parameters: {
+    falakRouter: { pathname: "/finance/payments" },
+    falakMock: { permissions: [] },
+  },
+  render: renderPayments,
 };
 
 export const PaymentDetail: StoryObj = {
@@ -135,20 +321,44 @@ export const PaymentDetail: StoryObj = {
       search: "?open=88888888-8888-4888-8888-888888880101",
     },
   },
-  render: () => (
-    <OpsLayout>
-      <FinancePaymentsRoute />
-    </OpsLayout>
-  ),
+  render: renderPayments,
 };
 
 export const CurrentAccounts: StoryObj = {
   parameters: { falakRouter: { pathname: "/finance/current-accounts" } },
-  render: () => (
-    <OpsLayout>
-      <FinanceCurrentAccountsRoute />
-    </OpsLayout>
-  ),
+  render: renderCurrentAccounts,
+};
+
+export const CurrentAccountsLoading: StoryObj = {
+  decorators: [
+    withFinanceStoryOverride({ pendingPath: "/api/v1/current-accounts" }),
+  ],
+  parameters: { falakRouter: { pathname: "/finance/current-accounts" } },
+  render: renderCurrentAccounts,
+};
+
+export const CurrentAccountsEmpty: StoryObj = {
+  parameters: {
+    falakRouter: { pathname: "/finance/current-accounts" },
+    falakMock: { mode: "empty" },
+  },
+  render: renderCurrentAccounts,
+};
+
+export const CurrentAccountsError: StoryObj = {
+  parameters: {
+    falakRouter: { pathname: "/finance/current-accounts" },
+    falakMock: { mode: "error" },
+  },
+  render: renderCurrentAccounts,
+};
+
+export const CurrentAccountsBlocked: StoryObj = {
+  parameters: {
+    falakRouter: { pathname: "/finance/current-accounts" },
+    falakMock: { permissions: [] },
+  },
+  render: renderCurrentAccounts,
 };
 
 export const CurrentAccountDetail: StoryObj = {
@@ -158,9 +368,5 @@ export const CurrentAccountDetail: StoryObj = {
       search: "?open=aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaa01",
     },
   },
-  render: () => (
-    <OpsLayout>
-      <FinanceCurrentAccountsRoute />
-    </OpsLayout>
-  ),
+  render: renderCurrentAccounts,
 };
