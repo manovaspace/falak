@@ -2,6 +2,7 @@
 
 import { Button, Field, Input } from "@manovaspace/ui";
 import { type FormEvent, useId, useState } from "react";
+import { messages } from "../lib/i18n";
 import { isTenantSlug } from "../lib/tenant/host";
 
 /**
@@ -24,8 +25,6 @@ export function workspaceSlugFromInput(
   }
   return isTenantSlug(value) ? value : null;
 }
-
-const ERROR_TEXT = "این نشانی درست نیست. فقط حروف انگلیسی کوچک، رقم و خط تیره.";
 
 /**
  * Opens a tenant's sign-in page from its slug. It only navigates to the tenant
@@ -51,9 +50,9 @@ export function OpenWorkspaceForm({ suffix }: { suffix: string }) {
   return (
     <form onSubmit={submit} className="flex w-full flex-col gap-4">
       <Field
-        label="نشانی فضای کاری"
+        label={messages.fa.workspaceAddressLabel}
         htmlFor={inputId}
-        error={invalid ? ERROR_TEXT : undefined}
+        error={invalid ? messages.fa.workspaceAddressInvalid : undefined}
       >
         <Input
           id={inputId}
@@ -78,7 +77,7 @@ export function OpenWorkspaceForm({ suffix }: { suffix: string }) {
         />
       </Field>
       <Button type="submit" size="touch" className="w-full">
-        باز کردن
+        {messages.fa.workspaceOpenButton}
       </Button>
     </form>
   );

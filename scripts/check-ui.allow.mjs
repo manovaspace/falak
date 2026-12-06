@@ -114,7 +114,7 @@ export const HEX_COLOR = {
     reason:
       "brand palette maths: the default brand colour and white/near-black anchors for contrast calculation",
   },
-  "lib/i18n.tsx": {
+  "lib/i18n/copy/org.ts": {
     count: 2,
     reason:
       "the example hex code shown in the invalid-colour message (fa and en)",

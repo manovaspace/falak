@@ -1,0 +1,91 @@
+import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import fs from "node:fs";
+import path from "node:path";
+import { describe, it } from "node:test";
+import { copyAreas, messages } from "./messages";
+
+// The merged catalog before it was split (lib/i18n.tsx, 1,531 keys). The hash is SHA-256 of the
+// rows [key, fa, en], sorted by key, as JSON. It was generated from that file before the file was deleted.
+const PRE_SPLIT_KEY_COUNT = 1531;
+const PRE_SPLIT_SHA256 =
+  "bf46d1e714bacf0af0dd35d7e627ba9cadbcfec24983746f6b168a67ade456ac";
+
+// Keys added after the split (the OpenWorkspaceForm strings). They are not part of the pre-split hash.
+const ADDED_AFTER_SPLIT = [
+  "workspaceAddressLabel",
+  "workspaceAddressInvalid",
+  "workspaceOpenButton",
+];
+
+type Area = { fa: Record<string, string>; en: Record<string, string> };
+const areas = copyAreas as unknown as Record<string, Area>;
+const fa = messages.fa as Record<string, string>;
+const en = messages.en as Record<string, string>;
+
+const copyDir = path.join(__dirname, "copy");
+const kebabToCamel = (name: string) =>
+  name.replace(/-([a-z])/g, (_, c: string) => c.toUpperCase());
+
+describe("copy catalog areas", () => {
+  it("lists every file in lib/i18n/copy/ in copyAreas, and no other", () => {
+    const files = fs
+      .readdirSync(copyDir)
+      .filter((f) => f.endsWith(".ts"))
+      .map((f) => kebabToCamel(f.replace(/\.ts$/, "")))
+      .sort();
+    assert.deepEqual(files, Object.keys(areas).sort());
+  });
+
+  it("gives every area the same keys in fa and en", () => {
+    for (const [name, area] of Object.entries(areas)) {
+      assert.deepEqual(
+        Object.keys(area.fa).sort(),
+        Object.keys(area.en).sort(),
+        `${name}: fa and en keys differ`,
+      );
+    }
+  });
+
+  it("puts no key in two areas", () => {
+    const owner = new Map<string, string>();
+    for (const [name, area] of Object.entries(areas)) {
+      for (const key of Object.keys(area.fa)) {
+        assert.ok(
+          !owner.has(key),
+          `${key} is in ${owner.get(key)} and ${name}`,
+        );
+        owner.set(key, name);
+      }
+    }
+  });
+});
+
+describe("merged messages", () => {
+  it("has the same key set in fa and en", () => {
+    assert.deepEqual(Object.keys(fa).sort(), Object.keys(en).sort());
+  });
+
+  it("has every pre-split key with the same fa and en values", () => {
+    const keys = Object.keys(en)
+      .filter((k) => !ADDED_AFTER_SPLIT.includes(k))
+      .sort();
+    assert.equal(keys.length, PRE_SPLIT_KEY_COUNT);
+    const rows = keys.map((k) => [k, fa[k], en[k]]);
+    const digest = createHash("sha256")
+      .update(JSON.stringify(rows), "utf8")
+      .digest("hex");
+    assert.equal(
+      digest,
+      PRE_SPLIT_SHA256,
+      "the pre-split key set or copy changed; update PRE_SPLIT_* only for a deliberate copy change",
+    );
+  });
+
+  it("has Persian and English copy for the keys added after the split", () => {
+    for (const key of ADDED_AFTER_SPLIT) {
+      assert.equal(typeof fa[key], "string", `fa.${key}`);
+      assert.equal(typeof en[key], "string", `en.${key}`);
+    }
+  });
+});

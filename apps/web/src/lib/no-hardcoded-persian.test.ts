@@ -7,8 +7,9 @@ import { describe, it } from "node:test";
 const PERSIAN_SCRIPT = /[؀-ۿﭐ-﷿ﹰ-﻿]/;
 
 // Paths are relative to apps/web/src. Every entry states why Persian script is allowed there.
+// Every file under lib/i18n/copy/ is the message catalog and is allowed by prefix (COPY_PREFIX).
+const COPY_PREFIX = "lib/i18n/copy/";
 const ALLOW: Record<string, string> = {
-  "lib/i18n.tsx": "message catalog",
   "shared/numerals.ts": "Persian and Arabic-Indic digit maps (locale data)",
   "lib/price-format.ts": "digit and grouping-mark data (locale data)",
   "lib/search-text.ts":
@@ -35,8 +36,6 @@ const ALLOW: Record<string, string> = {
     "public privacy policy, server component, static Persian copy, no i18n provider",
   "app/falak-home/page.tsx":
     "workspace opener, server component, static bilingual copy, no i18n provider",
-  "components/OpenWorkspaceForm.tsx":
-    "workspace opener form, static Persian copy and error text, no i18n provider",
 };
 
 const ROOT = path.resolve(__dirname, "..");
@@ -66,7 +65,7 @@ describe("no hard-coded Persian outside the i18n catalog", () => {
   it("has no Persian script outside the allow-lists", () => {
     const violations: string[] = [];
     for (const rel of sourceFiles(ROOT)) {
-      if (rel in ALLOW) continue;
+      if (rel in ALLOW || rel.startsWith(COPY_PREFIX)) continue;
       const lines = fs.readFileSync(path.join(ROOT, rel), "utf-8").split("\n");
       lines.forEach((line, index) => {
         if (PERSIAN_SCRIPT.test(line)) {
