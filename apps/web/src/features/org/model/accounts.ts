@@ -1,6 +1,5 @@
-import { apiErrorCode } from "@falak/core";
 import type { RoleAssignment } from "@falak/core/api/generated";
-import { OpsApiError } from "../../../shared/api";
+import { errorCopyKey, type SharedRefusalKey } from "../../../shared/errors";
 
 export type AccountRole = RoleAssignment["roles"][number];
 
@@ -63,12 +62,12 @@ const ACCOUNT_ROLE_CODE_KEYS = new Map<string, AccountRoleErrorKey>([
   ["last_owner", "lastOwner"],
 ]);
 
-export function accountRoleErrorKey(error: unknown): AccountRoleErrorKey {
-  const code = apiErrorCode(error);
-  const byCode = code ? ACCOUNT_ROLE_CODE_KEYS.get(code) : undefined;
-  if (byCode) return byCode;
-  if (error instanceof OpsApiError) {
-    if (error.status === 403) return "accountRoleForbidden";
-  }
-  return "accountRoleSaveFailed";
+export function accountRoleErrorKey(
+  error: unknown,
+): AccountRoleErrorKey | SharedRefusalKey {
+  return errorCopyKey(error, {
+    codes: ACCOUNT_ROLE_CODE_KEYS,
+    status: { 403: "accountRoleForbidden" },
+    fallback: "accountRoleSaveFailed",
+  });
 }

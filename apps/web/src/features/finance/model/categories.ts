@@ -10,6 +10,7 @@ import type {
 } from "@falak/core/api/generated";
 import type { MessageKey } from "../../../lib/i18n";
 import { normalizeSearchText } from "../../../lib/search-text";
+import { errorCopyKey } from "../../../shared/errors";
 import { queryRoots } from "../../../shared/query-keys";
 
 export type {
@@ -355,9 +356,10 @@ const CATEGORY_ERROR_KEYS = new Map<string, MessageKey>([
 
 /** Maps an API error from creating or updating a category to localized copy. */
 export function categoryErrorKey(error: unknown): MessageKey {
-  const code = apiErrorCode(error);
-  const mapped = code ? CATEGORY_ERROR_KEYS.get(code) : undefined;
-  return mapped ?? "errorGeneric";
+  return errorCopyKey<MessageKey>(error, {
+    codes: CATEGORY_ERROR_KEYS,
+    fallback: "errorGeneric",
+  });
 }
 
 /** True when the API rejected the write because the category name already exists. */

@@ -1,6 +1,5 @@
 "use client";
 
-import { OpsApiError } from "@falak/core";
 import { Skeleton, Stat } from "@manovaspace/ui";
 import { useMinimumVisible } from "@manovaspace/ui/loading";
 import { useEffect, useState } from "react";
@@ -11,6 +10,7 @@ import ResponsiveSheet from "../../components/Sheet";
 import { IconButton } from "../../components/ui";
 import { usePermissions } from "../../lib/auth";
 import { useI18n } from "../../lib/i18n";
+import { isNotFound } from "../../shared/errors";
 import { formatDateTime } from "../../shared/format-date";
 import { useSavedNotice } from "../../shared/saved-notice";
 import type { SiteOption } from "../org";
@@ -89,7 +89,7 @@ export function FinanceAccountDetailSheet({
   const showFactsSkeleton = useMinimumVisible(factsPending, MIN_SKELETON_MS);
 
   useEffect(() => {
-    if (detail.error instanceof OpsApiError && detail.error.status === 404) {
+    if (isNotFound(detail.error)) {
       onMissing();
     }
   }, [detail.error, onMissing]);

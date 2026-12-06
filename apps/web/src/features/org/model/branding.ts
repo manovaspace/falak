@@ -1,4 +1,3 @@
-import { apiErrorCode } from "@falak/core";
 import type { Branding } from "@falak/core/api/generated";
 import {
   brandForeground,
@@ -6,7 +5,7 @@ import {
   normalizeBrandColor,
 } from "../../../lib/branding/palette";
 import type { MessageKey } from "../../../lib/i18n";
-import { OpsApiError } from "../../../shared/api";
+import { errorCopyKey } from "../../../shared/errors";
 
 export type BrandingInput = {
   display_name: string | null;
@@ -27,20 +26,18 @@ const BRANDING_CODE_KEYS = new Map<string, MessageKey>([
 
 /** Error copy for a failed metadata save or upload. The raw server text stays out of the UI. */
 export function brandingErrorKey(error: unknown): MessageKey {
-  const code = apiErrorCode(error);
-  const byCode = code ? BRANDING_CODE_KEYS.get(code) : undefined;
-  if (byCode) return byCode;
-  if (error instanceof OpsApiError && error.status === 403) {
-    return "brandErrorForbidden";
-  }
-  return "brandSaveFailed";
+  return errorCopyKey<MessageKey>(error, {
+    codes: BRANDING_CODE_KEYS,
+    status: { 403: "brandErrorForbidden" },
+    fallback: "brandSaveFailed",
+  });
 }
 
 export function brandingAssetRemoveErrorKey(error: unknown): MessageKey {
-  if (error instanceof OpsApiError && error.status === 403) {
-    return "brandErrorForbidden";
-  }
-  return "brandAssetRemoveFailed";
+  return errorCopyKey<MessageKey>(error, {
+    status: { 403: "brandErrorForbidden" },
+    fallback: "brandAssetRemoveFailed",
+  });
 }
 
 /** The shape shown while a metadata save is in flight. */

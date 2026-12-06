@@ -1,9 +1,9 @@
 "use client";
 
-import { apiErrorCode } from "@falak/core";
 import type { MoneyAccountKind } from "@falak/core/api/generated";
 import { PriceValue } from "../../components/PriceValue";
 import { type Locale, type MessageKey, useI18n } from "../../lib/i18n";
+import { errorCopyKey } from "../../shared/errors";
 import {
   type MoneyAccountKindFilter,
   minorUnitsToDisplayAmount,
@@ -33,9 +33,10 @@ const MONEY_ACCOUNT_ERROR_KEYS = new Map<string, MessageKey>([
 
 /** Maps an API error from creating or updating a money account to localized copy. */
 export function moneyAccountErrorKey(error: unknown): MessageKey {
-  const code = apiErrorCode(error);
-  const mapped = code ? MONEY_ACCOUNT_ERROR_KEYS.get(code) : undefined;
-  return mapped ?? "partySaveFailed";
+  return errorCopyKey<MessageKey>(error, {
+    codes: MONEY_ACCOUNT_ERROR_KEYS,
+    fallback: "partySaveFailed",
+  });
 }
 
 /** Parses `?kind=` from search params; invalid values fall back to `"all"`. */

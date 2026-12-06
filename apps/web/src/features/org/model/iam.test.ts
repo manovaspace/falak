@@ -484,3 +484,19 @@ describe("OpsApiClient IAM operations", () => {
     assert.equal(calls[1]?.init?.method, "DELETE");
   });
 });
+
+describe("iamErrorKey shared refusals", () => {
+  it("names a suspended subscription instead of a generic save failure", () => {
+    assert.equal(
+      iamErrorKey(
+        new OpsApiError(
+          "English text",
+          402,
+          undefined,
+          "subscription_suspended",
+        ),
+      ),
+      "subscriptionSuspendedError",
+    );
+  });
+});

@@ -121,15 +121,72 @@ export function apiErrorKind(error: unknown): ApiErrorKind {
   return "failed";
 }
 
-/** Localized copy for a failed catalog write, chosen by HTTP status family. */
-export type ApiErrorMessageKey =
-  | "actionConflict"
-  | "actionInvalid"
-  | "actionFailedFallback"
+/** True when the API answered 404: the record is gone or never existed. */
+export function isNotFound(error: unknown): boolean {
+  return error instanceof OpsApiError && error.status === 404;
+}
+
+/** True when the API answered 403: the role may not do this. */
+export function isForbidden(error: unknown): boolean {
+  return error instanceof OpsApiError && error.status === 403;
+}
+
+/**
+ * Refusals that mean the same on every screen. An area that names one of
+ * these codes itself keeps its own copy; every other area gets this one.
+ */
+export type SharedRefusalKey =
   | "subscriptionSuspendedError"
   | "subscriptionExpiredError"
   | "planLimitReached"
-  | "moduleNotInPlanError"
+  | "moduleNotInPlanError";
+
+const SHARED_REFUSAL_KEYS = new Map<string, SharedRefusalKey>([
+  ["subscription_suspended", "subscriptionSuspendedError"],
+  ["subscription_expired", "subscriptionExpiredError"],
+  ["plan_limit_reached", "planLimitReached"],
+  ["module_not_in_plan", "moduleNotInPlanError"],
+]);
+
+/** How one area words its failures: by machine code, by status, then a fallback. */
+export type ErrorCopy<K extends string> = {
+  /** Machine codes this area names. They win over the shared refusals. */
+  codes?: ReadonlyMap<string, K>;
+  /** Copy by HTTP status, read only when no code matched. */
+  status?: Readonly<Partial<Record<number, K>>>;
+  /** Copy for everything else, transport failures included. */
+  fallback: K;
+};
+
+/**
+ * The i18n key for a failed request. The API answers in English, so screens
+ * never show its message: the area's own machine codes are matched first, then
+ * the shared refusals, then the HTTP status, then the area's fallback.
+ */
+export function errorCopyKey<K extends string>(
+  error: unknown,
+  copy: ErrorCopy<K>,
+): K | SharedRefusalKey {
+  const code = apiErrorCode(error);
+  if (code !== undefined) {
+    const own = copy.codes?.get(code);
+    if (own) return own;
+    const shared = SHARED_REFUSAL_KEYS.get(code);
+    if (shared) return shared;
+  }
+  if (error instanceof OpsApiError) {
+    const byStatus = copy.status?.[error.status];
+    if (byStatus) return byStatus;
+  }
+  return copy.fallback;
+}
+
+/** Localized copy for a failed catalog write, chosen by HTTP status family. */
+export type ApiErrorMessageKey =
+  | SharedRefusalKey
+  | "actionConflict"
+  | "actionInvalid"
+  | "actionFailedFallback"
   | "expenseVersionConflict"
   | "expenseRevisionNotFound"
   | "expenseAccountRequired"
@@ -144,48 +201,37 @@ export type ApiErrorMessageKey =
   | "paymentAllocationExceedsRemaining"
   | "paymentAllocationExceedsUnallocated";
 
-const API_ERROR_MESSAGE_KEYS: Record<ApiErrorKind, ApiErrorMessageKey> = {
-  conflict: "actionConflict",
-  invalid: "actionInvalid",
-  failed: "actionFailedFallback",
+/** Machine codes of catalog, inventory and ledger writes, mapped to their copy. */
+const API_ERROR_COPY: ErrorCopy<ApiErrorMessageKey> = {
+  codes: new Map<string, ApiErrorMessageKey>([
+    ["expense_version_conflict", "expenseVersionConflict"],
+    ["expense_revision_not_found", "expenseRevisionNotFound"],
+    ["payment_account_required", "expenseAccountRequired"],
+    ["expense_core_field_required", "entryCoreFieldRequired"],
+    ["expense_core_field_hidden", "entryCoreFieldHidden"],
+    ["expense_has_active_payments", "entryHasActivePaymentsError"],
+    ["expense_voided", "entryVoidedError"],
+    ["period_closed", "entryPeriodClosedError"],
+    ["entry_owner_party_required", "entryOwnerPartyRequiredError"],
+    ["valuation_rate_invalid", "valuationRateInvalid"],
+    ["payment_exceeds_remaining", "paymentExceedsRemaining"],
+    [
+      "payment_allocation_exceeds_remaining",
+      "paymentAllocationExceedsRemaining",
+    ],
+    [
+      "payment_allocation_exceeds_unallocated",
+      "paymentAllocationExceedsUnallocated",
+    ],
+  ]),
+  status: { 409: "actionConflict", 400: "actionInvalid" },
+  fallback: "actionFailedFallback",
 };
 
 /**
- * Machine codes the API sends in the error envelope, mapped to their copy. The
- * code is matched first; anything else falls back to the status family.
- */
-const API_ERROR_CODE_KEYS = new Map<string, ApiErrorMessageKey>([
-  ["subscription_suspended", "subscriptionSuspendedError"],
-  ["subscription_expired", "subscriptionExpiredError"],
-  ["plan_limit_reached", "planLimitReached"],
-  ["module_not_in_plan", "moduleNotInPlanError"],
-  ["expense_version_conflict", "expenseVersionConflict"],
-  ["expense_revision_not_found", "expenseRevisionNotFound"],
-  ["payment_account_required", "expenseAccountRequired"],
-  ["expense_core_field_required", "entryCoreFieldRequired"],
-  ["expense_core_field_hidden", "entryCoreFieldHidden"],
-  ["expense_has_active_payments", "entryHasActivePaymentsError"],
-  ["expense_voided", "entryVoidedError"],
-  ["period_closed", "entryPeriodClosedError"],
-  ["entry_owner_party_required", "entryOwnerPartyRequiredError"],
-  ["valuation_rate_invalid", "valuationRateInvalid"],
-  ["payment_exceeds_remaining", "paymentExceedsRemaining"],
-  ["payment_allocation_exceeds_remaining", "paymentAllocationExceedsRemaining"],
-  [
-    "payment_allocation_exceeds_unallocated",
-    "paymentAllocationExceedsUnallocated",
-  ],
-]);
-
-/**
- * i18n key for a failed catalog or inventory write. The API answers in English,
- * so screens render this key through `t` instead of echoing the server text.
- * A known machine code wins over the status family.
+ * i18n key for a failed catalog, inventory or ledger write. The API answers in
+ * English, so screens render this key through `t` instead of the server text.
  */
 export function apiErrorMessageKey(error: unknown): ApiErrorMessageKey {
-  const code = apiErrorCode(error);
-  const codeKey =
-    code === undefined ? undefined : API_ERROR_CODE_KEYS.get(code);
-  if (codeKey) return codeKey;
-  return API_ERROR_MESSAGE_KEYS[apiErrorKind(error)];
+  return errorCopyKey(error, API_ERROR_COPY);
 }

@@ -1,6 +1,5 @@
 "use client";
 
-import { OpsApiError } from "@falak/core";
 import { buttonVariants, cn } from "@manovaspace/ui";
 import { useMinimumVisible } from "@manovaspace/ui/loading";
 import Link from "next/link";
@@ -11,6 +10,7 @@ import { MIN_SKELETON_MS } from "../../components/loading/min-skeleton";
 import ResponsiveSheet from "../../components/Sheet";
 import { IconButton } from "../../components/ui";
 import { useI18n } from "../../lib/i18n";
+import { isNotFound } from "../../shared/errors";
 import { useSavedNotice } from "../../shared/saved-notice";
 import { useProviderDetail, useUpdateProvider } from "./api/providers";
 import { PartyFormFooter, ProviderForm } from "./expenses/ExpensePartyForms";
@@ -63,7 +63,7 @@ export function ProviderDetailSheet({
   const showFactsSkeleton = useMinimumVisible(factsPending, MIN_SKELETON_MS);
 
   useEffect(() => {
-    if (detail.error instanceof OpsApiError && detail.error.status === 404) {
+    if (isNotFound(detail.error)) {
       onMissing();
     }
   }, [detail.error, onMissing]);

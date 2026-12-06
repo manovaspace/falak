@@ -1,6 +1,5 @@
 "use client";
 
-import { OpsApiError } from "@falak/core";
 import type { CurrentAccountSummary } from "@falak/core/api/generated";
 import {
   Badge,
@@ -27,6 +26,7 @@ import {
   currentAccountDirectionLabelKey,
   currentAccountMovementKindLabelKey,
 } from "../../lib/party-rules";
+import { isNotFound } from "../../shared/errors";
 import { formatDateTime } from "../../shared/format-date";
 import { useCurrentAccountDetail } from "./api/current-accounts";
 import { usePartyDetail } from "./api/parties";
@@ -69,7 +69,7 @@ export function CurrentAccountDetailSheet({
   );
 
   useEffect(() => {
-    if (detail.error instanceof OpsApiError && detail.error.status === 404) {
+    if (isNotFound(detail.error)) {
       onMissing();
     }
   }, [detail.error, onMissing]);

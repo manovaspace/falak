@@ -1,6 +1,5 @@
 "use client";
 
-import { OpsApiError } from "@falak/core";
 import type {
   Party,
   PartyPaymentDetail,
@@ -50,6 +49,7 @@ import {
   validatePartyPaymentDetailInput,
   validatePartyRoleWindow,
 } from "../../../lib/party-rules";
+import { isNotFound } from "../../../shared/errors";
 import { formatDateTime } from "../../../shared/format-date";
 import { useSavedNotice } from "../../../shared/saved-notice";
 import {
@@ -171,7 +171,7 @@ export function PartyDetailSheet({
   const showFactsSkeleton = useMinimumVisible(factsPending, MIN_SKELETON_MS);
 
   useEffect(() => {
-    if (detail.error instanceof OpsApiError && detail.error.status === 404) {
+    if (isNotFound(detail.error)) {
       onMissing();
     }
   }, [detail.error, onMissing]);
