@@ -95,14 +95,27 @@ Smaller (8,564 lines) and cleaner, but it repeats the web app's patterns: its ow
 |---|---|---|
 | `kit-look-override` allowances | 909 | 0 (only kit-gap entries with an open design-system issue) |
 | `raw-element` allowances | 19 | ≤ 5, each with a kit issue |
-| `globals.css` lines / global classes | 2,380 / 172 | < 150 / 0 |
+| `globals.css` lines / global classes | 2,380 / 172 → 1,944 / 156 | < 150 / 0 |
 | Files over 400 lines (non-test, non-generated) | 20+ | 0 (i18n catalogs exempt) |
 | Components calling `useQuery` directly | 10 | 0 |
 | `useForm` forms | 0 | every form with more than two fields |
 | Source-reading test files | 92 | 0 |
-| `lib → components` imports | 2 | 0, enforced by lint |
+| `lib → components` imports | 2 → 0 | 0, enforced by `check:arch` |
 
 ## Waves
+
+Progress (updated per merge):
+
+| Slice | Status | PR |
+|---|---|---|
+| 0.2 boundary check (`check:arch`) | DONE; three rules, 17 grandfathered imports | #890 |
+| 0.4 `lib` no longer imports `components` | DONE | #886 |
+| 1.1 dead global CSS (65 rules) | DONE; gallery identical | #888 |
+| 1.2 form-control resets | DONE; the `svg` default size is kept on purpose (Icon.tsx relies on it) | #889 |
+| 0.1 visual audit with the owner | OPEN, needs owner | — |
+| 0.3 size budget | OPEN | — |
+| 0.5 rewrite `FRONTEND_ARCHITECTURE.md` | OPEN | — |
+| 1.3 onward, 2–7 | not started | — |
 
 Every slice is one issue, one branch, one PR (ADR-049, ADR-065), under about 400 changed lines where possible. Refactor slices must produce **zero** `ui:gallery` differences at 390, 768 and 1440; visual-fix slices attach before/after gallery shots.
 
