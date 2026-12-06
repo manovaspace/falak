@@ -136,7 +136,7 @@ export function DetailsStep({
                 <ItemAvatar item={item} />
               </div>
             </article>
-            <section className="split-card">
+            <section className="p-4 border border-border rounded-md bg-card shadow-sm [&>.allocation-row:first-child]:mt-0 [&>.allocation-row:first-child]:pt-0 [&>.allocation-row:first-child]:border-t-0">
               <div
                 className="allocation-row allocation-head"
                 aria-hidden="true"

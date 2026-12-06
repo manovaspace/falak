@@ -22,6 +22,8 @@
 @theme inline {
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
+  --color-brand-dark: var(--brand-dark);
+  --color-brand-soft: var(--brand-soft);
   --color-border: var(--border);
   --color-status-success: var(--status-success);
   --color-success-ink: var(--success-ink);
@@ -190,9 +192,7 @@
 }
 
 html[dir="rtl"] .brand > span:last-child,
-html[dir="rtl"] .activity-row__copy,
-html[dir="rtl"] .review-context > span,
-html[dir="rtl"] .review-line > span {
+html[dir="rtl"] .activity-row__copy {
   direction: rtl;
   text-align: right;
 }
@@ -985,8 +985,7 @@ html[dir="rtl"] .adjust-strip__arrow {
   margin-top: 1.25rem;
 }
 
-.draft-list,
-.review-list {
+.draft-list {
   display: grid;
   gap: 0.8rem;
 }
@@ -996,9 +995,7 @@ html[dir="rtl"] .adjust-strip__arrow {
   gap: 0.5rem;
 }
 
-.draft-card,
-.split-card,
-.review-card {
+.draft-card {
   padding: 1rem;
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
@@ -1027,12 +1024,6 @@ html[dir="rtl"] .adjust-strip__arrow {
 .draft-card__balance small {
   color: var(--muted-foreground);
   font-size: 0.72rem;
-}
-
-.split-card > .allocation-row:first-child {
-  margin-top: 0;
-  padding-top: 0;
-  border-top: 0;
 }
 
 .allocation-row {
@@ -1083,47 +1074,6 @@ html[dir="rtl"] .adjust-strip__arrow {
   .allocation-head {
     display: none;
   }
-}
-
-.review-context {
-  display: flex;
-  align-items: center;
-  gap: 0.8rem;
-  margin-bottom: 1rem;
-  padding: 0.9rem 1rem;
-  border-radius: var(--radius-md);
-  color: var(--brand-dark);
-  background: var(--brand-soft);
-}
-
-.review-context > span {
-  display: grid;
-}
-
-.review-context small {
-  opacity: 0.75;
-  font-size: 0.7rem;
-}
-
-.review-card > div:first-child {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  margin-bottom: 0.8rem;
-}
-
-.review-line {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-  padding: 0.7rem 0;
-  border-top: 1px solid var(--border);
-}
-
-.review-line span {
-  color: var(--muted-foreground);
-  font-size: 0.82rem;
 }
 
 .count-panel {

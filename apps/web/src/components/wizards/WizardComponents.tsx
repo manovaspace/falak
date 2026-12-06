@@ -290,10 +290,10 @@ export function ReviewContext({
   value: string;
 }) {
   return (
-    <div className="review-context">
+    <div className="flex items-center gap-3 mb-4 px-4 py-3.5 rounded-md text-brand-dark bg-brand-soft">
       <Icon name={icon} />
-      <span>
-        <small>{label}</small>
+      <span className="grid rtl:text-right">
+        <small className="opacity-75 text-xs">{label}</small>
         <strong>{value}</strong>
       </span>
     </div>
