@@ -157,11 +157,16 @@ export default function ReportsPage({ onBack: _onBack }: ReportsPageProps) {
       {grandTotal === 0 ? (
         // A compact empty state: the chart's own empty panel is a tall block.
         <section
-          className="report-card"
+          className="mb-8 p-5 border border-border rounded-lg bg-card shadow-sm"
           aria-labelledby="activity-chart-heading"
         >
-          <div className="report-card__header">
-            <h2 id="activity-chart-heading">{t("chartTitle")}</h2>
+          <div className="flex items-center justify-between mb-4">
+            <h2
+              id="activity-chart-heading"
+              className="m-0 text-base font-semibold"
+            >
+              {t("chartTitle")}
+            </h2>
           </div>
           <p className="py-2 text-center text-sm text-muted-foreground">
             {t("noPeriodActivity")}

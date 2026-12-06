@@ -30,9 +30,14 @@ export default function ActivityChart({
   );
 
   return (
-    <section className="report-card" aria-labelledby="activity-chart-heading">
-      <div className="report-card__header">
-        <h2 id="activity-chart-heading">{t("chartTitle")}</h2>
+    <section
+      className="mb-8 p-5 border border-border rounded-lg bg-card shadow-sm"
+      aria-labelledby="activity-chart-heading"
+    >
+      <div className="flex items-center justify-between mb-4">
+        <h2 id="activity-chart-heading" className="m-0 text-base font-semibold">
+          {t("chartTitle")}
+        </h2>
       </div>
       {maxTotal === 0 ? (
         <EmptyState title={t("noPeriodActivity")} />
