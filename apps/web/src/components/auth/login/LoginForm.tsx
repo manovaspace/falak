@@ -1,17 +1,15 @@
-import {
-  Button,
-  Field,
-  FieldMessage,
-  Input,
-  MsisdnInput,
-} from "@manovaspace/ui";
-import type React from "react";
+import { Button, MsisdnInput } from "@manovaspace/ui";
 import { useI18n } from "../../../lib/i18n";
-import { failureText } from "../../../lib/login-failure";
+import {
+  FormControlField,
+  FormPasswordField,
+  FormRootError,
+  FormTextField,
+} from "../../forms";
 import Icon from "../../Icon";
 import { LoadingSpinner } from "../../loading/LoadingSpinner";
-import { PasswordField } from "../PasswordField";
-import { ERROR_ID } from "./constants";
+import { ERROR_ID, IDENTIFIER_ID, PASSWORD_ID } from "./constants";
+import { LOGIN_FORM_FIELDS } from "./login-form";
 import type { LoginPageController } from "./useLoginPage";
 
 /** The identifier and password form for the chosen sign-in method. */
@@ -19,24 +17,13 @@ export function LoginForm({ login }: { login: LoginPageController }) {
   const { locale, t } = useI18n();
   const {
     view,
-    identifier,
-    setIdentifier,
-    password,
-    setPassword,
-    failure,
-    setFailure,
+    form,
+    identifierRefused,
+    passwordRefused,
     submitting,
-    identifierRef,
-    passwordRef,
     submit,
     leaveForm,
   } = login;
-  const errorText = failure ? failureText(failure, t) : "";
-  const identifierRefused =
-    failure === "invalid" ||
-    failure === "invalid-phone" ||
-    failure === "invalid-identifier";
-  const passwordRefused = failure === "invalid";
   const isMobile = view === "mobile";
 
   const otherWays = (
@@ -53,73 +40,63 @@ export function LoginForm({ login }: { login: LoginPageController }) {
     </Button>
   );
   return (
-    <form onSubmit={submit} className="flex w-full flex-col gap-4">
-      <Field
-        label={t(isMobile ? "phone" : "accountIdentifierLabel")}
-        htmlFor="login-identifier"
-      >
-        {isMobile ? (
-          <MsisdnInput
-            id="login-identifier"
-            ref={identifierRef}
-            name="username"
-            autoComplete="username"
-            enterKeyHint="next"
-            required
-            value={identifier}
-            onValueChange={(value: string) => {
-              setIdentifier(value);
-              setFailure(null);
-            }}
-            locale={locale === "fa" ? "fa-IR" : "en-US"}
-            aria-invalid={identifierRefused || undefined}
-            aria-describedby={identifierRefused ? ERROR_ID : undefined}
-          />
-        ) : (
-          <Input
-            id="login-identifier"
-            ref={identifierRef}
-            type="text"
-            size="touch"
-            name="username"
-            autoComplete="username"
-            autoCapitalize="none"
-            autoCorrect="off"
-            spellCheck={false}
-            enterKeyHint="next"
-            required
-            dir="ltr"
-            value={identifier}
-            onChange={(event: React.ChangeEvent<HTMLInputElement>) => {
-              setIdentifier(event.target.value);
-              setFailure(null);
-            }}
-            aria-invalid={identifierRefused || undefined}
-            aria-describedby={identifierRefused ? ERROR_ID : undefined}
-          />
-        )}
-      </Field>
-
-      <div className="space-y-1.5">
-        <PasswordField
-          id="login-password"
-          label={t("password")}
-          inputRef={passwordRef}
-          value={password}
-          onValueChange={(value: string) => {
-            setPassword(value);
-            setFailure(null);
-          }}
-          autoComplete="current-password"
-          aria-invalid={passwordRefused || undefined}
-          aria-describedby={passwordRefused ? ERROR_ID : undefined}
+    <form onSubmit={submit} noValidate className="flex w-full flex-col gap-4">
+      {isMobile ? (
+        <FormControlField
+          control={form.control}
+          name={LOGIN_FORM_FIELDS.identifier}
+          label={t("phone")}
+          htmlFor={IDENTIFIER_ID}
+        >
+          {(field) => (
+            <MsisdnInput
+              id={IDENTIFIER_ID}
+              ref={field.ref}
+              name="username"
+              autoComplete="username"
+              enterKeyHint="next"
+              required
+              value={field.value ?? ""}
+              onValueChange={field.onChange}
+              onBlur={field.onBlur}
+              locale={locale === "fa" ? "fa-IR" : "en-US"}
+              aria-invalid={identifierRefused || undefined}
+              aria-describedby={identifierRefused ? ERROR_ID : undefined}
+            />
+          )}
+        </FormControlField>
+      ) : (
+        <FormTextField
+          control={form.control}
+          name={LOGIN_FORM_FIELDS.identifier}
+          id={IDENTIFIER_ID}
+          label={t("accountIdentifierLabel")}
+          type="text"
+          size="touch"
+          autoComplete="username"
+          autoCapitalize="none"
+          autoCorrect="off"
+          spellCheck={false}
+          enterKeyHint="next"
+          required
+          dir="ltr"
+          showError={false}
+          aria-describedby={identifierRefused ? ERROR_ID : undefined}
         />
-        {failure && (
-          <FieldMessage id={ERROR_ID} variant="error" role="alert">
-            {errorText}
-          </FieldMessage>
-        )}
-      </div>
+      )}
+
+      <FormPasswordField
+        control={form.control}
+        name={LOGIN_FORM_FIELDS.password}
+        id={PASSWORD_ID}
+        label={t("password")}
+        autoComplete="current-password"
+        showError={false}
+        aria-describedby={passwordRefused ? ERROR_ID : undefined}
+        className="block gap-0 space-y-1.5"
+      >
+        <FormRootError control={form.control} id={ERROR_ID} />
+      </FormPasswordField>
 
       <Button
         type="submit"

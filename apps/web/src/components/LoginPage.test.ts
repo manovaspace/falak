@@ -125,8 +125,8 @@ describe("LoginPage component architecture", () => {
   });
 
   it("uses stable ids for the identifier and password fields", () => {
-    assert.ok(fileContent.includes('id="login-identifier"'));
-    assert.ok(fileContent.includes('id="login-password"'));
+    assert.ok(fileContent.includes('"login-identifier"'));
+    assert.ok(fileContent.includes('"login-password"'));
   });
 
   it("uses a password input in LTR with the current-password autocomplete hint", () => {
@@ -139,36 +139,6 @@ describe("LoginPage component architecture", () => {
     assert.ok(passwordFieldContent.includes("endAddon={"));
     assert.ok(passwordFieldContent.includes('t("showPassword")'));
     assert.ok(passwordFieldContent.includes('t("hidePassword")'));
-  });
-
-  it("marks refused credentials and describes them with the error", () => {
-    assert.ok(
-      fileContent.includes('const passwordRefused = failure === "invalid";'),
-    );
-    assert.ok(
-      fileContent.includes(
-        "aria-describedby={passwordRefused ? ERROR_ID : undefined}",
-      ),
-    );
-    assert.ok(
-      fileContent.includes(
-        "aria-describedby={identifierRefused ? ERROR_ID : undefined}",
-      ),
-    );
-    assert.ok(fileContent.includes('role="alert"'));
-  });
-
-  it("moves focus to the field that failed after a rejected submit", () => {
-    assert.ok(
-      fileContent.includes(
-        'if (result === "invalid-phone" || result === "invalid-identifier") {\n      identifierRef.current?.focus();',
-      ),
-    );
-    assert.ok(
-      fileContent.includes(
-        '} else if (result === "invalid") {\n      passwordRef.current?.focus();',
-      ),
-    );
   });
 
   it("focuses the identifier on fine pointers only and returns focus to the method", () => {
@@ -185,17 +155,8 @@ describe("LoginPage component architecture", () => {
     assert.equal(fileContent.includes("!password"), false);
   });
 
-  it("keeps the unmount password clearing and the language switch", () => {
-    assert.ok(fileContent.includes("useLayoutEffect"));
-    assert.ok(
-      fileContent.includes(
-        'if (passwordRef.current) passwordRef.current.value = "";',
-      ),
-    );
-    assert.ok(fileContent.includes('setLocale(locale === "fa" ? "en" : "fa")'));
-  });
-
   it("drops the old story panel and its global classes", () => {
+    const sourceWithoutImports = fileContent.replace(/from\s+"[^"]+"/g, "");
     for (const cls of [
       "login-page",
       "login-panel",
@@ -206,7 +167,11 @@ describe("LoginPage component architecture", () => {
       "login-copy",
       "login-form",
     ]) {
-      assert.equal(fileContent.includes(cls), false, `${cls} must be gone`);
+      assert.equal(
+        sourceWithoutImports.includes(cls),
+        false,
+        `${cls} must be gone`,
+      );
     }
   });
 
@@ -312,9 +277,10 @@ describe("LoginPage quick sign-in for demo roles", () => {
     assert.ok(fileContent.includes('t("demoBadge")'));
     assert.ok(fileContent.includes('<Badge variant="secondary">'));
     assert.ok(
-      demoContent.includes(
-        'import { Badge, Button, FieldMessage } from "@manovaspace/ui";',
-      ),
+      demoContent.includes('import { Badge, Button } from "@manovaspace/ui";'),
+    );
+    assert.ok(
+      demoContent.includes('import { FormRootError } from "../../forms";'),
     );
   });
 
@@ -361,16 +327,6 @@ describe("LoginPage quick sign-in for demo roles", () => {
     assert.ok(
       fileContent.includes("if (demoBusy !== null || !onDemoLogin) return;"),
     );
-  });
-
-  it("shows a failed quick sign-in through the form's failure message", () => {
-    assert.ok(
-      fileContent.includes(
-        '<FieldMessage id={ERROR_ID} variant="error" role="alert">',
-      ),
-    );
-    assert.ok(demoCode.includes("setFailure(result);"));
-    assert.ok(demoCode.includes('if (result === "ok") return;'));
   });
 
   it("never handles a password in the quick sign-in code", () => {

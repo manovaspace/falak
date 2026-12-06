@@ -1,6 +1,6 @@
-import { Badge, Button, FieldMessage } from "@manovaspace/ui";
+import { Badge, Button } from "@manovaspace/ui";
 import { useI18n } from "../../../lib/i18n";
-import { failureText } from "../../../lib/login-failure";
+import { FormRootError } from "../../forms";
 import { LoadingSpinner } from "../../loading/LoadingSpinner";
 import { DEMO_BUTTON, DEMO_ROLE_KEYS, ERROR_ID } from "./constants";
 import type { LoginPageController } from "./useLoginPage";
@@ -14,8 +14,7 @@ export function DemoSignIn({
   demoRoles: string[];
 }) {
   const { t } = useI18n();
-  const { demoBusy, failure, startDemo } = login;
-  const errorText = failure ? failureText(failure, t) : "";
+  const { demoBusy, form, startDemo } = login;
   return (
     <section
       aria-labelledby="demo-login-heading"
@@ -51,11 +50,7 @@ export function DemoSignIn({
           );
         })}
       </div>
-      {failure && (
-        <FieldMessage id={ERROR_ID} variant="error" role="alert">
-          {errorText}
-        </FieldMessage>
-      )}
+      <FormRootError control={form.control} id={ERROR_ID} />
     </section>
   );
 }
