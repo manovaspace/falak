@@ -1,21 +1,26 @@
-import { AmountInput, Button, Field, Input } from "@manovaspace/ui";
+import { AmountInput, Button, Input } from "@manovaspace/ui";
 import {
+  FormField,
   PickerTrigger,
   Textarea,
   WheelDateTimePicker,
 } from "@manovaspace/ui/experimental";
+import { type BaseSyntheticEvent, Fragment } from "react";
+import {
+  FormControlField,
+  FormValidatedField,
+} from "../../../components/forms";
 import Icon from "../../../components/Icon";
 import { StepSection } from "../../../components/wizards/StepContent";
 import type {
   CreateEntryKind,
-  entryCoreFieldErrors,
   entryFieldVisibility,
-  validateTransferInput,
 } from "../../../lib/entry-rules";
 import { shiftInstantToTehranDay } from "../../../lib/expense-edit";
 import { formatFileSize } from "../../../lib/file-size";
 import { useI18n } from "../../../lib/i18n";
 import type { ExpenseCategory } from "../model/categories";
+import type { ExpenseWizardFieldErrors } from "../model/expense-wizard-form";
 import { EntryTypeSelector } from "./EntryWizardSections";
 import { ExpenseWizardDetailFields } from "./ExpenseWizardDetailFields";
 import { categoryIcons } from "./expense-wizard-category-icons";
@@ -40,11 +45,9 @@ export function ExpenseWizardFieldsStep({
   selectedCategory,
   parsedPaid,
   paidDigits,
-  paidExceedsTotal,
   showDueDate,
   vis,
-  coreErrors,
-  transferErrors,
+  fieldErrors,
   onSubmit,
 }: {
   entryType: CreateEntryKind;
@@ -63,25 +66,13 @@ export function ExpenseWizardFieldsStep({
   selectedCategory: ExpenseCategory | undefined;
   parsedPaid: number;
   paidDigits: string;
-  paidExceedsTotal: boolean;
   showDueDate: boolean;
   vis: ReturnType<typeof entryFieldVisibility>;
-  coreErrors: ReturnType<typeof entryCoreFieldErrors>;
-  transferErrors: ReturnType<typeof validateTransferInput>;
-  onSubmit: () => void;
+  fieldErrors: ExpenseWizardFieldErrors;
+  onSubmit: (event?: BaseSyntheticEvent) => Promise<void>;
 }) {
   const { locale, t, localizeDigits } = useI18n();
-  const {
-    amount,
-    setAmount,
-    title,
-    setTitle,
-    purchaseAt,
-    setPurchaseAt,
-    accountId,
-    notes,
-    setNotes,
-  } = fields;
+  const { form } = fields;
   const {
     setIsCategoryPageOpen,
     setCategoryQuery,
@@ -142,153 +133,176 @@ export function ExpenseWizardFieldsStep({
       )}
 
       <form
+        noValidate
         onSubmit={(e) => {
           e.preventDefault();
-          onSubmit();
+          void onSubmit(e);
         }}
         className="space-y-4"
       >
         {/* Date and category */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-          <div className="flex flex-col gap-1.5">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-foreground">
-                {t("expenseDate")}
-              </span>
-              <div className="flex items-center gap-1.5 text-xs">
-                <Button
-                  type="button"
-                  variant="link"
-                  size="sm"
-                  onClick={() => {
-                    markDirty();
-                    setPurchaseAt((current) =>
-                      shiftInstantToTehranDay(current, todayTehranDay),
-                    );
-                  }}
-                >
-                  <span
-                    className={
-                      purchaseTehranDay === todayTehranDay
-                        ? "font-semibold"
-                        : "text-muted-foreground"
-                    }
-                  >
-                    {t("today")}
+          <FormField
+            control={form.control}
+            name="purchaseAt"
+            render={({ field }) => (
+              <div className="flex flex-col gap-1.5">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-semibold text-foreground">
+                    {t("expenseDate")}
                   </span>
-                </Button>
-                <span className="text-muted-foreground/40">•</span>
-                <Button
-                  type="button"
-                  variant="link"
-                  size="sm"
-                  onClick={() => {
-                    markDirty();
-                    setPurchaseAt((current) =>
-                      shiftInstantToTehranDay(current, yesterdayTehranDay),
-                    );
-                  }}
-                >
-                  <span
-                    className={
-                      purchaseTehranDay === yesterdayTehranDay
-                        ? "font-semibold"
-                        : "text-muted-foreground"
+                  <div className="flex items-center gap-1.5 text-xs">
+                    {(
+                      [
+                        { day: todayTehranDay, label: t("today") },
+                        { day: yesterdayTehranDay, label: t("yesterday") },
+                      ] as const
+                    ).map((item, idx) => (
+                      <Fragment key={item.day}>
+                        {idx > 0 && (
+                          <span className="text-muted-foreground/40">•</span>
+                        )}
+                        <Button
+                          type="button"
+                          variant="link"
+                          size="sm"
+                          onClick={() => {
+                            markDirty();
+                            field.onChange(
+                              shiftInstantToTehranDay(field.value, item.day),
+                            );
+                          }}
+                        >
+                          <span
+                            className={
+                              purchaseTehranDay === item.day
+                                ? "font-semibold"
+                                : "text-muted-foreground"
+                            }
+                          >
+                            {item.label}
+                          </span>
+                        </Button>
+                      </Fragment>
+                    ))}
+                  </div>
+                </div>
+                <WheelDateTimePicker
+                  placeholder={t("expenseDate")}
+                  value={field.value}
+                  onValueChange={(next) => {
+                    if (next) {
+                      markDirty();
+                      field.onChange(next);
                     }
-                  >
-                    {t("yesterday")}
-                  </span>
-                </Button>
+                  }}
+                  locale={locale}
+                  timeZone="Asia/Tehran"
+                  size="touch"
+                  className="w-full"
+                />
               </div>
-            </div>
-            <WheelDateTimePicker
-              placeholder={t("expenseDate")}
-              value={purchaseAt}
-              onValueChange={(next) => {
-                if (next) {
-                  markDirty();
-                  setPurchaseAt(next);
-                }
-              }}
-              locale={locale}
-              timeZone="Asia/Tehran"
-              size="touch"
-              className="w-full"
-            />
-          </div>
+            )}
+          />
 
           {entryType !== "transfer" && (
-            <Field
+            <FormControlField
+              control={form.control}
+              name="categoryId"
               label={t("expenseCategory")}
               htmlFor="wizard-expense-category"
               required
             >
-              <PickerTrigger
-                id="wizard-expense-category"
-                size="touch"
-                icon={
-                  <Icon
-                    name={
-                      categoryIcons[selectedCategory?.slug || ""] || "receipt"
-                    }
-                    className="size-3"
-                  />
-                }
-                label={
-                  selectedCategory
-                    ? locale === "fa"
-                      ? selectedCategory.name_fa
-                      : selectedCategory.name_en
-                    : undefined
-                }
-                placeholder={t("expenseCategory")}
-                changeLabel={t("change")}
-                aria-required="true"
-                onClick={() => {
-                  setCategoryQuery("");
-                  setIsCategoryPageOpen(true);
-                }}
-              />
-            </Field>
+              {(field) => (
+                <PickerTrigger
+                  ref={field.ref}
+                  id="wizard-expense-category"
+                  size="touch"
+                  icon={
+                    <Icon
+                      name={
+                        categoryIcons[selectedCategory?.slug || ""] || "receipt"
+                      }
+                      className="size-3"
+                    />
+                  }
+                  label={
+                    selectedCategory
+                      ? locale === "fa"
+                        ? selectedCategory.name_fa
+                        : selectedCategory.name_en
+                      : undefined
+                  }
+                  placeholder={t("expenseCategory")}
+                  changeLabel={t("change")}
+                  aria-required="true"
+                  onClick={() => {
+                    setCategoryQuery("");
+                    setIsCategoryPageOpen(true);
+                  }}
+                />
+              )}
+            </FormControlField>
           )}
         </div>
 
         {/* Title */}
-        <Field label={t("expenseTitle")} htmlFor="wizard-expense-title">
-          <Input
-            id="wizard-expense-title"
-            size="touch"
-            value={title}
-            onChange={(e) => {
-              markDirty();
-              setTitle(e.target.value);
-            }}
-            placeholder={t("titlePlaceholder")}
-            maxLength={30}
-          />
-        </Field>
+        <FormControlField
+          control={form.control}
+          name="title"
+          label={t("expenseTitle")}
+          htmlFor="wizard-expense-title"
+        >
+          {(field) => (
+            <Input
+              ref={field.ref}
+              id="wizard-expense-title"
+              size="touch"
+              value={field.value}
+              onChange={(e) => {
+                markDirty();
+                field.onChange(e);
+              }}
+              onBlur={field.onBlur}
+              placeholder={t("titlePlaceholder")}
+              maxLength={30}
+            />
+          )}
+        </FormControlField>
 
         {/* Total and account (or Transfer from/to accounts) */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-          <Field label={t("amount")} htmlFor="wizard-expense-amount" required>
-            <AmountInput
-              id="wizard-expense-amount"
-              mode="digits"
-              value={amount}
-              onValueChange={(v) => {
-                markDirty();
-                setAmount(v);
-              }}
-              unit={t("toman")}
-              locale={locale === "fa" ? "fa-IR" : "en-US"}
-              words={false}
-              size="touch"
-              placeholder={localizeDigits("0")}
-              aria-required="true"
-            />
-          </Field>
+          <FormControlField
+            control={form.control}
+            name="amount"
+            label={t("amount")}
+            htmlFor="wizard-expense-amount"
+            required
+          >
+            {(field) => (
+              <AmountInput
+                ref={field.ref}
+                id="wizard-expense-amount"
+                mode="digits"
+                value={field.value}
+                onValueChange={(v) => {
+                  markDirty();
+                  field.onChange(v);
+                }}
+                onBlur={field.onBlur}
+                unit={t("toman")}
+                locale={locale === "fa" ? "fa-IR" : "en-US"}
+                words={false}
+                size="touch"
+                placeholder={localizeDigits("0")}
+                aria-required="true"
+              />
+            )}
+          </FormControlField>
 
-          <Field
+          <FormValidatedField
+            control={form.control}
+            name="accountId"
             label={
               entryType === "transfer"
                 ? t("entryFromAccount")
@@ -296,86 +310,89 @@ export function ExpenseWizardFieldsStep({
             }
             htmlFor="wizard-expense-account"
             required={entryType === "transfer" || parsedPaid > 0}
-            error={
-              entryType === "transfer"
-                ? transferErrors.fromAccountId
-                  ? t(transferErrors.fromAccountId)
-                  : undefined
-                : parsedPaid > 0 && !accountId
-                  ? t("expenseAccountRequired")
-                  : undefined
-            }
+            error={fieldErrors.accountId}
           >
-            <PickerTrigger
-              id="wizard-expense-account"
-              size="touch"
-              icon={<Icon name="user" className="size-3" />}
-              label={selectedAccount?.label}
-              placeholder={t("selectAccount")}
-              changeLabel={t("change")}
-              aria-required={
-                entryType === "transfer" || parsedPaid > 0 || undefined
-              }
-              onClick={() => {
-                setAccountQuery("");
-                setIsAccountPageOpen(true);
-              }}
-            />
-          </Field>
+            {(field) => (
+              <PickerTrigger
+                ref={field.ref}
+                id="wizard-expense-account"
+                size="touch"
+                icon={<Icon name="user" className="size-3" />}
+                label={selectedAccount?.label}
+                placeholder={t("selectAccount")}
+                changeLabel={t("change")}
+                aria-required={
+                  entryType === "transfer" || parsedPaid > 0 || undefined
+                }
+                onClick={() => {
+                  setAccountQuery("");
+                  setIsAccountPageOpen(true);
+                }}
+              />
+            )}
+          </FormValidatedField>
         </div>
 
         {entryType === "transfer" ? (
-          <Field
+          <FormValidatedField
+            control={form.control}
+            name="toMoneyAccountId"
             label={t("entryToAccount")}
             htmlFor="wizard-entry-to-account"
             required
-            error={
-              transferErrors.toAccountId
-                ? t(transferErrors.toAccountId)
-                : undefined
-            }
+            error={fieldErrors.toMoneyAccountId}
           >
-            <PickerTrigger
-              id="wizard-entry-to-account"
-              size="touch"
-              icon={<Icon name="user" className="size-3" />}
-              label={selectedToAccount?.label}
-              placeholder={t("selectAccount")}
-              changeLabel={t("change")}
-              aria-required="true"
-              onClick={() => {
-                setToAccountQuery("");
-                setIsToAccountPageOpen(true);
-              }}
-            />
-          </Field>
+            {(field) => (
+              <PickerTrigger
+                ref={field.ref}
+                id="wizard-entry-to-account"
+                size="touch"
+                icon={<Icon name="user" className="size-3" />}
+                label={selectedToAccount?.label}
+                placeholder={t("selectAccount")}
+                changeLabel={t("change")}
+                aria-required="true"
+                onClick={() => {
+                  setToAccountQuery("");
+                  setIsToAccountPageOpen(true);
+                }}
+              />
+            )}
+          </FormValidatedField>
         ) : (
           <ExpenseWizardDetailFields
             fields={fields}
             pickers={pickers}
             markDirty={markDirty}
             paidDigits={paidDigits}
-            paidExceedsTotal={paidExceedsTotal}
             showDueDate={showDueDate}
             vis={vis}
-            coreErrors={coreErrors}
+            fieldErrors={fieldErrors}
             selectedCategory={selectedCategory}
           />
         )}
 
         {/* Notes */}
-        <Field label={t("expenseNotes")} htmlFor="wizard-expense-notes">
-          <Textarea
-            id="wizard-expense-notes"
-            rows={2}
-            value={notes}
-            onChange={(e) => {
-              markDirty();
-              setNotes(e.target.value);
-            }}
-            placeholder={t("notesPlaceholder")}
-          />
-        </Field>
+        <FormControlField
+          control={form.control}
+          name="notes"
+          label={t("expenseNotes")}
+          htmlFor="wizard-expense-notes"
+        >
+          {(field) => (
+            <Textarea
+              id="wizard-expense-notes"
+              rows={2}
+              value={field.value}
+              onChange={(e) => {
+                markDirty();
+                field.onChange(e);
+              }}
+              onBlur={field.onBlur}
+              placeholder={t("notesPlaceholder")}
+            />
+          )}
+        </FormControlField>
       </form>
     </StepSection>
   );

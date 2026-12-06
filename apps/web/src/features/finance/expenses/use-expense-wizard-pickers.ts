@@ -32,7 +32,7 @@ export function useExpenseWizardPickers({
     providerId,
     personPartyId,
     siteId,
-  } = fields;
+  } = fields.values;
 
   const [isCategoryPageOpen, setIsCategoryPageOpen] = useState(false);
   const [categoryQuery, setCategoryQuery] = useState("");

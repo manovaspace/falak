@@ -1,0 +1,195 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import type { ExpenseCategory } from "./categories";
+import {
+  expenseWizardFieldErrors,
+  expenseWizardFormDefaults,
+  expenseWizardFormSchema,
+} from "./expense-wizard-form";
+
+const OPTIONAL_CATEGORY = {
+  id: "cat-1",
+  nature: "operating",
+  field_toggles: {
+    counterparty: "optional",
+    person: "optional",
+    site: "optional",
+    item_lines: "optional",
+    attachment: "optional",
+    period: "optional",
+  },
+} as unknown as ExpenseCategory;
+
+const STRICT_CATEGORY = {
+  id: "cat-2",
+  nature: "owner",
+  field_toggles: {
+    counterparty: "required",
+    person: "required",
+    site: "required",
+    item_lines: "optional",
+    attachment: "required",
+    period: "required",
+  },
+} as unknown as ExpenseCategory;
+
+describe("expenseWizardFormSchema", () => {
+  it("accepts a valid non-transfer entry with amount and category", () => {
+    const defaults = expenseWizardFormDefaults(
+      [OPTIONAL_CATEGORY],
+      () => "2026-12-06T10:00:00.000Z",
+    );
+    const schema = expenseWizardFormSchema({
+      entryType: "out",
+      selectedCategory: OPTIONAL_CATEGORY,
+      hasAttachment: false,
+      multiSite: false,
+    });
+
+    assert.equal(schema.safeParse(defaults).success, false);
+    assert.equal(
+      schema.safeParse({ ...defaults, amount: "250000" }).success,
+      true,
+    );
+  });
+
+  it("reports MessageKey issues for invalid amount, category, and payment", () => {
+    const defaults = expenseWizardFormDefaults(
+      [],
+      () => "2026-12-06T10:00:00.000Z",
+    );
+    const schema = expenseWizardFormSchema({
+      entryType: "out",
+      selectedCategory: OPTIONAL_CATEGORY,
+      hasAttachment: false,
+      multiSite: false,
+    });
+
+    const emptyResult = schema.safeParse(defaults);
+    assert.equal(emptyResult.success, false);
+    if (!emptyResult.success) {
+      const byPath = new Map(
+        emptyResult.error.issues.map((i) => [String(i.path[0]), i.message]),
+      );
+      assert.equal(byPath.get("amount"), "expenseEditAmountInvalid");
+      assert.equal(byPath.get("categoryId"), "expenseEditCategoryRequired");
+    }
+
+    const overpaidErrors = expenseWizardFieldErrors(
+      {
+        ...defaults,
+        categoryId: "cat-1",
+        amount: "1000",
+        paidAmount: "2000",
+        accountId: "",
+      },
+      {
+        entryType: "out",
+        selectedCategory: OPTIONAL_CATEGORY,
+        hasAttachment: false,
+        multiSite: false,
+      },
+    );
+    assert.equal(overpaidErrors.paidAmount, "expensePaidExceedsTotal");
+    assert.equal(overpaidErrors.accountId, "expenseAccountRequired");
+  });
+
+  it("follows total when paidAll is true and ignores stale paidAmount", () => {
+    const defaults = expenseWizardFormDefaults(
+      [OPTIONAL_CATEGORY],
+      () => "2026-12-06T10:00:00.000Z",
+    );
+    const errors = expenseWizardFieldErrors(
+      {
+        ...defaults,
+        amount: "5000",
+        paidAmount: "99999",
+        paidAll: true,
+        accountId: "acc-1",
+      },
+      {
+        entryType: "in",
+        selectedCategory: OPTIONAL_CATEGORY,
+        hasAttachment: false,
+        multiSite: false,
+      },
+    );
+    assert.deepEqual(errors, {});
+  });
+
+  it("enforces required category core fields and period order", () => {
+    const defaults = expenseWizardFormDefaults(
+      [STRICT_CATEGORY],
+      () => "2026-12-06T10:00:00.000Z",
+    );
+    const missing = expenseWizardFieldErrors(
+      { ...defaults, amount: "1000" },
+      {
+        entryType: "out",
+        selectedCategory: STRICT_CATEGORY,
+        hasAttachment: false,
+        multiSite: true,
+      },
+    );
+    assert.equal(missing.providerId, "entryCoreFieldRequired");
+    assert.equal(missing.personPartyId, "entryCoreFieldRequired");
+    assert.equal(missing.siteId, "entryCoreFieldRequired");
+    assert.equal(missing.periodFrom, "entryCoreFieldRequired");
+    assert.equal(missing.attachment, "entryCoreFieldRequired");
+
+    const badPeriod = expenseWizardFieldErrors(
+      {
+        ...defaults,
+        amount: "1000",
+        providerId: "prov-1",
+        personPartyId: "pers-1",
+        siteId: "site-1",
+        periodFrom: "2026-12-10",
+        periodTo: "2026-12-05",
+      },
+      {
+        entryType: "out",
+        selectedCategory: STRICT_CATEGORY,
+        hasAttachment: true,
+        multiSite: true,
+      },
+    );
+    assert.equal(badPeriod.periodFrom, "entryPeriodInvalid");
+  });
+
+  it("validates transfers independently of category and attachments", () => {
+    const defaults = expenseWizardFormDefaults(
+      [],
+      () => "2026-12-06T10:00:00.000Z",
+    );
+    const schema = expenseWizardFormSchema({
+      entryType: "transfer",
+      selectedCategory: STRICT_CATEGORY,
+      hasAttachment: false,
+      multiSite: true,
+    });
+
+    const sameAccount = schema.safeParse({
+      ...defaults,
+      amount: "1000",
+      accountId: "acc-1",
+      toMoneyAccountId: "acc-1",
+    });
+    assert.equal(sameAccount.success, false);
+    if (!sameAccount.success) {
+      assert.equal(
+        sameAccount.error.issues[0]?.message,
+        "transferAccountsMustDiffer",
+      );
+      assert.equal(sameAccount.error.issues[0]?.path[0], "toMoneyAccountId");
+    }
+
+    const validTransfer = schema.safeParse({
+      ...defaults,
+      amount: "1000",
+      accountId: "acc-1",
+      toMoneyAccountId: "acc-2",
+    });
+    assert.equal(validTransfer.success, true);
+  });
+});

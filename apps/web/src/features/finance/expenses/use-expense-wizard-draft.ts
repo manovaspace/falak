@@ -45,28 +45,17 @@ export function useExpenseWizardDraft({
 }) {
   const {
     amount,
-    setAmount,
     categoryId,
-    setCategoryId,
     title,
-    setTitle,
     purchaseAt,
-    setPurchaseAt,
     accountId,
-    setAccountId,
     providerId,
-    setProviderId,
     siteId,
-    setSiteId,
     paidAmount,
-    setPaidAmount,
     paidAll,
-    setPaidAll,
     dueOn,
-    setDueOn,
     notes,
-    setNotes,
-  } = fields;
+  } = fields.values;
   const {
     imageData,
     _originalFilename,
@@ -179,17 +168,21 @@ export function useExpenseWizardDraft({
     draftIdRef.current = serverDraft.id;
     setDraftId(serverDraft.id);
     setStep(mapped.step);
-    setAmount(mapped.amount);
-    if (mapped.categoryId) setCategoryId(mapped.categoryId);
-    setTitle(mapped.title);
-    if (mapped.purchaseAt) setPurchaseAt(mapped.purchaseAt);
-    setAccountId(mapped.accountId);
-    setProviderId(mapped.providerId);
-    setSiteId(mapped.siteId);
-    setPaidAmount(mapped.paidAmount);
-    setPaidAll(mapped.paidAll);
-    setDueOn(mapped.dueOn);
-    setNotes(mapped.notes);
+    const current = fields.form.getValues();
+    fields.form.reset({
+      ...current,
+      amount: mapped.amount,
+      categoryId: mapped.categoryId || current.categoryId,
+      title: mapped.title,
+      purchaseAt: mapped.purchaseAt || current.purchaseAt,
+      accountId: mapped.accountId,
+      providerId: mapped.providerId,
+      siteId: mapped.siteId,
+      paidAmount: mapped.paidAmount,
+      paidAll: mapped.paidAll,
+      dueOn: mapped.dueOn,
+      notes: mapped.notes,
+    });
     if (mapped.hasFile) {
       setHasServerFile(true);
       setOriginalFilename(mapped.fileName ?? "");

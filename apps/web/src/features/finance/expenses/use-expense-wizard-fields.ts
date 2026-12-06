@@ -1,64 +1,40 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo } from "react";
+import { useWatch } from "react-hook-form";
+import { useZodForm } from "../../../shared/forms";
 import type { ExpenseCategory } from "../model/categories";
+import {
+  type ExpenseWizardFormValues,
+  type ExpenseWizardValidationContext,
+  expenseWizardFormDefaults,
+  expenseWizardFormSchema,
+} from "../model/expense-wizard-form";
 
-/** The typed fields of the expense form. Each value is saved to the server draft. */
-export function useExpenseWizardFields(categories: ExpenseCategory[]) {
-  const [amount, setAmount] = useState<string>("");
-  const [categoryId, setCategoryId] = useState<string>(categories[0]?.id || "");
+/** The typed fields of the expense form, backed by react-hook-form and zod. */
+export function useExpenseWizardFields(
+  categories: ExpenseCategory[],
+  getValidationContext: () => ExpenseWizardValidationContext,
+) {
+  const schema = useMemo(
+    () => expenseWizardFormSchema(getValidationContext),
+    [getValidationContext],
+  );
+  const { form, submit } = useZodForm(schema, {
+    defaultValues: expenseWizardFormDefaults(categories),
+    reValidateMode: "onSubmit",
+  });
+  const values = useWatch({ control: form.control }) as ExpenseWizardFormValues;
 
   useEffect(() => {
     const firstCategory = categories[0];
-    if (!categoryId && firstCategory) {
-      setCategoryId(firstCategory.id);
+    if (!form.getValues("categoryId") && firstCategory) {
+      form.setValue("categoryId", firstCategory.id);
     }
-  }, [categoryId, categories]);
-  const [title, setTitle] = useState<string>("");
-  const [purchaseAt, setPurchaseAt] = useState<string>(() =>
-    new Date().toISOString(),
-  );
-  const [accountId, setAccountId] = useState<string>("");
-  const [toMoneyAccountId, setToMoneyAccountId] = useState<string>("");
-  const [providerId, setProviderId] = useState<string>("");
-  const [personPartyId, setPersonPartyId] = useState<string>("");
-  const [periodFrom, setPeriodFrom] = useState<string>("");
-  const [periodTo, setPeriodTo] = useState<string>("");
-  const [siteId, setSiteId] = useState<string>("");
-  const [paidAmount, setPaidAmount] = useState<string>("");
-  const [paidAll, setPaidAll] = useState<boolean>(false);
-  const [dueOn, setDueOn] = useState<string>("");
-  const [notes, setNotes] = useState<string>("");
+  }, [categories, form]);
 
   return {
-    amount,
-    setAmount,
-    categoryId,
-    setCategoryId,
-    title,
-    setTitle,
-    purchaseAt,
-    setPurchaseAt,
-    accountId,
-    setAccountId,
-    toMoneyAccountId,
-    setToMoneyAccountId,
-    providerId,
-    setProviderId,
-    personPartyId,
-    setPersonPartyId,
-    periodFrom,
-    setPeriodFrom,
-    periodTo,
-    setPeriodTo,
-    siteId,
-    setSiteId,
-    paidAmount,
-    setPaidAmount,
-    paidAll,
-    setPaidAll,
-    dueOn,
-    setDueOn,
-    notes,
-    setNotes,
+    form,
+    submit,
+    values,
   };
 }
 

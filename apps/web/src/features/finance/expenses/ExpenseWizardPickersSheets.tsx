@@ -30,18 +30,8 @@ export function ExpenseWizardPickersSheets({
   pickers: ExpenseWizardPickers;
 }) {
   const { locale, t } = useI18n();
-  const {
-    categoryId,
-    setCategoryId,
-    accountId,
-    setAccountId,
-    toMoneyAccountId,
-    setToMoneyAccountId,
-    providerId,
-    setProviderId,
-    personPartyId,
-    setPersonPartyId,
-  } = fields;
+  const { categoryId, accountId, toMoneyAccountId, providerId, personPartyId } =
+    fields.values;
   const {
     isCategoryPageOpen,
     categoryQuery,
@@ -98,7 +88,7 @@ export function ExpenseWizardPickersSheets({
         onSelect={(id) => {
           if (id) {
             markDirty();
-            setCategoryId(id);
+            fields.form.setValue("categoryId", id);
           }
           closePickers();
         }}
@@ -120,7 +110,7 @@ export function ExpenseWizardPickersSheets({
         selectedId={accountId || null}
         onSelect={(id) => {
           markDirty();
-          setAccountId(id ?? "");
+          fields.form.setValue("accountId", id ?? "");
           closePickers();
         }}
         noneOption={
@@ -146,7 +136,7 @@ export function ExpenseWizardPickersSheets({
                   cardNumber: input.accountRef || undefined,
                 });
                 markDirty();
-                setAccountId(created.id);
+                fields.form.setValue("accountId", created.id);
                 closePickers();
               }}
             />
@@ -175,7 +165,7 @@ export function ExpenseWizardPickersSheets({
         selectedId={providerId || null}
         onSelect={(id) => {
           markDirty();
-          setProviderId(id ?? "");
+          fields.form.setValue("providerId", id ?? "");
           closePickers();
         }}
         noneOption={{ label: t("noProvider") }}
@@ -192,7 +182,7 @@ export function ExpenseWizardPickersSheets({
               onSubmit={async (input) => {
                 const created = await createProvider.mutateAsync(input);
                 markDirty();
-                setProviderId(created.id);
+                fields.form.setValue("providerId", created.id);
                 closePickers();
               }}
             />
@@ -219,7 +209,7 @@ export function ExpenseWizardPickersSheets({
         toMoneyAccountId={toMoneyAccountId}
         onSelectToAccount={(id) => {
           markDirty();
-          setToMoneyAccountId(id);
+          fields.form.setValue("toMoneyAccountId", id);
         }}
         isPersonOpen={isPersonPageOpen}
         onClosePerson={closePickers}
@@ -232,7 +222,7 @@ export function ExpenseWizardPickersSheets({
         personPartyId={personPartyId}
         onSelectPerson={(id) => {
           markDirty();
-          setPersonPartyId(id);
+          fields.form.setValue("personPartyId", id);
         }}
       />
     </>
