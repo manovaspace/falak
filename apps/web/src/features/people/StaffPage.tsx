@@ -23,8 +23,8 @@ import ResponsiveSheet from "../../components/Sheet";
 import { ToneBadge } from "../../components/ui";
 import { useI18n } from "../../lib/i18n";
 import { singleField } from "../../lib/list/filter-fields";
+import { useSavedNotice } from "../../shared/saved-notice";
 import { localeTag, useCanManagePeople, usePeople } from "./people-provider";
-import { useSavedNotice } from "./saved-notice";
 
 type StatusFilter = "active" | "all";
 

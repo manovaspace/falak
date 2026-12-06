@@ -97,4 +97,44 @@ describe("runAll", () => {
       ["components-no-query-client:features/me/Page.tsx"],
     );
   });
+
+  it("fails lib, shared and modules files that import a feature", () => {
+    const dir = tree({
+      "lib/a.ts": 'import { x } from "../features/org";',
+      "shared/b.ts": 'import { x } from "../features/me/x";',
+      "modules/c.ts": 'import { x } from "../features/people/y";',
+    });
+    assert.deepEqual(
+      runAll(dir)
+        .failing.map((f) => `${f.rule}:${f.file}`)
+        .sort(),
+      [
+        "lower-layers-no-features:lib/a.ts",
+        "lower-layers-no-features:modules/c.ts",
+        "lower-layers-no-features:shared/b.ts",
+      ],
+    );
+  });
+
+  it("lets code enter another feature only through its index", () => {
+    const dir = tree({
+      "features/org/index.ts": 'export { A } from "./members/A";',
+      "features/org/members/A.tsx": 'import { B } from "../settings/B";',
+      "features/people/Bad.tsx": 'import { A } from "../org/members/A";',
+      "features/people/Good.tsx": 'import { A } from "../org";',
+      "components/Bad.tsx": 'import { A } from "../features/org/members/A";',
+      "components/Good.tsx": 'import { A } from "../features/org/index";',
+      "app/(ops)/org/page.tsx":
+        'import { A } from "../../../features/org/members/A";',
+    });
+    assert.deepEqual(
+      runAll(dir)
+        .failing.map((f) => `${f.rule}:${f.file}`)
+        .sort(),
+      [
+        "feature-public-api:components/Bad.tsx",
+        "feature-public-api:features/people/Bad.tsx",
+      ],
+    );
+  });
 });

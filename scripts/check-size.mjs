@@ -30,7 +30,7 @@ export const ALLOW = {
   "components/wizards/ExpenseWizard.tsx": 1668,
   "lib/data/expenses.ts": 1151,
   "components/auth/InvitePage.tsx": 1076,
-  "components/parties/PartyDetailSheet.tsx": 1038,
+  "components/parties/PartyDetailSheet.tsx": 1035,
   "lib/data/expense-categories.ts": 957,
   "lib/auth-client.ts": 849,
   "components/ActivityPage.tsx": 734,

@@ -2,9 +2,9 @@
 
 import { useMinimumVisible } from "@manovaspace/ui/loading";
 import { useEffect, useState } from "react";
-import { useSavedNotice } from "../../features/people/saved-notice";
 import { useI18n } from "../../lib/i18n";
 import type { Expense, ExpensePayment } from "../../lib/store";
+import { useSavedNotice } from "../../shared/saved-notice";
 import { InlineLoadError } from "../InlineLoadError";
 import { MIN_SKELETON_MS } from "../loading/min-skeleton";
 import ResponsiveSheet from "../Sheet";

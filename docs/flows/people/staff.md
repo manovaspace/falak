@@ -16,21 +16,21 @@ I keep the list of employees, their pay settings and their job level, so payroll
 
 ## Entry points
 - Module tile «کارکنان» (Staff) on `/people`, section key `staff`, needs `people.manage` (`apps/web/src/modules/people/manifest.ts`).
-- Route `/people/staff` (`apps/web/src/app/(ops)/people/staff/page.tsx`).
-- Route `/people/staff/[id]` for one employee (`apps/web/src/app/(ops)/people/staff/[id]/page.tsx`).
+- Route `/people/staff` (`apps/web/src/features/people/StaffPage.tsx`).
+- Route `/people/staff/[id]` for one employee (`apps/web/src/features/people/EmployeePage.tsx`).
 - Add employee action on the staff list (`PeopleProvider.addEmployee`; button placement inferred).
 
 ## Steps
-1. Open `/people/staff`. The page reads the people document from the shared provider (`apps/web/src/components/people/people-provider.tsx`).
+1. Open `/people/staff`. The page reads the people document from the shared provider (`apps/web/src/features/people/people-provider.tsx`).
 2. Add an employee with the add action. A new employee starts active, with all allowances at zero and the insurance and other deduction keys at zero (`packages/people/src/domain/defaults.ts`, `createEmployee`).
 3. Open an employee from the list to `/people/staff/[id]`. Edit name, pay fields, job level and active flag (inferred from the provider's save methods).
-4. Link the employee to a user account in the account field «حساب کاربری» (Account). Choose «بدون حساب کاربری» (No account) to unlink. Hint: «اگر این فرد خودش وارد سیستم می‌شود، حسابش را وصل کنید تا حقوق و دسترسی او یک‌جا دیده شود.» (If this person signs in themselves, link their account so their pay and access show in one place.) (`apps/web/src/components/people/EmployeeAccountField.tsx`).
-5. Each change is saved to the server as one document. Saves are coalesced. A short inline confirmation shows for about 4 seconds (`apps/web/src/components/people/saved-notice.ts`).
+4. Link the employee to a user account in the account field «حساب کاربری» (Account). Choose «بدون حساب کاربری» (No account) to unlink. Hint: «اگر این فرد خودش وارد سیستم می‌شود، حسابش را وصل کنید تا حقوق و دسترسی او یک‌جا دیده شود.» (If this person signs in themselves, link their account so their pay and access show in one place.) (`apps/web/src/features/people/EmployeeAccountField.tsx`).
+5. Each change is saved to the server as one document. Saves are coalesced. A short inline confirmation shows for about 4 seconds (`apps/web/src/shared/saved-notice.ts`).
 
 ## States
 - **Loading:** the provider loads the document once. The page waits for it (inferred: no skeleton copy checked).
 - **Empty:** «کارمندی نیست.» (No employees yet.) when the list has no employees.
-- **Load error:** alert with the people load failure copy from `PeopleSyncNotice` (`apps/web/src/components/people/PeopleSyncNotice.tsx`).
+- **Load error:** alert with the people load failure copy from `PeopleSyncNotice` (`apps/web/src/features/people/PeopleSyncNotice.tsx`).
 - **Save error:** alert with the people save failure copy. The change stays on screen (inferred: retry path not checked).
 - **Save conflict:** a 409 from the server reloads the document and shows the conflict alert. Re-enter the change after reload.
 - **No permission:** user without both `people.manage` and `people.payroll.read` sees «فقط مدیر.» (Managers only.) on `/people` and «به این بخش دسترسی ندارید» (You do not have access to this section) on the staff routes.

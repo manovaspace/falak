@@ -5,7 +5,6 @@ import { buttonVariants, cn } from "@manovaspace/ui";
 import { useMinimumVisible } from "@manovaspace/ui/loading";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { useSavedNotice } from "../../features/people/saved-notice";
 import {
   type Provider,
   type ProviderInput,
@@ -13,6 +12,7 @@ import {
   useUpdateProvider,
 } from "../../lib/data/providers";
 import { useI18n } from "../../lib/i18n";
+import { useSavedNotice } from "../../shared/saved-notice";
 import Icon from "../Icon";
 import { InlineLoadError } from "../InlineLoadError";
 import { MIN_SKELETON_MS } from "../loading/min-skeleton";
