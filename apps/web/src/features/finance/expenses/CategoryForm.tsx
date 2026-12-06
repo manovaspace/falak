@@ -1,36 +1,42 @@
 "use client";
 
 import {
-  Combobox,
-  Field,
   Input,
-  SegmentedControl,
-  Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
 } from "@manovaspace/ui";
-import { type FormEvent, useEffect, useMemo, useState } from "react";
-import { type MessageKey, useI18n } from "../../../lib/i18n";
+import { useEffect, useMemo, useState } from "react";
+import { useWatch } from "react-hook-form";
 import {
+  FormControlField,
+  FormPicker,
+  FormSegmentedControl,
+  FormSelect,
+  useFormRootMessage,
+} from "../../../components/forms";
+import { type MessageKey, useI18n } from "../../../lib/i18n";
+import { applyServerErrors, useZodForm } from "../../../shared/forms";
+import {
+  CATEGORY_ERROR_KEYS,
   CATEGORY_NATURES,
   type CategoryFormValues,
-  type CategoryNature,
   CORE_FIELD_MODES,
   CORE_FIELD_TOGGLE_KEYS,
-  type CoreFieldMode,
-  type CoreFieldToggleKey,
-  canSaveCategory,
-  categoryErrorKey,
-  DEFAULT_CORE_FIELD_TOGGLES,
   type ExpenseCategory,
   effectiveCreateNature,
   eligibleParentsForCategory,
   normalDirectionForNature,
-  normalizeFieldToggles,
   orderCategoriesTree,
 } from "../model/categories";
+import {
+  type CategoryFormFields,
+  canSaveCategoryForm,
+  categoryFormDefaults,
+  categoryFormSchema,
+  toCategoryFormValues,
+} from "../model/category-form";
 import { STANDARD_CATEGORY_CODES } from "../model/standard-categories";
 import {
   CATEGORY_NATURE_LABEL_KEYS,
@@ -66,22 +72,15 @@ export function CategoryForm({
   onCanSaveChange,
 }: CategoryFormProps) {
   const { t, locale, localizeDigits } = useI18n();
-  const [nameFa, setNameFa] = useState(current?.name_fa ?? "");
-  const [nameEn, setNameEn] = useState(current?.name_en ?? "");
-  const [parentId, setParentId] = useState<string>(current?.parent_id ?? "");
-  const [nature, setNature] = useState<CategoryNature>(
-    current?.nature ?? "operating",
-  );
+  // Set once the user picks a nature. A parent pick on create then stops
+  // changing the nature.
   const [natureOverridden, setNatureOverridden] = useState(Boolean(current));
-  const [standardCode, setStandardCode] = useState<string>(
-    current?.standard_category_code ?? "",
-  );
-  const [fieldToggles, setFieldToggles] = useState(
-    current
-      ? normalizeFieldToggles(current.field_toggles)
-      : { ...DEFAULT_CORE_FIELD_TOGGLES },
-  );
-  const [errorKey, setErrorKey] = useState<MessageKey | null>(null);
+  const { form, submit } = useZodForm(categoryFormSchema, {
+    defaultValues: categoryFormDefaults(current),
+    reValidateMode: "onSubmit",
+  });
+  const values = useWatch({ control: form.control }) as CategoryFormFields;
+  const message = useFormRootMessage(form.control);
 
   const orderedById = useMemo(() => {
     const ordered = orderCategoriesTree(categories);
@@ -104,61 +103,25 @@ export function CategoryForm({
     [t],
   );
 
-  const values: CategoryFormValues = useMemo(
-    () => ({
-      name_fa: nameFa,
-      name_en: nameEn,
-      nature,
-      parent_id: parentId || null,
-      standard_category_code: standardCode || null,
-      field_toggles: fieldToggles,
-    }),
-    [nameFa, nameEn, nature, parentId, standardCode, fieldToggles],
-  );
-
-  const canSave = canSaveCategory(values, current);
+  const canSave = canSaveCategoryForm(values, current);
 
   useEffect(() => {
     onCanSaveChange?.(canSave);
   }, [canSave, onCanSaveChange]);
 
-  const handleParentChange = (nextRaw: string) => {
-    const nextParentId = nextRaw === NO_PARENT_VALUE ? "" : nextRaw;
-    setParentId(nextParentId);
-    if (!current) {
-      setNature((prev) =>
-        effectiveCreateNature(
-          prev,
-          nextParentId || null,
-          categories,
-          natureOverridden,
-        ),
-      );
-    }
-  };
-
-  const handleNatureChange = (next: CategoryNature) => {
-    setNature(next);
-    setNatureOverridden(true);
-  };
-
-  const handleToggleChange = (key: CoreFieldToggleKey, mode: CoreFieldMode) => {
-    setFieldToggles((prev) => ({ ...prev, [key]: mode }));
-  };
-
-  const submit = async (event: FormEvent) => {
-    event.preventDefault();
-    if (!canSave || pending) return;
-    setErrorKey(null);
+  const save = submit(async (fields) => {
     try {
-      await onSubmit(values);
+      await onSubmit(toCategoryFormValues(fields));
     } catch (error) {
-      setErrorKey(categoryErrorKey(error));
+      applyServerErrors(form, error, {
+        codes: CATEGORY_ERROR_KEYS,
+        fallback: "errorGeneric",
+      });
     }
-  };
+  });
 
   const directionLabel =
-    normalDirectionForNature(nature) === "in"
+    normalDirectionForNature(values.nature) === "in"
       ? t("categoryDirectionIn")
       : t("categoryDirectionOut");
 
@@ -172,122 +135,150 @@ export function CategoryForm({
   );
 
   return (
-    <form id={formId} onSubmit={submit} className="flex flex-col gap-3">
-      <Field
+    <form
+      id={formId}
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (!canSave || pending) return;
+        void save(event);
+      }}
+      className="flex flex-col gap-3"
+    >
+      <FormControlField
+        control={form.control}
+        name="name_fa"
         label={t("expenseCategoryNameFA")}
         htmlFor={`${idPrefix}-name-fa`}
         required
       >
-        <Input
-          id={`${idPrefix}-name-fa`}
-          type="text"
-          size="touch"
-          dir="rtl"
-          maxLength={100}
-          value={nameFa}
-          onChange={(event) => setNameFa(event.target.value)}
-          required
-        />
-      </Field>
+        {(field) => (
+          <Input
+            id={`${idPrefix}-name-fa`}
+            type="text"
+            size="touch"
+            dir="rtl"
+            maxLength={100}
+            ref={field.ref}
+            value={field.value}
+            onChange={field.onChange}
+            onBlur={field.onBlur}
+            required
+          />
+        )}
+      </FormControlField>
 
-      <Field
+      <FormControlField
+        control={form.control}
+        name="name_en"
         label={t("expenseCategoryNameEN")}
         htmlFor={`${idPrefix}-name-en`}
         required
       >
-        <Input
-          id={`${idPrefix}-name-en`}
-          type="text"
-          size="touch"
-          dir="ltr"
-          maxLength={100}
-          value={nameEn}
-          onChange={(event) => setNameEn(event.target.value)}
-          required
-        />
-      </Field>
-
-      <Field label={t("categoryParent")} htmlFor={`${idPrefix}-parent`}>
-        <Select
-          value={parentId || NO_PARENT_VALUE}
-          onValueChange={handleParentChange}
-        >
-          <SelectTrigger
-            id={`${idPrefix}-parent`}
+        {(field) => (
+          <Input
+            id={`${idPrefix}-name-en`}
+            type="text"
             size="touch"
-            className="w-full"
-          >
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value={NO_PARENT_VALUE}>
-              {t("categoryNoParent")}
-            </SelectItem>
-            {parentOptions.map((option) => {
-              const node = orderedById.get(option.id);
-              const chainNames = [...(node?.parentChain ?? []), option].map(
-                (item) => (locale === "fa" ? item.name_fa : item.name_en),
-              );
-              const levelText = t("categoryLevelValue").replace(
-                "{n}",
-                localizeDigits(String(option.depth)),
-              );
-              return (
-                <SelectItem key={option.id} value={option.id}>
-                  {`${chainNames.join(" › ")} (${levelText})`}
-                </SelectItem>
-              );
-            })}
-          </SelectContent>
-        </Select>
-      </Field>
+            dir="ltr"
+            maxLength={100}
+            value={field.value}
+            onChange={field.onChange}
+            onBlur={field.onBlur}
+            required
+          />
+        )}
+      </FormControlField>
 
-      <Field
+      <FormSelect
+        control={form.control}
+        name="parent_id"
+        label={t("categoryParent")}
+        htmlFor={`${idPrefix}-parent`}
+        displayValue={(value) => value || NO_PARENT_VALUE}
+        fromDisplay={(next) => (next === NO_PARENT_VALUE ? "" : next)}
+        onValueChange={(parentId) => {
+          if (current) return;
+          form.setValue(
+            "nature",
+            effectiveCreateNature(
+              form.getValues("nature"),
+              parentId || null,
+              categories,
+              natureOverridden,
+            ),
+          );
+        }}
+      >
+        <SelectTrigger
+          id={`${idPrefix}-parent`}
+          size="touch"
+          className="w-full"
+        >
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value={NO_PARENT_VALUE}>
+            {t("categoryNoParent")}
+          </SelectItem>
+          {parentOptions.map((option) => {
+            const node = orderedById.get(option.id);
+            const chainNames = [...(node?.parentChain ?? []), option].map(
+              (item) => (locale === "fa" ? item.name_fa : item.name_en),
+            );
+            const levelText = t("categoryLevelValue").replace(
+              "{n}",
+              localizeDigits(String(option.depth)),
+            );
+            return (
+              <SelectItem key={option.id} value={option.id}>
+                {`${chainNames.join(" › ")} (${levelText})`}
+              </SelectItem>
+            );
+          })}
+        </SelectContent>
+      </FormSelect>
+
+      <FormSelect
+        control={form.control}
+        name="nature"
         label={t("categoryNature")}
         htmlFor={`${idPrefix}-nature`}
         hint={`${t("categoryNormalDirection")}: ${directionLabel} — ${t("categoryNatureHint")}`}
         required
+        onValueChange={() => setNatureOverridden(true)}
       >
-        <Select
-          value={nature}
-          onValueChange={(value) => handleNatureChange(value as CategoryNature)}
+        <SelectTrigger
+          id={`${idPrefix}-nature`}
+          size="touch"
+          className="w-full"
         >
-          <SelectTrigger
-            id={`${idPrefix}-nature`}
-            size="touch"
-            className="w-full"
-          >
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {CATEGORY_NATURES.map((item) => (
-              <SelectItem key={item} value={item}>
-                {t(CATEGORY_NATURE_LABEL_KEYS[item])}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </Field>
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          {CATEGORY_NATURES.map((item) => (
+            <SelectItem key={item} value={item}>
+              {t(CATEGORY_NATURE_LABEL_KEYS[item])}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </FormSelect>
 
-      <Field
+      <FormPicker
+        control={form.control}
+        name="standard_category_code"
         label={t("categoryStandardCode")}
         htmlFor={`${idPrefix}-standard-code`}
-      >
-        <Combobox
-          id={`${idPrefix}-standard-code`}
-          trigger="button"
-          size="touch"
-          locale={locale === "fa" ? "fa-IR" : "en-US"}
-          options={standardOptions}
-          value={standardCode || NO_STANDARD_CODE_VALUE}
-          onChange={(next) =>
-            setStandardCode(next === NO_STANDARD_CODE_VALUE ? "" : next)
-          }
-          placeholder={t("categoryNoStandardCode")}
-          searchPlaceholder={t("searchStandardCategories")}
-          emptyText={t("noStandardCategoriesFound")}
-        />
-      </Field>
+        id={`${idPrefix}-standard-code`}
+        trigger="button"
+        size="touch"
+        locale={locale === "fa" ? "fa-IR" : "en-US"}
+        options={standardOptions}
+        displayValue={(value) => value || NO_STANDARD_CODE_VALUE}
+        fromDisplay={(next) => (next === NO_STANDARD_CODE_VALUE ? "" : next)}
+        placeholder={t("categoryNoStandardCode")}
+        searchPlaceholder={t("searchStandardCategories")}
+        emptyText={t("noStandardCategoriesFound")}
+      />
 
       <div className="space-y-2.5 pt-1">
         <div className="space-y-0.5 text-start">
@@ -309,15 +300,13 @@ export function CategoryForm({
                 <span className="text-xs font-medium text-foreground">
                   {label}
                 </span>
-                <SegmentedControl
+                <FormSegmentedControl
+                  control={form.control}
+                  name={`field_toggles.${key}` as const}
                   size="lg"
                   aria-label={label}
                   className="w-full"
                   options={toggleModeOptions}
-                  value={fieldToggles[key]}
-                  onChange={(mode) =>
-                    handleToggleChange(key, mode as CoreFieldMode)
-                  }
                 />
               </div>
             );
@@ -325,9 +314,9 @@ export function CategoryForm({
         </div>
       </div>
 
-      {errorKey && (
+      {message && (
         <p role="alert" className="m-0 text-xs text-destructive">
-          {t(errorKey)}
+          {t(message as MessageKey)}
         </p>
       )}
     </form>

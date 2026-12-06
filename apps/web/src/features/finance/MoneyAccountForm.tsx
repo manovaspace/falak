@@ -1,27 +1,37 @@
 "use client";
 
 import {
-  Checkbox,
-  Combobox,
-  Field,
   Input,
-  Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
 } from "@manovaspace/ui";
 import { Textarea } from "@manovaspace/ui/experimental";
-import { type FormEvent, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo } from "react";
+import { useWatch } from "react-hook-form";
+import {
+  FormCheckbox,
+  FormControlField,
+  FormPicker,
+  FormSelect,
+  useFormRootMessage,
+} from "../../components/forms";
 import { type MessageKey, useI18n } from "../../lib/i18n";
+import { useZodForm } from "../../shared/forms";
 import type { SiteOption } from "../org";
 import type { PartyOption } from "./api/parties";
+import { MoneyAccountBankFields } from "./MoneyAccountBankFields";
 import {
-  canSaveMoneyAccount,
+  type MoneyAccountFields,
+  moneyAccountFormDefaults,
+  moneyAccountFormSchema,
+  toMoneyAccountInput,
+} from "./model/money-account-form";
+import {
   MONEY_ACCOUNT_KINDS,
   type MoneyAccountInput,
   type MoneyAccountKind,
-  maskAccountIdentifier,
   requiresHolderBinding,
   requiresSiteBinding,
 } from "./model/money-accounts";
@@ -73,28 +83,13 @@ export function MoneyAccountForm({
   onCanSaveChange,
 }: MoneyAccountFormProps) {
   const { t, locale } = useI18n();
-  const [kind, setKind] = useState<MoneyAccountKind>(
-    initial?.kind ?? "bank_account",
-  );
-  const [label, setLabel] = useState(initial?.label ?? "");
-  const [notes, setNotes] = useState(initial?.notes ?? "");
-  const [siteId, setSiteId] = useState(initial?.siteId ?? "");
-  const [holderPartyId, setHolderPartyId] = useState(
-    initial?.holderPartyId ?? "",
-  );
-  const [isTipBox, setIsTipBox] = useState(Boolean(initial?.isTipBox));
-  const [bankName, setBankName] = useState(initial?.bankName ?? "");
-  const [bankCode, setBankCode] = useState(initial?.bankCode ?? "");
-  const [accountNumber, setAccountNumber] = useState(
-    canReadSensitive ? (initial?.accountNumber ?? "") : "",
-  );
-  const [cardNumber, setCardNumber] = useState(
-    canReadSensitive ? (initial?.cardNumber ?? "") : "",
-  );
-  const [iban, setIban] = useState(
-    canReadSensitive ? (initial?.iban ?? "") : "",
-  );
-  const [errorKey, setErrorKey] = useState<MessageKey | null>(null);
+  const { form, submit } = useZodForm(moneyAccountFormSchema, {
+    defaultValues: moneyAccountFormDefaults(initial, canReadSensitive),
+    reValidateMode: "onSubmit",
+  });
+  const values = useWatch({ control: form.control }) as MoneyAccountFields;
+  const message = useFormRootMessage(form.control);
+  const { kind, siteId, holderPartyId, isTipBox } = values;
 
   const siteRequired = requiresSiteBinding(
     kind,
@@ -139,92 +134,82 @@ export function MoneyAccountForm({
     return mapped;
   }, [parties, holderPartyId, holderRequired, t]);
 
-  const canSave = canSaveMoneyAccount({
-    kind,
-    label,
-    siteId,
-    holderPartyId,
-    isTipBox,
-  });
+  const canSave = moneyAccountFormSchema.safeParse(values).success;
 
   useEffect(() => {
     onCanSaveChange?.(canSave);
   }, [canSave, onCanSaveChange]);
 
-  const handleKindChange = (next: MoneyAccountKind) => {
-    setKind(next);
-    if (next !== "cash_box") {
-      setIsTipBox(false);
-    }
-  };
-
-  const submit = async (event: FormEvent) => {
-    event.preventDefault();
-    if (!canSave || pending) return;
-    setErrorKey(null);
+  const save = submit(async (fields) => {
     try {
-      await onSubmit({
-        kind,
-        label,
-        notes,
-        siteId,
-        holderPartyId,
-        bankName,
-        bankCode,
-        accountNumber,
-        cardNumber,
-        iban,
-        isTipBox: kind === "cash_box" ? isTipBox : false,
-      });
+      await onSubmit(toMoneyAccountInput(fields));
     } catch (error) {
-      setErrorKey(moneyAccountErrorKey(error));
+      form.setError("root", {
+        type: "server",
+        message: moneyAccountErrorKey(error),
+      });
     }
-  };
-
-  const maskedPlaceholder = (raw?: string) =>
-    !canReadSensitive ? maskAccountIdentifier(raw, false) : undefined;
+  });
 
   return (
-    <form id={formId} onSubmit={submit} className="flex flex-col gap-3">
-      <Field label={t("accountKind")} htmlFor={`${idPrefix}-kind`} required>
-        <Select
-          value={kind}
-          onValueChange={(value) => handleKindChange(value as MoneyAccountKind)}
-        >
-          <SelectTrigger
-            id={`${idPrefix}-kind`}
-            size="touch"
-            className="w-full"
-          >
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {MONEY_ACCOUNT_KINDS.map((k) => (
-              <SelectItem key={k} value={k}>
-                {t(MONEY_ACCOUNT_KIND_LABEL_KEYS[k])}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </Field>
+    <form
+      id={formId}
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (!canSave || pending) return;
+        void save(event);
+      }}
+      className="flex flex-col gap-3"
+    >
+      <FormSelect
+        control={form.control}
+        name="kind"
+        label={t("accountKind")}
+        htmlFor={`${idPrefix}-kind`}
+        required
+        onValueChange={(next) => {
+          if (next !== "cash_box") form.setValue("isTipBox", false);
+        }}
+      >
+        <SelectTrigger id={`${idPrefix}-kind`} size="touch" className="w-full">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          {MONEY_ACCOUNT_KINDS.map((k) => (
+            <SelectItem key={k} value={k}>
+              {t(MONEY_ACCOUNT_KIND_LABEL_KEYS[k])}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </FormSelect>
 
-      <Field label={t("accountLabel")} htmlFor={`${idPrefix}-label`} required>
-        <Input
-          id={`${idPrefix}-label`}
-          type="text"
-          size="touch"
-          value={label}
-          onChange={(event) => setLabel(event.target.value)}
-          required
-        />
-      </Field>
+      <FormControlField
+        control={form.control}
+        name="label"
+        label={t("accountLabel")}
+        htmlFor={`${idPrefix}-label`}
+        required
+      >
+        {(field) => (
+          <Input
+            id={`${idPrefix}-label`}
+            type="text"
+            size="touch"
+            ref={field.ref}
+            value={field.value}
+            onChange={field.onChange}
+            onBlur={field.onBlur}
+            required
+          />
+        )}
+      </FormControlField>
 
       {kind === "cash_box" && (
         <div className="flex items-start gap-3 rounded-lg border border-border p-3">
-          <Checkbox
+          <FormCheckbox
+            control={form.control}
+            name="isTipBox"
             id={`${idPrefix}-tip-box`}
-            checked={isTipBox}
-            onCheckedChange={(checked) => setIsTipBox(checked === true)}
           />
           <label
             htmlFor={`${idPrefix}-tip-box`}
@@ -241,178 +226,100 @@ export function MoneyAccountForm({
       )}
 
       {(canReadSites || siteId !== "") && (
-        <Field
+        <FormSelect
+          control={form.control}
+          name="siteId"
           label={t("accountSite")}
           htmlFor={`${idPrefix}-site`}
           required={siteRequired}
+          displayValue={(value) => value || (siteRequired ? "" : NO_SITE_VALUE)}
+          fromDisplay={(next) => (next === NO_SITE_VALUE ? "" : next)}
+          disabled={!canReadSites && visibleSites.length === 0}
         >
-          <Select
-            value={siteId || (siteRequired ? "" : NO_SITE_VALUE)}
-            onValueChange={(next) =>
-              setSiteId(next === NO_SITE_VALUE ? "" : next)
-            }
-            disabled={!canReadSites && visibleSites.length === 0}
+          <SelectTrigger
+            id={`${idPrefix}-site`}
+            size="touch"
+            className="w-full"
           >
-            <SelectTrigger
-              id={`${idPrefix}-site`}
-              size="touch"
-              className="w-full"
-            >
-              <SelectValue
-                placeholder={
-                  siteRequired
-                    ? t("accountSiteRequired")
-                    : t("expenseSiteWholeOrg")
-                }
-              />
-            </SelectTrigger>
-            <SelectContent>
-              {!siteRequired && (
-                <SelectItem value={NO_SITE_VALUE}>
-                  {t("expenseSiteWholeOrg")}
-                </SelectItem>
-              )}
-              {visibleSites.map((site) => (
-                <SelectItem key={site.id} value={site.id}>
-                  {site.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </Field>
+            <SelectValue
+              placeholder={
+                siteRequired
+                  ? t("accountSiteRequired")
+                  : t("expenseSiteWholeOrg")
+              }
+            />
+          </SelectTrigger>
+          <SelectContent>
+            {!siteRequired && (
+              <SelectItem value={NO_SITE_VALUE}>
+                {t("expenseSiteWholeOrg")}
+              </SelectItem>
+            )}
+            {visibleSites.map((site) => (
+              <SelectItem key={site.id} value={site.id}>
+                {site.name}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </FormSelect>
       )}
 
       {(canReadParties || holderPartyId !== "") && (
-        <Field
+        <FormPicker
+          control={form.control}
+          name="holderPartyId"
           label={t("accountHolderParty")}
           htmlFor={`${idPrefix}-holder`}
           required={holderRequired}
-        >
-          <Combobox
-            id={`${idPrefix}-holder`}
-            trigger="button"
-            size="touch"
-            locale={locale === "fa" ? "fa-IR" : "en-US"}
-            options={holderOptions}
-            value={holderPartyId || (holderRequired ? "" : NO_HOLDER_VALUE)}
-            onChange={(next) =>
-              setHolderPartyId(next === NO_HOLDER_VALUE ? "" : next)
-            }
-            placeholder={
-              holderRequired
-                ? t("accountHolderPartyRequired")
-                : t("accountNoHolder")
-            }
-            searchPlaceholder={t("searchPartiesPlaceholder")}
-            emptyText={t("noPartiesFound")}
-            disabled={!canReadParties && holderOptions.length === 0}
-          />
-        </Field>
+          id={`${idPrefix}-holder`}
+          trigger="button"
+          size="touch"
+          locale={locale === "fa" ? "fa-IR" : "en-US"}
+          options={holderOptions}
+          displayValue={(value) =>
+            value || (holderRequired ? "" : NO_HOLDER_VALUE)
+          }
+          fromDisplay={(next) => (next === NO_HOLDER_VALUE ? "" : next)}
+          placeholder={
+            holderRequired
+              ? t("accountHolderPartyRequired")
+              : t("accountNoHolder")
+          }
+          searchPlaceholder={t("searchPartiesPlaceholder")}
+          emptyText={t("noPartiesFound")}
+          disabled={!canReadParties && holderOptions.length === 0}
+        />
       )}
 
       {showBankFields && (
-        <>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <Field label={t("bankName")} htmlFor={`${idPrefix}-bank-name`}>
-              <Input
-                id={`${idPrefix}-bank-name`}
-                type="text"
-                size="touch"
-                value={bankName}
-                onChange={(event) => setBankName(event.target.value)}
-              />
-            </Field>
-            <Field
-              label={t("accountBankCode")}
-              htmlFor={`${idPrefix}-bank-code`}
-            >
-              <Input
-                id={`${idPrefix}-bank-code`}
-                type="text"
-                size="touch"
-                dir="ltr"
-                value={bankCode}
-                onChange={(event) => setBankCode(event.target.value)}
-              />
-            </Field>
-          </div>
-
-          <Field
-            label={t("accountNumberOptional")}
-            htmlFor={`${idPrefix}-account-number`}
-            hint={
-              !canReadSensitive && initial?.accountNumber
-                ? t("accountSensitiveMaskedHint")
-                : undefined
-            }
-          >
-            <Input
-              id={`${idPrefix}-account-number`}
-              type="text"
-              size="touch"
-              dir="ltr"
-              inputMode="numeric"
-              placeholder={maskedPlaceholder(initial?.accountNumber)}
-              value={accountNumber}
-              onChange={(event) => setAccountNumber(event.target.value)}
-            />
-          </Field>
-
-          <Field
-            label={t("cardNumberOptional")}
-            htmlFor={`${idPrefix}-card-number`}
-            hint={
-              !canReadSensitive && initial?.cardNumber
-                ? t("accountSensitiveMaskedHint")
-                : undefined
-            }
-          >
-            <Input
-              id={`${idPrefix}-card-number`}
-              type="text"
-              size="touch"
-              dir="ltr"
-              inputMode="numeric"
-              placeholder={maskedPlaceholder(initial?.cardNumber)}
-              value={cardNumber}
-              onChange={(event) => setCardNumber(event.target.value)}
-            />
-          </Field>
-
-          <Field
-            label={t("ibanOptional")}
-            htmlFor={`${idPrefix}-iban`}
-            hint={
-              !canReadSensitive && initial?.iban
-                ? t("accountSensitiveMaskedHint")
-                : undefined
-            }
-          >
-            <Input
-              id={`${idPrefix}-iban`}
-              type="text"
-              size="touch"
-              dir="ltr"
-              placeholder={maskedPlaceholder(initial?.iban)}
-              value={iban}
-              onChange={(event) => setIban(event.target.value)}
-            />
-          </Field>
-        </>
+        <MoneyAccountBankFields
+          control={form.control}
+          idPrefix={idPrefix}
+          initial={initial}
+          canReadSensitive={canReadSensitive}
+        />
       )}
 
-      <Field label={t("accountNotesOptional")} htmlFor={`${idPrefix}-notes`}>
-        <Textarea
-          id={`${idPrefix}-notes`}
-          size="touch"
-          value={notes}
-          onChange={(event) => setNotes(event.target.value)}
-        />
-      </Field>
+      <FormControlField
+        control={form.control}
+        name="notes"
+        label={t("accountNotesOptional")}
+        htmlFor={`${idPrefix}-notes`}
+      >
+        {(field) => (
+          <Textarea
+            id={`${idPrefix}-notes`}
+            size="touch"
+            value={field.value}
+            onChange={field.onChange}
+            onBlur={field.onBlur}
+          />
+        )}
+      </FormControlField>
 
-      {errorKey && (
+      {message && (
         <p role="alert" className="text-xs text-destructive">
-          {t(errorKey)}
+          {t(message as MessageKey)}
         </p>
       )}
     </form>

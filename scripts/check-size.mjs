@@ -29,9 +29,7 @@ export const EXEMPT = new Set([
 export const COPY_CATALOG = /^lib\/i18n\/copy\/[^/]+\.ts$/;
 
 // Allowances for files over MAX_LINES: the exact current line count.
-export const ALLOW = {
-  "features/finance/MoneyAccountForm.tsx": 420,
-};
+export const ALLOW = {};
 
 function walk(dir, out = []) {
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {

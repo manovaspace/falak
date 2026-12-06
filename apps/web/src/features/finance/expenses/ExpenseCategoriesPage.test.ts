@@ -98,8 +98,8 @@ describe("ExpenseCategoriesPage, CategoryForm and detail views", () => {
       "must render all 6 core-field toggles",
     );
     assert.ok(
-      source.includes("SegmentedControl"),
-      "toggles must use kit SegmentedControl",
+      source.includes("FormSegmentedControl"),
+      "toggles must use the kit SegmentedControl through the form binding",
     );
     assert.ok(
       source.includes("eligibleParentsForCategory"),
@@ -110,7 +110,8 @@ describe("ExpenseCategoriesPage, CategoryForm and detail views", () => {
       "must support standard-category mapping",
     );
     assert.ok(
-      source.includes("categoryErrorKey"),
+      source.includes("applyServerErrors") &&
+        source.includes("CATEGORY_ERROR_KEYS"),
       "must map API errors including conflict and nature lock",
     );
     assert.equal(

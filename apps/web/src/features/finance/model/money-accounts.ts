@@ -2,6 +2,7 @@ import type {
   MoneyAccount as ApiMoneyAccount,
   MoneyAccountKind,
 } from "@falak/core/api/generated";
+import type { MessageKey } from "../../../lib/i18n";
 import type { PartyStatusFilter } from "../../../lib/party-status";
 
 export type { MoneyAccountKind };
@@ -167,6 +168,30 @@ export function requiresHolderBinding(kind: MoneyAccountKind): boolean {
   return kind === "petty_cash" || kind === "personal";
 }
 
+/**
+ * The first rule the account form breaks, or null when the form is valid: a
+ * label, a site when the kind or tip box needs one, and a holder when the kind
+ * needs one.
+ */
+export function moneyAccountProblem(
+  input: Pick<
+    MoneyAccountInput,
+    "kind" | "label" | "siteId" | "holderPartyId" | "isTipBox"
+  >,
+): { field: "label" | "siteId" | "holderPartyId"; message: MessageKey } | null {
+  // The label has no copy of its own: the form keeps the submit button disabled
+  // until it is filled, so this message is not shown in practice.
+  if (!input.label.trim()) return { field: "label", message: "errorGeneric" };
+  const isTipBox = input.kind === "cash_box" && Boolean(input.isTipBox);
+  if (requiresSiteBinding(input.kind, isTipBox) && !input.siteId?.trim()) {
+    return { field: "siteId", message: "accountSiteRequired" };
+  }
+  if (requiresHolderBinding(input.kind) && !input.holderPartyId?.trim()) {
+    return { field: "holderPartyId", message: "accountHolderPartyRequired" };
+  }
+  return null;
+}
+
 /** Whether the account form has valid required fields and invariants. */
 export function canSaveMoneyAccount(
   input: Pick<
@@ -174,15 +199,7 @@ export function canSaveMoneyAccount(
     "kind" | "label" | "siteId" | "holderPartyId" | "isTipBox"
   >,
 ): boolean {
-  if (!input.label.trim()) return false;
-  const isTipBox = input.kind === "cash_box" && Boolean(input.isTipBox);
-  if (requiresSiteBinding(input.kind, isTipBox) && !input.siteId?.trim()) {
-    return false;
-  }
-  if (requiresHolderBinding(input.kind) && !input.holderPartyId?.trim()) {
-    return false;
-  }
-  return true;
+  return moneyAccountProblem(input) === null;
 }
 
 /** Converts minor units to the display amount (Rial -> Toman for IRR). */
