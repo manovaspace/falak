@@ -204,7 +204,9 @@ describe("touch targets below the lg breakpoint", () => {
 
     const adjust = read("features/inventory/wizards/AdjustWizard.tsx");
     assert.ok(adjust.includes("<DecimalInput"));
-    const expense = read("features/finance/expenses/ExpenseWizard.tsx");
+    const expense = read(
+      "features/finance/expenses/ExpenseWizardFieldsStep.tsx",
+    );
     assert.ok(expense.includes("<AmountInput"));
   });
 

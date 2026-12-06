@@ -54,7 +54,7 @@ Record a purchase with its receipt photo, its amount, and whatever I have alread
 - The purchase moment is picked in `Asia/Tehran` (Jalali date and 24-hour time via `WheelDateTimePicker`) and sent as a UTC ISO-8601 instant. Quick «امروز» / «دیروز» links use the `Asia/Tehran` calendar day and preserve the selected time.
 - Only money actually paid becomes a payment. Paid of 0 sends no `paidAmount`.
 - The due date is sent only when the field is shown and set. Title and notes are trimmed; empty values are not sent.
-- Attachment limits: up to 20 captioned attachments per entry (JPEG, PNG or PDF; at most 10 MiB each; `apps/web/src/features/finance/expenses/ExpenseWizard.tsx`).
+- Attachment limits: up to 20 captioned attachments per entry (JPEG, PNG or PDF; at most 10 MiB each; `apps/web/src/features/finance/model/expense-wizard.ts`).
 - Draft: saved on the server (`POST /api/v1/expenses/drafts` then debounced `PUT /api/v1/expenses/drafts/:id` 400 ms after a change), including optional attachment upload and `draft_step`. Empty drafts are not saved. Opening the wizard auto-loads the author's latest server draft across reloads and devices; confirming posts the draft (`POST /api/v1/expenses/drafts/:id/post`). Drafts are excluded from balances, summaries, reports, exports, and payment allocation.
 - Closing (X) with no photo, no amount and no title closes at once and deletes any server draft (`DELETE /api/v1/expenses/drafts/:id`), even if notes, account or provider were typed. Otherwise «از این عملیات خارج می‌شوید؟» asks first. «خروج از عملیات» deletes the server draft.
 - The account and provider pickers list active rows only. An inline add selects the new row.

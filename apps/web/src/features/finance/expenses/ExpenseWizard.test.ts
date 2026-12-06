@@ -10,7 +10,23 @@ const read = (...segments: string[]) =>
   fs.readFileSync(path.resolve(__dirname, ...segments), "utf-8");
 
 describe("ExpenseWizard composition", () => {
-  const wizard = read("./ExpenseWizard.tsx");
+  // The wizard is split into the entry component, its step and picker
+  // components, and the hooks and model they use. Checks read the whole set.
+  const wizard = [
+    "./ExpenseWizard.tsx",
+    "./ExpenseWizardImageStep.tsx",
+    "./ExpenseWizardFieldsStep.tsx",
+    "./ExpenseWizardDetailFields.tsx",
+    "./ExpenseWizardPickersSheets.tsx",
+    "./use-expense-wizard-draft.ts",
+    "./use-expense-wizard-fields.ts",
+    "./use-expense-wizard-pickers.ts",
+    "./use-expense-wizard-receipt.ts",
+    "./use-expense-wizard-submit.ts",
+    "../model/expense-wizard.ts",
+  ]
+    .map((file) => read(file))
+    .join("\n");
   const components = read("../../../components/wizards/WizardComponents.tsx");
 
   it("runs on the shared ProgressiveDialog like the other wizards", () => {

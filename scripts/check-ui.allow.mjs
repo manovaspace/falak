@@ -67,10 +67,16 @@ export const RAW_ELEMENT = {
       "quick-operation tiles on the home dashboard; kit has no action tile",
     issue: "https://github.com/manovaspace/design-system/issues/142",
   },
-  "features/finance/expenses/ExpenseWizard.tsx": {
-    count: 6,
+  "features/finance/expenses/ExpenseWizardImageStep.tsx": {
+    count: 5,
     reason:
-      "two receipt image tiles and four hidden camera/file inputs; kit has no image tile or file-picker trigger",
+      "receipt image tile and four hidden camera/file inputs; kit has no image tile or file-picker trigger",
+    issue: "https://github.com/manovaspace/design-system/issues/142",
+  },
+  "features/finance/expenses/ExpenseWizardFieldsStep.tsx": {
+    count: 1,
+    reason:
+      "receipt image tile in the attached-expense banner; kit has no image tile",
     issue: "https://github.com/manovaspace/design-system/issues/142",
   },
   "components/wizards/WizardComponents.tsx": {

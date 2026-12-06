@@ -49,7 +49,7 @@ describe("KitLocaleBridge", () => {
 
     for (const file of [
       "features/finance/expenses/ExpenseEditFields.tsx",
-      "features/finance/expenses/ExpenseWizard.tsx",
+      "features/finance/expenses/ExpenseWizardFieldsStep.tsx",
       "features/finance/expenses/PaymentSheet.tsx",
     ]) {
       const source = read(file);

@@ -204,8 +204,9 @@ Known exceptions that are still in the code:
 - Wave 3.4 decides the API client (generated SDK bound to the authenticated instance, or the hand-written client with a contract test).
 - Forms still use local state. `react-hook-form`, `zod` and `@hookform/resolvers` are installed as
   peer dependencies of the kit, and wave 4 moves forms onto them.
-- The two largest product files are over budget and are split in wave 4: `ExpenseWizard.tsx`
-  (1,662 lines) and `InvitePage.tsx` (1,076).
+- Wave 4 split the two largest product files: `ExpenseWizard.tsx` (1,662 lines) is now a 360-line
+  entry point with step components and `use-expense-wizard-*` hooks, and `InvitePage.tsx` (1,076)
+  is a 251-line page over `components/auth/invite/`.
 - Copy: strings live in `lib/i18n.tsx` (`fa` and `en`). Wave 4 splits that catalog by area.
 - Behaviour tests replace the source-text tests in wave 6.
 - Console app (`apps/console`) is wave 7.

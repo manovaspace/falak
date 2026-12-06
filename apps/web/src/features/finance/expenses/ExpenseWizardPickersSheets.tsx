@@ -1,0 +1,240 @@
+import { EntityPickerSheet } from "../../../components/wizards/EntityPicker";
+import type { CreateEntryKind } from "../../../lib/entry-rules";
+import { useI18n } from "../../../lib/i18n";
+import type { useExpenseCategories } from "../api/categories";
+import type { ExpenseCategory } from "../model/categories";
+import { EntryWizardExtraPickers } from "./EntryWizardSections";
+import {
+  FinanceAccountForm,
+  PartyFormFooter,
+  ProviderForm,
+} from "./ExpensePartyForms";
+import { categoryIcons } from "./expense-wizard-category-icons";
+import type { ExpenseWizardFields } from "./use-expense-wizard-fields";
+import type { ExpenseWizardPickers } from "./use-expense-wizard-pickers";
+
+/** The bottom-sheet pickers over the wizard form: category, accounts, provider, person. */
+export function ExpenseWizardPickersSheets({
+  categoriesQuery,
+  entryType,
+  parsedPaid,
+  markDirty,
+  fields,
+  pickers,
+}: {
+  categoriesQuery: ReturnType<typeof useExpenseCategories>;
+  entryType: CreateEntryKind;
+  parsedPaid: number;
+  markDirty: () => void;
+  fields: ExpenseWizardFields;
+  pickers: ExpenseWizardPickers;
+}) {
+  const { locale, t } = useI18n();
+  const {
+    categoryId,
+    setCategoryId,
+    accountId,
+    setAccountId,
+    toMoneyAccountId,
+    setToMoneyAccountId,
+    providerId,
+    setProviderId,
+    personPartyId,
+    setPersonPartyId,
+  } = fields;
+  const {
+    isCategoryPageOpen,
+    categoryQuery,
+    setCategoryQuery,
+    isAccountPageOpen,
+    accountQuery,
+    setAccountQuery,
+    isToAccountPageOpen,
+    toAccountQuery,
+    setToAccountQuery,
+    isAddingAccount,
+    setIsAddingAccount,
+    accountCanSave,
+    setAccountCanSave,
+    isProviderPageOpen,
+    providerQuery,
+    setProviderQuery,
+    isPersonPageOpen,
+    personQuery,
+    setPersonQuery,
+    isAddingProvider,
+    setIsAddingProvider,
+    providerCanSave,
+    setProviderCanSave,
+    canReadParties,
+    accountAll,
+    partiesQuery,
+    providerList,
+    createMoneyAccount,
+    createProvider,
+    filteredCategories,
+    accountOptions,
+    toAccountOptions,
+    providerOptions,
+    personOptions,
+    closePickers,
+  } = pickers;
+  return (
+    <>
+      <EntityPickerSheet
+        open={isCategoryPageOpen}
+        onClose={closePickers}
+        title={t("expenseCategory")}
+        searchPlaceholder={t("searchCategories")}
+        query={categoryQuery}
+        onQueryChange={setCategoryQuery}
+        options={filteredCategories.map((cat: ExpenseCategory) => ({
+          id: cat.id,
+          label: locale === "fa" ? cat.name_fa : cat.name_en,
+          description: locale === "fa" ? cat.name_en : cat.name_fa,
+          icon: categoryIcons[cat.slug] || "receipt",
+        }))}
+        selectedId={categoryId}
+        onSelect={(id) => {
+          if (id) {
+            markDirty();
+            setCategoryId(id);
+          }
+          closePickers();
+        }}
+        isLoading={categoriesQuery.isLoading}
+        isError={categoriesQuery.isError}
+        onRetry={() => void categoriesQuery.refetch()}
+      />
+      <EntityPickerSheet
+        open={isAccountPageOpen}
+        onClose={closePickers}
+        title={t("expenseAccount")}
+        searchPlaceholder={t("searchFinanceAccounts")}
+        query={accountQuery}
+        onQueryChange={setAccountQuery}
+        options={accountOptions}
+        isLoading={accountAll.isPending}
+        isError={accountAll.isError}
+        onRetry={() => void accountAll.refetch()}
+        selectedId={accountId || null}
+        onSelect={(id) => {
+          markDirty();
+          setAccountId(id ?? "");
+          closePickers();
+        }}
+        noneOption={
+          entryType === "transfer" || parsedPaid > 0
+            ? undefined
+            : { label: t("noAccount") }
+        }
+        addLabel={t("addFinanceAccount")}
+        onAdd={() => setIsAddingAccount(true)}
+        isAdding={isAddingAccount}
+        addForm={
+          <>
+            <FinanceAccountForm
+              formId="wizard-account-form"
+              idPrefix="wizard-account"
+              pending={createMoneyAccount.isPending}
+              onCanSaveChange={setAccountCanSave}
+              onSubmit={async (input) => {
+                const created = await createMoneyAccount.mutateAsync({
+                  kind: "bank_card",
+                  label: input.holderName,
+                  bankName: input.bankName || undefined,
+                  cardNumber: input.accountRef || undefined,
+                });
+                markDirty();
+                setAccountId(created.id);
+                closePickers();
+              }}
+            />
+            <div className="mt-3 flex items-center gap-2 [&>button]:flex-1">
+              <PartyFormFooter
+                formId="wizard-account-form"
+                submitLabel={t("save")}
+                disabled={!accountCanSave || createMoneyAccount.isPending}
+                onCancel={() => setIsAddingAccount(false)}
+              />
+            </div>
+          </>
+        }
+      />
+      <EntityPickerSheet
+        open={isProviderPageOpen}
+        onClose={closePickers}
+        title={t("provider")}
+        searchPlaceholder={t("searchProviders")}
+        query={providerQuery}
+        onQueryChange={setProviderQuery}
+        options={providerOptions}
+        isLoading={providerList.isPending}
+        isError={providerList.isError}
+        onRetry={() => void providerList.refetch()}
+        selectedId={providerId || null}
+        onSelect={(id) => {
+          markDirty();
+          setProviderId(id ?? "");
+          closePickers();
+        }}
+        noneOption={{ label: t("noProvider") }}
+        addLabel={t("addProvider")}
+        onAdd={() => setIsAddingProvider(true)}
+        isAdding={isAddingProvider}
+        addForm={
+          <>
+            <ProviderForm
+              formId="wizard-provider-form"
+              idPrefix="wizard-provider"
+              pending={createProvider.isPending}
+              onCanSaveChange={setProviderCanSave}
+              onSubmit={async (input) => {
+                const created = await createProvider.mutateAsync(input);
+                markDirty();
+                setProviderId(created.id);
+                closePickers();
+              }}
+            />
+            <div className="mt-3 flex items-center gap-2 [&>button]:flex-1">
+              <PartyFormFooter
+                formId="wizard-provider-form"
+                submitLabel={t("save")}
+                disabled={!providerCanSave || createProvider.isPending}
+                onCancel={() => setIsAddingProvider(false)}
+              />
+            </div>
+          </>
+        }
+      />
+      <EntryWizardExtraPickers
+        isToAccountOpen={isToAccountPageOpen}
+        onCloseToAccount={closePickers}
+        toAccountQuery={toAccountQuery}
+        onToAccountQueryChange={setToAccountQuery}
+        toAccountOptions={toAccountOptions}
+        toAccountLoading={accountAll.isPending}
+        toAccountError={accountAll.isError}
+        onRetryToAccount={() => void accountAll.refetch()}
+        toMoneyAccountId={toMoneyAccountId}
+        onSelectToAccount={(id) => {
+          markDirty();
+          setToMoneyAccountId(id);
+        }}
+        isPersonOpen={isPersonPageOpen}
+        onClosePerson={closePickers}
+        personQuery={personQuery}
+        onPersonQueryChange={setPersonQuery}
+        personOptions={personOptions}
+        personLoading={canReadParties ? partiesQuery.isPending : false}
+        personError={canReadParties ? partiesQuery.isError : false}
+        onRetryPerson={() => void partiesQuery.refetch()}
+        personPartyId={personPartyId}
+        onSelectPerson={(id) => {
+          markDirty();
+          setPersonPartyId(id);
+        }}
+      />
+    </>
+  );
+}
