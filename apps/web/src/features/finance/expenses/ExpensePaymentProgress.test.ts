@@ -62,7 +62,7 @@ describe("ExpensePaymentProgress completion meter", () => {
 
   it("takes its family and numerals from the design tokens", () => {
     const expensesPage = fs.readFileSync(
-      path.resolve(__dirname, "./ExpenseDetailView.tsx"),
+      path.resolve(__dirname, "./ExpenseDetailSummary.tsx"),
       "utf-8",
     );
     assert.ok(

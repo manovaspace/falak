@@ -1,24 +1,8 @@
 "use client";
 
-import {
-  Alert,
-  AlertDescription,
-  Badge,
-  Button,
-  cn,
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  Field,
-  Input,
-} from "@manovaspace/ui";
-import Link from "next/link";
+import { Alert, AlertDescription, Badge, Button, cn } from "@manovaspace/ui";
 import { useState } from "react";
 import Icon from "../../../components/Icon";
-import { PriceValue } from "../../../components/PriceValue";
 import { usePermissions } from "../../../lib/auth";
 import {
   canAttachToEntry,
@@ -31,11 +15,9 @@ import {
   EXPENSE_DETAIL_STATUS_CLASSES,
   expenseDetailStatus,
 } from "../../../lib/expense-status";
-import { formatFileSize } from "../../../lib/file-size";
 import { type MessageKey, useI18n } from "../../../lib/i18n";
 import type { Expense, ExpensePayment } from "../../../lib/store";
 import { apiErrorMessageKey } from "../../../shared/errors";
-import { formatDateTime } from "../../../shared/format-date";
 import { useSiteOptions } from "../../org";
 import { useExpenseCategories } from "../api/categories";
 import { useVoidEntry } from "../api/entries";
@@ -45,13 +27,14 @@ import {
   accountRefEnding,
   financeAccountLabel,
 } from "../model/finance-accounts";
-import { EntryAttachmentsSection } from "./EntryAttachmentsSection";
 import { EntryValuationsSection } from "./EntryValuationsSection";
-import { ExpenseDownload, ExpenseFile } from "./ExpenseFile";
+import { ExpenseDetailAttachment } from "./ExpenseDetailAttachment";
+import { ExpenseDetailMeta } from "./ExpenseDetailMeta";
+import { ExpenseDetailSummary } from "./ExpenseDetailSummary";
 import { ExpenseLightbox } from "./ExpenseLightbox";
-import { ExpensePaymentProgress } from "./ExpensePaymentProgress";
 import { ExpensePaymentsTimeline } from "./ExpensePaymentsTimeline";
 import { visibleExpenseSites } from "./ExpenseSiteField";
+import { ExpenseVoidDialog } from "./ExpenseVoidDialog";
 
 const ENTRY_TYPE_BADGE_KEYS: Record<
   NonNullable<Expense["type"]>,
@@ -222,140 +205,20 @@ export function ExpenseDetailView({
         )}
 
         {/* Attachments (multi-file for M1 entries, legacy fallback when attachments is undefined) */}
-        {!isTransfer &&
-          (expense.attachments !== undefined ? (
-            <EntryAttachmentsSection
-              entryId={expense.id}
-              attachments={expense.attachments}
-              hasReceipt={Boolean(expense.hasReceipt)}
-              canAttach={canAttach}
-            />
-          ) : expense.mediaType ? (
-            <div className="flex items-center gap-3 p-2.5 rounded-xl border border-border bg-muted/40">
-              <div className="size-16 rounded-lg overflow-hidden bg-muted border border-border shrink-0 flex items-center justify-center">
-                <ExpenseFile
-                  expense={expense}
-                  alt={t("expenseDetails")}
-                  className="size-full object-cover"
-                  onOpen={() => setImageOpen(true)}
-                />
-              </div>
-              <div className="min-w-0 flex-1 space-y-1">
-                <p className="m-0 text-xs font-semibold text-foreground truncate">
-                  {expense.originalFilename || t("expenseImage")}
-                </p>
-                <div className="flex items-center gap-2">
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    className="h-7 px-2 text-xs gap-1 text-primary hover:text-primary cursor-pointer"
-                    onClick={() => setImageOpen(true)}
-                  >
-                    <Icon name="search" className="size-3.5" />
-                    <span>{t("viewFullImage")}</span>
-                  </Button>
-                  <ExpenseDownload
-                    expense={expense}
-                    className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground h-7 px-2 rounded-md transition-colors"
-                  >
-                    <Icon name="arrowIn" className="size-3.5" />
-                    <span>{t("downloadImage")}</span>
-                  </ExpenseDownload>
-                </div>
-              </div>
-            </div>
-          ) : (
-            <p className="m-0 flex items-center gap-2 rounded-xl bg-muted/40 px-3 py-2.5 text-xs text-muted-foreground">
-              <Icon name="camera" className="size-4 shrink-0" />
-              <span>{t("expenseNoPhoto")}</span>
-            </p>
-          ))}
+        <ExpenseDetailAttachment
+          expense={expense}
+          isTransfer={isTransfer}
+          canAttach={canAttach}
+          setImageOpen={setImageOpen}
+        />
 
         {/* Financial summary */}
-        {isTransfer ? (
-          <div className="space-y-3 p-3.5 rounded-xl bg-muted/30 border border-border">
-            <div className="flex items-baseline justify-between gap-2">
-              <span className="text-xs font-medium text-muted-foreground">
-                {t("amount")}
-              </span>
-              <span className="text-base font-bold text-foreground tabular-nums">
-                <PriceValue amount={expense.amount} locale={locale} />{" "}
-                <span className="text-xs font-normal text-muted-foreground">
-                  {t("toman")}
-                </span>
-              </span>
-            </div>
-            <div className="grid grid-cols-2 gap-2 pt-2 border-t border-border/50 text-xs">
-              <div>
-                <span className="text-xs text-muted-foreground block">
-                  {t("entryFromAccount")}
-                </span>
-                <span className="text-sm font-semibold text-foreground block truncate">
-                  {accountText || "—"}
-                </span>
-              </div>
-              <div>
-                <span className="text-xs text-muted-foreground block">
-                  {t("entryToAccount")}
-                </span>
-                <span className="text-sm font-semibold text-foreground block truncate">
-                  {toAccountText || "—"}
-                </span>
-              </div>
-            </div>
-          </div>
-        ) : (
-          <div className="space-y-3 p-3.5 rounded-xl bg-muted/30 border border-border">
-            <div className="flex items-baseline justify-between gap-2">
-              <span className="text-xs font-medium text-muted-foreground">
-                {t("expenseTotal")}
-              </span>
-              <span className="text-base font-bold text-foreground tabular-nums">
-                <PriceValue amount={expense.amount} locale={locale} />{" "}
-                <span className="text-xs font-normal text-muted-foreground">
-                  {t("toman")}
-                </span>
-              </span>
-            </div>
-            <div className="grid grid-cols-2 gap-2 pt-2 border-t border-border/50 text-xs">
-              <div>
-                <span className="text-xs text-muted-foreground block">
-                  {t("paidAmount")}
-                </span>
-                <span className="text-sm font-bold text-success-ink tabular-nums">
-                  <PriceValue amount={expense.paid} locale={locale} />{" "}
-                  <span className="text-xs font-normal text-muted-foreground">
-                    {t("toman")}
-                  </span>
-                </span>
-              </div>
-              <div>
-                <span className="text-xs text-muted-foreground block">
-                  {t("remainingAmount")}
-                </span>
-                <span
-                  className={cn(
-                    "text-sm font-bold tabular-nums",
-                    expense.remaining > 0 ? "text-primary" : "text-success-ink",
-                  )}
-                >
-                  <PriceValue amount={expense.remaining} locale={locale} />{" "}
-                  <span className="text-xs font-normal text-muted-foreground">
-                    {t("toman")}
-                  </span>
-                </span>
-              </div>
-            </div>
-            <ExpensePaymentProgress
-              paid={expense.paid}
-              total={expense.amount}
-              locale={locale}
-              variant="compact"
-              hint={false}
-            />
-          </div>
-        )}
+        <ExpenseDetailSummary
+          expense={expense}
+          isTransfer={isTransfer}
+          accountText={accountText}
+          toAccountText={toAccountText}
+        />
 
         {/* USD and 18k Gold Valuation Snapshots */}
         <EntryValuationsSection
@@ -377,160 +240,17 @@ export function ExpenseDetailView({
         )}
 
         {/* Metadata Key-Value Grid */}
-        <div className="grid grid-cols-2 gap-3 text-xs">
-          {!isTransfer && (
-            <div className="p-2.5 rounded-lg bg-muted/40">
-              <span className="text-muted-foreground block text-xs">
-                {t("expenseCategory")}
-              </span>
-              <span className="font-semibold text-foreground mt-0.5 block">
-                {categoryName || "—"}
-              </span>
-            </div>
-          )}
-          <div className="p-2.5 rounded-lg bg-muted/40">
-            <span className="text-muted-foreground block text-xs">
-              {t("expenseDate")}
-            </span>
-            <span className="font-semibold text-foreground mt-0.5 block tabular-nums">
-              {formatDateTime(expense.purchaseAt, locale)}
-            </span>
-          </div>
-          <div className="p-2.5 rounded-lg bg-muted/40">
-            <span className="text-muted-foreground block text-xs">
-              {t("uploadedBy")}
-            </span>
-            <span className="font-semibold text-foreground mt-0.5 block">
-              {uploaderName}
-            </span>
-          </div>
-          {!isTransfer && expense.fileSize !== undefined && (
-            <div className="p-2.5 rounded-lg bg-muted/40">
-              <span className="text-muted-foreground block text-xs">
-                {t("expenseFileSize")}
-              </span>
-              <span className="font-semibold text-foreground mt-0.5 block truncate tabular-nums">
-                {formatFileSize(expense.fileSize, locale, localizeDigits, t)}
-              </span>
-            </div>
-          )}
-          {siteLabel && (
-            <div className="p-2.5 rounded-lg bg-muted/40">
-              <span className="text-muted-foreground block text-xs">
-                {t("expenseSite")}
-              </span>
-              <span className="font-semibold text-foreground mt-0.5 block truncate">
-                {siteLabel}
-              </span>
-            </div>
-          )}
-          {expense.personName && (
-            <div className="p-2.5 rounded-lg bg-muted/40">
-              <span className="text-muted-foreground block text-xs">
-                {t("entryPersonLabel")}
-              </span>
-              <span className="font-semibold text-foreground mt-0.5 block truncate">
-                {expense.personName}
-              </span>
-            </div>
-          )}
-          {(expense.periodFrom || expense.periodTo) && (
-            <div className="p-2.5 rounded-lg bg-muted/40">
-              <span className="text-muted-foreground block text-xs">
-                {t("entryPeriodLabel")}
-              </span>
-              <span className="font-semibold text-foreground mt-0.5 block tabular-nums">
-                {expense.periodFrom
-                  ? formatExpenseDueDate(expense.periodFrom, locale)
-                  : "—"}{" "}
-                –{" "}
-                {expense.periodTo
-                  ? formatExpenseDueDate(expense.periodTo, locale)
-                  : "—"}
-              </span>
-            </div>
-          )}
-          {expense.accountId && accountText && (
-            <Link
-              href={`/finance/accounts?open=${encodeURIComponent(expense.accountId)}`}
-              className="flex min-h-11 items-center justify-between gap-2 p-2.5 rounded-lg bg-muted/40"
-            >
-              <span className="min-w-0">
-                <span className="text-muted-foreground block text-xs">
-                  {isTransfer ? t("entryFromAccount") : t("expenseAccount")}
-                </span>
-                <span className="font-semibold text-foreground mt-0.5 block truncate">
-                  {accountText}
-                </span>
-              </span>
-              <Icon
-                name="chevron"
-                className="size-4 text-muted-foreground shrink-0 rtl:-scale-x-100"
-              />
-            </Link>
-          )}
-          {isTransfer && expense.toMoneyAccountId && toAccountText && (
-            <Link
-              href={`/finance/accounts?open=${encodeURIComponent(expense.toMoneyAccountId)}`}
-              className="flex min-h-11 items-center justify-between gap-2 p-2.5 rounded-lg bg-muted/40"
-            >
-              <span className="min-w-0">
-                <span className="text-muted-foreground block text-xs">
-                  {t("entryToAccount")}
-                </span>
-                <span className="font-semibold text-foreground mt-0.5 block truncate">
-                  {toAccountText}
-                </span>
-              </span>
-              <Icon
-                name="chevron"
-                className="size-4 text-muted-foreground shrink-0 rtl:-scale-x-100"
-              />
-            </Link>
-          )}
-          {partyId && partyLabel && (
-            <Link
-              href={`/finance/providers?open=${encodeURIComponent(partyId)}`}
-              className="flex min-h-11 items-center justify-between gap-2 p-2.5 rounded-lg bg-muted/40"
-            >
-              <span className="min-w-0">
-                <span className="text-muted-foreground block text-xs">
-                  {t("provider")}
-                </span>
-                <span className="font-semibold text-foreground mt-0.5 block truncate">
-                  {partyLabel}
-                </span>
-              </span>
-              <Icon
-                name="chevron"
-                className="size-4 text-muted-foreground shrink-0 rtl:-scale-x-100"
-              />
-            </Link>
-          )}
-        </div>
-
-        {/* Title & Notes */}
-        {expense.title && (
-          <div>
-            <span className="text-sm font-semibold text-foreground block mb-1">
-              {t("expenseTitle")}
-            </span>
-            <p className="text-xs sm:text-sm text-foreground bg-muted/30 p-2.5 rounded-lg m-0">
-              {expense.title}
-            </p>
-          </div>
-        )}
-
-        {expense.notes && (
-          <div>
-            <span className="text-sm font-semibold text-foreground block mb-1">
-              {t("expenseNotes")}
-            </span>
-            <p className="text-xs text-foreground bg-muted/30 p-2.5 rounded-lg m-0 whitespace-pre-wrap">
-              {expense.notes}
-            </p>
-          </div>
-        )}
+        <ExpenseDetailMeta
+          expense={expense}
+          isTransfer={isTransfer}
+          categoryName={categoryName}
+          uploaderName={uploaderName}
+          siteLabel={siteLabel}
+          accountText={accountText}
+          toAccountText={toAccountText}
+          partyId={partyId}
+          partyLabel={partyLabel}
+        />
       </div>
 
       {/* Footer holds only the entry's primary/void actions */}
@@ -571,55 +291,15 @@ export function ExpenseDetailView({
         </div>
       )}
 
-      <Dialog open={voidOpen} onOpenChange={setVoidOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>{t("voidEntryTitle")}</DialogTitle>
-            <DialogDescription>{t("voidEntrySubtitle")}</DialogDescription>
-          </DialogHeader>
-          <div className="space-y-3">
-            {voidError && (
-              <Alert variant="destructive" role="alert">
-                <AlertDescription>{voidError}</AlertDescription>
-              </Alert>
-            )}
-            <Field
-              label={t("voidEntryReasonLabel")}
-              htmlFor="void-entry-reason"
-              required
-            >
-              <Input
-                id="void-entry-reason"
-                size="touch"
-                value={voidReason}
-                onChange={(e) => setVoidReason(e.target.value)}
-              />
-            </Field>
-          </div>
-          <DialogFooter>
-            <Button
-              type="button"
-              variant="secondary"
-              size="touch"
-              disabled={voidEntryMutation.isPending}
-              onClick={() => setVoidOpen(false)}
-            >
-              {t("cancel")}
-            </Button>
-            <Button
-              type="button"
-              variant="destructive"
-              size="touch"
-              disabled={
-                !isValidVoidReason(voidReason) || voidEntryMutation.isPending
-              }
-              onClick={() => void confirmVoidEntry()}
-            >
-              {t("voidEntryConfirm")}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <ExpenseVoidDialog
+        voidOpen={voidOpen}
+        setVoidOpen={setVoidOpen}
+        voidReason={voidReason}
+        setVoidReason={setVoidReason}
+        voidError={voidError}
+        isPending={voidEntryMutation.isPending}
+        onConfirm={confirmVoidEntry}
+      />
 
       {expense.attachments === undefined &&
         expense.mediaType?.startsWith("image/") && (

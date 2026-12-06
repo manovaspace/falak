@@ -1,6 +1,6 @@
 "use client";
 
-import { Button, type FilterSheetField, Row, RowList } from "@manovaspace/ui";
+import { type FilterSheetField, Row, RowList } from "@manovaspace/ui";
 import { WheelDatePicker } from "@manovaspace/ui/experimental";
 import { useState } from "react";
 import { InlineLoadError } from "../../components/InlineLoadError";
@@ -13,7 +13,7 @@ import {
   effectiveDateRange,
   presetRange,
 } from "../../lib/date-presets";
-import { type Locale, type MessageKey, useI18n } from "../../lib/i18n";
+import { useI18n } from "../../lib/i18n";
 import { defaultInventoryListState } from "../../lib/inventory-list";
 import { type FieldOption, singleField } from "../../lib/list/filter-fields";
 import { localizedName } from "../../lib/localized-name";
@@ -24,6 +24,7 @@ import {
   type Store,
 } from "../../lib/store";
 import { useDebouncedValue } from "../../lib/use-debounced-value";
+import { OPTION_PAGE_SIZE, renderOptionPager } from "./ActivityOptionPager";
 import { useInventoryLocationsPage } from "./api/inventory";
 import {
   useCategories,
@@ -32,6 +33,7 @@ import {
   useOperatorsPage,
 } from "./api/lookups";
 import { withSelectedOption } from "./model/activity-lookups";
+import { dateRangeLabel } from "./model/date-range-label";
 
 const ACTION_TYPES: readonly ActionType[] = [
   "receive",
@@ -40,33 +42,6 @@ const ACTION_TYPES: readonly ActionType[] = [
   "waste",
   "adjust",
 ];
-
-/** Options per page in the location and operator filters. */
-const OPTION_PAGE_SIZE = 20;
-
-/** A day as the history shows it: medium date, Jalali on `fa`. */
-function formatDay(date: string, locale: Locale) {
-  return new Intl.DateTimeFormat(
-    locale === "fa" ? "fa-IR-u-ca-persian" : "en-US",
-    { dateStyle: "medium", timeZone: "UTC" },
-  ).format(new Date(`${date}T00:00:00Z`));
-}
-
-/**
- * Text of an effective date range, shared by the date chip and the date row
- * of the filter sheet. Callers pass the range from `effectiveDateRange`.
- */
-export function dateRangeLabel(
-  range: DateRange,
-  locale: Locale,
-  t: (key: MessageKey) => string,
-): string {
-  if (range.all) return t("datePresetAll");
-  if (range.to && range.to !== range.from) {
-    return `${formatDay(range.from, locale)} ${t("rangeTo")} ${formatDay(range.to, locale)}`;
-  }
-  return formatDay(range.from, locale);
-}
 
 export type ActivityFiltersProps = {
   store: Store;
@@ -240,37 +215,7 @@ export function useActivityFilterFields({
     page: number,
     total: number,
     onPage: (next: number) => void,
-  ) => {
-    const pageCount = Math.max(1, Math.ceil(total / OPTION_PAGE_SIZE));
-    if (pageCount <= 1) return null;
-    return (
-      <div className="mt-2 flex items-center justify-between gap-2">
-        <Button
-          variant="outline"
-          size="sm"
-          className="min-h-11"
-          disabled={page <= 1}
-          onClick={() => onPage(page - 1)}
-        >
-          {t("paginationPrevious")}
-        </Button>
-        <span className="text-xs tabular-nums text-muted-foreground">
-          {t("pageOf")
-            .replace("{page}", localizeDigits(String(page)))
-            .replace("{total}", localizeDigits(String(pageCount)))}
-        </span>
-        <Button
-          variant="outline"
-          size="sm"
-          className="min-h-11"
-          disabled={page >= pageCount}
-          onClick={() => onPage(page + 1)}
-        >
-          {t("paginationNext")}
-        </Button>
-      </div>
-    );
-  };
+  ) => renderOptionPager(page, total, onPage, t, localizeDigits);
 
   const dateField: FilterSheetField = {
     kind: "page",
@@ -431,3 +376,4 @@ export function useActivityFilterFields({
 
   return fields;
 }
+export { dateRangeLabel };

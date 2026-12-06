@@ -225,7 +225,7 @@ export const KIT_LOOK_OVERRIDE = {
     reason: "pre-ADR-078 look classes on kit components (size-7)",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
-  "features/inventory/ActivityFilters.tsx": {
+  "features/inventory/ActivityOptionPager.tsx": {
     count: 2,
     reason: "pre-ADR-078 look classes on kit components (min-h-11)",
     issue: "https://github.com/manovaspace/falak/issues/438",
@@ -476,8 +476,14 @@ export const KIT_LOOK_OVERRIDE = {
       "pre-ADR-078 look classes on kit components (min-h-11, size-4, font-mono, size-11, …)",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
+  "features/finance/expenses/ExpenseDetailAttachment.tsx": {
+    count: 6,
+    reason:
+      "pre-ADR-078 look classes on kit components (h-7, px-2, text-xs, gap-1, …)",
+    issue: "https://github.com/manovaspace/falak/issues/438",
+  },
   "features/finance/expenses/ExpenseDetailView.tsx": {
-    count: 10,
+    count: 4,
     reason:
       "pre-ADR-078 look classes on kit components (text-xs, font-semibold, h-7, px-2, …)",
     issue: "https://github.com/manovaspace/falak/issues/438",
