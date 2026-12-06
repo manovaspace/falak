@@ -4,7 +4,6 @@ import { calculatePay } from "@falak/people";
 import {
   Button,
   DataValue,
-  DecimalInput,
   EntityDataTable,
   Field,
   Input,
@@ -19,12 +18,12 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import Icon from "../../components/Icon";
 import { AppListPage } from "../../components/page/AppListPage";
-import ResponsiveSheet from "../../components/Sheet";
 import { ToneBadge } from "../../components/ui";
 import { useI18n } from "../../lib/i18n";
 import { singleField } from "../../lib/list/filter-fields";
 import { useSavedNotice } from "../../shared/saved-notice";
 import { localeTag, useCanManagePeople, usePeople } from "./people-provider";
+import { StaffAddSheet } from "./StaffAddSheet";
 
 type StatusFilter = "active" | "all";
 
@@ -35,9 +34,6 @@ export function StaffPage() {
   const { locale, t, localizeDigits } = useI18n();
   const saved = useSavedNotice();
   const [adding, setAdding] = useState(false);
-  const [name, setName] = useState("");
-  const [position, setPosition] = useState("");
-  const [level, setLevel] = useState("1");
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState<StatusFilter>("active");
 
@@ -110,17 +106,6 @@ export function StaffPage() {
       setQuery("");
     },
     loadingRows: 3,
-  };
-
-  const submit = (event: React.FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    if (!name.trim() || !ready || !state) return;
-    addEmployee({ name: name.trim(), position, level: Number(level) || 1 });
-    saved.show(t("peopleSaved"));
-    setName("");
-    setPosition("");
-    setLevel("1");
-    setAdding(false);
   };
 
   return !canManagePeople ? (
@@ -328,68 +313,15 @@ export function StaffPage() {
       </AppListPage>
 
       {adding ? (
-        <ResponsiveSheet
-          variant="full"
-          title={t("peopleAddEmployee")}
+        <StaffAddSheet
+          ready={ready && Boolean(state)}
+          onAdd={(input) => {
+            addEmployee(input);
+            saved.show(t("peopleSaved"));
+          }}
+          onClearNotice={() => saved.clear()}
           onClose={() => setAdding(false)}
-          footer={
-            <>
-              <Button
-                type="button"
-                variant="secondary"
-                onClick={() => setAdding(false)}
-              >
-                {t("cancel")}
-              </Button>
-              <Button
-                type="submit"
-                form="employee-form"
-                disabled={!ready || !state || !name.trim()}
-              >
-                {t("peopleAddEmployee")}
-              </Button>
-            </>
-          }
-        >
-          <form id="employee-form" onSubmit={submit} className="grid gap-4">
-            <Field label={t("peopleName")} htmlFor="employee-name" required>
-              <Input
-                id="employee-name"
-                size="touch"
-                value={name}
-                onChange={(event) => {
-                  setName(event.target.value);
-                  saved.clear();
-                }}
-                required
-              />
-            </Field>
-            <Field label={t("peopleJobPosition")} htmlFor="employee-position">
-              <Input
-                id="employee-position"
-                size="touch"
-                value={position}
-                onChange={(event) => {
-                  setPosition(event.target.value);
-                  saved.clear();
-                }}
-              />
-            </Field>
-            <Field label={t("peopleJobLevel")} htmlFor="employee-level">
-              <DecimalInput
-                id="employee-level"
-                integer
-                min="1"
-                value={level}
-                locale={localeTag(locale)}
-                onValueChange={(next) => {
-                  setLevel(next);
-                  saved.clear();
-                }}
-              />
-            </Field>
-          </form>
-        </ResponsiveSheet>
+        />
       ) : null}
     </>
   );

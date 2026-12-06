@@ -1,54 +1,104 @@
 "use client";
 
 import type { Employee } from "@falak/people";
-import { Button, DecimalInput, Field, Input } from "@manovaspace/ui";
+import { Button, DecimalInput, Input } from "@manovaspace/ui";
+import { useEffect, useRef } from "react";
+import type { FieldPath } from "react-hook-form";
+import { useWatch } from "react-hook-form";
+import { FormControlField } from "../../components/forms";
 import Icon from "../../components/Icon";
+import { shouldAdoptEmployee } from "../../lib/employee-draft";
 import type { useI18n } from "../../lib/i18n";
+import { useZodForm } from "../../shared/forms";
 import type { useSavedNotice } from "../../shared/saved-notice";
 import EmployeeAccountField from "./EmployeeAccountField";
+import {
+  type EmployeeProfileFields,
+  employeeProfileDefaults,
+  employeeProfileSchema,
+  toEmployeeRecord,
+} from "./model/employee-form";
 import { numberValue } from "./model/number-value";
 import { localeTag } from "./people-provider";
 
 type Translate = ReturnType<typeof useI18n>["t"];
 
 export function EmployeeProfileSection({
-  draft,
-  editDraft,
-  setDraft,
-  setDirty,
+  employee,
   saveEmployee,
   saved,
   locale,
   t,
 }: {
-  draft: Employee;
-  editDraft: (next: Employee) => void;
-  setDraft: (next: Employee) => void;
-  setDirty: (dirty: boolean) => void;
+  employee: Employee;
   saveEmployee: (employee: Employee) => void;
   saved: ReturnType<typeof useSavedNotice>;
   locale: ReturnType<typeof useI18n>["locale"];
   t: Translate;
 }) {
+  const { form, submit } = useZodForm(employeeProfileSchema, {
+    defaultValues: employeeProfileDefaults(employee),
+    reValidateMode: "onSubmit",
+  });
+  const lastIdRef = useRef<string | undefined>(employee.id);
+  const watchedName = useWatch({ control: form.control, name: "name" }) ?? "";
+
+  useEffect(() => {
+    if (
+      shouldAdoptEmployee({
+        dirty: form.formState.isDirty,
+        draftId: lastIdRef.current,
+        incomingId: employee.id,
+      })
+    ) {
+      form.reset(employeeProfileDefaults(employee));
+      lastIdRef.current = employee.id;
+    }
+  }, [employee, form, form.formState.isDirty]);
+
+  const onSave = submit((fields) => {
+    const next = toEmployeeRecord(employee, fields);
+    saveEmployee(next);
+    form.reset(fields);
+    saved.show(t("peopleSaved"));
+  });
+
   const moneyInput = (
     label: string,
-    value: number,
-    onChange: (value: number) => void,
+    name: FieldPath<EmployeeProfileFields>,
     id: string,
   ) => (
-    <Field label={label} htmlFor={id}>
-      <DecimalInput
-        id={id}
-        integer
-        min="0"
-        value={String(value)}
-        locale={localeTag(locale)}
-        onValueChange={(next) => onChange(numberValue(next))}
-      />
-    </Field>
+    <FormControlField
+      control={form.control}
+      name={name}
+      label={label}
+      htmlFor={id}
+    >
+      {(field) => (
+        <DecimalInput
+          id={id}
+          integer
+          min="0"
+          value={String(field.value ?? 0)}
+          locale={localeTag(locale)}
+          onValueChange={(next) => {
+            field.onChange(numberValue(next));
+            saved.clear();
+          }}
+        />
+      )}
+    </FormControlField>
   );
+
   return (
-    <section className="space-y-5 rounded-xl border border-border bg-card p-4">
+    <form
+      onSubmit={(event) => {
+        event.preventDefault();
+        void onSave(event);
+      }}
+      noValidate
+      className="space-y-5 rounded-xl border border-border bg-card p-4"
+    >
       <header className="space-y-0.5">
         <h2 className="text-sm font-semibold text-foreground">
           {t("peopleProfile")}
@@ -58,76 +108,121 @@ export function EmployeeProfileSection({
         </p>
       </header>
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Field label={t("peopleName")} htmlFor="employee-name" required>
-          <Input
-            id="employee-name"
-            size="touch"
-            value={draft.name}
-            onChange={(event) =>
-              editDraft({ ...draft, name: event.target.value })
-            }
-          />
-        </Field>
-        <EmployeeAccountField
-          subject={draft.subject}
-          onChange={(subject) => {
-            const { subject: _previous, ...rest } = draft;
-            editDraft(subject ? { ...rest, subject } : rest);
-          }}
-        />
-        <Field label={t("peopleNameFa")} htmlFor="employee-name-fa">
-          <Input
-            id="employee-name-fa"
-            size="touch"
-            value={draft.nameFa}
-            dir="rtl"
-            onChange={(event) =>
-              editDraft({ ...draft, nameFa: event.target.value })
-            }
-          />
-        </Field>
-        <Field label={t("peopleJobPosition")} htmlFor="employee-position">
-          <Input
-            id="employee-position"
-            size="touch"
-            value={draft.position}
-            onChange={(event) =>
-              editDraft({ ...draft, position: event.target.value })
-            }
-          />
-        </Field>
-        <Field label={t("peopleJobPositionFa")} htmlFor="employee-position-fa">
-          <Input
-            id="employee-position-fa"
-            size="touch"
-            value={draft.positionFa}
-            dir="rtl"
-            onChange={(event) =>
-              editDraft({ ...draft, positionFa: event.target.value })
-            }
-          />
-        </Field>
-        <Field label={t("peopleJobLevel")} htmlFor="employee-level">
-          <DecimalInput
-            id="employee-level"
-            integer
-            min="1"
-            value={String(draft.level)}
-            locale={localeTag(locale)}
-            onValueChange={(next) =>
-              editDraft({
-                ...draft,
-                level: Math.max(1, numberValue(next)),
-              })
-            }
-          />
-        </Field>
-        {moneyInput(
-          t("peopleBaseWage"),
-          draft.baseWageToman,
-          (value) => editDraft({ ...draft, baseWageToman: value }),
-          "base-wage",
-        )}
+        <FormControlField
+          control={form.control}
+          name="name"
+          label={t("peopleName")}
+          htmlFor="employee-name"
+          required
+        >
+          {(field) => (
+            <Input
+              id="employee-name"
+              size="touch"
+              ref={field.ref}
+              value={field.value}
+              onChange={(event) => {
+                field.onChange(event);
+                saved.clear();
+              }}
+              onBlur={field.onBlur}
+            />
+          )}
+        </FormControlField>
+        <FormControlField control={form.control} name="subject">
+          {(field) => (
+            <EmployeeAccountField
+              subject={field.value}
+              onChange={(subject) => {
+                field.onChange(subject);
+                saved.clear();
+              }}
+            />
+          )}
+        </FormControlField>
+        <FormControlField
+          control={form.control}
+          name="nameFa"
+          label={t("peopleNameFa")}
+          htmlFor="employee-name-fa"
+        >
+          {(field) => (
+            <Input
+              id="employee-name-fa"
+              size="touch"
+              ref={field.ref}
+              value={field.value}
+              dir="rtl"
+              onChange={(event) => {
+                field.onChange(event);
+                saved.clear();
+              }}
+              onBlur={field.onBlur}
+            />
+          )}
+        </FormControlField>
+        <FormControlField
+          control={form.control}
+          name="position"
+          label={t("peopleJobPosition")}
+          htmlFor="employee-position"
+        >
+          {(field) => (
+            <Input
+              id="employee-position"
+              size="touch"
+              ref={field.ref}
+              value={field.value}
+              onChange={(event) => {
+                field.onChange(event);
+                saved.clear();
+              }}
+              onBlur={field.onBlur}
+            />
+          )}
+        </FormControlField>
+        <FormControlField
+          control={form.control}
+          name="positionFa"
+          label={t("peopleJobPositionFa")}
+          htmlFor="employee-position-fa"
+        >
+          {(field) => (
+            <Input
+              id="employee-position-fa"
+              size="touch"
+              ref={field.ref}
+              value={field.value}
+              dir="rtl"
+              onChange={(event) => {
+                field.onChange(event);
+                saved.clear();
+              }}
+              onBlur={field.onBlur}
+            />
+          )}
+        </FormControlField>
+        <FormControlField
+          control={form.control}
+          name="level"
+          label={t("peopleJobLevel")}
+          htmlFor="employee-level"
+        >
+          {(field) => (
+            <DecimalInput
+              id="employee-level"
+              integer
+              min="1"
+              value={String(field.value)}
+              locale={localeTag(locale)}
+              onValueChange={(next) => {
+                field.onChange(Math.max(1, numberValue(next)));
+                saved.clear();
+              }}
+            />
+          )}
+        </FormControlField>
+        {moneyInput(t("peopleBaseWage"), "baseWageToman", "base-wage")}
       </div>
       <div className="space-y-3 border-t border-border pt-4">
         <h3 className="text-sm font-semibold text-foreground">
@@ -146,16 +241,7 @@ export function EmployeeProfileSection({
               ["marriage", "peopleAllowanceMarriage"],
             ] as const
           ).map(([key, message]) =>
-            moneyInput(
-              t(message),
-              draft.allowances[key],
-              (value) =>
-                editDraft({
-                  ...draft,
-                  allowances: { ...draft.allowances, [key]: value },
-                }),
-              `allowance-${key}`,
-            ),
+            moneyInput(t(message), `allowances.${key}`, `allowance-${key}`),
           )}
         </div>
       </div>
@@ -166,22 +252,12 @@ export function EmployeeProfileSection({
         <div className="grid gap-4 sm:grid-cols-2">
           {moneyInput(
             t("peopleInsurance"),
-            draft.deductions.insurance,
-            (value) =>
-              editDraft({
-                ...draft,
-                deductions: { ...draft.deductions, insurance: value },
-              }),
+            "deductions.insurance",
             "insurance",
           )}
           {moneyInput(
             t("peopleOtherDeductions"),
-            draft.deductions.other,
-            (value) =>
-              editDraft({
-                ...draft,
-                deductions: { ...draft.deductions, other: value },
-              }),
+            "deductions.other",
             "other-deductions",
           )}
         </div>
@@ -191,14 +267,16 @@ export function EmployeeProfileSection({
           type="button"
           variant="outline"
           onClick={() => {
-            const next = { ...draft, active: !draft.active };
-            setDraft(next);
-            setDirty(false);
+            const next = {
+              ...toEmployeeRecord(employee, form.getValues()),
+              active: !employee.active,
+            };
+            form.reset(employeeProfileDefaults(next));
             saveEmployee(next);
             saved.show(next.active ? t("peopleSaved") : t("peopleDeactivated"));
           }}
         >
-          {draft.active ? t("commonDeactivate") : t("peopleReactivate")}
+          {employee.active ? t("commonDeactivate") : t("peopleReactivate")}
         </Button>
         <div className="flex flex-wrap items-center gap-3">
           <p
@@ -213,19 +291,11 @@ export function EmployeeProfileSection({
               </span>
             ) : null}
           </p>
-          <Button
-            type="button"
-            disabled={!draft.name.trim()}
-            onClick={() => {
-              saveEmployee(draft);
-              setDirty(false);
-              saved.show(t("peopleSaved"));
-            }}
-          >
+          <Button type="submit" disabled={!watchedName.trim()}>
             {t("commonSave")}
           </Button>
         </div>
       </div>
-    </section>
+    </form>
   );
 }

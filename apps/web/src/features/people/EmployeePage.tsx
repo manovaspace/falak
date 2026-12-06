@@ -1,12 +1,9 @@
 "use client";
 
-import type { Employee } from "@falak/people";
 import { calculatePay } from "@falak/people";
 import { Button, Field, Input } from "@manovaspace/ui";
 import Link from "next/link";
-import { useEffect, useState } from "react";
 import Icon from "../../components/Icon";
-import { shouldAdoptEmployee } from "../../lib/employee-draft";
 import { useI18n } from "../../lib/i18n";
 import { useShellTitle } from "../../lib/shell-title";
 import { useSavedNotice } from "../../shared/saved-notice";
@@ -37,29 +34,6 @@ export function EmployeePage({ id }: { id: string }) {
         : employee.name
       : null,
   );
-  const [draft, setDraft] = useState<Employee | null>(employee ?? null);
-  const [dirty, setDirty] = useState(false);
-  const draftId = draft?.id;
-
-  // Adopt the stored employee only when the form has no unsaved edits for the
-  // same person, so unrelated saves do not wipe what the user is typing.
-  useEffect(() => {
-    if (!employee) {
-      setDraft(null);
-      return;
-    }
-    if (shouldAdoptEmployee({ dirty, draftId, incomingId: employee.id })) {
-      setDraft(employee);
-      setDirty(false);
-    }
-  }, [employee, dirty, draftId]);
-
-  /** Field edits hide the previous confirmation before the next save. */
-  const editDraft = (next: Employee) => {
-    saved.clear();
-    setDirty(true);
-    setDraft(next);
-  };
 
   if (!canManagePeople) {
     return (
@@ -69,7 +43,7 @@ export function EmployeePage({ id }: { id: string }) {
     );
   }
   if (!ready) return <p>{t("commonLoading")}</p>;
-  if (!employee || !draft || !state) {
+  if (!employee || !state) {
     return (
       <p className="rounded-lg border border-border bg-card p-4">
         {t("peopleNotFound")}
@@ -122,10 +96,7 @@ export function EmployeePage({ id }: { id: string }) {
         </div>
 
         <EmployeeProfileSection
-          draft={draft}
-          editDraft={editDraft}
-          setDraft={setDraft}
-          setDirty={setDirty}
+          employee={employee}
           saveEmployee={saveEmployee}
           saved={saved}
           locale={locale}
