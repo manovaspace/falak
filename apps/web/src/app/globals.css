@@ -159,15 +159,9 @@
     -webkit-font-smoothing: antialiased;
   }
 
-  button,
-  input,
-  select {
-    color: inherit;
-    font: inherit;
-  }
-
+  /* Tailwind preflight already sets font, colour and border for form controls.
+     Only the pointer is product policy. */
   button {
-    border: 0;
     cursor: pointer;
   }
 
