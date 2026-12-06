@@ -69,15 +69,20 @@ type ListToolbarProps<T extends string> = {
 };
 
 const toolButton =
-  "relative rounded-xl text-foreground shadow-none hover:bg-surface-sunken/60";
+  "relative rounded-xl text-foreground hover:bg-surface-sunken/60";
 
 const framedToolButton =
-  "relative rounded-xl border border-border bg-card text-foreground shadow-none hover:bg-surface-sunken";
+  "relative rounded-xl border border-border bg-card text-foreground hover:bg-surface-sunken";
 
 const framedSearchClass =
   "sm:max-w-none h-11 rounded-xl border border-border bg-card transition-colors focus-within:border-primary [&>div]:h-full [&_input]:h-full [&_input]:border-0 [&_input]:bg-transparent [&_input]:shadow-none [&_input]:focus-visible:ring-0";
 
 const CHIP_EXIT_MS = 150;
+
+const SORT_KEY_DIRECTION: Record<
+  string,
+  "next" | "previous" | "first" | "last"
+> = { ArrowDown: "next", ArrowUp: "previous", Home: "first", End: "last" };
 
 type ChipEntry = { chip: ListToolbarChip; leaving: boolean };
 
@@ -150,7 +155,7 @@ export default function ListToolbar<T extends string>({
   const sortOpen = sheet === "sort";
   const sortOptionRefs = useRef<Array<HTMLDivElement | null>>([]);
   const selectedSortIndex = sort
-    ? sort.options.findIndex((option) => option.value === sort.value)
+    ? sort.options.findIndex((o) => o.value === sort.value)
     : -1;
 
   // Radix focuses the sheet's first tabbable control (the close button). The
@@ -163,9 +168,7 @@ export default function ListToolbar<T extends string>({
     if (!sortOpen) return;
     const active = sortRef.current;
     if (!active) return;
-    const index = active.options.findIndex(
-      (option) => option.value === active.value,
-    );
+    const index = active.options.findIndex((o) => o.value === active.value);
     // biome-ignore lint/complexity/useMathMinMax: index is -1 when no option matches; fall back to 0.
     sortOptionRefs.current[index >= 0 ? index : 0]?.focus();
   }, [sortOpen]);
@@ -182,22 +185,12 @@ export default function ListToolbar<T extends string>({
 
   const onSortKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
     if (!sort) return;
-    const direction =
-      event.key === "ArrowDown"
-        ? "next"
-        : event.key === "ArrowUp"
-          ? "previous"
-          : event.key === "Home"
-            ? "first"
-            : event.key === "End"
-              ? "last"
-              : null;
-
+    const direction = SORT_KEY_DIRECTION[event.key];
     const focused = sortOptionRefs.current.indexOf(event.currentTarget);
     const current =
       focused >= 0
         ? focused
-        : sort.options.findIndex((option) => option.value === sort.value);
+        : sort.options.findIndex((o) => o.value === sort.value);
 
     if (direction) {
       event.preventDefault();
@@ -293,32 +286,39 @@ export default function ListToolbar<T extends string>({
         <Collapse open={entries.length > 0} data-slot="chip-row">
           <div className="-mt-1.5 flex flex-nowrap items-center gap-1.5 overflow-x-auto overscroll-x-contain py-2.5 scrollbar-none">
             {onClearChips && chips.length > 1 && (
-              <Button
-                type="button"
-                variant="ghost"
-                className="chip-enter relative min-h-11 px-0 text-xs font-medium text-muted-foreground underline underline-offset-2 shadow-none hover:bg-transparent hover:text-foreground"
-                onClick={onClearChips}
-              >
-                {t("clearAllShort")}
-              </Button>
+              <span className="chip-enter inline-flex shrink-0">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="touch"
+                  className="px-0 hover:bg-transparent"
+                  onClick={onClearChips}
+                >
+                  <span className="inline-flex h-full items-center text-xs text-muted-foreground underline underline-offset-2 hover:text-foreground">
+                    {t("clearAllShort")}
+                  </span>
+                </Button>
+              </span>
             )}
             {entries.map(({ chip, leaving }) => (
-              <Button
+              <span
                 key={chip.id}
-                type="button"
-                variant="ghost"
-                size="xs"
-                disabled={leaving}
-                aria-label={`${t("clearFilter")}: ${chip.label}`}
-                // The pseudo-element lifts the hit area to about 44 px without making the chip taller.
-                className={`relative h-auto rounded-full border border-border bg-card px-2.5 py-1 text-xs font-medium text-foreground shadow-none before:absolute before:inset-x-0 before:-inset-y-2.5 hover:bg-muted ${
-                  leaving ? "chip-leave" : "chip-enter"
-                }`}
-                onClick={chip.onRemove}
+                className={`inline-flex shrink-0 text-foreground ${leaving ? "chip-leave" : "chip-enter"}`}
               >
-                <span>{chip.label}</span>
-                <Icon name="close" className="size-3 text-muted-foreground" />
-              </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="xs"
+                  disabled={leaving}
+                  aria-label={`${t("clearFilter")}: ${chip.label}`}
+                  // The pseudo-element lifts the hit area to about 44 px without making the chip taller.
+                  className="relative h-auto rounded-full border border-border bg-card px-2.5 py-1 before:absolute before:inset-x-0 before:-inset-y-2.5 hover:bg-muted"
+                  onClick={chip.onRemove}
+                >
+                  <span>{chip.label}</span>
+                  <Icon name="close" className="size-3 text-muted-foreground" />
+                </Button>
+              </span>
             ))}
           </div>
         </Collapse>
