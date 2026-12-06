@@ -220,18 +220,18 @@ export const KIT_LOOK_OVERRIDE = {
       "pre-ADR-078 look classes on kit components (cursor-pointer, min-h-11, border-b, border-border, …)",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
-  "components/AlertsSheet.tsx": {
+  "shell/AlertsSheet.tsx": {
     count: 1,
     reason: "pre-ADR-078 look classes on kit components (cursor-pointer)",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
-  "components/AppDrawer.tsx": {
+  "shell/AppDrawer.tsx": {
     count: 13,
     reason:
       "pre-ADR-078 look classes on kit components (h-auto, min-h-11, rounded-lg, px-1.5, …)",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
-  "components/AppShell.tsx": {
+  "shell/AppShell.tsx": {
     count: 30,
     reason:
       "pre-ADR-078 look classes on kit components (text-foreground, shadow-none, hover:bg-muted, px-4, …)",
@@ -303,7 +303,7 @@ export const KIT_LOOK_OVERRIDE = {
       "pre-ADR-078 look classes on kit components (h-11, shadow-none, min-h-11, px-3, …)",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
-  "components/ModuleUnavailable.tsx": {
+  "shell/ModuleUnavailable.tsx": {
     count: 1,
     reason: "pre-ADR-078 look classes on kit components (min-h-11)",
     issue: "https://github.com/manovaspace/falak/issues/438",
@@ -313,13 +313,13 @@ export const KIT_LOOK_OVERRIDE = {
     reason: "pre-ADR-078 look classes on kit components (size-7, min-h-11)",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
-  "components/NotTenantMember.tsx": {
+  "shell/NotTenantMember.tsx": {
     count: 5,
     reason:
       "pre-ADR-078 look classes on kit components (min-h-11, font-bold, size-7)",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
-  "components/PendingAccess.tsx": {
+  "shell/PendingAccess.tsx": {
     count: 2,
     reason: "pre-ADR-078 look classes on kit components (min-h-11, font-bold)",
     issue: "https://github.com/manovaspace/falak/issues/438",
@@ -348,7 +348,7 @@ export const KIT_LOOK_OVERRIDE = {
       "pre-ADR-078 look classes on kit components (h-[min(100dvh,52rem)], p-0, max-md:h-dvh, max-h-[85dvh], …)",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
-  "components/SubscriptionNotice.tsx": {
+  "shell/SubscriptionNotice.tsx": {
     count: 3,
     reason:
       "pre-ADR-078 look classes on kit components (border-status-warning, bg-status-warning/10, text-foreground)",
@@ -359,7 +359,7 @@ export const KIT_LOOK_OVERRIDE = {
     reason: "pre-ADR-078 look classes on kit components (transaction-lines)",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
-  "components/access-blocked.tsx": {
+  "shell/access-blocked.tsx": {
     count: 7,
     reason:
       "pre-ADR-078 look classes on kit components (size-7, min-h-11, text-destructive, hover:bg-destructive/10, …)",
@@ -527,12 +527,12 @@ export const KIT_LOOK_OVERRIDE = {
       "pre-ADR-078 look classes on kit components (h-4, h-3, touch-target, px-3, …)",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
-  "components/org-picker.tsx": {
+  "shell/org-picker.tsx": {
     count: 1,
     reason: "pre-ADR-078 look classes on kit components (min-h-11)",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
-  "components/org-switch-list.tsx": {
+  "shell/org-switch-list.tsx": {
     count: 2,
     reason: "pre-ADR-078 look classes on kit components (size-5)",
     issue: "https://github.com/manovaspace/falak/issues/438",

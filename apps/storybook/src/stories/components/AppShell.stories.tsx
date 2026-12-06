@@ -1,7 +1,7 @@
-import AppShell from "@falak/web/components/AppShell";
 import HomePage from "@falak/web/features/inventory/HomePage";
 import { inventoryAttention } from "@falak/web/lib/attention";
 import { ALL_MODULES } from "@falak/web/lib/modules";
+import AppShell from "@falak/web/shell/AppShell";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import {
   MOCK_ORG_FRYTO,

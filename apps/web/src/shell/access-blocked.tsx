@@ -1,12 +1,12 @@
 "use client";
 
 import { BuildingOffice2Icon, Button, LockIcon } from "@manovaspace/ui";
+import { GateScreen } from "../components/GateScreen";
 import type { AccessBlock } from "../lib/access-block";
 import { useDocumentPageTitle } from "../lib/branding/use-tenant-document";
 import { type MessageKey, useI18n } from "../lib/i18n";
 import { IDLE_ORG_SWITCH, type OrgSwitchState } from "../lib/org-switch";
 import type { Org } from "../lib/orgs";
-import { GateScreen } from "./GateScreen";
 import { moduleLabelKey } from "./ModuleUnavailable";
 import { OrgSwitchList } from "./org-switch-list";
 

@@ -2,8 +2,8 @@
 
 import { cn } from "@manovaspace/ui";
 import Link from "next/link";
+import Icon from "../components/Icon";
 import { useI18n } from "../lib/i18n";
-import Icon from "./Icon";
 import type { LauncherTile } from "./ModuleLauncher";
 
 export type ModuleGridProps = {

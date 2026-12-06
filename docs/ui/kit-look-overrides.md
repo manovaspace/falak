@@ -37,7 +37,7 @@ Snapshot taken 2026-12-06 (909 overrides in 76 files). A violation is counted on
 | 42 | `features/org/settings/AuditPage.tsx` |
 | 39 | `features/inventory/ItemList.tsx` |
 | 38 | `features/inventory/CatalogEntryDialog.tsx` |
-| 30 | `components/AppShell.tsx` |
+| 30 | `shell/AppShell.tsx` |
 | 30 | `features/inventory/LocationList.tsx` |
 | 29 | `components/auth/InvitePage.tsx` |
 | 28 | `components/ListToolbar.tsx` |

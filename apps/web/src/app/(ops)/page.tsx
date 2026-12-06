@@ -1,6 +1,6 @@
 "use client";
 
-import AllModulesPage from "../../components/AllModulesPage";
+import AllModulesPage from "../../shell/AllModulesPage";
 
 export default function HomeRoute() {
   return <AllModulesPage />;

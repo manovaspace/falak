@@ -1,10 +1,10 @@
 "use client";
 
 import { Button } from "@manovaspace/ui";
+import { GateScreen } from "../components/GateScreen";
+import Icon from "../components/Icon";
 import { useDocumentPageTitle } from "../lib/branding/use-tenant-document";
 import { useI18n } from "../lib/i18n";
-import { GateScreen } from "./GateScreen";
-import Icon from "./Icon";
 
 export interface PendingAccessProps {
   onLogout: () => void;

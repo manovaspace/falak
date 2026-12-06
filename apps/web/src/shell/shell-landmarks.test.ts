@@ -50,15 +50,15 @@ describe("all modules and sign-in headings", () => {
 
   it("makes the sign-in welcome an h1", () => {
     // The shared auth shell owns the page h1; the login page passes its title in.
-    const shell = read("./auth/AuthShell.tsx");
+    const shell = read("../components/auth/AuthShell.tsx");
     assert.ok(shell.includes("<h1 className="));
-    const login = read("./LoginPage.tsx");
+    const login = read("../components/LoginPage.tsx");
     assert.ok(login.includes('t("loginTitle")'));
   });
 });
 
 describe("language settings copy", () => {
-  const settings = read("./LanguageSettings.tsx");
+  const settings = read("../components/LanguageSettings.tsx");
 
   it("labels English without beta and drops the note about Persian screens", () => {
     assert.ok(settings.includes('t("languageEnglish")'));

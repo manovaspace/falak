@@ -1,11 +1,11 @@
 "use client";
 
 import { useMemo } from "react";
+import { ModuleHome } from "../components/ModuleHomeGrid";
 import { navigationFor } from "../lib/access";
 import { useModules, usePermissions } from "../lib/auth";
 import { useI18n } from "../lib/i18n";
 import { ModuleGrid } from "./ModuleGrid";
-import { ModuleHome } from "./ModuleHomeGrid";
 import { buildLauncherTiles } from "./ModuleLauncher";
 
 export function AllModulesPage() {

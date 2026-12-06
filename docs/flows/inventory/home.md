@@ -16,7 +16,7 @@ When I open inventory, I see the stock actions I can take now and the sections I
 
 ## Entry points
 - Module tile «انبار» (Inventory) in the app navigation; opens `/inventory` (`apps/web/src/app/(ops)/inventory/page.tsx`).
-- Bell icon in the app shell opens the stock alerts sheet from any page when stock balances are visible (`apps/web/src/components/AppShell.tsx`, ~lines 101–154, 379–390). It is not on this page.
+- Bell icon in the app shell opens the stock alerts sheet from any page when stock balances are visible (`apps/web/src/shell/AppShell.tsx`, ~lines 101–154, 379–390). It is not on this page.
 - URL `/inventory?action=<op>` mounts a movement wizard on any ops page (see the five movement specs).
 
 ## Steps
@@ -42,7 +42,7 @@ When I open inventory, I see the stock actions I can take now and the sections I
 - Route access uses the longest matching manifest path. Permission keys come from the section, not from the tile label (`apps/web/src/lib/access.ts`).
 - Quick operations are gated by role and module, not by a permission key on the tile (`apps/web/src/lib/operations.ts`).
 - The bell (alerts) shows only when the user has `inventory.balance.read` and the org has `inventory` (`apps/web/src/lib/store.ts`, `balancesVisible`).
-- Alerts sheet groups: «اقلام تمام‌شده» (Out of stock) first, then «اقلام کم‌موجود» (Low stock). Header opens `/inventory/items?filter=<value>`. Empty copy «همه‌چیز مرتبه؛ هشداری نیست.» (All clear. No alerts right now.) (`apps/web/src/components/AlertsSheet.tsx`).
+- Alerts sheet groups: «اقلام تمام‌شده» (Out of stock) first, then «اقلام کم‌موجود» (Low stock). Header opens `/inventory/items?filter=<value>`. Empty copy «همه‌چیز مرتبه؛ هشداری نیست.» (All clear. No alerts right now.) (`apps/web/src/shell/AlertsSheet.tsx`).
 - The alert count is low plus out, from `useStockAlerts` (`apps/web/src/features/inventory/api/lookups.ts`).
 - Module tiles use Persian labels from `apps/web/src/lib/i18n.tsx`; English is used only when the locale is `en`.
 - The tile grid keeps its tiles and gets one «needs attention» strip under them (manovaspace/falak#413) (D: 2026-11-24). The strip (`components/AttentionStrip.tsx`, built by `app/(ops)/inventory/page.tsx`) has two rows: «اقلام تمام‌شده» (out of stock) opens `/inventory/items?filter=out` and «اقلام کم‌موجود» (low stock) opens `/inventory/items?filter=low`. Each row shows its count from `useStockAlerts`, in Persian digits on `fa`. A row with count 0 is hidden, and the whole strip is hidden when both are 0 or the account lacks `inventory.balance.read`. Not yet: no single row for "below minimum" (low and out together); the list has no combined filter.

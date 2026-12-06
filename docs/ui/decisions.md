@@ -24,7 +24,7 @@ Agents add an entry the same day the owner decides something; the open questions
 ### 2026-11-09 · Workspace of modules chosen from three options
 - **Decision:** The Falak structure is "Workspace of modules": the first screen lists the modules, one card per module.
 - **Why:** The owner chose it from three clickable options. The business state and the next action sit on one screen.
-- **Where applied:** `/` launcher (`apps/web/src/components/ModuleLauncher.tsx`, `components/ModuleGrid.tsx`). Not built yet: the module cards with live figures and states (on, off, not in plan, limit reached), the 248 px rail and the phone dock from the spec. The launcher shows enabled modules only.
+- **Where applied:** `/` launcher (`apps/web/src/shell/ModuleLauncher.tsx`, `shell/ModuleGrid.tsx`). Not built yet: the module cards with live figures and states (on, off, not in plan, limit reached), the 248 px rail and the phone dock from the spec. The launcher shows enabled modules only.
 - **Source:** owner; manovaspace/falak#208; spec `docs/archive/web-redesign.md`.
 
 ### 2026-11-09 · Shift staff and managers or owners are served equally
@@ -60,7 +60,7 @@ Agents add an entry the same day the owner decides something; the open questions
   - Payroll periods stored as Jalali: owner answer, NOT built. The payroll month is still Gregorian.
   - Member record shows phone and email: owner answer, NOT built. Needs a storage design.
 - **Why:** Audit wave answers from the owner.
-- **Where applied:** `apps/web/src/components/SubscriptionNotice.tsx`, `shared/errors.ts`; payroll in the API. Not built: Jalali payroll periods, member phone and email.
+- **Where applied:** `apps/web/src/shell/SubscriptionNotice.tsx`, `shared/errors.ts`; payroll in the API. Not built: Jalali payroll periods, member phone and email.
 - **Source:** owner; `plans/README.md` "Decided on 2026-11-15".
 
 ### 2026-11-15 · Delegated choices: summary homes, full English, no beta, Persian in catalogs
@@ -131,7 +131,7 @@ Agents add an entry the same day the owner decides something; the open questions
 ### 2026-11-20 · Update notice is a modal dialog
 - **Decision:** The app update notice is a modal `AlertDialog`, not an inline alert and not an overlay on the bottom bar.
 - **Why:** Final state after three attempts (#320, #321, #326).
-- **Where applied:** `apps/web/src/components/AppShell.tsx`; manovaspace/falak#326.
+- **Where applied:** `apps/web/src/shell/AppShell.tsx`; manovaspace/falak#326.
 - **Source:** owner; manovaspace/falak#320, manovaspace/falak#321, manovaspace/falak#326 (final).
 
 ### 2026-11-21 · Filter sheet is a short list of rows

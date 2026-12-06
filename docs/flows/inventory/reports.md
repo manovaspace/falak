@@ -32,7 +32,7 @@ I see how many stock movements happened in each period, by type, and compare it 
 - **Empty (no movements in the period):** the four cards show 0. The chart card keeps its title and shows «در این بازه هیچ گردشی نبود. بازه‌ی دیگری را امتحان کنید.» (No movements in this range. Try another one.). No chart is drawn. Next step: pick another period.
 - **Error:** an alert above the mode bar shows «گزارش نیومد! یه دفه دیگه امتحان کنین.» (Couldn't load the report.) with «تلاش دوباره» (Try again). Retry refetches the same period.
 - **No permission:** «به این بخش دسترسی ندارید» (You do not have access to this section) from `NotAllowed` (`apps/web/src/components/NotAllowed.tsx`). The Reports tile is not shown to that user (inferred: tiles filter by manifest permission in `apps/web/src/components/ModuleHomeGrid.tsx`).
-- **Module off:** the module-unavailable screen with «این بخش برای سازمان شما فعال نیست» (This section is not enabled for your organization) replaces the page (`apps/web/src/components/ModuleUnavailable.tsx`).
+- **Module off:** the module-unavailable screen with «این بخش برای سازمان شما فعال نیست» (This section is not enabled for your organization) replaces the page (`apps/web/src/shell/ModuleUnavailable.tsx`).
 
 ## Rules
 - Counts only. The page shows no quantities.
