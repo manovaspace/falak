@@ -88,12 +88,16 @@ export function LocationList({
           }}
           header={
             <TableHeader>
-              <TableRow className="border-b border-border hover:bg-transparent">
-                <TableHead className="h-10 px-3 text-xs font-medium text-muted-foreground text-start">
-                  {t("location")}
+              <TableRow className="border-border hover:bg-transparent">
+                <TableHead>
+                  <span className="block px-1 text-xs text-muted-foreground">
+                    {t("location")}
+                  </span>
                 </TableHead>
-                <TableHead className="h-10 px-3 text-xs font-medium text-muted-foreground text-end">
-                  {t("items")}
+                <TableHead>
+                  <span className="block px-1 text-xs text-muted-foreground text-end">
+                    {t("items")}
+                  </span>
                 </TableHead>
               </TableRow>
             </TableHeader>
@@ -106,7 +110,6 @@ export function LocationList({
                   <Row
                     key={location.id}
                     data-row-id={location.id}
-                    className="cursor-pointer"
                     onPress={() => onOpenLocation(location.id)}
                     leading={
                       <div className="location-row__icon size-12 rounded-xl shrink-0 flex items-center justify-center bg-primary/10 text-primary">
@@ -137,30 +140,34 @@ export function LocationList({
               <TableRow
                 key={location.id}
                 data-row-id={location.id}
-                className="h-13 cursor-pointer border-b border-border hover:bg-muted/50 transition-colors"
+                className="cursor-pointer border-border"
                 onClick={() => onOpenLocation(location.id)}
               >
-                <TableCell className="py-2.5 px-3">
-                  {/* The row click above serves pointers; this button is the keyboard and AT action (Enter/Space click bubbles to the row). */}
-                  <button
-                    type="button"
-                    className="flex items-center gap-3 min-w-0 w-full text-start rounded-md focus-visible:outline-2 focus-visible:outline-primary focus-visible:outline-offset-2"
-                  >
-                    <span className="location-row__icon size-10 rounded-lg shrink-0 flex items-center justify-center bg-primary/10 text-primary">
-                      <Icon name="location" />
-                    </span>
-                    <span className="font-semibold text-sm text-foreground truncate">
-                      {localized(location, locale)}
-                    </span>
-                  </button>
+                <TableCell>
+                  <div className="py-0.5 px-1">
+                    {/* The row click above serves pointers; this button is the keyboard and AT action (Enter/Space click bubbles to the row). */}
+                    <button
+                      type="button"
+                      className="flex items-center gap-3 min-w-0 w-full text-start rounded-md focus-visible:outline-2 focus-visible:outline-primary focus-visible:outline-offset-2"
+                    >
+                      <span className="location-row__icon size-10 rounded-lg shrink-0 flex items-center justify-center bg-primary/10 text-primary">
+                        <Icon name="location" />
+                      </span>
+                      <span className="font-semibold text-sm text-foreground truncate">
+                        {localized(location, locale)}
+                      </span>
+                    </button>
+                  </div>
                 </TableCell>
-                <TableCell className="py-2.5 px-3 text-end text-xs text-muted-foreground tabular-nums">
-                  {count !== undefined && (
-                    <>
-                      {formatNumber(count, locale)}{" "}
-                      {countLabel("item", count, t)}
-                    </>
-                  )}
+                <TableCell>
+                  <div className="py-0.5 px-1 text-end text-xs text-muted-foreground tabular-nums">
+                    {count !== undefined && (
+                      <>
+                        {formatNumber(count, locale)}{" "}
+                        {countLabel("item", count, t)}
+                      </>
+                    )}
+                  </div>
                 </TableCell>
               </TableRow>
             );
