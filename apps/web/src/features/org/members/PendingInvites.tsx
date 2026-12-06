@@ -147,14 +147,22 @@ export function PendingInvites({
         <RowList variant="inset" aria-busy="true">
           <Row>
             <div className="grid gap-1 py-1">
-              <Skeleton className="h-4 w-36" />
-              <Skeleton className="h-3 w-20" />
+              <div className="flex h-4 w-36">
+                <Skeleton className="w-full" />
+              </div>
+              <div className="flex h-3 w-20">
+                <Skeleton className="w-full" />
+              </div>
             </div>
           </Row>
           <Row>
             <div className="grid gap-1 py-1">
-              <Skeleton className="h-4 w-36" />
-              <Skeleton className="h-3 w-20" />
+              <div className="flex h-4 w-36">
+                <Skeleton className="w-full" />
+              </div>
+              <div className="flex h-3 w-20">
+                <Skeleton className="w-full" />
+              </div>
             </div>
           </Row>
         </RowList>
