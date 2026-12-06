@@ -24,12 +24,6 @@ export const UNUSED_ALLOW = {
     "Pinned selector .action-card:hover in apps/web/src/app/reduced-motion.test.ts",
   "action-card__arrow":
     'Pinned selectors .action-card__arrow { and html[dir="rtl"] .action-card__arrow in apps/web/src/components/ListComponentsLocale.test.ts',
-  "action-card__copy":
-    "Pinned selectors .action-card--brand .action-card__copy in apps/web/src/app/action-card.test.ts",
-  "action-card__count-label":
-    "Pinned selector .action-card--brand .action-card__count-label in apps/web/src/app/action-card.test.ts",
-  "action-card__count-value":
-    "Pinned selector .action-card--brand .action-card__count-value in apps/web/src/app/action-card.test.ts",
   "action-grid":
     "Pinned selector .action-grid { in apps/web/src/components/ListComponentsLocale.test.ts",
   "activity-row":

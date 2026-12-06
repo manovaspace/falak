@@ -10,6 +10,7 @@ import Icon, { type IconName } from "../components/Icon";
 import { InlineLoadError } from "../components/InlineLoadError";
 import { LoadingSpinner } from "../components/loading/LoadingSpinner";
 import ResponsiveSheet from "../components/Sheet";
+import { ToneIcon } from "../components/ToneIcon";
 import { type AlertStatus, useStockAlertItems } from "../features/inventory";
 import { useI18n } from "../lib/i18n";
 import type { InventoryFilter } from "../lib/store";
@@ -104,9 +105,9 @@ export default function AlertsSheet({
               className="cursor-pointer"
               onPress={() => onOpenInventory(filter)}
               leading={
-                <span className={`sheet-option__icon action-card--${tone}`}>
+                <ToneIcon tone={tone}>
                   <Icon name={icon} />
-                </span>
+                </ToneIcon>
               }
             >
               <strong className="block truncate text-sm font-semibold">

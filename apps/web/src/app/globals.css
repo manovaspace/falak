@@ -36,6 +36,16 @@
   --color-status-warning: var(--status-warning);
   --color-status-danger: var(--status-danger);
   --color-danger-ink: var(--danger-ink);
+  --color-tone-blue: var(--blue);
+  --color-tone-blue-soft: var(--blue-soft);
+  --color-tone-coral: var(--coral);
+  --color-tone-coral-soft: var(--coral-soft);
+  --color-tone-gold: var(--gold-ink);
+  --color-tone-gold-soft: var(--gold-soft);
+  --color-tone-slate: var(--slate-ink);
+  --color-tone-slate-soft: var(--slate-soft);
+  --size-tone-icon: 2.8rem;
+  --radius-tone-icon: 0.85rem;
 }
 
 /* Product palette. Colour values come from public/brand.tokens.json through
@@ -321,57 +331,12 @@ html[dir="rtl"] .adjust-strip__arrow {
   gap: 1rem;
 }
 
-.activity-row__icon {
-  display: grid;
-  width: 3.25rem;
-  height: 3.25rem;
-  flex: 0 0 auto;
-  place-items: center;
-  border-radius: 1rem;
-}
-
-/* Brand fills take the kit primary foreground on every line of the card. */
-.action-card--brand,
-.action-card--green {
-  color: var(--primary-foreground);
-  background-color: var(--primary);
-}
-
-.action-card--blue {
-  color: var(--blue);
-  background-color: var(--blue-soft);
-}
-
-.action-card--coral {
-  color: var(--coral);
-  background-color: var(--coral-soft);
-}
-
-.action-card--gold {
-  color: var(--gold-ink);
-  background-color: var(--gold-soft);
-}
-
-.action-card--slate {
-  color: var(--slate-ink);
-  background-color: var(--slate-soft);
-}
-
 .action-card__arrow {
   position: absolute;
   inset-block-end: 1.35rem;
   inset-inline-end: 1.2rem;
   width: 1.1rem;
   color: var(--faint);
-}
-
-/* Brand fills take the kit primary foreground on every line of the card. */
-.action-card--brand .action-card__copy,
-.action-card--brand .action-card__copy small,
-.action-card--brand .action-card__count-value,
-.action-card--brand .action-card__count-label,
-.action-card--brand .action-card__arrow {
-  color: var(--primary-foreground);
 }
 
 .section-block {
@@ -417,12 +382,6 @@ html[dir="rtl"] .adjust-strip__arrow {
   text-align: start;
   background: transparent;
   transition: background-color 160ms ease;
-}
-
-.activity-row__icon {
-  width: 2.8rem;
-  height: 2.8rem;
-  border-radius: 0.85rem;
 }
 
 .activity-row__copy {
@@ -688,15 +647,6 @@ html[dir="rtl"] .adjust-strip__arrow {
 
 .sheet-option:active {
   background: color-mix(in srgb, var(--foreground) 8%, transparent);
-}
-
-.sheet-option__icon {
-  display: grid;
-  width: 2.8rem;
-  height: 2.8rem;
-  flex: 0 0 auto;
-  place-items: center;
-  border-radius: 0.85rem;
 }
 
 .field {

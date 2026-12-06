@@ -6,7 +6,7 @@ export const actionMeta: Record<
   OperationAction,
   {
     icon: IconName;
-    tone: string;
+    tone: "brand" | "blue" | "coral" | "gold" | "slate";
   }
 > = {
   receive: { icon: "arrowIn", tone: "brand" },

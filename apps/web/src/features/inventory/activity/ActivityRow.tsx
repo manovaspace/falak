@@ -2,6 +2,7 @@
 
 import { Row } from "@manovaspace/ui";
 import Icon from "../../../components/Icon";
+import { ToneIcon } from "../../../components/ToneIcon";
 import { ToneBadge } from "../../../components/ui";
 import { useI18n } from "../../../lib/i18n";
 import { localizedName } from "../../../lib/localized-name";
@@ -136,9 +137,9 @@ export function ActivityRow({
       className="cursor-pointer"
       onPress={onOpen}
       leading={
-        <span className={`activity-row__icon action-card--${meta.tone}`}>
+        <ToneIcon tone={meta.tone}>
           <Icon name={meta.icon} />
-        </span>
+        </ToneIcon>
       }
       trailing={
         detailed && transaction.flagged ? (
@@ -188,9 +189,9 @@ export function ActivityCard({
       className="cursor-pointer"
       onPress={onOpen}
       leading={
-        <span className={`activity-row__icon action-card--${meta.tone}`}>
+        <ToneIcon tone={meta.tone}>
           <Icon name={meta.icon} />
-        </span>
+        </ToneIcon>
       }
     >
       <div className="min-w-0 space-y-1">

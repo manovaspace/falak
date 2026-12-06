@@ -1,6 +1,7 @@
 "use client";
 
 import { Row, RowList, Skeleton, TableCell, TableRow } from "@manovaspace/ui";
+import { ToneIcon } from "../ToneIcon";
 import { useLoadingLabel } from "./LoadingSpinner";
 
 /**
@@ -61,9 +62,9 @@ export function ActivityRowSkeleton() {
       aria-hidden="true"
       chevron
       leading={
-        <span className="activity-row__icon">
+        <ToneIcon tone="neutral">
           <Skeleton className="size-full rounded-xl" />
-        </span>
+        </ToneIcon>
       }
     >
       <div className="min-w-0 space-y-1">
