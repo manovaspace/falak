@@ -146,9 +146,11 @@ export function ItemDetailPage({
         )}
       </section>
       {stockVisible && (
-        <section className="section-block">
-          <div className="section-heading">
-            <h2>{t("stockByLocation")}</h2>
+        <section className="mt-9 md:mt-12">
+          <div className="flex items-center justify-between mb-4">
+            <h2 className="m-0 text-lg font-semibold">
+              {t("stockByLocation")}
+            </h2>
           </div>
           <ListResults<InventoryBalance, string>
             mode="pages"
@@ -205,9 +207,9 @@ export function ItemDetailPage({
           />
         </section>
       )}
-      <section className="section-block">
-        <div className="section-heading">
-          <h2>{t("recentActivity")}</h2>
+      <section className="mt-9 md:mt-12">
+        <div className="flex items-center justify-between mb-4">
+          <h2 className="m-0 text-lg font-semibold">{t("recentActivity")}</h2>
         </div>
         {isError ? (
           <InlineLoadError message={t("historyLoadFailed")} onRetry={retry} />

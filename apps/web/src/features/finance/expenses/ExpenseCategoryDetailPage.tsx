@@ -155,7 +155,7 @@ function CategoryDetailBody({
 
   return (
     <div className="detail-cards">
-      <section className="section-block space-y-4">
+      <section className="mt-9 md:mt-12 space-y-4">
         <div className="flex items-center justify-between gap-2">
           <h3 className="m-0 text-sm font-semibold text-foreground">
             {editing ? t("editExpenseCategory") : t("specifications")}
@@ -225,7 +225,7 @@ function CategoryDetailBody({
       </section>
 
       {canReadEntries && (
-        <section className="section-block">
+        <section className="mt-9 md:mt-12">
           <CategoryExpenses
             categoryId={category.id}
             rowListClassName="[--page-gutter:0px]"
