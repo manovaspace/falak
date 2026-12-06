@@ -143,7 +143,7 @@ export default function AppShell({
       type="button"
       variant="ghost"
       size="icon-touch"
-      className="relative text-foreground shadow-none hover:bg-muted"
+      className="relative"
       aria-label={t("alerts")}
       title={t("alerts")}
       aria-haspopup="dialog"
@@ -183,14 +183,15 @@ export default function AppShell({
       >
         <div className="sticky top-0 z-20 hidden backdrop-blur-md lg:block">
           {crumbs && (
-            <Breadcrumb
-              items={crumbs.map((crumb) => ({
-                label: t(crumb.labelKey),
-                href: crumb.href,
-              }))}
-              aria-label={t("breadcrumbNav")}
-              className="px-4 pt-3 sm:px-6"
-            />
+            <div className="px-4 pt-3 sm:px-6">
+              <Breadcrumb
+                items={crumbs.map((crumb) => ({
+                  label: t(crumb.labelKey),
+                  href: crumb.href,
+                }))}
+                aria-label={t("breadcrumbNav")}
+              />
+            </div>
           )}
           <ShellHeader
             variant="default"
@@ -205,7 +206,6 @@ export default function AppShell({
                   size="icon-touch"
                   aria-label={t("allModules")}
                   onClick={() => setLauncherOpen(true)}
-                  className="text-foreground shadow-none hover:bg-muted"
                 >
                   <Icon name="apps" className="size-5" />
                 </Button>
@@ -223,10 +223,10 @@ export default function AppShell({
                       variant="ghost"
                       size="icon-touch"
                       aria-label={t("me")}
-                      className="rounded-full shadow-none"
+                      className="rounded-full"
                     >
                       <Avatar className="size-9">
-                        <AvatarFallback className="bg-primary/10 text-sm font-semibold text-primary">
+                        <AvatarFallback className="bg-primary/10 font-semibold text-primary">
                           {named ? (
                             initial
                           ) : (
@@ -236,43 +236,46 @@ export default function AppShell({
                       </Avatar>
                     </Button>
                   </PopoverTrigger>
-                  <PopoverContent align="end" className="w-56 p-1.5">
-                    <div className="px-3 py-2 border-b border-border mb-1">
-                      <div className="font-semibold text-sm truncate text-foreground">
-                        {user.name[locale]}
+                  <PopoverContent align="end" className="w-56">
+                    <div className="-m-2.5">
+                      <div className="px-3 py-2 border-b border-border mb-1">
+                        <div className="font-semibold text-sm truncate text-foreground">
+                          {user.name[locale]}
+                        </div>
+                        <div className="text-xs text-muted-foreground capitalize truncate">
+                          {t(ROLE_LABEL_KEYS[user.role])}
+                        </div>
                       </div>
-                      <div className="text-xs text-muted-foreground capitalize truncate">
-                        {t(ROLE_LABEL_KEYS[user.role])}
-                      </div>
-                    </div>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      onClick={() => router.push("/me")}
-                      className="w-full justify-start gap-2.5 px-3 text-start text-foreground shadow-none hover:bg-muted"
-                    >
-                      <Icon
-                        name="user"
-                        className="size-4 text-muted-foreground"
-                      />
-                      <span>{t("me")}</span>
-                    </Button>
-                    {onLogout && (
                       <Button
                         type="button"
                         variant="ghost"
-                        onClick={onLogout}
-                        className="w-full justify-start gap-2.5 px-3 text-start text-destructive shadow-none hover:bg-destructive/10 hover:text-destructive"
+                        size="default"
+                        onClick={() => router.push("/me")}
+                        className="w-full justify-start gap-2.5"
                       >
-                        <Icon name="logout" className="size-4" />
-                        <span>{t("logout")}</span>
+                        <Icon
+                          name="user"
+                          className="size-4 text-muted-foreground"
+                        />
+                        <span>{t("me")}</span>
                       </Button>
-                    )}
+                      {onLogout && (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="default"
+                          onClick={onLogout}
+                          className="w-full justify-start gap-2.5 text-destructive hover:bg-destructive/10 hover:text-destructive"
+                        >
+                          <Icon name="logout" className="size-4" />
+                          <span>{t("logout")}</span>
+                        </Button>
+                      )}
+                    </div>
                   </PopoverContent>
                 </Popover>
               </div>
             }
-            className="app-shell-header"
           />
         </div>
 
@@ -321,7 +324,6 @@ export default function AppShell({
               size="icon-touch"
               aria-label={t("menu")}
               onClick={() => setDrawerOpen(true)}
-              className="shadow-none"
             >
               <Icon name="menu" className="size-5" />
             </Button>
