@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { describe, it } from "node:test";
 
-const src = path.resolve(__dirname, "..");
+const src = path.resolve(__dirname, "../..");
 const read = (file: string) => fs.readFileSync(path.join(src, file), "utf-8");
 
 function walk(dir: string): string[] {
@@ -18,7 +18,7 @@ function walk(dir: string): string[] {
 
 describe("history item filter", () => {
   it("opens the shared picker sheet from the filter sheet, not a route", () => {
-    const filters = read("components/ActivityFilters.tsx");
+    const filters = read("features/inventory/ActivityFilters.tsx");
     assert.ok(
       filters.includes("onPress: onOpenItemPicker"),
       "the items row must open the picker sheet in place",
@@ -27,7 +27,7 @@ describe("history item filter", () => {
       !filters.includes("router.push") && !filters.includes("itemsPickerHref"),
       "the items row must not navigate",
     );
-    const page = read("components/ActivityPage.tsx");
+    const page = read("features/inventory/ActivityPage.tsx");
     assert.ok(
       page.includes("<ActivityItemPicker") &&
         page.includes("setItemPickerOpen(true)"),
@@ -36,7 +36,7 @@ describe("history item filter", () => {
   });
 
   it("uses the shared EntityPicker sheet in multi-select mode with a sticky confirm", () => {
-    const picker = read("components/ActivityItemPicker.tsx");
+    const picker = read("features/inventory/ActivityItemPicker.tsx");
     assert.ok(
       picker.includes("EntityPickerSheet") && picker.includes("multi={{"),
       "the item picker must be the shared EntityPicker sheet in multi mode",
@@ -51,7 +51,7 @@ describe("history item filter", () => {
   });
 
   it("commits the draft only through the confirm action", () => {
-    const picker = read("components/ActivityItemPicker.tsx");
+    const picker = read("features/inventory/ActivityItemPicker.tsx");
     assert.ok(picker.includes("onConfirm: () => onConfirm(draft)"));
     assert.ok(
       picker.includes("setDraft(toggleSelection(draft, id))"),

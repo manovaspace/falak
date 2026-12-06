@@ -10,7 +10,7 @@ function read(relPath: string): string {
 
 describe("activity and reports row migration", () => {
   it("uses Row and RowList in ActivityPage", () => {
-    const page = read("ActivityPage.tsx");
+    const page = read("../features/inventory/ActivityPage.tsx");
     assert.ok(
       page.includes("<RowList"),
       "ActivityPage must render mobile items in RowList",
@@ -19,7 +19,7 @@ describe("activity and reports row migration", () => {
   });
 
   it("uses Row and RowList in TransactionPage", () => {
-    const page = read("TransactionPage.tsx");
+    const page = read("../features/inventory/TransactionPage.tsx");
     assert.ok(
       page.includes("<RowList"),
       "TransactionPage must render transaction lines in RowList",

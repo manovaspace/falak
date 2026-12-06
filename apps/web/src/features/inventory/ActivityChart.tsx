@@ -1,14 +1,14 @@
 "use client";
 
 import { EmptyState } from "@manovaspace/ui";
-import { useI18n } from "../lib/i18n";
-import { actionMeta } from "../lib/operations";
+import { useI18n } from "../../lib/i18n";
+import { actionMeta } from "../../lib/operations";
 import {
   type ActionCounts,
   chartedActions,
   sumCounts,
   totalOf,
-} from "../lib/period";
+} from "../../lib/period";
 
 export type ChartBucket = { label: string; counts: ActionCounts };
 

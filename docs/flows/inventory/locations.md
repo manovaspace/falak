@@ -17,20 +17,20 @@ I see each storage place, how many items it holds, and which items are in one pl
 ## Entry points
 - Module tile «مکان‌ها» (Locations) on `/inventory`, needs `inventory.balance.read`.
 - Route `/inventory/locations` renders `InventoryListRoute` with tab `locations` (`apps/web/src/app/(ops)/inventory/locations/page.tsx`).
-- Row tap on the list opens the location detail in place. The URL does not change (`apps/web/src/components/InventoryPage.tsx`).
+- Row tap on the list opens the location detail in place. The URL does not change (`apps/web/src/features/inventory/InventoryPage.tsx`).
 - Location picker and the stock-by-location views on other pages are not part of this spec.
 
 ## Steps
-1. Land on `/inventory/locations`. The list uses paged mode with storage key `inventory.locations` (`apps/web/src/components/inventory/LocationList.tsx`).
-2. Search «جستجوی مکان» (Search locations) sends the query to the server. The toolbar on this tab has search and sort only; it has no filter button (`apps/web/src/components/inventory/InventoryToolbar.tsx`).
+1. Land on `/inventory/locations`. The list uses paged mode with storage key `inventory.locations` (`apps/web/src/features/inventory/LocationList.tsx`).
+2. Search «جستجوی مکان» (Search locations) sends the query to the server. The toolbar on this tab has search and sort only; it has no filter button (`apps/web/src/features/inventory/InventoryToolbar.tsx`).
 3. Sort options: «نام (الف تا ی)» (Name A to Z), «نام (ی تا الف)» (Name Z to A), «کمترین تعداد کالا» (Fewest items), «بیشترین تعداد کالا» (Most items).
 4. Table columns: location and item count (`itemCount`, label «تعداد کالا», Item count). Phone shows one row per location with the same two values.
 5. Tap a row. Location detail replaces the list in the same view. Title is the location name; subtitle shows the item count.
-6. Location detail lists items in that location with `in_stock=true`. Search placeholder is «جستجوی کالا» (Search items). Search only; no sort or filter pills on this view (`apps/web/src/components/inventory/LocationDetailPage.tsx`).
+6. Location detail lists items in that location with `in_stock=true`. Search placeholder is «جستجوی کالا» (Search items). Search only; no sort or filter pills on this view (`apps/web/src/features/inventory/LocationDetailPage.tsx`).
 7. Back returns to the list. Focus returns to the row that was tapped.
 
 ## States
-- **Loading:** route suspense shows a skeleton with 8 rows (`apps/web/src/components/inventory/InventoryListRoute.tsx`). Detail shows its own loading state.
+- **Loading:** route suspense shows a skeleton with 8 rows (`apps/web/src/features/inventory/InventoryListRoute.tsx`). Detail shows its own loading state.
 - **Empty (no locations):** «هنوز مکانی تعریف نشده» (No locations have been set up yet.). No hint on this list.
 - **Empty (search):** «مکانی با این اسم پیدا نشد.» (No locations match that search.)
 - **Empty (page):** «این صفحه خالی است.» (This page is empty.)

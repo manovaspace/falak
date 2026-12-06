@@ -2,46 +2,46 @@
 
 import { EmptyState } from "@manovaspace/ui";
 import { useEffect, useRef, useState } from "react";
+import Icon from "../../components/Icon";
+import { InlineLoadError } from "../../components/InlineLoadError";
+import { ListPageSkeleton } from "../../components/loading/Skeletons";
+import { AppListPage } from "../../components/page/AppListPage";
 import {
   useInventoryItemsPage,
   useInventoryLocationsPage,
-} from "../lib/data/inventory";
-import { useLocationOptions } from "../lib/data/inventory-detail";
+} from "../../lib/data/inventory";
+import { useLocationOptions } from "../../lib/data/inventory-detail";
 import {
   useCategories,
   useItem,
   useLocation,
-} from "../lib/data/inventory-lookups";
-import { focusRow } from "../lib/focus-row";
-import { useI18n } from "../lib/i18n";
-import { inventoryListLabels } from "../lib/inventory-labels";
+} from "../../lib/data/inventory-lookups";
+import { focusRow } from "../../lib/focus-row";
+import { useI18n } from "../../lib/i18n";
+import { inventoryListLabels } from "../../lib/inventory-labels";
 import {
   DEFAULT_INVENTORY_STATUS,
   type InventoryListState,
   type InventoryTab,
   type InventoryView,
   withInventorySearch,
-} from "../lib/inventory-list";
-import { clampPage, type PageSize, pageForSizeChange } from "../lib/list";
-import type { CatalogActions, Store } from "../lib/store";
-import { useDebouncedValue } from "../lib/use-debounced-value";
-import Icon from "./Icon";
-import { InlineLoadError } from "./InlineLoadError";
-import { AddItemDialog } from "./inventory/AddItemDialog";
+} from "../../lib/inventory-list";
+import { clampPage, type PageSize, pageForSizeChange } from "../../lib/list";
+import type { CatalogActions, Store } from "../../lib/store";
+import { useDebouncedValue } from "../../lib/use-debounced-value";
+import { AddItemDialog } from "./AddItemDialog";
 import {
   inventoryItemsEmptyState,
   inventoryLocationsEmptyState,
-} from "./inventory/EmptyStates";
+} from "./EmptyStates";
 import {
   useInventoryItemControls,
   useInventoryLocationControls,
-} from "./inventory/InventoryToolbar";
-import { ItemDetailPage } from "./inventory/ItemDetailPage";
-import { ItemList } from "./inventory/ItemList";
-import { LocationDetailPage } from "./inventory/LocationDetailPage";
-import { LocationList } from "./inventory/LocationList";
-import { ListPageSkeleton } from "./loading/Skeletons";
-import { AppListPage } from "./page/AppListPage";
+} from "./InventoryToolbar";
+import { ItemDetailPage } from "./ItemDetailPage";
+import { ItemList } from "./ItemList";
+import { LocationDetailPage } from "./LocationDetailPage";
+import { LocationList } from "./LocationList";
 
 export default function InventoryPage({
   store,

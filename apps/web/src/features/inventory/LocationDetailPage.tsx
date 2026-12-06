@@ -2,6 +2,10 @@
 
 import { EmptyState } from "@manovaspace/ui";
 import { useEffect, useRef, useState } from "react";
+import { InlineLoadError } from "../../components/InlineLoadError";
+import { ItemAvatar } from "../../components/ItemAvatar";
+import ListToolbar from "../../components/ListToolbar";
+import { IconButton, PageTitle } from "../../components/ui";
 import { countLabel } from "../../lib/count-label";
 import { useInventoryItemsPage } from "../../lib/data/inventory";
 import { stockBadgeStatus } from "../../lib/data/inventory-detail";
@@ -21,10 +25,6 @@ import {
 import type { Item, NamedEntity } from "../../lib/store";
 import { useDebouncedValue } from "../../lib/use-debounced-value";
 import { formatNumber } from "../../shared/format";
-import { InlineLoadError } from "../InlineLoadError";
-import { ItemAvatar } from "../ItemAvatar";
-import ListToolbar from "../ListToolbar";
-import { IconButton, PageTitle } from "../ui";
 import { StockStatusBadge } from "./StockStatusBadge";
 
 export function LocationDetailPage({

@@ -4,8 +4,8 @@ import path from "node:path";
 import { describe, it } from "node:test";
 import { createElement, type ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { I18nProvider } from "../lib/i18n";
-import type { User } from "../lib/store";
+import { I18nProvider } from "../../lib/i18n";
+import type { User } from "../../lib/store";
 import HomePage, { type HomePageProps } from "./HomePage";
 
 function render(element: ReactElement) {

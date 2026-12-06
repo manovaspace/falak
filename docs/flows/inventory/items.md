@@ -17,13 +17,13 @@ I find an item, see how much stock it has and where, and check its recent moveme
 ## Entry points
 - Module tile «کالاها» (Items) on `/inventory` (needs `inventory.balance.read`).
 - Stock alerts sheet row or header, which opens `/inventory/items?filter=<value>` (`apps/web/src/components/AlertsSheet.tsx`).
-- Row tap on the list opens the item detail in place. The URL does not change (`apps/web/src/components/InventoryPage.tsx`).
+- Row tap on the list opens the item detail in place. The URL does not change (`apps/web/src/features/inventory/InventoryPage.tsx`).
 - Route file: `apps/web/src/app/(ops)/inventory/items/page.tsx` renders `InventoryListRoute` with tab `items`.
 
 ## Steps
 1. Land on `/inventory/items`. The list is paged; page size is read from the URL `size` key (`apps/web/src/lib/inventory-list.ts`, `PAGE_SIZES`).
 2. Search box «جستجوی کالا» (Search items) sends the query to the server.
-3. The filter button (aria «فیلترها») opens the filter sheet (`apps/web/src/components/inventory/InventoryToolbar.tsx`), with two rows:
+3. The filter button (aria «فیلترها») opens the filter sheet (`apps/web/src/features/inventory/InventoryToolbar.tsx`), with two rows:
    - Status: «همه» (All, no value), low («کم‌موجود», Low stock), out («ناموجود», Out of stock). Each row shows a count.
    - Location: a row with search, shown only when the org has locations. Choosing one restarts at page 1.
    - The sheet's reset clears status and location, not the search or sort. The apply button shows the match count.
@@ -36,7 +36,7 @@ I find an item, see how much stock it has and where, and check its recent moveme
 9. Back returns to the list. Focus returns to the row that was tapped.
 
 ## States
-- **Loading:** route suspense shows a skeleton with 8 rows (`apps/web/src/components/inventory/InventoryListRoute.tsx`). Detail shows its own loading state while its row is read.
+- **Loading:** route suspense shows a skeleton with 8 rows (`apps/web/src/features/inventory/InventoryListRoute.tsx`). Detail shows its own loading state while its row is read.
 - **Empty (no items):** «هنوز کالایی تعریف نشده» (No items have been set up yet.) with «از بخش کاتالوگ، اولین کالا را اضافه کنید.» (Add your first item from the catalog.)
 - **Empty (no match):** «کالایی با این جستجو پیدا نشد.» (No items match that search.) with «عبارت دیگری را امتحان کنید، یا جستجو را پاک کنید.»
 - **Empty (page):** «این صفحه خالی است.» (This page is empty.) when a page past the end is requested.
@@ -49,7 +49,7 @@ I find an item, see how much stock it has and where, and check its recent moveme
 
 ## Rules
 - The list has no active/inactive filter. Inactive items appear with the rest (`apps/web/src/lib/data/inventory.ts`, `apps/api/internal/modules/inventory/store_postgres.go`).
-- Status comes from stock: «موجود» (In stock, ok), «کم‌موجود» (Low stock), «ناموجود» (Out of stock). Badge text from `apps/web/src/components/inventory/StockStatusBadge.tsx`.
+- Status comes from stock: «موجود» (In stock, ok), «کم‌موجود» (Low stock), «ناموجود» (Out of stock). Badge text from `apps/web/src/features/inventory/StockStatusBadge.tsx`.
 - Stock columns and stock sort need stock visibility (`inventory.balance.read`). The route already requires it (inferred: the hidden-stock branch is not reachable through this route).
 - Filters are in the filter sheet with active chips. There is no pill row (manovaspace/falak#411) (D: 2026-11-24).
 - Status URL key is `status`. `filter` is read as a legacy alias for status when `status` is missing or invalid (`apps/web/src/lib/inventory-list.ts`).
@@ -71,7 +71,7 @@ I find an item, see how much stock it has and where, and check its recent moveme
 - Storybook: `pages-inventory--items`
 
 ## Open questions
-- Staff and the no-balance-read role: `apps/web/src/components/InventoryPage.tsx` says roles without balance read browse the catalog. Route rules (`apps/web/src/lib/access.ts`, from the manifest) block `/inventory/items` for them. Owner must say which is intended.
+- Staff and the no-balance-read role: `apps/web/src/features/inventory/InventoryPage.tsx` says roles without balance read browse the catalog. Route rules (`apps/web/src/lib/access.ts`, from the manifest) block `/inventory/items` for them. Owner must say which is intended.
 - Inactive items show in the list with no filter. Catalog defaults to active only. Owner must say whether the item list should hide inactive items by default.
 - Item detail is an in-page view with no URL. Deep links to one item are not possible. Owner must say whether a URL is needed.
 - Location filter menu is hidden when the org has no locations. Confirm the empty case.

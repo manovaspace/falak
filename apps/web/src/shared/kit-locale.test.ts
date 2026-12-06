@@ -31,7 +31,7 @@ describe("KitLocaleBridge", () => {
 
   it("date callers use the kit wheel pickers, not the experimental DatePicker", () => {
     for (const file of [
-      "components/ActivityFilters.tsx",
+      "features/inventory/ActivityFilters.tsx",
       "components/OptionalWheelDatePicker.tsx",
     ]) {
       const source = read(file);

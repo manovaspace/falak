@@ -4,32 +4,32 @@ import type { ListItemsData } from "@falak/core/api/generated";
 import { Button, EmptyState, EntityPagination } from "@manovaspace/ui";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { inventoryKeys } from "../lib/data/inventory";
-import { useItemBalancesPage } from "../lib/data/inventory-detail";
+import { useDialog } from "../../components/Dialog";
+import { InlineLoadError } from "../../components/InlineLoadError";
+import { ItemAvatar } from "../../components/ItemAvatar";
+import { IconButton, ToneBadge } from "../../components/ui";
+import { inventoryKeys } from "../../lib/data/inventory";
+import { useItemBalancesPage } from "../../lib/data/inventory-detail";
 import {
   useCategories,
   useItem,
   useLocation,
   useNames,
-} from "../lib/data/inventory-lookups";
-import { useLedgerPage } from "../lib/data/ledger";
-import { itemToUi } from "../lib/data/mappers";
-import { type Locale, useI18n } from "../lib/i18n";
-import type { PageSize } from "../lib/list";
-import { localizedName } from "../lib/localized-name";
+} from "../../lib/data/inventory-lookups";
+import { useLedgerPage } from "../../lib/data/ledger";
+import { itemToUi } from "../../lib/data/mappers";
+import { type Locale, useI18n } from "../../lib/i18n";
+import type { PageSize } from "../../lib/list";
+import { localizedName } from "../../lib/localized-name";
 import type {
   CatalogActions,
   CatalogKind,
   Item,
   NamedEntity,
   Store,
-} from "../lib/store";
-import { opsApi } from "../shared/api";
-import { apiErrorMessageKey } from "../shared/errors";
-import { useDialog } from "./Dialog";
-import { InlineLoadError } from "./InlineLoadError";
-import { ItemAvatar } from "./ItemAvatar";
-import { IconButton, ToneBadge } from "./ui";
+} from "../../lib/store";
+import { opsApi } from "../../shared/api";
+import { apiErrorMessageKey } from "../../shared/errors";
 
 /** Rows per page in the linked-items section of a category or location. */
 const LINKED_PAGE_SIZE = 20;

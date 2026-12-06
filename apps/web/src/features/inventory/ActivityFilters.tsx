@@ -3,35 +3,35 @@
 import { Button, type FilterSheetField, Row, RowList } from "@manovaspace/ui";
 import { WheelDatePicker } from "@manovaspace/ui/experimental";
 import { useState } from "react";
-import { countLabel } from "../lib/count-label";
-import { withSelectedOption } from "../lib/data/activity-lookups";
-import { useInventoryLocationsPage } from "../lib/data/inventory";
+import { InlineLoadError } from "../../components/InlineLoadError";
+import { countLabel } from "../../lib/count-label";
+import { withSelectedOption } from "../../lib/data/activity-lookups";
+import { useInventoryLocationsPage } from "../../lib/data/inventory";
 import {
   useCategories,
   useItem,
   useLocation,
   useOperatorsPage,
-} from "../lib/data/inventory-lookups";
-import type { DateRange } from "../lib/date-filter";
+} from "../../lib/data/inventory-lookups";
+import type { DateRange } from "../../lib/date-filter";
 import {
   activePreset,
   DATE_PRESETS,
   type DatePreset,
   effectiveDateRange,
   presetRange,
-} from "../lib/date-presets";
-import { type Locale, type MessageKey, useI18n } from "../lib/i18n";
-import { defaultInventoryListState } from "../lib/inventory-list";
-import { type FieldOption, singleField } from "../lib/list/filter-fields";
-import { localizedName } from "../lib/localized-name";
+} from "../../lib/date-presets";
+import { type Locale, type MessageKey, useI18n } from "../../lib/i18n";
+import { defaultInventoryListState } from "../../lib/inventory-list";
+import { type FieldOption, singleField } from "../../lib/list/filter-fields";
+import { localizedName } from "../../lib/localized-name";
 import {
   type ActionType,
   type ActivityFilter,
   ALL_FILTER_VALUE,
   type Store,
-} from "../lib/store";
-import { useDebouncedValue } from "../lib/use-debounced-value";
-import { InlineLoadError } from "./InlineLoadError";
+} from "../../lib/store";
+import { useDebouncedValue } from "../../lib/use-debounced-value";
 
 const ACTION_TYPES: readonly ActionType[] = [
   "receive",

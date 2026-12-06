@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import ReportsPage from "../../../../components/ReportsPage";
+import ReportsPage from "../../../../features/inventory/ReportsPage";
 import { transactionHref } from "../../../../lib/operations";
 
 export default function ReportsRoute() {

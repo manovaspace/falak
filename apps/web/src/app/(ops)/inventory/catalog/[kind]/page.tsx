@@ -2,10 +2,10 @@
 
 import { notFound } from "next/navigation";
 import { Suspense, use } from "react";
+import { ListPageSkeleton } from "../../../../../components/loading/Skeletons";
 import CatalogPage, {
   CATALOG_KINDS,
-} from "../../../../../components/CatalogPage";
-import { ListPageSkeleton } from "../../../../../components/loading/Skeletons";
+} from "../../../../../features/inventory/CatalogPage";
 import { type CatalogKind, useStore } from "../../../../../lib/store";
 
 export default function CatalogKindRoute({

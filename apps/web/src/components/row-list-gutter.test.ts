@@ -36,10 +36,10 @@ function sourceFiles(directory: string, out: string[] = []): string[] {
  * - members/MembersPage, settings/AuditPage, settings/RolesPage, people/staff page: own EntityBrowser
  */
 const ENTITY_BROWSER_LISTS = [
-  "components/ActivityPage.tsx",
+  "features/inventory/ActivityPage.tsx",
   "components/expenses/ExpenseDirectory.tsx",
-  "components/inventory/ItemList.tsx",
-  "components/inventory/LocationList.tsx",
+  "features/inventory/ItemList.tsx",
+  "features/inventory/LocationList.tsx",
   "features/org/members/MembersPage.tsx",
   "features/org/settings/AuditPage.tsx",
   "features/org/settings/RolesPage.tsx",
@@ -51,7 +51,7 @@ const ENTITY_BROWSER_LISTS = [
  * `count` is the exact number of occurrences in the file.
  */
 const KEPT_GUTTER_SITES: Record<string, { count: number; reason: string }> = {
-  "components/CatalogPage.tsx": {
+  "features/inventory/CatalogPage.tsx": {
     count: 1,
     reason:
       "not an EntityBrowser body: the list sits in an overflow-hidden bordered card",

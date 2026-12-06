@@ -73,11 +73,11 @@ describe("One main landmark per shell-rendered page", () => {
 
   it("never renders <main> inside a shell page component", () => {
     const shellPages = [
-      "components/HomePage.tsx",
-      "components/InventoryPage.tsx",
-      "components/ActivityPage.tsx",
+      "features/inventory/HomePage.tsx",
+      "features/inventory/InventoryPage.tsx",
+      "features/inventory/ActivityPage.tsx",
       "components/ExpensesPage.tsx",
-      "components/ReportsPage.tsx",
+      "features/inventory/ReportsPage.tsx",
       "features/people/StaffPage.tsx",
     ];
 

@@ -3,6 +3,9 @@
 import type { InventoryBalance } from "@falak/core/api/generated";
 import { EmptyState, RowList } from "@manovaspace/ui";
 import { useEffect, useRef, useState } from "react";
+import { InlineLoadError } from "../../components/InlineLoadError";
+import { ItemAvatar } from "../../components/ItemAvatar";
+import { IconButton, PageTitle } from "../../components/ui";
 import {
   stockBadgeStatus,
   useItemBalancesPage,
@@ -20,9 +23,6 @@ import {
 } from "../../lib/list";
 import { type Item, itemMovements, type NamedEntity } from "../../lib/store";
 import { formatNumber } from "../../shared/format";
-import { InlineLoadError } from "../InlineLoadError";
-import { ItemAvatar } from "../ItemAvatar";
-import { IconButton, PageTitle } from "../ui";
 import { ItemMovementRow } from "./ItemMovementRow";
 import { StockStatusBadge } from "./StockStatusBadge";
 

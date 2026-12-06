@@ -4,7 +4,7 @@ import { Button } from "@manovaspace/ui";
 import { useRouter } from "next/navigation";
 import { use } from "react";
 import { InlineLoadError } from "../../../../../components/InlineLoadError";
-import { TransactionPage } from "../../../../../components/TransactionPage";
+import { TransactionPage } from "../../../../../features/inventory/TransactionPage";
 import { useCurrentUser } from "../../../../../lib/auth";
 import { useTransactionOperatorName } from "../../../../../lib/data/activity-lookups";
 import { useLedgerPage } from "../../../../../lib/data/ledger";

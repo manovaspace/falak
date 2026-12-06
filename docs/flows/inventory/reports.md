@@ -19,7 +19,7 @@ I see how many stock movements happened in each period, by type, and compare it 
 - Route `/inventory/reports` renders `ReportsPage` (`apps/web/src/app/(ops)/inventory/reports/page.tsx`).
 
 ## Steps
-1. Land on `/inventory/reports`. The default mode is «هفتگی» (Weekly). The period is the one that contains now (`apps/web/src/components/ReportsPage.tsx`).
+1. Land on `/inventory/reports`. The default mode is «هفتگی» (Weekly). The period is the one that contains now (`apps/web/src/features/inventory/ReportsPage.tsx`).
 2. Mode switch, a segmented control: «روزانه» (Daily), «هفتگی» (Weekly), «ماهانه» (Monthly). Switching keeps the same anchor date and selects the period of the new mode that contains it.
 3. Period bar shows the period title. Day: full date. Week: first and last day, short form. Month: month and year. In `fa`, months use the Persian calendar (`apps/web/src/lib/period.ts`).
 4. «دوره‌ی قبل» (Previous period) moves back one period. «دوره‌ی بعد» (Next period) moves forward. It is disabled when the selected period ends at or after now.

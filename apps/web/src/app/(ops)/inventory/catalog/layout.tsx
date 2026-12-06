@@ -4,8 +4,8 @@ import { cn } from "@manovaspace/ui";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
-import { CATALOG_KINDS } from "../../../../components/CatalogPage";
 import Icon, { type IconName } from "../../../../components/Icon";
+import { CATALOG_KINDS } from "../../../../features/inventory/CatalogPage";
 import { useI18n } from "../../../../lib/i18n";
 import type { CatalogKind } from "../../../../lib/store";
 

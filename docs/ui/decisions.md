@@ -18,7 +18,7 @@ Agents add an entry the same day the owner decides something; the open questions
 ### 2026-10-28 · Empty states and operation notices: playful Persian, Mazandarani on fa
 - **Decision:** Empty states are playful and warm; they say what this is and give the next step. The empty location line is Mazandarani «هیچی ونه دله دنیه». On `fa` pages, error and success notices of operation flows use playful Mazandarani lines, for example «کارش جور ونشد. یه دفه دیگه امتحان کنین.» (generic failure) and «کالاها رسیدن و سر جاشون نشستن!» (receive success). Other empty states use playful standard Persian. English stays plain.
 - **Why:** Owner voice for the product. Empty states must tell the user the next step.
-- **Where applied:** `apps/web/src/lib/i18n.tsx` (`noStockInLocation`, `actionFailedFallback`, `receiveSuccess`, `noItemsYet`); `components/inventory/EmptyStates.tsx`; `components/expenses/ExpenseListEmpty.tsx`.
+- **Where applied:** `apps/web/src/lib/i18n.tsx` (`noStockInLocation`, `actionFailedFallback`, `receiveSuccess`, `noItemsYet`); `features/inventory/EmptyStates.tsx`; `components/expenses/ExpenseListEmpty.tsx`.
 - **Source:** owner, Fryto Ops era, carried into Falak.
 
 ### 2026-11-09 · Workspace of modules chosen from three options
@@ -100,7 +100,7 @@ Agents add an entry the same day the owner decides something; the open questions
 ### 2026-11-15 · A filter chip removes its whole filter
 - **Decision:** A filter chip removes its whole filter when clicked. The active period is always a removable chip.
 - **Why:** Owner feedback on the period filter; the chip is the thing the user sees.
-- **Where applied:** `apps/web/src/components/ListToolbar.tsx`; `apps/web/src/components/ActivityFilters.tsx`; manovaspace/falak#252.
+- **Where applied:** `apps/web/src/components/ListToolbar.tsx`; `apps/web/src/features/inventory/ActivityFilters.tsx`; manovaspace/falak#252.
 - **Source:** owner; manovaspace/falak#252.
 
 

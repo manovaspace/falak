@@ -18,19 +18,19 @@ import {
   useEffect,
   useState,
 } from "react";
-import { countLabel } from "../lib/count-label";
-import { useCategories } from "../lib/data/inventory-lookups";
-import { useI18n } from "../lib/i18n";
-import { filterItemLogos, itemLogoSrc } from "../lib/item-logos";
+import { InlineLoadError } from "../../components/InlineLoadError";
+import ResponsiveSheet from "../../components/Sheet";
+import { TextField } from "../../components/ui";
+import { countLabel } from "../../lib/count-label";
+import { useCategories } from "../../lib/data/inventory-lookups";
+import { useI18n } from "../../lib/i18n";
+import { filterItemLogos, itemLogoSrc } from "../../lib/item-logos";
 import type {
   CatalogEntry,
   CatalogKind,
   Item,
   NamedEntity,
-} from "../lib/store";
-import { InlineLoadError } from "./InlineLoadError";
-import ResponsiveSheet from "./Sheet";
-import { TextField } from "./ui";
+} from "../../lib/store";
 
 export const catalogTitleKeys = {
   items: "addItem",

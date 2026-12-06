@@ -9,8 +9,8 @@ const read = (relative: string) =>
 describe("list rows name themselves from their visible text", () => {
   it("does not label item and location rows with a summary that differs from the row", () => {
     for (const file of [
-      "./inventory/ItemList.tsx",
-      "./inventory/LocationList.tsx",
+      "../features/inventory/ItemList.tsx",
+      "../features/inventory/LocationList.tsx",
     ]) {
       assert.equal(
         read(file).includes("aria-label={`"),

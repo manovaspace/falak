@@ -129,7 +129,7 @@ describe("History page operations, sorting, and pagination integration", () => {
       const path = await import("node:path");
       const activityPagePath = path.resolve(
         __dirname,
-        "../components/ActivityPage.tsx",
+        "../features/inventory/ActivityPage.tsx",
       );
       const content = fs.readFileSync(activityPagePath, "utf-8");
 
@@ -150,7 +150,7 @@ describe("History page operations, sorting, and pagination integration", () => {
       const path = await import("node:path");
       const activityPagePath = path.resolve(
         __dirname,
-        "../components/ActivityPage.tsx",
+        "../features/inventory/ActivityPage.tsx",
       );
       const content = fs.readFileSync(activityPagePath, "utf-8");
 
@@ -171,7 +171,7 @@ describe("History page operations, sorting, and pagination integration", () => {
       const path = await import("node:path");
       const activityPagePath = path.resolve(
         __dirname,
-        "../components/ActivityPage.tsx",
+        "../features/inventory/ActivityPage.tsx",
       );
       const content = fs.readFileSync(activityPagePath, "utf-8");
 

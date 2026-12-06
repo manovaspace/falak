@@ -2,8 +2,8 @@
 
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useMemo } from "react";
-import ActivityPage from "../../../../components/ActivityPage";
 import { ListPageSkeleton } from "../../../../components/loading/Skeletons";
+import ActivityPage from "../../../../features/inventory/ActivityPage";
 import {
   ACTIVITY_QUERY_KEYS,
   type ActivityQuery,
