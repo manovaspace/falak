@@ -1,7 +1,8 @@
 "use client";
 
 import { Button, Spinner } from "@manovaspace/ui";
-import { type FormEvent, useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { Controller, useWatch } from "react-hook-form";
 import ResponsiveSheet from "../../components/Sheet";
 import { TextField } from "../../components/ui";
 import { useI18n } from "../../lib/i18n";
@@ -12,11 +13,17 @@ import type {
   Item,
   NamedEntity,
 } from "../../lib/store";
+import { useZodForm } from "../../shared/forms";
 import { useCategories } from "./api/lookups";
 import { CatalogItemFields } from "./CatalogItemFields";
 import { CatalogLocationFields } from "./CatalogLocationFields";
 import { CatalogReasonFields } from "./CatalogReasonFields";
-import { buildCatalogEntry, type reasonTypes } from "./model/catalog-entry";
+import {
+  type CatalogEntryFormFields,
+  catalogEntryFormDefaults,
+  catalogEntryFormSchema,
+  toCatalogEntry,
+} from "./model/catalog-entry-form";
 
 export const catalogTitleKeys = {
   items: "addItem",
@@ -45,41 +52,23 @@ export default function CatalogEntryDialog({
   const isEditing = targetEntity !== undefined;
   const targetItem =
     kind === "items" && isEditing ? (targetEntity as Item) : undefined;
-  const targetNamedEntity =
-    kind !== "items" && isEditing ? (targetEntity as NamedEntity) : undefined;
 
-  const [nameFa, setNameFa] = useState(targetEntity?.name.fa ?? "");
-  // Only the Persian name is captured. The English field mirrors it until multilingual names return.
-  const [imageSlug, setImageSlug] = useState<string | null>(
-    targetItem?.imageSlug ?? null,
-  );
-  const [locationCondition, setLocationCondition] = useState<
-    "ambient" | "fridge" | "freezer"
-  >((targetNamedEntity?.type as "ambient" | "fridge" | "freezer") ?? "ambient");
   // The category list loads after the dialog opens. Until the user picks one,
   // the first loaded category is the default.
   const categories = useCategories(kind === "items");
-  const [categoryPick, setCategoryPick] = useState<string | null>(
-    targetItem?.categoryId ?? null,
+  const fallbackCategoryId = categories.data?.[0]?.id ?? "";
+
+  const schema = useMemo(
+    () => catalogEntryFormSchema(kind, fallbackCategoryId),
+    [kind, fallbackCategoryId],
   );
-  const categoryId = categoryPick ?? categories.data?.[0]?.id ?? "";
-  const [unit, setUnit] = useState<Item["unit"]>(targetItem?.unit ?? "kg");
-  const [condition, setCondition] = useState<Item["condition"]>(
-    targetItem?.condition ?? "ambient",
-  );
-  const [color, setColor] = useState<Item["color"]>(
-    targetItem?.color ?? "sage",
-  );
-  // Kept as text so partial input such as "1." survives until it is a number.
-  const [minStockDraft, setMinStockDraft] = useState(
-    targetItem?.minStock === undefined ? "" : String(targetItem.minStock),
-  );
-  const [reasonType, setReasonType] = useState<(typeof reasonTypes)[number]>(
-    (targetNamedEntity?.type as (typeof reasonTypes)[number]) ?? "waste",
-  );
-  const [requiresDescription, setRequiresDescription] = useState(
-    Boolean(targetNamedEntity?.isOther),
-  );
+  const { form, submit } = useZodForm(schema, {
+    defaultValues: catalogEntryFormDefaults(kind, targetEntity),
+    reValidateMode: "onSubmit",
+  });
+  const values = useWatch({ control: form.control }) as CatalogEntryFormFields;
+  const categoryId = values.categoryPick ?? fallbackCategoryId;
+
   const [logoQuery, setLogoQuery] = useState("");
   const filteredLogos = filterItemLogos(logoQuery, locale);
 
@@ -96,7 +85,7 @@ export default function CatalogEntryDialog({
     return () => document.removeEventListener("keydown", onKey);
   }, [onClose]);
 
-  const trimmedFa = nameFa.trim();
+  const trimmedFa = values.nameFa.trim();
   const needsCategory = kind === "items";
   const canSave = Boolean(trimmedFa) && (!needsCategory || Boolean(categoryId));
 
@@ -106,30 +95,21 @@ export default function CatalogEntryDialog({
     void Promise.resolve(onSave(entry)).finally(() => setSaving(false));
   };
 
-  const submit = (event: FormEvent) => {
-    event.preventDefault();
+  const onSubmit = submit((fields) => {
     if (!canSave || saving) return;
     const id = isEditing ? targetEntity.id : crypto.randomUUID();
     const active = isEditing ? (targetEntity.active ?? true) : true;
     commit(
-      buildCatalogEntry({
+      toCatalogEntry({
         kind,
         id,
         active,
-        trimmedFa,
         targetItem,
-        categoryId,
-        imageSlug,
-        unit,
-        condition,
-        color,
-        minStockDraft,
-        locationCondition,
-        reasonType,
-        requiresDescription,
+        fallbackCategoryId,
+        fields,
       }),
     );
-  };
+  });
 
   const title = isEditing
     ? kind === "items"
@@ -160,21 +140,34 @@ export default function CatalogEntryDialog({
     >
       <form
         id="catalog-entry-form"
-        onSubmit={submit}
+        onSubmit={(event) => {
+          event.preventDefault();
+          void onSubmit(event);
+        }}
+        noValidate
         className="flex flex-col gap-4"
       >
         <div className="catalog-form">
-          <TextField
-            label={t("nameFa")}
-            value={nameFa}
-            onChange={(event) => setNameFa(event.target.value)}
-            required
+          <Controller
+            control={form.control}
+            name="nameFa"
+            render={({ field }) => (
+              <TextField
+                label={t("nameFa")}
+                value={field.value}
+                onChange={field.onChange}
+                onBlur={field.onBlur}
+                required
+              />
+            )}
           />
 
           {kind === "locations" && (
             <CatalogLocationFields
-              locationCondition={locationCondition}
-              setLocationCondition={setLocationCondition}
+              locationCondition={values.locationCondition}
+              setLocationCondition={(value) =>
+                form.setValue("locationCondition", value)
+              }
             />
           )}
 
@@ -182,29 +175,33 @@ export default function CatalogEntryDialog({
             <CatalogItemFields
               categories={categories}
               categoryId={categoryId}
-              setCategoryPick={setCategoryPick}
-              unit={unit}
-              setUnit={setUnit}
-              condition={condition}
-              setCondition={setCondition}
-              color={color}
-              setColor={setColor}
-              minStockDraft={minStockDraft}
-              setMinStockDraft={setMinStockDraft}
+              setCategoryPick={(value) => form.setValue("categoryPick", value)}
+              unit={values.unit}
+              setUnit={(value) => form.setValue("unit", value)}
+              condition={values.condition}
+              setCondition={(value) => form.setValue("condition", value)}
+              color={values.color}
+              setColor={(value) => form.setValue("color", value)}
+              minStockDraft={values.minStockDraft}
+              setMinStockDraft={(value) =>
+                form.setValue("minStockDraft", value)
+              }
               logoQuery={logoQuery}
               setLogoQuery={setLogoQuery}
               filteredLogos={filteredLogos}
-              imageSlug={imageSlug}
-              setImageSlug={setImageSlug}
+              imageSlug={values.imageSlug}
+              setImageSlug={(value) => form.setValue("imageSlug", value)}
             />
           )}
 
           {kind === "reasons" && (
             <CatalogReasonFields
-              reasonType={reasonType}
-              setReasonType={setReasonType}
-              requiresDescription={requiresDescription}
-              setRequiresDescription={setRequiresDescription}
+              reasonType={values.reasonType}
+              setReasonType={(value) => form.setValue("reasonType", value)}
+              requiresDescription={values.requiresDescription}
+              setRequiresDescription={(value) =>
+                form.setValue("requiresDescription", value)
+              }
             />
           )}
         </div>
