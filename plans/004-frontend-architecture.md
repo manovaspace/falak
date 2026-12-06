@@ -113,8 +113,8 @@ Progress (updated per merge):
 | 1.1 dead global CSS (65 rules) | DONE; gallery identical | #888 |
 | 1.2 form-control resets | DONE; the `svg` default size is kept on purpose (Icon.tsx relies on it) | #889 |
 | 0.1 visual audit with the owner | OPEN, needs owner | — |
-| 0.3 size budget | OPEN | — |
-| 0.5 rewrite `FRONTEND_ARCHITECTURE.md` | OPEN | — |
+| 0.3 size budget | DONE; `check:size` with 400-line budget, 31 files grandfathered at their current length (shrink-only), tests and `i18n.tsx` exempt | #892 |
+| 0.5 rewrite `FRONTEND_ARCHITECTURE.md` | DONE; current layout, target layout, enforced rules, styling path and open exceptions; `AGENTS.md` names `AppListPage.tsx` | #893 |
 | 1.3 onward, 2–7 | not started | — |
 
 Every slice is one issue, one branch, one PR (ADR-049, ADR-065), under about 400 changed lines where possible. Refactor slices must produce **zero** `ui:gallery` differences at 390, 768 and 1440; visual-fix slices attach before/after gallery shots.
