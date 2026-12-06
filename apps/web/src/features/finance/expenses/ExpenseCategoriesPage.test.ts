@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { describe, it } from "node:test";
+import { messages } from "../../../lib/i18n/messages";
 
 function read(relPath: string) {
   return fs.readFileSync(path.resolve(__dirname, relPath), "utf-8");
@@ -191,9 +192,8 @@ describe("ExpenseCategoriesPage, CategoryForm and detail views", () => {
   });
 
   it("i18n has nature, toggle, standard category, and error copy in both fa and en", () => {
-    const source = read("../../../lib/i18n.tsx");
     assert.equal(
-      source.includes("expenseCategoriesEmpty"),
+      "expenseCategoriesEmpty" in messages.en,
       false,
       "unused key expenseCategoriesEmpty must be deleted",
     );
@@ -224,9 +224,8 @@ describe("ExpenseCategoriesPage, CategoryForm and detail views", () => {
       "categoryStandardCode",
       "categoryNatureLockedError",
     ]) {
-      assert.equal(
-        source.split(`${key}:`).length - 1,
-        2,
+      assert.ok(
+        key in messages.fa && key in messages.en,
         `${key} must exist in both fa and en maps`,
       );
     }
