@@ -284,10 +284,7 @@ export function AccountAccessSheet({
                     setGrantSaved(false);
                   }}
                 >
-                  <SelectTrigger
-                    id="iam-assignment-role"
-                    className="h-11 rounded-lg border-border bg-card text-sm text-foreground"
-                  >
+                  <SelectTrigger id="iam-assignment-role" size="touch">
                     <SelectValue placeholder={t("iamAssignmentChooseRole")} />
                   </SelectTrigger>
                   <SelectContent className="max-h-60">
@@ -320,13 +317,15 @@ export function AccountAccessSheet({
                   {t("iamAssignmentAdded")}
                 </FieldMessage>
               )}
-              <Button
-                type="submit"
-                className="touch-target justify-self-start"
-                disabled={createAssignment.isPending}
-              >
-                {t("iamAssignmentAdd")}
-              </Button>
+              <div className="justify-self-start">
+                <Button
+                  type="submit"
+                  size="touch"
+                  disabled={createAssignment.isPending}
+                >
+                  {t("iamAssignmentAdd")}
+                </Button>
+              </div>
             </form>
           )}
 
