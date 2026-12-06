@@ -14,7 +14,7 @@
     "start": "bun --filter @falak/web start",
     "typecheck": "bun run --filter '*' typecheck",
     "lint": "biome check . && node scripts/check-ui.mjs",
-    "check:ui": "biome lint apps/web/src && node scripts/check-ui.mjs && node scripts/check-arch.mjs && node scripts/check-size.mjs",
+    "check:ui": "biome lint apps/web/src && node scripts/check-ui.mjs && node scripts/check-arch.mjs && node scripts/check-size.mjs && node scripts/css-usage.mjs --check",
     "check:arch": "node scripts/check-arch.mjs",
     "check:size": "node scripts/check-size.mjs",
     "format": "biome format --write .",

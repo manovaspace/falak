@@ -197,6 +197,110 @@ Known exceptions that are still in the code:
 | 909 kit look overrides in 76 files (`check-ui.allow.mjs`) | wave 2 |
 | Arbitrary values allowed in `biome.json` (`--page-gutter:0px`, `--ui-row-gutter`, `max-h-[70vh]` and similar) | wave 2.4 |
 
+### Wave 1.5: live global classes
+
+Wave 1.5 starts from the unreferenced-class sweep (issue #929). `node scripts/css-usage.mjs`
+counts each class in `apps/web/src/app/globals.css` against the product source (string and
+template literals, with dynamic prefixes), `apps/storybook`, `packages` and the built UI kit.
+`--unused` lists the classes with no reference, `--json` gives the full table, and
+`--check` runs inside `bun run check:ui`. After the sweep, 111 classes are live in 76 families.
+Migrate one family per slice, from the table below, and remove its rules as the kit or Tailwind
+takes over.
+
+The 11 classes below have no reference in the source, but a test reads their text in
+`globals.css`, so they stay. The allowance is in `UNUSED_ALLOW` in `scripts/css-usage.mjs`.
+Each one goes when its test assertion moves to the kit or to the family migration:
+
+| Class | Asserted by |
+| --- | --- |
+| `action-card` | `reduced-motion.test.ts` (`.action-card:hover`) |
+| `action-card__arrow`, `activity-row__arrow` | `ListComponentsLocale.test.ts` (RTL mirror) |
+| `action-card__copy`, `action-card__count-label`, `action-card__count-value` | `action-card.test.ts` (brand card selectors) |
+| `action-grid`, `activity-row`, `entity-card` | `ListComponentsLocale.test.ts` (rule text); `entity-card` also `InventoryPage.test.ts` |
+| `dialog-backdrop` | `reduced-motion.test.ts` (motion block) |
+| `toolbar` | `ui.test.ts` (`.toolbar .search-field` rule) |
+
+Live families. Reference counts include matches from dynamic class prefixes.
+
+| Family | Classes | Refs | Product folders (apps/web/src) | Other sources |
+| --- | ---: | ---: | --- | --- |
+| `page` | 1 | 234 | app/(ops)/inventory/catalog, app/(ops)/inventory/history/[id], app/(ops)/me +18 | kit, packages/core, packages/versioning, storybook |
+| `dark` | 1 | 148 | app, features/org/branding, lib +1 | kit, storybook |
+| `field` | 2 | 44 | features/finance/expenses, features/inventory, lib | kit, packages/core |
+| `action-card` | 6 | 30 | features/inventory, shell | - |
+| `brand` | 1 | 25 | app, components/auth, components/loading +4 | kit, packages/core, storybook |
+| `dialog` | 1 | 24 | components, shell | kit, packages/versioning, storybook |
+| `touch-target` | 1 | 24 | features/finance/expenses, features/inventory, features/me +3 | - |
+| `ui-row` | 1 | 19 | - | kit |
+| `badge` | 5 | 16 | components, features/inventory | kit, packages/core |
+| `chart-tone` | 5 | 15 | features/inventory | - |
+| `item-avatar` | 7 | 14 | components, features/inventory | - |
+| `catalog-detail` | 5 | 10 | features/finance/expenses, features/inventory | - |
+| `section-block` | 1 | 9 | features/finance/expenses, features/inventory | - |
+| `avatar` | 1 | 8 | features/me | kit |
+| `page-back` | 1 | 8 | features/finance/expenses, features/inventory, features/people | - |
+| `activity-row` | 2 | 7 | components/loading, features/inventory | - |
+| `section-heading` | 1 | 7 | features/inventory | - |
+| `field-hint` | 1 | 6 | features/inventory | kit |
+| `detail-cards` | 1 | 5 | features/finance/expenses, features/inventory | - |
+| `touch-target-field` | 1 | 5 | components, features/finance, features/finance/parties | - |
+| `adjust-strip` | 4 | 4 | features/inventory | - |
+| `balance-value` | 1 | 4 | components/wizards, features/inventory | - |
+| `detail-summary` | 2 | 4 | features/inventory | - |
+| `draft-card` | 4 | 4 | features/inventory/wizards/movement | - |
+| `management-row` | 1 | 4 | features/inventory | - |
+| `report-card` | 2 | 4 | features/inventory | - |
+| `allocation-label` | 1 | 3 | features/inventory/wizards/movement | - |
+| `detail-grid` | 1 | 3 | features/inventory | - |
+| `list-dot` | 1 | 3 | features/inventory | - |
+| `row-action` | 1 | 3 | lib | kit |
+| `search-field` | 1 | 3 | components/wizards, features/inventory | - |
+| `sheet-option` | 2 | 3 | components, components/wizards, shell | - |
+| `swatch` | 1 | 3 | features/inventory, lib, modules/org | - |
+| `ui-row-list` | 1 | 3 | - | kit |
+| `activity-list` | 1 | 2 | features/inventory | - |
+| `allocation-row` | 1 | 2 | features/inventory/wizards/movement | - |
+| `chart-dot` | 1 | 2 | features/inventory | - |
+| `chip-enter` | 1 | 2 | components | - |
+| `dialog-open` | 1 | 2 | features/inventory | - |
+| `location-row` | 1 | 2 | features/inventory | - |
+| `management-list` | 1 | 2 | features/inventory | - |
+| `profile-card` | 2 | 2 | features/me | - |
+| `allocation-head` | 1 | 1 | features/inventory/wizards/movement | - |
+| `app-content` | 1 | 1 | shell | - |
+| `catalog-form` | 1 | 1 | features/inventory | - |
+| `chart-column` | 1 | 1 | features/inventory | - |
+| `chart-hint` | 1 | 1 | features/inventory | - |
+| `chart-labels` | 1 | 1 | features/inventory | - |
+| `chart-legend` | 1 | 1 | features/inventory | - |
+| `chart-plot` | 1 | 1 | features/inventory | - |
+| `chart-segment` | 1 | 1 | features/inventory | - |
+| `chart-stack` | 1 | 1 | features/inventory | - |
+| `check-row` | 1 | 1 | features/inventory | - |
+| `chip-leave` | 1 | 1 | components | - |
+| `count-panel` | 1 | 1 | features/inventory/wizards | - |
+| `difference-row` | 1 | 1 | features/inventory/wizards | - |
+| `draft-group` | 1 | 1 | features/inventory/wizards/movement | - |
+| `draft-list` | 1 | 1 | features/inventory/wizards/movement | - |
+| `falak-skeleton` | 1 | 1 | features/inventory/model | - |
+| `list-page-frame` | 1 | 1 | components/page | - |
+| `location-grid` | 1 | 1 | components/wizards | - |
+| `page-title` | 1 | 1 | components | - |
+| `review-card` | 1 | 1 | features/inventory/wizards/movement | - |
+| `review-context` | 1 | 1 | components/wizards | - |
+| `review-line` | 1 | 1 | features/inventory/wizards/movement | - |
+| `review-list` | 1 | 1 | features/inventory/wizards/movement | - |
+| `scrollbar-none` | 1 | 1 | components | - |
+| `sheet-list` | 1 | 1 | components | - |
+| `split-card` | 1 | 1 | features/inventory/wizards/movement | - |
+| `success-mark` | 1 | 1 | components/wizards | - |
+| `swatch-row` | 1 | 1 | features/inventory | - |
+| `touch-target-group` | 1 | 1 | features/inventory | - |
+| `touch-target-text` | 1 | 1 | features/people | - |
+| `transaction-line` | 1 | 1 | features/inventory | - |
+| `transaction-lines` | 1 | 1 | features/inventory | - |
+| `transform-view-box` | 1 | 1 | components/auth | - |
+
 ---
 
 ## 6. Not migrated yet
