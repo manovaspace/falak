@@ -208,3 +208,21 @@ export type {
   IamPermissionGroup,
   IamRole,
 };
+
+/** Role keys follow the API's identifier rule: a letter, then a-z, 0-9, dot, dash, underscore. */
+export const ROLE_KEY_PATTERN = /^[a-z][a-z0-9_.-]*$/;
+
+/** Filters out the Manova-only developer role from tenant role views. */
+export function visibleTenantRoles(roles: readonly IamRole[]): IamRole[] {
+  return roles.filter((role) => role.key !== "developer");
+}
+
+/** True when both lists hold the same permission keys, ignoring order and duplicates. */
+export function samePermissions(
+  left: readonly string[],
+  right: readonly string[],
+): boolean {
+  const a = [...new Set(left)].sort();
+  const b = [...new Set(right)].sort();
+  return a.length === b.length && a.every((value, index) => value === b[index]);
+}
