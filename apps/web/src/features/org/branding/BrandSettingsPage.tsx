@@ -20,13 +20,14 @@ import {
   useRef,
   useState,
 } from "react";
-import { useAuthState, usePermissions } from "../../lib/auth";
-import { assetBusy, reduceAsset } from "../../lib/brand-asset-state";
+import TenantLogo from "../../../components/TenantLogo";
+import { useAuthState, usePermissions } from "../../../lib/auth";
+import { assetBusy, reduceAsset } from "../../../lib/brand-asset-state";
 import {
   BRANDING_FILE_ACCEPT,
   isSquareRasterIcon,
   validateBrandingFile,
-} from "../../lib/branding/assets";
+} from "../../../lib/branding/assets";
 import {
   brandingColorError,
   brandTextContrast,
@@ -34,7 +35,7 @@ import {
   DEFAULT_BRAND_PRIMARY,
   deriveBrandingTheme,
   normalizeBrandColor,
-} from "../../lib/branding/palette";
+} from "../../../lib/branding/palette";
 import {
   brandingAssetRemoveErrorKey,
   brandingErrorKey,
@@ -43,10 +44,9 @@ import {
   useDeleteBrandingAsset,
   useSaveBranding,
   useUploadBrandingAsset,
-} from "../../lib/data/branding";
-import { type MessageKey, useI18n } from "../../lib/i18n";
-import { useShellTitle } from "../../lib/shell-title";
-import TenantLogo from "../TenantLogo";
+} from "../../../lib/data/branding";
+import { type MessageKey, useI18n } from "../../../lib/i18n";
+import { useShellTitle } from "../../../lib/shell-title";
 import BrandPreview from "./BrandPreview";
 
 type AssetKind = "logo" | "icon";

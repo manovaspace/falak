@@ -2,16 +2,16 @@
 
 import type { Member } from "@falak/core/api/generated";
 import { Button, Row, TableCell, TableRow } from "@manovaspace/ui";
-import { type MessageKey, useI18n } from "../../lib/i18n";
+import Icon from "../../../components/Icon";
+import { ToneBadge } from "../../../components/ui";
+import { type MessageKey, useI18n } from "../../../lib/i18n";
 import {
   type MemberTier,
   memberDisplayName,
   memberStatusLabelKey,
   memberTierLabelKey,
   systemRoleLabelKey,
-} from "../../lib/members";
-import Icon from "../Icon";
-import { ToneBadge } from "../ui";
+} from "../../../lib/members";
 
 /** The member's name: display name, else phone, email or the unnamed label. Never the subject id. */
 export function MemberName({ member }: { member: Member }) {

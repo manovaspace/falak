@@ -3,7 +3,7 @@ import { describe, it } from "node:test";
 import type { Member } from "@falak/core/api/generated";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { I18nProvider, messages } from "../../lib/i18n";
+import { I18nProvider, messages } from "../../../lib/i18n";
 import {
   MemberCard,
   MemberRoles,

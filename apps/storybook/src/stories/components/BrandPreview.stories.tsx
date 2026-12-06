@@ -1,4 +1,4 @@
-import BrandPreview from "@falak/web/components/branding/BrandPreview";
+import BrandPreview from "@falak/web/features/org/branding/BrandPreview";
 import {
   DEFAULT_BRAND_PRIMARY,
   deriveBrandingTheme,

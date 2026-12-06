@@ -6,9 +6,9 @@ import {
   type BrandingPalette,
   type BrandingTheme,
   brandTextContrast,
-} from "../../lib/branding/palette";
-import { brandPreviewCss } from "../../lib/branding/preview";
-import { useI18n } from "../../lib/i18n";
+} from "../../../lib/branding/palette";
+import { brandPreviewCss } from "../../../lib/branding/preview";
+import { useI18n } from "../../../lib/i18n";
 
 function PreviewPanel({
   palette,

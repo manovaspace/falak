@@ -1,6 +1,6 @@
 "use client";
 
-import RolesPage from "../../../../components/settings/RolesPage";
+import RolesPage from "../../../../features/org/settings/RolesPage";
 
 export default function SettingsRolesRoute() {
   return <RolesPage />;

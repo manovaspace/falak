@@ -17,11 +17,12 @@ import {
   SelectValue,
 } from "@manovaspace/ui";
 import { useRef, useState } from "react";
-import { usePermissions } from "../../lib/auth";
-import { useIamRoles } from "../../lib/data/iam";
-import { useCreateMemberInvite } from "../../lib/data/members";
-import { type MessageKey, useI18n } from "../../lib/i18n";
-import { inviteTierHelpKey } from "../../lib/invite-acceptance";
+import { StepSection } from "../../../components/wizards/StepContent";
+import { usePermissions } from "../../../lib/auth";
+import { useIamRoles } from "../../../lib/data/iam";
+import { useCreateMemberInvite } from "../../../lib/data/members";
+import { type MessageKey, useI18n } from "../../../lib/i18n";
+import { inviteTierHelpKey } from "../../../lib/invite-acceptance";
 import {
   contactForDisplay,
   contactText,
@@ -31,9 +32,8 @@ import {
   memberErrorKey,
   memberTierLabelKey,
   systemRoleLabelKey,
-} from "../../lib/members";
-import { toE164IranMobile } from "../../lib/phone";
-import { StepSection } from "../wizards/StepContent";
+} from "../../../lib/members";
+import { toE164IranMobile } from "../../../lib/phone";
 
 type IssuedInvite = { contact: string; link: string | null };
 

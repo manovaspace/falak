@@ -16,12 +16,18 @@ import type {
   ListPageSortOption,
 } from "@manovaspace/ui/experimental";
 import { useEffect, useReducer, useState } from "react";
-import { useAuthState, usePermissions } from "../../lib/auth";
+import AdaptiveEntityTable from "../../../components/AdaptiveEntityTable";
+import { useDialog } from "../../../components/Dialog";
+import Icon from "../../../components/Icon";
+import { InlineLoadError } from "../../../components/InlineLoadError";
+import NotAllowed from "../../../components/NotAllowed";
+import { AppListPage } from "../../../components/page/AppListPage";
+import { useAuthState, usePermissions } from "../../../lib/auth";
 import {
   ACCOUNT_ROLE_OPTIONS,
   type AccountRole,
-} from "../../lib/data/accounts";
-import { useIamRoles, useSiteOptions } from "../../lib/data/iam";
+} from "../../../lib/data/accounts";
+import { useIamRoles, useSiteOptions } from "../../../lib/data/iam";
 import {
   useMemberPage,
   useMemberScan,
@@ -30,9 +36,9 @@ import {
   useSelfMember,
   useSetMemberTier,
   useSuspendMember,
-} from "../../lib/data/members";
-import { useI18n } from "../../lib/i18n";
-import { singleField } from "../../lib/list/filter-fields";
+} from "../../../lib/data/members";
+import { useI18n } from "../../../lib/i18n";
+import { singleField } from "../../../lib/list/filter-fields";
 import {
   DEFAULT_MEMBER_FILTER,
   filterMembers,
@@ -48,16 +54,10 @@ import {
   memberRowActions,
   memberTierLabelKey,
   paginateMembers,
-} from "../../lib/members";
-import { reduceMembersOverlay } from "../../lib/members-overlay";
-import { useDebouncedValue } from "../../lib/use-debounced-value";
-import { OpsApiError } from "../../shared/api";
-import AdaptiveEntityTable from "../AdaptiveEntityTable";
-import { useDialog } from "../Dialog";
-import Icon from "../Icon";
-import { InlineLoadError } from "../InlineLoadError";
-import NotAllowed from "../NotAllowed";
-import { AppListPage } from "../page/AppListPage";
+} from "../../../lib/members";
+import { reduceMembersOverlay } from "../../../lib/members-overlay";
+import { useDebouncedValue } from "../../../lib/use-debounced-value";
+import { OpsApiError } from "../../../shared/api";
 import { AccountAccessSheet, useLocationOptions } from "./AccountAccessSheet";
 import { InviteMemberDialog } from "./InviteMemberDialog";
 import { type MemberAction, MemberActionsSheet } from "./MemberActionsSheet";

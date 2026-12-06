@@ -166,7 +166,7 @@ Agents add an entry the same day the owner decides something; the open questions
 ### 2026-11-22 · Invitations are the gate; an invited member needs a Falak role
 - **Decision:** Invitations and seats follow the accounts plan. An invited member needs a Falak role the inviter can assign, never owner, admin or developer.
 - **Why:** Invitations and seats follow the accounts plan decided on 2026-11-22.
-- **Where applied:** `apps/web/src/components/members/MembersPage.tsx`; manovaspace/falak#371.
+- **Where applied:** `apps/web/src/features/org/members/MembersPage.tsx`; manovaspace/falak#371.
 - **Source:** owner; manovaspace/falak#371; `docs/accounts-and-access.md`.
 
 ### 2026-11-23 · Demo-only quick sign-in buttons come back

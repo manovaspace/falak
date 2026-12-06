@@ -23,8 +23,8 @@ function kitListPage() {
 const addActionPages = [
   "./ExpensesPage.tsx",
   "./InventoryPage.tsx",
-  "./members/MembersPage.tsx",
-  "./settings/RolesPage.tsx",
+  "../features/org/members/MembersPage.tsx",
+  "../features/org/settings/RolesPage.tsx",
   "./CatalogPage.tsx",
 ];
 
@@ -82,7 +82,7 @@ describe("Single create action and ListToolbar order", () => {
   });
 
   it("Audit filter sheet carries only the action filter, not the search text", () => {
-    const source = read("./settings/AuditPage.tsx");
+    const source = read("../features/org/settings/AuditPage.tsx");
     assert.ok(
       !source.includes("query.trim()"),
       "Audit filter must exclude search query text",
@@ -145,8 +145,8 @@ describe("Single create action and ListToolbar order", () => {
   it("each list page exposes exactly one add control in primaryAction", () => {
     const inventory = read("./InventoryPage.tsx");
     const expenses = read("./ExpensesPage.tsx");
-    const members = read("./members/MembersPage.tsx");
-    const roles = read("./settings/RolesPage.tsx");
+    const members = read("../features/org/members/MembersPage.tsx");
+    const roles = read("../features/org/settings/RolesPage.tsx");
     const staff = read("../app/(ops)/people/staff/page.tsx");
 
     // Each page passes its add control as addAction on AppListPage; the kit

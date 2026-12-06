@@ -33,8 +33,8 @@ Snapshot taken 2026-12-06 (909 overrides in 76 files). A violation is counted on
 | 71 | `components/loading/Skeletons.tsx` |
 | 68 | `components/ActivityPage.tsx` |
 | 55 | `app/privacy/page.tsx` |
-| 49 | `components/settings/RolesPage.tsx` |
-| 42 | `components/settings/AuditPage.tsx` |
+| 49 | `features/org/settings/RolesPage.tsx` |
+| 42 | `features/org/settings/AuditPage.tsx` |
 | 39 | `components/inventory/ItemList.tsx` |
 | 38 | `components/CatalogEntryDialog.tsx` |
 | 30 | `components/AppShell.tsx` |

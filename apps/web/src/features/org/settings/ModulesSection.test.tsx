@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { createElement, type ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import type { ModuleEntry } from "../../lib/data/modules";
-import { I18nProvider, messages } from "../../lib/i18n";
+import type { ModuleEntry } from "../../../lib/data/modules";
+import { I18nProvider, messages } from "../../../lib/i18n";
 import { ModuleRow, type ModuleRowProps } from "./ModulesSection";
 
 function entry(overrides: Partial<ModuleEntry> = {}): ModuleEntry {

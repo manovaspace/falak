@@ -40,9 +40,9 @@ const ENTITY_BROWSER_LISTS = [
   "components/expenses/ExpenseDirectory.tsx",
   "components/inventory/ItemList.tsx",
   "components/inventory/LocationList.tsx",
-  "components/members/MembersPage.tsx",
-  "components/settings/AuditPage.tsx",
-  "components/settings/RolesPage.tsx",
+  "features/org/members/MembersPage.tsx",
+  "features/org/settings/AuditPage.tsx",
+  "features/org/settings/RolesPage.tsx",
   "app/(ops)/people/staff/page.tsx",
 ] as const;
 

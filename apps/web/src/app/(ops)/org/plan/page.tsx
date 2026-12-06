@@ -1,6 +1,6 @@
 "use client";
 
-import { PlanPage } from "../../../../components/settings/PlanPage";
+import { PlanPage } from "../../../../features/org/settings/PlanPage";
 
 export default function OrgPlanRoute() {
   return <PlanPage />;

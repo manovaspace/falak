@@ -11,26 +11,30 @@ import {
   TableRow,
 } from "@manovaspace/ui";
 import { useMemo, useState } from "react";
-import { usePermissions } from "../../lib/auth";
-import { countLabel } from "../../lib/count-label";
+import AdaptiveEntityTable from "../../../components/AdaptiveEntityTable";
+import { InlineLoadError } from "../../../components/InlineLoadError";
+import NotAllowed from "../../../components/NotAllowed";
+import { AppListPage } from "../../../components/page/AppListPage";
+import { ToneBadge } from "../../../components/ui";
+import { usePermissions } from "../../../lib/auth";
+import { countLabel } from "../../../lib/count-label";
 import {
   AUDIT_ACTIONS,
   auditActionLabelKey,
   auditEntries,
   useIamAudit,
-} from "../../lib/data/iam";
-import { useMemberScan } from "../../lib/data/members";
-import { type Locale, useI18n } from "../../lib/i18n";
-import { type ListLabels, type ListQuery, ListResults } from "../../lib/list";
-import { singleField } from "../../lib/list/filter-fields";
-import { memberDisplayName } from "../../lib/members";
-import { useDebouncedValue } from "../../lib/use-debounced-value";
-import { formatDateTime } from "../../shared/format-date";
-import AdaptiveEntityTable from "../AdaptiveEntityTable";
-import { InlineLoadError } from "../InlineLoadError";
-import NotAllowed from "../NotAllowed";
-import { AppListPage } from "../page/AppListPage";
-import { ToneBadge } from "../ui";
+} from "../../../lib/data/iam";
+import { useMemberScan } from "../../../lib/data/members";
+import { type Locale, useI18n } from "../../../lib/i18n";
+import {
+  type ListLabels,
+  type ListQuery,
+  ListResults,
+} from "../../../lib/list";
+import { singleField } from "../../../lib/list/filter-fields";
+import { memberDisplayName } from "../../../lib/members";
+import { useDebouncedValue } from "../../../lib/use-debounced-value";
+import { formatDateTime } from "../../../shared/format-date";
 
 type AuditSort = "newest";
 
