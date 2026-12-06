@@ -3,9 +3,18 @@ import fs from "node:fs";
 import path from "node:path";
 import { describe, it } from "node:test";
 
+// The dialog and the field groups it renders, read together.
+const dialogSources = [
+  "CatalogEntryDialog.tsx",
+  "CatalogItemFields.tsx",
+  "CatalogLocationFields.tsx",
+  "CatalogReasonFields.tsx",
+]
+  .map((file) => fs.readFileSync(path.resolve(__dirname, file), "utf-8"))
+  .join("\n");
+
 describe("CatalogEntryDialog accessibility and modal wrapping", () => {
-  const filePath = path.resolve(__dirname, "CatalogEntryDialog.tsx");
-  const fileContent = fs.readFileSync(filePath, "utf-8");
+  const fileContent = dialogSources;
 
   it("wraps the dialog in a full ResponsiveSheet with a pinned form footer", () => {
     assert.ok(
@@ -56,10 +65,7 @@ describe("CatalogEntryDialog accessibility and modal wrapping", () => {
 });
 
 describe("CatalogEntryDialog category options", () => {
-  const content = fs.readFileSync(
-    path.resolve(__dirname, "CatalogEntryDialog.tsx"),
-    "utf-8",
-  );
+  const content = dialogSources;
 
   it("loads categories through useCategories and not the preloaded store", () => {
     assert.ok(content.includes('useCategories(kind === "items")'));

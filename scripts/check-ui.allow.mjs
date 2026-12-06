@@ -26,12 +26,6 @@ export const RAW_ELEMENT = {
       "transparent row-activation button in a table cell; kit Table has no interactive row",
     issue: "https://github.com/manovaspace/design-system/issues/136",
   },
-  "features/inventory/CatalogPage.tsx": {
-    count: 2,
-    reason:
-      "transparent row-activation buttons in table cells; kit Table has no interactive row",
-    issue: "https://github.com/manovaspace/design-system/issues/136",
-  },
   "features/inventory/ItemList.tsx": {
     count: 1,
     reason:
@@ -44,16 +38,22 @@ export const RAW_ELEMENT = {
       "transparent row-activation button in a table cell; kit Table has no interactive row",
     issue: "https://github.com/manovaspace/design-system/issues/136",
   },
+  "features/inventory/CatalogTableRows.tsx": {
+    count: 2,
+    reason:
+      "transparent row-activation buttons in table cells; kit Table has no interactive row",
+    issue: "https://github.com/manovaspace/design-system/issues/136",
+  },
+  "features/inventory/CatalogItemFields.tsx": {
+    count: 3,
+    reason:
+      "no-logo pressed pill, logo image tile and selectable colour swatch; kit has no selectable pill, image tile or swatch picker",
+    issue: "https://github.com/manovaspace/design-system/issues/142",
+  },
   "features/org/branding/BrandSettingsPage.tsx": {
     count: 1,
     reason:
       "hidden file input behind the logo upload button; kit has no file-picker trigger",
-    issue: "https://github.com/manovaspace/design-system/issues/142",
-  },
-  "features/inventory/CatalogEntryDialog.tsx": {
-    count: 3,
-    reason:
-      "no-logo pressed pill, logo image tile and selectable colour swatch; kit has no selectable pill, image tile or swatch picker",
     issue: "https://github.com/manovaspace/design-system/issues/142",
   },
   "features/finance/expenses/ExpenseFile.tsx": {
@@ -221,9 +221,14 @@ export const KIT_LOOK_OVERRIDE = {
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
   "features/inventory/ActivityPage.tsx": {
-    count: 68,
+    count: 66,
     reason:
       "pre-ADR-078 look classes on kit components (cursor-pointer, min-h-11, border-b, border-border, …)",
+    issue: "https://github.com/manovaspace/falak/issues/438",
+  },
+  "features/inventory/activity/ActivityRow.tsx": {
+    count: 2,
+    reason: "pre-ADR-078 look classes on kit components (cursor-pointer)",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
   "shell/AlertsSheet.tsx": {
@@ -249,16 +254,46 @@ export const KIT_LOOK_OVERRIDE = {
       "pre-ADR-078 look classes on kit components (cursor-pointer, text-xs)",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
-  "features/inventory/CatalogEntryDialog.tsx": {
-    count: 38,
+  "features/inventory/CatalogItemFields.tsx": {
+    count: 26,
+    reason:
+      "pre-ADR-078 look classes on kit components (h-10, text-sm, rounded-lg, border-border, max-h-60, search-field, …)",
+    issue: "https://github.com/manovaspace/falak/issues/438",
+  },
+  "features/inventory/CatalogLocationFields.tsx": {
+    count: 6,
     reason:
       "pre-ADR-078 look classes on kit components (h-10, text-sm, rounded-lg, border-border, …)",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
-  "features/inventory/CatalogPage.tsx": {
-    count: 16,
+  "features/inventory/CatalogReasonFields.tsx": {
+    count: 6,
     reason:
-      "pre-ADR-078 look classes on kit components (border-status-success/20, bg-status-success/15, text-xs, text-success-ink, …)",
+      "pre-ADR-078 look classes on kit components (h-10, text-sm, rounded-lg, border-border, …)",
+    issue: "https://github.com/manovaspace/falak/issues/438",
+  },
+  "features/inventory/CatalogTableRows.tsx": {
+    count: 5,
+    reason:
+      "pre-ADR-078 look classes on kit components (text-center, text-muted-foreground on TableCell)",
+    issue: "https://github.com/manovaspace/falak/issues/438",
+  },
+  "features/inventory/CatalogMobileList.tsx": {
+    count: 2,
+    reason:
+      "pre-ADR-078 look classes on kit components (cursor-pointer, [--page-gutter:0px] on RowList)",
+    issue: "https://github.com/manovaspace/falak/issues/438",
+  },
+  "features/inventory/CatalogTableHeader.tsx": {
+    count: 4,
+    reason:
+      "pre-ADR-078 look classes on kit components (border-b, border-border, bg-surface-sunken/40, w-28, text-center, …)",
+    issue: "https://github.com/manovaspace/falak/issues/438",
+  },
+  "features/inventory/StatusBadge.tsx": {
+    count: 5,
+    reason:
+      "pre-ADR-078 look classes on kit components (border-status-success/20, bg-status-success/15, text-xs, text-success-ink)",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
   "components/Dialog.tsx": {

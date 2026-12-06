@@ -31,12 +31,12 @@ Snapshot taken 2026-12-06 (909 overrides in 76 files). A violation is counted on
 | Overrides | File |
 | ---: | --- |
 | 71 | `components/loading/Skeletons.tsx` |
-| 68 | `features/inventory/ActivityPage.tsx` |
+| 68 | `features/inventory/ActivityPage.tsx` and `activity/*` |
 | 55 | `app/privacy/page.tsx` |
 | 49 | `features/org/settings/RolesPage.tsx` |
 | 42 | `features/org/settings/AuditPage.tsx` |
 | 39 | `features/inventory/ItemList.tsx` |
-| 38 | `features/inventory/CatalogEntryDialog.tsx` |
+| 38 | `features/inventory/CatalogEntryDialog.tsx` and `Catalog*Fields.tsx` |
 | 30 | `shell/AppShell.tsx` |
 | 30 | `features/inventory/LocationList.tsx` |
 | 29 | `components/auth/InvitePage.tsx` and `components/auth/invite/*` |

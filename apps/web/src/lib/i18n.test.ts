@@ -33,6 +33,8 @@ const SMOKE_FILES = [
   "features/inventory/HomePage.tsx",
   "features/inventory/InventoryPage.tsx",
   "features/inventory/ActivityPage.tsx",
+  "features/inventory/activity/ActivityRow.tsx",
+  "features/inventory/activity/use-activity-page.ts",
   "features/inventory/ActivityFilters.tsx",
   "features/inventory/wizards/MovementWizard.tsx",
   "features/inventory/wizards/ItemPicker.tsx",

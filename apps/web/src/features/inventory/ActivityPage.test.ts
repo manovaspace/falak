@@ -4,8 +4,14 @@ import path from "node:path";
 import { describe, it } from "node:test";
 
 describe("ActivityPage responsive ledger", () => {
-  const pagePath = path.resolve(__dirname, "./ActivityPage.tsx");
-  const pageContent = fs.readFileSync(pagePath, "utf-8");
+  // The page, its row and card components, and the data and filter hook.
+  const pageContent = [
+    "./ActivityPage.tsx",
+    "./activity/ActivityRow.tsx",
+    "./activity/use-activity-page.ts",
+  ]
+    .map((file) => fs.readFileSync(path.resolve(__dirname, file), "utf-8"))
+    .join("\n");
   const tablePath = path.resolve(
     __dirname,
     "../../components/AdaptiveEntityTable.tsx",

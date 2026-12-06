@@ -96,7 +96,7 @@ describe("touch targets below the lg breakpoint", () => {
   });
 
   it("raises the Catalog pagination", () => {
-    const source = read("features/inventory/CatalogPage.tsx");
+    const source = read("features/inventory/CatalogPagination.tsx");
     assert.ok(source.includes('className="touch-target-group"'));
   });
 

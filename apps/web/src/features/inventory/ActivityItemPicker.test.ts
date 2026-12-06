@@ -27,7 +27,11 @@ describe("history item filter", () => {
       !filters.includes("router.push") && !filters.includes("itemsPickerHref"),
       "the items row must not navigate",
     );
-    const page = read("features/inventory/ActivityPage.tsx");
+    // The picker opens from the page's filter hook, so both files are read.
+    const page = [
+      read("features/inventory/ActivityPage.tsx"),
+      read("features/inventory/activity/use-activity-page.ts"),
+    ].join("\n");
     assert.ok(
       page.includes("<ActivityItemPicker") &&
         page.includes("setItemPickerOpen(true)"),

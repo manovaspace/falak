@@ -51,7 +51,7 @@ const ENTITY_BROWSER_LISTS = [
  * `count` is the exact number of occurrences in the file.
  */
 const KEPT_GUTTER_SITES: Record<string, { count: number; reason: string }> = {
-  "features/inventory/CatalogPage.tsx": {
+  "features/inventory/CatalogMobileList.tsx": {
     count: 1,
     reason:
       "not an EntityBrowser body: the list sits in an overflow-hidden bordered card",
