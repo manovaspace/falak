@@ -22,20 +22,10 @@ export const KIT_DIST = "apps/web/node_modules/@manovaspace/ui/dist";
 export const UNUSED_ALLOW = {
   "action-card":
     "Pinned selector .action-card:hover in apps/web/src/app/reduced-motion.test.ts",
-  "action-card__arrow":
-    'Pinned selectors .action-card__arrow { and html[dir="rtl"] .action-card__arrow in apps/web/src/components/ListComponentsLocale.test.ts',
-  "action-grid":
-    "Pinned selector .action-grid { in apps/web/src/components/ListComponentsLocale.test.ts",
-  "activity-row":
-    "Pinned selector .activity-row { in apps/web/src/components/ListComponentsLocale.test.ts",
-  "activity-row__arrow":
-    'Pinned selector html[dir="rtl"] .activity-row__arrow in apps/web/src/components/ListComponentsLocale.test.ts',
   "dialog-backdrop":
     "Pinned selector .dialog-backdrop in the reduced-motion block of apps/web/src/app/reduced-motion.test.ts",
   "entity-card":
-    'Pinned selectors .entity-card { and .entity-card > [data-icon="chevron"] { in apps/web/src/components/ListComponentsLocale.test.ts and apps/web/src/features/inventory/InventoryPage.test.ts',
-  toolbar:
-    "Pinned selector .toolbar .search-field { in apps/web/src/components/ui.test.ts",
+    'Pinned selector .entity-card > [data-icon="chevron"] { in apps/web/src/features/inventory/InventoryPage.test.ts',
 };
 
 // Folder names that are never scanned: dependencies, VCS data, and build or cache output.

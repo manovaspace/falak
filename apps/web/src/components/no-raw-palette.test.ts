@@ -3,12 +3,15 @@ import fs from "node:fs";
 import path from "node:path";
 import { describe, it } from "node:test";
 
-// Palette classes bypass the tenant palette, which reaches semantic tokens only.
+/**
+ * `check:ui` enforces `hex-color`, `arbitrary-px`, and `arbitrary-font-size`,
+ * but has no rule forbidding raw Tailwind palette classes (such as
+ * `bg-blue-500` or `text-slate-700`) that bypass tenant branding semantic
+ * tokens. Keep that code rule enforced here in one place.
+ */
 const RAW_PALETTE =
   /\b(bg|text|border|ring|fill|stroke|from|to|via)-(red|green|emerald|amber|yellow|orange|blue|sky|indigo|violet|purple|pink|rose|teal|cyan|lime|slate|gray|zinc|neutral|stone)-\d{2,3}\b/;
 
-// Files that still use raw palette classes. Each needs an audit; do not add
-// new entries without a reason.
 const ALLOW_LIST: string[] = [];
 
 describe("no raw palette classes", () => {
