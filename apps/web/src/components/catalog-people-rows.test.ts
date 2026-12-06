@@ -20,8 +20,8 @@ describe("B3c: Catalog and people row migration", () => {
     );
   });
 
-  it("people/staff/page renders mobile rows within RowList and Row", () => {
-    const source = read("../app/(ops)/people/staff/page.tsx");
+  it("StaffPage renders mobile rows within RowList and Row", () => {
+    const source = read("../features/people/StaffPage.tsx");
     assert.ok(
       source.includes('<RowList variant="flush"'),
       "people/staff must render RowList with variant flush",
@@ -32,8 +32,8 @@ describe("B3c: Catalog and people row migration", () => {
     );
   });
 
-  it("people/payroll/page renders rows within RowList and Row", () => {
-    const source = read("../app/(ops)/people/payroll/page.tsx");
+  it("PayrollPage renders rows within RowList and Row", () => {
+    const source = read("../features/people/PayrollPage.tsx");
     assert.ok(
       source.includes('<RowList variant="flush">') ||
         source.includes("<RowList"),

@@ -78,7 +78,7 @@ describe("One main landmark per shell-rendered page", () => {
       "components/ActivityPage.tsx",
       "components/ExpensesPage.tsx",
       "components/ReportsPage.tsx",
-      "app/(ops)/people/staff/page.tsx",
+      "features/people/StaffPage.tsx",
     ];
 
     for (const file of shellPages) {

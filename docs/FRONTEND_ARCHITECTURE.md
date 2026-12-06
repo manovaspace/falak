@@ -31,7 +31,7 @@ apps/web/src/
 ├── app/                      Next.js App Router: routes, layouts, providers, globals.css,
 │                             tokens.css (generated), proxy.ts (tenant host lookup)
 ├── components/               Screens and flows, grouped by area (see below)
-├── features/                 Feature folders: `org/` (members, settings, branding), `me/` (account page)
+├── features/                 Feature folders: `org/` (members, settings, branding), `me/` (account page), `people/` (staff, payroll, KPI)
 ├── shared/                   Cross-feature code (wave 3.1): format, format-date, numerals, errors, api client, query client, kit locale
 ├── lib/                      Logic: store, i18n, list state, tenant, branding
 │   ├── data/                 TanStack Query fetchers and mappers over the typed API client
@@ -63,7 +63,7 @@ Old paths (`/activity`, `/catalog`, `/reports`, `/team`, `/expenses`, `/settings
 ### Components
 
 Folders under `components/`: `auth`, `expenses`, `finance`, `inventory`, `loading`,
-`page` (`AppListPage`), `parties`, `people`, `wizards`. Org and account screens live in `features/org/` and `features/me/`.
+`page` (`AppListPage`), `parties`, `wizards`. Org, account and People screens live in `features/org/`, `features/me/` and `features/people/`; their route files only render the feature screen.
 
 Top-level files are the shell and screens that have not moved yet: `AppShell`, `ModuleNavbar`,
 `ModuleHomeGrid`, `Sheet`, `Dialog`, `Icon`, `ActivityPage`, `CatalogPage`, `ReportsPage`,
@@ -93,7 +93,7 @@ the tenant. The API still scopes every request by the `org` claim of the access 
 
 ---
 
-## 3. Target layout (wave 3, in progress: `features/org` and `features/me` moved)
+## 3. Target layout (wave 3, in progress: `org`, `me` and `people` moved)
 
 ```text
 apps/web/src/
@@ -170,7 +170,7 @@ Known exceptions that are still in the code:
 
 ## 6. Not migrated yet
 
-- `shell/` and the `people`, `inventory` and `finance` feature folders (wave 3.4). `features/org/` (wave 3.2) and `features/me/` (wave 3.3) are moved. `shared/` holds seven modules since wave 3.1.
+- `shell/` and the `inventory` and `finance` feature folders (wave 3.4). `features/org/` (3.2), `features/me/` (3.3) and `features/people/` (3.4) are moved. `shared/` holds seven modules since wave 3.1.
 - Forms still use local state. `react-hook-form`, `zod` and `@hookform/resolvers` are installed as
   peer dependencies of the kit, and wave 4 moves forms onto them.
 - The three largest product files are over budget and are split in wave 4: `ExpenseWizard.tsx`

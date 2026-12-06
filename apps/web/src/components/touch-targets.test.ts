@@ -80,7 +80,7 @@ describe("touch targets below the lg breakpoint", () => {
   });
 
   it("raises the People link, filter trigger, toggle, add action and fields", () => {
-    const source = read("app/(ops)/people/staff/page.tsx");
+    const source = read("features/people/StaffPage.tsx");
     // The filter trigger and add action come from AppListPage (filters= and
     // addAction=), which carry the 44px rules themselves.
     assert.ok(

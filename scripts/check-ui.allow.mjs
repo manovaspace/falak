@@ -166,13 +166,13 @@ export const KIT_LOOK_OVERRIDE = {
       "pre-ADR-078 look classes on kit components (min-h-11, text-destructive)",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
-  "app/(ops)/people/staff/[id]/page.tsx": {
+  "features/people/EmployeePage.tsx": {
     count: 7,
     reason:
       "pre-ADR-078 look classes on kit components (page-back, size-11, min-h-11, border-status-warning, …)",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
-  "app/(ops)/people/staff/page.tsx": {
+  "features/people/StaffPage.tsx": {
     count: 3,
     reason:
       "pre-ADR-078 look classes on kit components (touch-target, cursor-pointer, font-semibold)",

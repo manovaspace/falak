@@ -44,7 +44,7 @@ export const ALLOW = {
   "features/org/members/MembersPage.tsx": 492,
   "components/LoginPage.tsx": 484,
   "features/org/members/AccountAccessSheet.tsx": 461,
-  "app/(ops)/people/staff/[id]/page.tsx": 476,
+  "features/people/EmployeePage.tsx": 472,
   "features/org/branding/BrandSettingsPage.tsx": 467,
   "components/finance/FinancePaymentDetailSheet.tsx": 463,
   "features/me/SignInMethods.tsx": 450,

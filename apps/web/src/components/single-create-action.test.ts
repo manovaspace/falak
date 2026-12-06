@@ -147,7 +147,7 @@ describe("Single create action and ListToolbar order", () => {
     const expenses = read("./ExpensesPage.tsx");
     const members = read("../features/org/members/MembersPage.tsx");
     const roles = read("../features/org/settings/RolesPage.tsx");
-    const staff = read("../app/(ops)/people/staff/page.tsx");
+    const staff = read("../features/people/StaffPage.tsx");
 
     // Each page passes its add control as addAction on AppListPage; the kit
     // renders the header button (lg and up) or the FloatingActionButton (below lg).
