@@ -121,20 +121,10 @@ export default function ActivityPage({
       <span className="flex flex-col items-center gap-3 py-2">
         <span>{t("noOperationsFound")}</span>
         <span className="flex flex-wrap items-center justify-center gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            className="min-h-11"
-            onClick={showAllTime}
-          >
+          <Button variant="outline" size="touch" onClick={showAllTime}>
             {t("showAllTime")}
           </Button>
-          <Button
-            variant="ghost"
-            size="sm"
-            className="min-h-11"
-            onClick={handleResetAll}
-          >
+          <Button variant="ghost" size="touch" onClick={handleResetAll}>
             {t("clearAllFilters")}
           </Button>
         </span>
@@ -142,26 +132,28 @@ export default function ActivityPage({
     ),
     pageEmpty: <span>{t("noActivity")}</span>,
   };
+  const headLabelClass =
+    "block px-2 text-xs font-semibold text-muted-foreground";
   const tableHeader = (
     <TableHeader>
-      <TableRow className="border-b border-border bg-surface-sunken/40">
-        <TableHead className="py-3 px-4 text-xs font-semibold text-muted-foreground w-40">
-          {t("date")}
+      <TableRow className="bg-surface-sunken/40">
+        <TableHead className="w-40">
+          <span className={headLabelClass}>{t("date")}</span>
         </TableHead>
-        <TableHead className="py-3 px-4 text-xs font-semibold text-muted-foreground w-28">
-          {t("filterByType")}
+        <TableHead className="w-28">
+          <span className={headLabelClass}>{t("filterByType")}</span>
         </TableHead>
-        <TableHead className="py-3 px-4 text-xs font-semibold text-muted-foreground">
-          {t("summary")}
+        <TableHead>
+          <span className={headLabelClass}>{t("summary")}</span>
         </TableHead>
-        <TableHead className="py-3 px-4 text-xs font-semibold text-muted-foreground">
-          {t("movement")}
+        <TableHead>
+          <span className={headLabelClass}>{t("movement")}</span>
         </TableHead>
-        <TableHead className="py-3 px-4 text-xs font-semibold text-muted-foreground w-36">
-          {t("operator")}
+        <TableHead className="w-36">
+          <span className={headLabelClass}>{t("operator")}</span>
         </TableHead>
-        <TableHead className="py-3 px-4 text-xs font-semibold text-muted-foreground w-24 text-end">
-          {t("status")}
+        <TableHead className="w-24">
+          <span className={`${headLabelClass} text-end`}>{t("status")}</span>
         </TableHead>
       </TableRow>
     </TableHeader>
@@ -263,43 +255,55 @@ export default function ActivityPage({
               return (
                 <TableRow
                   key={tx.id}
-                  className="cursor-pointer border-b border-border hover:bg-surface-sunken/60 transition-colors"
+                  className="cursor-pointer"
                   onClick={() => onOpenTransaction(tx.id)}
                 >
-                  <TableCell className="py-3 px-4 text-xs tabular-nums text-muted-foreground whitespace-nowrap">
+                  <TableCell>
                     {/* The row click above serves pointers; this button is the keyboard and AT action (Enter/Space click bubbles to the row). */}
-                    <button
-                      type="button"
-                      aria-label={`${t(tx.type)}, ${formatDateTime(tx.createdAt, locale)}${
-                        operator ? `, ${operator}` : ""
-                      }`}
-                      className="block w-full text-start tabular-nums rounded-md focus-visible:outline-2 focus-visible:outline-primary focus-visible:outline-offset-2"
-                    >
-                      {formatDateTime(tx.createdAt, locale)}
-                    </button>
+                    <div className="px-2 py-1 text-xs text-muted-foreground">
+                      <button
+                        type="button"
+                        aria-label={`${t(tx.type)}, ${formatDateTime(tx.createdAt, locale)}${
+                          operator ? `, ${operator}` : ""
+                        }`}
+                        className="block w-full text-start tabular-nums rounded-md focus-visible:outline-2 focus-visible:outline-primary focus-visible:outline-offset-2"
+                      >
+                        {formatDateTime(tx.createdAt, locale)}
+                      </button>
+                    </div>
                   </TableCell>
-                  <TableCell className="py-3 px-4">
-                    <ToneBadge tone={actionToneMap[tx.type]}>
-                      {t(tx.type)}
-                    </ToneBadge>
+                  <TableCell>
+                    <div className="px-2 py-1">
+                      <ToneBadge tone={actionToneMap[tx.type]}>
+                        {t(tx.type)}
+                      </ToneBadge>
+                    </div>
                   </TableCell>
-                  <TableCell className="py-3 px-4 text-xs font-medium">
-                    <ActivityItemSummary transaction={tx} names={names} />
+                  <TableCell>
+                    <div className="px-2 py-1 text-xs font-medium">
+                      <ActivityItemSummary transaction={tx} names={names} />
+                    </div>
                   </TableCell>
-                  <TableCell className="py-3 px-4 text-xs text-muted-foreground">
-                    <TransactionMovementSummary
-                      transaction={tx}
-                      store={store}
-                      names={names}
-                    />
+                  <TableCell>
+                    <div className="px-2 py-1 text-xs text-muted-foreground">
+                      <TransactionMovementSummary
+                        transaction={tx}
+                        store={store}
+                        names={names}
+                      />
+                    </div>
                   </TableCell>
-                  <TableCell className="py-3 px-4 text-xs text-muted-foreground whitespace-nowrap">
-                    {operator ?? "—"}
+                  <TableCell>
+                    <div className="px-2 py-1 text-xs text-muted-foreground">
+                      {operator ?? "—"}
+                    </div>
                   </TableCell>
-                  <TableCell className="py-3 px-4 text-end whitespace-nowrap">
-                    {tx.flagged && (
-                      <ToneBadge tone="warning">{t("flagged")}</ToneBadge>
-                    )}
+                  <TableCell>
+                    <div className="px-2 py-1 text-end">
+                      {tx.flagged && (
+                        <ToneBadge tone="warning">{t("flagged")}</ToneBadge>
+                      )}
+                    </div>
                   </TableCell>
                 </TableRow>
               );
