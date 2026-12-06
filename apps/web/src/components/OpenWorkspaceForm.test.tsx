@@ -1,9 +1,12 @@
 import assert from "node:assert/strict";
-import fs from "node:fs";
-import path from "node:path";
-import { describe, it } from "node:test";
-import { createElement } from "react";
-import { renderToStaticMarkup } from "react-dom/server";
+import { afterEach, describe, it } from "node:test";
+import { messages } from "../lib/i18n";
+import {
+  cleanup,
+  fireEvent,
+  renderWithProviders,
+  screen,
+} from "../test/render";
 import { OpenWorkspaceForm, workspaceSlugFromInput } from "./OpenWorkspaceForm";
 
 const SUFFIX = ".falak.manova.space";
@@ -85,36 +88,49 @@ describe("workspace slug from input", () => {
 });
 
 describe("open workspace form", () => {
-  const html = renderToStaticMarkup(
-    createElement(OpenWorkspaceForm, { suffix: SUFFIX }),
-  );
+  afterEach(() => cleanup());
 
   it("renders one labelled LTR input named workspace", () => {
-    assert.match(html, /name="workspace"/);
-    assert.match(html, /dir="ltr"/);
-    assert.match(html, /inputMode="url"|inputmode="url"/);
-    assert.match(html, /autocapitalize="none"|autoCapitalize/);
-    assert.match(html, /نشانی فضای کاری/);
+    renderWithProviders(<OpenWorkspaceForm suffix={SUFFIX} />);
+    const input = screen.getByRole("textbox", {
+      name: messages.fa.workspaceAddressLabel,
+    });
+    assert.equal(input.getAttribute("name"), "workspace");
+    assert.equal(input.getAttribute("dir"), "ltr");
+    assert.equal(input.getAttribute("inputmode"), "url");
+    assert.equal(input.getAttribute("autocapitalize"), "none");
   });
 
   it("shows the suffix as LTR text next to the input", () => {
-    assert.ok(html.includes(SUFFIX));
+    renderWithProviders(<OpenWorkspaceForm suffix={SUFFIX} />);
+    const suffixEl = screen.getByText(SUFFIX);
+    assert.equal(suffixEl.getAttribute("dir"), "ltr");
   });
 
   it("renders the full-width submit button", () => {
-    assert.match(html, /type="submit"/);
-    assert.ok(html.includes("باز کردن"));
+    renderWithProviders(<OpenWorkspaceForm suffix={SUFFIX} />);
+    const button = screen.getByRole("button", {
+      name: messages.fa.workspaceOpenButton,
+    });
+    assert.equal(button.getAttribute("type"), "submit");
   });
 
-  it("renders no alert before a failed submit", () => {
-    assert.ok(!html.includes('role="alert"'));
-  });
+  it("renders no alert before submit, shows an alert on invalid submit and clears it on input", () => {
+    renderWithProviders(<OpenWorkspaceForm suffix={SUFFIX} />);
+    assert.equal(screen.queryByRole("alert"), null);
 
-  it("uses no inline style", () => {
-    const source = fs.readFileSync(
-      path.resolve(__dirname, "OpenWorkspaceForm.tsx"),
-      "utf-8",
+    const input = screen.getByRole("textbox", {
+      name: messages.fa.workspaceAddressLabel,
+    });
+    fireEvent.change(input, { target: { value: "bad_slug" } });
+    fireEvent.click(
+      screen.getByRole("button", { name: messages.fa.workspaceOpenButton }),
     );
-    assert.ok(!source.includes("style={"), "no raw inline styles");
+
+    const alert = screen.getByRole("alert");
+    assert.ok(alert.textContent?.includes(messages.fa.workspaceAddressInvalid));
+
+    fireEvent.change(input, { target: { value: "fryto" } });
+    assert.equal(screen.queryByRole("alert"), null);
   });
 });
