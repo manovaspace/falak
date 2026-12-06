@@ -98,7 +98,7 @@ Smaller (8,564 lines) and cleaner, but it repeats the web app's patterns: its ow
 | `globals.css` lines / global classes | 2,380 / 172 → 1,577 / 111 | < 150 / 0 |
 | Files over 400 lines (non-test, non-generated) | 20+ → 0 | 0 (i18n catalogs exempt) |
 | Components calling `useQuery` directly | 10 → 0 | 0 |
-| `useForm` forms | 0 → 6 | every form with more than two fields |
+| `useForm` forms | 0 → 13 | every form with more than two fields |
 | Source-reading test files | 92 → 88 | 0 |
 | `lib → components` imports | 2 → 0 | 0, enforced by `check:arch` |
 
@@ -143,6 +143,7 @@ Progress (updated per merge):
 | 4.1a form layer | DONE: `shared/forms` (`useZodForm`, `applyServerErrors`), `components/forms` fields, first form `PasswordSheet` | #946 |
 | 4.1b finance forms | DONE: party, category and money-account forms; new `FormControlField`, `FormSelect`, `FormPicker`, `FormSegmentedControl`, `FormCheckbox` in `components/forms/form-controls.tsx` | #957 |
 | 4.1c org forms | DONE: `RoleEditor` and `BrandSettingsPage` on `useZodForm`, `applyServerErrors`, `FormKitField` (`#955`) | #960 |
+| 4.1c catalog/people/finance forms | DONE: `CatalogEntryDialog` (`#963`), `StaffAddSheet` & `EmployeeProfileSection` (`#965`), `FinanceAccountForm` & `ProviderForm` (`#967`), `FinanceTipsPage` (`#969`), `ExpenseEditView` (`#971`) | #964, #966, #968, #970, #972 |
 | 4.3 copy catalog | DONE: `lib/i18n.tsx` became `lib/i18n/{index.tsx,messages.ts,copy/<area>.ts}` (15 areas, one typed `MessageKey`, fa/en parity test); `OpenWorkspaceForm` copy moved into the catalog and its Persian exemption removed; catalogs are exempt from `check:size` | #952 |
 | 4.4 server/client boundary | DONE: every `page.tsx` and `layout.tsx` is a server component; `(ops)/layout.tsx` renders `shell/OpsFrame.tsx`; `check:arch` rule `route-use-client`. Per-route `metadata` titles are not added, because the shell sets localized titles at run time | #948 |
 | 6.1 render tests | DONE: `@testing-library/react` with happy-dom through the `bunfig.toml` preload; `test/render.tsx` exports `renderWithProviders` | #949 |
@@ -252,7 +253,7 @@ This section is the work queue for the next agent. Do the slices in this order. 
 
 ### Next, in order
 
-4. **4.1c forms (one issue each):** `CatalogEntryDialog`, the `StaffPage` and employee sections, `ExpensePartyForms`, `FinanceTipsPage`, `ExpenseEditView`, the invite form, the login form, then the wizards (`ExpenseWizard`, `MovementWizard`, `AdjustWizard`). Use the #955 brief as the template. Reference forms: `features/finance/parties/PartyForm.tsx`, `features/finance/MoneyAccountForm.tsx`, `features/me/PasswordSheet.tsx`.
+4. **4.1c forms (one issue each):** the invite form, the login form, then the wizards (`ExpenseWizard`, `MovementWizard`, `AdjustWizard`). (`CatalogEntryDialog`, `StaffPage`/`EmployeeProfileSection`, `ExpensePartyForms`, `FinanceTipsPage`, and `ExpenseEditView` are done in #964, #966, #968, #970, #972.) Use the #955 brief as the template. Reference forms: `features/finance/parties/PartyForm.tsx`, `features/finance/MoneyAccountForm.tsx`, `features/me/PasswordSheet.tsx`.
 5. **6.2 source-reading tests (one folder per issue):** 93 test files call `readFileSync`. Use the #956 brief as the template. Suggested order: `components/` (26 files, split into 3 issues), `features/inventory`, `features/finance`, `features/org`, `features/people`, `features/me`, `app/`. When a test that pins a class in `UNUSED_ALLOW` (`scripts/css-usage.mjs`) goes, delete that class from `globals.css` and its `UNUSED_ALLOW` entry in the same PR.
 6. **2.3 look-override burn-down (one file per issue, worst first):** `features/inventory/ActivityPage.tsx` (66), `components/loading/Skeletons.tsx` (49), `features/org/settings/RolesPage.tsx` (47), `features/org/settings/AuditPage.tsx` (42), `features/inventory/ItemList.tsx` (39), `features/inventory/LocationList.tsx` (30), `shell/AppShell.tsx` (30), `components/ListToolbar.tsx` (28). Run `node scripts/classify-look-overrides.mjs` for the current list. The fix for each category is in `docs/ui/kit-look-overrides.md`. A slice that changes the look attaches before and after gallery shots.
 7. **1.5 live CSS families (one family group per issue):** run `node scripts/css-usage.mjs` for the live classes. Follow the `ToneIcon` pattern (#953): a typed component on `@theme` tokens, or Tailwind layout utilities. Suggested groups: `section-block` and `section-heading`; `report-card`; `management-list` and `management-row`; `review-*` and `split-card`; `swatch` and `swatch-row`; `item-avatar--*`; `touch-target*`; `page`, `page-back` and `page-title` last, because `.page` has 234 references.

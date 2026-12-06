@@ -18,7 +18,7 @@ refused by the permission classifier); dead code below was found by reading.
 |---|---|---|---|---|---|
 | [001](001-enforce-limit-overrides.md) | Staff limit overrides are enforced, not only displayed | P1 | S | — | DONE (wave 2; database tests run in CI only) |
 | [002](002-outbox-poison-row.md) | One bad outbox event no longer blocks every later event | P1 | M | — | DONE (wave 2, migration 00046; database tests run in CI only) |
-| [004](004-frontend-architecture.md) | A clean, solid frontend: one styling path, feature folders, forms, behaviour tests | P1 | XL | owner decisions in the plan | IN PROGRESS: waves 0.2–0.5, 1.1, 1.2, 1.4, 1.5a–b, 2.1, 2.3b, 3.1–3.4, 4.1a–c (org), 4.2–4.4, 6.1, 6.2a done; the work queue is the "Handoff: remaining slices" section; 0.1 and 1.3 blocked on the owner |
+| [004](004-frontend-architecture.md) | A clean, solid frontend: one styling path, feature folders, forms, behaviour tests | P1 | XL | owner decisions in the plan | IN PROGRESS: waves 0.2–0.5, 1.1, 1.2, 1.4, 1.5a–b, 2.1, 2.3b, 3.1–3.4, 4.1a–c (org, catalog, people, finance), 4.2–4.4, 6.1, 6.2a done; remaining 4.1c (invite, login, wizards) + waves 1.5, 2.3–2.5, 6.2–6.3, 7 in "Handoff: remaining slices"; 0.1 and 1.3 blocked on the owner |
 
 Status values: TODO, IN PROGRESS, DONE, BLOCKED (reason), REJECTED (reason).
 
