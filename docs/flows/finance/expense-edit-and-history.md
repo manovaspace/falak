@@ -49,7 +49,7 @@ Fix a wrong field on a purchase, and see or restore an earlier version of it.
 - **No permission:** no pen without `finance.entries.write`; no history icon without `finance.history.read`; no restore button without `finance.history.restore`.
 
 ## Rules
-- An edit carries `expected_version`. A stale version gets 409 `expense_version_conflict`, and the form reloads from the fresh expense (`apps/web/src/lib/expense-edit.ts`).
+- An edit carries `expected_version`. A stale version gets 409 `expense_version_conflict`, and the form reloads from the fresh expense (`apps/web/src/lib/expense-edit/`).
 - Clearing an optional field sends null: title, due date, account, provider, site, notes.
 - Moving an expense between sites (or between a site and organization-wide) requires `finance.entries.write` on both source and target scopes; single-site organizations see no site field in detail or edit views.
 - Amount cannot go below the amount already paid. Account is required once paid is above zero. The account cannot be cleared after a payment («بعد از ثبت پرداخت، حساب رو نمی‌شه خالی کرد.»).

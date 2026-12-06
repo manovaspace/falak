@@ -27,10 +27,6 @@ export const EXEMPT = new Set([
 
 // Allowances for files over MAX_LINES: the exact current line count.
 export const ALLOW = {
-  "lib/auth-client.ts": 849,
-  "components/LoginPage.tsx": 484,
-  "lib/members.ts": 438,
-  "lib/expense-edit.ts": 428,
   "features/finance/MoneyAccountForm.tsx": 420,
 };
 

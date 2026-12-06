@@ -349,9 +349,21 @@ export const KIT_LOOK_OVERRIDE = {
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
   "components/LoginPage.tsx": {
-    count: 12,
+    count: 4,
     reason:
       "pre-ADR-078 look classes on kit components (h-11, shadow-none, min-h-11, px-3, …)",
+    issue: "https://github.com/manovaspace/falak/issues/438",
+  },
+  "components/auth/login/LoginForm.tsx": {
+    count: 4,
+    reason:
+      "pre-ADR-078 look classes on kit components (h-11, shadow-none, h-12, font-bold), moved out of components/LoginPage.tsx",
+    issue: "https://github.com/manovaspace/falak/issues/438",
+  },
+  "components/auth/login/LoginMethods.tsx": {
+    count: 4,
+    reason:
+      "pre-ADR-078 look classes on kit components (h-12, size-5), moved out of components/LoginPage.tsx",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
   "shell/ModuleUnavailable.tsx": {
