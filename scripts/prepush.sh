@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ADR-076 local test step: manovaspace/ci ci/prepush.sh calls this with the pushed ranges as args.
-# Runs the fast CI checks for the paths the push changes: TypeScript (typecheck, test, selfcheck)
+# Runs the fast CI checks for the paths the push changes: TypeScript (check:ui, typecheck, test, selfcheck)
 # when a path outside apps/api/ changed, and gofmt, go vet and go test for apps/api when apps/api/
 # changed. Never installs, never reaches the network; build, database, vulnerability and
 # migration checks stay in CI.
@@ -33,6 +33,8 @@ if [[ "$ts" == true ]]; then
   if [[ ! -d node_modules ]]; then
     echo "prepush: node_modules missing, skipping TypeScript checks (run bun install to test locally)"
   else
+    echo "==> bun run check:ui"
+    bun run check:ui
     echo "==> bun run typecheck"
     bun run typecheck
     echo "==> bun run test"
