@@ -4,7 +4,7 @@ import {
   type InventoryItemsQuery,
   inventoryItemsQuery,
 } from "../../../lib/inventory-list";
-import type { PageSize } from "../../../lib/list";
+import { MAX_SCROLL_LOADS, type PageSize } from "../../../lib/list";
 import type { Item } from "../../../lib/store";
 
 /** Rows per request in the alerts sheet; the sheet loads the next page on scroll. */
@@ -36,6 +36,7 @@ export function alertItemsQuery(
 export function nextAlertPage(
   pages: readonly { items: readonly unknown[]; total: number }[],
 ): number | undefined {
+  if (pages.length >= MAX_SCROLL_LOADS) return undefined;
   const last = pages.at(-1);
   if (!last || last.items.length === 0) return undefined;
   const loaded = pages.reduce((count, page) => count + page.items.length, 0);

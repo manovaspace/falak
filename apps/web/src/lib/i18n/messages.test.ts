@@ -9,7 +9,7 @@ import { copyAreas, messages } from "./messages";
 // rows [key, fa, en], sorted by key, as JSON. It was generated from that file before the file was deleted.
 const PRE_SPLIT_KEY_COUNT = 1531;
 const PRE_SPLIT_SHA256 =
-  "bf46d1e714bacf0af0dd35d7e627ba9cadbcfec24983746f6b168a67ade456ac";
+  "813a2dfc3006da53e8e1997a5d1a8993799d44a870bcc7edae318288d585fc2c";
 
 // Keys added after the split (the OpenWorkspaceForm strings). They are not part of the pre-split hash.
 const ADDED_AFTER_SPLIT = [

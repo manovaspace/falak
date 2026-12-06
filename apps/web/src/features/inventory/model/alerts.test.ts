@@ -42,4 +42,10 @@ describe("nextAlertPage", () => {
   it("stops on an empty page so a shrinking total cannot loop", () => {
     assert.equal(nextAlertPage([{ items: [], total: 40 }]), undefined);
   });
+
+  it("stops after 10 loaded pages", () => {
+    const onePage = { items: Array(20).fill({}), total: 1000 };
+    assert.equal(nextAlertPage(Array(9).fill(onePage)), 10);
+    assert.equal(nextAlertPage(Array(10).fill(onePage)), undefined);
+  });
 });

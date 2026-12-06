@@ -5,7 +5,12 @@ import type {
 } from "@falak/core/api/generated";
 import type { DateRange } from "../../../lib/date-filter";
 import { effectiveDateRange } from "../../../lib/date-presets";
-import type { ListFilters, ListQuery, PageSize } from "../../../lib/list";
+import {
+  type ListFilters,
+  type ListQuery,
+  MAX_SCROLL_LOADS,
+  type PageSize,
+} from "../../../lib/list";
 import {
   type ActionType,
   type ActivityFilter,
@@ -258,11 +263,12 @@ export function activityTotals(pages: ActivityMovementPage[] | undefined): {
   };
 }
 
-/** Paging follows ledger rows, never the operation count. */
+/** Paging follows ledger rows, never the operation count, capped at `MAX_SCROLL_LOADS` pages. */
 export function nextActivityPage(
   last: ActivityMovementPage,
   pages: ActivityMovementPage[],
 ): number | undefined {
+  if (pages.length >= MAX_SCROLL_LOADS) return undefined;
   const loaded = activityRows(pages).length;
   return last.items.length > 0 && loaded < last.total
     ? pages.length + 1

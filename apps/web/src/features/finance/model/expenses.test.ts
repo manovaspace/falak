@@ -314,6 +314,8 @@ describe("expense infinite list", () => {
     assert.equal(nextExpensePage(pageOf(1, 21)), 2);
     assert.equal(nextExpensePage(pageOf(2, 41)), 3);
     assert.equal(nextExpensePage(pageOf(3, 41)), undefined);
+    assert.equal(nextExpensePage(pageOf(9, 1000)), 10);
+    assert.equal(nextExpensePage(pageOf(10, 1000)), undefined);
   });
 
   it("flattens loaded pages and keeps a shifted row once", () => {

@@ -12,6 +12,7 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
+import { MAX_SCROLL_LOADS } from "../../../lib/list";
 import { opsApi } from "../../../shared/api";
 import type { SiteOption } from "../model/iam";
 import { accountKeys, iamKeys } from "./keys";
@@ -154,7 +155,8 @@ export function useIamAudit({
         page_size: IAM_AUDIT_PAGE_SIZE,
       }),
     initialPageParam: undefined as string | undefined,
-    getNextPageParam: (last) => last.next_cursor,
+    getNextPageParam: (last, pages) =>
+      pages.length >= MAX_SCROLL_LOADS ? undefined : last.next_cursor,
     enabled,
   });
 }

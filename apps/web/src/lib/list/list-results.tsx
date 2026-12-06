@@ -241,7 +241,8 @@ export function ListResults<T, TSort extends string>({
           : ""}
       </p>
 
-      {total > 0 && !(mode === "pages" && hidePager) ? (
+      {total > 0 &&
+      (mode === "pages" ? !hidePager : hasMore || loading || loadingMore) ? (
         <footer
           className={`flex flex-col gap-3 border-t border-border pt-3 sm:flex-row sm:items-center sm:justify-between${compactPager ? " px-3 pb-3" : ""}`}
         >
@@ -323,12 +324,7 @@ export function ListResults<T, TSort extends string>({
               </nav>
             </>
           ) : (
-            <div className="flex w-full flex-col items-center gap-1 sm:items-end">
-              <span className="text-sm text-muted-foreground tabular-nums">
-                <DataValue value={loaded} locale={intlLocale} />
-                {t("listOfTotal")}
-                <DataValue value={total} locale={intlLocale} />
-              </span>
+            <div className="flex w-full justify-center">
               {/* Rows stay mounted while the next page loads; the trigger only adds a spinner. */}
               <InfiniteScrollTrigger
                 hasMore={hasMore}
