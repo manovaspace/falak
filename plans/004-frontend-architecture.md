@@ -120,7 +120,7 @@ Progress (updated per merge):
 | 2.1 classify the look overrides | DONE: 909 overrides in 12 categories; `scripts/classify-look-overrides.mjs` and `docs/ui/kit-look-overrides.md` (one fix per category) | #896 |
 | 2.3 first file: skeleton class | DONE: `falak-skeleton` removed from 43 kit `Skeleton` usages (the sweep already applies by `data-slot`); 909 → 866 overrides; gallery identical | #897 |
 | 3.1 `shared/` with seven modules | DONE: `format`, `format-date`, `numerals`, `errors`, `kit-locale`, `api`, `query-client` and their tests moved; every importer rewritten, no shims; `check:arch` rule `shared-no-components`; gallery 81 of 81 identical | #899 |
-| 3.2 `org` feature folder (first feature) | DONE: 16 files moved to `features/org/{members,settings,branding}` with tests and check-arch/size/ui allowlists renamed; every importer rewritten, no shims; gallery 81 of 81 identical to a rebuilt main | PR_NUMBER |
+| 3.2 `org` feature folder (first feature) | DONE: 16 files moved to `features/org/{members,settings,branding}` with tests and check-arch/size/ui allowlists renamed; every importer rewritten, no shims; gallery 81 of 81 identical to a rebuilt main | #901 |
 | 1.5 onward, 2.2–2.5 remaining, 3.2–3.4, 4, 6, 7 | not started or in progress as the rows above say; 2.2 decisions are in `docs/ui/kit-look-overrides.md` | — |
 
 Every slice is one issue, one branch, one PR (ADR-049, ADR-065), under about 400 changed lines where possible. Refactor slices must produce **zero** `ui:gallery` differences at 390, 768 and 1440; visual-fix slices attach before/after gallery shots.
