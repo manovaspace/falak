@@ -1,0 +1,174 @@
+#!/usr/bin/env node
+// Import-direction rules for apps/web/src (plans/004, wave 0.2).
+// Each rule forbids one kind of import. Files that already break a rule are
+// listed in the rule's allowlist with the exact number of offending imports.
+// Shrink-only: a file with more offending imports than allowed fails; a file
+// with fewer fails as "stale allowlist" until the count is lowered or removed.
+//
+// Usage: node scripts/check-arch.mjs [--json]
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const SRC = path.join(ROOT, "apps/web/src");
+const PREFIX = "apps/web/src/";
+const SCANNED_EXT = new Set([".ts", ".tsx"]);
+const IMPORT_RE =
+  /(?:^|[\s;])(?:import|export)\s[^"'`;]*?from\s*["']([^"']+)["']|(?:^|[\s;])import\s*["']([^"']+)["']|import\(\s*["']([^"']+)["']\s*\)/gm;
+
+// Rule: id, the source area it applies to, what it forbids, and the reason.
+// `from` and `to` are functions of the import specifier and resolved target
+// (relative to apps/web/src, forward slashes).
+export const RULES = [
+  {
+    id: "lib-no-components",
+    why: "lib/ is the logic layer; it must not depend on presentational components (plans/004).",
+    applies: (file) => file.startsWith("lib/"),
+    forbids: (_spec, target) =>
+      target !== null &&
+      (target.startsWith("components/") || target === "components"),
+    allow: {},
+  },
+  {
+    id: "data-no-react-or-kit",
+    why: "lib/data/ fetchers and mappers must not depend on React or the UI kit; hooks may use React, UI may not.",
+    applies: (file) => file.startsWith("lib/data/"),
+    forbids: (spec) =>
+      spec === "react" ||
+      spec.startsWith("react/") ||
+      spec === "react-dom" ||
+      spec === "@manovaspace/ui" ||
+      spec.startsWith("@manovaspace/ui/"),
+    allow: {
+      "lib/data/branding.ts": 1,
+      "lib/data/inventory.ts": 1,
+      "lib/data/expenses.ts": 1,
+      "lib/data/wizard-queries.ts": 1,
+      "lib/data/activity.ts": 1,
+      "lib/data/ledger.ts": 1,
+      "lib/data/alerts.ts": 1,
+    },
+  },
+  {
+    id: "components-no-query-client",
+    why: "Components read server state through a feature hook, not TanStack Query directly (plans/004 wave 3).",
+    applies: (file) =>
+      file.startsWith("components/") && !file.includes(".test."),
+    forbids: (spec) => spec === "@tanstack/react-query",
+    allow: {
+      "components/CatalogDetailPanel.tsx": 1,
+      "components/ExpensesPage.tsx": 1,
+      "components/expenses/CategoryDetailContent.tsx": 1,
+      "components/finance/CurrentAccountsPage.tsx": 1,
+      "components/finance/FinanceAccountsPage.tsx": 1,
+      "components/finance/FinancePaymentsPage.tsx": 1,
+      "components/finance/ProvidersPage.tsx": 1,
+      "components/me/SignInMethods.tsx": 1,
+      "components/members/AccountAccessSheet.tsx": 1,
+      "components/parties/PartiesDirectoryPage.tsx": 1,
+    },
+  },
+];
+
+function walk(dir, out = []) {
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) walk(full, out);
+    else if (SCANNED_EXT.has(path.extname(entry.name))) out.push(full);
+  }
+  return out;
+}
+
+// Resolve a relative specifier to a path relative to apps/web/src, or null.
+function resolveTarget(fromFile, spec) {
+  if (!spec.startsWith(".")) {
+    // Path alias "@/..." maps to src; bare packages are not local.
+    if (spec.startsWith("@/")) return spec.slice(2);
+    return null;
+  }
+  const abs = path.resolve(path.dirname(path.join(SRC, fromFile)), spec);
+  return path.relative(SRC, abs).split(path.sep).join("/");
+}
+
+export function importsOf(text) {
+  const specs = [];
+  for (const m of text.matchAll(IMPORT_RE)) {
+    specs.push(m[1] ?? m[2] ?? m[3]);
+  }
+  return specs;
+}
+
+export function countViolations(rule, file, text) {
+  const hits = [];
+  for (const spec of importsOf(text)) {
+    const target = resolveTarget(file, spec);
+    if (rule.forbids(spec, target)) hits.push(spec);
+  }
+  return hits;
+}
+
+export function runAll(srcDir = SRC) {
+  const failing = [];
+  const stale = [];
+  const counts = {};
+  for (const rule of RULES) {
+    counts[rule.id] = {};
+    for (const abs of walk(srcDir)) {
+      const file = path.relative(srcDir, abs).split(path.sep).join("/");
+      if (file.includes(".test.") || !rule.applies(file)) continue;
+      const hits = countViolations(rule, file, fs.readFileSync(abs, "utf8"));
+      if (hits.length > 0) counts[rule.id][file] = hits.length;
+    }
+    const allowed = rule.allow;
+    for (const [file, n] of Object.entries(counts[rule.id])) {
+      const max = allowed[file] ?? 0;
+      if (n > max)
+        failing.push({ rule: rule.id, file, found: n, allowed: max });
+    }
+    for (const [file, max] of Object.entries(allowed)) {
+      const n = counts[rule.id][file] ?? 0;
+      if (n < max) stale.push({ rule: rule.id, file, found: n, allowed: max });
+    }
+  }
+  return { failing, stale, counts };
+}
+
+export function printReport(result) {
+  const lines = [];
+  for (const f of result.failing) {
+    lines.push(
+      `${PREFIX}${f.file}: ${f.found} import(s) break ${f.rule} (allowed ${f.allowed}). ${RULES.find((r) => r.id === f.rule).why}`,
+    );
+  }
+  for (const s of result.stale) {
+    lines.push(
+      `${PREFIX}${s.file}: allowlist for ${s.rule} is stale (found ${s.found}, allowed ${s.allowed}). Lower the count in scripts/check-arch.mjs.`,
+    );
+  }
+  if (lines.length === 0) {
+    const total = RULES.map(
+      (r) =>
+        `${r.id}: ${Object.values(result.counts[r.id]).reduce((a, b) => a + b, 0)} grandfathered`,
+    ).join(", ");
+    lines.push(`check-arch: ok (${total})`);
+  }
+  return lines.join("\n");
+}
+
+function main() {
+  const result = runAll();
+  if (process.argv.includes("--json")) {
+    console.log(JSON.stringify(result, null, 2));
+  } else {
+    console.log(printReport(result));
+  }
+  return result.failing.length > 0 || result.stale.length > 0 ? 1 : 0;
+}
+
+if (
+  process.argv[1] &&
+  import.meta.url === pathToFileURL(process.argv[1]).href
+) {
+  process.exitCode = main();
+}

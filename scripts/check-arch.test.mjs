@@ -1,0 +1,78 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { describe, it } from "node:test";
+import { importsOf, runAll } from "./check-arch.mjs";
+
+function tree(files) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "check-arch-"));
+  for (const [rel, text] of Object.entries(files)) {
+    const abs = path.join(dir, rel);
+    fs.mkdirSync(path.dirname(abs), { recursive: true });
+    fs.writeFileSync(abs, text);
+  }
+  return dir;
+}
+
+describe("importsOf", () => {
+  it("reads static, side-effect, re-export and dynamic imports", () => {
+    const text = [
+      'import a from "react";',
+      'import "./side.css";',
+      'export { b } from "../components/X";',
+      'const c = await import("@tanstack/react-query");',
+    ].join("\n");
+    assert.deepEqual(importsOf(text).sort(), [
+      "../components/X",
+      "./side.css",
+      "@tanstack/react-query",
+      "react",
+    ]);
+  });
+});
+
+describe("runAll", () => {
+  it("fails a lib file that imports a component", () => {
+    const dir = tree({
+      "lib/op.ts": 'import type { X } from "../components/Icon";\n',
+      "components/Icon.tsx": "export type X = 1;\n",
+    });
+    const r = runAll(dir);
+    assert.deepEqual(
+      r.failing.map((f) => [f.rule, f.file]),
+      [["lib-no-components", "lib/op.ts"]],
+    );
+  });
+
+  it("passes a lib file that imports a sibling lib module", () => {
+    const dir = tree({
+      "lib/a.ts": 'import { b } from "./b";\n',
+      "lib/b.ts": "",
+    });
+    assert.equal(runAll(dir).failing.length, 0);
+  });
+
+  it("fails a data file importing react, and ignores its tests", () => {
+    const dir = tree({
+      "lib/data/x.ts": 'import { useState } from "react";\n',
+      "lib/data/x.test.ts": 'import { useState } from "react";\n',
+    });
+    const r = runAll(dir);
+    assert.deepEqual(
+      r.failing.map((f) => f.file),
+      ["lib/data/x.ts"],
+    );
+  });
+
+  it("fails a component that imports TanStack Query directly", () => {
+    const dir = tree({
+      "components/Page.tsx":
+        'import { useQuery } from "@tanstack/react-query";\n',
+    });
+    assert.deepEqual(
+      runAll(dir).failing.map((f) => f.rule),
+      ["components-no-query-client"],
+    );
+  });
+});
