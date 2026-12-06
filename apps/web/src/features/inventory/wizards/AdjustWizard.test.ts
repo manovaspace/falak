@@ -92,6 +92,20 @@ describe("AdjustWizard structure and submit button presence", () => {
       "AdjustWizard must provide an auditNextItem action to continue auditing without leaving",
     );
   });
+
+  it("binds fields through useZodForm and maps server failures through applyServerErrors", () => {
+    assert.ok(
+      content.includes("useZodForm") &&
+        content.includes("adjustWizardFormSchema") &&
+        content.includes("<FormValidatedField"),
+      "AdjustWizard must bind fields through useZodForm and FormValidatedField",
+    );
+    assert.ok(
+      content.includes("applyServerErrors") &&
+        content.includes("ADJUST_WIZARD_SERVER_ERRORS"),
+      "AdjustWizard must map API failures through applyServerErrors",
+    );
+  });
 });
 
 describe("LocationSelector server search and paging", () => {
