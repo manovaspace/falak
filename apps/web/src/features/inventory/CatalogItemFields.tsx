@@ -83,10 +83,7 @@ export function CatalogItemFields({
           onValueChange={(val: string) => setCategoryPick(val)}
           disabled={categories.status !== "ready"}
         >
-          <SelectTrigger
-            id="catalog-item-category"
-            className="h-10 text-sm rounded-lg border-border bg-card text-foreground"
-          >
+          <SelectTrigger id="catalog-item-category">
             <SelectValue
               placeholder={
                 (t as unknown as (key: string) => string | undefined)(
@@ -122,10 +119,7 @@ export function CatalogItemFields({
             value={unit}
             onValueChange={(val: string) => setUnit(val as Item["unit"])}
           >
-            <SelectTrigger
-              id="catalog-item-unit"
-              className="h-10 text-sm rounded-lg border-border bg-card text-foreground"
-            >
+            <SelectTrigger id="catalog-item-unit">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -150,10 +144,7 @@ export function CatalogItemFields({
               setCondition(val as Item["condition"])
             }
           >
-            <SelectTrigger
-              id="catalog-item-condition"
-              className="h-10 text-sm rounded-lg border-border bg-card text-foreground"
-            >
+            <SelectTrigger id="catalog-item-condition">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -180,7 +171,6 @@ export function CatalogItemFields({
           unitLabel={t(unit)}
           locale={locale === "fa" ? "fa-IR" : "en-US"}
           placeholder={t("notSet")}
-          className="h-10 text-sm rounded-lg border-border bg-card text-foreground"
         />
         <p className="field-hint">{t("minStockHint")}</p>
       </div>
