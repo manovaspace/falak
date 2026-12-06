@@ -170,6 +170,10 @@ import {
   deleteIamAssignment,
   deleteIamRole,
   disableModule,
+  downloadEntryAttachment,
+  downloadExpenseDraftAttachment,
+  downloadExpenseDraftFile,
+  downloadExpenseFile,
   enableModule,
   getAccount,
   getAuthOptions,
@@ -747,11 +751,13 @@ export class OpsApiClient {
     id: string,
     attachmentId: string,
   ): Promise<Blob> {
-    const response = await this.request(
-      `/entries/${encodeURIComponent(id)}/attachments/${encodeURIComponent(attachmentId)}/file`,
+    return this.read(
+      downloadEntryAttachment({
+        client: this.sdkClient,
+        path: { id, attachmentId },
+        parseAs: "blob",
+      }),
     );
-    if (!response.ok) throw await this.error(response, undefined);
-    return response.blob();
   }
 
   /** Upload one captioned attachment to an expense draft. */
@@ -797,11 +803,13 @@ export class OpsApiClient {
     id: string,
     attachmentId: string,
   ): Promise<Blob> {
-    const response = await this.request(
-      `/expenses/drafts/${encodeURIComponent(id)}/attachments/${encodeURIComponent(attachmentId)}/file`,
+    return this.read(
+      downloadExpenseDraftAttachment({
+        client: this.sdkClient,
+        path: { id, attachmentId },
+        parseAs: "blob",
+      }),
     );
-    if (!response.ok) throw await this.error(response, undefined);
-    return response.blob();
   }
 
   /** List current and superseded valuations for a money entry. */
@@ -1389,11 +1397,13 @@ export class OpsApiClient {
 
   /** Fetches the stored file of an expense draft. */
   async downloadExpenseDraftFile(id: string): Promise<Blob> {
-    const response = await this.request(
-      `/expenses/drafts/${encodeURIComponent(id)}/file`,
+    return this.read(
+      downloadExpenseDraftFile({
+        client: this.sdkClient,
+        path: { id },
+        parseAs: "blob",
+      }),
     );
-    if (!response.ok) throw await this.error(response, undefined);
-    return response.blob();
   }
 
   /** Edits expense fields. Send only the changed fields plus `expected_version`; a stale version is refused with 409. */
@@ -1520,11 +1530,13 @@ export class OpsApiClient {
 
   /** Fetches the stored expense file; the endpoint needs the bearer token, so it cannot be an <img src>. */
   async downloadExpenseFile(id: string): Promise<Blob> {
-    const response = await this.request(
-      `/expenses/${encodeURIComponent(id)}/file`,
+    return this.read(
+      downloadExpenseFile({
+        client: this.sdkClient,
+        path: { id },
+        parseAs: "blob",
+      }),
     );
-    if (!response.ok) throw await this.error(response, undefined);
-    return response.blob();
   }
 
   /** Close a Jalali fiscal month (ADR-088): postings into it are refused afterwards. */
