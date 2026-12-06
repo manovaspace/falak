@@ -65,12 +65,13 @@ export default function AppDrawer({
     <Button
       type="button"
       variant="ghost"
+      size="touch"
       aria-haspopup="dialog"
       onClick={() => {
         onOpenChange(false);
         onOpenLauncher();
       }}
-      className="h-auto min-h-11 min-w-0 max-w-full justify-start gap-2.5 rounded-lg -ms-1.5 px-1.5 text-start shadow-none hover:bg-muted"
+      className="min-w-0 max-w-full justify-start"
     >
       {headerIdentity}
       <span className="sr-only">{t("switchModule")}</span>
@@ -84,7 +85,6 @@ export default function AppDrawer({
         open={open}
         onOpenChange={onOpenChange}
         title={headerTitle}
-        className="bg-card text-foreground"
         userCard={
           <Link
             href="/me"
@@ -114,7 +114,8 @@ export default function AppDrawer({
               <Button
                 type="button"
                 variant="outline"
-                className="w-full gap-2 text-destructive hover:bg-destructive/10 hover:text-destructive min-h-11"
+                size="touch"
+                className="w-full text-destructive hover:bg-destructive/10 hover:text-destructive"
                 onClick={() => {
                   onOpenChange(false);
                   onLogout();
