@@ -1,22 +1,17 @@
 "use client";
 
-import {
-  Badge,
-  Button,
-  Card,
-  CardContent,
-  DataValue,
-  Skeleton,
-} from "@manovaspace/ui";
+import { Badge, Button, Card, CardContent, Skeleton } from "@manovaspace/ui";
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { useState } from "react";
 import { getStaffTenant, listStaffPlans } from "../../lib/api";
 import { useI18n } from "../../lib/i18n";
-import { Icon } from "../Icon";
 import { ChangeSubscriptionDialog } from "./ChangeSubscriptionDialog";
 import { OverrideLimitsDialog } from "./OverrideLimitsDialog";
+import { TenantLimitsSection } from "./TenantLimitsSection";
+import { TenantModulesSection } from "./TenantModulesSection";
 import { TenantOwnersSection } from "./TenantOwnersSection";
+import { TenantSubscriptionSection } from "./TenantSubscriptionSection";
 import { ToggleModuleDialog } from "./ToggleModuleDialog";
 
 interface TenantDetailViewProps {
@@ -100,19 +95,6 @@ export function TenantDetailView({ orgID }: TenantDetailViewProps) {
     }
   };
 
-  const moduleIcon = (key: string) => {
-    switch (key) {
-      case "inventory":
-        return <Icon name="box" className="size-5" />;
-      case "finance":
-        return <Icon name="receipt" className="size-5" />;
-      case "people":
-        return <Icon name="users" className="size-5" />;
-      default:
-        return <Icon name="box" className="size-5" />;
-    }
-  };
-
   return (
     <div className="flex flex-col gap-8 pb-12">
       {/* Breadcrumb / Navigation */}
@@ -169,284 +151,25 @@ export function TenantDetailView({ orgID }: TenantDetailViewProps) {
       </Card>
 
       {/* 2. Subscription & Plan Panel */}
-      <Card className="border-border bg-card">
-        <CardContent className="flex flex-col gap-5 p-6">
-          <div className="flex items-center justify-between">
-            <h2 className="text-base font-bold text-foreground">
-              {t("subscription_details")}
-            </h2>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setSubDialogOpen(true)}
-              className="text-xs"
-            >
-              {t("change_subscription")}
-            </Button>
-          </div>
-
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4 pt-2">
-            <div className="flex flex-col gap-1 rounded-lg border border-border bg-muted/30 p-3">
-              <span className="text-xs text-muted-foreground">
-                {t("subscription_plan")}
-              </span>
-              <span className="font-bold text-foreground text-sm">
-                {tenant.subscription?.plan_key}
-              </span>
-            </div>
-            <div className="flex flex-col gap-1 rounded-lg border border-border bg-muted/30 p-3">
-              <span className="text-xs text-muted-foreground">
-                {t("account_status")}
-              </span>
-              <span className="font-bold text-foreground text-sm">
-                {statusLabel(tenant.subscription?.status)}
-              </span>
-            </div>
-            <div className="flex flex-col gap-1 rounded-lg border border-border bg-muted/30 p-3">
-              <span className="text-xs text-muted-foreground">
-                {t("started_at_label")}
-              </span>
-              <span className="font-medium text-foreground text-xs">
-                {tenant.subscription?.started_at
-                  ? new Date(tenant.subscription.started_at).toLocaleDateString(
-                      locale === "fa" ? "fa-IR" : "en-US",
-                    )
-                  : "—"}
-              </span>
-            </div>
-            <div className="flex flex-col gap-1 rounded-lg border border-border bg-muted/30 p-3">
-              <span className="text-xs text-muted-foreground">
-                {t("ends_at_label")}
-              </span>
-              <span className="font-medium text-foreground text-xs">
-                {tenant.subscription?.ends_at
-                  ? new Date(tenant.subscription.ends_at).toLocaleDateString(
-                      locale === "fa" ? "fa-IR" : "en-US",
-                    )
-                  : t("unlimited")}
-              </span>
-            </div>
-          </div>
-        </CardContent>
-      </Card>
+      <TenantSubscriptionSection
+        subscription={tenant.subscription}
+        statusLabel={statusLabel}
+        onChangeSubscription={() => setSubDialogOpen(true)}
+      />
 
       {/* 3. Resource Limits & Quotas Panel */}
-      <Card className="border-border bg-card">
-        <CardContent className="flex flex-col gap-5 p-6">
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
-            <div>
-              <h2 className="text-base font-bold text-foreground">
-                {t("limits_details")}
-              </h2>
-              <p className="text-xs text-muted-foreground mt-0.5">
-                {t("limits_not_enforced_note")}
-              </p>
-            </div>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setLimitsDialogOpen(true)}
-              className="text-xs"
-            >
-              {t("override_limits")}
-            </Button>
-          </div>
-
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4 pt-2">
-            {/* Seats */}
-            <div className="flex flex-col gap-2 rounded-lg border border-border bg-muted/30 p-4">
-              <span className="text-xs font-semibold text-muted-foreground">
-                {t("seats")}
-              </span>
-              <div className="flex items-baseline justify-between">
-                <span className="text-xl font-bold text-foreground">
-                  <DataValue value={tenant.usage?.seats ?? 0} />
-                </span>
-                <span className="text-xs text-muted-foreground">
-                  /{" "}
-                  {tenant.effective_limits?.seats != null ? (
-                    <DataValue value={tenant.effective_limits.seats} />
-                  ) : (
-                    t("unlimited")
-                  )}
-                </span>
-              </div>
-              {tenant.overrides?.seats != null && (
-                <Badge
-                  variant="secondary"
-                  className="w-fit text-[10px] py-0 px-1"
-                >
-                  {t("custom_limit_badge")}
-                </Badge>
-              )}
-            </div>
-
-            {/* Active Items */}
-            <div className="flex flex-col gap-2 rounded-lg border border-border bg-muted/30 p-4">
-              <span className="text-xs font-semibold text-muted-foreground">
-                {t("active_items")}
-              </span>
-              <div className="flex items-baseline justify-between">
-                <span className="text-xl font-bold text-foreground">
-                  <DataValue value={tenant.usage?.active_items ?? 0} />
-                </span>
-                <span className="text-xs text-muted-foreground">
-                  /{" "}
-                  {tenant.effective_limits?.active_items != null ? (
-                    <DataValue value={tenant.effective_limits.active_items} />
-                  ) : (
-                    t("unlimited")
-                  )}
-                </span>
-              </div>
-              {tenant.overrides?.active_items != null && (
-                <Badge
-                  variant="secondary"
-                  className="w-fit text-[10px] py-0 px-1"
-                >
-                  {t("custom_limit_badge")}
-                </Badge>
-              )}
-            </div>
-
-            {/* Expenses Per Month */}
-            <div className="flex flex-col gap-2 rounded-lg border border-border bg-muted/30 p-4">
-              <span className="text-xs font-semibold text-muted-foreground">
-                {t("expenses_per_month")}
-              </span>
-              <div className="flex items-baseline justify-between">
-                <span className="text-xl font-bold text-foreground">
-                  <DataValue value={tenant.usage?.expenses_per_month ?? 0} />
-                </span>
-                <span className="text-xs text-muted-foreground">
-                  /{" "}
-                  {tenant.effective_limits?.expenses_per_month != null ? (
-                    <DataValue
-                      value={tenant.effective_limits.expenses_per_month}
-                    />
-                  ) : (
-                    t("unlimited")
-                  )}
-                </span>
-              </div>
-              {tenant.overrides?.expenses_per_month != null && (
-                <Badge
-                  variant="secondary"
-                  className="w-fit text-[10px] py-0 px-1"
-                >
-                  {t("custom_limit_badge")}
-                </Badge>
-              )}
-            </div>
-
-            {/* Storage Bytes */}
-            <div className="flex flex-col gap-2 rounded-lg border border-border bg-muted/30 p-4">
-              <span className="text-xs font-semibold text-muted-foreground">
-                {t("storage_bytes")}
-              </span>
-              <div className="flex items-baseline justify-between">
-                <span className="text-xl font-bold text-foreground">
-                  <DataValue value={tenant.usage?.storage_bytes ?? 0} />
-                </span>
-                <span className="text-xs text-muted-foreground">
-                  /{" "}
-                  {tenant.effective_limits?.storage_bytes != null ? (
-                    <DataValue value={tenant.effective_limits.storage_bytes} />
-                  ) : (
-                    t("unlimited")
-                  )}
-                </span>
-              </div>
-              {tenant.overrides?.storage_bytes != null && (
-                <Badge
-                  variant="secondary"
-                  className="w-fit text-[10px] py-0 px-1"
-                >
-                  {t("custom_limit_badge")}
-                </Badge>
-              )}
-            </div>
-          </div>
-        </CardContent>
-      </Card>
+      <TenantLimitsSection
+        usage={tenant.usage}
+        effectiveLimits={tenant.effective_limits}
+        overrides={tenant.overrides}
+        onOverrideLimits={() => setLimitsDialogOpen(true)}
+      />
 
       {/* 4. Module Matrix & Toggles */}
-      <Card className="border-border bg-card">
-        <CardContent className="flex flex-col gap-5 p-6">
-          <div>
-            <h2 className="text-base font-bold text-foreground">
-              {t("modules_details")}
-            </h2>
-            <p className="text-xs text-muted-foreground mt-0.5">
-              {t("modules_hint")}
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-3 pt-2">
-            {tenant.modules?.map((mod) => (
-              <div
-                key={mod.key}
-                className="flex flex-col justify-between rounded-lg border border-border bg-muted/30 p-4"
-              >
-                <div className="flex flex-col gap-3">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2.5">
-                      <div className="flex size-9 items-center justify-center rounded-lg bg-card border border-border text-foreground">
-                        {moduleIcon(mod.key)}
-                      </div>
-                      <span className="font-bold text-foreground text-sm">
-                        {locale === "fa" ? mod.name_fa : mod.name_en}
-                      </span>
-                    </div>
-                    <Badge
-                      variant={
-                        mod.state === "enabled"
-                          ? "default"
-                          : mod.state === "available"
-                            ? "secondary"
-                            : "outline"
-                      }
-                      className="text-[11px]"
-                    >
-                      {mod.state === "enabled"
-                        ? t("state_enabled")
-                        : mod.state === "available"
-                          ? t("state_available")
-                          : t("state_not_in_plan")}
-                    </Badge>
-                  </div>
-
-                  <p className="text-xs text-muted-foreground leading-relaxed">
-                    {locale === "fa" ? mod.description_fa : mod.description_en}
-                  </p>
-                </div>
-
-                <div className="pt-4 border-t border-border/50 mt-4">
-                  <Button
-                    variant={
-                      mod.state === "enabled" ? "destructive" : "outline"
-                    }
-                    size="sm"
-                    disabled={mod.state === "not_in_plan"}
-                    onClick={() =>
-                      setToggleModuleTarget({
-                        key: mod.key,
-                        name: locale === "fa" ? mod.name_fa : mod.name_en,
-                        state: mod.state,
-                      })
-                    }
-                    className="w-full text-xs"
-                  >
-                    {mod.state === "enabled"
-                      ? t("disable_module")
-                      : t("enable_module")}
-                  </Button>
-                </div>
-              </div>
-            ))}
-          </div>
-        </CardContent>
-      </Card>
+      <TenantModulesSection
+        modules={tenant.modules}
+        onToggleModule={setToggleModuleTarget}
+      />
 
       {/* 4b. Owners and admins, pending owner invitations */}
       <TenantOwnersSection orgID={orgID} />
