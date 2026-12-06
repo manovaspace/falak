@@ -322,23 +322,6 @@ html[dir="rtl"] .adjust-strip__arrow {
   color: var(--faint);
 }
 
-.section-block {
-  margin-top: 3rem;
-}
-
-.section-heading {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 1rem;
-}
-
-.section-heading h2 {
-  margin: 0;
-  font-size: 1.15rem;
-}
-
-.section-heading button,
 .row-action {
   color: var(--primary);
   background: transparent;
@@ -1313,10 +1296,6 @@ body.dialog-open {
 
   .page-title {
     margin-bottom: 1.5rem;
-  }
-
-  .section-block {
-    margin-top: 2.2rem;
   }
 
   .location-grid {

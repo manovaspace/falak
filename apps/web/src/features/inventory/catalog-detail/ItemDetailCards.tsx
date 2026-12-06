@@ -22,8 +22,8 @@ export function ItemDetailCards({ item, store }: { item: Item; store: Store }) {
 
   return (
     <div className="detail-cards">
-      <section className="section-block">
-        <div className="section-heading">
+      <section className="mt-9 md:mt-12">
+        <div className="flex items-center justify-between mb-4">
           <h3>{t("specifications")}</h3>
         </div>
         <div className="detail-grid">
@@ -77,8 +77,8 @@ export function ItemStockByLocation({ item }: { item: Item }) {
   });
 
   return (
-    <section className="section-block">
-      <div className="section-heading">
+    <section className="mt-9 md:mt-12">
+      <div className="flex items-center justify-between mb-4">
         <h3>{t("stockByLocation")}</h3>
       </div>
       {balances.status === "error" && (

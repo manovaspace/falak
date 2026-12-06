@@ -47,8 +47,8 @@ export function LinkedItems({
     showCount && result.data ? ` (${localizeDigits(String(total))})` : "";
 
   return (
-    <section className="section-block">
-      <div className="section-heading">
+    <section className="mt-9 md:mt-12">
+      <div className="flex items-center justify-between mb-4">
         <h3>
           {heading}
           {count}
