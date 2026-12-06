@@ -4,6 +4,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useMemo } from "react";
 import { ListPageSkeleton } from "../../../../components/loading/Skeletons";
 import ActivityPage from "../../../../features/inventory/ActivityPage";
+import { useInventoryStore } from "../../../../features/inventory/use-inventory-store";
 import {
   ACTIVITY_QUERY_KEYS,
   type ActivityQuery,
@@ -12,12 +13,11 @@ import {
 } from "../../../../lib/activity-filter-url";
 import { useCurrentUser } from "../../../../lib/auth";
 import { transactionHref } from "../../../../lib/operations";
-import { useStore } from "../../../../lib/store";
 
 function ActivityRouteContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { store } = useStore();
+  const { store } = useInventoryStore();
   const paramsString = searchParams.toString();
   // Item ids are checked by the server (the filter chip shows a dash for one
   // that does not resolve), so the URL is parsed as written.

@@ -41,7 +41,7 @@ describe("ops layout data gating", () => {
 
   it("reads the store without a preload gate", () => {
     assert.equal(source.includes("dataEnabled"), false);
-    assert.match(source, /useStore\(\)/);
+    assert.match(source, /useInventoryStore\(\)/);
   });
 
   it("renders the module empty state before permissions and data screens", () => {

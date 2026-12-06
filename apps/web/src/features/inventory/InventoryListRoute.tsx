@@ -9,13 +9,14 @@ import {
   parseInventoryListState,
   serializeInventoryListState,
 } from "../../lib/inventory-list";
-import { useStore } from "../../lib/store";
 import InventoryPage from "./InventoryPage";
+import { useInventoryStore } from "./use-inventory-store";
 
 function InventoryRouteContent({ tab }: { tab: InventoryTab }) {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { store, saveCatalogEntry, setCatalogEntryActive } = useStore();
+  const { store, saveCatalogEntry, setCatalogEntryActive } =
+    useInventoryStore();
   const paramsString = searchParams.toString();
   const list = useMemo(
     () => parseInventoryListState(paramsString),

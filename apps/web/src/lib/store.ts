@@ -1,8 +1,3 @@
-import { useCallback, useMemo } from "react";
-import { useCurrentUser, useModules, usePermissions } from "./auth";
-import { useExpenseActions } from "./data/expenses";
-import { useInventoryActions } from "./data/inventory";
-import { wasteReasons } from "./data/mappers";
 import type { MessageKey } from "./i18n";
 
 export type Role = "developer" | "owner" | "admin" | "supervisor" | "staff";
@@ -240,42 +235,6 @@ export type CatalogKind = CatalogEntry["kind"];
 export interface CatalogActions {
   save: (entry: CatalogEntry, creating: boolean) => Promise<void>;
   setActive: (kind: CatalogKind, id: string, active: boolean) => Promise<void>;
-}
-
-export function useStore() {
-  const account = useCurrentUser();
-  const permissions = usePermissions();
-  const modules = useModules();
-  const actions = useInventoryActions();
-  const expenseActions = useExpenseActions();
-
-  const store = useMemo<Store>(
-    () => ({
-      users: account ? [account] : [],
-      balancesVisible:
-        permissions.has("inventory.balance.read") && modules.has("inventory"),
-      canManageCatalog: permissions.has("inventory.catalog.manage"),
-      reasons: wasteReasons(),
-    }),
-    [account, permissions, modules],
-  );
-
-  const setActualBalance = useCallback(
-    (requestId: string, itemId: string, locationId: string, actual: number) =>
-      actions.adjustBalance(requestId, itemId, locationId, actual),
-    [actions],
-  );
-
-  return {
-    store,
-    addTransaction: actions.recordTransaction,
-    setActualBalance,
-    saveCatalogEntry: actions.saveEntry,
-    setCatalogEntryActive: actions.setActive,
-    createExpense: expenseActions.createExpense,
-    recordPayment: expenseActions.recordPayment,
-    voidPayment: expenseActions.voidPayment,
-  };
 }
 
 export type StockStatus = "ok" | "low" | "out";

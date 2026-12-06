@@ -5,11 +5,11 @@ import { useRouter } from "next/navigation";
 import { use } from "react";
 import { InlineLoadError } from "../../../../../components/InlineLoadError";
 import { TransactionPage } from "../../../../../features/inventory/TransactionPage";
+import { useInventoryStore } from "../../../../../features/inventory/use-inventory-store";
 import { useCurrentUser } from "../../../../../lib/auth";
 import { useTransactionOperatorName } from "../../../../../lib/data/activity-lookups";
 import { useLedgerPage } from "../../../../../lib/data/ledger";
 import { useI18n } from "../../../../../lib/i18n";
-import { useStore } from "../../../../../lib/store";
 
 // A transaction is one batch of rows; the API returns at most 100 per page.
 const TRANSACTION_ROWS_LIMIT = 100;
@@ -21,7 +21,7 @@ export default function TransactionRoute({
 }) {
   const { id } = use(params);
   const router = useRouter();
-  const { store } = useStore();
+  const { store } = useInventoryStore();
   const activeUser = useCurrentUser();
   const { t } = useI18n();
   const ledger = useLedgerPage(
