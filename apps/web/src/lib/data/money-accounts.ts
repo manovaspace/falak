@@ -10,8 +10,8 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
-import type { PartyStatusFilter } from "../../components/finance/party-list-url";
 import { opsApi } from "../api";
+import type { PartyStatusFilter } from "../party-status";
 
 export type { MoneyAccountKind };
 

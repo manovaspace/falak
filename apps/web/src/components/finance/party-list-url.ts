@@ -1,6 +1,9 @@
-/** Status filter of the finance account and provider lists. "all" keeps inactive rows findable. */
-export const PARTY_STATUS_FILTERS = ["all", "active", "inactive"] as const;
-export type PartyStatusFilter = (typeof PARTY_STATUS_FILTERS)[number];
+import type { PartyStatusFilter } from "../../lib/party-status";
+
+export {
+  PARTY_STATUS_FILTERS,
+  type PartyStatusFilter,
+} from "../../lib/party-status";
 
 /** URL-backed list state shared by the accounts and providers pages. */
 export type PartyListUrlState = {
