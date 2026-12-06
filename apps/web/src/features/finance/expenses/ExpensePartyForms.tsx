@@ -1,41 +1,63 @@
 "use client";
 
-import { Button, Field, Input } from "@manovaspace/ui";
-import { type FormEvent, useEffect, useState } from "react";
+import { Button, Input } from "@manovaspace/ui";
+import { useEffect } from "react";
+import type { Control, FieldPath, FieldValues } from "react-hook-form";
+import { useWatch } from "react-hook-form";
+import { FormControlField, FormRootError } from "../../../components/forms";
 import { useI18n } from "../../../lib/i18n";
+import { useZodForm } from "../../../shared/forms";
+import {
+  financeAccountDefaults,
+  financeAccountFormSchema,
+  providerFormDefaults,
+  providerFormSchema,
+  toFinanceAccountInput,
+  toProviderInput,
+} from "../model/expense-party-forms";
 import type { FinanceAccountInput } from "../model/finance-accounts";
 import type { ProviderInput } from "../model/providers";
 
-function PartyTextField({
+function PartyTextField<TValues extends FieldValues>({
+  control,
+  name,
   id,
   label,
-  value,
-  onChange,
   required,
   ltr,
   inputMode,
 }: {
+  control: Control<TValues>;
+  name: FieldPath<TValues>;
   id: string;
   label: string;
-  value: string;
-  onChange: (value: string) => void;
   required?: boolean;
   ltr?: boolean;
   inputMode?: "text" | "numeric" | "tel";
 }) {
   return (
-    <Field label={label} htmlFor={id} required={required}>
-      <Input
-        id={id}
-        type="text"
-        size="touch"
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-        required={required}
-        dir={ltr ? "ltr" : undefined}
-        inputMode={inputMode}
-      />
-    </Field>
+    <FormControlField
+      control={control}
+      name={name}
+      label={label}
+      htmlFor={id}
+      required={required}
+    >
+      {(field) => (
+        <Input
+          id={id}
+          type="text"
+          size="touch"
+          ref={field.ref}
+          value={field.value ?? ""}
+          onChange={field.onChange}
+          onBlur={field.onBlur}
+          required={required}
+          dir={ltr ? "ltr" : undefined}
+          inputMode={inputMode}
+        />
+      )}
+    </FormControlField>
   );
 }
 
@@ -97,53 +119,60 @@ export function FinanceAccountForm({
   onCanSaveChange,
 }: PartyFormProps<FinanceAccountInput>) {
   const { t } = useI18n();
-  const [holderName, setHolderName] = useState(initial?.holderName ?? "");
-  const [bankName, setBankName] = useState(initial?.bankName ?? "");
-  const [accountRef, setAccountRef] = useState(initial?.accountRef ?? "");
-  const [failed, setFailed] = useState(false);
-  const canSave = Boolean(holderName.trim() && bankName.trim());
+  const { form, submit } = useZodForm(financeAccountFormSchema, {
+    defaultValues: financeAccountDefaults(initial),
+    reValidateMode: "onSubmit",
+  });
+  const values = useWatch({ control: form.control }) as FinanceAccountInput;
+  const canSave = financeAccountFormSchema.safeParse(values).success;
   useEffect(() => onCanSaveChange?.(canSave), [canSave, onCanSaveChange]);
 
-  const submit = async (event: FormEvent) => {
-    event.preventDefault();
-    if (!canSave || pending) return;
-    setFailed(false);
+  const save = submit(async (fields) => {
+    form.clearErrors("root");
     try {
-      await onSubmit({ holderName, bankName, accountRef });
+      await onSubmit(toFinanceAccountInput(fields));
     } catch {
-      setFailed(true);
+      form.setError("root", { type: "server", message: "partySaveFailed" });
     }
-  };
+  });
 
   return (
-    <form id={formId} onSubmit={submit} className="flex flex-col gap-3">
+    <form
+      id={formId}
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (!canSave || pending) return;
+        void save(event);
+      }}
+      noValidate
+      className="flex flex-col gap-3"
+    >
       <PartyTextField
+        control={form.control}
+        name="holderName"
         id={`${idPrefix}-holder`}
         label={t("holderName")}
-        value={holderName}
-        onChange={setHolderName}
         required
       />
       <PartyTextField
+        control={form.control}
+        name="bankName"
         id={`${idPrefix}-bank`}
         label={t("bankName")}
-        value={bankName}
-        onChange={setBankName}
         required
       />
       <PartyTextField
+        control={form.control}
+        name="accountRef"
         id={`${idPrefix}-ref`}
         label={t("accountRefOptional")}
-        value={accountRef}
-        onChange={setAccountRef}
         ltr
         inputMode="numeric"
       />
-      {failed && (
-        <p role="alert" className="text-xs text-destructive">
-          {t("partySaveFailed")}
-        </p>
-      )}
+      <FormRootError
+        control={form.control}
+        className="text-xs text-destructive"
+      />
     </form>
   );
 }
@@ -158,52 +187,59 @@ export function ProviderForm({
   onCanSaveChange,
 }: PartyFormProps<ProviderInput>) {
   const { t } = useI18n();
-  const [name, setName] = useState(initial?.name ?? "");
-  const [description, setDescription] = useState(initial?.description ?? "");
-  const [phone, setPhone] = useState(initial?.phone ?? "");
-  const [failed, setFailed] = useState(false);
-  const canSave = Boolean(name.trim());
+  const { form, submit } = useZodForm(providerFormSchema, {
+    defaultValues: providerFormDefaults(initial),
+    reValidateMode: "onSubmit",
+  });
+  const values = useWatch({ control: form.control }) as ProviderInput;
+  const canSave = providerFormSchema.safeParse(values).success;
   useEffect(() => onCanSaveChange?.(canSave), [canSave, onCanSaveChange]);
 
-  const submit = async (event: FormEvent) => {
-    event.preventDefault();
-    if (!canSave || pending) return;
-    setFailed(false);
+  const save = submit(async (fields) => {
+    form.clearErrors("root");
     try {
-      await onSubmit({ name, description, phone });
+      await onSubmit(toProviderInput(fields));
     } catch {
-      setFailed(true);
+      form.setError("root", { type: "server", message: "partySaveFailed" });
     }
-  };
+  });
 
   return (
-    <form id={formId} onSubmit={submit} className="flex flex-col gap-3">
+    <form
+      id={formId}
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (!canSave || pending) return;
+        void save(event);
+      }}
+      noValidate
+      className="flex flex-col gap-3"
+    >
       <PartyTextField
+        control={form.control}
+        name="name"
         id={`${idPrefix}-name`}
         label={t("providerName")}
-        value={name}
-        onChange={setName}
         required
       />
       <PartyTextField
+        control={form.control}
+        name="description"
         id={`${idPrefix}-description`}
         label={t("providerDescription")}
-        value={description}
-        onChange={setDescription}
       />
       <PartyTextField
+        control={form.control}
+        name="phone"
         id={`${idPrefix}-phone`}
         label={t("providerPhone")}
-        value={phone}
-        onChange={setPhone}
         ltr
         inputMode="tel"
       />
-      {failed && (
-        <p role="alert" className="text-xs text-destructive">
-          {t("partySaveFailed")}
-        </p>
-      )}
+      <FormRootError
+        control={form.control}
+        className="text-xs text-destructive"
+      />
     </form>
   );
 }
