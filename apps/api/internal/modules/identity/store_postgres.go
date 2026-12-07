@@ -239,7 +239,7 @@ func (s *PostgresAccessStore) ReplaceAssignment(ctx context.Context, input Repla
 
 	if !input.CanManageAdmins {
 		var targetIsAdmin bool
-		if err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM identity.role_assignments WHERE subject=$1 AND org_id=$2 AND role_key IN ('admin', 'developer'))`, input.Subject, org).Scan(&targetIsAdmin); err != nil {
+		if err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM identity.role_assignments WHERE subject=$1 AND org_id=$2 AND role_key IN ('owner', 'admin', 'developer'))`, input.Subject, org).Scan(&targetIsAdmin); err != nil {
 			return err
 		}
 		if targetIsAdmin {
@@ -269,14 +269,14 @@ func (s *PostgresAccessStore) ReplaceAssignment(ctx context.Context, input Repla
 	}
 	keepsAdmin := false
 	for _, role := range input.Roles {
-		if role == "admin" || role == "developer" {
+		if role == "owner" || role == "admin" || role == "developer" {
 			keepsAdmin = true
 			break
 		}
 	}
 	if !keepsAdmin {
 		var admins int
-		if err = tx.QueryRowContext(ctx, `SELECT COUNT(DISTINCT subject) FROM identity.role_assignments WHERE org_id=$1 AND role_key IN ('admin', 'developer')`, org).Scan(&admins); err != nil {
+		if err = tx.QueryRowContext(ctx, `SELECT COUNT(DISTINCT subject) FROM identity.role_assignments WHERE org_id=$1 AND role_key IN ('owner', 'admin', 'developer')`, org).Scan(&admins); err != nil {
 			return err
 		}
 		if admins == 0 {

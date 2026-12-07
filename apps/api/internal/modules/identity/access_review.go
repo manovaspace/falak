@@ -402,16 +402,17 @@ func (r Repository) parseReviewScopeAndCaller(c fiber.Ctx) (reviewScopeFilter, b
 	}
 
 	if !allSites {
+		fixable := FixableByRoles(c, PermIAMReviewRead)
 		switch filter.scopeType {
 		case string(ScopeOrg):
-			return reviewScopeFilter{}, false, nil, forbiddenFixable("insufficient permission to review organization-wide access", []string{"owner", "admin"})
+			return reviewScopeFilter{}, false, nil, forbiddenFixable("insufficient permission to review organization-wide access", fixable)
 		case string(ScopeSite):
 			if !allowedSiteSet[filter.scopeID] {
-				return reviewScopeFilter{}, false, nil, forbiddenFixable("insufficient permission to review access for this site", []string{"owner", "admin"})
+				return reviewScopeFilter{}, false, nil, forbiddenFixable("insufficient permission to review access for this site", fixable)
 			}
 		case string(ScopeLocation):
 			if filter.parentSiteID == uuid.Nil || !allowedSiteSet[filter.parentSiteID.String()] {
-				return reviewScopeFilter{}, false, nil, forbiddenFixable("insufficient permission to review access for this location", []string{"owner", "admin"})
+				return reviewScopeFilter{}, false, nil, forbiddenFixable("insufficient permission to review access for this location", fixable)
 			}
 		}
 	}
@@ -657,9 +658,18 @@ func forbiddenFixable(message string, fixableBy []string) error {
 }
 
 func escalationFixable(roles []RoleDefinition, roleKey string) error {
-	fixable := []string{"owner", "admin"}
+	perm := PermIAMAssignmentsManage
 	if privilegedRole(roles, roleKey) {
-		fixable = []string{"owner"}
+		perm = PermUsersAdminsManage
+	}
+	catalog, _ := NewCatalog()
+	fixable := FixableByRolesForPermission(roles, catalog, perm)
+	if len(fixable) == 0 {
+		if perm == PermUsersAdminsManage {
+			fixable = []string{string(RoleOwner)}
+		} else {
+			fixable = []string{string(RoleOwner), string(RoleAdmin)}
+		}
 	}
 	return &middleware.Failure{
 		Status:  fiber.StatusForbidden,

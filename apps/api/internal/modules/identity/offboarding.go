@@ -501,7 +501,7 @@ func (r Repository) validateHandoverItems(
 		}
 		if !HasPermissionOn(c, PermIAMMembersSuspend, callerScopes...) ||
 			!HasPermissionOn(c, PermIAMAssignmentsManage, callerScopes...) {
-			return nil, forbiddenFixable("insufficient permission to hand over offboarding item on this scope", []string{"owner", "admin"})
+			return nil, forbiddenFixable("insufficient permission to hand over offboarding item on this scope", FixableByRoles(c, PermIAMMembersSuspend))
 		}
 		if err := r.requireTargetCanReceiveItem(c.Context(), orgID, toSubject, kind, siteID); err != nil {
 			return nil, err

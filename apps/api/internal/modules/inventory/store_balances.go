@@ -76,9 +76,11 @@ func (s *PostgresStore) GetDashboardSummary(ctx context.Context, recentLimit int
 		summary.SeverityVisible = true
 	}
 	recent, err := s.GetRecentMovements(ctx, recentLimit, MovementFilters{
-		OperatorID:        scope.OperatorID,
-		RestrictLocations: scope.RestrictLocations,
-		AllowedLocations:  scope.AllowedLocations,
+		OperatorID: scope.OperatorID,
+		Visibility: MovementVisibility{
+			Restrict:    scope.RestrictLocations,
+			ReadAllLocs: scope.AllowedLocations,
+		},
 	})
 	if err != nil {
 		return DashboardSummary{}, err
