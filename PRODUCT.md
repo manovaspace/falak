@@ -17,7 +17,16 @@ A third, internal audience uses the **staff console**: Manova staff who provisio
 
 ## Product Purpose
 
-Falak (فلک) is Manova's multi-tenant operations SaaS: one workspace for a business, with subscribable modules inside it. Today the modules are inventory (انبار), finance (مالی) and People (پرسنل: payroll and KPI); more will follow (HR, logistics, processes, tasks). Success: a tenant runs its daily operations in Falak without spreadsheets, staff entry is fast enough to happen in the moment, and a business can grow by turning on modules within its plan.
+Falak (فلک) is Manova's multi-tenant operations SaaS: one workspace for a business, with subscribable modules inside it. Falak has six modules today:
+
+- **Inventory** (انبار): Stock, receiving, transfers and counts.
+- **Finance** (مالی): Expenses, payments and expense categories.
+- **People** (پرسنل): Payroll, KPIs and staff records.
+- **Sales** (فروش): Day close, sales channels and payment methods.
+- **Assets** (اموال و تجهیزات): Asset classes, tagged assets, moves, status and history.
+- **Imports** (درون‌ریزی): Import batches, line review and posting.
+
+More modules will follow (HR, logistics, processes, tasks). Success: a tenant runs its daily operations in Falak without spreadsheets, staff entry is fast enough to happen in the moment, and a business can grow by turning on modules within its plan.
 
 ## Positioning
 
@@ -34,7 +43,7 @@ One calm workspace for the business, with modules as tools inside it, added as t
 
 ## Capabilities and Constraints
 
-- Web app: Next.js 16 App Router, `@manovaspace/ui` and `@manovaspace/tokens` `^1` only; tenant palette applied as token variables.
+- Web app: Next.js 16 App Router. It uses the current published major of `@manovaspace/ui` and `@manovaspace/tokens`. The version ranges are in `apps/web/package.json`; on 2026-12-07 they are `@manovaspace/tokens` `^2.0.0` and `@manovaspace/ui` `^1.21.0`. Tenant palette applied as token variables.
 - UI rules (device priority, layout, lists, sheets, states, copy, tokens, verification): [docs/ui/rules.md](docs/ui/rules.md). Owner decisions: [docs/ui/decisions.md](docs/ui/decisions.md).
 - Inventory and finance are bounded modules (ADR-052); optional fields are tenant configuration (ADR-053).
 - Errors are distinct: `module_not_enabled`, `module_not_in_plan`, `plan_limit_reached`, `forbidden`, `org_not_provisioned`.

@@ -8,7 +8,9 @@ later, and an operator drives them today through `cmd/entitlements`.
 
 - `entitlements.org_modules` holds one row per `(org_id, module)`. Its primary
   key is `(org_id, module)`, `org_id` is required, and every query filters by
-  it. `module` is `inventory`, `finance` or `people`; expenses are the first
+  it. `module` is one of six keys: `inventory`, `finance`, `people`, `sales`,
+  `assets` or `imports`. The list is `knownModules` in
+  `internal/modules/entitlements/entitlements.go`. Expenses are the first
   finance feature.
 - `entitlements.plans` is the global plan catalog (ADR-061). A plan lists the
   modules it allows and the limits on the billable meters (`limit_seats`,
@@ -24,10 +26,13 @@ later, and an operator drives them today through `cmd/entitlements`.
   suspended; `active` or `trial` past `ends_at` is `expired`; `trial` is `trial`;
   otherwise `active`. An organization without a row is `active`. `suspended` and
   `expired` refuse writes (any method other than GET, HEAD or OPTIONS) on the
-  inventory, expenses and people routes with 403 `subscription_suspended` or
-  `subscription_expired`, and keep reads. Identity, members, roles, branding,
-  launcher, plan and staff routes are not gated. `GET /api/v1/plan` and the
-  session `plan` object carry the state as `state`.
+  module route prefixes listed in [Module guard and write gate](#module-guard-and-write-gate).
+  The answer is 403 `subscription_suspended` or `subscription_expired`. Reads
+  stay allowed. Parties, discrepancies and structure (sites) routes are not gated. The owner
+  decided this on 2026-12-07: a suspended or expired tenant may still edit them.
+  Notifications, identity, members, roles, branding, launcher, plan, staff and
+  item logo routes are not gated either. `GET /api/v1/plan` and the session
+  `plan` object carry the state as `state`.
 - `entitlements.module_requests` holds one row per upgrade request: the requester,
   note, status (`open`, `approved`, `declined` or `cancelled`), resolver and
   resolution note. A partial unique index allows one `open` row per
@@ -48,14 +53,40 @@ later, and an operator drives them today through `cmd/entitlements`.
 - Provisioning gives every new organization the plan named by `DEFAULT_PLAN`
   (default `pilot`) and enables only the `DEFAULT_MODULES` that plan allows. See
   [`provisioning.md`](provisioning.md).
-- `RequireModule(module)` is registered on the inventory, expenses and people route
-  prefixes before the permission middleware. A disabled module answers
+- `RequireModule(module)` is registered on the route prefixes of each module
+  before the permission middleware. A disabled module answers
   `403 {"error":"module_not_enabled","module":"…"}`, distinct from
   `insufficient permission`.
 - `/auth/session` lists the enabled module names in `modules` so the web app can
   hide menus, and the subscribed plan in `plan` (`{key, name_fa, name_en}`, or
   `null` without a subscription). Identity receives a `ModuleLister` and a
   `PlanLister` from route wiring instead of importing this module.
+
+## Module guard and write gate
+
+Each module's route prefixes run two middlewares, in this order. First,
+`RequireModule` answers `403 module_not_enabled` when the module is off. Second,
+`RequireWritableSubscription` answers 403 on writes when the subscription is
+`suspended` or `expired`. Both are in `internal/modules/entitlements/middleware.go`.
+The wiring is in `internal/httpapi/routes.go`.
+
+| Module | Route prefixes | Wiring in `internal/httpapi/routes.go` |
+| --- | --- | --- |
+| `inventory` | `/api/v1/categories`, `locations`, `items`, `item-location-settings`, `balances`, `movements`, `dashboard-summary`, `reasons`, `inventory` (`inventoryRoutePrefixes`, line 1396) | `RegisterInventory`, line 396 |
+| `finance` | `/api/v1/expense-categories`, `expenses`, `entries`, `payments`, `transfers`, `accounts`, `money-accounts`, `cheques`, `cheque-books`, `guarantees`, `finance` (fiscal periods are under `/api/v1/finance/periods`), `current-accounts`, `providers`, `reference-units`, `rate-quotes`, and the deprecated `bank-accounts` and `receivers` (`expensesRoutePrefixes`, line 1409) | `RegisterExpenses`, line 409 |
+| `finance` (reports) | `/api/v1/reports` (`reportsRoutePrefixes`, line 1173) | `RegisterReports`, line 1180 |
+| `people` | `/api/v1/people` (`peopleRoutePrefixes`, line 788) | `RegisterPeople`, line 585 |
+| `sales` | `/api/v1/sales` (`salesRoutePrefixes`, line 791) | `RegisterSales`, line 797 |
+| `assets` | `/api/v1/assets` (`assetsRoutePrefixes`, line 851) | `RegisterAssets`, line 856 |
+| `imports` | `/api/v1/imports` (`importsRoutePrefixes`, line 878) | `RegisterImports`, line 883 |
+
+These routes have no module guard and no write gate:
+
+- Parties (`RegisterParties`), discrepancies (`RegisterDiscrepancies`) and
+  structure (`RegisterStructure`, sites). Owner decision, 2026-12-07: a
+  suspended or expired tenant may still edit these routes.
+- Notifications (`RegisterNotifications`), identity, branding, tenant entry,
+  item logos, the launcher, the plan and the staff routes.
 
 ## Module launcher
 
@@ -76,6 +107,9 @@ order. The web maps `icon` to its icon set.
 | `inventory` | انبار / Inventory | موجودی، ورود و خروج، انتقال و شمارش / Stock, receiving, transfers and counts | `box` |
 | `finance` | مالی / Finance | خریدها، پرداخت‌ها و دسته‌های هزینه / Expenses, payments and expense categories | `receipt` |
 | `people` | پرسنل / People | حقوق، ارزیابی و پرونده کارکنان / Payroll, KPIs and staff records | `people` |
+| `sales` | فروش / Sales | بستن روز، کانال‌های فروش و روش‌های پرداخت / Day close, sales channels and payment methods | `store` |
+| `assets` | اموال و تجهیزات / Assets | گروه‌ها، اموال، جابه‌جایی، وضعیت و تاریخچه / Asset classes, tagged assets, moves, status and history | `box` |
+| `imports` | درون‌ریزی / Imports | دسته‌های درون‌ریزی، بازبینی ردیف‌ها و ثبت نهایی / Import batches, line review and posting | `box` |
 
 Each entry's `state`:
 
@@ -129,9 +163,8 @@ key as target id. `falak.module.requested` carries `org_id`, `module`,
 `requested_by` and `note`; `falak.module.request_resolved` carries `org_id`,
 `module`, `status`, `resolved_by` and `resolution_note`.
 
-`ListModuleRequests` and `ResolveModuleRequest` are store methods only, with no
-HTTP route or operator command yet; the staff console (#182) will call them.
-`ListModuleRequests` reads every organization through the
+The staff API calls `ListModuleRequests` and `ResolveModuleRequest`; see
+[Staff routes](#staff-routes). `ListModuleRequests` reads every organization through the
 `entitlements.list_module_requests()` reader and is for staff tooling only.
 `ResolveModuleRequest` sets `approved` or `declined`, with the resolver and
 resolution note.
@@ -142,7 +175,7 @@ resolution note.
 cd apps/api
 go run ./cmd/entitlements enable  --org <uuid> --module inventory
 go run ./cmd/entitlements disable --org <uuid> --module finance
-go run ./cmd/entitlements list    [--org <uuid>] [--module inventory|finance]
+go run ./cmd/entitlements list    [--org <uuid>] [--module inventory|finance|people|sales|assets|imports]
 
 go run ./cmd/entitlements plan list
 go run ./cmd/entitlements plan set --key lite --name-fa سبک --name-en Lite \
@@ -203,3 +236,79 @@ or an audit row.
 A slug change in Orbit Auth updates the local slug. It does not register the new
 host. The tenant read then reports `not_registered` for the new host. Use the retry
 route to register it.
+
+## Staff routes
+
+Falak mounts the staff API at `/api/v1/staff`. Every route requires a staff
+identity (`StaffAuth` in `internal/modules/staff/middleware.go`). The handler in
+`internal/modules/staff/handler.go` registers the routes. Each write in this
+section needs a `reason` of at least 3 characters. The write records an audit
+row with the staff actor. [Staff tenant domain](#staff-tenant-domain) covers the domain route.
+
+### Module requests
+
+`GET /api/v1/staff/requests` lists the upgrade requests of every organization.
+The optional `status` query matches case-insensitively, for example `open`. Other
+values match no request. The answer is `200` with `{"items": [...], "total": n}`.
+Each item has `id`, `org_id`, `org_name`, `org_slug`, `module`, `requested_by`,
+`note`, `status`, `resolved_by`, `resolution_note`, `created_at` and `resolved_at`.
+The API omits `resolved_by`, `resolution_note` and `resolved_at` when they have no
+value. The list sorts items by organization and creation time.
+
+`POST /api/v1/staff/requests/{id}/resolve` resolves an open request. The body is:
+
+```json
+{"status": "approved", "resolution_note": "…", "reason": "…"}
+```
+
+`status` is `approved` or `declined`. `resolution_note` is optional. When it is
+empty, the API stores `reason` as the note. The answer is `200` with the resolved item.
+The resolution does not change the plan or any module switch. The store writes the
+`module.request_resolved` audit row and the `falak.module.request_resolved` event
+in one transaction (see the event table under Module launcher, above).
+
+| Status | Code | When |
+| --- | --- | --- |
+| 400 | `invalid_id` | `id` is not a UUID. |
+| 400 | `invalid_body` | The body does not parse. |
+| 400 | `invalid_status` | `status` is not `approved` or `declined`. |
+| 400 | `reason_required` | `reason` is shorter than 3 characters. |
+| 404 | `request_not_found` | No request has that `id`. |
+| 409 | `request_already_resolved` | The request is not open. |
+
+### Limit overrides
+
+`PUT /api/v1/staff/tenants/{id}/limits` sets the limit overrides of one
+organization. The body is:
+
+```json
+{"limits": {"seats": 10, "active_items": null, "expenses_per_month": null, "storage_bytes": null}, "reason": "…"}
+```
+
+Each meter is a whole number or `null`. A negative number answers `400 invalid_limits`.
+A `null` meter has no override, so the plan limit applies. The body replaces all
+overrides, so send all four meters each time. When all four are `null`, the store
+deletes the override row. The answer is `200` with the tenant read, which shows the
+override in `overrides` and the result in `effective_limits`. The write records
+the audit action `limits.overridden` with the before and after values
+(`internal/modules/entitlements/limits_store.go`).
+
+For each meter, the effective limit is the first of these that applies:
+
+1. The override, when the override is not `null`.
+2. The plan limit, when the plan sets one.
+3. None. The meter is unlimited.
+
+An organization without a subscription has no plan. Every meter is unlimited, and
+its overrides do not apply (`planLimits` and `AdmitTx` in
+`internal/modules/entitlements/limits.go`).
+
+Writes check the effective limit. `AdmitTx` and `Admit` in
+`internal/modules/entitlements/limits.go` refuse a write that takes a meter above
+its limit. The meters are `seats` (members and invitations), `active_items`
+(inventory), `expenses_per_month` and `storage_bytes` (expenses). The refusal is
+`403 plan_limit_reached`, with the body `{"error":"plan_limit_reached","meter":"…","limit":N,"used":M}`
+(`ResponseBody` in `internal/platform/planlimits/planlimits.go`). The check reads
+the override at write time, so a new override applies to the next write. A limit
+set below the current usage keeps the existing rows. The next write that adds to
+that meter gets 403 `plan_limit_reached`.
