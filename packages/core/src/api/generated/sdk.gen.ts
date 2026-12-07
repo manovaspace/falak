@@ -3792,7 +3792,7 @@ export const exportProfitAndLossReportCsv = <ThrowOnError extends boolean = fals
 });
 
 /**
- * Cash balance per money account as of an optional timestamp
+ * Cash balance per money account as of an optional timestamp, in the account currency only
  */
 export const getCashReport = <ThrowOnError extends boolean = false>(options?: Options<GetCashReportData, ThrowOnError>): RequestResult<GetCashReportResponses, GetCashReportErrors, ThrowOnError> => (options?.client ?? client).get<GetCashReportResponses, GetCashReportErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],

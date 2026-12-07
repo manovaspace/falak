@@ -390,6 +390,20 @@ func newReportsHarness(t *testing.T, seedFryto bool) reportsTestHarness {
 	}, "setup"); err != nil {
 		t.Fatalf("CreateRoleDefinition(site_reporter): %v", err)
 	}
+	if err := access.CreateRoleDefinition(orgCtx, identity.RoleDefinition{
+		Key:         "reports_only",
+		Name:        "Reports Only",
+		Permissions: []authorization.Permission{identity.PermReportsRead},
+	}, "setup"); err != nil {
+		t.Fatalf("CreateRoleDefinition(reports_only): %v", err)
+	}
+	if err := access.CreateRoleDefinition(orgCtx, identity.RoleDefinition{
+		Key:         "sites_only",
+		Name:        "Sites Only",
+		Permissions: []authorization.Permission{identity.PermStructureSitesRead},
+	}, "setup"); err != nil {
+		t.Fatalf("CreateRoleDefinition(sites_only): %v", err)
+	}
 
 	assign := func(targetCtx context.Context, subject, role string, scopeType identity.ScopeType, scopeID string) {
 		if err := access.TouchSubject(targetCtx, subject); err != nil {
@@ -414,6 +428,8 @@ func newReportsHarness(t *testing.T, seedFryto bool) reportsTestHarness {
 	assign(orgCtx, "accountant-1", string(identity.RoleAccountant), identity.ScopeOrg, "")
 	assign(orgCtx, "mgr-qaren", "site_reporter", identity.ScopeSite, qarenID.String())
 	assign(orgCtx, "mgr-salman", "site_reporter", identity.ScopeSite, salmanID.String())
+	assign(orgCtx, "reports-only", "reports_only", identity.ScopeOrg, "")
+	assign(orgCtx, "sites-only", "sites_only", identity.ScopeOrg, "")
 	assign(otherCtx, "other-admin", string(identity.RoleAdmin), identity.ScopeOrg, "")
 
 	tokens := map[string]string{}
@@ -425,6 +441,8 @@ func newReportsHarness(t *testing.T, seedFryto bool) reportsTestHarness {
 		{"accountant-1", orgID},
 		{"mgr-qaren", orgID},
 		{"mgr-salman", orgID},
+		{"reports-only", orgID},
+		{"sites-only", orgID},
 		{"other-admin", otherOrgID},
 	} {
 		tok, signErr := orbittoken.SignAccessTokenWithOrg(key, "reports-test-key", item.subj, item.orgID.String(), time.Now().Add(5*time.Minute))
@@ -774,6 +792,66 @@ func TestReportsSiteManagerScopeAndPayrollMasking(t *testing.T) {
 	adminPL := decodeReport[reports.ProfitAndLossReport](t, h.req(t, http.MethodGet, "/api/v1/reports/profit-and-loss?unit=TOMAN", "admin-1", nil))
 	if adminPL.Staff.PayrollMasked || len(adminPL.Staff.ByPerson) != 2 {
 		t.Fatalf("admin should see 2 unmasked person rows: %+v", adminPL.Staff)
+	}
+}
+
+func TestReportsReadReachesReferenceUnitsOnly(t *testing.T) {
+	h := newReportsHarness(t, true)
+
+	// reports.read alone reads reference units, org-wide and site-scoped.
+	for _, subj := range []string{"reports-only", "mgr-qaren"} {
+		resp := h.req(t, http.MethodGet, "/api/v1/reference-units", subj, nil)
+		raw, err := io.ReadAll(resp.Body)
+		_ = resp.Body.Close()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if resp.StatusCode != http.StatusOK || !strings.Contains(string(raw), "GOLD_18K_GRAM") {
+			t.Fatalf("%s GET /reference-units status=%d body=%s, want 200 with units", subj, resp.StatusCode, raw)
+		}
+	}
+
+	// A caller without reports.read, finance.entries.read or .own is refused.
+	resp := h.req(t, http.MethodGet, "/api/v1/reference-units", "sites-only", nil)
+	_ = resp.Body.Close()
+	if resp.StatusCode != http.StatusForbidden {
+		t.Fatalf("sites-only GET /reference-units status=%d, want 403", resp.StatusCode)
+	}
+
+	// The widening covers reference-units only: rate-quotes still needs finance entries read.
+	resp = h.req(t, http.MethodGet, "/api/v1/rate-quotes?unit=USD", "reports-only", nil)
+	_ = resp.Body.Close()
+	if resp.StatusCode != http.StatusForbidden {
+		t.Fatalf("reports-only GET /rate-quotes status=%d, want 403", resp.StatusCode)
+	}
+}
+
+func TestReportsCashIsCurrencyOnly(t *testing.T) {
+	h := newReportsHarness(t, true)
+
+	// Default and the account currency stay unchanged.
+	base := decodeReport[reports.CashReport](t, h.req(t, http.MethodGet, "/api/v1/reports/cash", "admin-1", nil))
+	if base.TotalBalanceMinor != "-860500000" {
+		t.Fatalf("default cash total = %s, want -860500000", base.TotalBalanceMinor)
+	}
+	for _, unit := range []string{"IRR", "toman"} {
+		got := decodeReport[reports.CashReport](t, h.req(t, http.MethodGet, "/api/v1/reports/cash?unit="+unit, "admin-1", nil))
+		if got.TotalBalanceMinor != base.TotalBalanceMinor {
+			t.Fatalf("cash unit=%s total = %s, want %s", unit, got.TotalBalanceMinor, base.TotalBalanceMinor)
+		}
+	}
+
+	// A reference unit is refused on both the JSON and CSV routes.
+	for _, path := range []string{"/api/v1/reports/cash?unit=USD", "/api/v1/reports/cash?unit=usd", "/api/v1/reports/cash.csv?unit=GOLD_18K_GRAM"} {
+		resp := h.req(t, http.MethodGet, path, "admin-1", nil)
+		raw, err := io.ReadAll(resp.Body)
+		_ = resp.Body.Close()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if resp.StatusCode != http.StatusBadRequest || !strings.Contains(string(raw), "unit_not_supported") {
+			t.Fatalf("%s status=%d body=%s, want 400 unit_not_supported", path, resp.StatusCode, raw)
+		}
 	}
 }
 

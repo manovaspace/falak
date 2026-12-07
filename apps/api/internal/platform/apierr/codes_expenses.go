@@ -90,6 +90,7 @@ const (
 	ProviderNameTaken                     Code = "provider_name_taken"
 	ProviderUnavailable                   Code = "provider_unavailable"
 	ValuationUnitNotFound                 Code = "valuation_unit_not_found"
+	UnitNotSupported                      Code = "unit_not_supported"
 	ValuationRateInvalid                  Code = "valuation_rate_invalid"
 	ChequeNotFound                        Code = "cheque_not_found"
 	ChequeDuplicateSayadID                Code = "cheque_duplicate_sayad_id"
@@ -203,6 +204,7 @@ var expensesCodes = []Code{
 	ProviderNameTaken,
 	ProviderUnavailable,
 	ValuationUnitNotFound,
+	UnitNotSupported,
 	ValuationRateInvalid,
 	ChequeNotFound,
 	ChequeDuplicateSayadID,

@@ -18,13 +18,15 @@ All routes live under `/api/v1/reports/*`, require the `finance` module entitlem
 | --- | --- | --- | --- |
 | `GET` | `/api/v1/reports/profit-and-loss` | `from`, `to`, `site`, `unit`, `format` | Fixed P&L by nature, food/labor cost %, outside-profit cash flows, valuation warnings, and optional `sales_summary` |
 | `GET` | `/api/v1/reports/profit-and-loss.csv` | `from`, `to`, `site`, `unit` | CSV export of the P&L report |
-| `GET` | `/api/v1/reports/cash` | `at`, `site`, `format` | Derived cash balance per money account at `at` (or current), in IRR minor units |
-| `GET` | `/api/v1/reports/cash.csv` | `at`, `site` | CSV export of cash balances |
+| `GET` | `/api/v1/reports/cash` | `at`, `site`, `unit`, `format` | Derived cash balance per money account at `at` (or current), in the account currency only (IRR minor units) |
+| `GET` | `/api/v1/reports/cash.csv` | `at`, `site`, `unit` | CSV export of cash balances (same currency-only rule) |
 | `GET` | `/api/v1/reports/totals` | `group_by`, `from`, `to`, `site`, `unit`, `format` | Grouped totals by `site`, `category`, `recorder`, or `nature` |
 | `GET` | `/api/v1/reports/totals.csv` | `group_by`, `from`, `to`, `site`, `unit` | CSV export of grouped totals |
 
 - Date filters (`from`, `to`, `at`) accept `YYYY-MM-DD` (interpreted in `Asia/Tehran`, with `to` treated as end-of-day exclusive on period queries and `at` treated as end-of-day inclusive on cash queries) or RFC 3339 instants.
-- `unit` defaults to `TOMAN` (exact `IRR / 10`), accepts `IRR` (minor units), or any reference unit configured for the organization (e.g. `USD`, `GOLD_18K_GRAM`). Reference-unit reports sum stored `equivalent_amount` snapshots directly without recomputing from current rates, and count entries with stale or missing snapshots in `valuation_warnings`.
+- On profit-and-loss and totals, `unit` defaults to `TOMAN` (exact `IRR / 10`), accepts `IRR` (minor units), or any reference unit configured for the organization (e.g. `USD`, `GOLD_18K_GRAM`). Reference-unit reports sum stored `equivalent_amount` snapshots directly without recomputing from current rates, and count entries with stale or missing snapshots in `valuation_warnings`.
+- The cash report is currency-only. `unit` may be omitted or set to `IRR` or `TOMAN` (case-insensitive); any other value, including a reference unit such as `USD`, returns `400 unit_not_supported` with the message "The cash report shows money in the account currency only." A cash count is not a valuation, so the cash report never converts to a reference unit.
+- `reports.read` (org-wide or site-scoped) also reads `GET /api/v1/reference-units`, so the report unit switch works for a reports-only role. It does not grant `GET /api/v1/rate-quotes` or other finance reads.
 
 ## Profit & loss rules (Money doc §3)
 

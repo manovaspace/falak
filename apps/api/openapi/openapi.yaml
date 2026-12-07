@@ -1028,7 +1028,7 @@ paths:
                   items:
                     type: array
                     items: { $ref: "#/components/schemas/ReferenceUnit" }
-        "403": { $ref: "#/components/responses/ApiError", description: Missing finance.entries.read or finance.entries.read.own }
+        "403": { $ref: "#/components/responses/ApiError", description: Missing finance.entries.read, finance.entries.read.own or reports.read }
   /api/v1/rate-quotes:
     get:
       operationId: listRateQuotes
@@ -6742,11 +6742,12 @@ paths:
   /api/v1/reports/cash:
     get:
       operationId: getCashReport
-      summary: Cash balance per money account as of an optional timestamp
+      summary: Cash balance per money account as of an optional timestamp, in the account currency only
       parameters:
         - { name: at, in: query, schema: { type: string }, description: "Optional RFC3339 instant or YYYY-MM-DD date (end of Asia/Tehran day)." }
         - { name: site, in: query, schema: { type: string, format: uuid } }
         - $ref: "#/components/parameters/SiteId"
+        - { name: unit, in: query, schema: { type: string }, description: "Optional. Only the account currency is accepted: IRR or TOMAN (case-insensitive). Any other value returns 400 unit_not_supported." }
         - { name: format, in: query, schema: { type: string, enum: [json, csv] } }
       responses:
         default: { $ref: "#/components/responses/ApiError" }
@@ -6757,7 +6758,7 @@ paths:
               schema: { $ref: "#/components/schemas/CashReport" }
             text/csv:
               schema: { type: string }
-        "400": { $ref: "#/components/responses/ApiError", description: Invalid at timestamp or site filter }
+        "400": { $ref: "#/components/responses/ApiError", description: Invalid at timestamp, site filter or unit (unit_not_supported for any reference unit such as USD) }
         "403": { $ref: "#/components/responses/ApiError", description: reports.read is required or module disabled }
   /api/v1/reports/cash.csv:
     get:
@@ -6767,13 +6768,14 @@ paths:
         - { name: at, in: query, schema: { type: string } }
         - { name: site, in: query, schema: { type: string, format: uuid } }
         - $ref: "#/components/parameters/SiteId"
+        - { name: unit, in: query, schema: { type: string }, description: "Optional. Only the account currency is accepted: IRR or TOMAN (case-insensitive). Any other value returns 400 unit_not_supported." }
       responses:
         default: { $ref: "#/components/responses/ApiError" }
         "200":
           description: CSV cash report.
           content:
             text/csv: { schema: { type: string } }
-        "400": { $ref: "#/components/responses/ApiError", description: Invalid at timestamp or site filter }
+        "400": { $ref: "#/components/responses/ApiError", description: Invalid at timestamp, site filter or unit (unit_not_supported for any reference unit such as USD) }
         "403": { $ref: "#/components/responses/ApiError", description: reports.read is required or module disabled }
   /api/v1/reports/totals:
     get:
@@ -7204,7 +7206,7 @@ components:
             service_unavailable, session_expired, sign_up_disabled, site_has_active_locations, site_not_found, slug_taken,
             state_expired, storage_mismatch, subject_required, subjects_required, subscription_expired,
             subscription_suspended, summary_range_too_large, system_role, tenant_not_found, tenant_provision_incomplete,
-            too_many_scopes, too_many_subjects, unknown_optional_field, unknown_permission, unreadable_asset,
+            too_many_scopes, too_many_subjects, unit_not_supported, unknown_optional_field, unknown_permission, unreadable_asset,
             unsupported_asset_type, unsupported_file_type, unsupported_media_type, upstream_unavailable, user_not_found,
             user_state_conflict, valuation_rate_invalid, valuation_unit_not_found, version_conflict, workspace_full]
         message: { type: string }
