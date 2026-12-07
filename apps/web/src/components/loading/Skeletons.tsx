@@ -56,24 +56,26 @@ export function TableRowsSkeleton({
 export function MobileRowsSkeleton({ rows = 5 }: { rows?: number }) {
   const label = useLoadingLabel();
   return (
-    <RowList variant="flush">
+    <div>
       <span className="sr-only">{label}</span>
-      {Array.from({ length: rows }, (_, row) => (
-        <Row
-          key={row}
-          aria-hidden="true"
-          leading={
-            <SkeletonBox className="size-10 shrink-0 overflow-hidden rounded-lg" />
-          }
-          trailing={<SkeletonBox className="h-3.5 w-14" />}
-        >
-          <div className="flex-1 space-y-2">
-            <SkeletonBox className="h-3.5 w-3/5" />
-            <SkeletonBox className="h-3 w-2/5" />
-          </div>
-        </Row>
-      ))}
-    </RowList>
+      <RowList variant="flush" aria-hidden="true">
+        {Array.from({ length: rows }, (_, row) => (
+          <Row
+            key={row}
+            aria-hidden="true"
+            leading={
+              <SkeletonBox className="size-10 shrink-0 overflow-hidden rounded-lg" />
+            }
+            trailing={<SkeletonBox className="h-3.5 w-14" />}
+          >
+            <div className="flex-1 space-y-2">
+              <SkeletonBox className="h-3.5 w-3/5" />
+              <SkeletonBox className="h-3 w-2/5" />
+            </div>
+          </Row>
+        ))}
+      </RowList>
+    </div>
   );
 }
 
