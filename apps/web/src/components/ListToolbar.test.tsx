@@ -116,11 +116,7 @@ describe("ListToolbar sort sheet", () => {
     );
   });
 
-  // Product bug in ListToolbar.tsx: useEffect([sortOpen]) runs before Radix
-  // Portal mounts sortOptionRefs, so FocusScope focuses the close button
-  // ("بستن") instead of the checked radio option. Keep skipped until
-  // ListToolbar/Sheet wires onOpenAutoFocus (product files cannot be edited here).
-  it.skip("opens on the currently selected option", () => {
+  it("opens on the currently selected option", () => {
     renderWithProviders(<ToolbarHarness initialSort="oldest" />);
     fireEvent.click(screen.getByRole("button", { name: messages.fa.sortBy }));
 
@@ -128,6 +124,48 @@ describe("ListToolbar sort sheet", () => {
     assert.ok(
       document.activeElement === selected,
       `expected activeElement to be selected radio, got ${document.activeElement?.tagName}:${document.activeElement?.textContent}`,
+    );
+  });
+
+  it("opens on the first option when no option is selected", () => {
+    renderWithProviders(
+      <ListToolbar
+        id="test"
+        search={{ value: "", onChange: () => undefined, placeholder: "جستجو" }}
+        sort={{
+          options: SORT_OPTIONS,
+          // No option matches this value, so the sheet has no checked option.
+          value: "unset" as SortKey,
+          onChange: () => undefined,
+        }}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: messages.fa.sortBy }));
+
+    const first = screen.getByRole("radio", { name: "جدیدترین" });
+    assert.ok(
+      document.activeElement === first,
+      `expected activeElement to be first radio, got ${document.activeElement?.tagName}:${document.activeElement?.textContent}`,
+    );
+  });
+
+  it("returns focus to the sort trigger on Escape", async () => {
+    renderWithProviders(<ToolbarHarness initialSort="oldest" />);
+    const trigger = screen.getByRole("button", { name: messages.fa.sortBy });
+    // A keyboard or pointer user has focus on the trigger before it opens.
+    trigger.focus();
+    fireEvent.click(trigger);
+    assert.ok(screen.getByRole("dialog"));
+
+    fireEvent.keyDown(screen.getByRole("radio", { name: "قدیمی‌ترین" }), {
+      key: "Escape",
+    });
+    assert.equal(screen.queryByRole("dialog"), null);
+    // Radix restores focus in a timeout after the content unmounts.
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    assert.ok(
+      document.activeElement === trigger,
+      `expected focus on sort trigger, got ${document.activeElement?.tagName}:${document.activeElement?.textContent}`,
     );
   });
 
