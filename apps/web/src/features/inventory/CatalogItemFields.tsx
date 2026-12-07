@@ -2,6 +2,7 @@
 
 import {
   Button,
+  cn,
   DecimalInput,
   SearchInput,
   Select,
@@ -12,6 +13,11 @@ import {
 } from "@manovaspace/ui";
 import type { KeyboardEvent as ReactKeyboardEvent } from "react";
 import { InlineLoadError } from "../../components/InlineLoadError";
+import {
+  itemAvatarBaseClass,
+  itemAvatarColorClass,
+  itemAvatarLogoClass,
+} from "../../components/ItemAvatar";
 import { countLabel } from "../../lib/count-label";
 import { useI18n } from "../../lib/i18n";
 import { type filterItemLogos, itemLogoSrc } from "../../lib/item-logos";
@@ -241,14 +247,18 @@ export function CatalogItemFields({
               type="button"
               key={entry}
               aria-pressed={color === entry}
-              className={`item-avatar item-avatar--${entry} size-10 rounded-xl opacity-50 transition duration-150 hover:opacity-85 aria-pressed:opacity-100 aria-pressed:ring-2 aria-pressed:ring-primary aria-pressed:ring-offset-2 aria-pressed:ring-offset-card`}
+              className={cn(
+                itemAvatarBaseClass,
+                itemAvatarColorClass[entry],
+                "size-10 rounded-xl opacity-50 transition duration-150 hover:opacity-85 aria-pressed:opacity-100 aria-pressed:ring-2 aria-pressed:ring-primary aria-pressed:ring-offset-2 aria-pressed:ring-offset-card",
+              )}
               onClick={() => setColor(entry)}
             >
               {itemLogoSrc(imageSlug) && (
                 <img
                   src={itemLogoSrc(imageSlug)}
                   alt=""
-                  className="item-avatar__logo"
+                  className={itemAvatarLogoClass}
                 />
               )}
             </button>
