@@ -19,7 +19,7 @@ export function ServerUnavailable({ reason }: { reason: UnavailableReason }) {
       <Button
         type="button"
         variant="secondary"
-        size="sm"
+        size="touch"
         onClick={() => void retry()}
       >
         {t("retry")}
