@@ -382,9 +382,9 @@ export const KIT_LOOK_OVERRIDE = {
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
   "features/me/ProfilePage.tsx": {
-    count: 7,
+    count: 4,
     reason:
-      "pre-ADR-078 look classes on kit components (h-auto, min-h-11, whitespace-normal, …)",
+      "name-row ghost Button needs h-auto + min-h-11 (asserted by profile-name-edit.test.tsx and touch-targets.test.tsx), px-2, and hover:bg-muted/50",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
   "features/inventory/ReportsPage.tsx": {
