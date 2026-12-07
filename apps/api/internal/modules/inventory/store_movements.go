@@ -169,9 +169,9 @@ func (s *PostgresStore) GetMovements(ctx context.Context, page pagination.Params
 	return MovementPage{Items: list, Page: page.Page, PageSize: page.PageSize, Total: total, OperationTotal: operationTotal}, nil
 }
 
-func (s *PostgresStore) GetRecentMovements(ctx context.Context, limit int, operatorID string) ([]MovementOperation, error) {
+func (s *PostgresStore) GetRecentMovements(ctx context.Context, limit int, filter MovementFilters) ([]MovementOperation, error) {
 	page := pagination.Params{Page: 1, PageSize: limit}
-	args, err := s.movementFilterArgs(ctx, MovementFilters{OperatorID: operatorID})
+	args, err := s.movementFilterArgs(ctx, filter)
 	if err != nil {
 		return nil, err
 	}

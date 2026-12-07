@@ -240,8 +240,12 @@ type MovementPage struct {
 // severity counts are read at all, because a caller without balance permission
 // must not receive them.
 type DashboardScope struct {
-	OperatorID      string
-	IncludeSeverity bool
+	OperatorID                string
+	IncludeSeverity           bool
+	RestrictSeverityLocations bool
+	SeverityLocations         []uuid.UUID
+	RestrictLocations         bool
+	AllowedLocations          []uuid.UUID
 }
 
 type DashboardSummary struct {

@@ -939,18 +939,36 @@ func PermissionsForRoles(roles []authorization.Role) []authorization.Permission 
 	return result
 }
 
+// ScopedPermission summarizes where the caller holds one permission in the
+// active organization. All is true for organization-wide grants; otherwise
+// Sites and Locations list the scoped grant IDs.
+type ScopedPermission struct {
+	Permission string   `json:"permission"`
+	All        bool     `json:"all"`
+	Sites      []string `json:"sites,omitempty"`
+	Locations  []string `json:"locations,omitempty"`
+}
+
 // SessionAccess resolves the sorted, deduplicated role keys (system and custom,
 // at any scope) and effective catalog permissions (including one-level implies,
 // matching the authorizer) held by subject in the caller's organization.
 func SessionAccess(ctx context.Context, store AccessStore, subject string) ([]string, []string, error) {
+	roles, permissions, _, err := SessionScopedAccess(ctx, store, subject)
+	return roles, permissions, err
+}
+
+// SessionScopedAccess resolves roles, flat effective permissions, and
+// per-permission scope summaries for subject in the caller's organization.
+func SessionScopedAccess(ctx context.Context, store AccessStore, subject string) ([]string, []string, []ScopedPermission, error) {
 	assignments, err := store.ListRoleAssignmentEntries(ctx, subject)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
 	now := time.Now().UTC()
 	if pg, ok := store.(*PostgresAccessStore); ok {
 		now = pg.now()
 	}
+	active := make([]AssignmentEntry, 0, len(assignments))
 	roleSet := make(map[string]struct{}, len(assignments))
 	for _, entry := range assignments {
 		if entry.ExpiresAt != nil && !entry.ExpiresAt.After(now) {
@@ -958,6 +976,7 @@ func SessionAccess(ctx context.Context, store AccessStore, subject string) ([]st
 		}
 		if entry.Role != "" {
 			roleSet[entry.Role] = struct{}{}
+			active = append(active, entry)
 		}
 	}
 	roles := make([]string, 0, len(roleSet))
@@ -966,12 +985,12 @@ func SessionAccess(ctx context.Context, store AccessStore, subject string) ([]st
 	}
 	sort.Strings(roles)
 	if len(roles) == 0 {
-		return roles, []string{}, nil
+		return roles, []string{}, []ScopedPermission{}, nil
 	}
 
 	stored, err := store.ListRoleDefinitions(ctx)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
 	byRole := make(map[string][]authorization.Permission, len(stored)+len(systemRoleDefs))
 	for _, role := range stored {
@@ -985,7 +1004,7 @@ func SessionAccess(ctx context.Context, store AccessStore, subject string) ([]st
 
 	catalog, err := NewCatalog()
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
 	impliesByKey := make(map[authorization.Permission][]authorization.Permission)
 	for _, spec := range catalog.All() {
@@ -994,27 +1013,85 @@ func SessionAccess(ctx context.Context, store AccessStore, subject string) ([]st
 		}
 	}
 
-	permSet := make(map[authorization.Permission]struct{})
-	for _, roleKey := range roles {
-		for _, raw := range byRole[roleKey] {
+	type scopeAcc struct {
+		all       bool
+		sites     map[string]struct{}
+		locations map[string]struct{}
+	}
+	permAcc := make(map[authorization.Permission]*scopeAcc)
+	record := func(perm authorization.Permission, scopeType, scopeID string) {
+		acc := permAcc[perm]
+		if acc == nil {
+			acc = &scopeAcc{}
+			permAcc[perm] = acc
+		}
+		if scopeType == "" {
+			acc.all = true
+			acc.sites = nil
+			acc.locations = nil
+			return
+		}
+		if acc.all || scopeID == "" {
+			return
+		}
+		switch scopeType {
+		case string(ScopeSite):
+			if acc.sites == nil {
+				acc.sites = make(map[string]struct{})
+			}
+			acc.sites[scopeID] = struct{}{}
+		case string(ScopeLocation):
+			if acc.locations == nil {
+				acc.locations = make(map[string]struct{})
+			}
+			acc.locations[scopeID] = struct{}{}
+		}
+	}
+
+	for _, entry := range active {
+		for _, raw := range byRole[entry.Role] {
 			perm := CanonicalPermission(raw)
 			if !catalog.Has(perm) {
 				continue
 			}
-			permSet[perm] = struct{}{}
+			record(perm, entry.ScopeType, entry.ScopeID)
 			for _, implied := range impliesByKey[perm] {
 				if catalog.Has(implied) {
-					permSet[implied] = struct{}{}
+					record(implied, entry.ScopeType, entry.ScopeID)
 				}
 			}
 		}
 	}
-	permissions := make([]string, 0, len(permSet))
-	for perm := range permSet {
+
+	permissions := make([]string, 0, len(permAcc))
+	for perm := range permAcc {
 		permissions = append(permissions, string(perm))
 	}
 	sort.Strings(permissions)
-	return roles, permissions, nil
+
+	scoped := make([]ScopedPermission, 0, len(permissions))
+	for _, key := range permissions {
+		acc := permAcc[authorization.Permission(key)]
+		item := ScopedPermission{Permission: key, All: acc.all}
+		if !acc.all {
+			if len(acc.sites) > 0 {
+				item.Sites = make([]string, 0, len(acc.sites))
+				for id := range acc.sites {
+					item.Sites = append(item.Sites, id)
+				}
+				sort.Strings(item.Sites)
+			}
+			if len(acc.locations) > 0 {
+				item.Locations = make([]string, 0, len(acc.locations))
+				for id := range acc.locations {
+					item.Locations = append(item.Locations, id)
+				}
+				sort.Strings(item.Locations)
+			}
+		}
+		scoped = append(scoped, item)
+	}
+	return roles, permissions, scoped, nil
 }
 
 // NewEvaluator builds the legacy static evaluator. It remains as the reference
