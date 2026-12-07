@@ -56,7 +56,7 @@ export function ExpensePaymentsTimeline({
               type="button"
               variant="outline"
               size="touch"
-              className="min-h-11 touch-target"
+              className="min-h-11"
               onClick={onRetry}
             >
               <span className="text-xs">{t("retry")}</span>

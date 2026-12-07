@@ -135,7 +135,8 @@ export function RoleEditor({
           <Button
             type="button"
             variant="secondary"
-            className="flex-1 touch-target"
+            size="touch"
+            className="flex-1"
             onClick={onClose}
           >
             {t("cancel")}
@@ -143,7 +144,8 @@ export function RoleEditor({
           <Button
             type="submit"
             form="iam-role-form"
-            className="flex-2 touch-target"
+            size="touch"
+            className="flex-2"
             disabled={pending}
           >
             {submitLabel}

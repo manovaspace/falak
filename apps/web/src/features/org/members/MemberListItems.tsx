@@ -112,8 +112,7 @@ function MemberActionsButton({
     <Button
       type="button"
       variant="ghost"
-      size="icon"
-      className="touch-target"
+      size="icon-touch"
       aria-label={t("memberActionsFor").replace(
         "{name}",
         memberDisplayName(member, locale),

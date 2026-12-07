@@ -50,7 +50,7 @@ export function MemberListTable({
         description={t("membersEmptyHint")}
         action={
           canInvite ? (
-            <Button type="button" className="touch-target" onClick={onInvite}>
+            <Button type="button" size="touch" onClick={onInvite}>
               {t("inviteMember")}
             </Button>
           ) : undefined

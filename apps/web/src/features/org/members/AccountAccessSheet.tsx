@@ -163,7 +163,7 @@ export function AccountAccessSheet({
           <Button
             type="button"
             variant="secondary"
-            className="touch-target"
+            size="touch"
             onClick={onClose}
           >
             {t("cancel")}
@@ -171,7 +171,7 @@ export function AccountAccessSheet({
           <Button
             type="submit"
             form="iam-name-form"
-            className="touch-target"
+            size="touch"
             disabled={locked || rename.isPending}
           >
             {t("iamUserNameSave")}
@@ -252,7 +252,8 @@ export function AccountAccessSheet({
                     <Button
                       type="button"
                       variant="outline"
-                      className="touch-target px-3 text-xs text-destructive"
+                      size="touch"
+                      className="px-3 text-xs text-destructive"
                       disabled={!canAssign || deleteAssignment.isPending}
                       onClick={() => void revoke(entry.id, label)}
                     >

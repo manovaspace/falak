@@ -189,9 +189,9 @@ export const KIT_LOOK_OVERRIDE = {
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
   "features/people/StaffPage.tsx": {
-    count: 3,
+    count: 2,
     reason:
-      "pre-ADR-078 look classes on kit components (touch-target, cursor-pointer, font-semibold)",
+      "pre-ADR-078 look classes on kit components (cursor-pointer, font-semibold)",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
   "app/falak-home/page.tsx": {
@@ -325,9 +325,9 @@ export const KIT_LOOK_OVERRIDE = {
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
   "features/finance/expenses/ExpensePaymentsTimeline.tsx": {
-    count: 3,
+    count: 2,
     reason:
-      "retry Button keeps min-h-11 touch-target for components/touch-targets.test.tsx source check; void Button keeps min-h-11 for expense-touch-targets.test.tsx classList check (Button size=touch sets h-11, not min-h-11)",
+      "retry Button and void Button keep min-h-11 for expense-touch-targets.test.tsx classList check (Button size=touch sets h-11, not min-h-11)",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
   "components/LanguageSettings.tsx": {
@@ -388,9 +388,9 @@ export const KIT_LOOK_OVERRIDE = {
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
   "features/me/ProfilePage.tsx": {
-    count: 8,
+    count: 7,
     reason:
-      "pre-ADR-078 look classes on kit components (h-auto, min-h-11, touch-target, whitespace-normal, …)",
+      "pre-ADR-078 look classes on kit components (h-auto, min-h-11, whitespace-normal, …)",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
   "features/inventory/ReportsPage.tsx": {
@@ -592,9 +592,9 @@ export const KIT_LOOK_OVERRIDE = {
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
   "features/org/members/AccountAccessSheet.tsx": {
-    count: 7,
+    count: 4,
     reason:
-      "touch-target on 3 Buttons (kept until Wave 1.5 touch-target* retirement), revoke Button px-3 text-xs text-destructive (no compact touch size or outline-destructive variant), and SelectContent max-h-60 (no maxHeight prop on kit SelectContent)",
+      "revoke Button px-3 text-xs text-destructive (no compact touch size or outline-destructive variant), and SelectContent max-h-60 (no maxHeight prop on kit SelectContent)",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
   "features/org/members/ScopePicker.tsx": {
@@ -609,27 +609,21 @@ export const KIT_LOOK_OVERRIDE = {
       "pre-ADR-078 look classes on kit components (h-11, text-sm, rounded-lg, border-border, …)",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
-  "features/org/members/MemberActionsSheet.tsx": {
-    count: 5,
-    reason: "pre-ADR-078 look classes on kit components (touch-target)",
-    issue: "https://github.com/manovaspace/falak/issues/438",
-  },
   "features/org/members/MemberListTable.tsx": {
-    count: 5,
+    count: 4,
     reason:
-      "pre-ADR-078 look classes on kit components (touch-target, border-b, border-border, bg-muted/30, …)",
+      "pre-ADR-078 look classes on kit components (border-b, border-border, bg-muted/30, …)",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
   "features/org/members/MemberListItems.tsx": {
-    count: 2,
-    reason:
-      "kit gaps: Button lacks responsive below-lg touch-target variant (also asserted by touch-targets.test.tsx); TableRow sets border-b without border-border",
+    count: 1,
+    reason: "kit gap: TableRow sets border-b without border-border",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
   "features/org/members/PendingInvites.tsx": {
-    count: 7,
+    count: 5,
     reason:
-      "kit gaps: Button lacks responsive below-lg touch-target, h-10+px-3+text-xs, and outline-destructive (touch-target asserted by touch-targets.test.tsx)",
+      "kit gaps: Button lacks h-10+px-3+text-xs and outline-destructive (no compact touch size or outline-destructive variant)",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
   "shell/org-picker.tsx": {
@@ -664,12 +658,6 @@ export const KIT_LOOK_OVERRIDE = {
     reason:
       "header TableRow bg-muted/30 (no kit header-row variant, design-system#136); mobile edit/delete Button px-2.5 and text-destructive (no compact touch size or outline-destructive variant)",
     issue: "https://github.com/manovaspace/design-system/issues/136",
-  },
-  "features/org/settings/RoleEditor.tsx": {
-    count: 2,
-    reason:
-      "pre-ADR-078 look classes on kit components (touch-target) in the editor footer, moved from RolesPage.tsx",
-    issue: "https://github.com/manovaspace/falak/issues/438",
   },
   "features/inventory/wizards/AdjustWizard.tsx": {
     count: 7,

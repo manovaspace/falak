@@ -14,7 +14,7 @@ export function CatalogPagination({
 }) {
   const { locale, t } = useI18n();
   return (
-    <div className="touch-target-group">
+    <div className="max-lg:[&_[data-slot=button]]:min-h-11 max-lg:[&_[data-slot=button]]:min-w-11">
       <EntityPagination
         page={page}
         totalPages={totalPages}

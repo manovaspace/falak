@@ -250,7 +250,7 @@ export default function ListToolbar<T extends string>({
 
   return (
     <div className={`space-y-2 ${className}`.trim()}>
-      <div className="flex touch-target-field items-center gap-2">
+      <div className="flex items-center gap-2 max-lg:min-h-11 max-lg:[&_button]:min-h-11 max-lg:[&_input:not([type=checkbox]):not([type=radio])]:min-h-11 max-lg:[&_select]:min-h-11">
         {framed && sort && sortButton}
 
         {!framed && filter && filterButton}

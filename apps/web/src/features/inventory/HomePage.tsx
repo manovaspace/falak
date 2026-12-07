@@ -55,7 +55,7 @@ export default function HomePage({
                   key={action}
                   onClick={() => onAction(action)}
                   title={t(operationTitles[action])}
-                  className="flex min-h-11 touch-target flex-col items-center justify-center gap-1.5 rounded-xl border border-border bg-card p-3 text-center transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="flex min-h-11 flex-col items-center justify-center gap-1.5 rounded-xl border border-border bg-card p-3 text-center transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   <span className="flex size-9 items-center justify-center rounded-lg bg-primary/10 text-primary">
                     <Icon name={meta.icon} className="size-5" />
@@ -70,7 +70,7 @@ export default function HomePage({
           {user.role !== "staff" && (
             <button
               type="button"
-              className="adjust-strip min-h-11 touch-target"
+              className="adjust-strip min-h-11"
               onClick={() => onAction("adjust")}
             >
               <span className="adjust-strip__icon">

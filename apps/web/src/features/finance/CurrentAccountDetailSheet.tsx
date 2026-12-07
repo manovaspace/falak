@@ -174,7 +174,7 @@ export function CurrentAccountDetailSheet({
                 value={fromDate}
                 onChange={setFromDate}
                 placeholder={t("currentAccountDateFrom")}
-                className="touch-target-field"
+                className="max-lg:min-h-11 max-lg:[&_button]:min-h-11"
               />
             </Field>
             <Field label={t("currentAccountDateTo")}>
@@ -182,7 +182,7 @@ export function CurrentAccountDetailSheet({
                 value={toDate}
                 onChange={setToDate}
                 placeholder={t("currentAccountDateTo")}
-                className="touch-target-field"
+                className="max-lg:min-h-11 max-lg:[&_button]:min-h-11"
               />
             </Field>
           </div>

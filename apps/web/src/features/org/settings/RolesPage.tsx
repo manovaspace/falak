@@ -245,13 +245,13 @@ export function RolesPage() {
                       <IconButton
                         icon="settings"
                         label={t("iamRoleEdit")}
-                        className="touch-target"
+                        className="max-lg:min-h-11 max-lg:min-w-11"
                         onClick={() => setEditing({ mode: "edit", role })}
                       />
                       <IconButton
                         icon="waste"
                         label={t("iamRoleDelete")}
-                        className="touch-target text-destructive"
+                        className="max-lg:min-h-11 max-lg:min-w-11 text-destructive"
                         onClick={() => setDeleting(role)}
                       />
                     </>

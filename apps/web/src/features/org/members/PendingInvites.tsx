@@ -208,7 +208,8 @@ export function PendingInvites({
                   <Button
                     type="button"
                     variant="secondary"
-                    className="touch-target px-3 text-xs"
+                    size="touch"
+                    className="px-3 text-xs"
                     disabled={busy}
                     onClick={() => void resendInvite(invite)}
                   >
@@ -217,7 +218,8 @@ export function PendingInvites({
                   <Button
                     type="button"
                     variant="outline"
-                    className="touch-target px-3 text-xs text-destructive"
+                    size="touch"
+                    className="px-3 text-xs text-destructive"
                     disabled={busy}
                     onClick={() => void revokeInvite(invite)}
                   >
