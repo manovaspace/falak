@@ -60,7 +60,11 @@ export function MembersPage() {
   const permissions = usePermissions();
   const { session } = useAuthState();
   const { confirm } = useDialog();
-  const canRead = permissions.has("users.staff.manage");
+  const canRead =
+    permissions.has("iam.roles.read") ||
+    permissions.has("iam.members.invite") ||
+    permissions.has("iam.members.suspend") ||
+    permissions.has("iam.assignments.manage");
   const canReadRoles = permissions.has("iam.roles.read");
   const canReadSites = permissions.has("structure.sites.read");
   const self = session?.subject ?? null;

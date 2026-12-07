@@ -12,7 +12,10 @@ import { useCanManagePeople } from "./people-provider";
 export function PeopleHomePage() {
   const canManagePeople = useCanManagePeople();
   const permissions = usePermissions();
-  const canManageMembers = permissions.has("users.staff.manage");
+  const canManageMembers =
+    permissions.has("iam.members.invite") ||
+    permissions.has("iam.roles.read") ||
+    permissions.has("iam.assignments.manage");
   const invites = useMemberInvites(canManageMembers);
   const { t } = useI18n();
 

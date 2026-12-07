@@ -14,7 +14,6 @@ type SessionPermission = Session["permissions"][number];
 export const ACCESS_PERMISSIONS = [
   "inventory.balance.read",
   "inventory.catalog.manage",
-  "users.staff.manage",
   "people.manage",
   "reports.read",
   "finance.entries.read",
@@ -29,6 +28,9 @@ export const ACCESS_PERMISSIONS = [
   "parties.read",
   "iam.roles.read",
   "iam.audit.read",
+  "iam.members.invite",
+  "iam.members.suspend",
+  "iam.assignments.manage",
   "settings.branding.manage",
 ] as const satisfies readonly SessionPermission[];
 

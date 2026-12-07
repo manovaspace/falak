@@ -369,3 +369,30 @@ func TestListPermissionsGroupsAndFiltersByEnabledModules(t *testing.T) {
 		}
 	}
 }
+
+func TestIAMListRolesMarksGrantable(t *testing.T) {
+	store, _ := iamRoleWriteFixture()
+	app := iamRoleWriteApp(store, "admin-user", RoleAdmin)
+	app.Get("/iam/roles", Repository{Store: store, Members: testutil.ActiveMembers{}}.ListRoles)
+
+	resp, err := app.Test(httptest.NewRequest(http.MethodGet, "/iam/roles", nil), fiber.TestConfig{Timeout: 0})
+	if err != nil {
+		t.Fatal(err)
+	}
+	iamStatus(t, resp, http.StatusOK)
+	roles := iamDecode[[]IAMRole](t, resp)
+	grantableByKey := make(map[string]bool, len(roles))
+	for _, r := range roles {
+		grantableByKey[r.Key] = r.Grantable
+	}
+	for _, wantFalse := range []string{"owner", "admin", "developer", "role-admin"} {
+		if grantableByKey[wantFalse] {
+			t.Fatalf("admin should not see %s as grantable", wantFalse)
+		}
+	}
+	for _, wantTrue := range []string{"ops", "auditor", "staff", "supervisor"} {
+		if !grantableByKey[wantTrue] {
+			t.Fatalf("admin should see %s as grantable", wantTrue)
+		}
+	}
+}

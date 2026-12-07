@@ -194,7 +194,7 @@ describe("parties directory and current accounts permission gates", () => {
       "parties.write",
       "parties.payment_details.manage",
       "parties.sensitive.read",
-      "users.staff.manage",
+      "iam.members.invite",
       "users.admins.manage",
     ]);
     let invitePartyId: string | undefined;
