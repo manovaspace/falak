@@ -2,27 +2,51 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
   operationFromParam,
-  operationsForRole,
+  operationsForPermissions,
   transactionHref,
   withOperationParam,
 } from "./operations";
 
+const staffPerms = new Set([
+  "inventory.catalog.read",
+  "inventory.receive",
+  "inventory.write",
+  "movements.read.own",
+]);
+const supervisorPerms = new Set([
+  "inventory.catalog.read",
+  "inventory.balance.read",
+  "inventory.receive",
+  "inventory.write",
+  "inventory.adjust",
+  "movements.read.all",
+]);
+const adminPerms = new Set([...supervisorPerms, "finance.entries.write"]);
+const cashierPerms = new Set([
+  "finance.entries.read.own",
+  "finance.entries.write.own",
+]);
+
 describe("operation URL state", () => {
-  it("reads a known action for each role", () => {
-    assert.equal(operationFromParam("transfer", "admin"), "transfer");
-    assert.equal(operationFromParam("expense", "admin"), "expense");
-    assert.equal(operationFromParam("transfer", "staff"), "transfer");
+  it("reads a known action for each permission set", () => {
+    assert.equal(operationFromParam("transfer", adminPerms), "transfer");
+    assert.equal(operationFromParam("expense", adminPerms), "expense");
+    assert.equal(operationFromParam("transfer", staffPerms), "transfer");
+    assert.equal(operationFromParam("expense", cashierPerms), "expense");
   });
 
-  it("hides adjust and expense from staff even when the URL names them", () => {
-    assert.equal(operationFromParam("adjust", "staff"), null);
-    assert.equal(operationFromParam("expense", "staff"), null);
+  it("hides adjust and expense from staff and inventory actions from cashier", () => {
+    assert.equal(operationFromParam("adjust", staffPerms), null);
+    assert.equal(operationFromParam("expense", staffPerms), null);
+    assert.equal(operationFromParam("expense", supervisorPerms), null);
+    assert.equal(operationFromParam("receive", cashierPerms), null);
+    assert.equal(operationFromParam("transfer", cashierPerms), null);
   });
 
   it("ignores unknown or missing values", () => {
-    assert.equal(operationFromParam(null, "admin"), null);
-    assert.equal(operationFromParam("", "admin"), null);
-    assert.equal(operationFromParam("delete", "admin"), null);
+    assert.equal(operationFromParam(null, adminPerms), null);
+    assert.equal(operationFromParam("", adminPerms), null);
+    assert.equal(operationFromParam("delete", adminPerms), null);
     assert.equal(operationFromParam("transfer", undefined), null);
   });
 
@@ -50,14 +74,21 @@ describe("operation URL state", () => {
     assert.equal(transactionHref("a/b c"), "/inventory/history/a%2Fb%20c");
   });
 
-  it("offers staff the four stock movements and managers the rest", () => {
-    assert.deepEqual(operationsForRole("staff"), [
+  it("derives wizard list from permissions (no expense for supervisor, no stock for cashier)", () => {
+    assert.deepEqual(operationsForPermissions(staffPerms), [
       "receive",
       "transfer",
       "consume",
       "waste",
     ]);
-    assert.deepEqual(operationsForRole("admin"), [
+    assert.deepEqual(operationsForPermissions(supervisorPerms), [
+      "receive",
+      "transfer",
+      "consume",
+      "waste",
+      "adjust",
+    ]);
+    assert.deepEqual(operationsForPermissions(adminPerms), [
       "receive",
       "transfer",
       "consume",
@@ -65,34 +96,29 @@ describe("operation URL state", () => {
       "adjust",
       "expense",
     ]);
-    assert.deepEqual(operationsForRole("supervisor"), [
-      "receive",
-      "transfer",
-      "consume",
-      "waste",
-      "adjust",
-      "expense",
-    ]);
+    assert.deepEqual(operationsForPermissions(cashierPerms), ["expense"]);
   });
 
   it("drops expenses without the finance module and stock actions without inventory", () => {
     const finance = new Set(["finance"]);
-    assert.deepEqual(operationsForRole("admin", finance), ["expense"]);
+    assert.deepEqual(operationsForPermissions(adminPerms, finance), [
+      "expense",
+    ]);
     const inventory = new Set(["inventory"]);
     assert.equal(
-      operationsForRole("admin", inventory).includes("expense"),
+      operationsForPermissions(adminPerms, inventory).includes("expense"),
       false,
     );
-    assert.equal(operationsForRole("admin", inventory).includes("waste"), true);
+    assert.equal(
+      operationsForPermissions(adminPerms, inventory).includes("waste"),
+      true,
+    );
   });
 
-  it("allows staff to open entry wizard when granted M1 write or transfer permission", () => {
+  it("allows entry wizard when granted M1 write or transfer permission", () => {
     const finance = new Set(["finance"]);
     const perms = new Set(["finance.transfers.record"]);
-    assert.deepEqual(operationsForRole("staff", finance, perms), ["expense"]);
-    assert.equal(
-      operationFromParam("expense", "staff", finance, perms),
-      "expense",
-    );
+    assert.deepEqual(operationsForPermissions(perms, finance), ["expense"]);
+    assert.equal(operationFromParam("expense", perms, finance), "expense");
   });
 });

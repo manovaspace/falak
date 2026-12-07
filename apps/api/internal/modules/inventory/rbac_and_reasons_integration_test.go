@@ -230,8 +230,20 @@ func TestRBACEndpointScopingAndProtection(t *testing.T) {
 		($4,$2,$3,'INBOUND',20,'supervisor-subject','Supervisor User',$5)`,
 		uuid.New(), itemID, locID, uuid.New(), testOrg)
 
-	// Staff listing movements: forced to only staff-subject movements
-	resStaffMov := request(http.MethodGet, "/api/v1/movements?operator_id=supervisor-subject", "staff-subject", nil)
+	// Staff listing movements with operator_id=supervisor-subject: returns no rows
+	resStaffOther := request(http.MethodGet, "/api/v1/movements?operator_id=supervisor-subject", "staff-subject", nil)
+	if resStaffOther.StatusCode != fiber.StatusOK {
+		t.Fatalf("staff GET /api/v1/movements?operator_id=supervisor-subject = %d, want 200", resStaffOther.StatusCode)
+	}
+	var staffOtherPage pagination.Result[MovementOperation]
+	_ = json.NewDecoder(resStaffOther.Body).Decode(&staffOtherPage)
+	_ = resStaffOther.Body.Close()
+	if staffOtherPage.Total != 0 {
+		t.Fatalf("staff movements filtered by supervisor-subject total = %d, want 0", staffOtherPage.Total)
+	}
+
+	// Staff listing movements without operator_id: returns only staff-subject movements
+	resStaffMov := request(http.MethodGet, "/api/v1/movements", "staff-subject", nil)
 	if resStaffMov.StatusCode != fiber.StatusOK {
 		t.Fatalf("staff GET /api/v1/movements = %d, want 200", resStaffMov.StatusCode)
 	}
@@ -245,7 +257,7 @@ func TestRBACEndpointScopingAndProtection(t *testing.T) {
 		t.Fatalf("staff movements returned operator = %s, want staff-subject", staffPage.Items[0].OperatorID)
 	}
 
-	// Supervisor listing movements without operator_id: defaults to own subject
+	// Supervisor listing movements without operator_id: returns all movements (movements.read.all)
 	resSupMov := request(http.MethodGet, "/api/v1/movements", "supervisor-subject", nil)
 	if resSupMov.StatusCode != fiber.StatusOK {
 		t.Fatalf("supervisor GET /api/v1/movements = %d, want 200", resSupMov.StatusCode)
@@ -253,8 +265,8 @@ func TestRBACEndpointScopingAndProtection(t *testing.T) {
 	var supPage pagination.Result[MovementOperation]
 	_ = json.NewDecoder(resSupMov.Body).Decode(&supPage)
 	_ = resSupMov.Body.Close()
-	if supPage.Total != 1 || supPage.Items[0].OperatorID != "supervisor-subject" {
-		t.Fatalf("supervisor default movements total = %d, want 1 for supervisor-subject", supPage.Total)
+	if supPage.Total != 2 {
+		t.Fatalf("supervisor movements total = %d, want 2", supPage.Total)
 	}
 
 	// Supervisor listing movements WITH operator_id=staff-subject: allowed

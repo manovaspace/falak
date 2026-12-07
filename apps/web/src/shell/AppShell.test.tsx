@@ -68,7 +68,11 @@ function renderAppShell(
 
 describe("AppShell rendered behaviour", () => {
   beforeEach(() => {
-    seedTestSession(["inventory.balance.read", "inventory.catalog.manage"]);
+    seedTestSession([
+      "inventory.balance.read",
+      "inventory.catalog.manage",
+      "movements.read.own",
+    ]);
   });
 
   afterEach(() => {

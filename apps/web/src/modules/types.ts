@@ -18,6 +18,8 @@ export type ModuleSection = {
   permission: Permission | null;
   /** Additional permissions where holding any grants access alongside `permission`. */
   extraPermissions?: readonly Permission[];
+  /** Additional permissions where all must be held alongside `permission`. */
+  requiredPermissions?: readonly Permission[];
   /** Icon the rail shows for the section; sections without one are text only. */
   icon?: IconName;
   /** Hidden from navigation menus; accessible via sub-views or direct URL. */

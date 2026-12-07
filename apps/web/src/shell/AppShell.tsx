@@ -29,22 +29,19 @@ import {
   usePermissions,
   useSessionBranding,
   useSessionPlan,
+  useSessionRoles,
 } from "../lib/auth";
 import { tenantDisplayName } from "../lib/branding/document";
 import { useTenantDocumentIdentity } from "../lib/branding/use-tenant-document";
 import { hasDisplayName } from "../lib/display-name";
 import { useI18n } from "../lib/i18n";
+import { sessionRoleLabels } from "../lib/members/access";
 import { allModulesSet } from "../lib/modules";
 import { breadcrumbsFor, locatePage, pageLabelKey } from "../lib/navigation";
 import type { Org } from "../lib/orgs";
 import { planName } from "../lib/plan";
 import { resolveShellTitle, useShellTitleOverride } from "../lib/shell-title";
-import {
-  type InventoryFilter,
-  ROLE_LABEL_KEYS,
-  type Store,
-  type User,
-} from "../lib/store";
+import type { InventoryFilter, Store, User } from "../lib/store";
 import { useOnline } from "../lib/use-online";
 import { formatNumber } from "../shared/format";
 import AlertsSheet from "./AlertsSheet";
@@ -92,6 +89,7 @@ export default function AppShell({
   const { locale, t } = useI18n();
   const pageOverride = useShellTitleOverride();
   const permissions = usePermissions();
+  const sessionRoles = useSessionRoles();
   const branding = useSessionBranding();
   const plan = useSessionPlan();
   const brandingImages = useBrandingImages(branding, org?.id ?? null);
@@ -102,12 +100,10 @@ export default function AppShell({
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [launcherOpen, setLauncherOpen] = useState(false);
   const closeAlerts = useCallback(() => setAlertsOpen(false), []);
-
   // Counts come from the server and only while balances are readable; no badge
   // while loading or after a failed read.
   const alerts = useStockAlerts(store.balancesVisible);
   const alertCount = alerts.status === "ready" ? alerts.total : 0;
-
   const path = normalizePath(pathname);
   const location = locatePage(path);
   const moduleOn =
@@ -137,7 +133,6 @@ export default function AppShell({
   const crumbs = moduleOn ? breadcrumbsFor(path) : null;
   const initial = user.name[locale].trim().charAt(0);
   const named = hasDisplayName(user.name);
-
   const bellButton = store.balancesVisible ? (
     <Button
       type="button"
@@ -243,7 +238,12 @@ export default function AppShell({
                           {user.name[locale]}
                         </div>
                         <div className="text-xs text-muted-foreground capitalize truncate">
-                          {t(ROLE_LABEL_KEYS[user.role])}
+                          {sessionRoleLabels(
+                            sessionRoles,
+                            t,
+                            undefined,
+                            user.role,
+                          )}
                         </div>
                       </div>
                       <Button

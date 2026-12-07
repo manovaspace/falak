@@ -157,7 +157,7 @@ describe("ModuleHomeGrid", () => {
     renderWithProviders(
       <ModuleHomeGrid
         manifest={inventory}
-        permissions={new Set(["inventory.balance.read"])}
+        permissions={new Set(["inventory.balance.read", "movements.read.own"])}
       />,
     );
     assert.equal(
@@ -207,7 +207,7 @@ describe("ModuleHomeGrid", () => {
     renderWithProviders(
       <ModuleHomeGrid
         manifest={people}
-        permissions={new Set(["people.manage"])}
+        permissions={new Set(["people.manage", "people.payroll.read"])}
       />,
     );
     assert.equal(
@@ -276,7 +276,7 @@ describe("ModuleHomeGrid", () => {
     renderWithProviders(
       <ModuleHomeGrid
         manifest={inventory}
-        permissions={new Set(["inventory.balance.read"])}
+        permissions={new Set(["inventory.balance.read", "movements.read.own"])}
       />,
       { locale: "fa" },
     );
@@ -288,7 +288,7 @@ describe("ModuleHomeGrid", () => {
     renderWithProviders(
       <ModuleHomeGrid
         manifest={inventory}
-        permissions={new Set(["inventory.balance.read"])}
+        permissions={new Set(["inventory.balance.read", "movements.read.own"])}
       />,
       { locale: "en" },
     );

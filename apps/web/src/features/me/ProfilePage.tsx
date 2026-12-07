@@ -4,9 +4,11 @@ import { Button, EditFieldSheet } from "@manovaspace/ui";
 import { useState } from "react";
 import Icon from "../../components/Icon";
 import { ToneBadge } from "../../components/ui";
+import { useSessionRoles } from "../../lib/auth";
 import { useI18n } from "../../lib/i18n";
 import { localizedName } from "../../lib/localized-name";
-import { ROLE_LABEL_KEYS, type User } from "../../lib/store";
+import { sessionRoleLabels } from "../../lib/members/access";
+import type { User } from "../../lib/store";
 import { formatPhone } from "../../shared/format";
 
 export type ProfilePageProps = {
@@ -24,6 +26,11 @@ export default function ProfilePage({
   onBack: _onBack,
 }: ProfilePageProps) {
   const { locale, t } = useI18n();
+  const sessionRoles = useSessionRoles();
+  const roleDisplay = sessionRoleLabels(
+    sessionRoles.length > 0 ? sessionRoles : [user.role],
+    t,
+  );
   const [sheetOpen, setSheetOpen] = useState(false);
   const [savedNotice, setSavedNotice] = useState<string | null>(null);
 
@@ -84,7 +91,7 @@ export default function ProfilePage({
             )}
             <div>
               <dt>{t("role")}</dt>
-              <dd>{t(ROLE_LABEL_KEYS[user.role])}</dd>
+              <dd>{roleDisplay}</dd>
             </div>
             <div>
               <dt>{t("status")}</dt>

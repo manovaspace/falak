@@ -3,7 +3,7 @@
 import { Button } from "@manovaspace/ui";
 import { useRouter } from "next/navigation";
 import { InlineLoadError } from "../../components/InlineLoadError";
-import { useCurrentUser } from "../../lib/auth";
+import { useCurrentUser, usePermissions } from "../../lib/auth";
 import { useI18n } from "../../lib/i18n";
 import { useTransactionOperatorName } from "./api/activity-lookups";
 import { useLedgerPage } from "./api/ledger";
@@ -17,6 +17,7 @@ export default function TransactionRouteScreen({ id }: { id: string }) {
   const router = useRouter();
   const { store } = useInventoryStore();
   const activeUser = useCurrentUser();
+  const permissions = usePermissions();
   const { t } = useI18n();
   const ledger = useLedgerPage(
     { transaction_id: id },
@@ -49,10 +50,11 @@ export default function TransactionRouteScreen({ id }: { id: string }) {
   }
 
   const transaction = ledger.transactions.find((entry) => entry.id === id);
-  // Staff only see their own movements in History; the API enforces this too.
+  // Holders of movements.read.all can view others' transactions; otherwise only own.
   const visible =
     transaction &&
-    (activeUser.role !== "staff" || transaction.userId === activeUser.id);
+    (permissions.has("movements.read.all") ||
+      transaction.userId === activeUser.id);
 
   if (!visible) {
     return (
@@ -75,6 +77,7 @@ export default function TransactionRouteScreen({ id }: { id: string }) {
       store={store}
       transaction={transaction}
       operatorName={operatorName}
+      hasHiddenLines={ledger.hasHiddenLines}
       onBack={() => router.back()}
     />
   );

@@ -137,9 +137,9 @@ type gatewayInvite struct {
 	Token string `json:"token"`
 }
 
-// Register mounts the member routes on the versioned group. Each route needs an
-// active organization and no Falak permission: Orbit Auth enforces the owner,
-// admin and member tiers on every call the handler proxies.
+// Register mounts the member routes on the versioned group. Read and invite
+// routes enforce Falak permissions (accepting site-scoped grants where
+// applicable), and Orbit Auth additionally enforces owner/admin/member tiers.
 func (h MembersHandler) Register(v1 fiber.Router, authenticator Authenticator) {
 	if h.Locations == nil {
 		h.Locations = authenticator.Repository.Locations
@@ -151,10 +151,24 @@ func (h MembersHandler) Register(v1 fiber.Router, authenticator Authenticator) {
 		h.ScopeContainment = authenticator.Repository.ScopeContainment
 	}
 	guard := authenticator.Middleware("")
-	v1.Get("/members", guard, h.list)
-	v1.Get("/members/invites", guard, h.listInvites)
+	readMembersGuard := authenticator.MiddlewareAnyScopedAcrossSites(
+		nil,
+		PermIAMRolesRead,
+		PermIAMMembersInvite,
+		PermIAMMembersSuspend,
+		PermIAMAssignmentsManage,
+	)
+	readInvitesGuard := authenticator.MiddlewareAnyScopedAcrossSites(
+		nil,
+		PermIAMMembersInvite,
+		PermIAMRolesRead,
+		PermIAMAssignmentsManage,
+	)
+	revokeInviteGuard := authenticator.MiddlewareAnyScopedAcrossSites(nil, PermIAMMembersInvite)
+	v1.Get("/members", readMembersGuard, h.list)
+	v1.Get("/members/invites", readInvitesGuard, h.listInvites)
 	v1.Post("/members/invites", guard, h.createInvite)
-	v1.Delete("/members/invites/:id", guard, h.revokeInvite)
+	v1.Delete("/members/invites/:id", revokeInviteGuard, h.revokeInvite)
 	v1.Put("/members/:subject/tier", guard, h.setTier)
 	v1.Post("/members/:subject/suspend", guard, h.suspend)
 	v1.Post("/members/:subject/reactivate", guard, h.reactivate)
@@ -197,9 +211,12 @@ func (h MembersHandler) list(c fiber.Ctx) error {
 	if err != nil {
 		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to load members")
 	}
-	contacts, err := h.Store.MemberContacts(ctx, subjects)
-	if err != nil {
-		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to load members")
+	var contacts map[string]MemberContact
+	if HasPermission(c, PermPartiesSensitiveRead) {
+		contacts, err = h.Store.MemberContacts(ctx, subjects)
+		if err != nil {
+			return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to load members")
+		}
 	}
 	grants, err := h.Store.MemberGrants(ctx, subjects)
 	if err != nil {
@@ -284,10 +301,18 @@ func (h MembersHandler) listInvites(c fiber.Ctx) error {
 	if err != nil {
 		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to load invitations")
 	}
+	canReadInviteContacts, err := canReadInviteContactDetails(c)
+	if err != nil {
+		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to check invitation permissions")
+	}
 	now := time.Now()
 	invites := make([]MemberInvite, 0, len(listing.Invites))
 	for _, invite := range listing.Invites {
 		member := memberInviteFrom(invite)
+		if !canReadInviteContacts {
+			member.Email = ""
+			member.Phone = ""
+		}
 		member.Status = inviteStatusAt(invite, now)
 		if spec, ok := roleGrants[invite.ID]; ok {
 			member.Role = spec.RoleKey
@@ -304,6 +329,20 @@ func (h MembersHandler) listInvites(c fiber.Ctx) error {
 		invites = append(invites, member)
 	}
 	return c.JSON(fiber.Map{"invites": invites})
+}
+
+func canReadInviteContactDetails(c fiber.Ctx) (bool, error) {
+	if HasPermission(c, PermPartiesSensitiveRead) {
+		return true, nil
+	}
+	if CheckerFromCtx(c) != nil {
+		allSites, allowedSites, err := AllowedSites(c.Context(), PermIAMMembersInvite)
+		if err != nil {
+			return false, err
+		}
+		return allSites || len(allowedSites) > 0, nil
+	}
+	return HasPermission(c, PermIAMMembersInvite), nil
 }
 
 // createInviteResponse carries the invitation and its token. invite_path is the
