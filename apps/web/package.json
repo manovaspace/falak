@@ -19,7 +19,7 @@
     "@falak/web-shared": "workspace:*",
     "@hookform/resolvers": "^7.0.1",
     "@manovaspace/tokens": "^2.0.0",
-    "@manovaspace/ui": "^1.20.0",
+    "@manovaspace/ui": "^1.21.0",
     "@manovaspace/versioning": "workspace:*",
     "@tanstack/react-query": "^5.105.1",
     "next": "catalog:",
