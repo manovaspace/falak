@@ -46,9 +46,8 @@ func loadWorkPay(ctx context.Context, queries *sqlcgen.Queries, org uuid.UUID, p
 	engagements := map[uuid.UUID]*WorkLogEngagement{}
 	days := make([]WorkDay, 0, len(logRows))
 	for _, row := range logRows {
-		engagement, ok := engagements[row.EngagementID]
-		if !ok {
-			engagement = &WorkLogEngagement{ID: row.EngagementID, PartyID: row.PartyID, SiteID: row.SiteID, Type: WorkEngagementDaily}
+		if _, ok := engagements[row.EngagementID]; !ok {
+			engagement := &WorkLogEngagement{ID: row.EngagementID, PartyID: row.PartyID, SiteID: row.SiteID, Type: WorkEngagementDaily}
 			if row.Minutes.Valid {
 				engagement.Type = WorkEngagementHourly
 			}

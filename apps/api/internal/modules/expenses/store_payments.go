@@ -17,18 +17,6 @@ import (
 	"github.com/manovaspace/orbit-auth/tenancy"
 )
 
-const settledPaymentChequeCondition = `(
-	p.cheque_id IS NULL
-	OR EXISTS (
-		SELECT 1 FROM expenses.cheques ch
-		WHERE ch.org_id = p.org_id AND ch.id = p.cheque_id
-		  AND (
-			(p.direction = 'out' AND ((ch.direction = 'issued' AND ch.status IN ('delivered', 'cleared')) OR (ch.direction = 'received' AND ch.status = 'transferred')))
-			OR (p.direction = 'in' AND ch.direction = 'received' AND ch.status IN ('received', 'confirmed', 'deposited', 'cleared', 'transferred'))
-		  )
-	)
-)`
-
 func isChequePaymentUniqueViolation(err error) bool {
 	var pgErr *pgconn.PgError
 	return errors.As(err, &pgErr) && pgErr.Code == "23505" && pgErr.ConstraintName == "payments_org_cheque_direction_active_uq"

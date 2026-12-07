@@ -283,33 +283,6 @@ func (s *PostgresStore) repostTx(ctx context.Context, tx *sql.Tx, event LedgerRe
 	return s.reposter.RepostExpenseTx(ctx, tx, event)
 }
 
-// expensePaidLateral derives the paid Rial total once per expense so listing,
-// counting, and status filtering share one definition. The allocations and
-// payment rows are correlated to the expense's organization, so a ledger row
-// cannot contribute to another organization's expense.
-const expensePaidLateral = ` LEFT JOIN LATERAL (SELECT COALESCE(SUM(pa.amount_minor_units),0) AS paid FROM expenses.payment_allocations pa JOIN expenses.payments p ON p.org_id=pa.org_id AND p.id=pa.payment_id WHERE pa.org_id=r.org_id AND pa.entry_id=r.id AND p.voided_at IS NULL AND ` + settledPaymentChequeCondition + `) pay ON TRUE`
-
-// Display names are resolved through the identity port, never by joining
-// identity tables. The empty string keeps the column positions stable.
-// expenseReferenceJoins resolves the account account and provider names. Both
-// joins match on (org_id, id), so a row from another organization never names
-// a expense. A expense with no account or provider gets NULL names.
-const expenseReferenceJoins = ` LEFT JOIN expenses.accounts pa ON pa.org_id=r.org_id AND pa.id=r.account_id LEFT JOIN expenses.providers rc ON rc.org_id=r.org_id AND rc.id=r.provider_id`
-
-// scopeExpenseWhere appends the organization from the request context and
-// excludes drafts to a filter fragment built by the HTTP layer. The caller's
-// argument slice is not reused, so its placeholder numbering stays intact.
-// Expense filters are written against the r alias used by the count, list,
-// and export queries.
-func scopeExpenseWhere(where string, args []any, orgID uuid.UUID) (string, []any) {
-	args = append(append([]any{}, args...), orgID)
-	condition := fmt.Sprintf("r.org_id=$%d AND r.record_status='posted' AND r.type='out'", len(args))
-	if where == "" {
-		return " WHERE " + condition, args
-	}
-	return where + " AND " + condition, args
-}
-
 // displayNames resolves each subject once for a page of rows. A nil port keeps
 // the empty names (unit tests that only exercise amount rules).
 func (s *PostgresStore) displayNames(ctx context.Context, subjects []string) (map[string]string, error) {
@@ -2447,14 +2420,6 @@ func nullableUUID(value *string) (uuid.NullUUID, error) {
 		return uuid.NullUUID{}, err
 	}
 	return uuid.NullUUID{UUID: parsed, Valid: true}, nil
-}
-
-// optionalUUIDArg is the SQL argument for a nullable uuid column: nil binds NULL.
-func optionalUUIDArg(value *uuid.UUID) any {
-	if value == nil {
-		return nil
-	}
-	return value.String()
 }
 
 func nullTime(value *time.Time) sql.NullTime {
