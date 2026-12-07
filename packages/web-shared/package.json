@@ -1,0 +1,29 @@
+{
+  "name": "@falak/web-shared",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./i18n": "./src/i18n.tsx",
+    "./tokens": "./src/generate-tokens.mjs"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "bun test src",
+    "clean": "rm -rf dist"
+  },
+  "peerDependencies": {
+    "react": "^19.0.0"
+  },
+  "dependencies": {
+    "@manovaspace/tokens": "^2.0.0"
+  },
+  "devDependencies": {
+    "@manovaspace/tsconfig": "^0.1.2",
+    "@types/node": "^26.6.6",
+    "@types/react": "^19.3.0",
+    "react": "catalog:",
+    "typescript": "^6.0.3"
+  }
+}
