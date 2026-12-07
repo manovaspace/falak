@@ -80,15 +80,18 @@ function InviteContent() {
   const { token, invite } = entry;
 
   const footer = (
-    <Button
-      type="button"
-      variant="ghost"
-      className="-ms-3 min-h-11 gap-2 px-3 text-muted-foreground shadow-none"
-      onClick={() => setLocale(locale === "fa" ? "en" : "fa")}
-    >
-      <Icon name="language" />
-      {locale === "fa" ? t("languageEnglish") : t("languagePersian")}
-    </Button>
+    <div className="text-muted-foreground">
+      <Button
+        type="button"
+        variant="ghost"
+        size="touch"
+        className="-ms-3 px-3"
+        onClick={() => setLocale(locale === "fa" ? "en" : "fa")}
+      >
+        <Icon name="language" />
+        {locale === "fa" ? t("languageEnglish") : t("languagePersian")}
+      </Button>
+    </div>
   );
 
   const shellTenant = tenant
@@ -140,7 +143,9 @@ function InviteContent() {
     authOptions.google ? (
       <InviteGoogleAction slug={preview.org_slug} inviteToken={invite.token} />
     ) : !authOptions.ready ? (
-      <Skeleton className="h-12 w-full" aria-hidden="true" />
+      <div className="flex h-12 w-full" aria-hidden="true">
+        <Skeleton className="w-full" />
+      </div>
     ) : null
   ) : null;
   const tierLine = t(inviteTierHelpKey(preview.role));
@@ -164,9 +169,11 @@ function InviteContent() {
           <p className="m-0 text-sm text-foreground">
             {t("inviteOtherHostText").replace("{org}", preview.org_name)}
           </p>
-          <Button asChild className="h-12 w-full font-bold">
+          <Button asChild className="h-12 w-full">
             <a href={invite.otherHost} rel="noreferrer">
-              {t("inviteOtherHostAction").replace("{org}", preview.org_name)}
+              <span className="font-bold">
+                {t("inviteOtherHostAction").replace("{org}", preview.org_name)}
+              </span>
             </a>
           </Button>
         </div>
@@ -187,8 +194,10 @@ function InviteContent() {
           <p role="status" className="m-0 text-sm text-foreground">
             {t("inviteReady")}
           </p>
-          <Button asChild className="h-12 w-full font-bold">
-            <Link href="/login">{t("signIn")}</Link>
+          <Button asChild className="h-12 w-full">
+            <Link href="/login">
+              <span className="font-bold">{t("signIn")}</span>
+            </Link>
           </Button>
         </div>
       </AuthShell>

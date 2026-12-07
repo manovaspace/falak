@@ -423,9 +423,9 @@ export const KIT_LOOK_OVERRIDE = {
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
   "components/auth/InvitePage.tsx": {
-    count: 9,
+    count: 3,
     reason:
-      "pre-ADR-078 look classes on kit components (h-12, font-medium, min-h-11, px-3, …)",
+      "footer ghost Button px-3 (touch size uses px-4) and primary CTA Buttons h-12 (48px height; kit touch size is h-11)",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
   "components/auth/invite/InviteAcceptStep.tsx": {
