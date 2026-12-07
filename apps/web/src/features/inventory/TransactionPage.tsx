@@ -4,7 +4,7 @@ import { Row, RowList } from "@manovaspace/ui";
 import { useMemo } from "react";
 import Icon from "../../components/Icon";
 import { ToneIcon } from "../../components/ToneIcon";
-import { IconButton, PageTitle, ToneBadge } from "../../components/ui";
+import { BackButton, PageTitle, ToneBadge } from "../../components/ui";
 import { ItemAvatar } from "../../components/wizards";
 import { type Locale, useI18n } from "../../lib/i18n";
 import { localizedName } from "../../lib/localized-name";
@@ -103,18 +103,11 @@ export function TransactionPage({
   };
 
   return (
-    <div className="page">
+    <div className="pt-12 pb-8 max-[35rem]:pt-8">
       <PageTitle
         title={t(transaction.type)}
         subtitle={formatDateTime(transaction.createdAt, locale)}
-        leading={
-          <IconButton
-            className="page-back"
-            icon="back"
-            label={t("back")}
-            onClick={onBack}
-          />
-        }
+        leading={<BackButton label={t("back")} onClick={onBack} />}
       />
       <section className="detail-summary">
         <ToneIcon tone={meta.tone}>

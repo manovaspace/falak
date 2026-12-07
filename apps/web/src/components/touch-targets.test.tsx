@@ -16,12 +16,6 @@ function read(relativePath: string) {
   return fs.readFileSync(path.resolve(srcRoot, relativePath), "utf-8");
 }
 
-function block(source: string, opener: string, length = 240) {
-  const start = source.indexOf(opener);
-  assert.notEqual(start, -1, `Expected to find ${opener}`);
-  return source.slice(start, start + length);
-}
-
 describe("touch targets on shared components", () => {
   afterEach(() => cleanup());
 
@@ -153,10 +147,11 @@ describe("touch targets below the lg breakpoint (CSS & feature screens)", () => 
     assert.equal(css.includes(".touch-target"), false);
   });
 
-  it("raises the detail back button and the progressive dialog's controls in globals.css", () => {
-    const pageBack = block(css, ".page-back {");
-    assert.ok(pageBack.includes("min-width: 2.75rem"));
-    assert.ok(pageBack.includes("min-height: 2.75rem"));
+  it("retires .page-back from globals.css and raises BackButton and progressive dialog controls", () => {
+    assert.equal(css.includes(".page-back"), false);
+    const ui = read("components/ui.tsx");
+    assert.ok(ui.includes("max-lg:min-w-11"));
+    assert.ok(ui.includes("max-lg:min-h-11"));
 
     assert.ok(
       css.includes(

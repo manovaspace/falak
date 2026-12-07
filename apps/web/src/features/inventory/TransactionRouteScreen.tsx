@@ -33,7 +33,7 @@ export default function TransactionRouteScreen({ id }: { id: string }) {
 
   if (ledger.isError) {
     return (
-      <div className="page space-y-3">
+      <div className="pt-12 pb-8 max-[35rem]:pt-8 space-y-3">
         <InlineLoadError
           message={t("historyLoadFailed")}
           onRetry={ledger.retry}
@@ -56,7 +56,7 @@ export default function TransactionRouteScreen({ id }: { id: string }) {
 
   if (!visible) {
     return (
-      <div className="page space-y-3">
+      <div className="pt-12 pb-8 max-[35rem]:pt-8 space-y-3">
         <p role="alert" className="font-medium text-destructive">
           {t("transactionNotFound")}
         </p>

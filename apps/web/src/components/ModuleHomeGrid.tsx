@@ -29,7 +29,7 @@ export function ModuleHome({
   children: ReactNode;
 }) {
   return (
-    <div className="page !pt-1 !pb-28 lg:!pb-6 mx-auto max-w-5xl space-y-6">
+    <div className="pt-1 pb-28 lg:pb-6 mx-auto max-w-5xl space-y-6">
       {leading}
       {children}
     </div>

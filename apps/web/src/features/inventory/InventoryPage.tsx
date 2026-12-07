@@ -167,7 +167,7 @@ export default function InventoryPage({
       );
     }
     return (
-      <div className="page p-6">
+      <div className="px-6 pt-12 pb-8 max-[35rem]:pt-8">
         {status === "loading" && <ListPageSkeleton rows={3} />}
         {status === "missing" && <EmptyState title={t("itemNotFound")} />}
         {status === "error" && (
@@ -190,7 +190,7 @@ export default function InventoryPage({
       );
     }
     return (
-      <div className="page p-6">
+      <div className="px-6 pt-12 pb-8 max-[35rem]:pt-8">
         {status === "loading" && <ListPageSkeleton rows={3} />}
         {status === "missing" && <EmptyState title={t("locationNotFound")} />}
         {status === "error" && (

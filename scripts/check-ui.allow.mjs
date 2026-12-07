@@ -173,8 +173,8 @@ export const KIT_LOOK_OVERRIDE = {
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
   "features/people/EmployeePage.tsx": {
-    count: 2,
-    reason: "pre-ADR-078 look classes on kit components (page-back, size-11)",
+    count: 1,
+    reason: "pre-ADR-078 look classes on kit components (size-11)",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
   "features/people/EmployeeKpiSection.tsx": {

@@ -113,7 +113,7 @@ export function AppListPage({
     : undefined;
 
   return (
-    <div className="page list-page-frame !pt-0 !pb-0">
+    <div className="list-page-frame pt-0 pb-0">
       <ListPage
         {...name}
         description={description}

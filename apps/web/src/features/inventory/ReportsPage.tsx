@@ -70,7 +70,7 @@ export default function ReportsPage({ onBack: _onBack }: ReportsPageProps) {
   }
 
   return (
-    <div className="page space-y-4 max-w-5xl mx-auto px-4 py-6">
+    <div className="pt-12 pb-8 max-[35rem]:pt-8 space-y-4 max-w-5xl mx-auto px-4">
       {summary.isError ? (
         <div
           role="alert"

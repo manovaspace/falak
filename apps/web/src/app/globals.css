@@ -240,10 +240,6 @@ html[dir="rtl"] .dialog {
   margin-inline: auto;
 }
 
-.page {
-  padding-block: 3rem 2rem;
-}
-
 /* Gutter and bottom spacing the list shell hands to the kit ListPage (inset="shell"). */
 .list-page-frame {
   --list-page-gutter: 1rem;
@@ -256,31 +252,8 @@ html[dir="rtl"] .dialog {
   }
 }
 
-.page-title {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 1rem;
-  margin-bottom: 1rem;
-}
-
-.page-title > div {
-  flex: 1;
-  min-width: 0;
-}
-
-html[dir="rtl"] .page-back svg {
-  transform: scaleX(-1);
-}
-
 html[dir="rtl"] .adjust-strip__arrow {
   transform: scaleX(-1);
-}
-
-.page-title p {
-  margin: 0.45rem 0 0;
-  color: var(--muted-foreground);
-  font-size: 1rem;
 }
 
 .adjust-strip {
@@ -479,13 +452,6 @@ html[dir="rtl"] .adjust-strip__arrow {
   [role="radiogroup"] > button[role="radio"] {
     min-height: 2.75rem;
     min-width: 2.75rem;
-  }
-
-  /* The icon back button on detail pages ships at 36px; below lg it takes the
-     same 44px target as every other app action. */
-  .page-back {
-    min-width: 2.75rem;
-    min-height: 2.75rem;
   }
 
   /* ProgressiveDialog belongs to @manovaspace/ui and has no size prop, so its
@@ -1116,14 +1082,6 @@ body.dialog-open {
 @media (max-width: 560px) {
   .app-content {
     width: min(100%, var(--content));
-  }
-
-  .page {
-    padding-top: 2rem;
-  }
-
-  .page-title {
-    margin-bottom: 1.5rem;
   }
 
   .location-grid {

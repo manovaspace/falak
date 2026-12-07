@@ -31,6 +31,30 @@ export function IconButton({
   );
 }
 
+/**
+ * Detail-page back button: 44px touch target below `lg` and mirrored icon in RTL.
+ */
+export function BackButton({
+  className = "",
+  label,
+  ...props
+}: Omit<ButtonHTMLAttributes<HTMLButtonElement>, "children"> & {
+  label: string;
+}) {
+  return (
+    <Button
+      variant="ghost"
+      size="icon"
+      className={`max-lg:min-w-11 max-lg:min-h-11 ${className}`.trim()}
+      aria-label={label}
+      title={label}
+      {...props}
+    >
+      <Icon name="back" className="rtl:-scale-x-100" />
+    </Button>
+  );
+}
+
 export function TextField({
   label,
   icon,
@@ -84,11 +108,11 @@ export function PageTitle({
 }) {
   useShellTitle(title);
   return (
-    <header className="page-title">
+    <header className="mb-4 flex items-start justify-between gap-4 max-[35rem]:mb-6">
       {leading}
       {subtitle && (
-        <div>
-          <p>{subtitle}</p>
+        <div className="min-w-0 flex-1">
+          <p className="mt-2 text-base text-muted-foreground">{subtitle}</p>
         </div>
       )}
     </header>

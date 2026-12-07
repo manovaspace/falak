@@ -21,7 +21,7 @@ export function KpiPage() {
   if (!ready || !state) return <p>{t("commonLoading")}</p>;
 
   return (
-    <div className="page !pt-1 !pb-28 lg:!pb-4">
+    <div className="pt-1 pb-28 lg:pb-4">
       <div className="mx-auto max-w-2xl space-y-5">
         <p className="text-sm text-muted-foreground">{t("kpiScoringHint")}</p>
 

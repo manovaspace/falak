@@ -4,7 +4,7 @@ import { Button, EmptyState } from "@manovaspace/ui";
 import { useDialog } from "../../components/Dialog";
 import { InlineLoadError } from "../../components/InlineLoadError";
 import { ItemAvatar } from "../../components/ItemAvatar";
-import { IconButton, ToneBadge } from "../../components/ui";
+import { BackButton, ToneBadge } from "../../components/ui";
 import { useI18n } from "../../lib/i18n";
 import { localizedName } from "../../lib/localized-name";
 import type {
@@ -93,11 +93,10 @@ export default function CatalogDetailPanel({
           ? t("locationNotFound")
           : t("catalogEntryNotFound");
     return (
-      <div className="page catalog-detail">
+      <div className="pt-12 pb-8 max-[35rem]:pt-8 catalog-detail">
         <div className="catalog-detail__header">
-          <IconButton
-            className="page-back border-border bg-card"
-            icon="back"
+          <BackButton
+            className="border-border bg-card"
             label={t("back")}
             onClick={onBack}
           />
@@ -147,11 +146,10 @@ export default function CatalogDetailPanel({
   };
 
   return (
-    <div className="page catalog-detail">
+    <div className="pt-12 pb-8 max-[35rem]:pt-8 catalog-detail">
       <div className="catalog-detail__header">
-        <IconButton
-          className="page-back border-border bg-card"
-          icon="back"
+        <BackButton
+          className="border-border bg-card"
           label={t("back")}
           onClick={onBack}
         />
