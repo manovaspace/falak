@@ -32,6 +32,8 @@ type AccessRequest struct {
 	Note       string           `json:"note,omitempty"`
 	Status     string           `json:"status"`
 	CreatedAt  time.Time        `json:"created_at"`
+	ResolvedAt *time.Time       `json:"resolved_at"`
+	ResolvedBy *string          `json:"resolved_by"`
 }
 
 // AccessRequestPage is the paginated response for GET /api/v1/iam/access-requests.
@@ -67,6 +69,35 @@ type AccessRequestNotifier interface {
 type AccessRequestStore interface {
 	CreateAccessRequest(ctx context.Context, req AccessRequest) (AccessRequest, error)
 	ListAccessRequests(ctx context.Context) ([]AccessRequest, error)
+	GetAccessRequest(ctx context.Context, id uuid.UUID) (AccessRequest, error)
+	ResolveAccessRequest(ctx context.Context, id uuid.UUID, decision, note, actor string) (AccessRequest, error)
+}
+
+var (
+	// ErrAccessRequestNotFound reports an id that the organization in ctx never
+	// recorded as an access request.
+	ErrAccessRequestNotFound = errors.New("access request not found")
+	// ErrAccessRequestResolved reports a request that already has a resolve entry.
+	ErrAccessRequestResolved = errors.New("access request already resolved")
+)
+
+const (
+	accessRequestDecisionApproved  = "approved"
+	accessRequestDecisionDismissed = "dismissed"
+	accessRequestStatusPending     = "pending"
+)
+
+// accessRequestResolution is the after value of an access.request_resolved entry.
+type accessRequestResolution struct {
+	RequestID string `json:"request_id"`
+	Decision  string `json:"decision"`
+	Note      string `json:"note,omitempty"`
+}
+
+// accessRequestResolveInput is the body of POST /api/v1/iam/access-requests/{id}/resolve.
+type accessRequestResolveInput struct {
+	Decision string `json:"decision"`
+	Note     string `json:"note"`
 }
 
 // CreateAccessRequest records an access.requested audit entry in
@@ -112,38 +143,129 @@ func (s *PostgresAccessStore) CreateAccessRequest(ctx context.Context, req Acces
 }
 
 // ListAccessRequests returns access requests recorded in identity.iam_audit
-// for the organization in ctx, newest first.
+// for the organization in ctx, newest first, with status derived from the
+// latest resolve entry.
 func (s *PostgresAccessStore) ListAccessRequests(ctx context.Context) ([]AccessRequest, error) {
-	org := orgID(ctx)
 	tx, err := database.BeginTx(ctx, s.db, &sql.TxOptions{ReadOnly: true})
 	if err != nil {
 		return nil, err
 	}
 	defer func() { _ = tx.Rollback() }()
+	return accessRequestsTx(ctx, tx, orgID(ctx), "")
+}
 
+// GetAccessRequest returns one access request of the organization in ctx. An
+// id the organization never recorded wraps ErrAccessRequestNotFound.
+func (s *PostgresAccessStore) GetAccessRequest(ctx context.Context, id uuid.UUID) (AccessRequest, error) {
+	tx, err := database.BeginTx(ctx, s.db, &sql.TxOptions{ReadOnly: true})
+	if err != nil {
+		return AccessRequest{}, err
+	}
+	defer func() { _ = tx.Rollback() }()
+	items, err := accessRequestsTx(ctx, tx, orgID(ctx), id.String())
+	if err != nil {
+		return AccessRequest{}, err
+	}
+	if len(items) == 0 {
+		return AccessRequest{}, ErrAccessRequestNotFound
+	}
+	return items[0], nil
+}
+
+// ResolveAccessRequest records an access.request_resolved entry for a request
+// of the organization in ctx. An advisory lock on the request id serializes
+// concurrent resolutions, so one decision is recorded. A request that already
+// has a decision wraps ErrAccessRequestResolved. The entry records the decision
+// only; it does not create an assignment.
+func (s *PostgresAccessStore) ResolveAccessRequest(ctx context.Context, id uuid.UUID, decision, note, actor string) (AccessRequest, error) {
+	org := orgID(ctx)
+	tx, err := database.BeginTx(ctx, s.db, nil)
+	if err != nil {
+		return AccessRequest{}, err
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	if _, err := tx.ExecContext(ctx, `SELECT pg_advisory_xact_lock(hashtext($1))`, "identity.access_request:"+id.String()); err != nil {
+		return AccessRequest{}, err
+	}
+	items, err := accessRequestsTx(ctx, tx, org, id.String())
+	if err != nil {
+		return AccessRequest{}, err
+	}
+	if len(items) == 0 {
+		return AccessRequest{}, ErrAccessRequestNotFound
+	}
+	if items[0].Status != accessRequestStatusPending {
+		return AccessRequest{}, ErrAccessRequestResolved
+	}
+	if err := InsertAuditTx(ctx, tx, org, AuditEntry{
+		ActorSubject: actor,
+		Action:       iamaudit.ActionAccessRequestResolved,
+		TargetType:   "access_request",
+		TargetID:     id.String(),
+		After:        accessRequestResolution{RequestID: id.String(), Decision: decision, Note: note},
+		Reason:       note,
+	}); err != nil {
+		return AccessRequest{}, err
+	}
+	items, err = accessRequestsTx(ctx, tx, org, id.String())
+	if err != nil {
+		return AccessRequest{}, err
+	}
+	if err := tx.Commit(); err != nil {
+		return AccessRequest{}, err
+	}
+	return items[0], nil
+}
+
+// accessRequestsTx reads access requests and their resolve entries for one
+// organization, newest first. A non-empty requestID limits the read to that
+// request. Status comes from the latest resolve entry of each request.
+func accessRequestsTx(ctx context.Context, tx *sql.Tx, org uuid.UUID, requestID string) ([]AccessRequest, error) {
 	rows, err := tx.QueryContext(ctx, `
-		SELECT actor_subject, target_id, after, reason, created_at
+		SELECT action, actor_subject, target_id, after, reason, created_at
 		FROM identity.iam_audit
-		WHERE org_id = $1 AND action = $2
+		WHERE org_id = $1 AND action IN ($2, $3) AND ($4 = '' OR target_id = $4)
 		ORDER BY created_at DESC, id DESC`,
-		org, iamaudit.ActionAccessRequested,
+		org, iamaudit.ActionAccessRequested, iamaudit.ActionAccessRequestResolved, requestID,
 	)
 	if err != nil {
 		return nil, err
 	}
 	defer func() { _ = rows.Close() }()
 
+	type resolution struct {
+		decision string
+		by       string
+		at       time.Time
+	}
+	resolutions := make(map[string]resolution)
 	items := make([]AccessRequest, 0)
 	for rows.Next() {
 		var (
+			action       string
 			actorSubject string
 			targetID     string
 			afterRaw     []byte
 			reason       string
 			createdAt    time.Time
 		)
-		if err := rows.Scan(&actorSubject, &targetID, &afterRaw, &reason, &createdAt); err != nil {
+		if err := rows.Scan(&action, &actorSubject, &targetID, &afterRaw, &reason, &createdAt); err != nil {
 			return nil, err
+		}
+		if action == iamaudit.ActionAccessRequestResolved {
+			// Rows are newest first, so the first entry seen is the latest decision.
+			if _, seen := resolutions[targetID]; seen {
+				continue
+			}
+			var res accessRequestResolution
+			if len(afterRaw) > 0 {
+				if err := json.Unmarshal(afterRaw, &res); err != nil {
+					return nil, fmt.Errorf("decode access request resolution %s: %w", targetID, err)
+				}
+			}
+			resolutions[targetID] = resolution{decision: res.Decision, by: actorSubject, at: createdAt.UTC()}
+			continue
 		}
 		var req AccessRequest
 		if len(afterRaw) > 0 {
@@ -162,9 +284,6 @@ func (s *PostgresAccessStore) ListAccessRequests(ctx context.Context) ([]AccessR
 		if req.Note == "" {
 			req.Note = reason
 		}
-		if req.Status == "" {
-			req.Status = "pending"
-		}
 		if req.CreatedAt.IsZero() {
 			req.CreatedAt = createdAt.UTC()
 		}
@@ -172,6 +291,18 @@ func (s *PostgresAccessStore) ListAccessRequests(ctx context.Context) ([]AccessR
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
+	}
+	for i := range items {
+		items[i].Status = accessRequestStatusPending
+		items[i].ResolvedAt = nil
+		items[i].ResolvedBy = nil
+		if res, ok := resolutions[items[i].ID.String()]; ok {
+			resolvedAt := res.at
+			resolvedBy := res.by
+			items[i].Status = res.decision
+			items[i].ResolvedAt = &resolvedAt
+			items[i].ResolvedBy = &resolvedBy
+		}
 	}
 	return items, nil
 }
@@ -264,6 +395,12 @@ func (r Repository) ListAccessRequests(c fiber.Ctx) error {
 	if err != nil {
 		return middleware.RespondError(c, fiber.StatusBadRequest, apierr.InvalidPagination, err.Error())
 	}
+	statusFilter := strings.TrimSpace(c.Query("status"))
+	switch statusFilter {
+	case "", accessRequestStatusPending, accessRequestDecisionApproved, accessRequestDecisionDismissed:
+	default:
+		return middleware.RespondError(c, fiber.StatusBadRequest, apierr.InvalidStatus, "Set status to pending, approved or dismissed.")
+	}
 	store, ok := r.Store.(AccessRequestStore)
 	if !ok {
 		return apierr.New(fiber.StatusServiceUnavailable, apierr.ServiceUnavailable, "access request storage unavailable")
@@ -293,6 +430,9 @@ func (r Repository) ListAccessRequests(c fiber.Ctx) error {
 	locationParentSites := make(map[string]uuid.UUID)
 	visible := make([]AccessRequest, 0, len(all))
 	for _, req := range all {
+		if statusFilter != "" && req.Status != statusFilter {
+			continue
+		}
 		scopeType, scopeID := "", ""
 		if req.Scope != nil {
 			scopeType = req.Scope.Type
@@ -326,6 +466,96 @@ func (r Repository) ListAccessRequests(c fiber.Ctx) error {
 		PageSize: pg.PageSize,
 		Total:    total,
 	})
+}
+
+// ResolveAccessRequest handles POST /api/v1/iam/access-requests/{id}/resolve.
+// The caller must be eligible for the request under the same rule the list
+// uses: an active assignment that covers the request scope, grants
+// iam.assignments.manage and grants the requested permission. The decision is
+// recorded only; granting the role stays a separate assignment call.
+func (r Repository) ResolveAccessRequest(c fiber.Ctx) error {
+	id, err := uuid.Parse(c.Params("id"))
+	if err != nil {
+		return middleware.RespondError(c, fiber.StatusNotFound, apierr.AccessRequestNotFound, "Access request not found.")
+	}
+	var input accessRequestResolveInput
+	if err := c.Bind().Body(&input); err != nil {
+		return middleware.RespondError(c, fiber.StatusBadRequest, apierr.InvalidBody, "The access request resolve body is not valid.")
+	}
+	decision := strings.TrimSpace(input.Decision)
+	if decision != accessRequestDecisionApproved && decision != accessRequestDecisionDismissed {
+		return middleware.RespondError(c, fiber.StatusBadRequest, apierr.InvalidDecision, "Set decision to approved or dismissed.")
+	}
+	note := strings.TrimSpace(input.Note)
+	if utf8.RuneCountInString(note) > maxAccessRequestNoteRunes {
+		return middleware.RespondError(c, fiber.StatusBadRequest, apierr.InvalidReason, fmt.Sprintf("note must be at most %d characters", maxAccessRequestNoteRunes))
+	}
+	store, ok := r.Store.(AccessRequestStore)
+	if !ok {
+		return apierr.New(fiber.StatusServiceUnavailable, apierr.ServiceUnavailable, "access request storage unavailable")
+	}
+
+	req, err := store.GetAccessRequest(c.Context(), id)
+	switch {
+	case errors.Is(err, ErrAccessRequestNotFound):
+		return middleware.RespondError(c, fiber.StatusNotFound, apierr.AccessRequestNotFound, "Access request not found.")
+	case err != nil:
+		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "The server could not load the access request.")
+	}
+	if err := r.requireCanDecideAccessRequest(c, req); err != nil {
+		return middleware.RespondFailure(c, err)
+	}
+
+	resolved, err := store.ResolveAccessRequest(c.Context(), id, decision, note, Subject(c))
+	switch {
+	case errors.Is(err, ErrAccessRequestResolved):
+		return middleware.RespondError(c, fiber.StatusConflict, apierr.AccessRequestResolved, "The access request is already resolved.")
+	case errors.Is(err, ErrAccessRequestNotFound):
+		return middleware.RespondError(c, fiber.StatusNotFound, apierr.AccessRequestNotFound, "Access request not found.")
+	case err != nil:
+		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "The server could not record the access request decision.")
+	}
+	return c.JSON(resolved)
+}
+
+// requireCanDecideAccessRequest applies the list's eligibility rule to one
+// request. It returns a structured 403 when the caller is not eligible.
+func (r Repository) requireCanDecideAccessRequest(c fiber.Ctx, req AccessRequest) error {
+	catalog, err := NewCatalog()
+	if err != nil {
+		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to load permission catalog")
+	}
+	roles, err := r.Store.ListRoleDefinitions(c.Context())
+	if err != nil {
+		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to load roles")
+	}
+	callerEntries, err := r.Store.ListRoleAssignmentEntries(c.Context(), Subject(c))
+	if err != nil {
+		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to load caller assignments")
+	}
+	scopeType, scopeID := "", ""
+	if req.Scope != nil {
+		scopeType = req.Scope.Type
+		scopeID = req.Scope.ID
+	}
+	parentSiteID, err := r.parentSiteForScope(c.Context(), PrincipalFromCtx(c).OrgID.String(), scopeType, scopeID)
+	if err != nil {
+		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to check scope containment")
+	}
+	allowed := subjectCanHandleAccessRequest(
+		filterActiveAssignments(callerEntries, r.currentTime()),
+		rolePermissionsMap(roles),
+		catalogImpliesMap(catalog),
+		authorization.Permission(req.Permission),
+		scopeType, scopeID, parentSiteID,
+	)
+	if allowed {
+		return nil
+	}
+	return forbiddenFixable(
+		"You do not have permission to resolve this access request for this scope.",
+		FixableByRolesForPermission(roles, catalog, authorization.Permission(req.Permission)),
+	)
 }
 
 func (r Repository) currentTime() time.Time {

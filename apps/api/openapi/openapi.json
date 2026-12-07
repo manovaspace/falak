@@ -342,10 +342,28 @@
           "permission": {
             "type": "string"
           },
+          "resolved_at": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "resolved_by": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "scope": {
             "$ref": "#/components/schemas/RoleAssignmentScope"
           },
           "status": {
+            "enum": [
+              "pending",
+              "approved",
+              "dismissed"
+            ],
             "type": "string"
           },
           "subject": {
@@ -399,6 +417,25 @@
             "type": "object"
           }
         ]
+      },
+      "AccessRequestResolveInput": {
+        "properties": {
+          "decision": {
+            "enum": [
+              "approved",
+              "dismissed"
+            ],
+            "type": "string"
+          },
+          "note": {
+            "maxLength": 500,
+            "type": "string"
+          }
+        },
+        "required": [
+          "decision"
+        ],
+        "type": "object"
       },
       "AccessReviewMemberGrant": {
         "properties": {
@@ -6181,6 +6218,8 @@
             "description": "Stable machine code. Clients branch on this value. The message field is English text for logs, not for display.",
             "enum": [
               "access_not_assigned",
+              "access_request_not_found",
+              "access_request_resolved",
               "account_fields_required",
               "account_invalid_account_ref",
               "account_invalid_holder_subject",
@@ -6314,6 +6353,7 @@
               "invalid_cursor",
               "invalid_date",
               "invalid_date_range",
+              "invalid_decision",
               "invalid_display_name",
               "invalid_file",
               "invalid_filter",
@@ -9343,6 +9383,7 @@
               "staff.owner.invite",
               "staff.tenant.domain_retry",
               "access.requested",
+              "access.request_resolved",
               "member.suspended",
               "member.removed",
               "member.offboarding_handover",
@@ -24668,6 +24709,19 @@
           },
           {
             "$ref": "#/components/parameters/PageSize"
+          },
+          {
+            "description": "Filter by derived status. Omitted returns every status.",
+            "in": "query",
+            "name": "status",
+            "schema": {
+              "enum": [
+                "pending",
+                "approved",
+                "dismissed"
+              ],
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -24683,7 +24737,7 @@
           },
           "400": {
             "$ref": "#/components/responses/ApiError",
-            "description": "Invalid pagination"
+            "description": "Codes: invalid_pagination, invalid_status"
           },
           "403": {
             "$ref": "#/components/responses/ApiError",
@@ -24694,6 +24748,64 @@
           }
         },
         "summary": "List member access requests the calling manager is eligible to grant"
+      }
+    },
+    "/api/v1/iam/access-requests/{id}/resolve": {
+      "parameters": [
+        {
+          "in": "path",
+          "name": "id",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "type": "string"
+          }
+        }
+      ],
+      "post": {
+        "operationId": "resolveIamAccessRequest",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AccessRequestResolveInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccessRequest"
+                }
+              }
+            },
+            "description": "The access request with its derived status and resolution."
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Codes: invalid_body, invalid_decision, invalid_reason (note over 500 characters)"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "forbidden: the caller is not eligible for this request's permission and scope; fixable_by lists the roles that are"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "access_request_not_found when the id is unknown in this organization"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "access_request_resolved when the request already has a decision"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Approve or dismiss a member access request. Records the decision only; grant the role with a separate assignment."
       }
     },
     "/api/v1/iam/amount-limits": {

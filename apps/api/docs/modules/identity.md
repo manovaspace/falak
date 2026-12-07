@@ -200,6 +200,8 @@ permission.
 | `DELETE` | `/api/v1/iam/assignments/{id}` | `iam.assignments.manage` (per target scope) |
 | `PUT` | `/api/v1/iam/members/{subject}/display-name` | `iam.assignments.manage` (plus `users.admins.manage` for admin/developer targets) |
 | `GET` | `/api/v1/iam/audit?cursor=&action=&subject=` | `iam.audit.read` |
+| `GET` | `/api/v1/iam/access-requests?status=` | `iam.assignments.manage` (lists the requests the caller may decide) |
+| `POST` | `/api/v1/iam/access-requests/{id}/resolve` | `iam.assignments.manage` (the caller must be eligible for the request, see [Access requests](#access-requests)) |
 | `GET` | `/api/v1/iam/review/permissions/{permission}` | `iam.review.read` (filtered to caller's allowed sites; JSON or CSV) |
 | `GET` | `/api/v1/iam/review/members/{subject}` | `iam.review.read` (filtered to caller's allowed sites; JSON or CSV) |
 
@@ -340,8 +342,9 @@ audited actions are `role.created`, `role.updated`, `role.deleted`,
 `assignment.granted`, `assignment.updated`, `assignment.revoked`,
 `assignment.replaced` (written by store-level `ReplaceAssignment`),
 `assignment.expired`, `subject.first_seen`, `module.enabled`,
-`module.disabled`, `org.provisioned` and `assignments.removed` (a membership
-removal or suspension). `before` and `after` hold the changed object, null when
+`module.disabled`, `org.provisioned`, `assignments.removed` (a membership
+removal or suspension), `access.requested` and `access.request_resolved` (see
+[Access requests](#access-requests)). `before` and `after` hold the changed object, null when
 it did not exist on that side. The actor is the verified token subject, except
 that the operator command records `operator:<unix user>`, the provisioning
 consumer records `system:auth-event`, accepted invitations record
@@ -354,6 +357,35 @@ matches the actor, the target id or an assignment's `subject`. The table and
 trigger are created by `00026_iam_audit.sql`; the trigger refuses every
 `UPDATE` and `DELETE`, including for the database owner role the application uses in
 this repository.
+
+### Access requests
+
+A member asks for a permission with `POST /api/v1/me/access-requests`. The
+request is stored as an `access.requested` row in `identity.iam_audit`; there is
+no separate table. A manager resolves it with
+`POST /api/v1/iam/access-requests/{id}/resolve`, with the body
+`{ "decision": "approved" | "dismissed", "note": "" }`. `note` is optional and
+at most 500 runes.
+
+- **Eligibility.** The caller must hold an active assignment that covers the
+  request scope (an organization-wide assignment covers everything, a site
+  assignment covers the site and its locations), grants `iam.assignments.manage`
+  and grants the requested permission. This is the same rule the list uses, so
+  a request a manager can see is one the manager can resolve. Otherwise the
+  route returns `403 forbidden` with `fixable_by`.
+- **Record only.** An `approved` decision records the answer and creates no
+  assignment. Granting the role is a separate `POST /api/v1/iam/assignments`.
+- **One decision.** The resolve runs in one transaction under an advisory lock
+  on the request id. It appends an `access.request_resolved` row with the
+  `request_id`, `decision`, `note` and the actor. A second resolve returns
+  `409 access_request_resolved`. An unknown id, or an id that belongs to another
+  organization, returns `404 access_request_not_found`. A bad decision returns
+  `400 invalid_decision`.
+- **Status.** The list derives `status` (`pending`, `approved` or `dismissed`)
+  from the latest `access.request_resolved` row for each request. It also
+  returns `resolved_at` and `resolved_by`, both `null` while the request is
+  pending. `status` is an optional filter; without it the list returns every
+  status. An unknown status returns `400 invalid_status`.
 
 Do not trust request headers, JSON identity fields, browser role state, or a
 display name as proof of identity. The verified token subject is movement audit
