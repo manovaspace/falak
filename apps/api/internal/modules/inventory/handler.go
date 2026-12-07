@@ -649,15 +649,55 @@ func queryActive(c fiber.Ctx) (*bool, error) {
 // only their own movements, so an empty subject fails closed instead of falling
 // through to every operator.
 func dashboardScope(c fiber.Ctx) (DashboardScope, error) {
-	scope := DashboardScope{IncludeSeverity: identity.HasPermission(c, identity.PermInventoryBalanceRead)}
-	if identity.HasPermission(c, identity.PermMovementsReadAll) {
+	if identity.CheckerFromCtx(c) == nil {
+		scope := DashboardScope{IncludeSeverity: identity.HasPermission(c, identity.PermInventoryBalanceRead)}
+		if identity.HasPermission(c, identity.PermMovementsReadAll) {
+			return scope, nil
+		}
+		subject := strings.TrimSpace(identity.Subject(c))
+		if subject == "" {
+			return DashboardScope{}, identity.PermissionRequiredError(c, "movements.read.all or an identified subject is required to read the dashboard", identity.PermMovementsReadAll)
+		}
+		scope.OperatorID = subject
 		return scope, nil
 	}
+
+	allBal, balLocs, err := allowedLocations(c, identity.PermInventoryBalanceRead)
+	if err != nil {
+		return DashboardScope{}, errorFromLocationScope(err)
+	}
+	scope := DashboardScope{
+		IncludeSeverity:           allBal || len(balLocs) > 0,
+		RestrictSeverityLocations: !allBal,
+		SeverityLocations:         balLocs,
+	}
+
+	allMovAll, movAllLocs, err := allowedLocations(c, identity.PermMovementsReadAll)
+	if err != nil {
+		return DashboardScope{}, errorFromLocationScope(err)
+	}
+	if allMovAll {
+		return scope, nil
+	}
+	if len(movAllLocs) > 0 {
+		scope.RestrictLocations = true
+		scope.AllowedLocations = movAllLocs
+		return scope, nil
+	}
+
 	subject := strings.TrimSpace(identity.Subject(c))
 	if subject == "" {
 		return DashboardScope{}, identity.PermissionRequiredError(c, "movements.read.all or an identified subject is required to read the dashboard", identity.PermMovementsReadAll)
 	}
 	scope.OperatorID = subject
+	allMovOwn, movOwnLocs, err := allowedLocations(c, identity.PermMovementsReadOwn)
+	if err != nil {
+		return DashboardScope{}, errorFromLocationScope(err)
+	}
+	if !allMovOwn {
+		scope.RestrictLocations = true
+		scope.AllowedLocations = movOwnLocs
+	}
 	return scope, nil
 }
 

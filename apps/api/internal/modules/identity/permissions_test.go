@@ -2,6 +2,7 @@ package identity
 
 import (
 	"context"
+	"slices"
 	"testing"
 
 	authorization "github.com/manovaspace/orbit-auth/authorization"
@@ -147,5 +148,38 @@ func TestPermissionsForRolesMatchesEvaluator(t *testing.T) {
 		if got[i] != want[i] {
 			t.Fatalf("permissions = %v, want %v", got, want)
 		}
+	}
+}
+
+func TestSessionScopedAccessTracksScopesAndImplies(t *testing.T) {
+	store := fakeMemberStore{
+		grants: map[string][]AssignmentEntry{
+			"mixed": {
+				{Subject: "mixed", Role: "staff", ScopeType: ""},
+				{Subject: "mixed", Role: "supervisor", ScopeType: string(ScopeSite), ScopeID: "site-1"},
+			},
+		},
+	}
+	roles, perms, scoped, err := SessionScopedAccess(context.Background(), store, "mixed")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(roles, []string{"staff", "supervisor"}) {
+		t.Fatalf("roles = %v", roles)
+	}
+	if !slices.Contains(perms, string(PermMovementsReadAll)) || !slices.Contains(perms, string(PermMovementsReadOwn)) {
+		t.Fatalf("perms missing movement permissions: %v", perms)
+	}
+	byPerm := make(map[string]ScopedPermission, len(scoped))
+	for _, s := range scoped {
+		byPerm[s.Permission] = s
+	}
+	// movements.read.own is implied by org-wide staff -> all=true.
+	if own := byPerm[string(PermMovementsReadOwn)]; !own.All || len(own.Sites) != 0 {
+		t.Fatalf("movements.read.own = %+v, want All=true", own)
+	}
+	// movements.read.all is only from site-1 supervisor -> All=false, Sites=["site-1"].
+	if all := byPerm[string(PermMovementsReadAll)]; all.All || !slices.Equal(all.Sites, []string{"site-1"}) {
+		t.Fatalf("movements.read.all = %+v, want All=false Sites=[site-1]", all)
 	}
 }

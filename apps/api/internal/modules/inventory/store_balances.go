@@ -49,12 +49,19 @@ func (s *PostgresStore) GetInventoryBalances(ctx context.Context, page paginatio
 
 func (s *PostgresStore) GetDashboardSummary(ctx context.Context, recentLimit int, scope DashboardScope) (DashboardSummary, error) {
 	var summary DashboardSummary
+	movLocArg := locationFilterArg(scope.RestrictLocations, scope.AllowedLocations)
 	if err := s.db.QueryRowContext(ctx, `
 		SELECT
 		  (SELECT COUNT(*) FROM inventory.items WHERE org_id=$1 AND is_active),
 		  (SELECT COUNT(*) FROM inventory.locations WHERE org_id=$1 AND is_active),
-		  (SELECT COUNT(*) FROM inventory.stock_movements WHERE org_id=$1 AND movement_type <> 'TRANSFER_IN'
-		     AND ($2::text = '' OR operator_id = $2))`, orgID(ctx), scope.OperatorID).Scan(
+		  (SELECT COUNT(*) FROM inventory.stock_movements sm WHERE sm.org_id=$1 AND sm.movement_type <> 'TRANSFER_IN'
+		     AND ($2::text = '' OR sm.operator_id = $2)
+		     AND ($3::uuid[] IS NULL OR sm.location_id = ANY($3::uuid[]) OR (sm.movement_type='TRANSFER_OUT' AND EXISTS (
+		       SELECT 1 FROM inventory.stock_movements incoming
+		       WHERE incoming.org_id=$1 AND incoming.movement_type='TRANSFER_IN' AND incoming.location_id = ANY($3::uuid[]) AND incoming.item_id=sm.item_id
+		       AND ((sm.batch_id IS NOT NULL AND incoming.batch_id=sm.batch_id)
+		         OR (sm.batch_id IS NULL AND sm.reference_id IS NOT NULL AND incoming.reference_id=sm.reference_id))))))`,
+		orgID(ctx), scope.OperatorID, movLocArg).Scan(
 		&summary.ActiveItems, &summary.ActiveLocations, &summary.MovementTotal,
 	); err != nil {
 		return DashboardSummary{}, err
@@ -63,12 +70,16 @@ func (s *PostgresStore) GetDashboardSummary(ctx context.Context, recentLimit int
 		if err := s.db.QueryRowContext(ctx, inventoryBalancesCTE+` SELECT
 			COUNT(*) FILTER (WHERE `+criticalStockPredicate+`),
 			COUNT(*) FILTER (WHERE `+approachingStockPredicate+`)
-			FROM balances`, orgID(ctx), "", nil, nil, false, nil).Scan(&summary.CriticalStock, &summary.ApproachingStock); err != nil {
+			FROM balances`, orgID(ctx), "", nil, nil, false, locationFilterArg(scope.RestrictSeverityLocations, scope.SeverityLocations)).Scan(&summary.CriticalStock, &summary.ApproachingStock); err != nil {
 			return DashboardSummary{}, err
 		}
 		summary.SeverityVisible = true
 	}
-	recent, err := s.GetRecentMovements(ctx, recentLimit, scope.OperatorID)
+	recent, err := s.GetRecentMovements(ctx, recentLimit, MovementFilters{
+		OperatorID:        scope.OperatorID,
+		RestrictLocations: scope.RestrictLocations,
+		AllowedLocations:  scope.AllowedLocations,
+	})
 	if err != nil {
 		return DashboardSummary{}, err
 	}

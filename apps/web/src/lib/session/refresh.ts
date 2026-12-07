@@ -29,7 +29,7 @@ import {
   setStarted,
   setState,
 } from "./store";
-import { AuthError, type Session } from "./types";
+import { AuthError, type ScopedPermission, type Session } from "./types";
 
 export async function readSession(token: string): Promise<Session> {
   const response = await timedFetch(
@@ -62,6 +62,7 @@ export async function readSession(token: string): Promise<Session> {
     display_name?: string;
     roles?: string[];
     permissions?: string[];
+    scoped_permissions?: ScopedPermission[];
     modules?: string[];
     plan?: unknown;
     org?: unknown;
@@ -79,6 +80,9 @@ export async function readSession(token: string): Promise<Session> {
       .map((role) => role.trim())
       .filter((role) => role.length > 0),
     permissions: body.permissions ?? [],
+    ...(body.scoped_permissions
+      ? { scopedPermissions: body.scoped_permissions }
+      : {}),
     modules: modulesFromSession(body.modules),
     plan: parseSessionPlan(body.plan),
     org: parseSessionOrg(body),
