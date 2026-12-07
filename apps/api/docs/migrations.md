@@ -4,6 +4,25 @@ The API embeds goose migrations from `internal/platform/migrations` and applies
 them through `go run ./cmd/migrate` (`up` by default). The server never mutates
 the schema at start-up; it only checks that the applied version is current.
 
+## Numbering
+
+- A new migration takes the next free number above the current maximum. The
+  current maximum is `00107`, so the next file is `00108_<name>.sql`.
+- Never reuse a gap. Do not add a file at a number that has no file, even when
+  the gap looks like a lost migration. A database that has already run a number
+  skips a different file at that number.
+- Every migration has a `-- +goose Down` section.
+- `TestMigrationNumbering` in `numbering_test.go` fails on a duplicate number, on
+  a file at a gap listed below, and on a missing number that is not listed.
+
+### Gaps
+
+| Number | Status | Reason | Evidence |
+| --- | --- | --- | --- |
+| `00077`, `00078`, `00079` | Never existed | Skipped. No commit on any ref adds, renames or deletes a file with these numbers, and no pull request names them. They sit between `00076` (day close cash, `fff2072b`, 2026-12-02) and `00080` (access review, `9ad221af`, 2026-12-02). | `git log --all -- apps/api/internal/platform/migrations` |
+| `00088` | Never existed | Skipped, with the same evidence. It sits between `00087` (guarantee cheques, #614) and `00089` (assets, `531ac831`). | same |
+| `00095` | Renumbered to `00097` | The asset bill lines migration was added as `00095` in #650 (merged 2026-12-04). The demo database had already applied `00096`, so goose rejected `00095` as missing. #651 renamed it to `00097` (`c0d7e6ac`). Nothing had applied `00095`. Its schema is in `00097`, not in a later file under the old number. | https://github.com/manovaspace/falak/pull/650, https://github.com/manovaspace/falak/pull/651 |
+
 ## 00016 receipts schema (expand step)
 
 `00016_receipts_schema.sql` creates schema `receipts` and moves only the tables
@@ -1145,3 +1164,49 @@ log cannot be priced (no rate in effect or out of dates), so no party is paid sh
 3. Deploy the previous image. Its generation does not read `people.work_logs`.
 4. If the down step or the previous image fails, restore the dump:
    `pg_restore --clean --if-exists --dbname "$DATABASE_URL" people-work-logs-before-00100.dump`.
+
+## Operator notes, 00060 to 00107
+
+One line per migration that needs an operator note or a named rollback. "Down
+refuses" means the Down section stops with an error while the named rows exist.
+"Lifts FORCE RLS" means the migration runs as the table owner for a short
+window. Migrations not listed here have no operator step.
+
+- `00060` finance site scope: lifts FORCE RLS on the referencing tables. No named rollback.
+- `00061` void and revision immutability: Down refuses while voided expenses or voided revisions exist.
+- `00062` finance categories and natures: Down refuses while category audit rows exist.
+- `00063` parties: backfills `expenses.providers` into parties. Named rollback: see `## 00063 parties`.
+- `00064` money accounts: Down refuses while account audit rows or non-bank accounts exist.
+- `00065` finance entries: backfills `counterparty_party_id` from `provider_id`. Down refuses while non-out entries or entry allocations exist.
+- `00066` finance payments: backfills `expenses.expense_payments` into `expenses.payments`, keeping IDs. Down refuses once payments change.
+- `00067` finance attachments: backfills single-file columns into `expenses.attachments`. Down refuses once attachments change.
+- `00068` valuation snapshot: backfills USD and gold valuation units. Down refuses once valuations are recorded.
+- `00069` sales channels: Down refuses while non-seeded channels exist or `sales` rows are in `entitlements.org_modules`.
+- `00071` assignment limits: backfills cashier assignments to the 10,000,000 toman limit and lifts FORCE RLS for that backfill. Down has no refusal.
+- `00072` discrepancies: lifts FORCE RLS on `structure.sites`. No named rollback.
+- `00074` day closes: lifts FORCE RLS on the referenced tables. No named rollback.
+- `00075` reconciliations: Down refuses while reconciliation rows or entries with `adjustment_direction` exist.
+- `00076` day close cash: lifts FORCE RLS while validating constraints. No named rollback.
+- `00082` discrepancy history: lifts FORCE RLS on `discrepancies.discrepancies`. No named rollback.
+- `00083` cheques: Down refuses while cheque rows exist. Lifts FORCE RLS.
+- `00084` cheque books: Down refuses while cheque book rows exist. Lifts FORCE RLS.
+- `00085` cheque payments: Down refuses while cheque-linked payments exist.
+- `00086` cheque bounce follow-up: Down refuses while cheque attachments or bounce metadata exist. Lifts FORCE RLS.
+- `00087` guarantee cheques: Down refuses while guarantee cheque rows or events exist. Lifts FORCE RLS.
+- `00089` assets: Down refuses while `assets` rows exist in `entitlements.org_modules` or `module_requests`.
+- `00090` People employee parties: lifts FORCE RLS on `people.org_state` for the cross-tenant read and creates one party per employee. Named rollback: `people-employee-parties-rollback`.
+- `00092` asset counts: Down refuses while count rows exist.
+- `00093` People payslips: Down refuses while payslip rows exist; dump and clear them first. Named rollback: `people-payslips-rollback`.
+- `00096` People payslip payments: Down refuses while paid payslips or paid or reversed revisions exist. Named rollback: see `## 00096 people payslip payments`.
+- `00097` asset bill lines: Down refuses while asset drafts, links or the new asset event kinds exist.
+- `00098` payable received reduction: Down drops `payable_reduction_minor_units` with no refusal. Dump first.
+- `00099` imports: Down refuses while `imports` rows exist in the entitlements tables.
+- `00100` People work logs: Down refuses while work logs, rates or `work` lines exist. Named rollback: `people-work-logs-rollback`.
+- `00101` sales tip payouts: Down drops the payout tables with no refusal, and payouts are money records. Dump first.
+- `00102` People advances: Down refuses while settlements or advance revisions exist.
+- `00103` ledger journal: Down refuses while journal rows exist.
+- `00104` ledger fiscal periods: Down refuses while period rows or late corrections exist.
+- `00105` ledger report source: Down drops `ledger.report_settings`; reports read the entries path again.
+- `00106` payable ledger generation: Down drops `payable_ledger_generation` with no refusal. The generation keys of moved bills are lost. Dump first.
+- `00107` day close tip-box discrepancy: Down drops `tip_box_discrepancy_id` with no refusal. The tip-box discrepancy IDs are lost. Dump first.
+
