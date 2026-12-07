@@ -158,20 +158,14 @@ export default function ListToolbar<T extends string>({
     ? sort.options.findIndex((o) => o.value === sort.value)
     : -1;
 
-  // Radix focuses the sheet's first tabbable control (the close button). The
-  // sort sheet must open on the checked option, so move focus there ourselves.
-  // The ref keeps the effect keyed on open/close only, not on every value change.
-  const sortRef = useRef(sort);
-  sortRef.current = sort;
+  // Focus after Radix's autofocus; a focus inside the ref would skip it.
+  const sortFocusPending = useRef(false);
+  const [sortFocus, setSortFocus] = useState<HTMLElement | null>(null);
 
   useEffect(() => {
-    if (!sortOpen) return;
-    const active = sortRef.current;
-    if (!active) return;
-    const index = active.options.findIndex((o) => o.value === active.value);
-    // biome-ignore lint/complexity/useMathMinMax: index is -1 when no option matches; fall back to 0.
-    sortOptionRefs.current[index >= 0 ? index : 0]?.focus();
-  }, [sortOpen]);
+    sortFocus?.focus();
+    setSortFocus(null);
+  }, [sortFocus]);
 
   // Reports the filter sheet's open state. The ref keeps the effect keyed on
   // open/close only, so a new `filter` object each render does not re-fire it.
@@ -242,7 +236,10 @@ export default function ListToolbar<T extends string>({
       aria-label={t("sortBy")}
       aria-haspopup="dialog"
       title={t("sortBy")}
-      onClick={() => setSheet("sort")}
+      onClick={() => {
+        sortFocusPending.current = true;
+        setSheet("sort");
+      }}
     >
       <Icon name="sort" className="size-5" />
     </Button>
@@ -344,6 +341,14 @@ export default function ListToolbar<T extends string>({
                   key={option.value}
                   ref={(element) => {
                     sortOptionRefs.current[index] = element;
+                    if (
+                      element &&
+                      sortFocusPending.current &&
+                      index === Math.max(selectedSortIndex, 0)
+                    ) {
+                      sortFocusPending.current = false;
+                      setSortFocus(element);
+                    }
                   }}
                   role="radio"
                   aria-checked={selected}
