@@ -128,6 +128,9 @@ type RouteDependencies struct {
 	// TenantURLTemplate is TENANT_URL_TEMPLATE. It sets the accept link of a new
 	// invitation; empty sends none.
 	TenantURLTemplate string
+	// DomainProvisioner registers new tenant hostnames on Vercel for HTTP-01
+	// TLS issuance when VERCEL_TOKEN and VERCEL_PROJECT_ID are configured.
+	DomainProvisioner staff.DomainProvisioner
 	// GoogleRedirectURI is GOOGLE_REDIRECT_URI. Empty turns Google sign-in off.
 	GoogleRedirectURI string
 	// DemoLoginAccounts is DEMO_FAST_LOGIN_ACCOUNTS. Empty turns the demo fast
@@ -768,6 +771,7 @@ func RegisterStaff(app *fiber.App, dependencies RouteDependencies) {
 		GatewayURL:        dependencies.AuthGateway,
 		Client:            dependencies.HTTPClient,
 		TenantURLTemplate: dependencies.TenantURLTemplate,
+		Domains:           dependencies.DomainProvisioner,
 		Rates:             rateWriter,
 	}.RegisterRoutes(staffGroup)
 }

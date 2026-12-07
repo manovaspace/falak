@@ -451,6 +451,7 @@ func Run(mode Mode) error {
 		StaffTenants:          staffStore,
 		OrgProvisioner:        provisioningStore,
 		TenantURLTemplate:     cfg.TenantURLTemplate,
+		DomainProvisioner:     newVercelDomainProvisioner(cfg),
 		GoogleRedirectURI:     cfg.GoogleRedirectURI,
 		DemoLoginAccounts:     cfg.DemoLoginAccounts,
 		SSOStates:             identity.NewPostgresSSOStore(db),
@@ -613,4 +614,16 @@ func (l ageingOrgLister) ListOrgIDs(ctx context.Context) ([]uuid.UUID, error) {
 		add(ids)
 	}
 	return out, nil
+}
+
+func newVercelDomainProvisioner(cfg config.Config) staff.DomainProvisioner {
+	if cfg.VercelToken == "" || cfg.VercelProjectID == "" {
+		return nil
+	}
+	return staff.VercelDomainClient{
+		Token:     cfg.VercelToken,
+		ProjectID: cfg.VercelProjectID,
+		TeamID:    cfg.VercelTeamID,
+		Client:    &http.Client{Timeout: 5 * time.Second},
+	}
 }

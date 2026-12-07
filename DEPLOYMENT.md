@@ -32,17 +32,26 @@ gateway lookup and this repository's tenant entry are deployed.
    must answer 200 with the organization id, name, slug and branding. A 503 means the gateway or
    Orbit Auth has not been deployed with slugs yet; a 404 means the organization has another slug
    (rename it with `PUT /api/v1/orgs/{org_id}/slug` as the owner).
-2. **Wildcard on Vercel.** Add `*.falak.demo.manova.space` to the web project. Vercel issues a
-   wildcard certificate only through DNS-01, so delegate the challenge label and point the wildcard
-   at Vercel (the Cloudflare zone stays DNS-only, never proxied):
+2. **Tenant host routing and per-host TLS on Vercel.** `manova.space` is hosted on Cloudflare
+   (`hank.ns.cloudflare.com`, `marlowe.ns.cloudflare.com`), so Vercel cannot write DNS-01 records
+   for `*.falak.demo.manova.space` (`vercel certs issue "*.falak.demo.manova.space"` fails with
+   `Failed to set DNS record for manova.space (400)` and `ns1.vercel-dns.com` refuses
+   `_acme-challenge.falak.demo.manova.space`). Instead, route wildcard traffic with a DNS-only
+   CNAME in Cloudflare and issue per-host HTTP-01 certificates on Vercel:
 
    | Record | Name | Value |
    | --- | --- | --- |
-   | `CNAME` | `*.falak.demo` | `cname.vercel-dns.com` |
-   | `NS` | `_acme-challenge.falak.demo` | `ns1.vercel-dns.com`, `ns2.vercel-dns.com` |
+   | `CNAME` | `*.falak.demo` | `6a2000f96eb87308.vercel-dns-017.com` (DNS-only, never proxied) |
 
-   Confirm the exact records in the Vercel dashboard when adding the domain; they are the source of
-   truth.
+   Set `VERCEL_TOKEN`, `VERCEL_PROJECT_ID` (and `VERCEL_TEAM_ID` if under a team) in
+   `/srv/demo/falak/env/demo.env` so `POST /api/v1/staff/tenants` automatically attaches
+   `<slug>.falak.demo.manova.space` to the Vercel project via `POST /v10/projects/{id}/domains`
+   and triggers HTTP-01 certificate issuance. For manual recovery or pre-existing slugs, run:
+
+   ```bash
+   vercel domains add <slug>.falak.demo.manova.space
+   vercel certs issue <slug>.falak.demo.manova.space
+   ```
 3. **Web environment.** `API_INTERNAL_URL` (already set) is what the edge proxy calls for the tenant
    lookup. `NEXT_PUBLIC_TENANT_HOST_SUFFIXES` is optional; the default covers
    `.falak.demo.manova.space`, `.falak.manova.space` and `.localhost`.

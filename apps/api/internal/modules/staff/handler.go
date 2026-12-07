@@ -64,6 +64,9 @@ type Handler struct {
 	// TenantURLTemplate is TENANT_URL_TEMPLATE, for example
 	// https://{slug}.falak.demo.manova.space. It sets the invitation links.
 	TenantURLTemplate string
+	// Domains registers new tenant hostnames on Vercel for HTTP-01 TLS issuance.
+	// Nil disables automatic domain registration.
+	Domains DomainProvisioner
 	// Rates records staff-authored manual reference rate quotes.
 	Rates RateQuoteWriter
 }
