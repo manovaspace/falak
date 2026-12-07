@@ -18,7 +18,7 @@ export function InlineLoadError({
       className="flex items-center justify-between gap-3 rounded-xl border border-border bg-card p-3 text-sm"
     >
       <span>{message}</span>
-      <Button variant="outline" size="sm" onClick={onRetry}>
+      <Button variant="outline" size="touch" onClick={onRetry}>
         {t("retry")}
       </Button>
     </div>
