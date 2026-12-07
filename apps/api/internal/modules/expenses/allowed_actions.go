@@ -86,6 +86,12 @@ func scopesCacheKey(scopes []authorization.Scope) string {
 	return strings.Join(targets, ",")
 }
 
+// noPermissionChecker reports whether the request carries no permission checker.
+// Allowed actions fail closed then: nothing is advertised.
+func (e *actionEvaluator) noPermissionChecker() bool {
+	return identity.CheckerFromCtx(e.c) == nil
+}
+
 func (e *actionEvaluator) hasSitePerm(perm authorization.Permission, siteID *string) bool {
 	if e.sitePermCache == nil {
 		e.sitePermCache = make(map[sitePermKey]bool)
@@ -368,6 +374,9 @@ func entryCanOverrideRate(e *actionEvaluator, item Entry) bool {
 }
 
 func computeEntryAllowedActionsWithEval(e *actionEvaluator, item Entry) []string {
+	if e.noPermissionChecker() {
+		return []string{}
+	}
 	actions := []string{}
 	if item.RecordStatus == "void" {
 		return actions
@@ -431,6 +440,9 @@ func (h Handler) populateEntriesAllowedActions(c fiber.Ctx, items []Entry) []Ent
 }
 
 func computeExpenseAllowedActionsWithEval(e *actionEvaluator, item Expense) []string {
+	if e.noPermissionChecker() {
+		return []string{}
+	}
 	actions := []string{}
 	if item.RecordStatus == "void" {
 		return actions
@@ -503,6 +515,9 @@ func (h Handler) populateExpensesAllowedActions(c fiber.Ctx, items []Expense) []
 }
 
 func computeDraftAllowedActionsWithEval(e *actionEvaluator, draft ExpenseDraft) []string {
+	if e.noPermissionChecker() {
+		return []string{}
+	}
 	actions := []string{}
 	canWrite := e.canAccessDraftRecord(draft.SiteID, draft.UploaderSubject, identity.PermFinanceEntriesWrite, identity.PermFinanceEntriesWriteOwn)
 	if !canWrite {
@@ -584,6 +599,9 @@ func financePaymentCanVoid(e *actionEvaluator, item FinancePayment) bool {
 }
 
 func computeFinancePaymentAllowedActionsWithEval(e *actionEvaluator, item FinancePayment) []string {
+	if e.noPermissionChecker() {
+		return []string{}
+	}
 	actions := []string{}
 	if item.PayrollSourced {
 		// The payslip owns a payroll payment: void and allocate are refused.
@@ -663,6 +681,9 @@ func (h Handler) populateFinancePaymentsAllowedActions(c fiber.Ctx, items []Fina
 }
 
 func computePaymentAllowedActionsWithEval(e *actionEvaluator, parentSiteID *string, parentStatus string, item Payment) []string {
+	if e.noPermissionChecker() {
+		return []string{}
+	}
 	actions := []string{}
 	if item.VoidedAt != nil || parentStatus == "void" || e.isPeriodClosed(item.PaidAt) {
 		return actions
@@ -682,6 +703,9 @@ func (h Handler) populatePaymentAllowedActions(c fiber.Ctx, parentSiteID *string
 }
 
 func computeEntryPaymentAllowedActionsWithEval(e *actionEvaluator, entrySiteID *string, entryStatus string, item EntryPayment) []string {
+	if e.noPermissionChecker() {
+		return []string{}
+	}
 	actions := []string{}
 	if item.VoidedAt != nil || entryStatus == "void" || e.isPeriodClosed(item.PaidAt) {
 		return actions
@@ -696,6 +720,9 @@ func computeEntryPaymentAllowedActionsWithEval(e *actionEvaluator, entrySiteID *
 }
 
 func computeMoneyAccountAllowedActionsWithEval(e *actionEvaluator, acc MoneyAccount) []string {
+	if e.noPermissionChecker() {
+		return []string{}
+	}
 	actions := []string{}
 	if e.hasSitePerm(identity.PermFinanceAccountsManage, acc.SiteID) {
 		actions = append(actions, ActionEdit)

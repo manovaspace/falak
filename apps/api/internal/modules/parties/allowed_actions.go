@@ -30,9 +30,10 @@ func resolvePartyActionPermissions(c fiber.Ctx) partyActionPermissions {
 }
 
 // hasPartiesAnyScopePermission mirrors MiddlewareAnyScopedAcrossSites(nil, perm).
+// It fails closed: without a permission checker no action is advertised.
 func hasPartiesAnyScopePermission(c fiber.Ctx, perm authorization.Permission) bool {
 	if identity.CheckerFromCtx(c) == nil {
-		return true
+		return false
 	}
 	if identity.HasPermission(c, perm) {
 		return true
@@ -44,9 +45,11 @@ func hasPartiesAnyScopePermission(c fiber.Ctx, perm authorization.Permission) bo
 	return all || len(values) > 0
 }
 
+// hasPartiesOrgPermission fails closed: without a permission checker no action
+// is advertised.
 func hasPartiesOrgPermission(c fiber.Ctx, perm authorization.Permission) bool {
 	if identity.CheckerFromCtx(c) == nil {
-		return true
+		return false
 	}
 	return identity.HasPermission(c, perm)
 }

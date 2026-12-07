@@ -14,9 +14,11 @@ const (
 	ActionReschedule = "reschedule"
 )
 
+// canResolveDiscrepancy fails closed: without a permission checker on the
+// request no action is advertised.
 func canResolveDiscrepancy(c fiber.Ctx, siteID *uuid.UUID) bool {
 	if identity.CheckerFromCtx(c) == nil {
-		return true
+		return false
 	}
 	if siteID != nil && *siteID != uuid.Nil {
 		return identity.HasPermissionOn(c, identity.PermDiscrepanciesResolve, identity.SiteScope(siteID.String()))
