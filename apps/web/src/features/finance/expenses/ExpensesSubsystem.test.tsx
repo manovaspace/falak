@@ -3,7 +3,7 @@ import { afterEach, describe, it } from "node:test";
 import { SearchParamsContext } from "next/dist/shared/lib/hooks-client-context.shared-runtime";
 import { navigationFor } from "../../../lib/access";
 import { messages } from "../../../lib/i18n";
-import { operationsForRole } from "../../../lib/operations";
+import { operationsForPermissions } from "../../../lib/operations";
 import { opsApi } from "../../../shared/api";
 import {
   cleanup,
@@ -82,8 +82,16 @@ describe("Expenses Subsystem", () => {
     assert.equal(categoryName(categories, "missing-id", "fa"), "missing-id");
   });
 
-  it("configures operations menu based on user role", () => {
-    assert.deepEqual(operationsForRole("admin"), [
+  it("configures operations menu based on permissions", () => {
+    const adminOps = operationsForPermissions(
+      new Set([
+        "inventory.receive",
+        "inventory.write",
+        "inventory.adjust",
+        "finance.entries.write",
+      ]),
+    );
+    assert.deepEqual(adminOps, [
       "receive",
       "transfer",
       "consume",
@@ -91,15 +99,9 @@ describe("Expenses Subsystem", () => {
       "adjust",
       "expense",
     ]);
-    assert.deepEqual(operationsForRole("developer"), [
-      "receive",
-      "transfer",
-      "consume",
-      "waste",
-      "adjust",
-      "expense",
-    ]);
-    const staffOps = operationsForRole("staff");
+    const staffOps = operationsForPermissions(
+      new Set(["inventory.receive", "inventory.write"]),
+    );
     assert.deepEqual(staffOps, ["receive", "transfer", "consume", "waste"]);
     assert.equal(staffOps.includes("expense"), false);
     assert.equal(staffOps.includes("adjust"), false);

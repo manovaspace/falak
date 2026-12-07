@@ -2,6 +2,8 @@
 export const inventory = {
   fa: {
     transactionNotFound: "این گردش پیدا ونشد.",
+    partialTransactionNotice:
+      "برخی از ردیف‌های این گردش به‌دلیل محدودیت دسترسی به انبارها نمایش داده نمی‌شوند.",
     actionFailedTitle: "کارش جور ونشد",
     loadFailed: "انبار نیومد! یه دفه دیگه امتحان کنین.",
     changeDestination: "تغییر مقصد",
@@ -216,6 +218,8 @@ export const inventory = {
   },
   en: {
     transactionNotFound: "This movement was not found.",
+    partialTransactionNotice:
+      "Some lines of this movement are hidden because you do not have access to their locations.",
     actionFailedTitle: "That did not work",
     loadFailed: "Inventory could not be loaded.",
     changeDestination: "Change destination",

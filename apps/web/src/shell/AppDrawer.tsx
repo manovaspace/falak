@@ -6,8 +6,10 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import webPackage from "../../package.json";
 import Icon from "../components/Icon";
+import { useSessionRoles } from "../lib/auth";
 import { useI18n } from "../lib/i18n";
-import { ROLE_LABEL_KEYS, type User } from "../lib/store";
+import { sessionRoleLabels } from "../lib/members/access";
+import type { User } from "../lib/store";
 import { systemVersionLabels } from "../lib/system-version";
 import type { ModuleManifest, ModuleSection } from "../modules/types";
 
@@ -33,6 +35,11 @@ export default function AppDrawer({
   onLogout,
 }: AppDrawerProps) {
   const { t, locale } = useI18n();
+  const sessionRoles = useSessionRoles();
+  const roleDisplay = sessionRoleLabels(
+    sessionRoles.length > 0 ? sessionRoles : [user.role],
+    t,
+  );
   const direction = locale === "fa" ? "rtl" : "ltr";
   const initial = user.name[locale]?.trim().charAt(0);
   const manifest = currentModule;
@@ -99,7 +106,7 @@ export default function AppDrawer({
                 {user.name[locale]}
               </div>
               <div className="truncate text-xs text-muted-foreground capitalize">
-                {t(ROLE_LABEL_KEYS[user.role])}
+                {roleDisplay}
               </div>
             </div>
             <Icon

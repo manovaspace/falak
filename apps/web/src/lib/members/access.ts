@@ -122,3 +122,29 @@ const SYSTEM_ROLE_LABEL_KEYS: ReadonlyMap<string, MessageKey> = new Map([
 export function systemRoleLabelKey(roleKeyOrName: string): MessageKey | null {
   return SYSTEM_ROLE_LABEL_KEYS.get(roleKeyOrName.trim().toLowerCase()) ?? null;
 }
+
+/** Display label for one role key, preferring roleNames, then translated system role, then raw key. */
+export function roleLabel(
+  roleKey: string,
+  t: (key: MessageKey) => string,
+  roleNames?: ReadonlyMap<string, string>,
+): string {
+  const custom = roleNames?.get(roleKey);
+  if (custom) return custom;
+  const labelKey = systemRoleLabelKey(roleKey);
+  return labelKey ? t(labelKey) : roleKey;
+}
+
+/** Joined display labels for all roles in a session. */
+export function sessionRoleLabels(
+  roles: readonly string[],
+  t: (key: MessageKey) => string,
+  roleNames?: ReadonlyMap<string, string>,
+  fallbackRole?: string,
+): string {
+  const effective =
+    roles.length > 0 ? roles : fallbackRole ? [fallbackRole] : [];
+  return effective
+    .map((key) => roleLabel(key, t, roleNames))
+    .join(t("listSeparator"));
+}

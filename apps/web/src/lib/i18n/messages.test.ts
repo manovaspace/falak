@@ -17,6 +17,7 @@ const ADDED_AFTER_SPLIT = [
   "workspaceAddressInvalid",
   "workspaceOpenButton",
   "setConsumeDetails",
+  "partialTransactionNotice",
 ];
 
 type Area = { fa: Record<string, string>; en: Record<string, string> };

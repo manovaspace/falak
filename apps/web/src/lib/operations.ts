@@ -1,6 +1,6 @@
 import { canOpenEntryCreate } from "./entry-rules";
 import type { IconName } from "./icon-name";
-import type { OperationAction, Role } from "./store";
+import type { OperationAction } from "./store";
 
 export const actionMeta: Record<
   OperationAction,
@@ -33,19 +33,17 @@ export const quickOperations: OperationAction[] = [
   "waste",
 ];
 
-export function operationsForRole(
-  role: Role,
+export function operationsForPermissions(
+  permissions: ReadonlySet<string>,
   modules?: ReadonlySet<string>,
-  permissions?: ReadonlySet<string>,
 ): OperationAction[] {
-  const base: OperationAction[] =
-    role === "staff"
-      ? ["receive", "transfer", "consume", "waste"]
-      : ["receive", "transfer", "consume", "waste", "adjust", "expense"];
-  const actions: OperationAction[] =
-    permissions && !base.includes("expense") && canOpenEntryCreate(permissions)
-      ? [...base, "expense"]
-      : base;
+  const actions: OperationAction[] = [];
+  if (permissions.has("inventory.receive")) actions.push("receive");
+  if (permissions.has("inventory.write")) {
+    actions.push("transfer", "consume", "waste");
+  }
+  if (permissions.has("inventory.adjust")) actions.push("adjust");
+  if (canOpenEntryCreate(permissions)) actions.push("expense");
   if (!modules) return actions;
   return actions.filter((action) =>
     action === "expense" ? modules.has("finance") : modules.has("inventory"),
@@ -58,15 +56,13 @@ export function transactionHref(id: string): string {
   return `/inventory/history/${encodeURIComponent(id)}`;
 }
 
-// Staff never get the adjust or expense wizards, unless M1 entry/transfer permissions grant it.
 export function operationFromParam(
   value: string | null,
-  role: Role | undefined,
-  modules?: ReadonlySet<string>,
   permissions?: ReadonlySet<string>,
+  modules?: ReadonlySet<string>,
 ): OperationAction | null {
-  if (!value) return null;
-  const allowed = role ? operationsForRole(role, modules, permissions) : [];
+  if (!value || !permissions) return null;
+  const allowed = operationsForPermissions(permissions, modules);
   return allowed.find((action) => action === value) ?? null;
 }
 
