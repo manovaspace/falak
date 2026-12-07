@@ -91,7 +91,8 @@ export function StaffPage() {
         {canManagePeople ? (
           <Button
             type="button"
-            className="touch-target mt-2"
+            size="touch"
+            className="mt-2"
             onClick={() => setAdding(true)}
           >
             {t("peopleAddEmployee")}
@@ -257,7 +258,7 @@ export function StaffPage() {
                 <TableCell>
                   <span className="flex min-w-0 items-center gap-2">
                     <Link
-                      className="touch-target-text font-medium text-primary hover:underline"
+                      className="max-lg:inline-flex max-lg:min-h-11 max-lg:items-center max-lg:py-2.5 font-medium text-primary hover:underline"
                       href={`/people/staff/${employee.id}`}
                     >
                       {locale === "fa"

@@ -75,7 +75,6 @@ export function MemberActionsSheet({
               {actions.tierOptions.map((tier) => (
                 <Row
                   key={tier}
-                  className="touch-target"
                   chevron
                   leading={<ActionIcon name="tag" className={neutralIcon} />}
                   onPress={() => onAction({ kind: "tier", tier })}
@@ -91,7 +90,6 @@ export function MemberActionsSheet({
         <RowList variant="inset">
           {actions.suspend && (
             <Row
-              className="touch-target"
               chevron
               leading={<ActionIcon name="lock" className={neutralIcon} />}
               onPress={() => onAction({ kind: "suspend" })}
@@ -103,7 +101,6 @@ export function MemberActionsSheet({
           )}
           {actions.reactivate && (
             <Row
-              className="touch-target"
               chevron
               leading={<ActionIcon name="check" className={neutralIcon} />}
               onPress={() => onAction({ kind: "reactivate" })}
@@ -115,7 +112,6 @@ export function MemberActionsSheet({
           )}
           {actions.remove && (
             <Row
-              className="touch-target"
               chevron
               leading={
                 <ActionIcon name="warning" className={destructiveIcon} />
@@ -128,7 +124,6 @@ export function MemberActionsSheet({
             </Row>
           )}
           <Row
-            className="touch-target"
             chevron
             leading={<ActionIcon name="settings" className={neutralIcon} />}
             onPress={() => onAction({ kind: "roles" })}

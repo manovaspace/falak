@@ -147,7 +147,7 @@ export function PartyRolesSection({
                 value={roleSince}
                 onChange={setRoleSince}
                 placeholder={t("partyRoleSince")}
-                className="touch-target-field"
+                className="max-lg:min-h-11 max-lg:[&_button]:min-h-11"
               />
             </Field>
             <Field label={t("partyRoleUntil")}>
@@ -155,7 +155,7 @@ export function PartyRolesSection({
                 value={roleUntil}
                 onChange={setRoleUntil}
                 placeholder={t("partyRoleUntil")}
-                className="touch-target-field"
+                className="max-lg:min-h-11 max-lg:[&_button]:min-h-11"
               />
             </Field>
           </div>

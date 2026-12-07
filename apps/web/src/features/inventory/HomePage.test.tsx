@@ -53,7 +53,6 @@ describe("HomePage quick actions and navigation grid", () => {
     for (const label of labels) {
       const btn = screen.getByRole("button", { name: label });
       assert.ok(btn.classList.contains("min-h-11"));
-      assert.ok(btn.classList.contains("touch-target"));
       fireEvent.click(btn);
     }
 
@@ -79,7 +78,6 @@ describe("HomePage quick actions and navigation grid", () => {
       name: new RegExp(messages.fa.adjust),
     });
     assert.ok(supervisorAdjust.classList.contains("min-h-11"));
-    assert.ok(supervisorAdjust.classList.contains("touch-target"));
     fireEvent.click(supervisorAdjust);
     assert.deepEqual(supervisorActions, ["adjust"]);
     cleanup();

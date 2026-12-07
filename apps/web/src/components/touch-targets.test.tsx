@@ -25,7 +25,7 @@ function block(source: string, opener: string, length = 240) {
 describe("touch targets on shared components", () => {
   afterEach(() => cleanup());
 
-  it("renders ListToolbar search row with touch-target-field and filter chips with 44px hit-area expansion", () => {
+  it("renders ListToolbar search row with 44px max-lg field utilities and filter chips with 44px hit-area expansion", () => {
     const { container } = renderWithProviders(
       <ListToolbar
         id="touch-test"
@@ -44,7 +44,8 @@ describe("touch targets on shared components", () => {
       />,
     );
 
-    assert.ok(container.querySelector(".touch-target-field"));
+    const searchRow = container.querySelector(".max-lg\\:min-h-11");
+    assert.ok(searchRow);
 
     const chip = screen.getByRole("button", {
       name: `${messages.fa.clearFilter}: ناموجود`,
@@ -137,29 +138,19 @@ describe("touch targets on shared components", () => {
 
 /**
  * Happy DOM does not load `globals.css` and `check:ui` has no rule enforcing
- * 44px mobile touch-target media queries or `touch-target` / `min-h-11` classes
+ * 44px mobile touch-target media queries or `size="touch"` / `min-h-11` classes
  * across feature screens, so keep those CSS and feature-level guards here in
  * one place.
  */
 describe("touch targets below the lg breakpoint (CSS & feature screens)", () => {
   const css = read("app/globals.css");
 
-  it("defines the shared 44px utilities in globals.css", () => {
+  it("retires legacy .touch-target* CSS classes and keeps composite overrides in globals.css", () => {
     assert.ok(
       css.includes("@media (max-width: 63.999rem)"),
       "touch utilities must apply only below the rail breakpoint",
     );
-
-    const target = block(css, ".touch-target {");
-    assert.ok(target.includes("min-height: 2.75rem"));
-    assert.ok(target.includes("min-width: 2.75rem"));
-
-    const field = block(css, ".touch-target-field,");
-    assert.ok(field.includes("min-height: 2.75rem"));
-
-    const text = block(css, ".touch-target-text {");
-    assert.ok(text.includes("min-height: 2.75rem"));
-    assert.ok(text.includes("padding-block"));
+    assert.equal(css.includes(".touch-target"), false);
   });
 
   it("raises the detail back button and the progressive dialog's controls in globals.css", () => {
@@ -207,36 +198,28 @@ describe("touch targets below the lg breakpoint (CSS & feature screens)", () => 
     assert.ok(declarations.includes("min-height: 2.75rem"));
   });
 
-  it("keeps 44px touch-target classes on feature screens and wizards", () => {
+  it("keeps 44px touch-target sizing on feature screens and wizards", () => {
     assert.ok(
-      (
-        read("features/org/members/MemberListItems.tsx").match(
-          /touch-target/g,
-        ) ?? []
-      ).length >= 1,
+      read("features/org/members/MemberListItems.tsx").includes(
+        'size="icon-touch"',
+      ),
     );
     assert.ok(
       (
         read("features/org/members/AccountAccessSheet.tsx").match(
-          /touch-target/g,
+          /size="touch"/g,
         ) ?? []
       ).length >= 3,
     );
     const invite = read("features/org/members/InviteMemberDialog.tsx");
+    assert.ok(invite.includes('size="touch"'));
     assert.ok(
-      invite.includes('size="touch"') || invite.includes("touch-target"),
-    );
-    assert.ok(
-      (
-        read("features/org/members/MemberActionsSheet.tsx").match(
-          /touch-target/g,
-        ) ?? []
-      ).length >= 4,
+      read("features/org/members/MemberActionsSheet.tsx").includes("<Row"),
     );
     assert.ok(
       (
         read("features/org/members/PendingInvites.tsx").match(
-          /touch-target/g,
+          /size="touch"/g,
         ) ?? []
       ).length >= 2,
     );
@@ -247,11 +230,11 @@ describe("touch targets below the lg breakpoint (CSS & feature screens)", () => 
         staff.includes("filters={{") &&
         staff.includes("addAction={{"),
     );
-    assert.ok(staff.includes("touch-target-text font-medium"));
+    assert.ok(staff.includes("max-lg:min-h-11"));
 
     assert.ok(
       read("features/inventory/CatalogPagination.tsx").includes(
-        'className="touch-target-group"',
+        "max-lg:[&_[data-slot=button]]:min-h-11",
       ),
     );
     assert.equal(
@@ -262,9 +245,7 @@ describe("touch targets below the lg breakpoint (CSS & feature screens)", () => 
       ).length,
       2,
     );
-    assert.ok(
-      read("features/inventory/HomePage.tsx").includes("min-h-11 touch-target"),
-    );
+    assert.ok(read("features/inventory/HomePage.tsx").includes("min-h-11"));
 
     const activity = read("features/inventory/ActivityPage.tsx");
     assert.ok(
@@ -293,11 +274,9 @@ describe("touch targets below the lg breakpoint (CSS & feature screens)", () => 
     );
     assert.ok(
       read("features/finance/expenses/ExpensePaymentsTimeline.tsx").includes(
-        "min-h-11 touch-target",
+        'size="touch"',
       ),
     );
-    assert.ok(
-      read("features/me/ProfilePage.tsx").includes("min-h-11 touch-target"),
-    );
+    assert.ok(read("features/me/ProfilePage.tsx").includes("min-h-11"));
   });
 });

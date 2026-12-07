@@ -34,10 +34,7 @@ describe("ProfilePage name edit sheet", () => {
     const trigger = screen.getByRole("button", {
       name: `${messages.fa.name}, سارا احمدی`,
     });
-    assert.ok(
-      trigger.classList.contains("min-h-11") ||
-        trigger.classList.contains("touch-target"),
-    );
+    assert.ok(trigger.classList.contains("min-h-11"));
 
     const chevron = trigger.querySelector('[data-icon="chevron"]');
     assert.ok(chevron);
