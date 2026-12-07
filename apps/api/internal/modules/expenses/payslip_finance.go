@@ -245,9 +245,22 @@ func payslipPeriodBounds(period string) (time.Time, time.Time, error) {
 	return from.UTC(), to.UTC(), nil
 }
 
-// minorToToman renders Rial minor units as the Toman text the entry form uses.
-// Payslip amounts are whole Toman, so the division is exact.
-func minorToToman(minor int64) string { return strconv.FormatInt(minor/10, 10) }
+// minorToToman renders Rial minor units as an exact Toman decimal: 12340 is "1234"
+// and 12345 is "1234.5". Work-log pay is whole Rial, so a payslip total can be
+// any Rial amount. The minor units column is the amount of record; this text
+// fills the entered amount, and it must not drop the last Rial digit.
+func minorToToman(minor int64) string {
+	sign := ""
+	if minor < 0 {
+		sign = "-"
+		minor = -minor
+	}
+	whole, rial := minor/10, minor%10
+	if rial == 0 {
+		return sign + strconv.FormatInt(whole, 10)
+	}
+	return sign + strconv.FormatInt(whole, 10) + "." + strconv.FormatInt(rial, 10)
+}
 
 func formatMinorUnits(minor int64) string { return strconv.FormatInt(minor, 10) }
 
