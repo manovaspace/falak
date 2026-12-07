@@ -51,8 +51,9 @@ const (
 // Staff actions in the platform console that create a tenant or invite its
 // owner. The contact of an invitation is never written to the audit.
 const (
-	ActionStaffTenantCreate = "staff.tenant.create"
-	ActionStaffOwnerInvite  = "staff.owner.invite"
+	ActionStaffTenantCreate      = "staff.tenant.create"
+	ActionStaffOwnerInvite       = "staff.owner.invite"
+	ActionStaffTenantDomainRetry = "staff.tenant.domain_retry"
 )
 
 // Module request actions: an organization asks for a module its plan does not

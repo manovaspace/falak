@@ -56,11 +56,34 @@ type OwnerInviteDTO struct {
 
 // CreateTenantResponse is the answer of a tenant creation. Exactly one of
 // invite_url and invite_token is set when the gateway returned a phone token.
+// Domain tells whether the tenant host was registered; a failed registration
+// does not fail the creation, and the retry route registers the host again.
 type CreateTenantResponse struct {
 	Tenant      TenantDetailDTO `json:"tenant"`
 	OwnerInvite OwnerInviteDTO  `json:"owner_invite"`
 	InviteURL   string          `json:"invite_url,omitempty"`
 	InviteToken string          `json:"invite_token,omitempty"`
+	Domain      DomainStatusDTO `json:"domain"`
+}
+
+// DomainStatusDTO is the registration state of a tenant host on the edge hosting
+// provider. Status is registered, failed or skipped. A failed status carries a
+// stable error_code. Skipped means the provider is not configured for this
+// environment, for example in development.
+type DomainStatusDTO struct {
+	Host      string `json:"host,omitempty"`
+	Status    string `json:"status"`
+	ErrorCode string `json:"error_code,omitempty"`
+}
+
+// RetryTenantDomainRequest is the payload of a domain registration retry.
+type RetryTenantDomainRequest struct {
+	Reason string `json:"reason"`
+}
+
+// TenantDomainResponse is the answer of a domain registration retry.
+type TenantDomainResponse struct {
+	Domain DomainStatusDTO `json:"domain"`
 }
 
 // OwnerInviteResponse is the answer of an owner invitation.
@@ -97,6 +120,13 @@ const (
 	maxTenantNameRunes = 200
 	maxOwnerPhone      = 32
 	maxOwnerEmail      = 320
+)
+
+// Domain status values of DomainStatusDTO.
+const (
+	domainRegistered = "registered"
+	domainFailed     = "failed"
+	domainSkipped    = "skipped"
 )
 
 // createTenant provisions a tenant organization through Orbit Auth, then sets up
@@ -194,13 +224,15 @@ func (h Handler) createTenant(c fiber.Ctx) error {
 	if err != nil {
 		return tenantIncomplete(c, "read_tenant", err)
 	}
-	h.ensureTenantDomain(ctx, orgID, org.Slug)
+	domain, domainErr := h.ensureTenantDomain(ctx, org.Slug)
+	logDomainFailure(ctx, orgID, domain, domainErr)
 	inviteURL, inviteToken := h.inviteLink(org.Slug, provisioned.Token)
 	return c.Status(fiber.StatusCreated).JSON(CreateTenantResponse{
 		Tenant:      detail,
 		OwnerInvite: ownerInviteDTO(provisioned.OwnerInvite),
 		InviteURL:   inviteURL,
 		InviteToken: inviteToken,
+		Domain:      domain,
 	})
 }
 
@@ -344,25 +376,113 @@ func (h Handler) inviteLink(slug, token string) (inviteURL, inviteToken string) 
 	return strings.ReplaceAll(h.TenantURLTemplate, "{slug}", slug) + "/invite#" + url.PathEscape(token), ""
 }
 
-// ensureTenantDomain registers <slug>.falak.<env> on Vercel when Domains and
-// TenantURLTemplate are configured. Failures are logged without rolling back
-// the already-committed tenant creation.
-func (h Handler) ensureTenantDomain(ctx context.Context, orgID uuid.UUID, slug string) {
-	if h.Domains == nil || h.TenantURLTemplate == "" || slug == "" {
-		return
+// ensureTenantDomain registers the tenant host on Vercel. It returns the host's
+// status, and the registration error when the status is failed. A failure does
+// not roll back the tenant; callers answer with the status.
+func (h Handler) ensureTenantDomain(ctx context.Context, slug string) (DomainStatusDTO, error) {
+	host, registrable, err := h.tenantDomainHost(slug)
+	if err != nil {
+		return DomainStatusDTO{Status: domainFailed, ErrorCode: domainErrInvalidHost}, err
+	}
+	if !registrable || h.Domains == nil {
+		return DomainStatusDTO{Host: host, Status: domainSkipped}, nil
+	}
+	if err := h.Domains.EnsureTenantDomain(ctx, host); err != nil {
+		return DomainStatusDTO{Host: host, Status: domainFailed, ErrorCode: domainErrorCode(err)}, err
+	}
+	return DomainStatusDTO{Host: host, Status: domainRegistered}, nil
+}
+
+// currentDomainStatus reads from Vercel whether the tenant host is attached to
+// the project. A failed read is answered as failed, never as an error.
+func (h Handler) currentDomainStatus(ctx context.Context, orgID uuid.UUID, slug string) DomainStatusDTO {
+	host, registrable, err := h.tenantDomainHost(slug)
+	if err != nil {
+		status := DomainStatusDTO{Status: domainFailed, ErrorCode: domainErrInvalidHost}
+		logDomainFailure(ctx, orgID, status, err)
+		return status
+	}
+	if !registrable || h.Domains == nil {
+		return DomainStatusDTO{Host: host, Status: domainSkipped}
+	}
+	attached, err := h.Domains.TenantDomainAttached(ctx, host)
+	if err != nil {
+		status := DomainStatusDTO{Host: host, Status: domainFailed, ErrorCode: domainErrorCode(err)}
+		logDomainFailure(ctx, orgID, status, err)
+		return status
+	}
+	if !attached {
+		return DomainStatusDTO{Host: host, Status: domainFailed, ErrorCode: domainErrNotRegistered}
+	}
+	return DomainStatusDTO{Host: host, Status: domainRegistered}
+}
+
+// tenantDomainHost returns the host that TenantURLTemplate gives the slug.
+// registrable is false for an empty slug, an empty template and a local host.
+func (h Handler) tenantDomainHost(slug string) (host string, registrable bool, err error) {
+	if h.TenantURLTemplate == "" || slug == "" {
+		return "", false, nil
 	}
 	parsed, err := url.Parse(strings.ReplaceAll(h.TenantURLTemplate, "{slug}", slug))
 	if err != nil {
-		orbit.Logger().ErrorContext(ctx, "parse tenant host for domain registration failed", "org_id", orgID.String(), "slug", slug, "error", err)
-		return
+		return "", false, err
 	}
-	host := parsed.Hostname()
+	host = parsed.Hostname()
 	if host == "" || host == "localhost" || host == "127.0.0.1" {
+		return host, false, nil
+	}
+	return host, true, nil
+}
+
+// logDomainFailure logs a failed registration with its error_code. The Vercel
+// detail stays in the log and never reaches a response.
+func logDomainFailure(ctx context.Context, orgID uuid.UUID, domain DomainStatusDTO, err error) {
+	if err == nil {
 		return
 	}
-	if err := h.Domains.EnsureTenantDomain(ctx, host); err != nil {
-		orbit.Logger().ErrorContext(ctx, "tenant domain registration failed", "org_id", orgID.String(), "host", host, "error", err)
+	orbit.Logger().ErrorContext(ctx, "tenant domain registration failed", "org_id", orgID.String(), "host", domain.Host, "error_code", domain.ErrorCode, "error", err)
+}
+
+// retryTenantDomain registers the tenant host again. A host that is already
+// attached is answered as registered, so a repeated retry changes nothing.
+// The answer is 200 for every outcome, so the console reads one shape.
+func (h Handler) retryTenantDomain(c fiber.Ctx) error {
+	c.Set(fiber.HeaderCacheControl, "no-store")
+	orgID, err := uuid.Parse(c.Params("id"))
+	if err != nil {
+		return middleware.RespondError(c, fiber.StatusBadRequest, apierr.InvalidID, "invalid organization UUID")
 	}
+	var req RetryTenantDomainRequest
+	if err := c.Bind().Body(&req); err != nil {
+		return middleware.RespondError(c, fiber.StatusBadRequest, apierr.InvalidBody, "malformed request payload")
+	}
+	reason, err := entitlements.ValidateReason(req.Reason)
+	if err != nil {
+		return middleware.RespondError(c, fiber.StatusBadRequest, apierr.ReasonRequired, "reason of at least 3 characters is required")
+	}
+	org, err := h.Store.GetOrg(c.Context(), orgID)
+	if err != nil {
+		if strings.Contains(err.Error(), "not found") {
+			return middleware.RespondError(c, fiber.StatusNotFound, apierr.TenantNotFound, "tenant does not exist")
+		}
+		return middleware.RespondError(c, fiber.StatusInternalServerError, apierr.InternalError, "unable to load tenant")
+	}
+	actor, _ := StaffSubjectFrom(c.Context())
+
+	domain, domainErr := h.ensureTenantDomain(c.Context(), org.Slug)
+	logDomainFailure(c.Context(), orgID, domain, domainErr)
+	if err := h.Tenants.RecordStaffAudit(c.Context(), orgID, iamaudit.Entry{
+		ActorSubject: actor,
+		Action:       iamaudit.ActionStaffTenantDomainRetry,
+		TargetType:   "org",
+		TargetID:     orgID.String(),
+		After:        map[string]any{"host": domain.Host, "status": domain.Status, "error_code": domain.ErrorCode},
+		Reason:       reason,
+	}); err != nil {
+		return middleware.RespondError(c, fiber.StatusBadGateway, apierr.TenantProvisionIncomplete,
+			"The domain step ran, but its audit record was not written. Retry the action.")
+	}
+	return c.JSON(TenantDomainResponse{Domain: domain})
 }
 
 // ownerContact returns the single owner contact of a request. A request names

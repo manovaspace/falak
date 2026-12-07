@@ -167,3 +167,39 @@ organization to the plan, and disables the modules the plan no longer allows.
 Its actor is the unix operator (`operator:<user>`). `subscription list` prints
 `org_id`, `plan_key`, `status`, `ends_at` and `updated_at` for every
 organization, or for one with `--org`.
+
+## Staff tenant domain
+
+When the operator sets `VERCEL_TOKEN` and `VERCEL_PROJECT_ID`, the staff API registers each
+tenant host (`<slug>.falak.<env>`) on the Vercel project. Vercel then issues the
+TLS certificate for the host.
+
+- `POST /api/v1/staff/tenants` creates the tenant and answers `201` in every case.
+  The `domain` object shows whether the registration worked. A failed registration
+  does not undo the tenant.
+- `GET /api/v1/staff/tenants/{id}` reads the host state from Vercel and sets `domain`.
+- `POST /api/v1/staff/tenants/{id}/domain` registers the host again. The body is
+  `{"reason": "..."}`, at least 3 characters. The answer is `200` with `domain`.
+  Each call writes a `staff.tenant.domain_retry` audit row with the staff actor.
+  A host that is already registered stays registered, and a repeated call changes nothing.
+
+`domain.status` has one of three values:
+
+- `registered`: Vercel has the host on the project.
+- `failed`: the host is not registered. `error_code` gives the reason.
+- `skipped`: this environment has no hosting provider. This happens when the `VERCEL_*`
+  variables are not set, when `TENANT_URL_TEMPLATE` is not set, or when the host is local.
+
+The `failed` error codes are:
+
+- `vercel_request_failed`: Vercel did not answer, or it refused the call.
+- `vercel_conflict`: Vercel assigns the host to another project.
+- `not_registered`: the host is not on the project. The tenant read reports it.
+- `invalid_host`: `TENANT_URL_TEMPLATE` does not give a valid host.
+
+The server log holds Vercel's error text only. It never reaches a response
+or an audit row.
+
+A slug change in Orbit Auth updates the local slug. It does not register the new
+host. The tenant read then reports `not_registered` for the new host. Use the retry
+route to register it.

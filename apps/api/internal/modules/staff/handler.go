@@ -99,6 +99,7 @@ func (h Handler) RegisterRoutes(router fiber.Router) {
 	router.Post("/tenants", h.createTenant)
 	router.Get("/tenants/:id/owners", h.listTenantOwners)
 	router.Post("/tenants/:id/owner-invites", h.inviteTenantOwner)
+	router.Post("/tenants/:id/domain", h.retryTenantDomain)
 	router.Put("/tenants/:id/subscription", h.updateSubscription)
 	router.Put("/tenants/:id/limits", h.updateLimits)
 	router.Post("/tenants/:id/modules/:key/toggle", h.toggleModule)
@@ -266,6 +267,10 @@ func (h Handler) getTenant(c fiber.Ctx) error {
 		}
 		return middleware.RespondError(c, fiber.StatusInternalServerError, apierr.InternalError, "unable to load tenant")
 	}
+	// The domain status is read live from Vercel here only. Every write answers
+	// with buildTenantDetail, which must not wait on the provider.
+	domain := h.currentDomainStatus(c.Context(), orgID, detail.Slug)
+	detail.Domain = &domain
 	return c.JSON(detail)
 }
 

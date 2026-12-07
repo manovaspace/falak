@@ -15,6 +15,7 @@ const DIALOGS = [
   "components/requests/ResolveRequestDialog.tsx",
   "components/tenants/CreateTenantDialog.tsx",
   "components/tenants/InviteOwnerDialog.tsx",
+  "components/tenants/RetryDomainDialog.tsx",
   "components/users/UserStateDialog.tsx",
 ];
 

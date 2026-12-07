@@ -1658,7 +1658,7 @@ export type IamAssignmentPatchInput = {
 export type IamAuditEntry = {
     id: string;
     actor_subject: string;
-    action: 'role.created' | 'role.updated' | 'role.deleted' | 'assignment.granted' | 'assignment.updated' | 'assignment.revoked' | 'assignment.replaced' | 'assignment.expired' | 'subject.first_seen' | 'module.enabled' | 'module.disabled' | 'org.provisioned' | 'assignments.removed' | 'subscription.changed' | 'limits.overridden' | 'module.requested' | 'module.request_cancelled' | 'module.request_resolved' | 'staff.tenant.create' | 'staff.owner.invite' | 'access.requested' | 'member.suspended' | 'member.removed' | 'member.offboarding_handover' | 'structure.settings.updated' | 'structure.site.cutoff_updated';
+    action: 'role.created' | 'role.updated' | 'role.deleted' | 'assignment.granted' | 'assignment.updated' | 'assignment.revoked' | 'assignment.replaced' | 'assignment.expired' | 'subject.first_seen' | 'module.enabled' | 'module.disabled' | 'org.provisioned' | 'assignments.removed' | 'subscription.changed' | 'limits.overridden' | 'module.requested' | 'module.request_cancelled' | 'module.request_resolved' | 'staff.tenant.create' | 'staff.owner.invite' | 'staff.tenant.domain_retry' | 'access.requested' | 'member.suspended' | 'member.removed' | 'member.offboarding_handover' | 'structure.settings.updated' | 'structure.site.cutoff_updated';
     target_type: 'role' | 'assignment' | 'subject' | 'module' | 'limits' | 'subscription' | 'org' | 'invite' | 'access_request' | 'member' | 'offboarding';
     target_id: string;
     /**
@@ -2422,6 +2422,30 @@ export type StaffTenantDetail = {
     modules: Array<StaffTenantModule>;
     open_requests: Array<StaffOpenRequest>;
     branding?: Branding;
+    /**
+     * Live registration state of the tenant host. Only the tenant read sets it.
+     */
+    domain?: StaffTenantDomain;
+};
+
+/**
+ * Registration state of the tenant host on the hosting provider. skipped means that this environment has no hosting provider.
+ */
+export type StaffTenantDomain = {
+    host?: string;
+    status: 'registered' | 'failed' | 'skipped';
+    /**
+     * Set only when status is failed.
+     */
+    error_code?: 'invalid_host' | 'vercel_request_failed' | 'vercel_conflict' | 'not_registered';
+};
+
+export type StaffRetryTenantDomainRequest = {
+    reason: string;
+};
+
+export type StaffTenantDomainResponse = {
+    domain: StaffTenantDomain;
 };
 
 /**
@@ -2465,6 +2489,10 @@ export type StaffOwnerInvite = {
 export type StaffCreateTenantResponse = {
     tenant: StaffTenantDetail;
     owner_invite: StaffOwnerInvite;
+    /**
+     * The tenant host registration. A failed registration does not fail the creation. Retry it with the domain route.
+     */
+    domain: StaffTenantDomain;
     /**
      * Invitation link (template with the slug, then /invite#token); set only with TENANT_URL_TEMPLATE
      */
@@ -2679,7 +2707,7 @@ export type StaffAuditItem = {
     id: string;
     org_id: string;
     actor_subject: string;
-    action: 'role.created' | 'role.updated' | 'role.deleted' | 'assignment.granted' | 'assignment.revoked' | 'assignment.replaced' | 'subject.first_seen' | 'module.enabled' | 'module.disabled' | 'org.provisioned' | 'assignments.removed' | 'subscription.changed' | 'limits.overridden' | 'module.requested' | 'module.request_cancelled' | 'module.request_resolved' | 'staff.tenant.create' | 'staff.owner.invite' | 'plan.created' | 'plan.updated' | 'plan.retired';
+    action: 'role.created' | 'role.updated' | 'role.deleted' | 'assignment.granted' | 'assignment.revoked' | 'assignment.replaced' | 'subject.first_seen' | 'module.enabled' | 'module.disabled' | 'org.provisioned' | 'assignments.removed' | 'subscription.changed' | 'limits.overridden' | 'module.requested' | 'module.request_cancelled' | 'module.request_resolved' | 'staff.tenant.create' | 'staff.owner.invite' | 'staff.tenant.domain_retry' | 'plan.created' | 'plan.updated' | 'plan.retired';
     target_type: 'role' | 'assignment' | 'subject' | 'module' | 'limits' | 'subscription' | 'org' | 'invite' | 'plan';
     target_id: string;
     before: {
@@ -13812,6 +13840,49 @@ export type StaffInviteTenantOwnerResponses = {
 };
 
 export type StaffInviteTenantOwnerResponse = StaffInviteTenantOwnerResponses[keyof StaffInviteTenantOwnerResponses];
+
+export type StaffRetryTenantDomainData = {
+    body: StaffRetryTenantDomainRequest;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/staff/tenants/{id}/domain';
+};
+
+export type StaffRetryTenantDomainErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    502: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type StaffRetryTenantDomainError = StaffRetryTenantDomainErrors[keyof StaffRetryTenantDomainErrors];
+
+export type StaffRetryTenantDomainResponses = {
+    /**
+     * Registration attempted. The status is registered, failed or skipped.
+     */
+    200: StaffTenantDomainResponse;
+};
+
+export type StaffRetryTenantDomainResponse = StaffRetryTenantDomainResponses[keyof StaffRetryTenantDomainResponses];
 
 export type UpdateStaffTenantSubscriptionData = {
     body: StaffUpdateSubscriptionRequest;

@@ -20,6 +20,7 @@ const ADDED_AFTER_SPLIT = [
   "workspaceOpenButton",
   "setConsumeDetails",
   "partialTransactionNotice",
+  "auditActionStaffTenantDomainRetry",
 ];
 
 type Area = { fa: Record<string, string>; en: Record<string, string> };

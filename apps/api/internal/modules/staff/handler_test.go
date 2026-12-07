@@ -1098,6 +1098,7 @@ func TestStaffPlansAndUsageAuth(t *testing.T) {
 		{http.MethodPut, "/api/v1/staff/plans/free", `{"name_fa":"x","name_en":"x","modules":[],"limits":{},"reason":"test"}`},
 		{http.MethodPost, "/api/v1/staff/plans/free/retire", `{"reason":"test"}`},
 		{http.MethodGet, "/api/v1/staff/tenants/" + orgID.String() + "/usage", ""},
+		{http.MethodPost, "/api/v1/staff/tenants/" + orgID.String() + "/domain", `{"reason":"test"}`},
 	}
 
 	for _, tc := range cases {

@@ -139,6 +139,9 @@ type TenantDetailDTO struct {
 	Modules         []ModuleStatusDTO  `json:"modules"`
 	OpenRequests    []OpenRequestDTO   `json:"open_requests"`
 	Branding        *branding.Response `json:"branding,omitempty"`
+	// Domain is the live registration state of the tenant host. Only the tenant
+	// read sets it.
+	Domain *DomainStatusDTO `json:"domain,omitempty"`
 }
 
 // UpdateSubscriptionRequest is the payload for changing a tenant's subscription.

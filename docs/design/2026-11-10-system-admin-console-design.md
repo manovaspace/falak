@@ -131,6 +131,7 @@ The API exposes dedicated staff routes under `/api/v1/staff/*`, protected by a s
 | `POST` | `/api/v1/staff/tenants` | `{ name, slug?, owner_phone? \| owner_email?, plan_key?, idempotency_key, reason }` | `{ tenant, owner_invite, invite_url?, invite_token? }`, `no-store` | `staff.tenant.create`, `staff.owner.invite` (added 2026-11-22) |
 | `GET` | `/api/v1/staff/tenants/:id/owners` | None | `{ members, pending_invites }`, contacts masked | — |
 | `POST` | `/api/v1/staff/tenants/:id/owner-invites` | `{ owner_phone? \| owner_email?, reason }` | `{ owner_invite, invite_url?, invite_token? }`, `no-store` | `staff.owner.invite` (added 2026-11-22) |
+| `POST` | `/api/v1/staff/tenants/:id/domain` | `{ reason }` | `{ domain }` (`registered`, `failed` or `skipped`), `200` | `staff.tenant.domain_retry` (added 2026-12-07) |
 | `GET` | `/api/v1/staff/requests` | Query: `status` | `{ items: ModuleRequestItem[], total: number }` | — |
 | `POST` | `/api/v1/staff/requests/:id/resolve` | `{ status: "approved" \| "declined", resolution_note?: string, reason: string }` | `ModuleRequestItem` | `module.request_resolved` (existing) |
 | `GET` | `/api/v1/staff/plans` | None | `{ items: PlanItem[] }` | — |

@@ -194,6 +194,17 @@ const messages = {
     owners_load_failed: "فهرست مالکان بارگذاری نشد. دوباره تلاش کنید.",
     owners_service_unavailable: "سرویس سازمان‌ها در این محیط پیکربندی نشده است.",
     staff_owner_contact_invalid: "شماره یا ایمیل مالک معتبر نیست.",
+    domain_status_label: "وضعیت دامنه",
+    domain_status_registered: "ثبت شده",
+    domain_status_failed: "ثبت نشده",
+    domain_status_skipped: "در این محیط فعال نیست",
+    domain_retry: "ثبت دوباره دامنه",
+    domain_retry_title: "ثبت دوباره دامنه مستأجر",
+    domain_retry_hint:
+      "دامنه مستأجر دوباره در سرویس میزبان ثبت می‌شود. اگر دامنه از قبل ثبت شده باشد، تغییری ایجاد نمی‌شود.",
+    domain_retry_submit: "ثبت دوباره",
+    domain_retry_still_failed:
+      "ثبت دامنه هنوز انجام نشد. بعداً دوباره تلاش کنید.",
     staff_slug_taken:
       "این شناسه نشانی قبلاً استفاده شده است. شناسه دیگری انتخاب کنید.",
     staff_tenant_provision_incomplete:
@@ -497,6 +508,17 @@ const messages = {
     owners_service_unavailable:
       "The organization service is not configured in this environment.",
     staff_owner_contact_invalid: "The owner phone or email is not valid.",
+    domain_status_label: "Domain status",
+    domain_status_registered: "Registered",
+    domain_status_failed: "Not registered",
+    domain_status_skipped: "Not configured here",
+    domain_retry: "Register domain again",
+    domain_retry_title: "Register the tenant domain again",
+    domain_retry_hint:
+      "The tenant domain is registered again with the hosting provider. Nothing changes when it is already registered.",
+    domain_retry_submit: "Register again",
+    domain_retry_still_failed:
+      "The domain is still not registered. Try again later.",
     staff_slug_taken: "This address slug is already taken. Choose another one.",
     staff_tenant_provision_incomplete:
       "Tenant setup did not finish. Press the button again; no duplicate is created.",

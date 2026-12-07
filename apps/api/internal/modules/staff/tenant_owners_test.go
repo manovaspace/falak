@@ -129,6 +129,13 @@ type tenantHarness struct {
 
 func newTenantHarness(t *testing.T, template string) *tenantHarness {
 	t.Helper()
+	return newTenantHarnessWith(t, template, nil)
+}
+
+// newTenantHarnessWith is newTenantHarness with a Vercel domain stub. A nil
+// domains stands for an environment without Vercel.
+func newTenantHarnessWith(t *testing.T, template string, domains staff.DomainProvisioner) *tenantHarness {
+	t.Helper()
 	h := &tenantHarness{store: newMockStore(), gateway: &fakeGateway{}, orgID: uuid.New()}
 	h.tenants = &fakeTenants{store: h.store}
 	h.server = httptest.NewServer(h.gateway)
@@ -147,6 +154,7 @@ func newTenantHarness(t *testing.T, template string) *tenantHarness {
 		GatewayURL:        h.server.URL,
 		Client:            &http.Client{Timeout: 2 * time.Second},
 		TenantURLTemplate: template,
+		Domains:           domains,
 	}
 	handler.RegisterRoutes(app.Group("/api/v1/staff"))
 	h.app = app
