@@ -1,13 +1,26 @@
 "use client";
 
-import { Badge, Card, CardContent, DataValue, Skeleton } from "@manovaspace/ui";
+import {
+  Badge,
+  Button,
+  Card,
+  CardContent,
+  DataValue,
+  Skeleton,
+} from "@manovaspace/ui";
 import { useQuery } from "@tanstack/react-query";
-import { listStaffPlans } from "../../lib/api";
+import { useState } from "react";
+import { listStaffPlans, type StaffPlan } from "../../lib/api";
 import { useI18n } from "../../lib/i18n";
 import { Icon } from "../Icon";
+import { PlanFormDialog } from "./PlanFormDialog";
+import { RetirePlanDialog } from "./RetirePlanDialog";
 
 export function PlansCatalog() {
   const { t, locale } = useI18n();
+  const [createOpen, setCreateOpen] = useState(false);
+  const [editTarget, setEditTarget] = useState<StaffPlan | null>(null);
+  const [retireTarget, setRetireTarget] = useState<StaffPlan | null>(null);
 
   const { data: plansData, isLoading } = useQuery({
     queryKey: ["staff", "plans"],
@@ -35,14 +48,46 @@ export function PlansCatalog() {
   return (
     <div className="flex flex-col gap-6">
       {/* Title */}
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight text-foreground">
-          {t("nav_plans")}
-        </h1>
-        <p className="text-xs text-muted-foreground mt-0.5">
-          {t("plans_description")}
-        </p>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h1 className="text-2xl font-bold text-foreground">
+            {t("nav_plans")}
+          </h1>
+          <p className="mt-0.5 text-xs text-muted-foreground">
+            {t("plans_description")}
+          </p>
+        </div>
+        <Button
+          size="sm"
+          onClick={() => setCreateOpen(true)}
+          className="min-h-11 w-full gap-1.5 text-sm sm:w-auto"
+        >
+          <Icon name="plus" className="size-4" />
+          {t("create_plan")}
+        </Button>
       </div>
+
+      <PlanFormDialog
+        key={createOpen ? "create-open" : "create-closed"}
+        open={createOpen}
+        onOpenChange={setCreateOpen}
+      />
+
+      {editTarget && (
+        <PlanFormDialog
+          key={`edit-${editTarget.key}`}
+          open={Boolean(editTarget)}
+          onOpenChange={(open) => !open && setEditTarget(null)}
+          plan={editTarget}
+        />
+      )}
+
+      <RetirePlanDialog
+        key={retireTarget ? `retire-${retireTarget.key}` : "retire-closed"}
+        open={Boolean(retireTarget)}
+        onOpenChange={(open) => !open && setRetireTarget(null)}
+        plan={retireTarget}
+      />
 
       {isLoading && (
         <div className="flex flex-col gap-3">
@@ -77,8 +122,13 @@ export function PlansCatalog() {
                       {p.key}
                     </span>
                   </div>
-                  <Badge variant="outline" className="text-xs">
-                    {t("plans_system_badge")}
+                  <Badge
+                    variant={p.active ? "default" : "secondary"}
+                    className="text-xs"
+                  >
+                    {p.active
+                      ? t("plan_active_badge")
+                      : t("plan_retired_badge")}
                   </Badge>
                 </div>
 
@@ -158,6 +208,30 @@ export function PlansCatalog() {
                       </span>
                     </div>
                   </div>
+                </div>
+
+                {/* Actions */}
+                <div className="flex flex-wrap items-center gap-2 border-t border-border pt-3">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setEditTarget(p)}
+                    className="min-h-11 flex-1 text-xs"
+                  >
+                    {t("edit_plan")}
+                  </Button>
+                  {p.active && (
+                    <Button
+                      type="button"
+                      variant="destructive"
+                      size="sm"
+                      onClick={() => setRetireTarget(p)}
+                      className="min-h-11 flex-1 text-xs"
+                    >
+                      {t("retire_plan")}
+                    </Button>
+                  )}
                 </div>
               </CardContent>
             </Card>

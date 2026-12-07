@@ -14,10 +14,14 @@ import (
 	"time"
 
 	"github.com/gofiber/fiber/v3"
+	"github.com/golang-jwt/jwt/v5"
 	"github.com/google/uuid"
+	"github.com/manovaspace/falak/apps/api/internal/modules/branding"
 	"github.com/manovaspace/falak/apps/api/internal/modules/entitlements"
+	"github.com/manovaspace/falak/apps/api/internal/modules/metering"
 	"github.com/manovaspace/falak/apps/api/internal/modules/provisioning"
 	"github.com/manovaspace/falak/apps/api/internal/modules/staff"
+	"github.com/manovaspace/falak/apps/api/internal/platform/iamaudit"
 	"github.com/manovaspace/falak/apps/api/internal/platform/planlimits"
 	"github.com/manovaspace/falak/apps/api/internal/platform/rates"
 )
@@ -38,6 +42,8 @@ type mockStore struct {
 	toggleReasons []string
 	// orgFilters records every filter ListOrgs was asked with, in order.
 	orgFilters []provisioning.OrgFilter
+	// audits records every staff audit entry written through RecordStaffAudit.
+	audits []iamaudit.Entry
 }
 
 func newMockStore() *mockStore {
@@ -169,6 +175,19 @@ func (m *mockStore) GetPlan(ctx context.Context, key string) (entitlements.Plan,
 	return p, nil
 }
 
+func (m *mockStore) UpsertPlan(ctx context.Context, plan entitlements.Plan) (entitlements.Plan, error) {
+	if err := entitlements.ValidatePlan(plan); err != nil {
+		return entitlements.Plan{}, err
+	}
+	m.plans[plan.Key] = plan
+	return plan, nil
+}
+
+func (m *mockStore) RecordStaffAudit(ctx context.Context, orgID uuid.UUID, entry iamaudit.Entry) error {
+	m.audits = append(m.audits, entry)
+	return nil
+}
+
 func (m *mockStore) EffectiveLimits(ctx context.Context, orgID uuid.UUID) (entitlements.Limits, error) {
 	if ov, ok := m.overrides[orgID]; ok {
 		return ov.Limits, nil
@@ -200,10 +219,23 @@ func (m *mockStore) PlanStatus(ctx context.Context, orgID uuid.UUID, usages plan
 	if m.planStatusErr != nil {
 		return entitlements.PlanStatus{}, m.planStatusErr
 	}
+	eff, _ := m.EffectiveLimits(ctx, orgID)
 	var status entitlements.PlanStatus
 	for _, meter := range planlimits.Meters() {
+		var lim *int64
+		switch meter {
+		case planlimits.MeterSeats:
+			lim = eff.Seats
+		case planlimits.MeterActiveItems:
+			lim = eff.ActiveItems
+		case planlimits.MeterExpensesPerMonth:
+			lim = eff.ExpensesPerMonth
+		case planlimits.MeterStorageBytes:
+			lim = eff.StorageBytes
+		}
 		status.Meters = append(status.Meters, entitlements.MeterStatus{
 			Meter: meter,
+			Limit: lim,
 			Used:  m.used[meter],
 		})
 	}
@@ -743,4 +775,470 @@ func TestStaffCreateManualRateQuote(t *testing.T) {
 			t.Fatalf("status = %d, want 404", badResp.StatusCode)
 		}
 	})
+}
+
+type mockUsageReader struct {
+	proj       metering.UsageProjection
+	history    []metering.UsageHistoryPoint
+	lastFrom   time.Time
+	lastTo     time.Time
+	projErr    error
+	historyErr error
+}
+
+func (m *mockUsageReader) GetProjection(ctx context.Context, orgID uuid.UUID) (metering.UsageProjection, error) {
+	if m.projErr != nil {
+		return metering.UsageProjection{}, m.projErr
+	}
+	p := m.proj
+	p.OrgID = orgID
+	return p, nil
+}
+
+func (m *mockUsageReader) GetUsageHistory(ctx context.Context, orgID uuid.UUID, from, to time.Time) ([]metering.UsageHistoryPoint, error) {
+	m.lastFrom = from
+	m.lastTo = to
+	if m.historyErr != nil {
+		return nil, m.historyErr
+	}
+	return m.history, nil
+}
+
+func TestStaffPlanCRUDAndRetire(t *testing.T) {
+	store := newMockStore()
+	orgID := uuid.New()
+	store.orgs[orgID] = provisioning.OrgRecord{OrgID: orgID, Name: "Fryto", Slug: "fryto"}
+	store.subscriptions[orgID] = entitlements.Subscription{
+		OrgID:   orgID,
+		PlanKey: "pro",
+		Status:  "active",
+	}
+
+	app := fiber.New()
+	app.Use(func(c fiber.Ctx) error {
+		c.SetContext(staff.WithStaffSubject(c.Context(), "staff:admin-1"))
+		return c.Next()
+	})
+	staff.Handler{Store: store}.RegisterRoutes(app.Group("/api/v1/staff"))
+
+	t.Run("create plan requires reason", func(t *testing.T) {
+		req := httptest.NewRequest(http.MethodPost, "/api/v1/staff/plans",
+			strings.NewReader(`{"key":"enterprise","name_fa":"سازمانی","name_en":"Enterprise","modules":["inventory"],"limits":{},"reason":"no"}`))
+		req.Header.Set("Content-Type", "application/json")
+		resp, err := app.Test(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if resp.StatusCode != http.StatusBadRequest {
+			t.Fatalf("status = %d, want 400", resp.StatusCode)
+		}
+	})
+
+	t.Run("create plan succeeds and audits", func(t *testing.T) {
+		req := httptest.NewRequest(http.MethodPost, "/api/v1/staff/plans",
+			strings.NewReader(`{"key":"enterprise","name_fa":"سازمانی","name_en":"Enterprise","modules":["inventory","finance"],"limits":{"seats":50},"reason":"Launch enterprise tier"}`))
+		req.Header.Set("Content-Type", "application/json")
+		resp, err := app.Test(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if resp.StatusCode != http.StatusCreated {
+			t.Fatalf("status = %d, want 201", resp.StatusCode)
+		}
+		var body staff.PlanDTO
+		if err := json.NewDecoder(resp.Body).Decode(&body); err != nil {
+			t.Fatal(err)
+		}
+		if body.Key != "enterprise" || !body.Active || body.Limits.Seats == nil || *body.Limits.Seats != 50 {
+			t.Fatalf("unexpected created plan: %+v", body)
+		}
+		if len(store.audits) != 1 || store.audits[0].Action != iamaudit.ActionPlanCreated || store.audits[0].Reason != "Launch enterprise tier" {
+			t.Fatalf("unexpected audit entries: %+v", store.audits)
+		}
+	})
+
+	t.Run("create duplicate plan returns 409", func(t *testing.T) {
+		req := httptest.NewRequest(http.MethodPost, "/api/v1/staff/plans",
+			strings.NewReader(`{"key":"enterprise","name_fa":"سازمانی","name_en":"Enterprise","modules":["inventory"],"limits":{},"reason":"Duplicate create"}`))
+		req.Header.Set("Content-Type", "application/json")
+		resp, err := app.Test(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if resp.StatusCode != http.StatusConflict {
+			t.Fatalf("status = %d, want 409", resp.StatusCode)
+		}
+	})
+
+	t.Run("update plan requires reason", func(t *testing.T) {
+		req := httptest.NewRequest(http.MethodPut, "/api/v1/staff/plans/enterprise",
+			strings.NewReader(`{"name_fa":"سازمانی","name_en":"Enterprise Plus","modules":["inventory"],"limits":{},"reason":""}`))
+		req.Header.Set("Content-Type", "application/json")
+		resp, err := app.Test(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if resp.StatusCode != http.StatusBadRequest {
+			t.Fatalf("status = %d, want 400", resp.StatusCode)
+		}
+	})
+
+	t.Run("update unknown plan returns 404", func(t *testing.T) {
+		req := httptest.NewRequest(http.MethodPut, "/api/v1/staff/plans/nonexistent",
+			strings.NewReader(`{"name_fa":"X","name_en":"X","modules":["inventory"],"limits":{},"reason":"Update missing"}`))
+		req.Header.Set("Content-Type", "application/json")
+		resp, err := app.Test(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if resp.StatusCode != http.StatusNotFound {
+			t.Fatalf("status = %d, want 404", resp.StatusCode)
+		}
+	})
+
+	t.Run("update plan succeeds and audits", func(t *testing.T) {
+		req := httptest.NewRequest(http.MethodPut, "/api/v1/staff/plans/enterprise",
+			strings.NewReader(`{"name_fa":"سازمانی ویژه","name_en":"Enterprise Plus","modules":["inventory","finance","people"],"limits":{"seats":100},"reason":"Expand seats"}`))
+		req.Header.Set("Content-Type", "application/json")
+		resp, err := app.Test(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if resp.StatusCode != http.StatusOK {
+			t.Fatalf("status = %d, want 200", resp.StatusCode)
+		}
+		var body staff.PlanDTO
+		if err := json.NewDecoder(resp.Body).Decode(&body); err != nil {
+			t.Fatal(err)
+		}
+		if body.NameEn != "Enterprise Plus" || len(body.Modules) != 3 || *body.Limits.Seats != 100 {
+			t.Fatalf("unexpected updated plan: %+v", body)
+		}
+		lastAudit := store.audits[len(store.audits)-1]
+		if lastAudit.Action != iamaudit.ActionPlanUpdated || lastAudit.Reason != "Expand seats" {
+			t.Fatalf("unexpected audit: %+v", lastAudit)
+		}
+	})
+
+	t.Run("retire plan requires reason", func(t *testing.T) {
+		req := httptest.NewRequest(http.MethodPost, "/api/v1/staff/plans/pro/retire",
+			strings.NewReader(`{"reason":"ab"}`))
+		req.Header.Set("Content-Type", "application/json")
+		resp, err := app.Test(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if resp.StatusCode != http.StatusBadRequest {
+			t.Fatalf("status = %d, want 400", resp.StatusCode)
+		}
+	})
+
+	t.Run("retire plan keeps existing subscriptions", func(t *testing.T) {
+		req := httptest.NewRequest(http.MethodPost, "/api/v1/staff/plans/pro/retire",
+			strings.NewReader(`{"reason":"Sunset legacy pro tier"}`))
+		req.Header.Set("Content-Type", "application/json")
+		resp, err := app.Test(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if resp.StatusCode != http.StatusOK {
+			t.Fatalf("status = %d, want 200", resp.StatusCode)
+		}
+		var body staff.PlanDTO
+		if err := json.NewDecoder(resp.Body).Decode(&body); err != nil {
+			t.Fatal(err)
+		}
+		if body.Active {
+			t.Fatalf("expected retired plan active=false")
+		}
+		// Existing tenant subscription on "pro" remains intact and readable.
+		tenantResp, err := app.Test(httptest.NewRequest(http.MethodGet, "/api/v1/staff/tenants/"+orgID.String(), nil))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if tenantResp.StatusCode != http.StatusOK {
+			t.Fatalf("tenant detail status = %d, want 200", tenantResp.StatusCode)
+		}
+		var detail staff.TenantDetailDTO
+		if err := json.NewDecoder(tenantResp.Body).Decode(&detail); err != nil {
+			t.Fatal(err)
+		}
+		if detail.Subscription.PlanKey != "pro" || detail.Subscription.Status != "active" {
+			t.Fatalf("expected existing subscription preserved on retired plan, got %+v", detail.Subscription)
+		}
+	})
+
+	t.Run("retire already retired plan returns 409", func(t *testing.T) {
+		req := httptest.NewRequest(http.MethodPost, "/api/v1/staff/plans/pro/retire",
+			strings.NewReader(`{"reason":"Retire again"}`))
+		req.Header.Set("Content-Type", "application/json")
+		resp, err := app.Test(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if resp.StatusCode != http.StatusConflict {
+			t.Fatalf("status = %d, want 409", resp.StatusCode)
+		}
+	})
+}
+
+func TestStaffTenantUsage(t *testing.T) {
+	store := newMockStore()
+	orgID := uuid.New()
+	store.orgs[orgID] = provisioning.OrgRecord{OrgID: orgID, Name: "Fryto", Slug: "fryto"}
+	usage := &mockUsageReader{
+		proj: metering.UsageProjection{
+			Seats:        4,
+			ActiveItems:  120,
+			Expenses:     35,
+			StorageBytes: 2048,
+			UpdatedAt:    time.Date(2026, 12, 7, 10, 0, 0, 0, time.UTC),
+		},
+		history: []metering.UsageHistoryPoint{
+			{Date: "2026-12-01", Seats: 2, ActiveItems: 50, Expenses: 10, StorageBytes: 1024},
+			{Date: "2026-12-02", Seats: 2, ActiveItems: 70, Expenses: 25, StorageBytes: 1024},
+		},
+	}
+
+	app := fiber.New()
+	app.Use(func(c fiber.Ctx) error {
+		c.SetContext(staff.WithStaffSubject(c.Context(), "staff:ops-1"))
+		return c.Next()
+	})
+	staff.Handler{Store: store, Usage: usage}.RegisterRoutes(app.Group("/api/v1/staff"))
+
+	t.Run("returns current projection and daily series", func(t *testing.T) {
+		req := httptest.NewRequest(http.MethodGet, "/api/v1/staff/tenants/"+orgID.String()+"/usage?from=2026-12-01&to=2026-12-07", nil)
+		resp, err := app.Test(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if resp.StatusCode != http.StatusOK {
+			t.Fatalf("status = %d, want 200", resp.StatusCode)
+		}
+		var body staff.TenantUsageResponse
+		if err := json.NewDecoder(resp.Body).Decode(&body); err != nil {
+			t.Fatal(err)
+		}
+		if body.OrgID != orgID || body.Current.Seats != 4 || len(body.Series) != 2 || body.Series[1].Expenses != 25 {
+			t.Fatalf("unexpected usage response: %+v", body)
+		}
+		if !usage.lastFrom.Equal(time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)) {
+			t.Fatalf("from = %v, want 2026-12-01", usage.lastFrom)
+		}
+		if !usage.lastTo.Equal(time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC)) {
+			t.Fatalf("to = %v, want 2026-12-08 (exclusive end of 2026-12-07)", usage.lastTo)
+		}
+	})
+
+	t.Run("invalid range returns 400", func(t *testing.T) {
+		req := httptest.NewRequest(http.MethodGet, "/api/v1/staff/tenants/"+orgID.String()+"/usage?from=2026-12-07&to=2026-12-01", nil)
+		resp, err := app.Test(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if resp.StatusCode != http.StatusBadRequest {
+			t.Fatalf("status = %d, want 400", resp.StatusCode)
+		}
+	})
+
+	t.Run("unknown tenant returns 404", func(t *testing.T) {
+		req := httptest.NewRequest(http.MethodGet, "/api/v1/staff/tenants/"+uuid.New().String()+"/usage", nil)
+		resp, err := app.Test(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if resp.StatusCode != http.StatusNotFound {
+			t.Fatalf("status = %d, want 404", resp.StatusCode)
+		}
+	})
+}
+
+func TestStaffPlansAndUsageAuth(t *testing.T) {
+	key := generateTestRSAKey(t)
+	auth := &staff.StaffAuthenticator{
+		Verifier: &staff.StaticKeyVerifier{Key: &key.PublicKey},
+		Issuer:   "https://auth.example.com",
+		Audience: "falak-console",
+	}
+	store := newMockStore()
+	orgID := uuid.New()
+	store.orgs[orgID] = provisioning.OrgRecord{OrgID: orgID, Name: "Fryto", Slug: "fryto"}
+
+	app := fiber.New()
+	group := app.Group("/api/v1/staff", staff.StaffAuth(auth))
+	staff.Handler{Store: store, Usage: &mockUsageReader{}}.RegisterRoutes(group)
+
+	nonStaffToken := signStaffToken(t, key, staff.StaffClaims{
+		RegisteredClaims: jwt.RegisteredClaims{
+			Subject:   "tenant-user-1",
+			Issuer:    "https://auth.example.com",
+			Audience:  jwt.ClaimStrings{"falak-console"},
+			ExpiresAt: jwt.NewNumericDate(time.Now().Add(time.Hour)),
+		},
+		RealmAccess: staff.RealmAccess{Roles: []string{"user"}},
+	})
+	tenantToken := signStaffToken(t, key, staff.StaffClaims{
+		RegisteredClaims: jwt.RegisteredClaims{
+			Subject:   "tenant-user-2",
+			Issuer:    "https://auth.example.com",
+			Audience:  jwt.ClaimStrings{"falak-console"},
+			ExpiresAt: jwt.NewNumericDate(time.Now().Add(time.Hour)),
+		},
+		RealmAccess: staff.RealmAccess{Roles: []string{"staff"}},
+		Org:         orgID.String(),
+	})
+
+	cases := []struct {
+		method string
+		path   string
+		body   string
+	}{
+		{http.MethodPost, "/api/v1/staff/plans", `{"key":"x","name_fa":"x","name_en":"x","modules":[],"limits":{},"reason":"test"}`},
+		{http.MethodPut, "/api/v1/staff/plans/free", `{"name_fa":"x","name_en":"x","modules":[],"limits":{},"reason":"test"}`},
+		{http.MethodPost, "/api/v1/staff/plans/free/retire", `{"reason":"test"}`},
+		{http.MethodGet, "/api/v1/staff/tenants/" + orgID.String() + "/usage", ""},
+	}
+
+	for _, tc := range cases {
+		req403 := httptest.NewRequest(tc.method, tc.path, strings.NewReader(tc.body))
+		req403.Header.Set("Authorization", "Bearer "+nonStaffToken)
+		req403.Header.Set("Content-Type", "application/json")
+		resp403, err := app.Test(req403)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if resp403.StatusCode != http.StatusForbidden {
+			t.Fatalf("%s %s non-staff status = %d, want 403", tc.method, tc.path, resp403.StatusCode)
+		}
+
+		req401 := httptest.NewRequest(tc.method, tc.path, strings.NewReader(tc.body))
+		req401.Header.Set("Authorization", "Bearer "+tenantToken)
+		req401.Header.Set("Content-Type", "application/json")
+		resp401, err := app.Test(req401)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if resp401.StatusCode != http.StatusUnauthorized {
+			t.Fatalf("%s %s tenant-token status = %d, want 401", tc.method, tc.path, resp401.StatusCode)
+		}
+	}
+}
+
+type mockBrandingReader struct {
+	records map[uuid.UUID]branding.Record
+}
+
+func (m mockBrandingReader) Get(ctx context.Context) (branding.Record, error) {
+	// Return the single configured record if present.
+	for _, rec := range m.records {
+		return rec, nil
+	}
+	return branding.Record{}, nil
+}
+
+func TestListTenantsLimitStatusAndAlerts(t *testing.T) {
+	store := newMockStore()
+	orgID := uuid.New()
+	store.orgs[orgID] = provisioning.OrgRecord{
+		OrgID:         orgID,
+		Name:          "Acme",
+		Slug:          "acme",
+		ProvisionedAt: time.Now().UTC(),
+	}
+	store.subscriptions[orgID] = entitlements.Subscription{
+		OrgID:   orgID,
+		PlanKey: "free",
+		Status:  "active",
+	}
+	limit10 := int64(10)
+	limit100 := int64(100)
+	store.overrides[orgID] = entitlements.LimitOverrides{
+		OrgID: orgID,
+		Limits: entitlements.Limits{
+			Seats:       &limit10,
+			ActiveItems: &limit100,
+		},
+	}
+	store.used = map[planlimits.Meter]int64{
+		planlimits.MeterSeats:       8,   // 80% -> near
+		planlimits.MeterActiveItems: 105, // 105% -> over
+	}
+
+	app := fiber.New()
+	staff.Handler{Store: store}.RegisterRoutes(app.Group("/api/v1/staff"))
+
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/staff/tenants", nil)
+	resp, err := app.Test(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("status = %d, want 200", resp.StatusCode)
+	}
+	var body staff.TenantListResponse
+	if err := json.NewDecoder(resp.Body).Decode(&body); err != nil {
+		t.Fatal(err)
+	}
+	if len(body.Items) != 1 {
+		t.Fatalf("items = %d, want 1", len(body.Items))
+	}
+	if body.Items[0].LimitStatus != "over" {
+		t.Fatalf("limit_status = %q, want over", body.Items[0].LimitStatus)
+	}
+	if len(body.Items[0].LimitAlerts) != 2 {
+		t.Fatalf("limit_alerts = %+v, want 2 alerts", body.Items[0].LimitAlerts)
+	}
+}
+
+func TestTenantDetailIncludesBrandingSummary(t *testing.T) {
+	store := newMockStore()
+	orgID := uuid.New()
+	store.orgs[orgID] = provisioning.OrgRecord{
+		OrgID:         orgID,
+		Name:          "Fryto",
+		Slug:          "fryto",
+		ProvisionedAt: time.Now().UTC(),
+	}
+	store.subscriptions[orgID] = entitlements.Subscription{
+		OrgID:   orgID,
+		PlanKey: "pro",
+		Status:  "active",
+	}
+	display := "فرایتو"
+	primary := "#B82132"
+	logoKey := "logos/fryto.png"
+
+	app := fiber.New()
+	staff.Handler{
+		Store: store,
+		Branding: mockBrandingReader{
+			records: map[uuid.UUID]branding.Record{
+				orgID: {
+					DisplayName:  &display,
+					PrimaryColor: &primary,
+					LogoKey:      &logoKey,
+				},
+			},
+		},
+	}.RegisterRoutes(app.Group("/api/v1/staff"))
+
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/staff/tenants/"+orgID.String(), nil)
+	resp, err := app.Test(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("status = %d, want 200", resp.StatusCode)
+	}
+	var detail staff.TenantDetailDTO
+	if err := json.NewDecoder(resp.Body).Decode(&detail); err != nil {
+		t.Fatal(err)
+	}
+	if detail.Branding == nil || detail.Branding.Primary == nil || *detail.Branding.Primary != "#B82132" {
+		t.Fatalf("branding = %+v, want primary #B82132", detail.Branding)
+	}
+	if detail.Branding.LogoURL == nil || *detail.Branding.LogoURL != "/api/v1/public/tenants/fryto/logo" {
+		t.Fatalf("logo_url = %v, want /api/v1/public/tenants/fryto/logo", detail.Branding.LogoURL)
+	}
 }

@@ -112,7 +112,7 @@ export function OverrideLimitsDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent className="max-h-[90dvh] overflow-y-auto p-5 sm:max-w-md">
         <DialogTitle className="text-lg font-bold text-foreground">
           {t("override_limits")}
         </DialogTitle>

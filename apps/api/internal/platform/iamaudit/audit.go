@@ -41,6 +41,13 @@ const ActionSubscriptionChanged = "subscription.changed"
 // ActionLimitsOverridden names a meter limits override for an organization.
 const ActionLimitsOverridden = "limits.overridden"
 
+// Plan catalog actions in the staff console.
+const (
+	ActionPlanCreated = "plan.created"
+	ActionPlanUpdated = "plan.updated"
+	ActionPlanRetired = "plan.retired"
+)
+
 // Staff actions in the platform console that create a tenant or invite its
 // owner. The contact of an invitation is never written to the audit.
 const (

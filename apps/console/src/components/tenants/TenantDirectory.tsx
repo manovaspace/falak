@@ -17,6 +17,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { listStaffPlans, listStaffTenants } from "../../lib/api";
 import { useI18n } from "../../lib/i18n";
+import { tenantHost } from "../../lib/tenant-invites";
 import { Icon } from "../Icon";
 import { CreateTenantDialog } from "./CreateTenantDialog";
 
@@ -25,6 +26,7 @@ export function TenantDirectory() {
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [planFilter, setPlanFilter] = useState<string>("all");
+  const [limitFilter, setLimitFilter] = useState<"all" | "attention">("all");
   const [createOpen, setCreateOpen] = useState(false);
 
   const { data: plansData } = useQuery({
@@ -55,6 +57,13 @@ export function TenantDirectory() {
 
   const plans = plansData?.items || [];
   const tenants = tenantsData?.items || [];
+  const displayedTenants =
+    limitFilter === "attention"
+      ? tenants.filter(
+          (item) =>
+            item.limit_status === "near" || item.limit_status === "over",
+        )
+      : tenants;
 
   const statusVariant = (status: string) => {
     switch (status.toLowerCase()) {
@@ -149,7 +158,7 @@ export function TenantDirectory() {
 
             {/* Plan Chips (Loaded from catalog) */}
             {plans.length > 0 && (
-              <div className="flex flex-wrap items-center gap-1.5">
+              <div className="flex flex-wrap items-center gap-1.5 me-4">
                 <span className="text-xs font-semibold text-muted-foreground me-1">
                   {t("plan_label")}:
                 </span>
@@ -174,6 +183,28 @@ export function TenantDirectory() {
                 ))}
               </div>
             )}
+
+            {/* Limit Attention Filter */}
+            <div className="flex flex-wrap items-center gap-1.5">
+              <Button
+                variant={limitFilter === "all" ? "default" : "outline"}
+                size="sm"
+                onClick={() => setLimitFilter("all")}
+                className="h-7 px-2.5 text-xs rounded-full font-medium"
+              >
+                {t("limit_status_all")}
+              </Button>
+              <Button
+                variant={
+                  limitFilter === "attention" ? "destructive" : "outline"
+                }
+                size="sm"
+                onClick={() => setLimitFilter("attention")}
+                className="h-7 px-2.5 text-xs rounded-full font-medium"
+              >
+                {t("limit_status_attention")}
+              </Button>
+            </div>
           </div>
         </CardContent>
       </Card>
@@ -188,7 +219,7 @@ export function TenantDirectory() {
       )}
 
       {/* Empty State */}
-      {!isLoading && tenants.length === 0 && (
+      {!isLoading && displayedTenants.length === 0 && (
         <Card className="border-border">
           <CardContent className="flex flex-col items-center justify-center p-12 text-center">
             <p className="text-sm font-medium text-muted-foreground">
@@ -199,7 +230,7 @@ export function TenantDirectory() {
       )}
 
       {/* Desktop Table (>= md) */}
-      {!isLoading && tenants.length > 0 && (
+      {!isLoading && displayedTenants.length > 0 && (
         <div className="hidden md:block overflow-hidden rounded-lg border border-border bg-card">
           <table className="w-full text-start text-sm">
             <TableHeader className="bg-muted/50 border-b border-border">
@@ -225,7 +256,7 @@ export function TenantDirectory() {
               </TableRow>
             </TableHeader>
             <tbody className="divide-y divide-border">
-              {tenants.map((tenant) => (
+              {displayedTenants.map((tenant) => (
                 <TableRow
                   key={tenant.org_id}
                   className="hover:bg-muted/30 transition-colors"
@@ -236,18 +267,38 @@ export function TenantDirectory() {
                         {tenant.name || tenant.slug || t("tenant_unnamed")}
                       </span>
                       {tenant.slug && (
-                        <span className="font-mono text-xs text-muted-foreground">
-                          {tenant.slug}.falak.manova.space
+                        <span
+                          className="font-mono text-xs text-muted-foreground"
+                          dir="ltr"
+                        >
+                          {tenantHost(tenant.slug)}
                         </span>
                       )}
                     </div>
                   </TableCell>
                   <TableCell className="py-3.5 px-4">
-                    <Badge variant="outline" className="text-xs">
-                      {locale === "fa"
-                        ? tenant.plan_name_fa
-                        : tenant.plan_name_en}
-                    </Badge>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <Badge variant="outline" className="text-xs">
+                        {locale === "fa"
+                          ? tenant.plan_name_fa
+                          : tenant.plan_name_en}
+                      </Badge>
+                      {(tenant.limit_status === "near" ||
+                        tenant.limit_status === "over") && (
+                        <Badge
+                          variant={
+                            tenant.limit_status === "over"
+                              ? "destructive"
+                              : "secondary"
+                          }
+                          className="text-[11px]"
+                        >
+                          {tenant.limit_status === "over"
+                            ? t("limit_status_over")
+                            : t("limit_status_near")}
+                        </Badge>
+                      )}
+                    </div>
                   </TableCell>
                   <TableCell className="py-3.5 px-4">
                     <Badge
@@ -309,9 +360,9 @@ export function TenantDirectory() {
       )}
 
       {/* Adaptive Mobile Cards (< md) */}
-      {!isLoading && tenants.length > 0 && (
+      {!isLoading && displayedTenants.length > 0 && (
         <div className="grid grid-cols-1 gap-3 md:hidden">
-          {tenants.map((tenant) => (
+          {displayedTenants.map((tenant) => (
             <Card key={tenant.org_id} className="border-border">
               <CardContent className="flex flex-col gap-3 p-4">
                 <div className="flex items-start justify-between">
@@ -325,12 +376,29 @@ export function TenantDirectory() {
                       </p>
                     )}
                   </div>
-                  <Badge
-                    variant={statusVariant(tenant.state)}
-                    className="text-xs font-semibold"
-                  >
-                    {statusLabel(tenant.state)}
-                  </Badge>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <Badge
+                      variant={statusVariant(tenant.state)}
+                      className="text-xs font-semibold"
+                    >
+                      {statusLabel(tenant.state)}
+                    </Badge>
+                    {(tenant.limit_status === "near" ||
+                      tenant.limit_status === "over") && (
+                      <Badge
+                        variant={
+                          tenant.limit_status === "over"
+                            ? "destructive"
+                            : "secondary"
+                        }
+                        className="text-[11px]"
+                      >
+                        {tenant.limit_status === "over"
+                          ? t("limit_status_over")
+                          : t("limit_status_near")}
+                      </Badge>
+                    )}
+                  </div>
                 </div>
 
                 <div className="flex items-center justify-between pt-2 border-t border-border">

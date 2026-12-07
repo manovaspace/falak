@@ -57,6 +57,10 @@ func (a *StoreAdapter) GetPlan(ctx context.Context, key string) (entitlements.Pl
 	return a.Entitlements.GetPlan(ctx, key)
 }
 
+func (a *StoreAdapter) UpsertPlan(ctx context.Context, plan entitlements.Plan) (entitlements.Plan, error) {
+	return a.Entitlements.UpsertPlan(ctx, plan)
+}
+
 func (a *StoreAdapter) EffectiveLimits(ctx context.Context, orgID uuid.UUID) (entitlements.Limits, error) {
 	return a.Entitlements.EffectiveLimits(ctx, orgID)
 }

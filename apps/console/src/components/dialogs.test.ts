@@ -2,6 +2,9 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { describe, it } from "node:test";
+import { canSubmitPlanForm, parseNullableLimit } from "./plans/PlanFormDialog";
+import { modulesDisabledOnPlanChange } from "./tenants/ChangeSubscriptionDialog";
+import { canSubmitTenantStateChange } from "./tenants/SuspendTenantDialog";
 
 describe("Staff Console Dialogs Reason Validation", () => {
   it("ChangeSubscriptionDialog requires reason >= 3 characters", () => {
@@ -102,6 +105,113 @@ describe("Staff Console Dialogs Reason Validation", () => {
         "disabled={mutation.isPending || reason.trim().length < 3}",
       ),
       "Submit button must be disabled when reason is under 3 characters",
+    );
+  });
+
+  it("SuspendTenantDialog requires exact tenant name and reason >= 3 characters", () => {
+    assert.equal(
+      canSubmitTenantStateChange("Fryto", "Fryto", "suspension reason"),
+      true,
+    );
+    assert.equal(
+      canSubmitTenantStateChange("Wrong", "Fryto", "suspension reason"),
+      false,
+    );
+    assert.equal(canSubmitTenantStateChange("Fryto", "Fryto", "ab"), false);
+    assert.equal(canSubmitTenantStateChange("", "", "valid reason"), false);
+  });
+
+  it("PlanFormDialog validates plan key, names, limits, and reason >= 3 characters", () => {
+    assert.equal(parseNullableLimit(""), null);
+    assert.equal(parseNullableLimit("25"), 25);
+    assert.equal(Number.isNaN(parseNullableLimit("-1")), true);
+
+    assert.equal(
+      canSubmitPlanForm({
+        isEdit: false,
+        key: "growth",
+        nameFa: "رشد",
+        nameEn: "Growth",
+        reason: "launch growth tier",
+        limits: {
+          seats: "20",
+          activeItems: "",
+          expensesPerMonth: "500",
+          storageBytes: "",
+        },
+      }),
+      true,
+    );
+
+    assert.equal(
+      canSubmitPlanForm({
+        isEdit: false,
+        key: "Bad Key!",
+        nameFa: "رشد",
+        nameEn: "Growth",
+        reason: "launch growth tier",
+        limits: {
+          seats: "",
+          activeItems: "",
+          expensesPerMonth: "",
+          storageBytes: "",
+        },
+      }),
+      false,
+    );
+
+    assert.equal(
+      canSubmitPlanForm({
+        isEdit: true,
+        key: "growth",
+        nameFa: "رشد",
+        nameEn: "Growth",
+        reason: "no",
+        limits: {
+          seats: "",
+          activeItems: "",
+          expensesPerMonth: "",
+          storageBytes: "",
+        },
+      }),
+      false,
+    );
+  });
+
+  it("RetirePlanDialog requires reason >= 3 characters", () => {
+    const filePath = path.resolve(__dirname, "./plans/RetirePlanDialog.tsx");
+    const content = fs.readFileSync(filePath, "utf-8");
+
+    assert.ok(
+      content.includes("trimmedReason.length < 3") ||
+        content.includes("reason.trim().length < 3"),
+      "RetirePlanDialog must validate reason length >= 3",
+    );
+    assert.ok(
+      content.includes(
+        "disabled={mutation.isPending || reason.trim().length < 3}",
+      ),
+      "Submit button must be disabled when reason is under 3 characters",
+    );
+  });
+
+  it("ChangeSubscriptionDialog downgrade preview lists enabled modules missing from target plan", () => {
+    const currentModules = [
+      { key: "inventory", state: "enabled" },
+      { key: "finance", state: "enabled" },
+      { key: "people", state: "available" },
+    ];
+    assert.deepEqual(
+      modulesDisabledOnPlanChange(currentModules, ["inventory"]),
+      ["finance"],
+    );
+    assert.deepEqual(
+      modulesDisabledOnPlanChange(currentModules, [
+        "inventory",
+        "finance",
+        "people",
+      ]),
+      [],
     );
   });
 });

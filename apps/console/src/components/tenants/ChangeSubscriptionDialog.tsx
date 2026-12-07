@@ -11,6 +11,7 @@ import {
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import {
+  type StaffTenantModule,
   type StaffUpdateSubscriptionRequest,
   updateStaffTenantSubscription,
 } from "../../lib/api";
@@ -28,7 +29,24 @@ interface ChangeSubscriptionDialogProps {
   currentPlanKey: string;
   currentStatus: string;
   currentEndsAt?: string | null;
-  availablePlans: Array<{ key: string; name_fa: string; name_en: string }>;
+  availablePlans: Array<{
+    key: string;
+    name_fa: string;
+    name_en: string;
+    modules?: string[];
+    active?: boolean;
+  }>;
+  currentModules?: StaffTenantModule[];
+}
+
+export function modulesDisabledOnPlanChange(
+  currentModules: Array<{ key: string; state: string }>,
+  targetPlanModules: string[],
+): string[] {
+  const allowed = new Set(targetPlanModules);
+  return currentModules
+    .filter((m) => m.state === "enabled" && !allowed.has(m.key))
+    .map((m) => m.key);
 }
 
 export function ChangeSubscriptionDialog({
@@ -39,6 +57,7 @@ export function ChangeSubscriptionDialog({
   currentStatus,
   currentEndsAt,
   availablePlans,
+  currentModules = [],
 }: ChangeSubscriptionDialogProps) {
   const { t, locale } = useI18n();
   const queryClient = useQueryClient();
@@ -50,6 +69,15 @@ export function ChangeSubscriptionDialog({
   );
   const [reason, setReason] = useState("");
   const [error, setError] = useState("");
+
+  const selectedPlan = availablePlans.find((p) => p.key === planKey);
+  const disabledModules =
+    planKey !== currentPlanKey && selectedPlan?.modules
+      ? modulesDisabledOnPlanChange(currentModules, selectedPlan.modules)
+      : [];
+  const selectablePlans = availablePlans.filter(
+    (p) => p.active !== false || p.key === currentPlanKey,
+  );
 
   const mutation = useMutation({
     mutationFn: async () => {
@@ -93,7 +121,7 @@ export function ChangeSubscriptionDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent className="max-h-[90dvh] overflow-y-auto p-5 sm:max-w-md">
         <DialogTitle className="text-lg font-bold text-foreground">
           {t("change_subscription")}
         </DialogTitle>
@@ -109,13 +137,42 @@ export function ChangeSubscriptionDialog({
               onChange={(e) => setPlanKey(e.target.value)}
               className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm focus:outline-none focus:ring-1 focus:ring-ring"
             >
-              {availablePlans.map((p) => (
+              {selectablePlans.map((p) => (
                 <option key={p.key} value={p.key}>
                   {locale === "fa" ? p.name_fa : p.name_en} ({p.key})
                 </option>
               ))}
             </select>
           </div>
+
+          {disabledModules.length > 0 && (
+            <div
+              role="alert"
+              className="flex flex-col gap-1.5 rounded-md border border-destructive/40 bg-destructive/10 p-3 text-xs"
+            >
+              <span className="font-semibold text-destructive">
+                {t("downgrade_warning_title")}
+              </span>
+              <span className="text-muted-foreground">
+                {t("downgrade_warning_desc")}
+              </span>
+              <ul className="list-disc ps-4 font-mono text-destructive">
+                {disabledModules.map((modKey) => {
+                  const mod = currentModules.find((m) => m.key === modKey);
+                  return (
+                    <li key={modKey}>
+                      {mod
+                        ? locale === "fa"
+                          ? mod.name_fa
+                          : mod.name_en
+                        : modKey}{" "}
+                      ({modKey})
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          )}
 
           {/* Status Selector */}
           <div className="flex flex-col gap-1.5">

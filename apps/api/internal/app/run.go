@@ -22,6 +22,7 @@ import (
 	"github.com/manovaspace/falak/apps/api/internal/modules/imports"
 	"github.com/manovaspace/falak/apps/api/internal/modules/inventory"
 	ledgerstore "github.com/manovaspace/falak/apps/api/internal/modules/ledger/store"
+	"github.com/manovaspace/falak/apps/api/internal/modules/metering"
 	"github.com/manovaspace/falak/apps/api/internal/modules/notifications"
 	"github.com/manovaspace/falak/apps/api/internal/modules/parties"
 	"github.com/manovaspace/falak/apps/api/internal/modules/people"
@@ -449,6 +450,7 @@ func Run(mode Mode) error {
 		StaffAudit:            staffAudit,
 		StaffAuthenticator:    staffAuth,
 		StaffTenants:          staffStore,
+		StaffUsage:            metering.NewPostgresStore(db),
 		OrgProvisioner:        provisioningStore,
 		TenantURLTemplate:     cfg.TenantURLTemplate,
 		DomainProvisioner:     newVercelDomainProvisioner(cfg),

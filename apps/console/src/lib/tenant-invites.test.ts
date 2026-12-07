@@ -7,6 +7,7 @@ import {
   normalizeIranMobile,
   normalizeOwnerEmail,
   openIdempotencyKey,
+  resolveTenantHostSuffix,
   tenantHost,
   validateOwnerContact,
 } from "./tenant-invites";
@@ -172,5 +173,13 @@ describe("inviteLinkFrom and tenantHost", () => {
 
   it("builds the tenant host from the slug", () => {
     assert.equal(tenantHost("fryto"), "fryto.falak.manova.space");
+    assert.equal(
+      resolveTenantHostSuffix(".falak.demo.manova.space, .localhost"),
+      "falak.demo.manova.space",
+    );
+    assert.equal(
+      resolveTenantHostSuffix("falak.staging.manova.space"),
+      "falak.staging.manova.space",
+    );
   });
 });

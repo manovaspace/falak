@@ -6,22 +6,31 @@ import Link from "next/link";
 import { useState } from "react";
 import { getStaffTenant, listStaffPlans } from "../../lib/api";
 import { useI18n } from "../../lib/i18n";
+import { tenantHost } from "../../lib/tenant-invites";
 import { ChangeSubscriptionDialog } from "./ChangeSubscriptionDialog";
 import { OverrideLimitsDialog } from "./OverrideLimitsDialog";
+import { SuspendTenantDialog } from "./SuspendTenantDialog";
+import { TenantAuditSection } from "./TenantAuditSection";
+import { TenantBrandingSection } from "./TenantBrandingSection";
 import { TenantLimitsSection } from "./TenantLimitsSection";
 import { TenantModulesSection } from "./TenantModulesSection";
 import { TenantOwnersSection } from "./TenantOwnersSection";
 import { TenantSubscriptionSection } from "./TenantSubscriptionSection";
+import { TenantUsageSection } from "./TenantUsageSection";
 import { ToggleModuleDialog } from "./ToggleModuleDialog";
 
 interface TenantDetailViewProps {
   orgID: string;
 }
 
+type DetailTab = "overview" | "usage" | "branding" | "audit";
+
 export function TenantDetailView({ orgID }: TenantDetailViewProps) {
   const { t, locale, localizeDigits } = useI18n();
 
+  const [activeTab, setActiveTab] = useState<DetailTab>("overview");
   const [subDialogOpen, setSubDialogOpen] = useState(false);
+  const [suspendDialogOpen, setSuspendDialogOpen] = useState(false);
   const [limitsDialogOpen, setLimitsDialogOpen] = useState(false);
   const [toggleModuleTarget, setToggleModuleTarget] = useState<{
     key: string;
@@ -111,8 +120,8 @@ export function TenantDetailView({ orgID }: TenantDetailViewProps) {
       <Card className="border-border bg-card">
         <CardContent className="flex flex-col gap-4 p-6 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex flex-col gap-1.5">
-            <div className="flex items-center gap-3">
-              <h1 className="text-2xl font-bold tracking-tight text-foreground">
+            <div className="flex flex-wrap items-center gap-3">
+              <h1 className="text-2xl font-bold text-foreground">
                 {tenant.name || tenant.slug || t("tenant_unnamed")}
               </h1>
               <Badge
@@ -132,8 +141,11 @@ export function TenantDetailView({ orgID }: TenantDetailViewProps) {
               {tenant.slug && (
                 <span>
                   {t("login_address_label")}:{" "}
-                  <span className="font-mono font-medium text-primary">
-                    {tenant.slug}.falak.manova.space
+                  <span
+                    className="font-mono font-medium text-primary"
+                    dir="ltr"
+                  >
+                    {tenantHost(tenant.slug)}
                   </span>
                 </span>
               )}
@@ -147,79 +159,155 @@ export function TenantDetailView({ orgID }: TenantDetailViewProps) {
               </span>
             </div>
           </div>
+          <div className="flex shrink-0 items-center gap-2">
+            <Button
+              type="button"
+              variant={
+                tenant.subscription?.status === "suspended"
+                  ? "default"
+                  : "destructive"
+              }
+              size="sm"
+              onClick={() => setSuspendDialogOpen(true)}
+              className="min-h-11 text-xs"
+            >
+              {tenant.subscription?.status === "suspended"
+                ? t("reactivate_tenant")
+                : t("suspend_tenant")}
+            </Button>
+          </div>
         </CardContent>
       </Card>
 
-      {/* 2. Subscription & Plan Panel */}
-      <TenantSubscriptionSection
-        subscription={tenant.subscription}
-        statusLabel={statusLabel}
-        onChangeSubscription={() => setSubDialogOpen(true)}
-      />
+      {/* Tabs */}
+      <div
+        role="tablist"
+        className="flex flex-wrap gap-2 border-b border-border pb-3"
+      >
+        {(
+          [
+            { key: "overview", label: t("tab_overview") },
+            { key: "usage", label: t("tab_usage") },
+            { key: "branding", label: t("tab_branding") },
+            { key: "audit", label: t("tab_audit") },
+          ] as const
+        ).map((tab) => (
+          <Button
+            key={tab.key}
+            type="button"
+            role="tab"
+            aria-selected={activeTab === tab.key}
+            variant={activeTab === tab.key ? "default" : "outline"}
+            size="sm"
+            onClick={() => setActiveTab(tab.key)}
+            className="min-h-11 px-4 text-xs"
+          >
+            {tab.label}
+          </Button>
+        ))}
+      </div>
 
-      {/* 3. Resource Limits & Quotas Panel */}
-      <TenantLimitsSection
-        usage={tenant.usage}
-        effectiveLimits={tenant.effective_limits}
-        overrides={tenant.overrides}
-        onOverrideLimits={() => setLimitsDialogOpen(true)}
-      />
+      {activeTab === "overview" && (
+        <div className="flex flex-col gap-8">
+          {/* 2. Subscription & Plan Panel */}
+          <TenantSubscriptionSection
+            subscription={tenant.subscription}
+            statusLabel={statusLabel}
+            onChangeSubscription={() => setSubDialogOpen(true)}
+          />
 
-      {/* 4. Module Matrix & Toggles */}
-      <TenantModulesSection
-        modules={tenant.modules}
-        onToggleModule={setToggleModuleTarget}
-      />
+          {/* 3. Resource Limits & Quotas Panel */}
+          <TenantLimitsSection
+            usage={tenant.usage}
+            effectiveLimits={tenant.effective_limits}
+            overrides={tenant.overrides}
+            onOverrideLimits={() => setLimitsDialogOpen(true)}
+          />
 
-      {/* 4b. Owners and admins, pending owner invitations */}
-      <TenantOwnersSection orgID={orgID} />
+          {/* 4. Module Matrix & Toggles */}
+          <TenantModulesSection
+            modules={tenant.modules}
+            onToggleModule={setToggleModuleTarget}
+          />
 
-      {/* 5. Open Upgrade Requests for this Tenant */}
-      {tenant.open_requests && tenant.open_requests.length > 0 && (
-        <Card className="border-border bg-card">
-          <CardContent className="flex flex-col gap-4 p-6">
-            <h2 className="text-base font-bold text-foreground">
-              {t("open_requests_details")} (
-              {localizeDigits(tenant.open_requests.length)})
-            </h2>
+          {/* 4b. Owners and admins, pending owner invitations */}
+          <TenantOwnersSection orgID={orgID} />
 
-            <div className="divide-y divide-border rounded-lg border border-border">
-              {tenant.open_requests.map((req) => (
-                <div
-                  key={req.id}
-                  className="flex flex-col gap-2 p-4 sm:flex-row sm:items-center sm:justify-between"
-                >
-                  <div className="flex flex-col gap-1">
-                    <div className="flex items-center gap-2">
-                      <span className="font-bold text-sm text-foreground">
-                        {t("module_label")} {req.module}
-                      </span>
-                      <span className="text-xs text-muted-foreground">
-                        {new Date(req.created_at).toLocaleDateString(
-                          locale === "fa" ? "fa-IR" : "en-US",
+          {/* 5. Open Upgrade Requests for this Tenant */}
+          {tenant.open_requests && tenant.open_requests.length > 0 && (
+            <Card className="border-border bg-card">
+              <CardContent className="flex flex-col gap-4 p-6">
+                <h2 className="text-base font-bold text-foreground">
+                  {t("open_requests_details")} (
+                  {localizeDigits(tenant.open_requests.length)})
+                </h2>
+
+                <div className="divide-y divide-border rounded-lg border border-border">
+                  {tenant.open_requests.map((req) => (
+                    <div
+                      key={req.id}
+                      className="flex flex-col gap-2 p-4 sm:flex-row sm:items-center sm:justify-between"
+                    >
+                      <div className="flex flex-col gap-1">
+                        <div className="flex items-center gap-2">
+                          <span className="font-bold text-sm text-foreground">
+                            {t("module_label")} {req.module}
+                          </span>
+                          <span className="text-xs text-muted-foreground">
+                            {new Date(req.created_at).toLocaleDateString(
+                              locale === "fa" ? "fa-IR" : "en-US",
+                            )}
+                          </span>
+                        </div>
+                        {req.note && (
+                          <p className="text-xs text-muted-foreground italic">
+                            "{req.note}"
+                          </p>
                         )}
-                      </span>
-                    </div>
-                    {req.note && (
-                      <p className="text-xs text-muted-foreground italic">
-                        "{req.note}"
-                      </p>
-                    )}
-                  </div>
+                      </div>
 
-                  <Link href="/requests">
-                    <Button variant="outline" size="sm" className="text-xs">
-                      {t("review_in_requests")}
-                    </Button>
-                  </Link>
+                      <Link href="/requests">
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="min-h-11 text-xs"
+                        >
+                          {t("review_in_requests")}
+                        </Button>
+                      </Link>
+                    </div>
+                  ))}
                 </div>
-              ))}
-            </div>
-          </CardContent>
-        </Card>
+              </CardContent>
+            </Card>
+          )}
+        </div>
       )}
 
+      {activeTab === "usage" && (
+        <TenantUsageSection orgID={orgID} limits={tenant.effective_limits} />
+      )}
+
+      {activeTab === "branding" && (
+        <TenantBrandingSection
+          branding={tenant.branding}
+          tenantName={tenant.name || tenant.slug}
+        />
+      )}
+
+      {activeTab === "audit" && <TenantAuditSection orgID={orgID} />}
+
       {/* Dialogs */}
+      <SuspendTenantDialog
+        key={`suspend:${orgID}:${tenant.subscription?.status || "active"}`}
+        open={suspendDialogOpen}
+        onOpenChange={setSuspendDialogOpen}
+        orgID={orgID}
+        tenantName={tenant.name || tenant.slug}
+        currentPlanKey={tenant.subscription?.plan_key || "pilot"}
+        isSuspended={tenant.subscription?.status === "suspended"}
+      />
+
       <ChangeSubscriptionDialog
         key={`${orgID}:${tenant.subscription?.status || "active"}`}
         open={subDialogOpen}
@@ -229,6 +317,7 @@ export function TenantDetailView({ orgID }: TenantDetailViewProps) {
         currentStatus={tenant.subscription?.status || "active"}
         currentEndsAt={tenant.subscription?.ends_at}
         availablePlans={plans}
+        currentModules={tenant.modules}
       />
 
       <OverrideLimitsDialog

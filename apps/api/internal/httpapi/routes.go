@@ -122,6 +122,8 @@ type RouteDependencies struct {
 	StaffAuthenticator    *staff.StaffAuthenticator
 	// StaffTenants provisions the tenants the console creates. It is the staff store.
 	StaffTenants staff.TenantStore
+	// StaffUsage reads per-org usage projections and daily meter history for the console.
+	StaffUsage staff.UsageReader
 	// OrgProvisioner provisions an organization that an invitation accepted
 	// through Falak has just joined, before its Falak roles are granted.
 	OrgProvisioner identity.OrgProvisioner
@@ -763,6 +765,10 @@ func RegisterStaff(app *fiber.App, dependencies RouteDependencies) {
 	if dependencies.RatesStore != nil {
 		rateWriter = dependencies.RatesStore
 	}
+	var staffBranding staff.BrandingReader
+	if dependencies.Branding != nil {
+		staffBranding = dependencies.Branding
+	}
 	staff.Handler{
 		Store:             dependencies.StaffStore,
 		Audit:             dependencies.StaffAudit,
@@ -773,6 +779,8 @@ func RegisterStaff(app *fiber.App, dependencies RouteDependencies) {
 		TenantURLTemplate: dependencies.TenantURLTemplate,
 		Domains:           dependencies.DomainProvisioner,
 		Rates:             rateWriter,
+		Usage:             dependencies.StaffUsage,
+		Branding:          staffBranding,
 	}.RegisterRoutes(staffGroup)
 }
 

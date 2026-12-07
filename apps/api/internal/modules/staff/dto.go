@@ -4,7 +4,9 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/manovaspace/falak/apps/api/internal/modules/branding"
 	"github.com/manovaspace/falak/apps/api/internal/modules/entitlements"
+	"github.com/manovaspace/falak/apps/api/internal/modules/metering"
 )
 
 // TenantSummaryDTO is one row in the staff tenant browser.
@@ -23,6 +25,18 @@ type TenantSummaryDTO struct {
 	State string `json:"state"`
 	// EndsAt is the subscription end date, nil when it has none or no row.
 	EndsAt *time.Time `json:"ends_at"`
+	// LimitStatus is "ok", "near" (>= 80% of any limit), or "over" (>= 100% of any limit).
+	LimitStatus string `json:"limit_status"`
+	// LimitAlerts lists the meters currently near or over their effective limit.
+	LimitAlerts []LimitAlertDTO `json:"limit_alerts,omitempty"`
+}
+
+// LimitAlertDTO describes a meter that is near or over its effective limit.
+type LimitAlertDTO struct {
+	Meter  string `json:"meter"`
+	Used   int64  `json:"used"`
+	Limit  int64  `json:"limit"`
+	Status string `json:"status"`
 }
 
 // TenantListResponse contains tenant summaries and pagination totals.
@@ -124,6 +138,7 @@ type TenantDetailDTO struct {
 	Usage           entitlements.Usage `json:"usage"`
 	Modules         []ModuleStatusDTO  `json:"modules"`
 	OpenRequests    []OpenRequestDTO   `json:"open_requests"`
+	Branding        *branding.Response `json:"branding,omitempty"`
 }
 
 // UpdateSubscriptionRequest is the payload for changing a tenant's subscription.
@@ -189,4 +204,47 @@ type CreateRateQuoteRequest struct {
 	RateInIRR string `json:"rate_in_irr"`
 	QuotedAt  string `json:"quoted_at"`
 	Reason    string `json:"reason"`
+}
+
+// CreatePlanRequest is the payload for creating a catalog plan.
+type CreatePlanRequest struct {
+	Key     string    `json:"key"`
+	NameFa  string    `json:"name_fa"`
+	NameEn  string    `json:"name_en"`
+	Modules []string  `json:"modules"`
+	Limits  LimitsDTO `json:"limits"`
+	Reason  string    `json:"reason"`
+}
+
+// UpdatePlanRequest is the payload for editing a catalog plan.
+type UpdatePlanRequest struct {
+	NameFa  string    `json:"name_fa"`
+	NameEn  string    `json:"name_en"`
+	Modules []string  `json:"modules"`
+	Limits  LimitsDTO `json:"limits"`
+	Active  *bool     `json:"active,omitempty"`
+	Reason  string    `json:"reason"`
+}
+
+// RetirePlanRequest is the payload for retiring a catalog plan.
+type RetirePlanRequest struct {
+	Reason string `json:"reason"`
+}
+
+// UsagePointDTO is one daily bucket of meter deltas for an organization.
+type UsagePointDTO struct {
+	Date         string `json:"date"`
+	Seats        int64  `json:"seats"`
+	ActiveItems  int64  `json:"active_items"`
+	Expenses     int64  `json:"expenses"`
+	StorageBytes int64  `json:"storage_bytes"`
+}
+
+// TenantUsageResponse returns current usage projections and daily meter deltas over time.
+type TenantUsageResponse struct {
+	OrgID   uuid.UUID                `json:"org_id"`
+	From    time.Time                `json:"from"`
+	To      time.Time                `json:"to"`
+	Current metering.UsageProjection `json:"current"`
+	Series  []UsagePointDTO          `json:"series"`
 }

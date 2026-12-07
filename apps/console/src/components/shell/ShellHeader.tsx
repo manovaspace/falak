@@ -18,14 +18,17 @@ export function ShellHeader() {
   };
 
   return (
-    <header className="sticky top-0 z-30 flex h-16 w-full items-center justify-between border-b border-border bg-card px-4 lg:px-6">
+    <header className="sticky top-0 z-30 flex h-16 w-full items-center justify-between gap-2 border-b border-border bg-card px-3 sm:px-4 lg:px-6">
       {/* Brand & Badge */}
-      <div className="flex items-center gap-3">
-        <div className="flex items-center gap-2">
-          <span className="text-lg font-bold tracking-tight text-foreground">
+      <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+        <div className="flex min-w-0 items-center gap-2">
+          <span className="truncate text-base sm:text-lg font-bold text-foreground">
             {t("app_title")}
           </span>
-          <Badge variant="outline" className="text-xs font-medium">
+          <Badge
+            variant="outline"
+            className="hidden sm:inline-flex shrink-0 text-xs font-medium"
+          >
             {t("app_badge")}
           </Badge>
         </div>
@@ -33,27 +36,27 @@ export function ShellHeader() {
         {/* Environment Indicator */}
         <Badge
           variant={env === "prod" ? "default" : "secondary"}
-          className="text-xs uppercase"
+          className="hidden md:inline-flex shrink-0 text-xs uppercase"
         >
           {env}
         </Badge>
       </div>
 
       {/* Utilities: Language + Profile */}
-      <div className="flex items-center gap-2">
+      <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
         <Button
           variant="ghost"
           size="sm"
           onClick={toggleLocale}
-          className="flex h-9 items-center gap-1.5 px-2.5 text-xs font-medium"
-          aria-label="Toggle language"
+          className="flex min-h-11 shrink-0 items-center gap-1.5 px-2.5 text-xs font-medium"
+          aria-label={t("lang_switch_label")}
         >
-          <GlobeAltIcon className="size-4" />
-          <span>{t("lang_switch_label")}</span>
+          <GlobeAltIcon className="size-4 shrink-0" />
+          <span className="whitespace-nowrap">{t("lang_switch_label")}</span>
         </Button>
 
         {session && (
-          <div className="flex items-center gap-2 ps-2 border-s border-border">
+          <div className="flex shrink-0 items-center gap-2 ps-2 border-s border-border">
             <div className="hidden sm:flex flex-col text-end">
               <span className="text-xs font-semibold text-foreground">
                 {session.name || session.subject}
@@ -66,9 +69,9 @@ export function ShellHeader() {
               variant="outline"
               size="sm"
               onClick={logout}
-              className="h-9 px-3 text-xs"
+              className="min-h-11 shrink-0 px-2.5 sm:px-3 text-xs whitespace-nowrap"
             >
-              <UserIcon className="size-3.5 me-1.5" />
+              <UserIcon className="size-3.5 me-1.5 shrink-0" />
               {t("logout")}
             </Button>
           </div>
