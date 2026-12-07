@@ -33,6 +33,14 @@
     "/storybook/pages-organdpeople--brand-settings|390|smallTargets|button.inline-flex.shrink-0 \"دکمه اصلی\"",
     "/storybook/pages-organdpeople--brand-settings|390|smallTargets|button.inline-flex.shrink-0 \"پیوند\"",
     "/storybook/pages-organdpeople--brand-settings|768|smallTargets|button.inline-flex.shrink-0 \"دکمه اصلی\"",
-    "/storybook/pages-organdpeople--brand-settings|768|smallTargets|button.inline-flex.shrink-0 \"پیوند\""
+    "/storybook/pages-organdpeople--brand-settings|768|smallTargets|button.inline-flex.shrink-0 \"پیوند\"",
+    "/storybook/pages-organdpeople--members-error|390|smallTargets|button.inline-flex.shrink-0 \"تلاش دوباره\"",
+    "/storybook/pages-organdpeople--members-error|768|smallTargets|button.inline-flex.shrink-0 \"تلاش دوباره\"",
+    "/storybook/pages-organdpeople--parties-error|390|smallTargets|button.inline-flex.shrink-0 \"تلاش دوباره\"",
+    "/storybook/pages-organdpeople--parties-error|768|smallTargets|button.inline-flex.shrink-0 \"تلاش دوباره\"",
+    "/storybook/pages-organdpeople--parties-loading|1440|axe|aria-required-children .ui-row-list",
+    "/storybook/pages-organdpeople--parties-loading|390|axe|aria-required-children .ui-row-list",
+    "/storybook/pages-organdpeople--plan-error|390|smallTargets|button.inline-flex.shrink-0 \"تلاش دوباره\"",
+    "/storybook/pages-organdpeople--plan-error|768|smallTargets|button.inline-flex.shrink-0 \"تلاش دوباره\""
   ]
 }

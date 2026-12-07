@@ -6,7 +6,112 @@ import OrgPlanRoute from "@falak/web/app/(ops)/org/plan/page";
 import SettingsRolesRoute from "@falak/web/app/(ops)/org/roles/page";
 import PeopleLayout from "@falak/web/app/(ops)/people/layout";
 import { StaffPage } from "@falak/web/features/people/StaffPage";
-import type { Meta, StoryObj } from "@storybook/react-vite";
+import type { Decorator, Meta, StoryObj } from "@storybook/react-vite";
+import { useEffect } from "react";
+
+type OrgPeopleStoryOverride = {
+  pendingPath?: string;
+  errorPath?: string;
+  emptyArrayPath?: string;
+};
+
+let baseFetch: typeof fetch | null = null;
+let activeStoryId: string | null = null;
+let activeOverride: OrgPeopleStoryOverride = {};
+
+function ensureFetchOverride() {
+  if (baseFetch) return;
+  baseFetch = globalThis.fetch;
+  globalThis.fetch = async (input, init) => {
+    const rawUrl =
+      typeof input === "string"
+        ? input
+        : input instanceof URL
+          ? input.href
+          : input.url;
+    const url = new URL(rawUrl, "http://falak.storybook.local");
+    if (
+      activeOverride.pendingPath &&
+      url.pathname === activeOverride.pendingPath
+    ) {
+      return new Promise<Response>(() => {});
+    }
+    if (activeOverride.errorPath && url.pathname === activeOverride.errorPath) {
+      return new Response(
+        JSON.stringify({
+          code: "internal_error",
+          message: "simulated error mode",
+        }),
+        { status: 500, headers: { "Content-Type": "application/json" } },
+      );
+    }
+    if (
+      activeOverride.emptyArrayPath &&
+      url.pathname === activeOverride.emptyArrayPath
+    ) {
+      return new Response("[]", {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      });
+    }
+    return baseFetch!(input, init);
+  };
+}
+
+function withOrgPeopleStoryOverride(
+  override: OrgPeopleStoryOverride,
+): Decorator {
+  return (Story, context) => {
+    ensureFetchOverride();
+    activeStoryId = context.id;
+    activeOverride = override;
+
+    useEffect(() => {
+      const storyId = context.id;
+      return () => {
+        if (activeStoryId === storyId) {
+          activeStoryId = null;
+          activeOverride = {};
+        }
+      };
+    }, [context.id]);
+
+    return <Story />;
+  };
+}
+
+const renderStaff = () => (
+  <OpsLayout>
+    <PeopleLayout>
+      <StaffPage />
+    </PeopleLayout>
+  </OpsLayout>
+);
+const renderBrand = () => (
+  <OpsLayout>
+    <BrandRoute />
+  </OpsLayout>
+);
+const renderMembers = () => (
+  <OpsLayout>
+    <OrgMembersRoute />
+  </OpsLayout>
+);
+const renderPlan = () => (
+  <OpsLayout>
+    <OrgPlanRoute />
+  </OpsLayout>
+);
+const renderRoles = () => (
+  <OpsLayout>
+    <SettingsRolesRoute />
+  </OpsLayout>
+);
+const renderParties = () => (
+  <OpsLayout>
+    <OrgPartiesRoute />
+  </OpsLayout>
+);
 
 const meta: Meta = {
   title: "Pages/OrgAndPeople",
@@ -20,13 +125,39 @@ export default meta;
 
 export const PeopleStaff: StoryObj = {
   parameters: { falakRouter: { pathname: "/people/staff" } },
-  render: () => (
-    <OpsLayout>
-      <PeopleLayout>
-        <StaffPage />
-      </PeopleLayout>
-    </OpsLayout>
-  ),
+  render: renderStaff,
+};
+
+export const PeopleStaffLoading: StoryObj = {
+  decorators: [
+    withOrgPeopleStoryOverride({ pendingPath: "/api/v1/people/state" }),
+  ],
+  parameters: { falakRouter: { pathname: "/people/staff" } },
+  render: renderStaff,
+};
+
+export const PeopleStaffEmpty: StoryObj = {
+  parameters: {
+    falakRouter: { pathname: "/people/staff" },
+    falakMock: { mode: "empty" },
+  },
+  render: renderStaff,
+};
+
+export const PeopleStaffError: StoryObj = {
+  parameters: {
+    falakRouter: { pathname: "/people/staff" },
+    falakMock: { mode: "error" },
+  },
+  render: renderStaff,
+};
+
+export const PeopleStaffBlocked: StoryObj = {
+  parameters: {
+    falakRouter: { pathname: "/people/staff" },
+    falakMock: { permissions: [] },
+  },
+  render: renderStaff,
 };
 
 export const BrandSettings: StoryObj = {
@@ -34,47 +165,153 @@ export const BrandSettings: StoryObj = {
     falakRouter: { pathname: "/org/brand" },
     falakMock: { brand: "fryto" },
   },
-  render: () => (
-    <OpsLayout>
-      <BrandRoute />
-    </OpsLayout>
-  ),
+  render: renderBrand,
+};
+
+export const BrandSettingsLoading: StoryObj = {
+  decorators: [withOrgPeopleStoryOverride({ pendingPath: "/api/v1/branding" })],
+  parameters: { falakRouter: { pathname: "/org/brand" } },
+  render: renderBrand,
+};
+
+export const BrandSettingsError: StoryObj = {
+  decorators: [withOrgPeopleStoryOverride({ errorPath: "/api/v1/branding" })],
+  parameters: { falakRouter: { pathname: "/org/brand" } },
+  render: renderBrand,
+};
+
+export const BrandSettingsBlocked: StoryObj = {
+  parameters: {
+    falakRouter: { pathname: "/org/brand" },
+    falakMock: { permissions: [] },
+  },
+  render: renderBrand,
 };
 
 export const Members: StoryObj = {
   parameters: { falakRouter: { pathname: "/org/members" } },
-  render: () => (
-    <OpsLayout>
-      <OrgMembersRoute />
-    </OpsLayout>
-  ),
+  render: renderMembers,
+};
+
+export const MembersLoading: StoryObj = {
+  decorators: [withOrgPeopleStoryOverride({ pendingPath: "/api/v1/members" })],
+  parameters: { falakRouter: { pathname: "/org/members" } },
+  render: renderMembers,
+};
+
+export const MembersEmpty: StoryObj = {
+  parameters: {
+    falakRouter: { pathname: "/org/members" },
+    falakMock: { mode: "empty" },
+  },
+  render: renderMembers,
+};
+
+export const MembersError: StoryObj = {
+  parameters: {
+    falakRouter: { pathname: "/org/members" },
+    falakMock: { mode: "error" },
+  },
+  render: renderMembers,
+};
+
+export const MembersBlocked: StoryObj = {
+  parameters: {
+    falakRouter: { pathname: "/org/members" },
+    falakMock: { permissions: [] },
+  },
+  render: renderMembers,
 };
 
 export const Plan: StoryObj = {
   parameters: { falakRouter: { pathname: "/org/plan" } },
-  render: () => (
-    <OpsLayout>
-      <OrgPlanRoute />
-    </OpsLayout>
-  ),
+  render: renderPlan,
+};
+
+export const PlanLoading: StoryObj = {
+  decorators: [withOrgPeopleStoryOverride({ pendingPath: "/api/v1/plan" })],
+  parameters: { falakRouter: { pathname: "/org/plan" } },
+  render: renderPlan,
+};
+
+export const PlanError: StoryObj = {
+  parameters: {
+    falakRouter: { pathname: "/org/plan" },
+    falakMock: { mode: "error" },
+  },
+  render: renderPlan,
 };
 
 export const Roles: StoryObj = {
   parameters: { falakRouter: { pathname: "/org/roles" } },
-  render: () => (
-    <OpsLayout>
-      <SettingsRolesRoute />
-    </OpsLayout>
-  ),
+  render: renderRoles,
+};
+
+export const RolesLoading: StoryObj = {
+  decorators: [
+    withOrgPeopleStoryOverride({ pendingPath: "/api/v1/iam/roles" }),
+  ],
+  parameters: { falakRouter: { pathname: "/org/roles" } },
+  render: renderRoles,
+};
+
+export const RolesEmpty: StoryObj = {
+  decorators: [
+    withOrgPeopleStoryOverride({ emptyArrayPath: "/api/v1/iam/roles" }),
+  ],
+  parameters: { falakRouter: { pathname: "/org/roles" } },
+  render: renderRoles,
+};
+
+export const RolesError: StoryObj = {
+  parameters: {
+    falakRouter: { pathname: "/org/roles" },
+    falakMock: { mode: "error" },
+  },
+  render: renderRoles,
+};
+
+export const RolesBlocked: StoryObj = {
+  parameters: {
+    falakRouter: { pathname: "/org/roles" },
+    falakMock: { permissions: [] },
+  },
+  render: renderRoles,
 };
 
 export const Parties: StoryObj = {
   parameters: { falakRouter: { pathname: "/org/parties" } },
-  render: () => (
-    <OpsLayout>
-      <OrgPartiesRoute />
-    </OpsLayout>
-  ),
+  render: renderParties,
+};
+
+export const PartiesLoading: StoryObj = {
+  decorators: [withOrgPeopleStoryOverride({ pendingPath: "/api/v1/parties" })],
+  parameters: { falakRouter: { pathname: "/org/parties" } },
+  render: renderParties,
+};
+
+export const PartiesEmpty: StoryObj = {
+  parameters: {
+    falakRouter: { pathname: "/org/parties" },
+    falakMock: { mode: "empty" },
+  },
+  render: renderParties,
+};
+
+export const PartiesError: StoryObj = {
+  parameters: {
+    falakRouter: { pathname: "/org/parties" },
+    falakMock: { mode: "error" },
+  },
+  render: renderParties,
+};
+
+export const PartiesBlocked: StoryObj = {
+  parameters: {
+    falakRouter: { pathname: "/org/parties" },
+    falakMock: { permissions: [] },
+  },
+  render: renderParties,
 };
 
 export const PartyDetail: StoryObj = {
@@ -84,9 +321,5 @@ export const PartyDetail: StoryObj = {
       search: "?open=aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaa02",
     },
   },
-  render: () => (
-    <OpsLayout>
-      <OrgPartiesRoute />
-    </OpsLayout>
-  ),
+  render: renderParties,
 };
