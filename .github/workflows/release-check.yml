@@ -69,6 +69,7 @@ jobs:
           TEST_DATABASE_URL: postgres://postgres:postgres@localhost:${{ job.services.postgres.ports['5432'] }}/test?sslmode=disable
           TEST_REDIS_URL: redis://localhost:${{ job.services.redis.ports['6379'] }}
           TEST_NATS_URL: nats://localhost:${{ env.NATS_PORT }}
+          FALAK_TEST_NATS_URL: nats://localhost:${{ env.NATS_PORT }}
 
       - name: stop nats
         if: always()
