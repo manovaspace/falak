@@ -337,9 +337,9 @@ export const KIT_LOOK_OVERRIDE = {
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
   "components/ListToolbar.tsx": {
-    count: 13,
+    count: 12,
     reason:
-      "clear-all Button px-0 + hover:bg-transparent (no unpadded inline-text touch variant) and filter chip Button h-auto/rounded-full/border/border-border/bg-card/px-2.5/py-1/hover:bg-muted + 44px before: hit-area expansion (kit has no removable FilterChip or pill+hit-area Button props)",
+      "clear-all Button px-0 (no unpadded inline-text touch variant) and filter chip Button h-auto/rounded-full/border/border-border/bg-card/px-2.5/py-1/hover:bg-muted + 44px before: hit-area expansion (kit has no removable FilterChip or pill+hit-area Button props)",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
   "components/LoginPage.tsx": {
