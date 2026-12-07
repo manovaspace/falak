@@ -122,6 +122,35 @@ func (s *PostgresStore) ExportParties(ctx context.Context, filter ListPartiesFil
 	return items, nil
 }
 
+// LookupPartyNames returns active parties whose display name matches the
+// filter, ordered by name. It reads only the columns PartyLookupRecord carries.
+func (s *PostgresStore) LookupPartyNames(ctx context.Context, filter PartyLookupFilter) ([]PartyLookupRecord, error) {
+	params := sqlcgen.LookupPartyNamesParams{
+		OrgID:     orgID(ctx),
+		PartyKind: sql.NullString{String: string(filter.Kind), Valid: filter.Kind != ""},
+		PartyRole: sql.NullString{String: string(filter.Role), Valid: filter.Role != ""},
+		Search:    sql.NullString{String: likeEscaped(filter.Search), Valid: filter.Search != ""},
+		RowLimit:  int32(filter.Limit),
+	}
+	if filter.SiteID != nil && *filter.SiteID != uuid.Nil {
+		params.SiteID = uuid.NullUUID{UUID: *filter.SiteID, Valid: true}
+	}
+	rows, err := s.queries.LookupPartyNames(ctx, params)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]PartyLookupRecord, 0, len(rows))
+	for _, row := range rows {
+		out = append(out, PartyLookupRecord{
+			ID:       row.ID,
+			Name:     row.DisplayName,
+			Kind:     PartyKind(row.Kind),
+			IsActive: row.IsActive,
+		})
+	}
+	return out, nil
+}
+
 func partyListWhere(org uuid.UUID, filter ListPartiesFilter) (string, []any) {
 	conditions := []string{"p.org_id = $1"}
 	args := []any{org}

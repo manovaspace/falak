@@ -19,6 +19,7 @@
   `identity`, `structure` and `branding`.
 - Permissions registered in the catalog:
   - `parties.read` (org or site scoped; reading parties, payment details, revisions and exports)
+  - `parties.names.read` (org or site scoped; the name-only lookup at `GET /api/v1/parties/lookup`, which returns names, kinds, roles and status and never contact, identifier or payment fields). The `accountant` and `cashier` templates hold it, and `parties.read` implies it (#1106).
   - `parties.write` (org or site scoped; creating/updating parties, roles, engagements and explicit member linking)
   - `parties.merge` (org scoped; merging duplicate party records)
   - `parties.sensitive.read` (org scoped; unmasked `national_code`, `card`, `iban`)
@@ -73,6 +74,7 @@ Callers outside People do not use these functions.
 | --- | --- | --- | --- |
 | `GET` | `/api/v1/parties` | `parties.read` | List parties with `q`, `role`, `kind`, `site_id`, `include_inactive` |
 | `GET` | `/api/v1/parties/export.csv` | `parties.read` | Spreadsheet-safe UTF-8 CSV export |
+| `GET` | `/api/v1/parties/lookup` | `parties.names.read` or `parties.read` | Name-only lookup for pickers: `q` (display name only; Persian and Arabic letter variants match alike), `type`, `role`, `site_id`, `limit` (default 20, max 50). Active parties only. Returns `{items: [{id, name, type, roles, status}]}` and no other field. Without `site_id` a site-scoped caller gets org-wide names, as the list does |
 | `POST` | `/api/v1/parties` | `parties.write` | Create a party with optional initial roles, payment details and engagements |
 | `GET` | `/api/v1/parties/{id}` | `parties.read` | Fetch one party with roles, payment details and scoped engagements |
 | `PATCH` | `/api/v1/parties/{id}` | `parties.write` | Update party attributes under `expected_version` concurrency |

@@ -232,6 +232,7 @@ const (
 	PermStructureSitesManage = authorization.Permission("structure.sites.manage")
 	// Core party directory: business contacts, staff, suppliers, payment details and engagements.
 	PermPartiesRead                 = authorization.Permission("parties.read")
+	PermPartiesNamesRead            = authorization.Permission("parties.names.read")
 	PermPartiesWrite                = authorization.Permission("parties.write")
 	PermPartiesMerge                = authorization.Permission("parties.merge")
 	PermPartiesSensitiveRead        = authorization.Permission("parties.sensitive.read")
@@ -485,6 +486,7 @@ var adminRolePermissions = []authorization.Permission{
 	PermStructureSitesRead,
 	PermStructureSitesManage,
 	PermPartiesRead,
+	PermPartiesNamesRead,
 	PermPartiesWrite,
 	PermPartiesMerge,
 	PermPartiesSensitiveRead,
@@ -625,6 +627,7 @@ var systemRoleDefs = []authorization.RoleDef{
 			PermAssetsRead,
 			PermAssetsCostRead,
 			PermAssetsHistoryRead,
+			PermPartiesNamesRead,
 		},
 	},
 	{
@@ -637,6 +640,7 @@ var systemRoleDefs = []authorization.RoleDef{
 			PermSalesDayCloseRead,
 			PermSalesDayCloseWrite,
 			PermSalesDayCloseFinalize,
+			PermPartiesNamesRead,
 		},
 	},
 	{

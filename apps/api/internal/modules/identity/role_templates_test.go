@@ -73,6 +73,7 @@ func TestRoleTemplateCloningAndAssignmentRules(t *testing.T) {
 				PermStructureSitesRead,
 				PermStructureSitesManage,
 				PermPartiesRead,
+				PermPartiesNamesRead,
 				PermPartiesWrite,
 				PermPartiesMerge,
 				PermPartiesSensitiveRead,
@@ -149,6 +150,7 @@ func TestRoleTemplateCloningAndAssignmentRules(t *testing.T) {
 				PermStructureSitesRead,
 				PermStructureSitesManage,
 				PermPartiesRead,
+				PermPartiesNamesRead,
 				PermPartiesWrite,
 				PermPartiesMerge,
 				PermPartiesSensitiveRead,
@@ -220,6 +222,7 @@ func TestRoleTemplateCloningAndAssignmentRules(t *testing.T) {
 				PermStructureSitesRead,
 				PermStructureSitesManage,
 				PermPartiesRead,
+				PermPartiesNamesRead,
 				PermPartiesWrite,
 				PermPartiesMerge,
 				PermPartiesSensitiveRead,
@@ -318,6 +321,7 @@ func TestRoleTemplateCloningAndAssignmentRules(t *testing.T) {
 				PermAssetsRead,
 				PermAssetsCostRead,
 				PermAssetsHistoryRead,
+				PermPartiesNamesRead,
 			},
 			string(RoleCashier): {
 				PermFinanceEntriesReadOwn,
@@ -326,6 +330,7 @@ func TestRoleTemplateCloningAndAssignmentRules(t *testing.T) {
 				PermSalesDayCloseRead,
 				PermSalesDayCloseWrite,
 				PermSalesDayCloseFinalize,
+				PermPartiesNamesRead,
 			},
 			string(RoleSupervisor): {
 				PermInventoryCatalogRead,
@@ -444,6 +449,7 @@ func TestRoleTemplateCloningAndAssignmentRules(t *testing.T) {
 		wantCashier := []string{
 			string(PermFinanceEntriesReadOwn),
 			string(PermFinanceEntriesWriteOwn),
+			string(PermPartiesNamesRead),
 			string(PermSalesDayCloseFinalize),
 			string(PermSalesDayCloseRead),
 			string(PermSalesDayCloseWrite),

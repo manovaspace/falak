@@ -111,7 +111,7 @@ Falak has two role systems. Owner answers (`docs/ui/decisions.md`, 2026-11-24, "
 
 The matrix below was generated from `systemRoleDefs` and the permission specs in code (`apps/api/internal/modules/identity/permissions.go`) at `20f2f067`. "Y" means the role holds the permission. "Scope" is the scope type the permission is defined for. "Amount limit" marks permissions where a limit applies. Each role column is one system role. The Dev column is the developer role.
 
-Counts from code: owner holds 72 permissions, admin 70 and developer 74. The developer role is the owner role plus `system.manage` and `movements.read.own`.
+Counts from code: owner holds 73 permissions, admin 71 and developer 75. The developer role is the owner role plus `system.manage` and `movements.read.own`.
 | Permission | Scope | Risk | Amount limit | Owner | Admin | Dev | Site mgr | Accountant | Cashier | Supervisor | Staff |
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | `assets.classes.manage` | org | medium |  | Y | Y | Y |  |  |  |  |  |
@@ -168,6 +168,7 @@ Counts from code: owner holds 72 permissions, admin 70 and developer 74. The dev
 | `movements.read.all` | org/site/loc | low |  | Y | Y | Y | Y |  |  | Y |  |
 | `movements.read.own` | org/site/loc | low |  |  |  | Y |  |  |  |  | Y |
 | `parties.merge` | org | high |  | Y | Y | Y |  |  |  |  |  |
+| `parties.names.read` | org/site | low |  | Y | Y | Y |  | Y | Y |  |  |
 | `parties.payment_details.manage` | org | high |  | Y | Y | Y |  |  |  |  |  |
 | `parties.read` | org/site | low |  | Y | Y | Y | Y |  |  |  |  |
 | `parties.sensitive.read` | org | high |  | Y | Y | Y |  |  |  |  |  |

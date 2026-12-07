@@ -27,6 +27,7 @@ type Handler struct {
 // RegisterRoutes mounts /parties routes on api (/api/v1).
 func (h Handler) RegisterRoutes(api fiber.Router) {
 	read := h.Auth.MiddlewareAnyScopedAcrossSites(partyQuerySiteScopes, identity.PermPartiesRead)
+	lookupRead := h.Auth.MiddlewareAnyScopedAcrossSites(partyQuerySiteScopes, identity.PermPartiesNamesRead, identity.PermPartiesRead)
 	write := h.Auth.MiddlewareAnyScopedAcrossSites(nil, identity.PermPartiesWrite)
 	merge := h.Auth.Middleware(identity.PermPartiesMerge)
 	pdManage := h.Auth.Middleware(identity.PermPartiesPaymentDetailsManage)
@@ -34,6 +35,8 @@ func (h Handler) RegisterRoutes(api fiber.Router) {
 	g := api.Group("/parties")
 	g.Get("", read, h.list)
 	g.Get("/export.csv", read, h.exportCSV)
+	// Registered before /:id so "lookup" is never read as a party id.
+	g.Get("/lookup", lookupRead, h.lookup)
 	g.Post("", write, h.create)
 	g.Get("/:id", read, h.get)
 	g.Patch("/:id", write, h.update)

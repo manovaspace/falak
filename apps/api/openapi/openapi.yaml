@@ -5162,6 +5162,39 @@ paths:
             text/csv: { schema: { type: string } }
         "400": { $ref: "#/components/responses/ApiError", description: Invalid filter }
         "403": { $ref: "#/components/responses/ApiError", description: Insufficient permission }
+  /api/v1/parties/lookup:
+    get:
+      operationId: lookupParties
+      summary: Find active parties by name, type and role, names only (requires parties.names.read or parties.read)
+      parameters:
+        - name: q
+          in: query
+          description: Case-insensitive substring of the display name. Persian and Arabic letter variants (ي/ی, ك/ک) match alike.
+          schema: { type: string, maxLength: 200 }
+        - name: type
+          in: query
+          schema: { $ref: "#/components/schemas/PartyKind" }
+        - name: role
+          in: query
+          description: Parties holding this role on the current date.
+          schema: { $ref: "#/components/schemas/PartyRole" }
+        - name: site_id
+          in: query
+          description: Only parties with an active engagement at this site.
+          schema: { type: string, format: uuid }
+        - name: limit
+          in: query
+          description: Maximum rows; defaults to 20 and is capped at 50.
+          schema: { type: integer, minimum: 1, maximum: 50, default: 20 }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: Matching active parties, ordered by name. Contact, identifier, payment and engagement fields are never returned.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PartyLookupPage" }
+        "400": { $ref: "#/components/responses/ApiError", description: Invalid type, role, site_id or limit }
+        "403": { $ref: "#/components/responses/ApiError", description: Insufficient permission }
   /api/v1/parties/{id}:
     parameters:
       - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
@@ -9537,6 +9570,21 @@ components:
           required: [items]
           properties:
             items: { type: array, items: { $ref: "#/components/schemas/Party" } }
+    PartyLookupItem:
+      type: object
+      additionalProperties: false
+      required: [id, name, type, roles, status]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        type: { $ref: "#/components/schemas/PartyKind" }
+        roles: { type: array, items: { $ref: "#/components/schemas/PartyRole" } }
+        status: { type: string, enum: [active, inactive] }
+    PartyLookupPage:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/PartyLookupItem" } }
     CreatePartyInput:
       type: object
       required: [kind, display_name]

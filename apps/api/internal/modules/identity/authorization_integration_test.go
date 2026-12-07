@@ -398,6 +398,7 @@ func TestSessionListsClonedAndCustomRolesAndKeepsPendingAccess(t *testing.T) {
 	wantPerms := []string{
 		string(PermFinanceEntriesReadOwn),
 		string(PermFinanceEntriesWriteOwn),
+		string(PermPartiesNamesRead),
 		string(PermSalesDayCloseFinalize),
 		string(PermSalesDayCloseRead),
 		string(PermSalesDayCloseWrite),

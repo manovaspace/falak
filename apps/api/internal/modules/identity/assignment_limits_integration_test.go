@@ -278,10 +278,11 @@ func TestAssignmentLimitsDelegationCanGrant(t *testing.T) {
 	granterExp := baseTime.Add(24 * time.Hour)
 
 	// Create delegator role with iam.assignments.manage + finance.entries.* + structure.sites.read + sales.day_close.*.
+	// The cashier template holds parties.names.read, so the delegator must hold it to grant cashier.
 	resp := h.request(t, http.MethodPost, "/api/v1/iam/roles", "iam-developer", roleInput{
 		Key:         "branch_delegator",
 		Name:        "Branch Delegator",
-		Permissions: []string{string(PermIAMAssignmentsManage), string(PermFinanceEntriesRead), string(PermFinanceEntriesWrite), string(PermStructureSitesRead), string(PermSalesDayCloseRead), string(PermSalesDayCloseWrite), string(PermSalesDayCloseFinalize)},
+		Permissions: []string{string(PermIAMAssignmentsManage), string(PermFinanceEntriesRead), string(PermFinanceEntriesWrite), string(PermStructureSitesRead), string(PermSalesDayCloseRead), string(PermSalesDayCloseWrite), string(PermSalesDayCloseFinalize), string(PermPartiesNamesRead)},
 		Reason:      "create delegator role for test",
 	})
 	iamStatus(t, resp, http.StatusCreated)
