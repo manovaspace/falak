@@ -6533,6 +6533,7 @@
               "tenant_provision_incomplete",
               "too_many_scopes",
               "too_many_subjects",
+              "unit_not_supported",
               "unknown_optional_field",
               "unknown_permission",
               "unreadable_asset",
@@ -31507,7 +31508,8 @@
           },
           "403": {
             "$ref": "#/components/responses/ApiError",
-            "description": "Missing finance.entries.read or finance.entries.read.own"
+            "description": "Missing finance.entries.read",
+            "finance.entries.read.own or reports.read": null
           },
           "default": {
             "$ref": "#/components/responses/ApiError"
@@ -31540,6 +31542,14 @@
             "$ref": "#/components/parameters/SiteId"
           },
           {
+            "description": "Optional. Only the account currency is accepted: IRR or TOMAN (case-insensitive). Any other value returns 400 unit_not_supported.",
+            "in": "query",
+            "name": "unit",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "in": "query",
             "name": "format",
             "schema": {
@@ -31569,7 +31579,8 @@
           },
           "400": {
             "$ref": "#/components/responses/ApiError",
-            "description": "Invalid at timestamp or site filter"
+            "description": "Invalid at timestamp",
+            "site filter or unit (unit_not_supported for any reference unit such as USD)": null
           },
           "403": {
             "$ref": "#/components/responses/ApiError",
@@ -31579,7 +31590,7 @@
             "$ref": "#/components/responses/ApiError"
           }
         },
-        "summary": "Cash balance per money account as of an optional timestamp"
+        "summary": "Cash balance per money account as of an optional timestamp, in the account currency only"
       }
     },
     "/api/v1/reports/cash.csv": {
@@ -31603,6 +31614,14 @@
           },
           {
             "$ref": "#/components/parameters/SiteId"
+          },
+          {
+            "description": "Optional. Only the account currency is accepted: IRR or TOMAN (case-insensitive). Any other value returns 400 unit_not_supported.",
+            "in": "query",
+            "name": "unit",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -31618,7 +31637,8 @@
           },
           "400": {
             "$ref": "#/components/responses/ApiError",
-            "description": "Invalid at timestamp or site filter"
+            "description": "Invalid at timestamp",
+            "site filter or unit (unit_not_supported for any reference unit such as USD)": null
           },
           "403": {
             "$ref": "#/components/responses/ApiError",

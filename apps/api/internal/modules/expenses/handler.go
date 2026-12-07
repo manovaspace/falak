@@ -147,7 +147,9 @@ func (h Handler) RegisterRoutes(api fiber.Router) {
 	historyRestore := h.Auth.MiddlewareAnyScopedAcrossSites(nil, identity.PermFinanceHistoryRestore)
 	overrideRate := h.Auth.MiddlewareAnyScopedAcrossSites(nil, identity.PermFinanceRatesOverride)
 
-	api.Get("/reference-units", read, h.listReferenceUnits)
+	// Reference units feed the report unit switch, so reports.read may read them too.
+	referenceUnitsRead := h.Auth.MiddlewareAnyScopedAcrossSites(nil, identity.PermFinanceEntriesRead, identity.PermFinanceEntriesReadOwn, identity.PermReportsRead)
+	api.Get("/reference-units", referenceUnitsRead, h.listReferenceUnits)
 	api.Get("/rate-quotes", read, h.listRateQuotes)
 
 	api.Get("/entries", listRead, h.listEntries)

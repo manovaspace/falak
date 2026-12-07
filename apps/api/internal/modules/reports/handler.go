@@ -180,7 +180,20 @@ func (h Handler) buildProfitAndLoss(c fiber.Ctx) (ProfitAndLossReport, error) {
 	return report, nil
 }
 
+// rejectCashUnit accepts only the account currency (IRR or TOMAN) on the cash
+// report. Reference units such as USD are refused: cash is a count of money held.
+func rejectCashUnit(c fiber.Ctx) error {
+	raw := strings.ToUpper(strings.TrimSpace(c.Query("unit")))
+	if raw == "" || raw == UnitIRR || raw == UnitTOMAN {
+		return nil
+	}
+	return apierr.New(fiber.StatusBadRequest, apierr.UnitNotSupported, "The cash report shows money in the account currency only.")
+}
+
 func (h Handler) buildCash(c fiber.Ctx) (CashReport, error) {
+	if err := rejectCashUnit(c); err != nil {
+		return CashReport{}, err
+	}
 	if h.Finance == nil {
 		return CashReport{}, apierr.New(fiber.StatusServiceUnavailable, apierr.ServiceUnavailable, "finance reporting store is unavailable")
 	}
