@@ -219,10 +219,15 @@ func memberAppWith(t *testing.T, gatewayURL string, store AccessStore, tenantURL
 	if err != nil {
 		t.Fatal(err)
 	}
+	evaluator, err := NewEvaluator()
+	if err != nil {
+		t.Fatal(err)
+	}
 	authenticator := Authenticator{
 		Verifier:    verifier,
 		FallbackOrg: testutil.OrgID,
 		Repository:  Repository{Store: store},
+		Evaluator:   evaluator,
 	}
 	app := fiber.New(fiber.Config{ErrorHandler: middleware.ErrorHandler})
 	MembersHandler{
@@ -416,7 +421,10 @@ func TestMembersSortsTierThenNameWithUnnamedLast(t *testing.T) {
 		{"user_id":"c-admin","status":"active","role":"admin"},
 		{"user_id":"d-owner","status":"active","role":"owner"}
 	]}`)
-	store := fakeMemberStore{names: map[string]string{"z-member": "Zahra", "a-member": "arash", "c-admin": "Cyrus", "d-owner": "Dara"}}
+	store := fakeMemberStore{
+		callerRoles: []authorization.Role{RoleOwner},
+		names:       map[string]string{"z-member": "Zahra", "a-member": "arash", "c-admin": "Cyrus", "d-owner": "Dara"},
+	}
 	fixture := memberApp(t, server.URL, store)
 
 	status, raw := fixture.do(t, http.MethodGet, "/api/v1/members", "", nil)
@@ -646,16 +654,35 @@ func TestInviteTokenIsNeverLogged(t *testing.T) {
 	}
 }
 
-func TestMembersListHasNoPermissionGate(t *testing.T) {
+func TestMembersListRequiresPermissionAndRejectsUnassignedOrStaff(t *testing.T) {
 	gateway, server := newMemberGateway(t)
 	gateway.reply("GET "+memberOrgPath+"/members", http.StatusOK, `{"members":[]}`)
-	// The caller has no Falak role at all; the list still answers, because the
-	// gateway enforces membership and no Falak permission is checked.
-	fixture := memberApp(t, server.URL, fakeMemberStore{})
+	gateway.reply("GET "+memberOrgPath+"/invites", http.StatusOK, `{"invites":[]}`)
 
-	status, raw := fixture.do(t, http.MethodGet, "/api/v1/members", "", nil)
-	if status != http.StatusOK || !strings.Contains(string(raw), `"items":[]`) {
-		t.Fatalf("status = %d body %s, want 200 with no members", status, raw)
+	t.Run("no role gets 403", func(t *testing.T) {
+		fixture := memberApp(t, server.URL, fakeMemberStore{})
+		if status, _ := fixture.do(t, http.MethodGet, "/api/v1/members", "", nil); status != http.StatusForbidden {
+			t.Fatalf("GET /members without role = %d, want 403", status)
+		}
+		if status, _ := fixture.do(t, http.MethodGet, "/api/v1/members/invites", "", nil); status != http.StatusForbidden {
+			t.Fatalf("GET /members/invites without role = %d, want 403", status)
+		}
+	})
+
+	for _, role := range []authorization.Role{RoleStaff, RoleCashier} {
+		t.Run(string(role)+" gets 403", func(t *testing.T) {
+			store := fakeMemberStore{callerRoles: []authorization.Role{role}}
+			fixture := memberApp(t, server.URL, store)
+			if status, _ := fixture.do(t, http.MethodGet, "/api/v1/members", "", nil); status != http.StatusForbidden {
+				t.Fatalf("GET /members as %s = %d, want 403", role, status)
+			}
+			if status, _ := fixture.do(t, http.MethodGet, "/api/v1/members/invites", "", nil); status != http.StatusForbidden {
+				t.Fatalf("GET /members/invites as %s = %d, want 403", role, status)
+			}
+			if status, _ := fixture.do(t, http.MethodDelete, "/api/v1/members/invites/inv-1", "", nil); status != http.StatusForbidden {
+				t.Fatalf("DELETE /members/invites/inv-1 as %s = %d, want 403", role, status)
+			}
+		})
 	}
 }
 
