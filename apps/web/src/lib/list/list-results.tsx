@@ -131,10 +131,9 @@ function ErrorPanel({
       role="alert"
       className="flex items-start gap-3 rounded-xl border border-border bg-card p-4 text-sm text-foreground"
     >
-      <AlertTriangleIcon
-        className="mt-0.5 size-5 shrink-0 text-muted-foreground"
-        aria-hidden="true"
-      />
+      <span className="mt-0.5 inline-flex shrink-0 text-muted-foreground">
+        <AlertTriangleIcon size={20} aria-hidden="true" />
+      </span>
       <p>{message}</p>
     </div>
   );
@@ -288,17 +287,15 @@ export function ListResults<T, TSort extends string>({
                 <Button
                   type="button"
                   variant="outline"
-                  size="icon"
-                  className="size-11"
+                  size="icon-touch"
                   aria-label={labels.previous}
                   title={labels.previous}
                   disabled={loading || safePage <= 1}
                   onClick={() => handlePageChange(safePage - 1)}
                 >
-                  <ArrowLeftIcon
-                    className="size-4 rtl:-scale-x-100"
-                    aria-hidden="true"
-                  />
+                  <span className="inline-flex rtl:-scale-x-100">
+                    <ArrowLeftIcon aria-hidden="true" />
+                  </span>
                 </Button>
                 <span
                   aria-current="page"
@@ -309,17 +306,15 @@ export function ListResults<T, TSort extends string>({
                 <Button
                   type="button"
                   variant="outline"
-                  size="icon"
-                  className="size-11"
+                  size="icon-touch"
                   aria-label={labels.next}
                   title={labels.next}
                   disabled={loading || safePage >= slice.lastPage}
                   onClick={() => handlePageChange(safePage + 1)}
                 >
-                  <ArrowRightIcon
-                    className="size-4 rtl:-scale-x-100"
-                    aria-hidden="true"
-                  />
+                  <span className="inline-flex rtl:-scale-x-100">
+                    <ArrowRightIcon aria-hidden="true" />
+                  </span>
                 </Button>
               </nav>
             </>
