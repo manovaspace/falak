@@ -194,6 +194,7 @@ func (h Handler) createTenant(c fiber.Ctx) error {
 	if err != nil {
 		return tenantIncomplete(c, "read_tenant", err)
 	}
+	h.ensureTenantDomain(ctx, orgID, org.Slug)
 	inviteURL, inviteToken := h.inviteLink(org.Slug, provisioned.Token)
 	return c.Status(fiber.StatusCreated).JSON(CreateTenantResponse{
 		Tenant:      detail,
@@ -341,6 +342,27 @@ func (h Handler) inviteLink(slug, token string) (inviteURL, inviteToken string) 
 		return "", token
 	}
 	return strings.ReplaceAll(h.TenantURLTemplate, "{slug}", slug) + "/invite#" + url.PathEscape(token), ""
+}
+
+// ensureTenantDomain registers <slug>.falak.<env> on Vercel when Domains and
+// TenantURLTemplate are configured. Failures are logged without rolling back
+// the already-committed tenant creation.
+func (h Handler) ensureTenantDomain(ctx context.Context, orgID uuid.UUID, slug string) {
+	if h.Domains == nil || h.TenantURLTemplate == "" || slug == "" {
+		return
+	}
+	parsed, err := url.Parse(strings.ReplaceAll(h.TenantURLTemplate, "{slug}", slug))
+	if err != nil {
+		orbit.Logger().ErrorContext(ctx, "parse tenant host for domain registration failed", "org_id", orgID.String(), "slug", slug, "error", err)
+		return
+	}
+	host := parsed.Hostname()
+	if host == "" || host == "localhost" || host == "127.0.0.1" {
+		return
+	}
+	if err := h.Domains.EnsureTenantDomain(ctx, host); err != nil {
+		orbit.Logger().ErrorContext(ctx, "tenant domain registration failed", "org_id", orgID.String(), "host", host, "error", err)
+	}
 }
 
 // ownerContact returns the single owner contact of a request. A request names

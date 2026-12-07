@@ -124,6 +124,12 @@ type Config struct {
 	RateFeedInterval time.Duration
 	// RateFeedTGJUURL is RATE_FEED_TGJU_URL: default https://call1.tgju.org/ajax.json.
 	RateFeedTGJUURL string
+	// VercelToken, VercelProjectID and VercelTeamID configure automatic
+	// per-host domain registration on Vercel when creating a tenant so Vercel
+	// issues an HTTP-01 TLS certificate for <slug>.falak.<env>.
+	VercelToken     string
+	VercelProjectID string
+	VercelTeamID    string
 }
 
 // Load reads the configuration every deployed process needs.
@@ -272,6 +278,10 @@ func load(requireObjectStorage bool) (Config, error) {
 		return Config{}, err
 	}
 	cfg.RateFeedSource, cfg.RateFeedInterval, cfg.RateFeedTGJUURL, err = RateFeedFromEnv()
+	if err != nil {
+		return Config{}, err
+	}
+	cfg.VercelToken, cfg.VercelProjectID, cfg.VercelTeamID, err = VercelFromEnv()
 	if err != nil {
 		return Config{}, err
 	}
@@ -583,4 +593,17 @@ func RateFeedFromEnv() (source string, interval time.Duration, tgjuURL string, e
 		return "", 0, "", fmt.Errorf("RATE_FEED_TGJU_URL must be a valid HTTP or HTTPS URL")
 	}
 	return source, interval, tgjuURL, nil
+}
+
+// VercelFromEnv reads VERCEL_TOKEN, VERCEL_PROJECT_ID and optional VERCEL_TEAM_ID.
+// When both VERCEL_TOKEN and VERCEL_PROJECT_ID are empty, automatic domain
+// registration is disabled. Setting one without the other is rejected.
+func VercelFromEnv() (token, projectID, teamID string, err error) {
+	token = strings.TrimSpace(os.Getenv("VERCEL_TOKEN"))
+	projectID = strings.TrimSpace(os.Getenv("VERCEL_PROJECT_ID"))
+	teamID = strings.TrimSpace(os.Getenv("VERCEL_TEAM_ID"))
+	if (token == "") != (projectID == "") {
+		return "", "", "", fmt.Errorf("VERCEL_TOKEN and VERCEL_PROJECT_ID must both be set when enabling Vercel domain registration")
+	}
+	return token, projectID, teamID, nil
 }
