@@ -313,9 +313,9 @@ export const KIT_LOOK_OVERRIDE = {
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
   "features/finance/expenses/ExpenseLightbox.tsx": {
-    count: 8,
+    count: 4,
     reason:
-      "pre-ADR-078 look classes on kit components (p-0, border-0, bg-transparent, shadow-none, …)",
+      "transparent lightbox DialogContent needs border-0, bg-transparent, shadow-none, and motion-reduce:data-[state=open]:[--tw-enter-scale:1]",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
   "features/finance/expenses/ExpensePaymentProgress.tsx": {

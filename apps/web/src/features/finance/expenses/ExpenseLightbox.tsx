@@ -45,7 +45,7 @@ export function ExpenseLightbox({
       <DialogContent
         showCloseButton={false}
         aria-modal="true"
-        className="w-full max-w-6xl sm:max-w-6xl gap-0 p-0 border-0 bg-transparent shadow-none rounded-none duration-300 ease-out motion-reduce:data-[state=open]:[--tw-enter-scale:1]"
+        className="w-full max-w-6xl sm:max-w-6xl gap-0 border-0 bg-transparent shadow-none motion-reduce:data-[state=open]:[--tw-enter-scale:1]"
       >
         <DialogTitle className="sr-only">{t("viewFullImage")}</DialogTitle>
         <IconButton
