@@ -16,7 +16,7 @@ see_also:
 
 # falak
 
-Falak — operations SaaS platform owned by Manova (inventory, finance, and tenant operations). Fryto is tenant #1. Inventory, identity, roles, and expenses use the Go API and PostgreSQL; People (payroll and KPI records) is a separately subscribed module stored on the API as one versioned document per organization. UI is built on the `@manovaspace/ui` kit; the UI rules are in [`docs/ui/rules.md`](docs/ui/rules.md). Bun monorepo: `apps/web` + `packages/core` + `packages/people`, with a modular Go API in `apps/api`.
+Falak — operations SaaS platform owned by Manova (inventory, finance, and tenant operations). Fryto is tenant #1. Inventory, identity, roles, and expenses use the Go API and PostgreSQL; People (payroll and KPI records) is a separately subscribed module stored on the API. Its config and KPI records sit in one versioned state document per organization; payslips, work logs, engagement rates and advance settlements are relational tables. UI is built on the `@manovaspace/ui` kit; the UI rules are in [`docs/ui/rules.md`](docs/ui/rules.md). Bun monorepo: `apps/web` + `packages/core` + `packages/people`, with a modular Go API in `apps/api`.
 
 ## Product constraints
 
@@ -58,8 +58,9 @@ Dev server runs on **port 10102**.
 - Next.js 16 App Router (`apps/web`) — `en`/`fa` via Settings (localStorage); no `next-intl`. Persian is the default; English is a full translation with the same keys (`apps/web/src/lib/i18n.test.ts`).
 - `@falak/core` — inventory domain + typed API client (workspace package)
 - Web data layer (`apps/web/src/features/<name>/api` and `model`) — TanStack Query over the typed client, keys built on `shared/query-keys.ts`; `useInventoryStore()` (`features/inventory/use-inventory-store.ts`) returns what the role may see and the inventory writes; expense writes come from `useExpenseActions()`. Inventory and expenses are never persisted in the browser; screens write through `CatalogActions` and the async movement wizards.
-- `@falak/people` — payroll / KPI domain; the records live on the API (`GET/PUT /api/v1/people/state`, one versioned document per organization, optimistic concurrency, entitlement `people`, permissions `people.manage` and `people.payroll.read`). The package no longer reads records an older build saved in the browser; that one-time import was removed with no migration shim.
-- `@manovaspace/tokens` / `@manovaspace/ui` use published semver packages (`@manovaspace/tokens@^1.0.0`, `@manovaspace/ui@^1.0.0`)
+- `@falak/people` — payroll / KPI domain; the records live on the API. The state document (`GET/PUT /api/v1/people/state`, one per organization, optimistic concurrency) holds config and KPI records. Payslips, work logs, engagement rates and advance settlements are relational tables in the `people` schema. Entitlement `people`, permissions `people.manage` and `people.payroll.read`. The package no longer reads records an older build saved in the browser; that one-time import was removed with no migration shim.
+- `@manovaspace/tokens` (major 2, `^2.0.0`) and `@manovaspace/ui` (major 1, `^1.21.0`) are published semver packages. The ranges match `apps/web/package.json`.
+- `@falak/web-shared` (`packages/web-shared`) — shared i18n provider (`@falak/web-shared/i18n`) and token generation (`@falak/web-shared/tokens`) for `apps/web` and `apps/console`. It depends on `@manovaspace/tokens`.
 - `@manovaspace/versioning` is self-contained in `packages/versioning` (Open Commons package)
 - Biome, Tailwind 4, TypeScript, Bun 1.4 · Node ≥24
 
@@ -72,7 +73,7 @@ Dev server runs on **port 10102**.
 5. **Phone and tablet first.** Verify at 390 and 768 px before 1440 px, RTL at every width, 44 px touch targets.
 6. **Copy lives in the catalogs.** Every string is in `apps/web/src/lib/i18n.tsx` in `fa` and `en`; Persian digits on `fa` pages via `DataValue` / `localizeDigits`.
 7. **One pattern per page type.** Lists render through `components/page/AppListPage.tsx`; flows open in sheets; no toasts.
-8. **Persistence boundaries** — Inventory, expenses, identity, and role assignments use the authenticated API and PostgreSQL. People is API-backed (`people` schema, one versioned document per organization) and never persisted in the browser; do not add in-memory Inventory fallback or treat client state as authorization.
+8. **Persistence boundaries** — Inventory, expenses, identity, and role assignments use the authenticated API and PostgreSQL. People is API-backed (`people` schema: the versioned state document plus relational payslips, work logs, rates and advance settlements) and never persisted in the browser; do not add in-memory Inventory fallback or treat client state as authorization.
 
 ## Engineering gotchas
 
@@ -89,7 +90,7 @@ One host per tenant: `<slug>.falak.<env>` (decision of 2026-11-07; modules live 
 - `apps/web/src/proxy.ts` (Next 16's `middleware`) maps the `Host` header to a tenant before any page renders, through `GET /api/v1/public/tenants/{slug}` (`API_INTERNAL_URL`). A host that names no tenant (the apex, plain `localhost`) is served exactly as before. An unknown tenant is a 404 page, a failed lookup a 503 page, a retired slug a 307 to the current host; nothing ever falls back to a default tenant. Any client-sent `x-falak-tenant-*` header is removed first.
 - Suffixes come from `NEXT_PUBLIC_TENANT_HOST_SUFFIXES` (comma separated, leading dot), default `.falak.demo.manova.space`, `.falak.manova.space`, `.localhost` (`fryto.localhost:10102` in development). Exactly one label may precede a suffix and it must be a valid, unreserved slug (`lib/tenant/host.ts`; the reserved list mirrors orbit-auth).
 - The sign-in page is branded from the public tenant answer (`useHostTenant`). After sign-in `loadOrgs` reconciles the host with the session: a member is switched to the host's organization, a non-member gets the "not a member" screen (`NotTenantMember`, gate `not-a-member`) and nothing loads. **The host only selects and brands; it never authorizes.** The API still scopes every request by the access token's `org` claim.
-- Each tenant is its own origin, so `localStorage` (expense drafts, locale, remembered organization) and the refresh cookie (`falak_refresh`, host-only) are isolated per tenant without further work.
+- Each tenant is its own origin, so `localStorage` and the refresh cookie (`falak_refresh`, host-only) are isolated per tenant without further work. `localStorage` holds only per-viewer conveniences: the locale (`falak-locale`), the remembered organization per subject, the last sign-in method, list page sizes and the tenant branding cache. Expense drafts are server-side (`/api/v1/expenses/drafts`); the web app does not write them to browser storage.
 
 ## Default theme and tenant branding
 
@@ -99,22 +100,25 @@ The built-in default theme is the neutral `@manovaspace/tokens` palette (primary
 
 Orbit Auth owns authentication and signs access tokens. Falak stores Orbit subject-to-role assignments and evaluates product permissions through the reusable Orbit Auth authorization package. The browser holds access tokens in memory and refresh tokens only in an HttpOnly cookie. User-selected roles and operator headers are never trusted.
 
+A summary per role. Each role holds only what its row lists.
+
 | Role | Permissions |
 | --- | --- |
-| Developer | Manova-only (`system.manage` plus all permissions, including assigning Admin roles; hidden from tenant role lists; granted only by the staff path, `cmd/assign-role`) |
-| Owner | Admin, plus `users.admins.manage` (assign owner and admin roles) and `settings.modules.manage` (turn modules on or off) |
-| Admin | User/role assignment (not Admin or Developer), catalog management, inventory workflows, expenses and exports |
-| Site manager | Finance entries/payments/payment-void/history, inventory catalog read/balances/adjustments/movements, site-scoped assignment management, IAM role reads, sites read |
-| Accountant | Finance entries/export/payments/payment-void/categories/history/restore, reports read, sites read. No IAM or user management |
-| Cashier | Finance own entries read/write (`finance.entries.read.own`, `finance.entries.write.own`), sites read (no void, no transfers, no standalone payments) |
-| Supervisor | Inventory workflows, adjustments and all movements. No expenses or user management |
-| Staff | Permitted inventory workflows on own movements. No expenses or user management |
+| Developer | Manova-only. The Owner set plus `system.manage` and `movements.read.own`. Hidden from tenant role lists; tenants cannot grant it; granted only by the staff path, `cmd/assign-role`. |
+| Owner | The Admin set plus `users.admins.manage` (assign owner and admin roles) and `settings.modules.manage` (turn modules on or off). |
+| Admin | Every module area: finance (entries, payments and voids, accounts, cheques, periods, history), inventory (catalog, receive, adjust, movements), sales day closes and channels, assets, parties (including sensitive reads and payment details), discrepancies, imports, people, reports, sites, branding, and IAM (roles, assignments, invites, suspend, audit). Cannot assign owner or admin roles. |
+| Site manager | Finance entries, payments and voids, transfers, accounts (read, reconcile), cheques and guarantees; inventory (catalog, cost, balances, adjust, receive, movements); sales day closes; assets (read, write, move, dispose, counts, cost); parties (read, write); discrepancies; site-scoped assignments, roles read, invites and suspend; sites read; people work logs. |
+| Accountant | Finance entries, payments and voids, export, categories, history and restore, accounts, cheques and guarantees; reports; sites; sales day close read; discrepancies read; assets (read, cost, history); party names read. No inventory, IAM or user management. |
+| Cashier | Own finance entries only (`finance.entries.read.own`, `finance.entries.write.own`); sales day closes (read, write, finalize); sites read; party names read. No void, no transfers, no standalone payments. |
+| Supervisor | Inventory (catalog read, balances, adjust, receive, write, all movements); discrepancies read; assets (read, move, history). No finance, sales or user management. |
+| Staff | Inventory catalog read, inventory write, receive, and own movements. No finance, sales or user management. |
 
 The source of truth is `apps/api/internal/modules/identity/permissions.go` (eight
-code-seeded system roles synced by `SyncSystemRoles`). Dev accounts and
+code-seeded system roles synced by `SyncSystemRoles`). The full role-by-permission
+matrix is in `docs/product/permissions-visibility.md`. Dev accounts and
 seed data are described in `apps/api/docs/dev-data.md`.
 
-The first Admin of tenant #1 (Fryto) is bootstrapped with `go run ./cmd/assign-role -subject <orbit-subject> -role admin` from `apps/api`, after migrations. Users sign in through Orbit Auth once; their verified subject appears in Settings as pending. Admins can assign or revoke roles there. A signed-in Orbit account without a Falak role can see only the pending-access screen.
+The first Admin of tenant #1 (Fryto) is bootstrapped with `go run ./cmd/assign-role -subject <orbit-subject> -role admin` from `apps/api`, after migrations. Users sign in through Orbit Auth once; their verified subject appears in Settings as pending. Owners and Admins can assign or revoke roles there; only an Owner assigns the Owner and Admin roles. A signed-in Orbit account without a Falak role can see only the pending-access screen.
 
 ### Inventory persistence
 
@@ -126,6 +130,7 @@ Demo web: [`fryto.falak.demo.manova.space`](https://fryto.falak.demo.manova.spac
 
 - Falak initially has one hosted environment: **dev**, with the API on Manova's shared VPS alongside demos and selected production services and the web app on Vercel.
 - The tenant web host `*.falak.demo.manova.space` is a DNS-only wildcard CNAME to Vercel, so it no longer routes to host port `10102`; the demo deploy tarball is API only. `.github/workflows/vercel.yml` deploys the web app. The Go API is `api.falak.demo.manova.space` behind shared Caddy on host port `10101`; this is not a dedicated demo machine.
+- The API attaches each new tenant host to the Vercel web project for TLS issuance. It does this only when `VERCEL_TOKEN` and `VERCEL_PROJECT_ID` are set; `VERCEL_TEAM_ID` is optional and needed only for a team project. Setting only one of the two is rejected. Names and descriptions are in `apps/api/.env.schema.yaml`; the parsing is `VercelFromEnv` in `apps/api/internal/platform/config/config.go`. Set the values in the environment, never in the repository.
 - Shared Caddy configuration lives in `clients/manova/manova-infra/caddy/falak-api.caddy`; Caddy ownership and reloads stay in `manova-infra`.
 - Staging and production are future environments. Do not add their routes, ports, or secrets until they are provisioned.
 - When another environment is added, give it its own hostname, allocated host port, Compose project/configuration, and environment config; route it through shared Caddy to its matching upstream. Keep Caddy ownership in `manova-infra`.
@@ -162,6 +167,7 @@ falak/
 ├── apps/console/       # @falak/console — internal staff console, Next.js (port 10103)
 ├── packages/core/      # @falak/core — Inventory domain and API client
 ├── packages/people/    # @falak/people — employees, payroll math, KPI evaluations
+├── packages/web-shared/ # @falak/web-shared — shared i18n provider and token generation for web and console
 ├── packages/versioning/ # @manovaspace/versioning — shared build identity and system diagnostic utilities
 ├── Dockerfile          # image (npm @manovaspace/*; no workspace dependencies)
 └── docker-compose.yml  # host 10102 → container 3000
@@ -184,13 +190,25 @@ falak/
 - [ ] UI changes: attach the `bun run ui:gallery` contact sheet for changed routes
 - [ ] UI or flow changed: `docs/ui/rules.md`, `docs/ui/decisions.md` and the flow spec in `docs/flows/` updated in the same pull request
 
+## Issue workflow
+
+Work is tracked in GitHub Issues (`manovaspace/falak`). Labels show the state of an issue:
+
+- `draft`: needs refinement or an owner decision. Agents do not pick it up.
+- `ready`: a solid spec (context, behaviour, acceptance, files, dependencies). Agents pick it up.
+- `in-progress`: being worked on. At most three issues workspace-wide.
+- `blocked`: waiting on something outside the session.
+- `stale`: paused for a long time.
+
+A closed issue is done. `triage` and `backlog` are deprecated; do not use them.
+
 ## Do / don't
 
 
 - **Storage compatibility:** items carry a storage condition (`icebox`, `fridge`, `ambient`); the API refuses a movement into a location that cannot hold it (`StorageMismatch`, `apps/api/internal/modules/inventory/movement_batches.go`).
 - Import domain/storage from `@falak/core` — not duplicated under the app.
 - Expense, identity, and role APIs are implemented in Go/Fiber. Apply schema changes with `DEFAULT_ORG_ID=461c9ad2-afef-4f6c-810c-0a828a51c23f APP_DB_ROLE=falak go run ./cmd/migrate` (see [`apps/api/docs/migrations.md`](apps/api/docs/migrations.md)); the server does not create schema or fall back to memory.
-- PostgreSQL is mandatory for API startup. Inventory is API-backed; The People document is API-backed; the client never decides authorization.
+- PostgreSQL is mandatory for API startup. Inventory is API-backed; People data is API-backed; the client never decides authorization.
 - Prefer npm semver for `@manovaspace/*` outside the Manova workspace `workspace:` co-dev path.
 - Do not mix payroll/KPI entities into `@falak/core`; People is a sibling module (see the handbook page `handbook/docs/clients/manova/products/falak/modules/people.md`).
 - GitHub: `https://github.com/manovaspace/falak` (private)
