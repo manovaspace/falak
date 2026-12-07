@@ -153,19 +153,19 @@ func TestLookupsByIDAndIDsFiltersStayInTheOrganization(t *testing.T) {
 				t.Fatalf("insert movement for %s: %v", row.id, err)
 			}
 		}
-		all, err := store.GetMovementOperators(ctxA, page, "", "")
+		all, err := store.GetMovementOperators(ctxA, page, "", "", MovementVisibility{})
 		if err != nil || all.Total != 2 {
 			t.Fatalf("operators without q = %+v, err %v; want 2", all, err)
 		}
-		ali, err := store.GetMovementOperators(ctxA, page, "", "ALI")
+		ali, err := store.GetMovementOperators(ctxA, page, "", "ALI", MovementVisibility{})
 		if err != nil || ali.Total != 1 || ali.Items[0].OperatorID != "lookup-ali" {
 			t.Fatalf("operators q=ALI = %+v, err %v; want lookup-ali", ali, err)
 		}
-		both, err := store.GetMovementOperators(ctxA, page, "", "lookup")
+		both, err := store.GetMovementOperators(ctxA, page, "", "lookup", MovementVisibility{})
 		if err != nil || both.Total != 2 {
 			t.Fatalf("operators q=lookup = %+v, err %v; want 2", both, err)
 		}
-		none, err := store.GetMovementOperators(ctxA, page, "", "nobody")
+		none, err := store.GetMovementOperators(ctxA, page, "", "nobody", MovementVisibility{})
 		if err != nil || none.Total != 0 || len(none.Items) != 0 {
 			t.Fatalf("operators q=nobody = %+v, err %v; want none", none, err)
 		}

@@ -76,7 +76,7 @@ func (s *lookupStore) GetCategories(_ context.Context, page pagination.Params, f
 	return pagination.Result[models.Category]{Items: []models.Category{}, Page: page.Page, PageSize: page.PageSize}, s.err
 }
 
-func (s *lookupStore) GetMovementOperators(_ context.Context, page pagination.Params, _ string, q string) (pagination.Result[MovementOperator], error) {
+func (s *lookupStore) GetMovementOperators(_ context.Context, page pagination.Params, _ string, q string, _ MovementVisibility) (pagination.Result[MovementOperator], error) {
 	s.calls++
 	s.gotOperatorQ = q
 	return pagination.Result[MovementOperator]{Items: []MovementOperator{}, Page: page.Page, PageSize: page.PageSize}, s.err
