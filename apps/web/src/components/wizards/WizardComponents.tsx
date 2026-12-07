@@ -174,7 +174,7 @@ export function LocationSearchSelect({
       </PopoverTrigger>
       <PopoverContent
         align="start"
-        className="w-[var(--radix-popover-trigger-width)] min-w-55 p-2 rounded-xl border border-border bg-card shadow-lg z-50 flex flex-col gap-2"
+        className="w-[var(--radix-popover-trigger-width)] min-w-55 flex flex-col gap-2"
       >
         <SearchInput
           placeholder={t("searchLocations")}
@@ -240,7 +240,6 @@ export function ItemSelectCard({
   return (
     <Row
       selected={selected}
-      className="cursor-pointer"
       onPress={onClick}
       leading={<ItemAvatar item={item} />}
       trailing={
