@@ -113,9 +113,8 @@ function OpsLayoutContent({ children }: { children: ReactNode }) {
 
   const activeAction = operationFromParam(
     searchParams.get(OPERATION_PARAM),
-    user?.role,
-    modules,
     permissions,
+    modules,
   );
 
   useEffect(() => {
@@ -134,9 +133,7 @@ function OpsLayoutContent({ children }: { children: ReactNode }) {
 
   const handleAction = useCallback(
     (action: OperationAction) => {
-      if (
-        operationFromParam(action, user?.role, modules, permissions) !== action
-      ) {
+      if (operationFromParam(action, permissions, modules) !== action) {
         return;
       }
       router.push(
@@ -148,7 +145,7 @@ function OpsLayoutContent({ children }: { children: ReactNode }) {
         { scroll: false },
       );
     },
-    [user?.role, modules, permissions, pathname, searchParams, router],
+    [modules, permissions, pathname, searchParams, router],
   );
 
   const closeAction = useCallback(() => {

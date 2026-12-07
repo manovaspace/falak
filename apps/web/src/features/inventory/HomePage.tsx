@@ -7,7 +7,11 @@ import { visibleSections } from "../../lib/access";
 import type { AttentionEntry } from "../../lib/attention";
 import { usePermissions } from "../../lib/auth";
 import { useI18n } from "../../lib/i18n";
-import { actionMeta, operationTitles } from "../../lib/operations";
+import {
+  actionMeta,
+  operationsForPermissions,
+  operationTitles,
+} from "../../lib/operations";
 import type { ActionType, User } from "../../lib/store";
 import inventory from "../../modules/inventory/manifest";
 import type { ModuleSection } from "../../modules/types";
@@ -30,7 +34,7 @@ const quickOperations: Exclude<ActionType, "adjust">[] = [
 ];
 
 export default function HomePage({
-  user,
+  user: _user,
   sections,
   attention,
   onAction,
@@ -39,6 +43,10 @@ export default function HomePage({
 }: HomePageProps) {
   const { t } = useI18n();
   const permissions = usePermissions();
+  const allowedActions = new Set(operationsForPermissions(permissions));
+  const visibleQuickOperations = quickOperations.filter((action) =>
+    allowedActions.has(action),
+  );
 
   const moduleSections = sections ?? visibleSections(inventory, permissions);
 
@@ -47,7 +55,7 @@ export default function HomePage({
       leading={
         <section className="max-w-3xl space-y-3" aria-label={t("operations")}>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-3">
-            {quickOperations.map((action) => {
+            {visibleQuickOperations.map((action) => {
               const meta = actionMeta[action];
               return (
                 <button
@@ -67,7 +75,7 @@ export default function HomePage({
               );
             })}
           </div>
-          {user.role !== "staff" && (
+          {permissions.has("inventory.adjust") && (
             <button
               type="button"
               className="adjust-strip min-h-11"
