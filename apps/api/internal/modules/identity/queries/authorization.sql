@@ -106,7 +106,7 @@ WHERE org_id = $1 AND id = $2;
 SELECT COUNT(*)
 FROM identity.role_assignments ra
 WHERE ra.org_id = $1
-  AND ra.role_key IN ('admin', 'developer')
+  AND ra.role_key IN ('owner', 'admin', 'developer')
   AND ra.scope_type = ''
   AND ra.scope_id = ''
   AND ra.id <> $2

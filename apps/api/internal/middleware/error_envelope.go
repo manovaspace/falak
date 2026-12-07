@@ -135,6 +135,10 @@ func RespondError(c fiber.Ctx, status int, errorCode apierr.Code, message string
 	return c.Status(status).JSON(resp)
 }
 
+// FixableByResolver resolves fixable_by roles from role definitions when a
+// 403 error does not carry an explicit fixable_by list. Wired at startup.
+var FixableByResolver func(code apierr.Code) []string
+
 func applyForbiddenDefaults(resp *ErrorResponse, code apierr.Code) {
 	var defaultReason string
 	var defaultFixable []string
@@ -178,6 +182,9 @@ func applyForbiddenDefaults(resp *ErrorResponse, code apierr.Code) {
 	}
 	if resp.Reason == "" {
 		resp.Reason = defaultReason
+	}
+	if len(resp.FixableBy) == 0 && FixableByResolver != nil {
+		resp.FixableBy = FixableByResolver(code)
 	}
 	if len(resp.FixableBy) == 0 && len(defaultFixable) > 0 {
 		resp.FixableBy = defaultFixable

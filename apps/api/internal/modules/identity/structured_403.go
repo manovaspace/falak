@@ -120,6 +120,31 @@ func FixableByRoles(c fiber.Ctx, permission authorization.Permission) []string {
 	return fixableByFromStoreOrFallback(context.Background(), nil, permission)
 }
 
+// FixableByErrorCode resolves fixable_by roles from the system role
+// definitions for structured 403 error codes that do not carry an explicit
+// missing permission.
+func FixableByErrorCode(code apierr.Code) []string {
+	var perm authorization.Permission
+	switch code {
+	case apierr.ModuleNotEnabled, apierr.SubscriptionSuspended, apierr.SubscriptionExpired, apierr.WorkspaceFull:
+		perm = PermSettingsModulesManage
+	case apierr.PeriodClosed:
+		perm = PermFinancePeriodsReopen
+	case apierr.MembershipSuspended:
+		perm = PermIAMMembersSuspend
+	case apierr.MembershipRemoved:
+		perm = PermIAMMembersInvite
+	case apierr.AmountLimitExceeded, apierr.AccessNotAssigned, apierr.Forbidden, apierr.PermissionRequired:
+		perm = PermIAMAssignmentsManage
+	case apierr.RoleEscalation, apierr.AccountRenameForbidden:
+		perm = PermUsersAdminsManage
+	default:
+		return nil
+	}
+	catalog, _ := NewCatalog()
+	return FixableByRolesForPermission(defaultSystemRoleDefinitions(), catalog, perm)
+}
+
 func holdsAnyPermissionAnywhere(ctx context.Context, lister ScopeLister, principal authorization.Principal, permissions ...authorization.Permission) (bool, authorization.Permission) {
 	if lister == nil || principal.Subject == "" || principal.OrgID == "" {
 		return false, ""

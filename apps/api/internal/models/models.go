@@ -6,14 +6,6 @@ import (
 	"github.com/google/uuid"
 )
 
-const (
-	RoleDeveloper   = "developer"
-	RoleSystemAdmin = "developer"
-	RoleAdmin       = "admin"
-	RoleSupervisor  = "supervisor"
-	RoleStaff       = "staff"
-)
-
 type Category struct {
 	ID        uuid.UUID  `json:"id" db:"id"`
 	ParentID  *uuid.UUID `json:"parent_id,omitempty" db:"parent_id"`

@@ -13,6 +13,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/manovaspace/falak/apps/api/internal/httpapi"
+	"github.com/manovaspace/falak/apps/api/internal/middleware"
 	"github.com/manovaspace/falak/apps/api/internal/modules/assets"
 	"github.com/manovaspace/falak/apps/api/internal/modules/branding"
 	"github.com/manovaspace/falak/apps/api/internal/modules/discrepancies"
@@ -202,6 +203,10 @@ func Run(mode Mode) error {
 	for i, module := range knownModules {
 		switchableModules[i] = string(module)
 	}
+	if checker == nil {
+		return errors.New("authorization initialization failed: missing authorizer")
+	}
+	middleware.FixableByResolver = identity.FixableByErrorCode
 	authenticator := identity.Authenticator{
 		Verifier: cfg.JWTVerifier,
 		Repository: identity.Repository{
