@@ -77,6 +77,7 @@ export function DetailsStep({
       size: OPEN_DESTINATION_PAGE_SIZE,
     },
     rules.splitsItem,
+    true,
   );
   const openIds = openPage.items.map((location) => location.id);
   const labelOf = (locationId: string) => {
@@ -104,7 +105,13 @@ export function DetailsStep({
 
   return (
     <StepSection
-      title={rules.needsReason ? t("setUsage") : t("setDetails")}
+      title={
+        rules.needsReason
+          ? t("setUsage")
+          : rules.needsDestination
+            ? t("setDetails")
+            : t("setConsumeDetails")
+      }
       subtitle={`${pageLabel} · ${item ? localized(item, locale) : t("item")}`}
     >
       {!item &&

@@ -9,13 +9,14 @@ import { copyAreas, messages } from "./messages";
 // rows [key, fa, en], sorted by key, as JSON. It was generated from that file before the file was deleted.
 const PRE_SPLIT_KEY_COUNT = 1531;
 const PRE_SPLIT_SHA256 =
-  "813a2dfc3006da53e8e1997a5d1a8993799d44a870bcc7edae318288d585fc2c";
+  "1beedcd972bbdd206e00da1b19c8b902cb24446e3a8b3ec80b377c81dc3429f3";
 
-// Keys added after the split (the OpenWorkspaceForm strings). They are not part of the pre-split hash.
+// Keys added after the split (the OpenWorkspaceForm strings and audit-210). They are not part of the pre-split hash.
 const ADDED_AFTER_SPLIT = [
   "workspaceAddressLabel",
   "workspaceAddressInvalid",
   "workspaceOpenButton",
+  "setConsumeDetails",
 ];
 
 type Area = { fa: Record<string, string>; en: Record<string, string> };

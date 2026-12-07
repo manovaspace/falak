@@ -78,6 +78,7 @@ import type {
   ListMovementsData,
   ListPartiesData,
   ListProvidersData,
+  ListReasonsData,
   Location,
   LocationInput,
   ManualValuationOverrideRequest,
@@ -226,6 +227,7 @@ import {
   listParties,
   listPartyPaymentDetails,
   listProviders,
+  listReasons,
   listReferenceUnits,
   listStructureSites,
   overrideEntryValuation,
@@ -521,6 +523,10 @@ export class OpsApiClient {
 
   listCategories(query: NonNullable<ListCategoriesData["query"]>) {
     return this.read(listCategories({ client: this.sdkClient, query }));
+  }
+
+  listReasons(query?: NonNullable<ListReasonsData["query"]>) {
+    return this.read(listReasons({ client: this.sdkClient, query }));
   }
 
   /** One category by id. A missing category fails with status 404 and code `category_not_found`. */

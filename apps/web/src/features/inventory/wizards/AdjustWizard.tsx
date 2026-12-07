@@ -116,6 +116,7 @@ export function AdjustWizard({ store, onSubmit, onClose }: AdjustWizardProps) {
     itemPickerRequest(picker, {
       stockLocationId: location,
       canReadStock: store.balancesVisible,
+      activeOnly: true,
     }),
     step === 1 && location !== "",
   );

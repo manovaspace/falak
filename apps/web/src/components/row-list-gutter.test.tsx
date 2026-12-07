@@ -254,7 +254,7 @@ describe("flush RowList gutter", () => {
     );
 
     assertFlushListGutter(
-      await screen.findByRole("button", { name: /پنیر/ }),
+      await screen.findByRole("link", { name: /پنیر/ }),
       false,
     );
   });

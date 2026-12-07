@@ -240,8 +240,8 @@ export function SystemVersion({
             type="button"
             variant="ghost"
             size="sm"
-            className="h-auto cursor-pointer gap-1.5 rounded-md px-2.5 py-1 text-xs text-muted-foreground shadow-none transition-colors hover:bg-muted/50 hover:text-foreground"
-            aria-label={`${labels.openDetails}: ${visibleVersion}`}
+            className="h-auto min-h-11 cursor-pointer gap-1.5 rounded-md px-2.5 py-1 text-xs text-muted-foreground shadow-none transition-colors hover:bg-muted/50 hover:text-foreground"
+            aria-label={`${labels.version} ${visibleVersion}, ${labels.openDetails}`}
           >
             <span className="font-sans text-[11px]">{labels.version}</span>
             {legacyVisibleVersion === undefined ? (

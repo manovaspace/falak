@@ -4,6 +4,14 @@
 @source "../../../../node_modules/@manovaspace/ui/dist";
 @source "../../../packages";
 
+@layer base {
+  *,
+  ::before,
+  ::after {
+    border-color: var(--border);
+  }
+}
+
 @theme inline {
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);

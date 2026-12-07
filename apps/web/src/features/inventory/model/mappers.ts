@@ -8,6 +8,7 @@ import type {
   ItemInput,
   LocationInput,
   MovementOperator,
+  Reason,
   StockMovement,
 } from "@falak/core/api/generated";
 import { displayName } from "../../../lib/display-name";
@@ -46,6 +47,19 @@ export function wasteReasons(): NamedEntity[] {
     type: "waste",
     isOther: code === "other",
   }));
+}
+
+export function reasonToUi(reason: Reason): NamedEntity {
+  const known = reason.slug
+    ? WASTE_REASON_NAMES[reason.slug as WasteReasonCode]
+    : undefined;
+  return {
+    id: reason.slug || reason.id,
+    name: { fa: reason.name_fa, en: known?.en ?? reason.name_fa },
+    active: reason.is_active,
+    type: reason.type,
+    isOther: reason.is_other,
+  };
 }
 
 const COLORS: readonly Item["color"][] = [

@@ -138,8 +138,7 @@ Workspace domain of the token) and the account's email is verified and has no Go
 - An owner or admin creates a phone invitation. Falak returns the link in the answer to the create
   request, as `/invite#<token>`. The administrator copies it and sends it by their own channel. Orbit
   Auth sends nothing for a phone invitation.
-- The person opens the link on the tenant host and sets a password. The password is required. The
-  account's mobile number is not marked verified.
+- The person opens the link on the tenant host, requests a one-time SMS confirmation code (`phone_code`), enters that code and sets a password. Both the confirmation code and the password are required. The account's mobile number is marked verified once confirmed.
 - Google cannot accept a phone invitation, because Google does not prove a phone number. Such an
   invitation answers `invite_needs_password`. After the account exists, the person may connect Google in
   their profile.

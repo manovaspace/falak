@@ -16,7 +16,8 @@ export const orgMembers = {
     lastAdminLocked: "حداقل یه مدیر فعال باید بمونه، ونه کمتر.",
     lastDeveloperLocked: "حداقل یه توسعه‌دهنده‌ی فعال باید بمونه، ونه کمتر.",
     lastSystemAdminLocked: "حداقل یه توسعه‌دهنده‌ی فعال باید بمونه، ونه کمتر.",
-    adminCannotEditAdmins: "فقط توسعه‌دهنده می‌تونه مدیرا رو دس بزنه.",
+    adminCannotEditAdmins:
+      "فقط مالک یا توسعه‌دهنده می‌تواند مدیران را تغییر دهد.",
     iamUserName: "نام نمایشی",
     iamUserNameSave: "ذخیرهٔ نام",
     membersDescription: "اعضای سازمان، سطح دسترسی سازمان و نقش‌های فلک آن‌ها.",
@@ -166,7 +167,8 @@ export const orgMembers = {
     lastAdminLocked: "At least one active admin must remain.",
     lastDeveloperLocked: "At least one active developer must remain.",
     lastSystemAdminLocked: "At least one active developer must remain.",
-    adminCannotEditAdmins: "Only developer can edit admin accounts.",
+    adminCannotEditAdmins:
+      "Only an owner or developer can edit admin accounts.",
     iamUserName: "Display name",
     iamUserNameSave: "Save name",
     membersDescription:

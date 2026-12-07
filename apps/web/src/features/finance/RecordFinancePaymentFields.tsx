@@ -90,7 +90,6 @@ export function RecordPaymentDirectionAmountFields({
             label={activeAccounts.find((a) => a.id === moneyAccountId)?.label}
             placeholder={t("selectAccount")}
             changeLabel={t("change")}
-            aria-required="true"
             onClick={() => {
               setAccountQuery("");
               setAccountPickerOpen(true);

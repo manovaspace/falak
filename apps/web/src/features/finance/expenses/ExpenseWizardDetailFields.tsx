@@ -69,7 +69,6 @@ export function ExpenseWizardDetailFields({
                 label={selectedProvider?.name}
                 placeholder={t("selectProvider")}
                 changeLabel={t("change")}
-                aria-required={vis.counterparty === "required" || undefined}
                 onClick={() => {
                   setProviderQuery("");
                   setIsProviderPageOpen(true);

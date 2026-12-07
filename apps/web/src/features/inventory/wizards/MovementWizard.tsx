@@ -314,6 +314,7 @@ export function MovementWizard({
       {current === "items" && (
         <ItemsStep
           balancesVisible={store.balancesVisible}
+          canManageCatalog={store.canManageCatalog}
           type={type}
           source={flow.source}
           picker={picker}

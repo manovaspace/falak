@@ -64,6 +64,7 @@ export function LocationSelector({
       size: LOCATION_PAGE_SIZE,
     },
     true,
+    true,
   );
 
   return (
@@ -138,6 +139,7 @@ export function LocationSearchSelect({
       size: LOCATION_PAGE_SIZE,
     },
     open,
+    true,
   );
   const options = locations.items.filter(
     (location) => !exclude.includes(location.id),

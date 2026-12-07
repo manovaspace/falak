@@ -27,7 +27,11 @@ function PreviewPanel({
       className={`brand-preview brand-preview--${mode} rounded-xl border border-border bg-card p-4 text-card-foreground`}
     >
       <p className="m-0 text-xs font-semibold text-muted-foreground">{label}</p>
-      <div className="mt-3 flex flex-wrap items-center gap-2">
+      <div
+        aria-hidden="true"
+        inert
+        className="mt-3 flex flex-wrap items-center gap-2"
+      >
         <Button type="button" size="sm">
           {t("brandPreviewButton")}
         </Button>
