@@ -116,11 +116,11 @@ func TestIAMActionsWriteOneAuditRow(t *testing.T) {
 		t.Fatalf("role.updated before/after = %+v / %+v", updatedBefore, updatedAfter)
 	}
 
-	// A system role edit and an unknown permission write no audit row.
+	// A developer edit is refused as an escalation (Manova-only), and an unknown permission write no audit row.
 	systemEdit := h.request(t, http.MethodPatch, "/api/v1/iam/roles/developer", "iam-admin", rolePatch{
 		Name: stringPointer("Not allowed"),
 	})
-	iamCodeError(t, systemEdit, http.StatusConflict, "system_role")
+	iamCodeError(t, systemEdit, http.StatusForbidden, "role_escalation")
 	if got := len(auditRows(t, h, AuditActionRoleUpdated, "developer")); got != 0 {
 		t.Fatalf("system role edit wrote %d audit rows, want 0", got)
 	}
@@ -169,8 +169,8 @@ func TestIAMActionsWriteOneAuditRow(t *testing.T) {
 		t.Fatalf("assignment.revoked before/after = %+v / %v", revokedBefore, revokedRow.after)
 	}
 
-	// The final org-wide developer grant in the second organization cannot be
-	// removed, so no audit row is written.
+	// The org-wide developer grant in the second organization is Manova-only, so
+	// the tenant revoke is refused and no audit row is written.
 	bAssignments := h.request(t, http.MethodGet, "/api/v1/iam/assignments?subject=iam-b-developer", "iam-b-developer", nil)
 	iamStatus(t, bAssignments, http.StatusOK)
 	bEntries := iamDecode[[]IAMAssignment](t, bAssignments)
@@ -178,13 +178,13 @@ func TestIAMActionsWriteOneAuditRow(t *testing.T) {
 		t.Fatalf("org B assignments = %+v, want one", bEntries)
 	}
 	lastAdmin := h.request(t, http.MethodDelete, "/api/v1/iam/assignments/"+bEntries[0].ID+"?reason=cleanup", "iam-b-developer", nil)
-	iamCodeError(t, lastAdmin, http.StatusConflict, "last_admin")
+	iamCodeError(t, lastAdmin, http.StatusForbidden, "role_escalation")
 	var lastAdminRows int
 	if err := h.db.QueryRow(`SELECT COUNT(*) FROM identity.iam_audit WHERE org_id=$1 AND action=$2 AND target_id=$3`, identityOtherOrg, AuditActionAssignmentRevoked, bEntries[0].ID).Scan(&lastAdminRows); err != nil {
 		t.Fatal(err)
 	}
 	if lastAdminRows != 0 {
-		t.Fatalf("refused last-admin revoke wrote %d audit rows, want 0", lastAdminRows)
+		t.Fatalf("refused developer revoke wrote %d audit rows, want 0", lastAdminRows)
 	}
 
 	deleted := h.request(t, http.MethodDelete, "/api/v1/iam/roles/audit-role", "iam-admin", nil)

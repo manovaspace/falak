@@ -409,8 +409,17 @@ func TestRoleTemplateCloningAndAssignmentRules(t *testing.T) {
 		}
 		h.tokens["iam-owner"] = h.token(t, "iam-owner", testutil.OrgID)
 
+		// developer is Manova-only, so every tenant write to it is refused as an
+		// escalation before the system-role check.
+		editDeveloper := h.request(t, http.MethodPatch, "/api/v1/iam/roles/"+string(RoleDeveloper), "iam-developer", rolePatch{
+			Name: stringPointer("Mutated"),
+		})
+		iamCodeError(t, editDeveloper, http.StatusForbidden, "role_escalation")
+		deleteDeveloper := h.request(t, http.MethodDelete, "/api/v1/iam/roles/"+string(RoleDeveloper), "iam-developer", nil)
+		iamCodeError(t, deleteDeveloper, http.StatusForbidden, "role_escalation")
+
 		for _, key := range []string{
-			string(RoleDeveloper), string(RoleOwner), string(RoleAdmin),
+			string(RoleOwner), string(RoleAdmin),
 			string(RoleSiteManager), string(RoleAccountant), string(RoleCashier),
 			string(RoleSupervisor), string(RoleStaff),
 		} {

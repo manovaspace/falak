@@ -28,7 +28,7 @@ export const org = {
     moduleManageNote: "فقط مالک سازمان می‌تواند ماژول‌ها را روشن یا خاموش کند.",
     orgActive: "سازمان فعال",
     accountRoleForbidden:
-      "فقط توسعه‌دهنده می‌تواند نقش مدیر یا توسعه‌دهنده را تعیین یا حذف کند.",
+      "فقط کارکنان Manova نقش توسعه‌دهنده را تعیین یا حذف می‌کنند؛ مالکان نقش‌های مالک و مدیر را تعیین می‌کنند.",
     accountRoleLastAdmin:
       "حداقل یک مدیر باید باقی بماند؛ اول مدیر دیگری تعیین کنید.",
     accountRoleSaveFailed: "نقش ذخیره نشد؛ دوباره تلاش کنید.",
@@ -228,7 +228,7 @@ export const org = {
     moduleManageNote: "Only the organization owner can turn modules on or off.",
     orgActive: "Active organization",
     accountRoleForbidden:
-      "Only a developer can assign or remove admin or developer roles.",
+      "Only Manova staff assign or remove the developer role; owners assign owner and admin roles.",
     accountRoleLastAdmin:
       "At least one admin must remain. Assign another admin first.",
     accountRoleSaveFailed: "Roles were not saved. Try again.",

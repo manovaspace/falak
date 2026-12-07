@@ -385,14 +385,104 @@ func TestIAMListRolesMarksGrantable(t *testing.T) {
 	for _, r := range roles {
 		grantableByKey[r.Key] = r.Grantable
 	}
-	for _, wantFalse := range []string{"owner", "admin", "developer", "role-admin"} {
+	for _, wantFalse := range []string{"owner", "admin", "role-admin"} {
 		if grantableByKey[wantFalse] {
 			t.Fatalf("admin should not see %s as grantable", wantFalse)
 		}
 	}
+	if _, listed := grantableByKey[string(RoleDeveloper)]; listed {
+		t.Fatalf("GET /iam/roles lists the Manova-only developer role")
+	}
 	for _, wantTrue := range []string{"ops", "auditor", "staff", "supervisor"} {
 		if !grantableByKey[wantTrue] {
 			t.Fatalf("admin should see %s as grantable", wantTrue)
+		}
+	}
+}
+
+// iamManovaOnlyApp mounts every route that writes a role or an assignment, with
+// the caller as the principal, plus the role listing.
+func iamManovaOnlyApp(store *iamEscalationStore, caller string, role authorization.Role) *fiber.App {
+	app := fiber.New(fiber.Config{ErrorHandler: middleware.ErrorHandler})
+	app.Use(func(c fiber.Ctx) error {
+		c.Locals("principal", Principal{Subject: caller, OrgID: uuid.New(), Roles: []authorization.Role{role}})
+		return c.Next()
+	})
+	repository := Repository{Store: store, Members: testutil.ActiveMembers{}}
+	app.Get("/iam/roles", repository.ListRoles)
+	app.Post("/iam/roles/:key/clone", repository.CloneRole)
+	app.Patch("/iam/roles/:key", repository.UpdateRole)
+	app.Delete("/iam/roles/:key", repository.DeleteRole)
+	app.Post("/iam/assignments", repository.CreateRoleAssignment)
+	app.Patch("/iam/assignments/:id", repository.UpdateRoleAssignment)
+	app.Delete("/iam/assignments/:id", repository.DeleteRoleAssignment)
+	return app
+}
+
+// TestIAMDeveloperRefusedToTenantCallers refuses every tenant write to the developer role
+// with the escalation code, for an Owner (who holds users.admins.manage) and for
+// a developer caller (who holds every developer permission). The grant id in a
+// path is the fixture name in braces.
+func TestIAMDeveloperRefusedToTenantCallers(t *testing.T) {
+	tests := []struct {
+		name   string
+		caller string
+		role   authorization.Role
+		method string
+		path   string
+		body   string
+	}{
+		{"owner grants developer", "owner-user", RoleOwner, http.MethodPost, "/iam/assignments", `{"subject":"target-user","role":"developer","reason":"promote"}`},
+		{"developer grants developer", "developer-user", RoleDeveloper, http.MethodPost, "/iam/assignments", `{"subject":"target-user","role":"developer","reason":"promote"}`},
+		{"owner revokes developer", "owner-user", RoleOwner, http.MethodDelete, "/iam/assignments/{developer}", ""},
+		{"developer revokes its own developer grant", "developer-user", RoleDeveloper, http.MethodDelete, "/iam/assignments/{developer}", ""},
+		{"owner changes developer expiry", "owner-user", RoleOwner, http.MethodPatch, "/iam/assignments/{developer}", `{"expires_at":null,"reason":"test"}`},
+		{"owner renames developer", "owner-user", RoleOwner, http.MethodPatch, "/iam/roles/developer", `{"name":"Renamed","reason":"test"}`},
+		{"owner deletes developer", "owner-user", RoleOwner, http.MethodDelete, "/iam/roles/developer", ""},
+		{"owner clones developer", "owner-user", RoleOwner, http.MethodPost, "/iam/roles/developer/clone", `{"key":"dev-copy","name":"Copy","reason":"test"}`},
+		{"owner moves holders of a custom role into developer", "owner-user", RoleOwner, http.MethodDelete, "/iam/roles/ops?move_to=developer&reason=test", ""},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			store, grants := iamRoleWriteFixture()
+			app := iamManovaOnlyApp(store, tt.caller, tt.role)
+			path := strings.ReplaceAll(tt.path, "{developer}", grants["developer"].String())
+			request := httptest.NewRequest(tt.method, path, strings.NewReader(tt.body))
+			request.Header.Set("Content-Type", "application/json")
+			response, err := app.Test(request, fiber.TestConfig{Timeout: 0})
+			if err != nil {
+				t.Fatal(err)
+			}
+			iamCodeError(t, response, http.StatusForbidden, "role_escalation")
+			if len(store.assignments) != 5 {
+				t.Fatalf("refused write changed %d assignments, want 5", len(store.assignments))
+			}
+		})
+	}
+}
+
+// TestIAMListRolesOmitsDeveloper checks that a tenant caller who holds every
+// permission still gets a role list without developer, and that the other system
+// roles and custom roles are listed.
+func TestIAMListRolesOmitsDeveloper(t *testing.T) {
+	store, _ := iamRoleWriteFixture()
+	app := iamManovaOnlyApp(store, "developer-user", RoleDeveloper)
+
+	resp, err := app.Test(httptest.NewRequest(http.MethodGet, "/iam/roles", nil), fiber.TestConfig{Timeout: 0})
+	if err != nil {
+		t.Fatal(err)
+	}
+	iamStatus(t, resp, http.StatusOK)
+	keys := make(map[string]bool)
+	for _, role := range iamDecode[[]IAMRole](t, resp) {
+		keys[role.Key] = true
+	}
+	if keys[string(RoleDeveloper)] {
+		t.Fatalf("GET /iam/roles lists developer for a developer caller")
+	}
+	for _, want := range []string{"owner", "admin", "ops"} {
+		if !keys[want] {
+			t.Fatalf("GET /iam/roles is missing %s", want)
 		}
 	}
 }

@@ -211,9 +211,10 @@ func iamPermission(spec PermissionSpec) IAMPermission {
 	}
 }
 
-// ListRoles returns every role in the caller's organization, with grantable
-// indicating whether the caller can assign that role (organization-wide or at
-// any of their assigned sites).
+// ListRoles returns every role a tenant caller can see in its organization, with
+// grantable indicating whether the caller can assign that role (organization-wide
+// or at any of their assigned sites). The Manova-only developer role is omitted;
+// its assignments still appear on the member and assignment views.
 func (r Repository) ListRoles(c fiber.Ctx) error {
 	roles, err := r.Store.ListRoleDefinitions(c.Context())
 	if err != nil {
@@ -225,6 +226,9 @@ func (r Repository) ListRoles(c fiber.Ctx) error {
 	}
 	result := make([]IAMRole, 0, len(roles))
 	for _, role := range roles {
+		if manovaOnlyRole(role.Key) {
+			continue
+		}
 		item := iamRole(role)
 		item.Grantable = grantEvaluator(role.Key)
 		result = append(result, item)
@@ -281,6 +285,9 @@ func (r Repository) newRoleGrantEvaluator(c fiber.Ctx, roles []RoleDefinition) (
 	}
 	canManageAdmins := HasPermission(c, PermUsersAdminsManage)
 	return func(roleKey string) bool {
+		if manovaOnlyRole(roleKey) {
+			return false
+		}
 		if privilegedRole(roles, roleKey) && !canManageAdmins {
 			return false
 		}
@@ -363,6 +370,9 @@ func (r Repository) CloneRole(c fiber.Ctx) error {
 	if !found {
 		return middleware.RespondError(c, fiber.StatusNotFound, apierr.RoleNotFound, "role not found")
 	}
+	if err := requireTenantManageable(roles, sourceKey); err != nil {
+		return middleware.RespondFailure(c, err)
+	}
 	key, name, permissions, err := normalizeRole(request.Key, request.Name, permissionsToStrings(source.Permissions))
 	if err != nil {
 		return middleware.RespondFailure(c, err)
@@ -419,6 +429,9 @@ func (r Repository) UpdateRole(c fiber.Ctx) error {
 		return middleware.RespondError(c, fiber.StatusNotFound, apierr.RoleNotFound, "role not found")
 	}
 	existing := roles[index]
+	if err := requireTenantManageable(roles, key); err != nil {
+		return middleware.RespondFailure(c, err)
+	}
 	if existing.System {
 		return middleware.RespondError(c, fiber.StatusConflict, apierr.SystemRole, "system roles cannot be changed")
 	}
@@ -490,6 +503,9 @@ func (r Repository) DeleteRole(c fiber.Ctx) error {
 	source, found := findRoleDefinition(roles, key)
 	if !found {
 		return middleware.RespondError(c, fiber.StatusNotFound, apierr.RoleNotFound, "role not found")
+	}
+	if err := requireTenantManageable(roles, key); err != nil {
+		return middleware.RespondFailure(c, err)
 	}
 	if source.System {
 		return middleware.RespondError(c, fiber.StatusConflict, apierr.SystemRole, "system roles cannot be changed")
@@ -590,6 +606,9 @@ func (r Repository) CreateRoleAssignment(c fiber.Ctx) error {
 	if !found {
 		return middleware.RespondError(c, fiber.StatusNotFound, apierr.RoleNotFound, "role not found")
 	}
+	if err := requireTenantManageable(roles, roleKey); err != nil {
+		return middleware.RespondFailure(c, err)
+	}
 	scopeType, scopeID, err := r.validateAssignmentScope(c.Context(), request.Scope)
 	if err != nil {
 		return middleware.RespondFailure(c, err)
@@ -675,6 +694,9 @@ func (r Repository) UpdateRoleAssignment(c fiber.Ctx) error {
 	if err != nil {
 		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to load roles")
 	}
+	if err := requireTenantManageable(roles, assignment.Role); err != nil {
+		return middleware.RespondFailure(c, err)
+	}
 	nextExpires := assignment.ExpiresAt
 	if setExpires {
 		nextExpires = expiresAt
@@ -739,6 +761,9 @@ func (r Repository) DeleteRoleAssignment(c fiber.Ctx) error {
 	roles, err := r.Store.ListRoleDefinitions(c.Context())
 	if err != nil {
 		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to load roles")
+	}
+	if err := requireTenantManageable(roles, assignment.Role); err != nil {
+		return middleware.RespondFailure(c, err)
 	}
 	if err := r.requireCanGrant(c, roles, assignment.Role, assignment.ScopeType, assignment.ScopeID); err != nil {
 		return middleware.RespondFailure(c, err)
@@ -1138,11 +1163,33 @@ func privilegedRole(roles []RoleDefinition, roleKey string) bool {
 	return true
 }
 
+// manovaOnlyRole reports whether roleKey is a Manova system role that no tenant
+// caller can grant, revoke, rename or clone, whatever permissions the caller
+// holds. Only the staff path assigns it: cmd/assign-role and the staff API.
+func manovaOnlyRole(roleKey string) bool {
+	return roleKey == string(RoleDeveloper)
+}
+
+// requireTenantManageable refuses a Manova-only role for every tenant caller,
+// including one that holds users.admins.manage. It uses the escalation code,
+// so the structured 403 has the same shape as any other refused role. Handlers
+// call it before any other check on the role, so the refusal does not depend
+// on the caller's permissions.
+func requireTenantManageable(roles []RoleDefinition, roleKey string) error {
+	if !manovaOnlyRole(roleKey) {
+		return nil
+	}
+	return escalationFixable(roles, roleKey)
+}
+
 // requirePrivilegedGrant refuses a privileged role unless the caller holds
 // users.admins.manage organization-wide. It reuses the escalation code, so an
 // Admin sees the same refusal for a privileged role as for a role it cannot
-// grant.
+// grant. A Manova-only role is refused even to a holder of users.admins.manage.
 func requirePrivilegedGrant(c fiber.Ctx, roles []RoleDefinition, roleKey string) error {
+	if err := requireTenantManageable(roles, roleKey); err != nil {
+		return err
+	}
 	if !privilegedRole(roles, roleKey) || HasPermission(c, PermUsersAdminsManage) {
 		return nil
 	}
