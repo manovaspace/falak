@@ -64,6 +64,9 @@ func TestMovementVisibilityByRoleAndScope(t *testing.T) {
 
 	orgID := testutil.OrgID
 	ctx := testContext()
+	if err := identity.SyncSystemRoles(ctx, db, orgID); err != nil {
+		t.Fatal(err)
+	}
 	idStore := identity.NewPostgresAccessStore(db)
 	if err := idStore.CreateRoleDefinition(ctx, identity.RoleDefinition{
 		Key:         "custom_reader",
@@ -104,6 +107,9 @@ func TestMovementVisibilityByRoleAndScope(t *testing.T) {
 	// - batchComboX: 1 line at locX by "combo-user"
 	// - batchComboY: 1 line at locY by "combo-user"
 	batchOther := uuid.New()
+	if _, err := db.ExecContext(ctx, `INSERT INTO inventory_movement_batches (id,request_id,request_hash,action,operator_id,org_id) VALUES ($1,$2,repeat('a',64),'receive','other-op',$3)`, batchOther, batchOther.String(), orgID); err != nil {
+		t.Fatal(err)
+	}
 	movOtherX := uuid.New()
 	movOtherY := uuid.New()
 	movComboX := uuid.New()
