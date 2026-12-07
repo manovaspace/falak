@@ -150,7 +150,7 @@ const getDayClose = `-- name: GetDayClose :one
 SELECT id, org_id, site_id, business_date, status, version, notes, difference_note,
        opening_cash_minor, counted_cash_minor, expected_cash_minor, over_short_minor, cash_box_id,
        tip_box_opening_minor, tip_box_counted_minor, tip_box_expected_minor, tip_box_over_short_minor, tip_box_id,
-       discrepancy_id,
+       discrepancy_id, tip_box_discrepancy_id,
        closed_at, closed_by_subject, reopened_at, reopened_by_subject, reopen_reason, created_by_subject, created_at, updated_at
 FROM sales.day_closes
 WHERE org_id = $1 AND id = $2
@@ -181,6 +181,7 @@ type GetDayCloseRow struct {
 	TipBoxOverShortMinor sql.NullInt64
 	TipBoxID             uuid.NullUUID
 	DiscrepancyID        uuid.NullUUID
+	TipBoxDiscrepancyID  uuid.NullUUID
 	ClosedAt             sql.NullTime
 	ClosedBySubject      sql.NullString
 	ReopenedAt           sql.NullTime
@@ -214,6 +215,7 @@ func (q *Queries) GetDayClose(ctx context.Context, arg GetDayCloseParams) (GetDa
 		&i.TipBoxOverShortMinor,
 		&i.TipBoxID,
 		&i.DiscrepancyID,
+		&i.TipBoxDiscrepancyID,
 		&i.ClosedAt,
 		&i.ClosedBySubject,
 		&i.ReopenedAt,
@@ -236,7 +238,7 @@ VALUES ($1, $2, $3, $4, 'open', 1, $5, $6, $7, $8, $9, $10)
 RETURNING id, org_id, site_id, business_date, status, version, notes, difference_note,
           opening_cash_minor, counted_cash_minor, expected_cash_minor, over_short_minor, cash_box_id,
           tip_box_opening_minor, tip_box_counted_minor, tip_box_expected_minor, tip_box_over_short_minor, tip_box_id,
-          discrepancy_id,
+          discrepancy_id, tip_box_discrepancy_id,
           closed_at, closed_by_subject, reopened_at, reopened_by_subject, reopen_reason, created_by_subject, created_at, updated_at
 `
 
@@ -273,6 +275,7 @@ type InsertDayCloseRow struct {
 	TipBoxOverShortMinor sql.NullInt64
 	TipBoxID             uuid.NullUUID
 	DiscrepancyID        uuid.NullUUID
+	TipBoxDiscrepancyID  uuid.NullUUID
 	ClosedAt             sql.NullTime
 	ClosedBySubject      sql.NullString
 	ReopenedAt           sql.NullTime
@@ -317,6 +320,7 @@ func (q *Queries) InsertDayClose(ctx context.Context, arg InsertDayCloseParams) 
 		&i.TipBoxOverShortMinor,
 		&i.TipBoxID,
 		&i.DiscrepancyID,
+		&i.TipBoxDiscrepancyID,
 		&i.ClosedAt,
 		&i.ClosedBySubject,
 		&i.ReopenedAt,
@@ -702,7 +706,7 @@ const listDayCloses = `-- name: ListDayCloses :many
 SELECT id, org_id, site_id, business_date, status, version, notes, difference_note,
        opening_cash_minor, counted_cash_minor, expected_cash_minor, over_short_minor, cash_box_id,
        tip_box_opening_minor, tip_box_counted_minor, tip_box_expected_minor, tip_box_over_short_minor, tip_box_id,
-       discrepancy_id,
+       discrepancy_id, tip_box_discrepancy_id,
        closed_at, closed_by_subject, reopened_at, reopened_by_subject, reopen_reason, created_by_subject, created_at, updated_at
 FROM sales.day_closes
 WHERE org_id = $1
@@ -756,6 +760,7 @@ type ListDayClosesRow struct {
 	TipBoxOverShortMinor sql.NullInt64
 	TipBoxID             uuid.NullUUID
 	DiscrepancyID        uuid.NullUUID
+	TipBoxDiscrepancyID  uuid.NullUUID
 	ClosedAt             sql.NullTime
 	ClosedBySubject      sql.NullString
 	ReopenedAt           sql.NullTime
@@ -807,6 +812,7 @@ func (q *Queries) ListDayCloses(ctx context.Context, arg ListDayClosesParams) ([
 			&i.TipBoxOverShortMinor,
 			&i.TipBoxID,
 			&i.DiscrepancyID,
+			&i.TipBoxDiscrepancyID,
 			&i.ClosedAt,
 			&i.ClosedBySubject,
 			&i.ReopenedAt,

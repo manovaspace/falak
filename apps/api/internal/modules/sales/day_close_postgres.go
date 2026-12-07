@@ -590,6 +590,7 @@ func (s *PostgresStore) CloseDayClose(ctx context.Context, id uuid.UUID, input C
 		    tip_box_id = $11,
 		    difference_note = $12,
 		    discrepancy_id = NULL,
+		    tip_box_discrepancy_id = NULL,
 		    updated_at = now()
 		WHERE org_id = $1 AND id = $2`,
 		org, id, input.ActorSubject,
@@ -692,6 +693,14 @@ func (s *PostgresStore) CloseDayClose(ctx context.Context, id uuid.UUID, input C
 			return DayClose{}, err
 		}
 		if tipDiscID != uuid.Nil {
+			if _, err := tx.ExecContext(ctx, `
+				UPDATE sales.day_closes
+				SET tip_box_discrepancy_id = $3
+				WHERE org_id = $1 AND id = $2`,
+				org, id, tipDiscID,
+			); err != nil {
+				return DayClose{}, err
+			}
 			after.TipBoxDiscrepancyID = &tipDiscID
 		}
 	}
@@ -754,6 +763,7 @@ func (s *PostgresStore) ReopenDayClose(ctx context.Context, id uuid.UUID, input 
 		    tip_box_over_short_minor = NULL,
 		    difference_note = NULL,
 		    discrepancy_id = NULL,
+		    tip_box_discrepancy_id = NULL,
 		    updated_at = now()
 		WHERE org_id = $1 AND id = $2`,
 		org, id, input.ActorSubject, reason,
@@ -1132,6 +1142,7 @@ func mapDayCloseRow(r sqlcgen.GetDayCloseRow, lines []DayCloseLine, tips []DayCl
 		TipBoxOverShortMinor: fromNullInt64(r.TipBoxOverShortMinor),
 		TipBoxID:             fromNullUUID(r.TipBoxID),
 		DiscrepancyID:        fromNullUUID(r.DiscrepancyID),
+		TipBoxDiscrepancyID:  fromNullUUID(r.TipBoxDiscrepancyID),
 		PostedEntryIDs:       []uuid.UUID{},
 		Valuations:           []DayCloseValuation{},
 		AllowedActions:       []string{},
@@ -1253,6 +1264,7 @@ func dayCloseSnapshot(dc DayClose) map[string]any {
 		"tip_box_over_short_minor": int64Any(dc.TipBoxOverShortMinor),
 		"tip_box_id":               uuidAny(dc.TipBoxID),
 		"discrepancy_id":           uuidAny(dc.DiscrepancyID),
+		"tip_box_discrepancy_id":   uuidAny(dc.TipBoxDiscrepancyID),
 		"closed_at":                closedAtVal,
 		"closed_by_subject":        closedByVal,
 		"reopened_at":              reopenedAtVal,

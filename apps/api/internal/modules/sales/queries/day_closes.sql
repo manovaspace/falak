@@ -40,7 +40,7 @@ WHERE org_id = $1
 SELECT id, org_id, site_id, business_date, status, version, notes, difference_note,
        opening_cash_minor, counted_cash_minor, expected_cash_minor, over_short_minor, cash_box_id,
        tip_box_opening_minor, tip_box_counted_minor, tip_box_expected_minor, tip_box_over_short_minor, tip_box_id,
-       discrepancy_id,
+       discrepancy_id, tip_box_discrepancy_id,
        closed_at, closed_by_subject, reopened_at, reopened_by_subject, reopen_reason, created_by_subject, created_at, updated_at
 FROM sales.day_closes
 WHERE org_id = $1
@@ -63,7 +63,7 @@ LIMIT $2 OFFSET $3;
 SELECT id, org_id, site_id, business_date, status, version, notes, difference_note,
        opening_cash_minor, counted_cash_minor, expected_cash_minor, over_short_minor, cash_box_id,
        tip_box_opening_minor, tip_box_counted_minor, tip_box_expected_minor, tip_box_over_short_minor, tip_box_id,
-       discrepancy_id,
+       discrepancy_id, tip_box_discrepancy_id,
        closed_at, closed_by_subject, reopened_at, reopened_by_subject, reopen_reason, created_by_subject, created_at, updated_at
 FROM sales.day_closes
 WHERE org_id = $1 AND id = $2;
@@ -78,7 +78,7 @@ VALUES ($1, $2, $3, $4, 'open', 1, $5, $6, $7, $8, $9, $10)
 RETURNING id, org_id, site_id, business_date, status, version, notes, difference_note,
           opening_cash_minor, counted_cash_minor, expected_cash_minor, over_short_minor, cash_box_id,
           tip_box_opening_minor, tip_box_counted_minor, tip_box_expected_minor, tip_box_over_short_minor, tip_box_id,
-          discrepancy_id,
+          discrepancy_id, tip_box_discrepancy_id,
           closed_at, closed_by_subject, reopened_at, reopened_by_subject, reopen_reason, created_by_subject, created_at, updated_at;
 
 -- name: ListOpenDayClosesBeforeDateBySites :many
