@@ -13,9 +13,11 @@ const (
 	ActionReopen   = "reopen"
 )
 
+// hasDayCloseSitePermission fails closed: without a permission checker on the
+// request no action is advertised.
 func hasDayCloseSitePermission(c fiber.Ctx, siteID uuid.UUID, perm authorization.Permission) bool {
 	if identity.CheckerFromCtx(c) == nil {
-		return true
+		return false
 	}
 	return identity.HasPermissionOn(c, perm, identity.SiteScope(siteID.String()))
 }
