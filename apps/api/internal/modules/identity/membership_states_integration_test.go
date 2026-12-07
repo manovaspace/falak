@@ -330,26 +330,26 @@ func TestAcceptedInviteAfterRemovalGrantsAgain(t *testing.T) {
 func TestRevokeAuthEventRoleGuardsAndAudits(t *testing.T) {
 	db, store, org, _ := newInviteRoleFixture(t)
 	ctx := tenancy.WithOrg(context.Background(), org)
-	if err := store.GrantInviteRoles(ctx, "owner1", "Owner", string(RoleOwner)); err != nil {
-		t.Fatal(err)
-	}
 	if err := store.GrantInviteRoles(ctx, "admin1", "Admin", string(RoleAdmin)); err != nil {
 		t.Fatal(err)
 	}
-
 	err := withOrgTx(t, db, org, func(ctx context.Context, tx *sql.Tx) error {
-		_, err := RevokeAuthEventRoleTx(ctx, tx, org, "owner1", string(RoleOwner))
-		return err
-	})
-	if !errors.Is(err, ErrLastOwner) {
-		t.Fatalf("revoke last owner = %v, want ErrLastOwner", err)
-	}
-	err = withOrgTx(t, db, org, func(ctx context.Context, tx *sql.Tx) error {
 		_, err := RevokeAuthEventRoleTx(ctx, tx, org, "admin1", string(RoleAdmin))
 		return err
 	})
 	if !errors.Is(err, ErrLastAdmin) {
 		t.Fatalf("revoke last admin = %v, want ErrLastAdmin", err)
+	}
+
+	if err := store.GrantInviteRoles(ctx, "owner1", "Owner", string(RoleOwner)); err != nil {
+		t.Fatal(err)
+	}
+	err = withOrgTx(t, db, org, func(ctx context.Context, tx *sql.Tx) error {
+		_, err := RevokeAuthEventRoleTx(ctx, tx, org, "owner1", string(RoleOwner))
+		return err
+	})
+	if !errors.Is(err, ErrLastOwner) {
+		t.Fatalf("revoke last owner = %v, want ErrLastOwner", err)
 	}
 
 	if err := store.GrantInviteRoles(ctx, "owner2", "Owner Two", string(RoleOwner)); err != nil {
