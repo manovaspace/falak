@@ -110,56 +110,59 @@ function ConfirmDialog({
         aria-modal="true"
         onOpenAutoFocus={onOpenAutoFocus}
         onCloseAutoFocus={onCloseAutoFocus}
-        className="rounded-2xl border border-border bg-card p-6 shadow-xl max-w-md"
+        className="rounded-2xl border-border bg-card shadow-xl max-w-md"
       >
-        <AlertDialogHeader className="space-y-3">
-          <div
-            className={`mx-auto flex h-12 w-12 items-center justify-center rounded-xl ${
-              options.tone === "danger"
-                ? "bg-destructive/10 text-destructive"
-                : options.tone === "warning"
-                  ? "bg-status-warning/10 text-status-warning"
-                  : "bg-primary/10 text-primary"
-            }`}
-          >
-            <Icon
-              name={
-                options.tone === "warning"
-                  ? "warning"
-                  : options.tone === "danger"
+        <div className="grid gap-4 p-6">
+          <AlertDialogHeader className="space-y-3">
+            <div
+              className={`mx-auto flex h-12 w-12 items-center justify-center rounded-xl ${
+                options.tone === "danger"
+                  ? "bg-destructive/10 text-destructive"
+                  : options.tone === "warning"
+                    ? "bg-status-warning/10 text-status-warning"
+                    : "bg-primary/10 text-primary"
+              }`}
+            >
+              <Icon
+                name={
+                  options.tone === "warning"
                     ? "warning"
-                    : "check"
-              }
-            />
-          </div>
-          <AlertDialogTitle
-            ref={titleRef}
-            tabIndex={-1}
-            className="text-center text-lg font-bold text-foreground"
-          >
-            {options.title}
-          </AlertDialogTitle>
-          <AlertDialogDescription className="text-center text-sm text-muted-foreground">
-            {options.body}
-          </AlertDialogDescription>
-        </AlertDialogHeader>
-        <AlertDialogFooter className="mt-6 flex-row gap-2 sm:gap-2 justify-center">
-          <AlertDialogCancel className="flex-1" onClick={() => onClose(false)}>
-            {options.cancelLabel || t("cancel")}
-          </AlertDialogCancel>
-          <AlertDialogAction
-            className={`flex-1 ${
-              options.tone === "danger"
-                ? "bg-destructive text-white hover:bg-destructive-hover font-semibold"
-                : options.tone === "warning"
-                  ? "bg-status-warning text-status-warning-foreground hover:bg-status-warning/90 font-semibold"
-                  : ""
-            }`}
-            onClick={() => onClose(true)}
-          >
-            {options.confirmLabel || t("confirm")}
-          </AlertDialogAction>
-        </AlertDialogFooter>
+                    : options.tone === "danger"
+                      ? "warning"
+                      : "check"
+                }
+              />
+            </div>
+            <AlertDialogTitle ref={titleRef} tabIndex={-1}>
+              <span className="block text-center font-bold text-foreground">
+                {options.title}
+              </span>
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              <span className="block text-center">{options.body}</span>
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter className="mt-6 flex-row gap-2 sm:gap-2 justify-center">
+            <AlertDialogCancel
+              className="flex-1"
+              onClick={() => onClose(false)}
+            >
+              {options.cancelLabel || t("cancel")}
+            </AlertDialogCancel>
+            <AlertDialogAction
+              className={`flex-1 ${
+                options.tone === "danger"
+                  ? "bg-destructive text-white hover:bg-destructive-hover font-semibold"
+                  : options.tone === "warning"
+                    ? "bg-status-warning text-status-warning-foreground hover:bg-status-warning/90 font-semibold"
+                    : ""
+              }`}
+              onClick={() => onClose(true)}
+            >
+              {options.confirmLabel || t("confirm")}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </div>
       </AlertDialogContent>
     </AlertDialog>
   );
