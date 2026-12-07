@@ -46,7 +46,10 @@ gateway lookup and this repository's tenant entry are deployed.
    Set `VERCEL_TOKEN`, `VERCEL_PROJECT_ID` (and `VERCEL_TEAM_ID` if under a team) in
    `/srv/demo/falak/env/demo.env` so `POST /api/v1/staff/tenants` automatically attaches
    `<slug>.falak.demo.manova.space` to the Vercel project via `POST /v10/projects/{id}/domains`
-   and triggers HTTP-01 certificate issuance. For manual recovery or pre-existing slugs, run:
+   and triggers HTTP-01 certificate issuance. A failed attach does not fail the
+   creation: the answer is `201` with `domain.status` set to `failed`. Use the
+   tenant page's register domain button, or `POST /api/v1/staff/tenants/{id}/domain`,
+   to retry. For manual recovery outside the console, run:
 
    ```bash
    vercel domains add <slug>.falak.demo.manova.space

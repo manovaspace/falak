@@ -107,6 +107,7 @@ const AUDIT_ACTION_LABEL_KEYS: Record<string, MessageKey> = {
   "assignments.removed": "auditActionAssignmentsRemoved",
   "staff.tenant.create": "auditActionStaffTenantCreate",
   "staff.owner.invite": "auditActionStaffOwnerInvite",
+  "staff.tenant.domain_retry": "auditActionStaffTenantDomainRetry",
 };
 
 /** Copy key for a known audit action, or null so the caller can show the raw action. */

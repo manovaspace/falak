@@ -9,6 +9,7 @@ import { useI18n } from "../../lib/i18n";
 import { tenantHost } from "../../lib/tenant-invites";
 import { ChangeSubscriptionDialog } from "./ChangeSubscriptionDialog";
 import { OverrideLimitsDialog } from "./OverrideLimitsDialog";
+import { RetryDomainDialog } from "./RetryDomainDialog";
 import { SuspendTenantDialog } from "./SuspendTenantDialog";
 import { TenantAuditSection } from "./TenantAuditSection";
 import { TenantBrandingSection } from "./TenantBrandingSection";
@@ -32,6 +33,7 @@ export function TenantDetailView({ orgID }: TenantDetailViewProps) {
   const [subDialogOpen, setSubDialogOpen] = useState(false);
   const [suspendDialogOpen, setSuspendDialogOpen] = useState(false);
   const [limitsDialogOpen, setLimitsDialogOpen] = useState(false);
+  const [domainDialogOpen, setDomainDialogOpen] = useState(false);
   const [toggleModuleTarget, setToggleModuleTarget] = useState<{
     key: string;
     name: string;
@@ -147,6 +149,43 @@ export function TenantDetailView({ orgID }: TenantDetailViewProps) {
                   >
                     {tenantHost(tenant.slug)}
                   </span>
+                </span>
+              )}
+              {tenant.domain && (
+                <span className="flex flex-wrap items-center gap-2">
+                  {t("domain_status_label")}:
+                  <Badge
+                    variant={
+                      tenant.domain.status === "registered"
+                        ? "default"
+                        : tenant.domain.status === "failed"
+                          ? "destructive"
+                          : "outline"
+                    }
+                    className="text-[11px]"
+                  >
+                    {tenant.domain.status === "registered"
+                      ? t("domain_status_registered")
+                      : tenant.domain.status === "failed"
+                        ? t("domain_status_failed")
+                        : t("domain_status_skipped")}
+                  </Badge>
+                  {tenant.domain.error_code && (
+                    <span className="font-mono text-[11px]" dir="ltr">
+                      {tenant.domain.error_code}
+                    </span>
+                  )}
+                  {tenant.domain.status === "failed" && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setDomainDialogOpen(true)}
+                      className="min-h-11 text-xs"
+                    >
+                      {t("domain_retry")}
+                    </Button>
+                  )}
                 </span>
               )}
               <span>
@@ -318,6 +357,12 @@ export function TenantDetailView({ orgID }: TenantDetailViewProps) {
         currentEndsAt={tenant.subscription?.ends_at}
         availablePlans={plans}
         currentModules={tenant.modules}
+      />
+
+      <RetryDomainDialog
+        open={domainDialogOpen}
+        onOpenChange={setDomainDialogOpen}
+        orgID={orgID}
       />
 
       <OverrideLimitsDialog

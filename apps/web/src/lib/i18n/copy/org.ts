@@ -155,6 +155,7 @@ export const org = {
     auditActionOrgProvisioned: "راه‌اندازی سازمان",
     auditActionStaffTenantCreate: "ساخت سازمان توسط فلک",
     auditActionStaffOwnerInvite: "دعوت مالک توسط فلک",
+    auditActionStaffTenantDomainRetry: "ثبت دوباره دامنه توسط فلک",
     auditActionAssignmentsRemoved: "حذف دسترسی‌های عضو",
     brandHint: "نام، رنگ و نشان این سازمان را در برنامه تنظیم کنید.",
     brandSettingsHint: "این تنظیمات فقط برای سازمان فعال اعمال می‌شود.",
@@ -357,6 +358,8 @@ export const org = {
     auditActionOrgProvisioned: "Organization provisioned",
     auditActionStaffTenantCreate: "Organization created by Falak",
     auditActionStaffOwnerInvite: "Owner invited by Falak",
+    auditActionStaffTenantDomainRetry:
+      "Tenant domain registered again by Falak",
     auditActionAssignmentsRemoved: "Member access removed",
     brandHint: "Set this organization's name, colors and mark in the app.",
     brandSettingsHint: "These settings apply only to the active organization.",

@@ -4558,6 +4558,32 @@ paths:
         "429": { $ref: "#/components/responses/ApiError", description: rate_limited }
         "502": { $ref: "#/components/responses/ApiError", description: upstream_unavailable or tenant_provision_incomplete (the invitation was created but its audit record was not) }
         "503": { $ref: "#/components/responses/ApiError", description: service_unavailable (organization service is not configured) }
+  /api/v1/staff/tenants/{id}/domain:
+    post:
+      operationId: staffRetryTenantDomain
+      summary: Register the tenant host again on the hosting provider
+      description: Repeating the call changes nothing when the host is already registered. Read domain.status in the answer. The call is audited with its reason.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/StaffRetryTenantDomainRequest" }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: Registration attempted. The status is registered, failed or skipped.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StaffTenantDomainResponse" }
+        "400": { $ref: "#/components/responses/ApiError", description: "Codes: reason_required, invalid_body or invalid_id" }
+        "403": { $ref: "#/components/responses/ApiError", description: The staff account is not allowed to manage organizations }
+        "404": { $ref: "#/components/responses/ApiError", description: tenant_not_found }
+        "502": { $ref: "#/components/responses/ApiError", description: tenant_provision_incomplete (the domain step ran, but its audit record was not written) }
   /api/v1/staff/tenants/{id}/subscription:
     put:
       operationId: updateStaffTenantSubscription
@@ -8363,7 +8389,7 @@ components:
       properties:
         id: { type: string, format: uuid }
         actor_subject: { type: string }
-        action: { type: string, enum: [role.created, role.updated, role.deleted, assignment.granted, assignment.updated, assignment.revoked, assignment.replaced, assignment.expired, subject.first_seen, module.enabled, module.disabled, org.provisioned, assignments.removed, subscription.changed, limits.overridden, module.requested, module.request_cancelled, module.request_resolved, staff.tenant.create, staff.owner.invite, access.requested, member.suspended, member.removed, member.offboarding_handover, structure.settings.updated, structure.site.cutoff_updated] }
+        action: { type: string, enum: [role.created, role.updated, role.deleted, assignment.granted, assignment.updated, assignment.revoked, assignment.replaced, assignment.expired, subject.first_seen, module.enabled, module.disabled, org.provisioned, assignments.removed, subscription.changed, limits.overridden, module.requested, module.request_cancelled, module.request_resolved, staff.tenant.create, staff.owner.invite, staff.tenant.domain_retry, access.requested, member.suspended, member.removed, member.offboarding_handover, structure.settings.updated, structure.site.cutoff_updated] }
         target_type: { type: string, enum: [role, assignment, subject, module, limits, subscription, org, invite, access_request, member, offboarding] }
         target_id: { type: string }
         before: { type: [object, "null"], description: State before the change; null when the change created the target. }
@@ -9048,6 +9074,31 @@ components:
           allOf:
             - $ref: "#/components/schemas/Branding"
           nullable: true
+        domain:
+          description: Live registration state of the tenant host. Only the tenant read sets it.
+          allOf:
+            - $ref: "#/components/schemas/StaffTenantDomain"
+    StaffTenantDomain:
+      type: object
+      description: Registration state of the tenant host on the hosting provider. skipped means that this environment has no hosting provider.
+      required: [status]
+      properties:
+        host: { type: string }
+        status: { type: string, enum: [registered, failed, skipped] }
+        error_code:
+          type: string
+          enum: [invalid_host, vercel_request_failed, vercel_conflict, not_registered]
+          description: Set only when status is failed.
+    StaffRetryTenantDomainRequest:
+      type: object
+      required: [reason]
+      properties:
+        reason: { type: string, minLength: 3 }
+    StaffTenantDomainResponse:
+      type: object
+      required: [domain]
+      properties:
+        domain: { $ref: "#/components/schemas/StaffTenantDomain" }
     StaffCreateTenantRequest:
       type: object
       required: [name, idempotency_key, reason]
@@ -9078,10 +9129,14 @@ components:
         expires_at: { type: string, format: date-time }
     StaffCreateTenantResponse:
       type: object
-      required: [tenant, owner_invite]
+      required: [tenant, owner_invite, domain]
       properties:
         tenant: { $ref: "#/components/schemas/StaffTenantDetail" }
         owner_invite: { $ref: "#/components/schemas/StaffOwnerInvite" }
+        domain:
+          description: The tenant host registration. A failed registration does not fail the creation. Retry it with the domain route.
+          allOf:
+            - $ref: "#/components/schemas/StaffTenantDomain"
         invite_url: { type: string, description: "Invitation link (template with the slug, then /invite#token); set only with TENANT_URL_TEMPLATE" }
         invite_token: { type: string, description: "Invitation token; set only without TENANT_URL_TEMPLATE. A bearer secret, returned once." }
     StaffOwnerInviteResponse:
@@ -9313,7 +9368,7 @@ components:
         id: { type: string, format: uuid }
         org_id: { type: string, format: uuid }
         actor_subject: { type: string }
-        action: { type: string, enum: [role.created, role.updated, role.deleted, assignment.granted, assignment.revoked, assignment.replaced, subject.first_seen, module.enabled, module.disabled, org.provisioned, assignments.removed, subscription.changed, limits.overridden, module.requested, module.request_cancelled, module.request_resolved, staff.tenant.create, staff.owner.invite, plan.created, plan.updated, plan.retired] }
+        action: { type: string, enum: [role.created, role.updated, role.deleted, assignment.granted, assignment.revoked, assignment.replaced, subject.first_seen, module.enabled, module.disabled, org.provisioned, assignments.removed, subscription.changed, limits.overridden, module.requested, module.request_cancelled, module.request_resolved, staff.tenant.create, staff.owner.invite, staff.tenant.domain_retry, plan.created, plan.updated, plan.retired] }
         target_type: { type: string, enum: [role, assignment, subject, module, limits, subscription, org, invite, plan] }
         target_id: { type: string }
         before: { type: [object, "null"], additionalProperties: true }

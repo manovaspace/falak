@@ -307,6 +307,10 @@ describe("audit actions", () => {
       auditActionLabelKey("staff.owner.invite"),
       "auditActionStaffOwnerInvite",
     );
+    assert.equal(
+      auditActionLabelKey("staff.tenant.domain_retry"),
+      "auditActionStaffTenantDomainRetry",
+    );
     assert.equal(auditActionLabelKey("future.action"), null);
   });
 });
