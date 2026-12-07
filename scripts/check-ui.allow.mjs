@@ -400,9 +400,9 @@ export const KIT_LOOK_OVERRIDE = {
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
   "components/Sheet.tsx": {
-    count: 17,
+    count: 4,
     reason:
-      "pre-ADR-078 look classes on kit components (h-[min(100dvh,52rem)], p-0, max-md:h-dvh, max-h-[85dvh], …)",
+      "bottom/full SheetContent height caps (h-[min(100dvh,52rem)], max-md:h-dvh, max-h-[85dvh]; kit SheetContent has no height-cap/full prop)",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
   "shell/SubscriptionNotice.tsx": {
