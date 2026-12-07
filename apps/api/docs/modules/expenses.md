@@ -390,7 +390,7 @@ linked to their deduplicated holder parties (`holder_party_id`):
   `opening`, and `adjustment` entries with non-voided `expenses.payments`
   (`out` -> `active_payment`, `in` -> `in`, excluding NULL-account payments).
   `GET /api/v1/money-accounts` (1 batched query, supporting `?not_reconciled_days=N` evaluated against `Asia/Tehran` calendar days, `?is_tip_box=true|false`, and `?sort=oldest_reconciled`) and
-  `GET /api/v1/money-accounts/:id` expose `balance_minor_units`. `CountMoneyAccounts` / `CountStaleMoneyAccounts` share the same filter with the 7-day threshold (`DefaultStaleReconciledDays`).
+  `GET /api/v1/money-accounts/:id` expose `balance_minor_units`. `CountMoneyAccounts` / `CountStaleMoneyAccounts` share the same filter with the 7-day threshold (`DefaultStaleReconciledDays`). Balances and reconciliation figures are not masked for readers without `people.payroll.read`, so such a reader can infer a payroll payment by comparing balances over time; this is accepted by default (#642, option A; see `docs/product/permissions-visibility.md`).
 
 ## Money account reconciliation (`00075_reconciliations.sql`, `#531`, `#568`)
 
