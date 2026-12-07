@@ -14769,7 +14769,10 @@
               "module.request_cancelled",
               "module.request_resolved",
               "staff.tenant.create",
-              "staff.owner.invite"
+              "staff.owner.invite",
+              "plan.created",
+              "plan.updated",
+              "plan.retired"
             ],
             "type": "string"
           },
@@ -14817,7 +14820,8 @@
               "limits",
               "subscription",
               "org",
-              "invite"
+              "invite",
+              "plan"
             ],
             "type": "string"
           }
@@ -14833,6 +14837,46 @@
           "after",
           "reason",
           "created_at"
+        ],
+        "type": "object"
+      },
+      "StaffCreatePlanRequest": {
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "limits": {
+            "$ref": "#/components/schemas/StaffLimits"
+          },
+          "modules": {
+            "items": {
+              "enum": [
+                "inventory",
+                "finance",
+                "people"
+              ],
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "name_en": {
+            "type": "string"
+          },
+          "name_fa": {
+            "type": "string"
+          },
+          "reason": {
+            "minLength": 3,
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "name_fa",
+          "name_en",
+          "modules",
+          "limits",
+          "reason"
         ],
         "type": "object"
       },
@@ -15311,6 +15355,18 @@
         ],
         "type": "object"
       },
+      "StaffRetirePlanRequest": {
+        "properties": {
+          "reason": {
+            "minLength": 3,
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason"
+        ],
+        "type": "object"
+      },
       "StaffSubscription": {
         "properties": {
           "changed_by": {
@@ -15606,6 +15662,39 @@
         ],
         "type": "object"
       },
+      "StaffTenantUsageResponse": {
+        "properties": {
+          "current": {
+            "$ref": "#/components/schemas/StaffUsageProjection"
+          },
+          "from": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "org_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "series": {
+            "items": {
+              "$ref": "#/components/schemas/StaffUsagePoint"
+            },
+            "type": "array"
+          },
+          "to": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "org_id",
+          "from",
+          "to",
+          "current",
+          "series"
+        ],
+        "type": "object"
+      },
       "StaffToggleModuleRequest": {
         "properties": {
           "enabled": {
@@ -15657,6 +15746,48 @@
           }
         },
         "required": [
+          "limits",
+          "reason"
+        ],
+        "type": "object"
+      },
+      "StaffUpdatePlanRequest": {
+        "properties": {
+          "active": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "limits": {
+            "$ref": "#/components/schemas/StaffLimits"
+          },
+          "modules": {
+            "items": {
+              "enum": [
+                "inventory",
+                "finance",
+                "people"
+              ],
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "name_en": {
+            "type": "string"
+          },
+          "name_fa": {
+            "type": "string"
+          },
+          "reason": {
+            "minLength": 3,
+            "type": "string"
+          }
+        },
+        "required": [
+          "name_fa",
+          "name_en",
+          "modules",
           "limits",
           "reason"
         ],
@@ -15717,6 +15848,75 @@
           "seats",
           "active_items",
           "expenses_per_month",
+          "storage_bytes",
+          "updated_at"
+        ],
+        "type": "object"
+      },
+      "StaffUsagePoint": {
+        "properties": {
+          "active_items": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "date": {
+            "format": "date",
+            "type": "string"
+          },
+          "expenses": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "seats": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "storage_bytes": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "date",
+          "seats",
+          "active_items",
+          "expenses",
+          "storage_bytes"
+        ],
+        "type": "object"
+      },
+      "StaffUsageProjection": {
+        "properties": {
+          "active_items": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "expenses": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "org_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "seats": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "storage_bytes": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "org_id",
+          "seats",
+          "active_items",
+          "expenses",
           "storage_bytes",
           "updated_at"
         ],
@@ -32169,6 +32369,145 @@
           }
         },
         "summary": "List all plans from the catalog"
+      },
+      "post": {
+        "operationId": "createStaffPlan",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StaffCreatePlanRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffPlan"
+                }
+              }
+            },
+            "description": "Created plan"
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Reason required or invalid plan payload"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Plan already exists"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Create a new catalog plan"
+      }
+    },
+    "/api/v1/staff/plans/{key}": {
+      "put": {
+        "operationId": "updateStaffPlan",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StaffUpdatePlanRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffPlan"
+                }
+              }
+            },
+            "description": "Updated plan"
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Reason required or invalid plan payload"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Plan not found"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Edit an existing catalog plan"
+      }
+    },
+    "/api/v1/staff/plans/{key}/retire": {
+      "post": {
+        "operationId": "retireStaffPlan",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StaffRetirePlanRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffPlan"
+                }
+              }
+            },
+            "description": "Retired plan"
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Reason required or invalid plan key"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Plan not found"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Plan is already retired"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Retire a catalog plan while keeping existing subscriptions active"
       }
     },
     "/api/v1/staff/rate-quotes": {
@@ -32802,6 +33141,66 @@
           }
         },
         "summary": "Update tenant subscription plan or status"
+      }
+    },
+    "/api/v1/staff/tenants/{id}/usage": {
+      "get": {
+        "operationId": "getStaffTenantUsage",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Inclusive start date (YYYY-MM-DD) or RFC 3339 timestamp; defaults to 30 days before `to`",
+            "in": "query",
+            "name": "from",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Exclusive end timestamp (RFC 3339) or inclusive end date (YYYY-MM-DD); defaults to end of today UTC",
+            "in": "query",
+            "name": "to",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffTenantUsageResponse"
+                }
+              }
+            },
+            "description": "Tenant usage projection and daily meter series"
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Invalid tenant ID or date range"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Tenant not found"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Metering store is not configured"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Get current usage projection and daily meter deltas over time for a tenant"
       }
     },
     "/api/v1/staff/users": {

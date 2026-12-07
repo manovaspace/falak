@@ -78,6 +78,69 @@ func (s *PostgresStore) GetProjection(ctx context.Context, orgID uuid.UUID) (Usa
 	return proj, nil
 }
 
+// GetUsageHistory returns daily meter deltas for orgID in [from, to), ordered by date ascending.
+func (s *PostgresStore) GetUsageHistory(ctx context.Context, orgID uuid.UUID, from, to time.Time) ([]UsageHistoryPoint, error) {
+	if orgID == uuid.Nil {
+		return nil, ErrInvalidOrg
+	}
+	ctx = tenancy.WithOrg(ctx, orgID)
+
+	rows, err := s.db.QueryContext(ctx,
+		`SELECT to_char(date_trunc('day', processed_at AT TIME ZONE 'UTC'), 'YYYY-MM-DD') AS day,
+		        meter,
+		        COALESCE(SUM(delta), 0)::bigint AS total_delta
+		 FROM metering.processed_events
+		 WHERE org_id = $1
+		   AND processed_at >= $2
+		   AND processed_at < $3
+		 GROUP BY day, meter
+		 ORDER BY day ASC`,
+		orgID, from.UTC(), to.UTC(),
+	)
+	if err != nil {
+		return nil, fmt.Errorf("metering: get usage history: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+
+	byDay := make(map[string]*UsageHistoryPoint)
+	var days []string
+	for rows.Next() {
+		var (
+			day   string
+			meter string
+			delta int64
+		)
+		if err := rows.Scan(&day, &meter, &delta); err != nil {
+			return nil, fmt.Errorf("metering: scan usage history: %w", err)
+		}
+		pt, ok := byDay[day]
+		if !ok {
+			pt = &UsageHistoryPoint{Date: day}
+			byDay[day] = pt
+			days = append(days, day)
+		}
+		switch meter {
+		case MeterSeats:
+			pt.Seats = delta
+		case MeterActiveItems:
+			pt.ActiveItems = delta
+		case MeterExpenses:
+			pt.Expenses = delta
+		case MeterStorageBytes:
+			pt.StorageBytes = delta
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("metering: read usage history rows: %w", err)
+	}
+
+	points := make([]UsageHistoryPoint, 0, len(days))
+	for _, day := range days {
+		points = append(points, *byDay[day])
+	}
+	return points, nil
+}
+
 // ApplyEvent processes a meter event idempotently using metering.processed_events.
 // If the event has already been processed, it returns nil without updating the projection.
 func (s *PostgresStore) ApplyEvent(ctx context.Context, env messagebus.Envelope) error {

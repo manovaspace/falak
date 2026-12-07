@@ -2618,12 +2618,59 @@ export type StaffPlan = {
     active: boolean;
 };
 
+export type StaffCreatePlanRequest = {
+    key: string;
+    name_fa: string;
+    name_en: string;
+    modules: Array<'inventory' | 'finance' | 'people'>;
+    limits: StaffLimits;
+    reason: string;
+};
+
+export type StaffUpdatePlanRequest = {
+    name_fa: string;
+    name_en: string;
+    modules: Array<'inventory' | 'finance' | 'people'>;
+    limits: StaffLimits;
+    active?: boolean | null;
+    reason: string;
+};
+
+export type StaffRetirePlanRequest = {
+    reason: string;
+};
+
+export type StaffUsageProjection = {
+    org_id: string;
+    seats: number;
+    active_items: number;
+    expenses: number;
+    storage_bytes: number;
+    updated_at: string;
+};
+
+export type StaffUsagePoint = {
+    date: string;
+    seats: number;
+    active_items: number;
+    expenses: number;
+    storage_bytes: number;
+};
+
+export type StaffTenantUsageResponse = {
+    org_id: string;
+    from: string;
+    to: string;
+    current: StaffUsageProjection;
+    series: Array<StaffUsagePoint>;
+};
+
 export type StaffAuditItem = {
     id: string;
     org_id: string;
     actor_subject: string;
-    action: 'role.created' | 'role.updated' | 'role.deleted' | 'assignment.granted' | 'assignment.revoked' | 'assignment.replaced' | 'subject.first_seen' | 'module.enabled' | 'module.disabled' | 'org.provisioned' | 'assignments.removed' | 'subscription.changed' | 'limits.overridden' | 'module.requested' | 'module.request_cancelled' | 'module.request_resolved' | 'staff.tenant.create' | 'staff.owner.invite';
-    target_type: 'role' | 'assignment' | 'subject' | 'module' | 'limits' | 'subscription' | 'org' | 'invite';
+    action: 'role.created' | 'role.updated' | 'role.deleted' | 'assignment.granted' | 'assignment.revoked' | 'assignment.replaced' | 'subject.first_seen' | 'module.enabled' | 'module.disabled' | 'org.provisioned' | 'assignments.removed' | 'subscription.changed' | 'limits.overridden' | 'module.requested' | 'module.request_cancelled' | 'module.request_resolved' | 'staff.tenant.create' | 'staff.owner.invite' | 'plan.created' | 'plan.updated' | 'plan.retired';
+    target_type: 'role' | 'assignment' | 'subject' | 'module' | 'limits' | 'subscription' | 'org' | 'invite' | 'plan';
     target_id: string;
     before: {
         [key: string]: unknown;
@@ -13866,6 +13913,54 @@ export type ToggleStaffTenantModuleResponses = {
 
 export type ToggleStaffTenantModuleResponse = ToggleStaffTenantModuleResponses[keyof ToggleStaffTenantModuleResponses];
 
+export type GetStaffTenantUsageData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: {
+        /**
+         * Inclusive start date (YYYY-MM-DD) or RFC 3339 timestamp; defaults to 30 days before `to`
+         */
+        from?: string;
+        /**
+         * Exclusive end timestamp (RFC 3339) or inclusive end date (YYYY-MM-DD); defaults to end of today UTC
+         */
+        to?: string;
+    };
+    url: '/api/v1/staff/tenants/{id}/usage';
+};
+
+export type GetStaffTenantUsageErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    503: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type GetStaffTenantUsageError = GetStaffTenantUsageErrors[keyof GetStaffTenantUsageErrors];
+
+export type GetStaffTenantUsageResponses = {
+    /**
+     * Tenant usage projection and daily meter series
+     */
+    200: StaffTenantUsageResponse;
+};
+
+export type GetStaffTenantUsageResponse = GetStaffTenantUsageResponses[keyof GetStaffTenantUsageResponses];
+
 export type ListStaffUsersData = {
     body?: never;
     path?: never;
@@ -14177,6 +14272,113 @@ export type ListStaffPlansResponses = {
 };
 
 export type ListStaffPlansResponse = ListStaffPlansResponses[keyof ListStaffPlansResponses];
+
+export type CreateStaffPlanData = {
+    body: StaffCreatePlanRequest;
+    path?: never;
+    query?: never;
+    url: '/api/v1/staff/plans';
+};
+
+export type CreateStaffPlanErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    409: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type CreateStaffPlanError = CreateStaffPlanErrors[keyof CreateStaffPlanErrors];
+
+export type CreateStaffPlanResponses = {
+    /**
+     * Created plan
+     */
+    201: StaffPlan;
+};
+
+export type CreateStaffPlanResponse = CreateStaffPlanResponses[keyof CreateStaffPlanResponses];
+
+export type UpdateStaffPlanData = {
+    body: StaffUpdatePlanRequest;
+    path: {
+        key: string;
+    };
+    query?: never;
+    url: '/api/v1/staff/plans/{key}';
+};
+
+export type UpdateStaffPlanErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type UpdateStaffPlanError = UpdateStaffPlanErrors[keyof UpdateStaffPlanErrors];
+
+export type UpdateStaffPlanResponses = {
+    /**
+     * Updated plan
+     */
+    200: StaffPlan;
+};
+
+export type UpdateStaffPlanResponse = UpdateStaffPlanResponses[keyof UpdateStaffPlanResponses];
+
+export type RetireStaffPlanData = {
+    body: StaffRetirePlanRequest;
+    path: {
+        key: string;
+    };
+    query?: never;
+    url: '/api/v1/staff/plans/{key}/retire';
+};
+
+export type RetireStaffPlanErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    409: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type RetireStaffPlanError = RetireStaffPlanErrors[keyof RetireStaffPlanErrors];
+
+export type RetireStaffPlanResponses = {
+    /**
+     * Retired plan
+     */
+    200: StaffPlan;
+};
+
+export type RetireStaffPlanResponse = RetireStaffPlanResponses[keyof RetireStaffPlanResponses];
 
 export type ListStaffAuditData = {
     body?: never;

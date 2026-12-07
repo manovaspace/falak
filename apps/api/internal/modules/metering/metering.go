@@ -87,9 +87,19 @@ type UsageProjection struct {
 	UpdatedAt    time.Time `json:"updated_at"`
 }
 
+// UsageHistoryPoint is one daily bucket of meter deltas for an organization.
+type UsageHistoryPoint struct {
+	Date         string `json:"date"`
+	Seats        int64  `json:"seats"`
+	ActiveItems  int64  `json:"active_items"`
+	Expenses     int64  `json:"expenses"`
+	StorageBytes int64  `json:"storage_bytes"`
+}
+
 // Store defines the interface for metering projection queries and event processing.
 type Store interface {
 	GetProjection(ctx context.Context, orgID uuid.UUID) (UsageProjection, error)
+	GetUsageHistory(ctx context.Context, orgID uuid.UUID, from, to time.Time) ([]UsageHistoryPoint, error)
 	ApplyEvent(ctx context.Context, env messagebus.Envelope) error
 	RecordUsageTx(ctx context.Context, tx *sql.Tx, orgID uuid.UUID, meter string, delta int64, eventID, subject string, payload any) error
 }

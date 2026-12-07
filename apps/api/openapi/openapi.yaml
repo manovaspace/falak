@@ -4632,6 +4632,33 @@ paths:
         "400": { $ref: "#/components/responses/ApiError", description: Reason required }
         "404": { $ref: "#/components/responses/ApiError", description: Tenant or module not found }
         "409": { $ref: "#/components/responses/ApiError", description: Module not in plan }
+  /api/v1/staff/tenants/{id}/usage:
+    get:
+      operationId: getStaffTenantUsage
+      summary: Get current usage projection and daily meter deltas over time for a tenant
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - name: from
+          in: query
+          description: Inclusive start date (YYYY-MM-DD) or RFC 3339 timestamp; defaults to 30 days before `to`
+          schema: { type: string }
+        - name: to
+          in: query
+          description: Exclusive end timestamp (RFC 3339) or inclusive end date (YYYY-MM-DD); defaults to end of today UTC
+          schema: { type: string }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: Tenant usage projection and daily meter series
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StaffTenantUsageResponse" }
+        "400": { $ref: "#/components/responses/ApiError", description: Invalid tenant ID or date range }
+        "404": { $ref: "#/components/responses/ApiError", description: Tenant not found }
+        "503": { $ref: "#/components/responses/ApiError", description: Metering store is not configured }
   /api/v1/staff/users:
     get:
       operationId: listStaffUsers
@@ -4830,6 +4857,70 @@ paths:
                   items:
                     type: array
                     items: { $ref: "#/components/schemas/StaffPlan" }
+    post:
+      operationId: createStaffPlan
+      summary: Create a new catalog plan
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/StaffCreatePlanRequest" }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "201":
+          description: Created plan
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StaffPlan" }
+        "400": { $ref: "#/components/responses/ApiError", description: Reason required or invalid plan payload }
+        "409": { $ref: "#/components/responses/ApiError", description: Plan already exists }
+  /api/v1/staff/plans/{key}:
+    put:
+      operationId: updateStaffPlan
+      summary: Edit an existing catalog plan
+      parameters:
+        - name: key
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/StaffUpdatePlanRequest" }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: Updated plan
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StaffPlan" }
+        "400": { $ref: "#/components/responses/ApiError", description: Reason required or invalid plan payload }
+        "404": { $ref: "#/components/responses/ApiError", description: Plan not found }
+  /api/v1/staff/plans/{key}/retire:
+    post:
+      operationId: retireStaffPlan
+      summary: Retire a catalog plan while keeping existing subscriptions active
+      parameters:
+        - name: key
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/StaffRetirePlanRequest" }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: Retired plan
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StaffPlan" }
+        "400": { $ref: "#/components/responses/ApiError", description: Reason required or invalid plan key }
+        "404": { $ref: "#/components/responses/ApiError", description: Plan not found }
+        "409": { $ref: "#/components/responses/ApiError", description: Plan is already retired }
   /api/v1/staff/audit:
     get:
       operationId: listStaffAudit
@@ -9144,6 +9235,61 @@ components:
         modules: { type: array, items: { type: string, enum: [inventory, finance, people] } }
         limits: { $ref: "#/components/schemas/StaffLimits" }
         active: { type: boolean, description: "An inactive plan cannot be given to a new tenant" }
+    StaffCreatePlanRequest:
+      type: object
+      required: [key, name_fa, name_en, modules, limits, reason]
+      properties:
+        key: { type: string }
+        name_fa: { type: string }
+        name_en: { type: string }
+        modules: { type: array, items: { type: string, enum: [inventory, finance, people] } }
+        limits: { $ref: "#/components/schemas/StaffLimits" }
+        reason: { type: string, minLength: 3 }
+    StaffUpdatePlanRequest:
+      type: object
+      required: [name_fa, name_en, modules, limits, reason]
+      properties:
+        name_fa: { type: string }
+        name_en: { type: string }
+        modules: { type: array, items: { type: string, enum: [inventory, finance, people] } }
+        limits: { $ref: "#/components/schemas/StaffLimits" }
+        active: { type: [boolean, "null"] }
+        reason: { type: string, minLength: 3 }
+    StaffRetirePlanRequest:
+      type: object
+      required: [reason]
+      properties:
+        reason: { type: string, minLength: 3 }
+    StaffUsageProjection:
+      type: object
+      required: [org_id, seats, active_items, expenses, storage_bytes, updated_at]
+      properties:
+        org_id: { type: string, format: uuid }
+        seats: { type: integer, format: int64 }
+        active_items: { type: integer, format: int64 }
+        expenses: { type: integer, format: int64 }
+        storage_bytes: { type: integer, format: int64 }
+        updated_at: { type: string, format: date-time }
+    StaffUsagePoint:
+      type: object
+      required: [date, seats, active_items, expenses, storage_bytes]
+      properties:
+        date: { type: string, format: date }
+        seats: { type: integer, format: int64 }
+        active_items: { type: integer, format: int64 }
+        expenses: { type: integer, format: int64 }
+        storage_bytes: { type: integer, format: int64 }
+    StaffTenantUsageResponse:
+      type: object
+      required: [org_id, from, to, current, series]
+      properties:
+        org_id: { type: string, format: uuid }
+        from: { type: string, format: date-time }
+        to: { type: string, format: date-time }
+        current: { $ref: "#/components/schemas/StaffUsageProjection" }
+        series:
+          type: array
+          items: { $ref: "#/components/schemas/StaffUsagePoint" }
     StaffAuditItem:
       type: object
       required: [id, org_id, actor_subject, action, target_type, target_id, before, after, reason, created_at]
@@ -9151,8 +9297,8 @@ components:
         id: { type: string, format: uuid }
         org_id: { type: string, format: uuid }
         actor_subject: { type: string }
-        action: { type: string, enum: [role.created, role.updated, role.deleted, assignment.granted, assignment.revoked, assignment.replaced, subject.first_seen, module.enabled, module.disabled, org.provisioned, assignments.removed, subscription.changed, limits.overridden, module.requested, module.request_cancelled, module.request_resolved, staff.tenant.create, staff.owner.invite] }
-        target_type: { type: string, enum: [role, assignment, subject, module, limits, subscription, org, invite] }
+        action: { type: string, enum: [role.created, role.updated, role.deleted, assignment.granted, assignment.revoked, assignment.replaced, subject.first_seen, module.enabled, module.disabled, org.provisioned, assignments.removed, subscription.changed, limits.overridden, module.requested, module.request_cancelled, module.request_resolved, staff.tenant.create, staff.owner.invite, plan.created, plan.updated, plan.retired] }
+        target_type: { type: string, enum: [role, assignment, subject, module, limits, subscription, org, invite, plan] }
         target_id: { type: string }
         before: { type: [object, "null"], additionalProperties: true }
         after: { type: [object, "null"], additionalProperties: true }

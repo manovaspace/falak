@@ -14,8 +14,10 @@ import (
 	"github.com/google/uuid"
 	"github.com/manovaspace/falak/apps/api/internal/middleware"
 	"github.com/manovaspace/falak/apps/api/internal/modules/entitlements"
+	"github.com/manovaspace/falak/apps/api/internal/modules/metering"
 	"github.com/manovaspace/falak/apps/api/internal/modules/provisioning"
 	"github.com/manovaspace/falak/apps/api/internal/platform/apierr"
+	"github.com/manovaspace/falak/apps/api/internal/platform/iamaudit"
 	"github.com/manovaspace/falak/apps/api/internal/platform/planlimits"
 	"github.com/manovaspace/falak/apps/api/internal/platform/rates"
 )
@@ -23,6 +25,12 @@ import (
 // RateQuoteWriter inserts staff-authored manual rate quotes into the platform rates store.
 type RateQuoteWriter interface {
 	InsertManualQuote(ctx context.Context, in rates.ManualQuoteInput) (rates.RateQuote, error)
+}
+
+// UsageReader reads current usage projections and daily meter history for an organization.
+type UsageReader interface {
+	GetProjection(ctx context.Context, orgID uuid.UUID) (metering.UsageProjection, error)
+	GetUsageHistory(ctx context.Context, orgID uuid.UUID, from, to time.Time) ([]metering.UsageHistoryPoint, error)
 }
 
 // Store aggregates the store operations the staff handler needs.
@@ -37,6 +45,8 @@ type Store interface {
 	SetSubscription(ctx context.Context, orgID uuid.UUID, planKey, status, actor, reason string) (entitlements.Subscription, error)
 	ListPlans(ctx context.Context) ([]entitlements.Plan, error)
 	GetPlan(ctx context.Context, key string) (entitlements.Plan, error)
+	UpsertPlan(ctx context.Context, plan entitlements.Plan) (entitlements.Plan, error)
+	RecordStaffAudit(ctx context.Context, orgID uuid.UUID, entry iamaudit.Entry) error
 	EffectiveLimits(ctx context.Context, orgID uuid.UUID) (entitlements.Limits, error)
 	GetLimitOverrides(ctx context.Context, orgID uuid.UUID) (entitlements.LimitOverrides, bool, error)
 	SetLimitOverrides(ctx context.Context, orgID uuid.UUID, limits entitlements.Limits, actor, reason string) (entitlements.LimitOverrides, error)
@@ -66,6 +76,8 @@ type Handler struct {
 	TenantURLTemplate string
 	// Rates records staff-authored manual reference rate quotes.
 	Rates RateQuoteWriter
+	// Usage reads per-org usage projections and daily meter history.
+	Usage UsageReader
 }
 
 // RegisterRoutes mounts staff API endpoints onto the router.
@@ -78,6 +90,7 @@ func (h Handler) RegisterRoutes(router fiber.Router) {
 	router.Put("/tenants/:id/subscription", h.updateSubscription)
 	router.Put("/tenants/:id/limits", h.updateLimits)
 	router.Post("/tenants/:id/modules/:key/toggle", h.toggleModule)
+	router.Get("/tenants/:id/usage", h.getTenantUsage)
 	router.Get("/users", h.listUsers)
 	router.Get("/users/:id", h.getUser)
 	router.Post("/users/:id/disable", h.disableUser)
@@ -86,6 +99,9 @@ func (h Handler) RegisterRoutes(router fiber.Router) {
 	router.Get("/requests", h.listRequests)
 	router.Post("/requests/:id/resolve", h.resolveRequest)
 	router.Get("/plans", h.listPlans)
+	router.Post("/plans", h.createPlan)
+	router.Put("/plans/:key", h.updatePlan)
+	router.Post("/plans/:key/retire", h.retirePlan)
 	router.Get("/audit", h.listAudit)
 	router.Post("/rate-quotes", h.createManualRateQuote)
 }
@@ -562,6 +578,251 @@ func (h Handler) listPlans(c fiber.Ctx) error {
 		items = append(items, planDTO(plan))
 	}
 	return c.JSON(fiber.Map{"items": items})
+}
+
+func (h Handler) createPlan(c fiber.Ctx) error {
+	actor, _ := StaffSubjectFrom(c.Context())
+	var req CreatePlanRequest
+	if err := c.Bind().Body(&req); err != nil {
+		return middleware.RespondError(c, fiber.StatusBadRequest, apierr.InvalidBody, "malformed request payload")
+	}
+	reason, err := entitlements.ValidateReason(req.Reason)
+	if err != nil {
+		return middleware.RespondError(c, fiber.StatusBadRequest, apierr.ReasonRequired, "reason of at least 3 characters is required")
+	}
+	key, err := entitlements.ParsePlanKey(req.Key)
+	if err != nil {
+		return middleware.RespondError(c, fiber.StatusBadRequest, apierr.InvalidRequest, err.Error())
+	}
+
+	if _, err := h.Store.GetPlan(c.Context(), key); err == nil {
+		return middleware.RespondError(c, fiber.StatusConflict, apierr.Conflict, "plan already exists")
+	} else if !errors.Is(err, entitlements.ErrPlanNotFound) {
+		return middleware.RespondError(c, fiber.StatusInternalServerError, apierr.InternalError, "unable to check existing plan")
+	}
+
+	modules := make([]entitlements.Module, 0, len(req.Modules))
+	for _, m := range req.Modules {
+		modules = append(modules, entitlements.Module(m))
+	}
+	plan := entitlements.Plan{
+		Key:     key,
+		NameFa:  strings.TrimSpace(req.NameFa),
+		NameEn:  strings.TrimSpace(req.NameEn),
+		Modules: modules,
+		Limits:  req.Limits.ToDomainLimits(),
+		Active:  true,
+	}
+	if err := entitlements.ValidatePlan(plan); err != nil {
+		return middleware.RespondError(c, fiber.StatusBadRequest, apierr.InvalidRequest, err.Error())
+	}
+	created, err := h.Store.UpsertPlan(c.Context(), plan)
+	if err != nil {
+		if errors.Is(err, entitlements.ErrInvalidPlan) || errors.Is(err, entitlements.ErrUnknownModule) {
+			return middleware.RespondError(c, fiber.StatusBadRequest, apierr.InvalidRequest, err.Error())
+		}
+		return middleware.RespondError(c, fiber.StatusInternalServerError, apierr.InternalError, "unable to create plan")
+	}
+	dto := planDTO(created)
+	if err := h.Store.RecordStaffAudit(c.Context(), uuid.Nil, iamaudit.Entry{
+		ActorSubject: actor,
+		Action:       iamaudit.ActionPlanCreated,
+		TargetType:   "plan",
+		TargetID:     created.Key,
+		After:        dto,
+		Reason:       reason,
+	}); err != nil {
+		return middleware.RespondError(c, fiber.StatusInternalServerError, apierr.InternalError, "unable to record plan audit")
+	}
+	return c.Status(fiber.StatusCreated).JSON(dto)
+}
+
+func (h Handler) updatePlan(c fiber.Ctx) error {
+	actor, _ := StaffSubjectFrom(c.Context())
+	key, err := entitlements.ParsePlanKey(c.Params("key"))
+	if err != nil {
+		return middleware.RespondError(c, fiber.StatusBadRequest, apierr.InvalidRequest, err.Error())
+	}
+	var req UpdatePlanRequest
+	if err := c.Bind().Body(&req); err != nil {
+		return middleware.RespondError(c, fiber.StatusBadRequest, apierr.InvalidBody, "malformed request payload")
+	}
+	reason, err := entitlements.ValidateReason(req.Reason)
+	if err != nil {
+		return middleware.RespondError(c, fiber.StatusBadRequest, apierr.ReasonRequired, "reason of at least 3 characters is required")
+	}
+
+	existing, err := h.Store.GetPlan(c.Context(), key)
+	if err != nil {
+		if errors.Is(err, entitlements.ErrPlanNotFound) {
+			return middleware.RespondError(c, fiber.StatusNotFound, apierr.PlanNotFound, "plan not found")
+		}
+		return middleware.RespondError(c, fiber.StatusInternalServerError, apierr.InternalError, "unable to load plan")
+	}
+
+	modules := make([]entitlements.Module, 0, len(req.Modules))
+	for _, m := range req.Modules {
+		modules = append(modules, entitlements.Module(m))
+	}
+	active := existing.Active
+	if req.Active != nil {
+		active = *req.Active
+	}
+	plan := entitlements.Plan{
+		Key:     existing.Key,
+		NameFa:  strings.TrimSpace(req.NameFa),
+		NameEn:  strings.TrimSpace(req.NameEn),
+		Modules: modules,
+		Limits:  req.Limits.ToDomainLimits(),
+		Active:  active,
+	}
+	if err := entitlements.ValidatePlan(plan); err != nil {
+		return middleware.RespondError(c, fiber.StatusBadRequest, apierr.InvalidRequest, err.Error())
+	}
+	updated, err := h.Store.UpsertPlan(c.Context(), plan)
+	if err != nil {
+		if errors.Is(err, entitlements.ErrInvalidPlan) || errors.Is(err, entitlements.ErrUnknownModule) {
+			return middleware.RespondError(c, fiber.StatusBadRequest, apierr.InvalidRequest, err.Error())
+		}
+		return middleware.RespondError(c, fiber.StatusInternalServerError, apierr.InternalError, "unable to update plan")
+	}
+	beforeDTO := planDTO(existing)
+	afterDTO := planDTO(updated)
+	if err := h.Store.RecordStaffAudit(c.Context(), uuid.Nil, iamaudit.Entry{
+		ActorSubject: actor,
+		Action:       iamaudit.ActionPlanUpdated,
+		TargetType:   "plan",
+		TargetID:     updated.Key,
+		Before:       beforeDTO,
+		After:        afterDTO,
+		Reason:       reason,
+	}); err != nil {
+		return middleware.RespondError(c, fiber.StatusInternalServerError, apierr.InternalError, "unable to record plan audit")
+	}
+	return c.JSON(afterDTO)
+}
+
+func (h Handler) retirePlan(c fiber.Ctx) error {
+	actor, _ := StaffSubjectFrom(c.Context())
+	key, err := entitlements.ParsePlanKey(c.Params("key"))
+	if err != nil {
+		return middleware.RespondError(c, fiber.StatusBadRequest, apierr.InvalidRequest, err.Error())
+	}
+	var req RetirePlanRequest
+	if err := c.Bind().Body(&req); err != nil {
+		return middleware.RespondError(c, fiber.StatusBadRequest, apierr.InvalidBody, "malformed request payload")
+	}
+	reason, err := entitlements.ValidateReason(req.Reason)
+	if err != nil {
+		return middleware.RespondError(c, fiber.StatusBadRequest, apierr.ReasonRequired, "reason of at least 3 characters is required")
+	}
+
+	existing, err := h.Store.GetPlan(c.Context(), key)
+	if err != nil {
+		if errors.Is(err, entitlements.ErrPlanNotFound) {
+			return middleware.RespondError(c, fiber.StatusNotFound, apierr.PlanNotFound, "plan not found")
+		}
+		return middleware.RespondError(c, fiber.StatusInternalServerError, apierr.InternalError, "unable to load plan")
+	}
+	if !existing.Active {
+		return middleware.RespondError(c, fiber.StatusConflict, apierr.Conflict, "plan is already retired")
+	}
+
+	retired := existing
+	retired.Active = false
+	updated, err := h.Store.UpsertPlan(c.Context(), retired)
+	if err != nil {
+		return middleware.RespondError(c, fiber.StatusInternalServerError, apierr.InternalError, "unable to retire plan")
+	}
+	beforeDTO := planDTO(existing)
+	afterDTO := planDTO(updated)
+	if err := h.Store.RecordStaffAudit(c.Context(), uuid.Nil, iamaudit.Entry{
+		ActorSubject: actor,
+		Action:       iamaudit.ActionPlanRetired,
+		TargetType:   "plan",
+		TargetID:     updated.Key,
+		Before:       beforeDTO,
+		After:        afterDTO,
+		Reason:       reason,
+	}); err != nil {
+		return middleware.RespondError(c, fiber.StatusInternalServerError, apierr.InternalError, "unable to record plan audit")
+	}
+	return c.JSON(afterDTO)
+}
+
+func (h Handler) getTenantUsage(c fiber.Ctx) error {
+	if h.Usage == nil {
+		return middleware.RespondError(c, fiber.StatusServiceUnavailable, apierr.ServiceUnavailable, "metering store is not configured")
+	}
+	orgID, err := uuid.Parse(c.Params("id"))
+	if err != nil {
+		return middleware.RespondError(c, fiber.StatusBadRequest, apierr.InvalidID, "invalid tenant UUID")
+	}
+	if _, err := h.Store.GetOrg(c.Context(), orgID); err != nil {
+		return middleware.RespondError(c, fiber.StatusNotFound, apierr.TenantNotFound, "tenant does not exist")
+	}
+
+	nowUTC := time.Now().UTC()
+	toTime := nowUTC.Truncate(24 * time.Hour).Add(24 * time.Hour)
+	if toRaw := strings.TrimSpace(c.Query("to")); toRaw != "" {
+		parsed, err := parseUsageBound(toRaw, true)
+		if err != nil {
+			return middleware.RespondError(c, fiber.StatusBadRequest, apierr.InvalidDate, "to must be a valid YYYY-MM-DD date or RFC 3339 timestamp")
+		}
+		toTime = parsed
+	}
+	fromTime := toTime.AddDate(0, 0, -30)
+	if fromRaw := strings.TrimSpace(c.Query("from")); fromRaw != "" {
+		parsed, err := parseUsageBound(fromRaw, false)
+		if err != nil {
+			return middleware.RespondError(c, fiber.StatusBadRequest, apierr.InvalidDate, "from must be a valid YYYY-MM-DD date or RFC 3339 timestamp")
+		}
+		fromTime = parsed
+	}
+	if !fromTime.Before(toTime) || toTime.Sub(fromTime) > 366*24*time.Hour {
+		return middleware.RespondError(c, fiber.StatusBadRequest, apierr.InvalidDate, "usage range must be between 1 second and 366 days")
+	}
+
+	proj, err := h.Usage.GetProjection(c.Context(), orgID)
+	if err != nil {
+		return middleware.RespondError(c, fiber.StatusInternalServerError, apierr.InternalError, "unable to load usage projection")
+	}
+	history, err := h.Usage.GetUsageHistory(c.Context(), orgID, fromTime, toTime)
+	if err != nil {
+		return middleware.RespondError(c, fiber.StatusInternalServerError, apierr.InternalError, "unable to load usage history")
+	}
+	series := make([]UsagePointDTO, 0, len(history))
+	for _, pt := range history {
+		series = append(series, UsagePointDTO{
+			Date:         pt.Date,
+			Seats:        pt.Seats,
+			ActiveItems:  pt.ActiveItems,
+			Expenses:     pt.Expenses,
+			StorageBytes: pt.StorageBytes,
+		})
+	}
+	return c.JSON(TenantUsageResponse{
+		OrgID:   orgID,
+		From:    fromTime,
+		To:      toTime,
+		Current: proj,
+		Series:  series,
+	})
+}
+
+func parseUsageBound(raw string, endOfDay bool) (time.Time, error) {
+	if t, err := time.Parse(time.RFC3339, raw); err == nil {
+		return t.UTC(), nil
+	}
+	d, err := time.Parse("2006-01-02", raw)
+	if err != nil {
+		return time.Time{}, err
+	}
+	d = d.UTC()
+	if endOfDay {
+		return d.Add(24 * time.Hour), nil
+	}
+	return d, nil
 }
 
 func (h Handler) listAudit(c fiber.Ctx) error {
