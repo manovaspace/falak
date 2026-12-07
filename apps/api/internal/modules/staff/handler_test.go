@@ -16,6 +16,7 @@ import (
 	"github.com/gofiber/fiber/v3"
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/google/uuid"
+	"github.com/manovaspace/falak/apps/api/internal/modules/branding"
 	"github.com/manovaspace/falak/apps/api/internal/modules/entitlements"
 	"github.com/manovaspace/falak/apps/api/internal/modules/metering"
 	"github.com/manovaspace/falak/apps/api/internal/modules/provisioning"
@@ -218,10 +219,23 @@ func (m *mockStore) PlanStatus(ctx context.Context, orgID uuid.UUID, usages plan
 	if m.planStatusErr != nil {
 		return entitlements.PlanStatus{}, m.planStatusErr
 	}
+	eff, _ := m.EffectiveLimits(ctx, orgID)
 	var status entitlements.PlanStatus
 	for _, meter := range planlimits.Meters() {
+		var lim *int64
+		switch meter {
+		case planlimits.MeterSeats:
+			lim = eff.Seats
+		case planlimits.MeterActiveItems:
+			lim = eff.ActiveItems
+		case planlimits.MeterExpensesPerMonth:
+			lim = eff.ExpensesPerMonth
+		case planlimits.MeterStorageBytes:
+			lim = eff.StorageBytes
+		}
 		status.Meters = append(status.Meters, entitlements.MeterStatus{
 			Meter: meter,
+			Limit: lim,
 			Used:  m.used[meter],
 		})
 	}
@@ -1108,5 +1122,123 @@ func TestStaffPlansAndUsageAuth(t *testing.T) {
 		if resp401.StatusCode != http.StatusUnauthorized {
 			t.Fatalf("%s %s tenant-token status = %d, want 401", tc.method, tc.path, resp401.StatusCode)
 		}
+	}
+}
+
+type mockBrandingReader struct {
+	records map[uuid.UUID]branding.Record
+}
+
+func (m mockBrandingReader) Get(ctx context.Context) (branding.Record, error) {
+	// Return the single configured record if present.
+	for _, rec := range m.records {
+		return rec, nil
+	}
+	return branding.Record{}, nil
+}
+
+func TestListTenantsLimitStatusAndAlerts(t *testing.T) {
+	store := newMockStore()
+	orgID := uuid.New()
+	store.orgs[orgID] = provisioning.OrgRecord{
+		OrgID:         orgID,
+		Name:          "Acme",
+		Slug:          "acme",
+		ProvisionedAt: time.Now().UTC(),
+	}
+	store.subscriptions[orgID] = entitlements.Subscription{
+		OrgID:   orgID,
+		PlanKey: "free",
+		Status:  "active",
+	}
+	limit10 := int64(10)
+	limit100 := int64(100)
+	store.overrides[orgID] = entitlements.LimitOverrides{
+		OrgID: orgID,
+		Limits: entitlements.Limits{
+			Seats:       &limit10,
+			ActiveItems: &limit100,
+		},
+	}
+	store.used = map[planlimits.Meter]int64{
+		planlimits.MeterSeats:       8,   // 80% -> near
+		planlimits.MeterActiveItems: 105, // 105% -> over
+	}
+
+	app := fiber.New()
+	staff.Handler{Store: store}.RegisterRoutes(app.Group("/api/v1/staff"))
+
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/staff/tenants", nil)
+	resp, err := app.Test(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("status = %d, want 200", resp.StatusCode)
+	}
+	var body staff.TenantListResponse
+	if err := json.NewDecoder(resp.Body).Decode(&body); err != nil {
+		t.Fatal(err)
+	}
+	if len(body.Items) != 1 {
+		t.Fatalf("items = %d, want 1", len(body.Items))
+	}
+	if body.Items[0].LimitStatus != "over" {
+		t.Fatalf("limit_status = %q, want over", body.Items[0].LimitStatus)
+	}
+	if len(body.Items[0].LimitAlerts) != 2 {
+		t.Fatalf("limit_alerts = %+v, want 2 alerts", body.Items[0].LimitAlerts)
+	}
+}
+
+func TestTenantDetailIncludesBrandingSummary(t *testing.T) {
+	store := newMockStore()
+	orgID := uuid.New()
+	store.orgs[orgID] = provisioning.OrgRecord{
+		OrgID:         orgID,
+		Name:          "Fryto",
+		Slug:          "fryto",
+		ProvisionedAt: time.Now().UTC(),
+	}
+	store.subscriptions[orgID] = entitlements.Subscription{
+		OrgID:   orgID,
+		PlanKey: "pro",
+		Status:  "active",
+	}
+	display := "فرایتو"
+	primary := "#B82132"
+	logoKey := "logos/fryto.png"
+
+	app := fiber.New()
+	staff.Handler{
+		Store: store,
+		Branding: mockBrandingReader{
+			records: map[uuid.UUID]branding.Record{
+				orgID: {
+					DisplayName:  &display,
+					PrimaryColor: &primary,
+					LogoKey:      &logoKey,
+				},
+			},
+		},
+	}.RegisterRoutes(app.Group("/api/v1/staff"))
+
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/staff/tenants/"+orgID.String(), nil)
+	resp, err := app.Test(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("status = %d, want 200", resp.StatusCode)
+	}
+	var detail staff.TenantDetailDTO
+	if err := json.NewDecoder(resp.Body).Decode(&detail); err != nil {
+		t.Fatal(err)
+	}
+	if detail.Branding == nil || detail.Branding.Primary == nil || *detail.Branding.Primary != "#B82132" {
+		t.Fatalf("branding = %+v, want primary #B82132", detail.Branding)
+	}
+	if detail.Branding.LogoURL == nil || *detail.Branding.LogoURL != "/api/v1/public/tenants/fryto/logo" {
+		t.Fatalf("logo_url = %v, want /api/v1/public/tenants/fryto/logo", detail.Branding.LogoURL)
 	}
 }

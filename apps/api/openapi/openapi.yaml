@@ -8957,9 +8957,17 @@ components:
         changed_by: { type: string }
         reason: { type: string }
         updated_at: { type: string, format: date-time }
+    StaffLimitAlert:
+      type: object
+      required: [meter, used, limit, status]
+      properties:
+        meter: { type: string }
+        used: { type: integer }
+        limit: { type: integer }
+        status: { type: string, enum: [near, over] }
     StaffTenantSummary:
       type: object
-      required: [org_id, name, slug, plan_key, plan_name_fa, plan_name_en, status, state, ends_at, active_modules, provisioned_at]
+      required: [org_id, name, slug, plan_key, plan_name_fa, plan_name_en, status, state, ends_at, active_modules, provisioned_at, limit_status]
       properties:
         org_id: { type: string, format: uuid }
         name: { type: string }
@@ -8975,6 +8983,10 @@ components:
         ends_at: { type: [string, "null"], format: date-time, description: Subscription end date, null when none }
         active_modules: { type: array, items: { type: string, enum: [inventory, finance, people] } }
         provisioned_at: { type: string, format: date-time }
+        limit_status: { type: string, enum: [ok, near, over] }
+        limit_alerts:
+          type: array
+          items: { $ref: "#/components/schemas/StaffLimitAlert" }
     StaffTenantListResponse:
       type: object
       required: [items, total]
@@ -9032,6 +9044,10 @@ components:
         open_requests:
           type: array
           items: { $ref: "#/components/schemas/StaffOpenRequest" }
+        branding:
+          allOf:
+            - $ref: "#/components/schemas/Branding"
+          nullable: true
     StaffCreateTenantRequest:
       type: object
       required: [name, idempotency_key, reason]

@@ -111,7 +111,20 @@ export function contentSignature(payload: Record<string, unknown>): string {
 }
 
 /** Public host of a tenant, shown as a hint while the slug is typed. */
-export const TENANT_HOST_SUFFIX = "falak.manova.space";
+export function resolveTenantHostSuffix(
+  configured: string | undefined = process.env.NEXT_PUBLIC_TENANT_HOST_SUFFIX ??
+    process.env.NEXT_PUBLIC_TENANT_HOST_SUFFIXES,
+): string {
+  if (!configured) return "falak.manova.space";
+  const first = configured
+    .split(",")
+    .map((s) => s.trim())
+    .find(Boolean);
+  if (!first) return "falak.manova.space";
+  return first.startsWith(".") ? first.slice(1) : first;
+}
+
+export const TENANT_HOST_SUFFIX = resolveTenantHostSuffix();
 
 export function tenantHost(slug: string): string {
   return `${slug}.${TENANT_HOST_SUFFIX}`;

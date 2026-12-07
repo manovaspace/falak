@@ -13,6 +13,7 @@ import (
 	"github.com/gofiber/fiber/v3"
 	"github.com/google/uuid"
 	"github.com/manovaspace/falak/apps/api/internal/middleware"
+	"github.com/manovaspace/falak/apps/api/internal/modules/branding"
 	"github.com/manovaspace/falak/apps/api/internal/modules/entitlements"
 	"github.com/manovaspace/falak/apps/api/internal/modules/metering"
 	"github.com/manovaspace/falak/apps/api/internal/modules/provisioning"
@@ -20,6 +21,7 @@ import (
 	"github.com/manovaspace/falak/apps/api/internal/platform/iamaudit"
 	"github.com/manovaspace/falak/apps/api/internal/platform/planlimits"
 	"github.com/manovaspace/falak/apps/api/internal/platform/rates"
+	"github.com/manovaspace/orbit-auth/tenancy"
 )
 
 // RateQuoteWriter inserts staff-authored manual rate quotes into the platform rates store.
@@ -31,6 +33,11 @@ type RateQuoteWriter interface {
 type UsageReader interface {
 	GetProjection(ctx context.Context, orgID uuid.UUID) (metering.UsageProjection, error)
 	GetUsageHistory(ctx context.Context, orgID uuid.UUID, from, to time.Time) ([]metering.UsageHistoryPoint, error)
+}
+
+// BrandingReader reads an organization's branding configuration for preview.
+type BrandingReader interface {
+	Get(ctx context.Context) (branding.Record, error)
 }
 
 // Store aggregates the store operations the staff handler needs.
@@ -78,6 +85,8 @@ type Handler struct {
 	Rates RateQuoteWriter
 	// Usage reads per-org usage projections and daily meter history.
 	Usage UsageReader
+	// Branding reads per-org branding configuration for tenant detail preview.
+	Branding BrandingReader
 }
 
 // RegisterRoutes mounts staff API endpoints onto the router.
@@ -191,6 +200,7 @@ func (h Handler) listTenants(c fiber.Ctx) error {
 				item.ActiveModules = append(item.ActiveModules, string(st.Key))
 			}
 		}
+		item.LimitStatus, item.LimitAlerts = evaluateTenantLimitStatus(c.Context(), h.Store, h.Usages, o.OrgID)
 		items = append(items, item)
 	}
 
@@ -309,6 +319,25 @@ func (h Handler) buildTenantDetail(ctx context.Context, orgID uuid.UUID) (Tenant
 		}
 	}
 
+	var brandingSummary *branding.Response
+	if h.Branding != nil {
+		if record, err := h.Branding.Get(tenancy.WithOrg(ctx, orgID)); err == nil {
+			look := branding.ResponseFor(record)
+			look.LogoURL, look.IconURL = nil, nil
+			if org.Slug != "" {
+				if record.LogoKey != nil {
+					u := "/api/v1/public/tenants/" + org.Slug + "/logo"
+					look.LogoURL = &u
+				}
+				if record.IconKey != nil {
+					u := "/api/v1/public/tenants/" + org.Slug + "/icon"
+					look.IconURL = &u
+				}
+			}
+			brandingSummary = &look
+		}
+	}
+
 	return TenantDetailDTO{
 		OrgID:         org.OrgID,
 		Name:          org.Name,
@@ -328,7 +357,44 @@ func (h Handler) buildTenantDetail(ctx context.Context, orgID uuid.UUID) (Tenant
 		Usage:           usage,
 		Modules:         moduleDTOs,
 		OpenRequests:    openRequests,
+		Branding:        brandingSummary,
 	}, nil
+}
+
+func evaluateTenantLimitStatus(ctx context.Context, store Store, usages planlimits.Usages, orgID uuid.UUID) (string, []LimitAlertDTO) {
+	planStatus, err := store.PlanStatus(ctx, orgID, usages)
+	if err != nil {
+		return "ok", nil
+	}
+	overall := "ok"
+	var alerts []LimitAlertDTO
+	for _, m := range planStatus.Meters {
+		if m.Limit == nil {
+			continue
+		}
+		limit := *m.Limit
+		switch {
+		case (limit == 0 && m.Used > 0) || (limit > 0 && m.Used >= limit):
+			overall = "over"
+			alerts = append(alerts, LimitAlertDTO{
+				Meter:  string(m.Meter),
+				Used:   m.Used,
+				Limit:  limit,
+				Status: "over",
+			})
+		case limit > 0 && m.Used*100 >= limit*80:
+			if overall != "over" {
+				overall = "near"
+			}
+			alerts = append(alerts, LimitAlertDTO{
+				Meter:  string(m.Meter),
+				Used:   m.Used,
+				Limit:  limit,
+				Status: "near",
+			})
+		}
+	}
+	return overall, alerts
 }
 
 // usageFromMeters maps the live meter counters to the usage DTO. UpdatedAt has

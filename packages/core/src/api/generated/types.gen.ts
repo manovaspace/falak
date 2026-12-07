@@ -2339,6 +2339,13 @@ export type StaffSubscription = {
     updated_at: string;
 };
 
+export type StaffLimitAlert = {
+    meter: string;
+    used: number;
+    limit: number;
+    status: 'near' | 'over';
+};
+
 export type StaffTenantSummary = {
     org_id: string;
     name: string;
@@ -2369,6 +2376,8 @@ export type StaffTenantSummary = {
     ends_at: string | null;
     active_modules: Array<'inventory' | 'finance' | 'people'>;
     provisioned_at: string;
+    limit_status: 'ok' | 'near' | 'over';
+    limit_alerts?: Array<StaffLimitAlert>;
 };
 
 export type StaffTenantListResponse = {
@@ -2412,6 +2421,7 @@ export type StaffTenantDetail = {
     usage: StaffUsage;
     modules: Array<StaffTenantModule>;
     open_requests: Array<StaffOpenRequest>;
+    branding?: Branding;
 };
 
 /**
