@@ -25,14 +25,14 @@ See the Falak roles and permissions, make custom roles, and give or take roles f
 4. Save. Editing an existing custom role keeps its key; the key is editable only on create or clone.
 5. To delete a custom role, confirm «حذف نقش» (delete role). If the role is still assigned (`role_in_use`), the sheet offers «انتقال دارندگان به نقش» (move holders to another role) so holders are atomically reassigned and the role is deleted in one step.
 6. To grant a role to a member, open the member's «roles» sheet on `/org/members`. Pick a role and a scope: the whole organization, one site (shown when the organization has more than one site), or one location. Revoke removes a grant.
-7. A member with an admin or developer role cannot be changed by someone without `users.admins.manage`. The locked row says «فقط توسعه‌دهنده می‌تواند نقش مدیر یا توسعه‌دهنده را تعیین یا حذف کند.» (only a developer can assign or remove the admin or developer role).
+7. A member with an admin role cannot be changed by someone without `users.admins.manage`. A developer role cannot be changed from the tenant at all. The locked row says «فقط کارکنان Manova نقش توسعه‌دهنده را تعیین یا حذف می‌کنند؛ مالکان نقش‌های مالک و مدیر را تعیین می‌کنند.» (only Manova staff assign or remove the developer role; owners assign owner and admin roles).
 
 ## States
 - **No permission:** without `iam.roles.read` the page shows `NotAllowed` («به این بخش دسترسی ندارید»).
 - **Read-only:** with `iam.roles.read` but without `iam.roles.manage`, the list shows with no create, clone, edit or delete actions.
 - **Empty:** no custom roles yet; system roles still show (inferred).
 - **Delete refused / move holders:** a role still granted to someone refuses direct delete (`409 role_in_use`) and offers moving holders via `DELETE /api/v1/iam/roles/{key}?move_to={target}` (`iamRoleInUseMoveHint`). The error is `iamErrorInvalidRole` for a bad name or key («نام یا کلید نقش درست نیست.»).
-- **Locked grant:** admin and developer grants are read-only for a caller without `users.admins.manage`.
+- **Locked grant:** admin grants are read-only for a caller without `users.admins.manage`. Developer grants are read-only for every tenant caller.
 
 ## Rules
 - System roles are read-only templates: `developer` (Manova-only), `owner`, `admin`, `site_manager`, `accountant`, `cashier`, `supervisor`, `staff`.
@@ -61,7 +61,6 @@ See the Falak roles and permissions, make custom roles, and give or take roles f
 - Storybook: `pages-organdpeople--roles`
 
 ## Open questions
-- The owner's `users.admins.manage` and admin's lack of it is set in code. The accounts doc §4 says only developers manage admin roles; the code also gives owner that power. Decide the rule.
-- `accountRoleForbidden` copy says only developer can assign the admin role. Owner also holds `users.admins.manage`. Decide whether the copy changes.
+- Settled 2026-12-07 (#1103): owners hold `users.admins.manage` and assign owner and admin roles; admins do not. Only Manova staff assign the developer role. The `accountRoleForbidden` copy says so.
 - Confirm whether the session `roles` list includes custom role keys (see `auth/sign-in.md`).
 - Confirm the empty state for custom roles.

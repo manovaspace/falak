@@ -330,8 +330,8 @@ var identityPermissionSpecs = []PermissionSpec{
 		Module:        "users",
 		TitleFA:       "تخصیص نقش مدیر",
 		TitleEN:       "Assign admin roles",
-		DescriptionFA: "تخصیص نقش‌های مدیر و توسعه‌دهنده",
-		DescriptionEN: "Assign admin and developer roles",
+		DescriptionFA: "تخصیص نقش‌های مالک و مدیر",
+		DescriptionEN: "Assign owner and admin roles",
 		Risk:          RiskCritical,
 		Scopes:        []ScopeType{ScopeOrg},
 		Privileged:    true,
@@ -510,8 +510,9 @@ var adminRolePermissions = []authorization.Permission{
 	PermImportsReview,
 }
 
-// systemRoleDefs are the eight system roles seeded from code (developer is
-// Manova-only; the remaining seven are tenant restaurant templates). Changing
+// systemRoleDefs are the eight system roles seeded from code: developer is the
+// Manova-only role and the remaining seven are tenant templates. Tenant callers
+// never grant, revoke, rename or clone developer (see manovaOnlyRole). Changing
 // one here changes what every organization receives at the next sync.
 var systemRoleDefs = []authorization.RoleDef{
 	{

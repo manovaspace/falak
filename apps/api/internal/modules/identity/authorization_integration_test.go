@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"crypto/rsa"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"slices"
@@ -18,6 +19,7 @@ import (
 	"github.com/manovaspace/falak/apps/api/internal/platform/migrations"
 	"github.com/manovaspace/falak/apps/api/internal/testutil"
 	authorization "github.com/manovaspace/orbit-auth/authorization"
+	"github.com/manovaspace/orbit-auth/tenancy"
 	orbittoken "github.com/manovaspace/orbit-auth/token"
 )
 
@@ -238,9 +240,17 @@ func TestAuthorizationRoleMatrixAndPendingSession(t *testing.T) {
 	if got := request(http.MethodDelete, "/api/v1/iam/assignments/"+pendingAdminGrant.ID+"?reason=cleanup", tokens["developer-subject"], "").StatusCode; got != fiber.StatusNoContent {
 		t.Fatalf("developer revoking pending-subject admin grant status = %d, want 204", got)
 	}
-	// Now developer-subject is the only remaining admin/developer. Attempting to revoke them should fail with 409
-	if got := request(http.MethodDelete, "/api/v1/iam/assignments/"+developerGrantID+"?reason=cleanup", tokens["developer-subject"], "").StatusCode; got != fiber.StatusConflict {
-		t.Fatalf("removing the last developer status = %d, want 409", got)
+	// A developer grant is Manova-only: the tenant API refuses its revoke as an escalation.
+	if got := request(http.MethodDelete, "/api/v1/iam/assignments/"+developerGrantID+"?reason=cleanup", tokens["developer-subject"], "").StatusCode; got != fiber.StatusForbidden {
+		t.Fatalf("tenant revoke of a developer grant status = %d, want 403", got)
+	}
+	// The last-admin guard still protects the final developer grant on the store path.
+	developerID, err := uuid.Parse(developerGrantID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := NewPostgresAccessStore(db).DeleteRoleAssignmentEntry(tenancy.WithOrg(context.Background(), testutil.OrgID), developerID, "cleanup"); !errors.Is(err, ErrLastAdmin) {
+		t.Fatalf("store revoke of the last developer = %v, want ErrLastAdmin", err)
 	}
 
 	// Listing assignments requires iam.roles.read and returns the subject's grants.

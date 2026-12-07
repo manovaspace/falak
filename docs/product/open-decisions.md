@@ -22,7 +22,7 @@ Owner answers that are already made are in `docs/ui/decisions.md`. Those are not
 | 7 | Posting table Q3: other income in the other direction | Open in design | Refused |
 | 8 | Posting table Q4: cheques and clearing | Open in design | Cheque-linked payments are not posted |
 | 9 | Site-scope refusal: 403 or 409 | Open, no issue found | 403 |
-| 10 | Developer role in tenant templates | Open, no issue found | Seeded into every tenant |
+| 10 | Developer role in tenant templates | Decided 2026-12-07 (#1103): Manova-only, see ADR-089 | Seeded into every tenant; tenants cannot grant, revoke, rename or clone it |
 | 11 | First import adapter (M9) | Open, no issue found | None built |
 | 12 | Cashier limit: how an admin changes it | Owner answered "configurable"; no setter found | Default only |
 | 13 | Day cut-off per site | Owner answered "optional per site"; not built | One default, 04:00 |
@@ -91,10 +91,8 @@ Owner answers that are already made are in `docs/ui/decisions.md`. Those are not
 
 ## 10. Developer role in tenant templates
 
-- **Question.** Is the `developer` role available in every tenant, or only to Manova staff?
-- **Code now.** `SyncSystemRoles` seeds all eight system roles, including `developer`, into every organization (`apps/api/internal/modules/identity/role_sync.go:16-40`). The developer role holds `system.manage` (matrix in [permissions-visibility.md](permissions-visibility.md)).
-- **What the design says.** ADR-089 says `developer` remains Manova-only and is never offered in the tenant editor. It lists seven default restaurant templates (`docs/decisions/089-iam.md`, around line 45).
-- **Recommended default.** Follow ADR-089. Keep `developer` out of tenant templates and the tenant role editor. This needs a code change and an owner confirmation.
+- **Decided 2026-12-07 (issue #1103).** `developer` is one Manova system role, present in every organization with its current permission set. Each tenant has an Owner, and tenants do not manage the developer role. Tenant callers cannot grant, revoke, rename or clone it, and it is not listed in the tenant role editor or role pickers. Manova staff grant it through `cmd/assign-role` or the staff API. ADR-089 records the rule.
+- **Code now.** `SyncSystemRoles` seeds all eight system roles, including `developer`, into every organization (`apps/api/internal/modules/identity/role_sync.go:16-40`). The tenant IAM API refuses `developer` for every caller and `GET /api/v1/iam/roles` omits it.
 
 ## 11. First import adapter (M9)
 

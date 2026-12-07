@@ -7,9 +7,12 @@ import (
 	"crypto/rsa"
 	"database/sql"
 	"encoding/json"
+	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -236,14 +239,10 @@ func TestIAMRoleAndAssignmentContract(t *testing.T) {
 	roles := h.request(t, http.MethodGet, "/api/v1/iam/roles", "iam-admin", nil)
 	iamStatus(t, roles, http.StatusOK)
 	roleList := iamDecode[[]IAMRole](t, roles)
-	var developer IAMRole
 	for _, role := range roleList {
 		if role.Key == string(RoleDeveloper) {
-			developer = role
+			t.Fatalf("GET /iam/roles lists the Manova-only developer role: %+v", role)
 		}
-	}
-	if !developer.System || !containsString(developer.Permissions, string(PermIAMAssignmentsManage)) {
-		t.Fatalf("developer role = %+v, want system role with %s", developer, PermIAMAssignmentsManage)
 	}
 
 	created := h.request(t, http.MethodPost, "/api/v1/iam/roles", "iam-admin", roleInput{
@@ -266,10 +265,11 @@ func TestIAMRoleAndAssignmentContract(t *testing.T) {
 	})
 	iamCodeError(t, unknown, http.StatusBadRequest, "unknown_permission")
 
+	// developer is Manova-only, so the refusal comes before the system-role check.
 	systemEdit := h.request(t, http.MethodPatch, "/api/v1/iam/roles/developer", "iam-admin", rolePatch{
 		Name: stringPointer("Renamed developer"),
 	})
-	iamCodeError(t, systemEdit, http.StatusConflict, "system_role")
+	iamCodeError(t, systemEdit, http.StatusForbidden, "role_escalation")
 
 	updated := h.request(t, http.MethodPatch, "/api/v1/iam/roles/barista", "iam-admin", rolePatch{
 		Name:        stringPointer("Head barista"),
@@ -348,8 +348,19 @@ func TestIAMLastAdminGuard(t *testing.T) {
 	if len(entries) != 1 {
 		t.Fatalf("assignments = %+v, want one", entries)
 	}
+	// A tenant caller cannot revoke a developer grant at all, so the last-admin
+	// guard is checked on the store path that the staff tooling uses.
 	removed := h.request(t, http.MethodDelete, "/api/v1/iam/assignments/"+entries[0].ID+"?reason=cleanup", "iam-b-developer", nil)
-	iamCodeError(t, removed, http.StatusConflict, "last_admin")
+	iamCodeError(t, removed, http.StatusForbidden, "role_escalation")
+
+	id, err := uuid.Parse(entries[0].ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctxB := tenancy.WithOrg(context.Background(), identityOtherOrg)
+	if err := h.store.DeleteRoleAssignmentEntry(ctxB, id, "staff-test"); !errors.Is(err, ErrLastAdmin) {
+		t.Fatalf("store revoke of the last developer = %v, want ErrLastAdmin", err)
+	}
 }
 
 func containsString(values []string, want string) bool {
@@ -468,4 +479,91 @@ func TestIAMMemberDisplayName(t *testing.T) {
 
 	blank := h.request(t, http.MethodPut, "/api/v1/iam/members/iam-target/display-name", "iam-admin", map[string]string{"display_name": "   "})
 	iamCodeError(t, blank, http.StatusBadRequest, "invalid_display_name")
+}
+
+// TestIAMDeveloperIsManovaOnly covers the Manova-only developer role against the
+// database. No tenant caller grants, revokes, edits, clones or deletes it, not
+// even an Owner or a developer, and GET /iam/roles omits it. The store path that
+// cmd/assign-role uses still assigns it, its grant stays listed, and a developer
+// grant never counts as the tenant's owner.
+func TestIAMDeveloperIsManovaOnly(t *testing.T) {
+	h := newIAMHarness(t)
+	ctx := tenancy.WithOrg(context.Background(), testutil.OrgID)
+
+	for _, subject := range []string{"iam-owner", "iam-staff-dev"} {
+		if err := h.store.TouchSubject(ctx, subject); err != nil {
+			t.Fatalf("record subject %s: %v", subject, err)
+		}
+	}
+	ownerGrant, err := h.store.CreateRoleAssignmentEntry(ctx, CreateRoleAssignmentInput{
+		Subject: "iam-owner", Role: string(RoleOwner), ActorSubject: "fixture",
+	})
+	if err != nil {
+		t.Fatalf("grant owner: %v", err)
+	}
+	h.tokens["iam-owner"] = h.token(t, "iam-owner", testutil.OrgID)
+
+	staffGrant, err := h.store.CreateRoleAssignmentEntry(ctx, CreateRoleAssignmentInput{
+		Subject: "iam-staff-dev", Role: string(RoleDeveloper), ActorSubject: "cmd-assign-role",
+	})
+	if err != nil {
+		t.Fatalf("staff path grant developer: %v", err)
+	}
+
+	custom := h.request(t, http.MethodPost, "/api/v1/iam/roles", "iam-owner", roleInput{
+		Key: "ops-two", Name: "Ops two", Permissions: []string{string(PermInventoryCatalogRead)}, Reason: "test",
+	})
+	iamStatus(t, custom, http.StatusCreated)
+	_ = custom.Body.Close()
+
+	refused := []struct {
+		name, method, path, subject string
+		body                        any
+	}{
+		{"owner grants developer", http.MethodPost, "/api/v1/iam/assignments", "iam-owner", assignmentInput{Subject: "iam-target", Role: "developer", Reason: "test"}},
+		{"developer grants developer", http.MethodPost, "/api/v1/iam/assignments", "iam-developer", assignmentInput{Subject: "iam-target", Role: "developer", Reason: "test"}},
+		{"owner revokes developer", http.MethodDelete, "/api/v1/iam/assignments/" + staffGrant.ID.String() + "?reason=test", "iam-owner", nil},
+		{"owner changes developer expiry", http.MethodPatch, "/api/v1/iam/assignments/" + staffGrant.ID.String(), "iam-owner", map[string]any{"expires_at": nil, "reason": "test"}},
+		{"owner renames developer", http.MethodPatch, "/api/v1/iam/roles/developer", "iam-owner", rolePatch{Name: stringPointer("Renamed"), Reason: "test"}},
+		{"owner deletes developer", http.MethodDelete, "/api/v1/iam/roles/developer", "iam-owner", nil},
+		{"owner clones developer", http.MethodPost, "/api/v1/iam/roles/developer/clone", "iam-owner", roleCloneInput{Key: "dev-copy", Name: "Copy", Reason: "test"}},
+		{"owner moves holders into developer", http.MethodDelete, "/api/v1/iam/roles/ops-two?move_to=developer&reason=test", "iam-owner", nil},
+	}
+	for _, tt := range refused {
+		t.Run(tt.name, func(t *testing.T) {
+			response := h.request(t, tt.method, tt.path, tt.subject, tt.body)
+			iamCodeError(t, response, http.StatusForbidden, "role_escalation")
+		})
+	}
+
+	roles := h.request(t, http.MethodGet, "/api/v1/iam/roles", "iam-owner", nil)
+	iamStatus(t, roles, http.StatusOK)
+	roleList := iamDecode[[]IAMRole](t, roles)
+	keys := make(map[string]bool, len(roleList))
+	for _, role := range roleList {
+		keys[role.Key] = true
+	}
+	if keys[string(RoleDeveloper)] || !keys[string(RoleOwner)] || !keys["ops-two"] {
+		t.Fatalf("GET /iam/roles keys = %v, want owner and ops-two without developer", keys)
+	}
+
+	grants, err := h.store.ListRoleAssignmentEntries(ctx, "iam-staff-dev")
+	if err != nil || len(grants) != 1 || grants[0].Role != string(RoleDeveloper) || grants[0].ID != staffGrant.ID {
+		t.Fatalf("developer grant after refused writes = %+v, %v; want the staff grant intact", grants, err)
+	}
+	listed := h.request(t, http.MethodGet, "/api/v1/iam/assignments?subject=iam-staff-dev", "iam-owner", nil)
+	iamStatus(t, listed, http.StatusOK)
+	assignments := iamDecode[[]IAMAssignment](t, listed)
+	if len(assignments) != 1 || assignments[0].Role != string(RoleDeveloper) {
+		t.Fatalf("assignments listing = %+v, want the developer grant", assignments)
+	}
+	review := h.request(t, http.MethodGet, "/api/v1/iam/review/members/iam-staff-dev", "iam-owner", nil)
+	iamStatus(t, review, http.StatusOK)
+	if body := iamDecode[map[string]any](t, review); !strings.Contains(fmt.Sprint(body), string(RoleDeveloper)) {
+		t.Fatalf("access review of the developer member = %v, want the developer grant shown", body)
+	}
+
+	// A developer grant does not count as an owner, so the only owner stays protected.
+	lastOwner := h.request(t, http.MethodDelete, "/api/v1/iam/assignments/"+ownerGrant.ID.String()+"?reason=test", "iam-owner", nil)
+	iamCodeError(t, lastOwner, http.StatusConflict, "last_owner")
 }

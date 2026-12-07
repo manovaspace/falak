@@ -43,7 +43,7 @@ Invite people into the organization, change their tier, suspend or remove them, 
 - Member management uses organization tiers (owner, admin, member) enforced by the API on `/api/v1/members*`. No Falak permission is checked there. The page gate `users.staff.manage` is UI only.
 - Who may invite: `invitableTiers(callerTier)` decides which tiers I see. Owner can invite owner, admin and member. Admin can invite member only.
 - Who may act on a row (`canManageMember`): owner on anyone; admin on plain members only. No row actions on my own row.
-- Owner, admin and developer are not offered as invitation roles. Admin and developer Falak roles are set only by a developer or an owner with `users.admins.manage` (see `org/roles.md`).
+- Owner, admin and developer are not offered as invitation roles. Admin and owner Falak roles are set only by an owner with `users.admins.manage` (see `org/roles.md`). The developer role is set only by Manova staff, never by a tenant.
 - Invitation roles require `iam.assignments.manage` on the API.
 - Suspend keeps Falak roles; they return on reactivate. Remove strips Falak roles («{name} از این سازمان حذف می‌شود و نقش‌های Falak او برداشته می‌شود.»).
 - Invitation links use `/invite#<token>`; the token stays in the fragment.
