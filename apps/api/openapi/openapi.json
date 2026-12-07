@@ -6286,6 +6286,7 @@
               "file_required",
               "file_too_large",
               "forbidden",
+              "fractional_toman",
               "gone",
               "google_already_linked",
               "google_cancelled",
@@ -13079,7 +13080,7 @@
             "type": "integer"
           },
           "invalid": {
-            "description": "Employees with an amount that is not whole Toman",
+            "description": "Employees with an amount out of range. A fraction is refused with 422 fractional_toman and is never counted here",
             "minimum": 0,
             "type": "integer"
           },
@@ -29205,7 +29206,7 @@
     },
     "/api/v1/people/engagement-rates": {
       "post": {
-        "description": "Appends one rate row. The rate applies to the days from `effective_from` until the next rate row. A change mid-period is a new row, never an edit. The rate is Rial minor units as text: per hour for an hourly engagement, per shift for a daily one. A second row with the same date is refused (conflict).\n",
+        "description": "Appends one rate row. The rate applies to the days from `effective_from` until the next rate row. A change mid-period is a new row, never an edit. The rate is Rial minor units as text: per hour for an hourly engagement, per shift for a daily one. A second row with the same date is refused (conflict). The rate must be a whole Toman: a multiple of 10 Rial minor units. A rate that is not is refused with 400 `fractional_toman`.\n",
         "operationId": "recordPeopleEngagementRate",
         "requestBody": {
           "content": {
@@ -29267,8 +29268,7 @@
           },
           "400": {
             "$ref": "#/components/responses/ApiError",
-            "description": "Invalid body",
-            "or the engagement is not hourly or daily (invalid_body)": null
+            "description": "Invalid body, or the engagement is not hourly or daily (invalid_body), or the rate is not a whole Toman (fractional_toman)"
           },
           "403": {
             "$ref": "#/components/responses/ApiError",
@@ -29351,7 +29351,7 @@
     },
     "/api/v1/people/payslips/generate": {
       "post": {
-        "description": "Computes each active employee's pay from the stored People document with the same rules as the web (calculatePay) and writes a draft payslip per employee. A draft is refreshed only when the document changed; approved, paid and void payslips are never overwritten. Running it again on an unchanged document changes nothing. The document row is locked for the run, so a concurrent save waits for it.\n",
+        "description": "Computes each active employee's pay from the stored People document with the same rules as the web (calculatePay) and writes a draft payslip per employee. A draft is refreshed only when the document changed; approved, paid and void payslips are never overwritten. Running it again on an unchanged document changes nothing. The document row is locked for the run, so a concurrent save waits for it. Every pay amount of the document and every rate that applies to the period must be a whole Toman. If one is not, the run is refused with 422 `fractional_toman`, and `details.items` lists each amount. Nothing is written.\n",
         "operationId": "generatePeoplePayslips",
         "requestBody": {
           "content": {
@@ -29391,6 +29391,10 @@
           "403": {
             "$ref": "#/components/responses/ApiError",
             "description": "The caller lacks people.manage or the people module is not enabled (module_not_enabled)"
+          },
+          "422": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "An amount is not a whole Toman (fractional_toman); details.items lists each amount, and no payslip was made"
           },
           "default": {
             "$ref": "#/components/responses/ApiError"
@@ -29914,7 +29918,7 @@
         "summary": "Read the organization's payroll and KPI records"
       },
       "put": {
-        "description": "Replaces the whole document under optimistic concurrency. `version` is the version the caller read (0 when it read none). A stale write is refused with 409 and `current_version`, and changes nothing. The document must have `schemaVersion` 1, the three lists `employees`, `categories` and `evaluations`, unique employee ids, and may link an employee to an Orbit account with `subject`. At most 1 MiB and 2000 employees.\n",
+        "description": "Replaces the whole document under optimistic concurrency. `version` is the version the caller read (0 when it read none). A stale write is refused with 409 and `current_version`, and changes nothing. The document must have `schemaVersion` 1, the three lists `employees`, `categories` and `evaluations`, unique employee ids, and may link an employee to an Orbit account with `subject`. At most 1 MiB and 2000 employees. Every pay amount must be a whole Toman. A fraction is refused with 400 `fractional_toman`, and `details.items` names each amount.\n",
         "operationId": "putPeopleDocument",
         "requestBody": {
           "content": {
@@ -29953,7 +29957,7 @@
           },
           "400": {
             "$ref": "#/components/responses/ApiError",
-            "description": "Not a valid People document"
+            "description": "Not a valid People document (invalid_people_record), or an amount that is not a whole Toman (fractional_toman; details.items lists each amount)"
           },
           "403": {
             "$ref": "#/components/responses/ApiError",

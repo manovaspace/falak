@@ -228,6 +228,7 @@ func TestHandlerRefusesBadRequestsAndMapsConflicts(t *testing.T) {
 	for code, request := range map[string]string{
 		"invalid_body":          `nope`,
 		"invalid_people_record": `{"version":0,"state":{"schemaVersion":9}}`,
+		"fractional_toman":      `{"version":0,"state":{"schemaVersion":1,"employees":[{"id":"a","name":"A","baseWageToman":1000.5,"allowances":{},"deductions":{},"active":true}],"categories":[],"evaluations":[]}}`,
 	} {
 		response, body := do(t, handlerApp(&fakeStore{}), http.MethodPut, request)
 		var envelope middleware.ErrorResponse

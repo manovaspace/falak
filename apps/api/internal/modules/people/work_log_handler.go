@@ -210,6 +210,9 @@ func (r recordEngagementRateRequest) toNewRate() (NewEngagementRate, error) {
 	if err != nil || rate < 0 || rate > maxWorkRateMinor {
 		return NewEngagementRate{}, apierr.New(fiber.StatusBadRequest, apierr.InvalidBody, "rate_minor_units must be a whole number of Rial minor units, zero or more")
 	}
+	if !isWholeTomanMinor(rate) {
+		return NewEngagementRate{}, apierr.New(fiber.StatusBadRequest, apierr.FractionalToman, "the rate is not a whole Toman; rate_minor_units must be a multiple of 10")
+	}
 	return NewEngagementRate{EngagementID: engagement, EffectiveFrom: effective, RateMinor: rate}, nil
 }
 

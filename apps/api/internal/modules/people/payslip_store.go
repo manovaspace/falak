@@ -47,7 +47,9 @@ type GenerateResult struct {
 	Revised  int `json:"revised"`
 	Inactive int `json:"inactive"`
 	Unlinked int `json:"unlinked"`
-	Invalid  int `json:"invalid"`
+	// Invalid counts employees with an amount out of range. A fraction never
+	// counts here: generation refuses it with a 422 fractional_toman error.
+	Invalid int `json:"invalid"`
 	// StaleDrafts lists employees with a draft for the period that generation
 	// no longer drafts (inactive, removed or unlinked). Their drafts are kept;
 	// a manager voids them.
@@ -101,9 +103,19 @@ func (s *Store) GeneratePayslips(ctx context.Context, period, actor string) (Gen
 	for _, row := range linkRows {
 		links[row.EmployeeID] = EmployeeLink{EmployeeID: row.EmployeeID, PartyID: row.PartyID, EngagementID: row.EngagementID}
 	}
-	work, err := loadWorkPay(ctx, queries, org, period)
+	// Every fraction is listed before anything is written, so the caller can fix them all at
+	// once. The document and the rates of the period are checked together.
+	items, err := wholeTomanItems(state.State)
 	if err != nil {
 		return result, err
+	}
+	work, rateItems, err := loadWorkPay(ctx, queries, org, period)
+	if err != nil {
+		return result, err
+	}
+	items = append(items, rateItems...)
+	if len(items) > 0 {
+		return result, &FractionalTomanError{Items: items}
 	}
 	plan, err := BuildPayslipPlanWithWork(state.State, period, links, work)
 	if err != nil {

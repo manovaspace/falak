@@ -38,6 +38,7 @@ Rule. Finance rows that People creates are hidden from users without `people.pay
 
 - People amounts in the state document are in Toman. Payslip amounts are in Rials, the minor unit of the currency `IRR`. One Toman is 10 Rials (`payslips.go`, `minorUnitsPerToman = 10`; `tomanToMinor`, lines 255-270).
 - One Toman amount is capped at 1e15 (`maxTomanAmount`, `payslips.go`).
+- **Whole Toman (manovaspace/falak#1105).** Each People amount (base wage, allowance, deduction and KPI category cap) and each engagement rate must be a whole Toman. The rate is in Rial minor units, so it must be a multiple of 10. An amount that is not whole is refused at input with `400 fractional_toman`. Generation never rounds an amount and never drops a line silently: if a fraction is still stored, generation answers `422 fractional_toman`, lists each amount, and writes nothing. Work-log line amounts are rounded to whole Rial (see Work logs), so they are not whole Toman by design. Advance amounts keep their existing refusal, `400 invalid_amount`. The read-only report for existing fractions is in `apps/api/docs/modules/people.md`, section "Finding fractional Toman amounts".
 - A payslip period is a Jalali (Solar Hijri) month, written `YYYY-MM`, for example `1405-09` (`periodPattern`, `payslips.go:59`). A work day belongs to the Jalali month of its Tehran civil date (`apps/api/internal/platform/jalali`).
 
 The owner answered question Q8 on 2026-11-24 (issue #416): payroll periods are Jalali months. PR #855 builds it. Existing payroll rows are dev data; the dev database is reset rather than migrated.
@@ -67,7 +68,7 @@ Each payslip has lines. Line kinds (`payslips.go:37-43`):
 
 ### Generate, approve, pay, void
 
-1. **Generate.** Creates a draft payslip for each employee for the period (`payslips.go:189-250`, `draftFor`). Needs `people.manage`.
+1. **Generate.** Creates a draft payslip for each employee for the period (`payslips.go:189-250`, `draftFor`). Needs `people.manage`. It is refused with `422 fractional_toman` while a fraction is stored (see Money units and calendar).
 2. **Edit.** A draft can be changed. Needs `people.manage`.
 3. **Approve.** Needs `people.manage`. The handler also checks `finance.entries.write` on the salary entry (`payslip_handler.go:218`; `payslip_finance.go:74`).
 4. **Pay.** Needs `people.manage`. The cash paid is the net pay less the advance settled on the payslip (`payslip_handler.go:302`). If an advance is settled and nothing is left to pay, the request is refused (`ErrPayslipNetNotPayable`, `payslip_handler.go:303-305`). The payment is checked against the money account's site and the amount limit (`PaymentGate.CheckPayslipPayment`, `payslip_handler.go:306`; `payslip_gate.go:27-59`).

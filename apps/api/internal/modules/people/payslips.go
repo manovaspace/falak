@@ -116,7 +116,9 @@ type PayslipPlan struct {
 	Drafts   []Draft
 	Inactive int
 	Unlinked int
-	Invalid  int
+	// Invalid counts employees whose amounts are out of range. Fractions are not
+	// counted here: generation refuses them.
+	Invalid int
 }
 
 // document is the part of the People document the payslips read.
@@ -130,7 +132,8 @@ type payrollDocument struct {
 // links maps each employee id to its party and engagement; an active employee
 // without a link is counted as unlinked and not drafted. Inactive employees are
 // not paid (calculatePay returns inactive), so they get no payslip. An employee
-// whose amounts are not whole Toman is counted as invalid.
+// whose amounts are out of range is counted as invalid. A fraction is refused
+// with a *FractionalTomanError, see BuildPayslipPlanWithWork.
 func BuildPayslipPlan(data []byte, period string, links map[string]EmployeeLink) (PayslipPlan, error) {
 	return BuildPayslipPlanWithWork(data, period, links, nil)
 }
@@ -139,7 +142,16 @@ func BuildPayslipPlan(data []byte, period string, links map[string]EmployeeLink)
 // party to what each of its hourly or daily engagements earned (CalculateWorkPay). Each
 // engagement becomes one 'work' line, and the work total adds to gross and net pay. Amounts
 // from the work logs are already Rial minor units, so they are not converted from Toman.
+// A pay amount that is not a whole Toman returns a *FractionalTomanError that lists every
+// such amount, and no plan is made.
 func BuildPayslipPlanWithWork(data []byte, period string, links map[string]EmployeeLink, work WorkPayByParty) (PayslipPlan, error) {
+	items, err := wholeTomanItems(data)
+	if err != nil {
+		return PayslipPlan{}, err
+	}
+	if len(items) > 0 {
+		return PayslipPlan{}, &FractionalTomanError{Items: items}
+	}
 	var doc payrollDocument
 	if err := json.Unmarshal(data, &doc); err != nil {
 		return PayslipPlan{}, fmt.Errorf("%w: %v", ErrInvalidDocument, err)
@@ -185,7 +197,8 @@ func evaluationFor(evaluations []Evaluation, employeeID, period string) *Evaluat
 }
 
 // draftFor converts one calculation to Rial minor units and builds the lines.
-// It reports false when an amount is not whole Toman or is out of range.
+// It reports false when an amount is out of range. Fractions never reach it:
+// BuildPayslipPlanWithWork refuses them first.
 func draftFor(employee Employee, categories []KpiCategory, calc PayCalculation, period string, link EmployeeLink, work []EngagementPay) (Draft, bool) {
 	allowance, ok1 := tomanToMinor(calc.AllowanceTotal)
 	gross, ok2 := tomanToMinor(calc.GrossTotal)
@@ -253,7 +266,7 @@ func workLineCode(pay EngagementPay) string {
 // tomanToMinor converts whole Toman to Rial minor units (ten per Toman). It
 // reports false for a fraction, a non-finite value or a value out of range.
 func tomanToMinor(toman float64) (int64, bool) {
-	if math.IsNaN(toman) || math.IsInf(toman, 0) || toman != math.Trunc(toman) {
+	if !isWholeToman(toman) {
 		return 0, false
 	}
 	if math.Abs(toman) > maxTomanAmount {

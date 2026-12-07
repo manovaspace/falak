@@ -39,8 +39,9 @@ type employeeHeader struct {
 
 // Validate checks the parts of a document the server relies on: size, schema
 // version, the three lists, and for every employee a unique id, a name and an
-// optional account subject. It does not interpret pay or scores; the web owns
-// that domain.
+// optional account subject. It refuses a pay amount that is not a whole Toman
+// with a *FractionalTomanError. It does not interpret pay or scores otherwise;
+// the web owns that domain.
 func Validate(data []byte) error {
 	if len(data) == 0 || len(data) > MaxDocumentBytes {
 		return fmt.Errorf("%w: size must be 1 to %d bytes", ErrInvalidDocument, MaxDocumentBytes)
@@ -92,6 +93,13 @@ func Validate(data []byte) error {
 			}
 			subjects[subject] = id
 		}
+	}
+	items, err := wholeTomanItems(data)
+	if err != nil {
+		return err
+	}
+	if len(items) > 0 {
+		return &FractionalTomanError{Items: items}
 	}
 	return nil
 }

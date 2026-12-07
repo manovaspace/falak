@@ -2850,7 +2850,8 @@ paths:
         document must have `schemaVersion` 1, the three lists `employees`,
         `categories` and `evaluations`, unique employee ids, and may link an
         employee to an Orbit account with `subject`. At most 1 MiB and 2000
-        employees.
+        employees. Every pay amount must be a whole Toman. A fraction is refused
+        with 400 `fractional_toman`, and `details.items` names each amount.
       requestBody:
         required: true
         content:
@@ -2868,7 +2869,7 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/PeopleDocument" }
-        "400": { $ref: "#/components/responses/ApiError", description: Not a valid People document }
+        "400": { $ref: "#/components/responses/ApiError", description: "Not a valid People document (invalid_people_record), or an amount that is not a whole Toman (fractional_toman; details.items lists each amount)" }
         "403": { $ref: "#/components/responses/ApiError", description: "The caller lacks people.manage or the people module is not enabled (module_not_enabled). A suspended or expired subscription also refuses writes (subscription_suspended or subscription_expired)." }
         "409": { $ref: "#/components/responses/ApiError", description: The document changed since the version the caller read (version_conflict, current_version) }
   /api/v1/people/work-logs:
@@ -2941,7 +2942,8 @@ paths:
         Appends one rate row. The rate applies to the days from `effective_from` until the next
         rate row. A change mid-period is a new row, never an edit. The rate is Rial minor units
         as text: per hour for an hourly engagement, per shift for a daily one. A second row with
-        the same date is refused (conflict).
+        the same date is refused (conflict). The rate must be a whole Toman: a multiple of 10
+        Rial minor units. A rate that is not is refused with 400 `fractional_toman`.
       requestBody:
         required: true
         content:
@@ -2966,7 +2968,7 @@ paths:
                   engagement_id: { type: string, format: uuid }
                   effective_from: { type: string, format: date }
                   rate_minor_units: { type: string }
-        "400": { $ref: "#/components/responses/ApiError", description: Invalid body, or the engagement is not hourly or daily (invalid_body) }
+        "400": { $ref: "#/components/responses/ApiError", description: "Invalid body, or the engagement is not hourly or daily (invalid_body), or the rate is not a whole Toman (fractional_toman)" }
         "403": { $ref: "#/components/responses/ApiError", description: The caller lacks people.manage or people.payroll.read }
         "409": { $ref: "#/components/responses/ApiError", description: The engagement already has a rate from that date (conflict) }
   /api/v1/people/payslips:
@@ -3006,6 +3008,9 @@ paths:
         only when the document changed; approved, paid and void payslips are never overwritten.
         Running it again on an unchanged document changes nothing. The document row is locked
         for the run, so a concurrent save waits for it.
+        Every pay amount of the document and every rate that applies to the period must be a
+        whole Toman. If one is not, the run is refused with 422 `fractional_toman`, and
+        `details.items` lists each amount. Nothing is written.
       requestBody:
         required: true
         content:
@@ -3023,6 +3028,7 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/PayslipGeneration" }
         "400": { $ref: "#/components/responses/ApiError", description: The period is not YYYY-MM, or the stored document is invalid }
+        "422": { $ref: "#/components/responses/ApiError", description: "An amount is not a whole Toman (fractional_toman); details.items lists each amount, and no payslip was made" }
         "403": { $ref: "#/components/responses/ApiError", description: The caller lacks people.manage or the people module is not enabled (module_not_enabled) }
   /api/v1/people/payslips/{id}:
     parameters:
@@ -7056,7 +7062,7 @@ components:
             expense_invalid_notes, expense_invalid_provider_id, expense_invalid_title, expense_line_invalid,
             expense_line_item_unavailable, expense_lines_disabled, expense_not_found, expense_receive_linked,
             expense_receive_not_correctable, expense_revision_not_found, expense_total_below_paid, expense_version_conflict,
-            expense_voided, file_required, file_too_large, forbidden, gone, google_already_linked, google_cancelled,
+            expense_voided, file_required, file_too_large, forbidden, fractional_toman, gone, google_already_linked, google_cancelled,
             google_email_mismatch, google_failed, google_identity_taken, google_not_allowed, guarantee_invalid_reason,
             guarantee_invalid_status, guarantee_not_found, icon_not_square, insufficient_stock, internal_authentication_required,
             internal_error, invalid_access_state, invalid_action, invalid_amount, invalid_asset_kind, invalid_assignment,
@@ -7259,7 +7265,7 @@ components:
         locked: { type: integer, minimum: 0, description: Approved, paid or void payslips that were left alone }
         inactive: { type: integer, minimum: 0, description: Employees not paid (inactive) }
         unlinked: { type: integer, minimum: 0, description: Active employees with no party link }
-        invalid: { type: integer, minimum: 0, description: Employees with an amount that is not whole Toman }
+        invalid: { type: integer, minimum: 0, description: "Employees with an amount out of range. A fraction is refused with 422 fractional_toman and is never counted here" }
         stale_drafts: { type: array, items: { type: string }, description: Employee ids with a draft this run no longer drafts; a manager voids them }
     RoleAssignment:
       type: object
