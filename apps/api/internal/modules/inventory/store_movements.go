@@ -32,11 +32,25 @@ const movementSource = ` FROM inventory.stock_movements sm JOIN inventory.items 
 		         OR (sm.batch_id IS NULL AND sm.reference_id IS NOT NULL AND incoming.reference_id=sm.reference_id)))))
 		AND ($10::text = '' OR sm.reason_code=$10)
 		AND ($11::uuid IS NULL OR COALESCE(sm.batch_id, sm.id)=$11)
-		AND ($13::uuid[] IS NULL OR sm.location_id = ANY($13::uuid[]) OR (sm.movement_type='TRANSFER_OUT' AND EXISTS (
-		       SELECT 1 FROM inventory.stock_movements incoming
-		       WHERE incoming.org_id=$1 AND incoming.movement_type='TRANSFER_IN' AND incoming.location_id = ANY($13::uuid[]) AND incoming.item_id=sm.item_id
-		       AND ((sm.batch_id IS NOT NULL AND incoming.batch_id=sm.batch_id)
-		         OR (sm.batch_id IS NULL AND sm.reference_id IS NOT NULL AND incoming.reference_id=sm.reference_id)))))`
+		AND (NOT $13::boolean OR (
+		  ($14::uuid[] IS NOT NULL AND (
+		    sm.location_id = ANY($14::uuid[]) OR (sm.movement_type='TRANSFER_OUT' AND EXISTS (
+		      SELECT 1 FROM inventory.stock_movements incoming
+		      WHERE incoming.org_id=$1 AND incoming.movement_type='TRANSFER_IN' AND incoming.location_id = ANY($14::uuid[]) AND incoming.item_id=sm.item_id
+		      AND ((sm.batch_id IS NOT NULL AND incoming.batch_id=sm.batch_id)
+		        OR (sm.batch_id IS NULL AND sm.reference_id IS NOT NULL AND incoming.reference_id=sm.reference_id))))
+		  ))
+		  OR
+		  (sm.operator_id = $15::text AND (
+		    $16::boolean OR ($17::uuid[] IS NOT NULL AND (
+		      sm.location_id = ANY($17::uuid[]) OR (sm.movement_type='TRANSFER_OUT' AND EXISTS (
+		        SELECT 1 FROM inventory.stock_movements incoming
+		        WHERE incoming.org_id=$1 AND incoming.movement_type='TRANSFER_IN' AND incoming.location_id = ANY($17::uuid[]) AND incoming.item_id=sm.item_id
+		        AND ((sm.batch_id IS NOT NULL AND incoming.batch_id=sm.batch_id)
+		          OR (sm.batch_id IS NULL AND sm.reference_id IS NOT NULL AND incoming.reference_id=sm.reference_id))))
+		    ))
+		  ))
+		))`
 
 // The scalar destination lookup keeps a transfer as one logical operation and
 // resolves its paired incoming row independently of filters and page bounds.
@@ -90,7 +104,26 @@ func (s *PostgresStore) movementFilterArgs(ctx context.Context, filter MovementF
 		}
 		matchingSubjects = matched
 	}
-	return []any{orgID(ctx), searchPattern(filter.Q), nilIfEmpty(itemIDs, len(ids) > 0), nilIfEmpty(rowTypes, len(types) > 0), filter.From, filter.To, filter.OperatorID, filter.CategoryID, filter.LocationID, filter.ReasonCode, filter.TransactionID, nilIfEmpty(matchingSubjects, filter.Q != ""), locationFilterArg(filter.RestrictLocations, filter.AllowedLocations)}, nil
+	restrict := filter.Visibility.Restrict && !filter.Visibility.AllLocationsAll
+	return []any{
+		orgID(ctx),
+		searchPattern(filter.Q),
+		nilIfEmpty(itemIDs, len(ids) > 0),
+		nilIfEmpty(rowTypes, len(types) > 0),
+		filter.From,
+		filter.To,
+		filter.OperatorID,
+		filter.CategoryID,
+		filter.LocationID,
+		filter.ReasonCode,
+		filter.TransactionID,
+		nilIfEmpty(matchingSubjects, filter.Q != ""),
+		restrict,
+		uuidSliceOrNil(filter.Visibility.ReadAllLocs),
+		filter.Visibility.CallerSubject,
+		filter.Visibility.AllLocationsOwn,
+		uuidSliceOrNil(filter.Visibility.ReadOwnLocs),
+	}, nil
 }
 
 // nilIfEmpty binds a list filter: NULL when the dimension is unused, the list
@@ -166,7 +199,18 @@ func (s *PostgresStore) GetMovements(ctx context.Context, page pagination.Params
 	if err := s.applyMovementNames(ctx, list); err != nil {
 		return MovementPage{}, err
 	}
-	return MovementPage{Items: list, Page: page.Page, PageSize: page.PageSize, Total: total, OperationTotal: operationTotal}, nil
+	hasHiddenLines := false
+	if filter.TransactionID != nil && filter.Visibility.Restrict && !filter.Visibility.AllLocationsAll && total > 0 {
+		var fullTotal int
+		if err := s.db.QueryRowContext(ctx,
+			`SELECT COUNT(*) FROM inventory.stock_movements sm WHERE sm.org_id=$1 AND sm.movement_type <> 'TRANSFER_IN' AND COALESCE(sm.batch_id, sm.id)=$2`,
+			orgID(ctx), *filter.TransactionID,
+		).Scan(&fullTotal); err != nil {
+			return MovementPage{}, err
+		}
+		hasHiddenLines = fullTotal > total
+	}
+	return MovementPage{Items: list, Page: page.Page, PageSize: page.PageSize, Total: total, OperationTotal: operationTotal, HasHiddenLines: hasHiddenLines}, nil
 }
 
 func (s *PostgresStore) GetRecentMovements(ctx context.Context, limit int, operatorID string) ([]MovementOperation, error) {

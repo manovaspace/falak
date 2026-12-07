@@ -183,6 +183,29 @@ WITH ops AS (
 	FROM inventory.stock_movements sm
 	WHERE sm.org_id = $6 AND sm.created_at >= $1 AND sm.created_at < $2
 	  AND ($4::text = '' OR sm.operator_id = $4)
+	  AND (NOT $7::boolean OR (
+	    (NULLIF($8::text, '') IS NOT NULL AND (
+	      sm.location_id = ANY(string_to_array($8::text, ',')::uuid[]) OR (sm.movement_type = 'TRANSFER_OUT' AND EXISTS (
+	        SELECT 1 FROM inventory.stock_movements incoming
+	        WHERE incoming.org_id = $6 AND incoming.movement_type = 'TRANSFER_IN'
+	          AND incoming.location_id = ANY(string_to_array($8::text, ',')::uuid[]) AND incoming.item_id = sm.item_id
+	          AND ((sm.batch_id IS NOT NULL AND incoming.batch_id = sm.batch_id)
+	            OR (sm.batch_id IS NULL AND sm.reference_id IS NOT NULL AND incoming.reference_id = sm.reference_id))
+	      ))
+	    ))
+	    OR
+	    (sm.operator_id = $9::text AND (
+	      $10::boolean OR (NULLIF($11::text, '') IS NOT NULL AND (
+	        sm.location_id = ANY(string_to_array($11::text, ',')::uuid[]) OR (sm.movement_type = 'TRANSFER_OUT' AND EXISTS (
+	          SELECT 1 FROM inventory.stock_movements incoming
+	          WHERE incoming.org_id = $6 AND incoming.movement_type = 'TRANSFER_IN'
+	            AND incoming.location_id = ANY(string_to_array($11::text, ',')::uuid[]) AND incoming.item_id = sm.item_id
+	            AND ((sm.batch_id IS NOT NULL AND incoming.batch_id = sm.batch_id)
+	              OR (sm.batch_id IS NULL AND sm.reference_id IS NOT NULL AND incoming.reference_id = sm.reference_id))
+	        ))
+	      ))
+	    ))
+	  ))
 )
 SELECT ((CASE WHEN $5::text = 'day' THEN date_trunc('day', local_at)
              ELSE date_trunc('day', local_at) + floor(extract(hour FROM local_at) / 3) * interval '3 hours'
@@ -193,12 +216,17 @@ GROUP BY 1, 2 ORDER BY 1
 `
 
 type GetMovementSummaryParams struct {
-	CreatedAt   time.Time
-	CreatedAt_2 time.Time
-	Column3     string
-	Column4     string
-	Column5     string
-	OrgID       uuid.UUID
+	CreatedAt          time.Time
+	CreatedAt_2        time.Time
+	Column3            string
+	Column4            string
+	Column5            string
+	OrgID              uuid.UUID
+	RestrictVisibility bool
+	ReadAllLocsCsv     string
+	CallerSubject      string
+	AllOwn             bool
+	ReadOwnLocsCsv     string
 }
 
 type GetMovementSummaryRow struct {
@@ -215,6 +243,11 @@ func (q *Queries) GetMovementSummary(ctx context.Context, arg GetMovementSummary
 		arg.Column4,
 		arg.Column5,
 		arg.OrgID,
+		arg.RestrictVisibility,
+		arg.ReadAllLocsCsv,
+		arg.CallerSubject,
+		arg.AllOwn,
+		arg.ReadOwnLocsCsv,
 	)
 	if err != nil {
 		return nil, err
