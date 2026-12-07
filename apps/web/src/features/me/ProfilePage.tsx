@@ -54,15 +54,16 @@ export default function ProfilePage({
                 <Button
                   type="button"
                   variant="ghost"
+                  size="touch"
                   onClick={() => {
                     setSheetOpen(true);
                     setSavedNotice(null);
                   }}
-                  className="flex h-auto w-full min-h-11 items-center justify-between gap-3 whitespace-normal text-start px-2 -mx-2 shadow-none hover:bg-muted/50"
+                  className="flex h-auto w-full min-h-11 items-center justify-between gap-3 px-2 -mx-2 hover:bg-muted/50"
                   aria-label={`${t("name")}, ${nameSet ? currentName : t("profileNameMissing")}`}
                 >
                   <span
-                    className={`font-semibold text-sm ${nameSet ? "text-foreground" : "text-muted-foreground"}`}
+                    className={`whitespace-normal text-start font-semibold text-sm ${nameSet ? "text-foreground" : "text-muted-foreground"}`}
                   >
                     {nameSet ? currentName : t("profileNameMissing")}
                   </span>
