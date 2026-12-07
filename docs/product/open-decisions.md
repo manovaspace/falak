@@ -5,7 +5,7 @@ Status date: 2026-12-07. Code at `main` `460e3d14`. Issue states read with `gh` 
 Each item below is a question the owner has not answered in a way the code follows. For each one:
 
 - **Code now** says what the code does today. The code is the behaviour, even where the decision is open.
-- **Recommended default** is an agent suggestion. It is not an owner decision. Until the owner decides, nothing here is a rule.
+- **Recommended default** is an agent suggestion. It is not an owner decision. Until the owner decides, nothing here is a rule, except an item marked "Decided by default", which holds until the owner changes it.
 
 Owner answers that are already made are in `docs/ui/decisions.md`. Those are not open here. Where an owner answer and the code differ, the difference is in [known-gaps.md](known-gaps.md).
 
@@ -13,7 +13,7 @@ Owner answers that are already made are in `docs/ui/decisions.md`. Those are not
 
 | # | Decision | Status | Code now |
 | --- | --- | --- | --- |
-| 1 | Balances that reveal a salary (#642) | Open, owner to choose A or B | A |
+| 1 | Balances that reveal a salary (#642) | Decided by default 2026-12-07 (#642): option A; owner may change it to B | A |
 | 2 | Payroll periods on Jalali months (#416) | Built in PR #855; #416 closed | Jalali `YYYY-MM`; dev data reset |
 | 3 | Posting a bill's payable after a short receive (#693) | Built in PR #854; #693 closed; owner sign-off open, no issue found | Journal posts the payable and re-posts on change |
 | 4 | Report source and parity (#836) | #836 closed; the flag still has no writer, tracked by #460 | Reports read entries |
@@ -37,7 +37,7 @@ Owner answers that are already made are in `docs/ui/decisions.md`. Those are not
 - **Option A.** Balances stay true for everyone. Document that inference is possible. This is the current behaviour (see #544 in the issue).
 - **Option B.** Hide payroll-sourced payments from the balances of readers without payroll read. Their balances then differ from the cash figure.
 - **Code now.** Option A, as far as the code reviewed shows. The payroll row mask applies to finance list rows (`apps/api/internal/modules/expenses/payroll_scope.go:24-26`). No balance masking was found.
-- **Recommended default.** Option A, as the issue's engineering default. The cash figure must stay true. Owner to confirm.
+- **Decided by default 2026-12-07.** Option A, as the issue's engineering default (#642). The cash figure must stay true. This is a default, not an owner answer. The owner may change it later to option B. #642 stays blocked until the owner answers.
 
 ## 2. Payroll periods on Jalali months (#416)
 
@@ -128,7 +128,7 @@ Owner answers that are already made are in `docs/ui/decisions.md`. Those are not
 - **Question.** In a finance list that is not narrowed, should payroll rows be hidden or shown masked, for readers without `people.payroll.read`?
 - **Code now.** Shown masked. Hidden only when the list is narrowed by search, a sort by amount, or a party, person, provider, receiver or payee filter (`apps/api/internal/modules/expenses/payroll_scope.go:142-156`).
 - **Recommended default.** Hide them in every list for readers without payroll read. This is safer. Needs an owner answer, and the answer should be checked against #642.
-- **Tracking.** No issue found. Related: #642.
+- **Tracking.** No issue found. Related: #642. The #642 default (item 1) covers balances and reconciliations only. This list question is still open.
 
 ## 15. Owner approval of the M2, M4 and M6 flow designs
 

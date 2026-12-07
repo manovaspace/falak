@@ -99,6 +99,8 @@ Falak hides or masks some data for users who hold the right permission at the si
 
 Rule for payroll rows. The hide rule applies only to narrowed lists. An unnarrowed list shows payroll rows, masked. Whether that matches the owner's intent is not recorded; see [open-decisions.md](open-decisions.md).
 
+Salary inference from balances. Payroll rows (entries People posted, and payments that settle them) are masked or hidden as described above. Balances (`balance_minor_units`) and reconciliation figures are not masked. They count every posted movement, so a reader without `people.payroll.read` can infer a salary payment by watching a balance over time. This is accepted. It is the default decided 2026-12-07 for #642 (option A). The owner may change it later to option B: hide payroll-sourced payments from the balances of readers without payroll read, so their balances then differ from the cash figure.
+
 ## Tiers and product roles
 
 Falak has two role systems. Owner answers (`docs/ui/decisions.md`, 2026-11-24, "Q6") say the product roles are separate from the member tiers.
