@@ -8,7 +8,6 @@ import {
   DialogTitle,
   SheetContent,
   SheetDescription,
-  SheetFooter,
   SheetHeader,
   Sheet as SheetRoot,
   SheetTitle,
@@ -163,10 +162,10 @@ export default function ResponsiveSheet({
           onCloseAutoFocus={onCloseAutoFocus}
           className={
             full
-              ? "flex h-[min(100dvh,52rem)] flex-col gap-0 p-0 max-md:h-dvh"
+              ? "flex h-[min(100dvh,52rem)] flex-col gap-0 max-md:h-dvh"
               : pinned
-                ? "flex max-h-[85dvh] flex-col gap-0 overflow-hidden p-0"
-                : "max-h-[85dvh] gap-0 overflow-y-auto p-0"
+                ? "flex max-h-[85dvh] flex-col gap-0 overflow-hidden"
+                : "max-h-[85dvh] gap-0 overflow-y-auto"
           }
         >
           <div className="flex items-start justify-between gap-4 border-b border-border px-5 pt-5 pb-3">
@@ -178,12 +177,15 @@ export default function ResponsiveSheet({
                 className="size-11 shrink-0 shadow-none border-0 bg-transparent hover:bg-muted"
               />
             )}
-            <SheetHeader className="flex-1 gap-1 p-0">
+            <div
+              data-slot="sheet-header"
+              className="flex flex-1 flex-col gap-1 text-start"
+            >
               <SheetTitle ref={headingRef} tabIndex={-1}>
                 {title}
               </SheetTitle>
               {subtitle && <SheetDescription>{subtitle}</SheetDescription>}
-            </SheetHeader>
+            </div>
             {full && actions && (
               <div className="flex items-center gap-1">{actions}</div>
             )}
@@ -198,9 +200,12 @@ export default function ResponsiveSheet({
                 {children}
               </div>
               {footer && (
-                <SheetFooter className="flex-row gap-2 border-t border-border bg-card p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] [&>button]:min-h-11 [&>button:only-child]:flex-1 [&>button:not(:only-child):not(:last-child)]:flex-1 [&>button:not(:only-child):last-child]:flex-2">
+                <div
+                  data-slot="sheet-footer"
+                  className="mt-auto flex flex-row gap-2 border-t border-border bg-card p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] [&>button]:min-h-11 [&>button:only-child]:flex-1 [&>button:not(:only-child):not(:last-child)]:flex-1 [&>button:not(:only-child):last-child]:flex-2"
+                >
                   {footer}
-                </SheetFooter>
+                </div>
               )}
             </>
           ) : (
