@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/rand"
 	"crypto/rsa"
+	"database/sql"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -41,6 +42,7 @@ import (
 
 type dayCloseTestHarness struct {
 	app        *fiber.App
+	db         *sql.DB
 	orgID      uuid.UUID
 	siteA      uuid.UUID
 	siteB      uuid.UUID
@@ -201,6 +203,7 @@ func newDayCloseHarness(t *testing.T) dayCloseTestHarness {
 
 	return dayCloseTestHarness{
 		app:        app,
+		db:         db,
 		expenseDB:  expenseStore,
 		ratesStore: ratesStore,
 		orgID:      orgID,
@@ -1577,6 +1580,121 @@ func TestDayCloseDifferenceNoteAndTipBoxDiscrepancy(t *testing.T) {
 	tipDisc2, _ := closedBoth["tip_box_discrepancy_id"].(string)
 	if cashDisc2 == "" || tipDisc2 == "" || cashDisc2 == tipDisc2 {
 		t.Fatalf("expected two distinct discrepancy IDs, got cash=%q tip=%q", cashDisc2, tipDisc2)
+	}
+}
+
+func readDayCloseDiscrepancyColumns(t *testing.T, h dayCloseTestHarness, dayCloseID string) (sql.NullString, sql.NullString) {
+	t.Helper()
+	ctx := tenancy.WithOrg(context.Background(), h.orgID)
+	tx, err := database.BeginTx(ctx, h.db, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = tx.Rollback() }()
+	var cash, tip sql.NullString
+	if err := tx.QueryRowContext(ctx, `
+		SELECT discrepancy_id::text, tip_box_discrepancy_id::text
+		FROM sales.day_closes
+		WHERE org_id = $1 AND id = $2`, h.orgID, dayCloseID,
+	).Scan(&cash, &tip); err != nil {
+		t.Fatalf("read day close discrepancy columns: %v", err)
+	}
+	return cash, tip
+}
+
+// TestDayCloseTipBoxDiscrepancyIDPersisted checks that the cash and tip-box discrepancy ids of one
+// close are stored on the day close row, returned by a fresh GET, and cleared with both
+// discrepancies closed on reopen (manovaspace/falak#1101).
+func TestDayCloseTipBoxDiscrepancyIDPersisted(t *testing.T) {
+	h := newDayCloseHarness(t)
+	orgCtx := tenancy.WithOrg(context.Background(), h.orgID)
+
+	cashAcc, err := h.expenseDB.InsertMoneyAccount(orgCtx, expenses.MoneyAccountInput{
+		Kind: expenses.KindCashBox, Label: "صندوق نقدی", SiteID: &h.siteA, Currency: "IRR", ActorSubject: "setup",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := h.expenseDB.InsertMoneyAccount(orgCtx, expenses.MoneyAccountInput{
+		Kind: expenses.KindCashBox, Label: "صندوق انعام", SiteID: &h.siteA, IsTipBox: true, Currency: "IRR", ActorSubject: "setup",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	mr := h.req(t, http.MethodPut, "/api/v1/sales/sites/"+h.siteA.String()+"/payment-method-accounts", "owner-1", map[string]any{
+		"mappings": []map[string]any{
+			{"payment_method": "cash", "money_account_id": cashAcc.ID},
+		},
+	})
+	if mr.StatusCode != http.StatusOK {
+		t.Fatalf("PUT mapping status = %d", mr.StatusCode)
+	}
+	_ = mr.Body.Close()
+
+	// Cash is 50,000 short (expected 500,000) and the tip box is 5,000 over (expected 20,000).
+	createResp := h.req(t, http.MethodPost, "/api/v1/sales/day-closes", "mgr-a", map[string]any{
+		"site_id":               h.siteA.String(),
+		"business_date":         "2026-11-15",
+		"counted_cash_minor":    450000,
+		"tip_box_counted_minor": 25000,
+		"lines": []map[string]any{
+			{"payment_method": "cash", "amount_minor": 500000},
+		},
+		"tips": []map[string]any{
+			{"payment_method": "cash", "split_mode": "shared", "amount_minor": 20000},
+		},
+	})
+	if createResp.StatusCode != http.StatusCreated {
+		t.Fatalf("create status = %d, body = %s", createResp.StatusCode, readBodyString(t, createResp))
+	}
+	dayCloseID := decodeBodyMap(t, createResp)["id"].(string)
+
+	closeResp := h.req(t, http.MethodPost, "/api/v1/sales/day-closes/"+dayCloseID+"/close", "mgr-a", map[string]any{
+		"difference_note": "مغایرت صندوق و انعام",
+	})
+	if closeResp.StatusCode != http.StatusOK {
+		t.Fatalf("close status = %d, body = %s", closeResp.StatusCode, readBodyString(t, closeResp))
+	}
+	closed := decodeBodyMap(t, closeResp)
+	cashDiscID, _ := closed["discrepancy_id"].(string)
+	tipDiscID, _ := closed["tip_box_discrepancy_id"].(string)
+	if cashDiscID == "" || tipDiscID == "" || cashDiscID == tipDiscID {
+		t.Fatalf("expected two distinct discrepancy ids, got cash=%q tip=%q", cashDiscID, tipDiscID)
+	}
+
+	got := decodeBodyMap(t, h.req(t, http.MethodGet, "/api/v1/sales/day-closes/"+dayCloseID, "mgr-a", nil))
+	if got["discrepancy_id"] != cashDiscID || got["tip_box_discrepancy_id"] != tipDiscID {
+		t.Fatalf("fresh GET discrepancy ids = (%v, %v), want (%s, %s)", got["discrepancy_id"], got["tip_box_discrepancy_id"], cashDiscID, tipDiscID)
+	}
+	storedCash, storedTip := readDayCloseDiscrepancyColumns(t, h, dayCloseID)
+	if storedCash.String != cashDiscID || storedTip.String != tipDiscID {
+		t.Fatalf("stored discrepancy ids = (%q, %q), want (%s, %s)", storedCash.String, storedTip.String, cashDiscID, tipDiscID)
+	}
+	for _, id := range []string{cashDiscID, tipDiscID} {
+		d := decodeBodyMap(t, h.req(t, http.MethodGet, "/api/v1/discrepancies/"+id, "mgr-a", nil))
+		if d["kind"] != "cash_over_short" || d["status"] != "open" {
+			t.Fatalf("discrepancy %s before reopen = %+v", id, d)
+		}
+	}
+
+	reopenResp := h.req(t, http.MethodPost, "/api/v1/sales/day-closes/"+dayCloseID+"/reopen", "mgr-a", map[string]any{
+		"reason": "بازشماری صندوق و انعام",
+	})
+	if reopenResp.StatusCode != http.StatusOK {
+		t.Fatalf("reopen status = %d, body = %s", reopenResp.StatusCode, readBodyString(t, reopenResp))
+	}
+	reopened := decodeBodyMap(t, reopenResp)
+	if reopened["discrepancy_id"] != nil || reopened["tip_box_discrepancy_id"] != nil {
+		t.Fatalf("expected cleared discrepancy ids on reopen, got %+v", reopened)
+	}
+	storedCash, storedTip = readDayCloseDiscrepancyColumns(t, h, dayCloseID)
+	if storedCash.Valid || storedTip.Valid {
+		t.Fatalf("stored discrepancy ids after reopen = (%q, %q), want NULL", storedCash.String, storedTip.String)
+	}
+	for _, id := range []string{cashDiscID, tipDiscID} {
+		d := decodeBodyMap(t, h.req(t, http.MethodGet, "/api/v1/discrepancies/"+id, "mgr-a", nil))
+		if d["status"] != "resolved" {
+			t.Fatalf("discrepancy %s status after reopen = %v, want resolved", id, d["status"])
+		}
 	}
 }
 

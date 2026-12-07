@@ -19,7 +19,8 @@ money-account mappings, and per-site/business-date day closes (Money doc §17,
     `version`, `notes`, `opening_cash_minor`, `counted_cash_minor`,
     `expected_cash_minor`, `over_short_minor`, `cash_box_id`,
     `tip_box_opening_minor`, `tip_box_counted_minor`, `tip_box_expected_minor`,
-    `tip_box_over_short_minor`, `tip_box_id`, `discrepancy_id`, `closed_at`,
+    `tip_box_over_short_minor`, `tip_box_id`, `discrepancy_id`,
+    `tip_box_discrepancy_id`, `closed_at`,
     `closed_by_subject`, `reopened_at`, `reopened_by_subject`, `reopen_reason`,
     `created_by_subject`, `created_at`, `updated_at`) — unique per
     `(org_id, site_id, business_date)`
@@ -82,11 +83,20 @@ money-account mappings, and per-site/business-date day closes (Money doc §17,
   posts one `type='adjustment'` (`adjustment_direction = 'in' | 'out'`) entry on the
   cash box and opens a `cash_over_short` discrepancy assigned to `site_manager`.
   Tip box counting (`tip_box_counted_minor`) is tracked separately from the cash box.
+  When `tip_box_over_short_minor != 0`, closing opens a second `cash_over_short`
+  discrepancy for the tip box, assigned to `site_manager`, with the same source
+  (`sales.day_close`, `DayCloseID`, `Version`). The writer always inserts a new
+  discrepancy, so the cash and tip-box records are distinct. Finalize stores each id
+  on the day close: `discrepancy_id` for the cash box and `tip_box_discrepancy_id`
+  for the tip box, both nullable and returned on every read. Day closes closed before
+  this column existed keep it NULL; reads then find the tip-box id from the
+  discrepancy's source.
 - Reopening a closed day close requires `sales.day_close.reopen` and a non-empty
   `reason`, transitions back to `open`, records a `reopened` revision, voids the
   active `in` payments, posts system `type='reversal'` entries (`nature='sales'`
   and `nature='held_for_others'`, valuation snapshot), voids any `adjustment` entry
-  from the closed version, and auto-closes any open `cash_over_short` discrepancy.
+  from the closed version, clears `discrepancy_id` and `tip_box_discrepancy_id`, and
+  auto-closes every open `cash_over_short` discrepancy for the close (cash and tip box).
 
 ## Ports & Boundaries (ADR-052)
 
