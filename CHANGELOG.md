@@ -1,5 +1,60 @@
 # Changelog
 
+## [0.47.1](https://github.com/manovaspace/falak/compare/v0.47.0...v0.47.1) (2026-12-07)
+
+
+### Bug Fixes
+
+* **api:** register tenant hosts on Vercel for HTTP-01 TLS ([#1074](https://github.com/manovaspace/falak/issues/1074)) ([56f943f](https://github.com/manovaspace/falak/commit/56f943f2d4b7461e33d28ab55f747bf09fdc6184))
+* **web:** use size="touch" on Auth password toggle and ServerUnavailable retry ([#1117](https://github.com/manovaspace/falak/issues/1117)) ([1d5010d](https://github.com/manovaspace/falak/commit/1d5010d9647e637aa1843ca0241f8aef9e7d34bd))
+* **web:** use size="touch" on InlineLoadError retry button ([#1096](https://github.com/manovaspace/falak/issues/1096)) ([aaca4af](https://github.com/manovaspace/falak/commit/aaca4afd99d1aa147fc8daef355d64c17a307d16))
+
+
+### Code Refactoring
+
+* **console:** share i18n provider and token generation ([#1078](https://github.com/manovaspace/falak/issues/1078)) ([ad9b28e](https://github.com/manovaspace/falak/commit/ad9b28e867ef5c43cf361aa8622d4126ac39cc09))
+* **console:** split UserDetail and TenantDetailView ([#1048](https://github.com/manovaspace/falak/issues/1048)) ([#1049](https://github.com/manovaspace/falak/issues/1049)) ([129efd6](https://github.com/manovaspace/falak/commit/129efd6ab71c4476fe0bee6b143f0696b96bb7c6))
+* **web:** move AdjustWizard onto react-hook-form and zod ([#995](https://github.com/manovaspace/falak/issues/995)) ([0289f2f](https://github.com/manovaspace/falak/commit/0289f2ff7e4239bde35e25f1d4f9032a36719ad3))
+* **web:** move ExpenseWizard onto react-hook-form and zod ([#986](https://github.com/manovaspace/falak/issues/986)) ([4a38a2f](https://github.com/manovaspace/falak/commit/4a38a2ffdea1d62427cf156551b32c11c5f97f21))
+* **web:** move MovementWizard onto react-hook-form and zod ([#994](https://github.com/manovaspace/falak/issues/994)) ([ad62192](https://github.com/manovaspace/falak/commit/ad62192ea6be912a723c7285405dd37055b0c066))
+* **web:** move the invite forms onto react-hook-form and zod ([#984](https://github.com/manovaspace/falak/issues/984)) ([ac91c1f](https://github.com/manovaspace/falak/commit/ac91c1f958858aedbdbdf6c925a173a76738bc62))
+* **web:** move the login form onto react-hook-form and zod ([#985](https://github.com/manovaspace/falak/issues/985)) ([608b20f](https://github.com/manovaspace/falak/commit/608b20f351f014c302efdaa161b134f2c08c59e6))
+* **web:** reduce look overrides in Dialog.tsx ([#1098](https://github.com/manovaspace/falak/issues/1098)) ([e1f720e](https://github.com/manovaspace/falak/commit/e1f720e57e1f0a3496620d5c7abeb26ccbbf6ba7))
+* **web:** reduce look overrides in ExpenseLightbox.tsx ([#1088](https://github.com/manovaspace/falak/issues/1088)) ([073de47](https://github.com/manovaspace/falak/commit/073de4742d5ce187df0b52497c1b8d265bd784d6))
+* **web:** reduce look overrides in ExpenseRevisionView.tsx ([#1061](https://github.com/manovaspace/falak/issues/1061)) ([951730e](https://github.com/manovaspace/falak/commit/951730e54edfb40d31a5d3c6d648493c42cc7918))
+* **web:** reduce look overrides in ExpenseRowsSkeleton.tsx ([#1063](https://github.com/manovaspace/falak/issues/1063)) ([75a3834](https://github.com/manovaspace/falak/commit/75a3834abebc80911d159bcc47217f826dc34c59))
+* **web:** reduce look overrides in InvitePage.tsx ([#1075](https://github.com/manovaspace/falak/issues/1075)) ([10d49cf](https://github.com/manovaspace/falak/commit/10d49cfa63c0963fd8d7c4480d4a967850066d3a))
+* **web:** reduce look overrides in list-results.tsx ([#1076](https://github.com/manovaspace/falak/issues/1076)) ([0f22105](https://github.com/manovaspace/falak/commit/0f22105e7171bb7c04b7db3433a85c0510764404))
+* **web:** reduce look overrides in PendingInvites.tsx ([#1062](https://github.com/manovaspace/falak/issues/1062)) ([3043eae](https://github.com/manovaspace/falak/commit/3043eaecdc214f811de0fe5e21bcb282f9c478bc))
+* **web:** reduce look overrides in WizardComponents.tsx ([#1087](https://github.com/manovaspace/falak/issues/1087)) ([f654e6a](https://github.com/manovaspace/falak/commit/f654e6a7219972543db93f09d8e8959b69e14764))
+* **web:** remove kit look overrides in AccountAccessSheet.tsx ([#1034](https://github.com/manovaspace/falak/issues/1034)) ([#1041](https://github.com/manovaspace/falak/issues/1041)) ([8d1197c](https://github.com/manovaspace/falak/commit/8d1197c0a417d77182d8eba1a2b8bae0f83b233f))
+* **web:** remove kit look overrides in AccountActions.tsx ([#1035](https://github.com/manovaspace/falak/issues/1035)) ([#1042](https://github.com/manovaspace/falak/issues/1042)) ([8f3c874](https://github.com/manovaspace/falak/commit/8f3c874101e3591f097ae640e2b3951b965bfcc3))
+* **web:** remove kit look overrides in AppDrawer.tsx ([#1045](https://github.com/manovaspace/falak/issues/1045)) ([#1052](https://github.com/manovaspace/falak/issues/1052)) ([377b895](https://github.com/manovaspace/falak/commit/377b895bd609e2e53cd7bb9c20118a2b9277327d))
+* **web:** remove kit look overrides in CatalogItemFields.tsx ([#1022](https://github.com/manovaspace/falak/issues/1022)) ([#1029](https://github.com/manovaspace/falak/issues/1029)) ([4d8039c](https://github.com/manovaspace/falak/commit/4d8039cb7545b27bb922fe252071e9032af04eb6))
+* **web:** remove kit look overrides in DetailsStep.tsx ([#1047](https://github.com/manovaspace/falak/issues/1047)) ([#1050](https://github.com/manovaspace/falak/issues/1050)) ([e0e14f9](https://github.com/manovaspace/falak/commit/e0e14f91e56528f3a51550ee4a57bc9fc4e239c8))
+* **web:** remove kit look overrides in ExpenseEditView.tsx ([#1033](https://github.com/manovaspace/falak/issues/1033)) ([#1038](https://github.com/manovaspace/falak/issues/1038)) ([35b8a8c](https://github.com/manovaspace/falak/commit/35b8a8c08922795727bfb571da4cc3bf292222db))
+* **web:** remove kit look overrides in ExpenseHistoryView.tsx ([#1046](https://github.com/manovaspace/falak/issues/1046)) ([#1053](https://github.com/manovaspace/falak/issues/1053)) ([4428937](https://github.com/manovaspace/falak/commit/442893706c2f09ec82deda007ba3a28566e78901))
+* **web:** remove kit look overrides in ExpensePaymentsTimeline.tsx ([#1023](https://github.com/manovaspace/falak/issues/1023)) ([#1030](https://github.com/manovaspace/falak/issues/1030)) ([fa76b2e](https://github.com/manovaspace/falak/commit/fa76b2e8498062356e5cb165673625082d75a60f))
+* **web:** remove kit look overrides in MemberListItems.tsx ([#1024](https://github.com/manovaspace/falak/issues/1024)) ([#1027](https://github.com/manovaspace/falak/issues/1027)) ([ce94620](https://github.com/manovaspace/falak/commit/ce9462093ec7b05497df90daf71b5047559e8c42))
+* **web:** remove look overrides in ActivityPage ([#981](https://github.com/manovaspace/falak/issues/981)) ([0726a4f](https://github.com/manovaspace/falak/commit/0726a4f00b5602b03fc67993261fcf872c705214))
+* **web:** remove look overrides in AppShell ([#1017](https://github.com/manovaspace/falak/issues/1017)) ([a3038c8](https://github.com/manovaspace/falak/commit/a3038c82a1b467b8e7fe392c90f3f6b91c12a1ca))
+* **web:** remove look overrides in AuditPage ([#1004](https://github.com/manovaspace/falak/issues/1004)) ([54fea73](https://github.com/manovaspace/falak/commit/54fea73c0a22263d361a494deb9dc534e8b7a495))
+* **web:** remove look overrides in ItemList ([#1007](https://github.com/manovaspace/falak/issues/1007)) ([1debeab](https://github.com/manovaspace/falak/commit/1debeabdb29e9a8da8db733f0a1f5c0818e0aca7))
+* **web:** remove look overrides in ListToolbar ([#1018](https://github.com/manovaspace/falak/issues/1018)) ([16d9b09](https://github.com/manovaspace/falak/commit/16d9b09a78b8e29735c0b1c79e676abe7b896b3c))
+* **web:** remove look overrides in LocationList ([#1016](https://github.com/manovaspace/falak/issues/1016)) ([a0ffab6](https://github.com/manovaspace/falak/commit/a0ffab69e5d01108e4ded9f3a8ff91bfb31d9df6))
+* **web:** remove look overrides in RolesPage ([#1005](https://github.com/manovaspace/falak/issues/1005)) ([cd9a5f0](https://github.com/manovaspace/falak/commit/cd9a5f0b07752a402cc012cecc67655e9b1d61b9))
+* **web:** remove look overrides in Skeletons ([#993](https://github.com/manovaspace/falak/issues/993)) ([15cd160](https://github.com/manovaspace/falak/commit/15cd1609396534ed6d28e64d1f93a1a747175ba5))
+* **web:** retire .page, .page-back, and .page-title CSS family ([#1119](https://github.com/manovaspace/falak/issues/1119)) ([51d93af](https://github.com/manovaspace/falak/commit/51d93affcb52422409f563f1e8ba637840a04100))
+* **web:** retire item-avatar--* CSS family ([#1086](https://github.com/manovaspace/falak/issues/1086)) ([84c6b55](https://github.com/manovaspace/falak/commit/84c6b55314bbbbb1c0aab877e6afd0f60354fa3a))
+* **web:** retire management-list and management-row CSS family ([#1044](https://github.com/manovaspace/falak/issues/1044)) ([#1051](https://github.com/manovaspace/falak/issues/1051)) ([19a35d9](https://github.com/manovaspace/falak/commit/19a35d944605975d44ceaa6988b704ba8d94fac4))
+* **web:** retire report-card CSS family ([#1021](https://github.com/manovaspace/falak/issues/1021)) ([#1028](https://github.com/manovaspace/falak/issues/1028)) ([a6abe14](https://github.com/manovaspace/falak/commit/a6abe14f645cf17d79f61ee88ea3568c1f37cd11))
+* **web:** retire review-* and split-card CSS family ([#1060](https://github.com/manovaspace/falak/issues/1060)) ([b2f0ac0](https://github.com/manovaspace/falak/commit/b2f0ac0cc0f3a9eab27a08d7b305b11aac3aa8a3))
+* **web:** retire section-block and section-heading CSS family ([#1032](https://github.com/manovaspace/falak/issues/1032)) ([#1037](https://github.com/manovaspace/falak/issues/1037)) ([ad9fc27](https://github.com/manovaspace/falak/commit/ad9fc274e638923a79b1c8cc1ae6c4153b39e92c))
+* **web:** retire swatch and swatch-row CSS family ([#1072](https://github.com/manovaspace/falak/issues/1072)) ([3dd275b](https://github.com/manovaspace/falak/commit/3dd275b10fb480ee725458b590f92eb5ad686918))
+* **web:** retire touch-target* CSS family ([#1097](https://github.com/manovaspace/falak/issues/1097)) ([d459594](https://github.com/manovaspace/falak/commit/d45959456111433f3aa1eee26ca31baf3ddf4e0f))
+* **web:** trim ListToolbar.tsx look overrides from 13 to 12 ([#1121](https://github.com/manovaspace/falak/issues/1121)) ([fe613c2](https://github.com/manovaspace/falak/commit/fe613c271f2dd9ddb345b094df68fad866564ff2))
+* **web:** trim Sheet.tsx look overrides from 17 to 4 ([#1120](https://github.com/manovaspace/falak/issues/1120)) ([e664e7a](https://github.com/manovaspace/falak/commit/e664e7a13ae686f6d4efc4025505c792e776b6ed))
+
 ## [0.47.0](https://github.com/manovaspace/falak/compare/v0.46.0...v0.47.0) (2026-12-06)
 
 
