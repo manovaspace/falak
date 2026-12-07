@@ -8,7 +8,7 @@ import { useMinimumVisible } from "@manovaspace/ui/loading";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { MIN_SKELETON_MS } from "../../../components/loading/min-skeleton";
-import { useAuthState, usePermissions } from "../../../lib/auth";
+import { useAuthState } from "../../../lib/auth";
 import { type MessageKey, useI18n } from "../../../lib/i18n";
 import { invitableTiers } from "../../../lib/members";
 import {
@@ -22,6 +22,7 @@ import {
   validatePartyPaymentDetailInput,
   validatePartyRoleWindow,
 } from "../../../lib/party-rules";
+import { useCan } from "../../../shared/capabilities";
 import { isNotFound } from "../../../shared/errors";
 import { useSavedNotice } from "../../../shared/saved-notice";
 import { type InvitePrefill, useMemberScan, useSelfMember } from "../../org";
@@ -63,14 +64,14 @@ export function usePartyDetailSheet({
   const { t, locale, localizeDigits } = useI18n();
   const router = useRouter();
   const auth = useAuthState();
-  const permissions = usePermissions();
+  const can = useCan();
 
-  const canWrite = canWriteParties(permissions);
-  const canManagePaymentDetails = canManagePartyPaymentDetails(permissions);
-  const canReadSensitive = canReadSensitivePartyFields(permissions);
-  const canLink = canLinkPartyMember(permissions);
-  const canInvite = canInviteParty(permissions);
-  const canViewCurrentAccount = canReadCurrentAccounts(permissions);
+  const canWrite = canWriteParties(can);
+  const canManagePaymentDetails = canManagePartyPaymentDetails(can);
+  const canReadSensitive = canReadSensitivePartyFields(can);
+  const canLink = canLinkPartyMember(can);
+  const canInvite = canInviteParty(can);
+  const canViewCurrentAccount = canReadCurrentAccounts(can);
 
   const detail = usePartyDetail(partyId ?? "", partyId !== null);
   const paymentDetailsQuery = usePartyPaymentDetails(
@@ -125,6 +126,11 @@ export function usePartyDetailSheet({
     useState<PartyPaymentDetail | null>(null);
 
   const party: Party | undefined = detail.data ?? row;
+  // The server names the actions it allows on this party; the permission check is the fallback for a row that does not.
+  const canEditParty =
+    party?.allowed_actions !== undefined
+      ? party.allowed_actions.includes("edit")
+      : canWrite;
   const paymentDetails =
     paymentDetailsQuery.data ?? party?.payment_details ?? [];
   const factsPending =
@@ -288,6 +294,7 @@ export function usePartyDetailSheet({
     localizeDigits,
     router,
     canWrite,
+    canEditParty,
     canManagePaymentDetails,
     canReadSensitive,
     canLink,

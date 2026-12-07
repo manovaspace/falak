@@ -15,6 +15,7 @@ export const queryRoots = {
   planStatus: ["plan-status"],
   // me
   auth: ["auth"],
+  capabilities: ["capabilities"],
   // inventory
   inventory: ["inventory"],
   // finance

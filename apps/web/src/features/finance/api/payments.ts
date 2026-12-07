@@ -8,16 +8,16 @@ import type {
   SpreadPaymentInput,
 } from "@falak/core/api/generated";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { usePermissions } from "../../../lib/auth";
 import { canReadPayments } from "../../../lib/payment-rules";
 import { opsApi } from "../../../shared/api";
+import { useCan } from "../../../shared/capabilities";
 import { expenseKeys, financePaymentKeys, moneyAccountKeys } from "./keys";
 
 export function useFinancePayments(
   query: NonNullable<ListFinancePaymentsData["query"]> = {},
 ) {
-  const permissions = usePermissions();
-  const enabled = canReadPayments(permissions);
+  const can = useCan();
+  const enabled = canReadPayments(can);
   return useQuery({
     queryKey: financePaymentKeys.list(query),
     queryFn: () => opsApi.listFinancePayments({ page_size: 100, ...query }),
@@ -33,22 +33,22 @@ export function financePaymentDetailQueryOptions(id: string) {
 }
 
 export function useFinancePaymentDetail(id: string, enabled = true) {
-  const permissions = usePermissions();
+  const can = useCan();
   return useQuery({
     ...financePaymentDetailQueryOptions(id),
-    enabled: enabled && Boolean(id) && canReadPayments(permissions),
+    enabled: enabled && Boolean(id) && canReadPayments(can),
   });
 }
 
 export function usePartyPaymentDetails(partyId: string, enabled = true) {
-  const permissions = usePermissions();
+  const can = useCan();
   return useQuery({
     queryKey: financePaymentKeys.partyDetails(partyId),
     queryFn: () => opsApi.listPartyPaymentDetails(partyId, false),
     enabled:
       enabled &&
       Boolean(partyId) &&
-      (permissions.has("parties.read") || canReadPayments(permissions)),
+      (can("parties.read") || canReadPayments(can)),
   });
 }
 

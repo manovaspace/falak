@@ -160,6 +160,7 @@ describe("expenses", () => {
           recorded_by_name: "Ali",
           voided_at: null,
           void_reason: null,
+          allowed_actions: ["void"],
         },
       ],
     } as never);
@@ -180,6 +181,7 @@ describe("expenses", () => {
       recordedByName: "Ali",
       voidedAt: undefined,
       voidReason: undefined,
+      allowedActions: ["void"],
     });
   });
 

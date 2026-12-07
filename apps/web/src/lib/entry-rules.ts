@@ -3,6 +3,7 @@ import type {
   EntryType,
   ExpenseCategory,
 } from "@falak/core/api/generated";
+import type { Can } from "./capabilities";
 import type { MessageKey } from "./i18n";
 
 export const MAX_ENTRY_ATTACHMENTS = 20;
@@ -19,62 +20,54 @@ export type EntryPermissionSubject = {
   allowedActions?: readonly string[];
 };
 
-export function canReadEntries(permissions: ReadonlySet<string>): boolean {
-  return (
-    permissions.has("finance.entries.read") ||
-    permissions.has("finance.entries.read.own")
-  );
+export function canReadEntries(can: Can): boolean {
+  return can("finance.entries.read") || can("finance.entries.read.own");
 }
 
-export function canReadAllEntries(permissions: ReadonlySet<string>): boolean {
-  return permissions.has("finance.entries.read");
+export function canReadAllEntries(can: Can): boolean {
+  return can("finance.entries.read");
 }
 
-export function canWriteEntries(permissions: ReadonlySet<string>): boolean {
-  return (
-    permissions.has("finance.entries.write") ||
-    permissions.has("finance.entries.write.own")
-  );
+export function canWriteEntries(can: Can): boolean {
+  return can("finance.entries.write") || can("finance.entries.write.own");
 }
 
-export function canRecordTransfers(permissions: ReadonlySet<string>): boolean {
-  return permissions.has("finance.transfers.record");
+export function canRecordTransfers(can: Can): boolean {
+  return can("finance.transfers.record");
 }
 
-export function canOpenEntryCreate(permissions: ReadonlySet<string>): boolean {
-  return canWriteEntries(permissions) || canRecordTransfers(permissions);
+export function canOpenEntryCreate(can: Can): boolean {
+  return canWriteEntries(can) || canRecordTransfers(can);
 }
 
-export function allowedCreateEntryTypes(
-  permissions: ReadonlySet<string>,
-): CreateEntryKind[] {
+export function allowedCreateEntryTypes(can: Can): CreateEntryKind[] {
   const types: CreateEntryKind[] = [];
-  if (canWriteEntries(permissions)) {
+  if (canWriteEntries(can)) {
     types.push("out", "in");
   }
-  if (canRecordTransfers(permissions)) {
+  if (canRecordTransfers(can)) {
     types.push("transfer");
   }
   return types;
 }
 
 export function canEditEntry(
-  permissions: ReadonlySet<string>,
+  can: Can,
   entry: EntryPermissionSubject | null | undefined,
 ): boolean {
-  if (!entry) return canWriteEntries(permissions);
+  if (!entry) return canWriteEntries(can);
   if (entry.recordStatus === "void") return false;
   if (entry.allowedActions !== undefined) {
     return entry.allowedActions.includes("edit");
   }
   if (entry.type === "transfer") {
-    return canWriteEntries(permissions) && canRecordTransfers(permissions);
+    return canWriteEntries(can) && canRecordTransfers(can);
   }
-  return canWriteEntries(permissions);
+  return canWriteEntries(can);
 }
 
 export function canVoidEntry(
-  permissions: ReadonlySet<string>,
+  can: Can,
   entry: EntryPermissionSubject | null | undefined,
 ): boolean {
   if (!entry || entry.recordStatus === "void") return false;
@@ -82,15 +75,15 @@ export function canVoidEntry(
   if (entry.allowedActions !== undefined) {
     return entry.allowedActions.includes("void");
   }
-  if (!permissions.has("finance.entries.void")) return false;
+  if (!can("finance.entries.void")) return false;
   if (entry.type === "transfer") {
-    return canRecordTransfers(permissions);
+    return canRecordTransfers(can);
   }
   return true;
 }
 
 export function canAttachToEntry(
-  permissions: ReadonlySet<string>,
+  can: Can,
   entry: EntryPermissionSubject | null | undefined,
   category?: Pick<ExpenseCategory, "field_toggles"> | null,
 ): boolean {
@@ -101,32 +94,32 @@ export function canAttachToEntry(
   if (entry.allowedActions !== undefined) {
     return entry.allowedActions.includes("attach");
   }
-  return canWriteEntries(permissions);
+  return canWriteEntries(can);
 }
 
 export function canOverrideEntryRate(
-  permissions: ReadonlySet<string>,
+  can: Can,
   entry: EntryPermissionSubject | null | undefined,
 ): boolean {
   if (!entry || entry.recordStatus === "void") return false;
   if (entry.allowedActions !== undefined) {
     return entry.allowedActions.includes("override_rate");
   }
-  return permissions.has("finance.rates.override");
+  return can("finance.rates.override");
 }
 
 export function canReadEntryHistory(
-  permissions: ReadonlySet<string>,
+  can: Can,
   _entry?: EntryPermissionSubject | null | undefined,
 ): boolean {
-  return permissions.has("finance.history.read");
+  return can("finance.history.read");
 }
 
 export function canRestoreEntryHistory(
-  permissions: ReadonlySet<string>,
+  can: Can,
   entry: EntryPermissionSubject | null | undefined,
 ): boolean {
-  if (!permissions.has("finance.history.restore")) return false;
+  if (!can("finance.history.restore")) return false;
   if (entry?.recordStatus === "void") return false;
   if (entry?.allowedActions !== undefined) {
     return entry.allowedActions.includes("restore");

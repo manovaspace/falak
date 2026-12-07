@@ -11,6 +11,7 @@ import {
   routeRuleFor,
 } from "./access";
 import type { SessionRole } from "./auth-client";
+import { canOf } from "./capabilities";
 
 // Mirrors apps/api/internal/modules/identity/permissions.go.
 const ROLE_PERMISSIONS: Record<SessionRole, readonly string[]> = {
@@ -118,7 +119,7 @@ const ROLES: readonly SessionRole[] = [
   "staff",
 ];
 
-const permissionsFor = (role: SessionRole) => new Set(ROLE_PERMISSIONS[role]);
+const permissionsFor = (role: SessionRole) => canOf(ROLE_PERMISSIONS[role]);
 
 const ALL_MODULES = new Set(["inventory", "finance", "people"]);
 
@@ -192,11 +193,8 @@ describe("access manifest prefix matching", () => {
   });
 
   it("normalizes query strings and trailing slashes", () => {
-    assert.equal(
-      canAccess("/inventory/items?filter=low", new Set<string>()),
-      false,
-    );
-    assert.equal(canAccess("/inventory/items/", new Set<string>()), false);
+    assert.equal(canAccess("/inventory/items?filter=low", canOf([])), false);
+    assert.equal(canAccess("/inventory/items/", canOf([])), false);
   });
 
   it("applies the same decision to nested routes", () => {
@@ -215,9 +213,9 @@ describe("access manifest prefix matching", () => {
   it("gives owner every admin permission plus admin assignment", () => {
     const owner = permissionsFor("owner");
     for (const permission of ROLE_PERMISSIONS.admin) {
-      assert.equal(owner.has(permission), true, permission);
+      assert.equal(owner(permission), true, permission);
     }
-    assert.equal(owner.has("users.admins.manage"), true);
+    assert.equal(owner("users.admins.manage"), true);
   });
 
   it("keeps the root and unknown paths open for every role", () => {
@@ -361,7 +359,7 @@ describe("module-gated navigation", () => {
   });
 
   it("keeps the organization area in every organization", () => {
-    const nav = navigationFor(admin, new Set());
+    const nav = navigationFor(admin, new Set([]));
     assert.deepEqual(nav.modules, []);
     assert.deepEqual(
       nav.organization?.sections.map((section) => section.key),
@@ -372,7 +370,7 @@ describe("module-gated navigation", () => {
   it("treats the organization area as always enabled", () => {
     const org = MODULE_REGISTRY.find((manifest) => manifest.key === "org");
     assert.ok(org);
-    assert.equal(moduleEnabled(org, new Set()), true);
+    assert.equal(moduleEnabled(org, new Set([])), true);
   });
 });
 
@@ -389,7 +387,7 @@ describe("module-gated routes", () => {
   it("leaves shared routes open to every module set", () => {
     for (const path of ["/", "/me", "/org/members", "/org/plan"]) {
       assert.equal(routeModuleFor(path), null);
-      assert.equal(canUseModule(path, new Set()), true, path);
+      assert.equal(canUseModule(path, new Set([])), true, path);
     }
   });
 
@@ -418,16 +416,16 @@ describe("module-gated routes", () => {
   });
 
   it("gates the People screens on people.manage and people.payroll.read, not on the staff permission", () => {
-    assert.equal(canAccess("/people", new Set(["users.staff.manage"])), false);
-    assert.equal(canAccess("/people", new Set(["people.manage"])), false);
+    assert.equal(canAccess("/people", canOf(["users.staff.manage"])), false);
+    assert.equal(canAccess("/people", canOf(["people.manage"])), false);
     assert.equal(
-      canAccess("/people", new Set(["people.manage", "people.payroll.read"])),
+      canAccess("/people", canOf(["people.manage", "people.payroll.read"])),
       true,
     );
   });
 
   it("hides /inventory and /inventory/history from cashier without inventory permissions", () => {
-    const cashier = new Set([
+    const cashier = canOf([
       "finance.entries.read.own",
       "finance.entries.write.own",
     ]);
@@ -449,7 +447,7 @@ describe("module-gated routes", () => {
   });
 
   it("allows cashier finance.entries.read.own on /finance and /finance/expenses and parties.read on /finance/providers", () => {
-    const cashier = new Set([
+    const cashier = canOf([
       "finance.entries.read.own",
       "finance.entries.write.own",
     ]);
@@ -465,7 +463,7 @@ describe("module-gated routes", () => {
       ["overview", "expenses"],
     );
 
-    const partiesOnly = new Set(["parties.read"]);
+    const partiesOnly = canOf(["parties.read"]);
     assert.equal(canAccess("/finance", partiesOnly), true);
     assert.equal(canAccess("/finance/providers", partiesOnly), true);
   });

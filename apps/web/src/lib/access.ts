@@ -1,6 +1,7 @@
 import { MODULE_REGISTRY } from "../modules/registry";
 import type { ModuleManifest, ModuleSection } from "../modules/types";
 import type { Session } from "./auth-client";
+import type { Can } from "./capabilities";
 import type { ModuleName } from "./modules";
 
 /** A permission string as the session reports it. */
@@ -95,22 +96,30 @@ export function routeRuleFor(pathname: string): RouteRule {
   return match ?? DEFAULT_RULE;
 }
 
-/** Whether the session permissions may open this pathname. */
-export function canAccess(
-  pathname: string,
-  permissions: ReadonlySet<string>,
+/**
+ * Whether a page rule is open to the caller. `permission` null means every
+ * signed-in account; otherwise `permission` or any `extraPermissions` grants
+ * it, and every `requiredPermissions` must also hold.
+ */
+export function pageAllowed(
+  rule: Pick<
+    RouteRule,
+    "permission" | "extraPermissions" | "requiredPermissions"
+  >,
+  can: Can,
 ): boolean {
-  const { permission, extraPermissions, requiredPermissions } =
-    routeRuleFor(pathname);
+  const { permission, extraPermissions, requiredPermissions } = rule;
   if (permission === null) return true;
-  if (
-    requiredPermissions &&
-    !requiredPermissions.every((req) => permissions.has(req))
-  ) {
+  if (requiredPermissions && !requiredPermissions.every((req) => can(req))) {
     return false;
   }
-  if (permissions.has(permission)) return true;
-  return Boolean(extraPermissions?.some((alt) => permissions.has(alt)));
+  if (can(permission)) return true;
+  return Boolean(extraPermissions?.some((alt) => can(alt)));
+}
+
+/** Whether the caller's capabilities may open this pathname. */
+export function canAccess(pathname: string, can: Can): boolean {
+  return pageAllowed(routeRuleFor(pathname), can);
 }
 
 export type RouteModuleRule = {
@@ -159,18 +168,10 @@ export function moduleEnabled(
 /** Sections of one module this account may see and open, in manifest order. */
 export function visibleSections(
   manifest: ModuleManifest,
-  permissions: ReadonlySet<string>,
+  can: Can,
 ): readonly ModuleSection[] {
   return manifest.sections.filter(
-    (section) =>
-      !section.hidden &&
-      (section.permission === null ||
-        ((!section.requiredPermissions ||
-          section.requiredPermissions.every((req) => permissions.has(req))) &&
-          (permissions.has(section.permission) ||
-            Boolean(
-              section.extraPermissions?.some((alt) => permissions.has(alt)),
-            )))),
+    (section) => !section.hidden && pageAllowed(section, can),
   );
 }
 
@@ -186,12 +187,12 @@ export type NavGroup = {
  * are left out, so a finance tab never leads to a denial screen.
  */
 export function navigationFor(
-  permissions: ReadonlySet<string>,
+  can: Can,
   modules?: ReadonlySet<string>,
 ): { modules: NavGroup[]; organization: NavGroup | null } {
   const groups: NavGroup[] = MODULE_REGISTRY.map((manifest) => ({
     manifest,
-    sections: visibleSections(manifest, permissions),
+    sections: visibleSections(manifest, can),
   })).filter((group) => group.sections.length > 0);
   return {
     modules: groups.filter(

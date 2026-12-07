@@ -305,6 +305,21 @@ async function handleApiRequest(
   if (path === "/api/v1/orgs") {
     return jsonResponse(MOCK_ORGS);
   }
+  if (path === "/api/v1/me/capabilities") {
+    const permissions = activeConfig.permissions ?? ALL_PERMISSIONS;
+    const manifest = {
+      org_id: MOCK_ORG_FRYTO.id,
+      version: "sb-capabilities",
+      modules: [...ALL_MODULES],
+      permissions: Object.fromEntries(
+        permissions.map((permission) => [permission, { scope: "org" }]),
+      ),
+      fields: {},
+    };
+    const response = jsonResponse(manifest);
+    response.headers.set("X-Capabilities-Version", manifest.version);
+    return response;
+  }
   if (path === "/api/v1/meta/version") {
     return jsonResponse({ version: "0.37.0-storybook", commit: "storybook" });
   }

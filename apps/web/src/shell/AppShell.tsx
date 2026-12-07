@@ -26,7 +26,6 @@ import {
   visibleSections,
 } from "../lib/access";
 import {
-  usePermissions,
   useSessionBranding,
   useSessionPlan,
   useSessionRoles,
@@ -43,6 +42,7 @@ import { planName } from "../lib/plan";
 import { resolveShellTitle, useShellTitleOverride } from "../lib/shell-title";
 import type { InventoryFilter, Store, User } from "../lib/store";
 import { useOnline } from "../lib/use-online";
+import { useCan } from "../shared/capabilities";
 import { formatNumber } from "../shared/format";
 import AlertsSheet from "./AlertsSheet";
 import AppDrawer from "./AppDrawer";
@@ -88,7 +88,7 @@ export default function AppShell({
   const pathname = usePathname();
   const { locale, t } = useI18n();
   const pageOverride = useShellTitleOverride();
-  const permissions = usePermissions();
+  const can = useCan();
   const sessionRoles = useSessionRoles();
   const branding = useSessionBranding();
   const plan = useSessionPlan();
@@ -121,11 +121,9 @@ export default function AppShell({
     onWorkspaceRoot ? null : pageTitle,
     brandingImages.icon,
   );
-  const navigation = navigationFor(permissions, modules);
+  const navigation = navigationFor(can, modules);
   const sectionTabs =
-    location.module && moduleOn
-      ? visibleSections(location.module, permissions)
-      : [];
+    location.module && moduleOn ? visibleSections(location.module, can) : [];
   const hasMobileModuleBar =
     location.module !== null &&
     moduleOn &&

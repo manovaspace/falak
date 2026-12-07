@@ -2,6 +2,7 @@ import type {
   ClosedPaymentMethod,
   SpreadPaymentResult,
 } from "@falak/core/api/generated";
+import type { Can } from "./capabilities";
 import type { MessageKey } from "./i18n";
 import type { PaymentMethod } from "./store";
 
@@ -40,19 +41,16 @@ export function toClosedPaymentMethod(
   return method;
 }
 
-export function canReadPayments(permissions: ReadonlySet<string>): boolean {
-  return (
-    permissions.has("finance.entries.read") ||
-    permissions.has("finance.entries.read.own")
-  );
+export function canReadPayments(can: Can): boolean {
+  return can("finance.entries.read") || can("finance.entries.read.own");
 }
 
-export function canRecordPayments(permissions: ReadonlySet<string>): boolean {
-  return permissions.has("finance.payments.record");
+export function canRecordPayments(can: Can): boolean {
+  return can("finance.payments.record");
 }
 
 export function canVoidPayment(
-  permissions: ReadonlySet<string>,
+  can: Can,
   payment:
     | { voided_at?: string | null; allowed_actions?: readonly string[] }
     | null
@@ -62,11 +60,11 @@ export function canVoidPayment(
   if (payment.allowed_actions !== undefined) {
     return payment.allowed_actions.includes("void");
   }
-  return permissions.has("finance.payments.void");
+  return can("finance.payments.void");
 }
 
 export function canAllocatePrepayment(
-  permissions: ReadonlySet<string>,
+  can: Can,
   payment:
     | {
         voided_at?: string | null;
@@ -86,7 +84,7 @@ export function canAllocatePrepayment(
   if (payment.allowed_actions !== undefined) {
     return payment.allowed_actions.includes("allocate");
   }
-  return permissions.has("finance.payments.record");
+  return can("finance.payments.record");
 }
 
 export function minorUnitsToToman(

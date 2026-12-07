@@ -1,3 +1,4 @@
+import type { Can } from "./capabilities";
 import { canOpenEntryCreate } from "./entry-rules";
 import type { IconName } from "./icon-name";
 import type { OperationAction } from "./store";
@@ -34,16 +35,16 @@ export const quickOperations: OperationAction[] = [
 ];
 
 export function operationsForPermissions(
-  permissions: ReadonlySet<string>,
+  can: Can,
   modules?: ReadonlySet<string>,
 ): OperationAction[] {
   const actions: OperationAction[] = [];
-  if (permissions.has("inventory.receive")) actions.push("receive");
-  if (permissions.has("inventory.write")) {
+  if (can("inventory.receive")) actions.push("receive");
+  if (can("inventory.write")) {
     actions.push("transfer", "consume", "waste");
   }
-  if (permissions.has("inventory.adjust")) actions.push("adjust");
-  if (canOpenEntryCreate(permissions)) actions.push("expense");
+  if (can("inventory.adjust")) actions.push("adjust");
+  if (canOpenEntryCreate(can)) actions.push("expense");
   if (!modules) return actions;
   return actions.filter((action) =>
     action === "expense" ? modules.has("finance") : modules.has("inventory"),
@@ -58,11 +59,11 @@ export function transactionHref(id: string): string {
 
 export function operationFromParam(
   value: string | null,
-  permissions?: ReadonlySet<string>,
+  can?: Can,
   modules?: ReadonlySet<string>,
 ): OperationAction | null {
-  if (!value || !permissions) return null;
-  const allowed = operationsForPermissions(permissions, modules);
+  if (!value || !can) return null;
+  const allowed = operationsForPermissions(can, modules);
   return allowed.find((action) => action === value) ?? null;
 }
 

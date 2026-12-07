@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import { canOf } from "./capabilities";
 import {
   CURRENT_ACCOUNT_DIRECTIONS,
   canInviteParty,
@@ -22,7 +23,7 @@ import {
 
 describe("party and current account permission gates", () => {
   it("gates party reads, writes, payment-detail management, sensitive reads, member linking and invitations", () => {
-    const empty = new Set<string>();
+    const empty = canOf([]);
     assert.equal(canReadParties(empty), false);
     assert.equal(canWriteParties(empty), false);
     assert.equal(canManagePartyPaymentDetails(empty), false);
@@ -31,13 +32,13 @@ describe("party and current account permission gates", () => {
     assert.equal(canInviteParty(empty), false);
     assert.equal(canReadCurrentAccounts(empty), false);
 
-    const writerOnly = new Set(["parties.read", "parties.write"]);
+    const writerOnly = canOf(["parties.read", "parties.write"]);
     assert.equal(canReadParties(writerOnly), true);
     assert.equal(canWriteParties(writerOnly), true);
     assert.equal(canManagePartyPaymentDetails(writerOnly), false);
     assert.equal(canLinkPartyMember(writerOnly), false);
 
-    const manager = new Set([
+    const manager = canOf([
       "parties.read",
       "parties.write",
       "parties.payment_details.manage",

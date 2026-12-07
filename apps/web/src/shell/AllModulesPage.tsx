@@ -3,19 +3,17 @@
 import { useMemo } from "react";
 import { ModuleHome } from "../components/ModuleHomeGrid";
 import { navigationFor } from "../lib/access";
-import { useModules, usePermissions } from "../lib/auth";
+import { useModules } from "../lib/auth";
 import { useI18n } from "../lib/i18n";
+import { useCan } from "../shared/capabilities";
 import { ModuleGrid } from "./ModuleGrid";
 import { buildLauncherTiles } from "./ModuleLauncher";
 
 export function AllModulesPage() {
   const { localizeDigits, t } = useI18n();
-  const permissions = usePermissions();
+  const can = useCan();
   const modules = useModules();
-  const navigation = useMemo(
-    () => navigationFor(permissions, modules),
-    [permissions, modules],
-  );
+  const navigation = useMemo(() => navigationFor(can, modules), [can, modules]);
 
   const tiles = useMemo(
     () =>

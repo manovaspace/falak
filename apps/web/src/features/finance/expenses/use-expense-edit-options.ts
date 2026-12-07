@@ -2,10 +2,10 @@
 
 import { useMemo, useState } from "react";
 import type { EntityPickerOption } from "../../../components/wizards/EntityPicker";
-import { usePermissions } from "../../../lib/auth";
 import { useI18n } from "../../../lib/i18n";
 import type { Expense } from "../../../lib/store";
 import { useDebouncedValue } from "../../../lib/use-debounced-value";
+import { useCan } from "../../../shared/capabilities";
 import { useExpenseCategories } from "../api/categories";
 import { useMoneyAccounts } from "../api/money-accounts";
 import { usePartyOptions } from "../api/parties";
@@ -58,8 +58,8 @@ function providerOption(provider: Provider): EntityPickerOption {
  */
 export function useExpenseEditOptions(expense: Expense): ExpenseEditOptions {
   const { locale } = useI18n();
-  const permissions = usePermissions();
-  const canReadParties = permissions.has("parties.read");
+  const can = useCan();
+  const canReadParties = can("parties.read");
   const categories = useExpenseCategories();
   const accountAll = useMoneyAccounts({ includeInactive: false });
   const providerAll = useProviders();

@@ -1,5 +1,6 @@
 import type { AuthenticatedRequest } from "@falak/core";
 import { accessBlockFromResponse, reportAccessBlock } from "../access-block";
+import { observeCapabilitiesVersion } from "../capabilities-version";
 import { API_BASE, REQUEST_TIMEOUT_MS, timedFetch } from "./http";
 import { refresh } from "./refresh";
 import { getAccessToken } from "./store";
@@ -10,17 +11,19 @@ export const authenticatedRequest: AuthenticatedRequest = async (
   init,
 ) => {
   const url = `${API_BASE}${path.startsWith("/") ? path : `/${path}`}`;
-  const send = (token: string | null) => {
+  const send = async (token: string | null) => {
     const headers = new Headers(init?.headers);
     if (token) headers.set("Authorization", `Bearer ${token}`);
     if (!headers.has("Content-Type") && init?.body) {
       headers.set("Content-Type", "application/json");
     }
-    return timedFetch(
+    const response = await timedFetch(
       url,
       { ...init, headers, credentials: "include" },
       REQUEST_TIMEOUT_MS,
     );
+    observeCapabilitiesVersion(response);
+    return response;
   };
   let response = await noteAccessBlock(await send(getAccessToken()));
   if (response.status === 401 && (await refresh())) {

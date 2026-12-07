@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import { canOf } from "./capabilities";
 import {
   applySpreadProposal,
   CLOSED_PAYMENT_METHODS,
@@ -16,17 +17,17 @@ import {
 
 describe("payment permission gates", () => {
   it("grants read only with finance.entries.read or finance.entries.read.own", () => {
-    assert.equal(canReadPayments(new Set()), false);
-    assert.equal(canReadPayments(new Set(["finance.entries.read"])), true);
-    assert.equal(canReadPayments(new Set(["finance.entries.read.own"])), true);
+    assert.equal(canReadPayments(canOf([])), false);
+    assert.equal(canReadPayments(canOf(["finance.entries.read"])), true);
+    assert.equal(canReadPayments(canOf(["finance.entries.read.own"])), true);
   });
 
   it("gates recording and voiding separately", () => {
-    const recordOnly = new Set(["finance.payments.record"]);
+    const recordOnly = canOf(["finance.payments.record"]);
     assert.equal(canRecordPayments(recordOnly), true);
     assert.equal(canVoidPayment(recordOnly, { voided_at: null }), false);
 
-    const voidOnly = new Set(["finance.payments.void"]);
+    const voidOnly = canOf(["finance.payments.void"]);
     assert.equal(canRecordPayments(voidOnly), false);
     assert.equal(canVoidPayment(voidOnly, { voided_at: null }), true);
     assert.equal(
@@ -36,7 +37,7 @@ describe("payment permission gates", () => {
   });
 
   it("honors server allowed_actions when present", () => {
-    const all = new Set(["finance.payments.record", "finance.payments.void"]);
+    const all = canOf(["finance.payments.record", "finance.payments.void"]);
     assert.equal(
       canVoidPayment(all, { voided_at: null, allowed_actions: [] }),
       false,
@@ -53,7 +54,7 @@ describe("payment permission gates", () => {
   });
 
   it("allows prepayment allocation only for active unallocated counterparty payments with record permission", () => {
-    const perms = new Set(["finance.payments.record"]);
+    const perms = canOf(["finance.payments.record"]);
     assert.equal(
       canAllocatePrepayment(perms, {
         voided_at: null,

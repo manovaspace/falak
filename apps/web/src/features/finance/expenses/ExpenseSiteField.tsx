@@ -8,8 +8,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@manovaspace/ui";
-import { usePermissions } from "../../../lib/auth";
 import { useI18n } from "../../../lib/i18n";
+import { useCan } from "../../../shared/capabilities";
 import { type SiteOption, useSiteOptions } from "../../org";
 
 const WHOLE_ORG_SITE_VALUE = "__whole_org__";
@@ -48,8 +48,8 @@ export function ExpenseSiteField({
   onChange,
 }: ExpenseSiteFieldProps) {
   const { t } = useI18n();
-  const permissions = usePermissions();
-  const canReadSites = permissions.has("structure.sites.read");
+  const can = useCan();
+  const canReadSites = can("structure.sites.read");
   const { sites } = useSiteOptions(canReadSites);
   const options = visibleExpenseSites(sites, value);
   if (options.length === 0) return null;

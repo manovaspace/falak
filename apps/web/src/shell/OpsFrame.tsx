@@ -21,7 +21,6 @@ import {
   useCurrentUser,
   useModules,
   useOrgs,
-  usePermissions,
 } from "../lib/auth";
 import { retry, signOut, switchOrg } from "../lib/auth-client";
 import { clearBrandingImages } from "../lib/branding/images";
@@ -41,6 +40,7 @@ import { ShellTitleProvider } from "../lib/shell-title";
 import type { InventoryFilter, OperationAction } from "../lib/store";
 import { tenantHostForSlug } from "../lib/tenant/host";
 import { useHostTenant } from "../lib/tenant/use-host-tenant";
+import { useCapabilities } from "../shared/capabilities";
 import { KitLocaleBridge } from "../shared/kit-locale";
 import { queryClient } from "../shared/query-client";
 import AppShell from "./AppShell";
@@ -75,7 +75,11 @@ function OpsLayoutContent({ children }: { children: ReactNode }) {
   const directory = useOrgs();
   const { tenant: hostTenant } = useHostTenant();
   const user = useCurrentUser();
-  const permissions = usePermissions();
+  const {
+    can,
+    ready: capabilitiesReady,
+    failed: capabilitiesFailed,
+  } = useCapabilities();
   const modules = useModules();
 
   const session = authStatus === "authenticated" ? auth.session : null;
@@ -95,7 +99,7 @@ function OpsLayoutContent({ children }: { children: ReactNode }) {
   const hostMismatch = session?.hostMismatch ?? null;
   const block = authStatus === "blocked" ? auth.block : accessBlock;
   const moduleAllowed = canUseModule(pathname, modules);
-  const permitted = canAccess(pathname, permissions);
+  const permitted = canAccess(pathname, can);
 
   const gate = shellGate({
     accessBlock: block,
@@ -105,6 +109,7 @@ function OpsLayoutContent({ children }: { children: ReactNode }) {
     hostMismatch: hostMismatch !== null,
     needsOrgPicker,
     moduleAllowed,
+    capabilitiesReady,
     permitted,
   });
 
@@ -113,7 +118,7 @@ function OpsLayoutContent({ children }: { children: ReactNode }) {
 
   const activeAction = operationFromParam(
     searchParams.get(OPERATION_PARAM),
-    permissions,
+    can,
     modules,
   );
 
@@ -133,7 +138,7 @@ function OpsLayoutContent({ children }: { children: ReactNode }) {
 
   const handleAction = useCallback(
     (action: OperationAction) => {
-      if (operationFromParam(action, permissions, modules) !== action) {
+      if (operationFromParam(action, can, modules) !== action) {
         return;
       }
       router.push(
@@ -145,7 +150,7 @@ function OpsLayoutContent({ children }: { children: ReactNode }) {
         { scroll: false },
       );
     },
-    [modules, permissions, pathname, searchParams, router],
+    [modules, can, pathname, searchParams, router],
   );
 
   const closeAction = useCallback(() => {
@@ -249,6 +254,11 @@ function OpsLayoutContent({ children }: { children: ReactNode }) {
   // Every state below needs a signed-in account and its session.
   if (!user || !session) {
     return <BootScreen />;
+  }
+
+  // The manifest decides every route; a failed read cannot be guessed past.
+  if (capabilitiesFailed) {
+    return <ServerUnavailable reason="unreachable" />;
   }
 
   // One manifest decides every route; the API enforces the same permissions.

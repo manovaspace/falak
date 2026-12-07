@@ -19,7 +19,6 @@ import {
   AppListPage,
   type AppListPageFilters,
 } from "../../components/page/AppListPage";
-import { usePermissions } from "../../lib/auth";
 import { useI18n } from "../../lib/i18n";
 import { replaceListSearch } from "../../lib/list";
 import { singleField } from "../../lib/list/filter-fields";
@@ -29,6 +28,7 @@ import {
   currentAccountBalanceToman,
   currentAccountDirectionLabelKey,
 } from "../../lib/party-rules";
+import { useCan } from "../../shared/capabilities";
 import { usePrefetch } from "../../shared/use-prefetch";
 import {
   type CurrentAccountDirectionFilter,
@@ -63,8 +63,8 @@ function directionBadgeVariant(
  */
 export default function CurrentAccountsPage() {
   const { t, locale } = useI18n();
-  const permissions = usePermissions();
-  const canRead = canReadCurrentAccounts(permissions);
+  const can = useCan();
+  const canRead = canReadCurrentAccounts(can);
   const prefetchQuery = usePrefetch();
   const searchParams = useSearchParams();
   const state = usePartyListState();

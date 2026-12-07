@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import { canOf } from "./capabilities";
 import {
   operationFromParam,
   operationsForPermissions,
@@ -7,22 +8,23 @@ import {
   withOperationParam,
 } from "./operations";
 
-const staffPerms = new Set([
+const staffPerms = canOf([
   "inventory.catalog.read",
   "inventory.receive",
   "inventory.write",
   "movements.read.own",
 ]);
-const supervisorPerms = new Set([
+const supervisorList = [
   "inventory.catalog.read",
   "inventory.balance.read",
   "inventory.receive",
   "inventory.write",
   "inventory.adjust",
   "movements.read.all",
-]);
-const adminPerms = new Set([...supervisorPerms, "finance.entries.write"]);
-const cashierPerms = new Set([
+];
+const supervisorPerms = canOf(supervisorList);
+const adminPerms = canOf([...supervisorList, "finance.entries.write"]);
+const cashierPerms = canOf([
   "finance.entries.read.own",
   "finance.entries.write.own",
 ]);
@@ -117,7 +119,7 @@ describe("operation URL state", () => {
 
   it("allows entry wizard when granted M1 write or transfer permission", () => {
     const finance = new Set(["finance"]);
-    const perms = new Set(["finance.transfers.record"]);
+    const perms = canOf(["finance.transfers.record"]);
     assert.deepEqual(operationsForPermissions(perms, finance), ["expense"]);
     assert.equal(operationFromParam("expense", perms, finance), "expense");
   });

@@ -13,6 +13,7 @@ import {
   SearchParamsContext,
 } from "next/dist/shared/lib/hooks-client-context.shared-runtime";
 import type { ReactElement } from "react";
+import type { CapabilityManifest } from "../lib/capabilities";
 import { I18nProvider, type Locale } from "../lib/i18n";
 import {
   resetForTests,
@@ -20,7 +21,9 @@ import {
   setStarted,
 } from "../lib/session/store";
 import type { Session } from "../lib/session/types";
+import { capabilitiesKey } from "../shared/capabilities";
 import { KitLocaleBridge } from "../shared/kit-locale";
+import { queryRoots } from "../shared/query-keys";
 
 export { fireEvent, screen, within } from "@testing-library/react";
 
@@ -103,6 +106,15 @@ export function renderWithProviders(
   const queryClient =
     options.queryClient ??
     new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  if (seededCapabilities) {
+    queryClient.setQueryDefaults(queryRoots.capabilities, {
+      staleTime: Number.POSITIVE_INFINITY,
+    });
+    queryClient.setQueryData(
+      capabilitiesKey(seededCapabilities.orgId),
+      seededCapabilities.manifest,
+    );
+  }
 
   return render(
     <QueryClientProvider client={queryClient}>
@@ -133,29 +145,48 @@ export function makeTestQueryClient(): QueryClient {
   });
 }
 
-/** Seeds an authenticated session with the given permissions without triggering network refresh. */
+/** The manifest a seeded session stands for: every permission granted org-wide. */
+let seededCapabilities: { orgId: string; manifest: CapabilityManifest } | null =
+  null;
+
+/**
+ * Seeds an authenticated session with the given permissions without triggering
+ * network refresh. The capability manifest the screens read is seeded with the
+ * same permissions, so `useCan()` answers from the same list.
+ */
 export function seedTestSession(
   permissions: string[] = [],
   overrides: Partial<Session> = {},
 ): void {
   setStarted(true);
-  setSessionState({
-    status: "authenticated",
-    session: {
-      subject: "user-1",
-      displayName: "Test User",
-      roles: ["admin"],
-      permissions,
-      modules: ["inventory", "finance", "people"],
-      org: { id: "org-1", name: "Test Org" },
-      orgs: [{ id: "org-1", name: "Test Org" }],
-      orgsLoaded: true,
-      ...overrides,
+  const session: Session = {
+    subject: "user-1",
+    displayName: "Test User",
+    roles: ["admin"],
+    permissions,
+    modules: ["inventory", "finance", "people"],
+    org: { id: "org-1", name: "Test Org" },
+    orgs: [{ id: "org-1", name: "Test Org" }],
+    orgsLoaded: true,
+    ...overrides,
+  };
+  setSessionState({ status: "authenticated", session });
+  seededCapabilities = {
+    orgId: session.org?.id ?? "org-1",
+    manifest: {
+      org_id: session.org?.id ?? "org-1",
+      version: "test",
+      modules: [...session.modules],
+      permissions: Object.fromEntries(
+        permissions.map((permission) => [permission, { scope: "org" }]),
+      ),
+      fields: {},
     },
-  });
+  };
 }
 
 /** Resets auth session store state after tests that called `seedTestSession`. */
 export function resetTestSession(): void {
   resetForTests();
+  seededCapabilities = null;
 }

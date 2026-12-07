@@ -9,7 +9,6 @@ import {
   useState,
 } from "react";
 import type { EntityPickerOption } from "../../components/wizards/EntityPicker";
-import { usePermissions } from "../../lib/auth";
 import { useI18n } from "../../lib/i18n";
 import {
   applySpreadProposal,
@@ -25,6 +24,7 @@ import {
   type SubmitEvent,
   type SubmitPhase,
 } from "../../lib/submit-phase";
+import { useCan } from "../../shared/capabilities";
 import { apiErrorMessageKey } from "../../shared/errors";
 import { useMoneyAccounts } from "./api/money-accounts";
 import { usePartyOptions } from "./api/parties";
@@ -49,8 +49,8 @@ export function useRecordFinancePaymentSheet({
 }) {
   const { locale, t, localizeDigits } = useI18n();
   const kitLocale = locale === "fa" ? "fa-IR" : "en-US";
-  const permissions = usePermissions();
-  const canReadParties = permissions.has("parties.read");
+  const can = useCan();
+  const canReadParties = can("parties.read");
 
   const accountsQuery = useMoneyAccounts({
     includeInactive: false,

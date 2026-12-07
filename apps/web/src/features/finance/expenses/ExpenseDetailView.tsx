@@ -3,7 +3,6 @@
 import { Alert, AlertDescription, Badge, Button, cn } from "@manovaspace/ui";
 import { useState } from "react";
 import Icon from "../../../components/Icon";
-import { usePermissions } from "../../../lib/auth";
 import {
   canAttachToEntry,
   canOverrideEntryRate,
@@ -17,6 +16,7 @@ import {
 } from "../../../lib/expense-status";
 import { type MessageKey, useI18n } from "../../../lib/i18n";
 import type { Expense, ExpensePayment } from "../../../lib/store";
+import { useCan } from "../../../shared/capabilities";
 import { apiErrorMessageKey } from "../../../shared/errors";
 import { useSiteOptions } from "../../org";
 import { useExpenseCategories } from "../api/categories";
@@ -74,7 +74,7 @@ export function ExpenseDetailView({
   onVoid,
 }: ExpenseDetailViewProps) {
   const { locale, t, localizeDigits } = useI18n();
-  const permissions = usePermissions();
+  const can = useCan();
   const voidEntryMutation = useVoidEntry();
   const [imageOpen, setImageOpen] = useState(false);
   const [voidOpen, setVoidOpen] = useState(false);
@@ -83,7 +83,7 @@ export function ExpenseDetailView({
   const { data: categories = [] } = useExpenseCategories();
   const { data: accounts } = useFinanceAccounts({ includeInactive: true });
   const { data: moneyAccounts } = useMoneyAccounts({ includeInactive: true });
-  const { sites } = useSiteOptions(permissions.has("structure.sites.read"));
+  const { sites } = useSiteOptions(can("structure.sites.read"));
   const isTransfer = expense.type === "transfer";
   const category = categories.find((c) => c.id === expense.categoryId);
   const multiSiteOptions = visibleExpenseSites(sites, expense.siteId);
@@ -118,10 +118,10 @@ export function ExpenseDetailView({
         ?.label ?? expense.toMoneyAccountName)
     : expense.toMoneyAccountName;
   const status = expenseDetailStatus(expense);
-  const canAttach = canAttachToEntry(permissions, expense, category);
-  const canOverrideRate = canOverrideEntryRate(permissions, expense);
-  const canVoidThisEntry = canVoidEntry(permissions, expense);
-  const canVoidPayments = permissions.has("finance.payments.void");
+  const canAttach = canAttachToEntry(can, expense, category);
+  const canOverrideRate = canOverrideEntryRate(can, expense);
+  const canVoidThisEntry = canVoidEntry(can, expense);
+  const canVoidPayments = can("finance.payments.void");
   const partyId = expense.counterpartyPartyId ?? expense.providerId;
   const partyLabel = expense.counterpartyName ?? expense.providerName;
 

@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { afterEach, describe, it } from "node:test";
 import { SearchParamsContext } from "next/dist/shared/lib/hooks-client-context.shared-runtime";
 import { navigationFor } from "../../../lib/access";
+import type { Can } from "../../../lib/capabilities";
+import { canOf } from "../../../lib/capabilities";
 import { messages } from "../../../lib/i18n";
 import { operationsForPermissions } from "../../../lib/operations";
 import { opsApi } from "../../../shared/api";
@@ -24,7 +26,7 @@ import {
 import { categoryName, type ExpenseCategory } from "../model/categories";
 import ExpensesPage from "./ExpensesPage";
 
-const adminPermissions = new Set([
+const adminPermissions = canOf([
   "inventory.catalog.manage",
   "inventory.balance.read",
   "finance.entries.read",
@@ -32,7 +34,7 @@ const adminPermissions = new Set([
   "users.staff.manage",
   "reports.read",
 ]);
-const staffPermissions = new Set([
+const staffPermissions = canOf([
   "inventory.catalog.read",
   "inventory.write",
   "movements.read.own",
@@ -84,7 +86,7 @@ describe("Expenses Subsystem", () => {
 
   it("configures operations menu based on permissions", () => {
     const adminOps = operationsForPermissions(
-      new Set([
+      canOf([
         "inventory.receive",
         "inventory.write",
         "inventory.adjust",
@@ -100,7 +102,7 @@ describe("Expenses Subsystem", () => {
       "expense",
     ]);
     const staffOps = operationsForPermissions(
-      new Set(["inventory.receive", "inventory.write"]),
+      canOf(["inventory.receive", "inventory.write"]),
     );
     assert.deepEqual(staffOps, ["receive", "transfer", "consume", "waste"]);
     assert.equal(staffOps.includes("expense"), false);
@@ -109,12 +111,12 @@ describe("Expenses Subsystem", () => {
 
   it("shows the finance module with expenses to admin and hides it from staff", () => {
     const enabled = new Set(["inventory", "finance"]);
-    const financeFor = (permissions: ReadonlySet<string>) =>
+    const financeFor = (permissions: Can) =>
       navigationFor(permissions, enabled).modules.find(
         (group) => group.manifest.key === "finance",
       );
 
-    const adminFinance = financeFor(new Set(adminPermissions));
+    const adminFinance = financeFor(adminPermissions);
     assert.equal(
       adminFinance?.sections.some((section) => section.key === "expenses"),
       true,
@@ -124,7 +126,7 @@ describe("Expenses Subsystem", () => {
       true,
     );
 
-    const readOnlyFinance = financeFor(new Set(["finance.entries.read"]));
+    const readOnlyFinance = financeFor(canOf(["finance.entries.read"]));
     assert.equal(
       readOnlyFinance?.sections.some((section) => section.key === "expenses"),
       true,
@@ -133,7 +135,7 @@ describe("Expenses Subsystem", () => {
       readOnlyFinance?.sections.some((section) => section.key === "categories"),
       false,
     );
-    assert.equal(financeFor(new Set(staffPermissions)), undefined);
+    assert.equal(financeFor(staffPermissions), undefined);
   });
 
   it("renders ExpensesPage inside AppListPage with filter sheet, removable chips and search count", () => {

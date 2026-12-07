@@ -6,9 +6,9 @@ import { type ReactNode, useState } from "react";
 import Icon from "../../../components/Icon";
 import { InlineLoadError } from "../../../components/InlineLoadError";
 import { BackButton } from "../../../components/ui";
-import { usePermissions } from "../../../lib/auth";
 import { useI18n } from "../../../lib/i18n";
 import { useShellTitle } from "../../../lib/shell-title";
+import { useCan } from "../../../shared/capabilities";
 import { useSavedNotice } from "../../../shared/saved-notice";
 import {
   useExpenseCategories,
@@ -18,7 +18,6 @@ import {
 import {
   type CategoryFormValues,
   categoryPatch,
-  createCan,
   type ExpenseCategory,
   normalizeFieldToggles,
 } from "../model/categories";
@@ -36,8 +35,7 @@ const DETAIL_EDIT_FORM_ID = "category-detail-edit-form";
 export default function ExpenseCategoryDetailPage({ id }: { id: string }) {
   const { t, locale } = useI18n();
   const router = useRouter();
-  const permissions = usePermissions();
-  const can = createCan(permissions);
+  const can = useCan();
   const canManage = can("finance.categories.manage");
   const canReadEntries = can("finance.entries.read");
 

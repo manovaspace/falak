@@ -3,13 +3,13 @@
 import AttentionStrip from "../../components/AttentionStrip";
 import ModuleHomeGrid, { ModuleHome } from "../../components/ModuleHomeGrid";
 import { financeAttention } from "../../lib/attention";
-import { usePermissions } from "../../lib/auth";
 import finance from "../../modules/finance/manifest";
+import { useCan } from "../../shared/capabilities";
 import { useUnpaidExpenseCount } from "./api/expenses";
 
 export default function FinanceHomeScreen() {
-  const permissions = usePermissions();
-  const canReadExpenses = permissions.has("finance.entries.read");
+  const can = useCan();
+  const canReadExpenses = can("finance.entries.read");
   const unpaid = useUnpaidExpenseCount(canReadExpenses);
 
   return (

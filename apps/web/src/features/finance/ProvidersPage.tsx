@@ -8,8 +8,8 @@ import { InlineLoadError } from "../../components/InlineLoadError";
 import { MIN_SKELETON_MS } from "../../components/loading/min-skeleton";
 import { AppListPage } from "../../components/page/AppListPage";
 import ResponsiveSheet from "../../components/Sheet";
-import { usePermissions } from "../../lib/auth";
 import { useI18n } from "../../lib/i18n";
+import { useCan } from "../../shared/capabilities";
 import { usePrefetch } from "../../shared/use-prefetch";
 import {
   providerDetailQueryOptions,
@@ -29,8 +29,8 @@ const CREATE_FORM_ID = "provider-create-form";
 /** Providers: searchable list, status filter, detail sheet and create sheet. */
 export default function ProvidersPage() {
   const { t, localizeDigits } = useI18n();
-  const permissions = usePermissions();
-  const canWrite = permissions.has("finance.entries.write");
+  const can = useCan();
+  const canWrite = can("finance.entries.write");
   const prefetchQuery = usePrefetch();
   const state = usePartyListState();
   const { setOpenId } = state;

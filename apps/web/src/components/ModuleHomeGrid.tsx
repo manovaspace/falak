@@ -4,15 +4,16 @@ import { cn } from "@manovaspace/ui";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { visibleSections } from "../lib/access";
-import { usePermissions } from "../lib/auth";
+import type { Can } from "../lib/capabilities";
 import { useI18n } from "../lib/i18n";
 import type { ModuleManifest, ModuleSection } from "../modules/types";
+import { useCan } from "../shared/capabilities";
 import Icon from "./Icon";
 
 export type ModuleHomeGridProps = {
   manifest: ModuleManifest;
   sections?: readonly ModuleSection[];
-  permissions?: ReadonlySet<string>;
+  can?: Can;
   className?: string;
 };
 
@@ -39,23 +40,22 @@ export function ModuleHome({
 export default function ModuleHomeGrid({
   manifest,
   sections: explicitSections,
-  permissions: explicitPermissions,
+  can: explicitCan,
   className,
 }: ModuleHomeGridProps) {
   const { t } = useI18n();
-  const authPermissions = usePermissions();
-  const permissions = explicitPermissions ?? authPermissions;
+  const authCan = useCan();
+  const can = explicitCan ?? authCan;
 
   const candidateSections =
     explicitSections !== undefined
-      ? explicitPermissions !== undefined
+      ? explicitCan !== undefined
         ? explicitSections.filter(
             (section) =>
-              section.permission === null ||
-              explicitPermissions.has(section.permission),
+              section.permission === null || explicitCan(section.permission),
           )
         : explicitSections
-      : visibleSections(manifest, permissions);
+      : visibleSections(manifest, can);
 
   const displaySections = candidateSections.filter(
     (section) => section.key !== "overview" && !section.hidden,
