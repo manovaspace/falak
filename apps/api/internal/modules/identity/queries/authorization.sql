@@ -9,7 +9,7 @@ ORDER BY r.key, p.permission;
 -- The scoped authorizer reads these. A suspended or removed membership, a
 -- disabled account, or an expired assignment has no assignments for permission
 -- checks; the rows stay in identity.role_assignments for administration reads.
-SELECT ra.role_key, ra.scope_type, ra.scope_id, ra.expires_at, ra.max_amount_minor_units
+SELECT ra.role_key, ra.scope_type, ra.scope_id, ra.expires_at, ra.max_amount_minor_units, ra.max_amount_source
 FROM identity.role_assignments ra
 WHERE ra.org_id = $1 AND ra.subject = $2
   AND (ra.expires_at IS NULL OR ra.expires_at > $3::timestamptz)
@@ -60,24 +60,25 @@ FROM identity.role_assignments
 WHERE org_id = $1 AND role_key = $2;
 
 -- name: ListAuthorizationRoleAssignmentsBySubject :many
-SELECT id, subject, role_key, scope_type, scope_id, expires_at, max_amount_minor_units
+SELECT id, subject, role_key, scope_type, scope_id, expires_at, max_amount_minor_units, max_amount_source
 FROM identity.role_assignments
 WHERE org_id = $1 AND subject = $2
 ORDER BY role_key, scope_type, scope_id;
 
 -- name: GetAuthorizationRoleAssignment :one
-SELECT id, subject, role_key, scope_type, scope_id, expires_at, max_amount_minor_units
+SELECT id, subject, role_key, scope_type, scope_id, expires_at, max_amount_minor_units, max_amount_source
 FROM identity.role_assignments
 WHERE org_id = $1 AND id = $2;
 
 -- name: InsertAuthorizationRoleAssignment :one
-INSERT INTO identity.role_assignments (org_id, subject, role_key, scope_type, scope_id, expires_at, max_amount_minor_units)
-VALUES ($1, $2, $3, $4, $5, $6, $7)
+INSERT INTO identity.role_assignments (org_id, subject, role_key, scope_type, scope_id, expires_at, max_amount_minor_units, max_amount_source)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
 ON CONFLICT (org_id, subject, role_key, scope_type, scope_id)
 DO UPDATE SET
   role_key = EXCLUDED.role_key,
   expires_at = EXCLUDED.expires_at,
   max_amount_minor_units = EXCLUDED.max_amount_minor_units,
+  max_amount_source = EXCLUDED.max_amount_source,
   expired_audited_at = CASE
     WHEN identity.role_assignments.expires_at IS DISTINCT FROM EXCLUDED.expires_at THEN NULL
     ELSE identity.role_assignments.expired_audited_at
@@ -88,12 +89,13 @@ RETURNING id;
 UPDATE identity.role_assignments
 SET expires_at = $3,
     max_amount_minor_units = $4,
+    max_amount_source = $5,
     expired_audited_at = CASE
       WHEN expires_at IS DISTINCT FROM $3 THEN NULL
       ELSE expired_audited_at
     END
 WHERE org_id = $1 AND id = $2
-RETURNING id, subject, role_key, scope_type, scope_id, expires_at, max_amount_minor_units;
+RETURNING id, subject, role_key, scope_type, scope_id, expires_at, max_amount_minor_units, max_amount_source;
 
 -- name: DeleteAuthorizationRoleAssignment :execrows
 DELETE FROM identity.role_assignments

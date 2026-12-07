@@ -19,6 +19,7 @@ const (
 	ActionRoleCreated         = "role.created"
 	ActionRoleUpdated         = "role.updated"
 	ActionRoleDeleted         = "role.deleted"
+	ActionAmountLimitUpdated  = "amount_limit.updated"
 	ActionAssignmentGranted   = "assignment.granted"
 	ActionAssignmentUpdated   = "assignment.updated"
 	ActionAssignmentRevoked   = "assignment.revoked"

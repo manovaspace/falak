@@ -9134,8 +9134,58 @@
         ],
         "type": "object"
       },
+      "IamAmountLimit": {
+        "properties": {
+          "max_amount_minor_units": {
+            "description": "The effective default. Null means no limit.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "role": {
+            "type": "string"
+          },
+          "stored": {
+            "description": "False when no row exists. The code default then applies.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "role",
+          "max_amount_minor_units",
+          "stored"
+        ],
+        "type": "object"
+      },
+      "IamAmountLimitInput": {
+        "properties": {
+          "max_amount_minor_units": {
+            "description": "Null means no limit for the organization.",
+            "format": "int64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "max_amount_minor_units"
+        ],
+        "type": "object"
+      },
       "IamAssignment": {
         "properties": {
+          "effective_max_amount_minor_units": {
+            "description": "The limit that applies to the grant now. Null means no limit.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
           "expires_at": {
             "format": "date-time",
             "type": [
@@ -9148,10 +9198,18 @@
             "type": "string"
           },
           "max_amount_minor_units": {
+            "description": "The field contains the explicit limit only. It is absent when the assignment inherits the organization default.",
             "type": [
               "string",
               "null"
             ]
+          },
+          "max_amount_source": {
+            "enum": [
+              "explicit",
+              "org_default"
+            ],
+            "type": "string"
           },
           "role": {
             "description": "Open set: a system role key (developer, owner, admin, site_manager, accountant, cashier, supervisor, staff) or a custom role key of the organization",
@@ -9191,6 +9249,14 @@
               "string",
               "null"
             ]
+          },
+          "max_amount_source": {
+            "description": "Omit this field to keep the source. Send org_default to return the assignment to inheriting. Do not send a value with org_default.",
+            "enum": [
+              "explicit",
+              "org_default"
+            ],
+            "type": "string"
           },
           "reason": {
             "maxLength": 500,
@@ -9236,6 +9302,13 @@
               "null"
             ]
           },
+          "max_amount_source": {
+            "enum": [
+              "explicit",
+              "org_default"
+            ],
+            "type": "string"
+          },
           "reason": {
             "maxLength": 500,
             "type": "string"
@@ -9250,6 +9323,7 @@
               "role.created",
               "role.updated",
               "role.deleted",
+              "amount_limit.updated",
               "assignment.granted",
               "assignment.updated",
               "assignment.revoked",
@@ -24620,6 +24694,98 @@
           }
         },
         "summary": "List member access requests the calling manager is eligible to grant"
+      }
+    },
+    "/api/v1/iam/amount-limits": {
+      "get": {
+        "description": "An inheriting assignment uses the role default at check time. An explicit assignment keeps its own value.",
+        "operationId": "listIamAmountLimits",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "items": {
+                      "items": {
+                        "$ref": "#/components/schemas/IamAmountLimit"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "items"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "One row per role with an amount limit concept (cashier today)."
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "iam.assignments.manage is required"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "List the organization default amount limit of each role that has one"
+      }
+    },
+    "/api/v1/iam/amount-limits/{role}": {
+      "parameters": [
+        {
+          "in": "path",
+          "name": "role",
+          "required": true,
+          "schema": {
+            "maxLength": 64,
+            "type": "string"
+          }
+        }
+      ],
+      "put": {
+        "description": "The system audits the change as amount_limit.updated. The default cannot exceed the caller's own limit for the role, org-wide.",
+        "operationId": "updateIamAmountLimit",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IamAmountLimitInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IamAmountLimit"
+                }
+              }
+            },
+            "description": "The stored default."
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Codes: invalid_assignment (max_amount_minor_units missing, negative or not an integer; or the role has no amount limit)"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "iam.assignments.manage is required, or role_escalation when the value exceeds the caller's own limit"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "role_not_found for an unknown role"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Set the organization default amount limit of one role"
       }
     },
     "/api/v1/iam/assignments": {

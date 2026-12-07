@@ -56,7 +56,7 @@ func (s *PostgresAccessStore) expireOrgAssignments(ctx context.Context, org uuid
 		  AND expires_at IS NOT NULL
 		  AND expires_at <= $2
 		  AND expired_audited_at IS NULL
-		RETURNING id, subject, role_key, scope_type, scope_id, expires_at, max_amount_minor_units`,
+		RETURNING id, subject, role_key, scope_type, scope_id, expires_at, max_amount_minor_units, max_amount_source`,
 		org, asOf, asOf,
 	)
 	if err != nil {
@@ -67,7 +67,7 @@ func (s *PostgresAccessStore) expireOrgAssignments(ctx context.Context, org uuid
 		var entry AssignmentEntry
 		var exp sql.NullTime
 		var maxAmt sql.NullString
-		if err := rows.Scan(&entry.ID, &entry.Subject, &entry.Role, &entry.ScopeType, &entry.ScopeID, &exp, &maxAmt); err != nil {
+		if err := rows.Scan(&entry.ID, &entry.Subject, &entry.Role, &entry.ScopeType, &entry.ScopeID, &exp, &maxAmt, &entry.MaxAmountSource); err != nil {
 			_ = rows.Close()
 			return 0, err
 		}

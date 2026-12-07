@@ -1210,3 +1210,25 @@ window. Migrations not listed here have no operator step.
 - `00106` payable ledger generation: Down drops `payable_ledger_generation` with no refusal. The generation keys of moved bills are lost. Dump first.
 - `00107` day close tip-box discrepancy: Down drops `tip_box_discrepancy_id` with no refusal. The tip-box discrepancy IDs are lost. Dump first.
 
+
+## 00108 role amount limits
+
+`00108_role_amount_limits.sql` (manovaspace/falak#1102) adds `identity.role_amount_limits`, one row
+per organization and role, under forced tenant RLS and runtime role grants. It adds
+`max_amount_source` (`explicit` or `org_default`) to `identity.role_assignments` and
+`identity.invite_roles`. Existing cashier rows that hold `100000000` become `org_default`. Every
+other row stays `explicit`. Each organization gets a `cashier` seed row at `100000000`, and the
+seed never overwrites an existing row. An inheriting row stores its effective limit in
+`max_amount_minor_units`, so a binary from before this migration reads a capped value and not
+`NULL` (unlimited).
+
+### Named rollback: `role-amount-limits-rollback`
+
+1. Take a dump first: `pg_dump --format=custom --file role-amount-limits-before-00108.dump "$DATABASE_URL"`.
+2. Roll back exactly one migration: `go -C apps/api run ./cmd/migrate down`. It drops
+   `identity.role_amount_limits` and both `max_amount_source` columns. The organization defaults are
+   lost. Inheriting rows keep their snapshot in `max_amount_minor_units`.
+3. Deploy the previous image. It reads `max_amount_minor_units` only, so each inheriting row keeps
+   the limit that was in effect.
+4. If the down step or the previous image fails, restore the dump:
+   `pg_restore --clean --if-exists --dbname "$DATABASE_URL" role-amount-limits-before-00108.dump`.

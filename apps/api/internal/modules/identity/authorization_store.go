@@ -5,7 +5,6 @@ import (
 	"database/sql"
 	"fmt"
 	"math/big"
-	"strings"
 	"sync"
 	"time"
 
@@ -124,6 +123,13 @@ func (s *PostgresAuthorizationStore) AssignmentDetails(ctx context.Context, orgI
 	if err != nil {
 		return nil, err
 	}
+	// The organization defaults resolve inheriting grants. Read them in the same
+	// request context so a default change is seen by the next check.
+	defaultRows, err := s.queries.ListRoleAmountLimits(tenancy.WithOrg(ctx, org), org)
+	if err != nil {
+		return nil, fmt.Errorf("authorization: read amount limit defaults: %w", err)
+	}
+	defaults := defaultsFromRows(defaultRows)
 	details := make([]AssignmentDetail, 0, len(rows))
 	for _, row := range rows {
 		var exp *time.Time
@@ -131,11 +137,14 @@ func (s *PostgresAuthorizationStore) AssignmentDetails(ctx context.Context, orgI
 			t := row.ExpiresAt.Time.UTC()
 			exp = &t
 		}
+		explicit, err := parseStoredAmount(row.MaxAmountMinorUnits)
+		if err != nil {
+			return nil, err
+		}
+		effective := resolveEffectiveMaxAmount(row.RoleKey, row.MaxAmountSource, explicit, defaults)
 		var maxAmt *big.Int
-		if row.MaxAmountMinorUnits.Valid {
-			if parsed, ok := new(big.Int).SetString(strings.TrimSpace(row.MaxAmountMinorUnits.String), 10); ok {
-				maxAmt = parsed
-			}
+		if effective != nil {
+			maxAmt = big.NewInt(*effective)
 		}
 		details = append(details, AssignmentDetail{
 			OrgID:               orgID,

@@ -18,8 +18,8 @@ import (
 // organization. createdBy is the signed-in subject that created the invitation.
 func (s *PostgresAccessStore) PutInviteRole(ctx context.Context, inviteID, roleKey, createdBy string) error {
 	return s.PutInviteRoleGrant(ctx, inviteID, InviteRoleSpec{
-		RoleKey:             roleKey,
-		MaxAmountMinorUnits: defaultMaxAmountForRole(roleKey),
+		RoleKey:         roleKey,
+		MaxAmountSource: inheritedLimitSource(roleKey),
 	}, createdBy)
 }
 
@@ -32,11 +32,15 @@ func (s *PostgresAccessStore) PutInviteRoleGrant(ctx context.Context, inviteID s
 		return err
 	}
 	defer func() { _ = tx.Rollback() }()
+	source, value, err := insertLimitTx(ctx, tx, org, spec.RoleKey, spec.MaxAmountSource, true, spec.MaxAmountMinorUnits)
+	if err != nil {
+		return fmt.Errorf("record the invitation role: %w", err)
+	}
 	if _, err := tx.ExecContext(ctx, `
-		INSERT INTO identity.invite_roles (org_id, invite_id, role_key, created_by, expires_at, max_amount_minor_units, scope_type, scope_id, reason)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
-		org, inviteID, spec.RoleKey, createdBy, nullTimeFromPtr(spec.ExpiresAt), nullStringFromInt64Ptr(spec.MaxAmountMinorUnits),
-		spec.ScopeType, spec.ScopeID, spec.Reason,
+		INSERT INTO identity.invite_roles (org_id, invite_id, role_key, created_by, expires_at, max_amount_minor_units, scope_type, scope_id, reason, max_amount_source)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+		org, inviteID, spec.RoleKey, createdBy, nullTimeFromPtr(spec.ExpiresAt), nullStringFromInt64Ptr(value),
+		spec.ScopeType, spec.ScopeID, spec.Reason, source,
 	); err != nil {
 		return fmt.Errorf("record the invitation role: %w", err)
 	}
@@ -66,8 +70,12 @@ func (s *PostgresAccessStore) InviteRoleGrants(ctx context.Context, inviteIDs []
 		return grants, nil
 	}
 	err := s.inOrgRead(ctx, func(tx *sql.Tx) error {
+		defaults, err := defaultsTx(ctx, tx, orgID(ctx))
+		if err != nil {
+			return err
+		}
 		rows, err := tx.QueryContext(ctx, `
-			SELECT invite_id, role_key, expires_at, max_amount_minor_units, scope_type, scope_id, reason FROM identity.invite_roles
+			SELECT invite_id, role_key, expires_at, max_amount_minor_units, scope_type, scope_id, reason, max_amount_source FROM identity.invite_roles
 			WHERE org_id = $1 AND invite_id = ANY($2::text[])`, orgID(ctx), inviteIDs)
 		if err != nil {
 			return err
@@ -77,7 +85,8 @@ func (s *PostgresAccessStore) InviteRoleGrants(ctx context.Context, inviteIDs []
 			var inviteID, roleKey, scopeType, scopeID, reason string
 			var exp sql.NullTime
 			var maxAmt sql.NullString
-			if err := rows.Scan(&inviteID, &roleKey, &exp, &maxAmt, &scopeType, &scopeID, &reason); err != nil {
+			var source string
+			if err := rows.Scan(&inviteID, &roleKey, &exp, &maxAmt, &scopeType, &scopeID, &reason, &source); err != nil {
 				return err
 			}
 			grants[inviteID] = InviteRoleSpec{
@@ -85,7 +94,8 @@ func (s *PostgresAccessStore) InviteRoleGrants(ctx context.Context, inviteIDs []
 				ScopeType:           scopeType,
 				ScopeID:             scopeID,
 				ExpiresAt:           ptrFromNullTime(exp),
-				MaxAmountMinorUnits: ptrFromNullInt64String(maxAmt),
+				MaxAmountMinorUnits: resolveEffectiveMaxAmount(roleKey, source, ptrFromNullInt64String(maxAmt), defaults),
+				MaxAmountSource:     source,
 				Reason:              reason,
 			}
 		}

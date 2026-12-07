@@ -83,7 +83,7 @@ type AccessReviewMemberGrant struct {
 
 const activeOrgAssignmentsSQL = `
 	SELECT ra.id, ra.subject, COALESCE(u.display_name, ''),
-	       ra.role_key, ra.scope_type, ra.scope_id, ra.expires_at, ra.max_amount_minor_units
+	       ra.role_key, ra.scope_type, ra.scope_id, ra.expires_at, ra.max_amount_minor_units, ra.max_amount_source
 	FROM identity.role_assignments ra
 	LEFT JOIN identity.access_subjects u
 	  ON u.org_id = ra.org_id AND u.subject_id = ra.subject
@@ -113,6 +113,10 @@ func (s *PostgresAccessStore) ListActiveSubjectAssignments(ctx context.Context, 
 func (s *PostgresAccessStore) listActiveAssignments(ctx context.Context, subject string) ([]ActiveSubjectAssignment, error) {
 	var out []ActiveSubjectAssignment
 	err := s.inOrgRead(ctx, func(tx *sql.Tx) error {
+		defaults, err := defaultsTx(ctx, tx, orgID(ctx))
+		if err != nil {
+			return err
+		}
 		rows, err := tx.QueryContext(ctx, activeOrgAssignmentsSQL, orgID(ctx), subject, s.now())
 		if err != nil {
 			return err
@@ -122,11 +126,11 @@ func (s *PostgresAccessStore) listActiveAssignments(ctx context.Context, subject
 			var row ActiveSubjectAssignment
 			var exp sql.NullTime
 			var maxAmt sql.NullString
-			if err := rows.Scan(&row.ID, &row.Subject, &row.DisplayName, &row.Role, &row.ScopeType, &row.ScopeID, &exp, &maxAmt); err != nil {
+			if err := rows.Scan(&row.ID, &row.Subject, &row.DisplayName, &row.Role, &row.ScopeType, &row.ScopeID, &exp, &maxAmt, &row.MaxAmountSource); err != nil {
 				return err
 			}
 			row.ExpiresAt = ptrFromNullTime(exp)
-			row.MaxAmountMinorUnits = ptrFromNullInt64String(maxAmt)
+			row.MaxAmountMinorUnits = row.effectiveMaxAmount(defaults)
 			out = append(out, row)
 		}
 		return rows.Err()

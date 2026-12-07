@@ -252,11 +252,14 @@ Migration `00071_assignment_limits.sql` adds `expires_at`,
 - **Amount limits.** Permissions that support an amount cap
   (`finance.entries.write`, `finance.entries.write.own`,
   `finance.payments.record`) set `supports_amount_limit: true` in
-  `GET /api/v1/iam/permissions`. Granting `cashier` via
-  `POST /api/v1/iam/assignments` or `POST /api/v1/members/invites` defaults
-  `max_amount_minor_units` to `100000000` (10,000,000 toman in Rials) when
-  omitted; explicit `null` or `PATCH /api/v1/iam/assignments/{id}` clears it
-  to unlimited. Holding both a limited and an unlimited grant on the same
+  `GET /api/v1/iam/permissions`. Each assignment has a `max_amount_source`.
+  `explicit` uses the assignment's own `max_amount_minor_units`, and `null`
+  means no limit. `org_default` inherits the organization default for the role
+  (see [Organization amount limit default](#organization-amount-limit-default)).
+  A new `cashier` grant from `POST /api/v1/iam/assignments` or
+  `POST /api/v1/members/invites` inherits the default when
+  `max_amount_source` is omitted. Send `max_amount_source: explicit` with
+  `max_amount_minor_units: null` to clear the cap for one assignment. Holding both a limited and an unlimited grant on the same
   scope resolves to unlimited (maximum across active matching grants). Finance
   enforces the resolved limit on entry/expense create, edit, draft post,
   payment record, and immediate payments, returning `403 amount_limit_exceeded`
@@ -274,6 +277,44 @@ Migration `00071_assignment_limits.sql` adds `expires_at`,
   `role_expires_at`, `max_amount_minor_units` / `max_amount`, and `reason`,
   persists them in `identity.invite_roles` (`00080_access_review.sql`), exposes
   them on `MemberInvite`, and applies them on acceptance.
+
+### Organization amount limit default
+
+Migration `00108_role_amount_limits.sql` adds `identity.role_amount_limits`,
+one row for each organization and role, under row-level security. Each row
+holds `max_amount_minor_units`. `NULL` means no limit. `SyncSystemRoles` seeds
+`cashier` at `100000000` for each organization. The seed never overwrites an
+existing row.
+
+The effective limit of an assignment resolves in this order:
+
+1. `max_amount_source: explicit` uses the assignment's own value. `NULL` means
+   no limit.
+2. `max_amount_source: org_default` uses the role row. A row with `NULL` means
+   no limit.
+3. With no row, the code default (`defaultMaxAmountForRole`) applies.
+
+An inheriting assignment follows a changed default at check time. An explicit
+assignment keeps its own value. An inheriting row also stores its effective
+limit in `max_amount_minor_units`, so a previous binary reads a capped value
+and never `NULL`.
+
+Routes (both need `iam.assignments.manage` org-wide; a site-scoped holder gets
+`403`):
+
+- `GET /api/v1/iam/amount-limits` returns `items`, one per role that has an
+  amount limit concept. `max_amount_minor_units` is the effective default
+  (`null` means no limit). `stored` is `false` when no row exists and the code
+  default applies.
+- `PUT /api/v1/iam/amount-limits/{role}` sets the default. The body has
+  `max_amount_minor_units` (integer or `null`, and the field is required) and
+  `reason`. An unknown role returns `404`. A role without an amount limit
+  concept returns `400`. `reason` is required when the role holds a high or
+  critical permission, which includes `cashier`. The caller cannot set a
+  default above its own limit for the role, org-wide.
+
+Each change is audited as `amount_limit.updated` in the same transaction.
+The web interface for these routes is not built.
 
 ### Access review
 
