@@ -1,5 +1,11 @@
 {
   "keys": [
+    "/storybook/pages-auth-login--invite-ready|390|smallTargets|button.inline-flex.shrink-0 \"نمایش\"",
+    "/storybook/pages-auth-login--invite-ready|768|smallTargets|button.inline-flex.shrink-0 \"نمایش\"",
+    "/storybook/pages-auth-login--invite-server-unavailable|390|smallTargets|button.inline-flex.shrink-0 \"تلاش دوباره\"",
+    "/storybook/pages-auth-login--invite-server-unavailable|768|smallTargets|button.inline-flex.shrink-0 \"تلاش دوباره\"",
+    "/storybook/pages-auth-login--login-error|390|smallTargets|button.inline-flex.shrink-0 \"تلاش دوباره\"",
+    "/storybook/pages-auth-login--login-error|768|smallTargets|button.inline-flex.shrink-0 \"تلاش دوباره\"",
     "/storybook/pages-finance--accounts-loading|1440|axe|aria-required-children .ui-row-list",
     "/storybook/pages-finance--accounts-loading|390|axe|aria-required-children .ui-row-list",
     "/storybook/pages-finance--categories-loading|1440|axe|aria-required-children .ui-row-list",
