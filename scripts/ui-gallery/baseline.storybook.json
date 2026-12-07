@@ -11,10 +11,6 @@
     "/storybook/pages-organdpeople--brand-settings|390|smallTargets|button.inline-flex.shrink-0 \"دکمه اصلی\"",
     "/storybook/pages-organdpeople--brand-settings|390|smallTargets|button.inline-flex.shrink-0 \"پیوند\"",
     "/storybook/pages-organdpeople--brand-settings|768|smallTargets|button.inline-flex.shrink-0 \"دکمه اصلی\"",
-    "/storybook/pages-organdpeople--brand-settings|768|smallTargets|button.inline-flex.shrink-0 \"پیوند\"",
-    "/storybook/pages-workspace-launcher--launcher-blocked|390|smallTargets|button.ui-row__action \"آکادمی ماناوا\"",
-    "/storybook/pages-workspace-launcher--launcher-blocked|390|smallTargets|button.ui-row__action \"فرایتو\"",
-    "/storybook/pages-workspace-launcher--launcher-blocked|768|smallTargets|button.ui-row__action \"آکادمی ماناوا\"",
-    "/storybook/pages-workspace-launcher--launcher-blocked|768|smallTargets|button.ui-row__action \"فرایتو\""
+    "/storybook/pages-organdpeople--brand-settings|768|smallTargets|button.inline-flex.shrink-0 \"پیوند\""
   ]
 }
