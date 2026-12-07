@@ -688,9 +688,9 @@ export const KIT_LOOK_OVERRIDE = {
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
   "components/wizards/WizardComponents.tsx": {
-    count: 8,
+    count: 1,
     reason:
-      "pre-ADR-078 look classes on kit components (search-field, p-2, rounded-xl, border, …)",
+      "pre-ADR-078 look class on kit SearchInput (search-field; asserted by ui.test.tsx)",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
   "lib/list/list-results.tsx": {
