@@ -63,7 +63,7 @@ export function PasswordField({
           <Button
             type="button"
             variant="ghost"
-            size="sm"
+            size="touch"
             onClick={() => setShowPassword((shown) => !shown)}
           >
             {showPassword ? t("hidePassword") : t("showPassword")}
