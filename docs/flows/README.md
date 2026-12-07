@@ -25,6 +25,7 @@ Copy `docs/flows/_template.md` to `docs/flows/<module>/<flow>.md`. Set `id` to `
 | Workspace home (خانه فضای کاری) | [workspace/home](workspace/home.md) | `/`, `/inventory`, `/falak-home` |
 | Needs-attention strip (draft) | [workspace/needs-attention-strip](workspace/needs-attention-strip.md) | `/`, `/finance`, `/inventory`, `/people`, `/sales` |
 | Notification bell (draft) | [workspace/notification-bell](workspace/notification-bell.md) | `/` (app shell) |
+| Refusal sentence and request access (draft) | [workspace/refusal-and-request-access](workspace/refusal-and-request-access.md) | `/org/access-requests` |
 
 ### Inventory
 
@@ -59,6 +60,9 @@ Copy `docs/flows/_template.md` to `docs/flows/<module>/<flow>.md`. Set `id` to `
 | Pay by cheque and cheque transitions (پرداخت با چک, draft) | [finance/cheque-payments-and-transitions](finance/cheque-payments-and-transitions.md) | `/finance/cheques`, `/finance/expenses` |
 | Guarantee cheques (چک‌های ضمانت, draft) | [finance/guarantees](finance/guarantees.md) | `/finance/cheques/guarantees` |
 | Cheque calendar and reminders (سررسید چک, draft) | [finance/cheque-calendar-and-reminders](finance/cheque-calendar-and-reminders.md) | `/finance/cheques/calendar`, `/finance` |
+| Profit and loss report (سود و زیان, draft) | [finance/reports-profit-and-loss](finance/reports-profit-and-loss.md) | `/finance/reports` |
+| Cash per account report (نقدینگی حساب‌ها, draft) | [finance/reports-cash](finance/reports-cash.md) | `/finance/reports` |
+| Totals report (جمع‌بندی, draft) | [finance/reports-totals](finance/reports-totals.md) | `/finance/reports` |
 
 ### Sales
 
@@ -88,6 +92,8 @@ Copy `docs/flows/_template.md` to `docs/flows/<module>/<flow>.md`. Set `id` to `
 | Plan and usage (طرح و مصرف) | [org/plan-and-usage](org/plan-and-usage.md) | `/org/plan` |
 | Brand (برند) | [org/brand](org/brand.md) | `/org/brand` |
 | Access history (رویدادهای دسترسی) | [org/access-history](org/access-history.md) | `/org/audit` |
+| Access review (بررسی دسترسی‌ها, draft) | [org/access-review](org/access-review.md) | `/org/access-review` |
+| Offboarding checklist (تحویل مسئولیت‌ها, draft) | [org/offboarding](org/offboarding.md) | `/org/members` |
 
 ### Me
 
