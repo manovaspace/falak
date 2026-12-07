@@ -42,7 +42,7 @@ describe("party and current account permission gates", () => {
       "parties.write",
       "parties.payment_details.manage",
       "parties.sensitive.read",
-      "users.staff.manage",
+      "iam.members.invite",
       "finance.entries.read",
     ]);
     assert.equal(canManagePartyPaymentDetails(manager), true);

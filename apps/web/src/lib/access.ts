@@ -19,7 +19,6 @@ export const ACCESS_PERMISSIONS = [
   "inventory.adjust",
   "movements.read.own",
   "movements.read.all",
-  "users.staff.manage",
   "people.manage",
   "people.payroll.read",
   "reports.read",
@@ -35,6 +34,9 @@ export const ACCESS_PERMISSIONS = [
   "parties.read",
   "iam.roles.read",
   "iam.audit.read",
+  "iam.members.invite",
+  "iam.members.suspend",
+  "iam.assignments.manage",
   "settings.branding.manage",
 ] as const satisfies readonly SessionPermission[];
 

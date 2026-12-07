@@ -70,12 +70,12 @@ export function canReadSensitivePartyFields(
 
 export function canLinkPartyMember(permissions: ReadonlySet<string>): boolean {
   return (
-    permissions.has("parties.write") && permissions.has("users.staff.manage")
+    permissions.has("parties.write") && permissions.has("iam.members.invite")
   );
 }
 
 export function canInviteParty(permissions: ReadonlySet<string>): boolean {
-  return permissions.has("users.staff.manage");
+  return permissions.has("iam.members.invite");
 }
 
 export function canReadCurrentAccounts(

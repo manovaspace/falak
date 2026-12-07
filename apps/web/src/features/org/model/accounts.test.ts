@@ -8,8 +8,7 @@ import { accountNameMutationOptions } from "../api/accounts";
 import { accountKeys, memberKeys } from "../api/keys";
 import {
   accountRoleErrorKey,
-  accountRolePolicy,
-  assignableAccountRoles,
+  isAdminRole,
   roleAssignmentFor,
 } from "./accounts";
 
@@ -113,58 +112,13 @@ describe("accountNameMutationOptions", () => {
   });
 });
 
-describe("accountRolePolicy", () => {
-  const staffManager = new Set(["users.staff.manage"]);
-  const developer = new Set(["users.staff.manage", "users.admins.manage"]);
-
-  it("lets a staff manager edit staff and supervisor accounts", () => {
-    for (const roles of [["staff"], ["supervisor"]] as const) {
-      const policy = accountRolePolicy(staffManager, roles);
-      assert.equal(policy.canEdit, true);
-      assert.equal(policy.canManageAdmins, false);
-      assert.equal(policy.adminTargetLocked, false);
-    }
-    assert.deepEqual(assignableAccountRoles(staffManager), [
-      "supervisor",
-      "staff",
-    ]);
-  });
-
-  it("does not let a staff manager grant or remove admin or developer", () => {
-    assert.equal(assignableAccountRoles(staffManager).includes("admin"), false);
-    assert.equal(
-      assignableAccountRoles(staffManager).includes("developer"),
-      false,
-    );
-    for (const roles of [
-      ["admin"],
-      ["developer"],
-      ["admin", "staff"],
-    ] as const) {
-      const policy = accountRolePolicy(staffManager, roles);
-      assert.equal(policy.canEdit, false);
-      assert.equal(policy.adminTargetLocked, true);
-    }
-  });
-
-  it("lets a developer grant every role and edit admin targets", () => {
-    const policy = accountRolePolicy(developer, ["admin"]);
-    assert.equal(policy.canEdit, true);
-    assert.equal(policy.canManageAdmins, true);
-    assert.equal(policy.adminTargetLocked, false);
-    assert.deepEqual(assignableAccountRoles(developer), [
-      "developer",
-      "admin",
-      "supervisor",
-      "staff",
-    ]);
-  });
-
-  it("does not open the editor without users.staff.manage", () => {
-    assert.equal(
-      accountRolePolicy(new Set<string>(), ["staff"]).canEdit,
-      false,
-    );
+describe("isAdminRole", () => {
+  it("treats owner, admin, and developer as admin-managed roles", () => {
+    assert.equal(isAdminRole("owner"), true);
+    assert.equal(isAdminRole("admin"), true);
+    assert.equal(isAdminRole("developer"), true);
+    assert.equal(isAdminRole("site_manager"), false);
+    assert.equal(isAdminRole("staff"), false);
   });
 });
 
@@ -249,7 +203,7 @@ describe("accountRoleErrorKey", () => {
 });
 
 describe("roleAssignmentFor", () => {
-  it("keeps only the role keys that name an account role", () => {
+  it("preserves all assigned role keys including custom roles", () => {
     const joined = "2026-01-02T00:00:00Z";
     const assignment = roleAssignmentFor({
       subject: "u-1",
@@ -265,7 +219,7 @@ describe("roleAssignmentFor", () => {
     assert.deepEqual(assignment, {
       subject: "u-1",
       display_name: "Sara",
-      roles: ["staff"],
+      roles: ["staff", "auditor"],
       first_seen_at: joined,
       last_seen_at: joined,
     });

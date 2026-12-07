@@ -199,8 +199,8 @@ const (
 	PermFinancePeriodsClose  = authorization.Permission("finance.periods.close")
 	PermFinancePeriodsReopen = authorization.Permission("finance.periods.reopen")
 
-	PermUsersStaffManage  = authorization.Permission("users.staff.manage")
 	PermUsersAdminsManage = authorization.Permission("users.admins.manage")
+	PermUsersStaffManage  = PermIAMAssignmentsManage
 	PermSystemManage      = authorization.Permission("system.manage")
 	PermReportsRead       = authorization.Permission("reports.read")
 	// People holds payroll and KPI records, so reading and changing them are
@@ -292,6 +292,7 @@ var permissionAliases = map[authorization.Permission]authorization.Permission{
 	"expenses.history.read":      PermFinanceHistoryRead,
 	"expenses.history.restore":   PermFinanceHistoryRestore,
 	"sales.day_close.close":      PermSalesDayCloseFinalize,
+	"users.staff.manage":         PermIAMAssignmentsManage,
 }
 
 // CanonicalPermission resolves a one-release permission alias to its canonical
@@ -325,17 +326,6 @@ func CanonicalPermissions(permissions []authorization.Permission) []authorizatio
 // identityPermissionSpecs declares the identity, user-admin, system and
 // legacy-reports permissions owned by the core identity module.
 var identityPermissionSpecs = []PermissionSpec{
-	{
-		Key:           PermUsersStaffManage,
-		Module:        "users",
-		TitleFA:       "تخصیص نقش کارکنان",
-		TitleEN:       "Assign staff roles",
-		DescriptionFA: "تخصیص نقش‌های کارکنان",
-		DescriptionEN: "Assign staff roles",
-		Risk:          RiskHigh,
-		Scopes:        []ScopeType{ScopeOrg},
-		Privileged:    true,
-	},
 	{
 		Key:           PermUsersAdminsManage,
 		Module:        "users",
@@ -481,7 +471,6 @@ var adminRolePermissions = []authorization.Permission{
 	PermFinanceGuaranteesManage,
 	PermFinancePeriodsClose,
 	PermFinancePeriodsReopen,
-	PermUsersStaffManage,
 	PermReportsRead,
 	PermPeopleManage,
 	PermPeoplePayrollRead,
@@ -562,7 +551,6 @@ var systemRoleDefs = []authorization.RoleDef{
 			PermFinanceGuaranteesManage,
 			PermFinancePeriodsClose,
 			PermFinancePeriodsReopen,
-			PermUsersStaffManage,
 			PermUsersAdminsManage,
 			PermSystemManage,
 			PermReportsRead,
