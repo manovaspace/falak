@@ -5,8 +5,8 @@ import people from "./people/manifest";
 import type { ModuleManifest } from "./types";
 
 /**
- * Every module in catalog order. The workspace grid, the rail, the phone dock
- * and the route rules all read this list, so a module is declared here once.
+ * Every module in catalog order. The workspace grid, the drawer and the route
+ * rules all read this list, so a module is declared here once.
  */
 export const MODULE_REGISTRY: readonly ModuleManifest[] = [
   inventory,

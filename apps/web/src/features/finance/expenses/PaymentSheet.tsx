@@ -258,7 +258,6 @@ export function PaymentSheet({
             label={activeAccounts.find((a) => a.id === moneyAccountId)?.label}
             placeholder={t("selectAccount")}
             changeLabel={t("change")}
-            aria-required={requiresMoneyAccount || undefined}
             onClick={() => {
               setAccountQuery("");
               setAccountPickerOpen(true);

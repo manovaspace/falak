@@ -20,12 +20,6 @@ export const INLINE_STYLE = {
   },
 };
 export const RAW_ELEMENT = {
-  "features/inventory/ActivityPage.tsx": {
-    count: 1,
-    reason:
-      "transparent row-activation button in a table cell; kit Table has no interactive row",
-    issue: "https://github.com/manovaspace/design-system/issues/136",
-  },
   "features/inventory/ItemList.tsx": {
     count: 1,
     reason:

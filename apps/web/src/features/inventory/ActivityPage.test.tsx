@@ -138,10 +138,10 @@ describe("ActivityPage responsive ledger", () => {
       }),
     );
 
-    const mobileRowBtn = await within(region).findByRole("button", {
+    const mobileRowLink = await within(region).findByRole("link", {
       name: /شیر تازه.*۵/,
     });
-    const mobileList = mobileRowBtn.closest<HTMLElement>(
+    const mobileList = mobileRowLink.closest<HTMLElement>(
       'ul[data-slot="row-list"]',
     );
     assert.ok(mobileList);
@@ -157,19 +157,30 @@ describe("ActivityPage responsive ledger", () => {
     assert.equal(tableRows.length, 3);
     for (const bodyRow of tableRows.slice(1)) {
       assert.equal(bodyRow.getAttribute("role"), null);
-      assert.ok(within(bodyRow).getByRole("button"));
+      assert.ok(within(bodyRow).getByRole("link"));
     }
 
-    fireEvent.click(within(mobileRows[0]!).getByRole("button"));
-    fireEvent.click(within(tableRows[2]!).getByRole("button"));
+    fireEvent.click(within(mobileRows[0]!).getByRole("link"));
+    fireEvent.click(within(tableRows[2]!).getByRole("link"));
     assert.deepEqual(opened, ["batch-2", "batch-1"]);
   });
 
   it("loads the next server page from the load-more footer", async () => {
-    // Without IntersectionObserver, InfiniteScrollTrigger exposes the load-more button.
+    // Capture the IntersectionObserver callback so we can trigger the next page
+    // while keeping Next <Link>'s useIntersection intact.
+    let onIntersect:
+      | ((entries: Array<{ isIntersecting: boolean }>) => void)
+      | undefined;
     (
       globalThis as unknown as { IntersectionObserver?: unknown }
-    ).IntersectionObserver = undefined;
+    ).IntersectionObserver = class {
+      constructor(cb: (entries: Array<{ isIntersecting: boolean }>) => void) {
+        onIntersect = cb;
+      }
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    };
     const requestedPages: number[] = [];
     opsApi.listCategories = async () => ({
       items: [],
@@ -214,16 +225,15 @@ describe("ActivityPage responsive ledger", () => {
       { queryClient: seedLookups() },
     );
 
-    const loadMoreBtn = await screen.findByRole("button", {
-      name: messages.fa.paginationLoadMore,
-    });
+    await screen.findByRole("link", { name: /شیر تازه.*۱/ });
     assert.equal(
       screen.queryByRole("navigation", { name: messages.fa.listPagination }),
       null,
     );
-    fireEvent.click(loadMoreBtn);
+    assert.ok(onIntersect);
+    onIntersect([{ isIntersecting: true }]);
 
-    await screen.findByRole("button", { name: /شیر تازه.*۲/ });
+    await screen.findByRole("link", { name: /شیر تازه.*۲/ });
     const rows = within(
       container.querySelector('.activity-list ul[data-slot="row-list"]')!,
     ).getAllByRole("listitem");

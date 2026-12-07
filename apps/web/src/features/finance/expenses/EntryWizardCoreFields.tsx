@@ -44,7 +44,6 @@ export function EntryWizardCoreFields({
             label={personLabel}
             placeholder={t("selectPerson")}
             changeLabel={t("change")}
-            aria-required={personRequired || undefined}
             onClick={onOpenPersonPicker}
           />
         </Field>

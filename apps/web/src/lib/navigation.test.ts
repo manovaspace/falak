@@ -1,11 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import {
-  breadcrumbsFor,
-  locatePage,
-  pageLabelKey,
-  parentHref,
-} from "./navigation";
+import { breadcrumbsFor, locatePage, pageLabelKey } from "./navigation";
 
 describe("page titles", () => {
   it("names All Modules, Me and each module overview", () => {
@@ -25,32 +20,6 @@ describe("page titles", () => {
 
   it("falls back to the product name for unknown routes", () => {
     assert.equal(pageLabelKey("/unknown"), "appName");
-  });
-});
-
-describe("back navigation", () => {
-  it("returns a section page to the module overview", () => {
-    assert.equal(parentHref("/inventory/items"), "/inventory");
-    assert.equal(parentHref("/inventory/catalog/locations"), "/inventory");
-    assert.equal(parentHref("/finance/expenses"), "/finance");
-  });
-
-  it("returns a nested page to its section", () => {
-    assert.equal(parentHref("/inventory/history/abc"), "/inventory/history");
-    assert.equal(parentHref("/people/staff/abc"), "/people/staff");
-  });
-
-  it("returns overviews, organization pages and Me to the Workspace", () => {
-    assert.equal(parentHref("/inventory"), "/");
-    assert.equal(parentHref("/people"), "/");
-    assert.equal(parentHref("/org/members"), "/");
-    assert.equal(parentHref("/org/plan"), "/");
-    assert.equal(parentHref("/me"), "/");
-    assert.equal(parentHref("/"), "/");
-  });
-
-  it("returns to the Workspace when the module is switched off", () => {
-    assert.equal(parentHref("/inventory/items", false), "/");
   });
 });
 

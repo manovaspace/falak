@@ -50,19 +50,6 @@ export function pageLabelKey(pathname: string): MessageKey {
   return module?.labelKey ?? "appName";
 }
 
-/**
- * The page the mobile back button returns to. Nested pages return to their
- * section, section pages to the module overview, and everything else to the
- * Workspace. A module that is switched off returns to the Workspace too.
- */
-export function parentHref(pathname: string, moduleOn = true): string {
-  const path = normalizePath(pathname);
-  const { module, section, nested } = locatePage(path);
-  if (!module || !moduleOn || path === module.basePath) return "/";
-  if (section && nested) return section.path;
-  return hasOverview(module) ? module.basePath : "/";
-}
-
 /** Trail above a nested page on desktop: the module, then the section. Null elsewhere. */
 export function breadcrumbsFor(
   pathname: string,

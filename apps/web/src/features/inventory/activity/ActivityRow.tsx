@@ -1,6 +1,7 @@
 "use client";
 
 import { Row } from "@manovaspace/ui";
+import Link from "next/link";
 import Icon from "../../../components/Icon";
 import { ToneIcon } from "../../../components/ToneIcon";
 import { ToneBadge } from "../../../components/ui";
@@ -173,15 +174,63 @@ export function ActivityCard({
   store,
   operatorName,
   onOpen,
+  href,
 }: {
   transaction: Transaction;
   names: NameLookup;
   store: Store;
   operatorName: string | undefined;
   onOpen: () => void;
+  href?: string;
 }) {
   const { locale, t } = useI18n();
   const meta = actionMeta[transaction.type];
+  const content = (
+    <div className="min-w-0 space-y-1">
+      <div className="flex flex-wrap items-center gap-1.5">
+        <ToneBadge tone={actionToneMap[transaction.type]}>
+          {t(transaction.type)}
+        </ToneBadge>
+        {transaction.flagged && (
+          <ToneBadge tone="warning">{t("flagged")}</ToneBadge>
+        )}
+      </div>
+      <ActivityItemSummary transaction={transaction} names={names} />
+      <small className="block text-xs text-muted-foreground">
+        <TransactionMovementSummary
+          transaction={transaction}
+          store={store}
+          names={names}
+        />
+      </small>
+      <small className="block text-xs text-muted-foreground">
+        {operatorName ?? "—"} · {formatDateTime(transaction.createdAt, locale)}
+      </small>
+    </div>
+  );
+
+  if (href) {
+    return (
+      <Row
+        asChild
+        chevron
+        leading={
+          <ToneIcon tone={meta.tone}>
+            <Icon name={meta.icon} />
+          </ToneIcon>
+        }
+      >
+        <Link
+          href={href}
+          prefetch={false}
+          onClick={onOpen}
+          className="cursor-pointer"
+        >
+          {content}
+        </Link>
+      </Row>
+    );
+  }
 
   return (
     <Row
@@ -194,28 +243,7 @@ export function ActivityCard({
         </ToneIcon>
       }
     >
-      <div className="min-w-0 space-y-1">
-        <div className="flex flex-wrap items-center gap-1.5">
-          <ToneBadge tone={actionToneMap[transaction.type]}>
-            {t(transaction.type)}
-          </ToneBadge>
-          {transaction.flagged && (
-            <ToneBadge tone="warning">{t("flagged")}</ToneBadge>
-          )}
-        </div>
-        <ActivityItemSummary transaction={transaction} names={names} />
-        <small className="block text-xs text-muted-foreground">
-          <TransactionMovementSummary
-            transaction={transaction}
-            store={store}
-            names={names}
-          />
-        </small>
-        <small className="block text-xs text-muted-foreground">
-          {operatorName ?? "—"} ·{" "}
-          {formatDateTime(transaction.createdAt, locale)}
-        </small>
-      </div>
+      {content}
     </Row>
   );
 }

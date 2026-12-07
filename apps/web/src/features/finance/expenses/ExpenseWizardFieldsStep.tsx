@@ -235,7 +235,6 @@ export function ExpenseWizardFieldsStep({
                   }
                   placeholder={t("expenseCategory")}
                   changeLabel={t("change")}
-                  aria-required="true"
                   onClick={() => {
                     setCategoryQuery("");
                     setIsCategoryPageOpen(true);
@@ -321,9 +320,6 @@ export function ExpenseWizardFieldsStep({
                 label={selectedAccount?.label}
                 placeholder={t("selectAccount")}
                 changeLabel={t("change")}
-                aria-required={
-                  entryType === "transfer" || parsedPaid > 0 || undefined
-                }
                 onClick={() => {
                   setAccountQuery("");
                   setIsAccountPageOpen(true);
@@ -351,7 +347,6 @@ export function ExpenseWizardFieldsStep({
                 label={selectedToAccount?.label}
                 placeholder={t("selectAccount")}
                 changeLabel={t("change")}
-                aria-required="true"
                 onClick={() => {
                   setToAccountQuery("");
                   setIsToAccountPageOpen(true);

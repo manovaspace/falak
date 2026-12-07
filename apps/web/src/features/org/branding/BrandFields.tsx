@@ -48,6 +48,7 @@ export function AssetField({
   const { t } = useI18n();
   const inputRef = useRef<HTMLInputElement>(null);
   const [localUrl, setLocalUrl] = useState<string | null>(null);
+  const [failedUrl, setFailedUrl] = useState<string | null>(null);
   const [phase, dispatch] = useReducer(reduceAsset, { kind: "idle" });
   const busy = assetBusy(phase);
 
@@ -57,7 +58,9 @@ export function AssetField({
     };
   }, [localUrl]);
 
-  const previewUrl = localUrl ?? savedUrl;
+  const candidateUrl = localUrl ?? savedUrl;
+  const previewUrl =
+    candidateUrl && candidateUrl !== failedUrl ? candidateUrl : null;
 
   const choose = async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -107,6 +110,7 @@ export function AssetField({
               src={previewUrl}
               alt=""
               className="max-h-10 max-w-10 object-contain"
+              onError={() => setFailedUrl(previewUrl)}
             />
           ) : kind === "logo" ? (
             <TenantLogo displayName={displayName} className="size-8 shrink-0" />

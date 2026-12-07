@@ -21,6 +21,7 @@ import { ItemPicker } from "../ItemPicker";
 
 export function ItemsStep({
   balancesVisible,
+  canManageCatalog = true,
   type,
   source,
   picker,
@@ -32,6 +33,7 @@ export function ItemsStep({
 }: {
   /** False when this role cannot read stock; the server then sends no stock. */
   balancesVisible: boolean;
+  canManageCatalog?: boolean;
   type: MovementKind;
   source: string;
   picker: ItemPickerState;
@@ -137,7 +139,11 @@ export function ItemsStep({
           ) : (
             <EmptyState
               title={t("noItemsYet")}
-              description={t("noItemsYetHint")}
+              description={
+                canManageCatalog
+                  ? t("noItemsYetHint")
+                  : t("noItemsYetHintReadOnly")
+              }
             />
           )
         }

@@ -9,6 +9,7 @@ import {
   TableHeader,
   TableRow,
 } from "@manovaspace/ui";
+import Link from "next/link";
 import AdaptiveEntityTable from "../../components/AdaptiveEntityTable";
 import { InlineLoadError } from "../../components/InlineLoadError";
 import { LoadingSpinner } from "../../components/loading/LoadingSpinner";
@@ -18,6 +19,7 @@ import { ToneBadge } from "../../components/ui";
 import type { DateRange } from "../../lib/date-filter";
 import { useI18n } from "../../lib/i18n";
 import { type ListEmptyState, ListResults } from "../../lib/list";
+import { transactionHref } from "../../lib/operations";
 import type { ActivityFilter, Store, Transaction, User } from "../../lib/store";
 import { formatDateTime } from "../../shared/format-date";
 import { ActivityItemPicker } from "./ActivityItemPicker";
@@ -244,6 +246,7 @@ export default function ActivityPage({
                       store={store}
                       operatorName={operatorLabel(tx.userId)}
                       onOpen={() => onOpenTransaction(tx.id)}
+                      href={transactionHref(tx.id)}
                     />
                   ))}
                 </RowList>
@@ -259,17 +262,21 @@ export default function ActivityPage({
                   onClick={() => onOpenTransaction(tx.id)}
                 >
                   <TableCell>
-                    {/* The row click above serves pointers; this button is the keyboard and AT action (Enter/Space click bubbles to the row). */}
                     <div className="px-2 py-1 text-xs text-muted-foreground">
-                      <button
-                        type="button"
+                      <Link
+                        href={transactionHref(tx.id)}
+                        prefetch={false}
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          onOpenTransaction(tx.id);
+                        }}
                         aria-label={`${t(tx.type)}, ${formatDateTime(tx.createdAt, locale)}${
                           operator ? `, ${operator}` : ""
                         }`}
-                        className="block w-full text-start tabular-nums rounded-md focus-visible:outline-2 focus-visible:outline-primary focus-visible:outline-offset-2"
+                        className="block w-full text-start tabular-nums rounded-md hover:underline focus-visible:outline-2 focus-visible:outline-primary focus-visible:outline-offset-2"
                       >
                         {formatDateTime(tx.createdAt, locale)}
-                      </button>
+                      </Link>
                     </div>
                   </TableCell>
                   <TableCell>

@@ -7,7 +7,7 @@ import { messages } from "./i18n";
 declare const expect: (actual: unknown) => { toBeDefined: () => void };
 
 /**
- * Screens in the English beta smoke path: login, the shell and navigation, Home,
+ * Core screens in the smoke path: login, the shell and navigation, Home,
  * Inventory list, the movement wizard, Activity with its filters, and Settings.
  */
 const SMOKE_FILES = [

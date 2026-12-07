@@ -132,18 +132,19 @@ describe("activity and reports row rendering", () => {
       { queryClient },
     );
 
-    const rowButton = await screen.findByRole("button", {
+    const rowLink = await screen.findByRole("link", {
       name: /شیر تازه/,
     });
-    const list = rowButton.closest('ul[data-slot="row-list"]');
+    assert.equal(rowLink.getAttribute("href"), "/inventory/history/batch-1");
+    const list = rowLink.closest('ul[data-slot="row-list"]');
     assert.ok(list);
     assert.equal(list.getAttribute("data-variant"), "flush");
     assert.ok(
-      rowButton
+      rowLink
         .closest('[data-slot="row"]')
         ?.querySelector('[data-slot="row-chevron"]'),
     );
-    fireEvent.click(rowButton);
+    fireEvent.click(rowLink);
     assert.deepEqual(opened, ["batch-1"]);
   });
 

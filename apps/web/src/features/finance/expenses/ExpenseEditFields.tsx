@@ -137,7 +137,6 @@ export function ExpenseEditFields({
                 label={options.account.labelOf(form.accountId)}
                 placeholder={t("selectAccount")}
                 changeLabel={t("change")}
-                aria-required="true"
                 onClick={() => onPickerChange("account")}
               />
             </Field>
@@ -156,7 +155,6 @@ export function ExpenseEditFields({
                 label={options.toAccount.labelOf(form.toMoneyAccountId ?? "")}
                 placeholder={t("selectAccount")}
                 changeLabel={t("change")}
-                aria-required="true"
                 onClick={() => onPickerChange("toAccount")}
               />
             </Field>
@@ -178,7 +176,6 @@ export function ExpenseEditFields({
                   label={options.category.labelOf(form.categoryId)}
                   placeholder={t("expenseCategory")}
                   changeLabel={t("change")}
-                  aria-required="true"
                   onClick={() => onPickerChange("category")}
                 />
               </Field>
@@ -200,7 +197,6 @@ export function ExpenseEditFields({
                   label={options.account.labelOf(form.accountId)}
                   placeholder={t("selectAccount")}
                   changeLabel={t("change")}
-                  aria-required={expense.paid > 0 || undefined}
                   onClick={() => onPickerChange("account")}
                 />
               </Field>
@@ -222,7 +218,6 @@ export function ExpenseEditFields({
                     label={options.provider.labelOf(form.providerId)}
                     placeholder={t("selectProvider")}
                     changeLabel={t("change")}
-                    aria-required={vis.counterparty === "required" || undefined}
                     onClick={() => onPickerChange("provider")}
                   />
                 </Field>
@@ -253,7 +248,6 @@ export function ExpenseEditFields({
                   label={options.person.labelOf(form.personPartyId ?? "")}
                   placeholder={t("selectPerson")}
                   changeLabel={t("change")}
-                  aria-required={vis.person === "required" || undefined}
                   onClick={() => onPickerChange("person")}
                 />
               </Field>
