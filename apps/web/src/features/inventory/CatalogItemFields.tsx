@@ -235,13 +235,13 @@ export function CatalogItemFields({
       </div>
       <div className="field">
         <span className="field__label">{t("color")}</span>
-        <div className="swatch-row">
+        <div className="flex flex-wrap gap-2 pt-1">
           {colors.map((entry) => (
             <button
               type="button"
               key={entry}
               aria-pressed={color === entry}
-              className={`item-avatar item-avatar--${entry} swatch`}
+              className={`item-avatar item-avatar--${entry} size-10 rounded-xl opacity-50 transition duration-150 hover:opacity-85 aria-pressed:opacity-100 aria-pressed:ring-2 aria-pressed:ring-primary aria-pressed:ring-offset-2 aria-pressed:ring-offset-card`}
               onClick={() => setColor(entry)}
             >
               {itemLogoSrc(imageSlug) && (
