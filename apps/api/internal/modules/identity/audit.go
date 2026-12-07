@@ -18,6 +18,7 @@ const (
 	AuditActionRoleCreated         = iamaudit.ActionRoleCreated
 	AuditActionRoleUpdated         = iamaudit.ActionRoleUpdated
 	AuditActionRoleDeleted         = iamaudit.ActionRoleDeleted
+	AuditActionAmountLimitUpdated  = iamaudit.ActionAmountLimitUpdated
 	AuditActionAssignmentGranted   = iamaudit.ActionAssignmentGranted
 	AuditActionAssignmentUpdated   = iamaudit.ActionAssignmentUpdated
 	AuditActionAssignmentRevoked   = iamaudit.ActionAssignmentRevoked

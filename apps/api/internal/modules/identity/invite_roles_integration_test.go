@@ -141,6 +141,7 @@ func TestInviteRolesAreIsolatedByOrganization(t *testing.T) {
 		fmt.Sprintf(`GRANT USAGE ON SCHEMA identity TO "%s"`, role),
 		fmt.Sprintf(`GRANT SELECT, INSERT, DELETE ON identity.invite_roles TO "%s"`, role),
 		fmt.Sprintf(`GRANT SELECT ON identity.roles TO "%s"`, role),
+		fmt.Sprintf(`GRANT SELECT ON identity.role_amount_limits TO "%s"`, role),
 	} {
 		if _, err := db.ExecContext(ctx, statement); err != nil {
 			t.Fatalf("%s: %v", statement, err)

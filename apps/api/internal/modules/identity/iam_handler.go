@@ -30,6 +30,8 @@ func RegisterIAM(app fiber.Router, authenticator Authenticator, repository Repos
 	iam.Post("/roles/:key/clone", authenticator.Middleware(PermIAMRolesManage), repository.CloneRole)
 	iam.Patch("/roles/:key", authenticator.Middleware(PermIAMRolesManage), repository.UpdateRole)
 	iam.Delete("/roles/:key", authenticator.Middleware(PermIAMRolesManage), repository.DeleteRole)
+	iam.Get("/amount-limits", authenticator.Middleware(PermIAMAssignmentsManage), repository.ListAmountLimits)
+	iam.Put("/amount-limits/:role", authenticator.Middleware(PermIAMAssignmentsManage), repository.UpdateAmountLimit)
 	iam.Get("/assignments", authenticator.Middleware(PermIAMRolesRead), repository.ListRoleAssignments)
 	iam.Post("/assignments", authenticator.MiddlewareAnyScopedAcrossSites(nil, PermIAMAssignmentsManage), repository.CreateRoleAssignment)
 	iam.Patch("/assignments/:id", authenticator.MiddlewareAnyScopedAcrossSites(nil, PermIAMAssignmentsManage), repository.UpdateRoleAssignment)
@@ -86,6 +88,11 @@ type IAMAssignment struct {
 	Scope               *AssignmentScope `json:"scope,omitempty"`
 	ExpiresAt           *time.Time       `json:"expires_at,omitempty"`
 	MaxAmountMinorUnits *int64           `json:"max_amount_minor_units,omitempty"`
+	// MaxAmountSource is explicit or org_default. MaxAmountMinorUnits is the explicit
+	// value only; EffectiveMaxAmountMinorUnits is the limit the grant applies.
+	MaxAmountSource string `json:"max_amount_source"`
+	// EffectiveMaxAmountMinorUnits is nil when the grant has no limit.
+	EffectiveMaxAmountMinorUnits *int64 `json:"effective_max_amount_minor_units"`
 }
 
 type roleInput struct {
@@ -114,6 +121,7 @@ type assignmentInput struct {
 	ExpiresAt           json.RawMessage  `json:"expires_at"`
 	MaxAmountMinorUnits json.RawMessage  `json:"max_amount_minor_units"`
 	MaxAmount           json.RawMessage  `json:"max_amount"`
+	MaxAmountSource     string           `json:"max_amount_source"`
 	Reason              string           `json:"reason"`
 }
 
@@ -121,6 +129,7 @@ type assignmentPatch struct {
 	ExpiresAt           json.RawMessage `json:"expires_at"`
 	MaxAmountMinorUnits json.RawMessage `json:"max_amount_minor_units"`
 	MaxAmount           json.RawMessage `json:"max_amount"`
+	MaxAmountSource     string          `json:"max_amount_source"`
 	Reason              string          `json:"reason"`
 }
 
@@ -621,9 +630,13 @@ func (r Repository) CreateRoleAssignment(c fiber.Ctx) error {
 	if err != nil {
 		return middleware.RespondFailure(c, err)
 	}
-	effectiveMax := maxAmount
-	if !maxSet {
-		effectiveMax = defaultMaxAmountForRole(roleKey)
+	source, explicitMax, err := limitForCreate(roleKey, maxSet, maxAmount, request.MaxAmountSource)
+	if err != nil {
+		return middleware.RespondFailure(c, err)
+	}
+	effectiveMax, err := r.effectiveLimitFor(c, roleKey, source, explicitMax)
+	if err != nil {
+		return err
 	}
 	if err := r.requireCanGrantWithLimits(c, roles, roleKey, scopeType, scopeID, expiresAt, effectiveMax); err != nil {
 		return middleware.RespondFailure(c, err)
@@ -643,7 +656,7 @@ func (r Repository) CreateRoleAssignment(c fiber.Ctx) error {
 	}
 	entry, err := r.Store.CreateRoleAssignmentEntry(c.Context(), CreateRoleAssignmentInput{
 		Subject: subject, Role: roleKey, ScopeType: scopeType, ScopeID: scopeID,
-		ExpiresAt: expiresAt, MaxAmountMinorUnits: effectiveMax, MaxAmountSet: true,
+		ExpiresAt: expiresAt, MaxAmountMinorUnits: explicitMax, MaxAmountSet: true, MaxAmountSource: source,
 		ActorSubject: Subject(c),
 		Reason:       reason,
 	})
@@ -679,8 +692,9 @@ func (r Repository) UpdateRoleAssignment(c fiber.Ctx) error {
 	if err != nil {
 		return middleware.RespondFailure(c, err)
 	}
-	if !setExpires && !setMaxAmount {
-		return middleware.RespondError(c, fiber.StatusBadRequest, apierr.InvalidAssignment, "expires_at or max_amount_minor_units is required")
+	setSource := request.MaxAmountSource != ""
+	if !setExpires && !setMaxAmount && !setSource {
+		return middleware.RespondError(c, fiber.StatusBadRequest, apierr.InvalidAssignment, "At least one of expires_at, max_amount_minor_units or max_amount_source is required.")
 	}
 
 	assignment, err := r.Store.GetRoleAssignmentEntry(c.Context(), id)
@@ -701,9 +715,19 @@ func (r Repository) UpdateRoleAssignment(c fiber.Ctx) error {
 	if setExpires {
 		nextExpires = expiresAt
 	}
-	nextMaxAmount := assignment.MaxAmountMinorUnits
-	if setMaxAmount {
-		nextMaxAmount = maxAmount
+	nextSource, nextExplicit, setValue, err := limitForPatch(assignment, setMaxAmount, maxAmount, setSource, request.MaxAmountSource)
+	if err != nil {
+		return middleware.RespondFailure(c, err)
+	}
+	// An explicit assignment that keeps its value checks against that value, which
+	// is also its effective limit.
+	explicitForCheck := nextExplicit
+	if nextSource == MaxAmountSourceExplicit && !setValue {
+		explicitForCheck = assignment.MaxAmountMinorUnits
+	}
+	nextMaxAmount, err := r.effectiveLimitFor(c, assignment.Role, nextSource, explicitForCheck)
+	if err != nil {
+		return err
 	}
 	if err := r.requireCanGrantWithLimits(c, roles, assignment.Role, assignment.ScopeType, assignment.ScopeID, nextExpires, nextMaxAmount); err != nil {
 		return middleware.RespondFailure(c, err)
@@ -719,8 +743,9 @@ func (r Repository) UpdateRoleAssignment(c fiber.Ctx) error {
 		ID:                  id,
 		SetExpiresAt:        setExpires,
 		ExpiresAt:           expiresAt,
-		SetMaxAmount:        setMaxAmount,
-		MaxAmountMinorUnits: maxAmount,
+		SetMaxAmount:        setValue,
+		MaxAmountMinorUnits: nextExplicit,
+		MaxAmountSource:     nextSource,
 		ActorSubject:        Subject(c),
 		Reason:              reason,
 	})
@@ -1203,11 +1228,13 @@ func iamRole(role RoleDefinition) IAMRole {
 
 func iamAssignment(entry AssignmentEntry) IAMAssignment {
 	result := IAMAssignment{
-		ID:                  entry.ID.String(),
-		Subject:             entry.Subject,
-		Role:                entry.Role,
-		ExpiresAt:           entry.ExpiresAt,
-		MaxAmountMinorUnits: entry.MaxAmountMinorUnits,
+		ID:                           entry.ID.String(),
+		Subject:                      entry.Subject,
+		Role:                         entry.Role,
+		ExpiresAt:                    entry.ExpiresAt,
+		MaxAmountMinorUnits:          entry.explicitMaxAmount(),
+		MaxAmountSource:              sourceOrExplicit(entry.MaxAmountSource),
+		EffectiveMaxAmountMinorUnits: cloneInt64Ptr(entry.MaxAmountMinorUnits),
 	}
 	if entry.ScopeType != "" {
 		result.Scope = &AssignmentScope{Type: entry.ScopeType, ID: entry.ScopeID}

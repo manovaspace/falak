@@ -52,8 +52,8 @@ func (s *PostgresAccessStore) GrantInviteRoles(ctx context.Context, subject, dis
 	specs := make([]InviteRoleSpec, 0, len(roleKeys))
 	for _, key := range roleKeys {
 		specs = append(specs, InviteRoleSpec{
-			RoleKey:             key,
-			MaxAmountMinorUnits: defaultMaxAmountForRole(key),
+			RoleKey:         key,
+			MaxAmountSource: inheritedLimitSource(key),
 		})
 	}
 	return s.GrantInviteRoleSpecs(ctx, subject, displayName, specs...)
@@ -111,8 +111,8 @@ func grantOrgRolesTx(ctx context.Context, tx *sql.Tx, org uuid.UUID, subject, di
 	specs := make([]InviteRoleSpec, 0, len(roleKeys))
 	for _, key := range roleKeys {
 		specs = append(specs, InviteRoleSpec{
-			RoleKey:             key,
-			MaxAmountMinorUnits: defaultMaxAmountForRole(key),
+			RoleKey:         key,
+			MaxAmountSource: inheritedLimitSource(key),
 		})
 	}
 	return grantOrgRoleSpecsTx(ctx, tx, org, subject, displayName, actor, specs...)
@@ -156,10 +156,15 @@ func grantOrgRoleSpecsTx(ctx context.Context, tx *sql.Tx, org uuid.UUID, subject
 		if exists {
 			continue
 		}
+		source, value, err := insertLimitTx(ctx, tx, org, spec.RoleKey, spec.MaxAmountSource, true, spec.MaxAmountMinorUnits)
+		if err != nil {
+			return granted, err
+		}
 		id, err := queries.InsertAuthorizationRoleAssignment(ctx, sqlcgen.InsertAuthorizationRoleAssignmentParams{
 			OrgID: org, Subject: subject, RoleKey: spec.RoleKey, ScopeType: spec.ScopeType, ScopeID: spec.ScopeID,
 			ExpiresAt:           nullTimeFromPtr(spec.ExpiresAt),
-			MaxAmountMinorUnits: nullStringFromInt64Ptr(spec.MaxAmountMinorUnits),
+			MaxAmountMinorUnits: nullStringFromInt64Ptr(value),
+			MaxAmountSource:     source,
 		})
 		if err != nil {
 			return granted, err
@@ -172,7 +177,7 @@ func grantOrgRoleSpecsTx(ctx context.Context, tx *sql.Tx, org uuid.UUID, subject
 			After: AssignmentEntry{
 				ID: id, Subject: subject, Role: spec.RoleKey,
 				ScopeType: spec.ScopeType, ScopeID: spec.ScopeID,
-				ExpiresAt: spec.ExpiresAt, MaxAmountMinorUnits: spec.MaxAmountMinorUnits,
+				ExpiresAt: spec.ExpiresAt, MaxAmountMinorUnits: value, MaxAmountSource: source,
 			},
 			Reason: spec.Reason,
 		}); err != nil {

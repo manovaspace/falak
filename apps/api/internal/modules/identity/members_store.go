@@ -25,7 +25,7 @@ const (
 		ON CONFLICT (org_id, subject_id) DO UPDATE
 		SET phone = COALESCE(EXCLUDED.phone, identity.access_subjects.phone),
 		    email = COALESCE(EXCLUDED.email, identity.access_subjects.email)`
-	memberGrantsSQL = `SELECT id, subject, role_key, scope_type, scope_id, expires_at, max_amount_minor_units FROM identity.role_assignments
+	memberGrantsSQL = `SELECT id, subject, role_key, scope_type, scope_id, expires_at, max_amount_minor_units, max_amount_source FROM identity.role_assignments
 		WHERE org_id = $1 AND subject = ANY($2::text[])
 		ORDER BY subject, role_key, scope_type, scope_id`
 	// matchMemberSubjectsSQL compares the subject id and the Falak display name
@@ -142,6 +142,10 @@ func (s *PostgresAccessStore) MemberGrants(ctx context.Context, subjects []strin
 		return grants, nil
 	}
 	err := s.inOrgRead(ctx, func(tx *sql.Tx) error {
+		defaults, err := defaultsTx(ctx, tx, orgID(ctx))
+		if err != nil {
+			return err
+		}
 		rows, err := tx.QueryContext(ctx, memberGrantsSQL, orgID(ctx), subjects)
 		if err != nil {
 			return err
@@ -151,11 +155,12 @@ func (s *PostgresAccessStore) MemberGrants(ctx context.Context, subjects []strin
 			var entry AssignmentEntry
 			var exp sql.NullTime
 			var maxAmt sql.NullString
-			if err := rows.Scan(&entry.ID, &entry.Subject, &entry.Role, &entry.ScopeType, &entry.ScopeID, &exp, &maxAmt); err != nil {
+			if err := rows.Scan(&entry.ID, &entry.Subject, &entry.Role, &entry.ScopeType, &entry.ScopeID, &exp, &maxAmt, &entry.MaxAmountSource); err != nil {
 				return err
 			}
 			entry.ExpiresAt = ptrFromNullTime(exp)
 			entry.MaxAmountMinorUnits = ptrFromNullInt64String(maxAmt)
+			entry.MaxAmountMinorUnits = entry.effectiveMaxAmount(defaults)
 			grants[entry.Subject] = append(grants[entry.Subject], entry)
 		}
 		return rows.Err()

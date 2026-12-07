@@ -156,7 +156,8 @@ func upsertOrganizationRoles(ctx context.Context, tx *sql.Tx, orgID uuid.UUID, r
 			}
 		}
 	}
-	return nil
+	// Organization amount-limit defaults are seeded once and never overwritten.
+	return seedAmountLimitDefaultsTx(ctx, tx, orgID)
 }
 
 func systemRoleName(key string) string {

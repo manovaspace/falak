@@ -295,12 +295,12 @@ func deleteCustomRoleTx(ctx context.Context, tx *sql.Tx, queries *sqlcgen.Querie
 
 func moveRoleAssignmentsTx(ctx context.Context, tx *sql.Tx, org uuid.UUID, fromRole, toRole, actor string, existing []AssignmentEntry) error {
 	rows, err := tx.QueryContext(ctx, `
-		INSERT INTO identity.role_assignments (org_id, subject, role_key, scope_type, scope_id, expires_at, max_amount_minor_units)
-		SELECT org_id, subject, $3, scope_type, scope_id, expires_at, max_amount_minor_units
+		INSERT INTO identity.role_assignments (org_id, subject, role_key, scope_type, scope_id, expires_at, max_amount_minor_units, max_amount_source)
+		SELECT org_id, subject, $3, scope_type, scope_id, expires_at, max_amount_minor_units, max_amount_source
 		FROM identity.role_assignments
 		WHERE org_id = $1 AND role_key = $2
 		ON CONFLICT (org_id, subject, role_key, scope_type, scope_id) DO NOTHING
-		RETURNING id, subject, role_key, scope_type, scope_id, expires_at, max_amount_minor_units`, org, fromRole, toRole)
+		RETURNING id, subject, role_key, scope_type, scope_id, expires_at, max_amount_minor_units, max_amount_source`, org, fromRole, toRole)
 	if err != nil {
 		return err
 	}
@@ -309,7 +309,7 @@ func moveRoleAssignmentsTx(ctx context.Context, tx *sql.Tx, org uuid.UUID, fromR
 		var entry AssignmentEntry
 		var exp sql.NullTime
 		var maxAmt sql.NullString
-		if err := rows.Scan(&entry.ID, &entry.Subject, &entry.Role, &entry.ScopeType, &entry.ScopeID, &exp, &maxAmt); err != nil {
+		if err := rows.Scan(&entry.ID, &entry.Subject, &entry.Role, &entry.ScopeType, &entry.ScopeID, &exp, &maxAmt, &entry.MaxAmountSource); err != nil {
 			_ = rows.Close()
 			return err
 		}
@@ -355,7 +355,7 @@ func moveRoleAssignmentsTx(ctx context.Context, tx *sql.Tx, org uuid.UUID, fromR
 
 func assignmentsForRoleTx(ctx context.Context, tx *sql.Tx, org uuid.UUID, roleKey string) ([]AssignmentEntry, error) {
 	rows, err := tx.QueryContext(ctx, `
-		SELECT id, subject, role_key, scope_type, scope_id, expires_at, max_amount_minor_units
+		SELECT id, subject, role_key, scope_type, scope_id, expires_at, max_amount_minor_units, max_amount_source
 		FROM identity.role_assignments
 		WHERE org_id = $1 AND role_key = $2
 		ORDER BY subject, scope_type, scope_id`, org, roleKey)
@@ -368,7 +368,7 @@ func assignmentsForRoleTx(ctx context.Context, tx *sql.Tx, org uuid.UUID, roleKe
 		var entry AssignmentEntry
 		var exp sql.NullTime
 		var maxAmt sql.NullString
-		if err := rows.Scan(&entry.ID, &entry.Subject, &entry.Role, &entry.ScopeType, &entry.ScopeID, &exp, &maxAmt); err != nil {
+		if err := rows.Scan(&entry.ID, &entry.Subject, &entry.Role, &entry.ScopeType, &entry.ScopeID, &exp, &maxAmt, &entry.MaxAmountSource); err != nil {
 			return nil, err
 		}
 		entry.ExpiresAt = ptrFromNullTime(exp)
@@ -396,7 +396,15 @@ func (s *PostgresAccessStore) ListRoleAssignmentEntries(ctx context.Context, sub
 			ScopeType: row.ScopeType, ScopeID: row.ScopeID,
 			ExpiresAt:           ptrFromNullTime(row.ExpiresAt),
 			MaxAmountMinorUnits: ptrFromNullInt64String(row.MaxAmountMinorUnits),
+			MaxAmountSource:     row.MaxAmountSource,
 		})
+	}
+	defaults, err := s.AmountLimitDefaults(ctx, orgID(ctx))
+	if err != nil {
+		return nil, err
+	}
+	for i := range entries {
+		entries[i].MaxAmountMinorUnits = entries[i].effectiveMaxAmount(defaults)
 	}
 	return entries, nil
 }
@@ -412,12 +420,19 @@ func (s *PostgresAccessStore) GetRoleAssignmentEntry(ctx context.Context, id uui
 	case err != nil:
 		return AssignmentEntry{}, err
 	}
-	return AssignmentEntry{
+	defaults, err := s.AmountLimitDefaults(ctx, orgID(ctx))
+	if err != nil {
+		return AssignmentEntry{}, err
+	}
+	entry := AssignmentEntry{
 		ID: row.ID, Subject: row.Subject, Role: row.RoleKey,
 		ScopeType: row.ScopeType, ScopeID: row.ScopeID,
 		ExpiresAt:           ptrFromNullTime(row.ExpiresAt),
 		MaxAmountMinorUnits: ptrFromNullInt64String(row.MaxAmountMinorUnits),
-	}, nil
+		MaxAmountSource:     row.MaxAmountSource,
+	}
+	entry.MaxAmountMinorUnits = entry.effectiveMaxAmount(defaults)
+	return entry, nil
 }
 
 // CreateRoleAssignmentEntry adds one scoped grant. An existing identical grant
@@ -443,9 +458,9 @@ func (s *PostgresAccessStore) CreateRoleAssignmentEntry(ctx context.Context, inp
 		return AssignmentEntry{}, err
 	}
 
-	maxAmount := input.MaxAmountMinorUnits
-	if !input.MaxAmountSet && maxAmount == nil {
-		maxAmount = defaultMaxAmountForRole(input.Role)
+	source, maxAmount, err := insertLimitTx(ctx, tx, org, input.Role, input.MaxAmountSource, input.MaxAmountSet, input.MaxAmountMinorUnits)
+	if err != nil {
+		return AssignmentEntry{}, err
 	}
 	var expiresAt *time.Time
 	if input.ExpiresAt != nil {
@@ -458,6 +473,7 @@ func (s *PostgresAccessStore) CreateRoleAssignmentEntry(ctx context.Context, inp
 		ScopeType: input.ScopeType, ScopeID: input.ScopeID,
 		ExpiresAt:           nullTimeFromPtr(expiresAt),
 		MaxAmountMinorUnits: nullStringFromInt64Ptr(maxAmount),
+		MaxAmountSource:     source,
 	})
 	if err != nil {
 		return AssignmentEntry{}, err
@@ -465,7 +481,7 @@ func (s *PostgresAccessStore) CreateRoleAssignmentEntry(ctx context.Context, inp
 	entry := AssignmentEntry{
 		ID: id, Subject: input.Subject, Role: input.Role,
 		ScopeType: input.ScopeType, ScopeID: input.ScopeID,
-		ExpiresAt: expiresAt, MaxAmountMinorUnits: maxAmount,
+		ExpiresAt: expiresAt, MaxAmountMinorUnits: maxAmount, MaxAmountSource: source,
 	}
 	if err := InsertAuditTx(ctx, tx, org, AuditEntry{
 		ActorSubject: input.ActorSubject,
@@ -504,12 +520,18 @@ func (s *PostgresAccessStore) UpdateRoleAssignmentEntry(ctx context.Context, inp
 	case err != nil:
 		return AssignmentEntry{}, err
 	}
+	defaults, err := defaultsTx(ctx, tx, org)
+	if err != nil {
+		return AssignmentEntry{}, err
+	}
 	before := AssignmentEntry{
 		ID: existing.ID, Subject: existing.Subject, Role: existing.RoleKey,
 		ScopeType: existing.ScopeType, ScopeID: existing.ScopeID,
 		ExpiresAt:           ptrFromNullTime(existing.ExpiresAt),
 		MaxAmountMinorUnits: ptrFromNullInt64String(existing.MaxAmountMinorUnits),
+		MaxAmountSource:     existing.MaxAmountSource,
 	}
+	before.MaxAmountMinorUnits = before.effectiveMaxAmount(defaults)
 
 	nextExpires := existing.ExpiresAt
 	if input.SetExpiresAt {
@@ -520,8 +542,18 @@ func (s *PostgresAccessStore) UpdateRoleAssignmentEntry(ctx context.Context, inp
 			nextExpires = sql.NullTime{}
 		}
 	}
+	nextSource := existing.MaxAmountSource
+	if input.MaxAmountSource != "" {
+		nextSource = input.MaxAmountSource
+	}
 	nextMax := existing.MaxAmountMinorUnits
-	if input.SetMaxAmount {
+	if nextSource == MaxAmountSourceOrgDefault {
+		snapshot, err := snapshotInheritedLimitTx(ctx, tx, org, existing.RoleKey)
+		if err != nil {
+			return AssignmentEntry{}, err
+		}
+		nextMax = nullStringFromInt64Ptr(snapshot)
+	} else if input.SetMaxAmount {
 		nextMax = nullStringFromInt64Ptr(input.MaxAmountMinorUnits)
 	}
 
@@ -530,6 +562,7 @@ func (s *PostgresAccessStore) UpdateRoleAssignmentEntry(ctx context.Context, inp
 		ID:                  input.ID,
 		ExpiresAt:           nextExpires,
 		MaxAmountMinorUnits: nextMax,
+		MaxAmountSource:     nextSource,
 	})
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
@@ -542,7 +575,9 @@ func (s *PostgresAccessStore) UpdateRoleAssignmentEntry(ctx context.Context, inp
 		ScopeType: updated.ScopeType, ScopeID: updated.ScopeID,
 		ExpiresAt:           ptrFromNullTime(updated.ExpiresAt),
 		MaxAmountMinorUnits: ptrFromNullInt64String(updated.MaxAmountMinorUnits),
+		MaxAmountSource:     updated.MaxAmountSource,
 	}
+	after.MaxAmountMinorUnits = after.effectiveMaxAmount(defaults)
 	if err := InsertAuditTx(ctx, tx, org, AuditEntry{
 		ActorSubject: input.ActorSubject,
 		Action:       AuditActionAssignmentUpdated,
@@ -614,6 +649,7 @@ func (s *PostgresAccessStore) DeleteRoleAssignmentEntry(ctx context.Context, id 
 			ScopeType: assignment.ScopeType, ScopeID: assignment.ScopeID,
 			ExpiresAt:           ptrFromNullTime(assignment.ExpiresAt),
 			MaxAmountMinorUnits: ptrFromNullInt64String(assignment.MaxAmountMinorUnits),
+			MaxAmountSource:     assignment.MaxAmountSource,
 		},
 	}); err != nil {
 		return err
@@ -723,7 +759,7 @@ func roleDefinitionTx(ctx context.Context, tx *sql.Tx, org uuid.UUID, key string
 // caller's transaction for a before/after audit snapshot.
 func assignmentsForSubjectTx(ctx context.Context, tx *sql.Tx, org uuid.UUID, subject string) ([]AssignmentEntry, error) {
 	rows, err := tx.QueryContext(ctx, `
-		SELECT id, subject, role_key, scope_type, scope_id, expires_at, max_amount_minor_units
+		SELECT id, subject, role_key, scope_type, scope_id, expires_at, max_amount_minor_units, max_amount_source
 		FROM identity.role_assignments
 		WHERE org_id=$1 AND subject=$2
 		ORDER BY role_key, scope_type, scope_id`, org, subject)
@@ -736,7 +772,7 @@ func assignmentsForSubjectTx(ctx context.Context, tx *sql.Tx, org uuid.UUID, sub
 		var entry AssignmentEntry
 		var exp sql.NullTime
 		var maxAmt sql.NullString
-		if err := rows.Scan(&entry.ID, &entry.Subject, &entry.Role, &entry.ScopeType, &entry.ScopeID, &exp, &maxAmt); err != nil {
+		if err := rows.Scan(&entry.ID, &entry.Subject, &entry.Role, &entry.ScopeType, &entry.ScopeID, &exp, &maxAmt, &entry.MaxAmountSource); err != nil {
 			return nil, err
 		}
 		entry.ExpiresAt = ptrFromNullTime(exp)

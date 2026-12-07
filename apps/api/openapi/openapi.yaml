@@ -4066,6 +4066,47 @@ paths:
         "403": { $ref: "#/components/responses/ApiError", description: "iam.roles.manage is required, or role_escalation when the caller cannot grant every cloned permission" }
         "404": { $ref: "#/components/responses/ApiError", description: "role_not_found when the source role is not in this organization" }
         "409": { $ref: "#/components/responses/ApiError", description: "role_exists when a role with this key already exists" }
+  /api/v1/iam/amount-limits:
+    get:
+      operationId: listIamAmountLimits
+      summary: List the organization default amount limit of each role that has one
+      description: An inheriting assignment uses the role default at check time. An explicit assignment keeps its own value.
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: One row per role with an amount limit concept (cashier today).
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: "#/components/schemas/IamAmountLimit" }
+        "403": { $ref: "#/components/responses/ApiError", description: iam.assignments.manage is required }
+  /api/v1/iam/amount-limits/{role}:
+    parameters:
+      - { name: role, in: path, required: true, schema: { type: string, maxLength: 64 } }
+    put:
+      operationId: updateIamAmountLimit
+      summary: Set the organization default amount limit of one role
+      description: The system audits the change as amount_limit.updated. The default cannot exceed the caller's own limit for the role, org-wide.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/IamAmountLimitInput" }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: The stored default.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/IamAmountLimit" }
+        "400": { $ref: "#/components/responses/ApiError", description: "Codes: invalid_assignment (max_amount_minor_units missing, negative or not an integer; or the role has no amount limit)" }
+        "403": { $ref: "#/components/responses/ApiError", description: "iam.assignments.manage is required, or role_escalation when the value exceeds the caller's own limit" }
+        "404": { $ref: "#/components/responses/ApiError", description: role_not_found for an unknown role }
   /api/v1/iam/assignments:
     get:
       operationId: listIamAssignments
@@ -8403,7 +8444,21 @@ components:
         role: { type: string, description: "Open set: a system role key (developer, owner, admin, site_manager, accountant, cashier, supervisor, staff) or a custom role key of the organization" }
         scope: { $ref: "#/components/schemas/RoleAssignmentScope" }
         expires_at: { type: [string, "null"], format: date-time }
-        max_amount_minor_units: { type: [string, "null"] }
+        max_amount_minor_units: { type: [string, "null"], description: "The field contains the explicit limit only. It is absent when the assignment inherits the organization default." }
+        max_amount_source: { type: string, enum: [explicit, org_default] }
+        effective_max_amount_minor_units: { type: [integer, "null"], format: int64, description: "The limit that applies to the grant now. Null means no limit." }
+    IamAmountLimit:
+      type: object
+      required: [role, max_amount_minor_units, stored]
+      properties:
+        role: { type: string }
+        max_amount_minor_units: { type: [integer, "null"], format: int64, description: "The effective default. Null means no limit." }
+        stored: { type: boolean, description: "False when no row exists. The code default then applies." }
+    IamAmountLimitInput:
+      type: object
+      required: [max_amount_minor_units]
+      properties:
+        max_amount_minor_units: { type: [integer, "null"], format: int64, minimum: 0, description: "Null means no limit for the organization." }
     IamAssignmentInput:
       type: object
       required: [subject, role]
@@ -8414,6 +8469,7 @@ components:
         expires_at: { type: [string, "null"], format: date-time }
         max_amount_minor_units: { type: [string, "null"] }
         max_amount: { type: [integer, "null"] }
+        max_amount_source: { type: string, enum: [explicit, org_default], description: "Omit this field to keep the source. Send org_default to return the assignment to inheriting. Do not send a value with org_default." }
         reason: { type: string, maxLength: 500 }
     IamAssignmentPatchInput:
       type: object
@@ -8421,6 +8477,7 @@ components:
         expires_at: { type: [string, "null"], format: date-time }
         max_amount_minor_units: { type: [string, "null"] }
         max_amount: { type: [integer, "null"] }
+        max_amount_source: { type: string, enum: [explicit, org_default] }
         reason: { type: string, maxLength: 500 }
     IamAuditEntry:
       type: object
@@ -8428,7 +8485,7 @@ components:
       properties:
         id: { type: string, format: uuid }
         actor_subject: { type: string }
-        action: { type: string, enum: [role.created, role.updated, role.deleted, assignment.granted, assignment.updated, assignment.revoked, assignment.replaced, assignment.expired, subject.first_seen, module.enabled, module.disabled, org.provisioned, assignments.removed, subscription.changed, limits.overridden, module.requested, module.request_cancelled, module.request_resolved, staff.tenant.create, staff.owner.invite, staff.tenant.domain_retry, access.requested, member.suspended, member.removed, member.offboarding_handover, structure.settings.updated, structure.site.cutoff_updated] }
+        action: { type: string, enum: [role.created, role.updated, role.deleted, amount_limit.updated, assignment.granted, assignment.updated, assignment.revoked, assignment.replaced, assignment.expired, subject.first_seen, module.enabled, module.disabled, org.provisioned, assignments.removed, subscription.changed, limits.overridden, module.requested, module.request_cancelled, module.request_resolved, staff.tenant.create, staff.owner.invite, staff.tenant.domain_retry, access.requested, member.suspended, member.removed, member.offboarding_handover, structure.settings.updated, structure.site.cutoff_updated] }
         target_type: { type: string, enum: [role, assignment, subject, module, limits, subscription, org, invite, access_request, member, offboarding] }
         target_id: { type: string }
         before: { type: [object, "null"], description: State before the change; null when the change created the target. }

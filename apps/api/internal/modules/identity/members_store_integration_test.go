@@ -125,7 +125,7 @@ func TestMemberReadsRunUnderRowLevelSecurity(t *testing.T) {
 	for _, statement := range []string{
 		fmt.Sprintf(`CREATE ROLE "%s" NOLOGIN`, role),
 		fmt.Sprintf(`GRANT USAGE ON SCHEMA identity TO "%s"`, role),
-		fmt.Sprintf(`GRANT SELECT ON identity.access_subjects, identity.role_assignments TO "%s"`, role),
+		fmt.Sprintf(`GRANT SELECT ON identity.access_subjects, identity.role_assignments, identity.role_amount_limits TO "%s"`, role),
 	} {
 		if _, err := db.ExecContext(ctx, statement); err != nil {
 			t.Fatalf("%s: %v", statement, err)

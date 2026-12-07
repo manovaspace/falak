@@ -1632,7 +1632,34 @@ export type IamAssignment = {
     role: string;
     scope?: RoleAssignmentScope;
     expires_at?: string | null;
+    /**
+     * The field contains the explicit limit only. It is absent when the assignment inherits the organization default.
+     */
     max_amount_minor_units?: string | null;
+    max_amount_source?: 'explicit' | 'org_default';
+    /**
+     * The limit that applies to the grant now. Null means no limit.
+     */
+    effective_max_amount_minor_units?: number | null;
+};
+
+export type IamAmountLimit = {
+    role: string;
+    /**
+     * The effective default. Null means no limit.
+     */
+    max_amount_minor_units: number | null;
+    /**
+     * False when no row exists. The code default then applies.
+     */
+    stored: boolean;
+};
+
+export type IamAmountLimitInput = {
+    /**
+     * Null means no limit for the organization.
+     */
+    max_amount_minor_units: number | null;
 };
 
 export type IamAssignmentInput = {
@@ -1645,6 +1672,10 @@ export type IamAssignmentInput = {
     expires_at?: string | null;
     max_amount_minor_units?: string | null;
     max_amount?: number | null;
+    /**
+     * Omit this field to keep the source. Send org_default to return the assignment to inheriting. Do not send a value with org_default.
+     */
+    max_amount_source?: 'explicit' | 'org_default';
     reason?: string;
 };
 
@@ -1652,13 +1683,14 @@ export type IamAssignmentPatchInput = {
     expires_at?: string | null;
     max_amount_minor_units?: string | null;
     max_amount?: number | null;
+    max_amount_source?: 'explicit' | 'org_default';
     reason?: string;
 };
 
 export type IamAuditEntry = {
     id: string;
     actor_subject: string;
-    action: 'role.created' | 'role.updated' | 'role.deleted' | 'assignment.granted' | 'assignment.updated' | 'assignment.revoked' | 'assignment.replaced' | 'assignment.expired' | 'subject.first_seen' | 'module.enabled' | 'module.disabled' | 'org.provisioned' | 'assignments.removed' | 'subscription.changed' | 'limits.overridden' | 'module.requested' | 'module.request_cancelled' | 'module.request_resolved' | 'staff.tenant.create' | 'staff.owner.invite' | 'staff.tenant.domain_retry' | 'access.requested' | 'member.suspended' | 'member.removed' | 'member.offboarding_handover' | 'structure.settings.updated' | 'structure.site.cutoff_updated';
+    action: 'role.created' | 'role.updated' | 'role.deleted' | 'amount_limit.updated' | 'assignment.granted' | 'assignment.updated' | 'assignment.revoked' | 'assignment.replaced' | 'assignment.expired' | 'subject.first_seen' | 'module.enabled' | 'module.disabled' | 'org.provisioned' | 'assignments.removed' | 'subscription.changed' | 'limits.overridden' | 'module.requested' | 'module.request_cancelled' | 'module.request_resolved' | 'staff.tenant.create' | 'staff.owner.invite' | 'staff.tenant.domain_retry' | 'access.requested' | 'member.suspended' | 'member.removed' | 'member.offboarding_handover' | 'structure.settings.updated' | 'structure.site.cutoff_updated';
     target_type: 'role' | 'assignment' | 'subject' | 'module' | 'limits' | 'subscription' | 'org' | 'invite' | 'access_request' | 'member' | 'offboarding';
     target_id: string;
     /**
@@ -12977,6 +13009,76 @@ export type CloneIamRoleResponses = {
 };
 
 export type CloneIamRoleResponse = CloneIamRoleResponses[keyof CloneIamRoleResponses];
+
+export type ListIamAmountLimitsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/iam/amount-limits';
+};
+
+export type ListIamAmountLimitsErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type ListIamAmountLimitsError = ListIamAmountLimitsErrors[keyof ListIamAmountLimitsErrors];
+
+export type ListIamAmountLimitsResponses = {
+    /**
+     * One row per role with an amount limit concept (cashier today).
+     */
+    200: {
+        items: Array<IamAmountLimit>;
+    };
+};
+
+export type ListIamAmountLimitsResponse = ListIamAmountLimitsResponses[keyof ListIamAmountLimitsResponses];
+
+export type UpdateIamAmountLimitData = {
+    body: IamAmountLimitInput;
+    path: {
+        role: string;
+    };
+    query?: never;
+    url: '/api/v1/iam/amount-limits/{role}';
+};
+
+export type UpdateIamAmountLimitErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type UpdateIamAmountLimitError = UpdateIamAmountLimitErrors[keyof UpdateIamAmountLimitErrors];
+
+export type UpdateIamAmountLimitResponses = {
+    /**
+     * The stored default.
+     */
+    200: IamAmountLimit;
+};
+
+export type UpdateIamAmountLimitResponse = UpdateIamAmountLimitResponses[keyof UpdateIamAmountLimitResponses];
 
 export type ListIamAssignmentsData = {
     body?: never;

@@ -102,11 +102,15 @@ type AssignmentEntry struct {
 	ScopeID             string     `json:"scope_id,omitempty"`
 	ExpiresAt           *time.Time `json:"expires_at,omitempty"`
 	MaxAmountMinorUnits *int64     `json:"max_amount_minor_units,omitempty"`
+	// MaxAmountSource is explicit or org_default. For org_default the stored
+	// MaxAmountMinorUnits is a snapshot; the effective limit is read from the
+	// organization default at check time.
+	MaxAmountSource string `json:"max_amount_source,omitempty"`
 }
 
-// CreateRoleAssignmentInput adds one role grant to a subject. When MaxAmountSet
-// is false and MaxAmountMinorUnits is nil, RoleCashier defaults to
-// DefaultCashierMaxAmountMinorUnits.
+// CreateRoleAssignmentInput adds one role grant to a subject. An empty
+// MaxAmountSource with MaxAmountSet false inherits the organization default for
+// a role with an amount limit concept; any other grant is explicit.
 type CreateRoleAssignmentInput struct {
 	Subject             string
 	Role                string
@@ -115,6 +119,7 @@ type CreateRoleAssignmentInput struct {
 	ExpiresAt           *time.Time
 	MaxAmountMinorUnits *int64
 	MaxAmountSet        bool
+	MaxAmountSource     string
 	ActorSubject        string
 	Reason              string
 }
@@ -127,8 +132,10 @@ type UpdateRoleAssignmentInput struct {
 	ExpiresAt           *time.Time
 	SetMaxAmount        bool
 	MaxAmountMinorUnits *int64
-	ActorSubject        string
-	Reason              string
+	// MaxAmountSource is the source after the update; empty keeps the stored one.
+	MaxAmountSource string
+	ActorSubject    string
+	Reason          string
 }
 
 // InviteRoleSpec carries the role key, optional scope, assignment expiry,
@@ -140,6 +147,7 @@ type InviteRoleSpec struct {
 	ScopeID             string
 	ExpiresAt           *time.Time
 	MaxAmountMinorUnits *int64
+	MaxAmountSource     string
 	Reason              string
 }
 

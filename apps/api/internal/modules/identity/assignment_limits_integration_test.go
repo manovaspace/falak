@@ -158,7 +158,8 @@ func TestAssignmentLimitsDefaultsClearAndCombination(t *testing.T) {
 		t.Fatalf("supports_amount_limit permissions = %v, want exactly 3", supportMap)
 	}
 
-	// 2. Cashier default limit 100000000 when max_amount_minor_units omitted.
+	// 2. Cashier inherits the organization default (100000000 by seed) when
+	// max_amount_minor_units is omitted. The explicit value stays absent.
 	h.tokens["cashier-def"] = h.token(t, "cashier-def", testutil.OrgID)
 	resp := h.request(t, http.MethodPost, "/api/v1/iam/assignments", "iam-admin", map[string]any{
 		"subject": "cashier-def",
@@ -168,8 +169,11 @@ func TestAssignmentLimitsDefaultsClearAndCombination(t *testing.T) {
 	})
 	iamStatus(t, resp, http.StatusCreated)
 	defAssign := iamDecode[IAMAssignment](t, resp)
-	if defAssign.MaxAmountMinorUnits == nil || *defAssign.MaxAmountMinorUnits != 100_000_000 {
-		t.Fatalf("cashier default max_amount_minor_units = %v, want 100000000", defAssign.MaxAmountMinorUnits)
+	if defAssign.MaxAmountSource != "org_default" || defAssign.MaxAmountMinorUnits != nil {
+		t.Fatalf("cashier default source = %q explicit = %v, want org_default without explicit value", defAssign.MaxAmountSource, defAssign.MaxAmountMinorUnits)
+	}
+	if defAssign.EffectiveMaxAmountMinorUnits == nil || *defAssign.EffectiveMaxAmountMinorUnits != 100_000_000 {
+		t.Fatalf("cashier default effective = %v, want 100000000", defAssign.EffectiveMaxAmountMinorUnits)
 	}
 
 	// 3. Explicit null at create makes cashier unlimited.

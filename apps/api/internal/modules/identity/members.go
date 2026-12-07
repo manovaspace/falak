@@ -88,6 +88,9 @@ type MemberRole struct {
 	Scope               *AssignmentScope `json:"scope,omitempty"`
 	ExpiresAt           *time.Time       `json:"expires_at,omitempty"`
 	MaxAmountMinorUnits *int64           `json:"max_amount_minor_units,omitempty"`
+	// MaxAmountSource is explicit or org_default. max_amount_minor_units is the
+	// effective limit in member payloads.
+	MaxAmountSource string `json:"max_amount_source,omitempty"`
 }
 
 // MemberInvite is one invitation as the member routes return it.
@@ -102,6 +105,7 @@ type MemberInvite struct {
 	Scope               *AssignmentScope `json:"scope,omitempty"`
 	RoleExpiresAt       *time.Time       `json:"role_expires_at,omitempty"`
 	MaxAmountMinorUnits *int64           `json:"max_amount_minor_units,omitempty"`
+	MaxAmountSource     string           `json:"max_amount_source,omitempty"`
 	PartyID             *uuid.UUID       `json:"party_id,omitempty"`
 	Status              string           `json:"status"`
 	InviterID           string           `json:"inviter_id,omitempty"`
@@ -319,6 +323,7 @@ func (h MembersHandler) listInvites(c fiber.Ctx) error {
 			member.Scope = assignmentScopePtr(spec.ScopeType, spec.ScopeID)
 			member.RoleExpiresAt = spec.ExpiresAt
 			member.MaxAmountMinorUnits = spec.MaxAmountMinorUnits
+			member.MaxAmountSource = spec.MaxAmountSource
 		} else {
 			member.Role = roles[invite.ID]
 		}
@@ -378,6 +383,7 @@ func (h MembersHandler) createInvite(c fiber.Ctx) error {
 		RoleExpiresAt       json.RawMessage  `json:"role_expires_at"`
 		MaxAmountMinorUnits json.RawMessage  `json:"max_amount_minor_units"`
 		MaxAmount           json.RawMessage  `json:"max_amount"`
+		MaxAmountSource     string           `json:"max_amount_source"`
 		Reason              string           `json:"reason"`
 	}
 	if err := c.Bind().Body(&request); err != nil {
@@ -406,11 +412,12 @@ func (h MembersHandler) createInvite(c fiber.Ctx) error {
 	if tier != tierMember && (setRoleExp || maxSet || request.Scope != nil) {
 		return middleware.RespondError(c, fiber.StatusBadRequest, apierr.InvalidTier, "scope, expires_at and max_amount_minor_units can only be set with the member tier")
 	}
-	inviteCheck, err := h.checkInviteRoleWithLimits(c, request.Role, tier, request.Scope, roleExpiresAt, maxSet, maxAmount, request.Reason)
+	inviteCheck, err := h.checkInviteRoleWithLimits(c, request.Role, tier, request.Scope, roleExpiresAt, maxSet, maxAmount, request.MaxAmountSource, request.Reason)
 	if err != nil {
 		return middleware.RespondFailure(c, err)
 	}
 	roleKey, scopeType, scopeID, effectiveMax, reason := inviteCheck.roleKey, inviteCheck.scopeType, inviteCheck.scopeID, inviteCheck.effectiveMax, inviteCheck.reason
+	maxSource, explicitMax := inviteCheck.maxSource, inviteCheck.explicitMax
 	var partyID *uuid.UUID
 	if rawParty := strings.TrimSpace(request.PartyID); rawParty != "" {
 		parsed, err := uuid.Parse(rawParty)
@@ -466,7 +473,8 @@ func (h MembersHandler) createInvite(c fiber.Ctx) error {
 					ScopeType:           scopeType,
 					ScopeID:             scopeID,
 					ExpiresAt:           roleExpiresAt,
-					MaxAmountMinorUnits: effectiveMax,
+					MaxAmountMinorUnits: explicitMax,
+					MaxAmountSource:     maxSource,
 					Reason:              reason,
 				}, principal.Subject)
 			} else {
@@ -505,6 +513,7 @@ func (h MembersHandler) createInvite(c fiber.Ctx) error {
 		response.Invite.Scope = assignmentScopePtr(scopeType, scopeID)
 		response.Invite.RoleExpiresAt = roleExpiresAt
 		response.Invite.MaxAmountMinorUnits = effectiveMax
+		response.Invite.MaxAmountSource = maxSource
 	}
 	response.Invite.PartyID = partyID
 	if token != "" {
@@ -544,9 +553,13 @@ func (h MembersHandler) revokeInvite(c fiber.Ctx) error {
 }
 
 type checkedInviteRole struct {
-	roleKey      string
-	scopeType    string
-	scopeID      string
+	roleKey   string
+	scopeType string
+	scopeID   string
+	maxSource string
+	// explicitMax is the stored value of an explicit limit; it is nil for an
+	// organization default, which the store resolves inside its transaction.
+	explicitMax  *int64
 	effectiveMax *int64
 	reason       string
 }
@@ -560,6 +573,7 @@ func (h MembersHandler) checkInviteRoleWithLimits(
 	roleExpiresAt *time.Time,
 	maxSet bool,
 	maxAmount *int64,
+	rawSource string,
 	rawReason string,
 ) (checkedInviteRole, error) {
 	roleKey := strings.TrimSpace(raw)
@@ -611,9 +625,13 @@ func (h MembersHandler) checkInviteRoleWithLimits(
 	if !found {
 		return checkedInviteRole{}, &middleware.Failure{Status: fiber.StatusNotFound, Code: apierr.RoleNotFound, Message: "role not found"}
 	}
-	effectiveMax := maxAmount
-	if !maxSet {
-		effectiveMax = defaultMaxAmountForRole(roleKey)
+	source, explicitMax, err := limitForCreate(roleKey, maxSet, maxAmount, rawSource)
+	if err != nil {
+		return checkedInviteRole{}, err
+	}
+	effectiveMax, err := repo.effectiveLimitFor(c, roleKey, source, explicitMax)
+	if err != nil {
+		return checkedInviteRole{}, err
 	}
 	if err := repo.requireCanGrantWithLimits(c, roles, roleKey, scopeType, scopeID, roleExpiresAt, effectiveMax); err != nil {
 		return checkedInviteRole{}, err
@@ -632,6 +650,8 @@ func (h MembersHandler) checkInviteRoleWithLimits(
 		roleKey:      roleKey,
 		scopeType:    scopeType,
 		scopeID:      scopeID,
+		maxSource:    source,
+		explicitMax:  explicitMax,
 		effectiveMax: effectiveMax,
 		reason:       reason,
 	}, nil
@@ -1078,6 +1098,7 @@ func joinMember(membership gatewayMembership, subject, name string, contact Memb
 			Name:                roleNames[grant.Role],
 			ExpiresAt:           grant.ExpiresAt,
 			MaxAmountMinorUnits: grant.MaxAmountMinorUnits,
+			MaxAmountSource:     grant.MaxAmountSource,
 		}
 		if role.Name == "" {
 			role.Name = grant.Role

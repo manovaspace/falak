@@ -158,7 +158,7 @@ func (q *Queries) GetAuthorizationRole(ctx context.Context, arg GetAuthorization
 }
 
 const getAuthorizationRoleAssignment = `-- name: GetAuthorizationRoleAssignment :one
-SELECT id, subject, role_key, scope_type, scope_id, expires_at, max_amount_minor_units
+SELECT id, subject, role_key, scope_type, scope_id, expires_at, max_amount_minor_units, max_amount_source
 FROM identity.role_assignments
 WHERE org_id = $1 AND id = $2
 `
@@ -176,6 +176,7 @@ type GetAuthorizationRoleAssignmentRow struct {
 	ScopeID             string
 	ExpiresAt           sql.NullTime
 	MaxAmountMinorUnits sql.NullString
+	MaxAmountSource     string
 }
 
 func (q *Queries) GetAuthorizationRoleAssignment(ctx context.Context, arg GetAuthorizationRoleAssignmentParams) (GetAuthorizationRoleAssignmentRow, error) {
@@ -189,18 +190,20 @@ func (q *Queries) GetAuthorizationRoleAssignment(ctx context.Context, arg GetAut
 		&i.ScopeID,
 		&i.ExpiresAt,
 		&i.MaxAmountMinorUnits,
+		&i.MaxAmountSource,
 	)
 	return i, err
 }
 
 const insertAuthorizationRoleAssignment = `-- name: InsertAuthorizationRoleAssignment :one
-INSERT INTO identity.role_assignments (org_id, subject, role_key, scope_type, scope_id, expires_at, max_amount_minor_units)
-VALUES ($1, $2, $3, $4, $5, $6, $7)
+INSERT INTO identity.role_assignments (org_id, subject, role_key, scope_type, scope_id, expires_at, max_amount_minor_units, max_amount_source)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
 ON CONFLICT (org_id, subject, role_key, scope_type, scope_id)
 DO UPDATE SET
   role_key = EXCLUDED.role_key,
   expires_at = EXCLUDED.expires_at,
   max_amount_minor_units = EXCLUDED.max_amount_minor_units,
+  max_amount_source = EXCLUDED.max_amount_source,
   expired_audited_at = CASE
     WHEN identity.role_assignments.expires_at IS DISTINCT FROM EXCLUDED.expires_at THEN NULL
     ELSE identity.role_assignments.expired_audited_at
@@ -216,6 +219,7 @@ type InsertAuthorizationRoleAssignmentParams struct {
 	ScopeID             string
 	ExpiresAt           sql.NullTime
 	MaxAmountMinorUnits sql.NullString
+	MaxAmountSource     string
 }
 
 func (q *Queries) InsertAuthorizationRoleAssignment(ctx context.Context, arg InsertAuthorizationRoleAssignmentParams) (uuid.UUID, error) {
@@ -227,6 +231,7 @@ func (q *Queries) InsertAuthorizationRoleAssignment(ctx context.Context, arg Ins
 		arg.ScopeID,
 		arg.ExpiresAt,
 		arg.MaxAmountMinorUnits,
+		arg.MaxAmountSource,
 	)
 	var id uuid.UUID
 	err := row.Scan(&id)
@@ -386,7 +391,7 @@ func (q *Queries) ListActiveSubjectsByRoleAndScope(ctx context.Context, arg List
 }
 
 const listAuthorizationAssignments = `-- name: ListAuthorizationAssignments :many
-SELECT ra.role_key, ra.scope_type, ra.scope_id, ra.expires_at, ra.max_amount_minor_units
+SELECT ra.role_key, ra.scope_type, ra.scope_id, ra.expires_at, ra.max_amount_minor_units, ra.max_amount_source
 FROM identity.role_assignments ra
 WHERE ra.org_id = $1 AND ra.subject = $2
   AND (ra.expires_at IS NULL OR ra.expires_at > $3::timestamptz)
@@ -411,6 +416,7 @@ type ListAuthorizationAssignmentsRow struct {
 	ScopeID             string
 	ExpiresAt           sql.NullTime
 	MaxAmountMinorUnits sql.NullString
+	MaxAmountSource     string
 }
 
 // The scoped authorizer reads these. A suspended or removed membership, a
@@ -431,6 +437,7 @@ func (q *Queries) ListAuthorizationAssignments(ctx context.Context, arg ListAuth
 			&i.ScopeID,
 			&i.ExpiresAt,
 			&i.MaxAmountMinorUnits,
+			&i.MaxAmountSource,
 		); err != nil {
 			return nil, err
 		}
@@ -446,7 +453,7 @@ func (q *Queries) ListAuthorizationAssignments(ctx context.Context, arg ListAuth
 }
 
 const listAuthorizationRoleAssignmentsBySubject = `-- name: ListAuthorizationRoleAssignmentsBySubject :many
-SELECT id, subject, role_key, scope_type, scope_id, expires_at, max_amount_minor_units
+SELECT id, subject, role_key, scope_type, scope_id, expires_at, max_amount_minor_units, max_amount_source
 FROM identity.role_assignments
 WHERE org_id = $1 AND subject = $2
 ORDER BY role_key, scope_type, scope_id
@@ -465,6 +472,7 @@ type ListAuthorizationRoleAssignmentsBySubjectRow struct {
 	ScopeID             string
 	ExpiresAt           sql.NullTime
 	MaxAmountMinorUnits sql.NullString
+	MaxAmountSource     string
 }
 
 func (q *Queries) ListAuthorizationRoleAssignmentsBySubject(ctx context.Context, arg ListAuthorizationRoleAssignmentsBySubjectParams) ([]ListAuthorizationRoleAssignmentsBySubjectRow, error) {
@@ -484,6 +492,7 @@ func (q *Queries) ListAuthorizationRoleAssignmentsBySubject(ctx context.Context,
 			&i.ScopeID,
 			&i.ExpiresAt,
 			&i.MaxAmountMinorUnits,
+			&i.MaxAmountSource,
 		); err != nil {
 			return nil, err
 		}
@@ -565,12 +574,13 @@ const updateAuthorizationRoleAssignment = `-- name: UpdateAuthorizationRoleAssig
 UPDATE identity.role_assignments
 SET expires_at = $3,
     max_amount_minor_units = $4,
+    max_amount_source = $5,
     expired_audited_at = CASE
       WHEN expires_at IS DISTINCT FROM $3 THEN NULL
       ELSE expired_audited_at
     END
 WHERE org_id = $1 AND id = $2
-RETURNING id, subject, role_key, scope_type, scope_id, expires_at, max_amount_minor_units
+RETURNING id, subject, role_key, scope_type, scope_id, expires_at, max_amount_minor_units, max_amount_source
 `
 
 type UpdateAuthorizationRoleAssignmentParams struct {
@@ -578,6 +588,7 @@ type UpdateAuthorizationRoleAssignmentParams struct {
 	ID                  uuid.UUID
 	ExpiresAt           sql.NullTime
 	MaxAmountMinorUnits sql.NullString
+	MaxAmountSource     string
 }
 
 type UpdateAuthorizationRoleAssignmentRow struct {
@@ -588,6 +599,7 @@ type UpdateAuthorizationRoleAssignmentRow struct {
 	ScopeID             string
 	ExpiresAt           sql.NullTime
 	MaxAmountMinorUnits sql.NullString
+	MaxAmountSource     string
 }
 
 func (q *Queries) UpdateAuthorizationRoleAssignment(ctx context.Context, arg UpdateAuthorizationRoleAssignmentParams) (UpdateAuthorizationRoleAssignmentRow, error) {
@@ -596,6 +608,7 @@ func (q *Queries) UpdateAuthorizationRoleAssignment(ctx context.Context, arg Upd
 		arg.ID,
 		arg.ExpiresAt,
 		arg.MaxAmountMinorUnits,
+		arg.MaxAmountSource,
 	)
 	var i UpdateAuthorizationRoleAssignmentRow
 	err := row.Scan(
@@ -606,6 +619,7 @@ func (q *Queries) UpdateAuthorizationRoleAssignment(ctx context.Context, arg Upd
 		&i.ScopeID,
 		&i.ExpiresAt,
 		&i.MaxAmountMinorUnits,
+		&i.MaxAmountSource,
 	)
 	return i, err
 }
