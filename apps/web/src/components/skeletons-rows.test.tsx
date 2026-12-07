@@ -1,12 +1,24 @@
 import assert from "node:assert/strict";
 import { afterEach, describe, it } from "node:test";
 import { RowList } from "@manovaspace/ui";
+import { PartyRowsSkeleton } from "../features/finance/PartyRows";
 import { messages } from "../lib/i18n";
 import { cleanup, renderWithProviders, screen } from "../test/render";
 import { ActivityRowSkeleton, MobileRowsSkeleton } from "./loading/Skeletons";
 
 describe("skeletons row rendering", () => {
   afterEach(() => cleanup());
+
+  it("keeps the loading status outside the hidden PartyRowsSkeleton list", () => {
+    const { container } = renderWithProviders(<PartyRowsSkeleton rows={2} />);
+
+    assert.equal(screen.getByRole("status").textContent, messages.fa.loading);
+
+    const list = container.querySelector('[data-slot="row-list"]');
+    assert.ok(list);
+    assert.equal(list.getAttribute("aria-hidden"), "true");
+    assert.equal(list.querySelector('[role="status"]'), null);
+  });
 
   it("renders MobileRowsSkeleton as a flush RowList with hidden Row placeholders", () => {
     const { container } = renderWithProviders(<MobileRowsSkeleton rows={3} />);
