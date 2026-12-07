@@ -73,9 +73,11 @@ rollbacks are in [`apps/api/docs/migrations.md`](apps/api/docs/migrations.md).
 ### Authentication and roles
 
 Orbit Auth handles sign-in. Falak stores product role assignments and resolves
-them on each protected request. Admin (and Developer) manages Falak assignments;
-Supervisor and Staff have narrower product permissions. The role list and grants
-are in `apps/api/internal/modules/identity/permissions.go`. Bootstrap the first Admin through
+them on each protected request. Owner and Admin manage Falak assignments; only an
+Owner assigns the Owner and Admin roles. The other roles have narrower product
+permissions. The role list and grants are in
+`apps/api/internal/modules/identity/permissions.go`, and the full role-by-permission
+matrix is in [`docs/product/permissions-visibility.md`](docs/product/permissions-visibility.md). Bootstrap the first Admin through
 `go -C apps/api run ./cmd/assign-role -subject <orbit-subject> -role admin`.
 An Orbit account with no Falak assignment receives a pending-access screen.
 
@@ -87,13 +89,19 @@ inputs, and export spreadsheet-safe
 UTF-8 CSV for Google Sheets. Amounts are entered in tomans and stored as exact
 Rial values. An expense can also be recorded without a file when only its amount
 is known. Every expense carries an optional due date and tracks money against
-an append-only payment ledger: partial payments in cash, card, transfer, cheque,
-or other; voids with a reason; and paid, remaining, overdue, and status values
+an append-only payment ledger: partial payments by one of nine closed methods
+(`cash`, `card_on_pos`, `card_to_card`, `bank_transfer`, `cheque`, `online_gateway`,
+`marketplace`, `wallet`, `other`; see `apps/api/internal/modules/expenses/payments.go`),
+each recorded against a money account; voids with a reason; and paid, remaining, overdue, and status values
 derived on every read. Expense
 metadata is in PostgreSQL; private file objects are in the
 environment's private bucket (`falak-dev` in dev) on Manova's shared S3-compatible object storage.
 Expense lists support search, category/date filters, bounded pages, and matching
 CSV filters; the export appends the payment columns after its original ones.
+
+Payments are stored in `expenses.payments`. The older `expenses.expense_payments`
+table has been frozen and unread since migration `00066`. Money accounts are described
+in [`apps/api/docs/modules/expenses.md`](apps/api/docs/modules/expenses.md#money-accounts-and-derived-balances-adr-079-adr-083).
 
 Inventory is server-authoritative. Existing browser-only Inventory mock data is
 not imported. People records are stored on the API; a browser copy saved by an older build is not imported.
