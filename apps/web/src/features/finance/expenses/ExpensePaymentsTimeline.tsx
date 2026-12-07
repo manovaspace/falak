@@ -20,6 +20,12 @@ export type ExpensePaymentsTimelineProps = {
   onRetry?: () => void;
 };
 
+/** A row's void button follows the server's `void` action when the row names its actions, else the screen's check. */
+function rowCanVoid(payment: ExpensePayment, fallback: boolean): boolean {
+  if (payment.allowedActions === undefined) return fallback;
+  return payment.allowedActions.includes("void");
+}
+
 /** Every ledger entry, oldest first; voided rows stay visible and muted. */
 export function ExpensePaymentsTimeline({
   expense,
@@ -138,7 +144,7 @@ export function ExpensePaymentsTimeline({
                     )}
                   </div>
 
-                  {canVoid && !voided && (
+                  {rowCanVoid(payment, canVoid) && !voided && (
                     <Button
                       type="button"
                       variant="ghost"

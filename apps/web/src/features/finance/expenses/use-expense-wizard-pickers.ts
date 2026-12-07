@@ -1,8 +1,8 @@
 import { useState } from "react";
 import type { EntityPickerOption } from "../../../components/wizards/EntityPicker";
-import { usePermissions } from "../../../lib/auth";
 import { useI18n } from "../../../lib/i18n";
 import { useDebouncedValue } from "../../../lib/use-debounced-value";
+import { useCan } from "../../../shared/capabilities";
 import { useSiteOptions } from "../../org";
 import { useCreateMoneyAccount, useMoneyAccounts } from "../api/money-accounts";
 import { usePartyOptions } from "../api/parties";
@@ -24,7 +24,7 @@ export function useExpenseWizardPickers({
   fields: ExpenseWizardFields;
 }) {
   const { locale, localizeDigits } = useI18n();
-  const permissions = usePermissions();
+  const can = useCan();
   const {
     categoryId,
     accountId,
@@ -50,7 +50,7 @@ export function useExpenseWizardPickers({
   const [providerCanSave, setProviderCanSave] = useState(false);
 
   // Active M1 money accounts, counterparties (providers + parties), and people.
-  const canReadParties = permissions.has("parties.read");
+  const canReadParties = can("parties.read");
   const accountAll = useMoneyAccounts({ includeInactive: false });
   const providerAll = useProviders();
   const partiesQuery = usePartyOptions({

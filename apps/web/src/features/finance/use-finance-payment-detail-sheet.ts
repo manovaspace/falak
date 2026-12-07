@@ -1,7 +1,6 @@
 import type { FinancePayment } from "@falak/core/api/generated";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { usePermissions } from "../../lib/auth";
 import { useI18n } from "../../lib/i18n";
 import {
   applySpreadProposal,
@@ -11,6 +10,7 @@ import {
   type SpreadDraftRow,
   validateAllocatePrepaymentInput,
 } from "../../lib/payment-rules";
+import { useCan } from "../../shared/capabilities";
 import { apiErrorMessageKey, isNotFound } from "../../shared/errors";
 import {
   useAllocateFinancePayment,
@@ -32,7 +32,7 @@ export function useFinancePaymentDetailSheet({
   const { locale, t, localizeDigits } = useI18n();
   const router = useRouter();
   const kitLocale = locale === "fa" ? "fa-IR" : "en-US";
-  const permissions = usePermissions();
+  const can = useCan();
   const detail = useFinancePaymentDetail(paymentId ?? "", paymentId !== null);
   const spreadMutation = useSpreadFinancePayment();
   const allocateMutation = useAllocateFinancePayment();
@@ -50,8 +50,8 @@ export function useFinancePaymentDetailSheet({
   const allocatedToman = minorUnitsToToman(payment?.allocated_minor_units);
   const unallocatedToman = minorUnitsToToman(payment?.unallocated_minor_units);
 
-  const canAllocate = canAllocatePrepayment(permissions, payment);
-  const canVoid = canVoidPayment(permissions, payment);
+  const canAllocate = canAllocatePrepayment(can, payment);
+  const canVoid = canVoidPayment(can, payment);
 
   useEffect(() => {
     void paymentId;

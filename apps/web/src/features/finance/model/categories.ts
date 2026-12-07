@@ -8,6 +8,7 @@ import type {
   ExpenseCategoryInput,
   ExpenseCategoryPatch,
 } from "@falak/core/api/generated";
+import type { Can } from "../../../lib/capabilities";
 import type { MessageKey } from "../../../lib/i18n";
 import { normalizeSearchText } from "../../../lib/search-text";
 import { errorCopyKey } from "../../../shared/errors";
@@ -33,21 +34,13 @@ export const CATEGORY_PERMISSIONS = {
 export type CategoryPermission =
   (typeof CATEGORY_PERMISSIONS)[keyof typeof CATEGORY_PERMISSIONS];
 
-export type CanFn = (permission: string) => boolean;
-
-/** Creates a declarative `can(permission)` predicate from the caller's permission set. */
-export function createCan(permissions: ReadonlySet<string>): CanFn {
-  return (permission: string) => permissions.has(permission);
-}
-
-/** Evaluates all category screen capabilities declaratively via `can(permission)`. */
-export function canCategoryAction(permissions: ReadonlySet<string>): {
+/** Evaluates all category screen capabilities through the caller's `can` check. */
+export function canCategoryAction(can: Can): {
   create: boolean;
   edit: boolean;
   archive: boolean;
   readEntries: boolean;
 } {
-  const can = createCan(permissions);
   const manage = can(CATEGORY_PERMISSIONS.manage);
   return {
     create: manage,

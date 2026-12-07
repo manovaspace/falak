@@ -18,10 +18,10 @@ import {
   AppListPage,
   type AppListPageFilters,
 } from "../../../components/page/AppListPage";
-import { usePermissions } from "../../../lib/auth";
 import { useI18n } from "../../../lib/i18n";
 import { replaceListSearch } from "../../../lib/list";
 import { singleField } from "../../../lib/list/filter-fields";
+import { useCan } from "../../../shared/capabilities";
 import {
   useExpenseCategories,
   useExpenseCategoriesAdmin,
@@ -30,7 +30,6 @@ import {
   CATEGORY_NATURES,
   type CategoryNatureFilter,
   type CategoryStatusFilter,
-  createCan,
   type ExpenseCategory,
   filterCategories,
   orderCategoriesTree,
@@ -46,8 +45,7 @@ function openParamFromSearch(searchParams: URLSearchParams): string | null {
 
 export default function ExpenseCategoriesPage() {
   const { t, locale, localizeDigits } = useI18n();
-  const permissions = usePermissions();
-  const can = createCan(permissions);
+  const can = useCan();
   const canManage = can("finance.categories.manage");
   const searchParams = useSearchParams();
 

@@ -30,6 +30,7 @@ export function paymentToUi(payment: ApiExpensePayment): ExpensePayment {
     recordedByName: payment.recorded_by_name,
     voidedAt: payment.voided_at ?? undefined,
     voidReason: payment.void_reason ?? undefined,
+    allowedActions: payment.allowed_actions,
   };
 }
 
@@ -67,6 +68,7 @@ export function entryPaymentToUi(payment: ApiEntryPayment): ExpensePayment {
     recordedByName: payment.recorded_by_name,
     voidedAt: payment.voided_at ?? undefined,
     voidReason: payment.void_reason ?? undefined,
+    allowedActions: payment.allowed_actions,
   };
 }
 

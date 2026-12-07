@@ -2,6 +2,7 @@ import type {
   MoneyAccount as ApiMoneyAccount,
   MoneyAccountKind,
 } from "@falak/core/api/generated";
+import type { Can } from "../../../lib/capabilities";
 import type { MessageKey } from "../../../lib/i18n";
 import type { PartyStatusFilter } from "../../../lib/party-status";
 
@@ -102,10 +103,8 @@ export function moneyAccountFromApi(account: ApiMoneyAccount): MoneyAccount {
 }
 
 /** Whether the caller may create or manage money accounts (`finance.accounts.manage`). */
-export function canManageMoneyAccounts(
-  permissions: ReadonlySet<string>,
-): boolean {
-  return permissions.has("finance.accounts.manage");
+export function canManageMoneyAccounts(can: Can): boolean {
+  return can("finance.accounts.manage");
 }
 
 /**
@@ -113,19 +112,17 @@ export function canManageMoneyAccounts(
  * `finance.accounts.manage` and, when the server includes `allowedActions`, `"edit"`.
  */
 export function canEditMoneyAccount(
-  permissions: ReadonlySet<string>,
+  can: Can,
   account?: Pick<MoneyAccount, "allowedActions">,
 ): boolean {
-  if (!canManageMoneyAccounts(permissions)) return false;
+  if (!canManageMoneyAccounts(can)) return false;
   if (account?.allowedActions === undefined) return true;
   return account.allowedActions.includes("edit");
 }
 
 /** Whether the caller may view full unmasked account, card and IBAN numbers. */
-export function canReadSensitiveAccountFields(
-  permissions: ReadonlySet<string>,
-): boolean {
-  return permissions.has("parties.sensitive.read");
+export function canReadSensitiveAccountFields(can: Can): boolean {
+  return can("parties.sensitive.read");
 }
 
 /**

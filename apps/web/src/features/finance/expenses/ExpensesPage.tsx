@@ -4,7 +4,6 @@ import { useSearchParams } from "next/navigation";
 import { useCallback, useMemo, useState } from "react";
 import Icon from "../../../components/Icon";
 import { AppListPage } from "../../../components/page/AppListPage";
-import { usePermissions } from "../../../lib/auth";
 import { displayName } from "../../../lib/display-name";
 import {
   canEditEntry,
@@ -17,6 +16,7 @@ import { expenseListLabels } from "../../../lib/expense-list-copy";
 import { useI18n } from "../../../lib/i18n";
 import { asExpenseId, type ExpenseId } from "../../../lib/list";
 import type { Expense, ExpensePayment } from "../../../lib/store";
+import { useCan } from "../../../shared/capabilities";
 import { usePrefetch } from "../../../shared/use-prefetch";
 import { useExpenseCategories } from "../api/categories";
 import { expenseDetailQueryOptions, useExpenseDetail } from "../api/expenses";
@@ -48,7 +48,7 @@ export default function ExpensesPage({
   voidPayment,
 }: ExpensesPageProps) {
   const { locale, t, localizeDigits } = useI18n();
-  const permissions = usePermissions();
+  const can = useCan();
   const prefetchQuery = usePrefetch();
   const { data: categories = [] } = useExpenseCategories();
   const expensesQuery = useExpensesQuery();
@@ -73,13 +73,12 @@ export default function ExpensesPage({
   const detail = useExpenseDetail(selectedExpenseId ?? undefined);
   const selectedExpense = detail.expense ?? selectedRow;
   // "New purchase" is an expense write; a transfer-only grant opens no purchase.
-  const canCreate = canWriteEntries(permissions);
-  const canRecord = permissions.has("finance.payments.record");
+  const canCreate = canWriteEntries(can);
+  const canRecord = can("finance.payments.record");
   // Editing reads the fresh detail first, so it needs read as well as write.
-  const canEdit =
-    canReadEntries(permissions) && canEditEntry(permissions, selectedExpense);
-  const canReadHistory = canReadEntryHistory(permissions, selectedExpense);
-  const canRestore = canRestoreEntryHistory(permissions, selectedExpense);
+  const canEdit = canReadEntries(can) && canEditEntry(can, selectedExpense);
+  const canReadHistory = canReadEntryHistory(can, selectedExpense);
+  const canRestore = canRestoreEntryHistory(can, selectedExpense);
   const cat = selectedExpense
     ? categories.find((c) => c.id === selectedExpense.categoryId)
     : undefined;
@@ -105,7 +104,7 @@ export default function ExpensesPage({
 
   // Warms the detail the row is about to open, so the edit pen and the ledger
   // are ready from the first frame. Same options as useExpenseDetail.
-  const canReadDetail = canReadEntries(permissions);
+  const canReadDetail = canReadEntries(can);
   const prefetchExpense = useCallback(
     (expense: Expense) => {
       if (!canReadDetail) return;

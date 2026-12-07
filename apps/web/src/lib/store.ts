@@ -115,6 +115,8 @@ export type ExpensePayment = {
   /** Set once the payment is voided; the row stays in the ledger. */
   voidedAt?: string;
   voidReason?: string;
+  /** Server-computed actions for this row (`void`); absent when the response omits them. */
+  allowedActions?: readonly string[];
 };
 
 export type Expense = {

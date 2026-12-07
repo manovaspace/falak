@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { afterEach, describe, it } from "node:test";
 import { SearchParamsContext } from "next/dist/shared/lib/hooks-client-context.shared-runtime";
+import { canOf } from "../../../lib/capabilities";
 import { canWriteEntries } from "../../../lib/entry-rules";
 import { messages } from "../../../lib/i18n";
 import { opsApi } from "../../../shared/api";
@@ -101,9 +102,9 @@ describe("new-expense buttons are gated by the finance write permission", () => 
   });
 
   it("the write permission alone grants purchase creation, transfers alone do not", () => {
-    assert.equal(canWriteEntries(new Set()), false);
-    assert.equal(canWriteEntries(new Set(["finance.transfers.record"])), false);
-    assert.equal(canWriteEntries(new Set(["finance.entries.write"])), true);
-    assert.equal(canWriteEntries(new Set(["finance.entries.write.own"])), true);
+    assert.equal(canWriteEntries(canOf([])), false);
+    assert.equal(canWriteEntries(canOf(["finance.transfers.record"])), false);
+    assert.equal(canWriteEntries(canOf(["finance.entries.write"])), true);
+    assert.equal(canWriteEntries(canOf(["finance.entries.write.own"])), true);
   });
 });

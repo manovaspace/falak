@@ -166,6 +166,7 @@ unless the change is a visual fix with before and after shots.
 | `components/`, `shell/` and other features import a feature only through `features/<name>/index.ts`; `app/` routes may render a feature screen directly | `check:arch` (`feature-public-api`) | Enforced. 0 exceptions |
 | No web file imports the generated global client (`@falak/core/api/generated/client`, including `client.gen` and `client/...`), tests included. Type-only imports from `@falak/core/api/generated` stay allowed | `check:arch` (`no-generated-global-client`) | Enforced. 0 exceptions |
 | Non-test files outside `shared/` do not import the core API client (`@falak/core/api/client`); they use `opsApi` from `shared/api.ts` and feature hooks. Error helpers (`apiErrorCode`, `OpsApiError`) and domain helpers from the `@falak/core` root stay allowed. Tests may build a client over a fake request | `check:arch` (`api-client-from-shared`) | Enforced. 0 exceptions |
+| Finance screens (`features/finance/`) decide through the capability manifest (`useCan()` or `can(...)`), never `usePermissions()`, `permissions.has(...)`, `permissions.includes(...)` or `hasPermission(...)`. The server still enforces every call (IAM design section 8) | `features/finance/permission-strings.test.ts` | Enforced. 0 exceptions |
 
 All allowlists are shrink-only. A file may keep its exact current count. More than that fails.
 Fewer than that fails as stale until the entry is lowered or removed, so each pull request that

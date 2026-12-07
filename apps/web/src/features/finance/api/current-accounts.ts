@@ -6,9 +6,9 @@ import type {
   ListCurrentAccountsData,
 } from "@falak/core/api/generated";
 import { useQuery } from "@tanstack/react-query";
-import { usePermissions } from "../../../lib/auth";
 import { canReadCurrentAccounts } from "../../../lib/party-rules";
 import { opsApi } from "../../../shared/api";
+import { useCan } from "../../../shared/capabilities";
 import { currentAccountKeys } from "./keys";
 
 export type CurrentAccountDirectionFilter = "all" | CurrentAccountDirection;
@@ -16,11 +16,11 @@ export type CurrentAccountDirectionFilter = "all" | CurrentAccountDirection;
 export function useCurrentAccounts(
   query: NonNullable<ListCurrentAccountsData["query"]> = {},
 ) {
-  const permissions = usePermissions();
+  const can = useCan();
   return useQuery({
     queryKey: currentAccountKeys.list(query),
     queryFn: () => opsApi.listCurrentAccounts({ page_size: 100, ...query }),
-    enabled: canReadCurrentAccounts(permissions),
+    enabled: canReadCurrentAccounts(can),
   });
 }
 
@@ -39,9 +39,9 @@ export function useCurrentAccountDetail(
   query?: GetCurrentAccountData["query"],
   enabled = true,
 ) {
-  const permissions = usePermissions();
+  const can = useCan();
   return useQuery({
     ...currentAccountDetailQueryOptions(partyId, query),
-    enabled: enabled && Boolean(partyId) && canReadCurrentAccounts(permissions),
+    enabled: enabled && Boolean(partyId) && canReadCurrentAccounts(can),
   });
 }

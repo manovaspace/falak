@@ -28,6 +28,8 @@ export type ShellGateInput = {
   hostMismatch?: boolean;
   needsOrgPicker: boolean;
   moduleAllowed: boolean;
+  /** False until the capability manifest for this organization has loaded. Defaults to true. */
+  capabilitiesReady?: boolean;
   permitted: boolean;
 };
 
@@ -44,6 +46,7 @@ export function shellGate({
   hostMismatch = false,
   needsOrgPicker,
   moduleAllowed,
+  capabilitiesReady = true,
   permitted,
 }: ShellGateInput): ShellGate {
   if (accessBlock !== null || authStatus === "blocked") return "blocked";
@@ -54,6 +57,7 @@ export function shellGate({
   if (!orgsLoaded) return "loading";
   if (hostMismatch) return "not-a-member";
   if (needsOrgPicker) return "org-picker";
+  if (!capabilitiesReady) return "loading";
   if (!moduleAllowed) return "module-disabled";
   if (!permitted) return "forbidden";
   return "ready";

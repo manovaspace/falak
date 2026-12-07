@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { OpsApiClient, OpsApiError } from "@falak/core/api/client";
+import { canOf } from "../../../lib/capabilities";
 import { expenseCategoryKeys } from "../api/keys";
 import {
   CATEGORY_NATURES,
@@ -12,7 +13,6 @@ import {
   categoryErrorKey,
   categoryName,
   categoryPatch,
-  createCan,
   DEFAULT_CORE_FIELD_TOGGLES,
   type ExpenseCategory,
   effectiveCreateNature,
@@ -56,36 +56,33 @@ function makeCategory(
 
 describe("expense-categories permission gates", () => {
   it("evaluates declarative can(permission) checks for create, edit, archive and entries read", () => {
-    const empty = createCan(new Set());
+    const empty = canOf([]);
     assert.equal(empty(CATEGORY_PERMISSIONS.manage), false);
     assert.equal(empty(CATEGORY_PERMISSIONS.readEntries), false);
 
-    const entriesOnly = createCan(new Set(["finance.entries.read"]));
+    const entriesOnly = canOf(["finance.entries.read"]);
     assert.equal(entriesOnly("finance.categories.manage"), false);
     assert.equal(entriesOnly("finance.entries.read"), true);
-    assert.deepEqual(canCategoryAction(new Set(["finance.entries.read"])), {
+    assert.deepEqual(canCategoryAction(canOf(["finance.entries.read"])), {
       create: false,
       edit: false,
       archive: false,
       readEntries: true,
     });
 
-    const manageOnly = createCan(new Set(["finance.categories.manage"]));
+    const manageOnly = canOf(["finance.categories.manage"]);
     assert.equal(manageOnly("finance.categories.manage"), true);
     assert.equal(manageOnly("finance.entries.read"), false);
-    assert.deepEqual(
-      canCategoryAction(new Set(["finance.categories.manage"])),
-      {
-        create: true,
-        edit: true,
-        archive: true,
-        readEntries: false,
-      },
-    );
+    assert.deepEqual(canCategoryAction(canOf(["finance.categories.manage"])), {
+      create: true,
+      edit: true,
+      archive: true,
+      readEntries: false,
+    });
 
     assert.deepEqual(
       canCategoryAction(
-        new Set(["finance.categories.manage", "finance.entries.read"]),
+        canOf(["finance.categories.manage", "finance.entries.read"]),
       ),
       {
         create: true,

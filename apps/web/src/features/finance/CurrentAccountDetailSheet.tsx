@@ -18,7 +18,6 @@ import { MIN_SKELETON_MS } from "../../components/loading/min-skeleton";
 import { OptionalWheelDatePicker } from "../../components/OptionalWheelDatePicker";
 import { PriceValue } from "../../components/PriceValue";
 import ResponsiveSheet from "../../components/Sheet";
-import { usePermissions } from "../../lib/auth";
 import { useI18n } from "../../lib/i18n";
 import {
   canReadParties,
@@ -26,6 +25,7 @@ import {
   currentAccountDirectionLabelKey,
   currentAccountMovementKindLabelKey,
 } from "../../lib/party-rules";
+import { useCan } from "../../shared/capabilities";
 import { isNotFound } from "../../shared/errors";
 import { formatDateTime } from "../../shared/format-date";
 import { useCurrentAccountDetail } from "./api/current-accounts";
@@ -50,8 +50,8 @@ export function CurrentAccountDetailSheet({
 }) {
   const { t, locale } = useI18n();
   const router = useRouter();
-  const permissions = usePermissions();
-  const allowPartyRead = canReadParties(permissions);
+  const can = useCan();
+  const allowPartyRead = canReadParties(can);
   const [fromDate, setFromDate] = useState("");
   const [toDate, setToDate] = useState("");
 

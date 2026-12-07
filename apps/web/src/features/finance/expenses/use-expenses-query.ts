@@ -2,9 +2,9 @@
 
 import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
-import { usePermissions } from "../../../lib/auth";
 import { canReadEntries } from "../../../lib/entry-rules";
 import { replaceListSearch } from "../../../lib/list";
+import { useCan } from "../../../shared/capabilities";
 import { useExpenseCategories } from "../api/categories";
 import { useExpensesInfiniteList } from "../api/expenses";
 import { useMoneyAccounts } from "../api/money-accounts";
@@ -32,7 +32,7 @@ import {
  * page on scroll, so there is no page or size state.
  */
 export function useExpensesQuery() {
-  const permissions = usePermissions();
+  const can = useCan();
   const searchParams = useSearchParams();
   const [query, setQuery] = useState<ExpenseListQuery>(() =>
     expenseListQueryFromSearch(searchParams.toString()),
@@ -56,7 +56,7 @@ export function useExpensesQuery() {
     replaceListSearch(expenseListSearch(query));
   }, [query]);
 
-  const list = useExpensesInfiniteList(query, canReadEntries(permissions));
+  const list = useExpensesInfiniteList(query, canReadEntries(can));
 
   const patchFilters = useCallback(
     (next: Record<string, string | undefined>) => {

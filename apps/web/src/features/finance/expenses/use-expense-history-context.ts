@@ -1,9 +1,9 @@
 "use client";
 
 import { useMemo } from "react";
-import { usePermissions } from "../../../lib/auth";
 import { useI18n } from "../../../lib/i18n";
 import type { Expense } from "../../../lib/store";
+import { useCan } from "../../../shared/capabilities";
 import { useSiteOptions } from "../../org";
 import { useExpenseCategories } from "../api/categories";
 import { useFinanceAccounts } from "../api/finance-accounts";
@@ -22,12 +22,12 @@ import {
  */
 export function useExpenseHistoryContext(expense: Expense): HistoryCopyContext {
   const { locale, t, localizeDigits } = useI18n();
-  const permissions = usePermissions();
+  const can = useCan();
   const categories = useExpenseCategories();
   const accounts = useFinanceAccounts({ includeInactive: true });
   const moneyAccounts = useMoneyAccounts({ includeInactive: true });
   const providers = useProviders({ includeInactive: true });
-  const { sites } = useSiteOptions(permissions.has("structure.sites.read"));
+  const { sites } = useSiteOptions(can("structure.sites.read"));
 
   return useMemo<HistoryCopyContext>(
     () => ({

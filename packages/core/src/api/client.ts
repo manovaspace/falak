@@ -9,6 +9,7 @@ import type {
   AttachmentMultipartInput,
   AttachmentUpdateInput,
   Branding,
+  CapabilityManifest,
   Category,
   CategoryInput,
   ChangePasswordData,
@@ -192,6 +193,7 @@ import {
   getLocation,
   getMoneyAccount,
   getMovementSummary,
+  getMyCapabilities,
   getParty,
   getPeopleDocument,
   getPlan,
@@ -1154,6 +1156,11 @@ export class OpsApiClient {
 
   createAccount(body: AccountCreate): Promise<Account> {
     return this.read(createAccount({ client: this.sdkClient, body }));
+  }
+
+  /** The signed-in account's capability manifest for the active organization (IAM design section 8). */
+  getMyCapabilities(): Promise<CapabilityManifest> {
+    return this.read(getMyCapabilities({ client: this.sdkClient }));
   }
 
   /** One account with the summary of the expenses that name it; inactive accounts are included. */

@@ -20,7 +20,6 @@ import {
   type AppListPageFilters,
 } from "../../../components/page/AppListPage";
 import ResponsiveSheet from "../../../components/Sheet";
-import { usePermissions } from "../../../lib/auth";
 import { useI18n } from "../../../lib/i18n";
 import { replaceListSearch } from "../../../lib/list";
 import { singleField } from "../../../lib/list/filter-fields";
@@ -30,6 +29,7 @@ import {
   PARTY_ROLE_LABEL_KEYS,
   PARTY_ROLES,
 } from "../../../lib/party-rules";
+import { useCan } from "../../../shared/capabilities";
 import { usePrefetch } from "../../../shared/use-prefetch";
 import {
   partyDetailQueryOptions,
@@ -61,10 +61,10 @@ function roleFromParam(value: string | null): PartyRoleFilter {
  */
 export default function PartiesDirectoryPage() {
   const { t, localizeDigits } = useI18n();
-  const permissions = usePermissions();
-  const canRead = canReadParties(permissions);
-  const canWrite = canWriteParties(permissions);
-  const canReadSensitive = permissions.has("parties.sensitive.read");
+  const can = useCan();
+  const canRead = canReadParties(can);
+  const canWrite = canWriteParties(can);
+  const canReadSensitive = can("parties.sensitive.read");
   const prefetchQuery = usePrefetch();
   const searchParams = useSearchParams();
   const state = usePartyListState();

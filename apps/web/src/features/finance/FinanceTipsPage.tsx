@@ -22,8 +22,8 @@ import { useWatch } from "react-hook-form";
 import { FormSelect, useFormRootMessage } from "../../components/forms";
 import { PriceValue } from "../../components/PriceValue";
 import { PageTitle } from "../../components/ui";
-import { usePermissions } from "../../lib/auth";
 import { type MessageKey, useI18n } from "../../lib/i18n";
+import { useCan } from "../../shared/capabilities";
 import { apiErrorMessageKey } from "../../shared/errors";
 import { useZodForm } from "../../shared/forms";
 import { useSiteOptions } from "../org";
@@ -43,10 +43,10 @@ import {
  */
 export default function FinanceTipsPage() {
   const { t, locale } = useI18n();
-  const permissions = usePermissions();
-  const canRead = permissions.has("sales.day_close.read");
-  const canPay = permissions.has("sales.tips.payout");
-  const canReadSites = permissions.has("structure.sites.read");
+  const can = useCan();
+  const canRead = can("sales.day_close.read");
+  const canPay = can("sales.tips.payout");
+  const canReadSites = can("structure.sites.read");
   const { sites } = useSiteOptions(canReadSites);
   const [siteChoice, setSiteChoice] = useState("");
   const siteId = siteChoice || sites[0]?.id || "";

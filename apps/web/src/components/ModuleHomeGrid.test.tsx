@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { afterEach, describe, it } from "node:test";
+import { canOf } from "../lib/capabilities";
 import { messages } from "../lib/i18n";
 import finance from "../modules/finance/manifest";
 import inventory from "../modules/inventory/manifest";
@@ -71,7 +72,7 @@ describe("ModuleHomeGrid", () => {
   it("filters out overview and hidden sections while keeping permitted links", () => {
     const props: ModuleHomeGridProps = {
       manifest: dummyManifest,
-      permissions: new Set(["inventory.balance.read", "reports.read"]),
+      can: canOf(["inventory.balance.read", "reports.read"]),
     };
     renderWithProviders(<NamedModuleHomeGrid {...props} />);
 
@@ -98,10 +99,7 @@ describe("ModuleHomeGrid", () => {
 
   it("filters out sections where permission is not granted", () => {
     renderWithProviders(
-      <ModuleHomeGrid
-        manifest={dummyManifest}
-        permissions={new Set<string>()}
-      />,
+      <ModuleHomeGrid manifest={dummyManifest} can={canOf([])} />,
     );
 
     assert.equal(screen.queryByRole("link", { name: messages.fa.items }), null);
@@ -125,7 +123,7 @@ describe("ModuleHomeGrid", () => {
     renderWithProviders(
       <ModuleHomeGrid
         manifest={dummyManifest}
-        permissions={new Set(["inventory.balance.read"])}
+        can={canOf(["inventory.balance.read"])}
       />,
     );
 
@@ -157,7 +155,7 @@ describe("ModuleHomeGrid", () => {
     renderWithProviders(
       <ModuleHomeGrid
         manifest={inventory}
-        permissions={new Set(["inventory.balance.read", "movements.read.own"])}
+        can={canOf(["inventory.balance.read", "movements.read.own"])}
       />,
     );
     assert.equal(
@@ -188,7 +186,7 @@ describe("ModuleHomeGrid", () => {
     renderWithProviders(
       <ModuleHomeGrid
         manifest={finance}
-        permissions={new Set(["finance.entries.read"])}
+        can={canOf(["finance.entries.read"])}
       />,
     );
     assert.equal(
@@ -207,7 +205,7 @@ describe("ModuleHomeGrid", () => {
     renderWithProviders(
       <ModuleHomeGrid
         manifest={people}
-        permissions={new Set(["people.manage", "people.payroll.read"])}
+        can={canOf(["people.manage", "people.payroll.read"])}
       />,
     );
     assert.equal(
@@ -276,7 +274,7 @@ describe("ModuleHomeGrid", () => {
     renderWithProviders(
       <ModuleHomeGrid
         manifest={inventory}
-        permissions={new Set(["inventory.balance.read", "movements.read.own"])}
+        can={canOf(["inventory.balance.read", "movements.read.own"])}
       />,
       { locale: "fa" },
     );
@@ -288,7 +286,7 @@ describe("ModuleHomeGrid", () => {
     renderWithProviders(
       <ModuleHomeGrid
         manifest={inventory}
-        permissions={new Set(["inventory.balance.read", "movements.read.own"])}
+        can={canOf(["inventory.balance.read", "movements.read.own"])}
       />,
       { locale: "en" },
     );

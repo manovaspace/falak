@@ -16,7 +16,6 @@ import {
   AppListPage,
   type AppListPageFilters,
 } from "../../components/page/AppListPage";
-import { usePermissions } from "../../lib/auth";
 import {
   formatExpenseDate,
   paymentMethodLabelKeys,
@@ -28,6 +27,7 @@ import {
   canRecordPayments,
   minorUnitsToToman,
 } from "../../lib/payment-rules";
+import { useCan } from "../../shared/capabilities";
 import { usePrefetch } from "../../shared/use-prefetch";
 import {
   financePaymentDetailQueryOptions,
@@ -45,8 +45,8 @@ type VoidedFilter = "active" | "all";
 
 export default function FinancePaymentsPage() {
   const { locale, t } = useI18n();
-  const permissions = usePermissions();
-  const canRecord = canRecordPayments(permissions);
+  const can = useCan();
+  const canRecord = canRecordPayments(can);
   const prefetchQuery = usePrefetch();
   const state = usePartyListState();
 

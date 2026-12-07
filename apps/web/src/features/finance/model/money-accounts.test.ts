@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import { canOf } from "../../../lib/capabilities";
 import {
   accountEndingDigits,
   canEditMoneyAccount,
@@ -40,28 +41,28 @@ const BASE_ACCOUNT: MoneyAccount = {
 
 describe("money account permission gates", () => {
   it("gates add/manage strictly on finance.accounts.manage", () => {
-    assert.equal(canManageMoneyAccounts(new Set()), false);
+    assert.equal(canManageMoneyAccounts(canOf([])), false);
     assert.equal(
-      canManageMoneyAccounts(new Set(["finance.accounts.read"])),
+      canManageMoneyAccounts(canOf(["finance.accounts.read"])),
       false,
     );
     assert.equal(
-      canManageMoneyAccounts(new Set(["finance.entries.write"])),
+      canManageMoneyAccounts(canOf(["finance.entries.write"])),
       false,
     );
     assert.equal(
-      canManageMoneyAccounts(new Set(["finance.accounts.reconcile"])),
+      canManageMoneyAccounts(canOf(["finance.accounts.reconcile"])),
       false,
     );
     assert.equal(
-      canManageMoneyAccounts(new Set(["finance.accounts.manage"])),
+      canManageMoneyAccounts(canOf(["finance.accounts.manage"])),
       true,
     );
   });
 
   it("gates edit and status toggle on finance.accounts.manage and allowedActions", () => {
-    const manageOnly = new Set(["finance.accounts.manage"]);
-    const readOnly = new Set(["finance.accounts.read"]);
+    const manageOnly = canOf(["finance.accounts.manage"]);
+    const readOnly = canOf(["finance.accounts.read"]);
 
     assert.equal(canEditMoneyAccount(readOnly, BASE_ACCOUNT), false);
     assert.equal(canEditMoneyAccount(manageOnly, BASE_ACCOUNT), true);
@@ -80,21 +81,18 @@ describe("money account permission gates", () => {
   });
 
   it("gates unmasked identifiers strictly on parties.sensitive.read", () => {
-    assert.equal(canReadSensitiveAccountFields(new Set()), false);
+    assert.equal(canReadSensitiveAccountFields(canOf([])), false);
     assert.equal(
-      canReadSensitiveAccountFields(new Set(["finance.accounts.read"])),
+      canReadSensitiveAccountFields(canOf(["finance.accounts.read"])),
       false,
     );
     assert.equal(
-      canReadSensitiveAccountFields(new Set(["finance.accounts.manage"])),
+      canReadSensitiveAccountFields(canOf(["finance.accounts.manage"])),
       false,
     );
+    assert.equal(canReadSensitiveAccountFields(canOf(["parties.read"])), false);
     assert.equal(
-      canReadSensitiveAccountFields(new Set(["parties.read"])),
-      false,
-    );
-    assert.equal(
-      canReadSensitiveAccountFields(new Set(["parties.sensitive.read"])),
+      canReadSensitiveAccountFields(canOf(["parties.sensitive.read"])),
       true,
     );
   });

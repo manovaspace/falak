@@ -15,9 +15,9 @@ import { InlineLoadError } from "../../components/InlineLoadError";
 import { MIN_SKELETON_MS } from "../../components/loading/min-skeleton";
 import { AppListPage } from "../../components/page/AppListPage";
 import ResponsiveSheet from "../../components/Sheet";
-import { usePermissions } from "../../lib/auth";
 import { useI18n } from "../../lib/i18n";
 import { replaceListSearch } from "../../lib/list";
+import { useCan } from "../../shared/capabilities";
 import { usePrefetch } from "../../shared/use-prefetch";
 import { useSiteOptions } from "../org";
 import {
@@ -50,11 +50,11 @@ const CREATE_FORM_ID = "money-account-create-form";
 /** Typed M1 money accounts: searchable list, status/kind filter, detail sheet and create sheet. */
 export default function FinanceAccountsPage() {
   const { t, localizeDigits } = useI18n();
-  const permissions = usePermissions();
-  const canManage = canManageMoneyAccounts(permissions);
-  const canReadSites = permissions.has("structure.sites.read");
-  const canReadParties = permissions.has("parties.read");
-  const canReadSensitive = permissions.has("parties.sensitive.read");
+  const can = useCan();
+  const canManage = canManageMoneyAccounts(can);
+  const canReadSites = can("structure.sites.read");
+  const canReadParties = can("parties.read");
+  const canReadSensitive = can("parties.sensitive.read");
   const prefetchQuery = usePrefetch();
   const searchParams = useSearchParams();
   const state = usePartyListState();

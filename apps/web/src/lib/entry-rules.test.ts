@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { ExpenseCategory } from "@falak/core/api/generated";
+import { canOf } from "./capabilities";
 import {
   allowedCreateEntryTypes,
   canAttachToEntry,
@@ -53,42 +54,39 @@ function makeCategory(
 
 describe("entry permission gates", () => {
   it("grants entry read to finance.entries.read and finance.entries.read.own", () => {
-    assert.equal(canReadEntries(new Set()), false);
-    assert.equal(canReadEntries(new Set(["finance.entries.read"])), true);
-    assert.equal(canReadEntries(new Set(["finance.entries.read.own"])), true);
-    assert.equal(canReadEntries(new Set(["finance.accounts.read"])), false);
+    assert.equal(canReadEntries(canOf([])), false);
+    assert.equal(canReadEntries(canOf(["finance.entries.read"])), true);
+    assert.equal(canReadEntries(canOf(["finance.entries.read.own"])), true);
+    assert.equal(canReadEntries(canOf(["finance.accounts.read"])), false);
   });
 
   it("gates create types on finance.entries.write/.own and finance.transfers.record", () => {
-    assert.equal(canOpenEntryCreate(new Set()), false);
-    assert.equal(canWriteEntries(new Set(["finance.entries.read"])), false);
-    assert.equal(canWriteEntries(new Set(["finance.entries.write"])), true);
-    assert.equal(canWriteEntries(new Set(["finance.entries.write.own"])), true);
-    assert.equal(canRecordTransfers(new Set(["finance.entries.write"])), false);
-    assert.equal(
-      canRecordTransfers(new Set(["finance.transfers.record"])),
-      true,
-    );
+    assert.equal(canOpenEntryCreate(canOf([])), false);
+    assert.equal(canWriteEntries(canOf(["finance.entries.read"])), false);
+    assert.equal(canWriteEntries(canOf(["finance.entries.write"])), true);
+    assert.equal(canWriteEntries(canOf(["finance.entries.write.own"])), true);
+    assert.equal(canRecordTransfers(canOf(["finance.entries.write"])), false);
+    assert.equal(canRecordTransfers(canOf(["finance.transfers.record"])), true);
 
-    assert.deepEqual(allowedCreateEntryTypes(new Set()), []);
+    assert.deepEqual(allowedCreateEntryTypes(canOf([])), []);
     assert.deepEqual(
-      allowedCreateEntryTypes(new Set(["finance.entries.write.own"])),
+      allowedCreateEntryTypes(canOf(["finance.entries.write.own"])),
       ["out", "in"],
     );
     assert.deepEqual(
-      allowedCreateEntryTypes(new Set(["finance.transfers.record"])),
+      allowedCreateEntryTypes(canOf(["finance.transfers.record"])),
       ["transfer"],
     );
     assert.deepEqual(
       allowedCreateEntryTypes(
-        new Set(["finance.entries.write", "finance.transfers.record"]),
+        canOf(["finance.entries.write", "finance.transfers.record"]),
       ),
       ["out", "in", "transfer"],
     );
   });
 
   it("respects server allowedActions and terminal void status for edit, void, attach, and rate override", () => {
-    const full = new Set([
+    const full = canOf([
       "finance.entries.write",
       "finance.entries.void",
       "finance.transfers.record",
@@ -143,7 +141,7 @@ describe("entry permission gates", () => {
       true,
     );
     assert.equal(
-      canReadEntryHistory(new Set(["finance.entries.read"]), {
+      canReadEntryHistory(canOf(["finance.entries.read"]), {
         type: "in",
         recordStatus: "posted",
       }),
@@ -182,7 +180,7 @@ describe("entry permission gates", () => {
   });
 
   it("hides attachment action when category attachment toggle is hidden or entry is a transfer", () => {
-    const full = new Set(["finance.entries.write"]);
+    const full = canOf(["finance.entries.write"]);
     const hiddenCat = makeCategory({
       field_toggles: {
         counterparty: "optional",

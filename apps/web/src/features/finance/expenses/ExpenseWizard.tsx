@@ -11,7 +11,6 @@ import {
 import { useCallback, useRef, useState } from "react";
 import { useDialog } from "../../../components/Dialog";
 import { SuccessContent } from "../../../components/wizards/StepContent";
-import { usePermissions } from "../../../lib/auth";
 import {
   allowedCreateEntryTypes,
   type CreateEntryKind,
@@ -20,6 +19,7 @@ import {
 import { shiftCalendarDay, tehranCalendarDay } from "../../../lib/expense-edit";
 import { useI18n } from "../../../lib/i18n";
 import type { ExpenseDraft } from "../../../lib/store";
+import { useCan } from "../../../shared/capabilities";
 import {
   useEntryAttachmentActions,
   useExpenseDraftActions,
@@ -57,13 +57,12 @@ export function ExpenseWizard({
 }: ExpenseWizardProps) {
   const { t } = useI18n();
   const dialog = useDialog();
-  const permissions = usePermissions();
-  const allowedEntryTypes = allowedCreateEntryTypes(permissions);
+  const can = useCan();
+  const allowedEntryTypes = allowedCreateEntryTypes(can);
   const defaultEntryType: CreateEntryKind = allowedEntryTypes[0] ?? "out";
   const canWriteDrafts =
     Boolean(orgId) &&
-    (permissions.has("finance.entries.write") ||
-      permissions.has("finance.entries.write.own"));
+    (can("finance.entries.write") || can("finance.entries.write.own"));
   const latestDraftQuery = useLatestExpenseDraft(canWriteDrafts);
   const draftActions = useExpenseDraftActions();
   const createEntry = useCreateEntry();

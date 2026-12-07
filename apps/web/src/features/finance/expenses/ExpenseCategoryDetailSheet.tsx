@@ -7,14 +7,13 @@ import { InlineLoadError } from "../../../components/InlineLoadError";
 import { MIN_SKELETON_MS } from "../../../components/loading/min-skeleton";
 import ResponsiveSheet from "../../../components/Sheet";
 import { IconButton } from "../../../components/ui";
-import { usePermissions } from "../../../lib/auth";
 import { useI18n } from "../../../lib/i18n";
+import { useCan } from "../../../shared/capabilities";
 import { useSavedNotice } from "../../../shared/saved-notice";
 import { useUpdateExpenseCategory } from "../api/categories";
 import {
   type CategoryFormValues,
   categoryPatch,
-  createCan,
   type ExpenseCategory,
   normalizeFieldToggles,
 } from "../model/categories";
@@ -55,8 +54,7 @@ export function ExpenseCategoryDetailSheet({
   onMissing: () => void;
 }) {
   const { t, locale } = useI18n();
-  const permissions = usePermissions();
-  const can = createCan(permissions);
+  const can = useCan();
   const canManage = can("finance.categories.manage");
   const canReadEntries = can("finance.entries.read");
 

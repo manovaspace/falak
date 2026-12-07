@@ -5,7 +5,6 @@ import Icon from "../../components/Icon";
 import ModuleHomeGrid, { ModuleHome } from "../../components/ModuleHomeGrid";
 import { visibleSections } from "../../lib/access";
 import type { AttentionEntry } from "../../lib/attention";
-import { usePermissions } from "../../lib/auth";
 import { useI18n } from "../../lib/i18n";
 import {
   actionMeta,
@@ -15,6 +14,7 @@ import {
 import type { ActionType, User } from "../../lib/store";
 import inventory from "../../modules/inventory/manifest";
 import type { ModuleSection } from "../../modules/types";
+import { useCan } from "../../shared/capabilities";
 
 export type HomePageProps = {
   user: User;
@@ -42,13 +42,13 @@ export default function HomePage({
   onOpenTransaction: _onOpenTransaction,
 }: HomePageProps) {
   const { t } = useI18n();
-  const permissions = usePermissions();
-  const allowedActions = new Set(operationsForPermissions(permissions));
+  const can = useCan();
+  const allowedActions = new Set(operationsForPermissions(can));
   const visibleQuickOperations = quickOperations.filter((action) =>
     allowedActions.has(action),
   );
 
-  const moduleSections = sections ?? visibleSections(inventory, permissions);
+  const moduleSections = sections ?? visibleSections(inventory, can);
 
   return (
     <ModuleHome
@@ -75,7 +75,7 @@ export default function HomePage({
               );
             })}
           </div>
-          {permissions.has("inventory.adjust") && (
+          {can("inventory.adjust") && (
             <button
               type="button"
               className="adjust-strip min-h-11"

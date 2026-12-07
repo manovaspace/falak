@@ -8,8 +8,8 @@ import { InlineLoadError } from "../../components/InlineLoadError";
 import { MIN_SKELETON_MS } from "../../components/loading/min-skeleton";
 import ResponsiveSheet from "../../components/Sheet";
 import { IconButton } from "../../components/ui";
-import { usePermissions } from "../../lib/auth";
 import { useI18n } from "../../lib/i18n";
+import { useCan } from "../../shared/capabilities";
 import { isNotFound } from "../../shared/errors";
 import { formatDateTime } from "../../shared/format-date";
 import { useSavedNotice } from "../../shared/saved-notice";
@@ -67,8 +67,8 @@ export function FinanceAccountDetailSheet({
   onMissing: () => void;
 }) {
   const { t, locale, localizeDigits } = useI18n();
-  const permissions = usePermissions();
-  const canReadSensitive = canReadSensitiveAccountFields(permissions);
+  const can = useCan();
+  const canReadSensitive = canReadSensitiveAccountFields(can);
   const detail = useMoneyAccountDetail(accountId ?? "", accountId !== null);
   const update = useUpdateMoneyAccount();
   const saved = useSavedNotice();
@@ -77,7 +77,7 @@ export function FinanceAccountDetailSheet({
   const [editCanSave, setEditCanSave] = useState(false);
 
   const account: MoneyAccount | undefined = detail.data ?? row;
-  const canEdit = canEditMoneyAccount(permissions, account);
+  const canEdit = canEditMoneyAccount(can, account);
   const balancePending =
     account === undefined && accountId !== null && detail.isPending;
   const showBalanceSkeleton = useMinimumVisible(

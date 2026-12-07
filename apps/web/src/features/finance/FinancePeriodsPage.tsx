@@ -3,8 +3,8 @@
 import { Alert, AlertDescription, Button, Field, Input } from "@manovaspace/ui";
 import { useState } from "react";
 import { PageTitle } from "../../components/ui";
-import { usePermissions } from "../../lib/auth";
 import { useI18n } from "../../lib/i18n";
+import { useCan } from "../../shared/capabilities";
 import { apiErrorMessageKey } from "../../shared/errors";
 import {
   type FiscalPeriodRef,
@@ -40,9 +40,9 @@ type Outcome = FiscalPeriodRef & {
 /** Close and reopen Jalali fiscal months (ADR-088). There is no list endpoint, so the page takes a year and month. */
 export default function FinancePeriodsPage() {
   const { t, localizeDigits } = useI18n();
-  const permissions = usePermissions();
-  const canClose = permissions.has("finance.periods.close");
-  const canReopen = permissions.has("finance.periods.reopen");
+  const can = useCan();
+  const canClose = can("finance.periods.close");
+  const canReopen = can("finance.periods.reopen");
   const [yearText, setYearText] = useState("");
   const [monthText, setMonthText] = useState("");
   const [outcome, setOutcome] = useState<Outcome | null>(null);

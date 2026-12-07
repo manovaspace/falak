@@ -41,6 +41,7 @@ export function PartyDetailSheet({
     t,
     router,
     canWrite,
+    canEditParty,
     canReadSensitive,
     canViewCurrentAccount,
     updateParty,
@@ -69,7 +70,7 @@ export function PartyDetailSheet({
           view.kind === "edit" ? () => setView({ kind: "detail" }) : undefined
         }
         actions={
-          showsPartyEditPen(view, canWrite) ? (
+          showsPartyEditPen(view, canEditParty) ? (
             <IconButton
               type="button"
               icon="edit"

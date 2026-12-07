@@ -37,7 +37,7 @@ function invalidatePartyQueries(client: QueryClient, partyId?: string) {
 
 /**
  * Loads organization parties for holder pickers and name resolution. Always
- * gate `enabled` on `permissions.has("parties.read")` so roles without party
+ * gate `enabled` on `can("parties.read")` so roles without party
  * read (e.g. accountant) never trigger 403s.
  */
 export function usePartyOptions(

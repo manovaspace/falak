@@ -5,6 +5,7 @@ import type {
   PartyPaymentDetailKind,
   PartyRole,
 } from "@falak/core/api/generated";
+import type { Can } from "./capabilities";
 import type { MessageKey } from "./i18n";
 
 export const PARTY_ROLES = [
@@ -48,40 +49,32 @@ export const CURRENT_ACCOUNT_DIRECTIONS = [
   "settled",
 ] as const satisfies readonly CurrentAccountDirection[];
 
-export function canReadParties(permissions: ReadonlySet<string>): boolean {
-  return permissions.has("parties.read");
+export function canReadParties(can: Can): boolean {
+  return can("parties.read");
 }
 
-export function canWriteParties(permissions: ReadonlySet<string>): boolean {
-  return permissions.has("parties.write");
+export function canWriteParties(can: Can): boolean {
+  return can("parties.write");
 }
 
-export function canManagePartyPaymentDetails(
-  permissions: ReadonlySet<string>,
-): boolean {
-  return permissions.has("parties.payment_details.manage");
+export function canManagePartyPaymentDetails(can: Can): boolean {
+  return can("parties.payment_details.manage");
 }
 
-export function canReadSensitivePartyFields(
-  permissions: ReadonlySet<string>,
-): boolean {
-  return permissions.has("parties.sensitive.read");
+export function canReadSensitivePartyFields(can: Can): boolean {
+  return can("parties.sensitive.read");
 }
 
-export function canLinkPartyMember(permissions: ReadonlySet<string>): boolean {
-  return (
-    permissions.has("parties.write") && permissions.has("iam.members.invite")
-  );
+export function canLinkPartyMember(can: Can): boolean {
+  return can("parties.write") && can("iam.members.invite");
 }
 
-export function canInviteParty(permissions: ReadonlySet<string>): boolean {
-  return permissions.has("iam.members.invite");
+export function canInviteParty(can: Can): boolean {
+  return can("iam.members.invite");
 }
 
-export function canReadCurrentAccounts(
-  permissions: ReadonlySet<string>,
-): boolean {
-  return permissions.has("finance.entries.read");
+export function canReadCurrentAccounts(can: Can): boolean {
+  return can("finance.entries.read");
 }
 
 export function validatePartyInput(input: {

@@ -17,7 +17,6 @@ import {
   useRef,
   useState,
 } from "react";
-import { usePermissions } from "../../lib/auth";
 import type { Locale } from "../../lib/i18n";
 import { currentJalaliPeriodKey } from "../../lib/people/jalali-period";
 import { canManagePeoplePermissions } from "../../lib/people-access";
@@ -28,6 +27,7 @@ import {
   type PeopleSyncStatus,
 } from "../../lib/people-sync";
 import { opsApi } from "../../shared/api";
+import { useCan } from "../../shared/capabilities";
 
 export type { PeopleStoreState, PeopleSyncState, PeopleSyncStatus };
 
@@ -312,7 +312,7 @@ export function usePeopleStore<T>(
 
 /** Only holders of people.manage and people.payroll.read read or change People data. */
 export function useCanManagePeople(): boolean {
-  return canManagePeoplePermissions(usePermissions());
+  return canManagePeoplePermissions(useCan());
 }
 
 /** BCP 47 tag for number and date formatting in the current locale. */

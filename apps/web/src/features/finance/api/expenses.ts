@@ -10,7 +10,6 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import { useMemo } from "react";
-import { usePermissions } from "../../../lib/auth";
 import { canReadEntries } from "../../../lib/entry-rules";
 import {
   asExpenseId,
@@ -20,6 +19,7 @@ import {
 import { toClosedPaymentMethod } from "../../../lib/payment-rules";
 import type { Expense, ExpenseDraft, ExpensePayment } from "../../../lib/store";
 import { opsApi } from "../../../shared/api";
+import { useCan } from "../../../shared/capabilities";
 import { queryRoots } from "../../../shared/query-keys";
 import { type PaymentInput, toLegacyMethod } from "../model/entry-input";
 import {
@@ -170,8 +170,8 @@ export function expenseDetailQueryOptions(id: ExpenseId) {
 }
 
 export function useExpenseDetail(id: ExpenseId | undefined, enabled = true) {
-  const permissions = usePermissions();
-  const allowed = Boolean(id) && enabled && canReadEntries(permissions);
+  const can = useCan();
+  const allowed = Boolean(id) && enabled && canReadEntries(can);
   const query = useQuery({
     // The fetcher only runs when `allowed`, which requires an id.
     ...expenseDetailQueryOptions(id ?? asExpenseId("")),
