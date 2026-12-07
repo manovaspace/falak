@@ -289,9 +289,9 @@ export default function ListToolbar<T extends string>({
               <span className="chip-enter inline-flex shrink-0">
                 <Button
                   type="button"
-                  variant="ghost"
+                  variant="link"
                   size="touch"
-                  className="px-0 hover:bg-transparent"
+                  className="px-0"
                   onClick={onClearChips}
                 >
                   <span className="inline-flex h-full items-center text-xs text-muted-foreground underline underline-offset-2 hover:text-foreground">
