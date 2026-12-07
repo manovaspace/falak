@@ -186,9 +186,6 @@ func TestMovementVisibilityByRoleAndScope(t *testing.T) {
 			t.Fatal(err)
 		}
 		defer func() { _ = res.Body.Close() }()
-		var buf []byte
-		buf, err = json.Marshal(nil)
-		_ = buf
 		raw := make([]byte, 0, 1024)
 		tmp := make([]byte, 1024)
 		for {

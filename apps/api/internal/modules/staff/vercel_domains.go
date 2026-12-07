@@ -71,7 +71,7 @@ func (v VercelDomainClient) EnsureTenantDomain(ctx context.Context, host string)
 	if err != nil {
 		return fmt.Errorf("vercel add domain %s: %w", host, err)
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 
 	if resp.StatusCode == http.StatusOK || resp.StatusCode == http.StatusCreated || resp.StatusCode == http.StatusConflict {
 		return nil
