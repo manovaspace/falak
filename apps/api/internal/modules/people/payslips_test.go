@@ -37,7 +37,8 @@ func TestValidPeriodIsJalaliYearMonth(t *testing.T) {
 }
 
 // TestBuildPayslipPlanCountsWhatIsNotDrafted covers the employees generation
-// skips: inactive, unlinked and not whole Toman. Only the paid one is drafted.
+// skips: inactive, unlinked and out of range. Only the paid one is drafted.
+// A fraction is not skipped; it fails generation (see money_test.go).
 func TestBuildPayslipPlanCountsWhatIsNotDrafted(t *testing.T) {
 	doc := []byte(`{
 		"schemaVersion": 1,
@@ -45,7 +46,7 @@ func TestBuildPayslipPlanCountsWhatIsNotDrafted(t *testing.T) {
 			{"id": "linked", "name": "A", "baseWageToman": 1000, "allowances": {}, "deductions": {}, "active": true},
 			{"id": "unlinked", "name": "B", "baseWageToman": 1000, "allowances": {}, "deductions": {}, "active": true},
 			{"id": "inactive", "name": "C", "baseWageToman": 1000, "allowances": {}, "deductions": {}, "active": false},
-			{"id": "fraction", "name": "D", "baseWageToman": 1000.5, "allowances": {}, "deductions": {}, "active": true}
+			{"id": "range", "name": "D", "baseWageToman": 2000000000000000, "allowances": {}, "deductions": {}, "active": true}
 		],
 		"categories": [],
 		"evaluations": []
@@ -53,7 +54,7 @@ func TestBuildPayslipPlanCountsWhatIsNotDrafted(t *testing.T) {
 	links := map[string]EmployeeLink{
 		"linked":   {EmployeeID: "linked", PartyID: uuid.New(), EngagementID: uuid.New()},
 		"inactive": {EmployeeID: "inactive", PartyID: uuid.New(), EngagementID: uuid.New()},
-		"fraction": {EmployeeID: "fraction", PartyID: uuid.New(), EngagementID: uuid.New()},
+		"range":    {EmployeeID: "range", PartyID: uuid.New(), EngagementID: uuid.New()},
 	}
 	plan, err := BuildPayslipPlan(doc, "1405-08", links)
 	if err != nil {

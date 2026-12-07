@@ -102,6 +102,10 @@ func (h Handler) put(c fiber.Ctx) error {
 		return apierr.New(fiber.StatusBadRequest, apierr.VersionConflict, "version must be 0 or the version last read")
 	}
 	if err := Validate(request.State); err != nil {
+		var fractional *FractionalTomanError
+		if errors.As(err, &fractional) {
+			return middleware.RespondError(c, fiber.StatusBadRequest, apierr.FractionalToman, "some amounts are not whole Toman; change each listed amount to a whole number of Toman", fiber.Map{"items": fractional.Items})
+		}
 		return apierr.New(fiber.StatusBadRequest, apierr.InvalidPeopleRecord, strings.TrimPrefix(err.Error(), ErrInvalidDocument.Error()+": "))
 	}
 	saved, err := h.Store.Put(c.Context(), request.Version, request.State, identity.Subject(c))

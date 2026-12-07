@@ -395,7 +395,10 @@ func normalizedNote(note *string) *string {
 // payslipError maps the payslip store errors to HTTP responses.
 func payslipError(c fiber.Ctx, err error) error {
 	var conflict *revisions.VersionConflictError
+	var fractional *FractionalTomanError
 	switch {
+	case errors.As(err, &fractional):
+		return middleware.RespondError(c, fiber.StatusUnprocessableEntity, apierr.FractionalToman, "some amounts are not whole Toman; no payslip was made; correct each listed amount and generate again", fiber.Map{"items": fractional.Items})
 	case errors.Is(err, ErrPayslipNotFound):
 		return apierr.New(fiber.StatusNotFound, apierr.PayslipNotFound, "payslip not found")
 	case errors.Is(err, ErrPayslipNotDraft):

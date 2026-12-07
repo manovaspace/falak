@@ -1660,7 +1660,7 @@ export const getPeopleDocument = <ThrowOnError extends boolean = false>(options?
 /**
  * Replace the organization's payroll and KPI records
  *
- * Replaces the whole document under optimistic concurrency. `version` is the version the caller read (0 when it read none). A stale write is refused with 409 and `current_version`, and changes nothing. The document must have `schemaVersion` 1, the three lists `employees`, `categories` and `evaluations`, unique employee ids, and may link an employee to an Orbit account with `subject`. At most 1 MiB and 2000 employees.
+ * Replaces the whole document under optimistic concurrency. `version` is the version the caller read (0 when it read none). A stale write is refused with 409 and `current_version`, and changes nothing. The document must have `schemaVersion` 1, the three lists `employees`, `categories` and `evaluations`, unique employee ids, and may link an employee to an Orbit account with `subject`. At most 1 MiB and 2000 employees. Every pay amount must be a whole Toman. A fraction is refused with 400 `fractional_toman`, and `details.items` names each amount.
  *
  */
 export const putPeopleDocument = <ThrowOnError extends boolean = false>(options: Options<PutPeopleDocumentData, ThrowOnError>): RequestResult<PutPeopleDocumentResponses, PutPeopleDocumentErrors, ThrowOnError> => (options.client ?? client).put<PutPeopleDocumentResponses, PutPeopleDocumentErrors, ThrowOnError>({
@@ -1704,7 +1704,7 @@ export const recordPeopleWorkLog = <ThrowOnError extends boolean = false>(option
 /**
  * Set the rate of an hourly or daily engagement from a date (requires people.manage and people.payroll.read)
  *
- * Appends one rate row. The rate applies to the days from `effective_from` until the next rate row. A change mid-period is a new row, never an edit. The rate is Rial minor units as text: per hour for an hourly engagement, per shift for a daily one. A second row with the same date is refused (conflict).
+ * Appends one rate row. The rate applies to the days from `effective_from` until the next rate row. A change mid-period is a new row, never an edit. The rate is Rial minor units as text: per hour for an hourly engagement, per shift for a daily one. A second row with the same date is refused (conflict). The rate must be a whole Toman: a multiple of 10 Rial minor units. A rate that is not is refused with 400 `fractional_toman`.
  *
  */
 export const recordPeopleEngagementRate = <ThrowOnError extends boolean = false>(options: Options<RecordPeopleEngagementRateData, ThrowOnError>): RequestResult<RecordPeopleEngagementRateResponses, RecordPeopleEngagementRateErrors, ThrowOnError> => (options.client ?? client).post<RecordPeopleEngagementRateResponses, RecordPeopleEngagementRateErrors, ThrowOnError>({
@@ -1732,7 +1732,7 @@ export const listPeoplePayslips = <ThrowOnError extends boolean = false>(options
 /**
  * Create or refresh draft payslips for one period (requires people.manage)
  *
- * Computes each active employee's pay from the stored People document with the same rules as the web (calculatePay) and writes a draft payslip per employee. A draft is refreshed only when the document changed; approved, paid and void payslips are never overwritten. Running it again on an unchanged document changes nothing. The document row is locked for the run, so a concurrent save waits for it.
+ * Computes each active employee's pay from the stored People document with the same rules as the web (calculatePay) and writes a draft payslip per employee. A draft is refreshed only when the document changed; approved, paid and void payslips are never overwritten. Running it again on an unchanged document changes nothing. The document row is locked for the run, so a concurrent save waits for it. Every pay amount of the document and every rate that applies to the period must be a whole Toman. If one is not, the run is refused with 422 `fractional_toman`, and `details.items` lists each amount. Nothing is written.
  *
  */
 export const generatePeoplePayslips = <ThrowOnError extends boolean = false>(options: Options<GeneratePeoplePayslipsData, ThrowOnError>): RequestResult<GeneratePeoplePayslipsResponses, GeneratePeoplePayslipsErrors, ThrowOnError> => (options.client ?? client).post<GeneratePeoplePayslipsResponses, GeneratePeoplePayslipsErrors, ThrowOnError>({

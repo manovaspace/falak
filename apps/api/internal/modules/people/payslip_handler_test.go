@@ -2,6 +2,7 @@ package people
 
 import (
 	"context"
+	"encoding/json"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -46,8 +47,10 @@ func (c permChecker) AllowedScopes(_ context.Context, _ authorization.Principal,
 // permission and mapping behaviour is what the test sees.
 type fakePayslips struct {
 	generated int
-	voidErr   error
-	lastVoid  string
+	// generateErr is what GeneratePayslips returns instead of a result.
+	generateErr error
+	voidErr     error
+	lastVoid    string
 	// paid makes GetPayslip return a paid payslip; reversed is what a payment reversal returns.
 	paid     bool
 	reversed Payslip
@@ -55,6 +58,9 @@ type fakePayslips struct {
 
 func (f *fakePayslips) GeneratePayslips(_ context.Context, period, _ string) (GenerateResult, error) {
 	f.generated++
+	if f.generateErr != nil {
+		return GenerateResult{}, f.generateErr
+	}
 	return GenerateResult{Period: period, Created: 1, StaleDrafts: []string{}}, nil
 }
 
@@ -270,4 +276,27 @@ func (f *fakePayslips) AdvanceSettlementMinor(context.Context, uuid.UUID) (int64
 
 func (f *fakePayslips) RecordAdvance(context.Context, NewAdvance, string) (AdvanceResult, error) {
 	return AdvanceResult{}, nil
+}
+
+// TestGenerateAnswers422ListingEveryFraction checks that a run refused for fractions names
+// each amount, so the caller can fix them all.
+func TestGenerateAnswers422ListingEveryFraction(t *testing.T) {
+	app, fake := payslipApp(identity.PermPeopleManage)
+	fake.generateErr = &FractionalTomanError{Items: []FractionalItem{
+		{Source: "people_state", ID: "emp-1", Field: "baseWageToman", Value: "1000.5"},
+		{Source: "engagement_rate", ID: "eng-1 2026-03-01", Field: "rate_minor_units", Value: "1234567"},
+	}}
+	status, body := payslipRequest(t, app, http.MethodPost, "/api/v1/people/payslips/generate", `{"period":"1405-08"}`)
+	var envelope struct {
+		Error   string `json:"error"`
+		Details struct {
+			Items []FractionalItem `json:"items"`
+		} `json:"details"`
+	}
+	if err := json.Unmarshal([]byte(body), &envelope); err != nil {
+		t.Fatal(err)
+	}
+	if status != http.StatusUnprocessableEntity || envelope.Error != "fractional_toman" || len(envelope.Details.Items) != 2 {
+		t.Fatalf("generate = %d %s; want 422 fractional_toman with 2 items", status, body)
+	}
 }

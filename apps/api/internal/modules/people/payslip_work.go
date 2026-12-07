@@ -21,24 +21,27 @@ type WorkPayByParty map[uuid.UUID][]EngagementPay
 var ErrWorkPayBlocked = errors.New("work logs of the period cannot be priced")
 
 // loadWorkPay reads the period's work logs and the rate history of their engagements, and
-// prices them with CalculateWorkPay. Logs are read for every site: pay is per party.
-func loadWorkPay(ctx context.Context, queries *sqlcgen.Queries, org uuid.UUID, period string) (WorkPayByParty, error) {
+// prices them with CalculateWorkPay. Logs are read for every site: pay is per party. A rate
+// that is not a whole Toman is returned as an item and nothing is priced, so the caller can
+// list it with the other fractions. Only the rates of engagements with logs in the period
+// are checked.
+func loadWorkPay(ctx context.Context, queries *sqlcgen.Queries, org uuid.UUID, period string) (WorkPayByParty, []FractionalItem, error) {
 	month, ok := jalali.ParseKey(period)
 	if !ok {
-		return nil, ErrPayslipPeriod
+		return nil, nil, ErrPayslipPeriod
 	}
 	logRows, err := queries.ListWorkLogsForPeriod(ctx, sqlcgen.ListWorkLogsForPeriodParams{
 		OrgID: org, FromDate: month.Start(), ToDate: month.EndExclusive(), AllSites: true, SiteIdsCsv: "",
 	})
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	if len(logRows) == 0 {
-		return WorkPayByParty{}, nil
+		return WorkPayByParty{}, nil, nil
 	}
 	rateRows, err := queries.ListEngagementRates(ctx, org)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 
 	// One engagement per log group. Its type comes from the log's quantity; the database
@@ -69,7 +72,7 @@ func loadWorkPay(ctx context.Context, queries *sqlcgen.Queries, org uuid.UUID, p
 		}
 		rate, err := parseRateText(row.RateMinorUnits)
 		if err != nil {
-			return nil, fmt.Errorf("%w: rate of engagement %s: %v", ErrWorkPayBlocked, row.EngagementID, err)
+			return nil, nil, fmt.Errorf("%w: rate of engagement %s: %v", ErrWorkPayBlocked, row.EngagementID, err)
 		}
 		engagement.Rates = append(engagement.Rates, WorkRate{EffectiveFrom: row.EffectiveFrom, RateMinor: rate})
 	}
@@ -77,15 +80,18 @@ func loadWorkPay(ctx context.Context, queries *sqlcgen.Queries, org uuid.UUID, p
 	for _, engagement := range engagements {
 		list = append(list, *engagement)
 	}
+	if items := fractionalRates(list); len(items) > 0 {
+		return nil, items, nil
+	}
 	pays, err := CalculateWorkPay(period, list, days)
 	if err != nil {
-		return nil, fmt.Errorf("%w: %w", ErrWorkPayBlocked, err)
+		return nil, nil, fmt.Errorf("%w: %w", ErrWorkPayBlocked, err)
 	}
 	out := WorkPayByParty{}
 	for _, pay := range pays {
 		out[pay.PartyID] = append(out[pay.PartyID], pay)
 	}
-	return out, nil
+	return out, nil, nil
 }
 
 // parseRateText reads a rate stored as text (Rial minor units, zero or more).

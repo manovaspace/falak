@@ -19,7 +19,7 @@ document later without changing the route.
 | Route | Answer |
 | --- | --- |
 | `GET /api/v1/people/state` | `{version, state, updated_by, updated_at}`. Before the first save: `{version: 0, state: null}`. `Cache-Control: no-store`. |
-| `PUT /api/v1/people/state` | Body `{version, state}`. `version` is the version last read (0 for none). `200` with the new version, `400` for an invalid document, `409 {error: "version_conflict", current_version}` for a stale write (nothing is changed). |
+| `PUT /api/v1/people/state` | Body `{version, state}`. `version` is the version last read (0 for none). `200` with the new version, `400` for an invalid document (`invalid_people_record`) or an amount that is not a whole Toman (`fractional_toman`, with `details.items`), `409 {error: "version_conflict", current_version}` for a stale write (nothing is changed). |
 
 A disabled module answers `403 {error: "module_not_enabled", module: "people"}` before the
 permission check (ADR-045 D8).
@@ -33,7 +33,9 @@ and on the save, and the refused save reaches no store. Neither permission impli
 `Validate` checks only what the server relies on: at most 1 MiB, `schemaVersion` 1, the lists
 `employees`, `categories` and `evaluations`, at most 2000 employees, and per employee a
 unique id of at most 64 characters, a name, and an optional account `subject` of at most 128
-characters. Pay amounts and scores belong to the web's domain model.
+characters. Pay amounts and scores belong to the web's domain model, with one rule the server
+checks: each base wage, allowance, deduction and KPI category cap must be a whole Toman (see
+Payslips).
 
 ## Employees as parties
 
@@ -94,14 +96,20 @@ Go port of `calculatePay` (`payroll.go`) and the TypeScript one agree on the sha
 
 Money is stored in Rial minor units (currency `IRR`, ten Rials per Toman), as text in JSON,
 the same convention as expenses. The document holds whole Toman; a whole-Toman amount converts
-to minor units by multiplying by ten (12,345,678 Toman is `"123456780"`). An amount that is not
-whole Toman makes that employee invalid for the run and is not drafted.
+to minor units by multiplying by ten (12,345,678 Toman is `"123456780"`).
+
+Whole Toman is a rule (manovaspace/falak#1105). An amount that is not a whole Toman is refused at
+input: `PUT /api/v1/people/state` and `POST /api/v1/people/engagement-rates` answer `400
+fractional_toman`, and `details.items` lists each amount. Generation never rounds an amount and
+never drops one silently. If a fraction is still stored (old data), generation answers `422
+fractional_toman`, lists each amount by person, field, or rate, and writes nothing. An amount out
+of range is not drafted and is counted in `invalid`.
 
 | Route | Permission | Answer |
 | --- | --- | --- |
 | `GET /api/v1/people/payslips?period=YYYY-MM` | `people.payroll.read` | The live payslips of the period, without lines. |
 | `GET /api/v1/people/payslips/{id}` | `people.payroll.read` | One payslip with its lines. |
-| `POST /api/v1/people/payslips/generate` `{period}` | `people.manage` | Creates or refreshes drafts; returns the counts. |
+| `POST /api/v1/people/payslips/generate` `{period}` | `people.manage` | Creates or refreshes drafts; returns the counts. `422 fractional_toman` when an amount or a rate of the period is not a whole Toman; `details.items` lists each one and nothing is written. |
 | `PATCH /api/v1/people/payslips/{id}` `{version, note}` | `people.manage` | Changes the note of a draft only (`409 payslip_not_draft` otherwise). |
 | `POST /api/v1/people/payslips/{id}/approve` `{version}` | `people.manage` | Draft to approved. |
 | `POST /api/v1/people/payslips/{id}/void` `{version, reason}` | `people.manage` | Draft or approved to void; a reason is required. Paid and void payslips refuse (`payslip_not_voidable`). |
@@ -144,7 +152,7 @@ money design section 10.3). Three tables hold it:
 | --- | --- |
 | `POST /api/v1/people/work-logs` | Records one log. `201` with the log, `400` for an invalid body or a log the database refuses, `403` when the caller lacks `people.work_logs.record` at the log's site, `409` for a second log on the same day. |
 | `GET /api/v1/people/work-logs?period=YYYY-MM` | The logs of the month the caller may see, in date order. Hours and shifts only, no money. |
-| `POST /api/v1/people/engagement-rates` | Sets a rate from a date. Needs `people.manage` and `people.payroll.read`. |
+| `POST /api/v1/people/engagement-rates` | Sets a rate from a date. Needs `people.manage` and `people.payroll.read`. A rate must be a multiple of 10 Rial minor units; any other rate is refused with `400 fractional_toman`. |
 
 `people.work_logs.record` is site-scoped: a site manager records and reads logs for the sites its
 grant names. The route checks the permission at any site; the handler checks the log's site.
@@ -208,6 +216,62 @@ go run ./cmd/entitlements enable --org <org-id> --module people
 ```
 
 Disabling it hides the screens and refuses the routes; the stored records stay.
+
+## Finding fractional Toman amounts
+
+Use this read-only report to list the amounts that are not a whole Toman, so an operator can fix
+them before generation runs again. The rule is in [Payslips](#payslips). The query reads the stored
+People documents (`people.org_state`) and the engagement rates (`people.engagement_rates`). It
+changes nothing.
+
+Run it as a role with `BYPASSRLS` (or a superuser), because the tables have forced row-level
+security. Without that role, set `app.org_id` to one organization first:
+
+```sql
+SET app.org_id = '<organization uuid>';
+```
+
+```sql
+WITH employees AS (
+  SELECT s.org_id, e.value AS employee
+  FROM people.org_state s
+  CROSS JOIN LATERAL jsonb_array_elements(s.state -> 'employees') AS e(value)
+  WHERE jsonb_typeof(s.state -> 'employees') = 'array'
+),
+employee_amounts AS (
+  SELECT org_id, employee ->> 'id' AS id, 'baseWageToman' AS field, employee -> 'baseWageToman' AS amount
+  FROM employees
+  UNION ALL
+  SELECT org_id, employee ->> 'id', 'allowances.' || k.key, k.value
+  FROM employees
+  CROSS JOIN LATERAL jsonb_each(CASE WHEN jsonb_typeof(employee -> 'allowances') = 'object' THEN employee -> 'allowances' ELSE '{}'::jsonb END) AS k(key, value)
+  UNION ALL
+  SELECT org_id, employee ->> 'id', 'deductions.' || k.key, k.value
+  FROM employees
+  CROSS JOIN LATERAL jsonb_each(CASE WHEN jsonb_typeof(employee -> 'deductions') = 'object' THEN employee -> 'deductions' ELSE '{}'::jsonb END) AS k(key, value)
+),
+category_amounts AS (
+  SELECT s.org_id, c.value ->> 'id' AS id, 'maxBonusToman' AS field, c.value -> 'maxBonusToman' AS amount
+  FROM people.org_state s
+  CROSS JOIN LATERAL jsonb_array_elements(s.state -> 'categories') AS c(value)
+  WHERE jsonb_typeof(s.state -> 'categories') = 'array'
+)
+SELECT org_id, 'people_state' AS source, id, field, amount #>> '{}' AS amount
+FROM (SELECT * FROM employee_amounts UNION ALL SELECT * FROM category_amounts) a
+WHERE jsonb_typeof(amount) = 'number' AND (amount #>> '{}')::numeric % 1 <> 0
+UNION ALL
+SELECT org_id, 'engagement_rate', engagement_id::text || ' ' || effective_from::text, 'rate_minor_units', rate_minor_units::text
+FROM people.engagement_rates
+WHERE rate_minor_units % 10 <> 0
+ORDER BY org_id, source, id, field;
+```
+
+Each row is one amount that is not a whole Toman. For a People amount, `amount` is in Toman. For an
+engagement rate, `id` is the engagement id and the effective date, and `amount` is in Rial minor
+units. The fix for a People amount is a `PUT /api/v1/people/state` with a whole Toman value. The database
+refuses updates and deletes of a rate row, so a fractional rate cannot be corrected in place. Decide
+the correction with the owner before generation runs for a period that uses that rate.
+
 
 **Rollout for an existing organization.** People used to be available to every organization and
 lived in each manager's browser. After this change it is a subscription, so enable it for the

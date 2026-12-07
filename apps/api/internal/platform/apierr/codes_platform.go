@@ -22,6 +22,8 @@ const (
 	ModuleNotFound      Code = "module_not_found"
 	TenantNotFound      Code = "tenant_not_found"
 	InvalidPeopleRecord Code = "invalid_people_record"
+	// FractionalToman means a People amount is not a whole Toman.
+	FractionalToman Code = "fractional_toman"
 
 	// Middleware tenancy: the org claim the request must carry.
 	OrgRequired Code = "org_required"
@@ -70,6 +72,7 @@ var platformCodes = []Code{
 	ModuleNotFound,
 	TenantNotFound,
 	InvalidPeopleRecord,
+	FractionalToman,
 	OrgRequired,
 	InvalidOrg,
 	InvalidLimits,
