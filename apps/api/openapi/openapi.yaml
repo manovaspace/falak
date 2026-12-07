@@ -4244,6 +4244,10 @@ paths:
       parameters:
         - $ref: "#/components/parameters/Page"
         - $ref: "#/components/parameters/PageSize"
+        - name: status
+          in: query
+          description: Filter by derived status. Omitted returns every status.
+          schema: { type: string, enum: [pending, approved, dismissed] }
       responses:
         default: { $ref: "#/components/responses/ApiError" }
         "200":
@@ -4251,8 +4255,30 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/AccessRequestPage" }
-        "400": { $ref: "#/components/responses/ApiError", description: Invalid pagination }
+        "400": { $ref: "#/components/responses/ApiError", description: "Codes: invalid_pagination, invalid_status" }
         "403": { $ref: "#/components/responses/ApiError", description: iam.assignments.manage is required }
+  /api/v1/iam/access-requests/{id}/resolve:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: resolveIamAccessRequest
+      summary: Approve or dismiss a member access request. Records the decision only; grant the role with a separate assignment.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AccessRequestResolveInput" }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: The access request with its derived status and resolution.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AccessRequest" }
+        "400": { $ref: "#/components/responses/ApiError", description: "Codes: invalid_body, invalid_decision, invalid_reason (note over 500 characters)" }
+        "403": { $ref: "#/components/responses/ApiError", description: "forbidden: the caller is not eligible for this request's permission and scope; fixable_by lists the roles that are" }
+        "404": { $ref: "#/components/responses/ApiError", description: access_request_not_found when the id is unknown in this organization }
+        "409": { $ref: "#/components/responses/ApiError", description: access_request_resolved when the request already has a decision }
   /api/v1/iam/review/permissions/{permission}:
     parameters:
       - { name: permission, in: path, required: true, schema: { type: string, maxLength: 128 } }
@@ -7111,7 +7137,7 @@ components:
           description: >-
             Stable machine code. Clients branch on this value. The message field is English text for logs, not for display.
           enum: [
-            access_not_assigned, account_fields_required, account_invalid_account_ref, account_invalid_holder_subject,
+            access_not_assigned, access_request_not_found, access_request_resolved, account_fields_required, account_invalid_account_ref, account_invalid_holder_subject,
             account_not_found, account_rename_forbidden, account_unavailable, admin_assignment_forbidden, admin_role_forbidden,
             amount_limit_exceeded, asset_class_not_found, asset_code_taken, asset_count_already_open, asset_count_line_invalid,
             asset_count_not_found, asset_count_not_open, asset_custodian_not_found, asset_disposal_kind_required,
@@ -7141,7 +7167,7 @@ components:
             guarantee_invalid_status, guarantee_not_found, icon_not_square, insufficient_stock, internal_authentication_required,
             internal_error, invalid_access_state, invalid_action, invalid_amount, invalid_asset_kind, invalid_assignment,
             invalid_body, invalid_branding, invalid_business_day_cutoff, invalid_color, invalid_contact, invalid_cursor,
-            invalid_date, invalid_date_range, invalid_display_name, invalid_file, invalid_filter, invalid_has_movements,
+            invalid_date, invalid_date_range, invalid_decision, invalid_display_name, invalid_file, invalid_filter, invalid_has_movements,
             invalid_id, invalid_idempotency_key, invalid_image, invalid_invite, invalid_is_active, invalid_limits,
             invalid_module, invalid_module_request, invalid_name, invalid_optional_field, invalid_org, invalid_org_id,
             invalid_pagination, invalid_people_record, invalid_quantity, invalid_query, invalid_reason, invalid_reason_type,
@@ -8485,7 +8511,7 @@ components:
       properties:
         id: { type: string, format: uuid }
         actor_subject: { type: string }
-        action: { type: string, enum: [role.created, role.updated, role.deleted, amount_limit.updated, assignment.granted, assignment.updated, assignment.revoked, assignment.replaced, assignment.expired, subject.first_seen, module.enabled, module.disabled, org.provisioned, assignments.removed, subscription.changed, limits.overridden, module.requested, module.request_cancelled, module.request_resolved, staff.tenant.create, staff.owner.invite, staff.tenant.domain_retry, access.requested, member.suspended, member.removed, member.offboarding_handover, structure.settings.updated, structure.site.cutoff_updated] }
+        action: { type: string, enum: [role.created, role.updated, role.deleted, amount_limit.updated, assignment.granted, assignment.updated, assignment.revoked, assignment.replaced, assignment.expired, subject.first_seen, module.enabled, module.disabled, org.provisioned, assignments.removed, subscription.changed, limits.overridden, module.requested, module.request_cancelled, module.request_resolved, staff.tenant.create, staff.owner.invite, staff.tenant.domain_retry, access.requested, access.request_resolved, member.suspended, member.removed, member.offboarding_handover, structure.settings.updated, structure.site.cutoff_updated] }
         target_type: { type: string, enum: [role, assignment, subject, module, limits, subscription, org, invite, access_request, member, offboarding] }
         target_id: { type: string }
         before: { type: [object, "null"], description: State before the change; null when the change created the target. }
@@ -10717,8 +10743,16 @@ components:
         permission: { type: string }
         scope: { $ref: "#/components/schemas/RoleAssignmentScope" }
         note: { type: string }
-        status: { type: string }
+        status: { type: string, enum: [pending, approved, dismissed] }
         created_at: { type: string, format: date-time }
+        resolved_at: { type: [string, "null"], format: date-time }
+        resolved_by: { type: [string, "null"] }
+    AccessRequestResolveInput:
+      type: object
+      required: [decision]
+      properties:
+        decision: { type: string, enum: [approved, dismissed] }
+        note: { type: string, maxLength: 500 }
     AccessRequestPage:
       allOf:
         - { $ref: "#/components/schemas/PageBase" }

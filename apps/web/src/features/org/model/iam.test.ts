@@ -311,6 +311,10 @@ describe("audit actions", () => {
       auditActionLabelKey("staff.tenant.domain_retry"),
       "auditActionStaffTenantDomainRetry",
     );
+    assert.equal(
+      auditActionLabelKey("access.request_resolved"),
+      "auditActionAccessRequestResolved",
+    );
     assert.equal(auditActionLabelKey("future.action"), null);
   });
 });

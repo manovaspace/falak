@@ -21,6 +21,7 @@ const ADDED_AFTER_SPLIT = [
   "setConsumeDetails",
   "partialTransactionNotice",
   "auditActionStaffTenantDomainRetry",
+  "auditActionAccessRequestResolved",
 ];
 
 type Area = { fa: Record<string, string>; en: Record<string, string> };

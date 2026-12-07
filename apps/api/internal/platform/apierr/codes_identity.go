@@ -58,6 +58,9 @@ const (
 	RoleRequired                   Code = "role_required"
 	WorkspaceFull                  Code = "workspace_full"
 	AmountLimitExceeded            Code = "amount_limit_exceeded"
+	AccessRequestNotFound          Code = "access_request_not_found"
+	AccessRequestResolved          Code = "access_request_resolved"
+	InvalidDecision                Code = "invalid_decision"
 )
 
 // identityCodes holds codes owned by the identity module, including iam, org,
@@ -118,4 +121,7 @@ var identityCodes = []Code{
 	RoleRequired,
 	WorkspaceFull,
 	AmountLimitExceeded,
+	AccessRequestNotFound,
+	AccessRequestResolved,
+	InvalidDecision,
 }
