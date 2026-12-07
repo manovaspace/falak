@@ -301,9 +301,9 @@ export const KIT_LOOK_OVERRIDE = {
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
   "components/Dialog.tsx": {
-    count: 21,
+    count: 12,
     reason:
-      "pre-ADR-078 look classes on kit components (rounded-2xl, border, border-border, bg-card, …)",
+      "AlertDialogContent card look (rounded-2xl, border-border, bg-card, shadow-xl) and AlertDialogAction danger/warning tone classes (no destructive/warning variant on kit AlertDialogAction)",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
   "features/finance/expenses/ExpenseFile.tsx": {
