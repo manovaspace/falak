@@ -2,6 +2,20 @@ import { cn } from "@manovaspace/ui";
 import { itemLogoSrc } from "../lib/item-logos";
 import type { Item } from "../lib/store";
 
+export const itemAvatarBaseClass =
+  "grid place-items-center text-item-avatar font-extrabold tracking-wider";
+
+export const itemAvatarLogoClass = "size-[78%] object-contain";
+
+export const itemAvatarColorClass: Record<Item["color"], string> = {
+  sage: "bg-avatar-sage-soft text-avatar-sage",
+  gold: "bg-avatar-gold-soft text-avatar-gold",
+  sand: "bg-avatar-sand-soft text-avatar-sand",
+  blue: "bg-avatar-blue-soft text-avatar-blue",
+  rose: "bg-avatar-rose-soft text-avatar-rose",
+  clay: "bg-avatar-clay-soft text-avatar-clay",
+};
+
 export interface ItemAvatarProps {
   item: Item;
   size?: 40 | 48;
@@ -14,14 +28,15 @@ export function ItemAvatar({ item, size = 40, className }: ItemAvatarProps) {
   return (
     <span
       className={cn(
-        "item-avatar shrink-0",
+        itemAvatarBaseClass,
+        "shrink-0",
         size === 48 ? "size-12 rounded-xl" : "size-10 rounded-lg",
-        `item-avatar--${item.color}`,
+        itemAvatarColorClass[item.color],
         className,
       )}
     >
       {logo ? (
-        <img src={logo} alt="" className="item-avatar__logo" />
+        <img src={logo} alt="" className={itemAvatarLogoClass} />
       ) : (
         item.glyph
       )}

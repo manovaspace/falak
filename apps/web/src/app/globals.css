@@ -46,6 +46,19 @@
   --color-tone-gold-soft: var(--gold-soft);
   --color-tone-slate: var(--slate-ink);
   --color-tone-slate-soft: var(--slate-soft);
+  --color-avatar-sage: var(--avatar-green-ink);
+  --color-avatar-sage-soft: var(--avatar-green-soft);
+  --color-avatar-gold: var(--avatar-gold-ink);
+  --color-avatar-gold-soft: var(--gold-soft);
+  --color-avatar-sand: var(--avatar-sand-ink);
+  --color-avatar-sand-soft: var(--avatar-sand-soft);
+  --color-avatar-blue: var(--avatar-blue-ink);
+  --color-avatar-blue-soft: var(--avatar-blue-soft);
+  --color-avatar-rose: var(--avatar-rose-ink);
+  --color-avatar-rose-soft: var(--avatar-rose-soft);
+  --color-avatar-clay: var(--avatar-clay-ink);
+  --color-avatar-clay-soft: var(--avatar-clay-soft);
+  --text-item-avatar: 0.72rem;
   --size-tone-icon: 2.8rem;
   --radius-tone-icon: 0.85rem;
 }
@@ -696,43 +709,6 @@ html[dir="rtl"] .adjust-strip__arrow {
   margin-top: 0.2rem;
   color: var(--muted-foreground);
   font-size: 0.73rem;
-}
-
-.item-avatar {
-  display: grid;
-  place-items: center;
-  color: var(--avatar-green-ink);
-  background: var(--avatar-green-soft);
-  font-size: 0.72rem;
-  font-weight: 800;
-  letter-spacing: 0.05em;
-}
-
-.item-avatar__logo {
-  width: 78%;
-  height: 78%;
-  object-fit: contain;
-}
-
-.item-avatar--gold {
-  color: var(--avatar-gold-ink);
-  background: var(--gold-soft);
-}
-.item-avatar--sand {
-  color: var(--avatar-sand-ink);
-  background: var(--avatar-sand-soft);
-}
-.item-avatar--blue {
-  color: var(--avatar-blue-ink);
-  background: var(--avatar-blue-soft);
-}
-.item-avatar--rose {
-  color: var(--avatar-rose-ink);
-  background: var(--avatar-rose-soft);
-}
-.item-avatar--clay {
-  color: var(--avatar-clay-ink);
-  background: var(--avatar-clay-soft);
 }
 
 .balance-value {
