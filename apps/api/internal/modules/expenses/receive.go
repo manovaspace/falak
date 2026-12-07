@@ -19,6 +19,7 @@ import (
 	"github.com/manovaspace/falak/apps/api/internal/platform/quantity"
 	"github.com/manovaspace/falak/apps/api/internal/platform/refs"
 	"github.com/manovaspace/falak/apps/api/internal/platform/revisions"
+	"github.com/manovaspace/falak/apps/api/internal/sqlcgen"
 	"github.com/manovaspace/orbit-auth/tenancy"
 	messagebus "github.com/manovaspace/orbit-kit/messagebus"
 )
@@ -220,10 +221,10 @@ func insertReceiveAllocationsTx(ctx context.Context, tx *sql.Tx, orgID, expenseI
 				return err
 			}
 			requestID := refs.ReceiveRequestID(orgID, expenseID, lineID, index)
-			if _, err := tx.ExecContext(ctx, `INSERT INTO expenses.receive_allocations
-				(org_id, expense_id, line_id, allocation_index, item_id, location_id, quantity, request_id)
-				VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
-				orgID, expenseID, lineID, index, itemID, locationID, qty, requestID); err != nil {
+			if err := sqlcgen.New(tx).InsertReceiveAllocation(ctx, sqlcgen.InsertReceiveAllocationParams{
+				OrgID: orgID, ExpenseID: expenseID, LineID: lineID, AllocationIndex: int32(index),
+				ItemID: itemID, LocationID: locationID, Quantity: qty.String(), RequestID: requestID,
+			}); err != nil {
 				return fmt.Errorf("expenses: insert receive allocation: %w", err)
 			}
 			out.Allocations = append(out.Allocations, purchasePostedAllocation{
@@ -246,30 +247,18 @@ func insertReceiveAllocationsTx(ctx context.Context, tx *sql.Tx, orgID, expenseI
 // are marked unlinked and finance.purchase.voided tells inventory to release its
 // side. No stock moves.
 func unlinkReceiveAllocationsTx(ctx context.Context, tx *sql.Tx, orgID, expenseID uuid.UUID, actor string) error {
-	rows, err := tx.QueryContext(ctx, `SELECT DISTINCT line_id FROM expenses.receive_allocations
-		WHERE org_id=$1 AND expense_id=$2 AND unlinked_at IS NULL`, orgID, expenseID)
+	ids, err := sqlcgen.New(tx).ListUnlinkedReceiveLineIDs(ctx, sqlcgen.ListUnlinkedReceiveLineIDsParams{OrgID: orgID, ExpenseID: expenseID})
 	if err != nil {
 		return err
 	}
 	var lineIDs []string
-	for rows.Next() {
-		var id uuid.UUID
-		if err := rows.Scan(&id); err != nil {
-			_ = rows.Close()
-			return err
-		}
+	for _, id := range ids {
 		lineIDs = append(lineIDs, id.String())
 	}
-	if err := rows.Err(); err != nil {
-		_ = rows.Close()
-		return err
-	}
-	_ = rows.Close()
 	if len(lineIDs) == 0 {
 		return nil
 	}
-	if _, err := tx.ExecContext(ctx, `UPDATE expenses.receive_allocations SET unlinked_at=now(), updated_at=now()
-		WHERE org_id=$1 AND expense_id=$2 AND unlinked_at IS NULL`, orgID, expenseID); err != nil {
+	if err := sqlcgen.New(tx).UnlinkReceiveAllocations(ctx, sqlcgen.UnlinkReceiveAllocationsParams{OrgID: orgID, ExpenseID: expenseID}); err != nil {
 		return err
 	}
 	env, err := outbox.NewCrossModuleEnvelope(SubjectPurchaseVoided, expenseID, orgID, actor,
@@ -282,37 +271,24 @@ func unlinkReceiveAllocationsTx(ctx context.Context, tx *sql.Tx, orgID, expenseI
 
 // loadReceiveAllocations returns the receive allocations of one entry, grouped by
 // line id, for the read model.
-func loadReceiveAllocations(ctx context.Context, db interface {
-	QueryContext(context.Context, string, ...any) (*sql.Rows, error)
-}, orgID, expenseID uuid.UUID) (map[string][]ReceiveAllocation, error) {
-	rows, err := db.QueryContext(ctx, `SELECT line_id, allocation_index, location_id, quantity::text, status,
-		COALESCE(error_code,''), COALESCE(inventory_batch_id::text,''), received_quantity::text
-		FROM expenses.receive_allocations WHERE org_id=$1 AND expense_id=$2 AND unlinked_at IS NULL
-		ORDER BY line_id, allocation_index`, orgID, expenseID)
+func loadReceiveAllocations(ctx context.Context, db sqlcgen.DBTX, orgID, expenseID uuid.UUID) (map[string][]ReceiveAllocation, error) {
+	rows, err := sqlcgen.New(db).ListActiveReceiveAllocations(ctx, sqlcgen.ListActiveReceiveAllocationsParams{OrgID: orgID, ExpenseID: expenseID})
 	if err != nil {
 		return nil, err
 	}
-	defer func() { _ = rows.Close() }()
 	out := make(map[string][]ReceiveAllocation)
-	for rows.Next() {
-		var (
-			lineID, locationID, qtyText, status, errCode, batchID string
-			receivedText                                          sql.NullString
-			index                                                 int
-		)
-		if err := rows.Scan(&lineID, &index, &locationID, &qtyText, &status, &errCode, &batchID, &receivedText); err != nil {
-			return nil, err
-		}
-		qty, err := quantity.Parse(qtyText)
+	for _, row := range rows {
+		qty, err := quantity.Parse(row.Quantity)
 		if err != nil {
 			return nil, err
 		}
+		lineID := row.LineID.String()
 		alloc := ReceiveAllocation{
-			Index: index, LocationID: locationID, Quantity: qty.Float64(),
-			Status: status, ErrorCode: errCode, InventoryBatchID: batchID,
+			Index: int(row.AllocationIndex), LocationID: row.LocationID.String(), Quantity: qty.Float64(),
+			Status: row.Status, ErrorCode: row.ErrorCode, InventoryBatchID: row.InventoryBatchID,
 		}
-		if receivedText.Valid {
-			received, err := quantity.Parse(receivedText.String)
+		if row.ReceivedQuantity != "" {
+			received, err := quantity.Parse(row.ReceivedQuantity)
 			if err != nil {
 				return nil, err
 			}
@@ -321,7 +297,7 @@ func loadReceiveAllocations(ctx context.Context, db interface {
 		}
 		out[lineID] = append(out[lineID], alloc)
 	}
-	return out, rows.Err()
+	return out, nil
 }
 
 // ApplyReceiveOutcome consumes inventory.receive.recorded and
@@ -367,10 +343,9 @@ func (s *PostgresStore) ApplyReceiveOutcome(ctx context.Context, env messagebus.
 		if err != nil {
 			return fmt.Errorf("%w: batch_id", ErrReceiveMalformedEvent)
 		}
-		_, err = tx.ExecContext(ctx, `UPDATE expenses.receive_allocations
-			SET status='recorded', inventory_batch_id=$3, received_quantity=quantity, error_code=NULL, updated_at=now()
-			WHERE org_id=$1 AND request_id=$2 AND unlinked_at IS NULL AND status <> 'recorded'`,
-			org, requestID, batchID)
+		err = sqlcgen.New(tx).MarkReceiveAllocationRecorded(ctx, sqlcgen.MarkReceiveAllocationRecordedParams{
+			BatchID: batchID, OrgID: org, RequestID: requestID,
+		})
 		if err != nil {
 			return fmt.Errorf("expenses: record receive outcome: %w", err)
 		}
@@ -378,10 +353,9 @@ func (s *PostgresStore) ApplyReceiveOutcome(ctx context.Context, env messagebus.
 		if payload.ErrorCode == "" {
 			return fmt.Errorf("%w: error_code", ErrReceiveMalformedEvent)
 		}
-		_, err = tx.ExecContext(ctx, `UPDATE expenses.receive_allocations
-			SET status='failed', error_code=$3, updated_at=now()
-			WHERE org_id=$1 AND request_id=$2 AND unlinked_at IS NULL AND status <> 'recorded'`,
-			org, requestID, payload.ErrorCode)
+		err = sqlcgen.New(tx).MarkReceiveAllocationFailed(ctx, sqlcgen.MarkReceiveAllocationFailedParams{
+			ErrorCode: payload.ErrorCode, OrgID: org, RequestID: requestID,
+		})
 		if err != nil {
 			return fmt.Errorf("expenses: refuse receive outcome: %w", err)
 		}
@@ -407,9 +381,8 @@ func LogReceiveMalformed(logger *slog.Logger, env messagebus.Envelope, err error
 // linked or unlinked. The row keeps a foreign key to its expense line, so replacing
 // the lines would fail on it even after a void (finding 4); the caller refuses.
 func hasReceiveAllocationsTx(ctx context.Context, tx *sql.Tx, orgID, expenseID uuid.UUID) (bool, error) {
-	var n int
-	if err := tx.QueryRowContext(ctx, `SELECT count(*) FROM expenses.receive_allocations
-		WHERE org_id=$1 AND expense_id=$2`, orgID, expenseID).Scan(&n); err != nil {
+	n, err := sqlcgen.New(tx).CountReceiveAllocations(ctx, sqlcgen.CountReceiveAllocationsParams{OrgID: orgID, ExpenseID: expenseID})
+	if err != nil {
 		return false, err
 	}
 	return n > 0, nil
@@ -427,41 +400,29 @@ func (s *PostgresStore) CorrectReceiveAllocations(ctx context.Context, expenseID
 		return err
 	}
 	defer func() { _ = tx.Rollback() }()
-	var recordStatus, entryType string
-	if err := tx.QueryRowContext(ctx, `SELECT record_status, type FROM expenses.expenses WHERE org_id=$1 AND id=$2 FOR UPDATE`,
-		orgID, expenseID).Scan(&recordStatus, &entryType); err != nil {
+	q := sqlcgen.New(tx)
+	locked, err := q.LockExpenseStatusAndTypeForUpdate(ctx, sqlcgen.LockExpenseStatusAndTypeForUpdateParams{OrgID: orgID, ExpenseID: expenseID})
+	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return ErrExpenseNotFound
 		}
 		return err
 	}
+	recordStatus := locked.RecordStatus
 	if recordStatus != "posted" {
 		return ErrExpenseVoided
 	}
-	rows, err := tx.QueryContext(ctx, `SELECT allocation_index, status FROM expenses.receive_allocations
-		WHERE org_id=$1 AND expense_id=$2 AND line_id=$3 AND unlinked_at IS NULL ORDER BY allocation_index`, orgID, expenseID, lineID)
+	statuses, err := q.ListReceiveAllocationStatusesForLine(ctx, sqlcgen.ListReceiveAllocationStatusesForLineParams{OrgID: orgID, ExpenseID: expenseID, LineID: lineID})
 	if err != nil {
 		return err
 	}
 	var existing []string
-	for rows.Next() {
-		var index int
-		var status string
-		if err := rows.Scan(&index, &status); err != nil {
-			_ = rows.Close()
-			return err
-		}
-		if status != "failed" {
-			_ = rows.Close()
+	for _, st := range statuses {
+		if st.Status != "failed" {
 			return ErrReceiveNotCorrectable
 		}
-		existing = append(existing, status)
+		existing = append(existing, st.Status)
 	}
-	if err := rows.Err(); err != nil {
-		_ = rows.Close()
-		return err
-	}
-	_ = rows.Close()
 	if len(existing) == 0 {
 		return ErrReceiveNotCorrectable
 	}
@@ -478,14 +439,14 @@ func (s *PostgresStore) CorrectReceiveAllocations(ctx context.Context, expenseID
 		if err != nil {
 			return apierr.New(fiber.StatusBadRequest, apierr.InvalidRequest, "receive allocation quantity must be a positive amount")
 		}
-		res, err := tx.ExecContext(ctx, `UPDATE expenses.receive_allocations
-			SET item_id=$5, location_id=$6, quantity=$7, status='pending', error_code=NULL, updated_at=now()
-			WHERE org_id=$1 AND expense_id=$2 AND line_id=$3 AND allocation_index=$4 AND unlinked_at IS NULL AND status='failed'`,
-			orgID, expenseID, lineID, i, itemID, locationID, qty)
+		n, err := q.CorrectReceiveAllocation(ctx, sqlcgen.CorrectReceiveAllocationParams{
+			ItemID: itemID, LocationID: locationID, Quantity: qty.String(),
+			OrgID: orgID, ExpenseID: expenseID, LineID: lineID, AllocationIndex: int32(i),
+		})
 		if err != nil {
 			return fmt.Errorf("expenses: correct receive allocation: %w", err)
 		}
-		if n, err := res.RowsAffected(); err != nil || n != 1 {
+		if n != 1 {
 			return ErrReceiveNotCorrectable
 		}
 		payload.Allocations = append(payload.Allocations, purchasePostedAllocation{

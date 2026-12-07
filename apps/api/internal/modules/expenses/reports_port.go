@@ -3,8 +3,6 @@ package expenses
 import (
 	"context"
 	"database/sql"
-	"fmt"
-	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -85,116 +83,44 @@ type ReportValuationUnit struct {
 // resolved display names for the active organization.
 func (s *PostgresStore) ListReportEntries(ctx context.Context, filter ReportEntryFilter) ([]ReportEntry, error) {
 	orgID := tenancy.MustOrg(ctx)
-	args := []any{orgID}
-	conds := []string{
-		"r.org_id = $1",
-		"r.record_status = 'posted'",
-		"r.type IN ('in', 'out', 'transfer', 'reversal')",
-	}
+	params := sqlcgen.ListReportEntriesParams{OrgID: orgID}
 	if filter.From != nil {
-		args = append(args, filter.From.UTC())
-		conds = append(conds, fmt.Sprintf("r.purchase_at >= $%d", len(args)))
+		params.FromAt = sql.NullTime{Time: filter.From.UTC(), Valid: true}
 	}
 	if filter.To != nil {
-		args = append(args, filter.To.UTC())
-		conds = append(conds, fmt.Sprintf("r.purchase_at < $%d", len(args)))
+		params.ToAt = sql.NullTime{Time: filter.To.UTC(), Valid: true}
 	}
-
-	query := `
-		SELECT
-			r.id,
-			r.type,
-			orig.type AS reverses_entry_type,
-			r.category_id,
-			COALESCE(c.slug, ''),
-			COALESCE(c.name_fa, ''),
-			COALESCE(c.name_en, ''),
-			COALESCE(c.standard_category_code, ''),
-			c.nature,
-			r.amount_minor_units::bigint,
-			r.purchase_at,
-			r.site_id,
-			pa.site_id AS from_account_site_id,
-			pta.site_id AS to_account_site_id,
-			r.person_party_id,
-			r.source_module,
-			r.extras,
-			r.uploader_subject
-		FROM expenses.expenses r
-		LEFT JOIN expenses.expense_categories c ON c.org_id = r.org_id AND c.id = r.category_id
-		LEFT JOIN expenses.accounts pa ON pa.org_id = r.org_id AND pa.id = r.account_id
-		LEFT JOIN expenses.accounts pta ON pta.org_id = r.org_id AND pta.id = r.to_money_account_id
-		LEFT JOIN expenses.expenses orig ON orig.org_id = r.org_id
-			AND r.type = 'reversal'
-			AND (r.extras->>'reversed_entry_id') ~ '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$'
-			AND orig.id = (r.extras->>'reversed_entry_id')::uuid
-		WHERE ` + strings.Join(conds, " AND ") + `
-		ORDER BY r.purchase_at ASC, r.id ASC`
-
-	rows, err := s.db.QueryContext(ctx, query, args...)
+	rows, err := sqlcgen.New(s.db).ListReportEntries(ctx, params)
 	if err != nil {
 		return nil, err
 	}
 	var entries []ReportEntry
-	for rows.Next() {
-		var (
-			rec        ReportEntry
-			revType    sql.NullString
-			catID      uuid.NullUUID
-			nature     sql.NullString
-			siteID     uuid.NullUUID
-			fromSiteID uuid.NullUUID
-			toSiteID   uuid.NullUUID
-			personID   uuid.NullUUID
-			srcMod     sql.NullString
-			extrasRaw  []byte
-		)
-		if scanErr := rows.Scan(
-			&rec.ID,
-			&rec.Type,
-			&revType,
-			&catID,
-			&rec.CategorySlug,
-			&rec.CategoryNameFA,
-			&rec.CategoryNameEN,
-			&rec.StandardCode,
-			&nature,
-			&rec.AmountMinorUnits,
-			&rec.OccurredAt,
-			&siteID,
-			&fromSiteID,
-			&toSiteID,
-			&personID,
-			&srcMod,
-			&extrasRaw,
-			&rec.RecordedBySubject,
-		); scanErr != nil {
-			_ = rows.Close()
-			return nil, scanErr
+	for _, row := range rows {
+		rec := ReportEntry{
+			ID:                row.ID,
+			Type:              row.Type,
+			CategorySlug:      row.Slug,
+			CategoryNameFA:    row.NameFa,
+			CategoryNameEN:    row.NameEn,
+			StandardCode:      row.StandardCategoryCode,
+			AmountMinorUnits:  row.AmountMinorUnits,
+			OccurredAt:        row.PurchaseAt.Time.UTC(),
+			RecordedBySubject: row.UploaderSubject,
 		}
-		rec.OccurredAt = rec.OccurredAt.UTC()
-		rec.ReversesEntryType = nullStrPtr(revType)
-		rec.CategoryID = nullUUIDPtr(catID)
-		rec.Nature = nullStrPtr(nature)
-		rec.SiteID = nullUUIDPtr(siteID)
-		rec.FromAccountSiteID = nullUUIDPtr(fromSiteID)
-		rec.ToAccountSiteID = nullUUIDPtr(toSiteID)
-		rec.PersonPartyID = nullUUIDPtr(personID)
-		rec.SourceModule = nullStrPtr(srcMod)
-		decodedExtras, decErr := decodeExpenseExtras(extrasRaw)
+		rec.ReversesEntryType = nullStrPtr(row.ReversesEntryType)
+		rec.CategoryID = nullUUIDPtr(row.CategoryID)
+		rec.Nature = nullStrPtr(row.Nature)
+		rec.SiteID = nullUUIDPtr(row.SiteID)
+		rec.FromAccountSiteID = nullUUIDPtr(row.FromAccountSiteID)
+		rec.ToAccountSiteID = nullUUIDPtr(row.ToAccountSiteID)
+		rec.PersonPartyID = nullUUIDPtr(row.PersonPartyID)
+		rec.SourceModule = nullStrPtr(row.SourceModule)
+		decodedExtras, decErr := decodeExpenseExtras(row.Extras)
 		if decErr != nil {
-			_ = rows.Close()
 			return nil, decErr
 		}
 		rec.Extras = decodedExtras
 		entries = append(entries, rec)
-	}
-	if err := rows.Err(); err != nil {
-		_ = rows.Close()
-		return nil, err
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
 	}
 	if len(entries) == 0 {
 		return []ReportEntry{}, nil
@@ -260,32 +186,17 @@ func (s *PostgresStore) ListReportEntries(ctx context.Context, filter ReportEntr
 
 func loadReportEntryAllocations(ctx context.Context, db sqlcgen.DBTX, orgID uuid.UUID, entryIDs []uuid.UUID) (map[uuid.UUID][]ReportEntryAllocation, error) {
 	out := make(map[uuid.UUID][]ReportEntryAllocation)
-	rows, err := db.QueryContext(ctx, `
-		SELECT entry_id, site_id, basis_points
-		FROM expenses.entry_allocations
-		WHERE org_id = $1 AND line_id IS NULL AND entry_id = ANY($2::uuid[])
-		ORDER BY entry_id ASC, site_id ASC`,
-		orgID, entryIDs,
-	)
+	rows, err := sqlcgen.New(db).ListReportEntryAllocations(ctx, sqlcgen.ListReportEntryAllocationsParams{OrgID: orgID, EntryIdsCsv: uuidListCSV(entryIDs)})
 	if err != nil {
 		return nil, err
 	}
-	defer func() { _ = rows.Close() }()
-	for rows.Next() {
-		var (
-			entryID uuid.UUID
-			siteID  uuid.UUID
-			bps     int
-		)
-		if err := rows.Scan(&entryID, &siteID, &bps); err != nil {
-			return nil, err
-		}
-		out[entryID] = append(out[entryID], ReportEntryAllocation{
-			SiteID:      siteID,
-			BasisPoints: bps,
+	for _, row := range rows {
+		out[row.EntryID] = append(out[row.EntryID], ReportEntryAllocation{
+			SiteID:      row.SiteID,
+			BasisPoints: int(row.BasisPoints),
 		})
 	}
-	return out, rows.Err()
+	return out, nil
 }
 
 // ListMoneyAccountBalances derives each money account's balance up to at (or
@@ -319,35 +230,14 @@ func (s *PostgresStore) ListMoneyAccountBalances(ctx context.Context, at *time.T
 	var recAtCutoff map[uuid.UUID]recSnapshot
 	if at != nil {
 		recAtCutoff = make(map[uuid.UUID]recSnapshot, len(accountIDs))
-		recRows, recErr := s.db.QueryContext(ctx, `
-			SELECT DISTINCT ON (money_account_id)
-				money_account_id, reconciled_at, difference_minor
-			FROM expenses.reconciliations
-			WHERE org_id = $1 AND money_account_id = ANY($2::uuid[]) AND reconciled_at <= $3
-			ORDER BY money_account_id, reconciled_at DESC, created_at DESC, id DESC`,
-			orgID, accountIDs, at.UTC(),
-		)
+		recRows, recErr := sqlcgen.New(s.db).ListReconciliationSnapshotsAtCutoff(ctx, sqlcgen.ListReconciliationSnapshotsAtCutoffParams{
+			OrgID: orgID, AccountIdsCsv: uuidListCSV(accountIDs), Cutoff: at.UTC(),
+		})
 		if recErr != nil {
 			return nil, recErr
 		}
-		for recRows.Next() {
-			var (
-				accID uuid.UUID
-				recT  time.Time
-				diff  int64
-			)
-			if scanErr := recRows.Scan(&accID, &recT, &diff); scanErr != nil {
-				_ = recRows.Close()
-				return nil, scanErr
-			}
-			recAtCutoff[accID] = recSnapshot{at: recT.UTC(), diff: diff}
-		}
-		if err := recRows.Err(); err != nil {
-			_ = recRows.Close()
-			return nil, err
-		}
-		if err := recRows.Close(); err != nil {
-			return nil, err
+		for _, snap := range recRows {
+			recAtCutoff[snap.MoneyAccountID] = recSnapshot{at: snap.ReconciledAt.UTC(), diff: snap.DifferenceMinor}
 		}
 	}
 
@@ -403,28 +293,8 @@ func (s *PostgresStore) ListMoneyAccountBalances(ctx context.Context, at *time.T
 // with their display names and decimal scales.
 func (s *PostgresStore) ListReportValuationUnits(ctx context.Context) ([]ReportValuationUnit, error) {
 	orgID := tenancy.MustOrg(ctx)
-	rows, err := s.db.QueryContext(ctx, `
-		SELECT unit_code
-		FROM expenses.org_valuation_units
-		WHERE org_id = $1
-		ORDER BY position ASC, unit_code ASC`, orgID)
+	codes, err := sqlcgen.New(s.db).ListOrgValuationUnitCodes(ctx, orgID)
 	if err != nil {
-		return nil, err
-	}
-	var codes []string
-	for rows.Next() {
-		var code string
-		if scanErr := rows.Scan(&code); scanErr != nil {
-			_ = rows.Close()
-			return nil, scanErr
-		}
-		codes = append(codes, code)
-	}
-	if err := rows.Err(); err != nil {
-		_ = rows.Close()
-		return nil, err
-	}
-	if err := rows.Close(); err != nil {
 		return nil, err
 	}
 	if len(codes) == 0 {

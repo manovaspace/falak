@@ -122,39 +122,27 @@ func (s *PostgresStore) DescribeMany(ctx context.Context, targetRefs []refs.Ref)
 	}
 	byID := make(map[uuid.UUID]rowRecord, len(ids))
 	if len(ids) > 0 {
-		rows, err := tx.QueryContext(ctx, `
-			SELECT r.id, r.type, r.title, r.amount_minor_units::text, r.currency_code, r.record_status,
-				r.site_id, pa.site_id, pta.site_id, r.uploader_subject, r.source_module, r.extras,
-				c.name_fa, c.name_en
-			FROM expenses.expenses r
-			LEFT JOIN expenses.expense_categories c ON c.org_id=r.org_id AND c.id=r.category_id
-			LEFT JOIN expenses.accounts pa ON pa.org_id=r.org_id AND pa.id=r.account_id
-			LEFT JOIN expenses.accounts pta ON pta.org_id=r.org_id AND pta.id=r.to_money_account_id
-			WHERE r.org_id=$1 AND r.id = ANY($2::uuid[]) AND r.record_status IN ('posted','void')`,
-			org, ids)
+		rows, err := sqlcgen.New(tx).ListExpensesForDescriber(ctx, sqlcgen.ListExpensesForDescriberParams{OrgID: org, IdsCsv: uuidListCSV(ids)})
 		if err != nil {
 			return nil, err
 		}
-		for rows.Next() {
-			var (
-				id  uuid.UUID
-				rec rowRecord
-			)
-			if err := rows.Scan(
-				&id, &rec.entryType, &rec.title, &rec.amountMinor, &rec.currency, &rec.recordStatus,
-				&rec.siteID, &rec.fromAccSiteID, &rec.toAccSiteID, &rec.uploaderSubject, &rec.sourceModule, &rec.extrasRaw,
-				&rec.catFA, &rec.catEN,
-			); err != nil {
-				_ = rows.Close()
-				return nil, err
+		for _, row := range rows {
+			byID[row.ID] = rowRecord{
+				entryType:       row.Type,
+				title:           row.Title,
+				amountMinor:     sql.NullString{String: row.AmountMinorUnits, Valid: true},
+				currency:        row.CurrencyCode,
+				recordStatus:    row.RecordStatus,
+				siteID:          row.SiteID,
+				fromAccSiteID:   row.FromAccountSiteID,
+				toAccSiteID:     row.ToAccountSiteID,
+				uploaderSubject: row.UploaderSubject,
+				sourceModule:    row.SourceModule,
+				extrasRaw:       row.Extras,
+				catFA:           row.NameFa,
+				catEN:           row.NameEn,
 			}
-			byID[id] = rec
 		}
-		if err := rows.Err(); err != nil {
-			_ = rows.Close()
-			return nil, err
-		}
-		_ = rows.Close()
 	}
 
 	type payRecord struct {
@@ -166,29 +154,20 @@ func (s *PostgresStore) DescribeMany(ctx context.Context, targetRefs []refs.Ref)
 	}
 	payByID := make(map[uuid.UUID]payRecord, len(payIDs))
 	if len(payIDs) > 0 {
-		rows, err := tx.QueryContext(ctx, `
-			SELECT id, direction, amount_minor_units::text, site_id, (voided_at IS NOT NULL), reference, note
-			FROM expenses.payments
-			WHERE org_id=$1 AND id = ANY($2::uuid[])`, org, payIDs)
+		rows, err := sqlcgen.New(tx).ListPaymentsForDescriber(ctx, sqlcgen.ListPaymentsForDescriberParams{OrgID: org, IdsCsv: uuidListCSV(payIDs)})
 		if err != nil {
 			return nil, err
 		}
-		for rows.Next() {
-			var (
-				id  uuid.UUID
-				rec payRecord
-			)
-			if err := rows.Scan(&id, &rec.direction, &rec.amountMinor, &rec.siteID, &rec.voided, &rec.ref, &rec.note); err != nil {
-				_ = rows.Close()
-				return nil, err
+		for _, row := range rows {
+			payByID[row.ID] = payRecord{
+				direction:   row.Direction,
+				amountMinor: row.AmountMinorUnits,
+				siteID:      row.SiteID,
+				voided:      row.Voided,
+				ref:         row.Reference,
+				note:        row.Note,
 			}
-			payByID[id] = rec
 		}
-		if err := rows.Err(); err != nil {
-			_ = rows.Close()
-			return nil, err
-		}
-		_ = rows.Close()
 	}
 
 	type recRecord struct {
@@ -200,30 +179,19 @@ func (s *PostgresStore) DescribeMany(ctx context.Context, targetRefs []refs.Ref)
 	}
 	recByID := make(map[uuid.UUID]recRecord, len(recIDs))
 	if len(recIDs) > 0 {
-		rows, err := tx.QueryContext(ctx, `
-			SELECT r.id, r.money_account_id, ma.label, ma.currency, ma.site_id, r.difference_minor
-			FROM expenses.reconciliations r
-			JOIN expenses.accounts ma ON ma.org_id=r.org_id AND ma.id=r.money_account_id
-			WHERE r.org_id=$1 AND r.id = ANY($2::uuid[])`, org, recIDs)
+		rows, err := sqlcgen.New(tx).ListReconciliationsForDescriber(ctx, sqlcgen.ListReconciliationsForDescriberParams{OrgID: org, IdsCsv: uuidListCSV(recIDs)})
 		if err != nil {
 			return nil, err
 		}
-		for rows.Next() {
-			var (
-				id  uuid.UUID
-				rec recRecord
-			)
-			if err := rows.Scan(&id, &rec.accountID, &rec.label, &rec.currency, &rec.siteID, &rec.diffMinor); err != nil {
-				_ = rows.Close()
-				return nil, err
+		for _, row := range rows {
+			recByID[row.ID] = recRecord{
+				accountID: row.MoneyAccountID,
+				label:     row.Label,
+				currency:  row.Currency,
+				siteID:    row.SiteID,
+				diffMinor: row.DifferenceMinor,
 			}
-			recByID[id] = rec
 		}
-		if err := rows.Err(); err != nil {
-			_ = rows.Close()
-			return nil, err
-		}
-		_ = rows.Close()
 	}
 
 	type chqRecord struct {
@@ -235,30 +203,19 @@ func (s *PostgresStore) DescribeMany(ctx context.Context, targetRefs []refs.Ref)
 	}
 	chqByID := make(map[uuid.UUID]chqRecord, len(chqIDs))
 	if len(chqIDs) > 0 {
-		rows, err := tx.QueryContext(ctx, `
-			SELECT ch.id, ch.serial, ch.status, ch.currency, ch.amount_minor_units, ma.site_id
-			FROM expenses.cheques ch
-			LEFT JOIN expenses.accounts ma ON ma.org_id=ch.org_id AND ma.id=ch.money_account_id
-			WHERE ch.org_id=$1 AND ch.id = ANY($2::uuid[])`, org, chqIDs)
+		rows, err := sqlcgen.New(tx).ListChequesForDescriber(ctx, sqlcgen.ListChequesForDescriberParams{OrgID: org, IdsCsv: uuidListCSV(chqIDs)})
 		if err != nil {
 			return nil, err
 		}
-		for rows.Next() {
-			var (
-				id  uuid.UUID
-				rec chqRecord
-			)
-			if err := rows.Scan(&id, &rec.serial, &rec.status, &rec.currency, &rec.amountMinor, &rec.siteID); err != nil {
-				_ = rows.Close()
-				return nil, err
+		for _, row := range rows {
+			chqByID[row.ID] = chqRecord{
+				serial:      row.Serial,
+				status:      row.Status,
+				currency:    row.Currency,
+				amountMinor: row.AmountMinorUnits,
+				siteID:      row.SiteID,
 			}
-			chqByID[id] = rec
 		}
-		if err := rows.Err(); err != nil {
-			_ = rows.Close()
-			return nil, err
-		}
-		_ = rows.Close()
 	}
 
 	type lineRecord struct {
