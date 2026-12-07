@@ -150,8 +150,14 @@
 
 /* Text-only list rows (members, roles, audit, invites) have no avatar to give
    them height; the kit row sets a 3.5rem minimum and no block padding, so the
-   text would touch the dividers. Rows with a leading element size themselves. */
-.ui-row:not([data-has-leading]) {
+   text would touch the dividers. Rows with a leading element size themselves.
+   Pressable text-only rows put the padding on the action instead, so the
+   action fills the 3.5rem row and stays at least 44px tall (#1089). */
+.ui-row:not([data-has-leading]):not([data-interactive]) {
+  padding-block: 0.75rem;
+}
+
+.ui-row[data-interactive]:not([data-has-leading]) > .ui-row__action {
   padding-block: 0.75rem;
 }
 
