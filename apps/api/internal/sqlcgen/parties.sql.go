@@ -727,6 +727,90 @@ func (q *Queries) ListPartyRolesByPartyIDs(ctx context.Context, arg ListPartyRol
 	return items, nil
 }
 
+const lookupPartyNames = `-- name: LookupPartyNames :many
+WITH tehran AS (
+    SELECT (now() AT TIME ZONE 'Asia/Tehran')::date AS today
+)
+SELECT p.id, p.display_name, p.kind, p.is_active
+FROM parties.parties p
+CROSS JOIN tehran
+WHERE p.org_id = $1::uuid
+  AND p.is_active = TRUE
+  AND ($2::text IS NULL OR p.kind = $2::text)
+  AND ($3::text IS NULL OR EXISTS (
+      SELECT 1
+      FROM parties.party_roles r
+      WHERE r.org_id = p.org_id
+        AND r.party_id = p.id
+        AND r.role = $3::text
+        AND (r.since IS NULL OR r.since <= tehran.today)
+        AND (r.until IS NULL OR r.until >= tehran.today)
+  ))
+  AND ($4::uuid IS NULL OR EXISTS (
+      SELECT 1
+      FROM parties.engagements e
+      WHERE e.org_id = p.org_id
+        AND e.party_id = p.id
+        AND e.site_id = $4::uuid
+        AND e.is_active = TRUE
+  ))
+  AND ($5::text IS NULL
+       OR search_norm(p.display_name) LIKE '%' || search_norm($5::text) || '%')
+ORDER BY p.display_name ASC, p.id ASC
+LIMIT $6::int
+`
+
+type LookupPartyNamesParams struct {
+	OrgID     uuid.UUID
+	PartyKind sql.NullString
+	PartyRole sql.NullString
+	SiteID    uuid.NullUUID
+	Search    sql.NullString
+	RowLimit  int32
+}
+
+type LookupPartyNamesRow struct {
+	ID          uuid.UUID
+	DisplayName string
+	Kind        string
+	IsActive    bool
+}
+
+func (q *Queries) LookupPartyNames(ctx context.Context, arg LookupPartyNamesParams) ([]LookupPartyNamesRow, error) {
+	rows, err := q.db.QueryContext(ctx, lookupPartyNames,
+		arg.OrgID,
+		arg.PartyKind,
+		arg.PartyRole,
+		arg.SiteID,
+		arg.Search,
+		arg.RowLimit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []LookupPartyNamesRow
+	for rows.Next() {
+		var i LookupPartyNamesRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.DisplayName,
+			&i.Kind,
+			&i.IsActive,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const setPartyUserSubject = `-- name: SetPartyUserSubject :one
 UPDATE parties.parties
 SET user_subject = $3, updated_at = now()

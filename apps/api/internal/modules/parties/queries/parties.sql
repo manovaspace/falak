@@ -194,3 +194,35 @@ WHERE org_id = $1
   AND role <> 'staff'
   AND (since IS NULL OR since <= tehran.today)
   AND (until IS NULL OR until >= tehran.today);
+
+-- name: LookupPartyNames :many
+WITH tehran AS (
+    SELECT (now() AT TIME ZONE 'Asia/Tehran')::date AS today
+)
+SELECT p.id, p.display_name, p.kind, p.is_active
+FROM parties.parties p
+CROSS JOIN tehran
+WHERE p.org_id = sqlc.arg(org_id)::uuid
+  AND p.is_active = TRUE
+  AND (sqlc.narg(party_kind)::text IS NULL OR p.kind = sqlc.narg(party_kind)::text)
+  AND (sqlc.narg(party_role)::text IS NULL OR EXISTS (
+      SELECT 1
+      FROM parties.party_roles r
+      WHERE r.org_id = p.org_id
+        AND r.party_id = p.id
+        AND r.role = sqlc.narg(party_role)::text
+        AND (r.since IS NULL OR r.since <= tehran.today)
+        AND (r.until IS NULL OR r.until >= tehran.today)
+  ))
+  AND (sqlc.narg(site_id)::uuid IS NULL OR EXISTS (
+      SELECT 1
+      FROM parties.engagements e
+      WHERE e.org_id = p.org_id
+        AND e.party_id = p.id
+        AND e.site_id = sqlc.narg(site_id)::uuid
+        AND e.is_active = TRUE
+  ))
+  AND (sqlc.narg(search)::text IS NULL
+       OR search_norm(p.display_name) LIKE '%' || search_norm(sqlc.narg(search)::text) || '%')
+ORDER BY p.display_name ASC, p.id ASC
+LIMIT sqlc.arg(row_limit)::int;

@@ -15,6 +15,18 @@ var permissionSpecs = []identity.PermissionSpec{
 		DescriptionEN: "Read the organization's party directory",
 		Risk:          identity.RiskLow,
 		Scopes:        []identity.ScopeType{identity.ScopeOrg, identity.ScopeSite},
+		// Reading the directory includes the names-only view, so a holder can grant roles that carry it.
+		Implies: []authorization.Permission{identity.PermPartiesNamesRead},
+	},
+	{
+		Key:           identity.PermPartiesNamesRead,
+		Module:        "parties",
+		TitleFA:       "مشاهده نام طرف‌حساب‌ها",
+		TitleEN:       "See party names",
+		DescriptionFA: "جست‌وجوی طرف‌حساب‌ها بر اساس نام، نوع و نقش، بدون اطلاعات تماس و پرداخت",
+		DescriptionEN: "Find parties by name, type and role, without contact or payment details",
+		Risk:          identity.RiskLow,
+		Scopes:        []identity.ScopeType{identity.ScopeOrg, identity.ScopeSite},
 	},
 	{
 		Key:           identity.PermPartiesWrite,

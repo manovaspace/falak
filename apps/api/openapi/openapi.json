@@ -12480,6 +12480,56 @@
         ],
         "type": "string"
       },
+      "PartyLookupItem": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "roles": {
+            "items": {
+              "$ref": "#/components/schemas/PartyRole"
+            },
+            "type": "array"
+          },
+          "status": {
+            "enum": [
+              "active",
+              "inactive"
+            ],
+            "type": "string"
+          },
+          "type": {
+            "$ref": "#/components/schemas/PartyKind"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "type",
+          "roles",
+          "status"
+        ],
+        "type": "object"
+      },
+      "PartyLookupPage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PartyLookupItem"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
       "PartyPage": {
         "allOf": [
           {
@@ -28015,6 +28065,83 @@
           }
         },
         "summary": "Export matching parties as UTF-8 CSV with sensitive fields masked unless parties.sensitive.read"
+      }
+    },
+    "/api/v1/parties/lookup": {
+      "get": {
+        "operationId": "lookupParties",
+        "parameters": [
+          {
+            "description": "Case-insensitive substring of the display name. Persian and Arabic letter variants (ي/ی, ك/ک) match alike.",
+            "in": "query",
+            "name": "q",
+            "schema": {
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "type",
+            "schema": {
+              "$ref": "#/components/schemas/PartyKind"
+            }
+          },
+          {
+            "description": "Parties holding this role on the current date.",
+            "in": "query",
+            "name": "role",
+            "schema": {
+              "$ref": "#/components/schemas/PartyRole"
+            }
+          },
+          {
+            "description": "Only parties with an active engagement at this site.",
+            "in": "query",
+            "name": "site_id",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Maximum rows; defaults to 20 and is capped at 50.",
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "default": 20,
+              "maximum": 50,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartyLookupPage"
+                }
+              }
+            },
+            "description": "Matching active parties, ordered by name. Contact, identifier, payment and engagement fields are never returned."
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Invalid type",
+            "role": null,
+            "site_id or limit": null
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Insufficient permission"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Find active parties by name, type and role, names only (requires parties.names.read or parties.read)"
       }
     },
     "/api/v1/parties/{id}": {

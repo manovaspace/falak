@@ -315,6 +315,7 @@ type Store interface {
 	GetRevision(ctx context.Context, partyID uuid.UUID, revision int) (Revision, error)
 
 	ExportParties(ctx context.Context, filter ListPartiesFilter) ([]Party, error)
+	LookupPartyNames(ctx context.Context, filter PartyLookupFilter) ([]PartyLookupRecord, error)
 
 	// Invitation and member linking ports (used by identity).
 	ValidateInviteParty(ctx context.Context, partyID uuid.UUID) error

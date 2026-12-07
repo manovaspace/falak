@@ -2878,6 +2878,18 @@ export type PartyPage = PageBase & {
     items: Array<Party>;
 };
 
+export type PartyLookupItem = {
+    id: string;
+    name: string;
+    type: PartyKind;
+    roles: Array<PartyRole>;
+    status: 'active' | 'inactive';
+};
+
+export type PartyLookupPage = {
+    items: Array<PartyLookupItem>;
+};
+
 export type CreatePartyInput = {
     kind: PartyKind;
     display_name: string;
@@ -14900,6 +14912,57 @@ export type ExportPartiesCsvResponses = {
 };
 
 export type ExportPartiesCsvResponse = ExportPartiesCsvResponses[keyof ExportPartiesCsvResponses];
+
+export type LookupPartiesData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Case-insensitive substring of the display name. Persian and Arabic letter variants (ي/ی, ك/ک) match alike.
+         */
+        q?: string;
+        type?: PartyKind;
+        /**
+         * Parties holding this role on the current date.
+         */
+        role?: PartyRole;
+        /**
+         * Only parties with an active engagement at this site.
+         */
+        site_id?: string;
+        /**
+         * Maximum rows; defaults to 20 and is capped at 50.
+         */
+        limit?: number;
+    };
+    url: '/api/v1/parties/lookup';
+};
+
+export type LookupPartiesErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type LookupPartiesError = LookupPartiesErrors[keyof LookupPartiesErrors];
+
+export type LookupPartiesResponses = {
+    /**
+     * Matching active parties, ordered by name. Contact, identifier, payment and engagement fields are never returned.
+     */
+    200: PartyLookupPage;
+};
+
+export type LookupPartiesResponse = LookupPartiesResponses[keyof LookupPartiesResponses];
 
 export type GetPartyData = {
     body?: never;
