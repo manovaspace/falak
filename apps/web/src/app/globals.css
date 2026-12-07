@@ -933,35 +933,6 @@ html[dir="rtl"] .adjust-strip__arrow {
   margin-top: 1.25rem;
 }
 
-.swatch-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-  padding-top: 0.2rem;
-}
-
-.swatch {
-  width: 2.6rem;
-  height: 2.6rem;
-  border-radius: 0.8rem;
-  font-size: 0.64rem;
-  opacity: 0.5;
-  transition:
-    opacity 160ms ease,
-    box-shadow 160ms ease;
-}
-
-.swatch:hover {
-  opacity: 0.85;
-}
-
-.swatch[aria-pressed="true"] {
-  opacity: 1;
-  box-shadow:
-    0 0 0 2px var(--card),
-    0 0 0 4px var(--primary);
-}
-
 .check-row {
   display: flex;
   align-items: center;
