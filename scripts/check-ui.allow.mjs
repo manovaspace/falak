@@ -694,9 +694,9 @@ export const KIT_LOOK_OVERRIDE = {
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
   "lib/list/list-results.tsx": {
-    count: 9,
+    count: 1,
     reason:
-      "pre-ADR-078 look classes on kit components (size-5, text-muted-foreground, min-h-11, size-11, …)",
+      "pre-ADR-078 look class on kit Button (min-h-11 for 44px touch target with sm padding)",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
 };
