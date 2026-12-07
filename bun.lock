@@ -21,6 +21,7 @@
       "version": "0.15.0",
       "dependencies": {
         "@falak/core": "workspace:*",
+        "@falak/web-shared": "workspace:*",
         "@manovaspace/tokens": "^2.0.0",
         "@manovaspace/ui": "^1.20.0",
         "@manovaspace/versioning": "workspace:*",
@@ -76,10 +77,11 @@
     },
     "apps/web": {
       "name": "@falak/web",
-      "version": "0.46.0",
+      "version": "0.47.0",
       "dependencies": {
         "@falak/core": "workspace:*",
         "@falak/people": "workspace:*",
+        "@falak/web-shared": "workspace:*",
         "@hookform/resolvers": "^7.0.1",
         "@manovaspace/tokens": "^2.0.0",
         "@manovaspace/ui": "^1.20.0",
@@ -139,6 +141,23 @@
         "@manovaspace/ui": "^1.2.0",
         "react": "^19.0.0",
         "react-dom": "^19.0.0",
+      },
+    },
+    "packages/web-shared": {
+      "name": "@falak/web-shared",
+      "version": "0.0.0",
+      "dependencies": {
+        "@manovaspace/tokens": "^2.0.0",
+      },
+      "devDependencies": {
+        "@manovaspace/tsconfig": "^0.1.2",
+        "@types/node": "^26.6.6",
+        "@types/react": "^19.3.0",
+        "react": "catalog:",
+        "typescript": "^6.0.3",
+      },
+      "peerDependencies": {
+        "react": "^19.0.0",
       },
     },
   },
@@ -293,6 +312,8 @@
     "@falak/storybook": ["@falak/storybook@workspace:apps/storybook"],
 
     "@falak/web": ["@falak/web@workspace:apps/web"],
+
+    "@falak/web-shared": ["@falak/web-shared@workspace:packages/web-shared"],
 
     "@floating-ui/core": ["@floating-ui/core@1.8.0", "", { "dependencies": { "@floating-ui/utils": "^0.2.12" } }, "sha512-0CIZ5itps/8x7BG8dEIhs53BvCUH2PCoogtakwRTut+Arm58sJooJ0AuZhLw2HJYIR5cMLNPBSS728sPho2khQ=="],
 

@@ -1,23 +1,15 @@
 "use client";
 
 import {
-  createContext,
-  type ReactNode,
-  useContext,
-  useEffect,
-  useMemo,
-  useState,
-} from "react";
+  type Locale,
+  I18nProvider as SharedI18nProvider,
+  toPersianNumerals,
+  useI18n as useSharedI18n,
+} from "@falak/web-shared/i18n";
+import type { ReactNode } from "react";
 
-export type Locale = "fa" | "en";
-
-export function toPersianNumerals(input: string | number): string {
-  const persianDigits = ["۰", "۱", "۲", "۳", "۴", "۵", "۶", "۷", "۸", "۹"];
-  return String(input).replace(
-    /[0-9]/g,
-    (char) => persianDigits[Number(char)] ?? char,
-  );
-}
+export type { Locale };
+export { toPersianNumerals };
 
 const messages = {
   fa: {
@@ -523,51 +515,14 @@ const messages = {
 
 export type MessageKey = keyof typeof messages.fa;
 
-type I18nContextValue = {
-  locale: Locale;
-  setLocale: (l: Locale) => void;
-  t: (key: MessageKey) => string;
-  localizeDigits: (val: string | number) => string;
-};
-
-const I18nContext = createContext<I18nContextValue | null>(null);
-
 export function I18nProvider({ children }: { children: ReactNode }) {
-  const [locale, setLocale] = useState<Locale>("fa");
-
-  useEffect(() => {
-    try {
-      const saved = localStorage.getItem("falak_console_locale") as Locale;
-      if (saved === "fa" || saved === "en") setLocale(saved);
-    } catch {}
-  }, []);
-
-  useEffect(() => {
-    try {
-      localStorage.setItem("falak_console_locale", locale);
-    } catch {}
-    if (typeof document !== "undefined") {
-      document.documentElement.lang = locale;
-      document.documentElement.dir = locale === "fa" ? "rtl" : "ltr";
-    }
-  }, [locale]);
-
-  const value = useMemo<I18nContextValue>(
-    () => ({
-      locale,
-      setLocale,
-      t: (key) => messages[locale][key] || messages.fa[key] || (key as string),
-      localizeDigits: (val) =>
-        locale === "fa" ? toPersianNumerals(val) : String(val),
-    }),
-    [locale],
+  return (
+    <SharedI18nProvider messages={messages} storageKey="falak_console_locale">
+      {children}
+    </SharedI18nProvider>
   );
-
-  return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>;
 }
 
 export function useI18n() {
-  const ctx = useContext(I18nContext);
-  if (!ctx) throw new Error("useI18n must be used inside I18nProvider");
-  return ctx;
+  return useSharedI18n<MessageKey>();
 }
