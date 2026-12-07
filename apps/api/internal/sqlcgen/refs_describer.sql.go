@@ -85,3 +85,228 @@ func (q *Queries) ListBillLinesForDescriber(ctx context.Context, arg ListBillLin
 	}
 	return items, nil
 }
+
+const listChequesForDescriber = `-- name: ListChequesForDescriber :many
+SELECT ch.id, ch.serial, ch.status, ch.currency, ch.amount_minor_units, ma.site_id
+FROM expenses.cheques ch
+LEFT JOIN expenses.accounts ma ON ma.org_id = ch.org_id AND ma.id = ch.money_account_id
+WHERE ch.org_id = $1 AND ch.id = ANY(string_to_array(NULLIF($2::text, ''), ',')::uuid[])
+`
+
+type ListChequesForDescriberParams struct {
+	OrgID  uuid.UUID
+	IdsCsv string
+}
+
+type ListChequesForDescriberRow struct {
+	ID               uuid.UUID
+	Serial           string
+	Status           string
+	Currency         string
+	AmountMinorUnits int64
+	SiteID           uuid.NullUUID
+}
+
+func (q *Queries) ListChequesForDescriber(ctx context.Context, arg ListChequesForDescriberParams) ([]ListChequesForDescriberRow, error) {
+	rows, err := q.db.QueryContext(ctx, listChequesForDescriber, arg.OrgID, arg.IdsCsv)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListChequesForDescriberRow
+	for rows.Next() {
+		var i ListChequesForDescriberRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Serial,
+			&i.Status,
+			&i.Currency,
+			&i.AmountMinorUnits,
+			&i.SiteID,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listExpensesForDescriber = `-- name: ListExpensesForDescriber :many
+SELECT r.id, r.type, r.title, r.amount_minor_units::text AS amount_minor_units, r.currency_code, r.record_status,
+  r.site_id, pa.site_id AS from_account_site_id, pta.site_id AS to_account_site_id, r.uploader_subject, r.source_module, r.extras,
+  c.name_fa, c.name_en
+FROM expenses.expenses r
+LEFT JOIN expenses.expense_categories c ON c.org_id = r.org_id AND c.id = r.category_id
+LEFT JOIN expenses.accounts pa ON pa.org_id = r.org_id AND pa.id = r.account_id
+LEFT JOIN expenses.accounts pta ON pta.org_id = r.org_id AND pta.id = r.to_money_account_id
+WHERE r.org_id = $1 AND r.id = ANY(string_to_array(NULLIF($2::text, ''), ',')::uuid[]) AND r.record_status IN ('posted', 'void')
+`
+
+type ListExpensesForDescriberParams struct {
+	OrgID  uuid.UUID
+	IdsCsv string
+}
+
+type ListExpensesForDescriberRow struct {
+	ID                uuid.UUID
+	Type              string
+	Title             sql.NullString
+	AmountMinorUnits  string
+	CurrencyCode      string
+	RecordStatus      string
+	SiteID            uuid.NullUUID
+	FromAccountSiteID uuid.NullUUID
+	ToAccountSiteID   uuid.NullUUID
+	UploaderSubject   string
+	SourceModule      sql.NullString
+	Extras            json.RawMessage
+	NameFa            sql.NullString
+	NameEn            sql.NullString
+}
+
+func (q *Queries) ListExpensesForDescriber(ctx context.Context, arg ListExpensesForDescriberParams) ([]ListExpensesForDescriberRow, error) {
+	rows, err := q.db.QueryContext(ctx, listExpensesForDescriber, arg.OrgID, arg.IdsCsv)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListExpensesForDescriberRow
+	for rows.Next() {
+		var i ListExpensesForDescriberRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Type,
+			&i.Title,
+			&i.AmountMinorUnits,
+			&i.CurrencyCode,
+			&i.RecordStatus,
+			&i.SiteID,
+			&i.FromAccountSiteID,
+			&i.ToAccountSiteID,
+			&i.UploaderSubject,
+			&i.SourceModule,
+			&i.Extras,
+			&i.NameFa,
+			&i.NameEn,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listPaymentsForDescriber = `-- name: ListPaymentsForDescriber :many
+SELECT id, direction, amount_minor_units::text AS amount_minor_units, site_id, (voided_at IS NOT NULL)::boolean AS voided, reference, note
+FROM expenses.payments
+WHERE org_id = $1 AND id = ANY(string_to_array(NULLIF($2::text, ''), ',')::uuid[])
+`
+
+type ListPaymentsForDescriberParams struct {
+	OrgID  uuid.UUID
+	IdsCsv string
+}
+
+type ListPaymentsForDescriberRow struct {
+	ID               uuid.UUID
+	Direction        string
+	AmountMinorUnits string
+	SiteID           uuid.NullUUID
+	Voided           bool
+	Reference        sql.NullString
+	Note             sql.NullString
+}
+
+func (q *Queries) ListPaymentsForDescriber(ctx context.Context, arg ListPaymentsForDescriberParams) ([]ListPaymentsForDescriberRow, error) {
+	rows, err := q.db.QueryContext(ctx, listPaymentsForDescriber, arg.OrgID, arg.IdsCsv)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListPaymentsForDescriberRow
+	for rows.Next() {
+		var i ListPaymentsForDescriberRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Direction,
+			&i.AmountMinorUnits,
+			&i.SiteID,
+			&i.Voided,
+			&i.Reference,
+			&i.Note,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listReconciliationsForDescriber = `-- name: ListReconciliationsForDescriber :many
+SELECT r.id, r.money_account_id, ma.label, ma.currency, ma.site_id, r.difference_minor
+FROM expenses.reconciliations r
+JOIN expenses.accounts ma ON ma.org_id = r.org_id AND ma.id = r.money_account_id
+WHERE r.org_id = $1 AND r.id = ANY(string_to_array(NULLIF($2::text, ''), ',')::uuid[])
+`
+
+type ListReconciliationsForDescriberParams struct {
+	OrgID  uuid.UUID
+	IdsCsv string
+}
+
+type ListReconciliationsForDescriberRow struct {
+	ID              uuid.UUID
+	MoneyAccountID  uuid.UUID
+	Label           string
+	Currency        string
+	SiteID          uuid.NullUUID
+	DifferenceMinor int64
+}
+
+func (q *Queries) ListReconciliationsForDescriber(ctx context.Context, arg ListReconciliationsForDescriberParams) ([]ListReconciliationsForDescriberRow, error) {
+	rows, err := q.db.QueryContext(ctx, listReconciliationsForDescriber, arg.OrgID, arg.IdsCsv)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListReconciliationsForDescriberRow
+	for rows.Next() {
+		var i ListReconciliationsForDescriberRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.MoneyAccountID,
+			&i.Label,
+			&i.Currency,
+			&i.SiteID,
+			&i.DifferenceMinor,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
