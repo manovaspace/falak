@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { type ReactNode, useState } from "react";
 import Icon from "../../../components/Icon";
 import { InlineLoadError } from "../../../components/InlineLoadError";
-import { IconButton } from "../../../components/ui";
+import { BackButton } from "../../../components/ui";
 import { usePermissions } from "../../../lib/auth";
 import { useI18n } from "../../../lib/i18n";
 import { useShellTitle } from "../../../lib/shell-title";
@@ -87,11 +87,10 @@ export default function ExpenseCategoryDetailPage({ id }: { id: string }) {
   }
 
   return (
-    <div className="page catalog-detail">
+    <div className="pt-12 pb-8 max-[35rem]:pt-8 catalog-detail">
       <div className="catalog-detail__header">
-        <IconButton
-          className="page-back border-border bg-card"
-          icon="back"
+        <BackButton
+          className="border-border bg-card"
           label={t("back")}
           onClick={() => router.push("/finance/categories")}
         />

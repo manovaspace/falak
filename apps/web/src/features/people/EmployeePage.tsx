@@ -55,7 +55,7 @@ export function EmployeePage({ id }: { id: string }) {
   const pay = calculatePay(employee, state.categories, evaluation, period);
 
   return (
-    <div className="page !pt-1 !pb-28 lg:!pb-4">
+    <div className="pt-1 pb-28 lg:pb-4">
       <div className="mx-auto max-w-5xl space-y-5">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="flex min-w-0 items-center gap-2">
@@ -63,14 +63,14 @@ export function EmployeePage({ id }: { id: string }) {
               asChild
               variant="ghost"
               size="icon"
-              className="page-back size-11 shrink-0"
+              className="size-11 shrink-0"
             >
               <Link
                 href="/people/staff"
                 aria-label={t("back")}
                 title={t("back")}
               >
-                <Icon name="back" className="size-5" />
+                <Icon name="back" className="size-5 rtl:-scale-x-100" />
               </Link>
             </Button>
             <p className="min-w-0 truncate text-sm text-muted-foreground">

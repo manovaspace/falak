@@ -40,7 +40,7 @@ export function PlanPage() {
   const cardClass = "overflow-hidden rounded-xl border border-border bg-card";
 
   return (
-    <div className="page !pt-1 !pb-28 lg:!pb-4">
+    <div className="pt-1 pb-28 lg:pb-4">
       <section className="mx-auto grid max-w-2xl gap-3">
         <h2 className="m-0 text-sm font-semibold text-foreground">
           {name ? t("planCurrent").replace("{plan}", name) : t("planNone")}

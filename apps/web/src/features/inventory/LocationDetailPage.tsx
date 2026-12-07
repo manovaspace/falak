@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { InlineLoadError } from "../../components/InlineLoadError";
 import { ItemAvatar } from "../../components/ItemAvatar";
 import ListToolbar from "../../components/ListToolbar";
-import { IconButton, PageTitle } from "../../components/ui";
+import { BackButton, PageTitle } from "../../components/ui";
 import { countLabel } from "../../lib/count-label";
 import { useI18n } from "../../lib/i18n";
 import { inventoryListLabels } from "../../lib/inventory-labels";
@@ -68,17 +68,10 @@ export function LocationDetailPage({
   // empty shelf for every location.
   if (!stockVisible) {
     return (
-      <div className="page space-y-4 max-w-5xl mx-auto px-4 py-6">
+      <div className="pt-12 pb-8 max-[35rem]:pt-8 space-y-4 max-w-5xl mx-auto px-4">
         <PageTitle
           title={localized(location, locale)}
-          leading={
-            <IconButton
-              className="page-back"
-              icon="back"
-              label={t("back")}
-              onClick={onBack}
-            />
-          }
+          leading={<BackButton label={t("back")} onClick={onBack} />}
         />
         <EmptyState
           title={t("stockHidden")}
@@ -114,19 +107,12 @@ export function LocationDetailPage({
     <div
       ref={panelRef}
       tabIndex={-1}
-      className="page space-y-4 max-w-5xl mx-auto px-4 py-6 focus:outline-none"
+      className="pt-12 pb-8 max-[35rem]:pt-8 space-y-4 max-w-5xl mx-auto px-4 focus:outline-none"
     >
       <PageTitle
         title={localized(location, locale)}
         subtitle={`${formatNumber(itemsPage.total, locale)} ${countLabel("item", itemsPage.total, t)}`}
-        leading={
-          <IconButton
-            className="page-back"
-            icon="back"
-            label={t("back")}
-            onClick={onBack}
-          />
-        }
+        leading={<BackButton label={t("back")} onClick={onBack} />}
       />
       <ListToolbar
         id="location-items"

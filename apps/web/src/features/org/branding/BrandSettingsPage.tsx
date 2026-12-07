@@ -122,7 +122,7 @@ function BrandSettings() {
   }
 
   return (
-    <div className="page !pt-1 !pb-28 lg:!pb-4">
+    <div className="pt-1 pb-28 lg:pb-4">
       <div className="mx-auto grid max-w-2xl gap-6">
         <p className="m-0 text-sm text-muted-foreground">
           {t("brandSettingsHint")}

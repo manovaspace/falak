@@ -107,7 +107,7 @@ export function ActivityRowSkeleton() {
 export function ListPageSkeleton({ rows = 6 }: { rows?: number }) {
   const label = useLoadingLabel();
   return (
-    <div className="page !pt-0 !pb-28 lg:!pb-4">
+    <div className="pt-0 pb-28 lg:pb-4">
       <span className="sr-only" role="status">
         {label}
       </span>
@@ -160,7 +160,7 @@ export function ReportsSkeleton() {
   const label = useLoadingLabel();
   return (
     <div
-      className="page space-y-4 max-w-5xl mx-auto px-4 py-6"
+      className="pt-12 pb-8 max-[35rem]:pt-8 space-y-4 max-w-5xl mx-auto px-4"
       aria-busy="true"
     >
       <span className="sr-only" role="status">

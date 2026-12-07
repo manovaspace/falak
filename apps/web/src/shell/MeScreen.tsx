@@ -25,7 +25,7 @@ export default function MeScreen() {
   if (!activeUser) return null;
 
   return (
-    <div className="page !pt-1 !pb-28 lg:!pb-4">
+    <div className="pt-1 pb-28 lg:pb-4">
       <div className="mx-auto grid max-w-2xl gap-6">
         <ProfilePage
           user={activeUser}

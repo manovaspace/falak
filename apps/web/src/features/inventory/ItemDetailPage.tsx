@@ -5,7 +5,7 @@ import { EmptyState, Row, RowList } from "@manovaspace/ui";
 import { useEffect, useRef, useState } from "react";
 import { InlineLoadError } from "../../components/InlineLoadError";
 import { ItemAvatar } from "../../components/ItemAvatar";
-import { IconButton, PageTitle } from "../../components/ui";
+import { BackButton, PageTitle } from "../../components/ui";
 import { useI18n } from "../../lib/i18n";
 import { inventoryListLabels } from "../../lib/inventory-labels";
 import { localized } from "../../lib/inventory-view";
@@ -91,19 +91,12 @@ export function ItemDetailPage({
     <div
       ref={panelRef}
       tabIndex={-1}
-      className="page space-y-4 max-w-5xl mx-auto px-4 py-6 !pb-28 lg:!pb-6 focus:outline-none"
+      className="pt-12 max-[35rem]:pt-8 pb-28 lg:pb-6 space-y-4 max-w-5xl mx-auto px-4 focus:outline-none"
     >
       <PageTitle
         title={localized(item, locale)}
         subtitle={category ? localized(category, locale) : undefined}
-        leading={
-          <IconButton
-            className="page-back"
-            icon="back"
-            label={t("back")}
-            onClick={onBack}
-          />
-        }
+        leading={<BackButton label={t("back")} onClick={onBack} />}
       />
       <section className="detail-summary">
         <ItemAvatar item={item} />
