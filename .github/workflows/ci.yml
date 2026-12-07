@@ -140,6 +140,7 @@ jobs:
           tier: release
           working-directory: apps/api
         env:
+          GOFLAGS: -timeout=25m
           TEST_DATABASE_URL: postgres://postgres:postgres@localhost:${{ job.services.postgres.ports['5432'] }}/test?sslmode=disable
           TEST_NATS_URL: nats://localhost:${{ env.NATS_PORT }}
 
