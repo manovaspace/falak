@@ -13,7 +13,12 @@ const org: ModuleManifest = {
       path: "/org/members",
       labelKey: "sectionMembers",
       icon: "users",
-      permission: "users.staff.manage",
+      permission: "iam.roles.read",
+      extraPermissions: [
+        "iam.members.invite",
+        "iam.members.suspend",
+        "iam.assignments.manage",
+      ],
     },
     {
       key: "parties",

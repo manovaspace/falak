@@ -41,6 +41,12 @@ export function usePermissions(): ReadonlySet<string> {
   return useMemo(() => new Set(session?.permissions ?? []), [session]);
 }
 
+/** Role keys held by the signed-in account in the active organization. */
+export function useSessionRoles(): readonly string[] {
+  const { session } = useAuthState();
+  return session?.roles ?? [];
+}
+
 /** Active organization branding; null until the session names one. */
 export function useSessionBranding() {
   const { session } = useAuthState();

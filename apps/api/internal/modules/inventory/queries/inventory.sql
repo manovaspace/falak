@@ -33,6 +33,29 @@ WITH ops AS (
 	FROM inventory.stock_movements sm
 	WHERE sm.org_id = $6 AND sm.created_at >= $1 AND sm.created_at < $2
 	  AND ($4::text = '' OR sm.operator_id = $4)
+	  AND (NOT sqlc.arg(restrict_visibility)::boolean OR (
+	    (NULLIF(sqlc.arg(read_all_locs_csv)::text, '') IS NOT NULL AND (
+	      sm.location_id = ANY(string_to_array(sqlc.arg(read_all_locs_csv)::text, ',')::uuid[]) OR (sm.movement_type = 'TRANSFER_OUT' AND EXISTS (
+	        SELECT 1 FROM inventory.stock_movements incoming
+	        WHERE incoming.org_id = $6 AND incoming.movement_type = 'TRANSFER_IN'
+	          AND incoming.location_id = ANY(string_to_array(sqlc.arg(read_all_locs_csv)::text, ',')::uuid[]) AND incoming.item_id = sm.item_id
+	          AND ((sm.batch_id IS NOT NULL AND incoming.batch_id = sm.batch_id)
+	            OR (sm.batch_id IS NULL AND sm.reference_id IS NOT NULL AND incoming.reference_id = sm.reference_id))
+	      ))
+	    ))
+	    OR
+	    (sm.operator_id = sqlc.arg(caller_subject)::text AND (
+	      sqlc.arg(all_own)::boolean OR (NULLIF(sqlc.arg(read_own_locs_csv)::text, '') IS NOT NULL AND (
+	        sm.location_id = ANY(string_to_array(sqlc.arg(read_own_locs_csv)::text, ',')::uuid[]) OR (sm.movement_type = 'TRANSFER_OUT' AND EXISTS (
+	          SELECT 1 FROM inventory.stock_movements incoming
+	          WHERE incoming.org_id = $6 AND incoming.movement_type = 'TRANSFER_IN'
+	            AND incoming.location_id = ANY(string_to_array(sqlc.arg(read_own_locs_csv)::text, ',')::uuid[]) AND incoming.item_id = sm.item_id
+	            AND ((sm.batch_id IS NOT NULL AND incoming.batch_id = sm.batch_id)
+	              OR (sm.batch_id IS NULL AND sm.reference_id IS NOT NULL AND incoming.reference_id = sm.reference_id))
+	        ))
+	      ))
+	    ))
+	  ))
 )
 SELECT ((CASE WHEN $5::text = 'day' THEN date_trunc('day', local_at)
              ELSE date_trunc('day', local_at) + floor(extract(hour FROM local_at) / 3) * interval '3 hours'

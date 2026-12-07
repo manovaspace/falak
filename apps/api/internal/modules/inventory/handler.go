@@ -407,16 +407,16 @@ func (h *Handler) GetMovements(c fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
-	operatorID := movementOperatorScope(c)
-
-	filter := MovementFilters{Q: q, ItemIDs: itemIDs, CategoryID: categoryID, LocationID: locationID, MovementTypes: movementTypes, ReasonCode: reasonCode, TransactionID: transactionID, Oldest: oldest, From: from, To: to, OperatorID: operatorID}
-	all, allowed, err := allowedLocations(c, identity.PermMovementsReadOwn, identity.PermMovementsReadAll)
+	operatorID := strings.TrimSpace(c.Query("operator_id"))
+	visibility, err := movementVisibility(c)
 	if err != nil {
 		return errorFromLocationScope(err)
 	}
-	if !all {
-		filter.RestrictLocations = true
-		filter.AllowedLocations = allowed
+
+	filter := MovementFilters{
+		Q: q, ItemIDs: itemIDs, CategoryID: categoryID, LocationID: locationID,
+		MovementTypes: movementTypes, ReasonCode: reasonCode, TransactionID: transactionID,
+		Oldest: oldest, From: from, To: to, OperatorID: operatorID, Visibility: visibility,
 	}
 	items, err := h.store.GetMovements(c.Context(), page, filter)
 	if err != nil {
@@ -473,35 +473,31 @@ func movementBatchScopesForRequest(request models.MovementBatchRequest) []author
 	return scopes
 }
 
-// movementOperatorScope applies the ledger visibility rules: admins and
-// developers may filter by any operator, supervisors default to themselves,
-// and everyone else only ever sees their own movements.
-func movementOperatorScope(c fiber.Ctx) string {
-	subject := identity.Subject(c)
-	operatorID := strings.TrimSpace(c.Query("operator_id"))
-
-	principal := identity.PrincipalFromCtx(c)
-	isAdminOrDeveloper := false
-	isSupervisor := false
-	for _, r := range principal.Roles {
-		switch r {
-		case identity.RoleDeveloper, identity.RoleAdmin:
-			isAdminOrDeveloper = true
-		case identity.RoleSupervisor:
-			isSupervisor = true
-		}
+// movementVisibility derives per-location movement read visibility from the
+// caller's movements.read.all and movements.read.own permissions.
+func movementVisibility(c fiber.Ctx) (MovementVisibility, error) {
+	vis := MovementVisibility{
+		Restrict:      true,
+		CallerSubject: identity.Subject(c),
 	}
-
-	switch {
-	case isAdminOrDeveloper:
-		return operatorID
-	case isSupervisor && operatorID == "":
-		return subject
-	case isSupervisor:
-		return operatorID
-	default:
-		return subject
+	if identity.CheckerFromCtx(c) == nil {
+		vis.AllLocationsAll = identity.HasPermission(c, identity.PermMovementsReadAll)
+		vis.AllLocationsOwn = identity.HasPermission(c, identity.PermMovementsReadOwn)
+		return vis, nil
 	}
+	allReadAll, readAllLocs, err := allowedLocations(c, identity.PermMovementsReadAll)
+	if err != nil {
+		return MovementVisibility{}, err
+	}
+	allReadOwn, readOwnLocs, err := allowedLocations(c, identity.PermMovementsReadOwn)
+	if err != nil {
+		return MovementVisibility{}, err
+	}
+	vis.AllLocationsAll = allReadAll
+	vis.ReadAllLocs = readAllLocs
+	vis.AllLocationsOwn = allReadOwn
+	vis.ReadOwnLocs = readOwnLocs
+	return vis, nil
 }
 
 // Report ranges stay bounded so one request cannot scan the whole ledger.
@@ -519,7 +515,12 @@ func (h *Handler) GetMovementOperators(c fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
-	items, err := h.store.GetMovementOperators(c.Context(), page, movementOperatorScope(c), q)
+	visibility, err := movementVisibility(c)
+	if err != nil {
+		return errorFromLocationScope(err)
+	}
+	operatorID := strings.TrimSpace(c.Query("operator_id"))
+	items, err := h.store.GetMovementOperators(c.Context(), page, operatorID, q, visibility)
 	if err != nil {
 		return inventoryError(err)
 	}
@@ -564,8 +565,14 @@ func (h *Handler) GetMovementSummary(c fiber.Ctx) error {
 	if _, err := time.LoadLocation(timezone); err != nil {
 		return apierr.New(fiber.StatusBadRequest, apierr.InvalidTimezone, "timezone must be an IANA timezone name")
 	}
+	visibility, err := movementVisibility(c)
+	if err != nil {
+		return errorFromLocationScope(err)
+	}
 	summary, err := h.store.GetMovementSummary(c.Context(), MovementSummaryFilters{
-		From: *from, To: *to, Interval: interval, Timezone: timezone, OperatorID: movementOperatorScope(c),
+		From: *from, To: *to, Interval: interval, Timezone: timezone,
+		OperatorID: strings.TrimSpace(c.Query("operator_id")),
+		Visibility: visibility,
 	})
 	if err != nil {
 		return inventoryError(err)
@@ -642,15 +649,55 @@ func queryActive(c fiber.Ctx) (*bool, error) {
 // only their own movements, so an empty subject fails closed instead of falling
 // through to every operator.
 func dashboardScope(c fiber.Ctx) (DashboardScope, error) {
-	scope := DashboardScope{IncludeSeverity: identity.HasPermission(c, identity.PermInventoryBalanceRead)}
-	if identity.HasPermission(c, identity.PermMovementsReadAll) {
+	if identity.CheckerFromCtx(c) == nil {
+		scope := DashboardScope{IncludeSeverity: identity.HasPermission(c, identity.PermInventoryBalanceRead)}
+		if identity.HasPermission(c, identity.PermMovementsReadAll) {
+			return scope, nil
+		}
+		subject := strings.TrimSpace(identity.Subject(c))
+		if subject == "" {
+			return DashboardScope{}, identity.PermissionRequiredError(c, "movements.read.all or an identified subject is required to read the dashboard", identity.PermMovementsReadAll)
+		}
+		scope.OperatorID = subject
 		return scope, nil
 	}
+
+	allBal, balLocs, err := allowedLocations(c, identity.PermInventoryBalanceRead)
+	if err != nil {
+		return DashboardScope{}, errorFromLocationScope(err)
+	}
+	scope := DashboardScope{
+		IncludeSeverity:           allBal || len(balLocs) > 0,
+		RestrictSeverityLocations: !allBal,
+		SeverityLocations:         balLocs,
+	}
+
+	allMovAll, movAllLocs, err := allowedLocations(c, identity.PermMovementsReadAll)
+	if err != nil {
+		return DashboardScope{}, errorFromLocationScope(err)
+	}
+	if allMovAll {
+		return scope, nil
+	}
+	if len(movAllLocs) > 0 {
+		scope.RestrictLocations = true
+		scope.AllowedLocations = movAllLocs
+		return scope, nil
+	}
+
 	subject := strings.TrimSpace(identity.Subject(c))
 	if subject == "" {
 		return DashboardScope{}, identity.PermissionRequiredError(c, "movements.read.all or an identified subject is required to read the dashboard", identity.PermMovementsReadAll)
 	}
 	scope.OperatorID = subject
+	allMovOwn, movOwnLocs, err := allowedLocations(c, identity.PermMovementsReadOwn)
+	if err != nil {
+		return DashboardScope{}, errorFromLocationScope(err)
+	}
+	if !allMovOwn {
+		scope.RestrictLocations = true
+		scope.AllowedLocations = movOwnLocs
+	}
 	return scope, nil
 }
 

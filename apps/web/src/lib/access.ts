@@ -14,8 +14,13 @@ type SessionPermission = Session["permissions"][number];
 export const ACCESS_PERMISSIONS = [
   "inventory.balance.read",
   "inventory.catalog.manage",
-  "users.staff.manage",
+  "inventory.write",
+  "inventory.receive",
+  "inventory.adjust",
+  "movements.read.own",
+  "movements.read.all",
   "people.manage",
+  "people.payroll.read",
   "reports.read",
   "finance.entries.read",
   "finance.entries.read.own",
@@ -29,6 +34,9 @@ export const ACCESS_PERMISSIONS = [
   "parties.read",
   "iam.roles.read",
   "iam.audit.read",
+  "iam.members.invite",
+  "iam.members.suspend",
+  "iam.assignments.manage",
   "settings.branding.manage",
 ] as const satisfies readonly SessionPermission[];
 
@@ -41,6 +49,8 @@ export type RouteRule = {
   permission: Permission | null;
   /** Optional alternative permissions; holding any one satisfies the route. */
   extraPermissions?: readonly Permission[];
+  /** Optional additional permissions; all must be held alongside `permission`. */
+  requiredPermissions?: readonly Permission[];
 };
 
 /** Route rules come from the module manifests; the shell's own pages stay open. */
@@ -51,6 +61,9 @@ export const ROUTE_RULES: readonly RouteRule[] = [
       permission: section.permission,
       ...(section.extraPermissions
         ? { extraPermissions: section.extraPermissions }
+        : {}),
+      ...(section.requiredPermissions
+        ? { requiredPermissions: section.requiredPermissions }
         : {}),
     })),
   ),
@@ -87,8 +100,15 @@ export function canAccess(
   pathname: string,
   permissions: ReadonlySet<string>,
 ): boolean {
-  const { permission, extraPermissions } = routeRuleFor(pathname);
+  const { permission, extraPermissions, requiredPermissions } =
+    routeRuleFor(pathname);
   if (permission === null) return true;
+  if (
+    requiredPermissions &&
+    !requiredPermissions.every((req) => permissions.has(req))
+  ) {
+    return false;
+  }
   if (permissions.has(permission)) return true;
   return Boolean(extraPermissions?.some((alt) => permissions.has(alt)));
 }
@@ -145,8 +165,12 @@ export function visibleSections(
     (section) =>
       !section.hidden &&
       (section.permission === null ||
-        permissions.has(section.permission) ||
-        Boolean(section.extraPermissions?.some((alt) => permissions.has(alt)))),
+        ((!section.requiredPermissions ||
+          section.requiredPermissions.every((req) => permissions.has(req))) &&
+          (permissions.has(section.permission) ||
+            Boolean(
+              section.extraPermissions?.some((alt) => permissions.has(alt)),
+            )))),
   );
 }
 

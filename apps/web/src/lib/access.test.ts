@@ -35,9 +35,12 @@ const ROLE_PERMISSIONS: Record<SessionRole, readonly string[]> = {
     "system.manage",
     "reports.read",
     "people.manage",
+    "people.payroll.read",
     "iam.roles.read",
     "iam.roles.manage",
     "iam.assignments.manage",
+    "iam.members.invite",
+    "iam.members.suspend",
     "iam.audit.read",
     "settings.branding.manage",
   ],
@@ -48,6 +51,7 @@ const ROLE_PERMISSIONS: Record<SessionRole, readonly string[]> = {
     "inventory.adjust",
     "inventory.write",
     "movements.read.all",
+    "movements.read.own",
     "finance.entries.read",
     "finance.entries.write",
     "finance.entries.export",
@@ -60,9 +64,12 @@ const ROLE_PERMISSIONS: Record<SessionRole, readonly string[]> = {
     "users.admins.manage",
     "reports.read",
     "people.manage",
+    "people.payroll.read",
     "iam.roles.read",
     "iam.roles.manage",
     "iam.assignments.manage",
+    "iam.members.invite",
+    "iam.members.suspend",
     "iam.audit.read",
     "settings.branding.manage",
   ],
@@ -73,6 +80,7 @@ const ROLE_PERMISSIONS: Record<SessionRole, readonly string[]> = {
     "inventory.adjust",
     "inventory.write",
     "movements.read.all",
+    "movements.read.own",
     "finance.entries.read",
     "finance.entries.write",
     "finance.entries.export",
@@ -84,9 +92,12 @@ const ROLE_PERMISSIONS: Record<SessionRole, readonly string[]> = {
     "users.staff.manage",
     "reports.read",
     "people.manage",
+    "people.payroll.read",
     "iam.roles.read",
     "iam.roles.manage",
     "iam.assignments.manage",
+    "iam.members.invite",
+    "iam.members.suspend",
     "iam.audit.read",
     "settings.branding.manage",
   ],
@@ -406,9 +417,22 @@ describe("module-gated routes", () => {
     );
   });
 
-  it("gates the People screens on people.manage, not on the staff permission", () => {
+  it("gates the People screens on people.manage and people.payroll.read, not on the staff permission", () => {
     assert.equal(canAccess("/people", new Set(["users.staff.manage"])), false);
-    assert.equal(canAccess("/people", new Set(["people.manage"])), true);
+    assert.equal(canAccess("/people", new Set(["people.manage"])), false);
+    assert.equal(
+      canAccess("/people", new Set(["people.manage", "people.payroll.read"])),
+      true,
+    );
+  });
+
+  it("hides /inventory and /inventory/history from cashier without inventory permissions", () => {
+    const cashier = new Set([
+      "finance.entries.read.own",
+      "finance.entries.write.own",
+    ]);
+    assert.equal(canAccess("/inventory", cashier), false);
+    assert.equal(canAccess("/inventory/history", cashier), false);
   });
 
   it("refuses a route when its module is disabled", () => {

@@ -11,12 +11,21 @@ export type SessionRole =
   | "supervisor"
   | "staff";
 
+export type ScopedPermission = {
+  permission: string;
+  all: boolean;
+  sites?: string[];
+  locations?: string[];
+};
+
 export type Session = {
   subject: string;
   /** Self-reported name; empty until the account sets one. */
   displayName: string;
   roles: string[];
   permissions: string[];
+  /** Per-permission scope summaries; absent on older servers or mock sessions. */
+  scopedPermissions?: ScopedPermission[];
   /** Product modules the active organization enabled. */
   modules: ModuleName[];
   /** Plan the active organization is subscribed to; absent or null when none. */

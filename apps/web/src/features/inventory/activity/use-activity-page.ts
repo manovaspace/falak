@@ -1,6 +1,7 @@
 import type { EntityFilterChip } from "@manovaspace/ui";
 import { useDelayedLoading } from "@manovaspace/ui/loading";
 import { useEffect, useMemo, useState } from "react";
+import { usePermissions } from "../../../lib/auth";
 import { countLabel } from "../../../lib/count-label";
 import type { DateRange } from "../../../lib/date-filter";
 import {
@@ -41,6 +42,7 @@ export function useActivityPage({
   user: User;
 }) {
   const { locale, t, localizeDigits } = useI18n();
+  const permissions = usePermissions();
   const [sort, setSort] = useState<ActivitySort>("newest");
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [itemPickerOpen, setItemPickerOpen] = useState(false);
@@ -54,16 +56,11 @@ export function useActivityPage({
     return () => clearTimeout(timer);
   }, [search]);
 
-  // Staff only ever see their own operations and supervisors start from theirs
-  // (the API enforces both); everyone else starts from all operators.
-  const isStaff = user.role === "staff";
-  const isSupervisor = user.role === "supervisor";
-  const defaultUserId = isStaff || isSupervisor ? user.id : ALL_FILTER_VALUE;
-  const effectiveUserId = isStaff
-    ? user.id
-    : filter.userId === ALL_FILTER_VALUE
-      ? defaultUserId
-      : filter.userId;
+  // Only holders of movements.read.all can filter or see other operators;
+  // everyone else only ever sees their own operations (the API enforces this).
+  const canReadAllMovements = permissions.has("movements.read.all");
+  const defaultUserId = canReadAllMovements ? ALL_FILTER_VALUE : user.id;
+  const effectiveUserId = canReadAllMovements ? filter.userId : user.id;
   const effectiveFilter: ActivityFilter = {
     ...filter,
     userId: effectiveUserId,
@@ -111,7 +108,7 @@ export function useActivityPage({
 
   const handleFilterPatch = (patch: Partial<ActivityFilter>) => {
     const { userId: _ignored, ...allowed } = patch;
-    onFilterChange({ ...filter, ...(isStaff ? allowed : patch) });
+    onFilterChange({ ...filter, ...(!canReadAllMovements ? allowed : patch) });
   };
 
   const filterFields = useActivityFilterFields({
@@ -121,9 +118,9 @@ export function useActivityPage({
     dateRange,
     onDateRangeChange,
     today,
-    showOperators: !isStaff,
+    showOperators: canReadAllMovements,
     selectedOperatorName: operatorLabel(effectiveUserId),
-    allowAllOperators: !isSupervisor,
+    allowAllOperators: canReadAllMovements,
     onOpenItemPicker: () => setItemPickerOpen(true),
     enabled: filtersOpen,
   });
@@ -203,7 +200,7 @@ export function useActivityPage({
     });
   }
 
-  if (!isStaff && effectiveUserId !== defaultUserId) {
+  if (canReadAllMovements && effectiveUserId !== defaultUserId) {
     filterChips.push({
       key: "user",
       label: `${t("filterByUser")}: ${operatorLabel(effectiveUserId) ?? "—"}`,

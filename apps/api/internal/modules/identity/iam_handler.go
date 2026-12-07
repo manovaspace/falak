@@ -74,6 +74,7 @@ type IAMRole struct {
 	Name        string   `json:"name"`
 	System      bool     `json:"system"`
 	Permissions []string `json:"permissions"`
+	Grantable   bool     `json:"grantable"`
 }
 
 // IAMAssignment is one role grant. Scope is absent when the grant is
@@ -210,17 +211,95 @@ func iamPermission(spec PermissionSpec) IAMPermission {
 	}
 }
 
-// ListRoles returns every role in the caller's organization.
+// ListRoles returns every role in the caller's organization, with grantable
+// indicating whether the caller can assign that role (organization-wide or at
+// any of their assigned sites).
 func (r Repository) ListRoles(c fiber.Ctx) error {
 	roles, err := r.Store.ListRoleDefinitions(c.Context())
 	if err != nil {
 		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to list roles")
 	}
+	grantEvaluator, err := r.newRoleGrantEvaluator(c, roles)
+	if err != nil {
+		return middleware.RespondFailure(c, err)
+	}
 	result := make([]IAMRole, 0, len(roles))
 	for _, role := range roles {
-		result = append(result, iamRole(role))
+		item := iamRole(role)
+		item.Grantable = grantEvaluator(role.Key)
+		result = append(result, item)
 	}
 	return c.JSON(result)
+}
+
+func (r Repository) newRoleGrantEvaluator(c fiber.Ctx, roles []RoleDefinition) (func(roleKey string) bool, error) {
+	if r.Store == nil {
+		return func(string) bool { return false }, nil
+	}
+	principal := PrincipalFromCtx(c)
+	if principal.Subject == "" {
+		return func(string) bool { return false }, nil
+	}
+	assignments, err := r.Store.ListRoleAssignmentEntries(c.Context(), principal.Subject)
+	if err != nil {
+		return nil, apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to check role permissions")
+	}
+	now := time.Now().UTC()
+	if pg, ok := r.Store.(*PostgresAccessStore); ok {
+		now = pg.now()
+	}
+	granted := make([]authorization.Assignment, 0, len(assignments))
+	siteScopes := make([]authorization.Scope, 0)
+	seenSites := make(map[string]struct{})
+	for _, entry := range assignments {
+		if entry.ExpiresAt != nil && !entry.ExpiresAt.After(now) {
+			continue
+		}
+		granted = append(granted, authorization.Assignment{
+			OrgID: principal.OrgID.String(), Subject: entry.Subject, RoleKey: entry.Role,
+			Scope: authorization.Scope{Type: entry.ScopeType, ID: entry.ScopeID},
+		})
+		if entry.ScopeType == string(ScopeSite) && entry.ScopeID != "" {
+			if _, ok := seenSites[entry.ScopeID]; !ok {
+				seenSites[entry.ScopeID] = struct{}{}
+				siteScopes = append(siteScopes, authorization.Scope{Type: string(ScopeSite), ID: entry.ScopeID})
+			}
+		}
+	}
+	if len(granted) == 0 {
+		return func(string) bool { return false }, nil
+	}
+	catalog, err := NewCatalog()
+	if err != nil {
+		return nil, apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to load permission catalog")
+	}
+	definitions := make([]authorization.RoleDef, 0, len(roles))
+	for _, role := range roles {
+		definitions = append(definitions, authorization.RoleDef{
+			Key: role.Key, System: role.System, Permissions: CanonicalPermissions(role.Permissions),
+		})
+	}
+	canManageAdmins := HasPermission(c, PermUsersAdminsManage)
+	return func(roleKey string) bool {
+		if privilegedRole(roles, roleKey) && !canManageAdmins {
+			return false
+		}
+		target := authorization.Assignment{
+			OrgID: principal.OrgID.String(), Subject: principal.Subject, RoleKey: roleKey,
+		}
+		if ok, err := canGrantWithScopes(c.Context(), catalog, granted, definitions, target, r.ScopeContainment); err == nil && ok {
+			return true
+		}
+		for _, scope := range siteScopes {
+			scopedTarget := authorization.Assignment{
+				OrgID: principal.OrgID.String(), Subject: principal.Subject, RoleKey: roleKey, Scope: scope,
+			}
+			if ok, err := canGrantWithScopes(c.Context(), catalog, granted, definitions, scopedTarget, r.ScopeContainment); err == nil && ok {
+				return true
+			}
+		}
+		return false
+	}, nil
 }
 
 // CreateRole creates a custom role from the permission catalog. The caller

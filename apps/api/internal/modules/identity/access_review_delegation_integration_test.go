@@ -647,6 +647,134 @@ func TestDelegationSiteManagerInviteAssignSuspend(t *testing.T) {
 	_ = revokeSiteA.Body.Close()
 }
 
+func TestMembersListAndInvitesPermissionAndMasking(t *testing.T) {
+	h := newM3ReviewHarness(t)
+	ctx := tenancy.WithOrg(context.Background(), testutil.OrgID)
+
+	for _, sub := range []string{"owner-1", "mgr-a", "cashier-b", "staff-1"} {
+		if err := h.store.TouchSubject(ctx, sub); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := h.store.RecordInviteContacts(ctx, "staff-1", "+989120001122", "staff1@example.test"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := h.store.CreateRoleAssignmentEntry(ctx, CreateRoleAssignmentInput{
+		Subject: "owner-1", Role: string(RoleOwner), ActorSubject: "setup",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := h.store.CreateRoleAssignmentEntry(ctx, CreateRoleAssignmentInput{
+		Subject: "mgr-a", Role: string(RoleSiteManager), ScopeType: string(ScopeSite), ScopeID: h.locs.siteA.String(), ActorSubject: "setup",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := h.store.CreateRoleAssignmentEntry(ctx, CreateRoleAssignmentInput{
+		Subject: "cashier-b", Role: string(RoleCashier), ScopeType: string(ScopeSite), ScopeID: h.locs.siteB.String(), ActorSubject: "setup",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := h.store.CreateRoleAssignmentEntry(ctx, CreateRoleAssignmentInput{
+		Subject: "staff-1", Role: string(RoleStaff), ActorSubject: "setup",
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	// Custom role with iam.roles.read only (no iam.members.invite, no parties.sensitive.read).
+	if err := h.store.CreateRoleDefinition(ctx, RoleDefinition{
+		Key: "role-reader", Name: "Role reader", Permissions: []authorization.Permission{PermIAMRolesRead},
+	}, "setup"); err != nil {
+		t.Fatal(err)
+	}
+	if err := h.store.TouchSubject(ctx, "reader-1"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := h.store.CreateRoleAssignmentEntry(ctx, CreateRoleAssignmentInput{
+		Subject: "reader-1", Role: "role-reader", ActorSubject: "setup",
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	membersJSON := `{"members":[
+		{"org_id":"` + testutil.OrgID.String() + `","user_id":"staff-1","status":"active","role":"member","created_at":"2026-10-01T00:00:00Z","updated_at":"2026-10-01T00:00:00Z"}
+	]}`
+	invitesJSON := `{"invites":[
+		{"id":"inv-1","org_id":"` + testutil.OrgID.String() + `","email":"invitee@example.test","phone":"+989123334455","role":"member","status":"pending","expires_at":"2026-12-31T00:00:00Z","created_at":"2026-10-01T00:00:00Z"}
+	]}`
+	h.gateway.reply("GET "+memberOrgPath+"/members", http.StatusOK, membersJSON)
+	h.gateway.reply("GET "+memberOrgPath+"/invites", http.StatusOK, invitesJSON)
+
+	// staff and cashier get 403 on GET /members and GET /members/invites.
+	for _, sub := range []string{"staff-1", "cashier-b"} {
+		resp := h.do(t, http.MethodGet, "/api/v1/members", sub, nil)
+		iamStatus(t, resp, http.StatusForbidden)
+		_ = resp.Body.Close()
+
+		invResp := h.do(t, http.MethodGet, "/api/v1/members/invites", sub, nil)
+		iamStatus(t, invResp, http.StatusForbidden)
+		_ = invResp.Body.Close()
+	}
+
+	// site_manager (site-scoped) gets 200 on GET /members with contacts masked (lacks parties.sensitive.read).
+	mgrResp := h.do(t, http.MethodGet, "/api/v1/members", "mgr-a", nil)
+	iamStatus(t, mgrResp, http.StatusOK)
+	var mgrMembers struct {
+		Items []Member `json:"items"`
+	}
+	if err := json.NewDecoder(mgrResp.Body).Decode(&mgrMembers); err != nil {
+		t.Fatal(err)
+	}
+	_ = mgrResp.Body.Close()
+	if len(mgrMembers.Items) != 1 {
+		t.Fatalf("mgr-a members count = %d, want 1", len(mgrMembers.Items))
+	}
+	if mgrMembers.Items[0].Phone != nil || mgrMembers.Items[0].Email != nil {
+		t.Fatalf("mgr-a saw unmasked contacts: phone=%v email=%v", mgrMembers.Items[0].Phone, mgrMembers.Items[0].Email)
+	}
+
+	// site_manager has iam.members.invite, so GET /members/invites returns invite contacts.
+	mgrInvResp := h.do(t, http.MethodGet, "/api/v1/members/invites", "mgr-a", nil)
+	iamStatus(t, mgrInvResp, http.StatusOK)
+	var mgrInvites struct {
+		Invites []MemberInvite `json:"invites"`
+	}
+	if err := json.NewDecoder(mgrInvResp.Body).Decode(&mgrInvites); err != nil {
+		t.Fatal(err)
+	}
+	_ = mgrInvResp.Body.Close()
+	if len(mgrInvites.Invites) != 1 || mgrInvites.Invites[0].Email != "invitee@example.test" {
+		t.Fatalf("mgr-a invites = %+v, want invitee email", mgrInvites.Invites)
+	}
+
+	// role-reader (iam.roles.read only) gets 200 on GET /members/invites with email/phone masked.
+	readerInvResp := h.do(t, http.MethodGet, "/api/v1/members/invites", "reader-1", nil)
+	iamStatus(t, readerInvResp, http.StatusOK)
+	var readerInvites struct {
+		Invites []MemberInvite `json:"invites"`
+	}
+	if err := json.NewDecoder(readerInvResp.Body).Decode(&readerInvites); err != nil {
+		t.Fatal(err)
+	}
+	_ = readerInvResp.Body.Close()
+	if len(readerInvites.Invites) != 1 || readerInvites.Invites[0].Email != "" || readerInvites.Invites[0].Phone != "" {
+		t.Fatalf("reader-1 saw unmasked invite contacts: %+v", readerInvites.Invites)
+	}
+
+	// owner gets 200 on GET /members with contacts unmasked.
+	ownerResp := h.do(t, http.MethodGet, "/api/v1/members", "owner-1", nil)
+	iamStatus(t, ownerResp, http.StatusOK)
+	var ownerMembers struct {
+		Items []Member `json:"items"`
+	}
+	if err := json.NewDecoder(ownerResp.Body).Decode(&ownerMembers); err != nil {
+		t.Fatal(err)
+	}
+	_ = ownerResp.Body.Close()
+	if len(ownerMembers.Items) != 1 || ownerMembers.Items[0].Phone == nil || *ownerMembers.Items[0].Phone != "+989120001122" || ownerMembers.Items[0].Email == nil || *ownerMembers.Items[0].Email != "staff1@example.test" {
+		t.Fatalf("owner-1 members = %+v, want unmasked phone and email", ownerMembers.Items)
+	}
+}
+
 func TestHighAndCriticalPermissionChangesRequireAuditReason(t *testing.T) {
 	h := newM3ReviewHarness(t)
 	ctx := tenancy.WithOrg(context.Background(), testutil.OrgID)

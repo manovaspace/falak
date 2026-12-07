@@ -7,7 +7,9 @@ import {
   cleanup,
   fireEvent,
   renderWithProviders,
+  resetTestSession,
   screen,
+  seedTestSession,
 } from "../../test/render";
 import HomePage from "./HomePage";
 
@@ -36,9 +38,13 @@ const adminUser: User = {
 };
 
 describe("HomePage quick actions and navigation grid", () => {
-  afterEach(() => cleanup());
+  afterEach(() => {
+    cleanup();
+    resetTestSession();
+  });
 
   it("renders 4 quick operations with 44px touch targets and invokes onAction", () => {
+    seedTestSession(["inventory.receive", "inventory.write"]);
     const actions: ActionType[] = [];
     renderWithProviders(
       <HomePage user={staffUser} onAction={(action) => actions.push(action)} />,
@@ -59,7 +65,12 @@ describe("HomePage quick actions and navigation grid", () => {
     assert.deepEqual(actions, ["receive", "transfer", "consume", "waste"]);
   });
 
-  it("hides the adjust action for staff and shows it for supervisor and admin", () => {
+  it("hides the adjust action without inventory.adjust and shows it when granted", () => {
+    seedTestSession([
+      "inventory.receive",
+      "inventory.write",
+      "movements.read.own",
+    ]);
     renderWithProviders(<HomePage user={staffUser} onAction={() => {}} />);
     assert.equal(
       screen.queryByRole("button", { name: new RegExp(messages.fa.adjust) }),
@@ -67,6 +78,12 @@ describe("HomePage quick actions and navigation grid", () => {
     );
     cleanup();
 
+    seedTestSession([
+      "inventory.receive",
+      "inventory.write",
+      "inventory.adjust",
+      "movements.read.all",
+    ]);
     const supervisorActions: ActionType[] = [];
     renderWithProviders(
       <HomePage
@@ -89,6 +106,7 @@ describe("HomePage quick actions and navigation grid", () => {
   });
 
   it("embeds ModuleHomeGrid sections from the inventory manifest", () => {
+    seedTestSession(["movements.read.own"]);
     renderWithProviders(<HomePage user={staffUser} onAction={() => {}} />);
 
     const links = screen.getAllByRole("link");

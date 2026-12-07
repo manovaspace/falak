@@ -76,6 +76,8 @@ export interface TransactionPageProps {
   transaction: Transaction;
   /** Operator who made the transaction; from the ledger row, not the directory. */
   operatorName?: string;
+  /** True when the caller lacks access to some locations in this transaction. */
+  hasHiddenLines?: boolean;
   onBack: () => void;
 }
 
@@ -83,6 +85,7 @@ export function TransactionPage({
   store,
   transaction,
   operatorName,
+  hasHiddenLines,
   onBack,
 }: TransactionPageProps) {
   const { locale, t } = useI18n();
@@ -127,6 +130,14 @@ export function TransactionPage({
           <ToneBadge tone="warning">{t("flagged")}</ToneBadge>
         )}
       </section>
+      {hasHiddenLines && (
+        <p
+          role="status"
+          className="mb-3 rounded-lg border border-border bg-muted/40 px-3 py-2 text-xs text-muted-foreground"
+        >
+          {t("partialTransactionNotice")}
+        </p>
+      )}
       <RowList variant="inset" className="transaction-lines">
         {transaction.lines.map((line, index) => {
           const item = names.item(line.itemId);

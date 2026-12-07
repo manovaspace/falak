@@ -99,7 +99,9 @@ export function InviteMemberDialog({
     permissions.has("iam.assignments.manage");
   const roles = useIamRoles(canChooseRole);
   const assignableRoles = (roles.data ?? []).filter(
-    (candidate) => !NOT_OFFERED_ROLES.has(candidate.key),
+    (candidate) =>
+      !NOT_OFFERED_ROLES.has(candidate.key) &&
+      (candidate as { grantable?: boolean }).grantable !== false,
   );
   // A member cannot be invited without a role: the caller must be able to
   // choose one. While the roles load, the tier stays open.

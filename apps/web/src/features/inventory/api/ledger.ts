@@ -28,6 +28,7 @@ export function useLedgerPage(
 ): {
   transactions: Transaction[];
   total: number;
+  hasHiddenLines: boolean;
   isLoading: boolean;
   isError: boolean;
   retry: () => void;
@@ -47,6 +48,10 @@ export function useLedgerPage(
   return {
     transactions,
     total: query.data?.total ?? 0,
+    hasHiddenLines: Boolean(
+      (query.data as { has_hidden_lines?: boolean } | undefined)
+        ?.has_hidden_lines,
+    ),
     isLoading: query.isPending,
     isError: query.isError,
     retry: () => {

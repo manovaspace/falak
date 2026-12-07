@@ -25,7 +25,7 @@ type Store interface {
 	GetInventoryBalances(ctx context.Context, page pagination.Params, filter BalanceFilters) (pagination.Result[models.InventoryBalance], error)
 	GetDashboardSummary(ctx context.Context, recentLimit int, scope DashboardScope) (DashboardSummary, error)
 	GetMovements(ctx context.Context, page pagination.Params, filter MovementFilters) (MovementPage, error)
-	GetMovementOperators(ctx context.Context, page pagination.Params, operatorID, q string) (pagination.Result[MovementOperator], error)
+	GetMovementOperators(ctx context.Context, page pagination.Params, operatorID, q string, visibility MovementVisibility) (pagination.Result[MovementOperator], error)
 	GetMovementSummary(ctx context.Context, filter MovementSummaryFilters) (MovementSummary, error)
 	// ItemLogoOrg resolves the organization that owns an item logo slug so the
 	// item-logos module can keep legacy shared objects readable per organization.
@@ -201,10 +201,21 @@ type MovementFilters struct {
 	OperatorID    string
 	// Oldest lists the ledger oldest first; the default is newest first.
 	Oldest bool
-	// RestrictLocations limits the ledger to AllowedLocations. A transfer
-	// matches when either its source or destination is allowed.
-	RestrictLocations bool
-	AllowedLocations  []uuid.UUID
+	// Visibility narrows the ledger to the caller's movements.read.all and
+	// movements.read.own location scopes.
+	Visibility MovementVisibility
+}
+
+// MovementVisibility encodes per-location movement read permissions for SQL
+// filtering. When Restrict is false or AllLocationsAll is true, all rows in
+// the organization are visible.
+type MovementVisibility struct {
+	Restrict        bool
+	CallerSubject   string
+	AllLocationsAll bool
+	ReadAllLocs     []uuid.UUID
+	AllLocationsOwn bool
+	ReadOwnLocs     []uuid.UUID
 }
 
 // movementTypeRows maps the audit operation vocabulary to ledger row types.
@@ -233,6 +244,7 @@ type MovementPage struct {
 	PageSize       int                 `json:"page_size"`
 	Total          int                 `json:"total"`
 	OperationTotal int                 `json:"op_total"`
+	HasHiddenLines bool                `json:"has_hidden_lines,omitempty"`
 }
 
 // DashboardScope narrows the dashboard to what the caller may see. An empty
@@ -240,8 +252,12 @@ type MovementPage struct {
 // severity counts are read at all, because a caller without balance permission
 // must not receive them.
 type DashboardScope struct {
-	OperatorID      string
-	IncludeSeverity bool
+	OperatorID                string
+	IncludeSeverity           bool
+	RestrictSeverityLocations bool
+	SeverityLocations         []uuid.UUID
+	RestrictLocations         bool
+	AllowedLocations          []uuid.UUID
 }
 
 type DashboardSummary struct {

@@ -65,8 +65,8 @@ describe("OpsFrame integration: logout, wizards, and InventoryHomeScreen actions
   it("mounts AdjustWizard and MovementWizard centrally when op search param is set", () => {
     seedTestSession([
       "inventory.balance.read",
-      "inventory.adjustment.create",
-      "inventory.movement.in.create",
+      "inventory.adjust",
+      "inventory.receive",
     ]);
 
     renderWithNavigation(
@@ -89,7 +89,7 @@ describe("OpsFrame integration: logout, wizards, and InventoryHomeScreen actions
 
   it("routes InventoryHomeScreen action card clicks through OperationsContext to router.push", () => {
     const pushed: string[] = [];
-    seedTestSession(["inventory.balance.read", "inventory.movement.in.create"]);
+    seedTestSession(["inventory.balance.read", "inventory.receive"]);
 
     renderWithNavigation(
       <OpsFrame>
