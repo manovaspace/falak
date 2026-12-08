@@ -1,5 +1,7 @@
 import { apiErrorCode, OpsApiError } from "@falak/core";
 
+export { apiErrorCode };
+
 /**
  * Best-effort message from an error, or the fallback. Server and browser
  * messages are English, so this is not safe for a Persian-only surface; use

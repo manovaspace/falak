@@ -13,4 +13,9 @@ export const chequeKeys = {
     [...queryRoots.cheques, "picker", direction, status] as const,
   detail: (id: string) => [...queryRoots.cheques, "detail", id] as const,
   events: (id: string) => [...queryRoots.cheques, "events", id] as const,
+  booksLists: () => [...queryRoots.cheques, "books", "list"] as const,
+  booksList: (filters: { moneyAccountId?: string; status?: string }) =>
+    [...queryRoots.cheques, "books", "list", filters] as const,
+  bookDetail: (id: string) =>
+    [...queryRoots.cheques, "books", "detail", id] as const,
 };

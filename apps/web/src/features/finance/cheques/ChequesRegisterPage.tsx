@@ -8,6 +8,7 @@ import {
   SegmentedControl,
 } from "@manovaspace/ui";
 import { useMinimumVisible } from "@manovaspace/ui/loading";
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import Icon from "../../../components/Icon";
@@ -104,20 +105,25 @@ export default function ChequesRegisterPage() {
           onValueChange: () => undefined,
         }}
         lead={
-          <SegmentedControl
-            size="lg"
-            aria-label={t("chequesTabsLabel")}
-            value={filters.direction}
-            onChange={(value) =>
-              setFilters((prev) =>
-                switchDirection(prev, value as ChequeDirection),
-              )
-            }
-            options={[
-              { value: "issued", label: t("chequesTabIssued") },
-              { value: "received", label: t("chequesTabReceived") },
-            ]}
-          />
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <SegmentedControl
+              size="lg"
+              aria-label={t("chequesTabsLabel")}
+              value={filters.direction}
+              onChange={(value) =>
+                setFilters((prev) =>
+                  switchDirection(prev, value as ChequeDirection),
+                )
+              }
+              options={[
+                { value: "issued", label: t("chequesTabIssued") },
+                { value: "received", label: t("chequesTabReceived") },
+              ]}
+            />
+            <Button asChild variant="outline" size="touch">
+              <Link href="/finance/cheques/books">{t("chequeBooksLink")}</Link>
+            </Button>
+          </div>
         }
         addAction={
           canCreate
