@@ -1,8 +1,9 @@
 "use client";
 
-import { Skeleton, Stat } from "@manovaspace/ui";
+import type { ReconcileMoneyAccountInput } from "@falak/core/api/generated";
+import { Alert, AlertDescription, Button } from "@manovaspace/ui";
 import { useMinimumVisible } from "@manovaspace/ui/loading";
-import { useEffect, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import Icon from "../../components/Icon";
 import { InlineLoadError } from "../../components/InlineLoadError";
 import { MIN_SKELETON_MS } from "../../components/loading/min-skeleton";
@@ -11,9 +12,14 @@ import { IconButton } from "../../components/ui";
 import { useI18n } from "../../lib/i18n";
 import { useCan } from "../../shared/capabilities";
 import { isNotFound } from "../../shared/errors";
-import { formatDateTime } from "../../shared/format-date";
 import { useSavedNotice } from "../../shared/saved-notice";
 import type { SiteOption } from "../org";
+import { AccountBalanceStats, AccountFacts } from "./AccountFacts";
+import {
+  ReconcileSavedNotice,
+  ReconciliationHistorySection,
+  TipBoxReconcileNotice,
+} from "./AccountReconcileParts";
 import {
   useMoneyAccountDetail,
   useUpdateMoneyAccount,
@@ -29,21 +35,20 @@ import {
   maskAccountIdentifier,
   moneyAccountPatch,
 } from "./model/money-accounts";
-import {
-  MONEY_ACCOUNT_KIND_LABEL_KEYS,
-  MoneyAccountBalance,
-} from "./money-account-helpers";
-import { PartyFact } from "./PartyFact";
 import { PartyFactsSkeleton } from "./PartyFactsSkeleton";
 import { PartyStatusToggle } from "./PartyStatusToggle";
 import { type PartyDetailView, showsPartyEditPen } from "./party-detail-view";
+import { ReconcileAccountView } from "./ReconcileAccountView";
+import { useAccountReconcile } from "./use-account-reconcile";
 
 const EDIT_FORM_ID = "money-account-edit-form";
+const RECONCILE_FORM_ID = "money-account-reconcile-form";
 
 /**
  * Detail of one typed money account in a full sheet: derived balance, last
- * reconciliation, kind/site/holder facts, sensitive-field masking, activate or
- * deactivate, and the edit view. `accountId` null means closed.
+ * reconciliation, facts, reconciliation history, the reconcile view for
+ * non-tip-box accounts, sensitive-field masking, activate or deactivate, and
+ * the edit view. `accountId` null means closed.
  */
 export function FinanceAccountDetailSheet({
   accountId,
@@ -66,7 +71,7 @@ export function FinanceAccountDetailSheet({
   /** The account does not exist any more: the page closes the sheet and drops `open`. */
   onMissing: () => void;
 }) {
-  const { t, locale, localizeDigits } = useI18n();
+  const { t } = useI18n();
   const can = useCan();
   const canReadSensitive = canReadSensitiveAccountFields(can);
   const detail = useMoneyAccountDetail(accountId ?? "", accountId !== null);
@@ -78,6 +83,12 @@ export function FinanceAccountDetailSheet({
 
   const account: MoneyAccount | undefined = detail.data ?? row;
   const canEdit = canEditMoneyAccount(can, account);
+  const reconcile = useAccountReconcile({
+    account,
+    accountId,
+    historyEnabled: view.kind === "detail",
+  });
+  const canReadDiscrepancies = can("discrepancies.read");
   const balancePending =
     account === undefined && accountId !== null && detail.isPending;
   const showBalanceSkeleton = useMinimumVisible(
@@ -97,8 +108,17 @@ export function FinanceAccountDetailSheet({
   const handleClose = () => {
     setView({ kind: "detail" });
     setToggleFailed(false);
+    reconcile.reset();
     onClose();
   };
+
+  const startReconcile = () => {
+    reconcile.start();
+    setView({ kind: "reconcile" });
+  };
+
+  const submitReconcile = (body: ReconcileMoneyAccountInput) =>
+    reconcile.submit(body, () => setView({ kind: "detail" }));
 
   const save = async (input: MoneyAccountInput) => {
     if (!account) return;
@@ -143,14 +163,57 @@ export function FinanceAccountDetailSheet({
     ? maskAccountIdentifier(account.iban, canReadSensitive)
     : undefined;
 
+  let footer: ReactNode;
+  if (view.kind === "edit") {
+    footer = (
+      <PartyFormFooter
+        formId={EDIT_FORM_ID}
+        submitLabel={t("save")}
+        disabled={!editCanSave || update.isPending}
+        onCancel={() => setView({ kind: "detail" })}
+      />
+    );
+  } else if (view.kind === "reconcile" && account) {
+    footer = (
+      <PartyFormFooter
+        formId={RECONCILE_FORM_ID}
+        submitLabel={t("reconcileSubmitAction")}
+        disabled={!reconcile.canSubmit || reconcile.pending}
+        onCancel={() => setView({ kind: "detail" })}
+      />
+    );
+  } else if (view.kind === "detail" && reconcile.canReconcile) {
+    footer = (
+      <>
+        <Button
+          type="button"
+          variant="secondary"
+          size="touch"
+          onClick={handleClose}
+        >
+          {t("cancel")}
+        </Button>
+        <Button type="button" size="touch" onClick={startReconcile}>
+          {t("reconcileStartAction")}
+        </Button>
+      </>
+    );
+  }
+
   return (
     <ResponsiveSheet
       variant="full"
-      title={account?.label ?? t("expenseAccount")}
+      title={
+        view.kind === "reconcile"
+          ? t("reconcileSheetTitle")
+          : (account?.label ?? t("expenseAccount"))
+      }
       open={accountId !== null}
       onClose={handleClose}
       onBack={
-        view.kind === "edit" ? () => setView({ kind: "detail" }) : undefined
+        view.kind === "edit" || view.kind === "reconcile"
+          ? () => setView({ kind: "detail" })
+          : undefined
       }
       actions={
         showsPartyEditPen(view, canEdit) ? (
@@ -164,18 +227,25 @@ export function FinanceAccountDetailSheet({
           />
         ) : undefined
       }
-      footer={
-        view.kind === "edit" ? (
-          <PartyFormFooter
-            formId={EDIT_FORM_ID}
-            submitLabel={t("save")}
-            disabled={!editCanSave || update.isPending}
-            onCancel={() => setView({ kind: "detail" })}
-          />
-        ) : undefined
-      }
+      footer={footer}
       focusKey={view.kind}
     >
+      {reconcile.error && (
+        <Alert variant="destructive" role="alert" className="mb-3">
+          <AlertDescription>{t(reconcile.error)}</AlertDescription>
+        </Alert>
+      )}
+
+      {view.kind === "reconcile" && account && (
+        <ReconcileAccountView
+          account={account}
+          formId={RECONCILE_FORM_ID}
+          pending={reconcile.pending}
+          onCanSubmitChange={reconcile.setCanSubmit}
+          onSubmit={submitReconcile}
+        />
+      )}
+
       {view.kind === "edit" && account && (
         <MoneyAccountForm
           formId={EDIT_FORM_ID}
@@ -206,6 +276,13 @@ export function FinanceAccountDetailSheet({
 
       {view.kind === "detail" && (
         <div className="space-y-4">
+          {reconcile.saved && (
+            <ReconcileSavedNotice
+              saved={reconcile.saved}
+              canReadDiscrepancies={canReadDiscrepancies}
+            />
+          )}
+
           {saved.notice && (
             <p
               role="status"
@@ -219,123 +296,28 @@ export function FinanceAccountDetailSheet({
             </p>
           )}
 
-          {showBalanceSkeleton ? (
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-              <div className="flex h-24 items-start rounded-xl bg-muted/40 p-3">
-                <div className="flex h-4 w-1/2">
-                  <Skeleton className="w-full" />
-                </div>
-              </div>
-              <div className="flex h-24 items-start rounded-xl bg-muted/40 p-3">
-                <div className="flex h-4 w-1/2">
-                  <Skeleton className="w-full" />
-                </div>
-              </div>
-            </div>
-          ) : account ? (
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-              <Stat
-                label={t("accountBalance")}
-                value={
-                  <MoneyAccountBalance
-                    balanceMinorUnits={account.balanceMinorUnits}
-                    currency={account.currency}
-                    locale={locale}
-                  />
-                }
-                description={t("moneyAccountReadOnlySummaryNote")}
-              />
-              <Stat
-                label={t("lastReconciled")}
-                value={
-                  account.lastReconciledAt
-                    ? formatDateTime(account.lastReconciledAt, locale, {
-                        time: false,
-                        short: true,
-                      })
-                    : t("notReconciledYet")
-                }
-                description={
-                  account.lastReconciledDiffMinor !== undefined &&
-                  account.lastReconciledDiffMinor !== 0 ? (
-                    <span className="inline-flex items-center gap-1">
-                      <span>{t("reconciledDiff")}:</span>
-                      <MoneyAccountBalance
-                        balanceMinorUnits={account.lastReconciledDiffMinor}
-                        currency={account.currency}
-                        locale={locale}
-                      />
-                    </span>
-                  ) : undefined
-                }
-              />
-            </div>
-          ) : (
-            detail.isError && (
-              <InlineLoadError
-                message={t("partySummaryFailed")}
-                onRetry={() => void detail.refetch()}
-              />
-            )
-          )}
+          {account?.isTipBox && <TipBoxReconcileNotice />}
+
+          <AccountBalanceStats
+            account={account}
+            showSkeleton={showBalanceSkeleton}
+            loadFailed={detail.isError}
+            onRetry={() => void detail.refetch()}
+          />
 
           {showFactsSkeleton ? (
             <PartyFactsSkeleton
               cells={["half", "half", "half", "half", "full"]}
             />
           ) : account ? (
-            <div className="grid grid-cols-2 gap-3 text-xs">
-              <PartyFact label={t("accountKind")}>
-                {t(MONEY_ACCOUNT_KIND_LABEL_KEYS[account.kind])}
-                {account.isTipBox ? ` · ${t("accountTipBox")}` : ""}
-              </PartyFact>
-              <PartyFact label={t("status")}>
-                {account.isActive ? t("active") : t("inactive")}
-              </PartyFact>
-              <PartyFact label={t("accountSite")}>{siteLabel ?? "—"}</PartyFact>
-              <PartyFact label={t("accountHolderParty")}>
-                {holderLabel ?? "—"}
-              </PartyFact>
-              {account.bankName && (
-                <PartyFact label={t("bankLabel")}>{account.bankName}</PartyFact>
-              )}
-              {account.bankCode && (
-                <PartyFact label={t("accountBankCodeLabel")} ltr>
-                  {localizeDigits(account.bankCode)}
-                </PartyFact>
-              )}
-              {maskedAccountNumber && (
-                <PartyFact
-                  label={t("accountNumberLabel")}
-                  ltr
-                  className="col-span-2"
-                >
-                  {localizeDigits(maskedAccountNumber)}
-                </PartyFact>
-              )}
-              {maskedCardNumber && (
-                <PartyFact
-                  label={t("cardNumberLabel")}
-                  ltr
-                  className="col-span-2"
-                >
-                  {localizeDigits(maskedCardNumber)}
-                </PartyFact>
-              )}
-              {maskedIban && (
-                <PartyFact label={t("ibanLabel")} ltr className="col-span-2">
-                  {localizeDigits(maskedIban)}
-                </PartyFact>
-              )}
-              {account.notes && (
-                <PartyFact
-                  label={t("accountNotesLabel")}
-                  className="col-span-2"
-                >
-                  {account.notes}
-                </PartyFact>
-              )}
-            </div>
+            <AccountFacts
+              account={account}
+              siteLabel={siteLabel}
+              holderLabel={holderLabel}
+              maskedAccountNumber={maskedAccountNumber}
+              maskedCardNumber={maskedCardNumber}
+              maskedIban={maskedIban}
+            />
           ) : (
             detail.isError && (
               <InlineLoadError
@@ -343,6 +325,17 @@ export function FinanceAccountDetailSheet({
                 onRetry={() => void detail.refetch()}
               />
             )
+          )}
+
+          {account && (
+            <ReconciliationHistorySection
+              rows={reconcile.history.data}
+              currency={account.currency}
+              isLoading={reconcile.history.isPending}
+              isError={reconcile.history.isError}
+              canReadDiscrepancies={canReadDiscrepancies}
+              onRetry={() => void reconcile.history.refetch()}
+            />
           )}
 
           {canEdit && account && (

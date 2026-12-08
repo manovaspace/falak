@@ -18,16 +18,30 @@ import { moneyAccountKeys } from "./keys";
 
 /** Money accounts list; always passes `q` to the server and fetches inactive rows when requested. */
 export function useMoneyAccounts(
-  options: { q?: string; includeInactive?: boolean; enabled?: boolean } = {},
+  options: {
+    q?: string;
+    includeInactive?: boolean;
+    enabled?: boolean;
+    /** "Not reconciled for N Tehran days" threshold; the server counts never-reconciled accounts too. */
+    staleDays?: number;
+    sort?: "oldest_reconciled";
+  } = {},
 ) {
   const search = options.q?.trim() ?? "";
   const includeInactive = options.includeInactive ?? false;
+  const staleDays = options.staleDays;
+  const sort = options.sort;
   return useQuery({
-    queryKey: moneyAccountKeys.list(search, includeInactive),
+    queryKey: moneyAccountKeys.list(search, includeInactive, {
+      staleDays,
+      sort,
+    }),
     queryFn: async () => {
       const rows = await opsApi.listMoneyAccounts({
         include_inactive: includeInactive,
         ...(search ? { q: search } : {}),
+        ...(staleDays !== undefined ? { not_reconciled_days: staleDays } : {}),
+        ...(sort ? { sort } : {}),
       });
       return rows.map(moneyAccountFromApi);
     },

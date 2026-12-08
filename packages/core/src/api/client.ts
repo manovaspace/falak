@@ -67,6 +67,7 @@ import type {
   ListEntriesData,
   ListExpenseDraftsData,
   ListExpensesData,
+  ListFinanceMoneyAccountReconciliationsData,
   ListFinancePaymentsData,
   ListIamAuditData,
   ListInventoryBalancesData,
@@ -114,6 +115,9 @@ import type {
   ProviderCreate,
   ProviderDetail,
   ProviderPatch,
+  ReconcileMoneyAccountInput,
+  Reconciliation,
+  ReconciliationPage,
   RecordExpensePaymentInput,
   ReferenceUnit,
   RestoreExpenseRevisionInput,
@@ -152,6 +156,7 @@ import {
   createExpense,
   createExpenseCategory,
   createExpenseDraft,
+  createFinanceMoneyAccountReconciliation,
   createIamAssignment,
   createIamRole,
   createItem,
@@ -211,6 +216,7 @@ import {
   listExpenseDrafts,
   listExpenseRevisions,
   listExpenses,
+  listFinanceMoneyAccountReconciliations,
   listFinancePayments,
   listIamAssignments,
   listIamAudit,
@@ -1189,6 +1195,34 @@ export class OpsApiClient {
   /** One typed money account with its derived balance. */
   getMoneyAccount(id: string): Promise<MoneyAccount> {
     return this.read(getMoneyAccount({ client: this.sdkClient, path: { id } }));
+  }
+
+  /** Insert-only reconciliation history of one money account, newest first (requires finance.accounts.read). */
+  listMoneyAccountReconciliations(
+    id: string,
+    query?: NonNullable<ListFinanceMoneyAccountReconciliationsData["query"]>,
+  ): Promise<ReconciliationPage> {
+    return this.read(
+      listFinanceMoneyAccountReconciliations({
+        client: this.sdkClient,
+        path: { id },
+        query,
+      }),
+    );
+  }
+
+  /** Reconciles a money account against a counted balance; the server stamps the current time (requires finance.accounts.reconcile). */
+  reconcileMoneyAccount(
+    id: string,
+    body: ReconcileMoneyAccountInput,
+  ): Promise<Reconciliation> {
+    return this.read(
+      createFinanceMoneyAccountReconciliation({
+        client: this.sdkClient,
+        path: { id },
+        body,
+      }),
+    );
   }
 
   /** Partial update of a money account; `site_id` / `holder_party_id` null clears the binding. */

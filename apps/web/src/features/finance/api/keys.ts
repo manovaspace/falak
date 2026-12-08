@@ -52,9 +52,22 @@ export const expenseCategoryKeys = {
 
 export const moneyAccountKeys = {
   all: queryRoots.moneyAccounts,
-  list: (q: string, includeInactive: boolean) =>
-    [...queryRoots.moneyAccounts, "list", q, includeInactive] as const,
+  list: (
+    q: string,
+    includeInactive: boolean,
+    filters: { staleDays?: number; sort?: string } = {},
+  ) =>
+    [
+      ...queryRoots.moneyAccounts,
+      "list",
+      q,
+      includeInactive,
+      filters.staleDays ?? null,
+      filters.sort ?? null,
+    ] as const,
   detail: (id: string) => [...queryRoots.moneyAccounts, "detail", id] as const,
+  reconciliations: (id: string) =>
+    [...queryRoots.moneyAccounts, "reconciliations", id] as const,
 };
 
 export const financeAccountKeys = {
