@@ -15,6 +15,7 @@ import { guarantees } from "./copy/guarantees";
 import { offboarding } from "./copy/offboarding";
 import { payslips } from "./copy/payslips";
 import { sales } from "./copy/sales";
+import { tipsPayout } from "./copy/tips-payout";
 import { workLogs } from "./copy/work-logs";
 import { copyAreas, messages } from "./messages";
 
@@ -193,6 +194,7 @@ const ADDED_AFTER_SPLIT = [
   ...Object.keys(employeeParty.fa),
   ...Object.keys(payslips.fa),
   ...Object.keys(workLogs.fa),
+  ...Object.keys(tipsPayout.fa),
 ];
 
 type Area = { fa: Record<string, string>; en: Record<string, string> };
