@@ -1844,6 +1844,72 @@ async function handleApiRequest(
   if (path.startsWith("/api/v1/cheques")) {
     return handleChequeRequest(url, init, activeConfig);
   }
+  if (path === "/api/v1/cheque-books") {
+    return jsonResponse({
+      items: isEmpty
+        ? []
+        : [
+            {
+              id: "book-1",
+              money_account_id: "acc-1",
+              money_account_label: "بانک ملی",
+              bank_code: "melli",
+              series: "AB",
+              first_serial: 100001,
+              last_serial: 100040,
+              leaf_count: 40,
+              received_on: "2026-12-01",
+              status: "active",
+              status_at: "2026-12-01T10:00:00Z",
+              version: 1,
+              created_by_subject: "sub-1",
+              created_at: "2026-12-01T10:00:00Z",
+              updated_at: "2026-12-01T10:00:00Z",
+            },
+          ],
+      page: 1,
+      page_size: 30,
+      total: isEmpty ? 0 : 1,
+    });
+  }
+  if (path.startsWith("/api/v1/cheque-books/")) {
+    return jsonResponse({
+      id: "book-1",
+      money_account_id: "acc-1",
+      money_account_label: "بانک ملی",
+      bank_code: "melli",
+      series: "AB",
+      first_serial: 100001,
+      last_serial: 100040,
+      leaf_count: 40,
+      received_on: "2026-12-01",
+      status: "active",
+      status_at: "2026-12-01T10:00:00Z",
+      version: 1,
+      created_by_subject: "sub-1",
+      created_at: "2026-12-01T10:00:00Z",
+      updated_at: "2026-12-01T10:00:00Z",
+      leaves: [
+        {
+          id: "leaf-1",
+          direction: "issued",
+          cheque_book_id: "book-1",
+          money_account_id: "acc-1",
+          serial: "100001",
+          bank_code: "melli",
+          amount_minor_units: 1000000,
+          issue_date: "2026-12-01",
+          due_date: "2026-12-20",
+          status: "drafted",
+          version: 1,
+          created_by_subject: "sub-1",
+          created_at: "2026-12-01T10:00:00Z",
+          updated_at: "2026-12-01T10:00:00Z",
+          allowed_actions: [],
+        },
+      ],
+    });
+  }
 
   return jsonResponse({});
 }

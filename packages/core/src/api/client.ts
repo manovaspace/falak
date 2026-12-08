@@ -23,6 +23,10 @@ import type {
   ChangePasswordData,
   Cheque,
   ChequeAttachment,
+  ChequeBook,
+  ChequeBookCloseInput,
+  ChequeBookCreate,
+  ChequeBookPage,
   ChequeCreate,
   ChequeEventList,
   ChequeFollowUpInput,
@@ -98,6 +102,7 @@ import type {
   LinkPartyMemberInput,
   ListAccountsData,
   ListCategoriesData,
+  ListChequeBooksData,
   ListChequesData,
   ListCurrentAccountsData,
   ListDiscrepanciesData,
@@ -199,6 +204,7 @@ import {
   addPartyPaymentDetail,
   addPartyRole,
   allocateFinancePayment,
+  cancelChequeBook,
   changePassword,
   cloneIamRole,
   closeDayClose,
@@ -207,6 +213,7 @@ import {
   createAccount,
   createCategory,
   createCheque,
+  createChequeBook,
   createDayClose,
   createEntry,
   createExpense,
@@ -244,12 +251,14 @@ import {
   exportCashReportCsv,
   exportProfitAndLossReportCsv,
   exportTotalsReportCsv,
+  finishChequeBook,
   getAccount,
   getAuthOptions,
   getBranding,
   getCashReport,
   getCategory,
   getCheque,
+  getChequeBook,
   getCurrentAccount,
   getDashboardSummary,
   getDayClose,
@@ -280,6 +289,7 @@ import {
   linkPartyMember,
   listAccounts,
   listCategories,
+  listChequeBooks,
   listChequeEvents,
   listCheques,
   listCurrentAccounts,
@@ -1807,6 +1817,43 @@ export class OpsApiClient {
     query?: NonNullable<ListChequesData["query"]>,
   ): Promise<ChequePage> {
     return this.read(listCheques({ client: this.sdkClient, query }));
+  }
+
+  /** Cheque books in site scope, filtered by money_account_id and status. */
+  listChequeBooks(
+    query?: NonNullable<ListChequeBooksData["query"]>,
+  ): Promise<ChequeBookPage> {
+    return this.read(listChequeBooks({ client: this.sdkClient, query }));
+  }
+
+  /** Register a new cheque book from the bank and create its drafted issued leaves. */
+  createChequeBook(body: ChequeBookCreate): Promise<ChequeBook> {
+    return this.read(createChequeBook({ client: this.sdkClient, body }));
+  }
+
+  /** One cheque book with all its leaves (up to 1000). */
+  getChequeBook(id: string): Promise<ChequeBook> {
+    return this.read(getChequeBook({ client: this.sdkClient, path: { id } }));
+  }
+
+  /** Mark an active cheque book as finished. Leaves stay unchanged. */
+  finishChequeBook(
+    id: string,
+    body?: ChequeBookCloseInput,
+  ): Promise<ChequeBook> {
+    return this.read(
+      finishChequeBook({ client: this.sdkClient, path: { id }, body }),
+    );
+  }
+
+  /** Cancel an active cheque book (e.g. lost or voided). Leaves stay unchanged. */
+  cancelChequeBook(
+    id: string,
+    body?: ChequeBookCloseInput,
+  ): Promise<ChequeBook> {
+    return this.read(
+      cancelChequeBook({ client: this.sdkClient, path: { id }, body }),
+    );
   }
 
   /** One payment cheque with its attachments and the actions the caller may run. */
