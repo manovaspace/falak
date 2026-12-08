@@ -4,7 +4,7 @@ import type { MessageKey } from "../lib/i18n";
 import type { ModuleName } from "../lib/modules";
 
 /** Modules in catalog order. `org` is the organization's own area, not a product module. */
-export type ModuleKey = "inventory" | "finance" | "people" | "org";
+export type ModuleKey = "inventory" | "finance" | "sales" | "people" | "org";
 
 export type ModuleSection = {
   /** Stable key, unique inside its module. */

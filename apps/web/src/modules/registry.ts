@@ -2,6 +2,7 @@ import finance from "./finance/manifest";
 import inventory from "./inventory/manifest";
 import org from "./org/manifest";
 import people from "./people/manifest";
+import sales from "./sales/manifest";
 import type { ModuleManifest } from "./types";
 
 /**
@@ -11,6 +12,7 @@ import type { ModuleManifest } from "./types";
 export const MODULE_REGISTRY: readonly ModuleManifest[] = [
   inventory,
   finance,
+  sales,
   people,
   org,
 ];

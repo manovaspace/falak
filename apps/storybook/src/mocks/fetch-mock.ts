@@ -69,6 +69,7 @@ import {
   MOCK_SITES,
   MOCK_USER_SUBJECT,
 } from "./fixtures";
+import { salesMockResponse } from "./sales-mock";
 
 export type MockMode = "ready" | "empty" | "error";
 
@@ -1609,6 +1610,9 @@ async function handleApiRequest(
       severity_visible: true,
     });
   }
+
+  const sales = salesMockResponse(path, method, isEmpty);
+  if (sales !== null) return jsonResponse(sales);
 
   // People, IAM, Members, Plan, Modules
   if (path === "/api/v1/people/state") {

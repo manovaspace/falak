@@ -13,7 +13,7 @@ describe("module manifests", () => {
   it("lists the modules in catalog order", () => {
     assert.deepEqual(
       MODULE_REGISTRY.map((manifest) => manifest.key),
-      ["inventory", "finance", "people", "org"],
+      ["inventory", "finance", "sales", "people", "org"],
     );
   });
 

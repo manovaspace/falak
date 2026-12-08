@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { describe, it } from "node:test";
+import { sales } from "./copy/sales";
 import { copyAreas, messages } from "./messages";
 
 // The merged catalog before it was split (lib/i18n.tsx, 1,531 keys). The hash is SHA-256 of the
@@ -55,6 +56,8 @@ const ADDED_AFTER_SPLIT = [
   "accountsStaleChip",
   "accountsSortName",
   "accountsSortOldestReconciled",
+  // The sales area was added after the split; its keys are checked by the same fa/en rules.
+  ...Object.keys(sales.fa),
 ];
 
 type Area = { fa: Record<string, string>; en: Record<string, string> };
