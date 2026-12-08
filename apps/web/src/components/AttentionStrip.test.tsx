@@ -1,8 +1,14 @@
 import assert from "node:assert/strict";
-import { afterEach, describe, it } from "node:test";
+import { afterEach, describe, it, mock } from "node:test";
 import type { AttentionEntry } from "../lib/attention";
 import { messages } from "../lib/i18n";
-import { cleanup, renderWithProviders, screen, within } from "../test/render";
+import {
+  cleanup,
+  fireEvent,
+  renderWithProviders,
+  screen,
+  within,
+} from "../test/render";
 import AttentionStrip from "./AttentionStrip";
 
 const entries: AttentionEntry[] = [
@@ -87,5 +93,49 @@ describe("AttentionStrip", () => {
     assert.ok(within(unpaidItem).getByText("۳"));
     assert.equal(/\d/.test(lowItem.textContent ?? ""), false);
     assert.equal(/\d/.test(unpaidItem.textContent ?? ""), false);
+  });
+
+  it("keeps the rows and shows the retry notice when a summary failed", () => {
+    const onRetry = mock.fn();
+    renderWithProviders(
+      <AttentionStrip entries={entries} loadFailed onRetry={onRetry} />,
+    );
+
+    const region = screen.getByRole("region", {
+      name: messages.fa.needsAttention,
+    });
+    assert.equal(within(region).getAllByRole("link").length, 2);
+    assert.ok(within(region).getByRole("alert"));
+    assert.ok(within(region).getByText(messages.fa.needsAttentionLoadError));
+
+    fireEvent.click(
+      within(region).getByRole("button", { name: messages.fa.retry }),
+    );
+    assert.equal(onRetry.mock.callCount(), 1);
+  });
+
+  it("shows only the retry notice when a summary failed and no row has a count", () => {
+    renderWithProviders(
+      <AttentionStrip
+        entries={[
+          { key: "out", labelKey: "outOfStockItems", count: 0, href: "/x" },
+        ]}
+        loadFailed
+        onRetry={() => undefined}
+      />,
+    );
+
+    const region = screen.getByRole("region", {
+      name: messages.fa.needsAttention,
+    });
+    assert.equal(within(region).queryByRole("link"), null);
+    assert.ok(within(region).getByRole("alert"));
+  });
+
+  it("renders nothing when no row has a count and no summary failed", () => {
+    const { container } = renderWithProviders(
+      <AttentionStrip entries={[]} loadFailed={false} />,
+    );
+    assert.equal(container.firstChild, null);
   });
 });

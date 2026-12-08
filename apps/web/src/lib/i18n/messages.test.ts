@@ -16,6 +16,10 @@ const PRE_SPLIT_SHA256 =
 
 // Keys added after the split (the OpenWorkspaceForm strings and audit-210). They are not part of the pre-split hash.
 const ADDED_AFTER_SPLIT = [
+  "openDiscrepancies",
+  "unreconciledAccounts",
+  "unclosedDayCloses",
+  "needsAttentionLoadError",
   "workspaceAddressLabel",
   "workspaceAddressInvalid",
   "workspaceOpenButton",

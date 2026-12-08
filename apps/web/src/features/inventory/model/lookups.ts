@@ -63,6 +63,7 @@ export interface StockAlerts {
   out: number;
   total: number;
   status: LookupStatus;
+  retry: () => void;
 }
 
 export interface OperatorsPageParams {

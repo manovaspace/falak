@@ -148,14 +148,18 @@ export function useCategoryExpensesPage(categoryId: string, page: number) {
   });
 }
 
-export function useUnpaidExpenseCount(enabled = true): number {
-  const result = useQuery({
+/** Unpaid expense count query; `data.total` is the count, and the query reports failures. */
+export function useUnpaidExpenseQuery(enabled = true) {
+  return useQuery({
     queryKey: [...expenseKeys.list, "unpaid-count"] as const,
     queryFn: () =>
       opsApi.listEntries({ status: "unpaid", page: 1, page_size: 1 }),
     enabled,
   });
-  return result.data?.total ?? 0;
+}
+
+export function useUnpaidExpenseCount(enabled = true): number {
+  return useUnpaidExpenseQuery(enabled).data?.total ?? 0;
 }
 
 /**
