@@ -1,5 +1,69 @@
 # Changelog
 
+## [0.48.0](https://github.com/manovaspace/falak/compare/v0.47.1...v0.48.0) (2026-12-08)
+
+
+### Features
+
+* **api:** cheque allowed_actions, owner reverse bounce, and cheque_id on expense payments ([#1194](https://github.com/manovaspace/falak/issues/1194)) ([f284f97](https://github.com/manovaspace/falak/commit/f284f9720d3638045f94250f6e9910e763e5c06c)), closes [#1165](https://github.com/manovaspace/falak/issues/1165)
+* **api:** employee party link on the people state and advance settlement on the payslip read ([#1195](https://github.com/manovaspace/falak/issues/1195)) ([fb3708d](https://github.com/manovaspace/falak/commit/fb3708dc19d9af31f29cb9437829ae5cf54e989b)), closes [#1175](https://github.com/manovaspace/falak/issues/1175)
+* **api:** engagement rate read, work log void, and engagement type filter ([#1199](https://github.com/manovaspace/falak/issues/1199)) ([8e98cdc](https://github.com/manovaspace/falak/commit/8e98cdcbc7ea43c1daaf82ff8c28555f715cfa78))
+* **api:** one refusal code per work log, rate, advance and settlement refusal ([#1202](https://github.com/manovaspace/falak/issues/1202)) ([15eb7d9](https://github.com/manovaspace/falak/commit/15eb7d99a277bed6403d7442cd448c7dd0e4804d))
+* **api:** whole-Toman rule for tip payouts ([#1205](https://github.com/manovaspace/falak/issues/1205)) ([e82cafa](https://github.com/manovaspace/falak/commit/e82cafac776b1c886cd9e109f4e8eaf8faca3159))
+* **console,api:** complete staff console polish, tenant lifecycle, plans CRUD, and usage ([#1073](https://github.com/manovaspace/falak/issues/1073)) ([e37a616](https://github.com/manovaspace/falak/commit/e37a616411ef5a11b772280897cbd89fb8a0fe55))
+* **iam:** add scoped_permissions to session and scope dashboard reads ([#1132](https://github.com/manovaspace/falak/issues/1132)) ([ab2b045](https://github.com/manovaspace/falak/commit/ab2b045c461b2f3314840f741408571fb787999e))
+* **iam:** resolve or dismiss member access requests ([#1157](https://github.com/manovaspace/falak/issues/1157)) ([d8730fb](https://github.com/manovaspace/falak/commit/d8730fb0b6fc23926538729e3175436a34665b00)), closes [#1123](https://github.com/manovaspace/falak/issues/1123)
+* **identity:** org-wide default amount limit with per-assignment override ([#1152](https://github.com/manovaspace/falak/issues/1152)) ([460e3d1](https://github.com/manovaspace/falak/commit/460e3d14039586ee4366d03559f0740839afc777)), closes [#1102](https://github.com/manovaspace/falak/issues/1102)
+* **parties:** name-only party lookup for accountants and cashiers ([#1149](https://github.com/manovaspace/falak/issues/1149)) ([23a9e60](https://github.com/manovaspace/falak/commit/23a9e60504d5aed1ee02af222871d767b9b5f9fc)), closes [#1106](https://github.com/manovaspace/falak/issues/1106)
+* **reports:** allow reports.read on reference units; cash report stays currency-only ([#1158](https://github.com/manovaspace/falak/issues/1158)) ([a4cb06a](https://github.com/manovaspace/falak/commit/a4cb06ad259859d28963a3168d077764782cdd8a)), closes [#1124](https://github.com/manovaspace/falak/issues/1124)
+* **ui:** access review page ([#1209](https://github.com/manovaspace/falak/issues/1209)) ([2af62fa](https://github.com/manovaspace/falak/commit/2af62fad88fe3b38022252ca5c8f90316523ecc1)), closes [#1172](https://github.com/manovaspace/falak/issues/1172)
+* **ui:** cheque books register and detail sheet ([#1213](https://github.com/manovaspace/falak/issues/1213)) ([f1faefb](https://github.com/manovaspace/falak/commit/f1faefba7d4b407cac4ce8e846e9133d4ab67185)), closes [#1167](https://github.com/manovaspace/falak/issues/1167)
+* **ui:** cheque payments and transitions ([#1212](https://github.com/manovaspace/falak/issues/1212)) ([0cd052e](https://github.com/manovaspace/falak/commit/0cd052eb5d319b9b2df496a7ca7e02d98a96de90)), closes [#1168](https://github.com/manovaspace/falak/issues/1168)
+* **ui:** cheques register ([#1198](https://github.com/manovaspace/falak/issues/1198)) ([abea2be](https://github.com/manovaspace/falak/commit/abea2be26a2b42325059aa825770882c95a4b54f))
+* **ui:** discrepancies inbox and detail ([#1193](https://github.com/manovaspace/falak/issues/1193)) ([1eddd36](https://github.com/manovaspace/falak/commit/1eddd3664352032550222f1ec50f1bf09ca88771)), closes [#573](https://github.com/manovaspace/falak/issues/573)
+* **ui:** finance reports (P&L, Cash, Totals) ([#1208](https://github.com/manovaspace/falak/issues/1208)) ([a0c92fa](https://github.com/manovaspace/falak/commit/a0c92fa9c6853d20a42ce99e8284f491fd3d3199)), closes [#1171](https://github.com/manovaspace/falak/issues/1171)
+* **ui:** guarantee cheques ([#1214](https://github.com/manovaspace/falak/issues/1214)) ([bb60b01](https://github.com/manovaspace/falak/commit/bb60b01769d24fc2fc6fbf4b0754f8542b5f5836)), closes [#1169](https://github.com/manovaspace/falak/issues/1169)
+* **ui:** money account reconciliation ([#1187](https://github.com/manovaspace/falak/issues/1187)) ([ff82154](https://github.com/manovaspace/falak/commit/ff82154d17dcbcd656d5d099476d0c22f4bbde31)), closes [#571](https://github.com/manovaspace/falak/issues/571)
+* **ui:** offboarding checklist sheet ([#1210](https://github.com/manovaspace/falak/issues/1210)) ([d4a677c](https://github.com/manovaspace/falak/commit/d4a677cebf36ba4c52515915e5188753c41542fb)), closes [#1173](https://github.com/manovaspace/falak/issues/1173)
+* **ui:** refusal and request access dialog ([#1211](https://github.com/manovaspace/falak/issues/1211)) ([8b8d7dc](https://github.com/manovaspace/falak/commit/8b8d7dc84dd9d2c55d2fe916da94fe5fe3199898)), closes [#1174](https://github.com/manovaspace/falak/issues/1174)
+* **ui:** sales day close ([#1189](https://github.com/manovaspace/falak/issues/1189)) ([d5e4b7f](https://github.com/manovaspace/falak/commit/d5e4b7fa9d31c13ae127e8885ff364260e63b0b6)), closes [#572](https://github.com/manovaspace/falak/issues/572)
+* **ui:** unified shell notification bell ([#1197](https://github.com/manovaspace/falak/issues/1197)) ([6cbd651](https://github.com/manovaspace/falak/commit/6cbd651073637effdd56ce9bd0d73f0ed5f56580))
+* **ui:** workspace needs-attention strip ([#1196](https://github.com/manovaspace/falak/issues/1196)) ([9809a36](https://github.com/manovaspace/falak/commit/9809a3678bb61e62a18085bd7f57649879995ae1)), closes [#574](https://github.com/manovaspace/falak/issues/574)
+* **web:** page and form builder from the capability manifest ([#1159](https://github.com/manovaspace/falak/issues/1159)) ([a0ce5af](https://github.com/manovaspace/falak/commit/a0ce5afbe5f2d56efc0a88a52db6b2a174795922)), closes [#538](https://github.com/manovaspace/falak/issues/538)
+
+
+### Bug Fixes
+
+* **api:** align OpenAPI EntityRefSummary with refs.Summary wire shape ([#1204](https://github.com/manovaspace/falak/issues/1204)) ([427305f](https://github.com/manovaspace/falak/commit/427305f183cc0f3fa49c2629bb8690a2e5825fa6))
+* **api:** fail closed in allowed_actions when no permission checker is present ([#1141](https://github.com/manovaspace/falak/issues/1141)) ([c8f9827](https://github.com/manovaspace/falak/commit/c8f9827a84abd85c5db8c3d58c7f25aab8276d7f)), closes [#1100](https://github.com/manovaspace/falak/issues/1100)
+* **api:** hide payroll rows from every finance list without people.payroll.read ([#1203](https://github.com/manovaspace/falak/issues/1203)) ([7657957](https://github.com/manovaspace/falak/commit/7657957907b11819733f140fcf019dd7f2edcb6e))
+* **api:** resolve golangci-lint errors and start nats in go-integration ([#1135](https://github.com/manovaspace/falak/issues/1135)) ([a5ac10f](https://github.com/manovaspace/falak/commit/a5ac10ffacebebe241edd78b44f758406ec57c9f))
+* **api:** update auth-event revoke test and movement visibility fixture ([#1136](https://github.com/manovaspace/falak/issues/1136)) ([a413675](https://github.com/manovaspace/falak/commit/a41367554562f74af46d10442c1755abf020a412))
+* **ci:** pass FALAK_TEST_NATS_URL to release-tier Go integration tests ([#1138](https://github.com/manovaspace/falak/issues/1138)) ([db07f3b](https://github.com/manovaspace/falak/commit/db07f3b59e3eb41801dc014ccc67e79fd11888d2))
+* **ci:** set GOFLAGS=-timeout=25m for release-tier Go integration tests ([#1137](https://github.com/manovaspace/falak/issues/1137)) ([b1a2a6e](https://github.com/manovaspace/falak/commit/b1a2a6e169eecc2579e3e92ac056132716903a63))
+* **expenses:** keep the last Rial digit in payslip entry amounts ([#1155](https://github.com/manovaspace/falak/issues/1155)) ([712612c](https://github.com/manovaspace/falak/commit/712612c822ae8aef922425b509d0b68ba721867e)), closes [#1148](https://github.com/manovaspace/falak/issues/1148)
+* **iam:** count owner in last-admin guard, derive fixable_by and developer role ([#1133](https://github.com/manovaspace/falak/issues/1133)) ([4c5a93f](https://github.com/manovaspace/falak/commit/4c5a93f71ea5114f4ed2c76eb88cc432364fa542))
+* **iam:** enforce permissions and mask contacts on member routes ([#1128](https://github.com/manovaspace/falak/issues/1128)) ([0adda24](https://github.com/manovaspace/falak/commit/0adda246244e0f48cdcb8a556d2747353604032f))
+* **iam:** retire users.staff.manage and align members/invite UI with server rules ([#1131](https://github.com/manovaspace/falak/issues/1131)) ([6ef8191](https://github.com/manovaspace/falak/commit/6ef819154bab080afa3f2c716eb7772e6b50df60))
+* **identity:** developer is a Manova system role tenants cannot grant ([#1145](https://github.com/manovaspace/falak/issues/1145)) ([2de6fed](https://github.com/manovaspace/falak/commit/2de6fede1fe5125c23c6df3438d283dfcc444897)), closes [#1103](https://github.com/manovaspace/falak/issues/1103)
+* **inventory:** enforce per-location movement visibility in SQL ([#1129](https://github.com/manovaspace/falak/issues/1129)) ([5053e69](https://github.com/manovaspace/falak/commit/5053e698a143006206232c5bbdd66fb51c11035a))
+* **people:** mask payslip mutation responses without people.payroll.read ([#1163](https://github.com/manovaspace/falak/issues/1163)) ([cf11f98](https://github.com/manovaspace/falak/commit/cf11f987317107034e3311e12a84efd605efb942)), closes [#1162](https://github.com/manovaspace/falak/issues/1162)
+* **people:** refuse fractional Toman amounts instead of skipping them ([#1147](https://github.com/manovaspace/falak/issues/1147)) ([642a16c](https://github.com/manovaspace/falak/commit/642a16c6a9bd26ab2d574fac2cce8685305e3d0c)), closes [#1105](https://github.com/manovaspace/falak/issues/1105)
+* **sales:** persist the tip-box discrepancy id on the day close ([#1144](https://github.com/manovaspace/falak/issues/1144)) ([d869267](https://github.com/manovaspace/falak/commit/d869267f61d52bf0f2bf384309d4dfc6fe7f85d0)), closes [#1101](https://github.com/manovaspace/falak/issues/1101)
+* **staff:** surface and retry tenant domain registration failures ([#1146](https://github.com/manovaspace/falak/issues/1146)) ([1d99cb9](https://github.com/manovaspace/falak/commit/1d99cb92b7bb444536d7a12f74b2e373a01dc22e)), closes [#1104](https://github.com/manovaspace/falak/issues/1104)
+* **web:** add accessible name to EmployeeAccountField Combobox ([#1206](https://github.com/manovaspace/falak/issues/1206)) ([435be7d](https://github.com/manovaspace/falak/commit/435be7d05dc368cf83c647ffd1b3ce85b282a928))
+* **web:** focus the selected sort option when the sort sheet opens ([#1139](https://github.com/manovaspace/falak/issues/1139)) ([dae5ed4](https://github.com/manovaspace/falak/commit/dae5ed41a1c8fb0f367f612d570346782a5d7fc4)), closes [#980](https://github.com/manovaspace/falak/issues/980)
+* **web:** keep loading status outside hidden skeleton row lists ([#1140](https://github.com/manovaspace/falak/issues/1140)) ([fc4f643](https://github.com/manovaspace/falak/commit/fc4f643f0105fe91857a5769b2c49ca7c234015e)), closes [#1064](https://github.com/manovaspace/falak/issues/1064)
+* **web:** keep pressable text-only row actions at full row height ([#1143](https://github.com/manovaspace/falak/issues/1143)) ([832c91b](https://github.com/manovaspace/falak/commit/832c91b3bddb08d88c49608ce7fa6bc7b6cabdff)), closes [#1089](https://github.com/manovaspace/falak/issues/1089)
+* **web:** label scrollable Sheet body region for keyboard users ([#1207](https://github.com/manovaspace/falak/issues/1207)) ([234540a](https://github.com/manovaspace/falak/commit/234540a630d05af1f94ddd141ca7495d388d542e)), closes [#1188](https://github.com/manovaspace/falak/issues/1188)
+* **web:** replace role gates with permission checks ([#1130](https://github.com/manovaspace/falak/issues/1130)) ([3109cc7](https://github.com/manovaspace/falak/commit/3109cc7f5de3c204a2bee7380a26f654358c0171))
+* **web:** resolve remaining frontend audit findings ([#210](https://github.com/manovaspace/falak/issues/210)) ([#1118](https://github.com/manovaspace/falak/issues/1118)) ([3087965](https://github.com/manovaspace/falak/commit/30879650ae5b918b1dc5d4182675585690397a7d))
+
+
+### Code Refactoring
+
+* **web:** trim ProfilePage.tsx look overrides from 7 to 4 ([#1126](https://github.com/manovaspace/falak/issues/1126)) ([d8ef071](https://github.com/manovaspace/falak/commit/d8ef0715aa7828480571319a12566d772ca5133d))
+
 ## [0.47.1](https://github.com/manovaspace/falak/compare/v0.47.0...v0.47.1) (2026-12-07)
 
 
