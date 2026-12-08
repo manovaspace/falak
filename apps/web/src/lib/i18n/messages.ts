@@ -1,3 +1,4 @@
+import { accessRequests } from "./copy/access-requests";
 import { accessReview } from "./copy/access-review";
 import { auth } from "./copy/auth";
 import { cheques } from "./copy/cheques";
@@ -44,6 +45,7 @@ export const copyAreas = {
   orgMembers,
   accessReview,
   offboarding,
+  accessRequests,
   people,
   sales,
   cheques,
@@ -71,6 +73,7 @@ export const messages = {
     ...orgMembers.fa,
     ...accessReview.fa,
     ...offboarding.fa,
+    ...accessRequests.fa,
     ...people.fa,
     ...sales.fa,
     ...cheques.fa,
@@ -96,6 +99,7 @@ export const messages = {
     ...orgMembers.en,
     ...accessReview.en,
     ...offboarding.en,
+    ...accessRequests.en,
     ...people.en,
     ...sales.en,
     ...cheques.en,

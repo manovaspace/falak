@@ -184,3 +184,30 @@ export function useIamMemberReview(subject: string, enabled = true) {
     enabled: enabled && Boolean(subject),
   });
 }
+
+export function useIamAccessRequests(enabled = true) {
+  return useQuery({
+    queryKey: iamKeys.accessRequests("pending"),
+    queryFn: () => opsApi.listIamAccessRequests({ status: "pending" }),
+    enabled,
+  });
+}
+
+export function useResolveIamAccessRequest() {
+  const client = useQueryClient();
+  return useMutation<
+    unknown,
+    unknown,
+    { id: string; decision: "approved" | "dismissed" }
+  >({
+    mutationFn: ({ id, decision }) =>
+      opsApi.resolveIamAccessRequest(id, { decision }),
+    onSuccess: () =>
+      Promise.all([
+        client.invalidateQueries({
+          queryKey: iamKeys.accessRequests("pending"),
+        }),
+        invalidateAccess(client),
+      ]),
+  });
+}

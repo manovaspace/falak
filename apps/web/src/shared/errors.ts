@@ -131,6 +131,28 @@ export function isForbidden(error: unknown): boolean {
   return error instanceof OpsApiError && error.status === 403;
 }
 
+/** True when the API answered 429: rate limit reached. */
+export function isRateLimited(error: unknown): boolean {
+  return error instanceof OpsApiError && error.status === 429;
+}
+
+export type ErrorRefusalInfo = {
+  reason?: string;
+  missingPermission?: string;
+  fixableBy?: readonly string[];
+};
+
+export function refusalFromError(error: unknown): ErrorRefusalInfo | null {
+  if (!(error instanceof OpsApiError) || error.status !== 403) {
+    return null;
+  }
+  return {
+    reason: error.reason ?? "forbidden",
+    missingPermission: error.missingPermission,
+    fixableBy: error.fixableBy,
+  };
+}
+
 /**
  * Refusals that mean the same on every screen. An area that names one of
  * these codes itself keeps its own copy; every other area gets this one.

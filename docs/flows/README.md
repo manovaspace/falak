@@ -25,7 +25,7 @@ Copy `docs/flows/_template.md` to `docs/flows/<module>/<flow>.md`. Set `id` to `
 | Workspace home (خانه فضای کاری) | [workspace/home](workspace/home.md) | `/`, `/inventory`, `/falak-home` |
 | Needs-attention strip (draft) | [workspace/needs-attention-strip](workspace/needs-attention-strip.md) | `/`, `/finance`, `/inventory`, `/people`, `/sales` |
 | Notification bell (draft) | [workspace/notification-bell](workspace/notification-bell.md) | `/` (app shell) |
-| Refusal sentence and request access (draft) | [workspace/refusal-and-request-access](workspace/refusal-and-request-access.md) | `/org/access-requests` |
+| Refusal sentence and request access (draft) | [workspace/refusal-and-request-access](workspace/refusal-and-request-access.md) | `/org/members` (section) |
 
 ### Inventory
 
