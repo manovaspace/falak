@@ -1,11 +1,13 @@
 "use client";
 
 import type {
+  HandoverOffboardingRequest,
   Member,
   MemberInvite,
   MemberInviteCreated,
   MemberInviteInput,
   MemberTierInput,
+  OffboardingChecklist,
 } from "@falak/core/api/generated";
 import {
   keepPreviousData,
@@ -124,4 +126,28 @@ export function useRemoveMember() {
     mutationFn: (subject) => opsApi.removeMember(subject),
     onSuccess: () => invalidateMembers(client),
   });
+}
+
+export function useMemberOffboarding(
+  subject: string | null,
+  initialData?: OffboardingChecklist,
+) {
+  return useQuery({
+    queryKey: memberKeys.offboarding(subject ?? ""),
+    queryFn: () => opsApi.getMemberOffboarding(subject ?? ""),
+    enabled: Boolean(subject),
+    initialData,
+  });
+}
+
+export function useHandoverMemberOffboarding(subject: string) {
+  const client = useQueryClient();
+  return useMutation<OffboardingChecklist, unknown, HandoverOffboardingRequest>(
+    {
+      mutationFn: (input) => opsApi.handoverMemberOffboarding(subject, input),
+      onSuccess: (updated) => {
+        client.setQueryData(memberKeys.offboarding(subject), updated);
+      },
+    },
+  );
 }

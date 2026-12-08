@@ -6,6 +6,7 @@ import OrgPartiesRoute from "@falak/web/app/(ops)/org/parties/page";
 import OrgPlanRoute from "@falak/web/app/(ops)/org/plan/page";
 import SettingsRolesRoute from "@falak/web/app/(ops)/org/roles/page";
 import PeopleLayout from "@falak/web/app/(ops)/people/layout";
+import { OffboardingSheet } from "@falak/web/features/org/members/OffboardingSheet";
 import { StaffPage } from "@falak/web/features/people/StaffPage";
 import type { Decorator, Meta, StoryObj } from "@storybook/react-vite";
 import { useEffect } from "react";
@@ -349,4 +350,50 @@ export const AccessReviewMember: StoryObj = {
     },
   },
   render: renderAccessReview,
+};
+
+export const OffboardingOpenItems: StoryObj = {
+  parameters: {
+    falakRouter: { pathname: "/org/members" },
+  },
+  render: () => (
+    <OpsLayout>
+      <OffboardingSheet
+        member={{
+          subject: "sub-sara",
+          display_name: "سارا محمدی",
+          tier: "member",
+          status: "active",
+          joined_at: "2026-01-01T00:00:00Z",
+          roles: [],
+        }}
+        intent="suspend"
+        initialChecklist={{
+          subject: "sub-sara",
+          total_open: 2,
+          petty_cash_accounts: [
+            {
+              id: "pc-1",
+              label: "تنخواه شعبه ۱",
+              currency: "IRR",
+              balance_minor_units: 500000,
+            },
+          ],
+          drafts: [
+            {
+              id: "dr-1",
+              title: "خرید قهوه",
+              entered_amount: "120000",
+              updated_at: "2026-12-08T10:00:00Z",
+            },
+          ],
+          discrepancies: [],
+          cheques: [],
+          assets: [],
+        }}
+        onProceed={() => {}}
+        onClose={() => {}}
+      />
+    </OpsLayout>
+  ),
 };

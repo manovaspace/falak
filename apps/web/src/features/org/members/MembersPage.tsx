@@ -48,6 +48,7 @@ import type { MemberAction } from "./MemberActionsSheet";
 import { MemberListTable } from "./MemberListTable";
 import { MembersOverlays } from "./MembersOverlays";
 import { PendingInvites } from "./PendingInvites";
+import { useOffboardingTarget } from "./use-offboarding-target";
 
 type Notice = { tone: "success" | "error"; text: string };
 
@@ -86,6 +87,7 @@ export function MembersPage() {
   const actionMember = overlay.kind === "actions" ? overlay.member : null;
   const roleMember = overlay.kind === "roles" ? overlay.member : null;
   const [notice, setNotice] = useState<Notice | null>(null);
+  const offboarding = useOffboardingTarget(locale, t);
 
   const debouncedSearch = useDebouncedValue(search, 300);
   const plan = memberListPlan({ search: debouncedSearch, page, filter });
@@ -161,10 +163,25 @@ export function MembersPage() {
     }
   };
 
+  const runDestructive = (member: Member, intent: "suspend" | "remove") =>
+    void offboarding.confirmAndRun(member, intent, confirm, () =>
+      perform(
+        () =>
+          intent === "suspend"
+            ? suspend.mutateAsync(member.subject)
+            : remove.mutateAsync(member.subject),
+        intent,
+      ),
+    );
+
   const runAction = async (member: Member, action: MemberAction) => {
     setNotice(null);
     if (action.kind === "roles") {
       dispatch({ type: "openRoles", member });
+      return;
+    }
+    if (action.kind === "offboarding") {
+      offboarding.openInspect(member);
       return;
     }
     const name = memberDisplayName(member, locale);
@@ -184,17 +201,6 @@ export function MembersPage() {
       );
       return;
     }
-    if (action.kind === "suspend") {
-      const confirmed = await confirm({
-        title: t("memberSuspendTitle"),
-        body: t("memberSuspendBody"),
-        confirmLabel: t("memberSuspendConfirm"),
-        tone: "warning",
-      });
-      if (!confirmed) return;
-      await perform(() => suspend.mutateAsync(member.subject), "suspend");
-      return;
-    }
     if (action.kind === "reactivate") {
       const confirmed = await confirm({
         title: t("memberReactivateTitle"),
@@ -205,14 +211,9 @@ export function MembersPage() {
       await perform(() => reactivate.mutateAsync(member.subject), "reactivate");
       return;
     }
-    const confirmed = await confirm({
-      title: t("memberRemoveTitle"),
-      body: t("memberRemoveBody").replace("{name}", name),
-      confirmLabel: t("memberRemoveConfirm"),
-      tone: "danger",
-    });
-    if (!confirmed) return;
-    await perform(() => remove.mutateAsync(member.subject), "remove");
+    const intent = action.kind === "suspend" ? "suspend" : "remove";
+    if (await offboarding.openBeforeDestructive(member, intent)) return;
+    runDestructive(member, intent);
   };
 
   const tierFilterOptions: ListPageSortOption[] = [
@@ -374,6 +375,12 @@ export function MembersPage() {
         roles={roles.data ?? []}
         sites={sites.sites}
         locations={locations.locations}
+        offboardingTarget={offboarding.target}
+        onCloseOffboarding={offboarding.close}
+        onProceedOffboarding={(member, intent) => {
+          offboarding.close();
+          runDestructive(member, intent);
+        }}
         onClose={() => dispatch({ type: "close" })}
         onChooseAction={(member, action) => {
           dispatch({ type: "close" });

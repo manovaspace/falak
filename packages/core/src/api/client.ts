@@ -72,6 +72,7 @@ import type {
   GetTotalsReportData,
   GoogleAuthorization,
   GoogleLinked,
+  HandoverOffboardingRequest,
   IamAssignment,
   IamAssignmentInput,
   IamAuditPage,
@@ -131,6 +132,7 @@ import type {
   MovementSummary,
   Notification,
   NotificationListResult,
+  OffboardingChecklist,
   Party,
   PartyPage,
   PartyPaymentDetail,
@@ -250,6 +252,7 @@ import {
   getFinancePayment,
   getItem,
   getLocation,
+  getMemberOffboarding,
   getMoneyAccount,
   getMovementSummary,
   getMyCapabilities,
@@ -261,6 +264,7 @@ import {
   getSignInMethods,
   getTipBalances,
   getTotalsReport,
+  handoverMemberOffboarding,
   linkPartyMember,
   listAccounts,
   listCategories,
@@ -1193,6 +1197,30 @@ export class OpsApiClient {
       revokeSessions({
         client: this.sdkClient,
         body: { keep_current: keepCurrent },
+      }),
+    );
+  }
+
+  /** Open responsibilities (petty cash, drafts, discrepancies, cheques, assets) for offboarding. */
+  getMemberOffboarding(subject: string): Promise<OffboardingChecklist> {
+    return this.read(
+      getMemberOffboarding({
+        client: this.sdkClient,
+        path: { subject },
+      }),
+    );
+  }
+
+  /** Hands over selected offboarding items to another active member and returns the updated checklist. */
+  handoverMemberOffboarding(
+    subject: string,
+    input: HandoverOffboardingRequest,
+  ): Promise<OffboardingChecklist> {
+    return this.read(
+      handoverMemberOffboarding({
+        client: this.sdkClient,
+        path: { subject },
+        body: input,
       }),
     );
   }

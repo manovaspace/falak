@@ -38,7 +38,8 @@ export type MemberAction =
   | { kind: "suspend" }
   | { kind: "reactivate" }
   | { kind: "remove" }
-  | { kind: "roles" };
+  | { kind: "roles" }
+  | { kind: "offboarding" };
 
 /**
  * The actions for one member, as a bottom sheet. Only the actions the caller
@@ -149,6 +150,17 @@ export function MemberActionsSheet({
                   {t("accessReviewInspectMember")}
                 </span>
               </Link>
+            </Row>
+          )}
+          {can("iam.members.suspend") && (
+            <Row
+              chevron
+              leading={<ActionIcon name="list" className={neutralIcon} />}
+              onPress={() => onAction({ kind: "offboarding" })}
+            >
+              <span className="text-sm font-semibold">
+                {t("offboardingActionChecklist")}
+              </span>
             </Row>
           )}
         </RowList>
