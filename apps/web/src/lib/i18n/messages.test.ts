@@ -9,6 +9,7 @@ import { chequeBooks } from "./copy/cheque-books";
 import { chequeCalendar } from "./copy/cheque-calendar";
 import { chequeTransitions } from "./copy/cheque-transitions";
 import { cheques } from "./copy/cheques";
+import { employeeParty } from "./copy/employee-party";
 import { financeReports } from "./copy/finance-reports";
 import { guarantees } from "./copy/guarantees";
 import { offboarding } from "./copy/offboarding";
@@ -187,6 +188,7 @@ const ADDED_AFTER_SPLIT = [
   ...Object.keys(chequeBooks.fa),
   ...Object.keys(chequeCalendar.fa),
   ...Object.keys(guarantees.fa),
+  ...Object.keys(employeeParty.fa),
 ];
 
 type Area = { fa: Record<string, string>; en: Record<string, string> };

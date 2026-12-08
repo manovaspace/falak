@@ -7,6 +7,7 @@ import { chequeTransitions } from "./copy/cheque-transitions";
 import { cheques } from "./copy/cheques";
 import { common } from "./copy/common";
 import { discrepancies } from "./copy/discrepancies";
+import { employeeParty } from "./copy/employee-party";
 import { errors } from "./copy/errors";
 import { finance } from "./copy/finance";
 import { financeAccounts } from "./copy/finance-accounts";
@@ -51,6 +52,7 @@ export const copyAreas = {
   offboarding,
   accessRequests,
   people,
+  employeeParty,
   sales,
   cheques,
   chequeTransitions,
@@ -83,6 +85,7 @@ export const messages = {
     ...offboarding.fa,
     ...accessRequests.fa,
     ...people.fa,
+    ...employeeParty.fa,
     ...sales.fa,
     ...cheques.fa,
     ...chequeTransitions.fa,
@@ -113,6 +116,7 @@ export const messages = {
     ...offboarding.en,
     ...accessRequests.en,
     ...people.en,
+    ...employeeParty.en,
     ...sales.en,
     ...cheques.en,
     ...chequeTransitions.en,

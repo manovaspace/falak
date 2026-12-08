@@ -292,6 +292,7 @@ import {
   getMyCapabilities,
   getParty,
   getPeopleDocument,
+  getPeopleEngagementRates,
   getPlan,
   getProfitAndLossReport,
   getProvider,
@@ -338,6 +339,8 @@ import {
   listMyNotifications,
   listParties,
   listPartyPaymentDetails,
+  listPeoplePayslips,
+  listPeopleWorkLogs,
   listProviders,
   listReasons,
   listReferenceUnits,
@@ -1915,6 +1918,30 @@ export class OpsApiClient {
     query?: NonNullable<GetChequeRemindersData["query"]>,
   ): Promise<ChequeReminders> {
     return this.read(getChequeReminders({ client: this.sdkClient, query }));
+  }
+
+  /** Lists live payslips for a period (`YYYY-MM`). */
+  listPeoplePayslips(period: string) {
+    return this.read(
+      listPeoplePayslips({ client: this.sdkClient, query: { period } }),
+    );
+  }
+
+  /** Lists work logs for a period (`YYYY-MM`). */
+  listPeopleWorkLogs(period: string) {
+    return this.read(
+      listPeopleWorkLogs({ client: this.sdkClient, query: { period } }),
+    );
+  }
+
+  /** Gets the current rate in effect and history for an engagement. */
+  getPeopleEngagementRates(engagementId: string) {
+    return this.read(
+      getPeopleEngagementRates({
+        client: this.sdkClient,
+        query: { engagement_id: engagementId },
+      }),
+    );
   }
 
   /** Records an issued or received payment cheque. */
