@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, it } from "node:test";
-import { lookupKeys } from "../features/inventory/api/keys";
 import { messages } from "../lib/i18n";
 import { ShellTitleProvider, useShellTitle } from "../lib/shell-title";
 import type { Store, User } from "../lib/store";
@@ -266,7 +265,9 @@ describe("AppShell rendered behaviour", () => {
       screen.getByRole("button", { name: messages.fa.allModules }),
       screen.getByRole("button", { name: messages.fa.me }),
       menuBtn,
-      ...screen.getAllByRole("button", { name: messages.fa.alerts }),
+      ...screen.getAllByRole("button", {
+        name: messages.fa.notificationBellLabel,
+      }),
     ];
     for (const btn of buttons) {
       assert.equal(btn.getAttribute("data-size"), "icon-touch");
@@ -358,38 +359,19 @@ describe("AppShell rendered behaviour", () => {
     );
   });
 
-  it("gates alert bell on balancesVisible, hides badge when not ready, and opens AlertsSheet", () => {
+  it("shows the bell to every signed-in member and opens the notifications sheet", () => {
+    seedTestSession(["movements.read.own"]);
     renderAppShell({ store: { ...TEST_STORE, balancesVisible: false } });
-    assert.equal(
-      screen.queryByRole("button", { name: messages.fa.alerts }),
-      null,
-    );
 
-    cleanup();
-
-    const queryClient = makeTestQueryClient();
-    queryClient.setQueryData(lookupKeys.alerts, {
-      items: [],
-      status_counts: { low: 2, out: 1 },
+    const bells = screen.getAllByRole("button", {
+      name: messages.fa.notificationBellLabel,
     });
+    assert.equal(bells.length, 2);
 
-    renderAppShell(
-      { store: { ...TEST_STORE, balancesVisible: true } },
-      { queryClient, locale: "en" },
-    );
-
-    const bellBtns = screen.getAllByRole("button", {
-      name: messages.en.alerts,
-    });
-    assert.equal(bellBtns.length, 2);
-    for (const btn of bellBtns) {
-      assert.ok(btn.textContent?.includes("3"));
-    }
-
-    fireEvent.click(firstOf(bellBtns));
+    fireEvent.click(firstOf(bells));
     assert.ok(
-      screen.getByRole("dialog", { name: messages.en.alerts }),
-      "clicking bell opens AlertsSheet",
+      screen.getByRole("dialog", { name: messages.fa.notificationTitle }),
+      "clicking bell opens the notifications sheet",
     );
   });
 });

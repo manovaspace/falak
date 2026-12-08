@@ -16,6 +16,22 @@ const PRE_SPLIT_SHA256 =
 
 // Keys added after the split (the OpenWorkspaceForm strings and audit-210). They are not part of the pre-split hash.
 const ADDED_AFTER_SPLIT = [
+  "notificationBellLabel",
+  "notificationTitle",
+  "notificationMarkAllRead",
+  "notificationAllMarkedRead",
+  "notificationMarkReadFailed",
+  "notificationEmptyTitle",
+  "notificationEmptyHint",
+  "notificationUnreadLabel",
+  "notificationStockAlertsSection",
+  "notificationKindDiscrepancy",
+  "notificationKindAccessRequest",
+  "notificationDiscrepancyOpened",
+  "notificationDiscrepancyAssigned",
+  "notificationDiscrepancyOverdue",
+  "notificationAccessRequested",
+  "notificationGeneric",
   "openDiscrepancies",
   "unreconciledAccounts",
   "unclosedDayCloses",

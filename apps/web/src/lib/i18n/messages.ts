@@ -11,6 +11,7 @@ import { financePayments } from "./copy/finance-payments";
 import { financeReconcile } from "./copy/finance-reconcile";
 import { inventory } from "./copy/inventory";
 import { me } from "./copy/me";
+import { notifications } from "./copy/notifications";
 import { org } from "./copy/org";
 import { orgMembers } from "./copy/org-members";
 import { people } from "./copy/people";
@@ -23,6 +24,7 @@ export const copyAreas = {
   shell,
   auth,
   me,
+  notifications,
   errors,
   discrepancies,
   inventory,
@@ -45,6 +47,7 @@ export const messages = {
     ...shell.fa,
     ...auth.fa,
     ...me.fa,
+    ...notifications.fa,
     ...errors.fa,
     ...discrepancies.fa,
     ...inventory.fa,
@@ -65,6 +68,7 @@ export const messages = {
     ...shell.en,
     ...auth.en,
     ...me.en,
+    ...notifications.en,
     ...errors.en,
     ...discrepancies.en,
     ...inventory.en,

@@ -94,6 +94,7 @@ import type {
   ListMoneyAccountsData,
   ListMovementOperatorsData,
   ListMovementsData,
+  ListMyNotificationsData,
   ListPartiesData,
   ListProvidersData,
   ListReasonsData,
@@ -117,6 +118,8 @@ import type {
   MovementOperatorPage,
   MovementPage,
   MovementSummary,
+  Notification,
+  NotificationListResult,
   Party,
   PartyPage,
   PartyPaymentDetail,
@@ -265,6 +268,7 @@ import {
   listMoneyAccounts,
   listMovementOperators,
   listMovements,
+  listMyNotifications,
   listParties,
   listPartyPaymentDetails,
   listProviders,
@@ -274,6 +278,8 @@ import {
   listSalesPaymentMethods,
   listSitePaymentMethodAccounts,
   listStructureSites,
+  markAllMyNotificationsRead,
+  markMyNotificationRead,
   overrideEntryValuation,
   postExpenseDraft,
   putPeopleDocument,
@@ -1775,6 +1781,25 @@ export class OpsApiClient {
     query?: NonNullable<ListDiscrepanciesData["query"]>,
   ): Promise<DiscrepancyPage> {
     return this.read(listDiscrepancies({ client: this.sdkClient, query }));
+  }
+
+  /** The signed-in member's own in-app notifications, unread first. */
+  listMyNotifications(
+    query?: NonNullable<ListMyNotificationsData["query"]>,
+  ): Promise<NotificationListResult> {
+    return this.read(listMyNotifications({ client: this.sdkClient, query }));
+  }
+
+  /** Mark one of the signed-in member's notifications as read. */
+  markMyNotificationRead(id: string): Promise<Notification> {
+    return this.read(
+      markMyNotificationRead({ client: this.sdkClient, path: { id } }),
+    );
+  }
+
+  /** Mark every unread notification of the signed-in member as read. */
+  markAllMyNotificationsRead(): Promise<{ updated: number }> {
+    return this.read(markAllMyNotificationsRead({ client: this.sdkClient }));
   }
 
   /** Summary counts of open discrepancies by module and site (discrepancies.read). */
