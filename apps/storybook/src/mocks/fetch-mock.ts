@@ -1815,6 +1815,25 @@ async function handleApiRequest(
           ],
     });
   }
+  if (path === "/api/v1/iam/access-requests") {
+    return jsonResponse({
+      items: isEmpty
+        ? []
+        : [
+            {
+              id: "ar-1",
+              subject: "سارا محمدی",
+              permission: "finance.entries.write",
+              note: "نیاز به ثبت خرید",
+              status: "pending",
+              created_at: "2026-12-08T10:00:00Z",
+            },
+          ],
+      page: 1,
+      page_size: 20,
+      total: isEmpty ? 0 : 1,
+    });
+  }
 
   if (path.startsWith("/api/v1/discrepancies")) {
     return handleDiscrepancyRequest(url, init, activeConfig);

@@ -359,11 +359,6 @@ export const KIT_LOOK_OVERRIDE = {
     reason: "pre-ADR-078 look classes on kit components (min-h-11)",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
-  "components/NotAllowed.tsx": {
-    count: 2,
-    reason: "pre-ADR-078 look classes on kit components (size-7, min-h-11)",
-    issue: "https://github.com/manovaspace/falak/issues/438",
-  },
   "shell/NotTenantMember.tsx": {
     count: 5,
     reason:

@@ -76,7 +76,7 @@ AppShell
 | Element | Gate | Denied / scoped behaviour |
 | --- | --- | --- |
 | `POST /api/v1/me/access-requests` | Any active org member | Available on any eligible `403` |
-| `/org/access-requests` queue | `iam.assignments.manage` | Hidden; route shows `NotAllowed` |
+| `/org/members` requests section | `iam.assignments.manage` | Hidden; section hidden |
 
 ## Empty, loading and error states
 

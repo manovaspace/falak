@@ -43,6 +43,7 @@ import {
   useSetMemberTier,
   useSuspendMember,
 } from "../api/members";
+import { AccessRequestsSection } from "./AccessRequestsSection";
 import { useLocationOptions } from "./location-options";
 import type { MemberAction } from "./MemberActionsSheet";
 import { MemberListTable } from "./MemberListTable";
@@ -363,6 +364,7 @@ export function MembersPage() {
             t={t}
           />
         )}
+        <AccessRequestsSection />
       </AppListPage>
 
       <MembersOverlays

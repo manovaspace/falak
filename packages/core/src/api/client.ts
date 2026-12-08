@@ -1,5 +1,9 @@
 import type { Movement } from "../domain/types";
 import type {
+  AccessRequest,
+  AccessRequestInput,
+  AccessRequestPage,
+  AccessRequestResolveInput,
   AccessReviewMemberResponse,
   AccessReviewPermissionResponse,
   Account,
@@ -97,6 +101,7 @@ import type {
   ListExpensesData,
   ListFinanceMoneyAccountReconciliationsData,
   ListFinancePaymentsData,
+  ListIamAccessRequestsData,
   ListIamAuditData,
   ListInventoryBalancesData,
   ListItemLocationSettingsData,
@@ -209,6 +214,7 @@ import {
   createMemberInvite,
   createMoneyAccount,
   createMovementBatch,
+  createMyAccessRequest,
   createParty,
   createProvider,
   createTipPayout,
@@ -284,6 +290,7 @@ import {
   listExpenses,
   listFinanceMoneyAccountReconciliations,
   listFinancePayments,
+  listIamAccessRequests,
   listIamAssignments,
   listIamAudit,
   listIamPermissions,
@@ -325,6 +332,7 @@ import {
   replaceSitePaymentMethodAccounts,
   requestModule,
   resolveDiscrepancy,
+  resolveIamAccessRequest,
   restoreEntryRevision,
   restoreExpenseRevision,
   reviewIamMember,
@@ -403,6 +411,16 @@ export class OpsApiError extends Error {
     readonly code?: string | undefined,
     /** Envelope `details` when it is a plain object. */
     readonly details?: Record<string, unknown> | undefined,
+    /** Structured 403 refusal reason (forbidden, scope, module_not_enabled, amount_limit_exceeded, period_closed). */
+    readonly reason?: string | undefined,
+    /** Missing permission key on permission refusals. */
+    readonly missingPermission?: string | undefined,
+    /** Role keys that can grant the missing permission or fix the refusal. */
+    readonly fixableBy?: readonly string[] | undefined,
+    /** Configured limit in minor units when reason is amount_limit_exceeded. */
+    readonly limitMinorUnits?: number | string | undefined,
+    /** Disabled module key when reason is module_not_enabled. */
+    readonly module?: string | undefined,
   ) {
     super(message);
     this.name = "OpsApiError";
@@ -419,6 +437,11 @@ export type ApiErrorBody = {
   requestId?: string;
   code?: string;
   details?: Record<string, unknown>;
+  reason?: string;
+  missingPermission?: string;
+  fixableBy?: string[];
+  limitMinorUnits?: number | string;
+  module?: string;
 };
 
 /**
@@ -435,6 +458,11 @@ export function parseApiErrorBody(body: unknown): ApiErrorBody {
     error?: unknown;
     code?: unknown;
     details?: unknown;
+    reason?: unknown;
+    missing_permission?: unknown;
+    fixable_by?: unknown;
+    limit_minor_units?: unknown;
+    module?: unknown;
   };
   const parsed: ApiErrorBody = {};
   if (typeof fields.message === "string" && fields.message.trim())
@@ -456,6 +484,29 @@ export function parseApiErrorBody(body: unknown): ApiErrorBody {
     !Array.isArray(fields.details)
   ) {
     parsed.details = fields.details as Record<string, unknown>;
+  }
+  if (typeof fields.reason === "string" && fields.reason) {
+    parsed.reason = fields.reason;
+  }
+  if (
+    typeof fields.missing_permission === "string" &&
+    fields.missing_permission
+  ) {
+    parsed.missingPermission = fields.missing_permission;
+  }
+  if (Array.isArray(fields.fixable_by)) {
+    parsed.fixableBy = fields.fixable_by.filter(
+      (r): r is string => typeof r === "string" && r.length > 0,
+    );
+  }
+  if (
+    typeof fields.limit_minor_units === "number" ||
+    typeof fields.limit_minor_units === "string"
+  ) {
+    parsed.limitMinorUnits = fields.limit_minor_units;
+  }
+  if (typeof fields.module === "string" && fields.module) {
+    parsed.module = fields.module;
   }
   return parsed;
 }
@@ -2071,6 +2122,34 @@ export class OpsApiClient {
     );
   }
 
+  /** Submit an access request for the signed-in member. */
+  createMyAccessRequest(input: AccessRequestInput): Promise<AccessRequest> {
+    return this.read(
+      createMyAccessRequest({ client: this.sdkClient, body: input }),
+    );
+  }
+
+  /** Pending/resolved access requests for managers (iam.assignments.manage). */
+  listIamAccessRequests(
+    query?: ListIamAccessRequestsData["query"],
+  ): Promise<AccessRequestPage> {
+    return this.read(listIamAccessRequests({ client: this.sdkClient, query }));
+  }
+
+  /** Approve or dismiss an access request (iam.assignments.manage). */
+  resolveIamAccessRequest(
+    id: string,
+    input: AccessRequestResolveInput,
+  ): Promise<AccessRequest> {
+    return this.read(
+      resolveIamAccessRequest({
+        client: this.sdkClient,
+        path: { id },
+        body: input,
+      }),
+    );
+  }
+
   private async read<T>(operation: OperationResult<T>): Promise<T> {
     const result = await operation;
     if (result.error !== undefined) {
@@ -2095,6 +2174,11 @@ export class OpsApiClient {
       requestId,
       parsed.code,
       parsed.details,
+      parsed.reason,
+      parsed.missingPermission,
+      parsed.fixableBy,
+      parsed.limitMinorUnits,
+      parsed.module,
     );
   }
 }

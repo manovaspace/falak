@@ -6,6 +6,7 @@ import OrgPartiesRoute from "@falak/web/app/(ops)/org/parties/page";
 import OrgPlanRoute from "@falak/web/app/(ops)/org/plan/page";
 import SettingsRolesRoute from "@falak/web/app/(ops)/org/roles/page";
 import PeopleLayout from "@falak/web/app/(ops)/people/layout";
+import { RefusalAlert } from "@falak/web/components/RefusalAlert";
 import { OffboardingSheet } from "@falak/web/features/org/members/OffboardingSheet";
 import { StaffPage } from "@falak/web/features/people/StaffPage";
 import type { Decorator, Meta, StoryObj } from "@storybook/react-vite";
@@ -394,6 +395,23 @@ export const OffboardingOpenItems: StoryObj = {
         onProceed={() => {}}
         onClose={() => {}}
       />
+    </OpsLayout>
+  ),
+};
+
+export const RefusalWithRequestAccess: StoryObj = {
+  parameters: {
+    falakRouter: { pathname: "/org/members" },
+  },
+  render: () => (
+    <OpsLayout>
+      <div className="mx-auto max-w-2xl p-4">
+        <RefusalAlert
+          reason="scope"
+          missingPermission="finance.entries.write"
+          fixableBy={["owner", "admin"]}
+        />
+      </div>
     </OpsLayout>
   ),
 };
