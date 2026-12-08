@@ -1248,6 +1248,21 @@ func (s *PostgresStore) applyChequeTransitionMoneyEffectTx(
 		}
 	}
 
+	if res.ToStatus == ChequeStatusCleared {
+		linked, err := sqlcgen.New(tx).LockActivePaymentsForCheque(ctx, sqlcgen.LockActivePaymentsForChequeParams{
+			OrgID:    orgID,
+			ChequeID: uuid.NullUUID{UUID: chequeID, Valid: true},
+		})
+		if err != nil {
+			return err
+		}
+		for _, lp := range linked {
+			if err := postLedgerPaymentTx(ctx, tx, orgID, lp.ID); err != nil {
+				return err
+			}
+		}
+	}
+
 	if effect.AccountDeltaSign != 0 && effectiveAccountID.Valid {
 		if err := s.trySelfCloseReconciliationsTx(ctx, tx, orgID, effectiveAccountID.UUID, occurredAt.UTC(), refs.Ref{
 			Module: "finance", Type: "cheque", ID: chequeID, Version: int64(newVersion),

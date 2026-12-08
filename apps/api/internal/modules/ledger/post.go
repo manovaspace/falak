@@ -136,6 +136,12 @@ func postEntry(r Record) ([]Line, error) {
 		}
 		return pairLines(dir, rule.Account, counter, nil, r), nil
 	}
+	// Q2: a non-cash financing in entry with a party settles an advance against
+	// salary payable (Dr 2101, Cr 1210), with no money line.
+	if r.Nature == NatureFinancing && dir == DirectionIn && r.PartyID != nil &&
+		r.MoneyKind == "" && r.MoneyAccountID == nil && r.MoneyHolderID == nil && !r.TipBox {
+		return pairLines(dir, rule.Account, AccountPayable, nil, r), nil
+	}
 	counter, err := moneyCode(r.MoneyKind, r.TipBox, r.MoneyHolderID, r.MoneyAccountID)
 	if err != nil {
 		return nil, err

@@ -9,8 +9,8 @@ package expenses
 //
 // Three outcomes, kept apart:
 //   - a skip: the record has no journal entry by design (a payment with no
-//     counterparty, a cheque payment, a payment that settles a non-bill entry, an
-//     entry whose money is not yet paid, a draft). Nothing is written.
+//     counterparty, an uncleared cheque payment, a payment that settles a non-bill
+//     entry, an entry whose money is not yet paid, a draft). Nothing is written.
 //   - a refusal (ledgerstore.RefusedError): the pure posting or the loader refused
 //     the record. A user-facing write logs it with the record type, id and error,
 //     writes no journal entry for that record, and goes on. The backfill collects
@@ -178,6 +178,9 @@ func loadLedgerEntry(ctx context.Context, q *sqlcgen.Queries, orgID, entryID uui
 			}
 		case 1:
 			if !live[0].MoneyAccountID.Valid {
+				if r.Nature == ledger.NatureFinancing && dir == ledger.DirectionIn && r.PartyID != nil {
+					break
+				}
 				out.Skip = "payment of the entry has no money account"
 				return out, nil
 			}
@@ -234,15 +237,21 @@ func loadLedgerPayment(ctx context.Context, q *sqlcgen.Queries, orgID, paymentID
 		return ledgerRow{}, fmt.Errorf("ledger: load payment %s: %w", paymentID, err)
 	}
 	out := ledgerRow{At: row.PaidAt, VoidedAt: nullTimePtr(row.VoidedAt)}
+	if row.ChequeID.Valid {
+		if !row.ChequeStatus.Valid || row.ChequeStatus.String != string(ChequeStatusCleared) {
+			out.Skip = "cheque-linked payment (cheque is not cleared yet)"
+			return out, nil
+		}
+		if row.ChequeStatusAt.Valid {
+			out.At = row.ChequeStatusAt.Time
+		}
+	}
 	switch {
-	case row.ChequeID.Valid:
-		out.Skip = "cheque-linked payment (clearing treatment is open, ledger Q4)"
-		return out, nil
 	case !row.CounterpartyPartyID.Valid:
 		out.Skip = "payment without a counterparty: its entry carries the money"
 		return out, nil
 	case !row.MoneyAccountID.Valid:
-		out.Skip = "payment without a money account (non-cash settlement, ledger Q2)"
+		out.Skip = "payment without a money account (non-cash settlement, journaled on the financing entry)"
 		return out, nil
 	}
 	allocated, err := q.LedgerPaymentAllocatedEntries(ctx, sqlcgen.LedgerPaymentAllocatedEntriesParams{OrgID: orgID, PaymentID: paymentID})

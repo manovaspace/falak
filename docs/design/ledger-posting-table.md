@@ -124,12 +124,12 @@ in slice 2" is one whose exact table or source string was not checked.
 | Entries in and out | entries table, migration `00065_finance_entries` (confirm the exact table in slice 2) | E1 to E16 | confirmed shape |
 | Payments | `expenses.payments`, migration `00066_finance_payments`; cheque-linked payments are payments too | P1, P2 | confirmed |
 | Transfers | entries of type `transfer` with a receiving money account (`to_money_account_id`) | T1 | confirmed shape |
-| Cheques | `expenses.cheques`, `expenses.cheque_events` (migration `00083`) | none of its own; money moves through the linked payment | **clearing treatment: confirm in slice 2 and owner (Q4)** |
+| Cheques | `expenses.cheques`, `expenses.cheque_events` (migration `00083`) | none of its own; money moves through the linked payment when cleared (Q4) | **built (Q4)** |
 | Asset sale | in entry, nature assets, source type `asset_disposal` (`store_drafts.go`) | E13 | confirmed |
 | Asset bill line | bill entry with the asset tick, nature assets | E3 or E3b (the bill posts the money; the assets module posts none) | confirmed |
 | Payslip | `people.payslips` (migration `00093`); entry source `people` / `payslip` (`payslip_finance.go`) | E1: Dr 5201 (person), Cr 2101 (employee); payout P1 | confirmed. The issue's "pending M6" note is out of date: payroll is on `main` |
 | Advance | entry of category slug `staff_advance`, nature financing, paid out (`payslip_advances.go`) | E5 | confirmed for the advance |
-| Advance settlement | non-cash financing in through a payslip (`payslip_advances.go`) | **open (Q2)** | no rule yet |
+| Advance settlement | non-cash financing in through a payslip (`payslip_advances.go`) | Dr 2101 (employee), Cr 1210 (employee), no money line (Q2) | **built (Q2)** |
 | Day close sales | `sales.day_closes`, `sales.day_close_lines` (migrations `00074`, `00076`) | E9 per tender account | **confirm in slice 2: entry shape and source strings** |
 | Day close tips | `sales.day_close_tips` | E16 per tender account, person optional | confirm in slice 2 |
 | Day close cash over or short | in or out entry with the adjustment direction (`day_close.go`) | A1 or A2 | **confirm in slice 2: type and category** |
@@ -229,7 +229,7 @@ is a non-cash financing in: there is no money side. Proposed rule: Dr 2101 (empl
 payable), Cr 1210 (employee), with no money line. The current code requires a money account on
 E15, so the settlement has no rule yet. Confirm the proposal.
 
-**Decided 2026-12-08 (Q2).** A settlement of an advance through a payslip posts debit 2101 (employee, salary payable) and credit 1210 (employee), with no money line. Not built yet.
+**Decided 2026-12-08 (Q2).** A settlement of an advance through a payslip posts debit 2101 (employee, salary payable) and credit 1210 (employee), with no money line. **Built** (`postEntry` in `ledger/post.go`, `loadLedgerEntry` in `expenses/ledger_post.go`, `SettleAdvanceTx` in `expenses/payslip_advances.go`).
 
 **Q3. Other income in the other direction.** Design section 3 gives "—" (no meaning). The code
 refuses it (E8). The brief said to mirror. Confirm that other_income out is refused, or name the
@@ -241,7 +241,7 @@ meaning (a correction of other income would normally be a sales-style refund).
 clears, through the linked payment. Iranian practice may hold notes payable and receivable until
 clearing. Confirm which applies, and whether a cheque issued but not delivered has any posting.
 
-**Decided 2026-12-08 (Q4).** A cheque posts when it clears, through its linked payment. The case of a cheque issued but not delivered is not decided.
+**Decided 2026-12-08 (Q4).** A cheque posts when it clears, through its linked payment. **Built** (`loadLedgerPayment` in `expenses/ledger_post.go`, `applyChequeTransitionMoneyEffectTx` in `expenses/store_cheques.go`). The case of a cheque issued but not delivered is not decided.
 
 **Q5. Personal account direction (D5).** Confirm that a payment from a personal account is a
 liability to the holder (2210), not an asset as the brief said.
