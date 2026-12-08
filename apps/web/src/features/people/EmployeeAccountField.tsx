@@ -54,6 +54,7 @@ export function EmployeeAccountField({
       <Combobox
         trigger="button"
         size="lg"
+        aria-label={t("peopleAccount")}
         value={subject ?? NO_ACCOUNT}
         onChange={(next) => onChange(next === NO_ACCOUNT ? undefined : next)}
         options={options}
