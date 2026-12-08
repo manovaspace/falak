@@ -134,35 +134,6 @@ func sqlNonPayrollRowPredicate(alias string) string {
 // payroll read.
 var payrollExcludedCondition = sqlNonPayrollRowPredicate("r")
 
-// listingIsNarrowed reports whether a listing request selects rows by a party,
-// a provider or a search term, or orders them by amount. Only those can reveal one
-// employee's pay: a reader without payroll read keeps payroll rows out of them.
-// Dates, sites, categories, accounts, statuses, types, natures and source modules
-// keep the payroll rows, masked, as every other row.
-func listingIsNarrowed(c fiber.Ctx) bool {
-	if strings.TrimSpace(c.Query("q")) != "" {
-		return true
-	}
-	if amountSorts[strings.TrimSpace(c.Query("sort"))] {
-		return true
-	}
-	for key, value := range c.Queries() {
-		if strings.TrimSpace(value) == "" {
-			continue
-		}
-		lower := strings.ToLower(key)
-		for _, word := range []string{"party", "person", "counterparty", "provider", "receiver", "payee"} {
-			if strings.Contains(lower, word) {
-				return true
-			}
-		}
-	}
-	return false
-}
-
-// amountSorts are the entry orders that rank rows by amount.
-var amountSorts = map[string]bool{"amount_desc": true, "amount_asc": true, "remaining_desc": true}
-
 // refusePayrollEntryRead answers 403 when the caller may not read the payroll entry
 // behind an attachment or a file. Payroll entries carry no files of their own, but
 // the check stays with the entry so a file attached later cannot be read around it.

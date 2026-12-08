@@ -191,10 +191,16 @@ func TestFinanceReadersCannotReadOnePayThroughRowReads(t *testing.T) {
 			t.Errorf("%s leaks the payroll party %s to a reader without payroll read", read.name, f.partyID)
 		}
 	}
-	// The masked row is still in the listing.
-	list := mustCall(t, s, s.accountantToken, http.MethodGet, "/api/v1/entries", "", http.StatusOK)
-	if !strings.Contains(list, f.entryID) {
-		t.Errorf("the masked payroll row is missing from the finance reader's listing: %s", list)
+	// Finance lists leave out payroll rows for a reader without people.payroll.read.
+	for _, path := range []string{"/api/v1/entries", "/api/v1/expenses", "/api/v1/expenses/export.csv"} {
+		list := mustCall(t, s, s.accountantToken, http.MethodGet, path, "", http.StatusOK)
+		if strings.Contains(list, f.entryID) {
+			t.Errorf("%s leaked payroll entry %s to a finance reader without payroll read", path, f.entryID)
+		}
+	}
+	paymentsList := mustCall(t, s, s.accountantToken, http.MethodGet, "/api/v1/payments", "", http.StatusOK)
+	if strings.Contains(paymentsList, f.paymentID) {
+		t.Errorf("/api/v1/payments leaked payroll payment %s to a finance reader without payroll read", f.paymentID)
 	}
 }
 
