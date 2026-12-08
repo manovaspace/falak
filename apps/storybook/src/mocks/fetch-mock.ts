@@ -1841,6 +1841,63 @@ async function handleApiRequest(
   const notifications = handleNotificationRequest(url, method);
   if (notifications) return notifications;
 
+  if (path === "/api/v1/cheques/calendar") {
+    return jsonResponse({
+      from: "2026-12-01",
+      to: "2026-12-31",
+      currency: "IRR",
+      current_balance_minor_units: 50000000,
+      prior_due_issued_minor_units: 0,
+      opening_balance_minor_units: 50000000,
+      days: isEmpty
+        ? []
+        : [
+            {
+              date: "2026-12-10",
+              issued: [
+                {
+                  id: "chq-cal-1",
+                  site_id: "site-1",
+                  direction: "issued",
+                  purpose: "payment",
+                  serial: "77001",
+                  bank_code: "melli",
+                  payee_party_name: "تامین‌کننده الف",
+                  money_account_label: "بانک ملی",
+                  amount_minor_units: 10000000,
+                  currency: "IRR",
+                  issue_date: "2026-12-01",
+                  due_date: "2026-12-10",
+                  status: "delivered",
+                  status_at: "2026-12-01T10:00:00Z",
+                  allowed_actions: [],
+                  extras: {},
+                  version: 1,
+                  created_by_subject: "sub-1",
+                  created_at: "2026-12-01T10:00:00Z",
+                  updated_at: "2026-12-01T10:00:00Z",
+                },
+              ],
+              received: [],
+              issued_due_minor_units: 10000000,
+              received_total_minor_units: 0,
+              balance_after_issued_cheques_minor_units: 40000000,
+            },
+          ],
+    });
+  }
+
+  if (path === "/api/v1/cheques/reminders") {
+    return jsonResponse({
+      as_of_tehran: "2026-12-08",
+      due_window_end_tehran: "2026-12-11",
+      issued_due_short_balance: [],
+      received_due_today_undeposited: [],
+      delivered_unregistered_sayad: [],
+      guarantees_included: false,
+    });
+  }
+
   if (path.startsWith("/api/v1/cheques")) {
     return handleChequeRequest(url, init, activeConfig);
   }

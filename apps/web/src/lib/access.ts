@@ -40,6 +40,7 @@ export const ACCESS_PERMISSIONS = [
   "sales.channels.read",
   "sales.tips.payout",
   "parties.read",
+  "structure.sites.read",
   "discrepancies.read",
   "iam.roles.read",
   "iam.review.read",

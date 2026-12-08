@@ -76,6 +76,13 @@ const finance: ModuleManifest = {
       icon: "receipt",
     },
     {
+      key: "chequeCalendar",
+      path: "/finance/cheques/calendar",
+      labelKey: "chequeCalendarTitle",
+      permission: "finance.cheques.read",
+      icon: "receipt",
+    },
+    {
       key: "guarantees",
       path: "/finance/cheques/guarantees",
       labelKey: "guaranteesTitle",
