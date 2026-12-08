@@ -6,7 +6,7 @@ devices: [phone, tablet, desktop]
 routes: [/people/staff/[id]]
 permissions: [people.manage, people.payroll.read, finance.entries.read, parties.write]
 entitlement: people
-status: "draft, pending owner approval"
+status: "approved 2026-12-08"
 ---
 
 # Employee as a party (پروندهٔ طرف حساب کارمند)

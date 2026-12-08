@@ -2,7 +2,7 @@
 title: Reconcile a money account — M2 layout draft
 flow_spec: docs/flows/finance/account-reconcile.md
 routes: [/finance/accounts]
-status: draft, pending owner approval
+status: approved 2026-12-08
 ---
 
 # Reconcile a money account (`/finance/accounts`)

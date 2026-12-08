@@ -6,12 +6,12 @@ devices: [phone, tablet, desktop]
 routes: [/discrepancies]
 permissions: [discrepancies.read, discrepancies.resolve, parties.sensitive.read, inventory.cost.read, people.payroll.read]
 entitlement: none
-status: "draft, owner answers recorded"
+status: "approved 2026-12-08"
 ---
 
 # Discrepancies inbox and detail
 
-> M2 flow spec and layout draft with owner answers recorded (2026-12-02, #532). Copy uses catalog keys only (`discrepancies.*`); Persian and English strings are added to `apps/web/src/lib/i18n.tsx` during implementation.
+> M2 flow spec and layout, approved 2026-12-08 (owner answers of 2026-12-02, #532). Copy uses catalog keys only (`discrepancies.*`); Persian and English strings are added to `apps/web/src/lib/i18n.tsx` during implementation.
 
 ## Purpose and users
 

@@ -2,7 +2,7 @@
 title: Payslips list — M6 layout draft
 flow_spec: docs/flows/people/payslips.md
 routes: [/people/payroll]
-status: draft, pending owner approval
+status: approved 2026-12-08
 ---
 
 # Payslips list (`/people/payroll`)

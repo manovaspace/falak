@@ -6,7 +6,7 @@ devices: [phone, tablet, desktop]
 routes: [/finance/cheques/guarantees]
 permissions: [finance.guarantees.manage, parties.read, finance.accounts.read]
 entitlement: finance
-status: "draft, pending owner approval"
+status: "approved 2026-12-08"
 ---
 
 # Guarantee cheques (چک‌های ضمانت)

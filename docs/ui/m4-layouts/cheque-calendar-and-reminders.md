@@ -2,7 +2,7 @@
 title: Cheque calendar and reminders — M4 layout draft
 flow_spec: docs/flows/finance/cheque-calendar-and-reminders.md
 routes: [/finance/cheques/calendar, /finance]
-status: draft, pending owner approval
+status: approved 2026-12-08
 ---
 
 # Cheque calendar and reminders

@@ -6,12 +6,12 @@ devices: [phone, tablet, desktop]
 routes: [/finance/accounts]
 permissions: [finance.accounts.read, finance.accounts.reconcile, parties.sensitive.read, discrepancies.read]
 entitlement: finance
-status: "draft, owner answers recorded"
+status: "approved 2026-12-08"
 ---
 
 # Reconcile a money account
 
-> M2 flow spec and layout draft with owner answers recorded (2026-12-02, #532). Copy uses catalog keys only (`reconcile.*`, `accounts.*`); Persian and English strings are added to `apps/web/src/lib/i18n.tsx` during implementation.
+> M2 flow spec and layout, approved 2026-12-08 (owner answers of 2026-12-02, #532). Copy uses catalog keys only (`reconcile.*`, `accounts.*`); Persian and English strings are added to `apps/web/src/lib/i18n.tsx` during implementation.
 
 ## Purpose and users
 

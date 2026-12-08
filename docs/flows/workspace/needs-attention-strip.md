@@ -6,12 +6,12 @@ devices: [phone, tablet, desktop]
 routes: [/, /finance, /inventory, /people, /sales]
 permissions: [discrepancies.read, finance.entries.read, finance.accounts.read, finance.accounts.reconcile, inventory.balance.read, users.staff.manage, iam.assignments.manage, sales.day_close.read]
 entitlement: none
-status: "draft, owner answers recorded"
+status: "approved 2026-12-08"
 ---
 
 # Needs-attention strip on the home page
 
-> M2 flow spec and layout draft with owner answers recorded (2026-12-02, #532). Copy uses catalog keys only (`needsAttention.*`); Persian and English strings are added to `apps/web/src/lib/i18n.tsx` during implementation.
+> M2 flow spec and layout, approved 2026-12-08 (owner answers of 2026-12-02, #532). Copy uses catalog keys only (`needsAttention.*`); Persian and English strings are added to `apps/web/src/lib/i18n.tsx` during implementation.
 
 ## Purpose and users
 

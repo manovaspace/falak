@@ -2,7 +2,7 @@
 title: Employee as a party — M6 layout draft
 flow_spec: docs/flows/people/employee-party.md
 routes: [/people/staff/[id]]
-status: draft, pending owner approval
+status: approved 2026-12-08
 ---
 
 # Employee as a party (`/people/staff/[id]`)

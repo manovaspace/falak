@@ -6,7 +6,7 @@ devices: [phone, tablet, desktop]
 routes: [/finance/cheques/calendar, /finance]
 permissions: [finance.cheques.read, finance.guarantees.manage, finance.accounts.read, structure.sites.read]
 entitlement: finance
-status: "draft, pending owner approval"
+status: "approved 2026-12-08"
 ---
 
 # Cheque calendar and cheque reminders (سررسید چک و یادآور)

@@ -2,7 +2,7 @@
 title: Cash per account report — M3 layout draft
 flow_spec: docs/flows/finance/reports-cash.md
 routes: [/finance/reports]
-status: draft, pending owner approval
+status: approved 2026-12-08
 ---
 
 # Cash per account (`/finance/reports?tab=cash`)

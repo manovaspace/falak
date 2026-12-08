@@ -2,7 +2,7 @@
 title: Notification bell — M2 layout draft
 flow_spec: docs/flows/workspace/notification-bell.md
 routes: [/ (AppShell across all authenticated ops pages)]
-status: draft, pending owner approval
+status: approved 2026-12-08
 ---
 
 # Notification bell (`AppShell` header & unified sheet)

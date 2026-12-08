@@ -219,6 +219,8 @@ Dr payable, Cr money). Slice 2 must never post the money on the bill as well. Th
 (`ErrMoneyOnBill`) enforces this inside the posting function, but the write path must also send
 the bill with no money account. Confirm that a supplier bill is always a bill, paid or not.
 
+**Decided 2026-12-08 (Q1).** A supplier bill is always a bill, paid or not. The write path never posts money on the bill.
+
 **Q2. Financing in and advance settlement.** Design section 3 gives financing in the meaning
 "borrow, get repaid or deposit back". The brief said "Cr 2xxx payable". An employee repaying an
 advance would then never clear the 1210 receivable. This contract uses one account for both
@@ -227,26 +229,38 @@ is a non-cash financing in: there is no money side. Proposed rule: Dr 2101 (empl
 payable), Cr 1210 (employee), with no money line. The current code requires a money account on
 E15, so the settlement has no rule yet. Confirm the proposal.
 
+**Decided 2026-12-08 (Q2).** A settlement of an advance through a payslip posts debit 2101 (employee, salary payable) and credit 1210 (employee), with no money line. Not built yet.
+
 **Q3. Other income in the other direction.** Design section 3 gives "—" (no meaning). The code
 refuses it (E8). The brief said to mirror. Confirm that other_income out is refused, or name the
 meaning (a correction of other income would normally be a sales-style refund).
+
+**Decided 2026-12-08 (Q3).** An "out" record in other income is refused. No meaning is named. Not built yet in the category rules.
 
 **Q4. Cheques.** A cheque posts nothing when written or received. Its payment posts when it
 clears, through the linked payment. Iranian practice may hold notes payable and receivable until
 clearing. Confirm which applies, and whether a cheque issued but not delivered has any posting.
 
+**Decided 2026-12-08 (Q4).** A cheque posts when it clears, through its linked payment. The case of a cheque issued but not delivered is not decided.
+
 **Q5. Personal account direction (D5).** Confirm that a payment from a personal account is a
 liability to the holder (2210), not an asset as the brief said.
+
+**Decided 2026-12-08 (Q5).** A payment from a personal account is a liability to its holder (2210), as D5 says.
 
 **Q6. Owners' current account (D1).** Confirm that withdrawals and contributions share one
 account (3101), or whether drawings and capital must be separate accounts. Separate accounts
 would break the one-account-per-nature rule and need a different rule for the nature.
+
+**Decided 2026-12-08 (Q6).** Withdrawals and contributions share one account (3101), as D1 says.
 
 **Q7. Asset sale on credit.** A sale of equipment to a buyer on credit has no rule (the record
 needs a money account). Confirm whether it needs a receivable from the buyer, and which account.
 
 **Q8. Refunds against a party.** A credit note on a bill (E7, E12) uses the payable or receivable.
 Confirm this is what the owner expects for supplier and customer credit notes.
+
+**Decided 2026-12-08 (Q8).** Supplier and customer credit notes use the payable or the receivable (E7, E12).
 
 **Q9. Account names.** The Persian and English names in section 2 are drafts. Confirm them with
 the accountant before the export mapping (slice 4).

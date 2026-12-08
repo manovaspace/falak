@@ -2,7 +2,7 @@
 title: Cheque register — M4 layout draft
 flow_spec: docs/flows/finance/cheques-register.md
 routes: [/finance/cheques]
-status: draft, pending owner approval
+status: approved 2026-12-08
 ---
 
 # Cheque register (`/finance/cheques`)

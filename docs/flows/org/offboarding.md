@@ -6,7 +6,7 @@ devices: [phone, tablet, desktop]
 routes: [/org/members]
 permissions: [iam.members.suspend, users.staff.manage]
 entitlement: none
-status: "draft, pending owner approval"
+status: "approved 2026-12-08"
 ---
 
 # Member offboarding checklist and handover (تحویل مسئولیت‌ها پیش از تعلیق یا حذف)

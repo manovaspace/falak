@@ -6,12 +6,12 @@ devices: [phone, tablet, desktop]
 routes: [/sales/day-closes]
 permissions: [sales.day_close.read, sales.day_close.write, sales.day_close.finalize, sales.day_close.reopen, sales.channels.read, finance.accounts.read, parties.read]
 entitlement: sales
-status: "draft, owner answers recorded"
+status: "approved 2026-12-08"
 ---
 
 # Day close per site and business date
 
-> M2 flow spec and layout draft with owner answers recorded (2026-12-02, #532). Copy uses catalog keys only (`dayClose.*`); Persian and English strings are added to `apps/web/src/lib/i18n.tsx` during implementation.
+> M2 flow spec and layout, approved 2026-12-08 (owner answers of 2026-12-02, #532). Copy uses catalog keys only (`dayClose.*`); Persian and English strings are added to `apps/web/src/lib/i18n.tsx` during implementation.
 
 ## Purpose and users
 

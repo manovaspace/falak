@@ -2,7 +2,7 @@
 title: Needs-attention strip — M2 layout draft
 flow_spec: docs/flows/workspace/needs-attention-strip.md
 routes: [/, /finance, /inventory, /people, /sales]
-status: draft, pending owner approval
+status: approved 2026-12-08
 ---
 
 # Needs-attention strip (`/`, `/finance`, `/inventory`, `/people`, `/sales`)

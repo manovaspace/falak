@@ -6,7 +6,7 @@ devices: [phone, tablet, desktop]
 routes: [/finance/cheques]
 permissions: [finance.cheques.read, finance.cheques.write, finance.cheques.settle, finance.cheques.cancel, finance.cheque_books.manage, finance.accounts.read, parties.read, discrepancies.read]
 entitlement: finance
-status: "draft, pending owner approval"
+status: "approved 2026-12-08"
 ---
 
 # Cheque register (چک‌ها)

@@ -2,7 +2,7 @@
 title: Day close — M2 layout draft
 flow_spec: docs/flows/sales/day-close.md
 routes: [/sales/day-closes]
-status: draft, pending owner approval
+status: approved 2026-12-08
 ---
 
 # Day close (`/sales/day-closes`)

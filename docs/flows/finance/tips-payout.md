@@ -6,7 +6,7 @@ devices: [phone, tablet, desktop]
 routes: [/finance/tips]
 permissions: [sales.tips.payout, sales.day_close.read, structure.sites.read]
 entitlement: sales
-status: "draft, pending owner approval"
+status: "approved 2026-12-08"
 ---
 
 # Tips payout (پرداخت انعام)

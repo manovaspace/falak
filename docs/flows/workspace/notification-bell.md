@@ -6,12 +6,12 @@ devices: [phone, tablet, desktop]
 routes: [/]
 permissions: [discrepancies.resolve, inventory.balance.read]
 entitlement: none
-status: "draft, owner answers recorded"
+status: "approved 2026-12-08"
 ---
 
 # Notification bell
 
-> M2 flow spec and layout draft with owner answers recorded (2026-12-02, #532). Copy uses catalog keys only (`notifications.*`); Persian and English strings are added to `apps/web/src/lib/i18n.tsx` during implementation.
+> M2 flow spec and layout, approved 2026-12-08 (owner answers of 2026-12-02, #532). Copy uses catalog keys only (`notifications.*`); Persian and English strings are added to `apps/web/src/lib/i18n.tsx` during implementation.
 
 ## Purpose and users
 
