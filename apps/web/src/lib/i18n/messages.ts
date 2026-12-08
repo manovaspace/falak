@@ -15,6 +15,7 @@ import { financeReports } from "./copy/finance-reports";
 import { inventory } from "./copy/inventory";
 import { me } from "./copy/me";
 import { notifications } from "./copy/notifications";
+import { offboarding } from "./copy/offboarding";
 import { org } from "./copy/org";
 import { orgMembers } from "./copy/org-members";
 import { people } from "./copy/people";
@@ -42,6 +43,7 @@ export const copyAreas = {
   org,
   orgMembers,
   accessReview,
+  offboarding,
   people,
   sales,
   cheques,
@@ -68,6 +70,7 @@ export const messages = {
     ...org.fa,
     ...orgMembers.fa,
     ...accessReview.fa,
+    ...offboarding.fa,
     ...people.fa,
     ...sales.fa,
     ...cheques.fa,
@@ -92,6 +95,7 @@ export const messages = {
     ...org.en,
     ...orgMembers.en,
     ...accessReview.en,
+    ...offboarding.en,
     ...people.en,
     ...sales.en,
     ...cheques.en,

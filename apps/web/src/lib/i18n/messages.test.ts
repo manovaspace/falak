@@ -6,6 +6,7 @@ import { describe, it } from "node:test";
 import { accessReview } from "./copy/access-review";
 import { cheques } from "./copy/cheques";
 import { financeReports } from "./copy/finance-reports";
+import { offboarding } from "./copy/offboarding";
 import { sales } from "./copy/sales";
 import { copyAreas, messages } from "./messages";
 
@@ -175,6 +176,7 @@ const ADDED_AFTER_SPLIT = [
   "discrepancyHistoryAutoClosed",
   "discrepancySiteUnknown",
   ...Object.keys(accessReview.fa),
+  ...Object.keys(offboarding.fa),
 ];
 
 type Area = { fa: Record<string, string>; en: Record<string, string> };

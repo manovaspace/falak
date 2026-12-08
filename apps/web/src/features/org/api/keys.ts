@@ -57,6 +57,8 @@ export const memberKeys = {
       : ([...queryRoots.members, "scan", q] as const),
   self: (subject: string) => [...queryRoots.members, "self", subject] as const,
   invites: [...queryRoots.members, "invites"] as const,
+  offboarding: (subject: string) =>
+    [...queryRoots.members, "offboarding", subject] as const,
 };
 
 export const moduleKeys = {
