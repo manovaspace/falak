@@ -483,6 +483,54 @@ describe("notification paths", () => {
   });
 });
 
+describe("cheque paths", () => {
+  it("lists, reads, records and lists events of cheques over /cheques", async () => {
+    const { client, calls } = recordingClient({
+      items: [],
+      page: 1,
+      page_size: 50,
+      total: 0,
+    });
+    await client.listCheques({
+      direction: "issued",
+      due_from: "2026-12-01",
+      page: 1,
+    });
+    await client.getCheque("c-1");
+    await client.createCheque({
+      direction: "received",
+      serial: "123",
+      bank_code: "010",
+      amount_minor_units: 10,
+      issue_date: "2026-12-01",
+      due_date: "2026-12-10",
+    });
+    await client.listChequeEvents("c-1");
+    assert.equal(
+      calls[0]?.path,
+      "/cheques?direction=issued&due_from=2026-12-01&page=1",
+    );
+    assert.equal(calls[0]?.init?.method, "GET");
+    assert.equal(calls[1]?.path, "/cheques/c-1");
+    assert.equal(calls[2]?.path, "/cheques");
+    assert.equal(calls[2]?.init?.method, "POST");
+    assert.equal(calls[3]?.path, "/cheques/c-1/events");
+    assert.equal(calls[3]?.init?.method, "GET");
+  });
+
+  it("downloads one cheque attachment file as a blob", async () => {
+    const client = new OpsApiClient(
+      async () => new Response(new Uint8Array([1, 2, 3]), { status: 200 }),
+    );
+    const blob = await client.downloadChequeAttachmentFile("c-1", "a-1");
+    assert.ok(blob instanceof Blob);
+    assert.deepEqual(
+      Array.from(new Uint8Array(await blob.arrayBuffer())),
+      [1, 2, 3],
+    );
+  });
+});
+
 describe("discrepancy paths", () => {
   it("lists and summarises discrepancies with GET and the query string", async () => {
     const { client, calls } = recordingClient({ items: [], total: 0 });

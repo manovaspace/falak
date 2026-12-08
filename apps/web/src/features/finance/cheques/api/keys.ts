@@ -1,0 +1,14 @@
+import { queryRoots } from "../../../../shared/query-keys";
+import type { RegisterFilters } from "../model/register-query";
+
+/**
+ * Cheque query keys. Every key starts with the `cheques` root, so a later
+ * cheque screen invalidates the whole area after a write.
+ */
+export const chequeKeys = {
+  lists: () => [...queryRoots.cheques, "list"] as const,
+  list: (filters: RegisterFilters) =>
+    [...queryRoots.cheques, "list", filters] as const,
+  detail: (id: string) => [...queryRoots.cheques, "detail", id] as const,
+  events: (id: string) => [...queryRoots.cheques, "events", id] as const,
+};

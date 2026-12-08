@@ -61,6 +61,13 @@ const finance: ModuleManifest = {
       icon: "wallet",
     },
     {
+      key: "cheques",
+      path: "/finance/cheques",
+      labelKey: "financeCheques",
+      permission: "finance.cheques.read",
+      icon: "receipt",
+    },
+    {
       key: "currentAccounts",
       path: "/finance/current-accounts",
       labelKey: "sectionCurrentAccounts",

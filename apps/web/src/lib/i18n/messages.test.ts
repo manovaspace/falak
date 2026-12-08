@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { describe, it } from "node:test";
+import { cheques } from "./copy/cheques";
 import { sales } from "./copy/sales";
 import { copyAreas, messages } from "./messages";
 
@@ -78,6 +79,8 @@ const ADDED_AFTER_SPLIT = [
   "accountsSortOldestReconciled",
   // The sales area was added after the split; its keys are checked by the same fa/en rules.
   ...Object.keys(sales.fa),
+  // The cheque register copy was added after the split.
+  ...Object.keys(cheques.fa),
   "discrepancyNavTitle",
   "discrepancyTitle",
   "discrepancyDetailTitle",

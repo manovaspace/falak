@@ -1,0 +1,172 @@
+"use client";
+
+import type { ChequeDirection } from "@falak/core/api/generated";
+import {
+  Button,
+  EmptyState,
+  InfiniteScrollTrigger,
+  SegmentedControl,
+} from "@manovaspace/ui";
+import { useMinimumVisible } from "@manovaspace/ui/loading";
+import { useSearchParams } from "next/navigation";
+import { useState } from "react";
+import Icon from "../../../components/Icon";
+import { MIN_SKELETON_MS } from "../../../components/loading/min-skeleton";
+import NotAllowed from "../../../components/NotAllowed";
+import { AppListPage } from "../../../components/page/AppListPage";
+import { useI18n } from "../../../lib/i18n";
+import { useCan } from "../../../shared/capabilities";
+import { useMoneyAccounts } from "../api/money-accounts";
+import { useChequeRegister } from "./api/cheques";
+import { ChequeCreateSheet } from "./ChequeCreateSheet";
+import { ChequeDetailSheet } from "./ChequeDetailSheet";
+import { buildChequeFilters } from "./ChequeFilters";
+import { ChequeRows } from "./ChequeRows";
+import {
+  activeFilterCount,
+  clearFilters,
+  DEFAULT_FILTERS,
+  type RegisterFilters,
+  switchDirection,
+} from "./model/register-query";
+
+/** The cheque register at `/finance/cheques`: a payable or receivable switch, filters and the sheet. */
+export default function ChequesRegisterPage() {
+  const { t, locale, localizeDigits } = useI18n();
+  const can = useCan();
+  const params = useSearchParams();
+  const [filters, setFilters] = useState<RegisterFilters>(() => ({
+    ...DEFAULT_FILTERS,
+    bookId: params.get("book"),
+  }));
+  const [openId, setOpenId] = useState<string | null>(() => params.get("open"));
+  const [createOpen, setCreateOpen] = useState(false);
+  // Queries wait for the page gate, so a reader without access sends no cheque request.
+  const allowed = can("finance.cheques.read");
+  const register = useChequeRegister(filters, allowed);
+  const accounts = useMoneyAccounts({ enabled: allowed });
+
+  const items = register.items;
+  const loading = register.query.isPending;
+  const showSkeleton = useMinimumVisible(loading, MIN_SKELETON_MS) || loading;
+  const failed = register.query.isError && items.length === 0;
+  const filtered = activeFilterCount(filters) > 0;
+  // Every hook runs above this line; the page gate comes after them.
+  if (!allowed) return <NotAllowed />;
+
+  const canCreate = filters.direction === "received";
+  const resetFilters = () => setFilters((prev) => clearFilters(prev));
+
+  const emptyContent = (
+    <EmptyState
+      icon={<Icon name="receipt" className="size-7" />}
+      title={
+        filtered
+          ? t("chequesNoMatch")
+          : t(
+              filters.direction === "received"
+                ? "chequesEmptyReceived"
+                : "chequesEmptyIssued",
+            )
+      }
+      action={
+        filtered ? (
+          <Button type="button" variant="outline" onClick={resetFilters}>
+            {t("resetFilters")}
+          </Button>
+        ) : canCreate ? (
+          <Button type="button" onClick={() => setCreateOpen(true)}>
+            {t("chequesNewReceived")}
+          </Button>
+        ) : undefined
+      }
+    />
+  );
+
+  return (
+    <>
+      <AppListPage
+        aria-label={t("chequesTitle")}
+        searchHidden
+        search={{
+          id: "cheques-search",
+          placeholder: t("chequesCount").replace(
+            "{count}",
+            localizeDigits(String(register.total)),
+          ),
+          value: "",
+          onValueChange: () => undefined,
+        }}
+        lead={
+          <SegmentedControl
+            size="lg"
+            aria-label={t("chequesTabsLabel")}
+            value={filters.direction}
+            onChange={(value) =>
+              setFilters((prev) =>
+                switchDirection(prev, value as ChequeDirection),
+              )
+            }
+            options={[
+              { value: "issued", label: t("chequesTabIssued") },
+              { value: "received", label: t("chequesTabReceived") },
+            ]}
+          />
+        }
+        addAction={
+          canCreate
+            ? {
+                label: t("chequesNewReceived"),
+                icon: <Icon name="plus" className="size-5 shrink-0" />,
+                onClick: () => setCreateOpen(true),
+              }
+            : undefined
+        }
+        filters={buildChequeFilters({
+          filters,
+          setFilters,
+          accounts: accounts.data ?? [],
+          t,
+          locale,
+          resultCount: items.length,
+        })}
+        footer={
+          <InfiniteScrollTrigger
+            hasMore={register.hasMore}
+            loading={register.query.isFetchingNextPage}
+            failed={register.query.isFetchNextPageError}
+            onLoadMore={register.loadMore}
+            loadMoreLabel={t("chequesShowMore")}
+            loadingLabel={t("commonLoading")}
+          />
+        }
+      >
+        <ChequeRows
+          items={items}
+          selectedId={openId}
+          onOpen={setOpenId}
+          state={{
+            isLoading: showSkeleton,
+            isError: failed,
+            isEmpty: !showSkeleton && !failed && items.length === 0,
+            loadErrorMessage: t("chequesLoadError"),
+            emptyMessage: t("chequesNoMatch"),
+            emptyContent,
+            onRetry: () => void register.query.refetch(),
+            retryLabel: t("retry"),
+          }}
+        />
+      </AppListPage>
+      <ChequeDetailSheet chequeId={openId} onClose={() => setOpenId(null)} />
+      {createOpen && (
+        <ChequeCreateSheet
+          onClose={() => setCreateOpen(false)}
+          onCreated={(id) => {
+            setCreateOpen(false);
+            setOpenId(id);
+          }}
+        />
+      )}
+    </>
+  );
+}
