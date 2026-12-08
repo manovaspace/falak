@@ -37,6 +37,7 @@ export const ACCESS_PERMISSIONS = [
   "sales.channels.read",
   "sales.tips.payout",
   "parties.read",
+  "discrepancies.read",
   "iam.roles.read",
   "iam.audit.read",
   "iam.members.invite",
@@ -74,6 +75,8 @@ export const ROUTE_RULES: readonly RouteRule[] = [
   ),
   { path: "/", permission: null },
   { path: "/me", permission: null },
+  // The cross-module discrepancies inbox has no module section; the shell gates it here.
+  { path: "/discrepancies", permission: "discrepancies.read" },
 ];
 
 const DEFAULT_RULE: RouteRule = { path: "", permission: null };

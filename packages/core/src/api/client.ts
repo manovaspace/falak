@@ -24,6 +24,14 @@ import type {
   DayClosePage,
   DayCloseRevision,
   DayCloseSummary,
+  Discrepancy,
+  DiscrepancyDismissInput,
+  DiscrepancyHistoryList,
+  DiscrepancyPage,
+  DiscrepancyReassignInput,
+  DiscrepancyResolveInput,
+  DiscrepancySummary,
+  DiscrepancyUpdateInput,
   Entry,
   EntryCreate,
   EntryCreateMultipartInput,
@@ -50,6 +58,7 @@ import type {
   FiscalPeriodCloseResult,
   FiscalPeriodReopenResult,
   GetCurrentAccountData,
+  GetDiscrepanciesSummaryData,
   GetMovementSummaryData,
   GoogleAuthorization,
   GoogleLinked,
@@ -70,6 +79,7 @@ import type {
   ListAccountsData,
   ListCategoriesData,
   ListCurrentAccountsData,
+  ListDiscrepanciesData,
   ListEntriesData,
   ListExpenseDraftsData,
   ListExpensesData,
@@ -191,6 +201,7 @@ import {
   deleteIamAssignment,
   deleteIamRole,
   disableModule,
+  dismissDiscrepancy,
   downloadEntryAttachment,
   downloadExpenseDraftAttachment,
   downloadExpenseDraftFile,
@@ -204,6 +215,8 @@ import {
   getDashboardSummary,
   getDayClose,
   getDayCloseSummary,
+  getDiscrepanciesSummary,
+  getDiscrepancy,
   getEntry,
   getEntryRevision,
   getExpense,
@@ -227,6 +240,8 @@ import {
   listCurrentAccounts,
   listDayCloseRevisions,
   listDayCloses,
+  listDiscrepancies,
+  listDiscrepancyHistory,
   listEntries,
   listEntryRevisions,
   listEntryValuations,
@@ -263,6 +278,7 @@ import {
   postExpenseDraft,
   putPeopleDocument,
   reactivateMember,
+  reassignDiscrepancy,
   recordExpensePayment,
   recordFinancePayment,
   removeMember,
@@ -272,6 +288,7 @@ import {
   replacePartyPaymentDetail,
   replaceSitePaymentMethodAccounts,
   requestModule,
+  resolveDiscrepancy,
   restoreEntryRevision,
   restoreExpenseRevision,
   revokeMemberInvite,
@@ -290,6 +307,7 @@ import {
   updateBranding,
   updateCategory,
   updateDayClose,
+  updateDiscrepancy,
   updateEntry,
   updateEntryAttachment,
   updateExpense,
@@ -1749,6 +1767,74 @@ export class OpsApiClient {
         path: { siteId },
         body,
       }),
+    );
+  }
+
+  /** List discrepancies for the inbox (discrepancies.read). */
+  listDiscrepancies(
+    query?: NonNullable<ListDiscrepanciesData["query"]>,
+  ): Promise<DiscrepancyPage> {
+    return this.read(listDiscrepancies({ client: this.sdkClient, query }));
+  }
+
+  /** Summary counts of open discrepancies by module and site (discrepancies.read). */
+  getDiscrepanciesSummary(
+    query?: NonNullable<GetDiscrepanciesSummaryData["query"]>,
+  ): Promise<DiscrepancySummary> {
+    return this.read(
+      getDiscrepanciesSummary({ client: this.sdkClient, query }),
+    );
+  }
+
+  /** One discrepancy with its source and resulting ref summaries (discrepancies.read). */
+  getDiscrepancy(id: string): Promise<Discrepancy> {
+    return this.read(getDiscrepancy({ client: this.sdkClient, path: { id } }));
+  }
+
+  /** Assignee, assigned role and due date of an open discrepancy (discrepancies.resolve). */
+  updateDiscrepancy(
+    id: string,
+    body: DiscrepancyUpdateInput,
+  ): Promise<Discrepancy> {
+    return this.read(
+      updateDiscrepancy({ client: this.sdkClient, path: { id }, body }),
+    );
+  }
+
+  /** Append-only history entries of a discrepancy (discrepancies.read). */
+  listDiscrepancyHistory(id: string): Promise<DiscrepancyHistoryList> {
+    return this.read(
+      listDiscrepancyHistory({ client: this.sdkClient, path: { id } }),
+    );
+  }
+
+  /** Resolve an open discrepancy (discrepancies.resolve). */
+  resolveDiscrepancy(
+    id: string,
+    body: DiscrepancyResolveInput,
+  ): Promise<Discrepancy> {
+    return this.read(
+      resolveDiscrepancy({ client: this.sdkClient, path: { id }, body }),
+    );
+  }
+
+  /** Dismiss an open discrepancy with a reason (discrepancies.resolve). */
+  dismissDiscrepancy(
+    id: string,
+    body: DiscrepancyDismissInput,
+  ): Promise<Discrepancy> {
+    return this.read(
+      dismissDiscrepancy({ client: this.sdkClient, path: { id }, body }),
+    );
+  }
+
+  /** Reassign an open discrepancy to another role or member (discrepancies.resolve). */
+  reassignDiscrepancy(
+    id: string,
+    body: DiscrepancyReassignInput,
+  ): Promise<Discrepancy> {
+    return this.read(
+      reassignDiscrepancy({ client: this.sdkClient, path: { id }, body }),
     );
   }
 
