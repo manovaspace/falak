@@ -1,4 +1,5 @@
 import { auth } from "./copy/auth";
+import { cheques } from "./copy/cheques";
 import { common } from "./copy/common";
 import { discrepancies } from "./copy/discrepancies";
 import { errors } from "./copy/errors";
@@ -39,6 +40,7 @@ export const copyAreas = {
   orgMembers,
   people,
   sales,
+  cheques,
 } as const;
 
 export const messages = {
@@ -62,6 +64,7 @@ export const messages = {
     ...orgMembers.fa,
     ...people.fa,
     ...sales.fa,
+    ...cheques.fa,
   },
   en: {
     ...common.en,
@@ -83,6 +86,7 @@ export const messages = {
     ...orgMembers.en,
     ...people.en,
     ...sales.en,
+    ...cheques.en,
   },
 } as const;
 

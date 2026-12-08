@@ -34,6 +34,7 @@ import type {
   UpdatePartyInput,
   VoidExpensePaymentInput,
 } from "@falak/core/api/generated";
+import { handleChequeRequest } from "./cheque-fetch-mock";
 import { handleDiscrepancyRequest } from "./discrepancy-fetch-mock";
 import {
   ALL_MODULES,
@@ -1658,6 +1659,10 @@ async function handleApiRequest(
   }
   const notifications = handleNotificationRequest(url, method);
   if (notifications) return notifications;
+
+  if (path.startsWith("/api/v1/cheques")) {
+    return handleChequeRequest(url, init, activeConfig);
+  }
 
   return jsonResponse({});
 }

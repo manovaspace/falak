@@ -40,6 +40,15 @@ export type AppListPageProps = ListPageName & {
   description?: string;
   addAction?: ListPageAddAction;
   search: AppListPageSearch;
+  /**
+   * Hides the search field the kit always renders, for a list with no free-text
+   * search yet. The kit's `search` prop stays required; the field is only
+   * covered by CSS (globals.css, `.list-page-search-hidden`). Remove this prop
+   * when the kit makes `search` optional.
+   */
+  searchHidden?: boolean;
+  /** Rendered above the list, inside the page gutter (for example a Tabs switch). */
+  lead?: ReactNode;
   sort?: AppListPageSort;
   filters?: AppListPageFilters;
   children: ReactNode;
@@ -56,6 +65,8 @@ export function AppListPage({
   description,
   addAction,
   search,
+  searchHidden,
+  lead,
   sort,
   filters,
   children,
@@ -113,7 +124,10 @@ export function AppListPage({
     : undefined;
 
   return (
-    <div className="list-page-frame pt-0 pb-0">
+    <div
+      className={`list-page-frame pt-0 pb-0${searchHidden ? " list-page-search-hidden" : ""}`}
+    >
+      {lead && <div className="list-page-lead">{lead}</div>}
       <ListPage
         {...name}
         description={description}

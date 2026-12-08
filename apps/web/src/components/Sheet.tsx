@@ -195,6 +195,8 @@ export default function ResponsiveSheet({
             <>
               <div
                 ref={bodyRef}
+                // biome-ignore lint/a11y/noNoninteractiveTabindex: the scroll region must be keyboard-focusable so keyboard users can scroll content with no focusable children (axe scrollable-region-focusable).
+                tabIndex={0}
                 className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-5"
               >
                 {children}

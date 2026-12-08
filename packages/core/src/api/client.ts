@@ -13,6 +13,10 @@ import type {
   Category,
   CategoryInput,
   ChangePasswordData,
+  Cheque,
+  ChequeCreate,
+  ChequeEventList,
+  ChequePage,
   CloseDayCloseInput,
   CompleteGoogleLinkData,
   CreateDayCloseInput,
@@ -78,6 +82,7 @@ import type {
   LinkPartyMemberInput,
   ListAccountsData,
   ListCategoriesData,
+  ListChequesData,
   ListCurrentAccountsData,
   ListDiscrepanciesData,
   ListEntriesData,
@@ -178,6 +183,7 @@ import {
   completeGoogleLink,
   createAccount,
   createCategory,
+  createCheque,
   createDayClose,
   createEntry,
   createExpense,
@@ -205,6 +211,7 @@ import {
   deleteIamRole,
   disableModule,
   dismissDiscrepancy,
+  downloadChequeAttachment,
   downloadEntryAttachment,
   downloadExpenseDraftAttachment,
   downloadExpenseDraftFile,
@@ -214,6 +221,7 @@ import {
   getAuthOptions,
   getBranding,
   getCategory,
+  getCheque,
   getCurrentAccount,
   getDashboardSummary,
   getDayClose,
@@ -240,6 +248,8 @@ import {
   linkPartyMember,
   listAccounts,
   listCategories,
+  listChequeEvents,
+  listCheques,
   listCurrentAccounts,
   listDayCloseRevisions,
   listDayCloses,
@@ -1570,6 +1580,44 @@ export class OpsApiClient {
     query?: NonNullable<ListFinancePaymentsData["query"]>,
   ): Promise<FinancePaymentPage> {
     return this.read(listFinancePayments({ client: this.sdkClient, query }));
+  }
+
+  /** Payment cheques in site scope, filtered by direction, status, book, account and due date. */
+  listCheques(
+    query?: NonNullable<ListChequesData["query"]>,
+  ): Promise<ChequePage> {
+    return this.read(listCheques({ client: this.sdkClient, query }));
+  }
+
+  /** One payment cheque with its attachments and the actions the caller may run. */
+  getCheque(id: string): Promise<Cheque> {
+    return this.read(getCheque({ client: this.sdkClient, path: { id } }));
+  }
+
+  /** Records an issued or received payment cheque. */
+  createCheque(body: ChequeCreate): Promise<Cheque> {
+    return this.read(createCheque({ client: this.sdkClient, body }));
+  }
+
+  /** Append-only lifecycle events of one cheque, in time order. */
+  listChequeEvents(id: string): Promise<ChequeEventList> {
+    return this.read(
+      listChequeEvents({ client: this.sdkClient, path: { id } }),
+    );
+  }
+
+  /** Download one cheque attachment file. */
+  async downloadChequeAttachmentFile(
+    id: string,
+    attachmentId: string,
+  ): Promise<Blob> {
+    return this.read(
+      downloadChequeAttachment({
+        client: this.sdkClient,
+        path: { id, attachmentId },
+        parseAs: "blob",
+      }),
+    );
   }
 
   /** One M1 finance payment with its bill allocations. */

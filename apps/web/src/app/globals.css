@@ -266,6 +266,18 @@ html[dir="rtl"] .dialog {
   }
 }
 
+/* Lead row above the kit ListPage (AppListPage `lead`), inside the same gutter. */
+.list-page-lead {
+  padding-inline: var(--list-page-gutter);
+  padding-top: 0.75rem;
+}
+
+/* The kit ListPage always draws its search field; a list without search hides the field
+   (AppListPage `searchHidden`). The selector matches the field wrapper that holds the input. */
+.list-page-search-hidden div:has(> div > input[autocomplete="off"]) {
+  display: none;
+}
+
 html[dir="rtl"] .adjust-strip__arrow {
   transform: scaleX(-1);
 }

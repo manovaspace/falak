@@ -1,0 +1,127 @@
+import type {
+  ChequeDirection,
+  ChequeStatus,
+  ListChequesData,
+} from "@falak/core/api/generated";
+
+/** Status values of an issued cheque (flow spec: finance/cheques-register). */
+export const ISSUED_STATUSES = [
+  "drafted",
+  "registered",
+  "delivered",
+  "cleared",
+  "bounced",
+  "cancelled",
+  "returned",
+] as const satisfies readonly ChequeStatus[];
+
+/** Status values of a received cheque (flow spec: finance/cheques-register). */
+export const RECEIVED_STATUSES = [
+  "received",
+  "confirmed",
+  "deposited",
+  "cleared",
+  "bounced",
+  "transferred",
+  "returned",
+] as const satisfies readonly ChequeStatus[];
+
+/** Owner decision 2026-12-08, question 1: the Issued tab opens first. */
+export const DEFAULT_DIRECTION: ChequeDirection = "issued";
+
+/** Owner decision 2026-12-08, question 2: the status filter starts at All. */
+export const ALL_STATUSES = "all" as const;
+export type StatusFilter = ChequeStatus | typeof ALL_STATUSES;
+
+export const CHEQUE_PAGE_SIZE = 50;
+
+export type RegisterFilters = {
+  direction: ChequeDirection;
+  status: StatusFilter;
+  moneyAccountId: string | null;
+  dueFrom: string | null;
+  dueTo: string | null;
+  /** Set by a deep link `?book=<id>` from a cheque book sheet. */
+  bookId: string | null;
+};
+
+export const DEFAULT_FILTERS: RegisterFilters = {
+  direction: DEFAULT_DIRECTION,
+  status: ALL_STATUSES,
+  moneyAccountId: null,
+  dueFrom: null,
+  dueTo: null,
+  bookId: null,
+};
+
+/** The statuses the filter offers for one direction. */
+export function statusesFor(
+  direction: ChequeDirection,
+): readonly ChequeStatus[] {
+  return direction === "received" ? RECEIVED_STATUSES : ISSUED_STATUSES;
+}
+
+/**
+ * Switches the tab. A status filter that the new direction does not have
+ * falls back to All statuses; a valid one stays.
+ */
+export function switchDirection(
+  filters: RegisterFilters,
+  direction: ChequeDirection,
+): RegisterFilters {
+  if (direction === filters.direction) return filters;
+  const keepStatus =
+    filters.status !== ALL_STATUSES &&
+    statusesFor(direction).includes(filters.status);
+  return {
+    ...filters,
+    direction,
+    status: keepStatus ? filters.status : ALL_STATUSES,
+  };
+}
+
+/**
+ * Query parameters for one page. An All statuses filter sends no `status`
+ * parameter at all; the API then returns every status of the direction.
+ */
+export function listQuery(
+  filters: RegisterFilters,
+  page: number,
+  pageSize: number = CHEQUE_PAGE_SIZE,
+): NonNullable<ListChequesData["query"]> {
+  return {
+    page,
+    page_size: pageSize,
+    direction: filters.direction,
+    ...(filters.status !== ALL_STATUSES ? { status: filters.status } : {}),
+    ...(filters.moneyAccountId
+      ? { money_account_id: filters.moneyAccountId }
+      : {}),
+    ...(filters.bookId ? { cheque_book_id: filters.bookId } : {}),
+    ...(filters.dueFrom ? { due_from: filters.dueFrom } : {}),
+    ...(filters.dueTo ? { due_to: filters.dueTo } : {}),
+  };
+}
+
+/** Every filter back to its default. The tab (direction) stays. */
+export function clearFilters(filters: RegisterFilters): RegisterFilters {
+  return {
+    ...filters,
+    status: ALL_STATUSES,
+    moneyAccountId: null,
+    dueFrom: null,
+    dueTo: null,
+    bookId: null,
+  };
+}
+
+/** How many filters narrow the list. The direction is the tab, not a filter. */
+export function activeFilterCount(filters: RegisterFilters): number {
+  return [
+    filters.status !== ALL_STATUSES,
+    filters.moneyAccountId !== null,
+    filters.dueFrom !== null,
+    filters.dueTo !== null,
+    filters.bookId !== null,
+  ].filter(Boolean).length;
+}
