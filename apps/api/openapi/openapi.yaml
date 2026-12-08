@@ -9915,16 +9915,26 @@ components:
         module: { type: string }
         type: { type: string }
         id: { type: string, format: uuid }
+        version: { type: integer, format: int64 }
+    EntityRefMoney:
+      type: object
+      required: [amount_minor_units, currency]
+      properties:
+        amount_minor_units: { type: string }
+        currency: { type: string }
     EntityRefSummary:
       type: object
-      required: [module, type, id, title]
+      required: [ref, accessible, label]
       properties:
-        module: { type: string }
-        type: { type: string }
-        id: { type: string, format: uuid }
-        title: { type: string }
-        subtitle: { type: [string, "null"] }
-        status: { type: [string, "null"] }
+        ref: { $ref: "#/components/schemas/EntityRef" }
+        accessible: { type: boolean }
+        label: { type: string }
+        status: { type: string }
+        path: { type: string }
+        amount:
+          anyOf:
+            - { $ref: "#/components/schemas/EntityRefMoney" }
+            - { type: "null" }
     ReconcileMoneyAccountInput:
       type: object
       required: [counted_balance_minor]
