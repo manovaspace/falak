@@ -1,20 +1,16 @@
 "use client";
 
-import {
-  EmptyState,
-  InfiniteScrollTrigger,
-  Row,
-  RowList,
-} from "@manovaspace/ui";
+import { InfiniteScrollTrigger, Row, RowList } from "@manovaspace/ui";
 import Icon, { type IconName } from "../components/Icon";
 import { InlineLoadError } from "../components/InlineLoadError";
 import { LoadingSpinner } from "../components/loading/LoadingSpinner";
-import ResponsiveSheet from "../components/Sheet";
 import { ToneIcon } from "../components/ToneIcon";
-import { type AlertStatus, useStockAlertItems } from "../features/inventory";
+import type { AlertStatus, useStockAlertItems } from "../features/inventory";
 import { useI18n } from "../lib/i18n";
 import type { InventoryFilter } from "../lib/store";
 import { formatNumber } from "../shared/format";
+
+type StockSource = ReturnType<typeof useStockAlertItems>;
 
 const alertGroups: {
   filter: AlertStatus;
@@ -36,24 +32,22 @@ const alertGroups: {
   },
 ];
 
-type AlertsSheetProps = {
+type StockAlertsSectionProps = {
+  /** Out-of-stock and low-stock queries, owned by the caller so it can count them. */
+  sources: Record<AlertStatus, StockSource>;
   onOpenInventory: (filter: InventoryFilter) => void;
-  onClose: () => void;
 };
 
 /**
- * Out-of-stock items first, then low-stock items, read from the server one
- * page at a time. Each group header opens the inventory list with its filter.
+ * Out-of-stock items first, then low-stock items, one page at a time. Each
+ * group header opens the inventory list with its filter. Renders nothing
+ * when both groups are empty; the caller shows the empty state.
  */
-export default function AlertsSheet({
+export default function StockAlertsSection({
+  sources,
   onOpenInventory,
-  onClose,
-}: AlertsSheetProps) {
+}: StockAlertsSectionProps) {
   const { locale, t, localizeDigits } = useI18n();
-  const sources = {
-    out: useStockAlertItems("out"),
-    low: useStockAlertItems("low"),
-  };
   const groups = alertGroups.map((group) => ({
     ...group,
     source: sources[group.filter],
@@ -62,7 +56,6 @@ export default function AlertsSheet({
   const loading = groups.some(({ source }) => source.status === "loading");
   const failed = groups.some(({ source }) => source.status === "error");
   const loadMoreFailed = groups.some(({ source }) => source.loadFailed);
-  const total = groups.reduce((sum, { source }) => sum + source.total, 0);
   const hasMore = groups.some(({ source }) => source.hasMore);
   const loadingMore = groups.some(({ source }) => source.isLoadingMore);
 
@@ -77,11 +70,7 @@ export default function AlertsSheet({
   };
 
   return (
-    <ResponsiveSheet
-      title={t("alerts")}
-      subtitle={t("alertsHint")}
-      onClose={onClose}
-    >
+    <section className="space-y-4">
       {failed && (
         <InlineLoadError message={t("listLoadFailed")} onRetry={retry} />
       )}
@@ -92,14 +81,10 @@ export default function AlertsSheet({
         </div>
       )}
 
-      {!loading && !failed && total === 0 && (
-        <EmptyState title={t("noAlerts")} />
-      )}
-
       {groups.map(({ filter, title, icon, tone, source }) => {
         if (source.total === 0) return null;
         return (
-          <RowList key={filter} variant="inset" className="mb-4">
+          <RowList key={filter} variant="inset">
             <Row
               chevron
               className="cursor-pointer"
@@ -143,6 +128,6 @@ export default function AlertsSheet({
           loadingLabel={t("loading")}
         />
       )}
-    </ResponsiveSheet>
+    </section>
   );
 }

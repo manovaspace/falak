@@ -70,6 +70,7 @@ import {
   MOCK_SITES,
   MOCK_USER_SUBJECT,
 } from "./fixtures";
+import { handleNotificationRequest } from "./notifications-fetch-mock";
 import { salesMockResponse } from "./sales-mock";
 
 export type MockMode = "ready" | "empty" | "error";
@@ -1655,6 +1656,8 @@ async function handleApiRequest(
   if (path.startsWith("/api/v1/discrepancies")) {
     return handleDiscrepancyRequest(url, init, activeConfig);
   }
+  const notifications = handleNotificationRequest(url, method);
+  if (notifications) return notifications;
 
   return jsonResponse({});
 }

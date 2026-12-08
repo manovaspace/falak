@@ -16,6 +16,7 @@ export const queryRoots = {
   // me
   auth: ["auth"],
   capabilities: ["capabilities"],
+  notifications: ["notifications"],
   // inventory
   inventory: ["inventory"],
   // finance

@@ -17,7 +17,7 @@ import type { ReactNode } from "react";
 import { useCallback, useState } from "react";
 import Icon from "../components/Icon";
 import TenantLogo from "../components/TenantLogo";
-import { useStockAlerts } from "../features/inventory";
+import { useNotificationBadge } from "../features/notifications";
 import { useBrandingImages } from "../features/org";
 import {
   moduleEnabled,
@@ -43,11 +43,12 @@ import { resolveShellTitle, useShellTitleOverride } from "../lib/shell-title";
 import type { InventoryFilter, Store, User } from "../lib/store";
 import { useOnline } from "../lib/use-online";
 import { useCan } from "../shared/capabilities";
-import { formatNumber } from "../shared/format";
-import AlertsSheet from "./AlertsSheet";
+import { useIsDesktop } from "../shared/use-is-desktop";
 import AppDrawer from "./AppDrawer";
 import ModuleLauncher from "./ModuleLauncher";
 import ModuleNavbar from "./ModuleNavbar";
+import NotificationBell from "./NotificationBell";
+import NotificationsSheet from "./NotificationsSheet";
 import OrgWorkspaceSwitcher from "./org-workspace-switcher";
 import { SubscriptionNotice } from "./SubscriptionNotice";
 
@@ -74,7 +75,6 @@ export type AppShellProps = {
 export default function AppShell({
   title,
   user,
-  store,
   modules = allModulesSet(),
   org = null,
   orgs = [],
@@ -96,14 +96,15 @@ export default function AppShell({
   const tenantName = tenantDisplayName(branding, t("appName"));
   const planLabel = planName(plan, locale);
   const online = useOnline();
-  const [alertsOpen, setAlertsOpen] = useState(false);
+  const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [launcherOpen, setLauncherOpen] = useState(false);
-  const closeAlerts = useCallback(() => setAlertsOpen(false), []);
-  // Counts come from the server and only while balances are readable; no badge
-  // while loading or after a failed read.
-  const alerts = useStockAlerts(store.balancesVisible);
-  const alertCount = alerts.status === "ready" ? alerts.total : 0;
+  const closeNotifications = useCallback(() => setNotificationsOpen(false), []);
+  // The bell is shown to every member; stock alerts need inventory and its read permission.
+  const stockEnabled =
+    modules.has("inventory") && can("inventory.balance.read");
+  const badgeCount = useNotificationBadge(org?.id ?? null, stockEnabled);
+  const isDesktop = useIsDesktop();
   const path = normalizePath(pathname);
   const location = locatePage(path);
   const moduleOn =
@@ -131,26 +132,13 @@ export default function AppShell({
   const crumbs = moduleOn ? breadcrumbsFor(path) : null;
   const initial = user.name[locale].trim().charAt(0);
   const named = hasDisplayName(user.name);
-  const bellButton = store.balancesVisible ? (
-    <Button
-      type="button"
-      variant="ghost"
-      size="icon-touch"
-      className="relative"
-      aria-label={t("alerts")}
-      title={t("alerts")}
-      aria-haspopup="dialog"
-      aria-expanded={alertsOpen}
-      onClick={() => setAlertsOpen(true)}
-    >
-      <Icon name="bell" />
-      {alertCount > 0 && (
-        <span className="absolute -top-1 -end-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-destructive px-1 text-xs font-bold text-destructive-foreground shadow-xs">
-          {formatNumber(alertCount, locale)}
-        </span>
-      )}
-    </Button>
-  ) : null;
+  const bellButton = (
+    <NotificationBell
+      count={badgeCount}
+      open={notificationsOpen}
+      onOpen={() => setNotificationsOpen(true)}
+    />
+  );
 
   const tenantTitle = (
     <span className="block truncate">
@@ -380,17 +368,21 @@ export default function AppShell({
         organization={navigation.organization}
       />
 
-      {alertsOpen && (
-        <AlertsSheet
+      {notificationsOpen && (
+        <NotificationsSheet
+          orgId={org?.id ?? null}
+          variant={isDesktop ? "drawer" : "bottom"}
+          stockEnabled={stockEnabled}
           onOpenInventory={(filter) => {
-            setAlertsOpen(false);
+            setNotificationsOpen(false);
             if (onOpenInventory) {
               onOpenInventory(filter);
             } else {
               router.push(`/inventory/items?filter=${filter}`);
             }
           }}
-          onClose={closeAlerts}
+          onNavigate={(href) => router.push(href)}
+          onClose={closeNotifications}
         />
       )}
     </div>

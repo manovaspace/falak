@@ -229,7 +229,7 @@ export const KIT_LOOK_OVERRIDE = {
     reason: "pre-ADR-078 look classes on kit components (cursor-pointer)",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
-  "shell/AlertsSheet.tsx": {
+  "shell/StockAlertsSection.tsx": {
     count: 1,
     reason: "pre-ADR-078 look classes on kit components (cursor-pointer)",
     issue: "https://github.com/manovaspace/falak/issues/438",

@@ -455,6 +455,34 @@ function walk(sourceFile: ts.SourceFile, visit: (node: ts.Node) => void) {
   ts.forEachChild(sourceFile, step);
 }
 
+describe("notification paths", () => {
+  it("reads the member's own feed with GET and the paging query", async () => {
+    const { client, calls } = recordingClient({
+      items: [],
+      total: 0,
+      page: 2,
+      page_size: 20,
+      unread_count: 0,
+    });
+    await client.listMyNotifications({ page: 2, page_size: 20 });
+    assert.equal(calls[0]?.path, "/me/notifications?page=2&page_size=20");
+    assert.equal(calls[0]?.init?.method, "GET");
+  });
+
+  it("marks one notification read and every unread one with POST", async () => {
+    const { client, calls } = recordingClient({
+      id: "n-1",
+      read_at: "2026-12-08T09:00:00Z",
+    });
+    await client.markMyNotificationRead("n-1");
+    await client.markAllMyNotificationsRead();
+    assert.equal(calls[0]?.path, "/me/notifications/n-1/read");
+    assert.equal(calls[0]?.init?.method, "POST");
+    assert.equal(calls[1]?.path, "/me/notifications/read-all");
+    assert.equal(calls[1]?.init?.method, "POST");
+  });
+});
+
 describe("discrepancy paths", () => {
   it("lists and summarises discrepancies with GET and the query string", async () => {
     const { client, calls } = recordingClient({ items: [], total: 0 });

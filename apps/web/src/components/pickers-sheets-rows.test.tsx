@@ -7,13 +7,14 @@ import type { ExpenseEditOptions } from "../features/finance/expenses/use-expens
 import type { ExpenseWizardFields } from "../features/finance/expenses/use-expense-wizard-fields";
 import type { ExpenseWizardPickers } from "../features/finance/expenses/use-expense-wizard-pickers";
 import { ItemPicker } from "../features/inventory/wizards/ItemPicker";
+import { notificationFeedKey } from "../features/notifications";
 import { MemberActionsSheet } from "../features/org/members/MemberActionsSheet";
 import { expenseEditFormFrom } from "../lib/expense-edit";
 import { messages } from "../lib/i18n";
 import { initialItemPickerState } from "../lib/item-picker";
 import type { Expense, Item } from "../lib/store";
 import { opsApi } from "../shared/api";
-import AlertsSheet from "../shell/AlertsSheet";
+import NotificationsSheet from "../shell/NotificationsSheet";
 import { OrgSwitchList } from "../shell/org-switch-list";
 import {
   cleanup,
@@ -118,8 +119,12 @@ describe("pickers and sheets row rendering", () => {
     assert.ok(within(list).getByRole("button", { name: /پنیر/ }));
   });
 
-  it("renders AlertsSheet groups in RowList and Row", () => {
+  it("renders the stock alert groups in RowList and Row", () => {
     const queryClient = makeTestQueryClient();
+    queryClient.setQueryData(notificationFeedKey("org-1"), {
+      pages: [{ items: [], total: 0, page: 1, page_size: 20, unread_count: 0 }],
+      pageParams: [1],
+    });
     const alertItem = { id: "i1", name_fa: "شیر", name_en: "Milk", stock: 0 };
     queryClient.setQueryData(["inventory", "alert-items", "out"], {
       pages: [{ items: [alertItem], total: 1, page: 1, page_size: 20 }],
@@ -132,8 +137,12 @@ describe("pickers and sheets row rendering", () => {
 
     const opened: string[] = [];
     renderWithProviders(
-      <AlertsSheet
+      <NotificationsSheet
+        orgId="org-1"
+        variant="bottom"
+        stockEnabled
         onOpenInventory={(filter) => opened.push(filter)}
+        onNavigate={() => {}}
         onClose={() => {}}
       />,
       { queryClient },

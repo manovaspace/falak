@@ -16,7 +16,7 @@ I find an item, see how much stock it has and where, and check its recent moveme
 
 ## Entry points
 - Module tile «کالاها» (Items) on `/inventory` (needs `inventory.balance.read`).
-- Stock alerts sheet row or header, which opens `/inventory/items?filter=<value>` (`apps/web/src/shell/AlertsSheet.tsx`).
+- Stock alerts sheet row or header, which opens `/inventory/items?filter=<value>` (`apps/web/src/shell/StockAlertsSection.tsx`, shown in the bell sheet `NotificationsSheet.tsx`).
 - Row tap on the list opens the item detail in place. The URL does not change (`apps/web/src/features/inventory/InventoryPage.tsx`).
 - Route file: `apps/web/src/app/(ops)/inventory/items/page.tsx` renders `InventoryListRoute` with tab `items`.
 
