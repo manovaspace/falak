@@ -166,6 +166,10 @@ import type {
   PartyRoleRecord,
   PaymentAllocateInput,
   PaymentMethodAccount,
+  PayPeoplePayslipData,
+  Payslip,
+  PayslipDetail,
+  PayslipGeneration,
   PeopleDocument,
   PlanStatus,
   ProfitAndLossReport,
@@ -213,6 +217,7 @@ import {
   addPartyPaymentDetail,
   addPartyRole,
   allocateFinancePayment,
+  approvePeoplePayslip,
   cancelChequeBook,
   changePassword,
   cloneIamRole,
@@ -262,6 +267,7 @@ import {
   exportProfitAndLossReportCsv,
   exportTotalsReportCsv,
   finishChequeBook,
+  generatePeoplePayslips,
   getAccount,
   getAuthOptions,
   getBranding,
@@ -293,6 +299,7 @@ import {
   getParty,
   getPeopleDocument,
   getPeopleEngagementRates,
+  getPeoplePayslip,
   getPlan,
   getProfitAndLossReport,
   getProvider,
@@ -351,6 +358,7 @@ import {
   markAllMyNotificationsRead,
   markMyNotificationRead,
   overrideEntryValuation,
+  payPeoplePayslip,
   postExpenseDraft,
   putPeopleDocument,
   reactivateMember,
@@ -403,12 +411,15 @@ import {
   updateMemberDisplayName,
   updateMoneyAccount,
   updateParty,
+  updatePeoplePayslipNote,
   updateProvider,
   uploadBrandingIcon,
   uploadBrandingLogo,
   voidEntry,
   voidExpensePayment,
   voidFinancePayment,
+  voidPeoplePayslip,
+  voidPeoplePayslipPayment,
 } from "./generated";
 import {
   createClient as createFetchClient,
@@ -1920,13 +1931,6 @@ export class OpsApiClient {
     return this.read(getChequeReminders({ client: this.sdkClient, query }));
   }
 
-  /** Lists live payslips for a period (`YYYY-MM`). */
-  listPeoplePayslips(period: string) {
-    return this.read(
-      listPeoplePayslips({ client: this.sdkClient, query: { period } }),
-    );
-  }
-
   /** Lists work logs for a period (`YYYY-MM`). */
   listPeopleWorkLogs(period: string) {
     return this.read(
@@ -2038,6 +2042,80 @@ export class OpsApiClient {
   ): Promise<FinancePayment> {
     return this.read(
       voidFinancePayment({ client: this.sdkClient, path: { id }, body }),
+    );
+  }
+
+  /** List payslips for a Jalali YYYY-MM period. */
+  listPeoplePayslips(
+    period: string,
+  ): Promise<{ period: string; payslips: Payslip[] }> {
+    return this.read(
+      listPeoplePayslips({ client: this.sdkClient, query: { period } }),
+    );
+  }
+
+  /** Generate draft payslips for a Jalali YYYY-MM period. */
+  generatePeoplePayslips(period: string): Promise<PayslipGeneration> {
+    return this.read(
+      generatePeoplePayslips({ client: this.sdkClient, body: { period } }),
+    );
+  }
+
+  /** Read a single payslip with lines, advance settlement and finance link. */
+  getPeoplePayslip(id: string): Promise<PayslipDetail> {
+    return this.read(
+      getPeoplePayslip({ client: this.sdkClient, path: { id } }),
+    );
+  }
+
+  /** Update a payslip note with optimistic concurrency. */
+  updatePeoplePayslipNote(
+    id: string,
+    body: { version: number; note?: string | null },
+  ): Promise<PayslipDetail> {
+    return this.read(
+      updatePeoplePayslipNote({ client: this.sdkClient, path: { id }, body }),
+    );
+  }
+
+  /** Approve a draft payslip. */
+  approvePeoplePayslip(id: string, version: number): Promise<PayslipDetail> {
+    return this.read(
+      approvePeoplePayslip({
+        client: this.sdkClient,
+        path: { id },
+        body: { version },
+      }),
+    );
+  }
+
+  /** Void a draft or approved payslip with a required reason. */
+  voidPeoplePayslip(
+    id: string,
+    body: { version: number; reason: string },
+  ): Promise<PayslipDetail> {
+    return this.read(
+      voidPeoplePayslip({ client: this.sdkClient, path: { id }, body }),
+    );
+  }
+
+  /** Pay an approved payslip from a money account. */
+  payPeoplePayslip(
+    id: string,
+    body: PayPeoplePayslipData["body"],
+  ): Promise<PayslipDetail> {
+    return this.read(
+      payPeoplePayslip({ client: this.sdkClient, path: { id }, body }),
+    );
+  }
+
+  /** Reverse (void) the payment of a paid payslip with a required reason. */
+  voidPeoplePayslipPayment(
+    id: string,
+    body: { version: number; reason: string },
+  ): Promise<PayslipDetail> {
+    return this.read(
+      voidPeoplePayslipPayment({ client: this.sdkClient, path: { id }, body }),
     );
   }
 

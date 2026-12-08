@@ -1740,6 +1740,72 @@ async function handleApiRequest(
       state: isEmpty ? null : MOCK_PEOPLE_STATE,
     });
   }
+  if (path === "/api/v1/people/payslips") {
+    const period = url.searchParams.get("period") ?? "1405-09";
+    return jsonResponse({
+      period,
+      payslips: isEmpty
+        ? []
+        : [
+            {
+              id: "ps-story-1",
+              period,
+              employee_id: MOCK_PEOPLE_STATE.employees[0]?.id ?? "emp-1",
+              party_id: "party-1",
+              engagement_id: "eng-1",
+              status: "approved",
+              version: 1,
+              currency: "IRR",
+              allowance_minor_units: "15000000",
+              gross_minor_units: "165000000",
+              kpi_bonus_minor_units: "0",
+              deduction_minor_units: "10000000",
+              net_minor_units: "155000000",
+            },
+          ],
+    });
+  }
+  if (path.startsWith("/api/v1/people/payslips/")) {
+    const id =
+      path.slice("/api/v1/people/payslips/".length).split("/")[0] ??
+      "ps-story-1";
+    return jsonResponse({
+      id,
+      period: "1405-09",
+      employee_id: MOCK_PEOPLE_STATE.employees[0]?.id ?? "emp-1",
+      party_id: "party-1",
+      engagement_id: "eng-1",
+      status: "approved",
+      version: 1,
+      currency: "IRR",
+      allowance_minor_units: "15000000",
+      gross_minor_units: "165000000",
+      kpi_bonus_minor_units: "0",
+      deduction_minor_units: "10000000",
+      net_minor_units: "155000000",
+      advance_settlement_minor_units: "25000000",
+      lines: [
+        {
+          position: 1,
+          kind: "base",
+          code: "base",
+          amount_minor_units: "150000000",
+        },
+        {
+          position: 2,
+          kind: "allowance",
+          code: "housing",
+          amount_minor_units: "15000000",
+        },
+        {
+          position: 3,
+          kind: "deduction",
+          code: "tax",
+          amount_minor_units: "10000000",
+        },
+      ],
+    });
+  }
   if (path === "/api/v1/plan") {
     return jsonResponse(MOCK_PLAN_STATUS);
   }
