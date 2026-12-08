@@ -15,6 +15,15 @@ WHERE org_id = sqlc.arg(org_id)
   AND payslip_id = sqlc.arg(payslip_id)
 FOR UPDATE;
 
+-- name: GetPayslipAdvanceSettlementAmount :one
+-- Reads the settlement without a row lock, so a read-only transaction can carry it.
+SELECT COALESCE((
+  SELECT amount_minor_units
+  FROM people.payslip_advance_settlements
+  WHERE org_id = sqlc.arg(org_id)
+    AND payslip_id = sqlc.arg(payslip_id)
+), 0)::text AS amount_minor_units;
+
 -- name: UpsertAdvanceSettlement :exec
 INSERT INTO people.payslip_advance_settlements (
   org_id, payslip_id, party_id, amount_minor_units, recorded_by_subject

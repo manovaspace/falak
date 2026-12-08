@@ -101,14 +101,17 @@ func (h Handler) put(c fiber.Ctx) error {
 	if request.Version < 0 {
 		return apierr.New(fiber.StatusBadRequest, apierr.VersionConflict, "version must be 0 or the version last read")
 	}
-	if err := Validate(request.State); err != nil {
+	// The link fields are read-only: a client that writes back what it read must
+	// not store them, so they are removed before the document is checked and saved.
+	state := withoutPartyLinks(request.State)
+	if err := Validate(state); err != nil {
 		var fractional *FractionalTomanError
 		if errors.As(err, &fractional) {
 			return middleware.RespondError(c, fiber.StatusBadRequest, apierr.FractionalToman, "some amounts are not whole Toman; change each listed amount to a whole number of Toman", fiber.Map{"items": fractional.Items})
 		}
 		return apierr.New(fiber.StatusBadRequest, apierr.InvalidPeopleRecord, strings.TrimPrefix(err.Error(), ErrInvalidDocument.Error()+": "))
 	}
-	saved, err := h.Store.Put(c.Context(), request.Version, request.State, identity.Subject(c))
+	saved, err := h.Store.Put(c.Context(), request.Version, state, identity.Subject(c))
 	var conflict *ErrVersionConflict
 	switch {
 	case errors.As(err, &conflict):
@@ -119,10 +122,13 @@ func (h Handler) put(c fiber.Ctx) error {
 		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to save people records")
 	}
 	c.Set(fiber.HeaderETag, strconv.Quote(strconv.FormatInt(saved.Version, 10)))
-	return c.JSON(Response{Version: saved.Version, State: saved.Data, UpdatedBy: saved.UpdatedBy, UpdatedAt: &saved.UpdatedAt})
+	return c.JSON(responseFor(saved))
 }
 
+// responseFor answers with the stored document. Each employee carries its
+// read-only party_id and engagement_id from the links, so a client can replace its
+// copy with the answer of a save as well as of a read.
 func responseFor(state State) Response {
 	updated := state.UpdatedAt
-	return Response{Version: state.Version, State: state.Data, UpdatedBy: state.UpdatedBy, UpdatedAt: &updated}
+	return Response{Version: state.Version, State: withPartyLinks(state.Data, state.Links), UpdatedBy: state.UpdatedBy, UpdatedAt: &updated}
 }

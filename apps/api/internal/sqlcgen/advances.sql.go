@@ -86,6 +86,28 @@ func (q *Queries) GetAdvanceSettlement(ctx context.Context, arg GetAdvanceSettle
 	return i, err
 }
 
+const getPayslipAdvanceSettlementAmount = `-- name: GetPayslipAdvanceSettlementAmount :one
+SELECT COALESCE((
+  SELECT amount_minor_units
+  FROM people.payslip_advance_settlements
+  WHERE org_id = $1
+    AND payslip_id = $2
+), 0)::text AS amount_minor_units
+`
+
+type GetPayslipAdvanceSettlementAmountParams struct {
+	OrgID     uuid.UUID
+	PayslipID uuid.UUID
+}
+
+// Reads the settlement without a row lock, so a read-only transaction can carry it.
+func (q *Queries) GetPayslipAdvanceSettlementAmount(ctx context.Context, arg GetPayslipAdvanceSettlementAmountParams) (string, error) {
+	row := q.db.QueryRowContext(ctx, getPayslipAdvanceSettlementAmount, arg.OrgID, arg.PayslipID)
+	var amount_minor_units string
+	err := row.Scan(&amount_minor_units)
+	return amount_minor_units, err
+}
+
 const isStaffPartyLinked = `-- name: IsStaffPartyLinked :one
 
 SELECT EXISTS (

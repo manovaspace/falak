@@ -226,7 +226,8 @@ export type PeopleDocument = {
      */
     version: number;
     /**
-     * The document; null until the first save
+     * The document. It is null until the first save. Each employee has the read-only fields party_id and engagement_id. Each value is the id of the employee's link, or null when the employee has no link. A save ignores these two fields.
+     *
      */
     state: {
         [key: string]: unknown;
@@ -290,6 +291,10 @@ export type PayslipLine = {
 
 export type PayslipDetail = Payslip & {
     lines: Array<PayslipLine>;
+    /**
+     * The advance that the payslip settles on pay
+     */
+    advance_settlement_minor_units: string;
     /**
      * The staff entry and payment this payslip posted (requires people.payroll.read)
      */

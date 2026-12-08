@@ -46,8 +46,10 @@ type payslipLineJSON struct {
 
 type payslipDetailJSON struct {
 	payslipJSON
-	Lines   []payslipLineJSON  `json:"lines"`
-	Finance payslipFinanceJSON `json:"finance"`
+	// AdvanceSettlementMinorUnits is the advance the payslip settles on pay, "0" when none.
+	AdvanceSettlementMinorUnits string             `json:"advance_settlement_minor_units"`
+	Lines                       []payslipLineJSON  `json:"lines"`
+	Finance                     payslipFinanceJSON `json:"finance"`
 }
 
 // payslipFinanceJSON is the finance side of an approved payslip. behind is true
@@ -103,7 +105,12 @@ func payslipDetailResponse(p Payslip) payslipDetailJSON {
 			AmountMinorUnits: formatMinor(line.AmountMinor),
 		})
 	}
-	return payslipDetailJSON{payslipJSON: payslipResponse(p), Lines: lines, Finance: payslipFinanceResponse(p)}
+	return payslipDetailJSON{
+		payslipJSON:                 payslipResponse(p),
+		AdvanceSettlementMinorUnits: formatMinor(p.AdvanceSettlementMinor),
+		Lines:                       lines,
+		Finance:                     payslipFinanceResponse(p),
+	}
 }
 
 func (h Handler) payslipsUnavailable(c fiber.Ctx) error {

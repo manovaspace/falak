@@ -94,6 +94,10 @@ type Payslip struct {
 	MoneyAccountID       *uuid.UUID
 	PaidAt               *time.Time
 	DocumentDraftHash    *string
+	// AdvanceSettlementMinor is the advance the payslip settles on pay, in Rial
+	// minor units; zero when it has none. Set by loadPayslip, so every detail
+	// answer carries it.
+	AdvanceSettlementMinor int64
 }
 
 // Draft is the payslip generation computes from the document for one employee.

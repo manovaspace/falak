@@ -29,6 +29,9 @@ type State struct {
 	Data      json.RawMessage
 	UpdatedBy string
 	UpdatedAt time.Time
+	// Links maps each employee id to its party and engagement. Get and Put fill it
+	// in the same transaction as the document.
+	Links map[string]EmployeeLink
 }
 
 // Store persists the per-organization document. The organization comes from
@@ -64,14 +67,23 @@ func (s *Store) Get(ctx context.Context) (State, bool, error) {
 		return State{}, false, err
 	}
 	defer func() { _ = tx.Rollback() }()
-	row, err := s.queries.WithTx(tx).GetPeopleState(ctx, tenancy.MustOrg(ctx))
+	org := tenancy.MustOrg(ctx)
+	row, err := s.queries.WithTx(tx).GetPeopleState(ctx, org)
 	if errors.Is(err, sql.ErrNoRows) {
 		return State{}, false, nil
 	}
 	if err != nil {
 		return State{}, false, err
 	}
-	return State{Version: row.Version, Data: row.State, UpdatedBy: row.UpdatedBy, UpdatedAt: row.UpdatedAt}, true, nil
+	rows, err := s.queries.WithTx(tx).ListEmployeePartyLinks(ctx, org)
+	if err != nil {
+		return State{}, false, err
+	}
+	links := make(map[string]EmployeeLink, len(rows))
+	for _, link := range rows {
+		links[link.EmployeeID] = EmployeeLink{EmployeeID: link.EmployeeID, PartyID: link.PartyID, EngagementID: link.EngagementID}
+	}
+	return State{Version: row.Version, Data: row.State, UpdatedBy: row.UpdatedBy, UpdatedAt: row.UpdatedAt, Links: links}, true, nil
 }
 
 // Put replaces the document. expected is the version the caller read: 0 creates
@@ -108,32 +120,34 @@ func (s *Store) Put(ctx context.Context, expected int64, data []byte, actor stri
 		}
 		version, updatedAt = row.Version, row.UpdatedAt
 	}
-	if err := s.syncParties(ctx, tx, queries, data, actor); err != nil {
+	links, err := s.syncParties(ctx, tx, queries, data, actor)
+	if err != nil {
 		return State{}, err
 	}
 	if err := tx.Commit(); err != nil {
 		return State{}, err
 	}
-	return State{Version: version, Data: data, UpdatedBy: actor, UpdatedAt: updatedAt}, nil
+	return State{Version: version, Data: data, UpdatedBy: actor, UpdatedAt: updatedAt, Links: links}, nil
 }
 
 // syncParties brings every employee's party and engagement in line with the
 // saved document, inside the save transaction. Employees removed from the
 // document are retired and their links deleted first, so an account subject
 // they held can move to an employee who now holds it. Employees are then
-// created or updated, and their links stored.
-func (s *Store) syncParties(ctx context.Context, tx *sql.Tx, queries *sqlcgen.Queries, data []byte, actor string) error {
+// created or updated, and their links stored. It returns the links that hold
+// after the save.
+func (s *Store) syncParties(ctx context.Context, tx *sql.Tx, queries *sqlcgen.Queries, data []byte, actor string) (map[string]EmployeeLink, error) {
 	if s.parties == nil {
-		return ErrPartiesNotWired
+		return nil, ErrPartiesNotWired
 	}
 	profiles, err := EmployeeProfiles(data)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	org := tenancy.MustOrg(ctx)
 	rows, err := queries.ListEmployeePartyLinks(ctx, org)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	links := make(map[string]EmployeeLink, len(rows))
 	for _, row := range rows {
@@ -152,13 +166,14 @@ func (s *Store) syncParties(ctx context.Context, tx *sql.Tx, queries *sqlcgen.Qu
 	sort.Strings(removed)
 	for _, id := range removed {
 		if err := s.parties.DeactivateEmployee(ctx, tx, links[id], actor); err != nil {
-			return err
+			return nil, err
 		}
 		// The id left the document, so its link goes. The party stays in the
 		// directory and keeps its subject; a new id can take that party.
 		if err := queries.DeleteEmployeeParty(ctx, sqlcgen.DeleteEmployeePartyParams{OrgID: org, EmployeeID: id}); err != nil {
-			return err
+			return nil, err
 		}
+		delete(links, id)
 	}
 	for _, profile := range profiles {
 		var stored *EmployeeLink
@@ -167,18 +182,19 @@ func (s *Store) syncParties(ctx context.Context, tx *sql.Tx, queries *sqlcgen.Qu
 		}
 		link, err := s.parties.SyncEmployee(ctx, tx, EmployeeParty{Link: stored, Profile: profile, ActorSubject: actor})
 		if err != nil {
-			return err
+			return nil, err
 		}
+		links[profile.ID] = link
 		if stored != nil && *stored == link {
 			continue
 		}
 		if err := queries.UpsertEmployeeParty(ctx, sqlcgen.UpsertEmployeePartyParams{
 			OrgID: org, EmployeeID: link.EmployeeID, PartyID: link.PartyID, EngagementID: link.EngagementID,
 		}); err != nil {
-			return err
+			return nil, err
 		}
 	}
-	return nil
+	return links, nil
 }
 
 // conflict reads the stored version after a refused write, in the same
