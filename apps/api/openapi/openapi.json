@@ -16572,7 +16572,7 @@
       "StructureOrgSettings": {
         "properties": {
           "business_day_cutoff": {
-            "description": "Business-day cut-off hour (HH:MM in Asia/Tehran, default 05:00)",
+            "description": "Business-day cut-off hour (HH:MM in Asia/Tehran, default 04:00)",
             "type": "string"
           }
         },
