@@ -1441,7 +1441,7 @@ func (s *PostgresStore) ExportExpenses(ctx context.Context, query ExpenseExportQ
 // callers therefore serialize on the expense row and cannot overpay it.
 func (s *PostgresStore) RecordPayment(ctx context.Context, in PaymentRecord) (Payment, error) {
 	orgID := tenancy.MustOrg(ctx)
-	requestHash := paymentRequestHash(in.ExpenseID, in.EnteredAmount, in.AmountMinorUnits, in.Method, textOrEmpty(in.SiteID))
+	requestHash := paymentRequestHashWithCheque(in.ExpenseID, in.EnteredAmount, in.AmountMinorUnits, in.Method, textOrEmpty(in.SiteID), textOrEmpty(in.ChequeID))
 	if in.IdempotencyKey != "" {
 		existing, err := paymentForExpense(ctx, s.db, orgID, in.IdempotencyKey, in.ExpenseID)
 		if err == nil {
@@ -1489,6 +1489,43 @@ func (s *PostgresStore) RecordPayment(ctx context.Context, in PaymentRecord) (Pa
 	if in.SiteID == nil && expenseSiteID.Valid {
 		paymentSiteID = expenseSiteID
 	}
+	// A linked cheque is locked and checked with the same rules as POST /payments.
+	// Its account and site fill in when the expense has none; the cheque status
+	// does not change.
+	moneyAccountID := expenseAccountID
+	var linkedChequeID *uuid.UUID
+	chequeCleared := false
+	if in.ChequeID != nil {
+		if in.Method != PaymentMethodCheque {
+			return Payment{}, ErrChequePaymentRequiresChequeMethod
+		}
+		chequeUUID, parseErr := uuid.Parse(*in.ChequeID)
+		if parseErr != nil {
+			return Payment{}, ErrChequeNotFound
+		}
+		amountMinor, parseErr := strconv.ParseInt(strings.TrimSpace(in.AmountMinorUnits), 10, 64)
+		if parseErr != nil || amountMinor <= 0 {
+			return Payment{}, errPaymentAmount
+		}
+		var expenseAccountPtr *uuid.UUID
+		if expenseAccountID.Valid {
+			expenseAccountPtr = &expenseAccountID.UUID
+		}
+		effectiveAccountID, chequeSiteID, isCleared, chErr := validateAndLockChequeForPaymentTx(
+			ctx, sqlcgen.New(tx), orgID, chequeUUID, EntryTypeOut, expenseAccountPtr, amountMinor,
+		)
+		if chErr != nil {
+			return Payment{}, chErr
+		}
+		if effectiveAccountID != nil {
+			moneyAccountID = uuid.NullUUID{UUID: *effectiveAccountID, Valid: true}
+		}
+		if !paymentSiteID.Valid && chequeSiteID != nil {
+			paymentSiteID = uuid.NullUUID{UUID: *chequeSiteID, Valid: true}
+		}
+		linkedChequeID = &chequeUUID
+		chequeCleared = isCleared
+	}
 	paidMinor, err := sqlcgen.New(tx).SumActiveAllocationsForEntry(ctx, sqlcgen.SumActiveAllocationsForEntryParams{OrgID: orgID, EntryID: expenseUUID})
 	if err != nil {
 		return Payment{}, err
@@ -1523,7 +1560,7 @@ func (s *PostgresStore) RecordPayment(ctx context.Context, in PaymentRecord) (Pa
 	insertedUUID, err := sqlcgen.New(tx).InsertOutgoingPaymentIfNew(ctx, sqlcgen.InsertOutgoingPaymentIfNewParams{
 		ID:                  uuid.New(),
 		OrgID:               orgID,
-		MoneyAccountID:      expenseAccountID,
+		MoneyAccountID:      moneyAccountID,
 		CounterpartyPartyID: expenseCounterpartyID,
 		EnteredAmount:       in.EnteredAmount,
 		AmountMinorUnits:    in.AmountMinorUnits,
@@ -1535,6 +1572,7 @@ func (s *PostgresStore) RecordPayment(ctx context.Context, in PaymentRecord) (Pa
 		IdempotencyKey:      sql.NullString{String: in.IdempotencyKey, Valid: in.IdempotencyKey != ""},
 		RequestHash:         sql.NullString{String: requestHash, Valid: true},
 		SiteID:              paymentSiteID,
+		ChequeID:            nullUUIDFromPtr(linkedChequeID),
 	})
 	if errors.Is(err, sql.ErrNoRows) && in.IdempotencyKey != "" {
 		// A concurrent request with the same key won the insert. Return its row
@@ -1556,6 +1594,9 @@ func (s *PostgresStore) RecordPayment(ctx context.Context, in PaymentRecord) (Pa
 			return Payment{}, err
 		}
 		return s.paymentWithName(ctx, existing)
+	}
+	if isChequePaymentUniqueViolation(err) {
+		return Payment{}, ErrChequeAlreadyLinkedToPayment
 	}
 	if err != nil {
 		return Payment{}, err
@@ -1620,8 +1661,8 @@ func (s *PostgresStore) RecordPayment(ctx context.Context, in PaymentRecord) (Pa
 	if err := outbox.Insert(ctx, tx, PaymentSucceededSubject, succeeded); err != nil {
 		return Payment{}, err
 	}
-	if expenseAccountID.Valid {
-		if err := s.trySelfCloseReconciliationsTx(ctx, tx, orgID, expenseAccountID.UUID, in.PaidAt.UTC(), refs.Ref{
+	if moneyAccountID.Valid && (linkedChequeID == nil || chequeCleared) {
+		if err := s.trySelfCloseReconciliationsTx(ctx, tx, orgID, moneyAccountID.UUID, in.PaidAt.UTC(), refs.Ref{
 			Module: "finance", Type: "payment", ID: payUUID, Version: 1,
 		}, in.ActorSubject); err != nil {
 			return Payment{}, err

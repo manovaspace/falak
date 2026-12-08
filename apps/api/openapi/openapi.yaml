@@ -2679,7 +2679,7 @@ paths:
               schema: { $ref: "#/components/schemas/ExpensePayment" }
         "400": { $ref: "#/components/responses/ApiError", description: "Invalid expense ID, amount, method, reference, note, or idempotency key" }
         "404": { $ref: "#/components/responses/ApiError", description: Expense or site not found (site_not_found) }
-        "409": { $ref: "#/components/responses/ApiError", description: "Payment exceeds the remaining total, or the idempotency key belongs to another expense" }
+        "409": { $ref: "#/components/responses/ApiError", description: "Payment exceeds the remaining total, the idempotency key belongs to another expense, or the cheque already has an active payment (cheque_already_linked_to_payment)" }
   /api/v1/expenses/{id}/payments/{paymentId}/void:
     parameters:
       - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
@@ -7146,7 +7146,7 @@ components:
             asset_invalid_status, asset_invalid_transition, asset_invalid_unit, asset_not_found, asset_required,
             asset_site_not_found, asset_too_large, asset_version_conflict, assignment_not_found, attachment_checksum_mismatch,
             attachment_limit_reached, attachment_not_found, authentication_required, branding_asset_not_found, category_inactive,
-            category_not_found, cheque_bank_fee_category_not_found, cheque_book_closed, cheque_book_invalid_status,
+            category_not_found, cheque_already_linked_to_payment, cheque_bank_fee_category_not_found, cheque_book_closed, cheque_book_invalid_status,
             cheque_book_invalid_transition, cheque_book_not_found, cheque_book_serial_overlap,
             cheque_certificate_attachment_invalid, cheque_duplicate_sayad_id, cheque_invalid_dates, cheque_invalid_direction,
             cheque_invalid_purpose, cheque_invalid_sayad_id, cheque_invalid_status, cheque_invalid_transition,
@@ -8017,7 +8017,8 @@ components:
       required: [amount, method]
       properties:
         amount: { type: string, description: Positive Toman decimal; stored as exact Rial value }
-        method: { type: string, enum: [cash, card, transfer, cheque, other] }
+        method: { type: string, enum: [cash, card, transfer, cheque, other], description: "Payment method. The method must be cheque when cheque_id is set." }
+        cheque_id: { type: [string, "null"], format: uuid, description: "Optional. The cheque that settles this payment. The cheque must have the same direction and amount as the payment. The cheque must not already have an active payment. This field requires the method cheque." }
         paid_at: { type: [string, "null"], format: date-time, description: Defaults to server time }
         reference: { type: [string, "null"], maxLength: 120 }
         note: { type: [string, "null"], maxLength: 1000 }
@@ -11105,7 +11106,12 @@ components:
         - created_by_subject
         - created_at
         - updated_at
+        - allowed_actions
       properties:
+        allowed_actions:
+          type: array
+          items: { type: string }
+          description: "Transitions the caller may run on this cheque now. Each value is a transition kind. reverse_bounce is listed only for the organization owner. The list is empty when the caller has no permission check."
         id: { type: string, format: uuid }
         direction: { $ref: "#/components/schemas/ChequeDirection" }
         purpose: { $ref: "#/components/schemas/ChequePurpose" }
@@ -11388,7 +11394,12 @@ components:
         - created_by_subject
         - created_at
         - updated_at
+        - allowed_actions
       properties:
+        allowed_actions:
+          type: array
+          items: { type: string }
+          description: "Transitions the caller may run on this guarantee now. The values are return and enforce. The list is empty when the caller may not manage guarantees on the site."
         id: { type: string, format: uuid }
         direction: { $ref: "#/components/schemas/ChequeDirection" }
         purpose: { $ref: "#/components/schemas/ChequePurpose" }

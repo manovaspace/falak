@@ -58,8 +58,8 @@ func (q *Queries) InsertInitialExpensePayment(ctx context.Context, arg InsertIni
 
 const insertOutgoingPaymentIfNew = `-- name: InsertOutgoingPaymentIfNew :one
 
-INSERT INTO expenses.payments(id,org_id,direction,money_account_id,counterparty_party_id,entered_amount,amount_minor_units,paid_at,method,reference,note,recorded_by_subject,idempotency_key,request_hash,site_id)
-VALUES($1,$2,'out',$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)
+INSERT INTO expenses.payments(id,org_id,direction,money_account_id,counterparty_party_id,entered_amount,amount_minor_units,paid_at,method,reference,note,recorded_by_subject,idempotency_key,request_hash,site_id,cheque_id)
+VALUES($1,$2,'out',$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)
 ON CONFLICT (org_id, idempotency_key) DO NOTHING
 RETURNING id
 `
@@ -79,6 +79,7 @@ type InsertOutgoingPaymentIfNewParams struct {
 	IdempotencyKey      sql.NullString
 	RequestHash         sql.NullString
 	SiteID              uuid.NullUUID
+	ChequeID            uuid.NullUUID
 }
 
 // Static payment insert, allocation and void helpers used by store_postgres.go.
@@ -100,6 +101,7 @@ func (q *Queries) InsertOutgoingPaymentIfNew(ctx context.Context, arg InsertOutg
 		arg.IdempotencyKey,
 		arg.RequestHash,
 		arg.SiteID,
+		arg.ChequeID,
 	)
 	var id uuid.UUID
 	err := row.Scan(&id)

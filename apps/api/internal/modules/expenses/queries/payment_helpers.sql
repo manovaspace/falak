@@ -3,8 +3,8 @@
 -- InsertEntryPaymentAllocation from entries_helpers.sql.
 
 -- name: InsertOutgoingPaymentIfNew :one
-INSERT INTO expenses.payments(id,org_id,direction,money_account_id,counterparty_party_id,entered_amount,amount_minor_units,paid_at,method,reference,note,recorded_by_subject,idempotency_key,request_hash,site_id)
-VALUES($1,$2,'out',$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)
+INSERT INTO expenses.payments(id,org_id,direction,money_account_id,counterparty_party_id,entered_amount,amount_minor_units,paid_at,method,reference,note,recorded_by_subject,idempotency_key,request_hash,site_id,cheque_id)
+VALUES($1,$2,'out',$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)
 ON CONFLICT (org_id, idempotency_key) DO NOTHING
 RETURNING id;
 

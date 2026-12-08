@@ -52,6 +52,19 @@ func parsePaymentInstantStrict(raw string) (time.Time, error) {
 	return parsed.UTC(), nil
 }
 
+// parsePaymentChequeID reads the optional cheque_id of a payment body. A cheque
+// can settle only a payment whose method is cheque.
+func parsePaymentChequeID(raw *string, method, field string) (*uuid.UUID, error) {
+	chequeID, err := parseOptionalBodyUUID(raw, field)
+	if err != nil {
+		return nil, err
+	}
+	if chequeID != nil && method != PaymentMethodCheque {
+		return nil, apierr.New(fiber.StatusBadRequest, apierr.PaymentInvalidMethod, ErrChequePaymentRequiresChequeMethod.Error())
+	}
+	return chequeID, nil
+}
+
 // lookupActiveMoneyAccount loads an active money account without a site check.
 func (h Handler) lookupActiveMoneyAccount(c fiber.Ctx, rawID string) (MoneyAccount, error) {
 	id, err := uuid.Parse(strings.TrimSpace(rawID))
@@ -114,12 +127,9 @@ func (h Handler) parseImmediateEntryPayment(
 	if !ValidClosedPaymentMethod(method) {
 		return nil, apierr.New(fiber.StatusBadRequest, apierr.PaymentInvalidMethod, "invalid payment.method")
 	}
-	chequeID, err := parseOptionalBodyUUID(req.ChequeID, "payment.cheque_id")
+	chequeID, err := parsePaymentChequeID(req.ChequeID, method, "payment.cheque_id")
 	if err != nil {
 		return nil, err
-	}
-	if chequeID != nil && method != PaymentMethodCheque {
-		return nil, apierr.New(fiber.StatusBadRequest, apierr.PaymentInvalidMethod, ErrChequePaymentRequiresChequeMethod.Error())
 	}
 
 	paidAt := defaultPaidAt.UTC()
@@ -219,12 +229,9 @@ func (h Handler) recordFinancePayment(c fiber.Ctx) error {
 		return apierr.New(fiber.StatusBadRequest, apierr.PaymentInvalidMethod, ErrPaymentClosedMethodInvalid.Error())
 	}
 
-	chequeID, err := parseOptionalBodyUUID(request.ChequeID, "cheque_id")
+	chequeID, err := parsePaymentChequeID(request.ChequeID, method, "cheque_id")
 	if err != nil {
 		return err
-	}
-	if chequeID != nil && method != PaymentMethodCheque {
-		return apierr.New(fiber.StatusBadRequest, apierr.PaymentInvalidMethod, ErrChequePaymentRequiresChequeMethod.Error())
 	}
 
 	entered := strings.TrimSpace(request.Amount)

@@ -244,7 +244,7 @@ func (h Handler) createGuarantee(c fiber.Ctx) error {
 	if err != nil {
 		return guaranteeStoreError(err, "unable to create guarantee")
 	}
-	return c.Status(fiber.StatusCreated).JSON(created)
+	return c.Status(fiber.StatusCreated).JSON(h.populateGuaranteeAllowedActions(c, created))
 }
 
 func (h Handler) listGuarantees(c fiber.Ctx) error {
@@ -312,7 +312,7 @@ func (h Handler) listGuarantees(c fiber.Ctx) error {
 		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to list guarantees")
 	}
 	return c.JSON(pagination.Result[Guarantee]{
-		Items:    items,
+		Items:    h.populateGuaranteesAllowedActions(c, items),
 		Page:     page.Page,
 		PageSize: page.PageSize,
 		Total:    total,
@@ -331,7 +331,7 @@ func (h Handler) getGuarantee(c fiber.Ctx) error {
 	if err := requireSitePermission(c, g.SiteID, identity.PermFinanceGuaranteesManage); err != nil {
 		return err
 	}
-	return c.JSON(g)
+	return c.JSON(h.populateGuaranteeAllowedActions(c, g))
 }
 
 func (h Handler) transitionGuarantee(c fiber.Ctx) error {
@@ -376,5 +376,5 @@ func (h Handler) transitionGuarantee(c fiber.Ctx) error {
 	if err != nil {
 		return guaranteeStoreError(err, "unable to transition guarantee")
 	}
-	return c.JSON(updated)
+	return c.JSON(h.populateGuaranteeAllowedActions(c, updated))
 }

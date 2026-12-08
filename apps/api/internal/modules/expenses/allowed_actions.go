@@ -55,6 +55,7 @@ type actionEvaluator struct {
 	shouldPreloadCategories bool
 	categoriesLoaded        bool
 	categoriesByID          map[string]ExpenseCategory
+	organizationOwner       *bool
 }
 
 func newActionEvaluator(c fiber.Ctx, h Handler) *actionEvaluator {
@@ -90,6 +91,16 @@ func scopesCacheKey(scopes []authorization.Scope) string {
 // Allowed actions fail closed then: nothing is advertised.
 func (e *actionEvaluator) noPermissionChecker() bool {
 	return identity.CheckerFromCtx(e.c) == nil
+}
+
+// isOrganizationOwner reports the owner role once per request, so a list does not
+// re-check it for every row.
+func (e *actionEvaluator) isOrganizationOwner() bool {
+	if e.organizationOwner == nil {
+		owner := identity.IsOrganizationOwner(e.c)
+		e.organizationOwner = &owner
+	}
+	return *e.organizationOwner
 }
 
 func (e *actionEvaluator) hasSitePerm(perm authorization.Permission, siteID *string) bool {
@@ -817,4 +828,82 @@ func requireVoidFinancePaymentPermissions(c fiber.Ctx, h Handler, existing Finan
 		return h.requireEntrySitesPermission(c, missingSiteIDs, identity.PermFinancePaymentsVoid)
 	}
 	return nil
+}
+
+// computeChequeAllowedActionsWithEval lists the cheque transitions the state
+// machine allows from the cheque's status and direction, and that the caller may
+// run on the cheque's site. Each action is named after its transition kind. The
+// owner-only reverse bounce is listed only for the organization owner.
+func computeChequeAllowedActionsWithEval(e *actionEvaluator, item Cheque) []string {
+	if e.noPermissionChecker() {
+		return []string{}
+	}
+	actions := []string{}
+	if item.Purpose != ChequePurposePayment || !ValidChequeDirection(item.Direction) {
+		return actions
+	}
+	for _, kind := range chequeTransitionKindsFrom(item.Direction, item.Status) {
+		perm, ok := TransitionRequiredPermission(kind)
+		if !ok || !e.hasSitePerm(perm, item.SiteID) {
+			continue
+		}
+		actions = append(actions, string(kind))
+	}
+	if ChequeReverseBounceAllowed(item.Direction, item.Status) &&
+		e.hasSitePerm(identity.PermFinanceChequesSettle, item.SiteID) &&
+		e.isOrganizationOwner() {
+		actions = append(actions, string(ChequeEventReverseBounce))
+	}
+	return actions
+}
+
+func (h Handler) populateChequeAllowedActions(c fiber.Ctx, item Cheque) Cheque {
+	item.AllowedActions = computeChequeAllowedActionsWithEval(newActionEvaluator(c, h), item)
+	return item
+}
+
+func (h Handler) populateChequesAllowedActions(c fiber.Ctx, items []Cheque) []Cheque {
+	if len(items) == 0 {
+		return items
+	}
+	eval := newActionEvaluator(c, h)
+	for i := range items {
+		items[i].AllowedActions = computeChequeAllowedActionsWithEval(eval, items[i])
+	}
+	return items
+}
+
+// computeGuaranteeAllowedActionsWithEval lists the guarantee transitions (return,
+// enforce) the state machine allows from the guarantee's status, when the caller
+// may manage guarantees on the guarantee's site.
+func computeGuaranteeAllowedActionsWithEval(e *actionEvaluator, item Guarantee) []string {
+	if e.noPermissionChecker() {
+		return []string{}
+	}
+	actions := []string{}
+	if !e.hasSitePerm(identity.PermFinanceGuaranteesManage, item.SiteID) {
+		return actions
+	}
+	for _, kind := range []ChequeEventKind{ChequeEventReturn, ChequeEventEnforce} {
+		if _, err := ApplyGuaranteeTransition(GuaranteeTransitionSpecInput{FromStatus: item.Status, Kind: kind}); err == nil {
+			actions = append(actions, string(kind))
+		}
+	}
+	return actions
+}
+
+func (h Handler) populateGuaranteeAllowedActions(c fiber.Ctx, item Guarantee) Guarantee {
+	item.AllowedActions = computeGuaranteeAllowedActionsWithEval(newActionEvaluator(c, h), item)
+	return item
+}
+
+func (h Handler) populateGuaranteesAllowedActions(c fiber.Ctx, items []Guarantee) []Guarantee {
+	if len(items) == 0 {
+		return items
+	}
+	eval := newActionEvaluator(c, h)
+	for i := range items {
+		items[i].AllowedActions = computeGuaranteeAllowedActionsWithEval(eval, items[i])
+	}
+	return items
 }

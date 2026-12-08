@@ -820,9 +820,19 @@ func (h Handler) recordPayment(c fiber.Ctx) error {
 		Note           string          `json:"note"`
 		IdempotencyKey string          `json:"idempotency_key"`
 		SiteID         json.RawMessage `json:"site_id"`
+		ChequeID       *string         `json:"cheque_id"`
 	}
 	if err := c.Bind().Body(&request); err != nil {
 		return apierr.New(fiber.StatusBadRequest, apierr.InvalidBody, "invalid payment body")
+	}
+	chequeID, err := parsePaymentChequeID(request.ChequeID, strings.ToLower(strings.TrimSpace(request.Method)), "cheque_id")
+	if err != nil {
+		return err
+	}
+	var chequeIDText *string
+	if chequeID != nil {
+		text := chequeID.String()
+		chequeIDText = &text
 	}
 	expense, _, err := h.find(c)
 	if err != nil {
@@ -870,7 +880,11 @@ func (h Handler) recordPayment(c fiber.Ctx) error {
 		Note:           request.Note,
 		ActorSubject:   identity.Subject(c),
 		IdempotencyKey: request.IdempotencyKey,
+		ChequeID:       chequeIDText,
 	})
+	if errors.Is(err, ErrChequeAlreadyLinkedToPayment) {
+		return apierr.New(fiber.StatusConflict, apierr.ChequeAlreadyLinkedToPayment, err.Error())
+	}
 	if err != nil {
 		return paymentError(err, "unable to save expense payment")
 	}

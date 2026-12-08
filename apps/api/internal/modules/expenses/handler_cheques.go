@@ -343,7 +343,7 @@ func (h Handler) createCheque(c fiber.Ctx) error {
 	if err != nil {
 		return chequeStoreError(err, "unable to create cheque")
 	}
-	return c.Status(fiber.StatusCreated).JSON(created)
+	return c.Status(fiber.StatusCreated).JSON(h.populateChequeAllowedActions(c, created))
 }
 
 func (h Handler) listCheques(c fiber.Ctx) error {
@@ -418,7 +418,7 @@ func (h Handler) listCheques(c fiber.Ctx) error {
 		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to list cheques")
 	}
 	return c.JSON(pagination.Result[Cheque]{
-		Items:    items,
+		Items:    h.populateChequesAllowedActions(c, items),
 		Page:     page.Page,
 		PageSize: page.PageSize,
 		Total:    total,
@@ -440,7 +440,7 @@ func (h Handler) getCheque(c fiber.Ctx) error {
 	if err := requireSitePermission(c, ch.SiteID, identity.PermFinanceChequesRead); err != nil {
 		return err
 	}
-	return c.JSON(ch)
+	return c.JSON(h.populateChequeAllowedActions(c, ch))
 }
 
 type parsedBounceOptions struct {
@@ -642,7 +642,7 @@ func (h Handler) transitionCheque(c fiber.Ctx) error {
 	if err != nil {
 		return chequeStoreError(err, "unable to transition cheque")
 	}
-	return c.JSON(updated)
+	return c.JSON(h.populateChequeAllowedActions(c, updated))
 }
 
 func (h Handler) reverseBounceCheque(c fiber.Ctx) error {
@@ -704,7 +704,7 @@ func (h Handler) reverseBounceCheque(c fiber.Ctx) error {
 	if err != nil {
 		return chequeStoreError(err, "unable to reverse cleared cheque")
 	}
-	return c.JSON(updated)
+	return c.JSON(h.populateChequeAllowedActions(c, updated))
 }
 
 func (h Handler) updateChequeFollowUp(c fiber.Ctx) error {
@@ -778,7 +778,7 @@ func (h Handler) updateChequeFollowUp(c fiber.Ctx) error {
 	if err != nil {
 		return chequeStoreError(err, "unable to update cheque follow-up")
 	}
-	return c.JSON(updated)
+	return c.JSON(h.populateChequeAllowedActions(c, updated))
 }
 
 func (h Handler) listChequeEvents(c fiber.Ctx) error {

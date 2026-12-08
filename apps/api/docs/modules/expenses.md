@@ -490,6 +490,61 @@ full-amount allocations, keeping `expense_payments` frozen and unread.
   endpoint now requires `finance.payments.void` and refuses with `409
   payment_has_other_allocations` when the payment spans multiple entries.
 
+## Cheques on expense payments and allowed actions (#1165)
+
+**Cheque on an expense payment.** `POST /api/v1/expenses/:id/payments` accepts an
+optional `cheque_id`. Use it when a cheque settles the payment.
+
+- A cheque can settle a payment only when `method` is `cheque`. Otherwise the
+  request returns `400 payment_invalid_method`.
+- The cheque uses the same checks as `POST /api/v1/payments`
+  (`validateAndLockChequeForPaymentTx`). The payment must be `out`, so an issued
+  cheque settles it. A received cheque settles it only after the cheque is
+  `transferred`. Otherwise the request returns `400 payment_invalid_direction`.
+- The payment amount must equal the cheque `amount_minor_units`. Otherwise the
+  request returns `400 invalid_amount`.
+- A cheque in status `cancelled`, `bounced` or `returned` refuses the link with
+  `409 cheque_invalid_transition`.
+- A cheque that already has an active payment refuses the link with
+  `409 cheque_already_linked_to_payment`. The check and the insert run under the
+  expense lock. The partial unique index `payments_org_cheque_direction_active_uq`
+  is the last guard.
+- An unknown `cheque_id` returns `404 cheque_not_found`. An invalid UUID returns
+  `400 invalid_id`.
+- The link does not change the cheque status. The money account and site come from
+  the cheque when the expense has none. The ledger does not post a cheque-linked
+  payment yet (ledger Q4).
+- A request without `cheque_id` behaves as before. A repeated `idempotency_key`
+  with a different `cheque_id` returns `409`.
+- `POST /api/v1/payments` still returns `409 conflict` for a second active link to
+  the same cheque. Its code is not changed in this slice.
+
+**Allowed actions on cheques and guarantees.** Each `Cheque` and `Guarantee`
+response (create, list, read, transition, reverse-bounce and follow-up) carries
+`allowed_actions`. The server computes it in `allowed_actions.go` from the state
+machine in `cheque_machine.go`. Each action is the transition kind it runs:
+
+- Cheque: `register`, `deliver`, `confirm`, `deposit`, `clear`, `bounce`,
+  `transfer`, `cancel`, `return` and `reverse_bounce`.
+- Guarantee: `return` and `enforce`.
+
+An action is listed only when the caller holds the permission for that transition
+on the record's site (`TransitionRequiredPermission`, or
+`finance.guarantees.manage` for guarantees). Follow-up and replacement are not
+transitions, so they are not listed.
+
+`reverse_bounce` is listed only for an issued cleared cheque, and only when the
+caller holds the organization owner role (`IsOrganizationOwner`) and
+`finance.cheques.settle` on the site. Admins, developers and accountants do not
+see it.
+
+When the request has no permission checker, the list is empty. The list is fail
+closed.
+
+Tests: `cheque_allowed_actions_integration_test.go` (PostgreSQL),
+`allowed_actions_checker_test.go` (fail closed) and `cheque_machine_test.go`
+(transitions per status against the flow spec).
+
 ## Multi-file captioned attachments and «no receipt» (`00067_finance_attachments.sql`)
 
 Money doc §0 #26, §5, and §26 replace the single-file columns on

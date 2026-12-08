@@ -40,6 +40,7 @@ type Cheque struct {
 	BankFeeEntryID                    *string         `json:"bank_fee_entry_id"`
 	DiscrepancyID                     *string         `json:"discrepancy_id"`
 	Attachments                       []Attachment    `json:"attachments,omitzero"`
+	AllowedActions                    []string        `json:"allowed_actions"`
 	Note                              *string         `json:"note"`
 	Extras                            map[string]any  `json:"extras"`
 	Version                           int             `json:"version"`
