@@ -1,0 +1,78 @@
+"use client";
+
+import type {
+  GuaranteeCreate,
+  GuaranteeTransitionInput,
+} from "@falak/core/api/generated";
+import {
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
+import { opsApi } from "../../../../../shared/api";
+import { queryRoots } from "../../../../../shared/query-keys";
+import { type GuaranteeFilters, guaranteeKeys } from "./keys";
+
+const PAGE_SIZE = 30;
+
+export function useGuarantees(filters: GuaranteeFilters, enabled = true) {
+  const query = useInfiniteQuery({
+    queryKey: guaranteeKeys.list(filters),
+    enabled,
+    queryFn: ({ pageParam }) =>
+      opsApi.listGuarantees({
+        page: pageParam,
+        page_size: PAGE_SIZE,
+        ...(filters.reason ? { reason: filters.reason } : {}),
+        ...(filters.status ? { status: filters.status } : {}),
+        ...(filters.overdue ? { overdue: true } : {}),
+        ...(filters.partyId ? { party_id: filters.partyId } : {}),
+      }),
+    initialPageParam: 1,
+    getNextPageParam: (last) =>
+      last.page * last.page_size < last.total ? last.page + 1 : undefined,
+  });
+  const pages = query.data?.pages;
+  const items = pages?.flatMap((p) => p.items) ?? [];
+  return {
+    items,
+    total: pages?.at(-1)?.total ?? 0,
+    query,
+    hasMore: query.hasNextPage,
+    loadMore: () => {
+      if (query.hasNextPage && !query.isFetchingNextPage) {
+        void query.fetchNextPage();
+      }
+    },
+  };
+}
+
+export function useGuaranteeDetail(id: string | null) {
+  return useQuery({
+    queryKey: guaranteeKeys.detail(id ?? ""),
+    queryFn: () => opsApi.getGuarantee(id ?? ""),
+    enabled: Boolean(id),
+  });
+}
+
+export function useCreateGuarantee() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (body: GuaranteeCreate) => opsApi.createGuarantee(body),
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: queryRoots.guarantees });
+    },
+  });
+}
+
+export function useTransitionGuarantee(id: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (body: GuaranteeTransitionInput) =>
+      opsApi.transitionGuarantee(id, body),
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: queryRoots.guarantees });
+    },
+  });
+}

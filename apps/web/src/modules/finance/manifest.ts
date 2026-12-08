@@ -76,6 +76,13 @@ const finance: ModuleManifest = {
       icon: "receipt",
     },
     {
+      key: "guarantees",
+      path: "/finance/cheques/guarantees",
+      labelKey: "guaranteesTitle",
+      permission: "finance.guarantees.manage",
+      icon: "receipt",
+    },
+    {
       key: "currentAccounts",
       path: "/finance/current-accounts",
       labelKey: "sectionCurrentAccounts",

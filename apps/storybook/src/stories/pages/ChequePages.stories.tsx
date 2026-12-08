@@ -1,4 +1,5 @@
 import ChequeBooksRoute from "@falak/web/app/(ops)/finance/cheques/books/page";
+import GuaranteesRoute from "@falak/web/app/(ops)/finance/cheques/guarantees/page";
 import ChequesRoute from "@falak/web/app/(ops)/finance/cheques/page";
 import OpsLayout from "@falak/web/app/(ops)/layout";
 import type { Meta, StoryObj } from "@storybook/react-vite";
@@ -15,6 +16,7 @@ const CHEQUE_PERMISSIONS = [
   "finance.cheques.write",
   "finance.cheques.settle",
   "finance.cheque_books.manage",
+  "finance.guarantees.manage",
 ];
 
 const renderCheques = () => (
@@ -127,4 +129,29 @@ export const ChequeBookDetail: StoryObj = {
     falakMock: { permissions: CHEQUE_PERMISSIONS },
   },
   render: renderChequeBooks,
+};
+
+const renderGuarantees = () => (
+  <OpsLayout>
+    <GuaranteesRoute />
+  </OpsLayout>
+);
+
+export const GuaranteesList: StoryObj = {
+  parameters: {
+    falakRouter: { pathname: "/finance/cheques/guarantees" },
+    falakMock: { permissions: CHEQUE_PERMISSIONS },
+  },
+  render: renderGuarantees,
+};
+
+export const GuaranteeDetail: StoryObj = {
+  parameters: {
+    falakRouter: {
+      pathname: "/finance/cheques/guarantees",
+      search: "?open=g-mock-1",
+    },
+    falakMock: { permissions: CHEQUE_PERMISSIONS },
+  },
+  render: renderGuarantees,
 };

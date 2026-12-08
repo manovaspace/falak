@@ -85,6 +85,10 @@ import type {
   GetTotalsReportData,
   GoogleAuthorization,
   GoogleLinked,
+  Guarantee,
+  GuaranteeCreate,
+  GuaranteePage,
+  GuaranteeTransitionInput,
   HandoverOffboardingRequest,
   IamAssignment,
   IamAssignmentInput,
@@ -111,6 +115,7 @@ import type {
   ListExpensesData,
   ListFinanceMoneyAccountReconciliationsData,
   ListFinancePaymentsData,
+  ListGuaranteesData,
   ListIamAccessRequestsData,
   ListIamAuditData,
   ListInventoryBalancesData,
@@ -220,6 +225,7 @@ import {
   createExpenseCategory,
   createExpenseDraft,
   createFinanceMoneyAccountReconciliation,
+  createGuarantee,
   createIamAssignment,
   createIamRole,
   createItem,
@@ -271,6 +277,7 @@ import {
   getExpenseDraft,
   getExpenseRevision,
   getFinancePayment,
+  getGuarantee,
   getItem,
   getLocation,
   getMemberOffboarding,
@@ -306,6 +313,7 @@ import {
   listExpenses,
   listFinanceMoneyAccountReconciliations,
   listFinancePayments,
+  listGuarantees,
   listIamAccessRequests,
   listIamAssignments,
   listIamAudit,
@@ -366,6 +374,7 @@ import {
   startGoogleSignIn,
   suspendMember,
   transitionCheque,
+  transitionGuarantee,
   unlinkGoogle,
   updateAccount,
   updateBranding,
@@ -1810,6 +1819,33 @@ export class OpsApiClient {
     query?: NonNullable<ListFinancePaymentsData["query"]>,
   ): Promise<FinancePaymentPage> {
     return this.read(listFinancePayments({ client: this.sdkClient, query }));
+  }
+
+  /** Transitions a guarantee cheque status (`return` or `enforce`). */
+  transitionGuarantee(
+    id: string,
+    body: GuaranteeTransitionInput,
+  ): Promise<Guarantee> {
+    return this.read(
+      transitionGuarantee({ client: this.sdkClient, path: { id }, body }),
+    );
+  }
+
+  /** Lists guarantee cheques within site scope. */
+  listGuarantees(
+    query?: NonNullable<ListGuaranteesData["query"]>,
+  ): Promise<GuaranteePage> {
+    return this.read(listGuarantees({ client: this.sdkClient, query }));
+  }
+
+  /** Records a guarantee cheque. */
+  createGuarantee(body: GuaranteeCreate): Promise<Guarantee> {
+    return this.read(createGuarantee({ client: this.sdkClient, body }));
+  }
+
+  /** Gets one guarantee cheque with its event history. */
+  getGuarantee(id: string): Promise<Guarantee> {
+    return this.read(getGuarantee({ client: this.sdkClient, path: { id } }));
   }
 
   /** Payment cheques in site scope, filtered by direction, status, book, account and due date. */

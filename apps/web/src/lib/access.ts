@@ -28,6 +28,7 @@ export const ACCESS_PERMISSIONS = [
   "finance.accounts.read",
   "finance.cheques.read",
   "finance.cheque_books.manage",
+  "finance.guarantees.manage",
   "finance.categories.read",
   "finance.categories.manage",
   "finance.periods.close",

@@ -27,6 +27,7 @@ export const queryRoots = {
   financePayments: ["finance-payments"],
   financeReports: ["finance-reports"],
   cheques: ["cheques"],
+  guarantees: ["guarantees"],
   moneyAccounts: ["money-accounts"],
   parties: ["parties"],
   providers: ["providers"],
