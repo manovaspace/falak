@@ -30,6 +30,7 @@ export const queryRoots = {
   guarantees: ["guarantees"],
   moneyAccounts: ["money-accounts"],
   parties: ["parties"],
+  people: ["people"],
   providers: ["providers"],
   sales: ["sales"],
 } as const satisfies Record<string, readonly [string]>;

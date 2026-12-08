@@ -37,6 +37,10 @@ export interface Employee {
   allowances: EmployeeAllowances;
   deductions: EmployeeDeductions;
   active: boolean;
+  /** Read-only party link id returned by GET /api/v1/people/state (G1). */
+  party_id?: string | null;
+  /** Read-only engagement link id returned by GET /api/v1/people/state (G1). */
+  engagement_id?: string | null;
 }
 
 export interface KpiMetric {
