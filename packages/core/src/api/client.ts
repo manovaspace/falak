@@ -171,8 +171,10 @@ import type {
   PaymentMethodAccount,
   PayPeoplePayslipData,
   Payslip,
+  PayslipAdvanceSettlement,
   PayslipDetail,
   PayslipGeneration,
+  PeopleAdvance,
   PeopleDocument,
   PlanStatus,
   ProfitAndLossReport,
@@ -185,6 +187,7 @@ import type {
   Reconciliation,
   ReconciliationPage,
   RecordExpensePaymentInput,
+  RecordPeopleAdvanceData,
   RecordPeopleEngagementRateData,
   RecordPeopleWorkLogData,
   ReferenceUnit,
@@ -196,6 +199,7 @@ import type {
   SalesChannel,
   SalesPaymentMethod,
   SetMemberTierResponses,
+  SetPeoplePayslipAdvanceSettlementData,
   SignInMethods,
   Site,
   SpreadPaymentInput,
@@ -372,6 +376,7 @@ import {
   reassignDiscrepancy,
   recordExpensePayment,
   recordFinancePayment,
+  recordPeopleAdvance,
   recordPeopleEngagementRate,
   recordPeopleWorkLog,
   removeMember,
@@ -395,6 +400,7 @@ import {
   setItemLocationThresholds,
   setLocationActive,
   setMemberTier,
+  setPeoplePayslipAdvanceSettlement,
   spreadFinancePayment,
   startGoogleLink,
   startGoogleSignIn,
@@ -2142,6 +2148,27 @@ export class OpsApiClient {
     );
   }
 
+  /** Record a staff advance against a linked employee's party. */
+  recordPeopleAdvance(
+    body: RecordPeopleAdvanceData["body"],
+  ): Promise<PeopleAdvance> {
+    return this.read(recordPeopleAdvance({ client: this.sdkClient, body }));
+  }
+
+  /** Set or clear (0) the advance settlement on a draft payslip. */
+  setPeoplePayslipAdvanceSettlement(
+    id: string,
+    body: SetPeoplePayslipAdvanceSettlementData["body"],
+  ): Promise<PayslipAdvanceSettlement> {
+    return this.read(
+      setPeoplePayslipAdvanceSettlement({
+        client: this.sdkClient,
+        path: { id },
+        body,
+      }),
+    );
+  }
+
   /** Read rate in effect and rate history for an engagement. */
   getPeopleEngagementRates(engagementId: string): Promise<{
     rate_in_effect: EngagementRate | null;
@@ -2163,7 +2190,6 @@ export class OpsApiClient {
       recordPeopleEngagementRate({ client: this.sdkClient, body }),
     );
   }
-
   /** List payout destinations (bank cards / IBANs) for a counterparty party. */
   listPartyPaymentDetails(
     partyId: string,

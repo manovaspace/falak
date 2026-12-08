@@ -1,0 +1,56 @@
+// Copy for staff advances & payslip advance settlement. fa and en stay in step.
+export const advances = {
+  fa: {
+    advanceTitle: "ثبت پیش‌پرداخت",
+    advanceEmployee: "کارمند",
+    advanceAmount: "مبلغ (تومان)",
+    advanceAccount: "حساب",
+    advanceMethod: "روش پرداخت",
+    advancePaidAt: "زمان پرداخت",
+    advanceNote: "یادداشت",
+    advanceOwed: "مانده فعلی",
+    advanceOwedUnavailable: "مانده نمایش داده نشد.",
+    advanceAmountRule: "مبلغ باید تومان کامل و بیشتر از صفر باشد.",
+    advanceNoAccount: "حسابی برای پرداخت از این مرکز ندارید.",
+    advanceRefusedCategory: "دستهٔ پیش‌پرداخت در سازمان تعریف نشده است.",
+    advanceRefusedNotStaff:
+      "این طرف حساب کارمند نیست. ابتدا کارمند را وصل کنید.",
+    advanceRefusedAccount: "حساب را انتخاب کنید.",
+    advanceRefusedDate: "زمان پرداخت معتبر نیست.",
+    advanceRefusedForbidden: "از این حساب در این مرکز پرداخت نمی‌کنید.",
+    advanceRefusedAmountLimit: "مبلغ از سقف مجاز شما بیشتر است.",
+    advanceSubmit: "ثبت پیش‌پرداخت",
+    advanceSettlementSave: "ذخیره کسر پیش‌پرداخت",
+    advanceSettlementRule:
+      "مبلغ کسر از فیش باید تومان کامل و بیشتر یا برابر صفر باشد.",
+    advanceSettlementAboveNet:
+      "مبلغ کسر از پیش‌پرداخت نمی‌تواند بیشتر از خالص فیش باشد.",
+    advanceSettlementExceedsOwed:
+      "مبلغ بیشتر از مانده‌ای است که این کارمند بدهکار است.",
+  },
+  en: {
+    advanceTitle: "Record advance",
+    advanceEmployee: "Employee",
+    advanceAmount: "Amount (Toman)",
+    advanceAccount: "Account",
+    advanceMethod: "Payment method",
+    advancePaidAt: "Paid at",
+    advanceNote: "Note",
+    advanceOwed: "Current balance",
+    advanceOwedUnavailable: "Balance not shown.",
+    advanceAmountRule: "The amount must be a whole Toman and more than zero.",
+    advanceNoAccount: "You have no account to pay from at this site.",
+    advanceRefusedCategory: "The organisation has no advance category yet.",
+    advanceRefusedNotStaff:
+      "This party is not an employee. Link the employee first.",
+    advanceRefusedAccount: "Choose an account.",
+    advanceRefusedDate: "The payment time is not valid.",
+    advanceRefusedForbidden: "You cannot pay from this account at this site.",
+    advanceRefusedAmountLimit: "The amount exceeds your allowed limit.",
+    advanceSubmit: "Record advance",
+    advanceSettlementSave: "Save settlement",
+    advanceSettlementRule: "Settlement must be a whole Toman and zero or more.",
+    advanceSettlementAboveNet: "Advance settlement cannot exceed net pay.",
+    advanceSettlementExceedsOwed: "The amount is more than this employee owes.",
+  },
+} as const;

@@ -5,6 +5,7 @@ import path from "node:path";
 import { describe, it } from "node:test";
 import { accessRequests } from "./copy/access-requests";
 import { accessReview } from "./copy/access-review";
+import { advances } from "./copy/advances";
 import { chequeBooks } from "./copy/cheque-books";
 import { chequeCalendar } from "./copy/cheque-calendar";
 import { chequeTransitions } from "./copy/cheque-transitions";
@@ -195,6 +196,7 @@ const ADDED_AFTER_SPLIT = [
   ...Object.keys(payslips.fa),
   ...Object.keys(workLogs.fa),
   ...Object.keys(tipsPayout.fa),
+  ...Object.keys(advances.fa),
 ];
 
 type Area = { fa: Record<string, string>; en: Record<string, string> };
