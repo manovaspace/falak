@@ -63,6 +63,7 @@ Copy `docs/flows/_template.md` to `docs/flows/<module>/<flow>.md`. Set `id` to `
 | Profit and loss report (سود و زیان, draft) | [finance/reports-profit-and-loss](finance/reports-profit-and-loss.md) | `/finance/reports` |
 | Cash per account report (نقدینگی حساب‌ها, draft) | [finance/reports-cash](finance/reports-cash.md) | `/finance/reports` |
 | Totals report (جمع‌بندی, draft) | [finance/reports-totals](finance/reports-totals.md) | `/finance/reports` |
+| Tips payout (پرداخت انعام, draft) | [finance/tips-payout](finance/tips-payout.md) | `/finance/tips` |
 
 ### Sales
 
@@ -82,6 +83,10 @@ Copy `docs/flows/_template.md` to `docs/flows/<module>/<flow>.md`. Set `id` to `
 | --- | --- | --- |
 | Staff (کارکنان) | [people/staff](people/staff.md) | `/people/staff`, `/people/staff/[id]` |
 | Payroll and KPI (حقوق، ارزیابی) | [people/payroll-and-kpi](people/payroll-and-kpi.md) | `/people`, `/people/payroll`, `/people/kpi` |
+| Employee as a party (پروندهٔ طرف حساب, draft) | [people/employee-party](people/employee-party.md) | `/people/staff/[id]` |
+| Payslips (فیش‌های حقوق, draft) | [people/payslips](people/payslips.md) | `/people/payroll` |
+| Hourly and daily work logs (ساعت کار و شیفت, draft) | [people/work-logs](people/work-logs.md) | `/people/work-logs`, `/people/staff/[id]` |
+| Staff advances (پیش‌پرداخت کارمند, draft) | [people/advances](people/advances.md) | `/people/staff/[id]`, `/people/payroll` |
 
 ### Org
 
