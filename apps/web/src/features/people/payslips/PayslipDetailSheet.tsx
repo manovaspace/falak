@@ -19,6 +19,7 @@ import {
   payslipStatusTone,
 } from "./model/payslip-helpers";
 import { PayslipActionPanel } from "./PayslipActionPanel";
+import { PayslipSettlementSection } from "./PayslipSettlementSection";
 
 /** Sheet showing a server payslip's lines, advance settlement, note editor, and transitions. */
 export function PayslipDetailSheet({
@@ -244,6 +245,10 @@ function PayslipDetailBody({
                 {t("payslipsNoteLabel")}: {detail.note}
               </p>
             )
+          )}
+
+          {canEditNote && (
+            <PayslipSettlementSection detail={detail} period={period} />
           )}
 
           <PayslipActionPanel detail={detail} period={period} />

@@ -233,7 +233,11 @@ export type ApiErrorMessageKey =
   | "workLogRefusedFractionalRate"
   | "workLogRefusedInvalidDate"
   | "tipsRefusedNoTipBox"
-  | "tipsRefusedFractional";
+  | "tipsRefusedFractional"
+  | "advanceRefusedCategory"
+  | "advanceSettlementExceedsOwed"
+  | "advanceRefusedNotStaff"
+  | "advanceRefusedAmountLimit";
 
 /** Machine codes of catalog, inventory and ledger writes, mapped to their copy. */
 const API_ERROR_COPY: ErrorCopy<ApiErrorMessageKey> = {
@@ -265,6 +269,10 @@ const API_ERROR_COPY: ErrorCopy<ApiErrorMessageKey> = {
     ["engagement_rate_date_taken", "workLogRefusedRateDate"],
     ["invalid_date", "workLogRefusedInvalidDate"],
     ["sales_tip_box_not_found", "tipsRefusedNoTipBox"],
+    ["advance_category_missing", "advanceRefusedCategory"],
+    ["advance_settlement_exceeds_open", "advanceSettlementExceedsOwed"],
+    ["invalid_people_record", "advanceRefusedNotStaff"],
+    ["amount_limit_exceeded", "advanceRefusedAmountLimit"],
   ]),
   status: { 409: "actionConflict", 400: "actionInvalid" },
   fallback: "actionFailedFallback",

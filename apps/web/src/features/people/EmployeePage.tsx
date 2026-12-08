@@ -174,6 +174,7 @@ export function EmployeePage({ id }: { id: string }) {
               />
               <EmployeeAccountBlock
                 partyId={partyId}
+                employeeName={fallbackName}
                 account={accountQuery.data}
                 isLoading={accountQuery.isPending}
                 isError={accountQuery.isError}
