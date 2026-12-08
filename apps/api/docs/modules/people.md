@@ -119,6 +119,8 @@ of range is not drafted and is counted in `invalid`.
 A caller without `people.payroll.read` is refused (403) on every payslip read, so it never
 receives an amount or a person. No new permission key was added.
 
+A caller without `people.payroll.read` gets no amount and no person from any payslip action: an edit or money action returns only the payslip's id, period, status and version, and a refused generation lists each amount by source, id and field without its value.
+
 Generation (one transaction, the document row locked first):
 
 - an active employee with a party link gets a draft; `party_id` and `engagement_id` come from

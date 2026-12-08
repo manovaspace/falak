@@ -1732,7 +1732,7 @@ export const listPeoplePayslips = <ThrowOnError extends boolean = false>(options
 /**
  * Create or refresh draft payslips for one period (requires people.manage)
  *
- * Computes each active employee's pay from the stored People document with the same rules as the web (calculatePay) and writes a draft payslip per employee. A draft is refreshed only when the document changed; approved, paid and void payslips are never overwritten. Running it again on an unchanged document changes nothing. The document row is locked for the run, so a concurrent save waits for it. Every pay amount of the document and every rate that applies to the period must be a whole Toman. If one is not, the run is refused with 422 `fractional_toman`, and `details.items` lists each amount. Nothing is written.
+ * Computes each active employee's pay from the stored People document with the same rules as the web (calculatePay) and writes a draft payslip per employee. A draft is refreshed only when the document changed; approved, paid and void payslips are never overwritten. Running it again on an unchanged document changes nothing. The document row is locked for the run, so a concurrent save waits for it. Every pay amount of the document and every rate that applies to the period must be a whole Toman. If one is not, the run is refused with 422 `fractional_toman`, and `details.items` lists each amount. Nothing is written. A caller without people.payroll.read gets each item with source, id and field. The item has no value.
  *
  */
 export const generatePeoplePayslips = <ThrowOnError extends boolean = false>(options: Options<GeneratePeoplePayslipsData, ThrowOnError>): RequestResult<GeneratePeoplePayslipsResponses, GeneratePeoplePayslipsErrors, ThrowOnError> => (options.client ?? client).post<GeneratePeoplePayslipsResponses, GeneratePeoplePayslipsErrors, ThrowOnError>({
@@ -1757,7 +1757,7 @@ export const getPeoplePayslip = <ThrowOnError extends boolean = false>(options: 
 /**
  * Change the note of a draft payslip (requires people.manage)
  *
- * Only a draft changes. An approved, paid or void payslip answers 409 payslip_not_draft. An absent or empty note clears it. The change is recorded in the revisions.
+ * Only a draft changes. An approved, paid or void payslip answers 409 payslip_not_draft. An absent or empty note clears it. The change is recorded in the revisions. A caller without people.payroll.read gets only the payslip's id, period, status and version. It gets no amounts.
  *
  */
 export const updatePeoplePayslipNote = <ThrowOnError extends boolean = false>(options: Options<UpdatePeoplePayslipNoteData, ThrowOnError>): RequestResult<UpdatePeoplePayslipNoteResponses, UpdatePeoplePayslipNoteErrors, ThrowOnError> => (options.client ?? client).patch<UpdatePeoplePayslipNoteResponses, UpdatePeoplePayslipNoteErrors, ThrowOnError>({
@@ -1773,7 +1773,7 @@ export const updatePeoplePayslipNote = <ThrowOnError extends boolean = false>(op
 /**
  * Approve a draft payslip (requires people.manage)
  *
- * An approved payslip refuses every edit. Approving is recorded in the revisions.
+ * An approved payslip refuses every edit. Approving is recorded in the revisions. A caller without people.payroll.read gets only the payslip's id, period, status and version. It gets no amounts.
  */
 export const approvePeoplePayslip = <ThrowOnError extends boolean = false>(options: Options<ApprovePeoplePayslipData, ThrowOnError>): RequestResult<ApprovePeoplePayslipResponses, ApprovePeoplePayslipErrors, ThrowOnError> => (options.client ?? client).post<ApprovePeoplePayslipResponses, ApprovePeoplePayslipErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -1788,7 +1788,7 @@ export const approvePeoplePayslip = <ThrowOnError extends boolean = false>(optio
 /**
  * Void a draft or approved payslip with a reason (requires people.manage)
  *
- * A paid or void payslip cannot be voided. The reason is kept in the void record and the revisions.
+ * A paid or void payslip cannot be voided. The reason is kept in the void record and the revisions. A caller without people.payroll.read gets only the payslip's id, period, status and version. It gets no amounts.
  */
 export const voidPeoplePayslip = <ThrowOnError extends boolean = false>(options: Options<VoidPeoplePayslipData, ThrowOnError>): RequestResult<VoidPeoplePayslipResponses, VoidPeoplePayslipErrors, ThrowOnError> => (options.client ?? client).post<VoidPeoplePayslipResponses, VoidPeoplePayslipErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -1828,7 +1828,7 @@ export const voidPeoplePayslipPayment = <ThrowOnError extends boolean = false>(o
  * amount limit. A payslip carrying an advance settlement pays its net less that settlement in cash,
  * and the settlement posts its repayment in the same transaction (no cash moves for it). A payslip
  * whose cash amount is not positive, or that is not approved, is refused. Paying twice is refused; a
- * concurrent retry settles once.
+ * concurrent retry settles once. A caller without people.payroll.read gets only the payslip's id, period, status and version. It gets no amounts.
  *
  */
 export const payPeoplePayslip = <ThrowOnError extends boolean = false>(options: Options<PayPeoplePayslipData, ThrowOnError>): RequestResult<PayPeoplePayslipResponses, PayPeoplePayslipErrors, ThrowOnError> => (options.client ?? client).post<PayPeoplePayslipResponses, PayPeoplePayslipErrors, ThrowOnError>({

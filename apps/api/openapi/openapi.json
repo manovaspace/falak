@@ -29757,7 +29757,7 @@
     },
     "/api/v1/people/payslips/generate": {
       "post": {
-        "description": "Computes each active employee's pay from the stored People document with the same rules as the web (calculatePay) and writes a draft payslip per employee. A draft is refreshed only when the document changed; approved, paid and void payslips are never overwritten. Running it again on an unchanged document changes nothing. The document row is locked for the run, so a concurrent save waits for it. Every pay amount of the document and every rate that applies to the period must be a whole Toman. If one is not, the run is refused with 422 `fractional_toman`, and `details.items` lists each amount. Nothing is written.\n",
+        "description": "Computes each active employee's pay from the stored People document with the same rules as the web (calculatePay) and writes a draft payslip per employee. A draft is refreshed only when the document changed; approved, paid and void payslips are never overwritten. Running it again on an unchanged document changes nothing. The document row is locked for the run, so a concurrent save waits for it. Every pay amount of the document and every rate that applies to the period must be a whole Toman. If one is not, the run is refused with 422 `fractional_toman`, and `details.items` lists each amount. Nothing is written. A caller without people.payroll.read gets each item with source, id and field. The item has no value.\n",
         "operationId": "generatePeoplePayslips",
         "requestBody": {
           "content": {
@@ -29849,7 +29849,7 @@
         }
       ],
       "patch": {
-        "description": "Only a draft changes. An approved, paid or void payslip answers 409 payslip_not_draft. An absent or empty note clears it. The change is recorded in the revisions.\n",
+        "description": "Only a draft changes. An approved, paid or void payslip answers 409 payslip_not_draft. An absent or empty note clears it. The change is recorded in the revisions. A caller without people.payroll.read gets only the payslip's id, period, status and version. It gets no amounts.\n",
         "operationId": "updatePeoplePayslipNote",
         "requestBody": {
           "content": {
@@ -30001,7 +30001,7 @@
         }
       ],
       "post": {
-        "description": "An approved payslip refuses every edit. Approving is recorded in the revisions.",
+        "description": "An approved payslip refuses every edit. Approving is recorded in the revisions. A caller without people.payroll.read gets only the payslip's id, period, status and version. It gets no amounts.",
         "operationId": "approvePeoplePayslip",
         "requestBody": {
           "content": {
@@ -30071,7 +30071,7 @@
         }
       ],
       "post": {
-        "description": "Records one payment of the payslip's net pay from a money account, allocated to the payslip's\nstaff entry. The caller also needs finance.payments.record on the account's site and within the\namount limit. A payslip carrying an advance settlement pays its net less that settlement in cash,\nand the settlement posts its repayment in the same transaction (no cash moves for it). A payslip\nwhose cash amount is not positive, or that is not approved, is refused. Paying twice is refused; a\nconcurrent retry settles once.\n",
+        "description": "Records one payment of the payslip's net pay from a money account, allocated to the payslip's\nstaff entry. The caller also needs finance.payments.record on the account's site and within the\namount limit. A payslip carrying an advance settlement pays its net less that settlement in cash,\nand the settlement posts its repayment in the same transaction (no cash moves for it). A payslip\nwhose cash amount is not positive, or that is not approved, is refused. Paying twice is refused; a\nconcurrent retry settles once. A caller without people.payroll.read gets only the payslip's id, period, status and version. It gets no amounts.\n",
         "operationId": "payPeoplePayslip",
         "requestBody": {
           "content": {
@@ -30227,7 +30227,7 @@
         }
       ],
       "post": {
-        "description": "A paid or void payslip cannot be voided. The reason is kept in the void record and the revisions.",
+        "description": "A paid or void payslip cannot be voided. The reason is kept in the void record and the revisions. A caller without people.payroll.read gets only the payslip's id, period, status and version. It gets no amounts.",
         "operationId": "voidPeoplePayslip",
         "requestBody": {
           "content": {
