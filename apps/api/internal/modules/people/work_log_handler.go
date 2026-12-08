@@ -12,6 +12,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/manovaspace/falak/apps/api/internal/modules/identity"
 	"github.com/manovaspace/falak/apps/api/internal/platform/apierr"
+	"github.com/manovaspace/falak/apps/api/internal/platform/jalali"
 )
 
 // Work-log limits: a day holds at most 1440 minutes and 10 shifts.
@@ -19,18 +20,22 @@ const (
 	maxWorkLogMinutes = 1440
 	maxWorkLogShifts  = 10
 	maxWorkLogNote    = 500
-	workLogDateLayout = "2006-01-02"
+	// maxWorkLogVoidReason bounds the reason a log is voided with.
+	maxWorkLogVoidReason = 500
+	workLogDateLayout    = "2006-01-02"
 )
 
 // registerWorkLogRoutes mounts the work-log and engagement-rate routes. Logs are gated
 // per site: the route checks the permission at any site, and the handler checks the
-// site of each record. Rates are pay terms, so they need the same two permissions as
-// the People document.
+// site of each record. Rates are pay terms, so writing one needs the same two permissions
+// as the People document, and reading one needs people.payroll.read.
 func (h Handler) registerWorkLogRoutes(api fiber.Router) {
 	record := h.Auth.MiddlewareAnyScopedAcrossSites(nil, identity.PermPeopleWorkLogsRecord)
 	api.Post("/people/work-logs", record, h.recordWorkLog)
 	api.Get("/people/work-logs", record, h.listWorkLogs)
+	api.Post("/people/work-logs/:id/void", record, h.voidWorkLog)
 	api.Post("/people/engagement-rates", h.Auth.Middleware(identity.PermPeopleManage), h.Auth.Middleware(identity.PermPeoplePayrollRead), h.recordEngagementRate)
+	api.Get("/people/engagement-rates", h.Auth.Middleware(identity.PermPeoplePayrollRead), h.getEngagementRates)
 }
 
 // workLogJSON is one work log. It carries hours and shifts only, never money.
@@ -45,6 +50,14 @@ type workLogJSON struct {
 	Note         *string   `json:"note"`
 	RecordedBy   string    `json:"recorded_by"`
 	CreatedAt    time.Time `json:"created_at"`
+	// The void fields are null on a live log. A voided log is returned only by the void route.
+	VoidedAt   *time.Time `json:"voided_at"`
+	VoidedBy   *string    `json:"voided_by"`
+	VoidReason *string    `json:"void_reason"`
+}
+
+type voidWorkLogRequest struct {
+	Reason string `json:"reason"`
 }
 
 type recordWorkLogRequest struct {
@@ -122,6 +135,92 @@ func (h Handler) listWorkLogs(c fiber.Ctx) error {
 	}
 	c.Set(fiber.HeaderCacheControl, "no-store")
 	return c.JSON(fiber.Map{"period": period, "items": items})
+}
+
+// voidWorkLog voids one live log with a reason. The log keeps its row and its void fields,
+// stops counting for pay, and the same engagement may record that day again. The caller
+// must hold people.work_logs.record at the log's site.
+func (h Handler) voidWorkLog(c fiber.Ctx) error {
+	if h.WorkLogs == nil {
+		return apierr.New(fiber.StatusServiceUnavailable, apierr.ServiceUnavailable, "work logs are unavailable")
+	}
+	id, err := uuid.Parse(strings.TrimSpace(c.Params("id")))
+	if err != nil || id == uuid.Nil {
+		return apierr.New(fiber.StatusBadRequest, apierr.InvalidRequest, "work log id must be a UUID")
+	}
+	var request voidWorkLogRequest
+	if err := json.Unmarshal(c.Body(), &request); err != nil {
+		return apierr.New(fiber.StatusBadRequest, apierr.InvalidBody, "request body must be {reason}")
+	}
+	reason := strings.TrimSpace(request.Reason)
+	if reason == "" {
+		return apierr.New(fiber.StatusBadRequest, apierr.ReasonRequired, "reason is required to void a work log")
+	}
+	if utf8.RuneCountInString(reason) > maxWorkLogVoidReason {
+		return apierr.New(fiber.StatusBadRequest, apierr.InvalidReason, "reason is at most 500 characters")
+	}
+	// The permit callback sees the locked log, so the site it names is the one checked.
+	var denied WorkLog
+	saved, err := h.WorkLogs.VoidWorkLog(c.Context(), id, reason, identity.Subject(c), func(log WorkLog) bool {
+		denied = log
+		return identity.HasPermissionOn(c, identity.PermPeopleWorkLogsRecord, identity.SiteScope(log.SiteID.String()))
+	})
+	switch {
+	case errors.Is(err, ErrWorkLogNotFound):
+		return apierr.New(fiber.StatusNotFound, apierr.NotFound, "work log not found")
+	case errors.Is(err, ErrWorkLogForbidden):
+		return identity.ForbiddenError(c, identity.PermPeopleWorkLogsRecord, identity.SiteScope(denied.SiteID.String()))
+	case errors.Is(err, ErrWorkLogAlreadyVoid):
+		return apierr.New(fiber.StatusConflict, apierr.Conflict, "this work log is already void")
+	case err != nil:
+		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to void the work log")
+	}
+	c.Set(fiber.HeaderCacheControl, "no-store")
+	return c.JSON(workLogResponse(saved))
+}
+
+// engagementRateJSON is one rate row: the date it takes effect and the amount as text.
+type engagementRateJSON struct {
+	EffectiveFrom string `json:"effective_from"`
+	RateMinor     string `json:"rate_minor_units"`
+}
+
+// getEngagementRates answers the rate in effect today and the rate history of one engagement.
+// Rates are money, so the caller needs people.payroll.read; the route refuses it otherwise.
+func (h Handler) getEngagementRates(c fiber.Ctx) error {
+	if h.WorkLogs == nil {
+		return apierr.New(fiber.StatusServiceUnavailable, apierr.ServiceUnavailable, "engagement rates are unavailable")
+	}
+	engagement, err := uuid.Parse(strings.TrimSpace(c.Query("engagement_id")))
+	if err != nil || engagement == uuid.Nil {
+		return apierr.New(fiber.StatusBadRequest, apierr.InvalidQuery, "engagement_id must be a UUID")
+	}
+	now := time.Now()
+	history, err := h.WorkLogs.EngagementRates(c.Context(), engagement, now)
+	if err != nil {
+		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to load the engagement rates")
+	}
+	items := make([]engagementRateJSON, 0, len(history.History))
+	for _, rate := range history.History {
+		items = append(items, engagementRateJSON{
+			EffectiveFrom: rate.EffectiveFrom.Format(workLogDateLayout),
+			RateMinor:     strconv.FormatInt(rate.RateMinor, 10),
+		})
+	}
+	var inEffect *engagementRateJSON
+	if history.InEffect != nil {
+		inEffect = &engagementRateJSON{
+			EffectiveFrom: history.InEffect.EffectiveFrom.Format(workLogDateLayout),
+			RateMinor:     strconv.FormatInt(history.InEffect.RateMinor, 10),
+		}
+	}
+	c.Set(fiber.HeaderCacheControl, "no-store")
+	return c.JSON(fiber.Map{
+		"engagement_id":  engagement.String(),
+		"as_of":          now.In(jalali.Tehran).Format(workLogDateLayout),
+		"rate_in_effect": inEffect,
+		"history":        items,
+	})
 }
 
 func (h Handler) recordEngagementRate(c fiber.Ctx) error {
@@ -228,5 +327,8 @@ func workLogResponse(log WorkLog) workLogJSON {
 		Note:         log.Note,
 		RecordedBy:   log.RecordedBy,
 		CreatedAt:    log.CreatedAt,
+		VoidedAt:     log.VoidedAt,
+		VoidedBy:     log.VoidedBy,
+		VoidReason:   log.VoidReason,
 	}
 }

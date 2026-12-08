@@ -165,6 +165,12 @@ func CalculateWorkPay(period string, engagements []WorkLogEngagement, logs []Wor
 // rateOn returns the rate in effect on day (YYYY-MM-DD): the one with the latest
 // EffectiveFrom on or before it. It reports false when no rate is in effect yet.
 func rateOn(rates []WorkRate, day string) (int64, bool) {
+	rate, ok := rateEntryOn(rates, day)
+	return rate.RateMinor, ok
+}
+
+// rateEntryOn returns the rate row in effect on day (YYYY-MM-DD), with its date.
+func rateEntryOn(rates []WorkRate, day string) (WorkRate, bool) {
 	var best *WorkRate
 	for i := range rates {
 		from := civilDay(rates[i].EffectiveFrom)
@@ -176,9 +182,9 @@ func rateOn(rates []WorkRate, day string) (int64, bool) {
 		}
 	}
 	if best == nil {
-		return 0, false
+		return WorkRate{}, false
 	}
-	return best.RateMinor, true
+	return *best, true
 }
 
 // civilDay is the Tehran civil day of t, as YYYY-MM-DD: the work day the Jalali period is

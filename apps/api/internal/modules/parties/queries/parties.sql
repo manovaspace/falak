@@ -214,13 +214,14 @@ WHERE p.org_id = sqlc.arg(org_id)::uuid
         AND (r.since IS NULL OR r.since <= tehran.today)
         AND (r.until IS NULL OR r.until >= tehran.today)
   ))
-  AND (sqlc.narg(site_id)::uuid IS NULL OR EXISTS (
+  AND ((sqlc.narg(site_id)::uuid IS NULL AND sqlc.narg(engagement_type)::text IS NULL) OR EXISTS (
       SELECT 1
       FROM parties.engagements e
       WHERE e.org_id = p.org_id
         AND e.party_id = p.id
-        AND e.site_id = sqlc.narg(site_id)::uuid
         AND e.is_active = TRUE
+        AND (sqlc.narg(site_id)::uuid IS NULL OR e.site_id = sqlc.narg(site_id)::uuid)
+        AND (sqlc.narg(engagement_type)::text IS NULL OR e.type = sqlc.narg(engagement_type)::text)
   ))
   AND (sqlc.narg(search)::text IS NULL
        OR search_norm(p.display_name) LIKE '%' || search_norm(sqlc.narg(search)::text) || '%')

@@ -247,6 +247,23 @@ export type WorkLog = {
     note?: string | null;
     recorded_by: string;
     created_at: string;
+    /**
+     * Set only by the void route
+     */
+    voided_at?: string | null;
+    /**
+     * The subject that voided the log
+     */
+    voided_by?: string | null;
+    void_reason?: string | null;
+};
+
+export type EngagementRate = {
+    effective_from: string;
+    /**
+     * Rial minor units as text (ten per Toman)
+     */
+    rate_minor_units: string;
 };
 
 export type Payslip = {
@@ -11066,6 +11083,99 @@ export type RecordPeopleWorkLogResponses = {
 
 export type RecordPeopleWorkLogResponse = RecordPeopleWorkLogResponses[keyof RecordPeopleWorkLogResponses];
 
+export type VoidPeopleWorkLogData = {
+    body: {
+        reason: string;
+    };
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/people/work-logs/{id}/void';
+};
+
+export type VoidPeopleWorkLogErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    409: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    503: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type VoidPeopleWorkLogError = VoidPeopleWorkLogErrors[keyof VoidPeopleWorkLogErrors];
+
+export type VoidPeopleWorkLogResponses = {
+    /**
+     * The voided log, with its void fields set.
+     */
+    200: WorkLog;
+};
+
+export type VoidPeopleWorkLogResponse = VoidPeopleWorkLogResponses[keyof VoidPeopleWorkLogResponses];
+
+export type GetPeopleEngagementRatesData = {
+    body?: never;
+    path?: never;
+    query: {
+        engagement_id: string;
+    };
+    url: '/api/v1/people/engagement-rates';
+};
+
+export type GetPeopleEngagementRatesErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    503: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type GetPeopleEngagementRatesError = GetPeopleEngagementRatesErrors[keyof GetPeopleEngagementRatesErrors];
+
+export type GetPeopleEngagementRatesResponses = {
+    /**
+     * The rate in effect and the history of the engagement.
+     */
+    200: {
+        engagement_id: string;
+        as_of: string;
+        rate_in_effect: EngagementRate | null;
+        history: Array<EngagementRate>;
+    };
+};
+
+export type GetPeopleEngagementRatesResponse = GetPeopleEngagementRatesResponses[keyof GetPeopleEngagementRatesResponses];
+
 export type RecordPeopleEngagementRateData = {
     body: {
         engagement_id: string;
@@ -15106,6 +15216,10 @@ export type LookupPartiesData = {
          * Only parties with an active engagement at this site.
          */
         site_id?: string;
+        /**
+         * Only parties with an active engagement of this type (hourly or daily). With site_id, the engagement must be at that site too.
+         */
+        engagement_type?: 'hourly' | 'daily';
         /**
          * Maximum rows; defaults to 20 and is capped at 50.
          */

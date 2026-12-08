@@ -26,10 +26,18 @@ var (
 	ErrWorkLogDayTaken = errors.New("engagement already has a work log on that day")
 	// ErrEngagementRateDateTaken means the engagement already has a rate from that date.
 	ErrEngagementRateDateTaken = errors.New("engagement already has a rate from that date")
+	// ErrWorkLogNotFound means no log of the caller's organization has that id.
+	ErrWorkLogNotFound = errors.New("work log not found")
+	// ErrWorkLogAlreadyVoid means the log was voided before.
+	ErrWorkLogAlreadyVoid = errors.New("work log is already void")
+	// ErrWorkLogForbidden means the caller may not void this log (the permit check refused it).
+	ErrWorkLogForbidden = errors.New("work log void not permitted")
 )
 
 // WorkLog is one recorded day of work under an engagement. Exactly one of Minutes
 // (hourly) and Shifts (daily) is set. Logs carry hours and shifts only, never money.
+// A voided log keeps its row: VoidedAt, VoidedBy and VoidReason are set together, and
+// a voided log counts for no pay.
 type WorkLog struct {
 	ID           uuid.UUID
 	EngagementID uuid.UUID
@@ -41,6 +49,17 @@ type WorkLog struct {
 	Note         *string
 	RecordedBy   string
 	CreatedAt    time.Time
+	VoidedAt     *time.Time
+	VoidedBy     *string
+	VoidReason   *string
+}
+
+// EngagementRateHistory is the rate history of one engagement. History is in date order,
+// empty for an engagement with no rate or of another organization. InEffect is the rate in
+// effect on the day asked for, nil when none is.
+type EngagementRateHistory struct {
+	InEffect *WorkRate
+	History  []WorkRate
 }
 
 // NewWorkLog is what a caller records.
@@ -75,6 +94,12 @@ type WorkLogPersister interface {
 	RecordWorkLog(ctx context.Context, in NewWorkLog, actor string) (WorkLog, error)
 	ListWorkLogs(ctx context.Context, period string, sites WorkLogSites) ([]WorkLog, error)
 	RecordEngagementRate(ctx context.Context, in NewEngagementRate, actor string) error
+	// VoidWorkLog voids one live log with a reason. permit is asked with the locked log
+	// before the void; a false answer returns ErrWorkLogForbidden and writes nothing.
+	VoidWorkLog(ctx context.Context, id uuid.UUID, reason, actor string, permit func(WorkLog) bool) (WorkLog, error)
+	// EngagementRates returns the rate history of an engagement and the rate in effect on
+	// the civil day of on.
+	EngagementRates(ctx context.Context, engagement uuid.UUID, on time.Time) (EngagementRateHistory, error)
 }
 
 var _ WorkLogPersister = (*Store)(nil)
@@ -178,6 +203,102 @@ func (s *Store) RecordEngagementRate(ctx context.Context, in NewEngagementRate, 
 		})
 		return workLogWriteError(err, ErrEngagementRateDateTaken)
 	})
+}
+
+// VoidWorkLog voids one live log. The row is locked first, so the permit check and the
+// void see the same log. The void sets three columns and nothing else changes.
+func (s *Store) VoidWorkLog(ctx context.Context, id uuid.UUID, reason, actor string, permit func(WorkLog) bool) (WorkLog, error) {
+	org := tenancy.MustOrg(ctx)
+	var out WorkLog
+	err := s.withOrgTx(ctx, false, func(queries *sqlcgen.Queries) error {
+		row, err := queries.GetWorkLogForVoid(ctx, sqlcgen.GetWorkLogForVoidParams{OrgID: org, ID: id})
+		if errors.Is(err, sql.ErrNoRows) {
+			return ErrWorkLogNotFound
+		}
+		if err != nil {
+			return err
+		}
+		current := workLogFromVoidRow(row)
+		if !permit(current) {
+			return ErrWorkLogForbidden
+		}
+		if current.VoidedAt != nil {
+			return ErrWorkLogAlreadyVoid
+		}
+		voidedAt, err := queries.VoidWorkLog(ctx, sqlcgen.VoidWorkLogParams{
+			OrgID:           org,
+			ID:              id,
+			VoidedBySubject: sql.NullString{String: actor, Valid: true},
+			VoidReason:      sql.NullString{String: reason, Valid: true},
+		})
+		if errors.Is(err, sql.ErrNoRows) {
+			return ErrWorkLogAlreadyVoid
+		}
+		if err != nil {
+			return err
+		}
+		at := voidedAt.Time
+		current.VoidedAt = &at
+		current.VoidedBy = &actor
+		current.VoidReason = &reason
+		out = current
+		return nil
+	})
+	if err != nil {
+		return WorkLog{}, err
+	}
+	return out, nil
+}
+
+// EngagementRates reads the rate rows of one engagement and the rate in effect on the
+// civil day of on (Tehran).
+func (s *Store) EngagementRates(ctx context.Context, engagement uuid.UUID, on time.Time) (EngagementRateHistory, error) {
+	org := tenancy.MustOrg(ctx)
+	var out EngagementRateHistory
+	err := s.withOrgTx(ctx, true, func(queries *sqlcgen.Queries) error {
+		rows, err := queries.ListRatesOfEngagement(ctx, sqlcgen.ListRatesOfEngagementParams{OrgID: org, EngagementID: engagement})
+		if err != nil {
+			return err
+		}
+		out.History = make([]WorkRate, 0, len(rows))
+		for _, row := range rows {
+			rate, parseErr := strconv.ParseInt(row.RateMinorUnits, 10, 64)
+			if parseErr != nil {
+				return fmt.Errorf("stored rate of engagement %s is not a number: %w", engagement, parseErr)
+			}
+			out.History = append(out.History, WorkRate{EffectiveFrom: row.EffectiveFrom, RateMinor: rate})
+		}
+		if rate, ok := rateEntryOn(out.History, civilDay(on)); ok {
+			out.InEffect = &rate
+		}
+		return nil
+	})
+	if err != nil {
+		return EngagementRateHistory{}, err
+	}
+	return out, nil
+}
+
+func workLogFromVoidRow(row sqlcgen.GetWorkLogForVoidRow) WorkLog {
+	log := WorkLog{
+		ID:           row.ID,
+		EngagementID: row.EngagementID,
+		PartyID:      row.PartyID,
+		SiteID:       row.SiteID,
+		LogDate:      row.LogDate,
+		Minutes:      int64Ptr(row.Minutes),
+		Shifts:       int64Ptr(row.Shifts),
+		Note:         stringPtr(row.Note),
+		RecordedBy:   row.RecordedBySubject,
+		CreatedAt:    row.CreatedAt,
+	}
+	if row.VoidedAt.Valid {
+		at := row.VoidedAt.Time
+		log.VoidedAt = &at
+		log.VoidedBy = stringPtr(row.VoidedBySubject)
+		log.VoidReason = stringPtr(row.VoidReason)
+	}
+	return log
 }
 
 // withOrgTx runs fn in a transaction scoped to the caller's organization.

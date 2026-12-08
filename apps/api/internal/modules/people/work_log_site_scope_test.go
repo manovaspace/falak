@@ -83,6 +83,18 @@ func (f *fakeWorkLogs) RecordEngagementRate(_ context.Context, in NewEngagementR
 	return nil
 }
 
+func (f *fakeWorkLogs) VoidWorkLog(_ context.Context, id uuid.UUID, reason, actor string, permit func(WorkLog) bool) (WorkLog, error) {
+	log := WorkLog{ID: id, SiteID: uuid.Nil}
+	if !permit(log) {
+		return WorkLog{}, ErrWorkLogForbidden
+	}
+	return log, nil
+}
+
+func (f *fakeWorkLogs) EngagementRates(_ context.Context, _ uuid.UUID, _ time.Time) (EngagementRateHistory, error) {
+	return EngagementRateHistory{}, nil
+}
+
 // siteGateApp mounts the People routes with a checker that holds the work-log permission
 // at the given sites. The payroll-gated routes are not reached by these tests.
 func siteGateApp(t *testing.T, store WorkLogPersister, checker siteChecker) *fiber.App {

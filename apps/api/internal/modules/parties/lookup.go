@@ -20,7 +20,10 @@ type PartyLookupFilter struct {
 	Kind   PartyKind
 	Role   PartyRole
 	SiteID *uuid.UUID
-	Limit  int
+	// EngagementType keeps parties with an active engagement of this type (hourly or daily).
+	// With SiteID set, the engagement must be at that site too.
+	EngagementType EngagementType
+	Limit          int
 }
 
 // PartyLookupRecord is one lookup row: the name and the kind, nothing else.
@@ -103,6 +106,13 @@ func parseLookupFilter(c fiber.Ctx) (PartyLookupFilter, error) {
 	}
 	if filter.Role != "" && !ValidPartyRole(filter.Role) {
 		return PartyLookupFilter{}, apierr.New(fiber.StatusBadRequest, apierr.PartyInvalidRole, "invalid role filter")
+	}
+	if rawType := strings.TrimSpace(c.Query("engagement_type")); rawType != "" {
+		engagement := EngagementType(rawType)
+		if engagement != EngagementHourly && engagement != EngagementDaily {
+			return PartyLookupFilter{}, apierr.New(fiber.StatusBadRequest, apierr.InvalidFilter, "engagement_type must be hourly or daily")
+		}
+		filter.EngagementType = engagement
 	}
 	if rawSite := strings.TrimSpace(c.Query("site_id")); rawSite != "" {
 		parsed, err := uuid.Parse(rawSite)
