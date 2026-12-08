@@ -34,6 +34,7 @@ import type {
   UpdatePartyInput,
   VoidExpensePaymentInput,
 } from "@falak/core/api/generated";
+import { handleDiscrepancyRequest } from "./discrepancy-fetch-mock";
 import {
   ALL_MODULES,
   ALL_PERMISSIONS,
@@ -1649,6 +1650,10 @@ async function handleApiRequest(
   }
   if (path === "/api/v1/iam/audit") {
     return jsonResponse({ items: [], page: 1, page_size: 20, total: 0 });
+  }
+
+  if (path.startsWith("/api/v1/discrepancies")) {
+    return handleDiscrepancyRequest(url, init, activeConfig);
   }
 
   return jsonResponse({});

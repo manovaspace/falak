@@ -455,6 +455,47 @@ function walk(sourceFile: ts.SourceFile, visit: (node: ts.Node) => void) {
   ts.forEachChild(sourceFile, step);
 }
 
+describe("discrepancy paths", () => {
+  it("lists and summarises discrepancies with GET and the query string", async () => {
+    const { client, calls } = recordingClient({ items: [], total: 0 });
+    await client.listDiscrepancies({ status: "open", page: 2 });
+    await client.getDiscrepanciesSummary({ site_id: "s-1" });
+    assert.equal(calls[0]?.path, "/discrepancies?status=open&page=2");
+    assert.equal(calls[0]?.init?.method, "GET");
+    assert.equal(calls[1]?.path, "/discrepancies/summary?site_id=s-1");
+    assert.equal(calls[1]?.init?.method, "GET");
+  });
+
+  it("reads one discrepancy and its history with GET on /discrepancies/:id", async () => {
+    const { client, calls } = recordingClient({ items: [] });
+    await client.getDiscrepancy("d-1");
+    await client.listDiscrepancyHistory("d-1");
+    assert.equal(calls[0]?.path, "/discrepancies/d-1");
+    assert.equal(calls[0]?.init?.method, "GET");
+    assert.equal(calls[1]?.path, "/discrepancies/d-1/history");
+    assert.equal(calls[1]?.init?.method, "GET");
+  });
+
+  it("updates a discrepancy with PATCH and writes resolve, dismiss and reassign with POST", async () => {
+    const { client, calls } = recordingClient({ id: "d-1" });
+    await client.updateDiscrepancy("d-1", { due_on: "2026-12-10" });
+    await client.resolveDiscrepancy("d-1", {
+      resolution_kind: "corrected",
+      resolution_note: null,
+    });
+    await client.dismissDiscrepancy("d-1", { reason: "duplicate" });
+    await client.reassignDiscrepancy("d-1", { assigned_role: "supervisor" });
+    assert.equal(calls[0]?.path, "/discrepancies/d-1");
+    assert.equal(calls[0]?.init?.method, "PATCH");
+    assert.equal(calls[1]?.path, "/discrepancies/d-1/resolve");
+    assert.equal(calls[1]?.init?.method, "POST");
+    assert.equal(calls[2]?.path, "/discrepancies/d-1/dismiss");
+    assert.equal(calls[2]?.init?.method, "POST");
+    assert.equal(calls[3]?.path, "/discrepancies/d-1/reassign");
+    assert.equal(calls[3]?.init?.method, "POST");
+  });
+});
+
 describe("client.ts source guards", () => {
   it("passes a client property to every call of a named import from ./generated", () => {
     const sourceFile = parseClientSource();

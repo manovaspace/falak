@@ -1,5 +1,6 @@
 import { auth } from "./copy/auth";
 import { common } from "./copy/common";
+import { discrepancies } from "./copy/discrepancies";
 import { errors } from "./copy/errors";
 import { finance } from "./copy/finance";
 import { financeAccounts } from "./copy/finance-accounts";
@@ -23,6 +24,7 @@ export const copyAreas = {
   auth,
   me,
   errors,
+  discrepancies,
   inventory,
   finance,
   financeExpenses,
@@ -44,6 +46,7 @@ export const messages = {
     ...auth.fa,
     ...me.fa,
     ...errors.fa,
+    ...discrepancies.fa,
     ...inventory.fa,
     ...finance.fa,
     ...financeExpenses.fa,
@@ -63,6 +66,7 @@ export const messages = {
     ...auth.en,
     ...me.en,
     ...errors.en,
+    ...discrepancies.en,
     ...inventory.en,
     ...finance.en,
     ...financeExpenses.en,

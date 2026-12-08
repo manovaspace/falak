@@ -468,3 +468,13 @@ describe("module-gated routes", () => {
     assert.equal(canAccess("/finance/providers", partiesOnly), true);
   });
 });
+
+describe("discrepancies route", () => {
+  it("needs discrepancies.read", () => {
+    assert.equal(canAccess("/discrepancies", canOf([])), false);
+    assert.equal(
+      canAccess("/discrepancies", canOf(["discrepancies.read"])),
+      true,
+    );
+  });
+});

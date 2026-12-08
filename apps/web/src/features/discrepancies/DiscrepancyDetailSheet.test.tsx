@@ -1,0 +1,213 @@
+import assert from "node:assert/strict";
+import { afterEach, describe, it } from "node:test";
+import { messages } from "../../lib/i18n";
+import { opsApi } from "../../shared/api";
+import {
+  cleanup,
+  fireEvent,
+  makeTestQueryClient,
+  renderWithNavigation,
+  resetTestSession,
+  screen,
+  seedTestSession,
+} from "../../test/render";
+import { discrepancyKeys } from "./api/keys";
+import type { DiscrepancyRecord } from "./api/types";
+import { DiscrepancyDetailSheet } from "./DiscrepancyDetailSheet";
+
+const OPEN: DiscrepancyRecord = {
+  id: "11111111-1111-4111-8111-111111111111",
+  org_id: "org-1",
+  site_id: null,
+  kind: "quantity_short",
+  status: "open",
+  expected: "120",
+  actual: "100",
+  difference: "20",
+  unit: "unit",
+  detected_at: "2026-11-01T10:00:00Z",
+  assigned_role: "site_manager",
+  assignee_subject: null,
+  due_on: "2026-11-05",
+  source_refs: [],
+  resulting_refs: [],
+  allowed_actions: [],
+  created_at: "2026-11-01T10:00:00Z",
+  updated_at: "2026-11-01T10:00:00Z",
+};
+
+const OTHER: DiscrepancyRecord = {
+  ...OPEN,
+  id: "22222222-2222-4222-8222-222222222222",
+  kind: "price_variance",
+};
+
+type ResolveArgs = Parameters<typeof opsApi.resolveDiscrepancy>;
+
+describe("discrepancy detail sheet", () => {
+  const origMembers = opsApi.listMembers.bind(opsApi);
+  const origHistory = opsApi.listDiscrepancyHistory.bind(opsApi);
+  const origResolve = opsApi.resolveDiscrepancy.bind(opsApi);
+  let resolveCalls: ResolveArgs[] = [];
+
+  function stubApi() {
+    opsApi.listMembers = async () => ({
+      items: [],
+      page: 1,
+      page_size: 100,
+      total: 0,
+    });
+    opsApi.listDiscrepancyHistory = async () => ({ items: [] });
+    opsApi.resolveDiscrepancy = async (...args: ResolveArgs) => {
+      resolveCalls.push(args);
+      const [id, body] = args;
+      return {
+        ...OPEN,
+        id,
+        status: "resolved",
+        resolution_kind: body.resolution_kind,
+        resolution_note: body.resolution_note ?? null,
+        resolved_by_subject: "user-1",
+        resolved_at: "2026-12-08T08:00:00Z",
+        ref_summaries: undefined,
+      };
+    };
+  }
+
+  function renderSheet(
+    record: DiscrepancyRecord,
+    options: {
+      queueIds?: string[];
+      onOpen?: (id: string) => void;
+      onClose?: () => void;
+    } = {},
+  ) {
+    const queryClient = makeTestQueryClient();
+    queryClient.setQueryData(discrepancyKeys.detail(record.id), record);
+    queryClient.setQueryData(discrepancyKeys.history(record.id), {
+      items: [],
+    });
+    return renderWithNavigation(
+      <DiscrepancyDetailSheet
+        id={record.id}
+        queueIds={options.queueIds ?? [record.id]}
+        onOpen={options.onOpen ?? (() => {})}
+        onClose={options.onClose ?? (() => {})}
+      />,
+      { queryClient, pathname: "/discrepancies" },
+    );
+  }
+
+  afterEach(() => {
+    cleanup();
+    resetTestSession();
+    resolveCalls = [];
+    opsApi.listMembers = origMembers;
+    opsApi.listDiscrepancyHistory = origHistory;
+    opsApi.resolveDiscrepancy = origResolve;
+  });
+
+  it("shows Next only after a save, never on the open item", async () => {
+    seedTestSession(["discrepancies.read", "discrepancies.resolve"]);
+    stubApi();
+    const opened: string[] = [];
+    renderSheet(OPEN, {
+      queueIds: [OPEN.id, OTHER.id],
+      onOpen: (id) => opened.push(id),
+    });
+
+    assert.equal(
+      screen.queryByRole("button", { name: messages.fa.discrepancyNextAction }),
+      null,
+    );
+
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: messages.fa.discrepancyResolutionCorrected,
+      }),
+    );
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: messages.fa.discrepancyResolveSubmit,
+      }),
+    );
+
+    const next = await screen.findByRole("button", {
+      name: messages.fa.discrepancyNextAction,
+    });
+    assert.ok(screen.getByText(messages.fa.discrepancyResolvedSaved));
+    fireEvent.click(next);
+    assert.deepEqual(opened, [OTHER.id]);
+    assert.equal(resolveCalls.length, 1);
+  });
+
+  it("shows the no-more-items copy instead of Next at the end of the queue", async () => {
+    seedTestSession(["discrepancies.read", "discrepancies.resolve"]);
+    stubApi();
+    renderSheet(OPEN, { queueIds: [OPEN.id] });
+
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: messages.fa.discrepancyResolutionCorrected,
+      }),
+    );
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: messages.fa.discrepancyResolveSubmit,
+      }),
+    );
+
+    assert.ok(await screen.findByText(messages.fa.discrepancyNoNext));
+    assert.equal(
+      screen.queryByRole("button", { name: messages.fa.discrepancyNextAction }),
+      null,
+    );
+  });
+
+  it("hides the editing controls without discrepancies.resolve", () => {
+    seedTestSession(["discrepancies.read"]);
+    stubApi();
+    renderSheet(OPEN);
+
+    assert.equal(
+      screen.queryByRole("button", {
+        name: messages.fa.discrepancyResolutionCorrected,
+      }),
+      null,
+    );
+    assert.equal(
+      screen.queryByRole("button", {
+        name: messages.fa.discrepancyResolveSubmit,
+      }),
+      null,
+    );
+    assert.equal(
+      screen.queryByRole("button", {
+        name: messages.fa.discrepancySaveAssignment,
+      }),
+      null,
+    );
+    assert.equal(document.querySelector("textarea"), null);
+  });
+
+  it("sends nothing when the required note is blank", () => {
+    seedTestSession(["discrepancies.read", "discrepancies.resolve"]);
+    stubApi();
+    renderSheet(OPEN);
+
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: messages.fa.discrepancyResolutionWrittenOff,
+      }),
+    );
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: messages.fa.discrepancyResolveSubmit,
+      }),
+    );
+
+    assert.ok(screen.getByText(messages.fa.discrepancyNoteRequired));
+    assert.equal(resolveCalls.length, 0);
+    assert.ok(document.querySelector("textarea"));
+  });
+});
