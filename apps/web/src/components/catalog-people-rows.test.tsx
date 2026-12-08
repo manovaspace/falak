@@ -105,23 +105,49 @@ describe("catalog and people row rendering", () => {
 
   it("renders PayrollPage employees inside a flush RowList", async () => {
     const peopleState = makePeopleState();
+    const employee = peopleState.employees[0]!;
     seedTestSession(["people.manage", "people.payroll.read"]);
     opsApi.getPeopleDocument = async () => ({
       version: 1,
       state: peopleState,
     });
+    const origListPayslips = opsApi.listPeoplePayslips.bind(opsApi);
+    opsApi.listPeoplePayslips = async (period) => ({
+      period,
+      payslips: [
+        {
+          id: "ps-row-1",
+          period,
+          employee_id: employee.id,
+          party_id: "party-1",
+          engagement_id: "eng-1",
+          status: "draft",
+          version: 1,
+          currency: "IRR",
+          allowance_minor_units: "0",
+          gross_minor_units: "100000000",
+          kpi_bonus_minor_units: "0",
+          deduction_minor_units: "0",
+          net_minor_units: "100000000",
+        },
+      ],
+    });
 
-    renderWithProviders(
-      <PeopleProvider>
-        <PayrollPage />
-      </PeopleProvider>,
-    );
+    try {
+      renderWithProviders(
+        <PeopleProvider>
+          <PayrollPage />
+        </PeopleProvider>,
+      );
 
-    const list = await screen.findByRole("list");
-    assert.equal(list.getAttribute("data-variant"), "flush");
+      const list = await screen.findByRole("list");
+      assert.equal(list.getAttribute("data-variant"), "flush");
 
-    const items = within(list).getAllByRole("listitem");
-    assert.equal(items.length, 1);
-    assert.ok(within(items[0]!).getByText("علی محمدی"));
+      const items = within(list).getAllByRole("listitem");
+      assert.equal(items.length, 1);
+      assert.ok(within(items[0]!).getByText("علی محمدی"));
+    } finally {
+      opsApi.listPeoplePayslips = origListPayslips;
+    }
   });
 });

@@ -8,6 +8,7 @@ import SettingsRolesRoute from "@falak/web/app/(ops)/org/roles/page";
 import PeopleLayout from "@falak/web/app/(ops)/people/layout";
 import { RefusalAlert } from "@falak/web/components/RefusalAlert";
 import { OffboardingSheet } from "@falak/web/features/org/members/OffboardingSheet";
+import { PayrollPage } from "@falak/web/features/people/PayrollPage";
 import { StaffPage } from "@falak/web/features/people/StaffPage";
 import type { Decorator, Meta, StoryObj } from "@storybook/react-vite";
 import { useEffect } from "react";
@@ -412,6 +413,19 @@ export const RefusalWithRequestAccess: StoryObj = {
           fixableBy={["owner", "admin"]}
         />
       </div>
+    </OpsLayout>
+  ),
+};
+
+export const PeoplePayroll: StoryObj = {
+  parameters: {
+    falakRouter: { pathname: "/people/payroll" },
+  },
+  render: () => (
+    <OpsLayout>
+      <PeopleLayout>
+        <PayrollPage />
+      </PeopleLayout>
     </OpsLayout>
   ),
 };

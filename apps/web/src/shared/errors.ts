@@ -223,7 +223,8 @@ export type ApiErrorMessageKey =
   | "valuationRateInvalid"
   | "paymentExceedsRemaining"
   | "paymentAllocationExceedsRemaining"
-  | "paymentAllocationExceedsUnallocated";
+  | "paymentAllocationExceedsUnallocated"
+  | "payslipsRefusedFractional";
 
 /** Machine codes of catalog, inventory and ledger writes, mapped to their copy. */
 const API_ERROR_COPY: ErrorCopy<ApiErrorMessageKey> = {
@@ -247,6 +248,7 @@ const API_ERROR_COPY: ErrorCopy<ApiErrorMessageKey> = {
       "payment_allocation_exceeds_unallocated",
       "paymentAllocationExceedsUnallocated",
     ],
+    ["fractional_toman", "payslipsRefusedFractional"],
   ]),
   status: { 409: "actionConflict", 400: "actionInvalid" },
   fallback: "actionFailedFallback",

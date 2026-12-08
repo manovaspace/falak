@@ -24,6 +24,7 @@ import { notifications } from "./copy/notifications";
 import { offboarding } from "./copy/offboarding";
 import { org } from "./copy/org";
 import { orgMembers } from "./copy/org-members";
+import { payslips } from "./copy/payslips";
 import { people } from "./copy/people";
 import { sales } from "./copy/sales";
 import { shell } from "./copy/shell";
@@ -59,6 +60,7 @@ export const copyAreas = {
   chequeBooks,
   chequeCalendar,
   guarantees,
+  payslips,
 } as const;
 
 export const messages = {
@@ -92,6 +94,7 @@ export const messages = {
     ...chequeBooks.fa,
     ...chequeCalendar.fa,
     ...guarantees.fa,
+    ...payslips.fa,
   },
   en: {
     ...common.en,
@@ -123,6 +126,7 @@ export const messages = {
     ...chequeBooks.en,
     ...chequeCalendar.en,
     ...guarantees.en,
+    ...payslips.en,
   },
 } as const;
 
