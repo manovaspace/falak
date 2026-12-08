@@ -265,4 +265,21 @@ describe("Sheet modal semantics and focus lifecycle", () => {
         0,
     );
   });
+
+  it("makes the scrollable body region keyboard-focusable when content is read-only", () => {
+    renderWithProviders(
+      <ResponsiveSheet
+        variant="full"
+        title="جزئیات حساب"
+        open={true}
+        onClose={() => {}}
+      >
+        <p>محتوای فقط خواندنی</p>
+      </ResponsiveSheet>,
+    );
+
+    const dialog = screen.getByRole("dialog");
+    const region = within(dialog).getByRole("region", { name: "جزئیات حساب" });
+    assert.equal(region.getAttribute("tabindex"), "0");
+  });
 });
