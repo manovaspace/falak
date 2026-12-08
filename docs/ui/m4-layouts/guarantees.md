@@ -2,7 +2,7 @@
 title: Guarantee cheques — M4 layout draft
 flow_spec: docs/flows/finance/guarantees.md
 routes: [/finance/cheques/guarantees]
-status: draft, pending owner approval
+status: approved 2026-12-08
 ---
 
 # Guarantee cheques (`/finance/cheques/guarantees`)

@@ -2,7 +2,7 @@
 title: Discrepancies inbox and detail — M2 layout draft
 flow_spec: docs/flows/discrepancies/inbox-and-detail.md
 routes: [/discrepancies]
-status: draft, pending owner approval
+status: approved 2026-12-08
 ---
 
 # Discrepancies inbox and detail (`/discrepancies`)

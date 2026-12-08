@@ -2,7 +2,7 @@
 title: Tips payout page — M6 layout draft
 flow_spec: docs/flows/finance/tips-payout.md
 routes: [/finance/tips]
-status: draft, pending owner approval
+status: approved 2026-12-08
 ---
 
 # Tips payout (`/finance/tips`)

@@ -5,7 +5,9 @@ description: Approval checklist and open owner questions for the five M2 screens
 
 # M2 owner review
 
-Summary of the five M2 flow specs and layout drafts (`status: draft`) prepared for owner approval before UI implementation (#532).
+Summary of the five M2 flow specs and layouts (#532). Approved by the owner on 2026-12-08.
+
+**Status:** approved on 2026-12-08. See [decisions.md](decisions.md#2026-12-08--m2-layouts-approved).
 
 ## What the owner must approve (one line per screen)
 
@@ -14,7 +16,5 @@ Summary of the five M2 flow specs and layout drafts (`status: draft`) prepared f
 3. **Needs-attention strip on the home page** ([`workspace/needs-attention-strip`](../flows/workspace/needs-attention-strip.md)) — Approve adding the needs-attention `RowList` strip to `/` (and updating module homes with open discrepancies and stale-reconciliation accounts) plus its placement and day threshold.
 4. **Notification bell** ([`workspace/notification-bell`](../flows/workspace/notification-bell.md)) — Approve how `/api/v1/me/notifications` in the shell bell coexists with (or replaces) the existing inventory stock alerts sheet, visibility for non-inventory roles, and desktop sheet vs popover surface.
 5. **Reconcile a money account** ([`finance/account-reconcile`](../flows/finance/account-reconcile.md)) — Approve embedding the reconciliation form and insert-only history inside the `/finance/accounts` `full` `Sheet`, the "not reconciled for N days" filter/sort, and role permissions (`accountant`).
-
-Owner answers recorded 2026-12-02; approval of layouts still pending.
 
 All 30 answered 2026-12-02; see docs/ui/decisions.md entry '2026-12-02 · M2 owner answers'.

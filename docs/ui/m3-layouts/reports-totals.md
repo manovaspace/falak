@@ -2,7 +2,7 @@
 title: Totals report — M3 layout draft
 flow_spec: docs/flows/finance/reports-totals.md
 routes: [/finance/reports]
-status: draft, pending owner approval
+status: approved 2026-12-08
 ---
 
 # Totals report (`/finance/reports?tab=totals`)

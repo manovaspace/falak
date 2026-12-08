@@ -1,11 +1,11 @@
 ---
 title: Refusal sentence and request access — M3 layout draft
 flow_spec: docs/flows/workspace/refusal-and-request-access.md
-routes: [/org/access-requests]
-status: draft, pending owner approval
+routes: [/org/members]
+status: approved 2026-12-08
 ---
 
-# Refusal sentence & request access (cross-cutting + `/org/access-requests`)
+# Refusal sentence & request access (cross-cutting + section on `/org/members`)
 
 Layout draft for [docs/flows/workspace/refusal-and-request-access.md](../../flows/workspace/refusal-and-request-access.md). Uses `Alert`, `EmptyState` / `NotAllowed`, `Dialog` / `ResponsiveSheet`, `Textarea`, `AppListPage`, and `AdaptiveEntityTable`.
 
@@ -23,7 +23,7 @@ Layout draft for [docs/flows/workspace/refusal-and-request-access.md](../../flow
   - `Textarea` for optional `note` (max 500 chars)
   - Footer: `Button` «انصراف» (secondary), `Button` «ارسال درخواست» (primary)
 
-### Part B — Incoming access requests queue (`/org/access-requests`)
+### Part B — Incoming access requests queue (section on `/org/members`, decision 2026-12-08 M3 Q11)
 
 - `AppShell` + `AppListPage` (`max-w-6xl`)
   - `AdaptiveEntityTable`:
@@ -41,7 +41,7 @@ Part A (Refusal Alert / NotAllowed):
 └── Button (full-width, 44px): [درخواست دسترسی]
     └── Opens Sheet: permission · scope · Textarea(note) · [انصراف | ارسال درخواست]
 
-Part B (/org/access-requests):
+Part B (section on /org/members):
 AppShell
 ├── MobileTopBar (menu · «درخواست‌های دسترسی» · bell)
 └── RowList (1 column)

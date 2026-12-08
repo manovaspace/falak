@@ -6,7 +6,7 @@ devices: [phone, tablet, desktop]
 routes: [/people/payroll]
 permissions: [people.manage, people.payroll.read, finance.entries.write, finance.entries.void, finance.payments.record, finance.payments.void]
 entitlement: people
-status: "draft, pending owner approval"
+status: "approved 2026-12-08"
 ---
 
 # Payslips (فیش‌های حقوق)

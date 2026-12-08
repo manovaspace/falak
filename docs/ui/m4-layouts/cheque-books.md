@@ -2,7 +2,7 @@
 title: Cheque books — M4 layout draft
 flow_spec: docs/flows/finance/cheque-books.md
 routes: [/finance/cheques/books]
-status: draft, pending owner approval
+status: approved 2026-12-08
 ---
 
 # Cheque books (`/finance/cheques/books`)

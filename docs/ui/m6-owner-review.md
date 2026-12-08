@@ -5,7 +5,9 @@ description: Approval checklist and open owner questions for the M6 People and t
 
 # M6 owner review
 
-Five flow specs and eight layout drafts (`status: draft`) for the employee-party page, payslips, hourly work logs, advances and tips payout (#548, milestone #458). Nothing here is approved. No owner decision is recorded in [`docs/ui/decisions.md`](decisions.md) until the owner answers. Issue #548 asks for approval of every screen and then one build slice per screen; neither is done.
+Five flow specs and eight layouts for the employee-party page, payslips, hourly work logs, advances and tips payout (#548, milestone #458).
+
+**Status:** approved on 2026-12-08. The owner accepted the recommended default for questions 1 to 22 and approved all eight layouts. See [decisions.md](decisions.md#2026-12-08--m6-layouts-approved-and-defaults-taken). One build slice per screen is not started.
 
 ## What the owner must approve (one line per screen)
 

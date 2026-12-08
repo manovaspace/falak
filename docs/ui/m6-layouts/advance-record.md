@@ -2,7 +2,7 @@
 title: Record advance sheet — M6 layout draft
 flow_spec: docs/flows/people/advances.md
 routes: [/people/staff/[id]]
-status: draft, pending owner approval
+status: approved 2026-12-08
 ---
 
 # Record advance sheet (`/people/staff/[id]`, advance sheet)

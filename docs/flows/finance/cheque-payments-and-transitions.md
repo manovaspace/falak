@@ -6,7 +6,7 @@ devices: [phone, tablet, desktop]
 routes: [/finance/cheques, /finance/expenses]
 permissions: [finance.cheques.read, finance.cheques.write, finance.cheques.settle, finance.cheques.cancel, finance.payments.record, finance.accounts.read, parties.read, discrepancies.read, finance.entries.read]
 entitlement: finance
-status: "draft, pending owner approval"
+status: "approved 2026-12-08"
 ---
 
 # Pay by cheque and cheque transitions (پرداخت با چک و تغییر وضعیت)

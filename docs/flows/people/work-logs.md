@@ -6,7 +6,7 @@ devices: [phone, tablet, desktop]
 routes: [/people/work-logs, /people/staff/[id]]
 permissions: [people.work_logs.record, people.manage, people.payroll.read]
 entitlement: people
-status: "draft, pending owner approval"
+status: "approved 2026-12-08"
 ---
 
 # Hourly and daily work logs (ساعت کار و شیفت)

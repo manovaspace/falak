@@ -6,7 +6,7 @@ devices: [phone, tablet, desktop]
 routes: [/people/staff/[id], /people/payroll]
 permissions: [people.manage, people.payroll.read, finance.entries.write, finance.payments.record, finance.entries.read]
 entitlement: people
-status: "draft, pending owner approval"
+status: "approved 2026-12-08"
 ---
 
 # Staff advances (پیش‌پرداخت کارمند)

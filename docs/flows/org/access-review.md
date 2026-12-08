@@ -6,7 +6,7 @@ devices: [phone, tablet, desktop]
 routes: [/org/access-review]
 permissions: [iam.review.read, iam.roles.read, iam.assignments.manage]
 entitlement: none
-status: "draft, pending owner approval"
+status: "approved 2026-12-08"
 ---
 
 # Access review (بررسی دسترسی‌ها)

@@ -5,7 +5,9 @@ description: Approval checklist and open owner questions for the five M4 cheque 
 
 # M4 owner review
 
-Five M4 flow specs and layout drafts (`status: draft`) for the cheque feature (#456, ADR-086). Nothing here is approved. No owner decision is recorded in [`docs/ui/decisions.md`](decisions.md) until the owner answers.
+Five M4 flow specs and layouts for the cheque feature (#456, ADR-086).
+
+**Status:** approved on 2026-12-08. The owner accepted the recommended default for questions 1 to 15, approved all five layouts, and accepted the recommended fixes for the three named API gaps. See [decisions.md](decisions.md#2026-12-08--m4-layouts-approved-and-defaults-taken).
 
 ## What the owner must approve (one line per screen)
 
@@ -14,8 +16,6 @@ Five M4 flow specs and layout drafts (`status: draft`) for the cheque feature (#
 3. **Pay by cheque and transitions** ([`finance/cheque-payments-and-transitions`](../flows/finance/cheque-payments-and-transitions.md), layout [`m4-layouts/cheque-payments-and-transitions`](m4-layouts/cheque-payments-and-transitions.md)): Approve method «چک» in the payment sheet with a leaf or received-cheque picker, the per-status action table, the minimal fields per transition, bounce fields, replacement and the owner-only reverse action.
 4. **Guarantee cheques** ([`finance/guarantees`](../flows/finance/guarantees.md), layout [`m4-layouts/guarantees`](m4-layouts/guarantees.md)): Approve `/finance/cheques/guarantees` with the create sheet, the detail sheet, and return and enforce each behind a confirmation dialog.
 5. **Cheque calendar and reminders** ([`finance/cheque-calendar-and-reminders`](../flows/finance/cheque-calendar-and-reminders.md), layout [`m4-layouts/cheque-calendar-and-reminders`](m4-layouts/cheque-calendar-and-reminders.md)): Approve `/finance/cheques/calendar` as a date-grouped row list at all widths with the running balance per day, and the reminder strip on `/finance` that hides zero rows.
-
-Approval of layouts is pending for all five.
 
 ## Open questions, each with the recommended default
 

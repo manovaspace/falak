@@ -3,10 +3,10 @@ id: workspace/refusal-and-request-access
 module: workspace
 personas: [cashier, staff, supervisor, site_manager, accountant, admin, owner]
 devices: [phone, tablet, desktop]
-routes: [/org/access-requests]
+routes: [/org/members]
 permissions: [iam.assignments.manage]
 entitlement: none
-status: "draft, pending owner approval"
+status: "approved 2026-12-08"
 ---
 
 # Refusal sentence, capability manifest, and request access (پیام عدم دسترسی و درخواست دسترسی)
@@ -18,7 +18,7 @@ Ensure every refusal explains why an action or page is blocked and who can fix i
 
 ## Entry points
 - Any `403` API response with structured fields (`reason`, `missing_permission`, `fixable_by`) or `NotAllowed` route gate across the app.
-- `/org/members` (or `/org/access-requests`) incoming requests queue for holders of `iam.assignments.manage`.
+- `/org/members`: a section with the incoming requests queue, for holders of `iam.assignments.manage` (decision 2026-12-08, M3 Q11). The notification bell links to it.
 
 ## Steps
 1. **Capability manifest & freshness (background).**
@@ -38,7 +38,7 @@ Ensure every refusal explains why an action or page is blocked and who can fix i
    - Tapping it opens a compact `Dialog` / `Sheet` showing the requested permission label, optional site/location scope, and an optional `Textarea` note (`max 500` characters).
    - Submit calls `POST /api/v1/me/access-requests` (`{ permission, scope, note }`) and shows an inline confirmation (`Alert` «درخواست شما ارسال شد»).
 4. **Manager queue (`GET /api/v1/iam/access-requests`).**
-   - Holders of `iam.assignments.manage` see pending requests on `/org/access-requests` (or a section/tab on `/org/members`) via `AppListPage` (`AdaptiveEntityTable`).
+   - Holders of `iam.assignments.manage` see pending requests in a section on `/org/members` (`AdaptiveEntityTable`).
    - Each row shows requester (`subject` / display name), `permission`, `scope`, `note`, `status` badge (`pending`), and `created_at` (Jalali `Asia/Tehran`), plus a shortcut to `/org/members` to grant the role.
 
 ## States
@@ -51,16 +51,16 @@ Ensure every refusal explains why an action or page is blocked and who can fix i
 - **No direct permission checks in pages:** Pages read the capability provider and `allowed_actions` (enforced in #538).
 
 ## API gaps
-- `GET /api/v1/iam/access-requests` has no approve/dismiss endpoint (`PATCH` or `POST .../resolve|dismiss`); `status` is always `"pending"` in `iam_audit`. A manager can grant the role on `/org/members`, but cannot mark the request resolved or dismissed (tracked in draft issue #1123).
+- Resolve and dismiss: `POST /api/v1/iam/access-requests/{id}/resolve` (#1123, merged). The request status is derived from the audit entries, and the list takes a status filter.
 
 ## Acceptance
 - Given a cashier who hits a `403` with `reason: "scope"`, `missing_permission: "finance.entries.write"`, `fixable_by: ["owner", "admin"]`, when the refusal renders, then the localized scope sentence, who can fix it, and «درخواست دسترسی» appear.
 - Given the cashier submits «درخواست دسترسی» with a note, when `POST /api/v1/me/access-requests` returns 201, then an inline confirmation shows and the request appears in `GET /api/v1/iam/access-requests` for the owner.
 
 ## Screens
-- Refusal + request-access dialog (cross-cutting) and `/org/access-requests` at 390, 768, 1440 (layout: [m3-layouts/refusal-and-request-access](../../ui/m3-layouts/refusal-and-request-access.md))
+- Refusal + request-access dialog (cross-cutting) and the requests section on `/org/members` at 390, 768, 1440 (layout: [m3-layouts/refusal-and-request-access](../../ui/m3-layouts/refusal-and-request-access.md))
 - Storybook: `none yet`
 
 ## Open questions
-- Should the incoming access-requests queue live at its own route `/org/access-requests` or as a tab/section on `/org/members`? Recommended default: section/tab on `/org/members` (or `/org/access-requests` linked from the notification bell) so managers handle invitations and access requests in one place.
+- Decided 2026-12-08 (M3 Q11): the queue is a section on `/org/members`, linked from the notification bell.
 - Should «درخواست دسترسی» be shown for `amount_limit_exceeded` as well, or only `forbidden` and `scope`? Recommended default: `forbidden` and `scope` only in v1 (`amount_limit_exceeded` shows who can approve or raise the limit).

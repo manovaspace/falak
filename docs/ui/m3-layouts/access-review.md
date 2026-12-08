@@ -2,7 +2,7 @@
 title: Access review — M3 layout draft
 flow_spec: docs/flows/org/access-review.md
 routes: [/org/access-review]
-status: draft, pending owner approval
+status: approved 2026-12-08
 ---
 
 # Access review (`/org/access-review`)

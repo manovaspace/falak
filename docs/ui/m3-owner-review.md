@@ -5,7 +5,9 @@ description: Approval checklist and open owner questions for the six M3 screens 
 
 # M3 owner review
 
-Six M3 flow specs and layout drafts (`status: draft`) for reports, access review, offboarding, and refusal/request-access (#541, milestone #455). Nothing here is approved. No owner decision is recorded in [`docs/ui/decisions.md`](decisions.md) until the owner answers.
+Six M3 flow specs and layouts for reports, access review, offboarding, and refusal/request-access (#541, milestone #455).
+
+**Status:** approved on 2026-12-08. The owner answered questions 1 to 12 one by one, each with its recommended default, and approved all six layouts. See [decisions.md](decisions.md#2026-12-08--m3-answers-and-layouts-approved).
 
 ## What the owner must approve (one line per screen)
 
@@ -15,8 +17,6 @@ Six M3 flow specs and layout drafts (`status: draft`) for reports, access review
 4. **Access review** ([`org/access-review`](../flows/org/access-review.md), layout [`m3-layouts/access-review`](m3-layouts/access-review.md)): Approve `/org/access-review` with "By permission" and "By member" modes, searchable `Combobox` pickers, site-scoped results, CSV export, and deep links from `/org/roles` and `/org/members` across 390/768/1440 px.
 5. **Offboarding checklist & handover** ([`org/offboarding`](../flows/org/offboarding.md), layout [`m3-layouts/offboarding`](m3-layouts/offboarding.md)): Approve the `full` `ResponsiveSheet` triggered before suspend/remove on `/org/members` listing petty cash, open drafts, and assigned discrepancies with selective handover to an active member across 390/768/1440 px.
 6. **Refusal sentence & request access** ([`workspace/refusal-and-request-access`](../flows/workspace/refusal-and-request-access.md), layout [`m3-layouts/refusal-and-request-access`](m3-layouts/refusal-and-request-access.md)): Approve the structured `403` refusal sentence (`reason`, `fixable_by`), the one-tap «درخواست دسترسی» dialog (`POST /api/v1/me/access-requests`), and the incoming requests queue (`/org/access-requests`) across 390/768/1440 px.
-
-Approval of layouts is pending for all six.
 
 ## Open questions, each with the recommended default
 

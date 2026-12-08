@@ -6,7 +6,7 @@ devices: [phone, tablet, desktop]
 routes: [/finance/reports]
 permissions: [reports.read, people.payroll.read]
 entitlement: finance
-status: "draft, pending owner approval"
+status: "approved 2026-12-08"
 ---
 
 # Profit and loss report and unit switch (سود و زیان)

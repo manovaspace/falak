@@ -295,6 +295,118 @@ Agents add an entry the same day the owner decides something; the open questions
 - **Where applied:** `apps/web/src/app/(ops)/finance/periods`, `.../tips`, `apps/web/src/features/finance/FinancePeriodsPage.tsx`, `FinanceTipsPage.tsx`.
 - **Source:** owner request, 2026-12-05. Open for the owner: a periods list page, an amount input for person payouts, and the staff-level owed and paid columns.
 
+### 2026-12-08 · M2 layouts approved
+- **Decision:** The owner approved all five M2 layouts: day close, discrepancies inbox and detail, the needs-attention strip, the notification bell, and reconcile a money account. The 30 answers of 2026-12-02 stand. They are not repeated here; see the entry "2026-12-02 · M2 owner answers".
+- **Why:** Owner approval of the M2 flow designs (#532). The owner said to approve all five.
+- **Where applied:** Flow specs `docs/flows/sales/day-close.md`, `docs/flows/discrepancies/inbox-and-detail.md`, `docs/flows/workspace/needs-attention-strip.md`, `docs/flows/workspace/notification-bell.md` and `docs/flows/finance/account-reconcile.md` (status approved). Layouts in `docs/ui/m2-layouts/` (status approved). Review: `docs/ui/m2-owner-review.md`.
+- **Source:** owner, 2026-12-08.
+
+### 2026-12-08 · M3 answers and layouts approved
+- **Decision:** The owner answered questions 1 to 12 in `docs/ui/m3-owner-review.md` one by one. Each answer is the recommended default in that table:
+  1. Default period on first open for the P&L: the current Jalali month (`Asia/Tehran`).
+  2. Reports: one `/finance/reports` route with `Tabs`.
+  3. Unit switch: do not offer `IRR` (ریال). Keep Toman as the local unit.
+  4. Cash: Toman or native currency in v1.
+  5. Cash: show all non-zero accounts. Hide zero-balance inactive accounts.
+  6. Totals: default `group_by` on first open is `site`.
+  7. Access review: own nav section `/org/access-review` under Org.
+  8. Access review: default mode on open is By permission.
+  9. Offboarding: when `total_open == 0`, skip straight to `ConfirmDialog`.
+  10. Offboarding: "Select all" is unchecked by default.
+  11. Request access: the incoming queue is a section on `/org/members`; the notification bell links to it. There is no separate `/org/access-requests` page. This replaces Part B of the M3 refusal layout, which named that route.
+  12. Request access: offer «درخواست دسترسی» for `forbidden` and `scope` only in v1.
+
+  The owner approved all six M3 layouts.
+- **API gaps closed:** #1123 added `POST /api/v1/iam/access-requests/{id}/resolve` (PR #1157). #1124 lets `reports.read` read the reference units; the cash report stays Toman or native currency (PR #1158), which matches answer 4.
+- **Why:** Owner review of the M3 reports, access review, offboarding and refusal screens (#541).
+- **Where applied:** Flow specs `docs/flows/finance/reports-profit-and-loss.md`, `docs/flows/finance/reports-cash.md`, `docs/flows/finance/reports-totals.md`, `docs/flows/org/access-review.md`, `docs/flows/org/offboarding.md` and `docs/flows/workspace/refusal-and-request-access.md` (status approved). Layouts in `docs/ui/m3-layouts/` (status approved). Review: `docs/ui/m3-owner-review.md`.
+- **Source:** owner, 2026-12-08.
+
+### 2026-12-08 · M4 layouts approved and defaults taken
+- **Decision:** The owner accepted the recommended default for questions 1 to 15 in `docs/ui/m4-owner-review.md`. The owner approved all five M4 layouts. The answers:
+  1. Register: default direction tab is Issued.
+  2. Register: default status filter is All statuses.
+  3. Register: do not offer «ثبت پرداخت همین چک» in the create-received sheet. Use two steps.
+  4. Register: do not create issued cheques outside a book from this page in v1.
+  5. Books: book managers may cancel a book.
+  6. Transitions: transfer and the supplier payment are two steps until the API gap is decided.
+  7. Transitions: bounce certificate is optional when a bank reason is given, as the design says.
+  8. Transitions: bank fee uses the default category with a read-only name.
+  9. Transitions: do not show the owner reverse-bounce action to the Developer role. The API allows only the owner role.
+  10. Guarantees: enforce changes status only in v1. The copy says no payment.
+  11. Guarantees: a new guarantee has no default direction. Ask the user.
+  12. Guarantees: reason labels are rent deposit, employment and contract, as the design gives them.
+  13. Calendar: default range is 30 days.
+  14. Calendar: keep the "delivered, not registered in Sayad" reminder with the design wording. The row stays hidden when zero.
+  15. Calendar: the reminder strip shows for every role with `finance.cheques.read`, scoped to their sites.
+
+  The owner accepted the recommended fixes for the three API gaps named in the review:
+  - Add an optional `cheque_id` to the expense payment request.
+  - Add `allowed_actions` to cheques and guarantees.
+  - Make the owner-only reverse bounce an `allowed_actions` entry.
+- **Not decided:** The other M4 API gaps in the flow specs: transfer records no supplier payment, attachment kinds do not cover the front and back photos or the Sayad screenshot, no sort, free-text search or multi-status filter on `GET /api/v1/cheques`, and enforce moves no money. The review gives no fix for them.
+- **Why:** Owner review of the M4 cheque screens (#608, ADR-086).
+- **Where applied:** Flow specs `docs/flows/finance/cheques-register.md`, `docs/flows/finance/cheque-books.md`, `docs/flows/finance/cheque-payments-and-transitions.md`, `docs/flows/finance/guarantees.md` and `docs/flows/finance/cheque-calendar-and-reminders.md` (status approved). Layouts in `docs/ui/m4-layouts/` (status approved). Review: `docs/ui/m4-owner-review.md`.
+- **Source:** owner, 2026-12-08.
+
+### 2026-12-08 · M6 layouts approved and defaults taken
+- **Decision:** The owner accepted the recommended default for questions 1 to 22 in `docs/ui/m6-owner-review.md`. The owner approved all eight M6 layouts. The answers:
+  1. Payslips: replace the local pay view on `/people/payroll` with server payslips for the Jalali month. Keep the route and replace the content. The local view stays on the employee page until payslips ship.
+  2. Work logs: own route `/people/work-logs`, gated by `people.work_logs.record` alone, so site managers reach it without `people.manage`. This changes the People manifest and the route map in `docs/ui/rules.md`.
+  3. Work logs: allow a wrong log to be voided with a reason, and recorded again for the same day (G9). This is an API change, approved before build.
+  4. Work logs: add a rate read route (G7), so the owner sees the rate in effect and its history.
+  5. Work logs: add an engagement-type filter to the party lookup (G8), so the record sheet lists only hourly and daily staff at a site.
+  6. Work logs: one log per engagement per day, as the API does now.
+  7. Employee: expose `party_id` and `engagement_id` as read-only fields on the existing People state response (G1). No new route.
+  8. Employee: a site manager with `people.work_logs.record` does not see an employee's hours on the employee page. They use the work logs screen at their sites.
+  9. Payslips: approve, pay, void and patch return the reduced state for callers without `people.payroll.read` (G4), as the void-payment route already does.
+  10. Payslips: add `advance_settlement_minor_units` to the payslip detail (G5).
+  11. Payslips: the code is the rule for owner approval gates. The API checks `finance.entries.write` to approve, `finance.entries.void` to void, and the finance payment keys to pay and reverse.
+  12. Refusals: use `fractional_toman` for advances and settlements. Give each refusal its own code.
+  13. Rates: an owner-approved correction procedure in the operations docs, written before the period is generated. No UI.
+  14. Tips: apply #1105 to tips. Refuse `fractional_toman`, and split in whole Toman units.
+  15. Tips: cash to one person and the shared pool (equal and hours) in v1. Food deferred to a later slice.
+  16. Tips: the whole balance only. A partial amount needs an API change.
+  17. Tips: no paid amounts per person in v1. Show the owed balance only.
+  18. Tips: replace the plain table with the list shape.
+  19. Masking: option A. Balances stay visible to readers without `people.payroll.read`. This entry is the record that the review asked for.
+  20. Permissions: keep the code keys (`people.manage`, `people.payroll.read`, `people.work_logs.record`). Update the IAM design to match.
+  21. Advances: record advances from the employee page only, not from the payslip.
+  22. Advances: a viewer without `finance.entries.read` still records an advance. The owed figure stays hidden, and the server still enforces the limits.
+
+  Narrowed against earlier entries:
+  - Question 15 defers food in kind, which decision 2026-12-01 item 5 asked for, to a later slice.
+  - Questions 16 and 17 narrow the minimal tips page of 2026-12-05. That entry asked for an amount input for person payouts and a paid column. Both wait for an API change or a later slice.
+  - Question 18 takes the list shape that decision 2026-11-24 Q1 asked for.
+- **Not decided:** M6 API gaps G10 (`recorded_by` is a subject id) and G14 (no dry run for tips splits). The review gives no answer for them. The kit question on product wrappers (`AppListPage` and the other wrappers) has no default in the review.
+- **Why:** Owner review of the M6 People and tips screens (#548, milestone #458).
+- **Where applied:** Flow specs `docs/flows/people/employee-party.md`, `docs/flows/people/payslips.md`, `docs/flows/people/work-logs.md`, `docs/flows/people/advances.md` and `docs/flows/finance/tips-payout.md` (status approved). Layouts in `docs/ui/m6-layouts/` (status approved). Review: `docs/ui/m6-owner-review.md`.
+- **Source:** owner, 2026-12-08.
+
+### 2026-12-08 · Ledger questions and open decisions
+- **Decision:** These open items take their recommended default:
+  - Open decision 5 (ledger Q1): a supplier bill is always a bill, paid or not. The write path never posts money on the bill.
+  - Open decision 6 (ledger Q2): an advance settlement through a payslip posts debit salary payable (2101) and credit the employee advance account (1210), with no money line. Not built yet.
+  - Open decision 7 (ledger Q3): other income in the "out" direction is refused. The category rules still allow it (`docs/product/known-gaps.md`, D4).
+  - Open decision 8 (ledger Q4): a payment linked to a cheque posts when the cheque clears. Not built yet. The case of a cheque issued but not delivered has no decision.
+  - Open decision 9: a site-scope refusal is 403 with reason `scope`.
+  - Open decision 11: the first import adapter is a bank statement. Decided by default on 2026-12-08. The owner may change it. The reason: the owner deferred POS integration (answer 18 in `docs/design/2026-11-26-money-domain-model.md`, section 0 and section 20).
+  - Open decision 14: hide payroll rows in every list for readers without `people.payroll.read`. Not built yet.
+  - Open decision 15: the M2, M4 and M6 designs are approved (see the three entries above).
+  - Ledger Q5: a payment from a personal account is a liability to its holder (account 2210).
+  - Ledger Q6: withdrawals and contributions share one owner account (3101).
+  - Ledger Q8: a supplier or customer credit note uses the payable or the receivable.
+  - Ledger Q7 (asset sale on credit): no decision. The source gives no rule.
+- **Why:** The owner accepted the recommended defaults in `docs/product/open-decisions.md` and in section 7 of `docs/design/ledger-posting-table.md`.
+- **Where applied:** `docs/product/open-decisions.md` (items 5 to 9, 11, 14 and 15), `docs/design/ledger-posting-table.md` (section 7), `docs/product/known-gaps.md`.
+- **Source:** owner, 2026-12-08.
+
+### 2026-12-08 · Supplier unit conversion and missing conversions
+- **Decision:** Keep the nine kinds of ADR-084. A missing conversion opens a `price_variance` discrepancy with reason `missing_conversion`. The conversion table is per supplier party and item, and `inventory.catalog.manage` edits it. Until a conversion exists, the bill matches with factor 1 and the discrepancy. That is today's behaviour. First step: add a supplier unit to the bill line.
+- **Why:** The engineering default in manovaspace/falak#675. #658 decided not to add a tenth kind.
+- **Where applied:** Not built yet. Tracked in manovaspace/falak#675.
+- **Source:** owner, 2026-12-08; engineering default in manovaspace/falak#675.
+
 ## Open questions for the owner
 
 Maintained, not append-only. When a question is answered, add a dated entry above and delete the question here.

@@ -2,7 +2,7 @@
 title: Record work log sheet — M6 layout draft
 flow_spec: docs/flows/people/work-logs.md
 routes: [/people/work-logs]
-status: draft, pending owner approval
+status: approved 2026-12-08
 ---
 
 # Record work log sheet (`/people/work-logs`, record sheet)
