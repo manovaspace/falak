@@ -1,9 +1,11 @@
 package sales
 
 import (
+	"errors"
 	"testing"
 
 	"github.com/google/uuid"
+	"github.com/manovaspace/falak/apps/api/internal/platform/apierr"
 )
 
 // Fixed ids so the party-id order in the tests is obvious: a < b < c.
@@ -23,53 +25,53 @@ func TestSplitSharedTipTable(t *testing.T) {
 	}{
 		{
 			name:       "equal split with remainder goes to the lowest party id",
-			total:      10,
+			total:      100,
 			mode:       TipSplitEqual,
 			recipients: []TipRecipient{{PartyID: tipPartyA}, {PartyID: tipPartyB}, {PartyID: tipPartyC}},
-			want:       []int64{4, 3, 3},
+			want:       []int64{40, 30, 30},
 		},
 		{
-			name:       "equal split, fewer units than recipients",
-			total:      2,
+			name:       "equal split, fewer Toman units than recipients",
+			total:      20,
 			mode:       TipSplitEqual,
 			recipients: []TipRecipient{{PartyID: tipPartyA}, {PartyID: tipPartyB}, {PartyID: tipPartyC}},
-			want:       []int64{1, 1, 0},
+			want:       []int64{10, 10, 0},
 		},
 		{
 			name:       "equal split, two recipients",
-			total:      7,
+			total:      70,
 			mode:       TipSplitEqual,
 			recipients: []TipRecipient{{PartyID: tipPartyB}, {PartyID: tipPartyA}},
-			want:       []int64{4, 3, 0},
+			want:       []int64{40, 30, 0},
 		},
 		{
 			name:       "single recipient gets everything",
-			total:      999,
+			total:      9990,
 			mode:       TipSplitEqual,
 			recipients: []TipRecipient{{PartyID: tipPartyC}},
-			want:       []int64{0, 0, 999},
+			want:       []int64{0, 0, 9990},
 		},
 		{
 			name:       "hours split exact",
-			total:      100,
+			total:      1000,
 			mode:       TipSplitHours,
 			recipients: []TipRecipient{{PartyID: tipPartyA, Minutes: 60}, {PartyID: tipPartyB, Minutes: 30}, {PartyID: tipPartyC, Minutes: 10}},
-			want:       []int64{60, 30, 10},
+			want:       []int64{600, 300, 100},
 		},
 		{
 			name:  "hours split, largest remainder wins the leftover unit",
-			total: 10,
+			total: 100,
 			mode:  TipSplitHours,
-			// weights 2,1,0 over 3: shares 6,3,0 with remainders 2,1,0; one unit left -> a.
+			// weights 2,1,0 over 3: shares 6,3,0 Toman with remainders 2,1,0; one Toman left -> a.
 			recipients: []TipRecipient{{PartyID: tipPartyA, Minutes: 2}, {PartyID: tipPartyB, Minutes: 1}, {PartyID: tipPartyC, Minutes: 0}},
-			want:       []int64{7, 3, 0},
+			want:       []int64{70, 30, 0},
 		},
 		{
 			name:       "hours split, zero-minute person gets nothing",
-			total:      50,
+			total:      500,
 			mode:       TipSplitHours,
 			recipients: []TipRecipient{{PartyID: tipPartyA, Minutes: 0}, {PartyID: tipPartyB, Minutes: 90}},
-			want:       []int64{0, 50, 0},
+			want:       []int64{0, 500, 0},
 		},
 		{
 			name:  "hours split never overflows int64 in the product",
@@ -125,7 +127,7 @@ func TestSplitSharedTipOutputIsInPartyIDOrder(t *testing.T) {
 }
 
 func TestSplitSharedTipSumAlwaysEqualsTotal(t *testing.T) {
-	for total := int64(1); total <= 60; total++ {
+	for total := int64(10); total <= 600; total += 10 {
 		for n := 1; n <= 5; n++ {
 			recipients := make([]TipRecipient, n)
 			for i := range recipients {
@@ -140,6 +142,9 @@ func TestSplitSharedTipSumAlwaysEqualsTotal(t *testing.T) {
 				for _, s := range shares {
 					if s.AmountMinor < 0 {
 						t.Fatalf("negative share %d", s.AmountMinor)
+					}
+					if s.AmountMinor%minorUnitsPerToman != 0 {
+						t.Fatalf("non-whole-Toman share %d", s.AmountMinor)
 					}
 					sum += s.AmountMinor
 				}
@@ -160,7 +165,8 @@ func TestSplitSharedTipRefusals(t *testing.T) {
 		recipients []TipRecipient
 	}{
 		{"zero total", 0, TipSplitEqual, two},
-		{"negative total", -5, TipSplitEqual, two},
+		{"negative total", -50, TipSplitEqual, two},
+		{"fractional Toman total", 15, TipSplitEqual, two},
 		{"no recipients", 10, TipSplitEqual, nil},
 		{"duplicate recipient", 10, TipSplitEqual, []TipRecipient{{PartyID: tipPartyA}, {PartyID: tipPartyA}}},
 		{"nil party", 10, TipSplitEqual, []TipRecipient{{PartyID: uuid.Nil}}},
@@ -238,7 +244,7 @@ func TestComputeTipBalancesTable(t *testing.T) {
 func TestPlanTipPayoutAndZeroAfterPayout(t *testing.T) {
 	pA := tipPartyA
 	ledger := []TipLedgerRow{
-		{SplitMode: TipSplitShared, AmountMinor: 301},
+		{SplitMode: TipSplitShared, AmountMinor: 3010},
 		{SplitMode: TipSplitPerson, PersonPartyID: &pA, AmountMinor: 200},
 	}
 	cases := []struct {
@@ -269,11 +275,11 @@ func TestPlanTipPayoutAndZeroAfterPayout(t *testing.T) {
 			req: TipPayoutRequest{Pool: TipPoolShared, SplitMode: TipSplitEqual,
 				Recipients: []TipRecipient{{PartyID: tipPartyB}, {PartyID: tipPartyC}}},
 			check: func(t *testing.T, plan tipPayoutPlan) {
-				if plan.TotalMinor != 301 {
-					t.Fatalf("total = %d, want 301", plan.TotalMinor)
+				if plan.TotalMinor != 3010 {
+					t.Fatalf("total = %d, want 3010", plan.TotalMinor)
 				}
-				if plan.Lines[0].AmountMinor != 151 || plan.Lines[1].AmountMinor != 150 {
-					t.Fatalf("lines = %+v, want 151 then 150", plan.Lines)
+				if plan.Lines[0].AmountMinor != 1510 || plan.Lines[1].AmountMinor != 1500 {
+					t.Fatalf("lines = %+v, want 1510 then 1500", plan.Lines)
 				}
 			},
 		},
@@ -329,7 +335,8 @@ func TestPlanTipPayoutRefusals(t *testing.T) {
 	}{
 		{"shared pool empty", TipPayoutRequest{Pool: TipPoolShared, SplitMode: TipSplitEqual, Recipients: []TipRecipient{{PartyID: tipPartyB}}}, view},
 		{"person without balance", TipPayoutRequest{Pool: TipPoolPerson, PersonPartyID: &tipPartyB, Kind: TipPayoutKindCash}, view},
-		{"food above balance", TipPayoutRequest{Pool: TipPoolPerson, PersonPartyID: &pA, Kind: TipPayoutKindFood, MenuValueMinor: 101}, view},
+		{"food above balance", TipPayoutRequest{Pool: TipPoolPerson, PersonPartyID: &pA, Kind: TipPayoutKindFood, MenuValueMinor: 110}, view},
+		{"food fractional toman", TipPayoutRequest{Pool: TipPoolPerson, PersonPartyID: &pA, Kind: TipPayoutKindFood, MenuValueMinor: 15}, view},
 		{"food without menu value", TipPayoutRequest{Pool: TipPoolPerson, PersonPartyID: &pA, Kind: TipPayoutKindFood}, view},
 		{"person payout without person", TipPayoutRequest{Pool: TipPoolPerson, Kind: TipPayoutKindCash}, view},
 		{"unknown pool", TipPayoutRequest{Pool: "bank"}, view},
@@ -340,5 +347,10 @@ func TestPlanTipPayoutRefusals(t *testing.T) {
 				t.Fatalf("expected refusal")
 			}
 		})
+	}
+	_, err := planTipPayout(TipPayoutRequest{Pool: TipPoolPerson, PersonPartyID: &pA, Kind: TipPayoutKindFood, MenuValueMinor: 15}, view)
+	var cErr *codedError
+	if !errors.As(err, &cErr) || cErr.code != apierr.FractionalToman {
+		t.Fatalf("fractional menu_value_minor err = %v, want fractional_toman", err)
 	}
 }

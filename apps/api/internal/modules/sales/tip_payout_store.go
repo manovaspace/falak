@@ -267,6 +267,9 @@ func planTipPayout(req TipPayoutRequest, balances TipBalancesView) (tipPayoutPla
 			if req.MenuValueMinor <= 0 {
 				return tipPayoutPlan{}, invalidError(apierr.InvalidAmount, "menu_value_minor must be positive for a food payout")
 			}
+			if req.MenuValueMinor%minorUnitsPerToman != 0 {
+				return tipPayoutPlan{}, invalidError(apierr.FractionalToman, "menu_value_minor must be a whole Toman (a multiple of 10 Rial minor units)")
+			}
 			if req.MenuValueMinor > current {
 				return tipPayoutPlan{}, invalidError(apierr.InvalidAmount, "food menu value exceeds the person's tip balance")
 			}

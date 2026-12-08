@@ -32,6 +32,9 @@ const (
 	TipSplitDirect = "direct"
 	TipSplitEqual  = "equal"
 	TipSplitHours  = "hours"
+
+	// minorUnitsPerToman is the Rial minor units in one whole Toman.
+	minorUnitsPerToman = 10
 )
 
 // TipRecipient is one person who may receive a share. Minutes is the time worked in the
@@ -48,12 +51,17 @@ type TipShare struct {
 	AmountMinor int64
 }
 
-// SplitSharedTip divides totalMinor among recipients by mode (TipSplitEqual or
-// TipSplitHours). The result is in party-id order. See the file comment for the remainder rule.
+// SplitSharedTip divides totalMinor among recipients in whole Toman units by mode
+// (TipSplitEqual or TipSplitHours). The result is in party-id order. See the file comment
+// for the remainder rule.
 func SplitSharedTip(totalMinor int64, recipients []TipRecipient, mode string) ([]TipShare, error) {
 	if totalMinor <= 0 {
 		return nil, invalidError(apierr.InvalidAmount, "tip payout total must be positive")
 	}
+	if totalMinor%minorUnitsPerToman != 0 {
+		return nil, invalidError(apierr.FractionalToman, "tip payout total must be a whole Toman (a multiple of 10 Rial minor units)")
+	}
+	totalToman := totalMinor / minorUnitsPerToman
 	if len(recipients) == 0 {
 		return nil, invalidError(apierr.InvalidBody, "at least one recipient is required")
 	}
@@ -93,8 +101,8 @@ func SplitSharedTip(totalMinor int64, recipients []TipRecipient, mode string) ([
 		return nil, invalidError(apierr.InvalidRequest, "no hours recorded for the recipients in this period")
 	}
 
-	// total * weight can exceed int64, so the products are computed with big.Int.
-	total := big.NewInt(totalMinor)
+	// totalToman * weight can exceed int64, so the products are computed with big.Int.
+	total := big.NewInt(totalToman)
 	den := big.NewInt(sum)
 	shares := make([]int64, len(ordered))
 	remainders := make([]*big.Int, len(ordered))
@@ -106,7 +114,7 @@ func SplitSharedTip(totalMinor int64, recipients []TipRecipient, mode string) ([
 		remainders[i] = rem
 		allocated += shares[i]
 	}
-	leftover := totalMinor - allocated
+	leftover := totalToman - allocated
 
 	order := make([]int, len(ordered))
 	for i := range order {
@@ -121,7 +129,7 @@ func SplitSharedTip(totalMinor int64, recipients []TipRecipient, mode string) ([
 
 	out := make([]TipShare, len(ordered))
 	for i, r := range ordered {
-		out[i] = TipShare{PartyID: r.PartyID, Minutes: r.Minutes, AmountMinor: shares[i]}
+		out[i] = TipShare{PartyID: r.PartyID, Minutes: r.Minutes, AmountMinor: shares[i] * minorUnitsPerToman}
 	}
 	return out, nil
 }

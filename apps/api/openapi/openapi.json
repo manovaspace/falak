@@ -16759,8 +16759,9 @@
             "type": "string"
           },
           "menu_value_minor": {
-            "description": "Menu value of the food",
+            "description": "Menu value of the food in Rial minor units (whole Toman",
             "format": "int64",
+            "multiple of 10)": null,
             "required for kind food.": null,
             "type": "integer"
           },
@@ -32951,11 +32952,7 @@
           },
           "400": {
             "$ref": "#/components/responses/ApiError",
-            "description": "Invalid pool",
-            "kind": null,
-            "period": null,
-            "recipient or amount": null,
-            "split": null
+            "description": "Invalid pool, kind, split, period, recipient or amount (fractional_toman when menu_value_minor or shared pool is not a whole Toman)"
           },
           "403": {
             "$ref": "#/components/responses/ApiError",
