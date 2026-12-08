@@ -1,6 +1,6 @@
 "use client";
 
-import { Badge, Button, EmptyState, Row, RowList } from "@manovaspace/ui";
+import { Button, EmptyState, RowList } from "@manovaspace/ui";
 import { useMinimumVisible } from "@manovaspace/ui/loading";
 import { useSearchParams } from "next/navigation";
 import {
@@ -10,6 +10,7 @@ import {
   useMemo,
   useState,
 } from "react";
+import AdaptiveEntityTable from "../../components/AdaptiveEntityTable";
 import Icon from "../../components/Icon";
 import { InlineLoadError } from "../../components/InlineLoadError";
 import { MIN_SKELETON_MS } from "../../components/loading/min-skeleton";
@@ -21,6 +22,15 @@ import { useCan } from "../../shared/capabilities";
 import { usePrefetch } from "../../shared/use-prefetch";
 import { useSiteOptions } from "../org";
 import {
+  AccountCardRow,
+  AccountTableHeader,
+  AccountTableRow,
+} from "./AccountListRows";
+import {
+  useAccountReconcileListParams,
+  withStaleDaysFilter,
+} from "./account-list-filters";
+import {
   moneyAccountDetailQueryOptions,
   useCreateMoneyAccount,
   useMoneyAccounts,
@@ -29,18 +39,16 @@ import { usePartyOptions } from "./api/parties";
 import { PartyFormFooter } from "./expenses/ExpensePartyForms";
 import { FinanceAccountDetailSheet } from "./FinanceAccountDetailSheet";
 import { MoneyAccountForm } from "./MoneyAccountForm";
+import { accountSortToApi } from "./model/money-account-reconcile";
 import {
   accountEndingDigits,
   canManageMoneyAccounts,
   filterMoneyAccounts,
+  type MoneyAccount,
   type MoneyAccountInput,
   type MoneyAccountKindFilter,
 } from "./model/money-accounts";
-import {
-  MONEY_ACCOUNT_KIND_LABEL_KEYS,
-  MoneyAccountBalance,
-  moneyAccountKindFromParam,
-} from "./money-account-helpers";
+import { moneyAccountKindFromParam } from "./money-account-helpers";
 import { PartyRowsSkeleton } from "./PartyRows";
 import { usePartyListControls } from "./PartyToolbar";
 import { usePartyListState } from "./use-party-list-state";
@@ -70,7 +78,13 @@ export default function FinanceAccountsPage() {
     replaceListSearch(params);
   }, [kindFilter]);
 
-  const list = useMoneyAccounts({ q: state.q, includeInactive: true });
+  const reconcileList = useAccountReconcileListParams();
+  const list = useMoneyAccounts({
+    q: state.q,
+    includeInactive: true,
+    staleDays: reconcileList.staleDays,
+    sort: accountSortToApi(reconcileList.sort),
+  });
   const { sites } = useSiteOptions(canReadSites);
   const { parties } = usePartyOptions({
     includeInactive: true,
@@ -85,6 +99,20 @@ export default function FinanceAccountsPage() {
     () => new Map(parties.map((party) => [party.id, party.displayName])),
     [parties],
   );
+
+  const accountMetaParts = (row: MoneyAccount): string[] => {
+    const siteName = row.siteId ? siteNames.get(row.siteId) : undefined;
+    const holderName = row.holderPartyId
+      ? partyNames.get(row.holderPartyId)
+      : undefined;
+    const ending = accountEndingDigits(row);
+    return [
+      siteName ?? (row.siteId ? undefined : t("expenseSiteWholeOrg")),
+      holderName,
+      row.bankName,
+      ending ? `${t("accountEndingIn")} ${localizeDigits(ending)}` : undefined,
+    ].filter((part): part is string => Boolean(part));
+  };
 
   const all = useMemo(() => list.data ?? [], [list.data]);
   const rows = useMemo(
@@ -120,7 +148,7 @@ export default function FinanceAccountsPage() {
     setOpenId(created.id);
   };
 
-  const listControls = usePartyListControls({
+  const baseControls = usePartyListControls({
     id: "finance-accounts",
     placeholder: loading
       ? t("searchFinanceAccounts")
@@ -136,6 +164,29 @@ export default function FinanceAccountsPage() {
     onKindChange: setKindFilter,
     resultCount: loading ? undefined : rows.length,
   });
+  const listControls = {
+    ...baseControls,
+    filters: withStaleDaysFilter(baseControls.filters, {
+      staleDays: reconcileList.staleDays,
+      onStaleDaysChange: reconcileList.setStaleDays,
+      t,
+      localizeDigits,
+    }),
+    sort: {
+      options: [
+        { value: "name", label: t("accountsSortName") },
+        {
+          value: "oldest_reconciled",
+          label: t("accountsSortOldestReconciled"),
+        },
+      ],
+      value: reconcileList.sort,
+      onValueChange: (value: string) =>
+        reconcileList.setSort(
+          value === "oldest_reconciled" ? "oldest_reconciled" : "name",
+        ),
+    },
+  };
 
   let body: ReactNode;
   if (showSkeleton) {
@@ -182,74 +233,44 @@ export default function FinanceAccountsPage() {
       );
   } else {
     body = (
-      <RowList variant="flush">
-        {rows.map((row) => {
-          const siteName = row.siteId ? siteNames.get(row.siteId) : undefined;
-          const holderName = row.holderPartyId
-            ? partyNames.get(row.holderPartyId)
-            : undefined;
-          const ending = accountEndingDigits(row);
-          const metaParts = [
-            siteName ?? (row.siteId ? undefined : t("expenseSiteWholeOrg")),
-            holderName,
-            row.bankName,
-            ending
-              ? `${t("accountEndingIn")} ${localizeDigits(ending)}`
-              : undefined,
-          ].filter(Boolean);
-
-          return (
-            <Row
-              key={row.id}
-              data-row-id={row.id}
-              chevron
-              onPress={() => setOpenId(row.id)}
-              onPointerEnter={(event) => {
-                if (event.pointerType === "mouse") prefetch(row.id);
-              }}
-              onPointerDown={() => prefetch(row.id)}
-            >
-              <div className="flex w-full min-w-0 flex-col gap-1 py-3 text-start">
-                <div className="flex min-w-0 items-start justify-between gap-2">
-                  <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-                    <span className="min-w-0 break-words text-sm font-semibold text-foreground">
-                      {row.label}
-                    </span>
-                    <Badge variant="outline">
-                      {t(MONEY_ACCOUNT_KIND_LABEL_KEYS[row.kind])}
-                    </Badge>
-                    {row.isTipBox && (
-                      <Badge variant="secondary">{t("accountTipBox")}</Badge>
-                    )}
-                    {!row.isActive && (
-                      <Badge variant="secondary">{t("inactive")}</Badge>
-                    )}
-                  </div>
-                  <span className="shrink-0 text-sm font-semibold text-foreground">
-                    <MoneyAccountBalance
-                      balanceMinorUnits={row.balanceMinorUnits}
-                      currency={row.currency}
-                    />
-                  </span>
-                </div>
-                {metaParts.length > 0 && (
-                  <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground">
-                    {metaParts.map((part, idx) => (
-                      <span
-                        key={`${row.id}-meta-${idx}`}
-                        className="inline-flex items-center gap-2"
-                      >
-                        {idx > 0 && <span aria-hidden="true">·</span>}
-                        <span className="tabular-nums">{part}</span>
-                      </span>
-                    ))}
-                  </div>
-                )}
-              </div>
-            </Row>
-          );
-        })}
-      </RowList>
+      <AdaptiveEntityTable
+        colSpan={5}
+        state={{
+          isLoading: false,
+          isError: false,
+          isEmpty: false,
+          loadErrorMessage: t("partyLoadFailed"),
+          emptyMessage: t("financeAccountsEmpty"),
+        }}
+        header={<AccountTableHeader t={t} />}
+        mobile={
+          <RowList variant="flush">
+            {rows.map((row) => (
+              <AccountCardRow
+                key={row.id}
+                account={row}
+                metaParts={accountMetaParts(row)}
+                onOpen={() => setOpenId(row.id)}
+                onPrefetch={() => prefetch(row.id)}
+              />
+            ))}
+          </RowList>
+        }
+      >
+        {rows.map((row) => (
+          <AccountTableRow
+            key={row.id}
+            account={row}
+            siteName={
+              row.siteId
+                ? (siteNames.get(row.siteId) ?? "")
+                : t("expenseSiteWholeOrg")
+            }
+            onOpen={() => setOpenId(row.id)}
+            onPrefetch={() => prefetch(row.id)}
+          />
+        ))}
+      </AdaptiveEntityTable>
     );
   }
 

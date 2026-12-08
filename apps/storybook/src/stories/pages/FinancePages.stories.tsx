@@ -7,6 +7,7 @@ import FinancePaymentsRoute from "@falak/web/app/(ops)/finance/payments/page";
 import OpsLayout from "@falak/web/app/(ops)/layout";
 import type { Decorator, Meta, StoryObj } from "@storybook/react-vite";
 import { useEffect } from "react";
+import { userEvent, within } from "storybook/test";
 
 type FinanceStoryOverride = {
   pendingPath?: string;
@@ -230,6 +231,46 @@ export const AccountDetail: StoryObj = {
     },
   },
   render: renderAccounts,
+};
+
+export const AccountReconcileHistory: StoryObj = {
+  parameters: {
+    falakRouter: {
+      pathname: "/finance/accounts",
+      search: "?open=66666666-6666-4666-8666-666666666602",
+    },
+  },
+  render: renderAccounts,
+};
+
+export const AccountTipBoxDetail: StoryObj = {
+  parameters: {
+    falakRouter: {
+      pathname: "/finance/accounts",
+      search: "?open=66666666-6666-4666-8666-666666666603",
+    },
+  },
+  render: renderAccounts,
+};
+
+export const AccountReconcileForm: StoryObj = {
+  parameters: {
+    falakRouter: {
+      pathname: "/finance/accounts",
+      search: "?open=66666666-6666-4666-8666-666666666601",
+    },
+  },
+  render: renderAccounts,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(
+      await canvas.findByRole(
+        "button",
+        { name: "شروع مغایرت‌گیری" },
+        { timeout: 10_000 },
+      ),
+    );
+  },
 };
 
 export const Categories: StoryObj = {

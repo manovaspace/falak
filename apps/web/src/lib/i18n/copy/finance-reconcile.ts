@@ -1,0 +1,83 @@
+// Copy for the money account reconciliation flow and its list filters. fa and en stay in step.
+export const financeReconcile = {
+  fa: {
+    reconcileStartAction: "شروع مغایرت‌گیری",
+    reconcileSheetTitle: "مغایرت‌گیری حساب",
+    reconcileSystemBalance: "مانده سیستم",
+    reconcileCountedBalance: "موجودی شمارش‌شده",
+    reconcileCountedHint:
+      "موجودی واقعی را وارد کن: پول نقد داخل صندوق یا مانده اپ بانک.",
+    reconcileDifference: "اختلاف",
+    reconcileDiffClean: "بدون اختلاف",
+    reconcileDiffSurplus: "مازاد",
+    reconcileDiffShortage: "کسری",
+    reconcileReason: "دلیل اختلاف",
+    reconcileReasonRequired: "برای ثبت اختلاف، دلیل آن را بنویس.",
+    reconcileSubmitAction: "ثبت مغایرت‌گیری",
+    reconcileConfirmTitle: "اختلاف ثبت شود؟",
+    reconcileConfirmBody:
+      "یک تعدیل به مانده حساب اضافه می‌شود و یک مورد مغایرت برای بررسی باز می‌شود.",
+    reconcileConfirmAmount: "مبلغ اختلاف",
+    reconcileConfirmAction: "ثبت اختلاف",
+    reconcileSavedClean: "مغایرت‌گیری ثبت شد. اختلافی وجود نداشت.",
+    reconcileSavedWithDiff:
+      "مغایرت‌گیری ثبت شد و مانده حساب با موجودی شمارش‌شده برابر شد.",
+    reconcileViewDiscrepancy: "دیدن مغایرت",
+    reconcileHistorySection: "تاریخچه مغایرت‌گیری",
+    reconcileHistoryEmpty: "هنوز مغایرتی ثبت نشده است.",
+    reconcileRecordedBy: "ثبت‌کننده",
+    reconcileDiscrepancyResolvedBadge: "خودکار بسته شد",
+    reconcileTipBoxNotice:
+      "صندوق انعام فقط از طریق پایان روز فروش مغایرت‌گیری می‌شود و از این صفحه قابل ثبت نیست.",
+    reconcileSaveFailed: "مغایرت‌گیری ثبت نشد. دوباره تلاش کن.",
+    reconcileTipBoxForbidden:
+      "این حساب فقط از طریق پایان روز فروش مغایرت‌گیری می‌شود.",
+    reconcileForbidden: "دسترسی لازم برای مغایرت‌گیری این حساب را نداری.",
+    accountsStaleFilterLabel: "بدون مغایرت‌گیری",
+    accountsStaleAny: "همه حساب‌ها",
+    accountsStaleOption: "بیش از {n} روز",
+    accountsStaleChip: "بیش از {n} روز بدون مغایرت",
+    accountsSortName: "نام حساب",
+    accountsSortOldestReconciled: "قدیمی‌ترین مغایرت‌گیری اول",
+  },
+  en: {
+    reconcileStartAction: "Start reconciliation",
+    reconcileSheetTitle: "Reconcile account",
+    reconcileSystemBalance: "System balance",
+    reconcileCountedBalance: "Counted balance",
+    reconcileCountedHint:
+      "Enter the real balance: cash in the box or the balance in the bank app.",
+    reconcileDifference: "Difference",
+    reconcileDiffClean: "No difference",
+    reconcileDiffSurplus: "Surplus",
+    reconcileDiffShortage: "Shortage",
+    reconcileReason: "Reason for the difference",
+    reconcileReasonRequired: "Write a reason to record a difference.",
+    reconcileSubmitAction: "Record reconciliation",
+    reconcileConfirmTitle: "Record the difference?",
+    reconcileConfirmBody:
+      "An adjustment is added to the account balance and a discrepancy is opened for review.",
+    reconcileConfirmAmount: "Difference amount",
+    reconcileConfirmAction: "Record difference",
+    reconcileSavedClean: "Reconciliation recorded. No difference.",
+    reconcileSavedWithDiff:
+      "Reconciliation recorded. The balance now matches the counted balance.",
+    reconcileViewDiscrepancy: "View discrepancy",
+    reconcileHistorySection: "Reconciliation history",
+    reconcileHistoryEmpty: "No reconciliations recorded yet.",
+    reconcileRecordedBy: "Recorded by",
+    reconcileDiscrepancyResolvedBadge: "Closed automatically",
+    reconcileTipBoxNotice:
+      "Tip box accounts are reconciled only through Day Close, not from this page.",
+    reconcileSaveFailed: "Reconciliation could not be saved. Try again.",
+    reconcileTipBoxForbidden:
+      "This account is reconciled only through Day Close.",
+    reconcileForbidden: "You do not have permission to reconcile this account.",
+    accountsStaleFilterLabel: "Not reconciled",
+    accountsStaleAny: "All accounts",
+    accountsStaleOption: "More than {n} days",
+    accountsStaleChip: "Not reconciled for over {n} days",
+    accountsSortName: "Account name",
+    accountsSortOldestReconciled: "Oldest reconciliation first",
+  },
+} as const;

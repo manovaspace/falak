@@ -7,6 +7,7 @@ import { financeCategories } from "./copy/finance-categories";
 import { financeExpenses } from "./copy/finance-expenses";
 import { financeParties } from "./copy/finance-parties";
 import { financePayments } from "./copy/finance-payments";
+import { financeReconcile } from "./copy/finance-reconcile";
 import { inventory } from "./copy/inventory";
 import { me } from "./copy/me";
 import { org } from "./copy/org";
@@ -28,6 +29,7 @@ export const copyAreas = {
   financePayments,
   financeParties,
   financeAccounts,
+  financeReconcile,
   org,
   orgMembers,
   people,
@@ -47,6 +49,7 @@ export const messages = {
     ...financePayments.fa,
     ...financeParties.fa,
     ...financeAccounts.fa,
+    ...financeReconcile.fa,
     ...org.fa,
     ...orgMembers.fa,
     ...people.fa,
@@ -64,6 +67,7 @@ export const messages = {
     ...financePayments.en,
     ...financeParties.en,
     ...financeAccounts.en,
+    ...financeReconcile.en,
     ...org.en,
     ...orgMembers.en,
     ...people.en,

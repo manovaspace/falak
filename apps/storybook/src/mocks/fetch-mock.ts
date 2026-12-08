@@ -26,6 +26,9 @@ import type {
   PartyRoleInput,
   PaymentAllocateInput,
   Provider,
+  ReconcileMoneyAccountInput,
+  Reconciliation,
+  ReconciliationPage,
   SpreadPaymentInput,
   TransferCreate,
   UpdatePartyInput,
@@ -92,6 +95,30 @@ let expenseCategoriesDb: ExpenseCategory[] = structuredClone(
 );
 let accountsDb: Account[] = structuredClone(MOCK_ACCOUNTS);
 let moneyAccountsDb: MoneyAccount[] = structuredClone(MOCK_MONEY_ACCOUNTS);
+/** Insert-only reconciliation history per money account, newest first. */
+const moneyReconciliationsDb = new Map<string, Reconciliation[]>([
+  [
+    "66666666-6666-4666-8666-666666666602",
+    [
+      {
+        id: "77777777-7777-4777-8777-777777777702",
+        money_account_id: "66666666-6666-4666-8666-666666666602",
+        counted_balance_minor: 38_500_000,
+        system_balance_minor: 38_700_000,
+        difference_minor: -200_000,
+        reason: "یک فیش پرداختی ثبت نشده بود",
+        reconciled_at: "2026-12-01T20:00:00Z",
+        reconciled_by_subject: "mock-owner",
+        reconciled_by_name: "مدیر نمونه",
+        resulting_entry_id: "88888888-8888-4888-8888-888888888802",
+        discrepancy_id: "99999999-9999-4999-8999-999999999902",
+        discrepancy_status: "resolved",
+        discrepancy_resolution_kind: "auto_closed",
+        created_at: "2026-12-01T20:00:00Z",
+      },
+    ],
+  ],
+]);
 let partiesDb: Party[] = structuredClone(MOCK_PARTIES);
 let currentAccountsDb: CurrentAccountDetail[] = structuredClone(
   MOCK_CURRENT_ACCOUNTS,
@@ -452,15 +479,15 @@ async function handleApiRequest(
       const chars = Array.from(val.trim());
       return chars.length <= 4 ? "****" : `****${chars.slice(-4).join("")}`;
     };
+    const canReconcile = perms.has("finance.accounts.reconcile");
     const shapeAccount = (acc: MoneyAccount): MoneyAccount => ({
       ...acc,
       card_number: maskValue(acc.card_number),
       iban: maskValue(acc.iban),
-      allowed_actions: canManage
-        ? acc.is_tip_box
-          ? ["edit"]
-          : ["edit", "reconcile"]
-        : [],
+      allowed_actions: [
+        ...(canManage ? ["edit"] : []),
+        ...(canReconcile && !acc.is_tip_box ? ["reconcile"] : []),
+      ],
     });
     if (method === "POST") {
       const body = parseBody<MoneyAccountCreate>(init);
@@ -491,6 +518,9 @@ async function handleApiRequest(
     if (isEmpty) return jsonResponse([]);
     const includeInactive = url.searchParams.get("include_inactive") === "true";
     const q = (url.searchParams.get("q") ?? "").trim().toLowerCase();
+    const staleDays = Number(url.searchParams.get("not_reconciled_days"));
+    const staleCutoff = Date.now() - staleDays * 86_400_000;
+    const sortOldest = url.searchParams.get("sort") === "oldest_reconciled";
     const filtered = moneyAccountsDb
       .filter((acc) => includeInactive || acc.is_active)
       .filter((acc) => {
@@ -499,8 +529,76 @@ async function handleApiRequest(
           .toLowerCase()
           .includes(q);
       })
+      .filter((acc) => {
+        if (!staleDays) return true;
+        return (
+          acc.last_reconciled_at === null ||
+          Date.parse(acc.last_reconciled_at) <= staleCutoff
+        );
+      })
+      .sort((a, b) => {
+        if (!sortOldest) return 0;
+        return (
+          Date.parse(a.last_reconciled_at ?? "0") -
+          Date.parse(b.last_reconciled_at ?? "0")
+        );
+      })
       .map(shapeAccount);
     return jsonResponse(filtered);
+  }
+  const reconciliationMatch =
+    /^\/api\/v1\/(?:finance\/)?money-accounts\/([^/]+)\/reconciliations$/.exec(
+      path,
+    );
+  if (reconciliationMatch) {
+    const accountId = reconciliationMatch[1]!;
+    const idx = moneyAccountsDb.findIndex((a) => a.id === accountId);
+    if (idx === -1) return errorResponse(404, "money_account_not_found");
+    const account = moneyAccountsDb[idx]!;
+    const history = moneyReconciliationsDb.get(accountId) ?? [];
+    if (method === "POST") {
+      if (account.is_tip_box) {
+        return errorResponse(409, "money_account_tip_box_reconcile_forbidden");
+      }
+      const body = parseBody<ReconcileMoneyAccountInput>(init);
+      const now = new Date().toISOString();
+      const system = account.balance_minor_units;
+      const difference = body.counted_balance_minor - system;
+      if (difference !== 0 && !body.reason?.trim()) {
+        return errorResponse(400, "invalid_reason");
+      }
+      const row: Reconciliation = {
+        id: `77777777-7777-4777-8777-${String(idCounter++).padStart(12, "0")}`,
+        money_account_id: accountId,
+        counted_balance_minor: body.counted_balance_minor,
+        system_balance_minor: system,
+        difference_minor: difference,
+        reason: difference === 0 ? null : (body.reason?.trim() ?? null),
+        reconciled_at: now,
+        reconciled_by_subject: "mock-owner",
+        reconciled_by_name: "مدیر نمونه",
+        resulting_entry_id: difference === 0 ? null : crypto.randomUUID(),
+        discrepancy_id: difference === 0 ? null : crypto.randomUUID(),
+        discrepancy_status: difference === 0 ? null : "open",
+        discrepancy_resolution_kind: null,
+        created_at: now,
+      };
+      moneyReconciliationsDb.set(accountId, [row, ...history]);
+      moneyAccountsDb[idx] = {
+        ...account,
+        balance_minor_units: body.counted_balance_minor,
+        last_reconciled_at: now,
+        last_reconciled_diff_minor: difference,
+      };
+      return jsonResponse(row, 201);
+    }
+    const page: ReconciliationPage = {
+      items: history,
+      page: 1,
+      page_size: 50,
+      total: history.length,
+    };
+    return jsonResponse(page);
   }
   const moneyAccountMatch = /^\/api\/v1\/money-accounts\/([^/]+)$/.exec(path);
   if (moneyAccountMatch) {
