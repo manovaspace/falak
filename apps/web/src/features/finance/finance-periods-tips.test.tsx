@@ -3,6 +3,7 @@ import { afterEach, describe, it } from "node:test";
 import { OpsApiError } from "@falak/core";
 import FinancePeriodsRoute from "../../app/(ops)/finance/periods/page";
 import FinanceTipsRoute from "../../app/(ops)/finance/tips/page";
+import { DialogProvider } from "../../components/Dialog";
 import { messages } from "../../lib/i18n";
 import finance from "../../modules/finance/manifest";
 import { opsApi } from "../../shared/api";
@@ -146,13 +147,23 @@ describe("tips page", () => {
     return queryClient;
   }
 
-  it("gates payout form on sales.tips.payout and renders the route", () => {
+  it("gates payout controls on sales.tips.payout and renders the list shape", () => {
     seedTestSession(["sales.day_close.read", "structure.sites.read"]);
-    renderWithProviders(<FinanceTipsRoute />, {
-      queryClient: setupTipsQueryClient(),
-    });
+    renderWithProviders(
+      <DialogProvider>
+        <FinanceTipsRoute />
+      </DialogProvider>,
+      {
+        queryClient: setupTipsQueryClient(),
+      },
+    );
+    assert.ok(screen.getByText("علی"));
     assert.equal(
-      screen.queryByRole("button", { name: messages.fa.payTipsAction }),
+      screen.queryByRole("button", { name: messages.fa.tipsPayCash }),
+      null,
+    );
+    assert.equal(
+      screen.queryByRole("button", { name: messages.fa.tipsPayShared }),
       null,
     );
 
@@ -164,10 +175,18 @@ describe("tips page", () => {
       "sales.tips.payout",
       "structure.sites.read",
     ]);
-    renderWithProviders(<FinanceTipsPage />, {
-      queryClient: setupTipsQueryClient(),
-    });
-    assert.ok(screen.getByRole("button", { name: messages.fa.payTipsAction }));
+    renderWithProviders(
+      <DialogProvider>
+        <FinanceTipsPage />
+      </DialogProvider>,
+      {
+        queryClient: setupTipsQueryClient(),
+      },
+    );
+    assert.ok(screen.getByRole("button", { name: messages.fa.tipsPayCash }));
+    assert.ok(
+      screen.getAllByRole("button", { name: messages.fa.tipsPayShared })[0],
+    );
   });
 
   it("sends a cash person payout with stable idempotencyKey, no amount, reloads balances and maps errors", async () => {
@@ -202,24 +221,31 @@ describe("tips page", () => {
       return {} as Awaited<ReturnType<typeof opsApi.createTipPayout>>;
     };
 
-    renderWithProviders(<FinanceTipsPage />, { queryClient });
-
-    const staffTrigger = screen.getByRole("combobox", {
-      name: new RegExp(messages.fa.tipStaff),
-    });
-    fireEvent.click(staffTrigger);
-    fireEvent.click(screen.getByRole("option", { name: "علی" }));
+    renderWithProviders(
+      <DialogProvider>
+        <FinanceTipsPage />
+      </DialogProvider>,
+      { queryClient },
+    );
 
     const payBtn = screen.getByRole("button", {
-      name: messages.fa.payTipsAction,
+      name: messages.fa.tipsPayCash,
     });
     fireEvent.click(payBtn);
+    const confirmBtns = await screen.findAllByRole("button", {
+      name: messages.fa.tipsPayCash,
+    });
+    fireEvent.click(confirmBtns[confirmBtns.length - 1]!);
 
     const alert = await screen.findByRole("alert");
     assert.equal(alert.textContent?.includes("RAW ENGLISH TIP ERROR"), false);
 
     shouldFail = false;
     fireEvent.click(payBtn);
+    const confirmBtns2 = await screen.findAllByRole("button", {
+      name: messages.fa.tipsPayCash,
+    });
+    fireEvent.click(confirmBtns2[confirmBtns2.length - 1]!);
     await new Promise((resolve) => setTimeout(resolve, 30));
 
     assert.equal(calls.length, 2);

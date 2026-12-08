@@ -1,235 +1,291 @@
 "use client";
 
+import type { TipBalances } from "@falak/core/api/generated";
+
+type TipBalancePerson = TipBalances["persons"][number];
+
 import {
   Alert,
   AlertDescription,
   Button,
+  EmptyState,
   Field,
+  Row,
+  RowList,
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
 } from "@manovaspace/ui";
-import { useRef, useState } from "react";
-import { useWatch } from "react-hook-form";
-import { FormSelect, useFormRootMessage } from "../../components/forms";
+import { useMemo, useRef, useState } from "react";
+import { useDialog } from "../../components/Dialog";
+import Icon from "../../components/Icon";
+import { InlineLoadError } from "../../components/InlineLoadError";
+import NotAllowed from "../../components/NotAllowed";
 import { PriceValue } from "../../components/PriceValue";
-import { PageTitle } from "../../components/ui";
-import { type MessageKey, useI18n } from "../../lib/i18n";
+import { AppListPage } from "../../components/page/AppListPage";
+import { useI18n } from "../../lib/i18n";
+import { minorUnitsToToman } from "../../lib/payment-rules";
 import { useCan } from "../../shared/capabilities";
-import { apiErrorMessageKey } from "../../shared/errors";
-import { useZodForm } from "../../shared/forms";
 import { useSiteOptions } from "../org";
 import { useCreateTipPayout, useTipBalances } from "./api/tips";
-import { minorUnitsToDisplayAmount } from "./model/money-accounts";
-import {
-  tipPayoutFormDefaults,
-  tipPayoutFormSchema,
-  toTipPayoutInput,
-} from "./model/tip-payout-form";
+import { tipsErrorMessageKey } from "./tips/model/tips-helpers";
+import { SharedTipsSheet } from "./tips/SharedTipsSheet";
 
 /**
- * Tip balances of one site and a payout form. A cash payout to a person pays
- * their whole balance; the server computes the amount, so the form only picks
- * the person. The idempotency key is kept until a payout succeeds, so a retry
- * after a failure cannot pay twice.
+ * Tip balances for one site: shared pool + per-person balances.
+ * Cash payouts pay a person's whole balance via ConfirmDialog; shared pool
+ * splits equal or by hours via SharedTipsSheet. No paid amounts are shown.
  */
 export default function FinanceTipsPage() {
-  const { t, locale } = useI18n();
+  const { locale, t, localizeDigits } = useI18n();
   const can = useCan();
+  const { confirm } = useDialog();
+
   const canRead = can("sales.day_close.read");
   const canPay = can("sales.tips.payout");
   const canReadSites = can("structure.sites.read");
+
   const { sites } = useSiteOptions(canReadSites);
   const [siteChoice, setSiteChoice] = useState("");
   const siteId = siteChoice || sites[0]?.id || "";
+  const [query, setQuery] = useState("");
+  const [sharedOpen, setSharedOpen] = useState(false);
+  const [cashError, setCashError] = useState<string | null>(null);
+  const idempotencyRef = useRef<{ personId: string; key: string } | null>(null);
+
   const balances = useTipBalances(siteId, canRead);
   const payout = useCreateTipPayout();
-  const { form, submit: handlePayoutSubmit } = useZodForm(tipPayoutFormSchema, {
-    defaultValues: tipPayoutFormDefaults(),
-    reValidateMode: "onSubmit",
-  });
-  const staffId = useWatch({ control: form.control, name: "staffId" }) ?? "";
-  const failure = useFormRootMessage(form.control);
-  const idempotencyKey = useRef("");
 
   const persons = balances.data?.persons ?? [];
-  const payable = persons.filter((person) => person.amount_minor > 0);
-  const selected = payable.find((person) => person.party_id === staffId);
+  const sharedMinor = balances.data?.shared_minor ?? 0;
+  const normalizedQuery = query.trim().toLocaleLowerCase();
 
-  // A new site or person is a new payout, so the key from the last attempt is dropped.
-  function chooseSite(id: string) {
-    idempotencyKey.current = "";
-    form.clearErrors("root");
-    form.setValue("staffId", "");
-    setSiteChoice(id);
+  const filtered = useMemo(
+    () =>
+      persons.filter((person) => {
+        if (!normalizedQuery) return true;
+        const name =
+          (person.party_name ?? "").trim() || t("tipsNoNameFallback");
+        return name.toLocaleLowerCase().includes(normalizedQuery);
+      }),
+    [persons, normalizedQuery, t],
+  );
+
+  if (!canRead) {
+    return <NotAllowed />;
   }
 
-  function chooseStaff() {
-    idempotencyKey.current = "";
-    form.clearErrors("root");
-  }
+  const handleChooseSite = (next: string) => {
+    idempotencyRef.current = null;
+    setCashError(null);
+    setSiteChoice(next);
+  };
 
-  const submit = handlePayoutSubmit(async (fields) => {
-    const person = payable.find((entry) => entry.party_id === fields.staffId);
-    if (!person || !siteId || payout.isPending) return;
-    if (!idempotencyKey.current) idempotencyKey.current = crypto.randomUUID();
-    form.clearErrors("root");
-    try {
-      await payout.mutateAsync(
-        toTipPayoutInput({
-          siteId,
-          staffId: person.party_id,
-          idempotencyKey: idempotencyKey.current,
-        }),
-      );
-      idempotencyKey.current = "";
-      form.reset(tipPayoutFormDefaults());
-    } catch (error) {
-      form.setError("root", {
-        type: "server",
-        message: apiErrorMessageKey(error),
-      });
+  const handleCashPayout = async (person: TipBalancePerson) => {
+    if (!siteId || person.amount_minor <= 0 || payout.isPending) return;
+    const name = (person.party_name ?? "").trim() || t("tipsNoNameFallback");
+    const amountToman = minorUnitsToToman(String(person.amount_minor));
+    const ok = await confirm({
+      title: t("tipsPayCash"),
+      body: localizeDigits(
+        t("tipsConfirmCash")
+          .replace("{amount}", String(amountToman))
+          .replace("{name}", name),
+      ),
+      confirmLabel: t("tipsPayCash"),
+    });
+    if (!ok) return;
+
+    if (
+      !idempotencyRef.current ||
+      idempotencyRef.current.personId !== person.party_id
+    ) {
+      idempotencyRef.current = {
+        personId: person.party_id,
+        key: crypto.randomUUID(),
+      };
     }
-  });
 
-  const toman = (minor: number) => minorUnitsToDisplayAmount(minor).amount;
+    setCashError(null);
+    try {
+      await payout.mutateAsync({
+        site_id: siteId,
+        pool: "person",
+        person_party_id: person.party_id,
+        kind: "cash",
+        idempotency_key: idempotencyRef.current.key,
+      });
+      idempotencyRef.current = null;
+    } catch (err) {
+      setCashError(t(tipsErrorMessageKey(err)));
+    }
+  };
+
+  const hasAnyBalance =
+    sharedMinor > 0 || persons.some((p) => p.amount_minor > 0);
+  const placeholder = t("tipsCount").replace(
+    "{n}",
+    localizeDigits(String(filtered.length)),
+  );
+
+  const selectedSiteName = sites.find((s) => s.id === siteId)?.name ?? siteId;
 
   return (
-    <div className="mx-auto w-full max-w-7xl space-y-8">
-      <PageTitle title={t("financeTips")} />
-      <Field label={t("tipSite")} htmlFor="tips-site">
-        <Select value={siteId} onValueChange={chooseSite}>
-          <SelectTrigger id="tips-site" size="touch" className="w-full">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {sites.map((site) => (
-              <SelectItem key={site.id} value={site.id}>
-                {site.name}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </Field>
-
-      {canRead && balances.isPending && siteId ? (
-        <p className="text-muted-foreground">{t("loading")}</p>
-      ) : null}
-      {canRead && balances.isError ? (
-        <Alert variant="destructive" role="alert">
-          <AlertDescription>{t("tipBalancesFailed")}</AlertDescription>
-        </Alert>
-      ) : null}
-      {balances.data ? (
-        <div className="space-y-3">
-          <p>
-            {t("tipSharedPool")}:{" "}
-            <PriceValue
-              amount={toman(balances.data.shared_minor)}
-              locale={locale}
-            />{" "}
-            <span className="text-xs text-muted-foreground">{t("toman")}</span>
-          </p>
-          {persons.length === 0 ? (
-            <p className="text-muted-foreground">{t("tipsEmpty")}</p>
-          ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>{t("tipStaff")}</TableHead>
-                  <TableHead>{t("tipBalance")}</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {persons.map((person) => (
-                  <TableRow key={person.party_id}>
-                    <TableCell>
-                      {person.party_name || person.party_id}
-                    </TableCell>
-                    <TableCell>
-                      <PriceValue
-                        amount={toman(person.amount_minor)}
-                        locale={locale}
-                      />{" "}
-                      <span className="text-xs text-muted-foreground">
-                        {t("toman")}
-                      </span>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
+    <>
+      <AppListPage
+        aria-label={t("tipsTitle")}
+        search={{
+          id: "tips",
+          placeholder,
+          value: query,
+          onValueChange: setQuery,
+        }}
+        addAction={
+          canPay && sharedMinor > 0 && persons.length > 0
+            ? {
+                label: t("tipsPayShared"),
+                icon: <Icon name="plus" className="size-5 shrink-0" />,
+                onClick: () => setSharedOpen(true),
+              }
+            : undefined
+        }
+        filters={
+          sites.length > 1
+            ? {
+                chips: [],
+                activeCount: 0,
+                sheet: {
+                  onReset: () => handleChooseSite(sites[0]?.id ?? ""),
+                  resetDisabled: siteId === (sites[0]?.id ?? ""),
+                  fields: [
+                    {
+                      kind: "page",
+                      id: "site",
+                      label: t("tipsSite"),
+                      summary: selectedSiteName,
+                      active: false,
+                      children: (
+                        <Field
+                          label={t("tipsSite")}
+                          htmlFor="tips-site-select"
+                          className="w-full max-w-64"
+                        >
+                          <Select
+                            value={siteId}
+                            onValueChange={handleChooseSite}
+                          >
+                            <SelectTrigger id="tips-site-select">
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {sites.map((site) => (
+                                <SelectItem key={site.id} value={site.id}>
+                                  {site.name}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        </Field>
+                      ),
+                    },
+                  ],
+                },
+              }
+            : undefined
+        }
+      >
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-card p-3">
+          <div className="flex flex-col gap-0.5">
+            <span className="text-xs text-muted-foreground">
+              {t("tipsShared")}
+            </span>
+            {sharedMinor > 0 ? (
+              <PriceValue
+                amount={minorUnitsToToman(String(sharedMinor))}
+                locale={locale}
+              />
+            ) : (
+              <span className="text-sm text-muted-foreground">
+                {t("tipsEmptyShared")}
+              </span>
+            )}
+          </div>
+          {canPay && sharedMinor > 0 && persons.length > 0 && (
+            <Button
+              type="button"
+              size="touch"
+              variant="outline"
+              onClick={() => setSharedOpen(true)}
+            >
+              {t("tipsPayShared")}
+            </Button>
           )}
         </div>
-      ) : null}
 
-      {canPay ? (
-        <form
-          onSubmit={(event) => {
-            event.preventDefault();
-            void submit(event);
-          }}
-          noValidate
-          className="max-w-md space-y-4"
-        >
-          <h2 className="text-lg font-semibold">{t("payTipsAction")}</h2>
-          {payable.length === 0 ? (
-            <p className="text-muted-foreground">{t("tipPayNoBalance")}</p>
-          ) : (
-            <FormSelect
-              control={form.control}
-              name="staffId"
-              label={t("tipStaff")}
-              htmlFor="tips-staff"
-              required
-              onValueChange={chooseStaff}
-            >
-              <SelectTrigger id="tips-staff" size="touch" className="w-full">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {payable.map((person) => (
-                  <SelectItem key={person.party_id} value={person.party_id}>
-                    {person.party_name || person.party_id}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </FormSelect>
-          )}
-          {selected ? (
-            <p>
-              {t("tipPayAmount")}:{" "}
-              <PriceValue
-                amount={toman(selected.amount_minor)}
-                locale={locale}
-              />{" "}
-              <span className="text-xs text-muted-foreground">
-                {t("toman")}
-              </span>
-            </p>
-          ) : null}
-          <Button
-            type="submit"
-            size="touch"
-            disabled={!selected || !siteId || payout.isPending}
-          >
-            {t("payTipsAction")}
-          </Button>
-          {failure ? (
-            <Alert variant="destructive" role="alert">
-              <AlertDescription>{t(failure as MessageKey)}</AlertDescription>
-            </Alert>
-          ) : null}
-        </form>
-      ) : null}
-    </div>
+        {cashError && (
+          <Alert variant="destructive" className="mb-3">
+            <AlertDescription>{cashError}</AlertDescription>
+          </Alert>
+        )}
+
+        {balances.isLoading ? (
+          <p className="py-4 text-sm text-muted-foreground">
+            {t("commonLoading")}
+          </p>
+        ) : balances.isError ? (
+          <InlineLoadError
+            message={t("tipsLoadError")}
+            onRetry={() => void balances.refetch()}
+          />
+        ) : !hasAnyBalance && persons.length === 0 ? (
+          <EmptyState title={t("tipsEmptySite")} />
+        ) : filtered.length === 0 ? (
+          <EmptyState title={t("tipsEmptySite")} />
+        ) : (
+          <RowList variant="flush">
+            {filtered.map((person) => {
+              const name =
+                (person.party_name ?? "").trim() || t("tipsNoNameFallback");
+              return (
+                <Row
+                  key={person.party_id}
+                  trailing={
+                    <div className="flex items-center gap-2">
+                      <PriceValue
+                        amount={minorUnitsToToman(String(person.amount_minor))}
+                        locale={locale}
+                      />
+                      {canPay && person.amount_minor > 0 && (
+                        <Button
+                          type="button"
+                          size="touch"
+                          variant="outline"
+                          disabled={payout.isPending}
+                          onClick={() => void handleCashPayout(person)}
+                        >
+                          {t("tipsPayCash")}
+                        </Button>
+                      )}
+                    </div>
+                  }
+                >
+                  {name}
+                </Row>
+              );
+            })}
+          </RowList>
+        )}
+      </AppListPage>
+
+      <SharedTipsSheet
+        open={sharedOpen}
+        onClose={() => setSharedOpen(false)}
+        siteId={siteId}
+        sharedMinor={sharedMinor}
+        persons={persons}
+      />
+    </>
   );
 }

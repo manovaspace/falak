@@ -231,7 +231,9 @@ export type ApiErrorMessageKey =
   | "workLogRefusedWrongEngagementType"
   | "workLogRefusedRateDate"
   | "workLogRefusedFractionalRate"
-  | "workLogRefusedInvalidDate";
+  | "workLogRefusedInvalidDate"
+  | "tipsRefusedNoTipBox"
+  | "tipsRefusedFractional";
 
 /** Machine codes of catalog, inventory and ledger writes, mapped to their copy. */
 const API_ERROR_COPY: ErrorCopy<ApiErrorMessageKey> = {
@@ -262,6 +264,7 @@ const API_ERROR_COPY: ErrorCopy<ApiErrorMessageKey> = {
     ["work_log_wrong_engagement_type", "workLogRefusedWrongEngagementType"],
     ["engagement_rate_date_taken", "workLogRefusedRateDate"],
     ["invalid_date", "workLogRefusedInvalidDate"],
+    ["sales_tip_box_not_found", "tipsRefusedNoTipBox"],
   ]),
   status: { 409: "actionConflict", 400: "actionInvalid" },
   fallback: "actionFailedFallback",
