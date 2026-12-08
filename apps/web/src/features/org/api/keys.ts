@@ -22,6 +22,21 @@ export const iamKeys = {
   auditAll: [...queryRoots.iam, "audit"] as const,
   audit: (action: string, subject: string) =>
     [...queryRoots.iam, "audit", action, subject] as const,
+  reviewPermission: (
+    permission: string,
+    scopeType?: "org" | "site" | "location",
+    scopeId?: string,
+  ) =>
+    [
+      ...queryRoots.iam,
+      "review",
+      "permission",
+      permission,
+      scopeType ?? "",
+      scopeId ?? "",
+    ] as const,
+  reviewMember: (subject: string) =>
+    [...queryRoots.iam, "review", "member", subject] as const,
 };
 
 export const memberKeys = {

@@ -1769,6 +1769,52 @@ async function handleApiRequest(
   if (path === "/api/v1/iam/audit") {
     return jsonResponse({ items: [], page: 1, page_size: 20, total: 0 });
   }
+  if (path.startsWith("/api/v1/iam/review/permissions/")) {
+    const permission = decodeURIComponent(
+      path.slice("/api/v1/iam/review/permissions/".length),
+    );
+    return jsonResponse({
+      permission,
+      members: isEmpty
+        ? []
+        : [
+            {
+              subject: "sub-cashier-1",
+              display_name: "علی رضایی",
+              role: "cashier",
+              role_name: "صندوقدار",
+              source_type: "direct",
+              source: "role:cashier",
+              scope: { type: "site", id: "site-1" },
+              via_implies: false,
+            },
+          ],
+    });
+  }
+  if (path.startsWith("/api/v1/iam/review/members/")) {
+    const subject = decodeURIComponent(
+      path.slice("/api/v1/iam/review/members/".length),
+    );
+    return jsonResponse({
+      subject,
+      display_name: "علی رضایی",
+      status: "active",
+      permissions: isEmpty
+        ? []
+        : [
+            {
+              permission: "finance.entries.void",
+              scope: { type: "site", id: "site-1" },
+              role: "cashier",
+              role_name: "صندوقدار",
+              source_type: "direct",
+              source: "role:cashier",
+              max_amount_minor_units: 5000000,
+              via_implies: false,
+            },
+          ],
+    });
+  }
 
   if (path.startsWith("/api/v1/discrepancies")) {
     return handleDiscrepancyRequest(url, init, activeConfig);

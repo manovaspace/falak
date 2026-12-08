@@ -35,6 +35,13 @@ const org: ModuleManifest = {
       permission: "iam.roles.read",
     },
     {
+      key: "accessReview",
+      path: "/org/access-review",
+      labelKey: "sectionAccessReview",
+      icon: "eye",
+      permission: "iam.review.read",
+    },
+    {
       key: "audit",
       path: "/org/audit",
       labelKey: "sectionAudit",

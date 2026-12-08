@@ -40,6 +40,7 @@ export const ACCESS_PERMISSIONS = [
   "parties.read",
   "discrepancies.read",
   "iam.roles.read",
+  "iam.review.read",
   "iam.audit.read",
   "iam.members.invite",
   "iam.members.suspend",

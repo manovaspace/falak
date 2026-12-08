@@ -11,16 +11,17 @@ import {
   TableHeader,
   TableRow,
 } from "@manovaspace/ui";
+import Link from "next/link";
 import { useMemo, useState } from "react";
 import AdaptiveEntityTable from "../../../components/AdaptiveEntityTable";
 import Icon from "../../../components/Icon";
 import NotAllowed from "../../../components/NotAllowed";
 import { AppListPage } from "../../../components/page/AppListPage";
 import { IconButton, ToneBadge } from "../../../components/ui";
-import { usePermissions } from "../../../lib/auth";
 import { useI18n } from "../../../lib/i18n";
 import { systemRoleLabelKey } from "../../../lib/members";
 import { normalizeSearchText } from "../../../lib/search-text";
+import { useCan } from "../../../shared/capabilities";
 import { formatNumber } from "../../../shared/format";
 import { useIamRoles } from "../api/iam";
 import { ROLE_KEY_PATTERN, visibleTenantRoles } from "../model/iam";
@@ -47,9 +48,10 @@ export function RoleName({
 /** Settings → Roles: the system and custom roles, with a custom-role editor. */
 export function RolesPage() {
   const { locale, localizeDigits, t } = useI18n();
-  const permissions = usePermissions();
-  const canRead = permissions.has("iam.roles.read");
-  const canManage = permissions.has("iam.roles.manage");
+  const can = useCan();
+  const canRead = can("iam.roles.read");
+  const canManage = can("iam.roles.manage");
+  const canReview = can("iam.review.read");
   const roles = useIamRoles(canRead);
   const [query, setQuery] = useState("");
   const [editing, setEditing] = useState<EditorTarget | null>(null);
@@ -111,9 +113,19 @@ export function RolesPage() {
             : t("iamRoleSearchPlaceholder"),
         }}
         footer={
-          <p className="m-0 text-sm text-muted-foreground">
-            {t("iamRolesTierNote")}
-          </p>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="m-0 text-sm text-muted-foreground">
+              {t("iamRolesTierNote")}
+            </p>
+            {canReview && (
+              <Link
+                href="/org/access-review?mode=permission"
+                className="text-sm font-medium text-primary underline-offset-4 hover:underline"
+              >
+                {t("accessReviewWhoHasPermission")}
+              </Link>
+            )}
+          </div>
         }
       >
         <AdaptiveEntityTable
