@@ -48,14 +48,17 @@ WHERE a.org_id = $1 AND a.id = $2;
 SELECT
   p.id,
   p.direction,
-  p.money_account_id,
+  COALESCE(p.money_account_id, ch.money_account_id) AS money_account_id,
   p.counterparty_party_id,
-  p.site_id,
+  COALESCE(p.site_id, ch.site_id) AS site_id,
   p.amount_minor_units::bigint AS amount_minor,
   p.paid_at,
   p.cheque_id,
-  p.voided_at
+  p.voided_at,
+  ch.status AS cheque_status,
+  ch.status_at AS cheque_status_at
 FROM expenses.payments p
+LEFT JOIN expenses.cheques ch ON ch.org_id = p.org_id AND ch.id = p.cheque_id
 WHERE p.org_id = $1 AND p.id = $2;
 
 -- name: LedgerPaymentAllocatedEntries :many

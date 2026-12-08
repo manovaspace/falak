@@ -96,6 +96,8 @@ var validCases = []postCase{
 		[]Line{line(SideDebit, "1210", thousand, employee, nil, nil), line(SideCredit, "1101", thousand, nil, nil, cash)}},
 	{"in financing repayment from employee", Record{EntryType: EntryIn, Nature: NatureFinancing, AmountMinor: thousand, MoneyKind: MoneyCashBox, MoneyAccountID: cash, PartyID: employee, SiteID: site},
 		[]Line{line(SideDebit, "1101", thousand, nil, nil, cash), line(SideCredit, "1210", thousand, employee, nil, nil)}},
+	{"in financing advance settlement through payslip (no money)", Record{EntryType: EntryIn, Nature: NatureFinancing, AmountMinor: thousand, PartyID: employee, SiteID: site},
+		[]Line{line(SideDebit, "2101", thousand, employee, nil, nil), line(SideCredit, "1210", thousand, employee, nil, nil)}},
 
 	// Held for others: tips received (in) and paid out (out).
 	{"out held_for_others tip payout from tip box", Record{EntryType: EntryOut, Nature: NatureHeldForOthers, AmountMinor: thousand, MoneyKind: MoneyCashBox, TipBox: true, MoneyAccountID: tipBox, PersonID: employee, SiteID: site},

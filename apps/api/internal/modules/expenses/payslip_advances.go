@@ -187,6 +187,9 @@ func (l *PayslipLedger) SettleAdvanceTx(ctx context.Context, tx *sql.Tx, in Adva
 	if err != nil {
 		return AdvanceSettlementRecord{}, err
 	}
+	if err := postLedgerEntryTx(ctx, tx, orgID, repayID); err != nil {
+		return AdvanceSettlementRecord{}, err
+	}
 	return AdvanceSettlementRecord{RepaymentEntryID: repayID, RepaymentPaymentID: repayPaymentID, OffsetPaymentID: offsetPaymentID}, nil
 }
 
