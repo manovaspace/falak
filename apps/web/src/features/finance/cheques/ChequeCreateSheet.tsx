@@ -1,6 +1,9 @@
 "use client";
 
+import type { Cheque } from "@falak/core/api/generated";
 import {
+  Alert,
+  AlertDescription,
   AmountInput,
   Button,
   Field,
@@ -37,6 +40,8 @@ export type ChequeCreateSheetProps = {
   onClose: () => void;
   /** Called with the new cheque id; the caller opens its detail. */
   onCreated: (id: string) => void;
+  /** When replacing a cheque, pre-fills party/account and sets replaces_cheque_id. */
+  replacesCheque?: Cheque | null;
 };
 
 /**
@@ -47,10 +52,17 @@ export type ChequeCreateSheetProps = {
 export function ChequeCreateSheet({
   onClose,
   onCreated,
+  replacesCheque,
 }: ChequeCreateSheetProps) {
   const { t, locale, localizeDigits } = useI18n();
   const kitLocale = locale === "fa" ? "fa-IR" : "en-US";
-  const [form, setForm] = useState<ReceivedChequeForm>(EMPTY_RECEIVED_FORM);
+  const [form, setForm] = useState<ReceivedChequeForm>(() => ({
+    ...EMPTY_RECEIVED_FORM,
+    partyId:
+      replacesCheque?.drawer_party_id ?? replacesCheque?.payee_party_id ?? "",
+    moneyAccountId: replacesCheque?.money_account_id ?? "",
+  }));
+  const [replaceReason, setReplaceReason] = useState("");
   // A field shows its error after the first submit attempt or once it has been changed.
   const [attempted, setAttempted] = useState(false);
   const [dirty, setDirty] = useState<Partial<Record<ErrorField, boolean>>>({});
@@ -74,13 +86,26 @@ export function ChequeCreateSheet({
   const submit = () => {
     setAttempted(true);
     if (Object.keys(errors).length > 0 || create.isPending) return;
-    create.mutate(buildReceivedChequeBody(form), {
-      onSuccess: (cheque) => onCreated(cheque.id),
-      onError: (error) => {
-        const key = saveErrorKey(error);
-        setSaveError(t(key ?? "chequesSaveFailed"));
+    create.mutate(
+      {
+        ...buildReceivedChequeBody(form),
+        ...(replacesCheque
+          ? {
+              replaces_cheque_id: replacesCheque.id,
+              ...(replaceReason.trim()
+                ? { replace_reason: replaceReason.trim() }
+                : {}),
+            }
+          : {}),
       },
-    });
+      {
+        onSuccess: (cheque) => onCreated(cheque.id),
+        onError: (error) => {
+          const key = saveErrorKey(error);
+          setSaveError(t(key ?? "chequesSaveFailed"));
+        },
+      },
+    );
   };
 
   return (
@@ -118,6 +143,30 @@ export function ChequeCreateSheet({
           submit();
         }}
       >
+        {replacesCheque && (
+          <Alert>
+            <AlertDescription>
+              {t("chequesReplaceBanner").replace(
+                "{serial}",
+                localizeDigits(replacesCheque.serial),
+              )}
+            </AlertDescription>
+          </Alert>
+        )}
+        {replacesCheque && (
+          <Field
+            label={t("chequesReplaceReason")}
+            htmlFor="cheque-replace-reason"
+          >
+            <Input
+              id="cheque-replace-reason"
+              maxLength={1000}
+              value={replaceReason}
+              onChange={(e) => setReplaceReason(e.target.value)}
+              placeholder={t("chequesReplaceReasonPlaceholder")}
+            />
+          </Field>
+        )}
         {saveError && (
           <p role="alert" className="m-0 text-sm text-destructive">
             {saveError}

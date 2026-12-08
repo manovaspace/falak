@@ -12,6 +12,7 @@ export type PaymentInput = {
   paidAt: string;
   method: PaymentMethod | ClosedPaymentMethod;
   moneyAccountId?: string;
+  chequeId?: string;
   counterpartyPartyId?: string;
   direction?: "in" | "out";
   reference?: string;
@@ -51,6 +52,7 @@ export type EntryCreateFormInput = {
   periodTo?: string;
   dueOn?: string;
   moneyAccountId?: string;
+  chequeId?: string;
   counterpartyPartyId?: string;
   personPartyId?: string;
   siteId?: string;

@@ -1,6 +1,7 @@
 import { accessRequests } from "./copy/access-requests";
 import { accessReview } from "./copy/access-review";
 import { auth } from "./copy/auth";
+import { chequeTransitions } from "./copy/cheque-transitions";
 import { cheques } from "./copy/cheques";
 import { common } from "./copy/common";
 import { discrepancies } from "./copy/discrepancies";
@@ -49,6 +50,7 @@ export const copyAreas = {
   people,
   sales,
   cheques,
+  chequeTransitions,
 } as const;
 
 export const messages = {
@@ -77,6 +79,7 @@ export const messages = {
     ...people.fa,
     ...sales.fa,
     ...cheques.fa,
+    ...chequeTransitions.fa,
   },
   en: {
     ...common.en,
@@ -103,6 +106,7 @@ export const messages = {
     ...people.en,
     ...sales.en,
     ...cheques.en,
+    ...chequeTransitions.en,
   },
 } as const;
 

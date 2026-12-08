@@ -9,6 +9,8 @@ export const chequeKeys = {
   lists: () => [...queryRoots.cheques, "list"] as const,
   list: (filters: RegisterFilters) =>
     [...queryRoots.cheques, "list", filters] as const,
+  picker: (direction: string, status: string) =>
+    [...queryRoots.cheques, "picker", direction, status] as const,
   detail: (id: string) => [...queryRoots.cheques, "detail", id] as const,
   events: (id: string) => [...queryRoots.cheques, "events", id] as const,
 };

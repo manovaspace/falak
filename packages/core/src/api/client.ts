@@ -10,6 +10,7 @@ import type {
   AccountCreate,
   AccountDetail,
   AccountPatch,
+  AddChequeAttachmentData,
   DashboardSummary as ApiDashboardSummary,
   Attachment,
   AttachmentMultipartInput,
@@ -21,9 +22,13 @@ import type {
   CategoryInput,
   ChangePasswordData,
   Cheque,
+  ChequeAttachment,
   ChequeCreate,
   ChequeEventList,
+  ChequeFollowUpInput,
   ChequePage,
+  ChequeReverseBounceInput,
+  ChequeTransitionInput,
   CloseDayCloseInput,
   CompleteGoogleLinkData,
   CreateDayCloseInput,
@@ -188,6 +193,7 @@ import type {
   VoidExpensePaymentInput,
 } from "./generated";
 import {
+  addChequeAttachment,
   addEntryAttachment,
   addExpenseDraftAttachment,
   addPartyPaymentDetail,
@@ -335,6 +341,7 @@ import {
   resolveIamAccessRequest,
   restoreEntryRevision,
   restoreExpenseRevision,
+  reverseBounceCheque,
   reviewIamMember,
   reviewIamPermission,
   revokeMemberInvite,
@@ -348,10 +355,12 @@ import {
   startGoogleLink,
   startGoogleSignIn,
   suspendMember,
+  transitionCheque,
   unlinkGoogle,
   updateAccount,
   updateBranding,
   updateCategory,
+  updateChequeFollowUp,
   updateDayClose,
   updateDiscrepancy,
   updateEntry,
@@ -1828,6 +1837,40 @@ export class OpsApiClient {
         path: { id, attachmentId },
         parseAs: "blob",
       }),
+    );
+  }
+
+  /** Transition a cheque status by appending an immutable lifecycle event. */
+  transitionCheque(id: string, body: ChequeTransitionInput): Promise<Cheque> {
+    return this.read(
+      transitionCheque({ client: this.sdkClient, path: { id }, body }),
+    );
+  }
+
+  /** Owner-only reverse event from cleared to bounced with a required reason. */
+  reverseBounceCheque(
+    id: string,
+    body: ChequeReverseBounceInput,
+  ): Promise<Cheque> {
+    return this.read(
+      reverseBounceCheque({ client: this.sdkClient, path: { id }, body }),
+    );
+  }
+
+  /** Update bounce follow-up note, date, or non-payment certificate attachment. */
+  updateChequeFollowUp(id: string, body: ChequeFollowUpInput): Promise<Cheque> {
+    return this.read(
+      updateChequeFollowUp({ client: this.sdkClient, path: { id }, body }),
+    );
+  }
+
+  /** Attach a file (such as a non-payment certificate) to a cheque. */
+  addChequeAttachment(
+    id: string,
+    body: AddChequeAttachmentData["body"],
+  ): Promise<ChequeAttachment> {
+    return this.read(
+      addChequeAttachment({ client: this.sdkClient, path: { id }, body }),
     );
   }
 

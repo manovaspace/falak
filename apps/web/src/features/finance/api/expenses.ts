@@ -197,6 +197,7 @@ export function useExpenseActions() {
   const invalidateLedger = (expenseId: string) => {
     invalidateExpenseRecord(client, expenseId);
     void client.invalidateQueries({ queryKey: queryRoots.financePayments });
+    void client.invalidateQueries({ queryKey: queryRoots.cheques });
     void client.invalidateQueries({ queryKey: moneyAccountKeys.all });
   };
   const create = useMutation({
@@ -219,6 +220,7 @@ export function useExpenseActions() {
           amount: String(input.amount),
           paid_at: input.paidAt,
           method: toClosedPaymentMethod(input.method),
+          ...(input.chequeId ? { cheque_id: input.chequeId } : {}),
           ...(input.counterpartyPartyId
             ? { counterparty_party_id: input.counterpartyPartyId }
             : {}),

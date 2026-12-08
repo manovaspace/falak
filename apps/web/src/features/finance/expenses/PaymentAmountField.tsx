@@ -21,6 +21,7 @@ export type PaymentAmountFieldProps = {
   error: string | null;
   send: (event: SubmitEvent) => void;
   applyAmount: (next: number) => void;
+  locked?: boolean;
 };
 
 /** Amount field with its quick-fill chips, the remaining hint and its messages. */
@@ -36,6 +37,7 @@ export function PaymentAmountField({
   error,
   send,
   applyAmount,
+  locked = false,
 }: PaymentAmountFieldProps) {
   const { locale, t, localizeDigits } = useI18n();
   // The messages below the amount describe the field while they are shown.
@@ -66,37 +68,40 @@ export function PaymentAmountField({
           words={false}
           size="touch"
           placeholder={localizeDigits("0")}
+          disabled={locked}
           aria-required="true"
           aria-invalid={exceeds || undefined}
           aria-describedby={amountDescribedBy}
         />
       </Field>
-      <div className="flex flex-wrap items-center gap-1.5">
-        <Button
-          type="button"
-          variant="secondary"
-          size="touch"
-          onClick={() => applyAmount(expense.remaining)}
-        >
-          {t("paymentChipFull")}
-        </Button>
-        <Button
-          type="button"
-          variant="secondary"
-          size="touch"
-          onClick={() => applyAmount(expense.remaining / 2)}
-        >
-          {t("paymentChipHalf")}
-        </Button>
-        <Button
-          type="button"
-          variant="secondary"
-          size="touch"
-          onClick={() => applyAmount(value + PLUS_ONE_MILLION)}
-        >
-          {t("paymentChipPlusMillion")}
-        </Button>
-      </div>
+      {!locked && (
+        <div className="flex flex-wrap items-center gap-1.5">
+          <Button
+            type="button"
+            variant="secondary"
+            size="touch"
+            onClick={() => applyAmount(expense.remaining)}
+          >
+            {t("paymentChipFull")}
+          </Button>
+          <Button
+            type="button"
+            variant="secondary"
+            size="touch"
+            onClick={() => applyAmount(expense.remaining / 2)}
+          >
+            {t("paymentChipHalf")}
+          </Button>
+          <Button
+            type="button"
+            variant="secondary"
+            size="touch"
+            onClick={() => applyAmount(value + PLUS_ONE_MILLION)}
+          >
+            {t("paymentChipPlusMillion")}
+          </Button>
+        </div>
+      )}
       <p className="m-0 flex items-center justify-between gap-2 text-xs text-muted-foreground">
         <span>{t("paymentRemainingHint")}</span>
         <span className="font-semibold tabular-nums text-foreground">
