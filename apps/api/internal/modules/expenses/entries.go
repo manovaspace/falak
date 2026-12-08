@@ -1528,7 +1528,7 @@ func decodeOptionalJSONObject(raw json.RawMessage) (map[string]any, error) {
 // site scope and the sort key are set by the caller.
 func entryListFilterFromQuery(c fiber.Ctx) (EntryListFilter, error) {
 	filter := EntryListFilter{
-		HidePayroll: payrollRowsHidden(c.Context()) && listingIsNarrowed(c),
+		HidePayroll: payrollRowsHidden(c.Context()),
 	}
 	if value := strings.TrimSpace(c.Query("q")); value != "" {
 		term, err := expenseSearchTerm(value)

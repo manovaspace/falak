@@ -652,7 +652,7 @@ func buildExpenseSearchFilter(value string, args []any) (string, []any, string, 
 // Site scope is applied by the caller after this returns.
 func expenseListFilterFromQuery(c fiber.Ctx) (ExpenseListFilter, error) {
 	filter := ExpenseListFilter{
-		HidePayroll: payrollRowsHidden(c.Context()) && listingIsNarrowed(c),
+		HidePayroll: payrollRowsHidden(c.Context()),
 	}
 	if value := strings.TrimSpace(c.Query("q")); value != "" {
 		term, err := expenseSearchTerm(value)
@@ -718,7 +718,7 @@ func expenseFilters(c fiber.Ctx) (string, []any, string, error) {
 		args = append(args, value)
 		conditions = append(conditions, fmt.Sprintf(condition, len(args)))
 	}
-	if payrollRowsHidden(c.Context()) && listingIsNarrowed(c) {
+	if payrollRowsHidden(c.Context()) {
 		conditions = append(conditions, payrollExcludedCondition)
 	}
 	if value := strings.TrimSpace(c.Query("q")); value != "" {
@@ -1424,7 +1424,7 @@ func (h Handler) voidExpense(c fiber.Ctx) error {
 // expenseExportQuery reads the export filters from the same query parameters
 // the expense list accepts, with the same validation and error responses.
 func expenseExportQuery(c fiber.Ctx, scope SiteScopeFilter) (ExpenseExportQuery, error) {
-	query := ExpenseExportQuery{Scope: scope, HidePayroll: payrollRowsHidden(c.Context()) && listingIsNarrowed(c)}
+	query := ExpenseExportQuery{Scope: scope, HidePayroll: payrollRowsHidden(c.Context())}
 	if value := strings.TrimSpace(c.Query("q")); value != "" {
 		if len(value) > 200 {
 			return ExpenseExportQuery{}, apierr.New(fiber.StatusBadRequest, apierr.InvalidQuery, "q must be at most 200 characters")

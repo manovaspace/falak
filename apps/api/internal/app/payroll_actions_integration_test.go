@@ -94,8 +94,8 @@ func TestPayrollRowsStayMaskedUnderPlainFilters(t *testing.T) {
 			t.Errorf("GET %s as accountant = %d: %s", read.path, status, raw)
 			continue
 		}
-		if !strings.Contains(raw, read.id) {
-			t.Errorf("GET %s drops the masked payroll row %s: %s", read.path, read.id, raw)
+		if strings.Contains(raw, read.id) {
+			t.Errorf("GET %s leaked payroll row %s: %s", read.path, read.id, raw)
 		}
 		f.assertHidden(t, "GET "+read.path, raw)
 	}

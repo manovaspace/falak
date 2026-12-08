@@ -169,7 +169,7 @@ func TestPayrollAndSensitiveFieldsMaskedAcrossReadsAndCSV(t *testing.T) {
 		t.Fatalf("accountant saw unmasked payroll draft extras: %+v", maskedDraft.Extras)
 	}
 
-	// 4. CSV export masks payroll expense amounts, titles, notes, and uploaders.
+	// 4. CSV export hides payroll expense rows from readers without people.payroll.read.
 	csvRes := reqAs("history-accountant", http.MethodGet, "/api/v1/expenses/export.csv", "", "")
 	if csvRes.StatusCode != http.StatusOK {
 		t.Fatalf("accountant GET /expenses/export.csv = %d", csvRes.StatusCode)
@@ -179,18 +179,10 @@ func TestPayrollAndSensitiveFieldsMaskedAcrossReadsAndCSV(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var foundPayrollCSV bool
 	for _, rec := range records {
 		if len(rec) > 0 && rec[0] == payrollExpenseID.String() {
-			foundPayrollCSV = true
-			joined := strings.Join(rec, "|")
-			if strings.Contains(joined, "35000000") || strings.Contains(joined, "Ali Rezaei") {
-				t.Fatalf("CSV export leaked payroll row to accountant: %v", rec)
-			}
+			t.Fatalf("CSV export leaked payroll row %s to accountant: %v", payrollExpenseID, rec)
 		}
-	}
-	if !foundPayrollCSV {
-		t.Fatal("payroll expense row missing from CSV export")
 	}
 
 	// 5. Admin (has people.payroll.read + parties.sensitive.read) sees unmasked values everywhere.
@@ -280,19 +272,41 @@ func TestExtrasOnlyPayrollRowsExcludedFromNarrowedFilters(t *testing.T) {
 		}
 	}
 
-	// 3. Unfiltered payment list keeps the payment but masks it (PayrollSourced / masked amount).
+	// 3. Unfiltered payment list also drops the payroll payment for a reader without people.payroll.read.
 	unfilteredPay := decodeJSONBody[pagination.Result[FinancePayment]](t, h.doReq(t, h.tokenViewer, http.MethodGet, "/api/v1/payments", ""), http.StatusOK)
-	var foundPay bool
 	for _, item := range unfilteredPay.Items {
 		if item.ID == pay.ID {
-			foundPay = true
-			if item.AmountMinorUnits != revisions.RedactedPlaceholder {
-				t.Fatalf("unfiltered GET /api/v1/payments did not mask extras-only payroll payment: %+v", item)
-			}
+			t.Fatalf("unfiltered GET /api/v1/payments leaked payroll payment %s", pay.ID)
 		}
 	}
-	if !foundPay {
-		t.Fatalf("unfiltered GET /api/v1/payments dropped payment %s", pay.ID)
+
+	// 3b. Unfiltered entries and expenses lists also drop payroll rows without people.payroll.read, while keeping control rows.
+	unfilteredEntries := decodeJSONBody[pagination.Result[Entry]](t, h.doReq(t, h.tokenViewer, http.MethodGet, "/api/v1/entries", ""), http.StatusOK)
+	var sawEntryControl bool
+	for _, item := range unfilteredEntries.Items {
+		if hiddenIDs[item.ID] {
+			t.Fatalf("unfiltered GET /api/v1/entries leaked payroll row %s", item.ID)
+		}
+		if item.ID == controlID.String() {
+			sawEntryControl = true
+		}
+	}
+	if !sawEntryControl {
+		t.Fatalf("unfiltered GET /api/v1/entries dropped regular control row %s", controlID)
+	}
+
+	unfilteredExpenses := decodeJSONBody[pagination.Result[Expense]](t, h.doReq(t, h.tokenViewer, http.MethodGet, "/api/v1/expenses", ""), http.StatusOK)
+	var sawExpenseControl bool
+	for _, item := range unfilteredExpenses.Items {
+		if hiddenIDs[item.ID] {
+			t.Fatalf("unfiltered GET /api/v1/expenses leaked payroll row %s", item.ID)
+		}
+		if item.ID == controlID.String() {
+			sawExpenseControl = true
+		}
+	}
+	if !sawExpenseControl {
+		t.Fatalf("unfiltered GET /api/v1/expenses dropped regular control row %s", controlID)
 	}
 
 	// 4. Spread excludes extras-only payroll entries.

@@ -537,7 +537,7 @@ func (h Handler) voidFinancePayment(c fiber.Ctx) error {
 
 func (h Handler) listFinancePayments(c fiber.Ctx) error {
 	filter := FinancePaymentListFilter{}
-	filter.ExcludePayroll = payrollRowsHidden(c.Context()) && listingIsNarrowed(c)
+	filter.ExcludePayroll = payrollRowsHidden(c.Context())
 	if rawDir := strings.TrimSpace(c.Query("direction")); rawDir != "" {
 		if rawDir != EntryTypeIn && rawDir != EntryTypeOut {
 			return apierr.New(fiber.StatusBadRequest, apierr.PaymentInvalidDirection, ErrPaymentDirectionInvalid.Error())
