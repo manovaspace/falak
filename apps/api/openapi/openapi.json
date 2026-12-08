@@ -6254,6 +6254,8 @@
               "account_unavailable",
               "admin_assignment_forbidden",
               "admin_role_forbidden",
+              "advance_category_missing",
+              "advance_settlement_exceeds_open",
               "amount_limit_exceeded",
               "asset_class_not_found",
               "asset_code_taken",
@@ -6311,6 +6313,7 @@
               "discrepancy_resolution_refused",
               "display_name_required",
               "duplicate_code",
+              "engagement_rate_date_taken",
               "entry_allocation_invalid",
               "entry_owner_party_required",
               "entry_transfer_invalid",
@@ -6573,6 +6576,10 @@
               "valuation_rate_invalid",
               "valuation_unit_not_found",
               "version_conflict",
+              "work_log_day_taken",
+              "work_log_no_rate",
+              "work_log_outside_engagement",
+              "work_log_wrong_engagement_type",
               "workspace_full"
             ],
             "type": "string"
@@ -29672,7 +29679,7 @@
           },
           "400": {
             "$ref": "#/components/responses/ApiError",
-            "description": "Codes: invalid_amount (not a positive whole Toman), invalid_people_record (the party is not a staff member), invalid_body, invalid_id, invalid_date, account_unavailable"
+            "description": "Codes: fractional_toman (not a whole Toman), invalid_amount (not positive or out of range), invalid_people_record (the party is not a staff member), invalid_body, invalid_id, invalid_date, account_unavailable"
           },
           "403": {
             "$ref": "#/components/responses/ApiError",
@@ -29684,7 +29691,7 @@
           },
           "409": {
             "$ref": "#/components/responses/ApiError",
-            "description": "No active staff advance category with nature financing (conflict), or a period that is closed (period_closed)"
+            "description": "No active staff advance category with nature financing (advance_category_missing), or a period that is closed (period_closed)"
           },
           "default": {
             "$ref": "#/components/responses/ApiError"
@@ -29840,7 +29847,7 @@
           },
           "400": {
             "$ref": "#/components/responses/ApiError",
-            "description": "Invalid body, or the engagement is not hourly or daily (invalid_body), or the rate is not a whole Toman (fractional_toman)"
+            "description": "Invalid body, or the engagement is not hourly or daily (work_log_wrong_engagement_type), or the rate is not a whole Toman (fractional_toman)"
           },
           "403": {
             "$ref": "#/components/responses/ApiError",
@@ -29848,7 +29855,7 @@
           },
           "409": {
             "$ref": "#/components/responses/ApiError",
-            "description": "The engagement already has a rate from that date (conflict)"
+            "description": "The engagement already has a rate from that date (engagement_rate_date_taken)"
           },
           "default": {
             "$ref": "#/components/responses/ApiError"
@@ -30133,7 +30140,7 @@
           },
           "400": {
             "$ref": "#/components/responses/ApiError",
-            "description": "Codes: invalid_amount (negative, not whole Toman, or not below the net pay), invalid_body"
+            "description": "Codes: fractional_toman (not a whole Toman), invalid_amount (negative, out of range, or not below the net pay), invalid_body"
           },
           "403": {
             "$ref": "#/components/responses/ApiError",
@@ -30145,7 +30152,7 @@
           },
           "409": {
             "$ref": "#/components/responses/ApiError",
-            "description": "The payslip is not a draft (payslip_not_draft), the amount is more than the party owes (conflict), or the version changed (version_conflict, current_version)"
+            "description": "The payslip is not a draft (payslip_not_draft), the amount is more than the party owes (advance_settlement_exceeds_open), or the version changed (version_conflict, current_version)"
           },
           "default": {
             "$ref": "#/components/responses/ApiError"
@@ -30677,8 +30684,7 @@
           },
           "400": {
             "$ref": "#/components/responses/ApiError",
-            "description": "Invalid body",
-            "or the database refused the log for its engagement (invalid_body)": null
+            "description": "Invalid body, or the database refused the log for its engagement (work_log_no_rate, work_log_outside_engagement, work_log_wrong_engagement_type, invalid_body)"
           },
           "403": {
             "$ref": "#/components/responses/ApiError",
@@ -30686,7 +30692,7 @@
           },
           "409": {
             "$ref": "#/components/responses/ApiError",
-            "description": "The engagement already has a log on that day (conflict)"
+            "description": "The engagement already has a log on that day (work_log_day_taken)"
           },
           "503": {
             "$ref": "#/components/responses/ApiError",

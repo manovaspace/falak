@@ -2931,9 +2931,9 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/WorkLog" }
-        "400": { $ref: "#/components/responses/ApiError", description: Invalid body, or the database refused the log for its engagement (invalid_body) }
+        "400": { $ref: "#/components/responses/ApiError", description: "Invalid body, or the database refused the log for its engagement (work_log_no_rate, work_log_outside_engagement, work_log_wrong_engagement_type, invalid_body)" }
         "403": { $ref: "#/components/responses/ApiError", description: The caller lacks people.work_logs.record at the log's site }
-        "409": { $ref: "#/components/responses/ApiError", description: The engagement already has a log on that day (conflict) }
+        "409": { $ref: "#/components/responses/ApiError", description: The engagement already has a log on that day (work_log_day_taken) }
         "503": { $ref: "#/components/responses/ApiError", description: Work logs are unavailable (service_unavailable) }
   /api/v1/people/work-logs/{id}/void:
     parameters:
@@ -3031,9 +3031,9 @@ paths:
                   engagement_id: { type: string, format: uuid }
                   effective_from: { type: string, format: date }
                   rate_minor_units: { type: string }
-        "400": { $ref: "#/components/responses/ApiError", description: "Invalid body, or the engagement is not hourly or daily (invalid_body), or the rate is not a whole Toman (fractional_toman)" }
+        "400": { $ref: "#/components/responses/ApiError", description: "Invalid body, or the engagement is not hourly or daily (work_log_wrong_engagement_type), or the rate is not a whole Toman (fractional_toman)" }
         "403": { $ref: "#/components/responses/ApiError", description: The caller lacks people.manage or people.payroll.read }
-        "409": { $ref: "#/components/responses/ApiError", description: The engagement already has a rate from that date (conflict) }
+        "409": { $ref: "#/components/responses/ApiError", description: The engagement already has a rate from that date (engagement_rate_date_taken) }
   /api/v1/people/payslips:
     get:
       operationId: listPeoplePayslips
@@ -3289,10 +3289,10 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/PeopleAdvance" }
-        "400": { $ref: "#/components/responses/ApiError", description: "Codes: invalid_amount (not a positive whole Toman), invalid_people_record (the party is not a staff member), invalid_body, invalid_id, invalid_date, account_unavailable" }
+        "400": { $ref: "#/components/responses/ApiError", description: "Codes: fractional_toman (not a whole Toman), invalid_amount (not positive or out of range), invalid_people_record (the party is not a staff member), invalid_body, invalid_id, invalid_date, account_unavailable" }
         "403": { $ref: "#/components/responses/ApiError", description: "The caller lacks people.manage, people.payroll.read, finance.entries.write, or finance.payments.record on the account's site" }
         "404": { $ref: "#/components/responses/ApiError", description: The money account was not found }
-        "409": { $ref: "#/components/responses/ApiError", description: "No active staff advance category with nature financing (conflict), or a period that is closed (period_closed)" }
+        "409": { $ref: "#/components/responses/ApiError", description: "No active staff advance category with nature financing (advance_category_missing), or a period that is closed (period_closed)" }
   /api/v1/people/payslips/{id}/advance-settlement:
     parameters:
       - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
@@ -3321,10 +3321,10 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/PayslipAdvanceSettlement" }
-        "400": { $ref: "#/components/responses/ApiError", description: "Codes: invalid_amount (negative, not whole Toman, or not below the net pay), invalid_body" }
+        "400": { $ref: "#/components/responses/ApiError", description: "Codes: fractional_toman (not a whole Toman), invalid_amount (negative, out of range, or not below the net pay), invalid_body" }
         "403": { $ref: "#/components/responses/ApiError", description: "The caller lacks people.manage, people.payroll.read or finance.entries.write" }
         "404": { $ref: "#/components/responses/ApiError", description: Payslip not found (payslip_not_found) }
-        "409": { $ref: "#/components/responses/ApiError", description: "The payslip is not a draft (payslip_not_draft), the amount is more than the party owes (conflict), or the version changed (version_conflict, current_version)" }
+        "409": { $ref: "#/components/responses/ApiError", description: "The payslip is not a draft (payslip_not_draft), the amount is more than the party owes (advance_settlement_exceeds_open), or the version changed (version_conflict, current_version)" }
   /api/v1/branding:
     get:
       operationId: getBranding
@@ -7208,7 +7208,7 @@ components:
           enum: [
             access_not_assigned, access_request_not_found, access_request_resolved, account_fields_required, account_invalid_account_ref, account_invalid_holder_subject,
             account_not_found, account_rename_forbidden, account_unavailable, admin_assignment_forbidden, admin_role_forbidden,
-            amount_limit_exceeded, asset_class_not_found, asset_code_taken, asset_count_already_open, asset_count_line_invalid,
+            advance_category_missing, advance_settlement_exceeds_open, amount_limit_exceeded, asset_class_not_found, asset_code_taken, asset_count_already_open, asset_count_line_invalid,
             asset_count_not_found, asset_count_not_open, asset_custodian_not_found, asset_disposal_kind_required,
             asset_invalid_status, asset_invalid_transition, asset_invalid_unit, asset_not_found, asset_required,
             asset_site_not_found, asset_too_large, asset_version_conflict, assignment_not_found, attachment_checksum_mismatch,
@@ -7221,7 +7221,7 @@ components:
             color_low_contrast, conflict, current_password_invalid, date_range_required, discrepancy_already_closed,
             discrepancy_invalid_kind, discrepancy_invalid_resolution_kind, discrepancy_not_found,
             discrepancy_resolution_kind_required, discrepancy_resolution_note_required, discrepancy_resolution_refused,
-            display_name_required, duplicate_code, entry_allocation_invalid, entry_owner_party_required, entry_transfer_invalid,
+            display_name_required, duplicate_code, engagement_rate_date_taken, entry_allocation_invalid, entry_owner_party_required, entry_transfer_invalid,
             entry_type_immutable, entry_type_not_allowed, entry_use_transfers, expense_category_exists,
             expense_category_id_required, expense_category_invalid_field_toggles, expense_category_invalid_nature,
             expense_category_invalid_parent, expense_category_invalid_standard_code, expense_category_max_depth,
@@ -7275,7 +7275,8 @@ components:
             subscription_suspended, summary_range_too_large, system_role, tenant_not_found, tenant_provision_incomplete,
             too_many_scopes, too_many_subjects, unit_not_supported, unknown_optional_field, unknown_permission, unreadable_asset,
             unsupported_asset_type, unsupported_file_type, unsupported_media_type, upstream_unavailable, user_not_found,
-            user_state_conflict, valuation_rate_invalid, valuation_unit_not_found, version_conflict, workspace_full]
+            user_state_conflict, valuation_rate_invalid, valuation_unit_not_found, version_conflict, work_log_day_taken,
+            work_log_no_rate, work_log_outside_engagement, work_log_wrong_engagement_type, workspace_full]
         message: { type: string }
         requestId: { type: string, format: uuid }
         timestamp: { type: string, format: date-time }

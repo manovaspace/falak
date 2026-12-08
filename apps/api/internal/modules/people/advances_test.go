@@ -30,10 +30,13 @@ func TestParseAdvanceMinorRefusesZeroAndFractions(t *testing.T) {
 	if got, err := parseAdvanceMinor("20000000"); err != nil || got != 20000000 {
 		t.Fatalf("parseAdvanceMinor(20000000) = %d, %v", got, err)
 	}
-	for _, raw := range []string{"", "0", "-10", "15", "abc"} {
+	for _, raw := range []string{"", "0", "-10", "abc"} {
 		if _, err := parseAdvanceMinor(raw); !errors.Is(err, ErrAdvanceAmountInvalid) {
 			t.Fatalf("parseAdvanceMinor(%q) error = %v, want ErrAdvanceAmountInvalid", raw, err)
 		}
+	}
+	if _, err := parseAdvanceMinor("15"); !errors.Is(err, ErrAdvanceFractionalToman) {
+		t.Fatalf("parseAdvanceMinor(15) error = %v, want ErrAdvanceFractionalToman", err)
 	}
 }
 
@@ -44,10 +47,13 @@ func TestParseSettlementMinorAllowsZeroToRemove(t *testing.T) {
 	if got, err := parseSettlementMinor("1000"); err != nil || got != 1000 {
 		t.Fatalf("parseSettlementMinor(1000) = %d, %v", got, err)
 	}
-	for _, raw := range []string{"-10", "15", "x"} {
+	for _, raw := range []string{"-10", "x"} {
 		if _, err := parseSettlementMinor(raw); !errors.Is(err, ErrAdvanceSettlementInvalid) {
 			t.Fatalf("parseSettlementMinor(%q) error = %v, want ErrAdvanceSettlementInvalid", raw, err)
 		}
+	}
+	if _, err := parseSettlementMinor("15"); !errors.Is(err, ErrAdvanceFractionalToman) {
+		t.Fatalf("parseSettlementMinor(15) error = %v, want ErrAdvanceFractionalToman", err)
 	}
 }
 
@@ -59,9 +65,10 @@ func TestAdvanceErrorsMapToTheirStatuses(t *testing.T) {
 	}{
 		{ErrAdvanceAmountInvalid, 400, apierr.InvalidAmount},
 		{ErrAdvanceSettlementInvalid, 400, apierr.InvalidAmount},
+		{ErrAdvanceFractionalToman, 400, apierr.FractionalToman},
 		{ErrAdvanceNotStaff, 400, apierr.InvalidPeopleRecord},
-		{ErrAdvanceCategoryMissing, 409, apierr.Conflict},
-		{ErrAdvanceSettlementExceedsOpen, 409, apierr.Conflict},
+		{ErrAdvanceCategoryMissing, 409, apierr.AdvanceCategoryMissing},
+		{ErrAdvanceSettlementExceedsOpen, 409, apierr.AdvanceSettlementExceedsOpen},
 	}
 	for _, c := range cases {
 		failure, ok := payslipError(nil, c.err).(*apierr.Failure)

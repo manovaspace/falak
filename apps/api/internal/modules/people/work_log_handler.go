@@ -95,7 +95,13 @@ func (h Handler) recordWorkLog(c fiber.Ctx) error {
 	saved, err := h.WorkLogs.RecordWorkLog(c.Context(), in, identity.Subject(c))
 	switch {
 	case errors.Is(err, ErrWorkLogDayTaken):
-		return apierr.New(fiber.StatusConflict, apierr.Conflict, "this engagement already has a work log on that day")
+		return apierr.New(fiber.StatusConflict, apierr.WorkLogDayTaken, "this engagement already has a work log on that day")
+	case errors.Is(err, ErrWorkLogNoRate):
+		return apierr.New(fiber.StatusBadRequest, apierr.WorkLogNoRate, strings.TrimPrefix(err.Error(), ErrWorkLogNoRate.Error()+": "))
+	case errors.Is(err, ErrWorkLogOutsideEngagement):
+		return apierr.New(fiber.StatusBadRequest, apierr.WorkLogOutsideEngagement, strings.TrimPrefix(err.Error(), ErrWorkLogOutsideEngagement.Error()+": "))
+	case errors.Is(err, ErrWorkLogWrongEngagementType):
+		return apierr.New(fiber.StatusBadRequest, apierr.WorkLogWrongEngagementType, strings.TrimPrefix(err.Error(), ErrWorkLogWrongEngagementType.Error()+": "))
 	case errors.Is(err, ErrWorkLogRefused):
 		return apierr.New(fiber.StatusBadRequest, apierr.InvalidBody, strings.TrimPrefix(err.Error(), ErrWorkLogRefused.Error()+": "))
 	case err != nil:
@@ -238,7 +244,9 @@ func (h Handler) recordEngagementRate(c fiber.Ctx) error {
 	err = h.WorkLogs.RecordEngagementRate(c.Context(), in, identity.Subject(c))
 	switch {
 	case errors.Is(err, ErrEngagementRateDateTaken):
-		return apierr.New(fiber.StatusConflict, apierr.Conflict, "this engagement already has a rate from that date")
+		return apierr.New(fiber.StatusConflict, apierr.EngagementRateDateTaken, "this engagement already has a rate from that date")
+	case errors.Is(err, ErrWorkLogWrongEngagementType):
+		return apierr.New(fiber.StatusBadRequest, apierr.WorkLogWrongEngagementType, strings.TrimPrefix(err.Error(), ErrWorkLogWrongEngagementType.Error()+": "))
 	case errors.Is(err, ErrWorkLogRefused):
 		return apierr.New(fiber.StatusBadRequest, apierr.InvalidBody, strings.TrimPrefix(err.Error(), ErrWorkLogRefused.Error()+": "))
 	case err != nil:

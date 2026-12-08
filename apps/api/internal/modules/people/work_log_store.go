@@ -22,6 +22,10 @@ var (
 	// its engagement (type, dates, rate in effect, or party and site). The error text
 	// after the prefix is the database's reason.
 	ErrWorkLogRefused = errors.New("work log refused")
+	// ErrWorkLogNoRate means no engagement rate is in effect on the work log date.
+	ErrWorkLogNoRate = errors.New("work log has no rate in effect")
+	// ErrWorkLogWrongEngagementType means the engagement is neither hourly nor daily.
+	ErrWorkLogWrongEngagementType = errors.New("engagement is not hourly or daily")
 	// ErrWorkLogDayTaken means the engagement already has a log on that day.
 	ErrWorkLogDayTaken = errors.New("engagement already has a work log on that day")
 	// ErrEngagementRateDateTaken means the engagement already has a rate from that date.
@@ -331,6 +335,14 @@ func workLogWriteError(err error, taken error) error {
 		return taken
 	case "P0001":
 		// The trigger's message is this package's own text and names the rule refused.
+		switch {
+		case strings.Contains(pgErr.Message, "no rate is in effect"):
+			return fmt.Errorf("%w: %s", ErrWorkLogNoRate, pgErr.Message)
+		case strings.Contains(pgErr.Message, "is outside engagement"):
+			return fmt.Errorf("%w: %s", ErrWorkLogOutsideEngagement, pgErr.Message)
+		case strings.Contains(pgErr.Message, "is not hourly or daily"):
+			return fmt.Errorf("%w: %s", ErrWorkLogWrongEngagementType, pgErr.Message)
+		}
 		return fmt.Errorf("%w: %s", ErrWorkLogRefused, pgErr.Message)
 	case "23503":
 		// The constraint and table names stay in the database; the client gets a fixed text.
