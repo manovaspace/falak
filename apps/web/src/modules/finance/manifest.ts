@@ -18,6 +18,7 @@ const finance: ModuleManifest = {
         "finance.accounts.read",
         "finance.categories.manage",
         "parties.read",
+        "reports.read",
       ],
       icon: "home",
       pinned: 1,
@@ -89,6 +90,13 @@ const finance: ModuleManifest = {
       permission: "sales.tips.payout",
       extraPermissions: ["sales.day_close.read"],
       icon: "wallet",
+    },
+    {
+      key: "reports",
+      path: "/finance/reports",
+      labelKey: "financeReports",
+      permission: "reports.read",
+      icon: "chart",
     },
   ],
 };

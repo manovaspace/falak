@@ -290,6 +290,7 @@ describe("access manifest navigation", () => {
             "categories",
             "payments",
             "currentAccounts",
+            "reports",
           ],
         ],
         ["people", ["overview", "staff", "payroll", "kpi"]],

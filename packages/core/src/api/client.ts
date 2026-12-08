@@ -10,6 +10,7 @@ import type {
   AttachmentUpdateInput,
   Branding,
   CapabilityManifest,
+  CashReport,
   Category,
   CategoryInput,
   ChangePasswordData,
@@ -61,9 +62,12 @@ import type {
   FinancePaymentPage,
   FiscalPeriodCloseResult,
   FiscalPeriodReopenResult,
+  GetCashReportData,
   GetCurrentAccountData,
   GetDiscrepanciesSummaryData,
   GetMovementSummaryData,
+  GetProfitAndLossReportData,
+  GetTotalsReportData,
   GoogleAuthorization,
   GoogleLinked,
   IamAssignment,
@@ -136,6 +140,7 @@ import type {
   PaymentMethodAccount,
   PeopleDocument,
   PlanStatus,
+  ProfitAndLossReport,
   Provider,
   ProviderCreate,
   ProviderDetail,
@@ -163,6 +168,7 @@ import type {
   TipBalances,
   TipPayout,
   TipPayoutInput,
+  TotalsReport,
   TransferCreate,
   UpdateDayCloseInput,
   UpdatePartyInput,
@@ -217,9 +223,13 @@ import {
   downloadExpenseDraftFile,
   downloadExpenseFile,
   enableModule,
+  exportCashReportCsv,
+  exportProfitAndLossReportCsv,
+  exportTotalsReportCsv,
   getAccount,
   getAuthOptions,
   getBranding,
+  getCashReport,
   getCategory,
   getCheque,
   getCurrentAccount,
@@ -242,9 +252,11 @@ import {
   getParty,
   getPeopleDocument,
   getPlan,
+  getProfitAndLossReport,
   getProvider,
   getSignInMethods,
   getTipBalances,
+  getTotalsReport,
   linkPartyMember,
   listAccounts,
   listCategories,
@@ -909,6 +921,62 @@ export class OpsApiClient {
   /** List supported valuation reference units. */
   listReferenceUnits(): Promise<{ items: ReferenceUnit[] }> {
     return this.read(listReferenceUnits({ client: this.sdkClient }));
+  }
+
+  /** Profit and loss report by closed nature and tenant categories. */
+  getProfitAndLossReport(
+    query?: GetProfitAndLossReportData["query"],
+  ): Promise<ProfitAndLossReport> {
+    return this.read(getProfitAndLossReport({ client: this.sdkClient, query }));
+  }
+
+  /** Export the profit and loss report as CSV. */
+  exportProfitAndLossReportCsv(
+    query?: Omit<NonNullable<GetProfitAndLossReportData["query"]>, "format">,
+  ): Promise<Blob> {
+    return this.read(
+      exportProfitAndLossReportCsv({
+        client: this.sdkClient,
+        query,
+        parseAs: "blob",
+      }),
+    ) as unknown as Promise<Blob>;
+  }
+
+  /** Cash balances report per money account. */
+  getCashReport(query?: GetCashReportData["query"]): Promise<CashReport> {
+    return this.read(getCashReport({ client: this.sdkClient, query }));
+  }
+
+  /** Export the cash balances report as CSV. */
+  exportCashReportCsv(
+    query?: Omit<NonNullable<GetCashReportData["query"]>, "format">,
+  ): Promise<Blob> {
+    return this.read(
+      exportCashReportCsv({
+        client: this.sdkClient,
+        query,
+        parseAs: "blob",
+      }),
+    ) as unknown as Promise<Blob>;
+  }
+
+  /** Grouped totals report. */
+  getTotalsReport(query?: GetTotalsReportData["query"]): Promise<TotalsReport> {
+    return this.read(getTotalsReport({ client: this.sdkClient, query }));
+  }
+
+  /** Export the grouped totals report as CSV. */
+  exportTotalsReportCsv(
+    query?: Omit<NonNullable<GetTotalsReportData["query"]>, "format">,
+  ): Promise<Blob> {
+    return this.read(
+      exportTotalsReportCsv({
+        client: this.sdkClient,
+        query,
+        parseAs: "blob",
+      }),
+    ) as unknown as Promise<Blob>;
   }
 
   /**
