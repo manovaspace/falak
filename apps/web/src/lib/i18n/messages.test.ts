@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { describe, it } from "node:test";
+import { accessReview } from "./copy/access-review";
 import { cheques } from "./copy/cheques";
 import { financeReports } from "./copy/finance-reports";
 import { sales } from "./copy/sales";
@@ -173,6 +174,7 @@ const ADDED_AFTER_SPLIT = [
   "discrepancyHistoryDismissed",
   "discrepancyHistoryAutoClosed",
   "discrepancySiteUnknown",
+  ...Object.keys(accessReview.fa),
 ];
 
 type Area = { fa: Record<string, string>; en: Record<string, string> };

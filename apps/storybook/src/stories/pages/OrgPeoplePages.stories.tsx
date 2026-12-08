@@ -1,4 +1,5 @@
 import OpsLayout from "@falak/web/app/(ops)/layout";
+import OrgAccessReviewRoute from "@falak/web/app/(ops)/org/access-review/page";
 import BrandRoute from "@falak/web/app/(ops)/org/brand/page";
 import OrgMembersRoute from "@falak/web/app/(ops)/org/members/page";
 import OrgPartiesRoute from "@falak/web/app/(ops)/org/parties/page";
@@ -322,4 +323,30 @@ export const PartyDetail: StoryObj = {
     },
   },
   render: renderParties,
+};
+
+const renderAccessReview = () => (
+  <OpsLayout>
+    <OrgAccessReviewRoute />
+  </OpsLayout>
+);
+
+export const AccessReviewPermission: StoryObj = {
+  parameters: {
+    falakRouter: {
+      pathname: "/org/access-review",
+      search: "?mode=permission&permission=finance.entries.void",
+    },
+  },
+  render: renderAccessReview,
+};
+
+export const AccessReviewMember: StoryObj = {
+  parameters: {
+    falakRouter: {
+      pathname: "/org/access-review",
+      search: "?mode=member&subject=sub-cashier-1",
+    },
+  },
+  render: renderAccessReview,
 };

@@ -1,3 +1,4 @@
+import { accessReview } from "./copy/access-review";
 import { auth } from "./copy/auth";
 import { cheques } from "./copy/cheques";
 import { common } from "./copy/common";
@@ -40,6 +41,7 @@ export const copyAreas = {
   financeReports,
   org,
   orgMembers,
+  accessReview,
   people,
   sales,
   cheques,
@@ -65,6 +67,7 @@ export const messages = {
     ...financeReports.fa,
     ...org.fa,
     ...orgMembers.fa,
+    ...accessReview.fa,
     ...people.fa,
     ...sales.fa,
     ...cheques.fa,
@@ -88,6 +91,7 @@ export const messages = {
     ...financeReports.en,
     ...org.en,
     ...orgMembers.en,
+    ...accessReview.en,
     ...people.en,
     ...sales.en,
     ...cheques.en,

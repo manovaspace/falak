@@ -2,6 +2,7 @@
 
 import type { Member } from "@falak/core/api/generated";
 import { Row, RowList } from "@manovaspace/ui";
+import Link from "next/link";
 import Icon, { type IconName } from "../../../components/Icon";
 import ResponsiveSheet from "../../../components/Sheet";
 import { useI18n } from "../../../lib/i18n";
@@ -11,6 +12,7 @@ import {
   memberDisplayName,
   memberTierLabelKey,
 } from "../../../lib/members";
+import { useCan } from "../../../shared/capabilities";
 import { memberTierText } from "./MemberListItems";
 
 const rowLeading = "grid size-10 shrink-0 place-items-center rounded-xl";
@@ -54,6 +56,7 @@ export function MemberActionsSheet({
   onClose: () => void;
 }) {
   const { locale, t } = useI18n();
+  const can = useCan();
   const label = memberDisplayName(member, locale);
   return (
     <ResponsiveSheet
@@ -132,6 +135,22 @@ export function MemberActionsSheet({
               {t("memberActionRoles")}
             </span>
           </Row>
+          {can("iam.review.read") && (
+            <Row
+              asChild
+              chevron
+              leading={<ActionIcon name="eye" className={neutralIcon} />}
+            >
+              <Link
+                href={`/org/access-review?mode=member&subject=${encodeURIComponent(member.subject)}`}
+                onClick={onClose}
+              >
+                <span className="text-sm font-semibold">
+                  {t("accessReviewInspectMember")}
+                </span>
+              </Link>
+            </Row>
+          )}
         </RowList>
       </div>
     </ResponsiveSheet>

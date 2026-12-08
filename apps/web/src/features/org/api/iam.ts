@@ -160,3 +160,27 @@ export function useIamAudit({
     enabled,
   });
 }
+
+export function useIamPermissionReview(
+  permission: string,
+  query?: { scope_type?: "org" | "site" | "location"; scope_id?: string },
+  enabled = true,
+) {
+  return useQuery({
+    queryKey: iamKeys.reviewPermission(
+      permission,
+      query?.scope_type,
+      query?.scope_id,
+    ),
+    queryFn: () => opsApi.reviewIamPermission(permission, query),
+    enabled: enabled && Boolean(permission),
+  });
+}
+
+export function useIamMemberReview(subject: string, enabled = true) {
+  return useQuery({
+    queryKey: iamKeys.reviewMember(subject),
+    queryFn: () => opsApi.reviewIamMember(subject),
+    enabled: enabled && Boolean(subject),
+  });
+}

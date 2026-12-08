@@ -1,5 +1,7 @@
 import type { Movement } from "../domain/types";
 import type {
+  AccessReviewMemberResponse,
+  AccessReviewPermissionResponse,
   Account,
   AccountCreate,
   AccountDetail,
@@ -153,6 +155,8 @@ import type {
   ReferenceUnit,
   ReopenDayCloseInput,
   RestoreExpenseRevisionInput,
+  ReviewIamMemberData,
+  ReviewIamPermissionData,
   RevokeMemberInviteResponses,
   SalesChannel,
   SalesPaymentMethod,
@@ -319,6 +323,8 @@ import {
   resolveDiscrepancy,
   restoreEntryRevision,
   restoreExpenseRevision,
+  reviewIamMember,
+  reviewIamPermission,
   revokeMemberInvite,
   revokeSessions,
   setCategoryActive,
@@ -1194,6 +1200,64 @@ export class OpsApiClient {
   /** Every role in the caller's organization, system roles included. */
   listIamRoles(): Promise<IamRole[]> {
     return this.read(listIamRoles({ client: this.sdkClient }));
+  }
+
+  /** Access review by permission: active members holding it (direct or via implies). */
+  reviewIamPermission(
+    permission: string,
+    query?: Omit<NonNullable<ReviewIamPermissionData["query"]>, "format">,
+  ): Promise<AccessReviewPermissionResponse> {
+    return this.read(
+      reviewIamPermission({
+        client: this.sdkClient,
+        path: { permission },
+        query,
+      }),
+    );
+  }
+
+  /** Export permission access review as CSV. */
+  exportIamPermissionReviewCsv(
+    permission: string,
+    query?: Omit<NonNullable<ReviewIamPermissionData["query"]>, "format">,
+  ): Promise<Blob> {
+    return this.read(
+      reviewIamPermission({
+        client: this.sdkClient,
+        path: { permission },
+        query: { ...query, format: "csv" },
+        parseAs: "blob",
+      }),
+    ) as unknown as Promise<Blob>;
+  }
+
+  /** Access review by member: effective permissions, scope, and amount limits. */
+  reviewIamMember(
+    subject: string,
+    query?: Omit<NonNullable<ReviewIamMemberData["query"]>, "format">,
+  ): Promise<AccessReviewMemberResponse> {
+    return this.read(
+      reviewIamMember({
+        client: this.sdkClient,
+        path: { subject },
+        query,
+      }),
+    );
+  }
+
+  /** Export member access review as CSV. */
+  exportIamMemberReviewCsv(
+    subject: string,
+    query?: Omit<NonNullable<ReviewIamMemberData["query"]>, "format">,
+  ): Promise<Blob> {
+    return this.read(
+      reviewIamMember({
+        client: this.sdkClient,
+        path: { subject },
+        query: { ...query, format: "csv" },
+        parseAs: "blob",
+      }),
+    ) as unknown as Promise<Blob>;
   }
 
   /** Creates a custom role. The caller must already hold every permission in it (403 escalation). */
