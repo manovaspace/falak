@@ -2015,7 +2015,7 @@ export type SiteType = 'branch' | 'production' | 'warehouse' | 'office' | 'virtu
 
 export type StructureOrgSettings = {
     /**
-     * Business-day cut-off hour (HH:MM in Asia/Tehran, default 05:00)
+     * Business-day cut-off hour (HH:MM in Asia/Tehran, default 04:00)
      */
     business_day_cutoff: string;
 };

@@ -8808,7 +8808,7 @@ components:
       type: object
       required: [business_day_cutoff]
       properties:
-        business_day_cutoff: { type: string, description: "Business-day cut-off hour (HH:MM in Asia/Tehran, default 05:00)" }
+        business_day_cutoff: { type: string, description: "Business-day cut-off hour (HH:MM in Asia/Tehran, default 04:00)" }
     CreateSiteInput:
       type: object
       required: [name, type]
