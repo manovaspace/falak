@@ -74,7 +74,7 @@ export default function ResponsiveSheet({
   // for Radix to restore focus to, so remember the element that had focus.
   const restoreFocusRef = useRef<HTMLElement | null>(null);
   const headingRef = useRef<HTMLHeadingElement | null>(null);
-  const bodyRef = useRef<HTMLDivElement | null>(null);
+  const bodyRef = useRef<HTMLElement | null>(null);
   const focusKeyRef = useRef(focusKey);
 
   // A changed focusKey while open moves focus to the heading and resets the body
@@ -193,14 +193,15 @@ export default function ResponsiveSheet({
           </div>
           {pinned ? (
             <>
-              <div
+              <section
                 ref={bodyRef}
+                aria-label={title}
                 // biome-ignore lint/a11y/noNoninteractiveTabindex: the scroll region must be keyboard-focusable so keyboard users can scroll content with no focusable children (axe scrollable-region-focusable).
                 tabIndex={0}
                 className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-5"
               >
                 {children}
-              </div>
+              </section>
               {footer && (
                 <div
                   data-slot="sheet-footer"

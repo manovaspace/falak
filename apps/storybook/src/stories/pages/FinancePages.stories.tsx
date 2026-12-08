@@ -12,6 +12,7 @@ import { userEvent, within } from "storybook/test";
 type FinanceStoryOverride = {
   pendingPath?: string;
   disableFinanceModule?: boolean;
+  readOnlyAccounts?: boolean;
 };
 
 let baseFetch: typeof fetch | null = null;
@@ -37,14 +38,25 @@ function ensureFetchOverride() {
     }
     const res = await baseFetch!(input, init);
     if (
-      activeOverride.disableFinanceModule &&
+      (activeOverride.disableFinanceModule ||
+        activeOverride.readOnlyAccounts) &&
       url.pathname === "/api/v1/auth/session"
     ) {
-      const data = (await res.json()) as { modules?: string[] };
+      const data = (await res.json()) as {
+        modules?: string[];
+        permissions?: string[];
+      };
       return new Response(
         JSON.stringify({
           ...data,
-          modules: (data.modules ?? []).filter((m) => m !== "finance"),
+          ...(activeOverride.disableFinanceModule
+            ? {
+                modules: (data.modules ?? []).filter((m) => m !== "finance"),
+              }
+            : {}),
+          ...(activeOverride.readOnlyAccounts
+            ? { permissions: ["finance.accounts.read"] }
+            : {}),
         }),
         { status: res.status, headers: res.headers },
       );
@@ -224,6 +236,17 @@ export const AccountsBlocked: StoryObj = {
 };
 
 export const AccountDetail: StoryObj = {
+  parameters: {
+    falakRouter: {
+      pathname: "/finance/accounts",
+      search: "?open=66666666-6666-4666-8666-666666666601",
+    },
+  },
+  render: renderAccounts,
+};
+
+export const AccountDetailReadOnly: StoryObj = {
+  decorators: [withFinanceStoryOverride({ readOnlyAccounts: true })],
   parameters: {
     falakRouter: {
       pathname: "/finance/accounts",
