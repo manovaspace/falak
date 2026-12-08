@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"sort"
 	"strings"
 	"testing"
 
@@ -54,6 +55,16 @@ type fakePayslips struct {
 	// paid makes GetPayslip return a paid payslip; reversed is what a payment reversal returns.
 	paid     bool
 	reversed Payslip
+	// result, when set, is what an edit or a money action returns instead of its default.
+	result *Payslip
+}
+
+// answer returns result when a test set it, and fallback otherwise.
+func (f *fakePayslips) answer(fallback Payslip) Payslip {
+	if f.result != nil {
+		return *f.result
+	}
+	return fallback
 }
 
 func (f *fakePayslips) GeneratePayslips(_ context.Context, period, _ string) (GenerateResult, error) {
@@ -77,15 +88,18 @@ func (f *fakePayslips) GetPayslip(context.Context, uuid.UUID) (Payslip, error) {
 }
 
 func (f *fakePayslips) UpdatePayslipNote(context.Context, uuid.UUID, int64, *string, string) (Payslip, error) {
-	return Payslip{}, ErrPayslipNotDraft
+	if f.result == nil {
+		return Payslip{}, ErrPayslipNotDraft
+	}
+	return *f.result, nil
 }
 
 func (f *fakePayslips) ApprovePayslip(context.Context, uuid.UUID, int64, string) (Payslip, error) {
-	return Payslip{Status: PayslipApproved}, nil
+	return f.answer(Payslip{Status: PayslipApproved}), nil
 }
 
 func (f *fakePayslips) PayPayslip(context.Context, uuid.UUID, int64, uuid.UUID, string, string) (Payslip, error) {
-	return Payslip{Status: PayslipPaid}, nil
+	return f.answer(Payslip{Status: PayslipPaid}), nil
 }
 
 // allowAllGate lets every finance permission pass, so the route tests see the
@@ -105,7 +119,7 @@ func (f *fakePayslips) VoidPayslipPayment(_ context.Context, _ uuid.UUID, _ int6
 
 func (f *fakePayslips) VoidPayslip(_ context.Context, _ uuid.UUID, _ int64, reason, _ string) (Payslip, error) {
 	f.lastVoid = reason
-	return Payslip{}, f.voidErr
+	return f.answer(Payslip{}), f.voidErr
 }
 
 func payslipApp(granted ...authorization.Permission) (*fiber.App, *fakePayslips) {
@@ -277,6 +291,84 @@ func (f *fakePayslips) AdvanceSettlementMinor(context.Context, uuid.UUID) (int64
 func (f *fakePayslips) RecordAdvance(context.Context, NewAdvance, string) (AdvanceResult, error) {
 	return AdvanceResult{}, nil
 }
+
+// Every payslip action answers a caller with people.manage alone with the payslip's
+// state, and a caller who also holds people.payroll.read with the full payslip.
+func TestPayslipActionsMaskAmountsWithoutPayrollRead(t *testing.T) {
+	const account = "7d1b2c3e-4f5a-4b6c-8d7e-9f0a1b2c3d4e"
+	routes := []struct {
+		name, method, path, body string
+	}{
+		{"edit", http.MethodPatch, "", `{"version":4,"note":"hi"}`},
+		{"approve", http.MethodPost, "/approve", `{"version":4}`},
+		{"void", http.MethodPost, "/void", `{"version":4,"reason":"entered twice"}`},
+		{"pay", http.MethodPost, "/pay", `{"version":4,"money_account_id":"` + account + `","method":"cash"}`},
+	}
+	for _, route := range routes {
+		t.Run(route.name+" with payroll read", func(t *testing.T) {
+			app, fake := payslipApp(identity.PermPeopleManage, identity.PermPeoplePayrollRead)
+			fake.result = ptr(reversedPayslip())
+			status, body := payslipRequest(t, app, route.method, "/api/v1/people/payslips/"+uuid.NewString()+route.path, route.body)
+			if status != http.StatusOK || !strings.Contains(body, `"net_minor_units":"163083340"`) || !strings.Contains(body, `"lines"`) {
+				t.Fatalf("%s with payroll read = %d %s", route.name, status, body)
+			}
+		})
+		t.Run(route.name+" without payroll read", func(t *testing.T) {
+			app, fake := payslipApp(identity.PermPeopleManage)
+			item := reversedPayslip()
+			fake.result = &item
+			status, body := payslipRequest(t, app, route.method, "/api/v1/people/payslips/"+uuid.NewString()+route.path, route.body)
+			if status != http.StatusOK {
+				t.Fatalf("%s without payroll read = %d %s", route.name, status, body)
+			}
+			var got map[string]any
+			if err := json.Unmarshal([]byte(body), &got); err != nil {
+				t.Fatal(err)
+			}
+			want := map[string]any{"id": item.ID.String(), "period": item.Period, "status": item.Status, "version": float64(item.Version)}
+			if len(got) != len(want) {
+				t.Fatalf("%s without payroll read carries keys %v, want exactly id, period, status, version: %s", route.name, keysOf(got), body)
+			}
+			for key, value := range want {
+				if got[key] != value {
+					t.Fatalf("%s without payroll read: %s = %v, want %v", route.name, key, got[key], value)
+				}
+			}
+		})
+	}
+}
+
+// A generation refused for fractions names each amount by source, id and field;
+// the stored value is shown only to a caller with people.payroll.read.
+func TestGenerateFractionalItemsHideValuesWithoutPayrollRead(t *testing.T) {
+	refused := &FractionalTomanError{Items: []FractionalItem{
+		{Source: "people_state", ID: "emp-1", Field: "baseWageToman", Value: "1000.5"},
+	}}
+	app, fake := payslipApp(identity.PermPeopleManage)
+	fake.generateErr = refused
+	status, body := payslipRequest(t, app, http.MethodPost, "/api/v1/people/payslips/generate", `{"period":"1405-08"}`)
+	if status != http.StatusUnprocessableEntity || strings.Contains(body, "1000.5") || !strings.Contains(body, `"field":"baseWageToman"`) {
+		t.Fatalf("generate without payroll read = %d %s", status, body)
+	}
+
+	app, fake = payslipApp(identity.PermPeopleManage, identity.PermPeoplePayrollRead)
+	fake.generateErr = refused
+	status, body = payslipRequest(t, app, http.MethodPost, "/api/v1/people/payslips/generate", `{"period":"1405-08"}`)
+	if status != http.StatusUnprocessableEntity || !strings.Contains(body, `"value":"1000.5"`) {
+		t.Fatalf("generate with payroll read = %d %s", status, body)
+	}
+}
+
+func keysOf(m map[string]any) []string {
+	keys := make([]string, 0, len(m))
+	for key := range m {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	return keys
+}
+
+func ptr[T any](v T) *T { return &v }
 
 // TestGenerateAnswers422ListingEveryFraction checks that a run refused for fractions names
 // each amount, so the caller can fix them all.

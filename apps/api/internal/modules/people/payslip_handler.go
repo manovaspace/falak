@@ -193,7 +193,7 @@ func (h Handler) updatePayslip(c fiber.Ctx) error {
 	if err != nil {
 		return payslipError(c, err)
 	}
-	return c.JSON(payslipDetailResponse(item))
+	return payslipMutationResponse(c, item)
 }
 
 type versionRequest struct {
@@ -222,7 +222,7 @@ func (h Handler) approvePayslip(c fiber.Ctx) error {
 	if err != nil {
 		return payslipError(c, err)
 	}
-	return c.JSON(payslipDetailResponse(item))
+	return payslipMutationResponse(c, item)
 }
 
 type voidRequest struct {
@@ -259,7 +259,7 @@ func (h Handler) voidPayslip(c fiber.Ctx) error {
 	if err != nil {
 		return payslipError(c, err)
 	}
-	return c.JSON(payslipDetailResponse(item))
+	return payslipMutationResponse(c, item)
 }
 
 type payRequest struct {
@@ -310,7 +310,7 @@ func (h Handler) payPayslip(c fiber.Ctx) error {
 	if err != nil {
 		return payslipError(c, err)
 	}
-	return c.JSON(payslipDetailResponse(item))
+	return payslipMutationResponse(c, item)
 }
 
 type voidPaymentRequest struct {
@@ -318,8 +318,8 @@ type voidPaymentRequest struct {
 	Reason  string `json:"reason"`
 }
 
-// payslipStateJSON is what a caller without people.payroll.read gets back from a
-// money action on a payslip: its identity and status, with no amounts and no person.
+// payslipStateJSON is what a caller without people.payroll.read gets back from an
+// action on a payslip: its identity and status, with no amounts and no person.
 type payslipStateJSON struct {
 	ID      string `json:"id"`
 	Period  string `json:"period"`
@@ -327,9 +327,18 @@ type payslipStateJSON struct {
 	Version int64  `json:"version"`
 }
 
+// payslipMutationResponse answers an edit or a money action on a payslip. A caller
+// with people.payroll.read gets the full payslip; any other caller gets its state only.
+func payslipMutationResponse(c fiber.Ctx, item Payslip) error {
+	if !identity.HasPermission(c, identity.PermPeoplePayrollRead) {
+		return c.JSON(payslipStateJSON{ID: item.ID.String(), Period: item.Period, Status: item.Status, Version: item.Version})
+	}
+	return c.JSON(payslipDetailResponse(item))
+}
+
 // voidPayslipPayment reverses a paid payslip's payment. The route needs people.manage;
 // the gate checks finance.payments.void on the payment's site, the rule a finance
-// payment void uses. A caller without people.payroll.read gets the payslip's state only.
+// payment void uses.
 func (h Handler) voidPayslipPayment(c fiber.Ctx) error {
 	if h.Payslips == nil {
 		return h.payslipsUnavailable(c)
@@ -366,10 +375,29 @@ func (h Handler) voidPayslipPayment(c fiber.Ctx) error {
 	if err != nil {
 		return payslipError(c, err)
 	}
-	if !identity.HasPermission(c, identity.PermPeoplePayrollRead) {
-		return c.JSON(payslipStateJSON{ID: item.ID.String(), Period: item.Period, Status: item.Status, Version: item.Version})
+	return payslipMutationResponse(c, item)
+}
+
+// fractionalItemJSON is one amount that is not a whole Toman. Value is the stored
+// amount; a caller without people.payroll.read gets the item without it.
+type fractionalItemJSON struct {
+	Source string `json:"source"`
+	ID     string `json:"id"`
+	Field  string `json:"field"`
+	Value  string `json:"value,omitempty"`
+}
+
+func fractionalItemsResponse(c fiber.Ctx, items []FractionalItem) []fractionalItemJSON {
+	canSeeAmounts := identity.HasPermission(c, identity.PermPeoplePayrollRead)
+	out := make([]fractionalItemJSON, 0, len(items))
+	for _, item := range items {
+		entry := fractionalItemJSON{Source: item.Source, ID: item.ID, Field: item.Field}
+		if canSeeAmounts {
+			entry.Value = item.Value
+		}
+		out = append(out, entry)
 	}
-	return c.JSON(payslipDetailResponse(item))
+	return out
 }
 
 // payslipTarget reads the :id path parameter.
@@ -398,7 +426,7 @@ func payslipError(c fiber.Ctx, err error) error {
 	var fractional *FractionalTomanError
 	switch {
 	case errors.As(err, &fractional):
-		return middleware.RespondError(c, fiber.StatusUnprocessableEntity, apierr.FractionalToman, "some amounts are not whole Toman; no payslip was made; correct each listed amount and generate again", fiber.Map{"items": fractional.Items})
+		return middleware.RespondError(c, fiber.StatusUnprocessableEntity, apierr.FractionalToman, "some amounts are not whole Toman; no payslip was made; correct each listed amount and generate again", fiber.Map{"items": fractionalItemsResponse(c, fractional.Items)})
 	case errors.Is(err, ErrPayslipNotFound):
 		return apierr.New(fiber.StatusNotFound, apierr.PayslipNotFound, "payslip not found")
 	case errors.Is(err, ErrPayslipNotDraft):
