@@ -1806,6 +1806,56 @@ async function handleApiRequest(
       ],
     });
   }
+  if (path === "/api/v1/people/work-logs") {
+    const period = url.searchParams.get("period") ?? "1405-09";
+    return jsonResponse({
+      period,
+      items: isEmpty
+        ? []
+        : [
+            {
+              id: "wl-story-1",
+              engagement_id: "eng-story-1",
+              party_id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaa01",
+              site_id: "site-main",
+              log_date: "2026-12-08",
+              minutes: 450,
+              note: "شیفت صبح",
+              recorded_by: "sub-manager",
+              created_at: "2026-12-08T08:00:00Z",
+            },
+          ],
+    });
+  }
+  if (path === "/api/v1/people/engagement-rates") {
+    return jsonResponse({
+      rate_in_effect: {
+        effective_from: "2026-11-01",
+        rate_minor_units: "3500000",
+      },
+      history: [
+        {
+          effective_from: "2026-11-01",
+          rate_minor_units: "3500000",
+        },
+      ],
+    });
+  }
+  if (path === "/api/v1/parties/lookup") {
+    return jsonResponse({
+      items: isEmpty
+        ? []
+        : [
+            {
+              id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaa01",
+              name: "علی رضایی",
+              type: "person",
+              roles: ["staff"],
+              status: "active",
+            },
+          ],
+    });
+  }
   if (path === "/api/v1/plan") {
     return jsonResponse(MOCK_PLAN_STATUS);
   }

@@ -44,6 +44,14 @@ const people: ModuleManifest = {
       icon: "chart",
       pinned: 4,
     },
+    {
+      key: "workLogs",
+      path: "/people/work-logs",
+      labelKey: "workLogTitle",
+      permission: "people.work_logs.record",
+      icon: "receipt",
+      pinned: 5,
+    },
   ],
 };
 

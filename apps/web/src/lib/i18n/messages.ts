@@ -28,6 +28,7 @@ import { payslips } from "./copy/payslips";
 import { people } from "./copy/people";
 import { sales } from "./copy/sales";
 import { shell } from "./copy/shell";
+import { workLogs } from "./copy/work-logs";
 
 /** Every copy area, in the order its keys are merged. A new file in ./copy is added here and to messages.test.ts. */
 export const copyAreas = {
@@ -61,6 +62,7 @@ export const copyAreas = {
   chequeCalendar,
   guarantees,
   payslips,
+  workLogs,
 } as const;
 
 export const messages = {
@@ -95,6 +97,7 @@ export const messages = {
     ...chequeCalendar.fa,
     ...guarantees.fa,
     ...payslips.fa,
+    ...workLogs.fa,
   },
   en: {
     ...common.en,
@@ -127,6 +130,7 @@ export const messages = {
     ...chequeCalendar.en,
     ...guarantees.en,
     ...payslips.en,
+    ...workLogs.en,
   },
 } as const;
 

@@ -54,6 +54,7 @@ import type {
   DiscrepancyResolveInput,
   DiscrepancySummary,
   DiscrepancyUpdateInput,
+  EngagementRate,
   Entry,
   EntryCreate,
   EntryCreateMultipartInput,
@@ -136,6 +137,7 @@ import type {
   ListReasonsData,
   Location,
   LocationInput,
+  LookupPartiesData,
   ManualValuationOverrideRequest,
   MemberInvite,
   MemberInviteCreated,
@@ -158,6 +160,7 @@ import type {
   NotificationListResult,
   OffboardingChecklist,
   Party,
+  PartyLookupPage,
   PartyPage,
   PartyPaymentDetail,
   PartyPaymentDetailInput,
@@ -182,6 +185,8 @@ import type {
   Reconciliation,
   ReconciliationPage,
   RecordExpensePaymentInput,
+  RecordPeopleEngagementRateData,
+  RecordPeopleWorkLogData,
   ReferenceUnit,
   ReopenDayCloseInput,
   RestoreExpenseRevisionInput,
@@ -209,6 +214,7 @@ import type {
   Valuation,
   ValuationHistoryItem,
   VoidExpensePaymentInput,
+  WorkLog,
 } from "./generated";
 import {
   addChequeAttachment,
@@ -355,6 +361,7 @@ import {
   listSalesPaymentMethods,
   listSitePaymentMethodAccounts,
   listStructureSites,
+  lookupParties,
   markAllMyNotificationsRead,
   markMyNotificationRead,
   overrideEntryValuation,
@@ -365,6 +372,8 @@ import {
   reassignDiscrepancy,
   recordExpensePayment,
   recordFinancePayment,
+  recordPeopleEngagementRate,
+  recordPeopleWorkLog,
   removeMember,
   removePartyRole,
   reopenDayClose,
@@ -420,6 +429,7 @@ import {
   voidFinancePayment,
   voidPeoplePayslip,
   voidPeoplePayslipPayment,
+  voidPeopleWorkLog,
 } from "./generated";
 import {
   createClient as createFetchClient,
@@ -1931,23 +1941,6 @@ export class OpsApiClient {
     return this.read(getChequeReminders({ client: this.sdkClient, query }));
   }
 
-  /** Lists work logs for a period (`YYYY-MM`). */
-  listPeopleWorkLogs(period: string) {
-    return this.read(
-      listPeopleWorkLogs({ client: this.sdkClient, query: { period } }),
-    );
-  }
-
-  /** Gets the current rate in effect and history for an engagement. */
-  getPeopleEngagementRates(engagementId: string) {
-    return this.read(
-      getPeopleEngagementRates({
-        client: this.sdkClient,
-        query: { engagement_id: engagementId },
-      }),
-    );
-  }
-
   /** Records an issued or received payment cheque. */
   createCheque(body: ChequeCreate): Promise<Cheque> {
     return this.read(createCheque({ client: this.sdkClient, body }));
@@ -2116,6 +2109,58 @@ export class OpsApiClient {
   ): Promise<PayslipDetail> {
     return this.read(
       voidPeoplePayslipPayment({ client: this.sdkClient, path: { id }, body }),
+    );
+  }
+
+  /** Lookup active parties (names only), optionally filtered by site and engagement_type. */
+  lookupParties(query?: LookupPartiesData["query"]): Promise<PartyLookupPage> {
+    return this.read(lookupParties({ client: this.sdkClient, query }));
+  }
+
+  /** List hourly/daily work logs for a Jalali YYYY-MM period. */
+  listPeopleWorkLogs(
+    period: string,
+  ): Promise<{ period: string; items: WorkLog[] }> {
+    return this.read(
+      listPeopleWorkLogs({ client: this.sdkClient, query: { period } }),
+    );
+  }
+
+  /** Record a daily or hourly work log. */
+  recordPeopleWorkLog(body: RecordPeopleWorkLogData["body"]): Promise<WorkLog> {
+    return this.read(recordPeopleWorkLog({ client: this.sdkClient, body }));
+  }
+
+  /** Void a work log with a required reason. */
+  voidPeopleWorkLog(id: string, reason: string): Promise<WorkLog> {
+    return this.read(
+      voidPeopleWorkLog({
+        client: this.sdkClient,
+        path: { id },
+        body: { reason },
+      }),
+    );
+  }
+
+  /** Read rate in effect and rate history for an engagement. */
+  getPeopleEngagementRates(engagementId: string): Promise<{
+    rate_in_effect: EngagementRate | null;
+    history: EngagementRate[];
+  }> {
+    return this.read(
+      getPeopleEngagementRates({
+        client: this.sdkClient,
+        query: { engagement_id: engagementId },
+      }),
+    );
+  }
+
+  /** Record a new effective-dated rate for an hourly or daily engagement. */
+  recordPeopleEngagementRate(
+    body: RecordPeopleEngagementRateData["body"],
+  ): Promise<EngagementRate> {
+    return this.read(
+      recordPeopleEngagementRate({ client: this.sdkClient, body }),
     );
   }
 

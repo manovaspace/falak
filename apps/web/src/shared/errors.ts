@@ -224,7 +224,14 @@ export type ApiErrorMessageKey =
   | "paymentExceedsRemaining"
   | "paymentAllocationExceedsRemaining"
   | "paymentAllocationExceedsUnallocated"
-  | "payslipsRefusedFractional";
+  | "payslipsRefusedFractional"
+  | "workLogRefusedDayTaken"
+  | "workLogRefusedNoRate"
+  | "workLogRefusedOutsideEngagement"
+  | "workLogRefusedWrongEngagementType"
+  | "workLogRefusedRateDate"
+  | "workLogRefusedFractionalRate"
+  | "workLogRefusedInvalidDate";
 
 /** Machine codes of catalog, inventory and ledger writes, mapped to their copy. */
 const API_ERROR_COPY: ErrorCopy<ApiErrorMessageKey> = {
@@ -249,6 +256,12 @@ const API_ERROR_COPY: ErrorCopy<ApiErrorMessageKey> = {
       "paymentAllocationExceedsUnallocated",
     ],
     ["fractional_toman", "payslipsRefusedFractional"],
+    ["work_log_day_taken", "workLogRefusedDayTaken"],
+    ["work_log_no_rate", "workLogRefusedNoRate"],
+    ["work_log_outside_engagement", "workLogRefusedOutsideEngagement"],
+    ["work_log_wrong_engagement_type", "workLogRefusedWrongEngagementType"],
+    ["engagement_rate_date_taken", "workLogRefusedRateDate"],
+    ["invalid_date", "workLogRefusedInvalidDate"],
   ]),
   status: { 409: "actionConflict", 400: "actionInvalid" },
   fallback: "actionFailedFallback",

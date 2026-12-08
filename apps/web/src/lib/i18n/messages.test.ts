@@ -15,6 +15,7 @@ import { guarantees } from "./copy/guarantees";
 import { offboarding } from "./copy/offboarding";
 import { payslips } from "./copy/payslips";
 import { sales } from "./copy/sales";
+import { workLogs } from "./copy/work-logs";
 import { copyAreas, messages } from "./messages";
 
 // The merged catalog before it was split (lib/i18n.tsx, 1,531 keys). The hash is SHA-256 of the
@@ -191,6 +192,7 @@ const ADDED_AFTER_SPLIT = [
   ...Object.keys(guarantees.fa),
   ...Object.keys(employeeParty.fa),
   ...Object.keys(payslips.fa),
+  ...Object.keys(workLogs.fa),
 ];
 
 type Area = { fa: Record<string, string>; en: Record<string, string> };
