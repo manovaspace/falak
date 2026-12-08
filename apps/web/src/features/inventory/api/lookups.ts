@@ -170,6 +170,7 @@ export function useStockAlerts(enabled = true): StockAlerts {
   return {
     ...alertCounts(result.data?.status_counts),
     status: queryStatus(result),
+    retry: () => void result.refetch(),
   };
 }
 

@@ -1,7 +1,9 @@
 "use client";
 
 import { useMemo } from "react";
+import AttentionStrip from "../components/AttentionStrip";
 import { ModuleHome } from "../components/ModuleHomeGrid";
+import { useAttention } from "../features/attention";
 import { navigationFor } from "../lib/access";
 import { useModules } from "../lib/auth";
 import { useI18n } from "../lib/i18n";
@@ -14,6 +16,7 @@ export function AllModulesPage() {
   const can = useCan();
   const modules = useModules();
   const navigation = useMemo(() => navigationFor(can, modules), [can, modules]);
+  const attention = useAttention("workspace");
 
   const tiles = useMemo(
     () =>
@@ -35,6 +38,11 @@ export function AllModulesPage() {
           localizeDigits(String(navigation.modules.length)),
         )}
       </p>
+      <AttentionStrip
+        entries={attention.entries}
+        loadFailed={attention.loadFailed}
+        onRetry={attention.retry}
+      />
       <ModuleGrid tiles={tiles} />
     </ModuleHome>
   );

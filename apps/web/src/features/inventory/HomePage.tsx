@@ -4,7 +4,7 @@ import AttentionStrip from "../../components/AttentionStrip";
 import Icon from "../../components/Icon";
 import ModuleHomeGrid, { ModuleHome } from "../../components/ModuleHomeGrid";
 import { visibleSections } from "../../lib/access";
-import type { AttentionEntry } from "../../lib/attention";
+import type { AttentionState } from "../../lib/attention";
 import { useI18n } from "../../lib/i18n";
 import {
   actionMeta,
@@ -19,8 +19,8 @@ import { useCan } from "../../shared/capabilities";
 export type HomePageProps = {
   user: User;
   sections?: readonly ModuleSection[];
-  /** «Needs attention» rows under the tiles; the route computes them. */
-  attention?: readonly AttentionEntry[];
+  /** «Needs attention» rows above the tiles; the screen computes them. */
+  attention?: AttentionState;
   onAction: (action: ActionType) => void;
   onViewActivity?: () => void;
   onOpenTransaction?: (id: string) => void;
@@ -94,8 +94,12 @@ export default function HomePage({
         </section>
       }
     >
+      <AttentionStrip
+        entries={attention?.entries ?? []}
+        loadFailed={attention?.loadFailed}
+        onRetry={attention?.retry}
+      />
       <ModuleHomeGrid manifest={inventory} sections={moduleSections} />
-      <AttentionStrip entries={attention ?? []} />
     </ModuleHome>
   );
 }

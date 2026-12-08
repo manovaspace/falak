@@ -1,5 +1,4 @@
 import HomePage from "@falak/web/features/inventory/HomePage";
-import { inventoryAttention } from "@falak/web/lib/attention";
 import { ALL_MODULES } from "@falak/web/lib/modules";
 import AppShell from "@falak/web/shell/AppShell";
 import type { Meta, StoryObj } from "@storybook/react-vite";
@@ -22,6 +21,25 @@ const meta: Meta<typeof AppShell> = {
 export default meta;
 type Story = StoryObj<typeof AppShell>;
 
+const ATTENTION_ONE = {
+  entries: [
+    {
+      key: "outOfStock",
+      labelKey: "outOfStockItems" as const,
+      count: 1,
+      href: "/inventory/items?filter=out",
+    },
+    {
+      key: "lowStock",
+      labelKey: "lowStockItems" as const,
+      count: 1,
+      href: "/inventory/items?filter=low",
+    },
+  ],
+  loadFailed: false,
+  retry: () => undefined,
+};
+
 export const Default: Story = {
   render: () => (
     <AppShell
@@ -37,7 +55,7 @@ export const Default: Story = {
       <HomePage
         user={MOCK_UI_USER}
         onAction={() => {}}
-        attention={inventoryAttention({ permitted: true, out: 1, low: 1 })}
+        attention={ATTENTION_ONE}
       />
     </AppShell>
   ),
@@ -61,7 +79,7 @@ export const FrytoBranded: Story = {
       <HomePage
         user={MOCK_UI_USER}
         onAction={() => {}}
-        attention={inventoryAttention({ permitted: true, out: 1, low: 1 })}
+        attention={ATTENTION_ONE}
       />
     </AppShell>
   ),
