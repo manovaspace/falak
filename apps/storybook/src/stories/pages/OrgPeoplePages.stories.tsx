@@ -10,6 +10,7 @@ import { RefusalAlert } from "@falak/web/components/RefusalAlert";
 import { OffboardingSheet } from "@falak/web/features/org/members/OffboardingSheet";
 import { PayrollPage } from "@falak/web/features/people/PayrollPage";
 import { StaffPage } from "@falak/web/features/people/StaffPage";
+import WorkLogsPage from "@falak/web/features/people/work-logs/WorkLogsPage";
 import type { Decorator, Meta, StoryObj } from "@storybook/react-vite";
 import { useEffect } from "react";
 
@@ -425,6 +426,20 @@ export const PeoplePayroll: StoryObj = {
     <OpsLayout>
       <PeopleLayout>
         <PayrollPage />
+      </PeopleLayout>
+    </OpsLayout>
+  ),
+};
+
+export const PeopleWorkLogs: StoryObj = {
+  parameters: {
+    falakRouter: { pathname: "/people/work-logs" },
+    falakMock: { permissions: ["people.work_logs.record"] },
+  },
+  render: () => (
+    <OpsLayout>
+      <PeopleLayout>
+        <WorkLogsPage />
       </PeopleLayout>
     </OpsLayout>
   ),

@@ -22,6 +22,7 @@ export const ACCESS_PERMISSIONS = [
   "movements.read.all",
   "people.manage",
   "people.payroll.read",
+  "people.work_logs.record",
   "reports.read",
   "finance.entries.read",
   "finance.entries.read.own",
