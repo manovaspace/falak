@@ -1,7 +1,7 @@
 "use client";
 
 import { apiErrorCode } from "@falak/core";
-import type { ClosedPaymentMethod } from "@falak/core/api/generated";
+import type { Cheque, ClosedPaymentMethod } from "@falak/core/api/generated";
 import { Button, Field } from "@manovaspace/ui";
 import {
   PickerTrigger,
@@ -33,6 +33,7 @@ import { apiErrorKind } from "../../../shared/errors";
 import { useMoneyAccounts } from "../api/money-accounts";
 import type { PaymentInput } from "../model/entry-input";
 import { PaymentAmountField } from "./PaymentAmountField";
+import { PaymentChequePicker } from "./PaymentChequePicker";
 import { PaymentMethodFields } from "./PaymentMethodFields";
 
 const IDLE_PHASE: SubmitPhase = { kind: "idle" };
@@ -73,6 +74,7 @@ export function PaymentSheet({
   const [accountPickerOpen, setAccountPickerOpen] = useState(false);
   const [accountQuery, setAccountQuery] = useState("");
   const [method, setMethod] = useState<ClosedPaymentMethod>("cash");
+  const [selectedCheque, setSelectedCheque] = useState<Cheque | null>(null);
   const [reference, setReference] = useState("");
   const [note, setNote] = useState("");
   const [touched, setTouched] = useState(false);
@@ -107,6 +109,7 @@ export function PaymentSheet({
     setPaidAt(new Date().toISOString());
     setMoneyAccountId(expense.accountId ?? "");
     setMethod("cash");
+    setSelectedCheque(null);
     setReference("");
     setNote("");
     setTouched(false);
@@ -135,12 +138,14 @@ export function PaymentSheet({
   const exceeds = value > expense.remaining;
   const empty = value <= 0;
   const requiresMoneyAccount = activeAccounts.length > 0;
+  const chequeLocked = method === "cheque" && Boolean(selectedCheque);
   const canSubmit =
     canSubmitPhase(phase) &&
     !empty &&
     !exceeds &&
     Boolean(paidAt) &&
     (!requiresMoneyAccount || Boolean(moneyAccountId)) &&
+    (method !== "cheque" || Boolean(selectedCheque)) &&
     expense.remaining > 0;
 
   function applyAmount(next: number) {
@@ -166,6 +171,9 @@ export function PaymentSheet({
         amount: value,
         paidAt,
         method,
+        ...(method === "cheque" && selectedCheque
+          ? { chequeId: selectedCheque.id }
+          : {}),
         ...(moneyAccountId ? { moneyAccountId } : {}),
         ...(expense.providerId
           ? { counterpartyPartyId: expense.providerId }
@@ -177,16 +185,17 @@ export function PaymentSheet({
       send({ type: "succeeded" });
       onOpenChange(false);
     } catch (failure) {
-      // A 409 keeps the sheet open so the operator can lower the amount.
-      const exceedsRemaining =
-        apiErrorCode(failure) === "payment_exceeds_remaining";
+      // A 409 keeps the sheet open so the operator can lower the amount or pick another cheque.
+      const code = apiErrorCode(failure);
+      const errorMessage =
+        code === "payment_exceeds_remaining"
+          ? t("paymentExceedsRemaining")
+          : code === "cheque_already_linked_to_payment"
+            ? t("chequePayAlreadyLinked")
+            : t(paymentErrorKeys[apiErrorKind(failure)]);
       send({
         type: "failed",
-        error: t(
-          exceedsRemaining
-            ? "paymentExceedsRemaining"
-            : paymentErrorKeys[apiErrorKind(failure)],
-        ),
+        error: errorMessage,
       });
     }
   }
@@ -244,6 +253,7 @@ export function PaymentSheet({
           error={error}
           send={send}
           applyAmount={applyAmount}
+          locked={chequeLocked}
         />
 
         <Field
@@ -255,9 +265,13 @@ export function PaymentSheet({
             id="payment-money-account"
             size="touch"
             icon={<Icon name="wallet" className="size-3" />}
-            label={activeAccounts.find((a) => a.id === moneyAccountId)?.label}
+            label={
+              selectedCheque?.money_account_label ??
+              activeAccounts.find((a) => a.id === moneyAccountId)?.label
+            }
             placeholder={t("selectAccount")}
             changeLabel={t("change")}
+            disabled={chequeLocked}
             onClick={() => {
               setAccountQuery("");
               setAccountPickerOpen(true);
@@ -281,12 +295,36 @@ export function PaymentSheet({
 
         <PaymentMethodFields
           method={method}
-          setMethod={setMethod}
+          setMethod={(next) => {
+            setMethod(next);
+            if (next !== "cheque") {
+              setSelectedCheque(null);
+            }
+            send({ type: "edited" });
+          }}
           reference={reference}
           setReference={setReference}
           note={note}
           setNote={setNote}
         />
+
+        {method === "cheque" && (
+          <PaymentChequePicker
+            selectedCheque={selectedCheque}
+            onSelect={(cheque) => {
+              setSelectedCheque(cheque);
+              const toman = Math.round(Number(cheque.amount_minor_units) / 10);
+              if (toman > 0) {
+                setAmount(String(toman));
+                setTouched(true);
+              }
+              if (cheque.money_account_id) {
+                setMoneyAccountId(cheque.money_account_id);
+              }
+              send({ type: "edited" });
+            }}
+          />
+        )}
       </div>
       <EntityPickerSheet
         open={accountPickerOpen}

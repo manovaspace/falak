@@ -1,6 +1,6 @@
 "use client";
 
-import type { ChequeDirection } from "@falak/core/api/generated";
+import type { Cheque, ChequeDirection } from "@falak/core/api/generated";
 import {
   Button,
   EmptyState,
@@ -22,6 +22,7 @@ import { ChequeCreateSheet } from "./ChequeCreateSheet";
 import { ChequeDetailSheet } from "./ChequeDetailSheet";
 import { buildChequeFilters } from "./ChequeFilters";
 import { ChequeRows } from "./ChequeRows";
+import { ChequeTransitionDialog } from "./ChequeTransitionDialog";
 import {
   activeFilterCount,
   clearFilters,
@@ -41,6 +42,11 @@ export default function ChequesRegisterPage() {
   }));
   const [openId, setOpenId] = useState<string | null>(() => params.get("open"));
   const [createOpen, setCreateOpen] = useState(false);
+  const [replaceTarget, setReplaceTarget] = useState<Cheque | null>(null);
+  const [transitionTarget, setTransitionTarget] = useState<{
+    kind: string;
+    cheque: Cheque;
+  } | null>(null);
   // Queries wait for the page gate, so a reader without access sends no cheque request.
   const allowed = can("finance.cheques.read");
   const register = useChequeRegister(filters, allowed);
@@ -157,12 +163,32 @@ export default function ChequesRegisterPage() {
           }}
         />
       </AppListPage>
-      <ChequeDetailSheet chequeId={openId} onClose={() => setOpenId(null)} />
-      {createOpen && (
+      <ChequeDetailSheet
+        chequeId={openId}
+        onClose={() => setOpenId(null)}
+        onAction={(kind, cheque) => {
+          if (kind === "replace") {
+            setReplaceTarget(cheque);
+          } else {
+            setTransitionTarget({ kind, cheque });
+          }
+        }}
+      />
+      <ChequeTransitionDialog
+        cheque={transitionTarget?.cheque ?? null}
+        kind={transitionTarget?.kind ?? null}
+        onClose={() => setTransitionTarget(null)}
+      />
+      {(createOpen || replaceTarget) && (
         <ChequeCreateSheet
-          onClose={() => setCreateOpen(false)}
+          replacesCheque={replaceTarget}
+          onClose={() => {
+            setCreateOpen(false);
+            setReplaceTarget(null);
+          }}
           onCreated={(id) => {
             setCreateOpen(false);
+            setReplaceTarget(null);
             setOpenId(id);
           }}
         />

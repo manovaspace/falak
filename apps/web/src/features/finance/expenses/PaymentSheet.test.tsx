@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { afterEach, describe, it } from "node:test";
 import { OpsApiError } from "@falak/core";
+import { waitFor } from "@testing-library/react";
 import { messages } from "../../../lib/i18n";
 import { CLOSED_PAYMENT_METHODS } from "../../../lib/payment-rules";
 import type { Expense } from "../../../lib/store";
@@ -11,6 +12,7 @@ import {
   makeTestQueryClient,
   renderWithProviders,
   screen,
+  seedTestSession,
   within,
 } from "../../../test/render";
 import { moneyAccountKeys } from "../api/keys";
@@ -33,10 +35,12 @@ const SAMPLE_EXPENSE = {
 
 describe("PaymentSheet refusal copy and controls", () => {
   const origListMoney = opsApi.listMoneyAccounts.bind(opsApi);
+  const origListCheques = opsApi.listCheques.bind(opsApi);
 
   afterEach(() => {
     cleanup();
     opsApi.listMoneyAccounts = origListMoney;
+    opsApi.listCheques = origListCheques;
   });
 
   function makeClient() {
@@ -119,5 +123,164 @@ describe("PaymentSheet refusal copy and controls", () => {
       );
       assert.equal(btn.getAttribute("data-size"), "touch");
     }
+  });
+
+  it("picks a drafted leaf for method cheque, locks amount/account, and sends chequeId", async () => {
+    seedTestSession(["finance.cheques.read", "finance.payments.record"]);
+    opsApi.listCheques = async () => ({
+      items: [
+        {
+          id: "chq-leaf-1",
+          site_id: "site-1",
+          direction: "issued",
+          purpose: "payment",
+          serial: "900001",
+          bank_code: "melli",
+          money_account_id: "acc-1",
+          money_account_label: "بانک ملی",
+          currency: "IRR",
+          amount_minor_units: 500000,
+          issue_date: "2026-12-01",
+          due_date: "2026-12-20",
+          status: "drafted",
+          status_at: "2026-12-01T10:00:00Z",
+          sayad_registered_at: null,
+          sayad_confirmed_at: null,
+          allowed_actions: ["register"],
+          attachments: [],
+          extras: {},
+          version: 1,
+          created_by_subject: "sub-1",
+          created_at: "2026-12-01T10:00:00Z",
+          updated_at: "2026-12-01T10:00:00Z",
+        },
+      ],
+      page: 1,
+      page_size: 50,
+      total: 1,
+    });
+    let submitted: unknown = null;
+    renderWithProviders(
+      <PaymentSheet
+        expense={SAMPLE_EXPENSE}
+        open={true}
+        onOpenChange={() => {}}
+        onSubmit={async (input) => {
+          submitted = input;
+        }}
+      />,
+      { queryClient: makeClient() },
+    );
+
+    const dialog = screen.getByRole("dialog");
+    fireEvent.click(
+      within(dialog).getByRole("button", {
+        name: messages.fa.paymentMethodCheque,
+      }),
+    );
+    fireEvent.click(
+      within(dialog).getByRole("button", {
+        name: new RegExp(messages.fa.chequePayPickIssued),
+      }),
+    );
+    await waitFor(() => {
+      assert.ok(screen.getByText("900001"));
+    });
+    fireEvent.click(screen.getByText("900001"));
+
+    await waitFor(() => {
+      assert.ok(within(dialog).getByText(messages.fa.chequePayLockedNote));
+    });
+
+    fireEvent.click(
+      within(dialog).getByRole("button", {
+        name: new RegExp(messages.fa.submitPayment),
+      }),
+    );
+    await waitFor(() => {
+      assert.ok(submitted);
+    });
+    assert.equal((submitted as { chequeId?: string }).chequeId, "chq-leaf-1");
+    assert.equal((submitted as { amount?: number }).amount, 50000);
+  });
+
+  it("maps cheque_already_linked_to_payment and keeps sheet open", async () => {
+    seedTestSession(["finance.cheques.read", "finance.payments.record"]);
+    opsApi.listCheques = async () => ({
+      items: [
+        {
+          id: "chq-leaf-2",
+          site_id: "site-1",
+          direction: "issued",
+          purpose: "payment",
+          serial: "900002",
+          bank_code: "melli",
+          money_account_id: "acc-1",
+          money_account_label: "بانک ملی",
+          currency: "IRR",
+          amount_minor_units: 500000,
+          issue_date: "2026-12-01",
+          due_date: "2026-12-20",
+          status: "drafted",
+          status_at: "2026-12-01T10:00:00Z",
+          sayad_registered_at: null,
+          sayad_confirmed_at: null,
+          allowed_actions: ["register"],
+          attachments: [],
+          extras: {},
+          version: 1,
+          created_by_subject: "sub-1",
+          created_at: "2026-12-01T10:00:00Z",
+          updated_at: "2026-12-01T10:00:00Z",
+        },
+      ],
+      page: 1,
+      page_size: 50,
+      total: 1,
+    });
+    let closed = false;
+    renderWithProviders(
+      <PaymentSheet
+        expense={SAMPLE_EXPENSE}
+        open={true}
+        onOpenChange={(next) => {
+          if (!next) closed = true;
+        }}
+        onSubmit={async () => {
+          throw new OpsApiError(
+            "x",
+            409,
+            undefined,
+            "cheque_already_linked_to_payment",
+          );
+        }}
+      />,
+      { queryClient: makeClient() },
+    );
+
+    const dialog = screen.getByRole("dialog");
+    fireEvent.click(
+      within(dialog).getByRole("button", {
+        name: messages.fa.paymentMethodCheque,
+      }),
+    );
+    fireEvent.click(
+      within(dialog).getByRole("button", {
+        name: new RegExp(messages.fa.chequePayPickIssued),
+      }),
+    );
+    await waitFor(() => {
+      assert.ok(screen.getByText("900002"));
+    });
+    fireEvent.click(screen.getByText("900002"));
+    fireEvent.click(
+      within(dialog).getByRole("button", {
+        name: new RegExp(messages.fa.submitPayment),
+      }),
+    );
+    await waitFor(() => {
+      assert.ok(within(dialog).getByText(messages.fa.chequePayAlreadyLinked));
+    });
+    assert.equal(closed, false);
   });
 });
