@@ -2291,6 +2291,13 @@
       },
       "Cheque": {
         "properties": {
+          "allowed_actions": {
+            "description": "Transitions the caller may run on this cheque now. Each value is a transition kind. reverse_bounce is listed only for the organization owner. The list is empty when the caller has no permission check.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "amount_minor_units": {
             "format": "int64",
             "type": "integer"
@@ -2516,7 +2523,8 @@
           "version",
           "created_by_subject",
           "created_at",
-          "updated_at"
+          "updated_at",
+          "allowed_actions"
         ],
         "type": "object"
       },
@@ -6253,6 +6261,7 @@
               "branding_asset_not_found",
               "category_inactive",
               "category_not_found",
+              "cheque_already_linked_to_payment",
               "cheque_bank_fee_category_not_found",
               "cheque_book_closed",
               "cheque_book_invalid_status",
@@ -8663,6 +8672,13 @@
       },
       "Guarantee": {
         "properties": {
+          "allowed_actions": {
+            "description": "Transitions the caller may run on this guarantee now. The values are return and enforce. The list is empty when the caller may not manage guarantees on the site.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "amount_minor_units": {
             "format": "int64",
             "type": "integer"
@@ -8837,7 +8853,8 @@
           "version",
           "created_by_subject",
           "created_at",
-          "updated_at"
+          "updated_at",
+          "allowed_actions"
         ],
         "type": "object"
       },
@@ -14174,6 +14191,14 @@
             "description": "Positive Toman decimal; stored as exact Rial value",
             "type": "string"
           },
+          "cheque_id": {
+            "description": "Optional. The cheque that settles this payment. The cheque must have the same direction and amount as the payment. The cheque must not already have an active payment. This field requires the method cheque.",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "idempotency_key": {
             "description": "Reuse across retries so a replayed request returns the recorded payment instead of a second one",
             "maxLength": 64,
@@ -14183,6 +14208,7 @@
             ]
           },
           "method": {
+            "description": "Payment method. The method must be cheque when cheque_id is set.",
             "enum": [
               "cash",
               "card",
@@ -23965,7 +23991,7 @@
           },
           "409": {
             "$ref": "#/components/responses/ApiError",
-            "description": "Payment exceeds the remaining total, or the idempotency key belongs to another expense"
+            "description": "Payment exceeds the remaining total, the idempotency key belongs to another expense, or the cheque already has an active payment (cheque_already_linked_to_payment)"
           },
           "default": {
             "$ref": "#/components/responses/ApiError"

@@ -62,6 +62,7 @@ type Guarantee struct {
 	CreatedAt         time.Time       `json:"created_at"`
 	UpdatedAt         time.Time       `json:"updated_at"`
 	Events            []ChequeEvent   `json:"events,omitempty"`
+	AllowedActions    []string        `json:"allowed_actions"`
 }
 
 // GuaranteeCreateInput captures validated inputs for registering a guarantee cheque.

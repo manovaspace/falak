@@ -449,3 +449,59 @@ func TestChequeTransitionMoneyEffect(t *testing.T) {
 		}
 	})
 }
+
+// TestChequeTransitionKindsFromMatchesFlowSpec pins the transitions open from every
+// status, per direction, to the table in docs/flows/finance/cheque-payments-and-transitions.md.
+func TestChequeTransitionKindsFromMatchesFlowSpec(t *testing.T) {
+	issued := map[ChequeStatus][]ChequeEventKind{
+		ChequeStatusDrafted:     {ChequeEventRegister, ChequeEventCancel},
+		ChequeStatusRegistered:  {ChequeEventDeliver, ChequeEventCancel},
+		ChequeStatusDelivered:   {ChequeEventClear, ChequeEventBounce, ChequeEventReturn},
+		ChequeStatusBounced:     {ChequeEventReturn},
+		ChequeStatusCleared:     nil,
+		ChequeStatusCancelled:   nil,
+		ChequeStatusReturned:    nil,
+		ChequeStatusTransferred: nil,
+	}
+	received := map[ChequeStatus][]ChequeEventKind{
+		ChequeStatusReceived:    {ChequeEventConfirm, ChequeEventReturn},
+		ChequeStatusConfirmed:   {ChequeEventDeposit, ChequeEventTransfer, ChequeEventReturn},
+		ChequeStatusDeposited:   {ChequeEventClear, ChequeEventBounce},
+		ChequeStatusBounced:     {ChequeEventReturn},
+		ChequeStatusTransferred: nil,
+		ChequeStatusCancelled:   nil,
+		ChequeStatusReturned:    nil,
+	}
+	check := func(direction ChequeDirection, table map[ChequeStatus][]ChequeEventKind) {
+		for _, status := range []ChequeStatus{
+			ChequeStatusDrafted, ChequeStatusRegistered, ChequeStatusDelivered, ChequeStatusReceived,
+			ChequeStatusConfirmed, ChequeStatusDeposited, ChequeStatusCleared, ChequeStatusBounced,
+			ChequeStatusTransferred, ChequeStatusCancelled, ChequeStatusReturned,
+		} {
+			got := chequeTransitionKindsFrom(direction, status)
+			if len(got) != len(table[status]) {
+				t.Fatalf("%s/%s kinds = %v, want %v", direction, status, got, table[status])
+			}
+			for i := range got {
+				if got[i] != table[status][i] {
+					t.Fatalf("%s/%s kinds = %v, want %v", direction, status, got, table[status])
+				}
+			}
+		}
+	}
+	check(ChequeDirectionIssued, issued)
+	check(ChequeDirectionReceived, received)
+}
+
+// TestChequeReverseBounceAllowedOnlyForClearedIssued: the owner-only reverse event
+// applies to an issued cleared cheque and to nothing else.
+func TestChequeReverseBounceAllowedOnlyForClearedIssued(t *testing.T) {
+	for _, direction := range []ChequeDirection{ChequeDirectionIssued, ChequeDirectionReceived} {
+		for _, status := range []ChequeStatus{ChequeStatusDrafted, ChequeStatusDelivered, ChequeStatusCleared, ChequeStatusDeposited, ChequeStatusBounced} {
+			want := direction == ChequeDirectionIssued && status == ChequeStatusCleared
+			if got := ChequeReverseBounceAllowed(direction, status); got != want {
+				t.Fatalf("ChequeReverseBounceAllowed(%s, %s) = %v, want %v", direction, status, got, want)
+			}
+		}
+	}
+}

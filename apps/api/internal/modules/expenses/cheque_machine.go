@@ -329,6 +329,36 @@ type ReverseChequeInput struct {
 	IsOwner    bool
 }
 
+// endpointChequeTransitionKinds lists the forward transitions in a fixed order, so
+// the allowed_actions list keeps the same order on every response.
+var endpointChequeTransitionKinds = []ChequeEventKind{
+	ChequeEventRegister, ChequeEventDeliver, ChequeEventConfirm,
+	ChequeEventDeposit, ChequeEventClear, ChequeEventBounce,
+	ChequeEventTransfer, ChequeEventCancel, ChequeEventReturn,
+}
+
+// chequeTransitionKindsFrom returns the forward transitions the state machine
+// allows from status for direction, in endpointChequeTransitionKinds order.
+func chequeTransitionKindsFrom(direction ChequeDirection, status ChequeStatus) []ChequeEventKind {
+	rules := issuedChequeTransitionRules
+	if direction == ChequeDirectionReceived {
+		rules = receivedChequeTransitionRules
+	}
+	var kinds []ChequeEventKind
+	for _, kind := range endpointChequeTransitionKinds {
+		if rule, ok := rules[kind]; ok && slices.Contains(rule.from, status) {
+			kinds = append(kinds, kind)
+		}
+	}
+	return kinds
+}
+
+// ChequeReverseBounceAllowed reports whether the Money §18.7 reverse event applies
+// to a cheque in this direction and status: an issued cheque that is cleared.
+func ChequeReverseBounceAllowed(direction ChequeDirection, status ChequeStatus) bool {
+	return direction == ChequeDirectionIssued && status == ChequeStatusCleared
+}
+
 // ReverseClearedCheque validates the Money §18.7 reverse event (issued cleared -> bounced,
 // owner-only, with reason). Slice 1 does not expose this on the HTTP transitions endpoint;
 // slice 4 wires it with ledger reversal.
@@ -336,7 +366,7 @@ func ReverseClearedCheque(in ReverseChequeInput) (ChequeTransitionSpecResult, er
 	if !ValidChequeDirection(in.Direction) {
 		return ChequeTransitionSpecResult{}, ErrChequeInvalidDirection
 	}
-	if in.Direction != ChequeDirectionIssued || in.FromStatus != ChequeStatusCleared {
+	if !ChequeReverseBounceAllowed(in.Direction, in.FromStatus) {
 		return ChequeTransitionSpecResult{}, ErrChequeInvalidTransition
 	}
 	if !in.IsOwner {

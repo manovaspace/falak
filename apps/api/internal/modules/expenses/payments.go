@@ -82,6 +82,9 @@ type RecordPaymentInput struct {
 	Note             string
 	ActorSubject     string
 	IdempotencyKey   string
+	// ChequeID links the payment to a cheque of the same amount; the cheque
+	// status does not change. Nil for a payment without a cheque.
+	ChequeID *string
 }
 
 // PaymentApplication records and voids expense payments. Balances are always
@@ -150,6 +153,7 @@ func (a *PaymentApplication) Record(ctx context.Context, in RecordPaymentInput) 
 		Note:             note,
 		ActorSubject:     actor,
 		IdempotencyKey:   idempotencyKey,
+		ChequeID:         in.ChequeID,
 	})
 }
 

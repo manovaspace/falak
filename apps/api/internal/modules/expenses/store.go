@@ -336,6 +336,7 @@ type PaymentRecord struct {
 	Note             *string
 	ActorSubject     string
 	IdempotencyKey   string
+	ChequeID         *string
 }
 
 // Store is everything the expenses module does with the database: categories,

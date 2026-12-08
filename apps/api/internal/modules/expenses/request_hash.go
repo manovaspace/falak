@@ -41,6 +41,15 @@ func paymentRequestHash(expenseID, enteredAmount, amountMinorUnits, method, site
 	return hashFields(expenseID, enteredAmount, amountMinorUnits, method, siteID)
 }
 
+// paymentRequestHashWithCheque is paymentRequestHash plus the linked cheque. An
+// empty cheque keeps the hash of a payment without a cheque, so stored replays still match.
+func paymentRequestHashWithCheque(expenseID, enteredAmount, amountMinorUnits, method, siteID, chequeID string) string {
+	if chequeID == "" {
+		return paymentRequestHash(expenseID, enteredAmount, amountMinorUnits, method, siteID)
+	}
+	return hashFields(expenseID, enteredAmount, amountMinorUnits, method, siteID, chequeID)
+}
+
 // financePaymentRequestHash identifies a POST /api/v1/payments payload so an
 // idempotent replay matches the original request and differing parameters trigger 409.
 func financePaymentRequestHash(direction, moneyAccountID, amountMinorUnits, method, counterpartyID, paymentDetailID, allocationsJSON string) string {
