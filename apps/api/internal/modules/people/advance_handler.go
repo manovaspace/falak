@@ -2,6 +2,7 @@ package people
 
 import (
 	"encoding/json"
+	"errors"
 	"strconv"
 	"strings"
 	"time"
@@ -63,7 +64,7 @@ func (h Handler) recordAdvance(c fiber.Ctx) error {
 	}
 	amount, err := parseAdvanceMinor(request.AmountMinorUnits)
 	if err != nil {
-		return apierr.New(fiber.StatusBadRequest, apierr.InvalidAmount, err.Error())
+		return advanceAmountError(err)
 	}
 	paidAt := time.Now().UTC()
 	if request.PaidAt != nil && strings.TrimSpace(*request.PaidAt) != "" {
@@ -125,7 +126,7 @@ func (h Handler) setAdvanceSettlement(c fiber.Ctx) error {
 	}
 	amount, err := parseSettlementMinor(request.AmountMinorUnits)
 	if err != nil {
-		return apierr.New(fiber.StatusBadRequest, apierr.InvalidAmount, err.Error())
+		return advanceAmountError(err)
 	}
 	if h.PaymentGate == nil {
 		return h.payslipsUnavailable(c)
@@ -141,11 +142,21 @@ func (h Handler) setAdvanceSettlement(c fiber.Ctx) error {
 	return c.JSON(payslipDetailResponse(item))
 }
 
+func advanceAmountError(err error) error {
+	if errors.Is(err, ErrAdvanceFractionalToman) {
+		return apierr.New(fiber.StatusBadRequest, apierr.FractionalToman, err.Error())
+	}
+	return apierr.New(fiber.StatusBadRequest, apierr.InvalidAmount, err.Error())
+}
+
 // parseAdvanceMinor reads an advance amount in Rial minor units: a positive whole Toman.
 func parseAdvanceMinor(raw string) (int64, error) {
 	value, err := strconv.ParseInt(strings.TrimSpace(raw), 10, 64)
-	if err != nil || !validateAdvanceMinor(value) {
+	if err != nil || value <= 0 || value > maxTomanAmount*minorUnitsPerToman {
 		return 0, ErrAdvanceAmountInvalid
+	}
+	if !isWholeTomanMinor(value) {
+		return 0, ErrAdvanceFractionalToman
 	}
 	return value, nil
 }
@@ -153,8 +164,11 @@ func parseAdvanceMinor(raw string) (int64, error) {
 // parseSettlementMinor reads a settlement amount: zero removes it, otherwise a whole Toman.
 func parseSettlementMinor(raw string) (int64, error) {
 	value, err := strconv.ParseInt(strings.TrimSpace(raw), 10, 64)
-	if err != nil || value < 0 || (value > 0 && !validateAdvanceMinor(value)) {
+	if err != nil || value < 0 || value > maxTomanAmount*minorUnitsPerToman {
 		return 0, ErrAdvanceSettlementInvalid
+	}
+	if value > 0 && !isWholeTomanMinor(value) {
+		return 0, ErrAdvanceFractionalToman
 	}
 	return value, nil
 }

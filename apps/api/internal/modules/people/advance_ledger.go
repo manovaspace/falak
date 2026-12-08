@@ -66,6 +66,8 @@ type AdvanceSettlementRecord struct {
 var (
 	// ErrAdvanceAmountInvalid means an advance is not a positive whole Toman amount.
 	ErrAdvanceAmountInvalid = errors.New("advance amount must be a positive whole Toman amount")
+	// ErrAdvanceFractionalToman means an advance or settlement amount is not a whole Toman.
+	ErrAdvanceFractionalToman = errors.New("amount must be a whole Toman (a multiple of 10 Rial minor units)")
 	// ErrAdvanceNotStaff means the advance party is not linked to a People employee.
 	ErrAdvanceNotStaff = errors.New("advance party is not a staff member")
 	// ErrAdvanceCategoryMissing means no active staff advance category with nature financing.
