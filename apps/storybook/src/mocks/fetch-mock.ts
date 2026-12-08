@@ -1911,6 +1911,70 @@ async function handleApiRequest(
     });
   }
 
+  if (path === "/api/v1/guarantees" && method === "GET") {
+    return jsonResponse({
+      items: isEmpty
+        ? []
+        : [
+            {
+              id: "g-mock-1",
+              allowed_actions: ["return", "enforce"],
+              direction: "received",
+              purpose: "guarantee",
+              party_id: "party-1",
+              party_name: "علی رضایی",
+              reason: "rent_deposit",
+              expected_return_on: "2026-01-01",
+              is_overdue: true,
+              serial: "88001",
+              bank_code: "melli",
+              amount_minor_units: 150000000,
+              currency: "IRR",
+              issue_date: "2025-01-01",
+              due_date: "2026-01-01",
+              status: "held",
+              status_at: "2025-01-01T10:00:00Z",
+              extras: {},
+              version: 1,
+              created_by_subject: "sub-1",
+              created_at: "2025-01-01T10:00:00Z",
+              updated_at: "2025-01-01T10:00:00Z",
+            },
+          ],
+      page: 1,
+      page_size: 30,
+      total: isEmpty ? 0 : 1,
+    });
+  }
+
+  if (path.startsWith("/api/v1/guarantees/") && method === "GET") {
+    return jsonResponse({
+      id: "g-mock-1",
+      allowed_actions: ["return", "enforce"],
+      direction: "received",
+      purpose: "guarantee",
+      party_id: "party-1",
+      party_name: "علی رضایی",
+      reason: "rent_deposit",
+      expected_return_on: "2026-01-01",
+      is_overdue: true,
+      serial: "88001",
+      bank_code: "melli",
+      amount_minor_units: 150000000,
+      currency: "IRR",
+      issue_date: "2025-01-01",
+      due_date: "2026-01-01",
+      status: "held",
+      status_at: "2025-01-01T10:00:00Z",
+      extras: {},
+      version: 1,
+      created_by_subject: "sub-1",
+      created_at: "2025-01-01T10:00:00Z",
+      updated_at: "2025-01-01T10:00:00Z",
+      events: [],
+    });
+  }
+
   return jsonResponse({});
 }
 

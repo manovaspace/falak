@@ -15,6 +15,7 @@ import { financeParties } from "./copy/finance-parties";
 import { financePayments } from "./copy/finance-payments";
 import { financeReconcile } from "./copy/finance-reconcile";
 import { financeReports } from "./copy/finance-reports";
+import { guarantees } from "./copy/guarantees";
 import { inventory } from "./copy/inventory";
 import { me } from "./copy/me";
 import { notifications } from "./copy/notifications";
@@ -53,6 +54,7 @@ export const copyAreas = {
   cheques,
   chequeTransitions,
   chequeBooks,
+  guarantees,
 } as const;
 
 export const messages = {
@@ -83,6 +85,7 @@ export const messages = {
     ...cheques.fa,
     ...chequeTransitions.fa,
     ...chequeBooks.fa,
+    ...guarantees.fa,
   },
   en: {
     ...common.en,
@@ -111,6 +114,7 @@ export const messages = {
     ...cheques.en,
     ...chequeTransitions.en,
     ...chequeBooks.en,
+    ...guarantees.en,
   },
 } as const;
 
