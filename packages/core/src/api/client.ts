@@ -13,11 +13,17 @@ import type {
   Category,
   CategoryInput,
   ChangePasswordData,
+  CloseDayCloseInput,
   CompleteGoogleLinkData,
+  CreateDayCloseInput,
   CreateExpenseData,
   CreatePartyInput,
   CurrentAccountDetail,
   CurrentAccountList,
+  DayClose,
+  DayClosePage,
+  DayCloseRevision,
+  DayCloseSummary,
   Entry,
   EntryCreate,
   EntryCreateMultipartInput,
@@ -109,19 +115,24 @@ import type {
   PartyRoleInput,
   PartyRoleRecord,
   PaymentAllocateInput,
+  PaymentMethodAccount,
   PeopleDocument,
   PlanStatus,
   Provider,
   ProviderCreate,
   ProviderDetail,
   ProviderPatch,
+  PutPaymentMethodAccountsInput,
   ReconcileMoneyAccountInput,
   Reconciliation,
   ReconciliationPage,
   RecordExpensePaymentInput,
   ReferenceUnit,
+  ReopenDayCloseInput,
   RestoreExpenseRevisionInput,
   RevokeMemberInviteResponses,
+  SalesChannel,
+  SalesPaymentMethod,
   SetMemberTierResponses,
   SignInMethods,
   Site,
@@ -135,6 +146,7 @@ import type {
   TipPayout,
   TipPayoutInput,
   TransferCreate,
+  UpdateDayCloseInput,
   UpdatePartyInput,
   Valuation,
   ValuationHistoryItem,
@@ -148,10 +160,12 @@ import {
   allocateFinancePayment,
   changePassword,
   cloneIamRole,
+  closeDayClose,
   closeFiscalPeriod,
   completeGoogleLink,
   createAccount,
   createCategory,
+  createDayClose,
   createEntry,
   createExpense,
   createExpenseCategory,
@@ -188,6 +202,8 @@ import {
   getCategory,
   getCurrentAccount,
   getDashboardSummary,
+  getDayClose,
+  getDayCloseSummary,
   getEntry,
   getEntryRevision,
   getExpense,
@@ -209,6 +225,8 @@ import {
   listAccounts,
   listCategories,
   listCurrentAccounts,
+  listDayCloseRevisions,
+  listDayCloses,
   listEntries,
   listEntryRevisions,
   listEntryValuations,
@@ -237,6 +255,9 @@ import {
   listProviders,
   listReasons,
   listReferenceUnits,
+  listSalesChannels,
+  listSalesPaymentMethods,
+  listSitePaymentMethodAccounts,
   listStructureSites,
   overrideEntryValuation,
   postExpenseDraft,
@@ -246,8 +267,10 @@ import {
   recordFinancePayment,
   removeMember,
   removePartyRole,
+  reopenDayClose,
   reopenFiscalPeriod,
   replacePartyPaymentDetail,
+  replaceSitePaymentMethodAccounts,
   requestModule,
   restoreEntryRevision,
   restoreExpenseRevision,
@@ -266,6 +289,7 @@ import {
   updateAccount,
   updateBranding,
   updateCategory,
+  updateDayClose,
   updateEntry,
   updateEntryAttachment,
   updateExpense,
@@ -1616,6 +1640,116 @@ export class OpsApiClient {
   /** Pay held tips out of the tip box (sales.tips.payout). */
   createTipPayout(body: TipPayoutInput): Promise<TipPayout> {
     return this.read(createTipPayout({ client: this.sdkClient, body }));
+  }
+
+  /** Day closes of the sites the caller may read (sales.day_close.read). */
+  listDayCloses(query: {
+    page?: number;
+    pageSize?: number;
+    siteId?: string;
+    from?: string;
+    to?: string;
+    status?: "open" | "closed";
+    search?: string;
+  }): Promise<DayClosePage> {
+    return this.read(
+      listDayCloses({
+        client: this.sdkClient,
+        query: {
+          page: query.page,
+          page_size: query.pageSize,
+          site_id: query.siteId,
+          from: query.from,
+          to: query.to,
+          status: query.status,
+          search: query.search,
+        },
+      }),
+    );
+  }
+
+  /** One day close with its lines, tips, cash and tip-box figures, and the closed artifacts. */
+  getDayClose(id: string): Promise<DayClose> {
+    return this.read(getDayClose({ client: this.sdkClient, path: { id } }));
+  }
+
+  /** Creates the open day close for a site and business date (sales.day_close.write). */
+  createDayClose(body: CreateDayCloseInput): Promise<DayClose> {
+    return this.read(createDayClose({ client: this.sdkClient, body }));
+  }
+
+  /** Saves an open day close; `expected_version` guards against a stale edit. */
+  updateDayClose(id: string, body: UpdateDayCloseInput): Promise<DayClose> {
+    return this.read(
+      updateDayClose({ client: this.sdkClient, path: { id }, body }),
+    );
+  }
+
+  /** Locks an open day close and posts its entries (sales.day_close.finalize). */
+  closeDayClose(id: string, body: CloseDayCloseInput): Promise<DayClose> {
+    return this.read(
+      closeDayClose({ client: this.sdkClient, path: { id }, body }),
+    );
+  }
+
+  /** Reopens a closed day close with a reason and reverses its postings (sales.day_close.reopen). */
+  reopenDayClose(id: string, body: ReopenDayCloseInput): Promise<DayClose> {
+    return this.read(
+      reopenDayClose({ client: this.sdkClient, path: { id }, body }),
+    );
+  }
+
+  /** Append-only revision history of one day close. */
+  listDayCloseRevisions(id: string): Promise<DayCloseRevision[]> {
+    return this.read(
+      listDayCloseRevisions({ client: this.sdkClient, path: { id } }),
+    );
+  }
+
+  /** Unclosed previous-day day closes in the caller's site scope. */
+  getDayCloseSummary(): Promise<DayCloseSummary> {
+    return this.read(getDayCloseSummary({ client: this.sdkClient }));
+  }
+
+  /** Active and inactive sales channels (sales.channels.read). */
+  listSalesChannels(includeInactive = false): Promise<SalesChannel[]> {
+    return this.read(
+      listSalesChannels({
+        client: this.sdkClient,
+        query: { include_inactive: includeInactive },
+      }),
+    );
+  }
+
+  /** The closed payment-method catalog. */
+  listSalesPaymentMethods(): Promise<SalesPaymentMethod[]> {
+    return this.read(listSalesPaymentMethods({ client: this.sdkClient }));
+  }
+
+  /** Per-site payment method to money account mappings. */
+  listSitePaymentMethodAccounts(
+    siteId: string,
+  ): Promise<PaymentMethodAccount[]> {
+    return this.read(
+      listSitePaymentMethodAccounts({
+        client: this.sdkClient,
+        path: { siteId },
+      }),
+    );
+  }
+
+  /** Replaces the site's payment method mappings (sales.channels.manage or sales.day_close.finalize). */
+  replaceSitePaymentMethodAccounts(
+    siteId: string,
+    body: PutPaymentMethodAccountsInput,
+  ): Promise<PaymentMethodAccount[]> {
+    return this.read(
+      replaceSitePaymentMethodAccounts({
+        client: this.sdkClient,
+        path: { siteId },
+        body,
+      }),
+    );
   }
 
   private async read<T>(operation: OperationResult<T>): Promise<T> {

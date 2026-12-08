@@ -13,6 +13,7 @@ import { me } from "./copy/me";
 import { org } from "./copy/org";
 import { orgMembers } from "./copy/org-members";
 import { people } from "./copy/people";
+import { sales } from "./copy/sales";
 import { shell } from "./copy/shell";
 
 /** Every copy area, in the order its keys are merged. A new file in ./copy is added here and to messages.test.ts. */
@@ -33,6 +34,7 @@ export const copyAreas = {
   org,
   orgMembers,
   people,
+  sales,
 } as const;
 
 export const messages = {
@@ -53,6 +55,7 @@ export const messages = {
     ...org.fa,
     ...orgMembers.fa,
     ...people.fa,
+    ...sales.fa,
   },
   en: {
     ...common.en,
@@ -71,6 +74,7 @@ export const messages = {
     ...org.en,
     ...orgMembers.en,
     ...people.en,
+    ...sales.en,
   },
 } as const;
 

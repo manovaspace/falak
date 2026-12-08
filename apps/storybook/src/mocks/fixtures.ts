@@ -70,6 +70,11 @@ export const ALL_PERMISSIONS: string[] = [
   "expenses.history.restore",
   "expenses.categories.manage",
   "finance.accounts.read",
+  "sales.day_close.read",
+  "sales.day_close.write",
+  "sales.day_close.finalize",
+  "sales.day_close.reopen",
+  "sales.channels.read",
   "finance.accounts.manage",
   "finance.accounts.reconcile",
   "finance.providers.manage",
@@ -86,7 +91,12 @@ export const ALL_PERMISSIONS: string[] = [
   "settings.modules.manage",
 ];
 
-export const ALL_MODULES: ModuleName[] = ["inventory", "finance", "people"];
+export const ALL_MODULES: ModuleName[] = [
+  "inventory",
+  "finance",
+  "sales",
+  "people",
+];
 
 export const MOCK_ORG_FRYTO: Org = {
   id: MOCK_ORG_ID,
