@@ -1,4 +1,5 @@
 import ChequeBooksRoute from "@falak/web/app/(ops)/finance/cheques/books/page";
+import ChequeCalendarRoute from "@falak/web/app/(ops)/finance/cheques/calendar/page";
 import GuaranteesRoute from "@falak/web/app/(ops)/finance/cheques/guarantees/page";
 import ChequesRoute from "@falak/web/app/(ops)/finance/cheques/page";
 import OpsLayout from "@falak/web/app/(ops)/layout";
@@ -154,4 +155,16 @@ export const GuaranteeDetail: StoryObj = {
     falakMock: { permissions: CHEQUE_PERMISSIONS },
   },
   render: renderGuarantees,
+};
+
+export const ChequeCalendar: StoryObj = {
+  parameters: {
+    falakRouter: { pathname: "/finance/cheques/calendar" },
+    falakMock: { permissions: CHEQUE_PERMISSIONS },
+  },
+  render: () => (
+    <OpsLayout>
+      <ChequeCalendarRoute />
+    </OpsLayout>
+  ),
 };

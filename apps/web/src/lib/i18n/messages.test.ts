@@ -6,6 +6,7 @@ import { describe, it } from "node:test";
 import { accessRequests } from "./copy/access-requests";
 import { accessReview } from "./copy/access-review";
 import { chequeBooks } from "./copy/cheque-books";
+import { chequeCalendar } from "./copy/cheque-calendar";
 import { chequeTransitions } from "./copy/cheque-transitions";
 import { cheques } from "./copy/cheques";
 import { financeReports } from "./copy/finance-reports";
@@ -184,6 +185,7 @@ const ADDED_AFTER_SPLIT = [
   ...Object.keys(accessRequests.fa),
   ...Object.keys(chequeTransitions.fa),
   ...Object.keys(chequeBooks.fa),
+  ...Object.keys(chequeCalendar.fa),
   ...Object.keys(guarantees.fa),
 ];
 

@@ -1,5 +1,9 @@
 {
   "keys": [
+    "/storybook/pages-cheques--cheque-calendar|390|smallTargets|button.min-w-0.rounded-[var(--rounded-field,var(--radius-lg))] \"۱۴۰۵/۰۹/۱۸\"",
+    "/storybook/pages-cheques--cheque-calendar|390|smallTargets|button.min-w-0.rounded-[var(--rounded-field,var(--radius-lg))] \"۱۴۰۵/۱۰/۱۸\"",
+    "/storybook/pages-cheques--cheque-calendar|768|smallTargets|button.min-w-0.rounded-[var(--rounded-field,var(--radius-lg))] \"۱۴۰۵/۰۹/۱۸\"",
+    "/storybook/pages-cheques--cheque-calendar|768|smallTargets|button.min-w-0.rounded-[var(--rounded-field,var(--radius-lg))] \"۱۴۰۵/۱۰/۱۸\"",
     "/storybook/pages-finance--home|390|smallTargets|a.ui-row__action \"خریدهای پرداخت‌نشده\"",
     "/storybook/pages-finance--home|768|smallTargets|a.ui-row__action \"خریدهای پرداخت‌نشده\"",
     "/storybook/pages-finance--payments-empty|390|smallTargets|button.inline-flex.shrink-0 \"ثبت پرداخت\"",

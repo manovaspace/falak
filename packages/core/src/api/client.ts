@@ -27,10 +27,12 @@ import type {
   ChequeBookCloseInput,
   ChequeBookCreate,
   ChequeBookPage,
+  ChequeCalendar,
   ChequeCreate,
   ChequeEventList,
   ChequeFollowUpInput,
   ChequePage,
+  ChequeReminders,
   ChequeReverseBounceInput,
   ChequeTransitionInput,
   CloseDayCloseInput,
@@ -78,6 +80,8 @@ import type {
   FiscalPeriodCloseResult,
   FiscalPeriodReopenResult,
   GetCashReportData,
+  GetChequeCalendarData,
+  GetChequeRemindersData,
   GetCurrentAccountData,
   GetDiscrepanciesSummaryData,
   GetMovementSummaryData,
@@ -265,6 +269,8 @@ import {
   getCategory,
   getCheque,
   getChequeBook,
+  getChequeCalendar,
+  getChequeReminders,
   getCurrentAccount,
   getDashboardSummary,
   getDayClose,
@@ -1895,6 +1901,20 @@ export class OpsApiClient {
   /** One payment cheque with its attachments and the actions the caller may run. */
   getCheque(id: string): Promise<Cheque> {
     return this.read(getCheque({ client: this.sdkClient, path: { id } }));
+  }
+
+  /** Cheque due-date calendar grouped by day with running balance after issued cheques. */
+  getChequeCalendar(
+    query?: NonNullable<GetChequeCalendarData["query"]>,
+  ): Promise<ChequeCalendar> {
+    return this.read(getChequeCalendar({ client: this.sdkClient, query }));
+  }
+
+  /** Actionable cheque reminders for the finance home strip. */
+  getChequeReminders(
+    query?: NonNullable<GetChequeRemindersData["query"]>,
+  ): Promise<ChequeReminders> {
+    return this.read(getChequeReminders({ client: this.sdkClient, query }));
   }
 
   /** Records an issued or received payment cheque. */

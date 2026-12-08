@@ -18,4 +18,9 @@ export const chequeKeys = {
     [...queryRoots.cheques, "books", "list", filters] as const,
   bookDetail: (id: string) =>
     [...queryRoots.cheques, "books", "detail", id] as const,
+  calendar: (query: Record<string, string | undefined>) =>
+    [...queryRoots.cheques, "calendar", query] as const,
+  reminders: (siteId?: string) =>
+    [...queryRoots.cheques, "reminders", siteId ?? ""] as const,
+  sites: () => [...queryRoots.cheques, "sites"] as const,
 };
