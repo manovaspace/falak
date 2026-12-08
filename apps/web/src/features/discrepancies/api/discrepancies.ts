@@ -1,10 +1,8 @@
 "use client";
 
 import type {
-  Discrepancy,
   DiscrepancyDismissInput,
   DiscrepancyKind,
-  DiscrepancyPage,
   DiscrepancyUpdateInput,
 } from "@falak/core/api/generated";
 import {
@@ -22,25 +20,6 @@ import {
   toRequest,
 } from "../model/resolve-form";
 import { discrepancyKeys } from "./keys";
-import type {
-  DiscrepancyRecord,
-  DiscrepancyRecordPage,
-  DiscrepancyRefSummary,
-} from "./types";
-
-/** The generated `ref_summaries` type is wrong; the cast is confined to this function. */
-function toRecord(record: Discrepancy): DiscrepancyRecord {
-  return {
-    ...record,
-    ref_summaries: record.ref_summaries as unknown as
-      | DiscrepancyRefSummary[]
-      | undefined,
-  };
-}
-
-function toRecordPage(page: DiscrepancyPage): DiscrepancyRecordPage {
-  return { ...page, items: page.items.map(toRecord) };
-}
 
 export type ResolveBody = Extract<
   ResolveRequest,
@@ -58,7 +37,7 @@ export function useDiscrepancyPages(queries: readonly InboxListQuery[]) {
   return useQueries({
     queries: queries.map((query) => ({
       queryKey: discrepancyKeys.list(query),
-      queryFn: () => opsApi.listDiscrepancies(query).then(toRecordPage),
+      queryFn: () => opsApi.listDiscrepancies(query),
       enabled: can("discrepancies.read"),
     })),
   });
@@ -68,7 +47,7 @@ export function useDiscrepancy(id: string, enabled = true) {
   const can = useCan();
   return useQuery({
     queryKey: discrepancyKeys.detail(id),
-    queryFn: () => opsApi.getDiscrepancy(id).then(toRecord),
+    queryFn: () => opsApi.getDiscrepancy(id),
     enabled: enabled && Boolean(id) && can("discrepancies.read"),
   });
 }
@@ -96,7 +75,7 @@ export function useUpdateDiscrepancy() {
   const client = useQueryClient();
   return useMutation({
     mutationFn: ({ id, body }: { id: string; body: DiscrepancyUpdateInput }) =>
-      opsApi.updateDiscrepancy(id, body).then(toRecord),
+      opsApi.updateDiscrepancy(id, body),
     onSuccess: (record) => {
       client.setQueryData(discrepancyKeys.detail(record.id), record);
       void client.invalidateQueries({ queryKey: discrepancyKeys.lists() });
@@ -122,8 +101,8 @@ export function useResolveDiscrepancy() {
     mutationFn: ({ id, choice, kind, note }: ResolveDiscrepancyInput) => {
       const request = toRequest(choice, kind, note);
       return request.endpoint === "dismiss"
-        ? opsApi.dismissDiscrepancy(id, request.body).then(toRecord)
-        : opsApi.resolveDiscrepancy(id, request.body).then(toRecord);
+        ? opsApi.dismissDiscrepancy(id, request.body)
+        : opsApi.resolveDiscrepancy(id, request.body);
     },
     onSuccess: (record) => {
       client.setQueryData(discrepancyKeys.detail(record.id), record);

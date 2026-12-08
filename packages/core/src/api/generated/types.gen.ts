@@ -3111,15 +3111,21 @@ export type EntityRef = {
     module: string;
     type: string;
     id: string;
+    version?: number;
+};
+
+export type EntityRefMoney = {
+    amount_minor_units: string;
+    currency: string;
 };
 
 export type EntityRefSummary = {
-    module: string;
-    type: string;
-    id: string;
-    title: string;
-    subtitle?: string | null;
-    status?: string | null;
+    ref: EntityRef;
+    accessible: boolean;
+    label: string;
+    status?: string;
+    path?: string;
+    amount?: EntityRefMoney | null;
 };
 
 export type ReconcileMoneyAccountInput = {

@@ -5161,6 +5161,10 @@
           },
           "type": {
             "type": "string"
+          },
+          "version": {
+            "format": "int64",
+            "type": "integer"
           }
         },
         "required": [
@@ -5170,39 +5174,53 @@
         ],
         "type": "object"
       },
-      "EntityRefSummary": {
+      "EntityRefMoney": {
         "properties": {
-          "id": {
-            "format": "uuid",
+          "amount_minor_units": {
             "type": "string"
           },
-          "module": {
-            "type": "string"
-          },
-          "status": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "subtitle": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "title": {
-            "type": "string"
-          },
-          "type": {
+          "currency": {
             "type": "string"
           }
         },
         "required": [
-          "module",
-          "type",
-          "id",
-          "title"
+          "amount_minor_units",
+          "currency"
+        ],
+        "type": "object"
+      },
+      "EntityRefSummary": {
+        "properties": {
+          "accessible": {
+            "type": "boolean"
+          },
+          "amount": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EntityRefMoney"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "label": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string"
+          },
+          "ref": {
+            "$ref": "#/components/schemas/EntityRef"
+          },
+          "status": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "ref",
+          "accessible",
+          "label"
         ],
         "type": "object"
       },
