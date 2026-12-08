@@ -1193,6 +1193,122 @@ async function handleApiRequest(
   if (path === "/api/v1/reference-units") {
     return jsonResponse(MOCK_API_REFERENCE_UNITS);
   }
+  if (path === "/api/v1/reports/profit-and-loss") {
+    const unit = url.searchParams.get("unit") ?? "TOMAN";
+    return jsonResponse({
+      unit,
+      decimals: unit === "TOMAN" ? 0 : 2,
+      sales: {
+        gross: unit === "TOMAN" ? "150000000" : "2500.00",
+        refunds: unit === "TOMAN" ? "5000000" : "80.00",
+        net: unit === "TOMAN" ? "145000000" : "2420.00",
+        by_category: [
+          {
+            category_id: "cat-sales-1",
+            name_fa: "فروش سالن",
+            name_en: "Dine-in sales",
+            amount: unit === "TOMAN" ? "145000000" : "2420.00",
+          },
+        ],
+      },
+      cost_of_sales: {
+        total: unit === "TOMAN" ? "52000000" : "860.00",
+        by_category: [
+          {
+            category_id: "cat-cos-1",
+            name_fa: "مواد اولیه",
+            name_en: "Ingredients",
+            amount: unit === "TOMAN" ? "52000000" : "860.00",
+          },
+        ],
+      },
+      gross_profit: unit === "TOMAN" ? "93000000" : "1560.00",
+      food_cost_percent: "35.86",
+      staff: {
+        total: unit === "TOMAN" ? "30000000" : "500.00",
+        by_category: [],
+        payroll_masked: false,
+        by_person: [
+          {
+            party_id: "p-1",
+            name: "علی رضایی",
+            amount: unit === "TOMAN" ? "30000000" : "500.00",
+          },
+        ],
+      },
+      operating: {
+        total: unit === "TOMAN" ? "18000000" : "300.00",
+        by_category: [
+          {
+            category_id: "cat-op-1",
+            name_fa: "اجاره",
+            name_en: "Rent",
+            amount: unit === "TOMAN" ? "18000000" : "300.00",
+          },
+        ],
+      },
+      operating_profit: unit === "TOMAN" ? "45000000" : "760.00",
+      labor_cost_percent: "20.69",
+      other_income: { total: "0", by_category: [] },
+      tax: { total: "0", by_category: [] },
+      net_profit: unit === "TOMAN" ? "45000000" : "760.00",
+      outside_profit: {
+        assets: "0",
+        owner: "0",
+        financing: "0",
+        held_for_others: "0",
+        transfers: { in: "0", out: "0", net: "0" },
+      },
+      valuation_warnings: { stale_count: 0, missing_count: 0 },
+    });
+  }
+  if (path === "/api/v1/reports/cash") {
+    return jsonResponse({
+      currency: "IRR",
+      total_balance_minor: "125000000",
+      accounts: [
+        {
+          account_id: "acc-cash-1",
+          kind: "cash",
+          label: "صندوق سالن",
+          site_name: "شعبه مرکزی",
+          currency: "IRR",
+          is_tip_box: false,
+          is_active: true,
+          balance_minor_units: "125000000",
+        },
+      ],
+    });
+  }
+  if (path === "/api/v1/reports/totals") {
+    const groupBy = url.searchParams.get("group_by") ?? "site";
+    const unit = url.searchParams.get("unit") ?? "TOMAN";
+    return jsonResponse({
+      group_by: groupBy,
+      unit,
+      decimals: unit === "TOMAN" ? 0 : 2,
+      groups: [
+        {
+          key: "site-1",
+          label: "شعبه مرکزی",
+          label_fa: "شعبه مرکزی",
+          label_en: "Main branch",
+          in_amount: "60000000",
+          out_amount: "15000000",
+          net_amount: "45000000",
+          amount: "45000000",
+          entry_count: 120,
+          stale_count: 0,
+          missing_count: 0,
+        },
+      ],
+      total_in: "60000000",
+      total_out: "15000000",
+      total_net: "45000000",
+      entry_count: 120,
+      valuation_warnings: { stale_count: 0, missing_count: 0 },
+    });
+  }
   if (path === "/api/v1/transfers" && method === "POST") {
     const body = parseBody<TransferCreate>(init);
     const fromAcc = moneyAccountsDb.find((a) => a.id === body.money_account_id);

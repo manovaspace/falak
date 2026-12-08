@@ -572,6 +572,30 @@ describe("discrepancy paths", () => {
   });
 });
 
+describe("finance report paths", () => {
+  it("reads P&L, cash, totals and their CSV exports", async () => {
+    const { client, calls } = recordingClient({});
+    await client.getProfitAndLossReport({ from: "2026-11-22", unit: "USD" });
+    await client.exportProfitAndLossReportCsv({ from: "2026-11-22" });
+    await client.getCashReport({ at: "2026-12-08" });
+    await client.exportCashReportCsv({ at: "2026-12-08" });
+    await client.getTotalsReport({ group_by: "site", unit: "TOMAN" });
+    await client.exportTotalsReportCsv({ group_by: "nature" });
+    assert.equal(
+      calls[0]?.path,
+      "/reports/profit-and-loss?from=2026-11-22&unit=USD",
+    );
+    assert.equal(
+      calls[1]?.path,
+      "/reports/profit-and-loss.csv?from=2026-11-22",
+    );
+    assert.equal(calls[2]?.path, "/reports/cash?at=2026-12-08");
+    assert.equal(calls[3]?.path, "/reports/cash.csv?at=2026-12-08");
+    assert.equal(calls[4]?.path, "/reports/totals?group_by=site&unit=TOMAN");
+    assert.equal(calls[5]?.path, "/reports/totals.csv?group_by=nature");
+  });
+});
+
 describe("client.ts source guards", () => {
   it("passes a client property to every call of a named import from ./generated", () => {
     const sourceFile = parseClientSource();

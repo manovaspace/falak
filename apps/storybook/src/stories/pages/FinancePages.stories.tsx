@@ -4,6 +4,7 @@ import FinanceCurrentAccountsRoute from "@falak/web/app/(ops)/finance/current-ac
 import ExpensesRoute from "@falak/web/app/(ops)/finance/expenses/page";
 import FinanceOverviewRoute from "@falak/web/app/(ops)/finance/page";
 import FinancePaymentsRoute from "@falak/web/app/(ops)/finance/payments/page";
+import FinanceReportsRoute from "@falak/web/app/(ops)/finance/reports/page";
 import OpsLayout from "@falak/web/app/(ops)/layout";
 import type { Decorator, Meta, StoryObj } from "@storybook/react-vite";
 import { useEffect } from "react";
@@ -433,4 +434,33 @@ export const CurrentAccountDetail: StoryObj = {
     },
   },
   render: renderCurrentAccounts,
+};
+
+function renderReports() {
+  return (
+    <OpsLayout>
+      <FinanceReportsRoute />
+    </OpsLayout>
+  );
+}
+
+export const ReportsPnl: StoryObj = {
+  parameters: {
+    falakRouter: { pathname: "/finance/reports" },
+  },
+  render: renderReports,
+};
+
+export const ReportsCash: StoryObj = {
+  parameters: {
+    falakRouter: { pathname: "/finance/reports", search: "?tab=cash" },
+  },
+  render: renderReports,
+};
+
+export const ReportsTotals: StoryObj = {
+  parameters: {
+    falakRouter: { pathname: "/finance/reports", search: "?tab=totals" },
+  },
+  render: renderReports,
 };

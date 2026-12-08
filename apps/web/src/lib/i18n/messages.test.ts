@@ -4,6 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { describe, it } from "node:test";
 import { cheques } from "./copy/cheques";
+import { financeReports } from "./copy/finance-reports";
 import { sales } from "./copy/sales";
 import { copyAreas, messages } from "./messages";
 
@@ -81,6 +82,8 @@ const ADDED_AFTER_SPLIT = [
   ...Object.keys(sales.fa),
   // The cheque register copy was added after the split.
   ...Object.keys(cheques.fa),
+  // The finance reports copy was added after the split.
+  ...Object.keys(financeReports.fa),
   "discrepancyNavTitle",
   "discrepancyTitle",
   "discrepancyDetailTitle",
