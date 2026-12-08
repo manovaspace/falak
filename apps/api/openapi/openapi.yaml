@@ -7278,7 +7278,10 @@ components:
       required: [version, state]
       properties:
         version: { type: integer, format: int64, description: 0 until the first save }
-        state: { type: [object, "null"], description: The document; null until the first save }
+        state:
+          type: [object, "null"]
+          description: >
+            The document. It is null until the first save. Each employee has the read-only fields party_id and engagement_id. Each value is the id of the employee's link, or null when the employee has no link. A save ignores these two fields.
         updated_by: { type: string }
         updated_at: { type: string, format: date-time }
     WorkLog:
@@ -7326,9 +7329,10 @@ components:
       allOf:
         - { $ref: "#/components/schemas/Payslip" }
         - type: object
-          required: [lines]
+          required: [lines, advance_settlement_minor_units]
           properties:
             lines: { type: array, items: { $ref: "#/components/schemas/PayslipLine" } }
+            advance_settlement_minor_units: { type: string, description: The advance that the payslip settles on pay, in Rial minor units. The value is "0" when there is no advance. Answers to a caller without people.payroll.read do not contain this field. }
             finance:
               type: object
               description: The staff entry and payment this payslip posted (requires people.payroll.read)

@@ -18,8 +18,8 @@ document later without changing the route.
 
 | Route | Answer |
 | --- | --- |
-| `GET /api/v1/people/state` | `{version, state, updated_by, updated_at}`. Before the first save: `{version: 0, state: null}`. `Cache-Control: no-store`. |
-| `PUT /api/v1/people/state` | Body `{version, state}`. `version` is the version last read (0 for none). `200` with the new version, `400` for an invalid document (`invalid_people_record`) or an amount that is not a whole Toman (`fractional_toman`, with `details.items`), `409 {error: "version_conflict", current_version}` for a stale write (nothing is changed). |
+| `GET /api/v1/people/state` | `{version, state, updated_by, updated_at}`. Before the first save: `{version: 0, state: null}`. `Cache-Control: no-store`. Each employee in `state.employees` carries the read-only `party_id` and `engagement_id` of its link, or `null` when it has none (an employee saved before the link existed). See [Employees as parties](#employees-as-parties). |
+| `PUT /api/v1/people/state` | Body `{version, state}`. `version` is the version last read (0 for none). A save drops `party_id` and `engagement_id` from each employee before it stores the document, so a client cannot write the links. The answer carries the links that hold after the save. `200` with the new version, `400` for an invalid document (`invalid_people_record`) or an amount that is not a whole Toman (`fractional_toman`, with `details.items`), `409 {error: "version_conflict", current_version}` for a stale write (nothing is changed). |
 
 A disabled module answers `403 {error: "module_not_enabled", module: "people"}` before the
 permission check (ADR-045 D8).
@@ -42,6 +42,11 @@ Payslips).
 Every employee is a party with one staff role and one full-time engagement in the party
 directory (`parties`, ADR-081). `people.employee_parties` maps each employee id to its
 `party_id` and `engagement_id`; the link is by stored id, never by name or phone.
+
+The state answer (`GET` and the `PUT` answer) shows the link on each employee as read-only
+`party_id` and `engagement_id` (the ids are the link's, `null` when the employee has no link). The
+fields come from `people.employee_parties` in the same read transaction as the document. They are
+not part of the stored document, and every other field of the document is returned as stored.
 
 A party can be more than an employee: an owner, a member, a customer or a supplier can share it.
 People changes such a party only as far as the employee owns it:
@@ -197,6 +202,12 @@ It is posted through the finance ledger, never written by People:
 Storage: `people.payslip_advance_settlements` (migration `00102`), one row per payslip with the
 amount and, once paid, the ids of the repayment entry and its two payments. A settlement change is
 recorded in the payslip revisions as `advance_set`.
+
+Every payslip detail answer carries `advance_settlement_minor_units` (Rial minor units as text, `"0"`
+when the payslip has no settlement). `GET /api/v1/people/payslips/{id}`, the settlement route and the
+approve, pay, void, payment void and note routes all return it, so a reload shows the cash to pay.
+The field is part of the amounts a caller without `people.payroll.read` never gets: those callers
+receive only `id`, `period`, `status` and `version` from the action routes, and the read is refused.
 
 Not built: advance limits, loans with schedules or interest, and voiding an advance from People (the
 finance routes void it like any financing entry, and refuse while a repayment is allocated).

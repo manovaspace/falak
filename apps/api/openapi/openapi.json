@@ -13193,6 +13193,11 @@
           },
           {
             "properties": {
+              "advance_settlement_minor_units": {
+                "description": "The advance that the payslip settles on pay",
+                "in Rial minor units. The value is \"0\" when there is no advance. Answers to a caller without people.payroll.read do not contain this field.": null,
+                "type": "string"
+              },
               "finance": {
                 "description": "The staff entry and payment this payslip posted (requires people.payroll.read)",
                 "properties": {
@@ -13245,7 +13250,8 @@
               }
             },
             "required": [
-              "lines"
+              "lines",
+              "advance_settlement_minor_units"
             ],
             "type": "object"
           }
@@ -13382,7 +13388,7 @@
       "PeopleDocument": {
         "properties": {
           "state": {
-            "description": "The document; null until the first save",
+            "description": "The document. It is null until the first save. Each employee has the read-only fields party_id and engagement_id. Each value is the id of the employee's link, or null when the employee has no link. A save ignores these two fields.\n",
             "type": [
               "object",
               "null"

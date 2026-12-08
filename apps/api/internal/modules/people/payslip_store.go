@@ -729,6 +729,14 @@ func (s *Store) loadPayslip(ctx context.Context, queries *sqlcgen.Queries, org u
 	payslip.MoneyAccountID = nullUUIDPtrFrom(state.MoneyAccountID)
 	payslip.PaidAt = nullTimePtr(state.PaidAt)
 	payslip.DocumentDraftHash = nullStringPtr(state.DocumentDraftHash)
+	settled, err := queries.GetPayslipAdvanceSettlementAmount(ctx, sqlcgen.GetPayslipAdvanceSettlementAmountParams{OrgID: org, PayslipID: payslip.ID})
+	if err != nil {
+		return Payslip{}, err
+	}
+	payslip.AdvanceSettlementMinor, err = strconv.ParseInt(settled, 10, 64)
+	if err != nil {
+		return Payslip{}, fmt.Errorf("people: payslip advance settlement: %w", err)
+	}
 	rows, err := queries.ListPayslipLines(ctx, sqlcgen.ListPayslipLinesParams{OrgID: org, PayslipID: payslip.ID})
 	if err != nil {
 		return Payslip{}, err

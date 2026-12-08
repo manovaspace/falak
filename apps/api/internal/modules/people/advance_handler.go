@@ -108,12 +108,6 @@ type advanceSettlementRequest struct {
 	AmountMinorUnits string `json:"amount_minor_units"`
 }
 
-// advanceSettlementJSON is the payslip after a settlement change, with the settlement amount.
-type advanceSettlementJSON struct {
-	payslipDetailJSON
-	AdvanceSettlementMinorUnits string `json:"advance_settlement_minor_units"`
-}
-
 // setAdvanceSettlement sets how much of an advance a draft payslip settles on pay.
 // Zero removes it. The route needs people.manage and people.payroll.read, and the
 // gate checks finance.entries.write, the same permission that approves the payslip.
@@ -143,14 +137,8 @@ func (h Handler) setAdvanceSettlement(c fiber.Ctx) error {
 	if err != nil {
 		return payslipError(c, err)
 	}
-	settled, err := h.Payslips.AdvanceSettlementMinor(c.Context(), id)
-	if err != nil {
-		return payslipError(c, err)
-	}
-	return c.JSON(advanceSettlementJSON{
-		payslipDetailJSON:           payslipDetailResponse(item),
-		AdvanceSettlementMinorUnits: formatMinor(settled),
-	})
+	// The detail carries advance_settlement_minor_units, the same value a reload reads.
+	return c.JSON(payslipDetailResponse(item))
 }
 
 // parseAdvanceMinor reads an advance amount in Rial minor units: a positive whole Toman.
