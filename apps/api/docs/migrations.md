@@ -7,7 +7,7 @@ the schema at start-up; it only checks that the applied version is current.
 ## Numbering
 
 - A new migration takes the next free number above the current maximum. The
-  current maximum is `00107`, so the next file is `00108_<name>.sql`.
+  current maximum is `00109`, so the next file is `00110_<name>.sql`.
 - Never reuse a gap. Do not add a file at a number that has no file, even when
   the gap looks like a lost migration. A database that has already run a number
   skips a different file at that number.
@@ -1232,3 +1232,21 @@ seed never overwrites an existing row. An inheriting row stores its effective li
    the limit that was in effect.
 4. If the down step or the previous image fails, restore the dump:
    `pg_restore --clean --if-exists --dbname "$DATABASE_URL" role-amount-limits-before-00108.dump`.
+
+## 00109 people work log void
+
+`00109_people_work_log_void.sql` (manovaspace/falak#1176) adds `voided_at`, `voided_by_subject` and
+`void_reason` to `people.work_logs`, set together by a void. The one-log-per-day key becomes a
+partial unique index on live logs (`work_logs_org_engagement_day_live_key`), so a voided day can be
+recorded again. The guard trigger allows one update: the void of a live log, which changes only the
+three void columns. The runtime role gets `UPDATE` on those three columns only.
+
+### Named rollback: `work-log-void-rollback`
+
+1. Take a dump first: `pg_dump --format=custom --file work-log-void-before-00109.dump "$DATABASE_URL"`.
+2. Roll back exactly one migration: `go -C apps/api run ./cmd/migrate down`. It refuses while any
+   voided log exists, because the void record would be lost. A database with voided logs cannot
+   roll back without losing them; dump first and decide with the owner. When it has none, the down
+   step restores the table-wide day key and the 00100 guard.
+3. If the down step fails, restore the dump:
+   `pg_restore --clean --if-exists --dbname "$DATABASE_URL" work-log-void-before-00109.dump`.

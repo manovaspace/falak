@@ -5132,6 +5132,24 @@
         },
         "type": "object"
       },
+      "EngagementRate": {
+        "properties": {
+          "effective_from": {
+            "format": "date",
+            "type": "string"
+          },
+          "rate_minor_units": {
+            "description": "Rial minor units as text (ten per Toman)",
+            "pattern": "^[0-9]+$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "effective_from",
+          "rate_minor_units"
+        ],
+        "type": "object"
+      },
       "EntityRef": {
         "properties": {
           "id": {
@@ -17469,6 +17487,27 @@
           "site_id": {
             "format": "uuid",
             "type": "string"
+          },
+          "void_reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "voided_at": {
+            "description": "Set only by the void route",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "voided_by": {
+            "description": "The subject that voided the log",
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
@@ -28416,6 +28455,18 @@
             }
           },
           {
+            "description": "Only parties with an active engagement of this type (hourly or daily). With site_id, the engagement must be at that site too.",
+            "in": "query",
+            "name": "engagement_type",
+            "schema": {
+              "enum": [
+                "hourly",
+                "daily"
+              ],
+              "type": "string"
+            }
+          },
+          {
             "description": "Maximum rows; defaults to 20 and is capped at 50.",
             "in": "query",
             "name": "limit",
@@ -29643,6 +29694,89 @@
       }
     },
     "/api/v1/people/engagement-rates": {
+      "get": {
+        "description": "Rates are Rial minor units as text: per hour for an hourly engagement, per shift for a daily one. `rate_in_effect` is the row with the latest `effective_from` on or before `as_of` (the civil day in Asia/Tehran), or null when none is in effect. `history` lists every row in date order; an engagement with no rate, or one the organization does not have, gets an empty history. A caller without people.payroll.read is refused and gets no amount. Responses are never cached.\n",
+        "operationId": "getPeopleEngagementRates",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "engagement_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "as_of": {
+                      "format": "date",
+                      "type": "string"
+                    },
+                    "engagement_id": {
+                      "format": "uuid",
+                      "type": "string"
+                    },
+                    "history": {
+                      "items": {
+                        "$ref": "#/components/schemas/EngagementRate"
+                      },
+                      "type": "array"
+                    },
+                    "rate_in_effect": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/components/schemas/EngagementRate"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "engagement_id",
+                    "as_of",
+                    "rate_in_effect",
+                    "history"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The rate in effect and the history of the engagement.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "example": "no-store",
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "engagement_id is not a UUID (invalid_query)"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "The caller lacks people.payroll.read"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Engagement rates are unavailable (service_unavailable)"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Read the rate in effect today and the rate history of an engagement (requires people.payroll.read)"
+      },
       "post": {
         "description": "Appends one rate row. The rate applies to the days from `effective_from` until the next rate row. A change mid-period is a new row, never an edit. The rate is Rial minor units as text: per hour for an hourly engagement, per shift for a daily one. A second row with the same date is refused (conflict). The rate must be a whole Toman: a multiple of 10 Rial minor units. A rate that is not is refused with 400 `fractional_toman`.\n",
         "operationId": "recordPeopleEngagementRate",
@@ -30415,7 +30549,7 @@
     },
     "/api/v1/people/work-logs": {
       "get": {
-        "description": "Work logs for `period` (YYYY-MM). A caller sees the logs of the sites its grant names, or of every site when the grant is organization-wide. Logs carry hours (`minutes`) or shifts, never money. Responses are never cached.\n",
+        "description": "Live work logs for `period` (YYYY-MM); voided logs are not listed. A caller sees the logs of the sites its grant names, or of every site when the grant is organization-wide. Logs carry hours (`minutes`) or shifts, never money. Responses are never cached.\n",
         "operationId": "listPeopleWorkLogs",
         "parameters": [
           {
@@ -30477,7 +30611,7 @@
         "summary": "List the work logs of one month, limited to the sites the caller holds (requires people.work_logs.record)"
       },
       "post": {
-        "description": "Appends one log. Exactly one of `minutes` (hourly engagement, 1 to 1440) and `shifts` (daily engagement, 1 to 10) is required. The caller must hold the permission at the log's site. The database refuses a log whose engagement is not hourly or daily, has no rate in effect on the date, or whose date is outside the engagement (invalid_body). A second log for the same engagement on the same day is refused (conflict). Logs are never edited or deleted.\n",
+        "description": "Appends one log. Exactly one of `minutes` (hourly engagement, 1 to 1440) and `shifts` (daily engagement, 1 to 10) is required. The caller must hold the permission at the log's site. The database refuses a log whose engagement is not hourly or daily, has no rate in effect on the date, or whose date is outside the engagement (invalid_body). A second live log for the same engagement on the same day is refused (conflict). A voided log does not hold its day, so the day can be recorded again. Logs are never edited or deleted; a wrong log is voided.\n",
         "operationId": "recordPeopleWorkLog",
         "requestBody": {
           "content": {
@@ -30563,6 +30697,79 @@
           }
         },
         "summary": "Record the hours or shifts one engagement worked on one day (requires people.work_logs.record at the site)"
+      }
+    },
+    "/api/v1/people/work-logs/{id}/void": {
+      "parameters": [
+        {
+          "in": "path",
+          "name": "id",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "type": "string"
+          }
+        }
+      ],
+      "post": {
+        "description": "Marks one live log as void. The row stays, with its reason and the subject that voided it, and the log no longer counts for pay. The void changes no other field and no rate. A voided log cannot be voided again or restored. The same engagement may record the day again.\n",
+        "operationId": "voidPeopleWorkLog",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "reason": {
+                    "maxLength": 500,
+                    "minLength": 1,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "reason"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkLog"
+                }
+              }
+            },
+            "description": "The voided log, with its void fields set."
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "A reason is required (reason_required), it is over 500 characters (invalid_reason), or the id is not a UUID (invalid_request)"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "The caller lacks people.work_logs.record at the log's site"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "No work log of the organization has that id (not_found)"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "The log is already void (conflict)"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Work logs are unavailable (service_unavailable)"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Void a wrong work log with a reason (requires people.work_logs.record at the log's site)"
       }
     },
     "/api/v1/plan": {

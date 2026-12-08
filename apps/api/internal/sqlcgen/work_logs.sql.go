@@ -13,6 +13,58 @@ import (
 	"github.com/google/uuid"
 )
 
+const getWorkLogForVoid = `-- name: GetWorkLogForVoid :one
+SELECT id, engagement_id, party_id, site_id, log_date, minutes, shifts, note,
+       recorded_by_subject, created_at, voided_at, voided_by_subject, void_reason
+FROM people.work_logs
+WHERE org_id = $1
+  AND id = $2
+FOR UPDATE
+`
+
+type GetWorkLogForVoidParams struct {
+	OrgID uuid.UUID
+	ID    uuid.UUID
+}
+
+type GetWorkLogForVoidRow struct {
+	ID                uuid.UUID
+	EngagementID      uuid.UUID
+	PartyID           uuid.UUID
+	SiteID            uuid.UUID
+	LogDate           time.Time
+	Minutes           sql.NullInt32
+	Shifts            sql.NullInt32
+	Note              sql.NullString
+	RecordedBySubject string
+	CreatedAt         time.Time
+	VoidedAt          sql.NullTime
+	VoidedBySubject   sql.NullString
+	VoidReason        sql.NullString
+}
+
+// Reads one log and locks it, so a void and a second void of the same log cannot both pass.
+func (q *Queries) GetWorkLogForVoid(ctx context.Context, arg GetWorkLogForVoidParams) (GetWorkLogForVoidRow, error) {
+	row := q.db.QueryRowContext(ctx, getWorkLogForVoid, arg.OrgID, arg.ID)
+	var i GetWorkLogForVoidRow
+	err := row.Scan(
+		&i.ID,
+		&i.EngagementID,
+		&i.PartyID,
+		&i.SiteID,
+		&i.LogDate,
+		&i.Minutes,
+		&i.Shifts,
+		&i.Note,
+		&i.RecordedBySubject,
+		&i.CreatedAt,
+		&i.VoidedAt,
+		&i.VoidedBySubject,
+		&i.VoidReason,
+	)
+	return i, err
+}
+
 const insertEngagementRate = `-- name: InsertEngagementRate :exec
 INSERT INTO people.engagement_rates (
   id, org_id, engagement_id, effective_from, rate_minor_units, created_by_subject
@@ -120,6 +172,47 @@ func (q *Queries) ListEngagementRates(ctx context.Context, orgID uuid.UUID) ([]L
 	return items, nil
 }
 
+const listRatesOfEngagement = `-- name: ListRatesOfEngagement :many
+SELECT effective_from, rate_minor_units::text AS rate_minor_units
+FROM people.engagement_rates
+WHERE org_id = $1
+  AND engagement_id = $2
+ORDER BY effective_from
+`
+
+type ListRatesOfEngagementParams struct {
+	OrgID        uuid.UUID
+	EngagementID uuid.UUID
+}
+
+type ListRatesOfEngagementRow struct {
+	EffectiveFrom  time.Time
+	RateMinorUnits string
+}
+
+func (q *Queries) ListRatesOfEngagement(ctx context.Context, arg ListRatesOfEngagementParams) ([]ListRatesOfEngagementRow, error) {
+	rows, err := q.db.QueryContext(ctx, listRatesOfEngagement, arg.OrgID, arg.EngagementID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListRatesOfEngagementRow
+	for rows.Next() {
+		var i ListRatesOfEngagementRow
+		if err := rows.Scan(&i.EffectiveFrom, &i.RateMinorUnits); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listWorkLogsForPeriod = `-- name: ListWorkLogsForPeriod :many
 SELECT id, engagement_id, party_id, site_id, log_date, minutes, shifts, note,
        recorded_by_subject, created_at
@@ -127,6 +220,7 @@ FROM people.work_logs
 WHERE org_id = $1
   AND log_date >= $2
   AND log_date < $3
+  AND voided_at IS NULL
   AND ($4::boolean OR site_id = ANY(string_to_array($5::text, ',')::uuid[]))
 ORDER BY log_date, site_id, party_id, id
 `
@@ -190,4 +284,36 @@ func (q *Queries) ListWorkLogsForPeriod(ctx context.Context, arg ListWorkLogsFor
 		return nil, err
 	}
 	return items, nil
+}
+
+const voidWorkLog = `-- name: VoidWorkLog :one
+UPDATE people.work_logs
+SET voided_at = now(),
+    voided_by_subject = $1,
+    void_reason = $2
+WHERE org_id = $3
+  AND id = $4
+  AND voided_at IS NULL
+RETURNING voided_at
+`
+
+type VoidWorkLogParams struct {
+	VoidedBySubject sql.NullString
+	VoidReason      sql.NullString
+	OrgID           uuid.UUID
+	ID              uuid.UUID
+}
+
+// Sets the void columns of a live log. Returns the time of the void; no row means the log is
+// already void or not in this organization.
+func (q *Queries) VoidWorkLog(ctx context.Context, arg VoidWorkLogParams) (sql.NullTime, error) {
+	row := q.db.QueryRowContext(ctx, voidWorkLog,
+		arg.VoidedBySubject,
+		arg.VoidReason,
+		arg.OrgID,
+		arg.ID,
+	)
+	var voided_at sql.NullTime
+	err := row.Scan(&voided_at)
+	return voided_at, err
 }

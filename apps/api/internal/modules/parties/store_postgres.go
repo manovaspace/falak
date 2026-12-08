@@ -135,6 +135,9 @@ func (s *PostgresStore) LookupPartyNames(ctx context.Context, filter PartyLookup
 	if filter.SiteID != nil && *filter.SiteID != uuid.Nil {
 		params.SiteID = uuid.NullUUID{UUID: *filter.SiteID, Valid: true}
 	}
+	if filter.EngagementType != "" {
+		params.EngagementType = sql.NullString{String: string(filter.EngagementType), Valid: true}
+	}
 	rows, err := s.queries.LookupPartyNames(ctx, params)
 	if err != nil {
 		return nil, err

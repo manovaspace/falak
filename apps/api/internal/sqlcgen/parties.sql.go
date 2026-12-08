@@ -746,27 +746,29 @@ WHERE p.org_id = $1::uuid
         AND (r.since IS NULL OR r.since <= tehran.today)
         AND (r.until IS NULL OR r.until >= tehran.today)
   ))
-  AND ($4::uuid IS NULL OR EXISTS (
+  AND (($4::uuid IS NULL AND $5::text IS NULL) OR EXISTS (
       SELECT 1
       FROM parties.engagements e
       WHERE e.org_id = p.org_id
         AND e.party_id = p.id
-        AND e.site_id = $4::uuid
         AND e.is_active = TRUE
+        AND ($4::uuid IS NULL OR e.site_id = $4::uuid)
+        AND ($5::text IS NULL OR e.type = $5::text)
   ))
-  AND ($5::text IS NULL
-       OR search_norm(p.display_name) LIKE '%' || search_norm($5::text) || '%')
+  AND ($6::text IS NULL
+       OR search_norm(p.display_name) LIKE '%' || search_norm($6::text) || '%')
 ORDER BY p.display_name ASC, p.id ASC
-LIMIT $6::int
+LIMIT $7::int
 `
 
 type LookupPartyNamesParams struct {
-	OrgID     uuid.UUID
-	PartyKind sql.NullString
-	PartyRole sql.NullString
-	SiteID    uuid.NullUUID
-	Search    sql.NullString
-	RowLimit  int32
+	OrgID          uuid.UUID
+	PartyKind      sql.NullString
+	PartyRole      sql.NullString
+	SiteID         uuid.NullUUID
+	EngagementType sql.NullString
+	Search         sql.NullString
+	RowLimit       int32
 }
 
 type LookupPartyNamesRow struct {
@@ -782,6 +784,7 @@ func (q *Queries) LookupPartyNames(ctx context.Context, arg LookupPartyNamesPara
 		arg.PartyKind,
 		arg.PartyRole,
 		arg.SiteID,
+		arg.EngagementType,
 		arg.Search,
 		arg.RowLimit,
 	)

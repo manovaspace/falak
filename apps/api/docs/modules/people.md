@@ -150,15 +150,22 @@ money design section 10.3). Three tables hold it:
   effect, in Rial minor units, per hour for hourly and per shift for daily. A rate change is a new
   row, never an edit. A row is refused for an engagement that is neither hourly nor daily.
 - `people.work_logs` records one day of one engagement: `minutes` (hourly, 1 to 1440) or `shifts`
-  (daily, 1 to 10), with party, site and an optional note. One log per engagement per day. Logs
-  are append-only. The database refuses a log whose engagement has no rate in effect on that date
-  or whose date is outside the engagement's dates.
+  (daily, 1 to 10), with party, site and an optional note. One live log per engagement per day. Logs
+  are never edited or deleted. A wrong log is voided: the row keeps `voided_at`, `voided_by_subject`
+  and `void_reason` (all set together, reason 1 to 500 characters), and the void counts for no pay.
+  A voided log does not hold its day, so the engagement can record that day again
+  (manovaspace/falak#1176, migration 00109). The database refuses a log whose engagement has no rate
+  in effect on that date or whose date is outside the engagement's dates. Its triggers allow one
+  change to a row, the void of a live log: the three void columns go from null to set, and every
+  other column stays as it was written. A second void, an un-void and a delete are refused.
 - `parties.engagements` is read, not changed: it holds the type, the dates and the site.
 
 | Route | Answer |
 | --- | --- |
-| `POST /api/v1/people/work-logs` | Records one log. `201` with the log, `400` for an invalid body or a log the database refuses, `403` when the caller lacks `people.work_logs.record` at the log's site, `409` for a second log on the same day. |
-| `GET /api/v1/people/work-logs?period=YYYY-MM` | The logs of the month the caller may see, in date order. Hours and shifts only, no money. |
+| `POST /api/v1/people/work-logs` | Records one log. `201` with the log, `400` for an invalid body or a log the database refuses, `403` when the caller lacks `people.work_logs.record` at the log's site, `409` for a second live log on the same day. |
+| `GET /api/v1/people/work-logs?period=YYYY-MM` | The live logs of the month the caller may see, in date order. Voided logs are not listed. Hours and shifts only, no money. |
+| `POST /api/v1/people/work-logs/{id}/void` `{reason}` | Voids one live log. Needs `people.work_logs.record` at the log's site; the void key is that record key, a default the owner did not name. `200` with the voided log. `400` `reason_required` for a blank reason or `invalid_reason` over 500 characters, `403` without the permission at the log's site, `404` `not_found` for an unknown log, `409` `conflict` when the log is already void. The void changes no rate and no other field. The void records the subject id in `voided_by`, as `recorded_by` does. |
+| `GET /api/v1/people/engagement-rates?engagement_id=` | The rate in effect on the civil day in Tehran (`rate_in_effect`, or null) and the whole history in date order. Needs `people.payroll.read` alone; a caller without it gets `403` and no amount. An engagement with no rate, or one the organization does not have, gets an empty history. |
 | `POST /api/v1/people/engagement-rates` | Sets a rate from a date. Needs `people.manage` and `people.payroll.read`. A rate must be a multiple of 10 Rial minor units; any other rate is refused with `400 fractional_toman`. |
 
 `people.work_logs.record` is site-scoped: a site manager records and reads logs for the sites its
@@ -171,7 +178,10 @@ rounded half up to a whole Rial per log. Logs outside the period are skipped.
 Payslip generation (`GeneratePayslips`) prices the period's logs with `CalculateWorkPay` and adds
 one `work` line per engagement (code `hourly:<engagement id>` or `daily:<engagement id>`). The work
 total adds to gross and net pay. A log that cannot be priced (no rate in effect, out of the
-engagement dates) stops generation with `409 conflict`, so no party is paid short.
+engagement dates) stops generation with `409 conflict`, so no party is paid short. A voided log is
+excluded in the query itself (`ListWorkLogsForPeriod`), so both the list and the pay see live logs only.
+A void after a payslip for that period is approved or paid leaves that payslip unchanged; the void does
+not regenerate it.
 
 ## Staff advances
 
