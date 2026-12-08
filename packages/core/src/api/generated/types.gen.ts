@@ -3887,7 +3887,7 @@ export type TipPayoutInput = {
      */
     kind?: 'cash' | 'food';
     /**
-     * Menu value of the food
+     * Menu value of the food in Rial minor units (whole Toman
      */
     menu_value_minor?: number;
     /**

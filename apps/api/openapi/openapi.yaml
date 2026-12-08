@@ -6762,7 +6762,7 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/TipPayout" }
-        "400": { $ref: "#/components/responses/ApiError", description: Invalid pool, kind, split, period, recipient or amount }
+        "400": { $ref: "#/components/responses/ApiError", description: "Invalid pool, kind, split, period, recipient or amount (fractional_toman when menu_value_minor or shared pool is not a whole Toman)" }
         "403": { $ref: "#/components/responses/ApiError", description: Insufficient permission or site scope }
         "409": { $ref: "#/components/responses/ApiError", description: Idempotency key reused for a different payout }
         "503": { $ref: "#/components/responses/ApiError", description: Tip payout posting into Finance is not configured; nothing is written }
@@ -10742,7 +10742,7 @@ components:
         pool: { type: string, enum: [shared, person], description: "person pays that person's whole balance (cash) or part of it as food; shared splits the whole shared pool among recipient_party_ids." }
         person_party_id: { type: string, format: uuid, description: Required for pool person. }
         kind: { type: string, enum: [cash, food], default: cash, description: "food is allowed for pool person only, at menu_value_minor." }
-        menu_value_minor: { type: integer, format: int64, description: Menu value of the food, required for kind food. }
+        menu_value_minor: { type: integer, format: int64, description: Menu value of the food in Rial minor units (whole Toman, multiple of 10), required for kind food. }
         split_mode: { type: string, enum: [equal, hours], description: Required for pool shared. Hours needs period. }
         period: { type: string, pattern: "^[0-9]{4}-(0[1-9]|1[0-2])$", description: "YYYY-MM for an hours split; minutes come from work logs at the site." }
         recipient_party_ids: { type: array, items: { type: string, format: uuid }, description: Required for pool shared. }

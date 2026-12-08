@@ -115,8 +115,13 @@ func (h Handler) createTipPayout(c fiber.Ctx) error {
 	}
 	switch req.Pool {
 	case TipPoolPerson:
-		if req.Kind == TipPayoutKindFood && req.MenuValueMinor <= 0 {
-			return apierr.New(fiber.StatusBadRequest, apierr.InvalidAmount, "menu_value_minor must be positive for a food payout")
+		if req.Kind == TipPayoutKindFood {
+			if req.MenuValueMinor <= 0 {
+				return apierr.New(fiber.StatusBadRequest, apierr.InvalidAmount, "menu_value_minor must be positive for a food payout")
+			}
+			if req.MenuValueMinor%minorUnitsPerToman != 0 {
+				return apierr.New(fiber.StatusBadRequest, apierr.FractionalToman, "menu_value_minor must be a whole Toman (a multiple of 10 Rial minor units)")
+			}
 		}
 		if req.SplitMode != "" && req.SplitMode != TipSplitDirect {
 			return apierr.New(fiber.StatusBadRequest, apierr.InvalidRequest, "a person payout takes no split_mode")
