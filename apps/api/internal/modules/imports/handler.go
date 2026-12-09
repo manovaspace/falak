@@ -39,6 +39,7 @@ type Handler struct {
 func (h Handler) RegisterRoutes(api fiber.Router) {
 	g := api.Group("/imports")
 	g.Post("/batches", h.Auth.MiddlewareAnyScopedAcrossSites(nil, identity.PermImportsReview), h.createBatch)
+	g.Post("/bank-statements", h.Auth.MiddlewareAnyScopedAcrossSites(nil, identity.PermImportsReview), h.importBankStatement)
 	g.Get("/batches", h.Auth.MiddlewareAnyScopedAcrossSites(batchQueryScopes, identity.PermImportsRead), h.listBatches)
 	g.Get("/batches/:id", h.Auth.MiddlewareAnyScopedAcrossSites(nil, identity.PermImportsRead), h.getBatch)
 	g.Post("/batches/:id/lines/:line_id/review", h.Auth.MiddlewareAnyScopedAcrossSites(nil, identity.PermImportsReview), h.reviewLine)
