@@ -13,7 +13,7 @@ import {
   SearchParamsContext,
 } from "next/dist/shared/lib/hooks-client-context.shared-runtime";
 import type { ReactElement } from "react";
-import type { CapabilityManifest } from "../lib/capabilities";
+import type { CapabilityManifest, FieldState } from "../lib/capabilities";
 import { I18nProvider, type Locale } from "../lib/i18n";
 import {
   resetForTests,
@@ -157,6 +157,7 @@ let seededCapabilities: { orgId: string; manifest: CapabilityManifest } | null =
 export function seedTestSession(
   permissions: string[] = [],
   overrides: Partial<Session> = {},
+  fields: Record<string, FieldState> = {},
 ): void {
   setStarted(true);
   const session: Session = {
@@ -180,7 +181,7 @@ export function seedTestSession(
       permissions: Object.fromEntries(
         permissions.map((permission) => [permission, { scope: "org" }]),
       ),
-      fields: {},
+      fields,
     },
   };
 }

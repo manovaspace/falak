@@ -1,4 +1,8 @@
 export {
+  CapabilityFormField,
+  type CapabilityFormFieldProps,
+} from "./CapabilityFormField";
+export {
   FormMsisdnField,
   type FormMsisdnFieldProps,
   FormOtpField,

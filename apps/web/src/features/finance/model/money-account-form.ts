@@ -1,9 +1,17 @@
 import { z } from "zod";
+import type { FormField } from "../../../lib/form-fields";
 import {
   MONEY_ACCOUNT_KINDS,
   type MoneyAccountInput,
   moneyAccountProblem,
 } from "./money-accounts";
+
+/** Capability-governed fields on the money account form. */
+export const MONEY_ACCOUNT_CAPABILITY_FIELDS = [
+  { key: "accountNumber", capability: "parties.card_number" },
+  { key: "cardNumber", capability: "parties.card_number" },
+  { key: "iban", capability: "parties.iban" },
+] as const satisfies readonly FormField[];
 
 /**
  * The money account form rules. A label is required. A site is required for a

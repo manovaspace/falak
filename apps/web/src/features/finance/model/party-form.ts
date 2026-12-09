@@ -4,10 +4,16 @@ import type {
   PartyKind,
 } from "@falak/core/api/generated";
 import { z } from "zod";
+import type { FormField } from "../../../lib/form-fields";
 import {
   formatPartySensitiveValue,
   validatePartyInput,
 } from "../../../lib/party-rules";
+
+/** Capability-governed fields on the party form. */
+export const PARTY_CAPABILITY_FIELDS = [
+  { key: "national_code", capability: "parties.national_code" },
+] as const satisfies readonly FormField[];
 
 /** What the party form body sends. The API input without the server-owned keys. */
 export type PartyFormValues = Omit<
