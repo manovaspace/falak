@@ -68,6 +68,7 @@ type PostgresStore struct {
 	// partyReader checks party existence and resolves batch display names across
 	// module boundaries without joining parties.* tables.
 	partyReader PartyReader
+	itemPort    ItemPort
 	// rates reads platform reference units and rate quotes through a port (ADR-052).
 	rates ValuationRateReader
 	// discrepancies opens and self-closes cross-module discrepancies through a port (ADR-052, ADR-084).
@@ -2269,6 +2270,10 @@ func loadExpenseLinesAndEntryAllocFlag(ctx context.Context, db sqlcgen.DBTX, exp
 			Quantity: quantity, UnitPrice: unitPrice, TotalPrice: totalPrice, Extras: extras,
 			Allocations: lineAllocs[row.ID.String()],
 		}
+		if row.SupplierUnit.Valid {
+			su := row.SupplierUnit.String
+			line.SupplierUnit = &su
+		}
 		if row.ItemID.Valid {
 			itemID := row.ItemID.UUID.String()
 			line.ItemID = &itemID
@@ -2370,6 +2375,7 @@ func replaceExpenseLines(ctx context.Context, queries *sqlcgen.Queries, orgID, e
 			ItemID: itemID, CategoryID: categoryID, SiteID: siteID,
 			Description:     line.Description,
 			Quantity:        formatNumeric(line.Quantity),
+			SupplierUnit:    nullableText(line.SupplierUnit),
 			UnitPrice:       formatNumeric(line.UnitPrice),
 			TotalPrice:      formatNumeric(total),
 			Extras:          extras,

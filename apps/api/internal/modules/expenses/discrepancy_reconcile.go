@@ -44,20 +44,22 @@ const removedBillLineReason = "bill line removed from the bill"
 // are decimal strings. ReceivedKnown is false while a receive of the line is pending
 // or failed. ClosingBatchID names the receive that caused the check, when there is one.
 type BillLineDiscrepancyFacts struct {
-	ExpenseID      uuid.UUID
-	LineID         uuid.UUID
-	SiteID         *uuid.UUID
-	ItemID         uuid.UUID
-	Unit           string
-	Billed         string
-	Received       string
-	ReceivedKnown  bool
-	HasReceipts    bool
-	BillPrice      string
-	PriceBaseline  string
-	ClosingBatchID *uuid.UUID
-	Actor          string
-	DetectedAt     time.Time
+	ExpenseID       uuid.UUID
+	LineID          uuid.UUID
+	SiteID          *uuid.UUID
+	SupplierPartyID *uuid.UUID
+	ItemID          uuid.UUID
+	Unit            string
+	SupplierUnit    string
+	Billed          string
+	Received        string
+	ReceivedKnown   bool
+	HasReceipts     bool
+	BillPrice       string
+	PriceBaseline   string
+	ClosingBatchID  *uuid.UUID
+	Actor           string
+	DetectedAt      time.Time
 }
 
 // UnbilledReceiveDiscrepancyFacts is the state of one receive with respect to bills.
@@ -82,20 +84,29 @@ func (s *PostgresStore) WithReceiveDiscrepancies(port ReceiveDiscrepancies) *Pos
 	return s
 }
 
+// WithItems sets the inventory item port used to read each item's stock unit
+// when reconciling supplier units (#675).
+func (s *PostgresStore) WithItems(items ItemPort) *PostgresStore {
+	s.itemPort = items
+	return s
+}
+
 // billLineSnapshot is the read side of one bill line: the bill, the item, the
 // received total and the price baseline. priceBaseline is empty when the item has no
 // earlier posted purchase.
 type billLineSnapshot struct {
-	itemID        uuid.UUID
-	siteID        *uuid.UUID
-	billed        string
-	billPrice     string
-	recordStatus  string
-	allocCount    int
-	allocOpen     int
-	linkCount     int
-	received      string
-	priceBaseline string
+	itemID          uuid.UUID
+	siteID          *uuid.UUID
+	supplierPartyID *uuid.UUID
+	supplierUnit    string
+	billed          string
+	billPrice       string
+	recordStatus    string
+	allocCount      int
+	allocOpen       int
+	linkCount       int
+	received        string
+	priceBaseline   string
 }
 
 // loadBillLineSnapshot reads one bill line. It returns false when the line has no
@@ -134,6 +145,13 @@ func (s *PostgresStore) loadBillLineSnapshot(ctx context.Context, orgID, expense
 	if row.SiteID.Valid {
 		site := row.SiteID.UUID
 		snap.siteID = &site
+	}
+	if row.ProviderID.Valid {
+		provider := row.ProviderID.UUID
+		snap.supplierPartyID = &provider
+	}
+	if row.SupplierUnit.Valid {
+		snap.supplierUnit = row.SupplierUnit.String
 	}
 	baseline, err := q.GetPriceBaselineForItem(ctx, sqlcgen.GetPriceBaselineForItemParams{
 		OrgID:     orgID,
@@ -197,19 +215,27 @@ func (s *PostgresStore) reconcileBillLine(ctx context.Context, orgID, expenseID,
 		return err
 	}
 	posted := snap.recordStatus == "posted"
+	stockUnit := discrepancyUnit
+	if s.itemPort != nil {
+		if item, itemErr := s.itemPort.GetItem(ctx, snap.itemID); itemErr == nil && item != nil && item.Unit != "" {
+			stockUnit = item.Unit
+		}
+	}
 	facts := BillLineDiscrepancyFacts{
-		ExpenseID:      expenseID,
-		LineID:         lineID,
-		SiteID:         snap.siteID,
-		ItemID:         snap.itemID,
-		Unit:           discrepancyUnit,
-		Billed:         snap.billed,
-		Received:       snap.received,
-		ReceivedKnown:  snap.allocOpen == 0,
-		HasReceipts:    snap.allocCount > 0 || snap.linkCount > 0,
-		ClosingBatchID: closingBatch,
-		Actor:          actor,
-		DetectedAt:     time.Now().UTC(),
+		ExpenseID:       expenseID,
+		LineID:          lineID,
+		SiteID:          snap.siteID,
+		SupplierPartyID: snap.supplierPartyID,
+		ItemID:          snap.itemID,
+		Unit:            stockUnit,
+		SupplierUnit:    snap.supplierUnit,
+		Billed:          snap.billed,
+		Received:        snap.received,
+		ReceivedKnown:   snap.allocOpen == 0,
+		HasReceipts:     snap.allocCount > 0 || snap.linkCount > 0,
+		ClosingBatchID:  closingBatch,
+		Actor:           actor,
+		DetectedAt:      time.Now().UTC(),
 	}
 	if posted {
 		facts.BillPrice = snap.billPrice

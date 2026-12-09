@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -22,6 +23,12 @@ const (
 	// SourceTypeBillLinePrice is the bill line whose unit price is compared. It is a
 	// separate source so a price record never closes with a quantity record.
 	SourceTypeBillLinePrice = "document_line_price"
+	// SourceTypeBillLineConversion is the bill line whose supplier unit lacks a
+	// conversion to the item's stock unit (#675).
+	SourceTypeBillLineConversion = "document_line_conversion"
+	// MissingConversionReason is recorded when a bill line uses a supplier unit
+	// without a conversion entry (#675).
+	MissingConversionReason = "missing_conversion"
 	// SourceModuleFinance owns bill lines.
 	SourceModuleFinance = "finance"
 	// SourceModuleInventory owns receive batches.
@@ -47,8 +54,10 @@ type BillLineFacts struct {
 	ExpenseID        uuid.UUID
 	LineID           uuid.UUID
 	SiteID           *uuid.UUID
+	SupplierPartyID  *uuid.UUID
 	ItemID           uuid.UUID
 	Unit             string
+	SupplierUnit     string
 	Billed           string
 	ConversionFactor string
 	Received         string
@@ -104,15 +113,46 @@ func (s *PostgresStore) ReconcileBillLine(ctx context.Context, facts BillLineFac
 	if err != nil {
 		return ReconcileResult{}, err
 	}
-	factor := facts.ConversionFactor
-	if factor == "" {
-		factor = DefaultConversionFactor
-	}
 	tx, err := database.BeginTx(ctx, s.db, nil)
 	if err != nil {
 		return ReconcileResult{}, err
 	}
 	defer func() { _ = tx.Rollback() }()
+
+	factor := facts.ConversionFactor
+	var missingConvDesired *OpenInput
+	supplierUnit := strings.TrimSpace(facts.SupplierUnit)
+	stockUnit := strings.TrimSpace(facts.Unit)
+	if factor == "" && supplierUnit != "" && !strings.EqualFold(supplierUnit, stockUnit) {
+		var foundConv bool
+		if facts.SupplierPartyID != nil && *facts.SupplierPartyID != uuid.Nil {
+			conv, convErr := getUnitConversionTx(ctx, tx, orgID, *facts.SupplierPartyID, facts.ItemID, supplierUnit)
+			if convErr == nil {
+				factor = conv.Factor
+				foundConv = true
+			} else if !errors.Is(convErr, ErrNotFound) {
+				return ReconcileResult{}, convErr
+			}
+		}
+		if !foundConv {
+			factor = DefaultConversionFactor
+			reason := MissingConversionReason
+			missingConvDesired = &OpenInput{
+				SiteID:       facts.SiteID,
+				Kind:         KindPriceVariance,
+				Expected:     "1",
+				Actual:       "0",
+				Difference:   "-1",
+				Unit:         supplierUnit,
+				DetectedAt:   timePtr(facts.DetectedAt),
+				AssignedRole: DefaultOwnerRole(KindPriceVariance),
+				Note:         &reason,
+			}
+		}
+	}
+	if factor == "" {
+		factor = DefaultConversionFactor
+	}
 
 	lineRef := refs.Ref{Module: SourceModuleFinance, Type: SourceTypeBillLine, ID: facts.LineID, Version: 0}
 	var total ReconcileResult
@@ -171,6 +211,15 @@ func (s *PostgresStore) ReconcileBillLine(ctx context.Context, facts BillLineFac
 	}
 	total.Closed += res.Closed
 	total.Opened = maxUUID(total.Opened, res.Opened)
+
+	convRef := refs.Ref{Module: SourceModuleFinance, Type: SourceTypeBillLineConversion, ID: facts.LineID, Version: 0}
+	convRes, err := s.reconcileSourceTx(ctx, tx, orgID, convRef, missingConvDesired, nil, facts.Actor, "")
+	if err != nil {
+		return ReconcileResult{}, err
+	}
+	total.Closed += convRes.Closed
+	total.Opened = maxUUID(total.Opened, convRes.Opened)
+
 	if err := tx.Commit(); err != nil {
 		return ReconcileResult{}, err
 	}
