@@ -18,8 +18,12 @@ export type PriceValueProps = {
 export function PriceValue({ amount, locale, className }: PriceValueProps) {
   return (
     <DataValue
+      dir="ltr"
       locale={locale === "fa" ? "fa-IR" : "en-US"}
-      className={cn("proportional-nums tracking-tighter", className)}
+      className={cn(
+        "inline-block proportional-nums tracking-tighter",
+        className,
+      )}
     >
       {formatPrice(String(Math.round(amount)), locale)}
     </DataValue>

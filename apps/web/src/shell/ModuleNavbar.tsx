@@ -86,7 +86,7 @@ export default function ModuleNavbar({
       {/* Desktop compact top bar */}
       <nav
         aria-label={t(module.labelKey)}
-        className="sticky top-0 z-10 hidden w-full border-b border-border/50 bg-background/95 backdrop-blur-md lg:block"
+        className="module-navbar-desktop sticky top-0 z-10 hidden w-full border-b border-border/50 bg-background/95 backdrop-blur-md lg:block"
       >
         <div className="mx-auto flex h-11 max-w-7xl items-center justify-between px-4 sm:px-6">
           <div className="flex items-center gap-1.5 sm:gap-2">
