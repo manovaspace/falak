@@ -35,6 +35,13 @@ func (h Handler) RegisterRoutes(api fiber.Router) {
 	g := api.Group("/discrepancies")
 	g.Get("", readList, h.list)
 	g.Get("/summary", readList, h.summary)
+
+	readConversions := h.Auth.MiddlewareAny(identity.PermDiscrepanciesRead, identity.PermInventoryCatalogRead)
+	manageConversions := h.Auth.MiddlewareAny(identity.PermInventoryCatalogManage)
+	g.Get("/unit-conversions", readConversions, h.listUnitConversions)
+	g.Put("/unit-conversions", manageConversions, h.upsertUnitConversion)
+	g.Delete("/unit-conversions/:id", manageConversions, h.deleteUnitConversion)
+
 	g.Get("/:id", readOne, h.get)
 	g.Patch("/:id", resolve, h.update)
 	g.Get("/:id/history", readOne, h.history)

@@ -267,24 +267,35 @@ export function moneyAccountPatch(
   if (bankCode !== (current.bankCode ?? "")) patch.bankCode = bankCode;
   if (isTipBox !== current.isTipBox) patch.isTipBox = isTipBox;
 
-  const accountNumber = normalizedOpt(input.accountNumber);
-  const cardNumber = normalizedOpt(input.cardNumber);
-  const iban = normalizedOpt(input.iban);
-
-  if (options.canReadSensitive) {
-    if (accountNumber !== (current.accountNumber ?? "")) {
+  if (input.accountNumber !== undefined) {
+    const accountNumber = normalizedOpt(input.accountNumber);
+    if (options.canReadSensitive) {
+      if (accountNumber !== (current.accountNumber ?? "")) {
+        patch.accountNumber = accountNumber;
+      }
+    } else if (accountNumber) {
       patch.accountNumber = accountNumber;
     }
-    if (cardNumber !== (current.cardNumber ?? "")) {
+  }
+  if (input.cardNumber !== undefined) {
+    const cardNumber = normalizedOpt(input.cardNumber);
+    if (options.canReadSensitive) {
+      if (cardNumber !== (current.cardNumber ?? "")) {
+        patch.cardNumber = cardNumber;
+      }
+    } else if (cardNumber) {
       patch.cardNumber = cardNumber;
     }
-    if (iban !== (current.iban ?? "")) {
+  }
+  if (input.iban !== undefined) {
+    const iban = normalizedOpt(input.iban);
+    if (options.canReadSensitive) {
+      if (iban !== (current.iban ?? "")) {
+        patch.iban = iban;
+      }
+    } else if (iban) {
       patch.iban = iban;
     }
-  } else {
-    if (accountNumber) patch.accountNumber = accountNumber;
-    if (cardNumber) patch.cardNumber = cardNumber;
-    if (iban) patch.iban = iban;
   }
 
   return patch;

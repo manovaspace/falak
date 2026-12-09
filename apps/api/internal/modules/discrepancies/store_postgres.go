@@ -193,6 +193,7 @@ func (s *PostgresStore) openTx(ctx context.Context, tx *sql.Tx, input OpenInput)
 		NewAssignedRole:    sql.NullString{String: assignedRole, Valid: true},
 		NewAssigneeSubject: nullStringFromPtr(input.AssigneeSubject),
 		NewDueOn:           nullDateFromPtr(input.DueOn),
+		Note:               nullStringFromPtr(input.Note),
 	}); err != nil {
 		return Discrepancy{}, err
 	}

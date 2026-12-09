@@ -7,6 +7,7 @@ package sqlcgen
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 
 	"github.com/google/uuid"
@@ -100,8 +101,8 @@ func (q *Queries) InsertEntryAllocation(ctx context.Context, arg InsertEntryAllo
 }
 
 const insertExpenseLine = `-- name: InsertExpenseLine :exec
-INSERT INTO expenses.expense_lines(id,org_id,expense_id,item_id,category_id,site_id,description,quantity,unit_price,total_price,extras,register_as_asset,asset_split,asset_id)
-VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)
+INSERT INTO expenses.expense_lines(id,org_id,expense_id,item_id,category_id,site_id,description,quantity,supplier_unit,unit_price,total_price,extras,register_as_asset,asset_split,asset_id)
+VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)
 `
 
 type InsertExpenseLineParams struct {
@@ -113,6 +114,7 @@ type InsertExpenseLineParams struct {
 	SiteID          uuid.NullUUID
 	Description     string
 	Quantity        string
+	SupplierUnit    sql.NullString
 	UnitPrice       string
 	TotalPrice      string
 	Extras          json.RawMessage
@@ -131,6 +133,7 @@ func (q *Queries) InsertExpenseLine(ctx context.Context, arg InsertExpenseLinePa
 		arg.SiteID,
 		arg.Description,
 		arg.Quantity,
+		arg.SupplierUnit,
 		arg.UnitPrice,
 		arg.TotalPrice,
 		arg.Extras,
@@ -189,7 +192,7 @@ func (q *Queries) ListEntryAllocations(ctx context.Context, arg ListEntryAllocat
 }
 
 const listExpenseLines = `-- name: ListExpenseLines :many
-SELECT id,expense_id,item_id,category_id,site_id,description,quantity::text,unit_price::text,total_price::text,extras,register_as_asset,asset_split,asset_id
+SELECT id,expense_id,item_id,category_id,site_id,description,quantity::text,supplier_unit,unit_price::text,total_price::text,extras,register_as_asset,asset_split,asset_id
 FROM expenses.expense_lines WHERE org_id=$1 AND expense_id=$2 ORDER BY created_at,id
 `
 
@@ -206,6 +209,7 @@ type ListExpenseLinesRow struct {
 	SiteID          uuid.NullUUID
 	Description     string
 	Quantity        string
+	SupplierUnit    sql.NullString
 	UnitPrice       string
 	TotalPrice      string
 	Extras          json.RawMessage
@@ -231,6 +235,7 @@ func (q *Queries) ListExpenseLines(ctx context.Context, arg ListExpenseLinesPara
 			&i.SiteID,
 			&i.Description,
 			&i.Quantity,
+			&i.SupplierUnit,
 			&i.UnitPrice,
 			&i.TotalPrice,
 			&i.Extras,

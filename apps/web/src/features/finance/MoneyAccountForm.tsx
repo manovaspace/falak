@@ -17,12 +17,15 @@ import {
   FormSelect,
   useFormRootMessage,
 } from "../../components/forms";
+import { fieldModes, payloadWithoutUnwritable } from "../../lib/form-fields";
 import { type MessageKey, useI18n } from "../../lib/i18n";
+import { useCapabilities } from "../../shared/capabilities";
 import { useZodForm } from "../../shared/forms";
 import type { SiteOption } from "../org";
 import type { PartyOption } from "./api/parties";
 import { MoneyAccountBankFields } from "./MoneyAccountBankFields";
 import {
+  MONEY_ACCOUNT_CAPABILITY_FIELDS,
   type MoneyAccountFields,
   moneyAccountFormDefaults,
   moneyAccountFormSchema,
@@ -83,6 +86,8 @@ export function MoneyAccountForm({
   onCanSaveChange,
 }: MoneyAccountFormProps) {
   const { t, locale } = useI18n();
+  const { manifest } = useCapabilities();
+  const capabilityModes = fieldModes(manifest, MONEY_ACCOUNT_CAPABILITY_FIELDS);
   const { form, submit } = useZodForm(moneyAccountFormSchema, {
     defaultValues: moneyAccountFormDefaults(initial, canReadSensitive),
     reValidateMode: "onSubmit",
@@ -142,7 +147,12 @@ export function MoneyAccountForm({
 
   const save = submit(async (fields) => {
     try {
-      await onSubmit(toMoneyAccountInput(fields));
+      const payload = payloadWithoutUnwritable(
+        toMoneyAccountInput(fields),
+        MONEY_ACCOUNT_CAPABILITY_FIELDS,
+        manifest,
+      ) as MoneyAccountInput;
+      await onSubmit(payload);
     } catch (error) {
       form.setError("root", {
         type: "server",
@@ -297,6 +307,7 @@ export function MoneyAccountForm({
           idPrefix={idPrefix}
           initial={initial}
           canReadSensitive={canReadSensitive}
+          fieldModes={capabilityModes}
         />
       )}
 

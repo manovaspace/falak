@@ -26,8 +26,8 @@ func TestLatestVersionIncludesCurrentModuleMigrations(t *testing.T) {
 	// payments, 00098 is the payable reduction on bill lines received short (#674),
 	// 00099 is imports (#832), 00100 is people work logs and engagement rates (#545),
 	// 00101 is sales tip payouts (#547), 00102 is people advances (#546), 00103 is the ledger journal (#834), 00104 is ledger fiscal periods and late corrections (#835), 00105 is the ledger report source flag (#836), 00106 is the bill payable generation of the ledger (#693), 00107 is the day close tip-box discrepancy id (#1101), 00108 is role amount limits (#1102), 00109 is work log voids (#1176); the latest version must be the latest migration file.
-	if version != 109 {
-		t.Fatalf("latestVersion() = %d, want 109", version)
+	if version != 110 {
+		t.Fatalf("latestVersion() = %d, want 110", version)
 	}
 }
 

@@ -197,6 +197,7 @@ const ADDED_AFTER_SPLIT = [
   ...Object.keys(workLogs.fa),
   ...Object.keys(tipsPayout.fa),
   ...Object.keys(advances.fa),
+  "fieldReadOnlyHint",
   "clearSearch",
 ];
 

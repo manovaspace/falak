@@ -407,6 +407,16 @@ Agents add an entry the same day the owner decides something; the open questions
 - **Where applied:** Not built yet. Tracked in manovaspace/falak#675.
 - **Source:** owner, 2026-12-08; engineering default in manovaspace/falak#675.
 
+### 2026-12-09 · Masked and read-only field states in finance forms
+- **Decision:** Finance forms governed by `CapabilityManifest.fields` (`PartyForm` for `parties.national_code`; `MoneyAccountForm` / `MoneyAccountBankFields` for `parties.card_number` and `parties.iban`) render via `CapabilityFormField` using `fieldModes` and strip unwritable fields on submit via `payloadWithoutUnwritable`:
+  - `absent` (`hidden`): omitted from the DOM and from the submit payload.
+  - `masked` (`masked`): non-editable read-only `Input` (`readOnly`, `aria-readonly="true"`, `dir="ltr"`) showing the last-4 masked value (or `—` when empty) with `partySensitiveMaskedHint`; omitted from the submit payload.
+  - `readonly` (`read_only`): non-editable read-only `Input` (`readOnly`, `aria-readonly="true"`) showing the formatted value (or `—` when empty) with `fieldReadOnlyHint`; omitted from the submit payload.
+  - `editable`: standard controlled input via `FormControlField`.
+- **Why:** Aligns form presentation with `payloadWithoutUnwritable` so users cannot edit fields that the manifest marks unwritable (#1160).
+- **Where applied:** `apps/web/src/components/forms/CapabilityFormField.tsx`, `apps/web/src/features/finance/parties/PartyForm.tsx`, `apps/web/src/features/finance/MoneyAccountForm.tsx`, `apps/web/src/features/finance/MoneyAccountBankFields.tsx`.
+- **Source:** owner, 2026-12-09 (manovaspace/falak#1160).
+
 ## Open questions for the owner
 
 Maintained, not append-only. When a question is answered, add a dated entry above and delete the question here.
