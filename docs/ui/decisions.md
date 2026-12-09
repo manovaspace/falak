@@ -417,6 +417,22 @@ Agents add an entry the same day the owner decides something; the open questions
 - **Where applied:** `apps/web/src/components/forms/CapabilityFormField.tsx`, `apps/web/src/features/finance/parties/PartyForm.tsx`, `apps/web/src/features/finance/MoneyAccountForm.tsx`, `apps/web/src/features/finance/MoneyAccountBankFields.tsx`.
 - **Source:** owner, 2026-12-09 (manovaspace/falak#1160).
 
+### 2026-12-09 · Product wrappers stay in Falak; ResponsiveSheet from kit
+- **Decision:** Keep Falak's product wrappers (`AppShell`, `AppListPage`, `AdaptiveEntityTable`, `NotAllowed`, `InlineLoadError`, `ToneBadge`) in Falak rather than moving them into `@manovaspace/ui`. Consume `ResponsiveSheet` directly from `@manovaspace/ui` (`manovaspace/design-system#197`, `@manovaspace/ui@1.23.0`).
+- **Why:** Product wrappers encode Falak-specific contracts (`useShellTitle`, `AppListPage.test.ts`, `apps/web/src/lib/i18n.tsx`, `SubscriptionNotice`, Falak error codes), whereas `ResponsiveSheet` is already a generic kit primitive.
+- **Where applied:** `docs/ui/rules.md`, `docs/ui/m6-owner-review.md` (resolves the kit wrapper question).
+- **Source:** owner, 2026-12-09.
+
+### 2026-12-09 · M4 API gaps — fix and ship now
+- **Decision:** Fix and ship the four previously deferred M4 API gaps in M4 rather than deferring them:
+  1. Support creating/linking the supplier payment as part of the cheque transfer flow.
+  2. Extend cheque attachment kinds beyond `receipt`, `other`, `non_payment_certificate` to include front photo, back photo, and Sayad screenshot.
+  3. Add sort, free-text search, and multi-status filter on `GET /api/v1/cheques`.
+  4. Post the money movement when enforcing a guarantee instead of changing status only.
+- **Why:** Owner prefers shipping complete M4 cheque flows without two-step workarounds or later UI rework.
+- **Where applied:** `docs/ui/m4-owner-review.md`, `docs/flows/finance/cheques-register.md`, `docs/flows/finance/cheque-payments-and-transitions.md`, `docs/flows/finance/guarantees.md` (milestone #456).
+- **Source:** owner, 2026-12-09.
+
 ## Open questions for the owner
 
 Maintained, not append-only. When a question is answered, add a dated entry above and delete the question here.
