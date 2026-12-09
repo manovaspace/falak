@@ -5,11 +5,18 @@ import { Input, SegmentedControl } from "@manovaspace/ui";
 import { Textarea } from "@manovaspace/ui/experimental";
 import { useEffect } from "react";
 import { useWatch } from "react-hook-form";
-import { FormControlField, FormRootError } from "../../../components/forms";
+import {
+  CapabilityFormField,
+  FormControlField,
+  FormRootError,
+} from "../../../components/forms";
+import { fieldModes, payloadWithoutUnwritable } from "../../../lib/form-fields";
 import { useI18n } from "../../../lib/i18n";
 import { formatPartySensitiveValue } from "../../../lib/party-rules";
+import { useCapabilities } from "../../../shared/capabilities";
 import { useZodForm } from "../../../shared/forms";
 import {
+  PARTY_CAPABILITY_FIELDS,
   type PartyFormFields,
   type PartyFormValues,
   partyFormDefaults,
@@ -43,8 +50,13 @@ export function PartyForm({
   onCanSaveChange,
 }: PartyFormProps) {
   const { t, localizeDigits } = useI18n();
+  const { manifest } = useCapabilities();
+  const modes = fieldModes(manifest, PARTY_CAPABILITY_FIELDS);
+  const nationalCodeMode = modes.national_code ?? "editable";
+  const effectiveCanReadSensitive =
+    canReadSensitive && nationalCodeMode !== "masked";
   const { form, submit } = useZodForm(partyFormSchema, {
-    defaultValues: partyFormDefaults(initial, canReadSensitive),
+    defaultValues: partyFormDefaults(initial, effectiveCanReadSensitive),
     reValidateMode: "onSubmit",
   });
   const values = useWatch({ control: form.control }) as PartyFormFields;
@@ -57,12 +69,16 @@ export function PartyForm({
   const save = submit(
     async (fields) => {
       try {
-        await onSubmit(
-          toPartyInput(fields, {
-            canReadSensitive,
-            initialNationalCode: initial?.national_code,
-          }),
-        );
+        const rawPayload = toPartyInput(fields, {
+          canReadSensitive: effectiveCanReadSensitive,
+          initialNationalCode: initial?.national_code,
+        });
+        const payload = payloadWithoutUnwritable(
+          rawPayload,
+          PARTY_CAPABILITY_FIELDS,
+          manifest,
+        ) as PartyFormValues;
+        await onSubmit(payload);
       } catch {
         form.setError("root", { type: "server", message: "partySaveFailed" });
       }
@@ -75,10 +91,12 @@ export function PartyForm({
     },
   );
 
-  const maskedHint =
-    !canReadSensitive && initial?.national_code
-      ? localizeDigits(formatPartySensitiveValue(initial.national_code, false))
-      : undefined;
+  const maskedHint = initial?.national_code
+    ? localizeDigits(formatPartySensitiveValue(initial.national_code, false))
+    : undefined;
+  const readonlyNationalCode = initial?.national_code
+    ? localizeDigits(initial.national_code)
+    : undefined;
 
   return (
     <form
@@ -169,11 +187,15 @@ export function PartyForm({
               )}
             </FormControlField>
           </div>
-          <FormControlField
+          <CapabilityFormField
+            mode={nationalCodeMode}
             control={form.control}
             name="nationalCode"
             label={t("partyNationalCode")}
             htmlFor={`${idPrefix}-national-code`}
+            dir="ltr"
+            maskedValue={maskedHint}
+            readonlyValue={readonlyNationalCode}
           >
             {(field) => (
               <Input
@@ -188,7 +210,7 @@ export function PartyForm({
                 onBlur={field.onBlur}
               />
             )}
-          </FormControlField>
+          </CapabilityFormField>
         </>
       ) : (
         <>

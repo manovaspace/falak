@@ -329,6 +329,23 @@ describe("money account kinds, bindings, and balance", () => {
       { canReadSensitive: true },
     );
     assert.deepEqual(patchWithSensitive, { accountNumber: "" });
+
+    // Stripped unwritable fields (undefined) never clear stored values even when canReadSensitive is true.
+    const patchWithStripped = moneyAccountPatch(
+      BASE_ACCOUNT,
+      {
+        kind: BASE_ACCOUNT.kind,
+        label: "حساب جدید",
+        notes: BASE_ACCOUNT.notes ?? "",
+        siteId: BASE_ACCOUNT.siteId ?? "",
+        holderPartyId: BASE_ACCOUNT.holderPartyId ?? "",
+        bankName: BASE_ACCOUNT.bankName ?? "",
+        bankCode: BASE_ACCOUNT.bankCode ?? "",
+        isTipBox: false,
+      },
+      { canReadSensitive: true },
+    );
+    assert.deepEqual(patchWithStripped, { label: "حساب جدید" });
   });
 
   it("filters money accounts client-side by status and kind", () => {

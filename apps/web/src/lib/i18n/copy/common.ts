@@ -197,6 +197,7 @@ export const common = {
     googleFailed: "ورود با گوگل انجام نشد. دوباره امتحان کنید.",
     googleLastMethod: "این تنها راه ورود شماست. اول رمز عبور تنظیم کنید.",
     sectionCurrentAccounts: "حساب جاری اشخاص",
+    fieldReadOnlyHint: "این فیلد برای نقش شما فقط خواندنی است.",
   },
   en: {
     appName: "Falak",
@@ -398,5 +399,6 @@ export const common = {
     googleFailed: "Google sign-in did not work. Try again.",
     googleLastMethod: "This is your only way to sign in; set a password first.",
     sectionCurrentAccounts: "Current accounts",
+    fieldReadOnlyHint: "This field is read-only for your role.",
   },
 } as const;
