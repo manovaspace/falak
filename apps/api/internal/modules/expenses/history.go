@@ -69,15 +69,16 @@ type expenseSnapshot struct {
 // snapshotLine is one expense/entry line without its row identifiers, which
 // differ between the stored line and the edit that writes it.
 type snapshotLine struct {
-	ItemID      *string              `json:"item_id"`
-	CategoryID  *string              `json:"category_id"`
-	SiteID      *string              `json:"site_id"`
-	Description string               `json:"description"`
-	Quantity    float64              `json:"quantity"`
-	UnitPrice   float64              `json:"unit_price"`
-	TotalPrice  float64              `json:"total_price"`
-	Extras      map[string]any       `json:"extras"`
-	Allocations []snapshotAllocation `json:"allocations"`
+	ItemID       *string              `json:"item_id"`
+	CategoryID   *string              `json:"category_id"`
+	SiteID       *string              `json:"site_id"`
+	Description  string               `json:"description"`
+	Quantity     float64              `json:"quantity"`
+	SupplierUnit *string              `json:"supplier_unit,omitempty"`
+	UnitPrice    float64              `json:"unit_price"`
+	TotalPrice   float64              `json:"total_price"`
+	Extras       map[string]any       `json:"extras"`
+	Allocations  []snapshotAllocation `json:"allocations"`
 }
 
 type snapshotAllocation struct {
@@ -179,15 +180,16 @@ func snapshotLineOf(line ExpenseLine) snapshotLine {
 		extras = map[string]any{}
 	}
 	return snapshotLine{
-		ItemID:      canonicalOptionalUUID(line.ItemID),
-		CategoryID:  canonicalOptionalUUID(line.CategoryID),
-		SiteID:      canonicalOptionalUUID(line.SiteID),
-		Description: line.Description,
-		Quantity:    line.Quantity,
-		UnitPrice:   line.UnitPrice,
-		TotalPrice:  total,
-		Extras:      extras,
-		Allocations: snapshotAllocationsOf(line.Allocations),
+		ItemID:       canonicalOptionalUUID(line.ItemID),
+		CategoryID:   canonicalOptionalUUID(line.CategoryID),
+		SiteID:       canonicalOptionalUUID(line.SiteID),
+		Description:  line.Description,
+		Quantity:     line.Quantity,
+		SupplierUnit: line.SupplierUnit,
+		UnitPrice:    line.UnitPrice,
+		TotalPrice:   total,
+		Extras:       extras,
+		Allocations:  snapshotAllocationsOf(line.Allocations),
 	}
 }
 
@@ -382,15 +384,16 @@ func updateFromSnapshot(snapshot expenseSnapshot) (ExpenseUpdate, error) {
 			allocs = append(allocs, EntryAllocation{SiteID: a.SiteID, BasisPoints: a.BasisPoints})
 		}
 		update.Lines = append(update.Lines, ExpenseLine{
-			ItemID:      line.ItemID,
-			CategoryID:  line.CategoryID,
-			SiteID:      line.SiteID,
-			Description: line.Description,
-			Quantity:    line.Quantity,
-			UnitPrice:   line.UnitPrice,
-			TotalPrice:  line.TotalPrice,
-			Extras:      line.Extras,
-			Allocations: allocs,
+			ItemID:       line.ItemID,
+			CategoryID:   line.CategoryID,
+			SiteID:       line.SiteID,
+			Description:  line.Description,
+			Quantity:     line.Quantity,
+			SupplierUnit: line.SupplierUnit,
+			UnitPrice:    line.UnitPrice,
+			TotalPrice:   line.TotalPrice,
+			Extras:       line.Extras,
+			Allocations:  allocs,
 		})
 	}
 	return update, nil

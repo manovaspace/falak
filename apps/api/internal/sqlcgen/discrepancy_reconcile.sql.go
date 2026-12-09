@@ -7,6 +7,7 @@ package sqlcgen
 
 import (
 	"context"
+	"database/sql"
 	"time"
 
 	"github.com/google/uuid"
@@ -16,6 +17,8 @@ const getBillLineForDiscrepancies = `-- name: GetBillLineForDiscrepancies :one
 
 SELECT el.item_id,
   e.site_id,
+  e.provider_id,
+  el.supplier_unit,
   el.quantity::text AS quantity,
   el.unit_price::text AS unit_price,
   e.record_status,
@@ -46,6 +49,8 @@ type GetBillLineForDiscrepanciesParams struct {
 type GetBillLineForDiscrepanciesRow struct {
 	ItemID       uuid.NullUUID
 	SiteID       uuid.NullUUID
+	ProviderID   uuid.NullUUID
+	SupplierUnit sql.NullString
 	Quantity     string
 	UnitPrice    string
 	RecordStatus string
@@ -65,6 +70,8 @@ func (q *Queries) GetBillLineForDiscrepancies(ctx context.Context, arg GetBillLi
 	err := row.Scan(
 		&i.ItemID,
 		&i.SiteID,
+		&i.ProviderID,
+		&i.SupplierUnit,
 		&i.Quantity,
 		&i.UnitPrice,
 		&i.RecordStatus,

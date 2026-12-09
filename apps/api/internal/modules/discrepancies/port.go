@@ -62,6 +62,10 @@ type Store interface {
 	Summary(ctx context.Context, siteID *uuid.UUID, scope SiteScopeFilter) (Summary, error)
 	UpsertTolerance(ctx context.Context, tol Tolerance) (Tolerance, error)
 	GetTolerance(ctx context.Context, targetType string, targetID uuid.UUID) (Tolerance, error)
+	UpsertUnitConversion(ctx context.Context, in UpsertUnitConversionInput) (SupplierUnitConversion, error)
+	GetUnitConversion(ctx context.Context, supplierPartyID, itemID uuid.UUID, supplierUnit string) (SupplierUnitConversion, error)
+	ListUnitConversions(ctx context.Context, filter UnitConversionFilter) ([]SupplierUnitConversion, error)
+	DeleteUnitConversion(ctx context.Context, id uuid.UUID) error
 }
 
 // ErrResolutionRefused is wrapped by an applier that refuses the source

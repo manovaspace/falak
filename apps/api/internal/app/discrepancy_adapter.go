@@ -29,20 +29,22 @@ func (a *discrepancyReceiveAdapter) ReconcileBillLine(ctx context.Context, facts
 		closing = &refs.Ref{Module: discrepancies.SourceModuleInventory, Type: discrepancies.SourceTypeReceiveBatch, ID: *facts.ClosingBatchID, Version: 0}
 	}
 	_, err := a.store.ReconcileBillLine(ctx, discrepancies.BillLineFacts{
-		ExpenseID:     facts.ExpenseID,
-		LineID:        facts.LineID,
-		SiteID:        facts.SiteID,
-		ItemID:        facts.ItemID,
-		Unit:          facts.Unit,
-		Billed:        facts.Billed,
-		Received:      facts.Received,
-		ReceivedKnown: facts.ReceivedKnown,
-		HasReceipts:   facts.HasReceipts,
-		BillPrice:     facts.BillPrice,
-		PriceBaseline: facts.PriceBaseline,
-		ClosingRef:    closing,
-		Actor:         facts.Actor,
-		DetectedAt:    facts.DetectedAt,
+		ExpenseID:       facts.ExpenseID,
+		LineID:          facts.LineID,
+		SiteID:          facts.SiteID,
+		SupplierPartyID: facts.SupplierPartyID,
+		ItemID:          facts.ItemID,
+		Unit:            facts.Unit,
+		SupplierUnit:    facts.SupplierUnit,
+		Billed:          facts.Billed,
+		Received:        facts.Received,
+		ReceivedKnown:   facts.ReceivedKnown,
+		HasReceipts:     facts.HasReceipts,
+		BillPrice:       facts.BillPrice,
+		PriceBaseline:   facts.PriceBaseline,
+		ClosingRef:      closing,
+		Actor:           facts.Actor,
+		DetectedAt:      facts.DetectedAt,
 	})
 	return err
 }
@@ -52,7 +54,7 @@ func (a *discrepancyReceiveAdapter) ReconcileBillLine(ctx context.Context, facts
 // resolved against a resulting reference (#676).
 func (a *discrepancyReceiveAdapter) DismissBillLines(ctx context.Context, lineIDs []uuid.UUID, actor, reason string) error {
 	for _, lineID := range lineIDs {
-		for _, sourceType := range []string{discrepancies.SourceTypeBillLine, discrepancies.SourceTypeBillLinePrice} {
+		for _, sourceType := range []string{discrepancies.SourceTypeBillLine, discrepancies.SourceTypeBillLinePrice, discrepancies.SourceTypeBillLineConversion} {
 			source := refs.Ref{Module: discrepancies.SourceModuleFinance, Type: sourceType, ID: lineID, Version: 0}
 			if _, err := a.store.DismissBySource(ctx, source, actor, reason); err != nil {
 				return err

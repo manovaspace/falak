@@ -6,6 +6,8 @@
 -- no stock to compare and is not found by the caller's check on item_id.
 SELECT el.item_id,
   e.site_id,
+  e.provider_id,
+  el.supplier_unit,
   el.quantity::text AS quantity,
   el.unit_price::text AS unit_price,
   e.record_status,

@@ -279,6 +279,7 @@ type OpenInput struct {
 	AssignedRole    string
 	AssigneeSubject *string
 	DueOn           *time.Time
+	Note            *string
 }
 
 // ResolveInput resolves an open discrepancy with an explicit resolution kind.
@@ -358,6 +359,34 @@ type Summary struct {
 	OverdueCount int                  `json:"overdue_count"`
 	ByModule     []ModuleSummaryCount `json:"by_module"`
 	BySite       []SiteSummaryCount   `json:"by_site"`
+}
+
+// SupplierUnitConversion maps a supplier's billing unit for an item to the item's stock unit (#675).
+type SupplierUnitConversion struct {
+	ID              uuid.UUID `json:"id"`
+	OrgID           uuid.UUID `json:"org_id"`
+	SupplierPartyID uuid.UUID `json:"supplier_party_id"`
+	ItemID          uuid.UUID `json:"item_id"`
+	SupplierUnit    string    `json:"supplier_unit"`
+	StockUnit       string    `json:"stock_unit"`
+	Factor          string    `json:"factor"`
+	CreatedAt       time.Time `json:"created_at"`
+	UpdatedAt       time.Time `json:"updated_at"`
+}
+
+// UpsertUnitConversionInput creates or updates a supplier/item unit conversion.
+type UpsertUnitConversionInput struct {
+	SupplierPartyID uuid.UUID `json:"supplier_party_id"`
+	ItemID          uuid.UUID `json:"item_id"`
+	SupplierUnit    string    `json:"supplier_unit"`
+	StockUnit       string    `json:"stock_unit"`
+	Factor          string    `json:"factor"`
+}
+
+// UnitConversionFilter narrows unit conversion listings.
+type UnitConversionFilter struct {
+	SupplierPartyID *uuid.UUID
+	ItemID          *uuid.UUID
 }
 
 // IsVarianceKind reports whether kind is a purchase variance that the owner may accept

@@ -109,17 +109,18 @@ type Expense struct {
 // exists for every organization; the capability flag only changes whether writes
 // accept lines (ADR-053).
 type ExpenseLine struct {
-	ID          string            `json:"id"`
-	ExpenseID   string            `json:"expense_id,omitempty"`
-	ItemID      *string           `json:"item_id,omitempty"`
-	CategoryID  *string           `json:"category_id,omitempty"`
-	SiteID      *string           `json:"site_id,omitempty"`
-	Description string            `json:"description"`
-	Quantity    float64           `json:"quantity"`
-	UnitPrice   float64           `json:"unit_price"`
-	TotalPrice  float64           `json:"total_price"`
-	Extras      map[string]any    `json:"extras,omitempty"`
-	Allocations []EntryAllocation `json:"allocations,omitempty"`
+	ID           string            `json:"id"`
+	ExpenseID    string            `json:"expense_id,omitempty"`
+	ItemID       *string           `json:"item_id,omitempty"`
+	CategoryID   *string           `json:"category_id,omitempty"`
+	SiteID       *string           `json:"site_id,omitempty"`
+	Description  string            `json:"description"`
+	Quantity     float64           `json:"quantity"`
+	SupplierUnit *string           `json:"supplier_unit,omitempty"`
+	UnitPrice    float64           `json:"unit_price"`
+	TotalPrice   float64           `json:"total_price"`
+	Extras       map[string]any    `json:"extras,omitempty"`
+	Allocations  []EntryAllocation `json:"allocations,omitempty"`
 	// ReceiveAllocations put quantities of this line into locations when the goods
 	// arrive (bill-first purchase, ADR-082). Status fields are read-only.
 	ReceiveAllocations []ReceiveAllocation `json:"receive_allocations,omitempty"`
