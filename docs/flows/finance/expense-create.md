@@ -21,8 +21,8 @@ Record a purchase with its receipt photo, its amount, and whatever I have alread
 
 ## Steps
 1. Step «فاکتور» (Receipt). By default attachments are optional («عکس فاکتور اختیاریه؛ اگه عکس نداری همینجا ادامه بده.», flagging entries without a receipt as «بدون رسید»); a category's `attachment` toggle can make attachments required or hidden. Choose «عکس‌برداری مستقیم» (take photo) or «انتخاب از گالری / فایل» (gallery or files). Drag and drop works on the drop area. Up to 20 captioned attachments (`receipt` or `other`) are supported. Tap an attached photo to view it full size, or change or remove it. Primary button: «ادامه» with an attachment, «ادامه بدون تصویر» without.
-2. Step «جزئیات خرید» (Expense Details), fields in this order:
-   - «تاریخ خرید» (purchase date and time). Defaults to now in `Asia/Tehran` (`WheelDateTimePicker`). Quick links «امروز» and «دیروز» shift the Tehran day while keeping the time.
+2. Step «جزئیات تراکنش» (Transaction Details), with the entry type switch («هزینه / خرید · درآمد / دریافت · جابه‌جایی») and fields in this order:
+   - «تاریخ تراکنش» (transaction date and time). Defaults to now in `Asia/Tehran` (`WheelDateTimePicker`). Quick links «امروز» and «دیروز» shift the Tehran day while keeping the time.
    - «دسته‌بندی هزینه» (category). Opens a picker sheet with search. Defaults to the first active category.
    - «عنوان خرید» (title). Optional.
    - «مبلغ هزینه» (amount), in «تومان».
@@ -61,6 +61,7 @@ Record a purchase with its receipt photo, its amount, and whatever I have alread
 - Multi-site organizations (`activeSites.length > 1`) see the optional «مرکز» selector with «کل کسب‌وکار» (null `site_id`) and each active site; single-site organizations see no site field. Site-scoped callers may create drafts and expenses only for their permitted sites.
 - With a photo attached, the photo step shows a notice about future OCR («در نسخه آینده، موتور هوشمند...»). No extraction runs in code.
 - Confirm dialogs and exit prompts: cancel first, action last, like sheet footers (D: 2026-11-24, manovaspace/falak#414).
+- Searchable picker sheets (`EntityPickerSheet`): do not auto-focus the search input on touch devices (`(pointer: coarse)`), keeping desktop autofocus intact; keep the opened sheet height (at most `85dvh`), fit `visualViewport` above the on-screen keyboard with search pinned at the top and the list scrolling inside, and show a one-tap «پاک کردن جستجو» button when no results match.
 
 ## Acceptance
 - Given step 2 with amount 500000 and a category, paid empty, when the owner taps «ثبت» at 390, then the success screen «خرید جا گرفت و ذخیره شد!» shows and the list refreshes.
@@ -70,6 +71,7 @@ Record a purchase with its receipt photo, its amount, and whatever I have alread
 - Given a 12 MB photo at 390, when the owner chooses it, then «فایل از ۱۰ مگابایت بزرگتره؛ ...» shows and no photo attaches.
 - Given an amount typed and the page reloaded at 768, when the owner reopens the wizard, then the amount and the step are restored.
 - Given the server answers a plan limit on submit at 390, then «به سقف طرح رسیده.» shows with a retry button and the values stay.
+- Given a searchable picker sheet (`EntityPickerSheet`) on a touch device (`(pointer: coarse)`) at 390, when it opens, then the search input is not auto-focused, search stays pinned at the top, typing or clearing does not collapse the sheet height, and no-results shows a one-tap «پاک کردن جستجو» action.
 
 ## Screens
 - `/finance/expenses?action=expense` at 390, 768, 1440 (photo step; details step; success)

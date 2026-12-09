@@ -405,4 +405,54 @@ describe("pickers and sheets row rendering", () => {
 
     assert.deepEqual(retried, ["category", "account", "provider"]);
   });
+
+  it("pins search above the scroll region, clears on empty query, and avoids touch autofocus on (pointer: coarse)", () => {
+    const originalMatchMedia = window.matchMedia;
+    window.matchMedia = ((query: string) => ({
+      matches: query === "(pointer: coarse)",
+      media: query,
+      onchange: null,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      addListener: () => {},
+      removeListener: () => {},
+      dispatchEvent: () => false,
+    })) as typeof window.matchMedia;
+
+    try {
+      let currentQuery = "میوه";
+      renderWithProviders(
+        <EntityPickerSheet
+          open
+          onClose={() => {}}
+          title="دسته‌بندی هزینه"
+          searchPlaceholder="جستجوی دسته‌بندی"
+          query={currentQuery}
+          onQueryChange={(next) => {
+            currentQuery = next;
+          }}
+          options={[]}
+          onSelect={() => {}}
+        />,
+      );
+
+      const dialog = screen.getByRole("dialog");
+      const searchInput = within(dialog).getByPlaceholderText(
+        "جستجوی دسته‌بندی",
+      ) as HTMLInputElement;
+      const scrollRegion = within(dialog).getByRole("region", {
+        name: "دسته‌بندی هزینه",
+      });
+
+      assert.notEqual(document.activeElement, searchInput);
+      assert.equal(scrollRegion.contains(searchInput), false);
+
+      fireEvent.click(
+        within(dialog).getByRole("button", { name: messages.fa.clearSearch }),
+      );
+      assert.equal(currentQuery, "");
+    } finally {
+      window.matchMedia = originalMatchMedia;
+    }
+  });
 });

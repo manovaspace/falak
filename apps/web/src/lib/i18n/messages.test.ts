@@ -198,6 +198,7 @@ const ADDED_AFTER_SPLIT = [
   ...Object.keys(tipsPayout.fa),
   ...Object.keys(advances.fa),
   "fieldReadOnlyHint",
+  "clearSearch",
 ];
 
 type Area = { fa: Record<string, string>; en: Record<string, string> };
