@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.49.0](https://github.com/manovaspace/falak/compare/v0.48.0...v0.49.0) (2026-12-08)
+
+
+### Features
+
+* **ledger:** post advance settlements and cleared cheque payments ([#1222](https://github.com/manovaspace/falak/issues/1222)) ([513a2d8](https://github.com/manovaspace/falak/commit/513a2d811782a198b56be0bab7ad74a5c157c1b9))
+* **ui:** advances on the employee page and settlement ([#1221](https://github.com/manovaspace/falak/issues/1221)) ([16ce967](https://github.com/manovaspace/falak/commit/16ce9678b693b18ffa748949206ea87d56031a04))
+* **ui:** cheque calendar and reminders ([#1215](https://github.com/manovaspace/falak/issues/1215)) ([c876919](https://github.com/manovaspace/falak/commit/c876919b81cf5e15c4e405beb855ce280556ecab)), closes [#1170](https://github.com/manovaspace/falak/issues/1170)
+* **ui:** employee party link, account and hours blocks ([#1216](https://github.com/manovaspace/falak/issues/1216)) ([7776fc1](https://github.com/manovaspace/falak/commit/7776fc1c930cfd5999b1df62be1beb93250a1a0e)), closes [#1179](https://github.com/manovaspace/falak/issues/1179)
+* **ui:** server payslips list, detail and pay flow ([#1218](https://github.com/manovaspace/falak/issues/1218)) ([12f1118](https://github.com/manovaspace/falak/commit/12f11187f1a0dfbd94e12875e7e3ad57f69ac241)), closes [#1180](https://github.com/manovaspace/falak/issues/1180)
+* **ui:** tips payout ([#1220](https://github.com/manovaspace/falak/issues/1220)) ([e313b33](https://github.com/manovaspace/falak/commit/e313b3374d3c4e2eaef4c4b02d29ce1e99b4ce19)), closes [#1183](https://github.com/manovaspace/falak/issues/1183)
+* **ui:** work logs, record and rate sheets ([#1219](https://github.com/manovaspace/falak/issues/1219)) ([6869ffe](https://github.com/manovaspace/falak/commit/6869ffe5ff45617328bceb814bebd00040f19936)), closes [#1181](https://github.com/manovaspace/falak/issues/1181)
+
 ## [0.48.0](https://github.com/manovaspace/falak/compare/v0.47.1...v0.48.0) (2026-12-08)
 
 
