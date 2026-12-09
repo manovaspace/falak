@@ -151,10 +151,15 @@ export default function AppShell({
     </span>
   );
 
+  const hasDesktopModuleBar = Boolean(
+    location.module && sectionTabs.length > 0,
+  );
+
   return (
-    <div className="flex min-h-screen flex-col bg-background text-foreground">
+    <div className="flex min-h-dvh flex-col bg-background text-foreground">
       {/* Content column */}
       <div
+        data-has-module-bar={hasDesktopModuleBar ? "true" : undefined}
         className={cn(
           "flex min-w-0 flex-1 flex-col pt-[calc(3.75rem+env(safe-area-inset-top,0px))] lg:pt-0 [--entity-browser-sticky-top:calc(3.75rem+env(safe-area-inset-top,0px))] lg:[--entity-browser-sticky-top:4.5625rem]",
           hasMobileModuleBar

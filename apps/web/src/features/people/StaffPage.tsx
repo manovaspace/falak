@@ -4,7 +4,6 @@ import { calculatePay } from "@falak/people";
 import {
   Button,
   DataValue,
-  EntityDataTable,
   Field,
   Input,
   Row,
@@ -16,6 +15,7 @@ import {
 } from "@manovaspace/ui";
 import Link from "next/link";
 import { useMemo, useState } from "react";
+import AdaptiveEntityTable from "../../components/AdaptiveEntityTable";
 import Icon from "../../components/Icon";
 import { AppListPage } from "../../components/page/AppListPage";
 import { ToneBadge } from "../../components/ui";
@@ -174,7 +174,7 @@ export function StaffPage() {
           },
         }}
       >
-        <EntityDataTable
+        <AdaptiveEntityTable
           colSpan={4}
           state={listState}
           mobile={
@@ -297,7 +297,7 @@ export function StaffPage() {
               </TableRow>
             );
           })}
-        </EntityDataTable>
+        </AdaptiveEntityTable>
 
         <p
           role="status"

@@ -14,7 +14,7 @@ import {
 } from "@manovaspace/ui";
 import { type ReactNode, useEffect, useRef } from "react";
 import { useI18n } from "../lib/i18n";
-import { IconButton } from "./ui";
+import { BackButton, IconButton } from "./ui";
 
 const FOCUSABLE_SELECTOR =
   'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
@@ -141,7 +141,9 @@ export default function ResponsiveSheet({
             </SheetHeader>
             {closeButton}
           </div>
-          {children}
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+            {children}
+          </div>
         </SheetContent>
       </SheetRoot>
     );
@@ -170,8 +172,7 @@ export default function ResponsiveSheet({
         >
           <div className="flex items-start justify-between gap-4 border-b border-border px-5 pt-5 pb-3">
             {full && onBack && (
-              <IconButton
-                icon="back"
+              <BackButton
                 label={t("back")}
                 onClick={onBack}
                 className="size-11 shrink-0 shadow-none border-0 bg-transparent hover:bg-muted"
@@ -236,7 +237,9 @@ export default function ResponsiveSheet({
           </DialogHeader>
           {closeButton}
         </div>
-        {children}
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+          {children}
+        </div>
       </DialogContent>
     </Dialog>
   );

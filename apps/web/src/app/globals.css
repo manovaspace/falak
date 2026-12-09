@@ -181,7 +181,7 @@
 
   body {
     min-width: 20rem;
-    min-height: 100vh;
+    min-height: 100dvh;
     margin: 0;
     color: var(--foreground);
     background: var(--background);
@@ -189,6 +189,27 @@
        at the Vazirmatn face that `next/font` loads (see public/brand.tokens.json). */
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
+  }
+
+  @media (min-width: 64rem) {
+    [data-has-module-bar="true"] {
+      --entity-browser-sticky-top: 7.3125rem;
+    }
+
+    .module-navbar-desktop {
+      top: 4.5625rem;
+    }
+  }
+
+  [data-slot="sheet-content"] {
+    max-height: 100dvh;
+  }
+
+  [data-slot="dialog-content"] {
+    display: flex;
+    flex-direction: column;
+    max-height: 85dvh;
+    overflow: hidden;
   }
 
   /* Tailwind preflight already sets font, colour and border for form controls.
@@ -505,16 +526,6 @@ html[dir="rtl"] .adjust-strip__arrow {
   /* Every text field, select and combobox reaches 44px below lg, wizard or not. */
   :is([data-slot="input"], [data-slot="select-trigger"], [role="combobox"]) {
     min-height: 2.75rem;
-  }
-
-  /* SegmentedControl option buttons ship at 28-32px; raise to 44px below lg. */
-  [role="radiogroup"]:has(> button[role="radio"]) {
-    height: auto;
-  }
-
-  [role="radiogroup"] > button[role="radio"] {
-    min-height: 2.75rem;
-    min-width: 2.75rem;
   }
 
   /* Wizard form fields. @manovaspace/ui ships 36-40px inputs, select triggers
@@ -1151,6 +1162,7 @@ body.dialog-open {
 }
 
 [data-slot="entity-filter-meta-row"] [data-slot="badge"] > button {
+  position: relative !important;
   display: inline-flex !important;
   align-items: center !important;
   justify-content: center !important;
@@ -1164,6 +1176,14 @@ body.dialog-open {
   background: transparent !important;
   color: var(--muted-foreground) !important;
   transition: all 0.15s ease !important;
+}
+
+@media (max-width: 63.999rem) {
+  [data-slot="entity-filter-meta-row"] [data-slot="badge"] > button::before {
+    content: "";
+    position: absolute;
+    inset: -0.8125rem;
+  }
 }
 
 [data-slot="entity-filter-meta-row"] [data-slot="badge"] > button:hover {
