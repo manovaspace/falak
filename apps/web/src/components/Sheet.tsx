@@ -33,6 +33,30 @@ type ResponsiveSheetProps = {
    */
   footer?: ReactNode;
   /**
+   * `bottom` only: forces the pinned-header/scrolling-body flex layout even
+   * without a footer.
+   */
+  pinned?: boolean;
+  /**
+   * `bottom` / `full` only (when `pinned` or `footer` is set): rendered above
+   * the scrolling body so search/filter controls stay visible while the list scrolls.
+   */
+  stickySubheader?: ReactNode;
+  /**
+   * `bottom` only: locks the opened sheet height (at most 85% of the visible
+   * viewport) and adjusts to `visualViewport` so an on-screen keyboard does not
+   * collapse or cover the list.
+   */
+  lockHeight?: boolean;
+  /** Delays locking the opened height until initial async options have arrived. */
+  lockReady?: boolean;
+  /**
+   * Controls initial focus when the sheet opens. `"heading"` focuses the
+   * dialog heading instead of the first input (used on touch devices to avoid
+   * opening the software keyboard).
+   */
+  initialFocusTarget?: "default" | "heading";
+  /**
    * `modal` and `drawer` are the original centred and side panels. `bottom`
    * rises from the bottom edge at its content height; `full` fills the screen
    * on phones and becomes a tall bottom panel on larger screens.
@@ -63,6 +87,11 @@ export default function ResponsiveSheet({
   onClose,
   children,
   footer,
+  pinned: pinnedProp = false,
+  stickySubheader,
+  lockHeight = false,
+  lockReady = true,
+  initialFocusTarget = "default",
   variant = "modal",
   open = true,
   onBack,
@@ -75,7 +104,59 @@ export default function ResponsiveSheet({
   const restoreFocusRef = useRef<HTMLElement | null>(null);
   const headingRef = useRef<HTMLHeadingElement | null>(null);
   const bodyRef = useRef<HTMLElement | null>(null);
+  const contentRef = useRef<HTMLDivElement | null>(null);
+  const lockedHeightRef = useRef<number | null>(null);
   const focusKeyRef = useRef(focusKey);
+
+  useEffect(() => {
+    const el = contentRef.current;
+    if (!open || !lockHeight || variant !== "bottom") {
+      lockedHeightRef.current = null;
+      if (el) {
+        el.style.height = "";
+        el.style.maxHeight = "";
+        el.style.bottom = "";
+      }
+      return;
+    }
+
+    const syncViewport = () => {
+      const node = contentRef.current;
+      if (!node) return;
+      const vv = window.visualViewport;
+      const vvHeight = vv?.height ?? window.innerHeight;
+      const maxVisible = Math.floor(vvHeight * 0.85);
+      const inset = vv
+        ? Math.max(0, window.innerHeight - vv.height - vv.offsetTop)
+        : 0;
+
+      if (lockReady && lockedHeightRef.current === null) {
+        const measured = node.getBoundingClientRect().height;
+        if (measured > 0) {
+          lockedHeightRef.current = Math.min(measured, maxVisible);
+        }
+      }
+
+      node.style.maxHeight = `${maxVisible}px`;
+      node.style.bottom = inset > 0 ? `${inset}px` : "";
+      if (lockedHeightRef.current !== null) {
+        node.style.height = `${Math.min(lockedHeightRef.current, maxVisible)}px`;
+      }
+    };
+
+    const raf = window.requestAnimationFrame(syncViewport);
+    const vv = window.visualViewport;
+    vv?.addEventListener("resize", syncViewport);
+    vv?.addEventListener("scroll", syncViewport);
+    window.addEventListener("resize", syncViewport);
+
+    return () => {
+      window.cancelAnimationFrame(raf);
+      vv?.removeEventListener("resize", syncViewport);
+      vv?.removeEventListener("scroll", syncViewport);
+      window.removeEventListener("resize", syncViewport);
+    };
+  }, [open, lockHeight, lockReady, variant]);
 
   // A changed focusKey while open moves focus to the heading and resets the body
   // scroll. The first render and changes made while closed are recorded but skipped.
@@ -94,8 +175,11 @@ export default function ResponsiveSheet({
     if (active instanceof HTMLElement && !content?.contains(active)) {
       restoreFocusRef.current = active;
     }
-    // Read-only panels have nothing to tab to; the heading then takes focus.
-    if (content && !content.querySelector(FOCUSABLE_SELECTOR)) {
+    // Read-only panels (or touch pickers that must not open the keyboard) focus the heading.
+    if (
+      initialFocusTarget === "heading" ||
+      (content && !content.querySelector(FOCUSABLE_SELECTOR))
+    ) {
       event.preventDefault();
       headingRef.current?.focus();
     }
@@ -151,10 +235,11 @@ export default function ResponsiveSheet({
     const full = variant === "full";
     // A pinned footer needs the body to scroll on its own, so the bottom sheet
     // becomes a flex column capped at 85dvh instead of scrolling as a whole.
-    const pinned = full || Boolean(footer);
+    const pinned = full || pinnedProp || Boolean(footer);
     return (
       <SheetRoot open={open} onOpenChange={onOpenChange}>
         <SheetContent
+          ref={contentRef}
           side="bottom"
           showCloseButton={false}
           aria-modal="true"
@@ -193,12 +278,19 @@ export default function ResponsiveSheet({
           </div>
           {pinned ? (
             <>
+              {stickySubheader && (
+                <div className="shrink-0 px-5 pt-4 pb-2">{stickySubheader}</div>
+              )}
               <section
                 ref={bodyRef}
                 aria-label={title}
                 // biome-ignore lint/a11y/noNoninteractiveTabindex: the scroll region must be keyboard-focusable so keyboard users can scroll content with no focusable children (axe scrollable-region-focusable).
                 tabIndex={0}
-                className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-5"
+                className={
+                  stickySubheader
+                    ? "min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-5 pt-2"
+                    : "min-h-0 flex-1 overflow-y-auto overscroll-contain p-5"
+                }
               >
                 {children}
               </section>

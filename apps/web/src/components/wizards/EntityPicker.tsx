@@ -1,11 +1,43 @@
 "use client";
 
 import { Button, Row, RowList, SearchInput } from "@manovaspace/ui";
-import type { ReactNode } from "react";
+import { type ReactNode, useSyncExternalStore } from "react";
 import { useI18n } from "../../lib/i18n";
 import Icon, { type IconName } from "../Icon";
 import ResponsiveSheet from "../Sheet";
 import { ToneIcon } from "../ToneIcon";
+
+const COARSE_POINTER_QUERY = "(pointer: coarse)";
+
+function subscribeCoarsePointer(onChange: () => void) {
+  if (
+    typeof window === "undefined" ||
+    typeof window.matchMedia !== "function"
+  ) {
+    return () => {};
+  }
+  const media = window.matchMedia(COARSE_POINTER_QUERY);
+  media.addEventListener("change", onChange);
+  return () => media.removeEventListener("change", onChange);
+}
+
+function getCoarsePointerSnapshot() {
+  if (
+    typeof window === "undefined" ||
+    typeof window.matchMedia !== "function"
+  ) {
+    return false;
+  }
+  return window.matchMedia(COARSE_POINTER_QUERY).matches;
+}
+
+function useIsCoarsePointer() {
+  return useSyncExternalStore(
+    subscribeCoarsePointer,
+    getCoarsePointerSnapshot,
+    () => false,
+  );
+}
 
 export type EntityPickerOption = {
   id: string;
@@ -94,10 +126,53 @@ export function EntityPickerSheet({
   addForm,
 }: EntityPickerSheetProps) {
   const { t } = useI18n();
+  const isCoarsePointer = useIsCoarsePointer();
+
+  const stickySearch = !isAdding ? (
+    <div className="flex flex-col gap-2">
+      <SearchInput
+        className="search-field"
+        autoFocus={!isCoarsePointer}
+        value={query}
+        onChange={(event) => onQueryChange(event.target.value)}
+        placeholder={searchPlaceholder}
+      />
+      {multi && (multi.onSelectAll || multi.onClear) && (
+        <div className="flex gap-2">
+          {multi.onSelectAll && (
+            <Button
+              type="button"
+              variant="outline"
+              size="touch"
+              disabled={options.length === 0}
+              onClick={multi.onSelectAll}
+            >
+              {multi.selectAllLabel}
+            </Button>
+          )}
+          {multi.onClear && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="touch"
+              onClick={multi.onClear}
+            >
+              {multi.clearLabel}
+            </Button>
+          )}
+        </div>
+      )}
+    </div>
+  ) : undefined;
 
   return (
     <ResponsiveSheet
       variant="bottom"
+      pinned={!isAdding}
+      lockHeight={!isAdding}
+      lockReady={!isLoading || options.length > 0}
+      initialFocusTarget={!isAdding && isCoarsePointer ? "heading" : "default"}
+      stickySubheader={stickySearch}
       title={isAdding && addLabel ? addLabel : title}
       open={open}
       onClose={onClose}
@@ -119,12 +194,6 @@ export function EntityPickerSheet({
         addForm
       ) : (
         <div className="flex flex-col gap-3">
-          <SearchInput
-            className="search-field"
-            value={query}
-            onChange={(event) => onQueryChange(event.target.value)}
-            placeholder={searchPlaceholder}
-          />
           {isError ? (
             <div className="flex flex-col items-center gap-2 py-4">
               <p role="alert" className="text-center text-sm text-destructive">
@@ -146,35 +215,22 @@ export function EntityPickerSheet({
               {t("loading")}
             </p>
           ) : options.length === 0 && !noneOption ? (
-            <p className="py-4 text-center text-sm text-muted-foreground">
-              {t("noResults")}
-            </p>
-          ) : null}
-          {multi && (multi.onSelectAll || multi.onClear) && (
-            <div className="flex gap-2">
-              {multi.onSelectAll && (
+            <div className="flex flex-col items-center gap-2 py-4">
+              <p className="text-center text-sm text-muted-foreground">
+                {t("noResults")}
+              </p>
+              {query.trim().length > 0 && (
                 <Button
                   type="button"
                   variant="outline"
                   size="touch"
-                  disabled={options.length === 0}
-                  onClick={multi.onSelectAll}
+                  onClick={() => onQueryChange("")}
                 >
-                  {multi.selectAllLabel}
-                </Button>
-              )}
-              {multi.onClear && (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="touch"
-                  onClick={multi.onClear}
-                >
-                  {multi.clearLabel}
+                  {t("clearSearch")}
                 </Button>
               )}
             </div>
-          )}
+          ) : null}
           {multi
             ? options.length > 0 && (
                 <RowList variant="inset">
