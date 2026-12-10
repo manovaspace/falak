@@ -251,3 +251,15 @@ type TenantUsageResponse struct {
 	Current metering.UsageProjection `json:"current"`
 	Series  []UsagePointDTO          `json:"series"`
 }
+
+// UpdateReportSourceRequest is the payload for switching a tenant's ledger report source.
+type UpdateReportSourceRequest struct {
+	ReportSource string `json:"report_source"`
+	Reason       string `json:"reason"`
+}
+
+// ReportSourceResponse returns the tenant's updated ledger report source.
+type ReportSourceResponse struct {
+	OrgID        uuid.UUID `json:"org_id"`
+	ReportSource string    `json:"report_source"`
+}

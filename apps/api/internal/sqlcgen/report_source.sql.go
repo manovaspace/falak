@@ -310,3 +310,24 @@ func (q *Queries) ListJournalLinesForReports(ctx context.Context, orgID uuid.UUI
 	}
 	return items, nil
 }
+
+const upsertLedgerReportSource = `-- name: UpsertLedgerReportSource :one
+INSERT INTO ledger.report_settings (org_id, report_source)
+VALUES ($1, $2)
+ON CONFLICT (org_id) DO UPDATE
+SET report_source = EXCLUDED.report_source,
+    updated_at = now()
+RETURNING report_source
+`
+
+type UpsertLedgerReportSourceParams struct {
+	OrgID        uuid.UUID
+	ReportSource string
+}
+
+func (q *Queries) UpsertLedgerReportSource(ctx context.Context, arg UpsertLedgerReportSourceParams) (string, error) {
+	row := q.db.QueryRowContext(ctx, upsertLedgerReportSource, arg.OrgID, arg.ReportSource)
+	var report_source string
+	err := row.Scan(&report_source)
+	return report_source, err
+}

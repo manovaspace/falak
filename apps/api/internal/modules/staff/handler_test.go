@@ -1067,7 +1067,7 @@ func TestStaffPlansAndUsageAuth(t *testing.T) {
 
 	app := fiber.New()
 	group := app.Group("/api/v1/staff", staff.StaffAuth(auth))
-	staff.Handler{Store: store, Usage: &mockUsageReader{}}.RegisterRoutes(group)
+	staff.Handler{Store: store, Usage: &mockUsageReader{}, ReportSource: newMockReportSourceWriter()}.RegisterRoutes(group)
 
 	nonStaffToken := signStaffToken(t, key, staff.StaffClaims{
 		RegisteredClaims: jwt.RegisteredClaims{
@@ -1099,6 +1099,7 @@ func TestStaffPlansAndUsageAuth(t *testing.T) {
 		{http.MethodPost, "/api/v1/staff/plans/free/retire", `{"reason":"test"}`},
 		{http.MethodGet, "/api/v1/staff/tenants/" + orgID.String() + "/usage", ""},
 		{http.MethodPost, "/api/v1/staff/tenants/" + orgID.String() + "/domain", `{"reason":"test"}`},
+		{http.MethodPut, "/api/v1/staff/tenants/" + orgID.String() + "/ledger/report-source", `{"report_source":"ledger"}`},
 	}
 
 	for _, tc := range cases {
@@ -1242,4 +1243,95 @@ func TestTenantDetailIncludesBrandingSummary(t *testing.T) {
 	if detail.Branding.LogoURL == nil || *detail.Branding.LogoURL != "/api/v1/public/tenants/fryto/logo" {
 		t.Fatalf("logo_url = %v, want /api/v1/public/tenants/fryto/logo", detail.Branding.LogoURL)
 	}
+}
+
+type mockReportSourceWriter struct {
+	sources map[uuid.UUID]string
+}
+
+func newMockReportSourceWriter() *mockReportSourceWriter {
+	return &mockReportSourceWriter{sources: make(map[uuid.UUID]string)}
+}
+
+func (m *mockReportSourceWriter) SetReportSource(_ context.Context, orgID uuid.UUID, source string) (string, error) {
+	m.sources[orgID] = source
+	return source, nil
+}
+
+func TestStaffUpdateReportSource(t *testing.T) {
+	orgID := uuid.New()
+	store := newMockStore()
+	store.orgs[orgID] = provisioning.OrgRecord{OrgID: orgID, Name: "Fryto", Slug: "fryto"}
+	writer := newMockReportSourceWriter()
+
+	app := fiber.New()
+	staff.Handler{Store: store, ReportSource: writer}.RegisterRoutes(app.Group("/api/v1/staff"))
+
+	t.Run("validates entries and ledger", func(t *testing.T) {
+		for _, source := range []string{"ledger", "entries"} {
+			body := `{"report_source":"` + source + `","reason":"parity test passed"}`
+			req := httptest.NewRequest(http.MethodPut, "/api/v1/staff/tenants/"+orgID.String()+"/ledger/report-source", strings.NewReader(body))
+			req.Header.Set("Content-Type", "application/json")
+			resp, err := app.Test(req)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if resp.StatusCode != http.StatusOK {
+				t.Fatalf("source=%s status = %d, want 200", source, resp.StatusCode)
+			}
+			var got staff.ReportSourceResponse
+			if err := json.NewDecoder(resp.Body).Decode(&got); err != nil {
+				t.Fatal(err)
+			}
+			if got.OrgID != orgID || got.ReportSource != source {
+				t.Fatalf("got = %+v, want org=%s source=%s", got, orgID, source)
+			}
+			if writer.sources[orgID] != source {
+				t.Fatalf("persisted source = %q, want %q", writer.sources[orgID], source)
+			}
+		}
+		if len(store.audits) != 2 {
+			t.Fatalf("audit entries = %d, want 2", len(store.audits))
+		}
+	})
+
+	t.Run("rejects invalid report_source", func(t *testing.T) {
+		for _, bad := range []string{"", "LEDGER", "other", "v2"} {
+			req := httptest.NewRequest(http.MethodPut, "/api/v1/staff/tenants/"+orgID.String()+"/ledger/report-source", strings.NewReader(`{"report_source":"`+bad+`"}`))
+			req.Header.Set("Content-Type", "application/json")
+			resp, err := app.Test(req)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if resp.StatusCode != http.StatusBadRequest {
+				t.Fatalf("bad=%q status = %d, want 400", bad, resp.StatusCode)
+			}
+		}
+	})
+
+	t.Run("rejects unknown tenant", func(t *testing.T) {
+		req := httptest.NewRequest(http.MethodPut, "/api/v1/staff/tenants/"+uuid.NewString()+"/ledger/report-source", strings.NewReader(`{"report_source":"ledger"}`))
+		req.Header.Set("Content-Type", "application/json")
+		resp, err := app.Test(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if resp.StatusCode != http.StatusNotFound {
+			t.Fatalf("status = %d, want 404", resp.StatusCode)
+		}
+	})
+
+	t.Run("503 when report source writer is nil", func(t *testing.T) {
+		unconfigured := fiber.New()
+		staff.Handler{Store: store}.RegisterRoutes(unconfigured.Group("/api/v1/staff"))
+		req := httptest.NewRequest(http.MethodPut, "/api/v1/staff/tenants/"+orgID.String()+"/ledger/report-source", strings.NewReader(`{"report_source":"ledger"}`))
+		req.Header.Set("Content-Type", "application/json")
+		resp, err := unconfigured.Test(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if resp.StatusCode != http.StatusServiceUnavailable {
+			t.Fatalf("status = %d, want 503", resp.StatusCode)
+		}
+	})
 }

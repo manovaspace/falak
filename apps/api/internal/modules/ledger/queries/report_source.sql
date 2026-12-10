@@ -3,6 +3,14 @@ SELECT report_source
 FROM ledger.report_settings
 WHERE org_id = $1;
 
+-- name: UpsertLedgerReportSource :one
+INSERT INTO ledger.report_settings (org_id, report_source)
+VALUES ($1, $2)
+ON CONFLICT (org_id) DO UPDATE
+SET report_source = EXCLUDED.report_source,
+    updated_at = now()
+RETURNING report_source;
+
 -- name: ListJournalLinesForReports :many
 -- Every posted journal entry of the organization with its lines, in posting order.
 -- Reversed and superseded entries are included; the reports pair them.
