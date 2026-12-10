@@ -84,7 +84,8 @@ export default function AccessBlocked({
               <Button
                 type="button"
                 variant="secondary"
-                className="min-h-11 w-full"
+                size="touch"
+                className="w-full"
                 onClick={onRetry}
               >
                 {t("retry")}
@@ -94,7 +95,8 @@ export default function AccessBlocked({
               <Button
                 type="button"
                 variant="ghost"
-                className="min-h-11 w-full text-destructive hover:bg-destructive/10 hover:text-destructive"
+                size="touch"
+                className="w-full text-destructive hover:bg-destructive/10 hover:text-destructive"
                 onClick={onLogout}
               >
                 {t("logout")}

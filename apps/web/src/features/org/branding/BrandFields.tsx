@@ -129,7 +129,7 @@ export function AssetField({
           <Button
             type="button"
             variant="ghost"
-            className="min-h-11"
+            size="touch"
             disabled={busy}
             onClick={() => void reset()}
           >

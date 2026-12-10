@@ -341,9 +341,8 @@ export const KIT_LOOK_OVERRIDE = {
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
   "shell/NotTenantMember.tsx": {
-    count: 5,
-    reason:
-      "pre-ADR-078 look classes on kit components (min-h-11, font-bold, size-7)",
+    count: 3,
+    reason: "pre-ADR-078 look classes on kit components (size-7)",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
   "shell/PendingAccess.tsx": {
@@ -382,9 +381,9 @@ export const KIT_LOOK_OVERRIDE = {
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
   "shell/access-blocked.tsx": {
-    count: 7,
+    count: 5,
     reason:
-      "pre-ADR-078 look classes on kit components (size-7, min-h-11, text-destructive, hover:bg-destructive/10, …)",
+      "pre-ADR-078 look classes on kit components (size-7, text-destructive, hover:bg-destructive/10)",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
   "components/auth/InvitePage.tsx": {
@@ -418,9 +417,8 @@ export const KIT_LOOK_OVERRIDE = {
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
   "components/auth/invite/InvitePreviewStates.tsx": {
-    count: 7,
-    reason:
-      "pre-ADR-078 look classes on kit components (h-12, font-medium, min-h-11, px-3, …)",
+    count: 3,
+    reason: "Skeleton heights in InviteChecking (h-12, h-4)",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
   "components/auth/invite/InviteSignInStep.tsx": {
@@ -442,9 +440,9 @@ export const KIT_LOOK_OVERRIDE = {
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
   "features/org/branding/BrandFields.tsx": {
-    count: 7,
+    count: 6,
     reason:
-      "pre-ADR-078 look classes on kit components (min-h-11, size-4, font-mono, size-11, …)",
+      "pre-ADR-078 look classes on kit components (size-4, font-mono, size-11, …)",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
   "features/finance/expenses/ExpenseDetailAttachment.tsx": {
@@ -552,15 +550,8 @@ export const KIT_LOOK_OVERRIDE = {
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
   "features/org/members/ScopePicker.tsx": {
-    count: 7,
-    reason:
-      "pre-ADR-078 look classes on kit components (h-11, rounded-lg, border-border, bg-card, …)",
-    issue: "https://github.com/manovaspace/falak/issues/438",
-  },
-  "features/org/members/InviteMemberDialog.tsx": {
-    count: 6,
-    reason:
-      "pre-ADR-078 look classes on kit components (h-11, text-sm, rounded-lg, border-border, …)",
+    count: 1,
+    reason: "pre-ADR-078 look classes on kit components (SelectContent)",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
   "features/org/members/MemberListTable.tsx": {
@@ -614,9 +605,8 @@ export const KIT_LOOK_OVERRIDE = {
     issue: "https://github.com/manovaspace/design-system/issues/136",
   },
   "features/inventory/wizards/AdjustWizard.tsx": {
-    count: 7,
-    reason:
-      "pre-ADR-078 look classes on kit components (h-10, text-sm, rounded-lg, border-border, …)",
+    count: 1,
+    reason: "pre-ADR-078 look classes on kit components (font-semibold)",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
   "components/wizards/EntityPicker.tsx": {

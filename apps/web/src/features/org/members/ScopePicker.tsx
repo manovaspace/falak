@@ -116,7 +116,8 @@ export function ScopePicker({
           >
             <SelectTrigger
               id="iam-scope-location-select"
-              className="h-11 rounded-lg border-border bg-card text-sm text-foreground"
+              size="touch"
+              className="w-full"
             >
               <SelectValue
                 placeholder={t("iamAssignmentLocationPlaceholder")}

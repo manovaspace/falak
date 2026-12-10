@@ -343,7 +343,7 @@ export function AdjustWizard({ store, onSubmit, onClose }: AdjustWizardProps) {
                     }
                     locale={locale === "fa" ? "fa-IR" : "en-US"}
                     placeholder={localizeDigits("0")}
-                    className="h-10 text-sm rounded-lg border-border bg-card text-foreground font-semibold"
+                    className="font-semibold"
                   />
                 )}
               </FormValidatedField>
