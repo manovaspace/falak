@@ -448,6 +448,13 @@ Agents add an entry the same day the owner decides something; the open questions
 - **Where applied:** `docs/flows/assets/assets-list-and-detail.md`, `apps/web/src/features/assets/`, `apps/web/src/app/(ops)/assets/`, `apps/web/src/modules/assets/manifest.ts`, `packages/core/src/api/client.ts`.
 - **Source:** owner, 2026-12-10.
 
+### 2026-12-10 · M8 closing gate waived and Ledger Q7 decided
+- **Decision:**
+  1. Waive the production parity + 1-month close gate for M8 (`#460`) and close `#460` and `#452` now that all M0–M9 code slices are merged.
+  2. Ledger Q7 (asset sale on credit): Allow asset sale on credit (post receivable to counterparty party).
+- **Where applied:** `docs/ui/decisions.md`, `manovaspace/falak#460`, `manovaspace/falak#452`.
+- **Source:** owner, 2026-12-10.
+
 ## Open questions for the owner
 
 Maintained, not append-only. When a question is answered, add a dated entry above and delete the question here.
