@@ -39,6 +39,7 @@ func draftFromRow(row sqlcgen.GetDraftRowRow, now time.Time) (ExpenseDraft, *str
 		AmountMinorUnits: optionalStringPointer(row.AmountMinorUnits),
 		QuantityUnit:     optionalStringPointer(row.QuantityUnit),
 		Notes:            optionalStringPointer(row.Notes),
+		ReferenceNo:      optionalStringPointer(row.ReferenceNo),
 		AccountID:        optionalUUIDPointer(row.AccountID),
 		AccountName:      draftAccountName(row.HolderName, row.BankName, row.Label),
 		ProviderID:       optionalUUIDPointer(row.ProviderID),
@@ -124,6 +125,9 @@ func (s *PostgresStore) applyDraftNames(ctx context.Context, items []ExpenseDraf
 	}
 	names, err := s.displayNames(ctx, subjects)
 	if err != nil {
+		if isDuplicateReferenceNoError(err) {
+			return ErrDuplicateReferenceNo
+		}
 		return err
 	}
 	for i := range items {
@@ -292,14 +296,23 @@ func (s *PostgresStore) InsertDraft(ctx context.Context, insert DraftInsert) err
 	orgID := tenancy.MustOrg(ctx)
 	providerID, err := nullableUUID(insert.ProviderID)
 	if err != nil {
+		if isDuplicateReferenceNoError(err) {
+			return ErrDuplicateReferenceNo
+		}
 		return err
 	}
 	counterpartyID, err := s.counterpartyForProvider(ctx, providerID)
 	if err != nil {
+		if isDuplicateReferenceNoError(err) {
+			return ErrDuplicateReferenceNo
+		}
 		return err
 	}
 	tx, err := database.BeginTx(ctx, s.db, nil)
 	if err != nil {
+		if isDuplicateReferenceNoError(err) {
+			return ErrDuplicateReferenceNo
+		}
 		return err
 	}
 	defer func() { _ = tx.Rollback() }()
@@ -323,26 +336,44 @@ func insertDraftTx(ctx context.Context, tx *sql.Tx, orgID uuid.UUID, insert Draf
 	counterpartyID uuid.NullUUID, source *assetDisposalSource) error {
 	draftID, err := uuid.Parse(insert.ID)
 	if err != nil {
+		if isDuplicateReferenceNoError(err) {
+			return ErrDuplicateReferenceNo
+		}
 		return err
 	}
 	categoryID, err := nullableUUID(insert.CategoryID)
 	if err != nil {
+		if isDuplicateReferenceNoError(err) {
+			return ErrDuplicateReferenceNo
+		}
 		return err
 	}
 	accountID, err := nullableUUID(insert.AccountID)
 	if err != nil {
+		if isDuplicateReferenceNoError(err) {
+			return ErrDuplicateReferenceNo
+		}
 		return err
 	}
 	providerID, err := nullableUUID(insert.ProviderID)
 	if err != nil {
+		if isDuplicateReferenceNoError(err) {
+			return ErrDuplicateReferenceNo
+		}
 		return err
 	}
 	siteID, err := nullableUUID(insert.SiteID)
 	if err != nil {
+		if isDuplicateReferenceNoError(err) {
+			return ErrDuplicateReferenceNo
+		}
 		return err
 	}
 	extras, err := encodeExpenseExtras(insert.Extras)
 	if err != nil {
+		if isDuplicateReferenceNoError(err) {
+			return ErrDuplicateReferenceNo
+		}
 		return err
 	}
 	// Only an asset-sale draft carries a source; the conflict clause keeps a replayed
@@ -368,6 +399,7 @@ func insertDraftTx(ctx context.Context, tx *sql.Tx, orgID uuid.UUID, insert Draf
 		Quantity:            nullString(insert.Quantity),
 		QuantityUnit:        nullString(insert.QuantityUnit),
 		Notes:               nullString(insert.Notes),
+		ReferenceNo:         nullString(insert.ReferenceNo),
 		PurchaseAt:          nullTime(insert.PurchaseAt),
 		DueOn:               nullTime(insert.DueOn),
 		AccountID:           accountID,
@@ -387,6 +419,9 @@ func insertDraftTx(ctx context.Context, tx *sql.Tx, orgID uuid.UUID, insert Draf
 		SourceVersion:       sourceVersion,
 	})
 	if err != nil {
+		if isDuplicateReferenceNoError(err) {
+			return ErrDuplicateReferenceNo
+		}
 		return err
 	}
 	if inserted == 0 {
@@ -474,6 +509,8 @@ func (s *PostgresStore) UpdateDraft(ctx context.Context, update DraftUpdate) (*s
 		QuantityUnit:        nullString(update.QuantityUnit),
 		SetNotes:            update.SetNotes,
 		Notes:               nullString(update.Notes),
+		SetReferenceNo:      update.SetReferenceNo,
+		ReferenceNo:         nullString(update.ReferenceNo),
 		SetPurchaseAt:       update.SetPurchaseAt,
 		PurchaseAt:          nullTime(update.PurchaseAt),
 		SetDueOn:            update.SetDueOn,
@@ -498,6 +535,9 @@ func (s *PostgresStore) UpdateDraft(ctx context.Context, update DraftUpdate) (*s
 		SetExtras:           update.SetExtras,
 		Extras:              extras,
 	}); err != nil {
+		if isDuplicateReferenceNoError(err) {
+			return nil, ErrDuplicateReferenceNo
+		}
 		return nil, err
 	}
 	if update.SetFile {
@@ -627,6 +667,7 @@ func (s *PostgresStore) PostDraft(ctx context.Context, post DraftPost) (*string,
 		Quantity:            nullString(post.Quantity),
 		QuantityUnit:        nullString(post.QuantityUnit),
 		Notes:               nullString(post.Notes),
+		ReferenceNo:         nullString(post.ReferenceNo),
 		PurchaseAt:          sql.NullTime{Time: post.PurchaseAt, Valid: true},
 		DueOn:               nullTime(post.DueOn),
 		AccountID:           nullUUIDFromPtr(post.AccountID),
@@ -638,6 +679,9 @@ func (s *PostgresStore) PostDraft(ctx context.Context, post DraftPost) (*string,
 		CreationHash:        nullString(post.CreationHash),
 	})
 	if err != nil {
+		if isDuplicateReferenceNoError(err) {
+			return nil, ErrDuplicateReferenceNo
+		}
 		if isUniqueViolation(err) {
 			return nil, errExpenseCreationKeyTaken
 		}
@@ -776,6 +820,9 @@ func (s *PostgresStore) DeleteDraft(ctx context.Context, id uuid.UUID, actor str
 		TargetID:     id,
 		Before:       beforeJSON,
 	}); err != nil {
+		if isDuplicateReferenceNoError(err) {
+			return nil, ErrDuplicateReferenceNo
+		}
 		return nil, err
 	}
 	// A deleted asset-sale draft leaves a tombstone, so a replayed disposal event for the

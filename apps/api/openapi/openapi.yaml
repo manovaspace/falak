@@ -1667,6 +1667,80 @@ paths:
         "403": { $ref: "#/components/responses/ApiError", description: Missing finance.rates.override or closed period }
         "404": { $ref: "#/components/responses/ApiError", description: Entry or valuation unit not found }
         "409": { $ref: "#/components/responses/ApiError", description: Entry is voided }
+  /api/v1/entries/{id}/credit-allocations:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: listEntryCreditAllocations
+      summary: List credit allocations linked to an entry (as credit or target)
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: Credit allocations for the entry
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: "#/components/schemas/CreditAllocation" }
+        "403": { $ref: "#/components/responses/ApiError", description: Missing read permission }
+        "404": { $ref: "#/components/responses/ApiError", description: Entry not found }
+    post:
+      operationId: createEntryCreditAllocation
+      summary: Allocate an open `in` credit/refund entry to an open `out` bill of the same counterparty
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreditAllocationCreateRequest" }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "201":
+          description: Created credit allocation
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CreditAllocation" }
+        "400": { $ref: "#/components/responses/ApiError", description: Invalid credit allocation request }
+        "403": { $ref: "#/components/responses/ApiError", description: Missing write/payment permission }
+        "404": { $ref: "#/components/responses/ApiError", description: Entry not found }
+        "409": { $ref: "#/components/responses/ApiError", description: Duplicate allocation, voided entry, or amount exceeds remaining }
+  /api/v1/entries/{id}/installments:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    put:
+      operationId: replaceEntryInstallments
+      summary: Replace an entry's installment schedule (sum must equal entry amount_minor_units)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [installments]
+              properties:
+                installments:
+                  type: array
+                  items: { $ref: "#/components/schemas/EntryInstallmentInput" }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: Updated installment schedule with FIFO-derived payment statuses
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: "#/components/schemas/EntryInstallment" }
+        "400": { $ref: "#/components/responses/ApiError", description: Invalid installments or sum mismatch }
+        "403": { $ref: "#/components/responses/ApiError", description: Missing write permission }
+        "404": { $ref: "#/components/responses/ApiError", description: Entry not found }
+        "409": { $ref: "#/components/responses/ApiError", description: Entry is voided }
   /api/v1/transfers:
     post:
       operationId: createTransfer
@@ -2625,6 +2699,25 @@ paths:
           description: CSV export
           content:
             text/csv: { schema: { type: string } }
+  /api/v1/expenses/party-balances:
+    get:
+      operationId: listPartyBalances
+      summary: List per-party open payables, receivables (not netted), unapplied credits, and AP aging buckets
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: Per-party balances and aging in Asia/Tehran
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [as_of, items]
+                properties:
+                  as_of: { type: string, description: "YYYY-MM-DD in Asia/Tehran" }
+                  items:
+                    type: array
+                    items: { $ref: "#/components/schemas/PartyBalance" }
+        "403": { $ref: "#/components/responses/ApiError", description: Missing read permission }
   /api/v1/expenses/{id}:
     parameters:
       - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
@@ -7907,6 +8000,7 @@ components:
         quantity: { type: [string, "null"] }
         quantity_unit: { type: [string, "null"], enum: [kg, g, l, ml, count, pack, null] }
         notes: { type: [string, "null"] }
+        reference_no: { type: [string, "null"], maxLength: 120 }
         occurred_at: { type: string, format: date-time }
         purchase_at: { type: string, format: date-time }
         period_from: { type: [string, "null"], description: "YYYY-MM-DD" }
@@ -7933,6 +8027,7 @@ components:
         lines: { type: array, items: { $ref: "#/components/schemas/ExpenseLine" } }
         allocations: { type: array, items: { $ref: "#/components/schemas/EntryAllocation" } }
         payments: { type: array, items: { $ref: "#/components/schemas/EntryPayment" } }
+        installments: { type: array, items: { $ref: "#/components/schemas/EntryInstallment" } }
         recorded_by_subject: { type: string }
         recorded_by_name: { type: string }
         uploader_subject: { type: string }
@@ -7974,6 +8069,7 @@ components:
         quantity: { type: [string, "null"] }
         quantity_unit: { type: [string, "null"] }
         notes: { type: [string, "null"] }
+        reference_no: { type: [string, "null"], maxLength: 120 }
         occurred_at: { type: [string, "null"], format: date-time }
         period_from: { type: [string, "null"] }
         period_to: { type: [string, "null"] }
@@ -7987,6 +8083,7 @@ components:
         extras: { type: object, additionalProperties: true }
         lines: { type: array, items: { $ref: "#/components/schemas/EntryLineInput" } }
         allocations: { type: array, items: { $ref: "#/components/schemas/EntryAllocation" } }
+        installments: { type: array, items: { $ref: "#/components/schemas/EntryInstallmentInput" } }
         payment: { $ref: "#/components/schemas/ImmediateEntryPaymentInput" }
     EntryCreateMultipartInput:
       type: object
@@ -7999,6 +8096,7 @@ components:
         quantity: { type: string }
         quantity_unit: { type: string, enum: [kg, g, l, ml, count, pack] }
         notes: { type: string, maxLength: 10000 }
+        reference_no: { type: string, maxLength: 120 }
         occurred_at: { type: string, format: date-time }
         period_from: { type: string }
         period_to: { type: string }
@@ -8012,6 +8110,7 @@ components:
         extras: { type: string }
         lines: { type: string }
         allocations: { type: string }
+        installments: { type: string }
         payment: { type: string }
         file: { type: string, format: binary }
         kind: { type: string, enum: [receipt, other], default: receipt }
@@ -8029,6 +8128,7 @@ components:
         quantity: { type: [string, "null"] }
         quantity_unit: { type: [string, "null"] }
         notes: { type: [string, "null"] }
+        reference_no: { type: [string, "null"], maxLength: 120 }
         occurred_at: { type: [string, "null"], format: date-time }
         period_from: { type: [string, "null"] }
         period_to: { type: [string, "null"] }
@@ -8043,6 +8143,58 @@ components:
         extras: { type: object, additionalProperties: true }
         lines: { type: array, items: { $ref: "#/components/schemas/EntryLineInput" } }
         allocations: { type: array, items: { $ref: "#/components/schemas/EntryAllocation" } }
+        installments: { type: array, items: { $ref: "#/components/schemas/EntryInstallmentInput" } }
+    CreditAllocation:
+      type: object
+      required: [id, credit_entry_id, target_entry_id, amount_minor_units, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        credit_entry_id: { type: string, format: uuid }
+        target_entry_id: { type: string, format: uuid }
+        amount_minor_units: { type: string }
+        created_at: { type: string, format: date-time }
+        created_by: { type: [string, "null"] }
+    CreditAllocationCreateRequest:
+      type: object
+      required: [target_entry_id, amount_minor_units]
+      properties:
+        target_entry_id: { type: string, format: uuid }
+        amount_minor_units: { type: string }
+    EntryInstallmentInput:
+      type: object
+      required: [installment_no, due_on, amount_minor_units]
+      properties:
+        installment_no: { type: integer, minimum: 1 }
+        due_on: { type: string, description: "YYYY-MM-DD" }
+        amount_minor_units: { type: string }
+        note: { type: [string, "null"] }
+    EntryInstallment:
+      type: object
+      required: [id, installment_no, due_on, amount_minor_units, paid_minor_units, remaining_minor_units, status, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        installment_no: { type: integer, minimum: 1 }
+        due_on: { type: string, description: "YYYY-MM-DD" }
+        amount_minor_units: { type: string }
+        paid_minor_units: { type: string }
+        remaining_minor_units: { type: string }
+        status: { type: string, enum: [paid, partial, unpaid, overdue] }
+        note: { type: [string, "null"] }
+        created_at: { type: string, format: date-time }
+    PartyBalance:
+      type: object
+      required: [counterparty_party_id, payable_minor_units, receivable_minor_units, unapplied_credit_minor_units, current_minor_units, days_1_30_minor_units, days_31_60_minor_units, days_61_90_minor_units, days_90_plus_minor_units]
+      properties:
+        counterparty_party_id: { type: string, format: uuid }
+        counterparty_name: { type: [string, "null"] }
+        payable_minor_units: { type: string }
+        receivable_minor_units: { type: string }
+        unapplied_credit_minor_units: { type: string }
+        current_minor_units: { type: string }
+        days_1_30_minor_units: { type: string }
+        days_31_60_minor_units: { type: string }
+        days_61_90_minor_units: { type: string }
+        days_90_plus_minor_units: { type: string }
     EntryVoidRequest:
       type: object
       properties:
@@ -8058,6 +8210,7 @@ components:
         occurred_at: { type: [string, "null"], format: date-time }
         title: { type: [string, "null"] }
         notes: { type: [string, "null"] }
+        reference_no: { type: [string, "null"], maxLength: 120 }
         extras: { type: object, additionalProperties: true }
     ExpensePayment:
       type: object
@@ -8352,6 +8505,7 @@ components:
         quantity: { type: [string, "null"] }
         quantity_unit: { type: [string, "null"], enum: [kg, g, l, ml, count, pack, null] }
         notes: { type: [string, "null"] }
+        reference_no: { type: [string, "null"], maxLength: 120 }
         extras: { type: object, additionalProperties: true }
         lines: { type: array, items: { $ref: "#/components/schemas/ExpenseLine" } }
         purchase_at: { type: [string, "null"], format: date-time }
@@ -8385,6 +8539,7 @@ components:
         quantity: { type: [string, "null"] }
         quantity_unit: { type: [string, "null"], enum: [kg, g, l, ml, count, pack, null] }
         notes: { type: [string, "null"], maxLength: 10000 }
+        reference_no: { type: [string, "null"], maxLength: 120 }
         purchase_at: { type: [string, "null"], format: date-time }
         due_on: { type: [string, "null"] }
         account_id: { type: [string, "null"], format: uuid }

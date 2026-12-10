@@ -91,6 +91,11 @@ func (s *PostgresStore) Entry(ctx context.Context, id string) (Entry, error) {
 		return Entry{}, err
 	}
 	item.Payments = payments
+	installments, err := loadEntryInstallmentsTx(ctx, s.db, orgID, entryID, item.AmountPaidUnits, todayTehran(time.Now()))
+	if err != nil {
+		return Entry{}, err
+	}
+	item.Installments = installments
 	attachments, err := loadOwnerAttachments(ctx, s.db, orgID, item.ID)
 	if err != nil {
 		return Entry{}, err
@@ -193,6 +198,7 @@ func (s *PostgresStore) insertEntryTx(ctx context.Context, tx *sql.Tx, orgID uui
 		Quantity:            nullString(in.Quantity),
 		QuantityUnit:        nullString(in.QuantityUnit),
 		Notes:               nullString(in.Notes),
+		ReferenceNo:         nullString(in.ReferenceNo),
 		PurchaseAt:          sql.NullTime{Time: in.OccurredAt.UTC(), Valid: true},
 		PeriodFrom:          nullTime(in.PeriodFrom),
 		PeriodTo:            nullTime(in.PeriodTo),
@@ -209,6 +215,9 @@ func (s *PostgresStore) insertEntryTx(ctx context.Context, tx *sql.Tx, orgID uui
 		SourceID:            sourceID,
 		SourceVersion:       sourceVersion,
 	}); err != nil {
+		if isDuplicateReferenceNoError(err) {
+			return ErrDuplicateReferenceNo
+		}
 		return err
 	}
 	// Line ids are assigned here, before the rows exist, so the receive
@@ -258,6 +267,11 @@ func (s *PostgresStore) insertEntryTx(ctx context.Context, tx *sql.Tx, orgID uui
 	}
 	if err := replaceEntryLevelAllocations(ctx, queries, orgID, in.ID, in.Allocations); err != nil {
 		return err
+	}
+	if len(in.Installments) > 0 {
+		if _, err := replaceEntryInstallmentsTx(ctx, queries, orgID, in.ID, in.Installments); err != nil {
+			return err
+		}
 	}
 	if in.ImmediatePayment != nil {
 		if err := s.insertImmediateEntryPaymentTx(ctx, tx, orgID, in.ID, in.Type, counterpartyArg, *in.ImmediatePayment); err != nil {
@@ -421,6 +435,9 @@ func (s *PostgresStore) UpdateEntry(ctx context.Context, update EntryUpdate) err
 		return err
 	}
 	if err := sqlcgen.New(tx).UpdateEntryFields(ctx, params); err != nil {
+		if isDuplicateReferenceNoError(err) {
+			return ErrDuplicateReferenceNo
+		}
 		return err
 	}
 	queries := sqlcgen.New(tx)
@@ -440,6 +457,11 @@ func (s *PostgresStore) UpdateEntry(ctx context.Context, update EntryUpdate) err
 	}
 	if update.SetAllocations {
 		if err := replaceEntryLevelAllocations(ctx, queries, orgID, update.ID, update.Allocations); err != nil {
+			return err
+		}
+	}
+	if update.SetInstallments {
+		if _, err := replaceEntryInstallmentsTx(ctx, queries, orgID, update.ID, update.Installments); err != nil {
 			return err
 		}
 	}
@@ -521,6 +543,8 @@ func entryUpdateFields(orgID uuid.UUID, update EntryUpdate) (sqlcgen.UpdateEntry
 		Quantity:            nullString(update.Quantity),
 		QuantityUnit:        nullString(update.QuantityUnit),
 		Notes:               nullString(update.Notes),
+		SetReferenceNo:      update.SetReferenceNo,
+		ReferenceNo:         nullString(update.ReferenceNo),
 		PurchaseAt:          update.OccurredAt.UTC(),
 		SetPeriodFrom:       update.SetPeriodFrom,
 		PeriodFrom:          nullTime(update.PeriodFrom),
@@ -921,6 +945,7 @@ func entryFromGetRow(row sqlcgen.GetEntryRow) (Entry, error) {
 		Quantity:                   nullStrPtr(row.Quantity),
 		QuantityUnit:               nullStrPtr(row.QuantityUnit),
 		Notes:                      nullStrPtr(row.Notes),
+		ReferenceNo:                nullStrPtr(row.ReferenceNo),
 		OccurredAt:                 row.PurchaseAt.Time,
 		PeriodFrom:                 dateStringPtr(row.PeriodFrom),
 		PeriodTo:                   dateStringPtr(row.PeriodTo),

@@ -2585,20 +2585,21 @@ SET title = $1::text,
   quantity = $4::numeric,
   quantity_unit = $5::text,
   notes = $6::text,
-  purchase_at = $7::timestamptz,
-  category_id = CASE WHEN $8::boolean THEN $9::uuid ELSE category_id END,
-  period_from = CASE WHEN $10::boolean THEN $11::date ELSE period_from END,
-  period_to = CASE WHEN $12::boolean THEN $13::date ELSE period_to END,
-  due_on = CASE WHEN $14::boolean THEN $15::date ELSE due_on END,
-  account_id = CASE WHEN $16::boolean THEN $17::uuid ELSE account_id END,
-  to_money_account_id = CASE WHEN $18::boolean THEN $19::uuid ELSE to_money_account_id END,
-  provider_id = CASE WHEN $20::boolean THEN $21::uuid ELSE provider_id END,
-  counterparty_party_id = CASE WHEN $22::boolean THEN $23::uuid ELSE counterparty_party_id END,
-  person_party_id = CASE WHEN $24::boolean THEN $25::uuid ELSE person_party_id END,
-  site_id = CASE WHEN $26::boolean THEN $27::uuid ELSE site_id END,
-  extras = CASE WHEN $28::boolean THEN $29::jsonb ELSE extras END,
+  reference_no = CASE WHEN $7::boolean THEN $8::varchar(120) ELSE reference_no END,
+  purchase_at = $9::timestamptz,
+  category_id = CASE WHEN $10::boolean THEN $11::uuid ELSE category_id END,
+  period_from = CASE WHEN $12::boolean THEN $13::date ELSE period_from END,
+  period_to = CASE WHEN $14::boolean THEN $15::date ELSE period_to END,
+  due_on = CASE WHEN $16::boolean THEN $17::date ELSE due_on END,
+  account_id = CASE WHEN $18::boolean THEN $19::uuid ELSE account_id END,
+  to_money_account_id = CASE WHEN $20::boolean THEN $21::uuid ELSE to_money_account_id END,
+  provider_id = CASE WHEN $22::boolean THEN $23::uuid ELSE provider_id END,
+  counterparty_party_id = CASE WHEN $24::boolean THEN $25::uuid ELSE counterparty_party_id END,
+  person_party_id = CASE WHEN $26::boolean THEN $27::uuid ELSE person_party_id END,
+  site_id = CASE WHEN $28::boolean THEN $29::uuid ELSE site_id END,
+  extras = CASE WHEN $30::boolean THEN $31::jsonb ELSE extras END,
   updated_at = now()
-WHERE org_id = $30::uuid AND id = $31::uuid
+WHERE org_id = $32::uuid AND id = $33::uuid
 `
 
 type UpdateEntryFieldsParams struct {
@@ -2608,6 +2609,8 @@ type UpdateEntryFieldsParams struct {
 	Quantity            sql.NullString
 	QuantityUnit        sql.NullString
 	Notes               sql.NullString
+	SetReferenceNo      bool
+	ReferenceNo         sql.NullString
 	PurchaseAt          time.Time
 	SetCategory         bool
 	CategoryID          uuid.NullUUID
@@ -2645,6 +2648,8 @@ func (q *Queries) UpdateEntryFields(ctx context.Context, arg UpdateEntryFieldsPa
 		arg.Quantity,
 		arg.QuantityUnit,
 		arg.Notes,
+		arg.SetReferenceNo,
+		arg.ReferenceNo,
 		arg.PurchaseAt,
 		arg.SetCategory,
 		arg.CategoryID,
@@ -2748,19 +2753,20 @@ SET title = $1::text,
   quantity = $4::numeric,
   quantity_unit = $5::text,
   notes = $6::text,
-  purchase_at = $7::timestamptz,
-  category_id = CASE WHEN $8::boolean THEN $9::uuid ELSE category_id END,
-  due_on = CASE WHEN $10::boolean THEN $11::date ELSE due_on END,
-  account_id = CASE WHEN $12::boolean THEN $13::uuid ELSE account_id END,
-  to_money_account_id = CASE WHEN $14::boolean THEN $15::uuid ELSE to_money_account_id END,
-  provider_id = CASE WHEN $16::boolean THEN $17::uuid ELSE provider_id END,
-  counterparty_party_id = CASE WHEN $18::boolean THEN $19::uuid ELSE counterparty_party_id END,
-  person_party_id = CASE WHEN $20::boolean THEN $21::uuid ELSE person_party_id END,
-  period_from = CASE WHEN $22::boolean THEN $23::date ELSE period_from END,
-  period_to = CASE WHEN $24::boolean THEN $25::date ELSE period_to END,
-  site_id = CASE WHEN $26::boolean THEN $27::uuid ELSE site_id END,
+  reference_no = CASE WHEN $7::boolean THEN $8::varchar(120) ELSE reference_no END,
+  purchase_at = $9::timestamptz,
+  category_id = CASE WHEN $10::boolean THEN $11::uuid ELSE category_id END,
+  due_on = CASE WHEN $12::boolean THEN $13::date ELSE due_on END,
+  account_id = CASE WHEN $14::boolean THEN $15::uuid ELSE account_id END,
+  to_money_account_id = CASE WHEN $16::boolean THEN $17::uuid ELSE to_money_account_id END,
+  provider_id = CASE WHEN $18::boolean THEN $19::uuid ELSE provider_id END,
+  counterparty_party_id = CASE WHEN $20::boolean THEN $21::uuid ELSE counterparty_party_id END,
+  person_party_id = CASE WHEN $22::boolean THEN $23::uuid ELSE person_party_id END,
+  period_from = CASE WHEN $24::boolean THEN $25::date ELSE period_from END,
+  period_to = CASE WHEN $26::boolean THEN $27::date ELSE period_to END,
+  site_id = CASE WHEN $28::boolean THEN $29::uuid ELSE site_id END,
   updated_at = now()
-WHERE org_id = $28::uuid AND id = $29::uuid
+WHERE org_id = $30::uuid AND id = $31::uuid
 `
 
 type UpdateExpenseFieldsParams struct {
@@ -2770,6 +2776,8 @@ type UpdateExpenseFieldsParams struct {
 	Quantity            sql.NullString
 	QuantityUnit        sql.NullString
 	Notes               sql.NullString
+	SetReferenceNo      bool
+	ReferenceNo         sql.NullString
 	PurchaseAt          time.Time
 	SetCategory         bool
 	CategoryID          uuid.NullUUID
@@ -2807,6 +2815,8 @@ func (q *Queries) UpdateExpenseFields(ctx context.Context, arg UpdateExpenseFiel
 		arg.Quantity,
 		arg.QuantityUnit,
 		arg.Notes,
+		arg.SetReferenceNo,
+		arg.ReferenceNo,
 		arg.PurchaseAt,
 		arg.SetCategory,
 		arg.CategoryID,

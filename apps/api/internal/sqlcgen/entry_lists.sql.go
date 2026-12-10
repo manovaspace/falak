@@ -38,7 +38,14 @@ LEFT JOIN LATERAL (
           )
       )
     )
-) pay ON TRUE
+) pay_raw ON TRUE
+CROSS JOIN LATERAL (
+  SELECT (COALESCE(pay_raw.paid, 0) + COALESCE((
+    SELECT SUM(ca.amount_minor_units)
+    FROM expenses.credit_allocations ca
+    WHERE ca.org_id = r.org_id AND (ca.target_entry_id = r.id OR ca.credit_entry_id = r.id)
+  ), 0)) AS paid
+) pay
 WHERE r.org_id = $1::uuid
   AND r.record_status IN ('posted', 'void')
   AND (NOT $2::boolean OR NOT (
@@ -50,14 +57,17 @@ WHERE r.org_id = $1::uuid
   AND ($3::text IS NULL OR (
     search_norm(r.title) LIKE search_norm($3::text) || '%'
     OR search_norm(r.notes) LIKE search_norm($3::text) || '%'
+    OR search_norm(r.reference_no) LIKE search_norm($3::text) || '%'
     OR EXISTS (SELECT 1 FROM expenses.attachments att_q WHERE att_q.org_id = r.org_id AND att_q.owner_type = 'entry' AND att_q.owner_id = r.id AND att_q.removed_at IS NULL
       AND (search_norm(att_q.original_filename) LIKE search_norm($3::text) || '%' OR search_norm(att_q.caption) LIKE search_norm($3::text) || '%'))
     OR search_norm(r.title) LIKE '%' || search_norm($3::text) || '%'
     OR search_norm(r.notes) LIKE '%' || search_norm($3::text) || '%'
+    OR search_norm(r.reference_no) LIKE '%' || search_norm($3::text) || '%'
     OR EXISTS (SELECT 1 FROM expenses.attachments att_q WHERE att_q.org_id = r.org_id AND att_q.owner_type = 'entry' AND att_q.owner_id = r.id AND att_q.removed_at IS NULL
       AND (search_norm(att_q.original_filename) LIKE '%' || search_norm($3::text) || '%' OR search_norm(att_q.caption) LIKE '%' || search_norm($3::text) || '%'))
     OR (search_norm(r.title) % search_norm($3::text) AND similarity(search_norm(r.title), search_norm($3::text)) > 0.3)
     OR (search_norm(r.notes) % search_norm($3::text) AND similarity(search_norm(r.notes), search_norm($3::text)) > 0.3)
+    OR (search_norm(r.reference_no) % search_norm($3::text) AND similarity(search_norm(r.reference_no), search_norm($3::text)) > 0.3)
     OR EXISTS (SELECT 1 FROM expenses.attachments att_q WHERE att_q.org_id = r.org_id AND att_q.owner_type = 'entry' AND att_q.owner_id = r.id AND att_q.removed_at IS NULL
       AND ((search_norm(att_q.original_filename) % search_norm($3::text) AND similarity(search_norm(att_q.original_filename), search_norm($3::text)) > 0.3)
         OR (search_norm(att_q.caption) % search_norm($3::text) AND similarity(search_norm(att_q.caption), search_norm($3::text)) > 0.3)))
@@ -175,7 +185,7 @@ const listEntryList = `-- name: ListEntryList :many
 SELECT r.id, r.type, r.adjustment_direction, r.title,
   r.category_id, c.name_fa, c.name_en, c.nature,
   r.currency_code, r.denomination_code, r.entered_amount, r.amount_minor_units,
-  r.quantity, r.quantity_unit, r.notes, r.purchase_at, r.period_from, r.period_to,
+  r.quantity, r.quantity_unit, r.notes, r.reference_no, r.purchase_at, r.period_from, r.period_to,
   r.due_on, COALESCE(pay.paid, 0)::text AS amount_paid_minor_units, r.extras,
   r.account_id, pa.label AS account_label, pa.holder_name AS account_holder_name, pa.bank_name AS account_bank_name,
   r.to_money_account_id, pta.label AS to_account_label, pta.holder_name AS to_account_holder_name, pta.bank_name AS to_account_bank_name,
@@ -208,7 +218,14 @@ LEFT JOIN LATERAL (
           )
       )
     )
-) pay ON TRUE
+) pay_raw ON TRUE
+CROSS JOIN LATERAL (
+  SELECT (COALESCE(pay_raw.paid, 0) + COALESCE((
+    SELECT SUM(ca.amount_minor_units)
+    FROM expenses.credit_allocations ca
+    WHERE ca.org_id = r.org_id AND (ca.target_entry_id = r.id OR ca.credit_entry_id = r.id)
+  ), 0)) AS paid
+) pay
 LEFT JOIN LATERAL (
   SELECT COUNT(*)::int AS attachment_count
   FROM expenses.attachments a
@@ -231,14 +248,17 @@ WHERE r.org_id = $1::uuid
   AND ($3::text IS NULL OR (
     search_norm(r.title) LIKE search_norm($3::text) || '%'
     OR search_norm(r.notes) LIKE search_norm($3::text) || '%'
+    OR search_norm(r.reference_no) LIKE search_norm($3::text) || '%'
     OR EXISTS (SELECT 1 FROM expenses.attachments att_q WHERE att_q.org_id = r.org_id AND att_q.owner_type = 'entry' AND att_q.owner_id = r.id AND att_q.removed_at IS NULL
       AND (search_norm(att_q.original_filename) LIKE search_norm($3::text) || '%' OR search_norm(att_q.caption) LIKE search_norm($3::text) || '%'))
     OR search_norm(r.title) LIKE '%' || search_norm($3::text) || '%'
     OR search_norm(r.notes) LIKE '%' || search_norm($3::text) || '%'
+    OR search_norm(r.reference_no) LIKE '%' || search_norm($3::text) || '%'
     OR EXISTS (SELECT 1 FROM expenses.attachments att_q WHERE att_q.org_id = r.org_id AND att_q.owner_type = 'entry' AND att_q.owner_id = r.id AND att_q.removed_at IS NULL
       AND (search_norm(att_q.original_filename) LIKE '%' || search_norm($3::text) || '%' OR search_norm(att_q.caption) LIKE '%' || search_norm($3::text) || '%'))
     OR (search_norm(r.title) % search_norm($3::text) AND similarity(search_norm(r.title), search_norm($3::text)) > 0.3)
     OR (search_norm(r.notes) % search_norm($3::text) AND similarity(search_norm(r.notes), search_norm($3::text)) > 0.3)
+    OR (search_norm(r.reference_no) % search_norm($3::text) AND similarity(search_norm(r.reference_no), search_norm($3::text)) > 0.3)
     OR EXISTS (SELECT 1 FROM expenses.attachments att_q WHERE att_q.org_id = r.org_id AND att_q.owner_type = 'entry' AND att_q.owner_id = r.id AND att_q.removed_at IS NULL
       AND ((search_norm(att_q.original_filename) % search_norm($3::text) AND similarity(search_norm(att_q.original_filename), search_norm($3::text)) > 0.3)
         OR (search_norm(att_q.caption) % search_norm($3::text) AND similarity(search_norm(att_q.caption), search_norm($3::text)) > 0.3)))
@@ -360,6 +380,7 @@ type ListEntryListRow struct {
 	Quantity                   sql.NullString
 	QuantityUnit               sql.NullString
 	Notes                      sql.NullString
+	ReferenceNo                sql.NullString
 	PurchaseAt                 sql.NullTime
 	PeriodFrom                 sql.NullTime
 	PeriodTo                   sql.NullTime
@@ -456,6 +477,7 @@ func (q *Queries) ListEntryList(ctx context.Context, arg ListEntryListParams) ([
 			&i.Quantity,
 			&i.QuantityUnit,
 			&i.Notes,
+			&i.ReferenceNo,
 			&i.PurchaseAt,
 			&i.PeriodFrom,
 			&i.PeriodTo,

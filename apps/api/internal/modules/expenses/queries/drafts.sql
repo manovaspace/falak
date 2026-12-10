@@ -7,7 +7,7 @@
 -- and the first-attachment fields are built in Go (see draftFromRow).
 SELECT r.id, r.record_status, r.title, r.category_id, c.name_fa, c.name_en,
   r.currency_code, r.denomination_code, r.entered_amount, r.amount_minor_units,
-  r.quantity, r.quantity_unit, r.notes, r.purchase_at, r.due_on, r.account_id,
+  r.quantity, r.quantity_unit, r.notes, r.reference_no, r.purchase_at, r.due_on, r.account_id,
   pa.holder_name, pa.bank_name, pa.label,
   r.provider_id, rc.name AS provider_name, r.site_id,
   r.draft_paid_amount, r.draft_payment_method, r.draft_paid_at, r.draft_paid_all,
@@ -64,7 +64,7 @@ WHERE r.org_id = sqlc.arg(org_id)
 -- account display name are built in Go (see draftFromRow), as for GetDraftRow.
 SELECT r.id, r.record_status, r.title, r.category_id, c.name_fa, c.name_en,
   r.currency_code, r.denomination_code, r.entered_amount, r.amount_minor_units,
-  r.quantity, r.quantity_unit, r.notes, r.purchase_at, r.due_on, r.account_id,
+  r.quantity, r.quantity_unit, r.notes, r.reference_no, r.purchase_at, r.due_on, r.account_id,
   pa.holder_name, pa.bank_name, pa.label,
   r.provider_id, rc.name AS provider_name, r.site_id,
   r.draft_paid_amount, r.draft_payment_method, r.draft_paid_at, r.draft_paid_all,
@@ -135,12 +135,12 @@ LIMIT 1;
 -- name: InsertDraftExpense :execrows
 INSERT INTO expenses.expenses(
   id, org_id, type, record_status, posted_at, title, category_id, currency_code, denomination_code,
-  entered_amount, amount_minor_units, quantity, quantity_unit, notes, purchase_at, due_on,
+  entered_amount, amount_minor_units, quantity, quantity_unit, notes, reference_no, purchase_at, due_on,
   account_id, provider_id, counterparty_party_id, site_id, draft_paid_amount, draft_payment_method, draft_paid_at, draft_paid_all, draft_step,
   uploader_subject, extras, source_module, source_type, source_id, source_version
 ) VALUES (
   sqlc.arg(id), sqlc.arg(org_id), sqlc.arg(type), 'draft', NULL, sqlc.narg(title), sqlc.narg(category_id), 'IRR', 'toman',
-  sqlc.narg(entered_amount), sqlc.narg(amount_minor_units), sqlc.narg(quantity), sqlc.narg(quantity_unit), sqlc.narg(notes), sqlc.narg(purchase_at), sqlc.narg(due_on),
+  sqlc.narg(entered_amount), sqlc.narg(amount_minor_units), sqlc.narg(quantity), sqlc.narg(quantity_unit), sqlc.narg(notes), sqlc.narg(reference_no), sqlc.narg(purchase_at), sqlc.narg(due_on),
   sqlc.narg(account_id), sqlc.narg(provider_id), sqlc.narg(counterparty_party_id), sqlc.narg(site_id), sqlc.narg(paid_amount), sqlc.narg(payment_method), sqlc.narg(paid_at), sqlc.arg(paid_all), sqlc.arg(step),
   sqlc.arg(uploader_subject), sqlc.arg(extras), sqlc.narg(source_module), sqlc.narg(source_type), sqlc.narg(source_id), sqlc.narg(source_version)
 )
@@ -158,6 +158,7 @@ UPDATE expenses.expenses SET
   quantity = sqlc.narg(quantity),
   quantity_unit = sqlc.narg(quantity_unit),
   notes = sqlc.narg(notes),
+  reference_no = sqlc.narg(reference_no),
   purchase_at = sqlc.narg(purchase_at),
   due_on = sqlc.narg(due_on),
   account_id = sqlc.narg(account_id),
@@ -187,6 +188,7 @@ UPDATE expenses.expenses SET
   quantity = CASE WHEN sqlc.arg(set_quantity)::boolean THEN sqlc.narg(quantity)::numeric ELSE quantity END,
   quantity_unit = CASE WHEN sqlc.arg(set_quantity)::boolean THEN sqlc.narg(quantity_unit)::text ELSE quantity_unit END,
   notes = CASE WHEN sqlc.arg(set_notes)::boolean THEN sqlc.narg(notes)::text ELSE notes END,
+  reference_no = CASE WHEN sqlc.arg(set_reference_no)::boolean THEN sqlc.narg(reference_no)::varchar(120) ELSE reference_no END,
   purchase_at = CASE WHEN sqlc.arg(set_purchase_at)::boolean THEN sqlc.narg(purchase_at)::timestamptz ELSE purchase_at END,
   due_on = CASE WHEN sqlc.arg(set_due_on)::boolean THEN sqlc.narg(due_on)::date ELSE due_on END,
   account_id = CASE WHEN sqlc.arg(set_account)::boolean THEN sqlc.narg(account_id)::uuid ELSE account_id END,

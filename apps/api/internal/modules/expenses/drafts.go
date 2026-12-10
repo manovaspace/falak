@@ -52,6 +52,7 @@ type ExpenseDraft struct {
 	Quantity          *string        `json:"quantity,omitempty"`
 	QuantityUnit      *string        `json:"quantity_unit,omitempty"`
 	Notes             *string        `json:"notes,omitempty"`
+	ReferenceNo       *string        `json:"reference_no,omitempty"`
 	Extras            map[string]any `json:"extras,omitempty"`
 	Lines             []ExpenseLine  `json:"lines,omitempty"`
 	PurchaseAt        *time.Time     `json:"purchase_at"`
@@ -80,6 +81,7 @@ type draftJSONRequest struct {
 	Quantity       json.RawMessage `json:"quantity"`
 	QuantityUnit   json.RawMessage `json:"quantity_unit"`
 	Notes          json.RawMessage `json:"notes"`
+	ReferenceNo    json.RawMessage `json:"reference_no"`
 	PurchaseAt     json.RawMessage `json:"purchase_at"`
 	DueOn          json.RawMessage `json:"due_on"`
 	AccountID      json.RawMessage `json:"account_id"`
@@ -112,6 +114,8 @@ type parsedDraftPatch struct {
 	quantityUnit     *string
 	hasNotes         bool
 	notes            *string
+	hasReferenceNo   bool
+	referenceNo      *string
 	hasPurchaseAt    bool
 	purchaseAt       *time.Time
 	hasDueOn         bool
@@ -190,6 +194,14 @@ func (h Handler) parseDraftMultipart(c fiber.Ctx) (parsedDraftPatch, error) {
 		if out.notes != nil && utf8.RuneCountInString(*out.notes) > 10000 {
 			return out, apierr.New(fiber.StatusBadRequest, apierr.ExpenseInvalidNotes, "notes must be at most 10000 characters")
 		}
+	}
+	if raw, ok := hasField("reference_no"); ok {
+		out.hasReferenceNo = true
+		ref, refErr := normalizeReferenceNo(&raw)
+		if refErr != nil {
+			return out, refErr
+		}
+		out.referenceNo = ref
 	}
 	if raw, ok := hasField("category_id"); ok {
 		out.hasCategoryID = true
@@ -358,6 +370,18 @@ func (h Handler) parseDraftJSON(c fiber.Ctx) (parsedDraftPatch, error) {
 		if out.notes != nil && utf8.RuneCountInString(*out.notes) > 10000 {
 			return out, apierr.New(fiber.StatusBadRequest, apierr.ExpenseInvalidNotes, "notes must be at most 10000 characters")
 		}
+	}
+	if len(req.ReferenceNo) > 0 {
+		out.hasReferenceNo = true
+		val, err := optionalJSONString(req.ReferenceNo)
+		if err != nil {
+			return out, apierr.New(fiber.StatusBadRequest, apierr.ExpenseInvalidReferenceNo, "reference_no must be a string or null")
+		}
+		ref, refErr := normalizeReferenceNo(&val)
+		if refErr != nil {
+			return out, refErr
+		}
+		out.referenceNo = ref
 	}
 	if len(req.CategoryID) > 0 {
 		out.hasCategoryID = true
@@ -690,6 +714,7 @@ func (h Handler) createDraft(c fiber.Ctx) error {
 		Quantity:         patch.quantity,
 		QuantityUnit:     patch.quantityUnit,
 		Notes:            patch.notes,
+		ReferenceNo:      patch.referenceNo,
 		PurchaseAt:       patch.purchaseAt,
 		DueOn:            patch.dueOn,
 		AccountID:        uuidText(patch.accountID),
@@ -901,6 +926,8 @@ func (h Handler) updateDraft(c fiber.Ctx) error {
 		QuantityUnit:     unit,
 		SetNotes:         patch.hasNotes,
 		Notes:            patch.notes,
+		SetReferenceNo:   patch.hasReferenceNo,
+		ReferenceNo:      patch.referenceNo,
 		SetPurchaseAt:    patch.hasPurchaseAt,
 		PurchaseAt:       patch.purchaseAt,
 		SetDueOn:         patch.hasDueOn,
@@ -1025,6 +1052,13 @@ func (h Handler) postDraft(c fiber.Ctx) error {
 	}
 	if notes != nil && utf8.RuneCountInString(*notes) > 10000 {
 		return apierr.New(fiber.StatusBadRequest, apierr.ExpenseInvalidNotes, "notes must be at most 10000 characters")
+	}
+	referenceNo := existing.ReferenceNo
+	if patch.hasReferenceNo {
+		referenceNo = patch.referenceNo
+	}
+	if referenceNo != nil && utf8.RuneCountInString(*referenceNo) > maxReferenceNoLen {
+		return apierr.New(fiber.StatusBadRequest, apierr.ExpenseInvalidReferenceNo, "reference_no must be at most 120 characters")
 	}
 
 	var categoryID uuid.UUID
@@ -1285,6 +1319,7 @@ func (h Handler) postDraft(c fiber.Ctx) error {
 		Quantity:         qty,
 		QuantityUnit:     unit,
 		Notes:            notes,
+		ReferenceNo:      referenceNo,
 		PurchaseAt:       purchaseAt,
 		DueOn:            dueOn,
 		AccountID:        accountID,

@@ -106,7 +106,7 @@ const getDraftRow = `-- name: GetDraftRow :one
 
 SELECT r.id, r.record_status, r.title, r.category_id, c.name_fa, c.name_en,
   r.currency_code, r.denomination_code, r.entered_amount, r.amount_minor_units,
-  r.quantity, r.quantity_unit, r.notes, r.purchase_at, r.due_on, r.account_id,
+  r.quantity, r.quantity_unit, r.notes, r.reference_no, r.purchase_at, r.due_on, r.account_id,
   pa.holder_name, pa.bank_name, pa.label,
   r.provider_id, rc.name AS provider_name, r.site_id,
   r.draft_paid_amount, r.draft_payment_method, r.draft_paid_at, r.draft_paid_all,
@@ -160,6 +160,7 @@ type GetDraftRowRow struct {
 	Quantity           sql.NullString
 	QuantityUnit       sql.NullString
 	Notes              sql.NullString
+	ReferenceNo        sql.NullString
 	PurchaseAt         sql.NullTime
 	DueOn              sql.NullTime
 	AccountID          uuid.NullUUID
@@ -211,6 +212,7 @@ func (q *Queries) GetDraftRow(ctx context.Context, arg GetDraftRowParams) (GetDr
 		&i.Quantity,
 		&i.QuantityUnit,
 		&i.Notes,
+		&i.ReferenceNo,
 		&i.PurchaseAt,
 		&i.DueOn,
 		&i.AccountID,
@@ -284,14 +286,14 @@ func (q *Queries) InsertDraftDeletedAudit(ctx context.Context, arg InsertDraftDe
 const insertDraftExpense = `-- name: InsertDraftExpense :execrows
 INSERT INTO expenses.expenses(
   id, org_id, type, record_status, posted_at, title, category_id, currency_code, denomination_code,
-  entered_amount, amount_minor_units, quantity, quantity_unit, notes, purchase_at, due_on,
+  entered_amount, amount_minor_units, quantity, quantity_unit, notes, reference_no, purchase_at, due_on,
   account_id, provider_id, counterparty_party_id, site_id, draft_paid_amount, draft_payment_method, draft_paid_at, draft_paid_all, draft_step,
   uploader_subject, extras, source_module, source_type, source_id, source_version
 ) VALUES (
   $1, $2, $3, 'draft', NULL, $4, $5, 'IRR', 'toman',
-  $6, $7, $8, $9, $10, $11, $12,
-  $13, $14, $15, $16, $17, $18, $19, $20, $21,
-  $22, $23, $24, $25, $26, $27
+  $6, $7, $8, $9, $10, $11, $12, $13,
+  $14, $15, $16, $17, $18, $19, $20, $21, $22,
+  $23, $24, $25, $26, $27, $28
 )
 ON CONFLICT (org_id, source_id) WHERE source_type = 'asset_disposal' DO NOTHING
 `
@@ -307,6 +309,7 @@ type InsertDraftExpenseParams struct {
 	Quantity            sql.NullString
 	QuantityUnit        sql.NullString
 	Notes               sql.NullString
+	ReferenceNo         sql.NullString
 	PurchaseAt          sql.NullTime
 	DueOn               sql.NullTime
 	AccountID           uuid.NullUUID
@@ -338,6 +341,7 @@ func (q *Queries) InsertDraftExpense(ctx context.Context, arg InsertDraftExpense
 		arg.Quantity,
 		arg.QuantityUnit,
 		arg.Notes,
+		arg.ReferenceNo,
 		arg.PurchaseAt,
 		arg.DueOn,
 		arg.AccountID,
@@ -365,7 +369,7 @@ func (q *Queries) InsertDraftExpense(ctx context.Context, arg InsertDraftExpense
 const listDrafts = `-- name: ListDrafts :many
 SELECT r.id, r.record_status, r.title, r.category_id, c.name_fa, c.name_en,
   r.currency_code, r.denomination_code, r.entered_amount, r.amount_minor_units,
-  r.quantity, r.quantity_unit, r.notes, r.purchase_at, r.due_on, r.account_id,
+  r.quantity, r.quantity_unit, r.notes, r.reference_no, r.purchase_at, r.due_on, r.account_id,
   pa.holder_name, pa.bank_name, pa.label,
   r.provider_id, rc.name AS provider_name, r.site_id,
   r.draft_paid_amount, r.draft_payment_method, r.draft_paid_at, r.draft_paid_all,
@@ -439,6 +443,7 @@ type ListDraftsRow struct {
 	Quantity           sql.NullString
 	QuantityUnit       sql.NullString
 	Notes              sql.NullString
+	ReferenceNo        sql.NullString
 	PurchaseAt         sql.NullTime
 	DueOn              sql.NullTime
 	AccountID          uuid.NullUUID
@@ -507,6 +512,7 @@ func (q *Queries) ListDrafts(ctx context.Context, arg ListDraftsParams) ([]ListD
 			&i.Quantity,
 			&i.QuantityUnit,
 			&i.Notes,
+			&i.ReferenceNo,
 			&i.PurchaseAt,
 			&i.DueOn,
 			&i.AccountID,
@@ -652,22 +658,23 @@ UPDATE expenses.expenses SET
   quantity = $5,
   quantity_unit = $6,
   notes = $7,
-  purchase_at = $8,
-  due_on = $9,
-  account_id = $10,
-  provider_id = $11,
-  counterparty_party_id = $12,
-  site_id = $13,
-  extras = $14,
-  creation_key = $15,
-  creation_hash = $16,
+  reference_no = $8,
+  purchase_at = $9,
+  due_on = $10,
+  account_id = $11,
+  provider_id = $12,
+  counterparty_party_id = $13,
+  site_id = $14,
+  extras = $15,
+  creation_key = $16,
+  creation_hash = $17,
   draft_paid_amount = NULL,
   draft_payment_method = NULL,
   draft_paid_at = NULL,
   draft_paid_all = false,
   draft_step = 0,
   updated_at = now()
-WHERE org_id = $17 AND id = $18 AND record_status = 'draft' AND (type = 'out' OR source_type = 'asset_disposal')
+WHERE org_id = $18 AND id = $19 AND record_status = 'draft' AND (type = 'out' OR source_type = 'asset_disposal')
 `
 
 type PostDraftExpenseParams struct {
@@ -678,6 +685,7 @@ type PostDraftExpenseParams struct {
 	Quantity            sql.NullString
 	QuantityUnit        sql.NullString
 	Notes               sql.NullString
+	ReferenceNo         sql.NullString
 	PurchaseAt          sql.NullTime
 	DueOn               sql.NullTime
 	AccountID           uuid.NullUUID
@@ -700,6 +708,7 @@ func (q *Queries) PostDraftExpense(ctx context.Context, arg PostDraftExpensePara
 		arg.Quantity,
 		arg.QuantityUnit,
 		arg.Notes,
+		arg.ReferenceNo,
 		arg.PurchaseAt,
 		arg.DueOn,
 		arg.AccountID,
@@ -724,20 +733,21 @@ UPDATE expenses.expenses SET
   quantity = CASE WHEN $8::boolean THEN $9::numeric ELSE quantity END,
   quantity_unit = CASE WHEN $8::boolean THEN $10::text ELSE quantity_unit END,
   notes = CASE WHEN $11::boolean THEN $12::text ELSE notes END,
-  purchase_at = CASE WHEN $13::boolean THEN $14::timestamptz ELSE purchase_at END,
-  due_on = CASE WHEN $15::boolean THEN $16::date ELSE due_on END,
-  account_id = CASE WHEN $17::boolean THEN $18::uuid ELSE account_id END,
-  provider_id = CASE WHEN $19::boolean THEN $20::uuid ELSE provider_id END,
-  counterparty_party_id = CASE WHEN $19::boolean THEN $21::uuid ELSE counterparty_party_id END,
-  site_id = CASE WHEN $22::boolean THEN $23::uuid ELSE site_id END,
-  draft_paid_amount = CASE WHEN $24::boolean THEN $25::numeric ELSE draft_paid_amount END,
-  draft_payment_method = CASE WHEN $26::boolean THEN $27::text ELSE draft_payment_method END,
-  draft_paid_at = CASE WHEN $28::boolean THEN $29::timestamptz ELSE draft_paid_at END,
-  draft_paid_all = CASE WHEN $30::boolean THEN $31::boolean ELSE draft_paid_all END,
-  draft_step = CASE WHEN $32::boolean THEN $33::bigint ELSE draft_step END,
-  extras = CASE WHEN $34::boolean THEN $35::jsonb ELSE extras END,
+  reference_no = CASE WHEN $13::boolean THEN $14::varchar(120) ELSE reference_no END,
+  purchase_at = CASE WHEN $15::boolean THEN $16::timestamptz ELSE purchase_at END,
+  due_on = CASE WHEN $17::boolean THEN $18::date ELSE due_on END,
+  account_id = CASE WHEN $19::boolean THEN $20::uuid ELSE account_id END,
+  provider_id = CASE WHEN $21::boolean THEN $22::uuid ELSE provider_id END,
+  counterparty_party_id = CASE WHEN $21::boolean THEN $23::uuid ELSE counterparty_party_id END,
+  site_id = CASE WHEN $24::boolean THEN $25::uuid ELSE site_id END,
+  draft_paid_amount = CASE WHEN $26::boolean THEN $27::numeric ELSE draft_paid_amount END,
+  draft_payment_method = CASE WHEN $28::boolean THEN $29::text ELSE draft_payment_method END,
+  draft_paid_at = CASE WHEN $30::boolean THEN $31::timestamptz ELSE draft_paid_at END,
+  draft_paid_all = CASE WHEN $32::boolean THEN $33::boolean ELSE draft_paid_all END,
+  draft_step = CASE WHEN $34::boolean THEN $35::bigint ELSE draft_step END,
+  extras = CASE WHEN $36::boolean THEN $37::jsonb ELSE extras END,
   updated_at = now()
-WHERE org_id = $36 AND id = $37 AND record_status = 'draft' AND type = 'out'
+WHERE org_id = $38 AND id = $39 AND record_status = 'draft' AND type = 'out'
 `
 
 type UpdateDraftExpenseParams struct {
@@ -753,6 +763,8 @@ type UpdateDraftExpenseParams struct {
 	QuantityUnit        sql.NullString
 	SetNotes            bool
 	Notes               sql.NullString
+	SetReferenceNo      bool
+	ReferenceNo         sql.NullString
 	SetPurchaseAt       bool
 	PurchaseAt          sql.NullTime
 	SetDueOn            bool
@@ -797,6 +809,8 @@ func (q *Queries) UpdateDraftExpense(ctx context.Context, arg UpdateDraftExpense
 		arg.QuantityUnit,
 		arg.SetNotes,
 		arg.Notes,
+		arg.SetReferenceNo,
+		arg.ReferenceNo,
 		arg.SetPurchaseAt,
 		arg.PurchaseAt,
 		arg.SetDueOn,
