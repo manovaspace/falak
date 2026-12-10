@@ -203,6 +203,7 @@ export function entryToUi(entry: ApiEntry): Expense {
     attachments: entry.attachments ?? [],
     attachmentCount: entry.attachment_count ?? entry.attachments?.length ?? 0,
     hasReceipt: entry.has_receipt ?? false,
+    ...(entry.lines ? { lines: entry.lines } : {}),
     valuations: entry.valuations ?? [],
     allowedActions: entry.allowed_actions,
     voidedAt: entry.voided_at ?? undefined,

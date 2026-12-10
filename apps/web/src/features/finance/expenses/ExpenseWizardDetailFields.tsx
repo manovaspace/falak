@@ -12,8 +12,17 @@ import type { ExpenseCategory } from "../model/categories";
 import type { ExpenseWizardFieldErrors } from "../model/expense-wizard-form";
 import { EntryWizardCoreFields } from "./EntryWizardSections";
 import { ExpenseSiteField } from "./ExpenseSiteField";
+import {
+  ExpenseWizardItemLinesSection,
+  type ExpenseWizardItemLinesSectionProps,
+} from "./ExpenseWizardItemLinesSection";
 import type { ExpenseWizardFields } from "./use-expense-wizard-fields";
 import type { ExpenseWizardPickers } from "./use-expense-wizard-pickers";
+
+export type WizardPurchaseLinesConfig = Omit<
+  ExpenseWizardItemLinesSectionProps,
+  "onApplyLinesTotal"
+>;
 
 /** The counterparty, paid, due, person, period and site fields of a non-transfer entry. */
 export function ExpenseWizardDetailFields({
@@ -25,6 +34,7 @@ export function ExpenseWizardDetailFields({
   vis,
   fieldErrors,
   selectedCategory,
+  purchaseLines,
 }: {
   fields: ExpenseWizardFields;
   pickers: ExpenseWizardPickers;
@@ -34,6 +44,7 @@ export function ExpenseWizardDetailFields({
   vis: ReturnType<typeof entryFieldVisibility>;
   fieldErrors: ExpenseWizardFieldErrors;
   selectedCategory: ExpenseCategory | undefined;
+  purchaseLines?: WizardPurchaseLinesConfig | null;
 }) {
   const { t, locale, localizeDigits } = useI18n();
   const { form, values } = fields;
@@ -188,6 +199,17 @@ export function ExpenseWizardDetailFields({
           onChange={(next) => {
             markDirty();
             form.setValue("siteId", next);
+          }}
+        />
+      )}
+
+      {/* Bill item lines & optional bill-first receive allocations */}
+      {purchaseLines && (
+        <ExpenseWizardItemLinesSection
+          {...purchaseLines}
+          onApplyLinesTotal={(total) => {
+            markDirty();
+            form.setValue("amount", String(total));
           }}
         />
       )}

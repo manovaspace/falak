@@ -1,3 +1,4 @@
+import type { EntryCreateLineInput, EntryCreateWithLines } from "@falak/core";
 import type {
   ClosedPaymentMethod,
   EntryCreate,
@@ -57,6 +58,7 @@ export type EntryCreateFormInput = {
   personPartyId?: string;
   siteId?: string;
   notes?: string;
+  lines?: EntryCreateLineInput[];
   payment?: {
     moneyAccountId: string;
     method: ClosedPaymentMethod;
@@ -72,7 +74,7 @@ export type EntryCreateFormInput = {
  */
 export function buildCreateEntryBody(
   input: EntryCreateFormInput,
-): EntryCreate | EntryCreateMultipartInput {
+): EntryCreate | EntryCreateWithLines | EntryCreateMultipartInput {
   const trimmedTitle = input.title?.trim();
   const trimmedNotes = input.notes?.trim();
   const payment = input.payment
@@ -100,10 +102,12 @@ export function buildCreateEntryBody(
     ...(input.siteId ? { site_id: input.siteId } : {}),
     ...(trimmedNotes ? { notes: trimmedNotes } : {}),
   };
+  const lines = input.lines && input.lines.length > 0 ? input.lines : undefined;
   if (input.attachment?.file) {
     const caption = input.attachment.caption?.trim();
     return {
       ...base,
+      ...(lines ? { lines: JSON.stringify(lines) } : {}),
       ...(payment ? { payment: JSON.stringify(payment) } : {}),
       file: input.attachment.file,
       kind: input.attachment.kind,
@@ -113,6 +117,7 @@ export function buildCreateEntryBody(
   }
   return {
     ...base,
+    ...(lines ? { lines } : {}),
     ...(payment ? { payment } : {}),
   };
 }

@@ -16,6 +16,7 @@ import { financeReports } from "./copy/finance-reports";
 import { guarantees } from "./copy/guarantees";
 import { offboarding } from "./copy/offboarding";
 import { payslips } from "./copy/payslips";
+import { purchasesLinking } from "./copy/purchases-linking";
 import { sales } from "./copy/sales";
 import { tipsPayout } from "./copy/tips-payout";
 import { workLogs } from "./copy/work-logs";
@@ -210,6 +211,7 @@ const ADDED_AFTER_SPLIT = [
   "unitConversionSupplierUnitPlaceholder",
   "unitConversionFactor",
   "unitConversionDelete",
+  ...Object.keys(purchasesLinking.fa),
 ];
 
 type Area = { fa: Record<string, string>; en: Record<string, string> };

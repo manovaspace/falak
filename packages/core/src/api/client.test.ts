@@ -377,6 +377,84 @@ describe("createEntry JSON and multipart", () => {
     assert.equal(uploaded.name, "deposit.pdf");
     assert.equal(await uploaded.text(), "%PDF-1.7\nreceipt");
   });
+
+  it("sends item lines with receive_allocations in JSON createEntry", async () => {
+    const { client, calls } = recordingClient({ id: "ent-3" });
+    await client.createEntry({
+      type: "out",
+      category_id: "cat-1",
+      amount: "100000",
+      lines: [
+        {
+          item_id: "item-1",
+          description: "Flour",
+          quantity: 10,
+          unit_price: 10000,
+          total_price: 100000,
+          receive_allocations: [{ location_id: "loc-1", quantity: 10 }],
+        },
+      ],
+    });
+    assert.equal(calls.length, 1);
+    const sent = JSON.parse(
+      new TextDecoder().decode(calls[0]?.init?.body as ArrayBuffer),
+    );
+    assert.deepEqual(sent.lines[0].receive_allocations, [
+      { location_id: "loc-1", quantity: 10 },
+    ]);
+  });
+});
+
+describe("purchase linking paths", () => {
+  it("corrects receive allocations with PUT /entries/:id/lines/:lineId/receive-allocations", async () => {
+    const { client, calls } = recordingClient({ id: "ent-1" });
+    await client.correctReceiveAllocations("ent-1", "line-1", {
+      allocations: [{ location_id: "loc-2", quantity: 5 }],
+    });
+    assert.equal(calls.length, 1);
+    assert.equal(
+      calls[0]?.path,
+      "/entries/ent-1/lines/line-1/receive-allocations",
+    );
+    assert.equal(calls[0]?.init?.method, "PUT");
+    const body = JSON.parse(
+      new TextDecoder().decode(calls[0]?.init?.body as ArrayBuffer),
+    );
+    assert.deepEqual(body, {
+      allocations: [{ location_id: "loc-2", quantity: 5 }],
+    });
+  });
+
+  it("lists unbilled receipts with GET /unbilled-receipts and query params", async () => {
+    const { client, calls } = recordingClient({ items: [] });
+    await client.listUnbilledReceipts({ site_id: "site-1", limit: 25 });
+    assert.equal(calls.length, 1);
+    assert.equal(calls[0]?.path, "/unbilled-receipts?site_id=site-1&limit=25");
+    assert.equal(calls[0]?.init?.method, "GET");
+  });
+
+  it("lists, links, and unlinks receipt links for a bill line", async () => {
+    const { client, calls } = recordingClient({ links: [] });
+    await client.listReceiptLinks("ent-1", "line-1");
+    await client.linkReceipts("ent-1", "line-1", {
+      batch_ids: ["batch-1", "batch-2"],
+    });
+    await client.unlinkReceipt("ent-1", "line-1", "batch-1");
+    assert.equal(calls.length, 3);
+    assert.equal(calls[0]?.path, "/entries/ent-1/lines/line-1/receipt-links");
+    assert.equal(calls[0]?.init?.method, "GET");
+    assert.equal(calls[1]?.path, "/entries/ent-1/lines/line-1/receipt-links");
+    assert.equal(calls[1]?.init?.method, "POST");
+    assert.deepEqual(
+      JSON.parse(new TextDecoder().decode(calls[1]?.init?.body as ArrayBuffer)),
+      { batch_ids: ["batch-1", "batch-2"] },
+    );
+    assert.equal(
+      calls[2]?.path,
+      "/entries/ent-1/lines/line-1/receipt-links/batch-1",
+    );
+    assert.equal(calls[2]?.init?.method, "DELETE");
+  });
 });
 
 describe("file downloads through the generated SDK", () => {

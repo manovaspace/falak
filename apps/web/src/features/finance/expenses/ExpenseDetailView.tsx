@@ -27,6 +27,7 @@ import {
   accountRefEnding,
   financeAccountLabel,
 } from "../model/finance-accounts";
+import { EntryPurchaseLinesSection } from "./EntryPurchaseLinesSection";
 import { EntryValuationsSection } from "./EntryValuationsSection";
 import { ExpenseDetailAttachment } from "./ExpenseDetailAttachment";
 import { ExpenseDetailMeta } from "./ExpenseDetailMeta";
@@ -226,6 +227,9 @@ export function ExpenseDetailView({
           valuations={expense.valuations ?? []}
           canOverride={canOverrideRate}
         />
+
+        {/* Bill lines: bill-first receive allocations and receive-first receipt links */}
+        <EntryPurchaseLinesSection expense={expense} />
 
         {/* Payment ledger */}
         {!isTransfer && (

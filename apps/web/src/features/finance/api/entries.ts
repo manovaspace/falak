@@ -1,13 +1,18 @@
 "use client";
 
+import type { EntryCreateWithLines } from "@falak/core";
 import type {
   EntryCreate,
   EntryCreateMultipartInput,
   EntryUpdate,
   ExpenseRevision,
   ExpenseRevisionPage,
+  ListUnbilledReceiptsData,
   ManualValuationOverrideRequest,
+  ReceiptLinkList,
+  ReceiveAllocationWritable,
   TransferCreate,
+  UnbilledReceiptList,
 } from "@falak/core/api/generated";
 import {
   useInfiniteQuery,
@@ -27,9 +32,13 @@ import { expenseKeys } from "./keys";
 export function useCreateEntry() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (body: EntryCreate | EntryCreateMultipartInput) =>
-      opsApi.createEntry(body).then(entryToUi),
-    onSuccess: () => client.invalidateQueries({ queryKey: expenseKeys.all }),
+    mutationFn: (
+      body: EntryCreate | EntryCreateWithLines | EntryCreateMultipartInput,
+    ) => opsApi.createEntry(body).then(entryToUi),
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: expenseKeys.all });
+      void client.invalidateQueries({ queryKey: queryRoots.inventory });
+    },
   });
 }
 
@@ -76,6 +85,13 @@ export function useVoidEntry() {
     onSuccess: (_entry, { id }) => {
       invalidateExpenseRecord(client, id);
       void client.invalidateQueries({ queryKey: queryRoots.moneyAccounts });
+      void client.invalidateQueries({
+        queryKey: expenseKeys.receiptLinksOf(id),
+      });
+      void client.invalidateQueries({
+        queryKey: expenseKeys.unbilledReceiptsRoot,
+      });
+      void client.invalidateQueries({ queryKey: queryRoots.inventory });
     },
     onError: (_error, { id }) => invalidateExpenseRecord(client, id),
   });
@@ -117,6 +133,13 @@ export function useRestoreExpenseRevision() {
     onSuccess: (_entry, { id }) => {
       invalidateExpenseRecord(client, id);
       void client.invalidateQueries({ queryKey: queryRoots.moneyAccounts });
+      void client.invalidateQueries({
+        queryKey: expenseKeys.receiptLinksOf(id),
+      });
+      void client.invalidateQueries({
+        queryKey: expenseKeys.unbilledReceiptsRoot,
+      });
+      void client.invalidateQueries({ queryKey: queryRoots.inventory });
     },
     onError: (_error, { id }) => invalidateExpenseRecord(client, id),
   });
@@ -156,5 +179,105 @@ export function useExpenseRevision(
       return opsApi.getEntryRevision(id, revision);
     },
     enabled: Boolean(id) && enabled,
+  });
+}
+
+/** Replaces failed receive allocations on one bill line (`PUT /entries/:id/lines/:lineId/receive-allocations`). */
+export function useCorrectReceiveAllocations() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      entryId,
+      lineId,
+      allocations,
+    }: {
+      entryId: string;
+      lineId: string;
+      allocations: ReceiveAllocationWritable[];
+    }) =>
+      opsApi
+        .correctReceiveAllocations(entryId, lineId, { allocations })
+        .then(entryToUi),
+    onSuccess: (_entry, { entryId }) => {
+      invalidateExpenseRecord(client, entryId);
+      void client.invalidateQueries({ queryKey: queryRoots.inventory });
+    },
+    onError: (_error, { entryId }) => invalidateExpenseRecord(client, entryId),
+  });
+}
+
+/** Lists active receipt links on one bill line (`GET /entries/:id/lines/:lineId/receipt-links`). */
+export function useReceiptLinks(
+  entryId: string | undefined,
+  lineId: string | undefined,
+  enabled = true,
+) {
+  return useQuery<ReceiptLinkList>({
+    queryKey: expenseKeys.receiptLinks(entryId ?? "", lineId ?? ""),
+    queryFn: () => {
+      if (!entryId || !lineId) {
+        throw new Error("useReceiptLinks requires entryId and lineId");
+      }
+      return opsApi.listReceiptLinks(entryId, lineId);
+    },
+    enabled: Boolean(entryId && lineId) && enabled,
+  });
+}
+
+/** Lists unbilled inventory receipts (`GET /unbilled-receipts`, requires `finance.entries.read`). */
+export function useUnbilledReceipts(
+  query?: ListUnbilledReceiptsData["query"],
+  enabled = true,
+) {
+  return useQuery<UnbilledReceiptList>({
+    queryKey: expenseKeys.unbilledReceipts(query),
+    queryFn: () => opsApi.listUnbilledReceipts(query),
+    enabled,
+  });
+}
+
+/** Links 1–50 unbilled receipts to one bill line (`POST /entries/:id/lines/:lineId/receipt-links`). */
+export function useLinkReceipts() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      entryId,
+      lineId,
+      batchIds,
+    }: {
+      entryId: string;
+      lineId: string;
+      batchIds: string[];
+    }) => opsApi.linkReceipts(entryId, lineId, { batch_ids: batchIds }),
+    onSuccess: (data, { entryId, lineId }) => {
+      client.setQueryData(expenseKeys.receiptLinks(entryId, lineId), data);
+      void client.invalidateQueries({
+        queryKey: expenseKeys.unbilledReceiptsRoot,
+      });
+      invalidateExpenseRecord(client, entryId);
+    },
+  });
+}
+
+/** Releases one active receipt link from a bill line (`DELETE /entries/:id/lines/:lineId/receipt-links/:batchId`). */
+export function useUnlinkReceipt() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      entryId,
+      lineId,
+      batchId,
+    }: {
+      entryId: string;
+      lineId: string;
+      batchId: string;
+    }) => opsApi.unlinkReceipt(entryId, lineId, batchId),
+    onSuccess: (data, { entryId, lineId }) => {
+      client.setQueryData(expenseKeys.receiptLinks(entryId, lineId), data);
+      void client.invalidateQueries({
+        queryKey: expenseKeys.unbilledReceiptsRoot,
+      });
+      invalidateExpenseRecord(client, entryId);
+    },
   });
 }

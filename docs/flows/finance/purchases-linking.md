@@ -10,7 +10,7 @@ permissions:
   - finance.entries.write
   - finance.entries.write.own
 entitlement: finance
-status: draft
+status: approved
 ---
 
 # Purchase linking: bill-first receive and receive-first bill linking (تطبیق خرید و رسید انبار)

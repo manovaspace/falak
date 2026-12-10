@@ -174,6 +174,13 @@ export const EXPENSE_WIZARD_SERVER_ERRORS: ErrorCopy<MessageKey> = {
     ["expense_core_field_hidden", "entryCoreFieldHidden"],
     ["period_closed", "entryPeriodClosedError"],
     ["entry_owner_party_required", "entryOwnerPartyRequiredError"],
+    ["module_not_enabled", "purchaseModuleNotEnabledError"],
+    ["expense_lines_disabled", "purchaseLinesDisabledError"],
+    ["expense_line_invalid", "purchaseLineInvalidError"],
+    ["expense_line_item_unavailable", "purchaseLineItemUnavailableError"],
+    ["storage_mismatch", "storageMismatch"],
+    ["location_not_found", "purchaseLocationNotFoundError"],
+    ["item_not_found", "purchaseItemNotFoundError"],
   ]),
   status: {
     409: "actionConflict",
