@@ -84,6 +84,8 @@ var validCases = []postCase{
 		[]Line{line(SideDebit, "1301", thousand, nil, nil, nil), line(SideCredit, "2101", thousand, supplier, nil, nil)}},
 	{"in assets sale into cash box", Record{EntryType: EntryIn, Nature: NatureAssets, AmountMinor: thousand, MoneyKind: MoneyCashBox, MoneyAccountID: cash, SiteID: site},
 		[]Line{line(SideDebit, "1101", thousand, nil, nil, cash), line(SideCredit, "1301", thousand, nil, nil, nil)}},
+	{"in assets sale on credit with party is a receivable", Record{EntryType: EntryIn, Nature: NatureAssets, AmountMinor: thousand, PartyID: customer, SiteID: site},
+		[]Line{line(SideDebit, "1201", thousand, customer, nil, nil), line(SideCredit, "1301", thousand, nil, nil, nil)}},
 
 	// Owner: withdrawal (out) and contribution (in), one owners' current account.
 	{"out owner withdrawal", Record{EntryType: EntryOut, Nature: NatureOwner, AmountMinor: thousand, MoneyKind: MoneyBankAccount, MoneyAccountID: bank, PersonID: owner, SiteID: site},

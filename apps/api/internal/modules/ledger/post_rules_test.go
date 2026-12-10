@@ -79,6 +79,7 @@ func TestPostRejectsInvalidRecords(t *testing.T) {
 		{"money-moving entry without money account", bankRec(Record{EntryType: EntryOut, Nature: NatureOperating}), ErrMoneyAccountRequired},
 		{"money kind without account id", bankRec(Record{EntryType: EntryOut, Nature: NatureOperating, MoneyKind: MoneyBankAccount}), ErrMoneyAccountIDRequired},
 		{"bill with party also carries money", bankRec(Record{EntryType: EntryOut, Nature: NatureCostOfSales, PartyID: supplier, MoneyKind: MoneyBankAccount, MoneyAccountID: bank}), ErrMoneyOnBill},
+		{"asset sale on credit with party also carries money", bankRec(Record{EntryType: EntryIn, Nature: NatureAssets, PartyID: customer, MoneyKind: MoneyCashBox, MoneyAccountID: cash}), ErrMoneyOnBill},
 		{"tip box on a bank account", bankRec(Record{EntryType: EntryOut, Nature: NatureOperating, MoneyKind: MoneyBankAccount, TipBox: true, MoneyAccountID: bank}), ErrTipBoxKind},
 		{"personal account without holder", bankRec(Record{EntryType: EntryOut, Nature: NatureOperating, MoneyKind: MoneyPersonal, MoneyAccountID: personal}), ErrHolderRequired},
 		{"holder on a bank account", bankRec(Record{EntryType: EntryOut, Nature: NatureOperating, MoneyKind: MoneyBankAccount, MoneyAccountID: bank, MoneyHolderID: holder}), ErrHolderNotAllowed},

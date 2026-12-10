@@ -146,12 +146,6 @@ func loadLedgerEntry(ctx context.Context, q *sqlcgen.Queries, orgID, entryID uui
 		if err != nil {
 			return ledgerRow{}, err
 		}
-		// DEFAULT (ledger hooks): a paid asset sale to a named buyer is money only (E13).
-		// Account 1301 takes no party detail, so the buyer is not passed. A sale on
-		// credit has no rule; it has no money side and is skipped below.
-		if r.Nature == ledger.NatureAssets && dir == ledger.DirectionIn {
-			r.PartyID = nil
-		}
 		// A voided payment moved no money: only live payments are the money side, so a
 		// reopened day close (its payment voided) reads as an unpaid entry.
 		var live []sqlcgen.LedgerEntryPaymentsRow

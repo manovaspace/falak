@@ -131,7 +131,7 @@ type natureRule struct {
 	// payable (out) or receivable (in) account instead of money.
 	Billable bool
 	// BillOnOther: the same bill rule applies in the other direction (a refund
-	// or credit note against the party).
+	// or credit note against the party, or an asset sale on credit).
 	BillOnOther bool
 	// OtherAllowed: the other direction has a meaning. When false the
 	// other direction is an error, not a mirror.
@@ -145,7 +145,7 @@ var natureRules = map[Nature]natureRule{
 	NatureStaff:         {Account: AccountStaffCost, Normal: DirectionOut, Billable: true, BillOnOther: true, OtherAllowed: true},
 	NatureOperating:     {Account: AccountOperating, Normal: DirectionOut, Billable: true, BillOnOther: true, OtherAllowed: true},
 	NatureTax:           {Account: AccountTaxes, Normal: DirectionOut, Billable: true, BillOnOther: true, OtherAllowed: true},
-	NatureAssets:        {Account: AccountFixedAssets, Normal: DirectionOut, Billable: true, BillOnOther: false, OtherAllowed: true},
+	NatureAssets:        {Account: AccountFixedAssets, Normal: DirectionOut, Billable: true, BillOnOther: true, OtherAllowed: true},
 	NatureOwner:         {Account: AccountOwnerCurrent, Normal: DirectionOut, Billable: false, OtherAllowed: true},
 	NatureFinancing:     {Account: AccountFinancing, Normal: DirectionOut, Billable: false, OtherAllowed: true},
 	NatureHeldForOthers: {Account: AccountTipsPayable, Normal: DirectionIn, Billable: false, OtherAllowed: true},
