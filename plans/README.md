@@ -18,7 +18,7 @@ refused by the permission classifier); dead code below was found by reading.
 |---|---|---|---|---|---|
 | [001](001-enforce-limit-overrides.md) | Staff limit overrides are enforced, not only displayed | P1 | S | — | DONE (wave 2; database tests run in CI only) |
 | [002](002-outbox-poison-row.md) | One bad outbox event no longer blocks every later event | P1 | M | — | DONE (wave 2, migration 00046; database tests run in CI only) |
-| [004](004-frontend-architecture.md) | A clean, solid frontend: one styling path, feature folders, forms, behaviour tests | P1 | XL | owner decisions in the plan | IN PROGRESS: waves 0.2–0.5, 1.1, 1.2, 1.4, 1.5 (all CSS families done), 2.1, 2.3 (top 25 + `Dialog`/`Sheet`/`ListToolbar`/`ProfilePage`; 311 remaining), 3.1–3.4, 4 (done, #881 closed), 6 (done, #882 closed), 7 (done, #883 closed); remaining 2.4–2.5 (can adopt `@manovaspace/ui@^1.22.0`); 0.1 and 1.3 blocked on the owner |
+| [004](004-frontend-architecture.md) | A clean, solid frontend: one styling path, feature folders, forms, behaviour tests | P1 | XL | owner decisions in the plan | IN PROGRESS (#1257): waves 0.2–0.5, 1.1–1.5 (1.3 in `globals.css`, `1.5` CSS families done), 2.1, 2.3–2.4 (`@manovaspace/ui@^1.24.0`, gutter props, experimental tiles/pickers; `kit-look-override` 237, `raw-element` 9), 3, 4 (#881), 6 (#882), 7 (#883) done; remaining 2.3/2.5 (`Sheet.tsx` → `ResponsiveSheet`) and 11 `globals.css` classes; 0.1 and Wave 5 releases blocked on owner |
 
 Status values: TODO, IN PROGRESS, DONE, BLOCKED (reason), REJECTED (reason).
 
