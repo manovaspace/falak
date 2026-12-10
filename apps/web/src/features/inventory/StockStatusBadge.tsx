@@ -51,7 +51,7 @@ export function StockStatusBadge({
   return (
     <Badge
       variant={variants[status]}
-      className={cn("text-xs font-medium", toneClasses[status], className)}
+      className={cn(toneClasses[status], className)}
     >
       {t(labels[status])}
     </Badge>

@@ -1,6 +1,6 @@
 "use client";
 
-import { Alert, AlertDescription, Badge, Button, cn } from "@manovaspace/ui";
+import { Alert, AlertDescription, Badge, Button } from "@manovaspace/ui";
 import { useState } from "react";
 import Icon from "../../../components/Icon";
 import { SheetFooterSlot } from "../../../components/Sheet";
@@ -175,10 +175,7 @@ export function ExpenseDetailView({
           {!isTransfer && (
             <Badge
               variant="secondary"
-              className={cn(
-                "text-xs font-semibold",
-                EXPENSE_DETAIL_STATUS_CLASSES[status.tone],
-              )}
+              className={EXPENSE_DETAIL_STATUS_CLASSES[status.tone]}
             >
               {t(status.labelKey)}
             </Badge>
@@ -192,9 +189,7 @@ export function ExpenseDetailView({
             </span>
           )}
           {!isTransfer && expense.isOverdue && (
-            <Badge variant="destructive" className="text-xs font-semibold">
-              {t("overdue")}
-            </Badge>
+            <Badge variant="destructive">{t("overdue")}</Badge>
           )}
         </div>
 
