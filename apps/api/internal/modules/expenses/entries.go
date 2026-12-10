@@ -1579,6 +1579,7 @@ func entryListFilterFromQuery(c fiber.Ctx) (EntryListFilter, error) {
 				return EntryListFilter{}, err
 			}
 			filter.DerivedStatus = &value
+			filter.DefaultPosted = true
 		}
 	} else {
 		filter.DefaultPosted = true
