@@ -455,6 +455,12 @@ Agents add an entry the same day the owner decides something; the open questions
 - **Where applied:** `docs/ui/decisions.md`, `manovaspace/falak#460`, `manovaspace/falak#452`.
 - **Source:** owner, 2026-12-10.
 
+### 2026-12-10 · Expenses row: one hierarchy for six entry types
+- **Decision:** The expenses row has a leading entry-type marker, title plus category on one line, date plus a paperclip with count, and a money column (signed total, remaining, status pill). System entries (opening, adjustment, reversal) and transfers show no payment status; a voided entry shows only a void pill. The row has no receipt chip; the has-receipt toolbar filter stays. Transfers show a short route; the detail sheet shows full account names.
+- **Why:** One hierarchy across all types, minimal noise, colour-independent meaning.
+- **Where applied:** `apps/web/src/features/finance/expenses/ExpenseRow.tsx`, `docs/flows/finance/expenses-list.md`, `apps/api/internal/modules/expenses/entries.go`.
+- **Source:** owner, 2026-12-10; manovaspace/falak#1249.
+
 ## Open questions for the owner
 
 Maintained, not append-only. When a question is answered, add a dated entry above and delete the question here.

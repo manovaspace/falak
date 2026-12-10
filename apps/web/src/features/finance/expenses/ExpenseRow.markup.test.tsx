@@ -101,9 +101,25 @@ describe("ExpenseRow markup", () => {
     );
   });
 
-  it("clamps the title to two lines on its own line", () => {
-    const html = renderRow();
-    assert.match(html, /<p\b[^>]*line-clamp-2[^>]*>Dairy order<\/p>/);
+  it("renders a single-line truncated title with a shrink-0 category and no line-clamp", () => {
+    const html = renderRow({ categoryNameFA: "لبنیات" });
+    assert.match(html, /<span\b[^>]*min-w-0 truncate[^>]*>Dairy order<\/span>/);
+    assert.match(html, /<span\b[^>]*shrink-0 truncate[^>]*>لبنیات<\/span>/);
+    assert.doesNotMatch(html, /line-clamp-/);
+  });
+
+  it("places the sign span before PriceValue in DOM order", () => {
+    const outHtml = renderRow();
+    assert.match(
+      outHtml,
+      /<span aria-hidden="true">−<\/span><span data-locale-value="fa-IR" dir="ltr"/,
+    );
+
+    const inHtml = renderRow({ type: "in" });
+    assert.match(
+      inHtml,
+      /<span aria-hidden="true">\+<\/span><span data-locale-value="fa-IR" dir="ltr"/,
+    );
   });
 
   it("shows the remaining amount only when partly paid", () => {

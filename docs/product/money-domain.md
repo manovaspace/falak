@@ -17,6 +17,7 @@ A business has money in several places (a cash box, a bank account, a card termi
 An entry is one money movement. Entries have a direction.
 
 - Direction: `in` (money comes in), `out` (money goes out) or `transfer` (money moves between two accounts). The 2026-12-02 owner approval of the M1 screens lists `in`, `out`, `transfer`, attachments and valuation snapshots (`docs/ui/decisions.md`). Entry direction names are in the ledger (`apps/api/internal/modules/ledger/chart.go`, `EntryIn`, `EntryOut`, `EntryTransfer`).
+- Entry types: the expenses module stores six entry types — `out`, `in`, `transfer`, `opening`, `adjustment`, and `reversal` (`apps/api/internal/modules/expenses/entries.go`).
 - Entries carry a category. The category sets the nature, the normal direction and the accounting class.
 - Entries carry a site and, where used, a party (a supplier, customer, person or other counterparty) and a money account.
 - Entries are created, edited and voided through the expenses module (`apps/api/internal/modules/expenses/`).

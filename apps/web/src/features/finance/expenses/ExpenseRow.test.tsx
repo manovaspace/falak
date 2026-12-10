@@ -107,9 +107,367 @@ describe("Expenses Row and Directory rendering", () => {
     fireEvent.click(buttons[0]!);
     assert.deepEqual(opened, ["exp-1"]);
 
-    const titleEl = screen.getByText("خرید لبنیات تازه").closest("p");
-    assert.ok(titleEl?.classList.contains("line-clamp-2"));
-    assert.ok(titleEl?.classList.contains("break-words"));
+    const titleEl = screen.getByText("خرید لبنیات تازه");
+    assert.ok(titleEl.classList.contains("truncate"));
+    assert.ok(titleEl.classList.contains("min-w-0"));
+    assert.equal(row.querySelector('[class*="line-clamp"]'), null);
+  });
+
+  it("covers all §A.9 entry types and states with markers, pills, signs, and accessible names", () => {
+    const client = makeClient();
+    const cases: Array<{
+      label: string;
+      overrides: Partial<Expense>;
+      marker: string;
+      pill?: { text: string; icon: string };
+      sign?: string;
+      hasRemaining?: boolean;
+      voided?: boolean;
+    }> = [
+      {
+        label: "out unpaid",
+        overrides: {
+          id: "c-out-unpaid",
+          type: "out",
+          status: "unpaid",
+          paid: 0,
+          remaining: 120000,
+        },
+        marker: "arrowOut",
+        pill: { text: messages.fa.statusUnpaid, icon: "statusUnpaid" },
+        sign: "−",
+      },
+      {
+        label: "out partial",
+        overrides: {
+          id: "c-out-partial",
+          type: "out",
+          status: "partial",
+          paid: 20000,
+          remaining: 100000,
+        },
+        marker: "arrowOut",
+        pill: { text: messages.fa.statusPartial, icon: "statusPartial" },
+        sign: "−",
+        hasRemaining: true,
+      },
+      {
+        label: "out paid",
+        overrides: {
+          id: "c-out-paid",
+          type: "out",
+          status: "paid",
+          paid: 120000,
+          remaining: 0,
+        },
+        marker: "arrowOut",
+        pill: { text: messages.fa.statusPaid, icon: "check" },
+        sign: "−",
+      },
+      {
+        label: "out overdue",
+        overrides: {
+          id: "c-out-overdue",
+          type: "out",
+          status: "unpaid",
+          paid: 0,
+          remaining: 120000,
+          isOverdue: true,
+        },
+        marker: "arrowOut",
+        pill: { text: messages.fa.expenseStatusOverdue, icon: "warning" },
+        sign: "−",
+      },
+      {
+        label: "out overdue+partial",
+        overrides: {
+          id: "c-out-overdue-partial",
+          type: "out",
+          status: "partial",
+          paid: 20000,
+          remaining: 100000,
+          isOverdue: true,
+        },
+        marker: "arrowOut",
+        pill: { text: messages.fa.expenseStatusOverdue, icon: "warning" },
+        sign: "−",
+        hasRemaining: true,
+      },
+      {
+        label: "out void",
+        overrides: {
+          id: "c-out-void",
+          type: "out",
+          status: "partial",
+          paid: 20000,
+          remaining: 100000,
+          recordStatus: "void",
+        },
+        marker: "arrowOut",
+        pill: { text: messages.fa.voidedBadge, icon: "statusVoid" },
+        sign: "−",
+        voided: true,
+      },
+      {
+        label: "in unpaid",
+        overrides: {
+          id: "c-in-unpaid",
+          type: "in",
+          status: "unpaid",
+          paid: 0,
+          remaining: 120000,
+        },
+        marker: "arrowIn",
+        pill: { text: messages.fa.statusUnpaid, icon: "statusUnpaid" },
+        sign: "+",
+      },
+      {
+        label: "in void",
+        overrides: {
+          id: "c-in-void",
+          type: "in",
+          status: "unpaid",
+          paid: 0,
+          remaining: 120000,
+          recordStatus: "void",
+        },
+        marker: "arrowIn",
+        pill: { text: messages.fa.voidedBadge, icon: "statusVoid" },
+        sign: "+",
+        voided: true,
+      },
+      {
+        label: "transfer posted",
+        overrides: {
+          id: "c-transfer-posted",
+          type: "transfer",
+          status: "paid",
+          moneyAccountName: "رستوران فریتو — سامان",
+          toMoneyAccountName: "رستوران فریتو — ملت",
+        },
+        marker: "transfer",
+      },
+      {
+        label: "transfer void",
+        overrides: {
+          id: "c-transfer-void",
+          type: "transfer",
+          status: "paid",
+          recordStatus: "void",
+          moneyAccountName: "رستوران فریتو — سامان",
+          toMoneyAccountName: "رستوران فریتو — ملت",
+        },
+        marker: "transfer",
+        pill: { text: messages.fa.voidedBadge, icon: "statusVoid" },
+        voided: true,
+      },
+      {
+        label: "opening posted",
+        overrides: {
+          id: "c-opening-posted",
+          type: "opening",
+          status: "paid",
+        },
+        marker: "flag",
+      },
+      {
+        label: "opening void",
+        overrides: {
+          id: "c-opening-void",
+          type: "opening",
+          status: "paid",
+          recordStatus: "void",
+        },
+        marker: "flag",
+        pill: { text: messages.fa.voidedBadge, icon: "statusVoid" },
+        voided: true,
+      },
+      {
+        label: "adjustment in posted",
+        overrides: {
+          id: "c-adj-in",
+          type: "adjustment",
+          adjustmentDirection: "in",
+          status: "paid",
+        },
+        marker: "adjust",
+        sign: "+",
+      },
+      {
+        label: "adjustment out void",
+        overrides: {
+          id: "c-adj-out-void",
+          type: "adjustment",
+          adjustmentDirection: "out",
+          status: "paid",
+          recordStatus: "void",
+        },
+        marker: "adjust",
+        pill: { text: messages.fa.voidedBadge, icon: "statusVoid" },
+        sign: "−",
+        voided: true,
+      },
+      {
+        label: "reversal posted",
+        overrides: {
+          id: "c-rev-posted",
+          type: "reversal",
+          status: "paid",
+        },
+        marker: "undo",
+      },
+      {
+        label: "reversal void",
+        overrides: {
+          id: "c-rev-void",
+          type: "reversal",
+          status: "paid",
+          recordStatus: "void",
+        },
+        marker: "undo",
+        pill: { text: messages.fa.voidedBadge, icon: "statusVoid" },
+        voided: true,
+      },
+    ];
+
+    renderWithProviders(
+      <RowList variant="flush">
+        {cases.map((c) => (
+          <ExpenseRow
+            key={c.label}
+            expense={{ ...BASE_EXPENSE, ...c.overrides }}
+            selected={false}
+            onOpen={() => {}}
+          />
+        ))}
+      </RowList>,
+      { queryClient: client },
+    );
+
+    const items = screen.getAllByRole("listitem");
+    assert.equal(items.length, cases.length);
+
+    cases.forEach((c, idx) => {
+      const item = items[idx]!;
+      assert.ok(
+        item.querySelector(`[data-icon="${c.marker}"]`),
+        `${c.label}: missing marker ${c.marker}`,
+      );
+      const badge = item.querySelector('[data-slot="badge"]');
+      if (c.pill) {
+        assert.ok(badge, `${c.label}: expected pill`);
+        assert.ok(
+          badge.textContent?.includes(c.pill.text),
+          `${c.label}: expected pill text ${c.pill.text}`,
+        );
+        assert.ok(
+          badge.querySelector(`[data-icon="${c.pill.icon}"]`),
+          `${c.label}: expected pill icon ${c.pill.icon}`,
+        );
+      } else {
+        assert.equal(badge, null, `${c.label}: expected no pill`);
+      }
+
+      if (c.hasRemaining) {
+        assert.ok(
+          item.textContent?.includes(`${messages.fa.expenseRemaining} `),
+          `${c.label}: expected remaining line`,
+        );
+      } else {
+        assert.ok(
+          !item.textContent?.includes(
+            `${messages.fa.expenseRemaining} ۱۰۰٬۰۰۰`,
+          ),
+          `${c.label}: expected no remaining line`,
+        );
+      }
+
+      if (c.voided) {
+        assert.ok(
+          !item.className.includes("opacity-"),
+          `${c.label}: voided row must not use row opacity`,
+        );
+        assert.ok(
+          item.querySelector(".line-through"),
+          `${c.label}: voided row must strike through total/title`,
+        );
+      }
+
+      assert.ok(
+        !item.textContent?.includes(messages.fa.noReceiptBadge),
+        `${c.label}: must never show no-receipt chip`,
+      );
+    });
+  });
+
+  it("renders paperclip with localized count, short transfer route without →, and §A.7 accessible name in fa and en", () => {
+    const client = makeClient();
+    const transferExpense: Expense = {
+      ...BASE_EXPENSE,
+      id: "exp-tr",
+      type: "transfer",
+      title: "انتقال",
+      categoryId: "",
+      categoryNameFA: "",
+      categoryNameEN: "",
+      moneyAccountName: "رستوران فریتو — سامان",
+      toMoneyAccountName: "رستوران فریتو — ملت",
+      attachmentCount: 3,
+      hasReceipt: false,
+      status: "paid",
+      paid: 120000,
+      remaining: 0,
+    };
+
+    renderWithProviders(
+      <RowList variant="flush">
+        <ExpenseRow
+          expense={transferExpense}
+          selected={false}
+          onOpen={() => {}}
+        />
+      </RowList>,
+      { queryClient: client, locale: "fa" },
+    );
+
+    const faRow = screen.getByRole("listitem");
+    assert.ok(faRow.querySelector('[data-icon="paperclip"]'));
+    assert.ok(faRow.textContent?.includes("۳"));
+    assert.ok(!faRow.textContent?.includes("→"));
+    const arrow = faRow.querySelector('[data-icon="back"]');
+    assert.ok(arrow?.classList.contains("ltr:-scale-x-100"));
+    const faButton = within(faRow).getByRole("button", {
+      name: "جابه‌جایی، انتقال، از رستوران فریتو — سامان به رستوران فریتو — ملت، ۱۲۰٬۰۰۰ تومان، ۱۰ آبان ۱۴۰۵، ۳ پیوست",
+    });
+    assert.ok(faButton);
+
+    cleanup();
+
+    renderWithProviders(
+      <RowList variant="flush">
+        <ExpenseRow
+          expense={{
+            ...BASE_EXPENSE,
+            type: "out",
+            status: "partial",
+            attachmentCount: 2,
+          }}
+          selected={false}
+          onOpen={() => {}}
+        />
+      </RowList>,
+      { queryClient: client, locale: "en" },
+    );
+
+    const enButton = screen.getByRole("button");
+    const enSrOnly = enButton.querySelector(".sr-only")?.textContent ?? "";
+    assert.ok(
+      enSrOnly.includes(
+        `${messages.en.entryTypeOut}, خرید لبنیات تازه, Dairy, ${messages.en.entryDirectionOut} 120,000 ${messages.en.toman}, ${messages.en.statusPartial}, ${messages.en.expenseRemaining} 100,000 ${messages.en.toman}`,
+      ),
+      `unexpected en sr-only: ${enSrOnly}`,
+    );
+    assert.ok(enSrOnly.includes("2 attachments"));
   });
 
   it("shows remaining amount only when partially paid", () => {
@@ -147,7 +505,8 @@ describe("Expenses Row and Directory rendering", () => {
 
     const items = screen.getAllByRole("listitem");
     assert.ok(
-      within(items[0]!).getByText(new RegExp(messages.fa.expenseRemaining)),
+      within(items[0]!).getAllByText(new RegExp(messages.fa.expenseRemaining))
+        .length > 0,
     );
     assert.equal(
       within(items[1]!).queryByText(new RegExp(messages.fa.expenseRemaining)),

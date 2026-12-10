@@ -1530,6 +1530,107 @@ export const MOCK_UI_EXPENSES: Expense[] = [
   EXPENSE_PAID,
 ];
 
+export const EXPENSE_INCOME: Expense = {
+  ...EXPENSE_UNPAID,
+  id: "exp-income-1",
+  type: "in",
+  title: "فروش عمده سس مخصوص",
+  categoryId: "",
+  categoryNameFA: "فروش عمده",
+  categoryNameEN: "Wholesale",
+  amount: 8_500_000,
+  paid: 0,
+  remaining: 8_500_000,
+  status: "unpaid",
+};
+
+export const EXPENSE_TRANSFER_SHARED: Expense = {
+  ...EXPENSE_PAID,
+  id: "exp-transfer-shared",
+  type: "transfer",
+  title: "انتقال بین بانکی",
+  categoryId: "",
+  categoryNameFA: "",
+  categoryNameEN: "",
+  moneyAccountName: "رستوران فریتو — سامان",
+  toMoneyAccountName: "رستوران فریتو — ملت",
+  amount: 15_000_000,
+  paid: 15_000_000,
+  remaining: 0,
+};
+
+export const EXPENSE_TRANSFER_DIFF: Expense = {
+  ...EXPENSE_TRANSFER_SHARED,
+  id: "exp-transfer-diff",
+  title: "شارژ صندوق شعبه",
+  moneyAccountName: "صندوق نقدی قارن",
+  toMoneyAccountName: "شعبه مرکزی — ملت",
+};
+
+export const EXPENSE_OPENING: Expense = {
+  ...EXPENSE_PAID,
+  id: "exp-opening-1",
+  type: "opening",
+  title: "مانده اول دوره صندوق",
+  categoryId: "",
+  categoryNameFA: "",
+  categoryNameEN: "",
+  amount: 25_000_000,
+};
+
+export const EXPENSE_ADJUSTMENT_IN: Expense = {
+  ...EXPENSE_PAID,
+  id: "exp-adj-in",
+  type: "adjustment",
+  adjustmentDirection: "in",
+  title: "اصلاحیه مغایرت بانکی",
+  categoryId: "",
+  categoryNameFA: "",
+  categoryNameEN: "",
+  amount: 750_000,
+};
+
+export const EXPENSE_ADJUSTMENT_OUT: Expense = {
+  ...EXPENSE_ADJUSTMENT_IN,
+  id: "exp-adj-out",
+  adjustmentDirection: "out",
+  title: "کسر کارمزد تسویه",
+  amount: 320_000,
+};
+
+export const EXPENSE_REVERSAL: Expense = {
+  ...EXPENSE_PAID,
+  id: "exp-reversal-1",
+  type: "reversal",
+  title: "برگشت سند شماره ۱۲۴",
+  categoryId: "",
+  categoryNameFA: "",
+  categoryNameEN: "",
+  amount: 2_400_000,
+};
+
+export const EXPENSE_VOIDED: Expense = {
+  ...EXPENSE_PARTIAL,
+  id: "exp-voided-1",
+  recordStatus: "void",
+  isOverdue: false,
+  title: "سفارش لغو شده بسته‌بندی",
+};
+
+export const EXPENSE_LONG_TITLE: Expense = {
+  ...EXPENSE_UNPAID,
+  id: "exp-long-title",
+  title:
+    "خرید عمده مواد اولیه آشپزخانه شامل فیله مرغ تازه، روغن سرخ‌کردنی، ادویه‌جات مخصوص و بسته‌بندی بیرون‌بر",
+};
+
+export const EXPENSE_WITH_ATTACHMENTS: Expense = {
+  ...EXPENSE_PAID,
+  id: "exp-attachments-3",
+  attachmentCount: 3,
+  hasReceipt: true,
+};
+
 export const MOCK_UI_ITEMS: Item[] = [
   {
     id: ITEM_CHICKEN.id,

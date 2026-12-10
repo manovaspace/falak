@@ -331,6 +331,12 @@ export const KIT_LOOK_OVERRIDE = {
       "min-h-11 touch target on restore Button asserted by expense-touch-targets.test.tsx",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
+  "features/finance/expenses/StatusPill.tsx": {
+    count: 4,
+    reason:
+      "Badge sizing/typography classes moved from ExpenseRow and ExpenseDetailView (h-5.5, gap-1, px-2, text-xs, font-semibold)",
+    issue: "https://github.com/manovaspace/falak/issues/438",
+  },
   "features/finance/PartyFactsSkeleton.tsx": {
     count: 2,
     reason: "Skeleton heights in PartyFactsSkeleton (h-3, h-4)",

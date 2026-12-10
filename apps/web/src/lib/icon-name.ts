@@ -40,4 +40,11 @@ export type IconName =
   | "eye-off"
   | "switch"
   | "wallet"
-  | "truck";
+  | "truck"
+  | "arrowOut"
+  | "paperclip"
+  | "undo"
+  | "flag"
+  | "statusUnpaid"
+  | "statusPartial"
+  | "statusVoid";
