@@ -1,16 +1,13 @@
 "use client";
 
 import { Button, DirectionProvider, NavMobileSheet } from "@manovaspace/ui";
-import { SystemVersion } from "@manovaspace/versioning";
 import Link from "next/link";
 import type { ReactNode } from "react";
-import webPackage from "../../package.json";
 import Icon from "../components/Icon";
 import { useSessionRoles } from "../lib/auth";
 import { useI18n } from "../lib/i18n";
 import { sessionRoleLabels } from "../lib/members/access";
 import type { User } from "../lib/store";
-import { systemVersionLabels } from "../lib/system-version";
 import type { ModuleManifest, ModuleSection } from "../modules/types";
 
 export type AppDrawerProps = {
@@ -116,13 +113,13 @@ export default function AppDrawer({
           </Link>
         }
         footer={
-          <div className="w-full space-y-3 p-4 border-t border-border">
+          <div className="flex w-full items-center gap-2 border-t border-border p-4">
             {onLogout && (
               <Button
                 type="button"
                 variant="outline"
                 size="touch"
-                className="w-full text-destructive hover:bg-destructive/10 hover:text-destructive"
+                className="flex-1 text-destructive hover:bg-destructive/10 hover:text-destructive"
                 onClick={() => {
                   onOpenChange(false);
                   onLogout();
@@ -132,14 +129,21 @@ export default function AppDrawer({
                 <span>{t("logout")}</span>
               </Button>
             )}
-            <SystemVersion
-              placement="inline"
-              fetchOnOpen
-              labels={systemVersionLabels(t)}
-              locale={locale === "fa" ? "fa-IR" : "en-US"}
-              persianDigits={locale === "fa"}
-              packageVersion={webPackage.version}
-            />
+            <Button
+              asChild
+              variant="outline"
+              size="icon-touch"
+              className="ms-auto shrink-0"
+            >
+              <Link
+                href="/me"
+                aria-label={t("settings")}
+                title={t("settings")}
+                onClick={() => onOpenChange(false)}
+              >
+                <Icon name="settings" className="size-5" />
+              </Link>
+            </Button>
           </div>
         }
       >

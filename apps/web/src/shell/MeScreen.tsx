@@ -70,7 +70,7 @@ export default function MeScreen() {
         >
           {t("logout")}
         </Button>
-        <div className="text-xs text-muted-foreground lg:hidden">
+        <div className="text-xs text-muted-foreground">
           <SystemVersion
             placement="inline"
             fetchOnOpen

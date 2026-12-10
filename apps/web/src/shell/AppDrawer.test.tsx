@@ -88,7 +88,12 @@ describe("AppDrawer", () => {
     );
 
     const meLinks = dialog.querySelectorAll('a[href="/me"]');
-    assert.equal(meLinks.length, 1);
+    assert.equal(meLinks.length, 2);
+
+    const settingsLink = within(dialog).getByRole("link", {
+      name: messages.fa.settings,
+    });
+    assert.equal(settingsLink.getAttribute("href"), "/me");
   });
 
   it("renders only the current module sections in the navigation landmark", () => {
@@ -110,7 +115,7 @@ describe("AppDrawer", () => {
     assert.ok(within(nav).getByRole("link", { name: messages.fa.locations }));
   });
 
-  it("renders version info and triggers logout without an organization group", () => {
+  it("omits version info from the drawer footer and triggers logout without an organization group", () => {
     let loggedOut = false;
     renderWithProviders(
       <AppDrawer
@@ -128,6 +133,7 @@ describe("AppDrawer", () => {
 
     const dialog = screen.getByRole("dialog");
     assert.equal(within(dialog).queryByText(messages.fa.orgTitle), null);
+    assert.equal(within(dialog).queryByText(/نسخه/), null);
 
     const logoutButton = within(dialog).getByRole("button", {
       name: messages.fa.logout,
