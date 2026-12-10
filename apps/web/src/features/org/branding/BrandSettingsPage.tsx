@@ -1,6 +1,13 @@
 "use client";
 
-import { Button, DataValue, Input, LockIcon, Spinner } from "@manovaspace/ui";
+import {
+  Button,
+  DataValue,
+  Input,
+  iconProps,
+  LockIcon,
+  Spinner,
+} from "@manovaspace/ui";
 import { useEffect, useId, useRef, useState } from "react";
 import { useWatch } from "react-hook-form";
 import { FormControlField, FormRootError } from "../../../components/forms";
@@ -97,7 +104,7 @@ function BrandSettings() {
   if (branding.isPending && !branding.data) {
     return (
       <p className="flex items-center gap-2 text-sm text-muted-foreground">
-        <Spinner className="size-4" />
+        <Spinner size="sm" />
         {t("loading")}
       </p>
     );
@@ -233,7 +240,7 @@ function BrandSettings() {
             </div>
 
             <Button type="submit" size="touch" disabled={!canSave}>
-              {save.isPending && <Spinner className="size-4" />}
+              {save.isPending && <Spinner size="sm" />}
               {t("brandSave")}
             </Button>
           </form>
@@ -254,7 +261,7 @@ function ForbiddenBrand() {
       className="mx-auto flex min-h-96 w-full max-w-md flex-col items-center justify-center gap-4 text-center"
     >
       <span className="flex size-14 items-center justify-center rounded-full bg-muted text-muted-foreground">
-        <LockIcon className="size-7" aria-hidden="true" />
+        <LockIcon {...iconProps({ size: "xl" })} aria-hidden="true" />
       </span>
       <div className="space-y-2">
         <h2

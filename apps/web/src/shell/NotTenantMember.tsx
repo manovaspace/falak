@@ -1,6 +1,6 @@
 "use client";
 
-import { BuildingOffice2Icon, Button } from "@manovaspace/ui";
+import { BuildingOffice2Icon, Button, iconProps } from "@manovaspace/ui";
 import { GateScreen } from "../components/GateScreen";
 import { useDocumentPageTitle } from "../lib/branding/use-tenant-document";
 import { useI18n } from "../lib/i18n";
@@ -29,7 +29,8 @@ export function NotTenantMember({
     <Button
       type="button"
       variant={ownOrgHref ? "ghost" : "default"}
-      className="min-h-11 w-full font-bold"
+      size="touch"
+      className="w-full font-bold"
       onClick={onLogout}
     >
       {t("logout")}
@@ -38,7 +39,12 @@ export function NotTenantMember({
   return (
     <main className="flex min-h-dvh flex-col items-center justify-center bg-background px-4 py-10 text-foreground">
       <GateScreen
-        icon={<BuildingOffice2Icon className="size-7" aria-hidden="true" />}
+        icon={
+          <BuildingOffice2Icon
+            {...iconProps({ size: "xl" })}
+            aria-hidden="true"
+          />
+        }
         title={t("tenantNotMemberTitle")}
         description={t("tenantNotMemberBody")}
         actions={

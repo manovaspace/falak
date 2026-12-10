@@ -291,8 +291,8 @@ export const KIT_LOOK_OVERRIDE = {
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
   "shell/NotTenantMember.tsx": {
-    count: 3,
-    reason: "pre-ADR-078 look classes on kit components (size-7)",
+    count: 1,
+    reason: "logout Button keeps font-bold",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
   "components/PriceValue.tsx": {
@@ -326,9 +326,9 @@ export const KIT_LOOK_OVERRIDE = {
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
   "shell/access-blocked.tsx": {
-    count: 5,
+    count: 3,
     reason:
-      "pre-ADR-078 look classes on kit components (size-7, text-destructive, hover:bg-destructive/10)",
+      "logout ghost Button destructive tone (no ghost-destructive variant)",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
   "components/auth/InvitePage.tsx": {
@@ -348,15 +348,10 @@ export const KIT_LOOK_OVERRIDE = {
       "pre-ADR-078 look classes on kit components (px-3, font-semibold, ring-2, …)",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
-  "features/org/branding/BrandSettingsPage.tsx": {
-    count: 3,
-    reason: "pre-ADR-078 look classes on kit components (size-4, size-7)",
-    issue: "https://github.com/manovaspace/falak/issues/438",
-  },
   "features/org/branding/BrandFields.tsx": {
-    count: 6,
+    count: 4,
     reason:
-      "pre-ADR-078 look classes on kit components (size-4, font-mono, size-11, …)",
+      "font-mono on hex Input and size-11 cursor-pointer p-1 on type=color Input",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
   "features/finance/expenses/ExpenseDetailAttachment.tsx": {
@@ -455,8 +450,8 @@ export const KIT_LOOK_OVERRIDE = {
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
   "shell/org-switch-list.tsx": {
-    count: 2,
-    reason: "pre-ADR-078 look classes on kit components (size-5)",
+    count: 1,
+    reason: "Spinner size-5 (no 20px size step on kit Spinner)",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
   "features/org/settings/AuditPage.tsx": {
