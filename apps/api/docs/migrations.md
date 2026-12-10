@@ -7,7 +7,7 @@ the schema at start-up; it only checks that the applied version is current.
 ## Numbering
 
 - A new migration takes the next free number above the current maximum. The
-  current maximum is `00109`, so the next file is `00110_<name>.sql`.
+  current maximum is `00111`, so the next file is `00112_<name>.sql`.
 - Never reuse a gap. Do not add a file at a number that has no file, even when
   the gap looks like a lost migration. A database that has already run a number
   skips a different file at that number.
@@ -1250,3 +1250,19 @@ three void columns. The runtime role gets `UPDATE` on those three columns only.
    step restores the table-wide day key and the 00100 guard.
 3. If the down step fails, restore the dump:
    `pg_restore --clean --if-exists --dbname "$DATABASE_URL" work-log-void-before-00109.dump`.
+
+## 00111 cheque attachment kinds
+
+`00111_cheque_attachment_kinds.sql` (manovaspace/falak#1231) widens `expenses.attachments.kind`
+(`attachments_kind_check`) to accept `front_photo`, `back_photo`, and `sayad_screenshot` alongside
+`receipt`, `other`, and `non_payment_certificate`.
+
+### Named rollback: `cheque-attachment-kinds-rollback`
+
+1. Take a dump first: `pg_dump --format=custom --file cheque-attachment-kinds-before-00111.dump "$DATABASE_URL"`.
+2. Roll back exactly one migration: `go -C apps/api run ./cmd/migrate down`. It refuses while any
+   attachment row uses `front_photo`, `back_photo`, or `sayad_screenshot`; when none exist, it
+   restores the `00086` check constraint (`receipt`, `other`, `non_payment_certificate`).
+3. Deploy the previous image.
+4. If the down step or the previous image fails, restore the dump:
+   `pg_restore --clean --if-exists --dbname "$DATABASE_URL" cheque-attachment-kinds-before-00111.dump`.
