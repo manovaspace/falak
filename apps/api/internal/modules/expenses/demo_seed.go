@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/google/uuid"
+	"github.com/manovaspace/falak/apps/api/internal/platform/database"
 )
 
 // demoSeedNamespace keeps the demo IDs stable, so running the seed again finds
@@ -186,10 +187,14 @@ func seedFrytoMoneyAccounts(ctx context.Context, store *PostgresStore, specs []F
 			}
 		}
 		id := spec.ID
+		label := spec.Label
+		if label == "" {
+			label = spec.Key
+		}
 		created, err := store.InsertMoneyAccount(ctx, MoneyAccountInput{
 			ID:            &id,
 			Kind:          spec.Kind,
-			Label:         spec.Label,
+			Label:         label,
 			Notes:         spec.Notes,
 			SiteID:        spec.SiteID,
 			HolderPartyID: spec.HolderPartyID,
@@ -204,6 +209,19 @@ func seedFrytoMoneyAccounts(ctx context.Context, store *PostgresStore, specs []F
 		})
 		if err != nil {
 			return nil, fmt.Errorf("insert money account %q: %w", spec.Key, err)
+		}
+		if spec.Label == "" {
+			tx, txErr := database.BeginTx(ctx, store.db, nil)
+			if txErr != nil {
+				return nil, fmt.Errorf("begin tx for seed account %q: %w", spec.Key, txErr)
+			}
+			if _, execErr := tx.ExecContext(ctx, `UPDATE expenses.accounts SET label = '', holder_name = COALESCE(holder_name, $2) WHERE id = $1`, id, spec.Key); execErr != nil {
+				_ = tx.Rollback()
+				return nil, fmt.Errorf("clear seed money account label %q: %w", spec.Key, execErr)
+			}
+			if commitErr := tx.Commit(); commitErr != nil {
+				return nil, fmt.Errorf("commit seed account %q: %w", spec.Key, commitErr)
+			}
 		}
 		resolved[spec.Key] = uuid.MustParse(created.ID)
 	}
