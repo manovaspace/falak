@@ -1,8 +1,13 @@
 import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { afterEach, describe, it } from "node:test";
 import type { Member, OffboardingChecklist } from "@falak/core/api/generated";
 import { fireEvent, screen, waitFor } from "@testing-library/react";
-import { renderWithProviders, seedTestSession } from "../../../test/render";
+import {
+  cleanup,
+  renderWithProviders,
+  resetTestSession,
+  seedTestSession,
+} from "../../../test/render";
 import { OffboardingSheet } from "./OffboardingSheet";
 
 const TEST_MEMBER: Member = {
@@ -39,6 +44,11 @@ const CHECKLIST_WITH_ITEMS: OffboardingChecklist = {
 };
 
 describe("OffboardingSheet", () => {
+  afterEach(() => {
+    cleanup();
+    resetTestSession();
+  });
+
   it("keeps Select all unchecked by default and updates total_open after handover", async () => {
     seedTestSession(["iam.members.suspend", "iam.roles.read"]);
     const originalFetch = globalThis.fetch;

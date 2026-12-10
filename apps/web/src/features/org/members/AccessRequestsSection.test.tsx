@@ -1,10 +1,20 @@
 import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { afterEach, describe, it } from "node:test";
 import { fireEvent, screen, waitFor } from "@testing-library/react";
-import { renderWithProviders, seedTestSession } from "../../../test/render";
+import {
+  cleanup,
+  renderWithProviders,
+  resetTestSession,
+  seedTestSession,
+} from "../../../test/render";
 import { AccessRequestsSection } from "./AccessRequestsSection";
 
 describe("AccessRequestsSection", () => {
+  afterEach(() => {
+    cleanup();
+    resetTestSession();
+  });
+
   it("renders pending requests for iam.assignments.manage and resolves them", async () => {
     seedTestSession(["iam.assignments.manage", "iam.roles.read"]);
     const originalFetch = globalThis.fetch;

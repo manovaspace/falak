@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { afterEach, describe, it } from "node:test";
+import { afterEach, beforeEach, describe, it } from "node:test";
 import { SearchParamsContext } from "next/dist/shared/lib/hooks-client-context.shared-runtime";
 import FinanceCategoriesRoute from "../../../app/(ops)/finance/categories/page";
 import { messages } from "../../../lib/i18n";
@@ -69,6 +69,11 @@ describe("ExpenseCategoriesPage, i18n and manifest", () => {
   const origListCats = opsApi.listExpenseCategories.bind(opsApi);
   const origListExpenses = opsApi.listExpenses.bind(opsApi);
   const origAnimate = Element.prototype.animate;
+
+  beforeEach(() => {
+    cleanup();
+    resetTestSession();
+  });
 
   afterEach(() => {
     cleanup();
