@@ -7,6 +7,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/manovaspace/falak/apps/api/internal/modules/reports"
+	"github.com/manovaspace/falak/apps/api/internal/platform/migrations"
 	"github.com/manovaspace/falak/apps/api/internal/testutil"
 	"github.com/manovaspace/orbit-auth/tenancy"
 )
@@ -55,6 +56,9 @@ func TestSetReportSourceValidation(t *testing.T) {
 
 func TestSetReportSourcePersistence(t *testing.T) {
 	db := testutil.OpenPostgres(t)
+	if err := migrations.Up(db); err != nil {
+		t.Fatal(err)
+	}
 	reader := NewReportReader(db)
 	orgA := uuid.New()
 	orgB := uuid.New()

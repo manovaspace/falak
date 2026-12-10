@@ -479,7 +479,7 @@ func TestMigration00109VoidDownAndUp(t *testing.T) {
 	if err := fx.execAsOrg(`UPDATE people.work_logs SET voided_at = now(), voided_by_subject = 'x', void_reason = 'r' WHERE id = $1`, live.ID); err != nil {
 		t.Fatalf("void: %v", err)
 	}
-	if err := migrations.Down(fx.db); err == nil || !strings.Contains(err.Error(), "voided rows") {
+	if err := migrations.DownTo(fx.db, 108); err == nil || !strings.Contains(err.Error(), "voided rows") {
 		t.Fatalf("Down with a voided log = %v, want refusal", err)
 	}
 	if fx.indexExists("work_logs_org_engagement_day_live_key") != true {
@@ -489,7 +489,7 @@ func TestMigration00109VoidDownAndUp(t *testing.T) {
 	// A void-free database rolls back and forward again.
 	clean := newVoidFixture(t)
 	clean.record(voidDay, 480)
-	if err := migrations.Down(clean.db); err != nil {
+	if err := migrations.DownTo(clean.db, 108); err != nil {
 		t.Fatalf("Down without voided logs: %v", err)
 	}
 	if clean.indexExists("work_logs_org_engagement_day_live_key") || !clean.constraintExists("work_logs_org_engagement_day_key") {
