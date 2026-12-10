@@ -123,6 +123,8 @@ export type Expense = {
   id: string;
   /** M1 unified entry type; legacy expenses default to `"out"`. */
   type?: "in" | "out" | "transfer" | "opening" | "adjustment" | "reversal";
+  /** Direction for `adjustment` entries (`"in"` or `"out"`); absent for other types or legacy rows. */
+  adjustmentDirection?: "in" | "out";
   /** Financial nature derived from the entry's category when present. */
   nature?: string;
   /** Revision of the latest change; sent back as expected_version when editing. */

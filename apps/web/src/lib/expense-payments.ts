@@ -29,7 +29,7 @@ export function formatExpenseDate(value: string, locale: Locale): string {
       timeZone: "Asia/Tehran",
     }).format(new Date(value));
   } catch {
-    return value;
+    return "—";
   }
 }
 

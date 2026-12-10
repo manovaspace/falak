@@ -144,9 +144,15 @@ export function entryToUi(entry: ApiEntry): Expense {
     entry.amount_remaining_units,
     Math.max(0, amount - paid),
   );
+  const adjustmentDirection = (
+    entry as ApiEntry & { adjustment_direction?: string | null }
+  ).adjustment_direction;
   const todayTehran = tehranCalendarDay();
   const isOverdue = Boolean(
     entry.type !== "transfer" &&
+      entry.type !== "opening" &&
+      entry.type !== "adjustment" &&
+      entry.type !== "reversal" &&
       entry.record_status !== "void" &&
       entry.due_on &&
       remaining > 0 &&
@@ -156,6 +162,10 @@ export function entryToUi(entry: ApiEntry): Expense {
   return {
     id: entry.id,
     type: entry.type,
+    adjustmentDirection:
+      adjustmentDirection === "in" || adjustmentDirection === "out"
+        ? adjustmentDirection
+        : undefined,
     nature: entry.nature ?? undefined,
     version: entry.version,
     recordStatus: entry.record_status,
