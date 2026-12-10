@@ -318,8 +318,8 @@ func TestLedgerAssetSaleOnCreditPostsReceivableAndSettlement(t *testing.T) {
 
 	// 3. Cash asset sale without a party keeps E13: Dr 1104 (bank), Cr 1301 (no 1201 line).
 	cashSale := decodeChequeJSON[Entry](t, h.req(t, admin, http.MethodPost, "/api/v1/entries", fmt.Sprintf(
-		`{"type":"in","category_id":%q,"amount":"50000","account_id":%q,"paid_amount":"50000","payment_method":"bank_transfer","site_id":%q,"occurred_at":"2026-12-06T09:00:00Z","title":"فروش نقدی"}`,
-		assetCatID, h.siteABankID, h.siteA,
+		`{"type":"in","category_id":%q,"amount":"50000","site_id":%q,"occurred_at":"2026-12-06T09:00:00Z","title":"فروش نقدی","payment":{"money_account_id":%q,"amount":"50000","method":"bank_transfer","paid_at":"2026-12-06T09:00:00Z"}}`,
+		assetCatID, h.siteA, h.siteABankID,
 	)), http.StatusCreated)
 	cashLines := readLines(ledgerSourceEntry, uuid.MustParse(cashSale.ID))
 	if len(cashLines) != 2 || cashLines[0].AccountCode != ledger.AccountFixedAssets || cashLines[1].AccountCode != ledger.AccountBank {
