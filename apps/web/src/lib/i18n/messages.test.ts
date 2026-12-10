@@ -199,6 +199,14 @@ const ADDED_AFTER_SPLIT = [
   ...Object.keys(advances.fa),
   "fieldReadOnlyHint",
   "clearSearch",
+  "unitConversionsTitle",
+  "unitConversionsEmpty",
+  "unitConversionAdd",
+  "unitConversionSupplier",
+  "unitConversionSupplierUnit",
+  "unitConversionSupplierUnitPlaceholder",
+  "unitConversionFactor",
+  "unitConversionDelete",
 ];
 
 type Area = { fa: Record<string, string>; en: Record<string, string> };

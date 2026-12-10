@@ -433,6 +433,11 @@ Agents add an entry the same day the owner decides something; the open questions
 - **Where applied:** `docs/ui/m4-owner-review.md`, `docs/flows/finance/cheques-register.md`, `docs/flows/finance/cheque-payments-and-transitions.md`, `docs/flows/finance/guarantees.md` (milestone #456).
 - **Source:** owner, 2026-12-09.
 
+### 2026-12-10 · Supplier unit conversions and bank statement import flow specs approved
+- **Decision:** The owner approved `docs/flows/discrepancies/supplier-unit-conversion.md` (#675) and `docs/flows/finance/imports-bank-statement.md` (#461), and confirmed that the 1-week Fryto trial is not required to close completed milestones (#454, #455, #456, #458).
+- **Where applied:** `apps/web/src/features/inventory/catalog-detail/ItemUnitConversions.tsx` (`ItemDetailCards`), `docs/flows/discrepancies/supplier-unit-conversion.md`, `docs/flows/finance/imports-bank-statement.md`.
+- **Source:** owner, 2026-12-10.
+
 ## Open questions for the owner
 
 Maintained, not append-only. When a question is answered, add a dated entry above and delete the question here.
