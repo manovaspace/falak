@@ -896,6 +896,7 @@ export type Entry = {
     quantity?: string | null;
     quantity_unit?: 'kg' | 'g' | 'l' | 'ml' | 'count' | 'pack' | null;
     notes?: string | null;
+    reference_no?: string | null;
     occurred_at: string;
     purchase_at: string;
     /**
@@ -933,6 +934,7 @@ export type Entry = {
     lines?: Array<ExpenseLine>;
     allocations?: Array<EntryAllocation>;
     payments?: Array<EntryPayment>;
+    installments?: Array<EntryInstallment>;
     recorded_by_subject: string;
     recorded_by_name: string;
     uploader_subject: string;
@@ -980,6 +982,7 @@ export type EntryCreate = {
     quantity?: string | null;
     quantity_unit?: string | null;
     notes?: string | null;
+    reference_no?: string | null;
     occurred_at?: string | null;
     period_from?: string | null;
     period_to?: string | null;
@@ -995,6 +998,7 @@ export type EntryCreate = {
     };
     lines?: Array<EntryLineInput>;
     allocations?: Array<EntryAllocation>;
+    installments?: Array<EntryInstallmentInput>;
     payment?: ImmediateEntryPaymentInput;
 };
 
@@ -1006,6 +1010,7 @@ export type EntryCreateMultipartInput = {
     quantity?: string;
     quantity_unit?: 'kg' | 'g' | 'l' | 'ml' | 'count' | 'pack';
     notes?: string;
+    reference_no?: string;
     occurred_at?: string;
     period_from?: string;
     period_to?: string;
@@ -1019,6 +1024,7 @@ export type EntryCreateMultipartInput = {
     extras?: string;
     lines?: string;
     allocations?: string;
+    installments?: string;
     payment?: string;
     file?: Blob | File;
     kind?: 'receipt' | 'other';
@@ -1035,6 +1041,7 @@ export type EntryUpdate = {
     quantity?: string | null;
     quantity_unit?: string | null;
     notes?: string | null;
+    reference_no?: string | null;
     occurred_at?: string | null;
     period_from?: string | null;
     period_to?: string | null;
@@ -1051,6 +1058,59 @@ export type EntryUpdate = {
     };
     lines?: Array<EntryLineInput>;
     allocations?: Array<EntryAllocation>;
+    installments?: Array<EntryInstallmentInput>;
+};
+
+export type CreditAllocation = {
+    id: string;
+    credit_entry_id: string;
+    target_entry_id: string;
+    amount_minor_units: string;
+    created_at: string;
+    created_by?: string | null;
+};
+
+export type CreditAllocationCreateRequest = {
+    target_entry_id: string;
+    amount_minor_units: string;
+};
+
+export type EntryInstallmentInput = {
+    installment_no: number;
+    /**
+     * YYYY-MM-DD
+     */
+    due_on: string;
+    amount_minor_units: string;
+    note?: string | null;
+};
+
+export type EntryInstallment = {
+    id: string;
+    installment_no: number;
+    /**
+     * YYYY-MM-DD
+     */
+    due_on: string;
+    amount_minor_units: string;
+    paid_minor_units: string;
+    remaining_minor_units: string;
+    status: 'paid' | 'partial' | 'unpaid' | 'overdue';
+    note?: string | null;
+    created_at: string;
+};
+
+export type PartyBalance = {
+    counterparty_party_id: string;
+    counterparty_name?: string | null;
+    payable_minor_units: string;
+    receivable_minor_units: string;
+    unapplied_credit_minor_units: string;
+    current_minor_units: string;
+    days_1_30_minor_units: string;
+    days_31_60_minor_units: string;
+    days_61_90_minor_units: string;
+    days_90_plus_minor_units: string;
 };
 
 export type EntryVoidRequest = {
@@ -1065,6 +1125,7 @@ export type TransferCreate = {
     occurred_at?: string | null;
     title?: string | null;
     notes?: string | null;
+    reference_no?: string | null;
     extras?: {
         [key: string]: unknown;
     };
@@ -1465,6 +1526,7 @@ export type ExpenseDraft = {
     quantity?: string | null;
     quantity_unit?: 'kg' | 'g' | 'l' | 'ml' | 'count' | 'pack' | null;
     notes?: string | null;
+    reference_no?: string | null;
     extras?: {
         [key: string]: unknown;
     };
@@ -1499,6 +1561,7 @@ export type ExpenseDraftInput = {
     quantity?: string | null;
     quantity_unit?: 'kg' | 'g' | 'l' | 'ml' | 'count' | 'pack' | null;
     notes?: string | null;
+    reference_no?: string | null;
     purchase_at?: string | null;
     due_on?: string | null;
     account_id?: string | null;
@@ -1572,7 +1635,7 @@ export type ChequeAttachment = {
     id: string;
     owner_type: 'cheque';
     owner_id: string;
-    kind: 'receipt' | 'other' | 'non_payment_certificate';
+    kind: 'receipt' | 'other' | 'non_payment_certificate' | 'front_photo' | 'back_photo' | 'sayad_screenshot';
     caption: string | null;
     original_filename: string;
     media_type: string;
@@ -1585,14 +1648,14 @@ export type ChequeAttachment = {
 
 export type ChequeAttachmentUpdateInput = {
     caption?: string | null;
-    kind?: 'receipt' | 'other' | 'non_payment_certificate';
+    kind?: 'receipt' | 'other' | 'non_payment_certificate' | 'front_photo' | 'back_photo' | 'sayad_screenshot';
     position?: number;
 };
 
 export type ChequeAttachmentMultipartInput = {
     file: Blob | File;
     caption?: string;
-    kind?: 'receipt' | 'other' | 'non_payment_certificate';
+    kind?: 'receipt' | 'other' | 'non_payment_certificate' | 'front_photo' | 'back_photo' | 'sayad_screenshot';
     position?: number;
     sha256?: string;
 };
@@ -4310,6 +4373,10 @@ export type Cheque = {
     bank_fee_entry_id?: string | null;
     discrepancy_id?: string | null;
     attachments?: Array<ChequeAttachment>;
+    /**
+     * Present on transfer transition responses when supplier_payment was created or replayed.
+     */
+    supplier_payment?: FinancePayment | null;
     note?: string | null;
     extras: {
         [key: string]: unknown;
@@ -4365,7 +4432,25 @@ export type ChequeTransitionInput = {
     bank_fee_minor_units?: number | null;
     bank_fee_category_id?: string | null;
     bank_fee_money_account_id?: string | null;
+    /**
+     * Optional on kind=transfer for a confirmed received cheque. Atomically creates and links the outgoing supplier cheque payment.
+     */
+    supplier_payment?: ChequeTransferSupplierPaymentInput | null;
     expected_version?: number | null;
+};
+
+export type ChequeTransferSupplierPaymentInput = {
+    counterparty_party_id?: string | null;
+    payment_detail_id?: string | null;
+    /**
+     * Optional Toman amount; defaults to and must equal the cheque amount
+     */
+    amount?: string | null;
+    paid_at?: string | null;
+    reference?: string | null;
+    note?: string | null;
+    idempotency_key?: string | null;
+    allocations?: Array<PaymentAllocationInput>;
 };
 
 export type ChequeReverseBounceInput = {
@@ -4824,6 +4909,7 @@ export type EntryWritable = {
     quantity?: string | null;
     quantity_unit?: 'kg' | 'g' | 'l' | 'ml' | 'count' | 'pack' | null;
     notes?: string | null;
+    reference_no?: string | null;
     occurred_at: string;
     purchase_at: string;
     /**
@@ -4861,6 +4947,7 @@ export type EntryWritable = {
     lines?: Array<ExpenseLineWritable>;
     allocations?: Array<EntryAllocation>;
     payments?: Array<EntryPayment>;
+    installments?: Array<EntryInstallment>;
     recorded_by_subject: string;
     recorded_by_name: string;
     uploader_subject: string;
@@ -4916,6 +5003,7 @@ export type ExpenseDraftWritable = {
     quantity?: string | null;
     quantity_unit?: 'kg' | 'g' | 'l' | 'ml' | 'count' | 'pack' | null;
     notes?: string | null;
+    reference_no?: string | null;
     extras?: {
         [key: string]: unknown;
     };
@@ -8584,6 +8672,133 @@ export type OverrideEntryValuationResponses = {
 
 export type OverrideEntryValuationResponse = OverrideEntryValuationResponses[keyof OverrideEntryValuationResponses];
 
+export type ListEntryCreditAllocationsData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/entries/{id}/credit-allocations';
+};
+
+export type ListEntryCreditAllocationsErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type ListEntryCreditAllocationsError = ListEntryCreditAllocationsErrors[keyof ListEntryCreditAllocationsErrors];
+
+export type ListEntryCreditAllocationsResponses = {
+    /**
+     * Credit allocations for the entry
+     */
+    200: {
+        items: Array<CreditAllocation>;
+    };
+};
+
+export type ListEntryCreditAllocationsResponse = ListEntryCreditAllocationsResponses[keyof ListEntryCreditAllocationsResponses];
+
+export type CreateEntryCreditAllocationData = {
+    body: CreditAllocationCreateRequest;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/entries/{id}/credit-allocations';
+};
+
+export type CreateEntryCreditAllocationErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    409: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type CreateEntryCreditAllocationError = CreateEntryCreditAllocationErrors[keyof CreateEntryCreditAllocationErrors];
+
+export type CreateEntryCreditAllocationResponses = {
+    /**
+     * Created credit allocation
+     */
+    201: CreditAllocation;
+};
+
+export type CreateEntryCreditAllocationResponse = CreateEntryCreditAllocationResponses[keyof CreateEntryCreditAllocationResponses];
+
+export type ReplaceEntryInstallmentsData = {
+    body: {
+        installments: Array<EntryInstallmentInput>;
+    };
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/entries/{id}/installments';
+};
+
+export type ReplaceEntryInstallmentsErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    409: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type ReplaceEntryInstallmentsError = ReplaceEntryInstallmentsErrors[keyof ReplaceEntryInstallmentsErrors];
+
+export type ReplaceEntryInstallmentsResponses = {
+    /**
+     * Updated installment schedule with FIFO-derived payment statuses
+     */
+    200: {
+        items: Array<EntryInstallment>;
+    };
+};
+
+export type ReplaceEntryInstallmentsResponse = ReplaceEntryInstallmentsResponses[keyof ReplaceEntryInstallmentsResponses];
+
 export type CreateTransferData = {
     body: TransferCreate;
     path?: never;
@@ -10564,6 +10779,41 @@ export type ExportExpensesCsvResponses = {
 };
 
 export type ExportExpensesCsvResponse = ExportExpensesCsvResponses[keyof ExportExpensesCsvResponses];
+
+export type ListPartyBalancesData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/expenses/party-balances';
+};
+
+export type ListPartyBalancesErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type ListPartyBalancesError = ListPartyBalancesErrors[keyof ListPartyBalancesErrors];
+
+export type ListPartyBalancesResponses = {
+    /**
+     * Per-party balances and aging in Asia/Tehran
+     */
+    200: {
+        /**
+         * YYYY-MM-DD in Asia/Tehran
+         */
+        as_of: string;
+        items: Array<PartyBalance>;
+    };
+};
+
+export type ListPartyBalancesResponse = ListPartyBalancesResponses[keyof ListPartyBalancesResponses];
 
 export type GetExpenseData = {
     body?: never;

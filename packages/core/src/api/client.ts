@@ -90,6 +90,8 @@ import type {
   CreateDayCloseInput,
   CreateExpenseData,
   CreatePartyInput,
+  CreditAllocation,
+  CreditAllocationCreateRequest,
   CurrentAccountDetail,
   CurrentAccountList,
   DayClose,
@@ -172,6 +174,7 @@ import type {
   ListCurrentAccountsData,
   ListDiscrepanciesData,
   ListEntriesData,
+  ListEntryCreditAllocationsResponse,
   ListExpenseDraftsData,
   ListExpensesData,
   ListFinanceMoneyAccountReconciliationsData,
@@ -191,6 +194,7 @@ import type {
   ListMovementsData,
   ListMyNotificationsData,
   ListPartiesData,
+  ListPartyBalancesResponse,
   ListProvidersData,
   ListReasonsData,
   ListUnbilledReceiptsData,
@@ -255,6 +259,8 @@ import type {
   RecordPeopleWorkLogData,
   ReferenceUnit,
   ReopenDayCloseInput,
+  ReplaceEntryInstallmentsData,
+  ReplaceEntryInstallmentsResponse,
   RestoreExpenseRevisionInput,
   ReviewIamMemberData,
   ReviewIamPermissionData,
@@ -310,6 +316,7 @@ import {
   createChequeBook,
   createDayClose,
   createEntry,
+  createEntryCreditAllocation,
   createExpense,
   createExpenseCategory,
   createExpenseDraft,
@@ -413,6 +420,7 @@ import {
   listDiscrepancies,
   listDiscrepancyHistory,
   listEntries,
+  listEntryCreditAllocations,
   listEntryRevisions,
   listEntryValuations,
   listExpenseCategories,
@@ -440,6 +448,7 @@ import {
   listMovements,
   listMyNotifications,
   listParties,
+  listPartyBalances,
   listPartyPaymentDetails,
   listPeoplePayslips,
   listPeopleWorkLogs,
@@ -473,6 +482,7 @@ import {
   removePartyRole,
   reopenDayClose,
   reopenFiscalPeriod,
+  replaceEntryInstallments,
   replacePartyPaymentDetail,
   replaceSitePaymentMethodAccounts,
   requestModule,
@@ -1042,6 +1052,48 @@ export class OpsApiClient {
   /** Void a posted money entry (transfers also require `finance.transfers.record`). */
   voidEntry(id: string, body: EntryVoidRequest): Promise<Entry> {
     return this.read(voidEntry({ client: this.sdkClient, path: { id }, body }));
+  }
+
+  /** List credit allocations linked to an entry (as credit or target). */
+  listEntryCreditAllocations(
+    id: string,
+  ): Promise<ListEntryCreditAllocationsResponse> {
+    return this.read(
+      listEntryCreditAllocations({ client: this.sdkClient, path: { id } }),
+    );
+  }
+
+  /** Allocate an open `in` credit/refund entry to an open `out` bill of the same counterparty. */
+  createEntryCreditAllocation(
+    id: string,
+    body: CreditAllocationCreateRequest,
+  ): Promise<CreditAllocation> {
+    return this.read(
+      createEntryCreditAllocation({
+        client: this.sdkClient,
+        path: { id },
+        body,
+      }),
+    );
+  }
+
+  /** Replace an entry's installment schedule (sum must equal entry amount_minor_units). */
+  putEntryInstallments(
+    id: string,
+    body: ReplaceEntryInstallmentsData["body"],
+  ): Promise<ReplaceEntryInstallmentsResponse> {
+    return this.read(
+      replaceEntryInstallments({
+        client: this.sdkClient,
+        path: { id },
+        body,
+      }),
+    );
+  }
+
+  /** List per-party open payables, receivables, unapplied credits, and AP aging buckets. */
+  listPartyBalances(): Promise<ListPartyBalancesResponse> {
+    return this.read(listPartyBalances({ client: this.sdkClient }));
   }
 
   /** One newest-first page of an entry's revisions, without details or snapshots (needs finance.history.read). */
