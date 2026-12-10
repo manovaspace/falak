@@ -11,6 +11,10 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@manovaspace/ui";
+import {
+  SelectableImageTile,
+  SelectablePill,
+} from "@manovaspace/ui/experimental";
 import type { KeyboardEvent as ReactKeyboardEvent } from "react";
 import { InlineLoadError } from "../../components/InlineLoadError";
 import {
@@ -203,14 +207,12 @@ export function CatalogItemFields({
           onChange={(event) => setLogoQuery(event.target.value)}
           onKeyDown={onLogoSearchKeyDown}
         />
-        <button
-          type="button"
-          aria-pressed={imageSlug === null}
-          className="h-9 rounded-xl border border-border bg-card px-3 text-sm text-foreground aria-pressed:border-primary aria-pressed:bg-primary/10"
-          onClick={() => setImageSlug(null)}
+        <SelectablePill
+          selected={imageSlug === null}
+          onSelectedChange={() => setImageSlug(null)}
         >
           {t("noLogo")}
-        </button>
+        </SelectablePill>
         {filteredLogos.length === 0 ? (
           <div className="flex flex-col items-center gap-2 py-3 text-center">
             <p className="text-sm text-muted-foreground">{t("noIconsFound")}</p>
@@ -225,20 +227,14 @@ export function CatalogItemFields({
         ) : (
           <div className="grid grid-cols-6 gap-2 pt-1">
             {filteredLogos.map((logo) => (
-              <button
-                type="button"
+              <SelectableImageTile
                 key={logo.slug}
+                src={itemLogoSrc(logo.slug) ?? ""}
+                alt=""
                 aria-label={logo.nameFa}
-                aria-pressed={imageSlug === logo.slug}
-                className="flex aspect-square items-center justify-center rounded-xl border border-border bg-card p-1.5 aria-pressed:border-primary aria-pressed:bg-primary/10"
-                onClick={() => setImageSlug(logo.slug)}
-              >
-                <img
-                  src={itemLogoSrc(logo.slug)}
-                  alt=""
-                  className="size-full object-contain"
-                />
-              </button>
+                selected={imageSlug === logo.slug}
+                onSelectedChange={() => setImageSlug(logo.slug)}
+              />
             ))}
           </div>
         )}

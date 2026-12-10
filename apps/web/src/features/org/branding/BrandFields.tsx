@@ -1,14 +1,8 @@
 "use client";
 
 import { Button, FieldMessage, Input, Label, Spinner } from "@manovaspace/ui";
-import {
-  type ChangeEvent,
-  type ReactNode,
-  useEffect,
-  useReducer,
-  useRef,
-  useState,
-} from "react";
+import { FilePickerTrigger } from "@manovaspace/ui/experimental";
+import { type ReactNode, useEffect, useReducer, useState } from "react";
 import TenantLogo from "../../../components/TenantLogo";
 import { assetBusy, reduceAsset } from "../../../lib/brand-asset-state";
 import {
@@ -46,7 +40,6 @@ export function AssetField({
   remove: () => Promise<unknown>;
 }) {
   const { t } = useI18n();
-  const inputRef = useRef<HTMLInputElement>(null);
   const [localUrl, setLocalUrl] = useState<string | null>(null);
   const [failedUrl, setFailedUrl] = useState<string | null>(null);
   const [phase, dispatch] = useReducer(reduceAsset, { kind: "idle" });
@@ -62,9 +55,8 @@ export function AssetField({
   const previewUrl =
     candidateUrl && candidateUrl !== failedUrl ? candidateUrl : null;
 
-  const choose = async (event: ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    event.target.value = "";
+  const choose = async (files: FileList | null) => {
+    const file = files?.[0];
     if (!file || reduceAsset(phase, { type: "upload" }) === phase) return;
     dispatch({ type: "upload" });
     const invalid = validateBrandingFile(kind, file);
@@ -124,24 +116,15 @@ export function AssetField({
         </div>
       </div>
 
-      <input
-        ref={inputRef}
-        type="file"
-        accept={BRANDING_FILE_ACCEPT}
-        className="hidden"
-        onChange={(event) => void choose(event)}
-      />
       <div className="flex flex-wrap items-center gap-2">
-        <Button
-          type="button"
-          variant="secondary"
-          className="min-h-11"
+        <FilePickerTrigger
+          accept={BRANDING_FILE_ACCEPT}
           disabled={busy}
-          onClick={() => inputRef.current?.click()}
+          onFilesChange={(files) => void choose(files)}
         >
           {phase.kind === "uploading" && <Spinner className="size-4" />}
           {previewUrl ? t("brandReplace") : t("brandUpload")}
-        </Button>
+        </FilePickerTrigger>
         {(savedUrl || localUrl) && (
           <Button
             type="button"

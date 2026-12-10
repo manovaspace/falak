@@ -1,7 +1,6 @@
 "use client";
 
 import {
-  cn,
   Popover,
   PopoverContent,
   PopoverTrigger,
@@ -10,6 +9,7 @@ import {
   SearchInput,
   SelectableOptionCard,
 } from "@manovaspace/ui";
+import { PickerTrigger } from "@manovaspace/ui/experimental";
 import { useCallback, useRef, useState } from "react";
 import { useInventoryLocationsPage } from "../../features/inventory";
 import { useI18n } from "../../lib/i18n";
@@ -154,25 +154,19 @@ export function LocationSearchSelect({
       }}
     >
       <PopoverTrigger asChild>
-        <button
-          type="button"
+        <PickerTrigger
           role="combobox"
           aria-expanded={open}
-          className={cn(
-            "flex w-full cursor-pointer items-center justify-between gap-2 rounded-lg border border-border bg-card px-3 text-sm text-foreground shadow-xs outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
-            className ?? "h-10",
-          )}
-        >
-          <span
-            className={cn("truncate", !valueLabel && "text-muted-foreground")}
-          >
-            {valueLabel || placeholder}
-          </span>
-          <Icon
-            name="chevron"
-            className="size-4 shrink-0 rotate-90 opacity-50"
-          />
-        </button>
+          label={valueLabel || undefined}
+          placeholder={placeholder}
+          trailingIcon={
+            <Icon
+              name="chevron"
+              className="size-4 shrink-0 rotate-90 opacity-50"
+            />
+          }
+          className={className}
+        />
       </PopoverTrigger>
       <PopoverContent
         align="start"
