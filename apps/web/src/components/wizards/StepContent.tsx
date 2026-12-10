@@ -45,10 +45,10 @@ export function SuccessContent({
 }) {
   return (
     <div className="flex flex-col items-center gap-3 py-6 text-center">
-      <div className="success-mark">
-        <Icon name={icon} />
-        <span>
-          <Icon name="check" />
+      <div className="relative mb-7 grid size-28 -rotate-3 place-items-center rounded-4xl bg-brand-soft text-primary">
+        <Icon name={icon} className="size-12" />
+        <span className="absolute -right-1.5 -bottom-1 grid size-10 place-items-center rounded-full border-4 border-background bg-status-success text-status-success-foreground">
+          <Icon name="check" className="size-4.5" />
         </span>
       </div>
       <h3 className="text-lg font-semibold text-foreground">{title}</h3>

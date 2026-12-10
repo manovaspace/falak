@@ -316,9 +316,11 @@ export function AdjustWizard({ store, onSubmit, onClose }: AdjustWizardProps) {
               void submit(event);
             }}
           >
-            <div className="count-panel">
-              <div>
-                <span>{t("expected")}</span>
+            <div className="max-w-lg rounded-xl border border-border bg-card p-5 shadow-sm">
+              <div className="mb-5 flex items-center justify-between">
+                <span className="text-xs text-muted-foreground">
+                  {t("expected")}
+                </span>
                 <strong>
                   {expectedKnown ? formatNumber(expected, locale) : "—"}{" "}
                   {selectedItem.data && t(selectedItem.data.unit)}
@@ -345,10 +347,12 @@ export function AdjustWizard({ store, onSubmit, onClose }: AdjustWizardProps) {
                   />
                 )}
               </FormValidatedField>
-              <div className="difference-row">
-                <span>{t("difference")}</span>
+              <div className="mt-5 flex items-center justify-between border-t border-border pt-4">
+                <span className="text-xs text-muted-foreground">
+                  {t("difference")}
+                </span>
                 {difference === null ? (
-                  <span className="text-muted-foreground">—</span>
+                  <span className="text-xs text-muted-foreground">—</span>
                 ) : difference === 0 ? (
                   <strong className="text-success-ink">
                     0 ({t("balancedCount")})
