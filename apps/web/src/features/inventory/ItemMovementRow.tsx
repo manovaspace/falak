@@ -51,7 +51,6 @@ export function ItemMovementRow({
     <Row
       asChild={Boolean(href)}
       chevron={Boolean(href)}
-      className="cursor-pointer"
       leading={
         <ToneIcon tone={meta.tone}>
           <Icon name={meta.icon} />

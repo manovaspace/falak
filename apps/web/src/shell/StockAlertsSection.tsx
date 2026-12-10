@@ -87,7 +87,6 @@ export default function StockAlertsSection({
           <RowList key={filter} variant="inset">
             <Row
               chevron
-              className="cursor-pointer"
               onPress={() => onOpenInventory(filter)}
               leading={
                 <ToneIcon tone={tone}>
