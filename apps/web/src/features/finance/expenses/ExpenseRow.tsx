@@ -1,6 +1,6 @@
 "use client";
 
-import { Badge, cn, Row } from "@manovaspace/ui";
+import { Badge, Row } from "@manovaspace/ui";
 import { PriceValue } from "../../../components/PriceValue";
 import { formatExpenseDate } from "../../../lib/expense-payments";
 import {
@@ -119,10 +119,7 @@ export function ExpenseRow({
           {!isTransfer && (
             <Badge
               variant="secondary"
-              className={cn(
-                "text-xs font-semibold",
-                EXPENSE_DETAIL_STATUS_CLASSES[status.tone],
-              )}
+              className={EXPENSE_DETAIL_STATUS_CLASSES[status.tone]}
             >
               {t(status.labelKey)}
             </Badge>

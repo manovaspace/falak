@@ -236,12 +236,6 @@ export const KIT_LOOK_OVERRIDE = {
       "pre-ADR-078 look classes on kit components (border-b, border-border, bg-surface-sunken/40, w-28, text-center, …)",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
-  "features/inventory/StatusBadge.tsx": {
-    count: 5,
-    reason:
-      "pre-ADR-078 look classes on kit components (border-status-success/20, bg-status-success/15, text-xs, text-success-ink)",
-    issue: "https://github.com/manovaspace/falak/issues/438",
-  },
   "components/Dialog.tsx": {
     count: 12,
     reason:
@@ -371,22 +365,10 @@ export const KIT_LOOK_OVERRIDE = {
       "pre-ADR-078 look classes on kit components (text-primary, hover:text-primary)",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
-  "features/finance/expenses/ExpenseDetailView.tsx": {
-    count: 4,
-    reason:
-      "pre-ADR-078 look classes on kit components (text-xs, font-semibold, h-7, px-2, …)",
-    issue: "https://github.com/manovaspace/falak/issues/438",
-  },
   "features/finance/expenses/ExpenseRevisionView.tsx": {
     count: 1,
     reason:
       "min-h-11 touch target on restore Button asserted by expense-touch-targets.test.tsx",
-    issue: "https://github.com/manovaspace/falak/issues/438",
-  },
-  "features/finance/expenses/ExpenseRow.tsx": {
-    count: 2,
-    reason:
-      "pre-ADR-078 look classes on kit components (text-xs, font-semibold)",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
   "features/finance/PartyFactsSkeleton.tsx": {
@@ -426,11 +408,6 @@ export const KIT_LOOK_OVERRIDE = {
     reason:
       "header TableRow hover:bg-transparent + border-border (kit TableRow lacks border-border/static variant) and interactive body TableRow cursor-pointer + border-border (kit Table has no interactive row)",
     issue: "https://github.com/manovaspace/design-system/issues/136",
-  },
-  "features/inventory/StockStatusBadge.tsx": {
-    count: 2,
-    reason: "pre-ADR-078 look classes on kit components (text-xs, font-medium)",
-    issue: "https://github.com/manovaspace/falak/issues/438",
   },
   "components/loading/Skeletons.tsx": {
     count: 1,
