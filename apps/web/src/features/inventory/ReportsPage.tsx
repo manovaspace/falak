@@ -21,7 +21,7 @@ import {
   sumCounts,
   totalOf,
 } from "../../lib/period";
-import ActivityChart, { type ChartBucket } from "./ActivityChart";
+import ActivityChart, { type ChartBucket, chartToneBg } from "./ActivityChart";
 import { useMovementSummary } from "./api/reports";
 import { countsByColumn } from "./model/reports";
 
@@ -142,7 +142,7 @@ export default function ReportsPage({ onBack: _onBack }: ReportsPageProps) {
             >
               <div className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground font-medium">
                 <span
-                  className={`size-2 shrink-0 rounded-full chart-dot chart-tone--${meta.tone}`}
+                  className={`size-2.5 shrink-0 rounded-full ${chartToneBg[meta.tone]}`}
                 />
                 <span className="truncate">{t(action)}</span>
               </div>

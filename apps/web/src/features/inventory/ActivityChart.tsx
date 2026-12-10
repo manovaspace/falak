@@ -12,6 +12,16 @@ import {
 
 export type ChartBucket = { label: string; counts: ActionCounts };
 
+type ActionTone = (typeof actionMeta)[keyof typeof actionMeta]["tone"];
+
+export const chartToneBg: Record<ActionTone, string> = {
+  brand: "bg-primary",
+  blue: "bg-tone-blue",
+  coral: "bg-tone-coral",
+  gold: "bg-tone-gold",
+  slate: "bg-tone-slate",
+};
+
 type ActivityChartProps = {
   buckets: ChartBucket[];
   /** Shows every Nth label so dense charts stay readable */
@@ -43,19 +53,26 @@ export default function ActivityChart({
         <EmptyState title={t("noPeriodActivity")} />
       ) : (
         <>
-          <p className="chart-hint">{t("chartHint")}</p>
-          <ul className="chart-legend">
+          <p className="-mt-1.5 mb-4 text-xs text-muted-foreground">
+            {t("chartHint")}
+          </p>
+          <ul className="m-0 mb-5 flex list-none flex-wrap gap-x-4 gap-y-2.5 p-0">
             {chartedActions.map((action) => (
-              <li key={action}>
+              <li
+                key={action}
+                className="flex items-center gap-2 text-sm font-semibold text-muted-foreground"
+              >
                 <span
-                  className={`chart-dot chart-tone--${actionMeta[action].tone}`}
+                  className={`size-2.5 shrink-0 rounded-full ${chartToneBg[actionMeta[action].tone]}`}
                 />
                 <span>{t(action)}</span>
-                <strong>{localizeDigits(String(totals[action]))}</strong>
+                <strong className="font-extrabold text-foreground">
+                  {localizeDigits(String(totals[action]))}
+                </strong>
               </li>
             ))}
           </ul>
-          <div className="chart-plot">
+          <div className="flex h-44 gap-1.5 border-b border-border">
             {buckets.map((bucket, index) => {
               const total = totalOf(bucket.counts);
               const tooltip = chartedActions
@@ -65,15 +82,19 @@ export default function ActivityChart({
                 )
                 .join(" · ");
               return (
-                <div className="chart-column" key={index} title={tooltip}>
+                <div
+                  className="flex h-full min-w-0 flex-1 flex-col justify-end"
+                  key={index}
+                  title={tooltip}
+                >
                   <div
-                    className="chart-stack"
+                    className="flex w-full flex-col overflow-hidden rounded-t-sm rounded-b-xs"
                     style={{ height: `${(total / maxTotal) * 100}%` }}
                   >
                     {chartedActions.map((action) => (
                       <span
                         key={action}
-                        className={`chart-segment chart-tone--${actionMeta[action].tone}`}
+                        className={`min-h-0 grow-0 shrink-0 basis-0 ${chartToneBg[actionMeta[action].tone]}`}
                         style={{ flexGrow: bucket.counts[action] }}
                       />
                     ))}
@@ -82,9 +103,12 @@ export default function ActivityChart({
               );
             })}
           </div>
-          <div className="chart-labels" aria-hidden="true">
+          <div className="mt-2 flex gap-1.5" aria-hidden="true">
             {buckets.map((bucket, index) => (
-              <span key={index}>
+              <span
+                key={index}
+                className="min-w-0 flex-1 whitespace-nowrap text-center text-xs font-semibold text-muted-foreground"
+              >
                 {index % labelStep === 0 ? bucket.label : ""}
               </span>
             ))}
