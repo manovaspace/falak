@@ -1,13 +1,6 @@
 "use client";
 
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-  ProgressiveDialog,
-} from "@manovaspace/ui";
+import { ProgressiveDialog } from "@manovaspace/ui";
 import { useCallback, useRef, useState } from "react";
 import { useDialog } from "../../../components/Dialog";
 import { SuccessContent } from "../../../components/wizards/StepContent";
@@ -45,6 +38,7 @@ import {
 import { ExpenseWizardFieldsStep } from "./ExpenseWizardFieldsStep";
 import { ExpenseWizardImageStep } from "./ExpenseWizardImageStep";
 import { ExpenseWizardPickersSheets } from "./ExpenseWizardPickersSheets";
+import { ExpenseWizardPreviewDialog } from "./ExpenseWizardPreviewDialog";
 import { useExpenseWizardDraft } from "./use-expense-wizard-draft";
 import { useExpenseWizardFields } from "./use-expense-wizard-fields";
 import { useExpenseWizardPickers } from "./use-expense-wizard-pickers";
@@ -381,29 +375,11 @@ export function ExpenseWizard({
         pickers={pickers}
       />
 
-      {/* Full Image Preview Modal Lightbox */}
-      <Dialog
+      <ExpenseWizardPreviewDialog
         open={receipt.showFullPreview}
         onOpenChange={receipt.setShowFullPreview}
-      >
-        <DialogContent className="max-w-3xl w-full">
-          <DialogHeader>
-            <DialogTitle>{t("expenseImage")}</DialogTitle>
-            <DialogDescription className="sr-only">
-              {t("expenseImage")}
-            </DialogDescription>
-          </DialogHeader>
-          {previewUrl && (
-            <div className="overflow-auto p-2 flex items-center justify-center max-h-[75vh]">
-              <img
-                src={previewUrl}
-                alt="Full expense"
-                className="max-h-[70vh] w-auto object-contain rounded-lg"
-              />
-            </div>
-          )}
-        </DialogContent>
-      </Dialog>
+        previewUrl={previewUrl}
+      />
     </>
   );
 }
