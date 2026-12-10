@@ -22,6 +22,9 @@ const reconciliationAdjustmentTitle = "تعدیل تطبیق حساب"
 func (s *PostgresStore) ReconcileMoneyAccount(ctx context.Context, input ReconcileMoneyAccountInput) (Reconciliation, error) {
 	orgID := tenancy.MustOrg(ctx)
 	reconciledAt := time.Now().UTC()
+	if input.ReconciledAt != nil && !input.ReconciledAt.IsZero() {
+		reconciledAt = input.ReconciledAt.UTC()
+	}
 	var reason *string
 	if input.Reason != nil {
 		trimmed := strings.TrimSpace(*input.Reason)
@@ -68,6 +71,9 @@ func (s *PostgresStore) ReconcileMoneyAccount(ctx context.Context, input Reconci
 	differenceMinor := input.CountedBalanceMinor - systemBalanceMinor
 
 	recID := uuid.New()
+	if input.ID != nil && *input.ID != uuid.Nil {
+		recID = *input.ID
+	}
 	var (
 		resultingEntryID uuid.NullUUID
 		discrepancyID    uuid.NullUUID
@@ -93,6 +99,9 @@ func (s *PostgresStore) ReconcileMoneyAccount(ctx context.Context, input Reconci
 		}
 
 		entryID := uuid.New()
+		if input.EntryID != nil && *input.EntryID != uuid.Nil {
+			entryID = *input.EntryID
+		}
 		title := reconciliationAdjustmentTitle
 		if err := sqlcgen.New(tx).InsertReconciliationAdjustmentExpense(ctx, sqlcgen.InsertReconciliationAdjustmentExpenseParams{
 			ID:                  entryID,

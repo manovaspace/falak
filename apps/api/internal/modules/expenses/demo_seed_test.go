@@ -12,6 +12,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	"github.com/google/uuid"
 	"github.com/manovaspace/falak/apps/api/internal/modules/identity"
@@ -288,6 +289,64 @@ func TestFrytoFixtureBuilderIsDeterministic(t *testing.T) {
 	if len(first.RateQuotes) < 20 {
 		t.Fatalf("fixture rate quotes = %d, want at least 20", len(first.RateQuotes))
 	}
+
+	accByKey := make(map[string]FrytoMoneyAccountSpec, len(first.MoneyAccounts))
+	for _, acc := range first.MoneyAccounts {
+		accByKey[acc.Key] = acc
+	}
+	var voidOut, voidIn, voidTransfer, adjIn, adjOut, longTitle, overduePartial, threeAtt, unlabeledXfer, labeledXfer int
+	for _, e := range first.Entries {
+		if e.Void {
+			switch e.Type {
+			case EntryTypeOut:
+				if e.ImmediatePayment == nil {
+					voidOut++
+				}
+			case EntryTypeIn:
+				voidIn++
+			case EntryTypeTransfer:
+				voidTransfer++
+			}
+		}
+		if e.Type == EntryTypeAdjustment {
+			switch e.AdjustmentDirection {
+			case EntryTypeIn:
+				adjIn++
+			case EntryTypeOut:
+				adjOut++
+			}
+		}
+		if e.Type == EntryTypeOut && utf8.RuneCountInString(e.Title) == 90 && e.CategorySlug != "" {
+			longTitle++
+		}
+		if e.Type == EntryTypeOut && e.DueOn != nil && e.DueOn.Before(DemoReferenceDate) && e.ImmediatePayment != nil && e.ImmediatePayment.EnteredAmount != e.EnteredAmount {
+			overduePartial++
+		}
+		if e.Type == EntryTypeOut && len(e.Attachments) == 3 {
+			threeAtt++
+		}
+		if e.Type == EntryTypeTransfer && !e.Void {
+			fromAcc := accByKey[e.MoneyAccountKey]
+			toAcc := accByKey[e.ToMoneyAccountKey]
+			if fromAcc.Label == "" && toAcc.Label == "" && fromAcc.HolderPartyID != nil && toAcc.HolderPartyID != nil && *fromAcc.HolderPartyID == *toAcc.HolderPartyID {
+				unlabeledXfer++
+			} else if fromAcc.Label != "" && toAcc.Label != "" {
+				labeledXfer++
+			}
+		}
+	}
+	if voidOut == 0 || voidIn == 0 || voidTransfer == 0 {
+		t.Fatalf("missing voided entry variants: out=%d in=%d transfer=%d", voidOut, voidIn, voidTransfer)
+	}
+	if adjIn == 0 || adjOut == 0 {
+		t.Fatalf("missing adjustment variants: in=%d out=%d", adjIn, adjOut)
+	}
+	if longTitle == 0 || overduePartial == 0 || threeAtt == 0 {
+		t.Fatalf("missing out variants: longTitle=%d overduePartial=%d threeAtt=%d", longTitle, overduePartial, threeAtt)
+	}
+	if unlabeledXfer == 0 || labeledXfer == 0 {
+		t.Fatalf("missing transfer variants: unlabeled=%d labeled=%d", unlabeledXfer, labeledXfer)
+	}
 }
 
 func TestFrytoFixtureCoverageAndSanity(t *testing.T) {
@@ -350,7 +409,7 @@ func TestFrytoFixtureCoverageAndSanity(t *testing.T) {
 	}
 
 	// 4. Coverage: Entry types (in, out, transfer), draft, owner withdrawal & contribution, both sites.
-	for _, entryType := range []string{EntryTypeIn, EntryTypeOut, EntryTypeTransfer} {
+	for _, entryType := range []string{EntryTypeIn, EntryTypeOut, EntryTypeTransfer, EntryTypeAdjustment} {
 		var count int
 		if err := db.QueryRowContext(ctx, `SELECT count(*) FROM expenses.expenses WHERE org_id=$1 AND record_status='posted' AND type=$2`, testutil.OrgID, entryType).Scan(&count); err != nil {
 			t.Fatal(err)
@@ -358,6 +417,34 @@ func TestFrytoFixtureCoverageAndSanity(t *testing.T) {
 		if count == 0 {
 			t.Fatalf("no posted entry of type %q", entryType)
 		}
+	}
+	for _, entryType := range []string{EntryTypeOut, EntryTypeIn, EntryTypeTransfer} {
+		var count int
+		if err := db.QueryRowContext(ctx, `SELECT count(*) FROM expenses.expenses WHERE org_id=$1 AND record_status='void' AND type=$2`, testutil.OrgID, entryType).Scan(&count); err != nil {
+			t.Fatal(err)
+		}
+		if count == 0 {
+			t.Fatalf("no voided entry of type %q", entryType)
+		}
+	}
+	for _, dir := range []string{EntryTypeIn, EntryTypeOut} {
+		var count int
+		if err := db.QueryRowContext(ctx, `SELECT count(*) FROM expenses.expenses WHERE org_id=$1 AND record_status='posted' AND type='adjustment' AND adjustment_direction=$2`, testutil.OrgID, dir).Scan(&count); err != nil {
+			t.Fatal(err)
+		}
+		if count == 0 {
+			t.Fatalf("no posted adjustment entry with direction %q", dir)
+		}
+	}
+	unlabeledTransfer, err := env.expStore.Entry(ctx, demoSeedID("entry", "fryto|transfer|unlabeled-owner-sara").String())
+	if err != nil {
+		t.Fatalf("lookup unlabeled transfer: %v", err)
+	}
+	if unlabeledTransfer.AccountName == nil || !strings.Contains(*unlabeledTransfer.AccountName, " — ") {
+		t.Fatalf("unlabeled transfer AccountName = %v, want 'holder — bank'", unlabeledTransfer.AccountName)
+	}
+	if unlabeledTransfer.ToMoneyAccountName == nil || !strings.Contains(*unlabeledTransfer.ToMoneyAccountName, " — ") {
+		t.Fatalf("unlabeled transfer ToMoneyAccountName = %v, want 'holder — bank'", unlabeledTransfer.ToMoneyAccountName)
 	}
 	var draftCount int
 	if err := db.QueryRowContext(ctx, `SELECT count(*) FROM expenses.expenses WHERE org_id=$1 AND record_status='draft'`, testutil.OrgID).Scan(&draftCount); err != nil {

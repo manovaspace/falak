@@ -720,6 +720,9 @@ type Reconciliation struct {
 
 // ReconcileMoneyAccountInput records a counted balance on a money account.
 type ReconcileMoneyAccountInput struct {
+	ID                  *uuid.UUID
+	EntryID             *uuid.UUID
+	ReconciledAt        *time.Time
 	MoneyAccountID      uuid.UUID
 	CountedBalanceMinor int64
 	Reason              *string
