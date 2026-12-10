@@ -22,7 +22,7 @@
       "dependencies": {
         "@falak/core": "workspace:*",
         "@falak/web-shared": "workspace:*",
-        "@manovaspace/tokens": "^2.0.0",
+        "@manovaspace/tokens": "^2.2.0",
         "@manovaspace/ui": "^1.21.0",
         "@manovaspace/versioning": "workspace:*",
         "@tanstack/react-query": "^5.105.1",
@@ -77,13 +77,13 @@
     },
     "apps/web": {
       "name": "@falak/web",
-      "version": "0.47.0",
+      "version": "0.50.0",
       "dependencies": {
         "@falak/core": "workspace:*",
         "@falak/people": "workspace:*",
         "@falak/web-shared": "workspace:*",
         "@hookform/resolvers": "^7.0.1",
-        "@manovaspace/tokens": "^2.0.0",
+        "@manovaspace/tokens": "^2.2.0",
         "@manovaspace/ui": "^1.21.0",
         "@manovaspace/versioning": "workspace:*",
         "@tanstack/react-query": "^5.105.1",
@@ -147,7 +147,7 @@
       "name": "@falak/web-shared",
       "version": "0.0.0",
       "dependencies": {
-        "@manovaspace/tokens": "^2.0.0",
+        "@manovaspace/tokens": "^2.2.0",
       },
       "devDependencies": {
         "@manovaspace/tsconfig": "^0.1.2",
@@ -419,7 +419,7 @@
 
     "@lukeed/ms": ["@lukeed/ms@2.0.2", "", {}, "sha512-9I2Zn6+NJLfaGoz9jN3lpwDgAYvfGeNYdbAIjJOqzs4Tpc+VU3Jqq4IofSUBKajiDS8k9fZIg18/z13mpk1bsA=="],
 
-    "@manovaspace/tokens": ["@manovaspace/tokens@2.0.0", "", { "dependencies": { "@fontsource/estedad": "^5.3.0", "@fontsource/ibm-plex-mono": "^5.3.0", "@fontsource/inter": "^5.3.0", "@fontsource/vazirmatn": "^5.3.0", "@material/material-color-utilities": "0.3.0" } }, "sha512-K5ArchIU21hPbp9NpRu2oR9k6w1AWyXYTm7eOMsubpzONntkbrsKSul+mqm3zAz78TGWtC9kI/OtP0uzplYbUw=="],
+    "@manovaspace/tokens": ["@manovaspace/tokens@2.2.0", "", { "dependencies": { "@fontsource/estedad": "^5.3.0", "@fontsource/ibm-plex-mono": "^5.3.0", "@fontsource/inter": "^5.3.0", "@fontsource/vazirmatn": "^5.3.0", "@material/material-color-utilities": "0.3.0" } }, "sha512-cy0q0EeOSi0VfZjyluo9ChmvR3jyE3eJPukpag6wX4zYfCyARy7fwqhbgzjWjEhx0LkdlQV+hcT3LdkrmRcWAw=="],
 
     "@manovaspace/tsconfig": ["@manovaspace/tsconfig@0.1.2", "", {}, "sha512-GaLevKdQDJ9EXiyp/D2bwzrTxOWY8TqjwKjdb68C0p12K3hTvv9erlZ6YcSX7rg0IfHZczYUBpOoq60rWCSeGA=="],
 

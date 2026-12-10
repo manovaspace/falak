@@ -1,3 +1,4 @@
+@layer tokens, theme, base, components, utilities;
 @import "@manovaspace/ui/styles.css";
 @import "./tokens.css";
 @import "tailwindcss";
@@ -41,9 +42,6 @@
   --color-danger: var(--destructive);
   --color-danger-foreground: var(--destructive-foreground);
   --color-danger-hover: var(--destructive-hover);
-  --color-status-success: var(--status-success);
-  --color-success-ink: var(--success-ink);
-  --color-status-warning: var(--status-warning);
   --color-status-danger: var(--status-danger);
   --color-danger-ink: var(--danger-ink);
   --color-tone-blue: var(--blue);
@@ -71,25 +69,10 @@
   --radius-tone-icon: 0.85rem;
 }
 
-/* Product palette. Colour values come from public/brand.tokens.json through
-   @manovaspace/tokens v2 M3 HCT CSS; this block keeps the product's own
-   aliases and the ancillary tones those values do not cover. */
 :root {
-  /* Soft and dark brand shades derive from the M3 primary container pair,
-     never from a tenant accent override. */
-  --brand-dark: var(
-    --md-sys-color-on-primary-container,
-    color-mix(in oklab, var(--primary) 72%, black)
-  );
-  --brand-soft: var(
-    --md-sys-color-primary-container,
-    color-mix(in oklab, var(--primary) 12%, var(--background))
-  );
   --danger: var(--destructive);
 
   /* Ancillary palette and layout tokens */
-  --faint: #9aa1a8;
-  --line-strong: #d6d3cf;
   --gold: #e9aa35;
   --gold-soft: #fbefd3;
   --gold-ink: #8a5a10;
@@ -101,8 +84,6 @@
   --slate-ink: #4a5750;
   /* Readable green for small text; uses M3 on-success-container for >=7:1 on tints. */
   --success-ink: var(--md-sys-color-on-success-container, #005137);
-  /* Readable red for small text on a 10% danger tint; the token red is 4.1:1. */
-  --danger-ink: #b91c1c;
   /* The Google "G" keeps its four official brand colours in every theme. */
   --google-blue: #4285f4;
   --google-red: #ea4335;
@@ -133,21 +114,6 @@
   --content: 72rem;
 }
 
-/* Form-control borders reach 3:1 against the page (WCAG 1.4.11); hairline
-   card and divider borders keep the lighter --border. The doubled selectors
-   outrank the token stylesheet whichever order it loads in. */
-:root:root {
-  --input: hsl(0 0% 56%);
-}
-
-.dark.dark {
-  --input: hsl(0 0% 42%);
-  --brand-dark: var(
-    --md-sys-color-on-primary-container,
-    color-mix(in oklab, var(--primary) 55%, white)
-  );
-}
-
 /* Text-only list rows (members, roles, audit, invites) have no avatar to give
    them height; the kit row sets a 3.5rem minimum and no block padding, so the
    text would touch the dividers. Rows with a leading element size themselves.
@@ -161,12 +127,9 @@
   padding-block: 0.75rem;
 }
 
-/* The token stylesheet derives every dark role; these are product-only. */
+/* The token stylesheet derives every dark role; this is product-only. */
 .dark {
-  --faint: #8a9096;
-  --line-strong: #3a3a3a;
   --success-ink: var(--md-sys-color-on-success-container, #85f8c4);
-  --danger-ink: #fca5a5;
 }
 
 @layer base {

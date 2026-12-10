@@ -185,6 +185,7 @@
   --md-sys-color-on-warning: #ffffff;
   --md-sys-color-warning-container: #ffdcc3;
   --md-sys-color-on-warning-container: #2f1500;
+  /* @deprecated Use M3 state layer opacities (--md-sys-state-*-opacity) instead. */
   --md-sys-color-primary-hover: #0042b2;
   --md-sys-color-secondary-container-hover: #cdcccc;
   --md-sys-color-error-hover: #9c000d;
@@ -242,11 +243,17 @@
   --bg-field: var(--md-sys-color-surface-container-lowest);
   --motion: var(--md-sys-motion-duration, 150ms);
   --ease-motion: var(--md-sys-motion-ease, cubic-bezier(0.16, 1, 0.3, 1));
+  /* @deprecated Use M3 state layer opacities (--md-sys-state-*-opacity) instead. */
   --primary-hover: var(--md-sys-color-primary-hover);
   --secondary-hover: var(--md-sys-color-secondary-container-hover);
   --destructive-hover: var(--md-sys-color-error-hover);
   --accent-hover: var(--md-sys-color-secondary-container-hover);
   --muted-hover: var(--md-sys-color-surface-container-hover);
+  --brand-dark: var(--md-sys-color-on-primary-container);
+  --brand-soft: var(--md-sys-color-primary-container);
+  --line-strong: var(--md-sys-color-outline);
+  --faint: var(--md-sys-color-outline);
+  --danger-ink: var(--md-sys-color-on-error-container);
   --field-radius: var(--rounded-field);
   --field-border-width: var(--border-line-field);
   --field-bg: var(--bg-field);
@@ -260,6 +267,9 @@
   --button-shadow: var(--shadow-control);
   --button-shadow-press: var(--shadow-press);
   --button-press-transform: var(--press);
+  --button-state-hover-opacity: var(--md-sys-state-hover-opacity);
+  --button-state-focus-opacity: var(--md-sys-state-focus-opacity);
+  --button-state-pressed-opacity: var(--md-sys-state-pressed-opacity);
   --button-disabled-content-opacity: var(
     --md-sys-state-disabled-content-opacity
   );
@@ -315,6 +325,7 @@
   --md-sys-color-on-warning: #4d2600;
   --md-sys-color-warning-container: #6e3900;
   --md-sys-color-on-warning-container: #ffdcc3;
+  /* @deprecated Use M3 state layer opacities (--md-sys-state-*-opacity) instead. */
   --md-sys-color-primary-hover: #d3dcff;
   --md-sys-color-secondary-container-hover: #5a5a5a;
   --md-sys-color-error-hover: #ffd3cd;
@@ -372,11 +383,17 @@
   --bg-field: var(--md-sys-color-surface-container-low);
   --motion: var(--md-sys-motion-duration, 150ms);
   --ease-motion: var(--md-sys-motion-ease, cubic-bezier(0.16, 1, 0.3, 1));
+  /* @deprecated Use M3 state layer opacities (--md-sys-state-*-opacity) instead. */
   --primary-hover: var(--md-sys-color-primary-hover);
   --secondary-hover: var(--md-sys-color-secondary-container-hover);
   --destructive-hover: var(--md-sys-color-error-hover);
   --accent-hover: var(--md-sys-color-secondary-container-hover);
   --muted-hover: var(--md-sys-color-surface-container-hover);
+  --brand-dark: var(--md-sys-color-on-primary-container);
+  --brand-soft: var(--md-sys-color-primary-container);
+  --line-strong: var(--md-sys-color-outline);
+  --faint: var(--md-sys-color-outline);
+  --danger-ink: var(--md-sys-color-on-error-container);
 }
 
 [data-contrast="medium"] {
@@ -425,6 +442,7 @@
   --md-sys-color-on-warning: #ffffff;
   --md-sys-color-warning-container: #ffdcc3;
   --md-sys-color-on-warning-container: #2f1500;
+  /* @deprecated Use M3 state layer opacities (--md-sys-state-*-opacity) instead. */
   --md-sys-color-primary-hover: #00205f;
   --md-sys-color-secondary-container-hover: #595a5a;
   --md-sys-color-error-hover: #530003;
@@ -482,6 +500,7 @@
   --md-sys-color-on-warning: #4d2600;
   --md-sys-color-warning-container: #6e3900;
   --md-sys-color-on-warning-container: #ffdcc3;
+  /* @deprecated Use M3 state layer opacities (--md-sys-state-*-opacity) instead. */
   --md-sys-color-primary-hover: #f1f2ff;
   --md-sys-color-secondary-container-hover: #a6a5a5;
   --md-sys-color-error-hover: #fff0ee;
@@ -539,6 +558,7 @@
   --md-sys-color-on-warning: #ffffff;
   --md-sys-color-warning-container: #ffdcc3;
   --md-sys-color-on-warning-container: #2f1500;
+  /* @deprecated Use M3 state layer opacities (--md-sys-state-*-opacity) instead. */
   --md-sys-color-primary-hover: #00174b;
   --md-sys-color-secondary-container-hover: #373737;
   --md-sys-color-error-hover: #410002;
@@ -596,6 +616,7 @@
   --md-sys-color-on-warning: #4d2600;
   --md-sys-color-warning-container: #6e3900;
   --md-sys-color-on-warning-container: #ffdcc3;
+  /* @deprecated Use M3 state layer opacities (--md-sys-state-*-opacity) instead. */
   --md-sys-color-primary-hover: #ffffff;
   --md-sys-color-secondary-container-hover: #dbd8d8;
   --md-sys-color-error-hover: #ffffff;
