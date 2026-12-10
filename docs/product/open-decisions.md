@@ -30,6 +30,7 @@ Owner answers that are already made are in `docs/ui/decisions.md`. Those are not
 | 15 | Owner approvals of M2, M4 and M6 flow designs (#532, #608, #548) | Decided 2026-12-08: approved | No approved screens for those flows |
 | 16 | Write gate for parties, discrepancies and sites | Decided 2026-12-07 (owner) | Those routes skip the suspended and expired write gate |
 | 17 | Handbook as a source of truth for this repo | Decided 2026-12-07 (owner) | Not a code question |
+| 18 | Money domain gaps D1–D8 (#1255) | Decided 2026-12-10 (owner-delegated); see [decisions.md](../ui/decisions.md#2026-12-10--money-domain-gaps-d1d8-manovaspacefalak1255) | Being implemented on `feat/money-gaps-1255` |
 
 ## 1. Balances that reveal a salary (#642)
 
@@ -155,3 +156,15 @@ Owner answers that are already made are in `docs/ui/decisions.md`. Those are not
 
 - **Decided 2026-12-07 (owner).** The handbook repository is out of scope as a source of truth for this repo. This repo's own docs are the source of truth. Handbook pages it cites are context only.
 - **Code now.** Not a code question. `AGENTS.md` still links handbook pages.
+
+## 18. Money domain gaps (D1–D8, #1255)
+
+- **Decided 2026-12-10 (owner-delegated).** Recorded in [decisions.md](../ui/decisions.md#2026-12-10--money-domain-gaps-d1d8-manovaspacefalak1255):
+  - **D1:** Wizard «روش پرداخت» selector (`cash`, `bank_transfer`, `card_on_pos`, `other`) defaulting from selected account kind; cheques stay in `PaymentSheet`.
+  - **D2:** Optional «تاریخ پرداخت» (`WheelDateTimePicker`, `Asia/Tehran`) when `paid > 0`, defaulting to purchase date.
+  - **D3:** Party balances & aging tab in `/finance/reports` + summary in `ProviderDetailSheet` (payables/receivables separate, buckets: `current`, `1–30`, `31–60`, `61–90`, `90+`; respects #642 salary visibility).
+  - **D4:** Credit-note / refund allocation linking an `in` credit/refund entry to open `out` bill(s) of the same counterparty (`expenses.credit_allocations`).
+  - **D5:** Optional installment schedule (`expenses.entry_installments`, sum = entry total, FIFO paid status) on bills/financing entries; no separate loan-interest entity.
+  - **D6:** First-class `reference_no` on entries, unique per `(org_id, counterparty_party_id)` for non-void entries (`409 duplicate_reference_no`).
+  - **D7:** Web pickers migrate to `GET /api/v1/parties/lookup` (`parties.names.read || parties.read`); `/api/v1/providers` mirror kept for one-release compatibility.
+  - **D8:** Wizard notes field standardized as «توضیحات» (distinct from «اقلام فاکتور و تحویل انبار»).

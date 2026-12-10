@@ -461,6 +461,19 @@ Agents add an entry the same day the owner decides something; the open questions
 - **Where applied:** `apps/web/src/features/finance/expenses/ExpenseRow.tsx`, `docs/flows/finance/expenses-list.md`, `apps/api/internal/modules/expenses/entries.go`.
 - **Source:** owner, 2026-12-10; manovaspace/falak#1249.
 
+### 2026-12-10 · Money domain gaps (D1–D8, manovaspace/falak#1255)
+- **Decision (owner-delegated):**
+  - **D1 (Wizard payment method):** Add «روش پرداخت» selector (`cash`, `bank_transfer`, `card_on_pos`, `other`) in `ExpenseWizard` when `paid > 0`, defaulting from the selected money account kind (`cash` → `cash`, `bank` → `bank_transfer`, `card` → `card_on_pos`, else `other`); cheque payments remain in `PaymentSheet` («ثبت پرداخت»).
+  - **D2 (Wizard payment date):** Add optional «تاریخ پرداخت» (`WheelDateTimePicker`, `Asia/Tehran`) in `ExpenseWizard` when `paid > 0`, defaulting to the purchase date.
+  - **D3 (Party balances & aging):** Add a party balances & aging tab in `/finance/reports` plus a summary in `ProviderDetailSheet`. Payables and receivables are shown separately (never netted), with aging buckets (`current`, `1–30`, `31–60`, `61–90`, `90+`) and #642 salary visibility respected.
+  - **D4 (Credit-note / refund allocation):** Allow linking an `in` credit/refund entry to open `out` bill(s) of the same counterparty (`expenses.credit_allocations`).
+  - **D5 (Installment schedule):** Support an optional installment schedule (`expenses.entry_installments`, sum = entry total, FIFO paid status) on bills and financing entries; no separate loan-interest entity.
+  - **D6 (Entry `reference_no`):** Add first-class `reference_no` on entries, unique per `(org_id, counterparty_party_id)` for non-void entries (`409 duplicate_reference_no`).
+  - **D7 (Party lookup migration):** Migrate web pickers to `GET /api/v1/parties/lookup` (`parties.names.read || parties.read`); keep `/api/v1/providers` mirror for one-release compatibility.
+  - **D8 (Wizard notes label):** Standardize the wizard notes field label as «توضیحات» (distinct from «اقلام فاکتور و تحویل انبار»).
+- **Where applied:** `docs/product/open-decisions.md`, `docs/flows/finance/expense-create.md`, `apps/api/internal/modules/expenses/`, `apps/web/src/features/finance/`.
+- **Source:** owner-delegated, 2026-12-10 (manovaspace/falak#1255).
+
 ## Open questions for the owner
 
 Maintained, not append-only. When a question is answered, add a dated entry above and delete the question here.
