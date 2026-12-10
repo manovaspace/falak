@@ -393,7 +393,12 @@ export const brandTokens = {
           "secondary-hover": "#c6cbe2",
           "destructive-hover": "#9c000b",
           "accent-hover": "#c6cbe2",
-          "muted-hover": "#e0dfe6"
+          "muted-hover": "#e0dfe6",
+          "brand-dark": "#003ea8",
+          "brand-soft": "#dbe1ff",
+          "line-strong": "#757680",
+          "faint": "#757680",
+          "danger-ink": "#93000a"
         },
         "shadcnAliasVars": {
           "--background": "var(--md-sys-color-background)",
@@ -448,7 +453,12 @@ export const brandTokens = {
           "--secondary-hover": "var(--md-sys-color-secondary-container-hover)",
           "--destructive-hover": "var(--md-sys-color-error-hover)",
           "--accent-hover": "var(--md-sys-color-secondary-container-hover)",
-          "--muted-hover": "var(--md-sys-color-surface-container-hover)"
+          "--muted-hover": "var(--md-sys-color-surface-container-hover)",
+          "--brand-dark": "var(--md-sys-color-on-primary-container)",
+          "--brand-soft": "var(--md-sys-color-primary-container)",
+          "--line-strong": "var(--md-sys-color-outline)",
+          "--faint": "var(--md-sys-color-outline)",
+          "--danger-ink": "var(--md-sys-color-on-error-container)"
         }
       },
       "medium": {
@@ -619,7 +629,12 @@ export const brandTokens = {
           "secondary-hover": "#53596d",
           "destructive-hover": "#530003",
           "accent-hover": "#53596d",
-          "muted-hover": "#dad9e1"
+          "muted-hover": "#dad9e1",
+          "brand-dark": "#ffffff",
+          "brand-soft": "#2563eb",
+          "line-strong": "#51525b",
+          "faint": "#51525b",
+          "danger-ink": "#ffffff"
         },
         "shadcnAliasVars": {
           "--background": "var(--md-sys-color-background)",
@@ -674,7 +689,12 @@ export const brandTokens = {
           "--secondary-hover": "var(--md-sys-color-secondary-container-hover)",
           "--destructive-hover": "var(--md-sys-color-error-hover)",
           "--accent-hover": "var(--md-sys-color-secondary-container-hover)",
-          "--muted-hover": "var(--md-sys-color-surface-container-hover)"
+          "--muted-hover": "var(--md-sys-color-surface-container-hover)",
+          "--brand-dark": "var(--md-sys-color-on-primary-container)",
+          "--brand-soft": "var(--md-sys-color-primary-container)",
+          "--line-strong": "var(--md-sys-color-outline)",
+          "--faint": "var(--md-sys-color-outline)",
+          "--danger-ink": "var(--md-sys-color-on-error-container)"
         }
       },
       "high": {
@@ -845,7 +865,12 @@ export const brandTokens = {
           "secondary-hover": "#313749",
           "destructive-hover": "#410002",
           "accent-hover": "#313749",
-          "muted-hover": "#d5d4db"
+          "muted-hover": "#d5d4db",
+          "brand-dark": "#ffffff",
+          "brand-soft": "#0040ad",
+          "line-strong": "#2a2c34",
+          "faint": "#2a2c34",
+          "danger-ink": "#ffffff"
         },
         "shadcnAliasVars": {
           "--background": "var(--md-sys-color-background)",
@@ -900,7 +925,12 @@ export const brandTokens = {
           "--secondary-hover": "var(--md-sys-color-secondary-container-hover)",
           "--destructive-hover": "var(--md-sys-color-error-hover)",
           "--accent-hover": "var(--md-sys-color-secondary-container-hover)",
-          "--muted-hover": "var(--md-sys-color-surface-container-hover)"
+          "--muted-hover": "var(--md-sys-color-surface-container-hover)",
+          "--brand-dark": "var(--md-sys-color-on-primary-container)",
+          "--brand-soft": "var(--md-sys-color-primary-container)",
+          "--line-strong": "var(--md-sys-color-outline)",
+          "--faint": "var(--md-sys-color-outline)",
+          "--danger-ink": "var(--md-sys-color-on-error-container)"
         }
       }
     },
@@ -1073,7 +1103,12 @@ export const brandTokens = {
           "secondary-hover": "#54596d",
           "destructive-hover": "#ffd3cd",
           "accent-hover": "#54596d",
-          "muted-hover": "#282930"
+          "muted-hover": "#282930",
+          "brand-dark": "#dbe1ff",
+          "brand-soft": "#003ea8",
+          "line-strong": "#8f909a",
+          "faint": "#8f909a",
+          "danger-ink": "#ffdad6"
         },
         "shadcnAliasVars": {
           "--background": "var(--md-sys-color-background)",
@@ -1128,7 +1163,12 @@ export const brandTokens = {
           "--secondary-hover": "var(--md-sys-color-secondary-container-hover)",
           "--destructive-hover": "var(--md-sys-color-error-hover)",
           "--accent-hover": "var(--md-sys-color-secondary-container-hover)",
-          "--muted-hover": "var(--md-sys-color-surface-container-hover)"
+          "--muted-hover": "var(--md-sys-color-surface-container-hover)",
+          "--brand-dark": "var(--md-sys-color-on-primary-container)",
+          "--brand-soft": "var(--md-sys-color-primary-container)",
+          "--line-strong": "var(--md-sys-color-outline)",
+          "--faint": "var(--md-sys-color-outline)",
+          "--danger-ink": "var(--md-sys-color-on-error-container)"
         }
       },
       "medium": {
@@ -1299,7 +1339,12 @@ export const brandTokens = {
           "secondary-hover": "#a0a5bb",
           "destructive-hover": "#fff0ee",
           "accent-hover": "#a0a5bb",
-          "muted-hover": "#323338"
+          "muted-hover": "#323338",
+          "brand-dark": "#000000",
+          "brand-soft": "#618bff",
+          "line-strong": "#b1b1bb",
+          "faint": "#b1b1bb",
+          "danger-ink": "#000000"
         },
         "shadcnAliasVars": {
           "--background": "var(--md-sys-color-background)",
@@ -1354,7 +1399,12 @@ export const brandTokens = {
           "--secondary-hover": "var(--md-sys-color-secondary-container-hover)",
           "--destructive-hover": "var(--md-sys-color-error-hover)",
           "--accent-hover": "var(--md-sys-color-secondary-container-hover)",
-          "--muted-hover": "var(--md-sys-color-surface-container-hover)"
+          "--muted-hover": "var(--md-sys-color-surface-container-hover)",
+          "--brand-dark": "var(--md-sys-color-on-primary-container)",
+          "--brand-soft": "var(--md-sys-color-primary-container)",
+          "--line-strong": "var(--md-sys-color-outline)",
+          "--faint": "var(--md-sys-color-outline)",
+          "--danger-ink": "var(--md-sys-color-on-error-container)"
         }
       },
       "high": {
@@ -1525,7 +1575,12 @@ export const brandTokens = {
           "secondary-hover": "#d3d8f0",
           "destructive-hover": "#ffffff",
           "accent-hover": "#d3d8f0",
-          "muted-hover": "#3a3b41"
+          "muted-hover": "#3a3b41",
+          "brand-dark": "#000928",
+          "brand-soft": "#aec1ff",
+          "line-strong": "#efeffa",
+          "faint": "#efeffa",
+          "danger-ink": "#220001"
         },
         "shadcnAliasVars": {
           "--background": "var(--md-sys-color-background)",
@@ -1580,7 +1635,12 @@ export const brandTokens = {
           "--secondary-hover": "var(--md-sys-color-secondary-container-hover)",
           "--destructive-hover": "var(--md-sys-color-error-hover)",
           "--accent-hover": "var(--md-sys-color-secondary-container-hover)",
-          "--muted-hover": "var(--md-sys-color-surface-container-hover)"
+          "--muted-hover": "var(--md-sys-color-surface-container-hover)",
+          "--brand-dark": "var(--md-sys-color-on-primary-container)",
+          "--brand-soft": "var(--md-sys-color-primary-container)",
+          "--line-strong": "var(--md-sys-color-outline)",
+          "--faint": "var(--md-sys-color-outline)",
+          "--danger-ink": "var(--md-sys-color-on-error-container)"
         }
       }
     }

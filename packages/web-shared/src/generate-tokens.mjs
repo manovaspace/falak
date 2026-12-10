@@ -28,7 +28,10 @@ export function generateTokens({ appRoot, mode }) {
 
     const header =
       "/* Generated from public/brand.tokens.json — run `bun run tokens`. */\n";
-    writeFileSync(cssPath, header + resolvedBrandTokensToCss(brandTokens));
+    writeFileSync(
+      cssPath,
+      header + resolvedBrandTokensToCss(brandTokens, { layer: "tokens" }),
+    );
     writeFileSync(
       dataPath,
       "// Generated from public/brand.tokens.json — run `bun run tokens`.\n" +

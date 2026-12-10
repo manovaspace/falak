@@ -17,7 +17,7 @@
     "react": "^19.0.0"
   },
   "dependencies": {
-    "@manovaspace/tokens": "^2.0.0"
+    "@manovaspace/tokens": "^2.2.0"
   },
   "devDependencies": {
     "@manovaspace/tsconfig": "^0.1.2",
