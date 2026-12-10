@@ -1,4 +1,5 @@
 import { Button } from "@manovaspace/ui";
+import { FilePickerTrigger } from "@manovaspace/ui/experimental";
 import Icon from "../../../components/Icon";
 import { StepSection } from "../../../components/wizards/StepContent";
 import type {
@@ -35,8 +36,6 @@ export function ExpenseWizardImageStep({
 }) {
   const { t, locale, localizeDigits } = useI18n();
   const {
-    fileInputRef,
-    cameraInputRef,
     errorMessage,
     setShowFullPreview,
     handleFileProcess,
@@ -118,15 +117,16 @@ export function ExpenseWizardImageStep({
                   <Icon name="search" className="size-3.5" />
                   <span>{t("viewFullImage")}</span>
                 </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => fileInputRef.current?.click()}
-                >
-                  <Icon name="plus" className="size-3.5" />
-                  <span>{t("changeImage")}</span>
-                </Button>
+                <FilePickerTrigger
+                  accept="image/jpeg,image/png,application/pdf"
+                  icon={<Icon name="plus" className="size-3.5" />}
+                  label={t("changeImage")}
+                  onFilesChange={(files) => {
+                    if (files?.[0]) {
+                      handleFileProcess(files[0]);
+                    }
+                  }}
+                />
                 <Button
                   type="button"
                   variant="destructive"
@@ -139,30 +139,6 @@ export function ExpenseWizardImageStep({
               </div>
             </div>
           </div>
-
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept="image/jpeg,image/png,application/pdf"
-            className="hidden"
-            onChange={(e) => {
-              if (e.target.files?.[0]) {
-                handleFileProcess(e.target.files[0]);
-              }
-            }}
-          />
-          <input
-            ref={cameraInputRef}
-            type="file"
-            accept="image/jpeg,image/png"
-            capture="environment"
-            className="hidden"
-            onChange={(e) => {
-              if (e.target.files?.[0]) {
-                handleFileProcess(e.target.files[0]);
-              }
-            }}
-          />
         </div>
       ) : (
         /* Empty dropzone state */
@@ -181,29 +157,6 @@ export function ExpenseWizardImageStep({
               : "border-border hover:border-primary/60 hover:bg-muted/30",
           ].join(" ")}
         >
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept="image/jpeg,image/png,application/pdf"
-            className="hidden"
-            onChange={(e) => {
-              if (e.target.files?.[0]) {
-                handleFileProcess(e.target.files[0]);
-              }
-            }}
-          />
-          <input
-            ref={cameraInputRef}
-            type="file"
-            accept="image/jpeg,image/png"
-            capture="environment"
-            className="hidden"
-            onChange={(e) => {
-              if (e.target.files?.[0]) {
-                handleFileProcess(e.target.files[0]);
-              }
-            }}
-          />
           <div className="size-14 rounded-2xl bg-primary/10 text-primary flex items-center justify-center mb-3 shadow-xs">
             <Icon name="receipt" className="size-7" />
           </div>
@@ -214,23 +167,27 @@ export function ExpenseWizardImageStep({
             {t("uploadFormatHint")}
           </p>
           <div className="mt-4 flex flex-wrap items-center justify-center gap-2.5">
-            <Button
-              type="button"
-              onClick={() => cameraInputRef.current?.click()}
-              className="gap-2"
-            >
-              <Icon name="camera" className="size-3.5" />
-              <span>{t("cameraTake")}</span>
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => fileInputRef.current?.click()}
-              className="gap-2"
-            >
-              <Icon name="plus" className="size-3.5" />
-              <span>{t("uploadFile")}</span>
-            </Button>
+            <FilePickerTrigger
+              accept="image/jpeg,image/png"
+              capture="environment"
+              icon={<Icon name="camera" className="size-3.5" />}
+              label={t("cameraTake")}
+              onFilesChange={(files) => {
+                if (files?.[0]) {
+                  handleFileProcess(files[0]);
+                }
+              }}
+            />
+            <FilePickerTrigger
+              accept="image/jpeg,image/png,application/pdf"
+              icon={<Icon name="plus" className="size-3.5" />}
+              label={t("uploadFile")}
+              onFilesChange={(files) => {
+                if (files?.[0]) {
+                  handleFileProcess(files[0]);
+                }
+              }}
+            />
           </div>
         </div>
       )}

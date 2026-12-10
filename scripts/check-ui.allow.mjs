@@ -39,9 +39,9 @@ export const RAW_ELEMENT = {
     issue: "https://github.com/manovaspace/design-system/issues/136",
   },
   "features/inventory/CatalogItemFields.tsx": {
-    count: 3,
+    count: 1,
     reason:
-      "no-logo pressed pill, logo image tile and selectable colour swatch; kit has no selectable pill, image tile or swatch picker",
+      "selectable colour swatch with item logo overlay; kit ColorSwatchPicker renders plain ColorSwatch",
     issue: "https://github.com/manovaspace/design-system/issues/142",
   },
   "features/finance/expenses/ExpenseFile.tsx": {
@@ -50,33 +50,19 @@ export const RAW_ELEMENT = {
     issue: "https://github.com/manovaspace/design-system/issues/142",
   },
   "features/inventory/HomePage.tsx": {
-    count: 2,
-    reason:
-      "quick-operation tiles on the home dashboard; kit has no action tile",
+    count: 1,
+    reason: "adjust operation card with subtitle and chevron",
     issue: "https://github.com/manovaspace/design-system/issues/142",
   },
   "features/finance/expenses/ExpenseWizardImageStep.tsx": {
-    count: 5,
-    reason:
-      "receipt image tile and four hidden camera/file inputs; kit has no image tile or file-picker trigger",
+    count: 1,
+    reason: "receipt image tile that opens the full-size preview",
     issue: "https://github.com/manovaspace/design-system/issues/142",
   },
   "features/finance/expenses/ExpenseWizardFieldsStep.tsx": {
     count: 1,
     reason:
       "receipt image tile in the attached-expense banner; kit has no image tile",
-    issue: "https://github.com/manovaspace/design-system/issues/142",
-  },
-  "components/wizards/WizardComponents.tsx": {
-    count: 1,
-    reason:
-      "button trigger for a server-paged location search; ComboboxAsync has no button trigger",
-    issue: "https://github.com/manovaspace/design-system/issues/144",
-  },
-  "features/org/branding/BrandFields.tsx": {
-    count: 1,
-    reason:
-      "hidden file input behind the logo upload button; kit has no file-picker trigger",
     issue: "https://github.com/manovaspace/design-system/issues/142",
   },
 };
@@ -456,7 +442,7 @@ export const KIT_LOOK_OVERRIDE = {
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
   "features/org/branding/BrandFields.tsx": {
-    count: 8,
+    count: 7,
     reason:
       "pre-ADR-078 look classes on kit components (min-h-11, size-4, font-mono, size-11, …)",
     issue: "https://github.com/manovaspace/falak/issues/438",

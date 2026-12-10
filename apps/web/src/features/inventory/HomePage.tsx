@@ -1,5 +1,6 @@
 "use client";
 
+import { ActionTile } from "@manovaspace/ui/experimental";
 import AttentionStrip from "../../components/AttentionStrip";
 import Icon from "../../components/Icon";
 import ModuleHomeGrid, { ModuleHome } from "../../components/ModuleHomeGrid";
@@ -58,20 +59,13 @@ export default function HomePage({
             {visibleQuickOperations.map((action) => {
               const meta = actionMeta[action];
               return (
-                <button
-                  type="button"
+                <ActionTile
                   key={action}
                   onClick={() => onAction(action)}
                   title={t(operationTitles[action])}
-                  className="flex min-h-11 flex-col items-center justify-center gap-1.5 rounded-xl border border-border bg-card p-3 text-center transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                >
-                  <span className="flex size-9 items-center justify-center rounded-lg bg-primary/10 text-primary">
-                    <Icon name={meta.icon} className="size-5" />
-                  </span>
-                  <span className="text-xs font-medium text-foreground truncate max-w-full">
-                    {t(operationTitles[action])}
-                  </span>
-                </button>
+                  icon={<Icon name={meta.icon} className="size-5" />}
+                  label={t(operationTitles[action])}
+                />
               );
             })}
           </div>
