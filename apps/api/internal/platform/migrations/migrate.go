@@ -131,6 +131,18 @@ func Down(db *sql.DB) error {
 	return nil
 }
 
+// DownTo rolls back migrations down to the target version.
+func DownTo(db *sql.DB, version int64) error {
+	goose.SetBaseFS(files)
+	if err := goose.SetDialect("postgres"); err != nil {
+		return fmt.Errorf("configure migration dialect: %w", err)
+	}
+	if err := goose.DownTo(db, ".", version); err != nil {
+		return fmt.Errorf("roll back database migrations to %d: %w", version, err)
+	}
+	return nil
+}
+
 func EnsureCurrent(db *sql.DB) error {
 	var current int64
 	err := db.QueryRow(`SELECT COALESCE(MAX(version_id), 0) FROM ` + goose.TableName() + ` WHERE is_applied = TRUE`).Scan(&current)

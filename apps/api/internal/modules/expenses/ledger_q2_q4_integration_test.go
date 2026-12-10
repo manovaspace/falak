@@ -246,7 +246,7 @@ func TestLedgerAssetSaleOnCreditPostsReceivableAndSettlement(t *testing.T) {
 	var assetCatID uuid.UUID
 	if err := h.db.QueryRowContext(orgCtx, `INSERT INTO expenses.expense_categories
 		(id, org_id, parent_id, depth, nature, slug, name_fa, name_en, standard_category_code, field_toggles, sort_order)
-		VALUES (gen_random_uuid(), $1, NULL, 1, 'assets', 'equipment-q7', 'تجهیزات', 'Equipment', 'equipment', '{}'::jsonb, 80)
+		VALUES (gen_random_uuid(), $1, NULL, 1, 'assets', 'equipment-q7', 'تجهیزات نسیه', 'Equipment Q7', 'equipment', '{}'::jsonb, 80)
 		RETURNING id`, testutil.OrgID).Scan(&assetCatID); err != nil {
 		t.Fatal(err)
 	}
