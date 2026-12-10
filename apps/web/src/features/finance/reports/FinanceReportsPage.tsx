@@ -8,6 +8,7 @@ import { useI18n } from "../../../lib/i18n";
 import { opsApi } from "../../../shared/api";
 import { useCan } from "../../../shared/capabilities";
 import { useSiteOptions } from "../../org";
+import { usePartyBalances } from "../api/party-balances";
 import {
   triggerBlobDownload,
   useCashReport,
@@ -23,6 +24,7 @@ import {
   type ReportTab,
   reportsStateFromSearch,
 } from "./model/report-query";
+import { PartyBalancesTab } from "./PartyBalancesTab";
 import { ProfitAndLossTab } from "./ProfitAndLossTab";
 import { ReportsToolbar } from "./ReportsToolbar";
 import { TotalsReportTab } from "./TotalsReportTab";
@@ -83,6 +85,7 @@ function FinanceReportsContent() {
     },
     state.tab === "totals",
   );
+  const partyBalancesQuery = usePartyBalances(state.tab === "party-balances");
 
   const exportCsv = async () => {
     setExporting(true);
@@ -126,17 +129,22 @@ function FinanceReportsContent() {
           <TabsTrigger value="pnl">{t("reportsTabPnl")}</TabsTrigger>
           <TabsTrigger value="cash">{t("reportsTabCash")}</TabsTrigger>
           <TabsTrigger value="totals">{t("reportsTabTotals")}</TabsTrigger>
+          <TabsTrigger value="party-balances">
+            {t("reportsTabPartyBalances")}
+          </TabsTrigger>
         </TabsList>
 
         <div className="mt-4 space-y-4">
-          <ReportsToolbar
-            state={state}
-            units={units}
-            sites={sites}
-            exporting={exporting}
-            onUpdate={updateState}
-            onExportCsv={() => void exportCsv()}
-          />
+          {state.tab !== "party-balances" && (
+            <ReportsToolbar
+              state={state}
+              units={units}
+              sites={sites}
+              exporting={exporting}
+              onUpdate={updateState}
+              onExportCsv={() => void exportCsv()}
+            />
+          )}
 
           <TabsContent value="pnl">
             <ProfitAndLossTab
@@ -170,6 +178,15 @@ function FinanceReportsContent() {
               onClearFilters={() =>
                 updateState({ from: "", to: "", siteId: "" })
               }
+            />
+          </TabsContent>
+
+          <TabsContent value="party-balances">
+            <PartyBalancesTab
+              items={partyBalancesQuery.data?.items}
+              isLoading={partyBalancesQuery.isLoading}
+              isError={partyBalancesQuery.isError}
+              onRetry={() => void partyBalancesQuery.refetch()}
             />
           </TabsContent>
         </div>

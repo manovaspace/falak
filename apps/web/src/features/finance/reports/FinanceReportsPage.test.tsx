@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { afterEach, describe, it } from "node:test";
-import { screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
 import {
   cleanup,
   renderWithNavigation,
@@ -175,6 +175,136 @@ describe("FinanceReportsPage", () => {
       );
       assert.equal(screen.queryByText("ریال"), null);
       assert.ok(screen.getByText("دلار"));
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
+  it("renders party balances tab with payable, receivable, unapplied credit, aging buckets, and search filter", async () => {
+    seedTestSession(["reports.read", "finance.entries.read"]);
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = (async (input: RequestInfo | URL) => {
+      const url = new URL(
+        typeof input === "string"
+          ? input
+          : input instanceof URL
+            ? input.href
+            : input.url,
+        "http://falak.test",
+      );
+      if (url.pathname === "/api/v1/reference-units") {
+        return new Response(JSON.stringify({ items: [] }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+      if (url.pathname === "/api/v1/structure/sites") {
+        return new Response(JSON.stringify({ items: [] }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+      if (url.pathname === "/api/v1/expenses/party-balances") {
+        return new Response(
+          JSON.stringify({
+            items: [
+              {
+                counterparty_party_id: "party-1",
+                counterparty_name: "تامین‌کننده بهار",
+                payable_minor_units: "1500000",
+                receivable_minor_units: "200000",
+                unapplied_credit_minor_units: "50000",
+                current_minor_units: "500000",
+                days_1_30_minor_units: "400000",
+                days_31_60_minor_units: "300000",
+                days_61_90_minor_units: "200000",
+                days_90_plus_minor_units: "100000",
+              },
+              {
+                counterparty_party_id: "party-2",
+                counterparty_name: "لبنیات پارس",
+                payable_minor_units: "0",
+                receivable_minor_units: "800000",
+                unapplied_credit_minor_units: "0",
+                current_minor_units: "0",
+                days_1_30_minor_units: "0",
+                days_31_60_minor_units: "0",
+                days_61_90_minor_units: "0",
+                days_90_plus_minor_units: "0",
+              },
+            ],
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      return new Response("{}", { status: 404 });
+    }) as typeof fetch;
+
+    try {
+      renderWithNavigation(<FinanceReportsPage />, {
+        pathname: "/finance/reports",
+        searchParams: "tab=party-balances",
+      });
+      await waitFor(() => {
+        assert.ok(screen.getAllByText("تامین‌کننده بهار").length > 0);
+      });
+      assert.ok(screen.getAllByText("لبنیات پارس").length > 0);
+      // Separate payable (150,000), receivable (20,000), and unapplied credit (5,000) in Toman
+      assert.ok(screen.getAllByText("۱۵۰٬۰۰۰").length > 0);
+      assert.ok(screen.getAllByText("۲۰٬۰۰۰").length > 0);
+      assert.ok(screen.getAllByText("۵٬۰۰۰").length > 0);
+      // Aging buckets (50,000, 40,000, 30,000, 20,000, 10,000)
+      assert.ok(screen.getAllByText("۵۰٬۰۰۰").length > 0);
+      assert.ok(screen.getAllByText("۱۰٬۰۰۰").length > 0);
+
+      const searchInput = screen.getByPlaceholderText(/جستجو در نام طرف‌حساب/);
+      fireEvent.change(searchInput, { target: { value: "پارس" } });
+      await waitFor(() => {
+        assert.equal(screen.queryByText("تامین‌کننده بهار"), null);
+        assert.ok(screen.getAllByText("لبنیات پارس").length > 0);
+      });
+
+      fireEvent.change(searchInput, { target: { value: "ناموجود" } });
+      await waitFor(() => {
+        assert.ok(screen.getByText(/طرف‌حسابی با این نام پیدا نشد/));
+      });
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
+  it("renders error state when party balances request fails", async () => {
+    seedTestSession(["reports.read", "finance.entries.read"]);
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = (async (input: RequestInfo | URL) => {
+      const url = new URL(
+        typeof input === "string"
+          ? input
+          : input instanceof URL
+            ? input.href
+            : input.url,
+        "http://falak.test",
+      );
+      if (url.pathname === "/api/v1/expenses/party-balances") {
+        return new Response(JSON.stringify({ code: "internal_error" }), {
+          status: 500,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+      return new Response(JSON.stringify({ items: [] }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      });
+    }) as typeof fetch;
+
+    try {
+      renderWithNavigation(<FinanceReportsPage />, {
+        pathname: "/finance/reports",
+        searchParams: "tab=party-balances",
+      });
+      await waitFor(() => {
+        assert.ok(screen.getByRole("alert"));
+      });
     } finally {
       globalThis.fetch = originalFetch;
     }
