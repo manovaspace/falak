@@ -135,7 +135,6 @@ export function ActivityRow({
   return (
     <Row
       chevron
-      className="cursor-pointer"
       onPress={onOpen}
       leading={
         <ToneIcon tone={meta.tone}>
@@ -235,7 +234,6 @@ export function ActivityCard({
   return (
     <Row
       chevron
-      className="cursor-pointer"
       onPress={onOpen}
       leading={
         <ToneIcon tone={meta.tone}>

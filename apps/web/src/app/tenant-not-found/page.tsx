@@ -1,4 +1,4 @@
-import { BuildingOffice2Icon } from "@manovaspace/ui";
+import { BuildingOffice2Icon, iconProps } from "@manovaspace/ui";
 import type { Metadata } from "next";
 import { GateScreen } from "../../components/GateScreen";
 
@@ -15,7 +15,12 @@ export default function TenantNotFoundPage() {
   return (
     <main className="flex min-h-dvh flex-col items-center justify-center bg-background px-4 py-10 text-foreground">
       <GateScreen
-        icon={<BuildingOffice2Icon className="size-7" aria-hidden="true" />}
+        icon={
+          <BuildingOffice2Icon
+            {...iconProps({ size: "xl" })}
+            aria-hidden="true"
+          />
+        }
         title="این نشانی به هیچ سازمانی تعلق ندارد"
         description={
           <>

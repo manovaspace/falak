@@ -147,11 +147,6 @@ export const KIT_LOOK_OVERRIDE = {
     reason: "pre-ADR-078 look classes on kit components (text-destructive)",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
-  "features/people/EmployeePage.tsx": {
-    count: 1,
-    reason: "pre-ADR-078 look classes on kit components (size-11)",
-    issue: "https://github.com/manovaspace/falak/issues/438",
-  },
   "features/people/EmployeePaySection.tsx": {
     count: 4,
     reason:
@@ -164,36 +159,11 @@ export const KIT_LOOK_OVERRIDE = {
       "pre-ADR-078 look classes on kit components (cursor-pointer, font-semibold)",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
-  "app/falak-home/page.tsx": {
-    count: 1,
-    reason: "pre-ADR-078 look classes on kit components (size-7)",
-    issue: "https://github.com/manovaspace/falak/issues/438",
-  },
-  "app/tenant-not-found/page.tsx": {
-    count: 1,
-    reason: "pre-ADR-078 look classes on kit components (size-7)",
-    issue: "https://github.com/manovaspace/falak/issues/438",
-  },
-  "app/tenant-unavailable/page.tsx": {
-    count: 1,
-    reason: "pre-ADR-078 look classes on kit components (size-7)",
-    issue: "https://github.com/manovaspace/falak/issues/438",
-  },
   "features/inventory/ActivityPage.tsx": {
     count: 2,
     reason:
       "header TableRow bg-surface-sunken/40 (no kit header-row variant) and interactive body TableRow cursor-pointer (kit Table has no interactive row)",
     issue: "https://github.com/manovaspace/design-system/issues/136",
-  },
-  "features/inventory/activity/ActivityRow.tsx": {
-    count: 2,
-    reason: "pre-ADR-078 look classes on kit components (cursor-pointer)",
-    issue: "https://github.com/manovaspace/falak/issues/438",
-  },
-  "shell/StockAlertsSection.tsx": {
-    count: 1,
-    reason: "pre-ADR-078 look classes on kit components (cursor-pointer)",
-    issue: "https://github.com/manovaspace/falak/issues/438",
   },
   "shell/AppDrawer.tsx": {
     count: 3,
@@ -223,11 +193,6 @@ export const KIT_LOOK_OVERRIDE = {
     count: 5,
     reason:
       "pre-ADR-078 look classes on kit components (text-center, text-muted-foreground on TableCell)",
-    issue: "https://github.com/manovaspace/falak/issues/438",
-  },
-  "features/inventory/CatalogMobileList.tsx": {
-    count: 1,
-    reason: "pre-ADR-078 look classes on kit components (cursor-pointer)",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
   "features/inventory/CatalogTableHeader.tsx": {
@@ -392,11 +357,6 @@ export const KIT_LOOK_OVERRIDE = {
     reason:
       "header TableRow hover:bg-transparent + border-border (kit TableRow lacks border-border/static variant), interactive body TableRow cursor-pointer + border-border (kit Table has no interactive row) and h-13 (no row-density prop; asserted by InventoryPage.test.ts)",
     issue: "https://github.com/manovaspace/design-system/issues/136",
-  },
-  "features/inventory/ItemMovementRow.tsx": {
-    count: 1,
-    reason: "pre-ADR-078 look classes on kit components (cursor-pointer)",
-    issue: "https://github.com/manovaspace/falak/issues/438",
   },
   "features/inventory/LocationList.tsx": {
     count: 4,

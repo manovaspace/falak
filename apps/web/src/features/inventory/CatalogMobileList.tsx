@@ -32,7 +32,6 @@ export function CatalogMobileList({
       key={id}
       asChild
       chevron
-      className="cursor-pointer"
       leading={leading}
       trailing={<StatusBadge active={active} />}
     >

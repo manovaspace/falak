@@ -115,8 +115,8 @@ export function EmployeePage({ id }: { id: string }) {
             <Button
               asChild
               variant="ghost"
-              size="icon"
-              className="size-11 shrink-0"
+              size="icon-touch"
+              className="shrink-0"
             >
               <Link
                 href="/people/staff"
