@@ -45,6 +45,10 @@ func (p testPartyPort) PartyNames(ctx context.Context, ids []uuid.UUID) (map[uui
 	return p.store.PartyNames(ctx, ids)
 }
 
+func (p testPartyPort) SearchPartyIDs(ctx context.Context, query string) ([]uuid.UUID, error) {
+	return p.store.SearchPartyIDs(ctx, query)
+}
+
 func (p testPartyPort) PartyRoles(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID][]PartyRole, error) {
 	raw, err := p.store.PartyRoles(ctx, ids)
 	if err != nil {

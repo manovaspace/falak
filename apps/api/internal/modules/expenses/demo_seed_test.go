@@ -101,6 +101,10 @@ func (a testSeedPartyAdapter) PartyNames(ctx context.Context, ids []uuid.UUID) (
 	return a.store.PartyNames(ctx, ids)
 }
 
+func (a testSeedPartyAdapter) SearchPartyIDs(ctx context.Context, query string) ([]uuid.UUID, error) {
+	return a.store.SearchPartyIDs(ctx, query)
+}
+
 func (a testSeedPartyAdapter) PartyRoles(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID][]PartyRole, error) {
 	raw, err := a.store.PartyRoles(ctx, ids)
 	if err != nil {

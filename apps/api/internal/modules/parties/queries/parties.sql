@@ -227,3 +227,10 @@ WHERE p.org_id = sqlc.arg(org_id)::uuid
        OR search_norm(p.display_name) LIKE '%' || search_norm(sqlc.narg(search)::text) || '%')
 ORDER BY p.display_name ASC, p.id ASC
 LIMIT sqlc.arg(row_limit)::int;
+
+-- name: SearchPartyIDs :many
+SELECT id
+FROM parties.parties
+WHERE org_id = sqlc.arg(org_id)::uuid
+  AND search_norm(display_name) LIKE '%' || search_norm(sqlc.arg(search)::text) || '%'
+ORDER BY id ASC;
