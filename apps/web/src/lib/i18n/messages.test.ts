@@ -11,6 +11,7 @@ import { chequeCalendar } from "./copy/cheque-calendar";
 import { chequeTransitions } from "./copy/cheque-transitions";
 import { cheques } from "./copy/cheques";
 import { employeeParty } from "./copy/employee-party";
+import { financeImports } from "./copy/finance-imports";
 import { financeReports } from "./copy/finance-reports";
 import { guarantees } from "./copy/guarantees";
 import { offboarding } from "./copy/offboarding";
@@ -96,6 +97,8 @@ const ADDED_AFTER_SPLIT = [
   ...Object.keys(cheques.fa),
   // The finance reports copy was added after the split.
   ...Object.keys(financeReports.fa),
+  // The finance imports copy was added after the split.
+  ...Object.keys(financeImports.fa),
   "discrepancyNavTitle",
   "discrepancyTitle",
   "discrepancyDetailTitle",
