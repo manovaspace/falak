@@ -112,8 +112,8 @@ export function LocationList({
                     data-row-id={location.id}
                     onPress={() => onOpenLocation(location.id)}
                     leading={
-                      <div className="location-row__icon size-12 rounded-xl shrink-0 flex items-center justify-center bg-primary/10 text-primary">
-                        <Icon name="location" />
+                      <div className="size-12 rounded-xl shrink-0 flex items-center justify-center bg-brand-soft text-primary">
+                        <Icon name="location" className="size-4.5" />
                       </div>
                     }
                     trailing={
@@ -150,8 +150,8 @@ export function LocationList({
                       type="button"
                       className="flex items-center gap-3 min-w-0 w-full text-start rounded-md focus-visible:outline-2 focus-visible:outline-primary focus-visible:outline-offset-2"
                     >
-                      <span className="location-row__icon size-10 rounded-lg shrink-0 flex items-center justify-center bg-primary/10 text-primary">
-                        <Icon name="location" />
+                      <span className="size-10 rounded-lg shrink-0 flex items-center justify-center bg-brand-soft text-primary">
+                        <Icon name="location" className="size-4.5" />
                       </span>
                       <span className="font-semibold text-sm text-foreground truncate">
                         {localized(location, locale)}

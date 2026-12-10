@@ -236,7 +236,7 @@ export default function ActivityPage({
             state={tableState}
             header={tableHeader}
             mobile={
-              <div className="activity-list">
+              <div className="overflow-hidden">
                 <RowList variant="flush">
                   {items.map((tx) => (
                     <ActivityCard

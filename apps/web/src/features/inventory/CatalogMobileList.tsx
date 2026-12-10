@@ -73,7 +73,7 @@ export function CatalogMobileList({
         : (rows as NamedEntity[]).map((entry) =>
             mobileRow(
               entry.id,
-              <span className="list-dot" />,
+              <span className="block size-3 shrink-0 rounded-full bg-primary" />,
               localizedName(entry, locale),
               entry.type ? t(entry.type) : null,
               entry.active !== false,

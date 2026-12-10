@@ -145,7 +145,6 @@ describe("ActivityPage responsive ledger", () => {
       'ul[data-slot="row-list"]',
     );
     assert.ok(mobileList);
-    assert.ok(mobileList.closest(".activity-list"));
     assert.ok(mobileList.closest(".lg\\:hidden"));
     const mobileRows = within(mobileList).getAllByRole("listitem");
     assert.equal(mobileRows.length, 2);
@@ -235,7 +234,7 @@ describe("ActivityPage responsive ledger", () => {
 
     await screen.findByRole("link", { name: /شیر تازه.*۲/ });
     const rows = within(
-      container.querySelector('.activity-list ul[data-slot="row-list"]')!,
+      container.querySelector('.lg\\:hidden ul[data-slot="row-list"]')!,
     ).getAllByRole("listitem");
     assert.equal(rows.length, 2);
     assert.deepEqual(requestedPages, [1, 2]);

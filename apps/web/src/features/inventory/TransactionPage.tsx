@@ -112,18 +112,24 @@ export function TransactionPage({
         subtitle={formatDateTime(transaction.createdAt, locale)}
         leading={<BackButton label={t("back")} onClick={onBack} />}
       />
-      <section className="detail-summary">
+      <section className="mb-5 flex flex-wrap items-center gap-4 rounded-lg border border-border bg-card px-5 py-4 shadow-sm">
         <ToneIcon tone={meta.tone}>
           <Icon name={meta.icon} />
         </ToneIcon>
-        <dl className="detail-summary__facts">
-          <div>
-            <dt>{t("performedBy")}</dt>
-            <dd>{operatorName ?? "—"}</dd>
+        <dl className="m-0 flex flex-1 flex-wrap gap-6">
+          <div className="grid">
+            <dt className="text-xs text-muted-foreground">
+              {t("performedBy")}
+            </dt>
+            <dd className="mt-0.5 text-sm font-semibold">
+              {operatorName ?? "—"}
+            </dd>
           </div>
-          <div>
-            <dt>{t("itemCount")}</dt>
-            <dd>{formatNumber(transaction.lines.length, locale)}</dd>
+          <div className="grid">
+            <dt className="text-xs text-muted-foreground">{t("itemCount")}</dt>
+            <dd className="mt-0.5 text-sm font-semibold">
+              {formatNumber(transaction.lines.length, locale)}
+            </dd>
           </div>
         </dl>
         {transaction.flagged && (
@@ -138,7 +144,7 @@ export function TransactionPage({
           {t("partialTransactionNotice")}
         </p>
       )}
-      <RowList variant="inset" className="transaction-lines">
+      <RowList variant="inset">
         {transaction.lines.map((line, index) => {
           const item = names.item(line.itemId);
           const reason = store.reasons.find(
@@ -149,9 +155,13 @@ export function TransactionPage({
               key={index}
               leading={item && <ItemAvatar item={item} />}
               trailing={
-                <span className="transaction-line__quantity">
-                  <strong>{formatNumber(line.quantity, locale)}</strong>
-                  <small>{item && t(item.unit)}</small>
+                <span className="grid text-end">
+                  <strong className="text-base">
+                    {formatNumber(line.quantity, locale)}
+                  </strong>
+                  <small className="mt-0.5 text-xs text-muted-foreground">
+                    {item && t(item.unit)}
+                  </small>
                 </span>
               }
             >

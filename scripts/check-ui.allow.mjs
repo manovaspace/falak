@@ -400,11 +400,6 @@ export const KIT_LOOK_OVERRIDE = {
       "pre-ADR-078 look classes on kit components (border-status-warning, bg-status-warning/10, text-foreground)",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
-  "features/inventory/TransactionPage.tsx": {
-    count: 1,
-    reason: "pre-ADR-078 look classes on kit components (transaction-lines)",
-    issue: "https://github.com/manovaspace/falak/issues/438",
-  },
   "shell/access-blocked.tsx": {
     count: 7,
     reason:
@@ -527,11 +522,6 @@ export const KIT_LOOK_OVERRIDE = {
   "features/finance/ProvidersPage.tsx": {
     count: 3,
     reason: "pre-ADR-078 look classes on kit components (min-h-11, text-xs)",
-    issue: "https://github.com/manovaspace/falak/issues/438",
-  },
-  "features/inventory/ItemDetailPage.tsx": {
-    count: 1,
-    reason: "pre-ADR-078 look classes on kit components (activity-list)",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
   "features/inventory/ItemList.tsx": {
