@@ -84,7 +84,7 @@ export function LocationSelector({
           onRetry={locations.retry}
         />
       ) : (
-        <div className="location-grid">
+        <div className="mt-5 grid grid-cols-2 gap-3 max-[35rem]:grid-cols-1">
           {locations.items.map((location) => (
             <SelectableOptionCard
               key={location.id}
@@ -247,11 +247,11 @@ export function ItemSelectCard({
       trailing={
         <div className="flex items-center gap-3">
           {showStock && item.stock !== undefined && (
-            <span className="balance-value text-end">
+            <span className="grid min-w-16 text-end">
               <strong className="block text-sm">
                 {formatNumber(item.stock, locale)}
               </strong>
-              <small className="block text-xs text-muted-foreground">
+              <small className="mt-0.5 block text-xs text-muted-foreground">
                 {t(item.unit)}
               </small>
             </span>

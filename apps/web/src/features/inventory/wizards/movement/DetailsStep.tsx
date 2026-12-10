@@ -3,6 +3,7 @@
 import {
   Button,
   Combobox,
+  cn,
   DecimalInput,
   EmptyState,
   Label,
@@ -125,16 +126,18 @@ export function DetailsStep({
           <EmptyState title={t("loading")} />
         ))}
       {item && currentItemId && (
-        <div className="draft-list">
-          <div className="draft-group">
-            <article className="draft-card">
-              <div className="draft-card__header">
-                <strong className="draft-card__title">
+        <div className="grid gap-3">
+          <div className="grid gap-2">
+            <article className="rounded-md border border-border bg-card p-4 shadow-sm">
+              <div className="flex items-center gap-3">
+                <strong className="min-w-0 flex-1">
                   {localized(item, locale)}
                 </strong>
                 {source && currentStock !== undefined && (
-                  <span className="draft-card__balance">
-                    <small>{t("stockBalance")}</small>
+                  <span className="grid flex-1 gap-0.5 text-center">
+                    <small className="text-xs text-muted-foreground">
+                      {t("stockBalance")}
+                    </small>
                     <strong>
                       {formatNumber(currentStock, locale)} {t(item.unit)}
                     </strong>
@@ -143,25 +146,41 @@ export function DetailsStep({
                 <ItemAvatar item={item} />
               </div>
             </article>
-            <section className="p-4 border border-border rounded-md bg-card shadow-sm [&>.allocation-row:first-child]:mt-0 [&>.allocation-row:first-child]:pt-0 [&>.allocation-row:first-child]:border-t-0">
+            <section className="rounded-md border border-border bg-card p-4 shadow-sm">
               <div
-                className="allocation-row allocation-head"
+                className="grid grid-cols-12 items-end gap-2.5 max-[35rem]:grid-cols-2 max-[30rem]:hidden"
                 aria-hidden="true"
               >
-                <span>{t("quantity")}</span>
-                {rules.needsDestination && <span>{t("destination")}</span>}
-                {rules.needsReason && <span>{t("reason")}</span>}
-                <span />
+                <span className="col-span-4 text-xs font-semibold text-muted-foreground max-[35rem]:col-span-1">
+                  {t("quantity")}
+                </span>
+                {rules.needsDestination && (
+                  <span className="col-span-8 text-xs font-semibold text-muted-foreground max-[35rem]:col-span-1">
+                    {t("destination")}
+                  </span>
+                )}
+                {rules.needsReason && (
+                  <span className="col-span-8 text-xs font-semibold text-muted-foreground max-[35rem]:col-span-1">
+                    {t("reason")}
+                  </span>
+                )}
               </div>
               {(drafts[item.id] ?? []).map((line, index) => {
                 const selectedReason = store.reasons.find(
                   (reason) => reason.id === line.reason,
                 );
                 const itemId = item.id;
+                const hasRemove = (drafts[itemId]?.length ?? 0) > 1;
                 return (
-                  <div className="allocation-row" key={index}>
-                    <div className="flex flex-col gap-1 w-full min-w-0">
-                      <div className="allocation-label">
+                  <div
+                    className={cn(
+                      "grid grid-cols-12 items-end gap-2.5 max-[35rem]:grid-cols-2 max-[30rem]:grid-cols-1 max-[30rem]:gap-3",
+                      index > 0 && "mt-3 border-t border-border pt-3",
+                    )}
+                    key={index}
+                  >
+                    <div className="col-span-4 flex w-full min-w-28 flex-col gap-1 max-[35rem]:col-span-1 max-[35rem]:min-w-0">
+                      <div className="sr-only max-[30rem]:not-sr-only">
                         <Label>{t("quantity")}</Label>
                       </div>
                       <DecimalInput
@@ -175,30 +194,41 @@ export function DetailsStep({
                       />
                     </div>
                     {rules.needsDestination && (
-                      <div className="flex flex-col gap-1 w-full min-w-0">
-                        <div className="allocation-label">
-                          <Label>{t("destination")}</Label>
+                      <div className="col-span-8 flex items-end gap-2.5 max-[35rem]:col-span-1">
+                        <div className="flex min-w-0 flex-1 flex-col gap-1">
+                          <div className="sr-only max-[30rem]:not-sr-only">
+                            <Label>{t("destination")}</Label>
+                          </div>
+                          <LocationSearchSelect
+                            value={line.destination}
+                            valueLabel={labelOf(line.destination)}
+                            placeholder={t("destination")}
+                            exclude={[
+                              source,
+                              ...[...takenDestinations(flow, itemId)].filter(
+                                (id) => id !== line.destination,
+                              ),
+                            ]}
+                            onChange={(destination) =>
+                              updateLine(itemId, index, { destination })
+                            }
+                            className="w-full h-10 text-sm rounded-lg border-border bg-card text-foreground"
+                          />
                         </div>
-                        <LocationSearchSelect
-                          value={line.destination}
-                          valueLabel={labelOf(line.destination)}
-                          placeholder={t("destination")}
-                          exclude={[
-                            source,
-                            ...[...takenDestinations(flow, itemId)].filter(
-                              (id) => id !== line.destination,
-                            ),
-                          ]}
-                          onChange={(destination) =>
-                            updateLine(itemId, index, { destination })
-                          }
-                          className="w-full h-10 text-sm rounded-lg border-border bg-card text-foreground"
-                        />
+                        {hasRemove && (
+                          <IconButton
+                            icon="close"
+                            label={t("remove")}
+                            onClick={() =>
+                              dispatch({ type: "removeRow", itemId, index })
+                            }
+                          />
+                        )}
                       </div>
                     )}
                     {rules.needsReason && (
-                      <div className="flex flex-col gap-1 w-full min-w-0">
-                        <div className="allocation-label">
+                      <div className="col-span-8 flex w-full min-w-0 flex-col gap-1 max-[35rem]:col-span-1">
+                        <div className="sr-only max-[30rem]:not-sr-only">
                           <Label>{t("reason")}</Label>
                         </div>
                         <Combobox
@@ -232,7 +262,7 @@ export function DetailsStep({
                         />
                       </div>
                     )}
-                    {(drafts[itemId]?.length ?? 0) > 1 && (
+                    {!rules.needsDestination && hasRemove && (
                       <IconButton
                         icon="close"
                         label={t("remove")}
