@@ -43,6 +43,17 @@ export const expenseKeys = {
   /** One revision with its snapshot. */
   revision: (id: ExpenseId, revision: number) =>
     [...queryRoots.expenses, "revision", id, revision] as const,
+  /** All receipt links queries for one expense. */
+  receiptLinksOf: (entryId: string) =>
+    [...queryRoots.expenses, "receipt-links", entryId] as const,
+  /** Active receipt links of one bill line. */
+  receiptLinks: (entryId: string, lineId: string) =>
+    [...queryRoots.expenses, "receipt-links", entryId, lineId] as const,
+  /** Root key for all unbilled receipts queries. */
+  unbilledReceiptsRoot: [...queryRoots.expenses, "unbilled-receipts"] as const,
+  /** Unbilled inventory receipts list. */
+  unbilledReceipts: (query?: { site_id?: string; limit?: number }) =>
+    [...queryRoots.expenses, "unbilled-receipts", query ?? {}] as const,
 };
 
 export const expenseCategoryKeys = {

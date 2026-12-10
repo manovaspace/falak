@@ -28,6 +28,7 @@ import { org } from "./copy/org";
 import { orgMembers } from "./copy/org-members";
 import { payslips } from "./copy/payslips";
 import { people } from "./copy/people";
+import { purchasesLinking } from "./copy/purchases-linking";
 import { sales } from "./copy/sales";
 import { shell } from "./copy/shell";
 import { tipsPayout } from "./copy/tips-payout";
@@ -59,6 +60,7 @@ export const copyAreas = {
   accessRequests,
   people,
   employeeParty,
+  purchasesLinking,
   sales,
   cheques,
   chequeTransitions,
@@ -97,6 +99,7 @@ export const messages = {
     ...accessRequests.fa,
     ...people.fa,
     ...employeeParty.fa,
+    ...purchasesLinking.fa,
     ...sales.fa,
     ...cheques.fa,
     ...chequeTransitions.fa,
@@ -133,6 +136,7 @@ export const messages = {
     ...accessRequests.en,
     ...people.en,
     ...employeeParty.en,
+    ...purchasesLinking.en,
     ...sales.en,
     ...cheques.en,
     ...chequeTransitions.en,

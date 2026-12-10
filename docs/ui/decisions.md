@@ -438,6 +438,11 @@ Agents add an entry the same day the owner decides something; the open questions
 - **Where applied:** `apps/web/src/features/inventory/catalog-detail/ItemUnitConversions.tsx` (`ItemDetailCards`), `docs/flows/discrepancies/supplier-unit-conversion.md`, `docs/flows/finance/imports-bank-statement.md`.
 - **Source:** owner, 2026-12-10.
 
+### 2026-12-10 · M7 purchases linking flow spec approved
+- **Decision:** The owner approved `docs/flows/finance/purchases-linking.md` (#459) for UI implementation.
+- **Where applied:** `docs/flows/finance/purchases-linking.md`, `apps/web/src/features/finance/expenses/`, `packages/core/src/api/client.ts`.
+- **Source:** owner, 2026-12-10.
+
 ## Open questions for the owner
 
 Maintained, not append-only. When a question is answered, add a dated entry above and delete the question here.

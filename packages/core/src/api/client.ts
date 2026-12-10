@@ -89,6 +89,7 @@ import type {
   Entry,
   EntryCreate,
   EntryCreateMultipartInput,
+  EntryLineInput,
   EntryPage,
   EntryUpdate,
   EntryVoidRequest,
@@ -172,6 +173,7 @@ import type {
   ListPartiesData,
   ListProvidersData,
   ListReasonsData,
+  ListUnbilledReceiptsData,
   Location,
   LocationInput,
   LookupPartiesData,
@@ -220,6 +222,10 @@ import type {
   ProviderDetail,
   ProviderPatch,
   PutPaymentMethodAccountsInput,
+  ReceiptLinkList,
+  ReceiptLinkRequest,
+  ReceiveAllocationsCorrectionWritable,
+  ReceiveAllocationWritable,
   ReconcileMoneyAccountInput,
   Reconciliation,
   ReconciliationPage,
@@ -250,6 +256,7 @@ import type {
   TipPayoutInput,
   TotalsReport,
   TransferCreate,
+  UnbilledReceiptList,
   UpdateDayCloseInput,
   UpdatePartyInput,
   Valuation,
@@ -271,6 +278,7 @@ import {
   closeDayClose,
   closeFiscalPeriod,
   completeGoogleLink,
+  correctReceiveAllocations,
   createAccount,
   createCategory,
   createCheque,
@@ -356,6 +364,7 @@ import {
   getTotalsReport,
   handoverMemberOffboarding,
   linkPartyMember,
+  linkReceipts,
   listAccounts,
   listCategories,
   listChequeBooks,
@@ -399,11 +408,13 @@ import {
   listPeopleWorkLogs,
   listProviders,
   listReasons,
+  listReceiptLinks,
   listReferenceUnits,
   listSalesChannels,
   listSalesPaymentMethods,
   listSitePaymentMethodAccounts,
   listStructureSites,
+  listUnbilledReceipts,
   lookupParties,
   markAllMyNotificationsRead,
   markMyNotificationRead,
@@ -448,6 +459,7 @@ import {
   transitionCheque,
   transitionGuarantee,
   unlinkGoogle,
+  unlinkReceipt,
   updateAccount,
   updateBranding,
   updateCategory,
@@ -481,6 +493,14 @@ import {
   createClient as createFetchClient,
   formDataBodySerializer,
 } from "./generated/client";
+
+export type EntryCreateLineInput = EntryLineInput & {
+  receive_allocations?: ReceiveAllocationWritable[];
+};
+
+export type EntryCreateWithLines = Omit<EntryCreate, "lines"> & {
+  lines?: EntryCreateLineInput[];
+};
 
 export type AuthenticatedRequest = (
   path: string,
@@ -894,7 +914,9 @@ export class OpsApiClient {
   }
 
   /** Create an `in` or `out` money entry (JSON, or multipart when uploading a file). */
-  createEntry(body: EntryCreate | EntryCreateMultipartInput): Promise<Entry> {
+  createEntry(
+    body: EntryCreate | EntryCreateWithLines | EntryCreateMultipartInput,
+  ): Promise<Entry> {
     if ("file" in body && body.file) {
       return this.read(
         this.sdkClient.post({
@@ -908,6 +930,57 @@ export class OpsApiClient {
     }
     return this.read(
       createEntry({ client: this.sdkClient, body: body as EntryCreate }),
+    );
+  }
+
+  /** Replace failed receive allocations on one bill line (`PUT /entries/:id/lines/:lineId/receive-allocations`). */
+  correctReceiveAllocations(
+    id: string,
+    lineId: string,
+    body: ReceiveAllocationsCorrectionWritable,
+  ): Promise<Entry> {
+    return this.read(
+      correctReceiveAllocations({
+        client: this.sdkClient,
+        path: { id, lineId },
+        body,
+      }),
+    );
+  }
+
+  /** List unbilled inventory receipts not yet linked to a bill (`GET /unbilled-receipts`). */
+  listUnbilledReceipts(
+    query?: ListUnbilledReceiptsData["query"],
+  ): Promise<UnbilledReceiptList> {
+    return this.read(listUnbilledReceipts({ client: this.sdkClient, query }));
+  }
+
+  /** List active receipt links on one bill line (`GET /entries/:id/lines/:lineId/receipt-links`). */
+  listReceiptLinks(id: string, lineId: string): Promise<ReceiptLinkList> {
+    return this.read(
+      listReceiptLinks({ client: this.sdkClient, path: { id, lineId } }),
+    );
+  }
+
+  /** Link unbilled receipts to one bill line (`POST /entries/:id/lines/:lineId/receipt-links`). */
+  linkReceipts(
+    id: string,
+    lineId: string,
+    body: ReceiptLinkRequest,
+  ): Promise<ReceiptLinkList> {
+    return this.read(
+      linkReceipts({ client: this.sdkClient, path: { id, lineId }, body }),
+    );
+  }
+
+  /** Unlink one receipt from a bill line (`DELETE /entries/:id/lines/:lineId/receipt-links/:batchId`). */
+  unlinkReceipt(
+    id: string,
+    lineId: string,
+    batchId: string,
+  ): Promise<ReceiptLinkList> {
+    return this.read(
+      unlinkReceipt({ client: this.sdkClient, path: { id, lineId, batchId } }),
     );
   }
 

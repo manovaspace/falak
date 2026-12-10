@@ -237,7 +237,21 @@ export type ApiErrorMessageKey =
   | "advanceRefusedCategory"
   | "advanceSettlementExceedsOwed"
   | "advanceRefusedNotStaff"
-  | "advanceRefusedAmountLimit";
+  | "advanceRefusedAmountLimit"
+  | "storageMismatch"
+  | "purchaseModuleNotEnabledError"
+  | "purchaseLinesDisabledError"
+  | "purchaseLineInvalidError"
+  | "purchaseLineItemUnavailableError"
+  | "purchaseLocationNotFoundError"
+  | "purchaseItemNotFoundError"
+  | "purchaseReceiptNotFoundError"
+  | "purchaseReceiptLinkNotFoundError"
+  | "purchaseReceiptVoidedError"
+  | "purchaseReceiptAlreadyLinkedError"
+  | "purchaseReceiptItemMismatchError"
+  | "purchaseReceiveNotCorrectableError"
+  | "purchaseReceiveLinkedError";
 
 /** Machine codes of catalog, inventory and ledger writes, mapped to their copy. */
 const API_ERROR_COPY: ErrorCopy<ApiErrorMessageKey> = {
@@ -273,6 +287,21 @@ const API_ERROR_COPY: ErrorCopy<ApiErrorMessageKey> = {
     ["advance_settlement_exceeds_open", "advanceSettlementExceedsOwed"],
     ["invalid_people_record", "advanceRefusedNotStaff"],
     ["amount_limit_exceeded", "advanceRefusedAmountLimit"],
+    ["storage_mismatch", "storageMismatch"],
+    ["module_not_enabled", "purchaseModuleNotEnabledError"],
+    ["expense_lines_disabled", "purchaseLinesDisabledError"],
+    ["expense_line_invalid", "purchaseLineInvalidError"],
+    ["expense_line_item_unavailable", "purchaseLineItemUnavailableError"],
+    ["location_not_found", "purchaseLocationNotFoundError"],
+    ["item_not_found", "purchaseItemNotFoundError"],
+    ["receipt_not_found", "purchaseReceiptNotFoundError"],
+    ["receipt_link_not_found", "purchaseReceiptLinkNotFoundError"],
+    ["receipt_voided", "purchaseReceiptVoidedError"],
+    ["receipt_already_linked", "purchaseReceiptAlreadyLinkedError"],
+    ["receipt_item_mismatch", "purchaseReceiptItemMismatchError"],
+    ["expense_receive_not_correctable", "purchaseReceiveNotCorrectableError"],
+    ["receive_not_correctable", "purchaseReceiveNotCorrectableError"],
+    ["expense_receive_linked", "purchaseReceiveLinkedError"],
   ]),
   status: { 409: "actionConflict", 400: "actionInvalid" },
   fallback: "actionFailedFallback",

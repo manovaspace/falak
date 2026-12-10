@@ -11,6 +11,7 @@ import {
 import { useCallback, useRef, useState } from "react";
 import { useDialog } from "../../../components/Dialog";
 import { SuccessContent } from "../../../components/wizards/StepContent";
+import { useModules } from "../../../lib/auth";
 import {
   allowedCreateEntryTypes,
   type CreateEntryKind,
@@ -32,6 +33,10 @@ import {
   type ExpenseWizardValidationContext,
   expenseWizardFieldErrors,
 } from "../model/expense-wizard-form";
+import {
+  validateWizardItemLines,
+  type WizardItemLineDraft,
+} from "../model/purchase-linking";
 import { ExpenseWizardFieldsStep } from "./ExpenseWizardFieldsStep";
 import { ExpenseWizardImageStep } from "./ExpenseWizardImageStep";
 import { ExpenseWizardPickersSheets } from "./ExpenseWizardPickersSheets";
@@ -58,6 +63,9 @@ export function ExpenseWizard({
   const { t } = useI18n();
   const dialog = useDialog();
   const can = useCan();
+  const modules = useModules();
+  const inventoryEnabled = modules.has("inventory");
+  const canReadCatalog = can("inventory.catalog.read");
   const allowedEntryTypes = allowedCreateEntryTypes(can);
   const defaultEntryType: CreateEntryKind = allowedEntryTypes[0] ?? "out";
   const canWriteDrafts =
@@ -70,6 +78,7 @@ export function ExpenseWizard({
   const attachmentActions = useEntryAttachmentActions();
 
   const [entryType, setEntryType] = useState<CreateEntryKind>(defaultEntryType);
+  const [itemLines, setItemLines] = useState<WizardItemLineDraft[]>([]);
   const dirtyRef = useRef(false);
   function markDirty() {
     dirtyRef.current = true;
@@ -136,7 +145,14 @@ export function ExpenseWizard({
     fields.values,
     validationContext,
   );
-  const canSubmitStep2 = Object.keys(fieldErrors).length === 0;
+  const lineValidation = validateWizardItemLines(itemLines, {
+    entryType,
+    inventoryEnabled,
+    itemLinesMode: selectedCategory?.field_toggles?.item_lines ?? "optional",
+    enforceRequired: Boolean(orgId),
+  });
+  const canSubmitStep2 =
+    Object.keys(fieldErrors).length === 0 && !lineValidation.hasErrors;
 
   const { handleSubmit, submitState, complete } = useExpenseWizardSubmit({
     orgId,
@@ -145,6 +161,8 @@ export function ExpenseWizard({
     canSubmitStep2,
     vis,
     showDueDate,
+    itemLines,
+    inventoryEnabled,
     onSubmit,
     fields,
     receipt,
@@ -156,7 +174,7 @@ export function ExpenseWizard({
   });
 
   const attemptClose = async () => {
-    if (!hasImage && !amount && !title) {
+    if (!hasImage && !amount && !title && itemLines.length === 0) {
       await draft.discardDraft();
       onClose();
       return;
@@ -288,6 +306,25 @@ export function ExpenseWizard({
             showDueDate={showDueDate}
             vis={vis}
             fieldErrors={fieldErrors}
+            purchaseLines={
+              entryType === "out" &&
+              orgId &&
+              selectedCategory?.field_toggles?.item_lines !== "hidden"
+                ? {
+                    lines: itemLines,
+                    onChange: (next) => {
+                      markDirty();
+                      setItemLines(next);
+                    },
+                    validation: lineValidation,
+                    inventoryEnabled,
+                    canReadCatalog,
+                    itemLinesRequired:
+                      selectedCategory?.field_toggles?.item_lines ===
+                      "required",
+                  }
+                : null
+            }
             onSubmit={handleSubmit}
           />
         )}

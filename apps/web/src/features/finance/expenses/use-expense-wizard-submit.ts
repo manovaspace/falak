@@ -20,6 +20,10 @@ import type { useCreateEntry, useCreateTransfer } from "../api/entries";
 import { buildCreateEntryBody } from "../model/entry-input";
 import { digitsToNumber } from "../model/expense-wizard";
 import { EXPENSE_WIZARD_SERVER_ERRORS } from "../model/expense-wizard-form";
+import {
+  type WizardItemLineDraft,
+  wizardLinesToEntryLines,
+} from "../model/purchase-linking";
 import type { useExpenseWizardDraft } from "./use-expense-wizard-draft";
 import type { ExpenseWizardFields } from "./use-expense-wizard-fields";
 import type { ExpenseWizardReceipt } from "./use-expense-wizard-receipt";
@@ -32,6 +36,8 @@ export function useExpenseWizardSubmit({
   canSubmitStep2,
   vis,
   showDueDate,
+  itemLines,
+  inventoryEnabled,
   onSubmit,
   fields,
   receipt,
@@ -47,6 +53,8 @@ export function useExpenseWizardSubmit({
   canSubmitStep2: boolean;
   vis: ReturnType<typeof entryFieldVisibility>;
   showDueDate: boolean;
+  itemLines: readonly WizardItemLineDraft[];
+  inventoryEnabled: boolean;
   onSubmit: (draft: ExpenseDraft) => Promise<void>;
   fields: ExpenseWizardFields;
   receipt: ExpenseWizardReceipt;
@@ -112,6 +120,11 @@ export function useExpenseWizardSubmit({
           return;
         }
 
+        const serializedLines = wizardLinesToEntryLines(itemLines, {
+          entryType,
+          inventoryEnabled,
+        });
+
         const useLegacyDraftPost =
           entryType === "out" &&
           Boolean(
@@ -120,7 +133,8 @@ export function useExpenseWizardSubmit({
           !personPartyId &&
           !periodFrom &&
           !periodTo &&
-          extraAttachments.length === 0;
+          extraAttachments.length === 0 &&
+          serializedLines.length === 0;
 
         if (useLegacyDraftPost && draftIdRef.current) {
           const fileToUpload = pendingFileRef.current;
@@ -197,6 +211,7 @@ export function useExpenseWizardSubmit({
                 : {}),
               ...(vis.site !== "hidden" && siteId ? { siteId } : {}),
               notes,
+              ...(serializedLines.length > 0 ? { lines: serializedLines } : {}),
               ...(parsedPaid > 0 && accountId
                 ? {
                     payment: {

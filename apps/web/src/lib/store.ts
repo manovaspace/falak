@@ -183,6 +183,8 @@ export type Expense = {
   attachments?: import("@falak/core/api/generated").Attachment[];
   attachmentCount?: number;
   hasReceipt?: boolean;
+  /** Relational line items with optional bill-first receive allocations. */
+  lines?: import("@falak/core/api/generated").ExpenseLine[];
   /** Reference-unit valuation snapshots (USD, GOLD_18K_GRAM). */
   valuations?: import("@falak/core/api/generated").Valuation[];
   /** Server-evaluated allowed actions for this entry. */
