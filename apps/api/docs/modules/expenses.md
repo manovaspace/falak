@@ -194,7 +194,8 @@ changes nothing appends no revision. Posted edits and restores also enforce:
 - Paid floor (`409 expense_total_below_paid` when `amount_minor_units` is
   reduced below recorded non-void payments).
 - Same-transaction journal re-posting via the `LedgerReposter` port seam
-  (`RepostExpenseTx`), remaining a no-op until the ledger module wires it.
+  (`RepostExpenseTx`), wired in `apps/api/internal/app/run.go` via
+  `WithLedgerReposter(expenses.NewLedgerJournalReposter())`.
 
 Expenses created before `00048` have no revision rows. Listing their history
 returns one synthesized `created` revision, with the uploader as actor and the

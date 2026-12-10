@@ -1,7 +1,6 @@
 # Open decisions
 
-Status date: 2026-12-07. Code at `main` `460e3d14`. Issue states read with `gh` on 2026-12-07.
-Decisions of 2026-12-08 are recorded in this file. Code and issue states were not re-read on 2026-12-08; they are as of 2026-12-07.
+Status date: 2026-12-10. Code at `main` `a254ae0e`. Issue states read with `gh` on 2026-12-07; selected finance items re-verified against code on 2026-12-10.
 
 Each item below is a question the owner has not answered in a way the code follows. For each one:
 
@@ -19,9 +18,9 @@ Owner answers that are already made are in `docs/ui/decisions.md`. Those are not
 | 3 | Posting a bill's payable after a short receive (#693) | Built in PR #854; #693 closed; owner sign-off open, no issue found | Journal posts the payable and re-posts on change |
 | 4 | Report source and parity (#836) | #836 closed; the flag still has no writer, tracked by #460 | Reports read entries |
 | 5 | Posting table Q1: supplier bill paid at once | Decided 2026-12-08: a supplier bill is always a bill; tracked by #460 | Bill and payment are separate records |
-| 6 | Posting table Q2: advance settlement with no money side | Decided 2026-12-08: debit 2101, credit 1210, no money line; not built yet; tracked by #460 | No journal line for a payment with no money account |
+| 6 | Posting table Q2: advance settlement with no money side | Decided 2026-12-08 and built (#1184): debit 2101, credit 1210, no money line | Journaled on the financing-in entry; payment row without money account is skipped |
 | 7 | Posting table Q3: other income in the other direction | Decided 2026-12-08: refuse the other direction; tracked by #460 | Refused by the ledger; category rules still allow it |
-| 8 | Posting table Q4: cheques and clearing | Decided 2026-12-08: post when the cheque clears; not built yet; tracked by #460 | Cheque-linked payments are not posted |
+| 8 | Posting table Q4: cheques and clearing | Decided 2026-12-08 and built (#1184): post when the cheque clears | Un-cleared cheques skipped; cleared cheque payments post at `ChequeStatusAt` |
 | 9 | Site-scope refusal: 403 or 409 | Decided 2026-12-08: 403 with reason `scope` | 403 |
 | 10 | Developer role in tenant templates | Decided 2026-12-07 (#1103): Manova-only, see ADR-089 | Seeded into every tenant; tenants cannot grant, revoke, rename or clone it |
 | 11 | First import adapter (M9) | Decided by default 2026-12-08: bank statement; owner may change; tracked by #461 | None built |
@@ -72,9 +71,9 @@ Owner answers that are already made are in `docs/ui/decisions.md`. Those are not
 
 - **Question.** An employee repays an advance through a payslip. That is a non-cash financing in: no money moves. Should the entry be debit the salary payable and credit the advance receivable, with no money line?
 - **Source.** `docs/design/ledger-posting-table.md`, section 7, Q2.
-- **Code now.** The advance settlement books a non-cash repayment and an offset payment (`apps/api/internal/modules/expenses/payslip_advances.go:153-170`). The journal skips a payment with no money account, and says so in the skip reason, "non-cash settlement, ledger Q2" (`ledger_post.go:245`).
+- **Code now.** The advance settlement books a non-cash repayment and an offset payment (`apps/api/internal/modules/expenses/payslip_advances.go:153-170`). Built in #1184: `ledger_post.go:174-177` journals the financing-in entry with a party and no money account, while `ledger_post.go:247-249` skips the separate payment record (`"payment without a money account (non-cash settlement, journaled on the financing entry)"`).
 - **Recommended default.** Adopt the design's proposal (debit salary payable, credit the advance account, no money line). Owner to confirm.
-- **Decided 2026-12-08.** Debit salary payable (2101), credit the employee advance account (1210), with no money line. Not built yet: the journal still skips this payment (see Code now).
+- **Decided 2026-12-08 and built (#1184).** Debit salary payable (2101), credit the employee advance account (1210), with no money line.
 - **Tracking.** Milestone #460 (M8). No slice issue found.
 
 ## 7. Posting table Q3: other income in the other direction
@@ -90,9 +89,9 @@ Owner answers that are already made are in `docs/ui/decisions.md`. Those are not
 
 - **Question.** A cheque posts nothing when it is written or received. The payment posts when the cheque clears. Iranian practice may hold notes payable and receivable until clearing. Which applies? Does a cheque that is issued but not delivered have any posting?
 - **Source.** `docs/design/ledger-posting-table.md`, section 7, Q4.
-- **Code now.** A payment linked to a cheque is skipped by the journal: "clearing treatment is open, ledger Q4" (`ledger_post.go:239`).
-- **Recommended default.** Post when the cheque clears, as the code's skip implies. Owner to confirm, including the issued-but-not-delivered case.
-- **Decided 2026-12-08.** Post when the cheque clears. Not built yet: the journal still skips cheque-linked payments. The case of a cheque issued but not delivered is not decided.
+- **Code now.** Built in #1184 (`apps/api/internal/modules/expenses/ledger_post.go:234-242`): a payment linked to a cheque is skipped while the cheque is not `cleared` (`"cheque-linked payment (cheque is not cleared yet)"`), and posts using `ChequeStatusAt` once the cheque is `cleared`.
+- **Recommended default.** Post when the cheque clears, as implemented. Owner to confirm, including the issued-but-not-delivered case.
+- **Decided 2026-12-08 and built (#1184).** Post when the cheque clears. The case of a cheque issued but not delivered is not decided.
 - **Tracking.** Milestone #460 (M8), with cheques milestone #456 (M4) for the cheque flows. No slice issue found.
 
 ## 9. Site-scope refusal: 403 or 409

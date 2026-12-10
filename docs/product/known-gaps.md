@@ -1,7 +1,6 @@
 # Known gaps
 
-Status date: 2026-12-07. Code at `main` `460e3d14`. Issue states read with `gh` on 2026-12-07.
-Decisions of 2026-12-08 are recorded in this file. Code and issue states were not re-read on 2026-12-08; they are as of 2026-12-07.
+Status date: 2026-12-10. Code at `main` `a254ae0e`. Issue states read with `gh` on 2026-12-07; selected finance gaps re-verified against code on 2026-12-10.
 
 This file lists what is missing, partly built, or inconsistent between the code and the documents. Where the code and a document disagree, the code is the behaviour. The document needs a fix, or the owner needs to decide (see [open-decisions.md](open-decisions.md)).
 
@@ -11,7 +10,7 @@ Each gap has a short status and the evidence. "Not found" means the search of th
 
 ### Web pages
 
-The web app has pages for finance (expenses, payments, accounts, categories, current accounts, providers, tips, fiscal periods), inventory, people (payroll, staff, KPI), organization (members, roles, parties, audit, plan, brand), `/me`, sign-in, and a few error and privacy pages. Source: `apps/web/src/app/`. The tips page (`/finance/tips`) is gated by `sales.tips.payout` (`apps/web/src/features/finance/FinanceTipsPage.tsx:48`).
+The web app has pages for finance (expenses, payments, accounts, categories, current accounts, providers, cheques and cheque books under `/finance/cheques` [#1166–#1170], tips, fiscal periods), inventory, people (payroll, staff, KPI), organization (members, roles, parties, audit, plan, brand), `/me`, sign-in, and a few error and privacy pages. Source: `apps/web/src/app/`. The tips page (`/finance/tips`) is gated by `sales.tips.payout` (`apps/web/src/features/finance/FinanceTipsPage.tsx:48`).
 
 It has no pages for:
 
@@ -19,7 +18,6 @@ It has no pages for:
 | --- | --- | --- |
 | Sales day close and channels | `sales` | Built (`apps/api/internal/modules/sales/handler.go`). |
 | Payslips | `people` | Built (`apps/api/internal/modules/people/payslip_handler.go`). |
-| Cheques and cheque books | `expenses` | Built (`apps/api/internal/modules/expenses/handler.go`, cheque routes). |
 | Assets | `assets` | Built. |
 | Discrepancies | core | Built (`apps/api/internal/modules/discrepancies/handler.go`). |
 | Imports | `imports` | Built, but no source adapter (see below). |
@@ -38,8 +36,8 @@ The 2026-12-02 owner answer says `sales` is a separate `/sales` top-level module
 
 ### Ledger and reports
 
-- **Report source switch has a reader and no writer.** `ledger.report_settings.report_source` is read (`apps/api/internal/sqlcgen/report_source.sql.go:18`; reader in `apps/api/internal/modules/ledger/store/report_reads.go:28-42`). No Go code writes it. Every tenant reads reports from entries. Issue #836 is closed and no open issue names the writer. Milestone #460 (M8, slice 4) is the nearest tracker.
-- **Journal skips by design.** A payment linked to a cheque (`apps/api/internal/modules/expenses/ledger_post.go:239`), a payment with no counterparty (`ledger_post.go:241-242`) and a payment with no money account (`ledger_post.go:245`) are not posted. The skip reasons cite ledger questions Q2 and Q4 (see [open-decisions.md](open-decisions.md)). Both are decided on 2026-12-08: Q2 posts debit 2101 and credit 1210 with no money line, and Q4 posts when the cheque clears. Neither rule is built yet.
+- **Report source switch has a reader and a staff writer.** `ledger.report_settings.report_source` is read (`apps/api/internal/sqlcgen/report_source.sql.go:18`; reader in `apps/api/internal/modules/ledger/store/report_reads.go:28-42`) and written via `SetReportSource` (`apps/api/internal/modules/ledger/store/report_settings.go:32`) and `PUT /api/v1/staff/tenants/:id/ledger/report-source` (`apps/api/internal/modules/staff/handler.go:998`, PR #1236). Tenants still default to reading reports from entries until switched.
+- **Journal skips by design.** A payment linked to an un-cleared cheque (`apps/api/internal/modules/expenses/ledger_post.go:234-238`), a payment with no counterparty (`ledger_post.go:244-246`) and a payment with no money account (`ledger_post.go:247-249`) are not posted as standalone payment records. Ledger questions Q2 and Q4 (see [open-decisions.md](open-decisions.md)) are decided and built (#1184): Q2 non-cash advance settlements are journaled on the financing-in entry (`ledger_post.go:174-177`), and Q4 cheque-linked payments post when the cheque reaches `cleared` (`ledger_post.go:234-242`).
 - **Bill payable journal after a short receive.** Built in PR #854 (#693, closed). The bill journal posts the payable and re-posts when the shortfall moves. Residual: bills journaled before migration `00106` with a shortfall keep the total until repaired (D19 in `docs/design/ledger-posting-table.md`).
 - **Balance views and parity.** The Fryto parity test passes with zero tolerance (#836, PR #854). Issue #836 is closed. The shapes the journal still skips (design D18: unpaid non-bill entries, split non-bill payments, cheque-linked payments and drafts) have no open issue of their own. Milestone #460 tracks them.
 

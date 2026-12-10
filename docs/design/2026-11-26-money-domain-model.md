@@ -9,7 +9,7 @@ scope: falak (finance, sales, people, inventory, core)
 
 # Money domain model
 
-Status: **accepted 2026-11-28, revision 3**. Nothing here is built. Revision 1 (2026-11-26) answered the owner's finance requirements list for Fryto. Revision 2 replaced kinds with three entry types and ten natures, and added identity, cross-module consistency, version history and an IAM assessment. Revision 3 records the owner's second round of answers (section 0) and adds drafts, discrepancies, the valuation snapshot, the day close purpose, cheques, assets, imports and the date and time rule. Companion documents: `2026-11-27-iam-design.md` (permissions, roles, capabilities) and `2026-11-27-assets-module.md`. The owner accepted every decision on 2026-11-28; each becomes an ADR (section 28).
+Status: **accepted 2026-11-28, revision 3**. Core money domain primitives—entries, payments, allocations, cheques, and the hidden ledger—are built (see `docs/product/money-domain.md` and `docs/product/known-gaps.md` for current implementation status and remaining gaps). Revision 1 (2026-11-26) answered the owner's finance requirements list for Fryto. Revision 2 replaced kinds with three entry types and ten natures, and added identity, cross-module consistency, version history and an IAM assessment. Revision 3 records the owner's second round of answers (section 0) and adds drafts, discrepancies, the valuation snapshot, the day close purpose, cheques, assets, imports and the date and time rule. Companion documents: `2026-11-27-iam-design.md` (permissions, roles, capabilities) and `2026-11-27-assets-module.md`. The owner accepted every decision on 2026-11-28; each becomes an ADR (section 28).
 
 ## 0. Owner answers
 
