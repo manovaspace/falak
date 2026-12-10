@@ -100,9 +100,9 @@ export function useExpensesListControls({
 
   const statusOptions: SortOption<ExpenseStatusFilter>[] = [
     { value: "all", label: t("allStatuses") },
-    { value: "unpaid", label: t("expenseStatusUnpaid") },
-    { value: "partial", label: t("expenseStatusPartial") },
-    { value: "paid", label: t("expenseStatusPaid") },
+    { value: "unpaid", label: t("statusUnpaid") },
+    { value: "partial", label: t("statusPartial") },
+    { value: "paid", label: t("statusPaid") },
     { value: "overdue", label: t("expenseStatusOverdue") },
   ];
 

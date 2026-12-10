@@ -2,14 +2,6 @@ import type { MessageKey } from "./i18n";
 import type { IconName } from "./icon-name";
 import type { Expense } from "./store";
 
-/** Tone classes for the row-level status badge; one badge per row. */
-export const EXPENSE_ROW_STATUS_CLASSES = {
-  success: "bg-status-success/10 text-success-ink border-status-success/30",
-  warning: "bg-status-warning/15 text-status-warning border-status-warning/30",
-  danger: "bg-status-danger/10 text-status-danger border-status-danger/30",
-  muted: "bg-muted text-muted-foreground border-border",
-} as const;
-
 /** Tone classes for the detail sheet's status pill. */
 export const EXPENSE_DETAIL_STATUS_CLASSES = {
   success: "bg-status-success/10 text-success-ink",
@@ -69,27 +61,12 @@ export const ENTRY_STATUS_PILL_META: Record<
   },
 };
 
-export type ExpenseStatusTone = keyof typeof EXPENSE_ROW_STATUS_CLASSES;
+export type ExpenseStatusTone = keyof typeof EXPENSE_DETAIL_STATUS_CLASSES;
 
 type StatusCopy = {
   labelKey: MessageKey;
   tone: ExpenseStatusTone;
 };
-
-/** Row badge copy: overdue first, then paid, partial, unpaid. */
-export function expenseRowStatus(
-  expense: Pick<Expense, "status" | "isOverdue">,
-): StatusCopy {
-  if (expense.isOverdue)
-    return { labelKey: "expenseStatusOverdue", tone: "danger" };
-  if (expense.status === "paid") {
-    return { labelKey: "expenseStatusPaid", tone: "success" };
-  }
-  if (expense.status === "partial") {
-    return { labelKey: "expenseStatusPartial", tone: "warning" };
-  }
-  return { labelKey: "expenseStatusUnpaid", tone: "muted" };
-}
 
 /** Detail-sheet status pill; the sheet does not repeat the overdue badge. */
 export function expenseDetailStatus(

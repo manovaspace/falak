@@ -187,7 +187,7 @@ describe("Expenses Subsystem", () => {
     );
 
     const chip = screen.getByRole("button", {
-      name: `${messages.fa.clearFilter}: ${messages.fa.expenseStatusUnpaid}`,
+      name: `${messages.fa.clearFilter}: ${messages.fa.statusUnpaid}`,
     });
     assert.ok(chip);
 
