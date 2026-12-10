@@ -2,6 +2,7 @@ import type {
   GetCurrentAccountData,
   ListCurrentAccountsData,
   ListFinancePaymentsData,
+  ListImportBatchesData,
   ListPartiesData,
 } from "@falak/core/api/generated";
 import type { ExpenseId } from "../../../lib/list";
@@ -117,4 +118,11 @@ export const currentAccountKeys = {
 export const tipKeys = {
   balances: (siteId: string) =>
     [...queryRoots.sales, "tips", "balances", siteId] as const,
+};
+
+export const importKeys = {
+  all: queryRoots.imports,
+  list: (query: NonNullable<ListImportBatchesData["query"]>) =>
+    [...queryRoots.imports, "list", query] as const,
+  detail: (id: string) => [...queryRoots.imports, "detail", id] as const,
 };

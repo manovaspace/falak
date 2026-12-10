@@ -20,6 +20,16 @@ export type UpsertUnitConversionInput = {
   factor: string;
 };
 
+export type ImportBankStatementInput = {
+  idempotency_key?: string;
+  account_id: string;
+  period_start: string;
+  period_end: string;
+  content: string;
+  amount_unit: "toman" | "rial";
+  site_id?: string | null;
+};
+
 import type {
   AccessRequest,
   AccessRequestInput,
@@ -124,6 +134,10 @@ import type {
   IamRoleCloneInput,
   IamRoleInput,
   IamRoleUpdate,
+  ImportBatch,
+  ImportBatchResult,
+  ImportLine,
+  ImportLineReview,
   InventoryBalance,
   InventoryBalancePage,
   Item,
@@ -144,6 +158,8 @@ import type {
   ListGuaranteesData,
   ListIamAccessRequestsData,
   ListIamAuditData,
+  ListImportBatchesData,
+  ListImportBatchesResponses,
   ListInventoryBalancesData,
   ListItemLocationSettingsData,
   ListItemsData,
@@ -321,6 +337,7 @@ import {
   getExpenseRevision,
   getFinancePayment,
   getGuarantee,
+  getImportBatch,
   getItem,
   getLocation,
   getMemberOffboarding,
@@ -364,6 +381,7 @@ import {
   listIamAudit,
   listIamPermissions,
   listIamRoles,
+  listImportBatches,
   listInventoryBalances,
   listItemLocationSettings,
   listItems,
@@ -414,6 +432,7 @@ import {
   reverseBounceCheque,
   reviewIamMember,
   reviewIamPermission,
+  reviewImportLine,
   revokeMemberInvite,
   revokeSessions,
   setCategoryActive,
@@ -2524,6 +2543,47 @@ export class OpsApiClient {
       this.sdkClient.delete({
         url: `/api/v1/discrepancies/unit-conversions/${encodeURIComponent(id)}`,
       }),
+    );
+  }
+
+  /** List import batches in the sites the caller may read (imports.read). */
+  listImportBatches(
+    query?: ListImportBatchesData["query"],
+  ): Promise<ListImportBatchesResponses[200]> {
+    return this.read(listImportBatches({ client: this.sdkClient, query }));
+  }
+
+  /** Read one import batch with its staged lines (imports.read). */
+  getImportBatch(id: string): Promise<ImportBatch> {
+    return this.read(getImportBatch({ client: this.sdkClient, path: { id } }));
+  }
+
+  /** Review one pending import line: accept_as_draft, match, or skip (imports.review). */
+  reviewImportLine(
+    id: string,
+    lineId: string,
+    body: ImportLineReview,
+  ): Promise<ImportLine> {
+    return this.read(
+      reviewImportLine({
+        client: this.sdkClient,
+        path: { id, line_id: lineId },
+        body,
+      }),
+    );
+  }
+
+  /** Upload a bank statement CSV/TSV for one money account (imports.review). */
+  importBankStatement(
+    body: ImportBankStatementInput,
+  ): Promise<ImportBatchResult> {
+    return this.read(
+      this.sdkClient.post({
+        security: [{ scheme: "bearer", type: "http" }],
+        url: "/api/v1/imports/bank-statements",
+        body,
+        headers: { "Content-Type": "application/json" },
+      }) as OperationResult<ImportBatchResult>,
     );
   }
 

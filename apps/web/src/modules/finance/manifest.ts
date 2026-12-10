@@ -119,6 +119,14 @@ const finance: ModuleManifest = {
       permission: "reports.read",
       icon: "chart",
     },
+    {
+      key: "imports",
+      path: "/finance/imports",
+      labelKey: "financeImportsTitle",
+      permission: "imports.read",
+      extraPermissions: ["imports.review"],
+      icon: "arrowIn",
+    },
   ],
 };
 

@@ -6,7 +6,7 @@ devices: [phone, tablet, desktop]
 routes: [/finance/accounts, /finance/imports]
 permissions: [imports.read, imports.review]
 entitlement: finance
-status: draft
+status: approved
 ---
 
 # Bank statement import (درون‌ریزی صورت‌حساب بانکی)
