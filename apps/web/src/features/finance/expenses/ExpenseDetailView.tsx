@@ -6,12 +6,10 @@ import {
   AlertDescription,
   Badge,
   Button,
-  DataValue,
   Row,
   RowList,
 } from "@manovaspace/ui";
-import { useQuery } from "@tanstack/react-query";
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import Icon from "../../../components/Icon";
 import { PriceValue } from "../../../components/PriceValue";
 import { SheetFooterSlot } from "../../../components/Sheet";
@@ -23,21 +21,24 @@ import {
 } from "../../../lib/entry-rules";
 import { formatExpenseDueDate } from "../../../lib/expense-payments";
 import { type MessageKey, useI18n } from "../../../lib/i18n";
-import type { ExpenseId } from "../../../lib/list";
 import { minorUnitsToToman } from "../../../lib/payment-rules";
 import type { Expense, ExpensePayment } from "../../../lib/store";
-import { opsApi } from "../../../shared/api";
 import { useCan } from "../../../shared/capabilities";
 import { apiErrorMessageKey } from "../../../shared/errors";
 import { formatDateTime } from "../../../shared/format-date";
 import { useSiteOptions } from "../../org";
 import { useExpenseCategories } from "../api/categories";
-import { useEntryCreditAllocations } from "../api/credit-allocations";
+import {
+  useEntryCreditAllocations,
+  useEntryInstallments,
+} from "../api/credit-allocations";
 import { useVoidEntry } from "../api/entries";
 import { useFinanceAccounts } from "../api/finance-accounts";
-import { expenseKeys } from "../api/keys";
 import { useMoneyAccounts } from "../api/money-accounts";
-import { CreditAllocationSheet } from "../CreditAllocationSheet";
+import {
+  CreditAllocationSheet,
+  EntryInstallmentsSection,
+} from "../CreditAllocationSheet";
 import { entryRowStatus } from "../model/entry-row";
 import {
   accountRefEnding,
@@ -64,19 +65,6 @@ const ENTRY_TYPE_BADGE_KEYS: Record<
   opening: "entryTypeOpening",
   adjustment: "entryTypeAdjustment",
   reversal: "entryTypeReversal",
-};
-
-const INSTALLMENT_STATUS_META: Record<
-  EntryInstallment["status"],
-  {
-    variant: "default" | "secondary" | "outline" | "destructive";
-    labelKey: MessageKey;
-  }
-> = {
-  paid: { variant: "default", labelKey: "statusPaid" },
-  partial: { variant: "secondary", labelKey: "statusPartial" },
-  unpaid: { variant: "outline", labelKey: "statusUnpaid" },
-  overdue: { variant: "destructive", labelKey: "expenseStatusOverdue" },
 };
 
 export type ExpenseDetailViewProps = {
@@ -160,23 +148,11 @@ export function ExpenseDetailView({
   const directInstallments = (
     expense as Expense & { installments?: EntryInstallment[] }
   ).installments;
-  const installmentsQuery = useQuery({
-    queryKey: [...expenseKeys.detail(expense.id as ExpenseId), "installments"],
-    queryFn: async () => {
-      const entry = await opsApi.getEntry(expense.id);
-      return entry.installments ?? [];
-    },
-    enabled:
-      directInstallments === undefined &&
-      detailStatus === "ready" &&
-      !isTransfer &&
-      Boolean(expense.id),
-  });
-  const installments = useMemo(() => {
-    const list = directInstallments ?? installmentsQuery.data ?? [];
-    return [...list].sort((a, b) => a.installment_no - b.installment_no);
-  }, [directInstallments, installmentsQuery.data]);
-
+  const installmentsQuery = useEntryInstallments(
+    expense.id,
+    directInstallments === undefined && detailStatus === "ready" && !isTransfer,
+  );
+  const installments = directInstallments ?? installmentsQuery.data ?? [];
   const creditAllocationsQuery = useEntryCreditAllocations(
     expense.id,
     !isTransfer && detailStatus !== "disabled",
@@ -289,71 +265,7 @@ export function ExpenseDetailView({
         )}
 
         {/* Installment schedule */}
-        {installments.length > 0 && (
-          <section className="space-y-2">
-            <div className="flex items-center justify-between gap-2">
-              <h3 className="m-0 text-xs font-semibold text-muted-foreground">
-                {t("installmentScheduleTitle")}
-              </h3>
-              <span className="text-xs text-muted-foreground tabular-nums">
-                {localizeDigits(String(installments.length))}
-              </span>
-            </div>
-            <RowList variant="inset">
-              {installments.map((inst) => {
-                const statusMeta = INSTALLMENT_STATUS_META[inst.status];
-                const amountToman = minorUnitsToToman(inst.amount_minor_units);
-                const paidToman = minorUnitsToToman(inst.paid_minor_units);
-                const remainingToman = minorUnitsToToman(
-                  inst.remaining_minor_units,
-                );
-                return (
-                  <Row
-                    key={inst.id}
-                    trailing={
-                      <span className="shrink-0 text-xs font-bold tabular-nums text-foreground">
-                        <PriceValue amount={amountToman} locale={locale} />{" "}
-                        {t("toman")}
-                      </span>
-                    }
-                  >
-                    <div className="min-w-0 space-y-1">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="text-xs font-semibold text-foreground tabular-nums">
-                          {t("installmentNumberPrefix")}{" "}
-                          {localizeDigits(String(inst.installment_no))}
-                        </span>
-                        <span className="text-xs text-muted-foreground tabular-nums">
-                          <DataValue
-                            dir="auto"
-                            locale={locale === "fa" ? "fa-IR" : "en-US"}
-                          >
-                            {formatExpenseDueDate(inst.due_on, locale)}
-                          </DataValue>
-                        </span>
-                        <Badge variant={statusMeta.variant}>
-                          {t(statusMeta.labelKey)}
-                        </Badge>
-                      </div>
-                      <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground tabular-nums">
-                        <span>
-                          {t("installmentPaidLabel")}:{" "}
-                          <PriceValue amount={paidToman} locale={locale} />{" "}
-                          {t("toman")}
-                        </span>
-                        <span>
-                          {t("installmentRemainingLabel")}:{" "}
-                          <PriceValue amount={remainingToman} locale={locale} />{" "}
-                          {t("toman")}
-                        </span>
-                      </div>
-                    </div>
-                  </Row>
-                );
-              })}
-            </RowList>
-          </section>
-        )}
+        <EntryInstallmentsSection installments={installments} />
 
         {/* Credit allocations */}
         {(creditAllocations.length > 0 || canAllocateCredit) && (
@@ -375,34 +287,31 @@ export function ExpenseDetailView({
             </div>
             {creditAllocations.length > 0 && (
               <RowList variant="inset">
-                {creditAllocations.map((alloc) => {
-                  const isSourceCredit = alloc.credit_entry_id === expense.id;
-                  const amountToman = minorUnitsToToman(
-                    alloc.amount_minor_units,
-                  );
-                  return (
-                    <Row
-                      key={alloc.id}
-                      trailing={
-                        <span className="shrink-0 text-xs font-bold tabular-nums text-foreground">
-                          <PriceValue amount={amountToman} locale={locale} />{" "}
-                          {t("toman")}
-                        </span>
-                      }
-                    >
-                      <div className="min-w-0 space-y-0.5">
-                        <p className="m-0 text-xs font-semibold text-foreground">
-                          {isSourceCredit
-                            ? t("creditAllocatedToBill")
-                            : t("creditAllocatedFromEntry")}
-                        </p>
-                        <p className="m-0 text-xs text-muted-foreground tabular-nums">
-                          {formatDateTime(alloc.created_at, locale)}
-                        </p>
-                      </div>
-                    </Row>
-                  );
-                })}
+                {creditAllocations.map((alloc) => (
+                  <Row
+                    key={alloc.id}
+                    trailing={
+                      <span className="shrink-0 text-xs font-bold tabular-nums text-foreground">
+                        <PriceValue
+                          amount={minorUnitsToToman(alloc.amount_minor_units)}
+                          locale={locale}
+                        />{" "}
+                        {t("toman")}
+                      </span>
+                    }
+                  >
+                    <div className="min-w-0 space-y-0.5">
+                      <p className="m-0 text-xs font-semibold text-foreground">
+                        {alloc.credit_entry_id === expense.id
+                          ? t("creditAllocatedToBill")
+                          : t("creditAllocatedFromEntry")}
+                      </p>
+                      <p className="m-0 text-xs text-muted-foreground tabular-nums">
+                        {formatDateTime(alloc.created_at, locale)}
+                      </p>
+                    </div>
+                  </Row>
+                ))}
               </RowList>
             )}
           </section>

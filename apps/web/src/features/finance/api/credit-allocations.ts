@@ -15,9 +15,23 @@ export const creditAllocationKeys = {
       ...expenseKeys.detail(entryId as ExpenseId),
       "credit-allocations",
     ] as const,
+  installments: (entryId: string) =>
+    [...expenseKeys.detail(entryId as ExpenseId), "installments"] as const,
   openBills: (counterpartyPartyId: string) =>
     [...queryRoots.expenses, "open-bills", counterpartyPartyId] as const,
 };
+
+/** Fetches an entry's installment schedule when not already present on the UI model. */
+export function useEntryInstallments(entryId: string, enabled = true) {
+  return useQuery({
+    queryKey: creditAllocationKeys.installments(entryId),
+    queryFn: async () => {
+      const entry = await opsApi.getEntry(entryId);
+      return entry.installments ?? [];
+    },
+    enabled: Boolean(entryId) && enabled,
+  });
+}
 
 /** Lists credit allocations linked to an entry (as credit or target bill). */
 export function useEntryCreditAllocations(entryId: string, enabled = true) {

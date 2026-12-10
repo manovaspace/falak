@@ -1,9 +1,11 @@
 "use client";
 
-import type { Entry } from "@falak/core/api/generated";
+import type { Entry, EntryInstallment } from "@falak/core/api/generated";
 import {
   AmountInput,
+  Badge,
   Button,
+  DataValue,
   Field,
   FieldMessage,
   Row,
@@ -15,7 +17,8 @@ import Icon from "../../components/Icon";
 import { InlineLoadError } from "../../components/InlineLoadError";
 import { PriceValue } from "../../components/PriceValue";
 import ResponsiveSheet from "../../components/Sheet";
-import { useI18n } from "../../lib/i18n";
+import { formatExpenseDueDate } from "../../lib/expense-payments";
+import { type MessageKey, useI18n } from "../../lib/i18n";
 import { minorUnitsToToman } from "../../lib/payment-rules";
 import { formatPrice } from "../../lib/price-format";
 import type { Expense } from "../../lib/store";
@@ -260,5 +263,101 @@ export function CreditAllocationSheet({
         )}
       </div>
     </ResponsiveSheet>
+  );
+}
+
+const INSTALLMENT_STATUS_META: Record<
+  EntryInstallment["status"],
+  {
+    variant: "default" | "secondary" | "outline" | "destructive";
+    labelKey: MessageKey;
+  }
+> = {
+  paid: { variant: "default", labelKey: "statusPaid" },
+  partial: { variant: "secondary", labelKey: "statusPartial" },
+  unpaid: { variant: "outline", labelKey: "statusUnpaid" },
+  overdue: { variant: "destructive", labelKey: "expenseStatusOverdue" },
+};
+
+/** Renders an entry's installment schedule (`RowList`) when non-empty. */
+export function EntryInstallmentsSection({
+  installments,
+}: {
+  installments: readonly EntryInstallment[];
+}) {
+  const { locale, t, localizeDigits } = useI18n();
+  const sorted = useMemo(
+    () => [...installments].sort((a, b) => a.installment_no - b.installment_no),
+    [installments],
+  );
+  if (sorted.length === 0) return null;
+  return (
+    <section className="space-y-2">
+      <div className="flex items-center justify-between gap-2">
+        <h3 className="m-0 text-xs font-semibold text-muted-foreground">
+          {t("installmentScheduleTitle")}
+        </h3>
+        <span className="text-xs text-muted-foreground tabular-nums">
+          {localizeDigits(String(sorted.length))}
+        </span>
+      </div>
+      <RowList variant="inset">
+        {sorted.map((inst) => {
+          const statusMeta = INSTALLMENT_STATUS_META[inst.status];
+          return (
+            <Row
+              key={inst.id}
+              trailing={
+                <span className="shrink-0 text-xs font-bold tabular-nums text-foreground">
+                  <PriceValue
+                    amount={minorUnitsToToman(inst.amount_minor_units)}
+                    locale={locale}
+                  />{" "}
+                  {t("toman")}
+                </span>
+              }
+            >
+              <div className="min-w-0 space-y-1">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="text-xs font-semibold text-foreground tabular-nums">
+                    {t("installmentNumberPrefix")}{" "}
+                    {localizeDigits(String(inst.installment_no))}
+                  </span>
+                  <span className="text-xs text-muted-foreground tabular-nums">
+                    <DataValue
+                      dir="auto"
+                      locale={locale === "fa" ? "fa-IR" : "en-US"}
+                    >
+                      {formatExpenseDueDate(inst.due_on, locale)}
+                    </DataValue>
+                  </span>
+                  <Badge variant={statusMeta.variant}>
+                    {t(statusMeta.labelKey)}
+                  </Badge>
+                </div>
+                <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground tabular-nums">
+                  <span>
+                    {t("installmentPaidLabel")}:{" "}
+                    <PriceValue
+                      amount={minorUnitsToToman(inst.paid_minor_units)}
+                      locale={locale}
+                    />{" "}
+                    {t("toman")}
+                  </span>
+                  <span>
+                    {t("installmentRemainingLabel")}:{" "}
+                    <PriceValue
+                      amount={minorUnitsToToman(inst.remaining_minor_units)}
+                      locale={locale}
+                    />{" "}
+                    {t("toman")}
+                  </span>
+                </div>
+              </div>
+            </Row>
+          );
+        })}
+      </RowList>
+    </section>
   );
 }
