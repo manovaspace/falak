@@ -59,7 +59,7 @@ export function CatalogMobileList({
   );
 
   return (
-    <RowList variant="flush" className="[--page-gutter:0px]">
+    <RowList variant="flush" bleed={false}>
       {catalog === "items"
         ? (rows as Item[]).map((item) =>
             mobileRow(

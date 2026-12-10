@@ -128,25 +128,19 @@ export function ListPageSkeleton({ rows = 6 }: { rows?: number }) {
             <SkeletonBox className="size-11 shrink-0 overflow-hidden rounded-xl" />
           </div>
         </div>
-        <div className="[--page-gutter:0px]">
-          <RowList variant="flush" aria-hidden="true">
-            {Array.from({ length: rows }, (_, row) => (
-              <Row
-                key={row}
-                className="[--ui-row-gutter:0.5rem]"
-                aria-hidden="true"
-              >
-                <div className="flex w-full min-w-0 flex-col gap-1 py-3">
-                  <SkeletonBox className="h-3.5 w-3/5" />
-                  <div className="flex items-center justify-between gap-3">
-                    <SkeletonBox className="h-3 w-2/5" />
-                    <SkeletonBox className="h-4 w-20" />
-                  </div>
+        <RowList variant="flush" bleed={false} gutter="sm" aria-hidden="true">
+          {Array.from({ length: rows }, (_, row) => (
+            <Row key={row} aria-hidden="true">
+              <div className="flex w-full min-w-0 flex-col gap-1 py-3">
+                <SkeletonBox className="h-3.5 w-3/5" />
+                <div className="flex items-center justify-between gap-3">
+                  <SkeletonBox className="h-3 w-2/5" />
+                  <SkeletonBox className="h-4 w-20" />
                 </div>
-              </Row>
-            ))}
-          </RowList>
-        </div>
+              </div>
+            </Row>
+          ))}
+        </RowList>
       </div>
     </div>
   );

@@ -127,10 +127,10 @@ export function CategoryArchiveSection({
  */
 export function CategoryExpenses({
   categoryId,
-  rowListClassName,
+  bleed,
 }: {
   categoryId: string;
-  rowListClassName?: string;
+  bleed?: boolean;
 }) {
   const { locale, t, localizeDigits } = useI18n();
   const router = useRouter();
@@ -163,7 +163,7 @@ export function CategoryExpenses({
         <p className="m-0 text-xs text-muted-foreground">{t("empty")}</p>
       )}
       {expenses.length > 0 && (
-        <RowList variant="flush" className={rowListClassName}>
+        <RowList variant="flush" bleed={bleed}>
           {expenses.map((expense) => (
             <ExpenseRow
               key={expense.id}

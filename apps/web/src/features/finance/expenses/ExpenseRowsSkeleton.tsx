@@ -26,13 +26,9 @@ export function ExpenseRowsSkeleton({ rows = 6 }: { rows?: number }) {
       <span className="sr-only" role="status">
         {label}
       </span>
-      <RowList variant="flush" aria-hidden="true">
+      <RowList variant="flush" gutter="sm" aria-hidden="true">
         {Array.from({ length: rows }, (_, row) => (
-          <Row
-            key={row}
-            aria-hidden="true"
-            className="[--ui-row-gutter:0.5rem]"
-          >
+          <Row key={row} aria-hidden="true">
             <div className="flex w-full min-w-0 flex-col gap-1 py-3">
               <SkeletonBox className="h-3.5 w-3/5 overflow-hidden rounded" />
               <div className="flex min-w-0 items-center gap-2">

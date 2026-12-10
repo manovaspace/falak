@@ -225,10 +225,7 @@ function CategoryDetailBody({
 
       {canReadEntries && (
         <section className="mt-9 md:mt-12">
-          <CategoryExpenses
-            categoryId={category.id}
-            rowListClassName="[--page-gutter:0px]"
-          />
+          <CategoryExpenses categoryId={category.id} bleed={false} />
         </section>
       )}
     </div>
