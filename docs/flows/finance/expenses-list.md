@@ -53,6 +53,7 @@ Find one purchase by search, filter or sort, and open it.
 - Accepted exception to the words-never-ids rule (D: 2026-11-24): `account` and `provider` stay ids, because parties are user-created. `status`, `sort` and `category` use words.
 - Expense rows have no nested interactive controls: the whole row is one button and nothing sits inside it (review U14, axe) (manovaspace/falak#418) (D: 2026-11-24).
 - The provider field lists active providers and the selected one, 20 per page. Its search matches the provider name with the same normalisation as the server (`lib/search-text.ts`). The search and paging run on the provider list the page already holds, so they make no request (`features/finance/expenses/expense-provider-filter.ts`). A new search goes back to page 1. A failed provider list shows the list error with retry in the field (D: 2026-11-24).
+- **S4 — Posted-only by default and under status filters:** Unfiltered lists and payment-status filters (`status=unpaid|partial|paid|overdue`) return posted entries only (`DefaultPosted=true`). Voided entries are returned only when the caller explicitly requests `status=void` (and `status=posted` returns posted entries explicitly).
 
 ## Acceptance
 - Given 45 expenses, when the owner opens `/finance/expenses` at 390, then 20 rows show and the search placeholder reads «جستجو در ۴۵ خرید».
