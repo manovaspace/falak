@@ -153,7 +153,7 @@ export function ExpenseHistoryView({
   const showSkeleton = useMinimumVisible(history.isPending, MIN_SKELETON_MS);
 
   return (
-    <div className="flex-1 overflow-y-auto overscroll-contain p-4 space-y-3">
+    <div className="space-y-3">
       {showSkeleton && <ExpenseHistorySkeleton />}
 
       {!showSkeleton && history.isError && (

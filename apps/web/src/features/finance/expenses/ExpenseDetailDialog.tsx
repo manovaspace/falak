@@ -190,12 +190,10 @@ export function ExpenseDialogBody({
         />
       )}
       {view.kind === "edit" && editState === "error" && (
-        <div className="flex-1 overflow-y-auto overscroll-contain p-4">
-          <InlineLoadError
-            message={t("expensesLoadFailed")}
-            onRetry={onRetryDetail}
-          />
-        </div>
+        <InlineLoadError
+          message={t("expensesLoadFailed")}
+          onRetry={onRetryDetail}
+        />
       )}
       {view.kind === "edit" && editState !== "error" && showEditSkeleton && (
         <ExpenseEditSkeleton />

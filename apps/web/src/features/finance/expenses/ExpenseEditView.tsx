@@ -6,6 +6,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useWatch } from "react-hook-form";
 import { useFormRootMessage } from "../../../components/forms";
 import { useLoadingLabel } from "../../../components/loading/LoadingSpinner";
+import { SheetFooterSlot } from "../../../components/Sheet";
 import {
   type ExpenseEditForm,
   entryEditErrors,
@@ -110,7 +111,7 @@ export function ExpenseEditView({
           event.preventDefault();
           void save(event);
         }}
-        className="flex-1 overflow-y-auto overscroll-contain p-4 space-y-4"
+        className="space-y-4"
       >
         {conflict && (
           <Alert variant="destructive" role="alert">
@@ -133,7 +134,7 @@ export function ExpenseEditView({
         />
       </form>
 
-      <div className="shrink-0 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] border-t border-border bg-card flex items-center justify-end gap-2">
+      <SheetFooterSlot>
         <Button
           type="button"
           variant="secondary"
@@ -150,7 +151,7 @@ export function ExpenseEditView({
         >
           {update.isPending ? t("expenseEditSaving") : t("save")}
         </Button>
-      </div>
+      </SheetFooterSlot>
     </>
   );
 }
@@ -177,10 +178,7 @@ export function ExpenseEditSkeleton() {
   const label = useLoadingLabel();
   return (
     <>
-      <div
-        className="flex-1 overflow-y-auto overscroll-contain p-4 space-y-4"
-        aria-busy="true"
-      >
+      <div className="space-y-4" aria-busy="true">
         <span className="sr-only" role="status">
           {label}
         </span>

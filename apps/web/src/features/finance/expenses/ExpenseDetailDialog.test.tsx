@@ -93,10 +93,11 @@ describe("ExpenseDetailDialog layout and detail view", () => {
     const recordBtn = within(dialog).getByRole("button", {
       name: messages.fa.recordPayment,
     });
-    const scrollBody = dialog.querySelector(
-      ".overflow-y-auto .overflow-y-auto",
-    );
-    const footer = recordBtn.closest("div");
+    const scrollContainers = dialog.querySelectorAll(".overflow-y-auto");
+    assert.equal(scrollContainers.length, 1);
+    const scrollBody = scrollContainers[0];
+    assert.equal(dialog.querySelectorAll(".overscroll-contain").length, 1);
+    const footer = recordBtn.closest("[data-slot='sheet-footer']");
     assert.ok(scrollBody);
     assert.ok(footer);
     assert.equal(scrollBody.contains(recordBtn), false);

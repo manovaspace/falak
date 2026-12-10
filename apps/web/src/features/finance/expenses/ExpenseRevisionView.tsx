@@ -13,6 +13,7 @@ import { useState } from "react";
 import { useLoadingLabel } from "../../../components/loading/LoadingSpinner";
 import { MIN_SKELETON_MS } from "../../../components/loading/min-skeleton";
 import { PriceValue } from "../../../components/PriceValue";
+import { SheetFooterSlot } from "../../../components/Sheet";
 import { useI18n } from "../../../lib/i18n";
 import { asExpenseId } from "../../../lib/list/types";
 import type { Expense } from "../../../lib/store";
@@ -92,7 +93,7 @@ export function ExpenseRevisionView({
 
   return (
     <>
-      <div className="flex-1 overflow-y-auto overscroll-contain p-4 space-y-4">
+      <div className="space-y-4">
         {showSkeleton && <ExpenseRevisionSkeleton />}
 
         {!showSkeleton && detail.isError && (
@@ -180,7 +181,7 @@ export function ExpenseRevisionView({
 
       {!showSkeleton && restorable && data && (
         <>
-          <div className="shrink-0 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] border-t border-border bg-card flex items-center justify-end gap-2">
+          <SheetFooterSlot>
             <Button
               type="button"
               variant="default"
@@ -191,7 +192,7 @@ export function ExpenseRevisionView({
             >
               <span className="text-xs">{t("expenseRevisionRestore")}</span>
             </Button>
-          </div>
+          </SheetFooterSlot>
           <ConfirmDialog
             open={confirming}
             onOpenChange={setConfirming}
