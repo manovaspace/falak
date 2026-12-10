@@ -1,10 +1,20 @@
 import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { afterEach, describe, it } from "node:test";
 import { screen, waitFor } from "@testing-library/react";
-import { renderWithNavigation, seedTestSession } from "../../../test/render";
+import {
+  cleanup,
+  renderWithNavigation,
+  resetTestSession,
+  seedTestSession,
+} from "../../../test/render";
 import { AccessReviewPage } from "./AccessReviewPage";
 
 describe("AccessReviewPage", () => {
+  afterEach(() => {
+    cleanup();
+    resetTestSession();
+  });
+
   it("renders NotAllowed without iam.review.read", () => {
     seedTestSession(["iam.roles.read"]);
     renderWithNavigation(<AccessReviewPage />, {

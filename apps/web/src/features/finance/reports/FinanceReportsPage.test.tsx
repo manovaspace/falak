@@ -1,10 +1,20 @@
 import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { afterEach, describe, it } from "node:test";
 import { screen, waitFor } from "@testing-library/react";
-import { renderWithNavigation, seedTestSession } from "../../../test/render";
+import {
+  cleanup,
+  renderWithNavigation,
+  resetTestSession,
+  seedTestSession,
+} from "../../../test/render";
 import { FinanceReportsPage } from "./FinanceReportsPage";
 
 describe("FinanceReportsPage", () => {
+  afterEach(() => {
+    cleanup();
+    resetTestSession();
+  });
+
   it("renders NotAllowed when the user lacks reports.read", () => {
     seedTestSession(["finance.entries.read"]);
     renderWithNavigation(<FinanceReportsPage />, {

@@ -1,12 +1,14 @@
 import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { afterEach, describe, it } from "node:test";
 import { OpsApiError } from "@falak/core/api/client";
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { opsApi } from "../shared/api";
-import { renderWithProviders } from "../test/render";
+import { cleanup, renderWithProviders } from "../test/render";
 import { RefusalAlert } from "./RefusalAlert";
 
 describe("RefusalAlert", () => {
+  afterEach(cleanup);
+
   it("renders scope refusal, fixable_by, and submits request access", async () => {
     const origCreate = opsApi.createMyAccessRequest.bind(opsApi);
     let postedBody: unknown = null;

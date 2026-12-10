@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { afterEach, describe, it } from "node:test";
+import { afterEach, beforeEach, describe, it } from "node:test";
 import { PeopleProvider } from "../../../../features/people/people-provider";
 import { messages } from "../../../../lib/i18n/messages";
 import { opsApi } from "../../../../shared/api";
@@ -14,6 +14,11 @@ import PeopleStaffRoute from "./page";
 
 describe("People staff route", () => {
   const originalGetPeopleDocument = opsApi.getPeopleDocument.bind(opsApi);
+
+  beforeEach(() => {
+    cleanup();
+    resetTestSession();
+  });
 
   afterEach(() => {
     cleanup();

@@ -1,12 +1,22 @@
 import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { afterEach, describe, it } from "node:test";
 import { screen, waitFor } from "@testing-library/react";
 import { DialogProvider } from "../../../../components/Dialog";
 import { opsApi } from "../../../../shared/api";
-import { renderWithNavigation, seedTestSession } from "../../../../test/render";
+import {
+  cleanup,
+  renderWithNavigation,
+  resetTestSession,
+  seedTestSession,
+} from "../../../../test/render";
 import { ChequeBooksPage } from "./ChequeBooksPage";
 
 describe("ChequeBooksPage", () => {
+  afterEach(() => {
+    cleanup();
+    resetTestSession();
+  });
+
   it("renders NotAllowed without finance.cheques.read", () => {
     seedTestSession(["finance.entries.read"]);
     renderWithNavigation(
