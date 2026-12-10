@@ -51,8 +51,8 @@ export function ExpenseDetailAttachment({
                 <Button
                   type="button"
                   variant="ghost"
-                  size="sm"
-                  className="h-7 px-2 text-xs gap-1 text-primary hover:text-primary cursor-pointer"
+                  size="xs"
+                  className="text-primary hover:text-primary"
                   onClick={() => setImageOpen(true)}
                 >
                   <Icon name="search" className="size-3.5" />

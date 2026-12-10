@@ -18,8 +18,8 @@ export function PartyRowsSkeleton({ rows = 5 }: { rows?: number }) {
         {Array.from({ length: rows }, (_, row) => (
           <Row key={row} aria-hidden="true">
             <div className="flex w-full min-w-0 flex-col gap-2 py-3">
-              <Skeleton className="h-3.5 w-3/5 rounded" />
-              <Skeleton className="h-3 w-2/5 rounded" />
+              <Skeleton className="h-3.5 w-3/5" />
+              <Skeleton className="h-3 w-2/5" />
             </div>
           </Row>
         ))}
