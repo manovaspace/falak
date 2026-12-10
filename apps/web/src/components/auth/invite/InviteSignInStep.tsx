@@ -103,7 +103,8 @@ export function InviteSignInStep({
           <FormRootError control={signIn.form.control} id={ERROR_ID} />
           <Button
             type="submit"
-            className="h-12 w-full font-bold"
+            size="touch"
+            className="w-full"
             disabled={submitting}
             aria-busy={submitting || undefined}
           >

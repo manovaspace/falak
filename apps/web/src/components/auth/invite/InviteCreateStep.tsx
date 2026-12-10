@@ -103,7 +103,8 @@ export function InviteCreateStep({
               <Button
                 type="button"
                 variant="secondary"
-                className="h-12 w-full font-bold"
+                size="touch"
+                className="w-full"
                 disabled={sendingCode || resendIn > 0}
                 aria-busy={sendingCode || undefined}
                 onClick={() => void sendPhoneCode(token)}
@@ -144,7 +145,8 @@ export function InviteCreateStep({
           <FormRootError control={create.form.control} id={ERROR_ID} />
           <Button
             type="submit"
-            className="h-12 w-full font-bold"
+            size="touch"
+            className="w-full"
             disabled={
               submitting || (isPhone && phoneCode.length !== PHONE_CODE_LENGTH)
             }

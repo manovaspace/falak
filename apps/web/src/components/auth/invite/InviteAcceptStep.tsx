@@ -42,7 +42,8 @@ export function InviteAcceptStep({
         <FormRootError control={accept.form.control} id={ERROR_ID} />
         <Button
           type="button"
-          className="h-12 w-full font-bold"
+          size="touch"
+          className="w-full"
           disabled={submitting}
           aria-busy={submitting || undefined}
           onClick={() => void actions.acceptAsSignedIn()}
@@ -57,7 +58,8 @@ export function InviteAcceptStep({
         <Button
           type="button"
           variant="outline"
-          className="h-12 w-full"
+          size="touch"
+          className="w-full"
           disabled={submitting}
           onClick={() => void actions.switchAccount()}
         >

@@ -30,7 +30,8 @@ export function LoginForm({ login }: { login: LoginPageController }) {
     <Button
       type="button"
       variant="ghost"
-      className="h-11 w-full gap-2 shadow-none"
+      size="touch"
+      className="w-full"
       onClick={leaveForm}
     >
       <span className="inline-flex shrink-0 rtl:-scale-x-100">
@@ -101,7 +102,8 @@ export function LoginForm({ login }: { login: LoginPageController }) {
       <Button
         type="submit"
         variant="default"
-        className="h-12 w-full font-bold"
+        size="touch"
+        className="w-full"
         disabled={submitting}
         aria-busy={submitting || undefined}
       >
