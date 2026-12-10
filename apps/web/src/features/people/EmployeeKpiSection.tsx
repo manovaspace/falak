@@ -83,8 +83,7 @@ export function EmployeeKpiSection({
                         <Button
                           key={option}
                           type="button"
-                          size="sm"
-                          className="min-h-11"
+                          size="touch"
                           variant={score === option ? "default" : "outline"}
                           aria-pressed={score === option}
                           onClick={() =>

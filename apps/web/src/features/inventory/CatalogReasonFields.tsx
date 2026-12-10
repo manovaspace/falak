@@ -38,10 +38,7 @@ export function CatalogReasonFields({
             setReasonType(val as (typeof reasonTypes)[number])
           }
         >
-          <SelectTrigger
-            id="catalog-reason-type"
-            className="h-10 text-sm rounded-lg border-border bg-card text-foreground"
-          >
+          <SelectTrigger id="catalog-reason-type" className="w-full">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
