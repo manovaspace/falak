@@ -134,11 +134,13 @@ type FrytoImmediatePaymentSpec struct {
 	ActorSubject    string
 }
 
-// FrytoEntrySpec is one posted in, out, or transfer entry in the fixture.
+// FrytoEntrySpec is one posted or voided entry in the fixture (in, out,
+// transfer, or adjustment).
 type FrytoEntrySpec struct {
 	ID                  uuid.UUID
 	Key                 string
 	Type                string
+	AdjustmentDirection string
 	Title               string
 	CategorySlug        string
 	EnteredAmount       string
@@ -157,6 +159,8 @@ type FrytoEntrySpec struct {
 	UploaderSubject     string
 	Attachments         []FrytoAttachmentSpec
 	ImmediatePayment    *FrytoImmediatePaymentSpec
+	Void                bool
+	VoidReason          string
 }
 
 // FrytoDraftSpec is one unposted draft entry in the fixture.
@@ -613,6 +617,7 @@ func buildFrytoRateQuotes() []FrytoRateQuoteSpec {
 
 func buildFrytoMoneyAccounts(qaren, salman uuid.UUID, partyByKey map[string]FrytoPartySpec) []FrytoMoneyAccountSpec {
 	ownerAliID := partyByKey["owner-ali"].ID
+	ownerSaraID := partyByKey["owner-sara"].ID
 	staffMehdiID := partyByKey["staff-mehdi"].ID
 	staffNedaID := partyByKey["staff-neda"].ID
 
@@ -732,6 +737,26 @@ func buildFrytoMoneyAccounts(qaren, salman uuid.UUID, partyByKey map[string]Fryt
 			BankCode:      demoStrPtr("012"),
 			BankName:      demoStrPtr("ملت"),
 			CardNumber:    demoStrPtr("0000-0000-0000-0009"),
+		},
+		{
+			ID:            demoSeedID("money_account", "personal-owner-sara-pasargad"),
+			Key:           "personal-owner-sara-pasargad",
+			Kind:          KindPersonal,
+			Label:         "",
+			HolderPartyID: &ownerSaraID,
+			BankCode:      demoStrPtr("057"),
+			BankName:      demoStrPtr("پاسارگاد"),
+			CardNumber:    demoStrPtr("0000-0000-0000-0201"),
+		},
+		{
+			ID:            demoSeedID("money_account", "personal-owner-sara-parsian"),
+			Key:           "personal-owner-sara-parsian",
+			Kind:          KindPersonal,
+			Label:         "",
+			HolderPartyID: &ownerSaraID,
+			BankCode:      demoStrPtr("054"),
+			BankName:      demoStrPtr("پارسیان"),
+			CardNumber:    demoStrPtr("0000-0000-0000-0202"),
 		},
 	}
 }
@@ -1370,6 +1395,139 @@ func buildFrytoLedger(qaren, salman uuid.UUID, partyByKey map[string]FrytoPartyS
 			OccurredAt:        demoTehranInstant(7, 17, 0),
 			MoneyAccountKey:   "cash-qaren",
 			ToMoneyAccountKey: "personal-staff-mehdi",
+			UploaderSubject:   demoFinanceSubject,
+		},
+		// 21. Entry list row variants (voided, adjustments, long title, overdue partial, 3 attachments, unlabeled/labeled transfers).
+		{
+			ID:              demoSeedID("entry", "fryto|qaren|void-out"),
+			Key:             "fryto|qaren|void-out",
+			Type:            EntryTypeOut,
+			Title:           "خرید لغوشده لوازم مصرفی قارن",
+			CategorySlug:    "packaging",
+			EnteredAmount:   "1750000",
+			OccurredAt:      demoTehranInstant(8, 11, 0),
+			SiteID:          &qaren,
+			UploaderSubject: demoFinanceSubject,
+			Void:            true,
+			VoidReason:      "ثبت تکراری فاکتور",
+		},
+		{
+			ID:              demoSeedID("entry", "fryto|salman|void-in"),
+			Key:             "fryto|salman|void-in",
+			Type:            EntryTypeIn,
+			Title:           "درآمد لغوشده فروش اشتباهی سلمان",
+			CategorySlug:    "other-income",
+			EnteredAmount:   "1100000",
+			OccurredAt:      demoTehranInstant(7, 15, 0),
+			SiteID:          &salman,
+			UploaderSubject: demoFinanceSubject,
+			Void:            true,
+			VoidReason:      "ثبت اشتباه مبلغ در صندوق",
+		},
+		{
+			ID:                demoSeedID("entry", "fryto|transfer|void-cash-qaren-to-saman"),
+			Key:               "fryto|transfer|void-cash-qaren-to-saman",
+			Type:              EntryTypeTransfer,
+			Title:             "انتقال لغوشده صندوق قارن به سامان",
+			EnteredAmount:     "4000000",
+			OccurredAt:        demoTehranInstant(6, 10, 0),
+			MoneyAccountKey:   "cash-qaren",
+			ToMoneyAccountKey: "bank-saman",
+			UploaderSubject:   demoFinanceSubject,
+			Void:              true,
+			VoidReason:        "انتقال در بانک انجام نشد",
+		},
+		{
+			ID:                  demoSeedID("entry", "fryto|qaren|adj-in"),
+			Key:                 "fryto|qaren|adj-in",
+			Type:                EntryTypeAdjustment,
+			AdjustmentDirection: EntryTypeIn,
+			Title:               "تعدیل تطبیق حساب",
+			Notes:               demoStrPtr("مغایرت شمارش صندوق قارن (اضافه صندوق)"),
+			EnteredAmount:       "350000",
+			OccurredAt:          demoTehranInstant(1, 23, 0),
+			MoneyAccountKey:     "cash-qaren",
+			SiteID:              &qaren,
+			UploaderSubject:     demoFinanceSubject,
+		},
+		{
+			ID:                  demoSeedID("entry", "fryto|salman|adj-out"),
+			Key:                 "fryto|salman|adj-out",
+			Type:                EntryTypeAdjustment,
+			AdjustmentDirection: EntryTypeOut,
+			Title:               "تعدیل تطبیق حساب",
+			Notes:               demoStrPtr("مغایرت شمارش صندوق سلمان (کسری صندوق)"),
+			EnteredAmount:       "250000",
+			OccurredAt:          demoTehranInstant(1, 23, 15),
+			MoneyAccountKey:     "cash-salman",
+			SiteID:              &salman,
+			UploaderSubject:     demoFinanceSubject,
+		},
+		{
+			ID:               demoSeedID("entry", "fryto|qaren|long-title-out"),
+			Key:              "fryto|qaren|long-title-out",
+			Type:             EntryTypeOut,
+			Title:            "تعمیر و سرویس کامل تجهیزات برودتی و یخچال‌های صنعتی آشپزخانه مرکزی شعبه قارن در هفته چهارم",
+			CategorySlug:     "repairs-maintenance",
+			EnteredAmount:    "1850000",
+			OccurredAt:       demoTehranInstant(4, 14, 0),
+			MoneyAccountKey:  "bank-saman",
+			SiteID:           &qaren,
+			UploaderSubject:  demoFinanceSubject,
+			ImmediatePayment: frytoImmPay("fryto|qaren|long-title-out", "bank-saman", &qaren, "1850000", "bank_transfer", demoTehranInstant(4, 14, 10), demoStrPtr("TRF-LONG-01"), nil, demoFinanceSubject),
+		},
+		{
+			ID:               demoSeedID("entry", "fryto|salman|overdue-partial-out"),
+			Key:              "fryto|salman|overdue-partial-out",
+			Type:             EntryTypeOut,
+			Title:            "خرید بسته‌بندی و کارتن برگر سلمان (بخشی پرداخت‌شده و سررسید گذشته)",
+			CategorySlug:     "packaging",
+			EnteredAmount:    "5000000",
+			OccurredAt:       demoTehranInstant(15, 11, 0),
+			DueOn:            demoDatePtr(-5),
+			MoneyAccountKey:  "bank-saman",
+			SiteID:           &salman,
+			UploaderSubject:  demoFinanceSubject,
+			ImmediatePayment: frytoImmPay("fryto|salman|overdue-partial-out", "bank-saman", &salman, "2000000", "bank_transfer", demoTehranInstant(15, 11, 15), demoStrPtr("TRF-PART-01"), nil, demoFinanceSubject),
+		},
+		{
+			ID:              demoSeedID("entry", "fryto|qaren|three-attachments-out"),
+			Key:             "fryto|qaren|three-attachments-out",
+			Type:            EntryTypeOut,
+			Title:           "تعمیر تجهیزات پخت قارن با سه پیوست",
+			CategorySlug:    "repairs-maintenance",
+			EnteredAmount:   "2900000",
+			OccurredAt:      demoTehranInstant(3, 12, 0),
+			MoneyAccountKey: "bank-saman",
+			SiteID:          &qaren,
+			UploaderSubject: demoFinanceSubject,
+			Attachments: []FrytoAttachmentSpec{
+				frytoAtt("fryto|qaren|three-attachments-out", "inv", AttachmentKindReceipt, "فاکتور اصلی تعمیرکار", "repair-inv.pdf", "application/pdf", 180000, 0),
+				frytoAtt("fryto|qaren|three-attachments-out", "before", AttachmentKindOther, "عکس قبل از تعمیر", "repair-before.jpg", "image/jpeg", 95000, 1),
+				frytoAtt("fryto|qaren|three-attachments-out", "after", AttachmentKindOther, "عکس بعد از تعمیر", "repair-after.jpg", "image/jpeg", 98000, 2),
+			},
+			ImmediatePayment: frytoImmPay("fryto|qaren|three-attachments-out", "bank-saman", &qaren, "2900000", "bank_transfer", demoTehranInstant(3, 12, 10), demoStrPtr("TRF-ATT3-01"), nil, demoFinanceSubject),
+		},
+		{
+			ID:                demoSeedID("entry", "fryto|transfer|unlabeled-owner-sara"),
+			Key:               "fryto|transfer|unlabeled-owner-sara",
+			Type:              EntryTypeTransfer,
+			Title:             "انتقال بین دو کارت شخصی بدون عنوان سارا محمدی",
+			EnteredAmount:     "1500000",
+			OccurredAt:        demoTehranInstant(2, 16, 0),
+			MoneyAccountKey:   "personal-owner-sara-pasargad",
+			ToMoneyAccountKey: "personal-owner-sara-parsian",
+			UploaderSubject:   demoFinanceSubject,
+		},
+		{
+			ID:                demoSeedID("entry", "fryto|transfer|saman-to-petty-qaren"),
+			Key:               "fryto|transfer|saman-to-petty-qaren",
+			Type:              EntryTypeTransfer,
+			Title:             "شارژ تنخواه آشپزخانه قارن از حساب سامان",
+			EnteredAmount:     "3000000",
+			OccurredAt:        demoTehranInstant(2, 17, 0),
+			MoneyAccountKey:   "bank-saman",
+			ToMoneyAccountKey: "petty-qaren",
 			UploaderSubject:   demoFinanceSubject,
 		},
 	}

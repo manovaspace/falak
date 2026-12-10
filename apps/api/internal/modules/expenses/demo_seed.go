@@ -218,16 +218,18 @@ func seedFrytoEntries(
 	accIDs map[string]uuid.UUID,
 ) error {
 	for _, spec := range specs {
-		_, err := store.Entry(ctx, spec.ID.String())
+		existing, err := store.Entry(ctx, spec.ID.String())
 		if err != nil && !errors.Is(err, ErrExpenseNotFound) {
 			return fmt.Errorf("lookup entry %q: %w", spec.Key, err)
 		}
+		shouldVoid := spec.Void && (errors.Is(err, ErrExpenseNotFound) || existing.RecordStatus != "void")
 		if errors.Is(err, ErrExpenseNotFound) {
 			minor, err := toMinorUnits(spec.EnteredAmount)
 			if err != nil {
 				return fmt.Errorf("entry %q amount: %w", spec.Key, err)
 			}
-			if spec.Type == EntryTypeTransfer {
+			switch spec.Type {
+			case EntryTypeTransfer:
 				fromID, ok := accIDs[spec.MoneyAccountKey]
 				if !ok {
 					return fmt.Errorf("transfer %q unknown from account %q", spec.Key, spec.MoneyAccountKey)
@@ -250,7 +252,55 @@ func seedFrytoEntries(
 				}); err != nil {
 					return fmt.Errorf("insert transfer %q: %w", spec.Key, err)
 				}
-			} else {
+			case EntryTypeAdjustment:
+				accID, ok := accIDs[spec.MoneyAccountKey]
+				if !ok {
+					return fmt.Errorf("adjustment %q unknown account %q", spec.Key, spec.MoneyAccountKey)
+				}
+				var minorInt int64
+				if _, scanErr := fmt.Sscan(minor, &minorInt); scanErr != nil {
+					return fmt.Errorf("adjustment %q minor units %q: %w", spec.Key, minor, scanErr)
+				}
+				_, movements, err := store.ListAccountMovements(ctx, accID)
+				if err != nil {
+					return fmt.Errorf("adjustment %q list movements: %w", spec.Key, err)
+				}
+				var upTo []AccountMovement
+				for _, m := range movements {
+					if !m.OccurredAt.After(spec.OccurredAt) {
+						upTo = append(upTo, m)
+					}
+				}
+				sysBalance := DeriveBalance(0, upTo)
+				var counted int64
+				switch spec.AdjustmentDirection {
+				case EntryTypeIn:
+					counted = sysBalance + minorInt
+				case EntryTypeOut:
+					counted = sysBalance - minorInt
+				default:
+					return fmt.Errorf("adjustment %q invalid direction %q", spec.Key, spec.AdjustmentDirection)
+				}
+				reason := spec.Notes
+				if reason == nil {
+					t := spec.Title
+					reason = &t
+				}
+				recID := demoSeedID("reconciliation", spec.Key)
+				entryID := spec.ID
+				occAt := spec.OccurredAt
+				if _, err := store.ReconcileMoneyAccount(ctx, ReconcileMoneyAccountInput{
+					ID:                  &recID,
+					EntryID:             &entryID,
+					ReconciledAt:        &occAt,
+					MoneyAccountID:      accID,
+					CountedBalanceMinor: counted,
+					Reason:              reason,
+					ActorSubject:        spec.UploaderSubject,
+				}); err != nil {
+					return fmt.Errorf("reconcile adjustment %q: %w", spec.Key, err)
+				}
+			default:
 				catID, ok := catIDs[spec.CategorySlug]
 				if !ok {
 					return fmt.Errorf("entry %q unknown category %q", spec.Key, spec.CategorySlug)
@@ -343,6 +393,19 @@ func seedFrytoEntries(
 				CreatedBySubject: spec.UploaderSubject,
 			}, false); err != nil {
 				return fmt.Errorf("insert attachment %q: %w", att.Key, err)
+			}
+		}
+		if shouldVoid {
+			var reasonPtr *string
+			if trimmed := strings.TrimSpace(spec.VoidReason); trimmed != "" {
+				reasonPtr = &trimmed
+			}
+			if err := store.VoidEntry(ctx, VoidExpenseInput{
+				ID:     spec.ID,
+				Actor:  spec.UploaderSubject,
+				Reason: reasonPtr,
+			}); err != nil {
+				return fmt.Errorf("void entry %q: %w", spec.Key, err)
 			}
 		}
 	}
