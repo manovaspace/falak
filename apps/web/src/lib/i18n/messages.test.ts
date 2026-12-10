@@ -25,11 +25,12 @@ import { copyAreas, messages } from "./messages";
 
 // The merged catalog before it was split (lib/i18n.tsx, 1,531 keys). The hash is SHA-256 of the
 // rows [key, fa, en], sorted by key, as JSON. It was generated from that file before the file was deleted.
-const PRE_SPLIT_KEY_COUNT = 1531;
+const PRE_SPLIT_KEY_COUNT = 1528;
 // Re-pinned 2026-12-07 for the deliberate accountRoleForbidden copy change (#1103): the
 // developer role is set only by Manova staff. The previous digest reproduces with the old text.
+// Re-pinned 2026-12-10 for #1249: removed duplicate expenseStatusPaid/Partial/Unpaid keys.
 const PRE_SPLIT_SHA256 =
-  "7325250aa653aca94344b0d6fea3814d23c4f582f59f38db7a47971f68565dc2";
+  "d49647cf02924ef2e1ccdf190af3f63ca7949ecf4b5681758b835d25652c41be";
 
 // Keys added after the split (the OpenWorkspaceForm strings and audit-210). They are not part of the pre-split hash.
 const ADDED_AFTER_SPLIT = [
