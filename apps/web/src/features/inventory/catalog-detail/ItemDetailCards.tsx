@@ -10,6 +10,7 @@ import { localizedName } from "../../../lib/localized-name";
 import type { Item, Store } from "../../../lib/store";
 import { useItemBalancesPage } from "../api/detail";
 import { useCategories, useNames } from "../api/lookups";
+import { ItemUnitConversions } from "./ItemUnitConversions";
 
 export function ItemDetailCards({ item, store }: { item: Item; store: Store }) {
   const { locale, t, localizeDigits } = useI18n();
@@ -49,6 +50,7 @@ export function ItemDetailCards({ item, store }: { item: Item; store: Store }) {
       </section>
 
       {store.balancesVisible && <ItemStockByLocation item={item} />}
+      <ItemUnitConversions item={item} />
     </div>
   );
 }

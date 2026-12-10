@@ -1,4 +1,25 @@
 import type { Movement } from "../domain/types";
+
+export type SupplierUnitConversion = {
+  id: string;
+  org_id: string;
+  supplier_party_id: string;
+  item_id: string;
+  supplier_unit: string;
+  stock_unit: string;
+  factor: string;
+  created_at: string;
+  updated_at: string;
+};
+
+export type UpsertUnitConversionInput = {
+  supplier_party_id: string;
+  item_id: string;
+  supplier_unit: string;
+  stock_unit: string;
+  factor: string;
+};
+
 import type {
   AccessRequest,
   AccessRequestInput,
@@ -2468,6 +2489,40 @@ export class OpsApiClient {
         client: this.sdkClient,
         path: { id },
         body: input,
+      }),
+    );
+  }
+
+  /** List supplier/item unit conversions (discrepancies.read or inventory.catalog.read). */
+  listUnitConversions(query?: {
+    supplier_party_id?: string;
+    item_id?: string;
+  }): Promise<{ items: SupplierUnitConversion[] }> {
+    return this.read(
+      this.sdkClient.get({
+        url: "/api/v1/discrepancies/unit-conversions",
+        query,
+      }),
+    ) as Promise<{ items: SupplierUnitConversion[] }>;
+  }
+
+  /** Create or update a supplier/item unit conversion (inventory.catalog.manage). */
+  upsertUnitConversion(
+    body: UpsertUnitConversionInput,
+  ): Promise<SupplierUnitConversion> {
+    return this.read(
+      this.sdkClient.put({
+        url: "/api/v1/discrepancies/unit-conversions",
+        body,
+      }),
+    ) as Promise<SupplierUnitConversion>;
+  }
+
+  /** Delete a supplier/item unit conversion (inventory.catalog.manage). */
+  async deleteUnitConversion(id: string): Promise<void> {
+    await this.read(
+      this.sdkClient.delete({
+        url: `/api/v1/discrepancies/unit-conversions/${encodeURIComponent(id)}`,
       }),
     );
   }

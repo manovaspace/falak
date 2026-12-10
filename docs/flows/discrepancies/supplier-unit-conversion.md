@@ -6,7 +6,7 @@ devices: [phone, tablet, desktop]
 routes: [/finance/expenses, /inventory, /discrepancies]
 permissions: [inventory.catalog.manage, inventory.catalog.read, discrepancies.read, finance.entries.write]
 entitlement: finance
-status: draft
+status: approved
 ---
 
 # Supplier unit on bill lines and conversion table (واحد تأمین‌کننده و جدول تبدیل)
