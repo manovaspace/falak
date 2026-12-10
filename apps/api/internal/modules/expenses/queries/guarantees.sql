@@ -25,6 +25,17 @@ SELECT
   ch.due_date::text AS due_date,
   ch.status,
   ch.status_at,
+  COALESCE((
+    SELECT e.id::text
+    FROM expenses.expenses e
+    WHERE e.org_id = ch.org_id
+      AND e.source_module = 'finance'
+      AND e.source_type = 'guarantee'
+      AND e.source_id = ch.id
+      AND e.record_status = 'posted'
+    ORDER BY e.created_at DESC, e.id DESC
+    LIMIT 1
+  ), '')::text AS enforced_entry_id,
   ch.note,
   ch.extras,
   ch.version,
@@ -68,7 +79,7 @@ INSERT INTO expenses.cheque_events (
 ) VALUES ($1, $2, $3, $4, $5, NULL, $6, $7, $8, $9, $10);
 
 -- name: GetGuaranteeForTransition :one
-SELECT direction, status, money_account_id, drawer_party_id, payee_party_id, amount_minor_units, version
+SELECT direction, status, serial, currency, cheque_book_id, money_account_id, site_id, drawer_party_id, payee_party_id, amount_minor_units, version
 FROM expenses.cheques
 WHERE org_id = $1 AND id = $2 AND purpose = 'guarantee'
 FOR UPDATE;
@@ -80,6 +91,38 @@ SET status = $3,
     version = version + 1,
     updated_at = now()
 WHERE org_id = $1 AND id = $2 AND purpose = 'guarantee';
+
+-- name: UpdateGuaranteeEnforced :exec
+UPDATE expenses.cheques
+SET status = $3,
+    status_at = $4,
+    money_account_id = $5,
+    site_id = $6,
+    version = version + 1,
+    updated_at = now()
+WHERE org_id = $1 AND id = $2 AND purpose = 'guarantee';
+
+-- name: GuaranteeDefaultFinancingCategoryID :one
+SELECT id
+FROM expenses.expense_categories
+WHERE org_id = sqlc.arg(org_id)
+  AND nature = 'financing'
+  AND is_active = true
+  AND (slug = 'deposit-lease' OR standard_category_code = 'deposit_lease' OR slug <> 'staff-advance')
+ORDER BY CASE WHEN slug = 'deposit-lease' THEN 0 WHEN standard_category_code = 'deposit_lease' THEN 1 ELSE 2 END,
+         sort_order ASC,
+         id ASC
+LIMIT 1;
+
+-- name: InsertGuaranteeDefaultFinancingCategory :one
+INSERT INTO expenses.expense_categories (
+  id, org_id, depth, nature, slug, name_fa, name_en, standard_category_code, sort_order
+) VALUES (
+  $1, $2, 1, 'financing', 'deposit-lease', 'رهن و ودیعه', 'Security Deposit', 'deposit_lease', 100
+)
+ON CONFLICT (org_id, slug) DO UPDATE
+SET nature = expenses.expense_categories.nature
+RETURNING id;
 
 -- name: InsertGuaranteeTransitionEvent :exec
 INSERT INTO expenses.cheque_events (
@@ -128,6 +171,17 @@ SELECT
   ch.due_date::text AS due_date,
   ch.status,
   ch.status_at,
+  COALESCE((
+    SELECT e.id::text
+    FROM expenses.expenses e
+    WHERE e.org_id = ch.org_id
+      AND e.source_module = 'finance'
+      AND e.source_type = 'guarantee'
+      AND e.source_id = ch.id
+      AND e.record_status = 'posted'
+    ORDER BY e.created_at DESC, e.id DESC
+    LIMIT 1
+  ), '')::text AS enforced_entry_id,
   ch.note,
   ch.extras,
   ch.version,

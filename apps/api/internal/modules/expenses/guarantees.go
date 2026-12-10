@@ -19,15 +19,16 @@ const (
 )
 
 var (
-	ErrGuaranteeNotFound      = errors.New("guarantee cheque not found")
-	ErrGuaranteeInvalidReason = errors.New("reason must be rent_deposit, employment, or contract")
-	ErrGuaranteeInvalidStatus = errors.New("invalid guarantee status")
-	ErrGuaranteePartyRequired = errors.New("party_id is required")
-	ErrGuaranteeSiteMismatch  = errors.New("site_id must match the money account site")
+	ErrGuaranteeNotFound        = errors.New("guarantee cheque not found")
+	ErrGuaranteeInvalidReason   = errors.New("reason must be rent_deposit, employment, or contract")
+	ErrGuaranteeInvalidStatus   = errors.New("invalid guarantee status")
+	ErrGuaranteePartyRequired   = errors.New("party_id is required")
+	ErrGuaranteeSiteMismatch    = errors.New("site_id must match the money account site")
+	ErrGuaranteeAccountRequired = errors.New("money_account_id is required to enforce a guarantee cheque")
 )
 
 // Guarantee is a guarantee cheque in the security register (purpose = guarantee).
-// It never creates payments, allocations, or balance changes.
+// It creates no payment, allocation, or balance change until enforced.
 type Guarantee struct {
 	ID                string          `json:"id"`
 	Direction         ChequeDirection `json:"direction"`
@@ -55,6 +56,7 @@ type Guarantee struct {
 	DueDate           string          `json:"due_date"`
 	Status            ChequeStatus    `json:"status"`
 	StatusAt          time.Time       `json:"status_at"`
+	EnforcedEntryID   *string         `json:"enforced_entry_id,omitempty"`
 	Note              *string         `json:"note"`
 	Extras            map[string]any  `json:"extras"`
 	Version           int             `json:"version"`
@@ -95,6 +97,8 @@ type GuaranteeTransitionInput struct {
 	Kind            ChequeEventKind
 	OccurredAt      time.Time
 	Reason          *string
+	MoneyAccountID  *uuid.UUID
+	CategoryID      *uuid.UUID
 	ExpectedVersion *int
 	ActorSubject    string
 }
@@ -196,6 +200,36 @@ func ApplyGuaranteeTransition(in GuaranteeTransitionSpecInput) (GuaranteeTransit
 		ToStatus:   toStatus,
 		Kind:       in.Kind,
 		Reason:     trimmedReason,
+	}, nil
+}
+
+// GuaranteeMoneyEffect describes the money movement posted by a guarantee transition.
+type GuaranteeMoneyEffect struct {
+	PostsMovement bool
+	EntryType     string
+}
+
+// GuaranteeTransitionMoneyEffect computes the money effect of a guarantee cheque
+// transition as a pure function:
+//   - return (held -> returned): no money movement.
+//   - enforce (held -> enforced): issued posts an out entry/payment; received posts an in entry/payment.
+func GuaranteeTransitionMoneyEffect(direction ChequeDirection, from, to ChequeStatus) (GuaranteeMoneyEffect, error) {
+	if !ValidChequeDirection(direction) {
+		return GuaranteeMoneyEffect{}, ErrChequeInvalidDirection
+	}
+	if from != ChequeStatusHeld || (to != ChequeStatusReturned && to != ChequeStatusEnforced) {
+		return GuaranteeMoneyEffect{}, ErrChequeInvalidTransition
+	}
+	if to == ChequeStatusReturned {
+		return GuaranteeMoneyEffect{}, nil
+	}
+	entryType := EntryTypeIn
+	if direction == ChequeDirectionIssued {
+		entryType = EntryTypeOut
+	}
+	return GuaranteeMoneyEffect{
+		PostsMovement: true,
+		EntryType:     entryType,
 	}, nil
 }
 

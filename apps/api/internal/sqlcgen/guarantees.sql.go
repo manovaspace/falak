@@ -86,6 +86,17 @@ SELECT
   ch.due_date::text AS due_date,
   ch.status,
   ch.status_at,
+  COALESCE((
+    SELECT e.id::text
+    FROM expenses.expenses e
+    WHERE e.org_id = ch.org_id
+      AND e.source_module = 'finance'
+      AND e.source_type = 'guarantee'
+      AND e.source_id = ch.id
+      AND e.record_status = 'posted'
+    ORDER BY e.created_at DESC, e.id DESC
+    LIMIT 1
+  ), '')::text AS enforced_entry_id,
   ch.note,
   ch.extras,
   ch.version,
@@ -124,6 +135,7 @@ type GetGuaranteeRow struct {
 	DueDate           string
 	Status            string
 	StatusAt          time.Time
+	EnforcedEntryID   string
 	Note              sql.NullString
 	Extras            json.RawMessage
 	Version           int32
@@ -160,6 +172,7 @@ func (q *Queries) GetGuarantee(ctx context.Context, arg GetGuaranteeParams) (Get
 		&i.DueDate,
 		&i.Status,
 		&i.StatusAt,
+		&i.EnforcedEntryID,
 		&i.Note,
 		&i.Extras,
 		&i.Version,
@@ -195,7 +208,7 @@ func (q *Queries) GetGuaranteeBookForIssue(ctx context.Context, arg GetGuarantee
 }
 
 const getGuaranteeForTransition = `-- name: GetGuaranteeForTransition :one
-SELECT direction, status, money_account_id, drawer_party_id, payee_party_id, amount_minor_units, version
+SELECT direction, status, serial, currency, cheque_book_id, money_account_id, site_id, drawer_party_id, payee_party_id, amount_minor_units, version
 FROM expenses.cheques
 WHERE org_id = $1 AND id = $2 AND purpose = 'guarantee'
 FOR UPDATE
@@ -209,7 +222,11 @@ type GetGuaranteeForTransitionParams struct {
 type GetGuaranteeForTransitionRow struct {
 	Direction        string
 	Status           string
+	Serial           string
+	Currency         string
+	ChequeBookID     uuid.NullUUID
 	MoneyAccountID   uuid.NullUUID
+	SiteID           uuid.NullUUID
 	DrawerPartyID    uuid.NullUUID
 	PayeePartyID     uuid.NullUUID
 	AmountMinorUnits int64
@@ -222,7 +239,11 @@ func (q *Queries) GetGuaranteeForTransition(ctx context.Context, arg GetGuarante
 	err := row.Scan(
 		&i.Direction,
 		&i.Status,
+		&i.Serial,
+		&i.Currency,
+		&i.ChequeBookID,
 		&i.MoneyAccountID,
+		&i.SiteID,
 		&i.DrawerPartyID,
 		&i.PayeePartyID,
 		&i.AmountMinorUnits,
@@ -252,6 +273,26 @@ func (q *Queries) GetGuaranteeMoneyAccount(ctx context.Context, arg GetGuarantee
 	var i GetGuaranteeMoneyAccountRow
 	err := row.Scan(&i.IsActive, &i.SiteID)
 	return i, err
+}
+
+const guaranteeDefaultFinancingCategoryID = `-- name: GuaranteeDefaultFinancingCategoryID :one
+SELECT id
+FROM expenses.expense_categories
+WHERE org_id = $1
+  AND nature = 'financing'
+  AND is_active = true
+  AND (slug = 'deposit-lease' OR standard_category_code = 'deposit_lease' OR slug <> 'staff-advance')
+ORDER BY CASE WHEN slug = 'deposit-lease' THEN 0 WHEN standard_category_code = 'deposit_lease' THEN 1 ELSE 2 END,
+         sort_order ASC,
+         id ASC
+LIMIT 1
+`
+
+func (q *Queries) GuaranteeDefaultFinancingCategoryID(ctx context.Context, orgID uuid.UUID) (uuid.UUID, error) {
+	row := q.db.QueryRowContext(ctx, guaranteeDefaultFinancingCategoryID, orgID)
+	var id uuid.UUID
+	err := row.Scan(&id)
+	return id, err
 }
 
 const insertGuaranteeCheque = `-- name: InsertGuaranteeCheque :exec
@@ -359,6 +400,29 @@ func (q *Queries) InsertGuaranteeCreatedEvent(ctx context.Context, arg InsertGua
 	return err
 }
 
+const insertGuaranteeDefaultFinancingCategory = `-- name: InsertGuaranteeDefaultFinancingCategory :one
+INSERT INTO expenses.expense_categories (
+  id, org_id, depth, nature, slug, name_fa, name_en, standard_category_code, sort_order
+) VALUES (
+  $1, $2, 1, 'financing', 'deposit-lease', 'رهن و ودیعه', 'Security Deposit', 'deposit_lease', 100
+)
+ON CONFLICT (org_id, slug) DO UPDATE
+SET nature = expenses.expense_categories.nature
+RETURNING id
+`
+
+type InsertGuaranteeDefaultFinancingCategoryParams struct {
+	ID    uuid.UUID
+	OrgID uuid.UUID
+}
+
+func (q *Queries) InsertGuaranteeDefaultFinancingCategory(ctx context.Context, arg InsertGuaranteeDefaultFinancingCategoryParams) (uuid.UUID, error) {
+	row := q.db.QueryRowContext(ctx, insertGuaranteeDefaultFinancingCategory, arg.ID, arg.OrgID)
+	var id uuid.UUID
+	err := row.Scan(&id)
+	return id, err
+}
+
 const insertGuaranteeTransitionEvent = `-- name: InsertGuaranteeTransitionEvent :exec
 INSERT INTO expenses.cheque_events (
   org_id, cheque_id, kind, occurred_at, actor_subject, from_status, to_status,
@@ -420,6 +484,17 @@ SELECT
   ch.due_date::text AS due_date,
   ch.status,
   ch.status_at,
+  COALESCE((
+    SELECT e.id::text
+    FROM expenses.expenses e
+    WHERE e.org_id = ch.org_id
+      AND e.source_module = 'finance'
+      AND e.source_type = 'guarantee'
+      AND e.source_id = ch.id
+      AND e.record_status = 'posted'
+    ORDER BY e.created_at DESC, e.id DESC
+    LIMIT 1
+  ), '')::text AS enforced_entry_id,
   ch.note,
   ch.extras,
   ch.version,
@@ -481,6 +556,7 @@ type ListGuaranteesRow struct {
 	DueDate           string
 	Status            string
 	StatusAt          time.Time
+	EnforcedEntryID   string
 	Note              sql.NullString
 	Extras            json.RawMessage
 	Version           int32
@@ -533,6 +609,7 @@ func (q *Queries) ListGuarantees(ctx context.Context, arg ListGuaranteesParams) 
 			&i.DueDate,
 			&i.Status,
 			&i.StatusAt,
+			&i.EnforcedEntryID,
 			&i.Note,
 			&i.Extras,
 			&i.Version,
@@ -551,6 +628,38 @@ func (q *Queries) ListGuarantees(ctx context.Context, arg ListGuaranteesParams) 
 		return nil, err
 	}
 	return items, nil
+}
+
+const updateGuaranteeEnforced = `-- name: UpdateGuaranteeEnforced :exec
+UPDATE expenses.cheques
+SET status = $3,
+    status_at = $4,
+    money_account_id = $5,
+    site_id = $6,
+    version = version + 1,
+    updated_at = now()
+WHERE org_id = $1 AND id = $2 AND purpose = 'guarantee'
+`
+
+type UpdateGuaranteeEnforcedParams struct {
+	OrgID          uuid.UUID
+	ID             uuid.UUID
+	Status         string
+	StatusAt       time.Time
+	MoneyAccountID uuid.NullUUID
+	SiteID         uuid.NullUUID
+}
+
+func (q *Queries) UpdateGuaranteeEnforced(ctx context.Context, arg UpdateGuaranteeEnforcedParams) error {
+	_, err := q.db.ExecContext(ctx, updateGuaranteeEnforced,
+		arg.OrgID,
+		arg.ID,
+		arg.Status,
+		arg.StatusAt,
+		arg.MoneyAccountID,
+		arg.SiteID,
+	)
+	return err
 }
 
 const updateGuaranteeStatus = `-- name: UpdateGuaranteeStatus :exec
