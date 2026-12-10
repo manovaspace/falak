@@ -16,25 +16,37 @@ export function ReasonDetailCards({
   const { total: usageCount } = useLedgerPage({ reason_code: reason.id }, 1);
 
   return (
-    <div className="detail-cards">
+    <div className="flex flex-col gap-6">
       <section className="mt-9 md:mt-12">
         <div className="flex items-center justify-between mb-4">
           <h3>{t("specifications")}</h3>
         </div>
-        <div className="detail-grid">
+        <dl className="m-0 grid grid-cols-2 gap-4 rounded-xl border border-border bg-card p-4 sm:grid-cols-3">
           <div>
-            <dt>{t("reasonType")}</dt>
-            <dd>{reason.type ? t(reason.type) : "—"}</dd>
+            <dt className="mb-1 text-xs text-muted-foreground">
+              {t("reasonType")}
+            </dt>
+            <dd className="m-0 text-sm font-semibold">
+              {reason.type ? t(reason.type) : "—"}
+            </dd>
           </div>
           <div>
-            <dt>{t("requiresDescription")}</dt>
-            <dd>{reason.isOther ? t("yes") : t("no")}</dd>
+            <dt className="mb-1 text-xs text-muted-foreground">
+              {t("requiresDescription")}
+            </dt>
+            <dd className="m-0 text-sm font-semibold">
+              {reason.isOther ? t("yes") : t("no")}
+            </dd>
           </div>
           <div>
-            <dt>{t("usageCount")}</dt>
-            <dd>{localizeDigits(String(usageCount))}</dd>
+            <dt className="mb-1 text-xs text-muted-foreground">
+              {t("usageCount")}
+            </dt>
+            <dd className="m-0 text-sm font-semibold">
+              {localizeDigits(String(usageCount))}
+            </dd>
           </div>
-        </div>
+        </dl>
       </section>
     </div>
   );

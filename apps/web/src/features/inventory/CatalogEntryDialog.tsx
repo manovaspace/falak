@@ -73,11 +73,6 @@ export default function CatalogEntryDialog({
   const filteredLogos = filterItemLogos(logoQuery, locale);
 
   useEffect(() => {
-    document.body.classList.add("dialog-open");
-    return () => document.body.classList.remove("dialog-open");
-  }, []);
-
-  useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") onClose();
     };
@@ -147,7 +142,7 @@ export default function CatalogEntryDialog({
         noValidate
         className="flex flex-col gap-4"
       >
-        <div className="catalog-form">
+        <div className="grid gap-4 mt-5">
           <Controller
             control={form.control}
             name="nameFa"

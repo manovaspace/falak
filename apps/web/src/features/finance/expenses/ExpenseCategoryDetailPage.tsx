@@ -85,30 +85,32 @@ export default function ExpenseCategoryDetailPage({ id }: { id: string }) {
   }
 
   return (
-    <div className="pt-12 pb-8 max-[35rem]:pt-8 catalog-detail">
-      <div className="catalog-detail__header">
+    <div className="pt-12 pb-8 max-[35rem]:pt-8">
+      <div className="flex items-center gap-4 mb-6">
         <BackButton
           className="border-border bg-card"
           label={t("back")}
           onClick={() => router.push("/finance/categories")}
         />
         {category && (
-          <div className="catalog-detail__title-wrap">
-            <h2>{primaryName}</h2>
-            <div className="catalog-detail__tags">
+          <div>
+            <h2 className="m-0 text-xl font-bold">{primaryName}</h2>
+            <div className="flex items-center gap-2 mt-1">
               <Badge variant={category.is_active ? "default" : "secondary"}>
                 {category.is_active ? t("active") : t("inactive")}
               </Badge>
               <Badge variant="outline">
                 {t(CATEGORY_NATURE_LABEL_KEYS[category.nature])}
               </Badge>
-              <span className="catalog-detail__subtext">{secondaryName}</span>
+              <span className="text-xs text-muted-foreground">
+                {secondaryName}
+              </span>
             </div>
           </div>
         )}
       </div>
 
-      <div className="catalog-detail__body">{body}</div>
+      <div>{body}</div>
     </div>
   );
 }
@@ -151,7 +153,7 @@ function CategoryDetailBody({
   };
 
   return (
-    <div className="detail-cards">
+    <div className="flex flex-col gap-6">
       <section className="mt-9 md:mt-12 space-y-4">
         <div className="flex items-center justify-between gap-2">
           <h3 className="m-0 text-sm font-semibold text-foreground">

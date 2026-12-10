@@ -16,23 +16,31 @@ export function LocationDetailCards({
   const { t, localizeDigits } = useI18n();
 
   return (
-    <div className="detail-cards">
+    <div className="flex flex-col gap-6">
       <section className="mt-9 md:mt-12">
         <div className="flex items-center justify-between mb-4">
           <h3>{t("specifications")}</h3>
         </div>
-        <div className="detail-grid">
+        <dl className="m-0 grid grid-cols-2 gap-4 rounded-xl border border-border bg-card p-4">
           <div>
-            <dt>{t("storageCondition")}</dt>
-            <dd>{location.type ? t(location.type) : t("ambient")}</dd>
+            <dt className="mb-1 text-xs text-muted-foreground">
+              {t("storageCondition")}
+            </dt>
+            <dd className="m-0 text-sm font-semibold">
+              {location.type ? t(location.type) : t("ambient")}
+            </dd>
           </div>
           {store.balancesVisible && location.itemCount !== undefined && (
             <div>
-              <dt>{t("skuCount")}</dt>
-              <dd>{localizeDigits(String(location.itemCount))}</dd>
+              <dt className="mb-1 text-xs text-muted-foreground">
+                {t("skuCount")}
+              </dt>
+              <dd className="m-0 text-sm font-semibold">
+                {localizeDigits(String(location.itemCount))}
+              </dd>
             </div>
           )}
-        </div>
+        </dl>
       </section>
 
       {store.balancesVisible && (

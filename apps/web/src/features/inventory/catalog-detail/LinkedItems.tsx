@@ -60,7 +60,11 @@ export function LinkedItems({
           onRetry={() => void result.refetch()}
         />
       )}
-      {result.data && total === 0 && <p className="field-hint">{t("empty")}</p>}
+      {result.data && total === 0 && (
+        <p className="-mt-1.5 text-xs leading-relaxed text-muted-foreground">
+          {t("empty")}
+        </p>
+      )}
       {items.length > 0 && (
         <RowList>
           {items.map((item) => (
