@@ -98,12 +98,15 @@ export function useExpenseWizardSubmit({
       amount,
       paidAmount,
       paidAll,
+      paymentMethod,
+      paidAt,
     } = values;
     const parsedAmount = digitsToNumber(amount);
     const parsedPaid = digitsToNumber(paidAll ? amount : paidAmount);
 
     const purchaseIso =
       normalizePurchaseInstant(purchaseAt) || new Date().toISOString();
+    const paidIso = normalizePurchaseInstant(paidAt) || purchaseIso;
     fields.form.clearErrors("root");
     const done = await submitState.run(async () => {
       try {
@@ -134,7 +137,10 @@ export function useExpenseWizardSubmit({
           !periodFrom &&
           !periodTo &&
           extraAttachments.length === 0 &&
-          serializedLines.length === 0;
+          serializedLines.length === 0 &&
+          (parsedPaid <= 0 ||
+            (paymentMethod !== "bank_transfer" &&
+              paymentMethod !== "card_on_pos"));
 
         if (useLegacyDraftPost && draftIdRef.current) {
           const fileToUpload = pendingFileRef.current;
@@ -216,9 +222,9 @@ export function useExpenseWizardSubmit({
                 ? {
                     payment: {
                       moneyAccountId: accountId,
-                      method: "cash",
+                      method: paymentMethod,
                       amount: String(parsedPaid),
-                      paidAt: purchaseIso,
+                      paidAt: paidIso,
                     },
                   }
                 : {}),

@@ -5,7 +5,7 @@ import { useDebouncedValue } from "../../../lib/use-debounced-value";
 import { useCan } from "../../../shared/capabilities";
 import { useSiteOptions } from "../../org";
 import { useCreateMoneyAccount, useMoneyAccounts } from "../api/money-accounts";
-import { usePartyOptions } from "../api/parties";
+import { usePartyLookup } from "../api/parties";
 import { useCreateProvider, useProviders } from "../api/providers";
 import type { ExpenseCategory } from "../model/categories";
 import type { Provider } from "../model/providers";
@@ -50,11 +50,10 @@ export function useExpenseWizardPickers({
   const [providerCanSave, setProviderCanSave] = useState(false);
 
   // Active M1 money accounts, counterparties (providers + parties), and people.
-  const canReadParties = can("parties.read");
+  const canReadParties = can("parties.names.read") || can("parties.read");
   const accountAll = useMoneyAccounts({ includeInactive: false });
   const providerAll = useProviders();
-  const partiesQuery = usePartyOptions({
-    includeInactive: false,
+  const partiesQuery = usePartyLookup({
     enabled: canReadParties,
   });
   const sitesQuery = useSiteOptions();

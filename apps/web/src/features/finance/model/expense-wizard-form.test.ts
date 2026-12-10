@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { ExpenseCategory } from "./categories";
 import {
+  defaultPaymentMethodForAccountKind,
   expenseWizardFieldErrors,
   expenseWizardFormDefaults,
   expenseWizardFormSchema,
@@ -191,5 +192,32 @@ describe("expenseWizardFormSchema", () => {
       toMoneyAccountId: "acc-2",
     });
     assert.equal(validTransfer.success, true);
+  });
+
+  it("derives default paymentMethod from money account kind and defaults paidAt to purchaseAt", () => {
+    const defaults = expenseWizardFormDefaults(
+      [OPTIONAL_CATEGORY],
+      () => "2026-12-06T10:00:00.000Z",
+    );
+    assert.equal(defaults.paymentMethod, "cash");
+    assert.equal(defaults.paidAt, defaults.purchaseAt);
+
+    assert.equal(defaultPaymentMethodForAccountKind("cash_box"), "cash");
+    assert.equal(defaultPaymentMethodForAccountKind("petty_cash"), "cash");
+    assert.equal(
+      defaultPaymentMethodForAccountKind("bank_account"),
+      "bank_transfer",
+    );
+    assert.equal(
+      defaultPaymentMethodForAccountKind("bank_card"),
+      "card_on_pos",
+    );
+    assert.equal(
+      defaultPaymentMethodForAccountKind("pos_terminal"),
+      "card_on_pos",
+    );
+    assert.equal(defaultPaymentMethodForAccountKind("marketplace"), "other");
+    assert.equal(defaultPaymentMethodForAccountKind("personal"), "other");
+    assert.equal(defaultPaymentMethodForAccountKind(undefined), "other");
   });
 });

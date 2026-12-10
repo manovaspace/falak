@@ -7,6 +7,30 @@ import type {
 import { normalizePurchaseInstant } from "./expense-edit";
 import { priceDigits } from "./price-format";
 
+export type DraftPaymentMethod =
+  | "cash"
+  | "bank_transfer"
+  | "card_on_pos"
+  | "other";
+
+function toLegacyDraftMethod(
+  method: DraftPaymentMethod,
+): "cash" | "card" | "transfer" | "other" {
+  if (method === "card_on_pos") return "card";
+  if (method === "bank_transfer") return "transfer";
+  if (method === "other") return "other";
+  return "cash";
+}
+
+function fromLegacyDraftMethod(
+  method: ApiExpenseDraft["payment_method"],
+): DraftPaymentMethod {
+  if (method === "card") return "card_on_pos";
+  if (method === "transfer") return "bank_transfer";
+  if (method === "other") return "other";
+  return "cash";
+}
+
 /**
  * Expense wizard draft state backed by the server-side `/api/v1/expenses/drafts`
  * endpoints. Drafts are never persisted in browser storage.
@@ -22,6 +46,8 @@ export type ExpenseWizardDraft = {
   paidAmount: string;
   /** "Paid in full" box: the paid amount follows the total. */
   paidAll: boolean;
+  paymentMethod?: DraftPaymentMethod;
+  paidAt?: string;
   accountId: string;
   providerId: string;
   siteId: string;
@@ -60,6 +86,8 @@ export function draftFromApi(api: ApiExpenseDraft): ExpenseWizardDraft {
     purchaseAt,
     paidAmount: api.paid_all ? "" : paidAmount,
     paidAll: api.paid_all,
+    paymentMethod: fromLegacyDraftMethod(api.payment_method),
+    paidAt: normalizePurchaseInstant(api.paid_at ?? "") || purchaseAt,
     accountId: api.account_id ?? "",
     providerId: api.provider_id ?? "",
     siteId: api.site_id ?? "",
@@ -97,7 +125,12 @@ export function draftToJsonInput(
     provider_id: draft.providerId || null,
     site_id: draft.siteId || null,
     paid_amount: paidNum > 0 ? String(paidNum) : null,
-    payment_method: paidNum > 0 ? "cash" : null,
+    payment_method:
+      paidNum > 0 ? toLegacyDraftMethod(draft.paymentMethod ?? "cash") : null,
+    paid_at:
+      paidNum > 0
+        ? normalizePurchaseInstant(draft.paidAt || draft.purchaseAt) || null
+        : null,
     paid_all: draft.paidAll,
     due_on: draft.dueOn || null,
     notes: draft.notes.trim() || null,
@@ -122,7 +155,12 @@ export function draftToMultipartInput(
     provider_id: draft.providerId,
     site_id: draft.siteId,
     paid_amount: paidNum > 0 ? String(paidNum) : "",
-    ...(paidNum > 0 ? { payment_method: "cash" as const } : {}),
+    ...(paidNum > 0
+      ? {
+          payment_method: toLegacyDraftMethod(draft.paymentMethod ?? "cash"),
+          paid_at: normalizePurchaseInstant(draft.paidAt || draft.purchaseAt),
+        }
+      : {}),
     paid_all: draft.paidAll,
     due_on: draft.dueOn,
     notes: draft.notes.trim(),
@@ -144,7 +182,12 @@ export function draftToPostInput(
     provider_id: draft.providerId || null,
     site_id: draft.siteId || null,
     paid_amount: paidNum > 0 ? String(paidNum) : null,
-    payment_method: paidNum > 0 ? "cash" : null,
+    payment_method:
+      paidNum > 0 ? toLegacyDraftMethod(draft.paymentMethod ?? "cash") : null,
+    paid_at:
+      paidNum > 0
+        ? normalizePurchaseInstant(draft.paidAt || draft.purchaseAt) || null
+        : null,
     due_on: showDueDate && draft.dueOn ? draft.dueOn : null,
     notes: draft.notes.trim() || null,
   };

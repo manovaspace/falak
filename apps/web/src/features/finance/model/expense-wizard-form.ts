@@ -1,3 +1,7 @@
+import type {
+  ClosedPaymentMethod,
+  MoneyAccountKind,
+} from "@falak/core/api/generated";
 import { z } from "zod";
 import {
   type CreateEntryKind,
@@ -8,6 +12,31 @@ import type { MessageKey } from "../../../lib/i18n";
 import type { ErrorCopy } from "../../../shared/errors";
 import type { ExpenseCategory } from "./categories";
 import { digitsToNumber } from "./expense-wizard";
+
+export const WIZARD_PAYMENT_METHODS = [
+  "cash",
+  "bank_transfer",
+  "card_on_pos",
+  "other",
+] as const satisfies readonly ClosedPaymentMethod[];
+
+export type WizardPaymentMethod = (typeof WIZARD_PAYMENT_METHODS)[number];
+
+/** Derives the default wizard payment method from a money account's kind. */
+export function defaultPaymentMethodForAccountKind(
+  kind?: MoneyAccountKind | string | null,
+): WizardPaymentMethod {
+  if (kind === "cash_box" || kind === "petty_cash" || kind === "cash") {
+    return "cash";
+  }
+  if (kind === "bank_account" || kind === "bank") {
+    return "bank_transfer";
+  }
+  if (kind === "bank_card" || kind === "pos_terminal" || kind === "card") {
+    return "card_on_pos";
+  }
+  return "other";
+}
 
 export type ExpenseWizardFormValues = {
   amount: string;
@@ -23,6 +52,8 @@ export type ExpenseWizardFormValues = {
   siteId: string;
   paidAmount: string;
   paidAll: boolean;
+  paymentMethod: WizardPaymentMethod;
+  paidAt: string;
   dueOn: string;
   notes: string;
 };
@@ -45,11 +76,12 @@ export function expenseWizardFormDefaults(
   categories: readonly ExpenseCategory[] = [],
   now: () => string = () => new Date().toISOString(),
 ): ExpenseWizardFormValues {
+  const purchaseAt = now();
   return {
     amount: "",
     categoryId: categories[0]?.id || "",
     title: "",
-    purchaseAt: now(),
+    purchaseAt,
     accountId: "",
     toMoneyAccountId: "",
     providerId: "",
@@ -59,6 +91,8 @@ export function expenseWizardFormDefaults(
     siteId: "",
     paidAmount: "",
     paidAll: false,
+    paymentMethod: "cash",
+    paidAt: purchaseAt,
     dueOn: "",
     notes: "",
   };
@@ -150,6 +184,8 @@ export function expenseWizardFormSchema(
       siteId: z.string(),
       paidAmount: z.string(),
       paidAll: z.boolean(),
+      paymentMethod: z.enum(WIZARD_PAYMENT_METHODS),
+      paidAt: z.string(),
       dueOn: z.string(),
       notes: z.string(),
     })

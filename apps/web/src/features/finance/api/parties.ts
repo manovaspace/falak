@@ -3,7 +3,9 @@
 import type {
   CreatePartyInput,
   ListPartiesData,
+  LookupPartiesData,
   Party,
+  PartyKind,
   PartyPaymentDetailInput,
   PartyRole,
   PartyRoleInput,
@@ -17,6 +19,7 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import { opsApi } from "../../../shared/api";
+import { useCan } from "../../../shared/capabilities";
 import { partyDirectoryKeys } from "./keys";
 
 export type PartyOption = {
@@ -61,6 +64,51 @@ export function usePartyOptions(
       );
     },
     enabled: options.enabled ?? true,
+  });
+  return {
+    parties: query.data ?? [],
+    isPending: query.isPending,
+    isError: query.isError,
+    refetch: query.refetch,
+  };
+}
+
+/**
+ * Looks up active organization party names via `GET /parties/lookup`, gated by
+ * `can("parties.names.read") || can("parties.read")` so pickers work for
+ * roles like accountant without triggering 403s on the full directory.
+ */
+export function usePartyLookup(
+  options: {
+    q?: string;
+    type?: PartyKind;
+    role?: PartyRole;
+    limit?: number;
+    enabled?: boolean;
+  } = {},
+) {
+  const can = useCan();
+  const canLookup = can("parties.names.read") || can("parties.read");
+  const queryParams: NonNullable<LookupPartiesData["query"]> = {
+    ...(options.q ? { q: options.q } : {}),
+    ...(options.type ? { type: options.type } : {}),
+    ...(options.role ? { role: options.role } : {}),
+    limit: options.limit ?? 50,
+  };
+  const query = useQuery({
+    queryKey: partyDirectoryKeys.lookup(queryParams),
+    queryFn: async () => {
+      const page = await opsApi.lookupParties(queryParams);
+      return (page.items ?? []).map(
+        (party): PartyOption => ({
+          id: party.id,
+          displayName: party.name,
+          kind: party.type,
+          isActive: party.status === "active",
+        }),
+      );
+    },
+    enabled: canLookup && (options.enabled ?? true),
   });
   return {
     parties: query.data ?? [],

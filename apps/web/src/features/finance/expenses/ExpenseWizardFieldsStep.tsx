@@ -173,7 +173,7 @@ export function ExpenseWizardFieldsStep({
                           size="sm"
                           onClick={() => {
                             markDirty();
-                            field.onChange(
+                            fields.setPurchaseAt(
                               shiftInstantToTehranDay(field.value, item.day),
                             );
                           }}
@@ -198,7 +198,7 @@ export function ExpenseWizardFieldsStep({
                   onValueChange={(next) => {
                     if (next) {
                       markDirty();
-                      field.onChange(next);
+                      fields.setPurchaseAt(next);
                     }
                   }}
                   locale={locale}
@@ -364,6 +364,7 @@ export function ExpenseWizardFieldsStep({
             fields={fields}
             pickers={pickers}
             markDirty={markDirty}
+            parsedPaid={parsedPaid}
             paidDigits={paidDigits}
             showDueDate={showDueDate}
             vis={vis}

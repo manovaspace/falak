@@ -22,6 +22,8 @@ const wizardDraft = (
   purchaseAt: "2026-11-01T14:25:00.000Z",
   paidAmount: "100000",
   paidAll: false,
+  paymentMethod: "cash",
+  paidAt: "2026-11-01T14:25:00.000Z",
   accountId: "account-1",
   providerId: "provider-1",
   siteId: "site-1",

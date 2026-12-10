@@ -1,5 +1,9 @@
-import { AmountInput, Checkbox } from "@manovaspace/ui";
-import { FormField, PickerTrigger } from "@manovaspace/ui/experimental";
+import { AmountInput, Button, Checkbox } from "@manovaspace/ui";
+import {
+  FormField,
+  PickerTrigger,
+  WheelDateTimePicker,
+} from "@manovaspace/ui/experimental";
 import {
   FormControlField,
   FormValidatedField,
@@ -8,8 +12,12 @@ import Icon from "../../../components/Icon";
 import { OptionalWheelDatePicker } from "../../../components/OptionalWheelDatePicker";
 import type { entryFieldVisibility } from "../../../lib/entry-rules";
 import { useI18n } from "../../../lib/i18n";
+import { closedPaymentMethodLabelKeys } from "../../../lib/payment-rules";
 import type { ExpenseCategory } from "../model/categories";
-import type { ExpenseWizardFieldErrors } from "../model/expense-wizard-form";
+import {
+  type ExpenseWizardFieldErrors,
+  WIZARD_PAYMENT_METHODS,
+} from "../model/expense-wizard-form";
 import { EntryWizardCoreFields } from "./EntryWizardSections";
 import { ExpenseSiteField } from "./ExpenseSiteField";
 import {
@@ -29,6 +37,7 @@ export function ExpenseWizardDetailFields({
   fields,
   pickers,
   markDirty,
+  parsedPaid,
   paidDigits,
   showDueDate,
   vis,
@@ -39,6 +48,7 @@ export function ExpenseWizardDetailFields({
   fields: ExpenseWizardFields;
   pickers: ExpenseWizardPickers;
   markDirty: () => void;
+  parsedPaid: number;
   paidDigits: string;
   showDueDate: boolean;
   vis: ReturnType<typeof entryFieldVisibility>;
@@ -48,7 +58,15 @@ export function ExpenseWizardDetailFields({
 }) {
   const { t, locale, localizeDigits } = useI18n();
   const { form, values } = fields;
-  const { amount, periodFrom, periodTo, siteId, paidAll } = values;
+  const {
+    amount,
+    purchaseAt,
+    paymentMethod,
+    periodFrom,
+    periodTo,
+    siteId,
+    paidAll,
+  } = values;
   const {
     setIsProviderPageOpen,
     setProviderQuery,
@@ -145,6 +163,57 @@ export function ExpenseWizardDetailFields({
           </div>
         </div>
       </div>
+
+      {/* Payment method and payment date only when paid > 0 */}
+      {parsedPaid > 0 && (
+        <>
+          <fieldset className="flex flex-col gap-1.5 border-0 p-0 m-0">
+            <legend className="mb-1.5 p-0 text-xs font-semibold text-foreground">
+              {t("paymentMethod")}
+            </legend>
+            <div className="flex flex-wrap items-center gap-1.5">
+              {WIZARD_PAYMENT_METHODS.map((option) => (
+                <Button
+                  key={option}
+                  type="button"
+                  variant={paymentMethod === option ? "default" : "secondary"}
+                  size="touch"
+                  aria-pressed={paymentMethod === option}
+                  onClick={() => {
+                    markDirty();
+                    fields.selectPaymentMethod(option);
+                  }}
+                >
+                  {t(closedPaymentMethodLabelKeys[option])}
+                </Button>
+              ))}
+            </div>
+          </fieldset>
+
+          <FormControlField
+            control={form.control}
+            name="paidAt"
+            label={t("paymentDate")}
+          >
+            {(field) => (
+              <WheelDateTimePicker
+                placeholder={t("paymentDate")}
+                value={field.value || purchaseAt}
+                onValueChange={(next) => {
+                  if (next) {
+                    markDirty();
+                    fields.setPaidAt(next);
+                  }
+                }}
+                locale={locale}
+                timeZone="Asia/Tehran"
+                size="touch"
+                className="w-full"
+              />
+            )}
+          </FormControlField>
+        </>
+      )}
 
       {/* Due date only while money is still owed */}
       {showDueDate && (

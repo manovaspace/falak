@@ -344,4 +344,156 @@ describe("ExpenseWizard behaviour and composition", () => {
     assert.deepEqual(extraCalls, [{ entryId: "created-1", position: 1 }]);
     assert.ok(screen.getByRole("button", { name: messages.fa.returnHome }));
   });
+
+  it("AC-1: derives bank_transfer when a bank_account is selected and submits payment.method", async () => {
+    const queryClient = setupClient([SAMPLE_CATEGORY]);
+    queryClient.setQueryData(moneyAccountKeys.list("", false), [
+      {
+        id: "acc-bank",
+        kind: "bank_account",
+        label: "حساب بانکی ملت",
+        currency: "IRR",
+        balanceMinorUnits: 0,
+        isTipBox: false,
+        isActive: true,
+        allowedActions: [],
+      },
+    ]);
+    queryClient.setQueryData(iamKeys.sites, [
+      { id: "s1", name: "Main", active: true },
+    ]);
+    seedTestSession(["finance.entries.read", "finance.entries.write"]);
+
+    let capturedBody: Record<string, unknown> | undefined;
+    opsApi.createEntry = async (body) => {
+      capturedBody = body as unknown as Record<string, unknown>;
+      return {
+        id: "created-ac1",
+      } as unknown as Awaited<ReturnType<typeof opsApi.createEntry>>;
+    };
+
+    renderWithProviders(
+      <DialogProvider>
+        <ExpenseWizard
+          orgId="org-1"
+          userId="u1"
+          onSubmit={async () => {}}
+          onClose={() => {}}
+        />
+      </DialogProvider>,
+      { queryClient },
+    );
+
+    fireEvent.click(
+      screen.getByRole("button", { name: messages.fa.continueWithoutImage }),
+    );
+    fireEvent.change(screen.getByLabelText(new RegExp(messages.fa.amount)), {
+      target: { value: "50000" },
+    });
+    fireEvent.change(
+      screen.getByLabelText(new RegExp(messages.fa.expensePaid)),
+      { target: { value: "50000" } },
+    );
+
+    // Open account picker and choose the bank_account
+    const accountTrigger = document.getElementById("wizard-expense-account");
+    assert.ok(accountTrigger);
+    fireEvent.click(accountTrigger);
+    fireEvent.click(await screen.findByText("حساب بانکی ملت"));
+
+    const bankTransferBtn = await screen.findByRole("button", {
+      name: messages.fa.paymentMethodBankTransfer,
+    });
+    assert.equal(bankTransferBtn.getAttribute("aria-pressed"), "true");
+
+    const submitBtn = screen.getByRole("button", {
+      name: messages.fa.submit,
+    }) as HTMLButtonElement;
+    assert.equal(submitBtn.disabled, false);
+    fireEvent.click(submitBtn);
+
+    await screen.findByText(messages.fa.saveSuccess);
+    const payment = capturedBody?.payment as
+      | { method?: string; money_account_id?: string; paid_at?: string }
+      | undefined;
+    assert.equal(payment?.money_account_id, "acc-bank");
+    assert.equal(payment?.method, "bank_transfer");
+    assert.ok(payment?.paid_at);
+  });
+
+  it("AC-2 & AC-3: sends paidAt != occurred_at when paid > 0, and omits payment when paid = 0", async () => {
+    const { buildCreateEntryBody } = await import("../model/entry-input");
+    const { normalizePurchaseInstant } = await import(
+      "../../../lib/expense-edit"
+    );
+
+    // AC-2: paidAt differs from purchaseAt
+    const purchaseIso = normalizePurchaseInstant("2026-12-01T10:00:00.000Z");
+    const paidIso = normalizePurchaseInstant("2026-12-05T14:30:00.000Z");
+    const paidBody = buildCreateEntryBody({
+      type: "out",
+      categoryId: "cat-1",
+      amount: "100000",
+      occurredAt: purchaseIso,
+      moneyAccountId: "acc-1",
+      payment: {
+        moneyAccountId: "acc-1",
+        method: "card_on_pos",
+        amount: "100000",
+        paidAt: paidIso,
+      },
+    }) as {
+      occurred_at?: string;
+      payment?: { paid_at?: string; method?: string };
+    };
+    assert.equal(paidBody.occurred_at, purchaseIso);
+    assert.equal(paidBody.payment?.paid_at, paidIso);
+    assert.notEqual(paidBody.payment?.paid_at, paidBody.occurred_at);
+    assert.equal(paidBody.payment?.method, "card_on_pos");
+
+    // AC-3: paid = 0 with due_on -> unpaid bill with no payment
+    let capturedUnpaid: Record<string, unknown> | undefined;
+    renderWizard();
+    opsApi.createEntry = async (body) => {
+      capturedUnpaid = body as unknown as Record<string, unknown>;
+      return {
+        id: "created-ac3",
+      } as unknown as Awaited<ReturnType<typeof opsApi.createEntry>>;
+    };
+
+    fireEvent.click(
+      screen.getByRole("button", { name: messages.fa.continueWithoutImage }),
+    );
+    fireEvent.change(screen.getByLabelText(new RegExp(messages.fa.amount)), {
+      target: { value: "80000" },
+    });
+
+    // Payment method & payment date are hidden when paid = 0
+    assert.equal(
+      screen.queryByRole("button", {
+        name: messages.fa.paymentMethodBankTransfer,
+      }),
+      null,
+    );
+
+    const submitBtn = screen.getByRole("button", {
+      name: messages.fa.submit,
+    }) as HTMLButtonElement;
+    assert.equal(submitBtn.disabled, false);
+    fireEvent.click(submitBtn);
+
+    await screen.findByText(messages.fa.saveSuccess);
+    assert.equal(capturedUnpaid?.payment, undefined);
+    assert.equal(capturedUnpaid?.amount, "80000");
+
+    const unpaidWithDue = buildCreateEntryBody({
+      type: "out",
+      categoryId: "cat-1",
+      amount: "80000",
+      occurredAt: purchaseIso,
+      dueOn: "2026-12-20",
+    }) as { due_on?: string; payment?: unknown };
+    assert.equal(unpaidWithDue.due_on, "2026-12-20");
+    assert.equal(unpaidWithDue.payment, undefined);
+  });
 });
