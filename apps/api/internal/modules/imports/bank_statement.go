@@ -297,12 +297,7 @@ func (h Handler) importBankStatement(c fiber.Ctx) error {
 
 	reqLines := make([]lineRequest, 0, len(lines))
 	for _, l := range lines {
-		reqLines = append(reqLines, lineRequest{
-			ExternalID:     l.ExternalID,
-			RawValues:      l.RawValues,
-			MappingResult:  l.MappingResult,
-			SuggestedMatch: l.SuggestedMatch,
-		})
+		reqLines = append(reqLines, lineRequest(l))
 	}
 	in, err := h.validateCreate(c, createRequest{
 		IdempotencyKey: idem,
