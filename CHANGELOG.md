@@ -1,5 +1,38 @@
 # Changelog
 
+## [0.50.0](https://github.com/manovaspace/falak/compare/v0.49.0...v0.50.0) (2026-12-10)
+
+
+### Features
+
+* **assets:** add M5 assets web UI (/assets, /assets/[id], /assets/counts) ([#1244](https://github.com/manovaspace/falak/issues/1244)) ([f333ca6](https://github.com/manovaspace/falak/commit/f333ca61392b9a25db133e60bc7b4a511e19a725)), closes [#457](https://github.com/manovaspace/falak/issues/457)
+* **cheques:** add front_photo, back_photo, and sayad_screenshot attachment kinds ([#1238](https://github.com/manovaspace/falak/issues/1238)) ([e6df03b](https://github.com/manovaspace/falak/commit/e6df03bae5a76dfd62b7e786e8fbaeaf6f3543b0)), closes [#1231](https://github.com/manovaspace/falak/issues/1231)
+* **cheques:** add sort, search, and multi-status filter on GET /api/v1/cheques ([#1240](https://github.com/manovaspace/falak/issues/1240)) ([0444c8b](https://github.com/manovaspace/falak/commit/0444c8bc44dee8591a804ed51d4f81d52ae46aa9)), closes [#1232](https://github.com/manovaspace/falak/issues/1232)
+* **cheques:** link or create supplier payment on cheque transfer ([#1241](https://github.com/manovaspace/falak/issues/1241)) ([082727c](https://github.com/manovaspace/falak/commit/082727c33d25f537630327970d5512f9666ceef6)), closes [#1230](https://github.com/manovaspace/falak/issues/1230)
+* **discrepancies:** add supplier unit conversion table and missing_conversion check ([e8d9457](https://github.com/manovaspace/falak/commit/e8d9457d8b451acce23c570e6a8beca47d7659b9))
+* **discrepancies:** add supplier unit conversion table and missing_conversion check ([714becb](https://github.com/manovaspace/falak/commit/714becbb99c9f444717beccebf80ee8c672b468f)), closes [#675](https://github.com/manovaspace/falak/issues/675)
+* **finance:** add bank statement import UI (/finance/imports) ([326ca55](https://github.com/manovaspace/falak/commit/326ca550179c84850e26421bd69650cca22ce632))
+* **finance:** add bank statement import UI (/finance/imports) ([070c9db](https://github.com/manovaspace/falak/commit/070c9db897383a377f778c284651edf89b60fec9)), closes [#461](https://github.com/manovaspace/falak/issues/461)
+* **finance:** add purchases linking UI for bill-first and receive-first flows ([#1243](https://github.com/manovaspace/falak/issues/1243)) ([dd07040](https://github.com/manovaspace/falak/commit/dd07040b18d955794194293aaca92f9c870ff3cc)), closes [#459](https://github.com/manovaspace/falak/issues/459)
+* **guarantees:** post money movement on guarantee enforce ([#1239](https://github.com/manovaspace/falak/issues/1239)) ([aa1f4a0](https://github.com/manovaspace/falak/commit/aa1f4a02801e9f7eb19afeb66ab0dfde550be72e)), closes [#1233](https://github.com/manovaspace/falak/issues/1233)
+* **imports:** add bank statement CSV/TSV adapter and flow spec ([5cfa049](https://github.com/manovaspace/falak/commit/5cfa049af4712f78b2da44ed881f24a89bb19687))
+* **imports:** add bank statement CSV/TSV adapter and flow spec ([ef569b4](https://github.com/manovaspace/falak/commit/ef569b4260dd4785f1cbe3cda86da8435f725a65)), closes [#461](https://github.com/manovaspace/falak/issues/461)
+* **inventory:** add supplier unit conversion table UI on item detail ([fdab2c3](https://github.com/manovaspace/falak/commit/fdab2c37eed922f9660bea6728cc02c1366b6de5))
+* **inventory:** add supplier unit conversion table UI on item detail ([603aca2](https://github.com/manovaspace/falak/commit/603aca2437cb194ba360550a909315a3b85b1e1c)), closes [#675](https://github.com/manovaspace/falak/issues/675)
+* **ledger:** add staff/ops report-source writer endpoint ([62ee3f8](https://github.com/manovaspace/falak/commit/62ee3f89fd38635ccb9461221445840ec3ad12fb))
+* **ledger:** add staff/ops report-source writer endpoint ([239f4da](https://github.com/manovaspace/falak/commit/239f4daea3bad5970849e4a5a3beac01f88c34d0)), closes [#460](https://github.com/manovaspace/falak/issues/460)
+* **web:** adopt capability field schema in finance forms ([948c436](https://github.com/manovaspace/falak/commit/948c436a2ffa21dfc2a63a24ae944bcb1c224ed5))
+* **web:** adopt capability field schema in finance forms ([937dad2](https://github.com/manovaspace/falak/commit/937dad20be0c9150f08166b5b691f30b03dcaedd)), closes [#1160](https://github.com/manovaspace/falak/issues/1160)
+
+
+### Bug Fixes
+
+* **web:** fix viewport, sheet scroll, sticky navbar, RTL, and tablet responsiveness ([0ad7ba7](https://github.com/manovaspace/falak/commit/0ad7ba7af091607d2e138e8579c3b6da71c8efb2))
+* **web:** fix viewport, sheet scroll, sticky navbar, RTL, and tablet responsiveness ([8838bb9](https://github.com/manovaspace/falak/commit/8838bb9752bd2945a741e64167e72f6b33463d43))
+* **web:** keep searchable picker sheet sized above mobile keyboard ([fd685a4](https://github.com/manovaspace/falak/commit/fd685a416f4ccc1e0f4f7d354c8c0c777bed398d))
+* **web:** keep searchable picker sheet sized above mobile keyboard ([449ad20](https://github.com/manovaspace/falak/commit/449ad2072e73aa09a2c5ac31579fadee0af81b1b)), closes [#1201](https://github.com/manovaspace/falak/issues/1201)
+* **web:** remove nested scroll containers in ExpenseDetailDialog ([#1242](https://github.com/manovaspace/falak/issues/1242)) ([49b0500](https://github.com/manovaspace/falak/commit/49b0500208bade35491bf013e1b553fd3bae5ed5))
+
 ## [0.49.0](https://github.com/manovaspace/falak/compare/v0.48.0...v0.49.0) (2026-12-08)
 
 
