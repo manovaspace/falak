@@ -19,12 +19,7 @@ export const KIT_DIST = "apps/web/node_modules/@manovaspace/ui/dist";
 // Classes with no reference that must stay. Shrink-only: an entry fails once the class is
 // referenced again or removed from the CSS, and every entry needs a reason. Each entry below
 // is read as text by a test (the test checks globals.css, so the selector must stay).
-export const UNUSED_ALLOW = {
-  "action-card":
-    "Pinned selector .action-card:hover in apps/web/src/app/reduced-motion.test.ts",
-  "dialog-backdrop":
-    "Pinned selector .dialog-backdrop in the reduced-motion block of apps/web/src/app/reduced-motion.test.ts",
-};
+export const UNUSED_ALLOW = {};
 
 // Folder names that are never scanned: dependencies, VCS data, and build or cache output.
 // Build output repeats the source classes (storybook-static holds the compiled globals.css),

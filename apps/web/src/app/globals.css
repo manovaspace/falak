@@ -15,6 +15,8 @@
 
 @theme {
   --animate-orbit-travel: orbit-travel 1.2s ease-out 1 both;
+  --animate-chip-enter: chip-in 180ms ease-out both;
+  --animate-chip-leave: chip-out 150ms ease-in both;
 }
 
 @utility scrollbar-none {
@@ -50,6 +52,12 @@
   --color-tone-coral-soft: var(--coral-soft);
   --color-tone-gold: var(--gold-ink);
   --color-tone-gold-soft: var(--gold-soft);
+  --color-warning-ink: var(--warning-ink);
+  --color-gold-soft: var(--gold-soft);
+  --color-row-divider: var(
+    --row-divider,
+    color-mix(in srgb, var(--foreground) 8%, transparent)
+  );
   --color-tone-slate: var(--slate-ink);
   --color-tone-slate-soft: var(--slate-soft);
   --color-avatar-sage: var(--avatar-green-ink);
@@ -202,29 +210,6 @@
   }
 }
 
-html[dir="rtl"] .brand > span:last-child {
-  direction: rtl;
-  text-align: right;
-}
-
-html[dir="rtl"] .dialog {
-  direction: rtl;
-}
-
-.brand {
-  display: flex;
-  align-items: center;
-  gap: 0.65rem;
-  font-size: 1.2rem;
-  font-weight: 800;
-  letter-spacing: -0.03em;
-}
-
-.app-content {
-  width: min(calc(100% - 2.5rem), var(--content));
-  margin-inline: auto;
-}
-
 /* Gutter and bottom spacing the list shell hands to the kit ListPage (inset="shell"). */
 .list-page-frame {
   --list-page-gutter: 1rem;
@@ -247,12 +232,6 @@ html[dir="rtl"] .dialog {
    (AppListPage `searchHidden`). The selector matches the field wrapper that holds the input. */
 .list-page-search-hidden div:has(> div > input[autocomplete="off"]) {
   display: none;
-}
-
-.row-action {
-  color: var(--primary);
-  background: transparent;
-  font-weight: 650;
 }
 
 /* Touch targets. Below the rail breakpoint (lg = 64rem) every action reaches
@@ -310,12 +289,6 @@ html[dir="rtl"] .dialog {
   }
 }
 
-@keyframes drawer-in {
-  from {
-    transform: translateX(100%);
-  }
-}
-
 /* ProgressiveDialog's header close is a plain kit icon button; flatten it to
    match the ResponsiveSheet header controls (no card shadow, no border). */
 [data-slot="dialog-header"]:has(~ * [data-slot="progressive-dialog-content"])
@@ -323,39 +296,6 @@ html[dir="rtl"] .dialog {
   box-shadow: none;
   border-color: transparent;
   background: transparent;
-}
-
-.sheet-list {
-  display: grid;
-  gap: 0.6rem;
-  margin-top: 1.25rem;
-}
-
-.sheet-option {
-  display: flex;
-  width: 100%;
-  align-items: center;
-  gap: 0.9rem;
-  padding: 0.75rem 1rem;
-  border: none;
-  border-block-end: 1px solid
-    var(--row-divider, color-mix(in srgb, var(--foreground) 8%, transparent));
-  border-radius: 0;
-  text-align: start;
-  background: transparent;
-  transition: background-color 160ms ease;
-}
-
-.sheet-option:last-child {
-  border-block-end: 0;
-}
-
-.sheet-option:hover {
-  background: color-mix(in srgb, var(--foreground) 4%, transparent);
-}
-
-.sheet-option:active {
-  background: color-mix(in srgb, var(--foreground) 8%, transparent);
 }
 
 /* The class sits on the kit SearchInput wrapper, which is the bordered box. */
@@ -366,93 +306,6 @@ html[dir="rtl"] .dialog {
   box-shadow: var(--shadow-sm);
 }
 
-.badge {
-  display: inline-flex;
-  width: fit-content;
-  align-items: center;
-  gap: 0.3rem;
-  padding: 0.28rem 0.6rem;
-  border-radius: 999px;
-  color: var(--muted-foreground);
-  background: var(--muted);
-  font-size: 0.7rem;
-  font-weight: 650;
-}
-
-.badge--success {
-  color: var(--success-ink);
-  background: color-mix(in srgb, var(--status-success) 12%, transparent);
-}
-
-.badge--warning {
-  color: var(--warning-ink);
-  background: var(--gold-soft);
-}
-
-.badge--danger {
-  color: var(--danger);
-  background: var(--coral-soft);
-}
-
-.badge svg {
-  width: 0.85rem;
-  height: 0.85rem;
-  flex: 0 0 auto;
-}
-
-.field-hint {
-  margin-top: -0.4rem;
-  color: var(--muted-foreground);
-  font-size: 0.72rem;
-  line-height: 1.8;
-}
-
-.row-action {
-  padding: 0.5rem;
-  font-size: 0.75rem;
-}
-
-.badge--default {
-  color: var(--muted-foreground);
-  background: var(--muted);
-}
-
-.dialog {
-  position: relative;
-  width: min(100%, 27rem);
-  padding: 1.5rem;
-  border-radius: var(--radius-lg);
-  background: var(--card);
-  box-shadow: var(--shadow-md);
-  animation: dialog-in 180ms ease;
-  overscroll-behavior: contain;
-}
-
-.dialog h2 {
-  margin: 0;
-  font-size: 1.3rem;
-}
-
-.dialog p {
-  margin: 0.55rem 0 1.4rem;
-  color: var(--muted-foreground);
-  font-size: 0.88rem;
-  line-height: 1.8;
-}
-
-@keyframes fade-in {
-  from {
-    opacity: 0;
-  }
-}
-
-@keyframes dialog-in {
-  from {
-    opacity: 0;
-    transform: translateY(0.8rem) scale(0.98);
-  }
-}
-
 /* The sign-in orbit dot travels its ring once (AuthShell's OrbitMotif). */
 @keyframes orbit-travel {
   from {
@@ -460,18 +313,6 @@ html[dir="rtl"] .dialog {
   }
   to {
     transform: rotate(360deg);
-  }
-}
-
-@media (max-width: 560px) {
-  .app-content {
-    width: min(100%, var(--content));
-  }
-
-  .dialog {
-    width: 100%;
-    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
-    padding: 1.3rem 1.2rem max(1.3rem, env(safe-area-inset-bottom));
   }
 }
 
@@ -565,12 +406,6 @@ html[dir="rtl"] .dialog {
     background: var(--muted);
   }
 
-  /* Every remaining animation and transition in this file now resolves to its
-     end state: the dialog and backdrop fades, card hover lifts, chip press
-     scale, the expenses' `animate-[fade-in…]` utilities, and the transition
-     shorthand on cards, rows and fields. */
-  .dialog-backdrop,
-  .dialog,
   [class*="animate-[fade-in"] {
     animation: none;
   }
@@ -581,11 +416,6 @@ html[dir="rtl"] .dialog {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
-  }
-
-  /* Keep the colour change on hover/press, drop the movement. */
-  .action-card:hover {
-    transform: none;
   }
 }
 
@@ -609,21 +439,5 @@ html[dir="rtl"] .dialog {
   to {
     opacity: 0;
     transform: scale(0.9);
-  }
-}
-
-.chip-enter {
-  animation: chip-in 180ms ease-out both;
-}
-
-.chip-leave {
-  animation: chip-out 150ms ease-in both;
-  pointer-events: none;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .chip-enter,
-  .chip-leave {
-    animation: none;
   }
 }

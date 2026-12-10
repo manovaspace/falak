@@ -116,12 +116,17 @@ export function ItemUnitConversions({ item }: { item: Item }) {
         />
       )}
       {conversions.isLoading && (
-        <p role="status" className="field-hint">
+        <p
+          role="status"
+          className="-mt-1.5 text-xs leading-relaxed text-muted-foreground"
+        >
           {t("loading")}
         </p>
       )}
       {!conversions.isLoading && !conversions.isError && items.length === 0 && (
-        <p className="field-hint">{t("unitConversionsEmpty")}</p>
+        <p className="-mt-1.5 text-xs leading-relaxed text-muted-foreground">
+          {t("unitConversionsEmpty")}
+        </p>
       )}
       {items.length > 0 && (
         <RowList variant="inset">
