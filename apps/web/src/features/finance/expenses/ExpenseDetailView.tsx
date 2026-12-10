@@ -3,6 +3,7 @@
 import { Alert, AlertDescription, Badge, Button, cn } from "@manovaspace/ui";
 import { useState } from "react";
 import Icon from "../../../components/Icon";
+import { SheetFooterSlot } from "../../../components/Sheet";
 import {
   canAttachToEntry,
   canOverrideEntryRate,
@@ -146,7 +147,7 @@ export function ExpenseDetailView({
 
   return (
     <>
-      <div className="flex-1 overflow-y-auto overscroll-contain p-4 space-y-4">
+      <div className="space-y-4">
         {notice && (
           <p
             role="status"
@@ -259,7 +260,7 @@ export function ExpenseDetailView({
         expense.recordStatus !== "void" &&
         expense.remaining > 0) ||
         canVoidThisEntry) && (
-        <div className="shrink-0 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] border-t border-border bg-card flex items-center justify-end gap-2">
+        <SheetFooterSlot>
           {canVoidThisEntry && (
             <Button
               type="button"
@@ -288,7 +289,7 @@ export function ExpenseDetailView({
                 <span>{t("recordPayment")}</span>
               </Button>
             )}
-        </div>
+        </SheetFooterSlot>
       )}
 
       <ExpenseVoidDialog

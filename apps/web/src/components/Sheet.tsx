@@ -12,12 +12,39 @@ import {
   Sheet as SheetRoot,
   SheetTitle,
 } from "@manovaspace/ui";
-import { type ReactNode, useEffect, useRef } from "react";
+import {
+  createContext,
+  type ReactNode,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
+import { createPortal } from "react-dom";
 import { useI18n } from "../lib/i18n";
 import { BackButton, IconButton } from "./ui";
 
 const FOCUSABLE_SELECTOR =
   'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+const SheetFooterContext = createContext<HTMLDivElement | null>(null);
+
+/**
+ * Renders footer actions into the enclosing `ResponsiveSheet`'s pinned footer
+ * slot when mounted inside one, or inline when mounted standalone (e.g. tests).
+ */
+export function SheetFooterSlot({ children }: { children: ReactNode }) {
+  const target = useContext(SheetFooterContext);
+  if (target) return createPortal(children, target);
+  return (
+    <div
+      data-slot="sheet-footer"
+      className="mt-auto flex flex-row gap-2 border-t border-border bg-card p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] [&>button]:min-h-11 [&>button:only-child]:flex-1 [&>button:not(:only-child):not(:last-child)]:flex-1 [&>button:not(:only-child):last-child]:flex-2"
+    >
+      {children}
+    </div>
+  );
+}
 
 type ResponsiveSheetProps = {
   title: string;
@@ -107,6 +134,7 @@ export default function ResponsiveSheet({
   const contentRef = useRef<HTMLDivElement | null>(null);
   const lockedHeightRef = useRef<number | null>(null);
   const focusKeyRef = useRef(focusKey);
+  const [footerNode, setFooterNode] = useState<HTMLDivElement | null>(null);
 
   useEffect(() => {
     const el = contentRef.current;
@@ -278,7 +306,7 @@ export default function ResponsiveSheet({
             {closeButton}
           </div>
           {pinned ? (
-            <>
+            <SheetFooterContext.Provider value={footerNode}>
               {stickySubheader && (
                 <div className="shrink-0 px-5 pt-4 pb-2">{stickySubheader}</div>
               )}
@@ -295,15 +323,14 @@ export default function ResponsiveSheet({
               >
                 {children}
               </section>
-              {footer && (
-                <div
-                  data-slot="sheet-footer"
-                  className="mt-auto flex flex-row gap-2 border-t border-border bg-card p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] [&>button]:min-h-11 [&>button:only-child]:flex-1 [&>button:not(:only-child):not(:last-child)]:flex-1 [&>button:not(:only-child):last-child]:flex-2"
-                >
-                  {footer}
-                </div>
-              )}
-            </>
+              <div
+                ref={setFooterNode}
+                data-slot="sheet-footer"
+                className="mt-auto empty:hidden flex flex-row gap-2 border-t border-border bg-card p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] [&>button]:min-h-11 [&>button:only-child]:flex-1 [&>button:not(:only-child):not(:last-child)]:flex-1 [&>button:not(:only-child):last-child]:flex-2"
+              >
+                {footer}
+              </div>
+            </SheetFooterContext.Provider>
           ) : (
             <div className="p-5">{children}</div>
           )}
