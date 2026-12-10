@@ -48,7 +48,8 @@ export default function ModuleUnavailable({
             <Button
               type="button"
               variant="secondary"
-              className="min-h-11 w-full"
+              size="touch"
+              className="w-full"
               onClick={onSwitchOrg}
             >
               {t("orgSwitch")}

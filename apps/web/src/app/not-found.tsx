@@ -35,10 +35,10 @@ export default function NotFound() {
         </div>
 
         <div className="flex w-full flex-col gap-3 sm:w-auto sm:flex-row sm:items-center sm:gap-4">
-          <Button asChild className="min-h-11">
+          <Button asChild size="touch">
             <Link href="/">بازگشت به خانه</Link>
           </Button>
-          <Button asChild variant="secondary" className="min-h-11">
+          <Button asChild variant="secondary" size="touch">
             <Link href="/inventory/history">رفتن به تاریخچه</Link>
           </Button>
         </div>

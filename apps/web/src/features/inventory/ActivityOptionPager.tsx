@@ -20,8 +20,7 @@ export function renderOptionPager(
     <div className="mt-2 flex items-center justify-between gap-2">
       <Button
         variant="outline"
-        size="sm"
-        className="min-h-11"
+        size="touch"
         disabled={page <= 1}
         onClick={() => onPage(page - 1)}
       >
@@ -34,8 +33,7 @@ export function renderOptionPager(
       </span>
       <Button
         variant="outline"
-        size="sm"
-        className="min-h-11"
+        size="touch"
         disabled={page >= pageCount}
         onClick={() => onPage(page + 1)}
       >

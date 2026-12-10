@@ -24,7 +24,8 @@ export function PendingAccess({ onLogout }: PendingAccessProps) {
           <Button
             type="button"
             variant="secondary"
-            className="min-h-11 w-full font-bold"
+            size="touch"
+            className="w-full"
             onClick={onLogout}
           >
             {t("logout")}

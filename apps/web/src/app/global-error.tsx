@@ -41,13 +41,13 @@ export default function GlobalError({
           </div>
 
           <div className="flex w-full flex-col gap-3 sm:w-auto sm:flex-row sm:items-center sm:gap-4">
-            <Button type="button" className="min-h-11" onClick={() => reset()}>
+            <Button type="button" size="touch" onClick={() => reset()}>
               تلاش دوباره
             </Button>
             <Button
               type="button"
               variant="secondary"
-              className="min-h-11"
+              size="touch"
               onClick={() => {
                 window.location.href = "/";
               }}

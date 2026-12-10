@@ -112,7 +112,8 @@ function BrandSettings() {
         <Button
           type="button"
           variant="secondary"
-          className="min-h-11 w-fit"
+          size="touch"
+          className="w-fit"
           onClick={() => void branding.refetch()}
         >
           {t("retry")}
@@ -231,7 +232,7 @@ function BrandSettings() {
               )}
             </div>
 
-            <Button type="submit" className="min-h-11" disabled={!canSave}>
+            <Button type="submit" size="touch" disabled={!canSave}>
               {save.isPending && <Spinner className="size-4" />}
               {t("brandSave")}
             </Button>

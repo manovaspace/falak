@@ -128,7 +128,8 @@ export function PasswordSheet({
         <div className="flex flex-col gap-2">
           <Button
             type="submit"
-            className="min-h-11 w-full font-bold"
+            size="touch"
+            className="w-full"
             disabled={busy}
             aria-busy={busy || undefined}
           >
@@ -140,7 +141,8 @@ export function PasswordSheet({
           <Button
             type="button"
             variant="ghost"
-            className="min-h-11 w-full"
+            size="touch"
+            className="w-full"
             onClick={onClose}
           >
             {t("cancel")}

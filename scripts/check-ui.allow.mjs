@@ -143,9 +143,8 @@ export const BIOME_ARBITRARY_ALLOWED = {
 
 export const KIT_LOOK_OVERRIDE = {
   "shell/MeScreen.tsx": {
-    count: 2,
-    reason:
-      "pre-ADR-078 look classes on kit components (min-h-11, text-destructive)",
+    count: 1,
+    reason: "pre-ADR-078 look classes on kit components (text-destructive)",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
   "features/people/EmployeePage.tsx": {
@@ -175,16 +174,6 @@ export const KIT_LOOK_OVERRIDE = {
     reason: "pre-ADR-078 look classes on kit components (size-7)",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
-  "app/global-error.tsx": {
-    count: 2,
-    reason: "pre-ADR-078 look classes on kit components (min-h-11)",
-    issue: "https://github.com/manovaspace/falak/issues/438",
-  },
-  "app/not-found.tsx": {
-    count: 2,
-    reason: "pre-ADR-078 look classes on kit components (min-h-11)",
-    issue: "https://github.com/manovaspace/falak/issues/438",
-  },
   "app/tenant-not-found/page.tsx": {
     count: 1,
     reason: "pre-ADR-078 look classes on kit components (size-7)",
@@ -193,11 +182,6 @@ export const KIT_LOOK_OVERRIDE = {
   "app/tenant-unavailable/page.tsx": {
     count: 1,
     reason: "pre-ADR-078 look classes on kit components (size-7)",
-    issue: "https://github.com/manovaspace/falak/issues/438",
-  },
-  "features/inventory/ActivityOptionPager.tsx": {
-    count: 2,
-    reason: "pre-ADR-078 look classes on kit components (min-h-11)",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
   "features/inventory/ActivityPage.tsx": {
@@ -335,19 +319,9 @@ export const KIT_LOOK_OVERRIDE = {
       "pre-ADR-078 look classes on kit components (h-12, size-5), moved out of components/LoginPage.tsx",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
-  "shell/ModuleUnavailable.tsx": {
-    count: 1,
-    reason: "pre-ADR-078 look classes on kit components (min-h-11)",
-    issue: "https://github.com/manovaspace/falak/issues/438",
-  },
   "shell/NotTenantMember.tsx": {
     count: 3,
     reason: "pre-ADR-078 look classes on kit components (size-7)",
-    issue: "https://github.com/manovaspace/falak/issues/438",
-  },
-  "shell/PendingAccess.tsx": {
-    count: 2,
-    reason: "pre-ADR-078 look classes on kit components (min-h-11, font-bold)",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
   "components/PriceValue.tsx": {
@@ -434,9 +408,8 @@ export const KIT_LOOK_OVERRIDE = {
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
   "features/org/branding/BrandSettingsPage.tsx": {
-    count: 5,
-    reason:
-      "pre-ADR-078 look classes on kit components (min-h-11, size-4, font-mono, size-11, …)",
+    count: 3,
+    reason: "pre-ADR-078 look classes on kit components (size-4, size-7)",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
   "features/org/branding/BrandFields.tsx": {
@@ -532,15 +505,8 @@ export const KIT_LOOK_OVERRIDE = {
     issue: "https://github.com/manovaspace/falak/issues/1035",
   },
   "features/me/SignInMethods.tsx": {
-    count: 5,
-    reason:
-      "pre-ADR-078 look classes on kit components (h-11, min-h-11, font-bold)",
-    issue: "https://github.com/manovaspace/falak/issues/438",
-  },
-  "features/me/PasswordSheet.tsx": {
-    count: 3,
-    reason:
-      "pre-ADR-078 look classes on kit components (min-h-11, font-bold, …)",
+    count: 2,
+    reason: "pre-ADR-078 look classes on kit components (h-11)",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
   "features/org/members/AccountAccessSheet.tsx": {
@@ -569,11 +535,6 @@ export const KIT_LOOK_OVERRIDE = {
     count: 5,
     reason:
       "kit gaps: Button lacks h-10+px-3+text-xs and outline-destructive (no compact touch size or outline-destructive variant)",
-    issue: "https://github.com/manovaspace/falak/issues/438",
-  },
-  "shell/org-picker.tsx": {
-    count: 1,
-    reason: "pre-ADR-078 look classes on kit components (min-h-11)",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
   "shell/org-switch-list.tsx": {
