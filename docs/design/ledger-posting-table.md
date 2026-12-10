@@ -98,7 +98,8 @@ record's party, `person` its person.
 | E11b | entry, nature other_income | in, with party | Dr 1201 (party) | Cr 4201 | |
 | E12 | entry, nature cost_of_sales / operating / tax / staff (refund) | in, with party | Dr 2101 (party) | Cr nature account | supplier credit note |
 | E12b | entry, same natures | in, no party | money | Cr nature account | |
-| E13 | entry, nature assets (sale of equipment) | in | money | Cr 1301 | a sale needs money (section 7, Q7) |
+| E13 | entry, nature assets (sale of equipment) | in, no party | money | Cr 1301 | cash sale |
+| E13b | entry, nature assets (sale of equipment) | in, with party | Dr 1201 (party) | Cr 1301 | sale on credit; no money account on the record (section 7, Q7) |
 | E14 | entry, nature owner (contribution) | in | money | Cr 3101 (person) | |
 | E15 | entry, nature financing (borrow or repaid) | in | money | Cr 1210 (party, required) | section 7, Q2 |
 | E16 | entry, nature held_for_others (tips received) | in | money | Cr 2201 (person optional) | day-close tips; shared tips have no person |
@@ -125,7 +126,7 @@ in slice 2" is one whose exact table or source string was not checked.
 | Payments | `expenses.payments`, migration `00066_finance_payments`; cheque-linked payments are payments too | P1, P2 | confirmed |
 | Transfers | entries of type `transfer` with a receiving money account (`to_money_account_id`) | T1 | confirmed shape |
 | Cheques | `expenses.cheques`, `expenses.cheque_events` (migration `00083`) | none of its own; money moves through the linked payment when cleared (Q4) | **built (Q4)** |
-| Asset sale | in entry, nature assets, source type `asset_disposal` (`store_drafts.go`) | E13 | confirmed |
+| Asset sale | in entry, nature assets, source type `asset_disposal` (`store_drafts.go`) | E13, E13b | **built (Q7)** |
 | Asset bill line | bill entry with the asset tick, nature assets | E3 or E3b (the bill posts the money; the assets module posts none) | confirmed |
 | Payslip | `people.payslips` (migration `00093`); entry source `people` / `payslip` (`payslip_finance.go`) | E1: Dr 5201 (person), Cr 2101 (employee); payout P1 | confirmed. The issue's "pending M6" note is out of date: payroll is on `main` |
 | Advance | entry of category slug `staff_advance`, nature financing, paid out (`payslip_advances.go`) | E5 | confirmed for the advance |
@@ -256,6 +257,8 @@ would break the one-account-per-nature rule and need a different rule for the na
 
 **Q7. Asset sale on credit.** A sale of equipment to a buyer on credit has no rule (the record
 needs a money account). Confirm whether it needs a receivable from the buyer, and which account.
+
+**Decided 2026-12-10 (Q7).** Asset sale on credit is allowed and posts a receivable to the counterparty party: Dr 1201 (party), Cr 1301 (E13b). **Built** (`natureRules[NatureAssets].BillOnOther` in `ledger/chart.go`, `postEntry` in `ledger/post.go`, `loadLedgerEntry` in `expenses/ledger_post.go`).
 
 **Q8. Refunds against a party.** A credit note on a bill (E7, E12) uses the payable or receivable.
 Confirm this is what the owner expects for supplier and customer credit notes.

@@ -237,3 +237,92 @@ func TestLedgerChequeLinkedPaymentPostsWhenCleared(t *testing.T) {
 		t.Fatalf("received cheque payment journal count after clear = %d, want 1", n)
 	}
 }
+
+func TestLedgerAssetSaleOnCreditPostsReceivableAndSettlement(t *testing.T) {
+	h := setupChequePaymentsHarness(t)
+	orgCtx := tenancy.WithOrg(context.Background(), testutil.OrgID)
+	admin := h.tokens["cp-admin"]
+
+	var assetCatID uuid.UUID
+	if err := h.db.QueryRowContext(orgCtx, `INSERT INTO expenses.expense_categories
+		(id, org_id, parent_id, depth, nature, slug, name_fa, name_en, standard_category_code, field_toggles, sort_order)
+		VALUES (gen_random_uuid(), $1, NULL, 1, 'assets', 'equipment-q7', 'تجهیزات', 'Equipment', 'equipment', '{}'::jsonb, 80)
+		RETURNING id`, testutil.OrgID).Scan(&assetCatID); err != nil {
+		t.Fatal(err)
+	}
+
+	// 1. Asset sale on credit (in entry, nature assets, counterparty party, no money account) -> Dr 1201 (party), Cr 1301.
+	creditSale := decodeChequeJSON[Entry](t, h.req(t, admin, http.MethodPost, "/api/v1/entries", fmt.Sprintf(
+		`{"type":"in","category_id":%q,"amount":"150000","counterparty_party_id":%q,"site_id":%q,"occurred_at":"2026-12-01T09:00:00Z","title":"فروش یخچال نسیه"}`,
+		assetCatID, h.customerID, h.siteA,
+	)), http.StatusCreated)
+	creditSaleID := uuid.MustParse(creditSale.ID)
+
+	readLines := func(sourceType string, sourceID uuid.UUID) []journalLineRow {
+		rows, err := h.db.QueryContext(orgCtx, `
+			SELECT jl.side, jl.account_code, jl.amount_minor::bigint, jl.party_id, jl.money_account_id
+			FROM ledger.journal_entries je
+			JOIN ledger.journal_lines jl ON jl.org_id = je.org_id AND jl.entry_id = je.id
+			WHERE je.org_id = $1 AND je.source_type = $2 AND je.source_id = $3
+			ORDER BY jl.side, jl.account_code`, testutil.OrgID, sourceType, sourceID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer func() { _ = rows.Close() }()
+		var out []journalLineRow
+		for rows.Next() {
+			var l journalLineRow
+			if err := rows.Scan(&l.Side, &l.AccountCode, &l.AmountMinor, &l.PartyID, &l.MoneyAccountID); err != nil {
+				t.Fatal(err)
+			}
+			out = append(out, l)
+		}
+		if err := rows.Err(); err != nil {
+			t.Fatal(err)
+		}
+		return out
+	}
+
+	saleLines := readLines(ledgerSourceEntry, creditSaleID)
+	if len(saleLines) != 2 {
+		t.Fatalf("credit asset sale journal line count = %d, want 2 (%+v)", len(saleLines), saleLines)
+	}
+	if saleLines[0].Side != string(ledger.SideCredit) || saleLines[0].AccountCode != ledger.AccountFixedAssets ||
+		saleLines[0].AmountMinor != 1_500_000 || saleLines[0].PartyID.Valid {
+		t.Fatalf("unexpected credit line: %+v", saleLines[0])
+	}
+	if saleLines[1].Side != string(ledger.SideDebit) || saleLines[1].AccountCode != ledger.AccountReceivable ||
+		saleLines[1].AmountMinor != 1_500_000 || !saleLines[1].PartyID.Valid || saleLines[1].PartyID.UUID != h.customerID {
+		t.Fatalf("unexpected debit line: %+v", saleLines[1])
+	}
+
+	// 2. Receiving payment against the credit asset sale posts P2: Dr 1104 (bank), Cr 1201 (party).
+	settlement := decodeChequeJSON[FinancePayment](t, h.req(t, admin, http.MethodPost, "/api/v1/payments", fmt.Sprintf(
+		`{"direction":"in","money_account_id":%q,"amount":"150000","method":"bank_transfer","counterparty_party_id":%q,"paid_at":"2026-12-05T10:00:00Z","allocations":[{"entry_id":%q,"amount":"150000"}]}`,
+		h.siteABankID, h.customerID, creditSale.ID,
+	)), http.StatusCreated)
+	settlementID := uuid.MustParse(settlement.ID)
+
+	payLines := readLines(ledgerSourcePayment, settlementID)
+	if len(payLines) != 2 {
+		t.Fatalf("settlement payment journal line count = %d, want 2 (%+v)", len(payLines), payLines)
+	}
+	if payLines[0].Side != string(ledger.SideCredit) || payLines[0].AccountCode != ledger.AccountReceivable ||
+		payLines[0].AmountMinor != 1_500_000 || !payLines[0].PartyID.Valid || payLines[0].PartyID.UUID != h.customerID {
+		t.Fatalf("unexpected payment credit line: %+v", payLines[0])
+	}
+	if payLines[1].Side != string(ledger.SideDebit) || payLines[1].AccountCode != ledger.AccountBank ||
+		payLines[1].AmountMinor != 1_500_000 || !payLines[1].MoneyAccountID.Valid || payLines[1].MoneyAccountID.UUID != h.siteABankID {
+		t.Fatalf("unexpected payment debit line: %+v", payLines[1])
+	}
+
+	// 3. Cash asset sale without a party keeps E13: Dr 1104 (bank), Cr 1301 (no 1201 line).
+	cashSale := decodeChequeJSON[Entry](t, h.req(t, admin, http.MethodPost, "/api/v1/entries", fmt.Sprintf(
+		`{"type":"in","category_id":%q,"amount":"50000","account_id":%q,"paid_amount":"50000","payment_method":"bank_transfer","site_id":%q,"occurred_at":"2026-12-06T09:00:00Z","title":"فروش نقدی"}`,
+		assetCatID, h.siteABankID, h.siteA,
+	)), http.StatusCreated)
+	cashLines := readLines(ledgerSourceEntry, uuid.MustParse(cashSale.ID))
+	if len(cashLines) != 2 || cashLines[0].AccountCode != ledger.AccountFixedAssets || cashLines[1].AccountCode != ledger.AccountBank {
+		t.Fatalf("unexpected cash asset sale lines: %+v", cashLines)
+	}
+}
