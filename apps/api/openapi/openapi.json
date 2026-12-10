@@ -2552,7 +2552,10 @@
             "enum": [
               "receipt",
               "other",
-              "non_payment_certificate"
+              "non_payment_certificate",
+              "front_photo",
+              "back_photo",
+              "sayad_screenshot"
             ],
             "type": "string"
           },
@@ -2619,7 +2622,10 @@
             "enum": [
               "receipt",
               "other",
-              "non_payment_certificate"
+              "non_payment_certificate",
+              "front_photo",
+              "back_photo",
+              "sayad_screenshot"
             ],
             "type": "string"
           },
@@ -2650,7 +2656,10 @@
             "enum": [
               "receipt",
               "other",
-              "non_payment_certificate"
+              "non_payment_certificate",
+              "front_photo",
+              "back_photo",
+              "sayad_screenshot"
             ],
             "type": "string"
           },

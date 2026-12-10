@@ -805,3 +805,141 @@ func TestAttachmentsOwnScopeAndLegacyAndRestore(t *testing.T) {
 		t.Fatalf("objects after deleteDraft = %d, want %d (all draft attachment objects deleted)", len(env.objects.objects), objsBeforeDraft)
 	}
 }
+
+func TestChequeAttachmentKindsIntegration(t *testing.T) {
+	env := newAttachmentTestEnv(t, nil)
+	ctx := tenancy.WithOrg(context.Background(), testutil.OrgID)
+
+	siteStore := structure.NewPostgresStore(env.db)
+	partyStore := parties.NewPostgresStore(env.db).WithSites(testStructureSiteReader{store: siteStore})
+	supplier, err := partyStore.CreateParty(ctx, parties.CreatePartyInput{
+		Kind: parties.KindOrganization, DisplayName: "تامین‌کننده چک", ActorSubject: "setup",
+	})
+	if err != nil {
+		t.Fatalf("create party: %v", err)
+	}
+	bank, err := env.store.InsertMoneyAccount(ctx, MoneyAccountInput{
+		Kind: KindBankAccount, Label: "حساب چک تست", SiteID: &env.siteA, Currency: "IRR", ActorSubject: "setup",
+	})
+	if err != nil {
+		t.Fatalf("create money account: %v", err)
+	}
+
+	chequeRes := env.reqJSON(t, "admin", http.MethodPost, "/api/v1/cheques", map[string]any{
+		"direction":          "issued",
+		"sayad_id":           "1111000011110099",
+		"serial":             "ATT-1231",
+		"bank_code":          "SAMAN",
+		"money_account_id":   bank.ID,
+		"payee_party_id":     supplier.ID.String(),
+		"amount_minor_units": 1000000,
+		"issue_date":         "2026-12-01",
+		"due_date":           "2026-12-10",
+	})
+	if chequeRes.StatusCode != http.StatusCreated {
+		raw, _ := io.ReadAll(chequeRes.Body)
+		_ = chequeRes.Body.Close()
+		t.Fatalf("create cheque status=%d body=%s", chequeRes.StatusCode, raw)
+	}
+	ch := decodeAttResponse[Cheque](t, chequeRes)
+
+	specs := []struct {
+		kind     string
+		filename string
+		caption  string
+		data     []byte
+	}{
+		{AttachmentKindFrontPhoto, "front.png", "تصویر روی چک", []byte("\x89PNG\r\n\x1a\nfront-photo")},
+		{AttachmentKindBackPhoto, "back.jpg", "تصویر پشت چک", []byte("\xff\xd8\xff\xe0\x00\x10JFIFback-photo")},
+		{AttachmentKindSayadScreenshot, "sayad.png", "اسکرین‌شات صیاد", []byte("\x89PNG\r\n\x1a\nsayad-screenshot")},
+	}
+
+	uploaded := make([]attJSON, 0, len(specs))
+	for i, spec := range specs {
+		res := env.uploadMultipart(t, "admin", http.MethodPost, "/api/v1/cheques/"+ch.ID+"/attachments",
+			map[string]string{
+				"kind":     spec.kind,
+				"caption":  spec.caption,
+				"position": strconv.Itoa(i),
+			}, "file", spec.filename, spec.data)
+		if res.StatusCode != http.StatusCreated {
+			raw, _ := io.ReadAll(res.Body)
+			_ = res.Body.Close()
+			t.Fatalf("upload cheque attachment kind=%s status=%d body=%s", spec.kind, res.StatusCode, raw)
+		}
+		att := decodeAttResponse[attJSON](t, res)
+		if att.OwnerType != AttachmentOwnerCheque || att.OwnerID != ch.ID || att.Kind != spec.kind {
+			t.Fatalf("uploaded attachment = %+v, want owner=%s/%s kind=%s", att, AttachmentOwnerCheque, ch.ID, spec.kind)
+		}
+		uploaded = append(uploaded, att)
+
+		dlRes := env.req(t, "admin", http.MethodGet, "/api/v1/cheques/"+ch.ID+"/attachments/"+att.ID+"/file", "", "")
+		gotBytes, _ := io.ReadAll(dlRes.Body)
+		_ = dlRes.Body.Close()
+		if dlRes.StatusCode != http.StatusOK || !bytes.Equal(gotBytes, spec.data) {
+			t.Fatalf("download kind=%s status=%d bytesMatch=%t", spec.kind, dlRes.StatusCode, bytes.Equal(gotBytes, spec.data))
+		}
+	}
+
+	// Verify persisted kinds are returned when loading the cheque.
+	getChequeRes := env.req(t, "admin", http.MethodGet, "/api/v1/cheques/"+ch.ID, "", "")
+	if getChequeRes.StatusCode != http.StatusOK {
+		raw, _ := io.ReadAll(getChequeRes.Body)
+		_ = getChequeRes.Body.Close()
+		t.Fatalf("GET cheque status=%d body=%s", getChequeRes.StatusCode, raw)
+	}
+	gotCheque := decodeAttResponse[Cheque](t, getChequeRes)
+	if len(gotCheque.Attachments) != len(specs) {
+		t.Fatalf("cheque attachments len = %d, want %d", len(gotCheque.Attachments), len(specs))
+	}
+	for i, spec := range specs {
+		if gotCheque.Attachments[i].ID != uploaded[i].ID || gotCheque.Attachments[i].Kind != spec.kind {
+			t.Fatalf("cheque attachment[%d] = (%s, %s), want (%s, %s)",
+				i, gotCheque.Attachments[i].ID, gotCheque.Attachments[i].Kind, uploaded[i].ID, spec.kind)
+		}
+	}
+
+	// PATCH kind across the new cheque attachment kinds succeeds in PostgreSQL.
+	patchRes := env.reqJSON(t, "admin", http.MethodPatch, "/api/v1/cheques/"+ch.ID+"/attachments/"+uploaded[0].ID, map[string]any{
+		"kind": AttachmentKindSayadScreenshot,
+	})
+	if patchRes.StatusCode != http.StatusOK {
+		raw, _ := io.ReadAll(patchRes.Body)
+		_ = patchRes.Body.Close()
+		t.Fatalf("patch cheque attachment kind status=%d body=%s", patchRes.StatusCode, raw)
+	}
+	patched := decodeAttResponse[attJSON](t, patchRes)
+	if patched.Kind != AttachmentKindSayadScreenshot {
+		t.Fatalf("patched kind = %q, want %q", patched.Kind, AttachmentKindSayadScreenshot)
+	}
+
+	// Invalid kind on cheque POST and PATCH is still rejected.
+	badPost := env.uploadMultipart(t, "admin", http.MethodPost, "/api/v1/cheques/"+ch.ID+"/attachments",
+		map[string]string{"kind": "invalid_kind"}, "file", "bad.png", specs[0].data)
+	if code := revisionErrorCode(t, badPost); badPost.StatusCode != http.StatusBadRequest || code != "invalid_body" {
+		t.Fatalf("cheque invalid kind upload = %d %q, want 400 invalid_body", badPost.StatusCode, code)
+	}
+
+	badPatch := env.reqJSON(t, "admin", http.MethodPatch, "/api/v1/cheques/"+ch.ID+"/attachments/"+uploaded[1].ID, map[string]any{
+		"kind": "invalid_kind",
+	})
+	if code := revisionErrorCode(t, badPatch); badPatch.StatusCode != http.StatusBadRequest || code != "invalid_body" {
+		t.Fatalf("cheque invalid kind patch = %d %q, want 400 invalid_body", badPatch.StatusCode, code)
+	}
+
+	// Entry attachments must still reject cheque-only kinds.
+	entryRes := env.reqJSON(t, "admin", http.MethodPost, "/api/v1/entries", map[string]any{
+		"type":        "out",
+		"category_id": "c1111111-1111-1111-1111-111111111111",
+		"amount":      "1000",
+		"title":       "Entry attachment kind check",
+	})
+	entry := decodeAttResponse[entryWithAttJSON](t, entryRes)
+	for _, chequeOnlyKind := range []string{AttachmentKindFrontPhoto, AttachmentKindBackPhoto, AttachmentKindSayadScreenshot} {
+		badEntryAtt := env.uploadMultipart(t, "admin", http.MethodPost, "/api/v1/entries/"+entry.ID+"/attachments",
+			map[string]string{"kind": chequeOnlyKind}, "file", "photo.png", specs[0].data)
+		if code := revisionErrorCode(t, badEntryAtt); badEntryAtt.StatusCode != http.StatusBadRequest || code != "invalid_body" {
+			t.Fatalf("entry upload kind=%s = %d %q, want 400 invalid_body", chequeOnlyKind, badEntryAtt.StatusCode, code)
+		}
+	}
+}

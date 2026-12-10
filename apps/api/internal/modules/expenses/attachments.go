@@ -27,6 +27,9 @@ const (
 	AttachmentKindReceipt               = "receipt"
 	AttachmentKindOther                 = "other"
 	AttachmentKindNonPaymentCertificate = "non_payment_certificate"
+	AttachmentKindFrontPhoto            = "front_photo"
+	AttachmentKindBackPhoto             = "back_photo"
+	AttachmentKindSayadScreenshot       = "sayad_screenshot"
 	MaxAttachmentsPerOwner              = 20
 )
 
@@ -94,7 +97,29 @@ func validAttachmentKindForOwner(ownerType, kind string) bool {
 	if kind == AttachmentKindReceipt || kind == AttachmentKindOther {
 		return true
 	}
-	return ownerType == AttachmentOwnerCheque && kind == AttachmentKindNonPaymentCertificate
+	if ownerType != AttachmentOwnerCheque {
+		return false
+	}
+	switch kind {
+	case AttachmentKindNonPaymentCertificate,
+		AttachmentKindFrontPhoto,
+		AttachmentKindBackPhoto,
+		AttachmentKindSayadScreenshot:
+		return true
+	default:
+		return false
+	}
+}
+
+func invalidAttachmentKindError(ownerType string) error {
+	if ownerType == AttachmentOwnerCheque {
+		return apierr.New(
+			fiber.StatusBadRequest,
+			apierr.InvalidBody,
+			"kind must be non_payment_certificate, front_photo, back_photo, sayad_screenshot, receipt, or other",
+		)
+	}
+	return apierr.New(fiber.StatusBadRequest, apierr.InvalidBody, "kind must be receipt or other")
 }
 
 func (h Handler) checkAttachmentAllowedForCategory(ctx context.Context, categoryID *string) error {
@@ -145,10 +170,7 @@ func (h Handler) parseAttachmentUpload(c fiber.Ctx, ownerType string) (parsedAtt
 		}
 	}
 	if !validAttachmentKindForOwner(ownerType, kind) {
-		if ownerType == AttachmentOwnerCheque {
-			return out, apierr.New(fiber.StatusBadRequest, apierr.InvalidBody, "kind must be non_payment_certificate, receipt, or other")
-		}
-		return out, apierr.New(fiber.StatusBadRequest, apierr.InvalidBody, "kind must be receipt or other")
+		return out, invalidAttachmentKindError(ownerType)
 	}
 	out.kind = kind
 
@@ -466,14 +488,11 @@ func (h Handler) handleUpdateAttachment(c fiber.Ctx, target attachmentTarget) er
 	if len(req.Kind) > 0 {
 		var kind string
 		if err := json.Unmarshal(req.Kind, &kind); err != nil {
-			return apierr.New(fiber.StatusBadRequest, apierr.InvalidBody, "kind must be receipt or other")
+			return invalidAttachmentKindError(target.ownerType)
 		}
 		kind = strings.ToLower(strings.TrimSpace(kind))
 		if !validAttachmentKindForOwner(target.ownerType, kind) {
-			if target.ownerType == AttachmentOwnerCheque {
-				return apierr.New(fiber.StatusBadRequest, apierr.InvalidBody, "kind must be non_payment_certificate, receipt, or other")
-			}
-			return apierr.New(fiber.StatusBadRequest, apierr.InvalidBody, "kind must be receipt or other")
+			return invalidAttachmentKindError(target.ownerType)
 		}
 		update.Kind = &kind
 	}

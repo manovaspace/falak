@@ -8459,7 +8459,7 @@ components:
         id: { type: string, format: uuid }
         owner_type: { type: string, enum: [cheque] }
         owner_id: { type: string, format: uuid }
-        kind: { type: string, enum: [receipt, other, non_payment_certificate] }
+        kind: { type: string, enum: [receipt, other, non_payment_certificate, front_photo, back_photo, sayad_screenshot] }
         caption: { type: [string, "null"], maxLength: 500 }
         original_filename: { type: string }
         media_type: { type: string }
@@ -8472,7 +8472,7 @@ components:
       type: object
       properties:
         caption: { type: [string, "null"], maxLength: 500 }
-        kind: { type: string, enum: [receipt, other, non_payment_certificate] }
+        kind: { type: string, enum: [receipt, other, non_payment_certificate, front_photo, back_photo, sayad_screenshot] }
         position: { type: integer }
     ChequeAttachmentMultipartInput:
       type: object
@@ -8480,7 +8480,7 @@ components:
       properties:
         file: { type: string, format: binary }
         caption: { type: string, maxLength: 500 }
-        kind: { type: string, enum: [receipt, other, non_payment_certificate], default: non_payment_certificate }
+        kind: { type: string, enum: [receipt, other, non_payment_certificate, front_photo, back_photo, sayad_screenshot], default: non_payment_certificate }
         position: { type: integer, default: 0 }
         sha256: { type: string, pattern: "^[0-9a-fA-F]{64}$" }
     ExpenseDraftPostInput:

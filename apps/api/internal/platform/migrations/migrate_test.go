@@ -25,9 +25,9 @@ func TestLatestVersionIncludesCurrentModuleMigrations(t *testing.T) {
 	// manovaspace/falak#624) so it sorts after 00096, which is payslip finance
 	// payments, 00098 is the payable reduction on bill lines received short (#674),
 	// 00099 is imports (#832), 00100 is people work logs and engagement rates (#545),
-	// 00101 is sales tip payouts (#547), 00102 is people advances (#546), 00103 is the ledger journal (#834), 00104 is ledger fiscal periods and late corrections (#835), 00105 is the ledger report source flag (#836), 00106 is the bill payable generation of the ledger (#693), 00107 is the day close tip-box discrepancy id (#1101), 00108 is role amount limits (#1102), 00109 is work log voids (#1176); the latest version must be the latest migration file.
-	if version != 110 {
-		t.Fatalf("latestVersion() = %d, want 110", version)
+	// 00101 is sales tip payouts (#547), 00102 is people advances (#546), 00103 is the ledger journal (#834), 00104 is ledger fiscal periods and late corrections (#835), 00105 is the ledger report source flag (#836), 00106 is the bill payable generation of the ledger (#693), 00107 is the day close tip-box discrepancy id (#1101), 00108 is role amount limits (#1102), 00109 is work log voids (#1176), 00110 is supplier unit conversions (#675), 00111 is cheque attachment kinds (#1231); the latest version must be the latest migration file.
+	if version != 111 {
+		t.Fatalf("latestVersion() = %d, want 111", version)
 	}
 }
 
@@ -522,4 +522,55 @@ func TestMigration00086ChequeBounceFollowUp(t *testing.T) {
 			t.Fatalf("goose.DownTo(85) error = %v, want substring %q", err, want)
 		}
 	})
+}
+
+func TestMigration00111ChequeAttachmentKinds(t *testing.T) {
+	db := testutil.OpenPostgres(t)
+	if err := Up(db); err != nil {
+		t.Fatalf("apply migrations: %v", err)
+	}
+	configureGoose(t)
+
+	// Clean rollback when no new attachment kinds exist, followed by re-apply.
+	if err := goose.DownTo(db, ".", 110); err != nil {
+		t.Fatalf("goose.DownTo(110) failed when empty: %v", err)
+	}
+	if err := Up(db); err != nil {
+		t.Fatalf("re-apply 00111 failed: %v", err)
+	}
+
+	chequeID := uuid.New()
+	if _, err := db.Exec(`
+		INSERT INTO expenses.cheques (id, org_id, direction, purpose, serial, bank_code, amount_minor_units, currency, issue_date, due_date, status, status_at, created_by_subject)
+		VALUES ($1, $2, 'issued', 'payment', 'MIG-111', 'SAMAN', 100000, 'IRR', '2026-12-01', '2026-12-10', 'delivered', now(), 'test-sub')`,
+		chequeID, testutil.OrgID); err != nil {
+		t.Fatalf("seed cheque: %v", err)
+	}
+
+	for _, kind := range []string{"front_photo", "back_photo", "sayad_screenshot"} {
+		attID := uuid.New()
+		if _, err := db.Exec(`
+			INSERT INTO expenses.attachments (id, org_id, owner_type, owner_id, kind, object_key, original_filename, media_type, size_bytes, created_by_subject)
+			VALUES ($1, $2, 'cheque', $3, $4, $5, 'photo.jpg', 'image/jpeg', 123, 'test-sub')`,
+			attID, testutil.OrgID, chequeID, kind, "receipts/"+attID.String()); err != nil {
+			t.Fatalf("insert cheque attachment kind=%s: %v", kind, err)
+		}
+	}
+
+	badAttID := uuid.New()
+	if _, err := db.Exec(`
+		INSERT INTO expenses.attachments (id, org_id, owner_type, owner_id, kind, object_key, original_filename, media_type, size_bytes, created_by_subject)
+		VALUES ($1, $2, 'cheque', $3, 'invalid_kind', $4, 'bad.jpg', 'image/jpeg', 123, 'test-sub')`,
+		badAttID, testutil.OrgID, chequeID, "receipts/"+badAttID.String()); err == nil {
+		t.Fatal("insert invalid attachment kind succeeded, want CHECK violation")
+	}
+
+	err := goose.DownTo(db, ".", 110)
+	if err == nil {
+		t.Fatal("goose.DownTo(110) succeeded with new attachment kinds, want guard error")
+	}
+	const want = "cannot roll back cheque_attachment_kinds"
+	if !strings.Contains(err.Error(), want) {
+		t.Fatalf("goose.DownTo(110) error = %v, want substring %q", err, want)
+	}
 }
