@@ -40,6 +40,11 @@ type BrandingReader interface {
 	Get(ctx context.Context) (branding.Record, error)
 }
 
+// ReportSourceWriter updates an organization's ledger report source flag.
+type ReportSourceWriter interface {
+	SetReportSource(ctx context.Context, orgID uuid.UUID, source string) (string, error)
+}
+
 // Store aggregates the store operations the staff handler needs.
 type Store interface {
 	// Provisioning
@@ -90,6 +95,8 @@ type Handler struct {
 	Usage UsageReader
 	// Branding reads per-org branding configuration for tenant detail preview.
 	Branding BrandingReader
+	// ReportSource switches a tenant's ledger report source ("entries" or "ledger").
+	ReportSource ReportSourceWriter
 }
 
 // RegisterRoutes mounts staff API endpoints onto the router.
@@ -103,6 +110,7 @@ func (h Handler) RegisterRoutes(router fiber.Router) {
 	router.Put("/tenants/:id/subscription", h.updateSubscription)
 	router.Put("/tenants/:id/limits", h.updateLimits)
 	router.Post("/tenants/:id/modules/:key/toggle", h.toggleModule)
+	router.Put("/tenants/:id/ledger/report-source", h.updateReportSource)
 	router.Get("/tenants/:id/usage", h.getTenantUsage)
 	router.Get("/users", h.listUsers)
 	router.Get("/users/:id", h.getUser)
@@ -975,4 +983,52 @@ func (h Handler) createManualRateQuote(c fiber.Ctx) error {
 		}
 	}
 	return c.Status(fiber.StatusCreated).JSON(quote)
+}
+
+func (h Handler) updateReportSource(c fiber.Ctx) error {
+	if h.ReportSource == nil {
+		return middleware.RespondError(c, fiber.StatusServiceUnavailable, apierr.ServiceUnavailable, "ledger report source is not configured")
+	}
+	orgID, err := uuid.Parse(c.Params("id"))
+	if err != nil {
+		return middleware.RespondError(c, fiber.StatusBadRequest, apierr.InvalidID, "invalid organization UUID")
+	}
+	actor, _ := StaffSubjectFrom(c.Context())
+
+	var req UpdateReportSourceRequest
+	if err := c.Bind().Body(&req); err != nil {
+		return middleware.RespondError(c, fiber.StatusBadRequest, apierr.InvalidBody, "malformed request payload")
+	}
+	source := strings.TrimSpace(req.ReportSource)
+	if source != "entries" && source != "ledger" {
+		return middleware.RespondError(c, fiber.StatusBadRequest, apierr.InvalidRequest, "report_source must be 'entries' or 'ledger'")
+	}
+
+	if h.Store != nil {
+		if _, err := h.Store.GetOrg(c.Context(), orgID); err != nil {
+			if strings.Contains(err.Error(), "not found") {
+				return middleware.RespondError(c, fiber.StatusNotFound, apierr.TenantNotFound, "tenant does not exist")
+			}
+			return middleware.RespondError(c, fiber.StatusInternalServerError, apierr.InternalError, "unable to load tenant")
+		}
+	}
+
+	stored, err := h.ReportSource.SetReportSource(c.Context(), orgID, source)
+	if err != nil {
+		return middleware.RespondError(c, fiber.StatusInternalServerError, apierr.InternalError, "unable to update report source")
+	}
+	if h.Store != nil {
+		_ = h.Store.RecordStaffAudit(c.Context(), orgID, iamaudit.Entry{
+			ActorSubject: actor,
+			Action:       iamaudit.ActionStaffTenantReportSourceUpdate,
+			TargetType:   "org",
+			TargetID:     orgID.String(),
+			After:        map[string]any{"report_source": stored},
+			Reason:       strings.TrimSpace(req.Reason),
+		})
+	}
+	return c.JSON(ReportSourceResponse{
+		OrgID:        orgID,
+		ReportSource: stored,
+	})
 }

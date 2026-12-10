@@ -769,6 +769,10 @@ func RegisterStaff(app *fiber.App, dependencies RouteDependencies) {
 	if dependencies.Branding != nil {
 		staffBranding = dependencies.Branding
 	}
+	var reportSource staff.ReportSourceWriter
+	if rw, ok := dependencies.LedgerReports.(staff.ReportSourceWriter); ok && dependencies.LedgerReports != nil {
+		reportSource = rw
+	}
 	staff.Handler{
 		Store:             dependencies.StaffStore,
 		Audit:             dependencies.StaffAudit,
@@ -781,6 +785,7 @@ func RegisterStaff(app *fiber.App, dependencies RouteDependencies) {
 		Rates:             rateWriter,
 		Usage:             dependencies.StaffUsage,
 		Branding:          staffBranding,
+		ReportSource:      reportSource,
 	}.RegisterRoutes(staffGroup)
 }
 
