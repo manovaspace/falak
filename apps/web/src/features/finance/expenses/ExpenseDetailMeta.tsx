@@ -82,6 +82,16 @@ export function ExpenseDetailMeta({
             </span>
           </div>
         )}
+        {expense.referenceNo && (
+          <div className="p-2.5 rounded-lg bg-muted/40">
+            <span className="text-muted-foreground block text-xs">
+              {t("referenceNo")}
+            </span>
+            <span className="font-semibold text-foreground mt-0.5 block truncate tabular-nums">
+              {expense.referenceNo}
+            </span>
+          </div>
+        )}
         {expense.personName && (
           <div className="p-2.5 rounded-lg bg-muted/40">
             <span className="text-muted-foreground block text-xs">

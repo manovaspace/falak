@@ -56,6 +56,7 @@ export function useExpenseWizardDraft({
     paymentMethod,
     paidAt,
     dueOn,
+    referenceNo,
     notes,
   } = fields.values;
   const {
@@ -98,6 +99,7 @@ export function useExpenseWizardDraft({
     providerId,
     siteId,
     dueOn,
+    referenceNo,
     notes,
     hasFile: hasImage,
     fileName: _originalFilename || undefined,
@@ -187,6 +189,7 @@ export function useExpenseWizardDraft({
       paymentMethod: mapped.paymentMethod ?? current.paymentMethod,
       paidAt: mapped.paidAt || mapped.purchaseAt || current.paidAt,
       dueOn: mapped.dueOn,
+      referenceNo: mapped.referenceNo ?? "",
       notes: mapped.notes,
     });
     if (mapped.hasFile) {
@@ -220,6 +223,7 @@ export function useExpenseWizardDraft({
     providerId,
     siteId,
     dueOn,
+    referenceNo,
     notes,
     hasImage,
     file,

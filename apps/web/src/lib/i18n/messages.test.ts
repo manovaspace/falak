@@ -218,6 +218,17 @@ const ADDED_AFTER_SPLIT = [
   "entryDirectionOut",
   "entryRouteAria",
   ...Object.keys(purchasesLinking.fa),
+  "referenceNo",
+  "referenceNoPlaceholder",
+  "duplicateReferenceNoError",
+  "installmentScheduleToggle",
+  "installmentScheduleHint",
+  "installmentDueDate",
+  "installmentAmount",
+  "installmentAdd",
+  "installmentRemove",
+  "installmentSumMismatch",
+  "installmentInvalidRow",
 ];
 
 type Area = { fa: Record<string, string>; en: Record<string, string> };

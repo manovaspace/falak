@@ -26,6 +26,7 @@ import {
   ExpenseWizardDetailFields,
   type WizardPurchaseLinesConfig,
 } from "./ExpenseWizardDetailFields";
+import type { ExpenseWizardInstallmentsProps } from "./ExpenseWizardInstallmentsSection";
 import { categoryIcons } from "./expense-wizard-category-icons";
 import type { ExpenseWizardFields } from "./use-expense-wizard-fields";
 import type { ExpenseWizardPickers } from "./use-expense-wizard-pickers";
@@ -52,6 +53,7 @@ export function ExpenseWizardFieldsStep({
   vis,
   fieldErrors,
   purchaseLines,
+  installments,
   onSubmit,
 }: {
   entryType: CreateEntryKind;
@@ -74,6 +76,7 @@ export function ExpenseWizardFieldsStep({
   vis: ReturnType<typeof entryFieldVisibility>;
   fieldErrors: ExpenseWizardFieldErrors;
   purchaseLines?: WizardPurchaseLinesConfig | null;
+  installments?: ExpenseWizardInstallmentsProps | null;
   onSubmit: (event?: BaseSyntheticEvent) => Promise<void>;
 }) {
   const { locale, t, localizeDigits } = useI18n();
@@ -371,6 +374,7 @@ export function ExpenseWizardFieldsStep({
             fieldErrors={fieldErrors}
             selectedCategory={selectedCategory}
             purchaseLines={purchaseLines}
+            installments={installments}
           />
         )}
 

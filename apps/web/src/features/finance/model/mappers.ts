@@ -184,6 +184,7 @@ export function entryToUi(entry: ApiEntry): Expense {
     payments: (entry.payments ?? []).map(entryPaymentToUi),
     quantity: optionalNumber(entry.quantity),
     quantityUnit: entry.quantity_unit ?? undefined,
+    referenceNo: entry.reference_no ?? undefined,
     notes: entry.notes ?? undefined,
     purchaseAt: entry.occurred_at || entry.purchase_at,
     uploaderSubject: entry.uploader_subject || entry.recorded_by_subject,

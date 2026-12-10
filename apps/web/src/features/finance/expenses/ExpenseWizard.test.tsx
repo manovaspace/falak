@@ -496,4 +496,57 @@ describe("ExpenseWizard behaviour and composition", () => {
     assert.equal(unpaidWithDue.due_on, "2026-12-20");
     assert.equal(unpaidWithDue.payment, undefined);
   });
+
+  it("D6 & D5: submits referenceNo and installment schedule on createEntry", async () => {
+    let capturedBody: Record<string, unknown> | undefined;
+    renderWizard();
+    opsApi.createEntry = async (body) => {
+      capturedBody = body as unknown as Record<string, unknown>;
+      return {
+        id: "created-d5-d6",
+      } as unknown as Awaited<ReturnType<typeof opsApi.createEntry>>;
+    };
+
+    fireEvent.click(
+      screen.getByRole("button", { name: messages.fa.continueWithoutImage }),
+    );
+    fireEvent.change(screen.getByLabelText(new RegExp(messages.fa.amount)), {
+      target: { value: "100000" },
+    });
+    fireEvent.change(screen.getByLabelText(messages.fa.referenceNo), {
+      target: { value: "INV-1405-99" },
+    });
+
+    const submitBtn = screen.getByRole("button", {
+      name: messages.fa.submit,
+    }) as HTMLButtonElement;
+    assert.equal(submitBtn.disabled, false);
+    fireEvent.click(submitBtn);
+
+    await screen.findByText(messages.fa.saveSuccess);
+    assert.equal(capturedBody?.reference_no, "INV-1405-99");
+
+    const { buildCreateEntryBody } = await import("../model/entry-input");
+    const withInstallments = buildCreateEntryBody({
+      type: "out",
+      categoryId: "cat-1",
+      amount: "100000",
+      occurredAt: "2026-12-01T10:00:00.000Z",
+      referenceNo: "INV-2",
+      installments: [
+        {
+          installment_no: 1,
+          due_on: "2026-12-15",
+          amount_minor_units: "500000",
+        },
+        {
+          installment_no: 2,
+          due_on: "2027-01-15",
+          amount_minor_units: "500000",
+        },
+      ],
+    }) as { reference_no?: string; installments?: unknown[] };
+    assert.equal(withInstallments.reference_no, "INV-2");
+    assert.equal(withInstallments.installments?.length, 2);
+  });
 });

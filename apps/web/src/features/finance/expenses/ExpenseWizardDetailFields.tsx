@@ -1,4 +1,4 @@
-import { AmountInput, Button, Checkbox } from "@manovaspace/ui";
+import { AmountInput, Button, Checkbox, Input } from "@manovaspace/ui";
 import {
   FormField,
   PickerTrigger,
@@ -20,6 +20,10 @@ import {
 } from "../model/expense-wizard-form";
 import { EntryWizardCoreFields } from "./EntryWizardSections";
 import { ExpenseSiteField } from "./ExpenseSiteField";
+import {
+  type ExpenseWizardInstallmentsProps,
+  ExpenseWizardInstallmentsSection,
+} from "./ExpenseWizardInstallmentsSection";
 import {
   ExpenseWizardItemLinesSection,
   type ExpenseWizardItemLinesSectionProps,
@@ -44,6 +48,7 @@ export function ExpenseWizardDetailFields({
   fieldErrors,
   selectedCategory,
   purchaseLines,
+  installments,
 }: {
   fields: ExpenseWizardFields;
   pickers: ExpenseWizardPickers;
@@ -55,6 +60,7 @@ export function ExpenseWizardDetailFields({
   fieldErrors: ExpenseWizardFieldErrors;
   selectedCategory: ExpenseCategory | undefined;
   purchaseLines?: WizardPurchaseLinesConfig | null;
+  installments?: ExpenseWizardInstallmentsProps | null;
 }) {
   const { t, locale, localizeDigits } = useI18n();
   const { form, values } = fields;
@@ -271,6 +277,33 @@ export function ExpenseWizardDetailFields({
           }}
         />
       )}
+
+      {/* Reference number */}
+      <FormControlField
+        control={form.control}
+        name="referenceNo"
+        label={t("referenceNo")}
+        htmlFor="wizard-expense-reference-no"
+      >
+        {(field) => (
+          <Input
+            ref={field.ref}
+            id="wizard-expense-reference-no"
+            size="touch"
+            value={field.value}
+            onChange={(e) => {
+              markDirty();
+              field.onChange(e);
+            }}
+            onBlur={field.onBlur}
+            placeholder={t("referenceNoPlaceholder")}
+            maxLength={100}
+          />
+        )}
+      </FormControlField>
+
+      {/* Optional installment schedule when paid < total */}
+      {installments && <ExpenseWizardInstallmentsSection {...installments} />}
 
       {/* Bill item lines & optional bill-first receive allocations */}
       {purchaseLines && (

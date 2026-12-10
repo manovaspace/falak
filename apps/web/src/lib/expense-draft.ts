@@ -52,6 +52,7 @@ export type ExpenseWizardDraft = {
   providerId: string;
   siteId: string;
   dueOn: string;
+  referenceNo?: string;
   notes: string;
   hasFile: boolean;
   fileName?: string;
@@ -69,6 +70,7 @@ export function isEmptyExpenseDraft(draft: ExpenseWizardDraft): boolean {
     !draft.providerId &&
     !draft.siteId &&
     !draft.dueOn &&
+    !draft.referenceNo?.trim() &&
     !draft.hasFile
   );
 }
@@ -92,6 +94,7 @@ export function draftFromApi(api: ApiExpenseDraft): ExpenseWizardDraft {
     providerId: api.provider_id ?? "",
     siteId: api.site_id ?? "",
     dueOn: api.due_on ?? "",
+    referenceNo: api.reference_no ?? "",
     notes: api.notes ?? "",
     hasFile: Boolean(api.original_filename),
     ...(api.original_filename ? { fileName: api.original_filename } : {}),
@@ -133,6 +136,7 @@ export function draftToJsonInput(
         : null,
     paid_all: draft.paidAll,
     due_on: draft.dueOn || null,
+    reference_no: draft.referenceNo?.trim() || null,
     notes: draft.notes.trim() || null,
     ...(options.removeFile ? { remove_file: true } : {}),
   };
@@ -163,6 +167,9 @@ export function draftToMultipartInput(
       : {}),
     paid_all: draft.paidAll,
     due_on: draft.dueOn,
+    ...(draft.referenceNo?.trim()
+      ? { reference_no: draft.referenceNo.trim() }
+      : {}),
     notes: draft.notes.trim(),
   };
 }
@@ -189,6 +196,7 @@ export function draftToPostInput(
         ? normalizePurchaseInstant(draft.paidAt || draft.purchaseAt) || null
         : null,
     due_on: showDueDate && draft.dueOn ? draft.dueOn : null,
+    reference_no: draft.referenceNo?.trim() || null,
     notes: draft.notes.trim() || null,
   };
 }

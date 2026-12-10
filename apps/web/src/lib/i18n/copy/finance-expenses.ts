@@ -187,6 +187,19 @@ export const financeExpenses = {
     expensesPageEmpty: "این صفحه خالی است؛ شاید تراکنش‌هایش حذف شده‌اند.",
     expensesGoFirstPage: "رفتن به صفحه اول",
     expensesShowing: "{from}–{to} از {total} {count}",
+    referenceNo: "شماره فاکتور / مرجع",
+    referenceNoPlaceholder: "مثلاً ۱۴۰۳-۱۱۲",
+    duplicateReferenceNoError:
+      "این شماره فاکتور / مرجع قبلاً برای این طرف‌حساب ثبت شده است.",
+    installmentScheduleToggle: "زمان‌بندی اقساط",
+    installmentScheduleHint:
+      "جمع مبالغ اقساط باید برابر با مبلغ کل تراکنش باشد.",
+    installmentDueDate: "سررسید قسط",
+    installmentAmount: "مبلغ قسط",
+    installmentAdd: "افزودن قسط",
+    installmentRemove: "حذف قسط",
+    installmentSumMismatch: "جمع اقساط با مبلغ کل تراکنش برابر نیست.",
+    installmentInvalidRow: "تاریخ سررسید و مبلغ هر قسط باید معتبر باشد.",
   },
   en: {
     uploadedBy: "Uploaded by",
@@ -381,5 +394,20 @@ export const financeExpenses = {
       "This page is empty; its transactions may have been deleted.",
     expensesGoFirstPage: "Go to the first page",
     expensesShowing: "{from}–{to} of {total} {count}",
+    referenceNo: "Invoice / reference number",
+    referenceNoPlaceholder: "e.g. INV-1042",
+    duplicateReferenceNoError:
+      "This invoice / reference number already exists for this party.",
+    installmentScheduleToggle: "Installment schedule",
+    installmentScheduleHint:
+      "Installment amounts must equal the total transaction amount.",
+    installmentDueDate: "Installment due date",
+    installmentAmount: "Installment amount",
+    installmentAdd: "Add installment",
+    installmentRemove: "Remove installment",
+    installmentSumMismatch:
+      "Installment total does not match the transaction amount.",
+    installmentInvalidRow:
+      "Each installment needs a valid due date and positive amount.",
   },
 } as const;

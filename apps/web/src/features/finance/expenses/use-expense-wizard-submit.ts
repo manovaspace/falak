@@ -1,3 +1,4 @@
+import type { EntryInstallmentInput } from "@falak/core/api/generated";
 import { useState } from "react";
 import { useSubmitState } from "../../../components/wizards/WizardComponents";
 import type {
@@ -37,6 +38,7 @@ export function useExpenseWizardSubmit({
   vis,
   showDueDate,
   itemLines,
+  installments,
   inventoryEnabled,
   onSubmit,
   fields,
@@ -54,6 +56,7 @@ export function useExpenseWizardSubmit({
   vis: ReturnType<typeof entryFieldVisibility>;
   showDueDate: boolean;
   itemLines: readonly WizardItemLineDraft[];
+  installments?: EntryInstallmentInput[];
   inventoryEnabled: boolean;
   onSubmit: (draft: ExpenseDraft) => Promise<void>;
   fields: ExpenseWizardFields;
@@ -95,6 +98,7 @@ export function useExpenseWizardSubmit({
       periodTo,
       siteId,
       dueOn,
+      referenceNo,
       amount,
       paidAmount,
       paidAll,
@@ -138,6 +142,7 @@ export function useExpenseWizardSubmit({
           !periodTo &&
           extraAttachments.length === 0 &&
           serializedLines.length === 0 &&
+          (!installments || installments.length === 0) &&
           (parsedPaid <= 0 ||
             (paymentMethod !== "bank_transfer" &&
               paymentMethod !== "card_on_pos"));
@@ -216,8 +221,14 @@ export function useExpenseWizardSubmit({
                 ? { personPartyId }
                 : {}),
               ...(vis.site !== "hidden" && siteId ? { siteId } : {}),
+              ...(referenceNo.trim()
+                ? { referenceNo: referenceNo.trim() }
+                : {}),
               notes,
               ...(serializedLines.length > 0 ? { lines: serializedLines } : {}),
+              ...(installments && installments.length > 0
+                ? { installments }
+                : {}),
               ...(parsedPaid > 0 && accountId
                 ? {
                     payment: {

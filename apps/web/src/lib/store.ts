@@ -152,6 +152,7 @@ export type Expense = {
   payments: ExpensePayment[];
   quantity?: number;
   quantityUnit?: "kg" | "g" | "l" | "ml" | "count" | "pack";
+  referenceNo?: string;
   notes?: string;
   purchaseAt: string;
   uploaderSubject: string;

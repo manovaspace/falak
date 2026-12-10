@@ -55,6 +55,7 @@ export type ExpenseWizardFormValues = {
   paymentMethod: WizardPaymentMethod;
   paidAt: string;
   dueOn: string;
+  referenceNo: string;
   notes: string;
 };
 
@@ -94,6 +95,7 @@ export function expenseWizardFormDefaults(
     paymentMethod: "cash",
     paidAt: purchaseAt,
     dueOn: "",
+    referenceNo: "",
     notes: "",
   };
 }
@@ -187,6 +189,7 @@ export function expenseWizardFormSchema(
       paymentMethod: z.enum(WIZARD_PAYMENT_METHODS),
       paidAt: z.string(),
       dueOn: z.string(),
+      referenceNo: z.string(),
       notes: z.string(),
     })
     .superRefine((values, ctx) => {
@@ -206,6 +209,7 @@ export function expenseWizardFormSchema(
 export const EXPENSE_WIZARD_SERVER_ERRORS: ErrorCopy<MessageKey> = {
   codes: new Map<string, MessageKey>([
     ["payment_account_required", "expenseAccountRequired"],
+    ["duplicate_reference_no", "duplicateReferenceNoError"],
     ["expense_core_field_required", "entryCoreFieldRequired"],
     ["expense_core_field_hidden", "entryCoreFieldHidden"],
     ["period_closed", "entryPeriodClosedError"],

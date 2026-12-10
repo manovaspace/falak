@@ -28,6 +28,7 @@ const wizardDraft = (
   providerId: "provider-1",
   siteId: "site-1",
   dueOn: "2026-11-08",
+  referenceNo: "",
   notes: "سبزی و میوه",
   hasFile: false,
   ...overrides,

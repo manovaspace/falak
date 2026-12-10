@@ -34,6 +34,11 @@ import {
   expenseWizardFieldErrors,
 } from "../model/expense-wizard-form";
 import {
+  validateWizardInstallments,
+  type WizardInstallmentDraft,
+  wizardInstallmentsToInput,
+} from "../model/installments";
+import {
   validateWizardItemLines,
   type WizardItemLineDraft,
 } from "../model/purchase-linking";
@@ -79,6 +84,10 @@ export function ExpenseWizard({
 
   const [entryType, setEntryType] = useState<CreateEntryKind>(defaultEntryType);
   const [itemLines, setItemLines] = useState<WizardItemLineDraft[]>([]);
+  const [installmentsEnabled, setInstallmentsEnabled] = useState(false);
+  const [installments, setInstallments] = useState<WizardInstallmentDraft[]>(
+    [],
+  );
   const dirtyRef = useRef(false);
   function markDirty() {
     dirtyRef.current = true;
@@ -151,8 +160,17 @@ export function ExpenseWizard({
     itemLinesMode: selectedCategory?.field_toggles?.item_lines ?? "optional",
     enforceRequired: Boolean(orgId),
   });
+  const showInstallments =
+    entryType !== "transfer" && parsedAmount > 0 && parsedPaid < parsedAmount;
+  const installmentValidation = validateWizardInstallments(installments, {
+    enabled: installmentsEnabled,
+    showInstallments,
+    parsedAmount,
+  });
   const canSubmitStep2 =
-    Object.keys(fieldErrors).length === 0 && !lineValidation.hasErrors;
+    Object.keys(fieldErrors).length === 0 &&
+    !lineValidation.hasErrors &&
+    !installmentValidation.hasErrors;
 
   const { handleSubmit, submitState, complete } = useExpenseWizardSubmit({
     orgId,
@@ -162,6 +180,12 @@ export function ExpenseWizard({
     vis,
     showDueDate,
     itemLines,
+    installments:
+      showInstallments &&
+      installmentsEnabled &&
+      !installmentValidation.hasErrors
+        ? wizardInstallmentsToInput(installments)
+        : undefined,
     inventoryEnabled,
     onSubmit,
     fields,
@@ -322,6 +346,24 @@ export function ExpenseWizard({
                     itemLinesRequired:
                       selectedCategory?.field_toggles?.item_lines ===
                       "required",
+                  }
+                : null
+            }
+            installments={
+              showInstallments && orgId
+                ? {
+                    enabled: installmentsEnabled,
+                    onToggle: (next) => {
+                      markDirty();
+                      setInstallmentsEnabled(next);
+                    },
+                    rows: installments,
+                    onChange: (next) => {
+                      markDirty();
+                      setInstallments(next);
+                    },
+                    validation: installmentValidation,
+                    defaultDueOn: fields.values.dueOn,
                   }
                 : null
             }

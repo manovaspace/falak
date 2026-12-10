@@ -27,6 +27,7 @@ export type ExpenseEditForm = {
   accountId: string;
   providerId: string;
   siteId: string;
+  referenceNo?: string;
   notes: string;
   personPartyId?: string;
   periodFrom?: string;
@@ -68,6 +69,7 @@ export function expenseEditFormFrom(expense: Expense): ExpenseEditForm {
 export function entryEditFormFrom(expense: Expense): ExpenseEditForm {
   return {
     ...expenseEditFormFrom(expense),
+    referenceNo: expense.referenceNo ?? "",
     accountId: expense.moneyAccountId ?? expense.accountId ?? "",
     providerId: expense.counterpartyPartyId ?? expense.providerId ?? "",
     personPartyId: expense.personPartyId ?? "",
