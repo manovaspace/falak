@@ -81,7 +81,7 @@ export function CatalogTableRows({
                   className="block w-full text-start rounded-md focus-visible:outline-2 focus-visible:outline-primary focus-visible:outline-offset-2"
                 >
                   <div className="flex items-center gap-3">
-                    <span className="list-dot" />
+                    <span className="block size-3 shrink-0 rounded-full bg-primary" />
                     <span className="font-semibold text-foreground">
                       {localizedName(entry, locale)}
                     </span>

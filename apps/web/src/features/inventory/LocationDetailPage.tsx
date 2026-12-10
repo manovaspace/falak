@@ -167,11 +167,15 @@ export function LocationDetailPage({
                     key={item.id}
                     leading={<ItemAvatar item={item} />}
                     trailing={
-                      <span className="balance-value">
+                      <span className="grid min-w-16 text-end">
                         {item.stock !== undefined && (
                           <>
-                            <strong>{formatNumber(item.stock, locale)}</strong>
-                            <small>{t(item.unit)}</small>
+                            <strong className="text-base">
+                              {formatNumber(item.stock, locale)}
+                            </strong>
+                            <small className="mt-0.5 text-xs text-muted-foreground">
+                              {t(item.unit)}
+                            </small>
                           </>
                         )}
                         {badge && <StockStatusBadge status={badge} />}

@@ -37,6 +37,16 @@ export function ItemMovementRow({
   const href = transaction.id ? transactionHref(transaction.id) : null;
   const label = `${t(transaction.type)}, ${formatInventoryDate(transaction.createdAt, locale)}`;
 
+  const copy = (
+    <span className="grid flex-1 text-start">
+      <strong className="text-sm">{t(transaction.type)}</strong>
+      <small className="mt-0.5 text-xs text-muted-foreground">
+        {formatInventoryDate(transaction.createdAt, locale)}
+        {places && ` · ${places}`}
+      </small>
+    </span>
+  );
+
   return (
     <Row
       asChild={Boolean(href)}
@@ -48,33 +58,23 @@ export function ItemMovementRow({
         </ToneIcon>
       }
       trailing={
-        <span className="balance-value">
-          <strong>
+        <span className="grid min-w-16 text-end">
+          <strong className="text-base">
             {sign}
             {formatNumber(line.quantity, locale)}
           </strong>
-          <small>{t(item.unit)}</small>
+          <small className="mt-0.5 text-xs text-muted-foreground">
+            {t(item.unit)}
+          </small>
         </span>
       }
     >
       {href ? (
         <Link href={href} aria-label={label}>
-          <span className="activity-row__copy">
-            <strong>{t(transaction.type)}</strong>
-            <small>
-              {formatInventoryDate(transaction.createdAt, locale)}
-              {places && ` · ${places}`}
-            </small>
-          </span>
+          {copy}
         </Link>
       ) : (
-        <span className="activity-row__copy">
-          <strong>{t(transaction.type)}</strong>
-          <small>
-            {formatInventoryDate(transaction.createdAt, locale)}
-            {places && ` · ${places}`}
-          </small>
-        </span>
+        copy
       )}
     </Row>
   );

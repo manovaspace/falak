@@ -45,8 +45,8 @@ export default function ProfilePage({
       >
         {t("profile")}
       </h2>
-      <div className="profile-card">
-        <span className="avatar profile-card__avatar">
+      <div className="mb-5 flex flex-wrap items-center gap-5 rounded-lg border border-border bg-card p-5 shadow-sm">
+        <span className="grid size-16 shrink-0 place-items-center rounded-full bg-brand-soft text-2xl font-bold text-brand-dark">
           {nameSet ? (
             currentName.charAt(0)
           ) : (
@@ -54,8 +54,8 @@ export default function ProfilePage({
           )}
         </span>
         <div className="flex min-w-56 flex-1 flex-col gap-2">
-          <dl className="profile-card__facts">
-            <div>
+          <dl className="m-0 grid min-w-56 flex-1 gap-3.5">
+            <div className="flex items-center justify-between gap-4">
               <dt className="text-sm text-muted-foreground">{t("name")}</dt>
               <dd className="m-0 min-w-0 flex-1">
                 <Button
@@ -82,20 +82,23 @@ export default function ProfilePage({
               </dd>
             </div>
             {user.phone.trim() !== "" && (
-              <div>
-                <dt>{t("phone")}</dt>
-                <dd dir="ltr" className="font-data tabular-nums">
+              <div className="flex items-center justify-between gap-4">
+                <dt className="text-sm text-muted-foreground">{t("phone")}</dt>
+                <dd
+                  dir="ltr"
+                  className="m-0 font-data text-sm font-semibold tabular-nums"
+                >
                   {formatPhone(user.phone, locale)}
                 </dd>
               </div>
             )}
-            <div>
-              <dt>{t("role")}</dt>
-              <dd>{roleDisplay}</dd>
+            <div className="flex items-center justify-between gap-4">
+              <dt className="text-sm text-muted-foreground">{t("role")}</dt>
+              <dd className="m-0 text-sm font-semibold">{roleDisplay}</dd>
             </div>
-            <div>
-              <dt>{t("status")}</dt>
-              <dd>
+            <div className="flex items-center justify-between gap-4">
+              <dt className="text-sm text-muted-foreground">{t("status")}</dt>
+              <dd className="m-0 text-sm font-semibold">
                 <ToneBadge tone={user.active ? "success" : "neutral"}>
                   {user.active ? t("active") : "—"}
                 </ToneBadge>

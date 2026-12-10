@@ -78,17 +78,22 @@ export default function HomePage({
           {can("inventory.adjust") && (
             <button
               type="button"
-              className="adjust-strip min-h-11"
+              className="flex min-h-11 w-full items-center gap-4 rounded-xl border border-border bg-card px-5 py-4 text-start shadow-sm transition hover:border-input hover:shadow-md"
               onClick={() => onAction("adjust")}
             >
-              <span className="adjust-strip__icon">
+              <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-tone-slate-soft text-tone-slate">
                 <Icon name="adjust" />
               </span>
-              <span className="adjust-strip__copy">
+              <span className="grid min-w-0 flex-1">
                 <strong>{t("adjust")}</strong>
-                <small>{t("adjustHint")}</small>
+                <small className="mt-1 text-xs text-muted-foreground">
+                  {t("adjustHint")}
+                </small>
               </span>
-              <Icon name="chevron" className="adjust-strip__arrow" />
+              <Icon
+                name="chevron"
+                className="size-4.5 shrink-0 text-muted-foreground rtl:-scale-x-100"
+              />
             </button>
           )}
         </section>

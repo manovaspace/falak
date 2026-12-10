@@ -98,7 +98,7 @@ export function ItemDetailPage({
         subtitle={category ? localized(category, locale) : undefined}
         leading={<BackButton label={t("back")} onClick={onBack} />}
       />
-      <section className="detail-summary">
+      <section className="mb-5 flex flex-wrap items-center gap-4 rounded-lg border border-border bg-card px-5 py-4 shadow-sm">
         <ItemAvatar item={item} />
         {stockVisible ? (
           itemRow.status === "error" ? (
@@ -107,27 +107,33 @@ export function ItemDetailPage({
               onRetry={itemRow.retry}
             />
           ) : (
-            <dl className="detail-summary__facts">
+            <dl className="m-0 flex flex-1 flex-wrap gap-6">
               {total !== undefined && (
-                <div>
-                  <dt>{t("totalStock")}</dt>
-                  <dd>
+                <div className="grid">
+                  <dt className="text-xs text-muted-foreground">
+                    {t("totalStock")}
+                  </dt>
+                  <dd className="mt-0.5 text-sm font-semibold">
                     {formatNumber(total, locale)} {t(item.unit)}
                   </dd>
                 </div>
               )}
-              <div>
-                <dt>{t("minimumStock")}</dt>
-                <dd>
+              <div className="grid">
+                <dt className="text-xs text-muted-foreground">
+                  {t("minimumStock")}
+                </dt>
+                <dd className="mt-0.5 text-sm font-semibold">
                   {item.minStock === undefined
                     ? t("notSet")
                     : `${formatNumber(item.minStock, locale)} ${t(item.unit)}`}
                 </dd>
               </div>
               {totalStatus && (
-                <div>
-                  <dt>{t("status")}</dt>
-                  <dd>
+                <div className="grid">
+                  <dt className="text-xs text-muted-foreground">
+                    {t("status")}
+                  </dt>
+                  <dd className="mt-0.5 text-sm font-semibold">
                     <StockStatusBadge status={totalStatus} />
                   </dd>
                 </div>
@@ -185,13 +191,17 @@ export function ItemDetailPage({
                     return (
                       <Row
                         key={`${row.item_id}-${row.location_id}`}
-                        leading={<span className="list-dot" />}
+                        leading={
+                          <span className="block size-3 shrink-0 rounded-full bg-primary" />
+                        }
                         trailing={
-                          <span className="balance-value">
-                            <strong>
+                          <span className="grid min-w-16 text-end">
+                            <strong className="text-base">
                               {formatNumber(row.current_stock, locale)}
                             </strong>
-                            <small>{t(item.unit)}</small>
+                            <small className="mt-0.5 text-xs text-muted-foreground">
+                              {t(item.unit)}
+                            </small>
                           </span>
                         }
                       >
@@ -216,7 +226,7 @@ export function ItemDetailPage({
         {isError ? (
           <InlineLoadError message={t("historyLoadFailed")} onRetry={retry} />
         ) : movements.length ? (
-          <RowList variant="inset" className="activity-list">
+          <RowList variant="inset" className="overflow-hidden">
             {movements.map((movement, index) => (
               <ItemMovementRow
                 key={`${movement.transaction.id}-${index}`}
