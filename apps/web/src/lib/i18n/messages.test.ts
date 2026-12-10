@@ -213,6 +213,9 @@ const ADDED_AFTER_SPLIT = [
   "unitConversionSupplierUnitPlaceholder",
   "unitConversionFactor",
   "unitConversionDelete",
+  "entryDirectionIn",
+  "entryDirectionOut",
+  "entryRouteAria",
   ...Object.keys(purchasesLinking.fa),
 ];
 

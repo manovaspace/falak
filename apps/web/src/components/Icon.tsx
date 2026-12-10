@@ -151,6 +151,35 @@ const paths: Partial<Record<IconName, ReactNode>> = {
       <line x1="2" x2="22" y1="2" y2="22" />
     </>
   ),
+  arrowOut: <path d="M12 19V5M5 12l7-7 7 7" />,
+  paperclip: (
+    <path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48" />
+  ),
+  undo: (
+    <>
+      <path d="M9 14 4 9l5-5" />
+      <path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11" />
+    </>
+  ),
+  flag: <path d="M5 21V4M5 4h12l-2.5 4L17 12H5" />,
+  statusUnpaid: (
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M8 12h8" />
+    </>
+  ),
+  statusPartial: (
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor" />
+    </>
+  ),
+  statusVoid: (
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <path d="m5.6 18.4 12.8-12.8" />
+    </>
+  ),
 };
 
 export default function Icon({

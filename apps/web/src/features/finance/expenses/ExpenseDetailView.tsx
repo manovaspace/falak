@@ -11,10 +11,6 @@ import {
   isValidVoidReason,
 } from "../../../lib/entry-rules";
 import { formatExpenseDueDate } from "../../../lib/expense-payments";
-import {
-  EXPENSE_DETAIL_STATUS_CLASSES,
-  expenseDetailStatus,
-} from "../../../lib/expense-status";
 import { type MessageKey, useI18n } from "../../../lib/i18n";
 import type { Expense, ExpensePayment } from "../../../lib/store";
 import { useCan } from "../../../shared/capabilities";
@@ -24,6 +20,7 @@ import { useExpenseCategories } from "../api/categories";
 import { useVoidEntry } from "../api/entries";
 import { useFinanceAccounts } from "../api/finance-accounts";
 import { useMoneyAccounts } from "../api/money-accounts";
+import { entryRowStatus } from "../model/entry-row";
 import {
   accountRefEnding,
   financeAccountLabel,
@@ -37,6 +34,7 @@ import { ExpenseLightbox } from "./ExpenseLightbox";
 import { ExpensePaymentsTimeline } from "./ExpensePaymentsTimeline";
 import { visibleExpenseSites } from "./ExpenseSiteField";
 import { ExpenseVoidDialog } from "./ExpenseVoidDialog";
+import { StatusPill } from "./StatusPill";
 
 const ENTRY_TYPE_BADGE_KEYS: Record<
   NonNullable<Expense["type"]>,
@@ -119,7 +117,7 @@ export function ExpenseDetailView({
     ? (moneyAccounts?.find((row) => row.id === expense.toMoneyAccountId)
         ?.label ?? expense.toMoneyAccountName)
     : expense.toMoneyAccountName;
-  const status = expenseDetailStatus(expense);
+  const pillStatus = entryRowStatus(expense);
   const canAttach = canAttachToEntry(can, expense, category);
   const canOverrideRate = canOverrideEntryRate(can, expense);
   const canVoidThisEntry = canVoidEntry(can, expense);
@@ -169,17 +167,7 @@ export function ExpenseDetailView({
               {t(ENTRY_TYPE_BADGE_KEYS[expense.type])}
             </Badge>
           )}
-          {expense.recordStatus === "void" && (
-            <Badge variant="destructive">{t("voidedBadge")}</Badge>
-          )}
-          {!isTransfer && (
-            <Badge
-              variant="secondary"
-              className={EXPENSE_DETAIL_STATUS_CLASSES[status.tone]}
-            >
-              {t(status.labelKey)}
-            </Badge>
-          )}
+          {pillStatus && <StatusPill status={pillStatus} />}
           {!isTransfer && expense.dueOn && (
             <span className="text-xs text-muted-foreground">
               {t("dueDate")}:{" "}
@@ -187,9 +175,6 @@ export function ExpenseDetailView({
                 {formatExpenseDueDate(expense.dueOn, locale)}
               </span>
             </span>
-          )}
-          {!isTransfer && expense.isOverdue && (
-            <Badge variant="destructive">{t("overdue")}</Badge>
           )}
         </div>
 

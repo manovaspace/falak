@@ -22,9 +22,9 @@ Find one purchase by search, filter or sort, and open it.
 - No in-app link sets `category=<slug>`. The category filter is reached from the filter sheet or a typed URL.
 
 ## Steps
-1. The page loads the first 20 rows, newest first. A row shows the title (two lines at most), the category, the purchase date, a status badge, «مانده» (remaining) when partly paid, and the amount in «تومان».
+1. The page loads the first 20 rows, newest first. Every row uses one layout: a leading entry-type marker (`out`, `in`, `transfer`, `opening`, `adjustment`, `reversal`), the title (single-line truncated by CSS) and category (or short transfer route) on line 1, the purchase date and paperclip attachment count (when > 0) on line 2, and an end-aligned money column with the signed total in «تومان» (`−` for `out` and outgoing `adjustment`, `+` for `in` and incoming `adjustment`, no sign for `transfer`, `opening`, `reversal`), «مانده» (remaining) when partly paid, and a status pill with icon (`paid`, `partial`, `unpaid`, `overdue`, or `void`; transfers and system entries show no payment pill, and voided entries show only «باطل‌شده» with struck-through title, category, and total).
 2. Type in the search box («جستجو در خریدها...»). After 250 ms without typing, the trimmed text goes to the server as `q`.
-3. Tap the filter button (aria «فیلترها») to open the full-screen filter sheet. It has four single-choice fields: «وضعیت» (status), «دسته‌بندی هزینه» (category), «حساب» (account), «تامین‌کننده» (provider). Each has an «همه ...» option. The provider field also has a search box («جستجوی تامین‌کننده») and pages of 20 with «قبلی» and «بعدی» and «صفحه x از y». The apply button shows the match count.
+3. Tap the filter button (aria «فیلترها») to open the full-screen filter sheet. It has six single-choice fields: «نوع ثبت» (type: `out`, `in`, `transfer`), «وضعیت» (status), «وضعیت رسید» (receipt status: has receipt / no receipt), «دسته‌بندی هزینه» (category), «حساب» (account), «تامین‌کننده» (provider). Each has an «همه ...» option. The provider field also has a search box («جستجوی تامین‌کننده») and pages of 20 with «قبلی» and «بعدی» and «صفحه x از y». The apply button shows the match count.
 4. Each active filter shows one chip under the toolbar. Removing a chip clears only that filter. The filter button shows the count of active filters.
 5. Tap the sort button (aria «مرتب‌سازی») to open a bottom sheet with six options: «جدیدترین», «قدیمی‌ترین», «بیشترین مبلغ», «کمترین مبلغ», «بیشترین مانده», «نزدیک‌ترین سررسید».
 6. Scroll to the end. The next 20 rows load and append (the trigger fires on view: inferred from the `InfiniteScrollTrigger` name, kit source not in this worktree). «بیشتر» (More) is the fallback button.
@@ -42,13 +42,14 @@ Find one purchase by search, filter or sort, and open it.
 - **Module off:** no `finance` entitlement. The shell shows «این بخش برای سازمان شما فعال نیست».
 
 ## Rules
-- The server gets `q`, `status`, `category_id`, `account_id`, `provider_id`, `sort`, `page` and `page_size=20`. Blank search and «all» values are left out (`expenseListParams` in `apps/web/src/features/finance/model/expense-list.ts`).
+- The server gets `q`, `type`, `status`, `has_receipt`, `category_id`, `account_id`, `provider_id`, `sort`, `page` and `page_size=20`. Blank search and «all» values are left out (`expenseListParams` in `apps/web/src/features/finance/model/expense-list.ts`).
 - A category slug is sent only after the category list resolves. No unfiltered rows flash in between.
 - An unknown category slug, or an account or provider id that does not resolve, is reset to «all» once its list loads. Account and provider lists include inactive rows, so a deactivated party still works as a filter.
-- URL keys: `q`, `status` (`unpaid`, `partial`, `paid`, `overdue`), `category` (slug), `account` (id), `provider` (id), `sort` (left out when `newest`). Each change replaces the URL and never adds a history entry (`use-expenses-query.ts`).
+- URL keys: `q`, `type` (`out`, `in`, `transfer`), `status` (`unpaid`, `partial`, `paid`, `overdue`), `has_receipt` (`true`, `false`), `category` (slug), `account` (id), `provider` (id), `sort` (left out when `newest`). Each change replaces the URL and never adds a history entry (`use-expenses-query.ts`).
 - `page` and `size` are never in the URL. Old links with them are ignored.
 - The `expense` key opens the detail sheet on mount. The same mount rewrites the URL without it, so a reload does not reopen the sheet (`use-expenses-query.ts`).
-- The filter sheet reset and the chip clear control both reset the four filters, not the search.
+- The filter sheet reset and the chip clear control both reset the six filters, not the search.
+- System entries (`opening`, `adjustment`, `reversal`) are listed alongside user entries with their own marker, title (falling back to category or type label), signed amount for `adjustment` (`adjustment_direction`), no payment status pill, and never an overdue state.
 - A row shows «سررسید گذشته» (Overdue) when money is still owed and the due day is before today in the Tehran business day. Due today is not overdue (`apps/api/internal/modules/expenses/amounts.go`).
 - Accepted exception to the words-never-ids rule (D: 2026-11-24): `account` and `provider` stay ids, because parties are user-created. `status`, `sort` and `category` use words.
 - Expense rows have no nested interactive controls: the whole row is one button and nothing sits inside it (review U14, axe) (manovaspace/falak#418) (D: 2026-11-24).
@@ -69,7 +70,7 @@ Find one purchase by search, filter or sort, and open it.
 
 ## Screens
 - `/finance/expenses` at 390, 768, 1440 (default; with filter chips; no match; none; error)
-- Storybook: `pages-finance--expenses`, `pages-finance--expenses-fryto`, `pages-finance--expenses-empty`, `components-applistpage--ready`, `components-expenserow--unpaid`
+- Storybook: `pages-finance--expenses`, `pages-finance--expenses-fryto`, `pages-finance--expenses-empty`, `components-applistpage--ready`, `components-expenserow--unpaid`, `components-expenserow--out-partial`, `components-expenserow--out-overdue`, `components-expenserow--partial-overdue`, `components-expenserow--paid`, `components-expenserow--income`, `components-expenserow--transfer-shared-head`, `components-expenserow--transfer-different-heads`, `components-expenserow--opening-balance`, `components-expenserow--adjustment-in`, `components-expenserow--adjustment-out`, `components-expenserow--reversal`, `components-expenserow--voided`, `components-expenserow--long-title`, `components-expenserow--with-attachments`
 
 ## Open questions
 - The header «ثبت خرید جدید» button and the floating button show without a `finance.entries.write` / `finance.entries.write.own` check (`apps/web/src/features/finance/expenses/ExpensesPage.tsx`). The accounts and providers pages hide their add controls without it. Gate this one too?

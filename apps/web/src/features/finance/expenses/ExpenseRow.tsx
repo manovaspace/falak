@@ -1,18 +1,27 @@
 "use client";
 
-import { Badge, Row } from "@manovaspace/ui";
-import { PriceValue } from "../../../components/PriceValue";
+import { cn, Row } from "@manovaspace/ui";
 import { formatExpenseDate } from "../../../lib/expense-payments";
-import {
-  EXPENSE_DETAIL_STATUS_CLASSES,
-  expenseDetailStatus,
-} from "../../../lib/expense-status";
+import { ENTRY_STATUS_PILL_META } from "../../../lib/expense-status";
 import { type MessageKey, useI18n } from "../../../lib/i18n";
+import { formatPrice } from "../../../lib/price-format";
 import type { Expense } from "../../../lib/store";
 import { useExpenseCategories } from "../api/categories";
-import { truncateExpenseTitle } from "./title-display";
+import {
+  entryAmountSign,
+  entryRowAriaLabel,
+  entryRowSlot,
+  entryRowStatus,
+  entryRowTitle,
+} from "../model/entry-row";
+import { AttachmentIndicator } from "./AttachmentIndicator";
+import { EntryTypeMarker } from "./EntryTypeMarker";
+import { MoneyAmount } from "./MoneyAmount";
+import { RemainingLine } from "./RemainingLine";
+import { RouteText } from "./RouteText";
+import { StatusPill } from "./StatusPill";
 
-const ENTRY_TYPE_BADGE_KEYS: Record<
+const ENTRY_TYPE_LABEL_KEYS: Record<
   NonNullable<Expense["type"]>,
   MessageKey
 > = {
@@ -25,10 +34,9 @@ const ENTRY_TYPE_BADGE_KEYS: Record<
 };
 
 /**
- * One entry/expense card. The whole card is the press target. Lines, top to
- * bottom: the title with the category (or transfer accounts) after it, badges
- * (entry type, payment status, missing-receipt badge when missing receipt, purchase date),
- * then the money line.
+ * One entry/expense row. The whole row is the single press target.
+ * Start: entry-type marker, title + category/route on line 1, date + attachment count on line 2.
+ * End: signed total, optional remaining line, optional status pill.
  */
 export function ExpenseRow({
   expense,
@@ -44,7 +52,9 @@ export function ExpenseRow({
 }) {
   const { locale, t, localizeDigits } = useI18n();
   const { data: categories = [] } = useExpenseCategories();
-  const isTransfer = expense.type === "transfer";
+  const type = expense.type ?? "out";
+  const voided = expense.recordStatus === "void";
+
   const cat = categories.find((c) => c.id === expense.categoryId);
   const historicName =
     locale === "fa" ? expense.categoryNameFA : expense.categoryNameEN;
@@ -53,33 +63,71 @@ export function ExpenseRow({
       ? cat.name_fa
       : cat.name_en
     : historicName || undefined;
-  const transferRouteLabel =
-    isTransfer && (expense.moneyAccountName || expense.toMoneyAccountName)
-      ? `${expense.moneyAccountName ?? "—"} → ${expense.toMoneyAccountName ?? "—"}`
-      : undefined;
-  const title =
-    expense.title ||
-    (isTransfer
-      ? transferRouteLabel || t("entryTypeTransfer")
-      : categoryLabel) ||
-    t("expenseAction");
-  // A titled entry shows its category (or transfer accounts) after the title.
-  const trailingCategory =
-    expense.title && (isTransfer ? transferRouteLabel : categoryLabel)
-      ? isTransfer
-        ? transferRouteLabel
-        : categoryLabel
-      : null;
-  const status = expenseDetailStatus(expense);
-  const showNoReceipt =
-    !isTransfer &&
-    expense.type !== "opening" &&
-    expense.type !== "adjustment" &&
-    expense.type !== "reversal" &&
-    expense.hasReceipt === false;
-  const entryTypeKey = expense.type
-    ? ENTRY_TYPE_BADGE_KEYS[expense.type]
-    : undefined;
+
+  const typeLabel = t(ENTRY_TYPE_LABEL_KEYS[type]);
+  const title = entryRowTitle({
+    type,
+    title: expense.title,
+    categoryLabel,
+    typeLabel,
+  });
+  const slot = entryRowSlot({
+    type,
+    title: expense.title,
+    categoryLabel,
+    typeLabel,
+    fromAccountName: expense.moneyAccountName,
+    toAccountName: expense.toMoneyAccountName,
+  });
+
+  const sign = entryAmountSign(expense);
+  const pill = entryRowStatus(expense);
+  const showRemaining =
+    (type === "out" || type === "in") &&
+    !voided &&
+    expense.paid > 0 &&
+    expense.remaining > 0;
+  const dateText = formatExpenseDate(expense.purchaseAt, locale);
+  const attachmentCount = expense.attachmentCount ?? 0;
+  const unitLabel = t("toman");
+
+  const categoryOrRouteAria =
+    type === "transfer" &&
+    (expense.moneyAccountName?.trim() || expense.toMoneyAccountName?.trim())
+      ? t("entryRouteAria")
+          .replace("{from}", expense.moneyAccountName?.trim() || "—")
+          .replace("{to}", expense.toMoneyAccountName?.trim() || "—")
+      : slot?.kind === "text"
+        ? slot.text
+        : undefined;
+
+  const directionLabel =
+    sign === "+"
+      ? t("entryDirectionIn")
+      : sign === "−"
+        ? t("entryDirectionOut")
+        : undefined;
+
+  const rowLabel = entryRowAriaLabel({
+    locale,
+    typeLabel,
+    title,
+    categoryOrRoute: categoryOrRouteAria,
+    directionLabel,
+    amountLabel: `${formatPrice(String(Math.round(expense.amount)), locale)} ${unitLabel}`,
+    statusLabel: pill ? t(ENTRY_STATUS_PILL_META[pill].labelKey) : undefined,
+    remainingLabel: showRemaining
+      ? `${t("expenseRemaining")} ${formatPrice(String(Math.round(expense.remaining)), locale)} ${unitLabel}`
+      : undefined,
+    dateLabel: dateText,
+    attachmentLabel:
+      attachmentCount > 0
+        ? t("attachmentCountLabel").replace(
+            "{n}",
+            localizeDigits(String(attachmentCount)),
+          )
+        : undefined,
+  });
 
   return (
     <Row
@@ -92,68 +140,71 @@ export function ExpenseRow({
       }}
       onPointerDown={() => onPrefetch?.(expense)}
     >
-      <div className="flex w-full min-w-0 flex-col gap-1 py-3 text-start">
-        <p className="m-0 line-clamp-2 break-words text-sm font-semibold text-foreground">
-          {truncateExpenseTitle(title)}
-          {trailingCategory ? (
-            <>
-              <span
-                aria-hidden="true"
-                className="mx-1.5 font-normal text-muted-foreground"
-              >
-                ·
-              </span>
-              <span className="text-xs font-normal text-muted-foreground">
-                {trailingCategory}
-              </span>
-            </>
-          ) : null}
-        </p>
-        <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground tabular-nums">
-          {expense.recordStatus === "void" && (
-            <Badge variant="destructive">{t("voidedBadge")}</Badge>
-          )}
-          {entryTypeKey && expense.type !== "out" && (
-            <Badge variant="secondary">{t(entryTypeKey)}</Badge>
-          )}
-          {!isTransfer && (
-            <Badge
-              variant="secondary"
-              className={EXPENSE_DETAIL_STATUS_CLASSES[status.tone]}
+      <span className="sr-only">{rowLabel}</span>
+      <div
+        aria-hidden="true"
+        className="flex min-h-18 w-full min-w-0 items-start gap-3 py-3 text-start"
+      >
+        <EntryTypeMarker type={type} muted={voided} />
+        <div className="flex min-w-0 flex-1 flex-col gap-1">
+          <div className="flex min-w-0 items-baseline gap-1.5">
+            <span
+              className={cn(
+                "min-w-0 truncate text-sm font-semibold md:text-base",
+                voided
+                  ? "line-through text-muted-foreground"
+                  : "text-foreground",
+              )}
             >
-              {t(status.labelKey)}
-            </Badge>
-          )}
-          {showNoReceipt && (
-            <Badge variant="outline">{t("noReceiptBadge")}</Badge>
-          )}
-          {expense.attachmentCount !== undefined &&
-            expense.attachmentCount > 0 && (
-              <span className="text-xs text-muted-foreground">
-                {t("attachmentCountLabel").replace(
-                  "{n}",
-                  localizeDigits(String(expense.attachmentCount)),
-                )}
-              </span>
-            )}
-          <span>{formatExpenseDate(expense.purchaseAt, locale)}</span>
-        </div>
-        <div className="flex items-center justify-between gap-3">
-          <div className="flex min-w-0 flex-wrap items-center gap-2">
-            {!isTransfer && expense.paid > 0 && expense.remaining > 0 ? (
-              <span className="text-xs text-muted-foreground tabular-nums">
-                {t("expenseRemaining")}{" "}
-                <PriceValue amount={expense.remaining} locale={locale} />{" "}
-                {t("toman")}
-              </span>
+              {title}
+            </span>
+            {slot ? (
+              <>
+                <span
+                  aria-hidden="true"
+                  className="shrink-0 text-muted-foreground"
+                >
+                  ·
+                </span>
+                <span
+                  className={cn(
+                    "max-w-3/5 shrink-0 truncate text-xs text-muted-foreground",
+                    voided && "line-through",
+                  )}
+                >
+                  {slot.kind === "route" ? (
+                    <RouteText from={slot.from} to={slot.to} />
+                  ) : (
+                    slot.text
+                  )}
+                </span>
+              </>
             ) : null}
           </div>
-          <p className="m-0 shrink-0 text-base font-bold tabular-nums text-foreground">
-            <PriceValue amount={expense.amount} locale={locale} />{" "}
-            <span className="text-xs font-normal text-muted-foreground">
-              {t("toman")}
-            </span>
-          </p>
+          <div className="flex min-w-0 items-center gap-2.5 text-xs text-muted-foreground tabular-nums">
+            <span>{dateText}</span>
+            {attachmentCount > 0 ? (
+              <AttachmentIndicator count={attachmentCount} />
+            ) : null}
+          </div>
+        </div>
+        <div className="flex shrink-0 flex-col items-end gap-1 text-end">
+          <MoneyAmount
+            amount={expense.amount}
+            sign={sign}
+            locale={locale}
+            unitLabel={unitLabel}
+            voided={voided}
+          />
+          {showRemaining ? (
+            <RemainingLine
+              remaining={expense.remaining}
+              locale={locale}
+              label={t("expenseRemaining")}
+              unitLabel={unitLabel}
+            />
+          ) : null}
+          {pill ? <StatusPill status={pill} /> : null}
         </div>
       </div>
     </Row>

@@ -30,6 +30,10 @@
   transform-box: view-box;
 }
 
+@utility bidi-isolate {
+  unicode-bidi: isolate;
+}
+
 @theme inline {
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
@@ -40,6 +44,7 @@
   --color-success-ink: var(--success-ink);
   --color-status-success-foreground: var(--status-success-foreground);
   --color-status-warning: var(--status-warning);
+  --color-warning-ink: var(--warning-ink);
   --color-status-warning-foreground: var(--status-warning-foreground);
   --color-danger: var(--destructive);
   --color-danger-foreground: var(--destructive-foreground);
@@ -138,6 +143,7 @@
 /* The token stylesheet derives every dark role; this is product-only. */
 .dark {
   --success-ink: var(--md-sys-color-on-success-container, #85f8c4);
+  --warning-ink: var(--md-sys-color-on-warning-container, #ffdcc3);
 }
 
 @layer base {

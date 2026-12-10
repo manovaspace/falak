@@ -1,4 +1,5 @@
 import type { MessageKey } from "./i18n";
+import type { IconName } from "./icon-name";
 import type { Expense } from "./store";
 
 /** Tone classes for the row-level status badge; one badge per row. */
@@ -12,10 +13,61 @@ export const EXPENSE_ROW_STATUS_CLASSES = {
 /** Tone classes for the detail sheet's status pill. */
 export const EXPENSE_DETAIL_STATUS_CLASSES = {
   success: "bg-status-success/10 text-success-ink",
-  warning: "bg-status-warning/10 text-status-warning",
+  warning: "bg-status-warning/10 text-warning-ink",
   danger: "bg-status-danger/10 text-danger-ink",
   muted: "bg-muted text-muted-foreground",
 } as const;
+
+export type EntryStatusPillMeta = {
+  icon: IconName;
+  labelKey: MessageKey;
+  variant: "secondary" | "outline";
+  className: string;
+};
+
+export type EntryStatusPillState =
+  | "paid"
+  | "partial"
+  | "unpaid"
+  | "overdue"
+  | "void";
+
+/** Visual metadata (icon, copy key, badge variant, and token classes) for row and detail status pills. */
+export const ENTRY_STATUS_PILL_META: Record<
+  EntryStatusPillState,
+  EntryStatusPillMeta
+> = {
+  paid: {
+    icon: "check",
+    labelKey: "statusPaid",
+    variant: "secondary",
+    className: EXPENSE_DETAIL_STATUS_CLASSES.success,
+  },
+  partial: {
+    icon: "statusPartial",
+    labelKey: "statusPartial",
+    variant: "secondary",
+    className: EXPENSE_DETAIL_STATUS_CLASSES.warning,
+  },
+  unpaid: {
+    icon: "statusUnpaid",
+    labelKey: "statusUnpaid",
+    variant: "secondary",
+    className: EXPENSE_DETAIL_STATUS_CLASSES.muted,
+  },
+  overdue: {
+    icon: "warning",
+    labelKey: "expenseStatusOverdue",
+    variant: "secondary",
+    className: EXPENSE_DETAIL_STATUS_CLASSES.danger,
+  },
+  void: {
+    icon: "statusVoid",
+    labelKey: "voidedBadge",
+    variant: "outline",
+    className: "border-border text-muted-foreground",
+  },
+};
 
 export type ExpenseStatusTone = keyof typeof EXPENSE_ROW_STATUS_CLASSES;
 
