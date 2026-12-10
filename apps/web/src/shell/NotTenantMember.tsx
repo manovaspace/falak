@@ -44,7 +44,7 @@ export function NotTenantMember({
         actions={
           ownOrgHref ? (
             <>
-              <Button asChild className="min-h-11 w-full font-bold">
+              <Button asChild size="touch" className="w-full">
                 <a href={ownOrgHref}>{t("tenantOpenOwnOrg")}</a>
               </Button>
               {logout}

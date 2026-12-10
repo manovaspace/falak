@@ -287,11 +287,12 @@ export function InviteMemberDialog({
                 >
                   <SelectTrigger
                     id="invite-access"
+                    size="touch"
                     aria-invalid={roleError || undefined}
                     aria-describedby={
                       roleError ? "invite-access-error" : undefined
                     }
-                    className="h-11 w-full text-sm rounded-lg border-border bg-card text-foreground"
+                    className="w-full"
                   >
                     <SelectValue placeholder={t("inviteRolePlaceholder")} />
                   </SelectTrigger>

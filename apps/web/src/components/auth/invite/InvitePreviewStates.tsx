@@ -58,7 +58,8 @@ export function InviteFailed({
           <Button
             type="button"
             variant="secondary"
-            className="h-12 w-full font-bold"
+            size="touch"
+            className="w-full"
             onClick={() => entry.runPreview(invite.token)}
           >
             {t("inviteRetry")}
@@ -67,7 +68,8 @@ export function InviteFailed({
         <Button
           type="button"
           variant="ghost"
-          className="h-11 w-full shadow-none"
+          size="touch"
+          className="w-full"
           onClick={actions.chooseAnotherCode}
         >
           {t("inviteUseAnotherCode")}
