@@ -5,11 +5,15 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"fmt"
+	"strconv"
 	"strings"
 	"time"
 
 	"github.com/google/uuid"
 	"github.com/manovaspace/falak/apps/api/internal/platform/database"
+	"github.com/manovaspace/falak/apps/api/internal/platform/refs"
+	"github.com/manovaspace/falak/apps/api/internal/platform/revisions"
 	"github.com/manovaspace/falak/apps/api/internal/sqlcgen"
 	"github.com/manovaspace/orbit-auth/tenancy"
 )
@@ -39,6 +43,7 @@ type guaranteeRow struct {
 	DueDate          string
 	Status           string
 	StatusAt         time.Time
+	EnforcedEntryID  sql.NullString
 	Note             sql.NullString
 	Extras           []byte
 	Version          int
@@ -74,6 +79,7 @@ func guaranteeRowFromGet(row sqlcgen.GetGuaranteeRow) guaranteeRow {
 		DueDate:          row.DueDate,
 		Status:           row.Status,
 		StatusAt:         row.StatusAt,
+		EnforcedEntryID:  nonEmptyNullString(row.EnforcedEntryID),
 		Note:             row.Note,
 		Extras:           row.Extras,
 		Version:          int(row.Version),
@@ -110,6 +116,7 @@ func (r guaranteeRow) guarantee(now time.Time) (Guarantee, error) {
 	g.IssueDate = normalizePostgresDate(r.IssueDate)
 	g.DueDate = normalizePostgresDate(r.DueDate)
 	g.StatusAt = r.StatusAt.UTC()
+	g.EnforcedEntryID = nullStrPtr(r.EnforcedEntryID)
 	g.CreatedAt = r.CreatedAt.UTC()
 	g.UpdatedAt = r.UpdatedAt.UTC()
 	g.Note = nullStrPtr(r.Note)
@@ -499,20 +506,16 @@ func (s *PostgresStore) TransitionGuarantee(ctx context.Context, input Guarantee
 	if err != nil {
 		return Guarantee{}, err
 	}
+	effect, err := GuaranteeTransitionMoneyEffect(ChequeDirection(current.Direction), res.FromStatus, res.ToStatus)
+	if err != nil {
+		return Guarantee{}, err
+	}
 
 	occurredAt := input.OccurredAt.UTC()
 	if occurredAt.IsZero() {
 		occurredAt = time.Now().UTC()
 	}
-
-	if err := q.UpdateGuaranteeStatus(ctx, sqlcgen.UpdateGuaranteeStatusParams{
-		OrgID:    orgID,
-		ID:       input.GuaranteeID,
-		Status:   string(res.ToStatus),
-		StatusAt: occurredAt,
-	}); err != nil {
-		return Guarantee{}, err
-	}
+	actor := normalizeAuditActor(input.ActorSubject)
 
 	var eventPartyID uuid.NullUUID
 	if ChequeDirection(current.Direction) == ChequeDirectionIssued {
@@ -521,25 +524,257 @@ func (s *PostgresStore) TransitionGuarantee(ctx context.Context, input Guarantee
 		eventPartyID = current.DrawerPartyID
 	}
 
+	effectiveAccountID := current.MoneyAccountID
+	effectiveSiteID := current.SiteID
+	if effect.PostsMovement {
+		if err := s.isPeriodClosed(ctx, orgID, occurredAt); err != nil {
+			return Guarantee{}, err
+		}
+		if input.MoneyAccountID != nil {
+			if current.ChequeBookID.Valid && (!current.MoneyAccountID.Valid || current.MoneyAccountID.UUID != *input.MoneyAccountID) {
+				return Guarantee{}, ErrChequeBookAccountMismatch
+			}
+			effectiveAccountID = uuid.NullUUID{UUID: *input.MoneyAccountID, Valid: true}
+		}
+		if !effectiveAccountID.Valid {
+			return Guarantee{}, ErrGuaranteeAccountRequired
+		}
+		account, accErr := q.GetGuaranteeMoneyAccount(ctx, sqlcgen.GetGuaranteeMoneyAccountParams{
+			OrgID: orgID,
+			ID:    effectiveAccountID.UUID,
+		})
+		if errors.Is(accErr, sql.ErrNoRows) {
+			return Guarantee{}, ErrMoneyAccountNotFound
+		}
+		if accErr != nil {
+			return Guarantee{}, accErr
+		}
+		if !account.IsActive {
+			return Guarantee{}, ErrMoneyAccountInactive
+		}
+		if current.SiteID.Valid && account.SiteID.Valid && current.SiteID.UUID != account.SiteID.UUID {
+			return Guarantee{}, ErrGuaranteeSiteMismatch
+		}
+		if !effectiveSiteID.Valid && account.SiteID.Valid {
+			effectiveSiteID = account.SiteID
+		}
+
+		if err := q.UpdateGuaranteeEnforced(ctx, sqlcgen.UpdateGuaranteeEnforcedParams{
+			OrgID:          orgID,
+			ID:             input.GuaranteeID,
+			Status:         string(res.ToStatus),
+			StatusAt:       occurredAt,
+			MoneyAccountID: effectiveAccountID,
+			SiteID:         effectiveSiteID,
+		}); err != nil {
+			return Guarantee{}, err
+		}
+	} else {
+		if err := q.UpdateGuaranteeStatus(ctx, sqlcgen.UpdateGuaranteeStatusParams{
+			OrgID:    orgID,
+			ID:       input.GuaranteeID,
+			Status:   string(res.ToStatus),
+			StatusAt: occurredAt,
+		}); err != nil {
+			return Guarantee{}, err
+		}
+	}
+
 	amountMinorUnits := current.AmountMinorUnits
 	if err := q.InsertGuaranteeTransitionEvent(ctx, sqlcgen.InsertGuaranteeTransitionEventParams{
 		OrgID:            orgID,
 		ChequeID:         input.GuaranteeID,
 		Kind:             string(res.Kind),
 		OccurredAt:       occurredAt,
-		ActorSubject:     normalizeAuditActor(input.ActorSubject),
+		ActorSubject:     actor,
 		FromStatus:       sql.NullString{String: string(res.FromStatus), Valid: true},
 		ToStatus:         string(res.ToStatus),
 		PartyID:          eventPartyID,
-		MoneyAccountID:   current.MoneyAccountID,
+		MoneyAccountID:   effectiveAccountID,
 		AmountMinorUnits: sql.NullInt64{Int64: amountMinorUnits, Valid: amountMinorUnits > 0},
 		Note:             nullableText(res.Reason),
 	}); err != nil {
 		return Guarantee{}, err
 	}
 
+	if effect.PostsMovement {
+		if err := s.postGuaranteeEnforceMovementTx(ctx, tx, guaranteeEnforceMovementParams{
+			orgID:            orgID,
+			guaranteeID:      input.GuaranteeID,
+			newVersion:       version + 1,
+			entryType:        effect.EntryType,
+			serial:           current.Serial,
+			amountMinorUnits: amountMinorUnits,
+			occurredAt:       occurredAt,
+			reason:           res.Reason,
+			moneyAccountID:   effectiveAccountID.UUID,
+			siteID:           effectiveSiteID,
+			partyID:          eventPartyID,
+			categoryID:       input.CategoryID,
+			actor:            actor,
+		}); err != nil {
+			return Guarantee{}, err
+		}
+	}
+
 	if err := tx.Commit(); err != nil {
 		return Guarantee{}, err
 	}
 	return s.GetGuarantee(ctx, input.GuaranteeID)
+}
+
+type guaranteeEnforceMovementParams struct {
+	orgID            uuid.UUID
+	guaranteeID      uuid.UUID
+	newVersion       int
+	entryType        string
+	serial           string
+	amountMinorUnits int64
+	occurredAt       time.Time
+	reason           *string
+	moneyAccountID   uuid.UUID
+	siteID           uuid.NullUUID
+	partyID          uuid.NullUUID
+	categoryID       *uuid.UUID
+	actor            string
+}
+
+func resolveGuaranteeEnforceCategoryTx(
+	ctx context.Context,
+	tx *sql.Tx,
+	orgID uuid.UUID,
+	explicitID *uuid.UUID,
+	entryType string,
+) (uuid.UUID, error) {
+	q := sqlcgen.New(tx)
+	if explicitID != nil {
+		category, err := q.ChequeFeeCategoryByID(ctx, sqlcgen.ChequeFeeCategoryByIDParams{OrgID: orgID, ID: *explicitID})
+		if errors.Is(err, sql.ErrNoRows) {
+			return uuid.Nil, ErrExpenseCategoryNotFound
+		}
+		if err != nil {
+			return uuid.Nil, err
+		}
+		if !category.IsActive {
+			return uuid.Nil, ErrExpenseCategoryUnavailable
+		}
+		if category.Nature == string(NatureOwner) {
+			return uuid.Nil, ErrExpenseCategoryInvalidNature
+		}
+		if category.Nature == string(NatureOtherIncome) && entryType == EntryTypeOut {
+			return uuid.Nil, ErrExpenseCategoryInvalidNature
+		}
+		return category.ID, nil
+	}
+
+	catID, err := q.GuaranteeDefaultFinancingCategoryID(ctx, orgID)
+	if err == nil {
+		return catID, nil
+	}
+	if !errors.Is(err, sql.ErrNoRows) {
+		return uuid.Nil, err
+	}
+
+	catID, err = q.InsertGuaranteeDefaultFinancingCategory(ctx, sqlcgen.InsertGuaranteeDefaultFinancingCategoryParams{
+		ID:    uuid.New(),
+		OrgID: orgID,
+	})
+	if err != nil {
+		return uuid.Nil, fmt.Errorf("ensure guarantee financing category: %w", err)
+	}
+	return catID, nil
+}
+
+func (s *PostgresStore) postGuaranteeEnforceMovementTx(ctx context.Context, tx *sql.Tx, p guaranteeEnforceMovementParams) error {
+	categoryID, err := resolveGuaranteeEnforceCategoryTx(ctx, tx, p.orgID, p.categoryID, p.entryType)
+	if err != nil {
+		return err
+	}
+	minorStr := strconv.FormatInt(p.amountMinorUnits, 10)
+	enteredAmount, err := fromMinorUnits(minorStr)
+	if err != nil {
+		return err
+	}
+
+	title := "اجرای چک ضمانت"
+	if trimmedSerial := strings.TrimSpace(p.serial); trimmedSerial != "" {
+		title = "اجرای چک ضمانت " + trimmedSerial
+	}
+
+	entryID := uuid.New()
+	q := sqlcgen.New(tx)
+	if err := q.InsertEntryRecord(ctx, sqlcgen.InsertEntryRecordParams{
+		ID:                  entryID,
+		OrgID:               p.orgID,
+		Type:                p.entryType,
+		Title:               sql.NullString{String: title, Valid: true},
+		CategoryID:          uuid.NullUUID{UUID: categoryID, Valid: true},
+		EnteredAmount:       sql.NullString{String: enteredAmount, Valid: true},
+		AmountMinorUnits:    sql.NullString{String: minorStr, Valid: true},
+		Notes:               nullableText(p.reason),
+		PurchaseAt:          sql.NullTime{Time: p.occurredAt, Valid: true},
+		Extras:              []byte("{}"),
+		AccountID:           uuid.NullUUID{UUID: p.moneyAccountID, Valid: true},
+		CounterpartyPartyID: p.partyID,
+		SiteID:              p.siteID,
+		UploaderSubject:     p.actor,
+		SourceModule:        sql.NullString{String: "finance", Valid: true},
+		SourceType:          sql.NullString{String: "guarantee", Valid: true},
+		SourceID:            uuid.NullUUID{UUID: p.guaranteeID, Valid: true},
+		SourceVersion:       sql.NullInt32{Int32: int32(p.newVersion), Valid: true},
+	}); err != nil {
+		return err
+	}
+
+	var counterpartyArg any
+	if p.partyID.Valid {
+		counterpartyArg = p.partyID.UUID
+	}
+	if err := s.insertImmediateEntryPaymentTx(ctx, tx, p.orgID, entryID, p.entryType, counterpartyArg, ImmediateEntryPaymentInput{
+		MoneyAccountID:   p.moneyAccountID,
+		SiteID:           nullUUIDPtr(p.siteID),
+		EnteredAmount:    enteredAmount,
+		AmountMinorUnits: minorStr,
+		PaidAt:           p.occurredAt,
+		Method:           PaymentMethodCheque,
+		Reference:        optionalTrim(p.serial),
+		Note:             &title,
+		ActorSubject:     p.actor,
+	}); err != nil {
+		return err
+	}
+
+	if err := s.trySelfCloseReconciliationsTx(ctx, tx, p.orgID, p.moneyAccountID, p.occurredAt, refs.Ref{
+		Module: "finance", Type: "entry", ID: entryID, Version: 1,
+	}, p.actor); err != nil {
+		return err
+	}
+	if _, err := s.snapshotRecordValuationsTx(ctx, tx, p.orgID, "entry", entryID, minorStr, p.occurredAt, 1); err != nil {
+		return err
+	}
+	createdSnap, err := expenseSnapshotTx(ctx, tx, p.orgID, entryID)
+	if err != nil {
+		return err
+	}
+	if _, err := expenseRecorder.Record(ctx, tx, revisions.RecordInput{
+		OrgID:           p.orgID,
+		EntityID:        entryID,
+		Action:          revisions.ActionCreated,
+		Actor:           p.actor,
+		After:           createdSnap,
+		RecordUnchanged: true,
+	}); err != nil {
+		return err
+	}
+	if err := s.repostTx(ctx, tx, LedgerRepostEvent{
+		OrgID:     p.orgID,
+		ExpenseID: entryID,
+		Action:    revisions.ActionCreated,
+		Revision:  1,
+		Actor:     p.actor,
+		After:     createdSnap,
+	}); err != nil {
+		return err
+	}
+	return postLedgerEntryWithPaymentsTx(ctx, tx, p.orgID, entryID)
 }

@@ -37,6 +37,8 @@ type transitionGuaranteeRequest struct {
 	Kind            string  `json:"kind"`
 	OccurredAt      *string `json:"occurred_at"`
 	Reason          *string `json:"reason"`
+	MoneyAccountID  *string `json:"money_account_id"`
+	CategoryID      *string `json:"category_id"`
 	ExpectedVersion *int    `json:"expected_version"`
 }
 
@@ -52,6 +54,8 @@ func guaranteeStoreError(err error, fallback string) error {
 		return apierr.New(fiber.StatusBadRequest, apierr.InvalidID, err.Error())
 	case errors.Is(err, ErrGuaranteeSiteMismatch):
 		return apierr.New(fiber.StatusBadRequest, apierr.InvalidBody, err.Error())
+	case errors.Is(err, ErrGuaranteeAccountRequired):
+		return apierr.New(fiber.StatusBadRequest, apierr.PaymentAccountRequired, err.Error())
 	default:
 		return chequeStoreError(err, fallback)
 	}
@@ -356,6 +360,17 @@ func (h Handler) transitionGuarantee(c fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
+	moneyAccountID, err := parseOptionalBodyUUID(req.MoneyAccountID, "money_account_id")
+	if err != nil {
+		return err
+	}
+	categoryID, err := parseOptionalBodyUUID(req.CategoryID, "category_id")
+	if err != nil {
+		return err
+	}
+	if kind != ChequeEventEnforce && (moneyAccountID != nil || categoryID != nil) {
+		return apierr.New(fiber.StatusBadRequest, apierr.InvalidBody, "money_account_id and category_id are only allowed on enforce transitions")
+	}
 
 	g, err := h.Store.GetGuarantee(c.Context(), id)
 	if err != nil {
@@ -364,12 +379,29 @@ func (h Handler) transitionGuarantee(c fiber.Ctx) error {
 	if err := requireSitePermission(c, g.SiteID, identity.PermFinanceGuaranteesManage); err != nil {
 		return err
 	}
+	if moneyAccountID != nil {
+		acc, accErr := h.Store.MoneyAccount(c.Context(), *moneyAccountID)
+		if accErr != nil {
+			return guaranteeStoreError(accErr, "unable to verify money account")
+		}
+		if !acc.IsActive {
+			return apierr.New(fiber.StatusBadRequest, apierr.AccountUnavailable, "money account is inactive")
+		}
+		if err := requireSitePermission(c, acc.SiteID, identity.PermFinanceGuaranteesManage); err != nil {
+			return err
+		}
+		if g.SiteID != nil && acc.SiteID != nil && *g.SiteID != *acc.SiteID {
+			return apierr.New(fiber.StatusBadRequest, apierr.InvalidBody, ErrGuaranteeSiteMismatch.Error())
+		}
+	}
 
 	updated, err := h.Store.TransitionGuarantee(c.Context(), GuaranteeTransitionInput{
 		GuaranteeID:     id,
 		Kind:            kind,
 		OccurredAt:      occurredAt,
 		Reason:          req.Reason,
+		MoneyAccountID:  moneyAccountID,
+		CategoryID:      categoryID,
 		ExpectedVersion: req.ExpectedVersion,
 		ActorSubject:    identity.Subject(c),
 	})

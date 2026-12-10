@@ -115,3 +115,82 @@ func TestIsGuaranteeOverdueTehranBoundary(t *testing.T) {
 		t.Fatal("enforced guarantee must never be overdue")
 	}
 }
+
+func TestGuaranteeTransitionMoneyEffect(t *testing.T) {
+	cases := []struct {
+		name      string
+		direction ChequeDirection
+		from      ChequeStatus
+		to        ChequeStatus
+		want      GuaranteeMoneyEffect
+		wantErr   error
+	}{
+		{
+			name:      "issued return posts nothing",
+			direction: ChequeDirectionIssued,
+			from:      ChequeStatusHeld,
+			to:        ChequeStatusReturned,
+			want:      GuaranteeMoneyEffect{PostsMovement: false},
+		},
+		{
+			name:      "received return posts nothing",
+			direction: ChequeDirectionReceived,
+			from:      ChequeStatusHeld,
+			to:        ChequeStatusReturned,
+			want:      GuaranteeMoneyEffect{PostsMovement: false},
+		},
+		{
+			name:      "issued enforce posts out movement",
+			direction: ChequeDirectionIssued,
+			from:      ChequeStatusHeld,
+			to:        ChequeStatusEnforced,
+			want:      GuaranteeMoneyEffect{PostsMovement: true, EntryType: EntryTypeOut},
+		},
+		{
+			name:      "received enforce posts in movement",
+			direction: ChequeDirectionReceived,
+			from:      ChequeStatusHeld,
+			to:        ChequeStatusEnforced,
+			want:      GuaranteeMoneyEffect{PostsMovement: true, EntryType: EntryTypeIn},
+		},
+		{
+			name:      "invalid direction rejected",
+			direction: ChequeDirection("bogus"),
+			from:      ChequeStatusHeld,
+			to:        ChequeStatusEnforced,
+			wantErr:   ErrChequeInvalidDirection,
+		},
+		{
+			name:      "non-held transition rejected",
+			direction: ChequeDirectionIssued,
+			from:      ChequeStatusReturned,
+			to:        ChequeStatusEnforced,
+			wantErr:   ErrChequeInvalidTransition,
+		},
+		{
+			name:      "invalid target status rejected",
+			direction: ChequeDirectionReceived,
+			from:      ChequeStatusHeld,
+			to:        ChequeStatusCleared,
+			wantErr:   ErrChequeInvalidTransition,
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got, err := GuaranteeTransitionMoneyEffect(tc.direction, tc.from, tc.to)
+			if tc.wantErr != nil {
+				if !errors.Is(err, tc.wantErr) {
+					t.Fatalf("err = %v, want %v", err, tc.wantErr)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("unexpected err: %v", err)
+			}
+			if got != tc.want {
+				t.Fatalf("got %+v, want %+v", got, tc.want)
+			}
+		})
+	}
+}
