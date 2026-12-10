@@ -41,12 +41,7 @@ import { ListPageSkeleton, MobileRowsSkeleton } from "./loading/Skeletons";
 
 const SRC = path.resolve(__dirname, "..");
 const GUTTER_CLASS = "[--page-gutter:0px]";
-
-const KEPT_GUTTER_FILES = new Set([
-  "features/inventory/CatalogMobileList.tsx",
-  "features/finance/expenses/ExpenseCategoryDetailPage.tsx",
-  "components/loading/Skeletons.tsx",
-]);
+const ROW_GUTTER_CLASS = "[--ui-row-gutter:0.5rem]";
 
 function sourceFiles(): string[] {
   return (fs.readdirSync(SRC, { recursive: true }) as string[])
@@ -109,7 +104,7 @@ function assertFlushListGutter(node: Element | null, expected: boolean) {
     ? node
     : node?.closest(FLUSH_LIST_SELECTOR);
   assert.ok(list);
-  assert.equal(list.classList.contains(GUTTER_CLASS), expected);
+  assert.equal(list.getAttribute("data-bleed") === "false", expected);
 }
 
 function pageOf<T>(items: T[]) {
@@ -337,9 +332,10 @@ describe("flush RowList gutter", () => {
 
     const skeleton = renderWithProviders(<ListPageSkeleton rows={2} />);
     const skeletonList = skeleton.container.querySelector(FLUSH_LIST_SELECTOR);
-    assert.ok(
-      skeletonList?.closest('[class*="[--page-gutter:0px]"]'),
-      "ListPageSkeleton must keep [--page-gutter:0px] around its flush RowList",
+    assert.equal(
+      skeletonList?.getAttribute("data-bleed"),
+      "false",
+      "ListPageSkeleton must set bleed={false} on its flush RowList",
     );
     cleanup();
 
@@ -383,16 +379,13 @@ describe("flush RowList gutter", () => {
     );
   });
 
-  it("keeps the gutter workaround confined to the documented non-EntityBrowser sites", () => {
-    // biome.json allowlists [--page-gutter:0px] globally and check:ui
-    // (kit-look-override) inspects direct kit props only, not wrapper props
-    // like rowListClassName; this guard stops the class spreading into
-    // EntityBrowser lists or new files.
-    const unlisted = sourceFiles().filter(
-      (rel) =>
-        !KEPT_GUTTER_FILES.has(rel) &&
-        fs.readFileSync(path.join(SRC, rel), "utf8").includes(GUTTER_CLASS),
-    );
-    assert.deepEqual(unlisted, []);
+  it("keeps arbitrary gutter classes out of all source files", () => {
+    const offenders = sourceFiles().filter((rel) => {
+      const content = fs.readFileSync(path.join(SRC, rel), "utf8");
+      return (
+        content.includes(GUTTER_CLASS) || content.includes(ROW_GUTTER_CLASS)
+      );
+    });
+    assert.deepEqual(offenders, []);
   });
 });

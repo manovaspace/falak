@@ -82,9 +82,9 @@ export const RAW_ELEMENT = {
 };
 export const KIT_CLASH = {
   "components/Sheet.tsx": {
-    count: 1,
+    count: 2,
     reason:
-      "responsive sheet (modal/drawer/bottom/full, pinned footer, localized close, focus restore) the kit Sheet does not provide",
+      "responsive sheet (modal/drawer/bottom/full, pinned footer, localized close, focus restore); Wave 2.5 migrates to kit ResponsiveSheet",
     issue: "https://github.com/manovaspace/design-system/issues/138",
   },
   "components/Dialog.tsx": {
@@ -140,10 +140,6 @@ export const BIOME_ARBITRARY_ALLOWED = {
   "[--fab-bottom-offset:4rem]":
     "kit CSS-variable hook (no prop yet); typed props requested in manovaspace/design-system#147",
   "[--fab-bottom-offset:0px]":
-    "kit CSS-variable hook (no prop yet); typed props requested in manovaspace/design-system#147",
-  "[--page-gutter:0px]":
-    "kit CSS-variable hook (no prop yet); typed props requested in manovaspace/design-system#147",
-  "[--ui-row-gutter:0.5rem]":
     "kit CSS-variable hook (no prop yet); typed props requested in manovaspace/design-system#147",
   "[--tw-enter-scale:1]":
     "tw-animate-css hook: drops the zoom-in under motion-reduce",
@@ -277,9 +273,8 @@ export const KIT_LOOK_OVERRIDE = {
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
   "features/inventory/CatalogMobileList.tsx": {
-    count: 2,
-    reason:
-      "pre-ADR-078 look classes on kit components (cursor-pointer, [--page-gutter:0px] on RowList)",
+    count: 1,
+    reason: "pre-ADR-078 look classes on kit components (cursor-pointer)",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
   "features/inventory/CatalogTableHeader.tsx": {
@@ -485,16 +480,10 @@ export const KIT_LOOK_OVERRIDE = {
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
   "features/finance/expenses/ExpenseRow.tsx": {
-    count: 3,
+    count: 2,
     reason:
-      "pre-ADR-078 look classes on kit components ([--ui-row-gutter:0.5rem], text-xs, font-semibold)",
+      "pre-ADR-078 look classes on kit components (text-xs, font-semibold)",
     issue: "https://github.com/manovaspace/falak/issues/438",
-  },
-  "features/finance/expenses/ExpenseRowsSkeleton.tsx": {
-    count: 1,
-    reason:
-      "Row [--ui-row-gutter:0.5rem] (no Row gutter prop, design-system#147)",
-    issue: "https://github.com/manovaspace/design-system/issues/147",
   },
   "features/finance/PartyFactsSkeleton.tsx": {
     count: 4,
@@ -503,9 +492,9 @@ export const KIT_LOOK_OVERRIDE = {
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
   "features/finance/PartyRows.tsx": {
-    count: 5,
+    count: 4,
     reason:
-      "pre-ADR-078 look classes on kit components ([--ui-row-gutter:0.5rem], falak-skeleton, h-3.5, rounded, …)",
+      "pre-ADR-078 look classes on kit components (falak-skeleton, h-3.5, rounded, …)",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
   "features/finance/PartyStatusToggle.tsx": {
@@ -547,10 +536,10 @@ export const KIT_LOOK_OVERRIDE = {
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
   "components/loading/Skeletons.tsx": {
-    count: 2,
+    count: 1,
     reason:
-      "TableRow hover:bg-transparent (no static/loading TableRow variant, design-system#136) and Row [--ui-row-gutter:0.5rem] (no Row gutter prop, design-system#147)",
-    issue: "https://github.com/manovaspace/design-system/issues/147",
+      "TableRow hover:bg-transparent (no static/loading TableRow variant, design-system#136)",
+    issue: "https://github.com/manovaspace/design-system/issues/136",
   },
   "features/me/AccountActions.tsx": {
     count: 4,

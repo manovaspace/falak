@@ -13,7 +13,7 @@
     "@falak/core": "workspace:*",
     "@falak/people": "workspace:*",
     "@manovaspace/tokens": "^2.0.0",
-    "@manovaspace/ui": "^1.21.0",
+    "@manovaspace/ui": "^1.24.0",
     "@manovaspace/versioning": "workspace:*",
     "@tanstack/react-query": "^5.105.1",
     "react": "catalog:",

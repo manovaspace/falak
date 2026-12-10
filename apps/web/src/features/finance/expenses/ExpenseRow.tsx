@@ -85,7 +85,7 @@ export function ExpenseRow({
     <Row
       data-row-id={expense.id}
       selected={selected}
-      className="[--ui-row-gutter:0.5rem]"
+      gutter="sm"
       onPress={() => onOpen(expense)}
       onPointerEnter={(event) => {
         if (event.pointerType === "mouse") onPrefetch?.(expense);
