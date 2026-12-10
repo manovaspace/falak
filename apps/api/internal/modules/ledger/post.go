@@ -131,7 +131,7 @@ func postEntry(r Record) ([]Line, error) {
 			return nil, ErrMoneyOnBill
 		}
 		counter := AccountReceivable
-		if rule.Normal == DirectionOut && !(r.Nature == NatureAssets && dir == DirectionIn) {
+		if rule.Normal == DirectionOut && (r.Nature != NatureAssets || dir != DirectionIn) {
 			counter = AccountPayable
 		}
 		return pairLines(dir, rule.Account, counter, nil, r), nil
