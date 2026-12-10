@@ -443,6 +443,11 @@ Agents add an entry the same day the owner decides something; the open questions
 - **Where applied:** `docs/flows/finance/purchases-linking.md`, `apps/web/src/features/finance/expenses/`, `packages/core/src/api/client.ts`.
 - **Source:** owner, 2026-12-10.
 
+### 2026-12-10 · M5 assets flow spec approved
+- **Decision:** The owner approved `docs/flows/assets/assets-list-and-detail.md` (#457) for UI implementation.
+- **Where applied:** `docs/flows/assets/assets-list-and-detail.md`, `apps/web/src/features/assets/`, `apps/web/src/app/(ops)/assets/`, `apps/web/src/modules/assets/manifest.ts`, `packages/core/src/api/client.ts`.
+- **Source:** owner, 2026-12-10.
+
 ## Open questions for the owner
 
 Maintained, not append-only. When a question is answered, add a dated entry above and delete the question here.

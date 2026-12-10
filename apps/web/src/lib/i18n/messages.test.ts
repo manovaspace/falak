@@ -6,6 +6,7 @@ import { describe, it } from "node:test";
 import { accessRequests } from "./copy/access-requests";
 import { accessReview } from "./copy/access-review";
 import { advances } from "./copy/advances";
+import { assets } from "./copy/assets";
 import { chequeBooks } from "./copy/cheque-books";
 import { chequeCalendar } from "./copy/cheque-calendar";
 import { chequeTransitions } from "./copy/cheque-transitions";
@@ -201,6 +202,7 @@ const ADDED_AFTER_SPLIT = [
   ...Object.keys(workLogs.fa),
   ...Object.keys(tipsPayout.fa),
   ...Object.keys(advances.fa),
+  ...Object.keys(assets.fa),
   "fieldReadOnlyHint",
   "clearSearch",
   "unitConversionsTitle",

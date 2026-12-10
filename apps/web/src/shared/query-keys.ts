@@ -34,6 +34,9 @@ export const queryRoots = {
   people: ["people"],
   providers: ["providers"],
   sales: ["sales"],
+  // assets
+  assets: ["assets"],
+  discrepancies: ["discrepancies"],
 } as const satisfies Record<string, readonly [string]>;
 
 export type QueryRoot = keyof typeof queryRoots;

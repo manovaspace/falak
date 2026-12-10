@@ -13,13 +13,13 @@ permissions:
   - assets.cost.read
   - assets.classes.manage
   - assets.history.read
-entitlement: none   # (inferred) no apps/web/src/modules/assets/manifest.ts yet
-status: draft
+entitlement: assets
+status: approved
 ---
 
 # Assets list, detail, drafts, and physical counts (اموال و اموال‌گردانی)
 
-> Draft flow spec derived from the merged Go backend (`apps/api/internal/modules/assets/`). Web routes and UI layout details marked `(inferred)` await owner review and approval before UI implementation.
+> Approved flow spec (owner approved 2026-12-10) derived from the merged Go backend (`apps/api/internal/modules/assets/`).
 
 ## Job
 Track fixed assets across sites—from asset classes and manual or bill-driven registration, through moves, status changes, and disposals, to periodic physical counts and repair/improvement bill links.
