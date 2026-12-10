@@ -71,7 +71,7 @@ export function InviteEntryStep({
             </FieldMessage>
           )}
         </div>
-        <Button type="submit" className="h-12 w-full font-bold">
+        <Button type="submit" size="touch" className="w-full">
           {t("continue")}
         </Button>
       </form>

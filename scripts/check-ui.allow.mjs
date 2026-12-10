@@ -290,12 +290,6 @@ export const KIT_LOOK_OVERRIDE = {
       "pre-ADR-078 look classes on kit components (h-11, shadow-none, min-h-11, px-3, …)",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
-  "components/auth/login/LoginForm.tsx": {
-    count: 4,
-    reason:
-      "pre-ADR-078 look classes on kit components (h-11, shadow-none, h-12, font-bold), moved out of components/LoginPage.tsx",
-    issue: "https://github.com/manovaspace/falak/issues/438",
-  },
   "components/auth/login/LoginMethods.tsx": {
     count: 4,
     reason:
@@ -349,39 +343,9 @@ export const KIT_LOOK_OVERRIDE = {
       "footer ghost Button px-3 (touch size uses px-4) and primary CTA Buttons h-12 (48px height; kit touch size is h-11)",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
-  "components/auth/invite/InviteAcceptStep.tsx": {
-    count: 3,
-    reason:
-      "pre-ADR-078 look classes on kit components (h-12, font-medium, min-h-11, px-3, …)",
-    issue: "https://github.com/manovaspace/falak/issues/438",
-  },
-  "components/auth/invite/InviteCreateStep.tsx": {
-    count: 4,
-    reason:
-      "pre-ADR-078 look classes on kit components (h-12, font-medium, min-h-11, px-3, …)",
-    issue: "https://github.com/manovaspace/falak/issues/438",
-  },
-  "components/auth/invite/InviteEntryStep.tsx": {
-    count: 2,
-    reason:
-      "pre-ADR-078 look classes on kit components (h-12, font-medium, min-h-11, px-3, …)",
-    issue: "https://github.com/manovaspace/falak/issues/438",
-  },
-  "components/auth/invite/InviteGoogleAction.tsx": {
-    count: 2,
-    reason:
-      "pre-ADR-078 look classes on kit components (h-12, font-medium, min-h-11, px-3, …)",
-    issue: "https://github.com/manovaspace/falak/issues/438",
-  },
   "components/auth/invite/InvitePreviewStates.tsx": {
     count: 3,
     reason: "Skeleton heights in InviteChecking (h-12, h-4)",
-    issue: "https://github.com/manovaspace/falak/issues/438",
-  },
-  "components/auth/invite/InviteSignInStep.tsx": {
-    count: 2,
-    reason:
-      "pre-ADR-078 look classes on kit components (h-12, font-medium, min-h-11, px-3, …)",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
   "features/org/branding/BrandPreview.tsx": {

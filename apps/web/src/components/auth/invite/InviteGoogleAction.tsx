@@ -44,7 +44,8 @@ export function InviteGoogleAction({
       <Button
         type="button"
         variant="outline"
-        className="h-12 w-full gap-3 font-medium"
+        size="touch"
+        className="w-full gap-3"
         disabled={busy}
         aria-busy={busy || undefined}
         onClick={() => void start()}
