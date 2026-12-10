@@ -62,7 +62,8 @@ export default function MeScreen() {
         <AccountActions subject={auth.session?.subject ?? null} />
         <Button
           variant="outline"
-          className="min-h-11 w-full text-destructive"
+          size="touch"
+          className="w-full text-destructive"
           onClick={() => {
             void signOut();
             router.push("/login");

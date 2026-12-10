@@ -60,12 +60,7 @@ export function OrgPicker({
         </p>
       )}
       {onLogout && (
-        <Button
-          type="button"
-          variant="ghost"
-          className="min-h-11"
-          onClick={onLogout}
-        >
+        <Button type="button" variant="ghost" size="touch" onClick={onLogout}>
           {t("logout")}
         </Button>
       )}

@@ -133,7 +133,7 @@ export function SignInMethods({ slug }: { slug: string | null }) {
                 <Button
                   type="button"
                   variant="outline"
-                  className="min-h-11"
+                  size="touch"
                   onClick={() => setPasswordOpen(true)}
                 >
                   {methods.has_password
@@ -160,7 +160,7 @@ export function SignInMethods({ slug }: { slug: string | null }) {
                     <Button
                       type="button"
                       variant="outline"
-                      className="min-h-11"
+                      size="touch"
                       disabled={busy || !canDisconnect}
                       aria-busy={busy || undefined}
                       onClick={() => setDisconnectOpen(true)}
@@ -171,7 +171,7 @@ export function SignInMethods({ slug }: { slug: string | null }) {
                     <Button
                       type="button"
                       variant="outline"
-                      className="min-h-11"
+                      size="touch"
                       disabled={busy || !slug}
                       aria-busy={busy || undefined}
                       onClick={() => void connect()}
