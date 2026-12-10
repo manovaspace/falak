@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
+  entryToUi,
   expenseDraftToBody,
   expenseToUi,
   partySummaryToUi,
@@ -407,5 +408,94 @@ describe("partySummaryToUi", () => {
         unpaidCount: 2,
       },
     );
+  });
+});
+
+describe("entryToUi", () => {
+  const baseEntry = {
+    id: "e1",
+    version: 1,
+    status: "posted",
+    payment_status: "unpaid",
+    record_status: "posted",
+    currency_code: "IRR",
+    currency_label: "Toman",
+    denomination_code: "TOMAN",
+    entered_amount: "100000",
+    amount_minor_units: "1000000",
+    amount_paid_units: "0",
+    amount_remaining_units: "1000000",
+    occurred_at: "2026-10-24T12:00:00Z",
+    purchase_at: "2026-10-24T12:00:00Z",
+    recorded_by_subject: "sub",
+    recorded_by_name: "Ali",
+    uploader_subject: "sub",
+    uploader_name: "Ali",
+    attachment_count: 0,
+    has_receipt: false,
+    recorded_at: "2026-10-24T12:00:00Z",
+    created_at: "2026-10-24T12:00:00Z",
+  } as const;
+
+  it("maps adjustment_direction for in, out, and absent", () => {
+    const adjIn = entryToUi({
+      ...baseEntry,
+      type: "adjustment",
+      adjustment_direction: "in",
+    } as never);
+    assert.equal(adjIn.adjustmentDirection, "in");
+
+    const adjOut = entryToUi({
+      ...baseEntry,
+      type: "adjustment",
+      adjustment_direction: "out",
+    } as never);
+    assert.equal(adjOut.adjustmentDirection, "out");
+
+    const adjAbsent = entryToUi({
+      ...baseEntry,
+      type: "adjustment",
+    } as never);
+    assert.equal(adjAbsent.adjustmentDirection, undefined);
+
+    const adjNull = entryToUi({
+      ...baseEntry,
+      type: "adjustment",
+      adjustment_direction: null,
+    } as never);
+    assert.equal(adjNull.adjustmentDirection, undefined);
+  });
+
+  it("sets isOverdue to false for transfer, opening, adjustment, and reversal even with a past due_on", () => {
+    for (const type of [
+      "transfer",
+      "opening",
+      "adjustment",
+      "reversal",
+    ] as const) {
+      const mapped = entryToUi({
+        ...baseEntry,
+        type,
+        due_on: "2020-01-01",
+      } as never);
+      assert.equal(
+        mapped.isOverdue,
+        false,
+        `expected isOverdue=false for ${type}`,
+      );
+    }
+
+    for (const type of ["out", "in"] as const) {
+      const mapped = entryToUi({
+        ...baseEntry,
+        type,
+        due_on: "2020-01-01",
+      } as never);
+      assert.equal(
+        mapped.isOverdue,
+        true,
+        `expected isOverdue=true for ${type}`,
+      );
+    }
   });
 });

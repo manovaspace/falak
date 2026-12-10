@@ -47,4 +47,9 @@ describe("expense date formatting", () => {
   it("returns an empty string for a missing due date", () => {
     assert.equal(formatExpenseDueDate(undefined, "en"), "");
   });
+
+  it("returns an em-dash for an invalid date", () => {
+    assert.equal(formatExpenseDate("not-a-date", "en"), "—");
+    assert.equal(formatExpenseDate("", "fa"), "—");
+  });
 });
