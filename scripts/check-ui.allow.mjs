@@ -152,11 +152,6 @@ export const KIT_LOOK_OVERRIDE = {
     reason: "pre-ADR-078 look classes on kit components (size-11)",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
-  "features/people/EmployeeKpiSection.tsx": {
-    count: 1,
-    reason: "pre-ADR-078 look classes on kit components (min-h-11)",
-    issue: "https://github.com/manovaspace/falak/issues/438",
-  },
   "features/people/EmployeePaySection.tsx": {
     count: 4,
     reason:
@@ -222,18 +217,6 @@ export const KIT_LOOK_OVERRIDE = {
     count: 2,
     reason:
       "SelectContent max-h-60 (no maxHeight prop on kit SelectContent) and SearchInput search-field (4rem tall product search box, migrates in wave 1.5)",
-    issue: "https://github.com/manovaspace/falak/issues/438",
-  },
-  "features/inventory/CatalogLocationFields.tsx": {
-    count: 6,
-    reason:
-      "pre-ADR-078 look classes on kit components (h-10, text-sm, rounded-lg, border-border, …)",
-    issue: "https://github.com/manovaspace/falak/issues/438",
-  },
-  "features/inventory/CatalogReasonFields.tsx": {
-    count: 6,
-    reason:
-      "pre-ADR-078 look classes on kit components (h-10, text-sm, rounded-lg, border-border, …)",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
   "features/inventory/CatalogTableRows.tsx": {
@@ -402,9 +385,9 @@ export const KIT_LOOK_OVERRIDE = {
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
   "features/org/branding/BrandPreview.tsx": {
-    count: 7,
+    count: 6,
     reason:
-      "pre-ADR-078 look classes on kit components (min-h-11, px-3, font-semibold, ring-2, …)",
+      "pre-ADR-078 look classes on kit components (px-3, font-semibold, ring-2, …)",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
   "features/org/branding/BrandSettingsPage.tsx": {
@@ -454,11 +437,6 @@ export const KIT_LOOK_OVERRIDE = {
       "pre-ADR-078 look classes on kit components (falak-skeleton, h-3.5, rounded, …)",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
-  "features/finance/PartyStatusToggle.tsx": {
-    count: 1,
-    reason: "pre-ADR-078 look classes on kit components (min-h-11)",
-    issue: "https://github.com/manovaspace/falak/issues/438",
-  },
   "features/finance/PartySummaryCards.tsx": {
     count: 4,
     reason:
@@ -466,8 +444,8 @@ export const KIT_LOOK_OVERRIDE = {
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
   "features/finance/ProvidersPage.tsx": {
-    count: 3,
-    reason: "pre-ADR-078 look classes on kit components (min-h-11, text-xs)",
+    count: 1,
+    reason: "pre-ADR-078 look classes on kit components (text-xs)",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
   "features/inventory/ItemList.tsx": {
@@ -548,9 +526,8 @@ export const KIT_LOOK_OVERRIDE = {
     issue: "https://github.com/manovaspace/design-system/issues/136",
   },
   "features/org/settings/ModulesSection.tsx": {
-    count: 3,
-    reason:
-      "pre-ADR-078 look classes on kit components (font-normal, min-h-11, h-12)",
+    count: 2,
+    reason: "pre-ADR-078 look classes on kit components (font-normal, h-12)",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
   "features/org/settings/PlanPage.tsx": {

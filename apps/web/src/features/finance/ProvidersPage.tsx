@@ -103,7 +103,7 @@ export default function ProvidersPage() {
               <Button
                 type="button"
                 variant="outline"
-                className="min-h-11"
+                size="touch"
                 onClick={openCreate}
               >
                 {t("addProvider")}
@@ -118,7 +118,7 @@ export default function ProvidersPage() {
             <Button
               type="button"
               variant="outline"
-              className="min-h-11"
+              size="touch"
               onClick={state.clearFilters}
             >
               {t("clearAllFilters")}

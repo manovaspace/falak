@@ -31,10 +31,7 @@ export function CatalogLocationFields({
           setLocationCondition(val as "ambient" | "fridge" | "freezer")
         }
       >
-        <SelectTrigger
-          id="catalog-location-condition"
-          className="h-10 text-sm rounded-lg border-border bg-card text-foreground"
-        >
+        <SelectTrigger id="catalog-location-condition" className="w-full">
           <SelectValue />
         </SelectTrigger>
         <SelectContent>

@@ -32,7 +32,8 @@ export function PartyStatusToggle({
       <Button
         type="button"
         variant="secondary"
-        className="w-full min-h-11"
+        size="touch"
+        className="w-full"
         disabled={pending}
         onClick={() => (isActive ? setConfirming(true) : onChange(true))}
       >

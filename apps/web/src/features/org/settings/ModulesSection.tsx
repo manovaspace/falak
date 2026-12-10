@@ -83,7 +83,7 @@ export function ModuleRow({
       <Button
         type="button"
         variant="secondary"
-        className="min-h-11"
+        size="touch"
         disabled={pending}
         onClick={onRequest}
       >

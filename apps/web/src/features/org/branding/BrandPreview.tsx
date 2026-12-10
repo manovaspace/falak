@@ -46,7 +46,8 @@ function PreviewPanel({
         </span>
         <Button
           type="button"
-          className="min-h-11 px-3 font-semibold ring-2 ring-ring ring-offset-2 ring-offset-card"
+          size="touch"
+          className="px-3 font-semibold ring-2 ring-ring ring-offset-2 ring-offset-card"
         >
           {t("brandPreviewFocus")}
         </Button>
