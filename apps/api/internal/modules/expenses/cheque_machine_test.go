@@ -505,3 +505,137 @@ func TestChequeReverseBounceAllowedOnlyForClearedIssued(t *testing.T) {
 		}
 	}
 }
+
+func TestValidateChequeTransferSupplierPayment(t *testing.T) {
+	supA := "aaaaaaaa-1111-4111-8111-111111111111"
+	supAUpper := "AAAAAAAA-1111-4111-8111-111111111111"
+	supB := "22222222-2222-4222-8222-222222222222"
+	amtMatch := int64(12_000_000)
+	amtMismatch := int64(10_000_000)
+
+	cases := []struct {
+		name      string
+		input     ChequeTransferSupplierPaymentSpec
+		wantParty *string
+		wantErr   error
+	}{
+		{
+			name: "valid with transfer party only",
+			input: ChequeTransferSupplierPaymentSpec{
+				Direction:         ChequeDirectionReceived,
+				FromStatus:        ChequeStatusConfirmed,
+				Kind:              ChequeEventTransfer,
+				ChequeAmountMinor: 12_000_000,
+				TransferPartyID:   &supA,
+			},
+			wantParty: &supA,
+		},
+		{
+			name: "valid with payment party only",
+			input: ChequeTransferSupplierPaymentSpec{
+				Direction:          ChequeDirectionReceived,
+				FromStatus:         ChequeStatusConfirmed,
+				Kind:               ChequeEventTransfer,
+				ChequeAmountMinor:  12_000_000,
+				PaymentAmountMinor: &amtMatch,
+				PaymentPartyID:     &supA,
+			},
+			wantParty: &supA,
+		},
+		{
+			name: "valid with matching parties and amount",
+			input: ChequeTransferSupplierPaymentSpec{
+				Direction:          ChequeDirectionReceived,
+				FromStatus:         ChequeStatusConfirmed,
+				Kind:               ChequeEventTransfer,
+				ChequeAmountMinor:  12_000_000,
+				PaymentAmountMinor: &amtMatch,
+				TransferPartyID:    &supA,
+				PaymentPartyID:     &supAUpper,
+			},
+			wantParty: &supAUpper,
+		},
+		{
+			name: "rejects non-transfer kind",
+			input: ChequeTransferSupplierPaymentSpec{
+				Direction:         ChequeDirectionReceived,
+				FromStatus:        ChequeStatusConfirmed,
+				Kind:              ChequeEventDeposit,
+				ChequeAmountMinor: 12_000_000,
+			},
+			wantErr: ErrChequeInvalidTransitionKind,
+		},
+		{
+			name: "rejects issued cheque",
+			input: ChequeTransferSupplierPaymentSpec{
+				Direction:         ChequeDirectionIssued,
+				FromStatus:        ChequeStatusConfirmed,
+				Kind:              ChequeEventTransfer,
+				ChequeAmountMinor: 12_000_000,
+			},
+			wantErr: ErrChequeInvalidTransition,
+		},
+		{
+			name: "rejects unconfirmed received cheque",
+			input: ChequeTransferSupplierPaymentSpec{
+				Direction:         ChequeDirectionReceived,
+				FromStatus:        ChequeStatusReceived,
+				Kind:              ChequeEventTransfer,
+				ChequeAmountMinor: 12_000_000,
+			},
+			wantErr: ErrChequeInvalidTransition,
+		},
+		{
+			name: "rejects already transferred cheque",
+			input: ChequeTransferSupplierPaymentSpec{
+				Direction:         ChequeDirectionReceived,
+				FromStatus:        ChequeStatusTransferred,
+				Kind:              ChequeEventTransfer,
+				ChequeAmountMinor: 12_000_000,
+			},
+			wantErr: ErrChequeInvalidTransition,
+		},
+		{
+			name: "rejects payment amount mismatch",
+			input: ChequeTransferSupplierPaymentSpec{
+				Direction:          ChequeDirectionReceived,
+				FromStatus:         ChequeStatusConfirmed,
+				Kind:               ChequeEventTransfer,
+				ChequeAmountMinor:  12_000_000,
+				PaymentAmountMinor: &amtMismatch,
+				TransferPartyID:    &supA,
+			},
+			wantErr: ErrChequePaymentAmountMismatch,
+		},
+		{
+			name: "rejects mismatched transfer and payment parties",
+			input: ChequeTransferSupplierPaymentSpec{
+				Direction:         ChequeDirectionReceived,
+				FromStatus:        ChequeStatusConfirmed,
+				Kind:              ChequeEventTransfer,
+				ChequeAmountMinor: 12_000_000,
+				TransferPartyID:   &supA,
+				PaymentPartyID:    &supB,
+			},
+			wantErr: ErrChequeTransferPartyMismatch,
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			gotParty, err := ValidateChequeTransferSupplierPayment(tc.input)
+			if tc.wantErr != nil {
+				if !errors.Is(err, tc.wantErr) {
+					t.Fatalf("err = %v, want %v", err, tc.wantErr)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("unexpected error: %v", err)
+			}
+			if (gotParty == nil) != (tc.wantParty == nil) || (gotParty != nil && *gotParty != *tc.wantParty) {
+				t.Fatalf("party = %v, want %v", gotParty, tc.wantParty)
+			}
+		})
+	}
+}

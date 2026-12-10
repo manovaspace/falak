@@ -11238,6 +11238,11 @@ components:
         attachments:
           type: array
           items: { $ref: "#/components/schemas/ChequeAttachment" }
+        supplier_payment:
+          anyOf:
+            - $ref: "#/components/schemas/FinancePayment"
+            - type: "null"
+          description: Present on transfer transition responses when supplier_payment was created or replayed.
         note: { type: [string, "null"] }
         extras: { type: object, additionalProperties: true }
         version: { type: integer }
@@ -11294,7 +11299,23 @@ components:
         bank_fee_minor_units: { type: [integer, "null"], format: int64, minimum: 1 }
         bank_fee_category_id: { type: [string, "null"], format: uuid }
         bank_fee_money_account_id: { type: [string, "null"], format: uuid }
+        supplier_payment:
+          anyOf:
+            - $ref: "#/components/schemas/ChequeTransferSupplierPaymentInput"
+            - type: "null"
+          description: Optional on kind=transfer for a confirmed received cheque. Atomically creates and links the outgoing supplier cheque payment.
         expected_version: { type: [integer, "null"], minimum: 1 }
+    ChequeTransferSupplierPaymentInput:
+      type: object
+      properties:
+        counterparty_party_id: { type: [string, "null"], format: uuid }
+        payment_detail_id: { type: [string, "null"], format: uuid }
+        amount: { type: [string, "null"], description: Optional Toman amount; defaults to and must equal the cheque amount }
+        paid_at: { type: [string, "null"], format: date-time }
+        reference: { type: [string, "null"], maxLength: 120 }
+        note: { type: [string, "null"], maxLength: 1000 }
+        idempotency_key: { type: [string, "null"], maxLength: 64 }
+        allocations: { type: array, items: { $ref: "#/components/schemas/PaymentAllocationInput" } }
     ChequeReverseBounceInput:
       type: object
       required: [reason]

@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -37,21 +38,33 @@ type createChequeRequest struct {
 	Extras           map[string]any `json:"extras"`
 }
 
+type chequeTransferSupplierPaymentRequest struct {
+	CounterpartyPartyID *string                        `json:"counterparty_party_id"`
+	PaymentDetailID     *string                        `json:"payment_detail_id"`
+	Amount              *string                        `json:"amount"`
+	PaidAt              *string                        `json:"paid_at"`
+	Reference           *string                        `json:"reference"`
+	Note                *string                        `json:"note"`
+	IdempotencyKey      *string                        `json:"idempotency_key"`
+	Allocations         []paymentAllocationRequestItem `json:"allocations"`
+}
+
 type transitionChequeRequest struct {
-	Kind                              string  `json:"kind"`
-	OccurredAt                        *string `json:"occurred_at"`
-	BounceDate                        *string `json:"bounce_date"`
-	Reason                            *string `json:"reason"`
-	SayadID                           *string `json:"sayad_id"`
-	MoneyAccountID                    *string `json:"money_account_id"`
-	PartyID                           *string `json:"party_id"`
-	NonPaymentCertificateAttachmentID *string `json:"non_payment_certificate_attachment_id"`
-	FollowUpNote                      *string `json:"follow_up_note"`
-	FollowUpOn                        *string `json:"follow_up_on"`
-	BankFeeMinorUnits                 *int64  `json:"bank_fee_minor_units"`
-	BankFeeCategoryID                 *string `json:"bank_fee_category_id"`
-	BankFeeMoneyAccountID             *string `json:"bank_fee_money_account_id"`
-	ExpectedVersion                   *int    `json:"expected_version"`
+	Kind                              string                                `json:"kind"`
+	OccurredAt                        *string                               `json:"occurred_at"`
+	BounceDate                        *string                               `json:"bounce_date"`
+	Reason                            *string                               `json:"reason"`
+	SayadID                           *string                               `json:"sayad_id"`
+	MoneyAccountID                    *string                               `json:"money_account_id"`
+	PartyID                           *string                               `json:"party_id"`
+	NonPaymentCertificateAttachmentID *string                               `json:"non_payment_certificate_attachment_id"`
+	FollowUpNote                      *string                               `json:"follow_up_note"`
+	FollowUpOn                        *string                               `json:"follow_up_on"`
+	BankFeeMinorUnits                 *int64                                `json:"bank_fee_minor_units"`
+	BankFeeCategoryID                 *string                               `json:"bank_fee_category_id"`
+	BankFeeMoneyAccountID             *string                               `json:"bank_fee_money_account_id"`
+	SupplierPayment                   *chequeTransferSupplierPaymentRequest `json:"supplier_payment"`
+	ExpectedVersion                   *int                                  `json:"expected_version"`
 }
 
 type reverseBounceChequeRequest struct {
@@ -142,18 +155,14 @@ func chequeStoreError(err error, fallback string) error {
 		return apierr.New(fiber.StatusBadRequest, apierr.ChequeBankFeeCategoryNotFound, err.Error())
 	case errors.Is(err, ErrChequeCertificateAttachmentInvalid):
 		return apierr.New(fiber.StatusBadRequest, apierr.ChequeCertificateAttachmentInvalid, err.Error())
+	case errors.Is(err, ErrChequeTransferPartyMismatch):
+		return apierr.New(fiber.StatusBadRequest, apierr.InvalidBody, err.Error())
 	case errors.Is(err, ErrExpenseCategoryNotFound):
 		return apierr.New(fiber.StatusNotFound, apierr.ExpenseCategoryNotFound, err.Error())
 	case errors.Is(err, ErrExpenseCategoryUnavailable):
 		return apierr.New(fiber.StatusConflict, apierr.ExpenseCategoryUnavailable, err.Error())
 	case errors.Is(err, ErrExpenseCategoryInvalidNature):
 		return apierr.New(fiber.StatusBadRequest, apierr.ExpenseCategoryInvalidNature, err.Error())
-	case errors.Is(err, ErrPeriodClosed):
-		return apierr.New(fiber.StatusForbidden, apierr.PeriodClosed, err.Error())
-	case errors.Is(err, ErrAttachmentNotFound):
-		return apierr.New(fiber.StatusNotFound, apierr.AttachmentNotFound, err.Error())
-	case errors.Is(err, ErrAttachmentLimitReached):
-		return apierr.New(fiber.StatusConflict, apierr.AttachmentLimitReached, err.Error())
 	case errors.Is(err, ErrChequeBookNotFound):
 		return apierr.New(fiber.StatusNotFound, apierr.ChequeBookNotFound, err.Error())
 	case errors.Is(err, ErrChequeBookClosed):
@@ -161,14 +170,10 @@ func chequeStoreError(err error, fallback string) error {
 	case errors.Is(err, ErrChequeBookDirectionMustBeIssued),
 		errors.Is(err, ErrChequeBookAccountMismatch):
 		return apierr.New(fiber.StatusBadRequest, apierr.InvalidBody, err.Error())
-	case errors.Is(err, ErrMoneyAccountNotFound):
-		return apierr.New(fiber.StatusNotFound, apierr.MoneyAccountNotFound, err.Error())
-	case errors.Is(err, ErrMoneyAccountInactive):
-		return apierr.New(fiber.StatusBadRequest, apierr.AccountUnavailable, err.Error())
 	case errors.Is(err, ErrMoneyAccountInvalidCurrency):
 		return apierr.New(fiber.StatusBadRequest, apierr.MoneyAccountInvalidCurrency, err.Error())
 	default:
-		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, fallback)
+		return paymentError(err, fallback)
 	}
 }
 
@@ -632,6 +637,9 @@ func (h Handler) transitionCheque(c fiber.Ctx) error {
 	) {
 		return apierr.New(fiber.StatusBadRequest, apierr.InvalidBody, "bounce fields are only allowed on bounce transitions")
 	}
+	if kind != ChequeEventTransfer && req.SupplierPayment != nil {
+		return apierr.New(fiber.StatusBadRequest, apierr.InvalidBody, "supplier_payment is only allowed on transfer transitions")
+	}
 
 	occurredAt, err := parseChequeOccurredAt(req.OccurredAt)
 	if err != nil {
@@ -692,6 +700,14 @@ func (h Handler) transitionCheque(c fiber.Ctx) error {
 		}
 	}
 
+	var supplierPayment *ChequeTransferSupplierPaymentInput
+	if kind == ChequeEventTransfer && req.SupplierPayment != nil {
+		supplierPayment, err = h.parseTransferSupplierPayment(c, ch, req.SupplierPayment, &partyID, occurredAt)
+		if err != nil {
+			return respondAmountLimit(c, err)
+		}
+	}
+
 	updated, err := h.Store.TransitionCheque(c.Context(), ChequeTransitionInput{
 		ChequeID:                          id,
 		Kind:                              kind,
@@ -707,13 +723,140 @@ func (h Handler) transitionCheque(c fiber.Ctx) error {
 		BankFeeMinorUnits:                 bounceOpts.bankFeeMinorUnits,
 		BankFeeCategoryID:                 bounceOpts.bankFeeCategoryID,
 		BankFeeMoneyAccountID:             bounceOpts.bankFeeMoneyAccountID,
+		SupplierPayment:                   supplierPayment,
 		ExpectedVersion:                   req.ExpectedVersion,
 		ActorSubject:                      identity.Subject(c),
 	})
 	if err != nil {
 		return chequeStoreError(err, "unable to transition cheque")
 	}
+	if updated.SupplierPayment != nil {
+		populated := h.populateFinancePaymentAllowedActions(c, maskFinancePaymentForCaller(c, *updated.SupplierPayment))
+		updated.SupplierPayment = &populated
+	}
 	return c.JSON(h.populateChequeAllowedActions(c, updated))
+}
+
+func (h Handler) parseTransferSupplierPayment(
+	c fiber.Ctx,
+	ch Cheque,
+	req *chequeTransferSupplierPaymentRequest,
+	partyIDPtr **uuid.UUID,
+	occurredAt time.Time,
+) (*ChequeTransferSupplierPaymentInput, error) {
+	if err := requireSitePermission(c, ch.SiteID, identity.PermFinancePaymentsRecord); err != nil {
+		return nil, err
+	}
+
+	spPartyID, err := h.parseAndValidateParty(c.Context(), req.CounterpartyPartyID, "invalid supplier_payment.counterparty_party_id")
+	if err != nil {
+		return nil, err
+	}
+	if *partyIDPtr != nil && spPartyID != nil && **partyIDPtr != *spPartyID {
+		return nil, apierr.New(fiber.StatusBadRequest, apierr.InvalidBody, ErrChequeTransferPartyMismatch.Error())
+	}
+	if spPartyID == nil {
+		spPartyID = *partyIDPtr
+	}
+	if *partyIDPtr == nil {
+		*partyIDPtr = spPartyID
+	}
+
+	detailID, err := parseOptionalBodyUUID(req.PaymentDetailID, "supplier_payment.payment_detail_id")
+	if err != nil {
+		return nil, err
+	}
+	if detailID != nil {
+		if spPartyID == nil {
+			return nil, apierr.New(fiber.StatusBadRequest, apierr.PaymentInvalidDetail, ErrPaymentDetailInvalid.Error())
+		}
+		if h.Parties != nil {
+			belongs, checkErr := h.Parties.PartyPaymentDetailBelongsToParty(c.Context(), *spPartyID, *detailID)
+			if checkErr != nil {
+				return nil, apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to verify payment_detail_id")
+			}
+			if !belongs {
+				return nil, apierr.New(fiber.StatusBadRequest, apierr.PaymentInvalidDetail, ErrPaymentDetailInvalid.Error())
+			}
+		}
+	}
+
+	minorStr := strconv.FormatInt(ch.AmountMinorUnits, 10)
+	enteredAmount, err := fromMinorUnits(minorStr)
+	if err != nil {
+		return nil, apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "invalid cheque amount")
+	}
+	if req.Amount != nil && strings.TrimSpace(*req.Amount) != "" {
+		entered := strings.TrimSpace(*req.Amount)
+		parsedMinorStr, parseErr := toMinorUnits(entered)
+		if parseErr != nil {
+			return nil, apierr.New(fiber.StatusBadRequest, apierr.InvalidAmount, errPaymentAmount.Error())
+		}
+		parsedMinor, intErr := strconv.ParseInt(parsedMinorStr, 10, 64)
+		if intErr != nil || parsedMinor != ch.AmountMinorUnits {
+			return nil, apierr.New(fiber.StatusBadRequest, apierr.InvalidAmount, ErrChequePaymentAmountMismatch.Error())
+		}
+		enteredAmount = entered
+		minorStr = parsedMinorStr
+	}
+
+	if err := requireAmountLimit(c, ch.SiteID, identity.PermFinancePaymentsRecord, minorStr); err != nil {
+		return nil, err
+	}
+
+	paidAt := occurredAt
+	if req.PaidAt != nil && strings.TrimSpace(*req.PaidAt) != "" {
+		paidAt, err = parsePaymentInstantStrict(*req.PaidAt)
+		if err != nil {
+			return nil, err
+		}
+	}
+
+	ref := optionalTrim(derefString(req.Reference))
+	if ref != nil && utf8.RuneCountInString(*ref) > 120 {
+		return nil, apierr.New(fiber.StatusBadRequest, apierr.PaymentInvalidReference, errPaymentReference.Error())
+	}
+	note := optionalTrim(derefString(req.Note))
+	if note != nil && utf8.RuneCountInString(*note) > 1000 {
+		return nil, apierr.New(fiber.StatusBadRequest, apierr.PaymentInvalidNote, errPaymentNote.Error())
+	}
+	idemKey := strings.TrimSpace(derefString(req.IdempotencyKey))
+	if idemKey == "" {
+		idemKey = strings.TrimSpace(c.Get("Idempotency-Key"))
+	}
+	if utf8.RuneCountInString(idemKey) > 64 {
+		return nil, apierr.New(fiber.StatusBadRequest, apierr.PaymentInvalidIdempotencyKey, errPaymentIdempotencyKey.Error())
+	}
+
+	allocs, err := parseAllocationItems(req.Allocations)
+	if err != nil {
+		return nil, err
+	}
+	if err := h.requireAllocationEntryRecordPermissions(c, allocs); err != nil {
+		return nil, err
+	}
+
+	allocJSON, err := canonicalJSON(allocs)
+	if err != nil {
+		return nil, apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to encode allocations")
+	}
+	reqHash := financePaymentRequestHashWithCheque(
+		EntryTypeOut, "", minorStr, PaymentMethodCheque,
+		derefUUIDString(spPartyID), derefUUIDString(detailID), allocJSON, ch.ID,
+	)
+
+	return &ChequeTransferSupplierPaymentInput{
+		CounterpartyPartyID: spPartyID,
+		PaymentDetailID:     detailID,
+		EnteredAmount:       enteredAmount,
+		AmountMinorUnits:    minorStr,
+		PaidAt:              paidAt,
+		Reference:           ref,
+		Note:                note,
+		IdempotencyKey:      idemKey,
+		RequestHash:         reqHash,
+		Allocations:         allocs,
+	}, nil
 }
 
 func (h Handler) reverseBounceCheque(c fiber.Ctx) error {

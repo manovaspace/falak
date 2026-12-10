@@ -23,6 +23,7 @@ import (
 	"github.com/manovaspace/falak/apps/api/internal/platform/apierr"
 	"github.com/manovaspace/falak/apps/api/internal/platform/migrations"
 	"github.com/manovaspace/falak/apps/api/internal/testutil"
+	authorization "github.com/manovaspace/orbit-auth/authorization"
 	"github.com/manovaspace/orbit-auth/tenancy"
 	orbittoken "github.com/manovaspace/orbit-auth/token"
 )
@@ -31,6 +32,9 @@ type chequePaymentsHarness struct {
 	db             *sql.DB
 	app            *fiber.App
 	store          *PostgresStore
+	partyStore     *parties.PostgresStore
+	accessStore    *identity.PostgresAccessStore
+	signingKey     *rsa.PrivateKey
 	siteA          uuid.UUID
 	siteB          uuid.UUID
 	orgB           uuid.UUID
@@ -209,6 +213,9 @@ func setupChequePaymentsHarness(t *testing.T) *chequePaymentsHarness {
 		db:             db,
 		app:            app,
 		store:          store,
+		partyStore:     partyStore,
+		accessStore:    accessStore,
+		signingKey:     key,
 		siteA:          siteA.ID,
 		siteB:          siteB.ID,
 		orgB:           orgB,
@@ -677,5 +684,364 @@ func TestReceivedChequeClearingTransferAndSiteOrgIsolation(t *testing.T) {
 	)), http.StatusCreated)
 	if siteAPay.ChequeID == nil || *siteAPay.ChequeID != siteACheque.ID {
 		t.Fatalf("siteAMgr cheque payment failed: %+v", siteAPay)
+	}
+}
+
+func TestChequeTransferWithSupplierPaymentOneStepAndBackwardCompatibility(t *testing.T) {
+	h := setupChequePaymentsHarness(t)
+	admin := h.tokens["cp-admin"]
+	siteAMgr := h.tokens["cp-site-a-mgr"]
+	orgACtx := tenancy.WithOrg(context.Background(), testutil.OrgID)
+
+	detail, err := h.partyStore.AddPaymentDetail(orgACtx, h.supplierID, parties.PaymentDetailInput{
+		Kind: parties.PaymentKindIBAN, Value: "IR060560000000000123456789", IsDefault: true, ActorSubject: "setup",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// 1. Backward compatibility: transfer without supplier_payment records only the transfer and creates no payment.
+	recPlain := decodeChequeJSON[Cheque](t, h.req(t, admin, http.MethodPost, "/api/v1/cheques", fmt.Sprintf(
+		`{"direction":"received","sayad_id":"6100111122223331","serial":"TR-1","bank_code":"MELLAT","drawer_party_id":%q,"amount_minor_units":8000000,"issue_date":"2026-12-01","due_date":"2026-12-05"}`,
+		h.customerID,
+	)), http.StatusCreated)
+	_ = decodeChequeJSON[Cheque](t, h.req(t, admin, http.MethodPost, "/api/v1/cheques/"+recPlain.ID+"/transitions", `{"kind":"confirm"}`), http.StatusOK)
+
+	plainTransferred := decodeChequeJSON[Cheque](t, h.req(t, admin, http.MethodPost, "/api/v1/cheques/"+recPlain.ID+"/transitions", fmt.Sprintf(
+		`{"kind":"transfer","party_id":%q}`, h.supplierID,
+	)), http.StatusOK)
+	if plainTransferred.Status != ChequeStatusTransferred || plainTransferred.SupplierPayment != nil {
+		t.Fatalf("plain transfer = %+v, want transferred with nil supplier_payment", plainTransferred)
+	}
+	var plainPayCount int
+	if err := h.db.QueryRow(`SELECT COUNT(*) FROM expenses.payments WHERE org_id = $1 AND cheque_id = $2`, testutil.OrgID, recPlain.ID).Scan(&plainPayCount); err != nil {
+		t.Fatal(err)
+	}
+	if plainPayCount != 0 {
+		t.Fatalf("payments count after plain transfer = %d, want 0", plainPayCount)
+	}
+
+	// 2. One-step transfer with unallocated supplier payment (prepayment) while customer 'in' payment already exists.
+	receivable := decodeChequeJSON[Entry](t, h.req(t, admin, http.MethodPost, "/api/v1/entries", fmt.Sprintf(
+		`{"type":"in","category_id":%q,"amount":"1200000","counterparty_party_id":%q,"site_id":%q,"occurred_at":"2026-12-01T09:00:00Z","title":"فروش اقساطی"}`,
+		h.inCatID, h.customerID, h.siteA,
+	)), http.StatusCreated)
+	recAdv := decodeChequeJSON[Cheque](t, h.req(t, admin, http.MethodPost, "/api/v1/cheques", fmt.Sprintf(
+		`{"direction":"received","sayad_id":"6100111122223332","serial":"TR-2","bank_code":"MELLAT","drawer_party_id":%q,"amount_minor_units":12000000,"issue_date":"2026-12-01","due_date":"2026-12-05"}`,
+		h.customerID,
+	)), http.StatusCreated)
+	inPay := decodeChequeJSON[FinancePayment](t, h.req(t, admin, http.MethodPost, "/api/v1/payments", fmt.Sprintf(
+		`{"direction":"in","money_account_id":null,"cheque_id":%q,"amount":"1200000","method":"cheque","counterparty_party_id":%q,"allocations":[{"entry_id":%q,"amount":"1200000"}]}`,
+		recAdv.ID, h.customerID, receivable.ID,
+	)), http.StatusCreated)
+	_ = decodeChequeJSON[Cheque](t, h.req(t, admin, http.MethodPost, "/api/v1/cheques/"+recAdv.ID+"/transitions", `{"kind":"confirm"}`), http.StatusOK)
+
+	advTransferred := decodeChequeJSON[Cheque](t, h.req(t, admin, http.MethodPost, "/api/v1/cheques/"+recAdv.ID+"/transitions", fmt.Sprintf(
+		`{"kind":"transfer","party_id":%q,"occurred_at":"2026-12-02T10:00:00Z","supplier_payment":{"reference":"XFER-ADV-1","note":"پیش‌پرداخت با چک"}}`,
+		h.supplierID,
+	)), http.StatusOK)
+	if advTransferred.Status != ChequeStatusTransferred || advTransferred.SupplierPayment == nil {
+		t.Fatalf("advTransferred = %+v, want transferred with supplier_payment", advTransferred)
+	}
+	spAdv := advTransferred.SupplierPayment
+	if spAdv.Direction != EntryTypeOut || spAdv.Method != PaymentMethodCheque || spAdv.ChequeID == nil || *spAdv.ChequeID != recAdv.ID ||
+		spAdv.MoneyAccountID != nil || spAdv.AmountMinorUnits != "12000000" || spAdv.EnteredAmount != "1200000.00000000" ||
+		spAdv.CounterpartyPartyID == nil || *spAdv.CounterpartyPartyID != h.supplierID.String() ||
+		spAdv.UnallocatedMinorUnits != "12000000" {
+		t.Fatalf("unexpected unallocated supplier_payment: %+v", spAdv)
+	}
+	if inPay.ID == spAdv.ID {
+		t.Fatalf("in and out payment IDs collided: %s", spAdv.ID)
+	}
+	// Customer receivable remains settled.
+	recAfter := decodeChequeJSON[Entry](t, h.req(t, admin, http.MethodGet, "/api/v1/entries/"+receivable.ID, ""), http.StatusOK)
+	if recAfter.AmountRemainingUnits != "0" {
+		t.Fatalf("receivable remaining after transfer = %s, want 0", recAfter.AmountRemainingUnits)
+	}
+	// A second out payment for the same transferred cheque is refused.
+	requireAPIError(t, h.req(t, admin, http.MethodPost, "/api/v1/payments", fmt.Sprintf(
+		`{"direction":"out","money_account_id":null,"cheque_id":%q,"amount":"1200000","method":"cheque","counterparty_party_id":%q}`,
+		recAdv.ID, h.supplierID,
+	)), http.StatusConflict, apierr.Conflict)
+
+	// 3. One-step transfer as site manager on Site A cheque with multi-bill allocations, payment_detail_id,
+	//    and counterparty inferred onto the transfer event when top-level party_id is omitted.
+	bill1 := decodeChequeJSON[Entry](t, h.req(t, admin, http.MethodPost, "/api/v1/entries", fmt.Sprintf(
+		`{"type":"out","category_id":%q,"amount":"1000000","counterparty_party_id":%q,"site_id":%q,"occurred_at":"2026-12-01T09:00:00Z","title":"فاکتور اول"}`,
+		h.outCatID, h.supplierID, h.siteA,
+	)), http.StatusCreated)
+	bill2 := decodeChequeJSON[Entry](t, h.req(t, admin, http.MethodPost, "/api/v1/entries", fmt.Sprintf(
+		`{"type":"out","category_id":%q,"amount":"800000","counterparty_party_id":%q,"site_id":%q,"occurred_at":"2026-12-01T10:00:00Z","title":"فاکتور دوم"}`,
+		h.outCatID, h.supplierID, h.siteA,
+	)), http.StatusCreated)
+
+	recSiteA := decodeChequeJSON[Cheque](t, h.req(t, siteAMgr, http.MethodPost, "/api/v1/cheques", fmt.Sprintf(
+		`{"direction":"received","sayad_id":"6100111122223333","serial":"TR-3","bank_code":"MELLAT","money_account_id":%q,"drawer_party_id":%q,"amount_minor_units":15000000,"issue_date":"2026-12-01","due_date":"2026-12-05"}`,
+		h.siteABankID, h.customerID,
+	)), http.StatusCreated)
+	_ = decodeChequeJSON[Cheque](t, h.req(t, siteAMgr, http.MethodPost, "/api/v1/cheques/"+recSiteA.ID+"/transitions", `{"kind":"confirm"}`), http.StatusOK)
+
+	allocBody := fmt.Sprintf(
+		`{"kind":"transfer","expected_version":2,"supplier_payment":{"counterparty_party_id":%q,"payment_detail_id":%q,"amount":"1500000","idempotency_key":"xfer-sitea-1","allocations":[{"entry_id":%q,"amount":"1000000"},{"entry_id":%q,"amount":"500000"}]}}`,
+		h.supplierID, detail.ID, bill1.ID, bill2.ID,
+	)
+	allocTransferred := decodeChequeJSON[Cheque](t, h.req(t, siteAMgr, http.MethodPost, "/api/v1/cheques/"+recSiteA.ID+"/transitions", allocBody), http.StatusOK)
+	if allocTransferred.Status != ChequeStatusTransferred || allocTransferred.SupplierPayment == nil {
+		t.Fatalf("allocTransferred = %+v", allocTransferred)
+	}
+	spAlloc := allocTransferred.SupplierPayment
+	if spAlloc.SiteID == nil || *spAlloc.SiteID != h.siteA.String() ||
+		spAlloc.PaymentDetailID == nil || *spAlloc.PaymentDetailID != detail.ID.String() ||
+		spAlloc.MoneyAccountID != nil ||
+		spAlloc.AllocatedMinorUnits != "15000000" || spAlloc.UnallocatedMinorUnits != "0" || len(spAlloc.Allocations) != 2 {
+		t.Fatalf("unexpected allocated supplier_payment: %+v", spAlloc)
+	}
+	b1After := decodeChequeJSON[Entry](t, h.req(t, admin, http.MethodGet, "/api/v1/entries/"+bill1.ID, ""), http.StatusOK)
+	b2After := decodeChequeJSON[Entry](t, h.req(t, admin, http.MethodGet, "/api/v1/entries/"+bill2.ID, ""), http.StatusOK)
+	if b1After.AmountRemainingUnits != "0" || b1After.PaymentStatus != "paid" {
+		t.Fatalf("bill1 after transfer = %+v, want paid", b1After)
+	}
+	if b2After.AmountRemainingUnits != "3000000" || b2After.PaymentStatus != "partial" {
+		t.Fatalf("bill2 after transfer = %+v, want remaining 3000000 partial", b2After)
+	}
+	accAfter := decodeChequeJSON[MoneyAccount](t, h.req(t, admin, http.MethodGet, "/api/v1/money-accounts/"+h.siteABankID.String(), ""), http.StatusOK)
+	if accAfter.BalanceMinorUnits != 0 {
+		t.Fatalf("siteABank balance = %d, want 0", accAfter.BalanceMinorUnits)
+	}
+	events := decodeChequeJSON[struct {
+		Items []ChequeEvent `json:"items"`
+	}](t, h.req(t, siteAMgr, http.MethodGet, "/api/v1/cheques/"+recSiteA.ID+"/events", ""), http.StatusOK)
+	lastEv := events.Items[len(events.Items)-1]
+	if lastEv.Kind != ChequeEventTransfer || lastEv.PartyID == nil || *lastEv.PartyID != h.supplierID.String() {
+		t.Fatalf("transfer event = %+v, want party_id=%s", lastEv, h.supplierID)
+	}
+
+	// 4. Idempotency replay on the same cheque returns the same payment; mismatched body or another cheque returns 409.
+	replayed := decodeChequeJSON[Cheque](t, h.req(t, siteAMgr, http.MethodPost, "/api/v1/cheques/"+recSiteA.ID+"/transitions", allocBody), http.StatusOK)
+	if replayed.SupplierPayment == nil || replayed.SupplierPayment.ID != spAlloc.ID {
+		t.Fatalf("replayed supplier_payment = %+v, want %s", replayed.SupplierPayment, spAlloc.ID)
+	}
+	requireAPIError(t, h.req(t, siteAMgr, http.MethodPost, "/api/v1/cheques/"+recSiteA.ID+"/transitions", fmt.Sprintf(
+		`{"kind":"transfer","supplier_payment":{"counterparty_party_id":%q,"amount":"1500000","idempotency_key":"xfer-sitea-1"}}`,
+		h.supplierID,
+	)), http.StatusConflict, apierr.PaymentIdempotencyKeyConflict)
+
+	recOther := decodeChequeJSON[Cheque](t, h.req(t, siteAMgr, http.MethodPost, "/api/v1/cheques", fmt.Sprintf(
+		`{"direction":"received","sayad_id":"6100111122223334","serial":"TR-4","bank_code":"MELLAT","money_account_id":%q,"drawer_party_id":%q,"amount_minor_units":5000000,"issue_date":"2026-12-01","due_date":"2026-12-05"}`,
+		h.siteABankID, h.customerID,
+	)), http.StatusCreated)
+	_ = decodeChequeJSON[Cheque](t, h.req(t, siteAMgr, http.MethodPost, "/api/v1/cheques/"+recOther.ID+"/transitions", `{"kind":"confirm"}`), http.StatusOK)
+	requireAPIError(t, h.req(t, siteAMgr, http.MethodPost, "/api/v1/cheques/"+recOther.ID+"/transitions", fmt.Sprintf(
+		`{"kind":"transfer","party_id":%q,"supplier_payment":{"idempotency_key":"xfer-sitea-1"}}`, h.supplierID,
+	)), http.StatusConflict, apierr.PaymentIdempotencyKeyConflict)
+	recOtherCheck := decodeChequeJSON[Cheque](t, h.req(t, siteAMgr, http.MethodGet, "/api/v1/cheques/"+recOther.ID, ""), http.StatusOK)
+	if recOtherCheck.Status != ChequeStatusConfirmed {
+		t.Fatalf("recOther status after idempotency conflict = %s, want confirmed", recOtherCheck.Status)
+	}
+}
+
+func TestChequeTransferSupplierPaymentValidationPermissionsAndAtomicity(t *testing.T) {
+	h := setupChequePaymentsHarness(t)
+	admin := h.tokens["cp-admin"]
+	siteAMgr := h.tokens["cp-site-a-mgr"]
+	orgACtx := tenancy.WithOrg(context.Background(), testutil.OrgID)
+
+	// Custom role with finance.cheques.settle ONLY (no finance.payments.record).
+	if err := h.accessStore.CreateRoleDefinition(orgACtx, identity.RoleDefinition{
+		Key:         "cheque_settler_no_pay",
+		Name:        "Cheque Settler Without Payment",
+		Permissions: []authorization.Permission{identity.PermFinanceChequesSettle, identity.PermFinanceChequesRead},
+	}, "setup"); err != nil {
+		t.Fatal(err)
+	}
+	// Custom role with settle + limited payment record (max 1,000,000 minor units).
+	if err := h.accessStore.CreateRoleDefinition(orgACtx, identity.RoleDefinition{
+		Key:         "cheque_limited_payer",
+		Name:        "Cheque Limited Payer",
+		Permissions: []authorization.Permission{identity.PermFinanceChequesSettle, identity.PermFinanceChequesRead, identity.PermFinancePaymentsRecord},
+	}, "setup"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := h.accessStore.CreateRoleAssignmentEntry(orgACtx, identity.CreateRoleAssignmentInput{
+		Subject: "cp-settler-only", Role: "cheque_settler_no_pay",
+		ScopeType: string(identity.ScopeSite), ScopeID: h.siteA.String(), ActorSubject: "setup",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	lim1M := int64(1_000_000)
+	if _, err := h.accessStore.CreateRoleAssignmentEntry(orgACtx, identity.CreateRoleAssignmentInput{
+		Subject: "cp-limited-payer", Role: "cheque_limited_payer",
+		ScopeType: string(identity.ScopeSite), ScopeID: h.siteA.String(),
+		MaxAmountSet: true, MaxAmountMinorUnits: &lim1M, ActorSubject: "setup",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	sign := func(subject string) string {
+		tok, err := orbittoken.SignAccessTokenWithOrg(h.signingKey, "test-key", subject, testutil.OrgID.String(), time.Now().Add(time.Minute))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return tok
+	}
+	settlerOnlyTok := sign("cp-settler-only")
+	limitedPayerTok := sign("cp-limited-payer")
+
+	customerDetail, err := h.partyStore.AddPaymentDetail(orgACtx, h.customerID, parties.PaymentDetailInput{
+		Kind: parties.PaymentKindIBAN, Value: "IR060560000000000555555555", IsDefault: true, ActorSubject: "setup",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	siteABill := decodeChequeJSON[Entry](t, h.req(t, admin, http.MethodPost, "/api/v1/entries", fmt.Sprintf(
+		`{"type":"out","category_id":%q,"amount":"500000","counterparty_party_id":%q,"site_id":%q,"occurred_at":"2026-12-01T09:00:00Z"}`,
+		h.outCatID, h.supplierID, h.siteA,
+	)), http.StatusCreated)
+	siteBBill := decodeChequeJSON[Entry](t, h.req(t, admin, http.MethodPost, "/api/v1/entries", fmt.Sprintf(
+		`{"type":"out","category_id":%q,"amount":"500000","counterparty_party_id":%q,"site_id":%q,"occurred_at":"2026-12-01T09:00:00Z"}`,
+		h.outCatID, h.supplierID, h.siteB,
+	)), http.StatusCreated)
+	inEntry := decodeChequeJSON[Entry](t, h.req(t, admin, http.MethodPost, "/api/v1/entries", fmt.Sprintf(
+		`{"type":"in","category_id":%q,"amount":"500000","counterparty_party_id":%q,"site_id":%q,"occurred_at":"2026-12-01T09:00:00Z"}`,
+		h.inCatID, h.supplierID, h.siteA,
+	)), http.StatusCreated)
+	orgBBill := decodeChequeJSON[Entry](t, h.req(t, h.orgBAdminToken, http.MethodPost, "/api/v1/entries", fmt.Sprintf(
+		`{"type":"out","category_id":%q,"amount":"500000","counterparty_party_id":%q,"occurred_at":"2026-12-01T09:00:00Z"}`,
+		func() string {
+			inNat := NatureOperating
+			orgBCtx := tenancy.WithOrg(context.Background(), h.orgB)
+			c, err := h.store.InsertExpenseCategory(orgBCtx, ExpenseCategoryInsert{
+				ID: uuid.NewString(), Nature: &inNat, Slug: "orgb-out", NameFA: "خرید ب", NameEN: "Org B Out", Actor: "setup",
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			return c.ID
+		}(), h.orgBPartyID,
+	)), http.StatusCreated)
+
+	recSiteA := decodeChequeJSON[Cheque](t, h.req(t, admin, http.MethodPost, "/api/v1/cheques", fmt.Sprintf(
+		`{"direction":"received","sayad_id":"6200111122223331","serial":"VAL-1","bank_code":"MELLAT","money_account_id":%q,"drawer_party_id":%q,"amount_minor_units":5000000,"issue_date":"2026-12-01","due_date":"2026-12-05"}`,
+		h.siteABankID, h.customerID,
+	)), http.StatusCreated)
+
+	// Unconfirmed received cheque refuses transfer with supplier_payment (409 cheque_invalid_transition).
+	requireAPIError(t, h.req(t, admin, http.MethodPost, "/api/v1/cheques/"+recSiteA.ID+"/transitions", fmt.Sprintf(
+		`{"kind":"transfer","party_id":%q,"supplier_payment":{}}`, h.supplierID,
+	)), http.StatusConflict, apierr.ChequeInvalidTransition)
+
+	// supplier_payment is refused on non-transfer transition kinds.
+	requireAPIError(t, h.req(t, admin, http.MethodPost, "/api/v1/cheques/"+recSiteA.ID+"/transitions",
+		`{"kind":"confirm","supplier_payment":{}}`), http.StatusBadRequest, apierr.InvalidBody)
+
+	// Confirm recSiteA for transfer validation cases.
+	_ = decodeChequeJSON[Cheque](t, h.req(t, admin, http.MethodPost, "/api/v1/cheques/"+recSiteA.ID+"/transitions", `{"kind":"confirm"}`), http.StatusOK)
+
+	// Permission checks: settler without finance.payments.record cannot pass supplier_payment;
+	// limited payer exceeding max_amount is refused; siteAMgr cannot allocate to Site B bill;
+	// Org B admin cannot transfer Org A cheque.
+	requireAPIError(t, h.req(t, settlerOnlyTok, http.MethodPost, "/api/v1/cheques/"+recSiteA.ID+"/transitions", fmt.Sprintf(
+		`{"kind":"transfer","party_id":%q,"supplier_payment":{}}`, h.supplierID,
+	)), http.StatusForbidden, apierr.Forbidden)
+	requireAPIError(t, h.req(t, limitedPayerTok, http.MethodPost, "/api/v1/cheques/"+recSiteA.ID+"/transitions", fmt.Sprintf(
+		`{"kind":"transfer","party_id":%q,"supplier_payment":{}}`, h.supplierID,
+	)), http.StatusForbidden, apierr.AmountLimitExceeded)
+	requireAPIError(t, h.req(t, siteAMgr, http.MethodPost, "/api/v1/cheques/"+recSiteA.ID+"/transitions", fmt.Sprintf(
+		`{"kind":"transfer","party_id":%q,"supplier_payment":{"allocations":[{"entry_id":%q,"amount":"500000"}]}}`,
+		h.supplierID, siteBBill.ID,
+	)), http.StatusForbidden, apierr.Forbidden)
+	requireAPIError(t, h.req(t, h.orgBAdminToken, http.MethodPost, "/api/v1/cheques/"+recSiteA.ID+"/transitions", fmt.Sprintf(
+		`{"kind":"transfer","party_id":%q,"supplier_payment":{}}`, h.orgBPartyID,
+	)), http.StatusNotFound, apierr.ChequeNotFound)
+
+	// Validation errors roll back cleanly without transitioning the cheque.
+	requireAPIError(t, h.req(t, admin, http.MethodPost, "/api/v1/cheques/"+recSiteA.ID+"/transitions", fmt.Sprintf(
+		`{"kind":"transfer","party_id":%q,"supplier_payment":{"counterparty_party_id":%q}}`, h.supplierID, h.customerID,
+	)), http.StatusBadRequest, apierr.InvalidBody)
+	requireAPIError(t, h.req(t, admin, http.MethodPost, "/api/v1/cheques/"+recSiteA.ID+"/transitions", fmt.Sprintf(
+		`{"kind":"transfer","party_id":%q,"supplier_payment":{"payment_detail_id":%q}}`, h.supplierID, customerDetail.ID,
+	)), http.StatusBadRequest, apierr.PaymentInvalidDetail)
+	requireAPIError(t, h.req(t, admin, http.MethodPost, "/api/v1/cheques/"+recSiteA.ID+"/transitions", fmt.Sprintf(
+		`{"kind":"transfer","party_id":%q,"supplier_payment":{"amount":"400000"}}`, h.supplierID,
+	)), http.StatusBadRequest, apierr.InvalidAmount)
+	requireAPIError(t, h.req(t, admin, http.MethodPost, "/api/v1/cheques/"+recSiteA.ID+"/transitions",
+		`{"kind":"transfer","supplier_payment":{}}`), http.StatusBadRequest, apierr.PaymentPrepaymentRequiresCounterparty)
+	requireAPIError(t, h.req(t, admin, http.MethodPost, "/api/v1/cheques/"+recSiteA.ID+"/transitions", fmt.Sprintf(
+		`{"kind":"transfer","party_id":%q,"supplier_payment":{"allocations":[{"entry_id":%q,"amount":"500000"}]}}`,
+		h.supplierID, inEntry.ID,
+	)), http.StatusBadRequest, apierr.PaymentAllocationInvalid)
+	requireAPIError(t, h.req(t, admin, http.MethodPost, "/api/v1/cheques/"+recSiteA.ID+"/transitions", fmt.Sprintf(
+		`{"kind":"transfer","party_id":%q,"supplier_payment":{"allocations":[{"entry_id":%q,"amount":"500000"}]}}`,
+		h.supplierID, orgBBill.ID,
+	)), http.StatusNotFound, apierr.ExpenseNotFound)
+
+	// Verify cheque is still confirmed with only 2 events (created, confirm) and 0 payments.
+	stillConfirmed := decodeChequeJSON[Cheque](t, h.req(t, admin, http.MethodGet, "/api/v1/cheques/"+recSiteA.ID, ""), http.StatusOK)
+	if stillConfirmed.Status != ChequeStatusConfirmed {
+		t.Fatalf("status after refused transfer = %s, want confirmed", stillConfirmed.Status)
+	}
+	var evCount, payCount int
+	if err := h.db.QueryRow(`SELECT COUNT(*) FROM expenses.cheque_events WHERE cheque_id = $1`, recSiteA.ID).Scan(&evCount); err != nil {
+		t.Fatal(err)
+	}
+	if err := h.db.QueryRow(`SELECT COUNT(*) FROM expenses.payments WHERE org_id = $1 AND cheque_id = $2`, testutil.OrgID, recSiteA.ID).Scan(&payCount); err != nil {
+		t.Fatal(err)
+	}
+	if evCount != 2 || payCount != 0 {
+		t.Fatalf("after refused transfers: events=%d payments=%d, want 2/0", evCount, payCount)
+	}
+
+	// Issued cheque refuses transfer with supplier_payment.
+	issued := decodeChequeJSON[Cheque](t, h.req(t, admin, http.MethodPost, "/api/v1/cheques", fmt.Sprintf(
+		`{"direction":"issued","serial":"VAL-ISS-1","bank_code":"SAMAN","money_account_id":%q,"payee_party_id":%q,"amount_minor_units":5000000,"issue_date":"2026-12-01","due_date":"2026-12-05"}`,
+		h.siteABankID, h.supplierID,
+	)), http.StatusCreated)
+	requireAPIError(t, h.req(t, admin, http.MethodPost, "/api/v1/cheques/"+issued.ID+"/transitions", fmt.Sprintf(
+		`{"kind":"transfer","party_id":%q,"supplier_payment":{}}`, h.supplierID,
+	)), http.StatusConflict, apierr.ChequeInvalidTransition)
+
+	// DB commit failure rolls back cheque status, transfer event, payment, allocation, and outbox event atomically.
+	h.store.testBeforeChequeTransitionCommit = func() error {
+		return errors.New("simulated commit failure")
+	}
+	failRes := h.req(t, admin, http.MethodPost, "/api/v1/cheques/"+recSiteA.ID+"/transitions", fmt.Sprintf(
+		`{"kind":"transfer","party_id":%q,"supplier_payment":{"idempotency_key":"tx-atomic-1","allocations":[{"entry_id":%q,"amount":"500000"}]}}`,
+		h.supplierID, siteABill.ID,
+	))
+	if failRes.StatusCode != http.StatusInternalServerError {
+		t.Fatalf("injected failure status = %d, want 500", failRes.StatusCode)
+	}
+	_ = failRes.Body.Close()
+	h.store.testBeforeChequeTransitionCommit = nil
+
+	afterRollback := decodeChequeJSON[Cheque](t, h.req(t, admin, http.MethodGet, "/api/v1/cheques/"+recSiteA.ID, ""), http.StatusOK)
+	if afterRollback.Status != ChequeStatusConfirmed {
+		t.Fatalf("status after rollback = %s, want confirmed", afterRollback.Status)
+	}
+	if err := h.db.QueryRow(`SELECT COUNT(*) FROM expenses.cheque_events WHERE cheque_id = $1`, recSiteA.ID).Scan(&evCount); err != nil {
+		t.Fatal(err)
+	}
+	if err := h.db.QueryRow(`SELECT COUNT(*) FROM expenses.payments WHERE org_id = $1 AND cheque_id = $2`, testutil.OrgID, recSiteA.ID).Scan(&payCount); err != nil {
+		t.Fatal(err)
+	}
+	if evCount != 2 || payCount != 0 {
+		t.Fatalf("after commit rollback: events=%d payments=%d, want 2/0", evCount, payCount)
+	}
+	billAfterRollback := decodeChequeJSON[Entry](t, h.req(t, admin, http.MethodGet, "/api/v1/entries/"+siteABill.ID, ""), http.StatusOK)
+	if billAfterRollback.AmountRemainingUnits != "5000000" {
+		t.Fatalf("bill remaining after rollback = %s, want 5000000", billAfterRollback.AmountRemainingUnits)
+	}
+
+	// Retry without hook succeeds cleanly and settles siteABill.
+	committed := decodeChequeJSON[Cheque](t, h.req(t, admin, http.MethodPost, "/api/v1/cheques/"+recSiteA.ID+"/transitions", fmt.Sprintf(
+		`{"kind":"transfer","party_id":%q,"supplier_payment":{"idempotency_key":"tx-atomic-1","allocations":[{"entry_id":%q,"amount":"500000"}]}}`,
+		h.supplierID, siteABill.ID,
+	)), http.StatusOK)
+	if committed.Status != ChequeStatusTransferred || committed.SupplierPayment == nil {
+		t.Fatalf("committed transfer = %+v", committed)
+	}
+	billAfterCommit := decodeChequeJSON[Entry](t, h.req(t, admin, http.MethodGet, "/api/v1/entries/"+siteABill.ID, ""), http.StatusOK)
+	if billAfterCommit.AmountRemainingUnits != "0" {
+		t.Fatalf("bill remaining after commit = %s, want 0", billAfterCommit.AmountRemainingUnits)
 	}
 }

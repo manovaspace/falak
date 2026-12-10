@@ -91,6 +91,7 @@ var (
 	ErrChequeVersionConflict              = errors.New("cheque was modified since it was loaded")
 	ErrChequeBankFeeCategoryNotFound      = errors.New("no active operating bank-fee category («کارمزد بانک») exists; create one or pass bank_fee_category_id")
 	ErrChequeCertificateAttachmentInvalid = errors.New("non-payment certificate attachment must belong to this cheque")
+	ErrChequeTransferPartyMismatch        = errors.New("supplier_payment.counterparty_party_id must match party_id")
 )
 
 type chequeTransitionRule struct {
@@ -228,6 +229,53 @@ func validateTransitionReason(kind ChequeEventKind, raw *string) (*string, error
 		return nil, ErrChequeReasonRequired
 	}
 	return trimmed, nil
+}
+
+func trimNonEmptyPtr(raw *string) *string {
+	if raw == nil {
+		return nil
+	}
+	return optionalTrim(*raw)
+}
+
+// ChequeTransferSupplierPaymentSpec holds the pure domain attributes of a
+// supplier payment created together with a received cheque transfer transition.
+type ChequeTransferSupplierPaymentSpec struct {
+	Direction          ChequeDirection
+	FromStatus         ChequeStatus
+	Kind               ChequeEventKind
+	ChequeAmountMinor  int64
+	PaymentAmountMinor *int64
+	TransferPartyID    *string
+	PaymentPartyID     *string
+}
+
+// ValidateChequeTransferSupplierPayment validates the pure domain invariants for
+// recording a supplier out payment during a cheque transfer, returning the
+// reconciled supplier party ID when provided.
+func ValidateChequeTransferSupplierPayment(in ChequeTransferSupplierPaymentSpec) (*string, error) {
+	if in.Kind != ChequeEventTransfer {
+		return nil, ErrChequeInvalidTransitionKind
+	}
+	if _, err := ApplyChequeTransition(ChequeTransitionSpecInput{
+		Direction:  in.Direction,
+		FromStatus: in.FromStatus,
+		Kind:       in.Kind,
+	}); err != nil {
+		return nil, err
+	}
+	if in.PaymentAmountMinor != nil && *in.PaymentAmountMinor != in.ChequeAmountMinor {
+		return nil, ErrChequePaymentAmountMismatch
+	}
+	tParty := trimNonEmptyPtr(in.TransferPartyID)
+	pParty := trimNonEmptyPtr(in.PaymentPartyID)
+	if tParty != nil && pParty != nil && !strings.EqualFold(*tParty, *pParty) {
+		return nil, ErrChequeTransferPartyMismatch
+	}
+	if pParty != nil {
+		return pParty, nil
+	}
+	return tParty, nil
 }
 
 // ChequeTransitionSpecInput holds the inputs to the pure cheque state machine.

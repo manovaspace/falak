@@ -619,7 +619,113 @@ func (s *PostgresStore) ListCheques(ctx context.Context, filter ChequeListFilter
 	return items, nil
 }
 
+func prepareTransferSupplierPayment(input ChequeTransitionInput, chequeAmountMinor int64, occurredAt time.Time) (*ChequeTransferSupplierPaymentInput, *uuid.UUID, error) {
+	if input.SupplierPayment == nil {
+		return nil, input.PartyID, nil
+	}
+	if input.Kind != ChequeEventTransfer {
+		return nil, nil, ErrChequeInvalidTransitionKind
+	}
+	sp := *input.SupplierPayment
+	partyID := input.PartyID
+	if partyID != nil && sp.CounterpartyPartyID != nil && *partyID != *sp.CounterpartyPartyID {
+		return nil, nil, ErrChequeTransferPartyMismatch
+	}
+	if sp.CounterpartyPartyID == nil {
+		sp.CounterpartyPartyID = partyID
+	}
+	if partyID == nil {
+		partyID = sp.CounterpartyPartyID
+	}
+
+	chequeMinorStr := strconv.FormatInt(chequeAmountMinor, 10)
+	if strings.TrimSpace(sp.AmountMinorUnits) == "" {
+		sp.AmountMinorUnits = chequeMinorStr
+	} else {
+		parsedMinor, err := strconv.ParseInt(strings.TrimSpace(sp.AmountMinorUnits), 10, 64)
+		if err != nil || parsedMinor <= 0 {
+			return nil, nil, errPaymentAmount
+		}
+		if parsedMinor != chequeAmountMinor {
+			return nil, nil, ErrChequePaymentAmountMismatch
+		}
+	}
+	if strings.TrimSpace(sp.EnteredAmount) == "" {
+		entered, err := fromMinorUnits(sp.AmountMinorUnits)
+		if err != nil {
+			return nil, nil, errPaymentAmount
+		}
+		sp.EnteredAmount = entered
+	}
+	if sp.PaidAt.IsZero() {
+		sp.PaidAt = occurredAt
+	} else {
+		sp.PaidAt = sp.PaidAt.UTC()
+	}
+	sp.IdempotencyKey = strings.TrimSpace(sp.IdempotencyKey)
+	if sp.RequestHash == "" {
+		allocJSON, err := canonicalJSON(sp.Allocations)
+		if err != nil {
+			return nil, nil, err
+		}
+		sp.RequestHash = financePaymentRequestHashWithCheque(
+			EntryTypeOut, "", sp.AmountMinorUnits, PaymentMethodCheque,
+			derefUUIDString(sp.CounterpartyPartyID), derefUUIDString(sp.PaymentDetailID),
+			allocJSON, input.ChequeID.String(),
+		)
+	}
+	return &sp, partyID, nil
+}
+
+func (s *PostgresStore) findTransferReplayPaymentTx(
+	ctx context.Context,
+	tx *sql.Tx,
+	orgID uuid.UUID,
+	input ChequeTransitionInput,
+	sp *ChequeTransferSupplierPaymentInput,
+	currentStatus string,
+	version int,
+) (uuid.UUID, bool, error) {
+	if currentStatus != string(ChequeStatusTransferred) || sp == nil || sp.IdempotencyKey == "" {
+		return uuid.Nil, false, nil
+	}
+	if input.ExpectedVersion != nil && *input.ExpectedVersion != version && *input.ExpectedVersion != version-1 {
+		return uuid.Nil, false, ErrChequeVersionConflict
+	}
+	q := sqlcgen.New(tx)
+	winner, err := q.FindPaymentByIdempotencyKey(ctx, sqlcgen.FindPaymentByIdempotencyKeyParams{
+		OrgID:          orgID,
+		IdempotencyKey: sql.NullString{String: sp.IdempotencyKey, Valid: true},
+	})
+	if errors.Is(err, sql.ErrNoRows) {
+		if input.ExpectedVersion != nil && *input.ExpectedVersion != version {
+			return uuid.Nil, false, ErrChequeVersionConflict
+		}
+		return uuid.Nil, false, nil
+	}
+	if err != nil {
+		return uuid.Nil, false, err
+	}
+	p, err := q.GetFinancePaymentByID(ctx, sqlcgen.GetFinancePaymentByIDParams{OrgID: orgID, ID: winner.ID})
+	if err != nil {
+		return uuid.Nil, false, err
+	}
+	if !p.ChequeID.Valid || p.ChequeID.UUID != input.ChequeID || p.Direction != EntryTypeOut {
+		if input.ExpectedVersion != nil && *input.ExpectedVersion != version {
+			return uuid.Nil, false, ErrChequeVersionConflict
+		}
+		return uuid.Nil, false, ErrIdempotencyKeyConflict
+	}
+	if winner.RequestHash.Valid && winner.RequestHash.String != "" && winner.RequestHash.String != sp.RequestHash {
+		return uuid.Nil, false, ErrIdempotencyKeyConflict
+	}
+	return winner.ID, true, nil
+}
+
 func (s *PostgresStore) TransitionCheque(ctx context.Context, input ChequeTransitionInput) (Cheque, error) {
+	if input.SupplierPayment != nil && input.Kind != ChequeEventTransfer {
+		return Cheque{}, ErrChequeInvalidTransitionKind
+	}
 	orgID := tenancy.MustOrg(ctx)
 	tx, err := database.BeginTx(ctx, s.db, nil)
 	if err != nil {
@@ -645,13 +751,32 @@ func (s *PostgresStore) TransitionCheque(ctx context.Context, input ChequeTransi
 	existingSayadReg := locked.SayadRegisteredAt
 	existingSayadConf := locked.SayadConfirmedAt
 	version := int(locked.Version)
-	if input.ExpectedVersion != nil && *input.ExpectedVersion != version {
-		return Cheque{}, ErrChequeVersionConflict
-	}
 
 	occurredAt := input.OccurredAt.UTC()
 	if occurredAt.IsZero() {
 		occurredAt = time.Now().UTC()
+	}
+	sp, effectivePartyID, err := prepareTransferSupplierPayment(input, amountMinorUnits, occurredAt)
+	if err != nil {
+		return Cheque{}, err
+	}
+	if replayPaymentID, isReplay, replayErr := s.findTransferReplayPaymentTx(ctx, tx, orgID, input, sp, currentStatus, version); replayErr != nil {
+		return Cheque{}, replayErr
+	} else if isReplay {
+		_ = tx.Rollback()
+		ch, getErr := s.GetCheque(ctx, input.ChequeID)
+		if getErr != nil {
+			return Cheque{}, getErr
+		}
+		fp, fpErr := s.GetFinancePayment(ctx, replayPaymentID)
+		if fpErr != nil {
+			return Cheque{}, fpErr
+		}
+		ch.SupplierPayment = &fp
+		return ch, nil
+	}
+	if input.ExpectedVersion != nil && *input.ExpectedVersion != version {
+		return Cheque{}, ErrChequeVersionConflict
 	}
 	var regPtr, confPtr *time.Time
 	if existingSayadReg.Valid {
@@ -686,6 +811,18 @@ func (s *PostgresStore) TransitionCheque(ctx context.Context, input ChequeTransi
 		})
 		if err != nil {
 			return Cheque{}, err
+		}
+	}
+	if sp != nil && sp.IdempotencyKey != "" {
+		_, findErr := sqlcgen.New(tx).FindPaymentByIdempotencyKey(ctx, sqlcgen.FindPaymentByIdempotencyKeyParams{
+			OrgID:          orgID,
+			IdempotencyKey: sql.NullString{String: sp.IdempotencyKey, Valid: true},
+		})
+		if findErr == nil {
+			return Cheque{}, ErrIdempotencyKeyConflict
+		}
+		if !errors.Is(findErr, sql.ErrNoRows) {
+			return Cheque{}, findErr
 		}
 	}
 	fromStatusCopy := res.FromStatus
@@ -751,7 +888,7 @@ func (s *PostgresStore) TransitionCheque(ctx context.Context, input ChequeTransi
 		ActorSubject:     actor,
 		FromStatus:       sql.NullString{String: fromStr, Valid: true},
 		ToStatus:         string(res.ToStatus),
-		PartyID:          chequeNullUUID(input.PartyID),
+		PartyID:          chequeNullUUID(effectivePartyID),
 		MoneyAccountID:   eventAccountArg,
 		AmountMinorUnits: eventAmountArg,
 		Note:             nullableText(res.Reason),
@@ -761,6 +898,31 @@ func (s *PostgresStore) TransitionCheque(ctx context.Context, input ChequeTransi
 
 	if err := s.applyChequeTransitionMoneyEffectTx(ctx, tx, orgID, input.ChequeID, effectiveAccountID, occurredAt, actor, res, effect, version+1); err != nil {
 		return Cheque{}, err
+	}
+	var createdPaymentID uuid.UUID
+	if sp != nil {
+		createdPaymentID, err = s.createFinancePaymentTx(ctx, tx, orgID, FinancePaymentCreateInput{
+			ID:                  uuid.New(),
+			Direction:           EntryTypeOut,
+			MoneyAccountID:      nil,
+			ChequeID:            &input.ChequeID,
+			SiteID:              nullUUIDPtr(effectiveSiteID),
+			CounterpartyPartyID: sp.CounterpartyPartyID,
+			PaymentDetailID:     sp.PaymentDetailID,
+			EnteredAmount:       sp.EnteredAmount,
+			AmountMinorUnits:    sp.AmountMinorUnits,
+			PaidAt:              sp.PaidAt,
+			Method:              PaymentMethodCheque,
+			Reference:           sp.Reference,
+			Note:                sp.Note,
+			IdempotencyKey:      sp.IdempotencyKey,
+			RequestHash:         sp.RequestHash,
+			ActorSubject:        actor,
+			Allocations:         sp.Allocations,
+		}, false)
+		if err != nil {
+			return Cheque{}, err
+		}
 	}
 	if res.ToStatus == ChequeStatusBounced {
 		if err := s.applyChequeBounceSideEffectsTx(ctx, tx, chequeBounceSideEffectParams{
@@ -795,7 +957,18 @@ func (s *PostgresStore) TransitionCheque(ctx context.Context, input ChequeTransi
 	if err := tx.Commit(); err != nil {
 		return Cheque{}, err
 	}
-	return s.GetCheque(ctx, input.ChequeID)
+	ch, err := s.GetCheque(ctx, input.ChequeID)
+	if err != nil {
+		return Cheque{}, err
+	}
+	if createdPaymentID != uuid.Nil {
+		fp, err := s.GetFinancePayment(ctx, createdPaymentID)
+		if err != nil {
+			return Cheque{}, err
+		}
+		ch.SupplierPayment = &fp
+	}
+	return ch, nil
 }
 
 // ReverseBounceCheque executes the Money §18.7 owner-only reverse event (issued cleared -> bounced).

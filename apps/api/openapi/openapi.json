@@ -2499,6 +2499,17 @@
             "format": "date-time",
             "type": "string"
           },
+          "supplier_payment": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FinancePayment"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Present on transfer transition responses when supplier_payment was created or replayed."
+          },
           "updated_at": {
             "format": "date-time",
             "type": "string"
@@ -3419,6 +3430,17 @@
             "maxLength": 1000,
             "minLength": 1,
             "type": "string"
+          },
+          "supplier_payment": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ChequeTransferSupplierPaymentInput"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Optional on kind=transfer for a confirmed received cheque. Atomically creates and links the outgoing supplier cheque payment."
           }
         },
         "required": [
@@ -3441,6 +3463,66 @@
           "returned"
         ],
         "type": "string"
+      },
+      "ChequeTransferSupplierPaymentInput": {
+        "properties": {
+          "allocations": {
+            "items": {
+              "$ref": "#/components/schemas/PaymentAllocationInput"
+            },
+            "type": "array"
+          },
+          "amount": {
+            "description": "Optional Toman amount; defaults to and must equal the cheque amount",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "counterparty_party_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "idempotency_key": {
+            "maxLength": 64,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "note": {
+            "maxLength": 1000,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "paid_at": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "payment_detail_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reference": {
+            "maxLength": 120,
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
       },
       "ChequeTransitionInput": {
         "properties": {
@@ -3548,6 +3630,17 @@
               "string",
               "null"
             ]
+          },
+          "supplier_payment": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ChequeTransferSupplierPaymentInput"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Optional on kind=transfer for a confirmed received cheque. Atomically creates and links the outgoing supplier cheque payment."
           }
         },
         "required": [

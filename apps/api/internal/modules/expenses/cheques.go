@@ -43,6 +43,7 @@ type Cheque struct {
 	DiscrepancyID                     *string         `json:"discrepancy_id"`
 	Attachments                       []Attachment    `json:"attachments,omitzero"`
 	AllowedActions                    []string        `json:"allowed_actions"`
+	SupplierPayment                   *FinancePayment `json:"supplier_payment,omitempty"`
 	Note                              *string         `json:"note"`
 	Extras                            map[string]any  `json:"extras"`
 	Version                           int             `json:"version"`
@@ -94,6 +95,21 @@ type ChequeCreateInput struct {
 	ActorSubject     string
 }
 
+// ChequeTransferSupplierPaymentInput captures validated fields for recording a
+// supplier out payment atomically during a received cheque transfer transition.
+type ChequeTransferSupplierPaymentInput struct {
+	CounterpartyPartyID *uuid.UUID
+	PaymentDetailID     *uuid.UUID
+	EnteredAmount       string
+	AmountMinorUnits    string
+	PaidAt              time.Time
+	Reference           *string
+	Note                *string
+	IdempotencyKey      string
+	RequestHash         string
+	Allocations         []Allocation
+}
+
 // ChequeTransitionInput captures validated fields for transitioning a cheque via POST /cheques/:id/transitions.
 type ChequeTransitionInput struct {
 	ChequeID                          uuid.UUID
@@ -110,6 +126,7 @@ type ChequeTransitionInput struct {
 	BankFeeMinorUnits                 *int64
 	BankFeeCategoryID                 *uuid.UUID
 	BankFeeMoneyAccountID             *uuid.UUID
+	SupplierPayment                   *ChequeTransferSupplierPaymentInput
 	ExpectedVersion                   *int
 	ActorSubject                      string
 }
