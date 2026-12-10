@@ -526,6 +526,13 @@ func (p partyPort) PartyNames(ctx context.Context, ids []uuid.UUID) (map[uuid.UU
 	return p.store.PartyNames(ctx, ids)
 }
 
+func (p partyPort) SearchPartyIDs(ctx context.Context, query string) ([]uuid.UUID, error) {
+	if p.store == nil {
+		return nil, nil
+	}
+	return p.store.SearchPartyIDs(ctx, query)
+}
+
 func (p partyPort) PartyRoles(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID][]expenses.PartyRole, error) {
 	if p.store == nil {
 		return map[uuid.UUID][]expenses.PartyRole{}, nil

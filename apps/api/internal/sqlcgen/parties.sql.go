@@ -814,6 +814,42 @@ func (q *Queries) LookupPartyNames(ctx context.Context, arg LookupPartyNamesPara
 	return items, nil
 }
 
+const searchPartyIDs = `-- name: SearchPartyIDs :many
+SELECT id
+FROM parties.parties
+WHERE org_id = $1::uuid
+  AND search_norm(display_name) LIKE '%' || search_norm($2::text) || '%'
+ORDER BY id ASC
+`
+
+type SearchPartyIDsParams struct {
+	OrgID  uuid.UUID
+	Search string
+}
+
+func (q *Queries) SearchPartyIDs(ctx context.Context, arg SearchPartyIDsParams) ([]uuid.UUID, error) {
+	rows, err := q.db.QueryContext(ctx, searchPartyIDs, arg.OrgID, arg.Search)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []uuid.UUID
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const setPartyUserSubject = `-- name: SetPartyUserSubject :one
 UPDATE parties.parties
 SET user_subject = $3, updated_at = now()

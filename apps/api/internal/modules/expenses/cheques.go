@@ -1,6 +1,8 @@
 package expenses
 
 import (
+	"errors"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -142,15 +144,50 @@ type ChequeFollowUpInput struct {
 	ActorSubject               string
 }
 
-// ChequeListFilter narrows GET /api/v1/cheques by direction, status, account, due dates, and site scope.
+// Cheque list sort keys accepted by GET /api/v1/cheques.
+const (
+	ChequeSortDueAsc     = "due_asc"
+	ChequeSortDueDesc    = "due_desc"
+	ChequeSortAmountDesc = "amount_desc"
+	ChequeSortAmountAsc  = "amount_asc"
+	ChequeSortNewest     = "newest"
+	ChequeSortOldest     = "oldest"
+)
+
+// ErrChequeInvalidSort reports an unsupported GET /api/v1/cheques sort key.
+var ErrChequeInvalidSort = errors.New("sort must be due_asc, due_desc, amount_desc, amount_asc, newest, or oldest")
+
+// ParseChequeListSort validates and normalizes a GET /api/v1/cheques sort key.
+// An empty string selects the default order (due_asc).
+func ParseChequeListSort(raw string) (string, error) {
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" {
+		return ChequeSortDueAsc, nil
+	}
+	switch trimmed {
+	case ChequeSortDueAsc, ChequeSortDueDesc, ChequeSortAmountDesc, ChequeSortAmountAsc, ChequeSortNewest, ChequeSortOldest:
+		return trimmed, nil
+	default:
+		return "", ErrChequeInvalidSort
+	}
+}
+
+// ChequeListFilter narrows GET /api/v1/cheques by direction, status(es), search,
+// account, due dates, sort order, and site scope.
 type ChequeListFilter struct {
-	Direction      *ChequeDirection
-	Status         *ChequeStatus
-	ChequeBookID   *uuid.UUID
-	MoneyAccountID *uuid.UUID
-	DueFrom        *time.Time
-	DueTo          *time.Time
-	SiteScope      SiteScopeFilter
-	PageSize       int
-	Offset         int
+	Direction           *ChequeDirection
+	Status              *ChequeStatus
+	Statuses            []ChequeStatus
+	Search              *string
+	MatchingPartyIDs    []uuid.UUID
+	PartySearchResolved bool
+	ChequeBookID        *uuid.UUID
+	MoneyAccountID      *uuid.UUID
+	DueFrom             *time.Time
+	DueTo               *time.Time
+	Sort                string
+	Ranked              bool
+	SiteScope           SiteScopeFilter
+	PageSize            int
+	Offset              int
 }

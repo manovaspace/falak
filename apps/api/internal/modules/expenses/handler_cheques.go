@@ -346,40 +346,94 @@ func (h Handler) createCheque(c fiber.Ctx) error {
 	return c.Status(fiber.StatusCreated).JSON(h.populateChequeAllowedActions(c, created))
 }
 
-func (h Handler) listCheques(c fiber.Ctx) error {
+const (
+	maxChequeSearchRunes     = 200
+	maxChequeStatusFilterLen = 50
+)
+
+func parseChequeStatusesFilter(c fiber.Ctx) ([]ChequeStatus, error) {
+	rawValues := c.Request().URI().QueryArgs().PeekMulti("status")
+	if len(rawValues) == 0 {
+		return nil, nil
+	}
+	if len(rawValues) == 1 && strings.TrimSpace(string(rawValues[0])) == "" {
+		return nil, nil
+	}
+
+	seen := make(map[ChequeStatus]struct{})
+	statuses := make([]ChequeStatus, 0, len(rawValues))
+	count := 0
+	for _, rawVal := range rawValues {
+		parts := strings.Split(string(rawVal), ",")
+		count += len(parts)
+		if count > maxChequeStatusFilterLen {
+			return nil, apierr.New(fiber.StatusBadRequest, apierr.ChequeInvalidStatus, ErrChequeInvalidStatus.Error())
+		}
+		for _, part := range parts {
+			st := ChequeStatus(strings.ToLower(strings.TrimSpace(part)))
+			if !ValidChequeStatus(st) {
+				return nil, apierr.New(fiber.StatusBadRequest, apierr.ChequeInvalidStatus, ErrChequeInvalidStatus.Error())
+			}
+			if _, ok := seen[st]; ok {
+				continue
+			}
+			seen[st] = struct{}{}
+			statuses = append(statuses, st)
+		}
+	}
+	return statuses, nil
+}
+
+func parseChequeListFilter(c fiber.Ctx) (ChequeListFilter, pagination.Params, error) {
 	filter := ChequeListFilter{}
 	if rawDir := strings.TrimSpace(c.Query("direction")); rawDir != "" {
 		dir := ChequeDirection(strings.ToLower(rawDir))
 		if !ValidChequeDirection(dir) {
-			return apierr.New(fiber.StatusBadRequest, apierr.ChequeInvalidDirection, ErrChequeInvalidDirection.Error())
+			return ChequeListFilter{}, pagination.Params{}, apierr.New(fiber.StatusBadRequest, apierr.ChequeInvalidDirection, ErrChequeInvalidDirection.Error())
 		}
 		filter.Direction = &dir
 	}
-	if rawStatus := strings.TrimSpace(c.Query("status")); rawStatus != "" {
-		st := ChequeStatus(strings.ToLower(rawStatus))
-		if !ValidChequeStatus(st) {
-			return apierr.New(fiber.StatusBadRequest, apierr.ChequeInvalidStatus, ErrChequeInvalidStatus.Error())
-		}
+	statuses, err := parseChequeStatusesFilter(c)
+	if err != nil {
+		return ChequeListFilter{}, pagination.Params{}, err
+	}
+	filter.Statuses = statuses
+	if len(statuses) == 1 {
+		st := statuses[0]
 		filter.Status = &st
 	}
+	if rawQ := strings.TrimSpace(c.Query("q")); rawQ != "" {
+		if utf8.RuneCountInString(rawQ) > maxChequeSearchRunes {
+			return ChequeListFilter{}, pagination.Params{}, apierr.New(fiber.StatusBadRequest, apierr.InvalidQuery, "q must be at most 200 characters")
+		}
+		filter.Search = &rawQ
+	}
+	rawSort := strings.TrimSpace(c.Query("sort"))
+	sortKey, err := ParseChequeListSort(rawSort)
+	if err != nil {
+		return ChequeListFilter{}, pagination.Params{}, apierr.New(fiber.StatusBadRequest, apierr.InvalidSort, err.Error())
+	}
+	filter.Sort = sortKey
+	filter.Ranked = filter.Search != nil && rawSort == ""
+
 	if rawBook := strings.TrimSpace(c.Query("cheque_book_id")); rawBook != "" {
 		id, err := uuid.Parse(rawBook)
 		if err != nil || id == uuid.Nil {
-			return apierr.New(fiber.StatusBadRequest, apierr.InvalidFilter, "cheque_book_id must be a UUID")
+			return ChequeListFilter{}, pagination.Params{}, apierr.New(fiber.StatusBadRequest, apierr.InvalidFilter, "cheque_book_id must be a UUID")
 		}
 		filter.ChequeBookID = &id
 	}
 	if rawAcc := strings.TrimSpace(c.Query("money_account_id")); rawAcc != "" {
 		id, err := uuid.Parse(rawAcc)
 		if err != nil || id == uuid.Nil {
-			return apierr.New(fiber.StatusBadRequest, apierr.InvalidFilter, "money_account_id must be a UUID")
+			return ChequeListFilter{}, pagination.Params{}, apierr.New(fiber.StatusBadRequest, apierr.InvalidFilter, "money_account_id must be a UUID")
 		}
 		filter.MoneyAccountID = &id
 	}
 	if rawFrom := strings.TrimSpace(c.Query("due_from")); rawFrom != "" {
 		from, err := time.Parse("2006-01-02", rawFrom)
 		if err != nil {
-			return apierr.New(fiber.StatusBadRequest, apierr.InvalidDate, "due_from must be YYYY-MM-DD")
+			return ChequeListFilter{}, pagination.Params{}, apierr.New(fiber.StatusBadRequest, apierr.InvalidDate, "due_from must be YYYY-MM-DD")
 		}
 		u := from.UTC()
 		filter.DueFrom = &u
@@ -387,27 +441,44 @@ func (h Handler) listCheques(c fiber.Ctx) error {
 	if rawTo := strings.TrimSpace(c.Query("due_to")); rawTo != "" {
 		to, err := time.Parse("2006-01-02", rawTo)
 		if err != nil {
-			return apierr.New(fiber.StatusBadRequest, apierr.InvalidDate, "due_to must be YYYY-MM-DD")
+			return ChequeListFilter{}, pagination.Params{}, apierr.New(fiber.StatusBadRequest, apierr.InvalidDate, "due_to must be YYYY-MM-DD")
 		}
 		u := to.UTC()
 		filter.DueTo = &u
 	}
 	if filter.DueFrom != nil && filter.DueTo != nil && filter.DueTo.Before(*filter.DueFrom) {
-		return apierr.New(fiber.StatusBadRequest, apierr.InvalidDateRange, "due_to cannot be before due_from")
+		return ChequeListFilter{}, pagination.Params{}, apierr.New(fiber.StatusBadRequest, apierr.InvalidDateRange, "due_to cannot be before due_from")
 	}
 
 	page, err := pagination.Parse(c.Query("page"), c.Query("page_size"))
 	if err != nil {
-		return apierr.New(fiber.StatusBadRequest, apierr.InvalidPagination, err.Error())
+		return ChequeListFilter{}, pagination.Params{}, apierr.New(fiber.StatusBadRequest, apierr.InvalidPagination, err.Error())
 	}
 	filter.PageSize = page.PageSize
 	filter.Offset = page.Offset()
+	return filter, page, nil
+}
+
+func (h Handler) listCheques(c fiber.Ctx) error {
+	filter, page, err := parseChequeListFilter(c)
+	if err != nil {
+		return err
+	}
 
 	scope, err := siteScopeFor(c, identity.PermFinanceChequesRead)
 	if err != nil {
 		return err
 	}
 	filter.SiteScope = scope
+
+	if filter.Search != nil && h.Parties != nil {
+		partyIDs, searchErr := h.Parties.SearchPartyIDs(c.Context(), *filter.Search)
+		if searchErr != nil {
+			return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to search cheque parties")
+		}
+		filter.MatchingPartyIDs = partyIDs
+		filter.PartySearchResolved = true
+	}
 
 	total, err := h.Store.CountCheques(c.Context(), filter)
 	if err != nil {

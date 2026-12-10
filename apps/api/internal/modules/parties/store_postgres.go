@@ -1450,6 +1450,19 @@ func (s *PostgresStore) PartyNames(ctx context.Context, ids []uuid.UUID) (map[uu
 	return out, nil
 }
 
+// SearchPartyIDs returns organization party IDs whose display_name matches
+// query via search_norm, including inactive parties referenced on records.
+func (s *PostgresStore) SearchPartyIDs(ctx context.Context, query string) ([]uuid.UUID, error) {
+	trimmed := strings.TrimSpace(query)
+	if trimmed == "" {
+		return nil, nil
+	}
+	return s.queries.SearchPartyIDs(ctx, sqlcgen.SearchPartyIDsParams{
+		OrgID:  orgID(ctx),
+		Search: likeEscaped(trimmed),
+	})
+}
+
 // PartyRoles returns party roles keyed by party id for the caller's organization.
 func (s *PostgresStore) PartyRoles(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID][]PartyRole, error) {
 	out := make(map[uuid.UUID][]PartyRole)

@@ -325,6 +325,7 @@ type Store interface {
 
 	PartyExists(ctx context.Context, id uuid.UUID) (bool, error)
 	PartyNames(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]string, error)
+	SearchPartyIDs(ctx context.Context, query string) ([]uuid.UUID, error)
 	PartyRoles(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID][]PartyRole, error)
 	PartyPaymentDetailBelongsToParty(ctx context.Context, partyID, detailID uuid.UUID) (bool, error)
 

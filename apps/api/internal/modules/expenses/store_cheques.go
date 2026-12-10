@@ -492,17 +492,79 @@ func optionalDueDateArg(value *time.Time) sql.NullString {
 	return sql.NullString{String: value.UTC().Format(time.DateOnly), Valid: true}
 }
 
+// chequeStatusesCSV merges Status and Statuses into a comma-separated string
+// for sqlc; an unrestricted filter returns an invalid sql.NullString (NULL).
+func chequeStatusesCSV(status *ChequeStatus, statuses []ChequeStatus) sql.NullString {
+	if status == nil && len(statuses) == 0 {
+		return sql.NullString{}
+	}
+	seen := make(map[ChequeStatus]struct{}, len(statuses)+1)
+	parts := make([]string, 0, len(statuses)+1)
+	add := func(st ChequeStatus) {
+		if st == "" {
+			return
+		}
+		if _, ok := seen[st]; ok {
+			return
+		}
+		seen[st] = struct{}{}
+		parts = append(parts, string(st))
+	}
+	if status != nil {
+		add(*status)
+	}
+	for _, st := range statuses {
+		add(st)
+	}
+	if len(parts) == 0 {
+		return sql.NullString{}
+	}
+	return sql.NullString{String: strings.Join(parts, ","), Valid: true}
+}
+
+// optionalEscapedChequeSearch trims and LIKE-escapes the free-text search term
+// so literal % and _ match themselves inside search_norm LIKE predicates.
+func optionalEscapedChequeSearch(value *string) sql.NullString {
+	if value == nil {
+		return sql.NullString{}
+	}
+	trimmed := strings.TrimSpace(*value)
+	if trimmed == "" {
+		return sql.NullString{}
+	}
+	return sql.NullString{String: likeEscaped(trimmed), Valid: true}
+}
+
+func (s *PostgresStore) resolveChequeSearchPartyIDs(ctx context.Context, filter ChequeListFilter) ([]uuid.UUID, error) {
+	if filter.Search == nil || strings.TrimSpace(*filter.Search) == "" {
+		return nil, nil
+	}
+	if filter.PartySearchResolved {
+		return filter.MatchingPartyIDs, nil
+	}
+	if s.partyReader == nil {
+		return nil, nil
+	}
+	return s.partyReader.SearchPartyIDs(ctx, *filter.Search)
+}
+
 func (s *PostgresStore) CountCheques(ctx context.Context, filter ChequeListFilter) (int, error) {
+	partyIDs, err := s.resolveChequeSearchPartyIDs(ctx, filter)
+	if err != nil {
+		return 0, err
+	}
 	total, err := sqlcgen.New(s.db).CountPaymentCheques(ctx, sqlcgen.CountPaymentChequesParams{
-		OrgID:          tenancy.MustOrg(ctx),
-		Direction:      optionalTextArg(filter.Direction),
-		Status:         optionalTextArg(filter.Status),
-		ChequeBookID:   nullUUIDFromPtr(filter.ChequeBookID),
-		MoneyAccountID: nullUUIDFromPtr(filter.MoneyAccountID),
-		DueFrom:        optionalDueDateArg(filter.DueFrom),
-		DueTo:          optionalDueDateArg(filter.DueTo),
-		RestrictSites:  filter.SiteScope.Restrict,
-		SiteIdsCsv:     uuidsCSV(filter.SiteScope.SiteIDs),
+		OrgID:               tenancy.MustOrg(ctx),
+		Direction:           optionalTextArg(filter.Direction),
+		StatusesCsv:         chequeStatusesCSV(filter.Status, filter.Statuses),
+		ChequeBookID:        nullUUIDFromPtr(filter.ChequeBookID),
+		MoneyAccountID:      nullUUIDFromPtr(filter.MoneyAccountID),
+		DueFrom:             optionalDueDateArg(filter.DueFrom),
+		DueTo:               optionalDueDateArg(filter.DueTo),
+		Search:              optionalEscapedChequeSearch(filter.Search),
+		MatchingPartyIdsCsv: uuidsCSV(partyIDs),
+		RestrictSites:       filter.SiteScope.Restrict,
+		SiteIdsCsv:          uuidsCSV(filter.SiteScope.SiteIDs),
 	})
 	if err != nil {
 		return 0, err
@@ -511,18 +573,30 @@ func (s *PostgresStore) CountCheques(ctx context.Context, filter ChequeListFilte
 }
 
 func (s *PostgresStore) ListCheques(ctx context.Context, filter ChequeListFilter) ([]Cheque, error) {
+	partyIDs, err := s.resolveChequeSearchPartyIDs(ctx, filter)
+	if err != nil {
+		return nil, err
+	}
+	sortKey := filter.Sort
+	if sortKey == "" {
+		sortKey = ChequeSortDueAsc
+	}
 	rows, err := sqlcgen.New(s.db).ListPaymentCheques(ctx, sqlcgen.ListPaymentChequesParams{
-		OrgID:          tenancy.MustOrg(ctx),
-		Direction:      optionalTextArg(filter.Direction),
-		Status:         optionalTextArg(filter.Status),
-		ChequeBookID:   nullUUIDFromPtr(filter.ChequeBookID),
-		MoneyAccountID: nullUUIDFromPtr(filter.MoneyAccountID),
-		DueFrom:        optionalDueDateArg(filter.DueFrom),
-		DueTo:          optionalDueDateArg(filter.DueTo),
-		RestrictSites:  filter.SiteScope.Restrict,
-		SiteIdsCsv:     uuidsCSV(filter.SiteScope.SiteIDs),
-		PageOffset:     int64(filter.Offset),
-		PageSize:       int64(filter.PageSize),
+		OrgID:               tenancy.MustOrg(ctx),
+		Direction:           optionalTextArg(filter.Direction),
+		StatusesCsv:         chequeStatusesCSV(filter.Status, filter.Statuses),
+		ChequeBookID:        nullUUIDFromPtr(filter.ChequeBookID),
+		MoneyAccountID:      nullUUIDFromPtr(filter.MoneyAccountID),
+		DueFrom:             optionalDueDateArg(filter.DueFrom),
+		DueTo:               optionalDueDateArg(filter.DueTo),
+		Search:              optionalEscapedChequeSearch(filter.Search),
+		MatchingPartyIdsCsv: uuidsCSV(partyIDs),
+		RestrictSites:       filter.SiteScope.Restrict,
+		SiteIdsCsv:          uuidsCSV(filter.SiteScope.SiteIDs),
+		Ranked:              filter.Ranked,
+		SortKey:             sortKey,
+		PageOffset:          int64(filter.Offset),
+		PageSize:            int64(filter.PageSize),
 	})
 	if err != nil {
 		return nil, err
