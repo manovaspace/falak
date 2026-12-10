@@ -53,7 +53,10 @@ export function CatalogReasonFields({
           </SelectContent>
         </Select>
       </div>
-      <label htmlFor="catalog-requires-description" className="check-row">
+      <label
+        htmlFor="catalog-requires-description"
+        className="flex items-center gap-2.5 text-sm font-semibold cursor-pointer"
+      >
         <Checkbox
           id="catalog-requires-description"
           checked={requiresDescription}

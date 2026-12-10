@@ -178,11 +178,15 @@ export function CatalogItemFields({
           locale={locale === "fa" ? "fa-IR" : "en-US"}
           placeholder={t("notSet")}
         />
-        <p className="field-hint">{t("minStockHint")}</p>
+        <p className="-mt-1 text-xs leading-relaxed text-muted-foreground">
+          {t("minStockHint")}
+        </p>
       </div>
-      <div className="field">
+      <div className="flex flex-col gap-1.5 min-w-0">
         <div className="flex items-center justify-between gap-3">
-          <span className="field__label">{t("itemLogo")}</span>
+          <span className="text-xs font-semibold text-foreground">
+            {t("itemLogo")}
+          </span>
           <span className="text-xs text-muted-foreground" aria-live="polite">
             {localizeDigits(String(filteredLogos.length))}{" "}
             {countLabel("icon", filteredLogos.length, t)}
@@ -239,8 +243,10 @@ export function CatalogItemFields({
           </div>
         )}
       </div>
-      <div className="field">
-        <span className="field__label">{t("color")}</span>
+      <div className="flex flex-col gap-1.5 min-w-0">
+        <span className="text-xs font-semibold text-foreground">
+          {t("color")}
+        </span>
         <div className="flex flex-wrap gap-2 pt-1">
           {colors.map((entry) => (
             <button

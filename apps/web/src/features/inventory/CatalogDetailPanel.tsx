@@ -93,8 +93,8 @@ export default function CatalogDetailPanel({
           ? t("locationNotFound")
           : t("catalogEntryNotFound");
     return (
-      <div className="pt-12 pb-8 max-[35rem]:pt-8 catalog-detail">
-        <div className="catalog-detail__header">
+      <div className="pt-12 pb-8 max-[35rem]:pt-8">
+        <div className="flex items-center gap-4 mb-6">
           <BackButton
             className="border-border bg-card"
             label={t("back")}
@@ -102,7 +102,10 @@ export default function CatalogDetailPanel({
           />
         </div>
         {state.status === "loading" && (
-          <p role="status" className="field-hint">
+          <p
+            role="status"
+            className="-mt-1.5 text-xs leading-relaxed text-muted-foreground"
+          >
             {t("loading")}
           </p>
         )}
@@ -146,27 +149,29 @@ export default function CatalogDetailPanel({
   };
 
   return (
-    <div className="pt-12 pb-8 max-[35rem]:pt-8 catalog-detail">
-      <div className="catalog-detail__header">
+    <div className="pt-12 pb-8 max-[35rem]:pt-8">
+      <div className="flex items-center gap-4 mb-6">
         <BackButton
           className="border-border bg-card"
           label={t("back")}
           onClick={onBack}
         />
         {kind === "items" && <ItemAvatar item={entity as Item} />}
-        <div className="catalog-detail__title-wrap">
-          <h2>{localizedName(entity, locale)}</h2>
-          <div className="catalog-detail__tags">
+        <div>
+          <h2 className="m-0 text-xl font-bold">
+            {localizedName(entity, locale)}
+          </h2>
+          <div className="flex items-center gap-2 mt-1">
             <ToneBadge tone={isActive ? "success" : "neutral"}>
               {isActive ? t("active") : t("inactive")}
             </ToneBadge>
-            <span className="catalog-detail__subtext">{t(kind)}</span>
+            <span className="text-xs text-muted-foreground">{t(kind)}</span>
           </div>
         </div>
       </div>
 
       {!readOnly && (
-        <div className="catalog-detail__action-bar">
+        <div className="flex gap-3 mb-6">
           <Button variant="secondary" onClick={() => onEdit(entity)}>
             {t("edit")}
           </Button>
@@ -176,7 +181,7 @@ export default function CatalogDetailPanel({
         </div>
       )}
 
-      <div className="catalog-detail__body">
+      <div>
         {kind === "items" && (
           <ItemDetailCards item={entity as Item} store={store} />
         )}

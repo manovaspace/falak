@@ -549,45 +549,6 @@ html[dir="rtl"] .adjust-strip__arrow {
   background: color-mix(in srgb, var(--foreground) 8%, transparent);
 }
 
-.field {
-  display: grid;
-  gap: 0.45rem;
-  min-width: 0;
-}
-
-.field__label {
-  color: var(--foreground);
-  font-size: 0.78rem;
-  font-weight: 650;
-}
-
-.field input,
-.field select {
-  width: 100%;
-  height: 3.5rem;
-  min-width: 0;
-  padding-inline: 1rem;
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-sm);
-  color: var(--foreground);
-  background: var(--card);
-  transition:
-    border-color 150ms ease,
-    box-shadow 150ms ease;
-}
-
-.field input:focus,
-.field select:focus {
-  border-color: var(--primary);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 10%, transparent);
-  outline: 0;
-}
-
-.field input::placeholder {
-  /* Placeholder text is text: use the AA muted role, not the decorative faint. */
-  color: var(--muted-foreground);
-}
-
 /* The class sits on the kit SearchInput wrapper, which is the bordered box. */
 .search-field {
   max-width: 36rem;
@@ -678,97 +639,9 @@ html[dir="rtl"] .adjust-strip__arrow {
   font-size: 0.75rem;
 }
 
-.catalog-detail__header {
-  display: flex;
-  align-items: center;
-  gap: 1rem;
-  margin-bottom: 1.5rem;
-}
-
-.catalog-detail__title-wrap h2 {
-  margin: 0;
-  font-size: 1.25rem;
-  font-weight: 700;
-}
-
-.catalog-detail__tags {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  margin-top: 0.25rem;
-}
-
-.catalog-detail__subtext {
-  font-size: 0.8125rem;
-  color: var(--color-muted-foreground);
-}
-
-.catalog-detail__action-bar {
-  display: flex;
-  gap: 0.75rem;
-  margin-bottom: 1.5rem;
-}
-
-.detail-cards {
-  display: flex;
-  flex-direction: column;
-  gap: 1.5rem;
-}
-
-.detail-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
-  gap: 1rem;
-  padding: 1rem;
-  background: var(--color-card);
-  border: 1px solid var(--color-border);
-  border-radius: 0.75rem;
-}
-
-.detail-grid dt {
-  font-size: 0.75rem;
-  color: var(--color-muted-foreground);
-  margin-bottom: 0.25rem;
-}
-
-.detail-grid dd {
-  font-size: 0.9375rem;
-  font-weight: 600;
-  margin: 0;
-}
-
 .badge--default {
   color: var(--muted-foreground);
   background: var(--muted);
-}
-
-.catalog-form {
-  display: grid;
-  gap: 1rem;
-  margin-top: 1.25rem;
-}
-
-.check-row {
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
-  font-size: 0.85rem;
-  font-weight: 650;
-  cursor: pointer;
-}
-
-.check-row input {
-  width: 1.1rem;
-  height: 1.1rem;
-  margin: 0;
-  accent-color: var(--primary);
-}
-
-.dialog-open,
-html.dialog-open,
-body.dialog-open {
-  overflow: hidden;
-  overscroll-behavior: contain;
 }
 
 .dialog {

@@ -22,31 +22,45 @@ export function ItemDetailCards({ item, store }: { item: Item; store: Store }) {
       : `${localizeDigits(String(item.stock))} ${t(item.unit)}`;
 
   return (
-    <div className="detail-cards">
+    <div className="flex flex-col gap-6">
       <section className="mt-9 md:mt-12">
         <div className="flex items-center justify-between mb-4">
           <h3>{t("specifications")}</h3>
         </div>
-        <div className="detail-grid">
+        <dl
+          className={
+            store.balancesVisible
+              ? "m-0 grid grid-cols-2 gap-4 rounded-xl border border-border bg-card p-4 sm:grid-cols-4"
+              : "m-0 grid grid-cols-2 gap-4 rounded-xl border border-border bg-card p-4 sm:grid-cols-3"
+          }
+        >
           <div>
-            <dt>{t("category")}</dt>
-            <dd>{category ? localizedName(category, locale) : "—"}</dd>
+            <dt className="mb-1 text-xs text-muted-foreground">
+              {t("category")}
+            </dt>
+            <dd className="m-0 text-sm font-semibold">
+              {category ? localizedName(category, locale) : "—"}
+            </dd>
           </div>
           <div>
-            <dt>{t("unit")}</dt>
-            <dd>{t(item.unit)}</dd>
+            <dt className="mb-1 text-xs text-muted-foreground">{t("unit")}</dt>
+            <dd className="m-0 text-sm font-semibold">{t(item.unit)}</dd>
           </div>
           <div>
-            <dt>{t("storageCondition")}</dt>
-            <dd>{t(item.condition)}</dd>
+            <dt className="mb-1 text-xs text-muted-foreground">
+              {t("storageCondition")}
+            </dt>
+            <dd className="m-0 text-sm font-semibold">{t(item.condition)}</dd>
           </div>
           {store.balancesVisible && (
             <div>
-              <dt>{t("totalStock")}</dt>
-              <dd>{stockLabel}</dd>
+              <dt className="mb-1 text-xs text-muted-foreground">
+                {t("totalStock")}
+              </dt>
+              <dd className="m-0 text-sm font-semibold">{stockLabel}</dd>
             </div>
           )}
-        </div>
+        </dl>
       </section>
 
       {store.balancesVisible && <ItemStockByLocation item={item} />}
@@ -90,12 +104,17 @@ export function ItemStockByLocation({ item }: { item: Item }) {
         />
       )}
       {balances.status === "loading" && (
-        <p role="status" className="field-hint">
+        <p
+          role="status"
+          className="-mt-1.5 text-xs leading-relaxed text-muted-foreground"
+        >
           {t("loading")}
         </p>
       )}
       {balances.status === "ready" && balances.total === 0 && (
-        <p className="field-hint">{t("empty")}</p>
+        <p className="-mt-1.5 text-xs leading-relaxed text-muted-foreground">
+          {t("empty")}
+        </p>
       )}
       {rows.length > 0 && (
         <RowList>
