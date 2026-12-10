@@ -1,6 +1,7 @@
 import { accessRequests } from "./copy/access-requests";
 import { accessReview } from "./copy/access-review";
 import { advances } from "./copy/advances";
+import { assets } from "./copy/assets";
 import { auth } from "./copy/auth";
 import { chequeBooks } from "./copy/cheque-books";
 import { chequeCalendar } from "./copy/cheque-calendar";
@@ -71,6 +72,7 @@ export const copyAreas = {
   workLogs,
   tipsPayout,
   advances,
+  assets,
 } as const;
 
 export const messages = {
@@ -110,6 +112,7 @@ export const messages = {
     ...workLogs.fa,
     ...tipsPayout.fa,
     ...advances.fa,
+    ...assets.fa,
   },
   en: {
     ...common.en,
@@ -147,6 +150,7 @@ export const messages = {
     ...workLogs.en,
     ...tipsPayout.en,
     ...advances.en,
+    ...assets.en,
   },
 } as const;
 

@@ -674,6 +674,87 @@ describe("finance report paths", () => {
   });
 });
 
+describe("assets paths", () => {
+  it("lists, reads, creates, updates, moves, changes status, and scans assets", async () => {
+    const { client, calls } = recordingClient({});
+    await client.listAssets({ site_id: "s-1", status: "in_service", page: 2 });
+    await client.scanAsset("AST-001");
+    await client.getAsset("a-1");
+    await client.createAsset({
+      class_id: "c-1",
+      code: "AST-001",
+      name: "Fridge",
+      site_id: "s-1",
+      ownership: "owned",
+      acquired_on: "2026-12-01",
+      acquisition: "purchase",
+    });
+    await client.updateAsset("a-1", { name: "Updated Fridge", notes: null });
+    await client.moveAsset("a-1", { to_site_id: "s-2", location_label: null });
+    await client.changeAssetStatus("a-1", {
+      to_status: "disposed",
+      disposal_kind: "sale",
+    });
+    assert.equal(
+      calls[0]?.path,
+      "/assets?site_id=s-1&status=in_service&page=2",
+    );
+    assert.equal(calls[1]?.path, "/assets/scan?code=AST-001");
+    assert.equal(calls[2]?.path, "/assets/a-1");
+    assert.equal(calls[3]?.path, "/assets");
+    assert.equal(calls[3]?.init?.method, "POST");
+    assert.equal(calls[4]?.path, "/assets/a-1");
+    assert.equal(calls[4]?.init?.method, "PATCH");
+    assert.equal(calls[5]?.path, "/assets/a-1/move");
+    assert.equal(calls[5]?.init?.method, "POST");
+    assert.equal(calls[6]?.path, "/assets/a-1/status");
+    assert.equal(calls[6]?.init?.method, "POST");
+  });
+
+  it("handles asset classes, drafts, reminders, links, history, and counts", async () => {
+    const { client, calls } = recordingClient([]);
+    await client.listAssetClasses(true);
+    await client.createAssetClass({ name: "Freezers" });
+    await client.updateAssetClass("cl-1", { useful_life_months: null });
+    await client.listAssetDrafts();
+    await client.completeAssetDraft("dr-1", { class_id: "cl-1" });
+    await client.dismissAssetDraft("dr-1");
+    await client.listAssetReminders(30);
+    await client.listAssetLinks("a-1");
+    await client.listAssetEvents("a-1");
+    await client.listAssetRevisions("a-1");
+    await client.listAssetCounts("s-1");
+    await client.openAssetCount("s-1");
+    await client.getAssetCount("cnt-1");
+    await client.recordAssetCountLine("cnt-1", {
+      asset_id: "a-1",
+      result: "found",
+    });
+    await client.closeAssetCount("cnt-1");
+
+    assert.equal(calls[0]?.path, "/assets/classes?include_inactive=true");
+    assert.equal(calls[1]?.path, "/assets/classes");
+    assert.equal(calls[1]?.init?.method, "POST");
+    assert.equal(calls[2]?.path, "/assets/classes/cl-1");
+    assert.equal(calls[2]?.init?.method, "PATCH");
+    assert.equal(calls[3]?.path, "/assets/drafts");
+    assert.equal(calls[4]?.path, "/assets/drafts/dr-1/complete");
+    assert.equal(calls[5]?.path, "/assets/drafts/dr-1/dismiss");
+    assert.equal(calls[6]?.path, "/assets/reminders?within_days=30");
+    assert.equal(calls[7]?.path, "/assets/a-1/links");
+    assert.equal(calls[8]?.path, "/assets/a-1/events");
+    assert.equal(calls[9]?.path, "/assets/a-1/revisions");
+    assert.equal(calls[10]?.path, "/assets/counts?site_id=s-1");
+    assert.equal(calls[11]?.path, "/assets/counts");
+    assert.equal(calls[11]?.init?.method, "POST");
+    assert.equal(calls[12]?.path, "/assets/counts/cnt-1");
+    assert.equal(calls[13]?.path, "/assets/counts/cnt-1/lines");
+    assert.equal(calls[13]?.init?.method, "POST");
+    assert.equal(calls[14]?.path, "/assets/counts/cnt-1/close");
+    assert.equal(calls[14]?.init?.method, "POST");
+  });
+});
+
 describe("client.ts source guards", () => {
   it("passes a client property to every call of a named import from ./generated", () => {
     const sourceFile = parseClientSource();

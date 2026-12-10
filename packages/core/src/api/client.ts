@@ -43,6 +43,24 @@ import type {
   AccountPatch,
   AddChequeAttachmentData,
   DashboardSummary as ApiDashboardSummary,
+  Asset,
+  AssetClass,
+  AssetClassInput,
+  AssetClassPatch,
+  AssetCount,
+  AssetCountCloseView,
+  AssetCountLineInput,
+  AssetCountView,
+  AssetCreateInput,
+  AssetDraft,
+  AssetEvent,
+  AssetLink,
+  AssetMoveInput,
+  AssetPage,
+  AssetPatch,
+  AssetReminder,
+  AssetRevision,
+  AssetStatusInput,
   Attachment,
   AttachmentMultipartInput,
   AttachmentUpdateInput,
@@ -67,6 +85,7 @@ import type {
   ChequeReverseBounceInput,
   ChequeTransitionInput,
   CloseDayCloseInput,
+  CompleteAssetDraftInput,
   CompleteGoogleLinkData,
   CreateDayCloseInput,
   CreateExpenseData,
@@ -146,6 +165,7 @@ import type {
   ItemLocationSettings,
   LinkPartyMemberInput,
   ListAccountsData,
+  ListAssetsData,
   ListCategoriesData,
   ListChequeBooksData,
   ListChequesData,
@@ -273,13 +293,18 @@ import {
   allocateFinancePayment,
   approvePeoplePayslip,
   cancelChequeBook,
+  changeAssetStatus,
   changePassword,
   cloneIamRole,
+  closeAssetCount,
   closeDayClose,
   closeFiscalPeriod,
+  completeAssetDraft,
   completeGoogleLink,
   correctReceiveAllocations,
   createAccount,
+  createAsset,
+  createAssetClass,
   createCategory,
   createCheque,
   createChequeBook,
@@ -311,6 +336,7 @@ import {
   deleteIamAssignment,
   deleteIamRole,
   disableModule,
+  dismissAssetDraft,
   dismissDiscrepancy,
   downloadChequeAttachment,
   downloadEntryAttachment,
@@ -324,6 +350,9 @@ import {
   finishChequeBook,
   generatePeoplePayslips,
   getAccount,
+  getAsset,
+  getAssetClass,
+  getAssetCount,
   getAuthOptions,
   getBranding,
   getCashReport,
@@ -366,6 +395,14 @@ import {
   linkPartyMember,
   linkReceipts,
   listAccounts,
+  listAssetClasses,
+  listAssetCounts,
+  listAssetDrafts,
+  listAssetEvents,
+  listAssetLinks,
+  listAssetReminders,
+  listAssetRevisions,
+  listAssets,
   listCategories,
   listChequeBooks,
   listChequeEvents,
@@ -418,12 +455,15 @@ import {
   lookupParties,
   markAllMyNotificationsRead,
   markMyNotificationRead,
+  moveAsset,
+  openAssetCount,
   overrideEntryValuation,
   payPeoplePayslip,
   postExpenseDraft,
   putPeopleDocument,
   reactivateMember,
   reassignDiscrepancy,
+  recordAssetCountLine,
   recordExpensePayment,
   recordFinancePayment,
   recordPeopleAdvance,
@@ -446,6 +486,7 @@ import {
   reviewImportLine,
   revokeMemberInvite,
   revokeSessions,
+  scanAsset,
   setCategoryActive,
   setItemActive,
   setItemLocationThresholds,
@@ -461,6 +502,8 @@ import {
   unlinkGoogle,
   unlinkReceipt,
   updateAccount,
+  updateAsset,
+  updateAssetClass,
   updateBranding,
   updateCategory,
   updateChequeFollowUp,
@@ -2658,6 +2701,211 @@ export class OpsApiClient {
         headers: { "Content-Type": "application/json" },
       }) as OperationResult<ImportBatchResult>,
     );
+  }
+
+  /** List asset classes (assets.read). */
+  listAssetClasses(includeInactive = false): Promise<AssetClass[]> {
+    return this.read(
+      listAssetClasses({
+        client: this.sdkClient,
+        query: includeInactive ? { include_inactive: true } : undefined,
+      }),
+    );
+  }
+
+  /** Create an asset class (assets.classes.manage). */
+  createAssetClass(body: AssetClassInput): Promise<AssetClass> {
+    return this.read(createAssetClass({ client: this.sdkClient, body }));
+  }
+
+  /** Read one asset class (assets.read). */
+  getAssetClass(id: string): Promise<AssetClass> {
+    return this.read(getAssetClass({ client: this.sdkClient, path: { id } }));
+  }
+
+  /** Partially update an asset class (assets.classes.manage). Explicit null clears nullable fields. */
+  updateAssetClass(
+    id: string,
+    body: Omit<
+      AssetClassPatch,
+      "useful_life_months" | "residual_percent" | "service_interval_days"
+    > & {
+      useful_life_months?: number | null;
+      residual_percent?: number | null;
+      service_interval_days?: number | null;
+    },
+  ): Promise<AssetClass> {
+    return this.read(
+      updateAssetClass({
+        client: this.sdkClient,
+        path: { id },
+        body: body as AssetClassPatch,
+      }),
+    );
+  }
+
+  /** List assets in permitted sites (assets.read). */
+  listAssets(query?: ListAssetsData["query"]): Promise<AssetPage> {
+    return this.read(listAssets({ client: this.sdkClient, query }));
+  }
+
+  /** Register an asset manually (assets.write; cost requires assets.cost.read). */
+  createAsset(body: AssetCreateInput): Promise<Asset> {
+    return this.read(createAsset({ client: this.sdkClient, body }));
+  }
+
+  /** Resolve a scanned tag code to its asset (assets.read). */
+  scanAsset(code: string): Promise<Asset> {
+    return this.read(scanAsset({ client: this.sdkClient, query: { code } }));
+  }
+
+  /** Read one asset with qr_payload (assets.read). */
+  getAsset(id: string): Promise<Asset> {
+    return this.read(getAsset({ client: this.sdkClient, path: { id } }));
+  }
+
+  /** Update asset details (assets.write; cost requires assets.cost.read). */
+  updateAsset(
+    id: string,
+    body: Omit<
+      AssetPatch,
+      | "brand"
+      | "model"
+      | "serial"
+      | "cost_minor_units"
+      | "warranty_until"
+      | "insured_until"
+      | "insurance_ref"
+      | "notes"
+    > & {
+      brand?: string | null;
+      model?: string | null;
+      serial?: string | null;
+      cost_minor_units?: number | null;
+      warranty_until?: string | null;
+      insured_until?: string | null;
+      insurance_ref?: string | null;
+      notes?: string | null;
+    },
+  ): Promise<Asset> {
+    return this.read(
+      updateAsset({
+        client: this.sdkClient,
+        path: { id },
+        body: body as AssetPatch,
+      }),
+    );
+  }
+
+  /** Move an asset, change its location or assign a custodian (assets.move). */
+  moveAsset(
+    id: string,
+    body: Omit<AssetMoveInput, "location_label" | "custodian_party_id"> & {
+      location_label?: string | null;
+      custodian_party_id?: string | null;
+    },
+  ): Promise<Asset> {
+    return this.read(
+      moveAsset({
+        client: this.sdkClient,
+        path: { id },
+        body: body as AssetMoveInput,
+      }),
+    );
+  }
+
+  /** Change asset status or dispose (assets.write; disposed requires assets.dispose). */
+  changeAssetStatus(id: string, body: AssetStatusInput): Promise<Asset> {
+    return this.read(
+      changeAssetStatus({ client: this.sdkClient, path: { id }, body }),
+    );
+  }
+
+  /** List bill lines linked to an asset (assets.read). */
+  listAssetLinks(id: string): Promise<{ items: AssetLink[] }> {
+    return this.read(listAssetLinks({ client: this.sdkClient, path: { id } }));
+  }
+
+  /** List append-only events of an asset (assets.history.read). */
+  listAssetEvents(id: string): Promise<AssetEvent[]> {
+    return this.read(listAssetEvents({ client: this.sdkClient, path: { id } }));
+  }
+
+  /** List revisions of an asset (assets.history.read). */
+  listAssetRevisions(id: string): Promise<AssetRevision[]> {
+    return this.read(
+      listAssetRevisions({ client: this.sdkClient, path: { id } }),
+    );
+  }
+
+  /** List bill-driven asset drafts (assets.read). */
+  listAssetDrafts(): Promise<{ items: AssetDraft[] }> {
+    return this.read(listAssetDrafts({ client: this.sdkClient }));
+  }
+
+  /** Complete an open draft into an asset (assets.write). */
+  completeAssetDraft(
+    id: string,
+    body: CompleteAssetDraftInput,
+  ): Promise<Asset> {
+    return this.read(
+      completeAssetDraft({ client: this.sdkClient, path: { id }, body }),
+    );
+  }
+
+  /** Dismiss an open draft (assets.write). */
+  dismissAssetDraft(id: string): Promise<AssetDraft> {
+    return this.read(
+      dismissAssetDraft({ client: this.sdkClient, path: { id } }),
+    );
+  }
+
+  /** List upcoming warranty and service reminders (assets.read). */
+  listAssetReminders(withinDays?: number): Promise<{ items: AssetReminder[] }> {
+    return this.read(
+      listAssetReminders({
+        client: this.sdkClient,
+        query:
+          withinDays !== undefined ? { within_days: withinDays } : undefined,
+      }),
+    );
+  }
+
+  /** List physical asset counts (assets.read). */
+  listAssetCounts(siteId?: string): Promise<AssetCount[]> {
+    return this.read(
+      listAssetCounts({
+        client: this.sdkClient,
+        query: siteId ? { site_id: siteId } : undefined,
+      }),
+    );
+  }
+
+  /** Open a physical count for a site (assets.counts.manage). */
+  openAssetCount(siteId: string): Promise<AssetCountView> {
+    return this.read(
+      openAssetCount({ client: this.sdkClient, body: { site_id: siteId } }),
+    );
+  }
+
+  /** Read one physical count with its lines (assets.read). */
+  getAssetCount(id: string): Promise<AssetCountView> {
+    return this.read(getAssetCount({ client: this.sdkClient, path: { id } }));
+  }
+
+  /** Record or update a count line on an open count (assets.counts.manage). */
+  recordAssetCountLine(
+    id: string,
+    body: AssetCountLineInput,
+  ): Promise<AssetCountView> {
+    return this.read(
+      recordAssetCountLine({ client: this.sdkClient, path: { id }, body }),
+    );
+  }
+
+  /** Close an open physical count (assets.counts.manage). */
+  closeAssetCount(id: string): Promise<AssetCountCloseView> {
+    return this.read(closeAssetCount({ client: this.sdkClient, path: { id } }));
   }
 
   private async read<T>(operation: OperationResult<T>): Promise<T> {

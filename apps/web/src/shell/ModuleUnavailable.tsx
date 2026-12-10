@@ -12,6 +12,7 @@ export function moduleLabelKey(
   if (module === "finance") return "orgModuleFinance";
   if (module === "sales") return "salesModuleLabel";
   if (module === "people") return "orgModulePeople";
+  if (module === "assets") return "assetsModuleLabel";
   return null;
 }
 

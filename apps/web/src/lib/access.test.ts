@@ -490,3 +490,15 @@ describe("discrepancies route", () => {
     );
   });
 });
+
+describe("assets routes", () => {
+  it("gates /assets, /assets/[id], and /assets/counts on assets.read and the assets module", () => {
+    for (const path of ["/assets", "/assets/a-1", "/assets/counts"]) {
+      assert.equal(canAccess(path, canOf([])), false, path);
+      assert.equal(canAccess(path, canOf(["assets.read"])), true, path);
+      assert.equal(routeModuleFor(path), "assets", path);
+      assert.equal(canUseModule(path, new Set(["finance"])), false, path);
+      assert.equal(canUseModule(path, new Set(["assets"])), true, path);
+    }
+  });
+});

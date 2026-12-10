@@ -251,7 +251,19 @@ export type ApiErrorMessageKey =
   | "purchaseReceiptAlreadyLinkedError"
   | "purchaseReceiptItemMismatchError"
   | "purchaseReceiveNotCorrectableError"
-  | "purchaseReceiveLinkedError";
+  | "purchaseReceiveLinkedError"
+  | "assetErrorNotFound"
+  | "assetErrorClassNotFound"
+  | "assetErrorCodeTaken"
+  | "assetErrorVersionConflict"
+  | "assetErrorInvalidTransition"
+  | "assetErrorDisposalKindRequired"
+  | "assetErrorInvalidUnit"
+  | "assetErrorCountNotFound"
+  | "assetErrorCountNotOpen"
+  | "assetErrorCountAlreadyOpen"
+  | "assetErrorCountLineInvalid"
+  | "assetErrorCustodianNotFound";
 
 /** Machine codes of catalog, inventory and ledger writes, mapped to their copy. */
 const API_ERROR_COPY: ErrorCopy<ApiErrorMessageKey> = {
@@ -302,6 +314,18 @@ const API_ERROR_COPY: ErrorCopy<ApiErrorMessageKey> = {
     ["expense_receive_not_correctable", "purchaseReceiveNotCorrectableError"],
     ["receive_not_correctable", "purchaseReceiveNotCorrectableError"],
     ["expense_receive_linked", "purchaseReceiveLinkedError"],
+    ["asset_not_found", "assetErrorNotFound"],
+    ["asset_class_not_found", "assetErrorClassNotFound"],
+    ["asset_code_taken", "assetErrorCodeTaken"],
+    ["asset_version_conflict", "assetErrorVersionConflict"],
+    ["asset_invalid_transition", "assetErrorInvalidTransition"],
+    ["asset_disposal_kind_required", "assetErrorDisposalKindRequired"],
+    ["asset_invalid_unit", "assetErrorInvalidUnit"],
+    ["asset_count_not_found", "assetErrorCountNotFound"],
+    ["asset_count_not_open", "assetErrorCountNotOpen"],
+    ["asset_count_already_open", "assetErrorCountAlreadyOpen"],
+    ["asset_count_line_invalid", "assetErrorCountLineInvalid"],
+    ["asset_custodian_not_found", "assetErrorCustodianNotFound"],
   ]),
   status: { 409: "actionConflict", 400: "actionInvalid" },
   fallback: "actionFailedFallback",

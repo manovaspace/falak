@@ -1,3 +1,4 @@
+import assets from "./assets/manifest";
 import finance from "./finance/manifest";
 import inventory from "./inventory/manifest";
 import org from "./org/manifest";
@@ -14,5 +15,6 @@ export const MODULE_REGISTRY: readonly ModuleManifest[] = [
   finance,
   sales,
   people,
+  assets,
   org,
 ];
