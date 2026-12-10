@@ -122,7 +122,7 @@ export function AssetField({
           disabled={busy}
           onFilesChange={(files) => void choose(files)}
         >
-          {phase.kind === "uploading" && <Spinner className="size-4" />}
+          {phase.kind === "uploading" && <Spinner size="sm" />}
           {previewUrl ? t("brandReplace") : t("brandUpload")}
         </FilePickerTrigger>
         {(savedUrl || localUrl) && (
@@ -133,7 +133,7 @@ export function AssetField({
             disabled={busy}
             onClick={() => void reset()}
           >
-            {phase.kind === "removing" && <Spinner className="size-4" />}
+            {phase.kind === "removing" && <Spinner size="sm" />}
             {t("brandRemove")}
           </Button>
         )}

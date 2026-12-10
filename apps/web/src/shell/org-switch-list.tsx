@@ -1,6 +1,6 @@
 "use client";
 
-import { CheckIcon, Row, RowList, Spinner } from "@manovaspace/ui";
+import { CheckIcon, iconProps, Row, RowList, Spinner } from "@manovaspace/ui";
 import type { Org } from "../lib/orgs";
 
 type OrgSwitchListProps = {
@@ -39,7 +39,10 @@ export function OrgSwitchList({
               pending ? (
                 <Spinner className="size-5 shrink-0" />
               ) : active ? (
-                <CheckIcon className="size-5 shrink-0" aria-hidden="true" />
+                <CheckIcon
+                  {...iconProps({ size: "md", className: "shrink-0" })}
+                  aria-hidden="true"
+                />
               ) : null
             }
           >

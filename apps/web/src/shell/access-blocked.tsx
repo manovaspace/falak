@@ -1,6 +1,11 @@
 "use client";
 
-import { BuildingOffice2Icon, Button, LockIcon } from "@manovaspace/ui";
+import {
+  BuildingOffice2Icon,
+  Button,
+  iconProps,
+  LockIcon,
+} from "@manovaspace/ui";
 import { GateScreen } from "../components/GateScreen";
 import type { AccessBlock } from "../lib/access-block";
 import { useDocumentPageTitle } from "../lib/branding/use-tenant-document";
@@ -71,9 +76,12 @@ export default function AccessBlocked({
       <GateScreen
         icon={
           buildingBlock ? (
-            <BuildingOffice2Icon className="size-7" aria-hidden="true" />
+            <BuildingOffice2Icon
+              {...iconProps({ size: "xl" })}
+              aria-hidden="true"
+            />
           ) : (
-            <LockIcon className="size-7" aria-hidden="true" />
+            <LockIcon {...iconProps({ size: "xl" })} aria-hidden="true" />
           )
         }
         title={title}
