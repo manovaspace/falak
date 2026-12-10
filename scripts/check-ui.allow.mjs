@@ -366,9 +366,9 @@ export const KIT_LOOK_OVERRIDE = {
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
   "features/finance/expenses/ExpenseDetailAttachment.tsx": {
-    count: 6,
+    count: 2,
     reason:
-      "pre-ADR-078 look classes on kit components (h-7, px-2, text-xs, gap-1, …)",
+      "pre-ADR-078 look classes on kit components (text-primary, hover:text-primary)",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
   "features/finance/expenses/ExpenseDetailView.tsx": {
@@ -390,15 +390,13 @@ export const KIT_LOOK_OVERRIDE = {
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
   "features/finance/PartyFactsSkeleton.tsx": {
-    count: 4,
-    reason:
-      "pre-ADR-078 look classes on kit components (falak-skeleton, h-3, rounded, h-4)",
+    count: 2,
+    reason: "Skeleton heights in PartyFactsSkeleton (h-3, h-4)",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
   "features/finance/PartyRows.tsx": {
-    count: 4,
-    reason:
-      "pre-ADR-078 look classes on kit components (falak-skeleton, h-3.5, rounded, …)",
+    count: 2,
+    reason: "Skeleton heights in PartyRowsSkeleton (h-3.5, h-3)",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
   "features/finance/PartySummaryCards.tsx": {
