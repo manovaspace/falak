@@ -93,9 +93,9 @@ Smaller (8,564 lines) and cleaner, but it repeats the web app's patterns: its ow
 
 | Metric | Now | Target |
 |---|---|---|
-| `kit-look-override` allowances | 909 → 311 | 0 (only kit-gap entries with an open design-system issue) |
-| `raw-element` allowances | 19 | ≤ 5, each with a kit issue |
-| `globals.css` lines / global classes | 2,380 / 172 → 1,259 / 78 | < 150 / 0 |
+| `kit-look-override` allowances | 909 → 307 | 0 (only kit-gap entries with an open design-system issue) |
+| `raw-element` allowances | 19 → 18 | ≤ 5, each with a kit issue |
+| `globals.css` lines / global classes | 2,380 / 172 → 439 / 11 | < 150 / 0 |
 | Files over 400 lines (non-test, non-generated) | 20+ → 0 | 0 (i18n catalogs exempt) |
 | Components calling `useQuery` directly | 10 → 0 | 0 |
 | `useForm` forms | 0 → 17 | every form with more than two fields |
@@ -115,7 +115,7 @@ Progress (updated per merge):
 | 0.1 visual audit with the owner | OPEN, needs owner | — |
 | 0.3 size budget | DONE; `check:size` with 400-line budget, 31 files grandfathered at their current length (shrink-only), tests and `i18n.tsx` exempt | #892 |
 | 0.5 rewrite `FRONTEND_ARCHITECTURE.md` | DONE; current layout, target layout, enforced rules, styling path and open exceptions; `AGENTS.md` names `AppListPage.tsx` | #893 |
-| 1.3 retire `:root:root` and `.dark.dark`; 3:1 `--input` | BLOCKED. The kit writes its token values into an unlayered runtime `<style>` (`OrbitTokensHead`), so no product `:root` rule can beat it. `--input` must come from the token source (`@manovaspace/tokens`, wave 5). Tenant branding uses the same selectors: `lib/branding/palette.ts`, the bootstrap regex in `app/layout.tsx`, and cached CSS in localStorage. Retiring them needs a kit change and a branding format decision | — |
+| 1.3 retire `:root:root` and `.dark.dark` in `globals.css`; `@layer tokens` | DONE: `@manovaspace/tokens` bumped to `^2.2.0` (`@layer tokens`, `--brand-dark`, `--brand-soft`, `--line-strong`, `--faint`, `--danger-ink`, 3:1 `--input`); `:root:root` / `.dark.dark` removed from `globals.css` (`lib/branding/palette.ts` still uses them until `OrbitTokensHead` is layered) | #1247 |
 | 1.4 product aliases (`--ink`, `--paper`, `--surface`, `--surface-soft`, `--line`, `--brand`) | DONE: uses name the kit token directly; values unchanged. Correction: the earlier note that renaming `--paper` changes a gallery shot was wrong. The brand-settings 390 px fa shot takes one of two values between builds of unchanged `main`, so it is not caused by the rename. `--brand-dark`, `--brand-soft`, `--line-strong`, `--faint`, `--danger-ink` and the hex values still wait for the token source (wave 5) | #898 |
 | 2.1 classify the look overrides | DONE: 909 overrides in 12 categories; `scripts/classify-look-overrides.mjs` and `docs/ui/kit-look-overrides.md` (one fix per category) | #896 |
 | 2.3 first file: skeleton class | DONE: `falak-skeleton` removed from 43 kit `Skeleton` usages (the sweep already applies by `data-slot`); 909 → 866 overrides; gallery identical | #897 |
@@ -149,7 +149,7 @@ Progress (updated per merge):
 | 6.1 render tests | DONE: `@testing-library/react` with happy-dom through the `bunfig.toml` preload; `test/render.tsx` exports `renderWithProviders` | #949 |
 | 6.2a shell render tests | DONE: five source-reading tests in `shell/` replaced with render tests (`renderWithProviders`, `renderWithRouter`); `#956` | #961 |
 | 2.3b privacy page | DONE: removes the 55 overrides on `/privacy` (866 → 811) | #958 |
-| Remaining | See "Handoff: remaining slices" below | — |
+| 1.5c remaining global CSS families | DONE: chart, wizard, catalog detail/form, inventory/profile, and shared (`app-content`, `sheet-*`, `chip-*`, `badge*`, `field-hint`, dead `.brand`/`.dialog`/`.row-action`) classes retired (`globals.css` 1,265 → 439 lines, 78 → 11 classes, `UNUSED_ALLOW` empty) | #1250–#1253 |
 
 Every slice is one issue, one branch, one PR (ADR-049, ADR-065), under about 400 changed lines where possible. Refactor slices must produce **zero** `ui:gallery` differences at 390, 768 and 1440; visual-fix slices attach before/after gallery shots.
 

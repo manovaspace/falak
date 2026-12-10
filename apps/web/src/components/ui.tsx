@@ -119,6 +119,14 @@ export function PageTitle({
   );
 }
 
+const TONE_BADGE_CLASSES = {
+  neutral: "text-muted-foreground bg-muted",
+  default: "text-muted-foreground bg-muted",
+  success: "text-success-ink bg-status-success/12",
+  warning: "text-warning-ink bg-gold-soft",
+  danger: "text-danger bg-tone-coral-soft",
+} as const;
+
 // The kit Badge only has solid variants; status pills use soft success/warning tones.
 export function ToneBadge({
   children,
@@ -127,5 +135,11 @@ export function ToneBadge({
   children: ReactNode;
   tone?: "neutral" | "success" | "warning" | "danger" | "default";
 }) {
-  return <span className={`badge badge--${tone}`}>{children}</span>;
+  return (
+    <span
+      className={`inline-flex w-fit items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold [&_svg]:size-3.5 [&_svg]:shrink-0 ${TONE_BADGE_CLASSES[tone]}`}
+    >
+      {children}
+    </span>
+  );
 }

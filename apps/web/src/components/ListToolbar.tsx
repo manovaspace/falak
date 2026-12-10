@@ -283,7 +283,7 @@ export default function ListToolbar<T extends string>({
         <Collapse open={entries.length > 0} data-slot="chip-row">
           <div className="-mt-1.5 flex flex-nowrap items-center gap-1.5 overflow-x-auto overscroll-x-contain py-2.5 scrollbar-none">
             {onClearChips && chips.length > 1 && (
-              <span className="chip-enter inline-flex shrink-0">
+              <span className="animate-chip-enter inline-flex shrink-0">
                 <Button
                   type="button"
                   variant="link"
@@ -300,7 +300,7 @@ export default function ListToolbar<T extends string>({
             {entries.map(({ chip, leaving }) => (
               <span
                 key={chip.id}
-                className={`inline-flex shrink-0 text-foreground ${leaving ? "chip-leave" : "chip-enter"}`}
+                className={`inline-flex shrink-0 text-foreground ${leaving ? "animate-chip-leave pointer-events-none" : "animate-chip-enter"}`}
               >
                 <Button
                   type="button"
@@ -331,7 +331,7 @@ export default function ListToolbar<T extends string>({
           <div
             role="radiogroup"
             aria-label={t("sortBy")}
-            className="sheet-list"
+            className="mt-5 grid gap-2.5"
           >
             {sort.options.map((option, index) => {
               const selected = option.value === sort.value;
@@ -355,7 +355,7 @@ export default function ListToolbar<T extends string>({
                   tabIndex={
                     selected || (selectedSortIndex < 0 && index === 0) ? 0 : -1
                   }
-                  className="sheet-option cursor-pointer justify-between focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                  className="flex w-full cursor-pointer items-center justify-between gap-3.5 border-0 border-b border-row-divider bg-transparent px-4 py-3 text-start transition-colors duration-150 last:border-b-0 hover:bg-foreground/4 active:bg-foreground/8 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
                   onClick={() => {
                     sort.onChange(option.value);
                     setSheet(null);

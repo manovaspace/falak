@@ -166,18 +166,20 @@ describe("Warning tone meets WCAG AA", () => {
     }
   }
 
-  it("keeps .badge--warning text readable on its gold tint", () => {
+  it("keeps warning ToneBadge text readable on its gold tint", () => {
     const globalsPath = path.resolve(__dirname, "globals.css");
+    const uiPath = path.resolve(__dirname, "../components/ui.tsx");
     const globals = fs.readFileSync(globalsPath, "utf-8");
-    const badge = /\.badge--warning\s*\{([^}]*)\}/s.exec(globals)?.[1] ?? "";
+    const ui = fs.readFileSync(uiPath, "utf-8");
     const root = /:root\s*\{([^}]*)\}/.exec(globals)?.[1] ?? "";
-    const usesInkToken = /color:\s*var\(--warning-ink\)/.test(badge);
+    const usesInkToken =
+      ui.includes("text-warning-ink") && ui.includes("bg-gold-soft");
     const foreground = /--warning-ink:\s*(#[0-9a-f]{3,6})/i.exec(root)?.[1];
     const background = /--gold-soft:\s*(#[0-9a-f]{3,6})/i.exec(globals)?.[1];
 
     assert.ok(
       usesInkToken,
-      ".badge--warning must colour its text with var(--warning-ink)",
+      "warning ToneBadge must colour its text with text-warning-ink on bg-gold-soft",
     );
     assert.ok(
       foreground,
@@ -187,7 +189,7 @@ describe("Warning tone meets WCAG AA", () => {
     const ratio = contrastRatio(foreground, background);
     assert.ok(
       ratio >= 4.5,
-      `.badge--warning on --gold-soft is ${ratio.toFixed(2)}:1, below 4.5:1`,
+      `warning ToneBadge on --gold-soft is ${ratio.toFixed(2)}:1, below 4.5:1`,
     );
   });
 });

@@ -291,7 +291,7 @@ export default function AppShell({
 
         <main
           className={cn(
-            "app-content flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 lg:pb-8",
+            "flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 lg:pb-8",
             hasMobileModuleBar
               ? "pb-[calc(4.5rem+env(safe-area-inset-bottom,0px))]"
               : "pb-[calc(2.5rem+env(safe-area-inset-bottom,0px))]",
