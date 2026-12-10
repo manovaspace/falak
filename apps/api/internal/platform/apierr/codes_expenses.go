@@ -51,6 +51,12 @@ const (
 	EntryAllocationInvalid                Code = "entry_allocation_invalid"
 	EntryTypeImmutable                    Code = "entry_type_immutable"
 	EntryOwnerPartyRequired               Code = "entry_owner_party_required"
+	DuplicateReferenceNo                  Code = "duplicate_reference_no"
+	ExpenseInvalidReferenceNo             Code = "expense_invalid_reference_no"
+	ExpenseInstallmentsInvalid            Code = "expense_installments_invalid"
+	CreditAllocationExists                Code = "credit_allocation_exists"
+	CreditAllocationExceedsRemaining      Code = "credit_allocation_exceeds_remaining"
+	CreditAllocationInvalid               Code = "credit_allocation_invalid"
 	PaymentNotFound                       Code = "payment_not_found"
 	PaymentAlreadyVoided                  Code = "payment_already_voided"
 	PaymentIdempotencyKeyConflict         Code = "payment_idempotency_key_conflict"
@@ -166,6 +172,12 @@ var expensesCodes = []Code{
 	EntryAllocationInvalid,
 	EntryTypeImmutable,
 	EntryOwnerPartyRequired,
+	DuplicateReferenceNo,
+	ExpenseInvalidReferenceNo,
+	ExpenseInstallmentsInvalid,
+	CreditAllocationExists,
+	CreditAllocationExceedsRemaining,
+	CreditAllocationInvalid,
 	PaymentNotFound,
 	PaymentAlreadyVoided,
 	PaymentIdempotencyKeyConflict,

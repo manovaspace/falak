@@ -11,7 +11,7 @@ status: "approved 2026-12-08"
 
 # Pay by cheque and cheque transitions (پرداخت با چک و تغییر وضعیت)
 
-> M4 flow spec and layout draft (#608, slices 3 and 4 of #456). Nothing here is owner-approved. Copy keys use the `cheques.*` and `chequePay.*` prefixes. Layout: [docs/ui/m4-layouts/cheque-payments-and-transitions.md](../../ui/m4-layouts/cheque-payments-and-transitions.md). Source: [money model section 18.3 to 18.7](../../design/2026-11-26-money-domain-model.md#183-how-a-cheque-relates-to-payments-and-obligations), [ADR-086](../../decisions/086-cheques.md), `apps/api/internal/modules/expenses/cheque_machine.go`, `apps/api/openapi/openapi.yaml`.
+> M4 flow spec and layout (#608, slices 3 and 4 of #456). Owner-approved 2026-12-08. Copy keys use the `cheques.*` and `chequePay.*` prefixes. Layout: [docs/ui/m4-layouts/cheque-payments-and-transitions.md](../../ui/m4-layouts/cheque-payments-and-transitions.md). Source: [money model section 18.3 to 18.7](../../design/2026-11-26-money-domain-model.md#183-how-a-cheque-relates-to-payments-and-obligations), [ADR-086](../../decisions/086-cheques.md), `apps/api/internal/modules/expenses/cheque_machine.go`, `apps/api/openapi/openapi.yaml`.
 
 ## Job
 Pay or receive money by cheque from the payment sheet I already use, and move a cheque through its real-world steps (Sayad, delivery, deposit, clearing, bounce, return) with only the fields each step needs.

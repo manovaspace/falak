@@ -1,13 +1,6 @@
 "use client";
 
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-  ProgressiveDialog,
-} from "@manovaspace/ui";
+import { ProgressiveDialog } from "@manovaspace/ui";
 import { useCallback, useRef, useState } from "react";
 import { useDialog } from "../../../components/Dialog";
 import { SuccessContent } from "../../../components/wizards/StepContent";
@@ -34,12 +27,18 @@ import {
   expenseWizardFieldErrors,
 } from "../model/expense-wizard-form";
 import {
+  validateWizardInstallments,
+  type WizardInstallmentDraft,
+  wizardInstallmentsToInput,
+} from "../model/installments";
+import {
   validateWizardItemLines,
   type WizardItemLineDraft,
 } from "../model/purchase-linking";
 import { ExpenseWizardFieldsStep } from "./ExpenseWizardFieldsStep";
 import { ExpenseWizardImageStep } from "./ExpenseWizardImageStep";
 import { ExpenseWizardPickersSheets } from "./ExpenseWizardPickersSheets";
+import { ExpenseWizardPreviewDialog } from "./ExpenseWizardPreviewDialog";
 import { useExpenseWizardDraft } from "./use-expense-wizard-draft";
 import { useExpenseWizardFields } from "./use-expense-wizard-fields";
 import { useExpenseWizardPickers } from "./use-expense-wizard-pickers";
@@ -79,6 +78,10 @@ export function ExpenseWizard({
 
   const [entryType, setEntryType] = useState<CreateEntryKind>(defaultEntryType);
   const [itemLines, setItemLines] = useState<WizardItemLineDraft[]>([]);
+  const [installmentsEnabled, setInstallmentsEnabled] = useState(false);
+  const [installments, setInstallments] = useState<WizardInstallmentDraft[]>(
+    [],
+  );
   const dirtyRef = useRef(false);
   function markDirty() {
     dirtyRef.current = true;
@@ -151,8 +154,17 @@ export function ExpenseWizard({
     itemLinesMode: selectedCategory?.field_toggles?.item_lines ?? "optional",
     enforceRequired: Boolean(orgId),
   });
+  const showInstallments =
+    entryType !== "transfer" && parsedAmount > 0 && parsedPaid < parsedAmount;
+  const installmentValidation = validateWizardInstallments(installments, {
+    enabled: installmentsEnabled,
+    showInstallments,
+    parsedAmount,
+  });
   const canSubmitStep2 =
-    Object.keys(fieldErrors).length === 0 && !lineValidation.hasErrors;
+    Object.keys(fieldErrors).length === 0 &&
+    !lineValidation.hasErrors &&
+    !installmentValidation.hasErrors;
 
   const { handleSubmit, submitState, complete } = useExpenseWizardSubmit({
     orgId,
@@ -162,6 +174,12 @@ export function ExpenseWizard({
     vis,
     showDueDate,
     itemLines,
+    installments:
+      showInstallments &&
+      installmentsEnabled &&
+      !installmentValidation.hasErrors
+        ? wizardInstallmentsToInput(installments)
+        : undefined,
     inventoryEnabled,
     onSubmit,
     fields,
@@ -325,6 +343,24 @@ export function ExpenseWizard({
                   }
                 : null
             }
+            installments={
+              showInstallments && orgId
+                ? {
+                    enabled: installmentsEnabled,
+                    onToggle: (next) => {
+                      markDirty();
+                      setInstallmentsEnabled(next);
+                    },
+                    rows: installments,
+                    onChange: (next) => {
+                      markDirty();
+                      setInstallments(next);
+                    },
+                    validation: installmentValidation,
+                    defaultDueOn: fields.values.dueOn,
+                  }
+                : null
+            }
             onSubmit={handleSubmit}
           />
         )}
@@ -339,29 +375,11 @@ export function ExpenseWizard({
         pickers={pickers}
       />
 
-      {/* Full Image Preview Modal Lightbox */}
-      <Dialog
+      <ExpenseWizardPreviewDialog
         open={receipt.showFullPreview}
         onOpenChange={receipt.setShowFullPreview}
-      >
-        <DialogContent className="max-w-3xl w-full">
-          <DialogHeader>
-            <DialogTitle>{t("expenseImage")}</DialogTitle>
-            <DialogDescription className="sr-only">
-              {t("expenseImage")}
-            </DialogDescription>
-          </DialogHeader>
-          {previewUrl && (
-            <div className="overflow-auto p-2 flex items-center justify-center max-h-[75vh]">
-              <img
-                src={previewUrl}
-                alt="Full expense"
-                className="max-h-[70vh] w-auto object-contain rounded-lg"
-              />
-            </div>
-          )}
-        </DialogContent>
-      </Dialog>
+        previewUrl={previewUrl}
+      />
     </>
   );
 }

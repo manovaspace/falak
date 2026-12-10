@@ -169,6 +169,10 @@ func (h Handler) RegisterRoutes(api fiber.Router) {
 	api.Get("/entries/:id/revisions", historyRead, h.listEntryRevisions)
 	api.Get("/entries/:id/revisions/:revision", historyRead, h.getEntryRevision)
 	api.Post("/entries/:id/revisions/:revision/restore", historyRestore, h.restoreEntryRevision)
+	creditAllocWrite := h.Auth.MiddlewareAnyScopedAcrossSites(nil, identity.PermFinancePaymentsRecord, identity.PermFinanceEntriesWrite)
+	api.Get("/entries/:id/credit-allocations", read, h.listEntryCreditAllocations)
+	api.Post("/entries/:id/credit-allocations", creditAllocWrite, h.createEntryCreditAllocation)
+	api.Put("/entries/:id/installments", write, h.putEntryInstallments)
 	api.Get("/entries/:id", read, h.getEntry)
 	api.Put("/entries/:id", write, h.updateEntry)
 	api.Patch("/entries/:id", write, h.updateEntry)
@@ -194,6 +198,7 @@ func (h Handler) RegisterRoutes(api fiber.Router) {
 	api.Get("/expenses/field-config", read, h.getFieldConfig)
 	api.Put("/expenses/field-config", h.Auth.Middleware(identity.PermFinanceEntriesWrite), h.saveFieldConfig)
 	api.Get("/expenses/export.csv", exportCSV, h.exportCSV)
+	api.Get("/expenses/party-balances", listRead, h.listPartyBalances)
 	api.Post("/expenses/drafts", write, h.createDraft)
 	api.Get("/expenses/drafts", read, h.listDrafts)
 	api.Post("/expenses/drafts/:id/attachments", write, h.addDraftAttachment)
@@ -942,6 +947,8 @@ func paymentError(err error, fallback string) error {
 		return apierr.New(fiber.StatusNotFound, apierr.ExpenseNotFound, err.Error())
 	case errors.Is(err, ErrExpenseVersionConflict):
 		return apierr.New(fiber.StatusConflict, apierr.ExpenseVersionConflict, err.Error())
+	case errors.Is(err, ErrDuplicateReferenceNo):
+		return apierr.New(fiber.StatusConflict, apierr.DuplicateReferenceNo, err.Error())
 	case errors.Is(err, ErrPayrollEntryManaged):
 		return apierr.New(fiber.StatusConflict, apierr.PayrollEntryManaged, err.Error())
 	case errors.Is(err, ErrExpenseVoided):

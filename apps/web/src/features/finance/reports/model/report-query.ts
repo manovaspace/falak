@@ -1,7 +1,11 @@
-import type { CashAccountRow, TotalsReport } from "@falak/core/api/generated";
+import type {
+  CashAccountRow,
+  PartyBalance,
+  TotalsReport,
+} from "@falak/core/api/generated";
 import { currentJalaliMonthRange } from "../../../../lib/people/jalali-period";
 
-export type ReportTab = "pnl" | "cash" | "totals";
+export type ReportTab = "pnl" | "cash" | "totals" | "party-balances";
 export type ReportUnit = "TOMAN" | "USD" | "GOLD_18K_GRAM";
 export type TotalsGroupBy = TotalsReport["group_by"];
 
@@ -24,7 +28,9 @@ export type ReportsUrlState = {
 };
 
 export function parseReportTab(raw: string | null): ReportTab {
-  if (raw === "cash" || raw === "totals") return raw;
+  if (raw === "cash" || raw === "totals" || raw === "party-balances") {
+    return raw;
+  }
   return "pnl";
 }
 
@@ -65,6 +71,9 @@ export function reportsStateFromSearch(
 export function buildReportsSearch(state: ReportsUrlState): URLSearchParams {
   const params = new URLSearchParams();
   if (state.tab !== "pnl") params.set("tab", state.tab);
+  if (state.tab === "party-balances") {
+    return params;
+  }
   if (state.tab !== "cash" && state.unit !== "TOMAN") {
     params.set("unit", state.unit);
   }
@@ -79,6 +88,17 @@ export function buildReportsSearch(state: ReportsUrlState): URLSearchParams {
     params.set("group_by", state.groupBy);
   }
   return params;
+}
+
+export function filterPartyBalances(
+  items: readonly PartyBalance[],
+  search: string,
+): PartyBalance[] {
+  const q = search.trim().toLocaleLowerCase();
+  if (!q) return [...items];
+  return items.filter((item) =>
+    (item.counterparty_name ?? "").toLocaleLowerCase().includes(q),
+  );
 }
 
 /**

@@ -95,6 +95,13 @@ export function entryUpdateBody(
   const notes = form.notes.trim();
   if (notes !== (original.notes ?? "").trim()) body.notes = notes || null;
 
+  if (entryType !== "transfer") {
+    const referenceNo = (form.referenceNo ?? "").trim();
+    if (referenceNo !== (original.referenceNo ?? "").trim()) {
+      body.reference_no = referenceNo || null;
+    }
+  }
+
   const origAccountId = original.moneyAccountId ?? original.accountId ?? "";
   if (form.accountId !== origAccountId) {
     body.money_account_id = form.accountId || null;

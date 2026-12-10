@@ -3,6 +3,7 @@ import type {
   ClosedPaymentMethod,
   EntryCreate,
   EntryCreateMultipartInput,
+  EntryInstallmentInput,
 } from "@falak/core/api/generated";
 import type { PaymentMethod } from "../../../lib/store";
 
@@ -57,8 +58,10 @@ export type EntryCreateFormInput = {
   counterpartyPartyId?: string;
   personPartyId?: string;
   siteId?: string;
+  referenceNo?: string;
   notes?: string;
   lines?: EntryCreateLineInput[];
+  installments?: EntryInstallmentInput[];
   payment?: {
     moneyAccountId: string;
     method: ClosedPaymentMethod;
@@ -76,6 +79,7 @@ export function buildCreateEntryBody(
   input: EntryCreateFormInput,
 ): EntryCreate | EntryCreateWithLines | EntryCreateMultipartInput {
   const trimmedTitle = input.title?.trim();
+  const trimmedRef = input.referenceNo?.trim();
   const trimmedNotes = input.notes?.trim();
   const payment = input.payment
     ? {
@@ -100,14 +104,20 @@ export function buildCreateEntryBody(
       : {}),
     ...(input.personPartyId ? { person_party_id: input.personPartyId } : {}),
     ...(input.siteId ? { site_id: input.siteId } : {}),
+    ...(trimmedRef ? { reference_no: trimmedRef } : {}),
     ...(trimmedNotes ? { notes: trimmedNotes } : {}),
   };
   const lines = input.lines && input.lines.length > 0 ? input.lines : undefined;
+  const installments =
+    input.installments && input.installments.length > 0
+      ? input.installments
+      : undefined;
   if (input.attachment?.file) {
     const caption = input.attachment.caption?.trim();
     return {
       ...base,
       ...(lines ? { lines: JSON.stringify(lines) } : {}),
+      ...(installments ? { installments: JSON.stringify(installments) } : {}),
       ...(payment ? { payment: JSON.stringify(payment) } : {}),
       file: input.attachment.file,
       kind: input.attachment.kind,
@@ -118,6 +128,7 @@ export function buildCreateEntryBody(
   return {
     ...base,
     ...(lines ? { lines } : {}),
+    ...(installments ? { installments } : {}),
     ...(payment ? { payment } : {}),
   };
 }

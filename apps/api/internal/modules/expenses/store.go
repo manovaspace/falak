@@ -116,6 +116,7 @@ type DraftInsert struct {
 	Quantity         *string
 	QuantityUnit     *string
 	Notes            *string
+	ReferenceNo      *string
 	PurchaseAt       *time.Time
 	DueOn            *time.Time
 	AccountID        *string
@@ -153,6 +154,8 @@ type DraftUpdate struct {
 	QuantityUnit     *string
 	SetNotes         bool
 	Notes            *string
+	SetReferenceNo   bool
+	ReferenceNo      *string
 	SetPurchaseAt    bool
 	PurchaseAt       *time.Time
 	SetDueOn         bool
@@ -196,6 +199,7 @@ type DraftPost struct {
 	Quantity         *string
 	QuantityUnit     *string
 	Notes            *string
+	ReferenceNo      *string
 	PurchaseAt       time.Time
 	DueOn            *time.Time
 	AccountID        *uuid.UUID
@@ -225,6 +229,7 @@ type ExpenseInsert struct {
 	Quantity         *string
 	QuantityUnit     *string
 	Notes            *string
+	ReferenceNo      *string
 	PurchaseAt       time.Time
 	UploaderSubject  string
 	OriginalFilename *string
@@ -273,6 +278,7 @@ type ExpenseUpdate struct {
 	Quantity         *string
 	QuantityUnit     *string
 	Notes            *string
+	ReferenceNo      *string
 	PurchaseAt       time.Time
 	SetDueOn         bool
 	DueOn            *time.Time
@@ -375,6 +381,10 @@ type Store interface {
 	InsertTransfer(ctx context.Context, insert TransferInsert) error
 	UpdateEntry(ctx context.Context, update EntryUpdate) error
 	VoidEntry(ctx context.Context, input VoidExpenseInput) error
+	ListEntryCreditAllocations(ctx context.Context, entryID uuid.UUID) ([]CreditAllocation, error)
+	CreateCreditAllocation(ctx context.Context, creditEntryID, targetEntryID uuid.UUID, amountMinorUnits int64, actor string) (CreditAllocation, error)
+	ReplaceEntryInstallments(ctx context.Context, entryID uuid.UUID, inputs []EntryInstallmentInput) ([]EntryInstallment, error)
+	ListPartyBalances(ctx context.Context, filter PartyBalanceFilter) ([]PartyBalance, string, error)
 	// CorrectReceiveAllocations replaces the refused receive allocations of one line.
 	CorrectReceiveAllocations(ctx context.Context, expenseID, lineID, itemID uuid.UUID, allocs []ReceiveAllocation, actor string) error
 	// Receive first (#621): the unbilled receipts list, the receipts named for a

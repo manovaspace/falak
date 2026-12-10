@@ -1,3 +1,4 @@
+import type { EntryInstallmentInput } from "@falak/core/api/generated";
 import { useState } from "react";
 import { useSubmitState } from "../../../components/wizards/WizardComponents";
 import type {
@@ -37,6 +38,7 @@ export function useExpenseWizardSubmit({
   vis,
   showDueDate,
   itemLines,
+  installments,
   inventoryEnabled,
   onSubmit,
   fields,
@@ -54,6 +56,7 @@ export function useExpenseWizardSubmit({
   vis: ReturnType<typeof entryFieldVisibility>;
   showDueDate: boolean;
   itemLines: readonly WizardItemLineDraft[];
+  installments?: EntryInstallmentInput[];
   inventoryEnabled: boolean;
   onSubmit: (draft: ExpenseDraft) => Promise<void>;
   fields: ExpenseWizardFields;
@@ -95,15 +98,19 @@ export function useExpenseWizardSubmit({
       periodTo,
       siteId,
       dueOn,
+      referenceNo,
       amount,
       paidAmount,
       paidAll,
+      paymentMethod,
+      paidAt,
     } = values;
     const parsedAmount = digitsToNumber(amount);
     const parsedPaid = digitsToNumber(paidAll ? amount : paidAmount);
 
     const purchaseIso =
       normalizePurchaseInstant(purchaseAt) || new Date().toISOString();
+    const paidIso = normalizePurchaseInstant(paidAt) || purchaseIso;
     fields.form.clearErrors("root");
     const done = await submitState.run(async () => {
       try {
@@ -134,7 +141,11 @@ export function useExpenseWizardSubmit({
           !periodFrom &&
           !periodTo &&
           extraAttachments.length === 0 &&
-          serializedLines.length === 0;
+          serializedLines.length === 0 &&
+          (!installments || installments.length === 0) &&
+          (parsedPaid <= 0 ||
+            (paymentMethod !== "bank_transfer" &&
+              paymentMethod !== "card_on_pos"));
 
         if (useLegacyDraftPost && draftIdRef.current) {
           const fileToUpload = pendingFileRef.current;
@@ -210,15 +221,21 @@ export function useExpenseWizardSubmit({
                 ? { personPartyId }
                 : {}),
               ...(vis.site !== "hidden" && siteId ? { siteId } : {}),
+              ...(referenceNo.trim()
+                ? { referenceNo: referenceNo.trim() }
+                : {}),
               notes,
               ...(serializedLines.length > 0 ? { lines: serializedLines } : {}),
+              ...(installments && installments.length > 0
+                ? { installments }
+                : {}),
               ...(parsedPaid > 0 && accountId
                 ? {
                     payment: {
                       moneyAccountId: accountId,
-                      method: "cash",
+                      method: paymentMethod,
                       amount: String(parsedPaid),
-                      paidAt: purchaseIso,
+                      paidAt: paidIso,
                     },
                   }
                 : {}),

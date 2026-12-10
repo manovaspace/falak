@@ -27,7 +27,7 @@ import {
 import { useCan } from "../../shared/capabilities";
 import { apiErrorMessageKey } from "../../shared/errors";
 import { useMoneyAccounts } from "./api/money-accounts";
-import { usePartyOptions } from "./api/parties";
+import { usePartyLookup } from "./api/parties";
 import {
   usePartyPaymentDetails,
   useRecordFinancePayment,
@@ -50,14 +50,13 @@ export function useRecordFinancePaymentSheet({
   const { locale, t, localizeDigits } = useI18n();
   const kitLocale = locale === "fa" ? "fa-IR" : "en-US";
   const can = useCan();
-  const canReadParties = can("parties.read");
+  const canReadParties = can("parties.names.read") || can("parties.read");
 
   const accountsQuery = useMoneyAccounts({
     includeInactive: false,
     enabled: open,
   });
-  const partiesQuery = usePartyOptions({
-    includeInactive: false,
+  const partiesQuery = usePartyLookup({
     enabled: open && canReadParties,
   });
   const providersQuery = useProviders({ enabled: open });

@@ -39,71 +39,73 @@ type EntryAllocation struct {
 // Entry is the unified money entry read model spanning in, out, transfer,
 // opening, adjustment, and reversal records.
 type Entry struct {
-	ID                   string            `json:"id"`
-	Type                 string            `json:"type"`
-	AdjustmentDirection  *string           `json:"adjustment_direction,omitempty"`
-	Title                *string           `json:"title"`
-	CategoryID           *string           `json:"category_id"`
-	CategoryNameFA       *string           `json:"category_name_fa,omitempty"`
-	CategoryNameEN       *string           `json:"category_name_en,omitempty"`
-	Nature               *CategoryNature   `json:"nature,omitempty"`
-	CurrencyCode         string            `json:"currency_code"`
-	CurrencyLabel        string            `json:"currency_label"`
-	DenominationCode     string            `json:"denomination_code"`
-	EnteredAmount        string            `json:"entered_amount"`
-	AmountMinorUnits     string            `json:"amount_minor_units"`
-	AmountRemainingUnits string            `json:"amount_remaining_units"`
-	AmountPaidUnits      string            `json:"amount_paid_units"`
-	Quantity             *string           `json:"quantity"`
-	QuantityUnit         *string           `json:"quantity_unit"`
-	Notes                *string           `json:"notes"`
-	OccurredAt           time.Time         `json:"occurred_at"`
-	PurchaseAt           time.Time         `json:"purchase_at"`
-	PeriodFrom           *string           `json:"period_from"`
-	PeriodTo             *string           `json:"period_to"`
-	DueOn                *string           `json:"due_on"`
-	Status               string            `json:"status"`
-	PaymentStatus        string            `json:"payment_status"`
-	RecordStatus         string            `json:"record_status"`
-	Version              int               `json:"version"`
-	AccountID            *string           `json:"account_id"`
-	AccountName          *string           `json:"account_name"`
-	MoneyAccountID       *string           `json:"money_account_id"`
-	MoneyAccountName     *string           `json:"money_account_name"`
-	ToMoneyAccountID     *string           `json:"to_money_account_id"`
-	ToMoneyAccountName   *string           `json:"to_money_account_name"`
-	ProviderID           *string           `json:"provider_id"`
-	ProviderName         *string           `json:"provider_name"`
-	CounterpartyPartyID  *string           `json:"counterparty_party_id"`
-	CounterpartyName     *string           `json:"counterparty_name"`
-	PersonPartyID        *string           `json:"person_party_id"`
-	PersonName           *string           `json:"person_name"`
-	SiteID               *string           `json:"site_id"`
-	SourceModule         *string           `json:"source_module,omitempty"`
-	SourceType           *string           `json:"source_type,omitempty"`
-	SourceID             *string           `json:"source_id,omitempty"`
-	SourceVersion        *string           `json:"source_version,omitempty"`
-	Extras               map[string]any    `json:"extras,omitempty"`
-	Lines                []ExpenseLine     `json:"lines,omitempty"`
-	Allocations          []EntryAllocation `json:"allocations,omitempty"`
-	Payments             []EntryPayment    `json:"payments,omitempty"`
-	RecordedBySubject    string            `json:"recorded_by_subject"`
-	RecordedByName       string            `json:"recorded_by_name"`
-	UploaderSubject      string            `json:"uploader_subject"`
-	UploaderName         string            `json:"uploader_name"`
-	OriginalFilename     *string           `json:"original_filename"`
-	MediaType            *string           `json:"media_type"`
-	FileSize             *int64            `json:"file_size"`
-	Attachments          []Attachment      `json:"attachments,omitzero"`
-	AttachmentCount      int               `json:"attachment_count"`
-	HasReceipt           bool              `json:"has_receipt"`
-	Valuations           []Valuation       `json:"valuations"`
-	RecordedAt           time.Time         `json:"recorded_at"`
-	CreatedAt            time.Time         `json:"created_at"`
-	VoidedAt             *time.Time        `json:"voided_at,omitempty"`
-	VoidedBySubject      *string           `json:"voided_by_subject,omitempty"`
-	VoidReason           *string           `json:"void_reason,omitempty"`
-	AllowedActions       []string          `json:"allowed_actions"`
+	ID                   string             `json:"id"`
+	Type                 string             `json:"type"`
+	AdjustmentDirection  *string            `json:"adjustment_direction,omitempty"`
+	Title                *string            `json:"title"`
+	CategoryID           *string            `json:"category_id"`
+	CategoryNameFA       *string            `json:"category_name_fa,omitempty"`
+	CategoryNameEN       *string            `json:"category_name_en,omitempty"`
+	Nature               *CategoryNature    `json:"nature,omitempty"`
+	CurrencyCode         string             `json:"currency_code"`
+	CurrencyLabel        string             `json:"currency_label"`
+	DenominationCode     string             `json:"denomination_code"`
+	EnteredAmount        string             `json:"entered_amount"`
+	AmountMinorUnits     string             `json:"amount_minor_units"`
+	AmountRemainingUnits string             `json:"amount_remaining_units"`
+	AmountPaidUnits      string             `json:"amount_paid_units"`
+	Quantity             *string            `json:"quantity"`
+	QuantityUnit         *string            `json:"quantity_unit"`
+	Notes                *string            `json:"notes"`
+	ReferenceNo          *string            `json:"reference_no"`
+	OccurredAt           time.Time          `json:"occurred_at"`
+	PurchaseAt           time.Time          `json:"purchase_at"`
+	PeriodFrom           *string            `json:"period_from"`
+	PeriodTo             *string            `json:"period_to"`
+	DueOn                *string            `json:"due_on"`
+	Status               string             `json:"status"`
+	PaymentStatus        string             `json:"payment_status"`
+	RecordStatus         string             `json:"record_status"`
+	Version              int                `json:"version"`
+	AccountID            *string            `json:"account_id"`
+	AccountName          *string            `json:"account_name"`
+	MoneyAccountID       *string            `json:"money_account_id"`
+	MoneyAccountName     *string            `json:"money_account_name"`
+	ToMoneyAccountID     *string            `json:"to_money_account_id"`
+	ToMoneyAccountName   *string            `json:"to_money_account_name"`
+	ProviderID           *string            `json:"provider_id"`
+	ProviderName         *string            `json:"provider_name"`
+	CounterpartyPartyID  *string            `json:"counterparty_party_id"`
+	CounterpartyName     *string            `json:"counterparty_name"`
+	PersonPartyID        *string            `json:"person_party_id"`
+	PersonName           *string            `json:"person_name"`
+	SiteID               *string            `json:"site_id"`
+	SourceModule         *string            `json:"source_module,omitempty"`
+	SourceType           *string            `json:"source_type,omitempty"`
+	SourceID             *string            `json:"source_id,omitempty"`
+	SourceVersion        *string            `json:"source_version,omitempty"`
+	Extras               map[string]any     `json:"extras,omitempty"`
+	Lines                []ExpenseLine      `json:"lines,omitempty"`
+	Allocations          []EntryAllocation  `json:"allocations,omitempty"`
+	Payments             []EntryPayment     `json:"payments,omitempty"`
+	Installments         []EntryInstallment `json:"installments,omitempty"`
+	RecordedBySubject    string             `json:"recorded_by_subject"`
+	RecordedByName       string             `json:"recorded_by_name"`
+	UploaderSubject      string             `json:"uploader_subject"`
+	UploaderName         string             `json:"uploader_name"`
+	OriginalFilename     *string            `json:"original_filename"`
+	MediaType            *string            `json:"media_type"`
+	FileSize             *int64             `json:"file_size"`
+	Attachments          []Attachment       `json:"attachments,omitzero"`
+	AttachmentCount      int                `json:"attachment_count"`
+	HasReceipt           bool               `json:"has_receipt"`
+	Valuations           []Valuation        `json:"valuations"`
+	RecordedAt           time.Time          `json:"recorded_at"`
+	CreatedAt            time.Time          `json:"created_at"`
+	VoidedAt             *time.Time         `json:"voided_at,omitempty"`
+	VoidedBySubject      *string            `json:"voided_by_subject,omitempty"`
+	VoidReason           *string            `json:"void_reason,omitempty"`
+	AllowedActions       []string           `json:"allowed_actions"`
 
 	// PayableReductionMinorUnits is the received shortfall the payable subtracts from the total (#674). Never exposed.
 	PayableReductionMinorUnits string `json:"-"`
@@ -123,6 +125,7 @@ type EntryInsert struct {
 	Quantity            *string
 	QuantityUnit        *string
 	Notes               *string
+	ReferenceNo         *string
 	OccurredAt          time.Time
 	PeriodFrom          *time.Time
 	PeriodTo            *time.Time
@@ -143,6 +146,7 @@ type EntryInsert struct {
 	Extras              map[string]any
 	Lines               []ExpenseLine
 	Allocations         []EntryAllocation
+	Installments        []EntryInstallmentRowInput
 	ImmediatePayment    *ImmediateEntryPaymentInput
 	// Source is set when People posts the entry (payslip approval).
 	Source *EntrySource
@@ -175,6 +179,8 @@ type EntryUpdate struct {
 	Quantity            *string
 	QuantityUnit        *string
 	Notes               *string
+	SetReferenceNo      bool
+	ReferenceNo         *string
 	OccurredAt          time.Time
 	SetPeriodFrom       bool
 	PeriodFrom          *time.Time
@@ -200,6 +206,8 @@ type EntryUpdate struct {
 	SetLines            bool
 	Allocations         []EntryAllocation
 	SetAllocations      bool
+	Installments        []EntryInstallmentRowInput
+	SetInstallments     bool
 }
 
 func (h Handler) listEntries(c fiber.Ctx) error {
@@ -294,6 +302,7 @@ type createEntryRequest struct {
 	Quantity            *string                  `json:"quantity"`
 	QuantityUnit        *string                  `json:"quantity_unit"`
 	Notes               *string                  `json:"notes"`
+	ReferenceNo         *string                  `json:"reference_no"`
 	OccurredAt          *string                  `json:"occurred_at"`
 	PeriodFrom          *string                  `json:"period_from"`
 	PeriodTo            *string                  `json:"period_to"`
@@ -307,6 +316,7 @@ type createEntryRequest struct {
 	Extras              json.RawMessage          `json:"extras"`
 	Lines               json.RawMessage          `json:"lines"`
 	Allocations         json.RawMessage          `json:"allocations"`
+	Installments        []EntryInstallmentInput  `json:"installments"`
 	Payment             *immediatePaymentRequest `json:"payment"`
 }
 
@@ -362,6 +372,7 @@ func (h Handler) parseCreateEntryPayload(c fiber.Ctx) (createEntryRequest, *pars
 	request.Quantity = optStr("quantity")
 	request.QuantityUnit = optStr("quantity_unit")
 	request.Notes = optStr("notes")
+	request.ReferenceNo = optStr("reference_no")
 	request.OccurredAt = optStr("occurred_at")
 	request.PeriodFrom = optStr("period_from")
 	request.PeriodTo = optStr("period_to")
@@ -380,6 +391,16 @@ func (h Handler) parseCreateEntryPayload(c fiber.Ctx) (createEntryRequest, *pars
 	}
 	if v, ok := field("allocations"); ok && strings.TrimSpace(v) != "" {
 		request.Allocations = json.RawMessage(v)
+	}
+	if v, ok := field("installments"); ok {
+		trimmed := strings.TrimSpace(v)
+		if trimmed != "" && trimmed != "null" {
+			var inst []EntryInstallmentInput
+			if err := json.Unmarshal([]byte(trimmed), &inst); err != nil {
+				return request, nil, apierr.New(fiber.StatusBadRequest, apierr.ExpenseInstallmentsInvalid, "invalid installments body")
+			}
+			request.Installments = inst
+		}
 	}
 	if v, ok := field("payment"); ok {
 		trimmed := strings.TrimSpace(v)
@@ -445,6 +466,14 @@ func (h Handler) createEntry(c fiber.Ctx) error {
 	notes := optionalTrim(derefString(request.Notes))
 	if notes != nil && utf8.RuneCountInString(*notes) > 10000 {
 		return apierr.New(fiber.StatusBadRequest, apierr.ExpenseInvalidNotes, "notes must be at most 10000 characters")
+	}
+	referenceNo, err := normalizeReferenceNo(request.ReferenceNo)
+	if err != nil {
+		return err
+	}
+	installments, err := validateInstallments(request.Installments, minorUnits)
+	if err != nil {
+		return err
 	}
 	quantity, quantityUnit, err := validateEntryQuantity(request.Quantity, request.QuantityUnit)
 	if err != nil {
@@ -573,6 +602,7 @@ func (h Handler) createEntry(c fiber.Ctx) error {
 		Quantity:            quantity,
 		QuantityUnit:        quantityUnit,
 		Notes:               notes,
+		ReferenceNo:         referenceNo,
 		OccurredAt:          occurredAt,
 		PeriodFrom:          periodFrom,
 		PeriodTo:            periodTo,
@@ -593,6 +623,7 @@ func (h Handler) createEntry(c fiber.Ctx) error {
 		Extras:              extras,
 		Lines:               lines,
 		Allocations:         allocs,
+		Installments:        installments,
 		ImmediatePayment:    immediatePayment,
 	}); err != nil {
 		var limit *planlimits.LimitError
@@ -717,6 +748,7 @@ func (h Handler) updateEntry(c fiber.Ctx) error {
 		Quantity            *string         `json:"quantity"`
 		QuantityUnit        *string         `json:"quantity_unit"`
 		Notes               *string         `json:"notes"`
+		ReferenceNo         json.RawMessage `json:"reference_no"`
 		OccurredAt          *string         `json:"occurred_at"`
 		PeriodFrom          json.RawMessage `json:"period_from"`
 		PeriodTo            json.RawMessage `json:"period_to"`
@@ -731,6 +763,7 @@ func (h Handler) updateEntry(c fiber.Ctx) error {
 		Extras              json.RawMessage `json:"extras"`
 		Lines               json.RawMessage `json:"lines"`
 		Allocations         json.RawMessage `json:"allocations"`
+		Installments        json.RawMessage `json:"installments"`
 		ExpectedVersion     *int            `json:"expected_version"`
 	}
 	if err := c.Bind().Body(&request); err != nil {
@@ -772,6 +805,33 @@ func (h Handler) updateEntry(c fiber.Ctx) error {
 	}
 	if notes != nil && utf8.RuneCountInString(*notes) > 10000 {
 		return apierr.New(fiber.StatusBadRequest, apierr.ExpenseInvalidNotes, "notes must be at most 10000 characters")
+	}
+	setReferenceNo := len(request.ReferenceNo) > 0
+	var referenceNo *string
+	if setReferenceNo {
+		rawRef, refErr := optionalJSONString(request.ReferenceNo)
+		if refErr != nil {
+			return apierr.New(fiber.StatusBadRequest, apierr.ExpenseInvalidReferenceNo, "reference_no must be a string or null")
+		}
+		referenceNo, err = normalizeReferenceNo(&rawRef)
+		if err != nil {
+			return err
+		}
+	}
+	setInstallments := len(request.Installments) > 0
+	var installments []EntryInstallmentRowInput
+	if setInstallments {
+		trimmed := strings.TrimSpace(string(request.Installments))
+		if trimmed != "null" {
+			var instInputs []EntryInstallmentInput
+			if err := json.Unmarshal(request.Installments, &instInputs); err != nil {
+				return apierr.New(fiber.StatusBadRequest, apierr.ExpenseInstallmentsInvalid, "installments must be an array")
+			}
+			installments, err = validateInstallments(instInputs, minorUnits)
+			if err != nil {
+				return err
+			}
+		}
 	}
 	occurredAt := current.OccurredAt
 	if request.OccurredAt != nil {
@@ -1112,6 +1172,8 @@ func (h Handler) updateEntry(c fiber.Ctx) error {
 		Quantity:            qty,
 		QuantityUnit:        unit,
 		Notes:               notes,
+		SetReferenceNo:      setReferenceNo,
+		ReferenceNo:         referenceNo,
 		OccurredAt:          occurredAt,
 		SetPeriodFrom:       setPeriodFrom,
 		PeriodFrom:          periodFrom,
@@ -1135,6 +1197,8 @@ func (h Handler) updateEntry(c fiber.Ctx) error {
 		SetLines:            setLines,
 		Allocations:         allocs,
 		SetAllocations:      setAllocations,
+		Installments:        installments,
+		SetInstallments:     setInstallments,
 	}); err != nil {
 		return paymentError(err, "unable to update entry")
 	}

@@ -1,8 +1,17 @@
 "use client";
 
-import { Alert, AlertDescription, Badge, Button } from "@manovaspace/ui";
+import type { EntryInstallment } from "@falak/core/api/generated";
+import {
+  Alert,
+  AlertDescription,
+  Badge,
+  Button,
+  Row,
+  RowList,
+} from "@manovaspace/ui";
 import { useState } from "react";
 import Icon from "../../../components/Icon";
+import { PriceValue } from "../../../components/PriceValue";
 import { SheetFooterSlot } from "../../../components/Sheet";
 import {
   canAttachToEntry,
@@ -12,14 +21,24 @@ import {
 } from "../../../lib/entry-rules";
 import { formatExpenseDueDate } from "../../../lib/expense-payments";
 import { type MessageKey, useI18n } from "../../../lib/i18n";
+import { minorUnitsToToman } from "../../../lib/payment-rules";
 import type { Expense, ExpensePayment } from "../../../lib/store";
 import { useCan } from "../../../shared/capabilities";
 import { apiErrorMessageKey } from "../../../shared/errors";
+import { formatDateTime } from "../../../shared/format-date";
 import { useSiteOptions } from "../../org";
 import { useExpenseCategories } from "../api/categories";
+import {
+  useEntryCreditAllocations,
+  useEntryInstallments,
+} from "../api/credit-allocations";
 import { useVoidEntry } from "../api/entries";
 import { useFinanceAccounts } from "../api/finance-accounts";
 import { useMoneyAccounts } from "../api/money-accounts";
+import {
+  CreditAllocationSheet,
+  EntryInstallmentsSection,
+} from "../CreditAllocationSheet";
 import { entryRowStatus } from "../model/entry-row";
 import {
   accountRefEnding,
@@ -80,6 +99,7 @@ export function ExpenseDetailView({
   const [voidOpen, setVoidOpen] = useState(false);
   const [voidReason, setVoidReason] = useState("");
   const [voidError, setVoidError] = useState<string | null>(null);
+  const [creditAllocOpen, setCreditAllocOpen] = useState(false);
   const { data: categories = [] } = useExpenseCategories();
   const { data: accounts } = useFinanceAccounts({ includeInactive: true });
   const { data: moneyAccounts } = useMoneyAccounts({ includeInactive: true });
@@ -124,6 +144,26 @@ export function ExpenseDetailView({
   const canVoidPayments = can("finance.payments.void");
   const partyId = expense.counterpartyPartyId ?? expense.providerId;
   const partyLabel = expense.counterpartyName ?? expense.providerName;
+
+  const directInstallments = (
+    expense as Expense & { installments?: EntryInstallment[] }
+  ).installments;
+  const installmentsQuery = useEntryInstallments(
+    expense.id,
+    directInstallments === undefined && detailStatus === "ready" && !isTransfer,
+  );
+  const installments = directInstallments ?? installmentsQuery.data ?? [];
+  const creditAllocationsQuery = useEntryCreditAllocations(
+    expense.id,
+    !isTransfer && detailStatus !== "disabled",
+  );
+  const creditAllocations = creditAllocationsQuery.data?.items ?? [];
+  const canAllocateCredit =
+    expense.type === "in" &&
+    expense.recordStatus !== "void" &&
+    Boolean(expense.counterpartyPartyId) &&
+    expense.remaining > 0 &&
+    (can("finance.entries.write") || can("finance.payments.record"));
 
   async function confirmVoidEntry() {
     if (!isValidVoidReason(voidReason)) {
@@ -224,6 +264,59 @@ export function ExpenseDetailView({
           />
         )}
 
+        {/* Installment schedule */}
+        <EntryInstallmentsSection installments={installments} />
+
+        {/* Credit allocations */}
+        {(creditAllocations.length > 0 || canAllocateCredit) && (
+          <section className="space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="m-0 text-xs font-semibold text-muted-foreground">
+                {t("creditAllocationsTitle")}
+              </h3>
+              {canAllocateCredit && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="touch"
+                  onClick={() => setCreditAllocOpen(true)}
+                >
+                  {t("allocateCreditToBill")}
+                </Button>
+              )}
+            </div>
+            {creditAllocations.length > 0 && (
+              <RowList variant="inset">
+                {creditAllocations.map((alloc) => (
+                  <Row
+                    key={alloc.id}
+                    trailing={
+                      <span className="shrink-0 text-xs font-bold tabular-nums text-foreground">
+                        <PriceValue
+                          amount={minorUnitsToToman(alloc.amount_minor_units)}
+                          locale={locale}
+                        />{" "}
+                        {t("toman")}
+                      </span>
+                    }
+                  >
+                    <div className="min-w-0 space-y-0.5">
+                      <p className="m-0 text-xs font-semibold text-foreground">
+                        {alloc.credit_entry_id === expense.id
+                          ? t("creditAllocatedToBill")
+                          : t("creditAllocatedFromEntry")}
+                      </p>
+                      <p className="m-0 text-xs text-muted-foreground tabular-nums">
+                        {formatDateTime(alloc.created_at, locale)}
+                      </p>
+                    </div>
+                  </Row>
+                ))}
+              </RowList>
+            )}
+          </section>
+        )}
+
         {/* Metadata Key-Value Grid */}
         <ExpenseDetailMeta
           expense={expense}
@@ -285,6 +378,14 @@ export function ExpenseDetailView({
         isPending={voidEntryMutation.isPending}
         onConfirm={confirmVoidEntry}
       />
+
+      {canAllocateCredit && (
+        <CreditAllocationSheet
+          open={creditAllocOpen}
+          onClose={() => setCreditAllocOpen(false)}
+          creditEntry={expense}
+        />
+      )}
 
       {expense.attachments === undefined &&
         expense.mediaType?.startsWith("image/") && (

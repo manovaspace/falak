@@ -95,6 +95,13 @@ export function ExpenseEditView({
         setConflict(true);
         return;
       }
+      if (apiErrorCode(error) === "duplicate_reference_no") {
+        rhf.setError("root", {
+          type: "server",
+          message: "duplicateReferenceNoError",
+        });
+        return;
+      }
       rhf.setError("root", {
         type: "server",
         message: apiErrorMessageKey(error),

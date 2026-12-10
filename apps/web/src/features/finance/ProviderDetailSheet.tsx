@@ -7,11 +7,14 @@ import { useEffect, useState } from "react";
 import Icon from "../../components/Icon";
 import { InlineLoadError } from "../../components/InlineLoadError";
 import { MIN_SKELETON_MS } from "../../components/loading/min-skeleton";
+import { PriceValue } from "../../components/PriceValue";
 import ResponsiveSheet from "../../components/Sheet";
 import { IconButton } from "../../components/ui";
 import { useI18n } from "../../lib/i18n";
+import { minorUnitsToToman } from "../../lib/payment-rules";
 import { isNotFound } from "../../shared/errors";
 import { useSavedNotice } from "../../shared/saved-notice";
+import { findPartyBalance, usePartyBalances } from "./api/party-balances";
 import { useProviderDetail, useUpdateProvider } from "./api/providers";
 import { PartyFormFooter, ProviderForm } from "./expenses/ExpensePartyForms";
 import type { Provider, ProviderInput } from "./model/providers";
@@ -46,8 +49,9 @@ export function ProviderDetailSheet({
   /** The provider does not exist any more: the page closes the sheet and drops `open`. */
   onMissing: () => void;
 }) {
-  const { t, localizeDigits } = useI18n();
+  const { t, locale, localizeDigits } = useI18n();
   const detail = useProviderDetail(providerId ?? "", providerId !== null);
+  const partyBalances = usePartyBalances(providerId !== null);
   const update = useUpdateProvider();
   const saved = useSavedNotice();
   const [view, setView] = useState<PartyDetailView>({ kind: "detail" });
@@ -56,6 +60,7 @@ export function ProviderDetailSheet({
 
   const provider: Provider | undefined = detail.data ?? row;
   const summary = detail.data?.summary;
+  const partyBalance = findPartyBalance(partyBalances.data?.items, providerId);
   const summaryPending = providerId !== null && detail.isPending;
   // Deep link before the list loaded: no row yet, so the facts wait for the detail.
   const factsPending =
@@ -163,6 +168,94 @@ export function ProviderDetailSheet({
             failed={detail.isError}
             onRetry={() => void detail.refetch()}
           />
+
+          {partyBalance && (
+            <div className="space-y-2 rounded-xl border border-border bg-card p-3 text-xs">
+              <div className="grid grid-cols-3 gap-2">
+                <div>
+                  <div className="text-muted-foreground">
+                    {t("reportsPayableColumn")}
+                  </div>
+                  <div className="font-medium">
+                    <PriceValue
+                      amount={minorUnitsToToman(
+                        partyBalance.payable_minor_units,
+                      )}
+                      locale={locale}
+                    />{" "}
+                    <span className="text-muted-foreground">{t("toman")}</span>
+                  </div>
+                </div>
+                <div>
+                  <div className="text-muted-foreground">
+                    {t("reportsReceivableColumn")}
+                  </div>
+                  <div className="font-medium">
+                    <PriceValue
+                      amount={minorUnitsToToman(
+                        partyBalance.receivable_minor_units,
+                      )}
+                      locale={locale}
+                    />{" "}
+                    <span className="text-muted-foreground">{t("toman")}</span>
+                  </div>
+                </div>
+                <div>
+                  <div className="text-muted-foreground">
+                    {t("reportsUnappliedCreditColumn")}
+                  </div>
+                  <div className="font-medium">
+                    <PriceValue
+                      amount={minorUnitsToToman(
+                        partyBalance.unapplied_credit_minor_units,
+                      )}
+                      locale={locale}
+                    />{" "}
+                    <span className="text-muted-foreground">{t("toman")}</span>
+                  </div>
+                </div>
+              </div>
+              <div className="border-t border-border/60 pt-2">
+                <div className="mb-1.5 font-medium text-muted-foreground">
+                  {t("reportsAgingSectionTitle")}
+                </div>
+                <div className="grid grid-cols-5 gap-1.5 text-xs">
+                  {(
+                    [
+                      ["reportsAgingCurrent", partyBalance.current_minor_units],
+                      ["reportsAging1To30", partyBalance.days_1_30_minor_units],
+                      [
+                        "reportsAging31To60",
+                        partyBalance.days_31_60_minor_units,
+                      ],
+                      [
+                        "reportsAging61To90",
+                        partyBalance.days_61_90_minor_units,
+                      ],
+                      [
+                        "reportsAging90Plus",
+                        partyBalance.days_90_plus_minor_units,
+                      ],
+                    ] as const
+                  ).map(([labelKey, minor]) => {
+                    const amount = minorUnitsToToman(minor);
+                    return (
+                      <div key={labelKey}>
+                        <div className="text-muted-foreground">
+                          {t(labelKey)}
+                        </div>
+                        {amount === 0 ? (
+                          <span className="text-muted-foreground">—</span>
+                        ) : (
+                          <PriceValue amount={amount} locale={locale} />
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+          )}
 
           {showFactsSkeleton ? (
             <PartyFactsSkeleton cells={["full", "full", "full", "full"]} />

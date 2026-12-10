@@ -3,6 +3,7 @@ import { describe, it } from "node:test";
 import {
   availableReportUnits,
   buildReportsSearch,
+  filterPartyBalances,
   reportsStateFromSearch,
   visibleCashAccounts,
 } from "./report-query";
@@ -45,6 +46,52 @@ describe("reportsStateFromSearch", () => {
     assert.equal(
       params.toString(),
       "tab=totals&unit=USD&from=2026-11-22&to=2026-12-21&site_id=site-1&group_by=category",
+    );
+  });
+
+  it("parses and builds party-balances tab without extra report filters", () => {
+    const state = reportsStateFromSearch("?tab=party-balances");
+    assert.equal(state.tab, "party-balances");
+    assert.equal(buildReportsSearch(state).toString(), "tab=party-balances");
+  });
+});
+
+describe("filterPartyBalances", () => {
+  it("filters party balances by counterparty name case-insensitively", () => {
+    const rows = [
+      {
+        counterparty_party_id: "p1",
+        counterparty_name: "تامین‌کننده بهار",
+        payable_minor_units: "10000",
+        receivable_minor_units: "0",
+        unapplied_credit_minor_units: "0",
+        current_minor_units: "10000",
+        days_1_30_minor_units: "0",
+        days_31_60_minor_units: "0",
+        days_61_90_minor_units: "0",
+        days_90_plus_minor_units: "0",
+      },
+      {
+        counterparty_party_id: "p2",
+        counterparty_name: "Pars Dairy",
+        payable_minor_units: "0",
+        receivable_minor_units: "5000",
+        unapplied_credit_minor_units: "2000",
+        current_minor_units: "0",
+        days_1_30_minor_units: "0",
+        days_31_60_minor_units: "0",
+        days_61_90_minor_units: "0",
+        days_90_plus_minor_units: "0",
+      },
+    ];
+    assert.equal(filterPartyBalances(rows, "").length, 2);
+    assert.deepEqual(
+      filterPartyBalances(rows, "pars").map((r) => r.counterparty_party_id),
+      ["p2"],
+    );
+    assert.deepEqual(
+      filterPartyBalances(rows, "بهار").map((r) => r.counterparty_party_id),
+      ["p1"],
     );
   });
 });

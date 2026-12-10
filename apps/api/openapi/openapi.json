@@ -3430,17 +3430,6 @@
             "maxLength": 1000,
             "minLength": 1,
             "type": "string"
-          },
-          "supplier_payment": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/ChequeTransferSupplierPaymentInput"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Optional on kind=transfer for a confirmed received cheque. Atomically creates and links the outgoing supplier cheque payment."
           }
         },
         "required": [
@@ -4000,6 +3989,59 @@
         "required": [
           "name",
           "type"
+        ],
+        "type": "object"
+      },
+      "CreditAllocation": {
+        "properties": {
+          "amount_minor_units": {
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "created_by": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "credit_entry_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "target_entry_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "credit_entry_id",
+          "target_entry_id",
+          "amount_minor_units",
+          "created_at"
+        ],
+        "type": "object"
+      },
+      "CreditAllocationCreateRequest": {
+        "properties": {
+          "amount_minor_units": {
+            "type": "string"
+          },
+          "target_entry_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "target_entry_id",
+          "amount_minor_units"
         ],
         "type": "object"
       },
@@ -5445,6 +5487,12 @@
             "format": "uuid",
             "type": "string"
           },
+          "installments": {
+            "items": {
+              "$ref": "#/components/schemas/EntryInstallment"
+            },
+            "type": "array"
+          },
           "lines": {
             "items": {
               "$ref": "#/components/schemas/ExpenseLine"
@@ -5588,6 +5636,13 @@
           },
           "recorded_by_subject": {
             "type": "string"
+          },
+          "reference_no": {
+            "maxLength": 120,
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "site_id": {
             "format": "uuid",
@@ -5781,6 +5836,12 @@
             "additionalProperties": true,
             "type": "object"
           },
+          "installments": {
+            "items": {
+              "$ref": "#/components/schemas/EntryInstallmentInput"
+            },
+            "type": "array"
+          },
           "lines": {
             "items": {
               "$ref": "#/components/schemas/EntryLineInput"
@@ -5848,6 +5909,13 @@
               "null"
             ]
           },
+          "reference_no": {
+            "maxLength": 120,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "site_id": {
             "format": "uuid",
             "type": [
@@ -5910,6 +5978,9 @@
             "format": "binary",
             "type": "string"
           },
+          "installments": {
+            "type": "string"
+          },
           "kind": {
             "default": "receipt",
             "enum": [
@@ -5964,6 +6035,10 @@
             ],
             "type": "string"
           },
+          "reference_no": {
+            "maxLength": 120,
+            "type": "string"
+          },
           "sha256": {
             "pattern": "^[0-9a-fA-F]{64}$",
             "type": "string"
@@ -5988,6 +6063,88 @@
           "type",
           "category_id",
           "amount"
+        ],
+        "type": "object"
+      },
+      "EntryInstallment": {
+        "properties": {
+          "amount_minor_units": {
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "due_on": {
+            "description": "YYYY-MM-DD",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "installment_no": {
+            "minimum": 1,
+            "type": "integer"
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "paid_minor_units": {
+            "type": "string"
+          },
+          "remaining_minor_units": {
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "paid",
+              "partial",
+              "unpaid",
+              "overdue"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "installment_no",
+          "due_on",
+          "amount_minor_units",
+          "paid_minor_units",
+          "remaining_minor_units",
+          "status",
+          "created_at"
+        ],
+        "type": "object"
+      },
+      "EntryInstallmentInput": {
+        "properties": {
+          "amount_minor_units": {
+            "type": "string"
+          },
+          "due_on": {
+            "description": "YYYY-MM-DD",
+            "type": "string"
+          },
+          "installment_no": {
+            "minimum": 1,
+            "type": "integer"
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "installment_no",
+          "due_on",
+          "amount_minor_units"
         ],
         "type": "object"
       },
@@ -6247,6 +6404,12 @@
             "additionalProperties": true,
             "type": "object"
           },
+          "installments": {
+            "items": {
+              "$ref": "#/components/schemas/EntryInstallmentInput"
+            },
+            "type": "array"
+          },
           "lines": {
             "items": {
               "$ref": "#/components/schemas/EntryLineInput"
@@ -6306,6 +6469,13 @@
             ]
           },
           "quantity_unit": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reference_no": {
+            "maxLength": 120,
             "type": [
               "string",
               "null"
@@ -6422,6 +6592,9 @@
               "cheque_sayad_id_required",
               "color_low_contrast",
               "conflict",
+              "credit_allocation_exceeds_remaining",
+              "credit_allocation_exists",
+              "credit_allocation_invalid",
               "current_password_invalid",
               "date_range_required",
               "discrepancy_already_closed",
@@ -6433,6 +6606,7 @@
               "discrepancy_resolution_refused",
               "display_name_required",
               "duplicate_code",
+              "duplicate_reference_no",
               "engagement_rate_date_taken",
               "entry_allocation_invalid",
               "entry_owner_party_required",
@@ -6455,12 +6629,14 @@
               "expense_field_config_invalid",
               "expense_file_not_found",
               "expense_has_active_payments",
+              "expense_installments_invalid",
               "expense_invalid_account_id",
               "expense_invalid_category_id",
               "expense_invalid_extras",
               "expense_invalid_lines",
               "expense_invalid_notes",
               "expense_invalid_provider_id",
+              "expense_invalid_reference_no",
               "expense_invalid_title",
               "expense_line_invalid",
               "expense_line_item_unavailable",
@@ -7391,6 +7567,13 @@
             ],
             "type": "string"
           },
+          "reference_no": {
+            "maxLength": 120,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "site_id": {
             "format": "uuid",
             "type": [
@@ -7573,6 +7756,13 @@
               "pack",
               null
             ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reference_no": {
+            "maxLength": 120,
             "type": [
               "string",
               "null"
@@ -12641,6 +12831,56 @@
         ],
         "type": "object"
       },
+      "PartyBalance": {
+        "properties": {
+          "counterparty_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "counterparty_party_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "current_minor_units": {
+            "type": "string"
+          },
+          "days_1_30_minor_units": {
+            "type": "string"
+          },
+          "days_31_60_minor_units": {
+            "type": "string"
+          },
+          "days_61_90_minor_units": {
+            "type": "string"
+          },
+          "days_90_plus_minor_units": {
+            "type": "string"
+          },
+          "payable_minor_units": {
+            "type": "string"
+          },
+          "receivable_minor_units": {
+            "type": "string"
+          },
+          "unapplied_credit_minor_units": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "counterparty_party_id",
+          "payable_minor_units",
+          "receivable_minor_units",
+          "unapplied_credit_minor_units",
+          "current_minor_units",
+          "days_1_30_minor_units",
+          "days_31_60_minor_units",
+          "days_61_90_minor_units",
+          "days_90_plus_minor_units"
+        ],
+        "type": "object"
+      },
       "PartyEngagement": {
         "properties": {
           "created_at": {
@@ -17096,6 +17336,13 @@
           },
           "occurred_at": {
             "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reference_no": {
+            "maxLength": 120,
             "type": [
               "string",
               "null"
@@ -22413,6 +22660,184 @@
         }
       ]
     },
+    "/api/v1/entries/{id}/credit-allocations": {
+      "get": {
+        "operationId": "listEntryCreditAllocations",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "items": {
+                      "items": {
+                        "$ref": "#/components/schemas/CreditAllocation"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "items"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Credit allocations for the entry"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Missing read permission"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Entry not found"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "List credit allocations linked to an entry (as credit or target)"
+      },
+      "parameters": [
+        {
+          "in": "path",
+          "name": "id",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "type": "string"
+          }
+        }
+      ],
+      "post": {
+        "operationId": "createEntryCreditAllocation",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreditAllocationCreateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreditAllocation"
+                }
+              }
+            },
+            "description": "Created credit allocation"
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Invalid credit allocation request"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Missing write/payment permission"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Entry not found"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Duplicate allocation",
+            "or amount exceeds remaining": null,
+            "voided entry": null
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Allocate an open `in` credit/refund entry to an open `out` bill of the same counterparty"
+      }
+    },
+    "/api/v1/entries/{id}/installments": {
+      "parameters": [
+        {
+          "in": "path",
+          "name": "id",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "type": "string"
+          }
+        }
+      ],
+      "put": {
+        "operationId": "replaceEntryInstallments",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "installments": {
+                    "items": {
+                      "$ref": "#/components/schemas/EntryInstallmentInput"
+                    },
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "installments"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "items": {
+                      "items": {
+                        "$ref": "#/components/schemas/EntryInstallment"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "items"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Updated installment schedule with FIFO-derived payment statuses"
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Invalid installments or sum mismatch"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Missing write permission"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Entry not found"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Entry is voided"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Replace an entry's installment schedule (sum must equal entry amount_minor_units)"
+      }
+    },
     "/api/v1/entries/{id}/lines/{lineId}/receipt-links": {
       "get": {
         "operationId": "listReceiptLinks",
@@ -24006,6 +24431,47 @@
           }
         },
         "summary": "Replace the organization's optional expense fields and expense-line capability (requires expenses.write)"
+      }
+    },
+    "/api/v1/expenses/party-balances": {
+      "get": {
+        "operationId": "listPartyBalances",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "as_of": {
+                      "description": "YYYY-MM-DD in Asia/Tehran",
+                      "type": "string"
+                    },
+                    "items": {
+                      "items": {
+                        "$ref": "#/components/schemas/PartyBalance"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "as_of",
+                    "items"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Per-party balances and aging in Asia/Tehran"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Missing read permission"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "List per-party open payables, receivables (not netted), unapplied credits, and AP aging buckets"
       }
     },
     "/api/v1/expenses/{id}": {

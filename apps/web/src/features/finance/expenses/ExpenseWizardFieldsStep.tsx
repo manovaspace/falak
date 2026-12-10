@@ -1,11 +1,6 @@
 import { AmountInput, Button, Input } from "@manovaspace/ui";
-import {
-  FormField,
-  PickerTrigger,
-  Textarea,
-  WheelDateTimePicker,
-} from "@manovaspace/ui/experimental";
-import { type BaseSyntheticEvent, Fragment } from "react";
+import { PickerTrigger, Textarea } from "@manovaspace/ui/experimental";
+import type { BaseSyntheticEvent } from "react";
 import {
   FormControlField,
   FormValidatedField,
@@ -16,16 +11,17 @@ import type {
   CreateEntryKind,
   entryFieldVisibility,
 } from "../../../lib/entry-rules";
-import { shiftInstantToTehranDay } from "../../../lib/expense-edit";
 import { formatFileSize } from "../../../lib/file-size";
 import { useI18n } from "../../../lib/i18n";
 import type { ExpenseCategory } from "../model/categories";
 import type { ExpenseWizardFieldErrors } from "../model/expense-wizard-form";
 import { EntryTypeSelector } from "./EntryWizardSections";
+import { ExpenseWizardDateField } from "./ExpenseWizardDateField";
 import {
   ExpenseWizardDetailFields,
   type WizardPurchaseLinesConfig,
 } from "./ExpenseWizardDetailFields";
+import type { ExpenseWizardInstallmentsProps } from "./ExpenseWizardInstallmentsSection";
 import { categoryIcons } from "./expense-wizard-category-icons";
 import type { ExpenseWizardFields } from "./use-expense-wizard-fields";
 import type { ExpenseWizardPickers } from "./use-expense-wizard-pickers";
@@ -52,6 +48,7 @@ export function ExpenseWizardFieldsStep({
   vis,
   fieldErrors,
   purchaseLines,
+  installments,
   onSubmit,
 }: {
   entryType: CreateEntryKind;
@@ -74,6 +71,7 @@ export function ExpenseWizardFieldsStep({
   vis: ReturnType<typeof entryFieldVisibility>;
   fieldErrors: ExpenseWizardFieldErrors;
   purchaseLines?: WizardPurchaseLinesConfig | null;
+  installments?: ExpenseWizardInstallmentsProps | null;
   onSubmit: (event?: BaseSyntheticEvent) => Promise<void>;
 }) {
   const { locale, t, localizeDigits } = useI18n();
@@ -147,67 +145,12 @@ export function ExpenseWizardFieldsStep({
       >
         {/* Date and category */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-          <FormField
-            control={form.control}
-            name="purchaseAt"
-            render={({ field }) => (
-              <div className="flex flex-col gap-1.5">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-semibold text-foreground">
-                    {t("expenseDate")}
-                  </span>
-                  <div className="flex items-center gap-1.5 text-xs">
-                    {(
-                      [
-                        { day: todayTehranDay, label: t("today") },
-                        { day: yesterdayTehranDay, label: t("yesterday") },
-                      ] as const
-                    ).map((item, idx) => (
-                      <Fragment key={item.day}>
-                        {idx > 0 && (
-                          <span className="text-muted-foreground/40">•</span>
-                        )}
-                        <Button
-                          type="button"
-                          variant="link"
-                          size="sm"
-                          onClick={() => {
-                            markDirty();
-                            field.onChange(
-                              shiftInstantToTehranDay(field.value, item.day),
-                            );
-                          }}
-                        >
-                          <span
-                            className={
-                              purchaseTehranDay === item.day
-                                ? "font-semibold"
-                                : "text-muted-foreground"
-                            }
-                          >
-                            {item.label}
-                          </span>
-                        </Button>
-                      </Fragment>
-                    ))}
-                  </div>
-                </div>
-                <WheelDateTimePicker
-                  placeholder={t("expenseDate")}
-                  value={field.value}
-                  onValueChange={(next) => {
-                    if (next) {
-                      markDirty();
-                      field.onChange(next);
-                    }
-                  }}
-                  locale={locale}
-                  timeZone="Asia/Tehran"
-                  size="touch"
-                  className="w-full"
-                />
-              </div>
-            )}
+          <ExpenseWizardDateField
+            fields={fields}
+            todayTehranDay={todayTehranDay}
+            yesterdayTehranDay={yesterdayTehranDay}
+            purchaseTehranDay={purchaseTehranDay}
+            markDirty={markDirty}
           />
 
           {entryType !== "transfer" && (
@@ -364,12 +307,14 @@ export function ExpenseWizardFieldsStep({
             fields={fields}
             pickers={pickers}
             markDirty={markDirty}
+            parsedPaid={parsedPaid}
             paidDigits={paidDigits}
             showDueDate={showDueDate}
             vis={vis}
             fieldErrors={fieldErrors}
             selectedCategory={selectedCategory}
             purchaseLines={purchaseLines}
+            installments={installments}
           />
         )}
 

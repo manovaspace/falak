@@ -4,6 +4,7 @@ import type {
   ListFinancePaymentsData,
   ListImportBatchesData,
   ListPartiesData,
+  LookupPartiesData,
 } from "@falak/core/api/generated";
 import type { ExpenseId } from "../../../lib/list";
 import { queryRoots } from "../../../shared/query-keys";
@@ -101,6 +102,8 @@ export const partyDirectoryKeys = {
   all: queryRoots.parties,
   options: (includeInactive: boolean) =>
     [...queryRoots.parties, "options", includeInactive] as const,
+  lookup: (query: NonNullable<LookupPartiesData["query"]>) =>
+    [...queryRoots.parties, "lookup", query] as const,
   list: (query: NonNullable<ListPartiesData["query"]>) =>
     [...queryRoots.parties, "list", query] as const,
   detail: (id: string) => [...queryRoots.parties, "detail", id] as const,

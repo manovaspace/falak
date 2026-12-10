@@ -288,6 +288,27 @@ export function ExpenseEditFields({
           </>
         )}
 
+        {/* Reference number */}
+        {!isTransfer && (
+          <Field
+            label={t("referenceNo")}
+            htmlFor="expense-edit-reference-no"
+            error={errors.referenceNo ? t(errors.referenceNo) : undefined}
+          >
+            <Input
+              id="expense-edit-reference-no"
+              type="text"
+              size="touch"
+              value={form.referenceNo ?? ""}
+              onChange={(event) =>
+                onFieldChange("referenceNo", event.target.value)
+              }
+              placeholder={t("referenceNoPlaceholder")}
+              maxLength={100}
+            />
+          </Field>
+        )}
+
         {/* Notes */}
         <Field
           label={t("expenseNotes")}

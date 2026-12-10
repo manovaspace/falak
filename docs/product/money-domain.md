@@ -104,7 +104,7 @@ A cheque is a paper or electronic promise to pay. Falak records cheques issued b
 - A Sayad ID, when given, must be exactly 16 digits (`ErrChequeInvalidSayadID`). Sayad is required to register a cheque in the Sayad system (`ErrChequeSayadIDRequired`). Sayad IDs are unique per organization (`ErrChequeDuplicateSayadID`).
 - Reversing a cleared cheque needs owner permission (`ErrChequeOwnerRequired`).
 - Reasons are limited to 1,000 characters and notes to 2,000 (constants `maxChequeReasonRunes` and `maxChequeNoteRunes` in `cheque_machine.go`).
-- A cheque payment is not posted to the hidden ledger yet (see "The hidden ledger" below).
+- Cleared cheque payments are posted to the hidden ledger at `ChequeStatusAt` (#1184; un-cleared cheque payments are skipped until cleared — see "The hidden ledger" below).
 
 Permissions: `finance.cheques.read`, `.write`, `.cancel`, `.settle`, and `finance.cheque_books.manage`. See the matrix in [permissions-visibility.md](permissions-visibility.md).
 
@@ -158,7 +158,7 @@ Some records have no journal entry by design. The loader skips them and says why
 
 | Skip | Reason in code |
 | --- | --- |
-| Payment linked to a cheque | Clearing treatment is open (ledger question Q4). |
+| Payment linked to an un-cleared cheque | Cheque is not cleared yet (cleared cheques post at `ChequeStatusAt`, #1184). |
 | Payment with no counterparty | The entry carries the money. |
 | Payment with no money account | Non-cash settlement (ledger question Q2). |
 | Payment that settles a non-bill entry | Not a bill payment. |

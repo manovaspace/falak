@@ -164,6 +164,7 @@ func entryFromListRow(row sqlcgen.ListEntryListRow) (Entry, error) {
 		Quantity:                   nullStrPtr(row.Quantity),
 		QuantityUnit:               nullStrPtr(row.QuantityUnit),
 		Notes:                      nullStrPtr(row.Notes),
+		ReferenceNo:                nullStrPtr(row.ReferenceNo),
 		OccurredAt:                 row.PurchaseAt.Time,
 		PeriodFrom:                 dateStringPtr(row.PeriodFrom),
 		PeriodTo:                   dateStringPtr(row.PeriodTo),

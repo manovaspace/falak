@@ -8,7 +8,7 @@ import { useDebouncedValue } from "../../../lib/use-debounced-value";
 import { useCan } from "../../../shared/capabilities";
 import { useExpenseCategories } from "../api/categories";
 import { useMoneyAccounts } from "../api/money-accounts";
-import { usePartyOptions } from "../api/parties";
+import { usePartyLookup } from "../api/parties";
 import { useProviders } from "../api/providers";
 import type { ExpenseCategory } from "../model/categories";
 import type { MoneyAccount } from "../model/money-accounts";
@@ -59,12 +59,11 @@ function providerOption(provider: Provider): EntityPickerOption {
 export function useExpenseEditOptions(expense: Expense): ExpenseEditOptions {
   const { locale } = useI18n();
   const can = useCan();
-  const canReadParties = can("parties.read");
+  const canReadParties = can("parties.names.read") || can("parties.read");
   const categories = useExpenseCategories();
   const accountAll = useMoneyAccounts({ includeInactive: false });
   const providerAll = useProviders();
-  const partiesQuery = usePartyOptions({
-    includeInactive: false,
+  const partiesQuery = usePartyLookup({
     enabled: canReadParties,
   });
 

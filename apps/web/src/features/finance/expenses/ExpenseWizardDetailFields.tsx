@@ -1,5 +1,9 @@
-import { AmountInput, Checkbox } from "@manovaspace/ui";
-import { FormField, PickerTrigger } from "@manovaspace/ui/experimental";
+import { AmountInput, Button, Checkbox, Input } from "@manovaspace/ui";
+import {
+  FormField,
+  PickerTrigger,
+  WheelDateTimePicker,
+} from "@manovaspace/ui/experimental";
 import {
   FormControlField,
   FormValidatedField,
@@ -8,10 +12,18 @@ import Icon from "../../../components/Icon";
 import { OptionalWheelDatePicker } from "../../../components/OptionalWheelDatePicker";
 import type { entryFieldVisibility } from "../../../lib/entry-rules";
 import { useI18n } from "../../../lib/i18n";
+import { closedPaymentMethodLabelKeys } from "../../../lib/payment-rules";
 import type { ExpenseCategory } from "../model/categories";
-import type { ExpenseWizardFieldErrors } from "../model/expense-wizard-form";
+import {
+  type ExpenseWizardFieldErrors,
+  WIZARD_PAYMENT_METHODS,
+} from "../model/expense-wizard-form";
 import { EntryWizardCoreFields } from "./EntryWizardSections";
 import { ExpenseSiteField } from "./ExpenseSiteField";
+import {
+  type ExpenseWizardInstallmentsProps,
+  ExpenseWizardInstallmentsSection,
+} from "./ExpenseWizardInstallmentsSection";
 import {
   ExpenseWizardItemLinesSection,
   type ExpenseWizardItemLinesSectionProps,
@@ -29,26 +41,38 @@ export function ExpenseWizardDetailFields({
   fields,
   pickers,
   markDirty,
+  parsedPaid,
   paidDigits,
   showDueDate,
   vis,
   fieldErrors,
   selectedCategory,
   purchaseLines,
+  installments,
 }: {
   fields: ExpenseWizardFields;
   pickers: ExpenseWizardPickers;
   markDirty: () => void;
+  parsedPaid: number;
   paidDigits: string;
   showDueDate: boolean;
   vis: ReturnType<typeof entryFieldVisibility>;
   fieldErrors: ExpenseWizardFieldErrors;
   selectedCategory: ExpenseCategory | undefined;
   purchaseLines?: WizardPurchaseLinesConfig | null;
+  installments?: ExpenseWizardInstallmentsProps | null;
 }) {
   const { t, locale, localizeDigits } = useI18n();
   const { form, values } = fields;
-  const { amount, periodFrom, periodTo, siteId, paidAll } = values;
+  const {
+    amount,
+    purchaseAt,
+    paymentMethod,
+    periodFrom,
+    periodTo,
+    siteId,
+    paidAll,
+  } = values;
   const {
     setIsProviderPageOpen,
     setProviderQuery,
@@ -146,6 +170,57 @@ export function ExpenseWizardDetailFields({
         </div>
       </div>
 
+      {/* Payment method and payment date only when paid > 0 */}
+      {parsedPaid > 0 && (
+        <>
+          <fieldset className="flex flex-col gap-1.5 border-0 p-0 m-0">
+            <legend className="mb-1.5 p-0 text-xs font-semibold text-foreground">
+              {t("paymentMethod")}
+            </legend>
+            <div className="flex flex-wrap items-center gap-1.5">
+              {WIZARD_PAYMENT_METHODS.map((option) => (
+                <Button
+                  key={option}
+                  type="button"
+                  variant={paymentMethod === option ? "default" : "secondary"}
+                  size="touch"
+                  aria-pressed={paymentMethod === option}
+                  onClick={() => {
+                    markDirty();
+                    fields.selectPaymentMethod(option);
+                  }}
+                >
+                  {t(closedPaymentMethodLabelKeys[option])}
+                </Button>
+              ))}
+            </div>
+          </fieldset>
+
+          <FormControlField
+            control={form.control}
+            name="paidAt"
+            label={t("paymentDate")}
+          >
+            {(field) => (
+              <WheelDateTimePicker
+                placeholder={t("paymentDate")}
+                value={field.value || purchaseAt}
+                onValueChange={(next) => {
+                  if (next) {
+                    markDirty();
+                    fields.setPaidAt(next);
+                  }
+                }}
+                locale={locale}
+                timeZone="Asia/Tehran"
+                size="touch"
+                className="w-full"
+              />
+            )}
+          </FormControlField>
+        </>
+      )}
+
       {/* Due date only while money is still owed */}
       {showDueDate && (
         <FormControlField
@@ -202,6 +277,33 @@ export function ExpenseWizardDetailFields({
           }}
         />
       )}
+
+      {/* Reference number */}
+      <FormControlField
+        control={form.control}
+        name="referenceNo"
+        label={t("referenceNo")}
+        htmlFor="wizard-expense-reference-no"
+      >
+        {(field) => (
+          <Input
+            ref={field.ref}
+            id="wizard-expense-reference-no"
+            size="touch"
+            value={field.value}
+            onChange={(e) => {
+              markDirty();
+              field.onChange(e);
+            }}
+            onBlur={field.onBlur}
+            placeholder={t("referenceNoPlaceholder")}
+            maxLength={100}
+          />
+        )}
+      </FormControlField>
+
+      {/* Optional installment schedule when paid < total */}
+      {installments && <ExpenseWizardInstallmentsSection {...installments} />}
 
       {/* Bill item lines & optional bill-first receive allocations */}
       {purchaseLines && (

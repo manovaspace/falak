@@ -110,7 +110,8 @@ export function ExpenseWizardPickersSheets({
         selectedId={accountId || null}
         onSelect={(id) => {
           markDirty();
-          fields.form.setValue("accountId", id ?? "");
+          const selected = (accountAll.data ?? []).find((a) => a.id === id);
+          fields.selectAccount(id ?? "", selected?.kind);
           closePickers();
         }}
         noneOption={
@@ -136,7 +137,7 @@ export function ExpenseWizardPickersSheets({
                   cardNumber: input.accountRef || undefined,
                 });
                 markDirty();
-                fields.form.setValue("accountId", created.id);
+                fields.selectAccount(created.id, created.kind);
                 closePickers();
               }}
             />

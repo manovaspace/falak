@@ -35,8 +35,8 @@ INSERT INTO expenses.payment_allocations(
 SELECT r.id, r.type, r.adjustment_direction, r.title,
   r.category_id, c.name_fa, c.name_en, c.nature,
   r.currency_code, r.denomination_code, r.entered_amount, r.amount_minor_units,
-  r.quantity, r.quantity_unit, r.notes, r.purchase_at, r.period_from, r.period_to,
-  r.due_on, COALESCE(pay.paid,0)::text AS amount_paid_minor_units, r.extras,
+  r.quantity, r.quantity_unit, r.notes, r.reference_no, r.purchase_at, r.period_from, r.period_to,
+  r.due_on, (COALESCE(pay.paid,0) + COALESCE(cred.allocated,0))::text AS amount_paid_minor_units, r.extras,
   r.account_id, pa.label AS account_label, pa.holder_name AS account_holder_name, pa.bank_name AS account_bank_name,
   r.to_money_account_id, pta.label AS to_account_label, pta.holder_name AS to_account_holder_name, pta.bank_name AS to_account_bank_name,
   r.provider_id, rc.name AS provider_name, r.counterparty_party_id, r.person_party_id,
@@ -62,6 +62,11 @@ LEFT JOIN LATERAL (SELECT COALESCE(SUM(pa2.amount_minor_units),0) AS paid FROM e
 		  )
 	)
 )) pay ON TRUE
+LEFT JOIN LATERAL (
+	SELECT COALESCE(SUM(ca.amount_minor_units),0) AS allocated
+	FROM expenses.credit_allocations ca
+	WHERE ca.org_id=r.org_id AND (ca.target_entry_id=r.id OR ca.credit_entry_id=r.id)
+) cred ON TRUE
 LEFT JOIN LATERAL (
 	SELECT COUNT(*)::int AS attachment_count
 	FROM expenses.attachments a
@@ -91,15 +96,15 @@ ORDER BY p.paid_at ASC, p.recorded_at ASC, p.id ASC;
 INSERT INTO expenses.expenses(
   id, org_id, type, record_status, posted_at, title, category_id,
   currency_code, denomination_code, entered_amount, amount_minor_units,
-  quantity, quantity_unit, notes, purchase_at, period_from, period_to, due_on,
+  quantity, quantity_unit, notes, reference_no, purchase_at, period_from, period_to, due_on,
   extras, account_id, provider_id, counterparty_party_id, person_party_id, site_id,
   uploader_subject, source_module, source_type, source_id, source_version
 ) VALUES (
   $1, $2, $3, 'posted', now(), $4, $5,
   'IRR', 'toman', $6, $7,
-  $8, $9, $10, $11, $12, $13, $14,
-  $15, $16, $17, $18, $19, $20,
-  $21, $22, $23, $24, $25
+  $8, $9, $10, $11, $12, $13, $14, $15,
+  $16, $17, $18, $19, $20, $21,
+  $22, $23, $24, $25, $26
 );
 
 -- name: InsertTransferRecord :exec

@@ -17,7 +17,7 @@ Record a purchase with its receipt photo, its amount, and whatever I have alread
 ## Entry points
 - «ثبت خرید جدید» in the header of `/finance/expenses`, or the floating button below `lg`.
 - Both push `/finance/expenses?action=expense` (`apps/web/src/shell/OpsFrame.tsx`, `handleAction`).
-- Staff never get the wizard. The gate is the role and the `finance` module, not `finance.entries.write` (`apps/web/src/lib/operations.ts`).
+- Entry creation is gated by `canOpenEntryCreate(can)` (`canWriteEntries(can) || canRecordTransfers(can)`, `apps/web/src/lib/entry-rules.ts` and `apps/web/src/lib/operations.ts`). Inside `ExpenseWizard`, `allowedCreateEntryTypes(can)` limits the entry-type switch to `"out"` and `"in"` for `finance.entries.write` / `finance.entries.write.own`, and `"transfer"` for `finance.transfers.record`. Transfer-only callers start directly on Step 1.
 
 ## Steps
 1. Step «فاکتور» (Receipt). By default attachments are optional («عکس فاکتور اختیاریه؛ اگه عکس نداری همینجا ادامه بده.», flagging entries without a receipt as «بدون رسید»); a category's `attachment` toggle can make attachments required or hidden. Choose «عکس‌برداری مستقیم» (take photo) or «انتخاب از گالری / فایل» (gallery or files). Drag and drop works on the drop area. Up to 20 captioned attachments (`receipt` or `other`) are supported. Tap an attached photo to view it full size, or change or remove it. Primary button: «ادامه» with an attachment, «ادامه بدون تصویر» without.
@@ -25,13 +25,18 @@ Record a purchase with its receipt photo, its amount, and whatever I have alread
    - «تاریخ تراکنش» (transaction date and time). Defaults to now in `Asia/Tehran` (`WheelDateTimePicker`). Quick links «امروز» and «دیروز» shift the Tehran day while keeping the time.
    - «دسته‌بندی هزینه» (category). Opens a picker sheet with search. Defaults to the first active category.
    - «عنوان خرید» (title). Optional.
+   - «شماره فاکتور / مرجع» (`reference_no`, D6). Optional, unique per `(org_id, counterparty_party_id)` for non-void entries (`409 duplicate_reference_no`).
    - «مبلغ هزینه» (amount), in «تومان».
    - «حساب» (account). Picker with «بدون حساب» (no account), shown while paid is 0. «افزودن حساب» adds one inline.
-   - «تامین‌کننده» (provider). Picker with «بدون تامین‌کننده». «افزودن تامین‌کننده» adds one inline.
+   - «تامین‌کننده» (provider / counterparty, via `GET /api/v1/parties/lookup` per D7). Picker with «بدون تامین‌کننده». «افزودن تامین‌کننده» adds one inline.
    - «پرداخت‌شده» (paid), in «تومان». The checkbox «تسویه کامل» (paid in full) sets paid to the amount and follows later amount edits. Typing in paid clears the checkbox.
-   - «تاریخ سررسید» (due date). Shown only while amount > 0 and paid < amount.
+   - «روش پرداخت» (payment method, D1). Shown when `paid > 0`: `cash`, `bank_transfer`, `card_on_pos`, `other`, defaulting from the selected money account kind (`cash` → `cash`, `bank` → `bank_transfer`, `card` → `card_on_pos`, else `other`). Cheque payments remain in `PaymentSheet` («ثبت پرداخت»).
+   - «تاریخ پرداخت» (payment date, D2). Optional `WheelDateTimePicker` (`Asia/Tehran`) shown when `paid > 0`, defaulting to the purchase date.
+   - «تاریخ سررسید» (due date) and optional installment schedule (`expenses.entry_installments`, D5). Due date is shown while amount > 0 and paid < amount; optional installment rows must sum to the entry total and track FIFO paid status on bills/financing entries.
+   - Credit-note / refund allocation (`expenses.credit_allocations`, D4). For `in` credit/refund entries, allows linking to open `out` bill(s) of the same counterparty.
    - «مرکز» (site). Shown only when the organization has more than one active site; defaults to «کل کسب‌وکار» (organization-wide overhead).
-   - «توضیحات و اقلام» (notes). Optional.
+   - «توضیحات» (notes, D8). Optional (distinct from «اقلام فاکتور و تحویل انبار»).
+   - «اقلام فاکتور و تحویل انبار» (bill item lines & inventory receive, #1243; `ExpenseWizardItemLinesSection`). Shown for `out` entries with an active `orgId` when `selectedCategory?.field_toggles?.item_lines !== "hidden"` (optional or required per `field_toggles.item_lines`). Allows adding item lines (description/catalog item, quantity, unit price), applying the lines total to the entry amount («اعمال جمع اقلام به‌عنوان مبلغ»), and attaching bill-first `receive_allocations` (location + quantity) when the `inventory` module is enabled and an item is chosen.
 3. Tap «ثبت» (Record). It is disabled until: amount > 0, a category is set, paid is not above amount, and an account is set when paid > 0.
 4. Success shows «خرید جا گرفت و ذخیره شد!» with «بازگشت به خانه» (Return home), which closes the wizard. The list refreshes.
 
@@ -47,7 +52,7 @@ Record a purchase with its receipt photo, its amount, and whatever I have alread
 - **File error:** «فایل از ۱۰ مگابایت بزرگتره؛ یه فایل کوچیکتر بفرستین.» (over 10 MiB) or «فقط عکس JPEG یا PNG و فایل PDF قبوله؛ بقیه ونه.» (other type). The file is not attached.
 - **Draft restored:** reopening the wizard restores the last values and step (see Rules).
 - **Success:** the success screen replaces the form.
-- **No permission:** the wizard opens for any non-staff role. Without `finance.entries.write` or `finance.entries.write.own` the submit fails with the generic error (inferred from the API route guard; see Open questions).
+- **No permission:** `canOpenEntryCreate(can)` (`apps/web/src/lib/operations.ts`, `entry-rules.ts`) hides the wizard entry point when the caller has neither `finance.entries.write` / `finance.entries.write.own` nor `finance.transfers.record`; `ExpensesPage` hides the add-expense button without `canWriteEntries(can)`. Inside the wizard, `allowedCreateEntryTypes(can)` (`ExpenseWizard.tsx:69`, `entry-rules.ts:43-52`) restricts available entry types to those the caller is permitted to create.
 
 ## Rules
 - Amounts and paid are whole «تومان» digits.
@@ -78,9 +83,7 @@ Record a purchase with its receipt photo, its amount, and whatever I have alread
 - Storybook: `flows-finance-expensecreate--create-expense`
 
 ## Open questions
-- The wizard and its entry button do not check `finance.entries.write` / `finance.entries.write.own`. A role with only `finance.entries.read` sees a form that fails on submit. Gate it?
-- Closing with only notes, an account or a provider typed clears the draft with no prompt. The prompt covers only photo, amount and title. Intended?
+- Closing with only notes, an account or a provider typed clears the draft with no prompt. The prompt covers only photo, amount, title and item lines. Intended?
 - A draft that names an account or provider deactivated since it was saved: the picker lists active rows only, so the label is blank while the id still submits (inferred). Drop the id or keep it?
 - The upload hint says «JPG، PNG، WebP یا PDF»; the code accepts only JPEG, PNG and PDF. Fix the copy or the code.
-- The notes label «توضیحات و اقلام» (Notes & Items) suggests line items, but the wizard has no line items. Keep the label?
 - The OCR notice promises a future feature. Keep it?

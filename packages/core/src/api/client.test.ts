@@ -755,6 +755,38 @@ describe("assets paths", () => {
   });
 });
 
+describe("money-domain party balances, credit allocations, and installments paths", () => {
+  it("routes party balances, credit allocations, and installments through the generated SDK", async () => {
+    const { client, calls } = recordingClient({ items: [] });
+
+    await client.listPartyBalances();
+    await client.listEntryCreditAllocations("entry-1");
+    await client.createEntryCreditAllocation("entry-1", {
+      target_entry_id: "entry-2",
+      amount_minor_units: "50000",
+    });
+    await client.putEntryInstallments("entry-1", {
+      installments: [
+        {
+          installment_no: 1,
+          due_on: "2026-04-01",
+          amount_minor_units: "100000",
+        },
+      ],
+    });
+
+    assert.equal(calls.length, 4);
+    assert.equal(calls[0]?.path, "/expenses/party-balances");
+    assert.equal(calls[0]?.init?.method, "GET");
+    assert.equal(calls[1]?.path, "/entries/entry-1/credit-allocations");
+    assert.equal(calls[1]?.init?.method, "GET");
+    assert.equal(calls[2]?.path, "/entries/entry-1/credit-allocations");
+    assert.equal(calls[2]?.init?.method, "POST");
+    assert.equal(calls[3]?.path, "/entries/entry-1/installments");
+    assert.equal(calls[3]?.init?.method, "PUT");
+  });
+});
+
 describe("client.ts source guards", () => {
   it("passes a client property to every call of a named import from ./generated", () => {
     const sourceFile = parseClientSource();
