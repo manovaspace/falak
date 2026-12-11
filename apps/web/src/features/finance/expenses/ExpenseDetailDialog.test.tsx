@@ -5,6 +5,7 @@ import type { Expense } from "../../../lib/store";
 import { opsApi } from "../../../shared/api";
 import {
   cleanup,
+  fireEvent,
   makeTestQueryClient,
   renderWithProviders,
   resetTestSession,
@@ -39,6 +40,10 @@ describe("ExpenseDetailDialog layout and detail view", () => {
   const origListCats = opsApi.listExpenseCategories.bind(opsApi);
   const origListAccs = opsApi.listAccounts.bind(opsApi);
   const origListMoney = opsApi.listMoneyAccounts.bind(opsApi);
+  const origGetMoney = opsApi.getMoneyAccount.bind(opsApi);
+  const origListReconciliations =
+    opsApi.listMoneyAccountReconciliations.bind(opsApi);
+  const origGetProvider = opsApi.getProvider.bind(opsApi);
   const origDownload = opsApi.downloadExpenseFile.bind(opsApi);
 
   afterEach(() => {
@@ -47,6 +52,9 @@ describe("ExpenseDetailDialog layout and detail view", () => {
     opsApi.listExpenseCategories = origListCats;
     opsApi.listAccounts = origListAccs;
     opsApi.listMoneyAccounts = origListMoney;
+    opsApi.getMoneyAccount = origGetMoney;
+    opsApi.listMoneyAccountReconciliations = origListReconciliations;
+    opsApi.getProvider = origGetProvider;
     opsApi.downloadExpenseFile = origDownload;
   });
 
@@ -162,5 +170,186 @@ describe("ExpenseDetailDialog layout and detail view", () => {
 
     assert.ok(screen.getByRole("button", { name: messages.fa.viewFullImage }));
     assert.ok(screen.getByText(messages.fa.downloadImage));
+  });
+
+  it("opens stacked account detail sheets for transfer from/to accounts and returns to the transaction on close", () => {
+    seedTestSession(["finance.entries.read", "finance.accounts.read"]);
+    const queryClient = makeClient();
+    const fromAccount = {
+      id: "acc-from",
+      label: "صندوق شعبه",
+      kind: "cash" as const,
+      isActive: true,
+      isTipBox: false,
+      balanceMinor: 1_000_000,
+    };
+    const toAccount = {
+      id: "acc-to",
+      label: "حساب بانکی",
+      kind: "bank" as const,
+      isActive: true,
+      isTipBox: false,
+      balanceMinor: 5_000_000,
+    };
+    queryClient.setQueryData(moneyAccountKeys.list("", true), [
+      fromAccount,
+      toAccount,
+    ]);
+    opsApi.getMoneyAccount = async (id) =>
+      ({
+        id,
+        label: id === "acc-from" ? "صندوق شعبه" : "حساب بانکی",
+        kind: id === "acc-from" ? "cash" : "bank",
+        is_active: true,
+        is_tip_box: false,
+        balance_minor_units: 1_000_000,
+      }) as unknown as Awaited<ReturnType<typeof opsApi.getMoneyAccount>>;
+    opsApi.listMoneyAccountReconciliations = async () => ({
+      items: [],
+      page: 1,
+      page_size: 20,
+      total: 0,
+    });
+
+    const transferExpense = {
+      ...SAMPLE_EXPENSE,
+      type: "transfer" as const,
+      accountId: "acc-from",
+      toMoneyAccountId: "acc-to",
+      moneyAccountName: "صندوق شعبه",
+      toMoneyAccountName: "حساب بانکی",
+    } as unknown as Expense;
+
+    let closed = false;
+    renderWithProviders(
+      <ExpenseDetailDialog
+        expense={transferExpense}
+        open={true}
+        categoryName={undefined}
+        uploaderName="علی"
+        canRecord={false}
+        canEdit={false}
+        canReadHistory={false}
+        canRestore={false}
+        detailStatus="ready"
+        onClose={() => {
+          closed = true;
+        }}
+        onRetryDetail={() => {}}
+        onRecordPayment={() => {}}
+        onVoid={() => {}}
+      />,
+      { queryClient },
+    );
+
+    const fromBtn = screen.getByRole("button", {
+      name: new RegExp(messages.fa.entryFromAccount),
+    });
+    assert.equal(fromBtn.getAttribute("href"), null);
+    fireEvent.click(fromBtn);
+
+    assert.ok(screen.getByRole("heading", { name: "صندوق شعبه" }));
+    assert.equal(screen.getAllByRole("dialog", { hidden: true }).length, 2);
+    const activeFromDialog = screen.getByRole("dialog");
+    assert.ok(
+      within(activeFromDialog).getByRole("heading", { name: "صندوق شعبه" }),
+    );
+
+    fireEvent.click(
+      within(activeFromDialog).getByRole("button", {
+        name: messages.fa.close,
+      }),
+    );
+    assert.equal(closed, false);
+    assert.equal(screen.getAllByRole("dialog", { hidden: true }).length, 1);
+    assert.ok(
+      screen.getByRole("heading", { name: messages.fa.expenseDetails }),
+    );
+
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: new RegExp(messages.fa.entryToAccount),
+      }),
+    );
+    assert.ok(screen.getByRole("heading", { name: "حساب بانکی" }));
+    assert.equal(screen.getAllByRole("dialog", { hidden: true }).length, 2);
+    const activeToDialog = screen.getByRole("dialog");
+
+    fireEvent.click(
+      within(activeToDialog).getByRole("button", {
+        name: messages.fa.close,
+      }),
+    );
+    assert.equal(closed, false);
+    assert.equal(screen.getAllByRole("dialog", { hidden: true }).length, 1);
+  });
+
+  it("opens stacked provider detail sheet when tapping provider card and keeps transaction open on close", async () => {
+    seedTestSession(["finance.entries.read"]);
+    const queryClient = makeClient();
+    opsApi.getProvider = async (id) =>
+      ({
+        id,
+        name: "تامین‌کننده نمونه",
+        is_active: true,
+        summary: {
+          expense_count: 1,
+          total_minor_units: 1_000_000,
+          paid_minor_units: 400_000,
+          remaining_minor_units: 600_000,
+        },
+      }) as unknown as Awaited<ReturnType<typeof opsApi.getProvider>>;
+
+    const expenseWithProvider = {
+      ...SAMPLE_EXPENSE,
+      counterpartyPartyId: "prov-1",
+      counterpartyName: "تامین‌کننده نمونه",
+    } as unknown as Expense;
+
+    let closed = false;
+    renderWithProviders(
+      <ExpenseDetailDialog
+        expense={expenseWithProvider}
+        open={true}
+        categoryName="لبنیات"
+        uploaderName="علی"
+        canRecord={false}
+        canEdit={false}
+        canReadHistory={false}
+        canRestore={false}
+        detailStatus="ready"
+        onClose={() => {
+          closed = true;
+        }}
+        onRetryDetail={() => {}}
+        onRecordPayment={() => {}}
+        onVoid={() => {}}
+      />,
+      { queryClient },
+    );
+
+    const providerBtn = screen.getByRole("button", {
+      name: new RegExp(messages.fa.provider),
+    });
+    fireEvent.click(providerBtn);
+
+    assert.equal(screen.getAllByRole("dialog", { hidden: true }).length, 2);
+    const activeProviderDialog = screen.getByRole("dialog");
+    assert.ok(
+      await within(activeProviderDialog).findByRole("heading", {
+        name: "تامین‌کننده نمونه",
+      }),
+    );
+
+    fireEvent.click(
+      within(activeProviderDialog).getByRole("button", {
+        name: messages.fa.close,
+      }),
+    );
+    assert.equal(closed, false);
+    assert.equal(screen.getAllByRole("dialog", { hidden: true }).length, 1);
+    assert.ok(
+      screen.getByRole("heading", { name: messages.fa.expenseDetails }),
+    );
   });
 });

@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import { Button } from "@manovaspace/ui";
 import Icon from "../../../components/Icon";
 import { formatExpenseDueDate } from "../../../lib/expense-payments";
 import { formatFileSize } from "../../../lib/file-size";
@@ -18,6 +18,8 @@ export type ExpenseDetailMetaProps = {
   toAccountText: string | undefined;
   partyId: string | undefined;
   partyLabel: string | undefined;
+  onOpenAccount: (accountId: string) => void;
+  onOpenProvider: (providerId: string) => void;
 };
 
 /** Metadata grid, title and notes of the detail view. */
@@ -31,6 +33,8 @@ export function ExpenseDetailMeta({
   toAccountText,
   partyId,
   partyLabel,
+  onOpenAccount,
+  onOpenProvider,
 }: ExpenseDetailMetaProps) {
   const { locale, t, localizeDigits } = useI18n();
   return (
@@ -119,61 +123,31 @@ export function ExpenseDetailMeta({
           </div>
         )}
         {expense.accountId && accountText && (
-          <Link
-            href={`/finance/accounts?open=${encodeURIComponent(expense.accountId)}`}
-            className="flex min-h-11 items-center justify-between gap-2 p-2.5 rounded-lg bg-muted/40"
-          >
-            <span className="min-w-0">
-              <span className="text-muted-foreground block text-xs">
-                {isTransfer ? t("entryFromAccount") : t("expenseAccount")}
-              </span>
-              <span className="font-semibold text-foreground mt-0.5 block truncate">
-                {accountText}
-              </span>
-            </span>
-            <Icon
-              name="chevron"
-              className="size-4 text-muted-foreground shrink-0 rtl:-scale-x-100"
-            />
-          </Link>
+          <MetaCardButton
+            label={isTransfer ? t("entryFromAccount") : t("expenseAccount")}
+            value={accountText}
+            onClick={() => {
+              if (expense.accountId) onOpenAccount(expense.accountId);
+            }}
+          />
         )}
         {isTransfer && expense.toMoneyAccountId && toAccountText && (
-          <Link
-            href={`/finance/accounts?open=${encodeURIComponent(expense.toMoneyAccountId)}`}
-            className="flex min-h-11 items-center justify-between gap-2 p-2.5 rounded-lg bg-muted/40"
-          >
-            <span className="min-w-0">
-              <span className="text-muted-foreground block text-xs">
-                {t("entryToAccount")}
-              </span>
-              <span className="font-semibold text-foreground mt-0.5 block truncate">
-                {toAccountText}
-              </span>
-            </span>
-            <Icon
-              name="chevron"
-              className="size-4 text-muted-foreground shrink-0 rtl:-scale-x-100"
-            />
-          </Link>
+          <MetaCardButton
+            label={t("entryToAccount")}
+            value={toAccountText}
+            onClick={() => {
+              if (expense.toMoneyAccountId) {
+                onOpenAccount(expense.toMoneyAccountId);
+              }
+            }}
+          />
         )}
         {partyId && partyLabel && (
-          <Link
-            href={`/finance/providers?open=${encodeURIComponent(partyId)}`}
-            className="flex min-h-11 items-center justify-between gap-2 p-2.5 rounded-lg bg-muted/40"
-          >
-            <span className="min-w-0">
-              <span className="text-muted-foreground block text-xs">
-                {t("provider")}
-              </span>
-              <span className="font-semibold text-foreground mt-0.5 block truncate">
-                {partyLabel}
-              </span>
-            </span>
-            <Icon
-              name="chevron"
-              className="size-4 text-muted-foreground shrink-0 rtl:-scale-x-100"
-            />
-          </Link>
+          <MetaCardButton
+            label={t("provider")}
+            value={partyLabel}
+            onClick={() => onOpenProvider(partyId)}
+          />
         )}
       </div>
 
@@ -200,5 +174,40 @@ export function ExpenseDetailMeta({
         </div>
       )}
     </>
+  );
+}
+
+function MetaCardButton({
+  label,
+  value,
+  onClick,
+}: {
+  label: string;
+  value: string;
+  onClick: () => void;
+}) {
+  return (
+    <div className="rounded-lg bg-muted/40">
+      <Button
+        type="button"
+        variant="ghost"
+        size="touch"
+        onClick={onClick}
+        className="w-full justify-between gap-2"
+      >
+        <span className="min-w-0 text-start">
+          <span className="text-muted-foreground block text-xs font-normal">
+            {label}
+          </span>
+          <span className="font-semibold text-foreground mt-0.5 block truncate">
+            {value}
+          </span>
+        </span>
+        <Icon
+          name="chevron"
+          className="size-4 text-muted-foreground shrink-0 rtl:-scale-x-100"
+        />
+      </Button>
+    </div>
   );
 }

@@ -15,7 +15,7 @@ status: current
 Fix a wrong field on a purchase, and see or restore an earlier version of it.
 
 ## Entry points
-- Tap a row on `/finance/expenses`. The detail sheet «جزئیات خرید» (Expense Details) opens full screen.
+- Tap a row on `/finance/expenses`. The detail sheet «جزئیات تراکنش» (Transaction Details) opens full screen.
 - Pen icon «ویرایش» (Edit) in the sheet header on the detail view. Needs `finance.entries.write` and `finance.entries.read`.
 - History icon «تاریخچه» (History) in the sheet header on the detail view. Needs `finance.history.read`.
 - Tap an older version in the history to open «نسخه {n}» (Version {n}).
@@ -60,6 +60,7 @@ Fix a wrong field on a purchase, and see or restore an earlier version of it.
 - Restore does not change payments. The copy says so («پرداخت‌ها تغییر نمی‌کنند»). The handbook says the file and uploader are not restored too (inferred: server restore code not read).
 - Purchase moment is picked in `Asia/Tehran` (Jalali date and 24-hour time via `WheelDateTimePicker`) and sent as a UTC ISO-8601 instant. Due date stays a calendar date (`OptionalWheelDatePicker`). Timestamps show in `Asia/Tehran`.
 - After an edit or a restore, the detail shows the saved notice.
+- Tapping an account card («حساب», «از حساب», or «به حساب») or the provider card («تامین‌کننده») in the detail view opens that account's or provider's detail sheet on top of the transaction detail sheet; closing the stacked sheet returns to the same transaction detail, still open.
 
 ## Acceptance
 - Given an expense at version 3 at 390, when the owner taps the pen, changes the title and taps «ذخیره», then the detail shows «تغییرات ذخیره شد.» and a new edited revision appears in history.
@@ -69,6 +70,7 @@ Fix a wrong field on a purchase, and see or restore an earlier version of it.
 - Given the current version in history at 390, then its row shows «نسخه فعلی» and does not open anything.
 - Given more than 20 revisions at 390, then «نمایش موارد بیشتر» shows and loads the next 20.
 - Given an account with `finance.history.read` but without `finance.history.restore` at 390, then no restore button shows in any version view.
+- Given a transaction's detail sheet is open at 390, 768, or 1440, when the user taps an account card («حساب», «از حساب», or «به حساب») or the provider card («تامین‌کننده»), then the corresponding detail sheet opens on top, and closing it returns to the same transaction detail, still open.
 
 ## Screens
 - `/finance/expenses` with the detail sheet, at 390, 768, 1440

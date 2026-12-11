@@ -474,6 +474,12 @@ Agents add an entry the same day the owner decides something; the open questions
 - **Where applied:** `docs/product/open-decisions.md`, `docs/flows/finance/expense-create.md`, `apps/api/internal/modules/expenses/`, `apps/web/src/features/finance/`.
 - **Source:** owner-delegated, 2026-12-10 (manovaspace/falak#1255).
 
+### 2026-12-11 · Transaction detail account and provider cards open stacked sheets
+- **Decision:** Tapping an account card («حساب», «از حساب», or «به حساب») or the provider card («تامین‌کننده») inside «جزئیات تراکنش» opens `FinanceAccountDetailSheet` or `ProviderDetailSheet` on top of the transaction detail sheet instead of navigating away to `/finance/accounts?open=<id>` or `/finance/providers?open=<id>`. Closing the stacked sheet returns to the same transaction detail, still open.
+- **Why:** Keeps users in context on one `full` sheet (`docs/ui/rules.md`), matching payment sheets and avoiding lost transaction detail state on route change.
+- **Where applied:** `apps/web/src/features/finance/expenses/ExpenseDetailMeta.tsx`, `apps/web/src/features/finance/expenses/ExpenseDetailView.tsx`, `docs/flows/finance/expense-edit-and-history.md` (manovaspace/falak#1283).
+- **Source:** owner, 2026-12-11 (manovaspace/falak#1283 Option A).
+
 ## Open questions for the owner
 
 Maintained, not append-only. When a question is answered, add a dated entry above and delete the question here.
