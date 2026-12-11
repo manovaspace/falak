@@ -9,7 +9,7 @@ Read the repo guide first: [../../AGENTS.md](../../AGENTS.md).
 
 Port 10103. Platform staff administration interface for managing Falak tenants, subscriptions, limits, module upgrade requests, and audit logs.
 
-Deploy: see [DEPLOYMENT.md, Staff console on the demo](../../DEPLOYMENT.md#staff-console-on-the-demo).
+Internal deployment details live in `handbook/docs/clients/manova/products/falak/deployment.md`.
 
 ## Rules
 - Neutral theme only (`@manovaspace/tokens` neutral Orbit palette).

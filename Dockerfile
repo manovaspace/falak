@@ -7,7 +7,7 @@ WORKDIR /app
 ARG API_INTERNAL_URL=http://api:10101
 ENV API_INTERNAL_URL=${API_INTERNAL_URL}
 
-COPY package.json bun.lock bunfig.toml .npmrc ./
+COPY package.json bun.lock bunfig.toml ./
 COPY apps ./apps
 COPY packages ./packages
 

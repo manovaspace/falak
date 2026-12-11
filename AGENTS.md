@@ -7,6 +7,7 @@ see_also:
   - handbook/docs/clients/manova/products/falak/modules/finance.md
   - handbook/docs/clients/manova/products/falak/modules/people.md
   - handbook/docs/clients/manova/products/falak/services.md
+  - handbook/docs/clients/manova/products/falak/deployment.md
   - handbook/docs/clients/fryto/overview.md
   - handbook/docs/orbit/guides/client-ui-conventions.md
   - handbook/docs/orbit/guides/locale-data-display.md
@@ -80,7 +81,7 @@ Dev server runs on **port 10102**.
 - **Monorepo packages:** `@falak/core` and `@manovaspace/versioning` are located inside `packages/*`, enabling completely self-contained builds in Vercel, Docker, or offline environments.
 - **Authentication:** Orbit Auth owns real sign-in. People sign in with a username, email or mobile number and a password (the web app sends a mobile number as an E.164 `identifier`), or with Google through the hand-off in ADR-062. Accounts, invitations and access rules are in `docs/accounts-and-access.md`. The API proxies sign-in to the Orbit gateway (`ORBIT_AUTH_GATEWAY_URL`) and sets the refresh cookie itself: `falak_refresh`, `Path=/api/v1`, `HttpOnly`, `Secure` (when `COOKIE_SECURE`), `SameSite=Strict`, no `Domain`, so it is host-only and the web rewrite keeps it same-origin. The web app keeps the access token in memory only and restores the session from that cookie. Access tokens carry the `org` claim and nothing else about roles; a token without one is refused with `403 org_required` (there is no default tenant: `DEFAULT_ORG_ID` is read only by the migration backfill, the operator commands and the explicit `TENANCY_FALLBACK=on` escape hatch). A successful Orbit sign-in does not grant Falak access until an Admin assigns a role. Sign-in, OTP request and OTP verify are rate limited in the identity module (`AuthLimits`): 30 requests a minute per client address, 5 failed attempts per identifier and 3 OTP sends per identifier in 15 minutes. The client address comes from `X-Forwarded-For` only when `TRUST_PRIVATE_PROXIES=true` (behind the shared Caddy); logout revokes the refresh token by rotating it.
 - **Domain separation:** Never import `@falak/people` into `@falak/core`. Core manages inventory and cold-chain storage; People manages payroll and KPIs.
-- **API process modes:** the demo runs four API processes: `apps/api/cmd/all` on `10101` plus the split `cmd/identity` on `10108`, `cmd/inventory` on `10110` and `cmd/expenses` on `10111`, each with its own database connection. Caddy (`manova-infra/caddy/falak-api.caddy`) routes disjoint `/api/v1/*` prefixes to the split processes and everything else (branding, version routes) to `cmd/all`; `/internal/*` is never public. `cmd/server` is a thin alias for `cmd/all`. Expenses tables live in schema `expenses`, identity tables in `identity` and inventory tables in `inventory`; split processes resolve identity through `IDENTITY_MODE`. Module wiring is in `internal/app`; modules never read another module's tables. See `apps/api/docs/migrations.md` for the named rollbacks.
+- **API process modes:** the API supports an all-in-one binary (`apps/api/cmd/all`, port `10101`; `cmd/server` is a thin alias) and split service binaries (`cmd/identity` on `10108`, `cmd/inventory` on `10110`, `cmd/expenses` on `10111`). `/internal/*` is never public. Expenses tables live in schema `expenses`, identity tables in `identity` and inventory tables in `inventory`; split processes resolve identity through `IDENTITY_MODE`. Module wiring is in `internal/app`; modules never read another module's tables. See `apps/api/docs/migrations.md` for the named rollbacks.
 
 
 ## Tenant hosts
@@ -128,14 +129,9 @@ Demo web: [`fryto.falak.demo.manova.space`](https://fryto.falak.demo.manova.spac
 
 ## Deployment environments
 
-- Falak initially has one hosted environment: **dev**, with the API on Manova's shared VPS alongside demos and selected production services and the web app on Vercel.
-- The tenant web host `*.falak.demo.manova.space` is a DNS-only wildcard CNAME to Vercel, so it no longer routes to host port `10102`; the demo deploy tarball is API only. `.github/workflows/vercel.yml` deploys the web app. The Go API is `api.falak.demo.manova.space` behind shared Caddy on host port `10101`; this is not a dedicated demo machine.
-- The API attaches each new tenant host to the Vercel web project for TLS issuance. It does this only when `VERCEL_TOKEN` and `VERCEL_PROJECT_ID` are set; `VERCEL_TEAM_ID` is optional and needed only for a team project. Setting only one of the two is rejected. Names and descriptions are in `apps/api/.env.schema.yaml`; the parsing is `VercelFromEnv` in `apps/api/internal/platform/config/config.go`. Set the values in the environment, never in the repository.
-- Shared Caddy configuration lives in `clients/manova/manova-infra/caddy/falak-api.caddy`; Caddy ownership and reloads stay in `manova-infra`.
-- Staging and production are future environments. Do not add their routes, ports, or secrets until they are provisioned.
-- When another environment is added, give it its own hostname, allocated host port, Compose project/configuration, and environment config; route it through shared Caddy to its matching upstream. Keep Caddy ownership in `manova-infra`.
-- Inventory, expenses, role assignments, and People are PostgreSQL-backed. Expense files use a private environment-specific bucket on Manova's shared S3-compatible service with bucket-scoped credentials. Back up the database and objects under one recovery plan. Do not treat localStorage as a security boundary.
-- See [`DEPLOYMENT.md`](DEPLOYMENT.md).
+- The web app deploys to Vercel via `.github/workflows/vercel.yml`, and the API attaches each new tenant host to the Vercel web project for TLS issuance when `VERCEL_TOKEN` and `VERCEL_PROJECT_ID` are set (`VERCEL_TEAM_ID` is optional and needed only for a team project; setting only one of the two is rejected). Names and descriptions are in `apps/api/.env.schema.yaml`; parsing is `VercelFromEnv` in `apps/api/internal/platform/config/config.go`. Set values in the runtime environment, never in the repository.
+- Inventory, expenses, role assignments, and People are PostgreSQL-backed. Expense files use a private environment-specific S3-compatible bucket with bucket-scoped credentials. Back up the database and objects under one recovery plan. Do not treat `localStorage` as a security boundary.
+- Internal Manova deployment topology and routing runbooks live in `handbook/docs/clients/manova/products/falak/deployment.md`.
 
 ## Docs
 
@@ -211,7 +207,7 @@ A closed issue is done. `triage` and `backlog` are deprecated; do not use them.
 - PostgreSQL is mandatory for API startup. Inventory is API-backed; People data is API-backed; the client never decides authorization.
 - Prefer npm semver for `@manovaspace/*` outside the Manova workspace `workspace:` co-dev path.
 - Do not mix payroll/KPI entities into `@falak/core`; People is a sibling module (see the handbook page `handbook/docs/clients/manova/products/falak/modules/people.md`).
-- GitHub: `https://github.com/manovaspace/falak` (private)
+- GitHub: `https://github.com/manovaspace/falak` (source-available, educational/inspection only — see `LICENSE`)
 
 ## Verification
 

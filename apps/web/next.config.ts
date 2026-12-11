@@ -182,7 +182,6 @@ const nextConfig: NextConfig = {
     "*.falak.manova.space",
     "127.0.0.1",
     "localhost",
-    "192.168.1.121",
     "192.168.*.*",
     "10.*.*.*",
     "172.16.*.*",
