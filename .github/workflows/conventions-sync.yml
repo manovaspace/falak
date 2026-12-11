@@ -14,4 +14,4 @@ permissions:
 jobs:
   sync:
     if: github.repository == 'manovaspace/falak'
-    uses: manovaspace/ci/.github/workflows/conventions-sync.yml@v1
+    uses: manovaspace/ci/.github/workflows/conventions-sync.yml@6d49a5b20cb4f350db1e9bd84ff9a0d613b4d43e # v1

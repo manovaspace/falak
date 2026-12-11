@@ -44,30 +44,60 @@ module="github.com/manovaspace/falak/apps/api/internal/versioning"
 ldflags="-s -w -X ${module}.releaseVersion=${version} -X ${module}.buildCommit=${commit} -X ${module}.buildTimestamp=${built_at}"
 printf 'build-demo-dist: version=%s commit=%s built_at=%s\n' "$version" "$commit" "$built_at"
 
-echo "build-demo-dist: building API binaries"
+echo "build-demo-dist: building API binaries and staff console in parallel"
 rm -rf -- "$dist"
 mkdir -p -- "$dist/api"
-(
-  cd "$root/apps/api"
-  GOWORK=off CGO_ENABLED=0 go build -trimpath -ldflags="$ldflags" \
-    -o "$dist/api/falak-api" ./cmd/server
-  GOWORK=off CGO_ENABLED=0 go build -trimpath -ldflags="$ldflags" \
-    -o "$dist/api/falak-migrate" ./cmd/migrate
-  GOWORK=off CGO_ENABLED=0 go build -trimpath -ldflags="$ldflags" \
-    -o "$dist/api/falak-identity" ./cmd/identity
-  GOWORK=off CGO_ENABLED=0 go build -trimpath -ldflags="$ldflags" \
-    -o "$dist/api/falak-expenses" ./cmd/expenses
-  GOWORK=off CGO_ENABLED=0 go build -trimpath -ldflags="$ldflags" \
-    -o "$dist/api/falak-inventory" ./cmd/inventory
-)
+log_dir="$(mktemp -d)"
+trap 'rm -rf -- "$log_dir"' EXIT
 
-echo "build-demo-dist: building staff console"
-(
+pids=()
+names=()
+logs=()
+
+start_job() {
+  local name="$1"
+  local log="$log_dir/${#pids[@]}-${name}.log"
+  shift
+  names+=("$name")
+  logs+=("$log")
+  (
+    "$@"
+  ) >"$log" 2>&1 &
+  pids+=("$!")
+}
+
+build_go() {
+  local out="$1"
+  local pkg="$2"
+  cd "$root/apps/api"
+  GOWORK=off CGO_ENABLED=0 go build -trimpath -ldflags="$ldflags" -o "$out" "$pkg"
+}
+
+build_console() {
   cd "$root"
   bun install --frozen-lockfile
   NEXT_STANDALONE=1 NEXT_TELEMETRY_DISABLED=1 API_INTERNAL_URL=http://api:10101 \
     bun run --cwd apps/console build
-)
+}
+
+start_job "falak-api" build_go "$dist/api/falak-api" ./cmd/server
+start_job "falak-migrate" build_go "$dist/api/falak-migrate" ./cmd/migrate
+start_job "falak-identity" build_go "$dist/api/falak-identity" ./cmd/identity
+start_job "falak-expenses" build_go "$dist/api/falak-expenses" ./cmd/expenses
+start_job "falak-inventory" build_go "$dist/api/falak-inventory" ./cmd/inventory
+start_job "console" build_console
+
+failed=0
+for i in "${!pids[@]}"; do
+  status=0
+  wait "${pids[$i]}" || status=$?
+  echo "=== build-demo-dist: ${names[$i]} (exit $status) ==="
+  cat "${logs[$i]}"
+  if ((status != 0)); then
+    failed=1
+  fi
+done
+((failed == 0)) || fail "one or more build jobs failed"
 
 console_src="$root/apps/console"
 [[ -d "$console_src/.next/standalone" ]] || fail "console build has no .next/standalone output"

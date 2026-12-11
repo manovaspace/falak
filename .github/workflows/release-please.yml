@@ -5,8 +5,9 @@ name: release-please
 # workflows, so the release PR is opened with RELEASE_TOKEN and the release-tier check runs on it.
 
 on:
-  push:
-    branches: [main]
+  schedule:
+    - cron: "0 3 * * *"   # 03:00 UTC daily
+  workflow_dispatch:
 
 concurrency:
   group: release-please-${{ github.ref }}

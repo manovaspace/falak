@@ -10,18 +10,21 @@ its GitHub release deploy nothing.
 
 ## How a release happens
 
-Write Conventional Commit messages and merge them into `main` through a pull request. On every push
-to `main`, the `release-please` workflow opens or updates one bot release pull request titled
+Write Conventional Commit messages and merge them into `main` through a pull request. On a daily
+schedule (`03:00 UTC`) and on manual dispatch (`Actions → release-please → Run workflow`), the
+`release-please` workflow opens or updates one bot release pull request titled
 `chore(main): release X.Y.Z`. That pull request runs the release-tier check. When it is green and
-reviewed, a maintainer merges it, and the same workflow creates the `vX.Y.Z` tag and the GitHub
-release with the generated notes. Nobody bumps a version or pushes a tag by hand.
+reviewed, a maintainer merges it, and on the next scheduled or manual `release-please` run the
+workflow creates the `vX.Y.Z` tag and the GitHub release with the generated notes. Nobody bumps a
+version or pushes a tag by hand. To create the tag right away after merging the release PR, run
+`release-please` manually from `main` (`Actions → release-please → Run workflow`).
 
 The release pull request bumps the `version` field in the root `package.json` and in
 `apps/web/package.json` (listed under `extra-files` in `release-please-config.json`). The root
 `package.json` and `CHANGELOG.md` are the version authority; `.release-please-manifest.json` records
 the last released version; its version matches the root `package.json` version.
 
-The release branch (`release-please--branches--main`) exists only while the pull request is open.
+The release branch (`release-please--branches--main--components--falak`) exists only while the pull request is open.
 There is no long-lived release branch. A push to `main` deploys the dev environment: the API from its
 own build, the web app straight away. A release tag deploys nothing and is reserved for a
 production environment, which Falak does not have yet.
@@ -49,7 +52,7 @@ also be a Conventional Commit.
 ## How to read the release pull request
 
 - **Title** — `chore(main): release X.Y.Z`.
-- **Branch** — `release-please--branches--main`.
+- **Branch** — `release-please--branches--main--components--falak`.
 - **Label** — `autorelease: pending` until the release is tagged.
 - **Files** — only the `version` field in the root `package.json` and in `apps/web/package.json`
   (listed under `extra-files` in `release-please-config.json`), `CHANGELOG.md` (created on the
@@ -64,24 +67,34 @@ Land the conflicting change on `main` and let the bot rebuild the pull request.
 
 ## The heavy check on the release pull request
 
-`.github/workflows/release-check.yml` triggers when the pull request head branch starts with
-`release-please--` (the `changeset-release/main` alternative is for Changesets repositories). It
-calls `manovaspace/ci/.github/workflows/release-check.yml@v1` with `working-directory: apps/api`, the
-release tier: a GitHub-hosted runner starts PostgreSQL and Redis service containers plus NATS, and
-the Go tests run against them. A skipped test fails the job unless the skip is listed in
-`.github/allowed-skips.txt`. The `go-integration` job in `ci.yml` runs the same database suite on
-every release and manual run, and on each Renovate pull request that changes the API, on the self-hosted runner pool.
+`.github/workflows/release-check.yml` is an inline job triggered when a push lands on a release
+branch (`release-please--**` or `changeset-release/main`). It starts PostgreSQL and Redis service
+containers plus NATS itself, and runs the Go release-tier tests against `apps/api`. A skipped test
+fails the job unless the skip is listed in `.github/allowed-skips.txt`. The `go-integration` job in
+`ci.yml` runs the same database suite on manual runs and on Renovate branches that change the API.
 
-The same pull request also runs `.github/workflows/ci.yml`: the TypeScript gate (`lint`, `typecheck`,
-`selfcheck`, `test`, `build`) and the Go gate for `apps/api`, including squawk migration linting.
+The same release-branch push also runs `.github/workflows/ci.yml`'s TypeScript `check` job (`lint`,
+`typecheck`, `selfcheck`, `test`, `build`, and `gitleaks` over the repository tree). The Go gate does
+not run on release branches, and squawk migration linting does not run on `push` events.
 
 Do not merge while these checks are red or pending. `o pr merge` refuses in both cases (ADR-037).
 
+## Deploys and checks
+
+`.github/workflows/demo.yml` and `.github/workflows/vercel.yml` deploy on every push to `main` when
+their inputs changed. `vercel.yml` also builds a preview deployment for pull requests targeting `main`
+when web inputs changed. Both workflows run a post-deploy smoke check on `main` against the live build
+ID (`https://api.falak.demo.manova.space/api/v1/meta/version` + `/healthz` for the API, and
+`https://fryto.falak.demo.manova.space/api/web-version` for the web app). A missing `DEMO_SSH_KEY`,
+`DEMO_SSH_HOST`, or `DEMO_SSH_KNOWN_HOSTS` fails the `demo` run with an error.
+
 ## What merging does
 
-The merge push runs `release-please` again. It creates the tag `vX.Y.Z` on `main` and publishes a
-GitHub release whose notes come from the `CHANGELOG.md` entry, then relabels the pull request
-`autorelease: tagged`.
+Merging the release pull request does not immediately create the tag; the next scheduled (`03:00 UTC`
+daily) or manual `release-please` run creates the tag `vX.Y.Z` on `main` and publishes a GitHub
+release whose notes come from the `CHANGELOG.md` entry, then relabels the pull request
+`autorelease: tagged`. Run `release-please` manually from `main` (`Actions → release-please → Run workflow`)
+if you want the tag immediately.
 
 Merging the release pull request publishes no image. No workflow builds or publishes an image, and no
 workflow runs on `v*` tags. The merge is itself a push to `main`, so it redeploys the hosted demo via
@@ -93,7 +106,10 @@ The release tag does not trigger either deployment.
 Do not move or force-push a published tag. If a release is wrong, revert the change through a
 `fix:` or `revert:` pull request and let the bot publish the next patch.
 
-A bad deployment is rolled back on the host through the deploy gate (`falak rollback demo`). Do not rewrite the tag.
+A bad API deployment is rolled back on the host through the deploy gate (`falak rollback demo`). Do not rewrite the tag.
+A bad web deployment is rolled back by redeploying a known-good commit (merging a revert PR to `main`,
+or running the `Vercel` workflow manually on `main`); Vercel's own dashboard rollback is also available
+to the project owner.
 
 If a tag should never have existed and no consumer could have fetched it, the owner may delete the
 GitHub release and the tag, then revert the release commit on `main` through a pull request. Deleting
@@ -113,6 +129,13 @@ Names only — never put a value in this file.
 | Secret | Used by | Purpose |
 | --- | --- | --- |
 | `RELEASE_TOKEN` | `release-please` workflow | Personal access token so the release pull request triggers its own checks |
+| `DEMO_SSH_KEY` | `demo` workflow | Private SSH key for the forced-command deploy gate |
+| `DEMO_SSH_HOST` | `demo` workflow | Demo host name or address |
+| `DEMO_SSH_PORT` | `demo` workflow | SSH port (defaults to 22) |
+| `DEMO_SSH_KNOWN_HOSTS` | `demo` workflow | Pinned host key lines (`StrictHostKeyChecking=yes`) |
+| `VERCEL_TOKEN` | `Vercel` workflow | Vercel deploy token |
+| `VERCEL_ORG_ID` | `Vercel` workflow | Vercel organization ID |
+| `VERCEL_PROJECT_ID` | `Vercel` workflow | Vercel project ID |
 
 If `RELEASE_TOKEN` is empty, the `release-please` workflow prints `RELEASE_TOKEN not set, skipping`
 and succeeds without opening a release pull request.
