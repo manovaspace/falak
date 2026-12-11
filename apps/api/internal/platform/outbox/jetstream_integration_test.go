@@ -62,6 +62,14 @@ func TestRelayPublishesWithDeclaredStreamAndRetainsForLaterConsumer(t *testing.T
 		t.Fatalf("open declarer: %v", err)
 	}
 	defer declarer.Close()
+	t.Cleanup(func() {
+		if nc, err := nats.Connect(url); err == nil {
+			defer nc.Close()
+			if js, err := nc.JetStream(); err == nil {
+				_ = js.DeleteStream(domain)
+			}
+		}
+	})
 
 	relay := &outbox.Relay{DB: db, Bus: bus, EnsureStream: declarer.Ensure}
 	if n, err := relay.RunOnce(ctx); err != nil || n != 1 {
@@ -116,6 +124,7 @@ func TestStreamDeclarerIsIdempotentAndAcceptsExistingStream(t *testing.T) {
 	if _, err := js.AddStream(&nats.StreamConfig{Name: domain, Subjects: []string{domain + ".>"}, MaxAge: time.Hour}); err != nil {
 		t.Fatalf("pre-create stream: %v", err)
 	}
+	t.Cleanup(func() { _ = js.DeleteStream(domain) })
 
 	var wg sync.WaitGroup
 	errs := make(chan error, 8)

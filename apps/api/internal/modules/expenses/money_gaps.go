@@ -515,6 +515,9 @@ func (h Handler) listEntryCreditAllocations(c fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
+	if err := refusePayrollEntryRead(c, entry); err != nil {
+		return err
+	}
 	entryID, err := uuid.Parse(entry.ID)
 	if err != nil {
 		return apierr.New(fiber.StatusBadRequest, apierr.InvalidID, "invalid entry ID")
@@ -529,6 +532,9 @@ func (h Handler) listEntryCreditAllocations(c fiber.Ctx) error {
 func (h Handler) createEntryCreditAllocation(c fiber.Ctx) error {
 	creditEntry, err := h.findEntry(c)
 	if err != nil {
+		return err
+	}
+	if err := refusePayrollEntryWrite(creditEntry); err != nil {
 		return err
 	}
 	if creditEntry.RecordStatus == "void" {
@@ -548,6 +554,9 @@ func (h Handler) createEntryCreditAllocation(c fiber.Ctx) error {
 	targetEntryID, err := uuid.Parse(strings.TrimSpace(req.TargetEntryID))
 	if err != nil {
 		return apierr.New(fiber.StatusBadRequest, apierr.CreditAllocationInvalid, "target_entry_id must be a valid UUID")
+	}
+	if err := h.refusePayrollEntry(c, targetEntryID.String()); err != nil {
+		return err
 	}
 	amt, err := strconv.ParseInt(strings.TrimSpace(req.AmountMinorUnits), 10, 64)
 	if err != nil || amt <= 0 {
