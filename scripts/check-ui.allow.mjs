@@ -214,9 +214,9 @@ export const KIT_LOOK_OVERRIDE = {
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
   "features/finance/expenses/ExpensePaymentProgress.tsx": {
-    count: 8,
+    count: 2,
     reason:
-      "pre-ADR-078 look classes on kit components (h-1.5, bg-muted, [&>[data-slot=progress-indicator]]:motion-reduce:transition-none, [&>[data-slot=progress-indicator]]:bg-status-success, …)",
+      "default variant uses h-2.5 and bg-muted track (kit Progress default size is h-2 and bg-primary/20)",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
   "features/finance/expenses/ExpensePaymentsTimeline.tsx": {
@@ -276,12 +276,6 @@ export const KIT_LOOK_OVERRIDE = {
     count: 4,
     reason:
       "bottom/full SheetContent height caps (h-[min(100dvh,52rem)], max-md:h-dvh, max-h-[85dvh]; kit SheetContent has no height-cap/full prop)",
-    issue: "https://github.com/manovaspace/falak/issues/438",
-  },
-  "shell/SubscriptionNotice.tsx": {
-    count: 3,
-    reason:
-      "pre-ADR-078 look classes on kit components (border-status-warning, bg-status-warning/10, text-foreground)",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
   "shell/access-blocked.tsx": {
