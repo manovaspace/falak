@@ -40,9 +40,8 @@ export default function AttentionStrip({
               key={entry.key}
               asChild
               chevron
-              className="cursor-pointer"
               trailing={
-                <Badge variant="secondary" className="text-xs">
+                <Badge variant="secondary">
                   {localizeDigits(String(entry.count))}
                 </Badge>
               }

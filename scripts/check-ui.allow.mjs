@@ -129,18 +129,6 @@ export const KIT_LOOK_OVERRIDE = {
     reason: "pre-ADR-078 look classes on kit components (text-destructive)",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
-  "features/people/EmployeePaySection.tsx": {
-    count: 4,
-    reason:
-      "pre-ADR-078 look classes on kit components (border-status-warning, bg-status-warning/10, font-semibold, …)",
-    issue: "https://github.com/manovaspace/falak/issues/438",
-  },
-  "features/people/StaffPage.tsx": {
-    count: 2,
-    reason:
-      "pre-ADR-078 look classes on kit components (cursor-pointer, font-semibold)",
-    issue: "https://github.com/manovaspace/falak/issues/438",
-  },
   "features/inventory/ActivityPage.tsx": {
     count: 2,
     reason:
@@ -157,12 +145,6 @@ export const KIT_LOOK_OVERRIDE = {
     count: 8,
     reason:
       "Avatar trigger rounded-full (no circular icon-button shape), Avatar size-9 (no 36px size step), AvatarFallback primary tint (bg-primary/10 font-semibold text-primary; no primary-tint variant), and logout ghost Button destructive tone (text-destructive hover:bg-destructive/10 hover:text-destructive; no ghost-destructive variant)",
-    issue: "https://github.com/manovaspace/falak/issues/438",
-  },
-  "components/AttentionStrip.tsx": {
-    count: 2,
-    reason:
-      "pre-ADR-078 look classes on kit components (cursor-pointer, text-xs)",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
   "features/inventory/CatalogItemFields.tsx": {
@@ -225,21 +207,16 @@ export const KIT_LOOK_OVERRIDE = {
       "pre-ADR-078 look classes on kit components (min-h-11, px-3, text-muted-foreground)",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
-  "components/auth/login/LoginMethods.tsx": {
-    count: 4,
-    reason:
-      "pre-ADR-078 look classes on kit components (h-12, size-5), moved out of components/LoginPage.tsx",
-    issue: "https://github.com/manovaspace/falak/issues/438",
-  },
-  "shell/NotTenantMember.tsx": {
-    count: 1,
-    reason: "logout Button keeps font-bold",
-    issue: "https://github.com/manovaspace/falak/issues/438",
-  },
   "components/PriceValue.tsx": {
     count: 2,
     reason:
       "pre-ADR-078 look classes on kit components (proportional-nums, tracking-tighter)",
+    issue: "https://github.com/manovaspace/falak/issues/438",
+  },
+  "components/auth/login/LoginMethods.tsx": {
+    count: 4,
+    reason:
+      "pre-ADR-078 look classes on kit components (h-12, size-5), moved out of components/LoginPage.tsx",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
   "features/me/ProfilePage.tsx": {
@@ -289,12 +266,6 @@ export const KIT_LOOK_OVERRIDE = {
       "font-mono on hex Input and size-11 cursor-pointer p-1 on type=color Input",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
-  "features/finance/expenses/ExpenseDetailAttachment.tsx": {
-    count: 2,
-    reason:
-      "pre-ADR-078 look classes on kit components (text-primary, hover:text-primary)",
-    issue: "https://github.com/manovaspace/falak/issues/438",
-  },
   "features/finance/expenses/ExpenseRevisionView.tsx": {
     count: 1,
     reason:
@@ -321,11 +292,6 @@ export const KIT_LOOK_OVERRIDE = {
     count: 4,
     reason:
       "pre-ADR-078 look classes on kit components (falak-skeleton, h-24, rounded-xl, min-h-24)",
-    issue: "https://github.com/manovaspace/falak/issues/438",
-  },
-  "features/finance/ProvidersPage.tsx": {
-    count: 1,
-    reason: "pre-ADR-078 look classes on kit components (text-xs)",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
   "features/inventory/ItemList.tsx": {
@@ -396,14 +362,13 @@ export const KIT_LOOK_OVERRIDE = {
     issue: "https://github.com/manovaspace/design-system/issues/136",
   },
   "features/org/settings/ModulesSection.tsx": {
-    count: 2,
-    reason: "pre-ADR-078 look classes on kit components (font-normal, h-12)",
+    count: 1,
+    reason: "Skeleton height (h-12)",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
   "features/org/settings/PlanPage.tsx": {
-    count: 4,
-    reason:
-      "pre-ADR-078 look classes on kit components (h-12, text-sm, font-semibold, text-foreground)",
+    count: 1,
+    reason: "Skeleton height (h-12)",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
   "features/org/settings/RolesPage.tsx": {
@@ -420,11 +385,6 @@ export const KIT_LOOK_OVERRIDE = {
   "components/wizards/EntityPicker.tsx": {
     count: 1,
     reason: "pre-ADR-078 look classes on kit components (search-field)",
-    issue: "https://github.com/manovaspace/falak/issues/438",
-  },
-  "features/inventory/wizards/ItemPicker.tsx": {
-    count: 1,
-    reason: "pre-ADR-078 look classes on kit components (selection-list)",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
   "components/wizards/WizardComponents.tsx": {
