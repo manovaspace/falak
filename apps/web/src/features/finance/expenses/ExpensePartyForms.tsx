@@ -72,19 +72,33 @@ export function PartyFormFooter({
   submitLabel,
   disabled,
   onCancel,
+  buttonClassName,
 }: {
   formId: string;
   submitLabel: string;
   disabled: boolean;
   onCancel: () => void;
+  buttonClassName?: string;
 }) {
   const { t } = useI18n();
   return (
     <>
-      <Button type="button" variant="secondary" size="touch" onClick={onCancel}>
+      <Button
+        type="button"
+        variant="secondary"
+        size="touch"
+        className={buttonClassName}
+        onClick={onCancel}
+      >
         {t("cancel")}
       </Button>
-      <Button type="submit" form={formId} size="touch" disabled={disabled}>
+      <Button
+        type="submit"
+        form={formId}
+        size="touch"
+        className={buttonClassName}
+        disabled={disabled}
+      >
         {submitLabel}
       </Button>
     </>

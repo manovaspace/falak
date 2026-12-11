@@ -383,8 +383,7 @@
  * the ones marked falak-skeleton: the kit default is bg-accent, which is the
  * tenant brand colour, so a skeleton must never pick it up.
  */
-[data-slot="skeleton"],
-.falak-skeleton {
+[data-slot="skeleton"] {
   background: linear-gradient(
     90deg,
     var(--muted) 25%,
@@ -406,8 +405,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  [data-slot="skeleton"],
-  .falak-skeleton {
+  [data-slot="skeleton"] {
     animation: none;
     background: var(--muted);
   }

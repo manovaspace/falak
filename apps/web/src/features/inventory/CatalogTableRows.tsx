@@ -50,14 +50,20 @@ export function CatalogTableRows({
                     </div>
                   </button>
                 </TableCell>
-                <TableCell className={`${cellClass} text-muted-foreground`}>
-                  {category ? localizedName(category, locale) : "—"}
+                <TableCell className={cellClass}>
+                  <span className="text-muted-foreground">
+                    {category ? localizedName(category, locale) : "—"}
+                  </span>
                 </TableCell>
-                <TableCell className={`${cellClass} text-muted-foreground`}>
-                  {t(item.unit)} · {t(item.condition)}
+                <TableCell className={cellClass}>
+                  <span className="text-muted-foreground">
+                    {t(item.unit)} · {t(item.condition)}
+                  </span>
                 </TableCell>
-                <TableCell className={`${cellClass} text-center`}>
-                  <StatusBadge active={item.active !== false} />
+                <TableCell className={cellClass}>
+                  <div className="text-center">
+                    <StatusBadge active={item.active !== false} />
+                  </div>
                 </TableCell>
                 <TableCell className={cellClass}>
                   <Icon
@@ -88,11 +94,15 @@ export function CatalogTableRows({
                   </div>
                 </button>
               </TableCell>
-              <TableCell className={`${cellClass} text-muted-foreground`}>
-                {entry.type ? t(entry.type) : "—"}
+              <TableCell className={cellClass}>
+                <span className="text-muted-foreground">
+                  {entry.type ? t(entry.type) : "—"}
+                </span>
               </TableCell>
-              <TableCell className={`${cellClass} text-center`}>
-                <StatusBadge active={entry.active !== false} />
+              <TableCell className={cellClass}>
+                <div className="text-center">
+                  <StatusBadge active={entry.active !== false} />
+                </div>
               </TableCell>
               <TableCell className={cellClass}>
                 <Icon

@@ -74,7 +74,7 @@ export function LoginPage({
       <Button
         type="button"
         variant="ghost"
-        className="-ms-3 min-h-11 gap-2 px-3 text-muted-foreground shadow-none"
+        className="-ms-3 min-h-11 px-3 text-muted-foreground"
         onClick={() => setLocale(locale === "fa" ? "en" : "fa")}
       >
         <Icon name="language" />

@@ -19,7 +19,7 @@ export const PICKER_PAGE_SIZE = 20;
 
 /** Inline placeholder shown where a name is still loading (same skeleton as the lists). */
 export const NAME_PLACEHOLDER_CLASS =
-  "falak-skeleton inline-block h-3 w-20 rounded-md align-middle";
+  "inline-block h-3 w-20 rounded-md align-middle";
 
 type ItemsQuery = NonNullable<ListItemsData["query"]>;
 

@@ -157,7 +157,8 @@ describe("uniqueItems", () => {
 });
 
 describe("placeholder", () => {
-  it("is the shared skeleton class", () => {
-    assert.match(NAME_PLACEHOLDER_CLASS, /falak-skeleton/);
+  it("defines inline sizing for skeleton placeholders", () => {
+    assert.match(NAME_PLACEHOLDER_CLASS, /\binline-block\b/);
+    assert.match(NAME_PLACEHOLDER_CLASS, /\bh-3\b/);
   });
 });
