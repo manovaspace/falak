@@ -255,9 +255,9 @@ export const KIT_LOOK_OVERRIDE = {
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
   "features/org/branding/BrandPreview.tsx": {
-    count: 6,
+    count: 4,
     reason:
-      "pre-ADR-078 look classes on kit components (px-3, font-semibold, ring-2, …)",
+      "live focus-ring preview on Button (ring-2, ring-ring, ring-offset-2, ring-offset-card)",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
   "features/org/branding/BrandFields.tsx": {
@@ -273,9 +273,9 @@ export const KIT_LOOK_OVERRIDE = {
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
   "features/finance/expenses/StatusPill.tsx": {
-    count: 4,
+    count: 2,
     reason:
-      "Badge sizing/typography classes moved from ExpenseRow and ExpenseDetailView (h-5.5, gap-1, px-2, text-xs, font-semibold)",
+      "Badge sizing/typography classes moved from ExpenseRow and ExpenseDetailView (h-5.5, font-semibold)",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
   "features/finance/PartyFactsSkeleton.tsx": {
@@ -376,11 +376,6 @@ export const KIT_LOOK_OVERRIDE = {
     reason:
       "header TableRow bg-muted/30 (no kit header-row variant, design-system#136); mobile edit/delete Button px-2.5 and text-destructive (no compact touch size or outline-destructive variant)",
     issue: "https://github.com/manovaspace/design-system/issues/136",
-  },
-  "features/inventory/wizards/AdjustWizard.tsx": {
-    count: 1,
-    reason: "pre-ADR-078 look classes on kit components (font-semibold)",
-    issue: "https://github.com/manovaspace/falak/issues/438",
   },
   "components/wizards/EntityPicker.tsx": {
     count: 1,

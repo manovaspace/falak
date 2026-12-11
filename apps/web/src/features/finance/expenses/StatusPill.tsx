@@ -19,11 +19,7 @@ export function StatusPill({
   return (
     <Badge
       variant={meta.variant}
-      className={cn(
-        "h-5.5 gap-1 px-2 text-xs font-semibold",
-        meta.className,
-        className,
-      )}
+      className={cn("h-5.5 font-semibold", meta.className, className)}
     >
       <Icon name={meta.icon} className="size-3.5 shrink-0" />
       {t(meta.labelKey)}

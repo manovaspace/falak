@@ -172,10 +172,6 @@
     [data-has-module-bar="true"] {
       --entity-browser-sticky-top: 7.3125rem;
     }
-
-    .module-navbar-desktop {
-      top: 4.5625rem;
-    }
   }
 
   [data-slot="sheet-content"] {
