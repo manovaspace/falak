@@ -1,5 +1,71 @@
 # Changelog
 
+## [0.51.0](https://github.com/manovaspace/falak/compare/v0.50.0...v0.51.0) (2026-12-11)
+
+
+### Features
+
+* **api:** add reference_no, credit allocations, installments, and party balances ([76385c5](https://github.com/manovaspace/falak/commit/76385c5e340ffd742ad90a26b2aa4b96809b145e))
+* **core:** regenerate API client for money-domain endpoints ([8140bc0](https://github.com/manovaspace/falak/commit/8140bc08616f0a7ae4ce7ef878ffc40ffd4e3930))
+* **finance:** resolve money-domain gaps, balances, credit allocations, installments, and reference numbers ([18bc915](https://github.com/manovaspace/falak/commit/18bc915076de389e49f3e7787baa04c8480c4002))
+* **ledger:** support asset sale on credit (Ledger Q7) ([f68af5e](https://github.com/manovaspace/falak/commit/f68af5e62083e3f172a5d66f0d2b15ef92b7833c))
+* **ledger:** support asset sale on credit (Ledger Q7) ([086add0](https://github.com/manovaspace/falak/commit/086add066fedbe6832482ae79992bac7da2cf1ec))
+* **web:** add credit allocation sheet and installment schedule view ([da1874a](https://github.com/manovaspace/falak/commit/da1874af3fe12abb0c6745d8d6367d135f1f895c))
+* **web:** add party balances and aging report tab ([8d96291](https://github.com/manovaspace/falak/commit/8d96291a9104e98f34a7d628f8e68f313e769791))
+* **web:** add reference_no and installment schedule to expense wizard ([681eaa2](https://github.com/manovaspace/falak/commit/681eaa21207b430d517180a33ac9fca3da9c44e9))
+* **web:** add wizard payment method, payment date, and party lookup ([ae62f1f](https://github.com/manovaspace/falak/commit/ae62f1f6c42c24141bedf5e0488cf277c97ebb91))
+* **web:** move drawer version to /me and add settings shortcut ([#1254](https://github.com/manovaspace/falak/issues/1254)) ([632f850](https://github.com/manovaspace/falak/commit/632f8506d640d83c4141a256884ff8e19253d9a3))
+* **web:** redesign the expenses list row ([#1278](https://github.com/manovaspace/falak/issues/1278)) ([5d9ec76](https://github.com/manovaspace/falak/commit/5d9ec760bdc73def8fbc2f43685751da4dd45403))
+
+
+### Bug Fixes
+
+* **api:** add new error codes to OpenAPI ErrorEnvelope enum ([aebb0e0](https://github.com/manovaspace/falak/commit/aebb0e02f695596340fb5f17f7c7fcb3f4751f47))
+* **api:** bump Go to 1.27.5 and golang.org/x/net to v0.64.0 for govulncheck ([#1290](https://github.com/manovaspace/falak/issues/1290)) ([5b68a50](https://github.com/manovaspace/falak/commit/5b68a50141eaf903d58f0f01038bac2042547f67))
+* **api:** fix cash asset sale test payload and Fryto unlabeled personal account seed ([c936d4a](https://github.com/manovaspace/falak/commit/c936d4a2a47cf1eb449d1be4be76d5355e6543ca))
+* **api:** fix cash asset sale test payload and Fryto unlabeled personal account seed ([120f7f9](https://github.com/manovaspace/falak/commit/120f7f9038db7e50733d81f5d37a5bdc9c98c4b7))
+* **api:** keep voided entries out of status-filtered entry lists ([#1275](https://github.com/manovaspace/falak/issues/1275)) ([954b3dc](https://github.com/manovaspace/falak/commit/954b3dccf6c8256c546fc7317c20336026ded11c))
+* **api:** repair three integration tests failing in release-check ([b21faeb](https://github.com/manovaspace/falak/commit/b21faeb4cb8c5129b00c3e7868ea85333414e55e))
+* **api:** repair three integration tests failing in release-check ([22e2c17](https://github.com/manovaspace/falak/commit/22e2c17b0e2aa11a85929bf88377261f78a357c5))
+* **api:** resolve release 0.51.0 CI and release-check failures ([#1284](https://github.com/manovaspace/falak/issues/1284)) ([6dfde0e](https://github.com/manovaspace/falak/commit/6dfde0ed13d1ee7aa8f16283180f2fa2e5df9be7))
+* **ci:** give JetStream 12G tmpfs store and clean up test streams ([#1299](https://github.com/manovaspace/falak/issues/1299)) ([c9ec5e3](https://github.com/manovaspace/falak/commit/c9ec5e3427a7d9a8e0f17d0f143f89b562ce1edf))
+* **finance:** open stacked account and provider sheets from transaction detail ([066cf62](https://github.com/manovaspace/falak/commit/066cf6253b218db4bc7923a26ee9e829bb01ace9))
+* **finance:** open stacked account and provider sheets from transaction detail ([4467fba](https://github.com/manovaspace/falak/commit/4467fbae16cdd9a178b7b73d2602debfbd30bdc4))
+* **finance:** update expense row layout, RTL sign, padding, and date year ([#1287](https://github.com/manovaspace/falak/issues/1287)) ([0d484ec](https://github.com/manovaspace/falak/commit/0d484ec869a4ba2537c0dff6b381902f5a61a86b))
+* **imports:** convert LineInput to lineRequest directly (S1016) ([b30ed2c](https://github.com/manovaspace/falak/commit/b30ed2cf2f285efcdb688403384cc144479b2f56))
+* **imports:** convert LineInput to lineRequest directly (S1016) ([5edab12](https://github.com/manovaspace/falak/commit/5edab12e9913632182d5127ccae667c674679e79))
+* **ledger:** apply De Morgan's law in postEntry (QF1001) ([441d623](https://github.com/manovaspace/falak/commit/441d623fd0a686c33249ab3940f711adccc4fdf9))
+* **ledger:** apply De Morgan's law in postEntry (QF1001) ([01b4ad3](https://github.com/manovaspace/falak/commit/01b4ad3f63f5db7be94a54a4439f219d25185f87))
+* **web:** clean up DOM and session after render tests ([bc439ca](https://github.com/manovaspace/falak/commit/bc439caca4641ed9e19fd6d4f6f7e2ee76742180))
+* **web:** clean up DOM and session after render tests ([eaa8865](https://github.com/manovaspace/falak/commit/eaa8865f7e3b1ad85c10ebd7e031f7296b5f4884))
+
+
+### Code Refactoring
+
+* **web:** adopt Button size='xs' and drop redundant Skeleton rounded (batch 5) ([#1265](https://github.com/manovaspace/falak/issues/1265)) ([0c7c319](https://github.com/manovaspace/falak/commit/0c7c319afd118b97407076e91813f49b7aa2dff9))
+* **web:** adopt kit experimental tiles, pills, and pickers ([#1259](https://github.com/manovaspace/falak/issues/1259)) ([c90ff4f](https://github.com/manovaspace/falak/commit/c90ff4fc1858e4fe1808991f7a82d7d561842fef))
+* **web:** adopt kit size='touch' across auth invite and login forms (batch 4) ([#1264](https://github.com/manovaspace/falak/issues/1264)) ([97087d4](https://github.com/manovaspace/falak/commit/97087d4a209142078db346a3670252e566bd5089))
+* **web:** adopt kit size='touch' across shell, auth, org, and inventory (batch 2) ([#1261](https://github.com/manovaspace/falak/issues/1261)) ([635e3c1](https://github.com/manovaspace/falak/commit/635e3c1b412910db89582e1136d941df43e154a0))
+* **web:** adopt kit size='touch' and drop redundant look overrides (batch 1) ([#1260](https://github.com/manovaspace/falak/issues/1260)) ([aede0d5](https://github.com/manovaspace/falak/commit/aede0d5dd121cad583c8e1f71702805f52d6c240))
+* **web:** adopt kit size='touch' and drop redundant SelectTrigger defaults (batch 3) ([#1262](https://github.com/manovaspace/falak/issues/1262)) ([28224c3](https://github.com/manovaspace/falak/commit/28224c3738590da1842c05ebaa3a5aa31a3e7c2e))
+* **web:** adopt kit Spinner size='sm', Button size='touch', and iconProps across shell and branding ([#1267](https://github.com/manovaspace/falak/issues/1267)) ([fba4ffe](https://github.com/manovaspace/falak/commit/fba4ffe1c0be16bf3353955134cc1604cd8c4470))
+* **web:** adopt TableRow interactive and TableRowAction in inventory tables ([#1288](https://github.com/manovaspace/falak/issues/1288)) ([aca4d05](https://github.com/manovaspace/falak/commit/aca4d0521173562389b4c13c423715dfb5d62384))
+* **web:** adopt ToneBadge and drop redundant Badge defaults (batch 6) ([#1266](https://github.com/manovaspace/falak/issues/1266)) ([9c605f4](https://github.com/manovaspace/falak/commit/9c605f45a538ffcbda23a82f29a3fbd1d5bd30d1))
+* **web:** bump @manovaspace/tokens to ^2.2.0 and retire specificity hacks ([#1247](https://github.com/manovaspace/falak/issues/1247)) ([2e8306c](https://github.com/manovaspace/falak/commit/2e8306cd9d8badcf9457e46ac9d4f93dd636ad0c))
+* **web:** bump @manovaspace/ui to ^1.24.0 and retire arbitrary gutter classes ([#1258](https://github.com/manovaspace/falak/issues/1258)) ([9cd3e43](https://github.com/manovaspace/falak/commit/9cd3e435f1e8e831a0bec04310d046643ebf337d))
+* **web:** bump @manovaspace/ui to ^1.25.0 and adopt Alert warning and Progress size/tone ([#1286](https://github.com/manovaspace/falak/issues/1286)) ([8aff95a](https://github.com/manovaspace/falak/commit/8aff95a4b2ddd60f2b1bede7d1aa6c7a9196c087))
+* **web:** clear 8 files to 0 kit-look-override via iconProps, Button size='icon-touch', and Row defaults ([#1268](https://github.com/manovaspace/falak/issues/1268)) ([fa0d134](https://github.com/manovaspace/falak/commit/fa0d13434ebe9a293ac8af5e02861079e72eb496))
+* **web:** entry row model (status, sign, route, labels) and direction mapping ([#1277](https://github.com/manovaspace/falak/issues/1277)) ([33de4e8](https://github.com/manovaspace/falak/commit/33de4e8df5242113c5556c56426fe7e51ee333ff))
+* **web:** keep ExpenseWizard and ExpenseWizardFieldsStep under 400 lines ([2a84119](https://github.com/manovaspace/falak/commit/2a841192f7c56f17856fc97c8930d70e107aa46b))
+* **web:** move query invalidation out of ExpenseDetailView ([afd1674](https://github.com/manovaspace/falak/commit/afd1674faf22ae81294ead420a7fd475eb83ac69))
+* **web:** remove dead expense row code and duplicate copy ([#1279](https://github.com/manovaspace/falak/issues/1279)) ([a254ae0](https://github.com/manovaspace/falak/commit/a254ae0ec9646e4d5daabf57470fa2ee14cbe3ba))
+* **web:** retire .falak-skeleton, [&&gt;button]:flex-1, and TableCell/LoginPage look overrides ([#1285](https://github.com/manovaspace/falak/issues/1285)) ([96a4fca](https://github.com/manovaspace/falak/commit/96a4fca47d70a5e4915356ff2ef732f3b2f52450))
+* **web:** retire catalog detail and form global CSS classes ([#1252](https://github.com/manovaspace/falak/issues/1252)) ([1446f57](https://github.com/manovaspace/falak/commit/1446f572bbdaade0e39fad9b1fb10a4d2cc46511))
+* **web:** retire chart global CSS classes ([#1250](https://github.com/manovaspace/falak/issues/1250)) ([de4038b](https://github.com/manovaspace/falak/commit/de4038bea71c8e8aa56b667deb5097bab5597df0))
+* **web:** retire inventory and profile global CSS classes ([#1253](https://github.com/manovaspace/falak/issues/1253)) ([7b3997c](https://github.com/manovaspace/falak/commit/7b3997c5c9663c455400a552c76f730ca1a4b523))
+* **web:** retire remaining global CSS classes and update plan 004 ([#1256](https://github.com/manovaspace/falak/issues/1256)) ([51a1246](https://github.com/manovaspace/falak/commit/51a1246fe75504abc16edcb98a0e277e51d519d9))
+* **web:** retire wizard global CSS classes ([#1251](https://github.com/manovaspace/falak/issues/1251)) ([597ce0e](https://github.com/manovaspace/falak/commit/597ce0e292fc353190231bbe4f5c26e35b3d629b))
+
 ## [0.50.0](https://github.com/manovaspace/falak/compare/v0.49.0...v0.50.0) (2026-12-10)
 
 
