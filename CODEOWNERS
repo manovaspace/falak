@@ -1,1 +1,2 @@
-/.forgejo/workflows/ @manova/owners
+/.github/workflows/ @manova/owners
+/scripts/ci/ @manova/owners

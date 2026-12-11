@@ -20,7 +20,7 @@ jobs:
   # Release PRs and manual runs run every gate. Renovate PRs only the gates their
   # changed paths need (scripts/ci/changes.sh).
   changes:
-    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref_name, 'release-please--') || startsWith(github.ref_name, 'changeset-release/') || startsWith(github.ref_name, 'renovate/')
+    if: github.repository == 'manovaspace/falak' && (github.event_name == 'workflow_dispatch' || startsWith(github.ref_name, 'release-please--') || startsWith(github.ref_name, 'changeset-release/') || startsWith(github.ref_name, 'renovate/'))
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 5
     outputs:
@@ -53,7 +53,7 @@ jobs:
 
   check:
     needs: changes
-    if: (needs.changes.outputs.ts == 'true') && (github.event_name == 'workflow_dispatch' || startsWith(github.ref_name, 'release-please--') || startsWith(github.ref_name, 'changeset-release/') || startsWith(github.ref_name, 'renovate/'))
+    if: github.repository == 'manovaspace/falak' && (needs.changes.outputs.ts == 'true') && (github.event_name == 'workflow_dispatch' || startsWith(github.ref_name, 'release-please--') || startsWith(github.ref_name, 'changeset-release/') || startsWith(github.ref_name, 'renovate/'))
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 20
     steps:
@@ -68,7 +68,7 @@ jobs:
 
   go:
     needs: changes
-    if: (needs.changes.outputs.api == 'true') && (github.event_name == 'workflow_dispatch' || startsWith(github.ref_name, 'renovate/'))
+    if: github.repository == 'manovaspace/falak' && (needs.changes.outputs.api == 'true') && (github.event_name == 'workflow_dispatch' || startsWith(github.ref_name, 'renovate/'))
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 20
     steps:
@@ -93,7 +93,7 @@ jobs:
     # published on a random host port, read back from job.services, because
     # two runners share one VM.
     needs: changes
-    if: (needs.changes.outputs.api == 'true') && (github.event_name == 'workflow_dispatch' || startsWith(github.ref_name, 'renovate/'))
+    if: github.repository == 'manovaspace/falak' && (needs.changes.outputs.api == 'true') && (github.event_name == 'workflow_dispatch' || startsWith(github.ref_name, 'renovate/'))
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 30
     services:

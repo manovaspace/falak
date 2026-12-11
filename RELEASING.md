@@ -1,6 +1,6 @@
 # Releasing Falak
 
-`falak` is a private Bun monorepo: a Next.js web app in `apps/web`, a Go API in `apps/api` and
+`falak` is a Bun monorepo: a Next.js web app in `apps/web`, a Go API in `apps/api` and
 the shared workspace packages under `packages/`. A release publishes no package and no image. The
 repository ships a `Dockerfile` and a `docker-compose.yml`; no workflow builds or publishes an
 image. Deployment is separate: `.github/workflows/demo.yml` deploys the API demo on every push to
@@ -84,18 +84,16 @@ GitHub release whose notes come from the `CHANGELOG.md` entry, then relabels the
 `autorelease: tagged`.
 
 Merging the release pull request publishes no image. No workflow builds or publishes an image, and no
-workflow runs on `v*` tags. The merge is itself a push to `main`, so it redeploys dev like any other
-merge: the hosted Falak demo is updated by the `demo` workflow on that push, as
-`DEPLOYMENT.md` describes, and the web app is deployed to Vercel by `.github/workflows/vercel.yml`.
-Caddy routing is owned by `manova-infra`. The release tag does not trigger either deployment.
+workflow runs on `v*` tags. The merge is itself a push to `main`, so it redeploys the hosted demo via
+`.github/workflows/demo.yml` and deploys the web app to Vercel via `.github/workflows/vercel.yml`.
+The release tag does not trigger either deployment.
 
 ## Rollback
 
 Do not move or force-push a published tag. If a release is wrong, revert the change through a
 `fix:` or `revert:` pull request and let the bot publish the next patch.
 
-A bad deployment is rolled back on the host with the deploy gate's rollback command
-(`falak rollback demo`), as `DEPLOYMENT.md` describes. Do not rewrite the tag.
+A bad deployment is rolled back on the host through the deploy gate (`falak rollback demo`). Do not rewrite the tag.
 
 If a tag should never have existed and no consumer could have fetched it, the owner may delete the
 GitHub release and the tag, then revert the release commit on `main` through a pull request. Deleting
@@ -115,7 +113,6 @@ Names only — never put a value in this file.
 | Secret | Used by | Purpose |
 | --- | --- | --- |
 | `RELEASE_TOKEN` | `release-please` workflow | Personal access token so the release pull request triggers its own checks |
-| `GH_READ_TOKEN` | release check (inherited secrets) | Read access to private `github.com/manovaspace` Go modules |
 
 If `RELEASE_TOKEN` is empty, the `release-please` workflow prints `RELEASE_TOKEN not set, skipping`
 and succeeds without opening a release pull request.

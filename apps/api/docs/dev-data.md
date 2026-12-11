@@ -198,7 +198,7 @@ sends only a role name to `POST /auth/demo-login`; the API holds the passwords
 and signs in through Orbit Auth. An unknown role gets a plain `401`. The routes
 exist only when the setting is non-empty, and the API refuses to start with it
 in production. The password never reaches the browser or the repository. The
-demo currently lists the `owner` role only. See `DEPLOYMENT.md` for the setting.
+demo currently lists the `owner` role only (configured in the host environment).
 
 Do not add a row for an account until its role is assigned and it has signed in
 at least once. A subject ID that is not in `identity.access_subjects` is not yet

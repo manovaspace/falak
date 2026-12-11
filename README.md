@@ -108,12 +108,4 @@ not imported. People records are stored on the API; a browser copy saved by an o
 
 ## Environments
 
-The first hosted environment is **dev**. The web app is served from Vercel:
-`fryto.falak.demo.manova.space` is a DNS-only wildcard CNAME (`*.falak.demo`) and deploys through
-[`.github/workflows/vercel.yml`](.github/workflows/vercel.yml). The Go API runs
-on Manova's shared VPS and is published as `api.falak.demo.manova.space`
-behind shared Caddy on Compose port `10101`; the hostname is an existing
-endpoint, not a separate server. The demo deploy tarball is API only. Port
-`10102` is the local `bun run dev` port. Staging and production are not
-provisioned yet. See [`DEPLOYMENT.md`](DEPLOYMENT.md) for the environment and
-routing contract.
+Local development runs the Go API on `10101` (`go -C apps/api run ./cmd/all`) and the Next.js web app on `10102` (`bun run dev`), with PostgreSQL, Orbit Auth, and private S3-compatible object storage configured through environment variables (see `.env.example` and `apps/api/.env.schema.yaml`). Hosted deployments build the web app on Vercel (`.github/workflows/vercel.yml`) and package the API via `scripts/build-demo-dist.sh`.

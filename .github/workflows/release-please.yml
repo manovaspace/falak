@@ -18,6 +18,7 @@ permissions:
 
 jobs:
   release-please:
+    if: github.repository == 'manovaspace/falak'
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 10
     steps:

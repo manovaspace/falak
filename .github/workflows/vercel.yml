@@ -17,6 +17,7 @@ jobs:
   # the merge base, on a push since the last commit this workflow deployed on
   # that branch (scripts/ci/changes.sh).
   changes:
+    if: github.repository == 'manovaspace/falak'
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 5
     outputs:
