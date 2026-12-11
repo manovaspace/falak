@@ -30,7 +30,7 @@ export function NotTenantMember({
       type="button"
       variant={ownOrgHref ? "ghost" : "default"}
       size="touch"
-      className="w-full font-bold"
+      className="w-full"
       onClick={onLogout}
     >
       {t("logout")}

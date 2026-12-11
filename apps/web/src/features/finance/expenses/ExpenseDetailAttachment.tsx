@@ -50,9 +50,8 @@ export function ExpenseDetailAttachment({
               <div className="flex items-center gap-2">
                 <Button
                   type="button"
-                  variant="ghost"
+                  variant="link"
                   size="xs"
-                  className="text-primary hover:text-primary"
                   onClick={() => setImageOpen(true)}
                 >
                   <Icon name="search" className="size-3.5" />

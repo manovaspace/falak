@@ -73,11 +73,7 @@ export function ModuleRow({
       />
     );
   } else if (!inPlan && module.request) {
-    action = (
-      <Badge variant="secondary" className="font-normal">
-        {t("moduleRequestSent")}
-      </Badge>
-    );
+    action = <Badge variant="secondary">{t("moduleRequestSent")}</Badge>;
   } else if (!inPlan && canManage) {
     action = (
       <Button

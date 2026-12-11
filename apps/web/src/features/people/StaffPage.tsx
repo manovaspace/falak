@@ -185,12 +185,7 @@ export function StaffPage() {
                   ? calculatePay(employee, state.categories, evaluation, period)
                   : null;
                 return (
-                  <Row
-                    key={employee.id}
-                    asChild
-                    chevron
-                    className="cursor-pointer"
-                  >
+                  <Row key={employee.id} asChild chevron>
                     <Link
                       href={`/people/staff/${employee.id}`}
                       className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
@@ -224,11 +219,12 @@ export function StaffPage() {
                           </p>
                         </div>
                         {pay ? (
-                          <DataValue
-                            value={pay.netPay}
-                            locale={localeTag(locale)}
-                            className="font-semibold shrink-0"
-                          />
+                          <span className="font-semibold shrink-0">
+                            <DataValue
+                              value={pay.netPay}
+                              locale={localeTag(locale)}
+                            />
+                          </span>
                         ) : null}
                       </div>
                     </Link>

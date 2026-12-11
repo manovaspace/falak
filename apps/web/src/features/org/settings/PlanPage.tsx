@@ -94,13 +94,11 @@ function MeterRow({ meter }: { meter: PlanMeter }) {
           {label}
         </p>
         <div className="shrink-0 text-end">
-          <DataValue
-            locale={locale === "fa" ? "fa-IR" : "en-US"}
-            dir={dir}
-            className="block text-sm font-semibold text-foreground"
-          >
-            {formatAmount(meter.used)}
-          </DataValue>
+          <div className="text-sm font-semibold text-foreground">
+            <DataValue locale={locale === "fa" ? "fa-IR" : "en-US"} dir={dir}>
+              {formatAmount(meter.used)}
+            </DataValue>
+          </div>
           <p className="m-0 text-xs text-muted-foreground">
             {meter.limit === null
               ? t("planUnlimited")

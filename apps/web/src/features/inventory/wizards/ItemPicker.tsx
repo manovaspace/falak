@@ -128,7 +128,7 @@ export function ItemPicker({
       {page.status === "error" ? (
         <InlineLoadError message={t("listLoadFailed")} onRetry={page.retry} />
       ) : page.items.length > 0 ? (
-        <RowList variant="inset" className="selection-list">
+        <RowList variant="inset">
           {page.items.map((item, index) => (
             <Fragment key={item.id}>
               {startsNoStock(item, page.items[index - 1]) && (

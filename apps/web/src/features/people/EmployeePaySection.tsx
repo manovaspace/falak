@@ -29,10 +29,7 @@ export function EmployeePaySection({
         {t("peoplePeriodPay")}
       </h2>
       {pay.warnings.includes("negative_net_pay") ? (
-        <Alert
-          role="status"
-          className="border-status-warning bg-status-warning/10 text-foreground"
-        >
+        <Alert role="status" variant="warning">
           <AlertTitle>{t("payrollNegativeNet")}</AlertTitle>
           <AlertDescription>{t("payrollNegativeNetHint")}</AlertDescription>
         </Alert>
@@ -56,11 +53,9 @@ export function EmployeePaySection({
             className="rounded-lg border border-border p-3"
           >
             <p className="text-xs text-muted-foreground">{label}</p>
-            <DataValue
-              value={Number(amount)}
-              locale={localeTag(locale)}
-              className="mt-1 block font-semibold"
-            />
+            <div className="mt-1 font-semibold">
+              <DataValue value={Number(amount)} locale={localeTag(locale)} />
+            </div>
           </div>
         ))}
       </div>

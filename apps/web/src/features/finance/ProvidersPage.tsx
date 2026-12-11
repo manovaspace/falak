@@ -146,9 +146,7 @@ export default function ProvidersPage() {
                   {row.name}
                 </span>
                 {!row.isActive && (
-                  <Badge variant="secondary" className="text-xs">
-                    {t("inactive")}
-                  </Badge>
+                  <Badge variant="secondary">{t("inactive")}</Badge>
                 )}
               </div>
               {(row.phone || row.description) && (
