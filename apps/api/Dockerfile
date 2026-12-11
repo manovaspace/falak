@@ -14,7 +14,7 @@ RUN GOWORK=off CGO_ENABLED=0 go build -trimpath -ldflags="-s -w -X github.com/ma
  && GOWORK=off CGO_ENABLED=0 go build -trimpath -ldflags="-s -w -X github.com/manovaspace/falak/apps/api/internal/versioning.releaseVersion=${API_VERSION} -X github.com/manovaspace/falak/apps/api/internal/versioning.buildCommit=${BUILD_COMMIT} -X github.com/manovaspace/falak/apps/api/internal/versioning.buildTimestamp=${BUILD_TIMESTAMP}" -o /out/seed ./cmd/seed \
  && GOWORK=off CGO_ENABLED=0 go build -trimpath -ldflags="-s -w -X github.com/manovaspace/falak/apps/api/internal/versioning.releaseVersion=${API_VERSION} -X github.com/manovaspace/falak/apps/api/internal/versioning.buildCommit=${BUILD_COMMIT} -X github.com/manovaspace/falak/apps/api/internal/versioning.buildTimestamp=${BUILD_TIMESTAMP}" -o /out/assign-role ./cmd/assign-role
 
-FROM alpine:3.24
+FROM alpine:3.25
 RUN apk add --no-cache ca-certificates curl tzdata \
  && addgroup -S -g 10001 falak \
  && adduser -S -D -H -u 10001 -G falak falak
