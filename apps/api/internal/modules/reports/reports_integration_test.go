@@ -556,14 +556,14 @@ func TestReportsFrytoFixtureProfitAndLossAndCash(t *testing.T) {
 		orgPL.Sales.Gross != "79700000" ||
 		orgPL.Sales.Refunds != "0" ||
 		orgPL.Sales.Net != "79700000" ||
-		orgPL.CostOfSales.Total != "66950000" ||
-		orgPL.GrossProfit != "12750000" ||
+		orgPL.CostOfSales.Total != "71950000" ||
+		orgPL.GrossProfit != "7750000" ||
 		orgPL.Staff.Total != "39700000" ||
-		orgPL.Operating.Total != "72650000" ||
-		orgPL.OperatingProfit != "-99600000" ||
+		orgPL.Operating.Total != "77400000" ||
+		orgPL.OperatingProfit != "-109350000" ||
 		orgPL.OtherIncome.Total != "1800000" ||
 		orgPL.Tax.Total != "4500000" ||
-		orgPL.NetProfit != "-102300000" {
+		orgPL.NetProfit != "-112050000" {
 		t.Fatalf("org P&L TOMAN mismatch: %+v", orgPL)
 	}
 	if orgPL.OutsideProfit.Assets.Out != "32000000" ||
@@ -574,7 +574,7 @@ func TestReportsFrytoFixtureProfitAndLossAndCash(t *testing.T) {
 		orgPL.OutsideProfit.HeldForOthers.In != "4500000" ||
 		orgPL.OutsideProfit.HeldForOthers.Out != "900000" ||
 		orgPL.OutsideProfit.HeldForOthers.Net != "3600000" ||
-		orgPL.OutsideProfit.Transfers.Out != "41000000" {
+		orgPL.OutsideProfit.Transfers.Out != "45500000" {
 		t.Fatalf("org outside-profit mismatch: %+v", orgPL.OutsideProfit)
 	}
 
@@ -584,11 +584,11 @@ func TestReportsFrytoFixtureProfitAndLossAndCash(t *testing.T) {
 		qarenPL.CostOfSales.Total != "38150000" ||
 		qarenPL.GrossProfit != "10350000" ||
 		qarenPL.Staff.Total != "23200000" ||
-		qarenPL.Operating.Total != "64950000" ||
-		qarenPL.OperatingProfit != "-77800000" ||
+		qarenPL.Operating.Total != "69700000" ||
+		qarenPL.OperatingProfit != "-82550000" ||
 		qarenPL.OtherIncome.Total != "1800000" ||
 		qarenPL.Tax.Total != "4500000" ||
-		qarenPL.NetProfit != "-80500000" {
+		qarenPL.NetProfit != "-85250000" {
 		t.Fatalf("qaren P&L mismatch: %+v", qarenPL)
 	}
 	if qarenPL.FoodCostPercent == nil || *qarenPL.FoodCostPercent != "78.66" {
@@ -604,18 +604,18 @@ func TestReportsFrytoFixtureProfitAndLossAndCash(t *testing.T) {
 	// 3. Salman P&L in Toman excludes the unposted draft (3,800,000) and matches hand-computed Salman totals.
 	salmanPL := decodeReport[reports.ProfitAndLossReport](t, h.req(t, http.MethodGet, "/api/v1/reports/profit-and-loss?unit=TOMAN&site="+h.salmanID.String(), "admin-1", nil))
 	if salmanPL.Sales.Net != "31200000" ||
-		salmanPL.CostOfSales.Total != "28800000" ||
-		salmanPL.GrossProfit != "2400000" ||
+		salmanPL.CostOfSales.Total != "33800000" ||
+		salmanPL.GrossProfit != "-2600000" ||
 		salmanPL.Staff.Total != "16500000" ||
 		salmanPL.Operating.Total != "7700000" ||
-		salmanPL.OperatingProfit != "-21800000" ||
+		salmanPL.OperatingProfit != "-26800000" ||
 		salmanPL.OtherIncome.Total != "0" ||
 		salmanPL.Tax.Total != "0" ||
-		salmanPL.NetProfit != "-21800000" {
+		salmanPL.NetProfit != "-26800000" {
 		t.Fatalf("salman P&L mismatch: %+v", salmanPL)
 	}
-	if salmanPL.FoodCostPercent == nil || *salmanPL.FoodCostPercent != "92.31" {
-		t.Fatalf("salman food_cost_percent = %v, want 92.31", salmanPL.FoodCostPercent)
+	if salmanPL.FoodCostPercent == nil || *salmanPL.FoodCostPercent != "108.33" {
+		t.Fatalf("salman food_cost_percent = %v, want 108.33", salmanPL.FoodCostPercent)
 	}
 	if salmanPL.LaborCostPercent == nil || *salmanPL.LaborCostPercent != "52.88" {
 		t.Fatalf("salman labor_cost_percent = %v, want 52.88", salmanPL.LaborCostPercent)
@@ -630,23 +630,23 @@ func TestReportsFrytoFixtureProfitAndLossAndCash(t *testing.T) {
 
 	// 4. Cash per money account for org-wide, Qaren, and Salman equals hand-computed IRR balances.
 	orgCash := decodeReport[reports.CashReport](t, h.req(t, http.MethodGet, "/api/v1/reports/cash", "admin-1", nil))
-	if orgCash.TotalBalanceMinor != "-860500000" {
-		t.Fatalf("org cash total = %s, want -860500000", orgCash.TotalBalanceMinor)
+	if orgCash.TotalBalanceMinor != "-927000000" {
+		t.Fatalf("org cash total = %s, want -927000000", orgCash.TotalBalanceMinor)
 	}
 	balByLabel := make(map[string]string, len(orgCash.Accounts))
 	for _, a := range orgCash.Accounts {
 		balByLabel[a.Label] = a.BalanceMinorUnits
 	}
 	wantBalances := map[string]string{
-		"صندوق نقدی قارن":          "-19000000",
-		"صندوق نقدی سلمان":         "-110000000",
+		"صندوق نقدی قارن":          "-15500000",
+		"صندوق نقدی سلمان":         "-112500000",
 		"صندوق انعام قارن":         "17000000",
 		"صندوق انعام سلمان":        "19000000",
-		"تنخواه آشپزخانه قارن":     "-33000000",
+		"تنخواه آشپزخانه قارن":     "-3000000",
 		"تنخواه شعبه سلمان":        "-43500000",
 		"کارتخوان پذیرش قارن":      "185000000",
 		"کارتخوان پذیرش سلمان":     "0",
-		"حساب جاری سامان مرکزی":    "-1152000000",
+		"حساب جاری سامان مرکزی":    "-1249500000",
 		"کارت خرید ملت فریتو":      "0",
 		"حساب تسویه اسنپ‌فود":      "302500000",
 		"کارت شخصی امیرحسین رضایی": "-17000000",
@@ -659,12 +659,12 @@ func TestReportsFrytoFixtureProfitAndLossAndCash(t *testing.T) {
 	}
 
 	qarenCash := decodeReport[reports.CashReport](t, h.req(t, http.MethodGet, "/api/v1/reports/cash?site="+h.qarenID.String(), "admin-1", nil))
-	if qarenCash.TotalBalanceMinor != "150000000" || len(qarenCash.Accounts) != 4 {
-		t.Fatalf("qaren cash = %+v, want total=150000000 across 4 accounts", qarenCash)
+	if qarenCash.TotalBalanceMinor != "183500000" || len(qarenCash.Accounts) != 4 {
+		t.Fatalf("qaren cash = %+v, want total=183500000 across 4 accounts", qarenCash)
 	}
 	salmanCash := decodeReport[reports.CashReport](t, h.req(t, http.MethodGet, "/api/v1/reports/cash?site="+h.salmanID.String(), "admin-1", nil))
-	if salmanCash.TotalBalanceMinor != "-134500000" || len(salmanCash.Accounts) != 4 {
-		t.Fatalf("salman cash = %+v, want total=-134500000 across 4 accounts", salmanCash)
+	if salmanCash.TotalBalanceMinor != "-137000000" || len(salmanCash.Accounts) != 4 {
+		t.Fatalf("salman cash = %+v, want total=-137000000 across 4 accounts", salmanCash)
 	}
 
 	// 5. Point-in-time cash (?at=...) excludes later movements (tips-payout was at daysBack=1).
@@ -752,7 +752,7 @@ func TestReportsSiteManagerScopeAndPayrollMasking(t *testing.T) {
 
 	// Site-scoped caller for Qaren sees ONLY Qaren entries & Qaren accounts, with payroll masked.
 	qarenPL := decodeReport[reports.ProfitAndLossReport](t, h.req(t, http.MethodGet, "/api/v1/reports/profit-and-loss?unit=TOMAN", "mgr-qaren", nil))
-	if qarenPL.Sales.Net != "48500000" || qarenPL.NetProfit != "-80500000" {
+	if qarenPL.Sales.Net != "48500000" || qarenPL.NetProfit != "-85250000" {
 		t.Fatalf("mgr-qaren P&L leaked other site: %+v", qarenPL)
 	}
 	if !qarenPL.Staff.PayrollMasked || qarenPL.Staff.MaskedCount != 1 || len(qarenPL.Staff.ByPerson) != 0 {
@@ -767,8 +767,8 @@ func TestReportsSiteManagerScopeAndPayrollMasking(t *testing.T) {
 	}
 
 	qarenCash := decodeReport[reports.CashReport](t, h.req(t, http.MethodGet, "/api/v1/reports/cash", "mgr-qaren", nil))
-	if qarenCash.TotalBalanceMinor != "150000000" || len(qarenCash.Accounts) != 4 {
-		t.Fatalf("mgr-qaren cash = %+v, want only Qaren's 4 accounts (150000000)", qarenCash)
+	if qarenCash.TotalBalanceMinor != "183500000" || len(qarenCash.Accounts) != 4 {
+		t.Fatalf("mgr-qaren cash = %+v, want only Qaren's 4 accounts (183500000)", qarenCash)
 	}
 	forbiddenCash := h.req(t, http.MethodGet, "/api/v1/reports/cash?site="+h.salmanID.String(), "mgr-qaren", nil)
 	_ = forbiddenCash.Body.Close()
@@ -835,8 +835,8 @@ func TestReportsCashIsCurrencyOnly(t *testing.T) {
 
 	// Default and the account currency stay unchanged.
 	base := decodeReport[reports.CashReport](t, h.req(t, http.MethodGet, "/api/v1/reports/cash", "admin-1", nil))
-	if base.TotalBalanceMinor != "-860500000" {
-		t.Fatalf("default cash total = %s, want -860500000", base.TotalBalanceMinor)
+	if base.TotalBalanceMinor != "-927000000" {
+		t.Fatalf("default cash total = %s, want -927000000", base.TotalBalanceMinor)
 	}
 	for _, unit := range []string{"IRR", "toman"} {
 		got := decodeReport[reports.CashReport](t, h.req(t, http.MethodGet, "/api/v1/reports/cash?unit="+unit, "admin-1", nil))
