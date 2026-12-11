@@ -68,6 +68,7 @@ jobs:
           working-directory: apps/api
           migrations-glob: internal/platform/migrations/*.sql
         env:
+          GOTOOLCHAIN: auto
           GOFLAGS: -timeout=25m
           GH_READ_TOKEN: ${{ secrets.GH_READ_TOKEN }}
           NPM_TOKEN: ${{ secrets.NPM_TOKEN }}

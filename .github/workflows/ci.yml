@@ -82,6 +82,8 @@ jobs:
           stack: go
           working-directory: apps/api
           migrations-glob: internal/platform/migrations/*.sql
+        env:
+          GOTOOLCHAIN: auto
 
   go-integration:
     # Database-backed integration suite, on Renovate pull requests that change the API
@@ -140,6 +142,7 @@ jobs:
           tier: release
           working-directory: apps/api
         env:
+          GOTOOLCHAIN: auto
           GOFLAGS: -timeout=25m
           TEST_DATABASE_URL: postgres://postgres:postgres@localhost:${{ job.services.postgres.ports['5432'] }}/test?sslmode=disable
           TEST_NATS_URL: nats://localhost:${{ env.NATS_PORT }}
