@@ -61,6 +61,10 @@ if [[ "$go" == true ]]; then
   fi
   echo "==> GOWORK=off go vet ./..."
   GOWORK=off go vet ./...
+  if command -v golangci-lint >/dev/null 2>&1; then
+    echo "==> GOWORK=off golangci-lint run ./..."
+    GOWORK=off golangci-lint run ./...
+  fi
   echo "==> GOWORK=off go test ./..."
   GOWORK=off go test ./...
 fi

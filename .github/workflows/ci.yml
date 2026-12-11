@@ -68,7 +68,7 @@ jobs:
 
   go:
     needs: changes
-    if: (needs.changes.outputs.api == 'true') && (github.event_name == 'workflow_dispatch' || startsWith(github.ref_name, 'release-please--') || startsWith(github.ref_name, 'changeset-release/') || startsWith(github.ref_name, 'renovate/'))
+    if: (needs.changes.outputs.api == 'true') && (github.event_name == 'workflow_dispatch' || startsWith(github.ref_name, 'renovate/'))
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 20
     steps:
@@ -84,14 +84,14 @@ jobs:
           migrations-glob: internal/platform/migrations/*.sql
 
   go-integration:
-    # Database-backed integration suite, on pull requests that change the API
-    # and on manual runs.
+    # Database-backed integration suite, on Renovate pull requests that change the API
+    # and on manual runs. Release branches run release-check.yml instead.
     # Service containers run on the self-hosted pool too: the runners are Linux
     # with Docker (orbit-infra docs/ci-runner.md). The container port is
     # published on a random host port, read back from job.services, because
     # two runners share one VM.
     needs: changes
-    if: (needs.changes.outputs.api == 'true') && (github.event_name == 'workflow_dispatch' || startsWith(github.ref_name, 'release-please--') || startsWith(github.ref_name, 'changeset-release/') || startsWith(github.ref_name, 'renovate/'))
+    if: (needs.changes.outputs.api == 'true') && (github.event_name == 'workflow_dispatch' || startsWith(github.ref_name, 'renovate/'))
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 30
     services:
@@ -119,7 +119,7 @@ jobs:
           set -euo pipefail
           name="ci-nats-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-${GITHUB_JOB}"
           echo "NATS_CONTAINER=$name" >>"$GITHUB_ENV"
-          docker run -d --name "$name" -p 127.0.0.1::4222 --entrypoint sh nats:2.14-alpine -c 'printf "jetstream {\n  max_file_store: 16G\n}\n" > /tmp/nats.conf && exec nats-server -c /tmp/nats.conf'
+          docker run -d --name "$name" -p 127.0.0.1::4222 --entrypoint sh nats:2.14-alpine -c 'printf "jetstream {\n  max_file_store: 2G\n}\n" > /tmp/nats.conf && exec nats-server -c /tmp/nats.conf'
           port="$(docker port "$name" 4222/tcp | head -n 1 | sed 's/.*://')"
           echo "NATS_PORT=$port" >>"$GITHUB_ENV"
           for _ in $(seq 30); do
