@@ -40,14 +40,14 @@ import {
   EntryInstallmentsSection,
 } from "../CreditAllocationSheet";
 import { entryRowStatus } from "../model/entry-row";
-import {
-  accountRefEnding,
-  financeAccountLabel,
-} from "../model/finance-accounts";
 import { EntryPurchaseLinesSection } from "./EntryPurchaseLinesSection";
 import { EntryValuationsSection } from "./EntryValuationsSection";
 import { ExpenseDetailAttachment } from "./ExpenseDetailAttachment";
 import { ExpenseDetailMeta } from "./ExpenseDetailMeta";
+import {
+  ExpenseDetailRelatedSheets,
+  resolveExpenseAccountLabels,
+} from "./ExpenseDetailRelatedSheets";
 import { ExpenseDetailSummary } from "./ExpenseDetailSummary";
 import { ExpenseLightbox } from "./ExpenseLightbox";
 import { ExpensePaymentsTimeline } from "./ExpensePaymentsTimeline";
@@ -100,6 +100,8 @@ export function ExpenseDetailView({
   const [voidReason, setVoidReason] = useState("");
   const [voidError, setVoidError] = useState<string | null>(null);
   const [creditAllocOpen, setCreditAllocOpen] = useState(false);
+  const [openAccountId, setOpenAccountId] = useState<string | null>(null);
+  const [openProviderId, setOpenProviderId] = useState<string | null>(null);
   const { data: categories = [] } = useExpenseCategories();
   const { data: accounts } = useFinanceAccounts({ includeInactive: true });
   const { data: moneyAccounts } = useMoneyAccounts({ includeInactive: true });
@@ -114,29 +116,13 @@ export function ExpenseDetailView({
           "—")
         : t("expenseSiteWholeOrg")
       : undefined;
-  // Prefer M1 money account label when available; fall back to legacy account or snapshot name.
-  const moneyAcc = expense.accountId
-    ? moneyAccounts?.find((row) => row.id === expense.accountId)
-    : undefined;
-  const legacyAccount = expense.accountId
-    ? accounts?.find((row) => row.id === expense.accountId)
-    : undefined;
-  const accountText = moneyAcc
-    ? moneyAcc.label
-    : legacyAccount
-      ? [
-          financeAccountLabel(legacyAccount),
-          legacyAccount.accountRef
-            ? `${t("accountEndingIn")} ${localizeDigits(accountRefEnding(legacyAccount.accountRef))}`
-            : undefined,
-        ]
-          .filter(Boolean)
-          .join(" · ")
-      : (expense.moneyAccountName ?? expense.accountName);
-  const toAccountText = expense.toMoneyAccountId
-    ? (moneyAccounts?.find((row) => row.id === expense.toMoneyAccountId)
-        ?.label ?? expense.toMoneyAccountName)
-    : expense.toMoneyAccountName;
+  const { accountText, toAccountText } = resolveExpenseAccountLabels({
+    expense,
+    moneyAccounts,
+    accounts,
+    t,
+    localizeDigits,
+  });
   const pillStatus = entryRowStatus(expense);
   const canAttach = canAttachToEntry(can, expense, category);
   const canOverrideRate = canOverrideEntryRate(can, expense);
@@ -328,6 +314,8 @@ export function ExpenseDetailView({
           toAccountText={toAccountText}
           partyId={partyId}
           partyLabel={partyLabel}
+          onOpenAccount={setOpenAccountId}
+          onOpenProvider={setOpenProviderId}
         />
       </div>
 
@@ -395,6 +383,14 @@ export function ExpenseDetailView({
             onOpenChange={setImageOpen}
           />
         )}
+
+      <ExpenseDetailRelatedSheets
+        openAccountId={openAccountId}
+        openProviderId={openProviderId}
+        moneyAccounts={moneyAccounts}
+        onCloseAccount={() => setOpenAccountId(null)}
+        onCloseProvider={() => setOpenProviderId(null)}
+      />
     </>
   );
 }
