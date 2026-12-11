@@ -17,10 +17,7 @@ export function SubscriptionNotice() {
   if (!notice) return null;
 
   return (
-    <Alert
-      role="status"
-      className="mb-3 border-status-warning bg-status-warning/10 text-foreground"
-    >
+    <Alert role="status" variant="warning" className="mb-3">
       <AlertTitle>{t("subscriptionReadOnlyTitle")}</AlertTitle>
       <AlertDescription>
         {t(

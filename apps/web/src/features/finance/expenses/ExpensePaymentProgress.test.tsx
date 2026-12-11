@@ -61,16 +61,12 @@ describe("ExpensePaymentProgress completion meter", () => {
     const progress = screen.getByRole("progressbar", {
       name: `۱۰۰${messages.fa.paidProgress}`,
     });
-    assert.ok(
-      progress.className.includes(
-        "[&>[data-slot=progress-indicator]]:bg-status-success",
-      ),
+    const indicator = progress.querySelector(
+      '[data-slot="progress-indicator"]',
     );
-    assert.ok(
-      progress.className.includes(
-        "[&>[data-slot=progress-indicator]]:motion-reduce:transition-none",
-      ),
-    );
+    assert.equal(progress.getAttribute("data-tone"), "success");
+    assert.ok(indicator?.classList.contains("bg-status-success"));
+    assert.ok(indicator?.classList.contains("motion-reduce:transition-none"));
     assert.ok(screen.getByText(messages.fa.paidCompleteHint));
     assert.equal(container.querySelector(".font-mono"), null);
   });

@@ -49,10 +49,8 @@ export function ExpensePaymentProgress({
         <Progress
           value={percent}
           aria-label={label}
-          className={cn(
-            "h-1.5 bg-muted [&>[data-slot=progress-indicator]]:motion-reduce:transition-none",
-            complete && "[&>[data-slot=progress-indicator]]:bg-status-success",
-          )}
+          size="sm"
+          tone={complete ? "success" : "default"}
         />
         {hint && (
           <div className="flex items-center justify-between gap-1 text-xs whitespace-nowrap text-muted-foreground">
@@ -93,10 +91,8 @@ export function ExpensePaymentProgress({
       <Progress
         value={percent}
         aria-label={label}
-        className={cn(
-          "h-2.5 bg-muted [&>[data-slot=progress-indicator]]:motion-reduce:transition-none",
-          complete && "[&>[data-slot=progress-indicator]]:bg-status-success",
-        )}
+        tone={complete ? "success" : "default"}
+        className="h-2.5 bg-muted"
       />
       {hint && (
         <p className="text-xs leading-relaxed text-muted-foreground">
