@@ -480,6 +480,16 @@ Agents add an entry the same day the owner decides something; the open questions
 - **Where applied:** `apps/web/src/features/finance/expenses/ExpenseDetailMeta.tsx`, `apps/web/src/features/finance/expenses/ExpenseDetailView.tsx`, `docs/flows/finance/expense-edit-and-history.md` (manovaspace/falak#1283).
 - **Source:** owner, 2026-12-11 (manovaspace/falak#1283 Option A).
 
+### 2026-12-11 · Expenses row: line-1 title, RTL sign, 44 px row, current-year date
+- **Decision:** Update the expenses list row from `2026-12-10` as follows:
+  1. **Title-only line 1:** Line 1 holds only the marker, title, and category/route across the full width; the end-aligned money column starts on line 2 (the date line).
+  2. **Sign placement & color:** In `MoneyAmount`, wrap sign + digits together in `dir="ltr"` with a small gap (`mr-0.5`) so `−` / `+` always sits directly to the left of the digits in both RTL and LTR (`−۱۰٬۰۰۰٬۰۰۰ تومان`). Color `+` with `text-success-ink` and `−` with `text-destructive` (voided entries stay `line-through text-muted-foreground`).
+  3. **Tighter density:** Use `py-1.5` (6 px top/bottom) and `min-h-11` (44 px minimum touch target) on `ExpenseRow` and `ExpenseRowsSkeleton`.
+  4. **Current-year date omission:** `formatExpenseDate` omits the current year in `Asia/Tehran` (Jalali for `fa`, Gregorian for `en`) by default across all callers, with an `omitCurrentYear` option to override.
+- **Why:** Prevents narrow mobile title truncation, fixes RTL bidi sign placement, increases list density while preserving the 44 px touch target, and reduces date noise for current-year entries.
+- **Where applied:** `apps/web/src/features/finance/expenses/ExpenseRow.tsx`, `apps/web/src/features/finance/expenses/MoneyAmount.tsx`, `apps/web/src/features/finance/expenses/ExpenseRowsSkeleton.tsx`, `apps/web/src/lib/expense-payments.ts`, `docs/flows/finance/expenses-list.md`.
+- **Source:** owner, 2026-12-11; manovaspace/falak#1282.
+
 ## Open questions for the owner
 
 Maintained, not append-only. When a question is answered, add a dated entry above and delete the question here.
