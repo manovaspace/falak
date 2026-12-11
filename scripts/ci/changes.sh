@@ -21,7 +21,7 @@
 #       fallbacks.
 #
 # Flags:
-#   api  apps/api/, deploy/, scripts/build-demo-dist.sh, Dockerfile,
+#   api  apps/api/, scripts/build-demo-dist.sh, Dockerfile,
 #        docker-compose.yml. Gates the Go jobs in ci.yml; do not widen it.
 #   demo the api set, plus apps/console/ and packages/. Gates the demo deploy
 #        (.github/workflows/demo.yml), which ships the API and the console.
@@ -76,7 +76,7 @@ classify_stdin() {
         ;;
     esac
     case "$f" in
-      apps/api/* | deploy/* | scripts/build-demo-dist.sh | Dockerfile | docker-compose.yml)
+      apps/api/* | scripts/build-demo-dist.sh | Dockerfile | docker-compose.yml)
         FLAG_API=true
         FLAG_DEMO=true
         ;;

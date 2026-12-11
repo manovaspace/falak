@@ -23,7 +23,7 @@ func main() {
 
 	sub := flag.String("sub", "dev-staff-admin", "Staff subject ID")
 	aud := flag.String("aud", "falak-console", "Token audience")
-	iss := flag.String("iss", "https://auth.internal.manova.space", "Token issuer")
+	iss := flag.String("iss", "https://auth.example.com", "Token issuer")
 	flag.Parse()
 
 	key, err := rsa.GenerateKey(rand.Reader, 2048)
