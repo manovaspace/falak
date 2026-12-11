@@ -38,6 +38,14 @@ func TestRelayPublishesWithDeclaredStreamAndRetainsForLaterConsumer(t *testing.T
 	db := setup(t)
 	ctx := context.Background()
 	domain := uniqueDomain()
+	t.Cleanup(func() {
+		if nc, err := nats.Connect(url); err == nil {
+			defer nc.Close()
+			if js, err := nc.JetStream(); err == nil {
+				_ = js.DeleteStream(domain)
+			}
+		}
+	})
 	subject := domain + ".items.active"
 
 	env := envelope(t, subject)
@@ -121,6 +129,7 @@ func TestStreamDeclarerIsIdempotentAndAcceptsExistingStream(t *testing.T) {
 	if err != nil {
 		t.Fatalf("jetstream: %v", err)
 	}
+	t.Cleanup(func() { _ = js.DeleteStream(domain) })
 	if _, err := js.AddStream(&nats.StreamConfig{Name: domain, Subjects: []string{domain + ".>"}, MaxAge: time.Hour}); err != nil {
 		t.Fatalf("pre-create stream: %v", err)
 	}
