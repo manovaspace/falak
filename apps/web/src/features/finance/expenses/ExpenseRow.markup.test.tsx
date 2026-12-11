@@ -108,18 +108,36 @@ describe("ExpenseRow markup", () => {
     assert.doesNotMatch(html, /line-clamp-/);
   });
 
-  it("places the sign span before PriceValue in DOM order", () => {
+  it("isolates sign + PriceValue in dir='ltr' with semantic tone and spacing", () => {
     const outHtml = renderRow();
     assert.match(
       outHtml,
-      /<span aria-hidden="true">−<\/span><span data-locale-value="fa-IR" dir="ltr"/,
+      /<span dir="ltr" class="text-destructive"><span aria-hidden="true" class="mr-0\.5">−<\/span><span data-locale-value="fa-IR" dir="ltr"/,
     );
 
     const inHtml = renderRow({ type: "in" });
     assert.match(
       inHtml,
-      /<span aria-hidden="true">\+<\/span><span data-locale-value="fa-IR" dir="ltr"/,
+      /<span dir="ltr" class="text-success-ink"><span aria-hidden="true" class="mr-0\.5">\+<\/span><span data-locale-value="fa-IR" dir="ltr"/,
     );
+
+    const voidHtml = renderRow({ recordStatus: "void" });
+    assert.match(
+      voidHtml,
+      /<span dir="ltr" class="line-through text-muted-foreground"><span aria-hidden="true" class="mr-0\.5">−<\/span><span data-locale-value="fa-IR" dir="ltr"/,
+    );
+
+    const transferHtml = renderRow({ type: "transfer" });
+    assert.match(
+      transferHtml,
+      /<span dir="ltr" class="text-foreground"><span data-locale-value="fa-IR" dir="ltr"/,
+    );
+  });
+
+  it("uses tighter 44px minimum height and py-1.5 padding", () => {
+    const html = renderRow();
+    assert.match(html, /min-h-11\b/);
+    assert.match(html, /py-1\.5\b/);
   });
 
   it("shows the remaining amount only when partly paid", () => {

@@ -437,7 +437,7 @@ describe("Expenses Row and Directory rendering", () => {
     const arrow = faRow.querySelector('[data-icon="back"]');
     assert.ok(arrow?.classList.contains("ltr:-scale-x-100"));
     const faButton = within(faRow).getByRole("button", {
-      name: "جابه‌جایی، انتقال، از رستوران فریتو — سامان به رستوران فریتو — ملت، ۱۲۰٬۰۰۰ تومان، ۱۰ آبان ۱۴۰۵، ۳ پیوست",
+      name: "جابه‌جایی، انتقال، از رستوران فریتو — سامان به رستوران فریتو — ملت، ۱۲۰٬۰۰۰ تومان، ۱۰ آبان، ۳ پیوست",
     });
     assert.ok(faButton);
 

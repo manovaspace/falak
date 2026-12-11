@@ -1,6 +1,5 @@
 "use client";
 
-import { cn } from "@manovaspace/ui";
 import { PriceValue } from "../../../components/PriceValue";
 import type { Locale } from "../../../lib/i18n";
 import type { EntryAmountSign } from "../model/entry-row";
@@ -19,14 +18,22 @@ export function MoneyAmount({
   unitLabel: string;
   voided?: boolean;
 }) {
+  const toneClass = voided
+    ? "line-through text-muted-foreground"
+    : sign === "+"
+      ? "text-success-ink"
+      : sign === "−"
+        ? "text-destructive"
+        : "text-foreground";
+
   return (
     <p className="m-0 shrink-0 text-base font-bold tabular-nums">
-      <span
-        className={cn(
-          voided ? "line-through text-muted-foreground" : "text-foreground",
-        )}
-      >
-        {sign ? <span aria-hidden="true">{sign}</span> : null}
+      <span dir="ltr" className={toneClass}>
+        {sign ? (
+          <span aria-hidden="true" className="mr-0.5">
+            {sign}
+          </span>
+        ) : null}
         <PriceValue amount={amount} locale={locale} />
       </span>{" "}
       <span className="text-xs font-normal text-muted-foreground">

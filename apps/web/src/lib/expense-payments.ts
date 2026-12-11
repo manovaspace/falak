@@ -15,19 +15,51 @@ const dateFormatOptions = {
   day: "numeric",
 } as const;
 
+const dateWithoutYearOptions = {
+  month: "short",
+  day: "numeric",
+} as const;
+
+export type FormatExpenseDateOptions = {
+  /** Omit the year when the date falls in the current year in Asia/Tehran. Defaults to `true`. */
+  omitCurrentYear?: boolean;
+  /** Reference instant used for the current-year comparison. Defaults to `new Date()`. */
+  now?: Date;
+};
+
 function displayLocale(locale: Locale): string {
   return locale === "fa" ? "fa-IR" : "en-US";
 }
 
+function tehranYearPart(date: Date, localeTag: string): string | undefined {
+  return new Intl.DateTimeFormat(localeTag, {
+    year: "numeric",
+    timeZone: "Asia/Tehran",
+  })
+    .formatToParts(date)
+    .find((part) => part.type === "year")?.value;
+}
+
 /** Display form of an instant (purchase or paid-at) in the active locale calendar.
  * Tehran keeps the day stable for the business timezone instead of the
- * runner's local clock. */
-export function formatExpenseDate(value: string, locale: Locale): string {
+ * runner's local clock. Current-year dates omit the year by default. */
+export function formatExpenseDate(
+  value: string,
+  locale: Locale,
+  options?: FormatExpenseDateOptions,
+): string {
   try {
-    return new Intl.DateTimeFormat(displayLocale(locale), {
-      ...dateFormatOptions,
+    const date = new Date(value);
+    const localeTag = displayLocale(locale);
+    const omitCurrentYear = options?.omitCurrentYear ?? true;
+    const isSameYear =
+      omitCurrentYear &&
+      tehranYearPart(date, localeTag) ===
+        tehranYearPart(options?.now ?? new Date(), localeTag);
+    return new Intl.DateTimeFormat(localeTag, {
+      ...(isSameYear ? dateWithoutYearOptions : dateFormatOptions),
       timeZone: "Asia/Tehran",
-    }).format(new Date(value));
+    }).format(date);
   } catch {
     return "—";
   }

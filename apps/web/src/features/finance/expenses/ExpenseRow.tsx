@@ -35,8 +35,8 @@ const ENTRY_TYPE_LABEL_KEYS: Record<
 
 /**
  * One entry/expense row. The whole row is the single press target.
- * Start: entry-type marker, title + category/route on line 1, date + attachment count on line 2.
- * End: signed total, optional remaining line, optional status pill.
+ * Line 1: entry-type marker, title + category/route across full width.
+ * Line 2+: date + attachment count at start; signed total, optional remaining, optional status pill at end.
  */
 export function ExpenseRow({
   expense,
@@ -143,7 +143,7 @@ export function ExpenseRow({
       <span className="sr-only">{rowLabel}</span>
       <div
         aria-hidden="true"
-        className="flex min-h-18 w-full min-w-0 items-start gap-3 py-3 text-start"
+        className="flex min-h-11 w-full min-w-0 items-start gap-3 py-1.5 text-start"
       >
         <EntryTypeMarker type={type} muted={voided} />
         <div className="flex min-w-0 flex-1 flex-col gap-1">
@@ -181,30 +181,32 @@ export function ExpenseRow({
               </>
             ) : null}
           </div>
-          <div className="flex min-w-0 items-center gap-2.5 text-xs text-muted-foreground tabular-nums">
-            <span>{dateText}</span>
-            {attachmentCount > 0 ? (
-              <AttachmentIndicator count={attachmentCount} />
-            ) : null}
+          <div className="flex min-w-0 items-start justify-between gap-3">
+            <div className="flex min-w-0 items-center gap-2.5 text-xs text-muted-foreground tabular-nums">
+              <span>{dateText}</span>
+              {attachmentCount > 0 ? (
+                <AttachmentIndicator count={attachmentCount} />
+              ) : null}
+            </div>
+            <div className="flex shrink-0 flex-col items-end gap-1 text-end">
+              <MoneyAmount
+                amount={expense.amount}
+                sign={sign}
+                locale={locale}
+                unitLabel={unitLabel}
+                voided={voided}
+              />
+              {showRemaining ? (
+                <RemainingLine
+                  remaining={expense.remaining}
+                  locale={locale}
+                  label={t("expenseRemaining")}
+                  unitLabel={unitLabel}
+                />
+              ) : null}
+              {pill ? <StatusPill status={pill} /> : null}
+            </div>
           </div>
-        </div>
-        <div className="flex shrink-0 flex-col items-end gap-1 text-end">
-          <MoneyAmount
-            amount={expense.amount}
-            sign={sign}
-            locale={locale}
-            unitLabel={unitLabel}
-            voided={voided}
-          />
-          {showRemaining ? (
-            <RemainingLine
-              remaining={expense.remaining}
-              locale={locale}
-              label={t("expenseRemaining")}
-              unitLabel={unitLabel}
-            />
-          ) : null}
-          {pill ? <StatusPill status={pill} /> : null}
         </div>
       </div>
     </Row>
