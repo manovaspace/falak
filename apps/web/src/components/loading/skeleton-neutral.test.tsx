@@ -81,14 +81,9 @@ describe("kit skeletons are neutral", () => {
     "utf8",
   );
 
-  it("neutral sweep applies to every kit Skeleton, not only falak-skeleton", () => {
-    const rule = css.match(
-      /\[data-slot="skeleton"\],\s*\.falak-skeleton\s*\{([^}]*)\}/,
-    );
-    assert.ok(
-      rule,
-      'globals.css must style [data-slot="skeleton"] with .falak-skeleton',
-    );
+  it("neutral sweep applies to every kit Skeleton via [data-slot='skeleton']", () => {
+    const rule = css.match(/\[data-slot="skeleton"\]\s*\{([^}]*)\}/);
+    assert.ok(rule, 'globals.css must style [data-slot="skeleton"]');
     assert.ok(
       rule[1]?.includes("var(--muted)"),
       "the neutral skeleton rule must use var(--muted)",
@@ -98,7 +93,7 @@ describe("kit skeletons are neutral", () => {
   it("reduced-motion block also covers every kit Skeleton", () => {
     assert.match(
       css,
-      /@media \(prefers-reduced-motion: reduce\) \{\s*\[data-slot="skeleton"\],\s*\.falak-skeleton \{/,
+      /@media \(prefers-reduced-motion: reduce\) \{\s*\[data-slot="skeleton"\] \{/,
       'the prefers-reduced-motion block must include [data-slot="skeleton"]',
     );
   });

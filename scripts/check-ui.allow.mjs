@@ -189,12 +189,6 @@ export const KIT_LOOK_OVERRIDE = {
       "SelectContent max-h-60 (no maxHeight prop on kit SelectContent) and SearchInput search-field (4rem tall product search box, migrates in wave 1.5)",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
-  "features/inventory/CatalogTableRows.tsx": {
-    count: 5,
-    reason:
-      "pre-ADR-078 look classes on kit components (text-center, text-muted-foreground on TableCell)",
-    issue: "https://github.com/manovaspace/falak/issues/438",
-  },
   "features/inventory/CatalogTableHeader.tsx": {
     count: 4,
     reason:
@@ -244,9 +238,9 @@ export const KIT_LOOK_OVERRIDE = {
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
   "components/LoginPage.tsx": {
-    count: 4,
+    count: 3,
     reason:
-      "pre-ADR-078 look classes on kit components (h-11, shadow-none, min-h-11, px-3, …)",
+      "pre-ADR-078 look classes on kit components (min-h-11, px-3, text-muted-foreground)",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
   "components/auth/login/LoginMethods.tsx": {

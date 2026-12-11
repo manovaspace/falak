@@ -45,7 +45,13 @@ export function TransactionMovementSummary({
     names.status === "loading" &&
     ((firstLine.from && !fromLoc) || (firstLine.to && !toLoc));
   if (pending)
-    return <span className={NAME_PLACEHOLDER_CLASS} aria-hidden="true" />;
+    return (
+      <span
+        data-slot="skeleton"
+        className={NAME_PLACEHOLDER_CLASS}
+        aria-hidden="true"
+      />
+    );
 
   if (transaction.type === "transfer" && fromLoc && toLoc) {
     return (
@@ -99,7 +105,11 @@ export function TransactionPage({
   const nameOrPlaceholder = (entity?: { name: Record<Locale, string> }) => {
     if (entity) return localizedName(entity, locale);
     return pendingPlaceholder ? (
-      <span className={NAME_PLACEHOLDER_CLASS} aria-hidden="true" />
+      <span
+        data-slot="skeleton"
+        className={NAME_PLACEHOLDER_CLASS}
+        aria-hidden="true"
+      />
     ) : (
       "—"
     );

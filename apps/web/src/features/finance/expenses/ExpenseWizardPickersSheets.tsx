@@ -141,12 +141,13 @@ export function ExpenseWizardPickersSheets({
                 closePickers();
               }}
             />
-            <div className="mt-3 flex items-center gap-2 [&>button]:flex-1">
+            <div className="mt-3 flex items-center gap-2">
               <PartyFormFooter
                 formId="wizard-account-form"
                 submitLabel={t("save")}
                 disabled={!accountCanSave || createMoneyAccount.isPending}
                 onCancel={() => setIsAddingAccount(false)}
+                buttonClassName="flex-1"
               />
             </div>
           </>
@@ -187,12 +188,13 @@ export function ExpenseWizardPickersSheets({
                 closePickers();
               }}
             />
-            <div className="mt-3 flex items-center gap-2 [&>button]:flex-1">
+            <div className="mt-3 flex items-center gap-2">
               <PartyFormFooter
                 formId="wizard-provider-form"
                 submitLabel={t("save")}
                 disabled={!providerCanSave || createProvider.isPending}
                 onCancel={() => setIsAddingProvider(false)}
+                buttonClassName="flex-1"
               />
             </div>
           </>

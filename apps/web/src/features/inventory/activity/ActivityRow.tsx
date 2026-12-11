@@ -49,7 +49,13 @@ export function TransactionMovementSummary({
     names.status === "loading" &&
     ((firstLine.from && !fromLoc) || (firstLine.to && !toLoc));
   if (pending)
-    return <span className={NAME_PLACEHOLDER_CLASS} aria-hidden="true" />;
+    return (
+      <span
+        data-slot="skeleton"
+        className={NAME_PLACEHOLDER_CLASS}
+        aria-hidden="true"
+      />
+    );
 
   if (transaction.type === "transfer" && fromLoc && toLoc) {
     return (
@@ -95,7 +101,11 @@ export function ActivityItemSummary({
     if (names.status === "loading") {
       return (
         <small>
-          <span className={NAME_PLACEHOLDER_CLASS} aria-hidden="true" />{" "}
+          <span
+            data-slot="skeleton"
+            className={NAME_PLACEHOLDER_CLASS}
+            aria-hidden="true"
+          />{" "}
           {quantity}
           {extra}
         </small>
