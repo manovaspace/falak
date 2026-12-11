@@ -7,6 +7,7 @@ import {
   TableHead,
   TableHeader,
   TableRow,
+  TableRowAction,
 } from "@manovaspace/ui";
 import AdaptiveEntityTable from "../../components/AdaptiveEntityTable";
 import Icon from "../../components/Icon";
@@ -139,24 +140,22 @@ export function LocationList({
             return (
               <TableRow
                 key={location.id}
+                interactive
                 data-row-id={location.id}
-                className="cursor-pointer border-border"
-                onClick={() => onOpenLocation(location.id)}
+                className="border-border"
               >
                 <TableCell>
                   <div className="py-0.5 px-1">
-                    {/* The row click above serves pointers; this button is the keyboard and AT action (Enter/Space click bubbles to the row). */}
-                    <button
-                      type="button"
-                      className="flex items-center gap-3 min-w-0 w-full text-start rounded-md focus-visible:outline-2 focus-visible:outline-primary focus-visible:outline-offset-2"
-                    >
-                      <span className="size-10 rounded-lg shrink-0 flex items-center justify-center bg-brand-soft text-primary">
-                        <Icon name="location" className="size-4.5" />
-                      </span>
-                      <span className="font-semibold text-sm text-foreground truncate">
-                        {localized(location, locale)}
-                      </span>
-                    </button>
+                    <TableRowAction onClick={() => onOpenLocation(location.id)}>
+                      <div className="flex items-center gap-3 min-w-0">
+                        <span className="size-10 rounded-lg shrink-0 flex items-center justify-center bg-brand-soft text-primary">
+                          <Icon name="location" className="size-4.5" />
+                        </span>
+                        <span className="font-semibold text-sm text-foreground truncate">
+                          {localized(location, locale)}
+                        </span>
+                      </div>
+                    </TableRowAction>
                   </div>
                 </TableCell>
                 <TableCell>
