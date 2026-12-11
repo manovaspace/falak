@@ -287,7 +287,7 @@ describe("parseDiscovery and oidcConfig", () => {
 
   it("uses the defaults when the env values are unset", () => {
     assert.deepEqual(oidcConfig({}), {
-      issuer: "https://identity.internal.manova.space/realms/staff",
+      issuer: "https://identity.example.com/realms/staff",
       clientId: "falak-console",
     });
   });

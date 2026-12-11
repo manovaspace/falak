@@ -7,8 +7,7 @@ export const TX_MAX_AGE_SECONDS = 600;
 export const SESSION_MAX_AGE_SECONDS = 8 * 60 * 60;
 
 export const OIDC_SCOPE = "openid profile email";
-export const DEFAULT_OIDC_ISSUER =
-  "https://identity.internal.manova.space/realms/staff";
+export const DEFAULT_OIDC_ISSUER = "https://identity.example.com/realms/staff";
 export const DEFAULT_OIDC_CLIENT_ID = "falak-console";
 
 export const CALLBACK_PATH = "/auth/callback";

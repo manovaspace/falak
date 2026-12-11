@@ -7,10 +7,6 @@
 #   dist/api/falak-identity   split identity service
 #   dist/api/falak-expenses   split expenses service
 #   dist/api/falak-inventory  split inventory service
-#   dist/deploy/health.sh     deploy health gate (checks /readyz on every API process, and the console;
-#                             fails while /srv/demo/falak/docker-compose.yml differs from the release copy)
-#   dist/deploy/docker-compose.yml
-#                             the compose file this release expects on the host
 #   dist/console/apps/console/server.js
 #                             Next.js standalone server for the staff console (port 10103)
 #   dist/console/node_modules traced runtime dependencies of the standalone build
@@ -64,10 +60,6 @@ mkdir -p -- "$dist/api"
   GOWORK=off CGO_ENABLED=0 go build -trimpath -ldflags="$ldflags" \
     -o "$dist/api/falak-inventory" ./cmd/inventory
 )
-
-mkdir -p -- "$dist/deploy"
-install -m 755 "$root/deploy/demo/health.sh" "$dist/deploy/health.sh"
-install -m 644 "$root/deploy/demo/docker-compose.yml" "$dist/deploy/docker-compose.yml"
 
 echo "build-demo-dist: building staff console"
 (
