@@ -20,24 +20,6 @@ export const INLINE_STYLE = {
   },
 };
 export const RAW_ELEMENT = {
-  "features/inventory/ItemList.tsx": {
-    count: 1,
-    reason:
-      "transparent row-activation button in a table cell; kit Table has no interactive row",
-    issue: "https://github.com/manovaspace/design-system/issues/136",
-  },
-  "features/inventory/LocationList.tsx": {
-    count: 1,
-    reason:
-      "transparent row-activation button in a table cell; kit Table has no interactive row",
-    issue: "https://github.com/manovaspace/design-system/issues/136",
-  },
-  "features/inventory/CatalogTableRows.tsx": {
-    count: 2,
-    reason:
-      "transparent row-activation buttons in table cells; kit Table has no interactive row",
-    issue: "https://github.com/manovaspace/design-system/issues/136",
-  },
   "features/inventory/CatalogItemFields.tsx": {
     count: 1,
     reason:
@@ -347,15 +329,15 @@ export const KIT_LOOK_OVERRIDE = {
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
   "features/inventory/ItemList.tsx": {
-    count: 5,
+    count: 4,
     reason:
-      "header TableRow hover:bg-transparent + border-border (kit TableRow lacks border-border/static variant), interactive body TableRow cursor-pointer + border-border (kit Table has no interactive row) and h-13 (no row-density prop; asserted by InventoryPage.test.ts)",
+      "header TableRow hover:bg-transparent + border-border (kit TableRow lacks border-border/static variant), body TableRow border-border and h-13 (no row-density prop; asserted by InventoryPage.test.ts)",
     issue: "https://github.com/manovaspace/design-system/issues/136",
   },
   "features/inventory/LocationList.tsx": {
-    count: 4,
+    count: 3,
     reason:
-      "header TableRow hover:bg-transparent + border-border (kit TableRow lacks border-border/static variant) and interactive body TableRow cursor-pointer + border-border (kit Table has no interactive row)",
+      "header TableRow hover:bg-transparent + border-border (kit TableRow lacks border-border/static variant) and body TableRow border-border",
     issue: "https://github.com/manovaspace/design-system/issues/136",
   },
   "components/loading/Skeletons.tsx": {

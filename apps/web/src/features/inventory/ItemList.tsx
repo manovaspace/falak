@@ -7,6 +7,7 @@ import {
   TableHead,
   TableHeader,
   TableRow,
+  TableRowAction,
 } from "@manovaspace/ui";
 import AdaptiveEntityTable from "../../components/AdaptiveEntityTable";
 import { InlineLoadError } from "../../components/InlineLoadError";
@@ -177,29 +178,27 @@ export function ItemList({
             return (
               <TableRow
                 key={item.id}
+                interactive
                 data-row-id={item.id}
-                className="h-13 cursor-pointer border-border"
-                onClick={() => onOpenItem(item.id)}
+                className="h-13 border-border"
               >
                 <TableCell>
                   <div className="py-0.5 px-1">
-                    {/* The row click above serves pointers; this button is the keyboard and AT action (Enter/Space click bubbles to the row). */}
-                    <button
-                      type="button"
-                      className="flex items-center gap-3 min-w-0 w-full text-start rounded-md focus-visible:outline-2 focus-visible:outline-primary focus-visible:outline-offset-2"
-                    >
-                      <ItemAvatar item={item} size={40} />
-                      <span className="flex flex-col min-w-0">
-                        <span className="font-semibold text-sm text-foreground truncate">
-                          {localized(item, locale)}
-                        </span>
-                        {category && (
-                          <span className="text-xs text-muted-foreground truncate">
-                            {localized(category, locale)}
+                    <TableRowAction onClick={() => onOpenItem(item.id)}>
+                      <div className="flex items-center gap-3 min-w-0">
+                        <ItemAvatar item={item} size={40} />
+                        <span className="flex flex-col min-w-0">
+                          <span className="font-semibold text-sm text-foreground truncate">
+                            {localized(item, locale)}
                           </span>
-                        )}
-                      </span>
-                    </button>
+                          {category && (
+                            <span className="text-xs text-muted-foreground truncate">
+                              {localized(category, locale)}
+                            </span>
+                          )}
+                        </span>
+                      </div>
+                    </TableRowAction>
                   </div>
                 </TableCell>
                 {stockVisible && (

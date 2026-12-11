@@ -1,6 +1,6 @@
 "use client";
 
-import { TableCell, TableRow } from "@manovaspace/ui";
+import { TableCell, TableRow, TableRowAction } from "@manovaspace/ui";
 import Icon from "../../components/Icon";
 import { ItemAvatar } from "../../components/ItemAvatar";
 import { useI18n } from "../../lib/i18n";
@@ -10,7 +10,7 @@ import type { CatalogRow } from "./model/catalog";
 import { StatusBadge } from "./StatusBadge";
 
 const rowClass =
-  "cursor-pointer border-b border-border transition-colors hover:bg-surface-sunken/60";
+  "border-b border-border transition-colors hover:bg-surface-sunken/60";
 const cellClass = "px-4 py-3 text-sm";
 
 export function CatalogTableRows({
@@ -31,24 +31,16 @@ export function CatalogTableRows({
         ? (rows as Item[]).map((item) => {
             const category = categoryById.get(item.categoryId);
             return (
-              <TableRow
-                key={item.id}
-                className={rowClass}
-                onClick={() => onOpen(item.id)}
-              >
+              <TableRow key={item.id} interactive className={rowClass}>
                 <TableCell className={cellClass}>
-                  {/* The row click above serves pointers; this button is the keyboard and AT action (Enter/Space click bubbles to the row). */}
-                  <button
-                    type="button"
-                    className="block w-full text-start rounded-md focus-visible:outline-2 focus-visible:outline-primary focus-visible:outline-offset-2"
-                  >
+                  <TableRowAction onClick={() => onOpen(item.id)}>
                     <div className="flex items-center gap-3">
                       <ItemAvatar item={item} />
                       <span className="font-semibold text-foreground">
                         {localizedName(item, locale)}
                       </span>
                     </div>
-                  </button>
+                  </TableRowAction>
                 </TableCell>
                 <TableCell className={cellClass}>
                   <span className="text-muted-foreground">
@@ -75,24 +67,16 @@ export function CatalogTableRows({
             );
           })
         : (rows as NamedEntity[]).map((entry) => (
-            <TableRow
-              key={entry.id}
-              className={rowClass}
-              onClick={() => onOpen(entry.id)}
-            >
+            <TableRow key={entry.id} interactive className={rowClass}>
               <TableCell className={cellClass}>
-                {/* The row click above serves pointers; this button is the keyboard and AT action (Enter/Space click bubbles to the row). */}
-                <button
-                  type="button"
-                  className="block w-full text-start rounded-md focus-visible:outline-2 focus-visible:outline-primary focus-visible:outline-offset-2"
-                >
+                <TableRowAction onClick={() => onOpen(entry.id)}>
                   <div className="flex items-center gap-3">
                     <span className="block size-3 shrink-0 rounded-full bg-primary" />
                     <span className="font-semibold text-foreground">
                       {localizedName(entry, locale)}
                     </span>
                   </div>
-                </button>
+                </TableRowAction>
               </TableCell>
               <TableCell className={cellClass}>
                 <span className="text-muted-foreground">
