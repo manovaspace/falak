@@ -2,6 +2,7 @@ import ExpensesRoute from "@falak/web/app/(ops)/finance/expenses/page";
 import OpsLayout from "@falak/web/app/(ops)/layout";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, userEvent, waitFor, within } from "storybook/test";
+import { ALL_MODULES, ALL_PERMISSIONS } from "../../mocks/fixtures";
 
 const meta: Meta = {
   title: "Flows/Finance/ExpenseCreate",
@@ -84,5 +85,86 @@ export const CreateExpense: StoryObj = {
     await waitFor(() =>
       expect(body.getByText(/انجام شد|Done/i)).toBeInTheDocument(),
     );
+  },
+};
+
+async function openStep2AndAddLine() {
+  const body = within(document.body);
+  const skipPhotoBtn = await body.findByRole("button", {
+    name: /ادامه بدون تصویر|Continue without image/i,
+  });
+  await userEvent.click(skipPhotoBtn);
+
+  const addLineBtn = await body.findByRole("button", {
+    name: /افزودن قلم|Add line/i,
+  });
+  await userEvent.click(addLineBtn);
+  return body;
+}
+
+export const ItemLinesWithCatalog: StoryObj = {
+  render: () => (
+    <OpsLayout>
+      <ExpensesRoute />
+    </OpsLayout>
+  ),
+  play: async () => {
+    const body = await openStep2AndAddLine();
+    await waitFor(() => {
+      expect(body.getByText(/کالای انبار|Inventory item/i)).toBeInTheDocument();
+      expect(
+        body.getByText(/بدون کالای انبار|No inventory item/i),
+      ).toBeInTheDocument();
+    });
+  },
+};
+
+export const ItemLinesWithoutCatalogRead: StoryObj = {
+  parameters: {
+    falakMock: {
+      permissions: ALL_PERMISSIONS.filter(
+        (p) => p !== "inventory.catalog.read",
+      ),
+    },
+  },
+  render: () => (
+    <OpsLayout>
+      <ExpensesRoute />
+    </OpsLayout>
+  ),
+  play: async () => {
+    const body = await openStep2AndAddLine();
+    await waitFor(() => {
+      expect(
+        body.getByLabelText(/شرح قلم|Line description/i),
+      ).toBeInTheDocument();
+      expect(
+        body.queryByText(/کالای انبار|Inventory item/i),
+      ).not.toBeInTheDocument();
+    });
+  },
+};
+
+export const ItemLinesInventoryDisabled: StoryObj = {
+  parameters: {
+    falakMock: {
+      modules: ALL_MODULES.filter((m) => m !== "inventory"),
+    },
+  },
+  render: () => (
+    <OpsLayout>
+      <ExpensesRoute />
+    </OpsLayout>
+  ),
+  play: async () => {
+    const body = await openStep2AndAddLine();
+    await waitFor(() => {
+      expect(
+        body.getByLabelText(/شرح قلم|Line description/i),
+      ).toBeInTheDocument();
+      expect(
+        body.queryByText(/کالای انبار|Inventory item/i),
+      ).not.toBeInTheDocument();
+    });
   },
 };

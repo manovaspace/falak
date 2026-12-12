@@ -6,10 +6,17 @@ import {
   DecimalInput,
   Field,
   Input,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
 } from "@manovaspace/ui";
 import { PickerTrigger } from "@manovaspace/ui/experimental";
 import Icon from "../../../components/Icon";
 import { useI18n } from "../../../lib/i18n";
+import type { Item } from "../../../lib/store";
+import { units, useItemUnitConversions } from "../../inventory";
 import type {
   WizardItemLineDraft,
   WizardItemLineError,
@@ -22,11 +29,13 @@ export type ExpenseWizardItemLineRowProps = {
   canQueryCatalog: boolean;
   inventoryEnabled: boolean;
   itemNames: Readonly<Record<string, string>>;
+  itemUnits: Readonly<Record<string, Item["unit"]>>;
   locationNames: Readonly<Record<string, string>>;
   onRemoveLine: () => void;
   onOpenItemPicker: () => void;
   onUpdateDescription: (description: string) => void;
   onUpdateQuantity: (quantity: string) => void;
+  onUpdateSupplierUnit: (supplierUnit: string) => void;
   onUpdateUnitPrice: (unitPrice: string) => void;
   onAddAllocation: () => void;
   onOpenLocationPicker: (allocId: string) => void;
@@ -42,11 +51,13 @@ export function ExpenseWizardItemLineRow({
   canQueryCatalog,
   inventoryEnabled,
   itemNames,
+  itemUnits,
   locationNames,
   onRemoveLine,
   onOpenItemPicker,
   onUpdateDescription,
   onUpdateQuantity,
+  onUpdateSupplierUnit,
   onUpdateUnitPrice,
   onAddAllocation,
   onOpenLocationPicker,
@@ -54,6 +65,22 @@ export function ExpenseWizardItemLineRow({
   onRemoveAllocation,
 }: ExpenseWizardItemLineRowProps) {
   const { locale, t, localizeDigits } = useI18n();
+  const conversionsQuery = useItemUnitConversions(
+    canQueryCatalog ? line.itemId : "",
+  );
+  const stockUnit = line.itemId ? itemUnits[line.itemId] : undefined;
+  const stockUnitLabel = stockUnit ? t(stockUnit) : undefined;
+  const unitOptions = stockUnit
+    ? Array.from(
+        new Set<string>([
+          stockUnit,
+          ...(conversionsQuery.data?.items
+            .map((conv) => conv.supplier_unit.trim())
+            .filter(Boolean) ?? []),
+          ...units,
+        ]),
+      )
+    : [];
 
   return (
     <div className="space-y-3 rounded-xl border border-border bg-card p-3">
@@ -81,11 +108,18 @@ export function ExpenseWizardItemLineRow({
             id={`${line.id}-item`}
             size="touch"
             icon={<Icon name="box" className="size-3" />}
-            label={line.itemId ? itemNames[line.itemId] : undefined}
+            label={
+              line.itemId ? itemNames[line.itemId] : t("purchaseLineNoItem")
+            }
             placeholder={t("purchaseLineItemPlaceholder")}
             changeLabel={t("change")}
             onClick={onOpenItemPicker}
           />
+          {!line.itemId && (
+            <p className="mt-1 text-xs text-muted-foreground">
+              {t("purchaseLineNoItemHint")}
+            </p>
+          )}
         </Field>
       )}
 
@@ -111,13 +145,22 @@ export function ExpenseWizardItemLineRow({
           required
           error={error?.quantity ? t(error.quantity) : undefined}
         >
-          <DecimalInput
-            id={`${line.id}-qty`}
-            value={line.quantity}
-            onValueChange={onUpdateQuantity}
-            locale={locale === "fa" ? "fa-IR" : "en-US"}
-            placeholder={localizeDigits("1")}
-          />
+          <div className="flex items-center gap-2">
+            <div className="min-w-0 flex-1">
+              <DecimalInput
+                id={`${line.id}-qty`}
+                value={line.quantity}
+                onValueChange={onUpdateQuantity}
+                locale={locale === "fa" ? "fa-IR" : "en-US"}
+                placeholder={localizeDigits("1")}
+              />
+            </div>
+            {stockUnitLabel && (
+              <span className="shrink-0 text-xs text-muted-foreground">
+                {stockUnitLabel}
+              </span>
+            )}
+          </div>
         </Field>
 
         <Field
@@ -138,6 +181,37 @@ export function ExpenseWizardItemLineRow({
           />
         </Field>
       </div>
+
+      {inventoryEnabled && line.itemId && stockUnit && (
+        <Field
+          label={t("purchaseLineSupplierUnitLabel")}
+          htmlFor={`${line.id}-supplier-unit`}
+        >
+          <Select
+            value={line.supplierUnit?.trim() || stockUnit}
+            onValueChange={(next) =>
+              onUpdateSupplierUnit(next === stockUnit ? "" : next)
+            }
+          >
+            <SelectTrigger
+              id={`${line.id}-supplier-unit`}
+              size="touch"
+              className="w-full"
+            >
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {unitOptions.map((unitOpt) => (
+                <SelectItem key={unitOpt} value={unitOpt}>
+                  {unitOpt === stockUnit
+                    ? `${t(unitOpt as never) || unitOpt} ${t("purchaseLineStockUnitSuffix")}`
+                    : t(unitOpt as never) || unitOpt}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </Field>
+      )}
 
       {inventoryEnabled && line.itemId && (
         <div className="space-y-2 border-t border-border pt-2.5">

@@ -7,6 +7,7 @@ import { PriceValue } from "../../../components/PriceValue";
 import { EntityPickerSheet } from "../../../components/wizards/EntityPicker";
 import { useI18n } from "../../../lib/i18n";
 import { defaultInventoryListState } from "../../../lib/inventory-list";
+import type { Item } from "../../../lib/store";
 import {
   useInventoryItemsPage,
   useInventoryLocationsPage,
@@ -48,6 +49,7 @@ export function ExpenseWizardItemLinesSection({
   const baseId = useId();
   const [seq, setSeq] = useState(1);
   const [itemNames, setItemNames] = useState<Record<string, string>>({});
+  const [itemUnits, setItemUnits] = useState<Record<string, Item["unit"]>>({});
   const [locationNames, setLocationNames] = useState<Record<string, string>>(
     {},
   );
@@ -148,6 +150,7 @@ export function ExpenseWizardItemLinesSection({
           canQueryCatalog={canQueryCatalog}
           inventoryEnabled={inventoryEnabled}
           itemNames={itemNames}
+          itemUnits={itemUnits}
           locationNames={locationNames}
           onRemoveLine={() =>
             onChange(lines.filter((candidate) => candidate.id !== line.id))
@@ -161,6 +164,9 @@ export function ExpenseWizardItemLinesSection({
           }
           onUpdateQuantity={(quantity) =>
             updateLine(line.id, (prev) => ({ ...prev, quantity }))
+          }
+          onUpdateSupplierUnit={(supplierUnit) =>
+            updateLine(line.id, (prev) => ({ ...prev, supplierUnit }))
           }
           onUpdateUnitPrice={(unitPrice) =>
             updateLine(line.id, (prev) => ({ ...prev, unitPrice }))
@@ -221,6 +227,7 @@ export function ExpenseWizardItemLinesSection({
             updateLine(itemPickerLineId, (prev) => ({
               ...prev,
               itemId: "",
+              supplierUnit: "",
               receiveAllocations: [],
             }));
             setItemPickerLineId(null);
@@ -235,13 +242,23 @@ export function ExpenseWizardItemLinesSection({
           if (pickedName) {
             setItemNames((prev) => ({ ...prev, [pickedId]: pickedName }));
           }
-          updateLine(itemPickerLineId, (prev) => ({
-            ...prev,
-            itemId: pickedId,
-            description: prev.description.trim()
-              ? prev.description
-              : pickedName,
-          }));
+          if (picked?.unit) {
+            setItemUnits((prev) => ({ ...prev, [pickedId]: picked.unit }));
+          }
+          updateLine(itemPickerLineId, (prev) => {
+            const prevAutoName = prev.itemId
+              ? itemNames[prev.itemId]
+              : undefined;
+            const shouldAutoFill =
+              !prev.description.trim() ||
+              (Boolean(prevAutoName) && prev.description === prevAutoName);
+            return {
+              ...prev,
+              itemId: pickedId,
+              supplierUnit: prev.itemId === pickedId ? prev.supplierUnit : "",
+              description: shouldAutoFill ? pickedName : prev.description,
+            };
+          });
           setItemPickerLineId(null);
         }}
       />

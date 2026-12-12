@@ -316,6 +316,13 @@ export function handleDiscrepancyRequest(
   if (parts.length === 1 && parts[0] === "summary" && method === "GET") {
     return json(summarize());
   }
+  if (
+    parts.length === 1 &&
+    parts[0] === "unit-conversions" &&
+    method === "GET"
+  ) {
+    return json({ items: [] });
+  }
 
   const [id, action] = parts;
   const record = id ? findRecord(id) : undefined;

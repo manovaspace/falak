@@ -549,6 +549,7 @@ import {
 
 export type EntryCreateLineInput = EntryLineInput & {
   receive_allocations?: ReceiveAllocationWritable[];
+  supplier_unit?: string | null;
 };
 
 export type EntryCreateWithLines = Omit<EntryCreate, "lines"> & {

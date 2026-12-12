@@ -55,12 +55,14 @@ function Harness({
 describe("ExpenseWizardItemLinesSection", () => {
   const origListItems = opsApi.listItems.bind(opsApi);
   const origListLocations = opsApi.listLocations.bind(opsApi);
+  const origListUnitConversions = opsApi.listUnitConversions.bind(opsApi);
 
   afterEach(() => {
     cleanup();
     resetTestSession();
     opsApi.listItems = origListItems;
     opsApi.listLocations = origListLocations;
+    opsApi.listUnitConversions = origListUnitConversions;
   });
 
   function mockCatalog() {
@@ -78,8 +80,19 @@ describe("ExpenseWizardItemLinesSection", () => {
             color: "sage",
             is_active: true,
           },
+          {
+            id: "item-2",
+            name_fa: "روغن سرخ‌کردنی",
+            name_en: "Cooking oil",
+            category_id: "c1",
+            unit: "liter",
+            storage_condition: "ambient",
+            glyph: "",
+            color: "amber",
+            is_active: true,
+          },
         ],
-        total: 1,
+        total: 2,
         page: 1,
         page_size: 20,
       }) as never;
@@ -96,6 +109,10 @@ describe("ExpenseWizardItemLinesSection", () => {
         total: 1,
         page: 1,
         page_size: 20,
+      }) as never;
+    opsApi.listUnitConversions = async () =>
+      ({
+        items: [],
       }) as never;
   }
 
@@ -147,7 +164,7 @@ describe("ExpenseWizardItemLinesSection", () => {
     fireEvent.change(allocQty, { target: { value: "5" } });
 
     const lineQty = screen.getByLabelText(
-      new RegExp(messages.fa.purchaseLineQtyLabel),
+      new RegExp(`^${messages.fa.purchaseLineQtyLabel}(?:\\s*\\*)?$`),
     );
     fireEvent.change(lineQty, { target: { value: "5" } });
 
@@ -208,5 +225,149 @@ describe("ExpenseWizardItemLinesSection", () => {
       null,
     );
     assert.equal(listedItems, false);
+  });
+
+  it("shows explicit no-item choice and note when inventory+catalog are enabled, and hides stock controls without catalog.read", async () => {
+    seedTestSession(["finance.entries.write", "inventory.catalog.read"]);
+    mockCatalog();
+
+    renderWithProviders(
+      <Harness
+        inventoryEnabled={true}
+        canReadCatalog={true}
+        onLines={() => {}}
+        onApplyTotal={() => {}}
+      />,
+      { queryClient: makeTestQueryClient() },
+    );
+
+    fireEvent.click(
+      screen.getByRole("button", { name: messages.fa.purchaseLinesAdd }),
+    );
+    assert.ok(screen.getByText(messages.fa.purchaseLineNoItem));
+    assert.ok(screen.getByText(messages.fa.purchaseLineNoItemHint));
+    assert.equal(messages.fa.purchaseLineQtyLabel, "مقدار");
+    assert.ok(
+      screen.getByLabelText(new RegExp(messages.fa.purchaseLineQtyLabel)),
+    );
+
+    cleanup();
+    resetTestSession();
+    seedTestSession(["finance.entries.write"]);
+
+    renderWithProviders(
+      <Harness
+        inventoryEnabled={true}
+        canReadCatalog={false}
+        onLines={() => {}}
+        onApplyTotal={() => {}}
+      />,
+      { queryClient: makeTestQueryClient() },
+    );
+
+    fireEvent.click(
+      screen.getByRole("button", { name: messages.fa.purchaseLinesAdd }),
+    );
+    assert.equal(
+      screen.queryByLabelText(new RegExp(messages.fa.purchaseLineItemLabel)),
+      null,
+    );
+    assert.equal(screen.queryByText(messages.fa.purchaseLineNoItemHint), null);
+  });
+
+  it("auto-fills description when switching items unless the user edited it", async () => {
+    seedTestSession(["finance.entries.write", "inventory.catalog.read"]);
+    mockCatalog();
+
+    renderWithProviders(
+      <Harness
+        inventoryEnabled={true}
+        canReadCatalog={true}
+        onLines={() => {}}
+        onApplyTotal={() => {}}
+      />,
+      { queryClient: makeTestQueryClient() },
+    );
+
+    fireEvent.click(
+      screen.getByRole("button", { name: messages.fa.purchaseLinesAdd }),
+    );
+
+    // Pick item A
+    fireEvent.click(
+      screen.getByLabelText(new RegExp(messages.fa.purchaseLineItemLabel)),
+    );
+    fireEvent.click(await screen.findByText("سینه مرغ"));
+    const descInput = screen.getByLabelText(
+      new RegExp(messages.fa.purchaseLineDescLabel),
+    ) as HTMLInputElement;
+    assert.equal(descInput.value, "سینه مرغ");
+
+    // Switch to item B while description still matches item A -> replaces with B
+    fireEvent.click(
+      screen.getByLabelText(new RegExp(messages.fa.purchaseLineItemLabel)),
+    );
+    fireEvent.click(await screen.findByText("روغن سرخ‌کردنی"));
+    assert.equal(descInput.value, "روغن سرخ‌کردنی");
+
+    // User edits description -> switching back to item A preserves user text
+    fireEvent.change(descInput, { target: { value: "روغن مخصوص سرخ‌کردن" } });
+    fireEvent.click(
+      screen.getByLabelText(new RegExp(messages.fa.purchaseLineItemLabel)),
+    );
+    fireEvent.click(await screen.findByText("سینه مرغ"));
+    assert.equal(descInput.value, "روغن مخصوص سرخ‌کردن");
+  });
+
+  it("shows stock unit and serializes optional supplier_unit only when chosen", () => {
+    const withDefaultUnit: WizardItemLineDraft[] = [
+      {
+        id: "line-1",
+        itemId: "item-1",
+        description: "سینه مرغ",
+        quantity: "2",
+        supplierUnit: "",
+        unitPrice: "50000",
+        receiveAllocations: [],
+      },
+    ];
+    assert.deepEqual(
+      wizardLinesToEntryLines(withDefaultUnit, {
+        entryType: "out",
+        inventoryEnabled: true,
+      }),
+      [
+        {
+          item_id: "item-1",
+          description: "سینه مرغ",
+          quantity: 2,
+          unit_price: 50000,
+          total_price: 100000,
+        },
+      ],
+    );
+
+    const withSupplierUnit: WizardItemLineDraft[] = [
+      {
+        ...withDefaultUnit[0]!,
+        supplierUnit: "pack",
+      },
+    ];
+    assert.deepEqual(
+      wizardLinesToEntryLines(withSupplierUnit, {
+        entryType: "out",
+        inventoryEnabled: true,
+      }),
+      [
+        {
+          item_id: "item-1",
+          description: "سینه مرغ",
+          quantity: 2,
+          supplier_unit: "pack",
+          unit_price: 50000,
+          total_price: 100000,
+        },
+      ],
+    );
   });
 });

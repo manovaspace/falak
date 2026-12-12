@@ -27,6 +27,7 @@ export type WizardItemLineDraft = {
   itemId: string;
   description: string;
   quantity: string;
+  supplierUnit?: string;
   unitPrice: string;
   receiveAllocations: WizardReceiveAllocationDraft[];
 };
@@ -61,6 +62,7 @@ export function createEmptyWizardItemLine(id: string): WizardItemLineDraft {
     itemId: "",
     description: "",
     quantity: "1",
+    supplierUnit: "",
     unitPrice: "",
     receiveAllocations: [],
   };
@@ -184,6 +186,7 @@ export function wizardLinesToEntryLines(
     const unitPrice = parseNonNegativeDecimal(line.unitPrice) ?? 0;
     const totalPrice = Math.round(qty * unitPrice * 100) / 100;
     const itemId = line.itemId.trim();
+    const supplierUnit = line.supplierUnit?.trim();
     const receiveAllocations: ReceiveAllocationWritable[] =
       options.inventoryEnabled && itemId
         ? line.receiveAllocations
@@ -198,6 +201,9 @@ export function wizardLinesToEntryLines(
       ...(itemId ? { item_id: itemId } : {}),
       description: line.description.trim(),
       quantity: qty,
+      ...(options.inventoryEnabled && itemId && supplierUnit
+        ? { supplier_unit: supplierUnit }
+        : {}),
       unit_price: unitPrice,
       total_price: totalPrice,
       ...(receiveAllocations.length > 0
