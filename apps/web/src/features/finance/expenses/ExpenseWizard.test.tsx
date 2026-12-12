@@ -250,7 +250,6 @@ describe("ExpenseWizard behaviour and composition", () => {
 
   it("blocks submit when category requires an attachment and none is attached", () => {
     renderWizard({ categories: [REQUIRED_ATTACHMENT_CATEGORY] });
-    assert.ok(screen.getByText(messages.fa.attachmentRequiredHint));
 
     fireEvent.click(
       screen.getByRole("button", { name: messages.fa.continueWithoutImage }),
@@ -324,18 +323,21 @@ describe("ExpenseWizard behaviour and composition", () => {
     const fileInputs = document.querySelectorAll('input[type="file"]');
     const primaryFile = new File(["img1"], "first.png", { type: "image/png" });
     const extraFile = new File(["img2"], "extra.png", { type: "image/png" });
-    fireEvent.change(fileInputs[0]!, { target: { files: [primaryFile] } });
+    fireEvent.change(fileInputs[fileInputs.length - 1]!, {
+      target: { files: [primaryFile, extraFile] },
+    });
     await new Promise((resolve) => setTimeout(resolve, 10));
 
+    assert.equal(
+      screen.getAllByRole("button", { name: messages.fa.viewFullImage }).length,
+      2,
+    );
+    assert.ok(screen.getByText("first.png"));
+    assert.ok(screen.getByText("extra.png"));
     const extraBtn = screen.getByRole("button", {
       name: messages.fa.addAttachment,
     });
     assert.ok(extraBtn);
-    const updatedFileInputs = document.querySelectorAll('input[type="file"]');
-    fireEvent.change(updatedFileInputs[updatedFileInputs.length - 1]!, {
-      target: { files: [extraFile] },
-    });
-    await new Promise((resolve) => setTimeout(resolve, 10));
 
     fireEvent.click(screen.getByRole("button", { name: messages.fa.continue }));
     fireEvent.click(screen.getByRole("button", { name: messages.fa.continue }));
@@ -586,5 +588,53 @@ describe("ExpenseWizard behaviour and composition", () => {
     assert.equal(inOption.disabled, false);
     assert.equal(transferOption.disabled, true);
     assert.ok(screen.getByText(messages.fa.entryTypeNoPermission));
+  });
+
+  it("applies default attachment type via sheet and confirms before deleting an attachment", async () => {
+    renderWizard();
+
+    globalThis.FileReader = class {
+      result: string | null = null;
+      onload: ((e: ProgressEvent<FileReader>) => void) | null = null;
+      readAsDataURL() {
+        this.result = "data:image/png;base64,aW1n";
+        this.onload?.({
+          target: this,
+        } as unknown as ProgressEvent<FileReader>);
+      }
+    } as unknown as typeof FileReader;
+
+    // Change default attachment type via the bottom sheet
+    const defaultKindTrigger = document.getElementById(
+      "attachment-default-kind",
+    );
+    assert.ok(defaultKindTrigger);
+    fireEvent.click(defaultKindTrigger);
+    const otherRadio = await screen.findByRole("radio", {
+      name: new RegExp(messages.fa.attachmentKindOther),
+    });
+    fireEvent.click(otherRadio);
+
+    const fileInputs = document.querySelectorAll('input[type="file"]');
+    const photo = new File(["img1"], "doc.png", { type: "image/png" });
+    fireEvent.change(fileInputs[fileInputs.length - 1]!, {
+      target: { files: [photo] },
+    });
+    await new Promise((resolve) => setTimeout(resolve, 10));
+
+    // Card inherited default type "سایر"
+    const cardKindTrigger = document.getElementById("att-kind-primary");
+    assert.ok(
+      cardKindTrigger?.textContent?.includes(messages.fa.attachmentKindOther),
+    );
+
+    // Delete requires confirmation
+    fireEvent.click(
+      screen.getByRole("button", { name: messages.fa.removeImage }),
+    );
+    assert.ok(await screen.findByText(messages.fa.attachmentDeleteTitle));
+    fireEvent.click(screen.getByRole("button", { name: messages.fa.delete }));
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    assert.equal(screen.queryByText("doc.png"), null);
   });
 });

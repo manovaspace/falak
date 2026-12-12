@@ -8,7 +8,21 @@ import { ACCEPTED_TYPES, expenseFileError } from "../model/expense-wizard";
 import { compressReceiptFile } from "../model/image-compression";
 import type { PendingEntryAttachment } from "./EntryWizardSections";
 
-/** Receipt image: pick, drop, compress, remove and validation, plus extra attachments. */
+function readPreviewDataUrl(file: File): Promise<string> {
+  if (!file.type.startsWith("image/") || typeof FileReader === "undefined") {
+    return Promise.resolve("");
+  }
+  return new Promise((resolve) => {
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      resolve(typeof e.target?.result === "string" ? e.target.result : "");
+    };
+    reader.onerror = () => resolve("");
+    reader.readAsDataURL(file);
+  });
+}
+
+/** Receipt attachments: pick, drop, compress, defaults, preview, and removal. */
 export function useExpenseWizardReceipt({
   markDirty,
 }: {
@@ -18,11 +32,15 @@ export function useExpenseWizardReceipt({
   const fileInputRef = useRef<HTMLInputElement>(null);
   const cameraInputRef = useRef<HTMLInputElement>(null);
 
-  // Image data
   const [imageData, setImageData] = useState<string>("");
   const [_originalFilename, setOriginalFilename] = useState<string>("");
   const [fileSize, setFileSize] = useState<number>(0);
   const [hasServerFile, setHasServerFile] = useState<boolean>(false);
+  const [defaultAttachmentKind, setDefaultAttachmentKind] = useState<
+    "receipt" | "other"
+  >("receipt");
+  const [defaultAttachmentCaption, setDefaultAttachmentCaption] =
+    useState<string>("");
   const [primaryAttachmentKind, setPrimaryAttachmentKind] = useState<
     "receipt" | "other"
   >("receipt");
@@ -38,9 +56,15 @@ export function useExpenseWizardReceipt({
 
   const [isDragging, setIsDragging] = useState(false);
   const [showFullPreview, setShowFullPreview] = useState(false);
+  const [previewDialogUrl, setPreviewDialogUrl] = useState<string>("");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  const setPrimaryFile = (processed: File) => {
+  const openPreview = (url: string) => {
+    setPreviewDialogUrl(url);
+    setShowFullPreview(true);
+  };
+
+  const setPrimaryFile = (processed: File, preview?: string) => {
     markDirty();
     setFile(processed);
     pickedFileRef.current = processed;
@@ -49,15 +73,35 @@ export function useExpenseWizardReceipt({
     setHasServerFile(false);
     setOriginalFilename(processed.name);
     setFileSize(processed.size);
+    if (preview !== undefined) {
+      setImageData(preview);
+      return;
+    }
+    void readPreviewDataUrl(processed).then((url) => {
+      setImageData(url);
+    });
+  };
 
-    const reader = new FileReader();
-    reader.onload = (e) => {
-      const result = e.target?.result;
-      if (typeof result === "string") {
-        setImageData(result);
-      }
-    };
-    reader.readAsDataURL(processed);
+  const updateDefaultAttachmentKind = (next: "receipt" | "other") => {
+    const prevDefault = defaultAttachmentKind;
+    setDefaultAttachmentKind(next);
+    setPrimaryAttachmentKind((cur) => (cur === prevDefault ? next : cur));
+    setExtraAttachments((items) =>
+      items.map((item) =>
+        item.kind === prevDefault ? { ...item, kind: next } : item,
+      ),
+    );
+  };
+
+  const updateDefaultAttachmentCaption = (next: string) => {
+    const prevDefault = defaultAttachmentCaption;
+    setDefaultAttachmentCaption(next);
+    setPrimaryAttachmentCaption((cur) => (cur === prevDefault ? next : cur));
+    setExtraAttachments((items) =>
+      items.map((item) =>
+        item.caption === prevDefault ? { ...item, caption: next } : item,
+      ),
+    );
   };
 
   const handleFilesProcess = async (incoming: FileList | readonly File[]) => {
@@ -85,9 +129,12 @@ export function useExpenseWizardReceipt({
         firstError ??= t(fileErr);
         continue;
       }
+      const preview = await readPreviewDataUrl(processed);
 
       if (!hasPrimary) {
-        setPrimaryFile(processed);
+        setPrimaryAttachmentKind(defaultAttachmentKind);
+        setPrimaryAttachmentCaption(defaultAttachmentCaption);
+        setPrimaryFile(processed, preview);
         hasPrimary = true;
         slotsLeft = Math.max(0, slotsLeft - 1);
         continue;
@@ -104,8 +151,9 @@ export function useExpenseWizardReceipt({
       addedExtras.push({
         id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
         file: processed,
-        kind: "receipt",
-        caption: "",
+        kind: defaultAttachmentKind,
+        caption: defaultAttachmentCaption,
+        previewUrl: preview,
       });
     }
 
@@ -142,6 +190,23 @@ export function useExpenseWizardReceipt({
     pendingRemoveFileRef.current = true;
   };
 
+  const removePrimaryOrPromote = () => {
+    const [next, ...rest] = extraAttachments;
+    if (!next) {
+      removeImage();
+      return;
+    }
+    setExtraAttachments(rest);
+    setPrimaryAttachmentKind(next.kind);
+    setPrimaryAttachmentCaption(next.caption);
+    setPrimaryFile(next.file, next.previewUrl ?? "");
+  };
+
+  const removeExtraAttachment = (id: string) => {
+    markDirty();
+    setExtraAttachments((prev) => prev.filter((it) => it.id !== id));
+  };
+
   return {
     fileInputRef,
     cameraInputRef,
@@ -152,6 +217,10 @@ export function useExpenseWizardReceipt({
     setFileSize,
     hasServerFile,
     setHasServerFile,
+    defaultAttachmentKind,
+    updateDefaultAttachmentKind,
+    defaultAttachmentCaption,
+    updateDefaultAttachmentCaption,
     primaryAttachmentKind,
     setPrimaryAttachmentKind,
     primaryAttachmentCaption,
@@ -167,11 +236,15 @@ export function useExpenseWizardReceipt({
     setIsDragging,
     showFullPreview,
     setShowFullPreview,
+    previewDialogUrl,
+    openPreview,
     errorMessage,
     handleFileProcess,
     handleFilesProcess,
     handleDrop,
     removeImage,
+    removePrimaryOrPromote,
+    removeExtraAttachment,
   };
 }
 

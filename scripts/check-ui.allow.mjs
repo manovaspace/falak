@@ -36,11 +36,6 @@ export const RAW_ELEMENT = {
     reason: "adjust operation card with subtitle and chevron",
     issue: "https://github.com/manovaspace/design-system/issues/142",
   },
-  "features/finance/expenses/ExpenseWizardImageStep.tsx": {
-    count: 1,
-    reason: "receipt image tile that opens the full-size preview",
-    issue: "https://github.com/manovaspace/design-system/issues/142",
-  },
   "features/finance/expenses/ExpenseWizardFieldsStep.tsx": {
     count: 1,
     reason:

@@ -255,6 +255,16 @@ const ADDED_AFTER_SPLIT = [
   "entryTypeTransferDesc",
   "entryTypeNoPermission",
   "attachmentsLimit",
+  "attachmentDefaultsTitle",
+  "attachmentDefaultsHint",
+  "attachmentKindLabel",
+  "attachmentKindSheetTitle",
+  "attachmentKindReceiptDesc",
+  "attachmentKindOtherDesc",
+  "attachmentDeleteTitle",
+  "attachmentDeleteBody",
+  "attachmentCountBadge",
+  "uploadMobileHint",
 ];
 
 type Area = { fa: Record<string, string>; en: Record<string, string> };

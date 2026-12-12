@@ -390,7 +390,7 @@ export function ExpenseWizard({
       <ExpenseWizardPreviewDialog
         open={receipt.showFullPreview}
         onOpenChange={receipt.setShowFullPreview}
-        previewUrl={previewUrl}
+        previewUrl={receipt.previewDialogUrl || previewUrl}
       />
     </>
   );

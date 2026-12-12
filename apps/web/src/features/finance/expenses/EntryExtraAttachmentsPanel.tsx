@@ -20,6 +20,7 @@ export type PendingEntryAttachment = {
   file: File;
   kind: "receipt" | "other";
   caption: string;
+  previewUrl?: string;
 };
 
 export function EntryExtraAttachmentsPanel({
