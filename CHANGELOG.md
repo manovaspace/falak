@@ -1,5 +1,33 @@
 # Changelog
 
+## [0.52.0](https://github.com/manovaspace/falak/compare/v0.51.0...v0.52.0) (2026-12-12)
+
+
+### Features
+
+* **finance:** 3-step expense wizard with compressed multi-file attachments ([#1314](https://github.com/manovaspace/falak/issues/1314)) ([53b6336](https://github.com/manovaspace/falak/commit/53b6336a2de473f1c720503d0c5210d51b8c24ad))
+* **finance:** make bill line inventory linking visible and testable ([#1311](https://github.com/manovaspace/falak/issues/1311)) ([14c2261](https://github.com/manovaspace/falak/commit/14c2261de24b0a20fd821829011592c429a96f60))
+* **finance:** redesign Step 1 attachments with photo-first cards and type sheet ([#1316](https://github.com/manovaspace/falak/issues/1316)) ([6f5d675](https://github.com/manovaspace/falak/commit/6f5d6754e5d73170c6e9d633995d82f7570c8aa0))
+
+
+### Bug Fixes
+
+* **ci:** pin manovaspace/ci to commit SHA 6b79941 ([#1300](https://github.com/manovaspace/falak/issues/1300)) ([3ffb5d3](https://github.com/manovaspace/falak/commit/3ffb5d32914971d6d32f6a1aef9f68839b379040))
+* **ci:** pin manovaspace/ci to commit SHA 6b79941 ([#1300](https://github.com/manovaspace/falak/issues/1300)) ([28f1a23](https://github.com/manovaspace/falak/commit/28f1a2348c4eeb1411bd9ae5c5d025fd8ac31d43))
+* **finance:** move expense row marker into Row leading slot ([#1308](https://github.com/manovaspace/falak/issues/1308)) ([0cb9d5c](https://github.com/manovaspace/falak/commit/0cb9d5c0afc2ec52f81c6d1b7f0b503bfdb8c17f))
+* **finance:** render transaction detail metadata as full-width rows ([0dce149](https://github.com/manovaspace/falak/commit/0dce1498c54542578b97631ac587f8e2cd3c600e))
+* **finance:** render transaction detail metadata as full-width rows ([e293cca](https://github.com/manovaspace/falak/commit/e293cca858d5cc379cfd8628ea46e148eb05dad5))
+* **finance:** unify expense wizard attachment state, draft sync, and retry safety ([f225e12](https://github.com/manovaspace/falak/commit/f225e1209ba99dfc94785b624f3b5313725d2d58))
+* **finance:** unify expense wizard attachment state, draft sync, and retry safety ([d5960f3](https://github.com/manovaspace/falak/commit/d5960f377b2c80b32605ea51db7b1d7eb68ccc7b))
+
+
+### Code Refactoring
+
+* **web:** burn down kit-look-override allowances 167 -&gt; 150 ([#1257](https://github.com/manovaspace/falak/issues/1257)) ([4a34db8](https://github.com/manovaspace/falak/commit/4a34db881ee33eef963138f31c9ec9bc6ab2ac79))
+* **web:** burn down kit-look-override allowances 167 to 150 ([#1257](https://github.com/manovaspace/falak/issues/1257)) ([edf91b7](https://github.com/manovaspace/falak/commit/edf91b74dd5767e09cdfa32aae03db42b7facda6))
+* **web:** retire .module-navbar-desktop and finish unblocked [#1257](https://github.com/manovaspace/falak/issues/1257) cleanup ([af0e1ab](https://github.com/manovaspace/falak/commit/af0e1ab39d9e7add824afc7e4fbb23b90c066ccc))
+* **web:** retire .module-navbar-desktop and finish unblocked [#1257](https://github.com/manovaspace/falak/issues/1257) cleanup ([86126e8](https://github.com/manovaspace/falak/commit/86126e870f6148610d145abe39384317428537d1))
+
 ## [0.51.0](https://github.com/manovaspace/falak/compare/v0.50.0...v0.51.0) (2026-12-11)
 
 
