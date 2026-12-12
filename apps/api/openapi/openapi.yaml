@@ -6060,6 +6060,122 @@ paths:
                 type: array
                 items: { $ref: "#/components/schemas/SalesPaymentMethod" }
         "403": { $ref: "#/components/responses/ApiError", description: Insufficient permission }
+  /api/v1/discrepancies/unit-conversions:
+    get:
+      operationId: listSupplierUnitConversions
+      summary: List supplier unit conversions
+      description: Requires discrepancies.read or inventory.catalog.read. Optional filters restrict the organization-wide list.
+      parameters:
+        - { name: supplier_party_id, in: query, required: false, schema: { type: string, format: uuid } }
+        - { name: item_id, in: query, required: false, schema: { type: string, format: uuid } }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: Supplier unit conversions for the organization.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/SupplierUnitConversion" } }
+        "400": { $ref: "#/components/responses/ApiError", description: "Code: invalid_request for an invalid filter UUID" }
+        "401": { $ref: "#/components/responses/ApiError", description: Authentication required }
+        "403": { $ref: "#/components/responses/ApiError", description: Insufficient permission }
+        "500": { $ref: "#/components/responses/ApiError", description: Unable to list conversions }
+        "503": { $ref: "#/components/responses/ApiError", description: Discrepancies service unavailable }
+    put:
+      operationId: upsertSupplierUnitConversion
+      summary: Create or update a supplier unit conversion
+      description: Requires inventory.catalog.manage. The supplier, item, and supplier unit identify the conversion to update.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SupplierUnitConversionInput" }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: Created or updated supplier unit conversion.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SupplierUnitConversion" }
+        "400": { $ref: "#/components/responses/ApiError", description: "Code: invalid_request for invalid JSON, identifiers, units, or factor" }
+        "401": { $ref: "#/components/responses/ApiError", description: Authentication required }
+        "403": { $ref: "#/components/responses/ApiError", description: Insufficient permission }
+        "500": { $ref: "#/components/responses/ApiError", description: Unable to save the conversion }
+        "503": { $ref: "#/components/responses/ApiError", description: Discrepancies service unavailable }
+  /api/v1/discrepancies/unit-conversions/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    delete:
+      operationId: deleteSupplierUnitConversion
+      summary: Delete a supplier unit conversion
+      description: Requires inventory.catalog.manage. The conversion must belong to the current organization.
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "204": { description: Conversion deleted. }
+        "400": { $ref: "#/components/responses/ApiError", description: "Code: invalid_request for an invalid conversion UUID" }
+        "401": { $ref: "#/components/responses/ApiError", description: Authentication required }
+        "403": { $ref: "#/components/responses/ApiError", description: Insufficient permission }
+        "404": { $ref: "#/components/responses/ApiError", description: "Code: discrepancy_not_found when the conversion does not exist in the organization" }
+        "500": { $ref: "#/components/responses/ApiError", description: Unable to delete the conversion }
+        "503": { $ref: "#/components/responses/ApiError", description: Discrepancies service unavailable }
+  /api/v1/staff/tenants/{id}/ledger/report-source:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    put:
+      operationId: updateStaffTenantReportSource
+      summary: Select the tenant ledger report source
+      description: Requires staff authentication. Select entries or ledger as the tenant report source. The audit record includes the optional reason.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/StaffUpdateReportSourceRequest" }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: Updated report source for the tenant.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StaffReportSourceResponse" }
+        "400": { $ref: "#/components/responses/ApiError", description: "Codes: invalid_id, invalid_body, invalid_request" }
+        "401": { $ref: "#/components/responses/ApiError", description: Authentication required }
+        "403": { $ref: "#/components/responses/ApiError", description: Staff membership required }
+        "404": { $ref: "#/components/responses/ApiError", description: "Code: tenant_not_found" }
+        "500": { $ref: "#/components/responses/ApiError", description: Unable to load the tenant or update the report source }
+        "503": { $ref: "#/components/responses/ApiError", description: Ledger report source is not configured }
+  /api/v1/imports/bank-statements:
+    post:
+      operationId: importBankStatement
+      summary: Stage a bank statement for review
+      description: >-
+        Requires organization-wide imports.review. Parses CSV or TSV with English or Persian column headers into an account-scoped batch.
+        The source key is bank_statement. This operation stages lines without posting money.
+        A repeated idempotency key returns the existing batch.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/BankStatementImportInput" }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "201":
+          description: New bank statement batch created.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ImportBatchResult" }
+        "200":
+          description: Existing batch returned with replayed true.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ImportBatchResult" }
+        "400": { $ref: "#/components/responses/ApiError", description: "Codes: invalid_body, invalid_id, invalid_date, invalid_date_range" }
+        "401": { $ref: "#/components/responses/ApiError", description: Authentication required }
+        "403": { $ref: "#/components/responses/ApiError", description: Organization-wide imports.review required or module disabled }
+        "500": { $ref: "#/components/responses/ApiError", description: Unable to create the import batch }
+        "503": { $ref: "#/components/responses/ApiError", description: Imports service unavailable }
   /api/v1/imports/batches:
     get:
       operationId: listImportBatches
@@ -10307,6 +10423,65 @@ components:
     AssetDisposalKind:
       type: string
       enum: [sale, scrap, donation, return_to_supplier, write_off]
+    SupplierUnitConversionInput:
+      type: object
+      required: [supplier_party_id, item_id, supplier_unit, stock_unit, factor]
+      properties:
+        supplier_party_id: { type: string, format: uuid }
+        item_id: { type: string, format: uuid }
+        supplier_unit: { type: string, minLength: 1, maxLength: 32, description: Trimmed billing unit with at most 32 UTF-8 bytes. }
+        stock_unit: { type: string, minLength: 1, maxLength: 32, description: Trimmed stock unit with at most 32 UTF-8 bytes. }
+        factor: { type: string, description: Positive conversion factor accepted by the server numeric parser. }
+    SupplierUnitConversion:
+      type: object
+      required: [id, org_id, supplier_party_id, item_id, supplier_unit, stock_unit, factor, created_at, updated_at]
+      properties:
+        id: { type: string, format: uuid }
+        org_id: { type: string, format: uuid }
+        supplier_party_id: { type: string, format: uuid }
+        item_id: { type: string, format: uuid }
+        supplier_unit: { type: string }
+        stock_unit: { type: string }
+        factor: { type: string, description: Stored conversion factor with six decimal places. }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    StaffUpdateReportSourceRequest:
+      type: object
+      required: [report_source]
+      properties:
+        report_source: { type: string, enum: [entries, ledger] }
+        reason: { type: string, description: Optional audit reason. The server trims surrounding whitespace. }
+    StaffReportSourceResponse:
+      type: object
+      required: [org_id, report_source]
+      properties:
+        org_id: { type: string, format: uuid }
+        report_source: { type: string, enum: [entries, ledger] }
+    BankStatementImportInput:
+      type: object
+      required: [account_id, period_start, period_end]
+      description: >-
+        Supply nonempty statement text through content or csv. Nonempty content takes precedence over csv.
+        The parsed statement must contain 1 to 1000 data lines. site_id must be absent or null because this is an account-scoped batch.
+        An absent or blank idempotency_key derives from the account, period dates, and statement text.
+      anyOf:
+        - required: [content]
+          properties:
+            content: { type: string, minLength: 1 }
+        - required: [csv]
+          properties:
+            csv: { type: string, minLength: 1 }
+      properties:
+        idempotency_key: { type: string, maxLength: 128, description: Optional replay key. Blank values select a generated key. }
+        account_id: { type: string, format: uuid }
+        period_start: { type: string, format: date }
+        period_end: { type: string, format: date, description: Must be on or after period_start. }
+        content: { type: string, description: CSV or TSV statement text. Takes precedence when nonempty after trimming. }
+        csv: { type: string, description: Statement text used when content is absent or blank. }
+        amount_unit:
+          type: string
+          description: The value toman multiplies input amounts by 10. Comparison ignores case and surrounding whitespace. Every other value uses rial amounts.
+        site_id: { type: "null", description: Only account scope is accepted. Omit this field or send null. }
     ImportBatchInput:
       type: object
       required: [idempotency_key, scope_kind, source_key, period_start, period_end, lines]
