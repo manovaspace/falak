@@ -36,12 +36,12 @@ export function ExpenseDetailSummary({
               </span>
             </span>
           </div>
-          <div className="grid grid-cols-2 gap-2 pt-2 border-t border-border/50 text-xs">
+          <div className="grid grid-cols-1 gap-2 pt-2 border-t border-border/50 text-xs">
             <div>
               <span className="text-xs text-muted-foreground block">
                 {t("entryFromAccount")}
               </span>
-              <span className="text-sm font-semibold text-foreground block truncate">
+              <span className="text-sm font-semibold text-foreground block break-words">
                 {accountText || "—"}
               </span>
             </div>
@@ -49,7 +49,7 @@ export function ExpenseDetailSummary({
               <span className="text-xs text-muted-foreground block">
                 {t("entryToAccount")}
               </span>
-              <span className="text-sm font-semibold text-foreground block truncate">
+              <span className="text-sm font-semibold text-foreground block break-words">
                 {toAccountText || "—"}
               </span>
             </div>

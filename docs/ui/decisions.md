@@ -490,6 +490,12 @@ Agents add an entry the same day the owner decides something; the open questions
 - **Where applied:** `apps/web/src/features/finance/expenses/ExpenseRow.tsx`, `apps/web/src/features/finance/expenses/MoneyAmount.tsx`, `apps/web/src/features/finance/expenses/ExpenseRowsSkeleton.tsx`, `apps/web/src/lib/expense-payments.ts`, `docs/flows/finance/expenses-list.md`.
 - **Source:** owner, 2026-12-11; manovaspace/falak#1282.
 
+### 2026-12-12 · Transaction detail metadata fields render as full-width rows without truncation
+- **Decision:** In «جزئیات تراکنش» (`ExpenseDetailMeta` and the transfer summary in `ExpenseDetailSummary`), render every metadata field and transfer account («از حساب» / «به حساب») as its own full-width row (`grid-cols-1`) and wrap long values (`break-words`, `h-auto min-h-11 whitespace-normal p-2.5` on `MetaCardButton`) instead of a two-column grid with `truncate`. Keep the non-transfer paid/remaining summary two-column and keep stacked-sheet navigation (`#1283`) unchanged.
+- **Why:** Half-width cards and `truncate` cut off long account, provider, site, person, and reference values—especially on transfers with two long account names—and created uneven half-row gaps when optional fields were absent.
+- **Where applied:** `apps/web/src/features/finance/expenses/ExpenseDetailMeta.tsx`, `apps/web/src/features/finance/expenses/ExpenseDetailSummary.tsx`, `docs/flows/finance/expense-edit-and-history.md`.
+- **Source:** owner, 2026-12-12; manovaspace/falak#1306.
+
 ## Open questions for the owner
 
 Maintained, not append-only. When a question is answered, add a dated entry above and delete the question here.

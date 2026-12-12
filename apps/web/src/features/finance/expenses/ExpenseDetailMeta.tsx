@@ -39,7 +39,7 @@ export function ExpenseDetailMeta({
   const { locale, t, localizeDigits } = useI18n();
   return (
     <>
-      <div className="grid grid-cols-2 gap-3 text-xs">
+      <div className="grid grid-cols-1 gap-3 text-xs">
         {!isTransfer && (
           <div className="p-2.5 rounded-lg bg-muted/40">
             <span className="text-muted-foreground block text-xs">
@@ -71,7 +71,7 @@ export function ExpenseDetailMeta({
             <span className="text-muted-foreground block text-xs">
               {t("expenseFileSize")}
             </span>
-            <span className="font-semibold text-foreground mt-0.5 block truncate tabular-nums">
+            <span className="font-semibold text-foreground mt-0.5 block break-words tabular-nums">
               {formatFileSize(expense.fileSize, locale, localizeDigits, t)}
             </span>
           </div>
@@ -81,7 +81,7 @@ export function ExpenseDetailMeta({
             <span className="text-muted-foreground block text-xs">
               {t("expenseSite")}
             </span>
-            <span className="font-semibold text-foreground mt-0.5 block truncate">
+            <span className="font-semibold text-foreground mt-0.5 block break-words">
               {siteLabel}
             </span>
           </div>
@@ -91,7 +91,7 @@ export function ExpenseDetailMeta({
             <span className="text-muted-foreground block text-xs">
               {t("referenceNo")}
             </span>
-            <span className="font-semibold text-foreground mt-0.5 block truncate tabular-nums">
+            <span className="font-semibold text-foreground mt-0.5 block break-words tabular-nums">
               {expense.referenceNo}
             </span>
           </div>
@@ -101,7 +101,7 @@ export function ExpenseDetailMeta({
             <span className="text-muted-foreground block text-xs">
               {t("entryPersonLabel")}
             </span>
-            <span className="font-semibold text-foreground mt-0.5 block truncate">
+            <span className="font-semibold text-foreground mt-0.5 block break-words">
               {expense.personName}
             </span>
           </div>
@@ -187,7 +187,7 @@ function MetaCardButton({
   onClick: () => void;
 }) {
   return (
-    <div className="rounded-lg bg-muted/40">
+    <div className="rounded-lg bg-muted/40 [&>button]:h-auto [&>button]:min-h-11 [&>button]:whitespace-normal [&>button]:p-2.5">
       <Button
         type="button"
         variant="ghost"
@@ -199,7 +199,7 @@ function MetaCardButton({
           <span className="text-muted-foreground block text-xs font-normal">
             {label}
           </span>
-          <span className="font-semibold text-foreground mt-0.5 block truncate">
+          <span className="font-semibold text-foreground mt-0.5 block break-words">
             {value}
           </span>
         </span>
