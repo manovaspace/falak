@@ -159,12 +159,17 @@ describe("ExpenseWizard behaviour and composition", () => {
 
     const dialog = screen.getByRole("dialog");
     assert.ok(within(dialog).getByText(messages.fa.stepReceipt));
+    assert.ok(within(dialog).getByText(messages.fa.stepEntryType));
     assert.ok(within(dialog).getByText(messages.fa.expenseDetails));
 
     fireEvent.click(
       within(dialog).getByRole("button", {
         name: messages.fa.continueWithoutImage,
       }),
+    );
+    assert.ok(within(dialog).getByText(messages.fa.stepEntryTypeSubtitle));
+    fireEvent.click(
+      within(dialog).getByRole("button", { name: messages.fa.continue }),
     );
 
     assert.ok(within(dialog).getByRole("button", { name: messages.fa.back }));
@@ -218,6 +223,7 @@ describe("ExpenseWizard behaviour and composition", () => {
     fireEvent.click(
       screen.getByRole("button", { name: messages.fa.continueWithoutImage }),
     );
+    fireEvent.click(screen.getByRole("button", { name: messages.fa.continue }));
     assert.equal(screen.queryByText(messages.fa.expenseSite), null);
     assert.equal(localStorage.getItem("falak-expense-draft"), null);
     assert.deepEqual(
@@ -249,6 +255,7 @@ describe("ExpenseWizard behaviour and composition", () => {
     fireEvent.click(
       screen.getByRole("button", { name: messages.fa.continueWithoutImage }),
     );
+    fireEvent.click(screen.getByRole("button", { name: messages.fa.continue }));
     const amountInput = screen.getByLabelText(new RegExp(messages.fa.amount));
     fireEvent.change(amountInput, { target: { value: "50000" } });
 
@@ -318,6 +325,7 @@ describe("ExpenseWizard behaviour and composition", () => {
     const primaryFile = new File(["img1"], "first.png", { type: "image/png" });
     const extraFile = new File(["img2"], "extra.png", { type: "image/png" });
     fireEvent.change(fileInputs[0]!, { target: { files: [primaryFile] } });
+    await new Promise((resolve) => setTimeout(resolve, 10));
 
     const extraBtn = screen.getByRole("button", {
       name: messages.fa.addAttachment,
@@ -327,7 +335,9 @@ describe("ExpenseWizard behaviour and composition", () => {
     fireEvent.change(updatedFileInputs[updatedFileInputs.length - 1]!, {
       target: { files: [extraFile] },
     });
+    await new Promise((resolve) => setTimeout(resolve, 10));
 
+    fireEvent.click(screen.getByRole("button", { name: messages.fa.continue }));
     fireEvent.click(screen.getByRole("button", { name: messages.fa.continue }));
     fireEvent.change(screen.getByLabelText(new RegExp(messages.fa.amount)), {
       target: { value: "50000" },
@@ -387,6 +397,7 @@ describe("ExpenseWizard behaviour and composition", () => {
     fireEvent.click(
       screen.getByRole("button", { name: messages.fa.continueWithoutImage }),
     );
+    fireEvent.click(screen.getByRole("button", { name: messages.fa.continue }));
     fireEvent.change(screen.getByLabelText(new RegExp(messages.fa.amount)), {
       target: { value: "50000" },
     });
@@ -464,6 +475,7 @@ describe("ExpenseWizard behaviour and composition", () => {
     fireEvent.click(
       screen.getByRole("button", { name: messages.fa.continueWithoutImage }),
     );
+    fireEvent.click(screen.getByRole("button", { name: messages.fa.continue }));
     fireEvent.change(screen.getByLabelText(new RegExp(messages.fa.amount)), {
       target: { value: "80000" },
     });
@@ -510,6 +522,7 @@ describe("ExpenseWizard behaviour and composition", () => {
     fireEvent.click(
       screen.getByRole("button", { name: messages.fa.continueWithoutImage }),
     );
+    fireEvent.click(screen.getByRole("button", { name: messages.fa.continue }));
     fireEvent.change(screen.getByLabelText(new RegExp(messages.fa.amount)), {
       target: { value: "100000" },
     });
@@ -548,5 +561,30 @@ describe("ExpenseWizard behaviour and composition", () => {
     }) as { reference_no?: string; installments?: unknown[] };
     assert.equal(withInstallments.reference_no, "INV-2");
     assert.equal(withInstallments.installments?.length, 2);
+  });
+
+  it("shows all 3 transaction types in Step 2 and disables disallowed ones", () => {
+    renderWizard({
+      permissions: ["finance.entries.read", "finance.entries.write"],
+    });
+
+    fireEvent.click(
+      screen.getByRole("button", { name: messages.fa.continueWithoutImage }),
+    );
+
+    const outOption = screen.getByRole("radio", {
+      name: new RegExp(messages.fa.entryTypeOut),
+    }) as HTMLInputElement;
+    const inOption = screen.getByRole("radio", {
+      name: new RegExp(messages.fa.entryTypeIn),
+    }) as HTMLInputElement;
+    const transferOption = screen.getByRole("radio", {
+      name: new RegExp(messages.fa.entryTypeTransfer),
+    }) as HTMLInputElement;
+
+    assert.equal(outOption.disabled, false);
+    assert.equal(inOption.disabled, false);
+    assert.equal(transferOption.disabled, true);
+    assert.ok(screen.getByText(messages.fa.entryTypeNoPermission));
   });
 });

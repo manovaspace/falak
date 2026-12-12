@@ -15,7 +15,6 @@ import { formatFileSize } from "../../../lib/file-size";
 import { useI18n } from "../../../lib/i18n";
 import type { ExpenseCategory } from "../model/categories";
 import type { ExpenseWizardFieldErrors } from "../model/expense-wizard-form";
-import { EntryTypeSelector } from "./EntryWizardSections";
 import { ExpenseWizardDateField } from "./ExpenseWizardDateField";
 import {
   ExpenseWizardDetailFields,
@@ -29,8 +28,6 @@ import type { ExpenseWizardPickers } from "./use-expense-wizard-pickers";
 /** Step 2 of the wizard: the banner, the date, category, title, amounts, accounts and notes. */
 export function ExpenseWizardFieldsStep({
   entryType,
-  allowedEntryTypes,
-  onEntryTypeChange,
   hasImage,
   previewUrl,
   fileSize,
@@ -52,8 +49,6 @@ export function ExpenseWizardFieldsStep({
   onSubmit,
 }: {
   entryType: CreateEntryKind;
-  allowedEntryTypes: CreateEntryKind[];
-  onEntryTypeChange: (next: CreateEntryKind) => void;
   hasImage: boolean;
   previewUrl: string;
   fileSize: number;
@@ -88,11 +83,6 @@ export function ExpenseWizardFieldsStep({
   } = pickers;
   return (
     <StepSection>
-      <EntryTypeSelector
-        value={entryType}
-        allowedTypes={allowedEntryTypes}
-        onChange={onEntryTypeChange}
-      />
       {/* Top attached expense mini banner - Minimal modern */}
       {hasImage && (
         <div className="p-2.5 px-3 rounded-xl border border-border bg-card/80 flex items-center justify-between gap-3 mb-4 shadow-2xs">

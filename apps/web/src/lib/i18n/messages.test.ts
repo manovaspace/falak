@@ -248,6 +248,13 @@ const ADDED_AFTER_SPLIT = [
   "creditAllocatedToBill",
   "creditAllocatedFromEntry",
   "creditAllocationsLoadFailed",
+  "stepEntryType",
+  "stepEntryTypeSubtitle",
+  "entryTypeOutDesc",
+  "entryTypeInDesc",
+  "entryTypeTransferDesc",
+  "entryTypeNoPermission",
+  "attachmentsLimit",
 ];
 
 type Area = { fa: Record<string, string>; en: Record<string, string> };

@@ -28,6 +28,11 @@ export const CreateExpense: StoryObj = {
     });
     await userEvent.click(skipPhotoBtn);
 
+    const continueTypeBtn = await body.findByRole("button", {
+      name: /^(ادامه|Continue)$/i,
+    });
+    await userEvent.click(continueTypeBtn);
+
     const categoryTrigger = await waitFor(() => {
       const el = document.getElementById("wizard-expense-category");
       expect(el).not.toBeNull();
@@ -95,12 +100,41 @@ async function openStep2AndAddLine() {
   });
   await userEvent.click(skipPhotoBtn);
 
+  const continueTypeBtn = await body.findByRole("button", {
+    name: /^(ادامه|Continue)$/i,
+  });
+  await userEvent.click(continueTypeBtn);
+
   const addLineBtn = await body.findByRole("button", {
     name: /افزودن قلم|Add line/i,
   });
   await userEvent.click(addLineBtn);
   return body;
 }
+
+export const TypeSelectionStep: StoryObj = {
+  render: () => (
+    <OpsLayout>
+      <ExpensesRoute />
+    </OpsLayout>
+  ),
+  play: async () => {
+    const body = within(document.body);
+    const skipPhotoBtn = await body.findByRole("button", {
+      name: /ادامه بدون تصویر|Continue without image/i,
+    });
+    await userEvent.click(skipPhotoBtn);
+
+    await waitFor(() => {
+      expect(
+        body.getByRole("radio", { name: /هزینه \/ خرید|Expense \/ Out/i }),
+      ).toBeInTheDocument();
+      expect(
+        body.getByRole("radio", { name: /جابه‌جایی|Transfer/i }),
+      ).toBeInTheDocument();
+    });
+  },
+};
 
 export const ItemLinesWithCatalog: StoryObj = {
   render: () => (

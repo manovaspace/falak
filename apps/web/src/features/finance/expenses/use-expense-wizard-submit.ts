@@ -115,8 +115,36 @@ export function useExpenseWizardSubmit({
     const done = await submitState.run(async () => {
       try {
         await saveChainRef.current;
+
+        let primaryFile = file ?? pickedFileRef.current;
+        if (!primaryFile && hasServerFile && draftIdRef.current) {
+          const blob = await draftActions.downloadFile(draftIdRef.current);
+          primaryFile = new File([blob], _originalFilename || "attachment", {
+            type: blob.type || "application/octet-stream",
+          });
+        }
+        const filesToUpload: Array<{
+          file: File;
+          kind: "receipt" | "other";
+          caption: string;
+        }> = [];
+        if (primaryFile) {
+          filesToUpload.push({
+            file: primaryFile,
+            kind: primaryAttachmentKind,
+            caption: primaryAttachmentCaption.trim(),
+          });
+        }
+        for (const extra of extraAttachments) {
+          filesToUpload.push({
+            file: extra.file,
+            kind: extra.kind,
+            caption: extra.caption.trim(),
+          });
+        }
+
         if (entryType === "transfer") {
-          await createTransfer.mutateAsync({
+          const createdTransfer = await createTransfer.mutateAsync({
             money_account_id: accountId,
             to_money_account_id: toMoneyAccountId,
             amount: String(parsedAmount),
@@ -124,6 +152,16 @@ export function useExpenseWizardSubmit({
             ...(title.trim() ? { title: title.trim() } : {}),
             ...(notes.trim() ? { notes: notes.trim() } : {}),
           });
+          for (let idx = 0; idx < filesToUpload.length; idx += 1) {
+            const item = filesToUpload[idx];
+            if (!item) continue;
+            await attachmentActions.addAttachment(createdTransfer.id, {
+              file: item.file,
+              kind: item.kind,
+              ...(item.caption ? { caption: item.caption } : {}),
+              position: idx,
+            });
+          }
           return;
         }
 
@@ -174,33 +212,6 @@ export function useExpenseWizardSubmit({
         }
 
         if (orgId) {
-          let primaryFile = file ?? pickedFileRef.current;
-          if (!primaryFile && hasServerFile && draftIdRef.current) {
-            const blob = await draftActions.downloadFile(draftIdRef.current);
-            primaryFile = new File([blob], _originalFilename || "attachment", {
-              type: blob.type || "application/octet-stream",
-            });
-          }
-
-          const filesToUpload: Array<{
-            file: File;
-            kind: "receipt" | "other";
-            caption: string;
-          }> = [];
-          if (primaryFile) {
-            filesToUpload.push({
-              file: primaryFile,
-              kind: primaryAttachmentKind,
-              caption: primaryAttachmentCaption.trim(),
-            });
-          }
-          for (const extra of extraAttachments) {
-            filesToUpload.push({
-              file: extra.file,
-              kind: extra.kind,
-              caption: extra.caption.trim(),
-            });
-          }
           const [firstAttachment, ...remainingAttachments] = filesToUpload;
 
           const created = await createEntry.mutateAsync(

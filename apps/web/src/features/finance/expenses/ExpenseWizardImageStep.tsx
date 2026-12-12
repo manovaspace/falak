@@ -2,32 +2,20 @@ import { Button } from "@manovaspace/ui";
 import { FilePickerTrigger } from "@manovaspace/ui/experimental";
 import Icon from "../../../components/Icon";
 import { StepSection } from "../../../components/wizards/StepContent";
-import type {
-  CreateEntryKind,
-  entryFieldVisibility,
-} from "../../../lib/entry-rules";
+import type { entryFieldVisibility } from "../../../lib/entry-rules";
 import { formatFileSize } from "../../../lib/file-size";
 import { useI18n } from "../../../lib/i18n";
-import {
-  EntryExtraAttachmentsPanel,
-  EntryTypeSelector,
-} from "./EntryWizardSections";
+import { EntryExtraAttachmentsPanel } from "./EntryWizardSections";
 import type { ExpenseWizardReceipt } from "./use-expense-wizard-receipt";
 
-/** Step 1 of the wizard: the receipt image, its extra attachments and the entry type. */
+/** Step 1 of the wizard: optional multi-file receipt & extra attachments. */
 export function ExpenseWizardImageStep({
-  entryType,
-  allowedEntryTypes,
-  onEntryTypeChange,
   hasImage,
   previewUrl,
   fileSize,
   vis,
   receipt,
 }: {
-  entryType: CreateEntryKind;
-  allowedEntryTypes: CreateEntryKind[];
-  onEntryTypeChange: (next: CreateEntryKind) => void;
   hasImage: boolean;
   previewUrl: string;
   fileSize: number;
@@ -39,6 +27,7 @@ export function ExpenseWizardImageStep({
     errorMessage,
     setShowFullPreview,
     handleFileProcess,
+    handleFilesProcess,
     isDragging,
     setIsDragging,
     handleDrop,
@@ -56,11 +45,6 @@ export function ExpenseWizardImageStep({
       title={t("expenseImage")}
       subtitle={hasImage ? undefined : t("expensePhotoOptional")}
     >
-      <EntryTypeSelector
-        value={entryType}
-        allowedTypes={allowedEntryTypes}
-        onChange={onEntryTypeChange}
-      />
       {errorMessage && (
         <div className="p-3 mb-4 rounded-xl bg-destructive/10 border border-destructive/20 text-destructive text-xs font-medium flex items-center gap-2">
           <Icon name="warning" />
@@ -180,11 +164,12 @@ export function ExpenseWizardImageStep({
             />
             <FilePickerTrigger
               accept="image/jpeg,image/png,application/pdf"
+              multiple
               icon={<Icon name="plus" className="size-3.5" />}
               label={t("uploadFile")}
               onFilesChange={(files) => {
-                if (files?.[0]) {
-                  handleFileProcess(files[0]);
+                if (files?.length) {
+                  void handleFilesProcess(files);
                 }
               }}
             />

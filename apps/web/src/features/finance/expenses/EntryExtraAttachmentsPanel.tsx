@@ -10,6 +10,7 @@ import {
 } from "../../../lib/entry-rules";
 import { formatFileSize } from "../../../lib/file-size";
 import { useI18n } from "../../../lib/i18n";
+import { compressReceiptFile } from "../model/image-compression";
 
 const MAX_FILE_BYTES = 10 * 1024 * 1024;
 const ACCEPTED_TYPES = ["image/jpeg", "image/png", "application/pdf"];
@@ -56,29 +57,46 @@ export function EntryExtraAttachmentsPanel({
   const totalCount = primaryAttachedCount + items.length;
   const slotsLeft = remainingAttachmentSlots(totalCount);
 
-  function handlePicked(picked: File | undefined) {
-    if (!picked) return;
+  async function handlePicked(pickedFiles: FileList | null) {
+    if (!pickedFiles || pickedFiles.length === 0) return;
     setError(null);
-    if (!ACCEPTED_TYPES.includes(picked.type)) {
-      setError(t("expenseFileType"));
-      return;
-    }
-    if (picked.size > MAX_FILE_BYTES) {
-      setError(t("expenseFileTooLarge"));
-      return;
-    }
     const captionErr = validateAttachmentCaption(nextCaption);
     if (captionErr) {
       setError(t(captionErr));
       return;
     }
-    onAdd({
-      id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-      file: picked,
-      kind: nextKind,
-      caption: nextCaption.trim(),
-    });
+
+    let remaining = slotsLeft;
+    let firstError: string | null = null;
+    for (const raw of Array.from(pickedFiles)) {
+      if (remaining <= 0) {
+        firstError ??= t("attachmentsLimit").replace(
+          "{max}",
+          String(MAX_ENTRY_ATTACHMENTS),
+        );
+        break;
+      }
+      if (!ACCEPTED_TYPES.includes(raw.type)) {
+        firstError ??= t("expenseFileType");
+        continue;
+      }
+      const processed = await compressReceiptFile(raw);
+      if (processed.size > MAX_FILE_BYTES) {
+        firstError ??= t("expenseFileTooLarge");
+        continue;
+      }
+      remaining -= 1;
+      onAdd({
+        id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+        file: processed,
+        kind: nextKind,
+        caption: nextCaption.trim(),
+      });
+    }
     setNextCaption("");
+    if (firstError) {
+      setError(firstError);
+    }
   }
 
   return (
@@ -210,12 +228,14 @@ export function EntryExtraAttachmentsPanel({
             <Input
               ref={extraFileRef}
               type="file"
+              multiple
               accept=".jpg,.jpeg,.png,.pdf,image/jpeg,image/png,application/pdf"
               className="hidden"
               onChange={(e) => {
-                const picked = e.target.files?.[0];
-                e.target.value = "";
-                handlePicked(picked);
+                const picked = e.target.files;
+                void handlePicked(picked).finally(() => {
+                  e.target.value = "";
+                });
               }}
             />
             <Button

@@ -39,6 +39,7 @@ import { ExpenseWizardFieldsStep } from "./ExpenseWizardFieldsStep";
 import { ExpenseWizardImageStep } from "./ExpenseWizardImageStep";
 import { ExpenseWizardPickersSheets } from "./ExpenseWizardPickersSheets";
 import { ExpenseWizardPreviewDialog } from "./ExpenseWizardPreviewDialog";
+import { ExpenseWizardTypeStep } from "./ExpenseWizardTypeStep";
 import { useExpenseWizardDraft } from "./use-expense-wizard-draft";
 import { useExpenseWizardFields } from "./use-expense-wizard-fields";
 import { useExpenseWizardPickers } from "./use-expense-wizard-pickers";
@@ -87,10 +88,8 @@ export function ExpenseWizard({
     dirtyRef.current = true;
   }
 
-  // Step 0: Expense Image, Step 1: Fields (transfers start directly at Step 1)
-  const [step, setStep] = useState<0 | 1>(
-    defaultEntryType === "transfer" ? 1 : 0,
-  );
+  // Step 0: Attachments, Step 1: Transaction type, Step 2: Details
+  const [step, setStep] = useState<0 | 1 | 2>(0);
   // Field data
   const categoriesQuery = useExpenseCategories();
   const categories = categoriesQuery.data ?? [];
@@ -192,7 +191,7 @@ export function ExpenseWizard({
   });
 
   const attemptClose = async () => {
-    if (!hasImage && !amount && !title && itemLines.length === 0) {
+    if (!hasAnyAttachment && !amount && !title && itemLines.length === 0) {
       await draft.discardDraft();
       onClose();
       return;
@@ -212,11 +211,11 @@ export function ExpenseWizard({
   const handleEntryTypeChange = (next: CreateEntryKind) => {
     setEntryType(next);
     fields.form.clearErrors();
-    if (next === "transfer") setStep(1);
   };
 
   const dialogSteps = [
     { id: "image", label: t("stepReceipt") },
+    { id: "type", label: t("stepEntryType") },
     { id: "details", label: t("expenseDetails") },
   ];
   const dialogLabels = {
@@ -227,18 +226,27 @@ export function ExpenseWizard({
   const primaryAction =
     step === 0
       ? {
-          label: hasImage ? t("continue") : t("continueWithoutImage"),
+          label: hasAnyAttachment ? t("continue") : t("continueWithoutImage"),
           onClick: () => {
             markDirty();
             setStep(1);
           },
         }
-      : {
-          label: t("submit"),
-          onClick: () => void handleSubmit(),
-          disabled: !canSubmitStep2 || submitState.pending,
-          pending: submitState.pending,
-        };
+      : step === 1
+        ? {
+            label: t("continue"),
+            onClick: () => {
+              markDirty();
+              setStep(2);
+            },
+            disabled: allowedEntryTypes.length === 0,
+          }
+        : {
+            label: t("submit"),
+            onClick: () => void handleSubmit(),
+            disabled: !canSubmitStep2 || submitState.pending,
+            pending: submitState.pending,
+          };
 
   if (complete) {
     return (
@@ -272,10 +280,10 @@ export function ExpenseWizard({
         stepIndex={step}
         progress="segments"
         onBack={
-          step === 1 && entryType !== "transfer"
+          step > 0
             ? () => {
                 markDirty();
-                setStep(0);
+                setStep(step === 2 ? 1 : 0);
               }
             : undefined
         }
@@ -288,12 +296,9 @@ export function ExpenseWizard({
         }}
         labels={dialogLabels}
       >
-        {/* PAGE 1: EXPENSE IMAGE */}
+        {/* PAGE 1: ATTACHMENTS */}
         {step === 0 && (
           <ExpenseWizardImageStep
-            entryType={entryType}
-            allowedEntryTypes={allowedEntryTypes}
-            onEntryTypeChange={handleEntryTypeChange}
             hasImage={hasImage}
             previewUrl={previewUrl}
             fileSize={fileSize}
@@ -302,12 +307,19 @@ export function ExpenseWizard({
           />
         )}
 
-        {/* PAGE 2: FIELDS. Pickers open as sheets over this form. */}
+        {/* PAGE 2: TRANSACTION TYPE */}
         {step === 1 && (
-          <ExpenseWizardFieldsStep
+          <ExpenseWizardTypeStep
             entryType={entryType}
             allowedEntryTypes={allowedEntryTypes}
-            onEntryTypeChange={handleEntryTypeChange}
+            onSelect={handleEntryTypeChange}
+          />
+        )}
+
+        {/* PAGE 3: FIELDS. Pickers open as sheets over this form. */}
+        {step === 2 && (
+          <ExpenseWizardFieldsStep
+            entryType={entryType}
             hasImage={hasImage}
             previewUrl={previewUrl}
             fileSize={fileSize}
