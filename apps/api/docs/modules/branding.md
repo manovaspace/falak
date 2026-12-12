@@ -17,10 +17,13 @@ never appears in `entitlements.org_modules` or the session `modules` list.
 - The store reads an organization's row through `Get`; a missing row is the
   default branding, not an error. `Update` replaces metadata without touching
   stored images. `PutAsset`/`DeleteAsset` change one image and its key.
-- Images live in the environment's private object storage under
-  `<org_id>/branding/logo` and `<org_id>/branding/icon`. The organization prefix
-  is part of the key, so one tenant cannot read another tenant's object even
-  though the bucket is shared.
+- New images use immutable keys in the environment's private object storage.
+  The storage lifecycle reserves capacity before upload. The metadata transaction
+  retains the new image and schedules deletion of the previous image. Both images
+  remain charged until deletion succeeds. Reads use the actual stored key.
+- Reconciliation imports legacy `<org_id>/branding/logo` and
+  `<org_id>/branding/icon` keys without changing their bytes. A missing lifecycle
+  record blocks replacement or deletion until reconciliation repairs ownership.
 
 ## Palette rules
 
@@ -86,9 +89,10 @@ go run ./cmd/branding set \
 go run ./cmd/branding show --org 461c9ad2-afef-4f6c-810c-0a828a51c23f
 ```
 
-`--logo` and `--icon` read the `S3_*` variables and upload to the environment
-bucket. Without them the command writes only the database row and needs no
-object storage. The snippet exports `DEFAULT_ORG_ID` as Fryto's organization id
+`--logo` and `--icon` read the `S3_*` variables and use the same quota,
+reservation, and metering path as API uploads. The organization's storage account
+must be initialized before uploads. Without these flags the command writes only
+the database row and needs no object storage. The snippet exports `DEFAULT_ORG_ID` as Fryto's organization id
 for convenience only; there is no built-in default organization, so pass the
 organization you are seeding to `--org`.
 
