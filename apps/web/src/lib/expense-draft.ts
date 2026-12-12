@@ -96,7 +96,8 @@ export function draftFromApi(api: ApiExpenseDraft): ExpenseWizardDraft {
     dueOn: api.due_on ?? "",
     referenceNo: api.reference_no ?? "",
     notes: api.notes ?? "",
-    hasFile: Boolean(api.original_filename),
+    hasFile:
+      Boolean(api.original_filename) || (api.attachments?.length ?? 0) > 0,
     ...(api.original_filename ? { fileName: api.original_filename } : {}),
     ...(api.file_size !== null ? { fileSize: api.file_size } : {}),
   };

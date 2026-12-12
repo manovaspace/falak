@@ -14,6 +14,10 @@ import type {
 import { formatFileSize } from "../../../lib/file-size";
 import { useI18n } from "../../../lib/i18n";
 import type { ExpenseCategory } from "../model/categories";
+import {
+  isPdfAttachment,
+  type WizardAttachment,
+} from "../model/expense-attachments";
 import type { ExpenseWizardFieldErrors } from "../model/expense-wizard-form";
 import { ExpenseWizardDateField } from "./ExpenseWizardDateField";
 import {
@@ -28,10 +32,9 @@ import type { ExpenseWizardPickers } from "./use-expense-wizard-pickers";
 /** Step 2 of the wizard: the banner, the date, category, title, amounts, accounts and notes. */
 export function ExpenseWizardFieldsStep({
   entryType,
-  hasImage,
-  previewUrl,
-  fileSize,
-  setShowFullPreview,
+  attachments,
+  onPreviewAttachment,
+  onBackToAttachments,
   markDirty,
   fields,
   pickers,
@@ -49,10 +52,9 @@ export function ExpenseWizardFieldsStep({
   onSubmit,
 }: {
   entryType: CreateEntryKind;
-  hasImage: boolean;
-  previewUrl: string;
-  fileSize: number;
-  setShowFullPreview: (open: boolean) => void;
+  attachments: readonly WizardAttachment[];
+  onPreviewAttachment: (id: string) => void;
+  onBackToAttachments?: () => void;
   markDirty: () => void;
   fields: ExpenseWizardFields;
   pickers: ExpenseWizardPickers;
@@ -81,47 +83,87 @@ export function ExpenseWizardFieldsStep({
     selectedAccount,
     selectedToAccount,
   } = pickers;
+  const firstAttachment = attachments[0];
+  const totalAttachmentSize = attachments.reduce(
+    (sum, item) => sum + item.size,
+    0,
+  );
   return (
     <StepSection>
-      {/* Top attached expense mini banner - Minimal modern */}
-      {hasImage && (
-        <div className="p-2.5 px-3 rounded-xl border border-border bg-card/80 flex items-center justify-between gap-3 mb-4 shadow-2xs">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <button
+      {fieldErrors.attachment && entryType !== "transfer" && (
+        <div className="p-3 rounded-xl bg-destructive/10 border border-destructive/20 text-destructive text-xs font-medium flex items-center justify-between gap-3 mb-4">
+          <div className="flex items-center gap-2 min-w-0">
+            <Icon name="warning" className="size-4 shrink-0" />
+            <span>{t("attachmentRequiredHint")}</span>
+          </div>
+          {onBackToAttachments && (
+            <Button
               type="button"
-              onClick={() => setShowFullPreview(true)}
-              className="size-9 rounded-lg bg-muted border border-border overflow-hidden shrink-0 cursor-pointer hover:opacity-85 transition-opacity flex items-center justify-center"
-              title={t("viewFullImage")}
+              variant="secondary"
+              size="sm"
+              onClick={onBackToAttachments}
+              className="shrink-0"
             >
-              {previewUrl ? (
-                <img
-                  src={previewUrl}
-                  alt="Thumbnail"
-                  className="size-full object-cover"
-                />
-              ) : (
-                <Icon name="receipt" className="size-4 text-muted-foreground" />
-              )}
-            </button>
-            <div className="flex flex-col min-w-0 text-start">
-              <span className="text-xs font-semibold text-foreground">
-                {t("expenseImage")}
+              {t("attachmentBackToStep")}
+            </Button>
+          )}
+        </div>
+      )}
+
+      {/* Top attached expense mini banner / strip */}
+      {firstAttachment && (
+        <div className="p-2.5 px-3 rounded-xl border border-border bg-card/80 flex items-center justify-between gap-3 mb-4 shadow-2xs">
+          <div className="flex items-center gap-2 min-w-0 overflow-x-auto">
+            {attachments.map((att) => (
+              <button
+                key={att.id}
+                type="button"
+                onClick={() => {
+                  if (att.previewUrl) onPreviewAttachment(att.id);
+                }}
+                disabled={!att.previewUrl}
+                className="size-9 rounded-lg bg-muted border border-border overflow-hidden shrink-0 cursor-pointer disabled:cursor-default hover:opacity-85 transition-opacity flex items-center justify-center"
+                title={att.name}
+              >
+                {att.previewUrl ? (
+                  <img
+                    src={att.previewUrl}
+                    alt={att.name}
+                    className="size-full object-cover"
+                  />
+                ) : (
+                  <span className="text-xs font-semibold text-muted-foreground">
+                    {isPdfAttachment(att) ? t("attachmentPdfBadge") : "FILE"}
+                  </span>
+                )}
+              </button>
+            ))}
+            <div className="flex flex-col min-w-0 text-start ps-1">
+              <span className="text-xs font-semibold text-foreground truncate">
+                {attachments.length === 1
+                  ? firstAttachment.name
+                  : t("attachmentCountBadge").replace(
+                      "{n}",
+                      localizeDigits(String(attachments.length)),
+                    )}
               </span>
               <span className="text-xs text-muted-foreground tabular-nums">
-                {formatFileSize(fileSize, locale, localizeDigits, t)}
+                {formatFileSize(totalAttachmentSize, locale, localizeDigits, t)}
               </span>
             </div>
           </div>
-          <Button
-            type="button"
-            variant="link"
-            size="sm"
-            onClick={() => setShowFullPreview(true)}
-            className="shrink-0 gap-1"
-          >
-            <Icon name="search" className="size-3.5" />
-            <span>{t("viewFullImage")}</span>
-          </Button>
+          {firstAttachment.previewUrl && (
+            <Button
+              type="button"
+              variant="link"
+              size="sm"
+              onClick={() => onPreviewAttachment(firstAttachment.id)}
+              className="shrink-0 gap-1"
+            >
+              <Icon name="search" className="size-3.5" />
+              <span>{t("viewFullImage")}</span>
+            </Button>
+          )}
         </div>
       )}
 

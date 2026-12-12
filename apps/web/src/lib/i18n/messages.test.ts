@@ -265,6 +265,17 @@ const ADDED_AFTER_SPLIT = [
   "attachmentDeleteBody",
   "attachmentCountBadge",
   "uploadMobileHint",
+  "attachmentDeleteNamedBody",
+  "attachmentCapacityBadge",
+  "attachmentPdfBadge",
+  "attachmentOpenDocument",
+  "attachmentBackToStep",
+  "attachmentProcessing",
+  "attachmentOverrideBadge",
+  "attachmentResetDefault",
+  "attachmentUploading",
+  "attachmentUploadFailed",
+  "attachmentSavedBadge",
 ];
 
 type Area = { fa: Record<string, string>; en: Record<string, string> };

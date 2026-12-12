@@ -15,6 +15,7 @@ import { useI18n } from "../../../lib/i18n";
 import type { ExpenseDraft } from "../../../lib/store";
 import { useCan } from "../../../shared/capabilities";
 import {
+  useDraftAttachmentActions,
   useEntryAttachmentActions,
   useExpenseDraftActions,
   useLatestExpenseDraft,
@@ -73,6 +74,7 @@ export function ExpenseWizard({
     (can("finance.entries.write") || can("finance.entries.write.own"));
   const latestDraftQuery = useLatestExpenseDraft(canWriteDrafts);
   const draftActions = useExpenseDraftActions();
+  const draftAttachmentActions = useDraftAttachmentActions();
   const createEntry = useCreateEntry();
   const createTransfer = useCreateTransfer();
   const attachmentActions = useEntryAttachmentActions();
@@ -106,17 +108,16 @@ export function ExpenseWizard({
     canWriteDrafts,
     latestDraftQuery,
     draftActions,
+    draftAttachmentActions,
     step,
     setStep,
     dirtyRef,
     fields,
     receipt,
   });
-  const { hasImage, previewUrl } = draft;
 
   const { amount, categoryId, title, purchaseAt, paidAmount, paidAll } =
     fields.values;
-  const { fileSize, extraAttachments } = receipt;
 
   // While "paid in full" is checked the paid amount is the total, so it
   // follows every edit to the total. Editing Paid clears the box.
@@ -134,7 +135,7 @@ export function ExpenseWizard({
   const { multiSite } = pickers;
 
   const vis = entryFieldVisibility(selectedCategory, entryType);
-  const hasAnyAttachment = hasImage || extraAttachments.length > 0;
+  const hasAnyAttachment = receipt.attachments.length > 0;
   const validationContext: ExpenseWizardValidationContext = {
     entryType,
     selectedCategory,
@@ -163,7 +164,8 @@ export function ExpenseWizard({
   const canSubmitStep2 =
     Object.keys(fieldErrors).length === 0 &&
     !lineValidation.hasErrors &&
-    !installmentValidation.hasErrors;
+    !installmentValidation.hasErrors &&
+    !receipt.hasCaptionErrors;
 
   const { handleSubmit, submitState, complete } = useExpenseWizardSubmit({
     orgId,
@@ -231,6 +233,7 @@ export function ExpenseWizard({
             markDirty();
             setStep(1);
           },
+          disabled: receipt.hasCaptionErrors || receipt.processingCount > 0,
         }
       : step === 1
         ? {
@@ -296,18 +299,13 @@ export function ExpenseWizard({
         }}
         labels={dialogLabels}
       >
-        {/* PAGE 1: ATTACHMENTS */}
         {step === 0 && (
           <ExpenseWizardImageStep
-            hasImage={hasImage}
-            previewUrl={previewUrl}
-            fileSize={fileSize}
+            draftId={draft.draftId}
             vis={vis}
             receipt={receipt}
           />
         )}
-
-        {/* PAGE 2: TRANSACTION TYPE */}
         {step === 1 && (
           <ExpenseWizardTypeStep
             entryType={entryType}
@@ -320,10 +318,12 @@ export function ExpenseWizard({
         {step === 2 && (
           <ExpenseWizardFieldsStep
             entryType={entryType}
-            hasImage={hasImage}
-            previewUrl={previewUrl}
-            fileSize={fileSize}
-            setShowFullPreview={receipt.setShowFullPreview}
+            attachments={receipt.attachments}
+            onPreviewAttachment={receipt.openPreview}
+            onBackToAttachments={() => {
+              markDirty();
+              setStep(0);
+            }}
             markDirty={markDirty}
             fields={fields}
             pickers={pickers}
@@ -390,7 +390,7 @@ export function ExpenseWizard({
       <ExpenseWizardPreviewDialog
         open={receipt.showFullPreview}
         onOpenChange={receipt.setShowFullPreview}
-        previewUrl={receipt.previewDialogUrl || previewUrl}
+        previewUrl={receipt.previewAttachment?.previewUrl ?? ""}
       />
     </>
   );
