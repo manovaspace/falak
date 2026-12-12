@@ -496,6 +496,12 @@ Agents add an entry the same day the owner decides something; the open questions
 - **Where applied:** `apps/web/src/features/finance/expenses/ExpenseDetailMeta.tsx`, `apps/web/src/features/finance/expenses/ExpenseDetailSummary.tsx`, `docs/flows/finance/expense-edit-and-history.md`.
 - **Source:** owner, 2026-12-12; manovaspace/falak#1306.
 
+### 2026-12-12 · Expenses row: move entry-type marker into Row's leading slot
+- **Decision:** Pass `EntryTypeMarker` (and `ExpenseRowsSkeleton`'s marker placeholder) through the `@manovaspace/ui` `Row` `leading` prop instead of rendering it inside the row's content flex. Keep `min-h-11` and `py-1.5` on the inner content, and accept the kit's standard `data-has-leading` divider inset (starting after the leading slot).
+- **Why:** Rows without `leading` receive `padding-block: 0.75rem` (12 px) from both `@manovaspace/ui` (`.ui-row:not([data-has-leading])`) and `globals.css` (`.ui-row[data-interactive]:not([data-has-leading]) > .ui-row__action`), adding 24 px of unintended vertical padding per side on top of `py-1.5`. Using `leading` removes both outer padding layers so only the 6 px inner padding remains, while keeping the kit's 56 px minimum row height and leaving text-only lists untouched.
+- **Where applied:** `apps/web/src/features/finance/expenses/ExpenseRow.tsx`, `apps/web/src/features/finance/expenses/ExpenseRowsSkeleton.tsx`, `docs/flows/finance/expenses-list.md` (manovaspace/falak#1305).
+- **Source:** owner, 2026-12-12 (manovaspace/falak#1305).
+
 ## Open questions for the owner
 
 Maintained, not append-only. When a question is answered, add a dated entry above and delete the question here.

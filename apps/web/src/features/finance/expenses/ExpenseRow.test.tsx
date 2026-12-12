@@ -84,7 +84,7 @@ describe("Expenses Row and Directory rendering", () => {
     assert.equal(screen.queryByRole("columnheader"), null);
   });
 
-  it("renders ExpenseRow as one Row press target with no chevron, leading, or trailing control", () => {
+  it("renders ExpenseRow as one Row press target with marker in leading slot and no chevron or trailing control", () => {
     const opened: string[] = [];
     renderWithProviders(
       <RowList variant="flush">
@@ -99,8 +99,11 @@ describe("Expenses Row and Directory rendering", () => {
 
     const row = screen.getByRole("listitem");
     assert.equal(row.querySelector('[data-slot="row-chevron"]'), null);
-    assert.equal(row.querySelector('[data-slot="row-leading"]'), null);
     assert.equal(row.querySelector('[data-slot="row-trailing"]'), null);
+    const leading = row.querySelector('[data-slot="row-leading"]');
+    assert.ok(leading);
+    assert.ok(leading.querySelector("svg"));
+    assert.equal(row.hasAttribute("data-has-leading"), true);
 
     const buttons = within(row).getAllByRole("button");
     assert.equal(buttons.length, 1);
