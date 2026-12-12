@@ -502,6 +502,15 @@ Agents add an entry the same day the owner decides something; the open questions
 - **Where applied:** `apps/web/src/features/finance/expenses/ExpenseRow.tsx`, `apps/web/src/features/finance/expenses/ExpenseRowsSkeleton.tsx`, `docs/flows/finance/expenses-list.md` (manovaspace/falak#1305).
 - **Source:** owner, 2026-12-12 (manovaspace/falak#1305).
 
+### 2026-12-12 · 3-step expense wizard, multi-file compressed attachments, and disabled-vs-hidden rule
+- **Decision:**
+  1. Split `ExpenseWizard` into three steps: Step 1 «فاکتور» (optional multi-file upload & camera capture, including for transfers), Step 2 «نوع تراکنش» (focused single-page picker with only the 3 transaction types), and Step 3 «جزئیات تراکنش» (details).
+  2. Compress JPEG/PNG receipt images client-side (`createImageBitmap` + `<canvas>`, max `1920px` longest edge, JPEG quality `0.8`, skipping PNGs `< 1 MiB` and keeping original if larger) and leave PDFs untouched.
+  3. **Disabled vs hidden:** Show all 3 transaction types on Step 2 even when a role lacks permission for one, rendering disallowed options muted/disabled with a brief reason instead of hiding them or skipping Step 2; hide optional features/modules/sensitive fields when unpermitted.
+- **Why:** Keeps type selection focused, shrinks mobile camera photos before upload, lets transfers carry attachments, and establishes a consistent rule for fixed choice sets vs unpermitted features.
+- **Where applied:** `apps/web/src/features/finance/expenses/ExpenseWizard.tsx`, `ExpenseWizardImageStep.tsx`, `ExpenseWizardTypeStep.tsx`, `EntryExtraAttachmentsPanel.tsx`, `use-expense-wizard-receipt.ts`, `use-expense-wizard-submit.ts`, `apps/web/src/features/finance/model/image-compression.ts`, `docs/ui/rules.md`, `docs/flows/finance/expense-create.md` (manovaspace/falak#1312).
+- **Source:** owner, 2026-12-12 (manovaspace/falak#1312).
+
 ## Open questions for the owner
 
 Maintained, not append-only. When a question is answered, add a dated entry above and delete the question here.

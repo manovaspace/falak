@@ -1,9 +1,14 @@
 import { useRef, useState } from "react";
+import {
+  MAX_ENTRY_ATTACHMENTS,
+  remainingAttachmentSlots,
+} from "../../../lib/entry-rules";
 import { useI18n } from "../../../lib/i18n";
-import { expenseFileError } from "../model/expense-wizard";
+import { ACCEPTED_TYPES, expenseFileError } from "../model/expense-wizard";
+import { compressReceiptFile } from "../model/image-compression";
 import type { PendingEntryAttachment } from "./EntryWizardSections";
 
-/** Receipt image: pick, drop, remove and validation, plus the extra attachments. */
+/** Receipt image: pick, drop, compress, remove and validation, plus extra attachments. */
 export function useExpenseWizardReceipt({
   markDirty,
 }: {
@@ -35,22 +40,15 @@ export function useExpenseWizardReceipt({
   const [showFullPreview, setShowFullPreview] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  const handleFileProcess = (file: File) => {
-    setErrorMessage(null);
-    const fileError = expenseFileError(file);
-    if (fileError) {
-      setErrorMessage(t(fileError));
-      return;
-    }
-
+  const setPrimaryFile = (processed: File) => {
     markDirty();
-    setFile(file);
-    pickedFileRef.current = file;
-    pendingFileRef.current = file;
+    setFile(processed);
+    pickedFileRef.current = processed;
+    pendingFileRef.current = processed;
     pendingRemoveFileRef.current = false;
     setHasServerFile(false);
-    setOriginalFilename(file.name);
-    setFileSize(file.size);
+    setOriginalFilename(processed.name);
+    setFileSize(processed.size);
 
     const reader = new FileReader();
     reader.onload = (e) => {
@@ -59,14 +57,76 @@ export function useExpenseWizardReceipt({
         setImageData(result);
       }
     };
-    reader.readAsDataURL(file);
+    reader.readAsDataURL(processed);
+  };
+
+  const handleFilesProcess = async (incoming: FileList | readonly File[]) => {
+    const list = Array.from(incoming);
+    if (list.length === 0) return;
+
+    setErrorMessage(null);
+    let firstError: string | null = null;
+    let hasPrimary = Boolean(
+      file || pickedFileRef.current || imageData || hasServerFile,
+    );
+    let slotsLeft = remainingAttachmentSlots(
+      (hasPrimary ? 1 : 0) + extraAttachments.length,
+    );
+    const addedExtras: PendingEntryAttachment[] = [];
+
+    for (const raw of list) {
+      if (!ACCEPTED_TYPES.includes(raw.type)) {
+        firstError ??= t("expenseFileType");
+        continue;
+      }
+      const processed = await compressReceiptFile(raw);
+      const fileErr = expenseFileError(processed);
+      if (fileErr) {
+        firstError ??= t(fileErr);
+        continue;
+      }
+
+      if (!hasPrimary) {
+        setPrimaryFile(processed);
+        hasPrimary = true;
+        slotsLeft = Math.max(0, slotsLeft - 1);
+        continue;
+      }
+
+      if (slotsLeft <= 0) {
+        firstError ??= t("attachmentsLimit").replace(
+          "{max}",
+          String(MAX_ENTRY_ATTACHMENTS),
+        );
+        break;
+      }
+      slotsLeft -= 1;
+      addedExtras.push({
+        id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+        file: processed,
+        kind: "receipt",
+        caption: "",
+      });
+    }
+
+    if (addedExtras.length > 0) {
+      markDirty();
+      setExtraAttachments((prev) => [...prev, ...addedExtras]);
+    }
+    if (firstError) {
+      setErrorMessage(firstError);
+    }
+  };
+
+  const handleFileProcess = (picked: File) => {
+    void handleFilesProcess([picked]);
   };
 
   const handleDrop = (e: React.DragEvent) => {
     e.preventDefault();
     setIsDragging(false);
-    if (e.dataTransfer.files?.[0]) {
-      handleFileProcess(e.dataTransfer.files[0]);
+    if (e.dataTransfer.files?.length) {
+      void handleFilesProcess(e.dataTransfer.files);
     }
   };
 
@@ -109,6 +169,7 @@ export function useExpenseWizardReceipt({
     setShowFullPreview,
     errorMessage,
     handleFileProcess,
+    handleFilesProcess,
     handleDrop,
     removeImage,
   };

@@ -36,8 +36,8 @@ function fromLegacyDraftMethod(
  * endpoints. Drafts are never persisted in browser storage.
  */
 export type ExpenseWizardDraft = {
-  /** 0 is the image step, 1 is the details step. */
-  step: 0 | 1;
+  /** 0 is attachments, 1 is transaction type, 2 is details. */
+  step: 0 | 1 | 2;
   amount: string;
   categoryId: string;
   title: string;
@@ -119,7 +119,7 @@ export function draftToJsonInput(
 ): ExpenseDraftInput {
   const { amountNum, paidNum } = normalizedAmounts(draft);
   return {
-    step: draft.step,
+    step: draft.step === 0 ? 0 : 1,
     title: draft.title.trim() || null,
     category_id: draft.categoryId || null,
     amount: amountNum > 0 ? String(amountNum) : null,
@@ -150,7 +150,7 @@ export function draftToMultipartInput(
   const { amountNum, paidNum } = normalizedAmounts(draft);
   return {
     file,
-    step: draft.step,
+    step: draft.step === 0 ? 0 : 1,
     title: draft.title.trim(),
     ...(draft.categoryId ? { category_id: draft.categoryId } : {}),
     amount: amountNum > 0 ? String(amountNum) : "",

@@ -37,8 +37,8 @@ export function useExpenseWizardDraft({
   canWriteDrafts: boolean;
   latestDraftQuery: ReturnType<typeof useLatestExpenseDraft>;
   draftActions: ReturnType<typeof useExpenseDraftActions>;
-  step: 0 | 1;
-  setStep: Dispatch<SetStateAction<0 | 1>>;
+  step: 0 | 1 | 2;
+  setStep: Dispatch<SetStateAction<0 | 1 | 2>>;
   dirtyRef: MutableRefObject<boolean>;
   fields: ExpenseWizardFields;
   receipt: ExpenseWizardReceipt;
@@ -86,7 +86,7 @@ export function useExpenseWizardDraft({
 
   // One snapshot covers every field persisted to the server draft.
   const draftSnapshot: ExpenseWizardDraft = {
-    step: step === 1 ? 1 : 0,
+    step,
     amount,
     categoryId,
     title,
