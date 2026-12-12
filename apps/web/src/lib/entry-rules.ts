@@ -149,7 +149,7 @@ export function entryFieldVisibility(
       counterparty: "hidden",
       person: "hidden",
       site: "hidden",
-      attachment: "hidden",
+      attachment: "optional",
       period: "hidden",
     };
   }

@@ -1,28 +1,24 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   MAX_ENTRY_ATTACHMENTS,
   remainingAttachmentSlots,
+  validateAttachmentCaption,
 } from "../../../lib/entry-rules";
 import { useI18n } from "../../../lib/i18n";
+import {
+  type AttachmentDefaults,
+  type AttachmentKind,
+  createObjectPreviewUrl,
+  effectiveAttachmentCaption,
+  effectiveAttachmentKind,
+  revokeObjectPreviewUrl,
+  type WizardAttachment,
+  type WizardAttachmentStatus,
+} from "../model/expense-attachments";
 import { ACCEPTED_TYPES, expenseFileError } from "../model/expense-wizard";
 import { compressReceiptFile } from "../model/image-compression";
-import type { PendingEntryAttachment } from "./EntryWizardSections";
 
-function readPreviewDataUrl(file: File): Promise<string> {
-  if (!file.type.startsWith("image/") || typeof FileReader === "undefined") {
-    return Promise.resolve("");
-  }
-  return new Promise((resolve) => {
-    const reader = new FileReader();
-    reader.onload = (e) => {
-      resolve(typeof e.target?.result === "string" ? e.target.result : "");
-    };
-    reader.onerror = () => resolve("");
-    reader.readAsDataURL(file);
-  });
-}
-
-/** Receipt attachments: pick, drop, compress, defaults, preview, and removal. */
+/** Unified attachment state: pick, drop, compress, defaults/overrides, preview, and removal. */
 export function useExpenseWizardReceipt({
   markDirty,
 }: {
@@ -32,137 +28,180 @@ export function useExpenseWizardReceipt({
   const fileInputRef = useRef<HTMLInputElement>(null);
   const cameraInputRef = useRef<HTMLInputElement>(null);
 
-  const [imageData, setImageData] = useState<string>("");
-  const [_originalFilename, setOriginalFilename] = useState<string>("");
-  const [fileSize, setFileSize] = useState<number>(0);
-  const [hasServerFile, setHasServerFile] = useState<boolean>(false);
-  const [defaultAttachmentKind, setDefaultAttachmentKind] = useState<
-    "receipt" | "other"
-  >("receipt");
-  const [defaultAttachmentCaption, setDefaultAttachmentCaption] =
-    useState<string>("");
-  const [primaryAttachmentKind, setPrimaryAttachmentKind] = useState<
-    "receipt" | "other"
-  >("receipt");
-  const [primaryAttachmentCaption, setPrimaryAttachmentCaption] =
-    useState<string>("");
-  const [extraAttachments, setExtraAttachments] = useState<
-    PendingEntryAttachment[]
-  >([]);
-  const [file, setFile] = useState<File | null>(null);
-  const pickedFileRef = useRef<File | null>(null);
-  const pendingFileRef = useRef<File | null>(null);
-  const pendingRemoveFileRef = useRef(false);
+  const [attachments, setAttachments] = useState<WizardAttachment[]>([]);
+  const attachmentsRef = useRef<WizardAttachment[]>([]);
+  attachmentsRef.current = attachments;
+
+  const [defaults, setDefaults] = useState<AttachmentDefaults>({
+    kind: "receipt",
+    caption: "",
+  });
+
+  const removedServerIdsRef = useRef<string[]>([]);
+  const processingLockRef = useRef(false);
+  const [processingCount, setProcessingCount] = useState(0);
 
   const [isDragging, setIsDragging] = useState(false);
-  const [showFullPreview, setShowFullPreview] = useState(false);
-  const [previewDialogUrl, setPreviewDialogUrl] = useState<string>("");
+  const [previewAttachmentId, setPreviewAttachmentId] = useState<string | null>(
+    null,
+  );
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  const openPreview = (url: string) => {
-    setPreviewDialogUrl(url);
-    setShowFullPreview(true);
+  // Revoke all local object URLs on unmount.
+  useEffect(() => {
+    return () => {
+      for (const item of attachmentsRef.current) {
+        revokeObjectPreviewUrl(item.previewUrl);
+      }
+    };
+  }, []);
+
+  const previewAttachment = previewAttachmentId
+    ? (attachments.find((item) => item.id === previewAttachmentId) ?? null)
+    : null;
+  const showFullPreview = previewAttachment !== null;
+
+  const openPreview = (attachmentId?: string) => {
+    const targetId = attachmentId ?? attachments[0]?.id ?? null;
+    setPreviewAttachmentId(targetId);
   };
 
-  const setPrimaryFile = (processed: File, preview?: string) => {
-    markDirty();
-    setFile(processed);
-    pickedFileRef.current = processed;
-    pendingFileRef.current = processed;
-    pendingRemoveFileRef.current = false;
-    setHasServerFile(false);
-    setOriginalFilename(processed.name);
-    setFileSize(processed.size);
-    if (preview !== undefined) {
-      setImageData(preview);
-      return;
+  const setShowFullPreview = (open: boolean) => {
+    if (!open) {
+      setPreviewAttachmentId(null);
+    } else if (!previewAttachmentId && attachments[0]) {
+      setPreviewAttachmentId(attachments[0].id);
     }
-    void readPreviewDataUrl(processed).then((url) => {
-      setImageData(url);
-    });
   };
 
-  const updateDefaultAttachmentKind = (next: "receipt" | "other") => {
-    const prevDefault = defaultAttachmentKind;
-    setDefaultAttachmentKind(next);
-    setPrimaryAttachmentKind((cur) => (cur === prevDefault ? next : cur));
-    setExtraAttachments((items) =>
-      items.map((item) =>
-        item.kind === prevDefault ? { ...item, kind: next } : item,
+  const updateDefaultKind = (next: AttachmentKind) => {
+    markDirty();
+    setDefaults((prev) => ({ ...prev, kind: next }));
+  };
+
+  const updateDefaultCaption = (next: string) => {
+    markDirty();
+    setDefaults((prev) => ({ ...prev, caption: next }));
+  };
+
+  const setAttachmentKindOverride = (id: string, next: AttachmentKind) => {
+    markDirty();
+    setAttachments((prev) =>
+      prev.map((item) =>
+        item.id === id ? { ...item, kindOverride: next } : item,
       ),
     );
   };
 
-  const updateDefaultAttachmentCaption = (next: string) => {
-    const prevDefault = defaultAttachmentCaption;
-    setDefaultAttachmentCaption(next);
-    setPrimaryAttachmentCaption((cur) => (cur === prevDefault ? next : cur));
-    setExtraAttachments((items) =>
-      items.map((item) =>
-        item.caption === prevDefault ? { ...item, caption: next } : item,
+  const setAttachmentCaptionOverride = (id: string, next: string) => {
+    markDirty();
+    setAttachments((prev) =>
+      prev.map((item) =>
+        item.id === id ? { ...item, captionOverride: next } : item,
       ),
+    );
+  };
+
+  const resetAttachmentOverrides = (id: string) => {
+    markDirty();
+    setAttachments((prev) =>
+      prev.map((item) =>
+        item.id === id
+          ? {
+              ...item,
+              kindOverride: undefined,
+              captionOverride: undefined,
+            }
+          : item,
+      ),
+    );
+  };
+
+  const updateAttachmentStatus = (
+    id: string,
+    status: WizardAttachmentStatus,
+    error?: string,
+  ) => {
+    setAttachments((prev) =>
+      prev.map((item) => (item.id === id ? { ...item, status, error } : item)),
+    );
+  };
+
+  const setAttachmentServerId = (id: string, serverId: string) => {
+    setAttachments((prev) =>
+      prev.map((item) =>
+        item.id === id
+          ? { ...item, serverId, status: "saved", error: undefined }
+          : item,
+      ),
+    );
+  };
+
+  const setAttachmentPreviewUrl = (id: string, previewUrl: string) => {
+    setAttachments((prev) =>
+      prev.map((item) => {
+        if (item.id !== id) return item;
+        if (item.previewUrl && item.previewUrl !== previewUrl) {
+          revokeObjectPreviewUrl(item.previewUrl);
+        }
+        return { ...item, previewUrl };
+      }),
     );
   };
 
   const handleFilesProcess = async (incoming: FileList | readonly File[]) => {
     const list = Array.from(incoming);
-    if (list.length === 0) return;
+    if (list.length === 0 || processingLockRef.current) return;
 
+    processingLockRef.current = true;
+    setProcessingCount(list.length);
     setErrorMessage(null);
     let firstError: string | null = null;
-    let hasPrimary = Boolean(
-      file || pickedFileRef.current || imageData || hasServerFile,
-    );
-    let slotsLeft = remainingAttachmentSlots(
-      (hasPrimary ? 1 : 0) + extraAttachments.length,
-    );
-    const addedExtras: PendingEntryAttachment[] = [];
+    let slotsLeft = remainingAttachmentSlots(attachmentsRef.current.length);
+    const added: WizardAttachment[] = [];
 
-    for (const raw of list) {
-      if (!ACCEPTED_TYPES.includes(raw.type)) {
-        firstError ??= t("expenseFileType");
-        continue;
+    try {
+      for (const raw of list) {
+        if (slotsLeft <= 0) {
+          firstError ??= t("attachmentsLimit").replace(
+            "{max}",
+            String(MAX_ENTRY_ATTACHMENTS),
+          );
+          break;
+        }
+        if (!ACCEPTED_TYPES.includes(raw.type)) {
+          firstError ??= t("expenseFileType");
+          continue;
+        }
+        const processed = await compressReceiptFile(raw);
+        const fileErr = expenseFileError(processed);
+        if (fileErr) {
+          firstError ??= t(fileErr);
+          continue;
+        }
+        slotsLeft -= 1;
+        const previewUrl = createObjectPreviewUrl(processed);
+        added.push({
+          id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+          file: processed,
+          name: processed.name,
+          size: processed.size,
+          mimeType: processed.type,
+          previewUrl,
+          status: "ready",
+        });
       }
-      const processed = await compressReceiptFile(raw);
-      const fileErr = expenseFileError(processed);
-      if (fileErr) {
-        firstError ??= t(fileErr);
-        continue;
-      }
-      const preview = await readPreviewDataUrl(processed);
 
-      if (!hasPrimary) {
-        setPrimaryAttachmentKind(defaultAttachmentKind);
-        setPrimaryAttachmentCaption(defaultAttachmentCaption);
-        setPrimaryFile(processed, preview);
-        hasPrimary = true;
-        slotsLeft = Math.max(0, slotsLeft - 1);
-        continue;
+      if (added.length > 0) {
+        markDirty();
+        setAttachments((prev) => [...prev, ...added]);
       }
-
-      if (slotsLeft <= 0) {
-        firstError ??= t("attachmentsLimit").replace(
-          "{max}",
-          String(MAX_ENTRY_ATTACHMENTS),
-        );
-        break;
+      if (firstError) {
+        setErrorMessage(firstError);
       }
-      slotsLeft -= 1;
-      addedExtras.push({
-        id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-        file: processed,
-        kind: defaultAttachmentKind,
-        caption: defaultAttachmentCaption,
-        previewUrl: preview,
-      });
-    }
-
-    if (addedExtras.length > 0) {
-      markDirty();
-      setExtraAttachments((prev) => [...prev, ...addedExtras]);
-    }
-    if (firstError) {
-      setErrorMessage(firstError);
+    } finally {
+      processingLockRef.current = false;
+      setProcessingCount(0);
     }
   };
 
@@ -178,73 +217,81 @@ export function useExpenseWizardReceipt({
     }
   };
 
-  const removeImage = () => {
+  const removeAttachment = (id: string) => {
     markDirty();
-    setImageData("");
-    setFile(null);
-    pickedFileRef.current = null;
-    setHasServerFile(false);
-    setOriginalFilename("");
-    setFileSize(0);
-    pendingFileRef.current = null;
-    pendingRemoveFileRef.current = true;
-  };
-
-  const removePrimaryOrPromote = () => {
-    const [next, ...rest] = extraAttachments;
-    if (!next) {
-      removeImage();
-      return;
+    const target = attachmentsRef.current.find((item) => item.id === id);
+    if (target) {
+      revokeObjectPreviewUrl(target.previewUrl);
+      if (target.serverId) {
+        removedServerIdsRef.current.push(target.serverId);
+      }
     }
-    setExtraAttachments(rest);
-    setPrimaryAttachmentKind(next.kind);
-    setPrimaryAttachmentCaption(next.caption);
-    setPrimaryFile(next.file, next.previewUrl ?? "");
+    if (previewAttachmentId === id) {
+      setPreviewAttachmentId(null);
+    }
+    setAttachments((prev) => prev.filter((item) => item.id !== id));
   };
 
-  const removeExtraAttachment = (id: string) => {
-    markDirty();
-    setExtraAttachments((prev) => prev.filter((it) => it.id !== id));
+  const hydrateFromServer = (items: WizardAttachment[]) => {
+    for (const old of attachmentsRef.current) {
+      revokeObjectPreviewUrl(old.previewUrl);
+    }
+    removedServerIdsRef.current = [];
+    setAttachments(items);
   };
+
+  const defaultCaptionError = validateAttachmentCaption(defaults.caption);
+  const itemCaptionErrors = new Map<
+    string,
+    ReturnType<typeof validateAttachmentCaption>
+  >();
+  for (const item of attachments) {
+    const err = validateAttachmentCaption(
+      effectiveAttachmentCaption(item, defaults),
+    );
+    if (err) {
+      itemCaptionErrors.set(item.id, err);
+    }
+  }
+  const hasCaptionErrors =
+    Boolean(defaultCaptionError) || itemCaptionErrors.size > 0;
 
   return {
     fileInputRef,
     cameraInputRef,
-    imageData,
-    _originalFilename,
-    setOriginalFilename,
-    fileSize,
-    setFileSize,
-    hasServerFile,
-    setHasServerFile,
-    defaultAttachmentKind,
-    updateDefaultAttachmentKind,
-    defaultAttachmentCaption,
-    updateDefaultAttachmentCaption,
-    primaryAttachmentKind,
-    setPrimaryAttachmentKind,
-    primaryAttachmentCaption,
-    setPrimaryAttachmentCaption,
-    extraAttachments,
-    setExtraAttachments,
-    file,
-    setFile,
-    pickedFileRef,
-    pendingFileRef,
-    pendingRemoveFileRef,
+    attachments,
+    attachmentsRef,
+    defaults,
+    updateDefaultKind,
+    updateDefaultCaption,
+    setAttachmentKindOverride,
+    setAttachmentCaptionOverride,
+    resetAttachmentOverrides,
+    updateAttachmentStatus,
+    setAttachmentServerId,
+    setAttachmentPreviewUrl,
+    hydrateFromServer,
+    removedServerIdsRef,
+    processingCount,
     isDragging,
     setIsDragging,
     showFullPreview,
     setShowFullPreview,
-    previewDialogUrl,
+    previewAttachment,
+    previewAttachmentId,
     openPreview,
     errorMessage,
+    defaultCaptionError,
+    itemCaptionErrors,
+    hasCaptionErrors,
     handleFileProcess,
     handleFilesProcess,
     handleDrop,
-    removeImage,
-    removePrimaryOrPromote,
-    removeExtraAttachment,
+    removeAttachment,
+    resolveKind: (item: WizardAttachment) =>
+      effectiveAttachmentKind(item, defaults),
+    resolveCaption: (item: WizardAttachment) =>
+      effectiveAttachmentCaption(item, defaults),
   };
 }
 

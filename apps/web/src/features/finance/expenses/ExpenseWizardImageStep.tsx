@@ -1,4 +1,4 @@
-import { Field, Input } from "@manovaspace/ui";
+import { Button, Field, Input } from "@manovaspace/ui";
 import { FilePickerTrigger, PickerTrigger } from "@manovaspace/ui/experimental";
 import { useState } from "react";
 import { useDialog } from "../../../components/Dialog";
@@ -9,30 +9,30 @@ import {
   MAX_ENTRY_ATTACHMENTS,
 } from "../../../lib/entry-rules";
 import { useI18n } from "../../../lib/i18n";
+import { opsApi } from "../../../shared/api";
+import {
+  type AttachmentKind,
+  attachmentKindLabelKey,
+  type WizardAttachment,
+} from "../model/expense-attachments";
 import {
   AttachmentKindSheet,
   ExpenseWizardAttachmentCard,
-  type UnifiedAttachmentItem,
 } from "./ExpenseWizardAttachmentCard";
 import type { ExpenseWizardReceipt } from "./use-expense-wizard-receipt";
 
 type KindPickerTarget =
   | { target: "default" }
-  | { target: "primary" }
-  | { target: "extra"; id: string }
+  | { target: "item"; id: string }
   | null;
 
-/** Step 1 of the wizard: defaults, unified photo-first attachment cards, and mobile-clean upload. */
+/** Step 1 of the wizard: defaults, unified photo-first/PDF attachment cards, and mobile-clean upload. */
 export function ExpenseWizardImageStep({
-  hasImage,
-  previewUrl,
-  fileSize,
+  draftId,
   vis,
   receipt,
 }: {
-  hasImage: boolean;
-  previewUrl: string;
-  fileSize: number;
+  draftId: string | null;
   vis: ReturnType<typeof entryFieldVisibility>;
   receipt: ExpenseWizardReceipt;
 }) {
@@ -40,100 +40,115 @@ export function ExpenseWizardImageStep({
   const dialog = useDialog();
   const [kindPickerTarget, setKindPickerTarget] =
     useState<KindPickerTarget>(null);
+  const [defaultsOpen, setDefaultsOpen] = useState(true);
 
   const {
-    _originalFilename,
+    attachments,
+    defaults,
+    updateDefaultKind,
+    updateDefaultCaption,
+    setAttachmentKindOverride,
+    setAttachmentCaptionOverride,
+    resetAttachmentOverrides,
+    processingCount,
     errorMessage,
+    defaultCaptionError,
+    itemCaptionErrors,
     openPreview,
     handleFileProcess,
     handleFilesProcess,
     isDragging,
     setIsDragging,
     handleDrop,
-    removePrimaryOrPromote,
-    removeExtraAttachment,
-    defaultAttachmentKind,
-    updateDefaultAttachmentKind,
-    defaultAttachmentCaption,
-    updateDefaultAttachmentCaption,
-    primaryAttachmentKind,
-    setPrimaryAttachmentKind,
-    primaryAttachmentCaption,
-    setPrimaryAttachmentCaption,
-    extraAttachments,
-    setExtraAttachments,
+    removeAttachment,
+    resolveKind,
+    resolveCaption,
   } = receipt;
 
-  const attachments: UnifiedAttachmentItem[] = [];
-  if (hasImage) {
-    attachments.push({
-      key: "primary",
-      isPrimary: true,
-      name: _originalFilename || t("expenseImage"),
-      size: fileSize,
-      kind: primaryAttachmentKind,
-      caption: primaryAttachmentCaption,
-      previewUrl,
-    });
-  }
-  for (const extra of extraAttachments) {
-    attachments.push({
-      key: extra.id,
-      isPrimary: false,
-      id: extra.id,
-      name: extra.file.name,
-      size: extra.file.size,
-      kind: extra.kind,
-      caption: extra.caption,
-      previewUrl: extra.previewUrl ?? "",
-    });
-  }
-
-  const activeKind: "receipt" | "other" =
+  const activeKind: AttachmentKind =
     kindPickerTarget?.target === "default"
-      ? defaultAttachmentKind
-      : kindPickerTarget?.target === "primary"
-        ? primaryAttachmentKind
-        : kindPickerTarget?.target === "extra"
-          ? (extraAttachments.find((it) => it.id === kindPickerTarget.id)
-              ?.kind ?? defaultAttachmentKind)
-          : defaultAttachmentKind;
+      ? defaults.kind
+      : kindPickerTarget?.target === "item"
+        ? (() => {
+            const target = attachments.find(
+              (item) => item.id === kindPickerTarget.id,
+            );
+            return target ? resolveKind(target) : defaults.kind;
+          })()
+        : defaults.kind;
 
-  function applyKindSelection(next: "receipt" | "other") {
+  function applyKindSelection(next: AttachmentKind) {
     if (!kindPickerTarget) return;
     if (kindPickerTarget.target === "default") {
-      updateDefaultAttachmentKind(next);
-    } else if (kindPickerTarget.target === "primary") {
-      setPrimaryAttachmentKind(next);
+      updateDefaultKind(next);
     } else {
-      const targetId = kindPickerTarget.id;
-      setExtraAttachments((prev) =>
-        prev.map((it) => (it.id === targetId ? { ...it, kind: next } : it)),
-      );
+      setAttachmentKindOverride(kindPickerTarget.id, next);
     }
     setKindPickerTarget(null);
   }
 
-  async function confirmRemove(item: UnifiedAttachmentItem) {
+  async function confirmRemove(item: WizardAttachment) {
     const accepted = await dialog.confirm({
       title: t("attachmentDeleteTitle"),
-      body: t("attachmentDeleteBody"),
+      body: item.name
+        ? t("attachmentDeleteNamedBody").replace("{name}", item.name)
+        : t("attachmentDeleteBody"),
       confirmLabel: t("delete"),
       tone: "danger",
     });
     if (!accepted) return;
-    if (item.isPrimary) {
-      removePrimaryOrPromote();
-    } else if (item.id) {
-      removeExtraAttachment(item.id);
+    removeAttachment(item.id);
+  }
+
+  async function openDocument(item: WizardAttachment) {
+    if (typeof window === "undefined") return;
+    let url = item.previewUrl;
+    let shouldRevoke = false;
+    if (!url && item.file && typeof URL.createObjectURL === "function") {
+      url = URL.createObjectURL(item.file);
+      shouldRevoke = true;
+    } else if (!url && item.serverId && draftId) {
+      try {
+        const blob =
+          item.serverId === "__legacy__"
+            ? await opsApi.downloadExpenseDraftFile(draftId)
+            : await opsApi.downloadExpenseDraftAttachmentFile(
+                draftId,
+                item.serverId,
+              );
+        if (typeof URL.createObjectURL === "function") {
+          url = URL.createObjectURL(blob);
+          shouldRevoke = true;
+        }
+      } catch {
+        return;
+      }
+    }
+    if (!url) return;
+    window.open(url, "_blank", "noopener,noreferrer");
+    if (shouldRevoke) {
+      setTimeout(() => URL.revokeObjectURL(url), 60_000);
     }
   }
+
+  const isRequired = vis.attachment === "required";
+  const subtitle =
+    attachments.length > 0
+      ? undefined
+      : isRequired
+        ? t("attachmentRequiredHint")
+        : t("expensePhotoOptional");
+
+  const capacityText = t("attachmentCapacityBadge")
+    .replace("{n}", localizeDigits(String(attachments.length)))
+    .replace("{max}", localizeDigits(String(MAX_ENTRY_ATTACHMENTS)));
 
   const uploadButtons = (addMore: boolean) => (
     <div className="flex flex-wrap items-center justify-center gap-2.5">
       <FilePickerTrigger
         accept="image/jpeg,image/png"
         capture="environment"
+        disabled={processingCount > 0}
         icon={<Icon name="camera" className="size-3.5" />}
         label={t("cameraTake")}
         onFilesChange={(files) => {
@@ -145,6 +160,7 @@ export function ExpenseWizardImageStep({
       <FilePickerTrigger
         accept="image/jpeg,image/png,application/pdf"
         multiple
+        disabled={processingCount > 0}
         icon={<Icon name="plus" className="size-3.5" />}
         label={addMore ? t("addAttachment") : t("uploadFile")}
         onFilesChange={(files) => {
@@ -157,10 +173,7 @@ export function ExpenseWizardImageStep({
   );
 
   return (
-    <StepSection
-      title={t("attachmentsTitle")}
-      subtitle={attachments.length > 0 ? undefined : t("expensePhotoOptional")}
-    >
+    <StepSection title={t("attachmentsTitle")} subtitle={subtitle}>
       {errorMessage && (
         <div className="p-3 mb-4 rounded-xl bg-destructive/10 border border-destructive/20 text-destructive text-xs font-medium flex items-center gap-2">
           <Icon name="warning" />
@@ -168,76 +181,97 @@ export function ExpenseWizardImageStep({
         </div>
       )}
 
+      {processingCount > 0 && (
+        <div className="p-3 mb-4 rounded-xl bg-muted border border-border text-xs text-muted-foreground flex items-center gap-2">
+          <Icon name="history" className="size-3.5 animate-spin" />
+          <span>{t("attachmentProcessing")}</span>
+        </div>
+      )}
+
       {vis.attachment !== "hidden" && (
         <div className="mb-4 rounded-2xl border border-border bg-muted/20 p-3.5 space-y-3">
-          <div className="space-y-0.5">
-            <p className="m-0 text-xs font-semibold text-foreground">
-              {t("attachmentDefaultsTitle")}
-            </p>
-            <p className="m-0 text-xs text-muted-foreground">
-              {t("attachmentDefaultsHint")}
-            </p>
-          </div>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <Field
-              label={t("attachmentKindLabel")}
-              htmlFor="attachment-default-kind"
+          <div className="flex items-start justify-between gap-2">
+            <div className="space-y-0.5 min-w-0">
+              <p className="m-0 text-xs font-semibold text-foreground">
+                {t("attachmentDefaultsTitle")}
+              </p>
+              <p className="m-0 text-xs text-muted-foreground">
+                {defaultsOpen
+                  ? t("attachmentDefaultsHint")
+                  : `${t(attachmentKindLabelKey(defaults.kind))}${defaults.caption.trim() ? ` · ${defaults.caption.trim()}` : ""}`}
+              </p>
+            </div>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => setDefaultsOpen((prev) => !prev)}
+              aria-expanded={defaultsOpen}
+              className="shrink-0"
             >
-              <PickerTrigger
-                id="attachment-default-kind"
-                size="touch"
-                label={
-                  defaultAttachmentKind === "receipt"
-                    ? t("attachmentKindReceipt")
-                    : t("attachmentKindOther")
+              <Icon
+                name="chevron"
+                className={
+                  defaultsOpen
+                    ? "size-3.5 -rotate-90 transition-transform"
+                    : "size-3.5 rotate-90 transition-transform"
                 }
-                placeholder={t("attachmentKindLabel")}
-                changeLabel={t("change")}
-                onClick={() => setKindPickerTarget({ target: "default" })}
               />
-            </Field>
-            <Field
-              label={t("attachmentCaptionLabel")}
-              htmlFor="attachment-default-caption"
-            >
-              <Input
-                id="attachment-default-caption"
-                size="touch"
-                value={defaultAttachmentCaption}
-                onChange={(e) => updateDefaultAttachmentCaption(e.target.value)}
-                placeholder={t("attachmentCaptionPlaceholder")}
-              />
-            </Field>
+            </Button>
           </div>
+
+          {defaultsOpen && (
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <Field
+                label={t("attachmentKindLabel")}
+                htmlFor="attachment-default-kind"
+              >
+                <PickerTrigger
+                  id="attachment-default-kind"
+                  size="touch"
+                  label={t(attachmentKindLabelKey(defaults.kind))}
+                  placeholder={t("attachmentKindLabel")}
+                  changeLabel={t("change")}
+                  onClick={() => setKindPickerTarget({ target: "default" })}
+                />
+              </Field>
+              <Field
+                label={t("attachmentCaptionLabel")}
+                htmlFor="attachment-default-caption"
+                error={defaultCaptionError ? t(defaultCaptionError) : undefined}
+              >
+                <Input
+                  id="attachment-default-caption"
+                  size="touch"
+                  value={defaults.caption}
+                  onChange={(e) => updateDefaultCaption(e.target.value)}
+                  placeholder={t("attachmentCaptionPlaceholder")}
+                />
+              </Field>
+            </div>
+          )}
         </div>
       )}
 
       {attachments.length > 0 && (
         <div className="space-y-3 mb-4">
-          {attachments.map((item) => (
+          {attachments.map((item, idx) => (
             <ExpenseWizardAttachmentCard
-              key={item.key}
+              key={item.id}
               item={item}
+              index={idx}
+              resolvedKind={resolveKind(item)}
+              resolvedCaption={resolveCaption(item)}
+              captionError={itemCaptionErrors.get(item.id)}
               onPreview={openPreview}
+              onOpenDocument={(doc) => void openDocument(doc)}
               onOpenKindPicker={() =>
-                setKindPickerTarget(
-                  item.isPrimary
-                    ? { target: "primary" }
-                    : { target: "extra", id: item.id ?? "" },
-                )
+                setKindPickerTarget({ target: "item", id: item.id })
               }
-              onChangeCaption={(nextCaption) => {
-                if (item.isPrimary) {
-                  setPrimaryAttachmentCaption(nextCaption);
-                } else if (item.id) {
-                  const targetId = item.id;
-                  setExtraAttachments((prev) =>
-                    prev.map((it) =>
-                      it.id === targetId ? { ...it, caption: nextCaption } : it,
-                    ),
-                  );
-                }
-              }}
+              onChangeCaption={(nextCaption) =>
+                setAttachmentCaptionOverride(item.id, nextCaption)
+              }
+              onResetDefaults={() => resetAttachmentOverrides(item.id)}
               onRequestRemove={() => void confirmRemove(item)}
             />
           ))}
@@ -289,17 +323,14 @@ export function ExpenseWizardImageStep({
             {uploadButtons(false)}
           </div>
         </>
-      ) : attachments.length < MAX_ENTRY_ATTACHMENTS ? (
+      ) : (
         <div className="rounded-2xl border border-dashed border-border p-3.5 flex flex-col sm:flex-row items-center justify-between gap-3">
           <span className="text-xs text-muted-foreground tabular-nums">
-            {t("attachmentCountBadge").replace(
-              "{n}",
-              localizeDigits(String(attachments.length)),
-            )}
+            {capacityText}
           </span>
-          {uploadButtons(true)}
+          {attachments.length < MAX_ENTRY_ATTACHMENTS && uploadButtons(true)}
         </div>
-      ) : null}
+      )}
 
       <AttachmentKindSheet
         open={kindPickerTarget !== null}

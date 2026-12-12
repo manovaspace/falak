@@ -114,14 +114,25 @@ describe("ExpenseWizard behaviour and composition", () => {
     permissions = ["finance.entries.read", "finance.entries.write"],
     categories = [SAMPLE_CATEGORY],
     sites = [{ id: "s1", name: "Main", active: true }],
+    latestDraft = null,
   }: {
     orgId?: string | null;
     permissions?: string[];
     categories?: ExpenseCategory[];
     sites?: Array<{ id: string; name: string; active: boolean }>;
+    latestDraft?: unknown;
   } = {}) {
     seedTestSession(permissions);
     const queryClient = setupClient(categories);
+    if (latestDraft) {
+      queryClient.setQueryData(expenseKeys.latestDraft, latestDraft);
+      opsApi.listExpenseDrafts = async () => ({
+        items: [latestDraft as never],
+        page: 1,
+        page_size: 20,
+        total: 1,
+      });
+    }
     const siteRows = sites.map((s) => ({
       id: s.id,
       name: s.name,
@@ -250,6 +261,7 @@ describe("ExpenseWizard behaviour and composition", () => {
 
   it("blocks submit when category requires an attachment and none is attached", () => {
     renderWizard({ categories: [REQUIRED_ATTACHMENT_CATEGORY] });
+    assert.ok(screen.getByText(messages.fa.attachmentRequiredHint));
 
     fireEvent.click(
       screen.getByRole("button", { name: messages.fa.continueWithoutImage }),
@@ -258,6 +270,10 @@ describe("ExpenseWizard behaviour and composition", () => {
     const amountInput = screen.getByLabelText(new RegExp(messages.fa.amount));
     fireEvent.change(amountInput, { target: { value: "50000" } });
 
+    assert.ok(screen.getByText(messages.fa.attachmentRequiredHint));
+    assert.ok(
+      screen.getByRole("button", { name: messages.fa.attachmentBackToStep }),
+    );
     const submitBtn = screen.getByRole("button", {
       name: messages.fa.submit,
     }) as HTMLButtonElement;
@@ -636,5 +652,214 @@ describe("ExpenseWizard behaviour and composition", () => {
     fireEvent.click(screen.getByRole("button", { name: messages.fa.delete }));
     await new Promise((resolve) => setTimeout(resolve, 10));
     assert.equal(screen.queryByText("doc.png"), null);
+  });
+
+  it("renders PDF as first attachment with PDF badge and continue button", async () => {
+    renderWizard();
+    const fileInputs = document.querySelectorAll('input[type="file"]');
+    const pdf = new File(["%PDF-1.4"], "invoice.pdf", {
+      type: "application/pdf",
+    });
+    fireEvent.change(fileInputs[fileInputs.length - 1]!, {
+      target: { files: [pdf] },
+    });
+    await new Promise((resolve) => setTimeout(resolve, 10));
+
+    assert.ok(screen.getByText(messages.fa.attachmentPdfBadge));
+    assert.ok(screen.getAllByText("invoice.pdf").length >= 1);
+    assert.ok(screen.getByRole("button", { name: messages.fa.continue }));
+    assert.equal(
+      screen.queryByRole("button", { name: messages.fa.continueWithoutImage }),
+      null,
+    );
+  });
+
+  it("preserves explicit attachment kind override across repeated default changes", async () => {
+    renderWizard();
+    const fileInputs = document.querySelectorAll('input[type="file"]');
+    const file = new File(["%PDF-1.4"], "contract.pdf", {
+      type: "application/pdf",
+    });
+    fireEvent.change(fileInputs[fileInputs.length - 1]!, {
+      target: { files: [file] },
+    });
+    await new Promise((resolve) => setTimeout(resolve, 10));
+
+    // Explicitly override card kind to "other"
+    const cardKindTrigger = document.getElementById("att-kind-primary");
+    assert.ok(cardKindTrigger);
+    fireEvent.click(cardKindTrigger);
+    const otherCardRadio = await screen.findByRole("radio", {
+      name: new RegExp(messages.fa.attachmentKindOther),
+    });
+    fireEvent.click(otherCardRadio);
+
+    // Toggle default kind to "other" then back to "receipt"
+    const defaultKindTrigger = document.getElementById(
+      "attachment-default-kind",
+    );
+    assert.ok(defaultKindTrigger);
+    fireEvent.click(defaultKindTrigger);
+    const otherDefaultRadio = await screen.findByRole("radio", {
+      name: new RegExp(messages.fa.attachmentKindOther),
+    });
+    fireEvent.click(otherDefaultRadio);
+
+    fireEvent.click(defaultKindTrigger);
+    const receiptDefaultRadio = await screen.findByRole("radio", {
+      name: new RegExp(messages.fa.attachmentKindReceipt),
+    });
+    fireEvent.click(receiptDefaultRadio);
+
+    assert.ok(
+      document
+        .getElementById("att-kind-primary")
+        ?.textContent?.includes(messages.fa.attachmentKindOther),
+    );
+    assert.ok(screen.getByText(messages.fa.attachmentOverrideBadge));
+  });
+
+  it("retries failed extra attachment upload without duplicating createEntry", async () => {
+    let createCalls = 0;
+    let extraCalls = 0;
+    opsApi.createEntry = async () => {
+      createCalls += 1;
+      return {
+        id: "ent-retry-1",
+        type: "out",
+        amount_minor_units: "10000",
+        occurred_at: "2026-04-08T12:00:00Z",
+        record_status: "posted",
+      } as never;
+    };
+    opsApi.addEntryAttachment = async () => {
+      extraCalls += 1;
+      if (extraCalls === 1) {
+        throw new Error("upload failed");
+      }
+      return { id: "att-2" } as never;
+    };
+
+    renderWizard();
+    const fileInputs = document.querySelectorAll('input[type="file"]');
+    const f1 = new File(["%PDF-1.4"], "a.pdf", { type: "application/pdf" });
+    const f2 = new File(["%PDF-1.4"], "b.pdf", { type: "application/pdf" });
+    fireEvent.change(fileInputs[fileInputs.length - 1]!, {
+      target: { files: [f1, f2] },
+    });
+    await new Promise((resolve) => setTimeout(resolve, 10));
+
+    fireEvent.click(screen.getByRole("button", { name: messages.fa.continue }));
+    fireEvent.click(screen.getByRole("button", { name: messages.fa.continue }));
+    fireEvent.change(screen.getByLabelText(new RegExp(messages.fa.amount)), {
+      target: { value: "10000" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: messages.fa.submit }));
+
+    const retryBtn = await screen.findByRole("button", {
+      name: messages.fa.retry,
+    });
+    assert.equal(createCalls, 1);
+    assert.equal(extraCalls, 1);
+
+    fireEvent.click(retryBtn);
+    await screen.findByText(messages.fa.saveSuccess);
+    assert.equal(createCalls, 1);
+    assert.equal(extraCalls, 2);
+  });
+
+  it("restores multiple attachments and metadata from server draft", async () => {
+    renderWizard({
+      latestDraft: {
+        id: "draft-multi-1",
+        type: "out",
+        record_status: "draft",
+        step: 0,
+        paid_all: false,
+        purchase_at: null,
+        entered_amount: null,
+        amount_minor_units: null,
+        category_id: null,
+        category_name_fa: null,
+        category_name_en: null,
+        currency_code: "IRR",
+        currency_label: "ریال",
+        denomination: "toman",
+        due_on: null,
+        account_id: null,
+        account_name: null,
+        provider_id: null,
+        provider_name: null,
+        uploader_subject: "u1",
+        uploader_name: "User",
+        original_filename: null,
+        media_type: null,
+        file_size: null,
+        attachment_count: 2,
+        has_receipt: true,
+        stale: false,
+        is_older_than_30_days: false,
+        created_at: "2026-04-08T12:00:00Z",
+        updated_at: "2026-04-08T12:00:00Z",
+        attachments: [
+          {
+            id: "att-d1",
+            owner_type: "entry",
+            owner_id: "draft-multi-1",
+            kind: "receipt",
+            caption: "Main receipt",
+            original_filename: "receipt.pdf",
+            media_type: "application/pdf",
+            size_bytes: 2048,
+            sha256: null,
+            position: 0,
+            created_at: "2026-04-08T12:00:00Z",
+            created_by_subject: "u1",
+          },
+          {
+            id: "att-d2",
+            owner_type: "entry",
+            owner_id: "draft-multi-1",
+            kind: "other",
+            caption: "Signed waybill",
+            original_filename: "waybill.pdf",
+            media_type: "application/pdf",
+            size_bytes: 4096,
+            sha256: null,
+            position: 1,
+            created_at: "2026-04-08T12:00:00Z",
+            created_by_subject: "u1",
+          },
+        ],
+      },
+    });
+    assert.ok((await screen.findAllByText("receipt.pdf")).length >= 1);
+    assert.ok(screen.getAllByText("waybill.pdf").length >= 1);
+    assert.ok(screen.getByDisplayValue("Main receipt"));
+    assert.ok(screen.getByDisplayValue("Signed waybill"));
+  });
+
+  it("allows transfer-only users to attach files and validates 500-char caption limit", async () => {
+    renderWizard({
+      permissions: ["finance.transfers.record"],
+    });
+
+    assert.equal(screen.queryByText(messages.fa.attachmentsHiddenHint), null);
+    assert.ok(
+      screen.getAllByRole("button", { name: messages.fa.uploadFile }).length >=
+        1,
+    );
+
+    const captionInput = document.getElementById(
+      "attachment-default-caption",
+    ) as HTMLInputElement;
+    assert.ok(captionInput);
+    fireEvent.change(captionInput, { target: { value: "a".repeat(501) } });
+
+    assert.ok(screen.getByText(messages.fa.attachmentCaptionTooLong));
+    const continueBtn = screen.getByRole("button", {
+      name: messages.fa.continueWithoutImage,
+    }) as HTMLButtonElement;
+    assert.equal(continueBtn.disabled, true);
   });
 });

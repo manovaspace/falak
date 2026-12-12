@@ -511,6 +511,12 @@ Agents add an entry the same day the owner decides something; the open questions
 - **Where applied:** `apps/web/src/features/finance/expenses/ExpenseWizard.tsx`, `ExpenseWizardImageStep.tsx`, `ExpenseWizardTypeStep.tsx`, `EntryExtraAttachmentsPanel.tsx`, `use-expense-wizard-receipt.ts`, `use-expense-wizard-submit.ts`, `apps/web/src/features/finance/model/image-compression.ts`, `docs/ui/rules.md`, `docs/flows/finance/expense-create.md` (manovaspace/falak#1312).
 - **Source:** owner, 2026-12-12 (manovaspace/falak#1312).
 
+### 2026-12-12 · Unified attachment state, multi-file draft sync, and retry-safe submission
+- **Decision:** Replace split primary/extra attachment state in `ExpenseWizard` with a single `WizardAttachment[]` model (`kindOverride`/`captionOverride` inheritance, `URL.createObjectURL` previews, PDF badge/open-document card, 500-char caption validation, required-attachment Step 1/Step 3 warning, transfer attachment visibility, multi-file server draft sync via `useDraftAttachmentActions`, and entry-ID tracking across upload retries), and remove the dead `EntryExtraAttachmentsPanel.tsx`.
+- **Why:** Prevents PDFs from disappearing, preserves attachment kinds/captions across autosave and reload, avoids duplicate financial entries when retrying failed attachment uploads, and keeps defaults/overrides predictable.
+- **Where applied:** `apps/web/src/features/finance/model/expense-attachments.ts`, `apps/web/src/features/finance/expenses/use-expense-wizard-receipt.ts`, `use-expense-wizard-draft.ts`, `use-expense-wizard-submit.ts`, `ExpenseWizardAttachmentCard.tsx`, `ExpenseWizardImageStep.tsx`, `ExpenseWizardFieldsStep.tsx`, `ExpenseWizard.tsx`, `apps/web/src/lib/entry-rules.ts` (manovaspace/falak#1317).
+- **Source:** owner, 2026-12-12 (manovaspace/falak#1317).
+
 ## Open questions for the owner
 
 Maintained, not append-only. When a question is answered, add a dated entry above and delete the question here.

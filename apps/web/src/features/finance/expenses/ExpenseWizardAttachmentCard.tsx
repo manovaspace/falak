@@ -1,98 +1,167 @@
-import { Button, Field, Input, SelectableOptionCard } from "@manovaspace/ui";
+import {
+  Badge,
+  Button,
+  Field,
+  Input,
+  SelectableOptionCard,
+} from "@manovaspace/ui";
 import { PickerTrigger, ResponsiveSheet } from "@manovaspace/ui/experimental";
 import Icon from "../../../components/Icon";
 import { formatFileSize } from "../../../lib/file-size";
-import { useI18n } from "../../../lib/i18n";
+import { type MessageKey, useI18n } from "../../../lib/i18n";
+import {
+  ATTACHMENT_KIND_REGISTRY,
+  type AttachmentKind,
+  attachmentKindLabelKey,
+  hasAttachmentOverrides,
+  isPdfAttachment,
+  type WizardAttachment,
+} from "../model/expense-attachments";
 
-export type UnifiedAttachmentItem = {
-  key: string;
-  isPrimary: boolean;
-  id?: string;
-  name: string;
-  size: number;
-  kind: "receipt" | "other";
-  caption: string;
-  previewUrl: string;
-};
-
-/** Full-width photo-first attachment card with type picker, description, and bin delete. */
+/** Full-width photo-first or PDF attachment card with type picker, description, status, and bin delete. */
 export function ExpenseWizardAttachmentCard({
   item,
+  index,
+  resolvedKind,
+  resolvedCaption,
+  captionError,
   onPreview,
+  onOpenDocument,
   onOpenKindPicker,
   onChangeCaption,
+  onResetDefaults,
   onRequestRemove,
 }: {
-  item: UnifiedAttachmentItem;
-  onPreview: (url: string) => void;
+  item: WizardAttachment;
+  index: number;
+  resolvedKind: AttachmentKind;
+  resolvedCaption: string;
+  captionError?: MessageKey;
+  onPreview: (id: string) => void;
+  onOpenDocument?: (item: WizardAttachment) => void;
   onOpenKindPicker: () => void;
   onChangeCaption: (caption: string) => void;
+  onResetDefaults: () => void;
   onRequestRemove: () => void;
 }) {
   const { t, locale, localizeDigits } = useI18n();
+  const isPdf = isPdfAttachment(item);
+  const isCustom = hasAttachmentOverrides(item);
+  const domKey = index === 0 ? "primary" : item.id;
 
   return (
     <div className="rounded-2xl border border-border bg-card overflow-hidden shadow-xs">
       {item.previewUrl ? (
-        <div className="relative w-full h-44 bg-muted/30 overflow-hidden">
-          <img
-            src={item.previewUrl}
-            alt={item.name}
-            className="size-full object-contain"
-          />
+        <div className="relative w-full bg-muted/30 overflow-hidden">
           <Button
             type="button"
-            variant="secondary"
-            size="sm"
-            onClick={() => onPreview(item.previewUrl)}
+            variant="ghost"
+            onClick={() => onPreview(item.id)}
             aria-label={t("viewFullImage")}
-            className="absolute bottom-2 end-2"
+            className="block w-full overflow-hidden"
           >
+            <img
+              src={item.previewUrl}
+              alt={item.name}
+              loading="lazy"
+              className="w-full h-44 object-contain transition-opacity duration-150 hover:opacity-95"
+            />
+          </Button>
+          <span className="pointer-events-none absolute bottom-2 end-2 inline-flex items-center gap-1.5 rounded-lg bg-background/90 border border-border px-2.5 py-1 text-xs font-medium text-foreground shadow-xs">
             <Icon name="search" className="size-3.5" />
             <span>{t("viewFullImage")}</span>
-          </Button>
+          </span>
         </div>
       ) : (
-        <div className="w-full h-24 bg-muted/30 flex flex-col items-center justify-center gap-1 text-muted-foreground px-4">
-          <Icon name="receipt" className="size-7" />
-          <span className="text-xs truncate max-w-full">{item.name}</span>
+        <div className="w-full py-4 px-4 bg-muted/30 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="size-11 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
+              <Icon name="receipt" className="size-5" />
+            </div>
+            <div className="min-w-0 text-start">
+              <div className="flex items-center gap-1.5">
+                {isPdf && (
+                  <Badge variant="secondary">{t("attachmentPdfBadge")}</Badge>
+                )}
+                <span className="text-xs font-medium text-foreground truncate">
+                  {item.name}
+                </span>
+              </div>
+              <span className="text-xs text-muted-foreground tabular-nums">
+                {formatFileSize(item.size, locale, localizeDigits, t)}
+              </span>
+            </div>
+          </div>
+          {isPdf && onOpenDocument && (
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={() => onOpenDocument(item)}
+              className="shrink-0"
+            >
+              <Icon name="search" className="size-3.5" />
+              <span>{t("attachmentOpenDocument")}</span>
+            </Button>
+          )}
         </div>
       )}
 
       <div className="p-3.5 space-y-3 border-t border-border">
         <div className="flex items-center justify-between gap-2">
-          <div className="min-w-0 flex items-center gap-2">
+          <div className="min-w-0 flex items-center gap-2 flex-wrap">
             <span className="text-xs font-medium text-foreground truncate">
               {item.name}
             </span>
             <span className="text-xs text-muted-foreground tabular-nums shrink-0">
               {formatFileSize(item.size, locale, localizeDigits, t)}
             </span>
+            {isCustom && (
+              <Badge variant="outline">{t("attachmentOverrideBadge")}</Badge>
+            )}
+            {item.status === "uploading" && (
+              <span className="text-xs text-muted-foreground">
+                {t("attachmentUploading")}
+              </span>
+            )}
+            {item.status === "error" && (
+              <span className="text-xs text-destructive font-medium">
+                {item.error || t("attachmentUploadFailed")}
+              </span>
+            )}
           </div>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-touch"
-            aria-label={t("removeImage")}
-            onClick={onRequestRemove}
-          >
-            <Icon name="waste" className="size-4 text-destructive" />
-          </Button>
+          <div className="flex items-center gap-1 shrink-0">
+            {isCustom && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={onResetDefaults}
+              >
+                {t("attachmentResetDefault")}
+              </Button>
+            )}
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-touch"
+              aria-label={t("removeImage")}
+              onClick={onRequestRemove}
+            >
+              <Icon name="waste" className="size-4 text-destructive" />
+            </Button>
+          </div>
         </div>
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <Field
             label={t("attachmentKindLabel")}
-            htmlFor={`att-kind-${item.key}`}
+            htmlFor={`att-kind-${domKey}`}
           >
             <PickerTrigger
-              id={`att-kind-${item.key}`}
+              id={`att-kind-${domKey}`}
               size="touch"
-              label={
-                item.kind === "receipt"
-                  ? t("attachmentKindReceipt")
-                  : t("attachmentKindOther")
-              }
+              label={t(attachmentKindLabelKey(resolvedKind))}
               placeholder={t("attachmentKindLabel")}
               changeLabel={t("change")}
               onClick={onOpenKindPicker}
@@ -100,12 +169,13 @@ export function ExpenseWizardAttachmentCard({
           </Field>
           <Field
             label={t("attachmentCaptionLabel")}
-            htmlFor={`att-caption-${item.key}`}
+            htmlFor={`att-caption-${domKey}`}
+            error={captionError ? t(captionError) : undefined}
           >
             <Input
-              id={`att-caption-${item.key}`}
+              id={`att-caption-${domKey}`}
               size="touch"
-              value={item.caption}
+              value={resolvedCaption}
               onChange={(e) => onChangeCaption(e.target.value)}
               placeholder={t("attachmentCaptionPlaceholder")}
             />
@@ -116,7 +186,7 @@ export function ExpenseWizardAttachmentCard({
   );
 }
 
-/** Bottom sheet for picking an attachment type (`receipt` | `other`, extensible). */
+/** Bottom sheet for picking an attachment type from the shared registry. */
 export function AttachmentKindSheet({
   open,
   value,
@@ -124,9 +194,9 @@ export function AttachmentKindSheet({
   onSelect,
 }: {
   open: boolean;
-  value: "receipt" | "other";
+  value: AttachmentKind;
   onClose: () => void;
-  onSelect: (next: "receipt" | "other") => void;
+  onSelect: (next: AttachmentKind) => void;
 }) {
   const { t } = useI18n();
   return (
@@ -139,22 +209,17 @@ export function AttachmentKindSheet({
       closeLabel={t("close")}
     >
       <div className="space-y-2.5">
-        <SelectableOptionCard
-          name="attachment-kind-sheet"
-          value="receipt"
-          selected={value === "receipt"}
-          onSelect={() => onSelect("receipt")}
-          label={t("attachmentKindReceipt")}
-          description={t("attachmentKindReceiptDesc")}
-        />
-        <SelectableOptionCard
-          name="attachment-kind-sheet"
-          value="other"
-          selected={value === "other"}
-          onSelect={() => onSelect("other")}
-          label={t("attachmentKindOther")}
-          description={t("attachmentKindOtherDesc")}
-        />
+        {ATTACHMENT_KIND_REGISTRY.map((entry) => (
+          <SelectableOptionCard
+            key={entry.kind}
+            name="attachment-kind-sheet"
+            value={entry.kind}
+            selected={value === entry.kind}
+            onSelect={() => onSelect(entry.kind)}
+            label={t(entry.labelKey)}
+            description={t(entry.descriptionKey)}
+          />
+        ))}
       </div>
     </ResponsiveSheet>
   );

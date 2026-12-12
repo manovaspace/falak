@@ -223,7 +223,7 @@ describe("entry category field toggle and type rules", () => {
       counterparty: "hidden",
       person: "hidden",
       site: "hidden",
-      attachment: "hidden",
+      attachment: "optional",
       period: "hidden",
     });
     assert.deepEqual(entryFieldVisibility(cat, "out"), {
