@@ -80,6 +80,7 @@ export type FalakMockOptions = {
   brand?: BrandPreset;
   signedOut?: boolean;
   mode?: MockMode;
+  modules?: (typeof ALL_MODULES)[number][];
   permissions?: string[];
   roles?: string[];
   brandingOverride?: Partial<Branding>;
@@ -327,7 +328,7 @@ async function handleApiRequest(
       display_name: "علیرضای جعفرتاش",
       roles: activeConfig.roles ?? ["owner"],
       permissions: activeConfig.permissions ?? ALL_PERMISSIONS,
-      modules: ALL_MODULES,
+      modules: activeConfig.modules ?? ALL_MODULES,
       plan: MOCK_PLAN_STATUS.plan,
       org: MOCK_ORG_FRYTO,
       branding: brandingDb,
@@ -338,10 +339,11 @@ async function handleApiRequest(
   }
   if (path === "/api/v1/me/capabilities") {
     const permissions = activeConfig.permissions ?? ALL_PERMISSIONS;
+    const modules = activeConfig.modules ?? ALL_MODULES;
     const manifest = {
       org_id: MOCK_ORG_FRYTO.id,
       version: "sb-capabilities",
-      modules: [...ALL_MODULES],
+      modules: [...modules],
       permissions: Object.fromEntries(
         permissions.map((permission) => [permission, { scope: "org" }]),
       ),

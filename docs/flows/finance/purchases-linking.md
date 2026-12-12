@@ -29,7 +29,8 @@ Connect purchase bills (`out` entries) with inventory receipts in both direction
 
 ### 1. Bill-first: propose receive allocations on bill creation
 1. When creating a posted `out` entry (`POST /api/v1/entries`) with line items that have `item_id`, the user may attach `receive_allocations` to any line: each allocation specifies `location_id` (UUID) and `quantity` (> 0). Server assigns `index` from array order.
-2. Before saving, the server checks `ReceivePort.ValidateReceive`:
+2. In the create-expense wizard (`ExpenseWizard`), when `inventory` is enabled and the caller holds `inventory.catalog.read`, each line shows the «کالای انبار» picker first (with «بدون کالای انبار» as an explicit non-stock choice and a subtle note that unlinked lines are not added to warehouse stock). Picking an item auto-fills «شرح قلم» when empty or still equal to the previously selected item's name, shows the item's base stock unit next to «مقدار», and offers an optional `supplier_unit` selector defaulting to the stock unit. When `inventory` is disabled or `inventory.catalog.read` is absent, lines show free-text «شرح قلم» with no stock controls or permission warning.
+3. Before saving, the server checks `ReceivePort.ValidateReceive`:
    - If the `inventory` module is not enabled for the org, returns `403` (`module_not_enabled`).
    - If inventory refuses an allocation (e.g., invalid item/location), returns `409` with the inventory refusal code.
    - Caller must hold `finance.entries.write` or `finance.entries.write.own` on **every** allocation's location `site_id`.
@@ -87,11 +88,10 @@ Connect purchase bills (`out` entries) with inventory receipts in both direction
 - Given a bill with active receipt links, when the bill is voided, then its receipt links are released and the receipts reappear in `/api/v1/unbilled-receipts`.
 
 ## Screens
-- `/finance/expenses` at 390, 768, 1440 (inferred)
+- `/finance/expenses` at 390, 768, 1440
 - `/finance/expenses/[id]` at 390, 768, 1440 (inferred)
-- Storybook: `none yet`
+- Storybook: `flows-finance-expensecreate--item-lines-with-catalog`, `flows-finance-expensecreate--item-lines-without-catalog-read`, `flows-finance-expensecreate--item-lines-inventory-disabled`
 
 ## Open questions
-- Should bill-first `receive_allocations` be presented inline per line item in the create-expense sheet or as a second step after selecting an inventory item?
 - Should receive-first linking (`unbilled-receipts` picker) live inside the expense detail sheet per line, or also have a standalone "Unbilled receipts" tab/queue under `/finance/expenses`?
 - How should `failed` receive allocations surface in the UI (e.g., inline retry/edit button on the bill line + needs-attention badge)?

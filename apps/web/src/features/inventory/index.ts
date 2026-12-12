@@ -8,7 +8,9 @@ export {
 } from "./api/inventory";
 export { inventoryKeys } from "./api/keys";
 export { useNames, useStockAlerts } from "./api/lookups";
+export { useItemUnitConversions } from "./api/unit-conversions";
 export type { AlertStatus } from "./model/alerts";
+export { units } from "./model/catalog-entry";
 export { useInventoryStore } from "./use-inventory-store";
 export { AdjustWizard } from "./wizards/AdjustWizard";
 export { MovementWizard } from "./wizards/MovementWizard";

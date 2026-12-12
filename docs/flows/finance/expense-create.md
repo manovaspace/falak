@@ -15,7 +15,7 @@ status: current
 Record a purchase with its receipt photo, its amount, and whatever I have already paid.
 
 ## Entry points
-- «ثبت خرید جدید» in the header of `/finance/expenses`, or the floating button below `lg`.
+- «ثبت تراکنش جدید» (or «ثبت خرید جدید») in the header of `/finance/expenses`, or the floating button below `lg`.
 - Both push `/finance/expenses?action=expense` (`apps/web/src/shell/OpsFrame.tsx`, `handleAction`).
 - Entry creation is gated by `canOpenEntryCreate(can)` (`canWriteEntries(can) || canRecordTransfers(can)`, `apps/web/src/lib/entry-rules.ts` and `apps/web/src/lib/operations.ts`). Inside `ExpenseWizard`, `allowedCreateEntryTypes(can)` limits the entry-type switch to `"out"` and `"in"` for `finance.entries.write` / `finance.entries.write.own`, and `"transfer"` for `finance.transfers.record`. Transfer-only callers start directly on Step 1.
 
@@ -36,7 +36,7 @@ Record a purchase with its receipt photo, its amount, and whatever I have alread
    - Credit-note / refund allocation (`expenses.credit_allocations`, D4). For `in` credit/refund entries, allows linking to open `out` bill(s) of the same counterparty.
    - «مرکز» (site). Shown only when the organization has more than one active site; defaults to «کل کسب‌وکار» (organization-wide overhead).
    - «توضیحات» (notes, D8). Optional (distinct from «اقلام فاکتور و تحویل انبار»).
-   - «اقلام فاکتور و تحویل انبار» (bill item lines & inventory receive, #1243; `ExpenseWizardItemLinesSection`). Shown for `out` entries with an active `orgId` when `selectedCategory?.field_toggles?.item_lines !== "hidden"` (optional or required per `field_toggles.item_lines`). Allows adding item lines (description/catalog item, quantity, unit price), applying the lines total to the entry amount («اعمال جمع اقلام به‌عنوان مبلغ»), and attaching bill-first `receive_allocations` (location + quantity) when the `inventory` module is enabled and an item is chosen.
+   - «اقلام فاکتور و تحویل انبار» (bill item lines & inventory receive, #1243, #1310; `ExpenseWizardItemLinesSection`). Shown for `out` entries with an active `orgId` when `selectedCategory?.field_toggles?.item_lines !== "hidden"` (optional or required per `field_toggles.item_lines`). When `inventory` is enabled and the caller holds `inventory.catalog.read`, each line shows «کالای انبار» first (with «بدون کالای انبار» as an explicit non-stock choice and a subtle note), auto-fills «شرح قلم» when empty or unchanged from the previous item, shows the item's base stock unit next to «مقدار», offers an optional `supplier_unit` selector defaulting to the stock unit, and allows attaching bill-first `receive_allocations` (location + quantity). When `inventory` is disabled or `inventory.catalog.read` is absent, lines show free-text «شرح قلم» with no stock controls or permission warning. Also allows applying the lines total to the entry amount («اعمال جمع اقلام به‌عنوان مبلغ»).
 3. Tap «ثبت» (Record). It is disabled until: amount > 0, a category is set, paid is not above amount, and an account is set when paid > 0.
 4. Success shows «خرید جا گرفت و ذخیره شد!» with «بازگشت به خانه» (Return home), which closes the wizard. The list refreshes.
 

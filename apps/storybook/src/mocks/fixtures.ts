@@ -51,6 +51,7 @@ export const ALL_PERMISSIONS: string[] = [
   "inventory.adjust",
   "inventory.balance.read",
   "inventory.movements.read",
+  "inventory.catalog.read",
   "inventory.catalog.manage",
   "finance.entries.read",
   "finance.entries.write",
