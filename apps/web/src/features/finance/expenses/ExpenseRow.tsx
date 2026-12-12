@@ -35,7 +35,8 @@ const ENTRY_TYPE_LABEL_KEYS: Record<
 
 /**
  * One entry/expense row. The whole row is the single press target.
- * Line 1: entry-type marker, title + category/route across full width.
+ * Leading slot: entry-type marker.
+ * Line 1: title + category/route across full width.
  * Line 2+: date + attachment count at start; signed total, optional remaining, optional status pill at end.
  */
 export function ExpenseRow({
@@ -134,6 +135,7 @@ export function ExpenseRow({
       data-row-id={expense.id}
       selected={selected}
       gutter="sm"
+      leading={<EntryTypeMarker type={type} muted={voided} />}
       onPress={() => onOpen(expense)}
       onPointerEnter={(event) => {
         if (event.pointerType === "mouse") onPrefetch?.(expense);
@@ -143,9 +145,8 @@ export function ExpenseRow({
       <span className="sr-only">{rowLabel}</span>
       <div
         aria-hidden="true"
-        className="flex min-h-11 w-full min-w-0 items-start gap-3 py-1.5 text-start"
+        className="flex min-h-11 w-full min-w-0 items-start py-1.5 text-start"
       >
-        <EntryTypeMarker type={type} muted={voided} />
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           <div className="flex min-w-0 items-baseline gap-1.5">
             <span

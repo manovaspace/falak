@@ -53,7 +53,7 @@ describe("ExpenseRow markup", () => {
     assert.doesNotMatch(html, /role="button"/);
   });
 
-  it("has one press target and no chevron, quick-pay or trailing control", () => {
+  it("has one press target and no chevron or trailing control, with marker in leading slot", () => {
     const html = renderRow();
     assert.equal(
       (html.match(/<button\b/g) ?? []).length,
@@ -62,7 +62,11 @@ describe("ExpenseRow markup", () => {
     );
     assert.doesNotMatch(html, /data-slot="row-chevron"/);
     assert.doesNotMatch(html, /data-slot="row-trailing"/);
-    assert.doesNotMatch(html, /data-slot="row-leading"/);
+    assert.match(html, /<li\b[^>]*data-has-leading/);
+    assert.match(
+      html,
+      /data-slot="row-leading"[^>]*>[\s\S]*?<svg\b[\s\S]*?<\/svg>/,
+    );
   });
 
   it("has no interactive element nested inside an interactive element (axe nested-interactive)", () => {
