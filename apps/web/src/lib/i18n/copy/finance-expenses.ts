@@ -53,6 +53,19 @@ export const financeExpenses = {
     entryPeriodInvalid: "تاریخ پایان نمی‌تواند پیش از تاریخ شروع باشد.",
     attachmentsTitle: "مدارک و پیوست‌ها",
     attachmentsLimit: "حداکثر {max} پیوست قابل ثبت است.",
+    attachmentDefaultsTitle: "پیش‌فرض پیوست‌های این تراکنش",
+    attachmentDefaultsHint:
+      "نوع و توضیح زیر به‌صورت پیش‌فرض روی پیوست‌های این تراکنش اعمال می‌شود و برای هر پیوست قابل تغییر است.",
+    attachmentKindLabel: "نوع پیوست",
+    attachmentKindSheetTitle: "انتخاب نوع پیوست",
+    attachmentKindReceiptDesc:
+      "فاکتور یا رسید مالی (تراکنش دارای رسید ثبت می‌شود)",
+    attachmentKindOtherDesc:
+      "مدارک پشتیبان مثل بارنامه، قرارداد یا تصویر مکاتبه",
+    attachmentDeleteTitle: "حذف پیوست؟",
+    attachmentDeleteBody: "این پیوست از لیست مدارک تراکنش حذف می‌شود.",
+    attachmentCountBadge: "{n} پیوست",
+    uploadMobileHint: "تصویر فاکتور یا مدارک تراکنش را انتخاب کنید.",
     attachmentKindReceipt: "رسید",
     attachmentKindOther: "سایر",
     attachmentCaptionLabel: "توضیح پیوست",
@@ -263,6 +276,20 @@ export const financeExpenses = {
     entryPeriodInvalid: "End date cannot be earlier than start date.",
     attachmentsTitle: "Attachments",
     attachmentsLimit: "Up to {max} attachments are allowed.",
+    attachmentDefaultsTitle: "Transaction attachment defaults",
+    attachmentDefaultsHint:
+      "Applied by default to attachments in this transaction; you can still override each attachment.",
+    attachmentKindLabel: "Attachment type",
+    attachmentKindSheetTitle: "Choose attachment type",
+    attachmentKindReceiptDesc:
+      "Bill or payment receipt (marks transaction as having a receipt)",
+    attachmentKindOtherDesc:
+      "Supporting document such as waybill, contract, or screenshot",
+    attachmentDeleteTitle: "Delete attachment?",
+    attachmentDeleteBody:
+      "This attachment will be removed from the transaction.",
+    attachmentCountBadge: "{n} attached",
+    uploadMobileHint: "Take a photo or choose files for this transaction.",
     attachmentKindReceipt: "Receipt",
     attachmentKindOther: "Other",
     attachmentCaptionLabel: "Caption",
