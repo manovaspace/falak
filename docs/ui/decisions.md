@@ -490,6 +490,12 @@ Agents add an entry the same day the owner decides something; the open questions
 - **Where applied:** `apps/web/src/features/finance/expenses/ExpenseRow.tsx`, `apps/web/src/features/finance/expenses/MoneyAmount.tsx`, `apps/web/src/features/finance/expenses/ExpenseRowsSkeleton.tsx`, `apps/web/src/lib/expense-payments.ts`, `docs/flows/finance/expenses-list.md`.
 - **Source:** owner, 2026-12-11; manovaspace/falak#1282.
 
+### 2026-12-12 · Transaction detail metadata fields render as full-width rows without truncation
+- **Decision:** In «جزئیات تراکنش» (`ExpenseDetailMeta` and the transfer summary in `ExpenseDetailSummary`), render every metadata field and transfer account («از حساب» / «به حساب») as its own full-width row (`grid-cols-1`) and wrap long values (`break-words`, `h-auto min-h-11 whitespace-normal p-2.5` on `MetaCardButton`) instead of a two-column grid with `truncate`. Keep the non-transfer paid/remaining summary two-column and keep stacked-sheet navigation (`#1283`) unchanged.
+- **Why:** Half-width cards and `truncate` cut off long account, provider, site, person, and reference values—especially on transfers with two long account names—and created uneven half-row gaps when optional fields were absent.
+- **Where applied:** `apps/web/src/features/finance/expenses/ExpenseDetailMeta.tsx`, `apps/web/src/features/finance/expenses/ExpenseDetailSummary.tsx`, `docs/flows/finance/expense-edit-and-history.md`.
+- **Source:** owner, 2026-12-12; manovaspace/falak#1306.
+
 ### 2026-12-12 · Expenses row: move entry-type marker into Row's leading slot
 - **Decision:** Pass `EntryTypeMarker` (and `ExpenseRowsSkeleton`'s marker placeholder) through the `@manovaspace/ui` `Row` `leading` prop instead of rendering it inside the row's content flex. Keep `min-h-11` and `py-1.5` on the inner content, and accept the kit's standard `data-has-leading` divider inset (starting after the leading slot).
 - **Why:** Rows without `leading` receive `padding-block: 0.75rem` (12 px) from both `@manovaspace/ui` (`.ui-row:not([data-has-leading])`) and `globals.css` (`.ui-row[data-interactive]:not([data-has-leading]) > .ui-row__action`), adding 24 px of unintended vertical padding per side on top of `py-1.5`. Using `leading` removes both outer padding layers so only the 6 px inner padding remains, while keeping the kit's 56 px minimum row height and leaving text-only lists untouched.

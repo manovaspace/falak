@@ -61,6 +61,7 @@ Fix a wrong field on a purchase, and see or restore an earlier version of it.
 - Purchase moment is picked in `Asia/Tehran` (Jalali date and 24-hour time via `WheelDateTimePicker`) and sent as a UTC ISO-8601 instant. Due date stays a calendar date (`OptionalWheelDatePicker`). Timestamps show in `Asia/Tehran`.
 - After an edit or a restore, the detail shows the saved notice.
 - Tapping an account card («حساب», «از حساب», or «به حساب») or the provider card («تامین‌کننده») in the detail view opens that account's or provider's detail sheet on top of the transaction detail sheet; closing the stacked sheet returns to the same transaction detail, still open.
+- Detail metadata fields and transfer summary accounts each render as a full-width row with full, wrapping values (no truncation or multi-column grid).
 
 ## Acceptance
 - Given an expense at version 3 at 390, when the owner taps the pen, changes the title and taps «ذخیره», then the detail shows «تغییرات ذخیره شد.» and a new edited revision appears in history.
