@@ -37,7 +37,7 @@ func TestFullSeedCoversAllModulesAndIsIdempotent(t *testing.T) {
 		t.Fatalf("second full seed: %v", err)
 	}
 
-	// Verify all 6 entitlements are enabled.
+	// Verify all pilot-plan entitlements are enabled.
 	entStore := entitlements.NewPostgresStore(db)
 	for _, mod := range []entitlements.Module{
 		entitlements.ModuleInventory,
@@ -45,7 +45,6 @@ func TestFullSeedCoversAllModulesAndIsIdempotent(t *testing.T) {
 		entitlements.ModulePeople,
 		entitlements.ModuleSales,
 		entitlements.ModuleAssets,
-		entitlements.ModuleImports,
 	} {
 		ok, err := entStore.Enabled(ctx, testutil.OrgID, mod)
 		if err != nil || !ok {
