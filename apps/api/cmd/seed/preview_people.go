@@ -164,19 +164,35 @@ func seedPreviewPeople(
 		}
 	}
 
-	// Seed work logs and engagement rate for Reza if none exist for current period.
+	// Seed hourly engagements, rates, and work logs for Reza and Hossein if none exist for current period.
 	existingLogs, err := peopleStore.ListWorkLogs(ctx, curPeriod, people.WorkLogSites{All: true})
 	if err != nil {
 		return fmt.Errorf("list work logs: %w", err)
 	}
 	if len(existingLogs) == 0 {
-		if link, ok := state.Links["emp-reza"]; ok {
+		addHourlyEngagement := func(partyID, siteID uuid.UUID, rateMinor int64) (uuid.UUID, error) {
+			eg, err := partyStore.AddEngagement(ctx, partyID, parties.EngagementInput{
+				SiteID:       &siteID,
+				Type:         parties.EngagementHourly,
+				ActorSubject: "seed-finance",
+			})
+			if err != nil {
+				return uuid.Nil, fmt.Errorf("add hourly engagement: %w", err)
+			}
 			if err := peopleStore.RecordEngagementRate(ctx, people.NewEngagementRate{
-				EngagementID:  link.EngagementID,
+				EngagementID:  eg.ID,
 				EffectiveFrom: ref.AddDate(0, -1, 0),
-				RateMinor:     1_200_000, // 120,000 Toman/hour
+				RateMinor:     rateMinor,
 			}, "seed-finance"); err != nil {
-				return fmt.Errorf("record engagement rate: %w", err)
+				return uuid.Nil, fmt.Errorf("record engagement rate: %w", err)
+			}
+			return eg.ID, nil
+		}
+
+		if link, ok := state.Links["emp-reza"]; ok {
+			engID, err := addHourlyEngagement(link.PartyID, sites.QarenID, 1_200_000) // 120,000 Toman/hour
+			if err != nil {
+				return err
 			}
 			for _, dOff := range []int{-5, -3, -1} {
 				mins := int64(480)
@@ -184,7 +200,7 @@ func seedPreviewPeople(
 					mins = 540
 				}
 				wl, err := peopleStore.RecordWorkLog(ctx, people.NewWorkLog{
-					EngagementID: link.EngagementID,
+					EngagementID: engID,
 					PartyID:      link.PartyID,
 					SiteID:       sites.QarenID,
 					LogDate:      ref.AddDate(0, 0, dOff),
@@ -202,9 +218,13 @@ func seedPreviewPeople(
 			}
 		}
 		if link, ok := state.Links["emp-hossein"]; ok {
+			engID, err := addHourlyEngagement(link.PartyID, sites.SalmanID, 1_000_000) // 100,000 Toman/hour
+			if err != nil {
+				return err
+			}
 			mins := int64(480)
 			if _, err := peopleStore.RecordWorkLog(ctx, people.NewWorkLog{
-				EngagementID: link.EngagementID,
+				EngagementID: engID,
 				PartyID:      link.PartyID,
 				SiteID:       sites.SalmanID,
 				LogDate:      ref.AddDate(0, 0, -2),
