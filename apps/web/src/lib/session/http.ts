@@ -2,6 +2,8 @@ export const API_BASE = "/api/v1";
 
 /** Budget for one API call once signed in. */
 export const REQUEST_TIMEOUT_MS = 15_000;
+/** Budget for multipart file uploads on slow connections. */
+export const UPLOAD_TIMEOUT_MS = 60_000;
 /** Boot refreshes fail faster so the shell can offer a retry instead of spinning. */
 export const BOOT_TIMEOUT_MS = 8_000;
 

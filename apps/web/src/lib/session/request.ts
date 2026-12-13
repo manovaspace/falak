@@ -1,7 +1,12 @@
 import type { AuthenticatedRequest } from "@falak/core";
 import { accessBlockFromResponse, reportAccessBlock } from "../access-block";
 import { observeCapabilitiesVersion } from "../capabilities-version";
-import { API_BASE, REQUEST_TIMEOUT_MS, timedFetch } from "./http";
+import {
+  API_BASE,
+  REQUEST_TIMEOUT_MS,
+  timedFetch,
+  UPLOAD_TIMEOUT_MS,
+} from "./http";
 import { refresh } from "./refresh";
 import { getAccessToken } from "./store";
 
@@ -17,10 +22,13 @@ export const authenticatedRequest: AuthenticatedRequest = async (
     if (!headers.has("Content-Type") && init?.body) {
       headers.set("Content-Type", "application/json");
     }
+    const isMultipart =
+      headers.get("Content-Type")?.startsWith("multipart/form-data") ||
+      (typeof FormData !== "undefined" && init?.body instanceof FormData);
     const response = await timedFetch(
       url,
       { ...init, headers, credentials: "include" },
-      REQUEST_TIMEOUT_MS,
+      isMultipart ? UPLOAD_TIMEOUT_MS : REQUEST_TIMEOUT_MS,
     );
     observeCapabilitiesVersion(response);
     return response;

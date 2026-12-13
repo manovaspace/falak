@@ -1,6 +1,7 @@
 import { apiErrorCode, OpsApiError } from "@falak/core";
 import type { Attachment } from "@falak/core/api/generated";
 import type { MessageKey } from "../../../lib/i18n";
+import { isTransportError, networkErrorKey } from "../../../shared/errors";
 
 export type AttachmentKind = "receipt" | "other";
 
@@ -158,16 +159,8 @@ export function classifyAttachmentUploadError(
   error: unknown,
   online = typeof navigator === "undefined" ? true : navigator.onLine,
 ): { key: MessageKey; retryable: boolean } {
-  if (
-    (error instanceof OpsApiError && error.status === 0) ||
-    error instanceof TypeError ||
-    (error instanceof DOMException &&
-      (error.name === "AbortError" || error.name === "TimeoutError")) ||
-    (error instanceof Error &&
-      (error.name === "NetworkError" ||
-        /failed to fetch|networkerror|load failed/i.test(error.message)))
-  ) {
-    return { key: online ? "networkError" : "offlineError", retryable: true };
+  if (isTransportError(error)) {
+    return { key: networkErrorKey(online), retryable: true };
   }
   if (error instanceof OpsApiError) {
     const code = apiErrorCode(error);
@@ -176,12 +169,22 @@ export function classifyAttachmentUploadError(
     }
     if (
       error.status === 415 ||
+      code === "unsupported_file_type" ||
       code === "invalid_file_type" ||
       code === "unsupported_media_type"
     ) {
       return { key: "expenseFileType", retryable: false };
     }
-    if ([400, 403, 404, 422].includes(error.status)) {
+    if (code === "plan_limit_reached") {
+      return { key: "planLimitReached", retryable: false };
+    }
+    if (code === "expense_voided") {
+      return { key: "entryVoidedError", retryable: false };
+    }
+    if (code === "expense_core_field_hidden") {
+      return { key: "entryCoreFieldHidden", retryable: false };
+    }
+    if ([400, 403, 404, 409, 422].includes(error.status)) {
       return { key: "attachmentUploadRejected", retryable: false };
     }
   }
