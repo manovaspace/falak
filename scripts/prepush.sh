@@ -10,6 +10,16 @@ set -euo pipefail
 
 cd "$(git rev-parse --show-toplevel)"
 
+if git rev-parse --verify origin/main >/dev/null 2>&1; then
+  merge_base="$(git merge-base HEAD origin/main 2>/dev/null || true)"
+  if [[ -n "$merge_base" ]]; then
+    behind="$(git rev-list --count "${merge_base}..origin/main" 2>/dev/null || echo 0)"
+    if (( behind > 0 )); then
+      echo "prepush: warning: branch base is ${behind} commit(s) behind local origin/main (${merge_base:0:8}); rebase onto origin/main if PR conflicts" >&2
+    fi
+  fi
+fi
+
 changed=""
 for range in "$@"; do
   words=()

@@ -56,7 +56,7 @@ Dev server runs on **port 10102**.
 
 ## Stack
 
-- Next.js 16 App Router (`apps/web`) — `en`/`fa` via Settings (localStorage); no `next-intl`. Persian is the default; English is a full translation with the same keys (`apps/web/src/lib/i18n.test.ts`).
+- Next.js 16 App Router (`apps/web`) — `en`/`fa` via Settings (localStorage); no `next-intl`. Persian is the default; English is a full translation with the same keys (`apps/web/src/lib/i18n/messages.test.ts`).
 - `@falak/core` — inventory domain + typed API client (workspace package)
 - Web data layer (`apps/web/src/features/<name>/api` and `model`) — TanStack Query over the typed client, keys built on `shared/query-keys.ts`; `useInventoryStore()` (`features/inventory/use-inventory-store.ts`) returns what the role may see and the inventory writes; expense writes come from `useExpenseActions()`. Inventory and expenses are never persisted in the browser; screens write through `CatalogActions` and the async movement wizards.
 - `@falak/people` — payroll / KPI domain; the records live on the API. The state document (`GET/PUT /api/v1/people/state`, one per organization, optimistic concurrency) holds config and KPI records. Payslips, work logs, engagement rates and advance settlements are relational tables in the `people` schema. Entitlement `people`, permissions `people.manage` and `people.payroll.read`. The package no longer reads records an older build saved in the browser; that one-time import was removed with no migration shim.
@@ -172,8 +172,9 @@ falak/
 ## Session pre-flight
 
 1. `o port list` — confirm port 10102
-2. `bun run selfcheck` — verify core domain and mocked API asserts pass before making edits
-3. `git log --oneline -6 origin/main` — inspect recent commits
+2. `git fetch origin main` and verify your branch is cut from fresh `origin/main` (`git checkout -b <type>/<name> origin/main`). Never branch from another feature branch or check out `main` inside a temporary worktree (it locks `main` for `o sync` and `o pr deliver`); remove temporary worktrees right after merge.
+3. `bun run selfcheck` — verify core domain and mocked API asserts pass before making edits
+4. `git log --oneline -6 origin/main` — inspect recent commits
 
 ## Definition of done
 

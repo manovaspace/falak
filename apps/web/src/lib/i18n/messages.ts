@@ -35,7 +35,7 @@ import { shell } from "./copy/shell";
 import { tipsPayout } from "./copy/tips-payout";
 import { workLogs } from "./copy/work-logs";
 
-/** Every copy area, in the order its keys are merged. A new file in ./copy is added here and to messages.test.ts. */
+/** Every copy area, in the order its keys are merged. A new file in ./copy is added here. */
 export const copyAreas = {
   common,
   shell,
